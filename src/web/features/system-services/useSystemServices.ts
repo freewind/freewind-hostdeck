@@ -236,6 +236,7 @@ export const useSystemServices = () => {
     inspected: local.inspected,
     inspectedService,
     openInspector: local.openInspector,
+    toggleInspector: local.toggleInspector,
     setInspectorTab: local.setInspectorTab,
     closeInspector: local.closeInspector,
     isLoading: servicesQuery.isLoading,

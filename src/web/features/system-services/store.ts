@@ -24,6 +24,11 @@ type SystemServicesLocalState = {
     target: { filePath: string; label: string; domain: ServiceDomain },
     tab?: InspectorTab
   ) => void
+  toggleInspector: (target: {
+    filePath: string
+    label: string
+    domain: ServiceDomain
+  }) => void
   setInspectorTab: (tab: InspectorTab) => void
   closeInspector: () => void
   setKeyword: (keyword: string) => void
@@ -41,14 +46,35 @@ export const useSystemServicesLocalStore = create<SystemServicesLocalState>(
     sortBy: "smart",
 
     openInspector: (target, tab = "overview") =>
-      set({
-        inspected: {
-          filePath: target.filePath,
-          label: target.label,
-          domain: target.domain,
-          tab,
-        },
+      set((state) => {
+        if (
+          state.inspected?.filePath === target.filePath &&
+          state.inspected.tab === tab
+        ) {
+          return { inspected: null }
+        }
+        return {
+          inspected: {
+            filePath: target.filePath,
+            label: target.label,
+            domain: target.domain,
+            tab,
+          },
+        }
       }),
+    toggleInspector: (target) =>
+      set((state) =>
+        state.inspected?.filePath === target.filePath
+          ? { inspected: null }
+          : {
+              inspected: {
+                filePath: target.filePath,
+                label: target.label,
+                domain: target.domain,
+                tab: "overview",
+              },
+            }
+      ),
     setInspectorTab: (tab) =>
       set((state) =>
         state.inspected ? { inspected: { ...state.inspected, tab } } : state
