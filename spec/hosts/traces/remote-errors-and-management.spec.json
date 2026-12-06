@@ -1,0 +1,107 @@
+{
+  "name": "手动输入 IP 校验、功能缺失页内报错、远程 401 隔离与删除回退本机",
+  "initial": {
+    "phase": "ready",
+    "activeHostId": "host-linux",
+    "activeFeature": "system-services",
+    "local": {
+      "id": "local",
+      "instanceId": "inst-local-01",
+      "displayName": "MacBook-Pro",
+      "listenHost": "0.0.0.0",
+      "port": 51510,
+      "mdnsEnabled": true,
+      "mdnsPreferredIp": null,
+      "registeredIp": "192.168.1.59",
+      "interfaces": []
+    },
+    "remoteHosts": [
+      {
+        "id": "host-linux",
+        "name": "Ubuntu-NAS",
+        "host": "192.168.1.99",
+        "port": 51510,
+        "hasPassword": true,
+        "source": "manual",
+        "mdnsId": null,
+        "enabled": true,
+        "position": 0,
+        "createdAt": 1700000001000,
+        "updatedAt": 1700000001000
+      }
+    ]
+  },
+  "steps": [
+    {
+      "desc": "远程主机不支持某功能（如 Linux 打开系统服务返回 500/404）仅在该页显示错误，不登出也不影响标签",
+      "events": [
+        {
+          "type": "FEATURE_HTTP_ERROR",
+          "hostId": "host-linux",
+          "status": 500,
+          "hasUpstreamProxyHeader": true,
+          "message": "该主机不支持 launchctl 或配置文件不存在"
+        }
+      ],
+      "expect": {
+        "view.HostFeatureErrorFallback.visible": true,
+        "view.HostFeatureErrorFallback.message": "该主机不支持 launchctl 或配置文件不存在",
+        "view.meta.globalLoggedOutCount": 0,
+        "view.HostTabsBar.visible": true
+      }
+    },
+    {
+      "desc": "远程主机密码错误返回 401（带代理上游标记）绝不触发主控台整站登出",
+      "events": [
+        {
+          "type": "FEATURE_HTTP_ERROR",
+          "hostId": "host-linux",
+          "status": 401,
+          "hasUpstreamProxyHeader": true,
+          "message": "目标主机鉴权失败（HTTP 401）：密码错误"
+        }
+      ],
+      "expect": {
+        "view.HostFeatureErrorFallback.visible": true,
+        "view.HostFeatureErrorFallback.message": "目标主机鉴权失败（HTTP 401）：密码错误",
+        "view.meta.globalLoggedOutCount": 0
+      }
+    },
+    {
+      "desc": "手动添加主机时填写带协议头的非法地址被拦截，修改为合法 IP 和端口后可正常提交",
+      "events": [
+        { "type": "OPEN_HOST_SETTINGS" },
+        { "type": "OPEN_MANUAL_ADD_DIALOG" },
+        {
+          "type": "UPDATE_HOST_FORM",
+          "patch": {
+            "name": "实验室服务器",
+            "host": "http://192.168.1.120",
+            "port": 51510
+          }
+        },
+        { "type": "SUBMIT_HOST_FORM" }
+      ],
+      "expect": {
+        "view.AddOrEditHostDialog.open": true,
+        "view.AddOrEditHostDialog.submitting": false,
+        "view.AddOrEditHostDialog.error": "只填写 IP 或主机名，不要带协议或路径"
+      }
+    },
+    {
+      "desc": "删除当前选中的远程主机并确认后，激活标签自动安全回退到本机",
+      "events": [
+        { "type": "CLOSE_OVERLAY" },
+        { "type": "OPEN_DELETE_CONFIRM", "hostId": "host-linux" },
+        { "type": "CONFIRM_DELETE_HOST" },
+        { "type": "DELETE_HOST_OK", "remoteHosts": [] }
+      ],
+      "expect": {
+        "view.DeleteHostConfirmDialog.open": false,
+        "state.activeHostId": "local",
+        "view.meta.urlHostParam": null,
+        "view.HostTabsBar.tabs.0.id": "local"
+      }
+    }
+  ]
+}

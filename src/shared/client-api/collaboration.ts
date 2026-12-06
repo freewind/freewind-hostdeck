@@ -29,6 +29,11 @@ import {
   taskRequestHeaders,
   unwrap,
 } from "./client"
+import {
+  hasProxyUpstreamHeader,
+  isGlobalUnauthorizedResponse,
+  resolveTargetApiPath,
+} from "./host-target"
 
 // ---------- 读取 ----------
 
@@ -217,11 +222,22 @@ export const subscribeCollaborationEvents = async (options: {
   signal: AbortSignal
   onEvent: (event: CollaborationStreamEvent) => void
 }): Promise<void> => {
-  const response = await fetch(ApiPath.collaborationEvents, {
-    headers: { ...buildAuthorizationHeader(), Accept: "text/event-stream" },
-    signal: options.signal,
-  })
-  if (response.status === 401) dispatchUnauthorized()
+  const response = await fetch(
+    resolveTargetApiPath(ApiPath.collaborationEvents),
+    {
+      headers: { ...buildAuthorizationHeader(), Accept: "text/event-stream" },
+      signal: options.signal,
+    }
+  )
+  if (
+    isGlobalUnauthorizedResponse({
+      status: response.status,
+      path: ApiPath.collaborationEvents,
+      hasUpstreamProxyHeader: hasProxyUpstreamHeader(response.headers),
+    })
+  ) {
+    dispatchUnauthorized()
+  }
   if (!response.ok) {
     throw new ApiRequestError(
       `协作事件订阅失败：HTTP ${response.status}`,

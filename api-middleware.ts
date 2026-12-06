@@ -42,6 +42,38 @@ export const devApiPlugin = (): Plugin => ({
     server.watcher.on("add", dropCachedApp)
     server.watcher.on("unlink", dropCachedApp)
 
+    server.httpServer?.once("listening", () => {
+      void Promise.all([
+        server.ssrLoadModule("/src/server/env.ts"),
+        server.ssrLoadModule("/src/server/hosts/store.ts"),
+        server.ssrLoadModule("/src/server/hosts/mdns.ts"),
+      ])
+        .then(([envMod, storeMod, mdnsMod]) => {
+          const port = (
+            envMod as { resolveServerPort: (mode: "dev" | "prod") => number }
+          ).resolveServerPort("dev")
+          const store = (
+            storeMod as { getHostStore: () => unknown }
+          ).getHostStore()
+          ;(
+            mdnsMod as {
+              startHostMdns: (port: number, store: unknown) => void
+            }
+          ).startHostMdns(port, store)
+        })
+        .catch((error: unknown) => {
+          console.error("[computer-manager] dev mDNS 启动失败", error)
+        })
+    })
+    server.httpServer?.once("close", () => {
+      void server
+        .ssrLoadModule("/src/server/hosts/mdns.ts")
+        .then((mdnsMod) =>
+          (mdnsMod as { stopHostMdns: () => Promise<void> }).stopHostMdns()
+        )
+        .catch(() => {})
+    })
+
     server.middlewares.use((request, response, next) => {
       if (!request.url?.startsWith("/api")) {
         next()

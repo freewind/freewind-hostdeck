@@ -5,6 +5,11 @@ import {
 } from "@shared/api-contract"
 import { initClient } from "@ts-rest/core"
 import { buildAuthorizationHeader } from "./access-password"
+import {
+  hasProxyUpstreamHeader,
+  isGlobalUnauthorizedResponse,
+  resolveTargetApiPath,
+} from "./host-target"
 import { beginWrite } from "./write-activity"
 
 /**
@@ -104,6 +109,7 @@ export const apiClient = initClient(contract, {
     if (write) assertWriteOnline()
     const endWrite = write ? beginWrite() : () => {}
     try {
+      const targetPath = resolveTargetApiPath(path)
       const timeoutSignal = AbortSignal.timeout(NETWORK_WAIT_MS)
       const combined = signal
         ? AbortSignal.any([signal, timeoutSignal])
@@ -111,7 +117,7 @@ export const apiClient = initClient(contract, {
 
       let response: Response
       try {
-        response = await fetch(path, {
+        response = await fetch(targetPath, {
           method,
           headers: requestHeaders,
           body: body as BodyInit | undefined,
@@ -139,8 +145,11 @@ export const apiClient = initClient(contract, {
         )
       }
       if (
-        response.status === 401 &&
-        !path.startsWith("/api/auth/") &&
+        isGlobalUnauthorizedResponse({
+          status: response.status,
+          path,
+          hasUpstreamProxyHeader: hasProxyUpstreamHeader(response.headers),
+        }) &&
         typeof window !== "undefined"
       ) {
         dispatchUnauthorized()

@@ -19,6 +19,10 @@ import {
   unwrap,
 } from "./client"
 import { type Execution, runExecution } from "./execution"
+import {
+  isGlobalUnauthorizedResponse,
+  resolveTargetApiPath,
+} from "./host-target"
 import { beginWrite } from "./write-activity"
 
 export const fetchDirectory = async (
@@ -144,7 +148,9 @@ export const saveFileContent = async (
 
 /** 下载走浏览器原生请求，由 <a download> 或 window.open 触发，不经过 ts-rest client。 */
 export const downloadFileUrl = (path: string): string =>
-  `${ApiPath.filesDownload}?path=${encodeURIComponent(path)}`
+  resolveTargetApiPath(
+    `${ApiPath.filesDownload}?path=${encodeURIComponent(path)}`
+  )
 
 export type UploadProgress = {
   loaded: number
@@ -220,7 +226,8 @@ export const uploadFile = (
       relativePath,
     })
     const request = new XMLHttpRequest()
-    request.open("POST", `${ApiPath.filesUploads}?${query}`)
+    const uploadPath = `${ApiPath.filesUploads}?${query}`
+    request.open("POST", resolveTargetApiPath(uploadPath))
     for (const [key, value] of Object.entries(buildAuthorizationHeader())) {
       request.setRequestHeader(key, value)
     }
@@ -249,7 +256,16 @@ export const uploadFile = (
       }
     })
     request.addEventListener("load", () => {
-      if (request.status === 401) dispatchUnauthorized()
+      if (
+        isGlobalUnauthorizedResponse({
+          status: request.status,
+          path: uploadPath,
+          hasUpstreamProxyHeader:
+            request.getResponseHeader("x-host-proxy-upstream") !== null,
+        })
+      ) {
+        dispatchUnauthorized()
+      }
       let body: unknown
       try {
         body = JSON.parse(request.responseText)

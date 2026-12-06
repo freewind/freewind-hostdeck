@@ -12,6 +12,7 @@ export {
   DOCKER_CONTAINER_STATES,
 } from "./schemas/docker"
 export { FRP_PROXY_TYPES } from "./schemas/frp"
+export { HostSourceSchema } from "./schemas/hosts"
 export {
   MCP_CALL_KINDS,
   MCP_CALL_STATUSES,

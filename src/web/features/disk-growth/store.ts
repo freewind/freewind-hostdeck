@@ -1,3 +1,4 @@
+import { subscribeActiveHostId } from "@shared/client-api"
 import { create } from "zustand"
 
 export type DiskGrowthView = "growth" | "size" | "icicle"
@@ -121,3 +122,15 @@ export const useDiskGrowthLocalStore = create<DiskGrowthState>((set) => ({
       focusStack: [],
     }),
 }))
+
+subscribeActiveHostId(() => {
+  useDiskGrowthLocalStore.setState({
+    expanded: [""],
+    selection: [],
+    checked: [],
+    multiSelect: false,
+    anchorIndex: null,
+    focusPath: "",
+    focusStack: [],
+  })
+})

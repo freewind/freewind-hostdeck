@@ -26,6 +26,7 @@ import {
   MessagesSquare,
   Phone,
   Router,
+  Server,
   Settings,
   TrendingUp,
   Wifi,
@@ -50,6 +51,7 @@ export type FeatureKey =
   | "mcp-servers"
   | "ai-topics"
   | "ai-call"
+  | "hosts"
 
 type FeatureItem = {
   key: FeatureKey
@@ -76,6 +78,7 @@ const FEATURES: FeatureItem[] = [
   { key: "caddy", label: "Caddy 网关", icon: Router },
   { key: "system-services", label: "系统服务", icon: Activity },
   { key: "flclash", label: "FlClash", icon: Wifi },
+  { key: "hosts", label: "主机设置", icon: Server },
 ]
 
 type AppSidebarProps = {

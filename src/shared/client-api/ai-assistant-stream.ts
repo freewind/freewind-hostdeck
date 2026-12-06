@@ -6,6 +6,11 @@ import {
   dispatchUnauthorized,
   unwrap,
 } from "./client"
+import {
+  hasProxyUpstreamHeader,
+  isGlobalUnauthorizedResponse,
+  resolveTargetApiPath,
+} from "./host-target"
 
 /**
  * SSE 流式端点不在 ts-rest 契约里（ts-rest 不支持 text/event-stream），
@@ -203,9 +208,10 @@ export const streamAiAssistantMessage = async (
   options: StreamAiAssistantMessageOptions
 ): Promise<void> => {
   assertWriteOnline()
+  const rawPath = aiAssistantMessagePath(options.sessionId)
   let response: Response
   try {
-    response = await fetch(aiAssistantMessagePath(options.sessionId), {
+    response = await fetch(resolveTargetApiPath(rawPath), {
       method: "POST",
       headers: {
         ...buildAuthorizationHeader(),
@@ -227,7 +233,15 @@ export const streamAiAssistantMessage = async (
       true
     )
   }
-  if (response.status === 401) dispatchUnauthorized()
+  if (
+    isGlobalUnauthorizedResponse({
+      status: response.status,
+      path: rawPath,
+      hasUpstreamProxyHeader: hasProxyUpstreamHeader(response.headers),
+    })
+  ) {
+    dispatchUnauthorized()
+  }
   if (!response.ok) {
     // 复用统一解包：消息、状态码与 executionStatus 的语义与其它请求一致。
     unwrap({ status: response.status, body: await readJsonBody(response) })
@@ -271,19 +285,17 @@ export type SubscribeAiAssistantExecutionOptions = {
 export const subscribeAiAssistantExecution = async (
   options: SubscribeAiAssistantExecutionOptions
 ): Promise<void> => {
+  const rawPath = aiAssistantExecutionEventsPath(options.executionId)
   let response: Response
   try {
-    response = await fetch(
-      aiAssistantExecutionEventsPath(options.executionId),
-      {
-        method: "GET",
-        headers: {
-          ...buildAuthorizationHeader(),
-          Accept: "text/event-stream",
-        },
-        signal: options.signal,
-      }
-    )
+    response = await fetch(resolveTargetApiPath(rawPath), {
+      method: "GET",
+      headers: {
+        ...buildAuthorizationHeader(),
+        Accept: "text/event-stream",
+      },
+      signal: options.signal,
+    })
   } catch (error) {
     if (options.signal.aborted) throw error
     throw new ApiRequestError(
@@ -294,7 +306,15 @@ export const subscribeAiAssistantExecution = async (
       true
     )
   }
-  if (response.status === 401) dispatchUnauthorized()
+  if (
+    isGlobalUnauthorizedResponse({
+      status: response.status,
+      path: rawPath,
+      hasUpstreamProxyHeader: hasProxyUpstreamHeader(response.headers),
+    })
+  ) {
+    dispatchUnauthorized()
+  }
   if (!response.ok) {
     unwrap({ status: response.status, body: await readJsonBody(response) })
     throw new ApiRequestError(

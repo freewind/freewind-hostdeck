@@ -1,4 +1,5 @@
 import type { ServiceDomain, ServiceState } from "@shared/api-contract"
+import { subscribeActiveHostId } from "@shared/client-api"
 import { create } from "zustand"
 
 export type StateFilter = "all" | ServiceState
@@ -86,3 +87,7 @@ export const useSystemServicesLocalStore = create<SystemServicesLocalState>(
     setSortBy: (sortBy) => set({ sortBy }),
   })
 )
+
+subscribeActiveHostId(() => {
+  useSystemServicesLocalStore.setState({ inspected: null })
+})

@@ -19,6 +19,7 @@ import {
   unwrap,
 } from "./client"
 import { type Execution, runExecution } from "./execution"
+import { resolveTargetApiPath } from "./host-target"
 
 /**
  * 备份域的具名调用：只经 apiClient 走契约，不直接拼 JSON 路径，
@@ -167,7 +168,7 @@ const sendUpload = (
       return
     }
     const request = new XMLHttpRequest()
-    request.open("POST", ApiPath.databaseBackupUpload)
+    request.open("POST", resolveTargetApiPath(ApiPath.databaseBackupUpload))
     for (const [key, value] of Object.entries({
       ...buildAuthorizationHeader(),
       ...originalFileNameHeaders(options?.originalFileName),
@@ -283,9 +284,11 @@ export const downloadDatabaseBackup = async (
   options?: { signal?: AbortSignal; onProgress?: TransferProgressHandler }
 ): Promise<{ blob: Blob; fileName: string | null; sizeBytes: number }> => {
   const response = await fetch(
-    ApiPath.databaseBackupDownload.replace(
-      ":backupId",
-      encodeURIComponent(backupId)
+    resolveTargetApiPath(
+      ApiPath.databaseBackupDownload.replace(
+        ":backupId",
+        encodeURIComponent(backupId)
+      )
     ),
     {
       headers: buildAuthorizationHeader(),

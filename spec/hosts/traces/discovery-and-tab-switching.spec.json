@@ -1,0 +1,118 @@
+{
+  "name": "主机设置发现 mDNS 主机、带入正确 IP 添加并切换顶部主机标签页",
+  "steps": [
+    {
+      "desc": "初始加载成功，展示本机标签页且默认激活 local",
+      "events": [
+        {
+          "type": "LOAD_OK",
+          "local": {
+            "id": "local",
+            "instanceId": "inst-local-01",
+            "displayName": "MacBook-Pro",
+            "listenHost": "0.0.0.0",
+            "port": 51510,
+            "mdnsEnabled": true,
+            "mdnsPreferredIp": null,
+            "registeredIp": "192.168.1.59",
+            "interfaces": [
+              {
+                "interfaceName": "en1",
+                "address": "192.168.1.59",
+                "recommended": true
+              }
+            ]
+          },
+          "remoteHosts": [],
+          "discovered": []
+        }
+      ],
+      "expect": {
+        "state.phase": "ready",
+        "state.activeHostId": "local",
+        "view.HostTabsBar.visible": true,
+        "view.HostTabsBar.tabs.0.id": "local",
+        "view.HostTabsBar.tabs.0.label": "MacBook-Pro",
+        "view.HostTabsBar.tabs.0.active": true,
+        "view.meta.urlHostParam": null
+      }
+    },
+    {
+      "desc": "打开主机设置并触发 mDNS 发现，返回带正确注册 IP 的远程主机",
+      "events": [
+        { "type": "OPEN_HOST_SETTINGS" },
+        { "type": "START_DISCOVER" },
+        {
+          "type": "DISCOVER_OK",
+          "discovered": [
+            {
+              "instanceId": "inst-mini-02",
+              "name": "Mac-mini",
+              "ip": "192.168.1.88",
+              "port": 51510,
+              "platform": "darwin",
+              "isSelf": false,
+              "alreadyAddedHostId": null,
+              "lastSeenAt": 1700000000000
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "view.HostSettingsPage.visible": true,
+        "view.LocalMdnsCard.registeredIp": "192.168.1.59",
+        "view.LocalMdnsCard.listenAddress": "0.0.0.0:51510",
+        "view.DiscoveredHostsCard.refreshing": false,
+        "view.DiscoveredHostsCard.count": 1
+      }
+    },
+    {
+      "desc": "选择发现到的 mDNS 主机，弹窗自动填入 mDNS 注册的 IP 和端口并保存",
+      "events": [
+        { "type": "SELECT_DISCOVERED_HOST", "instanceId": "inst-mini-02" },
+        {
+          "type": "UPDATE_HOST_FORM",
+          "patch": { "password": "secret-b" }
+        },
+        { "type": "SUBMIT_HOST_FORM" },
+        {
+          "type": "SUBMIT_HOST_OK",
+          "remoteHosts": [
+            {
+              "id": "host-mini",
+              "name": "Mac-mini",
+              "host": "192.168.1.88",
+              "port": 51510,
+              "hasPassword": true,
+              "source": "mdns",
+              "mdnsId": "inst-mini-02",
+              "enabled": true,
+              "position": 0,
+              "createdAt": 1700000001000,
+              "updatedAt": 1700000001000
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "view.AddOrEditHostDialog.open": false,
+        "view.HostTabsBar.tabs.1.id": "host-mini",
+        "view.HostTabsBar.tabs.1.label": "Mac-mini",
+        "view.HostTabsBar.tabs.1.subtitle": "192.168.1.88:51510"
+      }
+    },
+    {
+      "desc": "点击新主机标签页后退出主机设置并切换到该电脑的概览页",
+      "events": [{ "type": "SELECT_HOST_TAB", "hostId": "host-mini" }],
+      "expect": {
+        "state.activeHostId": "host-mini",
+        "state.activeFeature": "overview",
+        "view.HostFeatureOutlet.visible": true,
+        "view.HostFeatureOutlet.scopedHostId": "host-mini",
+        "view.HostTabsBar.tabs.0.active": false,
+        "view.HostTabsBar.tabs.1.active": true,
+        "view.meta.urlHostParam": "host-mini"
+      }
+    }
+  ]
+}

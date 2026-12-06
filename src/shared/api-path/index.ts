@@ -4,6 +4,15 @@ export const ApiPath = {
   authStatus: `${API_BASE}/auth/status`,
   authLogin: `${API_BASE}/auth/login`,
   health: `${API_BASE}/health`,
+  /** 多主机管理：本机 mDNS 状态、局域网发现、远程主机配置与同源代理入口。 */
+  hosts: `${API_BASE}/hosts`,
+  hostsLocal: `${API_BASE}/hosts/local`,
+  hostsDiscover: `${API_BASE}/hosts/discover`,
+  hostsTest: `${API_BASE}/hosts/test`,
+  hostsSelf: `${API_BASE}/hosts/self`,
+  host: `${API_BASE}/hosts/:hostId`,
+  /** 远程主机代理传输例外（JSON/SSE/上传/下载透传，不进 ts-rest 契约）。 */
+  hostsProxyPrefix: `${API_BASE}/hosts/:hostId/proxy`,
   flclashStatus: `${API_BASE}/flclash/status`,
   /** 热切换运行模式（rule / global / direct）。 */
   flclashMode: `${API_BASE}/flclash/mode`,

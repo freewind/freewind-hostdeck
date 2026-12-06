@@ -1,3 +1,4 @@
+import { subscribeActiveHostId } from "@shared/client-api"
 import type { PortCategory, PortProtocol } from "@web/features/ports/domain"
 import { create } from "zustand"
 
@@ -79,3 +80,7 @@ export const usePortsLocalStore = create<PortsState>((set) => ({
   selectPort: (port) => set({ selectedPort: port }),
   setAutoRefresh: (enabled) => set({ autoRefresh: enabled }),
 }))
+
+subscribeActiveHostId(() => {
+  usePortsLocalStore.setState({ selectedPort: null })
+})

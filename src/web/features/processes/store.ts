@@ -1,3 +1,4 @@
+import { subscribeActiveHostId } from "@shared/client-api"
 import { create } from "zustand"
 
 /** 自动刷新间隔（秒），也作为 TanStack Query 的 refetchInterval。 */
@@ -56,3 +57,7 @@ export const useProcessesLocalStore = create<ProcessesState>((set) => ({
   setChecked: (checkedPids) => set({ checkedPids }),
   selectProcess: (selectedPid) => set({ selectedPid }),
 }))
+
+subscribeActiveHostId(() => {
+  useProcessesLocalStore.setState({ checkedPids: [], selectedPid: null })
+})

@@ -1,4 +1,5 @@
 import type { FrpConfig, FrpProbe, FrpProxyType } from "@shared/api-contract"
+import { subscribeActiveHostId } from "@shared/client-api"
 import { create } from "zustand"
 
 export type FrpTypeFilter = "all" | FrpProxyType
@@ -64,3 +65,13 @@ export const useFrpLocalStore = create<FrpLocalState>((set) => ({
         : state.checking.filter((item) => item !== name),
     })),
 }))
+
+subscribeActiveHostId(() => {
+  useFrpLocalStore.setState({
+    draft: null,
+    savedSignature: null,
+    selectedName: null,
+    probes: {},
+    checking: [],
+  })
+})

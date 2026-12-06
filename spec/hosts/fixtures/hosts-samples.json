@@ -1,0 +1,63 @@
+{
+  "multiNicCandidates": [
+    {
+      "interfaceName": "lo0",
+      "address": "127.0.0.1",
+      "netmask": "255.0.0.0",
+      "family": "IPv4",
+      "internal": true
+    },
+    {
+      "interfaceName": "utun4",
+      "address": "198.18.0.1",
+      "netmask": "255.255.255.252",
+      "family": "IPv4",
+      "internal": false
+    },
+    {
+      "interfaceName": "awdl0",
+      "address": "fe80::1",
+      "netmask": "ffff:ffff:ffff:ffff::",
+      "family": "IPv6",
+      "internal": false
+    },
+    {
+      "interfaceName": "docker0",
+      "address": "172.17.0.1",
+      "netmask": "255.255.0.0",
+      "family": "IPv4",
+      "internal": false
+    },
+    {
+      "interfaceName": "en1",
+      "address": "192.168.1.59",
+      "netmask": "255.255.255.0",
+      "family": "IPv4",
+      "internal": false
+    },
+    {
+      "interfaceName": "en0",
+      "address": "10.0.0.25",
+      "netmask": "255.255.255.0",
+      "family": "IPv4",
+      "internal": false
+    }
+  ],
+  "mdnsDiscoveryRecords": [
+    {
+      "txtIp": "192.168.1.88",
+      "addresses": ["198.18.0.1", "192.168.1.88", "fe80::2"],
+      "refererAddress": "::ffff:192.168.1.88"
+    },
+    {
+      "txtIp": null,
+      "addresses": ["127.0.0.1", "198.18.0.1", "192.168.50.12"],
+      "refererAddress": "192.168.50.12"
+    },
+    {
+      "txtIp": "127.0.0.1",
+      "addresses": ["169.254.10.5"],
+      "refererAddress": "::ffff:10.0.1.33"
+    }
+  ]
+}

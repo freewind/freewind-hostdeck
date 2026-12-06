@@ -1,3 +1,4 @@
+import { subscribeActiveHostId } from "@shared/client-api"
 import { create } from "zustand"
 
 /**
@@ -33,3 +34,11 @@ export const useAiAssistantLocalStore = create<AiAssistantLocalState>(
     consumeInitialContext: () => set({ initialContext: null }),
   })
 )
+
+subscribeActiveHostId(() => {
+  useAiAssistantLocalStore.setState({
+    open: false,
+    initialContext: null,
+    sessionId: null,
+  })
+})

@@ -1,3 +1,4 @@
+import { ApiPath } from "@shared/api-path"
 import { createExpressEndpoints } from "@ts-rest/express"
 import express from "express"
 import {
@@ -55,6 +56,11 @@ import {
 import { createFrpRouter, frpContract } from "./frp/handlers"
 import { hardwareContract, hardwareRouter } from "./hardware/handlers"
 import { healthContract, healthRouter } from "./health/handlers"
+import { createHostsRouter, hostsContract } from "./hosts/handlers"
+import type { MdnsPortController } from "./hosts/mdns"
+import type { HostProbeFn } from "./hosts/probe"
+import { registerHostProxyEndpoint } from "./hosts/proxy"
+import { getHostStore, type HostStore } from "./hosts/store"
 import {
   createMcpServersRouter,
   mcpServersContract,
@@ -102,13 +108,28 @@ export const createApp = (injected?: {
    * 仅测试使用：替换协作数据存储。缺省时使用 env.SETTINGS_DATABASE_FILE 指向的库。
    */
   collaboration?: CollaborationStore
+  /** 仅测试使用：替换多主机存储、mDNS 控制器与探针。 */
+  hosts?: HostStore
+  mdns?: MdnsPortController
+  hostProbe?: HostProbeFn
 }): express.Express => {
   const app = express()
   // 文件管理的删除接口用数组 query，ts-rest client 发的是 paths[0]=… ，
   // 只有 extended parser 才能把它还原成数组。
   app.set("query parser", "extended")
   // 默认 100kb 装不下文件内容保存的正文，这里放宽到 32mb（服务只监听本机）。
-  app.use(express.json({ limit: "32mb" }))
+  // 远程主机代理端点跳过 JSON 解析，直接以原始字节流透传 JSON/SSE/大文件上传。
+  const jsonParser = express.json({ limit: "32mb" })
+  app.use((request, response, next) => {
+    if (
+      request.path.startsWith(`${ApiPath.hosts}/`) &&
+      request.path.includes("/proxy")
+    ) {
+      next()
+      return
+    }
+    jsonParser(request, response, next)
+  })
   // 不开 jsonQuery：client 默认发普通 query string，schema 里用 z.coerce 接收数字。
   const options = { logInitialization: false }
   // 任务运行时先建好：长任务端点（如磁盘扫描）需要提交任务。
@@ -116,6 +137,18 @@ export const createApp = (injected?: {
   const auth = createAuthManager()
   createExpressEndpoints(authContract, createAuthRouter(), app, options)
   app.use(auth.middleware)
+  const hostStore = injected?.hosts ?? getHostStore()
+  createExpressEndpoints(
+    hostsContract,
+    createHostsRouter({
+      store: hostStore,
+      mdns: injected?.mdns,
+      probe: injected?.hostProbe,
+    }),
+    app,
+    options
+  )
+  registerHostProxyEndpoint(app, hostStore)
   createExpressEndpoints(healthContract, healthRouter, app, options)
   createExpressEndpoints(
     mcpServersContract,

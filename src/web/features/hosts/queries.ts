@@ -1,0 +1,87 @@
+import type {
+  CreateHostBody,
+  TestHostBody,
+  UpdateHostBody,
+  UpdateLocalHostBody,
+} from "@shared/api-contract"
+import {
+  createRemoteHost,
+  deleteRemoteHost,
+  discoverLanHosts,
+  fetchHosts,
+  testRemoteHostConnection,
+  updateLocalHostSettings,
+  updateRemoteHost,
+} from "@shared/client-api"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { removeHostQueryClient } from "./host-query-client"
+
+export const hostsKeys = {
+  overview: ["hosts", "overview"] as const,
+}
+
+export const useHostsQuery = (enabled = true) =>
+  useQuery({
+    queryKey: hostsKeys.overview,
+    queryFn: ({ signal }) => fetchHosts({ signal }),
+    enabled,
+    refetchInterval: enabled ? 30_000 : false,
+  })
+
+export const useUpdateLocalHostSettings = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: UpdateLocalHostBody) => updateLocalHostSettings(body),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: hostsKeys.overview })
+    },
+  })
+}
+
+export const useDiscoverLanHosts = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => discoverLanHosts(),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: hostsKeys.overview })
+    },
+  })
+}
+
+export const useCreateRemoteHost = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: CreateHostBody) => createRemoteHost(body),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: hostsKeys.overview })
+    },
+  })
+}
+
+export const useUpdateRemoteHost = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ hostId, body }: { hostId: string; body: UpdateHostBody }) =>
+      updateRemoteHost(hostId, body),
+    onSuccess: (_, variables) => {
+      removeHostQueryClient(variables.hostId)
+      void queryClient.invalidateQueries({ queryKey: hostsKeys.overview })
+    },
+  })
+}
+
+export const useDeleteRemoteHost = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (hostId: string) => deleteRemoteHost(hostId),
+    onSuccess: (_, hostId) => {
+      removeHostQueryClient(hostId)
+      void queryClient.invalidateQueries({ queryKey: hostsKeys.overview })
+    },
+  })
+}
+
+export const useTestRemoteHost = () =>
+  useMutation({
+    mutationFn: (body: TestHostBody) => testRemoteHostConnection(body),
+  })

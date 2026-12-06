@@ -9,13 +9,14 @@
 - [_shared/trace-runner.ts](_shared/trace-runner.ts)：语言无关 JSON Trace 加载与校验运行器。
 - [_shared/invariants.ts](_shared/invariants.ts)：确定性伪随机数生成器（`createSeededRng`），用于随机事件流不变量测试。
 
-## 页面与模块规范清单（共 20 个）
+## 页面与模块规范清单（共 21 个）
 
-### 主路由页面（17 个，对应 `App.tsx` 的 `FEATURE_KEYS`）
+### 主路由页面（18 个，对应 `App.tsx` 的 `FEATURE_KEYS`）
 
 | 页面 | 路由键值 | 规范入口 | 核心覆盖点 |
 | :--- | :--- | :--- | :--- |
 | 概览 | `overview` | [dashboard/spec.md](dashboard/spec.md) | 轮询与可见性恢复、排序与压力告警、不可用提示 |
+| 主机设置 | `hosts` | [hosts/spec.md](hosts/spec.md) | 0.0.0.0 监听、mDNS 精准 IP 注册与发现、手动 IP 连接、顶部主机标签与反向代理隔离 |
 | 文件管理 | `files` | [files/spec.md](files/spec.md) | 路径边界与符号链接防越界、重命名/删除确认、搜索、移动抽屉、分片上传与未知态 |
 | 磁盘增长 | `disk-growth` | [disk-growth/spec.md](disk-growth/spec.md) | SQLite 快照存储、多选连续区间合并、Icicle 分布图聚焦栈、废纸篓删除保护 |
 | 进程管理 | `processes` | [processes/spec.md](processes/spec.md) | 采集轮询、筛选排序、批量选中、详情抽屉、优雅/强杀二次确认防重入 |

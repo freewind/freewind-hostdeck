@@ -12,6 +12,11 @@ import {
   dispatchUnauthorized,
   unwrap,
 } from "./client"
+import {
+  hasProxyUpstreamHeader,
+  isGlobalUnauthorizedResponse,
+  resolveTargetApiPath,
+} from "./host-target"
 
 /**
  * AI 话题的对话流。
@@ -39,9 +44,10 @@ export const streamAiTopicMessage = async (
   options: StreamAiTopicMessageOptions
 ): Promise<void> => {
   assertWriteOnline()
+  const rawPath = aiTopicMessagePath(options.topicId)
   let response: Response
   try {
-    response = await fetch(aiTopicMessagePath(options.topicId), {
+    response = await fetch(resolveTargetApiPath(rawPath), {
       method: "POST",
       headers: {
         ...buildAuthorizationHeader(),
@@ -63,7 +69,15 @@ export const streamAiTopicMessage = async (
       true
     )
   }
-  if (response.status === 401) dispatchUnauthorized()
+  if (
+    isGlobalUnauthorizedResponse({
+      status: response.status,
+      path: rawPath,
+      hasUpstreamProxyHeader: hasProxyUpstreamHeader(response.headers),
+    })
+  ) {
+    dispatchUnauthorized()
+  }
   if (!response.ok) {
     unwrap({ status: response.status, body: await readJsonBody(response) })
     throw new ApiRequestError(

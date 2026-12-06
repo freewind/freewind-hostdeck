@@ -1,23 +1,29 @@
 import { TaskAcceptedSchema } from "@shared/api-contract"
+import { getActiveHostId, subscribeActiveHostId } from "@shared/client-api"
+import { LOCAL_HOST_ID } from "@shared/hosts"
 import { useSyncExternalStore } from "react"
 
 const STORAGE_KEY = "computer-manager.pending-requests"
 const listeners = new Set<() => void>()
 let cachedRaw: string | null = null
+let cachedHostId: string | null = null
 let cachedItems: PendingRequest[] = []
 const emptyItems: PendingRequest[] = []
 
 const notify = (): void => {
   cachedRaw = null
+  cachedHostId = null
   for (const listener of listeners) listener()
 }
 
 const subscribe = (listener: () => void): (() => void) => {
   listeners.add(listener)
   window.addEventListener("storage", listener)
+  const unsubscribeHost = subscribeActiveHostId(listener)
   return () => {
     listeners.delete(listener)
     window.removeEventListener("storage", listener)
+    unsubscribeHost()
   }
 }
 
@@ -34,17 +40,17 @@ export type PendingRequest = {
   startedAt: number
   /** 收到受理回执后才知道的任务标识；结果未知时仍为 null。 */
   taskId: string | null
+  /** 所属主机 ID（未标记者按本机处理）。 */
+  hostId?: string
 }
 
-const read = (): PendingRequest[] => {
+const readAll = (): PendingRequest[] => {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY)
     if (!raw) return emptyItems
-    if (raw === cachedRaw) return cachedItems
     const parsed: unknown = JSON.parse(raw)
     if (!Array.isArray(parsed)) return emptyItems
-    cachedRaw = raw
-    cachedItems = parsed.flatMap((item) => {
+    return parsed.flatMap((item) => {
       if (typeof item !== "object" || item === null) return []
       const value = item as Record<string, unknown>
       if (typeof value.requestId !== "string" || !value.requestId) return []
@@ -64,12 +70,32 @@ const read = (): PendingRequest[] => {
             typeof value.taskId === "string" && value.taskId
               ? value.taskId
               : null,
+          hostId:
+            typeof value.hostId === "string" && value.hostId
+              ? value.hostId
+              : LOCAL_HOST_ID,
         },
       ]
     })
-    return cachedItems
   } catch {
     // 存储不可读时不能让恢复流程崩溃；写操作仍会在持久化预检处被阻止。
+    return emptyItems
+  }
+}
+
+const read = (): PendingRequest[] => {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY)
+    const activeHostId = getActiveHostId()
+    if (!raw) return emptyItems
+    if (raw === cachedRaw && activeHostId === cachedHostId) return cachedItems
+    cachedRaw = raw
+    cachedHostId = activeHostId
+    cachedItems = readAll().filter(
+      (item) => (item.hostId ?? LOCAL_HOST_ID) === activeHostId
+    )
+    return cachedItems
+  } catch {
     return emptyItems
   }
 }
@@ -92,14 +118,16 @@ export const usePendingRequests = (): PendingRequest[] =>
 export const rememberPendingRequest = (
   request: PendingRequest
 ): PendingRequest[] => {
-  const next = [
-    ...read().filter((item) => item.requestId !== request.requestId),
-    request,
+  const hostId = request.hostId ?? getActiveHostId()
+  const entry: PendingRequest = { ...request, hostId }
+  const nextAll = [
+    ...readAll().filter((item) => item.requestId !== entry.requestId),
+    entry,
   ]
-  if (!write(next)) {
+  if (!write(nextAll)) {
     throw new Error("无法保存待核实记录")
   }
-  return next
+  return read()
 }
 
 /**
@@ -110,15 +138,18 @@ export const forgetPendingRequest = (match: {
   requestId?: string
   taskId?: string
 }): PendingRequest[] => {
-  const current = read()
-  const next = current.filter(
+  const activeHostId = getActiveHostId()
+  const currentAll = readAll()
+  const nextAll = currentAll.filter(
     (item) =>
+      (item.hostId ?? LOCAL_HOST_ID) !== activeHostId ||
       !(
         (match.requestId !== undefined && item.requestId === match.requestId) ||
         (match.taskId !== undefined && item.taskId === match.taskId)
       )
   )
-  return write(next) ? next : current
+  if (!write(nextAll)) return read()
+  return read()
 }
 
 export const clearPendingRequests = (): void => {

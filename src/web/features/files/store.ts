@@ -1,3 +1,4 @@
+import { subscribeActiveHostId } from "@shared/client-api"
 import { isDescendantPath } from "@web/features/files/domain"
 import { create } from "zustand"
 
@@ -169,3 +170,12 @@ export const useFilesLocalStore = create<FilesLocalState>((set) => ({
   clearSearch: () =>
     set((state) => ({ search: { ...state.search, query: "", active: false } })),
 }))
+
+subscribeActiveHostId(() => {
+  useFilesLocalStore.setState((state) => ({
+    currentPath: "",
+    expanded: [],
+    selected: [],
+    search: { ...state.search, query: "", active: false },
+  }))
+})

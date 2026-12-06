@@ -1,3 +1,4 @@
+import { subscribeActiveHostId } from "@shared/client-api"
 import { create } from "zustand"
 
 /** 快照列表里的「实时」项：始终展示当前正在跑的进程与实时速率。 */
@@ -52,3 +53,11 @@ export const useTrafficLocalStore = create<TrafficLocalState>((set) => ({
   setIgnoreProxy: (value) => set({ ignoreProxy: value }),
   selectRow: (key) => set({ selectedRowKey: key }),
 }))
+
+subscribeActiveHostId(() => {
+  useTrafficLocalStore.setState({
+    selectedIds: [REALTIME_SNAPSHOT_ID],
+    selectionMode: false,
+    selectedRowKey: null,
+  })
+})

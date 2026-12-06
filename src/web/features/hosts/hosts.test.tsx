@@ -1,0 +1,154 @@
+// @vitest-environment jsdom
+import type { HostsOverviewResponse } from "@shared/api-contract"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { HostFeatureErrorBoundary } from "./HostFeatureErrorBoundary"
+import { HostSettingsPage } from "./HostSettingsPage"
+import { HostTabsBar } from "./HostTabsBar"
+
+const sampleOverview: HostsOverviewResponse = {
+  local: {
+    id: "local",
+    instanceId: "inst-local",
+    displayName: "MacBook-Pro",
+    listenHost: "0.0.0.0",
+    port: 51510,
+    mdnsEnabled: true,
+    mdnsPreferredIp: null,
+    registeredIp: "192.168.1.59",
+    interfaces: [
+      { interfaceName: "en1", address: "192.168.1.59", recommended: true },
+      { interfaceName: "en0", address: "10.0.0.12", recommended: false },
+    ],
+  },
+  hosts: [
+    {
+      id: "host-mini",
+      name: "客厅 Mac mini",
+      host: "192.168.1.80",
+      port: 51510,
+      hasPassword: true,
+      source: "manual",
+      mdnsId: null,
+      enabled: true,
+      position: 0,
+      createdAt: 1000,
+      updatedAt: 1000,
+    },
+    {
+      id: "host-hidden",
+      name: "已隐藏主机",
+      host: "192.168.1.81",
+      port: 51510,
+      hasPassword: false,
+      source: "manual",
+      mdnsId: null,
+      enabled: false,
+      position: 1,
+      createdAt: 1000,
+      updatedAt: 1000,
+    },
+  ],
+  discovered: [
+    {
+      instanceId: "inst-linux",
+      name: "Ubuntu-Server",
+      ip: "192.168.1.88",
+      port: 51510,
+      platform: "linux",
+      isSelf: false,
+      alreadyAddedHostId: null,
+      lastSeenAt: 1000,
+    },
+  ],
+}
+
+vi.mock("@shared/client-api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@shared/client-api")>()
+  return {
+    ...actual,
+    fetchHosts: vi.fn(async () => sampleOverview),
+    discoverLanHosts: vi.fn(async () => ({
+      discovered: sampleOverview.discovered,
+    })),
+  }
+})
+
+afterEach(() => {
+  cleanup()
+})
+
+describe("Hosts UI components", () => {
+  it("HostTabsBar 渲染本机与已启用远程主机并支持切换", () => {
+    const onSelectHost = vi.fn()
+    const onOpenHostSettings = vi.fn()
+    render(
+      <HostTabsBar
+        overview={sampleOverview}
+        activeHostId="local"
+        inHostSettings={false}
+        onSelectHost={onSelectHost}
+        onOpenHostSettings={onOpenHostSettings}
+      />
+    )
+
+    expect(screen.getByText("MacBook-Pro")).toBeTruthy()
+    expect(screen.getByText("客厅 Mac mini")).toBeTruthy()
+    expect(screen.queryByText("已隐藏主机")).toBeNull()
+
+    fireEvent.click(screen.getByText("客厅 Mac mini"))
+    expect(onSelectHost).toHaveBeenCalledWith("host-mini")
+
+    fireEvent.click(screen.getByRole("button", { name: /主机/ }))
+    expect(onOpenHostSettings).toHaveBeenCalled()
+  })
+
+  it("HostFeatureErrorBoundary 捕获远程功能页面异常并允许重试与跳转主机设置", () => {
+    const onOpenHostSettings = vi.fn()
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {})
+    const BrokenFeature = () => {
+      throw new Error("目标电脑未安装 FlClash")
+    }
+
+    render(
+      <HostFeatureErrorBoundary
+        hostLabel="Ubuntu-Server"
+        featureLabel="FlClash"
+        onOpenHostSettings={onOpenHostSettings}
+      >
+        <BrokenFeature />
+      </HostFeatureErrorBoundary>
+    )
+
+    expect(screen.getByText("目标电脑未安装 FlClash")).toBeTruthy()
+    expect(
+      screen.getByText("「Ubuntu-Server」上的「FlClash」出现错误")
+    ).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: /主机设置/ }))
+    expect(onOpenHostSettings).toHaveBeenCalled()
+    spy.mockRestore()
+  })
+
+  it("HostSettingsPage 展示 mDNS 注册 IP 并在点击添加连接时自动预填", async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    render(
+      <QueryClientProvider client={client}>
+        <HostSettingsPage onSelectHost={() => {}} />
+      </QueryClientProvider>
+    )
+
+    expect(
+      await screen.findByText("mDNS 已注册：192.168.1.59:51510")
+    ).toBeTruthy()
+    expect(screen.getByText("mDNS 注册地址：192.168.1.88:51510")).toBeTruthy()
+
+    fireEvent.click(screen.getByRole("button", { name: /添加连接/ }))
+    const ipInput = screen.getByLabelText("IP 或主机名") as HTMLInputElement
+    const portInput = screen.getByLabelText("端口") as HTMLInputElement
+    expect(ipInput.value).toBe("192.168.1.88")
+    expect(portInput.value).toBe("51510")
+  })
+})
