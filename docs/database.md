@@ -229,7 +229,7 @@ pnpm vitest run src/server/database/acceptance.test.ts   # 本次端到端验收
 | `COMPUTER_MANAGER_SETTINGS_DB_FILE` | `<项目>/data/settings.sqlite3` | 设置库；测试一律改道到临时文件 |
 | `COMPUTER_MANAGER_CACHE_DB_FILE` | `<项目>/data/cache.sqlite3` | 缓存库；可删除重建，测试同样改道临时文件 |
 
-服务端口由 `APP_PORT` 注入（dev 51509 / 生产 51510），与备份无关。
+服务端口取自 `package.json` 的 `ports`（dev 51509 / 生产 51510），与备份无关。
 
 ### 状态码与错误码
 

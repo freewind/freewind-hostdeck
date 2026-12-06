@@ -37,7 +37,7 @@ if (restoreOutcome?.status === "applied") {
   console.log(`[computer-manager] ${restoreOutcome.message}，启动迁移已通过`)
 }
 
-// 启动时先校验端口，缺失合法的 APP_PORT 就直接失败退出。
+// 启动时先校验端口，缺 package.json 的 ports.prod 就直接失败退出。
 const port = resolveServerPort()
 
 /**
@@ -53,7 +53,7 @@ const server = app.listen(port, BIND_HOST, () => {
   startTrafficSampler()
 })
 
-// 端口来自 APP_PORT：被占用时直接启动失败，不自动换端口。
+// 端口来自 package.json 的 ports.prod：被占用时直接启动失败，不自动换端口。
 server.on("error", (error) => {
   console.error(
     `[computer-manager] 无法监听 ${BIND_HOST}:${port}：${error.message}`

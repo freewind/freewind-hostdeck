@@ -11,7 +11,7 @@
 [package.json](../package.json) 的 `start` 只做一件事：
 
 ```
-APP_PORT=51510 NODE_ENV=production node dist-ssr/server/main.js
+NODE_ENV=production node dist-ssr/server/main.js
 ```
 
 它**不构建**，只运行已经躺在 `dist-ssr/` 里的产物。所以源码改了之后直接重启服务，

@@ -158,19 +158,29 @@ export const DATABASE_BACKUP_STATE_DIR = path.resolve(
     path.join(DATA_DIR, "database-backup-state")
 )
 
+/** 端口分档：与 package.json 的 `ports` 字段同名一一对应。 */
+export type PortMode = "dev" | "prod"
+
 /**
- * 服务端口只由启动命令通过 APP_PORT 显式注入，代码里不留默认值：缺失或非法
- * 一律直接抛错，避免静默退化到别的端口。dev（vite strictPort）与生产（listen）
- * 都要求端口被占用时直接启动失败。
- *
- * 端口分档与具体取值见 package.json：dev 用 51509，生产（start）用 51510。
+ * 端口唯一真源是 package.json 的 ports[mode]；APP_PORT 仅作临时启动覆盖。
+ * 两者都缺失或非法时直接抛错，不留隐式默认值：静默退化到别的端口会让
+ * 前端连不上已配置的地址，也让 dev 与生产互相顶掉。
  */
-export const resolveServerPort = (): number => {
-  const port = Number(process.env.APP_PORT)
+export const resolveServerPort = (mode: PortMode = "prod"): number => {
+  const envRaw = process.env.APP_PORT
+  if (envRaw !== undefined) {
+    const envPort = Number(envRaw)
+    if (!Number.isInteger(envPort) || envPort < 0) {
+      throw new Error(`[computer-manager] APP_PORT 非法：${envRaw}`)
+    }
+    return envPort
+  }
+  const pkg = JSON.parse(
+    fs.readFileSync(path.join(PROJECT_ROOT, "package.json"), "utf8")
+  ) as { ports?: Record<PortMode, number> }
+  const port = Number(pkg.ports?.[mode])
   if (!Number.isInteger(port) || port <= 0) {
-    throw new Error(
-      "[computer-manager] 缺少合法的 APP_PORT 环境变量（端口必须显式指定）"
-    )
+    throw new Error(`[computer-manager] package.json 缺少合法的 ports.${mode}`)
   }
   return port
 }
