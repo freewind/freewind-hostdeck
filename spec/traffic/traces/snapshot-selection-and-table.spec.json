@@ -1,0 +1,140 @@
+{
+  "name": "实时与快照范围切换、代理忽略过滤、排序与移动端抽屉",
+  "steps": [
+    {
+      "desc": "初始处于实时模式：status 按兜底 1 秒轮询，groups 按 5 秒轮询且忽略代理进程",
+      "events": [],
+      "expect": {
+        "view.polling.statusIntervalMs": 1000,
+        "view.polling.groupsIntervalMs": 5000,
+        "view.RateSummaryBar.isRealtime": true,
+        "view.RateSummaryBar.totalsStatus": "loading",
+        "view.SnapshotDrawerTrigger.visible": true,
+        "view.SnapshotSidebar.visibleInline": false,
+        "state.ignoreProxy": true,
+        "state.expandedNames": ["node"]
+      }
+    },
+    {
+      "desc": "加载状态、3 份快照与进程分组后，默认隐藏代理进程 FlClashCore 并统计其余分组",
+      "events": [
+        {
+          "type": "STATUS_OK",
+          "status": {
+            "running": true,
+            "intervalSeconds": 2,
+            "sampledAt": 1765000005,
+            "downloadRate": 1048576,
+            "uploadRate": 131072
+          }
+        },
+        {
+          "type": "SNAPSHOTS_OK",
+          "snapshots": [
+            {
+              "id": "snap-3",
+              "savedAt": 1765000000,
+              "fromAt": 1764996400,
+              "toAt": 1765000000,
+              "rangeText": "12-06 09:00 ~ 12-06 10:00",
+              "savedBy": "manual",
+              "bytesIn": 200,
+              "bytesOut": 1000,
+              "groups": []
+            },
+            {
+              "id": "snap-2",
+              "savedAt": 1764996400,
+              "fromAt": 1764992800,
+              "toAt": 1764996400,
+              "rangeText": "12-06 08:00 ~ 12-06 09:00",
+              "savedBy": "scheduled",
+              "bytesIn": 100,
+              "bytesOut": 500,
+              "groups": []
+            },
+            {
+              "id": "snap-1",
+              "savedAt": 1764992800,
+              "fromAt": 1764989200,
+              "toAt": 1764992800,
+              "rangeText": "12-06 07:00 ~ 12-06 08:00",
+              "savedBy": "scheduled",
+              "bytesIn": 50,
+              "bytesOut": 250,
+              "groups": []
+            }
+          ]
+        },
+        {
+          "type": "GROUPS_OK",
+          "groups": [
+            {
+              "name": "FlClashCore",
+              "bytesIn": 500000,
+              "bytesOut": 4000000,
+              "children": []
+            },
+            {
+              "name": "node",
+              "bytesIn": 200000,
+              "bytesOut": 800000,
+              "children": []
+            },
+            {
+              "name": "curl",
+              "bytesIn": 10000,
+              "bytesOut": 90000,
+              "children": []
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "view.polling.statusIntervalMs": 2000,
+        "view.RateSummaryBar.totalsStatus": "ready",
+        "view.RateSummaryBar.totals.processCount": 2,
+        "view.RateSummaryBar.totals.total": 1100000,
+        "view.ProcessDetailTable.hiddenProxyCount": 1,
+        "view.PageFooterRegion.hiddenProxySuffix": "（已隐藏 1 个代理进程）"
+      }
+    },
+    {
+      "desc": "取消忽略代理进程后，FlClashCore 纳入表格与汇总；点击按名称排序先降序再升序",
+      "events": [
+        { "type": "SET_IGNORE_PROXY", "enabled": false },
+        { "type": "SET_SORT", "key": "name" },
+        { "type": "SET_SORT", "key": "name" }
+      ],
+      "expect": {
+        "view.RateSummaryBar.totals.processCount": 3,
+        "view.ProcessDetailTable.hiddenProxyCount": 0,
+        "view.ProcessDetailTable.sortKey": "name",
+        "view.ProcessDetailTable.descending": false
+      }
+    },
+    {
+      "desc": "选中 snap-3 后停止明细 5 秒轮询；Shift 扩展选中 snap-1 时覆盖中间连续区间 [snap-3, snap-2, snap-1]",
+      "events": [
+        { "type": "SELECT_SNAPSHOT", "id": "snap-3" },
+        { "type": "SELECT_SNAPSHOT", "id": "snap-1", "additive": true }
+      ],
+      "expect": {
+        "view.polling.groupsIntervalMs": null,
+        "view.RateSummaryBar.isRealtime": false,
+        "view.RateSummaryBar.selectedSnapshotCount": 3,
+        "state.selectedIds": ["snap-3", "snap-2", "snap-1"]
+      }
+    },
+    {
+      "desc": "明细读取失败时展示失败空态而不把 0 当成真实流量",
+      "events": [{ "type": "GROUPS_ERR", "message": "ps 执行失败" }],
+      "expect": {
+        "view.RateSummaryBar.totalsStatus": "failed",
+        "view.ProcessTableEmpty.mode": "failed",
+        "view.ProcessDetailTable.visible": false,
+        "view.detailUnavailable": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "validFileNames": [
+    {
+      "fileName": "snapshots-20261012T093405123Z-ab12cd.sqlite3",
+      "expectedId": "ab12cd"
+    },
+    {
+      "fileName": "snapshots-20261231T235959999Z-bk_01-AZ.sqlite3",
+      "expectedId": "bk_01-AZ"
+    }
+  ],
+  "invalidFileNames": [
+    "../snapshots-20261012T093405123Z-ab12cd.sqlite3",
+    "snapshots-20261301T000000000Z-ab12cd.sqlite3",
+    "snapshots-20261012T093405123Z-short.sqlite3",
+    "manifest.json",
+    ".snapshots-20261012T093405123Z-ab12cd.sqlite3.tmp"
+  ],
+  "spaceChecks": [
+    { "sourceBytes": 0, "expectedRequired": 16777216 },
+    { "sourceBytes": 100000000, "expectedRequired": 121777216 }
+  ]
+}

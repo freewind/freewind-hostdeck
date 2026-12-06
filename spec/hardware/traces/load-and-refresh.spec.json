@@ -1,0 +1,132 @@
+{
+  "name": "首屏加载、失败重试与就绪态刷新失败不抹除已有数据",
+  "steps": [
+    {
+      "desc": "初始加载中展示骨架屏，复制/导出/刷新按钮全部禁用",
+      "events": [{ "type": "REQUEST_REFRESH" }, { "type": "REQUEST_EXPORT" }],
+      "expect": {
+        "view.LoadingSkeletonGrid.visible": true,
+        "view.CopyTextButton.disabled": true,
+        "view.ExportTextButton.disabled": true,
+        "view.RefreshButton.disabled": true,
+        "view.ExportTextButton.exportCount": 0
+      }
+    },
+    {
+      "desc": "首次采集失败展示错误横幅并允许重新刷新",
+      "events": [{ "type": "LOAD_ERR", "message": "system_profiler 超时" }],
+      "expect": {
+        "state.mode": "error",
+        "view.LoadingSkeletonGrid.visible": false,
+        "view.ErrorAlertBanner.visible": true,
+        "view.ErrorAlertBanner.message": "system_profiler 超时",
+        "view.RefreshButton.disabled": false,
+        "view.CopyTextButton.disabled": true
+      }
+    },
+    {
+      "desc": "手动刷新后加载成功，9 组卡片全部默认展开且复制/导出可用",
+      "events": [
+        { "type": "REQUEST_REFRESH" },
+        {
+          "type": "LOAD_OK",
+          "data": {
+            "sampledAt": 1700000000000,
+            "machine": {
+              "modelName": "MacBook Pro",
+              "modelIdentifier": "Mac15,6",
+              "processorName": "Apple M3 Pro",
+              "processorSpeed": null,
+              "physicalCores": 12,
+              "logicalCores": 12,
+              "l2Cache": null,
+              "l3Cache": null,
+              "hyperThreading": false,
+              "memoryTotal": 38654705664,
+              "firmwareVersion": null,
+              "osLoaderVersion": null,
+              "uptimeSeconds": 86400,
+              "macOSVersion": "macOS 15.3",
+              "build": "24D60",
+              "architecture": "arm64"
+            },
+            "cpu": {
+              "brand": "Apple M3 Pro",
+              "physicalCores": 12,
+              "logicalCores": 12,
+              "architecture": "arm64",
+              "frequencyMHz": null,
+              "l2CachePerCore": null,
+              "l3Cache": null
+            },
+            "memory": {
+              "total": 38654705664,
+              "type": "LPDDR5",
+              "speed": null,
+              "slots": [],
+              "swapTotal": 0,
+              "swapUsed": 0
+            },
+            "storage": { "volumes": [], "devices": [] },
+            "graphics": { "gpus": [], "displays": [] },
+            "network": {
+              "interfaces": [],
+              "wifi": {
+                "chipset": null,
+                "channel": null,
+                "phyMode": null,
+                "countryCode": null,
+                "signalNoise": null
+              },
+              "bluetooth": {
+                "chipset": null,
+                "status": null,
+                "firmware": null,
+                "address": "11:22:33:44:55:66"
+              }
+            },
+            "power": {
+              "hasBattery": true,
+              "battery": null,
+              "adapter": { "wattage": null, "connected": true },
+              "settings": []
+            },
+            "peripherals": {
+              "usbDevices": [],
+              "audioDevices": [],
+              "cameras": [],
+              "cardReaders": []
+            },
+            "identity": {
+              "serialNumber": "C02ABCDEF123",
+              "hardwareUuid": "11112222-3333-4444-5555-666677778888",
+              "provisioningUdid": null
+            }
+          }
+        }
+      ],
+      "expect": {
+        "state.mode": "ready",
+        "view.ErrorAlertBanner.visible": false,
+        "view.HardwareGroupsGrid.visible": true,
+        "view.HardwareGroupsGrid.expandedGroups.length": 9,
+        "view.CopyTextButton.disabled": false,
+        "view.ExportTextButton.disabled": false,
+        "view.RefreshButton.disabled": false
+      }
+    },
+    {
+      "desc": "就绪态再次刷新失败时保留已展示数据同时显示错误提示",
+      "events": [
+        { "type": "REQUEST_REFRESH" },
+        { "type": "LOAD_ERR", "message": "临时采集失败" }
+      ],
+      "expect": {
+        "state.mode": "ready",
+        "view.HardwareGroupsGrid.visible": true,
+        "view.ErrorAlertBanner.visible": true,
+        "view.ErrorAlertBanner.message": "临时采集失败"
+      }
+    }
+  ]
+}

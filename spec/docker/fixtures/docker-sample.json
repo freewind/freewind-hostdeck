@@ -1,0 +1,138 @@
+{
+  "overview": {
+    "available": true,
+    "version": "27.3.1",
+    "colima": {
+      "installed": true,
+      "running": true,
+      "status": "colima 运行中",
+      "runtime": "docker",
+      "arch": "aarch64",
+      "cpus": 4,
+      "memoryBytes": 8589934592,
+      "diskBytes": 64424509440,
+      "checkedAt": 1700000000000
+    },
+    "containers": {
+      "total": 2,
+      "running": 1,
+      "paused": 0,
+      "stopped": 1
+    },
+    "images": {
+      "total": 2,
+      "sizeBytes": 195800000
+    },
+    "volumes": {
+      "total": 2
+    },
+    "networks": {
+      "total": 4
+    },
+    "checkedAt": 1700000000000
+  },
+  "containers": [
+    {
+      "id": "abc1234567890001",
+      "name": "web-app",
+      "image": "nginx:1.27",
+      "command": "nginx -g daemon off;",
+      "state": "running",
+      "status": "Up 2 hours",
+      "createdAt": 1699992800000,
+      "startedAt": 1699992801000,
+      "ports": [
+        {
+          "hostIp": "127.0.0.1",
+          "hostPort": 8080,
+          "containerPort": 80,
+          "protocol": "tcp"
+        }
+      ],
+      "mounts": [
+        {
+          "type": "volume",
+          "source": "app-data",
+          "destination": "/usr/share/nginx/html",
+          "readOnly": false
+        }
+      ]
+    },
+    {
+      "id": "def1234567890002",
+      "name": "one-shot",
+      "image": "alpine:3.20",
+      "command": "echo hello",
+      "state": "exited",
+      "status": "Exited (0) 10 minutes ago",
+      "createdAt": 1699999000000,
+      "startedAt": null,
+      "ports": [],
+      "mounts": []
+    }
+  ],
+  "images": [
+    {
+      "id": "sha256:111122223333",
+      "repository": "nginx",
+      "tag": "1.27",
+      "sizeBytes": 187000000,
+      "createdAt": 1699900000000,
+      "containers": 1
+    },
+    {
+      "id": "sha256:444455556666",
+      "repository": "alpine",
+      "tag": "3.20",
+      "sizeBytes": 8800000,
+      "createdAt": 1699900100000,
+      "containers": 0
+    }
+  ],
+  "volumes": [
+    {
+      "name": "app-data",
+      "driver": "local",
+      "mountpoint": "/var/lib/docker/volumes/app-data/_data",
+      "createdAt": 1699990000000,
+      "sizeBytes": 4096,
+      "inUse": true
+    },
+    {
+      "name": "unused-vol",
+      "driver": "local",
+      "mountpoint": "/var/lib/docker/volumes/unused-vol/_data",
+      "createdAt": 1699990500000,
+      "sizeBytes": null,
+      "inUse": false
+    }
+  ],
+  "networks": [
+    {
+      "id": "net-bridge-01",
+      "name": "bridge",
+      "driver": "bridge",
+      "scope": "local",
+      "internal": false,
+      "containers": 1,
+      "builtin": true
+    },
+    {
+      "id": "net-custom-02",
+      "name": "app-net",
+      "driver": "bridge",
+      "scope": "local",
+      "internal": false,
+      "containers": 0,
+      "builtin": false
+    }
+  ],
+  "colimaRunningOutput": "time=\"2026-01-01T00:00:00Z\" level=info msg=\"colima is running using Docker\"\ntime=\"2026-01-01T00:00:00Z\" level=info msg=\"arch: aarch64\"\ntime=\"2026-01-01T00:00:00Z\" level=info msg=\"runtime: docker\"",
+  "pullLines": [
+    "a1b2c3d4: Pulling fs layer",
+    "a1b2c3d4: Downloading 1.5MB/3.0MB",
+    "a1b2c3d4: Download complete",
+    "a1b2c3d4: Pull complete",
+    "e5f60718: Already exists"
+  ]
+}

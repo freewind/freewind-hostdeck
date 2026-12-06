@@ -1,0 +1,27 @@
+{
+  "rootPath": "/Users/demo",
+  "currentPath": "/Users/demo/workspace",
+  "entries": [
+    {
+      "name": "docs",
+      "path": "/Users/demo/workspace/docs",
+      "kind": "dir",
+      "size": 0,
+      "modified": 1735689600
+    },
+    {
+      "name": "README.md",
+      "path": "/Users/demo/workspace/README.md",
+      "kind": "file",
+      "size": 2048,
+      "modified": 1735693200
+    },
+    {
+      "name": "archive.tar.gz",
+      "path": "/Users/demo/workspace/archive.tar.gz",
+      "kind": "file",
+      "size": 10485760,
+      "modified": 1735600000
+    }
+  ]
+}

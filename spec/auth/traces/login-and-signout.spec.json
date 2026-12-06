@@ -1,0 +1,92 @@
+{
+  "name": "登录提交流程、失败防重入与无状态退出登录",
+  "steps": [
+    {
+      "desc": "初始检查返回已配置但未登录，展示登录页且默认勾选记住密码",
+      "events": [
+        {
+          "type": "INITIAL_CHECK_OK",
+          "status": { "authenticated": false, "configured": true }
+        }
+      ],
+      "expect": {
+        "state.phase": "unauthenticated",
+        "state.remember": true,
+        "view.AuthCheckingScreen.visible": false,
+        "view.LoginMainRegion.visible": true,
+        "view.PasswordInput.visible": true,
+        "view.RememberPasswordCheckbox.checked": true,
+        "view.LoginSubmitButton.disabled": true,
+        "view.AuthenticatedAppShell.visible": false
+      }
+    },
+    {
+      "desc": "空密码提交被忽略，仍停留在 unauthenticated",
+      "events": [{ "type": "SUBMIT_LOGIN" }],
+      "expect": {
+        "state.phase": "unauthenticated",
+        "view.LoginSubmitButton.loading": false
+      }
+    },
+    {
+      "desc": "输入错误密码并提交，表单进入提交中并锁定输入与按钮",
+      "events": [
+        { "type": "INPUT_PASSWORD", "value": "wrong;pass=1!" },
+        { "type": "TOGGLE_REMEMBER", "remember": false },
+        { "type": "SUBMIT_LOGIN" }
+      ],
+      "expect": {
+        "state.phase": "submitting_login",
+        "state.remember": false,
+        "view.PasswordInput.disabled": true,
+        "view.RememberPasswordCheckbox.disabled": true,
+        "view.LoginSubmitButton.disabled": true,
+        "view.LoginSubmitButton.loading": true,
+        "view.LoginSubmitButton.label": "正在登录…"
+      }
+    },
+    {
+      "desc": "登录接口返回 429 限流错误，保留输入并展示错误提示",
+      "events": [
+        { "type": "LOGIN_ERR", "message": "尝试过于频繁，请 60 秒后重试" }
+      ],
+      "expect": {
+        "state.phase": "unauthenticated",
+        "state.passwordDraft": "wrong;pass=1!",
+        "view.LoginErrorAlert.visible": true,
+        "view.LoginErrorAlert.message": "尝试过于频繁，请 60 秒后重试",
+        "view.LoginSubmitButton.disabled": false
+      }
+    },
+    {
+      "desc": "改输正确密码并勾选记住密码提交成功：写入持久 Cookie、清空密码草稿并进入主控台",
+      "events": [
+        { "type": "INPUT_PASSWORD", "value": "correct^pass!" },
+        { "type": "TOGGLE_REMEMBER", "remember": true },
+        { "type": "SUBMIT_LOGIN" },
+        { "type": "LOGIN_OK" }
+      ],
+      "expect": {
+        "state.phase": "authenticated",
+        "state.passwordDraft": "",
+        "state.cookiePresent": true,
+        "state.cookiePersistent": true,
+        "view.LoginMainRegion.visible": false,
+        "view.AuthenticatedAppShell.visible": true,
+        "view.SignOutButton.visible": true,
+        "view.meta.shouldAttachBearer": true
+      }
+    },
+    {
+      "desc": "点击退出登录：清除本地 Cookie 并进入整页刷新态",
+      "events": [{ "type": "SIGN_OUT" }],
+      "expect": {
+        "state.phase": "signing_out",
+        "state.cookiePresent": false,
+        "state.cookiePersistent": false,
+        "view.AuthenticatedAppShell.visible": false,
+        "view.meta.shouldAttachBearer": false
+      }
+    }
+  ]
+}

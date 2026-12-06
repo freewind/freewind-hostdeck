@@ -1,0 +1,135 @@
+{
+  "name": "目录选择、重命名同步选中路径、删除部分完成保留选择与提交中不可关闭",
+  "initial": {
+    "isDesktop": true,
+    "rootPath": "/Users/demo",
+    "currentPath": "/Users/demo/workspace",
+    "entries": [
+      {
+        "name": "docs",
+        "path": "/Users/demo/workspace/docs",
+        "kind": "dir",
+        "size": 0,
+        "modified": 1735689600
+      },
+      {
+        "name": "README.md",
+        "path": "/Users/demo/workspace/README.md",
+        "kind": "file",
+        "size": 2048,
+        "modified": 1735693200
+      }
+    ]
+  },
+  "steps": [
+    {
+      "desc": "单选文件后启用重命名、下载、复制、移动与删除",
+      "events": [
+        { "type": "SELECT_ONLY", "path": "/Users/demo/workspace/README.md" }
+      ],
+      "expect": {
+        "view.ToolbarActions.canRename": true,
+        "view.ToolbarActions.canDownload": true,
+        "view.ToolbarActions.canDelete": true,
+        "view.ToolbarActions.selectionLabel": "对 README.md 的操作"
+      }
+    },
+    {
+      "desc": "打开重命名弹窗并提交时禁止关闭；完成后选中路径同步为新路径",
+      "events": [
+        { "type": "OPEN_RENAME_MODAL" },
+        { "type": "SET_ENTRY_NAME", "name": "GUIDE.md" },
+        { "type": "SUBMIT_OVERLAY" },
+        { "type": "CLOSE_OVERLAY" }
+      ],
+      "expect": {
+        "view.EntryNameModal.open": true,
+        "view.EntryNameModal.submitting": true,
+        "view.EntryNameModal.canDismiss": false
+      }
+    },
+    {
+      "desc": "重命名成功后旧路径被替换且关闭弹窗",
+      "events": [
+        {
+          "type": "RENAME_OK",
+          "fromPath": "/Users/demo/workspace/README.md",
+          "newName": "GUIDE.md",
+          "message": "已重命名为：GUIDE.md"
+        }
+      ],
+      "expect": {
+        "state.overlay.kind": "none",
+        "state.selected": ["/Users/demo/workspace/GUIDE.md"],
+        "state.lastNotice.kind": "success"
+      }
+    },
+    {
+      "desc": "多选包含目录时禁止下载与重命名，允许批量删除",
+      "events": [
+        {
+          "type": "SYNC_DIRECTORY",
+          "rootPath": "/Users/demo",
+          "currentPath": "/Users/demo/workspace",
+          "entries": [
+            {
+              "name": "docs",
+              "path": "/Users/demo/workspace/docs",
+              "kind": "dir",
+              "size": 0,
+              "modified": 1735689600
+            },
+            {
+              "name": "GUIDE.md",
+              "path": "/Users/demo/workspace/GUIDE.md",
+              "kind": "file",
+              "size": 2048,
+              "modified": 1735693200
+            }
+          ]
+        },
+        {
+          "type": "TOGGLE_SELECTED",
+          "path": "/Users/demo/workspace/docs",
+          "checked": true
+        }
+      ],
+      "expect": {
+        "view.ToolbarActions.canRename": false,
+        "view.ToolbarActions.canDownload": false,
+        "view.ToolbarActions.canDelete": true,
+        "view.ToolbarActions.selectionLabel": "对选中的 2 个条目的操作"
+      }
+    },
+    {
+      "desc": "删除部分失败时发出 warning 且保留原选择供核实",
+      "events": [
+        { "type": "OPEN_DELETE_MODAL" },
+        { "type": "SUBMIT_OVERLAY" },
+        {
+          "type": "DELETE_OK",
+          "result": {
+            "completed": ["/Users/demo/workspace/GUIDE.md"],
+            "failed": [
+              {
+                "path": "/Users/demo/workspace/docs",
+                "message": "没有访问权限"
+              }
+            ],
+            "partial": [],
+            "skipped": [],
+            "bytes": null
+          }
+        }
+      ],
+      "expect": {
+        "state.overlay.kind": "none",
+        "state.lastNotice.kind": "warning",
+        "state.selected": [
+          "/Users/demo/workspace/GUIDE.md",
+          "/Users/demo/workspace/docs"
+        ]
+      }
+    }
+  ]
+}

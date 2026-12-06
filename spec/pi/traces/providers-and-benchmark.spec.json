@@ -1,0 +1,220 @@
+{
+  "name": "Provider 筛选、全部测速并发防重、65s 过期释放与默认项删除保护",
+  "steps": [
+    {
+      "desc": "加载两个 Provider 与全局默认设置，全部测速目标数为 3",
+      "events": [
+        { "type": "FETCH_MODELS_START" },
+        {
+          "type": "FETCH_MODELS_OK",
+          "signature": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "providers": [
+            {
+              "id": "openai",
+              "name": "OpenAI",
+              "baseUrl": "https://api.openai.com/v1",
+              "api": "openai-completions",
+              "hasApiKey": true,
+              "apiKeyPreview": "••••cdef",
+              "models": [
+                { "id": "gpt-4o", "name": "GPT-4o", "maxTokens": 4096 }
+              ]
+            },
+            {
+              "id": "deepseek",
+              "name": "DeepSeek",
+              "baseUrl": "https://api.deepseek.com/v1",
+              "api": "openai-completions",
+              "hasApiKey": true,
+              "apiKeyPreview": "••••1234",
+              "models": [
+                { "id": "deepseek-r1", "maxTokens": 8192 },
+                { "id": "deepseek-chat", "maxTokens": 4096 }
+              ]
+            }
+          ]
+        },
+        { "type": "FETCH_PI_SETTINGS_START" },
+        {
+          "type": "FETCH_PI_SETTINGS_OK",
+          "signature": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "settings": {
+            "defaultProvider": "openai",
+            "defaultModel": "gpt-4o",
+            "defaultThinkingLevel": "medium"
+          }
+        }
+      ],
+      "expect": {
+        "view.ProviderListRegion.totalCount": 2,
+        "view.ProviderListRegion.visibleCount": 2,
+        "view.BenchmarkAllButton.targetCount": 3,
+        "view.BenchmarkAllButton.disabled": false
+      }
+    },
+    {
+      "desc": "搜索关键词仅过滤列表展示，不缩减全部测速目标集合",
+      "events": [{ "type": "SET_PROVIDER_KEYWORD", "keyword": "openai" }],
+      "expect": {
+        "view.ProviderListRegion.visibleCount": 1,
+        "view.ProviderListRegion.totalCount": 2,
+        "view.BenchmarkAllButton.targetCount": 3
+      }
+    },
+    {
+      "desc": "确认全部测速后将 3 个目标置为 pending 且禁用全部测速按钮",
+      "events": [
+        { "type": "OPEN_BENCHMARK_ALL_CONFIRM" },
+        { "type": "CONFIRM_BENCHMARK_ALL" }
+      ],
+      "expect": {
+        "view.BenchmarkAllButton.confirmOpen": false,
+        "view.BenchmarkAllButton.busy": true,
+        "view.BenchmarkAllButton.disabled": true,
+        "view.busyBenchmarkKeys": [
+          "deepseek/deepseek-chat",
+          "deepseek/deepseek-r1",
+          "openai/gpt-4o"
+        ]
+      }
+    },
+    {
+      "desc": "两条完成、一条受理为 running 后，仅剩 running 目标占锁；超过 65s 判为过期释放按钮",
+      "events": [
+        {
+          "type": "BENCHMARK_SUBMIT_COMPLETED",
+          "providerId": "deepseek",
+          "modelId": "deepseek-chat",
+          "record": {
+            "id": "req_bench_ds_chat_01",
+            "requestId": "req_bench_ds_chat_01",
+            "providerId": "deepseek",
+            "modelId": "deepseek-chat",
+            "thinkingLevel": "medium",
+            "configuredMaxTokens": 4096,
+            "status": "done",
+            "message": "测速完成",
+            "metrics": {
+              "firstEventMs": 120,
+              "firstTextMs": 250,
+              "durationMs": 500,
+              "inputTokens": 10,
+              "outputTokens": 20,
+              "textOutputTokens": 20,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 0,
+              "totalTokens": 30,
+              "outputTokensPerSecond": 80,
+              "thinkingTokens": null
+            },
+            "stopReason": "stop",
+            "errorMessage": null,
+            "error": null,
+            "startedAt": 1700000000000,
+            "finishedAt": 1700000000500,
+            "source": "pi-sdk"
+          }
+        },
+        {
+          "type": "BENCHMARK_SUBMIT_COMPLETED",
+          "providerId": "deepseek",
+          "modelId": "deepseek-r1",
+          "record": {
+            "id": "req_bench_ds_r1_0001",
+            "requestId": "req_bench_ds_r1_0001",
+            "providerId": "deepseek",
+            "modelId": "deepseek-r1",
+            "thinkingLevel": "medium",
+            "configuredMaxTokens": 8192,
+            "status": "done",
+            "message": "测速完成",
+            "metrics": {
+              "firstEventMs": 180,
+              "firstTextMs": 420,
+              "durationMs": 900,
+              "inputTokens": 12,
+              "outputTokens": 40,
+              "textOutputTokens": 15,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 0,
+              "totalTokens": 52,
+              "outputTokensPerSecond": 31.25,
+              "thinkingTokens": 25
+            },
+            "stopReason": "stop",
+            "errorMessage": null,
+            "error": null,
+            "startedAt": 1700000000000,
+            "finishedAt": 1700000000900,
+            "source": "pi-sdk"
+          }
+        },
+        {
+          "type": "BENCHMARK_SUBMIT_ACCEPTED",
+          "providerId": "openai",
+          "modelId": "gpt-4o",
+          "record": {
+            "id": "req_bench_openai_001",
+            "requestId": "req_bench_openai_001",
+            "providerId": "openai",
+            "modelId": "gpt-4o",
+            "thinkingLevel": "medium",
+            "configuredMaxTokens": 4096,
+            "status": "running",
+            "message": "测速中",
+            "metrics": {
+              "firstEventMs": null,
+              "firstTextMs": null,
+              "durationMs": null,
+              "inputTokens": null,
+              "outputTokens": null,
+              "textOutputTokens": null,
+              "cacheReadTokens": null,
+              "cacheWriteTokens": null,
+              "totalTokens": null,
+              "outputTokensPerSecond": null,
+              "thinkingTokens": null
+            },
+            "stopReason": null,
+            "errorMessage": null,
+            "error": null,
+            "startedAt": 1700000000000,
+            "finishedAt": null,
+            "source": "pi-sdk"
+          }
+        }
+      ],
+      "expect": {
+        "view.busyBenchmarkKeys": ["openai/gpt-4o"],
+        "view.BenchmarkAllButton.disabled": true
+      }
+    },
+    {
+      "desc": "时钟推进 65001ms 后 running 记录判为过期，释放按钮允许重新测速",
+      "events": [{ "type": "TICK_CLOCK", "nowMs": 1700000065001 }],
+      "expect": {
+        "view.busyBenchmarkKeys": [],
+        "view.BenchmarkAllButton.busy": false,
+        "view.BenchmarkAllButton.disabled": false
+      }
+    },
+    {
+      "desc": "尝试删除默认 Provider 被阻断并展示冲突提示；单模型 Provider 禁止打开删除模型框",
+      "events": [
+        {
+          "type": "OPEN_DELETE_MODEL",
+          "providerId": "openai",
+          "modelId": "gpt-4o"
+        },
+        { "type": "OPEN_DELETE_PROVIDER", "providerId": "openai" },
+        { "type": "CONFIRM_DELETE_PROVIDER" }
+      ],
+      "expect": {
+        "view.DeleteModelConfirmDialog.open": false,
+        "view.DeleteProviderConfirmDialog.open": true,
+        "view.DeleteProviderConfirmDialog.deleting": false,
+        "view.DeleteProviderConfirmDialog.error": "该 provider 是默认项，请先更换默认 provider"
+      }
+    }
+  ]
+}

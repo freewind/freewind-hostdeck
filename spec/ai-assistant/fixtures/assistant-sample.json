@@ -1,0 +1,54 @@
+{
+  "settingsResponse": {
+    "settings": {
+      "providerId": "openai",
+      "modelId": "gpt-5",
+      "thinkingLevel": "medium",
+      "systemPrompt": "简洁回答"
+    },
+    "signature": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "updatedAt": 1765000000000,
+    "defaults": {
+      "systemPrompt": "你是 freewind-computer-manager 的 AI 操作助手。",
+      "enabledTools": ["read", "bash", "write", "edit", "grep", "ls"]
+    }
+  },
+  "session": {
+    "id": "sess-1",
+    "createdAt": 1765000010000,
+    "updatedAt": 1765000060000,
+    "status": "done",
+    "messageCount": 2
+  },
+  "execution": {
+    "id": "exec-1",
+    "sessionId": "sess-1",
+    "status": "done",
+    "cancelled": false,
+    "prompt": "查看当前 Docker 容器列表",
+    "answer": "当前运行着 2 个容器。",
+    "message": null,
+    "startedAt": 1765000020000,
+    "finishedAt": 1765000025000,
+    "eventCount": 4
+  },
+  "messages": [
+    {
+      "role": "user",
+      "text": "查看当前 Docker 容器列表"
+    },
+    {
+      "role": "assistant",
+      "text": "当前运行着 2 个容器。"
+    }
+  ],
+  "toolOutputSample": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"status\":200,\"body\":{\"containers\":[{\"name\":\"caddy\"}]}}"
+      }
+    ],
+    "details": {}
+  }
+}

@@ -1,0 +1,175 @@
+{
+  "name": "连续区间多选合并、删除互斥阻断与移入废纸篓确认闭环",
+  "initial": {
+    "isDesktop": true,
+    "snapshots": [
+      {
+        "id": 40,
+        "startedAt": 1735948800,
+        "finishedAt": 1735948860,
+        "totalSize": 120000000,
+        "dirCount": 130,
+        "fileCount": 1500,
+        "errorCount": 0,
+        "foldedCount": 12
+      },
+      {
+        "id": 30,
+        "startedAt": 1735862400,
+        "finishedAt": 1735862460,
+        "totalSize": 110000000,
+        "dirCount": 125,
+        "fileCount": 1450,
+        "errorCount": 0,
+        "foldedCount": 11
+      },
+      {
+        "id": 20,
+        "startedAt": 1735776000,
+        "finishedAt": 1735776060,
+        "totalSize": 100000000,
+        "dirCount": 120,
+        "fileCount": 1400,
+        "errorCount": 0,
+        "foldedCount": 10
+      },
+      {
+        "id": 10,
+        "startedAt": 1735689600,
+        "finishedAt": 1735689660,
+        "totalSize": 90000000,
+        "dirCount": 115,
+        "fileCount": 1350,
+        "errorCount": 0,
+        "foldedCount": 9
+      }
+    ]
+  },
+  "steps": [
+    {
+      "desc": "进入多选后跨越选中下标 1 到 3，自动补全连续区间 [30, 20, 10] 并可合并",
+      "events": [
+        { "type": "ENTER_MULTI_SELECT", "index": 1 },
+        { "type": "SELECT_MULTI_RANGE", "index": 3 }
+      ],
+      "expect": {
+        "state.checked": [30, 20, 10],
+        "view.MultiSelectToolbar.visible": true,
+        "view.MultiSelectToolbar.checkedCount": 3,
+        "view.MultiSelectToolbar.canMerge": true,
+        "view.MultiSelectToolbar.mergeDeleteCount": 2,
+        "view.RangeSummaryBar.selectedCount": 3,
+        "view.RangeSummaryBar.scanId": 30,
+        "view.RangeSummaryBar.baselineScanId": null
+      }
+    },
+    {
+      "desc": "打开合并确认弹窗并提交：提交期间禁止关闭、退出多选且禁用重复确认",
+      "events": [
+        { "type": "OPEN_MERGE_SNAPSHOTS" },
+        { "type": "CONFIRM_OVERLAY" },
+        { "type": "CLOSE_OVERLAY" }
+      ],
+      "expect": {
+        "state.multiSelect": false,
+        "state.deleteScansBusy": true,
+        "view.MergeSnapshotsConfirmModal.open": true,
+        "view.MergeSnapshotsConfirmModal.keepId": 30,
+        "view.MergeSnapshotsConfirmModal.deleteCount": 2,
+        "view.MergeSnapshotsConfirmModal.submitting": true,
+        "view.MergeSnapshotsConfirmModal.canDismiss": false,
+        "view.MergeSnapshotsConfirmModal.confirmDisabled": true
+      }
+    },
+    {
+      "desc": "合并删除完成后刷新快照列表、关闭弹窗并自动恢复最新基线对比",
+      "events": [
+        {
+          "type": "DELETE_SCANS_OK",
+          "removed": 2,
+          "remainingSnapshots": [
+            {
+              "id": 40,
+              "startedAt": 1735948800,
+              "finishedAt": 1735948860,
+              "totalSize": 120000000,
+              "dirCount": 130,
+              "fileCount": 1500,
+              "errorCount": 0,
+              "foldedCount": 12
+            },
+            {
+              "id": 30,
+              "startedAt": 1735862400,
+              "finishedAt": 1735862460,
+              "totalSize": 110000000,
+              "dirCount": 125,
+              "fileCount": 1450,
+              "errorCount": 0,
+              "foldedCount": 11
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "state.deleteScansBusy": false,
+        "view.MergeSnapshotsConfirmModal.open": false,
+        "view.RangeSummaryBar.scanId": 40,
+        "view.RangeSummaryBar.baselineScanId": 30
+      }
+    },
+    {
+      "desc": "扫描进行中打开单删确认弹窗：确认按钮必须禁用且 CONFIRM_OVERLAY 被忽略",
+      "events": [
+        { "type": "START_MANUAL_SCAN" },
+        {
+          "type": "OPEN_DELETE_SNAPSHOT",
+          "id": 40,
+          "label": "2025-01-04 00:00"
+        },
+        { "type": "CONFIRM_OVERLAY" }
+      ],
+      "expect": {
+        "state.deleteScansBusy": false,
+        "view.DeleteSnapshotConfirmModal.open": true,
+        "view.DeleteSnapshotConfirmModal.targetId": 40,
+        "view.DeleteSnapshotConfirmModal.submitting": false,
+        "view.DeleteSnapshotConfirmModal.confirmDisabled": true,
+        "view.DeleteSnapshotConfirmModal.canDismiss": true
+      }
+    },
+    {
+      "desc": "结束扫描与关闭删除弹窗后，执行移到废纸篓：失败保留弹窗可重试，成功后关闭",
+      "events": [
+        { "type": "SCAN_FAILED", "message": "已取消" },
+        { "type": "CLOSE_OVERLAY" },
+        { "type": "OPEN_TRASH_ENTRY", "path": "/Users/demo/big.iso" },
+        { "type": "CONFIRM_OVERLAY" },
+        { "type": "TRASH_ENTRY_ERR", "message": "权限不足" }
+      ],
+      "expect": {
+        "state.trashBusy": false,
+        "state.lastNotice": "权限不足",
+        "view.TrashEntryConfirmModal.open": true,
+        "view.TrashEntryConfirmModal.targetPath": "/Users/demo/big.iso",
+        "view.TrashEntryConfirmModal.submitting": false,
+        "view.TrashEntryConfirmModal.canDismiss": true
+      }
+    },
+    {
+      "desc": "再次确认移入废纸篓成功后关闭弹窗",
+      "events": [
+        { "type": "CONFIRM_OVERLAY" },
+        {
+          "type": "TRASH_ENTRY_OK",
+          "message": "已移到废纸篓：/Users/demo/big.iso"
+        }
+      ],
+      "expect": {
+        "state.trashBusy": false,
+        "state.lastNotice": "已移到废纸篓：/Users/demo/big.iso",
+        "view.TrashEntryConfirmModal.open": false
+      }
+    }
+  ]
+}

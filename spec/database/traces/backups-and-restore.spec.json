@@ -1,0 +1,120 @@
+{
+  "name": "备份逐项删除留存失败选中、提交恢复计划与不可取消保护",
+  "initial": {
+    "tab": "backups",
+    "backups": [
+      {
+        "id": "bk_alpha1",
+        "fileName": "snapshots-20261012T093405123Z-bk_alpha1.sqlite3",
+        "createdAt": 1791797645123,
+        "sizeBytes": 1048576,
+        "source": "manual",
+        "integrity": { "ok": true },
+        "contentSignature": "a1b2c3d4e5f60718293a4b5c6d7e8f90",
+        "tableCount": 12,
+        "rowCount": 420,
+        "originalFileName": null,
+        "restoreBlockedReason": null
+      },
+      {
+        "id": "bk_beta02",
+        "fileName": "snapshots-20261012T093500000Z-bk_beta02.sqlite3",
+        "createdAt": 1791797700000,
+        "sizeBytes": 2097152,
+        "source": "import",
+        "integrity": { "ok": true },
+        "contentSignature": "0f9e8d7c6b5a49382716051423324150",
+        "tableCount": 8,
+        "rowCount": 120,
+        "originalFileName": "external.sqlite3",
+        "restoreBlockedReason": "缺少应用必要表"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "desc": "不可恢复的备份拒绝打开恢复计划弹窗",
+      "events": [{ "type": "OPEN_RESTORE_PLAN", "backupId": "bk_beta02" }],
+      "expect": {
+        "view.RestorePlanDialog.open": false
+      }
+    },
+    {
+      "desc": "全选并删除备份：部分成功、部分失败，失败项保持选中且展示逐条结果",
+      "events": [
+        { "type": "SELECT_ALL_BACKUPS" },
+        { "type": "OPEN_DELETE_BACKUPS" },
+        { "type": "CONFIRM_DELETE_BACKUPS" },
+        {
+          "type": "DELETE_BACKUPS_OK",
+          "outcome": {
+            "deleted": [
+              {
+                "id": "bk_beta02",
+                "fileName": "snapshots-20261012T093500000Z-bk_beta02.sqlite3"
+              }
+            ],
+            "failed": [
+              {
+                "id": "bk_alpha1",
+                "fileName": "snapshots-20261012T093405123Z-bk_alpha1.sqlite3",
+                "message": "受恢复计划引用"
+              }
+            ]
+          }
+        }
+      ],
+      "expect": {
+        "view.DeleteBackupsDialog.open": false,
+        "view.BackupDeleteResultAlert.visible": true,
+        "state.selectedBackupIds": ["bk_alpha1"],
+        "view.DeleteSelectedBackupsButton.count": 1
+      }
+    },
+    {
+      "desc": "对完整备份提交恢复计划并同步服务端 planned 状态（verified 必须为 false）",
+      "events": [
+        { "type": "OPEN_RESTORE_PLAN", "backupId": "bk_alpha1" },
+        { "type": "CONFIRM_RESTORE_PLAN" },
+        { "type": "RESTORE_PLAN_OK" },
+        {
+          "type": "SYNC_RESTORE_STATE",
+          "restoreState": {
+            "plan": {
+              "id": "plan-001",
+              "backupId": "bk_alpha1",
+              "backupFileName": "snapshots-20261012T093405123Z-bk_alpha1.sqlite3",
+              "status": "planned",
+              "createdAt": 1791797800000,
+              "updatedAt": 1791797800000,
+              "message": "计划已创建，等待重启生效",
+              "unknownReason": null
+            },
+            "verified": false
+          }
+        }
+      ],
+      "expect": {
+        "view.RestorePlanDialog.open": false,
+        "view.RestoreStatusCard.status": "planned",
+        "view.RestoreStatusCard.verified": false,
+        "view.CancelRestoreButton.visible": true
+      }
+    },
+    {
+      "desc": "取消计划遭遇 409 restore_not_cancellable 后立即隐藏取消按钮",
+      "events": [
+        { "type": "REQUEST_CANCEL_RESTORE" },
+        {
+          "type": "CANCEL_RESTORE_ERR",
+          "code": "restore_not_cancellable",
+          "message": "恢复正在执行，不能取消"
+        }
+      ],
+      "expect": {
+        "state.cancelRestoreBlocked": true,
+        "view.CancelRestoreButton.visible": false
+      }
+    }
+  ]
+}

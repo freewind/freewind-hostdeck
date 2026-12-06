@@ -1,0 +1,230 @@
+{
+  "name": "首屏采样、资源详情折叠、范围筛选与搜索、列排序、父子详情抽屉与自动刷新控制",
+  "steps": [
+    {
+      "desc": "初始状态为首屏加载中，默认开启 2 秒自动轮询且资源详情收起",
+      "events": [{ "type": "LIST_FETCH_START" }],
+      "expect": {
+        "view.PageHeaderRegion.loading": true,
+        "view.ResourceSummaryBar.loading": true,
+        "view.ProcessTable.emptyVisible": false,
+        "view.polling.autoRefresh": true,
+        "view.polling.intervalMs": 2000,
+        "view.ResourcesCollapsiblePanel.open": false
+      }
+    },
+    {
+      "desc": "收到采样数据与时钟推进后：展示摘要、高 CPU 进程标记与默认按 CPU 降序",
+      "events": [
+        {
+          "type": "LIST_OK",
+          "currentUser": "peng",
+          "updatedAtMs": 1735689600000,
+          "overview": {
+            "sampledAt": 1735689600000,
+            "system": {
+              "hostname": "freewind-mac",
+              "model": "Mac15,6",
+              "chip": "Apple M3 Pro",
+              "osVersion": "macOS 15.3",
+              "uptimeSeconds": 529200,
+              "userCount": 2
+            },
+            "cpu": {
+              "loadAverage": [2.45, 2.1, 1.85],
+              "coreCount": 12,
+              "coreUsage": [20, 40, 10, 30]
+            },
+            "memory": {
+              "total": 1000,
+              "used": 875,
+              "wired": 200,
+              "compressed": 100,
+              "free": 125,
+              "swapTotal": 200,
+              "swapUsed": 50
+            },
+            "disk": [
+              {
+                "name": "Macintosh HD",
+                "mount": "/",
+                "total": 1000,
+                "used": 600,
+                "free": 400
+              },
+              {
+                "name": "External SSD",
+                "mount": "/Volumes/Work",
+                "total": 2000,
+                "used": 500,
+                "free": 1500
+              }
+            ],
+            "network": {
+              "interfaceName": "en0",
+              "address": "192.168.1.20",
+              "downloadRate": 2097152,
+              "uploadRate": 1048576,
+              "totalDown": 5000,
+              "totalUp": 1200
+            }
+          },
+          "processes": [
+            {
+              "pid": 1,
+              "ppid": 0,
+              "name": "launchd",
+              "command": "/sbin/launchd",
+              "path": "/sbin/launchd",
+              "user": "root",
+              "state": "sleeping",
+              "kind": "daemon",
+              "cpu": 0.4,
+              "memoryBytes": 1000,
+              "threads": 8,
+              "ports": [],
+              "startedAt": 1735160400
+            },
+            {
+              "pid": 420,
+              "ppid": 1,
+              "name": "Safari",
+              "command": "/Applications/Safari.app/Contents/MacOS/Safari",
+              "path": "/Applications/Safari.app/Contents/MacOS/Safari",
+              "user": "peng",
+              "state": "sleeping",
+              "kind": "app",
+              "cpu": 6.5,
+              "memoryBytes": 5000,
+              "threads": 24,
+              "ports": [],
+              "startedAt": 1735680000
+            },
+            {
+              "pid": 421,
+              "ppid": 420,
+              "name": "Safari Helper",
+              "command": "/Applications/Safari.app/Contents/MacOS/Safari Helper",
+              "path": "/Applications/Safari.app/Contents/MacOS/Safari Helper",
+              "user": "peng",
+              "state": "running",
+              "kind": "helper",
+              "cpu": 24.5,
+              "memoryBytes": 8000,
+              "threads": 16,
+              "ports": [],
+              "startedAt": 1735681000
+            },
+            {
+              "pid": 880,
+              "ppid": 1,
+              "name": "node",
+              "command": "/opt/homebrew/bin/node server.js",
+              "path": "/opt/homebrew/bin/node",
+              "user": "peng",
+              "state": "running",
+              "kind": "service",
+              "cpu": 32.0,
+              "memoryBytes": 2000,
+              "threads": null,
+              "ports": [51509, 51510],
+              "startedAt": 1735685000
+            }
+          ]
+        },
+        { "type": "TICK_CLOCK", "nowMs": 1735689603000 }
+      ],
+      "expect": {
+        "view.PageHeaderRegion.loading": false,
+        "view.ResourceSummaryBar.loading": false,
+        "view.ResourceSummaryBar.cpuAveragePercent": 25,
+        "view.ResourceSummaryBar.secondsSinceUpdate": 3,
+        "view.ResourceSummaryBar.totalCount": 4,
+        "view.ResourceSummaryBar.threadCount": 48,
+        "view.ProcessTable.hotPids": [880, 421],
+        "view.ProcessTable.peakMemoryBytes": 8000
+      }
+    },
+    {
+      "desc": "展开顶部资源详情卡并投影内存告警、多卷计数与网络进度",
+      "events": [{ "type": "TOGGLE_RESOURCES_OPEN" }],
+      "expect": {
+        "view.ResourcesCollapsibleTrigger.open": true,
+        "view.ResourcesCollapsibleTrigger.label": "收起资源详情",
+        "view.ResourcesSkeletonGrid.visible": false,
+        "view.ProcessOverviewCards.visible": true,
+        "view.ProcessOverviewCards.memoryWarning": true,
+        "view.ProcessOverviewCards.extraDiskCount": 1,
+        "view.ProcessOverviewCards.downloadBarPercent": 50,
+        "view.ProcessOverviewCards.uploadBarPercent": 25,
+        "view.ProcessOverviewCards.uptimeText": "6 天 3 小时"
+      }
+    },
+    {
+      "desc": "按占用端口范围与关键词过滤，再切回全部并按名称排序（首次升序、二次降序）",
+      "events": [
+        { "type": "SET_SCOPE", "scope": "ports" },
+        { "type": "SET_SEARCH", "search": "51510" }
+      ],
+      "expect": {
+        "view.ResourceSummaryBar.filteredCount": 1,
+        "view.ProcessTable.emptyVisible": false
+      }
+    },
+    {
+      "desc": "搜索无结果时显示空状态；清除搜索切回全部并切换排序方向",
+      "events": [{ "type": "SET_SEARCH", "search": "not-found" }],
+      "expect": {
+        "view.ResourceSummaryBar.filteredCount": 0,
+        "view.ProcessTable.emptyVisible": true
+      }
+    },
+    {
+      "desc": "切回全部并按进程名排序（先升序后降序）",
+      "events": [
+        { "type": "SET_SCOPE", "scope": "all" },
+        { "type": "SET_SEARCH", "search": "" },
+        { "type": "SET_SORT", "key": "name" }
+      ],
+      "expect": {
+        "view.ProcessTable.sortKey": "name",
+        "view.ProcessTable.descending": false
+      }
+    },
+    {
+      "desc": "二次点击名称列切换为降序，切到内存列默认降序",
+      "events": [
+        { "type": "SET_SORT", "key": "name" },
+        { "type": "SET_SORT", "key": "memory" }
+      ],
+      "expect": {
+        "view.ProcessTable.sortKey": "memory",
+        "view.ProcessTable.descending": true
+      }
+    },
+    {
+      "desc": "打开 Safari 详情抽屉并穿透至子进程与父进程，再暂停自动刷新",
+      "events": [
+        { "type": "SELECT_PROCESS", "pid": 420 },
+        { "type": "TOGGLE_AUTO_REFRESH" }
+      ],
+      "expect": {
+        "view.ProcessDetailSheet.open": true,
+        "view.ProcessDetailSheet.ownedByCurrentUser": true,
+        "view.ProcessDetailSheet.permissionNotice": "结束前请确认进程不需要保存数据",
+        "view.polling.autoRefresh": false,
+        "view.polling.intervalMs": null,
+        "view.AutoRefreshToggle.label": "已暂停"
+      }
+    },
+    {
+      "desc": "跳转到系统父进程 launchd 时提示管理员权限，关闭详情后恢复关闭状态",
+      "events": [{ "type": "SELECT_PROCESS", "pid": 1 }],
+      "expect": {
+        "view.ProcessDetailSheet.open": true,
+        "view.ProcessDetailSheet.ownedByCurrentUser": false,
+        "view.ProcessDetailSheet.permissionNotice": "系统进程，需要管理员权限"
+      }
+    }
+  ]
+}

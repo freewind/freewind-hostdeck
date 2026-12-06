@@ -1,0 +1,103 @@
+{
+  "name": "未配置模型引导 -> 配置生效 -> 空参规整与话题流式对话生命周期",
+  "initial": {
+    "viewport": "desktop"
+  },
+  "steps": [
+    {
+      "desc": "设置读取完成但未选模型：隐藏工作区，显示模型未配置引导",
+      "events": [
+        { "type": "SYNC_SETTINGS", "status": "ready", "configured": false },
+        { "type": "SYNC_TOPICS", "status": "ready", "topics": [] }
+      ],
+      "expect": {
+        "view.ModelUnconfiguredBanner.visible": true,
+        "view.TopicListPanel.visibleInline": false,
+        "view.ThreadChatRegion.visible": false
+      }
+    },
+    {
+      "desc": "点击去设置模型并保存有效配置：关闭弹窗并解锁工作区",
+      "events": [
+        {
+          "type": "OPEN_SETTINGS",
+          "providerId": "openai",
+          "modelId": "gpt-5",
+          "selectionValid": true
+        },
+        { "type": "SUBMIT_SETTINGS" },
+        { "type": "SETTINGS_SAVE_OK", "configured": true }
+      ],
+      "expect": {
+        "state.configured": true,
+        "view.ModelUnconfiguredBanner.visible": false,
+        "view.TopicSettingsDialog.open": false,
+        "view.TopicListPanel.visibleInline": true
+      }
+    },
+    {
+      "desc": "URL 传入空参 ?topic=&thread= 规整为 null，且新建话题后自动选中第一个未归档线程",
+      "events": [
+        { "type": "APPLY_LOCATION", "topic": "", "thread": "" },
+        { "type": "OPEN_CREATE_TOPIC" },
+        { "type": "SET_CREATE_TOPIC_TITLE", "title": "理解项目架构" },
+        { "type": "SUBMIT_CREATE_TOPIC" },
+        {
+          "type": "CREATE_TOPIC_OK",
+          "topic": {
+            "id": "topic-1",
+            "title": "理解项目架构",
+            "status": "idle",
+            "threadCount": 1,
+            "unreadCount": 0
+          },
+          "threads": [
+            {
+              "id": "th-default",
+              "title": "默认线程",
+              "archivedAt": null,
+              "messageCount": 0,
+              "unreadCount": 0
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "state.selectedTopicId": "topic-1",
+        "state.selectedThreadId": null,
+        "view.ThreadChatRegion.visible": true,
+        "view.ThreadChatRegion.effectiveThreadId": "th-default",
+        "view.ThreadChatRegion.canSend": true
+      }
+    },
+    {
+      "desc": "发送提问进入执行态：开启轮询、禁用线程写操作，工具执行时展示准确活动标签",
+      "events": [
+        { "type": "SEND_PROMPT", "prompt": "帮我拆成两个线程说明架构" },
+        { "type": "STREAM_TOOL", "name": "create_thread", "status": "running" }
+      ],
+      "expect": {
+        "state.chatRunning": true,
+        "view.ThreadChatRegion.chatStatus": "streaming",
+        "view.ThreadChatRegion.pollingActive": true,
+        "view.CreateThreadButton.disabled": true,
+        "view.ThreadActionMenu.disabled": true,
+        "view.ThreadActivityIndicator.label": "正在新建线程"
+      }
+    },
+    {
+      "desc": "工具结束与流完成：恢复可写状态并清除活动提示",
+      "events": [
+        { "type": "STREAM_TOOL", "name": "reply_thread", "status": "done" },
+        { "type": "STREAM_DONE" }
+      ],
+      "expect": {
+        "state.chatRunning": false,
+        "view.ThreadChatRegion.chatStatus": "ready",
+        "view.ThreadChatRegion.pollingActive": false,
+        "view.CreateThreadButton.disabled": false,
+        "view.ThreadActivityIndicator.visible": false
+      }
+    }
+  ]
+}

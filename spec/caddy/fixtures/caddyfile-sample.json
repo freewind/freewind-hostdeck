@@ -1,0 +1,59 @@
+{
+  "managedCaddyfile": "{\n\tadmin localhost:2019\n}\n\n:80 {\n\ttls internal\n\t# computer-manager:rules:start\n\t# 本区域由 computer-manager 生成，手工改动会在下次应用时被覆盖。\n\t@mm_rule1a2b host api.example.com\n\thandle @mm_rule1a2b {\n\t\treverse_proxy 127.0.0.1:8080\n\t}\n\thandle_path /llm/* {\n\t\treverse_proxy http://127.0.0.1:52390\n\t}\n\thandle /raw/* {\n\t\treverse_proxy https://upstream.internal:8443\n\t}\n\t# computer-manager:rules:end\n}\n",
+  "externalAndUnsupportedCaddyfile": ":80, example.com {\n\ttls internal\n\t@ext host legacy.example.com\n\thandle @ext {\n\t\treverse_proxy 127.0.0.1:9000\n\t}\n\tencode gzip {\n\t\tminimum_length 1024\n\t}\n\trespond /health \"ok\"\n\t# computer-manager:rules:start\n\thandle_path /app/* {\n\t\treverse_proxy 127.0.0.1:3000\n\t}\n\t# computer-manager:rules:end\n}\n",
+  "crlfTemplate": ":80 {\r\n\t# computer-manager:rules:start\r\n\t# computer-manager:rules:end\r\n}\r\n",
+  "sampleRules": [
+    {
+      "id": "rule-host-1",
+      "name": "API 服务",
+      "note": "主 API 域名转发",
+      "matchKind": "host",
+      "host": "api.example.com",
+      "pathPrefix": null,
+      "stripPrefix": false,
+      "upstream": "127.0.0.1:8080",
+      "enabled": true,
+      "sortOrder": 0,
+      "createdAt": 1735689600,
+      "updatedAt": 1735689600
+    },
+    {
+      "id": "rule-path-1",
+      "name": "模型网关",
+      "note": "",
+      "matchKind": "path",
+      "host": null,
+      "pathPrefix": "/llm/*",
+      "stripPrefix": true,
+      "upstream": "http://127.0.0.1:52390",
+      "enabled": true,
+      "sortOrder": 1,
+      "createdAt": 1735689610,
+      "updatedAt": 1735689610
+    },
+    {
+      "id": "rule-path-disabled",
+      "name": "临时下线路径",
+      "note": "停用规则不应写入 Caddyfile",
+      "matchKind": "path",
+      "host": null,
+      "pathPrefix": "/paused/*",
+      "stripPrefix": false,
+      "upstream": "127.0.0.1:4000",
+      "enabled": false,
+      "sortOrder": 2,
+      "createdAt": 1735689620,
+      "updatedAt": 1735689620
+    }
+  ],
+  "sampleApplyRow": {
+    "id": "apply-ver-1",
+    "applied_at": 1735689700,
+    "status": "success",
+    "message": "已应用 3 条规则，并已在运行配置里核实",
+    "rules_json": "[]",
+    "generated_text": ":80 {\n}\n",
+    "config_fingerprint": "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2",
+    "running_fingerprint": "b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3"
+  }
+}

@@ -1,0 +1,176 @@
+{
+  "dbRows": [
+    {
+      "id": "task_disk_scan_01",
+      "request_id": "req_scan_0123456789abcdef",
+      "request_fingerprint": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+      "kind": "disk_scan",
+      "target": "scan:/",
+      "lock_target": "scan:/",
+      "owner_pid": 42100,
+      "error_status": null,
+      "status": "running",
+      "progress": "{\"done\":120,\"total\":null,\"bytesDone\":1048576,\"bytesTotal\":null,\"stage\":\"统计文件\",\"currentTarget\":\"/Users/demo\"}",
+      "message": null,
+      "error": null,
+      "result": null,
+      "started_at": 1735689600,
+      "finished_at": null,
+      "updated_at": 1735689605
+    },
+    {
+      "id": "task_file_copy_01",
+      "request_id": "req_copy_0123456789abcdef",
+      "request_fingerprint": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+      "kind": "file_copy",
+      "target": "files:%2FUsers%2Fdemo%2Fa.txt",
+      "lock_target": "files:mutations",
+      "owner_pid": 42100,
+      "error_status": null,
+      "status": "done",
+      "progress": "{\"done\":2,\"total\":2,\"bytesDone\":2048,\"bytesTotal\":2048,\"stage\":\"完成\",\"currentTarget\":null}",
+      "message": "已复制 2 项",
+      "error": null,
+      "result": "{\"succeeded\":[\"/Users/demo/a.txt\"],\"failed\":[]}",
+      "started_at": 1735689500,
+      "finished_at": 1735689502,
+      "updated_at": 1735689502
+    },
+    {
+      "id": "task_frp_unknown_01",
+      "request_id": "req_frp_0123456789abcdef",
+      "request_fingerprint": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "kind": "frp_config_save",
+      "target": "frp:config",
+      "lock_target": "frp:config",
+      "owner_pid": 99999,
+      "error_status": null,
+      "status": "unknown",
+      "progress": null,
+      "message": null,
+      "error": "任务所属进程已退出，结果未知，请重新读取目标确认",
+      "result": null,
+      "started_at": 1735689400,
+      "finished_at": 1735689410,
+      "updated_at": 1735689410
+    }
+  ],
+  "pendingRequestsRaw": "[{\"requestId\":\"req_scan_0123456789abcdef\",\"kind\":\"disk_scan\",\"target\":\"scan:/\",\"startedAt\":1735689600000,\"taskId\":\"task_disk_scan_01\"},{\"requestId\":\"\",\"kind\":\"file_copy\",\"target\":\"bad\"},{\"requestId\":\"req_no_task_123456\",\"kind\":\"frp_config_save\",\"target\":\"frp:config\",\"startedAt\":\"invalid\",\"taskId\":123}]",
+  "workerMessagesRaw": [
+    {
+      "line": "{\"type\":\"progress\",\"progress\":{\"done\":5,\"total\":10,\"bytesDone\":5120,\"bytesTotal\":10240,\"stage\":\"复制中\",\"currentTarget\":\"/Users/demo/a.txt\"}}",
+      "valid": true,
+      "expectedType": "progress"
+    },
+    {
+      "line": "{\"type\":\"result\",\"result\":{\"message\":\"完成\"},\"message\":\"已完成\",\"status\":\"done\"}",
+      "valid": true,
+      "expectedType": "result"
+    },
+    {
+      "line": "{\"type\":\"failed\",\"error\":\"路径不存在\",\"httpStatus\":404}",
+      "valid": true,
+      "expectedType": "failed"
+    },
+    {
+      "line": "{\"type\":\"result\",\"result\":null,\"message\":null,\"status\":\"running\"}",
+      "valid": false,
+      "expectedType": null
+    },
+    {
+      "line": "{\"type\":\"failed\",\"error\":\"bad\",\"httpStatus\":418}",
+      "valid": false,
+      "expectedType": null
+    },
+    {
+      "line": "not-json-line",
+      "valid": false,
+      "expectedType": null
+    }
+  ],
+  "kindFilterCases": [
+    { "raw": null, "expectedMode": "unfiltered", "expectedKinds": [] },
+    {
+      "raw": "disk_scan, file_copy",
+      "expectedMode": "filtered",
+      "expectedKinds": ["disk_scan", "file_copy"]
+    },
+    {
+      "raw": "INVALID, 123, ;drop",
+      "expectedMode": "empty_mismatch",
+      "expectedKinds": []
+    }
+  ],
+  "rejectionCases": [
+    {
+      "label": "未发出请求（离线阻断）",
+      "input": {
+        "requestSent": false,
+        "resultUnknown": false,
+        "httpStatus": null,
+        "executionStatus": null
+      },
+      "expected": true
+    },
+    {
+      "label": "400 入参校验失败",
+      "input": {
+        "requestSent": true,
+        "resultUnknown": false,
+        "httpStatus": 400,
+        "executionStatus": "failed"
+      },
+      "expected": true
+    },
+    {
+      "label": "409 执行前冲突",
+      "input": {
+        "requestSent": true,
+        "resultUnknown": false,
+        "httpStatus": 409,
+        "executionStatus": "not_started"
+      },
+      "expected": true
+    },
+    {
+      "label": "409 结果未知不可移除",
+      "input": {
+        "requestSent": true,
+        "resultUnknown": false,
+        "httpStatus": 409,
+        "executionStatus": "unknown"
+      },
+      "expected": false
+    },
+    {
+      "label": "408 请求超时不可移除",
+      "input": {
+        "requestSent": true,
+        "resultUnknown": false,
+        "httpStatus": 408,
+        "executionStatus": null
+      },
+      "expected": false
+    },
+    {
+      "label": "500 服务端异常不可移除",
+      "input": {
+        "requestSent": true,
+        "resultUnknown": false,
+        "httpStatus": 500,
+        "executionStatus": "failed"
+      },
+      "expected": false
+    },
+    {
+      "label": "网络中断 resultUnknown 不可移除",
+      "input": {
+        "requestSent": true,
+        "resultUnknown": true,
+        "httpStatus": null,
+        "executionStatus": null
+      },
+      "expected": false
+    }
+  ]
+}

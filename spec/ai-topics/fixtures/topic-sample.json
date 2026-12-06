@@ -1,0 +1,75 @@
+{
+  "topic": {
+    "id": "topic-1",
+    "title": "理解项目架构",
+    "status": "idle",
+    "createdAt": 1765000000000,
+    "updatedAt": 1765000060000,
+    "threadCount": 2,
+    "unreadCount": 1
+  },
+  "threads": [
+    {
+      "id": "th-default",
+      "topicId": "topic-1",
+      "title": "默认线程",
+      "archivedAt": null,
+      "createdBy": "user",
+      "position": 0,
+      "createdAt": 1765000000000,
+      "updatedAt": 1765000050000,
+      "messageCount": 2,
+      "unreadCount": 0
+    },
+    {
+      "id": "th-sse",
+      "topicId": "topic-1",
+      "title": "SSE 重连机制",
+      "archivedAt": null,
+      "createdBy": "agent",
+      "position": 1,
+      "createdAt": 1765000055000,
+      "updatedAt": 1765000060000,
+      "messageCount": 1,
+      "unreadCount": 1
+    },
+    {
+      "id": "th-done",
+      "topicId": "topic-1",
+      "title": "已归档旧问题",
+      "archivedAt": 1765000040000,
+      "createdBy": "user",
+      "position": 2,
+      "createdAt": 1765000010000,
+      "updatedAt": 1765000040000,
+      "messageCount": 2,
+      "unreadCount": 0
+    }
+  ],
+  "messages": [
+    {
+      "id": "m-1",
+      "threadId": "th-default",
+      "role": "user",
+      "body": "帮我讲讲 SSE 是怎么设计的",
+      "seq": 1,
+      "createdAt": 1765000020000
+    },
+    {
+      "id": "m-2",
+      "threadId": "th-default",
+      "role": "agent",
+      "body": "已单独建线程说明 SSE 重连。",
+      "seq": 2,
+      "createdAt": 1765000030000
+    },
+    {
+      "id": "m-3",
+      "threadId": "th-sse",
+      "role": "agent",
+      "body": "服务端由 runner 持有执行，断线只退订不取消。",
+      "seq": 3,
+      "createdAt": 1765000060000
+    }
+  ]
+}

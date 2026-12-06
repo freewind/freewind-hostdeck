@@ -1,0 +1,99 @@
+{
+  "name": "归档线程只读、删线程二次确认防误关闭与防悬空",
+  "initial": {
+    "viewport": "mobile",
+    "settingsStatus": "ready",
+    "configured": true,
+    "topicsStatus": "ready",
+    "topics": [
+      {
+        "id": "topic-1",
+        "title": "部署排查",
+        "status": "idle",
+        "threadCount": 2,
+        "unreadCount": 1
+      }
+    ],
+    "selectedTopicId": "topic-1",
+    "threads": [
+      {
+        "id": "th-1",
+        "title": "默认线程",
+        "archivedAt": null,
+        "messageCount": 3,
+        "unreadCount": 0
+      },
+      {
+        "id": "th-2",
+        "title": "端口冲突",
+        "archivedAt": null,
+        "messageCount": 2,
+        "unreadCount": 1
+      }
+    ]
+  },
+  "steps": [
+    {
+      "desc": "归档 th-2 后未读清零，选中归档线程时展示归档横幅且禁止提问",
+      "events": [
+        {
+          "type": "TOGGLE_ARCHIVE_THREAD_OK",
+          "threadId": "th-2",
+          "archivedAt": 1765000090000
+        },
+        { "type": "SELECT_THREAD", "threadId": "th-2" },
+        { "type": "SEND_PROMPT", "prompt": "尝试在归档线程提问" }
+      ],
+      "expect": {
+        "state.chatRunning": false,
+        "view.ThreadChatRegion.effectiveThreadId": "th-2",
+        "view.ThreadChatRegion.archived": true,
+        "view.ThreadChatRegion.canSend": false,
+        "view.ArchivedThreadBanner.visible": true,
+        "view.ArchivedMessageHistory.visible": true
+      }
+    },
+    {
+      "desc": "发起删除 th-2 打开确认窗，提交中按 Esc/遮罩关闭被拦截",
+      "events": [
+        { "type": "OPEN_DELETE_THREAD", "threadId": "th-2" },
+        { "type": "CONFIRM_DELETE_THREAD" },
+        { "type": "CLOSE_OVERLAY" }
+      ],
+      "expect": {
+        "view.DeleteThreadConfirmModal.open": true,
+        "view.DeleteThreadConfirmModal.submitting": true,
+        "view.DeleteThreadConfirmModal.canDismiss": false,
+        "view.DeleteThreadConfirmModal.messageCount": 2
+      }
+    },
+    {
+      "desc": "删除 th-2 成功后关闭弹窗，活动线程自动回退到 th-1 不悬空",
+      "events": [{ "type": "DELETE_THREAD_OK", "threadId": "th-2" }],
+      "expect": {
+        "view.DeleteThreadConfirmModal.open": false,
+        "state.selectedThreadId": null,
+        "view.ThreadChatRegion.effectiveThreadId": "th-1",
+        "view.ThreadChatRegion.archived": false,
+        "view.ThreadChatRegion.canSend": true
+      }
+    },
+    {
+      "desc": "尝试删除最后一个可用线程 th-1，服务端 409 失败后弹窗保留并展示错误",
+      "events": [
+        { "type": "OPEN_DELETE_THREAD", "threadId": "th-1" },
+        { "type": "CONFIRM_DELETE_THREAD" },
+        {
+          "type": "DELETE_THREAD_ERR",
+          "message": "这是话题里最后一个可用线程，不能删除；可以新建线程后再删"
+        }
+      ],
+      "expect": {
+        "view.DeleteThreadConfirmModal.open": true,
+        "view.DeleteThreadConfirmModal.submitting": false,
+        "view.DeleteThreadConfirmModal.canDismiss": true,
+        "view.DeleteThreadConfirmModal.errorMessage": "这是话题里最后一个可用线程，不能删除；可以新建线程后再删"
+      }
+    }
+  ]
+}

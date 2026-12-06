@@ -1,0 +1,129 @@
+{
+  "name": "分组折叠、敏感字段点选显隐与导出文本强制脱敏",
+  "initial": {
+    "mode": "ready",
+    "isFetching": false,
+    "data": {
+      "sampledAt": 1700000000000,
+      "machine": {
+        "modelName": "Mac Studio",
+        "modelIdentifier": "Mac14,13",
+        "processorName": "Apple M2 Max",
+        "processorSpeed": null,
+        "physicalCores": 12,
+        "logicalCores": 12,
+        "l2Cache": null,
+        "l3Cache": null,
+        "hyperThreading": false,
+        "memoryTotal": 68719476736,
+        "firmwareVersion": null,
+        "osLoaderVersion": null,
+        "uptimeSeconds": 259200,
+        "macOSVersion": "macOS 15.3",
+        "build": "24D60",
+        "architecture": "arm64"
+      },
+      "cpu": {
+        "brand": "Apple M2 Max",
+        "physicalCores": 12,
+        "logicalCores": 12,
+        "architecture": "arm64",
+        "frequencyMHz": null,
+        "l2CachePerCore": null,
+        "l3Cache": null
+      },
+      "memory": {
+        "total": 68719476736,
+        "type": "LPDDR5",
+        "speed": null,
+        "slots": [],
+        "swapTotal": 0,
+        "swapUsed": 0
+      },
+      "storage": { "volumes": [], "devices": [] },
+      "graphics": { "gpus": [], "displays": [] },
+      "network": {
+        "interfaces": [
+          {
+            "name": "en0",
+            "type": "Ethernet",
+            "macAddress": "aa:bb:cc:dd:ee:ff",
+            "ipv4": ["192.168.1.30"],
+            "ipv6": [],
+            "status": "已连接",
+            "speed": "1000baseT",
+            "duplex": "full-duplex"
+          }
+        ],
+        "wifi": {
+          "chipset": null,
+          "channel": null,
+          "phyMode": null,
+          "countryCode": null,
+          "signalNoise": null
+        },
+        "bluetooth": {
+          "chipset": null,
+          "status": null,
+          "firmware": null,
+          "address": "11:22:33:44:55:66"
+        }
+      },
+      "power": {
+        "hasBattery": false,
+        "battery": null,
+        "adapter": { "wattage": null, "connected": true },
+        "settings": []
+      },
+      "peripherals": {
+        "usbDevices": [],
+        "audioDevices": [],
+        "cameras": [],
+        "cardReaders": []
+      },
+      "identity": {
+        "serialNumber": "C02SECRET999",
+        "hardwareUuid": "AAAA1111-2222-3333-4444-555566667777",
+        "provisioningUdid": "00008110-ABCDEF123456"
+      }
+    }
+  },
+  "steps": [
+    {
+      "desc": "折叠整机与电源两组后展开组数量减 2",
+      "events": [
+        { "type": "TOGGLE_GROUP", "group": "machine" },
+        { "type": "TOGGLE_GROUP", "group": "power" }
+      ],
+      "expect": {
+        "view.HardwareGroupsGrid.collapsedCount": 2,
+        "view.HardwareGroupsGrid.expandedGroups.length": 7
+      }
+    },
+    {
+      "desc": "点开序列号与蓝牙地址并触发复制与导出，导出始终保持脱敏",
+      "events": [
+        { "type": "TOGGLE_SENSITIVE", "key": "serial" },
+        { "type": "TOGGLE_SENSITIVE", "key": "bluetooth" },
+        { "type": "COPY_OK" },
+        { "type": "REQUEST_EXPORT" }
+      ],
+      "expect": {
+        "view.HardwareGroupsGrid.revealedCount": 2,
+        "view.CopyTextButton.clipboardStatus": "copied",
+        "view.ExportTextButton.exportCount": 1,
+        "view.ExportPayload.alwaysRedacted": true
+      }
+    },
+    {
+      "desc": "再次点击已显明字段收起，一键隐藏清空剩余明文状态",
+      "events": [
+        { "type": "TOGGLE_SENSITIVE", "key": "serial" },
+        { "type": "HIDE_ALL_SENSITIVE" }
+      ],
+      "expect": {
+        "view.HardwareGroupsGrid.revealedCount": 0
+      }
+    }
+  ]
+}

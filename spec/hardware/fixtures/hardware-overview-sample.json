@@ -1,0 +1,163 @@
+{
+  "sampledAt": 1700000000000,
+  "machine": {
+    "modelName": "MacBook Pro",
+    "modelIdentifier": "Mac15,6",
+    "processorName": "Apple M3 Pro",
+    "processorSpeed": "4.05 GHz",
+    "physicalCores": 12,
+    "logicalCores": 12,
+    "l2Cache": "4 MB",
+    "l3Cache": null,
+    "hyperThreading": false,
+    "memoryTotal": 38654705664,
+    "firmwareVersion": "10151.121.1",
+    "osLoaderVersion": "10151.121.1",
+    "uptimeSeconds": 172800,
+    "macOSVersion": "macOS 15.3",
+    "build": "24D60",
+    "architecture": "arm64"
+  },
+  "cpu": {
+    "brand": "Apple M3 Pro",
+    "physicalCores": 12,
+    "logicalCores": 12,
+    "architecture": "arm64",
+    "frequencyMHz": 4050,
+    "l2CachePerCore": "4 MB",
+    "l3Cache": null
+  },
+  "memory": {
+    "total": 38654705664,
+    "type": "LPDDR5",
+    "speed": "6400 MT/s",
+    "slots": [
+      {
+        "name": "BANK 0/DIMM0",
+        "capacity": 38654705664,
+        "type": "LPDDR5",
+        "speed": "6400 MT/s",
+        "status": "ok"
+      }
+    ],
+    "swapTotal": 2147483648,
+    "swapUsed": 134217728
+  },
+  "storage": {
+    "volumes": [
+      {
+        "name": "Macintosh HD",
+        "mountPoint": "/",
+        "fileSystem": "APFS",
+        "total": 1000000000000,
+        "used": 400000000000,
+        "available": 600000000000,
+        "writable": true
+      }
+    ],
+    "devices": [
+      {
+        "model": "APPLE SSD AP1024Z",
+        "capacity": 1000000000000,
+        "trim": true,
+        "serialNumber": "S5G9NX0T123456",
+        "mediaName": "APPLE SSD AP1024Z Media",
+        "smartStatus": "Verified"
+      }
+    ]
+  },
+  "graphics": {
+    "gpus": [
+      {
+        "model": "Apple M3 Pro",
+        "vendor": "Apple",
+        "deviceId": "0x0001",
+        "memory": null,
+        "bus": "Built-In",
+        "pcieWidth": null,
+        "cores": 18
+      }
+    ],
+    "displays": [
+      {
+        "name": "Built-in Liquid Retina XDR Display",
+        "resolution": "3024 x 1964",
+        "refreshRateHz": 120,
+        "sizeInches": 14.2,
+        "connection": "Internal",
+        "isMain": true
+      }
+    ]
+  },
+  "network": {
+    "interfaces": [
+      {
+        "name": "en0",
+        "type": "AirPort",
+        "macAddress": "aa:bb:cc:dd:ee:ff",
+        "ipv4": ["192.168.1.20"],
+        "ipv6": ["fe80::1"],
+        "status": "已连接",
+        "speed": "1000baseT",
+        "duplex": "full-duplex"
+      }
+    ],
+    "wifi": {
+      "chipset": "Broadcom",
+      "channel": null,
+      "phyMode": null,
+      "countryCode": null,
+      "signalNoise": null
+    },
+    "bluetooth": {
+      "chipset": "Apple Bluetooth",
+      "status": "attrib_on",
+      "firmware": "22.1",
+      "address": "11:22:33:44:55:66"
+    }
+  },
+  "power": {
+    "hasBattery": true,
+    "battery": {
+      "cycleCount": 42,
+      "condition": "Normal",
+      "healthPercent": 98,
+      "maximumCapacity": 6000,
+      "currentCapacity": 5400,
+      "isCharging": false
+    },
+    "adapter": {
+      "wattage": 96,
+      "connected": true
+    },
+    "settings": ["Sleep On Power Button: 1"]
+  },
+  "peripherals": {
+    "usbDevices": [
+      {
+        "name": "Studio Hub",
+        "vendor": "CalDigit",
+        "productId": "0x1234",
+        "serialNumber": "USB-SN-987654",
+        "speed": "10 Gb/s",
+        "power": "500 mA"
+      }
+    ],
+    "audioDevices": [
+      {
+        "name": "MacBook Pro Speakers",
+        "vendor": "Apple Inc.",
+        "outputChannels": 2,
+        "sampleRate": 48000,
+        "transport": "Built-in"
+      }
+    ],
+    "cameras": ["FaceTime HD Camera"],
+    "cardReaders": ["Built-in SD Card Reader"]
+  },
+  "identity": {
+    "serialNumber": "C02ABCDEF123",
+    "hardwareUuid": "11112222-3333-4444-5555-666677778888",
+    "provisioningUdid": "00008120-0011223344556677"
+  }
+}

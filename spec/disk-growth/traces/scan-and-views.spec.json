@@ -1,0 +1,156 @@
+{
+  "name": "响应式抽屉、视图切换联动排序、目录树展开收起与手动对比扫描重置",
+  "initial": {
+    "isDesktop": false,
+    "snapshots": [
+      {
+        "id": 30,
+        "startedAt": 1735862400,
+        "finishedAt": 1735862460,
+        "totalSize": 104857600,
+        "dirCount": 120,
+        "fileCount": 1400,
+        "errorCount": 0,
+        "foldedCount": 12
+      },
+      {
+        "id": 20,
+        "startedAt": 1735776000,
+        "finishedAt": 1735776060,
+        "totalSize": 94371840,
+        "dirCount": 115,
+        "fileCount": 1350,
+        "errorCount": 0,
+        "foldedCount": 11
+      },
+      {
+        "id": 10,
+        "startedAt": 1735689600,
+        "finishedAt": 1735689660,
+        "totalSize": 83886080,
+        "dirCount": 110,
+        "fileCount": 1300,
+        "errorCount": 0,
+        "foldedCount": 10
+      }
+    ]
+  },
+  "steps": [
+    {
+      "desc": "窄屏下打开快照抽屉；切到桌面端时自动收起抽屉并常驻侧栏",
+      "events": [{ "type": "OPEN_MOBILE_DRAWER" }],
+      "expect": {
+        "view.MobileSnapshotDrawerTrigger.visible": true,
+        "view.MobileSnapshotDrawer.open": true,
+        "view.DesktopSnapshotSidebar.visible": false,
+        "view.RangeSummaryBar.scanId": 30,
+        "view.RangeSummaryBar.baselineScanId": 20,
+        "view.RangeSummaryBar.spanDays": 1
+      }
+    },
+    {
+      "desc": "视口切换为桌面端后自动关闭手机抽屉并切到大小视图联动重置排序列",
+      "events": [
+        { "type": "SET_VIEWPORT", "isDesktop": true },
+        { "type": "SET_VIEW", "view": "size" },
+        { "type": "SET_SORT", "key": "size" }
+      ],
+      "expect": {
+        "view.MobileSnapshotDrawer.open": false,
+        "view.MobileSnapshotDrawerTrigger.visible": false,
+        "view.DesktopSnapshotSidebar.visible": true,
+        "view.ViewModeSwitch.activeView": "size",
+        "view.ViewModeSwitch.sortKey": "size",
+        "view.ViewModeSwitch.descending": false
+      }
+    },
+    {
+      "desc": "展开多层目录后再收起父目录时，一并清理其后代展开路径",
+      "events": [
+        { "type": "TOGGLE_EXPANDED", "path": "/Users" },
+        { "type": "TOGGLE_EXPANDED", "path": "/Users/demo" },
+        { "type": "TOGGLE_EXPANDED", "path": "/Users" }
+      ],
+      "expect": {
+        "state.expanded": [""],
+        "view.GrowthTreeTable.visible": true,
+        "view.GrowthTreeTable.expandedCount": 1
+      }
+    },
+    {
+      "desc": "输入关键词切换为平铺搜索表；切到分布图后支持下钻聚焦栈与返回上层",
+      "events": [{ "type": "SET_KEYWORD", "keyword": "  cache " }],
+      "expect": {
+        "view.GrowthTreeTable.visible": false,
+        "view.SearchResultTableRegion.visible": true,
+        "view.SearchResultTableRegion.keyword": "cache"
+      }
+    },
+    {
+      "desc": "切到分布图并逐层聚焦与回退",
+      "events": [
+        { "type": "SET_VIEW", "view": "icicle" },
+        { "type": "ENTER_FOCUS", "path": "/Users" },
+        { "type": "ENTER_FOCUS", "path": "/Users/demo" },
+        { "type": "LEAVE_FOCUS" }
+      ],
+      "expect": {
+        "view.IcicleChartPanel.visible": true,
+        "view.SearchResultTableRegion.visible": false,
+        "view.IcicleChartPanel.focusPath": "/Users",
+        "view.IcicleChartPanel.canGoUp": true,
+        "view.ViewModeSwitch.sortKey": "size"
+      }
+    },
+    {
+      "desc": "触发手动对比扫描并在 202 受理后展示真实进度条，完成后重置聚焦与选择且只报对比摘要",
+      "events": [
+        { "type": "START_MANUAL_SCAN" },
+        {
+          "type": "SCAN_ACCEPTED",
+          "taskId": "task_scan_99",
+          "stage": "统计文件（40 个目录）"
+        },
+        {
+          "type": "SCAN_PROGRESS",
+          "stage": "汇总目录（40 个目录）",
+          "bytesDone": 52428800
+        }
+      ],
+      "expect": {
+        "view.TriggerScanButton.busy": true,
+        "view.TriggerScanButton.disabled": true,
+        "view.ScanProgressBanner.visible": true,
+        "view.ScanProgressBanner.stage": "汇总目录（40 个目录）"
+      }
+    },
+    {
+      "desc": "手动扫描完成（saved=false）：不写库、重置本地展开与聚焦并展示对比差值摘要",
+      "events": [
+        {
+          "type": "SCAN_COMPLETED",
+          "result": {
+            "snapshotId": null,
+            "saved": false,
+            "baselineSnapshotId": 30,
+            "deltaTotalSize": 2048,
+            "deltaFileCount": 3,
+            "fileCount": 1403,
+            "dirCount": 120,
+            "totalSize": 104859648
+          }
+        }
+      ],
+      "expect": {
+        "state.scanBusy": false,
+        "state.focusPath": "",
+        "state.focusStack": [],
+        "state.lastNotice": "与快照 #30 对比：+2048 B，文件 +3",
+        "view.TriggerScanButton.busy": false,
+        "view.ScanProgressBanner.visible": false,
+        "view.IcicleChartPanel.focusPath": "/",
+        "view.IcicleChartPanel.canGoUp": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,123 @@
+{
+  "name": "未配置模型引导跳 Pi 设置 -> 保存模型 -> 上下文预填 -> 流式工具卡片与会话保留",
+  "steps": [
+    {
+      "desc": "带页面上下文打开浮层，但尚未配置模型：展示未配置引导，隐藏聊天区",
+      "events": [
+        { "type": "OPEN_DIALOG", "context": "【AI 助手上下文 · 流量监控】" },
+        { "type": "SYNC_SETTINGS", "status": "ready", "configured": false }
+      ],
+      "expect": {
+        "view.AiAssistantSheet.open": true,
+        "view.AiAssistantSheet.hasInitialContext": true,
+        "view.ModelUnconfiguredAlert.visible": true,
+        "view.AssistantAgentChat.visible": false
+      }
+    },
+    {
+      "desc": "点击「去设置模型」：关闭浮层并记录跳转到 Pi 设置",
+      "events": [{ "type": "OPEN_MODEL_SETTINGS" }],
+      "expect": {
+        "view.AiAssistantSheet.open": false,
+        "view.AiAssistantSheet.pendingNavigation": "piModelSettings"
+      }
+    },
+    {
+      "desc": "在 Pi 助手设置卡片选模型并保存，随后重新打开助手浮层消费上下文",
+      "events": [
+        { "type": "ACK_NAVIGATION" },
+        {
+          "type": "SYNC_SETTINGS_CARD",
+          "status": "ready",
+          "providerId": "",
+          "modelId": "",
+          "thinkingLevel": "__default__",
+          "systemPrompt": "",
+          "defaultSystemPrompt": "默认提示词"
+        },
+        {
+          "type": "SYNC_MODEL_DIRECTORY",
+          "status": "ready",
+          "providersCount": 1,
+          "providerKnown": false,
+          "modelKnown": false
+        },
+        {
+          "type": "UPDATE_SETTINGS_DRAFT",
+          "providerId": "openai",
+          "modelId": "gpt-5",
+          "providerKnown": true,
+          "modelKnown": true
+        },
+        { "type": "SUBMIT_SETTINGS_CARD" },
+        { "type": "SAVE_SETTINGS_OK", "configured": true },
+        { "type": "OPEN_DIALOG", "context": "【AI 助手上下文 · 流量监控】" },
+        { "type": "CONSUME_INITIAL_CONTEXT" }
+      ],
+      "expect": {
+        "view.PiAssistantSettingsCard.selectionValid": true,
+        "view.AiAssistantSheet.open": true,
+        "view.AiAssistantSheet.hasInitialContext": false,
+        "view.ModelUnconfiguredAlert.visible": false,
+        "view.AssistantAgentChat.visible": true,
+        "view.AssistantAgentChat.canSend": true
+      }
+    },
+    {
+      "desc": "发送消息并收到工具与正文增量：新建对话按钮禁用，工具结束不抹掉 input",
+      "events": [
+        { "type": "SEND_PROMPT", "prompt": "查下端口" },
+        { "type": "SET_SESSION_ID", "sessionId": "sess-1" },
+        { "type": "SET_EXECUTION_ID", "executionId": "exec-1" },
+        { "type": "STREAM_DELTA", "kind": "thinking", "delta": "先看端口" },
+        {
+          "type": "STREAM_TOOL",
+          "toolCallId": "tc-1",
+          "name": "call_computer_manager_api",
+          "status": "running",
+          "input": { "method": "GET", "path": "/api/ports/bindings" }
+        },
+        {
+          "type": "STREAM_TOOL",
+          "toolCallId": "tc-1",
+          "name": "call_computer_manager_api",
+          "status": "done",
+          "output": { "status": 200, "body": { "bindings": [] } }
+        },
+        {
+          "type": "STREAM_DELTA",
+          "kind": "text",
+          "delta": "目前没有监听端口。"
+        }
+      ],
+      "expect": {
+        "view.NewConversationButton.disabled": true,
+        "view.RunningHintText.visible": true,
+        "view.AssistantAgentChat.status": "streaming",
+        "view.AssistantAgentChat.canStop": true,
+        "state.messages.1.parts.1.input.path": "/api/ports/bindings",
+        "state.messages.1.parts.1.status": "done"
+      }
+    },
+    {
+      "desc": "流完成并关闭再重开浮层：thinking 定格，sessionId 与历史保留",
+      "events": [
+        {
+          "type": "STREAM_DONE",
+          "status": "done",
+          "sessionId": "sess-1",
+          "message": null
+        },
+        { "type": "CLOSE_DIALOG" },
+        { "type": "OPEN_DIALOG" }
+      ],
+      "expect": {
+        "view.NewConversationButton.disabled": false,
+        "view.AssistantAgentChat.status": "ready",
+        "state.messages.1.parts.0.done": true,
+        "view.AiAssistantSheet.sessionId": "sess-1",
+        "view.AssistantAgentChat.messageCount": 2
+      }
+    }
+  ]
+}

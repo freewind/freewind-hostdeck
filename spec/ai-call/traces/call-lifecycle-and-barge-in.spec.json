@@ -1,0 +1,103 @@
+{
+  "name": "无角色引导建角色 -> 发起通话 -> 按住说话识别 -> 思考过滤与 TTS 朗读打断",
+  "steps": [
+    {
+      "desc": "读取完成但既无会话也无角色：展示空态；点击新通话直接打开角色管理弹窗",
+      "events": [
+        { "type": "SYNC_SESSIONS", "status": "ready", "sessions": [] },
+        { "type": "SYNC_PERSONAS", "personas": [] },
+        { "type": "START_NEW_CALL" }
+      ],
+      "expect": {
+        "view.EmptyCallState.visible": true,
+        "view.CallStage.visible": false,
+        "view.PersonaManagerDialog.open": true
+      }
+    },
+    {
+      "desc": "新建并保存通话角色后关闭弹窗并发起新通话：进入通话台",
+      "events": [
+        { "type": "START_CREATE_PERSONA" },
+        {
+          "type": "UPDATE_PERSONA_DRAFT",
+          "name": "值班顾问",
+          "systemPrompt": "简明扼要回答",
+          "providerId": "openai",
+          "modelId": "gpt-5"
+        },
+        { "type": "SUBMIT_PERSONA" },
+        {
+          "type": "SAVE_PERSONA_OK",
+          "persona": {
+            "id": "p-1",
+            "name": "值班顾问",
+            "systemPrompt": "简明扼要回答",
+            "providerId": "openai",
+            "modelId": "gpt-5"
+          }
+        },
+        { "type": "CLOSE_OVERLAY" },
+        { "type": "START_NEW_CALL" },
+        {
+          "type": "CREATE_CALL_OK",
+          "session": {
+            "id": "call-1",
+            "title": "通话 12月6日 23:45",
+            "status": "idle",
+            "messageCount": 0,
+            "personaId": "p-1",
+            "finishedAt": null
+          }
+        }
+      ],
+      "expect": {
+        "view.PersonaManagerDialog.open": false,
+        "view.CallStage.visible": true,
+        "view.CallStage.activeSessionId": "call-1",
+        "view.CallStatusIndicator.label": "按住说话",
+        "view.TranscriptListRegion.empty": true
+      }
+    },
+    {
+      "desc": "按住说话并松手：进入识别排队与 ASR 识别，显示「正在识别」",
+      "events": [
+        { "type": "PTT_PRESS_START" },
+        { "type": "PTT_RELEASE", "tooShort": false },
+        { "type": "TRANSCRIBE_START" }
+      ],
+      "expect": {
+        "state.holding": false,
+        "state.recognizing": true,
+        "view.CallStatusIndicator.label": "正在识别",
+        "view.CallStatusIndicator.spinning": true
+      }
+    },
+    {
+      "desc": "识别完成合并发送：thinking 增量不进 liveText，正文增量实时展示并开始 TTS 朗读",
+      "events": [
+        { "type": "TRANSCRIBE_OK", "text": "帮我看下磁盘空间" },
+        { "type": "FLUSH_SEND_PROMPT", "text": "帮我看下磁盘空间" },
+        { "type": "STREAM_THINKING_DELTA", "delta": "先调用接口查磁盘" },
+        { "type": "STREAM_TEXT_DELTA", "delta": "我看一下，还剩 120G。" },
+        { "type": "TTS_START" }
+      ],
+      "expect": {
+        "state.liveText": "我看一下，还剩 120G。",
+        "state.busy": true,
+        "state.speaking": true,
+        "view.CallStatusIndicator.phase": "speaking",
+        "view.CallStatusIndicator.label": "正在说",
+        "view.TranscriptListRegion.showLiveBubble": true
+      }
+    },
+    {
+      "desc": "朗读期间用户再次按住说话：立刻打断 TTS 停声并清空旧错误提示",
+      "events": [{ "type": "PTT_PRESS_START" }],
+      "expect": {
+        "state.holding": true,
+        "state.speaking": false,
+        "view.PushToTalkPad.label": "松手发送"
+      }
+    }
+  ]
+}

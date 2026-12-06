@@ -1,0 +1,47 @@
+{
+  "personas": [
+    {
+      "id": "persona-1",
+      "name": "代码顾问",
+      "systemPrompt": "说话干脆直接，先给结论再说原因。",
+      "providerId": "openai",
+      "modelId": "gpt-5",
+      "createdAt": 1765000000000,
+      "updatedAt": 1765000000000
+    }
+  ],
+  "session": {
+    "id": "call-1",
+    "title": "通话 12月6日 23:40",
+    "status": "unknown",
+    "messageCount": 3,
+    "createdAt": 1765000010000,
+    "updatedAt": 1765000060000,
+    "finishedAt": null,
+    "interruptedAt": 1765000058000,
+    "personaId": "persona-1"
+  },
+  "messages": [
+    {
+      "id": "cm-1",
+      "role": "user",
+      "body": "帮我看看 51510 端口是谁占的",
+      "interrupted": false,
+      "createdAt": 1765000020000
+    },
+    {
+      "id": "cm-2",
+      "role": "agent",
+      "body": "我看一下。现在是 node 进程占着 51510 端口。",
+      "interrupted": false,
+      "createdAt": 1765000035000
+    },
+    {
+      "id": "cm-3",
+      "role": "agent",
+      "body": "它的启动命令是 pnpm start，当前监听在全网卡",
+      "interrupted": true,
+      "createdAt": 1765000059000
+    }
+  ]
+}

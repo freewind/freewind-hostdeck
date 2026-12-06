@@ -1,0 +1,123 @@
+{
+  "name": "移动端目录抽屉、搜索结果跳转与上传结果未知防盲重传",
+  "initial": {
+    "isDesktop": false,
+    "rootPath": "/Users/demo",
+    "currentPath": "/Users/demo",
+    "entries": [
+      {
+        "name": "workspace",
+        "path": "/Users/demo/workspace",
+        "kind": "dir",
+        "size": 0,
+        "modified": 1735689600
+      }
+    ]
+  },
+  "steps": [
+    {
+      "desc": "移动端可打开目录抽屉，进入目录后自动关闭并展开祖先路径",
+      "events": [{ "type": "OPEN_MOBILE_TREE" }],
+      "expect": {
+        "view.MobileTreeDrawerTrigger.visible": true,
+        "view.DesktopDirectoryTreePanel.visible": false,
+        "view.MobileDirectoryTreeSheet.open": true
+      }
+    },
+    {
+      "desc": "提交空白搜索为无操作，提交有效关键词清空选择并进入搜索中",
+      "events": [
+        { "type": "ENTER_DIRECTORY", "path": "/Users/demo/workspace" },
+        { "type": "SET_SEARCH_QUERY", "query": "   " },
+        { "type": "SUBMIT_SEARCH" },
+        { "type": "SET_SEARCH_QUERY", "query": "config" },
+        { "type": "SUBMIT_SEARCH" }
+      ],
+      "expect": {
+        "view.MobileDirectoryTreeSheet.open": false,
+        "state.expanded": ["/Users/demo/workspace"],
+        "view.SearchResultsPanel.visible": true,
+        "view.SearchResultsPanel.loading": true
+      }
+    },
+    {
+      "desc": "搜索命中后点击结果跳到所在目录、单选目标并退出搜索",
+      "events": [
+        {
+          "type": "SEARCH_OK",
+          "result": {
+            "root": "/Users/demo/workspace",
+            "query": "config",
+            "matches": [
+              {
+                "path": "/Users/demo/workspace/app/config.yaml",
+                "name": "config.yaml",
+                "kind": "file",
+                "size": 512,
+                "modified": 1735693200,
+                "source": "name",
+                "snippet": null,
+                "lineNumber": null
+              }
+            ],
+            "scannedFiles": 12,
+            "truncated": false
+          }
+        },
+        {
+          "type": "OPEN_SEARCH_RESULT",
+          "entryPath": "/Users/demo/workspace/app/config.yaml"
+        }
+      ],
+      "expect": {
+        "state.currentPath": "/Users/demo/workspace/app",
+        "state.selected": ["/Users/demo/workspace/app/config.yaml"],
+        "view.SearchResultsPanel.visible": false
+      }
+    },
+    {
+      "desc": "上传断网进入结果未知状态后阻止盲目重传，核实后解锁",
+      "events": [
+        {
+          "type": "START_UPLOAD",
+          "targetPath": "/Users/demo/workspace/app",
+          "relativePath": "big.bin"
+        },
+        {
+          "type": "UPLOAD_UNKNOWN",
+          "targetPath": "/Users/demo/workspace/app",
+          "relativePath": "big.bin"
+        },
+        {
+          "type": "START_UPLOAD",
+          "targetPath": "/Users/demo/workspace/app",
+          "relativePath": "big.bin"
+        }
+      ],
+      "expect": {
+        "view.UploadGuard.activeCount": 0,
+        "view.UploadGuard.unresolvedCount": 1,
+        "state.lastNotice.kind": "warning"
+      }
+    },
+    {
+      "desc": "核实后清除未知锁，允许再次上传",
+      "events": [
+        {
+          "type": "RESOLVE_UNKNOWN_UPLOAD",
+          "targetPath": "/Users/demo/workspace/app",
+          "relativePath": "big.bin"
+        },
+        {
+          "type": "START_UPLOAD",
+          "targetPath": "/Users/demo/workspace/app",
+          "relativePath": "big.bin"
+        }
+      ],
+      "expect": {
+        "view.UploadGuard.unresolvedCount": 0,
+        "view.UploadGuard.activeCount": 1
+      }
+    }
+  ]
+}

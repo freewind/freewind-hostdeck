@@ -1,0 +1,150 @@
+{
+  "name": "新建容器校验与 409 留表单、容器日志按需读取、运行中容器强删确认",
+  "steps": [
+    {
+      "desc": "打开新建容器弹窗，提交非法镜像与相对挂载路径时拦截在本地并保留表单",
+      "events": [
+        { "type": "OPEN_CREATE_CONTAINER" },
+        {
+          "type": "PATCH_CREATE_FORM",
+          "patch": {
+            "image": "",
+            "volumes": [{ "source": "vol-a", "destination": "relative/path" }]
+          }
+        },
+        {
+          "type": "SUBMIT_CREATE_CONTAINER",
+          "requestId": "req_create_bad_0001"
+        }
+      ],
+      "expect": {
+        "view.CreateContainerModal.open": true,
+        "view.CreateContainerModal.busy": false,
+        "view.CreateContainerModal.fieldErrors.image": "请填写镜像地址",
+        "view.CreateContainerModal.fieldErrors.volumes": "容器内路径必须是绝对路径（以 / 开头）"
+      }
+    },
+    {
+      "desc": "填写合法参数提交后收到 409（本地无镜像）留在表单内展示，改为 202 受理则关闭弹窗",
+      "events": [
+        {
+          "type": "PATCH_CREATE_FORM",
+          "patch": {
+            "image": "alpine:3.20",
+            "name": "test-alpine",
+            "volumes": [{ "source": "vol-a", "destination": "/data" }]
+          }
+        },
+        {
+          "type": "SUBMIT_CREATE_CONTAINER",
+          "requestId": "req_create_409_0001"
+        },
+        {
+          "type": "DOCKER_ACTION_ERR",
+          "message": "本地没有该镜像，请先在镜像页拉取"
+        }
+      ],
+      "expect": {
+        "view.CreateContainerModal.open": true,
+        "view.CreateContainerModal.busy": false,
+        "view.CreateContainerModal.failure": "本地没有该镜像，请先在镜像页拉取",
+        "view.dockerBusy": false
+      }
+    },
+    {
+      "desc": "重新提交新建请求并收到 202 受理时关闭弹窗并保持任务忙碌态，核实完成后归位",
+      "events": [
+        {
+          "type": "SUBMIT_CREATE_CONTAINER",
+          "requestId": "req_create_202_0002"
+        },
+        { "type": "DOCKER_ACTION_ACCEPTED", "taskId": "task-create-1" },
+        {
+          "type": "RECONCILE_DOCKER_TASK_OK",
+          "message": "已创建并启动 test-alpine"
+        }
+      ],
+      "expect": {
+        "view.CreateContainerModal.open": false,
+        "view.dockerBusy": false,
+        "state.lastSuccessMessage": "已创建并启动 test-alpine"
+      }
+    },
+    {
+      "desc": "加载容器列表后打开运行中容器日志抽屉并按需读取末段日志",
+      "events": [
+        {
+          "type": "FETCH_CONTAINERS_OK",
+          "containers": [
+            {
+              "id": "abc1234567890001",
+              "name": "web-app",
+              "image": "nginx:1.27",
+              "command": "nginx",
+              "state": "running",
+              "status": "Up 2 hours",
+              "createdAt": 1699992800000,
+              "startedAt": 1699992801000,
+              "ports": [],
+              "mounts": []
+            }
+          ],
+          "skipped": []
+        },
+        { "type": "OPEN_CONTAINER_LOGS", "containerId": "abc1234567890001" },
+        {
+          "type": "CONTAINER_LOGS_OK",
+          "response": {
+            "containerId": "abc1234567890001",
+            "lines": ["ready on :80", "GET / 200"],
+            "truncated": true,
+            "fetchedAt": 1700000050000
+          }
+        }
+      ],
+      "expect": {
+        "view.ContainerLogsDrawer.open": true,
+        "view.ContainerLogsDrawer.containerName": "web-app",
+        "view.ContainerLogsDrawer.lineCount": 2,
+        "view.ContainerLogsDrawer.truncated": true
+      }
+    },
+    {
+      "desc": "关闭日志后对运行中容器发起删除，必须走显式强制删除确认",
+      "events": [
+        { "type": "CLOSE_OVERLAY" },
+        {
+          "type": "OPEN_CONTAINER_DANGER",
+          "containerId": "abc1234567890001",
+          "action": "remove"
+        },
+        {
+          "type": "CONFIRM_CONTAINER_DANGER",
+          "requestId": "req_rm_without_force"
+        }
+      ],
+      "expect": {
+        "view.ContainerDangerConfirmDialog.open": true,
+        "view.ContainerDangerConfirmDialog.requireForceDelete": true,
+        "view.ContainerDangerConfirmDialog.confirmLabel": "强制删除容器 web-app",
+        "view.dockerBusy": false
+      }
+    },
+    {
+      "desc": "显式传 force=true 提交强制删除并完成",
+      "events": [
+        {
+          "type": "CONFIRM_CONTAINER_DANGER",
+          "requestId": "req_rm_with_force_01",
+          "force": true
+        },
+        { "type": "DOCKER_ACTION_OK", "message": "已删除 web-app" }
+      ],
+      "expect": {
+        "view.ContainerDangerConfirmDialog.open": false,
+        "view.dockerBusy": false,
+        "state.lastSuccessMessage": "已删除 web-app"
+      }
+    }
+  ]
+}

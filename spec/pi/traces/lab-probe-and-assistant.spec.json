@@ -1,0 +1,131 @@
+{
+  "name": "能力探测 Thinking 回退、70s 陈旧超时中止、会话隔离与 AI 助手目录一致性",
+  "steps": [
+    {
+      "desc": "切换到 probe 分区并加载带 thinkingLevelMap 的模型后，off 自动降级到首个支持档位 low",
+      "events": [
+        { "type": "SELECT_TAB", "tab": "probe" },
+        { "type": "FETCH_MODELS_START" },
+        {
+          "type": "FETCH_MODELS_OK",
+          "signature": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "providers": [
+            {
+              "id": "deepseek",
+              "name": "DeepSeek",
+              "baseUrl": "https://api.deepseek.com/v1",
+              "api": "openai-completions",
+              "hasApiKey": true,
+              "models": [
+                {
+                  "id": "deepseek-r1",
+                  "maxTokens": 8192,
+                  "thinkingLevelMap": {
+                    "off": null,
+                    "minimal": null,
+                    "low": "low",
+                    "medium": "medium",
+                    "high": "high"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "SELECT_LAB_PROVIDER",
+          "providerId": "deepseek",
+          "nextSessionId": "00000000-0000-4000-8000-000000000002"
+        },
+        {
+          "type": "SELECT_LAB_MODEL",
+          "modelId": "deepseek-r1",
+          "nextSessionId": "00000000-0000-4000-8000-000000000003"
+        }
+      ],
+      "expect": {
+        "view.activeTab": "probe",
+        "view.effectiveThinking": "low",
+        "state.labSessionId": "00000000-0000-4000-8000-000000000003",
+        "view.LabSubmitButton.disabled": false
+      }
+    },
+    {
+      "desc": "发起探测并收到 running 进度后，禁用重复发送与清空会话，启用中止按钮",
+      "events": [
+        { "type": "LAB_SUBMIT_START", "requestId": "req_lab_probe_000001" },
+        {
+          "type": "LAB_SUBMIT_OK",
+          "run": {
+            "id": "req_lab_probe_000001",
+            "sessionId": null,
+            "providerId": "deepseek",
+            "modelId": "deepseek-r1",
+            "mode": "probe",
+            "status": "running",
+            "message": "执行中",
+            "samples": [
+              {
+                "requestedThinking": "off",
+                "requestedMaxTokens": 128,
+                "sentParameters": null,
+                "status": "rejected",
+                "stopReason": "configured_unsupported",
+                "outputTokens": null
+              }
+            ],
+            "updatedAt": 1700000000000
+          }
+        }
+      ],
+      "expect": {
+        "view.labBusy": true,
+        "view.LabSubmitButton.disabled": true,
+        "view.LabClearSessionButton.disabled": true,
+        "view.LabCancelButton.disabled": false,
+        "view.LabProgressBanner.visible": true,
+        "view.LabProgressBanner.completedSamples": 1,
+        "view.LabProgressBanner.totalSamples": 4
+      }
+    },
+    {
+      "desc": "超过 70s 无进展时标记超时按结果未知处理，用户显式中止后状态固定为 unknown",
+      "events": [
+        { "type": "TICK_CLOCK", "nowMs": 1700000070001 },
+        { "type": "LAB_CANCEL_START" },
+        { "type": "LAB_CANCEL_OK" }
+      ],
+      "expect": {
+        "view.labBusy": false,
+        "state.labActiveRun.status": "unknown",
+        "view.LabSubmitButton.disabled": false,
+        "view.LabClearSessionButton.disabled": false,
+        "view.LabCancelButton.disabled": true
+      }
+    },
+    {
+      "desc": "切换到 AI 助手分区后，若已保存的助手模型已不在目录里则禁用保存按钮",
+      "events": [
+        { "type": "SELECT_TAB", "tab": "assistant" },
+        { "type": "FETCH_ASSISTANT_START" },
+        {
+          "type": "FETCH_ASSISTANT_OK",
+          "signature": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "defaultSystemPrompt": "默认提示词",
+          "settings": {
+            "providerId": "removed-provider",
+            "modelId": "removed-model"
+          }
+        },
+        { "type": "SAVE_ASSISTANT_START" }
+      ],
+      "expect": {
+        "view.activeTab": "assistant",
+        "view.assistantSelectionValid": false,
+        "view.AiAssistantSettingsPanel.selectionValid": false,
+        "view.SaveAiAssistantSettingsButton.disabled": true,
+        "state.assistantSaving": false
+      }
+    }
+  ]
+}

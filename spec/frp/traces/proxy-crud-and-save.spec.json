@@ -1,0 +1,153 @@
+{
+  "name": "隧道增改删草稿编辑与 202 后台保存核实闭环",
+  "steps": [
+    {
+      "desc": "初始加载配置后处于已保存状态且展示服务端信息",
+      "events": [
+        { "type": "FETCH_CONFIG_START" },
+        {
+          "type": "FETCH_CONFIG_OK",
+          "config": {
+            "server": {
+              "serverAddr": "1.2.3.4",
+              "serverPort": 7000,
+              "authMethod": "token",
+              "authToken": "secret-token",
+              "configPath": "/Users/test/frpc.toml",
+              "binaryPath": "/opt/homebrew/bin/frpc",
+              "launchdLabel": "com.pengli.frpc-xianyu",
+              "state": "running",
+              "pid": 4321,
+              "startedAt": 1700000000
+            },
+            "proxies": [
+              {
+                "name": "ssh-mac",
+                "type": "tcp",
+                "localIP": "127.0.0.1",
+                "localPort": 22,
+                "remotePort": 22022
+              }
+            ],
+            "savedSignature": "{\"serverAddr\":\"1.2.3.4\",\"serverPort\":7000,\"authMethod\":\"token\",\"authToken\":\"secret-token\",\"proxies\":[{\"name\":\"ssh-mac\",\"type\":\"tcp\",\"localIP\":\"127.0.0.1\",\"localPort\":22,\"remotePort\":22022}]}"
+          }
+        }
+      ],
+      "expect": {
+        "view.hasConfig": true,
+        "view.dirty": false,
+        "view.DirtyStatusBadge.status": "saved",
+        "view.SaveConfigButton.disabled": true,
+        "view.DiscardDraftButton.visible": false,
+        "view.launchCommand": "/opt/homebrew/bin/frpc -c /Users/test/frpc.toml"
+      }
+    },
+    {
+      "desc": "打开新增隧道弹窗并校验重名失败时保留弹窗与报错",
+      "events": [
+        { "type": "OPEN_CREATE_PROXY" },
+        {
+          "type": "SUBMIT_PROXY_FORM",
+          "form": {
+            "name": "ssh-mac",
+            "type": "tcp",
+            "localIP": "127.0.0.1",
+            "localPort": "3000",
+            "remotePort": "33000"
+          }
+        }
+      ],
+      "expect": {
+        "view.ProxyFormModal.open": true,
+        "view.ProxyFormModal.formError": "隧道名 ssh-mac 已存在",
+        "view.SaveConfigButton.disabled": true,
+        "view.editProtected": true
+      }
+    },
+    {
+      "desc": "提交合法新隧道进入本地脏草稿，保存与放弃按钮可用",
+      "events": [
+        {
+          "type": "SUBMIT_PROXY_FORM",
+          "form": {
+            "name": "web-panel",
+            "type": "http",
+            "localIP": "127.0.0.1",
+            "localPort": "51510",
+            "remotePort": "34082"
+          }
+        }
+      ],
+      "expect": {
+        "view.ProxyFormModal.open": false,
+        "view.dirty": true,
+        "view.DirtyStatusBadge.status": "dirty",
+        "view.ProxyListCard.totalCount": 2,
+        "view.DiscardDraftButton.visible": true,
+        "view.SaveConfigButton.disabled": false
+      }
+    },
+    {
+      "desc": "提交保存并收到 202 受理时仍保持脏态与保存禁用，防止误报已保存",
+      "events": [
+        { "type": "REQUEST_SAVE", "requestId": "req_frp_save_000001" },
+        { "type": "SAVE_ACCEPTED", "taskId": "task-frp-1" }
+      ],
+      "expect": {
+        "state.saveStatus.kind": "running_task",
+        "view.saving": true,
+        "view.dirty": true,
+        "view.AddProxyButton.disabled": true,
+        "view.RefreshConfigButton.disabled": true,
+        "view.DiscardDraftButton.disabled": true,
+        "view.SaveConfigButton.disabled": true
+      }
+    },
+    {
+      "desc": "后台任务完成并核实磁盘配置后清除脏态并恢复可编辑",
+      "events": [
+        {
+          "type": "RECONCILE_SAVED_OK",
+          "config": {
+            "server": {
+              "serverAddr": "1.2.3.4",
+              "serverPort": 7000,
+              "authMethod": "token",
+              "authToken": "secret-token",
+              "configPath": "/Users/test/frpc.toml",
+              "binaryPath": "/opt/homebrew/bin/frpc",
+              "launchdLabel": "com.pengli.frpc-xianyu",
+              "state": "running",
+              "pid": 4321,
+              "startedAt": 1700000000
+            },
+            "proxies": [
+              {
+                "name": "ssh-mac",
+                "type": "tcp",
+                "localIP": "127.0.0.1",
+                "localPort": 22,
+                "remotePort": 22022
+              },
+              {
+                "name": "web-panel",
+                "type": "http",
+                "localIP": "127.0.0.1",
+                "localPort": 51510,
+                "remotePort": 34082
+              }
+            ],
+            "savedSignature": "{\"serverAddr\":\"1.2.3.4\",\"serverPort\":7000,\"authMethod\":\"token\",\"authToken\":\"secret-token\",\"proxies\":[{\"name\":\"ssh-mac\",\"type\":\"tcp\",\"localIP\":\"127.0.0.1\",\"localPort\":22,\"remotePort\":22022},{\"name\":\"web-panel\",\"type\":\"http\",\"localIP\":\"127.0.0.1\",\"localPort\":51510,\"remotePort\":34082}]}"
+          }
+        }
+      ],
+      "expect": {
+        "state.saveStatus.kind": "idle",
+        "view.saving": false,
+        "view.dirty": false,
+        "view.DirtyStatusBadge.status": "saved",
+        "view.AddProxyButton.disabled": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,106 @@
+{
+  "name": "首屏加载、跟随服务端刷新间隔与暂停/恢复轮询",
+  "steps": [
+    {
+      "desc": "初始状态展示骨架屏，按兜底 3 秒/3 秒/5 秒间隔轮询",
+      "events": [],
+      "expect": {
+        "view.PageHeaderRegion.loading": true,
+        "view.MetricsSkeletonGrid.visible": true,
+        "view.RefreshStatusText.mode": "loading",
+        "view.polling.paused": false,
+        "view.polling.overviewIntervalMs": 3000,
+        "view.polling.processesIntervalMs": 3000,
+        "view.polling.portsIntervalMs": 5000
+      }
+    },
+    {
+      "desc": "收到服务端概览（refreshIntervalSeconds=5）后切换为就绪态并跟随服务端间隔",
+      "events": [
+        {
+          "type": "OVERVIEW_OK",
+          "overview": {
+            "sampledAt": 1700000000000,
+            "refreshIntervalSeconds": 5,
+            "system": {
+              "hostname": "freewind-mac",
+              "model": "Mac15,6",
+              "chip": "Apple M3 Pro",
+              "osVersion": "macOS 15.3",
+              "uptimeSeconds": 90060,
+              "userCount": 2
+            },
+            "cpu": {
+              "loadAverage": [2.4, 1.8, 1.5],
+              "coreCount": 12,
+              "coreUsage": [18, 22, 15, 10]
+            },
+            "memory": {
+              "total": 38654705664,
+              "used": 12884901888,
+              "wired": 4294967296,
+              "compressed": 2147483648,
+              "free": 19327352832,
+              "swapTotal": 2147483648,
+              "swapUsed": 268435456
+            },
+            "disk": [
+              {
+                "name": "系统盘",
+                "mount": "/",
+                "total": 1000000000000,
+                "used": 450000000000,
+                "free": 550000000000
+              }
+            ],
+            "network": {
+              "interfaceName": "en0",
+              "address": "192.168.1.20",
+              "downloadRate": 1048576,
+              "uploadRate": 262144,
+              "totalDown": 500000000,
+              "totalUp": 120000000
+            }
+          }
+        }
+      ],
+      "expect": {
+        "view.PageHeaderRegion.loading": false,
+        "view.MetricsSkeletonGrid.visible": false,
+        "view.RefreshStatusText.mode": "ready",
+        "view.polling.overviewIntervalMs": 5000,
+        "view.HostInfoBar.hostname": "freewind-mac",
+        "view.HostInfoBar.uptimeText": "1 天 1 小时 1 分",
+        "view.MemoryMetricCard.pressure.level": "ok",
+        "view.MemoryMetricCard.swapTight": false
+      }
+    },
+    {
+      "desc": "暂停刷新后三路轮询全部停止，仍允许手动刷新与跳转功能页",
+      "events": [
+        { "type": "TOGGLE_PAUSED" },
+        { "type": "REQUEST_REFRESH" },
+        { "type": "NAVIGATE_FEATURE", "feature": "processes" }
+      ],
+      "expect": {
+        "view.polling.paused": true,
+        "view.polling.overviewIntervalMs": null,
+        "view.polling.processesIntervalMs": null,
+        "view.polling.portsIntervalMs": null,
+        "view.PauseRefreshButton.label": "继续刷新",
+        "view.RefreshStatusText.mode": "paused",
+        "state.refreshRequestSeq": 1,
+        "state.lastNavigatedFeature": "processes"
+      }
+    },
+    {
+      "desc": "继续刷新后恢复遵循服务端间隔的轮询",
+      "events": [{ "type": "SET_PAUSED", "paused": false }],
+      "expect": {
+        "view.polling.paused": false,
+        "view.polling.overviewIntervalMs": 5000,
+        "view.PauseRefreshButton.label": "暂停刷新"
+      }
+    }
+  ]
+}

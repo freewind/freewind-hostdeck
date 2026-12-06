@@ -1,0 +1,30 @@
+{
+  "standardMcpServersJson": "{\n  \"mcpServers\": {\n    \"memory-server\": {\n      \"type\": \"stdio\",\n      \"command\": \"npx\",\n      \"args\": [\"-y\", \"@modelcontextprotocol/server-memory\"],\n      \"env\": { \"NODE_ENV\": \"production\" },\n      \"timeout\": 120,\n      \"oauth\": { \"clientId\": \"ignored\" }\n    },\n    \"remote-docs\": {\n      \"type\": \"streamable-http\",\n      \"url\": \"https://mcp.example.com/mcp\"\n    }\n  }\n}",
+  "sseUnsupportedJson": "{\n  \"legacy\": {\n    \"type\": \"sse\",\n    \"url\": \"https://mcp.example.com/sse\"\n  }\n}",
+  "rawToolSchema": {
+    "type": "object",
+    "properties": {
+      "path": { "type": "string", "description": "目标路径" },
+      "count": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "default": 10
+      },
+      "mode": { "type": "string", "enum": ["fast", "full"] },
+      "dryRun": { "type": "boolean", "default": true },
+      "tags": { "type": "array", "items": { "type": "string" } },
+      "weird": { "type": "custom-unknown" }
+    },
+    "required": ["path", "ghostField"]
+  },
+  "rawAnnotationsSamples": {
+    "readOnly": { "readOnlyHint": true, "destructiveHint": true },
+    "omitted": {},
+    "nonDestructiveWrite": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  }
+}

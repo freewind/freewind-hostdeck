@@ -1,0 +1,170 @@
+{
+  "name": "只读工具直调、破坏性工具二次确认、timeout-unknown 结果未知与删除防悬空",
+  "initial": {
+    "loadStatus": "ready",
+    "selectedServerId": "srv-1",
+    "servers": [
+      {
+        "config": {
+          "id": "srv-1",
+          "name": "workspace-fs",
+          "description": "读写工作区",
+          "transport": "stdio",
+          "command": "node",
+          "args": ["fs.js"],
+          "cwd": "/Users/demo",
+          "env": [],
+          "url": "",
+          "headers": [],
+          "enabled": true,
+          "tags": [],
+          "timeoutSeconds": 10,
+          "createdAt": 1700000000000,
+          "updatedAt": 1700000000000
+        },
+        "status": {
+          "state": "connected",
+          "connectedAt": 1700000001000,
+          "lastError": null
+        },
+        "serverInfo": {
+          "name": "workspace-fs",
+          "version": "0.1.0",
+          "protocolVersion": "2025-03-26"
+        },
+        "capabilities": {
+          "tools": [
+            {
+              "name": "list_files",
+              "title": "列出文件",
+              "description": "只读列表",
+              "inputSchema": {
+                "type": "object",
+                "properties": { "dir": { "type": "string" } },
+                "required": ["dir"]
+              },
+              "annotations": {
+                "readOnly": true,
+                "destructive": false,
+                "idempotent": true
+              }
+            },
+            {
+              "name": "write_file",
+              "title": "写文件",
+              "description": "写入磁盘",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "path": { "type": "string" },
+                  "content": { "type": "string" }
+                },
+                "required": ["path", "content"]
+              },
+              "annotations": {
+                "readOnly": false,
+                "destructive": true,
+                "idempotent": false
+              }
+            }
+          ],
+          "resources": [],
+          "resourceTemplates": [],
+          "prompts": [],
+          "fetchedAt": 1700000001000
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "desc": "调用只读工具不弹确认框，直接进入 busyToolCall 并在完成后记录结果",
+      "events": [
+        {
+          "type": "REQUEST_TOOL_CALL",
+          "serverId": "srv-1",
+          "toolName": "list_files",
+          "args": { "dir": "/Users/demo" }
+        }
+      ],
+      "expect": {
+        "view.DestructiveToolConfirmDialog.open": false,
+        "view.ToolsPanel.busyToolName": "list_files"
+      }
+    },
+    {
+      "desc": "只读调用返回后清空 busyToolCall，再发起破坏性工具调用必须弹出确认框且尚未执行",
+      "events": [
+        {
+          "type": "TOOL_CALL_OK",
+          "record": {
+            "id": "call-1",
+            "serverId": "srv-1",
+            "serverName": "workspace-fs",
+            "kind": "tool",
+            "name": "list_files",
+            "status": "ok",
+            "startedAt": 1700000002000,
+            "durationMs": 25,
+            "request": { "dir": "/Users/demo" },
+            "content": [{ "type": "text", "text": "README.md" }],
+            "error": null
+          }
+        },
+        {
+          "type": "REQUEST_TOOL_CALL",
+          "serverId": "srv-1",
+          "toolName": "write_file",
+          "args": { "path": "/Users/demo/a.txt", "content": "hi" }
+        }
+      ],
+      "expect": {
+        "view.DestructiveToolConfirmDialog.open": true,
+        "view.DestructiveToolConfirmDialog.toolName": "write_file",
+        "view.DestructiveToolConfirmDialog.serverName": "workspace-fs",
+        "view.ToolsPanel.busyToolName": null
+      }
+    },
+    {
+      "desc": "用户确认后才开始执行；超时返回 timeout-unknown 时记为结果未知并关闭确认框",
+      "events": [
+        { "type": "CONFIRM_DESTRUCTIVE_TOOL_CALL" },
+        {
+          "type": "TOOL_CALL_OK",
+          "record": {
+            "id": "call-2",
+            "serverId": "srv-1",
+            "serverName": "workspace-fs",
+            "kind": "tool",
+            "name": "write_file",
+            "status": "timeout-unknown",
+            "startedAt": 1700000003000,
+            "durationMs": 10001,
+            "request": { "path": "/Users/demo/a.txt", "content": "hi" },
+            "content": [],
+            "error": "等待超过 10000 毫秒仍未完成。结果未知：服务端可能仍在执行，需要重新读取目标或查询任务状态核实，不能直接重试。"
+          }
+        }
+      ],
+      "expect": {
+        "view.DestructiveToolConfirmDialog.open": false,
+        "view.ToolsPanel.busyToolName": null,
+        "state.calls.0.status": "timeout-unknown"
+      }
+    },
+    {
+      "desc": "确认删除服务器后同步清除服务器、关联调用记录与选中 ID，不留悬空详情",
+      "events": [
+        { "type": "OPEN_DELETE_SERVER", "serverId": "srv-1" },
+        { "type": "CONFIRM_DELETE_SERVER" },
+        { "type": "DELETE_SERVER_OK", "serverId": "srv-1" }
+      ],
+      "expect": {
+        "view.DeleteServerConfirmDialog.open": false,
+        "view.ServerDetailRegion.visible": false,
+        "view.totalCount": 0,
+        "state.calls": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,179 @@
+{
+  "name": "多选批量操作栏、终止二次确认、提交防重入、部分成功摘除与失败恢复",
+  "initial": {
+    "listLoading": false,
+    "currentUser": "peng",
+    "updatedAtMs": 1735689600000,
+    "nowMs": 1735689600000,
+    "overview": {
+      "sampledAt": 1735689600000,
+      "system": {
+        "hostname": "freewind-mac",
+        "model": "Mac15,6",
+        "chip": "Apple M3 Pro",
+        "osVersion": "macOS 15.3",
+        "uptimeSeconds": 1000,
+        "userCount": 1
+      },
+      "cpu": {
+        "loadAverage": [1.0, 1.0, 1.0],
+        "coreCount": 8,
+        "coreUsage": [10, 10]
+      },
+      "memory": {
+        "total": 16000,
+        "used": 4000,
+        "wired": 1000,
+        "compressed": 500,
+        "free": 12000,
+        "swapTotal": 0,
+        "swapUsed": 0
+      },
+      "disk": [],
+      "network": {
+        "interfaceName": "en0",
+        "address": "192.168.1.20",
+        "downloadRate": 0,
+        "uploadRate": 0,
+        "totalDown": 0,
+        "totalUp": 0
+      }
+    },
+    "processes": [
+      {
+        "pid": 1,
+        "ppid": 0,
+        "name": "launchd",
+        "command": "/sbin/launchd",
+        "path": "/sbin/launchd",
+        "user": "root",
+        "state": "sleeping",
+        "kind": "daemon",
+        "cpu": 0.5,
+        "memoryBytes": 1024,
+        "threads": 4,
+        "ports": [],
+        "startedAt": 1735680000
+      },
+      {
+        "pid": 501,
+        "ppid": 1,
+        "name": "worker-a",
+        "command": "node worker-a.js",
+        "path": "/opt/homebrew/bin/node",
+        "user": "peng",
+        "state": "running",
+        "kind": "service",
+        "cpu": 15.0,
+        "memoryBytes": 2048,
+        "threads": 2,
+        "ports": [4001],
+        "startedAt": 1735689000
+      },
+      {
+        "pid": 502,
+        "ppid": 1,
+        "name": "worker-b",
+        "command": "node worker-b.js",
+        "path": "/opt/homebrew/bin/node",
+        "user": "peng",
+        "state": "sleeping",
+        "kind": "service",
+        "cpu": 5.0,
+        "memoryBytes": 4096,
+        "threads": 2,
+        "ports": [],
+        "startedAt": 1735689100
+      }
+    ]
+  },
+  "steps": [
+    {
+      "desc": "筛选我的进程后全选当前可见行：仅勾选 worker-a 与 worker-b 并显示批量操作栏",
+      "events": [
+        { "type": "SET_SCOPE", "scope": "mine" },
+        { "type": "SET_CHECKED_ALL_VISIBLE", "checked": true }
+      ],
+      "expect": {
+        "view.ProcessTable.allVisibleChecked": true,
+        "view.BatchActionBar.visible": true,
+        "view.BatchActionBar.checkedCount": 2,
+        "view.BatchActionBar.totalCpu": 20,
+        "view.BatchActionBar.totalMemoryBytes": 6144
+      }
+    },
+    {
+      "desc": "空或不存在的目标 PID 请求终止会被忽略；有效目标进入确认弹窗并支持取消",
+      "events": [
+        { "type": "REQUEST_TERMINATE", "pids": [999999], "force": false },
+        { "type": "REQUEST_TERMINATE", "pids": [501, 502], "force": false }
+      ],
+      "expect": {
+        "state.terminateFlow.kind": "confirming",
+        "view.TerminateConfirmDialog.open": true,
+        "view.TerminateConfirmDialog.signal": "SIGTERM",
+        "view.TerminateConfirmDialog.title": "结束所选的 2 个进程？",
+        "view.TerminateConfirmDialog.confirmLabel": "结束进程",
+        "view.TerminateConfirmDialog.targetPids": [501, 502]
+      }
+    },
+    {
+      "desc": "取消确认后回到 idle，再请求强制结束并确认进入 submitting 防重入态",
+      "events": [
+        { "type": "CANCEL_TERMINATE" },
+        { "type": "REQUEST_TERMINATE", "pids": [1, 501], "force": true },
+        { "type": "CONFIRM_TERMINATE" },
+        { "type": "REQUEST_TERMINATE", "pids": [502], "force": false },
+        { "type": "CANCEL_TERMINATE" },
+        { "type": "CONFIRM_TERMINATE" }
+      ],
+      "expect": {
+        "state.terminateFlow.kind": "submitting",
+        "view.TerminateConfirmDialog.open": false,
+        "view.TerminateConfirmDialog.killBusy": true,
+        "view.TerminateConfirmDialog.confirmDisabled": true
+      }
+    },
+    {
+      "desc": "KILL_OK 部分成功：成功结束的 PID 立即从列表摘除并触发刷新序号递增，受保护进程保留并记录错误",
+      "events": [
+        {
+          "type": "KILL_OK",
+          "results": [
+            {
+              "pid": 1,
+              "succeeded": false,
+              "message": "该进程受保护，不能结束"
+            },
+            { "pid": 501, "succeeded": true, "message": "已发送结束信号" }
+          ]
+        }
+      ],
+      "expect": {
+        "state.terminateFlow.kind": "idle",
+        "view.TerminateConfirmDialog.killBusy": false,
+        "state.refreshRequestSeq": 1,
+        "view.ResourceSummaryBar.totalCount": 2,
+        "view.BatchActionBar.checkedCount": 1,
+        "state.lastKillFeedback.succeededPids": [501],
+        "state.lastKillFeedback.failedPids": [1],
+        "state.lastKillFeedback.successMessage": "已强制结束 worker-a（501）",
+        "state.lastKillFeedback.errorMessage": "launchd（1）：该进程受保护，不能结束"
+      }
+    },
+    {
+      "desc": "再次请求单个进程结束并模拟网络异常 KILL_ERR，释放锁并记录错误文案",
+      "events": [
+        { "type": "REQUEST_TERMINATE", "pids": [502], "force": false },
+        { "type": "CONFIRM_TERMINATE" },
+        { "type": "KILL_ERR", "message": "请求超时" }
+      ],
+      "expect": {
+        "state.terminateFlow.kind": "idle",
+        "view.TerminateConfirmDialog.killBusy": false,
+        "state.lastKillError": "请求超时",
+        "state.refreshRequestSeq": 1
+      }
+    }
+  ]
+}

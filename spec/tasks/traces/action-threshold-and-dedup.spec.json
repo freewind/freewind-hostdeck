@@ -1,0 +1,225 @@
+{
+  "name": "写操作防重入、5s 阈值分流、进度不伪造与终态单次去重通知",
+  "initial": {
+    "authenticated": true,
+    "online": true,
+    "visible": true
+  },
+  "steps": [
+    {
+      "desc": "localStorage 持久化失败时必须在发送前中止写操作，不进入 pendingRequests 或 busy",
+      "events": [
+        {
+          "type": "BEGIN_ACTION",
+          "requestId": "req_storage_fail_0001",
+          "kind": "file_rename",
+          "target": "files:dir:%2Ftmp",
+          "startedAt": 1735689600000,
+          "storageWritable": false
+        }
+      ],
+      "expect": {
+        "state.inFlightAction": null,
+        "state.pendingRequests": [],
+        "view.TaskActionGuardSlot.busy": false,
+        "view.TaskActionGuardSlot.canStartWrite": true,
+        "view.pwaUpdateBlocked": false
+      }
+    },
+    {
+      "desc": "5s 阈值内快速完成（200/201）：发起时锁住按钮并阻止 PWA 更新，完成后立即清理",
+      "events": [
+        {
+          "type": "BEGIN_ACTION",
+          "requestId": "req_fast_rename_0001",
+          "kind": "file_rename",
+          "target": "files:dir:%2Ftmp",
+          "startedAt": 1735689601000
+        }
+      ],
+      "expect": {
+        "view.TaskActionGuardSlot.busy": true,
+        "view.TaskActionGuardSlot.canStartWrite": false,
+        "view.pwaUpdateBlocked": true,
+        "view.polling.recoveryPolling": true
+      }
+    },
+    {
+      "desc": "收到快速完成响应后解除占用与待核实记录",
+      "events": [
+        {
+          "type": "ACTION_COMPLETED_FAST",
+          "requestId": "req_fast_rename_0001"
+        }
+      ],
+      "expect": {
+        "state.inFlightAction": null,
+        "state.pendingRequests": [],
+        "view.TaskActionGuardSlot.busy": false,
+        "view.TaskActionGuardSlot.canStartWrite": true,
+        "view.pwaUpdateBlocked": false
+      }
+    },
+    {
+      "desc": "超过 5s 阈值收到 202 受理回执：关联 taskId 并持续保持 busy 与活跃轮询",
+      "events": [
+        {
+          "type": "BEGIN_ACTION",
+          "requestId": "req_slow_scan_0001",
+          "kind": "disk_scan",
+          "target": "scan:/",
+          "startedAt": 1735689610000
+        },
+        {
+          "type": "ACTION_ACCEPTED",
+          "requestId": "req_slow_scan_0001",
+          "taskId": "task_scan_0001",
+          "kind": "disk_scan",
+          "target": "scan:/",
+          "startedAt": 1735689610
+        }
+      ],
+      "expect": {
+        "state.inFlightAction": null,
+        "state.watchingTaskId": "task_scan_0001",
+        "view.TaskActionGuardSlot.busy": true,
+        "view.ActiveTasksCountBadge.visible": true,
+        "view.ActiveTasksCountBadge.count": 1,
+        "view.polling.activePolling": true,
+        "view.polling.recoveryPolling": true,
+        "view.pwaUpdateBlocked": true
+      }
+    },
+    {
+      "desc": "打开任务中心并收到 total=null 进度：进度条呈不确定态（绝不伪造百分比）且订阅秒级时钟",
+      "events": [
+        { "type": "OPEN_SHEET" },
+        {
+          "type": "SYNC_RECENT_TASKS_OK",
+          "tasks": [
+            {
+              "id": "task_scan_0001",
+              "requestId": "req_slow_scan_0001",
+              "kind": "disk_scan",
+              "target": "scan:/",
+              "status": "running",
+              "progress": null,
+              "message": null,
+              "error": null,
+              "result": null,
+              "startedAt": 1735689610,
+              "finishedAt": null,
+              "updatedAt": 1735689610
+            }
+          ]
+        },
+        {
+          "type": "TASK_DETAIL_UPDATED",
+          "task": {
+            "id": "task_scan_0001",
+            "requestId": "req_slow_scan_0001",
+            "kind": "disk_scan",
+            "target": "scan:/",
+            "status": "running",
+            "progress": {
+              "done": 120,
+              "total": null,
+              "bytesDone": 2048,
+              "bytesTotal": null,
+              "stage": "统计文件",
+              "currentTarget": "/Users/demo"
+            },
+            "message": null,
+            "error": null,
+            "result": null,
+            "startedAt": 1735689610,
+            "finishedAt": null,
+            "updatedAt": 1735689618
+          }
+        }
+      ],
+      "expect": {
+        "view.TaskCenterSheet.open": true,
+        "view.TaskCenterSheet.historyOverlayPushed": true,
+        "view.TaskCardsList.visible": true,
+        "view.TaskCardsList.items.0.kindLabel": "磁盘扫描",
+        "view.TaskCardsList.items.0.statusLabel": "进行中",
+        "view.TaskCardsList.items.0.progressVisible": true,
+        "view.TaskCardsList.items.0.progressRatio": null,
+        "view.TaskCardsList.items.0.progressIndeterminate": true,
+        "view.TaskCardsList.items.0.clockSubscribed": true
+      }
+    },
+    {
+      "desc": "任务终结（done）后解除 busy、运行一次完成回调并弹出单次通知",
+      "events": [
+        {
+          "type": "TASK_DETAIL_UPDATED",
+          "task": {
+            "id": "task_scan_0001",
+            "requestId": "req_slow_scan_0001",
+            "kind": "disk_scan",
+            "target": "scan:/",
+            "status": "done",
+            "progress": {
+              "done": 200,
+              "total": null,
+              "bytesDone": 4096,
+              "bytesTotal": null,
+              "stage": "完成",
+              "currentTarget": null
+            },
+            "message": "扫描完成",
+            "error": null,
+            "result": { "snapshotId": 1, "saved": true },
+            "startedAt": 1735689610,
+            "finishedAt": 1735689620,
+            "updatedAt": 1735689620
+          }
+        }
+      ],
+      "expect": {
+        "state.watchingTaskId": null,
+        "state.pendingRequests": [],
+        "state.completionCallbacksRun": 1,
+        "state.lastNotification.taskId": "task_scan_0001",
+        "state.lastNotification.level": "success",
+        "state.lastNotification.message": "已完成：磁盘扫描",
+        "view.TaskActionGuardSlot.busy": false,
+        "view.ActiveTasksCountBadge.visible": false,
+        "view.TaskCardsList.items.0.progressVisible": false,
+        "view.TaskCardsList.items.0.clockSubscribed": false,
+        "view.pwaUpdateBlocked": false
+      }
+    },
+    {
+      "desc": "重复终态推送去重不重跑回调；系统返回关闭抽屉但不取消任何任务",
+      "events": [
+        {
+          "type": "RECOVERY_SYNC_TASK",
+          "requestId": "req_slow_scan_0001",
+          "task": {
+            "id": "task_scan_0001",
+            "requestId": "req_slow_scan_0001",
+            "kind": "disk_scan",
+            "target": "scan:/",
+            "status": "done",
+            "progress": null,
+            "message": "扫描完成",
+            "error": null,
+            "result": { "snapshotId": 1, "saved": true },
+            "startedAt": 1735689610,
+            "finishedAt": 1735689620,
+            "updatedAt": 1735689620
+          }
+        },
+        { "type": "HISTORY_POP_OVERLAY" }
+      ],
+      "expect": {
+        "state.completionCallbacksRun": 1,
+        "view.TaskCenterSheet.open": false,
+        "view.TaskCenterSheet.historyOverlayPushed": false
+      }
+    }
+  ]
+}

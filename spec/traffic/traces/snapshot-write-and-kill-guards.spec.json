@@ -1,0 +1,133 @@
+{
+  "name": "快照写任务域锁互斥、删除确认与结束进程防重入",
+  "initial": {
+    "isDesktop": true,
+    "snapshotsLoading": false,
+    "groupsPending": false,
+    "snapshots": [
+      {
+        "id": "snap-2",
+        "savedAt": 1765000000,
+        "fromAt": 1764996400,
+        "toAt": 1765000000,
+        "rangeText": "12-06 09:00 ~ 12-06 10:00",
+        "savedBy": "manual",
+        "bytesIn": 200,
+        "bytesOut": 1000,
+        "groups": []
+      },
+      {
+        "id": "snap-1",
+        "savedAt": 1764996400,
+        "fromAt": 1764992800,
+        "toAt": 1764996400,
+        "rangeText": "12-06 08:00 ~ 12-06 09:00",
+        "savedBy": "scheduled",
+        "bytesIn": 100,
+        "bytesOut": 500,
+        "groups": []
+      }
+    ]
+  },
+  "steps": [
+    {
+      "desc": "保存快照进入 202 后台任务后，域级写锁保持 busy 并阻塞新的删除确认请求",
+      "events": [
+        { "type": "START_SAVE_SNAPSHOT" },
+        { "type": "SNAPSHOT_WRITE_ACCEPTED", "taskId": "task-save-1" },
+        {
+          "type": "REQUEST_DELETE_SNAPSHOT",
+          "snapshotId": "snap-1",
+          "rangeText": "12-06 08:00 ~ 12-06 09:00"
+        }
+      ],
+      "expect": {
+        "view.snapshotWriteBusy": true,
+        "view.SaveSnapshotButton.disabled": true,
+        "view.ConfirmActionDialog.open": false,
+        "state.snapshotWrite.kind": "accepted"
+      }
+    },
+    {
+      "desc": "后台保存任务完成后释放锁并自动选中新保存的快照",
+      "events": [
+        {
+          "type": "SNAPSHOT_SAVE_COMPLETED",
+          "result": {
+            "snapshotId": "snap-3",
+            "rangeText": "12-06 10:00 ~ 12-06 10:05"
+          }
+        }
+      ],
+      "expect": {
+        "view.snapshotWriteBusy": false,
+        "state.selectedIds": ["snap-3"],
+        "state.lastNotice": "已保存快照 12-06 10:00 ~ 12-06 10:05",
+        "state.refreshRequestSeq": 1
+      }
+    },
+    {
+      "desc": "开启多选并跨选两份快照后发起删除确认并提交成功，回退实时视图并退出多选",
+      "events": [
+        { "type": "START_SELECTION", "id": "snap-2" },
+        { "type": "TOGGLE_SELECTION", "id": "snap-1" },
+        { "type": "REQUEST_DELETE_SELECTED" },
+        { "type": "CONFIRM_ACTION" },
+        {
+          "type": "SNAPSHOT_DELETE_COMPLETED",
+          "result": { "snapshotIds": [] }
+        }
+      ],
+      "expect": {
+        "view.ConfirmActionDialog.open": false,
+        "view.snapshotWriteBusy": false,
+        "state.selectionMode": false,
+        "state.selectedIds": ["realtime"],
+        "state.refreshRequestSeq": 2
+      }
+    },
+    {
+      "desc": "请求结束进程在提交期间禁止取消与关闭浮层；部分失败结果记录为 partial 并关闭弹窗",
+      "events": [
+        {
+          "type": "REQUEST_KILL_PROCESSES",
+          "label": "node",
+          "pids": [1001, 1002]
+        },
+        { "type": "CONFIRM_ACTION" },
+        { "type": "CANCEL_CONFIRM" },
+        { "type": "CLOSE_TOP_OVERLAY" }
+      ],
+      "expect": {
+        "view.ConfirmActionDialog.open": true,
+        "view.ConfirmActionDialog.busy": true,
+        "view.killBusy": true,
+        "state.confirmFlow.kind": "submitting"
+      }
+    },
+    {
+      "desc": "KILL_OK 返回部分成功时，归纳为 partial、关闭确认弹窗并触发刷新",
+      "events": [
+        {
+          "type": "KILL_OK",
+          "results": [
+            { "pid": 1001, "succeeded": true, "message": "已发送结束信号" },
+            {
+              "pid": 1002,
+              "succeeded": false,
+              "message": "Operation not permitted"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "view.ConfirmActionDialog.open": false,
+        "view.killBusy": false,
+        "state.lastKillOutcome.severity": "partial",
+        "state.lastKillOutcome.succeededCount": 1,
+        "state.lastKillOutcome.failedCount": 1,
+        "state.refreshRequestSeq": 3
+      }
+    }
+  ]
+}

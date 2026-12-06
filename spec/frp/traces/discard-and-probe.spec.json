@@ -1,0 +1,138 @@
+{
+  "name": "删除隧道清理探测与放弃草稿失败保留草稿",
+  "steps": [
+    {
+      "desc": "读入双隧道配置并探测其中一条可达",
+      "events": [
+        {
+          "type": "FETCH_CONFIG_OK",
+          "config": {
+            "server": {
+              "serverAddr": "10.0.0.2",
+              "serverPort": 7000,
+              "authMethod": "token",
+              "authToken": "tok",
+              "configPath": "/tmp/frpc.toml",
+              "binaryPath": "/usr/local/bin/frpc",
+              "launchdLabel": "com.pengli.frpc-xianyu",
+              "state": "stopped",
+              "pid": null,
+              "startedAt": null
+            },
+            "proxies": [
+              {
+                "name": "api",
+                "type": "tcp",
+                "localIP": "127.0.0.1",
+                "localPort": 8080,
+                "remotePort": 18080
+              },
+              {
+                "name": "dns",
+                "type": "udp",
+                "localIP": "127.0.0.1",
+                "localPort": 5353,
+                "remotePort": 15353
+              }
+            ],
+            "savedSignature": "{\"serverAddr\":\"10.0.0.2\",\"serverPort\":7000,\"authMethod\":\"token\",\"authToken\":\"tok\",\"proxies\":[{\"name\":\"api\",\"type\":\"tcp\",\"localIP\":\"127.0.0.1\",\"localPort\":8080,\"remotePort\":18080},{\"name\":\"dns\",\"type\":\"udp\",\"localIP\":\"127.0.0.1\",\"localPort\":5353,\"remotePort\":15353}]}"
+          }
+        },
+        { "type": "SELECT_PROXY", "name": "api" },
+        { "type": "START_PROBE", "name": "api" },
+        {
+          "type": "PROBE_RESULT",
+          "name": "api",
+          "probe": {
+            "reachable": true,
+            "latencyMs": 18,
+            "message": "10.0.0.2:18080 可连接",
+            "checkedAt": 1700000100
+          }
+        }
+      ],
+      "expect": {
+        "view.summary.total": 2,
+        "view.summary.reachable": 1,
+        "view.ProxyListCard.selectedName": "api",
+        "view.probing": false
+      }
+    },
+    {
+      "desc": "确认删除已选中隧道后同步清空选中态与探测结果，并进入脏态",
+      "events": [
+        { "type": "OPEN_DELETE_PROXY", "name": "api" },
+        { "type": "CONFIRM_DELETE_PROXY" }
+      ],
+      "expect": {
+        "view.DeleteProxyConfirmModal.open": false,
+        "view.summary.total": 1,
+        "view.summary.reachable": 0,
+        "view.ProxyListCard.selectedName": null,
+        "view.dirty": true
+      }
+    },
+    {
+      "desc": "确认放弃草稿但重读磁盘失败时保留当前草稿并展示错误",
+      "events": [
+        { "type": "OPEN_DISCARD_DRAFT" },
+        { "type": "CONFIRM_DISCARD_DRAFT" },
+        { "type": "DISCARD_DRAFT_ERR", "message": "EACCES permission denied" }
+      ],
+      "expect": {
+        "view.DiscardDraftConfirmModal.open": false,
+        "view.dirty": true,
+        "view.summary.total": 1,
+        "view.ConfigErrorAlert.visible": true,
+        "view.ConfigErrorAlert.message": "EACCES permission denied"
+      }
+    },
+    {
+      "desc": "再次放弃草稿并成功重读磁盘后恢复完整配置并清除脏态",
+      "events": [
+        { "type": "OPEN_DISCARD_DRAFT" },
+        { "type": "CONFIRM_DISCARD_DRAFT" },
+        {
+          "type": "DISCARD_DRAFT_OK",
+          "config": {
+            "server": {
+              "serverAddr": "10.0.0.2",
+              "serverPort": 7000,
+              "authMethod": "token",
+              "authToken": "tok",
+              "configPath": "/tmp/frpc.toml",
+              "binaryPath": "/usr/local/bin/frpc",
+              "launchdLabel": "com.pengli.frpc-xianyu",
+              "state": "stopped",
+              "pid": null,
+              "startedAt": null
+            },
+            "proxies": [
+              {
+                "name": "api",
+                "type": "tcp",
+                "localIP": "127.0.0.1",
+                "localPort": 8080,
+                "remotePort": 18080
+              },
+              {
+                "name": "dns",
+                "type": "udp",
+                "localIP": "127.0.0.1",
+                "localPort": 5353,
+                "remotePort": 15353
+              }
+            ],
+            "savedSignature": "{\"serverAddr\":\"10.0.0.2\",\"serverPort\":7000,\"authMethod\":\"token\",\"authToken\":\"tok\",\"proxies\":[{\"name\":\"api\",\"type\":\"tcp\",\"localIP\":\"127.0.0.1\",\"localPort\":8080,\"remotePort\":18080},{\"name\":\"dns\",\"type\":\"udp\",\"localIP\":\"127.0.0.1\",\"localPort\":5353,\"remotePort\":15353}]}"
+          }
+        }
+      ],
+      "expect": {
+        "view.dirty": false,
+        "view.summary.total": 2,
+        "view.ConfigErrorAlert.visible": false,
+        "view.DiscardDraftButton.visible": false
+      }
+    }
+  ]
+}

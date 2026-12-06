@@ -1,0 +1,143 @@
+{
+  "name": "重复 Label 精准卸载文案、202 受理关闭抽屉与未知结果核实",
+  "steps": [
+    {
+      "desc": "加载包含同 Label 重复 plist 的服务列表并打开副本的排障抽屉",
+      "events": [
+        {
+          "type": "FETCH_SERVICES_OK",
+          "services": [
+            {
+              "label": "com.example.worker",
+              "domain": "user",
+              "filePath": "/Users/demo/Library/LaunchAgents/com.example.worker.plist",
+              "exists": true,
+              "loaded": true,
+              "disabled": false,
+              "state": "running",
+              "pid": 3100,
+              "lastExitCode": 0,
+              "startedAt": 1700000100000,
+              "program": "/usr/local/bin/worker",
+              "args": [],
+              "runAtLoad": true,
+              "keepAlive": true,
+              "startInterval": null,
+              "workingDirectory": null,
+              "stdoutPath": null,
+              "stderrPath": "/tmp/worker.err.log",
+              "environment": {},
+              "processType": null,
+              "throttleInterval": null,
+              "requiresRoot": false,
+              "listeningPorts": [],
+              "plist": "<plist/>"
+            },
+            {
+              "label": "com.example.worker",
+              "domain": "user",
+              "filePath": "/Users/demo/Library/LaunchAgents/com.example.worker copy.plist",
+              "exists": true,
+              "loaded": true,
+              "disabled": false,
+              "state": "running",
+              "pid": 3100,
+              "lastExitCode": 0,
+              "startedAt": 1700000100000,
+              "program": "/usr/local/bin/worker",
+              "args": [],
+              "runAtLoad": true,
+              "keepAlive": true,
+              "startInterval": null,
+              "workingDirectory": null,
+              "stdoutPath": null,
+              "stderrPath": "/tmp/worker.err.log",
+              "environment": {},
+              "processType": null,
+              "throttleInterval": null,
+              "requiresRoot": false,
+              "listeningPorts": [],
+              "plist": "<plist/>"
+            }
+          ],
+          "skipped": []
+        },
+        {
+          "type": "OPEN_INSPECTOR",
+          "filePath": "/Users/demo/Library/LaunchAgents/com.example.worker copy.plist",
+          "tab": "overview"
+        }
+      ],
+      "expect": {
+        "view.ServiceInspectorSheet.open": true,
+        "view.ServiceInspectorSheet.fileName": "com.example.worker copy.plist",
+        "view.ServiceInspectorSheet.duplicateCount": 2,
+        "view.ServiceInspectorSheet.duplicateAlertVisible": true
+      }
+    },
+    {
+      "desc": "点击卸载重复副本时弹出精准文件名确认弹窗",
+      "events": [
+        {
+          "type": "REQUEST_SERVICE_ACTION",
+          "action": "unload",
+          "filePath": "/Users/demo/Library/LaunchAgents/com.example.worker copy.plist"
+        }
+      ],
+      "expect": {
+        "view.ConfirmActionDialog.open": true,
+        "view.ConfirmActionDialog.isDuplicateLabel": true,
+        "view.ConfirmActionDialog.fileName": "com.example.worker copy.plist",
+        "view.ConfirmActionDialog.title": "移除重复 plist「com.example.worker copy.plist」？",
+        "view.ConfirmActionDialog.confirmLabel": "确认移入废纸篓"
+      }
+    },
+    {
+      "desc": "提交确认并在提交中锁定不可关闭，收到 202 受理后关闭确认框但保持全局忙碌态",
+      "events": [
+        { "type": "CONFIRM_ACTION", "requestId": "req_unload_dup_0001" },
+        { "type": "CANCEL_CONFIRM" }
+      ],
+      "expect": {
+        "view.ConfirmActionDialog.open": true,
+        "view.ConfirmActionDialog.busy": true,
+        "view.ConfirmActionDialog.canDismiss": false,
+        "view.isPending": true
+      }
+    },
+    {
+      "desc": "受理 202 关闭确认弹窗，后台核实 unload 成功后自动关闭正在查看该文件的排障抽屉",
+      "events": [
+        { "type": "ACTION_ACCEPTED", "taskId": "task-svc-1" },
+        {
+          "type": "RECONCILE_TASK_OK",
+          "message": "已移除重复 plist（com.example.worker copy.plist）"
+        }
+      ],
+      "expect": {
+        "view.ConfirmActionDialog.open": false,
+        "view.isPending": false,
+        "view.ServiceInspectorSheet.open": false,
+        "state.inspected": null,
+        "state.lastActionMessage": "已移除重复 plist（com.example.worker copy.plist）"
+      }
+    },
+    {
+      "desc": "无需二次确认的启动动作遇到结果未知时记录 unknown 而不误报成功，核实后归位",
+      "events": [
+        {
+          "type": "REQUEST_SERVICE_ACTION",
+          "action": "start",
+          "filePath": "/Users/demo/Library/LaunchAgents/com.example.worker.plist",
+          "requestId": "req_start_worker_0001"
+        },
+        { "type": "ACTION_UNKNOWN", "message": "连接中断，请核实任务结果" }
+      ],
+      "expect": {
+        "state.actionStatus.kind": "unknown",
+        "state.lastActionError": "连接中断，请核实任务结果",
+        "view.isPending": false
+      }
+    }
+  ]
+}

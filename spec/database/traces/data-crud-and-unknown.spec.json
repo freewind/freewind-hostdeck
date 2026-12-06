@@ -1,0 +1,90 @@
+{
+  "name": "数据浏览、草稿阻断切表、结构过期校验与结果未知核实流",
+  "initial": {
+    "tableNames": ["mcp_servers", "audit_logs"],
+    "activeTable": "mcp_servers",
+    "tableSchemaSignature": "sig-v1",
+    "tableCapabilities": [
+      { "operation": "read", "allowed": true },
+      { "operation": "insert", "allowed": true },
+      { "operation": "update", "allowed": true },
+      { "operation": "delete", "allowed": true }
+    ],
+    "visibleRecordFingerprints": ["id=integer:1", "id=integer:2"]
+  },
+  "steps": [
+    {
+      "desc": "打开编辑弹窗并修改草稿后，尝试切表与换库均被拦住且草稿保留",
+      "events": [
+        { "type": "OPEN_EDIT_RECORD", "recordFingerprint": "id=integer:1" },
+        { "type": "SET_RECORD_DRAFT_DIRTY", "dirty": true },
+        { "type": "SELECT_TABLE", "table": "audit_logs" },
+        { "type": "SELECT_DATABASE", "database": "cache" }
+      ],
+      "expect": {
+        "state.activeTable": "mcp_servers",
+        "state.database": "settings",
+        "view.RecordFormDialog.open": true,
+        "view.RecordFormDialog.dirty": true,
+        "view.RecordFormDialog.preventOutsideDismiss": true,
+        "view.ScopeSelectorControl.disabled": true,
+        "view.TableComboboxControl.disabled": true,
+        "view.PageNoticeBanner.visible": true
+      }
+    },
+    {
+      "desc": "远端表结构变化导致签名过期，提交修改被拦住且不进入 submitting",
+      "events": [
+        {
+          "type": "SYNC_TABLE_DETAIL",
+          "table": "mcp_servers",
+          "signature": "sig-v2",
+          "capabilities": [
+            { "operation": "read", "allowed": true },
+            { "operation": "insert", "allowed": true },
+            { "operation": "update", "allowed": true },
+            { "operation": "delete", "allowed": true }
+          ]
+        },
+        { "type": "SUBMIT_DATA_MUTATION" }
+      ],
+      "expect": {
+        "view.RecordFormDialog.schemaStale": true,
+        "view.RecordFormDialog.submitting": false,
+        "view.PageNoticeBanner.message": "表结构已变化，请重新读取后再提交"
+      }
+    },
+    {
+      "desc": "重开弹窗后提交写入遭遇超时（结果未知）：只读核实不自动清除，需显式点击已核对",
+      "events": [
+        { "type": "CLOSE_OVERLAY" },
+        { "type": "OPEN_INSERT_RECORD" },
+        { "type": "SUBMIT_DATA_MUTATION" },
+        { "type": "DATA_MUTATION_UNKNOWN" },
+        { "type": "VERIFY_DATA_AFTER_UNKNOWN" }
+      ],
+      "expect": {
+        "state.dataUnknownResult": true,
+        "view.RecordFormDialog.open": true,
+        "view.RecordFormDialog.submitting": false,
+        "view.RecordFormDialog.unknownVisible": true
+      }
+    },
+    {
+      "desc": "关闭弹窗后页内仍保留结果未知横幅，显式确认已核对后解除",
+      "events": [{ "type": "CLOSE_OVERLAY" }],
+      "expect": {
+        "view.RecordFormDialog.open": false,
+        "view.DataUnknownResultBanner.visible": true
+      }
+    },
+    {
+      "desc": "用户显式确认已核对后清除结果未知提示",
+      "events": [{ "type": "DISMISS_DATA_UNKNOWN" }],
+      "expect": {
+        "state.dataUnknownResult": false,
+        "view.DataUnknownResultBanner.visible": false
+      }
+    }
+  ]
+}

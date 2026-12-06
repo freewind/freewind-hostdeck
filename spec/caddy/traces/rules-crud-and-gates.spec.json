@@ -1,0 +1,434 @@
+{
+  "name": "规则读取、安全闸门解除、导入、搜索跨页签保留与增删改启停流程",
+  "steps": [
+    {
+      "desc": "首屏加载：进入加载态并禁用刷新按钮",
+      "events": [{ "type": "FETCH_RULES_START" }],
+      "expect": {
+        "state.loadStatus": "loading",
+        "view.ready": false,
+        "view.PageHeaderRegion.loading": true,
+        "view.RefreshButton.disabled": true
+      }
+    },
+    {
+      "desc": "读取到未接管外部规则且受管区域被手工改动过时：持续展示阻塞与漂移提示",
+      "events": [
+        {
+          "type": "FETCH_RULES_OK",
+          "data": {
+            "status": {
+              "processRunning": true,
+              "version": "v2.9.1",
+              "configFile": "/Users/demo/.config/caddy/Caddyfile",
+              "binaryPath": "/Users/demo/bin/caddy",
+              "launchdLabel": "com.freewind.caddy",
+              "adminUrl": "http://127.0.0.1:2019",
+              "adminReachable": true,
+              "managedRegionPresent": true,
+              "readAt": 1735689600
+            },
+            "rules": [
+              {
+                "id": "r1",
+                "name": "已有规则",
+                "note": "",
+                "matchKind": "host",
+                "host": "app.example.com",
+                "pathPrefix": null,
+                "stripPrefix": false,
+                "upstream": "127.0.0.1:3000",
+                "enabled": false,
+                "sortOrder": 0,
+                "createdAt": 1735689500,
+                "updatedAt": 1735689500
+              }
+            ],
+            "externalRules": [
+              {
+                "id": "ext-1",
+                "matchKind": "path",
+                "host": null,
+                "pathPrefix": "/api/*",
+                "stripPrefix": true,
+                "upstream": "127.0.0.1:8080",
+                "line": 12
+              }
+            ],
+            "unsupportedLines": 0,
+            "unsupportedSamples": [],
+            "appliedSignature": null,
+            "appliedAt": null,
+            "currentSignature": "[[\"host\",\"app.example.com\",null,false,\"127.0.0.1:3000\",false]]",
+            "hasUnappliedChanges": true,
+            "managedRegionDrifted": true,
+            "changes": {
+              "added": [
+                {
+                  "id": "r1",
+                  "name": "已有规则",
+                  "note": "",
+                  "matchKind": "host",
+                  "host": "app.example.com",
+                  "pathPrefix": null,
+                  "stripPrefix": false,
+                  "upstream": "127.0.0.1:3000",
+                  "enabled": false,
+                  "sortOrder": 0,
+                  "createdAt": 1735689500,
+                  "updatedAt": 1735689500
+                }
+              ],
+              "updated": [],
+              "removed": [],
+              "enabled": [],
+              "disabled": []
+            },
+            "previewText": "",
+            "writable": false,
+            "blockedReason": "配置文件里还有尚未接管的规则"
+          }
+        }
+      ],
+      "expect": {
+        "view.ready": true,
+        "view.BlockedReasonAlert.visible": true,
+        "view.BlockedReasonAlert.message": "配置文件里还有尚未接管的规则",
+        "view.DriftedNoticeText.visible": true,
+        "view.ExternalRulesCollapsible.visible": true,
+        "view.ExternalRulesCollapsible.expanded": false,
+        "view.ImportExternalRulesButton.visible": true
+      }
+    },
+    {
+      "desc": "展开外部规则并导入后：解除外部规则阻塞并允许应用",
+      "events": [
+        { "type": "TOGGLE_EXTERNAL_RULES" },
+        { "type": "IMPORT_RULES_START" }
+      ],
+      "expect": {
+        "view.ExternalRulesCollapsible.expanded": true,
+        "view.ImportExternalRulesButton.busy": true,
+        "view.AddRuleButton.disabled": true,
+        "view.RuleListRegion.rowActionsDisabled": true
+      }
+    },
+    {
+      "desc": "导入完成：写入解除、阻塞告警消失",
+      "events": [
+        {
+          "type": "RULE_MUTATION_OK",
+          "data": {
+            "status": {
+              "processRunning": true,
+              "version": "v2.9.1",
+              "configFile": "/Users/demo/.config/caddy/Caddyfile",
+              "binaryPath": "/Users/demo/bin/caddy",
+              "launchdLabel": "com.freewind.caddy",
+              "adminUrl": "http://127.0.0.1:2019",
+              "adminReachable": true,
+              "managedRegionPresent": true,
+              "readAt": 1735689610
+            },
+            "rules": [
+              {
+                "id": "r1",
+                "name": "已有规则",
+                "note": "",
+                "matchKind": "host",
+                "host": "app.example.com",
+                "pathPrefix": null,
+                "stripPrefix": false,
+                "upstream": "127.0.0.1:3000",
+                "enabled": false,
+                "sortOrder": 0,
+                "createdAt": 1735689500,
+                "updatedAt": 1735689500
+              },
+              {
+                "id": "r2",
+                "name": "/api/*",
+                "note": "",
+                "matchKind": "path",
+                "host": null,
+                "pathPrefix": "/api/*",
+                "stripPrefix": true,
+                "upstream": "127.0.0.1:8080",
+                "enabled": true,
+                "sortOrder": 1,
+                "createdAt": 1735689610,
+                "updatedAt": 1735689610
+              }
+            ],
+            "externalRules": [],
+            "unsupportedLines": 0,
+            "unsupportedSamples": [],
+            "appliedSignature": null,
+            "appliedAt": null,
+            "currentSignature": "[[\"host\",\"app.example.com\",null,false,\"127.0.0.1:3000\",false],[\"path\",null,\"/api/*\",true,\"127.0.0.1:8080\",true]]",
+            "hasUnappliedChanges": true,
+            "managedRegionDrifted": false,
+            "changes": {
+              "added": [
+                {
+                  "id": "r1",
+                  "name": "已有规则",
+                  "note": "",
+                  "matchKind": "host",
+                  "host": "app.example.com",
+                  "pathPrefix": null,
+                  "stripPrefix": false,
+                  "upstream": "127.0.0.1:3000",
+                  "enabled": false,
+                  "sortOrder": 0,
+                  "createdAt": 1735689500,
+                  "updatedAt": 1735689500
+                },
+                {
+                  "id": "r2",
+                  "name": "/api/*",
+                  "note": "",
+                  "matchKind": "path",
+                  "host": null,
+                  "pathPrefix": "/api/*",
+                  "stripPrefix": true,
+                  "upstream": "127.0.0.1:8080",
+                  "enabled": true,
+                  "sortOrder": 1,
+                  "createdAt": 1735689610,
+                  "updatedAt": 1735689610
+                }
+              ],
+              "updated": [],
+              "removed": [],
+              "enabled": [],
+              "disabled": []
+            },
+            "previewText": "\t# 本区域由 computer-manager 生成，手工改动会在下次应用时被覆盖。\n\thandle_path /api/* {\n\t\treverse_proxy 127.0.0.1:8080\n\t}\n",
+            "writable": true,
+            "blockedReason": null
+          }
+        }
+      ],
+      "expect": {
+        "view.BlockedReasonAlert.visible": false,
+        "view.ExternalRulesCollapsible.visible": false,
+        "view.RuleListRegion.totalCount": 2,
+        "view.changeTotal": 2
+      }
+    },
+    {
+      "desc": "搜索关键词在切换至变更预览再切回规则页签后不丢失",
+      "events": [
+        { "type": "SET_RULE_SEARCH", "search": "8080" },
+        { "type": "SELECT_TAB", "tab": "preview" },
+        { "type": "SELECT_TAB", "tab": "rules" }
+      ],
+      "expect": {
+        "view.activeTab": "rules",
+        "view.RuleSearchInput.value": "8080",
+        "view.RuleListRegion.visibleCount": 1,
+        "view.RuleListRegion.totalCount": 2
+      }
+    },
+    {
+      "desc": "打开新增规则表单并提交与现有路径重叠的规则：留在表单内提示 409 冲突",
+      "events": [
+        { "type": "OPEN_CREATE_RULE" },
+        {
+          "type": "SUBMIT_RULE_FORM",
+          "input": {
+            "name": "子路径",
+            "note": "",
+            "matchKind": "path",
+            "host": null,
+            "pathPrefix": "/api/v2/*",
+            "stripPrefix": true,
+            "upstream": "127.0.0.1:8081",
+            "enabled": true
+          }
+        }
+      ],
+      "expect": {
+        "view.RuleFormModal.open": true,
+        "view.RuleFormModal.busy": false,
+        "view.RuleFormModal.formFailure": "路径前缀与规则「/api/*」（/api/*）重叠"
+      }
+    },
+    {
+      "desc": "提交合法新规则：提交中不可关闭弹窗，完成后关闭弹窗并更新列表",
+      "events": [
+        {
+          "type": "SUBMIT_RULE_FORM",
+          "input": {
+            "name": "管理后台",
+            "note": "",
+            "matchKind": "host",
+            "host": "admin.example.com",
+            "pathPrefix": null,
+            "stripPrefix": false,
+            "upstream": "127.0.0.1:9001",
+            "enabled": true
+          }
+        },
+        { "type": "CLOSE_OVERLAY" }
+      ],
+      "expect": {
+        "view.RuleFormModal.open": true,
+        "view.RuleFormModal.busy": true,
+        "view.RuleFormModal.canDismiss": false
+      }
+    },
+    {
+      "desc": "规则创建成功关闭表单弹窗；重新启用停用规则不弹确认框",
+      "events": [
+        {
+          "type": "RULE_FORM_OK",
+          "data": {
+            "status": {
+              "processRunning": true,
+              "version": "v2.9.1",
+              "configFile": "/Users/demo/.config/caddy/Caddyfile",
+              "binaryPath": "/Users/demo/bin/caddy",
+              "launchdLabel": "com.freewind.caddy",
+              "adminUrl": "http://127.0.0.1:2019",
+              "adminReachable": true,
+              "managedRegionPresent": true,
+              "readAt": 1735689620
+            },
+            "rules": [
+              {
+                "id": "r1",
+                "name": "已有规则",
+                "note": "",
+                "matchKind": "host",
+                "host": "app.example.com",
+                "pathPrefix": null,
+                "stripPrefix": false,
+                "upstream": "127.0.0.1:3000",
+                "enabled": false,
+                "sortOrder": 0,
+                "createdAt": 1735689500,
+                "updatedAt": 1735689500
+              },
+              {
+                "id": "r2",
+                "name": "/api/*",
+                "note": "",
+                "matchKind": "path",
+                "host": null,
+                "pathPrefix": "/api/*",
+                "stripPrefix": true,
+                "upstream": "127.0.0.1:8080",
+                "enabled": true,
+                "sortOrder": 1,
+                "createdAt": 1735689610,
+                "updatedAt": 1735689610
+              },
+              {
+                "id": "r3",
+                "name": "管理后台",
+                "note": "",
+                "matchKind": "host",
+                "host": "admin.example.com",
+                "pathPrefix": null,
+                "stripPrefix": false,
+                "upstream": "127.0.0.1:9001",
+                "enabled": true,
+                "sortOrder": 2,
+                "createdAt": 1735689620,
+                "updatedAt": 1735689620
+              }
+            ],
+            "externalRules": [],
+            "unsupportedLines": 0,
+            "unsupportedSamples": [],
+            "appliedSignature": null,
+            "appliedAt": null,
+            "currentSignature": "sig-3",
+            "hasUnappliedChanges": true,
+            "managedRegionDrifted": false,
+            "changes": {
+              "added": [],
+              "updated": [],
+              "removed": [],
+              "enabled": [],
+              "disabled": []
+            },
+            "previewText": "",
+            "writable": true,
+            "blockedReason": null
+          }
+        },
+        { "type": "ENABLE_RULE_START", "ruleId": "r1" }
+      ],
+      "expect": {
+        "view.RuleFormModal.open": false,
+        "view.DisableRuleConfirmModal.open": false,
+        "state.ruleMutation.kind": "toggling",
+        "state.ruleMutation.targetEnabled": true
+      }
+    },
+    {
+      "desc": "停用已启用规则必须经过二次确认弹窗，删除同理",
+      "events": [
+        {
+          "type": "RULE_MUTATION_OK",
+          "data": {
+            "status": {
+              "processRunning": true,
+              "version": "v2.9.1",
+              "configFile": "/Users/demo/.config/caddy/Caddyfile",
+              "binaryPath": "/Users/demo/bin/caddy",
+              "launchdLabel": "com.freewind.caddy",
+              "adminUrl": "http://127.0.0.1:2019",
+              "adminReachable": true,
+              "managedRegionPresent": true,
+              "readAt": 1735689630
+            },
+            "rules": [
+              {
+                "id": "r1",
+                "name": "已有规则",
+                "note": "",
+                "matchKind": "host",
+                "host": "app.example.com",
+                "pathPrefix": null,
+                "stripPrefix": false,
+                "upstream": "127.0.0.1:3000",
+                "enabled": true,
+                "sortOrder": 0,
+                "createdAt": 1735689500,
+                "updatedAt": 1735689630
+              }
+            ],
+            "externalRules": [],
+            "unsupportedLines": 0,
+            "unsupportedSamples": [],
+            "appliedSignature": null,
+            "appliedAt": null,
+            "currentSignature": "sig-4",
+            "hasUnappliedChanges": true,
+            "managedRegionDrifted": false,
+            "changes": {
+              "added": [],
+              "updated": [],
+              "removed": [],
+              "enabled": [],
+              "disabled": []
+            },
+            "previewText": "",
+            "writable": true,
+            "blockedReason": null
+          }
+        },
+        { "type": "OPEN_DISABLE_RULE", "ruleId": "r1" }
+      ],
+      "expect": {
+        "view.DisableRuleConfirmModal.open": true,
+        "view.DisableRuleConfirmModal.targetId": "r1",
+        "view.DisableRuleConfirmModal.targetName": "已有规则"
+      }
+    }
+  ]
+}

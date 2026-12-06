@@ -1,0 +1,116 @@
+{
+  "name": "进程表排序切换、端口摘要截断与错误优先级聚合",
+  "steps": [
+    {
+      "desc": "加载 3 个进程与 8 个监听端口，端口卡仅展示前 6 条并标记截断",
+      "events": [
+        {
+          "type": "PROCESSES_OK",
+          "processes": [
+            {
+              "pid": 101,
+              "name": "node",
+              "user": "peng",
+              "cpu": 12.5,
+              "memory": 400000000,
+              "command": "node server.js"
+            },
+            {
+              "pid": 202,
+              "name": "chrome",
+              "user": "peng",
+              "cpu": 35.0,
+              "memory": 900000000,
+              "command": "/Applications/Google Chrome"
+            },
+            {
+              "pid": 303,
+              "name": "bun-alt",
+              "user": "peng",
+              "cpu": 5.0,
+              "memory": 1200000000,
+              "command": "worker"
+            }
+          ]
+        },
+        {
+          "type": "PORTS_OK",
+          "ports": [
+            { "port": 22, "process": "sshd", "pid": 10, "address": "*" },
+            { "port": 80, "process": "caddy", "pid": 11, "address": "*" },
+            { "port": 443, "process": "caddy", "pid": 11, "address": "*" },
+            {
+              "port": 3000,
+              "process": "node",
+              "pid": 101,
+              "address": "127.0.0.1"
+            },
+            {
+              "port": 5173,
+              "process": "vite",
+              "pid": 102,
+              "address": "127.0.0.1"
+            },
+            {
+              "port": 8080,
+              "process": "proxy",
+              "pid": 103,
+              "address": "127.0.0.1"
+            },
+            { "port": 51509, "process": "node", "pid": 104, "address": "*" },
+            { "port": 51510, "process": "node", "pid": 105, "address": "*" }
+          ]
+        }
+      ],
+      "expect": {
+        "view.TopProcessesTable.sortKey": "cpu",
+        "view.TopProcessesTable.descending": true,
+        "view.TopProcessesTable.rows.0.pid": 202,
+        "view.ListeningPortsTable.totalCount": 8,
+        "view.ListeningPortsTable.summaryRows.length": 6,
+        "view.ListeningPortsTable.truncated": true
+      }
+    },
+    {
+      "desc": "切换按内存排序默认降序，再点一次切为升序",
+      "events": [{ "type": "SET_PROCESS_SORT", "key": "memory" }],
+      "expect": {
+        "view.TopProcessesTable.sortKey": "memory",
+        "view.TopProcessesTable.descending": true,
+        "view.TopProcessesTable.rows.0.pid": 303
+      }
+    },
+    {
+      "desc": "同列二次点击反转排序方向",
+      "events": [{ "type": "SET_PROCESS_SORT", "key": "memory" }],
+      "expect": {
+        "view.TopProcessesTable.descending": false,
+        "view.TopProcessesTable.rows.0.pid": 101
+      }
+    },
+    {
+      "desc": "错误按 overview > processes > ports 优先级持续展示，不掩盖已有列表",
+      "events": [
+        { "type": "PORTS_ERR", "message": "lsof 失败" },
+        { "type": "PROCESSES_ERR", "message": "ps 失败" }
+      ],
+      "expect": {
+        "view.ErrorAlertBanner.visible": true,
+        "view.ErrorAlertBanner.message": "ps 失败",
+        "view.TopProcessesTable.count": 3
+      }
+    },
+    {
+      "desc": "processes 恢复后回落展示 ports 错误，全部恢复后隐藏错误横幅",
+      "events": [
+        { "type": "PROCESSES_OK", "processes": [] },
+        { "type": "PORTS_OK", "ports": [] }
+      ],
+      "expect": {
+        "view.ErrorAlertBanner.visible": false,
+        "view.TopProcessesTable.empty": true,
+        "view.ListeningPortsTable.empty": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "validIntegers": [
+    "0",
+    "-1",
+    "9007199254740993",
+    "9223372036854775807",
+    "-9223372036854775808"
+  ],
+  "invalidIntegers": [
+    "9223372036854775808",
+    "-9223372036854775809",
+    "1e5",
+    "12.3",
+    ""
+  ],
+  "validFilters": [
+    {
+      "column": "name",
+      "operator": "contains",
+      "value": { "type": "text", "value": "mcp" }
+    },
+    { "column": "note", "operator": "isNull" },
+    { "column": "note", "operator": "isNotNull" }
+  ],
+  "invalidFilters": [
+    { "column": "note", "operator": "isNull", "value": { "type": "null" } },
+    { "column": "name", "operator": "eq" }
+  ],
+  "restoreTransitions": [
+    { "from": "planned", "to": "applying", "allowed": true },
+    { "from": "planned", "to": "cancelled", "allowed": true },
+    { "from": "applying", "to": "cancelled", "allowed": false },
+    { "from": "applying", "to": "applied", "allowed": true },
+    { "from": "applied", "to": "cancelled", "allowed": false }
+  ]
+}

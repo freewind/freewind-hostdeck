@@ -1,0 +1,122 @@
+{
+  "name": "Colima 状态三态控制、影响范围确认与 URL 分区参数同步",
+  "steps": [
+    {
+      "desc": "默认停在 containers 分区且省略冗余 urlTabParamValue；切到 overview 后同步参数",
+      "events": [{ "type": "SELECT_TAB", "tab": "overview" }],
+      "expect": {
+        "view.tab": "overview",
+        "view.urlTabParamValue": "overview"
+      }
+    },
+    {
+      "desc": "Colima 未运行且 Docker 不可用时展示不可用警告并允许直接启动",
+      "events": [
+        { "type": "FETCH_OVERVIEW_START" },
+        {
+          "type": "FETCH_OVERVIEW_OK",
+          "overview": {
+            "available": false,
+            "version": null,
+            "colima": {
+              "installed": true,
+              "running": false,
+              "status": "colima 未运行",
+              "runtime": null,
+              "arch": null,
+              "cpus": null,
+              "memoryBytes": null,
+              "diskBytes": null,
+              "checkedAt": 1700000000000
+            },
+            "containers": {
+              "total": 0,
+              "running": 0,
+              "paused": 0,
+              "stopped": 0
+            },
+            "images": { "total": 0, "sizeBytes": 0 },
+            "volumes": { "total": 0 },
+            "networks": { "total": 0 },
+            "checkedAt": 1700000000000
+          }
+        }
+      ],
+      "expect": {
+        "view.DockerUnavailableAlert.visible": true,
+        "view.ColimaCard.state": "stopped",
+        "view.ColimaCard.startDisabled": false,
+        "view.ColimaCard.stopDisabled": true
+      }
+    },
+    {
+      "desc": "启动 Colima 不需二次确认，收到 202 受理后等待后台核实完成",
+      "events": [
+        { "type": "START_COLIMA", "requestId": "req_colima_start_01" },
+        { "type": "COLIMA_ACTION_ACCEPTED", "taskId": "task-colima-1" }
+      ],
+      "expect": {
+        "view.colimaBusy": true,
+        "view.ColimaCard.startDisabled": true,
+        "view.ColimaActionConfirmDialog.open": false
+      }
+    },
+    {
+      "desc": "Colima 核实就绪并有 2 个运行中容器时，点击停止弹出明确受影响容器数的确认框",
+      "events": [
+        { "type": "RECONCILE_COLIMA_TASK_OK", "message": "Colima 已启动" },
+        {
+          "type": "FETCH_OVERVIEW_OK",
+          "overview": {
+            "available": true,
+            "version": "27.3.1",
+            "colima": {
+              "installed": true,
+              "running": true,
+              "status": "colima 运行中",
+              "runtime": "docker",
+              "arch": "aarch64",
+              "cpus": 4,
+              "memoryBytes": 8589934592,
+              "diskBytes": 64424509440,
+              "checkedAt": 1700000010000
+            },
+            "containers": {
+              "total": 3,
+              "running": 2,
+              "paused": 0,
+              "stopped": 1
+            },
+            "images": { "total": 2, "sizeBytes": 195800000 },
+            "volumes": { "total": 1 },
+            "networks": { "total": 3 },
+            "checkedAt": 1700000010000
+          }
+        },
+        { "type": "OPEN_COLIMA_CONFIRM", "action": "stop" }
+      ],
+      "expect": {
+        "view.colimaBusy": false,
+        "view.ColimaCard.state": "running",
+        "view.ColimaActionConfirmDialog.open": true,
+        "view.ColimaActionConfirmDialog.runningContainers": 2,
+        "view.ColimaActionConfirmDialog.title": "停止 Colima 并停止 2 个容器？",
+        "view.ColimaActionConfirmDialog.confirmLabel": "停止 Colima 并停止 2 个容器"
+      }
+    },
+    {
+      "desc": "提交停止收到 409 错误后错误持续留在 Colima 卡片中，关闭确认框并切回默认分区清除 URL 参数",
+      "events": [
+        { "type": "CONFIRM_COLIMA_ACTION", "requestId": "req_colima_stop_001" },
+        { "type": "COLIMA_ACTION_ERR", "message": "Colima 未在运行" },
+        { "type": "CLOSE_OVERLAY" },
+        { "type": "SELECT_TAB", "tab": "containers" }
+      ],
+      "expect": {
+        "view.ColimaActionConfirmDialog.open": false,
+        "view.tab": "containers",
+        "view.urlTabParamValue": null
+      }
+    }
+  ]
+}

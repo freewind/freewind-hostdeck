@@ -1,0 +1,104 @@
+{
+  "status": {
+    "running": true,
+    "intervalSeconds": 1,
+    "sampledAt": 1765000005,
+    "downloadRate": 1048576,
+    "uploadRate": 131072
+  },
+  "nettopSampleLines": [
+    "Paseo Helper.98773                 3602184           256291",
+    "node.1234                          1048576           524288"
+  ],
+  "snapshots": [
+    {
+      "id": "snapshot-1765000000-abc123",
+      "savedAt": 1765000000,
+      "fromAt": 1764996400,
+      "toAt": 1765000000,
+      "rangeText": "12-06 09:00 ~ 12-06 10:00",
+      "savedBy": "manual",
+      "bytesIn": 204800,
+      "bytesOut": 1024000,
+      "groups": []
+    },
+    {
+      "id": "snapshot-1764996400-def456",
+      "savedAt": 1764996400,
+      "fromAt": 1764992800,
+      "toAt": 1764996400,
+      "rangeText": "12-06 08:00 ~ 12-06 09:00",
+      "savedBy": "scheduled",
+      "bytesIn": 102400,
+      "bytesOut": 512000,
+      "groups": []
+    },
+    {
+      "id": "snapshot-1764992800-ghi789",
+      "savedAt": 1764992800,
+      "fromAt": 1764989200,
+      "toAt": 1764992800,
+      "rangeText": "12-06 07:00 ~ 12-06 08:00",
+      "savedBy": "scheduled",
+      "bytesIn": 64000,
+      "bytesOut": 256000,
+      "groups": []
+    }
+  ],
+  "groups": [
+    {
+      "name": "FlClashCore",
+      "bytesIn": 500000,
+      "bytesOut": 4000000,
+      "children": [
+        {
+          "label": "FlClashCore",
+          "scriptName": "FlClashCore",
+          "parent": "FlClash",
+          "pids": [410],
+          "ports": [7890],
+          "running": true,
+          "bytesIn": 500000,
+          "bytesOut": 4000000,
+          "command": "/Applications/FlClash.app/Contents/MacOS/FlClashCore"
+        }
+      ]
+    },
+    {
+      "name": "node",
+      "bytesIn": 200000,
+      "bytesOut": 800000,
+      "children": [
+        {
+          "label": "node · vite.js",
+          "scriptName": "vite.js",
+          "parent": "zsh",
+          "pids": [1234],
+          "ports": [51509],
+          "running": true,
+          "bytesIn": 200000,
+          "bytesOut": 800000,
+          "command": "node ./node_modules/.bin/vite"
+        }
+      ]
+    },
+    {
+      "name": "curl",
+      "bytesIn": 10000,
+      "bytesOut": 90000,
+      "children": [
+        {
+          "label": "curl",
+          "scriptName": "curl",
+          "parent": "zsh",
+          "pids": [2200],
+          "ports": [],
+          "running": false,
+          "bytesIn": 10000,
+          "bytesOut": 90000,
+          "command": "curl https://example.com"
+        }
+      ]
+    }
+  ]
+}

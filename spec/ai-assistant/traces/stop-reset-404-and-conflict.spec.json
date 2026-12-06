@@ -1,0 +1,90 @@
+{
+  "name": "停止生成与新建清空互斥 -> 404 会话过期引导 -> 设置 409 乐观锁冲突恢复",
+  "initial": {
+    "open": true,
+    "settingsStatus": "ready",
+    "configured": true,
+    "sessionId": "sess-old"
+  },
+  "steps": [
+    {
+      "desc": "提交问题并显式停止：运行中新建对话被拦截，停止后标已中止结果未知并恢复新建按钮",
+      "events": [
+        { "type": "SEND_PROMPT", "prompt": "跑一个长命令" },
+        { "type": "SET_EXECUTION_ID", "executionId": "exec-2" },
+        { "type": "RESET_CONVERSATION" }
+      ],
+      "expect": {
+        "view.AssistantAgentChat.status": "submitted",
+        "view.NewConversationButton.disabled": true,
+        "view.AssistantAgentChat.messageCount": 2
+      }
+    },
+    {
+      "desc": "停止当前执行后允许点击新建对话清空会话",
+      "events": [{ "type": "STOP_CHAT" }, { "type": "RESET_CONVERSATION" }],
+      "expect": {
+        "view.AssistantAgentChat.status": "ready",
+        "view.AiAssistantSheet.sessionId": null,
+        "view.AssistantAgentChat.messageCount": 0
+      }
+    },
+    {
+      "desc": "旧会话过期返回 404：展示会话已过期提示，绝不自动重发",
+      "events": [
+        { "type": "SET_SESSION_ID", "sessionId": "sess-expired" },
+        { "type": "SEND_PROMPT", "prompt": "继续刚才的任务" },
+        {
+          "type": "STREAM_FAILED",
+          "aborted": false,
+          "message": "会话不存在或已过期，请新建会话",
+          "status": 404
+        }
+      ],
+      "expect": {
+        "view.AssistantAgentChat.status": "error",
+        "view.SessionExpiredAlert.visible": true,
+        "view.AssistantAgentChat.errorMessage": "会话不存在或已过期，请新建会话"
+      }
+    },
+    {
+      "desc": "Pi 设置卡片保存遇到 409 乐观锁冲突：标 conflict 并展示冲突文案，重读后清除",
+      "events": [
+        {
+          "type": "SYNC_SETTINGS_CARD",
+          "status": "ready",
+          "providerId": "openai",
+          "modelId": "gpt-5",
+          "thinkingLevel": "low",
+          "systemPrompt": "旧提示词",
+          "defaultSystemPrompt": "默认提示词"
+        },
+        {
+          "type": "SYNC_MODEL_DIRECTORY",
+          "status": "ready",
+          "providersCount": 1,
+          "providerKnown": true,
+          "modelKnown": true
+        },
+        { "type": "SUBMIT_SETTINGS_CARD" },
+        { "type": "SAVE_SETTINGS_ERR", "status": 409, "message": "conflict" }
+      ],
+      "expect": {
+        "view.PiAssistantSettingsCard.conflict": true,
+        "view.PiAssistantSettingsCard.saveError": "配置已被其他程序修改（冲突）。请刷新设置核实后再保存。"
+      }
+    },
+    {
+      "desc": "重读设置与恢复默认提示词：清除冲突提示并同步默认文本",
+      "events": [
+        { "type": "REREAD_SETTINGS_OK" },
+        { "type": "RESTORE_DEFAULT_PROMPT" }
+      ],
+      "expect": {
+        "view.PiAssistantSettingsCard.conflict": false,
+        "view.PiAssistantSettingsCard.saveError": null,
+        "state.settingsCard.draft.systemPrompt": "默认提示词"
+      }
+    }
+  ]
+}

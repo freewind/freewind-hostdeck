@@ -1,0 +1,49 @@
+{
+  "baseDocument": {
+    "serverAddr": "1.2.3.4",
+    "serverPort": 7000,
+    "loginFailExit": false,
+    "auth": {
+      "method": "token",
+      "token": "old-token",
+      "additionalScopes": ["HeartBeats"]
+    },
+    "transport": {
+      "poolCount": 5
+    },
+    "proxies": [
+      {
+        "name": "mac-web",
+        "type": "tcp",
+        "localIP": "127.0.0.1",
+        "localPort": 51510,
+        "remotePort": 34082,
+        "bandwidthLimit": "2MB"
+      }
+    ]
+  },
+  "updatedInput": {
+    "server": {
+      "serverAddr": "1.2.3.4",
+      "serverPort": 7000,
+      "authMethod": "token",
+      "authToken": "new-token"
+    },
+    "proxies": [
+      {
+        "name": "mac-web",
+        "type": "tcp",
+        "localIP": "127.0.0.1",
+        "localPort": 51510,
+        "remotePort": 34083
+      },
+      {
+        "name": "ssh-tun",
+        "type": "tcp",
+        "localIP": "127.0.0.1",
+        "localPort": 22,
+        "remotePort": 22022
+      }
+    ]
+  }
+}

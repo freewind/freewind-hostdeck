@@ -1,0 +1,182 @@
+{
+  "snapshots": [
+    {
+      "id": 40,
+      "startedAt": 1735948800,
+      "finishedAt": 1735948860,
+      "totalSize": 125829120,
+      "dirCount": 130,
+      "fileCount": 1500,
+      "errorCount": 0,
+      "foldedCount": 12
+    },
+    {
+      "id": 30,
+      "startedAt": 1735862400,
+      "finishedAt": 1735862460,
+      "totalSize": 104857600,
+      "dirCount": 125,
+      "fileCount": 1450,
+      "errorCount": 0,
+      "foldedCount": 11
+    },
+    {
+      "id": 20,
+      "startedAt": 1735776000,
+      "finishedAt": 1735776060,
+      "totalSize": 94371840,
+      "dirCount": 120,
+      "fileCount": 1400,
+      "errorCount": 1,
+      "foldedCount": 10
+    },
+    {
+      "id": 10,
+      "startedAt": 1735689600,
+      "finishedAt": 1735689660,
+      "totalSize": 83886080,
+      "dirCount": 115,
+      "fileCount": 1350,
+      "errorCount": 0,
+      "foldedCount": 9
+    }
+  ],
+  "entries": [
+    {
+      "path": "/Users/demo/Library/Caches",
+      "name": "Caches",
+      "kind": "dir",
+      "size": 52428800,
+      "delta": 20971520,
+      "folded": true
+    },
+    {
+      "path": "/Users/demo/Downloads/installer.dmg",
+      "name": "installer.dmg",
+      "kind": "file",
+      "size": 104857600,
+      "delta": 0,
+      "folded": false
+    },
+    {
+      "path": "/Users/demo/workspace/app/node_modules",
+      "name": "node_modules",
+      "kind": "dir",
+      "size": 31457280,
+      "delta": -1048576,
+      "folded": true
+    }
+  ],
+  "subtree": {
+    "path": "/",
+    "name": "/",
+    "kind": "dir",
+    "size": 1000000,
+    "delta": 100000,
+    "folded": false,
+    "children": [
+      {
+        "path": "/Users",
+        "name": "Users",
+        "kind": "dir",
+        "size": 700000,
+        "delta": 90000,
+        "folded": false,
+        "children": [
+          {
+            "path": "/Users/demo",
+            "name": "demo",
+            "kind": "dir",
+            "size": 700000,
+            "delta": 90000,
+            "folded": false,
+            "children": [
+              {
+                "path": "/Users/demo/Library",
+                "name": "Library",
+                "kind": "dir",
+                "size": 500000,
+                "delta": 80000,
+                "folded": false,
+                "children": [
+                  {
+                    "path": "/Users/demo/Library/Caches",
+                    "name": "Caches",
+                    "kind": "dir",
+                    "size": 500000,
+                    "delta": 80000,
+                    "folded": true,
+                    "children": [
+                      {
+                        "path": "/Users/demo/Library/Caches/ignored-depth-5",
+                        "name": "ignored-depth-5",
+                        "kind": "dir",
+                        "size": 500000,
+                        "delta": 80000,
+                        "folded": false,
+                        "children": []
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "path": "/Users/demo/small.bin",
+                "name": "small.bin",
+                "kind": "file",
+                "size": 200000,
+                "delta": 10000,
+                "folded": false,
+                "children": []
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "path": "/Applications",
+        "name": "Applications",
+        "kind": "dir",
+        "size": 299000,
+        "delta": 10000,
+        "folded": false,
+        "children": []
+      },
+      {
+        "path": "/tiny",
+        "name": "tiny",
+        "kind": "file",
+        "size": 1000,
+        "delta": 0,
+        "folded": false,
+        "children": []
+      }
+    ]
+  },
+  "trashPathCases": [
+    {
+      "target": "relative/file.txt",
+      "trashDir": "/Users/demo/.Trash",
+      "ok": false,
+      "code": "PATH_NOT_ABSOLUTE"
+    },
+    {
+      "target": "/Users/demo/.Trash",
+      "trashDir": "/Users/demo/.Trash",
+      "ok": false,
+      "code": "ALREADY_IN_TRASH"
+    },
+    {
+      "target": "/Users/demo/.Trash/old.log",
+      "trashDir": "/Users/demo/.Trash/",
+      "ok": false,
+      "code": "ALREADY_IN_TRASH"
+    },
+    {
+      "target": "/Users/demo/Downloads/installer.dmg",
+      "trashDir": "/Users/demo/.Trash",
+      "ok": true,
+      "code": null
+    }
+  ]
+}

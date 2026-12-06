@@ -1,0 +1,132 @@
+{
+  "name": "镜像拉删 409 显式强删、在用卷与内置网络防御边界",
+  "steps": [
+    {
+      "desc": "切到镜像分区拉取镜像，非法参数 --rm 留在本地提示并阻止提交",
+      "events": [
+        { "type": "SELECT_TAB", "tab": "images" },
+        { "type": "OPEN_PULL_IMAGE" },
+        { "type": "SET_PULL_IMAGE_INPUT", "image": "--rm" },
+        { "type": "SUBMIT_PULL_IMAGE", "requestId": "req_pull_bad_0001" }
+      ],
+      "expect": {
+        "view.PullImageModal.open": true,
+        "view.PullImageModal.invalid": true,
+        "view.dockerBusy": false
+      }
+    },
+    {
+      "desc": "输入合法镜像地址提交拉取并完成",
+      "events": [
+        { "type": "SET_PULL_IMAGE_INPUT", "image": "redis:7-alpine" },
+        { "type": "SUBMIT_PULL_IMAGE", "requestId": "req_pull_ok_00001" },
+        {
+          "type": "DOCKER_ACTION_OK",
+          "message": "镜像 redis:7-alpine 拉取完成"
+        }
+      ],
+      "expect": {
+        "view.PullImageModal.open": false,
+        "view.dockerBusy": false,
+        "state.lastSuccessMessage": "镜像 redis:7-alpine 拉取完成"
+      }
+    },
+    {
+      "desc": "删除被容器引用的镜像时先普通删除返回 409 持续留页面，再显式强制删除成功",
+      "events": [
+        {
+          "type": "FETCH_IMAGES_OK",
+          "images": [
+            {
+              "id": "sha256:111122223333",
+              "repository": "nginx",
+              "tag": "1.27",
+              "sizeBytes": 187000000,
+              "createdAt": 1699900000000,
+              "containers": 1
+            }
+          ]
+        },
+        { "type": "OPEN_IMAGE_REMOVE", "imageId": "sha256:111122223333" },
+        { "type": "CONFIRM_IMAGE_REMOVE", "requestId": "req_img_rm_409_001" },
+        {
+          "type": "DOCKER_ACTION_ERR",
+          "message": "该镜像被容器使用中，请先删除相关容器，或显式选择强制删除"
+        }
+      ],
+      "expect": {
+        "view.ImageRemoveConfirmDialog.open": true,
+        "view.ImageRemoveConfirmDialog.showForceOption": true,
+        "view.ImageRemoveConfirmDialog.failure": "该镜像被容器使用中，请先删除相关容器，或显式选择强制删除",
+        "view.ImagesSection.failure": "该镜像被容器使用中，请先删除相关容器，或显式选择强制删除"
+      }
+    },
+    {
+      "desc": "显式选择强制删除镜像并成功",
+      "events": [
+        {
+          "type": "CONFIRM_IMAGE_REMOVE",
+          "requestId": "req_img_rm_force_01",
+          "force": true
+        },
+        { "type": "DOCKER_ACTION_OK", "message": "已删除镜像 nginx:1.27" }
+      ],
+      "expect": {
+        "view.ImageRemoveConfirmDialog.open": false,
+        "view.ImagesSection.failure": null
+      }
+    },
+    {
+      "desc": "在用卷与内置网络不能打开删除确认弹窗，自定义空网络可以打开",
+      "events": [
+        { "type": "SELECT_TAB", "tab": "volumes" },
+        {
+          "type": "FETCH_VOLUMES_OK",
+          "volumes": [
+            {
+              "name": "app-data",
+              "driver": "local",
+              "mountpoint": "/var/lib/docker/volumes/app-data/_data",
+              "createdAt": 1699990000000,
+              "sizeBytes": 4096,
+              "inUse": true
+            }
+          ]
+        },
+        { "type": "OPEN_VOLUME_REMOVE", "name": "app-data" },
+        { "type": "SELECT_TAB", "tab": "networks" },
+        {
+          "type": "FETCH_NETWORKS_OK",
+          "networks": [
+            {
+              "id": "net-bridge-01",
+              "name": "bridge",
+              "driver": "bridge",
+              "scope": "local",
+              "internal": false,
+              "containers": 1,
+              "builtin": true
+            },
+            {
+              "id": "net-custom-02",
+              "name": "app-net",
+              "driver": "bridge",
+              "scope": "local",
+              "internal": false,
+              "containers": 0,
+              "builtin": false
+            }
+          ]
+        },
+        { "type": "OPEN_NETWORK_REMOVE", "networkId": "net-bridge-01" },
+        { "type": "OPEN_NETWORK_REMOVE", "networkId": "net-custom-02" }
+      ],
+      "expect": {
+        "view.VolumeRemoveConfirmDialog.open": false,
+        "view.NetworkRemoveConfirmDialog.open": true,
+        "view.NetworkRemoveConfirmDialog.networkName": "app-net",
+        "view.NetworkRemoveConfirmDialog.attachedContainers": 0
+      }
+    }
+  ]
+}

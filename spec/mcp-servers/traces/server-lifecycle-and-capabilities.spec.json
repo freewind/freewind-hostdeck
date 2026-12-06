@@ -1,0 +1,204 @@
+{
+  "name": "服务器配置导入、停用守卫、连接流与 stdio 日志显隐",
+  "steps": [
+    {
+      "desc": "加载停用 stdio 与带历史快照的未连接 http 服务器，验证停用禁止连接与能力过期提示",
+      "events": [
+        { "type": "FETCH_SERVERS_START" },
+        {
+          "type": "FETCH_SERVERS_OK",
+          "readAt": 1700000000000,
+          "servers": [
+            {
+              "config": {
+                "id": "srv-disabled",
+                "name": "disabled-cli",
+                "description": "已停用",
+                "transport": "stdio",
+                "command": "echo",
+                "args": [],
+                "cwd": null,
+                "env": [],
+                "url": "",
+                "headers": [],
+                "enabled": false,
+                "tags": [],
+                "timeoutSeconds": null,
+                "createdAt": 1700000000000,
+                "updatedAt": 1700000000000
+              },
+              "status": {
+                "state": "disconnected",
+                "connectedAt": null,
+                "lastError": null
+              },
+              "serverInfo": null,
+              "capabilities": null
+            },
+            {
+              "config": {
+                "id": "srv-http",
+                "name": "remote-http",
+                "description": "远程服务",
+                "transport": "http",
+                "command": "",
+                "args": [],
+                "cwd": null,
+                "env": [],
+                "url": "https://example.com/mcp",
+                "headers": [],
+                "enabled": true,
+                "tags": ["remote"],
+                "timeoutSeconds": 30,
+                "createdAt": 1700000000000,
+                "updatedAt": 1700000000000
+              },
+              "status": {
+                "state": "disconnected",
+                "connectedAt": null,
+                "lastError": null
+              },
+              "serverInfo": null,
+              "capabilities": {
+                "tools": [],
+                "resources": [],
+                "resourceTemplates": [],
+                "prompts": [],
+                "fetchedAt": 1699999000000
+              }
+            }
+          ]
+        },
+        { "type": "SELECT_SERVER", "serverId": "srv-disabled" },
+        { "type": "REQUEST_CONNECT", "serverId": "srv-disabled" }
+      ],
+      "expect": {
+        "view.totalCount": 2,
+        "view.connectedCount": 0,
+        "view.ConnectToggleButton.disabled": true,
+        "view.ServerDetailRegion.connectionState": "disconnected"
+      }
+    },
+    {
+      "desc": "选中带缓存的 http 服务器，显示能力过期提示且在 records 分区不显示 stdio 日志",
+      "events": [
+        { "type": "SELECT_SERVER", "serverId": "srv-http" },
+        { "type": "SELECT_TAB", "tab": "records" }
+      ],
+      "expect": {
+        "view.capabilitiesStale": true,
+        "view.ConnectionStatusBanner.kind": "disconnected-stale",
+        "view.callDisabledReason": "当前未连接，不能调用；请先连接服务器。",
+        "view.ServerLogsPanel.visible": false
+      }
+    },
+    {
+      "desc": "通过 JSON 导入新增 stdio 服务器：写完配置仍为未连接并自动选中新服务器且回到 tools 分区",
+      "events": [
+        { "type": "OPEN_CREATE_SERVER" },
+        {
+          "type": "SET_JSON_IMPORT_TEXT",
+          "text": "{\"mcpServers\":{\"fs\":{\"command\":\"npx\",\"args\":[\"-y\",\"fs-mcp\"],\"oauth\":{}}}}"
+        },
+        { "type": "APPLY_JSON_IMPORT" },
+        { "type": "SUBMIT_SERVER_FORM" },
+        {
+          "type": "SUBMIT_SERVER_FORM_OK",
+          "server": {
+            "config": {
+              "id": "srv-fs",
+              "name": "fs",
+              "description": "",
+              "transport": "stdio",
+              "command": "npx",
+              "args": ["-y", "fs-mcp"],
+              "cwd": null,
+              "env": [],
+              "url": "",
+              "headers": [],
+              "enabled": true,
+              "tags": [],
+              "timeoutSeconds": null,
+              "createdAt": 1700000001000,
+              "updatedAt": 1700000001000
+            },
+            "status": {
+              "state": "disconnected",
+              "connectedAt": null,
+              "lastError": null
+            },
+            "serverInfo": null,
+            "capabilities": null
+          }
+        }
+      ],
+      "expect": {
+        "view.ServerFormDialog.open": false,
+        "view.ServerDetailRegion.serverId": "srv-fs",
+        "view.DetailTabGroup.activeTab": "tools",
+        "view.ServerDetailRegion.connectionState": "disconnected"
+      }
+    },
+    {
+      "desc": "发起连接期间禁用编辑与删除；连接成功后可用且 stdio 切换 records 显示日志面板",
+      "events": [{ "type": "REQUEST_CONNECT", "serverId": "srv-fs" }],
+      "expect": {
+        "view.ServerDetailRegion.connectionState": "connecting",
+        "view.ConnectToggleButton.busy": true,
+        "view.EditServerButton.disabled": true,
+        "view.DeleteServerButton.disabled": true
+      }
+    },
+    {
+      "desc": "连接成功后更新服务器信息与能力，切换 records 显示子进程日志面板",
+      "events": [
+        {
+          "type": "CONNECT_OK",
+          "server": {
+            "config": {
+              "id": "srv-fs",
+              "name": "fs",
+              "description": "",
+              "transport": "stdio",
+              "command": "npx",
+              "args": ["-y", "fs-mcp"],
+              "cwd": null,
+              "env": [],
+              "url": "",
+              "headers": [],
+              "enabled": true,
+              "tags": [],
+              "timeoutSeconds": null,
+              "createdAt": 1700000001000,
+              "updatedAt": 1700000001000
+            },
+            "status": {
+              "state": "connected",
+              "connectedAt": 1700000002000,
+              "lastError": null
+            },
+            "serverInfo": {
+              "name": "fs-mcp",
+              "version": "1.0.0",
+              "protocolVersion": "2025-03-26"
+            },
+            "capabilities": {
+              "tools": [],
+              "resources": [],
+              "resourceTemplates": [],
+              "prompts": [],
+              "fetchedAt": 1700000002000
+            }
+          }
+        },
+        { "type": "SELECT_TAB", "tab": "records" }
+      ],
+      "expect": {
+        "view.connectedCount": 1,
+        "view.callDisabledReason": null,
+        "view.capabilitiesStale": false,
+        "view.ServerLogsPanel.visible": true
+      }
+    }
+  ]
+}

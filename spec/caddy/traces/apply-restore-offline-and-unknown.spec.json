@@ -1,0 +1,221 @@
+{
+  "name": "应用 202 受理、结果未知核实、历史非成功版本恢复与离线全局禁写",
+  "initial": {
+    "online": true,
+    "tab": "preview",
+    "loadStatus": "ready",
+    "data": {
+      "status": {
+        "processRunning": true,
+        "version": "v2.9.1",
+        "configFile": "/Users/demo/.config/caddy/Caddyfile",
+        "binaryPath": "/Users/demo/bin/caddy",
+        "launchdLabel": "com.freewind.caddy",
+        "adminUrl": "http://127.0.0.1:2019",
+        "adminReachable": true,
+        "managedRegionPresent": true,
+        "readAt": 1735689600
+      },
+      "rules": [
+        {
+          "id": "r1",
+          "name": "Web 入口",
+          "note": "",
+          "matchKind": "host",
+          "host": "web.example.com",
+          "pathPrefix": null,
+          "stripPrefix": false,
+          "upstream": "127.0.0.1:51510",
+          "enabled": true,
+          "sortOrder": 0,
+          "createdAt": 1735689500,
+          "updatedAt": 1735689500
+        }
+      ],
+      "externalRules": [],
+      "unsupportedLines": 0,
+      "unsupportedSamples": [],
+      "appliedSignature": null,
+      "appliedAt": null,
+      "currentSignature": "sig-1",
+      "hasUnappliedChanges": true,
+      "managedRegionDrifted": false,
+      "changes": {
+        "added": [
+          {
+            "id": "r1",
+            "name": "Web 入口",
+            "note": "",
+            "matchKind": "host",
+            "host": "web.example.com",
+            "pathPrefix": null,
+            "stripPrefix": false,
+            "upstream": "127.0.0.1:51510",
+            "enabled": true,
+            "sortOrder": 0,
+            "createdAt": 1735689500,
+            "updatedAt": 1735689500
+          }
+        ],
+        "updated": [],
+        "removed": [],
+        "enabled": [],
+        "disabled": []
+      },
+      "previewText": "\t# 本区域由 computer-manager 生成，手工改动会在下次应用时被覆盖。\n\t@mm_r1 host web.example.com\n\thandle @mm_r1 {\n\t\treverse_proxy 127.0.0.1:51510\n\t}\n",
+      "writable": true,
+      "blockedReason": null
+    },
+    "versionsLoadStatus": "ready",
+    "versions": [
+      {
+        "id": "ver-unknown-1",
+        "appliedAt": 1735689000,
+        "status": "unknown",
+        "message": "配置已写入并已加载，但无法确认运行配置是否已生效",
+        "ruleCount": 1
+      }
+    ]
+  },
+  "steps": [
+    {
+      "desc": "打开应用确认弹窗，确认提交后进入 submitting 并禁止关闭弹窗",
+      "events": [
+        { "type": "OPEN_APPLY_CONFIRM" },
+        { "type": "CONFIRM_APPLY", "requestId": "req_caddy_apply_01" },
+        { "type": "CLOSE_OVERLAY" }
+      ],
+      "expect": {
+        "view.ApplyConfigConfirmModal.open": true,
+        "view.ApplyConfigConfirmModal.busy": true,
+        "view.ApplyConfigConfirmModal.canDismiss": false,
+        "view.ApplyConfigButton.busy": true,
+        "view.ApplyConfigButton.disabled": true
+      }
+    },
+    {
+      "desc": "收到 202 受理进入 running_task，仍不可关闭，随后超时进入 unknown 态并持续显示原因",
+      "events": [
+        { "type": "APPLY_TASK_ACCEPTED", "taskId": "task-caddy-1" },
+        { "type": "CLOSE_OVERLAY" },
+        {
+          "type": "APPLY_TASK_UNKNOWN",
+          "message": "加载配置超时或中断，无法确认是否已生效；文件未被还原"
+        }
+      ],
+      "expect": {
+        "view.ApplyConfigConfirmModal.open": false,
+        "view.applyBusy": false,
+        "view.applyUnknownResult": true,
+        "view.ActionFailureAlert.visible": true,
+        "view.ActionFailureAlert.message": "加载配置超时或中断，无法确认是否已生效；文件未被还原"
+      }
+    },
+    {
+      "desc": "后台核实通过后收敛为正常空闲态，清空失败提示与未应用变更",
+      "events": [
+        {
+          "type": "RECONCILE_APPLY_OK",
+          "data": {
+            "status": {
+              "processRunning": true,
+              "version": "v2.9.1",
+              "configFile": "/Users/demo/.config/caddy/Caddyfile",
+              "binaryPath": "/Users/demo/bin/caddy",
+              "launchdLabel": "com.freewind.caddy",
+              "adminUrl": "http://127.0.0.1:2019",
+              "adminReachable": true,
+              "managedRegionPresent": true,
+              "readAt": 1735689650
+            },
+            "rules": [
+              {
+                "id": "r1",
+                "name": "Web 入口",
+                "note": "",
+                "matchKind": "host",
+                "host": "web.example.com",
+                "pathPrefix": null,
+                "stripPrefix": false,
+                "upstream": "127.0.0.1:51510",
+                "enabled": true,
+                "sortOrder": 0,
+                "createdAt": 1735689500,
+                "updatedAt": 1735689500
+              }
+            ],
+            "externalRules": [],
+            "unsupportedLines": 0,
+            "unsupportedSamples": [],
+            "appliedSignature": "sig-1",
+            "appliedAt": 1735689650,
+            "currentSignature": "sig-1",
+            "hasUnappliedChanges": false,
+            "managedRegionDrifted": false,
+            "changes": {
+              "added": [],
+              "updated": [],
+              "removed": [],
+              "enabled": [],
+              "disabled": []
+            },
+            "previewText": "\t# 本区域由 computer-manager 生成，手工改动会在下次应用时被覆盖。\n\t@mm_r1 host web.example.com\n\thandle @mm_r1 {\n\t\treverse_proxy 127.0.0.1:51510\n\t}\n",
+            "writable": true,
+            "blockedReason": null
+          },
+          "versions": [
+            {
+              "id": "ver-success-2",
+              "appliedAt": 1735689650,
+              "status": "success",
+              "message": "已应用 1 条规则，并已在运行配置里核实",
+              "ruleCount": 1
+            },
+            {
+              "id": "ver-unknown-1",
+              "appliedAt": 1735689000,
+              "status": "unknown",
+              "message": "配置已写入并已加载，但无法确认运行配置是否已生效",
+              "ruleCount": 1
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "view.applyUnknownResult": false,
+        "view.ActionFailureAlert.visible": false,
+        "view.ApplyConfigButton.disabled": true,
+        "view.changeTotal": 0
+      }
+    },
+    {
+      "desc": "切到版本历史并打开非 success 版本的恢复确认弹窗，标注非成功提醒",
+      "events": [
+        { "type": "SELECT_TAB", "tab": "versions" },
+        { "type": "OPEN_RESTORE_CONFIRM", "versionId": "ver-unknown-1" }
+      ],
+      "expect": {
+        "view.VersionPanelCard.visible": true,
+        "view.RestoreVersionConfirmModal.open": true,
+        "view.RestoreVersionConfirmModal.targetId": "ver-unknown-1",
+        "view.RestoreVersionConfirmModal.targetNonSuccess": true,
+        "view.RestoreVersionConfirmModal.canConfirm": true
+      }
+    },
+    {
+      "desc": "离线后持续显示离线告警、全局禁写并拦截新的写确认动作",
+      "events": [
+        { "type": "CLOSE_OVERLAY" },
+        { "type": "SET_ONLINE", "online": false },
+        { "type": "OPEN_RESTORE_CONFIRM", "versionId": "ver-unknown-1" }
+      ],
+      "expect": {
+        "view.OfflineAlert.visible": true,
+        "view.RestoreVersionConfirmModal.open": false,
+        "view.VersionPanelCard.restoreDisabled": true,
+        "view.AddRuleButton.disabled": true,
+        "view.ApplyConfigButton.disabled": true
+      }
+    }
+  ]
+}

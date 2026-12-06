@@ -1,0 +1,135 @@
+{
+  "name": "执行前拒绝清理、结果未知保留、离线停轮询与 PWA 恢复核实",
+  "initial": {
+    "authenticated": true,
+    "online": true,
+    "visible": true
+  },
+  "steps": [
+    {
+      "desc": "确认在执行前被拒（400 / 409 not_started）时立即移除待核实记录并恢复可写",
+      "events": [
+        {
+          "type": "BEGIN_ACTION",
+          "requestId": "req_pre_reject_0001",
+          "kind": "file_delete",
+          "target": "files:%2Ftmp%2Fa",
+          "startedAt": 1735689700000
+        },
+        {
+          "type": "ACTION_REJECTED_BEFORE_START",
+          "requestId": "req_pre_reject_0001"
+        }
+      ],
+      "expect": {
+        "state.inFlightAction": null,
+        "state.pendingRequests": [],
+        "state.unresolvedCount": 0,
+        "view.TaskActionGuardSlot.busy": false,
+        "view.pwaUpdateBlocked": false
+      }
+    },
+    {
+      "desc": "请求超时或 5xx 导致结果未知：保留 pendingRequest 防止盲重试，标记待核实并阻止 PWA 更新",
+      "events": [
+        {
+          "type": "BEGIN_ACTION",
+          "requestId": "req_unknown_frp_0001",
+          "kind": "frp_config_save",
+          "target": "frp:config",
+          "startedAt": 1735689710000
+        },
+        {
+          "type": "ACTION_RESULT_UNKNOWN",
+          "requestId": "req_unknown_frp_0001"
+        }
+      ],
+      "expect": {
+        "state.inFlightAction": null,
+        "state.unresolvedCount": 1,
+        "view.TaskActionGuardSlot.busy": true,
+        "view.TaskActionGuardSlot.canStartWrite": false,
+        "view.pwaUpdateBlocked": true,
+        "view.polling.recoveryPolling": true
+      }
+    },
+    {
+      "desc": "离线且打开抽屉：展示离线横幅与待核实横幅，停止一切轮询并禁用重新核实按钮",
+      "events": [
+        { "type": "SET_ONLINE", "online": false },
+        { "type": "OPEN_SHEET" }
+      ],
+      "expect": {
+        "view.OfflinePauseBanner.visible": true,
+        "view.UnresolvedRecoveryBanner.visible": true,
+        "view.UnresolvedRecoveryBanner.unresolvedCount": 1,
+        "view.VerifyRecoveryButton.visible": true,
+        "view.VerifyRecoveryButton.disabled": true,
+        "view.polling.activeEnabled": false,
+        "view.polling.recentEnabled": false,
+        "view.polling.recoveryEnabled": false
+      }
+    },
+    {
+      "desc": "重新联网后自动触发只读恢复核实（verifying）并拉取近期任务列表",
+      "events": [
+        { "type": "SET_ONLINE", "online": true },
+        { "type": "RECENT_LOAD_START" },
+        { "type": "SYNC_RECENT_TASKS_OK", "tasks": [] }
+      ],
+      "expect": {
+        "state.recoveryStatus": "verifying",
+        "view.OfflinePauseBanner.visible": false,
+        "view.VerifyRecoveryButton.loading": true,
+        "view.VerifyRecoveryButton.disabled": true,
+        "view.polling.recoveryEnabled": true
+      }
+    },
+    {
+      "desc": "首次恢复查询仍未查到记录（404）：保留待核实计数与 pendingRequest，不误报成功",
+      "events": [{ "type": "RECOVERY_FINISH", "unresolved": 1 }],
+      "expect": {
+        "state.recoveryStatus": "idle",
+        "state.unresolvedCount": 1,
+        "state.completionCallbacksRun": 0,
+        "view.TaskActionGuardSlot.busy": true,
+        "view.pwaUpdateBlocked": true,
+        "view.VerifyRecoveryButton.disabled": false
+      }
+    },
+    {
+      "desc": "PWA 从后台切回前台时再次自动触发核实，查到服务端任务 status=unknown：不跑完成回调、持续告警并保持阻塞",
+      "events": [
+        { "type": "SET_VISIBILITY", "visible": false },
+        { "type": "SET_VISIBILITY", "visible": true },
+        {
+          "type": "RECOVERY_SYNC_TASK",
+          "requestId": "req_unknown_frp_0001",
+          "task": {
+            "id": "task_frp_unknown_1",
+            "requestId": "req_unknown_frp_0001",
+            "kind": "frp_config_save",
+            "target": "frp:config",
+            "status": "unknown",
+            "progress": null,
+            "message": null,
+            "error": "任务所属进程已退出，结果未知，请重新读取目标确认",
+            "result": null,
+            "startedAt": 1735689710,
+            "finishedAt": 1735689715,
+            "updatedAt": 1735689715
+          }
+        },
+        { "type": "RECOVERY_FINISH", "unresolved": 1 }
+      ],
+      "expect": {
+        "state.recoveryStatus": "idle",
+        "state.completionCallbacksRun": 0,
+        "state.lastNotification.level": "error",
+        "view.TaskActionGuardSlot.busy": true,
+        "view.pwaUpdateBlocked": true,
+        "view.TaskCardsList.items.0.unknownNoticeVisible": true
+      }
+    }
+  ]
+}

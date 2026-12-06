@@ -1,0 +1,85 @@
+{
+  "modelsDocument": {
+    "providers": {
+      "openai": {
+        "name": "OpenAI",
+        "baseUrl": "https://api.openai.com/v1",
+        "api": "openai-completions",
+        "apiKey": "sk-test-1234567890abcdef",
+        "models": [
+          {
+            "id": "gpt-4o",
+            "name": "GPT-4o",
+            "reasoning": false,
+            "input": ["text", "image"],
+            "contextWindow": 128000,
+            "maxTokens": 4096
+          }
+        ]
+      },
+      "deepseek-reasoner": {
+        "name": "DeepSeek Reasoner",
+        "baseUrl": "https://api.deepseek.com/v1",
+        "api": "openai-completions",
+        "apiKey": "short",
+        "models": [
+          {
+            "id": "deepseek-r1",
+            "name": "DeepSeek R1",
+            "reasoning": true,
+            "input": ["text"],
+            "contextWindow": 64000,
+            "maxTokens": 8192,
+            "thinkingLevelMap": {
+              "off": null,
+              "minimal": null,
+              "low": "low",
+              "medium": "medium",
+              "high": "high"
+            }
+          },
+          {
+            "id": "deepseek-chat",
+            "name": "DeepSeek Chat",
+            "reasoning": false,
+            "input": ["text"],
+            "contextWindow": 64000,
+            "maxTokens": 4096
+          }
+        ]
+      }
+    }
+  },
+  "credentialCommandDocument": {
+    "providers": {
+      "local-cmd": {
+        "name": "Unsafe Cmd",
+        "baseUrl": "https://example.com/v1",
+        "api": "openai-completions",
+        "apiKey": "!security find-generic-password -w -s pi-key",
+        "models": [
+          {
+            "id": "demo-model",
+            "maxTokens": 2048
+          }
+        ]
+      }
+    }
+  },
+  "settingsDocument": {
+    "defaultProvider": "openai",
+    "defaultModel": "gpt-4o",
+    "defaultThinkingLevel": "medium",
+    "theme": "dark",
+    "retry": {
+      "enabled": true,
+      "maxRetries": 3,
+      "baseDelayMs": 2000
+    },
+    "compaction": {
+      "enabled": true,
+      "reserveTokens": 16384,
+      "keepRecentTokens": 20000
+    }
+  }
+}

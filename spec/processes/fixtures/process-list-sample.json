@@ -1,0 +1,129 @@
+{
+  "currentUser": "peng",
+  "overview": {
+    "sampledAt": 1735689600000,
+    "system": {
+      "hostname": "freewind-mac",
+      "model": "Mac15,6",
+      "chip": "Apple M3 Pro",
+      "osVersion": "macOS 15.3",
+      "uptimeSeconds": 529200,
+      "userCount": 2
+    },
+    "cpu": {
+      "loadAverage": [2.45, 2.1, 1.85],
+      "coreCount": 12,
+      "coreUsage": [20, 40, 10, 30]
+    },
+    "memory": {
+      "total": 34359738368,
+      "used": 30064771072,
+      "wired": 6442450944,
+      "compressed": 4294967296,
+      "free": 4294967296,
+      "swapTotal": 4294967296,
+      "swapUsed": 1073741824
+    },
+    "disk": [
+      {
+        "name": "Macintosh HD",
+        "mount": "/",
+        "total": 1000000000000,
+        "used": 600000000000,
+        "free": 400000000000
+      },
+      {
+        "name": "External SSD",
+        "mount": "/Volumes/Work",
+        "total": 2000000000000,
+        "used": 500000000000,
+        "free": 1500000000000
+      }
+    ],
+    "network": {
+      "interfaceName": "en0",
+      "address": "192.168.1.20",
+      "downloadRate": 2097152,
+      "uploadRate": 1048576,
+      "totalDown": 5000000000,
+      "totalUp": 1200000000
+    }
+  },
+  "processes": [
+    {
+      "pid": 1,
+      "ppid": 0,
+      "name": "launchd",
+      "command": "/sbin/launchd",
+      "path": "/sbin/launchd",
+      "user": "root",
+      "state": "sleeping",
+      "kind": "daemon",
+      "cpu": 0.4,
+      "memoryBytes": 33554432,
+      "threads": 8,
+      "ports": [],
+      "startedAt": 1735160400
+    },
+    {
+      "pid": 420,
+      "ppid": 1,
+      "name": "Safari",
+      "command": "/Applications/Safari.app/Contents/MacOS/Safari",
+      "path": "/Applications/Safari.app/Contents/MacOS/Safari",
+      "user": "peng",
+      "state": "sleeping",
+      "kind": "app",
+      "cpu": 6.5,
+      "memoryBytes": 536870912,
+      "threads": 24,
+      "ports": [],
+      "startedAt": 1735680000
+    },
+    {
+      "pid": 421,
+      "ppid": 420,
+      "name": "Safari Web Content Helper",
+      "command": "/System/Volumes/Preboot/Cryptexes/App/System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.WebContent.xpc/Contents/MacOS/com.apple.WebKit.WebContent",
+      "path": "/Applications/Safari.app/Contents/MacOS/Safari Helper",
+      "user": "peng",
+      "state": "running",
+      "kind": "helper",
+      "cpu": 24.5,
+      "memoryBytes": 1073741824,
+      "threads": 16,
+      "ports": [],
+      "startedAt": 1735681000
+    },
+    {
+      "pid": 880,
+      "ppid": 1,
+      "name": "node",
+      "command": "/opt/homebrew/bin/node server.js --port 51509",
+      "path": "/opt/homebrew/bin/node",
+      "user": "peng",
+      "state": "running",
+      "kind": "service",
+      "cpu": 32.0,
+      "memoryBytes": 268435456,
+      "threads": null,
+      "ports": [51509, 51510],
+      "startedAt": 1735685000
+    },
+    {
+      "pid": 910,
+      "ppid": 1,
+      "name": "caddy",
+      "command": "/Users/peng/bin/caddy run --config /Users/peng/.config/caddy/Caddyfile",
+      "path": "/Users/peng/bin/caddy",
+      "user": "root",
+      "state": "idle",
+      "kind": "daemon",
+      "cpu": 1.2,
+      "memoryBytes": 67108864,
+      "threads": 12,
+      "ports": [80, 443, 2019],
+      "startedAt": 1735686000
+    }
+  ]
+}

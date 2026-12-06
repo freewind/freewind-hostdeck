@@ -1,0 +1,97 @@
+{
+  "name": "端口终止二次确认、提交期防重入与失败保留上下文",
+  "initial": {
+    "isDesktop": true,
+    "bindingsLoading": false
+  },
+  "steps": [
+    {
+      "desc": "请求终止端口 5173 上的进程后进入 confirming，允许返回键取消回 idle",
+      "events": [
+        {
+          "type": "REQUEST_KILL",
+          "port": 5173,
+          "pids": [1200],
+          "processNames": ["node"]
+        }
+      ],
+      "expect": {
+        "view.KillConfirmDialog.open": true,
+        "view.KillConfirmDialog.busy": false,
+        "view.KillConfirmDialog.title": "结束端口 5173 上的 1 个进程？",
+        "state.killFlow.kind": "confirming"
+      }
+    },
+    {
+      "desc": "返回键关闭确认弹窗回到 idle",
+      "events": [{ "type": "CLOSE_TOP_OVERLAY" }],
+      "expect": {
+        "view.KillConfirmDialog.open": false,
+        "state.killFlow.kind": "idle"
+      }
+    },
+    {
+      "desc": "再次请求并确认提交，进入 submitting 防重入锁，忽略取消、关闭浮层与重复提交",
+      "events": [
+        {
+          "type": "REQUEST_KILL",
+          "port": 5173,
+          "pids": [1200, 1201],
+          "processNames": ["node"]
+        },
+        { "type": "CONFIRM_KILL" },
+        { "type": "CANCEL_KILL" },
+        { "type": "CLOSE_TOP_OVERLAY" },
+        { "type": "CONFIRM_KILL" }
+      ],
+      "expect": {
+        "view.KillConfirmDialog.open": true,
+        "view.KillConfirmDialog.busy": true,
+        "view.KillConfirmDialog.cancelDisabled": true,
+        "view.killBusy": true,
+        "state.killFlow.kind": "submitting"
+      }
+    },
+    {
+      "desc": "若 HTTP 请求报错（KILL_ERR），保留确认弹窗上下文回到 confirming 以便用户重试或取消",
+      "events": [{ "type": "KILL_ERR", "message": "网络超时" }],
+      "expect": {
+        "view.KillConfirmDialog.open": true,
+        "view.KillConfirmDialog.busy": false,
+        "state.killFlow.kind": "confirming",
+        "state.lastKillError": "网络超时"
+      }
+    },
+    {
+      "desc": "再次确认后后端返回部分跳过结果（1 成功 1 跳过），按 warning 汇总、关闭弹窗并刷新端口列表",
+      "events": [
+        { "type": "CONFIRM_KILL" },
+        {
+          "type": "KILL_OK",
+          "results": [
+            {
+              "pid": 1200,
+              "succeeded": true,
+              "message": "已向 node（PID 1200）发送 SIGTERM"
+            },
+            {
+              "pid": 1201,
+              "succeeded": false,
+              "message": "PID 1201 当前没有占用端口 5173，已跳过"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "view.KillConfirmDialog.open": false,
+        "view.killBusy": false,
+        "state.killFlow.kind": "idle",
+        "state.lastKillOutcome.severity": "warning",
+        "state.lastKillOutcome.killed": 1,
+        "state.lastKillOutcome.skipped": 1,
+        "state.lastKillOutcome.summaryText": "端口 5173：已结束 1 个进程，1 个跳过",
+        "state.refreshRequestSeq": 1
+      }
+    }
+  ]
+}

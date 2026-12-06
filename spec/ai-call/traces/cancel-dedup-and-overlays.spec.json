@@ -1,0 +1,120 @@
+{
+  "name": "上滑撤销录音 -> 短按忽略 -> 落盘气泡去重 -> 断线未知 -> 历史抽屉切换与删角色确认",
+  "initial": {
+    "sessionsStatus": "ready",
+    "personas": [
+      {
+        "id": "p-1",
+        "name": "值班顾问",
+        "systemPrompt": "",
+        "providerId": "openai",
+        "modelId": "gpt-5"
+      }
+    ],
+    "sessions": [
+      {
+        "id": "call-1",
+        "title": "通话一",
+        "status": "idle",
+        "messageCount": 0,
+        "personaId": "p-1",
+        "finishedAt": null
+      },
+      {
+        "id": "call-2",
+        "title": "通话二",
+        "status": "done",
+        "messageCount": 2,
+        "personaId": "p-1",
+        "finishedAt": 1765000060000
+      }
+    ],
+    "selectedSessionId": "call-1"
+  },
+  "steps": [
+    {
+      "desc": "按住后上滑超过 60px 再松手：提示松开取消并丢弃录音，不进识别队列",
+      "events": [
+        { "type": "PTT_PRESS_START" },
+        { "type": "PTT_MOVE_CANCEL", "canceling": true }
+      ],
+      "expect": {
+        "view.PushToTalkPad.canceling": true,
+        "view.PushToTalkPad.label": "松开取消"
+      }
+    },
+    {
+      "desc": "松开完成撤销，随后短按误触：两者均不产生待识别片段",
+      "events": [
+        { "type": "PTT_RELEASE", "tooShort": false },
+        { "type": "PTT_PRESS_START" },
+        { "type": "PTT_RELEASE", "tooShort": true }
+      ],
+      "expect": {
+        "state.holding": false,
+        "state.pendingClips": 0,
+        "state.recognizing": false
+      }
+    },
+    {
+      "desc": "流式回答落盘同步后：TranscriptList 抑制重复 liveText 临时气泡；断连报结果未知",
+      "events": [
+        { "type": "FLUSH_SEND_PROMPT", "text": "端口情况怎样" },
+        { "type": "STREAM_TEXT_DELTA", "delta": "51510 端口正常监听。" },
+        {
+          "type": "SYNC_DETAIL",
+          "sessionId": "call-1",
+          "status": "running",
+          "messages": [
+            {
+              "id": "m1",
+              "role": "user",
+              "body": "端口情况怎样",
+              "interrupted": false
+            },
+            {
+              "id": "m2",
+              "role": "agent",
+              "body": "51510 端口正常监听。",
+              "interrupted": false
+            }
+          ]
+        },
+        { "type": "STREAM_DISCONNECTED" }
+      ],
+      "expect": {
+        "view.TranscriptListRegion.showLiveBubble": false,
+        "state.busy": false,
+        "view.CallErrorBanner.visible": true,
+        "view.CallErrorBanner.message": "连接中断，结果未知，请重新点开这次通话核实"
+      }
+    },
+    {
+      "desc": "打开历史抽屉切换到旧通话：关闭抽屉、清空 liveText 与错误提示",
+      "events": [
+        { "type": "OPEN_HISTORY" },
+        { "type": "SELECT_SESSION", "sessionId": "call-2" }
+      ],
+      "expect": {
+        "view.HistorySheet.open": false,
+        "view.CallStage.activeSessionId": "call-2",
+        "state.liveText": "",
+        "view.CallErrorBanner.visible": false
+      }
+    },
+    {
+      "desc": "角色弹窗发起删除并确认：弹出二次确认框，确认后回到角色列表弹窗",
+      "events": [
+        { "type": "OPEN_PERSONA_DIALOG" },
+        { "type": "OPEN_DELETE_PERSONA", "personaId": "p-1" },
+        { "type": "CONFIRM_DELETE_PERSONA" },
+        { "type": "DELETE_PERSONA_OK", "personaId": "p-1" }
+      ],
+      "expect": {
+        "view.DeletePersonaConfirmModal.open": false,
+        "view.PersonaManagerDialog.open": true,
+        "view.PersonaSelectorRow.visible": false
+      }
+    }
+  ]
+}
