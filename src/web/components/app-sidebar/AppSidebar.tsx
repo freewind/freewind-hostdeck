@@ -1,9 +1,4 @@
 import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@web/components/ui/collapsible"
-import {
   Sidebar,
   SidebarContent,
   SidebarGroup,
@@ -12,14 +7,10 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarMenuSub,
-  SidebarMenuSubButton,
-  SidebarMenuSubItem,
   SidebarRail,
 } from "@web/components/ui/sidebar"
 import {
   Activity,
-  ArrowRight,
   Blocks,
   Bot,
   ChartLine,
@@ -35,7 +26,6 @@ import {
   MessagesSquare,
   Phone,
   Router,
-  Server,
   Settings,
   TrendingUp,
   Wifi,
@@ -67,7 +57,7 @@ type FeatureItem = {
   icon: LucideIcon
 }
 
-/** 顶层功能，直接平铺。 */
+/** 所有功能统一作为一级菜单平铺展示。 */
 const FEATURES: FeatureItem[] = [
   { key: "overview", label: "概览", icon: Gauge },
   { key: "files", label: "文件管理", icon: FolderTree },
@@ -82,17 +72,11 @@ const FEATURES: FeatureItem[] = [
   { key: "ai-call", label: "AI 通话", icon: Phone },
   { key: "mcp-servers", label: "MCP Servers", icon: Blocks },
   { key: "hardware", label: "硬件", icon: CircuitBoard },
-]
-
-/** 可折叠「服务」组下的子项。 */
-const SERVICES: FeatureItem[] = [
   { key: "frp", label: "FRP 内网穿透", icon: Globe },
   { key: "caddy", label: "Caddy 网关", icon: Router },
   { key: "system-services", label: "系统服务", icon: Activity },
   { key: "flclash", label: "FlClash", icon: Wifi },
 ]
-
-const SERVICE_KEYS = SERVICES.map((item) => item.key)
 
 type AppSidebarProps = {
   active: FeatureKey
@@ -101,7 +85,6 @@ type AppSidebarProps = {
 
 export const AppSidebar = (props: AppSidebarProps) => {
   const { active, onSelect } = props
-  const serviceActive = SERVICE_KEYS.includes(active)
 
   return (
     <Sidebar collapsible="icon">
@@ -129,34 +112,6 @@ export const AppSidebar = (props: AppSidebarProps) => {
                 </SidebarMenuButton>
               </SidebarMenuItem>
             ))}
-
-            <Collapsible defaultOpen className="group/collapsible">
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  isActive={serviceActive}
-                  render={<CollapsibleTrigger />}
-                >
-                  <Server />
-                  <span>服务</span>
-                  <ArrowRight className="ml-auto transition-transform group-data-open/collapsible:rotate-90" />
-                </SidebarMenuButton>
-                <CollapsibleContent>
-                  <SidebarMenuSub>
-                    {SERVICES.map((service) => (
-                      <SidebarMenuSubItem key={service.key}>
-                        <SidebarMenuSubButton
-                          isActive={active === service.key}
-                          onClick={() => onSelect(service.key)}
-                        >
-                          <service.icon />
-                          <span>{service.label}</span>
-                        </SidebarMenuSubButton>
-                      </SidebarMenuSubItem>
-                    ))}
-                  </SidebarMenuSub>
-                </CollapsibleContent>
-              </SidebarMenuItem>
-            </Collapsible>
           </SidebarMenu>
         </SidebarGroup>
       </SidebarContent>
