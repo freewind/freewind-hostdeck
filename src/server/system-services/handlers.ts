@@ -9,7 +9,7 @@ import {
 } from "@shared/api-contract"
 import { ActionResponseSchema } from "@shared/api-contract/schemas/common"
 import { initServer } from "@ts-rest/express"
-import { listSystemServices } from "./service"
+import { listSystemServices, readServiceLogs } from "./service"
 import {
   SERVICE_ACTION_KIND,
   type ServiceActionName,
@@ -21,6 +21,7 @@ const s = initServer()
 /** 只挑本功能的路由注册，其余端由各自的 handler 提供。 */
 export const systemServicesContract = {
   listSystemServices: contract.listSystemServices,
+  getSystemServiceLogs: contract.getSystemServiceLogs,
   startSystemService: contract.startSystemService,
   stopSystemService: contract.stopSystemService,
   restartSystemService: contract.restartSystemService,
@@ -69,6 +70,17 @@ export const createSystemServicesRouter = (runtime: TaskRuntime) =>
     listSystemServices: async () => {
       try {
         return { status: 200 as const, body: await listSystemServices() }
+      } catch (error) {
+        return fail(error)
+      }
+    },
+
+    getSystemServiceLogs: async ({ query }) => {
+      try {
+        return {
+          status: 200 as const,
+          body: await readServiceLogs(query),
+        }
       } catch (error) {
         return fail(error)
       }

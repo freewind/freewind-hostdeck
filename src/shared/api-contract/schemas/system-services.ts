@@ -35,6 +35,8 @@ export const SystemServiceSchema = z.object({
   throttleInterval: z.number().nullable(),
   /** 位于系统目录、需要 root 才能改动的服务 */
   requiresRoot: z.boolean(),
+  /** 当前监听的 TCP 端口（按 PID 关联，未运行或无法获取时为空数组）。 */
+  listeningPorts: z.array(z.number().int().positive()).default([]),
   /** plist 原文 */
   plist: z.string(),
 })
@@ -65,4 +67,25 @@ export const ServiceTargetBodySchema = z.object({
 
 export const ServiceEnabledBodySchema = ServiceTargetBodySchema.extend({
   disabled: z.boolean(),
+})
+
+export const ServiceLogStreamSchema = z.enum(["stderr", "stdout"])
+
+export const ServiceLogsQuerySchema = ServiceTargetQuerySchema.extend({
+  stream: ServiceLogStreamSchema.default("stderr"),
+  lines: z.coerce.number().int().min(10).max(1000).default(200),
+})
+
+export const ServiceLogsResponseSchema = z.object({
+  label: z.string(),
+  domain: ServiceDomainSchema,
+  stream: ServiceLogStreamSchema,
+  /** plist 中声明的日志文件路径；未配置时为 null。 */
+  path: z.string().nullable(),
+  exists: z.boolean(),
+  size: z.number().int().nonnegative(),
+  /** 文件最近修改时间（秒级时间戳）。 */
+  modified: z.number().int().nonnegative().nullable(),
+  truncated: z.boolean(),
+  content: z.string(),
 })

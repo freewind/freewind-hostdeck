@@ -1,6 +1,11 @@
-import type { ActionResponse, ServiceDomain } from "@shared/api-contract"
+import type {
+  ActionResponse,
+  ServiceDomain,
+  ServiceLogStream,
+} from "@shared/api-contract"
 import type { Execution } from "@shared/client-api"
 import {
+  fetchSystemServiceLogs,
   fetchSystemServices,
   loadSystemService,
   restartSystemService,
@@ -12,9 +17,10 @@ import {
 import { useQuery } from "@tanstack/react-query"
 import type { ServiceAction } from "@web/features/system-services/actions"
 
-/** 远程状态统一走 TanStack Query，数据来源是后端 /api/system-services。 */
 export const systemServiceKeys = {
   list: ["system-services", "list"] as const,
+  logs: (domain: ServiceDomain, label: string, stream: ServiceLogStream) =>
+    ["system-services", "logs", domain, label, stream] as const,
 }
 
 export const useServicesQuery = () =>
@@ -23,16 +29,38 @@ export const useServicesQuery = () =>
     queryFn: fetchSystemServices,
   })
 
+export const useServiceLogsQuery = (
+  target: { label: string; domain: ServiceDomain } | null,
+  stream: ServiceLogStream,
+  enabled: boolean
+) =>
+  useQuery({
+    queryKey: systemServiceKeys.logs(
+      target?.domain ?? "user",
+      target?.label ?? "",
+      stream
+    ),
+    queryFn: ({ signal }) =>
+      fetchSystemServiceLogs(
+        {
+          label: target?.label ?? "",
+          domain: target?.domain ?? "user",
+          stream,
+          lines: 300,
+        },
+        { signal }
+      ),
+    enabled: enabled && target !== null,
+    staleTime: 5000,
+    retry: false,
+  })
+
 export type ServiceActionInput = {
   label: string
   domain: ServiceDomain
   action: ServiceAction
 }
 
-/**
- * 发起一次 launchctl 动作：请求标识由动作编排生成，服务端据此复用任务。
- * 完成只代表命令执行完，真实状态由列表重新读取确认。
- */
 export const callServiceAction = (
   requestId: string,
   input: ServiceActionInput

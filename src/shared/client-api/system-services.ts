@@ -1,6 +1,8 @@
 import type {
   ActionResponse,
   ServiceDomain,
+  ServiceLogsQuery,
+  ServiceLogsResponse,
   ServicesResponse,
 } from "@shared/api-contract"
 import { apiClient, taskRequestHeaders, unwrap } from "./client"
@@ -10,6 +12,17 @@ type ServiceTarget = { label: string; domain: ServiceDomain }
 
 export const fetchSystemServices = async (): Promise<ServicesResponse> =>
   unwrap<ServicesResponse>(await apiClient.listSystemServices())
+
+export const fetchSystemServiceLogs = async (
+  query: ServiceLogsQuery,
+  options?: { signal?: AbortSignal }
+): Promise<ServiceLogsResponse> =>
+  unwrap<ServiceLogsResponse>(
+    await apiClient.getSystemServiceLogs({
+      query,
+      fetchOptions: options?.signal ? { signal: options.signal } : undefined,
+    })
+  )
 
 /**
  * 服务动作都由请求标识驱动：服务端据此复用任务，重发不会变成第二次执行。

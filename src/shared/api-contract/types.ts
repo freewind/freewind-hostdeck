@@ -312,6 +312,9 @@ export type ProcessListResponse = z.infer<typeof ProcessListResponseSchema>
 import type {
   ServiceDomainSchema,
   ServiceEnabledBodySchema,
+  ServiceLogStreamSchema,
+  ServiceLogsQuerySchema,
+  ServiceLogsResponseSchema,
   ServiceStateSchema,
   ServicesResponseSchema,
   ServiceTargetBodySchema,
@@ -326,6 +329,9 @@ export type ServicesResponse = z.infer<typeof ServicesResponseSchema>
 export type ServiceTargetBody = z.infer<typeof ServiceTargetBodySchema>
 export type ServiceTargetQuery = z.infer<typeof ServiceTargetQuerySchema>
 export type ServiceEnabledBody = z.infer<typeof ServiceEnabledBodySchema>
+export type ServiceLogStream = z.infer<typeof ServiceLogStreamSchema>
+export type ServiceLogsQuery = z.input<typeof ServiceLogsQuerySchema>
+export type ServiceLogsResponse = z.infer<typeof ServiceLogsResponseSchema>
 
 import type {
   FrpConfigInputSchema,

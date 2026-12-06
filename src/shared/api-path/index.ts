@@ -76,6 +76,7 @@ export const ApiPath = {
   systemServicesRestart: `${API_BASE}/system-services/restart`,
   systemServicesLoaded: `${API_BASE}/system-services/loaded`,
   systemServicesReveal: `${API_BASE}/system-services/reveal`,
+  systemServicesLogs: `${API_BASE}/system-services/logs`,
   frpConfig: `${API_BASE}/frp/config`,
   frpProbe: `${API_BASE}/frp/probe`,
   caddyStatus: `${API_BASE}/caddy/status`,

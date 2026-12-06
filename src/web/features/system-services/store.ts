@@ -2,32 +2,54 @@ import type { ServiceDomain, ServiceState } from "@shared/api-contract"
 import { create } from "zustand"
 
 export type StateFilter = "all" | ServiceState
-export type DomainFilter = "all" | ServiceDomain
+export type ScopeFilter = "all" | "mine" | "writable" | "system"
+export type ServiceSortBy = "smart" | "name" | "state"
+export type InspectorTab = "overview" | "logs" | "plist"
 
-type SystemServicesLocalState = {
-  /** 当前选中的服务 label */
-  selectedLabel: string | null
-  keyword: string
-  stateFilter: StateFilter
-  domainFilter: DomainFilter
-
-  selectService: (label: string) => void
-  setKeyword: (keyword: string) => void
-  setStateFilter: (filter: StateFilter) => void
-  setDomainFilter: (filter: DomainFilter) => void
+export type InspectedServiceTarget = {
+  label: string
+  domain: ServiceDomain
+  tab: InspectorTab
 }
 
-/** 只放界面自己的共享状态；服务数据一律由 TanStack Query 管。 */
+type SystemServicesLocalState = {
+  inspected: InspectedServiceTarget | null
+  keyword: string
+  stateFilter: StateFilter
+  scopeFilter: ScopeFilter
+  sortBy: ServiceSortBy
+
+  openInspector: (
+    label: string,
+    domain: ServiceDomain,
+    tab?: InspectorTab
+  ) => void
+  setInspectorTab: (tab: InspectorTab) => void
+  closeInspector: () => void
+  setKeyword: (keyword: string) => void
+  setStateFilter: (filter: StateFilter) => void
+  setScopeFilter: (filter: ScopeFilter) => void
+  setSortBy: (sortBy: ServiceSortBy) => void
+}
+
 export const useSystemServicesLocalStore = create<SystemServicesLocalState>(
   (set) => ({
-    selectedLabel: null,
+    inspected: null,
     keyword: "",
     stateFilter: "all",
-    domainFilter: "all",
+    scopeFilter: "all",
+    sortBy: "smart",
 
-    selectService: (label) => set({ selectedLabel: label }),
+    openInspector: (label, domain, tab = "overview") =>
+      set({ inspected: { label, domain, tab } }),
+    setInspectorTab: (tab) =>
+      set((state) =>
+        state.inspected ? { inspected: { ...state.inspected, tab } } : state
+      ),
+    closeInspector: () => set({ inspected: null }),
     setKeyword: (keyword) => set({ keyword }),
     setStateFilter: (stateFilter) => set({ stateFilter }),
-    setDomainFilter: (domainFilter) => set({ domainFilter }),
+    setScopeFilter: (scopeFilter) => set({ scopeFilter }),
+    setSortBy: (sortBy) => set({ sortBy }),
   })
 )

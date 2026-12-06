@@ -18,6 +18,11 @@ import {
   systemServiceKeys,
   useServicesQuery,
 } from "@web/features/system-services/queries"
+import {
+  compareServices,
+  isPersonalService,
+  shortServiceName,
+} from "@web/features/system-services/service-presentation"
 import { useSystemServicesLocalStore } from "@web/features/system-services/store"
 import { registerTaskCompletion } from "@web/features/tasks/completion"
 import { useTaskAction } from "@web/hooks/use-task-action"
@@ -30,13 +35,6 @@ export type PendingAction = {
   domain: ServiceDomain
 }
 
-/**
- * 系统服务页的数据入口。
- *
- * - 远程状态：TanStack Query（服务列表与各类操作）
- * - 本地共享状态：Zustand（选中、搜索词、两个筛选）
- * - 页面级瞬时状态：React state（这里的提示与待确认动作）
- */
 export const useSystemServices = () => {
   const queryClient = useQueryClient()
   const local = useSystemServicesLocalStore()
@@ -44,7 +42,6 @@ export const useSystemServices = () => {
 
   const servicesQuery = useServicesQuery()
 
-  // 动作完成后列表重新读取真实状态；慢路径由按种类登记的完成处理刷新。
   const refreshServices = useCallback((): void => {
     void queryClient.invalidateQueries({ queryKey: systemServiceKeys.list })
   }, [queryClient])
@@ -71,29 +68,51 @@ export const useSystemServices = () => {
 
   const filtered = useMemo(() => {
     const needle = local.keyword.trim().toLowerCase()
-    return services.filter((service) => {
+    const matched = services.filter((service) => {
       if (local.stateFilter !== "all" && service.state !== local.stateFilter) {
         return false
       }
-      if (
-        local.domainFilter !== "all" &&
-        service.domain !== local.domainFilter
-      ) {
+      if (local.scopeFilter === "mine" && !isPersonalService(service)) {
+        return false
+      }
+      if (local.scopeFilter === "writable" && service.requiresRoot) {
+        return false
+      }
+      if (local.scopeFilter === "system" && !service.requiresRoot) {
         return false
       }
       if (needle.length === 0) return true
+      const portsText = service.listeningPorts.join(" ")
       return (
         service.label.toLowerCase().includes(needle) ||
+        shortServiceName(service.label).toLowerCase().includes(needle) ||
         service.program.toLowerCase().includes(needle) ||
-        service.filePath.toLowerCase().includes(needle)
+        service.args.join(" ").toLowerCase().includes(needle) ||
+        service.filePath.toLowerCase().includes(needle) ||
+        portsText.includes(needle)
       )
     })
-  }, [services, local.keyword, local.stateFilter, local.domainFilter])
+    return [...matched].sort((left, right) =>
+      compareServices(left, right, local.sortBy)
+    )
+  }, [
+    services,
+    local.keyword,
+    local.stateFilter,
+    local.scopeFilter,
+    local.sortBy,
+  ])
 
-  const selected =
-    services.find((service) => service.label === local.selectedLabel) ??
-    services[0] ??
-    null
+  const inspectedService = useMemo(() => {
+    if (!local.inspected) return null
+    return (
+      services.find(
+        (service) =>
+          service.label === local.inspected?.label &&
+          service.domain === local.inspected?.domain
+      ) ?? null
+    )
+  }, [services, local.inspected])
 
   const stats = useMemo(
     () => ({
@@ -102,20 +121,20 @@ export const useSystemServices = () => {
       stopped: services.filter((item) => item.state === "stopped").length,
       failed: services.filter((item) => item.state === "failed").length,
       disabled: services.filter((item) => item.state === "disabled").length,
-      requiresRoot: services.filter((item) => item.requiresRoot).length,
+      mine: services.filter((item) => isPersonalService(item)).length,
+      writable: services.filter((item) => !item.requiresRoot).length,
+      system: services.filter((item) => item.requiresRoot).length,
     }),
     [services]
   )
 
-  const run = (action: ServiceAction, target: SystemService) => {
-    return serviceAction.run({
+  const run = (action: ServiceAction, target: SystemService) =>
+    serviceAction.run({
       label: target.label,
       domain: target.domain,
       action,
     })
-  }
 
-  /** 入口：需要确认的先弹窗，其余直接执行。 */
   const requestAction = (action: ServiceAction, target: SystemService) => {
     if (serviceAction.busy || revealAction.busy) return
     if (target.requiresRoot) {
@@ -157,7 +176,6 @@ export const useSystemServices = () => {
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: systemServiceKeys.list })
-    toast.success(`已重新读取 ${services.length} 个 plist 与 launchd 状态`)
   }
 
   const reveal = (target: SystemService) => {
@@ -173,31 +191,33 @@ export const useSystemServices = () => {
   }
 
   return {
-    // 数据
     services,
     filtered,
     skipped,
-    selected,
     stats,
+    inspected: local.inspected,
+    inspectedService,
+    openInspector: local.openInspector,
+    setInspectorTab: local.setInspectorTab,
+    closeInspector: local.closeInspector,
     isLoading: servicesQuery.isLoading,
     isFetching: servicesQuery.isFetching,
     error: servicesQuery.isError ? describeError(servicesQuery.error) : null,
     isPending: serviceAction.busy || revealAction.busy,
     revealing: revealAction.busy,
 
-    // 本地共享状态
-    selectedLabel: selected?.label ?? null,
-    selectService: local.selectService,
     keyword: local.keyword,
     setKeyword: local.setKeyword,
     stateFilter: local.stateFilter,
     setStateFilter: local.setStateFilter,
-    domainFilter: local.domainFilter,
-    setDomainFilter: local.setDomainFilter,
+    scopeFilter: local.scopeFilter,
+    setScopeFilter: local.setScopeFilter,
+    sortBy: local.sortBy,
+    setSortBy: local.setSortBy,
 
-    // 动作
     requestAction,
     pending,
+    pendingTarget,
     cancelPending: () => setPending(null),
     confirmPending,
     refresh,

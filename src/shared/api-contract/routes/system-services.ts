@@ -7,6 +7,8 @@ import {
 } from "../schemas/common"
 import {
   ServiceEnabledBodySchema,
+  ServiceLogsQuerySchema,
+  ServiceLogsResponseSchema,
   ServicesResponseSchema,
   ServiceTargetBodySchema,
   ServiceTargetQuerySchema,
@@ -29,6 +31,12 @@ export const systemServicesRoutes = {
     method: "GET",
     path: toContractPath(ApiPath.systemServices),
     responses: { 200: ServicesResponseSchema, ...errorResponses },
+  },
+  getSystemServiceLogs: {
+    method: "GET",
+    path: toContractPath(ApiPath.systemServicesLogs),
+    query: ServiceLogsQuerySchema,
+    responses: { 200: ServiceLogsResponseSchema, ...errorResponses },
   },
   startSystemService: {
     method: "PUT",
