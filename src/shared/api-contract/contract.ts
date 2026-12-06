@@ -5,7 +5,6 @@ import { aiCallRoutes } from "./routes/ai-call"
 import { aiTopicRoutes } from "./routes/ai-topic"
 import { authRoutes } from "./routes/auth"
 import { caddyRoutes } from "./routes/caddy"
-import { clashVergeRoutes } from "./routes/clash-verge"
 import { collaborationRoutes } from "./routes/collaboration"
 import { dashboardRoutes } from "./routes/dashboard"
 import { databaseRoutes } from "./routes/database"
@@ -13,6 +12,7 @@ import { databaseBackupRoutes } from "./routes/database-backups"
 import { diskGrowthRoutes } from "./routes/disk-growth"
 import { dockerRoutes } from "./routes/docker"
 import { filesRoutes } from "./routes/files"
+import { flclashRoutes } from "./routes/flclash"
 import { frpRoutes } from "./routes/frp"
 import { hardwareRoutes } from "./routes/hardware"
 import { healthRoutes } from "./routes/health"
@@ -30,7 +30,7 @@ export const contract = c.router(
     ...authRoutes,
     ...healthRoutes,
     ...hardwareRoutes,
-    ...clashVergeRoutes,
+    ...flclashRoutes,
     ...diskGrowthRoutes,
     ...dockerRoutes,
     ...trafficRoutes,

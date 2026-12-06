@@ -1,0 +1,74 @@
+{
+  "name": "状态页热操作与破坏性连接关闭防重入",
+  "initial": {
+    "tab": "status",
+    "statusSubTab": "proxies",
+    "controllerAvailability": {
+      "state": "controller_disabled",
+      "message": null
+    },
+    "currentMode": null,
+    "connectionTotal": 0
+  },
+  "steps": [
+    {
+      "desc": "控制器未开启时展示提示且禁用热操作",
+      "events": [{ "type": "REQUEST_SET_MODE", "mode": "global" }],
+      "expect": {
+        "view.StatusNoticeBanner.visible": true,
+        "view.ModeSwitchControl.disabled": true,
+        "view.ModeSwitchControl.loading": false,
+        "view.ProxyGroupsTable.controlsDisabled": true
+      }
+    },
+    {
+      "desc": "控制器恢复可用后可发起模式热切换，切换期间防重复点击",
+      "events": [
+        {
+          "type": "SYNC_RUNTIME",
+          "availability": { "state": "available", "message": null },
+          "mode": "rule",
+          "connectionTotal": 12
+        },
+        { "type": "REQUEST_SET_MODE", "mode": "global" }
+      ],
+      "expect": {
+        "view.StatusNoticeBanner.visible": false,
+        "view.ModeSwitchControl.disabled": true,
+        "view.ModeSwitchControl.loading": true
+      }
+    },
+    {
+      "desc": "模式切换成功后解除锁定并更新当前模式",
+      "events": [{ "type": "SET_MODE_OK", "mode": "global" }],
+      "expect": {
+        "view.ModeSwitchControl.value": "global",
+        "view.ModeSwitchControl.disabled": false,
+        "view.ModeSwitchControl.loading": false
+      }
+    },
+    {
+      "desc": "切到活动连接并点击断开全部，确认提交中禁止误关确认窗",
+      "events": [
+        { "type": "SELECT_STATUS_SUBTAB", "subTab": "connections" },
+        { "type": "OPEN_CLOSE_ALL_CONNECTIONS" },
+        { "type": "CONFIRM_CLOSE_CONNECTIONS" },
+        { "type": "CLOSE_OVERLAY" }
+      ],
+      "expect": {
+        "view.CloseAllConnectionsConfirmModal.open": true,
+        "view.CloseAllConnectionsConfirmModal.submitting": true,
+        "view.CloseAllConnectionsConfirmModal.canDismiss": false
+      }
+    },
+    {
+      "desc": "全部断开完成后关闭弹窗并清零计数",
+      "events": [{ "type": "CLOSE_CONNECTIONS_OK" }],
+      "expect": {
+        "view.CloseAllConnectionsConfirmModal.open": false,
+        "view.ConnectionsPanel.total": 0,
+        "view.CloseAllConnectionsButton.disabled": true
+      }
+    }
+  ]
+}

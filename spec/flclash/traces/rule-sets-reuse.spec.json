@@ -1,0 +1,65 @@
+{
+  "name": "可复用规则集编辑、导出与安全删除不悬空",
+  "initial": {
+    "tab": "ruleSets",
+    "ruleSetSlugs": ["ai-us", "custom-direct"],
+    "activeRuleSetSlug": "ai-us"
+  },
+  "steps": [
+    {
+      "desc": "编辑规则集标记 dirty 后保存按钮高亮，保存成功回落",
+      "events": [
+        { "type": "MARK_RULE_SET_DIRTY", "dirty": true },
+        { "type": "REQUEST_SAVE_RULE_SET" }
+      ],
+      "expect": {
+        "view.RuleSetEditorCard.dirty": true,
+        "view.SaveRuleSetButton.disabled": true,
+        "view.SaveRuleSetButton.loading": true
+      }
+    },
+    {
+      "desc": "保存成功后清除 dirty 并解锁按钮",
+      "events": [{ "type": "SAVE_RULE_SET_OK", "slug": "ai-us" }],
+      "expect": {
+        "view.RuleSetEditorCard.dirty": false,
+        "view.SaveRuleSetButton.disabled": false,
+        "view.SaveRuleSetButton.highlighted": false
+      }
+    },
+    {
+      "desc": "打开导出复用弹窗并切换输出格式与来源模式",
+      "events": [
+        {
+          "type": "OPEN_EXPORT_REUSE",
+          "mounts": [{ "slug": "ai-us", "target": "AI美国" }]
+        },
+        { "type": "SET_EXPORT_FORMAT", "format": "yaml" },
+        { "type": "SET_EXPORT_SOURCE", "source": "http" }
+      ],
+      "expect": {
+        "view.ExportReuseDialog.open": true,
+        "view.ExportReuseDialog.format": "yaml",
+        "view.ExportReuseDialog.source": "http"
+      }
+    },
+    {
+      "desc": "关闭导出弹窗并删除当前激活的规则集，自动回退到剩余首个规则集",
+      "events": [
+        { "type": "CLOSE_OVERLAY" },
+        {
+          "type": "OPEN_DELETE_RULE_SET",
+          "slug": "ai-us",
+          "name": "AI 美国",
+          "ruleCount": 10
+        },
+        { "type": "CONFIRM_DELETE_RULE_SET" },
+        { "type": "DELETE_RULE_SET_OK", "slug": "ai-us" }
+      ],
+      "expect": {
+        "view.DeleteRuleSetConfirmModal.open": false,
+        "view.RuleSetsSidebar.activeSlug": "custom-direct"
+      }
+    }
+  ]
+}

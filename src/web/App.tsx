@@ -14,12 +14,12 @@ import { AiCallPage } from "@web/features/ai-call/AiCallPage"
 import { AiTopicsPage } from "@web/features/ai-topics/AiTopicsPage"
 import { LoginPage } from "@web/features/auth/LoginPage"
 import { CaddyPage } from "@web/features/caddy/CaddyPage"
-import { ClashVergePage } from "@web/features/clash-verge/ClashVergePage"
 import { DashboardPage } from "@web/features/dashboard/DashboardPage"
 import { DatabasePage } from "@web/features/database/DatabasePage"
 import { DiskGrowthPage } from "@web/features/disk-growth/DiskGrowthPage"
 import { DockerPage } from "@web/features/docker/DockerPage"
 import { FilesPage } from "@web/features/files/FilesPage"
+import { FlClashPage } from "@web/features/flclash/FlClashPage"
 import { FrpPage } from "@web/features/frp/FrpPage"
 import { HardwarePage } from "@web/features/hardware/HardwarePage"
 import { McpServersPage } from "@web/features/mcp-servers/McpServersPage"
@@ -49,7 +49,7 @@ const FEATURE_KEYS: readonly FeatureKey[] = [
   "caddy",
   "system-services",
   "pi",
-  "clash-verge",
+  "flclash",
   "docker",
   "database",
   "hardware",
@@ -223,7 +223,7 @@ export const App = () => {
           {feature === "caddy" ? <CaddyPage /> : null}
           {feature === "system-services" ? <SystemServicesPage /> : null}
           {feature === "pi" ? <PiPage /> : null}
-          {feature === "clash-verge" ? <ClashVergePage /> : null}
+          {feature === "flclash" ? <FlClashPage /> : null}
           {feature === "docker" ? <DockerPage /> : null}
           {feature === "database" ? <DatabasePage /> : null}
           {feature === "hardware" ? <HardwarePage /> : null}

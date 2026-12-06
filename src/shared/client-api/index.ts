@@ -13,7 +13,6 @@ export * from "./ai-topic-stream"
 export * from "./auth"
 export * from "./auth-types"
 export * from "./caddy"
-export * from "./clash-verge"
 export {
   ApiRequestError,
   apiClient,
@@ -32,6 +31,7 @@ export * from "./disk-growth"
 export * from "./docker"
 export * from "./execution"
 export * from "./files"
+export * from "./flclash"
 export * from "./frp"
 export * from "./hardware"
 export * from "./mcp-servers"

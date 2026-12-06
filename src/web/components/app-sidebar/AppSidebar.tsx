@@ -53,7 +53,7 @@ export type FeatureKey =
   | "caddy"
   | "system-services"
   | "pi"
-  | "clash-verge"
+  | "flclash"
   | "docker"
   | "database"
   | "hardware"
@@ -89,7 +89,7 @@ const SERVICES: FeatureItem[] = [
   { key: "frp", label: "FRP 内网穿透", icon: Globe },
   { key: "caddy", label: "Caddy 网关", icon: Router },
   { key: "system-services", label: "系统服务", icon: Activity },
-  { key: "clash-verge", label: "Clash Verge", icon: Wifi },
+  { key: "flclash", label: "FlClash", icon: Wifi },
 ]
 
 const SERVICE_KEYS = SERVICES.map((item) => item.key)

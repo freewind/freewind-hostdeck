@@ -53,22 +53,15 @@ const ENV_FILE = path.join(PROJECT_ROOT, ".env")
 if (fs.existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE)
 
 export const env = {
-  get CLASH_VERGE_CONTROLLER_URL() {
-    return process.env.CLASH_VERGE_CONTROLLER_URL
+  get FLCLASH_CONTROLLER_URL() {
+    return process.env.FLCLASH_CONTROLLER_URL
   },
-  /**
-   * 控制接口的 unix socket 路径（Clash Verge 服务模式下内核只开 socket）。
-   * 配了就优先用它，不再自动发现。
-   */
-  get CLASH_VERGE_CONTROLLER_UNIX_SOCKET() {
-    return process.env.CLASH_VERGE_CONTROLLER_UNIX_SOCKET
+  get FLCLASH_SECRET() {
+    return process.env.FLCLASH_SECRET
   },
-  /** 填 0 关闭控制接口自动发现，只认显式配置的地址。 */
-  get CLASH_VERGE_AUTO_DISCOVER() {
-    return process.env.CLASH_VERGE_AUTO_DISCOVER
-  },
-  get CLASH_VERGE_SECRET() {
-    return process.env.CLASH_VERGE_SECRET
+  /** 填 0 关闭从 FlClash config.yaml 自动发现控制接口，只认显式配置。 */
+  get FLCLASH_AUTO_DISCOVER() {
+    return process.env.FLCLASH_AUTO_DISCOVER
   },
   /**
    * 语音识别用的模型 id，对应 Pi 的 models.json 里的模型。
@@ -82,28 +75,23 @@ export const env = {
 }
 
 /**
- * Clash Verge Rev 的 profiles 目录：全局 Merge（uid: Merge）就在其中。
- * 默认取本机常规安装位置，可用 CLASH_VERGE_PROFILE_DIR 覆盖（测试指向临时目录）。
+ * FlClash 应用数据目录：包含 config.yaml、database.sqlite、profiles/ 与 GEO 数据。
+ * 默认取 macOS 常规路径，可用 FLCLASH_DATA_DIR 覆盖（测试指向临时目录）。
  */
-export const CLASH_VERGE_PROFILE_DIR = path.resolve(
-  process.env.CLASH_VERGE_PROFILE_DIR ??
+export const FLCLASH_DATA_DIR = path.resolve(
+  process.env.FLCLASH_DATA_DIR ??
     path.join(
       process.env.HOME ?? "",
       "Library",
       "Application Support",
-      "io.github.clash-verge-rev.clash-verge-rev",
-      "profiles"
+      "com.follow.clash"
     )
 )
 
-/**
- * profiles.yaml：Clash Verge 的订阅清单（订阅 URL 与流量信息都在里面），
- * 位于 profiles 目录的上一层。Clash Verge 不对外提供订阅 API，只能读这份文件。
- * 可用 CLASH_VERGE_PROFILES_FILE 单独覆盖（测试与换机器用）。
- */
-export const CLASH_VERGE_PROFILES_FILE = path.resolve(
-  process.env.CLASH_VERGE_PROFILES_FILE ??
-    path.join(path.dirname(CLASH_VERGE_PROFILE_DIR), "profiles.yaml")
+/** 本应用导出的可复用规则集 YAML 目录（供本机 FlClash file provider 直接引用）。 */
+export const FLCLASH_RULE_SETS_DIR = path.resolve(
+  process.env.FLCLASH_RULE_SETS_DIR ??
+    path.join(DATA_DIR, "flclash", "rule-sets")
 )
 
 /** 登录密码只从 .env 读取；未配置时返回空串，由调用方按“未配置”处理。 */

@@ -1,0 +1,27 @@
+{
+  "cases": [
+    {
+      "name": "MetaCubeX string array",
+      "input": ["cn", "private", "CN"],
+      "expectedKeys": ["CN", "PRIVATE"]
+    },
+    {
+      "name": "MetaCubeX single string",
+      "input": "netflix",
+      "expectedKeys": ["NETFLIX"]
+    },
+    {
+      "name": "MaxMind GeoIP2 Country object",
+      "input": {
+        "country": { "iso_code": "us", "names": { "en": "United States" } }
+      },
+      "expectedKeys": ["US"],
+      "expectedFirstLabel": "United States"
+    },
+    {
+      "name": "Empty or unknown record",
+      "input": [],
+      "expectedKeys": ["未知"]
+    }
+  ]
+}

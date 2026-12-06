@@ -1,0 +1,192 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdir, readFile } from "node:fs/promises"
+import os from "node:os"
+import path from "node:path"
+import { DatabaseSync } from "node:sqlite"
+import { afterEach, describe, expect, it } from "vitest"
+import { extractRuntimeConfigController, parseLoopbackTcp } from "./discovery"
+import {
+  compileMihomoFilter,
+  readFlClashProviderFile,
+  readFlClashProviders,
+  readFlClashRouting,
+  readFlClashRuntimeConfig,
+  sanitizeRuntimeConfigYaml,
+} from "./host"
+import { FlClashRuleSetStore } from "./rule-sets-store"
+
+const tempDirs: string[] = []
+
+const createTempDir = (): string => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "flclash-test-"))
+  tempDirs.push(dir)
+  return dir
+}
+
+afterEach(() => {
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop()
+    if (dir) rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+describe("FlClash discovery & loopback boundary", () => {
+  it("拒绝非回环地址与带凭据的 URL，只接受本机回环地址", () => {
+    expect(parseLoopbackTcp("127.0.0.1:9090", "s", "env")?.baseUrl.href).toBe(
+      "http://127.0.0.1:9090/"
+    )
+    expect(parseLoopbackTcp("[::1]:9090", null, "env")?.baseUrl.href).toBe(
+      "http://[::1]:9090/"
+    )
+    expect(parseLoopbackTcp("192.168.1.2:9090", "s", "env")).toBeNull()
+    expect(parseLoopbackTcp("https://127.0.0.1:9090", "s", "env")).toBeNull()
+    expect(
+      parseLoopbackTcp("http://user:pass@127.0.0.1:9090", "s", "env")
+    ).toBeNull()
+  })
+
+  it("从 config.yaml 提取控制接口与 secret，关闭时返回 disabled", () => {
+    const ok = extractRuntimeConfigController(
+      'external-controller: "127.0.0.1:9090"\nsecret: "top-secret"\n'
+    )
+    expect(ok.kind).toBe("target")
+    if (ok.kind === "target") {
+      expect(ok.target.baseUrl.origin).toBe("http://127.0.0.1:9090")
+      expect(ok.target.secret).toBe("top-secret")
+    }
+
+    expect(
+      extractRuntimeConfigController('external-controller: ""\nsecret: ""\n')
+    ).toEqual({ kind: "disabled" })
+  })
+})
+
+describe("FlClash host readonly reader", () => {
+  it("脱敏 runtime config 中的 secret 并解析 providers、use/filter 与 rules", async () => {
+    const dir = createTempDir()
+    const profilesDir = path.join(dir, "profiles")
+    await mkdir(profilesDir, { recursive: true })
+
+    writeFileSync(
+      path.join(profilesDir, "1001.yaml"),
+      [
+        "proxies:",
+        "  - { name: '🇺🇸 US 01', type: vless, server: us1.example.com, port: 443 }",
+        "  - { name: '🇭🇰 HK 01', type: ss, server: hk1.example.com, port: 443 }",
+        "  - { name: '🇭🇰 HK 01 副本', type: ss, server: hk1.example.com, port: 443 }",
+      ].join("\n")
+    )
+
+    // 模拟 FlClash Drift database.sqlite
+    const db = new DatabaseSync(path.join(dir, "database.sqlite"))
+    db.exec(`
+      CREATE TABLE profiles (
+        id TEXT PRIMARY KEY,
+        label TEXT,
+        url TEXT,
+        last_update_date INTEGER
+      );
+    `)
+    db.prepare(
+      "INSERT INTO profiles (id, label, url, last_update_date) VALUES (?, ?, ?, ?)"
+    ).run("1001", "Capybara", "https://sub.example.com/a", 1700000000)
+    db.close()
+
+    writeFileSync(
+      path.join(dir, "config.yaml"),
+      [
+        'external-controller: "127.0.0.1:9090"',
+        'secret: "super-secret-value"',
+        "proxy-providers:",
+        "  Capybara:",
+        '    type: "file"',
+        `    path: "${path.join(profilesDir, "1001.yaml")}"`,
+        "proxy-groups:",
+        '  - name: "AI美国"',
+        '    type: "url-test"',
+        "    use:",
+        '      - "Capybara"',
+        '    filter: "(?i)us|美国"',
+        "rules:",
+        '  - "DOMAIN-SUFFIX,tokenharbor.ai,AI美国"',
+        '  - "GEOIP,CN,DIRECT,no-resolve"',
+        '  - "MATCH,AI美国"',
+      ].join("\n")
+    )
+
+    const runtime = await readFlClashRuntimeConfig(dir)
+    expect(runtime.content).not.toContain("super-secret-value")
+    expect(sanitizeRuntimeConfigYaml('secret: "abc"')).toContain("已脱敏")
+
+    const providers = await readFlClashProviders(dir)
+    expect(providers.providers).toHaveLength(1)
+    expect(providers.providers[0]?.name).toBe("Capybara")
+    expect(providers.providers[0]?.url).toBe("https://sub.example.com/a")
+    expect(providers.providers[0]?.usedByGroups).toEqual(["AI美国"])
+    expect(providers.providers[0]?.nodes[2]?.duplicateOf).toBe(2)
+
+    const routing = await readFlClashRouting(dir)
+    expect(routing.matchTarget).toBe("AI美国")
+    expect(routing.groups[0]?.matchedCount).toBe(1)
+    expect(routing.groups[0]?.matchedPreview).toEqual(["🇺🇸 US 01"])
+    expect(routing.rules).toHaveLength(3)
+
+    const file = await readFlClashProviderFile("1001", dir)
+    expect(file.content).toContain("us1.example.com")
+    await expect(readFlClashProviderFile("../config", dir)).rejects.toThrow()
+    expect(compileMihomoFilter("(?i)us")?.test("US 01")).toBe(true)
+  })
+})
+
+describe("FlClashRuleSetStore", () => {
+  it("持久化规则集、原子导出 YAML、支持删除与历史规则只读迁移", async () => {
+    const dir = createTempDir()
+    const dbFile = path.join(dir, "settings.sqlite3")
+    const outDir = path.join(dir, "rule-sets")
+
+    // 预置旧版 clash_merge_config 历史表
+    const legacyDb = new DatabaseSync(dbFile)
+    legacyDb.exec(`
+      CREATE TABLE clash_merge_config (
+        id INTEGER PRIMARY KEY,
+        payload TEXT NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+    `)
+    legacyDb
+      .prepare(
+        "INSERT INTO clash_merge_config (id, payload, updated_at) VALUES (1, ?, 1700000000)"
+      )
+      .run(
+        JSON.stringify({
+          customRules: [
+            { type: "DOMAIN-SUFFIX", value: "example.com", target: "direct" },
+          ],
+        })
+      )
+    legacyDb.close()
+
+    const store = new FlClashRuleSetStore(dbFile, outDir)
+    expect(store.readLegacyCustomRules()).toEqual([
+      { type: "DOMAIN-SUFFIX", value: "example.com", target: "direct" },
+    ])
+
+    const saved = await store.upsert("ai-us", {
+      name: "AI 美国",
+      description: "常用 AI 域名",
+      defaultTarget: "AI美国",
+      rules: [
+        { type: "DOMAIN-SUFFIX", value: "TokenHarbor.AI" },
+        { type: "DOMAIN-SUFFIX", value: "tokenharbor.ai" },
+      ],
+    })
+    expect(saved.rules).toHaveLength(1)
+    const yamlContent = await readFile(saved.localFilePath, "utf8")
+    expect(yamlContent).toBe('payload:\n  - "DOMAIN-SUFFIX,tokenharbor.ai"\n')
+
+    expect(store.list().map((item) => item.slug)).toEqual(["ai-us"])
+    expect(await store.remove("ai-us")).toBe(true)
+    expect(store.list()).toHaveLength(0)
+    store.close()
+  })
+})

@@ -5,6 +5,9 @@ export const REALTIME_SNAPSHOT_ID = "realtime"
 
 /** 默认忽略的代理进程：经代理的流量会同时记在它们的名下。 */
 export const ignoredProxyNames = [
+  "FlClash",
+  "FlClashCore",
+  "flclash",
   "verge-mihomo",
   "clash-verge",
   "clash",

@@ -17,7 +17,6 @@ import {
 } from "./ai-call/handlers"
 import { authContract, createAuthManager, createAuthRouter } from "./auth"
 import { caddyContract, createCaddyRouter } from "./caddy/handlers"
-import { clashVergeContract, clashVergeRouter } from "./clash-verge/handlers"
 import { registerCollaborationEventEndpoint } from "./collaboration/events"
 import {
   collaborationContract,
@@ -48,6 +47,11 @@ import {
   filesContract,
   registerUploadEndpoint,
 } from "./files/handlers"
+import {
+  flclashContract,
+  flclashRouter,
+  registerFlClashRuleSetYamlEndpoint,
+} from "./flclash/handlers"
 import { createFrpRouter, frpContract } from "./frp/handlers"
 import { hardwareContract, hardwareRouter } from "./hardware/handlers"
 import { healthContract, healthRouter } from "./health/handlers"
@@ -126,7 +130,8 @@ export const createApp = (injected?: {
     options
   )
   createExpressEndpoints(hardwareContract, hardwareRouter, app, options)
-  createExpressEndpoints(clashVergeContract, clashVergeRouter, app, options)
+  createExpressEndpoints(flclashContract, flclashRouter, app, options)
+  registerFlClashRuleSetYamlEndpoint(app)
   createExpressEndpoints(dashboardContract, dashboardRouter, app, options)
   createExpressEndpoints(
     diskGrowthContract,

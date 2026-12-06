@@ -4,27 +4,43 @@ export const ApiPath = {
   authStatus: `${API_BASE}/auth/status`,
   authLogin: `${API_BASE}/auth/login`,
   health: `${API_BASE}/health`,
-  clashVergeStatus: `${API_BASE}/clash-verge/status`,
-  clashVergeProxies: `${API_BASE}/clash-verge/proxies`,
-  clashVergeConnections: `${API_BASE}/clash-verge/connections`,
-  /** 订阅清单（只读）：Clash Verge 不提供订阅 API，内容来自 profiles.yaml。 */
-  clashVergeProfiles: `${API_BASE}/clash-verge/profiles`,
-  /** 切换当前订阅：改 profiles.yaml 的 current 并重启 Clash Verge。 */
-  clashVergeProfileCurrent: `${API_BASE}/clash-verge/profile-current`,
-  /** 单个订阅的配置文件原文（只读）。 */
-  clashVergeProfileFile: `${API_BASE}/clash-verge/profile-file`,
-  /** geosite 数据库：全部分类与域名预览。 */
-  clashVergeGeosite: `${API_BASE}/clash-verge/geosite`,
-  /** geoip.dat：全部国家的网段统计与预览。 */
-  clashVergeGeoip: `${API_BASE}/clash-verge/geoip`,
-  /** Country.mmdb：按国家聚合的网段。 */
-  clashVergeCountry: `${API_BASE}/clash-verge/country`,
+  flclashStatus: `${API_BASE}/flclash/status`,
+  /** 热切换运行模式（rule / global / direct）。 */
+  flclashMode: `${API_BASE}/flclash/mode`,
+  flclashProxies: `${API_BASE}/flclash/proxies`,
+  /** 热切换手动选择组节点。 */
+  flclashProxySelect: `${API_BASE}/flclash/proxies/select`,
+  /** 按需测速（单节点或整组）。 */
+  flclashProxyDelay: `${API_BASE}/flclash/proxies/delay`,
+  flclashConnections: `${API_BASE}/flclash/connections`,
+  flclashConnection: `${API_BASE}/flclash/connections/:id`,
+  /** FlClash 订阅源（proxy-providers + 只读 database.sqlite）。 */
+  flclashProviders: `${API_BASE}/flclash/providers`,
+  /** 单个订阅源的配置文件原文（只读）。 */
+  flclashProviderFile: `${API_BASE}/flclash/providers/file`,
+  /** 运行时 config.yaml 中实际生效的代理组、rule-providers 与分流规则。 */
+  flclashRouting: `${API_BASE}/flclash/routing`,
+  /** 脱敏后的运行时 config.yaml 原文（secret 已脱敏）。 */
+  flclashRuntimeConfig: `${API_BASE}/flclash/runtime-config`,
+  /** 可复用规则集列表。 */
+  flclashRuleSets: `${API_BASE}/flclash/rule-sets`,
+  /** 单个规则集的保存与删除。 */
+  flclashRuleSet: `${API_BASE}/flclash/rule-sets/:slug`,
+  /** 从运行时 config.yaml 或历史 clash_merge_config 一键导入规则集。 */
+  flclashRuleSetImport: `${API_BASE}/flclash/rule-sets/import`,
+  /**
+   * 规则集 YAML 下载（传输例外，返回 text/yaml）：
+   * 走统一鉴权中间件（Authorization: Bearer），供跨设备 Mihomo rule-providers 拉取。
+   */
+  flclashRuleSetYaml: `${API_BASE}/flclash/rule-sets/:slug/yaml`,
+  /** GeoSite.dat：全部分类与域名预览。 */
+  flclashGeosite: `${API_BASE}/flclash/geosite`,
+  /** GeoIP.dat：全部国家网段统计与预览。 */
+  flclashGeoip: `${API_BASE}/flclash/geoip`,
+  /** GEOIP.metadb / Country.mmdb：按标签或国家聚合的网段。 */
+  flclashGeoipDb: `${API_BASE}/flclash/geoip-db`,
   /** ASN.mmdb：按 ASN 聚合的网段。 */
-  clashVergeAsn: `${API_BASE}/clash-verge/asn`,
-  /** 合并订阅的长期设置（选中的订阅与分组规则）。 */
-  clashMergeConfig: `${API_BASE}/clash-verge/merge-config`,
-  /** 生成合并配置：写入 profiles 并登记为本地配置。 */
-  clashMergeProfiles: `${API_BASE}/clash-verge/merge-profiles`,
+  flclashAsn: `${API_BASE}/flclash/asn`,
   diskGrowthScans: `${API_BASE}/disk-growth/scans`,
   diskGrowthEntries: `${API_BASE}/disk-growth/entries`,
   diskGrowthTree: `${API_BASE}/disk-growth/tree`,

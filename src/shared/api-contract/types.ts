@@ -64,63 +64,95 @@ export type TrafficSnapshotResponse = z.infer<
 export type TrafficGroupsResponse = z.infer<typeof TrafficGroupsResponseSchema>
 
 import type {
-  ClashMergeConfigSchema,
-  ClashMergeRuleSchema,
-  ClashVergeAvailabilitySchema,
-  ClashVergeConnectionSchema,
-  ClashVergeConnectionsResponseSchema,
-  ClashVergeGeoipSchema,
-  ClashVergeGeositeCategorySchema,
-  ClashVergeGeositeSchema,
-  ClashVergeMmdbSchema,
-  ClashVergeProfileFileSchema,
-  ClashVergeProfileNodeSchema,
-  ClashVergeProfileSchema,
-  ClashVergeProfilesResponseSchema,
-  ClashVergeProxiesResponseSchema,
-  ClashVergeProxySchema,
-  ClashVergeStatusSchema,
-  CustomRuleSchema,
-  MergeClashProfilesBodySchema,
-  SaveClashMergeConfigBodySchema,
-  SetClashVergeCurrentProfileBodySchema,
-} from "./schemas/clash-verge"
+  FlClashAvailabilitySchema,
+  FlClashAvailabilityStateSchema,
+  FlClashConnectionSchema,
+  FlClashConnectionsResponseSchema,
+  FlClashEffectiveGroupSchema,
+  FlClashEffectiveRuleSchema,
+  FlClashGeoipSchema,
+  FlClashGeositeCategorySchema,
+  FlClashGeositeSchema,
+  FlClashMmdbSchema,
+  FlClashModeSchema,
+  FlClashProviderFileSchema,
+  FlClashProviderNodeSchema,
+  FlClashProviderSchema,
+  FlClashProvidersResponseSchema,
+  FlClashProxiesResponseSchema,
+  FlClashProxySchema,
+  FlClashRoutingResponseSchema,
+  FlClashRuleEntrySchema,
+  FlClashRuleSetSchema,
+  FlClashRuleSetsResponseSchema,
+  FlClashRuleTypeSchema,
+  FlClashRuntimeConfigSchema,
+  FlClashStatusSchema,
+  ImportFlClashRuleSetBodySchema,
+  ImportFlClashRuleSetResponseSchema,
+  SelectFlClashProxyBodySchema,
+  SetFlClashModeBodySchema,
+  TestFlClashProxyDelayBodySchema,
+  TestFlClashProxyDelayResponseSchema,
+  UpsertFlClashRuleSetBodySchema,
+} from "./schemas/flclash"
 
-export type ClashVergeAvailability = z.infer<
-  typeof ClashVergeAvailabilitySchema
+export type FlClashAvailabilityState = z.infer<
+  typeof FlClashAvailabilityStateSchema
 >
-export type ClashVergeStatus = z.infer<typeof ClashVergeStatusSchema>
-export type ClashVergeProxy = z.infer<typeof ClashVergeProxySchema>
-export type ClashVergeProxiesResponse = z.infer<
-  typeof ClashVergeProxiesResponseSchema
+export type FlClashAvailability = z.infer<typeof FlClashAvailabilitySchema>
+export type FlClashMode = z.infer<typeof FlClashModeSchema>
+export type FlClashStatus = z.infer<typeof FlClashStatusSchema>
+export type FlClashProxy = z.infer<typeof FlClashProxySchema>
+export type FlClashProxiesResponse = z.infer<
+  typeof FlClashProxiesResponseSchema
 >
-export type ClashVergeConnection = z.infer<typeof ClashVergeConnectionSchema>
-export type ClashVergeConnectionsResponse = z.infer<
-  typeof ClashVergeConnectionsResponseSchema
+export type SetFlClashModeBody = z.infer<typeof SetFlClashModeBodySchema>
+export type SelectFlClashProxyBody = z.infer<
+  typeof SelectFlClashProxyBodySchema
 >
-export type ClashVergeProfileNode = z.infer<typeof ClashVergeProfileNodeSchema>
-export type ClashVergeProfile = z.infer<typeof ClashVergeProfileSchema>
-export type ClashVergeProfileFile = z.infer<typeof ClashVergeProfileFileSchema>
-export type ClashVergeGeosite = z.infer<typeof ClashVergeGeositeSchema>
-export type ClashVergeGeoip = z.infer<typeof ClashVergeGeoipSchema>
-export type ClashVergeMmdb = z.infer<typeof ClashVergeMmdbSchema>
-export type ClashVergeGeositeCategory = z.infer<
-  typeof ClashVergeGeositeCategorySchema
+export type TestFlClashProxyDelayBody = z.input<
+  typeof TestFlClashProxyDelayBodySchema
 >
-export type CustomRule = z.infer<typeof CustomRuleSchema>
-export type ClashVergeProfilesResponse = z.infer<
-  typeof ClashVergeProfilesResponseSchema
+export type TestFlClashProxyDelayResponse = z.infer<
+  typeof TestFlClashProxyDelayResponseSchema
 >
-export type SetClashVergeCurrentProfileBody = z.infer<
-  typeof SetClashVergeCurrentProfileBodySchema
+export type FlClashConnection = z.infer<typeof FlClashConnectionSchema>
+export type FlClashConnectionsResponse = z.infer<
+  typeof FlClashConnectionsResponseSchema
 >
-export type ClashMergeRule = z.infer<typeof ClashMergeRuleSchema>
-export type ClashMergeConfig = z.infer<typeof ClashMergeConfigSchema>
-export type SaveClashMergeConfigBody = z.infer<
-  typeof SaveClashMergeConfigBodySchema
+export type FlClashProviderNode = z.infer<typeof FlClashProviderNodeSchema>
+export type FlClashProvider = z.infer<typeof FlClashProviderSchema>
+export type FlClashProvidersResponse = z.infer<
+  typeof FlClashProvidersResponseSchema
 >
-export type MergeClashProfilesBody = z.infer<
-  typeof MergeClashProfilesBodySchema
+export type FlClashProviderFile = z.infer<typeof FlClashProviderFileSchema>
+export type FlClashEffectiveGroup = z.infer<typeof FlClashEffectiveGroupSchema>
+export type FlClashEffectiveRule = z.infer<typeof FlClashEffectiveRuleSchema>
+export type FlClashRoutingResponse = z.infer<
+  typeof FlClashRoutingResponseSchema
+>
+export type FlClashRuntimeConfig = z.infer<typeof FlClashRuntimeConfigSchema>
+export type FlClashRuleType = z.infer<typeof FlClashRuleTypeSchema>
+export type FlClashRuleEntry = z.infer<typeof FlClashRuleEntrySchema>
+export type FlClashRuleSet = z.infer<typeof FlClashRuleSetSchema>
+export type FlClashRuleSetsResponse = z.infer<
+  typeof FlClashRuleSetsResponseSchema
+>
+export type UpsertFlClashRuleSetBody = z.input<
+  typeof UpsertFlClashRuleSetBodySchema
+>
+export type ImportFlClashRuleSetBody = z.input<
+  typeof ImportFlClashRuleSetBodySchema
+>
+export type ImportFlClashRuleSetResponse = z.infer<
+  typeof ImportFlClashRuleSetResponseSchema
+>
+export type FlClashGeosite = z.infer<typeof FlClashGeositeSchema>
+export type FlClashGeoip = z.infer<typeof FlClashGeoipSchema>
+export type FlClashMmdb = z.infer<typeof FlClashMmdbSchema>
+export type FlClashGeositeCategory = z.infer<
+  typeof FlClashGeositeCategorySchema
 >
 
 export type KillProcessesBody = z.infer<typeof KillProcessesBodySchema>

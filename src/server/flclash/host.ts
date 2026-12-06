@@ -1,0 +1,501 @@
+import { lstat, readdir, readFile } from "node:fs/promises"
+import path from "node:path"
+import { DatabaseSync } from "node:sqlite"
+import { PublicOperationError } from "@server/common/public-error"
+import { FLCLASH_DATA_DIR } from "@server/env"
+import type {
+  FlClashEffectiveGroup,
+  FlClashProvider,
+  FlClashProviderFile,
+  FlClashProviderNode,
+  FlClashProvidersResponse,
+  FlClashRoutingResponse,
+  FlClashRuntimeConfig,
+} from "@shared/api-contract"
+import { parseConfigRuleLine } from "@shared/flclash-rules"
+import { parseYamlRecord } from "./discovery"
+
+/**
+ * FlClash 宿主目录只读解析层：
+ * - 读取 config.yaml（代理源、代理组、生效规则、脱敏原文）；
+ * - 以 readOnly 模式打开 database.sqlite 补充订阅 URL 与更新时间（失败时静默降级）；
+ * - 读取 profiles/<id>.yaml 展示节点明细与原文。
+ *
+ * 绝不对 FlClash 目录执行任何写操作。
+ */
+
+const PROFILE_NODES_LIMIT = 300
+const MAX_FILE_CHARS = 2_000_000
+const MATCHED_PREVIEW_LIMIT = 50
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+
+const stableKey = (value: unknown): string => {
+  if (Array.isArray(value)) return `[${value.map(stableKey).join(",")}]`
+  if (isRecord(value)) {
+    return `{${Object.entries(value)
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([key, item]) => `${key}:${stableKey(item)}`)
+      .join(",")}}`
+  }
+  return JSON.stringify(value) ?? "null"
+}
+
+/** 脱敏运行时 config.yaml 的顶层 secret 字段，避免凭据暴露到前端。 */
+export const sanitizeRuntimeConfigYaml = (text: string): string =>
+  text.replace(/^(secret:\s*)(.+)$/m, '$1"*** (已脱敏)"')
+
+/** 从 FlClash 的 Drift database.sqlite 只读提取 profiles 元数据（容忍 schema 差异）。 */
+type HostDbProfile = {
+  id: string
+  label: string | null
+  url: string | null
+  updatedAt: number | null
+}
+
+const parseTimestampSeconds = (value: unknown): number | null => {
+  if (typeof value === "number" && Number.isFinite(value) && value > 0) {
+    // Drift DateTimeColumn 可能存秒或毫秒
+    return value > 10_000_000_000 ? Math.floor(value / 1000) : Math.floor(value)
+  }
+  if (typeof value === "string" && value.trim() !== "") {
+    const asNumber = Number(value)
+    if (Number.isFinite(asNumber) && asNumber > 0) {
+      return asNumber > 10_000_000_000
+        ? Math.floor(asNumber / 1000)
+        : Math.floor(asNumber)
+    }
+    const parsed = Date.parse(value)
+    if (Number.isFinite(parsed)) return Math.floor(parsed / 1000)
+  }
+  return null
+}
+
+export const readHostDbProfiles = (
+  dataDir = FLCLASH_DATA_DIR
+): Map<string, HostDbProfile> => {
+  const result = new Map<string, HostDbProfile>()
+  const dbPath = path.join(dataDir, "database.sqlite")
+  let db: DatabaseSync | null = null
+  try {
+    db = new DatabaseSync(dbPath, { readOnly: true, timeout: 1500 })
+    const columns = db
+      .prepare("PRAGMA table_info(profiles)")
+      .all()
+      .map((row) => String((row as Record<string, unknown>).name ?? ""))
+    if (!columns.includes("id")) return result
+
+    const labelCol = columns.includes("label")
+      ? "label"
+      : columns.includes("name")
+        ? "name"
+        : null
+    const urlCol = columns.includes("url") ? "url" : null
+    const updatedCol = columns.includes("last_update_date")
+      ? "last_update_date"
+      : columns.includes("lastUpdateDate")
+        ? "lastUpdateDate"
+        : null
+
+    const selectCols = ["id", labelCol, urlCol, updatedCol].filter(
+      (col): col is string => col !== null
+    )
+    const rows = db
+      .prepare(`SELECT ${selectCols.join(", ")} FROM profiles`)
+      .all() as Record<string, unknown>[]
+
+    for (const row of rows) {
+      const id = String(row.id ?? "").trim()
+      if (id === "") continue
+      const label =
+        labelCol && typeof row[labelCol] === "string" && row[labelCol].trim()
+          ? row[labelCol].trim()
+          : null
+      const url =
+        urlCol && typeof row[urlCol] === "string" && row[urlCol].trim()
+          ? row[urlCol].trim()
+          : null
+      const updatedAt = updatedCol
+        ? parseTimestampSeconds(row[updatedCol])
+        : null
+      result.set(id, { id, label, url, updatedAt })
+    }
+  } catch {
+    // 宿主 database.sqlite 不存在、锁定或结构变化时只降级，不阻断主页面
+  } finally {
+    db?.close()
+  }
+  return result
+}
+
+const readRuntimeConfigDoc = async (
+  dataDir = FLCLASH_DATA_DIR
+): Promise<{
+  filePath: string
+  text: string
+  modified: number
+  size: number
+  doc: Record<string, unknown>
+}> => {
+  const filePath = path.join(dataDir, "config.yaml")
+  let text: string
+  let modified = 0
+  let size = 0
+  try {
+    const [info, content] = await Promise.all([
+      lstat(filePath),
+      readFile(filePath, "utf8"),
+    ])
+    modified = Math.floor(info.mtimeMs / 1000)
+    size = info.size
+    text = content
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      throw new PublicOperationError(
+        404,
+        `找不到 FlClash 运行时配置：${filePath}（请先启动 FlClash）`
+      )
+    }
+    throw error
+  }
+  return { filePath, text, modified, size, doc: parseYamlRecord(text) }
+}
+
+const parseProfileNodes = async (
+  filePath: string
+): Promise<{
+  totalCount: number
+  nodes: FlClashProviderNode[]
+  nodesTruncated: boolean
+  allNames: string[]
+}> => {
+  let text: string
+  try {
+    text = await readFile(filePath, "utf8")
+  } catch {
+    return { totalCount: 0, nodes: [], nodesTruncated: false, allNames: [] }
+  }
+  const proxies = parseYamlRecord(text).proxies
+  const entries: { node: FlClashProviderNode; key: string }[] = []
+  const allNames: string[] = []
+  for (const item of Array.isArray(proxies) ? proxies : []) {
+    if (!isRecord(item) || typeof item.name !== "string") continue
+    const { name: _, ...rest } = item
+    allNames.push(item.name)
+    entries.push({
+      node: {
+        name: item.name,
+        type: typeof item.type === "string" ? item.type : "未知",
+        server: typeof item.server === "string" ? item.server : "",
+        port: typeof item.port === "number" ? item.port : null,
+        duplicateOf: null,
+      },
+      key: stableKey(rest),
+    })
+  }
+  const firstSeen = new Map<string, number>()
+  const nodes = entries.slice(0, PROFILE_NODES_LIMIT).map((entry, position) => {
+    const first = firstSeen.get(entry.key)
+    if (first === undefined) firstSeen.set(entry.key, position + 1)
+    return { ...entry.node, duplicateOf: first ?? null }
+  })
+  return {
+    totalCount: entries.length,
+    nodes,
+    nodesTruncated: entries.length > PROFILE_NODES_LIMIT,
+    allNames,
+  }
+}
+
+/** 从 Mihomo filter 语法（可能带 (?i) 前缀）编译 JS RegExp。 */
+export const compileMihomoFilter = (pattern: string | null): RegExp | null => {
+  if (!pattern || pattern.trim() === "") return null
+  const trimmed = pattern.trim()
+  const caseInsensitive = trimmed.startsWith("(?i)")
+  const body = caseInsensitive ? trimmed.slice(4) : trimmed
+  try {
+    return new RegExp(body, caseInsensitive ? "i" : undefined)
+  } catch {
+    return null
+  }
+}
+
+type ProviderSourceInfo = {
+  id: string
+  name: string
+  filePath: string
+  inRuntimeConfig: boolean
+  usedByGroups: string[]
+}
+
+const collectProviderSources = async (
+  dataDir: string,
+  doc: Record<string, unknown>,
+  dbProfiles: Map<string, HostDbProfile>
+): Promise<ProviderSourceInfo[]> => {
+  const profilesDir = path.join(dataDir, "profiles")
+  const groups = Array.isArray(doc["proxy-groups"]) ? doc["proxy-groups"] : []
+  const usedByMap = new Map<string, string[]>()
+  for (const group of groups) {
+    if (!isRecord(group) || typeof group.name !== "string") continue
+    const uses = Array.isArray(group.use) ? group.use : []
+    for (const providerName of uses) {
+      if (typeof providerName !== "string") continue
+      const list = usedByMap.get(providerName) ?? []
+      list.push(group.name)
+      usedByMap.set(providerName, list)
+    }
+  }
+
+  const byId = new Map<string, ProviderSourceInfo>()
+  const rawProviders = doc["proxy-providers"]
+  if (isRecord(rawProviders)) {
+    for (const [providerName, config] of Object.entries(rawProviders)) {
+      if (!isRecord(config) || typeof config.path !== "string") continue
+      const resolved = path.resolve(dataDir, config.path)
+      const fileName = path.basename(resolved)
+      const id = fileName.replace(/\.yaml$/i, "")
+      if (id === "") continue
+      byId.set(id, {
+        id,
+        name: providerName,
+        filePath: resolved,
+        inRuntimeConfig: true,
+        usedByGroups: usedByMap.get(providerName) ?? [],
+      })
+    }
+  }
+
+  // 补充扫描 profiles 目录中未挂载在当前 config.yaml 里的其他订阅文件
+  try {
+    const files = await readdir(profilesDir)
+    for (const file of files) {
+      if (!file.endsWith(".yaml")) continue
+      const id = file.slice(0, -".yaml".length)
+      if (id === "" || byId.has(id)) continue
+      const dbMeta = dbProfiles.get(id)
+      byId.set(id, {
+        id,
+        name: dbMeta?.label ?? id,
+        filePath: path.join(profilesDir, file),
+        inRuntimeConfig: false,
+        usedByGroups: [],
+      })
+    }
+  } catch {
+    // profiles 目录不存在时不报错
+  }
+
+  return [...byId.values()].sort((left, right) => {
+    if (left.inRuntimeConfig !== right.inRuntimeConfig) {
+      return left.inRuntimeConfig ? -1 : 1
+    }
+    return left.name.localeCompare(right.name)
+  })
+}
+
+export const readFlClashProviders = async (
+  dataDir = FLCLASH_DATA_DIR
+): Promise<FlClashProvidersResponse> => {
+  const { doc } = await readRuntimeConfigDoc(dataDir)
+  const dbProfiles = readHostDbProfiles(dataDir)
+  const sources = await collectProviderSources(dataDir, doc, dbProfiles)
+
+  const providers: FlClashProvider[] = await Promise.all(
+    sources.map(async (source) => {
+      const dbMeta = dbProfiles.get(source.id)
+      const parsed = await parseProfileNodes(source.filePath)
+      const fileMtime = await lstat(source.filePath)
+        .then((info) => Math.floor(info.mtimeMs / 1000))
+        .catch(() => null)
+      return {
+        id: source.id,
+        name: source.name,
+        url: dbMeta?.url ?? null,
+        updatedAt: dbMeta?.updatedAt ?? fileMtime,
+        inRuntimeConfig: source.inRuntimeConfig,
+        usedByGroups: source.usedByGroups,
+        nodeCount: parsed.totalCount,
+        nodes: parsed.nodes,
+        nodesTruncated: parsed.nodesTruncated,
+      }
+    })
+  )
+
+  return {
+    dataDir,
+    sampledAt: Math.floor(Date.now() / 1000),
+    providers,
+  }
+}
+
+export const readFlClashProviderFile = async (
+  id: string,
+  dataDir = FLCLASH_DATA_DIR
+): Promise<FlClashProviderFile> => {
+  if (
+    id === "" ||
+    path.basename(id) !== id ||
+    id.includes("..") ||
+    !/^[A-Za-z0-9._-]+$/.test(id)
+  ) {
+    throw new PublicOperationError(400, "非法的订阅标识")
+  }
+  const { doc } = await readRuntimeConfigDoc(dataDir)
+  const dbProfiles = readHostDbProfiles(dataDir)
+  const sources = await collectProviderSources(dataDir, doc, dbProfiles)
+  const source = sources.find((item) => item.id === id)
+  if (!source) {
+    throw new PublicOperationError(404, "订阅不存在：未在 FlClash 中找到该配置")
+  }
+
+  // 防越界：强制文件必须在 FlClash 数据目录之下
+  const realRoot = path.resolve(dataDir)
+  const resolved = path.resolve(source.filePath)
+  if (resolved !== realRoot && !resolved.startsWith(`${realRoot}${path.sep}`)) {
+    throw new PublicOperationError(403, "拒绝读取 FlClash 数据目录之外的文件")
+  }
+
+  let content: string
+  try {
+    content = await readFile(resolved, "utf8")
+  } catch {
+    throw new PublicOperationError(404, "该订阅配置文件尚未下载到本地")
+  }
+  const truncated = content.length > MAX_FILE_CHARS
+  return {
+    path: resolved,
+    name: source.name,
+    size: Buffer.byteLength(content, "utf8"),
+    truncated,
+    content: truncated ? content.slice(0, MAX_FILE_CHARS) : content,
+  }
+}
+
+export const readFlClashRouting = async (
+  dataDir = FLCLASH_DATA_DIR
+): Promise<FlClashRoutingResponse> => {
+  const { filePath, doc } = await readRuntimeConfigDoc(dataDir)
+  const dbProfiles = readHostDbProfiles(dataDir)
+  const sources = await collectProviderSources(dataDir, doc, dbProfiles)
+
+  // 加载各 provider 节点名用于实时计算 proxy-groups 的 use + filter 命中结果
+  const providerNodeNames = new Map<string, string[]>()
+  await Promise.all(
+    sources
+      .filter((source) => source.inRuntimeConfig)
+      .map(async (source) => {
+        const parsed = await parseProfileNodes(source.filePath)
+        providerNodeNames.set(source.name, parsed.allNames)
+      })
+  )
+
+  const rawGroups = Array.isArray(doc["proxy-groups"])
+    ? doc["proxy-groups"]
+    : []
+  const groups: FlClashEffectiveGroup[] = []
+  for (const item of rawGroups) {
+    if (!isRecord(item) || typeof item.name !== "string") continue
+    const use = Array.isArray(item.use)
+      ? item.use.filter((v): v is string => typeof v === "string").slice(0, 100)
+      : []
+    const proxies = Array.isArray(item.proxies)
+      ? item.proxies
+          .filter((v): v is string => typeof v === "string")
+          .slice(0, 300)
+      : []
+    const filter =
+      typeof item.filter === "string" && item.filter.trim() !== ""
+        ? item.filter.trim()
+        : null
+    const excludeFilter =
+      typeof item["exclude-filter"] === "string" &&
+      item["exclude-filter"].trim() !== ""
+        ? item["exclude-filter"].trim()
+        : null
+
+    const includeRegex = compileMihomoFilter(filter)
+    const excludeRegex = compileMihomoFilter(excludeFilter)
+    const pool = use.flatMap(
+      (providerName) => providerNodeNames.get(providerName) ?? []
+    )
+    const matched = pool.filter((nodeName) => {
+      if (includeRegex && !includeRegex.test(nodeName)) return false
+      if (excludeRegex?.test(nodeName)) return false
+      return true
+    })
+
+    groups.push({
+      name: item.name,
+      type: typeof item.type === "string" ? item.type : "unknown",
+      use,
+      proxies,
+      filter,
+      excludeFilter,
+      url: typeof item.url === "string" ? item.url : null,
+      interval: typeof item.interval === "number" ? item.interval : null,
+      tolerance: typeof item.tolerance === "number" ? item.tolerance : null,
+      matchedCount: matched.length,
+      matchedPreview: matched.slice(0, MATCHED_PREVIEW_LIMIT),
+    })
+  }
+
+  const rawRuleProviders = isRecord(doc["rule-providers"])
+    ? doc["rule-providers"]
+    : {}
+  const ruleProviders = Object.entries(rawRuleProviders)
+    .filter(([, value]) => isRecord(value))
+    .map(([name, value]) => {
+      const entry = value as Record<string, unknown>
+      return {
+        name,
+        type: typeof entry.type === "string" ? entry.type : "unknown",
+        behavior: typeof entry.behavior === "string" ? entry.behavior : null,
+        format: typeof entry.format === "string" ? entry.format : null,
+        path: typeof entry.path === "string" ? entry.path : null,
+        url: typeof entry.url === "string" ? entry.url : null,
+      }
+    })
+
+  const rawRules = Array.isArray(doc.rules) ? doc.rules : []
+  const rules = rawRules
+    .filter((line): line is string => typeof line === "string")
+    .map((line) => parseConfigRuleLine(line))
+    .filter((parsed): parsed is NonNullable<typeof parsed> => parsed !== null)
+    .slice(0, 10000)
+
+  const matchRule = rules.find((rule) => rule.type === "MATCH")
+  const counts = new Map<string, number>()
+  for (const rule of rules) {
+    counts.set(rule.target, (counts.get(rule.target) ?? 0) + 1)
+  }
+  const targetCounts = [...counts.entries()]
+    .map(([target, count]) => ({ target, count }))
+    .sort((left, right) => right.count - left.count)
+
+  return {
+    configPath: filePath,
+    sampledAt: Math.floor(Date.now() / 1000),
+    matchTarget: matchRule?.target ?? null,
+    ruleProviders,
+    groups: groups.slice(0, 200),
+    rules,
+    targetCounts,
+  }
+}
+
+export const readFlClashRuntimeConfig = async (
+  dataDir = FLCLASH_DATA_DIR
+): Promise<FlClashRuntimeConfig> => {
+  const { filePath, text, modified, size } = await readRuntimeConfigDoc(dataDir)
+  const sanitized = sanitizeRuntimeConfigYaml(text)
+  const truncated = sanitized.length > MAX_FILE_CHARS
+  return {
+    path: filePath,
+    size,
+    modified,
+    truncated,
+    content: truncated ? sanitized.slice(0, MAX_FILE_CHARS) : sanitized,
+  }
+}

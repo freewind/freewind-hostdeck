@@ -1,0 +1,13 @@
+{
+  "slugInput": "  AI_US Services!!  ",
+  "expectedSlug": "ai-us-services",
+  "rawRules": [
+    { "type": "DOMAIN-SUFFIX", "value": " TokenHarbor.AI " },
+    { "type": "DOMAIN-SUFFIX", "value": "tokenharbor.ai" },
+    { "type": "DOMAIN-KEYWORD", "value": "AntiGravity" },
+    { "type": "IP-CIDR", "value": "192.168.0.0/16", "noResolve": true },
+    { "type": "GEOIP", "value": "cn", "noResolve": true },
+    { "type": "DOMAIN", "value": "   " }
+  ],
+  "expectedYaml": "payload:\n  - \"DOMAIN-SUFFIX,tokenharbor.ai\"\n  - \"DOMAIN-KEYWORD,antigravity\"\n  - \"IP-CIDR,192.168.0.0/16,no-resolve\"\n  - \"GEOIP,CN,no-resolve\"\n"
+}

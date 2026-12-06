@@ -1,0 +1,240 @@
+import type {
+  FlClashMode,
+  ImportFlClashRuleSetBody,
+  TestFlClashProxyDelayBody,
+  UpsertFlClashRuleSetBody,
+} from "@shared/api-contract"
+import {
+  closeAllFlClashConnections,
+  closeFlClashConnection,
+  deleteFlClashRuleSet,
+  fetchFlClashAsn,
+  fetchFlClashConnections,
+  fetchFlClashGeoip,
+  fetchFlClashGeoipDb,
+  fetchFlClashGeosite,
+  fetchFlClashProviderFile,
+  fetchFlClashProviders,
+  fetchFlClashProxies,
+  fetchFlClashRouting,
+  fetchFlClashRuleSets,
+  fetchFlClashRuntimeConfig,
+  fetchFlClashStatus,
+  importFlClashRuleSet,
+  selectFlClashProxy,
+  setFlClashMode,
+  testFlClashProxyDelay,
+  upsertFlClashRuleSet,
+} from "@shared/client-api"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+
+export const flclashKeys = {
+  all: ["flclash"] as const,
+  status: () => [...flclashKeys.all, "status"] as const,
+  proxies: () => [...flclashKeys.all, "proxies"] as const,
+  connections: () => [...flclashKeys.all, "connections"] as const,
+  providers: () => [...flclashKeys.all, "providers"] as const,
+  providerFile: (id: string) =>
+    [...flclashKeys.all, "provider-file", id] as const,
+  routing: () => [...flclashKeys.all, "routing"] as const,
+  runtimeConfig: () => [...flclashKeys.all, "runtime-config"] as const,
+  ruleSets: () => [...flclashKeys.all, "rule-sets"] as const,
+  geosite: () => [...flclashKeys.all, "geosite"] as const,
+  geoip: () => [...flclashKeys.all, "geoip"] as const,
+  geoipDb: () => [...flclashKeys.all, "geoip-db"] as const,
+  asn: () => [...flclashKeys.all, "asn"] as const,
+}
+
+export const useFlClashStatusQuery = () =>
+  useQuery({
+    queryKey: flclashKeys.status(),
+    queryFn: ({ signal }) => fetchFlClashStatus({ signal }),
+    refetchInterval: 5000,
+    retry: 1,
+  })
+
+export const useFlClashProxiesQuery = () =>
+  useQuery({
+    queryKey: flclashKeys.proxies(),
+    queryFn: ({ signal }) => fetchFlClashProxies({ signal }),
+    refetchInterval: 10_000,
+    retry: 1,
+  })
+
+export const useFlClashConnectionsQuery = () =>
+  useQuery({
+    queryKey: flclashKeys.connections(),
+    queryFn: ({ signal }) => fetchFlClashConnections({ signal }),
+    refetchInterval: 5000,
+    retry: 1,
+  })
+
+export const useFlClashProvidersQuery = () =>
+  useQuery({
+    queryKey: flclashKeys.providers(),
+    queryFn: ({ signal }) => fetchFlClashProviders({ signal }),
+    staleTime: 30_000,
+    retry: 1,
+  })
+
+export const useFlClashProviderFileQuery = (id: string | null) =>
+  useQuery({
+    queryKey: flclashKeys.providerFile(id ?? ""),
+    queryFn: ({ signal }) => fetchFlClashProviderFile(id ?? "", { signal }),
+    enabled: id !== null && id !== "",
+    staleTime: 30_000,
+    retry: false,
+  })
+
+export const useFlClashRoutingQuery = () =>
+  useQuery({
+    queryKey: flclashKeys.routing(),
+    queryFn: ({ signal }) => fetchFlClashRouting({ signal }),
+    staleTime: 15_000,
+    retry: 1,
+  })
+
+export const useFlClashRuntimeConfigQuery = () =>
+  useQuery({
+    queryKey: flclashKeys.runtimeConfig(),
+    queryFn: ({ signal }) => fetchFlClashRuntimeConfig({ signal }),
+    staleTime: 15_000,
+    retry: false,
+  })
+
+export const useFlClashRuleSetsQuery = () =>
+  useQuery({
+    queryKey: flclashKeys.ruleSets(),
+    queryFn: ({ signal }) => fetchFlClashRuleSets({ signal }),
+    staleTime: 15_000,
+    retry: 1,
+  })
+
+export const useFlClashGeositeQuery = () =>
+  useQuery({
+    queryKey: flclashKeys.geosite(),
+    queryFn: ({ signal }) => fetchFlClashGeosite({ signal }),
+    staleTime: 5 * 60_000,
+    retry: false,
+  })
+
+export const useFlClashGeoipQuery = () =>
+  useQuery({
+    queryKey: flclashKeys.geoip(),
+    queryFn: ({ signal }) => fetchFlClashGeoip({ signal }),
+    staleTime: 5 * 60_000,
+    retry: false,
+  })
+
+export const useFlClashGeoipDbQuery = () =>
+  useQuery({
+    queryKey: flclashKeys.geoipDb(),
+    queryFn: ({ signal }) => fetchFlClashGeoipDb({ signal }),
+    staleTime: 5 * 60_000,
+    retry: false,
+  })
+
+export const useFlClashAsnQuery = () =>
+  useQuery({
+    queryKey: flclashKeys.asn(),
+    queryFn: ({ signal }) => fetchFlClashAsn({ signal }),
+    staleTime: 5 * 60_000,
+    retry: false,
+  })
+
+/* ---------- 热操作与规则集写入（禁止盲重试） ---------- */
+
+export const useSetFlClashMode = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (mode: FlClashMode) => setFlClashMode(mode),
+    retry: false,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: flclashKeys.status() })
+    },
+  })
+}
+
+export const useSelectFlClashProxy = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { group: string; member: string }) =>
+      selectFlClashProxy(input.group, input.member),
+    retry: false,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: flclashKeys.proxies() })
+    },
+  })
+}
+
+export const useTestFlClashProxyDelay = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: TestFlClashProxyDelayBody) =>
+      testFlClashProxyDelay(input),
+    retry: false,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: flclashKeys.proxies() })
+    },
+  })
+}
+
+export const useCloseFlClashConnection = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => closeFlClashConnection(id),
+    retry: false,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: flclashKeys.connections(),
+      })
+    },
+  })
+}
+
+export const useCloseAllFlClashConnections = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => closeAllFlClashConnections(),
+    retry: false,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: flclashKeys.connections(),
+      })
+    },
+  })
+}
+
+export const useUpsertFlClashRuleSet = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { slug: string; body: UpsertFlClashRuleSetBody }) =>
+      upsertFlClashRuleSet(input.slug, input.body),
+    retry: false,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: flclashKeys.ruleSets() })
+    },
+  })
+}
+
+export const useDeleteFlClashRuleSet = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (slug: string) => deleteFlClashRuleSet(slug),
+    retry: false,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: flclashKeys.ruleSets() })
+    },
+  })
+}
+
+export const useImportFlClashRuleSet = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: ImportFlClashRuleSetBody) => importFlClashRuleSet(body),
+    retry: false,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: flclashKeys.ruleSets() })
+    },
+  })
+}
