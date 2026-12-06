@@ -16,6 +16,7 @@ import {
 } from "@web/features/tasks/pending-requests"
 import { taskKeys } from "@web/features/tasks/queries"
 import { useCallback, useEffect } from "react"
+import { toast } from "sonner"
 
 /**
  * 先按任务标识查；记录已经不存在（404）时再按请求标识找一次。
@@ -69,6 +70,13 @@ export const useTaskRecovery = (enabled: boolean): TaskRecovery => {
           continue
         }
         if (!task) {
+          // 服务端明确答复查不到这条记录（非网络错误）：任务已被清理或丢失，
+          // 不会凭空恢复。按终态提示并清除记录，否则相关页面按钮永久禁用。
+          toast.error("这次操作的结果无法确认，请重新读取目标")
+          forgetPendingRequest({
+            requestId: item.requestId,
+            taskId: item.taskId ?? undefined,
+          })
           unresolved += 1
           continue
         }
@@ -78,6 +86,9 @@ export const useTaskRecovery = (enabled: boolean): TaskRecovery => {
         if (task.status === "unknown") {
           unresolved += 1
           if (markTaskNotified(task.id)) notifyTaskTerminal(task)
+          // 「结果未知」已是终态，不会再有新信息；保留记录只会让相关
+          // 页面的按钮永久禁用，这里同样清除。
+          forgetPendingRequest({ requestId: item.requestId, taskId: task.id })
           continue
         }
 

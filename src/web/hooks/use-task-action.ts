@@ -58,9 +58,18 @@ export const useTaskAction = <TBody, TPayload = undefined>(
   optionsRef.current = options
 
   // 终结后仍保留 acceptedTaskId，但 busy 由任务状态推导，不在 effect 里回写状态。
+  // 「记录查不到（404）」与「结果未知」都是终态：不会再有新信息，不算未决。
+  const resultNotFound =
+    acceptedTaskId !== null &&
+    detail.isError &&
+    detail.error instanceof ApiRequestError &&
+    detail.error.status === 404
+  const resultUnknown = task !== null && task.status === "unknown"
   const unresolved =
     acceptedTaskId !== null &&
-    (task === null || task.status === "running" || task.status === "unknown")
+    !resultNotFound &&
+    !resultUnknown &&
+    (task === null || task.status === "running")
   const pendingForAction = pendingRequests.some(
     (item) =>
       item.kind === options.kind &&
@@ -70,9 +79,24 @@ export const useTaskAction = <TBody, TPayload = undefined>(
 
   useEffect(() => {
     if (acceptedTaskId === null) return
-    if (detail.isError || task === null || task.status === "running") return
-    if (task.status === "unknown") {
+    if (resultNotFound) {
+      // 轮询 404 说明任务记录已不存在（历史清理或丢失），永远不会恢复；
+      // 按终态提示并清除待核实记录，否则同类按钮会被永久禁用。
+      if (markTaskNotified(acceptedTaskId)) {
+        toast.error("这次操作的结果无法确认，请重新读取目标")
+      }
+      forgetPendingRequest({ taskId: acceptedTaskId })
+      return
+    }
+    if (task === null || task.status === "running") return
+    if (resultUnknown) {
       if (markTaskNotified(task.id)) notifyTaskTerminal(task)
+      // 结果已被服务端定为「无法核实」，不会再有新信息；保留记录只会让
+      // 本页同类按钮永久禁用，这里清除，由用户自行核实后重试。
+      forgetPendingRequest({
+        requestId: task.requestId ?? undefined,
+        taskId: task.id,
+      })
       return
     }
     forgetPendingRequest({
@@ -87,7 +111,7 @@ export const useTaskAction = <TBody, TPayload = undefined>(
       .catch((error: unknown) => {
         toast.error(`操作已终结，但读取结果失败：${describeError(error)}`)
       })
-  }, [acceptedTaskId, task, detail.isError, queryClient])
+  }, [acceptedTaskId, resultNotFound, resultUnknown, task, queryClient])
 
   const run = async (payload: TPayload): Promise<boolean> => {
     if (busy || submitting.current) return false
