@@ -1,6 +1,16 @@
 import type { ServiceDomain, SystemService } from "@shared/api-contract"
 import type { ServiceSortBy } from "./store"
 
+/** 提取 plist 文件名（basename），供重复 Label 区分与精确操作。 */
+export const plistFileName = (filePath: string): string => {
+  const parts = filePath.split("/")
+  return parts[parts.length - 1] ?? filePath
+}
+
+/** 同域同 Label 分组键，用于检测目录内重复 Label 的 plist 冲突。 */
+export const serviceLabelKey = (domain: ServiceDomain, label: string): string =>
+  `${domain}:${label}`
+
 /** 把常见反向域名 label 提取成易扫视的短名（完整 label 仍在次行保留）。 */
 export const shortServiceName = (label: string): string => {
   const parts = label.split(".")
@@ -151,21 +161,36 @@ const smartRank = (service: SystemService): number => {
   return 6
 }
 
+const tieBreakByFilePath = (
+  left: SystemService,
+  right: SystemService
+): number => {
+  const leftCanonical = plistFileName(left.filePath) === `${left.label}.plist`
+  const rightCanonical =
+    plistFileName(right.filePath) === `${right.label}.plist`
+  if (leftCanonical !== rightCanonical) return leftCanonical ? -1 : 1
+  return left.filePath.localeCompare(right.filePath)
+}
+
 export const compareServices = (
   left: SystemService,
   right: SystemService,
   sortBy: ServiceSortBy
 ): number => {
   if (sortBy === "name") {
-    return shortServiceName(left.label).localeCompare(
+    const diff = shortServiceName(left.label).localeCompare(
       shortServiceName(right.label)
     )
+    return diff !== 0 ? diff : tieBreakByFilePath(left, right)
   }
   if (sortBy === "state") {
     const diff = STATE_ORDER[left.state] - STATE_ORDER[right.state]
-    return diff !== 0 ? diff : left.label.localeCompare(right.label)
+    if (diff !== 0) return diff
+    const labelDiff = left.label.localeCompare(right.label)
+    return labelDiff !== 0 ? labelDiff : tieBreakByFilePath(left, right)
   }
   const rankDiff = smartRank(left) - smartRank(right)
   if (rankDiff !== 0) return rankDiff
-  return left.label.localeCompare(right.label)
+  const labelDiff = left.label.localeCompare(right.label)
+  return labelDiff !== 0 ? labelDiff : tieBreakByFilePath(left, right)
 }

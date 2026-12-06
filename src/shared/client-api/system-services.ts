@@ -8,7 +8,11 @@ import type {
 import { apiClient, taskRequestHeaders, unwrap } from "./client"
 import { type Execution, runExecution } from "./execution"
 
-type ServiceTarget = { label: string; domain: ServiceDomain }
+type ServiceTarget = {
+  label: string
+  domain: ServiceDomain
+  fileName?: string
+}
 
 export const fetchSystemServices = async (): Promise<ServicesResponse> =>
   unwrap<ServicesResponse>(await apiClient.listSystemServices())

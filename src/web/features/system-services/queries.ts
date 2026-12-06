@@ -19,8 +19,12 @@ import type { ServiceAction } from "@web/features/system-services/actions"
 
 export const systemServiceKeys = {
   list: ["system-services", "list"] as const,
-  logs: (domain: ServiceDomain, label: string, stream: ServiceLogStream) =>
-    ["system-services", "logs", domain, label, stream] as const,
+  logs: (
+    domain: ServiceDomain,
+    label: string,
+    fileName: string,
+    stream: ServiceLogStream
+  ) => ["system-services", "logs", domain, label, fileName, stream] as const,
 }
 
 export const useServicesQuery = () =>
@@ -30,7 +34,7 @@ export const useServicesQuery = () =>
   })
 
 export const useServiceLogsQuery = (
-  target: { label: string; domain: ServiceDomain } | null,
+  target: { label: string; domain: ServiceDomain; fileName?: string } | null,
   stream: ServiceLogStream,
   enabled: boolean
 ) =>
@@ -38,6 +42,7 @@ export const useServiceLogsQuery = (
     queryKey: systemServiceKeys.logs(
       target?.domain ?? "user",
       target?.label ?? "",
+      target?.fileName ?? "",
       stream
     ),
     queryFn: ({ signal }) =>
@@ -45,6 +50,7 @@ export const useServiceLogsQuery = (
         {
           label: target?.label ?? "",
           domain: target?.domain ?? "user",
+          fileName: target?.fileName,
           stream,
           lines: 300,
         },
@@ -58,6 +64,7 @@ export const useServiceLogsQuery = (
 export type ServiceActionInput = {
   label: string
   domain: ServiceDomain
+  fileName?: string
   action: ServiceAction
 }
 
@@ -65,7 +72,11 @@ export const callServiceAction = (
   requestId: string,
   input: ServiceActionInput
 ): Promise<Execution<ActionResponse>> => {
-  const target = { label: input.label, domain: input.domain }
+  const target = {
+    label: input.label,
+    domain: input.domain,
+    fileName: input.fileName,
+  }
   switch (input.action) {
     case "start":
       return startSystemService(requestId, target)

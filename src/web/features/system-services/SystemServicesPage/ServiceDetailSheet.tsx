@@ -39,6 +39,7 @@ import {
   formatUptime,
   fullCommandLine,
   isPersonalService,
+  plistFileName,
   policyBadges,
   shortServiceName,
 } from "@web/features/system-services/service-presentation"
@@ -60,6 +61,7 @@ import { useMemo, useState } from "react"
 
 type Props = {
   service: SystemService | null
+  duplicateCount: number
   tab: InspectorTab
   onTabChange: (tab: InspectorTab) => void
   onClose: () => void
@@ -147,8 +149,12 @@ const ServiceLogsPane = (props: {
   const [filter, setFilter] = useState("")
 
   const target = useMemo(
-    () => ({ label: props.service.label, domain: props.service.domain }),
-    [props.service.label, props.service.domain]
+    () => ({
+      label: props.service.label,
+      domain: props.service.domain,
+      fileName: plistFileName(props.service.filePath),
+    }),
+    [props.service.label, props.service.domain, props.service.filePath]
   )
   const query = useServiceLogsQuery(target, stream, props.active)
   const data = query.data
@@ -267,6 +273,7 @@ const ServiceLogsPane = (props: {
 
 export const ServiceDetailSheet = ({
   service,
+  duplicateCount,
   tab,
   onTabChange,
   onClose,
@@ -279,6 +286,7 @@ export const ServiceDetailSheet = ({
   const envEntries = service ? Object.entries(service.environment) : []
   const policies = service ? policyBadges(service) : []
   const stateInfo = service ? STATE_STYLE[service.state] : null
+  const fileName = service ? plistFileName(service.filePath) : null
 
   return (
     <Sheet
@@ -302,6 +310,14 @@ export const ServiceDetailSheet = ({
                   {isPersonalService(service) ? (
                     <Badge variant="secondary">自建</Badge>
                   ) : null}
+                  {duplicateCount > 1 ? (
+                    <Badge
+                      variant="outline"
+                      className="border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400"
+                    >
+                      {`Label 重复 ×${duplicateCount}`}
+                    </Badge>
+                  ) : null}
                   {service.requiresRoot ? (
                     <Badge variant="outline" className="gap-1">
                       <Shield aria-hidden="true" className="size-3" />
@@ -311,6 +327,11 @@ export const ServiceDetailSheet = ({
                 </div>
                 <SheetDescription className="flex flex-wrap items-center gap-1.5 font-mono text-xs break-all">
                   <span>{service.label}</span>
+                  {fileName && fileName !== `${service.label}.plist` ? (
+                    <span className="text-amber-700 dark:text-amber-400">
+                      {`(${fileName})`}
+                    </span>
+                  ) : null}
                   <Button
                     size="icon-xs"
                     variant="ghost"
@@ -356,6 +377,17 @@ export const ServiceDetailSheet = ({
                   </Badge>
                 ) : null}
               </div>
+
+              {duplicateCount > 1 ? (
+                <Alert className="border-amber-500/40 bg-amber-500/5">
+                  <AlertTitle className="text-xs">
+                    {`同目录下有 ${duplicateCount} 个 plist 共用该 Label`}
+                  </AlertTitle>
+                  <AlertDescription className="text-xs">
+                    {`当前查看的是 ${fileName}。launchd 按 Label 识别服务，因此重复文件会显示相同的 PID 与运行状态；卸载多余副本时仅会移出该 plist 文件，不会停止同 Label 的其余配置。`}
+                  </AlertDescription>
+                </Alert>
+              ) : null}
 
               {service.requiresRoot ? (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
@@ -591,7 +623,7 @@ export const ServiceDetailSheet = ({
 
                 <TabsContent value="logs">
                   <ServiceLogsPane
-                    key={`${service.domain}:${service.label}`}
+                    key={service.filePath}
                     service={service}
                     active={tab === "logs"}
                     onCopy={onCopy}

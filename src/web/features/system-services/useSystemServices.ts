@@ -21,6 +21,8 @@ import {
 import {
   compareServices,
   isPersonalService,
+  plistFileName,
+  serviceLabelKey,
   shortServiceName,
 } from "@web/features/system-services/service-presentation"
 import { useSystemServicesLocalStore } from "@web/features/system-services/store"
@@ -33,6 +35,7 @@ export type PendingAction = {
   action: ServiceAction
   label: string
   domain: ServiceDomain
+  filePath: string
 }
 
 export const useSystemServices = () => {
@@ -103,13 +106,28 @@ export const useSystemServices = () => {
     local.sortBy,
   ])
 
+  const duplicateLabelCounts = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const service of services) {
+      const key = serviceLabelKey(service.domain, service.label)
+      counts.set(key, (counts.get(key) ?? 0) + 1)
+    }
+    return counts
+  }, [services])
+
+  const duplicateCountOf = useCallback(
+    (service: Pick<SystemService, "domain" | "label">): number =>
+      duplicateLabelCounts.get(
+        serviceLabelKey(service.domain, service.label)
+      ) ?? 1,
+    [duplicateLabelCounts]
+  )
+
   const inspectedService = useMemo(() => {
     if (!local.inspected) return null
     return (
       services.find(
-        (service) =>
-          service.label === local.inspected?.label &&
-          service.domain === local.inspected?.domain
+        (service) => service.filePath === local.inspected?.filePath
       ) ?? null
     )
   }, [services, local.inspected])
@@ -132,6 +150,7 @@ export const useSystemServices = () => {
     serviceAction.run({
       label: target.label,
       domain: target.domain,
+      fileName: plistFileName(target.filePath),
       action,
     })
 
@@ -144,27 +163,41 @@ export const useSystemServices = () => {
       return
     }
     if (CONFIRM_REQUIRED.includes(action)) {
-      setPending({ action, label: target.label, domain: target.domain })
+      setPending({
+        action,
+        label: target.label,
+        domain: target.domain,
+        filePath: target.filePath,
+      })
       return
     }
     void run(action, target)
   }
 
   const pendingTarget = pending
-    ? (services.find(
-        (service) =>
-          service.label === pending.label && service.domain === pending.domain
-      ) ?? null)
+    ? (services.find((service) => service.filePath === pending.filePath) ??
+      null)
     : null
+
+  const pendingIsDuplicateLabel =
+    pendingTarget !== null && duplicateCountOf(pendingTarget) > 1
 
   const confirmPending = async (): Promise<boolean> => {
     if (!pending || !pendingTarget) return false
-    return run(pending.action, pendingTarget)
+    const ok = await run(pending.action, pendingTarget)
+    if (
+      ok &&
+      pending.action === "unload" &&
+      local.inspected?.filePath === pending.filePath
+    ) {
+      local.closeInspector()
+    }
+    return ok
   }
 
   const revealAction = useTaskAction<
     ActionResponse,
-    { label: string; domain: ServiceDomain }
+    { label: string; domain: ServiceDomain; fileName?: string }
   >({
     kind: TASK_KINDS.serviceAction,
     target: (payload) => serviceTaskTarget(payload.domain, payload.label),
@@ -180,7 +213,11 @@ export const useSystemServices = () => {
 
   const reveal = (target: SystemService) => {
     if (serviceAction.busy || revealAction.busy) return
-    void revealAction.run({ label: target.label, domain: target.domain })
+    void revealAction.run({
+      label: target.label,
+      domain: target.domain,
+      fileName: plistFileName(target.filePath),
+    })
   }
 
   const copy = (text: string, what: string) => {
@@ -195,6 +232,7 @@ export const useSystemServices = () => {
     filtered,
     skipped,
     stats,
+    duplicateCountOf,
     inspected: local.inspected,
     inspectedService,
     openInspector: local.openInspector,
@@ -218,6 +256,7 @@ export const useSystemServices = () => {
     requestAction,
     pending,
     pendingTarget,
+    pendingIsDuplicateLabel,
     cancelPending: () => setPending(null),
     confirmPending,
     refresh,

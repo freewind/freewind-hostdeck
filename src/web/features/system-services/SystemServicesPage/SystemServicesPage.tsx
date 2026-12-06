@@ -36,6 +36,7 @@ import {
   formatUptime,
   hasAnyLogFile,
   isPersonalService,
+  plistFileName,
   policyBadges,
   shortServiceName,
 } from "@web/features/system-services/service-presentation"
@@ -53,6 +54,7 @@ import {
   RotateCw,
   Shield,
   Square,
+  Trash2,
   X,
 } from "lucide-react"
 import { ServiceDetailSheet } from "./ServiceDetailSheet"
@@ -309,7 +311,7 @@ export const SystemServicesPage = () => {
                       执行内容
                     </TableHead>
                     <TableHead className="min-w-[120px]">端口 / 日志</TableHead>
-                    <TableHead className="min-w-[140px] text-right">
+                    <TableHead className="min-w-[210px] text-right">
                       操作
                     </TableHead>
                   </TableRow>
@@ -322,34 +324,44 @@ export const SystemServicesPage = () => {
                     const cmd = commandSummary(service)
                     const hasLogs = hasAnyLogFile(service)
                     const mine = isPersonalService(service)
+                    const duplicateCount = model.duplicateCountOf(service)
+                    const fileName = plistFileName(service.filePath)
+                    const showFileName =
+                      duplicateCount > 1 ||
+                      fileName !== `${service.label}.plist`
                     const selected =
-                      model.inspected?.label === service.label &&
-                      model.inspected?.domain === service.domain
+                      model.inspected?.filePath === service.filePath
 
                     return (
                       <TableRow
-                        key={`${service.domain}:${service.label}`}
+                        key={service.filePath}
                         data-state={selected ? "selected" : undefined}
                         className="cursor-pointer"
                         onClick={() =>
                           model.openInspector(
-                            service.label,
-                            service.domain,
+                            {
+                              filePath: service.filePath,
+                              label: service.label,
+                              domain: service.domain,
+                            },
                             "overview"
                           )
                         }
                       >
                         <TableCell className="align-top">
                           <div className="min-w-0 space-y-0.5">
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
                               <button
                                 type="button"
                                 className="truncate text-left text-sm font-medium hover:underline"
                                 onClick={(event) => {
                                   event.stopPropagation()
                                   model.openInspector(
-                                    service.label,
-                                    service.domain,
+                                    {
+                                      filePath: service.filePath,
+                                      label: service.label,
+                                      domain: service.domain,
+                                    },
                                     "overview"
                                   )
                                 }}
@@ -362,6 +374,14 @@ export const SystemServicesPage = () => {
                                   className="shrink-0 text-[10px]"
                                 >
                                   自建
+                                </Badge>
+                              ) : null}
+                              {duplicateCount > 1 ? (
+                                <Badge
+                                  variant="outline"
+                                  className="shrink-0 border-amber-500/40 bg-amber-500/10 text-[10px] text-amber-700 dark:text-amber-400"
+                                >
+                                  Label 重复
                                 </Badge>
                               ) : null}
                               {service.requiresRoot ? (
@@ -380,6 +400,14 @@ export const SystemServicesPage = () => {
                             <p className="truncate font-mono text-[11px] text-muted-foreground">
                               {service.label}
                             </p>
+                            {showFileName ? (
+                              <p
+                                title={service.filePath}
+                                className="truncate font-mono text-[11px] text-amber-700 dark:text-amber-400"
+                              >
+                                {`文件：${fileName}`}
+                              </p>
+                            ) : null}
                           </div>
                         </TableCell>
 
@@ -450,8 +478,11 @@ export const SystemServicesPage = () => {
                                 onClick={(event) => {
                                   event.stopPropagation()
                                   model.openInspector(
-                                    service.label,
-                                    service.domain,
+                                    {
+                                      filePath: service.filePath,
+                                      label: service.label,
+                                      domain: service.domain,
+                                    },
                                     "logs"
                                   )
                                 }}
@@ -479,66 +510,93 @@ export const SystemServicesPage = () => {
                                 onClick={(event) => {
                                   event.stopPropagation()
                                   model.openInspector(
-                                    service.label,
-                                    service.domain,
+                                    {
+                                      filePath: service.filePath,
+                                      label: service.label,
+                                      domain: service.domain,
+                                    },
                                     "overview"
                                   )
                                 }}
                               >
                                 查看
                               </Button>
-                            ) : service.state === "running" ? (
+                            ) : (
                               <>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  disabled={model.isPending}
-                                  aria-label={`重启 ${shortServiceName(service.label)}`}
-                                  onClick={(event) => {
-                                    event.stopPropagation()
-                                    model.requestAction("restart", service)
-                                  }}
-                                >
-                                  <RotateCw
-                                    aria-hidden="true"
-                                    className="size-3.5"
-                                  />
-                                  重启
-                                </Button>
+                                {service.state === "running" ? (
+                                  <>
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      disabled={model.isPending}
+                                      aria-label={`重启 ${shortServiceName(service.label)}`}
+                                      onClick={(event) => {
+                                        event.stopPropagation()
+                                        model.requestAction("restart", service)
+                                      }}
+                                    >
+                                      <RotateCw
+                                        aria-hidden="true"
+                                        className="size-3.5"
+                                      />
+                                      重启
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      disabled={model.isPending}
+                                      aria-label={`停止 ${shortServiceName(service.label)}`}
+                                      onClick={(event) => {
+                                        event.stopPropagation()
+                                        model.requestAction("stop", service)
+                                      }}
+                                    >
+                                      <Square
+                                        aria-hidden="true"
+                                        className="size-3.5"
+                                      />
+                                      停止
+                                    </Button>
+                                  </>
+                                ) : (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={model.isPending}
+                                    aria-label={`启动 ${shortServiceName(service.label)}`}
+                                    onClick={(event) => {
+                                      event.stopPropagation()
+                                      model.requestAction(
+                                        service.loaded ? "start" : "load",
+                                        service
+                                      )
+                                    }}
+                                  >
+                                    <Play
+                                      aria-hidden="true"
+                                      className="size-3.5"
+                                    />
+                                    启动
+                                  </Button>
+                                )}
                                 <Button
                                   size="sm"
                                   variant="ghost"
+                                  className="text-destructive hover:text-destructive"
                                   disabled={model.isPending}
-                                  aria-label={`停止 ${shortServiceName(service.label)}`}
+                                  aria-label={`卸载 ${fileName}`}
                                   onClick={(event) => {
                                     event.stopPropagation()
-                                    model.requestAction("stop", service)
+                                    model.requestAction("unload", service)
                                   }}
                                 >
-                                  <Square
+                                  <Trash2
                                     aria-hidden="true"
                                     className="size-3.5"
                                   />
-                                  停止
+                                  卸载
                                 </Button>
                               </>
-                            ) : (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                disabled={model.isPending}
-                                aria-label={`启动 ${shortServiceName(service.label)}`}
-                                onClick={(event) => {
-                                  event.stopPropagation()
-                                  model.requestAction(
-                                    service.loaded ? "start" : "load",
-                                    service
-                                  )
-                                }}
-                              >
-                                <Play aria-hidden="true" className="size-3.5" />
-                                启动
-                              </Button>
                             )}
                           </div>
                         </TableCell>
@@ -557,10 +615,14 @@ export const SystemServicesPage = () => {
                 const policies = policyBadges(service)
                 const cmd = commandSummary(service)
                 const hasLogs = hasAnyLogFile(service)
+                const duplicateCount = model.duplicateCountOf(service)
+                const fileName = plistFileName(service.filePath)
+                const showFileName =
+                  duplicateCount > 1 || fileName !== `${service.label}.plist`
 
                 return (
                   <div
-                    key={`${service.domain}:${service.label}`}
+                    key={service.filePath}
                     className="space-y-2 rounded-lg border p-3"
                   >
                     <button
@@ -568,8 +630,11 @@ export const SystemServicesPage = () => {
                       className="block w-full space-y-1.5 text-left"
                       onClick={() =>
                         model.openInspector(
-                          service.label,
-                          service.domain,
+                          {
+                            filePath: service.filePath,
+                            label: service.label,
+                            domain: service.domain,
+                          },
                           "overview"
                         )
                       }
@@ -592,6 +657,12 @@ export const SystemServicesPage = () => {
                         {`${service.label}${uptime ? ` · ${uptime}` : ""}${service.pid !== null ? ` · PID ${service.pid}` : ""}`}
                       </p>
 
+                      {showFileName ? (
+                        <p className="truncate font-mono text-[11px] text-amber-700 dark:text-amber-400">
+                          {`文件：${fileName}`}
+                        </p>
+                      ) : null}
+
                       <p className="truncate font-mono text-xs text-muted-foreground">
                         {cmd}
                       </p>
@@ -600,6 +671,14 @@ export const SystemServicesPage = () => {
                         {isPersonalService(service) ? (
                           <Badge variant="secondary" className="text-[10px]">
                             自建
+                          </Badge>
+                        ) : null}
+                        {duplicateCount > 1 ? (
+                          <Badge
+                            variant="outline"
+                            className="border-amber-500/40 bg-amber-500/10 text-[10px] text-amber-700 dark:text-amber-400"
+                          >
+                            Label 重复
                           </Badge>
                         ) : null}
                         {service.requiresRoot ? (
@@ -668,14 +747,30 @@ export const SystemServicesPage = () => {
                           启动
                         </Button>
                       ) : null}
+                      {!service.requiresRoot ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-destructive hover:text-destructive"
+                          disabled={model.isPending}
+                          aria-label={`卸载 ${fileName}`}
+                          onClick={() => model.requestAction("unload", service)}
+                        >
+                          <Trash2 aria-hidden="true" className="size-3.5" />
+                          卸载
+                        </Button>
+                      ) : null}
                       {hasLogs ? (
                         <Button
                           size="sm"
                           variant="ghost"
                           onClick={() =>
                             model.openInspector(
-                              service.label,
-                              service.domain,
+                              {
+                                filePath: service.filePath,
+                                label: service.label,
+                                domain: service.domain,
+                              },
                               "logs"
                             )
                           }
@@ -690,8 +785,11 @@ export const SystemServicesPage = () => {
                         className="ml-auto"
                         onClick={() =>
                           model.openInspector(
-                            service.label,
-                            service.domain,
+                            {
+                              filePath: service.filePath,
+                              label: service.label,
+                              domain: service.domain,
+                            },
                             "overview"
                           )
                         }
@@ -709,6 +807,11 @@ export const SystemServicesPage = () => {
 
       <ServiceDetailSheet
         service={model.inspectedService}
+        duplicateCount={
+          model.inspectedService
+            ? model.duplicateCountOf(model.inspectedService)
+            : 1
+        }
         tab={model.inspected?.tab ?? "overview"}
         onTabChange={model.setInspectorTab}
         onClose={model.closeInspector}
@@ -728,12 +831,26 @@ export const SystemServicesPage = () => {
           <AlertDialogHeader>
             <AlertDialogTitle>
               {pendingCopy && model.pending
-                ? `${pendingCopy.title}「${shortServiceName(model.pending.label)}」？`
+                ? model.pending.action === "unload" &&
+                  model.pendingIsDuplicateLabel
+                  ? `移除重复 plist「${plistFileName(model.pending.filePath)}」？`
+                  : `${pendingCopy.title}「${shortServiceName(model.pending.label)}」？`
                 : ""}
             </AlertDialogTitle>
-            <AlertDialogDescription>
-              {pendingCopy?.description ?? ""}
-              {model.pending ? `（${model.pending.label}）` : ""}
+            <AlertDialogDescription className="space-y-1.5">
+              <span className="block">
+                {model.pending?.action === "unload" &&
+                model.pendingIsDuplicateLabel
+                  ? `同目录下还有其他共享 Label（${model.pending.label}）的 plist。本次仅将该重复文件移入系统废纸篓，不会停止正在运行的同 Label 服务。`
+                  : (pendingCopy?.description ?? "")}
+              </span>
+              {model.pending ? (
+                <span className="block font-mono text-xs break-all">
+                  {model.pending.action === "unload"
+                    ? model.pending.filePath
+                    : `${model.pending.label} (${plistFileName(model.pending.filePath)})`}
+                </span>
+              ) : null}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -744,7 +861,10 @@ export const SystemServicesPage = () => {
               busyLabel="执行中…"
               onClick={() => void confirm.submit(model.confirmPending)}
             >
-              {pendingCopy?.confirmLabel ?? "确认"}
+              {model.pending?.action === "unload" &&
+              model.pendingIsDuplicateLabel
+                ? "确认移入废纸篓"
+                : (pendingCopy?.confirmLabel ?? "确认")}
             </ActionButton>
           </AlertDialogFooter>
         </AlertDialogContent>

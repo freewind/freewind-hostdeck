@@ -3,6 +3,7 @@ import os from "node:os"
 import path from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 import {
+  isValidPlistFileName,
   parseListeningPortsByPid,
   parsePsEtimeSeconds,
   readFileTailLines,
@@ -55,5 +56,17 @@ describe("system-services runtime parsers & log tail", () => {
     const byteClipped = await readFileTailLines(logFile, 100, 32)
     expect(byteClipped.truncated).toBe(true)
     expect(byteClipped.content.endsWith("line-50")).toBe(true)
+  })
+
+  it("严格校验 plist 文件名，拒绝路径穿越与非 plist 文件", () => {
+    expect(isValidPlistFileName("com.freewind.pi-harness.dev.plist")).toBe(true)
+    expect(isValidPlistFileName("com.freewind.pi-harness.dev copy.plist")).toBe(
+      true
+    )
+    expect(isValidPlistFileName("../evil.plist")).toBe(false)
+    expect(isValidPlistFileName("/etc/passwd.plist")).toBe(false)
+    expect(isValidPlistFileName(".hidden.plist")).toBe(false)
+    expect(isValidPlistFileName("not-a-plist.txt")).toBe(false)
+    expect(isValidPlistFileName(".plist")).toBe(false)
   })
 })

@@ -7,6 +7,7 @@ export type ServiceSortBy = "smart" | "name" | "state"
 export type InspectorTab = "overview" | "logs" | "plist"
 
 export type InspectedServiceTarget = {
+  filePath: string
   label: string
   domain: ServiceDomain
   tab: InspectorTab
@@ -20,8 +21,7 @@ type SystemServicesLocalState = {
   sortBy: ServiceSortBy
 
   openInspector: (
-    label: string,
-    domain: ServiceDomain,
+    target: { filePath: string; label: string; domain: ServiceDomain },
     tab?: InspectorTab
   ) => void
   setInspectorTab: (tab: InspectorTab) => void
@@ -40,8 +40,15 @@ export const useSystemServicesLocalStore = create<SystemServicesLocalState>(
     scopeFilter: "all",
     sortBy: "smart",
 
-    openInspector: (label, domain, tab = "overview") =>
-      set({ inspected: { label, domain, tab } }),
+    openInspector: (target, tab = "overview") =>
+      set({
+        inspected: {
+          filePath: target.filePath,
+          label: target.label,
+          domain: target.domain,
+          tab,
+        },
+      }),
     setInspectorTab: (tab) =>
       set((state) =>
         state.inspected ? { inspected: { ...state.inspected, tab } } : state

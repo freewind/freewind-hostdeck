@@ -38,7 +38,19 @@ export class RootRequiredError extends PublicOperationError {
 export type ServiceTarget = {
   label: string
   domain: ServiceDomain
+  fileName?: string
 }
+
+/** 校验客户端传入的 plist 文件名仅为单个 .plist 文件名，阻止路径穿越。 */
+export const isValidPlistFileName = (fileName: string): boolean =>
+  fileName.length >= 6 &&
+  fileName.length <= 255 &&
+  fileName.endsWith(".plist") &&
+  !fileName.startsWith(".") &&
+  !fileName.includes("/") &&
+  !fileName.includes("\\") &&
+  !fileName.includes("\0") &&
+  path.basename(fileName) === fileName
 
 const LOG_TAIL_MAX_BYTES = 256 * 1024
 
@@ -224,14 +236,52 @@ export const listSystemServices = async (): Promise<ServicesResponse> => {
   return { services, skipped }
 }
 
-/** 根据 label + domain 查证服务真实 plist 路径（允许 plist 文件名与 label 不同的场景）。 */
-const findServicePlist = async (
+/**
+ * 根据 domain + label（可选指定具体 plist 文件名）查证真实 plist 路径：
+ * - 指定 fileName 时，校验单文件名、归属目录与文件内容中的 Label 一致；
+ * - 未指定时优先 <label>.plist，再回退扫描目录匹配内部 Label。
+ */
+const resolveServicePlist = async (
   target: ServiceTarget
-): Promise<{ filePath: string; requiresRoot: boolean }> => {
+): Promise<{ directory: string; filePath: string; requiresRoot: boolean }> => {
   const entry = directoryOf(target.domain)
+  if (target.fileName !== undefined) {
+    if (!isValidPlistFileName(target.fileName)) {
+      throw new PublicOperationError(
+        400,
+        `plist 文件名非法：${target.fileName}`
+      )
+    }
+    const candidate = path.join(entry.directory, target.fileName)
+    if (path.dirname(candidate) !== entry.directory || !existsSync(candidate)) {
+      throw new PublicOperationError(
+        404,
+        `在 ${entry.directory} 中找不到 plist 文件：${target.fileName}`
+      )
+    }
+    const json = await readPlistJson(candidate)
+    const fields = toPlistFields(json)
+    const actualLabel = fields.label ?? target.fileName.replace(/\.plist$/, "")
+    if (actualLabel !== target.label) {
+      throw new PublicOperationError(
+        409,
+        `文件 ${target.fileName} 中的 Label（${actualLabel}）与目标 ${target.label} 不一致`
+      )
+    }
+    return {
+      directory: entry.directory,
+      filePath: candidate,
+      requiresRoot: entry.requiresRoot,
+    }
+  }
+
   const direct = path.join(entry.directory, `${target.label}.plist`)
   if (existsSync(direct)) {
-    return { filePath: direct, requiresRoot: entry.requiresRoot }
+    return {
+      directory: entry.directory,
+      filePath: direct,
+      requiresRoot: entry.requiresRoot,
+    }
   }
   const files = await listPlistFiles(entry.directory)
   for (const name of files) {
@@ -240,7 +290,11 @@ const findServicePlist = async (
       const json = await readPlistJson(candidate)
       const fields = toPlistFields(json)
       if (fields.label === target.label) {
-        return { filePath: candidate, requiresRoot: entry.requiresRoot }
+        return {
+          directory: entry.directory,
+          filePath: candidate,
+          requiresRoot: entry.requiresRoot,
+        }
       }
     } catch {
       // 跳过无法解析的 plist
@@ -252,20 +306,45 @@ const findServicePlist = async (
   )
 }
 
-/** 定位服务的 plist，并挡住需要 root 的写操作。 */
-const locateWritable = (
-  target: ServiceTarget
-): { directory: string; file: string } => {
+/** 挡住需要 root 的写操作。 */
+const assertWritableDomain = (target: ServiceTarget): void => {
   const entry = directoryOf(target.domain)
   if (entry.requiresRoot) {
     throw new RootRequiredError(
       `${target.label} 位于 ${entry.directory}，需要 root 权限；这里只提供查看与复制。`
     )
   }
-  return {
-    directory: entry.directory,
-    file: path.join(entry.directory, `${target.label}.plist`),
+}
+
+/** 定位可写服务的真实 plist 路径，并挡住需要 root 的写操作。 */
+const resolveWritablePlist = async (
+  target: ServiceTarget
+): Promise<{ directory: string; filePath: string }> => {
+  assertWritableDomain(target)
+  const resolved = await resolveServicePlist(target)
+  return { directory: resolved.directory, filePath: resolved.filePath }
+}
+
+/** 检查同目录下是否还存在其他共用同一 Label 的 plist 文件。 */
+const hasSiblingPlistWithSameLabel = async (
+  directory: string,
+  label: string,
+  excludeFilePath: string
+): Promise<boolean> => {
+  const files = await listPlistFiles(directory)
+  for (const name of files) {
+    const candidate = path.join(directory, name)
+    if (candidate === excludeFilePath) continue
+    try {
+      const json = await readPlistJson(candidate)
+      const fields = toPlistFields(json)
+      const candidateLabel = fields.label ?? name.replace(/\.plist$/, "")
+      if (candidateLabel === label) return true
+    } catch {
+      // 跳过无法解析的 plist
+    }
   }
+  return false
 }
 
 /** 读取文件末尾最多 maxBytes 字节，并截取最后 maxLines 行。 */
@@ -318,12 +397,14 @@ export const readFileTailLines = async (
 export const readServiceLogs = async (options: {
   label: string
   domain: ServiceDomain
+  fileName?: string
   stream: ServiceLogStream
   lines: number
 }): Promise<ServiceLogsResponse> => {
-  const { filePath } = await findServicePlist({
+  const { filePath } = await resolveServicePlist({
     label: options.label,
     domain: options.domain,
+    fileName: options.fileName,
   })
   const fields = toPlistFields(await readPlistJson(filePath))
   const logPath =
@@ -375,20 +456,17 @@ export const readServiceLogs = async (options: {
 }
 
 export const startService = async (target: ServiceTarget): Promise<string> => {
-  const { file } = locateWritable(target)
+  const { filePath } = await resolveWritablePlist(target)
   const runtime = await readRuntime(target.domain, target.label)
   if (!runtime.loaded) {
-    if (!existsSync(file)) {
-      throw new Error(`找不到 plist 文件：${file}`)
-    }
-    await bootstrapPlist(target.domain, file)
+    await bootstrapPlist(target.domain, filePath)
   }
   await kickstart(target.domain, target.label)
   return `已启动 ${target.label}`
 }
 
 export const stopService = async (target: ServiceTarget): Promise<string> => {
-  locateWritable(target)
+  assertWritableDomain(target)
   await terminate(target.domain, target.label)
   return `已停止 ${target.label}（若 KeepAlive 为真，launchd 会再次拉起）`
 }
@@ -396,22 +474,19 @@ export const stopService = async (target: ServiceTarget): Promise<string> => {
 export const restartService = async (
   target: ServiceTarget
 ): Promise<string> => {
-  locateWritable(target)
+  assertWritableDomain(target)
   await kickstartRestart(target.domain, target.label)
   return `已重启 ${target.label}`
 }
 
 export const loadService = async (target: ServiceTarget): Promise<string> => {
-  const { file } = locateWritable(target)
-  if (!existsSync(file)) {
-    throw new Error(`找不到 plist 文件：${file}`)
-  }
+  const { filePath } = await resolveWritablePlist(target)
   try {
-    await bootoutPlist(target.domain, file)
+    await bootoutPlist(target.domain, filePath)
   } catch {
     // 未加载时 bootout 会失败，忽略。
   }
-  await bootstrapPlist(target.domain, file)
+  await bootstrapPlist(target.domain, filePath)
   await setEnabled(target.domain, target.label, true)
   await kickstart(target.domain, target.label)
   return `已加载并启动 ${target.label}`
@@ -420,23 +495,33 @@ export const loadService = async (target: ServiceTarget): Promise<string> => {
 export const uninstallService = async (
   target: ServiceTarget
 ): Promise<string> => {
-  const { file } = locateWritable(target)
-  if (!existsSync(file)) {
-    throw new Error(`plist 已不在原处：${file}`)
+  const { directory, filePath } = await resolveWritablePlist(target)
+  const baseName = path.basename(filePath)
+  // 若同目录还有其他 plist 共用同一 Label，仅将当前重复文件移入废纸篓，
+  // 避免 launchctl bootout 误杀同 Label 的正常服务。
+  const hasSibling = await hasSiblingPlistWithSameLabel(
+    directory,
+    target.label,
+    filePath
+  )
+  if (!hasSibling) {
+    try {
+      await bootoutPlist(target.domain, filePath)
+    } catch {
+      // 未加载时 bootout 会失败，不影响卸载。
+    }
   }
-  try {
-    await bootoutPlist(target.domain, file)
-  } catch {
-    // 未加载时 bootout 会失败，不影响卸载。
+  const message = await moveToTrash(filePath)
+  if (hasSibling) {
+    return `已移除重复 plist（${baseName}）：${message}（同 Label 仍有其他配置，未停止运行中的服务）`
   }
-  const message = await moveToTrash(file)
-  return `已卸载 ${target.label}：${message}`
+  return `已卸载 ${target.label}（${baseName}）：${message}`
 }
 
 export const setServiceEnabled = async (
   target: ServiceTarget & { disabled: boolean }
 ): Promise<string> => {
-  locateWritable(target)
+  assertWritableDomain(target)
   await setEnabled(target.domain, target.label, !target.disabled)
   return target.disabled
     ? `已禁用 ${target.label}，开机不再自动启动`
@@ -445,6 +530,6 @@ export const setServiceEnabled = async (
 
 /** 在 Finder 中显示 plist 属于只读定位，系统目录服务也允许查看。 */
 export const revealService = async (target: ServiceTarget): Promise<string> => {
-  const { filePath } = await findServicePlist(target)
+  const { filePath } = await resolveServicePlist(target)
   return revealInFinder(filePath)
 }

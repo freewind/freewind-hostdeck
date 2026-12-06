@@ -47,6 +47,21 @@ export const ServicesResponseSchema = z.object({
   skipped: z.array(z.object({ path: z.string(), reason: z.string() })),
 })
 
+/** 同域内可存在多个共用同一 Label 的 plist，通过单个文件名精准定位具体文件（拒绝路径片段）。 */
+export const ServicePlistFileNameSchema = z
+  .string()
+  .min(6)
+  .max(255)
+  .refine(
+    (value) =>
+      value.endsWith(".plist") &&
+      !value.startsWith(".") &&
+      !value.includes("/") &&
+      !value.includes("\\") &&
+      !value.includes("\0"),
+    "plist 文件名非法"
+  )
+
 export const ServiceTargetQuerySchema = z.object({
   label: z
     .string()
@@ -54,6 +69,7 @@ export const ServiceTargetQuerySchema = z.object({
     .max(255)
     .regex(/^[A-Za-z0-9._-]+$/, "服务标识包含非法字符"),
   domain: ServiceDomainSchema,
+  fileName: ServicePlistFileNameSchema.optional(),
 })
 
 export const ServiceTargetBodySchema = z.object({
@@ -63,6 +79,7 @@ export const ServiceTargetBodySchema = z.object({
     .max(255)
     .regex(/^[A-Za-z0-9._-]+$/, "服务标识包含非法字符"),
   domain: ServiceDomainSchema,
+  fileName: ServicePlistFileNameSchema.optional(),
 })
 
 export const ServiceEnabledBodySchema = ServiceTargetBodySchema.extend({

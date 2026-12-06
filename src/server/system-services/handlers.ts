@@ -41,7 +41,7 @@ const submitServiceAction = async (
   runtime: TaskRuntime,
   options: {
     action: ServiceActionName
-    target: { label: string; domain: ServiceDomain }
+    target: { label: string; domain: ServiceDomain; fileName?: string }
     requestId: string
   }
 ) => {
@@ -124,7 +124,11 @@ export const createSystemServicesRouter = (runtime: TaskRuntime) =>
     setSystemServiceEnabled: async ({ headers, body }) =>
       submitServiceAction(runtime, {
         action: body.disabled ? "disable" : "enable",
-        target: { label: body.label, domain: body.domain },
+        target: {
+          label: body.label,
+          domain: body.domain,
+          fileName: body.fileName,
+        },
         requestId: headers[TASK_REQUEST_ID_HEADER],
       }),
 

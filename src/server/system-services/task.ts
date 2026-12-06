@@ -40,6 +40,7 @@ export const ServiceActionPayloadSchema = z.object({
   ]),
   label: z.string().min(1),
   domain: z.enum(["user", "global", "system"]),
+  fileName: z.string().min(6).max(255).optional(),
 })
 
 /** 同域同 label 的服务同一时刻只做一个动作。 */
@@ -50,8 +51,13 @@ const runAction = async (payload: {
   action: ServiceActionName
   label: string
   domain: "user" | "global" | "system"
+  fileName?: string
 }): Promise<string> => {
-  const target = { label: payload.label, domain: payload.domain }
+  const target = {
+    label: payload.label,
+    domain: payload.domain,
+    fileName: payload.fileName,
+  }
   switch (payload.action) {
     case "start":
       return startService(target)
@@ -85,17 +91,18 @@ export const runServiceActionTask = async (options: {
 }): Promise<{ result: ActionResponse; message: string }> => {
   const parsed = ServiceActionPayloadSchema.safeParse(options.payload)
   if (!parsed.success) throw new Error("系统服务动作载荷非法")
-  const { action, label, domain } = parsed.data
+  const { action, label, domain, fileName } = parsed.data
+  const displayTarget = fileName ?? label
   options.report({
     done: 0,
     total: 1,
     bytesDone: null,
     bytesTotal: null,
-    stage: `${label}：${action}`,
-    currentTarget: label,
+    stage: `${displayTarget}：${action}`,
+    currentTarget: displayTarget,
   })
   // 命令成功只代表命令执行完了；是否真的运行/停止了，由列表重新读取来确认。
-  const message = await runAction({ action, label, domain })
+  const message = await runAction({ action, label, domain, fileName })
   options.report({
     done: 1,
     total: 1,
