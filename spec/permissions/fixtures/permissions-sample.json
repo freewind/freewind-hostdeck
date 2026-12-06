@@ -1,0 +1,51 @@
+{
+  "collectedApps": [
+    {
+      "path": "/Applications/DemoTool.app",
+      "name": "DemoTool",
+      "bundleId": "com.example.demotool",
+      "declared": ["microphone", "camera", "location"]
+    },
+    {
+      "path": "/Applications/QuietApp.app",
+      "name": "QuietApp",
+      "bundleId": "com.example.quietapp",
+      "declared": []
+    }
+  ],
+  "tccRows": [
+    {
+      "service": "kTCCServiceMicrophone",
+      "client": "com.example.demotool",
+      "authValue": 2,
+      "clientType": 0,
+      "outdated": true
+    },
+    {
+      "service": "kTCCServiceSystemPolicyAllFiles",
+      "client": "/Applications/DemoTool.app/Contents/MacOS/helper",
+      "authValue": 0,
+      "clientType": 1,
+      "outdated": true
+    },
+    {
+      "service": "kTCCServiceAccessibility",
+      "client": "/opt/homebrew/bin/node",
+      "authValue": 2,
+      "clientType": 1,
+      "outdated": false
+    },
+    {
+      "service": "kTCCServiceLiverpool",
+      "client": "com.apple.noise",
+      "authValue": 2,
+      "clientType": 0,
+      "outdated": false
+    }
+  ],
+  "commandsByPath": {
+    "/Applications/DemoTool.app": [
+      "/Applications/DemoTool.app/Contents/MacOS/DemoTool --daemon"
+    ]
+  }
+}

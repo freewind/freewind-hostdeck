@@ -28,6 +28,7 @@ import {
   Router,
   Server,
   Settings,
+  ShieldCheck,
   TrendingUp,
   Wifi,
 } from "lucide-react"
@@ -51,6 +52,7 @@ export type FeatureKey =
   | "mcp-servers"
   | "ai-topics"
   | "ai-call"
+  | "permissions"
   | "hosts"
 
 type FeatureItem = {
@@ -77,6 +79,7 @@ const FEATURES: FeatureItem[] = [
   { key: "frp", label: "FRP 内网穿透", icon: Globe },
   { key: "caddy", label: "Caddy 网关", icon: Router },
   { key: "system-services", label: "系统服务", icon: Activity },
+  { key: "permissions", label: "权限矩阵", icon: ShieldCheck },
   { key: "flclash", label: "FlClash", icon: Wifi },
   { key: "hosts", label: "主机设置", icon: Server },
 ]

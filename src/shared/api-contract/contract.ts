@@ -18,6 +18,7 @@ import { hardwareRoutes } from "./routes/hardware"
 import { healthRoutes } from "./routes/health"
 import { hostsRoutes } from "./routes/hosts"
 import { mcpServersRoutes } from "./routes/mcp-servers"
+import { permissionsRoutes } from "./routes/permissions"
 import { piRoutes } from "./routes/pi"
 import { portsRoutes } from "./routes/ports"
 import { processesRoutes } from "./routes/processes"
@@ -52,6 +53,7 @@ export const contract = c.router(
     ...databaseBackupRoutes,
     ...collaborationRoutes,
     ...mcpServersRoutes,
+    ...permissionsRoutes,
   },
   { pathPrefix: API_BASE }
 )

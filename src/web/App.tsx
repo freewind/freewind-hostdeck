@@ -36,6 +36,7 @@ import {
 } from "@web/features/hosts/host-query-client"
 import { useHostsQuery } from "@web/features/hosts/queries"
 import { McpServersPage } from "@web/features/mcp-servers/McpServersPage"
+import { PermissionsPage } from "@web/features/permissions/PermissionsPage"
 import { PiPage } from "@web/features/pi/PiPage"
 import { PortsPage } from "@web/features/ports/PortsPage"
 import { ProcessesPage } from "@web/features/processes/ProcessesPage"
@@ -75,6 +76,7 @@ const FEATURE_KEYS: readonly FeatureKey[] = [
   "mcp-servers",
   "ai-topics",
   "ai-call",
+  "permissions",
   "hosts",
 ]
 
@@ -96,6 +98,7 @@ const FEATURE_LABELS: Record<FeatureKey, string> = {
   "mcp-servers": "MCP Servers",
   "ai-topics": "AI 话题",
   "ai-call": "AI 通话",
+  permissions: "权限矩阵",
   hosts: "主机设置",
 }
 
@@ -314,6 +317,7 @@ const AuthenticatedApp = () => {
                   {feature === "mcp-servers" ? <McpServersPage /> : null}
                   {feature === "ai-topics" ? <AiTopicsPage /> : null}
                   {feature === "ai-call" ? <AiCallPage /> : null}
+                  {feature === "permissions" ? <PermissionsPage /> : null}
                 </div>
               </HostFeatureErrorBoundary>
             </QueryClientProvider>

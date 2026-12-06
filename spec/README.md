@@ -9,9 +9,9 @@
 - [_shared/trace-runner.ts](_shared/trace-runner.ts)：语言无关 JSON Trace 加载与校验运行器。
 - [_shared/invariants.ts](_shared/invariants.ts)：确定性伪随机数生成器（`createSeededRng`），用于随机事件流不变量测试。
 
-## 页面与模块规范清单（共 21 个）
+## 页面与模块规范清单（共 22 个）
 
-### 主路由页面（18 个，对应 `App.tsx` 的 `FEATURE_KEYS`）
+### 主路由页面（19 个，对应 `App.tsx` 的 `FEATURE_KEYS`）
 
 | 页面 | 路由键值 | 规范入口 | 核心覆盖点 |
 | :--- | :--- | :--- | :--- |
@@ -32,6 +32,7 @@
 | FRP 内网穿透 | `frp` | [frp/spec.md](frp/spec.md) | TOML 配置与代理 CRUD、未保存丢弃确认、端口探活、服务启停与应用边界 |
 | Caddy 网关 | `caddy` | [caddy/spec.md](caddy/spec.md) | Caddyfile 规则编辑、保存前阻塞闸门、离线禁写、应用/回滚任务与未知态核实 |
 | 系统服务 | `system-services` | [system-services/spec.md](system-services/spec.md) | 全宽工作台与右侧排障抽屉、只读 root 服务守卫、重复 Label 精准卸载、plist 日志读取 |
+| 权限矩阵 | `permissions` | [permissions/spec.md](permissions/spec.md) | 22 项 macOS 权限三层扫描（Info.plist/TCC.db/csreq）、`tccutil` 复位与系统设置悬浮拖拽助手 |
 | FlClash | `flclash` | [flclash/spec.md](flclash/spec.md) | 外部控制器发现、模式/节点热操作、单条/全部断连确认、可复用规则集导入导出 |
 
 ### 全局壳与基础设施模块（3 个）

@@ -1,0 +1,108 @@
+{
+  "name": "权限矩阵加载、TCC 未授权提示、过滤、单格清除乐观更新与重新扫描",
+  "steps": [
+    {
+      "desc": "首次扫描返回 tccAccess=denied，页面仍可展示声明层并显示完全磁盘访问授权提示",
+      "events": [
+        {
+          "type": "LOAD_OK",
+          "response": {
+            "tccAccess": "denied",
+            "tccRecordCount": 0,
+            "outdatedCount": 0,
+            "helperAvailable": true,
+            "scannedAt": 1700000000000,
+            "rows": [
+              {
+                "id": "com.example.demo",
+                "path": "/Applications/Demo.app",
+                "displayPath": "/Applications/Demo.app",
+                "name": "Demo",
+                "bundleId": "com.example.demo",
+                "declared": ["microphone"],
+                "states": {
+                  "fullDisk": "none",
+                  "accessibility": "allowed",
+                  "screenRecording": "none",
+                  "microphone": "declared",
+                  "camera": "none",
+                  "audioCapture": "none",
+                  "bluetooth": "none",
+                  "inputMonitoring": "none",
+                  "automation": "none",
+                  "desktopFolder": "none",
+                  "documentsFolder": "none",
+                  "downloadsFolder": "none",
+                  "removableVolumes": "none",
+                  "networkVolumes": "none",
+                  "photos": "none",
+                  "calendar": "none",
+                  "reminders": "none",
+                  "contacts": "none",
+                  "location": "none",
+                  "speechRecognition": "none",
+                  "devTools": "none",
+                  "appManagement": "none"
+                },
+                "outdated": ["accessibility"],
+                "isExternal": false,
+                "command": null,
+                "commandLine": "/Applications/Demo.app"
+              }
+            ]
+          }
+        }
+      ],
+      "expect": {
+        "state.phase": "ready",
+        "view.TccDeniedAlert.visible": true,
+        "view.PermissionsToolbar.totalApps": 1,
+        "view.PermissionsStatusBar.canBatchClearOutdated": true
+      }
+    },
+    {
+      "desc": "单格重置确认并成功后，格子标为待刷新确认（黄色乐观覆盖）",
+      "events": [
+        {
+          "type": "OPEN_RESET_SINGLE",
+          "rowId": "com.example.demo",
+          "perm": "accessibility"
+        },
+        { "type": "CONFIRM_ACTION" },
+        {
+          "type": "RESET_SINGLE_OK",
+          "rowId": "com.example.demo",
+          "perm": "accessibility",
+          "message": "已清除 Demo 的辅助功能，刷新前以黄色标出"
+        }
+      ],
+      "expect": {
+        "view.ResetSingleConfirmDialog.open": false,
+        "view.PermissionsStatusBar.statusNote": "已清除 Demo 的辅助功能，刷新前以黄色标出",
+        "view.meta.pendingCellKeys": ["com.example.demo|accessibility"]
+      }
+    },
+    {
+      "desc": "重新扫描完成后清空待刷新覆盖标记并恢复正常状态",
+      "events": [
+        { "type": "LOAD_START" },
+        {
+          "type": "LOAD_OK",
+          "response": {
+            "tccAccess": "granted",
+            "tccRecordCount": 1,
+            "outdatedCount": 0,
+            "helperAvailable": true,
+            "scannedAt": 1700000005000,
+            "rows": []
+          }
+        }
+      ],
+      "expect": {
+        "view.TccDeniedAlert.visible": false,
+        "view.PermissionsToolbar.scanning": false,
+        "view.meta.pendingCellKeys": []
+      }
+    }
+  ]
+}

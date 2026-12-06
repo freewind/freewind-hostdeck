@@ -71,6 +71,12 @@ import {
   type McpServersService,
 } from "./mcp-servers/service"
 import { getMcpServerStore } from "./mcp-servers/store"
+import {
+  createPermissionsRouter,
+  type PermissionsService,
+  permissionsContract,
+  registerPermissionIconEndpoint,
+} from "./permissions/handlers"
 import { createPiRouter, piContract } from "./pi/handlers"
 import { portsContract, portsRouter } from "./ports/handlers"
 import { processesContract, processesRouter } from "./processes/handlers"
@@ -112,6 +118,8 @@ export const createApp = (injected?: {
   hosts?: HostStore
   mdns?: MdnsPortController
   hostProbe?: HostProbeFn
+  /** 仅测试使用：替换权限矩阵服务，避免在 CI/测试中扫描真实磁盘或调用 tccutil。 */
+  permissions?: PermissionsService
 }): express.Express => {
   const app = express()
   // 文件管理的删除接口用数组 query，ts-rest client 发的是 paths[0]=… ，
@@ -227,6 +235,13 @@ export const createApp = (injected?: {
     app,
     options
   )
+  createExpressEndpoints(
+    permissionsContract,
+    createPermissionsRouter(injected?.permissions),
+    app,
+    options
+  )
+  registerPermissionIconEndpoint(app, injected?.permissions)
   // 迁库与采样只在应用进程里做；后台执行器不会重复执行它们。
   if (injected?.initializeBusiness !== false) initializeTraffic()
   // 启动时保守核实备份目录：孤儿临时文件、未确认发布、被改坏的清单。

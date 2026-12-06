@@ -710,3 +710,47 @@ export type UpdateHostBody = z.infer<typeof UpdateHostBodySchema>
 export type TestHostBody = z.infer<typeof TestHostBodySchema>
 export type HostTestResult = z.infer<typeof HostTestResultSchema>
 export type HostIdentityResponse = z.infer<typeof HostIdentityResponseSchema>
+
+import type {
+  ClearOutdatedPermissionsBodySchema,
+  ClearOutdatedPermissionsResponseSchema,
+  ClearOutdatedTargetSchema,
+  OpenPanelHelperModeSchema,
+  OpenPermissionPanelBodySchema,
+  OpenPermissionPanelResponseSchema,
+  PermissionAppRowSchema,
+  PermissionAuthStateSchema,
+  PermissionMatrixResponseSchema,
+  ResetAllPermissionsBodySchema,
+  ResetPermissionBodySchema,
+  RevealPermissionTargetBodySchema,
+  TccAccessStatusSchema,
+} from "./schemas/permissions"
+
+export type PermissionAuthStateValue = z.infer<typeof PermissionAuthStateSchema>
+export type PermissionAppRow = z.infer<typeof PermissionAppRowSchema>
+export type TccAccessStatus = z.infer<typeof TccAccessStatusSchema>
+export type PermissionMatrixResponse = z.infer<
+  typeof PermissionMatrixResponseSchema
+>
+export type OpenPermissionPanelBody = z.input<
+  typeof OpenPermissionPanelBodySchema
+>
+export type OpenPanelHelperMode = z.infer<typeof OpenPanelHelperModeSchema>
+export type OpenPermissionPanelResponse = z.infer<
+  typeof OpenPermissionPanelResponseSchema
+>
+export type RevealPermissionTargetBody = z.infer<
+  typeof RevealPermissionTargetBodySchema
+>
+export type ResetPermissionBody = z.infer<typeof ResetPermissionBodySchema>
+export type ResetAllPermissionsBody = z.infer<
+  typeof ResetAllPermissionsBodySchema
+>
+export type ClearOutdatedTarget = z.infer<typeof ClearOutdatedTargetSchema>
+export type ClearOutdatedPermissionsBody = z.infer<
+  typeof ClearOutdatedPermissionsBodySchema
+>
+export type ClearOutdatedPermissionsResponse = z.infer<
+  typeof ClearOutdatedPermissionsResponseSchema
+>
