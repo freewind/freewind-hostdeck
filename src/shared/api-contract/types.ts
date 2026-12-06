@@ -754,3 +754,23 @@ export type ClearOutdatedPermissionsBody = z.infer<
 export type ClearOutdatedPermissionsResponse = z.infer<
   typeof ClearOutdatedPermissionsResponseSchema
 >
+
+import type {
+  AddMediaFolderBodySchema,
+  DeleteMediaItemsBodySchema,
+  DeleteMediaItemsResponseSchema,
+  MediaFolderSchema,
+  MediaItemSchema,
+  MediaLibraryResponseSchema,
+  MediaScanResponseSchema,
+} from "./schemas/media"
+
+export type MediaFolder = z.infer<typeof MediaFolderSchema>
+export type MediaItem = z.infer<typeof MediaItemSchema>
+export type MediaLibraryResponse = z.infer<typeof MediaLibraryResponseSchema>
+export type AddMediaFolderBody = z.infer<typeof AddMediaFolderBodySchema>
+export type MediaScanResponse = z.infer<typeof MediaScanResponseSchema>
+export type DeleteMediaItemsBody = z.infer<typeof DeleteMediaItemsBodySchema>
+export type DeleteMediaItemsResponse = z.infer<
+  typeof DeleteMediaItemsResponseSchema
+>

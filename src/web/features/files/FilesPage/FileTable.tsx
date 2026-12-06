@@ -50,6 +50,8 @@ import {
 } from "@web/components/ui/tooltip"
 import type { EntryAction } from "@web/features/files/actions"
 import { type FileSortKey, sortEntries } from "@web/features/files/domain"
+import { readDragPaths, writeDragPaths } from "@web/features/files/drag"
+import { resolveDropAction } from "@web/features/files/finderWorkspace"
 import type { FilesModel } from "@web/features/files/useFiles"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import { cn } from "@web/lib/utils"
@@ -59,13 +61,31 @@ import { SearchResults } from "./SearchResults"
 type FileTableProps = {
   model: FilesModel
   rowActions: EntryAction[]
+  showSearchResults?: boolean
+  draggingPaths?: readonly string[]
+  onDragStartPaths?: (paths: string[]) => void
+  onDragEndPaths?: () => void
+  onDropToPath?: (
+    destDir: string,
+    sourcePaths: string[],
+    altKeyCopy: boolean
+  ) => void
 }
 
 /** 右侧文件表：排序与勾选都在本组件内，不上升为跨组件状态。 */
-export const FileTable = ({ model, rowActions }: FileTableProps) => {
+export const FileTable = ({
+  model,
+  rowActions,
+  showSearchResults = true,
+  draggingPaths = [],
+  onDragStartPaths,
+  onDragEndPaths,
+  onDropToPath,
+}: FileTableProps) => {
   const isDesktop = useIsDesktop()
   const [sortKey, setSortKey] = useState<FileSortKey>("name")
   const [descending, setDescending] = useState(false)
+  const [paneDropOver, setPaneDropOver] = useState(false)
 
   const rows = useMemo(
     () => sortEntries(model.entries, sortKey, descending),
@@ -87,14 +107,38 @@ export const FileTable = ({ model, rowActions }: FileTableProps) => {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <section
+      aria-label="文件列表区域"
+      className={cn(
+        "flex h-full min-h-0 flex-col transition-colors",
+        paneDropOver && "bg-primary/5 ring-2 ring-inset ring-primary/40"
+      )}
+      onDragOver={(event) => {
+        if (!onDropToPath || !model.currentPath) return
+        event.preventDefault()
+        event.dataTransfer.dropEffect = event.altKey ? "copy" : "move"
+        if (!paneDropOver) setPaneDropOver(true)
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          setPaneDropOver(false)
+        }
+      }}
+      onDrop={(event) => {
+        setPaneDropOver(false)
+        if (!onDropToPath || !model.currentPath) return
+        event.preventDefault()
+        const paths = readDragPaths(event.dataTransfer, draggingPaths)
+        onDropToPath(model.currentPath, paths, event.altKey)
+      }}
+    >
       <div className="flex items-center gap-3 border-b px-3 py-2 text-xs text-muted-foreground">
         <span>{rows.length} 个条目</span>
         {selectedCount > 0 ? <span>已选 {selectedCount} 项</span> : null}
         {model.isFetching ? <span>读取中…</span> : null}
       </div>
 
-      <SearchResults model={model} />
+      {showSearchResults ? <SearchResults model={model} /> : null}
 
       {model.isLoading && rows.length === 0 ? (
         <div className="flex flex-col gap-1 p-3">
@@ -181,13 +225,17 @@ export const FileTable = ({ model, rowActions }: FileTableProps) => {
                   model={model}
                   entry={entry}
                   actions={rowActions}
+                  draggingPaths={draggingPaths}
+                  onDragStartPaths={onDragStartPaths}
+                  onDragEndPaths={onDragEndPaths}
+                  onDropToPath={onDropToPath}
                 />
               ))}
             </TableBody>
           </Table>
         </ScrollArea>
       )}
-    </div>
+    </section>
   )
 }
 
@@ -231,11 +279,28 @@ type FileRowProps = {
   model: FilesModel
   entry: FileEntry
   actions: EntryAction[]
+  draggingPaths: readonly string[]
+  onDragStartPaths?: (paths: string[]) => void
+  onDragEndPaths?: () => void
+  onDropToPath?: (
+    destDir: string,
+    sourcePaths: string[],
+    altKeyCopy: boolean
+  ) => void
 }
 
-const FileRow = ({ model, entry, actions }: FileRowProps) => {
+const FileRow = ({
+  model,
+  entry,
+  actions,
+  draggingPaths,
+  onDragStartPaths,
+  onDragEndPaths,
+  onDropToPath,
+}: FileRowProps) => {
   const isDesktop = useIsDesktop()
   const selected = model.isSelected(entry.path)
+  const [dropActive, setDropActive] = useState(false)
 
   return (
     <ContextMenu
@@ -249,8 +314,46 @@ const FileRow = ({ model, entry, actions }: FileRowProps) => {
       <ContextMenuTrigger
         render={
           <TableRow
+            draggable
             data-state={selected ? "selected" : undefined}
-            className="cursor-default"
+            className={cn(
+              "cursor-default",
+              dropActive && "bg-primary/15 ring-1 ring-inset ring-primary"
+            )}
+            onDragStart={(event) => {
+              const paths = selected ? [...model.selected] : [entry.path]
+              writeDragPaths(event.dataTransfer, paths)
+              onDragStartPaths?.(paths)
+            }}
+            onDragEnd={() => {
+              setDropActive(false)
+              onDragEndPaths?.()
+            }}
+            onDragOver={(event) => {
+              if (entry.kind !== "dir" || !onDropToPath) return
+              const sources = readDragPaths(event.dataTransfer, draggingPaths)
+              const check = resolveDropAction({
+                sourcePaths: sources,
+                destDir: entry.path,
+                altKeyCopy: event.altKey,
+              })
+              if (!check.allowed) return
+              event.preventDefault()
+              event.stopPropagation()
+              event.dataTransfer.dropEffect = event.altKey ? "copy" : "move"
+              if (!dropActive) setDropActive(true)
+            }}
+            onDragLeave={() => {
+              if (dropActive) setDropActive(false)
+            }}
+            onDrop={(event) => {
+              if (entry.kind !== "dir" || !onDropToPath) return
+              event.preventDefault()
+              event.stopPropagation()
+              setDropActive(false)
+              const sources = readDragPaths(event.dataTransfer, draggingPaths)
+              onDropToPath(entry.path, sources, event.altKey)
+            }}
             onClick={() => model.selectOnly(entry.path)}
             onDoubleClick={() => {
               if (entry.kind === "dir") {

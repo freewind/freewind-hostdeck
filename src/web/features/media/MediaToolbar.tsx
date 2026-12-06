@@ -1,0 +1,302 @@
+import type { MediaFolder, MediaItem } from "@shared/api-contract"
+import { mediaBatchDownloadUrl, mediaStreamUrl } from "@shared/client-api"
+import {
+  clampGridColumns,
+  MEDIA_EXTENSIONS,
+  MEDIA_GRID_LIMITS,
+  type MediaKind,
+} from "@shared/media"
+import { ActionButton } from "@web/components/ActionButton"
+import { Badge } from "@web/components/ui/badge"
+import { Button } from "@web/components/ui/button"
+import { Input } from "@web/components/ui/input"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@web/components/ui/select"
+import {
+  CheckSquare,
+  Download,
+  FolderCog,
+  Minus,
+  Plus,
+  RefreshCw,
+  Search,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react"
+import { useRef } from "react"
+
+type MediaToolbarProps = {
+  kind: MediaKind
+  folders: MediaFolder[]
+  folderId: string
+  onFolderIdChange: (next: string) => void
+  searchQuery: string
+  onSearchQueryChange: (next: string) => void
+  columns?: number
+  onColumnsChange?: (next: number) => void
+  scanning: boolean
+  onScan: () => void
+  onOpenFolders: () => void
+  uploading: boolean
+  onUploadFiles: (folderId: string, files: File[]) => void
+  selectedItems: MediaItem[]
+  totalCount: number
+  selectionMode: boolean
+  onToggleSelectionMode: () => void
+  onSelectAll: () => void
+  onClearSelection: () => void
+  onRequestDelete: () => void
+}
+
+const ALL_FOLDERS_VALUE = "__all__"
+
+export const MediaToolbar = ({
+  kind,
+  folders,
+  folderId,
+  onFolderIdChange,
+  searchQuery,
+  onSearchQueryChange,
+  columns,
+  onColumnsChange,
+  scanning,
+  onScan,
+  onOpenFolders,
+  uploading,
+  onUploadFiles,
+  selectedItems,
+  totalCount,
+  selectionMode,
+  onToggleSelectionMode,
+  onSelectAll,
+  onClearSelection,
+  onRequestDelete,
+}: MediaToolbarProps) => {
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const limits = MEDIA_GRID_LIMITS[kind]
+  const uploadTargetFolderId = folderId || folders[0]?.id || ""
+  const activeFolderLabel = folderId
+    ? (folders.find((f) => f.id === folderId)?.label ?? "指定目录")
+    : "全部目录"
+  const acceptExtensions = MEDIA_EXTENSIONS[kind]
+    .map((ext) => `.${ext}`)
+    .join(",")
+
+  const handleDownloadSelected = () => {
+    if (selectedItems.length === 0) return
+    const url =
+      selectedItems.length === 1
+        ? mediaStreamUrl(kind, selectedItems[0].id, true)
+        : mediaBatchDownloadUrl(
+            kind,
+            selectedItems.map((item) => item.id)
+          )
+    const link = document.createElement("a")
+    link.href = url
+    link.download =
+      selectedItems.length === 1 ? selectedItems[0].name : `${kind}-batch.zip`
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+  }
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative min-w-44 flex-1 sm:max-w-72">
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={searchQuery}
+            onChange={(e) => onSearchQueryChange(e.target.value)}
+            placeholder="搜索文件名或路径…"
+            aria-label="搜索媒体文件"
+            className="pl-8 pr-7"
+          />
+          {searchQuery ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label="清空搜索"
+              className="absolute top-1/2 right-1.5 -translate-y-1/2"
+              onClick={() => onSearchQueryChange("")}
+            >
+              <X className="size-3.5" />
+            </Button>
+          ) : null}
+        </div>
+
+        <Select
+          value={folderId || ALL_FOLDERS_VALUE}
+          onValueChange={(value) => {
+            if (value === null) return
+            onFolderIdChange(value === ALL_FOLDERS_VALUE ? "" : value)
+          }}
+        >
+          <SelectTrigger className="w-40" aria-label="按目录筛选">
+            <SelectValue>{activeFolderLabel}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL_FOLDERS_VALUE}>全部目录</SelectItem>
+            {folders.map((folder) => (
+              <SelectItem key={folder.id} value={folder.id}>
+                {folder.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        {typeof columns === "number" && onColumnsChange ? (
+          <div className="flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs">
+            <span className="hidden text-muted-foreground sm:inline">每行</span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label="减少每行数量"
+              disabled={columns <= limits.minCols}
+              onClick={() =>
+                onColumnsChange(clampGridColumns(kind, columns - 1))
+              }
+            >
+              <Minus className="size-3" />
+            </Button>
+            <span className="w-5 text-center font-mono tabular-nums">
+              {columns}
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label="增加每行数量"
+              disabled={columns >= limits.maxCols}
+              onClick={() =>
+                onColumnsChange(clampGridColumns(kind, columns + 1))
+              }
+            >
+              <Plus className="size-3" />
+            </Button>
+          </div>
+        ) : null}
+
+        <div className="ml-auto flex flex-wrap items-center gap-1.5">
+          <Button
+            type="button"
+            variant={selectionMode ? "secondary" : "outline"}
+            size="sm"
+            onClick={onToggleSelectionMode}
+          >
+            <CheckSquare className="size-3.5" />
+            {selectionMode ? "完成多选" : "多选"}
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onOpenFolders}
+          >
+            <FolderCog className="size-3.5" />
+            目录 ({folders.length})
+          </Button>
+
+          <ActionButton
+            type="button"
+            variant="outline"
+            size="sm"
+            busy={scanning}
+            busyLabel="扫描中…"
+            disabled={folders.length === 0}
+            onClick={onScan}
+          >
+            <RefreshCw className="size-3.5" />
+            扫描
+          </ActionButton>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            accept={acceptExtensions}
+            className="hidden"
+            onChange={(e) => {
+              const files = Array.from(e.target.files ?? [])
+              e.target.value = ""
+              if (files.length > 0 && uploadTargetFolderId) {
+                onUploadFiles(uploadTargetFolderId, files)
+              }
+            }}
+          />
+          <ActionButton
+            type="button"
+            size="sm"
+            busy={uploading}
+            busyLabel="上传中…"
+            disabled={!uploadTargetFolderId}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <Upload className="size-3.5" />
+            上传
+          </ActionButton>
+        </div>
+      </div>
+
+      {selectedItems.length > 0 || selectionMode ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/40 px-3 py-1.5 text-xs">
+          <div className="flex items-center gap-2">
+            <Badge variant="secondary">已选 {selectedItems.length} 项</Badge>
+            <span className="hidden text-muted-foreground sm:inline">
+              支持 Shift 连选，桌面端可 Ctrl/Cmd 复选
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={totalCount === 0}
+              onClick={onSelectAll}
+            >
+              全选 ({totalCount})
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={selectedItems.length === 0}
+              onClick={onClearSelection}
+            >
+              取消选择
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={selectedItems.length === 0}
+              onClick={handleDownloadSelected}
+            >
+              <Download className="size-3.5" />
+              下载{selectedItems.length > 1 ? " (ZIP)" : ""}
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              disabled={selectedItems.length === 0}
+              onClick={onRequestDelete}
+            >
+              <Trash2 className="size-3.5" />
+              删除
+            </Button>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  )
+}

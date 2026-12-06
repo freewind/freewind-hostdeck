@@ -94,6 +94,16 @@ export const ApiPath = {
   permissionsClearOutdated: `${API_BASE}/permissions/clear-outdated`,
   /** 应用图标读取例外（返回 image/png，供 <img> 直接展示）。 */
   permissionsIcon: `${API_BASE}/permissions/icon`,
+  /** 媒体库（图片相册 / 视频库 / 音乐播放器）：目录配置、扫描、缩略图、Range 流与批量下载。 */
+  mediaLibrary: `${API_BASE}/media/:kind`,
+  mediaFolders: `${API_BASE}/media/:kind/folders`,
+  mediaFolder: `${API_BASE}/media/:kind/folders/:folderId`,
+  mediaScan: `${API_BASE}/media/:kind/scan`,
+  mediaDeleteItems: `${API_BASE}/media/:kind/items/delete`,
+  mediaThumb: `${API_BASE}/media/:kind/thumb/:itemId`,
+  mediaStream: `${API_BASE}/media/:kind/stream/:itemId`,
+  mediaDownload: `${API_BASE}/media/:kind/download`,
+  mediaUpload: `${API_BASE}/media/:kind/upload`,
   frpConfig: `${API_BASE}/frp/config`,
   frpProbe: `${API_BASE}/frp/probe`,
   caddyStatus: `${API_BASE}/caddy/status`,

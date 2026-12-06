@@ -1,0 +1,70 @@
+import { MEDIA_KINDS } from "@shared/media"
+import { z } from "zod"
+
+export const MediaKindSchema = z.enum(MEDIA_KINDS)
+
+export const MediaKindPathParamsSchema = z.object({
+  kind: MediaKindSchema,
+})
+
+export const MediaFolderPathParamsSchema = z.object({
+  kind: MediaKindSchema,
+  folderId: z.string().trim().min(1),
+})
+
+export const MediaFolderSchema = z.object({
+  id: z.string(),
+  kind: MediaKindSchema,
+  path: z.string(),
+  label: z.string(),
+  createdAt: z.number(),
+})
+
+export const MediaItemSchema = z.object({
+  id: z.string(),
+  kind: MediaKindSchema,
+  folderId: z.string(),
+  path: z.string(),
+  name: z.string(),
+  ext: z.string(),
+  size: z.number(),
+  mtimeMs: z.number(),
+  width: z.number().nullable(),
+  height: z.number().nullable(),
+  durationSec: z.number().nullable(),
+})
+
+export const MediaLibraryResponseSchema = z.object({
+  kind: MediaKindSchema,
+  folders: z.array(MediaFolderSchema),
+  items: z.array(MediaItemSchema),
+  lastScannedAt: z.number().nullable(),
+})
+
+export const AddMediaFolderBodySchema = z.object({
+  path: z.string().trim().min(1, "请输入目录路径"),
+  label: z.string().trim().max(64).optional(),
+})
+
+export const MediaScanResponseSchema = z.object({
+  kind: MediaKindSchema,
+  scannedCount: z.number().int(),
+  folderCount: z.number().int(),
+  scannedAt: z.number(),
+  items: z.array(MediaItemSchema),
+})
+
+export const DeleteMediaItemsBodySchema = z.object({
+  ids: z.array(z.string().trim().min(1)).min(1).max(200),
+})
+
+export const DeleteMediaItemsResponseSchema = z.object({
+  deletedIds: z.array(z.string()),
+  failed: z.array(
+    z.object({
+      id: z.string(),
+      reason: z.string(),
+    })
+  ),
+  message: z.string(),
+})

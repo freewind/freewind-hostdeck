@@ -71,6 +71,9 @@ import {
   type McpServersService,
 } from "./mcp-servers/service"
 import { getMcpServerStore } from "./mcp-servers/store"
+import { createMediaRouter, mediaContract } from "./media/handlers"
+import { getMediaStore, type MediaStore } from "./media/store"
+import { registerMediaTransferEndpoints } from "./media/transfer"
 import {
   createPermissionsRouter,
   type PermissionsService,
@@ -120,6 +123,8 @@ export const createApp = (injected?: {
   hostProbe?: HostProbeFn
   /** 仅测试使用：替换权限矩阵服务，避免在 CI/测试中扫描真实磁盘或调用 tccutil。 */
   permissions?: PermissionsService
+  /** 仅测试使用：替换媒体库存储。 */
+  media?: MediaStore
 }): express.Express => {
   const app = express()
   // 文件管理的删除接口用数组 query，ts-rest client 发的是 paths[0]=… ，
@@ -242,6 +247,14 @@ export const createApp = (injected?: {
     options
   )
   registerPermissionIconEndpoint(app, injected?.permissions)
+  const mediaStore = injected?.media ?? getMediaStore()
+  createExpressEndpoints(
+    mediaContract,
+    createMediaRouter(mediaStore),
+    app,
+    options
+  )
+  registerMediaTransferEndpoints(app, mediaStore)
   // 迁库与采样只在应用进程里做；后台执行器不会重复执行它们。
   if (injected?.initializeBusiness !== false) initializeTraffic()
   // 启动时保守核实备份目录：孤儿临时文件、未确认发布、被改坏的清单。

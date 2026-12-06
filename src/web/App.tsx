@@ -6,7 +6,11 @@ import {
 } from "@shared/hosts"
 import { QueryClientProvider, useQueryClient } from "@tanstack/react-query"
 import { createRootRoute, useNavigate, useRouter } from "@tanstack/react-router"
-import { AppSidebar, type FeatureKey } from "@web/components/app-sidebar"
+import {
+  AppSidebar,
+  type FeatureKey,
+  readStoredSidebarWidth,
+} from "@web/components/app-sidebar"
 import { Button } from "@web/components/ui/button"
 import {
   SidebarInset,
@@ -36,13 +40,16 @@ import {
 } from "@web/features/hosts/host-query-client"
 import { useHostsQuery } from "@web/features/hosts/queries"
 import { McpServersPage } from "@web/features/mcp-servers/McpServersPage"
+import { MusicPage } from "@web/features/music/MusicPage"
 import { PermissionsPage } from "@web/features/permissions/PermissionsPage"
+import { PhotosPage } from "@web/features/photos/PhotosPage"
 import { PiPage } from "@web/features/pi/PiPage"
 import { PortsPage } from "@web/features/ports/PortsPage"
 import { ProcessesPage } from "@web/features/processes/ProcessesPage"
 import { SystemServicesPage } from "@web/features/system-services/SystemServicesPage"
 import { TaskCenter } from "@web/features/tasks/TaskCenter"
 import { TrafficPage } from "@web/features/traffic/TrafficPage"
+import { VideosPage } from "@web/features/videos/VideosPage"
 import {
   markAuthenticated,
   markUnauthenticated,
@@ -51,6 +58,7 @@ import {
 } from "@web/hooks/use-auth-status"
 import { ArrowLeft } from "lucide-react"
 import {
+  type CSSProperties,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -77,6 +85,9 @@ const FEATURE_KEYS: readonly FeatureKey[] = [
   "ai-topics",
   "ai-call",
   "permissions",
+  "photos",
+  "videos",
+  "music",
   "hosts",
 ]
 
@@ -99,6 +110,9 @@ const FEATURE_LABELS: Record<FeatureKey, string> = {
   "ai-topics": "AI 话题",
   "ai-call": "AI 通话",
   permissions: "权限矩阵",
+  photos: "图片相册",
+  videos: "视频库",
+  music: "音乐播放器",
   hosts: "主机设置",
 }
 
@@ -170,6 +184,7 @@ const useFeatureNavigation = () => {
 const AuthenticatedApp = () => {
   const rootQueryClient = useQueryClient()
   const navigate = useNavigate()
+  const [sidebarWidth, setSidebarWidth] = useState(readStoredSidebarWidth)
   const { feature, hostParam, canGoBack, selectFeature } =
     useFeatureNavigation()
   const hostsQuery = useHostsQuery(true)
@@ -249,8 +264,16 @@ const AuthenticatedApp = () => {
           ?.name ?? syncedHostId)
 
   return (
-    <SidebarProvider className="h-svh overflow-hidden">
-      <AppSidebar active={feature} onSelect={selectFeature} />
+    <SidebarProvider
+      className="h-svh overflow-hidden"
+      style={{ "--sidebar-width": `${sidebarWidth}px` } as CSSProperties}
+    >
+      <AppSidebar
+        active={feature}
+        onSelect={selectFeature}
+        widthPx={sidebarWidth}
+        onWidthChange={setSidebarWidth}
+      />
       <SidebarInset className="min-h-0 min-w-0 overflow-hidden">
         <div className="flex shrink-0 items-center gap-2 border-b px-2 py-2">
           <SidebarTrigger />
@@ -318,6 +341,9 @@ const AuthenticatedApp = () => {
                   {feature === "ai-topics" ? <AiTopicsPage /> : null}
                   {feature === "ai-call" ? <AiCallPage /> : null}
                   {feature === "permissions" ? <PermissionsPage /> : null}
+                  {feature === "photos" ? <PhotosPage /> : null}
+                  {feature === "videos" ? <VideosPage /> : null}
+                  {feature === "music" ? <MusicPage /> : null}
                 </div>
               </HostFeatureErrorBoundary>
             </QueryClientProvider>

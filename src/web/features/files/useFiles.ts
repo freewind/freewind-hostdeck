@@ -23,6 +23,10 @@ import {
   withName,
 } from "@web/features/files/domain"
 import {
+  getActiveTabOfPane,
+  type PaneId,
+} from "@web/features/files/finderWorkspace"
+import {
   type FileSearchRequest,
   filesKeys,
   SEARCH_CURRENT_DEPTH,
@@ -53,16 +57,18 @@ const triggerDownload = (path: string): void => {
  * - 本地共享状态：Zustand（当前目录、树的展开、表格的勾选）
  * - 页面级瞬时状态：React state（表格排序、弹窗开关，留在各自组件里）
  */
-export const useFiles = () => {
+export const useFiles = (paneId: PaneId = "primary") => {
   const queryClient = useQueryClient()
   const local = useFilesLocalStore()
+  const pane = local.finder.panes[paneId]
+  const activeTab = getActiveTabOfPane(pane)
 
   // 根目录：空串请求由服务端解析成真实根路径，树根与面包屑都以它为准
   const rootQuery = useDirectoryQuery("")
   const rootPath = rootQuery.data?.path ?? ""
 
   // 当前目录：根定位完成后就用真实根路径，与目录树共用同一份缓存
-  const targetPath = local.currentPath === "" ? rootPath : local.currentPath
+  const targetPath = activeTab.path === "" ? rootPath : activeTab.path
   const currentQuery = useDirectoryQuery(targetPath)
 
   const refreshFiles = useCallback((): void => {
@@ -103,7 +109,8 @@ export const useFiles = () => {
     onCompleted: (result, payload) => {
       local.replaceSelectedPath(
         payload.path,
-        withName(payload.path, payload.name)
+        withName(payload.path, payload.name),
+        paneId
       )
       refreshFiles()
       toast.success(result.message)
@@ -194,11 +201,14 @@ export const useFiles = () => {
     ? buildCrumbs(rootPath, resolvedPath)
     : []
   const selectedEntries = entries.filter((entry) =>
-    local.selected.includes(entry.path)
+    pane.selected.includes(entry.path)
   )
 
-  const isSelected = (path: string): boolean => local.selected.includes(path)
-  const selectOnly = (path: string): void => local.setSelected([path])
+  const isSelected = (path: string): boolean => pane.selected.includes(path)
+  const selectOnly = (path: string): void => {
+    local.setActivePane(paneId)
+    local.setSelected([path], paneId)
+  }
 
   /** 让当前目录与已展开的树节点重新拉一次。 */
   const refresh = (): void => {
@@ -206,14 +216,14 @@ export const useFiles = () => {
   }
 
   const enterDirectory = (path: string): void => {
-    local.enterDirectory(rootPath, path)
+    local.enterDirectory(rootPath, path, paneId)
   }
 
   const goToParent = (): void => {
     if (!rootPath) return
     const parent = parentPath(rootPath, resolvedPath)
     if (parent === resolvedPath) return
-    local.enterDirectory(rootPath, parent)
+    local.enterDirectory(rootPath, parent, paneId)
   }
 
   const canGoUp = rootPath.length > 0 && resolvedPath !== rootPath
@@ -223,7 +233,7 @@ export const useFiles = () => {
    * 选择留着就会出现指向不存在条目的残留。
    */
   const resetSelection = (): void => {
-    local.setSelected([])
+    local.setSelected([], paneId)
   }
 
   const createEntry = (kind: "mkdir" | "newfile", name: string) =>
@@ -281,12 +291,13 @@ export const useFiles = () => {
 
   /** 打开某条搜索结果：跳到它所在目录并选中它，复用现有导航与选择。 */
   const openSearchResult = (entryPath: string): void => {
-    local.enterDirectory(rootPath, dirnameOf(entryPath))
-    local.setSelected([entryPath])
+    local.enterDirectory(rootPath, dirnameOf(entryPath), paneId)
+    local.setSelected([entryPath], paneId)
     local.clearSearch()
   }
 
   return {
+    paneId,
     // 数据
     rootPath,
     currentPath: resolvedPath,
@@ -316,12 +327,18 @@ export const useFiles = () => {
     searchLoading: searchQuery.isFetching,
     searchError: searchQuery.error,
     openSearchResult,
-    selected: local.selected,
+    selected: pane.selected,
     isSelected,
     selectOnly,
-    toggleSelected: local.toggleSelected,
-    setSelectedForPaths: local.setSelectedForPaths,
-    clearSelection: local.clearSelection,
+    toggleSelected: (path: string, checked: boolean) => {
+      local.setActivePane(paneId)
+      local.toggleSelected(path, checked, paneId)
+    },
+    setSelectedForPaths: (checked: boolean, paths: string[]) => {
+      local.setActivePane(paneId)
+      local.setSelectedForPaths(checked, paths, paneId)
+    },
+    clearSelection: () => local.clearSelection(paneId),
 
     // 导航
     enterDirectory,

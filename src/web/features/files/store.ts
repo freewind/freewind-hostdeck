@@ -1,44 +1,50 @@
-import { subscribeActiveHostId } from "@shared/client-api"
+import { getActiveHostId, subscribeActiveHostId } from "@shared/client-api"
 import { isDescendantPath } from "@web/features/files/domain"
+import {
+  type ClipboardMode,
+  closeTabInPane,
+  createInitialFinderWorkspace,
+  type FinderWorkspaceState,
+  getActiveTabOfPane,
+  navigateActiveTabInPane,
+  openTabInPane,
+  type PaneId,
+  readStoredFavorites,
+  type SplitMode,
+  saveStoredFavorites,
+  setSplitModeInWorkspace,
+  switchTabInPane,
+  toggleFavoritePath,
+} from "@web/features/files/finderWorkspace"
 import { create } from "zustand"
 
-/**
- * 文件管理页里「跨组件共享的本地状态」集中放这里（Zustand）。
- *
- * 远程数据统一由 TanStack Query 管；只影响单个组件的状态（表格排序、弹窗开关）留在 React state。
- */
-type FilesLocalState = {
-  /**
-   * 当前目录。空字符串表示「还没定位到根」，服务端会把空串解析成真实根路径；
-   * 树根与面包屑都用服务端返回的根路径，不猜。
-   */
-  currentPath: string
-  /** 目录树里已展开的路径。 */
-  expanded: string[]
-  /** 文件表里勾选的条目路径。 */
+let nextTabCounter = 3
+
+const updatePaneSelection = (
+  finder: FinderWorkspaceState,
+  paneId: PaneId,
   selected: string[]
-  /** 内容搜索的输入；active 为 true 时才真的发请求。 */
-  search: FilesSearchState
+): FinderWorkspaceState => ({
+  ...finder,
+  panes: {
+    ...finder.panes,
+    [paneId]: {
+      ...finder.panes[paneId],
+      selected,
+    },
+  },
+})
 
-  setCurrentPath: (path: string) => void
-  enterDirectory: (rootPath: string, path: string) => void
-  toggleExpanded: (path: string) => void
-  expandAncestors: (rootPath: string, path: string) => void
-  collapseAll: () => void
-  setSelected: (paths: string[]) => void
-  replaceSelectedPath: (from: string, to: string) => void
-  toggleSelected: (path: string, checked: boolean) => void
-  setSelectedForPaths: (checked: boolean, paths: string[]) => void
-  clearSelection: () => void
-
-  setSearchQuery: (query: string) => void
-  setSearchMode: (mode: FilesSearchState["mode"]) => void
-  setSearchCaseSensitive: (value: boolean) => void
-  setSearchContent: (value: boolean) => void
-  setSearchScope: (scope: FilesSearchState["scope"]) => void
-  /** 提交搜索：只有非空查询才进入请求态（避免空串扫整个目录）。 */
-  submitSearch: () => void
-  clearSearch: () => void
+const collectAncestors = (rootPath: string, targetPath: string): string[] => {
+  const ancestors: string[] = []
+  let cursor = targetPath
+  while (cursor !== rootPath && isDescendantPath(rootPath, cursor)) {
+    ancestors.push(cursor)
+    const index = cursor.lastIndexOf("/")
+    if (index <= 0) break
+    cursor = cursor.slice(0, index)
+  }
+  return ancestors
 }
 
 export type FilesSearchState = {
@@ -55,28 +61,153 @@ export type FilesSearchState = {
   active: boolean
 }
 
+type FilesLocalState = {
+  /** 主/副栏、多标签页、收藏目录、剪贴板状态（Finder 工作区）。 */
+  finder: FinderWorkspaceState
+  /** 正在拖拽中的源路径（供跨栏/跨标签页/收藏夹拖拽共享）。 */
+  draggingPaths: string[]
+  /** 与 activePane 同步的便捷字段。 */
+  currentPath: string
+  /** 目录树里已展开的路径。 */
+  expanded: string[]
+  /** 当前栏选中的条目路径。 */
+  selected: string[]
+  /** 内容搜索的输入；active 为 true 时才真的发请求。 */
+  search: FilesSearchState
+
+  setDraggingPaths: (paths: string[]) => void
+  setSplitMode: (splitMode: SplitMode) => void
+  setActivePane: (paneId: PaneId) => void
+  openTab: (paneId: PaneId, targetPath?: string) => void
+  switchTab: (paneId: PaneId, tabId: string) => void
+  closeTab: (paneId: PaneId, tabId: string) => void
+  toggleFavorite: (targetPath: string, label?: string) => void
+  setClipboard: (
+    mode: ClipboardMode,
+    paths: string[],
+    sourcePane: PaneId
+  ) => void
+  clearClipboard: () => void
+
+  setCurrentPath: (path: string, paneId?: PaneId) => void
+  enterDirectory: (rootPath: string, path: string, paneId?: PaneId) => void
+  toggleExpanded: (path: string) => void
+  expandAncestors: (rootPath: string, path: string) => void
+  collapseAll: () => void
+  setSelected: (paths: string[], paneId?: PaneId) => void
+  replaceSelectedPath: (from: string, to: string, paneId?: PaneId) => void
+  toggleSelected: (path: string, checked: boolean, paneId?: PaneId) => void
+  setSelectedForPaths: (
+    checked: boolean,
+    paths: string[],
+    paneId?: PaneId
+  ) => void
+  clearSelection: (paneId?: PaneId) => void
+
+  setSearchQuery: (query: string) => void
+  setSearchMode: (mode: FilesSearchState["mode"]) => void
+  setSearchCaseSensitive: (value: boolean) => void
+  setSearchContent: (value: boolean) => void
+  setSearchScope: (scope: FilesSearchState["scope"]) => void
+  submitSearch: () => void
+  clearSearch: () => void
+}
+
+const syncConvenience = (finder: FinderWorkspaceState) => {
+  const activePane = finder.panes[finder.activePane]
+  return {
+    currentPath: getActiveTabOfPane(activePane).path,
+    selected: [...activePane.selected],
+  }
+}
+
 export const useFilesLocalStore = create<FilesLocalState>((set) => ({
+  finder: createInitialFinderWorkspace(
+    "",
+    readStoredFavorites(getActiveHostId())
+  ),
+  draggingPaths: [],
   currentPath: "",
   expanded: [],
   selected: [],
 
-  // 换目录时清空选择，避免把上一个目录的条目带过去
-  setCurrentPath: (path) => set({ currentPath: path, selected: [] }),
+  setDraggingPaths: (draggingPaths) => set({ draggingPaths }),
 
-  /** 导航到某个目录，并把它的祖先逐级展开，保证树里能看见当前位置。 */
-  enterDirectory: (rootPath, path) =>
+  setSplitMode: (splitMode) =>
     set((state) => {
-      const ancestors: string[] = []
-      let cursor = path
-      while (cursor !== rootPath && isDescendantPath(rootPath, cursor)) {
-        ancestors.push(cursor)
-        const index = cursor.lastIndexOf("/")
-        if (index <= 0) break
-        cursor = cursor.slice(0, index)
-      }
+      const nextFinder = setSplitModeInWorkspace(state.finder, splitMode)
+      return { finder: nextFinder, ...syncConvenience(nextFinder) }
+    }),
+
+  setActivePane: (paneId) =>
+    set((state) => {
+      if (state.finder.activePane === paneId) return state
+      const nextFinder = { ...state.finder, activePane: paneId }
+      return { finder: nextFinder, ...syncConvenience(nextFinder) }
+    }),
+
+  openTab: (paneId, targetPath) =>
+    set((state) => {
+      const resolvedTarget =
+        targetPath ?? getActiveTabOfPane(state.finder.panes[paneId]).path
+      const newTabId = `tab-${nextTabCounter++}`
+      const nextFinder = openTabInPane(
+        state.finder,
+        paneId,
+        newTabId,
+        resolvedTarget
+      )
+      return { finder: nextFinder, ...syncConvenience(nextFinder) }
+    }),
+
+  switchTab: (paneId, tabId) =>
+    set((state) => {
+      const nextFinder = switchTabInPane(state.finder, paneId, tabId)
+      return { finder: nextFinder, ...syncConvenience(nextFinder) }
+    }),
+
+  closeTab: (paneId, tabId) =>
+    set((state) => {
+      const nextFinder = closeTabInPane(state.finder, paneId, tabId)
+      return { finder: nextFinder, ...syncConvenience(nextFinder) }
+    }),
+
+  toggleFavorite: (targetPath, label) =>
+    set((state) => {
+      const nextFinder = toggleFavoritePath(state.finder, targetPath, label)
+      saveStoredFavorites(getActiveHostId(), nextFinder.favorites)
+      return { finder: nextFinder }
+    }),
+
+  setClipboard: (mode, paths, sourcePane) =>
+    set((state) => ({
+      finder: {
+        ...state.finder,
+        clipboard:
+          paths.length > 0 ? { mode, paths: [...paths], sourcePane } : null,
+      },
+    })),
+
+  clearClipboard: () =>
+    set((state) => ({
+      finder: { ...state.finder, clipboard: null },
+    })),
+
+  setCurrentPath: (path, paneId) =>
+    set((state) => {
+      const targetPane = paneId ?? state.finder.activePane
+      const nextFinder = navigateActiveTabInPane(state.finder, targetPane, path)
+      return { finder: nextFinder, ...syncConvenience(nextFinder) }
+    }),
+
+  enterDirectory: (rootPath, path, paneId) =>
+    set((state) => {
+      const targetPane = paneId ?? state.finder.activePane
+      const nextFinder = navigateActiveTabInPane(state.finder, targetPane, path)
+      const ancestors = collectAncestors(rootPath, path)
       return {
-        currentPath: path,
-        selected: [],
+        finder: nextFinder,
+        ...syncConvenience(nextFinder),
         expanded: Array.from(new Set([...state.expanded, ...ancestors])),
       }
     }),
@@ -90,54 +221,65 @@ export const useFilesLocalStore = create<FilesLocalState>((set) => ({
 
   expandAncestors: (rootPath, path) =>
     set((state) => {
-      const lineage: string[] = [rootPath]
-      let cursor = path
-      while (cursor !== rootPath && isDescendantPath(rootPath, cursor)) {
-        lineage.push(cursor)
-        const index = cursor.lastIndexOf("/")
-        if (index <= 0) break
-        cursor = cursor.slice(0, index)
-      }
+      const lineage = [rootPath, ...collectAncestors(rootPath, path)]
       return { expanded: Array.from(new Set([...state.expanded, ...lineage])) }
     }),
 
   collapseAll: () => set({ expanded: [] }),
 
-  setSelected: (selected) => set({ selected }),
+  setSelected: (selected, paneId) =>
+    set((state) => {
+      const targetPane = paneId ?? state.finder.activePane
+      const nextFinder = updatePaneSelection(state.finder, targetPane, selected)
+      return { finder: nextFinder, ...syncConvenience(nextFinder) }
+    }),
 
-  /**
-   * 改名后把选择里的旧路径换成新路径。
-   * 不换的话旧路径会永远留在选择里：它不再对应任何条目，
-   * 既让「已选 N 项」虚高，也让表头全选清不掉它。
-   */
-  replaceSelectedPath: (from, to) =>
-    set((state) => ({
-      selected: state.selected.map((item) => (item === from ? to : item)),
-    })),
+  replaceSelectedPath: (from, to, paneId) =>
+    set((state) => {
+      const targetPane = paneId ?? state.finder.activePane
+      const currentSelected = state.finder.panes[targetPane].selected
+      const nextFinder = updatePaneSelection(
+        state.finder,
+        targetPane,
+        currentSelected.map((item) => (item === from ? to : item))
+      )
+      return { finder: nextFinder, ...syncConvenience(nextFinder) }
+    }),
 
-  toggleSelected: (path, checked) =>
-    set((state) => ({
-      selected: checked
-        ? Array.from(new Set([...state.selected, path]))
-        : state.selected.filter((item) => item !== path),
-    })),
+  toggleSelected: (path, checked, paneId) =>
+    set((state) => {
+      const targetPane = paneId ?? state.finder.activePane
+      const prev = state.finder.panes[targetPane].selected
+      const next = checked
+        ? Array.from(new Set([...prev, path]))
+        : prev.filter((item) => item !== path)
+      const nextFinder = updatePaneSelection(state.finder, targetPane, next)
+      return { finder: nextFinder, ...syncConvenience(nextFinder) }
+    }),
 
-  /** 表头全选：只增删当前页列出的这些路径，不动其它目录遗留的选择。 */
-  setSelectedForPaths: (checked, paths) =>
-    set((state) => ({
-      selected: checked
-        ? Array.from(new Set([...state.selected, ...paths]))
-        : state.selected.filter((item) => !paths.includes(item)),
-    })),
+  setSelectedForPaths: (checked, paths, paneId) =>
+    set((state) => {
+      const targetPane = paneId ?? state.finder.activePane
+      const prev = state.finder.panes[targetPane].selected
+      const next = checked
+        ? Array.from(new Set([...prev, ...paths]))
+        : prev.filter((item) => !paths.includes(item))
+      const nextFinder = updatePaneSelection(state.finder, targetPane, next)
+      return { finder: nextFinder, ...syncConvenience(nextFinder) }
+    }),
 
-  clearSelection: () => set({ selected: [] }),
+  clearSelection: (paneId) =>
+    set((state) => {
+      const targetPane = paneId ?? state.finder.activePane
+      const nextFinder = updatePaneSelection(state.finder, targetPane, [])
+      return { finder: nextFinder, ...syncConvenience(nextFinder) }
+    }),
 
   search: {
     query: "",
     mode: "substring",
     caseSensitive: false,
     searchContent: true,
-    // 默认只看当前目录：子树递归是更重的操作，由用户显式选
     scope: "current",
     active: false,
   },
@@ -158,21 +300,31 @@ export const useFilesLocalStore = create<FilesLocalState>((set) => ({
     set((state) => ({ search: { ...state.search, scope } })),
 
   submitSearch: () =>
-    set((state) => ({
-      search: {
-        ...state.search,
-        active: state.search.query.trim().length > 0,
-      },
-      // 搜索结果是另一套列表，旧目录的选择不再对应任何一行
-      selected: [],
-    })),
+    set((state) => {
+      const targetPane = state.finder.activePane
+      const nextFinder = updatePaneSelection(state.finder, targetPane, [])
+      return {
+        finder: nextFinder,
+        search: {
+          ...state.search,
+          active: state.search.query.trim().length > 0,
+        },
+        selected: [],
+      }
+    }),
 
   clearSearch: () =>
     set((state) => ({ search: { ...state.search, query: "", active: false } })),
 }))
 
 subscribeActiveHostId(() => {
+  const nextFinder = createInitialFinderWorkspace(
+    "",
+    readStoredFavorites(getActiveHostId())
+  )
   useFilesLocalStore.setState((state) => ({
+    finder: nextFinder,
+    draggingPaths: [],
     currentPath: "",
     expanded: [],
     selected: [],
