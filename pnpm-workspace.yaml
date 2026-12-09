@@ -1,6 +1,7 @@
 allowBuilds:
   '@google/genai': false
   '@scarf/scarf': false
+  esbuild: true
   onnxruntime-node: false
   protobufjs: false
 minimumReleaseAgeExclude:
