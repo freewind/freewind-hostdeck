@@ -1,6 +1,5 @@
 import type { HostsOverviewResponse } from "@shared/api-contract"
 import { LOCAL_HOST_ID } from "@shared/hosts"
-import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import { Tabs, TabsList, TabsTrigger } from "@web/components/ui/tabs"
 import { Laptop, Server, Settings2 } from "lucide-react"
@@ -31,7 +30,7 @@ export const HostTabsBar = ({
 
   return (
     <div className="flex min-w-0 shrink-0 items-center gap-2">
-      <div className="min-w-0 flex-1 overflow-x-auto">
+      <div className="min-w-0 flex-1">
         <Tabs
           value={tabValue}
           onValueChange={(value) => {
@@ -40,30 +39,24 @@ export const HostTabsBar = ({
             }
           }}
         >
-          <TabsList variant="default" className="h-8 w-max max-w-none">
+          <TabsList variant="default" className="w-full">
             <TabsTrigger
               value={LOCAL_HOST_ID}
               title={`${localLabel}（${localSubtitle}）`}
-              className="flex-none gap-1.5 px-2.5"
+              className="min-w-0 gap-1.5 px-2"
             >
               <Laptop aria-hidden="true" className="size-3.5" />
-              <span>{localLabel}</span>
-              <Badge variant="secondary" className="h-4 px-1 text-[10px]">
-                本机
-              </Badge>
+              <span className="truncate">{localLabel}</span>
             </TabsTrigger>
             {enabledRemotes.map((remote) => (
               <TabsTrigger
                 key={remote.id}
                 value={remote.id}
                 title={`${remote.name}（${remote.host}:${remote.port}）`}
-                className="flex-none gap-1.5 px-2.5"
+                className="min-w-0 gap-1.5 px-2"
               >
                 <Server aria-hidden="true" className="size-3.5" />
-                <span>{remote.name}</span>
-                <span className="hidden text-[11px] text-muted-foreground sm:inline">
-                  {remote.host}
-                </span>
+                <span className="truncate">{remote.name}</span>
               </TabsTrigger>
             ))}
           </TabsList>
@@ -72,14 +65,14 @@ export const HostTabsBar = ({
 
       <Button
         type="button"
-        size="sm"
-        variant={inHostSettings ? "secondary" : "outline"}
+        size="icon"
+        variant={inHostSettings ? "secondary" : "ghost"}
         className="shrink-0"
+        aria-label="主机设置"
+        title="主机设置"
         onClick={onOpenHostSettings}
       >
         <Settings2 aria-hidden="true" />
-        <span className="hidden sm:inline">主机设置</span>
-        <span className="sm:hidden">主机</span>
       </Button>
     </div>
   )
