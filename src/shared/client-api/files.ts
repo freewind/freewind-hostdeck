@@ -12,11 +12,11 @@ import { ApiPath } from "@shared/api-path"
 import { buildAuthorizationHeader } from "./access-password"
 import {
   ApiRequestError,
-  apiClient,
   assertWriteOnline,
+  createDomainClient,
   dispatchUnauthorized,
   taskRequestHeaders,
-  unwrap,
+  unwrapResponse,
 } from "./client"
 import { type Execution, runExecution } from "./execution"
 import {
@@ -25,10 +25,14 @@ import {
 } from "./host-target"
 import { beginWrite } from "./write-activity"
 
+const filesApi = createDomainClient<"files">()
+
 export const fetchDirectory = async (
   path: string
 ): Promise<DirectoryResponse> =>
-  unwrap<DirectoryResponse>(await apiClient.listDirectory({ query: { path } }))
+  unwrapResponse<DirectoryResponse>(
+    await filesApi.api.files.directory.$get({ query: { path } })
+  )
 
 /**
  * 目录内搜索。上限已由契约限定（深度 ≤ 8、条数 ≤ 500、查询串 ≤ 256），
@@ -38,8 +42,8 @@ export const fetchDirectory = async (
 export const searchFiles = async (
   input: FileSearchQuery
 ): Promise<FileSearchResponse> =>
-  unwrap<FileSearchResponse>(
-    await apiClient.searchFiles({
+  unwrapResponse<FileSearchResponse>(
+    await filesApi.api.files.search.$get({
       query: {
         ...input,
         maxDepth: Math.min(Math.max(input.maxDepth ?? 3, 1), 8),
@@ -58,9 +62,9 @@ export const createDirectory = async (
   name: string
 ): Promise<Execution<ActionResponse>> =>
   runExecution<ActionResponse>(() =>
-    apiClient.createDirectory({
-      body: { parentPath, name },
-      headers: taskRequestHeaders(requestId),
+    filesApi.api.files.directories.$post({
+      json: { parentPath, name },
+      header: taskRequestHeaders(requestId),
     })
   )
 
@@ -70,9 +74,9 @@ export const createFile = async (
   name: string
 ): Promise<Execution<ActionResponse>> =>
   runExecution<ActionResponse>(() =>
-    apiClient.createFile({
-      body: { parentPath, name },
-      headers: taskRequestHeaders(requestId),
+    filesApi.api.files.entries.$post({
+      json: { parentPath, name },
+      header: taskRequestHeaders(requestId),
     })
   )
 
@@ -82,9 +86,9 @@ export const renameEntry = async (
   name: string
 ): Promise<Execution<ActionResponse>> =>
   runExecution<ActionResponse>(() =>
-    apiClient.renameEntry({
-      body: { path, name },
-      headers: taskRequestHeaders(requestId),
+    filesApi.api.files.entries.name.$put({
+      json: { path, name },
+      header: taskRequestHeaders(requestId),
     })
   )
 
@@ -97,9 +101,9 @@ export const deleteEntries = async (
   paths: string[]
 ): Promise<Execution<FileBatchResult>> =>
   runExecution<FileBatchResult>(() =>
-    apiClient.deleteEntries({
+    filesApi.api.files.entries.$delete({
       query: { paths },
-      headers: taskRequestHeaders(requestId),
+      header: taskRequestHeaders(requestId),
     })
   )
 
@@ -109,9 +113,9 @@ export const copyEntries = async (
   destPath: string
 ): Promise<Execution<FileBatchResult>> =>
   runExecution<FileBatchResult>(() =>
-    apiClient.copyEntries({
-      body: { paths, destPath },
-      headers: taskRequestHeaders(requestId),
+    filesApi.api.files.entries.copy.$post({
+      json: { paths, destPath },
+      header: taskRequestHeaders(requestId),
     })
   )
 
@@ -121,17 +125,17 @@ export const moveEntries = async (
   destPath: string
 ): Promise<Execution<FileBatchResult>> =>
   runExecution<FileBatchResult>(() =>
-    apiClient.moveEntries({
-      body: { paths, destPath },
-      headers: taskRequestHeaders(requestId),
+    filesApi.api.files.entries.move.$post({
+      json: { paths, destPath },
+      header: taskRequestHeaders(requestId),
     })
   )
 
 export const fetchFileContent = async (
   path: string
 ): Promise<FileContentResponse> =>
-  unwrap<FileContentResponse>(
-    await apiClient.readFileContent({ query: { path } })
+  unwrapResponse<FileContentResponse>(
+    await filesApi.api.files.content.$get({ query: { path } })
   )
 
 export const saveFileContent = async (
@@ -140,13 +144,13 @@ export const saveFileContent = async (
   content: string
 ): Promise<Execution<ActionResponse>> =>
   runExecution<ActionResponse>(() =>
-    apiClient.writeFileContent({
-      body: { path, content },
-      headers: taskRequestHeaders(requestId),
+    filesApi.api.files.content.$put({
+      json: { path, content },
+      header: taskRequestHeaders(requestId),
     })
   )
 
-/** 下载走浏览器原生请求，由 <a download> 或 window.open 触发，不经过 ts-rest client。 */
+/** 下载走浏览器原生请求，由 <a download> 或 window.open 触发，不经过 Hono client。 */
 export const downloadFileUrl = (path: string): string =>
   resolveTargetApiPath(
     `${ApiPath.filesDownload}?path=${encodeURIComponent(path)}`

@@ -1,5 +1,12 @@
-import { ApiPath, toContractPath } from "@shared/api-path"
-import { ActionResponseSchema, ApiErrorSchema } from "../schemas/common"
+import { ApiPath, toOpenApiPath } from "@shared/api-path"
+import {
+  createRoute,
+  errorResponses,
+  fullErrorResponses,
+  jsonBody,
+  jsonContent,
+} from "../openapi"
+import { ActionResponseSchema } from "../schemas/common"
 import {
   CloseFlClashConnectionParamsSchema,
   FlClashConnectionsResponseSchema,
@@ -25,164 +32,179 @@ import {
   UpsertFlClashRuleSetBodySchema,
 } from "../schemas/flclash"
 
-const readErrors = {
-  500: ApiErrorSchema,
-} as const
-
-const mutationErrors = {
-  400: ApiErrorSchema,
-  401: ApiErrorSchema,
-  403: ApiErrorSchema,
-  404: ApiErrorSchema,
-  409: ApiErrorSchema,
-  429: ApiErrorSchema,
-  500: ApiErrorSchema,
-} as const
+const readErrors = errorResponses(500)
+const notFoundAndInternal = errorResponses(404, 500)
 
 export const flclashRoutes = {
-  getFlClashStatus: {
-    method: "GET",
-    path: toContractPath(ApiPath.flclashStatus),
-    responses: { 200: FlClashStatusSchema, ...readErrors },
-  },
-  setFlClashMode: {
-    method: "PATCH",
-    path: toContractPath(ApiPath.flclashMode),
-    body: SetFlClashModeBodySchema,
-    responses: { 200: ActionResponseSchema, ...mutationErrors },
-  },
-  getFlClashProxies: {
-    method: "GET",
-    path: toContractPath(ApiPath.flclashProxies),
-    responses: { 200: FlClashProxiesResponseSchema, ...readErrors },
-  },
-  selectFlClashProxy: {
-    method: "PUT",
-    path: toContractPath(ApiPath.flclashProxySelect),
-    body: SelectFlClashProxyBodySchema,
-    responses: { 200: ActionResponseSchema, ...mutationErrors },
-  },
-  testFlClashProxyDelay: {
-    method: "POST",
-    path: toContractPath(ApiPath.flclashProxyDelay),
-    body: TestFlClashProxyDelayBodySchema,
-    responses: { 200: TestFlClashProxyDelayResponseSchema, ...mutationErrors },
-  },
-  getFlClashConnections: {
-    method: "GET",
-    path: toContractPath(ApiPath.flclashConnections),
-    responses: { 200: FlClashConnectionsResponseSchema, ...readErrors },
-  },
-  closeFlClashConnection: {
-    method: "DELETE",
-    path: toContractPath(ApiPath.flclashConnection),
-    pathParams: CloseFlClashConnectionParamsSchema,
-    body: null,
-    responses: { 200: ActionResponseSchema, ...mutationErrors },
-  },
-  closeAllFlClashConnections: {
-    method: "DELETE",
-    path: toContractPath(ApiPath.flclashConnections),
-    body: null,
-    responses: { 200: ActionResponseSchema, ...mutationErrors },
-  },
-  getFlClashProviders: {
-    method: "GET",
-    path: toContractPath(ApiPath.flclashProviders),
+  getFlClashStatus: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.flclashStatus),
     responses: {
-      200: FlClashProvidersResponseSchema,
-      404: ApiErrorSchema,
+      200: jsonContent(FlClashStatusSchema, "FlClash 状态"),
       ...readErrors,
     },
-  },
-  getFlClashProviderFile: {
-    method: "GET",
-    path: toContractPath(ApiPath.flclashProviderFile),
-    query: FlClashProviderFileQuerySchema,
+  }),
+  setFlClashMode: createRoute({
+    method: "patch",
+    path: toOpenApiPath(ApiPath.flclashMode),
+    request: { body: jsonBody(SetFlClashModeBodySchema) },
     responses: {
-      200: FlClashProviderFileSchema,
-      400: ApiErrorSchema,
-      404: ApiErrorSchema,
+      200: jsonContent(ActionResponseSchema, "已切换模式"),
+      ...fullErrorResponses,
+    },
+  }),
+  getFlClashProxies: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.flclashProxies),
+    responses: {
+      200: jsonContent(FlClashProxiesResponseSchema, "代理组与节点"),
       ...readErrors,
     },
-  },
-  getFlClashRouting: {
-    method: "GET",
-    path: toContractPath(ApiPath.flclashRouting),
+  }),
+  selectFlClashProxy: createRoute({
+    method: "put",
+    path: toOpenApiPath(ApiPath.flclashProxySelect),
+    request: { body: jsonBody(SelectFlClashProxyBodySchema) },
     responses: {
-      200: FlClashRoutingResponseSchema,
-      404: ApiErrorSchema,
+      200: jsonContent(ActionResponseSchema, "已切换节点"),
+      ...fullErrorResponses,
+    },
+  }),
+  testFlClashProxyDelay: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.flclashProxyDelay),
+    request: { body: jsonBody(TestFlClashProxyDelayBodySchema) },
+    responses: {
+      200: jsonContent(TestFlClashProxyDelayResponseSchema, "延迟测试结果"),
+      ...fullErrorResponses,
+    },
+  }),
+  getFlClashConnections: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.flclashConnections),
+    responses: {
+      200: jsonContent(FlClashConnectionsResponseSchema, "活动连接"),
       ...readErrors,
     },
-  },
-  getFlClashRuntimeConfig: {
-    method: "GET",
-    path: toContractPath(ApiPath.flclashRuntimeConfig),
+  }),
+  closeFlClashConnection: createRoute({
+    method: "delete",
+    path: toOpenApiPath(ApiPath.flclashConnection),
+    request: { params: CloseFlClashConnectionParamsSchema },
     responses: {
-      200: FlClashRuntimeConfigSchema,
-      404: ApiErrorSchema,
+      200: jsonContent(ActionResponseSchema, "已关闭连接"),
+      ...fullErrorResponses,
+    },
+  }),
+  closeAllFlClashConnections: createRoute({
+    method: "delete",
+    path: toOpenApiPath(ApiPath.flclashConnections),
+    responses: {
+      200: jsonContent(ActionResponseSchema, "已关闭全部连接"),
+      ...fullErrorResponses,
+    },
+  }),
+  getFlClashProviders: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.flclashProviders),
+    responses: {
+      200: jsonContent(FlClashProvidersResponseSchema, "订阅源列表"),
+      ...notFoundAndInternal,
+    },
+  }),
+  getFlClashProviderFile: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.flclashProviderFile),
+    request: { query: FlClashProviderFileQuerySchema },
+    responses: {
+      200: jsonContent(FlClashProviderFileSchema, "订阅源配置原文"),
+      ...errorResponses(400, 404, 500),
+    },
+  }),
+  getFlClashRouting: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.flclashRouting),
+    responses: {
+      200: jsonContent(FlClashRoutingResponseSchema, "运行时分流规则"),
+      ...notFoundAndInternal,
+    },
+  }),
+  getFlClashRuntimeConfig: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.flclashRuntimeConfig),
+    responses: {
+      200: jsonContent(FlClashRuntimeConfigSchema, "脱敏运行时配置"),
+      ...notFoundAndInternal,
+    },
+  }),
+  getFlClashRuleSets: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.flclashRuleSets),
+    responses: {
+      200: jsonContent(FlClashRuleSetsResponseSchema, "可复用规则集"),
       ...readErrors,
     },
-  },
-  getFlClashRuleSets: {
-    method: "GET",
-    path: toContractPath(ApiPath.flclashRuleSets),
-    responses: { 200: FlClashRuleSetsResponseSchema, ...readErrors },
-  },
-  upsertFlClashRuleSet: {
-    method: "PUT",
-    path: toContractPath(ApiPath.flclashRuleSet),
-    pathParams: FlClashRuleSetSlugParamsSchema,
-    body: UpsertFlClashRuleSetBodySchema,
-    responses: { 200: FlClashRuleSetSchema, ...mutationErrors },
-  },
-  deleteFlClashRuleSet: {
-    method: "DELETE",
-    path: toContractPath(ApiPath.flclashRuleSet),
-    pathParams: FlClashRuleSetSlugParamsSchema,
-    body: null,
-    responses: { 200: ActionResponseSchema, ...mutationErrors },
-  },
-  importFlClashRuleSet: {
-    method: "POST",
-    path: toContractPath(ApiPath.flclashRuleSetImport),
-    body: ImportFlClashRuleSetBodySchema,
-    responses: { 200: ImportFlClashRuleSetResponseSchema, ...mutationErrors },
-  },
-  getFlClashGeosite: {
-    method: "GET",
-    path: toContractPath(ApiPath.flclashGeosite),
-    responses: {
-      200: FlClashGeositeSchema,
-      404: ApiErrorSchema,
-      ...readErrors,
+  }),
+  upsertFlClashRuleSet: createRoute({
+    method: "put",
+    path: toOpenApiPath(ApiPath.flclashRuleSet),
+    request: {
+      params: FlClashRuleSetSlugParamsSchema,
+      body: jsonBody(UpsertFlClashRuleSetBodySchema),
     },
-  },
-  getFlClashGeoip: {
-    method: "GET",
-    path: toContractPath(ApiPath.flclashGeoip),
     responses: {
-      200: FlClashGeoipSchema,
-      404: ApiErrorSchema,
-      ...readErrors,
+      200: jsonContent(FlClashRuleSetSchema, "已保存规则集"),
+      ...fullErrorResponses,
     },
-  },
-  getFlClashGeoipDb: {
-    method: "GET",
-    path: toContractPath(ApiPath.flclashGeoipDb),
+  }),
+  deleteFlClashRuleSet: createRoute({
+    method: "delete",
+    path: toOpenApiPath(ApiPath.flclashRuleSet),
+    request: { params: FlClashRuleSetSlugParamsSchema },
     responses: {
-      200: FlClashMmdbSchema,
-      404: ApiErrorSchema,
-      ...readErrors,
+      200: jsonContent(ActionResponseSchema, "已删除规则集"),
+      ...fullErrorResponses,
     },
-  },
-  getFlClashAsn: {
-    method: "GET",
-    path: toContractPath(ApiPath.flclashAsn),
+  }),
+  importFlClashRuleSet: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.flclashRuleSetImport),
+    request: { body: jsonBody(ImportFlClashRuleSetBodySchema) },
     responses: {
-      200: FlClashMmdbSchema,
-      404: ApiErrorSchema,
-      ...readErrors,
+      200: jsonContent(ImportFlClashRuleSetResponseSchema, "导入规则集结果"),
+      ...fullErrorResponses,
     },
-  },
+  }),
+  getFlClashGeosite: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.flclashGeosite),
+    responses: {
+      200: jsonContent(FlClashGeositeSchema, "GeoSite 分类"),
+      ...notFoundAndInternal,
+    },
+  }),
+  getFlClashGeoip: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.flclashGeoip),
+    responses: {
+      200: jsonContent(FlClashGeoipSchema, "GeoIP 网段"),
+      ...notFoundAndInternal,
+    },
+  }),
+  getFlClashGeoipDb: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.flclashGeoipDb),
+    responses: {
+      200: jsonContent(FlClashMmdbSchema, "GeoIP MMDB 统计"),
+      ...notFoundAndInternal,
+    },
+  }),
+  getFlClashAsn: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.flclashAsn),
+    responses: {
+      200: jsonContent(FlClashMmdbSchema, "ASN MMDB 统计"),
+      ...notFoundAndInternal,
+    },
+  }),
 } as const

@@ -1,40 +1,30 @@
-import { publicSystemError } from "@server/common/public-error"
-import { toTaskHttpResponse } from "@server/common/tasks/response"
+import {
+  createDomainApp,
+  respondCommonError,
+  respondTaskOutcome,
+} from "@server/common/hono"
 import type { TaskRuntime } from "@server/tasks/runtime"
 import {
   type ActionResponse,
-  contract,
   TASK_REQUEST_ID_HEADER,
 } from "@shared/api-contract"
+import { frpRoutes } from "@shared/api-contract/routes/frp"
 import { ActionResponseSchema } from "@shared/api-contract/schemas/common"
-import { initServer } from "@ts-rest/express"
 import { probeFrpProxy, readFrpConfig } from "./service"
 import { FRP_SAVE_KIND, frpConfigTaskTarget } from "./task"
 
-const s = initServer()
-
-/** 只挑本功能的路由注册，其余端由各自 handler 提供并在 app.ts 合并。 */
-export const frpContract = {
-  getFrpConfig: contract.getFrpConfig,
-  saveFrpConfig: contract.saveFrpConfig,
-  probeFrpProxy: contract.probeFrpProxy,
-}
-
-/**
- * 保存配置也是写操作：经统一运行器提交，请求标识由契约 headers 强制校验。
- * 完成结果必须过契约校验才能作为 200 返回。
- */
-export const createFrpRouter = (runtime: TaskRuntime) =>
-  s.router(frpContract, {
-    getFrpConfig: async () => {
+export const createFrpApp = (runtime: TaskRuntime) =>
+  createDomainApp()
+    .openapi(frpRoutes.getFrpConfig, async (c) => {
       try {
-        return { status: 200 as const, body: await readFrpConfig() }
+        return c.json(await readFrpConfig(), 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondCommonError(c, error)
       }
-    },
-
-    saveFrpConfig: async ({ headers, body }) => {
+    })
+    .openapi(frpRoutes.saveFrpConfig, async (c) => {
+      const headers = c.req.valid("header")
+      const body = c.req.valid("json")
       try {
         const outcome = await runtime.runner.submit<ActionResponse>({
           kind: FRP_SAVE_KIND,
@@ -49,17 +39,16 @@ export const createFrpRouter = (runtime: TaskRuntime) =>
             return { status: 200, body: parsed.data }
           },
         })
-        return toTaskHttpResponse(outcome, 200)
+        return respondTaskOutcome(c, outcome, 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondCommonError(c, error)
       }
-    },
-
-    probeFrpProxy: async ({ body }) => {
+    })
+    .openapi(frpRoutes.probeFrpProxy, async (c) => {
+      const body = c.req.valid("json")
       try {
-        return { status: 200 as const, body: await probeFrpProxy(body) }
+        return c.json(await probeFrpProxy(body), 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondCommonError(c, error)
       }
-    },
-  })
+    })

@@ -3,6 +3,7 @@ import http from "node:http"
 import type { AddressInfo } from "node:net"
 import os from "node:os"
 import path from "node:path"
+import { getRequestListener } from "@hono/node-server"
 import { createApp } from "@server/app"
 import { afterEach, describe, expect, it } from "vitest"
 import { MediaStore } from "./store"
@@ -19,7 +20,7 @@ const createTempDir = (prefix: string): string => {
 
 const listenApp = (app: ReturnType<typeof createApp>): Promise<number> =>
   new Promise((resolve, reject) => {
-    const server = http.createServer(app)
+    const server = http.createServer(getRequestListener(app.fetch))
     servers.push(server)
     server.listen(0, "127.0.0.1", () => {
       resolve((server.address() as AddressInfo).port)

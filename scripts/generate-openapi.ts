@@ -1,18 +1,24 @@
 import { mkdirSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
-import { contract } from "@shared/api-contract"
-import { generateOpenApi } from "@ts-rest/open-api"
+import { OpenAPIHono } from "@hono/zod-openapi"
+import { openApiRoutes } from "@shared/api-contract"
 import { stringify } from "yaml"
 
 const projectRoot = join(import.meta.dirname, "..")
 const outputPath = join(projectRoot, "generated", "openapi.yaml")
 
-const document = generateOpenApi(contract, {
+const docApp = new OpenAPIHono()
+for (const route of Object.values(openApiRoutes)) {
+  docApp.openAPIRegistry.registerPath(route)
+}
+
+const document = docApp.getOpenAPI31Document({
+  openapi: "3.1.0",
   info: {
     title: "Freewind Computer Manager",
     version: "0.0.1",
   },
-  // contract 的 pathPrefix 已把 /api 加回 path，所以 server 用同源根路径。
+  // 路由路径本身已含 /api 前缀，所以 server 用同源根路径。
   servers: [{ url: "/", description: "同源（dev 与生产都共用一个端口）" }],
 })
 

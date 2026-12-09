@@ -1,9 +1,10 @@
 import { timingSafeEqual } from "node:crypto"
-import { contract } from "@shared/api-contract"
+import { authRoutes } from "@shared/api-contract/routes/auth"
 import { API_BASE, ApiPath } from "@shared/api-path"
 import { AUTH_COOKIE_NAME } from "@shared/auth"
-import { initServer } from "@ts-rest/express"
-import type { NextFunction, Request, Response } from "express"
+import type { Context, MiddlewareHandler } from "hono"
+import { getCookie } from "hono/cookie"
+import { type AppEnv, createDomainApp } from "./common/hono"
 import { getAuthPassword, isAuthConfigured } from "./env"
 
 /**
@@ -16,8 +17,6 @@ import { getAuthPassword, isAuthConfigured } from "./env"
  * - 认证只拦 /api；页面与静态资源全部交给 SPA —— 登录界面是前端组件。
  * - 认证中间件只做核对，不再维护进程内 session，所以 dev 热重载不会让用户被动登出。
  */
-
-const s = initServer()
 
 /** 免鉴权端点：登录页与局域网扫描轻探测使用。 */
 const AUTH_EXEMPT_PATHS: ReadonlySet<string> = new Set([
@@ -69,22 +68,13 @@ const recordSuccess = (ip: string): void => {
 /* ---------- 凭据与地址 ---------- */
 
 /** Authorization: Bearer 优先，其次 cookie。 */
-const extractPassword = (request: Request): string | null => {
-  const authorization = request.headers.authorization
+const extractPassword = (c: Context<AppEnv>): string | null => {
+  const authorization = c.req.header("authorization")
   if (authorization?.startsWith("Bearer ")) {
     return authorization.slice("Bearer ".length)
   }
-  for (const part of request.headers.cookie?.split(";") ?? []) {
-    const index = part.indexOf("=")
-    if (index > 0 && part.slice(0, index).trim() === AUTH_COOKIE_NAME) {
-      const raw = part.slice(index + 1).trim()
-      try {
-        return decodeURIComponent(raw)
-      } catch {
-        return raw
-      }
-    }
-  }
+  const cookieVal = getCookie(c, AUTH_COOKIE_NAME)
+  if (cookieVal !== undefined) return cookieVal
   return null
 }
 
@@ -92,8 +82,8 @@ const extractPassword = (request: Request): string | null => {
  * 本机直连部署取 TCP 对端地址，不信任可伪造的 X-Forwarded-For；
  * IPv6 映射地址要剥掉 ::ffff: 前缀才能与 IPv4 归一。
  */
-const getClientIp = (request: Request): string => {
-  const raw = request.socket?.remoteAddress ?? ""
+const getClientIp = (c: Context<AppEnv>): string => {
+  const raw = c.env?.incoming?.socket?.remoteAddress ?? ""
   return raw.startsWith("::ffff:") ? raw.slice("::ffff:".length) : raw
 }
 
@@ -108,114 +98,89 @@ const tooManyAttempts = (seconds: number) => ({
   message: `尝试过于频繁，请 ${seconds} 秒后重试`,
 })
 
-export const createAuthManager = () => {
-  const middleware = (
-    request: Request,
-    response: Response,
-    next: NextFunction
-  ): void => {
-    const path = request.path
+export const createAuthManager = (): {
+  middleware: MiddlewareHandler<AppEnv>
+} => {
+  const middleware: MiddlewareHandler<AppEnv> = async (c, next) => {
+    const path = c.req.path
     const isApi = path === API_BASE || path.startsWith(`${API_BASE}/`)
     // 非 API（页面、静态资源）交给 SPA；登录端点自身免鉴权。
     if (!isApi || AUTH_EXEMPT_PATHS.has(path)) {
-      next()
+      await next()
       return
     }
 
     const password = getAuthPassword()
     // 未配置密码时 fail-closed：接口一律拒绝，不因为“本机”而放行。
     if (!password) {
-      response.status(401).json({ message: "服务尚未配置访问密码" })
-      return
+      return c.json({ message: "服务尚未配置访问密码" }, 401)
     }
 
-    const ip = getClientIp(request)
+    const ip = getClientIp(c)
     const lockedSecs = lockRemainingSecs(ip)
     if (lockedSecs > 0) {
-      response.setHeader("Retry-After", String(lockedSecs))
-      response.status(429).json(tooManyAttempts(lockedSecs))
-      return
+      c.header("Retry-After", String(lockedSecs))
+      return c.json(tooManyAttempts(lockedSecs), 429)
     }
 
-    const credential = extractPassword(request)
+    const credential = extractPassword(c)
     if (!credential) {
-      response.status(401).json({ message: "需要访问密码" })
-      return
+      return c.json({ message: "需要访问密码" }, 401)
     }
 
     if (!safeEqual(credential, password)) {
       recordFailure(ip)
       const afterFailureSecs = lockRemainingSecs(ip)
       if (afterFailureSecs > 0) {
-        response.setHeader("Retry-After", String(afterFailureSecs))
-        response.status(429).json(tooManyAttempts(afterFailureSecs))
-        return
+        c.header("Retry-After", String(afterFailureSecs))
+        return c.json(tooManyAttempts(afterFailureSecs), 429)
       }
-      response.status(401).json({ message: "密码错误" })
-      return
+      return c.json({ message: "密码错误" }, 401)
     }
 
     recordSuccess(ip)
-    next()
+    await next()
   }
 
   return { middleware }
 }
 
-/**
- * 取共享 contract 里已带 /api 前缀的本域路由。express 挂载与客户端必须同源，
- * 直接用 routes/auth.ts 的裸路径会注册到 /auth/*，与前端请求的 /api/auth/* 不一致。
- */
-export const authContract = {
-  getAuthStatus: contract.getAuthStatus,
-  login: contract.login,
-}
-
-export const createAuthRouter = () =>
-  s.router(authContract, {
-    getAuthStatus: async ({ req }) => {
+export const createAuthApp = () =>
+  createDomainApp()
+    .openapi(authRoutes.getAuthStatus, (c) => {
       const configured = isAuthConfigured()
       if (!configured) {
-        return {
-          status: 200 as const,
-          body: { authenticated: false, configured: false },
-        }
+        return c.json({ authenticated: false, configured: false }, 200)
       }
-      const credential = extractPassword(req)
-      return {
-        status: 200 as const,
-        body: {
+      const credential = extractPassword(c)
+      return c.json(
+        {
           authenticated:
             credential !== null && safeEqual(credential, getAuthPassword()),
           configured: true,
         },
-      }
-    },
-    login: async ({ body, req, res }) => {
+        200
+      )
+    })
+    .openapi(authRoutes.login, (c) => {
+      const body = c.req.valid("json")
       const password = getAuthPassword()
-      const ip = getClientIp(req)
+      const ip = getClientIp(c)
       const lockedSecs = lockRemainingSecs(ip)
       if (lockedSecs > 0) {
-        res.setHeader("Retry-After", String(lockedSecs))
-        return { status: 429 as const, body: tooManyAttempts(lockedSecs) }
+        c.header("Retry-After", String(lockedSecs))
+        return c.json(tooManyAttempts(lockedSecs), 429)
       }
       // 密码错误与未配置密码返回同一文案，不对外区分原因。
       if (!password || !safeEqual(body.password, password)) {
         recordFailure(ip)
         const afterFailureSecs = lockRemainingSecs(ip)
         if (afterFailureSecs > 0) {
-          res.setHeader("Retry-After", String(afterFailureSecs))
-          return {
-            status: 429 as const,
-            body: tooManyAttempts(afterFailureSecs),
-          }
+          c.header("Retry-After", String(afterFailureSecs))
+          return c.json(tooManyAttempts(afterFailureSecs), 429)
         }
-        return {
-          status: 401 as const,
-          body: { message: "密码错误或服务尚未配置密码" },
-        }
+        return c.json({ message: "密码错误或服务尚未配置密码" }, 401)
       }
       recordSuccess(ip)
-      return { status: 200 as const, body: { authenticated: true as const } }
-    },
-  })
+      return c.json({ authenticated: true as const }, 200)
+    })

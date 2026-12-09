@@ -1,5 +1,11 @@
-import { ApiPath, toContractPath } from "@shared/api-path"
-import { c } from "../init"
+import { ApiPath, toOpenApiPath } from "@shared/api-path"
+import {
+  createRoute,
+  errorResponses,
+  jsonBody,
+  jsonContent,
+  noContent,
+} from "../openapi"
 import {
   AiCallExecutionSchema,
   AiCallPersonaCreateSchema,
@@ -15,108 +21,129 @@ import {
   AiCallTranscribeRequestSchema,
   AiCallTranscribeResponseSchema,
 } from "../schemas/ai-call"
-import { ApiErrorSchema } from "../schemas/common"
 
-const errorResponses = {
-  400: ApiErrorSchema,
-  401: ApiErrorSchema,
-  403: ApiErrorSchema,
-  404: ApiErrorSchema,
-  409: ApiErrorSchema,
-  500: ApiErrorSchema,
-} as const
+const callErrors = errorResponses(400, 401, 403, 404, 409, 500)
 
-/**
- * AI 通话契约。
- *
- * 通话是线性的：一个会话里只有来回的消息，没有线程分支，也不需要未读数。
- * 对话本身是 SSE 传输例外，见 handlers 里的独立挂载。
- */
 export const aiCallRoutes = {
-  /** 语音识别：服务端整句识别，结果直接交给 Agent。 */
-  transcribeAiCallAudio: {
-    method: "POST",
-    path: toContractPath(ApiPath.aiCallTranscribe),
-    body: AiCallTranscribeRequestSchema,
-    responses: { 200: AiCallTranscribeResponseSchema, ...errorResponses },
-  },
-  /** 通话自己的设置：与 AI 助手的设置分开，可自定义说话的提示词。 */
-  /** 通话角色：每个角色一套提示词与自己的模型。 */
-  listAiCallPersonas: {
-    method: "GET",
-    path: toContractPath(ApiPath.aiCallPersonas),
-    responses: { 200: AiCallPersonaListSchema, ...errorResponses },
-  },
-  createAiCallPersona: {
-    method: "POST",
-    path: toContractPath(ApiPath.aiCallPersonas),
-    body: AiCallPersonaCreateSchema,
-    responses: { 201: AiCallPersonaSchema, ...errorResponses },
-  },
-  updateAiCallPersona: {
-    method: "PUT",
-    path: toContractPath(ApiPath.aiCallPersona),
-    pathParams: AiCallPersonaPathSchema,
-    body: AiCallPersonaUpdateSchema,
-    responses: { 200: AiCallPersonaSchema, ...errorResponses },
-  },
-  deleteAiCallPersona: {
-    method: "DELETE",
-    path: toContractPath(ApiPath.aiCallPersona),
-    pathParams: AiCallPersonaPathSchema,
-    responses: { 204: null, ...errorResponses },
-  },
-  listAiCallSessions: {
-    method: "GET",
-    path: toContractPath(ApiPath.aiCallSessions),
-    responses: { 200: AiCallSessionListSchema, ...errorResponses },
-  },
-  createAiCallSession: {
-    method: "POST",
-    path: toContractPath(ApiPath.aiCallSessions),
-    body: AiCallSessionCreateSchema,
-    responses: { 201: AiCallSessionDetailSchema, ...errorResponses },
-  },
-  getAiCallSession: {
-    method: "GET",
-    path: toContractPath(ApiPath.aiCallSession),
-    pathParams: AiCallSessionPathSchema,
-    responses: { 200: AiCallSessionDetailSchema, ...errorResponses },
-  },
-  updateAiCallSession: {
-    method: "PATCH",
-    path: toContractPath(ApiPath.aiCallSession),
-    pathParams: AiCallSessionPathSchema,
-    body: AiCallSessionUpdateSchema,
-    responses: { 200: AiCallSessionDetailSchema, ...errorResponses },
-  },
-  deleteAiCallSession: {
-    method: "DELETE",
-    path: toContractPath(ApiPath.aiCallSession),
-    pathParams: AiCallSessionPathSchema,
-    responses: { 204: null, ...errorResponses },
-  },
-  /** 当前执行：没有执行时 execution 为 null。 */
-  getAiCallExecution: {
-    method: "GET",
-    path: toContractPath(ApiPath.aiCallExecution),
-    pathParams: AiCallSessionPathSchema,
-    responses: { 200: AiCallExecutionSchema, ...errorResponses },
-  },
-  /** 挂断：只标结束时间与最后活跃时间，消息历史全部保留。 */
-  finishAiCallSession: {
-    method: "POST",
-    path: toContractPath(ApiPath.aiCallFinish),
-    pathParams: AiCallSessionPathSchema,
-    body: c.noBody(),
-    responses: { 200: AiCallSessionDetailSchema, ...errorResponses },
-  },
-  /** 打断后停掉当前执行：这是取消执行的唯一入口。 */
-  stopAiCallExecution: {
-    method: "POST",
-    path: toContractPath(ApiPath.aiCallExecutionStop),
-    pathParams: AiCallSessionPathSchema,
-    body: c.noBody(),
-    responses: { 200: AiCallExecutionSchema, ...errorResponses },
-  },
+  transcribeAiCallAudio: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.aiCallTranscribe),
+    request: { body: jsonBody(AiCallTranscribeRequestSchema) },
+    responses: {
+      200: jsonContent(AiCallTranscribeResponseSchema, "语音识别文本"),
+      ...callErrors,
+    },
+  }),
+  listAiCallPersonas: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.aiCallPersonas),
+    responses: {
+      200: jsonContent(AiCallPersonaListSchema, "通话角色列表"),
+      ...callErrors,
+    },
+  }),
+  createAiCallPersona: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.aiCallPersonas),
+    request: { body: jsonBody(AiCallPersonaCreateSchema) },
+    responses: {
+      201: jsonContent(AiCallPersonaSchema, "已创建通话角色"),
+      ...callErrors,
+    },
+  }),
+  updateAiCallPersona: createRoute({
+    method: "put",
+    path: toOpenApiPath(ApiPath.aiCallPersona),
+    request: {
+      params: AiCallPersonaPathSchema,
+      body: jsonBody(AiCallPersonaUpdateSchema),
+    },
+    responses: {
+      200: jsonContent(AiCallPersonaSchema, "已更新通话角色"),
+      ...callErrors,
+    },
+  }),
+  deleteAiCallPersona: createRoute({
+    method: "delete",
+    path: toOpenApiPath(ApiPath.aiCallPersona),
+    request: { params: AiCallPersonaPathSchema },
+    responses: {
+      204: noContent("已删除通话角色"),
+      ...callErrors,
+    },
+  }),
+  listAiCallSessions: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.aiCallSessions),
+    responses: {
+      200: jsonContent(AiCallSessionListSchema, "通话会话列表"),
+      ...callErrors,
+    },
+  }),
+  createAiCallSession: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.aiCallSessions),
+    request: { body: jsonBody(AiCallSessionCreateSchema) },
+    responses: {
+      201: jsonContent(AiCallSessionDetailSchema, "已创建通话会话"),
+      ...callErrors,
+    },
+  }),
+  getAiCallSession: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.aiCallSession),
+    request: { params: AiCallSessionPathSchema },
+    responses: {
+      200: jsonContent(AiCallSessionDetailSchema, "通话会话详情"),
+      ...callErrors,
+    },
+  }),
+  updateAiCallSession: createRoute({
+    method: "patch",
+    path: toOpenApiPath(ApiPath.aiCallSession),
+    request: {
+      params: AiCallSessionPathSchema,
+      body: jsonBody(AiCallSessionUpdateSchema),
+    },
+    responses: {
+      200: jsonContent(AiCallSessionDetailSchema, "已更新通话会话"),
+      ...callErrors,
+    },
+  }),
+  deleteAiCallSession: createRoute({
+    method: "delete",
+    path: toOpenApiPath(ApiPath.aiCallSession),
+    request: { params: AiCallSessionPathSchema },
+    responses: {
+      204: noContent("已删除通话会话"),
+      ...callErrors,
+    },
+  }),
+  getAiCallExecution: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.aiCallExecution),
+    request: { params: AiCallSessionPathSchema },
+    responses: {
+      200: jsonContent(AiCallExecutionSchema, "通话执行状态"),
+      ...callErrors,
+    },
+  }),
+  finishAiCallSession: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.aiCallFinish),
+    request: { params: AiCallSessionPathSchema },
+    responses: {
+      200: jsonContent(AiCallSessionDetailSchema, "已挂断通话"),
+      ...callErrors,
+    },
+  }),
+  stopAiCallExecution: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.aiCallExecutionStop),
+    request: { params: AiCallSessionPathSchema },
+    responses: {
+      200: jsonContent(AiCallExecutionSchema, "已停止执行"),
+      ...callErrors,
+    },
+  }),
 } as const

@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { booleanQuery, stringArrayQuery } from "../openapi"
 import { ActionResponseSchema } from "./common"
 
 export const FileEntrySchema = z.object({
@@ -28,11 +29,11 @@ export const PathQuerySchema = z.object({
 })
 
 /**
- * ts-rest client 把数组编码成 `paths[0]=…&paths[1]=…`，
- * 服务端因此必须使用 extended query parser 才能还原成数组。
+ * 删除文件数组 query：Hono 默认用重复键（`?paths=a&paths=b`），
+ * 也兼容单个字符串（`?paths=a`）归一化为数组。
  */
 export const PathsQuerySchema = z.object({
-  paths: z.array(z.string().min(1)).min(1).max(64),
+  paths: stringArrayQuery(z.array(z.string().min(1)).min(1).max(64)),
 })
 
 export const CreateEntryBodySchema = z.object({
@@ -69,8 +70,8 @@ export const FileSearchQuerySchema = z.object({
   root: z.string().default(""),
   query: z.string().min(1).max(256),
   mode: FileSearchModeSchema.default("substring"),
-  caseSensitive: z.coerce.boolean().default(false),
-  searchContent: z.coerce.boolean().default(false),
+  caseSensitive: booleanQuery(false),
+  searchContent: booleanQuery(false),
   maxDepth: z.coerce.number().int().min(1).max(8).default(3),
   limit: z.coerce.number().int().min(1).max(500).default(200),
 })

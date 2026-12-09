@@ -5,8 +5,14 @@ import type {
   ServiceLogsResponse,
   ServicesResponse,
 } from "@shared/api-contract"
-import { apiClient, taskRequestHeaders, unwrap } from "./client"
+import {
+  createDomainClient,
+  taskRequestHeaders,
+  unwrapResponse,
+} from "./client"
 import { type Execution, runExecution } from "./execution"
+
+const systemServicesApi = createDomainClient<"systemServices">()
 
 type ServiceTarget = {
   label: string
@@ -15,17 +21,19 @@ type ServiceTarget = {
 }
 
 export const fetchSystemServices = async (): Promise<ServicesResponse> =>
-  unwrap<ServicesResponse>(await apiClient.listSystemServices())
+  unwrapResponse<ServicesResponse>(
+    await systemServicesApi.api["system-services"].services.$get()
+  )
 
 export const fetchSystemServiceLogs = async (
   query: ServiceLogsQuery,
   options?: { signal?: AbortSignal }
 ): Promise<ServiceLogsResponse> =>
-  unwrap<ServiceLogsResponse>(
-    await apiClient.getSystemServiceLogs({
-      query,
-      fetchOptions: options?.signal ? { signal: options.signal } : undefined,
-    })
+  unwrapResponse<ServiceLogsResponse>(
+    await systemServicesApi.api["system-services"].logs.$get(
+      { query },
+      options?.signal ? { init: { signal: options.signal } } : undefined
+    )
   )
 
 /**
@@ -37,9 +45,9 @@ export const startSystemService = async (
   target: ServiceTarget
 ): Promise<Execution<ActionResponse>> =>
   runExecution<ActionResponse>(() =>
-    apiClient.startSystemService({
-      body: target,
-      headers: taskRequestHeaders(requestId),
+    systemServicesApi.api["system-services"].run.$put({
+      json: target,
+      header: taskRequestHeaders(requestId),
     })
   )
 
@@ -48,9 +56,9 @@ export const stopSystemService = async (
   target: ServiceTarget
 ): Promise<Execution<ActionResponse>> =>
   runExecution<ActionResponse>(() =>
-    apiClient.stopSystemService({
+    systemServicesApi.api["system-services"].run.$delete({
       query: target,
-      headers: taskRequestHeaders(requestId),
+      header: taskRequestHeaders(requestId),
     })
   )
 
@@ -59,9 +67,9 @@ export const restartSystemService = async (
   target: ServiceTarget
 ): Promise<Execution<ActionResponse>> =>
   runExecution<ActionResponse>(() =>
-    apiClient.restartSystemService({
-      body: target,
-      headers: taskRequestHeaders(requestId),
+    systemServicesApi.api["system-services"].restart.$post({
+      json: target,
+      header: taskRequestHeaders(requestId),
     })
   )
 
@@ -70,9 +78,9 @@ export const loadSystemService = async (
   target: ServiceTarget
 ): Promise<Execution<ActionResponse>> =>
   runExecution<ActionResponse>(() =>
-    apiClient.loadSystemService({
-      body: target,
-      headers: taskRequestHeaders(requestId),
+    systemServicesApi.api["system-services"].loaded.$put({
+      json: target,
+      header: taskRequestHeaders(requestId),
     })
   )
 
@@ -81,9 +89,9 @@ export const uninstallSystemService = async (
   target: ServiceTarget
 ): Promise<Execution<ActionResponse>> =>
   runExecution<ActionResponse>(() =>
-    apiClient.uninstallSystemService({
+    systemServicesApi.api["system-services"].service.$delete({
       query: target,
-      headers: taskRequestHeaders(requestId),
+      header: taskRequestHeaders(requestId),
     })
   )
 
@@ -92,9 +100,9 @@ export const trashSystemService = async (
   target: ServiceTarget
 ): Promise<Execution<ActionResponse>> =>
   runExecution<ActionResponse>(() =>
-    apiClient.trashSystemService({
+    systemServicesApi.api["system-services"].trash.$delete({
       query: target,
-      headers: taskRequestHeaders(requestId),
+      header: taskRequestHeaders(requestId),
     })
   )
 
@@ -103,9 +111,9 @@ export const setSystemServiceEnabled = async (
   target: ServiceTarget & { disabled: boolean }
 ): Promise<Execution<ActionResponse>> =>
   runExecution<ActionResponse>(() =>
-    apiClient.setSystemServiceEnabled({
-      body: target,
-      headers: taskRequestHeaders(requestId),
+    systemServicesApi.api["system-services"].service.$patch({
+      json: target,
+      header: taskRequestHeaders(requestId),
     })
   )
 
@@ -114,8 +122,8 @@ export const revealSystemService = async (
   target: ServiceTarget
 ): Promise<Execution<ActionResponse>> =>
   runExecution<ActionResponse>(() =>
-    apiClient.revealSystemService({
-      body: target,
-      headers: taskRequestHeaders(requestId),
+    systemServicesApi.api["system-services"].reveal.$post({
+      json: target,
+      header: taskRequestHeaders(requestId),
     })
   )

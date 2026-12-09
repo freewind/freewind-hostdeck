@@ -1,5 +1,10 @@
-import { ApiPath, toContractPath } from "@shared/api-path"
-import { ApiErrorSchema } from "../schemas/common"
+import { ApiPath, toOpenApiPath } from "@shared/api-path"
+import {
+  createRoute,
+  fullErrorResponses,
+  jsonBody,
+  jsonContent,
+} from "../openapi"
 import {
   DatabaseDeleteBodySchema,
   DatabaseDeleteResultSchema,
@@ -15,96 +20,86 @@ import {
   DatabaseUpdateBodySchema,
 } from "../schemas/database"
 
-/**
- * 通用数据管理：表名只是路径参数，不在契约里写死任何业务表。
- * 每个端点都显式声明 400/401/403/404/409/429/500，错误不合并成一种。
- */
-const errorResponses = {
-  400: ApiErrorSchema,
-  401: ApiErrorSchema,
-  403: ApiErrorSchema,
-  404: ApiErrorSchema,
-  409: ApiErrorSchema,
-  429: ApiErrorSchema,
-  500: ApiErrorSchema,
-} as const
-
 export const databaseRoutes = {
-  // 列出可管理的表与视图，附带每张表的操作能力；只读。
-  listDatabaseTables: {
-    method: "GET",
-    path: toContractPath(ApiPath.databaseTables),
-    query: DatabaseScopeQuerySchema,
+  listDatabaseTables: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.databaseTables),
+    request: { query: DatabaseScopeQuerySchema },
     responses: {
-      200: DatabaseTablesResponseSchema,
-      ...errorResponses,
+      200: jsonContent(DatabaseTablesResponseSchema, "表与视图列表"),
+      ...fullErrorResponses,
     },
-  },
-  // 读取单表结构：列、约束、主键与结构签名；只读。
-  getDatabaseTable: {
-    method: "GET",
-    path: toContractPath(ApiPath.databaseTable),
-    pathParams: DatabaseTablePathParamsSchema,
-    query: DatabaseScopeQuerySchema,
+  }),
+  getDatabaseTable: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.databaseTable),
+    request: {
+      params: DatabaseTablePathParamsSchema,
+      query: DatabaseScopeQuerySchema,
+    },
     responses: {
-      200: DatabaseTableSchema,
-      ...errorResponses,
+      200: jsonContent(DatabaseTableSchema, "表结构详情"),
+      ...fullErrorResponses,
     },
-  },
-  // 分页读取记录，支持筛选与排序；只读，不产生任何写入副作用。
-  listDatabaseRecords: {
-    method: "GET",
-    path: toContractPath(ApiPath.databaseRecords),
-    pathParams: DatabaseTablePathParamsSchema,
-    query: DatabaseRecordsQuerySchema,
+  }),
+  listDatabaseRecords: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.databaseRecords),
+    request: {
+      params: DatabaseTablePathParamsSchema,
+      query: DatabaseRecordsQuerySchema,
+    },
     responses: {
-      200: DatabaseRecordsResponseSchema,
-      ...errorResponses,
+      200: jsonContent(DatabaseRecordsResponseSchema, "分页记录列表"),
+      ...fullErrorResponses,
     },
-  },
-  // 单条记录：复合主键放进 query，路径里只保留表名。
-  getDatabaseRecord: {
-    method: "GET",
-    path: toContractPath(ApiPath.databaseRecord),
-    pathParams: DatabaseTablePathParamsSchema,
-    query: DatabaseRecordQuerySchema,
+  }),
+  getDatabaseRecord: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.databaseRecord),
+    request: {
+      params: DatabaseTablePathParamsSchema,
+      query: DatabaseRecordQuerySchema,
+    },
     responses: {
-      200: DatabaseRecordResponseSchema,
-      ...errorResponses,
+      200: jsonContent(DatabaseRecordResponseSchema, "单条记录详情"),
+      ...fullErrorResponses,
     },
-  },
-  // 新增一行：201 与创建后的记录，调用方据此拿到签名，不必再读一次。
-  createDatabaseRecord: {
-    method: "POST",
-    path: toContractPath(ApiPath.databaseRecords),
-    pathParams: DatabaseTablePathParamsSchema,
-    body: DatabaseInsertBodySchema,
+  }),
+  createDatabaseRecord: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.databaseRecords),
+    request: {
+      params: DatabaseTablePathParamsSchema,
+      body: jsonBody(DatabaseInsertBodySchema),
+    },
     responses: {
-      201: DatabaseRecordResponseSchema,
-      ...errorResponses,
+      201: jsonContent(DatabaseRecordResponseSchema, "已创建记录"),
+      ...fullErrorResponses,
     },
-  },
-  // 修改一行：主键与 expectedSignature 都在 body 里，缺少就拒绝，不做整表更新。
-  updateDatabaseRecord: {
-    method: "PATCH",
-    path: toContractPath(ApiPath.databaseRecords),
-    pathParams: DatabaseTablePathParamsSchema,
-    body: DatabaseUpdateBodySchema,
+  }),
+  updateDatabaseRecord: createRoute({
+    method: "patch",
+    path: toOpenApiPath(ApiPath.databaseRecords),
+    request: {
+      params: DatabaseTablePathParamsSchema,
+      body: jsonBody(DatabaseUpdateBodySchema),
+    },
     responses: {
-      200: DatabaseRecordResponseSchema,
-      ...errorResponses,
+      200: jsonContent(DatabaseRecordResponseSchema, "已更新记录"),
+      ...fullErrorResponses,
     },
-  },
-  // 批量删除是一次复杂动作，用 POST；单条删除复用一个元素。
-  // DELETE 不允许带 body，所以不走 DELETE 方法。
-  deleteDatabaseRecords: {
-    method: "POST",
-    path: toContractPath(ApiPath.databaseRecordDelete),
-    pathParams: DatabaseTablePathParamsSchema,
-    body: DatabaseDeleteBodySchema,
+  }),
+  deleteDatabaseRecords: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.databaseRecordDelete),
+    request: {
+      params: DatabaseTablePathParamsSchema,
+      body: jsonBody(DatabaseDeleteBodySchema),
+    },
     responses: {
-      200: DatabaseDeleteResultSchema,
-      ...errorResponses,
+      200: jsonContent(DatabaseDeleteResultSchema, "批量删除结果"),
+      ...fullErrorResponses,
     },
-  },
+  }),
 } as const

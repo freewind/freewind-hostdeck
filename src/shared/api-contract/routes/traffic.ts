@@ -1,7 +1,12 @@
-import { ApiPath, toContractPath } from "@shared/api-path"
-import { c } from "../init"
+import { ApiPath, toOpenApiPath } from "@shared/api-path"
 import {
-  ApiErrorSchema,
+  commonErrorResponses,
+  createRoute,
+  errorResponses,
+  jsonBody,
+  jsonContent,
+} from "../openapi"
+import {
   KillProcessesBodySchema,
   KillProcessesResponseSchema,
   TaskAcceptedSchema,
@@ -18,83 +23,81 @@ import {
   TrafficStatusSchema,
 } from "../schemas/traffic"
 
-const errorResponses = {
-  400: ApiErrorSchema,
-  403: ApiErrorSchema,
-  404: ApiErrorSchema,
-  500: ApiErrorSchema,
-} as const
+const conflictError = errorResponses(409)
 
 export const trafficRoutes = {
-  getTrafficStatus: {
-    method: "GET",
-    path: toContractPath(ApiPath.trafficStatus),
+  getTrafficStatus: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.trafficStatus),
     responses: {
-      200: TrafficStatusSchema,
-      ...errorResponses,
+      200: jsonContent(TrafficStatusSchema, "流量状态"),
+      ...commonErrorResponses,
     },
-  },
-  listTrafficSnapshots: {
-    method: "GET",
-    path: toContractPath(ApiPath.trafficSnapshots),
+  }),
+  listTrafficSnapshots: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.trafficSnapshots),
     responses: {
-      200: TrafficSnapshotsResponseSchema,
-      ...errorResponses,
+      200: jsonContent(TrafficSnapshotsResponseSchema, "流量快照列表"),
+      ...commonErrorResponses,
     },
-  },
-  listTrafficGroups: {
-    method: "GET",
-    path: toContractPath(ApiPath.trafficGroups),
-    query: TrafficGroupsQuerySchema,
+  }),
+  listTrafficGroups: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.trafficGroups),
+    request: { query: TrafficGroupsQuerySchema },
     responses: {
-      200: TrafficGroupsResponseSchema,
-      ...errorResponses,
+      200: jsonContent(TrafficGroupsResponseSchema, "流量进程明细"),
+      ...commonErrorResponses,
     },
-  },
+  }),
   // 保存、合并、删除都会重算增量链，因此共用一把域级锁，并且都是长任务。
-  createTrafficSnapshot: {
-    method: "POST",
-    path: toContractPath(ApiPath.trafficSnapshots),
-    body: c.noBody(),
-    headers: TaskRequestIdHeadersSchema,
+  createTrafficSnapshot: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.trafficSnapshots),
+    request: { headers: TaskRequestIdHeadersSchema },
     responses: {
-      201: SnapshotSaveResultSchema,
-      202: TaskAcceptedSchema,
-      409: ApiErrorSchema,
-      ...errorResponses,
+      201: jsonContent(SnapshotSaveResultSchema, "已创建快照"),
+      202: jsonContent(TaskAcceptedSchema, "已受理后台任务"),
+      ...conflictError,
+      ...commonErrorResponses,
     },
-  },
-  mergeTrafficSnapshots: {
-    method: "PUT",
-    path: toContractPath(ApiPath.trafficSnapshotsMerge),
-    body: MergeSnapshotsBodySchema,
-    headers: TaskRequestIdHeadersSchema,
+  }),
+  mergeTrafficSnapshots: createRoute({
+    method: "put",
+    path: toOpenApiPath(ApiPath.trafficSnapshotsMerge),
+    request: {
+      headers: TaskRequestIdHeadersSchema,
+      body: jsonBody(MergeSnapshotsBodySchema),
+    },
     responses: {
-      200: SnapshotMutationResultSchema,
-      202: TaskAcceptedSchema,
-      409: ApiErrorSchema,
-      ...errorResponses,
+      200: jsonContent(SnapshotMutationResultSchema, "已合并快照"),
+      202: jsonContent(TaskAcceptedSchema, "已受理后台任务"),
+      ...conflictError,
+      ...commonErrorResponses,
     },
-  },
-  deleteTrafficSnapshots: {
-    method: "DELETE",
-    path: toContractPath(ApiPath.trafficSnapshots),
-    query: DeleteSnapshotsQuerySchema,
-    headers: TaskRequestIdHeadersSchema,
+  }),
+  deleteTrafficSnapshots: createRoute({
+    method: "delete",
+    path: toOpenApiPath(ApiPath.trafficSnapshots),
+    request: {
+      headers: TaskRequestIdHeadersSchema,
+      query: DeleteSnapshotsQuerySchema,
+    },
     responses: {
-      200: SnapshotMutationResultSchema,
-      202: TaskAcceptedSchema,
-      409: ApiErrorSchema,
-      ...errorResponses,
+      200: jsonContent(SnapshotMutationResultSchema, "已删除快照"),
+      202: jsonContent(TaskAcceptedSchema, "已受理后台任务"),
+      ...conflictError,
+      ...commonErrorResponses,
     },
-  },
-  killTrafficProcesses: {
-    method: "POST",
-    path: toContractPath(ApiPath.trafficProcessesKill),
-    body: KillProcessesBodySchema,
+  }),
+  killTrafficProcesses: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.trafficProcessesKill),
+    request: { body: jsonBody(KillProcessesBodySchema) },
     responses: {
-      200: KillProcessesResponseSchema,
-      ...errorResponses,
+      200: jsonContent(KillProcessesResponseSchema, "结束进程结果"),
+      ...commonErrorResponses,
     },
-  },
+  }),
 } as const

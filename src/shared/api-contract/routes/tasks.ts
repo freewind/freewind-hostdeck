@@ -1,5 +1,5 @@
-import { ApiPath, toContractPath } from "@shared/api-path"
-import { ApiErrorSchema } from "../schemas/common"
+import { ApiPath, toOpenApiPath } from "@shared/api-path"
+import { createRoute, errorResponses, jsonContent } from "../openapi"
 import {
   TaskIdPathParamsSchema,
   TaskListQuerySchema,
@@ -7,31 +7,27 @@ import {
   TaskRecordSchema,
 } from "../schemas/tasks"
 
-const errorResponses = {
-  400: ApiErrorSchema,
-  401: ApiErrorSchema,
-  500: ApiErrorSchema,
-} as const
+const taskErrors = errorResponses(400, 401, 500)
 
 /** 任务查询只读，不产生业务写入副作用。 */
 export const tasksRoutes = {
-  listTasks: {
-    method: "GET",
-    path: toContractPath(ApiPath.tasks),
-    query: TaskListQuerySchema,
+  listTasks: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.tasks),
+    request: { query: TaskListQuerySchema },
     responses: {
-      200: TaskListResponseSchema,
-      ...errorResponses,
+      200: jsonContent(TaskListResponseSchema, "任务列表"),
+      ...taskErrors,
     },
-  },
-  getTask: {
-    method: "GET",
-    path: toContractPath(ApiPath.task),
-    pathParams: TaskIdPathParamsSchema,
+  }),
+  getTask: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.task),
+    request: { params: TaskIdPathParamsSchema },
     responses: {
-      200: TaskRecordSchema,
-      ...errorResponses,
-      404: ApiErrorSchema,
+      200: jsonContent(TaskRecordSchema, "任务详情"),
+      ...taskErrors,
+      ...errorResponses(404),
     },
-  },
+  }),
 } as const

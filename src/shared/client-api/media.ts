@@ -13,10 +13,10 @@ import type { MediaKind } from "@shared/media"
 import { buildAuthorizationHeader } from "./access-password"
 import {
   ApiRequestError,
-  apiClient,
   assertWriteOnline,
+  createDomainClient,
   dispatchUnauthorized,
-  unwrap,
+  unwrapResponse,
 } from "./client"
 import {
   isGlobalUnauthorizedResponse,
@@ -24,46 +24,56 @@ import {
 } from "./host-target"
 import { beginWrite } from "./write-activity"
 
+const mediaApi = createDomainClient<"media">()
+
 export const fetchMediaLibrary = async (
   kind: MediaKind,
   options?: { signal?: AbortSignal }
 ): Promise<MediaLibraryResponse> =>
-  unwrap<MediaLibraryResponse>(
-    await apiClient.getMediaLibrary({
-      params: { kind },
-      fetchOptions: options?.signal ? { signal: options.signal } : undefined,
-    })
+  unwrapResponse<MediaLibraryResponse>(
+    await mediaApi.api.media[":kind"].$get(
+      { param: { kind } },
+      options?.signal ? { init: { signal: options.signal } } : undefined
+    )
   )
 
 export const addMediaFolder = async (
   kind: MediaKind,
   body: AddMediaFolderBody
 ): Promise<MediaFolder> =>
-  unwrap<MediaFolder>(
-    await apiClient.addMediaFolder({ params: { kind }, body })
+  unwrapResponse<MediaFolder>(
+    await mediaApi.api.media[":kind"].folders.$post({
+      param: { kind },
+      json: body,
+    })
   )
 
 export const deleteMediaFolder = async (
   kind: MediaKind,
   folderId: string
 ): Promise<ActionResponse> =>
-  unwrap<ActionResponse>(
-    await apiClient.deleteMediaFolder({ params: { kind, folderId } })
+  unwrapResponse<ActionResponse>(
+    await mediaApi.api.media[":kind"].folders[":folderId"].$delete({
+      param: { kind, folderId },
+    })
   )
 
 export const scanMediaLibrary = async (
   kind: MediaKind
 ): Promise<MediaScanResponse> =>
-  unwrap<MediaScanResponse>(
-    await apiClient.scanMediaLibrary({ params: { kind } })
+  unwrapResponse<MediaScanResponse>(
+    await mediaApi.api.media[":kind"].scan.$post({ param: { kind } })
   )
 
 export const deleteMediaItems = async (
   kind: MediaKind,
   ids: string[]
 ): Promise<DeleteMediaItemsResponse> =>
-  unwrap<DeleteMediaItemsResponse>(
-    await apiClient.deleteMediaItems({ params: { kind }, body: { ids } })
+  unwrapResponse<DeleteMediaItemsResponse>(
+    await mediaApi.api.media[":kind"].items.delete.$post({
+      param: { kind },
+      json: { ids },
+    })
   )
 
 export const mediaThumbUrl = (kind: MediaKind, itemId: string): string =>

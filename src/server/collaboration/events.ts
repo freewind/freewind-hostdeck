@@ -1,6 +1,7 @@
+import type { AppHono } from "@server/common/hono"
 import type { CollaborationEvent } from "@shared/api-contract/schemas/collaboration"
 import { ApiPath } from "@shared/api-path"
-import type express from "express"
+import { streamSSE } from "hono/streaming"
 
 type Listener = (event: CollaborationEvent) => void
 
@@ -29,32 +30,25 @@ export const COLLABORATION_SSE_EVENT = "change"
 /**
  * SSE 订阅端点。
  *
- * SSE 是传输例外：它不属于 ts-rest 契约，原因有三：
- * 1. 事件不是真相来源，只是「有变更」的通知，客户端必须回读真实数据；
- * 2. HTTP 状态码在这里没有路由语义（长连接只建立一次）；
- * 3. 契约面向有请求-响应的请求，而长连接是异步通道，放在契约里会误导调用方。
- *
- * 因此这里只做最薄的管道：鉴权由 auth 中间件保证，路径直接用 ApiPath。
+ * SSE 是传输例外：它不属于 OpenAPI JSON 契约，鉴权由 auth 中间件保证。
  */
-export const registerCollaborationEventEndpoint = (
-  app: express.Express
-): void => {
-  app.get(ApiPath.collaborationEvents, (_request, response) => {
-    response.setHeader("Content-Type", "text/event-stream")
-    response.setHeader("Cache-Control", "no-cache")
-    response.setHeader("Connection", "keep-alive")
-    response.flushHeaders()
-    response.write("event: ready\ndata: {}\n\n")
-
-    const unsubscribe = subscribeCollaborationEvents((event) => {
-      response.write(
-        `event: ${COLLABORATION_SSE_EVENT}\ndata: ${JSON.stringify(event)}\n\n`
-      )
-    })
-
-    // 断线只解除订阅：事件丢失可以接受，数据由客户端重新读取。
-    response.on("close", () => {
-      unsubscribe()
+export const registerCollaborationEventEndpoint = (app: AppHono): void => {
+  app.get(ApiPath.collaborationEvents, (c) => {
+    c.header("Connection", "keep-alive")
+    return streamSSE(c, async (stream) => {
+      await stream.writeSSE({ event: "ready", data: "{}" })
+      await new Promise<void>((resolve) => {
+        const unsubscribe = subscribeCollaborationEvents((event) => {
+          void stream.writeSSE({
+            event: COLLABORATION_SSE_EVENT,
+            data: JSON.stringify(event),
+          })
+        })
+        stream.onAbort(() => {
+          unsubscribe()
+          resolve()
+        })
+      })
     })
   })
 }

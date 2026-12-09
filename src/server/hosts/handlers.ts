@@ -1,14 +1,14 @@
+import { createDomainApp, type respondPublicError } from "@server/common/hono"
 import {
   PublicOperationError,
   publicSystemError,
 } from "@server/common/public-error"
-import { contract } from "@shared/api-contract"
+import { hostsRoutes } from "@shared/api-contract/routes/hosts"
 import {
   HOST_BEACON_APP,
   HOST_LIMITS,
   validateHostAddress,
 } from "@shared/hosts"
-import { initServer } from "@ts-rest/express"
 import {
   buildLocalHostInfo,
   getLanScanner,
@@ -17,21 +17,25 @@ import {
 import { type HostProbeFn, probeRemoteHost } from "./probe"
 import { type HostStore, toRemoteHostSummary } from "./store"
 
-const s = initServer()
-
-export const hostsContract = {
-  listHosts: contract.listHosts,
-  updateLocalHost: contract.updateLocalHost,
-  discoverHosts: contract.discoverHosts,
-  getHostBeacon: contract.getHostBeacon,
-  getHostSelf: contract.getHostSelf,
-  createHost: contract.createHost,
-  updateHost: contract.updateHost,
-  deleteHost: contract.deleteHost,
-  testHostConnection: contract.testHostConnection,
+const respondHostError = (
+  c: Parameters<typeof respondPublicError>[0],
+  error: unknown
+) => {
+  const mapped = publicSystemError(error)
+  switch (mapped.status) {
+    case 400:
+      return c.json(mapped.body, 400)
+    case 404:
+      return c.json(mapped.body, 404)
+    case 409:
+      return c.json(mapped.body, 409)
+    case 403:
+    case 500:
+      return c.json(mapped.body, 500)
+  }
 }
 
-export const createHostsRouter = (options: {
+export const createHostsApp = (options: {
   store: HostStore
   lanScanner?: LanScanController
   probe?: HostProbeFn
@@ -40,89 +44,81 @@ export const createHostsRouter = (options: {
   const lanScanner = options.lanScanner ?? getLanScanner()
   const probe = options.probe ?? probeRemoteHost
 
-  return s.router(hostsContract, {
-    listHosts: async () => {
+  return createDomainApp()
+    .openapi(hostsRoutes.listHosts, async (c) => {
       try {
         const local = await buildLocalHostInfo(store, lanScanner.getPort())
         const overview = lanScanner.getOverviewDiscovery(store)
-        return {
-          status: 200 as const,
-          body: {
+        return c.json(
+          {
             local,
             hosts: store.listRemoteHosts().map(toRemoteHostSummary),
             discovered: overview.discovered,
             scannedSubnets: overview.scannedSubnets,
             lastScannedAt: overview.lastScannedAt,
           },
-        }
+          200
+        )
       } catch (error) {
-        return publicSystemError(error)
+        return c.json(publicSystemError(error).body, 500)
       }
-    },
-
-    updateLocalHost: async ({ body }) => {
+    })
+    .openapi(hostsRoutes.updateLocalHost, async (c) => {
+      const body = c.req.valid("json")
       try {
-        store.updateLocalSettings({
-          displayName: body.displayName,
-        })
-        return {
-          status: 200 as const,
-          body: await buildLocalHostInfo(store, lanScanner.getPort()),
-        }
+        store.updateLocalSettings({ displayName: body.displayName })
+        return c.json(
+          await buildLocalHostInfo(store, lanScanner.getPort()),
+          200
+        )
       } catch (error) {
-        return publicSystemError(error)
+        return respondHostError(c, error)
       }
-    },
-
-    discoverHosts: async () => {
+    })
+    .openapi(hostsRoutes.discoverHosts, async (c) => {
       try {
         const result = await lanScanner.scanLan(store)
-        return {
-          status: 200 as const,
-          body: result,
-        }
+        return c.json(result, 200)
       } catch (error) {
-        return publicSystemError(error)
+        return c.json(publicSystemError(error).body, 500)
       }
-    },
-
-    getHostBeacon: async () => {
+    })
+    .openapi(hostsRoutes.getHostBeacon, (c) => {
       try {
         const local = store.getLocalSettings()
-        return {
-          status: 200 as const,
-          body: {
+        return c.json(
+          {
             app: HOST_BEACON_APP,
             instanceId: local.instanceId,
             displayName: local.displayName,
             platform: process.platform,
             runtimeToken: lanScanner.getRuntimeToken(),
           },
-        }
+          200
+        )
       } catch (error) {
-        return publicSystemError(error)
+        return c.json(publicSystemError(error).body, 500)
       }
-    },
-
-    getHostSelf: async () => {
+    })
+    .openapi(hostsRoutes.getHostSelf, async (c) => {
       try {
         const local = await buildLocalHostInfo(store, lanScanner.getPort())
-        return {
-          status: 200 as const,
-          body: {
+        return c.json(
+          {
             instanceId: local.instanceId,
             displayName: local.displayName,
             platform: process.platform,
             port: local.port,
             lanIp: local.primaryIp,
           },
-        }
+          200
+        )
       } catch (error) {
-        return publicSystemError(error)
+        return c.json(publicSystemError(error).body, 500)
       }
-    },
-
-    createHost: async ({ body }) => {
+    })
+    .openapi(hostsRoutes.createHost, (c) => {
+      const body = c.req.valid("json")
       try {
         const addressCheck = validateHostAddress(body.host)
         if (!addressCheck.ok) {
@@ -153,16 +149,14 @@ export const createHostsRouter = (options: {
           instanceId: body.instanceId ?? null,
           enabled: body.enabled ?? true,
         })
-        return {
-          status: 201 as const,
-          body: toRemoteHostSummary(created),
-        }
+        return c.json(toRemoteHostSummary(created), 201)
       } catch (error) {
-        return publicSystemError(error)
+        return respondHostError(c, error)
       }
-    },
-
-    updateHost: async ({ params, body }) => {
+    })
+    .openapi(hostsRoutes.updateHost, (c) => {
+      const params = c.req.valid("param")
+      const body = c.req.valid("json")
       try {
         const current = store.getRemoteHostById(params.hostId)
         if (!current) {
@@ -199,31 +193,25 @@ export const createHostsRouter = (options: {
         if (!updated) {
           throw new PublicOperationError(404, "目标主机不存在")
         }
-        return {
-          status: 200 as const,
-          body: toRemoteHostSummary(updated),
-        }
+        return c.json(toRemoteHostSummary(updated), 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondHostError(c, error)
       }
-    },
-
-    deleteHost: async ({ params }) => {
+    })
+    .openapi(hostsRoutes.deleteHost, (c) => {
+      const params = c.req.valid("param")
       try {
         const removed = store.deleteRemoteHost(params.hostId)
         if (!removed) {
           throw new PublicOperationError(404, "目标主机不存在")
         }
-        return {
-          status: 200 as const,
-          body: { message: "已删除远程主机" },
-        }
+        return c.json({ message: "已删除远程主机" }, 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondHostError(c, error)
       }
-    },
-
-    testHostConnection: async ({ body }) => {
+    })
+    .openapi(hostsRoutes.testHostConnection, async (c) => {
+      const body = c.req.valid("json")
       try {
         if ("hostId" in body) {
           const existing = store.getRemoteHostById(body.hostId)
@@ -235,7 +223,7 @@ export const createHostsRouter = (options: {
             port: existing.port,
             password: existing.password,
           })
-          return { status: 200 as const, body: result }
+          return c.json(result, 200)
         }
 
         const addressCheck = validateHostAddress(body.host)
@@ -252,10 +240,9 @@ export const createHostsRouter = (options: {
           port: body.port,
           password,
         })
-        return { status: 200 as const, body: result }
+        return c.json(result, 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondHostError(c, error)
       }
-    },
-  })
+    })
 }

@@ -6,11 +6,19 @@ import type {
   ScanTaskResult,
   TreeResponse,
 } from "@shared/api-contract"
-import { apiClient, taskRequestHeaders, unwrap } from "./client"
+import {
+  createDomainClient,
+  taskRequestHeaders,
+  unwrapResponse,
+} from "./client"
 import { type Execution, runExecution } from "./execution"
 
+const diskGrowthApi = createDomainClient<"diskGrowth">()
+
 export const fetchScans = async (): Promise<ScansResponse> =>
-  unwrap<ScansResponse>(await apiClient.listScans())
+  unwrapResponse<ScansResponse>(
+    await diskGrowthApi.api["disk-growth"].scans.$get()
+  )
 
 export const fetchEntries = async (options: {
   scanId: number
@@ -18,7 +26,9 @@ export const fetchEntries = async (options: {
   path: string
   keyword?: string
 }): Promise<EntriesResponse> =>
-  unwrap<EntriesResponse>(await apiClient.listEntries({ query: options }))
+  unwrapResponse<EntriesResponse>(
+    await diskGrowthApi.api["disk-growth"].entries.$get({ query: options })
+  )
 
 /**
  * 发起扫描：请求标识由服务端用来复用任务，因此重发不会变成第二次扫描。
@@ -28,7 +38,9 @@ export const triggerScan = async (
   requestId: string
 ): Promise<Execution<ScanTaskResult>> =>
   runExecution<ScanTaskResult>(() =>
-    apiClient.startScan({ headers: taskRequestHeaders(requestId) })
+    diskGrowthApi.api["disk-growth"].scan.$post({
+      header: taskRequestHeaders(requestId),
+    })
   )
 
 /** 访达定位与移到废纸篓都走任务：请求标识由服务端用来复用任务。 */
@@ -37,9 +49,9 @@ export const revealEntry = async (
   path: string
 ): Promise<Execution<ActionResponse>> =>
   runExecution<ActionResponse>(() =>
-    apiClient.revealEntry({
-      body: { path },
-      headers: taskRequestHeaders(requestId),
+    diskGrowthApi.api["disk-growth"].reveal.$post({
+      json: { path },
+      header: taskRequestHeaders(requestId),
     })
   )
 
@@ -48,9 +60,9 @@ export const trashEntry = async (
   path: string
 ): Promise<Execution<ActionResponse>> =>
   runExecution<ActionResponse>(() =>
-    apiClient.trashEntry({
+    diskGrowthApi.api["disk-growth"].entry.$delete({
       query: { path },
-      headers: taskRequestHeaders(requestId),
+      header: taskRequestHeaders(requestId),
     })
   )
 
@@ -60,9 +72,9 @@ export const deleteScans = async (
   scanIds: number[]
 ): Promise<Execution<DiskSnapshotDeleteResult>> =>
   runExecution<DiskSnapshotDeleteResult>(() =>
-    apiClient.deleteScans({
+    diskGrowthApi.api["disk-growth"].scans.$delete({
       query: { scanIds: scanIds.join(",") },
-      headers: taskRequestHeaders(requestId),
+      header: taskRequestHeaders(requestId),
     })
   )
 
@@ -72,4 +84,6 @@ export const fetchTree = async (options: {
   path: string
   depth: number
 }): Promise<TreeResponse> =>
-  unwrap<TreeResponse>(await apiClient.subtree({ query: options }))
+  unwrapResponse<TreeResponse>(
+    await diskGrowthApi.api["disk-growth"].tree.$get({ query: options })
+  )

@@ -1,14 +1,8 @@
+import { type AppEnv, type AppHono, createDomainApp } from "@server/common/hono"
 import { publicSystemError } from "@server/common/public-error"
-import type {
-  ImportFlClashRuleSetBody,
-  SelectFlClashProxyBody,
-  SetFlClashModeBody,
-  TestFlClashProxyDelayBody,
-  UpsertFlClashRuleSetBody,
-} from "@shared/api-contract"
-import { contract } from "@shared/api-contract"
+import { flclashRoutes } from "@shared/api-contract/routes/flclash"
 import { ApiPath } from "@shared/api-path"
-import type express from "express"
+import type { Context } from "hono"
 import {
   closeAllFlClashConnections,
   closeFlClashConnection,
@@ -33,220 +27,208 @@ import {
   upsertFlClashRuleSet,
 } from "./service"
 
-export const flclashContract = {
-  getFlClashStatus: contract.getFlClashStatus,
-  setFlClashMode: contract.setFlClashMode,
-  getFlClashProxies: contract.getFlClashProxies,
-  selectFlClashProxy: contract.selectFlClashProxy,
-  testFlClashProxyDelay: contract.testFlClashProxyDelay,
-  getFlClashConnections: contract.getFlClashConnections,
-  closeFlClashConnection: contract.closeFlClashConnection,
-  closeAllFlClashConnections: contract.closeAllFlClashConnections,
-  getFlClashProviders: contract.getFlClashProviders,
-  getFlClashProviderFile: contract.getFlClashProviderFile,
-  getFlClashRouting: contract.getFlClashRouting,
-  getFlClashRuntimeConfig: contract.getFlClashRuntimeConfig,
-  getFlClashRuleSets: contract.getFlClashRuleSets,
-  upsertFlClashRuleSet: contract.upsertFlClashRuleSet,
-  deleteFlClashRuleSet: contract.deleteFlClashRuleSet,
-  importFlClashRuleSet: contract.importFlClashRuleSet,
-  getFlClashGeosite: contract.getFlClashGeosite,
-  getFlClashGeoip: contract.getFlClashGeoip,
-  getFlClashGeoipDb: contract.getFlClashGeoipDb,
-  getFlClashAsn: contract.getFlClashAsn,
+const respondNotFoundOrInternal = (c: Context<AppEnv>, error: unknown) => {
+  const mapped = publicSystemError(error)
+  return mapped.status === 404
+    ? c.json(mapped.body, 404)
+    : c.json(mapped.body, 500)
 }
 
-export const flclashRouter = {
-  getFlClashStatus: async () => ({
-    status: 200 as const,
-    body: await getFlClashStatus(),
-  }),
-  setFlClashMode: async ({ body }: { body: SetFlClashModeBody }) => {
-    try {
-      return {
-        status: 200 as const,
-        body: { message: await setFlClashMode(body.mode) },
-      }
-    } catch (error) {
-      return publicSystemError(error)
-    }
-  },
-  getFlClashProxies: async () => ({
-    status: 200 as const,
-    body: await getFlClashProxies(),
-  }),
-  selectFlClashProxy: async ({ body }: { body: SelectFlClashProxyBody }) => {
-    try {
-      return {
-        status: 200 as const,
-        body: { message: await selectFlClashProxy(body.group, body.member) },
-      }
-    } catch (error) {
-      return publicSystemError(error)
-    }
-  },
-  testFlClashProxyDelay: async ({
-    body,
-  }: {
-    body: TestFlClashProxyDelayBody
-  }) => {
-    try {
-      return {
-        status: 200 as const,
-        body: await testFlClashProxyDelay(body),
-      }
-    } catch (error) {
-      return publicSystemError(error)
-    }
-  },
-  getFlClashConnections: async () => ({
-    status: 200 as const,
-    body: await getFlClashConnections(),
-  }),
-  closeFlClashConnection: async ({ params }: { params: { id: string } }) => {
-    try {
-      return {
-        status: 200 as const,
-        body: { message: await closeFlClashConnection(params.id) },
-      }
-    } catch (error) {
-      return publicSystemError(error)
-    }
-  },
-  closeAllFlClashConnections: async () => {
-    try {
-      return {
-        status: 200 as const,
-        body: { message: await closeAllFlClashConnections() },
-      }
-    } catch (error) {
-      return publicSystemError(error)
-    }
-  },
-  getFlClashProviders: async () => {
-    try {
-      return { status: 200 as const, body: await readFlClashProviders() }
-    } catch (error) {
-      return publicSystemError(error)
-    }
-  },
-  getFlClashProviderFile: async ({ query }: { query: { id: string } }) => {
-    try {
-      return {
-        status: 200 as const,
-        body: await readFlClashProviderFile(query.id),
-      }
-    } catch (error) {
-      return publicSystemError(error)
-    }
-  },
-  getFlClashRouting: async () => {
-    try {
-      return { status: 200 as const, body: await readFlClashRouting() }
-    } catch (error) {
-      return publicSystemError(error)
-    }
-  },
-  getFlClashRuntimeConfig: async () => {
-    try {
-      return { status: 200 as const, body: await readFlClashRuntimeConfig() }
-    } catch (error) {
-      return publicSystemError(error)
-    }
-  },
-  getFlClashRuleSets: async () => ({
-    status: 200 as const,
-    body: listFlClashRuleSets(),
-  }),
-  upsertFlClashRuleSet: async ({
-    params,
-    body,
-  }: {
-    params: { slug: string }
-    body: UpsertFlClashRuleSetBody
-  }) => {
-    try {
-      return {
-        status: 200 as const,
-        body: await upsertFlClashRuleSet(params.slug, body),
-      }
-    } catch (error) {
-      return publicSystemError(error)
-    }
-  },
-  deleteFlClashRuleSet: async ({ params }: { params: { slug: string } }) => {
-    try {
-      return {
-        status: 200 as const,
-        body: { message: await deleteFlClashRuleSet(params.slug) },
-      }
-    } catch (error) {
-      return publicSystemError(error)
-    }
-  },
-  importFlClashRuleSet: async ({
-    body,
-  }: {
-    body: ImportFlClashRuleSetBody
-  }) => {
-    try {
-      return {
-        status: 200 as const,
-        body: await importFlClashRuleSet(body),
-      }
-    } catch (error) {
-      return publicSystemError(error)
-    }
-  },
-  getFlClashGeosite: async () => {
-    try {
-      return { status: 200 as const, body: await readFlClashGeosite() }
-    } catch (error) {
-      return publicSystemError(error)
-    }
-  },
-  getFlClashGeoip: async () => {
-    try {
-      return { status: 200 as const, body: await readFlClashGeoip() }
-    } catch (error) {
-      return publicSystemError(error)
-    }
-  },
-  getFlClashGeoipDb: async () => {
-    try {
-      return { status: 200 as const, body: await readFlClashGeoipDb() }
-    } catch (error) {
-      return publicSystemError(error)
-    }
-  },
-  getFlClashAsn: async () => {
-    try {
-      return { status: 200 as const, body: await readFlClashAsn() }
-    } catch (error) {
-      return publicSystemError(error)
-    }
-  },
+const respondProviderFileError = (c: Context<AppEnv>, error: unknown) => {
+  const mapped = publicSystemError(error)
+  switch (mapped.status) {
+    case 400:
+      return c.json(mapped.body, 400)
+    case 404:
+      return c.json(mapped.body, 404)
+    default:
+      return c.json(mapped.body, 500)
+  }
 }
+
+const respondMutationError = (c: Context<AppEnv>, error: unknown) => {
+  const mapped = publicSystemError(error)
+  switch (mapped.status) {
+    case 400:
+      return c.json(mapped.body, 400)
+    case 403:
+      return c.json(mapped.body, 403)
+    case 404:
+      return c.json(mapped.body, 404)
+    case 409:
+      return c.json(mapped.body, 409)
+    case 500:
+      return c.json(mapped.body, 500)
+  }
+}
+
+export const createFlClashApp = () =>
+  createDomainApp()
+    .openapi(flclashRoutes.getFlClashStatus, async (c) => {
+      try {
+        return c.json(await getFlClashStatus(), 200)
+      } catch (error) {
+        return c.json(publicSystemError(error).body, 500)
+      }
+    })
+    .openapi(flclashRoutes.setFlClashMode, async (c) => {
+      const body = c.req.valid("json")
+      try {
+        return c.json({ message: await setFlClashMode(body.mode) }, 200)
+      } catch (error) {
+        return respondMutationError(c, error)
+      }
+    })
+    .openapi(flclashRoutes.getFlClashProxies, async (c) => {
+      try {
+        return c.json(await getFlClashProxies(), 200)
+      } catch (error) {
+        return c.json(publicSystemError(error).body, 500)
+      }
+    })
+    .openapi(flclashRoutes.selectFlClashProxy, async (c) => {
+      const body = c.req.valid("json")
+      try {
+        return c.json(
+          { message: await selectFlClashProxy(body.group, body.member) },
+          200
+        )
+      } catch (error) {
+        return respondMutationError(c, error)
+      }
+    })
+    .openapi(flclashRoutes.testFlClashProxyDelay, async (c) => {
+      const body = c.req.valid("json")
+      try {
+        return c.json(await testFlClashProxyDelay(body), 200)
+      } catch (error) {
+        return respondMutationError(c, error)
+      }
+    })
+    .openapi(flclashRoutes.getFlClashConnections, async (c) => {
+      try {
+        return c.json(await getFlClashConnections(), 200)
+      } catch (error) {
+        return c.json(publicSystemError(error).body, 500)
+      }
+    })
+    .openapi(flclashRoutes.closeFlClashConnection, async (c) => {
+      const params = c.req.valid("param")
+      try {
+        return c.json({ message: await closeFlClashConnection(params.id) }, 200)
+      } catch (error) {
+        return respondMutationError(c, error)
+      }
+    })
+    .openapi(flclashRoutes.closeAllFlClashConnections, async (c) => {
+      try {
+        return c.json({ message: await closeAllFlClashConnections() }, 200)
+      } catch (error) {
+        return respondMutationError(c, error)
+      }
+    })
+    .openapi(flclashRoutes.getFlClashProviders, async (c) => {
+      try {
+        return c.json(await readFlClashProviders(), 200)
+      } catch (error) {
+        return respondNotFoundOrInternal(c, error)
+      }
+    })
+    .openapi(flclashRoutes.getFlClashProviderFile, async (c) => {
+      const query = c.req.valid("query")
+      try {
+        return c.json(await readFlClashProviderFile(query.id), 200)
+      } catch (error) {
+        return respondProviderFileError(c, error)
+      }
+    })
+    .openapi(flclashRoutes.getFlClashRouting, async (c) => {
+      try {
+        return c.json(await readFlClashRouting(), 200)
+      } catch (error) {
+        return respondNotFoundOrInternal(c, error)
+      }
+    })
+    .openapi(flclashRoutes.getFlClashRuntimeConfig, async (c) => {
+      try {
+        return c.json(await readFlClashRuntimeConfig(), 200)
+      } catch (error) {
+        return respondNotFoundOrInternal(c, error)
+      }
+    })
+    .openapi(flclashRoutes.getFlClashRuleSets, (c) =>
+      c.json(listFlClashRuleSets(), 200)
+    )
+    .openapi(flclashRoutes.upsertFlClashRuleSet, async (c) => {
+      const params = c.req.valid("param")
+      const body = c.req.valid("json")
+      try {
+        return c.json(await upsertFlClashRuleSet(params.slug, body), 200)
+      } catch (error) {
+        return respondMutationError(c, error)
+      }
+    })
+    .openapi(flclashRoutes.deleteFlClashRuleSet, async (c) => {
+      const params = c.req.valid("param")
+      try {
+        return c.json({ message: await deleteFlClashRuleSet(params.slug) }, 200)
+      } catch (error) {
+        return respondMutationError(c, error)
+      }
+    })
+    .openapi(flclashRoutes.importFlClashRuleSet, async (c) => {
+      const body = c.req.valid("json")
+      try {
+        return c.json(await importFlClashRuleSet(body), 200)
+      } catch (error) {
+        return respondMutationError(c, error)
+      }
+    })
+    .openapi(flclashRoutes.getFlClashGeosite, async (c) => {
+      try {
+        return c.json(await readFlClashGeosite(), 200)
+      } catch (error) {
+        return respondNotFoundOrInternal(c, error)
+      }
+    })
+    .openapi(flclashRoutes.getFlClashGeoip, async (c) => {
+      try {
+        return c.json(await readFlClashGeoip(), 200)
+      } catch (error) {
+        return respondNotFoundOrInternal(c, error)
+      }
+    })
+    .openapi(flclashRoutes.getFlClashGeoipDb, async (c) => {
+      try {
+        return c.json(await readFlClashGeoipDb(), 200)
+      } catch (error) {
+        return respondNotFoundOrInternal(c, error)
+      }
+    })
+    .openapi(flclashRoutes.getFlClashAsn, async (c) => {
+      try {
+        return c.json(await readFlClashAsn(), 200)
+      } catch (error) {
+        return respondNotFoundOrInternal(c, error)
+      }
+    })
 
 /**
  * 传输例外端点：直接返回标准 Mihomo classical YAML（text/yaml），
  * 挂载在 auth.middleware 之后，供手机/局域网设备通过 Mihomo rule-providers header 鉴权拉取。
  */
-export const registerFlClashRuleSetYamlEndpoint = (
-  app: express.Express
-): void => {
-  app.get(ApiPath.flclashRuleSetYaml, (request, response) => {
+export const registerFlClashRuleSetYamlEndpoint = (app: AppHono): void => {
+  app.get(ApiPath.flclashRuleSetYaml, (c) => {
     try {
-      const slug = String(request.params.slug ?? "")
+      const slug = c.req.param("slug") ?? ""
       const yamlText = readFlClashRuleSetYaml(slug)
-      response
-        .status(200)
-        .setHeader("Content-Type", "text/yaml; charset=utf-8")
-        .setHeader("Cache-Control", "no-store")
-        .send(yamlText)
+      return c.text(yamlText, 200, {
+        "Content-Type": "text/yaml; charset=utf-8",
+        "Cache-Control": "no-store",
+      })
     } catch (error) {
       const handled = publicSystemError(error)
-      response.status(handled.status).json(handled.body)
+      return c.json(handled.body, handled.status)
     }
   })
 }

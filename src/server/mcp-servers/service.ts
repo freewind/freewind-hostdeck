@@ -3,7 +3,7 @@ import { PublicOperationError } from "@server/common/public-error"
 import type {
   McpCallKind,
   McpCallRecord,
-  McpCallsQueryInput,
+  McpCallsQuery,
   McpCallsResponse,
   McpCapabilities,
   McpCapabilitiesResponse,
@@ -113,7 +113,7 @@ const targetChanged = (
 
 export type McpServersService = {
   listServers: () => McpServersResponse
-  listCalls: (query: McpCallsQueryInput) => McpCallsResponse
+  listCalls: (query: McpCallsQuery) => McpCallsResponse
   createServer: (input: McpServerInput) => McpServer
   updateServer: (id: string, input: McpServerInput) => Promise<McpServer>
   deleteServer: (id: string) => Promise<void>

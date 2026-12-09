@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { stringArrayQuery } from "../openapi"
 
 /** 展开后的明细行：某个进程名下的具体脚本与启动者。 */
 export const TrafficChildSchema = z.object({
@@ -52,9 +53,7 @@ export const TrafficSnapshotResponseSchema = z.object({
 })
 
 /** query 里的 id 数组：普通 query string 下可能是单值或重复键。 */
-const idListQuery = z
-  .union([z.string(), z.array(z.string())])
-  .transform((value) => (Array.isArray(value) ? value : [value]))
+const idListQuery = stringArrayQuery(z.array(z.string()))
 
 /** 读进程明细：传快照 id 列表（多选即合计），或 realtime=1 看当前。 */
 export const TrafficGroupsQuerySchema = z.object({

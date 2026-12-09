@@ -12,7 +12,7 @@ export const ApiPath = {
   hostsTest: `${API_BASE}/hosts/test`,
   hostsSelf: `${API_BASE}/hosts/self`,
   host: `${API_BASE}/hosts/:hostId`,
-  /** 远程主机代理传输例外（JSON/SSE/上传/下载透传，不进 ts-rest 契约）。 */
+  /** 远程主机代理传输例外（JSON/SSE/上传/下载透传，不进 OpenAPI 契约）。 */
   hostsProxyPrefix: `${API_BASE}/hosts/:hostId/proxy`,
   flclashStatus: `${API_BASE}/flclash/status`,
   /** 热切换运行模式（rule / global / direct）。 */
@@ -241,9 +241,16 @@ export const ApiPath = {
 export type ApiPathKey = keyof typeof ApiPath
 export type ApiPathValue = (typeof ApiPath)[ApiPathKey]
 
-/** contract 用：去掉 API_BASE 前缀。 */
-export function toContractPath(value: ApiPathValue): string {
-  return (
-    (value.startsWith(API_BASE) ? value.slice(API_BASE.length) : value) || "/"
-  )
+type ColonParamToOpenApi<T extends string> =
+  T extends `${infer Head}:${infer Param}/${infer Rest}`
+    ? `${Head}{${Param}}/${ColonParamToOpenApi<Rest>}`
+    : T extends `${infer Head}:${infer Param}`
+      ? `${Head}{${Param}}`
+      : T
+
+/** OpenAPI 路由用：保留 /api 前缀，把 :param 转成 {param}。 */
+export function toOpenApiPath<const T extends ApiPathValue>(
+  value: T
+): ColonParamToOpenApi<T> {
+  return value.replaceAll(/:([A-Za-z0-9_]+)/g, "{$1}") as ColonParamToOpenApi<T>
 }

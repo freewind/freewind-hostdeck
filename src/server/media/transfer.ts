@@ -13,12 +13,19 @@ import {
 } from "node:fs"
 import os from "node:os"
 import path from "node:path"
+import { pipeline } from "node:stream/promises"
 import { promisify } from "node:util"
+import {
+  type AppEnv,
+  type AppHono,
+  streamToWebResponse,
+  webBodyToReadable,
+} from "@server/common/hono"
 import { PublicOperationError } from "@server/common/public-error"
 import { DATA_DIR } from "@server/env"
 import { API_BASE } from "@shared/api-path"
 import { isMediaExtension, MEDIA_KINDS, type MediaKind } from "@shared/media"
-import type express from "express"
+import type { Context } from "hono"
 import { mediaItemIdFor } from "./scanner"
 import type { MediaStore } from "./store"
 
@@ -165,27 +172,28 @@ const generateThumbFile = async (
 }
 
 const streamFileWithRange = (
-  request: express.Request,
-  response: express.Response,
+  c: Context<AppEnv>,
   filePath: string,
   ext: string,
   fileName: string,
   download: boolean
-): void => {
+): Response => {
   const stat = statSync(filePath)
   const total = stat.size
   const mime = MIME_BY_EXT[ext.toLowerCase()] ?? "application/octet-stream"
 
-  response.setHeader("Accept-Ranges", "bytes")
-  response.setHeader("Content-Type", mime)
+  const headers = new Headers({
+    "Accept-Ranges": "bytes",
+    "Content-Type": mime,
+  })
   if (download) {
-    response.setHeader(
+    headers.set(
       "Content-Disposition",
       `attachment; filename*=UTF-8''${encodeURIComponent(fileName)}`
     )
   }
 
-  const rangeHeader = request.headers.range
+  const rangeHeader = c.req.header("range")
   if (rangeHeader?.startsWith("bytes=") && total > 0) {
     const [startRaw, endRaw] = rangeHeader.slice("bytes=".length).split("-")
     const start = startRaw ? Number(startRaw) : 0
@@ -197,50 +205,43 @@ const streamFileWithRange = (
       end >= total ||
       start > end
     ) {
-      response.status(416).setHeader("Content-Range", `bytes */${total}`).end()
-      return
+      headers.set("Content-Range", `bytes */${total}`)
+      return new Response(null, { status: 416, headers })
     }
-    response.status(206)
-    response.setHeader("Content-Range", `bytes ${start}-${end}/${total}`)
-    response.setHeader("Content-Length", String(end - start + 1))
-    const stream = createReadStream(filePath, { start, end })
-    stream.on("error", () => {
-      if (!response.headersSent) response.status(500).end()
-      else response.destroy()
-    })
-    stream.pipe(response)
-    return
+    headers.set("Content-Range", `bytes ${start}-${end}/${total}`)
+    headers.set("Content-Length", String(end - start + 1))
+    return streamToWebResponse(
+      createReadStream(filePath, { start, end }),
+      206,
+      headers
+    )
   }
 
-  response.setHeader("Content-Length", String(total))
-  const stream = createReadStream(filePath)
-  stream.on("error", () => {
-    if (!response.headersSent) response.status(500).end()
-    else response.destroy()
-  })
-  stream.pipe(response)
+  headers.set("Content-Length", String(total))
+  return streamToWebResponse(createReadStream(filePath), 200, headers)
 }
 
 export const registerMediaTransferEndpoints = (
-  app: express.Express,
+  app: AppHono,
   store: MediaStore
 ): void => {
-  app.get(`${API_BASE}/media/:kind/thumb/:itemId`, async (req, res) => {
-    const { kind, itemId } = req.params
+  app.get(`${API_BASE}/media/:kind/thumb/:itemId`, async (c) => {
+    const kind = c.req.param("kind") ?? ""
+    const itemId = c.req.param("itemId") ?? ""
     if (!isMediaKind(kind)) {
-      res.status(400).json({ message: "不支持的媒体类型" })
-      return
+      return c.json({ message: "不支持的媒体类型" }, 400)
     }
     const item = store.getItemById(kind, itemId)
     if (!item || !isPathInsideConfiguredFolders(store, kind, item.path)) {
-      res.status(404).json({ message: "媒体文件不存在" })
-      return
+      return c.json({ message: "媒体文件不存在" }, 404)
     }
     if (kind === "photos" && item.ext === "svg") {
-      res.setHeader("Cache-Control", "private, max-age=3600")
-      res.setHeader("Content-Type", "image/svg+xml")
-      res.sendFile(item.path)
-      return
+      const stat = statSync(item.path)
+      return streamToWebResponse(createReadStream(item.path), 200, {
+        "Cache-Control": "private, max-age=3600",
+        "Content-Type": "image/svg+xml",
+        "Content-Length": String(stat.size),
+      })
     }
     const thumbPath = await generateThumbFile(
       kind,
@@ -249,65 +250,67 @@ export const registerMediaTransferEndpoints = (
       item.mtimeMs
     )
     if (thumbPath) {
-      res.setHeader("Cache-Control", "private, max-age=3600")
-      res.sendFile(thumbPath)
-      return
+      const stat = statSync(thumbPath)
+      return streamToWebResponse(createReadStream(thumbPath), 200, {
+        "Cache-Control": "private, max-age=3600",
+        "Content-Type": "image/jpeg",
+        "Content-Length": String(stat.size),
+      })
     }
     if (kind === "photos") {
-      res.setHeader("Cache-Control", "private, max-age=3600")
-      res.sendFile(item.path)
-      return
+      const stat = statSync(item.path)
+      const mime =
+        MIME_BY_EXT[item.ext.toLowerCase()] ?? "application/octet-stream"
+      return streamToWebResponse(createReadStream(item.path), 200, {
+        "Cache-Control": "private, max-age=3600",
+        "Content-Type": mime,
+        "Content-Length": String(stat.size),
+      })
     }
-    res.status(404).json({ message: "无法生成缩略图" })
+    return c.json({ message: "无法生成缩略图" }, 404)
   })
 
-  app.get(`${API_BASE}/media/:kind/stream/:itemId`, (req, res) => {
-    const { kind, itemId } = req.params
+  app.get(`${API_BASE}/media/:kind/stream/:itemId`, (c) => {
+    const kind = c.req.param("kind") ?? ""
+    const itemId = c.req.param("itemId") ?? ""
     if (!isMediaKind(kind)) {
-      res.status(400).json({ message: "不支持的媒体类型" })
-      return
+      return c.json({ message: "不支持的媒体类型" }, 400)
     }
     const item = store.getItemById(kind, itemId)
     if (!item || !isPathInsideConfiguredFolders(store, kind, item.path)) {
-      res.status(404).json({ message: "媒体文件不存在" })
-      return
+      return c.json({ message: "媒体文件不存在" }, 404)
     }
-    const download = req.query.download === "1"
-    streamFileWithRange(req, res, item.path, item.ext, item.name, download)
+    const download = c.req.query("download") === "1"
+    return streamFileWithRange(c, item.path, item.ext, item.name, download)
   })
 
-  app.get(`${API_BASE}/media/:kind/download`, async (req, res) => {
-    const { kind } = req.params
+  app.get(`${API_BASE}/media/:kind/download`, async (c) => {
+    const kind = c.req.param("kind") ?? ""
     if (!isMediaKind(kind)) {
-      res.status(400).json({ message: "不支持的媒体类型" })
-      return
+      return c.json({ message: "不支持的媒体类型" }, 400)
     }
-    const rawIds = typeof req.query.ids === "string" ? req.query.ids : ""
+    const rawIds = c.req.query("ids") ?? ""
     const ids = rawIds
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean)
     if (ids.length === 0) {
-      res.status(400).json({ message: "缺少下载条目 ID" })
-      return
+      return c.json({ message: "缺少下载条目 ID" }, 400)
     }
     const items = store
       .getItemsByIds(kind, ids)
       .filter((item) => isPathInsideConfiguredFolders(store, kind, item.path))
     if (items.length === 0) {
-      res.status(404).json({ message: "没有可下载的媒体文件" })
-      return
+      return c.json({ message: "没有可下载的媒体文件" }, 404)
     }
     if (items.length === 1 && items[0]) {
-      streamFileWithRange(
-        req,
-        res,
+      return streamFileWithRange(
+        c,
         items[0].path,
         items[0].ext,
         items[0].name,
         true
       )
-      return
     }
 
     const tmpZip = path.join(
@@ -320,50 +323,49 @@ export const registerMediaTransferEndpoints = (
         ["-j", "-q", tmpZip, ...items.map((item) => item.path)],
         { timeout: 120_000 }
       )
-      res.setHeader("Content-Type", "application/zip")
-      res.setHeader(
-        "Content-Disposition",
-        `attachment; filename="${kind}-batch-${items.length}.zip"`
+      const stat = statSync(tmpZip)
+      return streamToWebResponse(
+        createReadStream(tmpZip),
+        200,
+        {
+          "Content-Type": "application/zip",
+          "Content-Length": String(stat.size),
+          "Content-Disposition": `attachment; filename="${kind}-batch-${items.length}.zip"`,
+        },
+        () => rmSync(tmpZip, { force: true })
       )
-      res.sendFile(tmpZip, () => {
-        rmSync(tmpZip, { force: true })
-      })
     } catch (error) {
       rmSync(tmpZip, { force: true })
-      res.status(500).json({
-        message: `打包下载失败：${error instanceof Error ? error.message : "未知错误"}`,
-      })
+      return c.json(
+        {
+          message: `打包下载失败：${error instanceof Error ? error.message : "未知错误"}`,
+        },
+        500
+      )
     }
   })
 
-  app.post(`${API_BASE}/media/:kind/upload`, async (req, res) => {
-    const { kind } = req.params
+  app.post(`${API_BASE}/media/:kind/upload`, async (c) => {
+    const kind = c.req.param("kind") ?? ""
     if (!isMediaKind(kind)) {
-      res.status(400).json({ message: "不支持的媒体类型" })
-      return
+      return c.json({ message: "不支持的媒体类型" }, 400)
     }
-    const folderId =
-      typeof req.query.folderId === "string" ? req.query.folderId : ""
-    const rawFileName =
-      typeof req.query.fileName === "string" ? req.query.fileName : ""
+    const folderId = c.req.query("folderId") ?? ""
+    const rawFileName = c.req.query("fileName") ?? ""
     const safeName = path.basename(rawFileName).trim()
     if (!folderId || !safeName) {
-      res.status(400).json({ message: "缺少目标目录或文件名" })
-      return
+      return c.json({ message: "缺少目标目录或文件名" }, 400)
     }
     if (!isMediaExtension(kind, safeName)) {
-      res.status(400).json({ message: `不支持的文件格式：${safeName}` })
-      return
+      return c.json({ message: `不支持的文件格式：${safeName}` }, 400)
     }
     const folder = store.getFolder(kind, folderId)
     if (!folder || !existsSync(folder.path)) {
-      res.status(404).json({ message: "目标目录不存在" })
-      return
+      return c.json({ message: "目标目录不存在" }, 404)
     }
-    const contentLength = Number(req.get("content-length") ?? 0)
+    const contentLength = Number(c.req.header("content-length") ?? 0)
     if (contentLength > MAX_MEDIA_UPLOAD_BYTES) {
-      res.status(413).json({ message: "上传文件超过 2 GiB 上限" })
-      return
+      return c.json({ message: "上传文件超过 2 GiB 上限" }, 413)
     }
 
     const destPath = path.join(folder.path, safeName)
@@ -371,24 +373,19 @@ export const registerMediaTransferEndpoints = (
       folder.path,
       `.${safeName}.${Date.now()}.uploading.part`
     )
+    const source = webBodyToReadable(c)
 
     try {
-      await new Promise<void>((resolve, reject) => {
-        let received = 0
-        const out = createWriteStream(partPath)
-        req.on("data", (chunk: Buffer) => {
-          received += chunk.length
-          if (received > MAX_MEDIA_UPLOAD_BYTES) {
-            req.destroy(
-              new PublicOperationError(400, "上传文件超过 2 GiB 上限")
-            )
-          }
-        })
-        req.on("error", reject)
-        out.on("error", reject)
-        out.on("finish", resolve)
-        req.pipe(out)
+      let received = 0
+      source.on("data", (chunk: Buffer) => {
+        received += chunk.length
+        if (received > MAX_MEDIA_UPLOAD_BYTES) {
+          source.destroy(
+            new PublicOperationError(400, "上传文件超过 2 GiB 上限")
+          )
+        }
       })
+      await pipeline(source, createWriteStream(partPath))
       renameSync(partPath, destPath)
       const realPath = realpathSync(destPath)
       const stat = statSync(realPath)
@@ -406,13 +403,16 @@ export const registerMediaTransferEndpoints = (
         durationSec: null,
       }
       store.upsertItem(item, Date.now())
-      res.status(201).json(item)
+      return c.json(item, 201)
     } catch (error) {
       rmSync(partPath, { force: true })
       const status = error instanceof PublicOperationError ? error.status : 500
-      res.status(status).json({
-        message: error instanceof Error ? error.message : "上传失败",
-      })
+      return c.json(
+        {
+          message: error instanceof Error ? error.message : "上传失败",
+        },
+        status
+      )
     }
   })
 }

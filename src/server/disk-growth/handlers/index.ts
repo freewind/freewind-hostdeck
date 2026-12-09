@@ -1,40 +1,152 @@
+import {
+  createDomainApp,
+  respondPublicError,
+  respondTaskOutcome,
+} from "@server/common/hono"
 import type { TaskRuntime } from "@server/tasks/runtime"
-import { contract } from "@shared/api-contract"
-import { initServer } from "@ts-rest/express"
-import { createTrashEntryHandler } from "./entry.delete"
-import { listEntries } from "./list-entries.get"
-import { listScans } from "./list-scans.get"
-import { createRevealEntryHandler } from "./reveal.post"
-import { createStartScanHandler } from "./scan.post"
-import { createDeleteScansHandler } from "./scans.delete"
-import { subtree } from "./subtree.get"
-
-const s = initServer()
-
-/**
- * 只挑本功能的路由注册。共享 contract 里还有别的端（流量、进程等）的路由，
- * 它们由各自的 handler 提供，等就绪后在 app.ts 合并。
- * 必须取共享 contract 里的现值：它带 /api 前缀，与客户端请求同源；
- * 直接用 routes 里的裸路径会注册到 /disk-growth/*，与前端 /api/disk-growth/* 不一致。
- */
-export const diskGrowthContract = {
-  listScans: contract.listScans,
-  listEntries: contract.listEntries,
-  subtree: contract.subtree,
-  startScan: contract.startScan,
-  revealEntry: contract.revealEntry,
-  deleteScans: contract.deleteScans,
-  trashEntry: contract.trashEntry,
-}
+import {
+  type ActionResponse,
+  TASK_REQUEST_ID_HEADER,
+} from "@shared/api-contract"
+import { diskGrowthRoutes } from "@shared/api-contract/routes/disk-growth"
+import { ActionResponseSchema } from "@shared/api-contract/schemas/common"
+import { DiskSnapshotDeleteResultSchema } from "@shared/api-contract/schemas/tasks"
+import { fileMutationLockTarget } from "@shared/task-targets"
+import { diskGrowthStore, submitScanTask } from "../service"
+import {
+  DISCARD_KIND,
+  entryTaskTarget,
+  REVEAL_KIND,
+  revealEntryTarget,
+  TRASH_KIND,
+} from "../task"
 
 /** 扫描要提交任务，因此需要由运行时注入；其余读接口只用共享 store。 */
-export const createDiskGrowthRouter = (runtime: TaskRuntime) =>
-  s.router(diskGrowthContract, {
-    listScans,
-    listEntries,
-    subtree,
-    startScan: createStartScanHandler(runtime),
-    revealEntry: createRevealEntryHandler(runtime),
-    deleteScans: createDeleteScansHandler(runtime),
-    trashEntry: createTrashEntryHandler(runtime),
-  })
+export const createDiskGrowthApp = (runtime: TaskRuntime) =>
+  createDomainApp()
+    .openapi(diskGrowthRoutes.listScans, (c) =>
+      c.json({ snapshots: diskGrowthStore().listSnapshots() }, 200)
+    )
+    .openapi(diskGrowthRoutes.listEntries, (c) => {
+      const query = c.req.valid("query")
+      const store = diskGrowthStore()
+      const baselineScanId =
+        query.baselineScanId ?? store.previousScanId(query.scanId)
+      const keyword = query.keyword?.trim()
+      const current = keyword
+        ? null
+        : store.getEntry({
+            scanId: query.scanId,
+            previousScanId: baselineScanId,
+            path: query.path,
+          })
+      const entries = store.listEntries({
+        scanId: query.scanId,
+        baselineScanId,
+        parent: query.path,
+        keyword,
+      })
+      return c.json({ current, entries }, 200)
+    })
+    .openapi(diskGrowthRoutes.subtree, (c) => {
+      const query = c.req.valid("query")
+      const store = diskGrowthStore()
+      const baselineScanId =
+        query.baselineScanId ?? store.previousScanId(query.scanId)
+      const target = query.path === "" ? "/" : query.path
+      return c.json(
+        {
+          root: store.subtree({
+            scanId: query.scanId,
+            baselineScanId,
+            path: target,
+            depth: query.depth,
+          }),
+        },
+        200
+      )
+    })
+    .openapi(diskGrowthRoutes.startScan, async (c) => {
+      const headers = c.req.valid("header")
+      try {
+        const outcome = await submitScanTask(
+          runtime.runner,
+          headers[TASK_REQUEST_ID_HEADER]
+        )
+        return respondTaskOutcome(c, outcome, 201)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(diskGrowthRoutes.revealEntry, async (c) => {
+      const headers = c.req.valid("header")
+      const body = c.req.valid("json")
+      try {
+        const outcome = await runtime.runner.submit<ActionResponse>({
+          kind: REVEAL_KIND,
+          target: revealEntryTarget(body.path),
+          payload: { path: body.path },
+          requestId: headers[TASK_REQUEST_ID_HEADER],
+          toCompletedResponse: (result) => {
+            const parsed = ActionResponseSchema.safeParse(result.result)
+            if (!parsed.success) throw new Error("结果不符合契约")
+            return { status: 200, body: parsed.data }
+          },
+        })
+        return respondTaskOutcome(c, outcome, 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(diskGrowthRoutes.deleteScans, async (c) => {
+      const headers = c.req.valid("header")
+      const query = c.req.valid("query")
+      const scanIds = query.scanIds
+        .split(",")
+        .map((value) => Number(value.trim()))
+        .filter((value) => Number.isInteger(value) && value > 0)
+      if (scanIds.length === 0) {
+        return c.json({ message: "没有指定要删除的快照" }, 400)
+      }
+      try {
+        const outcome = await runtime.runner.submit<{ removed: number }>({
+          kind: DISCARD_KIND,
+          target: "disk-growth:snapshots",
+          payload: { scanIds },
+          requestId: headers[TASK_REQUEST_ID_HEADER],
+          toCompletedResponse: (result) => {
+            const parsed = DiskSnapshotDeleteResultSchema.safeParse(
+              result.result
+            )
+            if (!parsed.success) {
+              throw new Error("删除快照结果不符合契约，无法作为完成结果返回")
+            }
+            return { status: 200, body: parsed.data }
+          },
+        })
+        return respondTaskOutcome(c, outcome, 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(diskGrowthRoutes.trashEntry, async (c) => {
+      const headers = c.req.valid("header")
+      const query = c.req.valid("query")
+      try {
+        const outcome = await runtime.runner.submit<ActionResponse>({
+          kind: TRASH_KIND,
+          target: entryTaskTarget([query.path]),
+          lockTarget: fileMutationLockTarget(),
+          payload: { path: query.path },
+          requestId: headers[TASK_REQUEST_ID_HEADER],
+          toCompletedResponse: (result) => {
+            const parsed = ActionResponseSchema.safeParse(result.result)
+            if (!parsed.success) throw new Error("结果不符合契约")
+            return { status: 200, body: parsed.data }
+          },
+        })
+        return respondTaskOutcome(c, outcome, 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })

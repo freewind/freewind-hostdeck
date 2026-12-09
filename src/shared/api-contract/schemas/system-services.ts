@@ -30,7 +30,7 @@ export const SystemServiceSchema = z.object({
   workingDirectory: z.string().nullable(),
   stdoutPath: z.string().nullable(),
   stderrPath: z.string().nullable(),
-  environment: z.record(z.string()),
+  environment: z.record(z.string(), z.string()),
   processType: z.string().nullable(),
   throttleInterval: z.number().nullable(),
   /** 位于系统目录、需要 root 才能改动的服务 */

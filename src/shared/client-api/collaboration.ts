@@ -23,11 +23,11 @@ import { ApiPath } from "@shared/api-path"
 import { buildAuthorizationHeader } from "./access-password"
 import {
   ApiRequestError,
-  apiClient,
   assertWriteOnline,
+  createDomainClient,
   dispatchUnauthorized,
   taskRequestHeaders,
-  unwrap,
+  unwrapResponse,
 } from "./client"
 import {
   hasProxyUpstreamHeader,
@@ -35,36 +35,58 @@ import {
   resolveTargetApiPath,
 } from "./host-target"
 
+const collaborationApi = createDomainClient<"collaboration">()
+
 // ---------- 读取 ----------
 
 export const fetchCollaborationTopics =
   async (): Promise<CollaborationTopicList> =>
-    unwrap(await apiClient.listCollaborationTopics())
+    unwrapResponse<CollaborationTopicList>(
+      await collaborationApi.api.collaboration.topics.$get()
+    )
 
 export const fetchCollaborationTopic = async (
   params: CollaborationTopicPath
 ): Promise<CollaborationTopicDetail> =>
-  unwrap(await apiClient.getCollaborationTopic({ params }))
+  unwrapResponse<CollaborationTopicDetail>(
+    await collaborationApi.api.collaboration.topics[":topicId"].$get({
+      param: params,
+    })
+  )
 
 export const fetchCollaborationThreads = async (
   params: CollaborationTopicPath
 ): Promise<CollaborationThreadList> =>
-  unwrap(await apiClient.listCollaborationThreads({ params }))
+  unwrapResponse<CollaborationThreadList>(
+    await collaborationApi.api.collaboration.topics[":topicId"].threads.$get({
+      param: params,
+    })
+  )
 
 export const fetchCollaborationThread = async (
   params: CollaborationThreadPath
 ): Promise<CollaborationThreadDetail> =>
-  unwrap(await apiClient.getCollaborationThread({ params }))
+  unwrapResponse<CollaborationThreadDetail>(
+    await collaborationApi.api.collaboration.topics[":topicId"].threads[
+      ":threadId"
+    ].$get({ param: params })
+  )
 
 export const fetchCollaborationComments = async (
   params: CollaborationThreadPath
 ): Promise<CollaborationCommentList> =>
-  unwrap(await apiClient.listCollaborationComments({ params }))
+  unwrapResponse<CollaborationCommentList>(
+    await collaborationApi.api.collaboration.topics[":topicId"].threads[
+      ":threadId"
+    ].comments.$get({ param: params })
+  )
 
 export const searchCollaboration = async (
   query: CollaborationSearchQuery
 ): Promise<CollaborationSearchResult> =>
-  unwrap(await apiClient.searchCollaboration({ query }))
+  unwrapResponse<CollaborationSearchResult>(
+    await collaborationApi.api.collaboration.search.$get({ query })
+  )
 
 // ---------- 写入 ----------
 
@@ -72,7 +94,9 @@ export const createCollaborationTopic = async (
   input: CollaborationCreateTopic
 ): Promise<CollaborationTopicDetail> => {
   assertWriteOnline()
-  return unwrap(await apiClient.createCollaborationTopic({ body: input }))
+  return unwrapResponse<CollaborationTopicDetail>(
+    await collaborationApi.api.collaboration.topics.$post({ json: input })
+  )
 }
 
 export const updateCollaborationTopic = async (
@@ -80,8 +104,11 @@ export const updateCollaborationTopic = async (
   input: CollaborationUpdateTopic
 ): Promise<CollaborationTopicDetail> => {
   assertWriteOnline()
-  return unwrap(
-    await apiClient.updateCollaborationTopic({ params, body: input })
+  return unwrapResponse<CollaborationTopicDetail>(
+    await collaborationApi.api.collaboration.topics[":topicId"].$patch({
+      param: params,
+      json: input,
+    })
   )
 }
 
@@ -89,14 +116,20 @@ export const deleteCollaborationTopic = async (
   params: CollaborationTopicPath
 ): Promise<void> => {
   assertWriteOnline()
-  await apiClient.deleteCollaborationTopic({ params })
+  await unwrapResponse<null>(
+    await collaborationApi.api.collaboration.topics[":topicId"].$delete({
+      param: params,
+    })
+  )
 }
 
 export const reorderCollaborationTopics = async (
   input: CollaborationReorder
 ): Promise<CollaborationTopicList> => {
   assertWriteOnline()
-  return unwrap(await apiClient.reorderCollaborationTopics({ body: input }))
+  return unwrapResponse<CollaborationTopicList>(
+    await collaborationApi.api.collaboration.topics.$patch({ json: input })
+  )
 }
 
 export const createCollaborationThread = async (
@@ -104,8 +137,11 @@ export const createCollaborationThread = async (
   input: CollaborationCreateThread
 ): Promise<CollaborationThreadDetail> => {
   assertWriteOnline()
-  return unwrap(
-    await apiClient.createCollaborationThread({ params, body: input })
+  return unwrapResponse<CollaborationThreadDetail>(
+    await collaborationApi.api.collaboration.topics[":topicId"].threads.$post({
+      param: params,
+      json: input,
+    })
   )
 }
 
@@ -114,8 +150,10 @@ export const updateCollaborationThread = async (
   input: CollaborationUpdateThread
 ): Promise<CollaborationThreadDetail> => {
   assertWriteOnline()
-  return unwrap(
-    await apiClient.updateCollaborationThread({ params, body: input })
+  return unwrapResponse<CollaborationThreadDetail>(
+    await collaborationApi.api.collaboration.topics[":topicId"].threads[
+      ":threadId"
+    ].$patch({ param: params, json: input })
   )
 }
 
@@ -123,7 +161,11 @@ export const deleteCollaborationThread = async (
   params: CollaborationThreadPath
 ): Promise<void> => {
   assertWriteOnline()
-  await apiClient.deleteCollaborationThread({ params })
+  await unwrapResponse<null>(
+    await collaborationApi.api.collaboration.topics[":topicId"].threads[
+      ":threadId"
+    ].$delete({ param: params })
+  )
 }
 
 export const reorderCollaborationThreads = async (
@@ -131,8 +173,11 @@ export const reorderCollaborationThreads = async (
   input: CollaborationReorder
 ): Promise<CollaborationThreadList> => {
   assertWriteOnline()
-  return unwrap(
-    await apiClient.reorderCollaborationThreads({ params, body: input })
+  return unwrapResponse<CollaborationThreadList>(
+    await collaborationApi.api.collaboration.topics[":topicId"].threads.$patch({
+      param: params,
+      json: input,
+    })
   )
 }
 
@@ -151,11 +196,13 @@ export const sendCollaborationComment = async (
   }
 ): Promise<CollaborationCommentResponse> => {
   assertWriteOnline()
-  return unwrap(
-    await apiClient.sendCollaborationComment({
-      params,
-      body: input,
-      headers: taskRequestHeaders(input.requestId),
+  return unwrapResponse<CollaborationCommentResponse>(
+    await collaborationApi.api.collaboration.topics[":topicId"].threads[
+      ":threadId"
+    ].comments.$post({
+      param: params,
+      json: input,
+      header: taskRequestHeaders(input.requestId),
     })
   )
 }
@@ -165,8 +212,10 @@ export const updateCollaborationComment = async (
   input: CollaborationEditComment
 ): Promise<CollaborationCommentResponse> => {
   assertWriteOnline()
-  return unwrap(
-    await apiClient.updateCollaborationComment({ params, body: input })
+  return unwrapResponse<CollaborationCommentResponse>(
+    await collaborationApi.api.collaboration.topics[":topicId"].threads[
+      ":threadId"
+    ].comments[":commentId"].$put({ param: params, json: input })
   )
 }
 
@@ -174,7 +223,11 @@ export const deleteCollaborationComment = async (
   params: CollaborationCommentPath
 ): Promise<void> => {
   assertWriteOnline()
-  await apiClient.deleteCollaborationComment({ params })
+  await unwrapResponse<null>(
+    await collaborationApi.api.collaboration.topics[":topicId"].threads[
+      ":threadId"
+    ].comments[":commentId"].$delete({ param: params })
+  )
 }
 
 // ---------- 事件订阅（SSE） ----------

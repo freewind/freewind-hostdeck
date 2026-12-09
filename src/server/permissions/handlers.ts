@@ -1,8 +1,12 @@
-import { publicSystemError } from "@server/common/public-error"
-import { contract } from "@shared/api-contract"
+import { createReadStream, statSync } from "node:fs"
+import {
+  type AppHono,
+  createDomainApp,
+  respondCommonError,
+  streamToWebResponse,
+} from "@server/common/hono"
+import { permissionsRoutes } from "@shared/api-contract/routes/permissions"
 import { ApiPath } from "@shared/api-path"
-import { initServer } from "@ts-rest/express"
-import type express from "express"
 import {
   clearOutdatedBatchAction,
   openPermissionPanelAction,
@@ -12,17 +16,6 @@ import {
   revealPermissionTargetAction,
 } from "./actions"
 import { scanPermissionMatrix } from "./scanner"
-
-const s = initServer()
-
-export const permissionsContract = {
-  getPermissionMatrix: contract.getPermissionMatrix,
-  openPermissionPanel: contract.openPermissionPanel,
-  revealPermissionTarget: contract.revealPermissionTarget,
-  resetPermission: contract.resetPermission,
-  resetAllPermissions: contract.resetAllPermissions,
-  clearOutdatedPermissions: contract.clearOutdatedPermissions,
-}
 
 export type PermissionsService = {
   getMatrix: typeof scanPermissionMatrix
@@ -44,83 +37,76 @@ const defaultService: PermissionsService = {
   resolveIconPng: resolveAppIconPngPath,
 }
 
-export const createPermissionsRouter = (
+export const createPermissionsApp = (
   service: PermissionsService = defaultService
 ) =>
-  s.router(permissionsContract, {
-    getPermissionMatrix: async () => {
+  createDomainApp()
+    .openapi(permissionsRoutes.getPermissionMatrix, async (c) => {
       try {
-        return { status: 200 as const, body: await service.getMatrix() }
+        return c.json(await service.getMatrix(), 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondCommonError(c, error)
       }
-    },
-    openPermissionPanel: async ({ body }) => {
+    })
+    .openapi(permissionsRoutes.openPermissionPanel, async (c) => {
+      const body = c.req.valid("json")
       try {
-        return { status: 200 as const, body: await service.openPanel(body) }
+        return c.json(await service.openPanel(body), 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondCommonError(c, error)
       }
-    },
-    revealPermissionTarget: async ({ body }) => {
+    })
+    .openapi(permissionsRoutes.revealPermissionTarget, async (c) => {
+      const body = c.req.valid("json")
       try {
-        return {
-          status: 200 as const,
-          body: await service.revealTarget(body.path),
-        }
+        return c.json(await service.revealTarget(body.path), 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondCommonError(c, error)
       }
-    },
-    resetPermission: async ({ body }) => {
+    })
+    .openapi(permissionsRoutes.resetPermission, async (c) => {
+      const body = c.req.valid("json")
       try {
-        return {
-          status: 200 as const,
-          body: await service.resetSingle(body.perm, body.bundleId),
-        }
+        return c.json(await service.resetSingle(body.perm, body.bundleId), 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondCommonError(c, error)
       }
-    },
-    resetAllPermissions: async ({ body }) => {
+    })
+    .openapi(permissionsRoutes.resetAllPermissions, async (c) => {
+      const body = c.req.valid("json")
       try {
-        return {
-          status: 200 as const,
-          body: await service.resetAll(body.bundleId),
-        }
+        return c.json(await service.resetAll(body.bundleId), 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondCommonError(c, error)
       }
-    },
-    clearOutdatedPermissions: async ({ body }) => {
+    })
+    .openapi(permissionsRoutes.clearOutdatedPermissions, async (c) => {
+      const body = c.req.valid("json")
       try {
-        return {
-          status: 200 as const,
-          body: await service.clearOutdated(body.targets),
-        }
+        return c.json(await service.clearOutdated(body.targets), 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondCommonError(c, error)
       }
-    },
-  })
+    })
 
 export const registerPermissionIconEndpoint = (
-  app: express.Express,
+  app: AppHono,
   service: PermissionsService = defaultService
 ): void => {
-  app.get(ApiPath.permissionsIcon, async (request, response) => {
-    const rawPath =
-      typeof request.query.path === "string" ? request.query.path : ""
+  app.get(ApiPath.permissionsIcon, async (c) => {
+    const rawPath = c.req.query("path") ?? ""
     if (!rawPath) {
-      response.status(400).json({ message: "缺少 path 参数" })
-      return
+      return c.json({ message: "缺少 path 参数" }, 400)
     }
     const pngPath = await service.resolveIconPng(rawPath)
     if (!pngPath) {
-      response.status(404).json({ message: "未找到应用图标" })
-      return
+      return c.json({ message: "未找到应用图标" }, 404)
     }
-    response.setHeader("Cache-Control", "private, max-age=3600")
-    response.sendFile(pngPath)
+    const stat = statSync(pngPath)
+    return streamToWebResponse(createReadStream(pngPath), 200, {
+      "Content-Type": "image/png",
+      "Content-Length": String(stat.size),
+      "Cache-Control": "private, max-age=3600",
+    })
   })
 }

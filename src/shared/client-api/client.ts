@@ -1,9 +1,6 @@
-import {
-  ApiErrorSchema,
-  contract,
-  TASK_REQUEST_ID_HEADER,
-} from "@shared/api-contract"
-import { initClient } from "@ts-rest/core"
+import type { ServerDomainApps } from "@server/app"
+import { ApiErrorSchema, TASK_REQUEST_ID_HEADER } from "@shared/api-contract"
+import { hc } from "hono/client"
 import { buildAuthorizationHeader } from "./access-password"
 import {
   hasProxyUpstreamHeader,
@@ -51,6 +48,12 @@ export const dispatchUnauthorized = (): void => {
   }
 }
 
+export type ApiResult = {
+  status: number
+  body: unknown
+  headers?: Headers
+}
+
 export const unwrap = <T>(result: { status: number; body: unknown }): T => {
   if (result.status >= 200 && result.status < 300) return result.body as T
   const detail = errorMessage(result.body)
@@ -64,6 +67,27 @@ export const unwrap = <T>(result: { status: number; body: unknown }): T => {
     ApiErrorSchema.safeParse(result.body).data?.executionStatus === "unknown"
   )
 }
+
+const parseResponseBody = async (response: Response): Promise<unknown> => {
+  const text = await response.text()
+  if (!text) return undefined
+  try {
+    return JSON.parse(text) as unknown
+  } catch {
+    return text
+  }
+}
+
+export const readApiResult = async (
+  response: Response
+): Promise<ApiResult> => ({
+  status: response.status,
+  body: await parseResponseBody(response),
+  headers: response.headers,
+})
+
+export const unwrapResponse = async <T>(response: Response): Promise<T> =>
+  unwrap<T>(await readApiResult(response))
 
 /**
  * 生成一次写操作的请求标识。服务端据此复用任务记录：网络重试不会变成第二次执行，
@@ -95,93 +119,132 @@ export const assertWriteOnline = (): void => {
 export const isWriteMethod = (method: string): boolean =>
   WRITE_METHODS.includes(method.toUpperCase())
 
-/** 前端统一走相对路径，所有请求都附带访问密码与任务请求标识。 */
-export const apiClient = initClient(contract, {
-  baseUrl: "",
-  api: async ({ path, method, headers, body, signal }) => {
-    const requestHeaders = new Headers(headers)
-    // 访问密码从 cookie 读出后放进 Authorization：不依赖 cookie 自动携带。
-    for (const [key, value] of Object.entries(buildAuthorizationHeader())) {
-      requestHeaders.set(key, value)
-    }
-    const write = isWriteMethod(method)
-    const requestId = requestHeaders.get(TASK_REQUEST_ID_HEADER)
-    if (write) assertWriteOnline()
-    const endWrite = write ? beginWrite() : () => {}
-    try {
-      const targetPath = resolveTargetApiPath(path)
-      const timeoutSignal = AbortSignal.timeout(NETWORK_WAIT_MS)
-      const combined = signal
-        ? AbortSignal.any([signal, timeoutSignal])
-        : timeoutSignal
-
-      let response: Response
-      try {
-        response = await fetch(targetPath, {
-          method,
-          headers: requestHeaders,
-          body: body as BodyInit | undefined,
-          credentials: "same-origin",
-          signal: combined,
-        })
-      } catch (error) {
-        const exceeded =
-          timeoutSignal.aborted ||
-          (error instanceof Error && error.name === "TimeoutError")
-        const message = exceeded
-          ? write
-            ? "等待响应超时，结果未知，请重新读取确认"
-            : "请求超时"
-          : write
-            ? "请求结果未知，请重新读取确认"
-            : "网络请求失败"
-        throw new ApiRequestError(
-          message,
-          null,
-          undefined,
-          error,
-          write,
-          requestId
-        )
-      }
+/**
+ * 自定义 query 序列化：
+ * - 对象或对象数组（如数据库筛选/排序/复合主键）序列化成单个 JSON 字符串，配对 jsonArrayQuery；
+ * - 原始值数组按重复键展开（key=a&key=b），配对 stringArrayQuery。
+ */
+const buildSearchParams = (query: Record<string, unknown>): URLSearchParams => {
+  const searchParams = new URLSearchParams()
+  for (const [key, value] of Object.entries(query)) {
+    if (value === undefined) continue
+    if (Array.isArray(value)) {
       if (
-        isGlobalUnauthorizedResponse({
-          status: response.status,
-          path,
-          hasUpstreamProxyHeader: hasProxyUpstreamHeader(response.headers),
-        }) &&
-        typeof window !== "undefined"
+        value.length > 0 &&
+        value.some((item) => item !== null && typeof item === "object")
       ) {
-        dispatchUnauthorized()
-      }
-      let text: string
-      try {
-        text = await response.text()
-      } catch (error) {
-        throw new ApiRequestError(
-          write ? "响应中断，结果未知，请重新读取确认" : "响应读取失败",
-          null,
-          undefined,
-          error,
-          write,
-          requestId
-        )
-      }
-      let parsed: unknown
-      if (text) {
-        try {
-          parsed = JSON.parse(text)
-        } catch {
-          parsed = text
+        searchParams.set(key, JSON.stringify(value))
+      } else {
+        for (const item of value) {
+          if (item === undefined) continue
+          searchParams.append(key, String(item))
         }
       }
-      return {
-        status: response.status,
-        body: parsed,
-        headers: response.headers,
-      }
-    } finally {
-      endWrite()
+      continue
     }
-  },
-})
+    if (value !== null && typeof value === "object") {
+      searchParams.set(key, JSON.stringify(value))
+      continue
+    }
+    searchParams.set(key, String(value))
+  }
+  return searchParams
+}
+
+const requestPathOf = (input: RequestInfo | URL): string => {
+  if (typeof input === "string") return input
+  if (input instanceof URL) return `${input.pathname}${input.search}`
+  return input.url
+}
+
+/** 前端统一走相对路径，所有请求都附带访问密码与任务请求标识。 */
+const honoFetch: typeof fetch = async (input, init) => {
+  const path = requestPathOf(input)
+  const method = (init?.method ?? "GET").toUpperCase()
+  const requestHeaders = new Headers(init?.headers)
+  // 访问密码从 cookie 读出后放进 Authorization：不依赖 cookie 自动携带。
+  for (const [key, value] of Object.entries(buildAuthorizationHeader())) {
+    requestHeaders.set(key, value)
+  }
+  const write = isWriteMethod(method)
+  const requestId = requestHeaders.get(TASK_REQUEST_ID_HEADER)
+  if (write) assertWriteOnline()
+  const endWrite = write ? beginWrite() : () => {}
+  try {
+    const targetPath = resolveTargetApiPath(path)
+    const timeoutSignal = AbortSignal.timeout(NETWORK_WAIT_MS)
+    const combined = init?.signal
+      ? AbortSignal.any([init.signal, timeoutSignal])
+      : timeoutSignal
+
+    let response: Response
+    try {
+      response = await fetch(targetPath, {
+        ...init,
+        method,
+        headers: requestHeaders,
+        credentials: "same-origin",
+        signal: combined,
+      })
+    } catch (error) {
+      const exceeded =
+        timeoutSignal.aborted ||
+        (error instanceof Error && error.name === "TimeoutError")
+      const message = exceeded
+        ? write
+          ? "等待响应超时，结果未知，请重新读取确认"
+          : "请求超时"
+        : write
+          ? "请求结果未知，请重新读取确认"
+          : "网络请求失败"
+      throw new ApiRequestError(
+        message,
+        null,
+        undefined,
+        error,
+        write,
+        requestId
+      )
+    }
+    if (
+      isGlobalUnauthorizedResponse({
+        status: response.status,
+        path,
+        hasUpstreamProxyHeader: hasProxyUpstreamHeader(response.headers),
+      }) &&
+      typeof window !== "undefined"
+    ) {
+      dispatchUnauthorized()
+    }
+    let text: string
+    try {
+      text = await response.text()
+    } catch (error) {
+      throw new ApiRequestError(
+        write ? "响应中断，结果未知，请重新读取确认" : "响应读取失败",
+        null,
+        undefined,
+        error,
+        write,
+        requestId
+      )
+    }
+    const nullBodyStatus =
+      response.status === 204 ||
+      response.status === 205 ||
+      response.status === 304
+    return new Response(nullBodyStatus || text.length === 0 ? null : text, {
+      status: response.status,
+      statusText: response.statusText,
+      headers: response.headers,
+    })
+  } finally {
+    endWrite()
+  }
+}
+
+export const createDomainClient = <K extends keyof ServerDomainApps>() =>
+  hc<ServerDomainApps[K]>("", {
+    fetch: honoFetch,
+    buildSearchParams,
+  })

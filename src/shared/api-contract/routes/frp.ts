@@ -1,7 +1,13 @@
-import { ApiPath, toContractPath } from "@shared/api-path"
+import { ApiPath, toOpenApiPath } from "@shared/api-path"
+import {
+  commonErrorResponses,
+  createRoute,
+  errorResponses,
+  jsonBody,
+  jsonContent,
+} from "../openapi"
 import {
   ActionResponseSchema,
-  ApiErrorSchema,
   TaskAcceptedSchema,
   TaskRequestIdHeadersSchema,
 } from "../schemas/common"
@@ -12,44 +18,39 @@ import {
   FrpProbeSchema,
 } from "../schemas/frp"
 
-const errorResponses = {
-  400: ApiErrorSchema,
-  403: ApiErrorSchema,
-  404: ApiErrorSchema,
-  500: ApiErrorSchema,
-} as const
-
 export const frpRoutes = {
   // 读取 frpc 配置文件，并补上 launchd 里的运行态。
-  getFrpConfig: {
-    method: "GET",
-    path: toContractPath(ApiPath.frpConfig),
+  getFrpConfig: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.frpConfig),
     responses: {
-      200: FrpConfigSchema,
-      ...errorResponses,
+      200: jsonContent(FrpConfigSchema, "FRP 配置与运行态"),
+      ...commonErrorResponses,
     },
-  },
+  }),
   // 保存：整份配置替换配置文件内容，幂等，用 PUT。写配置文件按配置文件加锁。
-  saveFrpConfig: {
-    method: "PUT",
-    path: toContractPath(ApiPath.frpConfig),
-    body: FrpConfigInputSchema,
-    headers: TaskRequestIdHeadersSchema,
-    responses: {
-      200: ActionResponseSchema,
-      202: TaskAcceptedSchema,
-      409: ApiErrorSchema,
-      ...errorResponses,
+  saveFrpConfig: createRoute({
+    method: "put",
+    path: toOpenApiPath(ApiPath.frpConfig),
+    request: {
+      headers: TaskRequestIdHeadersSchema,
+      body: jsonBody(FrpConfigInputSchema),
     },
-  },
+    responses: {
+      200: jsonContent(ActionResponseSchema, "配置已保存"),
+      202: jsonContent(TaskAcceptedSchema, "已受理后台任务"),
+      ...errorResponses(409),
+      ...commonErrorResponses,
+    },
+  }),
   // 探测：由服务端发起一次 TCP 连接，浏览器无法直接建裸连接。
-  probeFrpProxy: {
-    method: "POST",
-    path: toContractPath(ApiPath.frpProbe),
-    body: FrpProbeBodySchema,
+  probeFrpProxy: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.frpProbe),
+    request: { body: jsonBody(FrpProbeBodySchema) },
     responses: {
-      200: FrpProbeSchema,
-      ...errorResponses,
+      200: jsonContent(FrpProbeSchema, "FRP 探测结果"),
+      ...commonErrorResponses,
     },
-  },
+  }),
 } as const

@@ -1,4 +1,5 @@
-import { ApiPath, toContractPath } from "@shared/api-path"
+import { ApiPath, toOpenApiPath } from "@shared/api-path"
+import { createRoute, jsonBody, jsonContent } from "../openapi"
 import {
   AuthErrorSchema,
   AuthResultSchema,
@@ -7,19 +8,21 @@ import {
 } from "../schemas/auth"
 
 export const authRoutes = {
-  getAuthStatus: {
-    method: "GET",
-    path: toContractPath(ApiPath.authStatus),
-    responses: { 200: AuthStatusSchema },
-  },
-  login: {
-    method: "POST",
-    path: toContractPath(ApiPath.authLogin),
-    body: LoginBodySchema,
+  getAuthStatus: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.authStatus),
     responses: {
-      200: AuthResultSchema,
-      401: AuthErrorSchema,
-      429: AuthErrorSchema,
+      200: jsonContent(AuthStatusSchema, "认证状态"),
     },
-  },
+  }),
+  login: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.authLogin),
+    request: { body: jsonBody(LoginBodySchema) },
+    responses: {
+      200: jsonContent(AuthResultSchema, "登录成功"),
+      401: jsonContent(AuthErrorSchema, "密码错误或未配置"),
+      429: jsonContent(AuthErrorSchema, "尝试过于频繁"),
+    },
+  }),
 } as const

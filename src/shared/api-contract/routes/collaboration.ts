@@ -1,4 +1,11 @@
-import { ApiPath, toContractPath } from "@shared/api-path"
+import { ApiPath, toOpenApiPath } from "@shared/api-path"
+import {
+  createRoute,
+  errorResponses,
+  jsonBody,
+  jsonContent,
+  noContent,
+} from "../openapi"
 import {
   CollaborationCommentListSchema,
   CollaborationCommentPathSchema,
@@ -19,186 +26,182 @@ import {
   CollaborationUpdateThreadSchema,
   CollaborationUpdateTopicSchema,
 } from "../schemas/collaboration"
-import { ApiErrorSchema, TaskRequestIdHeadersSchema } from "../schemas/common"
+import { TaskRequestIdHeadersSchema } from "../schemas/common"
 
 /** 错误状态显式声明：只允许 PublicErrorStatus 与鉴权失败，不允许 429。 */
-const errorResponses = {
-  400: ApiErrorSchema,
-  401: ApiErrorSchema,
-  403: ApiErrorSchema,
-  404: ApiErrorSchema,
-  409: ApiErrorSchema,
-  500: ApiErrorSchema,
-} as const
+const collaborationErrors = errorResponses(400, 401, 403, 404, 409, 500)
 
-/**
- * 协作契约路由。
- *
- * Thread / Comment 一律挂在 Topic 之下（path 带 topicId），
- * 这样「跨 Topic 的 id」能在归属校验里直接判掉，不依赖额外查询。
- * 集合上的排序用 PATCH，避免与 GET 同路径同方法冲突。
- */
 export const collaborationRoutes = {
-  listCollaborationTopics: {
-    method: "GET",
-    path: toContractPath(ApiPath.collaborationTopics),
+  listCollaborationTopics: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.collaborationTopics),
     responses: {
-      200: CollaborationTopicListSchema,
-      ...errorResponses,
+      200: jsonContent(CollaborationTopicListSchema, "协作话题列表"),
+      ...collaborationErrors,
     },
-  },
-  createCollaborationTopic: {
-    method: "POST",
-    path: toContractPath(ApiPath.collaborationTopics),
-    body: CollaborationCreateTopicSchema,
+  }),
+  createCollaborationTopic: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.collaborationTopics),
+    request: { body: jsonBody(CollaborationCreateTopicSchema) },
     responses: {
-      201: CollaborationTopicDetailSchema,
-      ...errorResponses,
+      201: jsonContent(CollaborationTopicDetailSchema, "已创建话题"),
+      ...collaborationErrors,
     },
-  },
-  reorderCollaborationTopics: {
-    method: "PATCH",
-    path: toContractPath(ApiPath.collaborationTopics),
-    body: CollaborationReorderSchema,
+  }),
+  reorderCollaborationTopics: createRoute({
+    method: "patch",
+    path: toOpenApiPath(ApiPath.collaborationTopics),
+    request: { body: jsonBody(CollaborationReorderSchema) },
     responses: {
-      200: CollaborationTopicListSchema,
-      ...errorResponses,
+      200: jsonContent(CollaborationTopicListSchema, "已重排话题"),
+      ...collaborationErrors,
     },
-  },
-  getCollaborationTopic: {
-    method: "GET",
-    path: toContractPath(ApiPath.collaborationTopic),
-    pathParams: CollaborationTopicPathSchema,
+  }),
+  getCollaborationTopic: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.collaborationTopic),
+    request: { params: CollaborationTopicPathSchema },
     responses: {
-      200: CollaborationTopicDetailSchema,
-      ...errorResponses,
+      200: jsonContent(CollaborationTopicDetailSchema, "话题详情"),
+      ...collaborationErrors,
     },
-  },
-  updateCollaborationTopic: {
-    method: "PATCH",
-    path: toContractPath(ApiPath.collaborationTopic),
-    pathParams: CollaborationTopicPathSchema,
-    body: CollaborationUpdateTopicSchema,
+  }),
+  updateCollaborationTopic: createRoute({
+    method: "patch",
+    path: toOpenApiPath(ApiPath.collaborationTopic),
+    request: {
+      params: CollaborationTopicPathSchema,
+      body: jsonBody(CollaborationUpdateTopicSchema),
+    },
     responses: {
-      200: CollaborationTopicDetailSchema,
-      ...errorResponses,
+      200: jsonContent(CollaborationTopicDetailSchema, "已更新话题"),
+      ...collaborationErrors,
     },
-  },
-  deleteCollaborationTopic: {
-    method: "DELETE",
-    path: toContractPath(ApiPath.collaborationTopic),
-    pathParams: CollaborationTopicPathSchema,
+  }),
+  deleteCollaborationTopic: createRoute({
+    method: "delete",
+    path: toOpenApiPath(ApiPath.collaborationTopic),
+    request: { params: CollaborationTopicPathSchema },
     responses: {
-      204: null,
-      ...errorResponses,
+      204: noContent("已删除话题"),
+      ...collaborationErrors,
     },
-  },
-  listCollaborationThreads: {
-    method: "GET",
-    path: toContractPath(ApiPath.collaborationThreads),
-    pathParams: CollaborationTopicPathSchema,
+  }),
+  listCollaborationThreads: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.collaborationThreads),
+    request: { params: CollaborationTopicPathSchema },
     responses: {
-      200: CollaborationThreadListSchema,
-      ...errorResponses,
+      200: jsonContent(CollaborationThreadListSchema, "线程列表"),
+      ...collaborationErrors,
     },
-  },
-  createCollaborationThread: {
-    method: "POST",
-    path: toContractPath(ApiPath.collaborationThreads),
-    pathParams: CollaborationTopicPathSchema,
-    body: CollaborationCreateThreadSchema,
+  }),
+  createCollaborationThread: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.collaborationThreads),
+    request: {
+      params: CollaborationTopicPathSchema,
+      body: jsonBody(CollaborationCreateThreadSchema),
+    },
     responses: {
-      201: CollaborationThreadDetailSchema,
-      ...errorResponses,
+      201: jsonContent(CollaborationThreadDetailSchema, "已创建线程"),
+      ...collaborationErrors,
     },
-  },
-  reorderCollaborationThreads: {
-    method: "PATCH",
-    path: toContractPath(ApiPath.collaborationThreads),
-    pathParams: CollaborationTopicPathSchema,
-    body: CollaborationReorderSchema,
+  }),
+  reorderCollaborationThreads: createRoute({
+    method: "patch",
+    path: toOpenApiPath(ApiPath.collaborationThreads),
+    request: {
+      params: CollaborationTopicPathSchema,
+      body: jsonBody(CollaborationReorderSchema),
+    },
     responses: {
-      200: CollaborationThreadListSchema,
-      ...errorResponses,
+      200: jsonContent(CollaborationThreadListSchema, "已重排线程"),
+      ...collaborationErrors,
     },
-  },
-  getCollaborationThread: {
-    method: "GET",
-    path: toContractPath(ApiPath.collaborationThread),
-    pathParams: CollaborationThreadPathSchema,
+  }),
+  getCollaborationThread: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.collaborationThread),
+    request: { params: CollaborationThreadPathSchema },
     responses: {
-      200: CollaborationThreadDetailSchema,
-      ...errorResponses,
+      200: jsonContent(CollaborationThreadDetailSchema, "线程详情"),
+      ...collaborationErrors,
     },
-  },
-  updateCollaborationThread: {
-    method: "PATCH",
-    path: toContractPath(ApiPath.collaborationThread),
-    pathParams: CollaborationThreadPathSchema,
-    body: CollaborationUpdateThreadSchema,
+  }),
+  updateCollaborationThread: createRoute({
+    method: "patch",
+    path: toOpenApiPath(ApiPath.collaborationThread),
+    request: {
+      params: CollaborationThreadPathSchema,
+      body: jsonBody(CollaborationUpdateThreadSchema),
+    },
     responses: {
-      200: CollaborationThreadDetailSchema,
-      ...errorResponses,
+      200: jsonContent(CollaborationThreadDetailSchema, "已更新线程"),
+      ...collaborationErrors,
     },
-  },
-  deleteCollaborationThread: {
-    method: "DELETE",
-    path: toContractPath(ApiPath.collaborationThread),
-    pathParams: CollaborationThreadPathSchema,
+  }),
+  deleteCollaborationThread: createRoute({
+    method: "delete",
+    path: toOpenApiPath(ApiPath.collaborationThread),
+    request: { params: CollaborationThreadPathSchema },
     responses: {
-      204: null,
-      ...errorResponses,
+      204: noContent("已删除线程"),
+      ...collaborationErrors,
     },
-  },
-  listCollaborationComments: {
-    method: "GET",
-    path: toContractPath(ApiPath.collaborationComments),
-    pathParams: CollaborationThreadPathSchema,
+  }),
+  listCollaborationComments: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.collaborationComments),
+    request: { params: CollaborationThreadPathSchema },
     responses: {
-      200: CollaborationCommentListSchema,
-      ...errorResponses,
+      200: jsonContent(CollaborationCommentListSchema, "评论列表"),
+      ...collaborationErrors,
     },
-  },
-  sendCollaborationComment: {
-    method: "POST",
-    path: toContractPath(ApiPath.collaborationComments),
-    pathParams: CollaborationThreadPathSchema,
-    /** 请求标识必填：同一标识重复提交必须只落一条消息。 */
-    headers: TaskRequestIdHeadersSchema,
-    body: CollaborationSendCommentSchema,
+  }),
+  sendCollaborationComment: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.collaborationComments),
+    request: {
+      params: CollaborationThreadPathSchema,
+      headers: TaskRequestIdHeadersSchema,
+      body: jsonBody(CollaborationSendCommentSchema),
+    },
     responses: {
-      /** 201 = 新建；200 = 同一请求标识重复提交，返回原消息。 */
-      200: CollaborationCommentResponseSchema,
-      201: CollaborationCommentResponseSchema,
-      ...errorResponses,
+      200: jsonContent(CollaborationCommentResponseSchema, "复用已发送消息"),
+      201: jsonContent(CollaborationCommentResponseSchema, "已发送消息"),
+      ...collaborationErrors,
     },
-  },
-  updateCollaborationComment: {
-    method: "PUT",
-    path: toContractPath(ApiPath.collaborationComment),
-    pathParams: CollaborationCommentPathSchema,
-    body: CollaborationEditCommentSchema,
+  }),
+  updateCollaborationComment: createRoute({
+    method: "put",
+    path: toOpenApiPath(ApiPath.collaborationComment),
+    request: {
+      params: CollaborationCommentPathSchema,
+      body: jsonBody(CollaborationEditCommentSchema),
+    },
     responses: {
-      200: CollaborationCommentResponseSchema,
-      ...errorResponses,
+      200: jsonContent(CollaborationCommentResponseSchema, "已编辑消息"),
+      ...collaborationErrors,
     },
-  },
-  deleteCollaborationComment: {
-    method: "DELETE",
-    path: toContractPath(ApiPath.collaborationComment),
-    pathParams: CollaborationCommentPathSchema,
+  }),
+  deleteCollaborationComment: createRoute({
+    method: "delete",
+    path: toOpenApiPath(ApiPath.collaborationComment),
+    request: { params: CollaborationCommentPathSchema },
     responses: {
-      204: null,
-      ...errorResponses,
+      204: noContent("已删除消息"),
+      ...collaborationErrors,
     },
-  },
-  searchCollaboration: {
-    method: "GET",
-    path: toContractPath(ApiPath.collaborationSearch),
-    query: CollaborationSearchQuerySchema,
+  }),
+  searchCollaboration: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.collaborationSearch),
+    request: { query: CollaborationSearchQuerySchema },
     responses: {
-      200: CollaborationSearchResultSchema,
-      ...errorResponses,
+      200: jsonContent(CollaborationSearchResultSchema, "协作搜索结果"),
+      ...collaborationErrors,
     },
-  },
+  }),
 } as const

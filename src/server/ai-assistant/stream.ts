@@ -1,4 +1,6 @@
 import type { AgentSession } from "@earendil-works/pi-coding-agent"
+import type { Context } from "hono"
+import { streamSSE } from "hono/streaming"
 import {
   type ExecutionEvent,
   type ExecutionPersistence,
@@ -21,25 +23,12 @@ export type SseResponse = {
   on: (event: "close", listener: () => void) => unknown
 }
 
-/**
- * SSE 是纯订阅/转发层。
- *
- * 执行的生命周期归 runner，跟任何 response 对象无关：连接断开只解除订阅、
- * 停止向该连接写数据，绝不中止 Agent 及其工具子进程。
- * 帧名与负载沿用既有线上格式：delta / tool / message_end / error / done。
- */
 const writeEvent = (response: SseResponse, event: ExecutionEvent): void => {
   response.write(
     `event: ${event.type}\ndata: ${JSON.stringify(event.data)}\n\n`
   )
 }
 
-/**
- * 订阅一个已经存在的执行，把事件转发成 SSE，直到执行结束或连接断开。
- *
- * 订阅前不写 SSE 头：执行不存在时（404）调用方还能回一条普通 JSON 错误。
- * 断线路径只调用退订函数，不触碰执行。
- */
 export const streamExecutionEvents = async (
   executionId: string,
   response: SseResponse
@@ -57,7 +46,6 @@ export const streamExecutionEvents = async (
       resolve()
     }
     response.on("close", () => {
-      // 断线只退订：执行继续跑，重新连上还能看到同一执行。
       unsubscribe()
       finish()
     })
@@ -68,19 +56,11 @@ export const streamExecutionEvents = async (
         finish()
       },
     })
-    // 订阅期间可能已经结束（重放里就带 done），那就不要再发头。
     if (!settled) response.flushHeaders()
   })
   unsubscribe()
 }
 
-/**
- * 提交一次执行并立刻订阅它的 SSE。
- *
- * 保留既有入口与签名（前四个参数不变）：会话标识响应头由调用方设置，
- * 执行标识在这里回传，供客户端在断线后按标识重新订阅。
- * 同一请求标识重复提交会复用同一执行，不会产生第二次副作用。
- */
 export const streamSession = async (
   session: StreamableSession,
   sessionId: string,
@@ -95,7 +75,82 @@ export const streamSession = async (
     requestId: options?.requestId ?? null,
     ...(options?.persistence ? { persistence: options.persistence } : {}),
   })
-  // 必须在写 SSE 头之前给出：客户端据此在断线后重新订阅同一执行。
   response.setHeader("x-ai-assistant-execution-id", started.execution.id)
   await streamExecutionEvents(started.execution.id, response)
+}
+
+/**
+ * Hono SSE 订阅：先建立订阅（不存在时同步抛 404），再开启 SSE 流，
+ * 把同步重放帧与后续实时事件依次写入，连接断开时只退订，不中止执行。
+ */
+export const streamExecutionSseResponse = (
+  c: Context,
+  executionId: string
+): Response => {
+  const pending: ExecutionEvent[] = []
+  let ended = false
+  let liveWrite: ((event: ExecutionEvent) => void) | null = null
+  let liveEnd: (() => void) | null = null
+
+  const unsubscribe = subscribeExecution(executionId, {
+    onEvent: (event) => {
+      if (liveWrite) liveWrite(event)
+      else pending.push(event)
+    },
+    onEnd: () => {
+      ended = true
+      liveEnd?.()
+    },
+  })
+
+  return streamSSE(c, async (stream) => {
+    for (const event of pending) {
+      await stream.writeSSE({
+        event: event.type,
+        data: JSON.stringify(event.data),
+      })
+    }
+    if (ended) {
+      unsubscribe()
+      return
+    }
+    await new Promise<void>((resolve) => {
+      let settled = false
+      const finish = (): void => {
+        if (settled) return
+        settled = true
+        unsubscribe()
+        resolve()
+      }
+      liveWrite = (event) => {
+        void stream
+          .writeSSE({
+            event: event.type,
+            data: JSON.stringify(event.data),
+          })
+          .catch(() => finish())
+      }
+      liveEnd = finish
+      stream.onAbort(finish)
+    })
+  })
+}
+
+/** 启动一次执行并返回 Hono SSE 响应，在流开启前写入 x-ai-assistant-execution-id 头。 */
+export const streamSessionSseResponse = (
+  c: Context,
+  session: StreamableSession,
+  sessionId: string,
+  prompt: string,
+  options?: { requestId?: string | null; persistence?: ExecutionPersistence }
+): Response => {
+  const started = startExecution({
+    session,
+    sessionId,
+    prompt,
+    requestId: options?.requestId ?? null,
+    ...(options?.persistence ? { persistence: options.persistence } : {}),
+  })
+  c.header("x-ai-assistant-execution-id", started.execution.id)
+  return streamExecutionSseResponse(c, started.execution.id)
 }

@@ -1,17 +1,17 @@
-import { publicSystemError } from "@server/common/public-error"
+import {
+  createDomainApp,
+  respondPublicError,
+  respondTaskOutcome,
+} from "@server/common/hono"
 import { toTaskHttpResponse } from "@server/common/tasks/response"
 import type { TaskRuntime } from "@server/tasks/runtime"
-import {
-  contract,
-  TASK_KINDS,
-  TASK_REQUEST_ID_HEADER,
-} from "@shared/api-contract"
+import { TASK_KINDS, TASK_REQUEST_ID_HEADER } from "@shared/api-contract"
+import { piRoutes } from "@shared/api-contract/routes/pi"
 import {
   PiBenchmarkRequestSchema,
   PiBenchmarkResultSchema,
 } from "@shared/api-contract/schemas/pi"
 import { PiLabResultSchema } from "@shared/api-contract/schemas/pi-lab"
-import { initServer } from "@ts-rest/express"
 import {
   deletePiBenchmarks,
   listPiBenchmarks,
@@ -36,29 +36,11 @@ import {
   readLabRun,
 } from "./lab"
 
-const s = initServer()
-
-export const piContract = {
-  startPiLab: contract.startPiLab,
-  listPiLab: contract.listPiLab,
-  readPiLab: contract.readPiLab,
-  cancelPiLab: contract.cancelPiLab,
-  clearPiLab: contract.clearPiLab,
-  listPiModels: contract.listPiModels,
-  addPiProvider: contract.addPiProvider,
-  updatePiProvider: contract.updatePiProvider,
-  readPiProviderApiKey: contract.readPiProviderApiKey,
-  deletePiProvider: contract.deletePiProvider,
-  getPiSettings: contract.getPiSettings,
-  savePiSettings: contract.savePiSettings,
-  startPiBenchmark: contract.startPiBenchmark,
-  listPiBenchmarks: contract.listPiBenchmarks,
-  deletePiBenchmarks: contract.deletePiBenchmarks,
-}
-
-export const createPiRouter = (runtime: TaskRuntime) =>
-  s.router(piContract, {
-    startPiLab: async ({ body, headers }) => {
+export const createPiApp = (runtime: TaskRuntime) =>
+  createDomainApp()
+    .openapi(piRoutes.startPiLab, async (c) => {
+      const headers = c.req.valid("header")
+      const body = c.req.valid("json")
       try {
         const payload = { ...body, requestId: headers[TASK_REQUEST_ID_HEADER] }
         const outcome = await runtime.runner.submit({
@@ -71,103 +53,109 @@ export const createPiRouter = (runtime: TaskRuntime) =>
             body: PiLabResultSchema.parse(result.result),
           }),
         })
-        return toTaskHttpResponse(outcome, 200)
+        return respondTaskOutcome(c, outcome, 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-    listPiLab: async () => {
+    })
+    .openapi(piRoutes.listPiLab, (c) => {
       try {
-        return { status: 200 as const, body: { runs: listLabRuns() } }
+        return c.json({ runs: listLabRuns() }, 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-    readPiLab: async ({ params }) => {
+    })
+    .openapi(piRoutes.readPiLab, (c) => {
+      const params = c.req.valid("param")
       try {
-        return { status: 200 as const, body: readLabRun(params.id) }
+        return c.json(readLabRun(params.id), 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-    cancelPiLab: async ({ params }) => {
+    })
+    .openapi(piRoutes.cancelPiLab, (c) => {
+      const params = c.req.valid("param")
       try {
         cancelLabRun(params.id)
-        return { status: 204 as const, body: null }
+        return c.body(null, 204)
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-    clearPiLab: async ({ body }) => {
+    })
+    .openapi(piRoutes.clearPiLab, (c) => {
+      const body = c.req.valid("json")
       try {
         clearLabSession(body.sessionId)
-        return { status: 204 as const, body: null }
+        return c.body(null, 204)
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-    readPiProviderApiKey: async ({ params }) => {
+    })
+    .openapi(piRoutes.readPiProviderApiKey, async (c) => {
+      const params = c.req.valid("param")
       try {
-        return {
-          status: 200 as const,
-          body: await readPiProviderApiKey(params.providerId),
-        }
+        return c.json(await readPiProviderApiKey(params.providerId), 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-    listPiModels: async () => {
+    })
+    .openapi(piRoutes.listPiModels, async (c) => {
       try {
-        return { status: 200 as const, body: await listPiModels() }
+        return c.json(await listPiModels(), 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-    addPiProvider: async ({ body }) => {
+    })
+    .openapi(piRoutes.addPiProvider, async (c) => {
+      const body = c.req.valid("json")
       try {
-        return { status: 201 as const, body: await addPiProvider(body) }
+        return c.json(await addPiProvider(body), 201)
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-    updatePiProvider: async ({ params, body }) => {
+    })
+    .openapi(piRoutes.updatePiProvider, async (c) => {
+      const params = c.req.valid("param")
+      const body = c.req.valid("json")
       try {
-        return {
-          status: 200 as const,
-          body: await updatePiProvider(params.providerId, body),
-        }
+        return c.json(await updatePiProvider(params.providerId, body), 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-    getPiSettings: async () => {
+    })
+    .openapi(piRoutes.getPiSettings, async (c) => {
       try {
-        return { status: 200 as const, body: await getPiSettings() }
+        return c.json(await getPiSettings(), 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-    savePiSettings: async ({ body }) => {
+    })
+    .openapi(piRoutes.savePiSettings, async (c) => {
+      const body = c.req.valid("json")
       try {
-        return { status: 200 as const, body: await savePiSettings(body) }
+        return c.json(await savePiSettings(body), 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-    deletePiProvider: async ({ params, body }) => {
+    })
+    .openapi(piRoutes.deletePiProvider, async (c) => {
+      const params = c.req.valid("param")
+      const body = c.req.valid("json")
       try {
         await deletePiProvider(params.providerId, body)
-        return { status: 204 as const, body: null }
+        return c.body(null, 204)
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-    startPiBenchmark: async ({ body, headers }) => {
-      let requestId: string | undefined
+    })
+    .openapi(piRoutes.startPiBenchmark, async (c) => {
+      const headers = c.req.valid("header")
+      const body = c.req.valid("json")
       try {
         const parsed = PiBenchmarkRequestSchema.safeParse(body)
-        if (!parsed.success)
-          return { status: 400 as const, body: { message: "测速参数无效" } }
+        if (!parsed.success) {
+          return c.json({ message: "测速参数无效" }, 400)
+        }
         const models = await listPiModels()
         const provider = models.providers.find(
           (item) => item.id === parsed.data.providerId
@@ -175,30 +163,26 @@ export const createPiRouter = (runtime: TaskRuntime) =>
         const model = provider?.provider.models.find(
           (item) => item.id === parsed.data.modelId
         )
-        if (!provider || !model)
-          return {
-            status: 404 as const,
-            body: { message: "Pi Provider 或模型不存在" },
-          }
-        if (!model.maxTokens)
-          return {
-            status: 400 as const,
-            body: { message: "所选模型未声明 maxTokens，无法安全发起测速" },
-          }
+        if (!provider || !model) {
+          return c.json({ message: "Pi Provider 或模型不存在" }, 404)
+        }
+        if (!model.maxTokens) {
+          return c.json(
+            { message: "所选模型未声明 maxTokens，无法安全发起测速" },
+            400
+          )
+        }
         if (
           !Number.isInteger(parsed.data.timeoutMs) ||
           parsed.data.timeoutMs > MAX_BENCHMARK_TIMEOUT_MS
         ) {
-          return {
-            status: 400 as const,
-            body: { message: "测速时限超过允许上限" },
-          }
+          return c.json({ message: "测速时限超过允许上限" }, 400)
         }
         const target = piBenchmarkTarget(
           parsed.data.providerId,
           parsed.data.modelId
         )
-        requestId = headers[TASK_REQUEST_ID_HEADER]
+        const requestId = headers[TASK_REQUEST_ID_HEADER]
         const outcome = await runtime.runner.submit({
           kind: TASK_KINDS.piBenchmark,
           target,
@@ -212,40 +196,48 @@ export const createPiRouter = (runtime: TaskRuntime) =>
         })
         const response = toTaskHttpResponse(outcome, 200)
         if (response.status === 409 && outcome.kind === "unknown") {
-          return {
-            ...response,
-            body: {
+          return c.json(
+            {
               ...response.body,
-              message:
-                outcome.kind === "unknown"
-                  ? piBenchmarkErrorMessage(null)
-                  : response.body.message,
+              message: piBenchmarkErrorMessage(null),
               requestId,
             },
-          }
+            409
+          )
         }
-        return response
+        switch (response.status) {
+          case 200:
+            return c.json(response.body, 200)
+          case 202:
+            return c.json(response.body, 202)
+          case 400:
+            return c.json(response.body, 400)
+          case 403:
+            return c.json(response.body, 403)
+          case 404:
+            return c.json(response.body, 404)
+          case 409:
+            return c.json(response.body, 409)
+          case 500:
+            return c.json(response.body, 500)
+        }
       } catch (error) {
-        const response = publicSystemError(error)
-        return response
+        return respondPublicError(c, error)
       }
-    },
-    listPiBenchmarks: async () => {
+    })
+    .openapi(piRoutes.listPiBenchmarks, (c) => {
       try {
-        return {
-          status: 200 as const,
-          body: { benchmarks: listPiBenchmarks() },
-        }
+        return c.json({ benchmarks: listPiBenchmarks() }, 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-    deletePiBenchmarks: async ({ body }) => {
+    })
+    .openapi(piRoutes.deletePiBenchmarks, (c) => {
+      const body = c.req.valid("json")
       try {
         deletePiBenchmarks(body)
-        return { status: 204 as const, body: null }
+        return c.body(null, 204)
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-  })
+    })

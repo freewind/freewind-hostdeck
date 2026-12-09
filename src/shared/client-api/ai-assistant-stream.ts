@@ -13,7 +13,7 @@ import {
 } from "./host-target"
 
 /**
- * SSE 流式端点不在 ts-rest 契约里（ts-rest 不支持 text/event-stream），
+ * SSE 流式端点不在 JSON 契约内（传输例外，返回 text/event-stream），
  * 但传输逻辑仍归 client-api：前端只调用这里的具名函数，不自己拼地址与请求。
  */
 

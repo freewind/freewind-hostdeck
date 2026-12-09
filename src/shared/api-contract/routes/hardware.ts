@@ -1,15 +1,14 @@
-import { ApiPath, toContractPath } from "@shared/api-path"
-import { ApiErrorSchema } from "../schemas/common"
+import { ApiPath, toOpenApiPath } from "@shared/api-path"
+import { createRoute, errorResponses, jsonContent } from "../openapi"
 import { HardwareOverviewSchema } from "../schemas/hardware"
 
 export const hardwareRoutes = {
-  hardwareOverview: {
-    method: "GET",
-    path: toContractPath(ApiPath.hardwareOverview),
+  hardwareOverview: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.hardwareOverview),
     responses: {
-      200: HardwareOverviewSchema,
-      400: ApiErrorSchema,
-      500: ApiErrorSchema,
+      200: jsonContent(HardwareOverviewSchema, "硬件概览"),
+      ...errorResponses(400, 500),
     },
-  },
+  }),
 } as const

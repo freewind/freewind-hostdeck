@@ -1,19 +1,13 @@
+import { createDomainApp } from "@server/common/hono"
 import { publicSystemError } from "@server/common/public-error"
-import { contract, type TaskRecord } from "@shared/api-contract"
+import type { TaskRecord } from "@shared/api-contract"
+import { tasksRoutes } from "@shared/api-contract/routes/tasks"
 import { TaskRecordSchema } from "@shared/api-contract/schemas/tasks"
-import { initServer } from "@ts-rest/express"
 import type {
   TaskStatus,
   TaskStore,
   TaskStoredRow,
 } from "../common/tasks/store"
-
-const s = initServer()
-
-export const tasksContract = {
-  listTasks: contract.listTasks,
-  getTask: contract.getTask,
-}
 
 const ALL_STATUSES: TaskStatus[] = [
   "running",
@@ -65,10 +59,11 @@ const toRecord = (row: TaskStoredRow): TaskRecord | null => {
   return parsed.data
 }
 
-export const createTasksRouter = (store: TaskStore) =>
-  s.router(tasksContract, {
-    listTasks: async ({ query }) => {
+export const createTasksApp = (store: TaskStore) =>
+  createDomainApp()
+    .openapi(tasksRoutes.listTasks, (c) => {
       try {
+        const query = c.req.valid("query")
         const kinds = query.kinds
           ? query.kinds
               .split(",")
@@ -77,15 +72,15 @@ export const createTasksRouter = (store: TaskStore) =>
           : undefined
         // 传了种类但没一个合法：按“匹配不到”处理，不能退化成不过滤而返回全部。
         if (kinds && kinds.length === 0) {
-          return {
-            status: 200 as const,
-            body: {
+          return c.json(
+            {
               tasks: [],
               page: query.page,
               pageSize: query.pageSize,
               total: 0,
             },
-          }
+            200
+          )
         }
         const { rows, total } = store.list({
           statuses: query.status === "all" ? ALL_STATUSES : ["running"],
@@ -97,34 +92,30 @@ export const createTasksRouter = (store: TaskStore) =>
         const tasks = rows
           .map(toRecord)
           .filter((record): record is TaskRecord => record !== null)
-        return {
-          status: 200 as const,
-          body: {
+        return c.json(
+          {
             tasks,
             page: query.page,
             pageSize: query.pageSize,
             total,
           },
-        }
+          200
+        )
       } catch (error) {
-        return { status: 500 as const, body: publicSystemError(error).body }
+        return c.json(publicSystemError(error).body, 500)
       }
-    },
-
-    getTask: async ({ params }) => {
+    })
+    .openapi(tasksRoutes.getTask, (c) => {
       try {
+        const params = c.req.valid("param")
         const row = store.get(params.id)
         const record = row ? toRecord(row) : null
         if (!record) {
           // 没有记录只说明查不到，不能推断该操作没有执行过。
-          return {
-            status: 404 as const,
-            body: { message: "没有找到该任务记录" },
-          }
+          return c.json({ message: "没有找到该任务记录" }, 404)
         }
-        return { status: 200 as const, body: record }
+        return c.json(record, 200)
       } catch (error) {
-        return { status: 500 as const, body: publicSystemError(error).body }
+        return c.json(publicSystemError(error).body, 500)
       }
-    },
-  })
+    })

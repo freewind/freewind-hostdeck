@@ -1,3 +1,4 @@
+import { type AppEnv, createDomainApp } from "@server/common/hono"
 import { publicSystemError } from "@server/common/public-error"
 import type {
   DatabaseDeleteResult,
@@ -7,8 +8,8 @@ import type {
   DatabaseTable,
   DatabaseTablesResponse,
 } from "@shared/api-contract"
-import { contract } from "@shared/api-contract"
-import { initServer } from "@ts-rest/express"
+import { databaseRoutes } from "@shared/api-contract/routes/database"
+import type { Context } from "hono"
 import { DatabaseMutationError } from "./mutation-protocol"
 import {
   createMutationRunner,
@@ -25,23 +26,6 @@ import {
   type DatabaseQueryRunner,
 } from "./query-runner"
 
-const s = initServer()
-
-/** 只挑 database 域的 7 条路由。 */
-export const databaseContract = {
-  listDatabaseTables: contract.listDatabaseTables,
-  getDatabaseTable: contract.getDatabaseTable,
-  listDatabaseRecords: contract.listDatabaseRecords,
-  getDatabaseRecord: contract.getDatabaseRecord,
-  createDatabaseRecord: contract.createDatabaseRecord,
-  updateDatabaseRecord: contract.updateDatabaseRecord,
-  deleteDatabaseRecords: contract.deleteDatabaseRecords,
-}
-
-/**
- * database 域对外的服务面：只读走查询子进程，写入走写子进程。
- * handler 只依赖这一层，测试可以整体替换，不必碰真实业务库。
- */
 export type DatabaseService = {
   listTables: (database: DatabaseScope) => Promise<DatabaseTablesResponse>
   getTable: (table: string, database: DatabaseScope) => Promise<DatabaseTable>
@@ -56,7 +40,6 @@ export type DatabaseService = {
 }
 
 export type DatabaseServiceOptions = {
-  /** 只允许测试注入；生产用 env.SETTINGS_DATABASE_FILE 的默认值。 */
   env?: NodeJS.ProcessEnv
   queryRunner?: DatabaseQueryRunner
   mutationRunner?: DatabaseMutationRunner
@@ -90,10 +73,6 @@ type ErrorBody = {
   executionStatus?: "not_started" | "failed" | "unknown"
 }
 
-/**
- * 域内错误带自己的语义状态码与执行状态；其余异常走公共的公开化模式，
- * 内部 SQL、路径与堆栈都留在服务端日志，不进响应体。
- */
 const mapError = (error: unknown): { status: ErrorStatus; body: ErrorBody } => {
   if (error instanceof DatabaseMutationError) {
     return {
@@ -110,38 +89,49 @@ const mapError = (error: unknown): { status: ErrorStatus; body: ErrorBody } => {
   return publicSystemError(error)
 }
 
-const fail = (error: unknown): { status: ErrorStatus; body: ErrorBody } =>
-  mapError(error)
+const respondDatabaseError = (c: Context<AppEnv>, error: unknown) => {
+  const mapped = mapError(error)
+  switch (mapped.status) {
+    case 400:
+      return c.json(mapped.body, 400)
+    case 403:
+      return c.json(mapped.body, 403)
+    case 404:
+      return c.json(mapped.body, 404)
+    case 409:
+      return c.json(mapped.body, 409)
+    case 429:
+      return c.json(mapped.body, 429)
+    case 500:
+      return c.json(mapped.body, 500)
+  }
+}
 
-export const createDatabaseRouter = (service: DatabaseService) =>
-  s.router(databaseContract, {
-    listDatabaseTables: async ({ query }) => {
+export const createDatabaseApp = (service: DatabaseService) =>
+  createDomainApp()
+    .openapi(databaseRoutes.listDatabaseTables, async (c) => {
+      const query = c.req.valid("query")
       try {
-        return {
-          status: 200 as const,
-          body: await service.listTables(query.database),
-        }
+        return c.json(await service.listTables(query.database), 200)
       } catch (error) {
-        return fail(error)
+        return respondDatabaseError(c, error)
       }
-    },
-
-    getDatabaseTable: async ({ params, query }) => {
+    })
+    .openapi(databaseRoutes.getDatabaseTable, async (c) => {
+      const params = c.req.valid("param")
+      const query = c.req.valid("query")
       try {
-        return {
-          status: 200 as const,
-          body: await service.getTable(params.table, query.database),
-        }
+        return c.json(await service.getTable(params.table, query.database), 200)
       } catch (error) {
-        return fail(error)
+        return respondDatabaseError(c, error)
       }
-    },
-
-    listDatabaseRecords: async ({ params, query }) => {
+    })
+    .openapi(databaseRoutes.listDatabaseRecords, async (c) => {
+      const params = c.req.valid("param")
+      const query = c.req.valid("query")
       try {
-        return {
-          status: 200 as const,
-          body: await service.listRecords({
+        return c.json(
+          await service.listRecords({
             database: query.database,
             table: params.table,
             page: query.page,
@@ -149,72 +139,75 @@ export const createDatabaseRouter = (service: DatabaseService) =>
             filters: query.filters,
             sorts: query.sorts,
           }),
-        }
+          200
+        )
       } catch (error) {
-        return fail(error)
+        return respondDatabaseError(c, error)
       }
-    },
-
-    getDatabaseRecord: async ({ params, query }) => {
+    })
+    .openapi(databaseRoutes.getDatabaseRecord, async (c) => {
+      const params = c.req.valid("param")
+      const query = c.req.valid("query")
       try {
-        return {
-          status: 200 as const,
-          body: await service.getRecord({
+        return c.json(
+          await service.getRecord({
             database: query.database,
             table: params.table,
             key: query.key,
           }),
-        }
+          200
+        )
       } catch (error) {
-        return fail(error)
+        return respondDatabaseError(c, error)
       }
-    },
-
-    // 新增：201 与创建后的记录（含签名），调用方不必再读一次
-    createDatabaseRecord: async ({ params, body }) => {
+    })
+    .openapi(databaseRoutes.createDatabaseRecord, async (c) => {
+      const params = c.req.valid("param")
+      const body = c.req.valid("json")
       try {
-        return {
-          status: 201 as const,
-          body: await service.insert({
+        return c.json(
+          await service.insert({
             database: body.database,
             table: params.table,
             values: body.values,
           }),
-        }
+          201
+        )
       } catch (error) {
-        return fail(error)
+        return respondDatabaseError(c, error)
       }
-    },
-
-    updateDatabaseRecord: async ({ params, body }) => {
+    })
+    .openapi(databaseRoutes.updateDatabaseRecord, async (c) => {
+      const params = c.req.valid("param")
+      const body = c.req.valid("json")
       try {
-        return {
-          status: 200 as const,
-          body: await service.update({
+        return c.json(
+          await service.update({
             database: body.database,
             table: params.table,
             key: body.key,
             expectedSignature: body.expectedSignature,
             values: body.values,
           }),
-        }
+          200
+        )
       } catch (error) {
-        return fail(error)
+        return respondDatabaseError(c, error)
       }
-    },
-
-    deleteDatabaseRecords: async ({ params, body }) => {
+    })
+    .openapi(databaseRoutes.deleteDatabaseRecords, async (c) => {
+      const params = c.req.valid("param")
+      const body = c.req.valid("json")
       try {
-        return {
-          status: 200 as const,
-          body: await service.delete({
+        return c.json(
+          await service.delete({
             database: body.database,
             table: params.table,
             items: body.items,
           }),
-        }
+          200
+        )
       } catch (error) {
-        return fail(error)
+        return respondDatabaseError(c, error)
       }
-    },
-  })
+    })

@@ -1,19 +1,23 @@
 import {
+  type AppHono,
+  createDomainApp,
+  respondPublicError,
+} from "@server/common/hono"
+import {
   PublicOperationError,
   publicSystemError,
 } from "@server/common/public-error"
 import {
-  contract,
   TASK_REQUEST_ID_HEADER,
   TaskRequestIdSchema,
 } from "@shared/api-contract"
+import { aiAssistantRoutes } from "@shared/api-contract/routes/ai-assistant"
 import {
   AiAssistantHistoryMessageSchema,
   AiAssistantMessageRequestSchema,
 } from "@shared/api-contract/schemas/ai-assistant"
 import { ApiPath } from "@shared/api-path"
-import { initServer } from "@ts-rest/express"
-import type express from "express"
+import type { Context } from "hono"
 import { getAiAssistantSettings, saveAiAssistantSettings } from "./config"
 import {
   type ExecutionSnapshot,
@@ -23,24 +27,8 @@ import {
 } from "./runner"
 import { createSession, disposeSession, getSession } from "./session"
 import { clearSession, listSessions, readSession } from "./store"
-import { streamExecutionEvents, streamSession } from "./stream"
+import { streamExecutionSseResponse, streamSessionSseResponse } from "./stream"
 
-const s = initServer()
-
-/** 只挑本域的路由注册；app.ts 负责与其它功能合并。 */
-export const aiAssistantContract = {
-  getAiAssistantSettings: contract.getAiAssistantSettings,
-  saveAiAssistantSettings: contract.saveAiAssistantSettings,
-  listAiAssistantSessions: contract.listAiAssistantSessions,
-  clearAiAssistantSession: contract.clearAiAssistantSession,
-  getAiAssistantExecution: contract.getAiAssistantExecution,
-  stopAiAssistantExecution: contract.stopAiAssistantExecution,
-}
-
-/**
- * 会话历史逐条过校验：早期版本留下的异常形状直接不返回，
- * 不让一条坏记录把整个响应打挂；历史已不存在时按空列表处理。
- */
 const historyMessages = (
   sessionId: string
 ): { role: "user" | "assistant"; text: string }[] => {
@@ -67,9 +55,8 @@ const executionResponse = (execution: ExecutionSnapshot) => ({
  * 请求标识可选：带上它，同一标识重复提交会复用同一次执行，不产生第二次副作用。
  * 格式与其它写操作一致，非法值直接拒绝，不静默忽略。
  */
-export const readRequestId = (request: express.Request): string | null => {
-  const raw = request.headers[TASK_REQUEST_ID_HEADER]
-  const value = Array.isArray(raw) ? raw[0] : raw
+export const readRequestId = (c: Context): string | null => {
+  const value = c.req.header(TASK_REQUEST_ID_HEADER)
   if (value === undefined || value === "") return null
   const parsed = TaskRequestIdSchema.safeParse(value)
   if (!parsed.success) {
@@ -78,90 +65,70 @@ export const readRequestId = (request: express.Request): string | null => {
   return parsed.data
 }
 
-export const createAiAssistantRouter = () =>
-  s.router(aiAssistantContract, {
-    getAiAssistantSettings: async () => {
+export const createAiAssistantApp = () =>
+  createDomainApp()
+    .openapi(aiAssistantRoutes.getAiAssistantSettings, (c) => {
       try {
-        return { status: 200 as const, body: getAiAssistantSettings() }
+        return c.json(getAiAssistantSettings(), 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-    saveAiAssistantSettings: async ({ body }) => {
+    })
+    .openapi(aiAssistantRoutes.saveAiAssistantSettings, (c) => {
+      const body = c.req.valid("json")
       try {
-        return { status: 200 as const, body: saveAiAssistantSettings(body) }
+        return c.json(saveAiAssistantSettings(body), 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-    listAiAssistantSessions: async () => {
+    })
+    .openapi(aiAssistantRoutes.listAiAssistantSessions, (c) => {
       try {
-        return { status: 200 as const, body: { sessions: listSessions() } }
+        return c.json({ sessions: listSessions() }, 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-    clearAiAssistantSession: async ({ params }) => {
+    })
+    .openapi(aiAssistantRoutes.clearAiAssistantSession, (c) => {
+      const params = c.req.valid("param")
       try {
-        // 正在执行的会话在存储层会被拒；清空后一并丢掉内存会话，
-        // 否则删了历史会话还能继续跑。
         clearSession(params.sessionId)
         disposeSession(params.sessionId)
-        return { status: 204 as const, body: null }
+        return c.body(null, 204)
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-    getAiAssistantExecution: async ({ params }) => {
+    })
+    .openapi(aiAssistantRoutes.getAiAssistantExecution, (c) => {
+      const params = c.req.valid("param")
       try {
-        return {
-          status: 200 as const,
-          body: executionResponse(getExecution(params.executionId)),
-        }
+        return c.json(executionResponse(getExecution(params.executionId)), 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-    stopAiAssistantExecution: async ({ params }) => {
+    })
+    .openapi(aiAssistantRoutes.stopAiAssistantExecution, (c) => {
+      const params = c.req.valid("param")
       try {
-        return {
-          status: 200 as const,
-          body: executionResponse(stopExecution(params.executionId)),
-        }
+        return c.json(executionResponse(stopExecution(params.executionId)), 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-  })
+    })
 
-/**
- * SSE 端点有意不进 ts-rest 契约：ts-rest 不支持 text/event-stream 的响应形态。
- *
- * 两个端点都是订阅式，执行的生命周期在 runner 里，跟 response 无关：
- * - POST `aiAssistantMessage`：提交一次执行并订阅。请求体为
- *   `{ sessionId?, prompt }`；省略 sessionId 时按当前设置新建会话。
- *   新会话标识通过 `x-ai-assistant-session-id` 回传，执行标识通过
- *   `x-ai-assistant-execution-id` 回传，后者供断线后按标识重新订阅。
- * - GET `aiAssistantExecutionEvents`：只订阅已存在的执行，不重发原指令。
- *
- * 连接断开只退订，不中止 Agent 及其工具子进程。
- */
-export const registerAiAssistantStreamEndpoint = (
-  app: express.Express
-): void => {
-  app.post(ApiPath.aiAssistantMessage, async (request, response) => {
-    const parsed = AiAssistantMessageRequestSchema.safeParse(request.body)
+export const registerAiAssistantStreamEndpoint = (app: AppHono): void => {
+  app.post(ApiPath.aiAssistantMessage, async (c) => {
+    const rawBody = await c.req.json().catch(() => null)
+    const parsed = AiAssistantMessageRequestSchema.safeParse(rawBody)
     if (!parsed.success) {
-      response.status(400).json({
-        message: "请求参数无效：prompt 必填且不超过 10000 字符",
-      })
-      return
+      return c.json(
+        { message: "请求参数无效：prompt 必填且不超过 10000 字符" },
+        400
+      )
     }
     try {
-      const requestId = readRequestId(request)
+      const requestId = readRequestId(c)
       const existingId = parsed.data.sessionId
-      // 重复提交（同一请求标识）要复用已有执行：不能再建一个会话，
-      // 那本身就是第二次副作用，还会让会话标识指向错的对象。
       const replay = requestId ? findExecutionByRequestId(requestId) : null
       const created =
         existingId || replay
@@ -170,33 +137,32 @@ export const registerAiAssistantStreamEndpoint = (
       const sessionId =
         replay?.sessionId ?? existingId ?? created?.sessionId ?? ""
       const session = created?.session ?? getSession(sessionId)
-      // 必须在写 SSE 头之前设置：客户端据此拿到新建会话的标识。
-      response.setHeader("x-ai-assistant-session-id", sessionId)
-      await streamSession(session, sessionId, parsed.data.prompt, response, {
-        requestId,
-      })
+      c.header("x-ai-assistant-session-id", sessionId)
+      return streamSessionSseResponse(
+        c,
+        session,
+        sessionId,
+        parsed.data.prompt,
+        { requestId }
+      )
     } catch (error) {
-      // 还没开始写 SSE 时仍回普通 JSON 错误；已写流则交给订阅层收尾。
-      if (response.headersSent) return
-      // 会话正忙或请求标识已用过：明确告知这次没有开始执行，可以安全重试。
       if (error instanceof PublicOperationError && error.status === 409) {
-        response
-          .status(409)
-          .json({ message: error.message, executionStatus: "not_started" })
-        return
+        return c.json(
+          { message: error.message, executionStatus: "not_started" as const },
+          409
+        )
       }
       const failure = publicSystemError(error)
-      response.status(failure.status).json(failure.body)
+      return c.json(failure.body, failure.status)
     }
   })
 
-  app.get(ApiPath.aiAssistantExecutionEvents, async (request, response) => {
+  app.get(ApiPath.aiAssistantExecutionEvents, (c) => {
     try {
-      await streamExecutionEvents(String(request.params.executionId), response)
+      return streamExecutionSseResponse(c, String(c.req.param("executionId")))
     } catch (error) {
-      if (response.headersSent) return
       const failure = publicSystemError(error)
-      response.status(failure.status).json(failure.body)
+      return c.json(failure.body, failure.status)
     }
   })
 }

@@ -1,32 +1,29 @@
-import { ApiPath, toContractPath } from "@shared/api-path"
-import { ApiErrorSchema } from "../schemas/common"
+import { ApiPath, toOpenApiPath } from "@shared/api-path"
+import { createRoute, errorResponses, jsonBody, jsonContent } from "../openapi"
 import {
   KillPortProcessesBodySchema,
   KillPortProcessesResponseSchema,
   PortBindingsResponseSchema,
 } from "../schemas/ports"
 
-const errorResponses = {
-  400: ApiErrorSchema,
-  500: ApiErrorSchema,
-} as const
+const readErrors = errorResponses(400, 500)
 
 export const portsRoutes = {
-  listPortBindings: {
-    method: "GET",
-    path: toContractPath(ApiPath.portsBindings),
+  listPortBindings: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.portsBindings),
     responses: {
-      200: PortBindingsResponseSchema,
-      ...errorResponses,
+      200: jsonContent(PortBindingsResponseSchema, "端口绑定列表"),
+      ...readErrors,
     },
-  },
-  killPortProcesses: {
-    method: "POST",
-    path: toContractPath(ApiPath.portsProcessesKill),
-    body: KillPortProcessesBodySchema,
+  }),
+  killPortProcesses: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.portsProcessesKill),
+    request: { body: jsonBody(KillPortProcessesBodySchema) },
     responses: {
-      200: KillPortProcessesResponseSchema,
-      ...errorResponses,
+      200: jsonContent(KillPortProcessesResponseSchema, "结束端口进程结果"),
+      ...readErrors,
     },
-  },
+  }),
 } as const

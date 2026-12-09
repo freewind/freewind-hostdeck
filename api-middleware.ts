@@ -1,11 +1,15 @@
-import type { Express } from "express"
+import type { IncomingMessage, ServerResponse } from "node:http"
+import { getRequestListener } from "@hono/node-server"
 import type { Plugin } from "vite"
 
-type ConnectMiddleware = (
-  request: unknown,
-  response: unknown,
-  next: () => void
-) => void
+type RequestListener = (
+  incoming: IncomingMessage,
+  outgoing: ServerResponse
+) => Promise<void>
+
+type HonoAppLike = {
+  fetch: Parameters<typeof getRequestListener>[0]
+}
 
 /** server 与契约变化都要重建 app，否则改了代码路由仍是旧的。 */
 const RELOADED_PREFIXES = ["src/server/", "src/shared/"]
@@ -19,15 +23,18 @@ const RELOADED_PREFIXES = ["src/server/", "src/shared/"]
 export const devApiPlugin = (): Plugin => ({
   name: "dev-api-middleware",
   configureServer(server) {
-    let appPromise: Promise<Express> | null = null
-    const loadApp = (): Promise<Express> => {
-      appPromise ??= server
+    let listenerPromise: Promise<RequestListener> | null = null
+    const loadListener = (): Promise<RequestListener> => {
+      listenerPromise ??= server
         .ssrLoadModule("/src/server/app.ts")
-        .then((module) => (module as { createApp: () => Express }).createApp())
-      return appPromise
+        .then((module) => {
+          const app = (module as { createApp: () => HonoAppLike }).createApp()
+          return getRequestListener(app.fetch)
+        })
+      return listenerPromise
     }
 
-    // ssrLoadModule 只让模块图失效，缓存住的 Express 实例不会自己换上新路由。
+    // ssrLoadModule 只让模块图失效，缓存住的 Hono 实例不会自己换上新路由。
     // 所以文件一变就丢掉缓存，下一次请求用最新代码重建 app。
     const root = server.config.root
     const dropCachedApp = (file: string): void => {
@@ -35,7 +42,7 @@ export const devApiPlugin = (): Plugin => ({
         file.startsWith(root) ? file.slice(root.length + 1) : file
       ).replaceAll("\\", "/")
       if (RELOADED_PREFIXES.some((prefix) => relative.startsWith(prefix))) {
-        appPromise = null
+        listenerPromise = null
       }
     }
     server.watcher.on("change", dropCachedApp)
@@ -47,11 +54,8 @@ export const devApiPlugin = (): Plugin => ({
         next()
         return
       }
-      void loadApp()
-        .then((app) => {
-          const handle = app as unknown as ConnectMiddleware
-          handle(request, response, next)
-        })
+      void loadListener()
+        .then((listener) => listener(request, response))
         .catch((error: unknown) => {
           // app 建不起来时不能把请求挂在半空：交给 Vite 兜底会让页面
           // 拿到 HTML 当成接口数据，前端渲染时直接崩溃。

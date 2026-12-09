@@ -1,46 +1,35 @@
 import { existsSync, lstatSync, realpathSync } from "node:fs"
 import path from "node:path"
-import {
-  PublicOperationError,
-  publicSystemError,
-} from "@server/common/public-error"
-import { contract } from "@shared/api-contract"
-import { initServer } from "@ts-rest/express"
+import { createDomainApp, respondPublicError } from "@server/common/hono"
+import { PublicOperationError } from "@server/common/public-error"
+import { mediaRoutes } from "@shared/api-contract/routes/media"
 import { scanKindLibrary } from "./scanner"
 import type { MediaStore } from "./store"
 import { deleteMediaItemsSafe } from "./transfer"
 
-const s = initServer()
-
-export const mediaContract = {
-  getMediaLibrary: contract.getMediaLibrary,
-  addMediaFolder: contract.addMediaFolder,
-  deleteMediaFolder: contract.deleteMediaFolder,
-  scanMediaLibrary: contract.scanMediaLibrary,
-  deleteMediaItems: contract.deleteMediaItems,
-}
-
-export const createMediaRouter = (store: MediaStore) =>
-  s.router(mediaContract, {
-    getMediaLibrary: async ({ params }) => {
+export const createMediaApp = (store: MediaStore) =>
+  createDomainApp()
+    .openapi(mediaRoutes.getMediaLibrary, (c) => {
+      const params = c.req.valid("param")
       try {
         const folders = store.listFolders(params.kind)
         const { items, lastScannedAt } = store.listItems(params.kind)
-        return {
-          status: 200 as const,
-          body: {
+        return c.json(
+          {
             kind: params.kind,
             folders,
             items,
             lastScannedAt,
           },
-        }
+          200
+        )
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-
-    addMediaFolder: async ({ params, body }) => {
+    })
+    .openapi(mediaRoutes.addMediaFolder, (c) => {
+      const params = c.req.valid("param")
+      const body = c.req.valid("json")
       try {
         const resolved = path.resolve(body.path)
         if (!existsSync(resolved)) {
@@ -56,53 +45,47 @@ export const createMediaRouter = (store: MediaStore) =>
         }
         const label = body.label?.trim() || path.basename(real) || real
         const created = store.addFolder(params.kind, real, label)
-        return { status: 201 as const, body: created }
+        return c.json(created, 201)
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-
-    deleteMediaFolder: async ({ params }) => {
+    })
+    .openapi(mediaRoutes.deleteMediaFolder, (c) => {
+      const params = c.req.valid("param")
       try {
         const removed = store.deleteFolder(params.kind, params.folderId)
         if (!removed) {
           throw new PublicOperationError(404, "目录不存在")
         }
-        return {
-          status: 200 as const,
-          body: { message: "已移除目录及其缓存索引" },
-        }
+        return c.json({ message: "已移除目录及其缓存索引" }, 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-
-    scanMediaLibrary: async ({ params }) => {
+    })
+    .openapi(mediaRoutes.scanMediaLibrary, async (c) => {
+      const params = c.req.valid("param")
       try {
         const result = await scanKindLibrary(store, params.kind)
-        return {
-          status: 200 as const,
-          body: {
+        return c.json(
+          {
             kind: params.kind,
             scannedCount: result.items.length,
             folderCount: result.folderCount,
             scannedAt: result.scannedAt,
             items: result.items,
           },
-        }
+          200
+        )
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-
-    deleteMediaItems: async ({ params, body }) => {
+    })
+    .openapi(mediaRoutes.deleteMediaItems, (c) => {
+      const params = c.req.valid("param")
+      const body = c.req.valid("json")
       try {
-        return {
-          status: 200 as const,
-          body: deleteMediaItemsSafe(store, params.kind, body.ids),
-        }
+        return c.json(deleteMediaItemsSafe(store, params.kind, body.ids), 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-  })
+    })

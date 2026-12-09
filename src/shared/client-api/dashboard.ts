@@ -3,17 +3,21 @@ import type {
   PortsResponse,
   ProcessesResponse,
 } from "@shared/api-contract"
-import { apiClient, unwrap } from "./client"
+import { createDomainClient, unwrapResponse } from "./client"
+
+const dashboardApi = createDomainClient<"dashboard">()
 
 export const fetchMachineOverview = async (): Promise<DashboardOverview> =>
-  unwrap<DashboardOverview>(await apiClient.dashboardOverview())
+  unwrapResponse<DashboardOverview>(
+    await dashboardApi.api.dashboard.overview.$get()
+  )
 
 export const fetchTopProcesses = async (
   limit: number
 ): Promise<ProcessesResponse> =>
-  unwrap<ProcessesResponse>(
-    await apiClient.listTopProcesses({ query: { limit } })
+  unwrapResponse<ProcessesResponse>(
+    await dashboardApi.api.dashboard.processes.$get({ query: { limit } })
   )
 
 export const fetchListeningPorts = async (): Promise<PortsResponse> =>
-  unwrap<PortsResponse>(await apiClient.listListeningPorts())
+  unwrapResponse<PortsResponse>(await dashboardApi.api.dashboard.ports.$get())

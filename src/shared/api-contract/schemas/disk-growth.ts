@@ -1,4 +1,4 @@
-import { z } from "zod"
+import { z } from "@hono/zod-openapi"
 
 export const ScanSnapshotSchema = z.object({
   id: z.number(),
@@ -88,17 +88,19 @@ export type TreeNodeWire = {
   children: TreeNodeWire[]
 }
 
-export const TreeNodeSchema: z.ZodType<TreeNodeWire> = z.lazy(() =>
-  z.object({
-    path: z.string(),
-    name: z.string(),
-    kind: z.enum(["dir", "file"]),
-    size: z.number(),
-    delta: z.number(),
-    folded: z.boolean(),
-    children: z.array(TreeNodeSchema),
-  })
-)
+export const TreeNodeSchema: z.ZodType<TreeNodeWire> = z
+  .lazy(() =>
+    z.object({
+      path: z.string(),
+      name: z.string(),
+      kind: z.enum(["dir", "file"]),
+      size: z.number(),
+      delta: z.number(),
+      folded: z.boolean(),
+      children: z.array(TreeNodeSchema),
+    })
+  )
+  .openapi("TreeNode")
 
 export const TreeResponseSchema = z.object({
   root: TreeNodeSchema.nullable(),

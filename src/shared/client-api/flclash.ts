@@ -19,166 +19,190 @@ import type {
   TestFlClashProxyDelayResponse,
   UpsertFlClashRuleSetBody,
 } from "@shared/api-contract"
-import { apiClient, unwrap } from "./client"
+import { createDomainClient, unwrapResponse } from "./client"
+
+const flclashApi = createDomainClient<"flclash">()
 
 export const fetchFlClashStatus = async (options?: {
   signal?: AbortSignal
 }): Promise<FlClashStatus> =>
-  unwrap<FlClashStatus>(
-    await apiClient.getFlClashStatus({
-      fetchOptions: options?.signal ? { signal: options.signal } : undefined,
-    })
+  unwrapResponse<FlClashStatus>(
+    await flclashApi.api.flclash.status.$get(
+      undefined,
+      options?.signal ? { init: { signal: options.signal } } : undefined
+    )
   )
 
 export const setFlClashMode = async (
   mode: FlClashMode
 ): Promise<ActionResponse> =>
-  unwrap<ActionResponse>(await apiClient.setFlClashMode({ body: { mode } }))
+  unwrapResponse<ActionResponse>(
+    await flclashApi.api.flclash.mode.$patch({ json: { mode } })
+  )
 
 export const fetchFlClashProxies = async (options?: {
   signal?: AbortSignal
 }): Promise<FlClashProxiesResponse> =>
-  unwrap<FlClashProxiesResponse>(
-    await apiClient.getFlClashProxies({
-      fetchOptions: options?.signal ? { signal: options.signal } : undefined,
-    })
+  unwrapResponse<FlClashProxiesResponse>(
+    await flclashApi.api.flclash.proxies.$get(
+      undefined,
+      options?.signal ? { init: { signal: options.signal } } : undefined
+    )
   )
 
 export const selectFlClashProxy = async (
   group: string,
   member: string
 ): Promise<ActionResponse> =>
-  unwrap<ActionResponse>(
-    await apiClient.selectFlClashProxy({ body: { group, member } })
+  unwrapResponse<ActionResponse>(
+    await flclashApi.api.flclash.proxies.select.$put({
+      json: { group, member },
+    })
   )
 
 export const testFlClashProxyDelay = async (
   input: TestFlClashProxyDelayBody
 ): Promise<TestFlClashProxyDelayResponse> =>
-  unwrap<TestFlClashProxyDelayResponse>(
-    await apiClient.testFlClashProxyDelay({ body: input })
+  unwrapResponse<TestFlClashProxyDelayResponse>(
+    await flclashApi.api.flclash.proxies.delay.$post({ json: input })
   )
 
 export const fetchFlClashConnections = async (options?: {
   signal?: AbortSignal
 }): Promise<FlClashConnectionsResponse> =>
-  unwrap<FlClashConnectionsResponse>(
-    await apiClient.getFlClashConnections({
-      fetchOptions: options?.signal ? { signal: options.signal } : undefined,
-    })
+  unwrapResponse<FlClashConnectionsResponse>(
+    await flclashApi.api.flclash.connections.$get(
+      undefined,
+      options?.signal ? { init: { signal: options.signal } } : undefined
+    )
   )
 
 export const closeFlClashConnection = async (
   id: string
 ): Promise<ActionResponse> =>
-  unwrap<ActionResponse>(
-    await apiClient.closeFlClashConnection({ params: { id } })
+  unwrapResponse<ActionResponse>(
+    await flclashApi.api.flclash.connections[":id"].$delete({ param: { id } })
   )
 
 export const closeAllFlClashConnections = async (): Promise<ActionResponse> =>
-  unwrap<ActionResponse>(await apiClient.closeAllFlClashConnections())
+  unwrapResponse<ActionResponse>(
+    await flclashApi.api.flclash.connections.$delete()
+  )
 
 export const fetchFlClashProviders = async (options?: {
   signal?: AbortSignal
 }): Promise<FlClashProvidersResponse> =>
-  unwrap<FlClashProvidersResponse>(
-    await apiClient.getFlClashProviders({
-      fetchOptions: options?.signal ? { signal: options.signal } : undefined,
-    })
+  unwrapResponse<FlClashProvidersResponse>(
+    await flclashApi.api.flclash.providers.$get(
+      undefined,
+      options?.signal ? { init: { signal: options.signal } } : undefined
+    )
   )
 
 export const fetchFlClashProviderFile = async (
   id: string,
   options?: { signal?: AbortSignal }
 ): Promise<FlClashProviderFile> =>
-  unwrap<FlClashProviderFile>(
-    await apiClient.getFlClashProviderFile({
-      query: { id },
-      fetchOptions: options?.signal ? { signal: options.signal } : undefined,
-    })
+  unwrapResponse<FlClashProviderFile>(
+    await flclashApi.api.flclash.providers.file.$get(
+      { query: { id } },
+      options?.signal ? { init: { signal: options.signal } } : undefined
+    )
   )
 
 export const fetchFlClashRouting = async (options?: {
   signal?: AbortSignal
 }): Promise<FlClashRoutingResponse> =>
-  unwrap<FlClashRoutingResponse>(
-    await apiClient.getFlClashRouting({
-      fetchOptions: options?.signal ? { signal: options.signal } : undefined,
-    })
+  unwrapResponse<FlClashRoutingResponse>(
+    await flclashApi.api.flclash.routing.$get(
+      undefined,
+      options?.signal ? { init: { signal: options.signal } } : undefined
+    )
   )
 
 export const fetchFlClashRuntimeConfig = async (options?: {
   signal?: AbortSignal
 }): Promise<FlClashRuntimeConfig> =>
-  unwrap<FlClashRuntimeConfig>(
-    await apiClient.getFlClashRuntimeConfig({
-      fetchOptions: options?.signal ? { signal: options.signal } : undefined,
-    })
+  unwrapResponse<FlClashRuntimeConfig>(
+    await flclashApi.api.flclash["runtime-config"].$get(
+      undefined,
+      options?.signal ? { init: { signal: options.signal } } : undefined
+    )
   )
 
 export const fetchFlClashRuleSets = async (options?: {
   signal?: AbortSignal
 }): Promise<FlClashRuleSetsResponse> =>
-  unwrap<FlClashRuleSetsResponse>(
-    await apiClient.getFlClashRuleSets({
-      fetchOptions: options?.signal ? { signal: options.signal } : undefined,
-    })
+  unwrapResponse<FlClashRuleSetsResponse>(
+    await flclashApi.api.flclash["rule-sets"].$get(
+      undefined,
+      options?.signal ? { init: { signal: options.signal } } : undefined
+    )
   )
 
 export const upsertFlClashRuleSet = async (
   slug: string,
   body: UpsertFlClashRuleSetBody
 ): Promise<FlClashRuleSet> =>
-  unwrap<FlClashRuleSet>(
-    await apiClient.upsertFlClashRuleSet({ params: { slug }, body })
+  unwrapResponse<FlClashRuleSet>(
+    await flclashApi.api.flclash["rule-sets"][":slug"].$put({
+      param: { slug },
+      json: body,
+    })
   )
 
 export const deleteFlClashRuleSet = async (
   slug: string
 ): Promise<ActionResponse> =>
-  unwrap<ActionResponse>(
-    await apiClient.deleteFlClashRuleSet({ params: { slug } })
+  unwrapResponse<ActionResponse>(
+    await flclashApi.api.flclash["rule-sets"][":slug"].$delete({
+      param: { slug },
+    })
   )
 
 export const importFlClashRuleSet = async (
   body: ImportFlClashRuleSetBody
 ): Promise<ImportFlClashRuleSetResponse> =>
-  unwrap<ImportFlClashRuleSetResponse>(
-    await apiClient.importFlClashRuleSet({ body })
+  unwrapResponse<ImportFlClashRuleSetResponse>(
+    await flclashApi.api.flclash["rule-sets"].import.$post({ json: body })
   )
 
 export const fetchFlClashGeosite = async (options?: {
   signal?: AbortSignal
 }): Promise<FlClashGeosite> =>
-  unwrap<FlClashGeosite>(
-    await apiClient.getFlClashGeosite({
-      fetchOptions: options?.signal ? { signal: options.signal } : undefined,
-    })
+  unwrapResponse<FlClashGeosite>(
+    await flclashApi.api.flclash.geosite.$get(
+      undefined,
+      options?.signal ? { init: { signal: options.signal } } : undefined
+    )
   )
 
 export const fetchFlClashGeoip = async (options?: {
   signal?: AbortSignal
 }): Promise<FlClashGeoip> =>
-  unwrap<FlClashGeoip>(
-    await apiClient.getFlClashGeoip({
-      fetchOptions: options?.signal ? { signal: options.signal } : undefined,
-    })
+  unwrapResponse<FlClashGeoip>(
+    await flclashApi.api.flclash.geoip.$get(
+      undefined,
+      options?.signal ? { init: { signal: options.signal } } : undefined
+    )
   )
 
 export const fetchFlClashGeoipDb = async (options?: {
   signal?: AbortSignal
 }): Promise<FlClashMmdb> =>
-  unwrap<FlClashMmdb>(
-    await apiClient.getFlClashGeoipDb({
-      fetchOptions: options?.signal ? { signal: options.signal } : undefined,
-    })
+  unwrapResponse<FlClashMmdb>(
+    await flclashApi.api.flclash["geoip-db"].$get(
+      undefined,
+      options?.signal ? { init: { signal: options.signal } } : undefined
+    )
   )
 
 export const fetchFlClashAsn = async (options?: {
   signal?: AbortSignal
 }): Promise<FlClashMmdb> =>
-  unwrap<FlClashMmdb>(
-    await apiClient.getFlClashAsn({
-      fetchOptions: options?.signal ? { signal: options.signal } : undefined,
-    })
+  unwrapResponse<FlClashMmdb>(
+    await flclashApi.api.flclash.asn.$get(
+      undefined,
+      options?.signal ? { init: { signal: options.signal } } : undefined
+    )
   )

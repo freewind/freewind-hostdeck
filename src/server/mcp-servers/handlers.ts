@@ -1,152 +1,106 @@
-import { publicSystemError } from "@server/common/public-error"
-import { contract } from "@shared/api-contract"
-import { initServer } from "@ts-rest/express"
+import { createDomainApp, respondPublicError } from "@server/common/hono"
+import { mcpServersRoutes } from "@shared/api-contract/routes/mcp-servers"
 import type { McpServersService } from "./service"
 
-const s = initServer()
-
-/**
- * 路由从汇总契约取，与其它域一致：只有汇总时才会补上 /api 前缀。
- * 直接用 routes/ 下的原始定义会漏掉前缀，端点全部 404。
- */
-export const mcpServersContract = {
-  listMcpServers: contract.listMcpServers,
-  listMcpCalls: contract.listMcpCalls,
-  createMcpServer: contract.createMcpServer,
-  updateMcpServer: contract.updateMcpServer,
-  deleteMcpServer: contract.deleteMcpServer,
-  connectMcpServer: contract.connectMcpServer,
-  disconnectMcpServer: contract.disconnectMcpServer,
-  getMcpCapabilities: contract.getMcpCapabilities,
-  getMcpLogs: contract.getMcpLogs,
-  callMcpTool: contract.callMcpTool,
-  readMcpResource: contract.readMcpResource,
-  getMcpPrompt: contract.getMcpPrompt,
-}
-
-/**
- * handler 只做入参到服务的映射。
- * 已知错误（400/404/409）由服务层抛 PublicOperationError，公共兜底会按语义
- * 映射；未预期异常不回传内部路径与堆栈。
- */
-export const createMcpServersRouter = (service: McpServersService) =>
-  s.router(mcpServersContract, {
-    listMcpServers: async () => {
+export const createMcpServersApp = (service: McpServersService) =>
+  createDomainApp()
+    .openapi(mcpServersRoutes.listMcpServers, (c) => {
       try {
-        return { status: 200 as const, body: service.listServers() }
+        return c.json(service.listServers(), 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-
-    listMcpCalls: async ({ query }) => {
+    })
+    .openapi(mcpServersRoutes.listMcpCalls, (c) => {
+      const query = c.req.valid("query")
       try {
-        return { status: 200 as const, body: service.listCalls(query) }
+        return c.json(service.listCalls(query), 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-
-    createMcpServer: async ({ body }) => {
+    })
+    .openapi(mcpServersRoutes.createMcpServer, (c) => {
+      const body = c.req.valid("json")
       try {
-        return { status: 201 as const, body: service.createServer(body) }
+        return c.json(service.createServer(body), 201)
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-
-    updateMcpServer: async ({ params, body }) => {
+    })
+    .openapi(mcpServersRoutes.updateMcpServer, async (c) => {
+      const params = c.req.valid("param")
+      const body = c.req.valid("json")
       try {
-        return {
-          status: 200 as const,
-          body: await service.updateServer(params.id, body),
-        }
+        return c.json(await service.updateServer(params.id, body), 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-
-    deleteMcpServer: async ({ params }) => {
+    })
+    .openapi(mcpServersRoutes.deleteMcpServer, async (c) => {
+      const params = c.req.valid("param")
       try {
         await service.deleteServer(params.id)
-        return { status: 204 as const, body: null }
+        return c.body(null, 204)
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-
-    // 连不上不是请求失败：返回 200 与 failed 状态，由页面持续展示原因。
-    connectMcpServer: async ({ params }) => {
+    })
+    .openapi(mcpServersRoutes.connectMcpServer, async (c) => {
+      const params = c.req.valid("param")
       try {
-        return {
-          status: 200 as const,
-          body: await service.connectServer(params.id),
-        }
+        return c.json(await service.connectServer(params.id), 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-
-    disconnectMcpServer: async ({ params }) => {
+    })
+    .openapi(mcpServersRoutes.disconnectMcpServer, async (c) => {
+      const params = c.req.valid("param")
       try {
-        return {
-          status: 200 as const,
-          body: await service.disconnectServer(params.id),
-        }
+        return c.json(await service.disconnectServer(params.id), 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-
-    getMcpCapabilities: async ({ params }) => {
+    })
+    .openapi(mcpServersRoutes.getMcpCapabilities, (c) => {
+      const params = c.req.valid("param")
       try {
-        return {
-          status: 200 as const,
-          body: service.getCapabilities(params.id),
-        }
+        return c.json(service.getCapabilities(params.id), 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-
-    getMcpLogs: async ({ params }) => {
+    })
+    .openapi(mcpServersRoutes.getMcpLogs, (c) => {
+      const params = c.req.valid("param")
       try {
-        return { status: 200 as const, body: service.getLogs(params.id) }
+        return c.json(service.getLogs(params.id), 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-
-    callMcpTool: async ({ params, body }) => {
+    })
+    .openapi(mcpServersRoutes.callMcpTool, async (c) => {
+      const params = c.req.valid("param")
+      const body = c.req.valid("json")
       try {
-        return {
-          status: 200 as const,
-          body: await service.callTool(params.id, body),
-        }
+        return c.json(await service.callTool(params.id, body), 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-
-    readMcpResource: async ({ params, body }) => {
+    })
+    .openapi(mcpServersRoutes.readMcpResource, async (c) => {
+      const params = c.req.valid("param")
+      const body = c.req.valid("json")
       try {
-        return {
-          status: 200 as const,
-          body: await service.readResource(params.id, body),
-        }
+        return c.json(await service.readResource(params.id, body), 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-
-    getMcpPrompt: async ({ params, body }) => {
+    })
+    .openapi(mcpServersRoutes.getMcpPrompt, async (c) => {
+      const params = c.req.valid("param")
+      const body = c.req.valid("json")
       try {
-        return {
-          status: 200 as const,
-          body: await service.getPrompt(params.id, body),
-        }
+        return c.json(await service.getPrompt(params.id, body), 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-  })
+    })

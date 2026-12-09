@@ -10,44 +10,60 @@ import type {
   UpdateHostBody,
   UpdateLocalHostBody,
 } from "@shared/api-contract"
-import { apiClient, unwrap } from "./client"
+import { createDomainClient, unwrapResponse } from "./client"
+
+const hostsApi = createDomainClient<"hosts">()
 
 export const fetchHosts = async (options?: {
   signal?: AbortSignal
 }): Promise<HostsOverviewResponse> =>
-  unwrap<HostsOverviewResponse>(
-    await apiClient.listHosts({
-      fetchOptions: options?.signal ? { signal: options.signal } : undefined,
-    })
+  unwrapResponse<HostsOverviewResponse>(
+    await hostsApi.api.hosts.$get(
+      undefined,
+      options?.signal ? { init: { signal: options.signal } } : undefined
+    )
   )
 
 export const updateLocalHostSettings = async (
   body: UpdateLocalHostBody
 ): Promise<LocalHostInfo> =>
-  unwrap<LocalHostInfo>(await apiClient.updateLocalHost({ body }))
+  unwrapResponse<LocalHostInfo>(
+    await hostsApi.api.hosts.local.$patch({ json: body })
+  )
 
 export const discoverLanHosts = async (): Promise<HostsDiscoverResponse> =>
-  unwrap<HostsDiscoverResponse>(await apiClient.discoverHosts())
+  unwrapResponse<HostsDiscoverResponse>(
+    await hostsApi.api.hosts.discover.$post()
+  )
 
 export const createRemoteHost = async (
   body: CreateHostBody
 ): Promise<RemoteHostSummary> =>
-  unwrap<RemoteHostSummary>(await apiClient.createHost({ body }))
+  unwrapResponse<RemoteHostSummary>(
+    await hostsApi.api.hosts.$post({ json: body })
+  )
 
 export const updateRemoteHost = async (
   hostId: string,
   body: UpdateHostBody
 ): Promise<RemoteHostSummary> =>
-  unwrap<RemoteHostSummary>(
-    await apiClient.updateHost({ params: { hostId }, body })
+  unwrapResponse<RemoteHostSummary>(
+    await hostsApi.api.hosts[":hostId"].$patch({
+      param: { hostId },
+      json: body,
+    })
   )
 
 export const deleteRemoteHost = async (
   hostId: string
 ): Promise<ActionResponse> =>
-  unwrap<ActionResponse>(await apiClient.deleteHost({ params: { hostId } }))
+  unwrapResponse<ActionResponse>(
+    await hostsApi.api.hosts[":hostId"].$delete({ param: { hostId } })
+  )
 
 export const testRemoteHostConnection = async (
   body: TestHostBody
 ): Promise<HostTestResult> =>
-  unwrap<HostTestResult>(await apiClient.testHostConnection({ body }))
+  unwrapResponse<HostTestResult>(
+    await hostsApi.api.hosts.test.$post({ json: body })
+  )

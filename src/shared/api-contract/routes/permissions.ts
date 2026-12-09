@@ -1,5 +1,11 @@
-import { ApiPath, toContractPath } from "@shared/api-path"
-import { ActionResponseSchema, ApiErrorSchema } from "../schemas/common"
+import { ApiPath, toOpenApiPath } from "@shared/api-path"
+import {
+  commonErrorResponses,
+  createRoute,
+  jsonBody,
+  jsonContent,
+} from "../openapi"
+import { ActionResponseSchema } from "../schemas/common"
 import {
   ClearOutdatedPermissionsBodySchema,
   ClearOutdatedPermissionsResponseSchema,
@@ -11,65 +17,61 @@ import {
   RevealPermissionTargetBodySchema,
 } from "../schemas/permissions"
 
-const errorResponses = {
-  400: ApiErrorSchema,
-  403: ApiErrorSchema,
-  404: ApiErrorSchema,
-  500: ApiErrorSchema,
-} as const
-
 export const permissionsRoutes = {
-  getPermissionMatrix: {
-    method: "GET",
-    path: toContractPath(ApiPath.permissionsMatrix),
+  getPermissionMatrix: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.permissionsMatrix),
     responses: {
-      200: PermissionMatrixResponseSchema,
-      ...errorResponses,
+      200: jsonContent(PermissionMatrixResponseSchema, "权限矩阵"),
+      ...commonErrorResponses,
     },
-  },
-  openPermissionPanel: {
-    method: "POST",
-    path: toContractPath(ApiPath.permissionsOpenPanel),
-    body: OpenPermissionPanelBodySchema,
+  }),
+  openPermissionPanel: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.permissionsOpenPanel),
+    request: { body: jsonBody(OpenPermissionPanelBodySchema) },
     responses: {
-      200: OpenPermissionPanelResponseSchema,
-      ...errorResponses,
+      200: jsonContent(OpenPermissionPanelResponseSchema, "已打开设置面板"),
+      ...commonErrorResponses,
     },
-  },
-  revealPermissionTarget: {
-    method: "POST",
-    path: toContractPath(ApiPath.permissionsReveal),
-    body: RevealPermissionTargetBodySchema,
+  }),
+  revealPermissionTarget: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.permissionsReveal),
+    request: { body: jsonBody(RevealPermissionTargetBodySchema) },
     responses: {
-      200: ActionResponseSchema,
-      ...errorResponses,
+      200: jsonContent(ActionResponseSchema, "已在 Finder 中显示"),
+      ...commonErrorResponses,
     },
-  },
-  resetPermission: {
-    method: "POST",
-    path: toContractPath(ApiPath.permissionsReset),
-    body: ResetPermissionBodySchema,
+  }),
+  resetPermission: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.permissionsReset),
+    request: { body: jsonBody(ResetPermissionBodySchema) },
     responses: {
-      200: ActionResponseSchema,
-      ...errorResponses,
+      200: jsonContent(ActionResponseSchema, "已重置单项权限"),
+      ...commonErrorResponses,
     },
-  },
-  resetAllPermissions: {
-    method: "POST",
-    path: toContractPath(ApiPath.permissionsResetAll),
-    body: ResetAllPermissionsBodySchema,
+  }),
+  resetAllPermissions: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.permissionsResetAll),
+    request: { body: jsonBody(ResetAllPermissionsBodySchema) },
     responses: {
-      200: ActionResponseSchema,
-      ...errorResponses,
+      200: jsonContent(ActionResponseSchema, "已重置全部权限"),
+      ...commonErrorResponses,
     },
-  },
-  clearOutdatedPermissions: {
-    method: "POST",
-    path: toContractPath(ApiPath.permissionsClearOutdated),
-    body: ClearOutdatedPermissionsBodySchema,
+  }),
+  clearOutdatedPermissions: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.permissionsClearOutdated),
+    request: { body: jsonBody(ClearOutdatedPermissionsBodySchema) },
     responses: {
-      200: ClearOutdatedPermissionsResponseSchema,
-      ...errorResponses,
+      200: jsonContent(
+        ClearOutdatedPermissionsResponseSchema,
+        "清理过期权限结果"
+      ),
+      ...commonErrorResponses,
     },
-  },
+  }),
 } as const

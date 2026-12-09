@@ -6,22 +6,30 @@ import type {
   TrafficSnapshotsResponse,
   TrafficStatus,
 } from "@shared/api-contract"
-import { apiClient, taskRequestHeaders, unwrap } from "./client"
+import {
+  createDomainClient,
+  taskRequestHeaders,
+  unwrapResponse,
+} from "./client"
 import { type Execution, runExecution } from "./execution"
 
+const trafficApi = createDomainClient<"traffic">()
+
 export const fetchTrafficStatus = async (): Promise<TrafficStatus> =>
-  unwrap<TrafficStatus>(await apiClient.getTrafficStatus())
+  unwrapResponse<TrafficStatus>(await trafficApi.api.traffic.status.$get())
 
 export const fetchTrafficSnapshots =
   async (): Promise<TrafficSnapshotsResponse> =>
-    unwrap<TrafficSnapshotsResponse>(await apiClient.listTrafficSnapshots())
+    unwrapResponse<TrafficSnapshotsResponse>(
+      await trafficApi.api.traffic.snapshots.$get()
+    )
 
 export const fetchTrafficGroups = async (options: {
   ids?: string[]
   realtime?: boolean
 }): Promise<TrafficGroupsResponse> =>
-  unwrap<TrafficGroupsResponse>(
-    await apiClient.listTrafficGroups({
+  unwrapResponse<TrafficGroupsResponse>(
+    await trafficApi.api.traffic.groups.$get({
       query: {
         ids: options.ids,
         realtime: options.realtime ? "1" : undefined,
@@ -37,7 +45,9 @@ export const saveTrafficSnapshot = async (
   requestId: string
 ): Promise<Execution<SnapshotSaveResult>> =>
   runExecution<SnapshotSaveResult>(() =>
-    apiClient.createTrafficSnapshot({ headers: taskRequestHeaders(requestId) })
+    trafficApi.api.traffic.snapshots.$post({
+      header: taskRequestHeaders(requestId),
+    })
   )
 
 export const mergeTrafficSnapshots = async (
@@ -45,9 +55,9 @@ export const mergeTrafficSnapshots = async (
   ids: string[]
 ): Promise<Execution<SnapshotMutationResult>> =>
   runExecution<SnapshotMutationResult>(() =>
-    apiClient.mergeTrafficSnapshots({
-      body: { ids },
-      headers: taskRequestHeaders(requestId),
+    trafficApi.api.traffic.snapshots.merge.$put({
+      json: { ids },
+      header: taskRequestHeaders(requestId),
     })
   )
 
@@ -56,9 +66,9 @@ export const deleteTrafficSnapshots = async (
   ids: string[]
 ): Promise<Execution<SnapshotMutationResult>> =>
   runExecution<SnapshotMutationResult>(() =>
-    apiClient.deleteTrafficSnapshots({
+    trafficApi.api.traffic.snapshots.$delete({
       query: { ids },
-      headers: taskRequestHeaders(requestId),
+      header: taskRequestHeaders(requestId),
     })
   )
 
@@ -66,8 +76,8 @@ export const killTrafficProcesses = async (options: {
   pids: number[]
   force?: boolean
 }): Promise<KillProcessesResponse> =>
-  unwrap<KillProcessesResponse>(
-    await apiClient.killTrafficProcesses({
-      body: { pids: options.pids, force: options.force },
+  unwrapResponse<KillProcessesResponse>(
+    await trafficApi.api.traffic.processes.kill.$post({
+      json: { pids: options.pids, force: options.force },
     })
   )

@@ -1,5 +1,5 @@
-import { ApiPath, toContractPath } from "@shared/api-path"
-import { ApiErrorSchema } from "../schemas/common"
+import { ApiPath, toOpenApiPath } from "@shared/api-path"
+import { createRoute, errorResponses, jsonContent } from "../openapi"
 import {
   DashboardOverviewSchema,
   PortsResponseSchema,
@@ -7,35 +7,32 @@ import {
   ProcessesResponseSchema,
 } from "../schemas/dashboard"
 
-const errorResponses = {
-  400: ApiErrorSchema,
-  500: ApiErrorSchema,
-} as const
+const readErrors = errorResponses(400, 500)
 
 export const dashboardRoutes = {
-  dashboardOverview: {
-    method: "GET",
-    path: toContractPath(ApiPath.dashboardOverview),
+  dashboardOverview: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.dashboardOverview),
     responses: {
-      200: DashboardOverviewSchema,
-      ...errorResponses,
+      200: jsonContent(DashboardOverviewSchema, "仪表盘概览"),
+      ...readErrors,
     },
-  },
-  listTopProcesses: {
-    method: "GET",
-    path: toContractPath(ApiPath.dashboardProcesses),
-    query: ProcessesQuerySchema,
+  }),
+  listTopProcesses: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.dashboardProcesses),
+    request: { query: ProcessesQuerySchema },
     responses: {
-      200: ProcessesResponseSchema,
-      ...errorResponses,
+      200: jsonContent(ProcessesResponseSchema, "热门进程"),
+      ...readErrors,
     },
-  },
-  listListeningPorts: {
-    method: "GET",
-    path: toContractPath(ApiPath.dashboardPorts),
+  }),
+  listListeningPorts: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.dashboardPorts),
     responses: {
-      200: PortsResponseSchema,
-      ...errorResponses,
+      200: jsonContent(PortsResponseSchema, "监听端口"),
+      ...readErrors,
     },
-  },
+  }),
 } as const

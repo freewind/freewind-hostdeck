@@ -14,13 +14,16 @@ import type {
 } from "@shared/api-contract/schemas/pi-lab"
 import {
   ApiRequestError,
-  apiClient,
+  createDomainClient,
   newRequestId,
+  readApiResult,
   taskRequestHeaders,
-  unwrap,
+  unwrapResponse,
 } from "./client"
 import type { Execution } from "./execution"
 import { runExecution } from "./execution"
+
+const piApi = createDomainClient<"pi">()
 
 export const startPiBenchmark = async (
   input: PiBenchmarkRequest,
@@ -28,9 +31,9 @@ export const startPiBenchmark = async (
 ): Promise<Execution<PiBenchmarkResult>> => {
   try {
     return await runExecution<PiBenchmarkResult>(() =>
-      apiClient.startPiBenchmark({
-        body: input,
-        headers: taskRequestHeaders(requestId),
+      piApi.api.pi.benchmarks.$post({
+        json: input,
+        header: taskRequestHeaders(requestId),
       })
     )
   } catch (error) {
@@ -56,42 +59,59 @@ export const startPiBenchmark = async (
 export const fetchPiBenchmarks = async (
   signal?: AbortSignal
 ): Promise<PiBenchmarkList> =>
-  unwrap<PiBenchmarkList>(
-    await apiClient.listPiBenchmarks({ fetchOptions: { signal } })
+  unwrapResponse<PiBenchmarkList>(
+    await piApi.api.pi.benchmarks.$get(
+      undefined,
+      signal ? { init: { signal } } : undefined
+    )
   )
 
-export const deletePiBenchmarks = (ids: string[]) =>
-  apiClient.deletePiBenchmarks({ body: { ids } })
+export const deletePiBenchmarks = async (ids: string[]) =>
+  readApiResult(await piApi.api.pi.benchmarks.$delete({ json: { ids } }))
 
 export const startPiLab = async (input: PiLabInput, requestId: string) =>
   runExecution<PiLabResult>(() =>
-    apiClient.startPiLab({
-      body: input,
-      headers: taskRequestHeaders(requestId),
+    piApi.api.pi.lab.runs.$post({
+      json: input,
+      header: taskRequestHeaders(requestId),
     })
   )
 export const fetchPiLab = async (
   id: string,
   signal?: AbortSignal
 ): Promise<PiLabResult> =>
-  unwrap<PiLabResult>(
-    await apiClient.readPiLab({ params: { id }, fetchOptions: { signal } })
+  unwrapResponse<PiLabResult>(
+    await piApi.api.pi.lab.runs[":id"].$get(
+      { param: { id } },
+      signal ? { init: { signal } } : undefined
+    )
   )
 export const fetchPiLabRuns = async (): Promise<PiLabResult[]> =>
-  unwrap<{ runs: PiLabResult[] }>(await apiClient.listPiLab()).runs
+  (
+    await unwrapResponse<{ runs: PiLabResult[] }>(
+      await piApi.api.pi.lab.runs.$get()
+    )
+  ).runs
 export const cancelPiLab = async (id: string) =>
-  unwrap(await apiClient.cancelPiLab({ params: { id }, body: { id } }))
+  unwrapResponse(
+    await piApi.api.pi.lab.runs[":id"].cancel.$post({
+      param: { id },
+      json: { id },
+    })
+  )
 export const clearPiLab = async (sessionId: string) =>
-  unwrap(await apiClient.clearPiLab({ body: { sessionId } }))
+  unwrapResponse(
+    await piApi.api.pi.lab.session.$delete({ json: { sessionId } })
+  )
 
 export const fetchPiModels = async (): Promise<PiModelsResponse> =>
-  unwrap<PiModelsResponse>(await apiClient.listPiModels())
+  unwrapResponse<PiModelsResponse>(await piApi.api.pi.models.$get())
 
 export const addPiProvider = async (input: {
   providerId: string
   signature: string
   provider: PiProviderInput
-}) => apiClient.addPiProvider({ body: input })
+}) => readApiResult(await piApi.api.pi.models.$post({ json: input }))
 
 export const updatePiProvider = async (
   providerId: string,
@@ -100,26 +120,36 @@ export const updatePiProvider = async (
     signature: string
     provider: PiProviderInput
   }
-) => apiClient.updatePiProvider({ params: { providerId }, body: input })
+) =>
+  readApiResult(
+    await piApi.api.pi.providers[":providerId"].$put({
+      param: { providerId },
+      json: input,
+    })
+  )
 
 export const fetchPiProviderApiKey = async (
   providerId: string
 ): Promise<{ apiKey: string | null }> =>
-  unwrap<{ apiKey: string | null }>(
-    await apiClient.readPiProviderApiKey({ params: { providerId } })
+  unwrapResponse<{ apiKey: string | null }>(
+    await piApi.api.pi.providers[":providerId"]["api-key"].$get({
+      param: { providerId },
+    })
   )
 
 export const fetchPiSettings = async (): Promise<PiSettingsResponse> =>
-  unwrap<PiSettingsResponse>(await apiClient.getPiSettings())
+  unwrapResponse<PiSettingsResponse>(await piApi.api.pi.settings.$get())
 
 export const savePiSettings = async (input: PiSettingsInput) =>
-  apiClient.savePiSettings({ body: input })
+  readApiResult(await piApi.api.pi.settings.$put({ json: input }))
 
 export const deletePiProvider = async (input: {
   providerId: string
   signature: string
 }) =>
-  apiClient.deletePiProvider({
-    body: input,
-    params: { providerId: input.providerId },
-  })
+  readApiResult(
+    await piApi.api.pi.providers[":providerId"].$delete({
+      param: { providerId: input.providerId },
+      json: input,
+    })
+  )

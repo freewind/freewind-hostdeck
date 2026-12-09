@@ -1,5 +1,5 @@
 import { type TaskAccepted, TaskAcceptedSchema } from "@shared/api-contract"
-import { ApiRequestError, unwrap } from "./client"
+import { ApiRequestError, readApiResult, unwrap } from "./client"
 
 /**
  * 一次写操作的结果只有两种：
@@ -21,16 +21,14 @@ export type ExecutionAccepted = {
 
 export type Execution<T> = ExecutionCompleted<T> | ExecutionAccepted
 
-type RespondLike = { status: number; body: unknown }
-
 /**
  * 统一解包：202 单独按受理契约校验，其余状态继续走唯一的 unwrap。
  * 不复制 unwrap，也不新增第二套错误类型。
  */
 export const runExecution = async <T>(
-  call: () => Promise<RespondLike>
+  call: () => Promise<Response>
 ): Promise<Execution<T>> => {
-  const result = await call()
+  const result = await readApiResult(await call())
   if (result.status === 202) {
     const parsed = TaskAcceptedSchema.safeParse(result.body)
     if (!parsed.success) {

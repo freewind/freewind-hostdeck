@@ -1,4 +1,11 @@
 import http from "node:http"
+import { Readable } from "node:stream"
+import type { ReadableStream as NodeWebReadableStream } from "node:stream/web"
+import {
+  type AppEnv,
+  type AppHono,
+  streamToWebResponse,
+} from "@server/common/hono"
 import { API_BASE } from "@shared/api-path"
 import {
   buildProxyTargetUrl,
@@ -7,7 +14,7 @@ import {
   PROXY_HOP_HEADER,
   PROXY_UPSTREAM_HEADER,
 } from "@shared/hosts"
-import type express from "express"
+import type { Context } from "hono"
 import type { HostStore } from "./store"
 
 const HOP_BY_HOP_REQUEST_HEADERS = new Set([
@@ -39,10 +46,9 @@ const HOP_BY_HOP_RESPONSE_HEADERS = new Set([
 const isStreamingOrLongUpload = (
   method: string,
   targetPath: string,
-  headers: http.IncomingHttpHeaders
+  acceptHeader: string
 ): boolean => {
-  const accept = String(headers.accept ?? "").toLowerCase()
-  if (accept.includes("text/event-stream")) return true
+  if (acceptHeader.toLowerCase().includes("text/event-stream")) return true
   if (
     method.toUpperCase() === "POST" &&
     (targetPath.startsWith(`${API_BASE}/files/uploads`) ||
@@ -56,60 +62,63 @@ const isStreamingOrLongUpload = (
   return false
 }
 
-export const registerHostProxyEndpoint = (
-  app: express.Express,
+const handleProxy = async (
+  c: Context<AppEnv>,
   store: HostStore
-): void => {
-  app.use(`${API_BASE}/hosts/:hostId/proxy`, (request, response) => {
-    if (request.get(PROXY_HOP_HEADER)) {
-      response.status(400).json({ message: "检测到代理循环请求，已拒绝" })
-      return
-    }
+): Promise<Response> => {
+  if (c.req.header(PROXY_HOP_HEADER)) {
+    return c.json({ message: "检测到代理循环请求，已拒绝" }, 400)
+  }
 
-    const hostId = request.params.hostId
-    if (!hostId) {
-      response.status(400).json({ message: "缺少目标主机 ID" })
-      return
-    }
+  const hostId = c.req.param("hostId")
+  if (!hostId) {
+    return c.json({ message: "缺少目标主机 ID" }, 400)
+  }
 
-    const targetCheck = extractSafeProxyTargetPath(request.url)
-    if (!targetCheck.ok) {
-      response.status(400).json({ message: targetCheck.message })
-      return
-    }
+  const parsedReqUrl = new URL(c.req.url)
+  const tailPath = parsedReqUrl.pathname.replace(
+    /^\/api\/hosts\/[^/]+\/proxy/,
+    ""
+  )
+  const targetCheck = extractSafeProxyTargetPath(
+    `${tailPath || "/"}${parsedReqUrl.search}`
+  )
+  if (!targetCheck.ok) {
+    return c.json({ message: targetCheck.message }, 400)
+  }
 
-    const remoteHost = store.getRemoteHostById(hostId)
-    if (!remoteHost) {
-      response.status(404).json({ message: "目标主机不存在" })
-      return
-    }
+  const remoteHost = store.getRemoteHostById(hostId)
+  if (!remoteHost) {
+    return c.json({ message: "目标主机不存在" }, 404)
+  }
 
-    const targetUrl = buildProxyTargetUrl(
-      remoteHost.host,
-      remoteHost.port,
-      targetCheck.value
-    )
-    const parsedTarget = new URL(targetUrl)
+  const targetUrl = buildProxyTargetUrl(
+    remoteHost.host,
+    remoteHost.port,
+    targetCheck.value
+  )
+  const parsedTarget = new URL(targetUrl)
 
-    const outboundHeaders: http.OutgoingHttpHeaders = {}
-    for (const [key, value] of Object.entries(request.headers)) {
-      if (value === undefined) continue
-      if (HOP_BY_HOP_REQUEST_HEADERS.has(key.toLowerCase())) continue
-      outboundHeaders[key] = value
-    }
-    outboundHeaders.host = parsedTarget.host
-    outboundHeaders[PROXY_HOP_HEADER] = "1"
-    if (remoteHost.password) {
-      outboundHeaders.authorization = `Bearer ${remoteHost.password}`
-    }
+  const outboundHeaders: http.OutgoingHttpHeaders = {}
+  c.req.raw.headers.forEach((value, key) => {
+    if (HOP_BY_HOP_REQUEST_HEADERS.has(key.toLowerCase())) return
+    outboundHeaders[key] = value
+  })
+  outboundHeaders.host = parsedTarget.host
+  outboundHeaders[PROXY_HOP_HEADER] = "1"
+  if (remoteHost.password) {
+    outboundHeaders.authorization = `Bearer ${remoteHost.password}`
+  }
 
-    const longRunning = isStreamingOrLongUpload(
-      request.method,
-      targetCheck.value,
-      request.headers
-    )
-    const responseWaitMs = longRunning ? 5 * 60_000 : HOST_LIMITS.proxyTimeoutMs
+  const method = c.req.method.toUpperCase()
+  const longRunning = isStreamingOrLongUpload(
+    method,
+    targetCheck.value,
+    c.req.header("accept") ?? ""
+  )
+  const responseWaitMs = longRunning ? 5 * 60_000 : HOST_LIMITS.proxyTimeoutMs
 
+  return await new Promise<Response>((resolve) => {
     let settled = false
     let headerTimer: ReturnType<typeof setTimeout> | null = null
     const clearHeaderTimer = () => {
@@ -124,7 +133,7 @@ export const registerHostProxyEndpoint = (
         hostname: parsedTarget.hostname,
         port: Number(parsedTarget.port),
         path: `${parsedTarget.pathname}${parsedTarget.search}`,
-        method: request.method,
+        method,
         headers: outboundHeaders,
       },
       (upstreamRes) => {
@@ -135,18 +144,27 @@ export const registerHostProxyEndpoint = (
         }
         settled = true
         const status = upstreamRes.statusCode ?? 502
-        response.status(status)
-        response.setHeader(PROXY_UPSTREAM_HEADER, "1")
+        const responseHeaders = new Headers()
+        responseHeaders.set(PROXY_UPSTREAM_HEADER, "1")
         for (const [key, value] of Object.entries(upstreamRes.headers)) {
           if (value === undefined) continue
           if (HOP_BY_HOP_RESPONSE_HEADERS.has(key.toLowerCase())) continue
-          response.setHeader(key, value)
+          if (Array.isArray(value)) {
+            for (const item of value) responseHeaders.append(key, item)
+          } else {
+            responseHeaders.set(key, value)
+          }
         }
-        const contentType = String(upstreamRes.headers["content-type"] ?? "")
-        if (contentType.includes("text/event-stream")) {
-          response.flushHeaders()
+        if (method === "HEAD" || status === 204 || status === 304) {
+          upstreamRes.resume()
+          resolve(new Response(null, { status, headers: responseHeaders }))
+          return
         }
-        upstreamRes.pipe(response)
+        resolve(
+          streamToWebResponse(upstreamRes, status, responseHeaders, () => {
+            upstreamReq.destroy()
+          })
+        )
       }
     )
 
@@ -156,14 +174,13 @@ export const registerHostProxyEndpoint = (
         if (settled) return
         settled = true
         upstreamReq.destroy()
-        if (!response.headersSent) {
-          response.setHeader(PROXY_UPSTREAM_HEADER, "1")
-          response.status(504).json({
-            message: `等待目标主机「${remoteHost.name}」响应超时`,
-          })
-        } else {
-          response.destroy()
-        }
+        resolve(
+          c.json(
+            { message: `等待目标主机「${remoteHost.name}」响应超时` },
+            504,
+            { [PROXY_UPSTREAM_HEADER]: "1" }
+          )
+        )
       }, responseWaitMs)
       headerTimer.unref()
     }
@@ -171,30 +188,44 @@ export const registerHostProxyEndpoint = (
     upstreamReq.on("finish", armHeaderTimer)
     upstreamReq.on("error", (error) => {
       clearHeaderTimer()
-      if (settled) {
-        if (!response.writableEnded) response.destroy(error)
-        return
-      }
+      if (settled) return
       settled = true
-      if (!response.headersSent) {
-        response.setHeader(PROXY_UPSTREAM_HEADER, "1")
-        response.status(502).json({
-          message: `无法连接目标主机「${remoteHost.name}」（${remoteHost.host}:${remoteHost.port}）：${error.message}`,
-        })
-      } else {
-        response.destroy(error)
-      }
+      resolve(
+        c.json(
+          {
+            message: `无法连接目标主机「${remoteHost.name}」（${remoteHost.host}:${remoteHost.port}）：${error.message}`,
+          },
+          502,
+          { [PROXY_UPSTREAM_HEADER]: "1" }
+        )
+      )
     })
 
-    // 客户端主动取消或断开时立即释放上游请求（尤其 SSE 长连接与下载）。
-    response.on("close", () => {
+    const onAbort = () => {
       clearHeaderTimer()
-      if (!response.writableFinished) {
+      if (!settled) {
         settled = true
         upstreamReq.destroy()
       }
-    })
+    }
+    c.req.raw.signal.addEventListener("abort", onAbort, { once: true })
 
-    request.pipe(upstreamReq)
+    if (c.req.raw.body && method !== "GET" && method !== "HEAD") {
+      const reqStream = Readable.fromWeb(
+        c.req.raw.body as NodeWebReadableStream<Uint8Array>
+      )
+      reqStream.on("error", (err) => upstreamReq.destroy(err))
+      reqStream.pipe(upstreamReq)
+    } else {
+      upstreamReq.end()
+    }
   })
+}
+
+export const registerHostProxyEndpoint = (
+  app: AppHono,
+  store: HostStore
+): void => {
+  app.all(`${API_BASE}/hosts/:hostId/proxy/*`, (c) => handleProxy(c, store))
+  app.all(`${API_BASE}/hosts/:hostId/proxy`, (c) => handleProxy(c, store))
 }

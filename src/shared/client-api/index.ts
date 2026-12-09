@@ -15,13 +15,15 @@ export * from "./auth-types"
 export * from "./caddy"
 export {
   ApiRequestError,
-  apiClient,
   assertWriteOnline,
+  createDomainClient,
   dispatchUnauthorized,
   isWriteMethod,
   newRequestId,
+  readApiResult,
   taskRequestHeaders,
   unwrap,
+  unwrapResponse,
 } from "./client"
 export * from "./collaboration"
 export * from "./dashboard"

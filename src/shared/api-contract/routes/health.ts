@@ -1,12 +1,13 @@
-import { ApiPath, toContractPath } from "@shared/api-path"
+import { ApiPath, toOpenApiPath } from "@shared/api-path"
+import { createRoute, jsonContent } from "../openapi"
 import { HealthSchema } from "../schemas/health"
 
 export const healthRoutes = {
-  getHealth: {
-    method: "GET",
-    path: toContractPath(ApiPath.health),
+  getHealth: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.health),
     responses: {
-      200: HealthSchema,
+      200: jsonContent(HealthSchema, "服务健康"),
     },
-  },
+  }),
 } as const

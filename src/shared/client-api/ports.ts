@@ -3,16 +3,18 @@ import type {
   KillPortProcessesResponse,
   PortBindingsResponse,
 } from "@shared/api-contract"
-import { apiClient, unwrap } from "./client"
+import { createDomainClient, unwrapResponse } from "./client"
+
+const portsApi = createDomainClient<"ports">()
 
 /** 读取本机当前全部 TCP / UDP 套接字绑定。 */
 export const fetchPortBindings = async (): Promise<PortBindingsResponse> =>
-  unwrap<PortBindingsResponse>(await apiClient.listPortBindings())
+  unwrapResponse<PortBindingsResponse>(await portsApi.api.ports.bindings.$get())
 
 /** 结束确实占用指定端口的进程；未占用该端口的 PID 会被跳过。 */
 export const killPortProcesses = async (
   input: KillPortProcessesBody
 ): Promise<KillPortProcessesResponse> =>
-  unwrap<KillPortProcessesResponse>(
-    await apiClient.killPortProcesses({ body: input })
+  unwrapResponse<KillPortProcessesResponse>(
+    await portsApi.api.ports.processes.kill.$post({ json: input })
   )

@@ -1,9 +1,9 @@
-import { contract } from "@shared/api-contract"
-import { initServer } from "@ts-rest/express"
+import { createDomainApp } from "@server/common/hono"
+import { healthRoutes } from "@shared/api-contract/routes/health"
 import { getHealth } from "./health.get"
 
-const s = initServer()
-
-/** 与客户端同源：取共享 contract 里已带 /api 前缀的探活路由。 */
-export const healthContract = { getHealth: contract.getHealth }
-export const healthRouter = s.router(healthContract, { getHealth })
+export const createHealthApp = () =>
+  createDomainApp().openapi(healthRoutes.getHealth, async (c) => {
+    const result = await getHealth()
+    return c.json(result.body, 200)
+  })

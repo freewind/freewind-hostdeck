@@ -1,7 +1,13 @@
-import { ApiPath, toContractPath } from "@shared/api-path"
+import { ApiPath, toOpenApiPath } from "@shared/api-path"
+import {
+  commonErrorResponses,
+  createRoute,
+  errorResponses,
+  jsonBody,
+  jsonContent,
+} from "../openapi"
 import {
   ActionResponseSchema,
-  ApiErrorSchema,
   TaskAcceptedSchema,
   TaskRequestIdHeadersSchema,
 } from "../schemas/common"
@@ -14,124 +20,101 @@ import {
   ServiceTargetQuerySchema,
 } from "../schemas/system-services"
 
-const errorResponses = {
-  400: ApiErrorSchema,
-  403: ApiErrorSchema,
-  404: ApiErrorSchema,
-  500: ApiErrorSchema,
-} as const
-
-const serviceErrorResponses = {
-  ...errorResponses,
-  403: ApiErrorSchema,
+const taskResponses = {
+  200: jsonContent(ActionResponseSchema, "操作完成"),
+  202: jsonContent(TaskAcceptedSchema, "已受理后台任务"),
+  ...errorResponses(409),
+  ...commonErrorResponses,
 } as const
 
 export const systemServicesRoutes = {
-  listSystemServices: {
-    method: "GET",
-    path: toContractPath(ApiPath.systemServices),
-    responses: { 200: ServicesResponseSchema, ...errorResponses },
-  },
-  getSystemServiceLogs: {
-    method: "GET",
-    path: toContractPath(ApiPath.systemServicesLogs),
-    query: ServiceLogsQuerySchema,
-    responses: { 200: ServiceLogsResponseSchema, ...errorResponses },
-  },
-  startSystemService: {
-    method: "PUT",
-    path: toContractPath(ApiPath.systemServicesRun),
-    body: ServiceTargetBodySchema,
-    headers: TaskRequestIdHeadersSchema,
+  listSystemServices: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.systemServices),
     responses: {
-      200: ActionResponseSchema,
-      202: TaskAcceptedSchema,
-      409: ApiErrorSchema,
-      ...serviceErrorResponses,
+      200: jsonContent(ServicesResponseSchema, "系统服务列表"),
+      ...commonErrorResponses,
     },
-  },
-  stopSystemService: {
-    method: "DELETE",
-    path: toContractPath(ApiPath.systemServicesRun),
-    query: ServiceTargetQuerySchema,
-    headers: TaskRequestIdHeadersSchema,
+  }),
+  getSystemServiceLogs: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.systemServicesLogs),
+    request: { query: ServiceLogsQuerySchema },
     responses: {
-      200: ActionResponseSchema,
-      202: TaskAcceptedSchema,
-      409: ApiErrorSchema,
-      ...serviceErrorResponses,
+      200: jsonContent(ServiceLogsResponseSchema, "服务日志"),
+      ...commonErrorResponses,
     },
-  },
-  restartSystemService: {
-    method: "POST",
-    path: toContractPath(ApiPath.systemServicesRestart),
-    body: ServiceTargetBodySchema,
-    headers: TaskRequestIdHeadersSchema,
-    responses: {
-      200: ActionResponseSchema,
-      202: TaskAcceptedSchema,
-      409: ApiErrorSchema,
-      ...serviceErrorResponses,
+  }),
+  startSystemService: createRoute({
+    method: "put",
+    path: toOpenApiPath(ApiPath.systemServicesRun),
+    request: {
+      headers: TaskRequestIdHeadersSchema,
+      body: jsonBody(ServiceTargetBodySchema),
     },
-  },
-  loadSystemService: {
-    method: "PUT",
-    path: toContractPath(ApiPath.systemServicesLoaded),
-    body: ServiceTargetBodySchema,
-    headers: TaskRequestIdHeadersSchema,
-    responses: {
-      200: ActionResponseSchema,
-      202: TaskAcceptedSchema,
-      409: ApiErrorSchema,
-      ...serviceErrorResponses,
+    responses: taskResponses,
+  }),
+  stopSystemService: createRoute({
+    method: "delete",
+    path: toOpenApiPath(ApiPath.systemServicesRun),
+    request: {
+      headers: TaskRequestIdHeadersSchema,
+      query: ServiceTargetQuerySchema,
     },
-  },
-  uninstallSystemService: {
-    method: "DELETE",
-    path: toContractPath(ApiPath.systemService),
-    query: ServiceTargetQuerySchema,
-    headers: TaskRequestIdHeadersSchema,
-    responses: {
-      200: ActionResponseSchema,
-      202: TaskAcceptedSchema,
-      409: ApiErrorSchema,
-      ...serviceErrorResponses,
+    responses: taskResponses,
+  }),
+  restartSystemService: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.systemServicesRestart),
+    request: {
+      headers: TaskRequestIdHeadersSchema,
+      body: jsonBody(ServiceTargetBodySchema),
     },
-  },
-  trashSystemService: {
-    method: "DELETE",
-    path: toContractPath(ApiPath.systemServicesTrash),
-    query: ServiceTargetQuerySchema,
-    headers: TaskRequestIdHeadersSchema,
-    responses: {
-      200: ActionResponseSchema,
-      202: TaskAcceptedSchema,
-      409: ApiErrorSchema,
-      ...serviceErrorResponses,
+    responses: taskResponses,
+  }),
+  loadSystemService: createRoute({
+    method: "put",
+    path: toOpenApiPath(ApiPath.systemServicesLoaded),
+    request: {
+      headers: TaskRequestIdHeadersSchema,
+      body: jsonBody(ServiceTargetBodySchema),
     },
-  },
-  setSystemServiceEnabled: {
-    method: "PATCH",
-    path: toContractPath(ApiPath.systemService),
-    body: ServiceEnabledBodySchema,
-    headers: TaskRequestIdHeadersSchema,
-    responses: {
-      200: ActionResponseSchema,
-      202: TaskAcceptedSchema,
-      409: ApiErrorSchema,
-      ...serviceErrorResponses,
+    responses: taskResponses,
+  }),
+  uninstallSystemService: createRoute({
+    method: "delete",
+    path: toOpenApiPath(ApiPath.systemService),
+    request: {
+      headers: TaskRequestIdHeadersSchema,
+      query: ServiceTargetQuerySchema,
     },
-  },
-  revealSystemService: {
-    method: "POST",
-    path: toContractPath(ApiPath.systemServicesReveal),
-    body: ServiceTargetBodySchema,
-    headers: TaskRequestIdHeadersSchema,
-    responses: {
-      200: ActionResponseSchema,
-      202: TaskAcceptedSchema,
-      409: ApiErrorSchema,
-      ...serviceErrorResponses,
+    responses: taskResponses,
+  }),
+  trashSystemService: createRoute({
+    method: "delete",
+    path: toOpenApiPath(ApiPath.systemServicesTrash),
+    request: {
+      headers: TaskRequestIdHeadersSchema,
+      query: ServiceTargetQuerySchema,
     },
-  },
+    responses: taskResponses,
+  }),
+  setSystemServiceEnabled: createRoute({
+    method: "patch",
+    path: toOpenApiPath(ApiPath.systemService),
+    request: {
+      headers: TaskRequestIdHeadersSchema,
+      body: jsonBody(ServiceEnabledBodySchema),
+    },
+    responses: taskResponses,
+  }),
+  revealSystemService: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.systemServicesReveal),
+    request: {
+      headers: TaskRequestIdHeadersSchema,
+      body: jsonBody(ServiceTargetBodySchema),
+    },
+    responses: taskResponses,
+  }),
 } as const

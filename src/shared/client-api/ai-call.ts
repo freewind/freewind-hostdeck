@@ -7,7 +7,9 @@ import type {
   AiCallSessionList,
   AiCallTranscribeResponse,
 } from "@shared/api-contract"
-import { apiClient, unwrap } from "./client"
+import { createDomainClient, unwrapResponse } from "./client"
+
+const aiCallApi = createDomainClient<"aiCall">()
 
 /**
  * 上传一段 16k 单声道 PCM 做识别。
@@ -23,87 +25,112 @@ export const transcribeAiCallAudio = async (
   for (let index = 0; index < audio.length; index += chunk) {
     binary += String.fromCharCode(...audio.subarray(index, index + chunk))
   }
-  const result = unwrap<AiCallTranscribeResponse>(
-    await apiClient.transcribeAiCallAudio({
-      body: { audio: btoa(binary), sampleRate: 16_000 },
+  const result = await unwrapResponse<AiCallTranscribeResponse>(
+    await aiCallApi.api["ai-call"].transcribe.$post({
+      json: { audio: btoa(binary), sampleRate: 16_000 },
     })
   )
   return result.text
 }
 
 export const listAiCallSessions = async (): Promise<AiCallSessionList> =>
-  unwrap<AiCallSessionList>(await apiClient.listAiCallSessions())
+  unwrapResponse<AiCallSessionList>(
+    await aiCallApi.api["ai-call"].sessions.$get()
+  )
 
 /** 不传标题时由服务端按通话开始时间生成，用户不必先想名字。 */
 export const createAiCallSession = async (input: {
   personaId: string
   title?: string
 }): Promise<AiCallSessionDetail> =>
-  unwrap<AiCallSessionDetail>(
-    await apiClient.createAiCallSession({ body: input })
+  unwrapResponse<AiCallSessionDetail>(
+    await aiCallApi.api["ai-call"].sessions.$post({ json: input })
   )
 
 export const fetchAiCallSession = async (
   sessionId: string
 ): Promise<AiCallSessionDetail> =>
-  unwrap<AiCallSessionDetail>(
-    await apiClient.getAiCallSession({ params: { sessionId } })
+  unwrapResponse<AiCallSessionDetail>(
+    await aiCallApi.api["ai-call"].sessions[":sessionId"].$get({
+      param: { sessionId },
+    })
   )
 
 export const renameAiCallSession = async (
   sessionId: string,
   title: string
 ): Promise<AiCallSessionDetail> =>
-  unwrap<AiCallSessionDetail>(
-    await apiClient.updateAiCallSession({
-      params: { sessionId },
-      body: { title },
+  unwrapResponse<AiCallSessionDetail>(
+    await aiCallApi.api["ai-call"].sessions[":sessionId"].$patch({
+      param: { sessionId },
+      json: { title },
     })
   )
 
 export const deleteAiCallSession = async (sessionId: string): Promise<void> => {
-  unwrap<null>(await apiClient.deleteAiCallSession({ params: { sessionId } }))
+  await unwrapResponse<null>(
+    await aiCallApi.api["ai-call"].sessions[":sessionId"].$delete({
+      param: { sessionId },
+    })
+  )
 }
 
 export const fetchAiCallExecution = async (
   sessionId: string
 ): Promise<AiCallExecution> =>
-  unwrap<AiCallExecution>(
-    await apiClient.getAiCallExecution({ params: { sessionId } })
+  unwrapResponse<AiCallExecution>(
+    await aiCallApi.api["ai-call"].sessions[":sessionId"].execution.$get({
+      param: { sessionId },
+    })
   )
 
 export const stopAiCallExecution = async (
   sessionId: string
 ): Promise<AiCallExecution> =>
-  unwrap<AiCallExecution>(
-    await apiClient.stopAiCallExecution({ params: { sessionId } })
+  unwrapResponse<AiCallExecution>(
+    await aiCallApi.api["ai-call"].sessions[":sessionId"].execution.stop.$post({
+      param: { sessionId },
+    })
   )
 
 /** 挂断：只标结束时间，历史仍可回看。 */
 export const finishAiCallSession = async (
   sessionId: string
 ): Promise<AiCallSessionDetail> =>
-  unwrap<AiCallSessionDetail>(
-    await apiClient.finishAiCallSession({ params: { sessionId } })
+  unwrapResponse<AiCallSessionDetail>(
+    await aiCallApi.api["ai-call"].sessions[":sessionId"].finish.$post({
+      param: { sessionId },
+    })
   )
 
 /** 通话角色：每个角色一套提示词与自己的模型。 */
 export const listAiCallPersonas = async (): Promise<AiCallPersonaList> =>
-  unwrap<AiCallPersonaList>(await apiClient.listAiCallPersonas())
+  unwrapResponse<AiCallPersonaList>(
+    await aiCallApi.api["ai-call"].personas.$get()
+  )
 
 export const createAiCallPersona = async (
   input: AiCallPersonaInput
 ): Promise<AiCallPersona> =>
-  unwrap<AiCallPersona>(await apiClient.createAiCallPersona({ body: input }))
+  unwrapResponse<AiCallPersona>(
+    await aiCallApi.api["ai-call"].personas.$post({ json: input })
+  )
 
 export const updateAiCallPersona = async (
   personaId: string,
   input: AiCallPersonaInput
 ): Promise<AiCallPersona> =>
-  unwrap<AiCallPersona>(
-    await apiClient.updateAiCallPersona({ params: { personaId }, body: input })
+  unwrapResponse<AiCallPersona>(
+    await aiCallApi.api["ai-call"].personas[":personaId"].$put({
+      param: { personaId },
+      json: input,
+    })
   )
 
 export const deleteAiCallPersona = async (personaId: string): Promise<void> => {
-  unwrap<null>(await apiClient.deleteAiCallPersona({ params: { personaId } }))
+  await unwrapResponse<null>(
+    await aiCallApi.api["ai-call"].personas[":personaId"].$delete({
+      param: { personaId },
+    })
+  )
 }

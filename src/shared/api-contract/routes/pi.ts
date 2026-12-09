@@ -1,6 +1,12 @@
-import { ApiPath, toContractPath } from "@shared/api-path"
+import { ApiPath, toOpenApiPath } from "@shared/api-path"
 import {
-  ApiErrorSchema,
+  createRoute,
+  jsonBody,
+  jsonContent,
+  noContent,
+  publicErrorResponses,
+} from "../openapi"
+import {
   TaskAcceptedSchema,
   TaskRequestIdHeadersSchema,
 } from "../schemas/common"
@@ -27,116 +33,157 @@ import {
   PiLabResultSchema,
 } from "../schemas/pi-lab"
 
-const errorResponses = {
-  400: ApiErrorSchema,
-  403: ApiErrorSchema,
-  404: ApiErrorSchema,
-  409: ApiErrorSchema,
-  500: ApiErrorSchema,
-} as const
-
 export const piRoutes = {
-  startPiLab: {
-    method: "POST",
-    path: toContractPath(ApiPath.piLabRuns),
-    body: PiLabRequestSchema,
-    headers: TaskRequestIdHeadersSchema,
-    responses: {
-      200: PiLabResultSchema,
-      202: TaskAcceptedSchema,
-      ...errorResponses,
+  startPiLab: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.piLabRuns),
+    request: {
+      headers: TaskRequestIdHeadersSchema,
+      body: jsonBody(PiLabRequestSchema),
     },
-  },
-  listPiLab: {
-    method: "GET",
-    path: toContractPath(ApiPath.piLabRuns),
-    responses: { 200: PiLabListSchema, ...errorResponses },
-  },
-  readPiLab: {
-    method: "GET",
-    path: toContractPath(ApiPath.piLabRun),
-    pathParams: PiLabPathSchema,
-    responses: { 200: PiLabResultSchema, ...errorResponses },
-  },
-  cancelPiLab: {
-    method: "POST",
-    path: toContractPath(ApiPath.piLabCancel),
-    pathParams: PiLabPathSchema,
-    body: PiLabPathSchema,
-    responses: { 204: null, ...errorResponses },
-  },
-  clearPiLab: {
-    method: "DELETE",
-    path: toContractPath(ApiPath.piLabSession),
-    body: PiLabClearSchema,
-    responses: { 204: null, ...errorResponses },
-  },
-  listPiModels: {
-    method: "GET",
-    path: toContractPath(ApiPath.piModels),
-    responses: { 200: PiModelsResponseSchema, ...errorResponses },
-  },
-  addPiProvider: {
-    method: "POST",
-    path: toContractPath(ApiPath.piModels),
-    body: PiProviderMutationSchema,
-    responses: { 201: PiProviderWriteResultSchema, ...errorResponses },
-  },
-  updatePiProvider: {
-    method: "PUT",
-    path: toContractPath(ApiPath.piProvider),
-    pathParams: PiProviderIdSchema,
-    body: PiProviderMutationSchema,
-    responses: { 200: PiProviderWriteResultSchema, ...errorResponses },
-  },
-  readPiProviderApiKey: {
-    method: "GET",
-    path: toContractPath(ApiPath.piProviderApiKey),
-    pathParams: PiProviderIdSchema,
-    responses: { 200: PiProviderApiKeySchema, ...errorResponses },
-  },
-  getPiSettings: {
-    method: "GET",
-    path: toContractPath(ApiPath.piSettings),
-    responses: { 200: PiSettingsResponseSchema, ...errorResponses },
-  },
-  savePiSettings: {
-    method: "PUT",
-    path: toContractPath(ApiPath.piSettings),
-    body: PiSettingsMutationSchema,
-    responses: { 200: PiSettingsResponseSchema, ...errorResponses },
-  },
-  startPiBenchmark: {
-    method: "POST",
-    path: toContractPath(ApiPath.piBenchmarks),
-    body: PiBenchmarkRequestSchema,
-    headers: TaskRequestIdHeadersSchema,
     responses: {
-      200: PiBenchmarkResultSchema,
-      202: TaskAcceptedSchema,
-      400: PiBenchmarkErrorSchema,
-      403: PiBenchmarkErrorSchema,
-      404: PiBenchmarkErrorSchema,
-      409: PiBenchmarkErrorSchema,
-      500: PiBenchmarkErrorSchema,
+      200: jsonContent(PiLabResultSchema, "实验室探测结果"),
+      202: jsonContent(TaskAcceptedSchema, "已受理后台任务"),
+      ...publicErrorResponses,
     },
-  },
-  listPiBenchmarks: {
-    method: "GET",
-    path: toContractPath(ApiPath.piBenchmarks),
-    responses: { 200: PiBenchmarkListSchema, ...errorResponses },
-  },
-  deletePiBenchmarks: {
-    method: "DELETE",
-    path: toContractPath(ApiPath.piBenchmarks),
-    body: PiBenchmarkDeleteSchema,
-    responses: { 204: null, ...errorResponses },
-  },
-  deletePiProvider: {
-    method: "DELETE",
-    path: toContractPath(ApiPath.piProvider),
-    pathParams: PiProviderIdSchema,
-    body: PiProviderDeleteBodySchema,
-    responses: { 204: null, ...errorResponses },
-  },
+  }),
+  listPiLab: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.piLabRuns),
+    responses: {
+      200: jsonContent(PiLabListSchema, "实验室记录列表"),
+      ...publicErrorResponses,
+    },
+  }),
+  readPiLab: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.piLabRun),
+    request: { params: PiLabPathSchema },
+    responses: {
+      200: jsonContent(PiLabResultSchema, "实验室记录详情"),
+      ...publicErrorResponses,
+    },
+  }),
+  cancelPiLab: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.piLabCancel),
+    request: {
+      params: PiLabPathSchema,
+      body: jsonBody(PiLabPathSchema),
+    },
+    responses: {
+      204: noContent("已取消实验"),
+      ...publicErrorResponses,
+    },
+  }),
+  clearPiLab: createRoute({
+    method: "delete",
+    path: toOpenApiPath(ApiPath.piLabSession),
+    request: { body: jsonBody(PiLabClearSchema) },
+    responses: {
+      204: noContent("已清理实验室会话"),
+      ...publicErrorResponses,
+    },
+  }),
+  listPiModels: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.piModels),
+    responses: {
+      200: jsonContent(PiModelsResponseSchema, "模型与供应商列表"),
+      ...publicErrorResponses,
+    },
+  }),
+  addPiProvider: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.piModels),
+    request: { body: jsonBody(PiProviderMutationSchema) },
+    responses: {
+      201: jsonContent(PiProviderWriteResultSchema, "已添加供应商"),
+      ...publicErrorResponses,
+    },
+  }),
+  updatePiProvider: createRoute({
+    method: "put",
+    path: toOpenApiPath(ApiPath.piProvider),
+    request: {
+      params: PiProviderIdSchema,
+      body: jsonBody(PiProviderMutationSchema),
+    },
+    responses: {
+      200: jsonContent(PiProviderWriteResultSchema, "已更新供应商"),
+      ...publicErrorResponses,
+    },
+  }),
+  readPiProviderApiKey: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.piProviderApiKey),
+    request: { params: PiProviderIdSchema },
+    responses: {
+      200: jsonContent(PiProviderApiKeySchema, "供应商 API Key"),
+      ...publicErrorResponses,
+    },
+  }),
+  getPiSettings: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.piSettings),
+    responses: {
+      200: jsonContent(PiSettingsResponseSchema, "Pi 设置"),
+      ...publicErrorResponses,
+    },
+  }),
+  savePiSettings: createRoute({
+    method: "put",
+    path: toOpenApiPath(ApiPath.piSettings),
+    request: { body: jsonBody(PiSettingsMutationSchema) },
+    responses: {
+      200: jsonContent(PiSettingsResponseSchema, "已保存 Pi 设置"),
+      ...publicErrorResponses,
+    },
+  }),
+  startPiBenchmark: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.piBenchmarks),
+    request: {
+      headers: TaskRequestIdHeadersSchema,
+      body: jsonBody(PiBenchmarkRequestSchema),
+    },
+    responses: {
+      200: jsonContent(PiBenchmarkResultSchema, "测速结果"),
+      202: jsonContent(TaskAcceptedSchema, "已受理后台任务"),
+      400: jsonContent(PiBenchmarkErrorSchema, "请求参数错误"),
+      403: jsonContent(PiBenchmarkErrorSchema, "没有操作权限"),
+      404: jsonContent(PiBenchmarkErrorSchema, "目标不存在"),
+      409: jsonContent(PiBenchmarkErrorSchema, "状态冲突"),
+      500: jsonContent(PiBenchmarkErrorSchema, "内部错误"),
+    },
+  }),
+  listPiBenchmarks: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.piBenchmarks),
+    responses: {
+      200: jsonContent(PiBenchmarkListSchema, "测速历史"),
+      ...publicErrorResponses,
+    },
+  }),
+  deletePiBenchmarks: createRoute({
+    method: "delete",
+    path: toOpenApiPath(ApiPath.piBenchmarks),
+    request: { body: jsonBody(PiBenchmarkDeleteSchema) },
+    responses: {
+      204: noContent("已删除测速记录"),
+      ...publicErrorResponses,
+    },
+  }),
+  deletePiProvider: createRoute({
+    method: "delete",
+    path: toOpenApiPath(ApiPath.piProvider),
+    request: {
+      params: PiProviderIdSchema,
+      body: jsonBody(PiProviderDeleteBodySchema),
+    },
+    responses: {
+      204: noContent("已删除供应商"),
+      ...publicErrorResponses,
+    },
+  }),
 } as const

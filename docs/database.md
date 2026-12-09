@@ -357,8 +357,7 @@ pnpm test                                                        # 全量
   服务端的 `409` 文案提示。
 - **结构过期判定**：客户端用打开对话框时记录的 `tableDetail.signature` 比对；真正的并发保护
   仍是服务端的 `expectedSignature` + `409`。
-- **入参校验失败的响应体**是 ts-rest 默认的 ZodError 结构（`{issues, name}`），不是契约声明的
-  `{message}`；这是全项目既有行为，前端只会显示「请求失败（HTTP 400）」。
+- **入参校验失败的响应体**由 `createDomainApp` 的全局 `defaultHook` 返回（`{message, issues}`），包含首条提示与 Zod 问题列表。
 - **UI 一次只支持一个排序条件**（后端与契约支持最多 4 个）。
 - **批量删除只针对当前页勾选的记录**，不会跨页累积。
 - 浏览器与真机适配（320px、44px 触控、PWA 安装、弱网）尚未验收，见

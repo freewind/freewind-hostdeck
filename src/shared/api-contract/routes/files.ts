@@ -1,9 +1,14 @@
-import { ApiPath, toContractPath } from "@shared/api-path"
-import { z } from "zod"
-import { c } from "../init"
+import { ApiPath, toOpenApiPath } from "@shared/api-path"
+import {
+  commonErrorResponses,
+  createRoute,
+  errorResponses,
+  jsonBody,
+  jsonContent,
+  z,
+} from "../openapi"
 import {
   ActionResponseSchema,
-  ApiErrorSchema,
   TaskAcceptedSchema,
   TaskRequestIdHeadersSchema,
 } from "../schemas/common"
@@ -21,129 +26,149 @@ import {
   TransferEntriesBodySchema,
 } from "../schemas/files"
 
-const errorResponses = {
-  400: ApiErrorSchema,
-  403: ApiErrorSchema,
-  404: ApiErrorSchema,
-  500: ApiErrorSchema,
-} as const
+const conflictError = errorResponses(409)
 
 export const filesRoutes = {
-  listDirectory: {
-    method: "GET",
-    path: toContractPath(ApiPath.filesDirectory),
-    query: PathQuerySchema,
-    responses: { 200: DirectoryResponseSchema, ...errorResponses },
-  },
-  // 与批量任务共用同一把目标锁：同目录下不会一边删一边建。
-  createDirectory: {
-    method: "POST",
-    path: toContractPath(ApiPath.filesDirectories),
-    body: CreateEntryBodySchema,
-    headers: TaskRequestIdHeadersSchema,
+  listDirectory: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.filesDirectory),
+    request: { query: PathQuerySchema },
     responses: {
-      200: ActionResponseSchema,
-      202: TaskAcceptedSchema,
-      409: ApiErrorSchema,
-      ...errorResponses,
+      200: jsonContent(DirectoryResponseSchema, "目录列表"),
+      ...commonErrorResponses,
     },
-  },
-  createFile: {
-    method: "POST",
-    path: toContractPath(ApiPath.filesEntries),
-    body: CreateEntryBodySchema,
-    headers: TaskRequestIdHeadersSchema,
+  }),
+  createDirectory: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.filesDirectories),
+    request: {
+      headers: TaskRequestIdHeadersSchema,
+      body: jsonBody(CreateEntryBodySchema),
+    },
     responses: {
-      200: ActionResponseSchema,
-      202: TaskAcceptedSchema,
-      409: ApiErrorSchema,
-      ...errorResponses,
+      200: jsonContent(ActionResponseSchema, "目录已创建"),
+      202: jsonContent(TaskAcceptedSchema, "已受理后台任务"),
+      ...conflictError,
+      ...commonErrorResponses,
     },
-  },
-  renameEntry: {
-    method: "PUT",
-    path: toContractPath(ApiPath.filesEntryName),
-    body: RenameEntryBodySchema,
-    headers: TaskRequestIdHeadersSchema,
+  }),
+  createFile: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.filesEntries),
+    request: {
+      headers: TaskRequestIdHeadersSchema,
+      body: jsonBody(CreateEntryBodySchema),
+    },
     responses: {
-      200: ActionResponseSchema,
-      202: TaskAcceptedSchema,
-      409: ApiErrorSchema,
-      ...errorResponses,
+      200: jsonContent(ActionResponseSchema, "文件已创建"),
+      202: jsonContent(TaskAcceptedSchema, "已受理后台任务"),
+      ...conflictError,
+      ...commonErrorResponses,
     },
-  },
-  // 三个批量操作都可能很久：请求标识由契约强制要求，完成返回逐项结果，未完成返回 202。
-  deleteEntries: {
-    method: "DELETE",
-    path: toContractPath(ApiPath.filesEntries),
-    query: PathsQuerySchema,
-    headers: TaskRequestIdHeadersSchema,
+  }),
+  renameEntry: createRoute({
+    method: "put",
+    path: toOpenApiPath(ApiPath.filesEntryName),
+    request: {
+      headers: TaskRequestIdHeadersSchema,
+      body: jsonBody(RenameEntryBodySchema),
+    },
     responses: {
-      200: FileBatchResultSchema,
-      202: TaskAcceptedSchema,
-      409: ApiErrorSchema,
-      ...errorResponses,
+      200: jsonContent(ActionResponseSchema, "已重命名"),
+      202: jsonContent(TaskAcceptedSchema, "已受理后台任务"),
+      ...conflictError,
+      ...commonErrorResponses,
     },
-  },
-  copyEntries: {
-    method: "POST",
-    path: toContractPath(ApiPath.filesEntriesCopy),
-    body: TransferEntriesBodySchema,
-    headers: TaskRequestIdHeadersSchema,
+  }),
+  deleteEntries: createRoute({
+    method: "delete",
+    path: toOpenApiPath(ApiPath.filesEntries),
+    request: {
+      headers: TaskRequestIdHeadersSchema,
+      query: PathsQuerySchema,
+    },
     responses: {
-      200: FileBatchResultSchema,
-      202: TaskAcceptedSchema,
-      409: ApiErrorSchema,
-      ...errorResponses,
+      200: jsonContent(FileBatchResultSchema, "批量删除结果"),
+      202: jsonContent(TaskAcceptedSchema, "已受理后台任务"),
+      ...conflictError,
+      ...commonErrorResponses,
     },
-  },
-  moveEntries: {
-    method: "POST",
-    path: toContractPath(ApiPath.filesEntriesMove),
-    body: TransferEntriesBodySchema,
-    headers: TaskRequestIdHeadersSchema,
+  }),
+  copyEntries: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.filesEntriesCopy),
+    request: {
+      headers: TaskRequestIdHeadersSchema,
+      body: jsonBody(TransferEntriesBodySchema),
+    },
     responses: {
-      200: FileBatchResultSchema,
-      202: TaskAcceptedSchema,
-      409: ApiErrorSchema,
-      ...errorResponses,
+      200: jsonContent(FileBatchResultSchema, "批量复制结果"),
+      202: jsonContent(TaskAcceptedSchema, "已受理后台任务"),
+      ...conflictError,
+      ...commonErrorResponses,
     },
-  },
-  readFileContent: {
-    method: "GET",
-    path: toContractPath(ApiPath.filesContent),
-    query: PathQuerySchema,
-    responses: { 200: FileContentResponseSchema, ...errorResponses },
-  },
+  }),
+  moveEntries: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.filesEntriesMove),
+    request: {
+      headers: TaskRequestIdHeadersSchema,
+      body: jsonBody(TransferEntriesBodySchema),
+    },
+    responses: {
+      200: jsonContent(FileBatchResultSchema, "批量移动结果"),
+      202: jsonContent(TaskAcceptedSchema, "已受理后台任务"),
+      ...conflictError,
+      ...commonErrorResponses,
+    },
+  }),
+  readFileContent: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.filesContent),
+    request: { query: PathQuerySchema },
+    responses: {
+      200: jsonContent(FileContentResponseSchema, "文件内容"),
+      ...commonErrorResponses,
+    },
+  }),
   // 只读搜索：限深、限条数、带超时；不建索引，不改磁盘。
-  searchFiles: {
-    method: "GET",
-    path: toContractPath(ApiPath.filesSearch),
-    query: FileSearchQuerySchema,
-    responses: { 200: FileSearchResponseSchema, ...errorResponses },
-  },
-  writeFileContent: {
-    method: "PUT",
-    path: toContractPath(ApiPath.filesContent),
-    body: SaveFileContentBodySchema,
-    headers: TaskRequestIdHeadersSchema,
+  searchFiles: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.filesSearch),
+    request: { query: FileSearchQuerySchema },
     responses: {
-      200: ActionResponseSchema,
-      202: TaskAcceptedSchema,
-      409: ApiErrorSchema,
-      ...errorResponses,
+      200: jsonContent(FileSearchResponseSchema, "搜索结果"),
+      ...commonErrorResponses,
     },
-  },
-  downloadFile: {
-    method: "GET",
-    path: toContractPath(ApiPath.filesDownload),
-    query: PathQuerySchema,
+  }),
+  writeFileContent: createRoute({
+    method: "put",
+    path: toOpenApiPath(ApiPath.filesContent),
+    request: {
+      headers: TaskRequestIdHeadersSchema,
+      body: jsonBody(SaveFileContentBodySchema),
+    },
     responses: {
-      200: c.otherResponse({
-        contentType: "application/octet-stream",
-        body: z.any(),
-      }),
-      ...errorResponses,
+      200: jsonContent(ActionResponseSchema, "文件已保存"),
+      202: jsonContent(TaskAcceptedSchema, "已受理后台任务"),
+      ...conflictError,
+      ...commonErrorResponses,
     },
-  },
+  }),
+  downloadFile: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.filesDownload),
+    request: { query: PathQuerySchema },
+    responses: {
+      200: {
+        description: "文件流式下载",
+        content: {
+          "application/octet-stream": {
+            schema: z.any(),
+          },
+        },
+      },
+      ...commonErrorResponses,
+    },
+  }),
 } as const

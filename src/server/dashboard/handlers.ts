@@ -3,21 +3,9 @@ import {
   collectMachineOverview,
   collectTopProcesses,
 } from "@server/common/collect"
-import { contract } from "@shared/api-contract"
+import { createDomainApp } from "@server/common/hono"
+import { dashboardRoutes } from "@shared/api-contract/routes/dashboard"
 import { describeError } from "@shared/format"
-import { initServer } from "@ts-rest/express"
-
-const s = initServer()
-
-/**
- * 只挑本功能的路由注册。共享 contract 里还有其他端（磁盘增长、流量监控）的路由，
- * 它们由各自的 handler 提供，在 app.ts 分别挂载。
- */
-export const dashboardContract = {
-  dashboardOverview: contract.dashboardOverview,
-  listTopProcesses: contract.listTopProcesses,
-  listListeningPorts: contract.listListeningPorts,
-}
 
 /**
  * 概览页自动刷新的秒数。
@@ -27,37 +15,36 @@ export const dashboardContract = {
  */
 export const OVERVIEW_REFRESH_INTERVAL_SECONDS = 3
 
-export const dashboardRouter = s.router(dashboardContract, {
-  dashboardOverview: async () => {
-    try {
-      return {
-        status: 200,
-        body: {
-          ...(await collectMachineOverview()),
-          refreshIntervalSeconds: OVERVIEW_REFRESH_INTERVAL_SECONDS,
-        },
+export const createDashboardApp = () =>
+  createDomainApp()
+    .openapi(dashboardRoutes.dashboardOverview, async (c) => {
+      try {
+        return c.json(
+          {
+            ...(await collectMachineOverview()),
+            refreshIntervalSeconds: OVERVIEW_REFRESH_INTERVAL_SECONDS,
+          },
+          200
+        )
+      } catch (error) {
+        return c.json({ message: describeError(error) }, 500)
       }
-    } catch (error) {
-      return { status: 500, body: { message: describeError(error) } }
-    }
-  },
-
-  listTopProcesses: async ({ query }) => {
-    try {
-      return {
-        status: 200,
-        body: { processes: await collectTopProcesses(query.limit) },
+    })
+    .openapi(dashboardRoutes.listTopProcesses, async (c) => {
+      try {
+        const query = c.req.valid("query")
+        return c.json(
+          { processes: await collectTopProcesses(query.limit) },
+          200
+        )
+      } catch (error) {
+        return c.json({ message: describeError(error) }, 500)
       }
-    } catch (error) {
-      return { status: 500, body: { message: describeError(error) } }
-    }
-  },
-
-  listListeningPorts: async () => {
-    try {
-      return { status: 200, body: { ports: await collectListeningPorts() } }
-    } catch (error) {
-      return { status: 500, body: { message: describeError(error) } }
-    }
-  },
-})
+    })
+    .openapi(dashboardRoutes.listListeningPorts, async (c) => {
+      try {
+        return c.json({ ports: await collectListeningPorts() }, 200)
+      } catch (error) {
+        return c.json({ message: describeError(error) }, 500)
+      }
+    })

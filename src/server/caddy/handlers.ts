@@ -1,13 +1,16 @@
-import { publicSystemError } from "@server/common/public-error"
-import { toTaskHttpResponse } from "@server/common/tasks/response"
+import {
+  createDomainApp,
+  respondCommonError,
+  respondPublicError,
+  respondTaskOutcome,
+} from "@server/common/hono"
 import type { TaskRuntime } from "@server/tasks/runtime"
 import {
   type CaddyApplyResult,
-  contract,
   TASK_REQUEST_ID_HEADER,
 } from "@shared/api-contract"
+import { caddyRoutes } from "@shared/api-contract/routes/caddy"
 import { CaddyApplyResultSchema } from "@shared/api-contract/schemas/caddy"
-import { initServer } from "@ts-rest/express"
 import {
   assertCaddyApplyReady,
   createCaddyRule,
@@ -21,22 +24,6 @@ import {
 import { getCaddyStore } from "./store"
 import { CADDY_APPLY_KIND, caddyConfigTaskTarget } from "./task"
 
-const s = initServer()
-
-/** 只挑本功能的路由注册，其余端由各自 handler 提供并在 app.ts 合并。 */
-export const caddyContract = {
-  getCaddyStatus: contract.getCaddyStatus,
-  getCaddyRules: contract.getCaddyRules,
-  createCaddyRule: contract.createCaddyRule,
-  updateCaddyRule: contract.updateCaddyRule,
-  deleteCaddyRule: contract.deleteCaddyRule,
-  importCaddyRules: contract.importCaddyRules,
-  applyCaddyConfig: contract.applyCaddyConfig,
-  listCaddyVersions: contract.listCaddyVersions,
-  restoreCaddyVersion: contract.restoreCaddyVersion,
-}
-
-/** 完成结果必须过契约校验才能作为 200 返回。 */
 const toApplyResponse = (
   result: unknown
 ): {
@@ -54,65 +41,62 @@ const toApplyResponse = (
  * 规则写入只改数据库、是快速本地写，不走任务运行时；
  * 应用与恢复要改真实配置文件、必须进统一运行器（同目标互斥、可查询）。
  */
-export const createCaddyRouter = (runtime: TaskRuntime) =>
-  s.router(caddyContract, {
-    getCaddyStatus: async () => {
+export const createCaddyApp = (runtime: TaskRuntime) =>
+  createDomainApp()
+    .openapi(caddyRoutes.getCaddyStatus, async (c) => {
       try {
-        return { status: 200 as const, body: await readCaddyStatus() }
+        return c.json(await readCaddyStatus(), 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondCommonError(c, error)
       }
-    },
-
-    getCaddyRules: async () => {
+    })
+    .openapi(caddyRoutes.getCaddyRules, async (c) => {
       try {
-        return { status: 200 as const, body: await readCaddyRules() }
+        return c.json(await readCaddyRules(), 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondCommonError(c, error)
       }
-    },
-
-    createCaddyRule: async ({ body }) => {
+    })
+    .openapi(caddyRoutes.createCaddyRule, (c) => {
+      const body = c.req.valid("json")
       try {
-        return { status: 201 as const, body: createCaddyRule(body) }
+        return c.json(createCaddyRule(body), 201)
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-
-    updateCaddyRule: async ({ params, body }) => {
+    })
+    .openapi(caddyRoutes.updateCaddyRule, (c) => {
+      const params = c.req.valid("param")
+      const body = c.req.valid("json")
       try {
-        return { status: 200 as const, body: updateCaddyRule(params.id, body) }
+        return c.json(updateCaddyRule(params.id, body), 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-
-    deleteCaddyRule: async ({ params }) => {
+    })
+    .openapi(caddyRoutes.deleteCaddyRule, (c) => {
+      const params = c.req.valid("param")
       try {
         deleteCaddyRule(params.id)
-        return { status: 204 as const, body: null }
+        return c.body(null, 204)
       } catch (error) {
-        return publicSystemError(error)
+        return respondCommonError(c, error)
       }
-    },
-
-    importCaddyRules: async () => {
+    })
+    .openapi(caddyRoutes.importCaddyRules, async (c) => {
       try {
-        return { status: 200 as const, body: await importCaddyRulesFromFile() }
+        return c.json(await importCaddyRulesFromFile(), 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-
-    listCaddyVersions: async () => ({
-      status: 200 as const,
-      body: readCaddyVersions(),
-    }),
-
-    applyCaddyConfig: async ({ headers, body }) => {
+    })
+    .openapi(caddyRoutes.listCaddyVersions, (c) =>
+      c.json(readCaddyVersions(), 200)
+    )
+    .openapi(caddyRoutes.applyCaddyConfig, async (c) => {
+      const headers = c.req.valid("header")
+      const body = c.req.valid("json")
       try {
-        // 先做不产生副作用的预检：被拒绝的请求不会留下任务记录。
         await assertCaddyApplyReady(
           undefined,
           undefined,
@@ -130,20 +114,18 @@ export const createCaddyRouter = (runtime: TaskRuntime) =>
           requestId: headers[TASK_REQUEST_ID_HEADER],
           toCompletedResponse: (result) => toApplyResponse(result.result),
         })
-        return toTaskHttpResponse(outcome, 200)
+        return respondTaskOutcome(c, outcome, 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-
-    restoreCaddyVersion: async ({ params, headers }) => {
+    })
+    .openapi(caddyRoutes.restoreCaddyVersion, async (c) => {
+      const params = c.req.valid("param")
+      const headers = c.req.valid("header")
       try {
         const store = getCaddyStore()
         if (store.findApplyRecord(params.id) === null) {
-          return {
-            status: 404 as const,
-            body: { message: "找不到要恢复的版本" },
-          }
+          return c.json({ message: "找不到要恢复的版本" }, 404)
         }
         await assertCaddyApplyReady(undefined, undefined, store)
         const outcome = await runtime.runner.submit<CaddyApplyResult>({
@@ -154,9 +136,8 @@ export const createCaddyRouter = (runtime: TaskRuntime) =>
           requestId: headers[TASK_REQUEST_ID_HEADER],
           toCompletedResponse: (result) => toApplyResponse(result.result),
         })
-        return toTaskHttpResponse(outcome, 200)
+        return respondTaskOutcome(c, outcome, 200)
       } catch (error) {
-        return publicSystemError(error)
+        return respondPublicError(c, error)
       }
-    },
-  })
+    })

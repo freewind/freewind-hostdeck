@@ -1,6 +1,6 @@
-import { ApiPath, toContractPath } from "@shared/api-path"
-import { c } from "../init"
-import { ActionResponseSchema, ApiErrorSchema } from "../schemas/common"
+import { ApiPath, toOpenApiPath } from "@shared/api-path"
+import { createRoute, errorResponses, jsonBody, jsonContent } from "../openapi"
+import { ActionResponseSchema } from "../schemas/common"
 import {
   CreateHostBodySchema,
   HostBeaconResponseSchema,
@@ -16,91 +16,88 @@ import {
   UpdateLocalHostBodySchema,
 } from "../schemas/hosts"
 
-const errorResponses = {
-  400: ApiErrorSchema,
-  404: ApiErrorSchema,
-  409: ApiErrorSchema,
-  500: ApiErrorSchema,
-} as const
+const hostErrors = errorResponses(400, 404, 409, 500)
+const internalError = errorResponses(500)
 
 export const hostsRoutes = {
-  listHosts: {
-    method: "GET",
-    path: toContractPath(ApiPath.hosts),
+  listHosts: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.hosts),
     responses: {
-      200: HostsOverviewResponseSchema,
-      500: ApiErrorSchema,
+      200: jsonContent(HostsOverviewResponseSchema, "主机概览"),
+      ...internalError,
     },
-  },
-  updateLocalHost: {
-    method: "PATCH",
-    path: toContractPath(ApiPath.hostsLocal),
-    body: UpdateLocalHostBodySchema,
+  }),
+  updateLocalHost: createRoute({
+    method: "patch",
+    path: toOpenApiPath(ApiPath.hostsLocal),
+    request: { body: jsonBody(UpdateLocalHostBodySchema) },
     responses: {
-      200: LocalHostInfoSchema,
-      ...errorResponses,
+      200: jsonContent(LocalHostInfoSchema, "本机信息"),
+      ...hostErrors,
     },
-  },
-  discoverHosts: {
-    method: "POST",
-    path: toContractPath(ApiPath.hostsDiscover),
-    body: c.noBody(),
+  }),
+  discoverHosts: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.hostsDiscover),
     responses: {
-      200: HostsDiscoverResponseSchema,
-      500: ApiErrorSchema,
+      200: jsonContent(HostsDiscoverResponseSchema, "局域网扫描结果"),
+      ...internalError,
     },
-  },
-  getHostBeacon: {
-    method: "GET",
-    path: toContractPath(ApiPath.hostsBeacon),
+  }),
+  getHostBeacon: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.hostsBeacon),
     responses: {
-      200: HostBeaconResponseSchema,
-      500: ApiErrorSchema,
+      200: jsonContent(HostBeaconResponseSchema, "免鉴权信标"),
+      ...internalError,
     },
-  },
-  getHostSelf: {
-    method: "GET",
-    path: toContractPath(ApiPath.hostsSelf),
+  }),
+  getHostSelf: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.hostsSelf),
     responses: {
-      200: HostIdentityResponseSchema,
-      500: ApiErrorSchema,
+      200: jsonContent(HostIdentityResponseSchema, "本机身份"),
+      ...internalError,
     },
-  },
-  createHost: {
-    method: "POST",
-    path: toContractPath(ApiPath.hosts),
-    body: CreateHostBodySchema,
+  }),
+  createHost: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.hosts),
+    request: { body: jsonBody(CreateHostBodySchema) },
     responses: {
-      201: RemoteHostSummarySchema,
-      ...errorResponses,
+      201: jsonContent(RemoteHostSummarySchema, "已创建远程主机"),
+      ...hostErrors,
     },
-  },
-  updateHost: {
-    method: "PATCH",
-    path: toContractPath(ApiPath.host),
-    pathParams: HostIdPathParamsSchema,
-    body: UpdateHostBodySchema,
+  }),
+  updateHost: createRoute({
+    method: "patch",
+    path: toOpenApiPath(ApiPath.host),
+    request: {
+      params: HostIdPathParamsSchema,
+      body: jsonBody(UpdateHostBodySchema),
+    },
     responses: {
-      200: RemoteHostSummarySchema,
-      ...errorResponses,
+      200: jsonContent(RemoteHostSummarySchema, "已更新远程主机"),
+      ...hostErrors,
     },
-  },
-  deleteHost: {
-    method: "DELETE",
-    path: toContractPath(ApiPath.host),
-    pathParams: HostIdPathParamsSchema,
+  }),
+  deleteHost: createRoute({
+    method: "delete",
+    path: toOpenApiPath(ApiPath.host),
+    request: { params: HostIdPathParamsSchema },
     responses: {
-      200: ActionResponseSchema,
-      ...errorResponses,
+      200: jsonContent(ActionResponseSchema, "已删除远程主机"),
+      ...hostErrors,
     },
-  },
-  testHostConnection: {
-    method: "POST",
-    path: toContractPath(ApiPath.hostsTest),
-    body: TestHostBodySchema,
+  }),
+  testHostConnection: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.hostsTest),
+    request: { body: jsonBody(TestHostBodySchema) },
     responses: {
-      200: HostTestResultSchema,
-      ...errorResponses,
+      200: jsonContent(HostTestResultSchema, "连通性探测结果"),
+      ...hostErrors,
     },
-  },
+  }),
 } as const

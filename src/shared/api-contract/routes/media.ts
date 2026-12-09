@@ -1,6 +1,11 @@
-import { ApiPath, toContractPath } from "@shared/api-path"
-import { c } from "../init"
-import { ActionResponseSchema, ApiErrorSchema } from "../schemas/common"
+import { ApiPath, toOpenApiPath } from "@shared/api-path"
+import {
+  createRoute,
+  jsonBody,
+  jsonContent,
+  publicErrorResponses,
+} from "../openapi"
+import { ActionResponseSchema } from "../schemas/common"
 import {
   AddMediaFolderBodySchema,
   DeleteMediaItemsBodySchema,
@@ -12,61 +17,56 @@ import {
   MediaScanResponseSchema,
 } from "../schemas/media"
 
-const errorResponses = {
-  400: ApiErrorSchema,
-  403: ApiErrorSchema,
-  404: ApiErrorSchema,
-  409: ApiErrorSchema,
-  500: ApiErrorSchema,
-} as const
-
 export const mediaRoutes = {
-  getMediaLibrary: {
-    method: "GET",
-    path: toContractPath(ApiPath.mediaLibrary),
-    pathParams: MediaKindPathParamsSchema,
+  getMediaLibrary: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.mediaLibrary),
+    request: { params: MediaKindPathParamsSchema },
     responses: {
-      200: MediaLibraryResponseSchema,
-      ...errorResponses,
+      200: jsonContent(MediaLibraryResponseSchema, "媒体库内容"),
+      ...publicErrorResponses,
     },
-  },
-  addMediaFolder: {
-    method: "POST",
-    path: toContractPath(ApiPath.mediaFolders),
-    pathParams: MediaKindPathParamsSchema,
-    body: AddMediaFolderBodySchema,
+  }),
+  addMediaFolder: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.mediaFolders),
+    request: {
+      params: MediaKindPathParamsSchema,
+      body: jsonBody(AddMediaFolderBodySchema),
+    },
     responses: {
-      201: MediaFolderSchema,
-      ...errorResponses,
+      201: jsonContent(MediaFolderSchema, "已添加媒体目录"),
+      ...publicErrorResponses,
     },
-  },
-  deleteMediaFolder: {
-    method: "DELETE",
-    path: toContractPath(ApiPath.mediaFolder),
-    pathParams: MediaFolderPathParamsSchema,
+  }),
+  deleteMediaFolder: createRoute({
+    method: "delete",
+    path: toOpenApiPath(ApiPath.mediaFolder),
+    request: { params: MediaFolderPathParamsSchema },
     responses: {
-      200: ActionResponseSchema,
-      ...errorResponses,
+      200: jsonContent(ActionResponseSchema, "已移除媒体目录"),
+      ...publicErrorResponses,
     },
-  },
-  scanMediaLibrary: {
-    method: "POST",
-    path: toContractPath(ApiPath.mediaScan),
-    pathParams: MediaKindPathParamsSchema,
-    body: c.noBody(),
+  }),
+  scanMediaLibrary: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.mediaScan),
+    request: { params: MediaKindPathParamsSchema },
     responses: {
-      200: MediaScanResponseSchema,
-      ...errorResponses,
+      200: jsonContent(MediaScanResponseSchema, "媒体库扫描结果"),
+      ...publicErrorResponses,
     },
-  },
-  deleteMediaItems: {
-    method: "POST",
-    path: toContractPath(ApiPath.mediaDeleteItems),
-    pathParams: MediaKindPathParamsSchema,
-    body: DeleteMediaItemsBodySchema,
+  }),
+  deleteMediaItems: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.mediaDeleteItems),
+    request: {
+      params: MediaKindPathParamsSchema,
+      body: jsonBody(DeleteMediaItemsBodySchema),
+    },
     responses: {
-      200: DeleteMediaItemsResponseSchema,
-      ...errorResponses,
+      200: jsonContent(DeleteMediaItemsResponseSchema, "媒体条目删除结果"),
+      ...publicErrorResponses,
     },
-  },
+  }),
 } as const

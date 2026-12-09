@@ -22,8 +22,8 @@
 沿用现有技术栈，不因通用默认规范擅自替换：
 
 - React 19 + Vite 8 + TypeScript 7 strict；使用最新 7.x 稳定版并通过锁文件固定，升级时验证兼容性。
-- Express 5；开发与生产复用 `createApp()`，前端与 API 同端口，客户端使用相对地址。
-- ts-rest（`@ts-rest/core` / `@ts-rest/express`）+ zod；契约是请求、响应与类型的唯一来源。
+- Hono + `@hono/node-server`；开发与生产复用 `createApp()`，前端与 API 同端口，客户端使用相对地址。
+- `@hono/zod-openapi` + Hono `hc` + zod 4；契约是请求、响应与类型的唯一来源。
 - `node:sqlite`；只使用 `env.ts` 的 `DATABASE_FILE`。
 - shadcn `base-mira` + Tailwind CSS 4；业务代码图标用 lucide-react；shadcn 官方组件与 Agent Elements 源码内的图标不改。
 - TanStack Query 管理远程状态，Zustand 管理必要的共享本地状态，`useState` 管理组件内部状态。
@@ -80,8 +80,8 @@ src/
 - API 路径统一定义在 `shared/api-path` 的 `ApiPath`，使用可读的语义键；路径字符串不在 routes、handler 或客户端重复维护。
 - routes 按域定义在 `shared/api-contract/routes/`，schema 按域定义在 `schemas/`，类型从 schema 派生。
 - 真正跨域的 `ApiErrorSchema`、`ActionResponseSchema`、进程操作等公共 schema 放 `schemas/common.ts`，不寄居在其他业务域。
-- `contract.ts` 只汇总契约；前端运行时调用只经过 `client-api`，可以从契约公共入口导入类型，但不能直接调用 contract、`initClient` 或 API 路径。
-- 同一 TypeScript 应用复用 ts-rest 的类型能力；OpenAPI 由契约生成用于文档，不额外维护重复 DTO、客户端样板或第二套类型来源。
+- `contract.ts` 只汇总 OpenAPI 路由契约；前端运行时调用只经过 `client-api`，可以从契约公共入口导入类型，但不能直接调用 contract、`hc` 或 API 路径。
+- 同一 TypeScript 应用复用 Hono `hc` 与 `@hono/zod-openapi` 的类型能力；OpenAPI 由契约生成用于文档，不额外维护重复 DTO、客户端样板或第二套类型来源。
 - JSON 端点接入契约；文件上传、下载、流式响应等传输例外可以独立挂载，但路径、入参校验与错误行为必须明确。
 - 生产功能必须接真实后端；禁止 mock/demo 回退掩盖故障。测试中的受控替身不受此限制。
 

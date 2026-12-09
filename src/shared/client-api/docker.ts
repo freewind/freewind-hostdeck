@@ -18,37 +18,49 @@ import type {
   DockerVolumeDeleteBody,
   DockerVolumesResponse,
 } from "@shared/api-contract"
-import { apiClient, taskRequestHeaders, unwrap } from "./client"
+import {
+  createDomainClient,
+  taskRequestHeaders,
+  unwrapResponse,
+} from "./client"
 import { type Execution, runExecution } from "./execution"
+
+const dockerApi = createDomainClient<"docker">()
 
 // ---- 只读查询：数据只从后端读取，前端不缓存到本地 store ----
 
 export const fetchDockerOverview = async (): Promise<DockerOverview> =>
-  unwrap<DockerOverview>(await apiClient.getDockerOverview())
+  unwrapResponse<DockerOverview>(await dockerApi.api.docker.overview.$get())
 
 export const fetchDockerContainers =
   async (): Promise<DockerContainersResponse> =>
-    unwrap<DockerContainersResponse>(await apiClient.listDockerContainers())
+    unwrapResponse<DockerContainersResponse>(
+      await dockerApi.api.docker.containers.$get()
+    )
 
 /** 日志只按需读取：调用方决定 tail 与是否重新拉取。 */
 export const fetchDockerContainerLogs = async (
   query: DockerContainerLogsQuery
 ): Promise<DockerContainerLogsResponse> =>
-  unwrap<DockerContainerLogsResponse>(
-    await apiClient.getDockerContainerLogs({ query })
+  unwrapResponse<DockerContainerLogsResponse>(
+    await dockerApi.api.docker.containers.logs.$get({ query })
   )
 
 export const fetchDockerImages = async (): Promise<DockerImagesResponse> =>
-  unwrap<DockerImagesResponse>(await apiClient.listDockerImages())
+  unwrapResponse<DockerImagesResponse>(await dockerApi.api.docker.images.$get())
 
 export const fetchDockerVolumes = async (): Promise<DockerVolumesResponse> =>
-  unwrap<DockerVolumesResponse>(await apiClient.listDockerVolumes())
+  unwrapResponse<DockerVolumesResponse>(
+    await dockerApi.api.docker.volumes.$get()
+  )
 
 export const fetchDockerNetworks = async (): Promise<DockerNetworksResponse> =>
-  unwrap<DockerNetworksResponse>(await apiClient.listDockerNetworks())
+  unwrapResponse<DockerNetworksResponse>(
+    await dockerApi.api.docker.networks.$get()
+  )
 
 export const fetchDockerColimaStatus = async (): Promise<DockerColimaStatus> =>
-  unwrap<DockerColimaStatus>(await apiClient.getDockerColimaStatus())
+  unwrapResponse<DockerColimaStatus>(await dockerApi.api.docker.colima.$get())
 
 /**
  * 容器动作都由请求标识驱动：服务端据此复用任务，重发不会变成第二次执行。
@@ -59,9 +71,9 @@ export const actOnDockerContainer = async (
   body: DockerContainerActionBody
 ): Promise<Execution<ActionResponse>> =>
   runExecution<ActionResponse>(() =>
-    apiClient.actOnDockerContainer({
-      body,
-      headers: taskRequestHeaders(requestId),
+    dockerApi.api.docker.containers.action.$post({
+      json: body,
+      header: taskRequestHeaders(requestId),
     })
   )
 
@@ -71,9 +83,9 @@ export const removeDockerContainer = async (
   body: DockerContainerDeleteBody
 ): Promise<Execution<ActionResponse>> =>
   runExecution<ActionResponse>(() =>
-    apiClient.removeDockerContainer({
-      body,
-      headers: taskRequestHeaders(requestId),
+    dockerApi.api.docker.container.$delete({
+      json: body,
+      header: taskRequestHeaders(requestId),
     })
   )
 
@@ -83,9 +95,9 @@ export const createDockerContainer = async (
   body: DockerContainerCreateBody
 ): Promise<Execution<DockerContainerCreated>> =>
   runExecution<DockerContainerCreated>(() =>
-    apiClient.createDockerContainer({
-      body,
-      headers: taskRequestHeaders(requestId),
+    dockerApi.api.docker.containers.$post({
+      json: body,
+      header: taskRequestHeaders(requestId),
     })
   )
 
@@ -95,9 +107,9 @@ export const pullDockerImage = async (
   body: DockerImagePullBody
 ): Promise<Execution<ActionResponse>> =>
   runExecution<ActionResponse>(() =>
-    apiClient.pullDockerImage({
-      body,
-      headers: taskRequestHeaders(requestId),
+    dockerApi.api.docker.images.pull.$post({
+      json: body,
+      header: taskRequestHeaders(requestId),
     })
   )
 
@@ -107,9 +119,9 @@ export const removeDockerImage = async (
   body: DockerImageDeleteBody
 ): Promise<Execution<ActionResponse>> =>
   runExecution<ActionResponse>(() =>
-    apiClient.removeDockerImage({
-      body,
-      headers: taskRequestHeaders(requestId),
+    dockerApi.api.docker.image.$delete({
+      json: body,
+      header: taskRequestHeaders(requestId),
     })
   )
 
@@ -119,9 +131,9 @@ export const removeDockerVolume = async (
   body: DockerVolumeDeleteBody
 ): Promise<Execution<ActionResponse>> =>
   runExecution<ActionResponse>(() =>
-    apiClient.removeDockerVolume({
-      body,
-      headers: taskRequestHeaders(requestId),
+    dockerApi.api.docker.volume.$delete({
+      json: body,
+      header: taskRequestHeaders(requestId),
     })
   )
 
@@ -131,9 +143,9 @@ export const removeDockerNetwork = async (
   body: DockerNetworkDeleteBody
 ): Promise<Execution<ActionResponse>> =>
   runExecution<ActionResponse>(() =>
-    apiClient.removeDockerNetwork({
-      body,
-      headers: taskRequestHeaders(requestId),
+    dockerApi.api.docker.network.$delete({
+      json: body,
+      header: taskRequestHeaders(requestId),
     })
   )
 
@@ -143,8 +155,8 @@ export const actOnDockerColima = async (
   body: DockerColimaActionBody
 ): Promise<Execution<ActionResponse>> =>
   runExecution<ActionResponse>(() =>
-    apiClient.actOnDockerColima({
-      body,
-      headers: taskRequestHeaders(requestId),
+    dockerApi.api.docker.colima.action.$post({
+      json: body,
+      header: taskRequestHeaders(requestId),
     })
   )

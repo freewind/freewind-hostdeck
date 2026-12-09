@@ -1,5 +1,3 @@
-import { API_BASE } from "@shared/api-path"
-import { c } from "./init"
 import { aiAssistantRoutes } from "./routes/ai-assistant"
 import { aiCallRoutes } from "./routes/ai-call"
 import { aiTopicRoutes } from "./routes/ai-topic"
@@ -27,35 +25,32 @@ import { systemServicesRoutes } from "./routes/system-services"
 import { tasksRoutes } from "./routes/tasks"
 import { trafficRoutes } from "./routes/traffic"
 
-/** 按域拆到 routes/ 下，这里只做汇总，避免单文件越写越大。 */
-export const contract = c.router(
-  {
-    ...authRoutes,
-    ...healthRoutes,
-    ...hostsRoutes,
-    ...hardwareRoutes,
-    ...flclashRoutes,
-    ...diskGrowthRoutes,
-    ...dockerRoutes,
-    ...trafficRoutes,
-    ...dashboardRoutes,
-    ...portsRoutes,
-    ...piRoutes,
-    ...aiAssistantRoutes,
-    ...aiTopicRoutes,
-    ...aiCallRoutes,
-    ...filesRoutes,
-    ...processesRoutes,
-    ...systemServicesRoutes,
-    ...frpRoutes,
-    ...caddyRoutes,
-    ...tasksRoutes,
-    ...databaseRoutes,
-    ...databaseBackupRoutes,
-    ...collaborationRoutes,
-    ...mcpServersRoutes,
-    ...permissionsRoutes,
-    ...mediaRoutes,
-  },
-  { pathPrefix: API_BASE }
-)
+/** 按域拆到 routes/ 下，这里汇总为 OpenAPI 文档生成用的全量路由表。 */
+export const openApiRoutes = {
+  ...authRoutes,
+  ...healthRoutes,
+  ...hostsRoutes,
+  ...hardwareRoutes,
+  ...flclashRoutes,
+  ...diskGrowthRoutes,
+  ...dockerRoutes,
+  ...trafficRoutes,
+  ...dashboardRoutes,
+  ...portsRoutes,
+  ...piRoutes,
+  ...aiAssistantRoutes,
+  ...aiTopicRoutes,
+  ...aiCallRoutes,
+  ...filesRoutes,
+  ...processesRoutes,
+  ...systemServicesRoutes,
+  ...frpRoutes,
+  ...caddyRoutes,
+  ...tasksRoutes,
+  ...databaseRoutes,
+  ...databaseBackupRoutes,
+  ...collaborationRoutes,
+  ...mcpServersRoutes,
+  ...permissionsRoutes,
+  ...mediaRoutes,
+} as const

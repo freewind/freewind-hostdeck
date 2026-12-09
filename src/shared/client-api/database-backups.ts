@@ -13,16 +13,19 @@ import { ApiPath } from "@shared/api-path"
 import { buildAuthorizationHeader } from "./access-password"
 import {
   ApiRequestError,
-  apiClient,
+  createDomainClient,
   newRequestId,
   taskRequestHeaders,
   unwrap,
+  unwrapResponse,
 } from "./client"
 import { type Execution, runExecution } from "./execution"
 import { resolveTargetApiPath } from "./host-target"
 
+const databaseBackupsApi = createDomainClient<"databaseBackups">()
+
 /**
- * 备份域的具名调用：只经 apiClient 走契约，不直接拼 JSON 路径，
+ * 备份域的具名调用：只经 Hono RPC 客户端走契约，不直接拼 JSON 路径，
  * 也不在这里另写请求链或错误处理。
  *
  * 写操作一律不自动重试；超时或断连表示结果未知，必须重新读取列表、详情或
@@ -36,11 +39,11 @@ export const fetchDatabaseBackups = async (
   query?: DatabaseBackupsQueryInput,
   options?: { signal?: AbortSignal }
 ): Promise<DatabaseBackupsResponse> =>
-  unwrap<DatabaseBackupsResponse>(
-    await apiClient.listDatabaseBackups({
-      query,
-      fetchOptions: options?.signal ? { signal: options.signal } : undefined,
-    })
+  unwrapResponse<DatabaseBackupsResponse>(
+    await databaseBackupsApi.api.database.backups.$get(
+      { query: query ?? {} },
+      options?.signal ? { init: { signal: options.signal } } : undefined
+    )
   )
 
 /** 单份备份详情：提交恢复计划前用它核对内容签名。 */
@@ -48,21 +51,22 @@ export const fetchDatabaseBackup = async (
   backupId: string,
   options?: { signal?: AbortSignal }
 ): Promise<DatabaseBackup> =>
-  unwrap<DatabaseBackup>(
-    await apiClient.getDatabaseBackup({
-      params: { backupId },
-      fetchOptions: options?.signal ? { signal: options.signal } : undefined,
-    })
+  unwrapResponse<DatabaseBackup>(
+    await databaseBackupsApi.api.database.backups[":backupId"].$get(
+      { param: { backupId } },
+      options?.signal ? { init: { signal: options.signal } } : undefined
+    )
   )
 
 /** 恢复状态：计划状态与当前库是否已核实是这份备份，分开返回。 */
 export const fetchDatabaseRestoreState = async (options?: {
   signal?: AbortSignal
 }): Promise<DatabaseRestoreState> =>
-  unwrap<DatabaseRestoreState>(
-    await apiClient.getDatabaseRestoreState({
-      fetchOptions: options?.signal ? { signal: options.signal } : undefined,
-    })
+  unwrapResponse<DatabaseRestoreState>(
+    await databaseBackupsApi.api.database.backups.restore.$get(
+      undefined,
+      options?.signal ? { init: { signal: options.signal } } : undefined
+    )
   )
 
 // ---- 写操作：不自动重试；结果未知时重新读取核实 ----
@@ -78,8 +82,8 @@ export const createDatabaseBackup = async (options?: {
   requestId?: string
 }): Promise<Execution<DatabaseBackupCreated>> =>
   runExecution<DatabaseBackupCreated>(() =>
-    apiClient.createDatabaseBackup({
-      headers: taskRequestHeaders(options?.requestId ?? newRequestId()),
+    databaseBackupsApi.api.database.backups.$post({
+      header: taskRequestHeaders(options?.requestId ?? newRequestId()),
     })
   )
 
@@ -91,8 +95,8 @@ export const createDatabaseBackup = async (options?: {
 export const deleteDatabaseBackups = async (
   body: DatabaseBackupDeleteBody
 ): Promise<DatabaseBackupDeleteResult> =>
-  unwrap<DatabaseBackupDeleteResult>(
-    await apiClient.deleteDatabaseBackups({ body })
+  unwrapResponse<DatabaseBackupDeleteResult>(
+    await databaseBackupsApi.api.database.backups.delete.$post({ json: body })
   )
 
 /**
@@ -104,14 +108,18 @@ export const deleteDatabaseBackups = async (
 export const planDatabaseRestore = async (
   body: DatabaseRestorePlanBody
 ): Promise<DatabaseRestorePlan> =>
-  unwrap<DatabaseRestorePlan>(await apiClient.planDatabaseRestore({ body }))
+  unwrapResponse<DatabaseRestorePlan>(
+    await databaseBackupsApi.api.database.backups.restore.$post({ json: body })
+  )
 
 /**
  * 取消尚未执行的恢复计划：已开始应用或已终态的计划会被拒绝（409）。
  * 不自动重试；结果未知时重新查询恢复状态。
  */
 export const cancelDatabaseRestore = async (): Promise<DatabaseRestorePlan> =>
-  unwrap<DatabaseRestorePlan>(await apiClient.cancelDatabaseRestore({}))
+  unwrapResponse<DatabaseRestorePlan>(
+    await databaseBackupsApi.api.database.backups.restore.$delete()
+  )
 
 // ---- 传输例外：上传与下载不进 JSON 契约，按 ApiPath 直连 ----
 

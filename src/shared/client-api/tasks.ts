@@ -3,7 +3,9 @@ import type {
   TaskListResponse,
   TaskRecord,
 } from "@shared/api-contract"
-import { apiClient, unwrap } from "./client"
+import { createDomainClient, unwrapResponse } from "./client"
+
+const tasksApi = createDomainClient<"tasks">()
 
 /**
  * 任务查询是只读的：AbortSignal 只取消这次读取，不影响服务端正在执行的任务。
@@ -12,11 +14,11 @@ export const fetchTasks = async (
   query: TaskListQueryInput,
   options?: { signal?: AbortSignal }
 ): Promise<TaskListResponse> =>
-  unwrap<TaskListResponse>(
-    await apiClient.listTasks({
-      query,
-      fetchOptions: options?.signal ? { signal: options.signal } : undefined,
-    })
+  unwrapResponse<TaskListResponse>(
+    await tasksApi.api.tasks.$get(
+      { query },
+      options?.signal ? { init: { signal: options.signal } } : undefined
+    )
   )
 
 /**
@@ -27,11 +29,11 @@ export const fetchTask = async (
   id: string,
   options?: { signal?: AbortSignal }
 ): Promise<TaskRecord> =>
-  unwrap<TaskRecord>(
-    await apiClient.getTask({
-      params: { id },
-      fetchOptions: options?.signal ? { signal: options.signal } : undefined,
-    })
+  unwrapResponse<TaskRecord>(
+    await tasksApi.api.tasks[":id"].$get(
+      { param: { id } },
+      options?.signal ? { init: { signal: options.signal } } : undefined
+    )
   )
 
 /** 按请求标识核实：响应丢失后用它找回当初那次操作对应的任务。 */

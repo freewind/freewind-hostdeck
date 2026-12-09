@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { jsonArrayQuery } from "../openapi"
 
 /**
  * 应用自身 SQLite 的通用数据管理契约：不写死业务表名，表结构与记录都按这里的
@@ -374,13 +375,17 @@ export const DatabaseRecordsQuerySchema = z.object({
     .min(1)
     .max(DATABASE_PAGE_SIZE_MAX)
     .default(50),
-  filters: z.array(DatabaseFilterSchema).max(DATABASE_FILTER_MAX).default([]),
-  sorts: z.array(DatabaseSortSchema).max(DATABASE_SORT_MAX).default([]),
+  filters: jsonArrayQuery(
+    z.array(DatabaseFilterSchema).max(DATABASE_FILTER_MAX)
+  ).default([]),
+  sorts: jsonArrayQuery(
+    z.array(DatabaseSortSchema).max(DATABASE_SORT_MAX)
+  ).default([]),
 })
 
 export const DatabaseRecordQuerySchema = z.object({
   database: DatabaseScopeSchema.default("settings"),
-  key: DatabaseRecordLocatorKeySchema,
+  key: jsonArrayQuery(DatabaseRecordLocatorKeySchema),
 })
 
 export const DatabaseRecordsResponseSchema = z.object({

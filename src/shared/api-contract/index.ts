@@ -1,5 +1,5 @@
-export { contract } from "./contract"
-export { c } from "./init"
+export { openApiRoutes } from "./contract"
+export { createRoute, z } from "./openapi"
 export * from "./schemas/ai-call"
 export * from "./schemas/ai-topic"
 export { CADDY_APPLY_STATUSES, CADDY_MATCH_KINDS } from "./schemas/caddy"

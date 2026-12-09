@@ -1,45 +1,18 @@
 import { randomUUID } from "node:crypto"
-import {
-  PublicOperationError,
-  publicSystemError,
-} from "@server/common/public-error"
+import { createDomainApp, respondPublicError } from "@server/common/hono"
+import { PublicOperationError } from "@server/common/public-error"
 import { sanitizeInputText } from "@server/utils/sanitizeInputText"
-import { contract, TASK_REQUEST_ID_HEADER } from "@shared/api-contract"
-import { initServer } from "@ts-rest/express"
+import { TASK_REQUEST_ID_HEADER } from "@shared/api-contract"
+import { collaborationRoutes } from "@shared/api-contract/routes/collaboration"
 import { publishCollaborationEvent } from "./events"
 import type { CollaborationStore } from "./store"
 
-const s = initServer()
-
-/** 路由键到契约条目的映射：handlers 只面对一份契约定义。 */
-export const collaborationContract = {
-  listCollaborationTopics: contract.listCollaborationTopics,
-  createCollaborationTopic: contract.createCollaborationTopic,
-  reorderCollaborationTopics: contract.reorderCollaborationTopics,
-  getCollaborationTopic: contract.getCollaborationTopic,
-  updateCollaborationTopic: contract.updateCollaborationTopic,
-  deleteCollaborationTopic: contract.deleteCollaborationTopic,
-  listCollaborationThreads: contract.listCollaborationThreads,
-  createCollaborationThread: contract.createCollaborationThread,
-  reorderCollaborationThreads: contract.reorderCollaborationThreads,
-  getCollaborationThread: contract.getCollaborationThread,
-  updateCollaborationThread: contract.updateCollaborationThread,
-  deleteCollaborationThread: contract.deleteCollaborationThread,
-  listCollaborationComments: contract.listCollaborationComments,
-  sendCollaborationComment: contract.sendCollaborationComment,
-  updateCollaborationComment: contract.updateCollaborationComment,
-  deleteCollaborationComment: contract.deleteCollaborationComment,
-  searchCollaboration: contract.searchCollaboration,
-}
-
-/** 归属校验：Topic 必须存在。 */
 const requireTopic = (store: CollaborationStore, topicId: string) => {
   const topic = store.findTopic(topicId)
   if (!topic) throw new PublicOperationError(404, "Topic 不存在")
   return topic
 }
 
-/** 归属校验：Thread 必须存在且属于该 Topic；跨 Topic 的 id 一律判为不存在。 */
 const requireThread = (
   store: CollaborationStore,
   topicId: string,
@@ -52,7 +25,6 @@ const requireThread = (
   return thread
 }
 
-/** 归属校验：Comment 必须存在且属于该 Thread。 */
 const requireComment = (
   store: CollaborationStore,
   threadId: string,
@@ -65,7 +37,6 @@ const requireComment = (
   return comment
 }
 
-/** 只允许编辑/删除用户消息，与源项目 MessageNotEditableError 的语义一致。 */
 const requireUserComment = (
   store: CollaborationStore,
   threadId: string,
@@ -78,7 +49,6 @@ const requireUserComment = (
   return comment
 }
 
-/** 由 comment 反查所属 Topic id：事件需要带齐 topicId 才能让订阅方定位。 */
 const commentTopicId = (
   store: CollaborationStore,
   threadId: string
@@ -88,7 +58,6 @@ const commentTopicId = (
   return thread.topicId
 }
 
-/** 读回最新读取形，避免把「读不到」当成正常结果返回。 */
 const reloadTopic = (store: CollaborationStore, topicId: string) => {
   const topic = store.getTopic(topicId)
   if (!topic) throw new PublicOperationError(404, "Topic 不存在")
@@ -107,7 +76,6 @@ const reloadThread = (
 
 const nowIso = (): string => new Date().toISOString()
 
-/** 创建后统一返回 Topic + 其 Thread 列表，避免调用方再发一次请求。 */
 const topicDetail = (store: CollaborationStore, topicId: string) => ({
   topic: reloadTopic(store, topicId),
   threads: store.listThreads(topicId),
@@ -124,25 +92,12 @@ const threadDetail = (
 
 const hasAnyField = (value: object): boolean => Object.keys(value).length > 0
 
-/** 统一错误出口：业务异常与未知异常都映射成 PublicErrorStatus。 */
-const respondError = (error: unknown) => {
-  const mapped = publicSystemError(error)
-  return { status: mapped.status, body: mapped.body }
-}
-
-/**
- * 评论正文清洗：源项目在追加 user / agent 评论与编辑 user 评论三处都会先
- * `sanitizeInputText(body).trim()`，空正文直接拒绝；这里对齐同一行为，
- * 避免终端鼠标/粘贴模式误灌的转义序列与控制字符落盘。
- * 只作用于评论正文：标题、导入数据都不经过它。
- */
 const cleanCommentBody = (body: string): string => {
   const trimmed = sanitizeInputText(body).trim()
   if (!trimmed) throw new PublicOperationError(400, "消息不能为空")
   return trimmed
 }
 
-/** 幂等：同一请求标识重复提交时直接返回原消息，不再写入。 */
 const sendCommentOnce = (
   store: CollaborationStore,
   topicId: string,
@@ -158,7 +113,6 @@ const sendCommentOnce = (
   const existing = store.findCommentByRequestId(requestId)
   if (existing) return { status: 200 as const, body: { comment: existing } }
 
-  // 清洗放在幂等检查之后：重放必须原样返回已存消息，不因本次入参被判非法。
   const body = cleanCommentBody(input.body)
   const role = input.role ?? "user"
   const comment = store.appendComment(
@@ -169,7 +123,6 @@ const sendCommentOnce = (
       body,
       createdAt: nowIso(),
       authorAgent: input.authorAgent ?? null,
-      // 源项目：用户消息默认未读（readByAgent=false）；Agent 消息不参与未读统计。
       readByAgent: role === "user" ? (input.readByAgent ?? false) : null,
     },
     requestId
@@ -183,17 +136,17 @@ const sendCommentOnce = (
   return { status: 201 as const, body: { comment } }
 }
 
-export const createCollaborationRouter = (store: CollaborationStore) =>
-  s.router(collaborationContract, {
-    listCollaborationTopics: async () => {
+export const createCollaborationApp = (store: CollaborationStore) =>
+  createDomainApp()
+    .openapi(collaborationRoutes.listCollaborationTopics, (c) => {
       try {
-        return { status: 200 as const, body: { topics: store.listTopics() } }
+        return c.json({ topics: store.listTopics() }, 200)
       } catch (error) {
-        return respondError(error)
+        return respondPublicError(c, error)
       }
-    },
-
-    createCollaborationTopic: async ({ body }) => {
+    })
+    .openapi(collaborationRoutes.createCollaborationTopic, (c) => {
+      const body = c.req.valid("json")
       try {
         const record = store.createTopic({
           id: `topic-${randomUUID()}`,
@@ -205,35 +158,33 @@ export const createCollaborationRouter = (store: CollaborationStore) =>
           type: "topic_created",
           topicId: record.id,
         })
-        return { status: 201 as const, body: topicDetail(store, record.id) }
+        return c.json(topicDetail(store, record.id), 201)
       } catch (error) {
-        return respondError(error)
+        return respondPublicError(c, error)
       }
-    },
-
-    reorderCollaborationTopics: async ({ body }) => {
+    })
+    .openapi(collaborationRoutes.reorderCollaborationTopics, (c) => {
+      const body = c.req.valid("json")
       try {
         store.reorderTopics(body.orderedIds)
         publishCollaborationEvent({ type: "topics_reordered" })
-        return { status: 200 as const, body: { topics: store.listTopics() } }
+        return c.json({ topics: store.listTopics() }, 200)
       } catch (error) {
-        return respondError(error)
+        return respondPublicError(c, error)
       }
-    },
-
-    getCollaborationTopic: async ({ params }) => {
+    })
+    .openapi(collaborationRoutes.getCollaborationTopic, (c) => {
+      const params = c.req.valid("param")
       try {
         requireTopic(store, params.topicId)
-        return {
-          status: 200 as const,
-          body: topicDetail(store, params.topicId),
-        }
+        return c.json(topicDetail(store, params.topicId), 200)
       } catch (error) {
-        return respondError(error)
+        return respondPublicError(c, error)
       }
-    },
-
-    updateCollaborationTopic: async ({ params, body }) => {
+    })
+    .openapi(collaborationRoutes.updateCollaborationTopic, (c) => {
+      const params = c.req.valid("param")
+      const body = c.req.valid("json")
       try {
         requireTopic(store, params.topicId)
         if (!hasAnyField(body as object)) {
@@ -255,16 +206,13 @@ export const createCollaborationRouter = (store: CollaborationStore) =>
           type: "topic_updated",
           topicId: params.topicId,
         })
-        return {
-          status: 200 as const,
-          body: topicDetail(store, params.topicId),
-        }
+        return c.json(topicDetail(store, params.topicId), 200)
       } catch (error) {
-        return respondError(error)
+        return respondPublicError(c, error)
       }
-    },
-
-    deleteCollaborationTopic: async ({ params }) => {
+    })
+    .openapi(collaborationRoutes.deleteCollaborationTopic, (c) => {
+      const params = c.req.valid("param")
       try {
         requireTopic(store, params.topicId)
         store.deleteTopic(params.topicId)
@@ -272,25 +220,23 @@ export const createCollaborationRouter = (store: CollaborationStore) =>
           type: "topic_deleted",
           topicId: params.topicId,
         })
-        return { status: 204 as const, body: null }
+        return c.body(null, 204)
       } catch (error) {
-        return respondError(error)
+        return respondPublicError(c, error)
       }
-    },
-
-    listCollaborationThreads: async ({ params }) => {
+    })
+    .openapi(collaborationRoutes.listCollaborationThreads, (c) => {
+      const params = c.req.valid("param")
       try {
         requireTopic(store, params.topicId)
-        return {
-          status: 200 as const,
-          body: { threads: store.listThreads(params.topicId) },
-        }
+        return c.json({ threads: store.listThreads(params.topicId) }, 200)
       } catch (error) {
-        return respondError(error)
+        return respondPublicError(c, error)
       }
-    },
-
-    createCollaborationThread: async ({ params, body }) => {
+    })
+    .openapi(collaborationRoutes.createCollaborationThread, (c) => {
+      const params = c.req.valid("param")
+      const body = c.req.valid("json")
       try {
         requireTopic(store, params.topicId)
         const record = store.createThread({
@@ -305,16 +251,14 @@ export const createCollaborationRouter = (store: CollaborationStore) =>
           topicId: params.topicId,
           threadId: record.id,
         })
-        return {
-          status: 201 as const,
-          body: threadDetail(store, params.topicId, record.id),
-        }
+        return c.json(threadDetail(store, params.topicId, record.id), 201)
       } catch (error) {
-        return respondError(error)
+        return respondPublicError(c, error)
       }
-    },
-
-    reorderCollaborationThreads: async ({ params, body }) => {
+    })
+    .openapi(collaborationRoutes.reorderCollaborationThreads, (c) => {
+      const params = c.req.valid("param")
+      const body = c.req.valid("json")
       try {
         requireTopic(store, params.topicId)
         store.reorderThreads(params.topicId, body.orderedIds)
@@ -322,28 +266,23 @@ export const createCollaborationRouter = (store: CollaborationStore) =>
           type: "threads_reordered",
           topicId: params.topicId,
         })
-        return {
-          status: 200 as const,
-          body: { threads: store.listThreads(params.topicId) },
-        }
+        return c.json({ threads: store.listThreads(params.topicId) }, 200)
       } catch (error) {
-        return respondError(error)
+        return respondPublicError(c, error)
       }
-    },
-
-    getCollaborationThread: async ({ params }) => {
+    })
+    .openapi(collaborationRoutes.getCollaborationThread, (c) => {
+      const params = c.req.valid("param")
       try {
         requireThread(store, params.topicId, params.threadId)
-        return {
-          status: 200 as const,
-          body: threadDetail(store, params.topicId, params.threadId),
-        }
+        return c.json(threadDetail(store, params.topicId, params.threadId), 200)
       } catch (error) {
-        return respondError(error)
+        return respondPublicError(c, error)
       }
-    },
-
-    updateCollaborationThread: async ({ params, body }) => {
+    })
+    .openapi(collaborationRoutes.updateCollaborationThread, (c) => {
+      const params = c.req.valid("param")
+      const body = c.req.valid("json")
       try {
         requireThread(store, params.topicId, params.threadId)
         if (!hasAnyField(body as object)) {
@@ -374,16 +313,13 @@ export const createCollaborationRouter = (store: CollaborationStore) =>
           topicId: params.topicId,
           threadId: params.threadId,
         })
-        return {
-          status: 200 as const,
-          body: threadDetail(store, params.topicId, params.threadId),
-        }
+        return c.json(threadDetail(store, params.topicId, params.threadId), 200)
       } catch (error) {
-        return respondError(error)
+        return respondPublicError(c, error)
       }
-    },
-
-    deleteCollaborationThread: async ({ params }) => {
+    })
+    .openapi(collaborationRoutes.deleteCollaborationThread, (c) => {
+      const params = c.req.valid("param")
       try {
         requireThread(store, params.topicId, params.threadId)
         store.deleteThread(params.topicId, params.threadId)
@@ -392,40 +328,43 @@ export const createCollaborationRouter = (store: CollaborationStore) =>
           topicId: params.topicId,
           threadId: params.threadId,
         })
-        return { status: 204 as const, body: null }
+        return c.body(null, 204)
       } catch (error) {
-        return respondError(error)
+        return respondPublicError(c, error)
       }
-    },
-
-    listCollaborationComments: async ({ params }) => {
+    })
+    .openapi(collaborationRoutes.listCollaborationComments, (c) => {
+      const params = c.req.valid("param")
       try {
         requireThread(store, params.topicId, params.threadId)
-        return {
-          status: 200 as const,
-          body: { comments: store.listComments(params.threadId) },
-        }
+        return c.json({ comments: store.listComments(params.threadId) }, 200)
       } catch (error) {
-        return respondError(error)
+        return respondPublicError(c, error)
       }
-    },
-
-    sendCollaborationComment: async ({ params, headers, body }) => {
+    })
+    .openapi(collaborationRoutes.sendCollaborationComment, (c) => {
+      const params = c.req.valid("param")
+      const headers = c.req.valid("header")
+      const body = c.req.valid("json")
       try {
         requireThread(store, params.topicId, params.threadId)
-        return sendCommentOnce(
+        const result = sendCommentOnce(
           store,
           params.topicId,
           params.threadId,
           headers[TASK_REQUEST_ID_HEADER],
           body
         )
+        return result.status === 200
+          ? c.json(result.body, 200)
+          : c.json(result.body, 201)
       } catch (error) {
-        return respondError(error)
+        return respondPublicError(c, error)
       }
-    },
-
-    updateCollaborationComment: async ({ params, body }) => {
+    })
+    .openapi(collaborationRoutes.updateCollaborationComment, (c) => {
+      const params = c.req.valid("param")
+      const body = c.req.valid("json")
       try {
         requireUserComment(store, params.threadId, params.commentId)
         const topicId = commentTopicId(store, params.threadId)
@@ -435,7 +374,6 @@ export const createCollaborationRouter = (store: CollaborationStore) =>
           {
             body: cleanCommentBody(body.body),
             updatedAt: nowIso(),
-            // 源项目：用户消息一旦编辑，未读标记重置为 false。
             readByAgent: false,
           }
         )
@@ -446,13 +384,13 @@ export const createCollaborationRouter = (store: CollaborationStore) =>
           threadId: params.threadId,
           commentId: params.commentId,
         })
-        return { status: 200 as const, body: { comment: updated } }
+        return c.json({ comment: updated }, 200)
       } catch (error) {
-        return respondError(error)
+        return respondPublicError(c, error)
       }
-    },
-
-    deleteCollaborationComment: async ({ params }) => {
+    })
+    .openapi(collaborationRoutes.deleteCollaborationComment, (c) => {
+      const params = c.req.valid("param")
       try {
         requireUserComment(store, params.threadId, params.commentId)
         store.deleteComment(params.threadId, params.commentId)
@@ -462,17 +400,16 @@ export const createCollaborationRouter = (store: CollaborationStore) =>
           threadId: params.threadId,
           commentId: params.commentId,
         })
-        return { status: 204 as const, body: null }
+        return c.body(null, 204)
       } catch (error) {
-        return respondError(error)
+        return respondPublicError(c, error)
       }
-    },
-
-    searchCollaboration: async ({ query }) => {
+    })
+    .openapi(collaborationRoutes.searchCollaboration, (c) => {
+      const query = c.req.valid("query")
       try {
-        return { status: 200 as const, body: store.search(query.q) }
+        return c.json(store.search(query.q), 200)
       } catch (error) {
-        return respondError(error)
+        return respondPublicError(c, error)
       }
-    },
-  })
+    })

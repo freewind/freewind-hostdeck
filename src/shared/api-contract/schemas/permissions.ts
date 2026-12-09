@@ -18,7 +18,7 @@ export const PermissionAppRowSchema = z.object({
   name: z.string(),
   bundleId: z.string().nullable(),
   declared: z.array(PermIdSchema),
-  states: z.record(PermIdSchema, PermissionAuthStateSchema),
+  states: z.partialRecord(PermIdSchema, PermissionAuthStateSchema),
   outdated: z.array(PermIdSchema),
   isExternal: z.boolean(),
   command: z.string().nullable(),

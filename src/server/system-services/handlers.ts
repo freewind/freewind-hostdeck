@@ -1,14 +1,19 @@
-import { publicSystemError } from "@server/common/public-error"
-import { toTaskHttpResponse } from "@server/common/tasks/response"
+import {
+  type AppEnv,
+  createDomainApp,
+  respondCommonError,
+  respondPublicError,
+  respondTaskOutcome,
+} from "@server/common/hono"
 import type { TaskRuntime } from "@server/tasks/runtime"
 import {
   type ActionResponse,
-  contract,
   type ServiceDomain,
   TASK_REQUEST_ID_HEADER,
 } from "@shared/api-contract"
+import { systemServicesRoutes } from "@shared/api-contract/routes/system-services"
 import { ActionResponseSchema } from "@shared/api-contract/schemas/common"
-import { initServer } from "@ts-rest/express"
+import type { Context } from "hono"
 import { listSystemServices, readServiceLogs } from "./service"
 import {
   SERVICE_ACTION_KIND,
@@ -16,29 +21,8 @@ import {
   serviceTargetOf,
 } from "./task"
 
-const s = initServer()
-
-/** 只挑本功能的路由注册，其余端由各自的 handler 提供。 */
-export const systemServicesContract = {
-  listSystemServices: contract.listSystemServices,
-  getSystemServiceLogs: contract.getSystemServiceLogs,
-  startSystemService: contract.startSystemService,
-  stopSystemService: contract.stopSystemService,
-  restartSystemService: contract.restartSystemService,
-  loadSystemService: contract.loadSystemService,
-  uninstallSystemService: contract.uninstallSystemService,
-  trashSystemService: contract.trashSystemService,
-  setSystemServiceEnabled: contract.setSystemServiceEnabled,
-  revealSystemService: contract.revealSystemService,
-}
-
-const fail = publicSystemError
-
-/**
- * 服务动作经统一运行器提交：请求标识由契约 headers 强制校验，
- * 同域同 label 的服务同一时刻只做一个动作。
- */
 const submitServiceAction = async (
+  c: Context<AppEnv>,
   runtime: TaskRuntime,
   options: {
     action: ServiceActionName
@@ -60,77 +44,87 @@ const submitServiceAction = async (
         return { status: 200, body: parsed.data }
       },
     })
-    return toTaskHttpResponse(outcome, 200)
+    return respondTaskOutcome(c, outcome, 200)
   } catch (error) {
-    return fail(error)
+    return respondPublicError(c, error)
   }
 }
 
-export const createSystemServicesRouter = (runtime: TaskRuntime) =>
-  s.router(systemServicesContract, {
-    listSystemServices: async () => {
+export const createSystemServicesApp = (runtime: TaskRuntime) =>
+  createDomainApp()
+    .openapi(systemServicesRoutes.listSystemServices, async (c) => {
       try {
-        return { status: 200 as const, body: await listSystemServices() }
+        return c.json(await listSystemServices(), 200)
       } catch (error) {
-        return fail(error)
+        return respondCommonError(c, error)
       }
-    },
-
-    getSystemServiceLogs: async ({ query }) => {
+    })
+    .openapi(systemServicesRoutes.getSystemServiceLogs, async (c) => {
+      const query = c.req.valid("query")
       try {
-        return {
-          status: 200 as const,
-          body: await readServiceLogs(query),
-        }
+        return c.json(await readServiceLogs(query), 200)
       } catch (error) {
-        return fail(error)
+        return respondCommonError(c, error)
       }
-    },
-
-    startSystemService: async ({ headers, body }) =>
-      submitServiceAction(runtime, {
+    })
+    .openapi(systemServicesRoutes.startSystemService, (c) => {
+      const headers = c.req.valid("header")
+      const body = c.req.valid("json")
+      return submitServiceAction(c, runtime, {
         action: "start",
         target: body,
         requestId: headers[TASK_REQUEST_ID_HEADER],
-      }),
-
-    stopSystemService: async ({ headers, query }) =>
-      submitServiceAction(runtime, {
+      })
+    })
+    .openapi(systemServicesRoutes.stopSystemService, (c) => {
+      const headers = c.req.valid("header")
+      const query = c.req.valid("query")
+      return submitServiceAction(c, runtime, {
         action: "stop",
         target: query,
         requestId: headers[TASK_REQUEST_ID_HEADER],
-      }),
-
-    restartSystemService: async ({ headers, body }) =>
-      submitServiceAction(runtime, {
+      })
+    })
+    .openapi(systemServicesRoutes.restartSystemService, (c) => {
+      const headers = c.req.valid("header")
+      const body = c.req.valid("json")
+      return submitServiceAction(c, runtime, {
         action: "restart",
         target: body,
         requestId: headers[TASK_REQUEST_ID_HEADER],
-      }),
-
-    loadSystemService: async ({ headers, body }) =>
-      submitServiceAction(runtime, {
+      })
+    })
+    .openapi(systemServicesRoutes.loadSystemService, (c) => {
+      const headers = c.req.valid("header")
+      const body = c.req.valid("json")
+      return submitServiceAction(c, runtime, {
         action: "load",
         target: body,
         requestId: headers[TASK_REQUEST_ID_HEADER],
-      }),
-
-    uninstallSystemService: async ({ headers, query }) =>
-      submitServiceAction(runtime, {
+      })
+    })
+    .openapi(systemServicesRoutes.uninstallSystemService, (c) => {
+      const headers = c.req.valid("header")
+      const query = c.req.valid("query")
+      return submitServiceAction(c, runtime, {
         action: "unload",
         target: query,
         requestId: headers[TASK_REQUEST_ID_HEADER],
-      }),
-
-    trashSystemService: async ({ headers, query }) =>
-      submitServiceAction(runtime, {
+      })
+    })
+    .openapi(systemServicesRoutes.trashSystemService, (c) => {
+      const headers = c.req.valid("header")
+      const query = c.req.valid("query")
+      return submitServiceAction(c, runtime, {
         action: "trash",
         target: query,
         requestId: headers[TASK_REQUEST_ID_HEADER],
-      }),
-
-    setSystemServiceEnabled: async ({ headers, body }) =>
-      submitServiceAction(runtime, {
+      })
+    })
+    .openapi(systemServicesRoutes.setSystemServiceEnabled, (c) => {
+      const headers = c.req.valid("header")
+      const body = c.req.valid("json")
+      return submitServiceAction(c, runtime, {
         action: body.disabled ? "disable" : "enable",
         target: {
           label: body.label,
@@ -138,12 +132,14 @@ export const createSystemServicesRouter = (runtime: TaskRuntime) =>
           fileName: body.fileName,
         },
         requestId: headers[TASK_REQUEST_ID_HEADER],
-      }),
-
-    revealSystemService: async ({ headers, body }) =>
-      submitServiceAction(runtime, {
+      })
+    })
+    .openapi(systemServicesRoutes.revealSystemService, (c) => {
+      const headers = c.req.valid("header")
+      const body = c.req.valid("json")
+      return submitServiceAction(c, runtime, {
         action: "reveal",
         target: body,
         requestId: headers[TASK_REQUEST_ID_HEADER],
-      }),
-  })
+      })
+    })

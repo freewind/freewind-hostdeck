@@ -1,14 +1,26 @@
 import path from "node:path"
+import {
+  type AppEnv,
+  type AppHono,
+  createDomainApp,
+  respondCommonError,
+  respondPublicError,
+  respondTaskOutcome,
+  streamToWebResponse,
+  webBodyToReadable,
+} from "@server/common/hono"
 import { publicSystemError } from "@server/common/public-error"
-import { toTaskHttpResponse } from "@server/common/tasks/response"
 import type { TaskRuntime } from "@server/tasks/runtime"
-import type { ActionResponse, FileBatchResult } from "@shared/api-contract"
-import { contract, TASK_REQUEST_ID_HEADER } from "@shared/api-contract"
+import {
+  type ActionResponse,
+  type FileBatchResult,
+  TASK_REQUEST_ID_HEADER,
+} from "@shared/api-contract"
+import { filesRoutes } from "@shared/api-contract/routes/files"
 import { ActionResponseSchema } from "@shared/api-contract/schemas/common"
 import { FileBatchResultSchema } from "@shared/api-contract/schemas/files"
 import { ApiPath } from "@shared/api-path"
-import { initServer } from "@ts-rest/express"
-import type express from "express"
+import type { Context } from "hono"
 import { z } from "zod"
 import { searchFiles } from "./search"
 import {
@@ -17,10 +29,6 @@ import {
   readFileContent,
   receiveUpload,
 } from "./service"
-
-/** 与批量任务一致的目录作用域：取条目所在目录。 */
-const dirnameOf = (target: string): string => path.dirname(target)
-
 import {
   FILE_COPY_KIND,
   FILE_CREATE_KIND,
@@ -33,30 +41,23 @@ import {
   fileTaskTarget,
 } from "./task"
 
-const s = initServer()
+const dirnameOf = (target: string): string => path.dirname(target)
 
-/** 只挑本功能的路由注册；app.ts 负责与其它功能合并。 */
-export const filesContract = {
-  listDirectory: contract.listDirectory,
-  createDirectory: contract.createDirectory,
-  createFile: contract.createFile,
-  renameEntry: contract.renameEntry,
-  deleteEntries: contract.deleteEntries,
-  copyEntries: contract.copyEntries,
-  moveEntries: contract.moveEntries,
-  readFileContent: contract.readFileContent,
-  searchFiles: contract.searchFiles,
-  writeFileContent: contract.writeFileContent,
-  downloadFile: contract.downloadFile,
+const pathsOfPayload = (payload: unknown): string[] => {
+  const parsed = z
+    .object({
+      paths: z.array(z.string()).optional(),
+      destPath: z.string().optional(),
+    })
+    .safeParse(payload)
+  if (!parsed.success) return ["unknown"]
+  return [...(parsed.data.paths ?? []), parsed.data.destPath ?? ""].filter(
+    Boolean
+  )
 }
 
-const toError = publicSystemError
-
-/**
- * 批量操作统一提交任务：完成结果必须通过契约校验才能作为 200 返回，
- * 未完成返回 202，冲突 409，真实失败 500。
- */
 const submitFileTask = async (
+  c: Context<AppEnv>,
   runtime: TaskRuntime,
   options: {
     kind: string
@@ -79,17 +80,14 @@ const submitFileTask = async (
         return { status: 200, body: parsed.data }
       },
     })
-    return toTaskHttpResponse(outcome, 200)
+    return respondTaskOutcome(c, outcome, 200)
   } catch (error) {
-    return toError(error)
+    return respondPublicError(c, error)
   }
 }
 
-/**
- * 单个条目的写操作（新建、改名、保存内容）也走任务：
- * 展示目标保留所在目录，互斥使用文件域共享的锁键。
- */
 const submitEntryTask = async (
+  c: Context<AppEnv>,
   runtime: TaskRuntime,
   options: {
     kind: string
@@ -113,152 +111,141 @@ const submitEntryTask = async (
         return { status: 200, body: parsed.data }
       },
     })
-    return toTaskHttpResponse(outcome, 200)
+    return respondTaskOutcome(c, outcome, 200)
   } catch (error) {
-    return toError(error)
+    return respondPublicError(c, error)
   }
 }
 
-/** 展示目标来自载荷里的路径集合，键序无关；冲突由独立 lock target 判定。 */
-const pathsOfPayload = (payload: unknown): string[] => {
-  const parsed = z
-    .object({
-      paths: z.array(z.string()).optional(),
-      destPath: z.string().optional(),
-    })
-    .safeParse(payload)
-  if (!parsed.success) return ["unknown"]
-  return [...(parsed.data.paths ?? []), parsed.data.destPath ?? ""].filter(
-    Boolean
-  )
-}
-
-export const createFilesRouter = (runtime: TaskRuntime) =>
-  s.router(filesContract, {
-    listDirectory: async ({ query }) => {
+export const createFilesApp = (runtime: TaskRuntime) =>
+  createDomainApp()
+    .openapi(filesRoutes.listDirectory, async (c) => {
+      const query = c.req.valid("query")
       try {
-        return { status: 200 as const, body: await listDirectory(query.path) }
+        return c.json(await listDirectory(query.path), 200)
       } catch (error) {
-        return toError(error)
+        return respondCommonError(c, error)
       }
-    },
-
-    createDirectory: async ({ headers, body }) =>
-      submitEntryTask(runtime, {
+    })
+    .openapi(filesRoutes.createDirectory, (c) => {
+      const headers = c.req.valid("header")
+      const body = c.req.valid("json")
+      return submitEntryTask(c, runtime, {
         kind: FILE_CREATE_KIND,
         payload: { kind: "dir", parentPath: body.parentPath, name: body.name },
         target: fileDirectoryTarget(body.parentPath),
         requestId: headers[TASK_REQUEST_ID_HEADER],
-      }),
-
-    createFile: async ({ headers, body }) =>
-      submitEntryTask(runtime, {
+      })
+    })
+    .openapi(filesRoutes.createFile, (c) => {
+      const headers = c.req.valid("header")
+      const body = c.req.valid("json")
+      return submitEntryTask(c, runtime, {
         kind: FILE_CREATE_KIND,
         payload: { kind: "file", parentPath: body.parentPath, name: body.name },
         target: fileDirectoryTarget(body.parentPath),
         requestId: headers[TASK_REQUEST_ID_HEADER],
-      }),
-
-    renameEntry: async ({ headers, body }) =>
-      submitEntryTask(runtime, {
+      })
+    })
+    .openapi(filesRoutes.renameEntry, (c) => {
+      const headers = c.req.valid("header")
+      const body = c.req.valid("json")
+      return submitEntryTask(c, runtime, {
         kind: FILE_RENAME_KIND,
         payload: { path: body.path, name: body.name },
         target: fileDirectoryTarget(dirnameOf(body.path)),
         requestId: headers[TASK_REQUEST_ID_HEADER],
-      }),
-
-    deleteEntries: async ({ headers, query }) =>
-      submitFileTask(runtime, {
+      })
+    })
+    .openapi(filesRoutes.deleteEntries, (c) => {
+      const headers = c.req.valid("header")
+      const query = c.req.valid("query")
+      return submitFileTask(c, runtime, {
         kind: FILE_DELETE_KIND,
         payload: { paths: query.paths },
         requestId: headers[TASK_REQUEST_ID_HEADER],
-      }),
-
-    copyEntries: async ({ headers, body }) =>
-      submitFileTask(runtime, {
+      })
+    })
+    .openapi(filesRoutes.copyEntries, (c) => {
+      const headers = c.req.valid("header")
+      const body = c.req.valid("json")
+      return submitFileTask(c, runtime, {
         kind: FILE_COPY_KIND,
         payload: { paths: body.paths, destPath: body.destPath },
         requestId: headers[TASK_REQUEST_ID_HEADER],
-      }),
-
-    moveEntries: async ({ headers, body }) =>
-      submitFileTask(runtime, {
+      })
+    })
+    .openapi(filesRoutes.moveEntries, (c) => {
+      const headers = c.req.valid("header")
+      const body = c.req.valid("json")
+      return submitFileTask(c, runtime, {
         kind: FILE_MOVE_KIND,
         payload: { paths: body.paths, destPath: body.destPath },
         requestId: headers[TASK_REQUEST_ID_HEADER],
-      }),
-
-    readFileContent: async ({ query }) => {
+      })
+    })
+    .openapi(filesRoutes.readFileContent, async (c) => {
+      const query = c.req.valid("query")
       try {
-        return { status: 200 as const, body: await readFileContent(query.path) }
+        return c.json(await readFileContent(query.path), 200)
       } catch (error) {
-        return toError(error)
+        return respondCommonError(c, error)
       }
-    },
-
-    // 只读搜索：不落库、不改缓存，参数校验与边界都由 schema 与 search.ts 负责
-    searchFiles: async ({ query }) => {
+    })
+    .openapi(filesRoutes.searchFiles, async (c) => {
+      const query = c.req.valid("query")
       try {
-        return { status: 200 as const, body: await searchFiles(query) }
+        return c.json(await searchFiles(query), 200)
       } catch (error) {
-        return toError(error)
+        return respondCommonError(c, error)
       }
-    },
-
-    writeFileContent: async ({ headers, body }) =>
-      submitEntryTask(runtime, {
+    })
+    .openapi(filesRoutes.writeFileContent, (c) => {
+      const headers = c.req.valid("header")
+      const body = c.req.valid("json")
+      return submitEntryTask(c, runtime, {
         kind: FILE_WRITE_KIND,
         payload: { path: body.path, content: body.content },
         target: fileDirectoryTarget(dirnameOf(body.path)),
         requestId: headers[TASK_REQUEST_ID_HEADER],
-      }),
-
-    downloadFile: async ({ query, res }) => {
+      })
+    })
+    .openapi(filesRoutes.downloadFile, async (c) => {
+      const query = c.req.valid("query")
       try {
         const { stream, size, name } = await openDownload(query.path)
-        res.setHeader("content-type", "application/octet-stream")
-        res.setHeader("content-length", String(size))
-        res.setHeader(
-          "content-disposition",
-          `attachment; filename*=UTF-8''${encodeURIComponent(name)}`
-        )
-        return { status: 200 as const, body: stream }
+        return streamToWebResponse(stream, 200, {
+          "content-type": "application/octet-stream",
+          "content-length": String(size),
+          "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name)}`,
+        })
       } catch (error) {
-        return toError(error)
+        return respondCommonError(c, error)
       }
-    },
-  })
+    })
 
 /**
- * 上传有意不进 ts-rest 契约：ts-rest 的请求 contentType 只支持 json / multipart / urlencoded，
- * 而这里用裸 octet-stream，元数据走 query，便于流式写入与前端进度统计。
+ * 上传有意不进 OpenAPI JSON 契约：这里用裸 octet-stream，元数据走 query，
+ * 便于流式写入与前端进度统计。
  */
-export const registerUploadEndpoint = (app: express.Express): void => {
-  app.post(ApiPath.filesUploads, async (request, response) => {
-    const targetPath =
-      typeof request.query.targetPath === "string"
-        ? request.query.targetPath
-        : ""
-    const relativePath =
-      typeof request.query.relativePath === "string"
-        ? request.query.relativePath
-        : ""
+export const registerUploadEndpoint = (app: AppHono): void => {
+  app.post(ApiPath.filesUploads, async (c) => {
+    const targetPath = c.req.query("targetPath") ?? ""
+    const relativePath = c.req.query("relativePath") ?? ""
     if (!targetPath) {
-      response.status(400).json({ message: "缺少 targetPath 参数" })
-      return
+      return c.json({ message: "缺少 targetPath 参数" }, 400)
     }
-    const contentLength = Number(request.get("content-length") ?? 0)
+    const contentLength = Number(c.req.header("content-length") ?? 0)
     if (contentLength > 512 * 1024 * 1024) {
-      response.status(413).json({ message: "上传文件超过 512 MB 限制" })
-      return
+      return c.json({ message: "上传文件超过 512 MB 限制" }, 413)
     }
-    request.setTimeout(10 * 60 * 1000, () => request.destroy())
+    const source = webBodyToReadable(c, 10 * 60 * 1000)
     try {
-      const file = await receiveUpload(targetPath, relativePath, request)
-      response.status(200).json({ message: "文件已上传", file })
+      const file = await receiveUpload(targetPath, relativePath, source)
+      return c.json({ message: "文件已上传", file }, 200)
     } catch (error) {
-      const failure = toError(error)
-      response.status(failure.status).json(failure.body)
+      const failure = publicSystemError(error)
+      return c.json(failure.body, failure.status)
     }
   })
 }

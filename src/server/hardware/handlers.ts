@@ -1,20 +1,13 @@
-import { contract } from "@shared/api-contract"
+import { createDomainApp } from "@server/common/hono"
+import { hardwareRoutes } from "@shared/api-contract/routes/hardware"
 import { describeError } from "@shared/format"
-import { initServer } from "@ts-rest/express"
 import { collectHardwareOverview } from "./collect"
 
-const s = initServer()
-
-export const hardwareContract = {
-  hardwareOverview: contract.hardwareOverview,
-}
-
-export const hardwareRouter = s.router(hardwareContract, {
-  hardwareOverview: async () => {
+export const createHardwareApp = () =>
+  createDomainApp().openapi(hardwareRoutes.hardwareOverview, async (c) => {
     try {
-      return { status: 200, body: await collectHardwareOverview() }
+      return c.json(await collectHardwareOverview(), 200)
     } catch (error) {
-      return { status: 500, body: { message: describeError(error) } }
+      return c.json({ message: describeError(error) }, 500)
     }
-  },
-})
+  })
