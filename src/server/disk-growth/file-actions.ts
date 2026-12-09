@@ -1,9 +1,12 @@
 import { execFile } from "node:child_process"
-import { existsSync, renameSync, statSync } from "node:fs"
+import { existsSync, mkdirSync, renameSync, statSync } from "node:fs"
 import { homedir } from "node:os"
 import path from "node:path"
 
-const TRASH_DIR = path.join(homedir(), ".Trash")
+const TRASH_DIR =
+  process.platform === "linux"
+    ? path.join(homedir(), ".local", "share", "Trash", "files")
+    : path.join(homedir(), ".Trash")
 
 const run = (command: string, args: string[]): Promise<void> =>
   new Promise((resolve, reject) => {
@@ -28,6 +31,9 @@ const assertExists = (target: string): void => {
 /** 在访达中定位该文件或目录。 */
 export const revealInFinder = async (target: string): Promise<string> => {
   assertExists(target)
+  if (process.platform !== "darwin") {
+    throw new Error("当前系统不是 macOS，不支持在访达中显示")
+  }
   await run("/usr/bin/open", ["-R", target])
   return `已在访达中显示：${target}`
 }
@@ -38,6 +44,7 @@ export const moveToTrash = async (target: string): Promise<string> => {
   if (target.startsWith(`${TRASH_DIR}/`) || target === TRASH_DIR) {
     throw new Error("该路径已在废纸篓中")
   }
+  mkdirSync(TRASH_DIR, { recursive: true })
   let destination = path.join(TRASH_DIR, path.basename(target))
   if (existsSync(destination)) {
     const stamp = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14)

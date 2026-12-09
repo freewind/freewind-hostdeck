@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process"
 import { existsSync, readdirSync } from "node:fs"
+import os from "node:os"
 import path from "node:path"
 import readline from "node:readline"
 
@@ -68,16 +69,20 @@ export const defaultScanConfig = (): ScanConfig => ({
     ".npm",
     ".pnpm-store",
   ]),
-  prunePaths: new Set([
-    "/System",
-    "/Volumes",
-    "/dev",
-    "/net",
-    "/home",
-    "/cores",
-    "/.vol",
-    "/private/var/vm",
-  ]),
+  prunePaths: new Set(
+    process.platform === "linux"
+      ? ["/proc", "/sys", "/dev", "/run", "/mnt", "/media", "/lost+found"]
+      : [
+          "/System",
+          "/Volumes",
+          "/dev",
+          "/net",
+          "/home",
+          "/cores",
+          "/.vol",
+          "/private/var/vm",
+        ]
+  ),
   minFileSize: 1_048_576,
   statWorkers: 8,
 })
@@ -86,6 +91,9 @@ const FD_CANDIDATES = [
   "/usr/local/bin/fd",
   "/opt/homebrew/bin/fd",
   "/usr/bin/fd",
+  "/usr/bin/fdfind",
+  path.join(os.homedir(), ".pi/agent/bin/fd"),
+  path.join(os.homedir(), ".local/bin/fd"),
 ]
 
 /** fd 是实测最快的遍历器；找不到则报错，由调用方决定回退策略。 */
@@ -93,11 +101,14 @@ export const resolveFdBinary = (): string | null => {
   for (const candidate of FD_CANDIDATES) {
     if (existsSync(candidate)) return candidate
   }
-  const fromPath = (process.env.PATH ?? "")
-    .split(":")
-    .map((dir) => path.join(dir, "fd"))
-    .find((candidate) => existsSync(candidate))
-  return fromPath ?? null
+  const pathDirs = (process.env.PATH ?? "").split(":")
+  for (const cmd of ["fd", "fdfind"]) {
+    const found = pathDirs
+      .map((dir) => path.join(dir, cmd))
+      .find((candidate) => existsSync(candidate))
+    if (found) return found
+  }
+  return null
 }
 
 const parentOf = (target: string, roots: Set<string>): string => {

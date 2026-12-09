@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process"
-import { promises as fs } from "node:fs"
+import { existsSync, promises as fs } from "node:fs"
 import path from "node:path"
 import { promisify } from "node:util"
 import type { FileSearchMatch, FileSearchResponse } from "@shared/api-contract"
@@ -78,8 +78,13 @@ export const listCandidateFiles = async (
   directory: string,
   maxDepth: number
 ): Promise<string[]> => {
+  const findBin = existsSync("/usr/bin/find")
+    ? "/usr/bin/find"
+    : existsSync("/bin/find")
+      ? "/bin/find"
+      : "find"
   const { stdout } = await execFileAsync(
-    "/usr/bin/find",
+    findBin,
     [directory, "-maxdepth", String(maxDepth), "-type", "f", "-print"],
     { timeout: SEARCH_TIMEOUT_MS, maxBuffer: FIND_MAX_BUFFER }
   )
