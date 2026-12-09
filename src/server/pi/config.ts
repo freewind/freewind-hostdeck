@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto"
 import fs from "node:fs/promises"
 import path from "node:path"
 import { PublicOperationError } from "@server/common/public-error"
-import { PI_AGENT_DIR } from "@server/env"
+import { resolveEffectivePiAgentDir } from "@server/server-config/service"
 import type {
   PiModelsResponse,
   PiProviderInput,
@@ -34,8 +34,10 @@ type LoadedDocument = {
   mode: number
 }
 
-const modelsPath = (): string => path.join(PI_AGENT_DIR, CONFIG_MODELS)
-const settingsPath = (): string => path.join(PI_AGENT_DIR, CONFIG_SETTINGS)
+const modelsPath = (): string =>
+  path.join(resolveEffectivePiAgentDir(), CONFIG_MODELS)
+const settingsPath = (): string =>
+  path.join(resolveEffectivePiAgentDir(), CONFIG_SETTINGS)
 
 const sign = (raw: string): string =>
   createHash("sha256").update(raw).digest("hex")
@@ -44,7 +46,7 @@ const isNodeError = (error: unknown): error is NodeJS.ErrnoException =>
   error instanceof Error && "code" in error
 
 const withFileLock = async <T>(operation: () => Promise<T>): Promise<T> => {
-  const key = PI_AGENT_DIR
+  const key = resolveEffectivePiAgentDir()
   const previous = locks.get(key) ?? Promise.resolve()
   let release = (): void => {}
   const current = new Promise<void>((resolve) => {
@@ -169,7 +171,7 @@ const validateProviderId = (providerId: string): void => {
 }
 
 const readSettings = async (): Promise<Record<string, unknown> | null> => {
-  const file = path.join(PI_AGENT_DIR, "settings.json")
+  const file = path.join(resolveEffectivePiAgentDir(), "settings.json")
   let stat: Awaited<ReturnType<typeof fs.lstat>>
   try {
     stat = await fs.lstat(file)

@@ -69,11 +69,25 @@ export const createDockerService = (
   /** 测试可传不做缓存的替身，避免用例之间串数据。 */
   cache: DockerCache = cached
 ) => {
-  const readColimaStatus = (): Promise<DockerColimaStatus> =>
+  const readColimaStatus = (): Promise<DockerColimaStatus> => {
+    if (process.platform === "linux") {
+      return Promise.resolve({
+        installed: false,
+        running: false,
+        status: "Linux 原生 Docker（无需 Colima）",
+        runtime: "docker",
+        arch: null,
+        cpus: null,
+        memoryBytes: null,
+        diskBytes: null,
+        checkedAt: Date.now(),
+      })
+    }
     // 写宽限期内直接读真实状态：Colima 动作也可能在子进程里执行
-    isDockerWriteGraceActive()
+    return isDockerWriteGraceActive()
       ? cli.getColimaStatus()
       : cache(COLIMA_CACHE_KEY, COLIMA_TTL, () => cli.getColimaStatus())
+  }
 
   /**
    * 首屏必须宽容：Colima 未运行或 docker 不可用时返回 available:false 与全 0 计数，

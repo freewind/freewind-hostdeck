@@ -3,12 +3,7 @@ import { readFile } from "node:fs/promises"
 import { get as httpGet } from "node:http"
 import { readRuntime } from "@server/common/launchd"
 import { PublicOperationError } from "@server/common/public-error"
-import {
-  CADDY_ADMIN_URL,
-  CADDY_BINARY,
-  CADDY_CONFIG_FILE,
-  CADDY_LAUNCHD_LABEL,
-} from "@server/env"
+import { resolveEffectiveCaddySettings } from "@server/server-config/service"
 import type {
   CaddyExternalRule,
   CaddyRule,
@@ -66,12 +61,15 @@ export type CaddyProbes = {
   isAdminReachable: (adminUrl: string) => Promise<boolean>
 }
 
-export const defaultCaddyTargets = (): CaddyTargets => ({
-  configFile: CADDY_CONFIG_FILE,
-  binaryPath: CADDY_BINARY,
-  adminUrl: CADDY_ADMIN_URL,
-  launchdLabel: CADDY_LAUNCHD_LABEL,
-})
+export const defaultCaddyTargets = (): CaddyTargets => {
+  const settings = resolveEffectiveCaddySettings()
+  return {
+    configFile: settings.configFile,
+    binaryPath: settings.binaryPath,
+    adminUrl: settings.adminUrl,
+    launchdLabel: settings.serviceName,
+  }
+}
 
 const runWithTimeout = (
   command: string,
@@ -93,8 +91,20 @@ const runWithTimeout = (
     )
   })
 
-/** launchd 读不到状态时按「未运行」处理，不把异常丢给页面。 */
+/** launchd / systemd 读不到状态时按「未运行」处理，不把异常丢给页面。 */
 const probeProcessRunning = async (label: string): Promise<boolean> => {
+  if (process.platform === "linux") {
+    try {
+      const out = await runWithTimeout(
+        "systemctl",
+        ["is-active", label],
+        VERSION_TIMEOUT_MS
+      )
+      return out.trim() === "active"
+    } catch {
+      return false
+    }
+  }
   const runtime = await readRuntime("user", label)
   return runtime.running
 }

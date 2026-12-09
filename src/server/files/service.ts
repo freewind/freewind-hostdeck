@@ -21,7 +21,7 @@ import type { Readable } from "node:stream"
 import { Transform } from "node:stream"
 import { pipeline } from "node:stream/promises"
 import { PublicOperationError } from "@server/common/public-error"
-import { FILE_ROOT } from "@server/env"
+import { resolveEffectiveFilesSettings } from "@server/server-config/service"
 import type {
   DirectoryResponse,
   FileContentResponse,
@@ -273,10 +273,14 @@ const assertSafeName = (name: string): string => {
   return name
 }
 
+const currentFileRoot = (): string => resolveEffectiveFilesSettings().rootPath
+
 /** 所有入参路径都必须落在 FILE_ROOT 之内，防目录穿越。 */
 export const resolvePath = (input: string): string => {
-  const target = path.resolve(input || FILE_ROOT)
-  const relative = path.relative(FILE_ROOT, target)
+  const { rootPath, defaultPath } = resolveEffectiveFilesSettings()
+  const fallback = defaultPath || rootPath
+  const target = path.resolve(input || fallback)
+  const relative = path.relative(rootPath, target)
   if (relative.startsWith("..") || path.isAbsolute(relative)) {
     throw new PublicOperationError(400, "路径不在允许范围")
   }
@@ -284,7 +288,8 @@ export const resolvePath = (input: string): string => {
 }
 
 const assertWithinRoot = (target: string): void => {
-  const relative = path.relative(FILE_ROOT, target)
+  const rootPath = currentFileRoot()
+  const relative = path.relative(rootPath, target)
   if (relative.startsWith("..") || path.isAbsolute(relative)) {
     throw new PublicOperationError(403, "路径通过符号链接越出允许范围")
   }

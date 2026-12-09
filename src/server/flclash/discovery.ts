@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises"
 import path from "node:path"
-import { env, FLCLASH_DATA_DIR } from "@server/env"
+import { env } from "@server/env"
+import { resolveEffectiveFlClashSettings } from "@server/server-config/service"
 import { parse as parseYaml } from "yaml"
 import {
   ControllerError,
@@ -73,11 +74,15 @@ export const extractRuntimeConfigController = (
       ? doc["external-controller"].trim()
       : ""
   if (rawController === "") return { kind: "disabled" }
+  // 0.0.0.0 / [::] 表示控制器监听本机全网卡（如路由器 Mihomo），连回本机时归一到回环地址。
+  const normalizedLoopback = rawController
+    .replace(/^0\.0\.0\.0:/, "127.0.0.1:")
+    .replace(/^\[::\]:/, "[::1]:")
   const secret =
     typeof doc.secret === "string" && doc.secret.trim() !== ""
       ? doc.secret.trim()
       : null
-  const target = parseLoopbackTcp(rawController, secret, "runtime_config")
+  const target = parseLoopbackTcp(normalizedLoopback, secret, "runtime_config")
   if (!target) return { kind: "invalid", raw: rawController }
   return { kind: "target", target }
 }
@@ -88,9 +93,10 @@ export const isControllerVersionPayload = (value: unknown): boolean =>
   typeof value.meta === "boolean"
 
 export const explicitTarget = (): ControllerTarget | null => {
-  const url = (env.FLCLASH_CONTROLLER_URL ?? "").trim()
+  const settings = resolveEffectiveFlClashSettings()
+  const url = settings.controllerUrl
   if (!url) return null
-  const secret = (env.FLCLASH_SECRET ?? "").trim() || null
+  const secret = settings.secret || null
   const target = parseLoopbackTcp(url, secret, "env")
   if (!target) {
     throw new ControllerError(
@@ -152,7 +158,8 @@ export const resolveControllerTarget = async (
     throw error
   }
 
-  const dataDir = options.dataDir ?? FLCLASH_DATA_DIR
+  const settings = resolveEffectiveFlClashSettings()
+  const dataDir = options.dataDir ?? settings.dataDir
   const configFile = path.join(dataDir, "config.yaml")
   let configText: string
   try {
@@ -184,10 +191,10 @@ export const resolveControllerTarget = async (
     throw error
   }
 
-  // 允许环境变量单独覆盖 secret（未配置时使用 config.yaml 自动提取的 secret）
-  const envSecret = (env.FLCLASH_SECRET ?? "").trim()
-  const candidate: ControllerTarget = envSecret
-    ? { ...extracted.target, secret: envSecret }
+  // 允许主机配置或环境变量单独覆盖 secret（未配置时使用 config.yaml 自动提取的 secret）
+  const overrideSecret = settings.secret
+  const candidate: ControllerTarget = overrideSecret
+    ? { ...extracted.target, secret: overrideSecret }
     : extracted.target
 
   const timeoutMs = options.probeTimeoutMs ?? PROBE_TIMEOUT_MS

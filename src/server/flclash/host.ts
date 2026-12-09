@@ -2,7 +2,7 @@ import { lstat, readdir, readFile } from "node:fs/promises"
 import path from "node:path"
 import { DatabaseSync } from "node:sqlite"
 import { PublicOperationError } from "@server/common/public-error"
-import { FLCLASH_DATA_DIR } from "@server/env"
+import { resolveEffectiveFlClashSettings } from "@server/server-config/service"
 import type {
   FlClashEffectiveGroup,
   FlClashProvider,
@@ -73,7 +73,7 @@ const parseTimestampSeconds = (value: unknown): number | null => {
 }
 
 export const readHostDbProfiles = (
-  dataDir = FLCLASH_DATA_DIR
+  dataDir = resolveEffectiveFlClashSettings().dataDir
 ): Map<string, HostDbProfile> => {
   const result = new Map<string, HostDbProfile>()
   const dbPath = path.join(dataDir, "database.sqlite")
@@ -130,7 +130,7 @@ export const readHostDbProfiles = (
 }
 
 const readRuntimeConfigDoc = async (
-  dataDir = FLCLASH_DATA_DIR
+  dataDir = resolveEffectiveFlClashSettings().dataDir
 ): Promise<{
   filePath: string
   text: string
@@ -296,7 +296,7 @@ const collectProviderSources = async (
 }
 
 export const readFlClashProviders = async (
-  dataDir = FLCLASH_DATA_DIR
+  dataDir = resolveEffectiveFlClashSettings().dataDir
 ): Promise<FlClashProvidersResponse> => {
   const { doc } = await readRuntimeConfigDoc(dataDir)
   const dbProfiles = readHostDbProfiles(dataDir)
@@ -332,7 +332,7 @@ export const readFlClashProviders = async (
 
 export const readFlClashProviderFile = async (
   id: string,
-  dataDir = FLCLASH_DATA_DIR
+  dataDir = resolveEffectiveFlClashSettings().dataDir
 ): Promise<FlClashProviderFile> => {
   if (
     id === "" ||
@@ -374,7 +374,7 @@ export const readFlClashProviderFile = async (
 }
 
 export const readFlClashRouting = async (
-  dataDir = FLCLASH_DATA_DIR
+  dataDir = resolveEffectiveFlClashSettings().dataDir
 ): Promise<FlClashRoutingResponse> => {
   const { filePath, doc } = await readRuntimeConfigDoc(dataDir)
   const dbProfiles = readHostDbProfiles(dataDir)
@@ -486,7 +486,7 @@ export const readFlClashRouting = async (
 }
 
 export const readFlClashRuntimeConfig = async (
-  dataDir = FLCLASH_DATA_DIR
+  dataDir = resolveEffectiveFlClashSettings().dataDir
 ): Promise<FlClashRuntimeConfig> => {
   const { filePath, text, modified, size } = await readRuntimeConfigDoc(dataDir)
   const sanitized = sanitizeRuntimeConfigYaml(text)

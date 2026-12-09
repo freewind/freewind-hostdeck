@@ -8,24 +8,24 @@ import type {
 } from "@shared/api-contract"
 import { configSignature, parseFrpcConfig } from "@shared/frp-format"
 import { readConfigText, writeConfigText } from "./config-file"
-import { LAUNCHD_LABEL, readProgram, readRuntime } from "./launchd"
+import { readProgram, readRuntime } from "./launchd"
 
 /** 探测超时：连不通时不能让页面一直转。 */
 const PROBE_TIMEOUT_MS = 3000
 
 /** 读配置：真实文件内容 + launchd 里的运行状态。 */
 export const readFrpConfig = async (): Promise<FrpConfig> => {
-  const { binaryPath, configPath } = await readProgram()
+  const { binaryPath, configPath, serviceName } = await readProgram()
   const [text, runtime] = await Promise.all([
     readConfigText(configPath),
-    readRuntime(),
+    readRuntime(serviceName),
   ])
   const persisted = parseFrpcConfig(text)
   const server: FrpServer = {
     ...persisted.server,
     configPath,
     binaryPath,
-    launchdLabel: LAUNCHD_LABEL,
+    launchdLabel: serviceName,
     ...runtime,
   }
   return {

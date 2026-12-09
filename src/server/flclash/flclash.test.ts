@@ -58,6 +58,15 @@ describe("FlClash discovery & loopback boundary", () => {
     expect(
       extractRuntimeConfigController('external-controller: ""\nsecret: ""\n')
     ).toEqual({ kind: "disabled" })
+
+    const wildcard = extractRuntimeConfigController(
+      'external-controller: "0.0.0.0:9090"\nsecret: "router-secret"\n'
+    )
+    expect(wildcard.kind).toBe("target")
+    if (wildcard.kind === "target") {
+      expect(wildcard.target.baseUrl.origin).toBe("http://127.0.0.1:9090")
+      expect(wildcard.target.secret).toBe("router-secret")
+    }
   })
 })
 

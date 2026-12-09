@@ -2,7 +2,7 @@ import type { Stats } from "node:fs"
 import { lstat, readFile } from "node:fs/promises"
 import path from "node:path"
 import { PublicOperationError } from "@server/common/public-error"
-import { FLCLASH_DATA_DIR } from "@server/env"
+import { resolveEffectiveFlClashSettings } from "@server/server-config/service"
 import type {
   FlClashGeoip,
   FlClashGeosite,
@@ -33,7 +33,7 @@ const GEO_CANDIDATES = {
 
 const resolveGeoFile = async (
   candidates: readonly string[],
-  dataDir = FLCLASH_DATA_DIR
+  dataDir = resolveEffectiveFlClashSettings().dataDir
 ): Promise<{ file: string; info: Stats }> => {
   for (const name of candidates) {
     const file = path.join(dataDir, name)
@@ -158,7 +158,7 @@ const parseGeosite = (buffer: Buffer): GeositeCategory[] => {
 }
 
 export const loadGeositeCategories = async (
-  dataDir = FLCLASH_DATA_DIR
+  dataDir = resolveEffectiveFlClashSettings().dataDir
 ): Promise<{
   file: string
   size: number
@@ -185,7 +185,7 @@ export const loadGeositeCategories = async (
 }
 
 export const readFlClashGeosite = async (
-  dataDir = FLCLASH_DATA_DIR
+  dataDir = resolveEffectiveFlClashSettings().dataDir
 ): Promise<FlClashGeosite> => {
   const { file, size, modified, categories } =
     await loadGeositeCategories(dataDir)
@@ -219,7 +219,7 @@ let geoipCache: {
 } | null = null
 
 export const readFlClashGeoip = async (
-  dataDir = FLCLASH_DATA_DIR
+  dataDir = resolveEffectiveFlClashSettings().dataDir
 ): Promise<FlClashGeoip> => {
   const { file, info } = await resolveGeoFile(GEO_CANDIDATES.geoip, dataDir)
   const modified = Math.floor(info.mtimeMs / 1000)
@@ -262,7 +262,7 @@ const mmdbCache = new Map<
 const loadMmdbGroups = async (
   candidates: readonly string[],
   kind: "geoipDb" | "asn",
-  dataDir = FLCLASH_DATA_DIR
+  dataDir = resolveEffectiveFlClashSettings().dataDir
 ): Promise<FlClashMmdb> => {
   const { file, info } = await resolveGeoFile(candidates, dataDir)
   const modified = Math.floor(info.mtimeMs / 1000)
@@ -327,10 +327,10 @@ const loadMmdbGroups = async (
 }
 
 export const readFlClashGeoipDb = async (
-  dataDir = FLCLASH_DATA_DIR
+  dataDir = resolveEffectiveFlClashSettings().dataDir
 ): Promise<FlClashMmdb> =>
   loadMmdbGroups(GEO_CANDIDATES.geoipDb, "geoipDb", dataDir)
 
 export const readFlClashAsn = async (
-  dataDir = FLCLASH_DATA_DIR
+  dataDir = resolveEffectiveFlClashSettings().dataDir
 ): Promise<FlClashMmdb> => loadMmdbGroups(GEO_CANDIDATES.asn, "asn", dataDir)

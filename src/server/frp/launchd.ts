@@ -2,20 +2,15 @@ import { existsSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { runCommand } from "@server/common/collect"
+import { resolveEffectiveFrpSettings } from "@server/server-config/service"
 
 /**
- * frpc 的 launchd 侧信息。
- *
- * 只硬编码标签这一个入口，其余路径与运行态都从它的 plist 实际读出来，
- * 免得多处硬编码后在换机器或改安装位置时对不上。
+ * frpc 的宿主服务信息（macOS launchd / Linux systemd / 主机自定义配置）。
  */
 export const LAUNCHD_LABEL = "com.pengli.frpc-xianyu"
 
-const PLIST_PATH = path.join(
-  os.homedir(),
-  "Library/LaunchAgents",
-  `${LAUNCHD_LABEL}.plist`
-)
+const plistPathFor = (serviceName: string): string =>
+  path.join(os.homedir(), "Library/LaunchAgents", `${serviceName}.plist`)
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
@@ -23,21 +18,36 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 export type FrpcProgram = {
   /** frpc 可执行文件 */
   binaryPath: string
-  /** plist 里 -c 指定的配置文件 */
+  /** plist 或主机配置指定的配置文件 */
   configPath: string
+  /** 服务标识（launchd label 或 systemd unit） */
+  serviceName: string
 }
 
-/** 从 plist 里取出 frpc 可执行文件与配置路径。 */
+/** 从主机配置或 macOS plist 里取出 frpc 可执行文件与配置路径。 */
 export const readProgram = async (): Promise<FrpcProgram> => {
-  if (!existsSync(PLIST_PATH)) {
-    throw new Error(`找不到 launchd 配置：${PLIST_PATH}`)
+  const settings = resolveEffectiveFrpSettings()
+  if (settings.configPath && existsSync(settings.configPath)) {
+    return {
+      binaryPath: settings.binaryPath || "frpc",
+      configPath: settings.configPath,
+      serviceName: settings.serviceName,
+    }
+  }
+  const plistPath = plistPathFor(settings.serviceName)
+  if (process.platform !== "darwin" || !existsSync(plistPath)) {
+    throw new Error(
+      process.platform === "darwin"
+        ? `找不到 launchd 配置：${plistPath}`
+        : "未配置 frpc 配置文件路径（请在主机设置中填写 frpc.toml 路径）"
+    )
   }
   const text = await runCommand("/usr/bin/plutil", [
     "-convert",
     "json",
     "-o",
     "-",
-    PLIST_PATH,
+    plistPath,
   ])
   const json: unknown = JSON.parse(text)
   const argumentsList =
@@ -50,9 +60,9 @@ export const readProgram = async (): Promise<FrpcProgram> => {
   const flagIndex = argumentsList.indexOf("-c")
   const configPath = flagIndex >= 0 ? (argumentsList[flagIndex + 1] ?? "") : ""
   if (!binaryPath || !configPath) {
-    throw new Error(`${PLIST_PATH} 缺少 frpc 可执行文件或 -c 配置路径`)
+    throw new Error(`${plistPath} 缺少 frpc 可执行文件或 -c 配置路径`)
   }
-  return { binaryPath, configPath }
+  return { binaryPath, configPath, serviceName: settings.serviceName }
 }
 
 export type FrpcRuntime = {
@@ -64,12 +74,8 @@ export type FrpcRuntime = {
 /** ps 的 lstart 给出进程启动时刻；launchctl 不提供这个信息。 */
 const readStartedAt = async (pid: number): Promise<number | null> => {
   try {
-    const text = await runCommand("/bin/ps", [
-      "-o",
-      "lstart=",
-      "-p",
-      String(pid),
-    ])
+    const psBin = existsSync("/bin/ps") ? "/bin/ps" : "/usr/bin/ps"
+    const text = await runCommand(psBin, ["-o", "lstart=", "-p", String(pid)])
     const at = Date.parse(text.trim())
     return Number.isFinite(at) ? Math.round(at / 1000) : null
   } catch {
@@ -78,8 +84,30 @@ const readStartedAt = async (pid: number): Promise<number | null> => {
 }
 
 /** 读运行态；服务未加载或未启动时按「已停止」处理。 */
-export const readRuntime = async (): Promise<FrpcRuntime> => {
-  const domain = `gui/${process.getuid?.() ?? 0}/${LAUNCHD_LABEL}`
+export const readRuntime = async (
+  serviceName?: string
+): Promise<FrpcRuntime> => {
+  const label = serviceName ?? resolveEffectiveFrpSettings().serviceName
+  if (process.platform === "linux") {
+    try {
+      const out = await runCommand("systemctl", [
+        "show",
+        label,
+        "--property=ActiveState,MainPID",
+      ])
+      const active = /^ActiveState=active$/m.test(out)
+      const pid = Number(/^MainPID=(\d+)$/m.exec(out)?.[1] ?? "")
+      const validPid = Number.isInteger(pid) && pid > 0 ? pid : null
+      return {
+        state: active ? "running" : "stopped",
+        pid: validPid,
+        startedAt: validPid === null ? null : await readStartedAt(validPid),
+      }
+    } catch {
+      return { state: "stopped", pid: null, startedAt: null }
+    }
+  }
+  const domain = `gui/${process.getuid?.() ?? 0}/${label}`
   let text: string
   try {
     text = await runCommand("/bin/launchctl", ["print", domain])
