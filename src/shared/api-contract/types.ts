@@ -776,3 +776,27 @@ export type DeleteMediaItemsBody = z.infer<typeof DeleteMediaItemsBodySchema>
 export type DeleteMediaItemsResponse = z.infer<
   typeof DeleteMediaItemsResponseSchema
 >
+
+import type {
+  FeatureCapabilitySchema,
+  ServerCaddyConfigSchema,
+  ServerConfigResponseSchema,
+  ServerConfigSettingsSchema,
+  ServerFilesConfigSchema,
+  ServerFlClashConfigSchema,
+  ServerFrpConfigSchema,
+  ServerPiConfigSchema,
+  UpdateServerConfigBodySchema,
+} from "./schemas/server-config"
+
+export type ServerFlClashConfig = z.infer<typeof ServerFlClashConfigSchema>
+export type ServerFrpConfig = z.infer<typeof ServerFrpConfigSchema>
+export type ServerCaddyConfig = z.infer<typeof ServerCaddyConfigSchema>
+export type ServerFilesConfig = z.infer<typeof ServerFilesConfigSchema>
+export type ServerPiConfig = z.infer<typeof ServerPiConfigSchema>
+export type ServerConfigSettings = z.infer<typeof ServerConfigSettingsSchema>
+export type FeatureCapability = z.infer<typeof FeatureCapabilitySchema>
+export type ServerConfigResponse = z.infer<typeof ServerConfigResponseSchema>
+export type UpdateServerConfigBody = z.infer<
+  typeof UpdateServerConfigBodySchema
+>

@@ -1,3 +1,4 @@
+import { FEATURE_LABELS, type FeatureKey } from "@shared/features"
 import { HighlightText } from "@web/components/HighlightText"
 import { Button } from "@web/components/ui/button"
 import {
@@ -54,30 +55,8 @@ import {
   useState,
 } from "react"
 
-/** 功能菜单的唯一清单；新增功能只在这里加一项。 */
-export type FeatureKey =
-  | "overview"
-  | "files"
-  | "disk-growth"
-  | "processes"
-  | "traffic"
-  | "ports"
-  | "photos"
-  | "videos"
-  | "music"
-  | "frp"
-  | "caddy"
-  | "system-services"
-  | "pi"
-  | "flclash"
-  | "docker"
-  | "database"
-  | "hardware"
-  | "mcp-servers"
-  | "ai-topics"
-  | "ai-call"
-  | "permissions"
-  | "hosts"
+/** 功能菜单的唯一清单引用自 @shared/features。 */
+export type { FeatureKey }
 
 export type SidebarGroupId = "pinned" | "media" | "ai" | "network" | "system"
 
@@ -274,10 +253,10 @@ const FEATURES: readonly FeatureItem[] = [
   },
   {
     key: "flclash",
-    label: "FlClash",
+    label: FEATURE_LABELS.flclash,
     icon: Wifi,
     group: "network",
-    keywords: ["clash", "proxy", "vpn"],
+    keywords: ["clash", "mihomo", "proxy", "vpn"],
   },
   {
     key: "system-services",
@@ -336,6 +315,8 @@ type AppSidebarProps = {
   onSelect: (key: FeatureKey) => void
   widthPx: number
   onWidthChange: (widthPx: number) => void
+  /** 当前主机启用的功能集合；缺省时展示全部。 */
+  enabledFeatures?: ReadonlySet<FeatureKey>
   /** 主机切换区，显示在 logo 下方 */
   hostSlot?: ReactNode
 }
@@ -345,6 +326,7 @@ export const AppSidebar = ({
   onSelect,
   widthPx,
   onWidthChange,
+  enabledFeatures,
   hostSlot,
 }: AppSidebarProps) => {
   const { isMobile, setOpen, setOpenMobile } = useSidebar()
@@ -356,14 +338,18 @@ export const AppSidebar = ({
   const trimmedQuery = searchQuery.trim().toLowerCase()
   const searching = trimmedQuery.length > 0
 
+  const visibleFeatures = enabledFeatures
+    ? FEATURES.filter((item) => enabledFeatures.has(item.key))
+    : FEATURES
+
   const filteredItems = searching
-    ? FEATURES.filter(
+    ? visibleFeatures.filter(
         (item) =>
           item.label.toLowerCase().includes(trimmedQuery) ||
           item.key.toLowerCase().includes(trimmedQuery) ||
           item.keywords.some((kw) => kw.toLowerCase().includes(trimmedQuery))
       )
-    : FEATURES
+    : visibleFeatures
 
   const toggleGroup = (groupId: SidebarGroupId): void => {
     setCollapsedGroups((prev) => {
@@ -464,7 +450,7 @@ export const AppSidebar = ({
 
         {GROUPS.map((group) => {
           const items = filteredItems.filter((item) => item.group === group.id)
-          if (searching && items.length === 0) return null
+          if (items.length === 0) return null
 
           const activeInGroup = items.some((item) => item.key === active)
           const expanded =

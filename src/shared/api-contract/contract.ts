@@ -21,6 +21,7 @@ import { permissionsRoutes } from "./routes/permissions"
 import { piRoutes } from "./routes/pi"
 import { portsRoutes } from "./routes/ports"
 import { processesRoutes } from "./routes/processes"
+import { serverConfigRoutes } from "./routes/server-config"
 import { systemServicesRoutes } from "./routes/system-services"
 import { tasksRoutes } from "./routes/tasks"
 import { trafficRoutes } from "./routes/traffic"
@@ -30,6 +31,7 @@ export const openApiRoutes = {
   ...authRoutes,
   ...healthRoutes,
   ...hostsRoutes,
+  ...serverConfigRoutes,
   ...hardwareRoutes,
   ...flclashRoutes,
   ...diskGrowthRoutes,

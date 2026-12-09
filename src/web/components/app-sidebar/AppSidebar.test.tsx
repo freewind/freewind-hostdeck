@@ -67,4 +67,32 @@ describe("AppSidebar", () => {
     expect(screen.getByText("网络与服务")).toBeTruthy()
     expect(screen.getByRole("button", { name: "关闭侧边栏" })).toBeTruthy()
   })
+
+  it("按 enabledFeatures 过滤未启用功能并隐藏空分组", () => {
+    render(
+      <SidebarProvider>
+        <AppSidebar
+          active="overview"
+          onSelect={vi.fn()}
+          widthPx={256}
+          onWidthChange={vi.fn()}
+          enabledFeatures={new Set(["overview", "files", "flclash", "hosts"])}
+        />
+      </SidebarProvider>
+    )
+
+    expect(screen.getByText("概览")).toBeTruthy()
+    expect(screen.getByText("文件管理")).toBeTruthy()
+    expect(screen.getByText("网络与服务")).toBeTruthy()
+    fireEvent.click(screen.getByText("网络与服务"))
+    expect(screen.getByText("FlClash / Mihomo")).toBeTruthy()
+    expect(screen.getByText("系统与运维")).toBeTruthy()
+    fireEvent.click(screen.getByText("系统与运维"))
+    expect(screen.getByText("主机设置")).toBeTruthy()
+    expect(screen.queryByText("权限矩阵")).toBeNull()
+    expect(screen.queryByText("Docker")).toBeNull()
+    // 媒体库与 AI 与模型全组被禁用时，分组标题也不再展示
+    expect(screen.queryByText("媒体库")).toBeNull()
+    expect(screen.queryByText("AI 与模型")).toBeNull()
+  })
 })

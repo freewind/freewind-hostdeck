@@ -1,4 +1,5 @@
 import { clearAccessPasswordCookie, setActiveHostId } from "@shared/client-api"
+import { FEATURE_KEYS, FEATURE_LABELS, type FeatureKey } from "@shared/features"
 import {
   HOST_URL_PARAM,
   LOCAL_HOST_ID,
@@ -6,11 +7,7 @@ import {
 } from "@shared/hosts"
 import { QueryClientProvider, useQueryClient } from "@tanstack/react-query"
 import { createRootRoute, useNavigate, useRouter } from "@tanstack/react-router"
-import {
-  AppSidebar,
-  type FeatureKey,
-  readStoredSidebarWidth,
-} from "@web/components/app-sidebar"
+import { AppSidebar, readStoredSidebarWidth } from "@web/components/app-sidebar"
 import { Button } from "@web/components/ui/button"
 import {
   SidebarInset,
@@ -39,6 +36,8 @@ import {
   getHostQueryClient,
 } from "@web/features/hosts/host-query-client"
 import { useHostsQuery } from "@web/features/hosts/queries"
+import { ServerConfigCard } from "@web/features/hosts/ServerConfigCard"
+import { useServerConfigQuery } from "@web/features/hosts/server-config-queries"
 import { McpServersPage } from "@web/features/mcp-servers/McpServersPage"
 import { MusicPage } from "@web/features/music/MusicPage"
 import { PermissionsPage } from "@web/features/permissions/PermissionsPage"
@@ -62,59 +61,10 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useState,
   useSyncExternalStore,
 } from "react"
-
-const FEATURE_KEYS: readonly FeatureKey[] = [
-  "overview",
-  "files",
-  "disk-growth",
-  "processes",
-  "traffic",
-  "ports",
-  "frp",
-  "caddy",
-  "system-services",
-  "pi",
-  "flclash",
-  "docker",
-  "database",
-  "hardware",
-  "mcp-servers",
-  "ai-topics",
-  "ai-call",
-  "permissions",
-  "photos",
-  "videos",
-  "music",
-  "hosts",
-]
-
-const FEATURE_LABELS: Record<FeatureKey, string> = {
-  overview: "概览",
-  files: "文件管理",
-  "disk-growth": "磁盘增长",
-  processes: "进程管理",
-  traffic: "流量监控",
-  ports: "端口管理",
-  frp: "FRP 内网穿透",
-  caddy: "Caddy 网关",
-  "system-services": "系统服务",
-  pi: "Pi Agent",
-  flclash: "FlClash",
-  docker: "Docker",
-  database: "数据库",
-  hardware: "硬件",
-  "mcp-servers": "MCP Servers",
-  "ai-topics": "AI 话题",
-  "ai-call": "AI 通话",
-  permissions: "权限矩阵",
-  photos: "图片相册",
-  videos: "视频库",
-  music: "音乐播放器",
-  hosts: "主机设置",
-}
 
 /** URL 查询参数的规范化结果：值只能是字符串或删除（undefined）。 */
 export type AppSearch = {
@@ -257,6 +207,36 @@ const AuthenticatedApp = () => {
   }
 
   const scopedQueryClient = getHostQueryClient(syncedHostId, rootQueryClient)
+  const serverConfigQuery = useServerConfigQuery(true, scopedQueryClient)
+  const enabledFeatures = useMemo(() => {
+    const list = serverConfigQuery.data?.features
+    if (!list) return undefined
+    return new Set(list.filter((item) => item.enabled).map((item) => item.key))
+  }, [serverConfigQuery.data])
+
+  const effectiveFeature: FeatureKey =
+    feature !== "hosts" && enabledFeatures && !enabledFeatures.has(feature)
+      ? "overview"
+      : feature
+
+  useEffect(() => {
+    if (
+      feature !== "hosts" &&
+      enabledFeatures &&
+      !enabledFeatures.has(feature)
+    ) {
+      void navigate({
+        to: ".",
+        replace: true,
+        search: (prev: AppSearch) => ({
+          ...prev,
+          feature: undefined,
+          piTab: undefined,
+        }),
+      })
+    }
+  }, [enabledFeatures, feature, navigate])
+
   const activeHostLabel =
     syncedHostId === LOCAL_HOST_ID
       ? hostsQuery.data?.local.displayName || "本机"
@@ -269,15 +249,16 @@ const AuthenticatedApp = () => {
       style={{ "--sidebar-width": `${sidebarWidth}px` } as CSSProperties}
     >
       <AppSidebar
-        active={feature}
+        active={effectiveFeature}
         onSelect={selectFeature}
         widthPx={sidebarWidth}
         onWidthChange={setSidebarWidth}
+        enabledFeatures={enabledFeatures}
         hostSlot={
           <HostTabsBar
             overview={hostsQuery.data}
             activeHostId={syncedHostId}
-            inHostSettings={feature === "hosts"}
+            inHostSettings={effectiveFeature === "hosts"}
             onSelectHost={selectHost}
             onOpenHostSettings={() => selectFeature("hosts")}
           />
@@ -309,43 +290,59 @@ const AuthenticatedApp = () => {
         </div>
         {/* 内容区只给确定高度与兜底滚动：各页自己用 min-h-0 flex-1 的局部滚动区。 */}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
-          {feature === "hosts" ? (
-            <HostSettingsPage onSelectHost={selectHost} />
+          {effectiveFeature === "hosts" ? (
+            <HostSettingsPage
+              onSelectHost={selectHost}
+              serverConfigSlot={
+                <QueryClientProvider client={scopedQueryClient}>
+                  <ServerConfigCard
+                    key={syncedHostId}
+                    hostLabel={activeHostLabel}
+                  />
+                </QueryClientProvider>
+              }
+            />
           ) : (
             <QueryClientProvider client={scopedQueryClient}>
               <HostFeatureErrorBoundary
-                key={`${syncedHostId}:${feature}`}
+                key={`${syncedHostId}:${effectiveFeature}`}
                 hostLabel={activeHostLabel}
-                featureLabel={FEATURE_LABELS[feature]}
+                featureLabel={FEATURE_LABELS[effectiveFeature]}
                 onOpenHostSettings={() => selectFeature("hosts")}
               >
                 <div
                   key={syncedHostId}
                   className="flex min-h-0 min-w-0 flex-1 flex-col"
                 >
-                  {feature === "overview" ? <DashboardPage /> : null}
-                  {feature === "files" ? <FilesPage /> : null}
-                  {feature === "disk-growth" ? <DiskGrowthPage /> : null}
-                  {feature === "processes" ? <ProcessesPage /> : null}
-                  {feature === "traffic" ? <TrafficPage /> : null}
-                  {feature === "ports" ? <PortsPage /> : null}
-                  {feature === "frp" ? <FrpPage /> : null}
-                  {feature === "caddy" ? <CaddyPage /> : null}
-                  {feature === "system-services" ? (
+                  {effectiveFeature === "overview" ? <DashboardPage /> : null}
+                  {effectiveFeature === "files" ? <FilesPage /> : null}
+                  {effectiveFeature === "disk-growth" ? (
+                    <DiskGrowthPage />
+                  ) : null}
+                  {effectiveFeature === "processes" ? <ProcessesPage /> : null}
+                  {effectiveFeature === "traffic" ? <TrafficPage /> : null}
+                  {effectiveFeature === "ports" ? <PortsPage /> : null}
+                  {effectiveFeature === "frp" ? <FrpPage /> : null}
+                  {effectiveFeature === "caddy" ? <CaddyPage /> : null}
+                  {effectiveFeature === "system-services" ? (
                     <SystemServicesPage />
                   ) : null}
-                  {feature === "pi" ? <PiPage /> : null}
-                  {feature === "flclash" ? <FlClashPage /> : null}
-                  {feature === "docker" ? <DockerPage /> : null}
-                  {feature === "database" ? <DatabasePage /> : null}
-                  {feature === "hardware" ? <HardwarePage /> : null}
-                  {feature === "mcp-servers" ? <McpServersPage /> : null}
-                  {feature === "ai-topics" ? <AiTopicsPage /> : null}
-                  {feature === "ai-call" ? <AiCallPage /> : null}
-                  {feature === "permissions" ? <PermissionsPage /> : null}
-                  {feature === "photos" ? <PhotosPage /> : null}
-                  {feature === "videos" ? <VideosPage /> : null}
-                  {feature === "music" ? <MusicPage /> : null}
+                  {effectiveFeature === "pi" ? <PiPage /> : null}
+                  {effectiveFeature === "flclash" ? <FlClashPage /> : null}
+                  {effectiveFeature === "docker" ? <DockerPage /> : null}
+                  {effectiveFeature === "database" ? <DatabasePage /> : null}
+                  {effectiveFeature === "hardware" ? <HardwarePage /> : null}
+                  {effectiveFeature === "mcp-servers" ? (
+                    <McpServersPage />
+                  ) : null}
+                  {effectiveFeature === "ai-topics" ? <AiTopicsPage /> : null}
+                  {effectiveFeature === "ai-call" ? <AiCallPage /> : null}
+                  {effectiveFeature === "permissions" ? (
+                    <PermissionsPage />
+                  ) : null}
+                  {effectiveFeature === "photos" ? <PhotosPage /> : null}
+                  {effectiveFeature === "videos" ? <VideosPage /> : null}
+                  {effectiveFeature === "music" ? <MusicPage /> : null}
                 </div>
               </HostFeatureErrorBoundary>
             </QueryClientProvider>

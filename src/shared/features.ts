@@ -1,0 +1,58 @@
+/** 功能菜单的唯一清单；前端侧栏、路由校验与服务端能力声明共用同一来源。 */
+export const FEATURE_KEYS = [
+  "overview",
+  "files",
+  "disk-growth",
+  "processes",
+  "traffic",
+  "ports",
+  "photos",
+  "videos",
+  "music",
+  "pi",
+  "ai-topics",
+  "ai-call",
+  "mcp-servers",
+  "frp",
+  "caddy",
+  "flclash",
+  "system-services",
+  "docker",
+  "database",
+  "hardware",
+  "permissions",
+  "hosts",
+] as const
+
+export type FeatureKey = (typeof FEATURE_KEYS)[number]
+
+export const FEATURE_LABELS: Record<FeatureKey, string> = {
+  overview: "概览",
+  files: "文件管理",
+  "disk-growth": "磁盘增长",
+  processes: "进程管理",
+  traffic: "流量监控",
+  ports: "端口管理",
+  photos: "图片相册",
+  videos: "视频库",
+  music: "音乐播放器",
+  pi: "Pi Agent",
+  "ai-topics": "AI 话题",
+  "ai-call": "AI 通话",
+  "mcp-servers": "MCP Servers",
+  frp: "FRP 内网穿透",
+  caddy: "Caddy 网关",
+  flclash: "FlClash / Mihomo",
+  "system-services": "系统服务",
+  docker: "Docker",
+  database: "数据库",
+  hardware: "硬件",
+  permissions: "权限矩阵",
+  hosts: "主机设置",
+}
+
+/** 核心入口不允许在能力配置中被禁用，避免切主机后找不到回退页或设置入口。 */
+export const ALWAYS_ENABLED_FEATURES: readonly FeatureKey[] = [
+  "overview",
+  "hosts",
+]

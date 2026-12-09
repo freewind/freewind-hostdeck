@@ -47,7 +47,7 @@ import {
   Server,
   Trash2,
 } from "lucide-react"
-import { useState } from "react"
+import { type ReactNode, useState } from "react"
 import { toast } from "sonner"
 import {
   HostFormDialog,
@@ -66,9 +66,14 @@ import {
 
 type HostSettingsPageProps = {
   onSelectHost: (hostId: string) => void
+  /** 当前选中主机的每机功能与路径配置卡片（由外部传入以绑定对应主机 QueryClient）。 */
+  serverConfigSlot?: ReactNode
 }
 
-export const HostSettingsPage = ({ onSelectHost }: HostSettingsPageProps) => {
+export const HostSettingsPage = ({
+  onSelectHost,
+  serverConfigSlot,
+}: HostSettingsPageProps) => {
   const query = useHostsQuery(true)
   const updateLocal = useUpdateLocalHostSettings()
   const discover = useDiscoverLanHosts()
@@ -568,6 +573,8 @@ export const HostSettingsPage = ({ onSelectHost }: HostSettingsPageProps) => {
           )}
         </CardContent>
       </Card>
+
+      {serverConfigSlot}
 
       {formInitial ? (
         <HostFormDialog

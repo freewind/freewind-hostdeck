@@ -64,6 +64,11 @@ import {
 import { createPiApp } from "./pi/handlers"
 import { createPortsApp } from "./ports/handlers"
 import { createProcessesApp } from "./processes/handlers"
+import { createServerConfigApp } from "./server-config/handlers"
+import {
+  getServerConfigStore,
+  type ServerConfigStore,
+} from "./server-config/store"
 import { createSystemServicesApp } from "./system-services/handlers"
 import { createTasksApp } from "./tasks/handlers"
 import { createTaskRuntime, type TaskRuntime } from "./tasks/runtime"
@@ -105,6 +110,8 @@ export const createApp = (injected?: {
   permissions?: PermissionsService
   /** 仅测试使用：替换媒体库存储。 */
   media?: MediaStore
+  /** 仅测试使用：替换当前主机功能配置存储。 */
+  serverConfig?: ServerConfigStore
 }) => {
   const taskRuntime = injected?.tasks ?? createTaskRuntime()
   const auth = createAuthManager()
@@ -130,6 +137,7 @@ export const createApp = (injected?: {
       lanScanner: injected?.lanScanner,
       probe: injected?.hostProbe,
     }),
+    createServerConfigApp(injected?.serverConfig ?? getServerConfigStore()),
     createHealthApp(),
     createMcpServersApp(
       injected?.mcpServers ??
@@ -194,6 +202,7 @@ export const createApp = (injected?: {
 export type ServerDomainApps = {
   auth: ReturnType<typeof createAuthApp>
   hosts: ReturnType<typeof createHostsApp>
+  serverConfig: ReturnType<typeof createServerConfigApp>
   health: ReturnType<typeof createHealthApp>
   mcpServers: ReturnType<typeof createMcpServersApp>
   hardware: ReturnType<typeof createHardwareApp>
