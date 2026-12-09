@@ -640,7 +640,6 @@ export const SystemServicesPage = () => {
                             >
                               <ServiceInlineDetail
                                 service={service}
-                                duplicateCount={duplicateCount}
                                 tab={model.inspected?.tab ?? "overview"}
                                 onTabChange={model.setInspectorTab}
                                 onClose={model.closeInspector}
@@ -803,7 +802,6 @@ export const SystemServicesPage = () => {
                       <div className="border-t">
                         <ServiceInlineDetail
                           service={service}
-                          duplicateCount={duplicateCount}
                           tab={model.inspected?.tab ?? "overview"}
                           onTabChange={model.setInspectorTab}
                           onClose={model.closeInspector}

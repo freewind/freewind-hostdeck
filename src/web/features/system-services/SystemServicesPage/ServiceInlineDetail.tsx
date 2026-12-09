@@ -32,7 +32,6 @@ import { useMemo, useState } from "react"
 
 type Props = {
   service: SystemService
-  duplicateCount: number
   tab: InspectorTab
   onTabChange: (tab: InspectorTab) => void
   onClose: () => void
@@ -214,7 +213,6 @@ const ServiceLogsPane = (props: {
 /** 行内正下方展开的服务详情面板（全程单列布局，替代右侧抽屉）。 */
 export const ServiceInlineDetail = ({
   service,
-  duplicateCount,
   tab,
   onTabChange,
   onClose,
@@ -225,7 +223,6 @@ export const ServiceInlineDetail = ({
   const uptime = formatUptime(service.startedAt)
   const envEntries = Object.entries(service.environment)
   const policies = policyBadges(service)
-  const fileName = plistFileName(service.filePath)
 
   return (
     <div className="min-w-0 border-l-2 border-primary/50 bg-muted/20 p-3 md:p-4">
@@ -251,17 +248,6 @@ export const ServiceInlineDetail = ({
           </div>
 
           <TabsContent value="overview" className="space-y-3 pt-3">
-            {duplicateCount > 1 ? (
-              <Alert className="border-amber-500/40 bg-amber-500/5">
-                <AlertTitle className="text-xs">
-                  {`同目录下有 ${duplicateCount} 个 plist 共用此 Label（列表中已各自单行展示）`}
-                </AlertTitle>
-                <AlertDescription className="text-xs">
-                  {`当前展开文件为 ${fileName}（${service.loaded ? "当前在 launchd 中实际加载的是此文件" : "当前未被 launchd 加载，未生效"}）。同 Label 同一时刻最多只有一个 plist 生效；卸载多余副本时仅将该 plist 移入废纸篓，不会停止运行中的同 Label 服务。`}
-                </AlertDescription>
-              </Alert>
-            ) : null}
-
             {/* 严格单列：运行摘要与策略 -> 启动命令与路径 -> 环境变量 */}
             <Card size="sm">
               <CardHeader>
