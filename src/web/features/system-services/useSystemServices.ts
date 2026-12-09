@@ -179,15 +179,12 @@ export const useSystemServices = () => {
       null)
     : null
 
-  const pendingIsDuplicateLabel =
-    pendingTarget !== null && duplicateCountOf(pendingTarget) > 1
-
   const confirmPending = async (): Promise<boolean> => {
     if (!pending || !pendingTarget) return false
     const ok = await run(pending.action, pendingTarget)
     if (
       ok &&
-      pending.action === "unload" &&
+      (pending.action === "unload" || pending.action === "trash") &&
       local.inspected?.filePath === pending.filePath
     ) {
       local.closeInspector()
@@ -257,7 +254,6 @@ export const useSystemServices = () => {
     requestAction,
     pending,
     pendingTarget,
-    pendingIsDuplicateLabel,
     cancelPending: () => setPending(null),
     confirmPending,
     refresh,

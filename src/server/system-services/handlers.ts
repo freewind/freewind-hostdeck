@@ -27,6 +27,7 @@ export const systemServicesContract = {
   restartSystemService: contract.restartSystemService,
   loadSystemService: contract.loadSystemService,
   uninstallSystemService: contract.uninstallSystemService,
+  trashSystemService: contract.trashSystemService,
   setSystemServiceEnabled: contract.setSystemServiceEnabled,
   revealSystemService: contract.revealSystemService,
 }
@@ -117,6 +118,13 @@ export const createSystemServicesRouter = (runtime: TaskRuntime) =>
     uninstallSystemService: async ({ headers, query }) =>
       submitServiceAction(runtime, {
         action: "unload",
+        target: query,
+        requestId: headers[TASK_REQUEST_ID_HEADER],
+      }),
+
+    trashSystemService: async ({ headers, query }) =>
+      submitServiceAction(runtime, {
+        action: "trash",
         target: query,
         requestId: headers[TASK_REQUEST_ID_HEADER],
       }),

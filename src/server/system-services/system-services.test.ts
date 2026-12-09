@@ -65,7 +65,7 @@ describe("system-services runtime parsers & log tail", () => {
     )
     expect(isValidPlistFileName("../evil.plist")).toBe(false)
     expect(isValidPlistFileName("/etc/passwd.plist")).toBe(false)
-    expect(isValidPlistFileName(".hidden.plist")).toBe(false)
+    expect(isValidPlistFileName(".hidden.plist")).toBe(true)
     expect(isValidPlistFileName("not-a-plist.txt")).toBe(false)
     expect(isValidPlistFileName(".plist")).toBe(false)
   })

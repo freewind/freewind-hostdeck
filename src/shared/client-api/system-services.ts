@@ -87,6 +87,17 @@ export const uninstallSystemService = async (
     })
   )
 
+export const trashSystemService = async (
+  requestId: string,
+  target: ServiceTarget
+): Promise<Execution<ActionResponse>> =>
+  runExecution<ActionResponse>(() =>
+    apiClient.trashSystemService({
+      query: target,
+      headers: taskRequestHeaders(requestId),
+    })
+  )
+
 export const setSystemServiceEnabled = async (
   requestId: string,
   target: ServiceTarget & { disabled: boolean }

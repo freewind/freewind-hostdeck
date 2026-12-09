@@ -86,6 +86,7 @@ export const ApiPath = {
   systemServicesRestart: `${API_BASE}/system-services/restart`,
   systemServicesLoaded: `${API_BASE}/system-services/loaded`,
   systemServicesReveal: `${API_BASE}/system-services/reveal`,
+  systemServicesTrash: `${API_BASE}/system-services/trash`,
   systemServicesLogs: `${API_BASE}/system-services/logs`,
   permissionsMatrix: `${API_BASE}/permissions/matrix`,
   permissionsOpenPanel: `${API_BASE}/permissions/open-panel`,

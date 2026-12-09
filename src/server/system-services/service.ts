@@ -47,7 +47,9 @@ export const isValidPlistFileName = (fileName: string): boolean =>
   fileName.length >= 6 &&
   fileName.length <= 255 &&
   fileName.endsWith(".plist") &&
-  !fileName.startsWith(".") &&
+  fileName !== ".plist" &&
+  fileName !== "." &&
+  fileName !== ".." &&
   !fileName.includes("/") &&
   !fileName.includes("\\") &&
   !fileName.includes("\0") &&
@@ -569,6 +571,14 @@ export const uninstallService = async (
     return `已移除重复 plist（${baseName}）：${message}（同 Label 仍有其他配置，未停止运行中的服务）`
   }
   return `已卸载 ${target.label}（${baseName}）：${message}`
+}
+
+/** 仅将 plist 文件移入系统回收站，不执行 launchctl 卸载或停止。 */
+export const trashService = async (target: ServiceTarget): Promise<string> => {
+  const { filePath } = await resolveWritablePlist(target)
+  const baseName = path.basename(filePath)
+  const message = await moveToTrash(filePath)
+  return `已移入回收站（${baseName}）：${message}`
 }
 
 export const setServiceEnabled = async (

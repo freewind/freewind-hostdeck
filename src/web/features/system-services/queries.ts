@@ -12,6 +12,7 @@ import {
   setSystemServiceEnabled,
   startSystemService,
   stopSystemService,
+  trashSystemService,
   uninstallSystemService,
 } from "@shared/client-api"
 import { useQuery } from "@tanstack/react-query"
@@ -88,6 +89,8 @@ export const callServiceAction = (
       return loadSystemService(requestId, target)
     case "unload":
       return uninstallSystemService(requestId, target)
+    case "trash":
+      return trashSystemService(requestId, target)
     case "disable":
       return setSystemServiceEnabled(requestId, { ...target, disabled: true })
     case "enable":

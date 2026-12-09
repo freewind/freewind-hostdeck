@@ -55,7 +55,9 @@ export const ServicePlistFileNameSchema = z
   .refine(
     (value) =>
       value.endsWith(".plist") &&
-      !value.startsWith(".") &&
+      value !== ".plist" &&
+      value !== "." &&
+      value !== ".." &&
       !value.includes("/") &&
       !value.includes("\\") &&
       !value.includes("\0"),

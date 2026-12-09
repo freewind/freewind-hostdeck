@@ -8,6 +8,7 @@ import {
   setServiceEnabled,
   startService,
   stopService,
+  trashService,
   uninstallService,
 } from "./service"
 
@@ -19,6 +20,7 @@ export type ServiceActionName =
   | "restart"
   | "load"
   | "unload"
+  | "trash"
   | "enable"
   | "disable"
   | "reveal"
@@ -34,6 +36,7 @@ export const ServiceActionPayloadSchema = z.object({
     "restart",
     "load",
     "unload",
+    "trash",
     "enable",
     "disable",
     "reveal",
@@ -69,6 +72,8 @@ const runAction = async (payload: {
       return loadService(target)
     case "unload":
       return uninstallService(target)
+    case "trash":
+      return trashService(target)
     case "enable":
       return setServiceEnabled({ ...target, disabled: false })
     case "disable":

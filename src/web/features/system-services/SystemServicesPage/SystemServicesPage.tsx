@@ -135,6 +135,13 @@ const CONFIRM_COPY: Record<
     confirmLabel: "确认卸载",
     danger: true,
   },
+  trash: {
+    title: "移入回收站",
+    description:
+      "仅将该 plist 文件移入系统回收站，不执行 launchctl 停止或卸载操作。",
+    confirmLabel: "确认移入回收站",
+    danger: true,
+  },
   disable: {
     title: "禁用服务",
     description: "会标记该服务为禁用，下次开机将不再自动启动。",
@@ -257,6 +264,13 @@ const ServiceRowActions = (props: {
               >
                 <Trash2 aria-hidden="true" className="size-3.5" />
                 卸载
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                className="text-destructive focus:text-destructive"
+                onClick={() => onAction("trash", service)}
+              >
+                <Trash2 aria-hidden="true" className="size-3.5" />
+                移入回收站
               </DropdownMenuItem>
             </>
           )}
@@ -829,22 +843,15 @@ export const SystemServicesPage = () => {
           <AlertDialogHeader>
             <AlertDialogTitle>
               {pendingCopy && model.pending
-                ? model.pending.action === "unload" &&
-                  model.pendingIsDuplicateLabel
-                  ? `移除重复 plist「${plistFileName(model.pending.filePath)}」？`
-                  : `${pendingCopy.title}「${shortServiceName(model.pending.label)}」？`
+                ? `${pendingCopy.title}「${shortServiceName(model.pending.label)}」？`
                 : ""}
             </AlertDialogTitle>
             <AlertDialogDescription className="space-y-1.5">
-              <span className="block">
-                {model.pending?.action === "unload" &&
-                model.pendingIsDuplicateLabel
-                  ? `同目录下还有其他共享 Label（${model.pending.label}）的 plist。本次仅将该重复文件移入系统废纸篓，不会停止正在运行的同 Label 服务。`
-                  : (pendingCopy?.description ?? "")}
-              </span>
+              <span className="block">{pendingCopy?.description ?? ""}</span>
               {model.pending ? (
                 <span className="block font-mono text-xs break-all">
-                  {model.pending.action === "unload"
+                  {model.pending.action === "unload" ||
+                  model.pending.action === "trash"
                     ? model.pending.filePath
                     : `${model.pending.label} (${plistFileName(model.pending.filePath)})`}
                 </span>
@@ -859,10 +866,7 @@ export const SystemServicesPage = () => {
               busyLabel="执行中…"
               onClick={() => void confirm.submit(model.confirmPending)}
             >
-              {model.pending?.action === "unload" &&
-              model.pendingIsDuplicateLabel
-                ? "确认移入废纸篓"
-                : (pendingCopy?.confirmLabel ?? "确认")}
+              {pendingCopy?.confirmLabel ?? "确认"}
             </ActionButton>
           </AlertDialogFooter>
         </AlertDialogContent>

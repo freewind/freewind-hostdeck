@@ -98,6 +98,18 @@ export const systemServicesRoutes = {
       ...serviceErrorResponses,
     },
   },
+  trashSystemService: {
+    method: "DELETE",
+    path: toContractPath(ApiPath.systemServicesTrash),
+    query: ServiceTargetQuerySchema,
+    headers: TaskRequestIdHeadersSchema,
+    responses: {
+      200: ActionResponseSchema,
+      202: TaskAcceptedSchema,
+      409: ApiErrorSchema,
+      ...serviceErrorResponses,
+    },
+  },
   setSystemServiceEnabled: {
     method: "PATCH",
     path: toContractPath(ApiPath.systemService),
