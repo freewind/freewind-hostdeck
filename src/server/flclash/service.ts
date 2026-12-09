@@ -46,6 +46,7 @@ import {
   readFlClashGeosite,
 } from "./geo"
 import {
+  detectProxyClientKind,
   readFlClashProviderFile,
   readFlClashProviders,
   readFlClashRouting,
@@ -165,6 +166,7 @@ export const getFlClashStatus = async (): Promise<FlClashStatus> => {
       state,
       state === "available" ? null : (failures[0]?.status.message ?? null)
     ),
+    clientKind: detectProxyClientKind(),
     controllerTarget,
     core: {
       version:

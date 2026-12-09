@@ -57,8 +57,15 @@ export const ExportReuseDialog = (props: {
   onClose: () => void
   ruleSets: readonly FlClashRuleSet[]
   groupNames: readonly string[]
+  flclashEnabled?: boolean
 }) => {
-  const [format, setFormat] = useState<"script" | "yaml">("script")
+  const allowFlClashScript = props.flclashEnabled !== false
+  const [format, setFormat] = useState<"script" | "yaml">(
+    allowFlClashScript ? "script" : "yaml"
+  )
+  const effectiveFormat: "script" | "yaml" = allowFlClashScript
+    ? format
+    : "yaml"
   const [source, setSource] = useState<ExportProviderSource>("file")
   const [customHttpBaseUrl, setCustomHttpBaseUrl] = useState<string | null>(
     null
@@ -116,10 +123,10 @@ export const ExportReuseDialog = (props: {
 
   const output = useMemo(() => {
     const common = { mounts, setsBySlug, source, httpBaseUrl }
-    return format === "script"
+    return effectiveFormat === "script"
       ? renderFlClashOverrideScript(common)
       : renderRuleProviderYamlSnippet(common)
-  }, [format, mounts, setsBySlug, source, httpBaseUrl])
+  }, [effectiveFormat, mounts, setsBySlug, source, httpBaseUrl])
 
   const toggleSlug = (slug: string, checked: boolean) => {
     const base = activeSlugs
@@ -134,7 +141,7 @@ export const ExportReuseDialog = (props: {
     try {
       await navigator.clipboard.writeText(output)
       toast.success(
-        format === "script"
+        effectiveFormat === "script"
           ? "已复制 FlClash 覆写脚本：贴入 FlClash「脚本」页即可挂到任意订阅"
           : "已复制 rule-providers YAML 片段"
       )
@@ -159,37 +166,43 @@ export const ExportReuseDialog = (props: {
     >
       <DialogContent className="w-[min(96vw,960px)] sm:max-w-[960px]">
         <DialogHeader>
-          <DialogTitle>导出与跨订阅复用</DialogTitle>
+          <DialogTitle>
+            {allowFlClashScript
+              ? "导出与跨订阅复用"
+              : "导出 rule-providers YAML"}
+          </DialogTitle>
           <DialogDescription>
-            勾选要挂载的规则集并指定出口组：生成 FlClash / Mihomo
-            覆写脚本可挂到任意机场订阅，生成 YAML 片段可贴入自定义配置、手机
-            FlClash 或路由器 Mihomo。
+            {allowFlClashScript
+              ? "勾选要挂载的规则集并指定出口组：生成 FlClash 覆写脚本可挂到任意机场订阅，生成 YAML 片段可贴入自定义配置、手机 FlClash 或路由器 Mihomo。"
+              : "勾选要挂载的规则集并指定出口组：生成标准 Mihomo rule-providers 与 RULE-SET YAML 片段，可直接贴入路由器或本机 config.yaml。"}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-3">
-            <div className="space-y-1">
-              <span className="block text-xs text-muted-foreground">
-                复用方式
-              </span>
-              <ToggleGroup
-                variant="outline"
-                size="sm"
-                value={[format]}
-                onValueChange={(values) => {
-                  const next = values[0] as "script" | "yaml" | undefined
-                  if (next) setFormat(next)
-                }}
-              >
-                <ToggleGroupItem value="script">
-                  覆写脚本（合并进任意订阅）
-                </ToggleGroupItem>
-                <ToggleGroupItem value="yaml">
-                  rule-providers YAML 片段
-                </ToggleGroupItem>
-              </ToggleGroup>
-            </div>
+            {allowFlClashScript ? (
+              <div className="space-y-1">
+                <span className="block text-xs text-muted-foreground">
+                  复用方式
+                </span>
+                <ToggleGroup
+                  variant="outline"
+                  size="sm"
+                  value={[effectiveFormat]}
+                  onValueChange={(values) => {
+                    const next = values[0] as "script" | "yaml" | undefined
+                    if (next) setFormat(next)
+                  }}
+                >
+                  <ToggleGroupItem value="script">
+                    FlClash 覆写脚本（合并进任意订阅）
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="yaml">
+                    rule-providers YAML 片段
+                  </ToggleGroupItem>
+                </ToggleGroup>
+              </div>
+            ) : null}
 
             <div className="space-y-1">
               <span className="block text-xs text-muted-foreground">
@@ -312,9 +325,9 @@ export const ExportReuseDialog = (props: {
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs text-muted-foreground">
-                {format === "script"
+                {effectiveFormat === "script"
                   ? "复制到 FlClash →「脚本」新建并启用，即可对任意订阅注入上述规则集"
-                  : "复制到自定义配置或手机/路由器配置的对应位置"}
+                  : "复制到 Mihomo config.yaml 或手机/路由器配置的对应位置"}
               </span>
               <Button
                 size="sm"
@@ -340,7 +353,10 @@ export const ImportRulesDialog = (props: {
   routing: FlClashRoutingResponse | undefined
   hasLegacyMergeConfig: boolean
   legacyCustomRuleCount: number
+  flclashEnabled?: boolean
 }) => {
+  const showLegacyTab =
+    props.flclashEnabled !== false || props.hasLegacyMergeConfig
   const importMutation = useImportFlClashRuleSet()
   const targets = useMemo(
     () =>
@@ -413,33 +429,36 @@ export const ImportRulesDialog = (props: {
         <DialogHeader>
           <DialogTitle>一键导入到可复用规则集</DialogTitle>
           <DialogDescription>
-            把写死在当前 FlClash 配置（如 test）或旧版 Clash Verge
-            里的规则抽离出来，变成独立可复用的规则集。
+            {showLegacyTab
+              ? "把写死在当前 config.yaml（如 test）或旧版 Clash Verge 里的规则抽离出来，变成独立可复用的规则集。"
+              : "把写死在当前 Mihomo config.yaml 里的规则抽离出来，变成独立可复用的规则集。"}
           </DialogDescription>
         </DialogHeader>
 
         <Tabs
-          value={source}
+          value={showLegacyTab ? source : "runtimeConfig"}
           onValueChange={(next) =>
             setSource(next as "runtimeConfig" | "legacyMerge")
           }
         >
-          <TabsList className="w-full">
-            <TabsTrigger value="runtimeConfig">
-              从当前 config.yaml 抽离
-            </TabsTrigger>
-            <TabsTrigger value="legacyMerge">
-              从历史 Clash Verge 规则迁移
-              {props.legacyCustomRuleCount > 0
-                ? `（${props.legacyCustomRuleCount}）`
-                : ""}
-            </TabsTrigger>
-          </TabsList>
+          {showLegacyTab ? (
+            <TabsList className="w-full">
+              <TabsTrigger value="runtimeConfig">
+                从当前 config.yaml 抽离
+              </TabsTrigger>
+              <TabsTrigger value="legacyMerge">
+                从历史 Clash Verge 规则迁移
+                {props.legacyCustomRuleCount > 0
+                  ? `（${props.legacyCustomRuleCount}）`
+                  : ""}
+              </TabsTrigger>
+            </TabsList>
+          ) : null}
 
           <TabsContent value="runtimeConfig" className="space-y-3 pt-3">
             {targets.length === 0 ? (
               <p className="text-xs text-muted-foreground">
-                未在当前 FlClash config.yaml 中读取到可抽离的规则。
+                未在当前 config.yaml 中读取到可抽离的规则。
               </p>
             ) : (
               <>

@@ -85,7 +85,7 @@ describe("AppSidebar", () => {
     expect(screen.getByText("文件管理")).toBeTruthy()
     expect(screen.getByText("网络与服务")).toBeTruthy()
     fireEvent.click(screen.getByText("网络与服务"))
-    expect(screen.getByText("FlClash / Mihomo")).toBeTruthy()
+    expect(screen.getByText("Mihomo/FLClash")).toBeTruthy()
     expect(screen.getByText("系统与运维")).toBeTruthy()
     fireEvent.click(screen.getByText("系统与运维"))
     expect(screen.getByText("主机设置")).toBeTruthy()

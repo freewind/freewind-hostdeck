@@ -1,4 +1,5 @@
 import type {
+  FlClashClientKind,
   FlClashRuleEntry,
   FlClashRuleSet,
   FlClashRuleType,
@@ -677,7 +678,8 @@ const CreateRuleSetDialog = (props: {
   )
 }
 
-export const RuleSetsPanel = () => {
+export const RuleSetsPanel = (props: { clientKind?: FlClashClientKind }) => {
+  const flclashEnabled = props.clientKind !== "mihomo"
   const query = useFlClashRuleSetsQuery()
   const routingQuery = useFlClashRoutingQuery()
   const geositeQuery = useFlClashGeositeQuery()
@@ -715,9 +717,9 @@ export const RuleSetsPanel = () => {
         <div>
           <h2 className="text-sm font-medium">可复用规则集（Rule Sets）</h2>
           <p className="text-xs text-muted-foreground">
-            维护与出口组解耦的通用规则集；导出 FlClash / Mihomo
-            覆写脚本可挂到任意机场订阅，导出 rule-providers YAML
-            可在自定义配置、手机与路由器复用
+            {flclashEnabled
+              ? "维护与出口组解耦的通用规则集；导出 FlClash 覆写脚本可挂到任意机场订阅，导出 rule-providers YAML 可在自定义配置、手机与路由器复用"
+              : "维护与出口组解耦的通用规则集；导出 rule-providers YAML 可直接挂载到 Mihomo config.yaml 或其他设备（纯 Mihomo 环境已隐藏 FlClash 脚本导出）"}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -736,7 +738,7 @@ export const RuleSetsPanel = () => {
             onClick={() => setExportOpen(true)}
           >
             <Download aria-hidden="true" />
-            导出脚本 / YAML
+            {flclashEnabled ? "导出脚本 / YAML" : "导出 YAML"}
           </Button>
           <Button size="sm" onClick={() => setCreateOpen(true)}>
             <Plus aria-hidden="true" />
@@ -838,6 +840,7 @@ export const RuleSetsPanel = () => {
         onClose={() => setExportOpen(false)}
         ruleSets={ruleSets}
         groupNames={groupNames}
+        flclashEnabled={flclashEnabled}
       />
 
       <ImportRulesDialog
@@ -849,6 +852,7 @@ export const RuleSetsPanel = () => {
         routing={routingQuery.data}
         hasLegacyMergeConfig={query.data?.hasLegacyMergeConfig ?? false}
         legacyCustomRuleCount={query.data?.legacyCustomRuleCount ?? 0}
+        flclashEnabled={flclashEnabled}
       />
     </section>
   )

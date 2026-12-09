@@ -1,4 +1,4 @@
-import type { FlClashProvider } from "@shared/api-contract"
+import type { FlClashClientKind, FlClashProvider } from "@shared/api-contract"
 import { describeError, formatTimestamp } from "@shared/format"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
@@ -122,9 +122,11 @@ const ProfileFileDialog = (props: {
   )
 }
 
-export const ProvidersPanel = () => {
+export const ProvidersPanel = (props: { clientKind?: FlClashClientKind }) => {
   const query = useFlClashProvidersQuery()
   const data = query.data
+  const effectiveKind = data?.clientKind ?? props.clientKind
+  const isMihomo = effectiveKind === "mihomo"
   const [fileProvider, setFileProvider] = useState<FlClashProvider | null>(null)
 
   const copyUrl = async (url: string, name: string) => {
@@ -141,8 +143,9 @@ export const ProvidersPanel = () => {
       <div>
         <h2 className="text-sm font-medium">订阅源（proxy-providers）</h2>
         <p className="text-xs text-muted-foreground">
-          只读解析运行时 config.yaml（以及 FlClash 的 database.sqlite 与
-          profiles/*.yaml），不写入私有配置文件
+          {isMihomo
+            ? "只读解析 Mihomo config.yaml 中的 proxy-providers 与内联节点（纯 Mihomo 环境已禁用 FlClash 数据库与 profiles 目录读取）"
+            : "只读解析 FlClash 的运行时 config.yaml、database.sqlite 与 profiles/*.yaml，不写入私有配置文件"}
         </p>
       </div>
 
@@ -164,8 +167,9 @@ export const ProvidersPanel = () => {
           </p>
           {data.providers.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              未发现订阅源：请在 FlClash 或 config.yaml 的 proxy-providers
-              中添加订阅
+              {isMihomo
+                ? "未发现订阅源：请在 Mihomo config.yaml 的 proxy-providers 或 proxies 中添加配置"
+                : "未发现订阅源：请在 FlClash 或 config.yaml 的 proxy-providers 中添加订阅"}
             </p>
           ) : (
             <ul className="space-y-3">

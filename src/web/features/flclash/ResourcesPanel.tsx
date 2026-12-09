@@ -1,3 +1,4 @@
+import type { FlClashClientKind } from "@shared/api-contract"
 import { describeError, formatTimestamp } from "@shared/format"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Button } from "@web/components/ui/button"
@@ -84,7 +85,7 @@ const RuntimeConfigView = () => {
   )
 }
 
-export const ResourcesPanel = () => {
+export const ResourcesPanel = (props: { clientKind?: FlClashClientKind }) => {
   const [subTab, setSubTab] = useState<
     "geo" | "runtimeConfig" | "referenceConfig"
   >("geo")
@@ -105,7 +106,7 @@ export const ResourcesPanel = () => {
       </TabsList>
 
       <TabsContent value="geo" className="pt-3">
-        <GeoDatabasesPanel />
+        <GeoDatabasesPanel clientKind={props.clientKind} />
       </TabsContent>
 
       <TabsContent value="runtimeConfig">

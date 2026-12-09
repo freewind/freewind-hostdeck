@@ -52,7 +52,7 @@ export const StatusCards = ({ status }: StatusCardsProps) => {
 
   return (
     <section
-      aria-label="FlClash / Mihomo 状态"
+      aria-label="Mihomo/FLClash 状态"
       className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
     >
       <Card className="min-w-0 gap-1 py-3">
@@ -65,7 +65,9 @@ export const StatusCards = ({ status }: StatusCardsProps) => {
         <CardContent className="px-4 text-xs text-muted-foreground">
           {status?.controllerTarget
             ? `控制接口 ${status.controllerTarget}${status.config.mixedPort ? ` · 混合端口 ${status.config.mixedPort}${lanState}` : ""}`
-            : "FlClash / Mihomo 内核"}
+            : status?.clientKind === "mihomo"
+              ? "Mihomo 独立核心"
+              : "FlClash 内嵌 Mihomo 核心"}
         </CardContent>
       </Card>
 

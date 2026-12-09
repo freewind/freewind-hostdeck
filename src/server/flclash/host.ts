@@ -1,9 +1,11 @@
+import { existsSync } from "node:fs"
 import { lstat, readdir, readFile } from "node:fs/promises"
 import path from "node:path"
 import { DatabaseSync } from "node:sqlite"
 import { PublicOperationError } from "@server/common/public-error"
 import { resolveEffectiveFlClashSettings } from "@server/server-config/service"
 import type {
+  FlClashClientKind,
   FlClashEffectiveGroup,
   FlClashProvider,
   FlClashProviderFile,
@@ -286,10 +288,32 @@ const resolveImplicitProviderFile = async (
   return null
 }
 
+/**
+ * 探测代理宿主类型：存在 database.sqlite / profiles 目录或明确属于 FlClash 路径时
+ * 判定为 "flclash"，否则按纯独立 "mihomo" 内核处理（禁用 FlClash 专有读取）。
+ */
+export const detectProxyClientKind = (
+  dataDir = resolveEffectiveFlClashSettings().dataDir
+): FlClashClientKind => {
+  const resolved = path.resolve(dataDir)
+  const lower = resolved.toLowerCase()
+  const base = path.basename(lower)
+  if (
+    existsSync(path.join(resolved, "database.sqlite")) ||
+    existsSync(path.join(resolved, "profiles")) ||
+    lower.includes("com.follow.clash") ||
+    base === "flclash"
+  ) {
+    return "flclash"
+  }
+  return "mihomo"
+}
+
 const collectProviderSources = async (
   dataDir: string,
   doc: Record<string, unknown>,
-  dbProfiles: Map<string, HostDbProfile>
+  dbProfiles: Map<string, HostDbProfile>,
+  clientKind: FlClashClientKind
 ): Promise<ProviderSourceInfo[]> => {
   const profilesDir = path.join(dataDir, "profiles")
   const groups = Array.isArray(doc["proxy-groups"]) ? doc["proxy-groups"] : []
@@ -347,25 +371,27 @@ const collectProviderSources = async (
     }
   }
 
-  // 补充扫描 profiles 目录中未挂载在当前 config.yaml 里的其他订阅文件
-  try {
-    const files = await readdir(profilesDir)
-    for (const file of files) {
-      if (!file.endsWith(".yaml")) continue
-      const id = file.slice(0, -".yaml".length)
-      if (id === "" || byId.has(id)) continue
-      const dbMeta = dbProfiles.get(id)
-      byId.set(id, {
-        id,
-        name: dbMeta?.label ?? id,
-        filePath: path.join(profilesDir, file),
-        url: null,
-        inRuntimeConfig: false,
-        usedByGroups: [],
-      })
+  // 仅 FlClash 宿主才补充扫描桌面端 profiles 目录中未挂载的其他订阅文件
+  if (clientKind === "flclash") {
+    try {
+      const files = await readdir(profilesDir)
+      for (const file of files) {
+        if (!file.endsWith(".yaml")) continue
+        const id = file.slice(0, -".yaml".length)
+        if (id === "" || byId.has(id)) continue
+        const dbMeta = dbProfiles.get(id)
+        byId.set(id, {
+          id,
+          name: dbMeta?.label ?? id,
+          filePath: path.join(profilesDir, file),
+          url: null,
+          inRuntimeConfig: false,
+          usedByGroups: [],
+        })
+      }
+    } catch {
+      // profiles 目录不存在时不报错
     }
-  } catch {
-    // profiles 目录不存在时不报错
   }
 
   return [...byId.values()].sort((left, right) => {
@@ -379,9 +405,16 @@ const collectProviderSources = async (
 export const readFlClashProviders = async (
   dataDir = resolveEffectiveFlClashSettings().dataDir
 ): Promise<FlClashProvidersResponse> => {
+  const clientKind = detectProxyClientKind(dataDir)
   const { doc, modified } = await readRuntimeConfigDoc(dataDir)
-  const dbProfiles = readHostDbProfiles(dataDir)
-  const sources = await collectProviderSources(dataDir, doc, dbProfiles)
+  const dbProfiles =
+    clientKind === "flclash" ? readHostDbProfiles(dataDir) : new Map()
+  const sources = await collectProviderSources(
+    dataDir,
+    doc,
+    dbProfiles,
+    clientKind
+  )
 
   const providers: FlClashProvider[] = await Promise.all(
     sources.map(async (source) => {
@@ -439,6 +472,7 @@ export const readFlClashProviders = async (
 
   return {
     dataDir,
+    clientKind,
     sampledAt: Math.floor(Date.now() / 1000),
     providers,
   }
@@ -472,8 +506,15 @@ export const readFlClashProviderFile = async (
       content: truncated ? sanitized.slice(0, MAX_FILE_CHARS) : sanitized,
     }
   }
-  const dbProfiles = readHostDbProfiles(dataDir)
-  const sources = await collectProviderSources(dataDir, doc, dbProfiles)
+  const clientKind = detectProxyClientKind(dataDir)
+  const dbProfiles =
+    clientKind === "flclash" ? readHostDbProfiles(dataDir) : new Map()
+  const sources = await collectProviderSources(
+    dataDir,
+    doc,
+    dbProfiles,
+    clientKind
+  )
   const source = sources.find((item) => item.id === id)
   if (!source) {
     throw new PublicOperationError(
@@ -514,8 +555,15 @@ export const readFlClashRouting = async (
   dataDir = resolveEffectiveFlClashSettings().dataDir
 ): Promise<FlClashRoutingResponse> => {
   const { filePath, doc } = await readRuntimeConfigDoc(dataDir)
-  const dbProfiles = readHostDbProfiles(dataDir)
-  const sources = await collectProviderSources(dataDir, doc, dbProfiles)
+  const clientKind = detectProxyClientKind(dataDir)
+  const dbProfiles =
+    clientKind === "flclash" ? readHostDbProfiles(dataDir) : new Map()
+  const sources = await collectProviderSources(
+    dataDir,
+    doc,
+    dbProfiles,
+    clientKind
+  )
 
   // 加载各 provider 节点名用于实时计算 proxy-groups 的 use + filter 命中结果
   const providerNodeNames = new Map<string, string[]>()

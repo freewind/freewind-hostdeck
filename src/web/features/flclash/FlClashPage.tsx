@@ -1,5 +1,9 @@
-import type { FlClashAvailability } from "@shared/api-contract"
+import type {
+  FlClashAvailability,
+  FlClashClientKind,
+} from "@shared/api-contract"
 import { PageHeader } from "@web/components/PageHeader"
+import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
   Tabs,
@@ -22,14 +26,19 @@ import { FLCLASH_TABS, type FlClashTab, useFlClashTab } from "./useFlClashTab"
 
 const sectionNotice = (
   label: string,
-  availability: FlClashAvailability | undefined
+  availability: FlClashAvailability | undefined,
+  clientKind: FlClashClientKind | undefined
 ): string | null => {
   if (!availability || availability.state === "available") return null
   if (availability.message) return `${label}：${availability.message}`
+  const isMihomo = clientKind === "mihomo"
   const fallback: Record<string, string> = {
-    controller_disabled:
-      "外部控制器未开启；请在 FlClash 设置或 config.yaml 中开启 external-controller",
-    not_configured: "未发现本机 FlClash / Mihomo 控制接口",
+    controller_disabled: isMihomo
+      ? "外部控制器未开启；请在 Mihomo config.yaml 中开启 external-controller"
+      : "外部控制器未开启；请在 FlClash 设置或 config.yaml 中开启 external-controller",
+    not_configured: isMihomo
+      ? "未发现本机 Mihomo 控制接口"
+      : "未发现本机 FlClash / Mihomo 控制接口",
     unauthorized: "控制接口认证失败；请检查 secret 配置",
     unavailable: "控制接口不可用；当前数据可能过期",
   }
@@ -39,20 +48,28 @@ const sectionNotice = (
 export const FlClashPage = () => {
   const model = useFlClash()
   const { tab, selectTab } = useFlClashTab()
+  const clientKind = model.status?.clientKind ?? model.providers?.clientKind
   const controllerAvailable = model.status?.availability.state === "available"
 
   const notices = [
-    sectionNotice("状态", model.status?.availability),
+    sectionNotice("状态", model.status?.availability, clientKind),
     model.statusQueryIsError ? "状态：读取失败" : null,
-    sectionNotice("代理组", model.proxies?.availability),
-    sectionNotice("连接", model.connections?.availability),
+    sectionNotice("代理组", model.proxies?.availability, clientKind),
+    sectionNotice("连接", model.connections?.availability, clientKind),
   ].filter((notice): notice is string => notice !== null)
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <header className="flex flex-col gap-2 border-b px-4 py-3">
         <div className="flex flex-wrap items-center gap-2">
-          <PageHeader title="FlClash / Mihomo" loading={model.isLoading} />
+          <PageHeader title="Mihomo/FLClash" loading={model.isLoading} />
+          {clientKind ? (
+            <Badge variant="secondary" className="text-xs">
+              {clientKind === "mihomo"
+                ? "纯 Mihomo 核心（已隐藏 FlClash 专有功能）"
+                : "FlClash 托管（内嵌 Mihomo）"}
+            </Badge>
+          ) : null}
           {notices.length > 0 ? (
             <span
               role="status"
@@ -118,10 +135,14 @@ export const FlClashPage = () => {
             </Tabs>
           </div>
         ) : null}
-        {tab === "providers" ? <ProvidersPanel /> : null}
-        {tab === "ruleSets" ? <RuleSetsPanel /> : null}
+        {tab === "providers" ? (
+          <ProvidersPanel clientKind={clientKind} />
+        ) : null}
+        {tab === "ruleSets" ? <RuleSetsPanel clientKind={clientKind} /> : null}
         {tab === "routing" ? <EffectiveRoutingPanel /> : null}
-        {tab === "resources" ? <ResourcesPanel /> : null}
+        {tab === "resources" ? (
+          <ResourcesPanel clientKind={clientKind} />
+        ) : null}
       </div>
     </div>
   )

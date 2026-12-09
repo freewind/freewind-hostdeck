@@ -187,7 +187,7 @@ export const ServerConfigCard = ({ hostLabel }: ServerConfigCardProps) => {
               <div className="space-y-3 rounded-lg border p-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-medium">
-                    FlClash / Mihomo 代理配置
+                    Mihomo/FLClash 代理配置
                   </span>
                   <Select
                     value={toTriState(current.flclash.enabled)}

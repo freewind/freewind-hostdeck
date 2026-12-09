@@ -66,6 +66,7 @@ export type TrafficGroupsResponse = z.infer<typeof TrafficGroupsResponseSchema>
 import type {
   FlClashAvailabilitySchema,
   FlClashAvailabilityStateSchema,
+  FlClashClientKindSchema,
   FlClashConnectionSchema,
   FlClashConnectionsResponseSchema,
   FlClashEffectiveGroupSchema,
@@ -101,6 +102,7 @@ export type FlClashAvailabilityState = z.infer<
   typeof FlClashAvailabilityStateSchema
 >
 export type FlClashAvailability = z.infer<typeof FlClashAvailabilitySchema>
+export type FlClashClientKind = z.infer<typeof FlClashClientKindSchema>
 export type FlClashMode = z.infer<typeof FlClashModeSchema>
 export type FlClashStatus = z.infer<typeof FlClashStatusSchema>
 export type FlClashProxy = z.infer<typeof FlClashProxySchema>

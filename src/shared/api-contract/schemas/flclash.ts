@@ -15,9 +15,13 @@ export const FlClashAvailabilitySchema = z.object({
 
 export const FlClashModeSchema = z.enum(["rule", "global", "direct"])
 
+export const FlClashClientKindSchema = z.enum(["flclash", "mihomo"])
+
 export const FlClashStatusSchema = z.object({
   sampledAt: z.number().int(),
   availability: FlClashAvailabilitySchema,
+  /** 运行宿主类型：flclash 为桌面客户端托管，mihomo 为独立内核。 */
+  clientKind: FlClashClientKindSchema,
   /** 控制接口发现来源说明（脱敏，绝不含 secret）。 */
   controllerTarget: z.string().nullable(),
   core: z.object({
@@ -154,6 +158,7 @@ export const FlClashProviderSchema = z.object({
 
 export const FlClashProvidersResponseSchema = z.object({
   dataDir: z.string(),
+  clientKind: FlClashClientKindSchema,
   sampledAt: z.number().int(),
   providers: z.array(FlClashProviderSchema).max(200),
 })

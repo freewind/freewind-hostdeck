@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest"
 import { extractRuntimeConfigController, parseLoopbackTcp } from "./discovery"
 import {
   compileMihomoFilter,
+  detectProxyClientKind,
   readFlClashProviderFile,
   readFlClashProviders,
   readFlClashRouting,
@@ -128,6 +129,7 @@ describe("FlClash host readonly reader", () => {
     expect(sanitizeRuntimeConfigYaml('secret: "abc"')).toContain("已脱敏")
 
     const providers = await readFlClashProviders(dir)
+    expect(providers.clientKind).toBe("flclash")
     expect(providers.providers).toHaveLength(1)
     expect(providers.providers[0]?.name).toBe("Capybara")
     expect(providers.providers[0]?.url).toBe("https://sub.example.com/a")
@@ -197,6 +199,8 @@ describe("FlClash host readonly reader", () => {
     )
 
     const result = await readFlClashProviders(dir)
+    expect(detectProxyClientKind(dir)).toBe("mihomo")
+    expect(result.clientKind).toBe("mihomo")
     const capybara = result.providers.find((item) => item.name === "Capybara")
     expect(capybara?.url).toBe("https://sub.example.com/capybara")
     expect(capybara?.nodeCount).toBe(1)

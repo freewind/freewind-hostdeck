@@ -42,7 +42,7 @@ export const FEATURE_LABELS: Record<FeatureKey, string> = {
   "mcp-servers": "MCP Servers",
   frp: "FRP 内网穿透",
   caddy: "Caddy 网关",
-  flclash: "FlClash / Mihomo",
+  flclash: "Mihomo/FLClash",
   "system-services": "系统服务",
   docker: "Docker",
   database: "数据库",

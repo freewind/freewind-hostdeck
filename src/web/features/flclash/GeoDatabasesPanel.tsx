@@ -1,3 +1,4 @@
+import type { FlClashClientKind } from "@shared/api-contract"
 import { describeError, formatTimestamp } from "@shared/format"
 import {
   TABLE_PAGE_SIZE,
@@ -41,7 +42,7 @@ const DOMAIN_TYPE_LABEL: Record<string, string> = {
   regex: "正则",
 }
 
-const GeoSiteView = () => {
+const GeoSiteView = (props: { clientKind?: FlClashClientKind }) => {
   const query = useFlClashGeositeQuery()
   const data = query.data
   const [keyword, setKeyword] = useState("")
@@ -71,8 +72,10 @@ const GeoSiteView = () => {
         <p>
           GeoSite.dat 是域名分类库（如
           cn、ads、openai、google）。在可复用规则集里写 GEOSITE
-          规则时，会自动对照这里的分类名校验。数据由 FlClash / Mihomo
-          在运行目录中维护。
+          规则时，会自动对照这里的分类名校验。
+          {props.clientKind === "mihomo"
+            ? "数据由 Mihomo 在运行目录中维护。"
+            : "数据由 FlClash / Mihomo 在运行目录中维护。"}
         </p>
       </GeoIntro>
       {query.isError ? (
@@ -462,7 +465,9 @@ const MmdbView = (props: {
   )
 }
 
-export const GeoDatabasesPanel = () => {
+export const GeoDatabasesPanel = (props: {
+  clientKind?: FlClashClientKind
+}) => {
   const [file, setFile] = useState<"geosite" | "geoip" | "geoipDb" | "asn">(
     "geosite"
   )
@@ -483,7 +488,7 @@ export const GeoDatabasesPanel = () => {
         <TabsTrigger value="asn">ASN.mmdb</TabsTrigger>
       </TabsList>
       <TabsContent value="geosite">
-        <GeoSiteView />
+        <GeoSiteView clientKind={props.clientKind} />
       </TabsContent>
       <TabsContent value="geoip">
         <GeoIpDatView />
