@@ -4,10 +4,11 @@ export const ApiPath = {
   authStatus: `${API_BASE}/auth/status`,
   authLogin: `${API_BASE}/auth/login`,
   health: `${API_BASE}/health`,
-  /** 多主机管理：本机 mDNS 状态、局域网发现、远程主机配置与同源代理入口。 */
+  /** 多主机管理：本机局域网地址、/24 局域网扫描、远程主机配置与同源代理入口。 */
   hosts: `${API_BASE}/hosts`,
   hostsLocal: `${API_BASE}/hosts/local`,
   hostsDiscover: `${API_BASE}/hosts/discover`,
+  hostsBeacon: `${API_BASE}/hosts/beacon`,
   hostsTest: `${API_BASE}/hosts/test`,
   hostsSelf: `${API_BASE}/hosts/self`,
   host: `${API_BASE}/hosts/:hostId`,

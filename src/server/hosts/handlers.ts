@@ -4,18 +4,16 @@ import {
 } from "@server/common/public-error"
 import { contract } from "@shared/api-contract"
 import {
+  HOST_BEACON_APP,
   HOST_LIMITS,
-  isConnectableLanIpv4,
-  normalizeIpAddress,
   validateHostAddress,
 } from "@shared/hosts"
 import { initServer } from "@ts-rest/express"
 import {
   buildLocalHostInfo,
-  collectNetworkInterfaceCandidates,
-  getMdnsManager,
-  type MdnsPortController,
-} from "./mdns"
+  getLanScanner,
+  type LanScanController,
+} from "./lan-scan"
 import { type HostProbeFn, probeRemoteHost } from "./probe"
 import { type HostStore, toRemoteHostSummary } from "./store"
 
@@ -25,6 +23,7 @@ export const hostsContract = {
   listHosts: contract.listHosts,
   updateLocalHost: contract.updateLocalHost,
   discoverHosts: contract.discoverHosts,
+  getHostBeacon: contract.getHostBeacon,
   getHostSelf: contract.getHostSelf,
   createHost: contract.createHost,
   updateHost: contract.updateHost,
@@ -34,22 +33,26 @@ export const hostsContract = {
 
 export const createHostsRouter = (options: {
   store: HostStore
-  mdns?: MdnsPortController
+  lanScanner?: LanScanController
   probe?: HostProbeFn
 }) => {
   const { store } = options
-  const mdns = options.mdns ?? getMdnsManager()
+  const lanScanner = options.lanScanner ?? getLanScanner()
   const probe = options.probe ?? probeRemoteHost
 
   return s.router(hostsContract, {
     listHosts: async () => {
       try {
+        const local = await buildLocalHostInfo(store, lanScanner.getPort())
+        const overview = lanScanner.getOverviewDiscovery(store)
         return {
           status: 200 as const,
           body: {
-            local: buildLocalHostInfo(store, mdns.getPort()),
+            local,
             hosts: store.listRemoteHosts().map(toRemoteHostSummary),
-            discovered: mdns.listDiscovered(store),
+            discovered: overview.discovered,
+            scannedSubnets: overview.scannedSubnets,
+            lastScannedAt: overview.lastScannedAt,
           },
         }
       } catch (error) {
@@ -59,42 +62,12 @@ export const createHostsRouter = (options: {
 
     updateLocalHost: async ({ body }) => {
       try {
-        let preferredIp = body.mdnsPreferredIp
-        if (preferredIp !== undefined && preferredIp !== null) {
-          const normalized = normalizeIpAddress(preferredIp)
-          if (!normalized) {
-            preferredIp = null
-          } else {
-            if (!isConnectableLanIpv4(normalized)) {
-              throw new PublicOperationError(
-                400,
-                "指定的广播 IP 不是可连接的局域网 IPv4 地址"
-              )
-            }
-            const available = collectNetworkInterfaceCandidates().some(
-              (item) =>
-                !item.internal &&
-                item.family === "IPv4" &&
-                normalizeIpAddress(item.address) === normalized
-            )
-            if (!available) {
-              throw new PublicOperationError(
-                400,
-                `本机当前不存在网卡地址 ${normalized}`
-              )
-            }
-            preferredIp = normalized
-          }
-        }
         store.updateLocalSettings({
           displayName: body.displayName,
-          mdnsEnabled: body.mdnsEnabled,
-          mdnsPreferredIp: preferredIp,
         })
-        mdns.syncPublish(store)
         return {
           status: 200 as const,
-          body: buildLocalHostInfo(store, mdns.getPort()),
+          body: await buildLocalHostInfo(store, lanScanner.getPort()),
         }
       } catch (error) {
         return publicSystemError(error)
@@ -103,10 +76,28 @@ export const createHostsRouter = (options: {
 
     discoverHosts: async () => {
       try {
-        const discovered = await mdns.refreshDiscovery(store)
+        const result = await lanScanner.scanLan(store)
         return {
           status: 200 as const,
-          body: { discovered },
+          body: result,
+        }
+      } catch (error) {
+        return publicSystemError(error)
+      }
+    },
+
+    getHostBeacon: async () => {
+      try {
+        const local = store.getLocalSettings()
+        return {
+          status: 200 as const,
+          body: {
+            app: HOST_BEACON_APP,
+            instanceId: local.instanceId,
+            displayName: local.displayName,
+            platform: process.platform,
+            runtimeToken: lanScanner.getRuntimeToken(),
+          },
         }
       } catch (error) {
         return publicSystemError(error)
@@ -115,7 +106,7 @@ export const createHostsRouter = (options: {
 
     getHostSelf: async () => {
       try {
-        const local = buildLocalHostInfo(store, mdns.getPort())
+        const local = await buildLocalHostInfo(store, lanScanner.getPort())
         return {
           status: 200 as const,
           body: {
@@ -123,7 +114,7 @@ export const createHostsRouter = (options: {
             displayName: local.displayName,
             platform: process.platform,
             port: local.port,
-            registeredIp: local.registeredIp,
+            lanIp: local.primaryIp,
           },
         }
       } catch (error) {
@@ -159,7 +150,7 @@ export const createHostsRouter = (options: {
           port: body.port,
           password: body.password ?? "",
           source: body.source ?? "manual",
-          mdnsId: body.mdnsId ?? null,
+          instanceId: body.instanceId ?? null,
           enabled: body.enabled ?? true,
         })
         return {

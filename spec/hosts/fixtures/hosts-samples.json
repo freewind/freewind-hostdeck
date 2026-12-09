@@ -29,6 +29,13 @@
       "internal": false
     },
     {
+      "interfaceName": "tailscale0",
+      "address": "100.64.0.1",
+      "netmask": "255.192.0.0",
+      "family": "IPv4",
+      "internal": false
+    },
+    {
       "interfaceName": "en1",
       "address": "192.168.1.59",
       "netmask": "255.255.255.0",
@@ -41,23 +48,6 @@
       "netmask": "255.255.255.0",
       "family": "IPv4",
       "internal": false
-    }
-  ],
-  "mdnsDiscoveryRecords": [
-    {
-      "txtIp": "192.168.1.88",
-      "addresses": ["198.18.0.1", "192.168.1.88", "fe80::2"],
-      "refererAddress": "::ffff:192.168.1.88"
-    },
-    {
-      "txtIp": null,
-      "addresses": ["127.0.0.1", "198.18.0.1", "192.168.50.12"],
-      "refererAddress": "192.168.50.12"
-    },
-    {
-      "txtIp": "127.0.0.1",
-      "addresses": ["169.254.10.5"],
-      "refererAddress": "::ffff:10.0.1.33"
     }
   ]
 }

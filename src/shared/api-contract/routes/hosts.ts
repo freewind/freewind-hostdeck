@@ -3,6 +3,7 @@ import { c } from "../init"
 import { ActionResponseSchema, ApiErrorSchema } from "../schemas/common"
 import {
   CreateHostBodySchema,
+  HostBeaconResponseSchema,
   HostIdentityResponseSchema,
   HostIdPathParamsSchema,
   HostsDiscoverResponseSchema,
@@ -46,6 +47,14 @@ export const hostsRoutes = {
     body: c.noBody(),
     responses: {
       200: HostsDiscoverResponseSchema,
+      500: ApiErrorSchema,
+    },
+  },
+  getHostBeacon: {
+    method: "GET",
+    path: toContractPath(ApiPath.hostsBeacon),
+    responses: {
+      200: HostBeaconResponseSchema,
       500: ApiErrorSchema,
     },
   },

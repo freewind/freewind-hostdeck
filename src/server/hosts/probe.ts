@@ -48,7 +48,7 @@ export const probeRemoteHost: HostProbeFn = async ({
         instanceId: null,
         displayName: null,
         platform: null,
-        registeredIp: null,
+        lanIp: null,
         message: body?.message
           ? `主机可达，但鉴权未通过：${body.message}`
           : `主机可达，但鉴权失败（HTTP ${response.status}）`,
@@ -65,7 +65,7 @@ export const probeRemoteHost: HostProbeFn = async ({
           instanceId: parsed.data.instanceId,
           displayName: parsed.data.displayName,
           platform: parsed.data.platform,
-          registeredIp: parsed.data.registeredIp,
+          lanIp: parsed.data.lanIp,
           message: `连接成功（${latencyMs} ms）`,
         }
       }
@@ -86,7 +86,7 @@ export const probeRemoteHost: HostProbeFn = async ({
           instanceId: null,
           displayName: null,
           platform: null,
-          registeredIp: null,
+          lanIp: null,
           message: `连接成功（${Date.now() - startedAt} ms）`,
         }
       }
@@ -98,7 +98,7 @@ export const probeRemoteHost: HostProbeFn = async ({
       instanceId: null,
       displayName: null,
       platform: null,
-      registeredIp: null,
+      lanIp: null,
       message: `主机响应异常（HTTP ${response.status}）`,
     }
   } catch (error) {
@@ -110,7 +110,7 @@ export const probeRemoteHost: HostProbeFn = async ({
       instanceId: null,
       displayName: null,
       platform: null,
-      registeredIp: null,
+      lanIp: null,
       message: `连接失败：${detail}`,
     }
   }

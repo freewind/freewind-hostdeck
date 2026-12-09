@@ -1,5 +1,5 @@
 {
-  "name": "主机设置发现 mDNS 主机、带入正确 IP 添加并切换顶部主机标签页",
+  "name": "主机设置手动扫描 /24 局域网主机、带入 IP 添加并切换顶部主机标签页",
   "steps": [
     {
       "desc": "初始加载成功，展示本机标签页且默认激活 local",
@@ -12,9 +12,7 @@
             "displayName": "MacBook-Pro",
             "listenHost": "0.0.0.0",
             "port": 51510,
-            "mdnsEnabled": true,
-            "mdnsPreferredIp": null,
-            "registeredIp": "192.168.1.59",
+            "primaryIp": "192.168.1.59",
             "interfaces": [
               {
                 "interfaceName": "en1",
@@ -38,7 +36,7 @@
       }
     },
     {
-      "desc": "打开主机设置并触发 mDNS 发现，返回带正确注册 IP 的远程主机",
+      "desc": "打开主机设置并手动触发 /24 扫描，返回探测到的远程主机",
       "events": [
         { "type": "OPEN_HOST_SETTINGS" },
         { "type": "START_DISCOVER" },
@@ -51,7 +49,6 @@
               "ip": "192.168.1.88",
               "port": 51510,
               "platform": "darwin",
-              "isSelf": false,
               "alreadyAddedHostId": null,
               "lastSeenAt": 1700000000000
             }
@@ -60,14 +57,14 @@
       ],
       "expect": {
         "view.HostSettingsPage.visible": true,
-        "view.LocalMdnsCard.registeredIp": "192.168.1.59",
-        "view.LocalMdnsCard.listenAddress": "0.0.0.0:51510",
+        "view.LocalAddressCard.primaryIp": "192.168.1.59",
+        "view.LocalAddressCard.listenAddress": "0.0.0.0:51510",
         "view.DiscoveredHostsCard.refreshing": false,
         "view.DiscoveredHostsCard.count": 1
       }
     },
     {
-      "desc": "选择发现到的 mDNS 主机，弹窗自动填入 mDNS 注册的 IP 和端口并保存",
+      "desc": "选择扫描发现到的主机，弹窗自动填入 IP 和端口并保存",
       "events": [
         { "type": "SELECT_DISCOVERED_HOST", "instanceId": "inst-mini-02" },
         {
@@ -84,8 +81,8 @@
               "host": "192.168.1.88",
               "port": 51510,
               "hasPassword": true,
-              "source": "mdns",
-              "mdnsId": "inst-mini-02",
+              "source": "lan",
+              "instanceId": "inst-mini-02",
               "enabled": true,
               "position": 0,
               "createdAt": 1700000001000,

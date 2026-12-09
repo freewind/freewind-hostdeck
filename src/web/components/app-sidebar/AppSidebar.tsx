@@ -323,7 +323,7 @@ const FEATURES: readonly FeatureItem[] = [
     label: "主机设置",
     icon: Server,
     group: "system",
-    keywords: ["host", "mdns", "server", "zj"],
+    keywords: ["host", "lan", "scan", "server", "zj"],
   },
 ]
 

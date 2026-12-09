@@ -1,5 +1,6 @@
 import type {
   CreateHostBody,
+  HostsOverviewResponse,
   TestHostBody,
   UpdateHostBody,
   UpdateLocalHostBody,
@@ -42,8 +43,19 @@ export const useDiscoverLanHosts = () => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () => discoverLanHosts(),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: hostsKeys.overview })
+    onSuccess: (result) => {
+      queryClient.setQueryData<HostsOverviewResponse>(
+        hostsKeys.overview,
+        (prev) =>
+          prev
+            ? {
+                ...prev,
+                discovered: result.discovered,
+                scannedSubnets: result.scannedSubnets,
+                lastScannedAt: result.scannedAt,
+              }
+            : prev
+      )
     },
   })
 }

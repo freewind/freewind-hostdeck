@@ -169,7 +169,7 @@ export const SIDEBAR_ITEMS: readonly SidebarNavItemSpec[] = [
     key: "hosts",
     label: "主机设置",
     group: "system",
-    keywords: ["host", "mdns", "server", "zj"],
+    keywords: ["host", "lan", "scan", "server", "zj"],
   },
 ] as const
 

@@ -3,9 +3,21 @@ import http from "node:http"
 import type { AddressInfo } from "node:net"
 import os from "node:os"
 import path from "node:path"
+import { DatabaseSync } from "node:sqlite"
 import { createApp } from "@server/app"
+import {
+  buildSlash24Targets,
+  HOST_BEACON_APP,
+  isIgnoredInterface,
+  isUsableLanIpv4,
+  rankLanIpv4Candidates,
+} from "@shared/hosts"
 import { afterEach, describe, expect, it } from "vitest"
-import type { MdnsPortController } from "./mdns"
+import {
+  type LanScanController,
+  RealLanScanManager,
+  resolveLocalLanInterfaces,
+} from "./lan-scan"
 import { HostStore } from "./store"
 
 const tempDirs: string[] = []
@@ -28,36 +40,55 @@ const listenApp = (app: ReturnType<typeof createApp>): Promise<number> =>
     server.on("error", reject)
   })
 
-const createStubMdns = (port = 51510): MdnsPortController => ({
-  getPort: () => port,
-  start: () => {},
-  syncPublish: () => {},
-  listDiscovered: () => [
-    {
-      instanceId: "remote-mdns-1",
-      name: "Lab-Linux",
-      ip: "192.168.1.90",
-      port: 51510,
-      platform: "linux",
-      isSelf: false,
-      alreadyAddedHostId: null,
-      lastSeenAt: 1700000000000,
+const createStubLanScanner = (port = 51510): LanScanController => {
+  let scannedAt: number | null = null
+  const sampleEntry = {
+    instanceId: "remote-lan-1",
+    name: "Lab-Linux",
+    ip: "192.168.1.90",
+    port: 51510,
+    platform: "linux",
+    lastSeenAt: 1700000000000,
+  }
+  return {
+    getPort: () => port,
+    getRuntimeToken: () => "stub-runtime-token",
+    getOverviewDiscovery: (store) => {
+      if (scannedAt === null) {
+        return { discovered: [], scannedSubnets: [], lastScannedAt: null }
+      }
+      const remotes = store.listRemoteHosts()
+      const matched = remotes.find(
+        (r) =>
+          (r.instanceId && r.instanceId === sampleEntry.instanceId) ||
+          (r.host === sampleEntry.ip && r.port === sampleEntry.port)
+      )
+      return {
+        discovered: [
+          { ...sampleEntry, alreadyAddedHostId: matched?.id ?? null },
+        ],
+        scannedSubnets: ["192.168.1.0/24"],
+        lastScannedAt: scannedAt,
+      }
     },
-  ],
-  refreshDiscovery: async () => [
-    {
-      instanceId: "remote-mdns-1",
-      name: "Lab-Linux",
-      ip: "192.168.1.90",
-      port: 51510,
-      platform: "linux",
-      isSelf: false,
-      alreadyAddedHostId: null,
-      lastSeenAt: 1700000000000,
+    scanLan: async (store) => {
+      scannedAt = 1700000001000
+      const remotes = store.listRemoteHosts()
+      const matched = remotes.find(
+        (r) =>
+          (r.instanceId && r.instanceId === sampleEntry.instanceId) ||
+          (r.host === sampleEntry.ip && r.port === sampleEntry.port)
+      )
+      return {
+        discovered: [
+          { ...sampleEntry, alreadyAddedHostId: matched?.id ?? null },
+        ],
+        scannedSubnets: ["192.168.1.0/24"],
+        scannedAt,
+      }
     },
-  ],
-  stop: async () => {},
-})
+  }
+}
 
 afterEach(async () => {
   process.env.COMPUTER_MANAGER_PASSWORD = originalPassword
@@ -74,14 +105,246 @@ afterEach(async () => {
   }
 })
 
-describe("hosts domain & HTTP proxy", () => {
-  it("支持主机增删改查、脱敏密码、去重校验与本机广播配置", async () => {
+describe("lan-scan local IPv4 & /24 rules", () => {
+  it("严格按 lan-scan 规则过滤黑名单网卡、CGNAT、FakeIP 与不可达地址并排序去重", () => {
+    for (const iface of [
+      "lo0",
+      "utun4",
+      "tun0",
+      "tap0",
+      "wg0",
+      "ppp0",
+      "rmnet_data0",
+      "ccmni0",
+      "pdp_ip0",
+      "dummy0",
+      "docker0",
+      "br-abc",
+      "veth123",
+      "virbr0",
+      "ipsec0",
+      "awdl0",
+      "llw0",
+      "anpi0",
+      "gif0",
+      "stf0",
+      "ap1",
+    ]) {
+      expect(isIgnoredInterface(iface)).toBe(true)
+    }
+    expect(isIgnoredInterface("en1")).toBe(false)
+    expect(isIgnoredInterface("wlan0")).toBe(false)
+
+    expect(isUsableLanIpv4("127.0.0.1")).toBe(false)
+    expect(isUsableLanIpv4("0.0.0.0")).toBe(false)
+    expect(isUsableLanIpv4("169.254.1.2")).toBe(false)
+    expect(isUsableLanIpv4("100.64.0.1")).toBe(false)
+    expect(isUsableLanIpv4("100.127.255.254")).toBe(false)
+    expect(isUsableLanIpv4("198.18.0.1")).toBe(false)
+    expect(isUsableLanIpv4("198.19.255.254")).toBe(false)
+    expect(isUsableLanIpv4("224.0.0.1")).toBe(false)
+    expect(isUsableLanIpv4("192.168.1.59")).toBe(true)
+    expect(isUsableLanIpv4("172.20.10.2")).toBe(true)
+    expect(isUsableLanIpv4("10.0.0.5")).toBe(true)
+    expect(isUsableLanIpv4("100.128.0.1")).toBe(true)
+
+    const ranked = rankLanIpv4Candidates([
+      {
+        interfaceName: "utun4",
+        address: "198.18.0.1",
+        netmask: "255.255.255.252",
+        family: "IPv4",
+        internal: false,
+      },
+      {
+        interfaceName: "docker0",
+        address: "172.17.0.1",
+        netmask: "255.255.0.0",
+        family: "IPv4",
+        internal: false,
+      },
+      {
+        interfaceName: "usb0",
+        address: "10.0.0.12",
+        netmask: "255.255.255.0",
+        family: "IPv4",
+        internal: false,
+      },
+      {
+        interfaceName: "en1",
+        address: "198.51.100.8",
+        netmask: "255.255.255.0",
+        family: "IPv4",
+        internal: false,
+      },
+      {
+        interfaceName: "en0",
+        address: "192.168.1.59",
+        netmask: "255.255.255.0",
+        family: "IPv4",
+        internal: false,
+      },
+      {
+        interfaceName: "wlan0",
+        address: "192.168.1.59",
+        netmask: "255.255.255.0",
+        family: "IPv4",
+        internal: false,
+      },
+    ])
+
+    expect(ranked.map((item) => [item.interfaceName, item.address])).toEqual([
+      ["en0", "192.168.1.59"],
+      ["usb0", "10.0.0.12"],
+      ["en1", "198.51.100.8"],
+    ])
+  })
+
+  it("网卡列表为空时启用 UDP 路由兜底，并拒绝 Clash FakeIP 路由结果", async () => {
+    const fakeIpBlocked = await resolveLocalLanInterfaces(
+      () => [],
+      async (host) => (host === "223.5.5.5" ? "198.18.0.1" : "192.168.50.10")
+    )
+    expect(fakeIpBlocked.map((item) => item.address)).toEqual(["192.168.50.10"])
+
+    const allBlocked = await resolveLocalLanInterfaces(
+      () => [],
+      async () => "198.18.0.1"
+    )
+    expect(allBlocked).toEqual([])
+  })
+
+  it("/24 目标生成排除本机 IP 并对同网段去重，同时通过 runtimeToken 防止回环命中自身", async () => {
+    const plan = buildSlash24Targets(["192.168.1.59", "192.168.1.60"])
+    expect(plan.subnets).toEqual(["192.168.1.0/24"])
+    expect(plan.targets).toHaveLength(252)
+    expect(plan.targets).not.toContain("192.168.1.59")
+    expect(plan.targets).not.toContain("192.168.1.60")
+    expect(plan.targets[0]).toBe("192.168.1.1")
+    expect(plan.targets[plan.targets.length - 1]).toBe("192.168.1.254")
+
+    const store = new HostStore(createTempDb())
+    let activeProbes = 0
+    let peakConcurrency = 0
+
+    const scanner = new RealLanScanManager({
+      port: 51509,
+      runtimeToken: "local-token",
+      scanPorts: [51510, 51509],
+      resolveInterfaces: async () => [
+        {
+          interfaceName: "en1",
+          address: "192.168.1.59",
+          netmask: "255.255.255.0",
+          family: "IPv4",
+          internal: false,
+        },
+      ],
+      probeTarget: async (ip, port, token) => {
+        activeProbes += 1
+        peakConcurrency = Math.max(peakConcurrency, activeProbes)
+        await new Promise((resolve) => setTimeout(resolve, 1))
+        activeProbes -= 1
+
+        // 模拟 192.168.1.10 端口转发回环命中了本机进程（同 runtimeToken）：应被过滤
+        if (
+          ip === "192.168.1.10" &&
+          port === 51509 &&
+          token === "local-token"
+        ) {
+          return null
+        }
+        if (ip === "192.168.1.88" && port === 51510) {
+          return {
+            instanceId: "remote-node-88",
+            name: "Mac-mini",
+            ip,
+            port,
+            platform: "darwin",
+            lastSeenAt: 1700000000000,
+          }
+        }
+        return null
+      },
+    })
+
+    // 未手动触发扫描前为空，绝不自动扫描
+    expect(scanner.getOverviewDiscovery(store)).toEqual({
+      discovered: [],
+      scannedSubnets: [],
+      lastScannedAt: null,
+    })
+
+    const result = await scanner.scanLan(store)
+    expect(peakConcurrency).toBeLessThanOrEqual(24 * 2)
+    expect(result.scannedSubnets).toEqual(["192.168.1.0/24"])
+    expect(result.discovered).toEqual([
+      {
+        instanceId: "remote-node-88",
+        name: "Mac-mini",
+        ip: "192.168.1.88",
+        port: 51510,
+        platform: "darwin",
+        alreadyAddedHostId: null,
+        lastSeenAt: 1700000000000,
+      },
+    ])
+    store.close()
+  })
+})
+
+describe("hosts domain, beacon & HTTP proxy", () => {
+  it("兼容迁移旧 mDNS SQLite 表结构并保留全部历史主机", () => {
+    const dbPath = createTempDb()
+    const legacyDb = new DatabaseSync(dbPath)
+    legacyDb.exec(`
+      CREATE TABLE host_local_settings (
+        id TEXT PRIMARY KEY,
+        instance_id TEXT NOT NULL,
+        display_name TEXT NOT NULL,
+        mdns_enabled INTEGER NOT NULL,
+        mdns_preferred_ip TEXT,
+        updated_at INTEGER NOT NULL
+      );
+      CREATE TABLE host_remote (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        host TEXT NOT NULL,
+        port INTEGER NOT NULL,
+        password TEXT NOT NULL,
+        source TEXT NOT NULL,
+        mdns_id TEXT,
+        enabled INTEGER NOT NULL,
+        position INTEGER NOT NULL,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+      INSERT INTO host_local_settings VALUES ('local', 'inst-old', 'Old-Mac', 1, '192.168.1.59', 1000);
+      INSERT INTO host_remote VALUES ('h1', 'NAS', '192.168.1.99', 51510, 'pw', 'mdns', 'inst-nas', 1, 0, 1000, 1000);
+    `)
+    legacyDb.close()
+
+    const store = new HostStore(dbPath)
+    expect(store.getLocalSettings()).toEqual({
+      id: "local",
+      instanceId: "inst-old",
+      displayName: "Old-Mac",
+      updatedAt: 1000,
+    })
+    const remotes = store.listRemoteHosts()
+    expect(remotes).toHaveLength(1)
+    expect(remotes[0]?.source).toBe("lan")
+    expect(remotes[0]?.instanceId).toBe("inst-nas")
+    store.close()
+  })
+
+  it("支持主机增删改查、手动扫描、免鉴权 beacon 探测与 runtimeToken 自环识别", async () => {
     process.env.COMPUTER_MANAGER_PASSWORD = "hub-secret"
     const store = new HostStore(createTempDb())
     const app = createApp({
       initializeBusiness: false,
       hosts: store,
-      mdns: createStubMdns(51510),
+      lanScanner: createStubLanScanner(51510),
     })
     const port = await listenApp(app)
     const base = `http://127.0.0.1:${port}`
@@ -90,15 +353,44 @@ describe("hosts domain & HTTP proxy", () => {
       "Content-Type": "application/json",
     }
 
+    // /api/hosts/beacon 免鉴权且返回 runtimeToken；/api/hosts/self 仍受密码保护
+    const beaconRes = await fetch(`${base}/api/hosts/beacon`)
+    expect(beaconRes.status).toBe(200)
+    const beaconBody = (await beaconRes.json()) as {
+      app: string
+      runtimeToken: string
+      displayName: string
+    }
+    expect(beaconBody.app).toBe(HOST_BEACON_APP)
+    expect(beaconBody.runtimeToken).toBe("stub-runtime-token")
+
+    const unauthSelfRes = await fetch(`${base}/api/hosts/self`)
+    expect(unauthSelfRes.status).toBe(401)
+
     const listRes = await fetch(`${base}/api/hosts`, { headers: authHeaders })
     expect(listRes.status).toBe(200)
     const listBody = (await listRes.json()) as {
       local: { listenHost: string; port: number }
       hosts: unknown[]
-      discovered: { ip: string }[]
+      discovered: unknown[]
+      lastScannedAt: number | null
     }
     expect(listBody.local.listenHost).toBe("0.0.0.0")
-    expect(listBody.discovered[0]?.ip).toBe("192.168.1.90")
+    expect(listBody.discovered).toEqual([])
+    expect(listBody.lastScannedAt).toBeNull()
+
+    const discoverRes = await fetch(`${base}/api/hosts/discover`, {
+      method: "POST",
+      headers: authHeaders,
+    })
+    expect(discoverRes.status).toBe(200)
+    const discoverBody = (await discoverRes.json()) as {
+      discovered: { ip: string }[]
+      scannedSubnets: string[]
+      scannedAt: number
+    }
+    expect(discoverBody.scannedSubnets).toEqual(["192.168.1.0/24"])
+    expect(discoverBody.discovered[0]?.ip).toBe("192.168.1.90")
 
     const createRes = await fetch(`${base}/api/hosts`, {
       method: "POST",
@@ -108,8 +400,8 @@ describe("hosts domain & HTTP proxy", () => {
         host: "192.168.1.90",
         port: 51510,
         password: "secret-password",
-        source: "mdns",
-        mdnsId: "remote-mdns-1",
+        source: "lan",
+        instanceId: "remote-lan-1",
       }),
     })
     expect(createRes.status).toBe(201)
@@ -161,7 +453,7 @@ describe("hosts domain & HTTP proxy", () => {
     const remoteApp = createApp({
       initializeBusiness: false,
       hosts: remoteStore,
-      mdns: createStubMdns(0),
+      lanScanner: createStubLanScanner(0),
     })
     const remotePort = await listenApp(remoteApp)
 
@@ -169,7 +461,7 @@ describe("hosts domain & HTTP proxy", () => {
     const hubApp = createApp({
       initializeBusiness: false,
       hosts: hubStore,
-      mdns: createStubMdns(0),
+      lanScanner: createStubLanScanner(0),
     })
     const hubPort = await listenApp(hubApp)
 
@@ -191,12 +483,10 @@ describe("hosts domain & HTTP proxy", () => {
     expect(createRes.status).toBe(201)
     const created = (await createRes.json()) as { id: string }
 
-    // 1. 正常代理读取远端身份与健康检查
     const selfRes = await fetch(
       `http://127.0.0.1:${hubPort}/api/hosts/${created.id}/proxy/api/hosts/self`,
       { headers: authHeaders }
     )
-    // 注意：/api/hosts/* 禁止被代理以防止嵌套代理循环
     expect(selfRes.status).toBe(400)
 
     const healthRes = await fetch(
@@ -207,7 +497,6 @@ describe("hosts domain & HTTP proxy", () => {
     expect(healthRes.headers.get("x-host-proxy-upstream")).toBe("1")
     expect(await healthRes.json()).toEqual({ ok: true })
 
-    // 2. 校验连接测试端点
     const testRes = await fetch(`http://127.0.0.1:${hubPort}/api/hosts/test`, {
       method: "POST",
       headers: authHeaders,
@@ -223,7 +512,6 @@ describe("hosts domain & HTTP proxy", () => {
     expect(testBody.authenticated).toBe(true)
     expect(testBody.displayName).toBe("Remote-Mac")
 
-    // 3. 远端密码不匹配时返回 401 且带 x-host-proxy-upstream=1（前端不触发主控台登出）
     hubStore.updateRemoteHost(created.id, { password: "wrong-remote-password" })
     const badAuthRes = await fetch(
       `http://127.0.0.1:${hubPort}/api/hosts/${created.id}/proxy/api/health`,
@@ -232,7 +520,6 @@ describe("hosts domain & HTTP proxy", () => {
     expect(badAuthRes.status).toBe(401)
     expect(badAuthRes.headers.get("x-host-proxy-upstream")).toBe("1")
 
-    // 4. 远端不可达时返回 502 且带 x-host-proxy-upstream=1
     hubStore.updateRemoteHost(created.id, { port: 1 })
     const unreachableRes = await fetch(
       `http://127.0.0.1:${hubPort}/api/hosts/${created.id}/proxy/api/health`,

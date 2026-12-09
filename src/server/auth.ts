@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto"
 import { contract } from "@shared/api-contract"
-import { API_BASE } from "@shared/api-path"
+import { API_BASE, ApiPath } from "@shared/api-path"
 import { AUTH_COOKIE_NAME } from "@shared/auth"
 import { initServer } from "@ts-rest/express"
 import type { NextFunction, Request, Response } from "express"
@@ -19,10 +19,11 @@ import { getAuthPassword, isAuthConfigured } from "./env"
 
 const s = initServer()
 
-/** 免鉴权端点：登录页自身要用。 */
-const AUTH_EXEMPT_PATHS = new Set([
-  `${API_BASE}/auth/status`,
-  `${API_BASE}/auth/login`,
+/** 免鉴权端点：登录页与局域网扫描轻探测使用。 */
+const AUTH_EXEMPT_PATHS: ReadonlySet<string> = new Set([
+  ApiPath.authStatus,
+  ApiPath.authLogin,
+  ApiPath.hostsBeacon,
 ])
 
 /* ---------- 限流：按 IP 的内存计数，中间件与登录端点共用同一份状态 ---------- */

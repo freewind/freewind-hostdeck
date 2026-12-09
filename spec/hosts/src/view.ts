@@ -33,9 +33,9 @@ export type HostsView = {
   readonly HostSettingsPage: {
     readonly visible: boolean
   }
-  readonly LocalMdnsCard: {
+  readonly LocalAddressCard: {
     readonly visible: boolean
-    readonly registeredIp: string | null
+    readonly primaryIp: string | null
     readonly listenAddress: string
     readonly saving: boolean
   }
@@ -81,8 +81,8 @@ export const deriveHostsView = (state: HostsState): HostsView => {
       id: LOCAL_HOST_ID,
       label: localLabel,
       isLocal: true,
-      subtitle: state.local?.registeredIp
-        ? `${state.local.registeredIp}:${state.local.port}`
+      subtitle: state.local?.primaryIp
+        ? `${state.local.primaryIp}:${state.local.port}`
         : "本机",
       active: state.activeHostId === LOCAL_HOST_ID && !isSettingsPage,
     },
@@ -125,9 +125,9 @@ export const deriveHostsView = (state: HostsState): HostsView => {
     HostSettingsPage: {
       visible: isSettingsPage,
     },
-    LocalMdnsCard: {
+    LocalAddressCard: {
       visible: isSettingsPage && state.local !== null,
-      registeredIp: state.local?.registeredIp ?? null,
+      primaryIp: state.local?.primaryIp ?? null,
       listenAddress: state.local
         ? `${state.local.listenHost}:${state.local.port}`
         : "0.0.0.0:51510",

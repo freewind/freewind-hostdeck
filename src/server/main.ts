@@ -8,8 +8,6 @@ import { runPendingRestore } from "./database/backups/restore"
 import { hasPendingRestoreWork } from "./database/backups/restore-plan"
 import { startScheduler } from "./disk-growth/service"
 import { resolveServerPort, WEB_DIST_DIR } from "./env"
-import { startHostMdns, stopHostMdns } from "./hosts/mdns"
-import { getHostStore } from "./hosts/store"
 import { createTaskRuntime } from "./tasks/runtime"
 import { startTrafficSampler } from "./traffic/service"
 
@@ -53,7 +51,6 @@ const server = app.listen(port, BIND_HOST, () => {
   )
   startScheduler(tasks.runner)
   startTrafficSampler()
-  startHostMdns(port, getHostStore())
 })
 
 // 端口来自 package.json 的 ports.prod：被占用时直接启动失败，不自动换端口。
@@ -72,7 +69,6 @@ server.on("error", (error) => {
 const shutdown = (signal: string): void => {
   console.log(`[computer-manager] 收到 ${signal}，正在停止服务`)
   server.close()
-  void stopHostMdns()
   tasks.runner.shutdown()
   tasks.store.close()
   databaseUser.unregister()

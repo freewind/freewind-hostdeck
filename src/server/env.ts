@@ -154,6 +154,21 @@ export type PortMode = "dev" | "prod"
  * 两者都缺失或非法时直接抛错，不留隐式默认值：静默退化到别的端口会让
  * 前端连不上已配置的地址，也让 dev 与生产互相顶掉。
  */
+export const resolveConfiguredPorts = (): { dev: number; prod: number } => {
+  const pkg = JSON.parse(
+    fs.readFileSync(path.join(PROJECT_ROOT, "package.json"), "utf8")
+  ) as { ports?: Record<PortMode, number> }
+  const dev = Number(pkg.ports?.dev)
+  const prod = Number(pkg.ports?.prod)
+  if (!Number.isInteger(dev) || dev <= 0) {
+    throw new Error("[computer-manager] package.json 缺少合法的 ports.dev")
+  }
+  if (!Number.isInteger(prod) || prod <= 0) {
+    throw new Error("[computer-manager] package.json 缺少合法的 ports.prod")
+  }
+  return { dev, prod }
+}
+
 export const resolveServerPort = (mode: PortMode = "prod"): number => {
   const envRaw = process.env.APP_PORT
   if (envRaw !== undefined) {

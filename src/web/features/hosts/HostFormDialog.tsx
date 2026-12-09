@@ -30,7 +30,7 @@ export type HostFormInitialValue = {
   port: number
   hasExistingPassword: boolean
   source: HostSource
-  mdnsId: string | null
+  instanceId: string | null
   enabled: boolean
 }
 
@@ -40,7 +40,7 @@ export type HostFormSubmitPayload = {
   port: number
   password: string | undefined
   source: HostSource
-  mdnsId: string | null
+  instanceId: string | null
   enabled: boolean
 }
 
@@ -145,7 +145,7 @@ export const HostFormDialog = ({
       port,
       password: nextPassword,
       source: initial.source,
-      mdnsId: initial.mdnsId,
+      instanceId: initial.instanceId,
       enabled,
     })
   }
@@ -158,8 +158,8 @@ export const HostFormDialog = ({
         <DialogHeader>
           <DialogTitle>{isEdit ? "编辑远程主机" : "添加远程主机"}</DialogTitle>
           <DialogDescription>
-            填入目标电脑局域网 IP（或 mDNS 带入的注册
-            IP）与端口，保存后将作为顶部标签页展示。
+            填入目标电脑局域网
+            IP（或扫描带入的地址）与端口，保存后将作为顶部标签页展示。
           </DialogDescription>
         </DialogHeader>
 
@@ -267,16 +267,14 @@ export const HostFormDialog = ({
                 <TriangleAlert aria-hidden="true" />
               )}
               <AlertTitle>{testResult.message}</AlertTitle>
-              {testResult.displayName || testResult.registeredIp ? (
+              {testResult.displayName || testResult.lanIp ? (
                 <AlertDescription className="text-xs">
                   {[
                     testResult.displayName
                       ? `主机：${testResult.displayName}`
                       : null,
                     testResult.platform ? `系统：${testResult.platform}` : null,
-                    testResult.registeredIp
-                      ? `mDNS 注册 IP：${testResult.registeredIp}`
-                      : null,
+                    testResult.lanIp ? `局域网 IP：${testResult.lanIp}` : null,
                   ]
                     .filter(Boolean)
                     .join(" · ")}

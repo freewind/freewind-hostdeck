@@ -21,8 +21,8 @@ export const HostTabsBar = ({
   onOpenHostSettings,
 }: HostTabsBarProps) => {
   const localLabel = overview?.local.displayName || "本机"
-  const localSubtitle = overview?.local.registeredIp
-    ? `${overview.local.registeredIp}:${overview.local.port}`
+  const localSubtitle = overview?.local.primaryIp
+    ? `${overview.local.primaryIp}:${overview.local.port}`
     : "本机"
   const enabledRemotes = (overview?.hosts ?? []).filter((item) => item.enabled)
 

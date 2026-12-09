@@ -22,7 +22,7 @@ export type HostOverlayState =
       readonly port: number
       readonly password: string
       readonly source: HostSource
-      readonly mdnsId: string | null
+      readonly instanceId: string | null
       readonly enabled: boolean
       readonly testing: boolean
       readonly testResult: HostTestResult | null

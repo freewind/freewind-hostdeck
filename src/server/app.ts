@@ -57,7 +57,7 @@ import { createFrpRouter, frpContract } from "./frp/handlers"
 import { hardwareContract, hardwareRouter } from "./hardware/handlers"
 import { healthContract, healthRouter } from "./health/handlers"
 import { createHostsRouter, hostsContract } from "./hosts/handlers"
-import type { MdnsPortController } from "./hosts/mdns"
+import type { LanScanController } from "./hosts/lan-scan"
 import type { HostProbeFn } from "./hosts/probe"
 import { registerHostProxyEndpoint } from "./hosts/proxy"
 import { getHostStore, type HostStore } from "./hosts/store"
@@ -117,9 +117,9 @@ export const createApp = (injected?: {
    * 仅测试使用：替换协作数据存储。缺省时使用 env.SETTINGS_DATABASE_FILE 指向的库。
    */
   collaboration?: CollaborationStore
-  /** 仅测试使用：替换多主机存储、mDNS 控制器与探针。 */
+  /** 仅测试使用：替换多主机存储、局域网扫描器与探针。 */
   hosts?: HostStore
-  mdns?: MdnsPortController
+  lanScanner?: LanScanController
   hostProbe?: HostProbeFn
   /** 仅测试使用：替换权限矩阵服务，避免在 CI/测试中扫描真实磁盘或调用 tccutil。 */
   permissions?: PermissionsService
@@ -155,7 +155,7 @@ export const createApp = (injected?: {
     hostsContract,
     createHostsRouter({
       store: hostStore,
-      mdns: injected?.mdns,
+      lanScanner: injected?.lanScanner,
       probe: injected?.hostProbe,
     }),
     app,

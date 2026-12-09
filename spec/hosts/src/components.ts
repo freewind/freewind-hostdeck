@@ -11,8 +11,7 @@ export type HostsComponentId =
   | "HostFeatureOutlet"
   | "HostFeatureErrorFallback"
   | "HostSettingsPage"
-  | "LocalMdnsCard"
-  | "LocalMdnsIpSelect"
+  | "LocalAddressCard"
   | "DiscoveredHostsCard"
   | "DiscoveredHostRow"
   | "RemoteHostsCard"
@@ -92,11 +91,11 @@ export const HOSTS_COMPONENTS: Readonly<
       component: "HostSettingsPage",
       source: "@web/features/hosts/HostSettingsPage",
       notes:
-        "主控端主机设置工作台：本机 mDNS 广播配置、局域网发现、手动添加与主机列表",
+        "主控端主机设置工作台：本机局域网地址展示、手动 /24 扫描、手动添加与主机列表",
     },
   },
-  LocalMdnsCard: {
-    id: "LocalMdnsCard",
+  LocalAddressCard: {
+    id: "LocalAddressCard",
     role: "region",
     slot: "hosts.settings.local",
     anchorTo: "HostSettingsPage",
@@ -104,19 +103,8 @@ export const HOSTS_COMPONENTS: Readonly<
       library: "shadcn/ui",
       component: "Card",
       source: "@web/features/hosts/HostSettingsPage",
-      notes: "展示 0.0.0.0 监听端口、当前注册的 mDNS IP、本机名称与开关",
-    },
-  },
-  LocalMdnsIpSelect: {
-    id: "LocalMdnsIpSelect",
-    role: "trigger",
-    slot: "hosts.settings.local.form",
-    anchorTo: "LocalMdnsCard",
-    implement: {
-      library: "shadcn/ui",
-      component: "Select",
-      source: "@web/features/hosts/HostSettingsPage",
-      notes: "多网卡电脑可选择自动优选或固定某一网卡 IPv4 进行 mDNS 广播",
+      notes:
+        "展示 0.0.0.0 监听端口、本机筛选后的主局域网 IPv4、网卡列表与本机名称",
     },
   },
   DiscoveredHostsCard: {
@@ -128,7 +116,7 @@ export const HOSTS_COMPONENTS: Readonly<
       library: "shadcn/ui",
       component: "Card",
       source: "@web/features/hosts/HostSettingsPage",
-      notes: "列出局域网 mDNS 发现的主机与刷新按钮",
+      notes: "手动点击扫描后展示局域网 /24 发现的主机",
     },
   },
   DiscoveredHostRow: {
@@ -140,7 +128,7 @@ export const HOSTS_COMPONENTS: Readonly<
       library: "shadcn/ui",
       component: "Item / Button",
       source: "@web/features/hosts/HostSettingsPage",
-      notes: "显示 mDNS 注册 IP 与端口，点击带入添加弹窗或直接连接",
+      notes: "显示扫描到的 IP 与端口，点击带入添加弹窗或直接切换",
     },
   },
   RemoteHostsCard: {
@@ -164,7 +152,7 @@ export const HOSTS_COMPONENTS: Readonly<
       library: "shadcn/ui",
       component: "Dialog",
       source: "@web/features/hosts/HostFormDialog",
-      notes: "手动输入 IP/主机名、端口、名称与密码，或接收 mDNS 发现条目预填",
+      notes: "手动输入 IP/主机名、端口、名称与密码，或接收局域网扫描条目预填",
     },
   },
   TestHostConnectionButton: {

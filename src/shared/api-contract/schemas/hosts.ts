@@ -1,7 +1,7 @@
-import { HOST_LIMITS } from "@shared/hosts"
+import { HOST_BEACON_APP, HOST_LIMITS } from "@shared/hosts"
 import { z } from "zod"
 
-export const HostSourceSchema = z.enum(["manual", "mdns"])
+export const HostSourceSchema = z.enum(["manual", "lan"])
 
 export const HostInterfaceOptionSchema = z.object({
   interfaceName: z.string(),
@@ -15,9 +15,7 @@ export const LocalHostInfoSchema = z.object({
   displayName: z.string(),
   listenHost: z.string(),
   port: z.number().int(),
-  mdnsEnabled: z.boolean(),
-  mdnsPreferredIp: z.string().nullable(),
-  registeredIp: z.string().nullable(),
+  primaryIp: z.string().nullable(),
   interfaces: z.array(HostInterfaceOptionSchema),
 })
 
@@ -26,10 +24,7 @@ export const UpdateLocalHostBodySchema = z.object({
     .string()
     .trim()
     .min(1, "主机名称不能为空")
-    .max(HOST_LIMITS.maxNameLength)
-    .optional(),
-  mdnsEnabled: z.boolean().optional(),
-  mdnsPreferredIp: z.string().trim().nullable().optional(),
+    .max(HOST_LIMITS.maxNameLength),
 })
 
 export const RemoteHostSummarySchema = z.object({
@@ -39,7 +34,7 @@ export const RemoteHostSummarySchema = z.object({
   port: z.number().int(),
   hasPassword: z.boolean(),
   source: HostSourceSchema,
-  mdnsId: z.string().nullable(),
+  instanceId: z.string().nullable(),
   enabled: z.boolean(),
   position: z.number().int(),
   createdAt: z.number(),
@@ -52,7 +47,6 @@ export const DiscoveredHostItemSchema = z.object({
   ip: z.string(),
   port: z.number().int(),
   platform: z.string().nullable(),
-  isSelf: z.boolean(),
   alreadyAddedHostId: z.string().nullable(),
   lastSeenAt: z.number(),
 })
@@ -61,10 +55,22 @@ export const HostsOverviewResponseSchema = z.object({
   local: LocalHostInfoSchema,
   hosts: z.array(RemoteHostSummarySchema),
   discovered: z.array(DiscoveredHostItemSchema),
+  scannedSubnets: z.array(z.string()),
+  lastScannedAt: z.number().nullable(),
 })
 
 export const HostsDiscoverResponseSchema = z.object({
   discovered: z.array(DiscoveredHostItemSchema),
+  scannedSubnets: z.array(z.string()),
+  scannedAt: z.number(),
+})
+
+export const HostBeaconResponseSchema = z.object({
+  app: z.literal(HOST_BEACON_APP),
+  instanceId: z.string(),
+  displayName: z.string(),
+  platform: z.string(),
+  runtimeToken: z.string(),
 })
 
 export const CreateHostBodySchema = z.object({
@@ -81,7 +87,7 @@ export const CreateHostBodySchema = z.object({
   port: z.number().int().min(HOST_LIMITS.minPort).max(HOST_LIMITS.maxPort),
   password: z.string().max(HOST_LIMITS.maxPasswordLength).optional(),
   source: HostSourceSchema.default("manual"),
-  mdnsId: z.string().nullable().optional(),
+  instanceId: z.string().nullable().optional(),
   enabled: z.boolean().default(true),
 })
 
@@ -138,7 +144,7 @@ export const HostTestResultSchema = z.object({
   instanceId: z.string().nullable(),
   displayName: z.string().nullable(),
   platform: z.string().nullable(),
-  registeredIp: z.string().nullable(),
+  lanIp: z.string().nullable(),
   message: z.string(),
 })
 
@@ -147,5 +153,5 @@ export const HostIdentityResponseSchema = z.object({
   displayName: z.string(),
   platform: z.string(),
   port: z.number().int(),
-  registeredIp: z.string().nullable(),
+  lanIp: z.string().nullable(),
 })

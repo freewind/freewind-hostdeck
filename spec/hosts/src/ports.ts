@@ -14,8 +14,6 @@ export type HostStorePort = {
   readonly getLocalSettings: () => HostLocalSettingsRecord
   readonly updateLocalSettings: (patch: {
     readonly displayName?: string
-    readonly mdnsEnabled?: boolean
-    readonly mdnsPreferredIp?: string | null
   }) => HostLocalSettingsRecord
   readonly listRemoteHosts: () => readonly HostRemoteRecord[]
   readonly getRemoteHostById: (id: string) => HostRemoteRecord | null
@@ -24,8 +22,8 @@ export type HostStorePort = {
     readonly host: string
     readonly port: number
     readonly password: string
-    readonly source: "manual" | "mdns"
-    readonly mdnsId: string | null
+    readonly source: "manual" | "lan"
+    readonly instanceId: string | null
     readonly enabled: boolean
   }) => HostRemoteRecord
   readonly updateRemoteHost: (
@@ -44,29 +42,17 @@ export type HostStorePort = {
 
 export type NetworkInterfacesPort = {
   readonly listCandidates: () => readonly NetworkInterfaceCandidate[]
+  readonly probeUdpRouteIp: (targetHost: string) => Promise<string | null>
   readonly getDefaultHostname: () => string
 }
 
-export type MdnsServicePort = {
-  readonly start: (config: {
-    readonly instanceId: string
-    readonly displayName: string
-    readonly port: number
-    readonly platform: string
-    readonly advertisedIp: string | null
-    readonly enabled: boolean
-  }) => void
-  readonly republish: (config: {
-    readonly instanceId: string
-    readonly displayName: string
-    readonly port: number
-    readonly platform: string
-    readonly advertisedIp: string | null
-    readonly enabled: boolean
-  }) => void
-  readonly listDiscovered: () => readonly DiscoveredHostItem[]
-  readonly refreshDiscovery: () => Promise<readonly DiscoveredHostItem[]>
-  readonly stop: () => Promise<void>
+export type LanScannerPort = {
+  readonly getRuntimeToken: () => string
+  readonly scanLan: () => Promise<{
+    readonly discovered: readonly DiscoveredHostItem[]
+    readonly scannedSubnets: readonly string[]
+    readonly scannedAt: UnixMillis
+  }>
 }
 
 export type HostProbePort = {

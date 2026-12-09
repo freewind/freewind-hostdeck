@@ -243,7 +243,7 @@ export const transitionHosts = createStateTable<
           port: state.local?.port ?? 51510,
           password: "",
           source: "manual",
-          mdnsId: null,
+          instanceId: null,
           enabled: true,
           testing: false,
           testResult: null,
@@ -255,7 +255,7 @@ export const transitionHosts = createStateTable<
         const found = state.discovered.find(
           (item) => item.instanceId === event.instanceId
         )
-        if (!found || found.isSelf) return state
+        if (!found) return state
         return {
           ...state,
           overlay: {
@@ -266,8 +266,8 @@ export const transitionHosts = createStateTable<
             host: found.ip,
             port: found.port,
             password: "",
-            source: "mdns",
-            mdnsId: found.instanceId,
+            source: "lan",
+            instanceId: found.instanceId,
             enabled: true,
             testing: false,
             testResult: null,
@@ -292,7 +292,7 @@ export const transitionHosts = createStateTable<
             port: existing.port,
             password: "",
             source: existing.source,
-            mdnsId: existing.mdnsId,
+            instanceId: existing.instanceId,
             enabled: existing.enabled,
             testing: false,
             testResult: null,

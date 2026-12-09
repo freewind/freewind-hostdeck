@@ -684,6 +684,7 @@ export type McpPromptGetInput = z.infer<typeof McpPromptGetInputSchema>
 import type {
   CreateHostBodySchema,
   DiscoveredHostItemSchema,
+  HostBeaconResponseSchema,
   HostIdentityResponseSchema,
   HostInterfaceOptionSchema,
   HostSourceSchema,
@@ -710,6 +711,7 @@ export type UpdateHostBody = z.infer<typeof UpdateHostBodySchema>
 export type TestHostBody = z.infer<typeof TestHostBodySchema>
 export type HostTestResult = z.infer<typeof HostTestResultSchema>
 export type HostIdentityResponse = z.infer<typeof HostIdentityResponseSchema>
+export type HostBeaconResponse = z.infer<typeof HostBeaconResponseSchema>
 
 import type {
   ClearOutdatedPermissionsBodySchema,

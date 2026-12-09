@@ -11,8 +11,6 @@ export type HostLocalSettingsRecord = {
   id: typeof LOCAL_HOST_ID
   instanceId: string
   displayName: string
-  mdnsEnabled: boolean
-  mdnsPreferredIp: string | null
   updatedAt: number
 }
 
@@ -23,7 +21,7 @@ export type HostRemoteRecord = {
   port: number
   password: string
   source: HostSource
-  mdnsId: string | null
+  instanceId: string | null
   enabled: boolean
   position: number
   createdAt: number
@@ -34,8 +32,6 @@ type LocalRow = {
   id: string
   instance_id: string
   display_name: string
-  mdns_enabled: number
-  mdns_preferred_ip: string | null
   updated_at: number
 }
 
@@ -46,7 +42,7 @@ type RemoteRow = {
   port: number
   password: string
   source: string
-  mdns_id: string | null
+  instance_id: string | null
   enabled: number
   position: number
   created_at: number
@@ -58,8 +54,6 @@ const SCHEMA = `
     id TEXT PRIMARY KEY,
     instance_id TEXT NOT NULL,
     display_name TEXT NOT NULL,
-    mdns_enabled INTEGER NOT NULL,
-    mdns_preferred_ip TEXT,
     updated_at INTEGER NOT NULL
   );
   CREATE TABLE IF NOT EXISTS host_remote (
@@ -69,7 +63,7 @@ const SCHEMA = `
     port INTEGER NOT NULL,
     password TEXT NOT NULL,
     source TEXT NOT NULL,
-    mdns_id TEXT,
+    instance_id TEXT,
     enabled INTEGER NOT NULL,
     position INTEGER NOT NULL,
     created_at INTEGER NOT NULL,
@@ -79,20 +73,18 @@ const SCHEMA = `
     ON host_remote (position, created_at, id);
 `
 
-const REMOTE_COLUMNS = `id, name, host, port, password, source, mdns_id,
+const REMOTE_COLUMNS = `id, name, host, port, password, source, instance_id,
   enabled, position, created_at, updated_at`
 
 const toLocalRecord = (row: LocalRow): HostLocalSettingsRecord => ({
   id: LOCAL_HOST_ID,
   instanceId: row.instance_id,
   displayName: row.display_name,
-  mdnsEnabled: row.mdns_enabled !== 0,
-  mdnsPreferredIp: row.mdns_preferred_ip,
   updatedAt: row.updated_at,
 })
 
-const isHostSource = (value: string): value is HostSource =>
-  value === "manual" || value === "mdns"
+const normalizeHostSource = (value: string): HostSource =>
+  value === "lan" || value === "mdns" ? "lan" : "manual"
 
 const toRemoteRecord = (row: RemoteRow): HostRemoteRecord => ({
   id: row.id,
@@ -100,8 +92,8 @@ const toRemoteRecord = (row: RemoteRow): HostRemoteRecord => ({
   host: row.host,
   port: row.port,
   password: row.password,
-  source: isHostSource(row.source) ? row.source : "manual",
-  mdnsId: row.mdns_id,
+  source: normalizeHostSource(row.source),
+  instanceId: row.instance_id,
   enabled: row.enabled !== 0,
   position: row.position,
   createdAt: row.created_at,
@@ -117,7 +109,7 @@ export const toRemoteHostSummary = (
   port: record.port,
   hasPassword: record.password.length > 0,
   source: record.source,
-  mdnsId: record.mdnsId,
+  instanceId: record.instanceId,
   enabled: record.enabled,
   position: record.position,
   createdAt: record.createdAt,
@@ -132,6 +124,55 @@ export class HostStore {
     this.db = new DatabaseSync(dbPath)
     this.db.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
     this.db.exec(SCHEMA)
+    this.migrateLegacySchema()
+  }
+
+  /**
+   * 兼容早期包含 mDNS 字段的旧库结构，迁移保留既有本机与远程主机数据。
+   */
+  private migrateLegacySchema(): void {
+    const localCols = (
+      this.db.prepare("PRAGMA table_info(host_local_settings)").all() as {
+        name: string
+      }[]
+    ).map((col) => col.name)
+    if (
+      localCols.includes("mdns_enabled") ||
+      localCols.includes("mdns_preferred_ip")
+    ) {
+      this.db.exec(`
+        BEGIN;
+        CREATE TABLE host_local_settings_migrated (
+          id TEXT PRIMARY KEY,
+          instance_id TEXT NOT NULL,
+          display_name TEXT NOT NULL,
+          updated_at INTEGER NOT NULL
+        );
+        INSERT INTO host_local_settings_migrated (id, instance_id, display_name, updated_at)
+          SELECT id, instance_id, display_name, updated_at FROM host_local_settings;
+        DROP TABLE host_local_settings;
+        ALTER TABLE host_local_settings_migrated RENAME TO host_local_settings;
+        COMMIT;
+      `)
+    }
+
+    const remoteCols = (
+      this.db.prepare("PRAGMA table_info(host_remote)").all() as {
+        name: string
+      }[]
+    ).map((col) => col.name)
+    if (remoteCols.includes("mdns_id") && !remoteCols.includes("instance_id")) {
+      this.db.exec(`
+        BEGIN;
+        ALTER TABLE host_remote RENAME COLUMN mdns_id TO instance_id;
+        UPDATE host_remote SET source = 'lan' WHERE source = 'mdns';
+        COMMIT;
+      `)
+    } else {
+      this.db.exec(
+        "UPDATE host_remote SET source = 'lan' WHERE source = 'mdns';"
+      )
+    }
   }
 
   close(): void {
@@ -141,7 +182,7 @@ export class HostStore {
   getLocalSettings(): HostLocalSettingsRecord {
     const existing = this.db
       .prepare(
-        `SELECT id, instance_id, display_name, mdns_enabled, mdns_preferred_ip, updated_at
+        `SELECT id, instance_id, display_name, updated_at
          FROM host_local_settings WHERE id = ?`
       )
       .get(LOCAL_HOST_ID) as LocalRow | undefined
@@ -152,22 +193,18 @@ export class HostStore {
       id: LOCAL_HOST_ID,
       instanceId: randomUUID(),
       displayName: os.hostname() || "本机",
-      mdnsEnabled: true,
-      mdnsPreferredIp: null,
       updatedAt: now,
     }
     this.db
       .prepare(
         `INSERT INTO host_local_settings (
-          id, instance_id, display_name, mdns_enabled, mdns_preferred_ip, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?)`
+          id, instance_id, display_name, updated_at
+        ) VALUES (?, ?, ?, ?)`
       )
       .run(
         created.id,
         created.instanceId,
         created.displayName,
-        created.mdnsEnabled ? 1 : 0,
-        created.mdnsPreferredIp,
         created.updatedAt
       )
     return created
@@ -175,8 +212,6 @@ export class HostStore {
 
   updateLocalSettings(patch: {
     displayName?: string
-    mdnsEnabled?: boolean
-    mdnsPreferredIp?: string | null
   }): HostLocalSettingsRecord {
     const current = this.getLocalSettings()
     const next: HostLocalSettingsRecord = {
@@ -185,29 +220,15 @@ export class HostStore {
         patch.displayName !== undefined
           ? patch.displayName.trim()
           : current.displayName,
-      mdnsEnabled:
-        patch.mdnsEnabled !== undefined
-          ? patch.mdnsEnabled
-          : current.mdnsEnabled,
-      mdnsPreferredIp:
-        patch.mdnsPreferredIp !== undefined
-          ? patch.mdnsPreferredIp
-          : current.mdnsPreferredIp,
       updatedAt: Date.now(),
     }
     this.db
       .prepare(
         `UPDATE host_local_settings
-         SET display_name = ?, mdns_enabled = ?, mdns_preferred_ip = ?, updated_at = ?
+         SET display_name = ?, updated_at = ?
          WHERE id = ?`
       )
-      .run(
-        next.displayName,
-        next.mdnsEnabled ? 1 : 0,
-        next.mdnsPreferredIp,
-        next.updatedAt,
-        LOCAL_HOST_ID
-      )
+      .run(next.displayName, next.updatedAt, LOCAL_HOST_ID)
     return next
   }
 
@@ -259,7 +280,7 @@ export class HostStore {
     port: number
     password: string
     source: HostSource
-    mdnsId: string | null
+    instanceId: string | null
     enabled: boolean
   }): HostRemoteRecord {
     const currentCount = this.countRemoteHosts()
@@ -277,7 +298,7 @@ export class HostStore {
       port: input.port,
       password: input.password,
       source: input.source,
-      mdnsId: input.mdnsId,
+      instanceId: input.instanceId,
       enabled: input.enabled,
       position: (maxRow?.max_pos ?? -1) + 1,
       createdAt: now,
@@ -286,7 +307,7 @@ export class HostStore {
     this.db
       .prepare(
         `INSERT INTO host_remote (
-          id, name, host, port, password, source, mdns_id, enabled, position, created_at, updated_at
+          id, name, host, port, password, source, instance_id, enabled, position, created_at, updated_at
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
@@ -296,7 +317,7 @@ export class HostStore {
         record.port,
         record.password,
         record.source,
-        record.mdnsId,
+        record.instanceId,
         record.enabled ? 1 : 0,
         record.position,
         record.createdAt,

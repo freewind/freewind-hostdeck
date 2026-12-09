@@ -15,6 +15,7 @@ export const HOST_API_PATHS = {
   list: "/api/hosts",
   localSettings: "/api/hosts/local",
   discover: "/api/hosts/discover",
+  beacon: "/api/hosts/beacon",
   create: "/api/hosts",
   item: "/api/hosts/:hostId",
   test: "/api/hosts/test",
@@ -39,9 +40,7 @@ export type LocalHostInfo = {
   readonly displayName: string
   readonly listenHost: string
   readonly port: number
-  readonly mdnsEnabled: boolean
-  readonly mdnsPreferredIp: string | null
-  readonly registeredIp: string | null
+  readonly primaryIp: string | null
   readonly interfaces: readonly HostInterfaceOption[]
 }
 
@@ -52,7 +51,7 @@ export type RemoteHostSummary = {
   readonly port: number
   readonly hasPassword: boolean
   readonly source: HostSource
-  readonly mdnsId: string | null
+  readonly instanceId: string | null
   readonly enabled: boolean
   readonly position: number
   readonly createdAt: UnixMillis
@@ -65,7 +64,6 @@ export type DiscoveredHostItem = {
   readonly ip: string
   readonly port: number
   readonly platform: string | null
-  readonly isSelf: boolean
   readonly alreadyAddedHostId: string | null
   readonly lastSeenAt: UnixMillis
 }
@@ -74,6 +72,8 @@ export type HostsOverviewResponse = {
   readonly local: LocalHostInfo
   readonly hosts: readonly RemoteHostSummary[]
   readonly discovered: readonly DiscoveredHostItem[]
+  readonly scannedSubnets: readonly string[]
+  readonly lastScannedAt: UnixMillis | null
 }
 
 export type HostTestResult = {
@@ -83,7 +83,7 @@ export type HostTestResult = {
   readonly instanceId: string | null
   readonly displayName: string | null
   readonly platform: string | null
-  readonly registeredIp: string | null
+  readonly lanIp: string | null
   readonly message: string
 }
 

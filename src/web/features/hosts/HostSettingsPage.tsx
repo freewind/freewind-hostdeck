@@ -25,7 +25,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@web/components/ui/card"
-import { Checkbox } from "@web/components/ui/checkbox"
 import {
   Empty,
   EmptyDescription,
@@ -35,13 +34,6 @@ import {
 } from "@web/components/ui/empty"
 import { Input } from "@web/components/ui/input"
 import { Label } from "@web/components/ui/label"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@web/components/ui/select"
 import { Skeleton } from "@web/components/ui/skeleton"
 import {
   ArrowRight,
@@ -50,12 +42,12 @@ import {
   Pencil,
   PlugZap,
   Plus,
-  Radio,
+  Radar,
   RefreshCw,
   Server,
   Trash2,
 } from "lucide-react"
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { toast } from "sonner"
 import {
   HostFormDialog,
@@ -71,8 +63,6 @@ import {
   useUpdateLocalHostSettings,
   useUpdateRemoteHost,
 } from "./queries"
-
-const AUTO_IP_VALUE = "__auto__"
 
 type HostSettingsPageProps = {
   onSelectHost: (hostId: string) => void
@@ -90,13 +80,10 @@ export const HostSettingsPage = ({ onSelectHost }: HostSettingsPageProps) => {
   const local = query.data?.local
   const remoteHosts = query.data?.hosts ?? []
   const discovered = query.data?.discovered ?? []
+  const scannedSubnets = query.data?.scannedSubnets ?? []
+  const lastScannedAt = query.data?.lastScannedAt ?? null
 
   const [displayNameDraft, setDisplayNameDraft] = useState<string | null>(null)
-  const [mdnsEnabledDraft, setMdnsEnabledDraft] = useState<boolean | null>(null)
-  const [preferredIpDraft, setPreferredIpDraft] = useState<
-    string | null | undefined
-  >(undefined)
-
   const [formInitial, setFormInitial] = useState<HostFormInitialValue | null>(
     null
   )
@@ -109,18 +96,7 @@ export const HostSettingsPage = ({ onSelectHost }: HostSettingsPageProps) => {
     Record<string, HostTestResult>
   >({})
 
-  // 进入主机设置时主动发起一次 mDNS 广播刷新，尽快呈现局域网邻居。
-  const triggerDiscover = discover.mutate
-  useEffect(() => {
-    triggerDiscover()
-  }, [triggerDiscover])
-
   const currentDisplayName = displayNameDraft ?? local?.displayName ?? ""
-  const currentMdnsEnabled = mdnsEnabledDraft ?? local?.mdnsEnabled ?? true
-  const currentPreferredIp =
-    preferredIpDraft !== undefined
-      ? preferredIpDraft
-      : (local?.mdnsPreferredIp ?? null)
 
   const handleSaveLocal = async (): Promise<void> => {
     const trimmed = currentDisplayName.trim()
@@ -131,13 +107,9 @@ export const HostSettingsPage = ({ onSelectHost }: HostSettingsPageProps) => {
     try {
       await updateLocal.mutateAsync({
         displayName: trimmed,
-        mdnsEnabled: currentMdnsEnabled,
-        mdnsPreferredIp: currentPreferredIp,
       })
       setDisplayNameDraft(null)
-      setMdnsEnabledDraft(null)
-      setPreferredIpDraft(undefined)
-      toast.success("已更新本机名称与 mDNS 广播配置")
+      toast.success("已更新本机名称")
     } catch (error) {
       toast.error(describeError(error))
     }
@@ -146,7 +118,13 @@ export const HostSettingsPage = ({ onSelectHost }: HostSettingsPageProps) => {
   const handleRefreshDiscover = async (): Promise<void> => {
     try {
       const result = await discover.mutateAsync()
-      toast.success(`扫描完成，发现 ${result.discovered.length} 台主机`)
+      if (result.scannedSubnets.length === 0) {
+        toast.warning("未检测到可用的局域网 IPv4，无法扫描 /24 网段")
+        return
+      }
+      toast.success(
+        `扫描完成（${result.scannedSubnets.join("、")}），发现 ${result.discovered.length} 台主机`
+      )
     } catch (error) {
       toast.error(describeError(error))
     }
@@ -161,7 +139,7 @@ export const HostSettingsPage = ({ onSelectHost }: HostSettingsPageProps) => {
       port: local?.port ?? 51510,
       hasExistingPassword: false,
       source: "manual",
-      mdnsId: null,
+      instanceId: null,
       enabled: true,
     })
   }
@@ -174,8 +152,8 @@ export const HostSettingsPage = ({ onSelectHost }: HostSettingsPageProps) => {
       host: item.ip,
       port: item.port,
       hasExistingPassword: false,
-      source: "mdns",
-      mdnsId: item.instanceId,
+      source: "lan",
+      instanceId: item.instanceId,
       enabled: true,
     })
   }
@@ -189,7 +167,7 @@ export const HostSettingsPage = ({ onSelectHost }: HostSettingsPageProps) => {
       port: item.port,
       hasExistingPassword: item.hasPassword,
       source: item.source,
-      mdnsId: item.mdnsId,
+      instanceId: item.instanceId,
       enabled: item.enabled,
     })
   }
@@ -219,7 +197,7 @@ export const HostSettingsPage = ({ onSelectHost }: HostSettingsPageProps) => {
           port: payload.port,
           password: payload.password ?? "",
           source: payload.source,
-          mdnsId: payload.mdnsId,
+          instanceId: payload.instanceId,
           enabled: payload.enabled,
         })
         toast.success(`已添加主机「${created.name}」`)
@@ -259,21 +237,6 @@ export const HostSettingsPage = ({ onSelectHost }: HostSettingsPageProps) => {
     }
   }
 
-  const selectedIpLabel = (() => {
-    if (!currentPreferredIp) {
-      const first = local?.interfaces[0]
-      return first
-        ? `自动优选（当前：${first.interfaceName} · ${first.address}）`
-        : "自动优选物理局域网 IP"
-    }
-    const matched = local?.interfaces.find(
-      (item) => item.address === currentPreferredIp
-    )
-    return matched
-      ? `${matched.interfaceName} · ${matched.address}`
-      : currentPreferredIp
-  })()
-
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -290,7 +253,7 @@ export const HostSettingsPage = ({ onSelectHost }: HostSettingsPageProps) => {
               ) : (
                 <RefreshCw aria-hidden="true" />
               )}
-              扫描局域网
+              {discover.isPending ? "扫描中…" : "扫描局域网"}
             </Button>
             <Button type="button" onClick={openManualAdd}>
               <Plus aria-hidden="true" />
@@ -321,26 +284,24 @@ export const HostSettingsPage = ({ onSelectHost }: HostSettingsPageProps) => {
               <div className="space-y-1">
                 <CardTitle className="flex items-center gap-2 text-base">
                   <Laptop aria-hidden="true" className="size-4" />
-                  本机监听与 mDNS 广播
+                  本机监听与局域网地址
                 </CardTitle>
                 <CardDescription>
                   后端启动即监听 {local.listenHost}:{local.port}
-                  ，多网卡环境下通过 mDNS 仅注册下方选定的局域网
-                  IP，避免虚拟网卡 IP 导致无法连接。
+                  ，自动过滤回环、隧道（utun/wg）、FakeIP（198.18/15）与
+                  CGNAT（100.64/10）后确定本机局域网 IPv4。
                 </CardDescription>
               </div>
-              <Badge variant={local.registeredIp ? "secondary" : "outline"}>
-                {local.mdnsEnabled && local.registeredIp
-                  ? `mDNS 已注册：${local.registeredIp}:${local.port}`
-                  : local.mdnsEnabled
-                    ? "无可用局域网 IPv4"
-                    : "mDNS 已关闭"}
+              <Badge variant={local.primaryIp ? "secondary" : "outline"}>
+                {local.primaryIp
+                  ? `局域网 IP：${local.primaryIp}:${local.port}`
+                  : "无可用局域网 IPv4"}
               </Badge>
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div className="space-y-2">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+              <div className="flex-1 space-y-2">
                 <Label htmlFor="local-host-name">本机显示名称</Label>
                 <Input
                   id="local-host-name"
@@ -349,56 +310,40 @@ export const HostSettingsPage = ({ onSelectHost }: HostSettingsPageProps) => {
                   onChange={(event) => setDisplayNameDraft(event.target.value)}
                 />
               </div>
-
-              <div className="space-y-2">
-                <Label>mDNS 注册广播 IP</Label>
-                <Select
-                  value={currentPreferredIp ?? AUTO_IP_VALUE}
-                  onValueChange={(value) => {
-                    if (value === null) return
-                    setPreferredIpDraft(value === AUTO_IP_VALUE ? null : value)
-                  }}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue>{selectedIpLabel}</SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={AUTO_IP_VALUE}>
-                      自动优选物理局域网 IP
-                    </SelectItem>
-                    {local.interfaces.map((item) => (
-                      <SelectItem key={item.address} value={item.address}>
-                        {`${item.interfaceName} · ${item.address}${item.recommended ? "（推荐）" : ""}`}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <Checkbox
-                  id="local-mdns-enabled"
-                  checked={currentMdnsEnabled}
-                  disabled={updateLocal.isPending}
-                  onCheckedChange={(checked) =>
-                    setMdnsEnabledDraft(checked === true)
-                  }
-                />
-                <Label htmlFor="local-mdns-enabled">
-                  启用 mDNS 局域网广播（_computer-mgr._tcp）
-                </Label>
-              </div>
               <Button
                 type="button"
                 variant="outline"
                 disabled={updateLocal.isPending}
                 onClick={() => void handleSaveLocal()}
               >
-                {updateLocal.isPending ? "保存中…" : "保存本机设置"}
+                {updateLocal.isPending ? "保存中…" : "保存本机名称"}
               </Button>
             </div>
+
+            {local.interfaces.length > 0 ? (
+              <div className="space-y-1.5">
+                <p className="text-xs text-muted-foreground">
+                  可用局域网网卡（按优先级排序）：
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {local.interfaces.map((item) => (
+                    <Badge
+                      key={`${item.interfaceName}:${item.address}`}
+                      variant={item.recommended ? "secondary" : "outline"}
+                      className="font-mono text-xs"
+                    >
+                      {item.interfaceName} · {item.address}
+                      {item.recommended ? "（主选）" : ""}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                当前未识别到可用局域网 IPv4（请检查 Wi-Fi /
+                以太网连接或路由表）。
+              </p>
+            )}
           </CardContent>
         </Card>
       ) : null}
@@ -408,13 +353,21 @@ export const HostSettingsPage = ({ onSelectHost }: HostSettingsPageProps) => {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="space-y-1">
               <CardTitle className="flex items-center gap-2 text-base">
-                <Radio aria-hidden="true" className="size-4" />
-                局域网发现的主机（mDNS）
+                <Radar aria-hidden="true" className="size-4" />
+                局域网扫描结果
               </CardTitle>
               <CardDescription>
-                列表中的 IP 为目标主机通过 mDNS
-                注册的可连地址；点击「添加连接」可带入 IP 与端口。
+                仅在手动点击「扫描局域网」时按本机可用 IPv4 推导 /24
+                网段并探测目标端口（通过随机 runtimeToken 自动排除本进程回环）。
               </CardDescription>
+              {lastScannedAt !== null ? (
+                <p className="text-xs text-muted-foreground">
+                  最近扫描：{new Date(lastScannedAt).toLocaleTimeString()}
+                  {scannedSubnets.length > 0
+                    ? ` · 网段 ${scannedSubnets.join("、")}`
+                    : ""}
+                </p>
+              ) : null}
             </div>
             <Badge variant="outline">{discovered.length} 台</Badge>
           </div>
@@ -424,12 +377,17 @@ export const HostSettingsPage = ({ onSelectHost }: HostSettingsPageProps) => {
             <Empty className="border py-6">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
-                  <Radio />
+                  <Radar />
                 </EmptyMedia>
-                <EmptyTitle>暂未发现其他局域网主机</EmptyTitle>
+                <EmptyTitle>
+                  {lastScannedAt === null
+                    ? "尚未扫描局域网"
+                    : "未发现其他局域网主机"}
+                </EmptyTitle>
                 <EmptyDescription>
-                  请确认目标电脑已启动本服务、与本机处于同一局域网并开启了
-                  mDNS，或直接点击右上角「手动添加主机」。
+                  {lastScannedAt === null
+                    ? "点击右上角「扫描局域网」手动探测同网段主机（不会自动扫描），或直接点击「手动添加主机」。"
+                    : "请确认目标电脑已启动本服务、与本机处于同一 /24 局域网，或直接点击右上角「手动添加主机」。"}
                 </EmptyDescription>
               </EmptyHeader>
             </Empty>
@@ -437,15 +395,12 @@ export const HostSettingsPage = ({ onSelectHost }: HostSettingsPageProps) => {
             <div className="divide-y rounded-md border">
               {discovered.map((item) => (
                 <div
-                  key={item.instanceId}
+                  key={`${item.instanceId}:${item.ip}:${item.port}`}
                   className="flex flex-wrap items-center justify-between gap-3 p-3"
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium">{item.name}</span>
-                      {item.isSelf ? (
-                        <Badge variant="secondary">本机</Badge>
-                      ) : null}
                       {item.alreadyAddedHostId ? (
                         <Badge variant="outline">已添加</Badge>
                       ) : null}
@@ -454,12 +409,12 @@ export const HostSettingsPage = ({ onSelectHost }: HostSettingsPageProps) => {
                       ) : null}
                     </div>
                     <p className="font-mono text-xs text-muted-foreground">
-                      mDNS 注册地址：{item.ip}:{item.port}
+                      扫描地址：{item.ip}:{item.port}
                     </p>
                   </div>
 
                   <div className="flex shrink-0 items-center gap-2">
-                    {item.isSelf ? null : item.alreadyAddedHostId ? (
+                    {item.alreadyAddedHostId ? (
                       <Button
                         type="button"
                         size="sm"
@@ -513,7 +468,7 @@ export const HostSettingsPage = ({ onSelectHost }: HostSettingsPageProps) => {
                 </EmptyMedia>
                 <EmptyTitle>还没有配置远程主机</EmptyTitle>
                 <EmptyDescription>
-                  你可以从上方 mDNS 列表直接添加局域网电脑，或手动输入 IP
+                  你可以从上方局域网扫描结果直接添加电脑，或手动输入 IP
                   与端口连接。
                 </EmptyDescription>
               </EmptyHeader>
@@ -531,7 +486,7 @@ export const HostSettingsPage = ({ onSelectHost }: HostSettingsPageProps) => {
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-medium">{item.name}</span>
                         <Badge variant="outline">
-                          {item.source === "mdns" ? "mDNS" : "手动"}
+                          {item.source === "lan" ? "局域网扫描" : "手动"}
                         </Badge>
                         {item.hasPassword ? (
                           <Badge variant="secondary">已配密码</Badge>

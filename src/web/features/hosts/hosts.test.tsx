@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { HostsOverviewResponse } from "@shared/api-contract"
+import { discoverLanHosts } from "@shared/client-api"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -14,9 +15,7 @@ const sampleOverview: HostsOverviewResponse = {
     displayName: "MacBook-Pro",
     listenHost: "0.0.0.0",
     port: 51510,
-    mdnsEnabled: true,
-    mdnsPreferredIp: null,
-    registeredIp: "192.168.1.59",
+    primaryIp: "192.168.1.59",
     interfaces: [
       { interfaceName: "en1", address: "192.168.1.59", recommended: true },
       { interfaceName: "en0", address: "10.0.0.12", recommended: false },
@@ -30,7 +29,7 @@ const sampleOverview: HostsOverviewResponse = {
       port: 51510,
       hasPassword: true,
       source: "manual",
-      mdnsId: null,
+      instanceId: null,
       enabled: true,
       position: 0,
       createdAt: 1000,
@@ -43,26 +42,29 @@ const sampleOverview: HostsOverviewResponse = {
       port: 51510,
       hasPassword: false,
       source: "manual",
-      mdnsId: null,
+      instanceId: null,
       enabled: false,
       position: 1,
       createdAt: 1000,
       updatedAt: 1000,
     },
   ],
-  discovered: [
-    {
-      instanceId: "inst-linux",
-      name: "Ubuntu-Server",
-      ip: "192.168.1.88",
-      port: 51510,
-      platform: "linux",
-      isSelf: false,
-      alreadyAddedHostId: null,
-      lastSeenAt: 1000,
-    },
-  ],
+  discovered: [],
+  scannedSubnets: [],
+  lastScannedAt: null,
 }
+
+const scannedResult = [
+  {
+    instanceId: "inst-linux",
+    name: "Ubuntu-Server",
+    ip: "192.168.1.88",
+    port: 51510,
+    platform: "linux",
+    alreadyAddedHostId: null,
+    lastSeenAt: 1000,
+  },
+]
 
 vi.mock("@shared/client-api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@shared/client-api")>()
@@ -70,13 +72,16 @@ vi.mock("@shared/client-api", async (importOriginal) => {
     ...actual,
     fetchHosts: vi.fn(async () => sampleOverview),
     discoverLanHosts: vi.fn(async () => ({
-      discovered: sampleOverview.discovered,
+      discovered: scannedResult,
+      scannedSubnets: ["192.168.1.0/24"],
+      scannedAt: 2000,
     })),
   }
 })
 
 afterEach(() => {
   cleanup()
+  vi.clearAllMocks()
 })
 
 describe("Hosts UI components", () => {
@@ -130,7 +135,7 @@ describe("Hosts UI components", () => {
     spy.mockRestore()
   })
 
-  it("HostSettingsPage 展示 mDNS 注册 IP 并在点击添加连接时自动预填", async () => {
+  it("HostSettingsPage 默认不自动扫描，点击「扫描局域网」后展示结果并支持预填添加", async () => {
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     })
@@ -141,9 +146,14 @@ describe("Hosts UI components", () => {
     )
 
     expect(
-      await screen.findByText("mDNS 已注册：192.168.1.59:51510")
+      await screen.findByText("局域网 IP：192.168.1.59:51510")
     ).toBeTruthy()
-    expect(screen.getByText("mDNS 注册地址：192.168.1.88:51510")).toBeTruthy()
+    expect(screen.getByText("尚未扫描局域网")).toBeTruthy()
+    expect(discoverLanHosts).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole("button", { name: /扫描局域网/ }))
+    expect(await screen.findByText("扫描地址：192.168.1.88:51510")).toBeTruthy()
+    expect(discoverLanHosts).toHaveBeenCalledTimes(1)
 
     fireEvent.click(screen.getByRole("button", { name: /添加连接/ }))
     const ipInput = screen.getByLabelText("IP 或主机名") as HTMLInputElement

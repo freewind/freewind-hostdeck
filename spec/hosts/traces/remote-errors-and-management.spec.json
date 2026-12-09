@@ -10,9 +10,7 @@
       "displayName": "MacBook-Pro",
       "listenHost": "0.0.0.0",
       "port": 51510,
-      "mdnsEnabled": true,
-      "mdnsPreferredIp": null,
-      "registeredIp": "192.168.1.59",
+      "primaryIp": "192.168.1.59",
       "interfaces": []
     },
     "remoteHosts": [
@@ -23,7 +21,7 @@
         "port": 51510,
         "hasPassword": true,
         "source": "manual",
-        "mdnsId": null,
+        "instanceId": null,
         "enabled": true,
         "position": 0,
         "createdAt": 1700000001000,

@@ -16,7 +16,7 @@
 | 页面 | 路由键值 | 规范入口 | 核心覆盖点 |
 | :--- | :--- | :--- | :--- |
 | 概览 | `overview` | [dashboard/spec.md](dashboard/spec.md) | 轮询与可见性恢复、排序与压力告警、不可用提示 |
-| 主机设置 | `hosts` | [hosts/spec.md](hosts/spec.md) | 0.0.0.0 监听、mDNS 精准 IP 注册与发现、手动 IP 连接、顶部主机标签与反向代理隔离 |
+| 主机设置 | `hosts` | [hosts/spec.md](hosts/spec.md) | 0.0.0.0 监听、本机 IPv4 筛选与手动 /24 局域网扫描、手动 IP 连接、顶部主机标签与反向代理隔离 |
 | 文件管理 | `files` | [files/spec.md](files/spec.md) | 路径边界与符号链接防越界、重命名/删除确认、搜索、移动抽屉、分片上传、Finder 多标签/收藏/剪贴板/左右上下双屏拖拽 |
 | 图片相册 | `photos` | [photos/spec.md](photos/spec.md) | 多目录扫描与缩略图缓存、每行列数调节、Shift 连续多选、上传/批量下载删除、灯箱预览 |
 | 视频库 | `videos` | [videos/spec.md](videos/spec.md) | 多目录扫描与封面抽取、每行列数调节、Shift 连续多选、HTTP Range 流式播放与批量操作 |
