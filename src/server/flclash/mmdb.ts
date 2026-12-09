@@ -230,12 +230,13 @@ export const pickNumber = (value: MmdbValue, path: string): number | null => {
 export const walkMmdb = (
   buffer: Buffer,
   meta: MmdbMeta,
-  onRecord: (cidr: string, data: MmdbValue) => void
+  onRecord: (getCidr: () => string, data: MmdbValue) => void
 ): void => {
   const context: Context = { buffer, dataStart: dataStartOf(meta) }
   const totalBits = meta.ipVersion === 6 ? 128 : 32
   const path: number[] = []
   const cache = new Map<number, MmdbValue>()
+  let prefixNonZero = 0
 
   const dataAt = (offset: number): MmdbValue => {
     const cached = cache.get(offset)
@@ -247,6 +248,8 @@ export const walkMmdb = (
 
   const visit = (node: number, depth: number): void => {
     for (const bit of [0, 1]) {
+      const bitIndex = path.length
+      if (bit === 1 && bitIndex < 96) prefixNonZero += 1
       path.push(bit)
       const record = readRecord(buffer, meta, node, bit)
       if (record === meta.nodeCount) {
@@ -255,19 +258,23 @@ export const walkMmdb = (
         const offset = record - meta.nodeCount - DATA_SECTION_SEPARATOR
         const value = dataAt(offset)
         const isIpv4 =
-          meta.ipVersion === 6 &&
-          path.length >= 96 &&
-          path.slice(0, 96).every((item) => item === 0)
-        if (isIpv4) {
-          const hostBits = path.slice(96)
-          onRecord(formatCidr(bitsToBytes(hostBits, 4), hostBits.length), value)
-        } else {
-          onRecord(formatCidr(bitsToBytes(path, 16), path.length), value)
+          meta.ipVersion === 6 && path.length >= 96 && prefixNonZero === 0
+        let cachedCidr: string | null = null
+        // 仅在调用方确实需要展示预览网段时才分配 Buffer 并格式化 CIDR
+        const snapshot = isIpv4 ? path.slice(96) : path.slice()
+        const getCidr = (): string => {
+          if (cachedCidr !== null) return cachedCidr
+          cachedCidr = isIpv4
+            ? formatCidr(bitsToBytes(snapshot, 4), snapshot.length)
+            : formatCidr(bitsToBytes(snapshot, 16), snapshot.length)
+          return cachedCidr
         }
+        onRecord(getCidr, value)
       } else if (depth + 1 < totalBits) {
         visit(record, depth + 1)
       }
       path.pop()
+      if (bit === 1 && bitIndex < 96) prefixNonZero -= 1
     }
   }
 

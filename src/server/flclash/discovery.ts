@@ -151,7 +151,7 @@ export const resolveControllerTarget = async (
   const enabled = env.FLCLASH_AUTO_DISCOVER !== "0"
   if (!enabled) {
     const error = new ControllerError(
-      "FlClash 自动发现已关闭，且未配置 FLCLASH_CONTROLLER_URL",
+      "代理控制接口自动发现已关闭，且未配置 Controller URL",
       "not_configured"
     )
     lastFailure = { error, at: now() }
@@ -166,7 +166,7 @@ export const resolveControllerTarget = async (
     configText = await readFile(configFile, "utf8")
   } catch {
     const error = new ControllerError(
-      `找不到 FlClash 运行时配置：${configFile}（请先启动 FlClash）`,
+      `找不到 FlClash / Mihomo 运行时配置：${configFile}（请先启动代理服务）`,
       "not_configured"
     )
     lastFailure = { error, at: now() }
@@ -176,7 +176,7 @@ export const resolveControllerTarget = async (
   const extracted = extractRuntimeConfigController(configText)
   if (extracted.kind === "disabled") {
     const error = new ControllerError(
-      "FlClash 外部控制器未开启；请在 FlClash 设置中开启「外部控制器」",
+      "外部控制器未开启；请在 FlClash 设置或 config.yaml 中开启 external-controller",
       "controller_disabled"
     )
     lastFailure = { error, at: now() }
@@ -184,7 +184,7 @@ export const resolveControllerTarget = async (
   }
   if (extracted.kind === "invalid") {
     const error = new ControllerError(
-      `FlClash config.yaml 中的 external-controller 不是本机回环地址：${extracted.raw}`,
+      `config.yaml 中的 external-controller 不是本机可连接地址：${extracted.raw}`,
       "not_configured"
     )
     lastFailure = { error, at: now() }
@@ -206,12 +206,12 @@ export const resolveControllerTarget = async (
   }
 
   const error = new ControllerError(
-    `FlClash 控制接口暂不可达（${describeTarget(candidate)}），请确认 FlClash 正在运行`,
+    `FlClash / Mihomo 控制接口暂不可达（${describeTarget(candidate)}），请确认代理核心正在运行`,
     "unavailable"
   )
   lastFailure = { error, at: now() }
   console.warn(
-    `[computer-manager] FlClash 控制接口不可达：${describeTarget(candidate)}`
+    `[computer-manager] FlClash / Mihomo 控制接口不可达：${describeTarget(candidate)}`
   )
   throw error
 }

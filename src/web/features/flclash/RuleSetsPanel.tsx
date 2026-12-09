@@ -715,7 +715,7 @@ export const RuleSetsPanel = () => {
         <div>
           <h2 className="text-sm font-medium">可复用规则集（Rule Sets）</h2>
           <p className="text-xs text-muted-foreground">
-            维护与出口组解耦的通用规则集；导出 FlClash
+            维护与出口组解耦的通用规则集；导出 FlClash / Mihomo
             覆写脚本可挂到任意机场订阅，导出 rule-providers YAML
             可在自定义配置、手机与路由器复用
           </p>
@@ -759,7 +759,7 @@ export const RuleSetsPanel = () => {
           <CardHeader>
             <CardTitle>还没有可复用规则集</CardTitle>
             <CardDescription>
-              你可以先点「一键导入」直接把当前 FlClash config.yaml（例如
+              你可以先点「一键导入」直接把当前运行时 config.yaml（例如
               AI美国）里的规则抽离成独立规则集
               {query.data?.hasLegacyMergeConfig
                 ? `，或迁移历史 Clash Verge 中的 ${query.data.legacyCustomRuleCount} 条规则`

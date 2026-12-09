@@ -71,8 +71,8 @@ const GeoSiteView = () => {
         <p>
           GeoSite.dat 是域名分类库（如
           cn、ads、openai、google）。在可复用规则集里写 GEOSITE
-          规则时，会自动对照这里的分类名校验。数据由 FlClash
-          在「资源」页下载维护。
+          规则时，会自动对照这里的分类名校验。数据由 FlClash / Mihomo
+          在运行目录中维护。
         </p>
       </GeoIntro>
       {query.isError ? (
@@ -494,7 +494,7 @@ export const GeoDatabasesPanel = () => {
           query={geoipDbQuery}
           intro={
             <p>
-              FlClash 默认使用 MetaCubeX 的 GEOIP.metadb（MaxMind DB
+              FlClash / Mihomo 默认使用 MetaCubeX 的 GEOIP.metadb（MaxMind DB
               变体，支持多标签如 CN、PRIVATE、NETFLIX，同时兼容传统
               Country.mmdb）。
             </p>

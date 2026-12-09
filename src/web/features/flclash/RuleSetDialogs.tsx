@@ -2,6 +2,7 @@ import type {
   FlClashRoutingResponse,
   FlClashRuleSet,
 } from "@shared/api-contract"
+import { fetchHosts, getActiveHostId } from "@shared/client-api"
 import {
   type ExportProviderSource,
   isValidRuleSetSlug,
@@ -11,6 +12,7 @@ import {
   renderRuleProviderYamlSnippet,
 } from "@shared/flclash-rules"
 import { describeError } from "@shared/format"
+import { useQuery } from "@tanstack/react-query"
 import { ActionButton } from "@web/components/ActionButton"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
@@ -58,11 +60,28 @@ export const ExportReuseDialog = (props: {
 }) => {
   const [format, setFormat] = useState<"script" | "yaml">("script")
   const [source, setSource] = useState<ExportProviderSource>("file")
-  const [httpBaseUrl, setHttpBaseUrl] = useState(() =>
-    typeof window !== "undefined"
+  const [customHttpBaseUrl, setCustomHttpBaseUrl] = useState<string | null>(
+    null
+  )
+  const activeHostId = getActiveHostId()
+  const hostsQuery = useQuery({
+    queryKey: ["hosts", "overview", "export-base-url"],
+    queryFn: ({ signal }) => fetchHosts({ signal }),
+    enabled: props.open && activeHostId !== "local",
+    staleTime: 60_000,
+  })
+  const defaultHttpBaseUrl = useMemo(() => {
+    if (activeHostId !== "local") {
+      const target = hostsQuery.data?.hosts.find(
+        (item) => item.id === activeHostId
+      )
+      if (target) return `http://${target.host}:${target.port}`
+    }
+    return typeof window !== "undefined"
       ? window.location.origin
       : "http://127.0.0.1:51510"
-  )
+  }, [activeHostId, hostsQuery.data])
+  const httpBaseUrl = customHttpBaseUrl ?? defaultHttpBaseUrl
   const [selectedSlugs, setSelectedSlugs] = useState<string[] | null>(null)
   const [targetOverrides, setTargetOverrides] = useState<
     Record<string, string>
@@ -142,9 +161,9 @@ export const ExportReuseDialog = (props: {
         <DialogHeader>
           <DialogTitle>导出与跨订阅复用</DialogTitle>
           <DialogDescription>
-            勾选要挂载的规则集并指定出口组：生成 FlClash
+            勾选要挂载的规则集并指定出口组：生成 FlClash / Mihomo
             覆写脚本可挂到任意机场订阅，生成 YAML 片段可贴入自定义配置、手机
-            FlClash 或 OpenClash。
+            FlClash 或路由器 Mihomo。
           </DialogDescription>
         </DialogHeader>
 
@@ -164,7 +183,7 @@ export const ExportReuseDialog = (props: {
                 }}
               >
                 <ToggleGroupItem value="script">
-                  FlClash 覆写脚本（合并进任意订阅）
+                  覆写脚本（合并进任意订阅）
                 </ToggleGroupItem>
                 <ToggleGroupItem value="yaml">
                   rule-providers YAML 片段
@@ -206,7 +225,7 @@ export const ExportReuseDialog = (props: {
               <Input
                 id="flclash-export-base-url"
                 value={httpBaseUrl}
-                onChange={(event) => setHttpBaseUrl(event.target.value)}
+                onChange={(event) => setCustomHttpBaseUrl(event.target.value)}
                 placeholder="http://192.168.1.10:51510"
               />
             </label>

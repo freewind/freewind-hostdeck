@@ -27,8 +27,9 @@ const sectionNotice = (
   if (!availability || availability.state === "available") return null
   if (availability.message) return `${label}：${availability.message}`
   const fallback: Record<string, string> = {
-    controller_disabled: "FlClash 外部控制器未开启；请在 FlClash 设置中开启",
-    not_configured: "未发现本机 FlClash 控制接口",
+    controller_disabled:
+      "外部控制器未开启；请在 FlClash 设置或 config.yaml 中开启 external-controller",
+    not_configured: "未发现本机 FlClash / Mihomo 控制接口",
     unauthorized: "控制接口认证失败；请检查 secret 配置",
     unavailable: "控制接口不可用；当前数据可能过期",
   }
@@ -51,7 +52,7 @@ export const FlClashPage = () => {
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <header className="flex flex-col gap-2 border-b px-4 py-3">
         <div className="flex flex-wrap items-center gap-2">
-          <PageHeader title="FlClash" loading={model.isLoading} />
+          <PageHeader title="FlClash / Mihomo" loading={model.isLoading} />
           {notices.length > 0 ? (
             <span
               role="status"
@@ -80,7 +81,7 @@ export const FlClashPage = () => {
           <div className="space-y-6">
             {model.isLoading ? (
               <p className="text-sm text-muted-foreground">
-                正在读取 FlClash 内核状态…
+                正在读取代理内核状态…
               </p>
             ) : null}
             <StatusCards status={model.status} />

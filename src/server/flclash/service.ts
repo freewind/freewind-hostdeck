@@ -191,6 +191,10 @@ export const getFlClashStatus = async (): Promise<FlClashStatus> => {
         configAvailable && typeof config["mixed-port"] === "number"
           ? config["mixed-port"]
           : null,
+      allowLan:
+        configAvailable && typeof config["allow-lan"] === "boolean"
+          ? config["allow-lan"]
+          : null,
     },
     traffic: {
       uploadRate: trafficAvailable ? nullableNumber(traffic.up) : null,

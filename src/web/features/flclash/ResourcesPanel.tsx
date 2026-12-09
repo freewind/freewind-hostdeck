@@ -34,7 +34,7 @@ const RuntimeConfigView = () => {
       <div>
         <h3 className="text-sm font-medium">当前生效 config.yaml（已脱敏）</h3>
         <p className="text-xs text-muted-foreground">
-          只读展示 FlClash 实时编译生成的完整配置，secret 字段已在服务端脱敏替换
+          只读展示当前生效的完整 config.yaml，secret 字段已在服务端脱敏替换
         </p>
       </div>
       {query.isError ? (

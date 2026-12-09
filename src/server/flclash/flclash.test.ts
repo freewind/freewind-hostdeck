@@ -145,6 +145,83 @@ describe("FlClash host readonly reader", () => {
     await expect(readFlClashProviderFile("../config", dir)).rejects.toThrow()
     expect(compileMihomoFilter("(?i)us")?.test("US 01")).toBe(true)
   })
+
+  it("支持无 database.sqlite 的纯 Mihomo：提取 proxy-providers.url、默认缓存路径与内联 proxies", async () => {
+    const dir = createTempDir()
+    const cacheDir = path.join(dir, "proxy_providers")
+    await mkdir(cacheDir, { recursive: true })
+
+    writeFileSync(
+      path.join(cacheDir, "Capybara.yaml"),
+      [
+        "proxies:",
+        "  - { name: '🇺🇸 US 02', type: vless, server: us2.example.com, port: 443 }",
+      ].join("\n")
+    )
+    writeFileSync(
+      path.join(cacheDir, "Backup.yaml"),
+      [
+        "proxies:",
+        "  - { name: '🇭🇰 HK 02', type: ss, server: hk2.example.com, port: 8443 }",
+      ].join("\n")
+    )
+
+    writeFileSync(
+      path.join(dir, "config.yaml"),
+      [
+        'external-controller: "0.0.0.0:9090"',
+        'secret: "mihomo-secret-value"',
+        "proxies:",
+        "  - { name: '🇯🇵 JP Inline', type: trojan, server: jp.example.com, port: 443 }",
+        "proxy-providers:",
+        "  Capybara:",
+        '    type: "http"',
+        '    url: "https://sub.example.com/capybara"',
+        '    path: "./proxy_providers/Capybara.yaml"',
+        "  Backup:",
+        '    type: "http"',
+        '    url: "https://sub.example.com/backup"',
+        "  ImplicitOnly:",
+        '    type: "http"',
+        '    url: "https://sub.example.com/missing"',
+        "proxy-groups:",
+        '  - name: "自动选择"',
+        '    type: "url-test"',
+        "    use:",
+        '      - "Capybara"',
+        "    proxies:",
+        '      - "🇯🇵 JP Inline"',
+        "rules:",
+        '  - "MATCH,自动选择"',
+      ].join("\n")
+    )
+
+    const result = await readFlClashProviders(dir)
+    const capybara = result.providers.find((item) => item.name === "Capybara")
+    expect(capybara?.url).toBe("https://sub.example.com/capybara")
+    expect(capybara?.nodeCount).toBe(1)
+    expect(capybara?.usedByGroups).toEqual(["自动选择"])
+
+    const backup = result.providers.find((item) => item.name === "Backup")
+    expect(backup?.url).toBe("https://sub.example.com/backup")
+    expect(backup?.nodeCount).toBe(1)
+
+    const implicit = result.providers.find(
+      (item) => item.name === "ImplicitOnly"
+    )
+    expect(implicit?.url).toBe("https://sub.example.com/missing")
+    expect(implicit?.nodeCount).toBe(0)
+    await expect(
+      readFlClashProviderFile(implicit?.id ?? "", dir)
+    ).rejects.toThrow("尚未下载到本地")
+
+    const inline = result.providers.find((item) => item.id === "__inline__")
+    expect(inline?.nodeCount).toBe(1)
+    expect(inline?.usedByGroups).toEqual(["自动选择"])
+    const inlineFile = await readFlClashProviderFile("__inline__", dir)
+    expect(inlineFile.content).toContain("JP Inline")
+    expect(inlineFile.content).not.toContain("mihomo-secret-value")
+  })
 })
 
 describe("FlClashRuleSetStore", () => {

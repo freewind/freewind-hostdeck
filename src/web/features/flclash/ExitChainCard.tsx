@@ -12,6 +12,8 @@ import {
 } from "@web/components/ui/card"
 import { Fragment } from "react"
 
+const BUILTIN_PROXIES = new Set(["DIRECT", "REJECT", "PASS", "COMPATIBLE"])
+
 export const ExitChainCard = (props: {
   providers: FlClashProvidersResponse | undefined
   providersIsError: boolean
@@ -21,10 +23,14 @@ export const ExitChainCard = (props: {
   const activeProviders = (props.providers?.providers ?? []).filter(
     (item) => item.inRuntimeConfig
   )
-  const totalNodes = activeProviders.reduce(
+  const providerNodes = activeProviders.reduce(
     (sum, item) => sum + item.nodeCount,
     0
   )
+  const runtimeLeafNodes = (props.proxies?.proxies ?? []).filter(
+    (item) => item.members.length === 0 && !BUILTIN_PROXIES.has(item.name)
+  ).length
+  const totalNodes = providerNodes > 0 ? providerNodes : runtimeLeafNodes
   const chain = resolveExitChain(
     props.proxies?.proxies ?? [],
     props.routing?.matchTarget
@@ -41,7 +47,7 @@ export const ExitChainCard = (props: {
           {props.providersIsError
             ? "读取订阅源摘要失败"
             : props.providers === undefined
-              ? "正在读取 FlClash 订阅源…"
+              ? "正在读取订阅源…"
               : `已挂载 ${activeProviders.length} 个订阅源 · 共 ${totalNodes} 个节点 · ${props.routing?.groups.length ?? 0} 个代理组 · ${props.routing?.rules.length ?? 0} 条分流规则`}
         </p>
 

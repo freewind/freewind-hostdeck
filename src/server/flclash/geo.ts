@@ -47,7 +47,7 @@ const resolveGeoFile = async (
   const tried = candidates.map((name) => path.join(dataDir, name)).join(" / ")
   throw new PublicOperationError(
     404,
-    `找不到 ${candidates[0]}（已查找：${tried}；请在 FlClash 资源设置中更新 GEO 数据）`
+    `找不到 ${candidates[0]}（已查找：${tried}；请在 FlClash / Mihomo 运行目录维护 GEO 数据）`
   )
 }
 
@@ -279,30 +279,34 @@ const loadMmdbGroups = async (
   >()
   let totalNetworks = 0
 
-  const addEntry = (key: string | number, label: string, cidr: string) => {
+  const addEntry = (
+    key: string | number,
+    label: string,
+    getCidr: () => string
+  ) => {
     const existing = accumulator.get(key)
     if (existing === undefined) {
-      accumulator.set(key, { label, count: 1, preview: [cidr] })
+      accumulator.set(key, { label, count: 1, preview: [getCidr()] })
       return
     }
     existing.count += 1
     if (existing.label === "" && label !== "") existing.label = label
     if (existing.preview.length < GEO_PREVIEW_LIMIT) {
-      existing.preview.push(cidr)
+      existing.preview.push(getCidr())
     }
   }
 
-  walkMmdb(buffer, meta, (cidr, data) => {
+  walkMmdb(buffer, meta, (getCidr, data) => {
     totalNetworks += 1
     if (kind === "asn") {
       const asn = pickNumber(data, "autonomous_system_number") ?? 0
       const org = pickString(data, "autonomous_system_organization")
-      addEntry(asn, org, cidr)
+      addEntry(asn, org, getCidr)
       return
     }
     // GEOIP.metadb 支持单条网段挂多个标签（如 ["CN", "PRIVATE"]），逐个归组
     for (const item of extractGeoIpDbLabels(data)) {
-      addEntry(item.key, item.label, cidr)
+      addEntry(item.key, item.label, getCidr)
     }
   })
 

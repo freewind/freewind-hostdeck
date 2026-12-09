@@ -68,8 +68,8 @@ export const EffectiveRoutingPanel = () => {
       <div>
         <h2 className="text-sm font-medium">当前生效分流与分组（只读排查）</h2>
         <p className="text-xs text-muted-foreground">
-          直接解析 FlClash 运行时 config.yaml 中实际生效的 proxy-groups（含 use
-          与 filter 命中预览）、rule-providers 与 rules
+          直接解析运行时 config.yaml 中实际生效的 proxy-groups（含 use 与 filter
+          命中预览、直列 proxies 成员）、rule-providers 与 rules
         </p>
       </div>
 
@@ -123,6 +123,22 @@ export const EffectiveRoutingPanel = () => {
                       ) : null}
                     </div>
 
+                    {group.proxies.length > 0 ? (
+                      <div className="flex flex-wrap items-center gap-1">
+                        <span className="text-muted-foreground">proxies：</span>
+                        {group.proxies.slice(0, 30).map((name) => (
+                          <Badge key={name} variant="outline">
+                            {name}
+                          </Badge>
+                        ))}
+                        {group.proxies.length > 30 ? (
+                          <span className="text-muted-foreground">
+                            {`等 ${group.proxies.length} 项`}
+                          </span>
+                        ) : null}
+                      </div>
+                    ) : null}
+
                     {group.use.length > 0 ? (
                       <div className="flex flex-wrap items-center gap-1">
                         <span className="text-muted-foreground">use：</span>
@@ -144,6 +160,22 @@ export const EffectiveRoutingPanel = () => {
                       <p className="font-mono break-all text-muted-foreground">
                         {`exclude-filter: ${group.excludeFilter}`}
                       </p>
+                    ) : null}
+
+                    {group.proxies.length > 0 ? (
+                      <div className="flex flex-wrap items-center gap-1">
+                        <span className="text-muted-foreground">proxies：</span>
+                        {group.proxies.slice(0, 30).map((name) => (
+                          <Badge key={name} variant="outline">
+                            {name}
+                          </Badge>
+                        ))}
+                        {group.proxies.length > 30 ? (
+                          <span className="text-muted-foreground">
+                            {`等 ${group.proxies.length} 项`}
+                          </span>
+                        ) : null}
+                      </div>
                     ) : null}
 
                     {group.use.length > 0 ? (

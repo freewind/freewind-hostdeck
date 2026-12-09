@@ -51,23 +51,23 @@ const buildHeaders = (
 
 const statusError = (status: number): ControllerError | null => {
   if (status === 401 || status === 403) {
-    return new ControllerError("FlClash 控制接口认证失败", "unauthorized")
+    return new ControllerError("代理控制接口认证失败", "unauthorized")
   }
   if (status === 404) {
     return new ControllerError(
-      "FlClash 控制接口没有这个路径或目标不存在",
+      "代理控制接口没有这个路径或目标不存在",
       "not_found"
     )
   }
   if (status === 429) {
     return new ControllerError(
-      "FlClash 控制接口请求过于频繁，请稍后重试",
+      "代理控制接口请求过于频繁，请稍后重试",
       "rate_limited"
     )
   }
   if (status < 200 || status >= 300) {
     return new ControllerError(
-      `FlClash 控制接口返回错误（HTTP ${status}）`,
+      `代理控制接口返回错误（HTTP ${status}）`,
       "unavailable"
     )
   }
@@ -80,7 +80,7 @@ const isTimeout = (error: unknown): boolean =>
 
 const unreachable = (error: unknown): ControllerError =>
   new ControllerError(
-    isTimeout(error) ? "FlClash 控制接口响应超时" : "FlClash 控制接口暂不可达",
+    isTimeout(error) ? "代理控制接口响应超时" : "代理控制接口暂不可达",
     "unavailable"
   )
 

@@ -154,7 +154,7 @@ const readRuntimeConfigDoc = async (
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
       throw new PublicOperationError(
         404,
-        `找不到 FlClash 运行时配置：${filePath}（请先启动 FlClash）`
+        `找不到 FlClash / Mihomo 运行时配置：${filePath}（请先启动代理服务）`
       )
     }
     throw error
@@ -162,24 +162,17 @@ const readRuntimeConfigDoc = async (
   return { filePath, text, modified, size, doc: parseYamlRecord(text) }
 }
 
-const parseProfileNodes = async (
-  filePath: string
-): Promise<{
+type ParsedNodes = {
   totalCount: number
   nodes: FlClashProviderNode[]
   nodesTruncated: boolean
   allNames: string[]
-}> => {
-  let text: string
-  try {
-    text = await readFile(filePath, "utf8")
-  } catch {
-    return { totalCount: 0, nodes: [], nodesTruncated: false, allNames: [] }
-  }
-  const proxies = parseYamlRecord(text).proxies
+}
+
+const parseProxyItems = (rawProxies: unknown): ParsedNodes => {
   const entries: { node: FlClashProviderNode; key: string }[] = []
   const allNames: string[] = []
-  for (const item of Array.isArray(proxies) ? proxies : []) {
+  for (const item of Array.isArray(rawProxies) ? rawProxies : []) {
     if (!isRecord(item) || typeof item.name !== "string") continue
     const { name: _, ...rest } = item
     allNames.push(item.name)
@@ -208,6 +201,16 @@ const parseProfileNodes = async (
   }
 }
 
+const parseProfileNodes = async (filePath: string): Promise<ParsedNodes> => {
+  let text: string
+  try {
+    text = await readFile(filePath, "utf8")
+  } catch {
+    return { totalCount: 0, nodes: [], nodesTruncated: false, allNames: [] }
+  }
+  return parseProxyItems(parseYamlRecord(text).proxies)
+}
+
 /** 从 Mihomo filter 语法（可能带 (?i) 前缀）编译 JS RegExp。 */
 export const compileMihomoFilter = (pattern: string | null): RegExp | null => {
   if (!pattern || pattern.trim() === "") return null
@@ -224,9 +227,63 @@ export const compileMihomoFilter = (pattern: string | null): RegExp | null => {
 type ProviderSourceInfo = {
   id: string
   name: string
-  filePath: string
+  filePath: string | null
+  url: string | null
   inRuntimeConfig: boolean
   usedByGroups: string[]
+}
+
+const INLINE_PROVIDER_ID = "__inline__"
+
+const isWithinDir = (rootDir: string, targetPath: string): boolean => {
+  const realRoot = path.resolve(rootDir)
+  const resolved = path.resolve(targetPath)
+  return resolved === realRoot || resolved.startsWith(`${realRoot}${path.sep}`)
+}
+
+const safeProviderId = (providerName: string, usedIds: Set<string>): string => {
+  const ascii = providerName
+    .replace(/[^A-Za-z0-9._-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+  let candidate =
+    ascii && /^[A-Za-z0-9._-]+$/.test(ascii) && ascii !== INLINE_PROVIDER_ID
+      ? ascii
+      : `provider-${Buffer.from(providerName, "utf8").toString("hex").slice(0, 24)}`
+  let suffix = 2
+  while (usedIds.has(candidate)) {
+    candidate = `${ascii || "provider"}-${suffix++}`
+  }
+  return candidate
+}
+
+const resolveImplicitProviderFile = async (
+  dataDir: string,
+  providerName: string
+): Promise<string | null> => {
+  if (
+    providerName === "" ||
+    providerName.includes("/") ||
+    providerName.includes("\\") ||
+    providerName.includes("..")
+  ) {
+    return null
+  }
+  const candidates = [
+    path.join(dataDir, "proxy_providers", providerName),
+    path.join(dataDir, "proxy_providers", `${providerName}.yaml`),
+    path.join(dataDir, "providers", providerName),
+    path.join(dataDir, "providers", `${providerName}.yaml`),
+  ]
+  for (const candidate of candidates) {
+    if (!isWithinDir(dataDir, candidate)) continue
+    try {
+      const info = await lstat(candidate)
+      if (info.isFile()) return candidate
+    } catch {
+      // 继续尝试下一个默认缓存路径
+    }
+  }
+  return null
 }
 
 const collectProviderSources = async (
@@ -249,18 +306,41 @@ const collectProviderSources = async (
   }
 
   const byId = new Map<string, ProviderSourceInfo>()
+  const usedIds = new Set<string>([INLINE_PROVIDER_ID])
   const rawProviders = doc["proxy-providers"]
   if (isRecord(rawProviders)) {
     for (const [providerName, config] of Object.entries(rawProviders)) {
-      if (!isRecord(config) || typeof config.path !== "string") continue
-      const resolved = path.resolve(dataDir, config.path)
-      const fileName = path.basename(resolved)
-      const id = fileName.replace(/\.yaml$/i, "")
-      if (id === "") continue
+      if (!isRecord(config)) continue
+      const url =
+        typeof config.url === "string" && config.url.trim() !== ""
+          ? config.url.trim()
+          : null
+      const rawPath =
+        typeof config.path === "string" && config.path.trim() !== ""
+          ? config.path.trim()
+          : null
+      let filePath: string | null = null
+      let id = ""
+      if (rawPath) {
+        filePath = path.resolve(dataDir, rawPath)
+        const fileName = path.basename(filePath)
+        const stem = fileName.replace(/\.yaml$/i, "")
+        id =
+          stem && /^[A-Za-z0-9._-]+$/.test(stem) && !usedIds.has(stem)
+            ? stem
+            : safeProviderId(providerName, usedIds)
+      } else if (url) {
+        filePath = await resolveImplicitProviderFile(dataDir, providerName)
+        id = safeProviderId(providerName, usedIds)
+      } else {
+        continue
+      }
+      usedIds.add(id)
       byId.set(id, {
         id,
         name: providerName,
-        filePath: resolved,
+        filePath,
+        url,
         inRuntimeConfig: true,
         usedByGroups: usedByMap.get(providerName) ?? [],
       })
@@ -279,6 +359,7 @@ const collectProviderSources = async (
         id,
         name: dbMeta?.label ?? id,
         filePath: path.join(profilesDir, file),
+        url: null,
         inRuntimeConfig: false,
         usedByGroups: [],
       })
@@ -298,21 +379,25 @@ const collectProviderSources = async (
 export const readFlClashProviders = async (
   dataDir = resolveEffectiveFlClashSettings().dataDir
 ): Promise<FlClashProvidersResponse> => {
-  const { doc } = await readRuntimeConfigDoc(dataDir)
+  const { doc, modified } = await readRuntimeConfigDoc(dataDir)
   const dbProfiles = readHostDbProfiles(dataDir)
   const sources = await collectProviderSources(dataDir, doc, dbProfiles)
 
   const providers: FlClashProvider[] = await Promise.all(
     sources.map(async (source) => {
       const dbMeta = dbProfiles.get(source.id)
-      const parsed = await parseProfileNodes(source.filePath)
-      const fileMtime = await lstat(source.filePath)
-        .then((info) => Math.floor(info.mtimeMs / 1000))
-        .catch(() => null)
+      const parsed = source.filePath
+        ? await parseProfileNodes(source.filePath)
+        : { totalCount: 0, nodes: [], nodesTruncated: false, allNames: [] }
+      const fileMtime = source.filePath
+        ? await lstat(source.filePath)
+            .then((info) => Math.floor(info.mtimeMs / 1000))
+            .catch(() => null)
+        : null
       return {
         id: source.id,
         name: source.name,
-        url: dbMeta?.url ?? null,
+        url: dbMeta?.url ?? source.url ?? null,
         updatedAt: dbMeta?.updatedAt ?? fileMtime,
         inRuntimeConfig: source.inRuntimeConfig,
         usedByGroups: source.usedByGroups,
@@ -322,6 +407,35 @@ export const readFlClashProviders = async (
       }
     })
   )
+
+  const inlineParsed = parseProxyItems(doc.proxies)
+  if (inlineParsed.totalCount > 0) {
+    const inlineNameSet = new Set(inlineParsed.allNames)
+    const groups = Array.isArray(doc["proxy-groups"]) ? doc["proxy-groups"] : []
+    const usedByGroups: string[] = []
+    for (const group of groups) {
+      if (!isRecord(group) || typeof group.name !== "string") continue
+      const members = Array.isArray(group.proxies) ? group.proxies : []
+      if (
+        members.some(
+          (member) => typeof member === "string" && inlineNameSet.has(member)
+        )
+      ) {
+        usedByGroups.push(group.name)
+      }
+    }
+    providers.push({
+      id: INLINE_PROVIDER_ID,
+      name: "内联节点（config.yaml）",
+      url: null,
+      updatedAt: modified,
+      inRuntimeConfig: true,
+      usedByGroups,
+      nodeCount: inlineParsed.totalCount,
+      nodes: inlineParsed.nodes,
+      nodesTruncated: inlineParsed.nodesTruncated,
+    })
+  }
 
   return {
     dataDir,
@@ -342,22 +456,45 @@ export const readFlClashProviderFile = async (
   ) {
     throw new PublicOperationError(400, "非法的订阅标识")
   }
-  const { doc } = await readRuntimeConfigDoc(dataDir)
+  const { filePath, text, doc } = await readRuntimeConfigDoc(dataDir)
+  if (id === INLINE_PROVIDER_ID) {
+    const inlineParsed = parseProxyItems(doc.proxies)
+    if (inlineParsed.totalCount === 0) {
+      throw new PublicOperationError(404, "当前 config.yaml 中没有内联节点")
+    }
+    const sanitized = sanitizeRuntimeConfigYaml(text)
+    const truncated = sanitized.length > MAX_FILE_CHARS
+    return {
+      path: filePath,
+      name: "内联节点（config.yaml）",
+      size: Buffer.byteLength(sanitized, "utf8"),
+      truncated,
+      content: truncated ? sanitized.slice(0, MAX_FILE_CHARS) : sanitized,
+    }
+  }
   const dbProfiles = readHostDbProfiles(dataDir)
   const sources = await collectProviderSources(dataDir, doc, dbProfiles)
   const source = sources.find((item) => item.id === id)
   if (!source) {
-    throw new PublicOperationError(404, "订阅不存在：未在 FlClash 中找到该配置")
+    throw new PublicOperationError(
+      404,
+      "订阅不存在：未在 FlClash / Mihomo 中找到该配置"
+    )
+  }
+  if (!source.filePath) {
+    throw new PublicOperationError(
+      404,
+      "该订阅未指定本地缓存路径或尚未下载到本地"
+    )
   }
 
-  // 防越界：强制文件必须在 FlClash 数据目录之下
-  const realRoot = path.resolve(dataDir)
-  const resolved = path.resolve(source.filePath)
-  if (resolved !== realRoot && !resolved.startsWith(`${realRoot}${path.sep}`)) {
-    throw new PublicOperationError(403, "拒绝读取 FlClash 数据目录之外的文件")
+  // 防越界：强制文件必须在配置数据目录之下
+  if (!isWithinDir(dataDir, source.filePath)) {
+    throw new PublicOperationError(403, "拒绝读取配置数据目录之外的文件")
   }
 
   let content: string
+  const resolved = path.resolve(source.filePath)
   try {
     content = await readFile(resolved, "utf8")
   } catch {
@@ -384,8 +521,9 @@ export const readFlClashRouting = async (
   const providerNodeNames = new Map<string, string[]>()
   await Promise.all(
     sources
-      .filter((source) => source.inRuntimeConfig)
+      .filter((source) => source.inRuntimeConfig && source.filePath !== null)
       .map(async (source) => {
+        if (!source.filePath) return
         const parsed = await parseProfileNodes(source.filePath)
         providerNodeNames.set(source.name, parsed.allNames)
       })

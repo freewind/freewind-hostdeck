@@ -137,12 +137,12 @@ export const ProvidersPanel = () => {
   }
 
   return (
-    <section className="space-y-3" aria-label="FlClash 订阅源">
+    <section className="space-y-3" aria-label="代理订阅源">
       <div>
         <h2 className="text-sm font-medium">订阅源（proxy-providers）</h2>
         <p className="text-xs text-muted-foreground">
-          只读解析 FlClash 的运行时 config.yaml、database.sqlite 与
-          profiles/*.yaml，不写入 FlClash 私有文件
+          只读解析运行时 config.yaml（以及 FlClash 的 database.sqlite 与
+          profiles/*.yaml），不写入私有配置文件
         </p>
       </div>
 
@@ -164,7 +164,8 @@ export const ProvidersPanel = () => {
           </p>
           {data.providers.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              未发现订阅源：请在 FlClash 中添加订阅
+              未发现订阅源：请在 FlClash 或 config.yaml 的 proxy-providers
+              中添加订阅
             </p>
           ) : (
             <ul className="space-y-3">

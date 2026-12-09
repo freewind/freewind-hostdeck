@@ -28,6 +28,7 @@ export const FlClashStatusSchema = z.object({
     mode: z.string().nullable(),
     tunEnabled: z.boolean().nullable(),
     mixedPort: z.number().int().nullable(),
+    allowLan: z.boolean().nullable(),
   }),
   traffic: z.object({
     uploadRate: z.number().nonnegative().nullable(),
