@@ -48,7 +48,11 @@ import {
   Wifi,
   X,
 } from "lucide-react"
-import { type PointerEvent as ReactPointerEvent, useState } from "react"
+import {
+  type ReactNode,
+  type PointerEvent as ReactPointerEvent,
+  useState,
+} from "react"
 
 /** 功能菜单的唯一清单；新增功能只在这里加一项。 */
 export type FeatureKey =
@@ -332,6 +336,8 @@ type AppSidebarProps = {
   onSelect: (key: FeatureKey) => void
   widthPx: number
   onWidthChange: (widthPx: number) => void
+  /** 主机切换区，显示在 logo 下方 */
+  hostSlot?: ReactNode
 }
 
 export const AppSidebar = ({
@@ -339,6 +345,7 @@ export const AppSidebar = ({
   onSelect,
   widthPx,
   onWidthChange,
+  hostSlot,
 }: AppSidebarProps) => {
   const { isMobile, setOpen, setOpenMobile } = useSidebar()
   const [searchQuery, setSearchQuery] = useState("")
@@ -419,6 +426,10 @@ export const AppSidebar = ({
           </Button>
         </div>
 
+        {hostSlot}
+      </SidebarHeader>
+
+      <div className="border-b px-2.5 py-2">
         <div className="relative">
           <Search
             className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
@@ -442,7 +453,7 @@ export const AppSidebar = ({
             </button>
           ) : null}
         </div>
-      </SidebarHeader>
+      </div>
 
       <SidebarContent className="pb-4">
         {searching && filteredItems.length === 0 ? (

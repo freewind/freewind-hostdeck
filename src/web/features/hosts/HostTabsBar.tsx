@@ -30,7 +30,7 @@ export const HostTabsBar = ({
   const tabValue = inHostSettings ? "" : activeHostId
 
   return (
-    <div className="flex min-w-0 shrink-0 items-center gap-2 border-b bg-muted/20 px-2 py-1.5">
+    <div className="flex min-w-0 shrink-0 items-center gap-2">
       <div className="min-w-0 flex-1 overflow-x-auto">
         <Tabs
           value={tabValue}
