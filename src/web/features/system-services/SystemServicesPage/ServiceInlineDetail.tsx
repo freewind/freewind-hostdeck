@@ -257,7 +257,7 @@ export const ServiceInlineDetail = ({
                   {`同目录下有 ${duplicateCount} 个 plist 共用此 Label（列表中已各自单行展示）`}
                 </AlertTitle>
                 <AlertDescription className="text-xs">
-                  {`当前展开文件为 ${fileName}。launchd 按 Label 识别进程，因此重复项会共享同一 PID 与运行状态；卸载多余副本时仅将该 plist 移入废纸篓，不会停止运行中的同 Label 服务。`}
+                  {`当前展开文件为 ${fileName}（${service.loaded ? "当前在 launchd 中实际加载的是此文件" : "当前未被 launchd 加载，未生效"}）。同 Label 同一时刻最多只有一个 plist 生效；卸载多余副本时仅将该 plist 移入废纸篓，不会停止运行中的同 Label 服务。`}
                 </AlertDescription>
               </Alert>
             ) : null}

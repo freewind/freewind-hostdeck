@@ -53,11 +53,25 @@ export type ServiceRuntime = {
   running: boolean
   pid: number | null
   lastExitCode: number | null
+  /** launchctl print 返回的实际加载 plist 路径；无法确定或非文件来源时可能为 null 或提示串。 */
+  plistPath: string | null
 }
 
 const matchNumber = (text: string, pattern: RegExp): number | null => {
   const found = pattern.exec(text)
   return found ? Number(found[1]) : null
+}
+
+/** 解析 `launchctl print` 输出，提取运行状态与实际加载的 plist 路径。 */
+export const parseRuntimeOutput = (text: string): ServiceRuntime => {
+  const pathMatch = /^\s*path = (.+)$/m.exec(text)
+  return {
+    loaded: true,
+    running: /^\s*state = running$/m.test(text),
+    pid: matchNumber(text, /^\s*pid = (\d+)$/m),
+    lastExitCode: matchNumber(text, /^\s*last exit code = (-?\d+)$/m),
+    plistPath: pathMatch?.[1]?.trim() || null,
+  }
 }
 
 /** 读取单个服务的运行状态；服务未加载时各字段为空。 */
@@ -67,14 +81,15 @@ export const readRuntime = async (
 ): Promise<ServiceRuntime> => {
   try {
     const text = await run(["print", `${targetOf(domain)}/${label}`])
-    return {
-      loaded: true,
-      running: /^\s*state = running$/m.test(text),
-      pid: matchNumber(text, /^\s*pid = (\d+)$/m),
-      lastExitCode: matchNumber(text, /^\s*last exit code = (-?\d+)$/m),
-    }
+    return parseRuntimeOutput(text)
   } catch {
-    return { loaded: false, running: false, pid: null, lastExitCode: null }
+    return {
+      loaded: false,
+      running: false,
+      pid: null,
+      lastExitCode: null,
+      plistPath: null,
+    }
   }
 }
 

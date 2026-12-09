@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs"
+import { existsSync, realpathSync } from "node:fs"
 import { open, stat } from "node:fs/promises"
 import path from "node:path"
 import { runCommand } from "@server/common/collect"
@@ -10,6 +10,7 @@ import {
   kickstartRestart,
   readDisabledMap,
   readRuntime,
+  type ServiceRuntime,
   setEnabled,
   terminate,
 } from "@server/common/launchd"
@@ -165,6 +166,44 @@ const stateOf = (input: {
   return "stopped"
 }
 
+const normalizeRealPath = (targetPath: string): string => {
+  const resolved = path.resolve(targetPath)
+  try {
+    return realpathSync(resolved)
+  } catch {
+    return resolved
+  }
+}
+
+/** 判断 launchd 报告的加载路径是否指向当前 plist 文件（兼容符号链接）。 */
+export const isSamePlistPath = (
+  loadedPath: string | null,
+  filePath: string
+): boolean => {
+  // 极少数场景若 launchctl print 未输出 path 行，保持向后兼容视为匹配；
+  // 若明确输出了非绝对路径（如 `(submitted by ...)`）或其他路径，则视为非此文件。
+  if (loadedPath === null) return true
+  const trimmed = loadedPath.trim()
+  if (!path.isAbsolute(trimmed)) return false
+  return normalizeRealPath(trimmed) === normalizeRealPath(filePath)
+}
+
+/** 仅当 launchd 实际加载的就是当前 plist 文件时才保留其运行态，避免同 Label 副本误报运行中。 */
+export const runtimeForPlist = (
+  runtime: ServiceRuntime,
+  filePath: string
+): ServiceRuntime => {
+  if (!runtime.loaded) return runtime
+  if (isSamePlistPath(runtime.plistPath, filePath)) return runtime
+  return {
+    loaded: false,
+    running: false,
+    pid: null,
+    lastExitCode: null,
+    plistPath: runtime.plistPath,
+  }
+}
+
 /** 扫描三个目录，解析每个 plist 的元数据并补上运行时状态、启动时间与监听端口。 */
 export const listSystemServices = async (): Promise<ServicesResponse> => {
   const services: SystemService[] = []
@@ -174,6 +213,19 @@ export const listSystemServices = async (): Promise<ServicesResponse> => {
     collectProcessStartTimes(),
     collectListeningPorts(),
   ])
+
+  const runtimeCache = new Map<string, ServiceRuntime>()
+  const getRuntime = async (
+    domain: ServiceDomain,
+    label: string
+  ): Promise<ServiceRuntime> => {
+    const key = `${domain}:${label}`
+    const cached = runtimeCache.get(key)
+    if (cached) return cached
+    const runtime = await readRuntime(domain, label)
+    runtimeCache.set(key, runtime)
+    return runtime
+  }
 
   for (const entry of SERVICE_DIRECTORIES) {
     const files = await listPlistFiles(entry.directory)
@@ -189,7 +241,8 @@ export const listSystemServices = async (): Promise<ServicesResponse> => {
         ])
         const fields = toPlistFields(json)
         const label = fields.label ?? name.replace(/\.plist$/, "")
-        const runtime = await readRuntime(entry.domain, label)
+        const rawRuntime = await getRuntime(entry.domain, label)
+        const runtime = runtimeForPlist(rawRuntime, filePath)
         const disabled = disabledMap.get(label) ?? false
         const pid = runtime.pid
         services.push({
