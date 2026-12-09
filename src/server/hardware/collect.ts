@@ -1,5 +1,8 @@
 import { execFile } from "node:child_process"
+import { existsSync } from "node:fs"
+import { readdir, readFile } from "node:fs/promises"
 import os from "node:os"
+import path from "node:path"
 import { promisify } from "node:util"
 import type { HardwareOverview } from "@shared/api-contract"
 
@@ -397,7 +400,275 @@ const parseProfilerJson = (
   }
 }
 
+const readQuiet = async (filePath: string): Promise<string> => {
+  try {
+    return (await readFile(filePath, "utf8")).trim()
+  } catch {
+    return ""
+  }
+}
+
+const collectLinuxHardware = async (): Promise<HardwareOverview> => {
+  const [
+    osRelease,
+    cpuinfo,
+    meminfo,
+    lscpuOut,
+    lsblkOut,
+    dfOut,
+    lsusbOut,
+    productName,
+    boardName,
+    biosVersion,
+    productUuid,
+    productSerial,
+  ] = await Promise.all([
+    readQuiet("/etc/os-release"),
+    readQuiet("/proc/cpuinfo"),
+    readQuiet("/proc/meminfo"),
+    run("lscpu", []).catch(() => ""),
+    run("lsblk", [
+      "-J",
+      "-b",
+      "-o",
+      "NAME,MODEL,SIZE,SERIAL,TRAN,ROTA,MOUNTPOINT,FSTYPE",
+    ]).catch(() => ""),
+    run(existsSync("/bin/df") ? "/bin/df" : "df", ["-kPT"]).catch(() => ""),
+    run("lsusb", []).catch(() => ""),
+    readQuiet("/sys/class/dmi/id/product_name"),
+    readQuiet("/sys/class/dmi/id/board_name"),
+    readQuiet("/sys/class/dmi/id/bios_version"),
+    readQuiet("/sys/class/dmi/id/product_uuid"),
+    readQuiet("/sys/class/dmi/id/product_serial"),
+  ])
+
+  const osPretty =
+    /^PRETTY_NAME=(?:"([^"]+)"|(\S+))/m.exec(osRelease)?.[1] ??
+    /^PRETTY_NAME=(?:"([^"]+)"|(\S+))/m.exec(osRelease)?.[2] ??
+    "Linux"
+  const cpuModel =
+    /^model name\s*:\s*(.+)$/m.exec(cpuinfo)?.[1]?.trim() ??
+    os.cpus()[0]?.model.trim() ??
+    null
+  const arch =
+    /^Architecture:\s*(.+)$/m.exec(lscpuOut)?.[1]?.trim() ?? os.arch()
+  const logicalCores =
+    number(/^CPU\(s\):\s*(\d+)/m.exec(lscpuOut)?.[1]) ??
+    (os.cpus().length || null)
+  const coresPerSocket = number(
+    /^Core\(s\) per socket:\s*(\d+)/m.exec(lscpuOut)?.[1]
+  )
+  const sockets = number(/^Socket\(s\):\s*(\d+)/m.exec(lscpuOut)?.[1]) ?? 1
+  const physicalCores =
+    coresPerSocket !== null ? coresPerSocket * sockets : logicalCores
+  const threadsPerCore = number(
+    /^Thread\(s\) per core:\s*(\d+)/m.exec(lscpuOut)?.[1]
+  )
+  const freqMHz =
+    number(/^CPU max MHz:\s*([\d.]+)/m.exec(lscpuOut)?.[1]) ??
+    number(/^cpu MHz\s*:\s*([\d.]+)/m.exec(cpuinfo)?.[1]) ??
+    (os.cpus()[0]?.speed || null)
+  const l2Cache = /^L2 cache:\s*(.+)$/m.exec(lscpuOut)?.[1]?.trim() ?? null
+  const l3Cache = /^L3 cache:\s*(.+)$/m.exec(lscpuOut)?.[1]?.trim() ?? null
+
+  const memMap = new Map<string, number>()
+  for (const line of meminfo.split("\n")) {
+    const m = /^([^:]+):\s+(\d+)\s*kB/i.exec(line)
+    if (m?.[1] && m[2]) memMap.set(m[1], Number(m[2]) * 1024)
+  }
+  const memoryTotal = memMap.get("MemTotal") ?? os.totalmem()
+  const swapTotal = memMap.get("SwapTotal") ?? 0
+  const swapFree = memMap.get("SwapFree") ?? 0
+
+  const skippedFs = new Set([
+    "devtmpfs",
+    "tmpfs",
+    "squashfs",
+    "overlay",
+    "efivarfs",
+    "proc",
+    "sysfs",
+  ])
+  const volumes: HardwareOverview["storage"]["volumes"] = []
+  for (const line of dfOut.split("\n").slice(1)) {
+    const m = /^(\S+)\s+(\S+)\s+(\d+)\s+(\d+)\s+(\d+)\s+\d+%\s+(.+)$/.exec(
+      line.trim()
+    )
+    if (!m) continue
+    const fsType = m[2] ?? ""
+    const mountPoint = (m[6] ?? "").trim()
+    if (skippedFs.has(fsType) || mountPoint.startsWith("/run/")) continue
+    volumes.push({
+      name:
+        mountPoint === "/" ? "系统盘" : path.basename(mountPoint) || mountPoint,
+      mountPoint,
+      fileSystem: fsType,
+      total: Number(m[3]) * 1024,
+      used: Number(m[4]) * 1024,
+      available: Number(m[5]) * 1024,
+      writable: true,
+    })
+  }
+
+  type LsblkDevice = {
+    name?: string
+    model?: string | null
+    size?: number | string | null
+    serial?: string | null
+    tran?: string | null
+    rota?: boolean | null
+  }
+  let devices: HardwareOverview["storage"]["devices"] = []
+  try {
+    const parsed = JSON.parse(lsblkOut) as { blockdevices?: LsblkDevice[] }
+    devices = (parsed.blockdevices ?? [])
+      .filter((dev) => dev.name && !dev.name.startsWith("loop"))
+      .map((dev) => ({
+        model: dev.model?.trim() || dev.name || null,
+        capacity: number(dev.size),
+        trim: dev.rota === false ? true : null,
+        serialNumber: dev.serial?.trim() || null,
+        mediaName: dev.tran ? `${dev.name} (${dev.tran})` : (dev.name ?? null),
+        smartStatus: null,
+      }))
+  } catch {
+    devices = []
+  }
+
+  const netInterfaces = os.networkInterfaces()
+  const sysNetNames = await readdir("/sys/class/net").catch(() => [])
+  const ifaceNames = [
+    ...new Set([...sysNetNames, ...Object.keys(netInterfaces)]),
+  ].filter((name) => name !== "lo")
+  const interfaces = await Promise.all(
+    ifaceNames.map(async (name) => {
+      const entries = netInterfaces[name] ?? []
+      const [operstate, speedRaw, duplexRaw, macRaw] = await Promise.all([
+        readQuiet(`/sys/class/net/${name}/operstate`),
+        readQuiet(`/sys/class/net/${name}/speed`),
+        readQuiet(`/sys/class/net/${name}/duplex`),
+        readQuiet(`/sys/class/net/${name}/address`),
+      ])
+      const isBridge = existsSync(`/sys/class/net/${name}/bridge`)
+      const speedNum = Number(speedRaw)
+      return {
+        name,
+        type: isBridge ? "Bridge" : "Ethernet",
+        macAddress:
+          macRaw ||
+          entries.find((e) => e.mac && e.mac !== "00:00:00:00:00:00")?.mac ||
+          null,
+        ipv4: entries.filter((e) => e.family === "IPv4").map((e) => e.address),
+        ipv6: entries.filter((e) => e.family === "IPv6").map((e) => e.address),
+        status: operstate === "up" ? "已连接" : operstate || null,
+        speed:
+          Number.isFinite(speedNum) && speedNum > 0 ? `${speedNum} Mbps` : null,
+        duplex: duplexRaw || null,
+      }
+    })
+  )
+
+  const usbDevices: HardwareOverview["peripherals"]["usbDevices"] = []
+  for (const line of lsusbOut.split("\n")) {
+    const m =
+      /^Bus\s+\d+\s+Device\s+\d+:\s+ID\s+([0-9a-f]{4}):([0-9a-f]{4})\s*(.*)$/i.exec(
+        line.trim()
+      )
+    if (!m) continue
+    usbDevices.push({
+      name: m[3]?.trim() || `${m[1]}:${m[2]}`,
+      vendor: m[1] ?? null,
+      productId: m[2] ?? null,
+      serialNumber: null,
+      speed: null,
+      power: null,
+    })
+  }
+
+  return {
+    sampledAt: Date.now(),
+    machine: {
+      modelName: productName || boardName || os.hostname(),
+      modelIdentifier: boardName || arch,
+      processorName: cpuModel,
+      processorSpeed:
+        freqMHz !== null ? `${(freqMHz / 1000).toFixed(2)} GHz` : null,
+      physicalCores,
+      logicalCores,
+      l2Cache,
+      l3Cache,
+      hyperThreading: threadsPerCore !== null ? threadsPerCore > 1 : null,
+      memoryTotal,
+      firmwareVersion: biosVersion || null,
+      osLoaderVersion: os.release(),
+      uptimeSeconds: Math.round(os.uptime()),
+      macOSVersion: osPretty,
+      build: os.release(),
+      architecture: arch,
+    },
+    cpu: {
+      brand: cpuModel,
+      physicalCores,
+      logicalCores,
+      architecture: arch,
+      frequencyMHz: freqMHz,
+      l2CachePerCore: l2Cache,
+      l3Cache,
+    },
+    memory: {
+      total: memoryTotal,
+      type: null,
+      speed: null,
+      slots: [],
+      swapTotal,
+      swapUsed: Math.max(0, swapTotal - swapFree),
+    },
+    storage: {
+      volumes,
+      devices,
+    },
+    graphics: {
+      gpus: [],
+      displays: [],
+    },
+    network: {
+      interfaces,
+      wifi: {
+        chipset: null,
+        channel: null,
+        phyMode: null,
+        countryCode: null,
+        signalNoise: null,
+      },
+      bluetooth: {
+        chipset: null,
+        status: null,
+        firmware: null,
+        address: null,
+      },
+    },
+    power: {
+      hasBattery: false,
+      battery: null,
+      adapter: { wattage: null, connected: null },
+      settings: [],
+    },
+    peripherals: {
+      usbDevices,
+      audioDevices: [],
+      cameras: [],
+      cardReaders: [],
+    },
+    identity: {
+      serialNumber: productSerial || null,
+      hardwareUuid: productUuid || null,
+      provisioningUdid: null,
+    },
+  }
+}
+
 const collect = async (): Promise<HardwareOverview> => {
+  if (process.platform === "linux") return collectLinuxHardware()
   const [profilerText, swVers, df, sysctlValues] = await Promise.all([
     run("/usr/sbin/system_profiler", ["-json", ...DATA_TYPES]),
     run("/usr/bin/sw_vers", []).catch(() => ""),

@@ -1,4 +1,6 @@
 import { execFile } from "node:child_process"
+import { existsSync } from "node:fs"
+import { readFile } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import type {
@@ -11,6 +13,18 @@ import type {
   ProcessInfo,
   SystemInfo,
 } from "@shared/api-contract"
+
+const IS_LINUX = process.platform === "linux"
+
+const resolveBinary = (
+  candidates: readonly string[],
+  fallback: string
+): string => {
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) return candidate
+  }
+  return fallback
+}
 
 export const runCommand = (command: string, args: string[]): Promise<string> =>
   new Promise((resolve, reject) => {
@@ -66,7 +80,39 @@ export const invalidateCached = (prefix?: string): void => {
   }
 }
 
+const readTextQuiet = async (filePath: string): Promise<string> => {
+  try {
+    return await readFile(filePath, "utf8")
+  } catch {
+    return ""
+  }
+}
+
+const collectLinuxSystem = async (): Promise<SystemInfo> => {
+  const [osRelease, cpuinfo, dmiModel, who] = await Promise.all([
+    readTextQuiet("/etc/os-release"),
+    readTextQuiet("/proc/cpuinfo"),
+    readTextQuiet("/sys/class/dmi/id/product_name"),
+    runCommand(resolveBinary(["/usr/bin/who"], "who"), []).catch(() => ""),
+  ])
+  const prettyMatch = /^PRETTY_NAME=(?:"([^"]+)"|(\S+))/m.exec(osRelease)
+  const osVersion =
+    prettyMatch?.[1] ?? prettyMatch?.[2] ?? `Linux ${os.release()}`
+  const modelMatch = /^model name\s*:\s*(.+)$/m.exec(cpuinfo)
+  const chip =
+    modelMatch?.[1]?.trim() || os.cpus()[0]?.model.trim() || os.arch()
+  return {
+    hostname: os.hostname(),
+    model: dmiModel.trim() || os.arch(),
+    chip,
+    osVersion,
+    uptimeSeconds: Math.round(os.uptime()),
+    userCount: who.split("\n").filter((line) => line.trim().length > 0).length,
+  }
+}
+
 const collectSystem = async (): Promise<SystemInfo> => {
+  if (IS_LINUX) return collectLinuxSystem()
   const [swVers, model, chip, who] = await Promise.all([
     runCommand("/usr/bin/sw_vers", []),
     runCommand("/usr/sbin/sysctl", ["-n", "hw.model"]).catch(() => ""),
@@ -140,7 +186,36 @@ const collectCpu = async (): Promise<CpuInfo> => {
   }
 }
 
+const collectLinuxMemory = async (): Promise<MemoryInfo> => {
+  const raw = await readFile("/proc/meminfo", "utf8")
+  const values = new Map<string, number>()
+  for (const line of raw.split("\n")) {
+    const match = /^([^:]+):\s+(\d+)\s*kB/i.exec(line)
+    if (match?.[1] && match[2]) {
+      values.set(match[1], num(match[2]) * 1024)
+    }
+  }
+  const total = values.get("MemTotal") ?? os.totalmem()
+  const available =
+    values.get("MemAvailable") ??
+    (values.get("MemFree") ?? 0) +
+      (values.get("Buffers") ?? 0) +
+      (values.get("Cached") ?? 0)
+  const swapTotal = values.get("SwapTotal") ?? 0
+  const swapFree = values.get("SwapFree") ?? 0
+  return {
+    total,
+    used: Math.max(0, total - available),
+    wired: 0,
+    compressed: 0,
+    free: available,
+    swapTotal,
+    swapUsed: Math.max(0, swapTotal - swapFree),
+  }
+}
+
 const collectMemory = async (): Promise<MemoryInfo> => {
+  if (IS_LINUX) return collectLinuxMemory()
   const [memSize, vmStat, swap] = await Promise.all([
     runCommand("/usr/sbin/sysctl", ["-n", "hw.memsize"]),
     runCommand("/usr/bin/vm_stat", []),
@@ -167,12 +242,62 @@ const collectMemory = async (): Promise<MemoryInfo> => {
   }
 }
 
+const LINUX_PSEUDO_FS = new Set([
+  "devtmpfs",
+  "tmpfs",
+  "squashfs",
+  "overlay",
+  "efivarfs",
+  "proc",
+  "sysfs",
+  "cgroup",
+  "cgroup2",
+  "debugfs",
+  "tracefs",
+])
+
+const collectLinuxDisk = (): Promise<DiskVolume[]> =>
+  cached("disk", 10_000, async () => {
+    const dfOutput = await runCommand(
+      resolveBinary(["/bin/df", "/usr/bin/df"], "df"),
+      ["-kPT"]
+    )
+    const others: DiskVolume[] = []
+    let rootVolume: DiskVolume | null = null
+    for (const line of dfOutput.split("\n").slice(1)) {
+      const match =
+        /^(\S+)\s+(\S+)\s+(\d+)\s+(\d+)\s+(\d+)\s+\d+%\s+(.+)$/.exec(
+          line.trim()
+        )
+      if (!match) continue
+      const fsType = match[2] ?? ""
+      const mount = (match[6] ?? "").trim()
+      if (LINUX_PSEUDO_FS.has(fsType)) continue
+      if (mount.startsWith("/run/") || mount.startsWith("/dev")) continue
+      const volume: DiskVolume = {
+        name: mount === "/" ? "系统盘" : path.basename(mount) || mount,
+        mount,
+        total: num(match[3]) * 1024,
+        used: num(match[4]) * 1024,
+        free: num(match[5]) * 1024,
+      }
+      if (mount === "/") {
+        rootVolume = volume
+      } else {
+        others.push(volume)
+      }
+    }
+    others.sort((left, right) => right.total - left.total)
+    return rootVolume ? [rootVolume, ...others] : others
+  })
+
 /**
  * APFS 上 `/` 是只读系统快照，真正占地方的是同一容器的 Data 卷；
  * 外接只读卷（各类 dmg）只是挂载的安装镜像，不进仪表盘。
  */
-const collectDisk = (): Promise<DiskVolume[]> =>
-  cached("disk", 10_000, async () => {
+const collectDisk = (): Promise<DiskVolume[]> => {
+  if (IS_LINUX) return collectLinuxDisk()
+  return cached("disk", 10_000, async () => {
     const [dfOutput, mountOutput] = await Promise.all([
       runCommand("/bin/df", ["-k"]),
       runCommand("/sbin/mount", []),
@@ -215,6 +340,7 @@ const collectDisk = (): Promise<DiskVolume[]> =>
     others.sort((left, right) => right.total - left.total)
     return primary ? [primary, ...others] : others
   })
+}
 
 /** 速率要靠两次采样求差，这里留着上一轮的累计字节。 */
 let lastNetwork: { at: number; bytesIn: number; bytesOut: number } | null = null
@@ -227,7 +353,57 @@ const primaryAddress = (name: string): string => {
   return (ipv4 ?? external[0])?.address ?? "—"
 }
 
+const isIgnoredLinuxNetIf = (name: string): boolean =>
+  name === "lo" ||
+  name.startsWith("docker") ||
+  name.startsWith("veth") ||
+  name === "Meta" ||
+  // 网桥成员口（存在 brport 目录）的字节已在网桥自身（如 br0）里统计，跳过以免重复累加。
+  existsSync(`/sys/class/net/${name}/brport`)
+
+const collectLinuxNetwork = async (): Promise<NetworkInfo> => {
+  const raw = await readFile("/proc/net/dev", "utf8")
+  let bytesIn = 0
+  let bytesOut = 0
+  let busiest = { name: "", total: 0 }
+  for (const line of raw.split("\n").slice(2)) {
+    const colon = line.indexOf(":")
+    if (colon <= 0) continue
+    const name = line.slice(0, colon).trim()
+    if (!name || isIgnoredLinuxNetIf(name)) continue
+    const fields = line
+      .slice(colon + 1)
+      .trim()
+      .split(/\s+/)
+    if (fields.length < 10) continue
+    const currentIn = num(fields[0])
+    const currentOut = num(fields[8])
+    bytesIn += currentIn
+    bytesOut += currentOut
+    if (currentIn + currentOut >= busiest.total) {
+      busiest = { name, total: currentIn + currentOut }
+    }
+  }
+  const at = Date.now()
+  const previous = lastNetwork
+  lastNetwork = { at, bytesIn, bytesOut }
+  const seconds = previous ? Math.max(0.001, (at - previous.at) / 1000) : 0
+  return {
+    interfaceName: busiest.name || "—",
+    address: busiest.name ? primaryAddress(busiest.name) : "—",
+    downloadRate: previous
+      ? Math.max(0, (bytesIn - previous.bytesIn) / seconds)
+      : 0,
+    uploadRate: previous
+      ? Math.max(0, (bytesOut - previous.bytesOut) / seconds)
+      : 0,
+    totalDown: bytesIn,
+    totalUp: bytesOut,
+  }
+}
+
 const collectNetwork = async (): Promise<NetworkInfo> => {
+  if (IS_LINUX) return collectLinuxNetwork()
   const output = await runCommand("/usr/sbin/netstat", ["-ibn"])
   let bytesIn = 0
   let bytesOut = 0
@@ -270,11 +446,13 @@ const collectNetwork = async (): Promise<NetworkInfo> => {
 export const collectTopProcesses = async (
   limit: number
 ): Promise<ProcessInfo[]> => {
-  const output = await runCommand("/bin/ps", [
-    "-axo",
-    "pid=,pcpu=,pmem=,rss=,user=,args=",
-    "-r",
-  ])
+  const psArgs = IS_LINUX
+    ? ["-eo", "pid=,pcpu=,pmem=,rss=,user=,args=", "--sort=-pcpu"]
+    : ["-axo", "pid=,pcpu=,pmem=,rss=,user=,args=", "-r"]
+  const output = await runCommand(
+    resolveBinary(["/bin/ps", "/usr/bin/ps"], "ps"),
+    psArgs
+  )
   const processes: ProcessInfo[] = []
   for (const line of output.split("\n")) {
     const match =
@@ -304,8 +482,39 @@ const splitAddress = (name: string): { address: string; port: string } => {
   }
 }
 
+const parseLinuxSsListeningPorts = (output: string): PortInfo[] => {
+  const ports = new Map<string, PortInfo>()
+  for (const line of output.split("\n")) {
+    const trimmed = line.trim()
+    if (!trimmed) continue
+    const tokens = trimmed.split(/\s+/)
+    const localAddr = tokens[3]
+    if (!localAddr) continue
+    const { address, port } = splitAddress(localAddr)
+    const portNumber = num(port)
+    if (portNumber <= 0) continue
+    const userMatch = /users:\(\("([^"]+)",pid=(\d+)/.exec(trimmed)
+    const pid = userMatch ? num(userMatch[2]) : 0
+    const process = userMatch ? userMatch[1] : "系统/受限"
+    const key = `${portNumber}-${pid}`
+    if (ports.has(key)) continue
+    ports.set(key, {
+      port: portNumber,
+      process,
+      pid,
+      address: address.replace(/%[^%]+$/, "") || "*",
+    })
+  }
+  return [...ports.values()].sort((left, right) => left.port - right.port)
+}
+
 export const collectListeningPorts = (): Promise<PortInfo[]> =>
   cached("ports", 5_000, async () => {
+    if (IS_LINUX) {
+      const ssBin = resolveBinary(["/usr/bin/ss", "/bin/ss", "/sbin/ss"], "ss")
+      const output = await runCommand(ssBin, ["-H", "-tlnp"])
+      return parseLinuxSsListeningPorts(output)
+    }
     const output = await runCommand("/usr/sbin/lsof", [
       "-nP",
       "-iTCP",

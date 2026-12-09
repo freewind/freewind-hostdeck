@@ -236,6 +236,10 @@ export const sampleOnce = async (): Promise<void> => {
 }
 
 export const startTrafficSampler = (): void => {
+  if (process.platform !== "darwin") {
+    lastError = "当前系统不支持 nettop 进程流量采样"
+    return
+  }
   if (timer) {
     return
   }

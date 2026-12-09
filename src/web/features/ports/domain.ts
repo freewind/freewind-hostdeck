@@ -100,7 +100,9 @@ export const buildPortGroups = (bindings: PortBinding[]): PortGroup[] => {
       protocols: [...new Set(items.map((item) => item.protocol))],
       addresses: [...new Set(items.map((item) => item.address))],
       processNames: [...new Set(items.map((item) => item.processName))],
-      pids: [...new Set(items.map((item) => item.pid))],
+      pids: [
+        ...new Set(items.map((item) => item.pid).filter((pid) => pid > 0)),
+      ],
       starters: [...new Set(items.map((item) => item.startedBy))],
       state: items.some((item) => item.state === "LISTEN")
         ? "LISTEN"

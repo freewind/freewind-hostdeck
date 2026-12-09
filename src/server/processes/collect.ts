@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs"
 import path from "node:path"
 import {
   cached,
@@ -10,6 +11,9 @@ import type {
   ProcessState,
 } from "@shared/api-contract"
 
+const IS_LINUX = process.platform === "linux"
+const PS_BIN = existsSync("/bin/ps") ? "/bin/ps" : "/usr/bin/ps"
+
 /** 进程列表只缓存很短一瞬：页面按 2 秒轮询，重复请求不必各自再跑一遍 ps。 */
 const PROCESS_TTL = 1_500
 const THREAD_TTL = 5_000
@@ -18,6 +22,10 @@ const PORT_TTL = 5_000
 /** 一行 `ps -axo pid=,ppid=,user=,pcpu=,rss=,stat=,etime=,args=`：前 7 列固定，命令行在最后。 */
 const PS_LINE =
   /^\s*(\d+)\s+(\d+)\s+(\S+)\s+([\d.]+)\s+(\d+)\s+(\S+)\s+(\S+)(?:\s+(.*))?$/
+
+/** Linux 一行 `ps -eo pid=,ppid=,user=,pcpu=,rss=,stat=,etime=,nlwp=,args=`。 */
+const LINUX_PS_LINE =
+  /^\s*(\d+)\s+(\d+)\s+(\S+)\s+([\d.]+)\s+(\d+)\s+(\S+)\s+(\S+)\s+(\d+)(?:\s+(.*))?$/
 
 /** 一行 `ps -axo pid=,comm=`：pid 在前，可执行文件路径在最后（路径可能含空格）。 */
 const COMM_LINE = /^\s*(\d+)\s+(.+)$/
@@ -37,8 +45,21 @@ const stateOf = (stat: string): ProcessState =>
 const kindOf = (
   executable: string,
   name: string,
-  ppid: number
+  ppid: number,
+  pid = 0
 ): ProcessKind => {
+  if (IS_LINUX) {
+    if (pid === 2 || ppid === 2) return "kernel"
+    if (ppid === 1) return "daemon"
+    if (
+      executable.startsWith("/opt/") ||
+      executable.startsWith("/usr/") ||
+      executable.startsWith("/sbin/")
+    ) {
+      return "service"
+    }
+    return "service"
+  }
   if (
     name === "kernel_task" ||
     executable.startsWith("/System/Library/Kernels/")
@@ -94,6 +115,7 @@ const collectPortsByPid = (): Promise<Map<number, number[]>> =>
     const listening = await collectListeningPorts()
     const result = new Map<number, number[]>()
     for (const item of listening) {
+      if (item.pid <= 0) continue
       const ports = result.get(item.pid)
       if (ports === undefined) {
         result.set(item.pid, [item.port])
@@ -108,6 +130,63 @@ const collectPortsByPid = (): Promise<Map<number, number[]>> =>
 export const collectProcesses = (): Promise<ProcessEntry[]> =>
   cached("processes", PROCESS_TTL, async () => {
     const startedAt = Math.floor(Date.now() / 1000)
+    if (IS_LINUX) {
+      const [psOutput, commOutput, ports] = await Promise.all([
+        runCommand(PS_BIN, [
+          "-eo",
+          "pid=,ppid=,user=,pcpu=,rss=,stat=,etime=,nlwp=,args=",
+        ]),
+        runCommand(PS_BIN, ["-eo", "pid=,comm="]),
+        collectPortsByPid(),
+      ])
+      const executables = new Map<number, string>()
+      for (const line of commOutput.split("\n")) {
+        const match = COMM_LINE.exec(line)
+        if (match === null) continue
+        executables.set(Number(match[1]), match[2].trim())
+      }
+      const entries: ProcessEntry[] = []
+      for (const line of psOutput.split("\n")) {
+        const match = LINUX_PS_LINE.exec(line)
+        if (match === null) continue
+        const user = match[3]
+        const state = match[6]
+        const elapsed = match[7]
+        if (
+          user === undefined ||
+          state === undefined ||
+          elapsed === undefined
+        ) {
+          continue
+        }
+        const pid = Number(match[1])
+        const ppid = Number(match[2])
+        const command = match[9]?.trim() ?? ""
+        const executable = executables.get(pid) ?? command.split(/\s+/)[0] ?? ""
+        const name = path.basename(executable) || executable || command
+        const listeningPorts = ports.get(pid)
+        entries.push({
+          pid,
+          ppid,
+          name,
+          command: command === "" ? executable : command,
+          path: executable,
+          user,
+          state: stateOf(state),
+          kind: kindOf(executable, name, ppid, pid),
+          cpu: Number(match[4]),
+          memoryBytes: Number(match[5]) * 1024,
+          threads: Number(match[8]) || null,
+          ports:
+            listeningPorts === undefined
+              ? []
+              : [...listeningPorts].sort((a, b) => a - b),
+          startedAt: startedAt - parseElapsed(elapsed),
+        })
+      }
+      return entries.sort((left, right) => right.cpu - left.cpu)
+    }
+
     const [psOutput, commOutput, threads, ports] = await Promise.all([
       runCommand("/bin/ps", [
         "-axo",

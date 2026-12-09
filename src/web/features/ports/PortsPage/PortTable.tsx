@@ -261,6 +261,7 @@ export const PortTable = (props: PortTableProps) => {
                     <RowActions
                       port={group.port}
                       busy={model.killBusy}
+                      canKill={group.pids.length > 0}
                       onCopy={() => onCopy(buildGroupText(group, model.view))}
                       onCopyPids={() => onCopy(group.pids.join(", "))}
                       onKill={() =>
@@ -362,6 +363,7 @@ const BindingDetail = (props: {
 type RowActionsProps = {
   port: number
   busy: boolean
+  canKill: boolean
   onCopy: () => void
   onCopyPids: () => void
   onKill: () => void
@@ -394,7 +396,7 @@ const RowActions = (props: RowActionsProps) => (
       <DropdownMenuItem
         variant="destructive"
         aria-label={`结束进程（端口 ${props.port}）`}
-        disabled={props.busy}
+        disabled={props.busy || !props.canKill}
         onClick={props.onKill}
       >
         <Trash2 />

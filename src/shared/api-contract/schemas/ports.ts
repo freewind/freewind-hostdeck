@@ -19,7 +19,7 @@ export const PortBindingSchema = z.object({
   /** 已建立连接的对端地址；监听套接字为 null。 */
   peer: z.string().nullable(),
   state: PortStateSchema,
-  pid: z.number().int().positive(),
+  pid: z.number().int().nonnegative(),
   processName: z.string(),
   user: z.string(),
   /** 启动者：父进程名，父进程为 launchd 时即 launchd。 */
