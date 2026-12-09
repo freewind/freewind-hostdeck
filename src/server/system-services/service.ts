@@ -28,6 +28,13 @@ import type {
 } from "@shared/api-contract"
 import { readPlistJson, readPlistText, toPlistFields } from "./plist"
 import { directoryOf, listPlistFiles, SERVICE_DIRECTORIES } from "./scanner"
+import {
+  actOnSystemdService,
+  listSystemdServices,
+  readSystemdServiceLogs,
+} from "./systemd"
+
+const IS_LINUX = process.platform === "linux"
 
 /** 需要 root 才能改动的服务，写操作时据此回 403。 */
 export class RootRequiredError extends PublicOperationError {
@@ -91,7 +98,8 @@ const collectProcessStartTimes = async (
 ): Promise<Map<number, number>> => {
   const result = new Map<number, number>()
   try {
-    const output = await runCommand("/bin/ps", ["-Ao", "pid=,etime="])
+    const psBin = existsSync("/bin/ps") ? "/bin/ps" : "/usr/bin/ps"
+    const output = await runCommand(psBin, ["-Ao", "pid=,etime="])
     for (const line of output.split("\n")) {
       const match = /^\s*(\d+)\s+(\S+)\s*$/.exec(line)
       if (!match) continue
@@ -141,6 +149,44 @@ export const parseListeningPortsByPid = (
 }
 
 const collectListeningPorts = async (): Promise<Map<number, number[]>> => {
+  if (IS_LINUX) {
+    try {
+      const ssBin = existsSync("/usr/bin/ss")
+        ? "/usr/bin/ss"
+        : existsSync("/bin/ss")
+          ? "/bin/ss"
+          : "ss"
+      const output = await runCommand(ssBin, ["-H", "-tlnp"])
+      const map = new Map<number, Set<number>>()
+      for (const line of output.split("\n")) {
+        const trimmed = line.trim()
+        if (!trimmed) continue
+        const tokens = trimmed.split(/\s+/)
+        const localAddr = tokens[3]
+        if (!localAddr) continue
+        const colon = localAddr.lastIndexOf(":")
+        const port = colon >= 0 ? Number(localAddr.slice(colon + 1)) : 0
+        if (!Number.isInteger(port) || port <= 0 || port > 65535) continue
+        for (const match of trimmed.matchAll(/pid=(\d+)/g)) {
+          const pid = Number(match[1])
+          if (!Number.isInteger(pid) || pid <= 0) continue
+          const set = map.get(pid) ?? new Set<number>()
+          set.add(port)
+          map.set(pid, set)
+        }
+      }
+      const result = new Map<number, number[]>()
+      for (const [pid, ports] of map.entries()) {
+        result.set(
+          pid,
+          [...ports].sort((a, b) => a - b)
+        )
+      }
+      return result
+    } catch {
+      return new Map()
+    }
+  }
   try {
     const output = await runCommand("/usr/sbin/lsof", [
       "-nP",
@@ -208,6 +254,12 @@ export const runtimeForPlist = (
 
 /** 扫描三个目录，解析每个 plist 的元数据并补上运行时状态、启动时间与监听端口。 */
 export const listSystemServices = async (): Promise<ServicesResponse> => {
+  if (IS_LINUX) {
+    return listSystemdServices({
+      collectStartTimes: () => collectProcessStartTimes(),
+      collectPortsByPid: collectListeningPorts,
+    })
+  }
   const services: SystemService[] = []
   const skipped: { path: string; reason: string }[] = []
 
@@ -456,6 +508,7 @@ export const readServiceLogs = async (options: {
   stream: ServiceLogStream
   lines: number
 }): Promise<ServiceLogsResponse> => {
+  if (IS_LINUX) return readSystemdServiceLogs(options)
   const { filePath } = await resolveServicePlist({
     label: options.label,
     domain: options.domain,
@@ -511,6 +564,7 @@ export const readServiceLogs = async (options: {
 }
 
 export const startService = async (target: ServiceTarget): Promise<string> => {
+  if (IS_LINUX) return actOnSystemdService("start", target)
   const { filePath } = await resolveWritablePlist(target)
   const runtime = await readRuntime(target.domain, target.label)
   if (!runtime.loaded) {
@@ -521,6 +575,7 @@ export const startService = async (target: ServiceTarget): Promise<string> => {
 }
 
 export const stopService = async (target: ServiceTarget): Promise<string> => {
+  if (IS_LINUX) return actOnSystemdService("stop", target)
   assertWritableDomain(target)
   await terminate(target.domain, target.label)
   return `已停止 ${target.label}（若 KeepAlive 为真，launchd 会再次拉起）`
@@ -529,12 +584,14 @@ export const stopService = async (target: ServiceTarget): Promise<string> => {
 export const restartService = async (
   target: ServiceTarget
 ): Promise<string> => {
+  if (IS_LINUX) return actOnSystemdService("restart", target)
   assertWritableDomain(target)
   await kickstartRestart(target.domain, target.label)
   return `已重启 ${target.label}`
 }
 
 export const loadService = async (target: ServiceTarget): Promise<string> => {
+  if (IS_LINUX) return actOnSystemdService("load", target)
   const { filePath } = await resolveWritablePlist(target)
   try {
     await bootoutPlist(target.domain, filePath)
@@ -550,6 +607,7 @@ export const loadService = async (target: ServiceTarget): Promise<string> => {
 export const uninstallService = async (
   target: ServiceTarget
 ): Promise<string> => {
+  if (IS_LINUX) return actOnSystemdService("unload", target)
   const { directory, filePath } = await resolveWritablePlist(target)
   const baseName = path.basename(filePath)
   // 若同目录还有其他 plist 共用同一 Label，仅将当前重复文件移入废纸篓，
@@ -575,6 +633,7 @@ export const uninstallService = async (
 
 /** 仅将 plist 文件移入系统回收站，不执行 launchctl 卸载或停止。 */
 export const trashService = async (target: ServiceTarget): Promise<string> => {
+  if (IS_LINUX) return actOnSystemdService("trash", target)
   const { filePath } = await resolveWritablePlist(target)
   const baseName = path.basename(filePath)
   const message = await moveToTrash(filePath)
@@ -584,6 +643,9 @@ export const trashService = async (target: ServiceTarget): Promise<string> => {
 export const setServiceEnabled = async (
   target: ServiceTarget & { disabled: boolean }
 ): Promise<string> => {
+  if (IS_LINUX) {
+    return actOnSystemdService(target.disabled ? "disable" : "enable", target)
+  }
   assertWritableDomain(target)
   await setEnabled(target.domain, target.label, !target.disabled)
   return target.disabled
@@ -593,6 +655,7 @@ export const setServiceEnabled = async (
 
 /** 在 Finder 中显示 plist 属于只读定位，系统目录服务也允许查看。 */
 export const revealService = async (target: ServiceTarget): Promise<string> => {
+  if (IS_LINUX) return actOnSystemdService("reveal", target)
   const { filePath } = await resolveServicePlist(target)
   return revealInFinder(filePath)
 }

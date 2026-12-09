@@ -69,7 +69,7 @@ export const ServiceTargetQuerySchema = z.object({
     .string()
     .min(1)
     .max(255)
-    .regex(/^[A-Za-z0-9._-]+$/, "服务标识包含非法字符"),
+    .regex(/^[A-Za-z0-9._@-]+$/, "服务标识包含非法字符"),
   domain: ServiceDomainSchema,
   fileName: ServicePlistFileNameSchema.optional(),
 })
@@ -79,7 +79,7 @@ export const ServiceTargetBodySchema = z.object({
     .string()
     .min(1)
     .max(255)
-    .regex(/^[A-Za-z0-9._-]+$/, "服务标识包含非法字符"),
+    .regex(/^[A-Za-z0-9._@-]+$/, "服务标识包含非法字符"),
   domain: ServiceDomainSchema,
   fileName: ServicePlistFileNameSchema.optional(),
 })
