@@ -14,6 +14,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const mockClientApi = vi.hoisted(() => ({
   fetchDirectory: vi.fn(),
+  fetchFsIndexStatus: vi.fn(),
+  rebuildFsIndex: vi.fn(),
   searchFiles: vi.fn(),
   createDirectory: vi.fn(),
   createFile: vi.fn(),
@@ -100,6 +102,22 @@ describe("FilesPage Finder workspace", () => {
       },
       draggingPaths: [],
     }))
+
+    mockClientApi.fetchFsIndexStatus.mockResolvedValue({
+      ready: false,
+      baseSnapshotId: null,
+      baseBuiltAt: null,
+      updatedAt: null,
+      dirCount: 0,
+      fileCount: 0,
+      foldedCount: 0,
+      totalSize: 0,
+      indexSizeBytes: 0,
+      incomplete: false,
+      patchCount: 0,
+      patches: [],
+      mutationCount: 0,
+    })
 
     mockClientApi.fetchDirectory.mockImplementation(async (dir: string) => {
       const target = dir || "/root"

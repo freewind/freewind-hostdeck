@@ -10,6 +10,7 @@ import {
   webBodyToReadable,
 } from "@server/common/hono"
 import { publicSystemError } from "@server/common/public-error"
+import { recordFsMutationsBestEffort } from "@server/fs-index/task"
 import type { TaskRuntime } from "@server/tasks/runtime"
 import {
   type ActionResponse,
@@ -242,6 +243,7 @@ export const registerUploadEndpoint = (app: AppHono): void => {
     const source = webBodyToReadable(c, 10 * 60 * 1000)
     try {
       const file = await receiveUpload(targetPath, relativePath, source)
+      recordFsMutationsBestEffort([file.path])
       return c.json({ message: "文件已上传", file }, 200)
     } catch (error) {
       const failure = publicSystemError(error)

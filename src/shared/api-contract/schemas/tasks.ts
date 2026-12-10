@@ -4,6 +4,7 @@ import { ActionResponseSchema } from "./common"
 import { DatabaseBackupCreatedSchema } from "./database-backups"
 import { ScanTaskResultSchema } from "./disk-growth"
 import { FileBatchResultSchema } from "./files"
+import { FsIndexRebuildResultSchema } from "./fs-index"
 import { PiBenchmarkResultSchema } from "./pi"
 import { PiLabResultSchema } from "./pi-lab"
 import {
@@ -45,6 +46,7 @@ export const TaskStatusSchema = z.enum([
 export const TASK_KINDS = {
   diskScan: "disk_scan",
   diskSnapshotDelete: "disk_snapshot_delete",
+  fsIndexRebuild: "fs_index_rebuild",
   fileCopy: "file_copy",
   fileDelete: "file_delete",
   fileMove: "file_move",
@@ -102,6 +104,12 @@ export const DiskSnapshotDeleteTaskSchema = z.object({
   ...taskBase,
   kind: z.literal(TASK_KINDS.diskSnapshotDelete),
   result: DiskSnapshotDeleteResultSchema.nullable(),
+})
+
+export const FsIndexRebuildTaskSchema = z.object({
+  ...taskBase,
+  kind: z.literal(TASK_KINDS.fsIndexRebuild),
+  result: FsIndexRebuildResultSchema.nullable(),
 })
 
 export const FileCopyTaskSchema = z.object({
@@ -238,6 +246,7 @@ export const DatabaseBackupCreateTaskSchema = z.object({
 export const TaskRecordSchema = z.discriminatedUnion("kind", [
   DiskScanTaskSchema,
   DiskSnapshotDeleteTaskSchema,
+  FsIndexRebuildTaskSchema,
   FileCopyTaskSchema,
   FileDeleteTaskSchema,
   FileMoveTaskSchema,

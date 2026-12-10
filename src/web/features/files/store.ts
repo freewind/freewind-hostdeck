@@ -49,15 +49,15 @@ const collectAncestors = (rootPath: string, targetPath: string): string[] => {
 
 export type FilesSearchState = {
   query: string
-  mode: "substring" | "wildcard" | "exact"
+  mode: "fuzzy" | "substring" | "wildcard" | "exact"
   caseSensitive: boolean
-  /** 关掉时只比文件名，开启才会读文件内容。 */
+  /** 关掉时只比文件名（走统一紧凑索引），开启才会读文件内容。 */
   searchContent: boolean
   /**
-   * 搜索范围：仅当前目录（只走一层）或含子目录（递归到上限）。
-   * 内容搜索与文件名搜索共用同一范围。
+   * 搜索范围：仅当前目录（一层）、含子目录或全盘。
+   * 仅搜文件名且索引就绪时，含子目录与全盘均直查统一紧凑索引。
    */
-  scope: "current" | "subtree"
+  scope: "current" | "subtree" | "global"
   active: boolean
 }
 
@@ -277,10 +277,10 @@ export const useFilesLocalStore = create<FilesLocalState>((set) => ({
 
   search: {
     query: "",
-    mode: "substring",
+    mode: "fuzzy",
     caseSensitive: false,
-    searchContent: true,
-    scope: "current",
+    searchContent: false,
+    scope: "subtree",
     active: false,
   },
 

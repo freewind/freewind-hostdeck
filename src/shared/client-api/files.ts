@@ -46,7 +46,7 @@ export const searchFiles = async (
     await filesApi.api.files.search.$get({
       query: {
         ...input,
-        maxDepth: Math.min(Math.max(input.maxDepth ?? 3, 1), 8),
+        maxDepth: Math.min(Math.max(input.maxDepth ?? 3, 1), 32),
         limit: Math.min(Math.max(input.limit ?? 200, 1), 500),
       },
     })

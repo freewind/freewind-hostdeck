@@ -6,6 +6,19 @@
  */
 export const scanTaskTarget = (root: string): string => `scan:${root}`
 
+/**
+ * 文件系统索引重建的作用域：
+ * - 全盘重建与磁盘扫描共用 `scan:/`，避免同时跑两次全盘遍历；
+ * - 指定目录重建按规范化目录路径隔离，不阻塞其它目录的局部刷新。
+ */
+export const fsIndexRebuildTaskTarget = (
+  scope: "full" | "directory",
+  targetPath?: string
+): string =>
+  scope === "full"
+    ? scanTaskTarget("/")
+    : `fs-index:dir:${encodeURIComponent(targetPath ?? "/")}`
+
 /** 文件单项写操作的展示目标。 */
 export const fileDirectoryTarget = (parentPath: string): string =>
   `files:dir:${encodeURIComponent(parentPath)}`

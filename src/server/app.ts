@@ -44,6 +44,8 @@ import {
   registerFlClashRuleSetYamlEndpoint,
 } from "./flclash/handlers"
 import { createFrpApp } from "./frp/handlers"
+import { createFsIndexApp } from "./fs-index/handlers"
+import type { FsIndexStore } from "./fs-index/store"
 import { createHardwareApp } from "./hardware/handlers"
 import { createHealthApp } from "./health/handlers"
 import { createHostsApp } from "./hosts/handlers"
@@ -119,6 +121,8 @@ export const createApp = (injected?: {
   media?: MediaStore
   /** 仅测试使用：替换当前主机功能配置存储。 */
   serverConfig?: ServerConfigStore
+  /** 仅测试使用：替换统一文件系统索引存储。 */
+  fsIndex?: FsIndexStore
 }) => {
   const taskRuntime = injected?.tasks ?? createTaskRuntime()
   const auth = createAuthManager()
@@ -157,6 +161,7 @@ export const createApp = (injected?: {
     createFlClashApp(),
     createDashboardApp(),
     createDiskGrowthApp(taskRuntime),
+    createFsIndexApp(taskRuntime, injected?.fsIndex),
     createFilesApp(taskRuntime),
     createDatabaseBackupsApp(taskRuntime),
     createDockerApp(createDockerService(injected?.dockerCli), taskRuntime),
@@ -218,6 +223,7 @@ export type ServerDomainApps = {
   flclash: ReturnType<typeof createFlClashApp>
   dashboard: ReturnType<typeof createDashboardApp>
   diskGrowth: ReturnType<typeof createDiskGrowthApp>
+  fsIndex: ReturnType<typeof createFsIndexApp>
   files: ReturnType<typeof createFilesApp>
   databaseBackups: ReturnType<typeof createDatabaseBackupsApp>
   docker: ReturnType<typeof createDockerApp>

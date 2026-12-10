@@ -33,6 +33,18 @@ export const TaskResult = ({ task }: { task: TaskRecord }) => {
       </section>
     )
   }
+  if ("scope" in result && "fileCount" in result) {
+    return (
+      <p>
+        {result.scope === "full"
+          ? "全盘索引重建完成"
+          : `目录索引重建完成（${result.rootPath}）`}
+        ：{result.fileCount} 个文件、{result.dirCount} 个目录，共{" "}
+        {formatBytes(result.totalSize)}（索引{" "}
+        {formatBytes(result.indexSizeBytes)}）
+      </p>
+    )
+  }
   if ("fileCount" in result) {
     return (
       <p>

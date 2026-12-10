@@ -2,6 +2,8 @@ import {
   type ActionResponse,
   type FileBatchResult,
   type FileEntry,
+  type FsIndexRebuildBody,
+  type FsIndexRebuildResult,
   TASK_KINDS,
 } from "@shared/api-contract"
 import {
@@ -11,9 +13,14 @@ import {
   deleteEntries as deleteEntriesApi,
   downloadFileUrl,
   moveEntries as moveEntriesApi,
+  rebuildFsIndex as rebuildFsIndexApi,
   renameEntry as renameEntryApi,
 } from "@shared/client-api"
-import { fileDirectoryTarget, fileTaskTarget } from "@shared/task-targets"
+import {
+  fileDirectoryTarget,
+  fileTaskTarget,
+  fsIndexRebuildTaskTarget,
+} from "@shared/task-targets"
 import { useQueryClient } from "@tanstack/react-query"
 import {
   buildCrumbs,
@@ -33,6 +40,7 @@ import {
   SEARCH_SUBTREE_DEPTH,
   useDirectoryQuery,
   useFileSearchQuery,
+  useFsIndexStatusQuery,
 } from "@web/features/files/queries"
 import { useFilesLocalStore } from "@web/features/files/store"
 import { registerTaskCompletion } from "@web/features/tasks/completion"
@@ -70,17 +78,42 @@ export const useFiles = (paneId: PaneId = "primary") => {
   // 当前目录：根定位完成后就用真实根路径，与目录树共用同一份缓存
   const targetPath = activeTab.path === "" ? rootPath : activeTab.path
   const currentQuery = useDirectoryQuery(targetPath)
+  const indexStatusQuery = useFsIndexStatusQuery()
 
   const refreshFiles = useCallback((): void => {
     void queryClient.invalidateQueries({ queryKey: ["files"] })
+    void queryClient.invalidateQueries({ queryKey: filesKeys.indexStatus })
   }, [queryClient])
 
-  // 新建、改名、保存内容与批量任务共用目标锁：慢路径统一刷新目录缓存。
+  // 新建、改名、保存内容与索引重建完成后统一刷新目录与索引状态缓存。
   useEffect(() => {
     registerTaskCompletion(TASK_KINDS.fileCreate, refreshFiles)
     registerTaskCompletion(TASK_KINDS.fileRename, refreshFiles)
     registerTaskCompletion(TASK_KINDS.fileWriteContent, refreshFiles)
-  }, [refreshFiles])
+    registerTaskCompletion(TASK_KINDS.fsIndexRebuild, () => {
+      refreshFiles()
+      void queryClient.invalidateQueries({ queryKey: ["disk-growth"] })
+    })
+  }, [queryClient, refreshFiles])
+
+  const rebuildIndexAction = useTaskAction<
+    FsIndexRebuildResult,
+    FsIndexRebuildBody
+  >({
+    kind: TASK_KINDS.fsIndexRebuild,
+    target: (payload) =>
+      fsIndexRebuildTaskTarget(payload.scope ?? "full", payload.path),
+    run: (requestId, payload) => rebuildFsIndexApi(requestId, payload),
+    onCompleted: (result) => {
+      refreshFiles()
+      void queryClient.invalidateQueries({ queryKey: ["disk-growth"] })
+      toast.success(
+        result.scope === "full"
+          ? `全盘索引已重建（${result.dirCount} 个目录、${result.fileCount} 个文件）`
+          : `目录索引已重建：${result.rootPath}（${result.fileCount} 个文件）`
+      )
+    },
+  })
 
   const createAction = useTaskAction<
     ActionResponse,
@@ -273,11 +306,13 @@ export const useFiles = (paneId: PaneId = "primary") => {
     () =>
       local.search.active && local.search.query.trim().length > 0
         ? {
-            root: resolvedPath,
+            root:
+              local.search.scope === "global" ? rootPath || "/" : resolvedPath,
             query: local.search.query.trim(),
             mode: local.search.mode,
             caseSensitive: local.search.caseSensitive,
             searchContent: local.search.searchContent,
+            scope: local.search.scope,
             // 范围选项直接决定契约里的 maxDepth：仅当前目录只走一层
             maxDepth:
               local.search.scope === "current"
@@ -285,16 +320,30 @@ export const useFiles = (paneId: PaneId = "primary") => {
                 : SEARCH_SUBTREE_DEPTH,
           }
         : null,
-    [local.search, resolvedPath]
+    [local.search, resolvedPath, rootPath]
   )
   const searchQuery = useFileSearchQuery(searchInput)
 
-  /** 打开某条搜索结果：跳到它所在目录并选中它，复用现有导航与选择。 */
-  const openSearchResult = (entryPath: string): void => {
-    local.enterDirectory(rootPath, dirnameOf(entryPath), paneId)
-    local.setSelected([entryPath], paneId)
+  /** 打开某条搜索结果：目录直接进入，文件跳到所在目录并选中。 */
+  const openSearchResult = (
+    entryPath: string,
+    kind: "dir" | "file" = "file"
+  ): void => {
+    if (kind === "dir") {
+      local.enterDirectory(rootPath, entryPath, paneId)
+    } else {
+      local.enterDirectory(rootPath, dirnameOf(entryPath), paneId)
+      local.setSelected([entryPath], paneId)
+    }
     local.clearSearch()
   }
+
+  const rebuildFullIndex = () => rebuildIndexAction.run({ scope: "full" })
+  const rebuildCurrentDirIndex = () =>
+    rebuildIndexAction.run({
+      scope: "directory",
+      path: resolvedPath || rootPath || "/",
+    })
 
   return {
     paneId,
@@ -352,6 +401,12 @@ export const useFiles = (paneId: PaneId = "primary") => {
     deleteEntries,
     transferEntries,
     downloadEntry,
+
+    // 统一文件索引
+    indexStatus: indexStatusQuery.data ?? null,
+    isRebuildingIndex: rebuildIndexAction.busy,
+    rebuildFullIndex,
+    rebuildCurrentDirIndex,
   }
 }
 

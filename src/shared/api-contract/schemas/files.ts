@@ -61,10 +61,18 @@ export const UploadResponseSchema = ActionResponseSchema.extend({
 })
 
 /**
- * 目录内搜索：先按文件名匹配，开searchContent 时再读文件内容匹配。
- * 只做本地只读扫描，不建索引；深度、条数与查询串长度都有硬上限。
+ * 搜索模式：支持子序列模糊（fuzzy）、子串、通配与精确匹配。
+ * 仅搜文件名时优先走统一紧凑索引（无索引时自动回退到实时扫描）；
+ * 搜文件内容时仍做有界读取。
  */
-export const FileSearchModeSchema = z.enum(["exact", "wildcard", "substring"])
+export const FileSearchModeSchema = z.enum([
+  "fuzzy",
+  "substring",
+  "wildcard",
+  "exact",
+])
+
+export const FileSearchScopeSchema = z.enum(["current", "subtree", "global"])
 
 export const FileSearchQuerySchema = z.object({
   root: z.string().default(""),
@@ -72,7 +80,9 @@ export const FileSearchQuerySchema = z.object({
   mode: FileSearchModeSchema.default("substring"),
   caseSensitive: booleanQuery(false),
   searchContent: booleanQuery(false),
-  maxDepth: z.coerce.number().int().min(1).max(8).default(3),
+  /** 搜索范围：不传时按 maxDepth 推导（兼容旧调用方）。 */
+  scope: FileSearchScopeSchema.optional(),
+  maxDepth: z.coerce.number().int().min(1).max(32).default(3),
   limit: z.coerce.number().int().min(1).max(500).default(200),
 })
 
@@ -93,10 +103,14 @@ export const FileSearchResponseSchema = z.object({
   root: z.string(),
   query: z.string(),
   matches: z.array(FileSearchMatchSchema),
-  /** 实际读过的候选文件数，供上限说明与排查。 */
+  /** 实际扫描过的候选节点/文件数，供上限说明与排查。 */
   scannedFiles: z.number(),
   /** 因为条数或扫描上限而截断时为 true，不谎报完整结果。 */
   truncated: z.boolean(),
+  /** 本次搜索使用的底座：index 为统一紧凑索引，live 为实时文件系统回退。 */
+  engine: z.enum(["index", "live"]).optional(),
+  /** 索引模式下的最近更新时间（秒级时间戳）；实时扫描时为 null。 */
+  indexedAt: z.number().nullable().optional(),
 })
 
 /**

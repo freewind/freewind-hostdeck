@@ -1,11 +1,18 @@
+import { formatBytes, formatTimestamp } from "@shared/format"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import { relativeToRoot } from "@web/features/files/domain"
 import type { FilesModel } from "@web/features/files/useFiles"
 
+const SCOPE_LABELS = {
+  current: "仅当前目录",
+  subtree: "含子目录",
+  global: "全盘",
+} as const
+
 /**
- * 搜索结果面板：只读展示文件名与内容两种命中。
- * 打开某条结果复用现有导航与选择（跳到所在目录并选中），不新增预览页。
+ * 搜索结果面板：只读展示文件名与内容两种命中，标明来源是统一索引还是实时扫描。
+ * 打开目录结果直接进入，打开文件结果跳到所在目录并选中。
  */
 export const SearchResults = ({ model }: { model: FilesModel }) => {
   if (!model.search.active) return null
@@ -17,13 +24,23 @@ export const SearchResults = ({ model }: { model: FilesModel }) => {
         <span>
           搜索「{model.search.query}」（
           {model.search.searchContent ? "文件名与内容" : "仅文件名"} ·{" "}
-          {model.search.scope === "current" ? "仅当前目录" : "含子目录"}）
+          {SCOPE_LABELS[model.search.scope]}）
         </span>
+        {result?.engine ? (
+          <Badge variant="outline">
+            {result.engine === "index"
+              ? result.indexedAt
+                ? `索引 · ${formatTimestamp(result.indexedAt)}`
+                : "索引"
+              : "实时扫描"}
+          </Badge>
+        ) : null}
         {model.searchLoading ? <span>搜索中…</span> : null}
         {result ? (
           <span>
-            命中 {result.matches.length} 条 · 已扫描 {result.scannedFiles}{" "}
-            个文件
+            命中 {result.matches.length} 条 · 已检查{" "}
+            {result.scannedFiles.toLocaleString()}{" "}
+            {result.engine === "index" ? "个索引节点" : "个文件"}
           </span>
         ) : null}
         {result?.truncated ? (
@@ -51,8 +68,8 @@ export const SearchResults = ({ model }: { model: FilesModel }) => {
       {result && result.matches.length === 0 && !model.searchLoading ? (
         <p className="text-xs text-muted-foreground">
           {model.search.scope === "current"
-            ? "当前目录没有匹配的文件；子目录里可能有，切到「含子目录」再试。"
-            : "这个目录及其子目录都没有匹配的文件。"}
+            ? "当前目录没有匹配的条目；可切到「含子目录」或「全盘」再试。"
+            : "没有匹配的条目；如果磁盘刚有外部变动，可在「索引」里重建当前目录或全盘索引。"}
         </p>
       ) : null}
 
@@ -66,19 +83,28 @@ export const SearchResults = ({ model }: { model: FilesModel }) => {
               <Badge
                 variant={match.source === "content" ? "secondary" : "outline"}
               >
-                {match.source === "content" ? "内容" : "文件名"}
+                {match.source === "content"
+                  ? "内容"
+                  : match.kind === "dir"
+                    ? "目录"
+                    : "文件"}
               </Badge>
               <Button
                 variant="link"
                 size="sm"
                 className="px-1"
-                onClick={() => model.openSearchResult(match.path)}
+                onClick={() => model.openSearchResult(match.path, match.kind)}
               >
                 {match.name}
               </Button>
               <span className="min-w-0 truncate text-muted-foreground">
                 {relativeToRoot(result.root, match.path)}
               </span>
+              {match.size > 0 ? (
+                <span className="ml-auto shrink-0 text-muted-foreground tabular-nums">
+                  {formatBytes(match.size)}
+                </span>
+              ) : null}
               {match.snippet ? (
                 <span className="w-full min-w-0 break-all font-mono text-[0.6875rem] text-muted-foreground">
                   第 {match.lineNumber} 行：{match.snippet}

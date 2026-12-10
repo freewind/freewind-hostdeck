@@ -27,6 +27,13 @@ import type {
   UploadResponseSchema,
 } from "./schemas/files"
 import type {
+  FsIndexPatchSummarySchema,
+  FsIndexRebuildBodySchema,
+  FsIndexRebuildResultSchema,
+  FsIndexRebuildScopeSchema,
+  FsIndexStatusSchema,
+} from "./schemas/fs-index"
+import type {
   DiskSnapshotDeleteResultSchema,
   TaskListQuerySchema,
   TaskListResponseSchema,
@@ -199,6 +206,11 @@ export type FileSearchResponse = z.infer<typeof FileSearchResponseSchema>
 export type DirectoryResponse = z.infer<typeof DirectoryResponseSchema>
 export type FileContentResponse = z.infer<typeof FileContentResponseSchema>
 export type UploadResponse = z.infer<typeof UploadResponseSchema>
+export type FsIndexPatchSummary = z.infer<typeof FsIndexPatchSummarySchema>
+export type FsIndexStatus = z.infer<typeof FsIndexStatusSchema>
+export type FsIndexRebuildScope = z.infer<typeof FsIndexRebuildScopeSchema>
+export type FsIndexRebuildBody = z.input<typeof FsIndexRebuildBodySchema>
+export type FsIndexRebuildResult = z.infer<typeof FsIndexRebuildResultSchema>
 
 import type {
   CpuInfoSchema,

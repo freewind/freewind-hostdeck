@@ -21,6 +21,7 @@ import type { Readable } from "node:stream"
 import { Transform } from "node:stream"
 import { pipeline } from "node:stream/promises"
 import { PublicOperationError } from "@server/common/public-error"
+import { getFsIndexStore } from "@server/fs-index/store"
 import { resolveEffectiveFilesSettings } from "@server/server-config/service"
 import type {
   DirectoryResponse,
@@ -373,6 +374,21 @@ export const listDirectory = async (
       !dirent.name.endsWith(OPERATION_PART_SUFFIX)
   )
   const entries = await collectEntries(dir, dirents)
+  // 若统一紧凑索引已就绪，顺手补全目录聚合大小（O(log N) 随机读，不拖慢列目录）
+  const dirEntries = entries.filter((entry) => entry.kind === "dir")
+  if (dirEntries.length > 0) {
+    try {
+      const sizes = getFsIndexStore().getDirectorySizes(
+        dirEntries.map((entry) => entry.path)
+      )
+      for (const entry of dirEntries) {
+        const indexed = sizes.get(entry.path)
+        if (indexed !== undefined) entry.size = indexed
+      }
+    } catch {
+      // 索引读取失败不影响实时目录列表展示
+    }
+  }
   return { path: dir, entries: entries.sort(byKindThenName) }
 }
 

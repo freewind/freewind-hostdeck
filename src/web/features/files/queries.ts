@@ -5,6 +5,7 @@ import {
   createFile as createFileApi,
   deleteEntries as deleteEntriesApi,
   fetchDirectory,
+  fetchFsIndexStatus,
   moveEntries as moveEntriesApi,
   renameEntry as renameEntryApi,
   searchFiles as searchFilesApi,
@@ -22,7 +23,15 @@ export const filesKeys = {
   directory: (path: string) => ["files", "directory", path] as const,
   search: (input: FileSearchRequest | null) =>
     ["files", "search", input] as const,
+  indexStatus: ["fs-index", "status"] as const,
 }
+
+export const useFsIndexStatusQuery = () =>
+  useQuery({
+    queryKey: filesKeys.indexStatus,
+    queryFn: fetchFsIndexStatus,
+    staleTime: 15_000,
+  })
 
 /**
  * 搜索边界：与服务端 schema 的上限一致，并原样告诉用户，
@@ -36,9 +45,10 @@ export const SEARCH_MAX_FILE_BYTES = 2 * 1024 * 1024
 export type FileSearchRequest = {
   root: string
   query: string
-  mode: "substring" | "wildcard" | "exact"
+  mode: "fuzzy" | "substring" | "wildcard" | "exact"
   caseSensitive: boolean
   searchContent: boolean
+  scope: "current" | "subtree" | "global"
   /** 由范围选项派生：仅当前目录传 1，含子目录传递归上限。 */
   maxDepth: number
 }

@@ -405,8 +405,12 @@ const FileRow = ({
           </div>
         </TableCell>
         {isDesktop ? (
-          <TableCell className="text-muted-foreground">
-            {entry.kind === "dir" ? "—" : formatBytes(entry.size)}
+          <TableCell className="text-muted-foreground tabular-nums">
+            {entry.kind === "dir"
+              ? entry.size > 0
+                ? formatBytes(entry.size)
+                : "—"
+              : formatBytes(entry.size)}
           </TableCell>
         ) : null}
         <TableCell className="w-32 text-muted-foreground md:w-40">

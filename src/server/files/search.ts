@@ -2,12 +2,18 @@ import { execFile } from "node:child_process"
 import { existsSync, promises as fs } from "node:fs"
 import path from "node:path"
 import { promisify } from "node:util"
+import {
+  compileNameQuery,
+  scoreFileNameString,
+} from "@server/fs-index/match"
+import { type FsIndexStore, getFsIndexStore } from "@server/fs-index/store"
+import { resolveEffectiveFilesSettings } from "@server/server-config/service"
 import type { FileSearchMatch, FileSearchResponse } from "@shared/api-contract"
 import { isInside, resolveExistingDirectory } from "./service"
 
 const execFileAsync = promisify(execFile)
 
-/** 单次搜索的硬边界：命令超时、读文件上限与数量上限，避免一次搜索拖垮服务。 */
+/** 单次实时内容搜索的硬边界：命令超时、读文件上限与数量上限，避免拖垮服务。 */
 export const SEARCH_TIMEOUT_MS = 10_000
 export const SEARCH_SCANNED_FILE_LIMIT = 2000
 export const SEARCH_MAX_FILE_BYTES = 2 * 1024 * 1024
@@ -17,20 +23,28 @@ const FIND_MAX_BUFFER = 16 * 1024 * 1024
 export type FileSearchInput = {
   root: string
   query: string
-  mode: "exact" | "wildcard" | "substring"
+  mode: "fuzzy" | "substring" | "wildcard" | "exact"
   caseSensitive: boolean
   searchContent: boolean
+  scope?: "current" | "subtree" | "global"
   maxDepth: number
   limit: number
+  /** 测试可注入受控索引目录，避免读取宿主机真实索引。 */
+  indexStore?: FsIndexStore
 }
 
-/** 文件名匹配；通配模式只认 `*` 与 `?`，其它字符按字面处理。 */
+/** 文件名匹配：支持子序列模糊（fuzzy）、子串、通配与精确匹配。 */
 export const matchFileName = (
   name: string,
   query: string,
   mode: FileSearchInput["mode"],
   caseSensitive: boolean
 ): boolean => {
+  if (mode === "fuzzy") {
+    const compiled = compileNameQuery(query, "fuzzy", caseSensitive)
+    return scoreFileNameString(name, compiled) >= 0
+  }
+
   const haystack = caseSensitive ? name : name.toLowerCase()
   const needle = caseSensitive ? query : query.toLowerCase()
 
@@ -69,10 +83,7 @@ export const findSnippet = (
 }
 
 /**
- * 用系统 `find` 列出候选文件。
- *
- * 只做一次有界扫描：`-maxdepth` 限深、`-type f` 只要文件、超时终止。
- * 参数走数组，不拼 shell 文本，目录名里的空格与特殊字符不会变成命令。
+ * 用系统 `find` 列出候选文件（实时回退与内容搜索用）。
  */
 export const listCandidateFiles = async (
   directory: string,
@@ -92,16 +103,64 @@ export const listCandidateFiles = async (
 }
 
 /**
- * 目录内搜索：先匹配文件名，开了内容搜索再读文件逐行匹配。
- *
- * 不建索引、不写磁盘；命中条数达到 limit 或读过候选文件达到
- * SEARCH_SCANNED_FILE_LIMIT 时立刻停止，并把 truncated 如实置为 true。
+ * 统一搜索入口：
+ * - 仅搜文件名（searchContent = false）时，优先走统一紧凑二进制索引（`.fsidx` + 补丁 + 增量），
+ *   支持全盘/子树/当前目录的 fuzzy / substring / wildcard / exact 毫秒级检索，同时命中目录与文件；
+ * - 若尚未建立任何索引，自动回退到实时 `find` 扫描，不阻塞开箱使用；
+ * - 开启搜文件内容时，仍走有界实时读取。
  */
 export const searchFiles = async (
   input: FileSearchInput
 ): Promise<FileSearchResponse> => {
-  const root = await resolveExistingDirectory(input.root)
-  const candidates = await listCandidateFiles(root, input.maxDepth)
+  const effectiveSettings = resolveEffectiveFilesSettings()
+  const scope = input.scope ?? (input.maxDepth <= 1 ? "current" : "subtree")
+  const root =
+    scope === "global"
+      ? await resolveExistingDirectory(effectiveSettings.rootPath)
+      : await resolveExistingDirectory(input.root)
+
+  if (!input.searchContent) {
+    const indexStore = input.indexStore ?? getFsIndexStore()
+    const indexResult = await indexStore.search({
+      query: input.query,
+      mode: input.mode,
+      caseSensitive: input.caseSensitive,
+      rootPath: root,
+      // 全盘模式或索引模式下的含子目录搜索不受 find 的 3 层限制
+      maxDepth: scope === "current" ? 1 : undefined,
+      kind: "all",
+      limit: input.limit,
+    })
+
+    if (indexResult !== null) {
+      const matches: FileSearchMatch[] = indexResult.hits
+        .filter((hit) => isInside(root, hit.path))
+        .map((hit) => ({
+          path: hit.path,
+          name: hit.name,
+          kind: hit.kind,
+          size: hit.size,
+          modified: hit.mtime,
+          source: "name",
+          snippet: null,
+          lineNumber: null,
+        }))
+
+      return {
+        root,
+        query: input.query,
+        matches,
+        scannedFiles: indexResult.scannedNodes,
+        truncated: indexResult.truncated,
+        engine: "index",
+        indexedAt: indexResult.indexedAt > 0 ? indexResult.indexedAt : null,
+      }
+    }
+  }
+
+  // 无索引或需要搜文件内容：回退到有界实时扫描
+  const liveMaxDepth = scope === "global" ? Math.min(input.maxDepth, 4) : input.maxDepth
+  const candidates = await listCandidateFiles(root, liveMaxDepth)
   const matches: FileSearchMatch[] = []
   let scannedFiles = 0
   let truncated = false
@@ -115,7 +174,6 @@ export const searchFiles = async (
       truncated = true
       break
     }
-    // find 的结果经过符号链接时可能落在根目录之外，逐个再校验一次
     if (!isInside(root, filePath)) continue
 
     const info = await fs.stat(filePath).catch(() => null)
@@ -139,7 +197,6 @@ export const searchFiles = async (
     if (!input.searchContent) continue
     if (info.size > SEARCH_MAX_FILE_BYTES) continue
 
-    // 二进制文件按 UTF-8 读出来会是乱码：读失败就跳过，不当成命中
     const content = await fs.readFile(filePath, "utf8").catch(() => null)
     if (content === null) continue
     const hit = findSnippet(content, input.query, input.caseSensitive)
@@ -159,5 +216,7 @@ export const searchFiles = async (
     matches,
     scannedFiles,
     truncated,
+    engine: "live",
+    indexedAt: null,
   }
 }

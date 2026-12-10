@@ -27,7 +27,7 @@ export const createDiskGrowthApp = (runtime: TaskRuntime) =>
     .openapi(diskGrowthRoutes.listScans, (c) =>
       c.json({ snapshots: diskGrowthStore().listSnapshots() }, 200)
     )
-    .openapi(diskGrowthRoutes.listEntries, (c) => {
+    .openapi(diskGrowthRoutes.listEntries, async (c) => {
       const query = c.req.valid("query")
       const store = diskGrowthStore()
       const baselineScanId =
@@ -40,7 +40,7 @@ export const createDiskGrowthApp = (runtime: TaskRuntime) =>
             previousScanId: baselineScanId,
             path: query.path,
           })
-      const entries = store.listEntries({
+      const entries = await store.listEntries({
         scanId: query.scanId,
         baselineScanId,
         parent: query.path,
@@ -48,7 +48,7 @@ export const createDiskGrowthApp = (runtime: TaskRuntime) =>
       })
       return c.json({ current, entries }, 200)
     })
-    .openapi(diskGrowthRoutes.subtree, (c) => {
+    .openapi(diskGrowthRoutes.subtree, async (c) => {
       const query = c.req.valid("query")
       const store = diskGrowthStore()
       const baselineScanId =
@@ -56,7 +56,7 @@ export const createDiskGrowthApp = (runtime: TaskRuntime) =>
       const target = query.path === "" ? "/" : query.path
       return c.json(
         {
-          root: store.subtree({
+          root: await store.subtree({
             scanId: query.scanId,
             baselineScanId,
             path: target,

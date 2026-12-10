@@ -68,6 +68,9 @@ export const ApiPath = {
   diskGrowthScan: `${API_BASE}/disk-growth/scan`,
   diskGrowthReveal: `${API_BASE}/disk-growth/reveal`,
   diskGrowthEntry: `${API_BASE}/disk-growth/entry`,
+  /** 统一文件系统紧凑二进制索引：状态查询与全盘/指定目录重建。 */
+  fsIndexStatus: `${API_BASE}/fs-index/status`,
+  fsIndexRebuild: `${API_BASE}/fs-index/rebuild`,
   filesDirectory: `${API_BASE}/files/directory`,
   filesEntries: `${API_BASE}/files/entries`,
   filesEntryName: `${API_BASE}/files/entries/name`,

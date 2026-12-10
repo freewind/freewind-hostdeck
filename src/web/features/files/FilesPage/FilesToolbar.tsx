@@ -1,3 +1,4 @@
+import { formatBytes, formatTimestamp } from "@shared/format"
 import { Button } from "@web/components/ui/button"
 import {
   DropdownMenu,
@@ -16,7 +17,14 @@ import {
   SEARCH_SUBTREE_DEPTH,
 } from "@web/features/files/queries"
 import type { FilesModel } from "@web/features/files/useFiles"
-import { Folder, MoreHorizontal, RefreshCw } from "lucide-react"
+import {
+  Database,
+  Folder,
+  FolderSync,
+  LoaderCircle,
+  MoreHorizontal,
+  RefreshCw,
+} from "lucide-react"
 import { Fragment } from "react"
 
 type FilesToolbarProps = {
@@ -40,7 +48,21 @@ const selectionLabel = (model: FilesModel): string => {
   return "操作"
 }
 
-/** 页头工具栏：新建类动作直接铺开，行相关动作收进「操作」菜单。 */
+const describeIndexSummary = (model: FilesModel): string => {
+  const status = model.indexStatus
+  if (!status || !status.ready) {
+    return "尚未建立文件索引（文件名搜索将回退到实时扫描）"
+  }
+  const updated =
+    status.updatedAt !== null ? formatTimestamp(status.updatedAt) : "—"
+  const extras: string[] = []
+  if (status.patchCount > 0) extras.push(`${status.patchCount} 个目录补丁`)
+  if (status.mutationCount > 0) extras.push(`${status.mutationCount} 条增量`)
+  const extraText = extras.length > 0 ? ` · ${extras.join(" / ")}` : ""
+  return `已索引 ${status.dirCount.toLocaleString()} 目录 / ${status.fileCount.toLocaleString()} 文件（${formatBytes(status.indexSizeBytes)} · 更新于 ${updated}${extraText}）`
+}
+
+/** 页头工具栏：新建类动作直接铺开，行相关动作收进「操作」菜单，索引重建独立入口。 */
 export const FilesToolbar = ({
   model,
   primaryActions,
@@ -100,6 +122,45 @@ export const FilesToolbar = ({
       </DropdownMenuContent>
     </DropdownMenu>
 
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={model.isRebuildingIndex}
+          />
+        }
+      >
+        {model.isRebuildingIndex ? (
+          <LoaderCircle className="animate-spin motion-reduce:animate-none" />
+        ) : (
+          <Database />
+        )}
+        索引
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-72">
+        <div className="px-2 py-1.5 text-xs text-muted-foreground">
+          {describeIndexSummary(model)}
+        </div>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          disabled={model.isRebuildingIndex || !model.currentPath}
+          onClick={() => void model.rebuildCurrentDirIndex()}
+        >
+          <FolderSync />
+          重建当前目录索引
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          disabled={model.isRebuildingIndex}
+          onClick={() => void model.rebuildFullIndex()}
+        >
+          <RefreshCw />
+          重建全盘索引（同步磁盘增长）
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+
     <Button size="sm" variant="outline" onClick={model.refresh}>
       <RefreshCw />
       刷新
@@ -109,7 +170,7 @@ export const FilesToolbar = ({
       <Input
         aria-label="搜索文件名或内容"
         className="w-full md:w-56"
-        placeholder="搜索文件名或内容"
+        placeholder="搜索文件名（支持模糊）"
         value={model.search.query}
         onChange={(event) => model.setSearchQuery(event.target.value)}
         onKeyDown={(event) => {
@@ -120,24 +181,31 @@ export const FilesToolbar = ({
         value={[model.search.scope]}
         onValueChange={(values) => {
           const next = values[0]
-          if (next) model.setSearchScope(next as "current" | "subtree")
+          if (next) {
+            model.setSearchScope(next as "current" | "subtree" | "global")
+          }
         }}
         variant="outline"
         aria-label="搜索范围"
       >
         <ToggleGroupItem value="current">仅当前目录</ToggleGroupItem>
         <ToggleGroupItem value="subtree">含子目录</ToggleGroupItem>
+        <ToggleGroupItem value="global">全盘</ToggleGroupItem>
       </ToggleGroup>
       <ToggleGroup
         value={[model.search.mode]}
         onValueChange={(values) => {
           const next = values[0]
-          if (next)
-            model.setSearchMode(next as "substring" | "wildcard" | "exact")
+          if (next) {
+            model.setSearchMode(
+              next as "fuzzy" | "substring" | "wildcard" | "exact"
+            )
+          }
         }}
         variant="outline"
         aria-label="匹配方式"
       >
+        <ToggleGroupItem value="fuzzy">模糊</ToggleGroupItem>
         <ToggleGroupItem value="substring">子串</ToggleGroupItem>
         <ToggleGroupItem value="wildcard">通配</ToggleGroupItem>
         <ToggleGroupItem value="exact">精确</ToggleGroupItem>
@@ -164,11 +232,11 @@ export const FilesToolbar = ({
         搜索
       </Button>
       <p className="w-full text-xs text-muted-foreground">
-        {model.search.scope === "current"
-          ? `范围：仅当前目录（不下探子目录）· 最多 ${SEARCH_RESULT_LIMIT} 条`
-          : `范围：含子目录（最深 ${SEARCH_SUBTREE_DEPTH} 层）· 最多 ${SEARCH_RESULT_LIMIT} 条`}
-        ；搜内容时单文件不超过{" "}
-        {Math.round(SEARCH_MAX_FILE_BYTES / (1024 * 1024))} MB，不建索引。
+        {model.search.searchContent
+          ? `实时内容搜索（最深 ${SEARCH_SUBTREE_DEPTH} 层 · 单文件 ≤ ${Math.round(SEARCH_MAX_FILE_BYTES / (1024 * 1024))} MB · 最多 ${SEARCH_RESULT_LIMIT} 条）`
+          : model.indexStatus?.ready
+            ? `${describeIndexSummary(model)} · 最多返回 ${SEARCH_RESULT_LIMIT} 条`
+            : `尚未建立索引，将实时扫描（最深 ${SEARCH_SUBTREE_DEPTH} 层 · 最多 ${SEARCH_RESULT_LIMIT} 条）；可在「索引」菜单手动重建。`}
       </p>
     </div>
   </div>

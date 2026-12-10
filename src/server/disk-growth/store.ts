@@ -1,8 +1,9 @@
 import { mkdirSync, statSync } from "node:fs"
 import path from "node:path"
 import { DatabaseSync } from "node:sqlite"
+import { type FsIndexStore, getFsIndexStore } from "@server/fs-index/store"
 import type { GrowthEntry, ScanSnapshot, TreeNode } from "@shared/api-contract"
-import type { ScanEntryRow, ScanResult } from "./scanner"
+import type { ScanResult } from "./scanner"
 
 /** SQLite 的 auto_vacuum=INCREMENTAL 取值。 */
 const AUTO_VACUUM_MODE_INCREMENTAL = 2
@@ -12,7 +13,13 @@ const AUTO_VACUUM_MODE_INCREMENTAL = 2
  */
 const AUTO_VACUUM_MAX_BYTES = 256 * 1024 * 1024
 
-type EntryKind = "dir" | "file"
+/**
+ * 磁盘增长视图只展示达到该大小的文件（目录总是展示）：
+ * 统一索引收录全部文件以支撑文件名搜索，这里保持原先聚焦大项的口径。
+ */
+export const GROWTH_MIN_FILE_SIZE = 1_048_576
+
+const DEFAULT_ENTRY_LIMIT = 2000
 
 type EntryQueryRow = {
   path: string
@@ -22,12 +29,25 @@ type EntryQueryRow = {
   folded: number
 }
 
-/** 快照存储：一份 scan 记录 + 该次扫描的全部 entry 明细。 */
+const legacyParentOf = (entryPath: string): string => {
+  if (entryPath === "/") return ""
+  const parent = path.posix.dirname(entryPath)
+  return parent === "." ? "" : parent
+}
+
+/**
+ * 磁盘增长快照存储：
+ * - SQLite `scan` 表是快照清单的唯一来源，只存汇总行；
+ * - 新快照的明细落在统一紧凑索引 `.fsidx`（同一份数据也是文件搜索的基准）；
+ * - 迁移前写在 SQLite `entry` 表里的旧快照继续可读，随保留策略自然淘汰。
+ */
 export class DiskGrowthStore {
   private readonly db: DatabaseSync
+  private readonly fsIndex: FsIndexStore
 
-  constructor(file: string) {
+  constructor(file: string, fsIndex?: FsIndexStore) {
     mkdirSync(path.dirname(file), { recursive: true })
+    this.fsIndex = fsIndex ?? getFsIndexStore()
     // 后台执行器可能与父进程同时写这份库，这里给出有界等待而不是立刻失败。
     this.db = new DatabaseSync(file, { timeout: 5000 })
     // 删掉的快照要能把页真正还给磁盘：auto_vacuum 必须在库还没有数据页时设置，
@@ -71,51 +91,55 @@ export class DiskGrowthStore {
       );
       CREATE INDEX IF NOT EXISTS idx_entry_scan_parent ON entry(scan_id, parent);
     `)
-    // 关键词搜索用的是前置通配符 LIKE，这个索引帮不上忙，只白占空间。
+    // 关键词搜索已改走紧凑索引，这个按 path 的索引只白占空间。
     this.db.exec("DROP INDEX IF EXISTS idx_entry_scan_path")
   }
 
+  /**
+   * 写入一份新快照：先把明细暂存成 `.fsidx`，再写 SQLite 汇总行取得 id，
+   * 最后提交索引文件。任一步失败都回滚另一侧，不留下没有明细的快照。
+   */
   insertSnapshot(
     result: ScanResult,
     options: { startedAt: number; finishedAt: number; root: string }
-  ): number {
-    const insertScan = this.db.prepare(
-      `INSERT INTO scan (started_at, finished_at, root, total_size, dir_count, file_count, error_count, folded_count)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-    )
-    const insertEntry = this.db.prepare(
-      `INSERT INTO entry (scan_id, path, parent, kind, size, folded) VALUES (?, ?, ?, ?, ?, ?)`
-    )
-    this.db.exec("BEGIN IMMEDIATE")
+  ): { snapshotId: number; indexSizeBytes: number } {
+    const staged = this.fsIndex.stageIndexFile(result, options.finishedAt * 1000)
+    let snapshotId: number
     try {
-      const scanResult = insertScan.run(
-        options.startedAt,
-        options.finishedAt,
-        options.root,
-        Math.round(result.totalSize),
-        result.dirCount,
-        result.fileCount,
-        // 记录本次扫描是否碰到不可读项：不完整的结果不能当成完整的全盘结果。
-        result.incomplete ? 1 : 0,
-        result.foldedCount
-      )
-      const scanId = Number(scanResult.lastInsertRowid)
-      for (const entry of result.entries) {
-        insertEntry.run(
-          scanId,
-          entry.path,
-          entry.parent,
-          entry.kind,
-          Math.round(entry.size),
-          entry.folded ? 1 : 0
+      const inserted = this.db
+        .prepare(
+          `INSERT INTO scan (started_at, finished_at, root, total_size, dir_count, file_count, error_count, folded_count)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
         )
-      }
-      this.db.exec("COMMIT")
-      return scanId
+        .run(
+          options.startedAt,
+          options.finishedAt,
+          options.root,
+          Math.round(result.totalSize),
+          result.dirCount,
+          result.fileCount,
+          // 记录本次扫描是否碰到不可读项：不完整的结果不能当成完整的全盘结果。
+          result.incomplete ? 1 : 0,
+          result.foldedCount
+        )
+      snapshotId = Number(inserted.lastInsertRowid)
     } catch (error) {
-      this.db.exec("ROLLBACK")
+      this.fsIndex.discardStaged(staged)
       throw error
     }
+    try {
+      this.fsIndex.commitFullSnapshot(staged, {
+        snapshotId,
+        startedAt: options.startedAt,
+        finishedAt: options.finishedAt,
+        result,
+      })
+    } catch (error) {
+      this.fsIndex.discardStaged(staged)
+      this.db.prepare("DELETE FROM scan WHERE id = ?").run(snapshotId)
+      throw error
+    }
+    return { snapshotId, indexSizeBytes: staged.header.fileSizeBytes }
   }
 
   /** 关闭连接：后台执行器完成任务后必须释放，避免多个进程长期占用同一份库。 */
@@ -151,33 +175,66 @@ export class DiskGrowthStore {
     return row ? Number(row.id) : null
   }
 
-  listEntries(options: {
+  /** 迁移前的 SQLite 快照里某条路径的大小（只在基线是旧快照时使用）。 */
+  private legacySizeLookup(
+    scanId: number | null
+  ): ((entryPath: string) => number) | undefined {
+    if (scanId === null || this.fsIndex.hasSnapshot(scanId)) return undefined
+    const statement = this.db.prepare(
+      `SELECT size FROM entry WHERE scan_id = ? AND parent = ? AND path = ? LIMIT 1`
+    )
+    return (entryPath) => {
+      const row = statement.get(scanId, legacyParentOf(entryPath), entryPath) as
+        | { size: number }
+        | undefined
+      return row ? Number(row.size) : 0
+    }
+  }
+
+  async listEntries(options: {
     scanId: number
     /** 差值基线；不传则用 scanId 的前一份快照。 */
     baselineScanId?: number | null
     parent: string
     keyword?: string
     limit?: number
-  }): GrowthEntry[] {
-    const previousId =
+  }): Promise<GrowthEntry[]> {
+    const baselineId =
       options.baselineScanId !== undefined
-        ? (options.baselineScanId ?? -1)
-        : (this.previousScanId(options.scanId) ?? -1)
-    const limit = options.limit ?? 2000
+        ? options.baselineScanId
+        : this.previousScanId(options.scanId)
+    const limit = options.limit ?? DEFAULT_ENTRY_LIMIT
+
+    const fromIndex = await this.fsIndex.listSnapshotEntries({
+      scanId: options.scanId,
+      baselineScanId: baselineId,
+      parent: options.parent,
+      keyword: options.keyword,
+      limit,
+      minFileSize: GROWTH_MIN_FILE_SIZE,
+      legacyBaselineSize: this.legacySizeLookup(baselineId),
+    })
+    if (fromIndex !== null) return fromIndex
+
+    // 迁移前的旧快照：JOIN 带上 parent，才能命中 (scan_id, parent) 索引
     const keyword = options.keyword?.trim()
     const sql = keyword
       ? `SELECT e.path, e.kind, e.size, e.size - COALESCE(p.size, 0) AS delta, e.folded
-         FROM entry e LEFT JOIN entry p ON p.scan_id = ? AND p.path = e.path
+         FROM entry e LEFT JOIN entry p ON p.scan_id = ? AND p.parent = e.parent AND p.path = e.path
          WHERE e.scan_id = ? AND e.path LIKE ?
          ORDER BY delta DESC LIMIT ?`
       : `SELECT e.path, e.kind, e.size, e.size - COALESCE(p.size, 0) AS delta, e.folded
-         FROM entry e LEFT JOIN entry p ON p.scan_id = ? AND p.path = e.path
+         FROM entry e LEFT JOIN entry p ON p.scan_id = ? AND p.parent = e.parent AND p.path = e.path
          WHERE e.scan_id = ? AND e.parent = ?
          ORDER BY delta DESC LIMIT ?`
-    const parameters = keyword
-      ? [previousId, options.scanId, `%${keyword}%`, limit]
-      : [previousId, options.scanId, options.parent, limit]
-    const rows = this.db.prepare(sql).all(...parameters) as EntryQueryRow[]
+    const rows = this.db
+      .prepare(sql)
+      .all(
+        baselineId ?? -1,
+        options.scanId,
+        keyword ? `%${keyword}%` : options.parent,
+        limit
+      ) as EntryQueryRow[]
     return rows.map(toGrowthEntry)
   }
 
@@ -186,71 +243,86 @@ export class DiskGrowthStore {
     previousScanId: number | null
     path: string
   }): GrowthEntry | null {
+    if (this.fsIndex.hasSnapshot(options.scanId)) {
+      return this.fsIndex.getSnapshotEntry({
+        scanId: options.scanId,
+        baselineScanId: options.previousScanId,
+        path: options.path,
+        legacyBaselineSize: this.legacySizeLookup(options.previousScanId),
+      })
+    }
     const row = this.db
       .prepare(
         `SELECT e.path, e.kind, e.size, e.size - COALESCE(p.size, 0) AS delta, e.folded
-         FROM entry e LEFT JOIN entry p ON p.scan_id = ? AND p.path = e.path
-         WHERE e.scan_id = ? AND e.path = ? LIMIT 1`
+         FROM entry e LEFT JOIN entry p ON p.scan_id = ? AND p.parent = e.parent AND p.path = e.path
+         WHERE e.scan_id = ? AND e.parent = ? AND e.path = ? LIMIT 1`
       )
-      .get(options.previousScanId ?? -1, options.scanId, options.path) as
-      | EntryQueryRow
-      | undefined
+      .get(
+        options.previousScanId ?? -1,
+        options.scanId,
+        legacyParentOf(options.path),
+        options.path
+      ) as EntryQueryRow | undefined
     return row ? toGrowthEntry(row) : null
   }
 
   /** 按层取子树，供分布图一次性拿到前几层。 */
-  subtree(options: {
+  async subtree(options: {
     scanId: number
     baselineScanId: number | null
     path: string
     depth: number
-  }): TreeNode | null {
-    const build = (target: string, remaining: number): TreeNode | null => {
+  }): Promise<TreeNode | null> {
+    if (this.fsIndex.hasSnapshot(options.scanId)) {
+      return this.fsIndex.getSnapshotSubtree({
+        ...options,
+        minFileSize: GROWTH_MIN_FILE_SIZE,
+        legacyBaselineSize: this.legacySizeLookup(options.baselineScanId),
+      })
+    }
+    const build = async (
+      target: string,
+      remaining: number
+    ): Promise<TreeNode | null> => {
       const entry = this.getEntry({
         scanId: options.scanId,
         previousScanId: options.baselineScanId,
         path: target,
       })
       if (!entry) return null
-      const children =
-        remaining > 1
-          ? this.listEntries({
-              scanId: options.scanId,
-              baselineScanId: options.baselineScanId,
-              parent: target,
-              limit: 400,
-            })
-              .map((child) => build(child.path, remaining - 1))
-              .filter((child): child is TreeNode => child !== null)
-          : []
-      return {
-        path: entry.path,
-        name: entry.name,
-        kind: entry.kind,
-        size: entry.size,
-        delta: entry.delta,
-        folded: entry.folded,
-        children,
+      const children: TreeNode[] = []
+      if (remaining > 1) {
+        const list = await this.listEntries({
+          scanId: options.scanId,
+          baselineScanId: options.baselineScanId,
+          parent: target,
+          limit: 400,
+        })
+        for (const child of list) {
+          const built = await build(child.path, remaining - 1)
+          if (built) children.push(built)
+        }
       }
+      return { ...entry, children }
     }
     return build(options.path, options.depth)
   }
 
-  /** 删除指定快照；剩下的快照差值会自动跨越被删区间。 */
-  /** 明细与快照必须在同一个事务里删掉，否则会留下没有归属的明细。 */
+  /** 删除指定快照：`.fsidx` 文件、旧明细与汇总行一起清理。 */
   deleteSnapshots(ids: number[]): number {
     if (ids.length === 0) return 0
+    this.fsIndex.deleteSnapshots(ids)
     const placeholders = ids.map(() => "?").join(", ")
     this.db.exec("BEGIN IMMEDIATE")
     try {
       this.db
         .prepare(`DELETE FROM entry WHERE scan_id IN (${placeholders})`)
         .run(...ids)
-      const scanResult = this.db
+      const removed = this.db
         .prepare(`DELETE FROM scan WHERE id IN (${placeholders})`)
         .run(...ids)
       this.db.exec("COMMIT")
-      return Number(scanResult.changes ?? 0)
+      return Number(removed.changes ?? 0)
     } catch (error) {
       this.db.exec("ROLLBACK")
       throw error
@@ -260,31 +332,21 @@ export class DiskGrowthStore {
   /** 只保留最近 keep 份快照。 */
   pruneSnapshots(keep: number): void {
     if (keep <= 0) return
-    this.db
-      .prepare(
-        `DELETE FROM entry WHERE scan_id NOT IN (SELECT id FROM scan ORDER BY started_at DESC LIMIT ?)`
-      )
-      .run(keep)
-    this.db
-      .prepare(
-        `DELETE FROM scan WHERE id NOT IN (SELECT id FROM scan ORDER BY started_at DESC LIMIT ?)`
-      )
-      .run(keep)
-    // 快照的 entry 是库体积的绝对大头，删完立刻回收，不让文件停在历史峰值。
+    const dropIds = this.listSnapshots()
+      .slice(keep)
+      .map((item) => item.id)
+    if (dropIds.length === 0) return
+    this.deleteSnapshots(dropIds)
+    // 旧快照的 entry 明细是库体积的大头，删完立刻回收。
     this.db.exec("PRAGMA incremental_vacuum")
   }
 }
 
-const toGrowthEntry = (row: EntryQueryRow): GrowthEntry => {
-  const kind: EntryKind = row.kind === "dir" ? "dir" : "file"
-  return {
-    path: row.path,
-    name: row.path.split("/").filter(Boolean).pop() ?? row.path,
-    kind,
-    size: Number(row.size),
-    delta: Number(row.delta),
-    folded: Number(row.folded) !== 0,
-  }
-}
-
-export type { ScanEntryRow }
+const toGrowthEntry = (row: EntryQueryRow): GrowthEntry => ({
+  path: row.path,
+  name: row.path.split("/").filter(Boolean).pop() ?? row.path,
+  kind: row.kind === "dir" ? "dir" : "file",
+  size: Number(row.size),
+  delta: Number(row.delta),
+  folded: Number(row.folded) !== 0,
+})

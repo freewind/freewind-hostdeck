@@ -1,11 +1,12 @@
 import {
+  type FsIndexRebuildResult,
   type ScanTaskResult,
   TASK_KINDS,
   type TaskRecord,
 } from "@shared/api-contract"
-import { triggerScan } from "@shared/client-api"
+import { rebuildFsIndex, triggerScan } from "@shared/client-api"
 import { formatBytes, formatSignedBytes } from "@shared/format"
-import { scanTaskTarget } from "@shared/task-targets"
+import { fsIndexRebuildTaskTarget, scanTaskTarget } from "@shared/task-targets"
 import { useQueryClient } from "@tanstack/react-query"
 import { ActionButton } from "@web/components/ActionButton"
 import { PageHeader } from "@web/components/PageHeader"
@@ -47,6 +48,7 @@ import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import { useTaskAction } from "@web/hooks/use-task-action"
 import {
   Clock,
+  Database,
   LoaderCircle,
   MoreHorizontal,
   RefreshCw,
@@ -129,9 +131,10 @@ export const DiskGrowthPage = () => {
     void queryClient.invalidateQueries({ queryKey: diskGrowthKeys.snapshots })
   }, [queryClient, resetForNewSnapshot])
 
-  // 定时扫描不由本页发起，因此统一登记一份完成处理，两条路径都能刷新。
+  // 定时扫描与统一索引全盘重建都会生成新快照，统一登记刷新处理。
   useEffect(() => {
     registerTaskCompletion(TASK_KINDS.diskScan, refreshAfterScan)
+    registerTaskCompletion(TASK_KINDS.fsIndexRebuild, refreshAfterScan)
   }, [refreshAfterScan])
 
   useHistoryOverlay(snapshotPanelOpen, () => setSnapshotPanelOpen(false))
@@ -146,6 +149,19 @@ export const DiskGrowthPage = () => {
       if (!result.saved) toast.success(describeScanComparison(result))
     },
   })
+  const rebuildIndex = useTaskAction<FsIndexRebuildResult, undefined>({
+    kind: TASK_KINDS.fsIndexRebuild,
+    target: fsIndexRebuildTaskTarget("full"),
+    run: (requestId) => rebuildFsIndex(requestId, { scope: "full" }),
+    onCompleted: (result) => {
+      refreshAfterScan()
+      toast.success(
+        `全盘索引已重建（快照 #${result.snapshotId ?? "—"}，共 ${result.fileCount.toLocaleString()} 个文件）`
+      )
+    },
+  })
+  const activeTask = scan.task ?? rebuildIndex.task
+  const scanBusy = scan.busy || rebuildIndex.busy
   const isSearching = keyword.trim().length > 0
 
   return (
@@ -194,7 +210,7 @@ export const DiskGrowthPage = () => {
                 <SnapshotSidebar
                   snapshots={snapshots}
                   isLoading={isLoading}
-                  busiest={scan.busy}
+                  busiest={scanBusy}
                 />
               </SheetContent>
             </Sheet>
@@ -212,16 +228,23 @@ export const DiskGrowthPage = () => {
               <DropdownMenuItem onClick={collapseAll}>
                 全部收起
               </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={scanBusy}
+                onClick={() => void scan.run(undefined)}
+              >
+                <RefreshCw />
+                仅对比不落盘
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
           <ActionButton
             size="sm"
-            busy={scan.busy}
-            busyLabel="对比中…"
-            onClick={() => void scan.run(undefined)}
+            busy={scanBusy}
+            busyLabel="重建中…"
+            onClick={() => void rebuildIndex.run(undefined)}
           >
-            <RefreshCw />
-            立即对比
+            <Database />
+            重建全盘索引
           </ActionButton>
         </div>
         <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
@@ -230,16 +253,16 @@ export const DiskGrowthPage = () => {
           </span>
         </div>
         {/* 顶部只报一句话扫描进度，完整任务详情看任务中心。 */}
-        {scan.task ? (
+        {activeTask ? (
           <div className="flex flex-wrap items-center gap-2 text-[0.6875rem] text-muted-foreground">
-            {scan.task.status === "running" ? (
+            {activeTask.status === "running" ? (
               <LoaderCircle
                 className="size-3.5 animate-spin motion-reduce:animate-none"
                 aria-hidden="true"
               />
             ) : null}
             <span className="min-w-0 truncate">
-              {scanProgressText(scan.task)}
+              {scanProgressText(activeTask)}
             </span>
             <span className="ml-auto">详细进度与结果见任务中心</span>
           </div>
@@ -251,7 +274,7 @@ export const DiskGrowthPage = () => {
           <SnapshotSidebar
             snapshots={snapshots}
             isLoading={isLoading}
-            busiest={scan.busy}
+            busiest={scanBusy}
           />
         ) : null}
 

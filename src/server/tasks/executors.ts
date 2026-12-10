@@ -48,6 +48,11 @@ import {
 } from "@server/files/task"
 import { FRP_SAVE_KIND, runSaveFrpTask } from "@server/frp/task"
 import {
+  FS_INDEX_REBUILD_KIND,
+  FsIndexRebuildPayloadSchema,
+  runFsIndexRebuildTask,
+} from "@server/fs-index/task"
+import {
   piBenchmarkErrorMessage,
   runPiBenchmarkTask,
 } from "@server/pi/benchmark"
@@ -183,6 +188,23 @@ export const taskExecutors: TaskExecutor[] = [
         result: outcome.result,
         message: outcome.message,
         // 有不可读项时如实报部分完成，不报成完整成功。
+        status: outcome.incomplete ? "partial" : "done",
+      }
+    },
+  },
+  {
+    kind: FS_INDEX_REBUILD_KIND,
+    run: async (payload, context) => {
+      const parsed = FsIndexRebuildPayloadSchema.safeParse(payload)
+      if (!parsed.success) throw new Error("索引重建任务载荷非法")
+      const outcome = await runFsIndexRebuildTask({
+        scope: parsed.data.scope,
+        path: parsed.data.path,
+        report: context.report,
+      })
+      return {
+        result: outcome.result,
+        message: outcome.message,
         status: outcome.incomplete ? "partial" : "done",
       }
     },

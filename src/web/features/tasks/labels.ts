@@ -8,6 +8,7 @@ import { TASK_KINDS, type TaskRecord } from "@shared/api-contract"
 const KIND_LABELS = {
   [TASK_KINDS.diskScan]: "磁盘扫描",
   [TASK_KINDS.diskSnapshotDelete]: "删除快照",
+  [TASK_KINDS.fsIndexRebuild]: "重建文件索引",
   [TASK_KINDS.fileCopy]: "复制文件",
   [TASK_KINDS.fileDelete]: "删除文件",
   [TASK_KINDS.fileMove]: "移动文件",

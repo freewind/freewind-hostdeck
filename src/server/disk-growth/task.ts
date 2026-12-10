@@ -1,4 +1,6 @@
-import { CACHE_DATABASE_FILE } from "@server/env"
+import { CACHE_DATABASE_FILE, FS_INDEX_DIR } from "@server/env"
+import { FsIndexStore } from "@server/fs-index/store"
+import { recordFsMutationsBestEffort } from "@server/fs-index/task"
 import {
   type ScanTaskResult,
   TASK_KINDS,
@@ -77,6 +79,7 @@ export const runTrashEntryTask = async (options: {
     currentTarget: options.path,
   })
   const message = await moveToTrash(options.path)
+  recordFsMutationsBestEffort([options.path])
   options.report({
     done: 1,
     total: 1,
@@ -100,8 +103,13 @@ export const runDeleteScansTask = async (options: {
   scanIds: number[]
   report: (progress: TaskProgress) => void
   databaseFile?: string
+  indexDir?: string
 }): Promise<{ result: { removed: number }; message: string }> => {
-  const store = new DiskGrowthStore(options.databaseFile ?? CACHE_DATABASE_FILE)
+  const indexStore = new FsIndexStore(options.indexDir ?? FS_INDEX_DIR)
+  const store = new DiskGrowthStore(
+    options.databaseFile ?? CACHE_DATABASE_FILE,
+    indexStore
+  )
   try {
     options.report({
       done: 0,
@@ -177,8 +185,13 @@ export const runScanTask = async (options: {
   ) => Promise<ScanResult>
   config?: ScanConfig
   databaseFile?: string
+  indexDir?: string
 }): Promise<ScanOutcome> => {
-  const store = new DiskGrowthStore(options.databaseFile ?? CACHE_DATABASE_FILE)
+  const indexStore = new FsIndexStore(options.indexDir ?? FS_INDEX_DIR)
+  const store = new DiskGrowthStore(
+    options.databaseFile ?? CACHE_DATABASE_FILE,
+    indexStore
+  )
   const scan = options.scan ?? scanFileSystem
   const startedAt = Date.now() / 1000
   try {
