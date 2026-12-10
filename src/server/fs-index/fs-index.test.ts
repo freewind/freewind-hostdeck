@@ -565,4 +565,51 @@ describe("作为文件管理与磁盘增长的统一底座", () => {
     expect(store.getStatus().ready).toBe(false)
     expect(patch.id).toBeTruthy()
   })
+
+  it("collectFilesUnder 与 collectFilesUnderAsync 支持后缀批量筛选且在目录增量刷新后不丢失子文件", async () => {
+    const dataDir = createTempDir("cm-fsidx-collect-data-")
+    const workDir = createTempDir("cm-fsidx-collect-work-")
+    mkdirSync(path.join(workDir, "album", "nested"), { recursive: true })
+    writeFileSync(path.join(workDir, "album", "a.jpg"), "img-a")
+    writeFileSync(path.join(workDir, "album", "nested", "b.PNG"), "img-b")
+    writeFileSync(path.join(workDir, "album", "nested", "note.txt"), "txt")
+
+    const store = new FsIndexStore(dataDir)
+    const cfg = defaultScanConfig({ root: workDir })
+    const snap = scanWithNodeWalk(cfg, workDir, () => {})
+    store.saveFullSnapshot(snap, {
+      snapshotId: 1,
+      startedAt: 100,
+      finishedAt: 101,
+    })
+
+    // 触发目录级增量刷新：album 会进入 deletedPrefixes 同时写入 upserts
+    writeFileSync(path.join(workDir, "album", "nested", "c.webp"), "img-c")
+    store.applyFileMutations([path.join(workDir, "album")])
+
+    const syncHits = store.collectFilesUnder(path.join(workDir, "album"), {
+      maxDepth: 12,
+      limit: 100,
+      extensions: ["jpg", "png", "webp"],
+    })
+    expect(syncHits?.map((f) => f.name).sort()).toEqual([
+      "a.jpg",
+      "b.PNG",
+      "c.webp",
+    ])
+
+    const asyncHits = await store.collectFilesUnderAsync(
+      path.join(workDir, "album"),
+      {
+        maxDepth: 12,
+        limit: 100,
+        extensions: [".jpg", ".png", ".webp"],
+      }
+    )
+    expect(asyncHits?.map((f) => f.name).sort()).toEqual([
+      "a.jpg",
+      "b.PNG",
+      "c.webp",
+    ])
+  })
 })

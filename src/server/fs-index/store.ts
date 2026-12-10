@@ -219,6 +219,30 @@ const parseMutations = (raw: unknown): Mutations | null => {
   }
 }
 
+const compileCollectFilter = (
+  extensions?: readonly string[],
+  filter?: (name: string) => boolean
+): ((name: string) => boolean) | undefined => {
+  const extSet =
+    extensions && extensions.length > 0
+      ? new Set(
+          extensions.map((ext) => {
+            const lower = ext.trim().toLowerCase()
+            return lower.startsWith(".") ? lower : `.${lower}`
+          })
+        )
+      : null
+  if (!extSet && !filter) return undefined
+  return (name: string) => {
+    if (extSet) {
+      const dot = name.lastIndexOf(".")
+      if (dot <= 0) return false
+      if (!extSet.has(name.slice(dot).toLowerCase())) return false
+    }
+    return filter ? filter(name) : true
+  }
+}
+
 const isDeletedIn = (target: string, mutations: Mutations): boolean =>
   mutations.deletedPrefixes.some((prefix) => isUnderPrefix(target, prefix))
 
@@ -1304,6 +1328,7 @@ export class FsIndexStore {
       limit: number
       skipHidden?: boolean
       skipDirNames?: ReadonlySet<string>
+      extensions?: readonly string[]
       filter?: (name: string) => boolean
     }
   ): { path: string; name: string; size: number; mtime: number }[] | null {
@@ -1311,7 +1336,11 @@ export class FsIndexStore {
     if (!this.hasAnyIndex(manifest)) return null
     const mutations = this.mutations(manifest.currentSnapshotId)
     const root = normalizeTreePath(rawRoot)
-    if (isDeletedIn(root, mutations)) return []
+    if (isDeletedIn(root, mutations) && !mutations.upserts[root]) return []
+    const effectiveFilter = compileCollectFilter(
+      options.extensions,
+      options.filter
+    )
 
     const results: {
       path: string
@@ -1352,7 +1381,11 @@ export class FsIndexStore {
         const current = queue[head++]
         if (!current) continue
         const { dir, depth } = current
-        if (depth > options.maxDepth || isDeletedIn(dir, mutations)) continue
+        if (
+          depth > options.maxDepth ||
+          (isDeletedIn(dir, mutations) && !mutations.upserts[dir])
+        )
+          continue
 
         const patch = deepestPatchFor(dir, manifest.patches)
         const file = patch
@@ -1412,7 +1445,6 @@ export class FsIndexStore {
           }
         }
         for (const entry of upsertsByParent.get(dir) ?? []) {
-          if (isDeletedIn(entry.path, mutations)) continue
           childrenByName.set(entry.path, entry)
         }
 
@@ -1426,7 +1458,7 @@ export class FsIndexStore {
             }
             continue
           }
-          if (options.filter && !options.filter(child.name)) continue
+          if (effectiveFilter && !effectiveFilter(child.name)) continue
           if (seen.has(child.path)) continue
           seen.add(child.path)
           results.push({
@@ -1450,6 +1482,7 @@ export class FsIndexStore {
       limit: number
       skipHidden?: boolean
       skipDirNames?: ReadonlySet<string>
+      extensions?: readonly string[]
       filter?: (name: string) => boolean
       signal?: AbortSignal
       onProgress?: (progress: {
@@ -1465,7 +1498,11 @@ export class FsIndexStore {
     if (!this.hasAnyIndex(manifest)) return null
     const mutations = this.mutations(manifest.currentSnapshotId)
     const root = normalizeTreePath(rawRoot)
-    if (isDeletedIn(root, mutations)) return []
+    if (isDeletedIn(root, mutations) && !mutations.upserts[root]) return []
+    const effectiveFilter = compileCollectFilter(
+      options.extensions,
+      options.filter
+    )
 
     const hasSkipSegment = (targetPath: string): boolean => {
       if (!options.skipHidden && !options.skipDirNames?.size) return false
@@ -1577,7 +1614,7 @@ export class FsIndexStore {
           skipHidden: options.skipHidden,
           skipDirNames: options.skipDirNames,
           excludedPrefixes: task.excludedPrefixes,
-          filter: options.filter,
+          filter: effectiveFilter,
           signal: options.signal,
           onProgress: (p) => {
             options.onProgress?.({
@@ -1599,14 +1636,14 @@ export class FsIndexStore {
       for (const entry of Object.values(mutations.upserts)) {
         if (results.length >= options.limit) break
         if (entry.kind !== "file") continue
-        if (isDeletedIn(entry.path, mutations) || seen.has(entry.path)) continue
+        if (seen.has(entry.path)) continue
         if (!isUnderPrefix(entry.path, root)) continue
         if (depthRelativeToRoot(entry.path) > options.maxDepth) continue
         const parentDir = parentOf(entry.path)
         if (hasSkipSegment(parentDir)) continue
         if (options.skipHidden && entry.name.startsWith(".")) continue
         if (options.skipDirNames?.has(entry.name)) continue
-        if (options.filter && !options.filter(entry.name)) continue
+        if (effectiveFilter && !effectiveFilter(entry.name)) continue
         seen.add(entry.path)
         results.push({
           path: entry.path,
