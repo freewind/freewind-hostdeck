@@ -19,6 +19,7 @@ import {
 } from "@web/components/ui/collapsible"
 import {
   Empty,
+  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
@@ -50,6 +51,9 @@ type RuleListProps = {
   busy: boolean
   /** 非空表示写操作目前不可用，文案说明原因（离线或读取失败）。 */
   disabledReason: string | null
+  /** 允许在空状态直接导入文件里已有的规则（例如受管区域已有规则但尚未入库）。 */
+  canImport?: boolean
+  onImport?: () => Promise<boolean>
   /** 搜索词由页面持有：切到别的分区卸载列表时筛选不会丢。 */
   search: string
   onSearchChange: (value: string) => void
@@ -215,6 +219,20 @@ export const RuleList = (props: RuleListProps) => {
               新增一条规则，或把 Caddyfile 里已有的规则导入进来。
             </EmptyDescription>
           </EmptyHeader>
+          {props.canImport && props.onImport ? (
+            <EmptyContent>
+              <ActionButton
+                variant="outline"
+                className="px-3"
+                busy={props.busy}
+                busyLabel="导入中"
+                disabled={props.disabledReason !== null}
+                onClick={() => void props.onImport?.()}
+              >
+                导入现有规则
+              </ActionButton>
+            </EmptyContent>
+          ) : null}
         </Empty>
       ) : visible.length === 0 ? (
         <p className="text-sm text-muted-foreground">
@@ -436,7 +454,7 @@ export const ExternalRulesSection = (props: ExternalRulesSectionProps) => {
   }
 
   const summary = [
-    props.unsupportedLines > 0 ? `${props.unsupportedLines} 行无法识别` : null,
+    props.unsupportedLines > 0 ? `${props.unsupportedLines} 条解析错误` : null,
     props.externalRules.length > 0
       ? `${props.externalRules.length} 条尚未接管`
       : null,
@@ -461,12 +479,10 @@ export const ExternalRulesSection = (props: ExternalRulesSectionProps) => {
         <CollapsibleContent className="flex min-w-0 flex-col gap-2">
           {props.unsupportedLines > 0 ? (
             <Alert variant="destructive">
-              <AlertTitle>
-                配置文件里有 {props.unsupportedLines} 行无法识别
-              </AlertTitle>
+              <AlertTitle>配置文件未能通过 Caddy 解析</AlertTitle>
               <AlertDescription>
                 <p>
-                  这些行不在受管区域里，应用变更可能覆盖手工配置，因此现在不能应用。
+                  请先修正下方语法或环境问题后再应用变更，避免配置处于异常状态。
                 </p>
                 <div className="mt-2 max-w-full overflow-x-auto rounded-md border bg-muted/40">
                   <ul className="w-max min-w-full p-2 font-mono text-xs">

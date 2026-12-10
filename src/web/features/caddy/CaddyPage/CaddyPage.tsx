@@ -181,6 +181,10 @@ export const CaddyPage = () => {
               rules={data.rules}
               busy={ruleBusy}
               disabledReason={writeDisabledReason}
+              canImport={
+                data.managedRegionDrifted || data.externalRules.length > 0
+              }
+              onImport={model.importExisting}
               search={ruleSearch}
               onSearchChange={setRuleSearch}
               onEdit={openEdit}

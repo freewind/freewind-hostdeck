@@ -17,8 +17,9 @@ import type {
 } from "@shared/api-contract"
 import { CaddyApplyStatusSchema } from "@shared/api-contract/schemas/caddy"
 import {
-  type CaddyFileParse,
   caddyRulesSignature,
+  extractManagedRegionBody,
+  extractRulesFromCaddyConfigJson,
   generateManagedRules,
   normalizeCaddyPathPrefix,
   type ParsedCaddyRule,
@@ -40,11 +41,16 @@ import { type CaddyApplyRecord, type CaddyStore, getCaddyStore } from "./store"
 
 /** 子进程与网络探测都要有硬上限：读不到也要尽快给页面一个结论。 */
 const VERSION_TIMEOUT_MS = 3000
+const ADAPT_TIMEOUT_MS = 5000
 const ADMIN_TIMEOUT_MS = 2000
 const COMMAND_MAX_BUFFER = 1024 * 1024
 
 /** 无法识别行的样本上限，与契约里的 max(20) 保持一致。 */
 const UNSUPPORTED_SAMPLE_LIMIT = 20
+
+export type CaddyAdaptResult =
+  | { ok: true; config: unknown }
+  | { ok: false; samples: string[]; reason: string }
 
 /** 本域要读的目标；测试用临时文件与受控地址替换。 */
 export type CaddyTargets = {
@@ -59,6 +65,7 @@ export type CaddyProbes = {
   isProcessRunning: (label: string) => Promise<boolean>
   readVersion: (binaryPath: string) => Promise<string | null>
   isAdminReachable: (adminUrl: string) => Promise<boolean>
+  adaptConfig?: (binaryPath: string, text: string) => Promise<CaddyAdaptResult>
 }
 
 export const defaultCaddyTargets = (): CaddyTargets => {
@@ -145,10 +152,73 @@ const probeAdminReachable = (adminUrl: string): Promise<boolean> =>
     })
   })
 
+const formatAdaptErrorLines = (stderr: string, stdout: string): string[] => {
+  const lines: string[] = []
+  for (const text of [stderr, stdout]) {
+    for (const raw of text.split("\n")) {
+      const line = raw.trim()
+      if (!line) continue
+      const match = /^Error:\s*-:(\d+):\s*(.+)$/.exec(line)
+      if (match !== null) {
+        lines.push(`第 ${match[1]} 行：${match[2]}`)
+      } else {
+        lines.push(line.slice(0, 300))
+      }
+      if (lines.length >= UNSUPPORTED_SAMPLE_LIMIT) return lines
+    }
+  }
+  return lines.length > 0 ? lines : ["caddy adapt 未输出具体错误原因"]
+}
+
+/**
+ * 调用官方 `caddy adapt --config - --adapter caddyfile` 把 Caddyfile 编译为标准 JSON。
+ * `WARN` 日志会写进 stderr，因此成功时只把 stdout 当作 JSON 解析，出错时才读 stderr。
+ */
+export const adaptCaddyConfig = (
+  binaryPath: string,
+  text: string
+): Promise<CaddyAdaptResult> =>
+  new Promise((resolve) => {
+    const child = execFile(
+      binaryPath,
+      ["adapt", "--config", "-", "--adapter", "caddyfile"],
+      { timeout: ADAPT_TIMEOUT_MS, maxBuffer: COMMAND_MAX_BUFFER },
+      (error, stdout, stderr) => {
+        if (!error) {
+          try {
+            resolve({ ok: true, config: JSON.parse(stdout) as unknown })
+          } catch {
+            resolve({
+              ok: false,
+              samples: ["caddy adapt 返回了无效的 JSON"],
+              reason: "配置文件解析结果异常，无法安全应用变更",
+            })
+          }
+          return
+        }
+        if (errorCode(error) === "ENOENT") {
+          resolve({
+            ok: false,
+            samples: [`找不到 Caddy 可执行文件：${binaryPath}`],
+            reason: `找不到 Caddy 可执行文件（${binaryPath}），无法解析配置`,
+          })
+          return
+        }
+        resolve({
+          ok: false,
+          samples: formatAdaptErrorLines(stderr, stdout),
+          reason: "配置文件无法通过 caddy adapt 解析，请先修正语法",
+        })
+      }
+    )
+    child.stdin?.end(text)
+  })
+
 export const defaultCaddyProbes: CaddyProbes = {
   isProcessRunning: probeProcessRunning,
   readVersion: probeVersion,
   isAdminReachable: probeAdminReachable,
+  adaptConfig: adaptCaddyConfig,
 }
 
 const errorCode = (error: unknown): string | null => {
@@ -181,7 +251,7 @@ export const readCaddyConfigText = async (file: string): Promise<string> => {
 const collectStatus = async (
   targets: CaddyTargets,
   probes: CaddyProbes,
-  parsed: CaddyFileParse
+  managedRegionPresent: boolean
 ): Promise<CaddyStatus> => {
   const [processRunning, version, adminReachable] = await Promise.all([
     probes.isProcessRunning(targets.launchdLabel),
@@ -196,8 +266,95 @@ const collectStatus = async (
     launchdLabel: targets.launchdLabel,
     adminUrl: targets.adminUrl,
     adminReachable,
-    managedRegionPresent: parsed.managedRegion !== null,
+    managedRegionPresent,
     readAt: Date.now() / 1000,
+  }
+}
+
+type CaddyConfigInspection = {
+  managedRegionPresent: boolean
+  managedRules: ParsedCaddyRule[]
+  managedHasManualUnsupported: boolean
+  externalRules: ParsedCaddyRule[]
+  unsupportedLines: number
+  unsupportedSamples: string[]
+  adaptFailureReason: string | null
+}
+
+/**
+ * 剥离受管区域后用官方 `caddy adapt` 解析外部配置，同时解析受管区域本身。
+ * 这样受管区域外任何合法 Caddy 指令（如独立端口反代、encode、header）都不会误报阻塞。
+ */
+const inspectCaddyConfig = async (
+  text: string,
+  targets: CaddyTargets,
+  probes: CaddyProbes,
+  options?: { adaptManagedOnUnsupported?: boolean }
+): Promise<CaddyConfigInspection> => {
+  const managedRegion = extractManagedRegionBody(text)
+  const externalText =
+    managedRegion !== null ? replaceManagedRegion(text, "").text : text
+  const adaptFn = probes.adaptConfig ?? adaptCaddyConfig
+  const externalAdapted = await adaptFn(targets.binaryPath, externalText)
+
+  const externalRules = externalAdapted.ok
+    ? extractRulesFromCaddyConfigJson(
+        externalAdapted.config,
+        externalText,
+        "external"
+      )
+    : []
+  const unsupportedSamples = externalAdapted.ok
+    ? []
+    : externalAdapted.samples.slice(0, UNSUPPORTED_SAMPLE_LIMIT)
+  const unsupportedLines = unsupportedSamples.length
+  const adaptFailureReason = externalAdapted.ok ? null : externalAdapted.reason
+
+  if (managedRegion === null) {
+    return {
+      managedRegionPresent: false,
+      managedRules: [],
+      managedHasManualUnsupported: false,
+      externalRules,
+      unsupportedLines,
+      unsupportedSamples,
+      adaptFailureReason,
+    }
+  }
+
+  const managedParsed = parseCaddyfile(`:0 {\n${managedRegion.bodyText}\n}`)
+  const managedHasManualUnsupported = managedParsed.unsupported.length > 0
+  let managedRules: ParsedCaddyRule[] = managedParsed.rules.map((rule) => ({
+    ...rule,
+    origin: "managed",
+    line: Math.max(1, rule.line + managedRegion.startLine - 1),
+  }))
+
+  if (managedHasManualUnsupported && options?.adaptManagedOnUnsupported) {
+    const managedAdapted = await adaptFn(
+      targets.binaryPath,
+      `:0 {\n${managedRegion.bodyText}\n}`
+    )
+    if (managedAdapted.ok) {
+      managedRules = extractRulesFromCaddyConfigJson(
+        managedAdapted.config,
+        managedRegion.bodyText,
+        "managed"
+      ).map((rule) => ({
+        ...rule,
+        line: rule.line + managedRegion.startLine,
+      }))
+    }
+  }
+
+  return {
+    managedRegionPresent: true,
+    managedRules,
+    managedHasManualUnsupported,
+    externalRules,
+    unsupportedLines,
+    unsupportedSamples,
+    adaptFailureReason,
   }
 }
 
@@ -217,19 +374,17 @@ const toExternalRule = (rule: ParsedCaddyRule): CaddyExternalRule => ({
  * 停用的规则不会写进文件，所以拿「全部规则」去比会误报漂移；这里两侧都只取
  * 会出现在文件里的部分：区域侧全是启用状态，数据库侧先滤掉停用项。
  */
-const managedRegionSignature = (parsed: CaddyFileParse): string =>
+const managedRegionSignature = (managedRules: ParsedCaddyRule[]): string =>
   caddyRulesSignature(
-    parsed.rules
-      .filter((rule) => rule.origin === "managed")
-      .map((rule, index) => ({
-        matchKind: rule.matchKind,
-        host: rule.host,
-        pathPrefix: rule.pathPrefix,
-        stripPrefix: rule.stripPrefix,
-        upstream: rule.upstream,
-        enabled: true,
-        sortOrder: index,
-      }))
+    managedRules.map((rule, index) => ({
+      matchKind: rule.matchKind,
+      host: rule.host,
+      pathPrefix: rule.pathPrefix,
+      stripPrefix: rule.stripPrefix,
+      upstream: rule.upstream,
+      enabled: true,
+      sortOrder: index,
+    }))
   )
 
 /**
@@ -293,8 +448,8 @@ export const readCaddyStatus = async (
   targets: CaddyTargets = defaultCaddyTargets(),
   probes: CaddyProbes = defaultCaddyProbes
 ): Promise<CaddyStatus> => {
-  const parsed = parseCaddyfile(await readCaddyConfigText(targets.configFile))
-  return collectStatus(targets, probes, parsed)
+  const text = await readCaddyConfigText(targets.configFile)
+  return collectStatus(targets, probes, extractManagedRegionBody(text) !== null)
 }
 
 /** 受管规则（数据库为准）加上文件现状与变化清单，供页面与应用前预览。 */
@@ -303,42 +458,39 @@ export const readCaddyRules = async (
   probes: CaddyProbes = defaultCaddyProbes,
   store: CaddyStore = getCaddyStore()
 ): Promise<CaddyRulesResponse> => {
-  const parsed = parseCaddyfile(await readCaddyConfigText(targets.configFile))
-  const status = await collectStatus(targets, probes, parsed)
+  const text = await readCaddyConfigText(targets.configFile)
+  const inspected = await inspectCaddyConfig(text, targets, probes)
+  const status = await collectStatus(
+    targets,
+    probes,
+    inspected.managedRegionPresent
+  )
   const rules = store.listRules()
-  const externalRules = parsed.rules
-    .filter((rule) => rule.origin === "external")
-    .map(toExternalRule)
-  const unsupportedLines = parsed.unsupported.length
+  const externalRules = inspected.externalRules.map(toExternalRule)
+  const unsupportedLines = inspected.unsupportedLines
   const applied = store.latestApplyRecord()
   const currentSignature = caddyRulesSignature(rules)
   const appliedSignature =
     applied === null ? null : caddyRulesSignature(applied.rules)
 
   // 四种情况都不能安全重写配置，必须让页面说清是哪种。
-  const blockedReason =
-    parsed.managedRegion === null
-      ? "现有配置尚未接管，应用会与手工规则重复"
-      : unsupportedLines > 0
-        ? "配置文件里有无法识别的行，应用可能覆盖手工配置"
-        : externalRules.length > 0
-          ? "配置文件里还有尚未接管的规则"
-          : emptyDatabaseBlockReason({
-              hasApplied: applied !== null,
-              ruleCount: rules.length,
-              managedRuleCount: parsed.rules.filter(
-                (rule) => rule.origin === "managed"
-              ).length,
-            })
+  const blockedReason = !inspected.managedRegionPresent
+    ? "现有配置尚未接管，应用会与手工规则重复"
+    : (inspected.adaptFailureReason ??
+      (externalRules.length > 0
+        ? "配置文件里还有尚未接管的规则"
+        : emptyDatabaseBlockReason({
+            hasApplied: applied !== null,
+            ruleCount: rules.length,
+            managedRuleCount: inspected.managedRules.length,
+          })))
 
   return {
     status,
     rules,
     externalRules,
     unsupportedLines,
-    unsupportedSamples: parsed.unsupported
-      .slice(0, UNSUPPORTED_SAMPLE_LIMIT)
-      .map((item) => `第 ${item.line} 行：${item.text}`),
+    unsupportedSamples: inspected.unsupportedSamples,
     appliedSignature,
     appliedAt: applied?.appliedAt ?? null,
     currentSignature,
@@ -347,9 +499,10 @@ export const readCaddyRules = async (
         ? rules.length > 0
         : currentSignature !== appliedSignature,
     managedRegionDrifted:
-      parsed.managedRegion !== null &&
-      managedRegionSignature(parsed) !==
-        caddyRulesSignature(rules.filter((rule) => rule.enabled)),
+      inspected.managedRegionPresent &&
+      (inspected.managedHasManualUnsupported ||
+        managedRegionSignature(inspected.managedRules) !==
+          caddyRulesSignature(rules.filter((rule) => rule.enabled))),
     changes: buildChanges(rules, applied?.rules ?? [], applied !== null),
     previewText: generateManagedRules(rules),
     writable: blockedReason === null,
@@ -507,10 +660,15 @@ const emptyDatabaseBlockReason = (options: {
  */
 export const importCaddyRulesFromFile = async (
   targets: CaddyTargets = defaultCaddyTargets(),
-  store: CaddyStore = getCaddyStore()
+  store: CaddyStore = getCaddyStore(),
+  probes: CaddyProbes = defaultCaddyProbes
 ): Promise<CaddyRuleImportResult> => {
-  const parsed = parseCaddyfile(await readCaddyConfigText(targets.configFile))
-  const inputs: CaddyRuleInput[] = parsed.rules.map((rule) => {
+  const text = await readCaddyConfigText(targets.configFile)
+  const inspected = await inspectCaddyConfig(text, targets, probes, {
+    adaptManagedOnUnsupported: true,
+  })
+  const allRules = [...inspected.managedRules, ...inspected.externalRules]
+  const inputs: CaddyRuleInput[] = allRules.map((rule) => {
     const label =
       rule.matchKind === "host" ? (rule.host ?? "") : (rule.pathPrefix ?? "")
     try {
@@ -576,28 +734,24 @@ export const assertCaddyApplyReady = async (
   rules: CaddyRule[] = store.listRules()
 ): Promise<CaddyApplyReadiness> => {
   const text = await readCaddyConfigText(targets.configFile)
-  const parsed = parseCaddyfile(text)
+  const inspected = await inspectCaddyConfig(text, targets, probes)
 
-  if (parsed.managedRegion === null) {
+  if (!inspected.managedRegionPresent) {
     throw new PublicOperationError(
       409,
       "现有配置尚未接管，应用会与手工规则重复"
     )
   }
-  if (parsed.unsupported.length > 0) {
-    throw new PublicOperationError(
-      409,
-      "配置文件里有无法识别的行，应用可能覆盖手工配置"
-    )
+  if (inspected.adaptFailureReason !== null) {
+    throw new PublicOperationError(409, inspected.adaptFailureReason)
   }
-  if (parsed.rules.some((rule) => rule.origin === "external")) {
+  if (inspected.externalRules.length > 0) {
     throw new PublicOperationError(409, "配置文件里还有尚未接管的规则")
   }
   const emptyDatabaseReason = emptyDatabaseBlockReason({
     hasApplied: store.latestApplyRecord() !== null,
     ruleCount: rules.length,
-    managedRuleCount: parsed.rules.filter((rule) => rule.origin === "managed")
-      .length,
+    managedRuleCount: inspected.managedRules.length,
   })
   if (emptyDatabaseReason !== null) {
     throw new PublicOperationError(409, emptyDatabaseReason)

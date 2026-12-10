@@ -91,7 +91,7 @@ const splitSiteAddresses = (header: string): string[] =>
     .filter((part) => part.length > 0)
 
 /** 两个标记行都在、且顺序正确时才算一个托管区域；否则按「没有」处理。 */
-const findManagedRegion = (
+export const findManagedRegion = (
   lines: string[]
 ): { startLine: number; endLine: number } | null => {
   const startLine =
@@ -100,6 +100,19 @@ const findManagedRegion = (
     lines.findIndex((line) => line.trim() === CADDY_MANAGED_END) + 1
   if (startLine === 0 || endLine === 0 || endLine <= startLine) return null
   return { startLine, endLine }
+}
+
+/** 提取两个受管标记之间的正文文本与起止行号（1-based）；找不到返回 null。 */
+export const extractManagedRegionBody = (
+  text: string
+): { startLine: number; endLine: number; bodyText: string } | null => {
+  const lines = splitLines(text)
+  const region = findManagedRegion(lines)
+  if (region === null) return null
+  return {
+    ...region,
+    bodyText: lines.slice(region.startLine, region.endLine - 1).join("\n"),
+  }
 }
 
 const REVERSE_PROXY_PATTERN = /^reverse_proxy\s+(\S+)$/
@@ -306,6 +319,200 @@ export const parseCaddyfile = (text: string): CaddyFileParse => {
     })),
     unsupported,
   }
+}
+
+type JsonObject = Record<string, unknown>
+
+const asObject = (value: unknown): JsonObject | null =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as JsonObject)
+    : null
+
+const asStringArray = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === "string")
+    : []
+
+type ExtractedProxyActions = {
+  upstreams: string[]
+  stripPathPrefix: string | null
+}
+
+/** 递归收集单条路由内部的 reverse_proxy 上游与 strip_path_prefix 改写。 */
+const collectProxyActions = (
+  handlers: unknown,
+  actions: ExtractedProxyActions
+): void => {
+  if (!Array.isArray(handlers)) return
+  for (const item of handlers) {
+    const handler = asObject(item)
+    if (handler === null) continue
+    if (handler.handler === "subroute" && Array.isArray(handler.routes)) {
+      for (const routeItem of handler.routes) {
+        const route = asObject(routeItem)
+        if (route !== null) collectProxyActions(route.handle, actions)
+      }
+      continue
+    }
+    if (
+      handler.handler === "rewrite" &&
+      typeof handler.strip_path_prefix === "string"
+    ) {
+      actions.stripPathPrefix = handler.strip_path_prefix
+      continue
+    }
+    if (
+      handler.handler === "reverse_proxy" &&
+      Array.isArray(handler.upstreams)
+    ) {
+      const transport = asObject(handler.transport)
+      const hasTls = transport !== null && asObject(transport.tls) !== null
+      for (const upstreamItem of handler.upstreams) {
+        const upstream = asObject(upstreamItem)
+        if (upstream === null || typeof upstream.dial !== "string") continue
+        actions.upstreams.push(
+          hasTls ? `https://${upstream.dial}` : upstream.dial
+        )
+      }
+    }
+  }
+}
+
+const findMatchingLine = (lines: string[], needles: string[]): number => {
+  for (const needle of needles) {
+    if (!needle) continue
+    const index = lines.findIndex((line) => line.includes(needle))
+    if (index >= 0) return index + 1
+  }
+  return 1
+}
+
+/**
+ * 从 `caddy adapt` 输出的标准 Caddy JSON 中提取 `host` / `path` 转发规则。
+ *
+ * 无匹配条件的整站兜底反代（如独立监听端口 `:51511` 的 `reverse_proxy`）与非反代
+ * 指令（`tls`、`encode`、`respond`、`file_server` 等）会被安全忽略，不产生误报。
+ */
+export const extractRulesFromCaddyConfigJson = (
+  config: unknown,
+  sourceText: string,
+  origin: CaddyRuleOrigin = "external"
+): ParsedCaddyRule[] => {
+  const root = asObject(config)
+  const apps = asObject(root?.apps)
+  const http = asObject(apps?.http)
+  const servers = asObject(http?.servers)
+  if (servers === null) return []
+
+  const lines = splitLines(sourceText)
+  const rules: ParsedCaddyRule[] = []
+  const idCounts = new Map<string, number>()
+
+  const pushRule = (input: {
+    matchKind: CaddyMatchKind
+    host: string | null
+    pathPrefix: string | null
+    stripPrefix: boolean
+    upstream: string
+  }): void => {
+    const base =
+      input.matchKind === "host"
+        ? `host:${input.host ?? ""}`
+        : `path:${input.pathPrefix ?? ""}`
+    const count = (idCounts.get(base) ?? 0) + 1
+    idCounts.set(base, count)
+    const line = findMatchingLine(lines, [
+      input.matchKind === "host"
+        ? (input.host ?? "")
+        : (input.pathPrefix ?? ""),
+      input.upstream,
+    ])
+    rules.push({
+      id: `${origin}:${base}#${count}`,
+      matchKind: input.matchKind,
+      host: input.host,
+      pathPrefix: input.pathPrefix,
+      stripPrefix: input.stripPrefix,
+      upstream: input.upstream,
+      origin,
+      line,
+    })
+  }
+
+  const visitRoutes = (routeList: unknown): void => {
+    if (!Array.isArray(routeList)) return
+    for (const item of routeList) {
+      const route = asObject(item)
+      if (route === null) continue
+      const matches = Array.isArray(route.match) ? route.match : []
+      if (matches.length === 0) {
+        // 站点块里的指令会被 caddy adapt 包在一层无 match 的 subroute 中，继续下钻。
+        if (Array.isArray(route.handle)) {
+          for (const h of route.handle) {
+            const handler = asObject(h)
+            if (
+              handler !== null &&
+              handler.handler === "subroute" &&
+              Array.isArray(handler.routes)
+            ) {
+              visitRoutes(handler.routes)
+            }
+          }
+        }
+        continue
+      }
+
+      if (matches.length !== 1) continue
+      const match = asObject(matches[0])
+      if (match === null) continue
+      const hosts = asStringArray(match.host)
+      const paths = asStringArray(match.path)
+      // 同时限制了 host 与 path、或含其它复杂 matcher 的路由交给人工维护，不强行映射。
+      const matchKeys = Object.keys(match)
+      const actions: ExtractedProxyActions = {
+        upstreams: [],
+        stripPathPrefix: null,
+      }
+      collectProxyActions(route.handle, actions)
+      if (actions.upstreams.length !== 1) continue
+      const upstream = actions.upstreams[0] ?? ""
+
+      if (
+        hosts.length === 1 &&
+        paths.length === 0 &&
+        matchKeys.every((key) => key === "host")
+      ) {
+        pushRule({
+          matchKind: "host",
+          host: hosts[0] ?? null,
+          pathPrefix: null,
+          stripPrefix: false,
+          upstream,
+        })
+      } else if (
+        paths.length === 1 &&
+        hosts.length === 0 &&
+        matchKeys.every((key) => key === "path")
+      ) {
+        const pathPrefix = paths[0] ?? ""
+        pushRule({
+          matchKind: "path",
+          host: null,
+          pathPrefix,
+          stripPrefix: actions.stripPathPrefix !== null,
+          upstream,
+        })
+      }
+    }
+  }
+
+  for (const server of Object.values(servers)) {
+    const serverObj = asObject(server)
+    if (serverObj === null) continue
+    visitRoutes(serverObj.routes)
+  }
+
+  return rules
 }
 
 const FORBIDDEN_CHARACTERS = /[\s{}#`"']/
