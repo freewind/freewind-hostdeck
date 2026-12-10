@@ -1,4 +1,9 @@
-import { CADDY_APPLY_KIND, runCaddyApplyTask } from "@server/caddy/task"
+import {
+  CADDY_APPLY_KIND,
+  CADDY_SERVICE_KIND,
+  runCaddyApplyTask,
+  runCaddyServiceTask,
+} from "@server/caddy/task"
 import { PublicOperationError } from "@server/common/public-error"
 import {
   DATABASE_BACKUP_CREATE_KIND,
@@ -306,6 +311,16 @@ export const taskExecutors: TaskExecutor[] = [
         }
       }
       if (outcome.status === "failed") throw new Error(outcome.message)
+      return { result: outcome.result, message: outcome.message }
+    },
+  },
+  {
+    kind: CADDY_SERVICE_KIND,
+    run: async (payload, context) => {
+      const outcome = await runCaddyServiceTask({
+        payload,
+        report: context.report,
+      })
       return { result: outcome.result, message: outcome.message }
     },
   },

@@ -1,6 +1,16 @@
 import type { CaddyRule, CaddyRuleInput } from "@shared/api-contract"
+import { ActionButton } from "@web/components/ActionButton"
 import { PageHeader } from "@web/components/PageHeader"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@web/components/ui/alert-dialog"
 import { Button } from "@web/components/ui/button"
 import { Skeleton } from "@web/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
@@ -10,21 +20,28 @@ import {
   type CaddyTab,
   useCaddyTab,
 } from "@web/features/caddy/useCaddyTab"
-import { Plus, RefreshCw } from "lucide-react"
+import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
+import {
+  Check,
+  Play,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  ShieldCheck,
+  Square,
+} from "lucide-react"
 import { useState } from "react"
 import { changeSummaryOf } from "../format"
 import { ApplyPanel } from "./ApplyPanel"
+import { CertificatesCard } from "./CertificatesCard"
 import { RuleFormDialog } from "./RuleFormDialog"
 import { ExternalRulesSection, RuleList } from "./RuleList"
 import { StatusPanel } from "./StatusPanel"
 import { VersionPanel } from "./VersionPanel"
 
 /**
- * Caddy 网关页。
- *
- * 手机与桌面共享同一份数据与动作，只有渲染差异（规则列表用卡片还是表格）。
- * 主体按「规则 / 变更预览 / 版本历史」分区，每个分区只有一个滚动区；
- * 顶部只留一句话状态与关键阻塞提示，详细现状在「变更预览」里。
+ * Caddy 网关页：直接读取与编辑 Caddyfile，支持预检查、应用重载、
+ * 绑定证书查看，以及一键启停 Caddy 服务。
  */
 export const CaddyPage = () => {
   const model = useCaddy()
@@ -32,8 +49,12 @@ export const CaddyPage = () => {
   const data = model.data
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState<CaddyRule | null>(null)
-  // 搜索词放在页面：切到别的标签时列出卸载，筛选不能被清掉。
+  const [applyConfirmOpen, setApplyConfirmOpen] = useState(false)
+  const [stopConfirmOpen, setStopConfirmOpen] = useState(false)
   const [ruleSearch, setRuleSearch] = useState("")
+
+  useHistoryOverlay(applyConfirmOpen, () => setApplyConfirmOpen(false))
+  useHistoryOverlay(stopConfirmOpen, () => setStopConfirmOpen(false))
 
   const openCreate = (): void => {
     model.clearFormFailure()
@@ -54,7 +75,7 @@ export const CaddyPage = () => {
     return (
       <div className="flex flex-col gap-2 p-4">
         <PageHeader title="Caddy 网关" titleClassName="text-base" loading />
-        <p className="text-sm text-muted-foreground">正在读取 Caddy 状态…</p>
+        <p className="text-sm text-muted-foreground">正在读取 Caddy 配置…</p>
         <Skeleton className="h-28 w-full" />
         <Skeleton className="h-28 w-full" />
       </div>
@@ -65,9 +86,9 @@ export const CaddyPage = () => {
     return (
       <div className="p-4">
         <Alert variant="destructive">
-          <AlertTitle>读取 Caddy 状态失败</AlertTitle>
+          <AlertTitle>读取 Caddy 配置失败</AlertTitle>
           <AlertDescription>
-            {model.error ?? "没有拿到状态数据，因此不显示规则与预览。"}
+            {model.error ?? "没有拿到配置文件数据，因此不显示规则与证书信息。"}
           </AlertDescription>
         </Alert>
         <Button
@@ -82,22 +103,30 @@ export const CaddyPage = () => {
     )
   }
 
-  // 离线时所有写入口都禁用；原因用持续可见的 Alert 说明，不用 toast。
   const writeDisabledReason = model.online
     ? null
-    : "离线状态下不能新增、修改、导入规则，也不能应用或恢复配置。"
-  const ruleBusy = model.ruleBusy
-  const changeSummary = changeSummaryOf(data.changes)
+    : "离线状态下不能修改、检查、应用或控制 Caddy 服务。"
+  const summary = changeSummaryOf(model.changes)
+  const editBusy = model.applyBusy || model.restoreBusy || model.serviceBusy
+  const applyBlocked =
+    writeDisabledReason !== null || !data.writable || !model.hasUnappliedChanges
 
-  /** 顶部一句话状态：详细现状（进程、接口、受管区域）在「变更预览」里。 */
   const statusSummary = [
-    data.status.processRunning ? "Caddy 运行中" : "Caddy 未运行",
+    data.status.processRunning ? "Caddy 运行中" : "Caddy 已停止",
     data.status.adminReachable ? "管理接口可达" : "管理接口不可达",
     data.status.managedRegionPresent ? "受管区域已建立" : "受管区域未建立",
-    changeSummary.total > 0
-      ? `未应用变更 ${changeSummary.total} 处`
-      : "没有未应用变更",
+    summary.total > 0 ? `未应用改动 ${summary.total} 处` : "与文件同步",
   ].join(" · ")
+
+  const confirmApply = async (): Promise<void> => {
+    const ok = await model.apply()
+    if (ok) setApplyConfirmOpen(false)
+  }
+
+  const confirmStopService = async (): Promise<void> => {
+    const ok = await model.controlService("stop")
+    if (ok) setStopConfirmOpen(false)
+  }
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -111,15 +140,55 @@ export const CaddyPage = () => {
           <p className="truncate text-xs text-muted-foreground">
             {statusSummary}
           </p>
-          <Button
-            variant="outline"
-            className="ml-auto shrink-0 px-3"
-            disabled={model.isFetching}
-            onClick={() => void model.refresh()}
-          >
-            <RefreshCw aria-hidden="true" />
-            重新读取
-          </Button>
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            {data.status.processRunning ? (
+              <>
+                <ActionButton
+                  variant="outline"
+                  className="px-3"
+                  busy={model.serviceBusy}
+                  busyLabel="处理中"
+                  disabled={writeDisabledReason !== null || model.applyBusy}
+                  onClick={() => void model.controlService("restart")}
+                >
+                  <RotateCcw aria-hidden="true" />
+                  重启服务
+                </ActionButton>
+                <ActionButton
+                  variant="outline"
+                  className="px-3 text-destructive"
+                  busy={model.serviceBusy}
+                  busyLabel="停止中"
+                  disabled={writeDisabledReason !== null || model.applyBusy}
+                  onClick={() => setStopConfirmOpen(true)}
+                >
+                  <Square aria-hidden="true" />
+                  停止 Caddy
+                </ActionButton>
+              </>
+            ) : (
+              <ActionButton
+                variant="outline"
+                className="px-3"
+                busy={model.serviceBusy}
+                busyLabel="启动中"
+                disabled={writeDisabledReason !== null || model.applyBusy}
+                onClick={() => void model.controlService("start")}
+              >
+                <Play aria-hidden="true" />
+                启动 Caddy
+              </ActionButton>
+            )}
+            <Button
+              variant="outline"
+              className="shrink-0 px-3"
+              disabled={model.isFetching}
+              onClick={() => void model.refresh()}
+            >
+              <RefreshCw aria-hidden="true" />
+              重新读取
+            </Button>
+          </div>
         </div>
         <CaddyTabNav tab={tab} selectTab={selectTab} />
       </header>
@@ -145,52 +214,94 @@ export const CaddyPage = () => {
         </Alert>
       ) : null}
 
-      {data.managedRegionDrifted ? (
-        <p className="px-4 pt-3 text-xs text-muted-foreground">
-          受管区域被手工改动过，应用变更会覆盖手工改动；详细说明在「变更预览」。
-        </p>
-      ) : null}
-
-      {/* 每个标签只有一个主体滚动区，滚动不再把整页内容往下推 */}
       <div className="min-h-0 min-w-0 flex-1 overflow-auto p-4">
         {tab === "rules" ? (
           <div className="flex min-w-0 flex-col gap-4">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-sm font-medium">规则</h2>
-              <Button
-                variant="outline"
-                className="ml-auto shrink-0 px-3"
-                disabled={ruleBusy || writeDisabledReason !== null}
-                onClick={openCreate}
-              >
-                <Plus aria-hidden="true" />
-                新增规则
-              </Button>
+              <h2 className="text-sm font-medium">规则编辑</h2>
+              <div className="ml-auto flex flex-wrap items-center gap-2">
+                {model.hasUnappliedChanges ? (
+                  <Button
+                    variant="ghost"
+                    className="px-3"
+                    disabled={editBusy}
+                    onClick={model.discardDraft}
+                  >
+                    放弃改动
+                  </Button>
+                ) : null}
+                <Button
+                  variant="outline"
+                  className="shrink-0 px-3"
+                  disabled={editBusy || writeDisabledReason !== null}
+                  onClick={openCreate}
+                >
+                  <Plus aria-hidden="true" />
+                  新增规则
+                </Button>
+                <ActionButton
+                  variant="outline"
+                  className="shrink-0 px-3"
+                  busy={model.checking}
+                  busyLabel="检查中"
+                  disabled={editBusy || writeDisabledReason !== null}
+                  onClick={() => void model.check()}
+                >
+                  <ShieldCheck aria-hidden="true" />
+                  检查
+                </ActionButton>
+                <ActionButton
+                  className="shrink-0 px-4"
+                  busy={model.applyBusy}
+                  busyLabel="应用中"
+                  disabled={applyBlocked || editBusy}
+                  onClick={() => setApplyConfirmOpen(true)}
+                >
+                  <Check aria-hidden="true" />
+                  应用
+                </ActionButton>
+              </div>
             </div>
 
+            {model.checkResult ? (
+              <Alert
+                variant={model.checkResult.valid ? "default" : "destructive"}
+              >
+                <AlertTitle>
+                  {model.checkResult.valid ? "检查通过" : "检查发现问题"}
+                </AlertTitle>
+                <AlertDescription>
+                  <p>{model.checkResult.message}</p>
+                  {model.checkResult.errors.length > 0 ? (
+                    <ul className="mt-1 list-disc pl-4 text-xs">
+                      {model.checkResult.errors.map((err) => (
+                        <li key={err}>{err}</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </AlertDescription>
+              </Alert>
+            ) : null}
+
             <ExternalRulesSection
-              externalRules={data.externalRules}
-              unsupportedLines={data.unsupportedLines}
-              unsupportedSamples={data.unsupportedSamples}
-              busy={ruleBusy}
-              disabledReason={writeDisabledReason}
-              onImport={model.importExisting}
+              externalRules={model.externalRules}
+              unsupportedLines={model.unsupportedLines}
+              unsupportedSamples={model.unsupportedSamples}
             />
 
             <RuleList
-              rules={data.rules}
-              busy={ruleBusy}
+              rules={model.rules}
+              busy={editBusy}
               disabledReason={writeDisabledReason}
-              canImport={
-                data.managedRegionDrifted || data.externalRules.length > 0
-              }
-              onImport={model.importExisting}
+              hasUnappliedChanges={model.hasUnappliedChanges}
               search={ruleSearch}
               onSearchChange={setRuleSearch}
               onEdit={openEdit}
               onSetEnabled={model.setEnabled}
               onDelete={model.remove}
             />
+
+            <CertificatesCard certificates={model.certificates} />
           </div>
         ) : null}
 
@@ -198,18 +309,22 @@ export const CaddyPage = () => {
           <div className="flex min-w-0 flex-col gap-4">
             <StatusPanel
               status={data.status}
-              hasUnappliedChanges={data.hasUnappliedChanges}
-              drifted={data.managedRegionDrifted}
+              hasUnappliedChanges={model.hasUnappliedChanges}
             />
+            <CertificatesCard certificates={model.certificates} />
             <ApplyPanel
-              changes={data.changes}
-              previewText={data.previewText}
+              changes={model.changes}
+              previewText={model.previewText}
               writable={data.writable}
               blockedReason={data.blockedReason}
-              hasUnappliedChanges={data.hasUnappliedChanges}
+              hasUnappliedChanges={model.hasUnappliedChanges}
+              checking={model.checking}
+              checkResult={model.checkResult}
               busy={model.applyBusy}
               disabledReason={writeDisabledReason}
+              onCheck={model.check}
               onApply={model.apply}
+              onDiscard={model.discardDraft}
             />
           </div>
         ) : null}
@@ -231,19 +346,66 @@ export const CaddyPage = () => {
           open={dialogOpen}
           onOpenChange={setDialogOpen}
           rule={editing}
-          busy={ruleBusy}
+          busy={editBusy}
           failure={model.formFailure}
           onSubmit={submitForm}
         />
       ) : null}
+
+      <AlertDialog open={applyConfirmOpen} onOpenChange={setApplyConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>保存并应用到 Caddyfile？</AlertDialogTitle>
+            <AlertDialogDescription>
+              这次会{summary.text || "更新受管区域"}
+              ，共 {summary.total} 处改动；确认后先校验语法并备份当前
+              Caddyfile， 再写入受管区域；若 Caddy 正在运行则平滑重载。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={model.applyBusy}>
+              取消
+            </AlertDialogCancel>
+            <ActionButton
+              busy={model.applyBusy}
+              busyLabel="应用中"
+              onClick={() => void confirmApply()}
+            >
+              应用
+            </ActionButton>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={stopConfirmOpen} onOpenChange={setStopConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>停止 Caddy 服务？</AlertDialogTitle>
+            <AlertDialogDescription>
+              将停止服务 {data.status.launchdLabel}
+              ，所有通过 Caddy
+              网关转发的域名与端口入口会立即中断，直到再次启动。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={model.serviceBusy}>
+              取消
+            </AlertDialogCancel>
+            <ActionButton
+              variant="destructive"
+              busy={model.serviceBusy}
+              busyLabel="停止中"
+              onClick={() => void confirmStopService()}
+            >
+              停止 Caddy
+            </ActionButton>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }
 
-/**
- * 分区导航。
- * 分区状态放 URL（?caddyTab=preview），刷新、分享与浏览器返回都能恢复。
- */
 const CaddyTabNav = (props: {
   tab: CaddyTab
   selectTab: (tab: CaddyTab) => void

@@ -1,58 +1,73 @@
 import { execFile } from "node:child_process"
-import { readFile } from "node:fs/promises"
+import { createHash, randomUUID } from "node:crypto"
+import { readFile, rm, writeFile } from "node:fs/promises"
 import { get as httpGet } from "node:http"
-import { readRuntime } from "@server/common/launchd"
+import path from "node:path"
+import {
+  bootoutPlist,
+  bootstrapPlist,
+  kickstart,
+  kickstartRestart,
+  readRuntime,
+  setEnabled,
+} from "@server/common/launchd"
 import { PublicOperationError } from "@server/common/public-error"
 import { resolveEffectiveCaddySettings } from "@server/server-config/service"
+import { resolveServicePlist } from "@server/system-services/service"
+import { actOnSystemdService } from "@server/system-services/systemd"
 import type {
+  CaddyCertificate,
   CaddyExternalRule,
   CaddyRule,
-  CaddyRuleChanges,
-  CaddyRuleImportResult,
   CaddyRuleInput,
   CaddyRulesResponse,
+  CaddyServiceAction,
   CaddyStatus,
+  CaddyValidateInput,
+  CaddyValidateResult,
   CaddyVersionList,
   CaddyVersionSummary,
 } from "@shared/api-contract"
 import { CaddyApplyStatusSchema } from "@shared/api-contract/schemas/caddy"
 import {
-  caddyRulesSignature,
+  caddyMatcherName,
   extractManagedRegionBody,
   extractRulesFromCaddyConfigJson,
+  extractTlsBindingsFromCaddyConfigJson,
   generateManagedRules,
   normalizeCaddyPathPrefix,
   type ParsedCaddyRule,
-  parseCaddyfile,
+  parseManagedRegionRules,
   replaceManagedRegion,
   validateCaddyHost,
   validateCaddyPathPrefix,
   validateCaddyUpstream,
 } from "@shared/caddy-format"
+import { readCaddyCertificateDetails } from "./certificates"
 import { type CaddyApplyRecord, type CaddyStore, getCaddyStore } from "./store"
 
 /**
- * Caddy 的规则管理：读现状、维护受管规则、生成受管区域文本。
- *
- * 只读的三项（launchd 进程状态、二进制版本、管理接口可达性）读不到只降级为
- * 对应字段；配置文件读不到是例外——那意味着「规则未知」，必须报错而不是
- * 回空列表。写操作只改数据库，改配置文件由应用动作负责（另一个任务）。
+ * Caddy 配置管理：直接以 Caddyfile 为唯一来源，配合官方 `caddy adapt` 与
+ * `caddy validate` 做只读解析、预检校验、证书读取与服务启停。
  */
 
-/** 子进程与网络探测都要有硬上限：读不到也要尽快给页面一个结论。 */
 const VERSION_TIMEOUT_MS = 3000
 const ADAPT_TIMEOUT_MS = 5000
+const VALIDATE_TIMEOUT_MS = 15_000
 const ADMIN_TIMEOUT_MS = 2000
 const COMMAND_MAX_BUFFER = 1024 * 1024
-
-/** 无法识别行的样本上限，与契约里的 max(20) 保持一致。 */
 const UNSUPPORTED_SAMPLE_LIMIT = 20
 
 export type CaddyAdaptResult =
   | { ok: true; config: unknown }
   | { ok: false; samples: string[]; reason: string }
 
-/** 本域要读的目标；测试用临时文件与受控地址替换。 */
+export type CaddyValidateCommandResult = {
+  ok: boolean
+  timedOut: boolean
+  firstLine: string
+}
+
 export type CaddyTargets = {
   configFile: string
   binaryPath: string
@@ -60,12 +75,15 @@ export type CaddyTargets = {
   launchdLabel: string
 }
 
-/** 探测能力单独成对象，测试用受控替身，不必真跑命令与网络。 */
 export type CaddyProbes = {
   isProcessRunning: (label: string) => Promise<boolean>
   readVersion: (binaryPath: string) => Promise<string | null>
   isAdminReachable: (adminUrl: string) => Promise<boolean>
   adaptConfig?: (binaryPath: string, text: string) => Promise<CaddyAdaptResult>
+  validateConfig?: (
+    binaryPath: string,
+    configFile: string
+  ) => Promise<CaddyValidateCommandResult>
 }
 
 export const defaultCaddyTargets = (): CaddyTargets => {
@@ -77,6 +95,9 @@ export const defaultCaddyTargets = (): CaddyTargets => {
     launchdLabel: settings.serviceName,
   }
 }
+
+export const sha256Text = (text: string): string =>
+  createHash("sha256").update(text).digest("hex")
 
 const runWithTimeout = (
   command: string,
@@ -98,7 +119,6 @@ const runWithTimeout = (
     )
   })
 
-/** launchd / systemd 读不到状态时按「未运行」处理，不把异常丢给页面。 */
 const probeProcessRunning = async (label: string): Promise<boolean> => {
   if (process.platform === "linux") {
     try {
@@ -116,7 +136,6 @@ const probeProcessRunning = async (label: string): Promise<boolean> => {
   return runtime.running
 }
 
-/** 版本读不到就用 null 表示未知，不编造。 */
 const probeVersion = async (binaryPath: string): Promise<string | null> => {
   try {
     const output = await runWithTimeout(
@@ -131,14 +150,6 @@ const probeVersion = async (binaryPath: string): Promise<string | null> => {
   }
 }
 
-/**
- * 管理接口默认是关闭的（配置文件里 admin off），连不上就是预期现状。
- * 这里只判断可达性，不尝试启用或修改它。
- *
- * 用 node:http 而非全局 fetch：undici 的 fetch 会带 Origin header，
- * 被 Caddy admin 的 origin 检查拒绝（403 forbidden）。http.get 不带 Origin，
- * 与 curl 行为一致，不触发该检查。
- */
 const probeAdminReachable = (adminUrl: string): Promise<boolean> =>
   new Promise((resolve) => {
     const req = httpGet(`${adminUrl.replace(/\/+$/, "")}/config/`, (res) => {
@@ -151,6 +162,14 @@ const probeAdminReachable = (adminUrl: string): Promise<boolean> =>
       resolve(false)
     })
   })
+
+const errorCode = (error: unknown): string | null => {
+  if (typeof error !== "object" || error === null || !("code" in error)) {
+    return null
+  }
+  const code = (error as { code?: unknown }).code
+  return typeof code === "string" ? code : null
+}
 
 const formatAdaptErrorLines = (stderr: string, stdout: string): string[] => {
   const lines: string[] = []
@@ -172,7 +191,7 @@ const formatAdaptErrorLines = (stderr: string, stdout: string): string[] => {
 
 /**
  * 调用官方 `caddy adapt --config - --adapter caddyfile` 把 Caddyfile 编译为标准 JSON。
- * `WARN` 日志会写进 stderr，因此成功时只把 stdout 当作 JSON 解析，出错时才读 stderr。
+ * `WARN` 日志写进 stderr，因此成功时只把 stdout 当 JSON 解析，出错时才读 stderr。
  */
 export const adaptCaddyConfig = (
   binaryPath: string,
@@ -214,22 +233,49 @@ export const adaptCaddyConfig = (
     child.stdin?.end(text)
   })
 
+const firstOutputLine = (stderr: string, stdout: string): string => {
+  for (const text of [stderr, stdout]) {
+    for (const raw of text.split("\n")) {
+      const line = raw.trim()
+      if (line.length > 0) return line.slice(0, 300)
+    }
+  }
+  return "caddy 未输出原因"
+}
+
+export const defaultValidateCaddyFile = (
+  binaryPath: string,
+  configFile: string
+): Promise<CaddyValidateCommandResult> =>
+  new Promise((resolve) => {
+    execFile(
+      binaryPath,
+      ["validate", "--config", configFile, "--adapter", "caddyfile"],
+      { timeout: VALIDATE_TIMEOUT_MS, maxBuffer: COMMAND_MAX_BUFFER },
+      (error, stdout, stderr) => {
+        if (!error) {
+          resolve({ ok: true, timedOut: false, firstLine: "" })
+          return
+        }
+        const killed = (error as { killed?: boolean }).killed === true
+        const signal = (error as { signal?: string | null }).signal ?? null
+        resolve({
+          ok: false,
+          timedOut: killed || signal !== null,
+          firstLine: firstOutputLine(stderr, stdout),
+        })
+      }
+    )
+  })
+
 export const defaultCaddyProbes: CaddyProbes = {
   isProcessRunning: probeProcessRunning,
   readVersion: probeVersion,
   isAdminReachable: probeAdminReachable,
   adaptConfig: adaptCaddyConfig,
+  validateConfig: defaultValidateCaddyFile,
 }
 
-const errorCode = (error: unknown): string | null => {
-  if (typeof error !== "object" || error === null || !("code" in error)) {
-    return null
-  }
-  const code = (error as { code?: unknown }).code
-  return typeof code === "string" ? code : null
-}
-
-/** 读配置文件原文；读不到就报错，绝不用空内容冒充「没有规则」。 */
 export const readCaddyConfigText = async (file: string): Promise<string> => {
   try {
     return await readFile(file, "utf8")
@@ -271,25 +317,35 @@ const collectStatus = async (
   }
 }
 
+const toExternalRule = (rule: ParsedCaddyRule): CaddyExternalRule => ({
+  id: rule.id,
+  matchKind: rule.matchKind,
+  host: rule.host,
+  pathPrefix: rule.pathPrefix,
+  stripPrefix: rule.stripPrefix,
+  upstream: rule.upstream,
+  line: rule.line,
+})
+
 type CaddyConfigInspection = {
   managedRegionPresent: boolean
-  managedRules: ParsedCaddyRule[]
-  managedHasManualUnsupported: boolean
-  externalRules: ParsedCaddyRule[]
+  managedRules: CaddyRule[]
+  externalRules: CaddyExternalRule[]
+  certificates: CaddyCertificate[]
   unsupportedLines: number
   unsupportedSamples: string[]
   adaptFailureReason: string | null
 }
 
 /**
- * 剥离受管区域后用官方 `caddy adapt` 解析外部配置，同时解析受管区域本身。
- * 这样受管区域外任何合法 Caddy 指令（如独立端口反代、encode、header）都不会误报阻塞。
+ * 分别解析「受管区域」与「受管区域外配置」：
+ * - 外部用 `caddy adapt` 验证合法性、提取未接管 host/path 规则与 TLS 证书绑定；
+ * - 受管区域用 `parseManagedRegionRules` 还原启用规则与 `# [disabled] ` 注释规则。
  */
 const inspectCaddyConfig = async (
   text: string,
   targets: CaddyTargets,
-  probes: CaddyProbes,
-  options?: { adaptManagedOnUnsupported?: boolean }
+  probes: CaddyProbes
 ): Promise<CaddyConfigInspection> => {
   const managedRegion = extractManagedRegionBody(text)
   const externalText =
@@ -302,7 +358,7 @@ const inspectCaddyConfig = async (
         externalAdapted.config,
         externalText,
         "external"
-      )
+      ).map(toExternalRule)
     : []
   const unsupportedSamples = externalAdapted.ok
     ? []
@@ -310,140 +366,52 @@ const inspectCaddyConfig = async (
   const unsupportedLines = unsupportedSamples.length
   const adaptFailureReason = externalAdapted.ok ? null : externalAdapted.reason
 
+  const certificates = externalAdapted.ok
+    ? await readCaddyCertificateDetails(
+        extractTlsBindingsFromCaddyConfigJson(externalAdapted.config)
+      )
+    : []
+
   if (managedRegion === null) {
     return {
       managedRegionPresent: false,
       managedRules: [],
-      managedHasManualUnsupported: false,
       externalRules,
+      certificates,
       unsupportedLines,
       unsupportedSamples,
       adaptFailureReason,
     }
   }
 
-  const managedParsed = parseCaddyfile(`:0 {\n${managedRegion.bodyText}\n}`)
-  const managedHasManualUnsupported = managedParsed.unsupported.length > 0
-  let managedRules: ParsedCaddyRule[] = managedParsed.rules.map((rule) => ({
-    ...rule,
-    origin: "managed",
-    line: Math.max(1, rule.line + managedRegion.startLine - 1),
+  const parsedManaged = parseManagedRegionRules(
+    managedRegion.bodyText,
+    managedRegion.startLine
+  )
+  const managedRules: CaddyRule[] = parsedManaged.rules.map((rule) => ({
+    id: rule.id,
+    name: rule.name,
+    note: rule.note,
+    matchKind: rule.matchKind,
+    host: rule.host,
+    pathPrefix: rule.pathPrefix,
+    stripPrefix: rule.stripPrefix,
+    upstream: rule.upstream,
+    enabled: rule.enabled,
+    sortOrder: rule.sortOrder,
   }))
-
-  if (managedHasManualUnsupported && options?.adaptManagedOnUnsupported) {
-    const managedAdapted = await adaptFn(
-      targets.binaryPath,
-      `:0 {\n${managedRegion.bodyText}\n}`
-    )
-    if (managedAdapted.ok) {
-      managedRules = extractRulesFromCaddyConfigJson(
-        managedAdapted.config,
-        managedRegion.bodyText,
-        "managed"
-      ).map((rule) => ({
-        ...rule,
-        line: rule.line + managedRegion.startLine,
-      }))
-    }
-  }
 
   return {
     managedRegionPresent: true,
     managedRules,
-    managedHasManualUnsupported,
     externalRules,
+    certificates,
     unsupportedLines,
     unsupportedSamples,
     adaptFailureReason,
   }
 }
 
-const toExternalRule = (rule: ParsedCaddyRule): CaddyExternalRule => ({
-  id: rule.id,
-  matchKind: rule.matchKind,
-  host: rule.host,
-  pathPrefix: rule.pathPrefix,
-  stripPrefix: rule.stripPrefix,
-  upstream: rule.upstream,
-  line: rule.line,
-})
-
-/**
- * 文件里受管区域的内容指纹。
- *
- * 停用的规则不会写进文件，所以拿「全部规则」去比会误报漂移；这里两侧都只取
- * 会出现在文件里的部分：区域侧全是启用状态，数据库侧先滤掉停用项。
- */
-const managedRegionSignature = (managedRules: ParsedCaddyRule[]): string =>
-  caddyRulesSignature(
-    managedRules.map((rule, index) => ({
-      matchKind: rule.matchKind,
-      host: rule.host,
-      pathPrefix: rule.pathPrefix,
-      stripPrefix: rule.stripPrefix,
-      upstream: rule.upstream,
-      enabled: true,
-      sortOrder: index,
-    }))
-  )
-
-/**
- * 单条规则的转发内容是否有变。启用状态不参与：启停由 enabled / disabled
- * 两个列表单独表达，否则同一次改动会在两个列表里各出现一次。
- */
-const forwardingChanged = (before: CaddyRule, after: CaddyRule): boolean =>
-  caddyRulesSignature([{ ...before, enabled: true }]) !==
-  caddyRulesSignature([{ ...after, enabled: true }])
-
-/**
- * 相对上次成功应用的变化。
- *
- * enabled / disabled 只记「同一条规则被启停」，新增与删除各自单列，
- * 不重复出现在多个列表里。
- */
-const buildChanges = (
-  current: CaddyRule[],
-  applied: CaddyRule[],
-  hasApplied: boolean
-): CaddyRuleChanges => {
-  if (!hasApplied) {
-    return {
-      added: current,
-      updated: [],
-      removed: [],
-      enabled: [],
-      disabled: [],
-    }
-  }
-
-  const appliedById = new Map(applied.map((rule) => [rule.id, rule]))
-  const currentIds = new Set(current.map((rule) => rule.id))
-  const added: CaddyRule[] = []
-  const updated: { before: CaddyRule; after: CaddyRule }[] = []
-  const enabled: CaddyRule[] = []
-  const disabled: CaddyRule[] = []
-
-  for (const rule of current) {
-    const before = appliedById.get(rule.id)
-    if (before === undefined) {
-      added.push(rule)
-      continue
-    }
-    if (forwardingChanged(before, rule)) updated.push({ before, after: rule })
-    if (!before.enabled && rule.enabled) enabled.push(rule)
-    if (before.enabled && !rule.enabled) disabled.push(rule)
-  }
-
-  return {
-    added,
-    updated,
-    removed: applied.filter((rule) => !currentIds.has(rule.id)),
-    enabled,
-    disabled,
-  }
-}
-
-/** 进程、管理接口与配置文件的现状。 */
 export const readCaddyStatus = async (
   targets: CaddyTargets = defaultCaddyTargets(),
   probes: CaddyProbes = defaultCaddyProbes
@@ -452,7 +420,6 @@ export const readCaddyStatus = async (
   return collectStatus(targets, probes, extractManagedRegionBody(text) !== null)
 }
 
-/** 受管规则（数据库为准）加上文件现状与变化清单，供页面与应用前预览。 */
 export const readCaddyRules = async (
   targets: CaddyTargets = defaultCaddyTargets(),
   probes: CaddyProbes = defaultCaddyProbes,
@@ -465,103 +432,30 @@ export const readCaddyRules = async (
     probes,
     inspected.managedRegionPresent
   )
-  const rules = store.listRules()
-  const externalRules = inspected.externalRules.map(toExternalRule)
-  const unsupportedLines = inspected.unsupportedLines
   const applied = store.latestApplyRecord()
-  const currentSignature = caddyRulesSignature(rules)
-  const appliedSignature =
-    applied === null ? null : caddyRulesSignature(applied.rules)
 
-  // 四种情况都不能安全重写配置，必须让页面说清是哪种。
   const blockedReason = !inspected.managedRegionPresent
-    ? "现有配置尚未接管，应用会与手工规则重复"
+    ? "现有配置尚未建立受管区域标记（# hostdeck:rules:start / end），无法定位写入范围"
     : (inspected.adaptFailureReason ??
-      (externalRules.length > 0
-        ? "配置文件里还有尚未接管的规则"
-        : emptyDatabaseBlockReason({
-            hasApplied: applied !== null,
-            ruleCount: rules.length,
-            managedRuleCount: inspected.managedRules.length,
-          })))
+      (inspected.externalRules.length > 0
+        ? "受管区域外还存在 host/path 转发规则，请先清理或移入受管区域避免冲突"
+        : null))
 
   return {
     status,
-    rules,
-    externalRules,
-    unsupportedLines,
+    rules: inspected.managedRules,
+    externalRules: inspected.externalRules,
+    certificates: inspected.certificates,
+    unsupportedLines: inspected.unsupportedLines,
     unsupportedSamples: inspected.unsupportedSamples,
-    appliedSignature,
+    fileFingerprint: sha256Text(text),
     appliedAt: applied?.appliedAt ?? null,
-    currentSignature,
-    hasUnappliedChanges:
-      applied === null
-        ? rules.length > 0
-        : currentSignature !== appliedSignature,
-    managedRegionDrifted:
-      inspected.managedRegionPresent &&
-      (inspected.managedHasManualUnsupported ||
-        managedRegionSignature(inspected.managedRules) !==
-          caddyRulesSignature(rules.filter((rule) => rule.enabled))),
-    changes: buildChanges(rules, applied?.rules ?? [], applied !== null),
-    previewText: generateManagedRules(rules),
+    previewText: generateManagedRules(inspected.managedRules),
     writable: blockedReason === null,
     blockedReason,
   }
 }
 
-/** 字段级校验与跨字段一致性；返回归一化后的入参。 */
-const normalizeRuleInput = (input: CaddyRuleInput): CaddyRuleInput => {
-  if (input.matchKind === "host") {
-    if (input.host === null || input.host.length === 0) {
-      throw new PublicOperationError(400, "host 匹配必须填写域名")
-    }
-    if (input.pathPrefix !== null) {
-      throw new PublicOperationError(400, "host 匹配不能同时填路径前缀")
-    }
-    const error = validateCaddyHost(input.host)
-    if (error !== null) throw new PublicOperationError(400, error)
-  } else {
-    if (input.pathPrefix === null || input.pathPrefix.length === 0) {
-      throw new PublicOperationError(400, "路径匹配必须填写路径前缀")
-    }
-    if (input.host !== null) {
-      throw new PublicOperationError(400, "路径匹配不能同时填域名")
-    }
-    const error = validateCaddyPathPrefix(input.pathPrefix)
-    if (error !== null) throw new PublicOperationError(400, error)
-  }
-
-  const upstreamError = validateCaddyUpstream(input.upstream)
-  if (upstreamError !== null) throw new PublicOperationError(400, upstreamError)
-
-  return {
-    ...input,
-    stripPrefix: input.matchKind === "path" ? input.stripPrefix : false,
-  }
-}
-
-/** 同一类型下匹配条件必须唯一；修改时排除自身。 */
-const ensureUniqueMatch = (
-  store: CaddyStore,
-  input: CaddyRuleInput,
-  excludeId: string | null
-): void => {
-  const duplicate = store.findRuleByMatch(
-    input.matchKind,
-    input.host,
-    input.pathPrefix,
-    excludeId
-  )
-  if (duplicate !== null) {
-    throw new PublicOperationError(
-      409,
-      `已有规则「${duplicate.name}」使用同样的匹配条件`
-    )
-  }
-}
-
-/** 归一化后一条前缀是另一条的前缀就算重叠；`/` 与任何路径都重叠。 */
 const prefixesOverlap = (left: string, right: string): boolean => {
   if (left === "/" || right === "/") return true
   return (
@@ -571,127 +465,302 @@ const prefixesOverlap = (left: string, right: string): boolean => {
   )
 }
 
-/** 路径规则之间不能互相遮蔽，否则真正的转发结果与页面展示不一致。 */
-const ensureNoOverlap = (
-  store: CaddyStore,
-  input: CaddyRuleInput,
-  excludeId: string | null
-): void => {
-  if (input.matchKind !== "path" || input.pathPrefix === null) return
-  const candidate = normalizeCaddyPathPrefix(input.pathPrefix)
-  for (const other of store.listRules()) {
-    if (other.id === excludeId) continue
-    if (other.matchKind !== "path" || other.pathPrefix === null) continue
-    const existing = normalizeCaddyPathPrefix(other.pathPrefix)
-    if (prefixesOverlap(candidate, existing)) {
-      throw new PublicOperationError(
-        409,
-        `路径前缀与规则「${other.name}」（${other.pathPrefix}）重叠`
-      )
+const matchKeyOf = (rule: CaddyRuleInput): string =>
+  rule.matchKind === "host"
+    ? `host:${rule.host ?? ""}`
+    : `path:${rule.pathPrefix ?? ""}`
+
+/** 校验整组草稿规则：字段格式、重复匹配、路径重叠，并返回规范化后的完整规则数组。 */
+export const normalizeAndValidateDraftRules = (
+  inputs: CaddyRuleInput[]
+): { ok: true; rules: CaddyRule[] } | { ok: false; errors: string[] } => {
+  const errors: string[] = []
+  const normalizedList: CaddyRule[] = []
+  const seenMatches = new Map<string, string>()
+  const pathEntries: { name: string; raw: string; normalized: string }[] = []
+
+  inputs.forEach((raw, index) => {
+    const label = raw.name.trim() || `第 ${index + 1} 条规则`
+    const name = raw.name.trim()
+    if (name.length === 0 || name.length > 60) {
+      errors.push(`${label}：名称长度须在 1 到 60 个字符之间`)
     }
-  }
-}
 
-/** 新增规则：只写数据库，配置文件要另行应用。 */
-export const createCaddyRule = (
-  input: CaddyRuleInput,
-  store: CaddyStore = getCaddyStore()
-): CaddyRule => {
-  const normalized = normalizeRuleInput(input)
-  ensureUniqueMatch(store, normalized, null)
-  ensureNoOverlap(store, normalized, null)
-  return store.createRule(normalized)
-}
+    const host = raw.matchKind === "host" ? (raw.host ?? "").trim() : null
+    const pathPrefix =
+      raw.matchKind === "path" ? (raw.pathPrefix ?? "").trim() : null
+    if (raw.matchKind === "host") {
+      if (raw.pathPrefix !== null && raw.pathPrefix !== "") {
+        errors.push(`${label}：host 匹配不能同时填写路径前缀`)
+      }
+      const hostErr = validateCaddyHost(host ?? "")
+      if (hostErr !== null) errors.push(`${label}：${hostErr}`)
+    } else {
+      if (raw.host !== null && raw.host !== "") {
+        errors.push(`${label}：路径匹配不能同时填写域名`)
+      }
+      const pathErr = validateCaddyPathPrefix(pathPrefix ?? "")
+      if (pathErr !== null) errors.push(`${label}：${pathErr}`)
+    }
 
-/** 修改规则：目标不存在先报 404，再判入参。 */
-export const updateCaddyRule = (
-  id: string,
-  input: CaddyRuleInput,
-  store: CaddyStore = getCaddyStore()
-): CaddyRule => {
-  if (store.findRule(id) === null) {
-    throw new PublicOperationError(404, "规则不存在")
-  }
-  const normalized = normalizeRuleInput(input)
-  ensureUniqueMatch(store, normalized, id)
-  ensureNoOverlap(store, normalized, id)
-  const updated = store.updateRule(id, normalized)
-  if (updated === null) throw new PublicOperationError(404, "规则不存在")
-  return updated
-}
+    const upstream = raw.upstream.trim()
+    const upstreamErr = validateCaddyUpstream(upstream)
+    if (upstreamErr !== null) errors.push(`${label}：${upstreamErr}`)
 
-export const deleteCaddyRule = (
-  id: string,
-  store: CaddyStore = getCaddyStore()
-): void => {
-  if (!store.deleteRule(id)) {
-    throw new PublicOperationError(404, "规则不存在")
-  }
-}
+    const item: CaddyRule = {
+      id: raw.id ?? `draft_${index}_${caddyMatcherName(`${index}_${label}`)}`,
+      name: name || label,
+      note: raw.note.trim(),
+      matchKind: raw.matchKind,
+      host,
+      pathPrefix,
+      stripPrefix: raw.matchKind === "path" ? raw.stripPrefix : false,
+      upstream,
+      enabled: raw.enabled,
+      sortOrder: index,
+    }
 
-/**
- * 第四条闸门：从未成功应用过、数据库里又没有规则，而文件里的受管区域已经有
- * 规则。这时应用会把受管区域清空——通常是接管时先包了标记还没导入，必须先导入。
- *
- * 有成功应用记录时不拦：那时数据库是权威，用户可能确实想清空全部规则
- * （把规则逐条删掉再应用），不能误拦。
- */
-const emptyDatabaseBlockReason = (options: {
-  hasApplied: boolean
-  ruleCount: number
-  managedRuleCount: number
-}): string | null => {
-  if (
-    options.hasApplied ||
-    options.ruleCount > 0 ||
-    options.managedRuleCount === 0
-  ) {
-    return null
-  }
-  return `数据库里还没有规则，但文件里的受管区域已有 ${options.managedRuleCount} 条规则；请先导入现有规则，避免应用后清空这些转发`
-}
+    const key = matchKeyOf(item)
+    const duplicate = seenMatches.get(key)
+    if (duplicate !== undefined) {
+      errors.push(`${label}：与「${duplicate}」使用了相同的匹配条件`)
+    } else {
+      seenMatches.set(key, item.name)
+    }
 
-/**
- * 把文件里识别到的规则纳入管理：只写数据库，配置文件一个字节都不动。
- *
- * 不区分规则在不在标记内：接管顺序不该影响结果（先包标记再导入同样要成功），
- * 数据库丢失或换机时也需要能从文件里的受管区域把规则恢复回来。
- * 入参文件规则的字段仍要过同一套校验，避免把无效目标带进数据库。
- */
-export const importCaddyRulesFromFile = async (
-  targets: CaddyTargets = defaultCaddyTargets(),
-  store: CaddyStore = getCaddyStore(),
-  probes: CaddyProbes = defaultCaddyProbes
-): Promise<CaddyRuleImportResult> => {
-  const text = await readCaddyConfigText(targets.configFile)
-  const inspected = await inspectCaddyConfig(text, targets, probes, {
-    adaptManagedOnUnsupported: true,
-  })
-  const allRules = [...inspected.managedRules, ...inspected.externalRules]
-  const inputs: CaddyRuleInput[] = allRules.map((rule) => {
-    const label =
-      rule.matchKind === "host" ? (rule.host ?? "") : (rule.pathPrefix ?? "")
-    try {
-      return normalizeRuleInput({
-        name: label,
-        note: "",
-        matchKind: rule.matchKind,
-        host: rule.host,
-        pathPrefix: rule.pathPrefix,
-        stripPrefix: rule.stripPrefix,
-        upstream: rule.upstream,
-        enabled: true,
+    if (item.matchKind === "path" && item.pathPrefix !== null) {
+      const normalized = normalizeCaddyPathPrefix(item.pathPrefix)
+      for (const existing of pathEntries) {
+        if (prefixesOverlap(normalized, existing.normalized)) {
+          errors.push(
+            `${label}：路径前缀 ${item.pathPrefix} 与「${existing.name}」（${existing.raw}）重叠`
+          )
+        }
+      }
+      pathEntries.push({
+        name: item.name,
+        raw: item.pathPrefix,
+        normalized,
       })
-    } catch (error) {
-      const reason =
-        error instanceof PublicOperationError ? error.message : "入参无效"
-      throw new PublicOperationError(
-        400,
-        `第 ${rule.line} 行的规则无法导入：${reason}`
-      )
     }
+
+    normalizedList.push(item)
   })
-  return store.importRules(inputs)
+
+  return errors.length > 0
+    ? { ok: false, errors }
+    : { ok: true, rules: normalizedList }
+}
+
+/** 写临时文件跑 `caddy validate`（无副作用，结束后删除临时文件）。 */
+export const validateCandidateConfig = async (
+  validateConfig: NonNullable<CaddyProbes["validateConfig"]>,
+  binaryPath: string,
+  configFile: string,
+  candidate: string
+): Promise<CaddyValidateCommandResult> => {
+  const temp = path.join(
+    path.dirname(configFile),
+    `.${path.basename(configFile)}.${randomUUID().slice(0, 8)}.validate.tmp`
+  )
+  try {
+    await writeFile(temp, candidate, "utf8")
+    return await validateConfig(binaryPath, temp)
+  } finally {
+    await rm(temp, { force: true })
+  }
+}
+
+/**
+ * 预检页面编辑中的草稿规则：
+ * 1. 校验每条规则的格式、唯一性与路径重叠；
+ * 2. 核对当前 Caddyfile 受管区域与外部配置；
+ * 3. 生成候选 Caddyfile 并调用官方 `caddy validate`。
+ */
+export const validateCaddyDraft = async (
+  input: CaddyValidateInput,
+  targets: CaddyTargets = defaultCaddyTargets(),
+  probes: CaddyProbes = defaultCaddyProbes
+): Promise<CaddyValidateResult> => {
+  const checked = normalizeAndValidateDraftRules(input.rules)
+  if (!checked.ok) {
+    return {
+      valid: false,
+      message: `发现 ${checked.errors.length} 处规则配置问题`,
+      errors: checked.errors,
+      previewText: "",
+    }
+  }
+
+  const text = await readCaddyConfigText(targets.configFile)
+  if (
+    input.expectedFingerprint !== undefined &&
+    sha256Text(text) !== input.expectedFingerprint
+  ) {
+    return {
+      valid: false,
+      message: "Caddyfile 在本地已被外部修改，请先重新读取后再检查",
+      errors: ["文件指纹已变化，请刷新后再试"],
+      previewText: generateManagedRules(checked.rules),
+    }
+  }
+
+  const inspected = await inspectCaddyConfig(text, targets, probes)
+  if (!inspected.managedRegionPresent) {
+    return {
+      valid: false,
+      message: "Caddyfile 中缺少受管区域标记",
+      errors: ["找不到成对的 # hostdeck:rules:start / # hostdeck:rules:end"],
+      previewText: generateManagedRules(checked.rules),
+    }
+  }
+  if (inspected.adaptFailureReason !== null) {
+    return {
+      valid: false,
+      message: inspected.adaptFailureReason,
+      errors: inspected.unsupportedSamples,
+      previewText: generateManagedRules(checked.rules),
+    }
+  }
+
+  const previewText = generateManagedRules(checked.rules)
+  const replaced = replaceManagedRegion(text, previewText)
+  if (!replaced.replaced) {
+    return {
+      valid: false,
+      message: "配置文件里找不到成对的受管区域标记",
+      errors: ["找不到成对的 # hostdeck:rules:start / # hostdeck:rules:end"],
+      previewText,
+    }
+  }
+
+  const validateFn = probes.validateConfig ?? defaultValidateCaddyFile
+  const validated = await validateCandidateConfig(
+    validateFn,
+    targets.binaryPath,
+    targets.configFile,
+    replaced.text
+  )
+  if (!validated.ok) {
+    return {
+      valid: false,
+      message: `Caddy 官方校验未通过：${validated.firstLine}`,
+      errors: [validated.firstLine],
+      previewText,
+    }
+  }
+
+  return {
+    valid: true,
+    message: `校验通过：共 ${checked.rules.length} 条规则，Caddyfile 语法与配置有效`,
+    errors: [],
+    previewText,
+  }
+}
+
+export type CaddyApplyReadiness = {
+  text: string
+  candidate: string
+  rules: CaddyRule[]
+}
+
+/**
+ * 应用前的快速拒绝（全部只读预检，不写盘、不留任务记录）。
+ */
+export const assertCaddyApplyReady = async (options: {
+  rules: CaddyRuleInput[]
+  expectedFingerprint?: string
+  targets?: CaddyTargets
+  probes?: CaddyProbes
+}): Promise<CaddyApplyReadiness> => {
+  const targets = options.targets ?? defaultCaddyTargets()
+  const probes = options.probes ?? defaultCaddyProbes
+
+  const checked = normalizeAndValidateDraftRules(options.rules)
+  if (!checked.ok) {
+    throw new PublicOperationError(400, checked.errors[0] ?? "规则配置无效")
+  }
+
+  const text = await readCaddyConfigText(targets.configFile)
+  if (
+    options.expectedFingerprint !== undefined &&
+    sha256Text(text) !== options.expectedFingerprint
+  ) {
+    throw new PublicOperationError(
+      409,
+      "Caddyfile 已被其他程序修改，请重新读取后再应用"
+    )
+  }
+
+  const inspected = await inspectCaddyConfig(text, targets, probes)
+  if (!inspected.managedRegionPresent) {
+    throw new PublicOperationError(
+      409,
+      "现有配置尚未建立受管区域标记（# hostdeck:rules:start / end）"
+    )
+  }
+  if (inspected.adaptFailureReason !== null) {
+    throw new PublicOperationError(409, inspected.adaptFailureReason)
+  }
+  if (inspected.externalRules.length > 0) {
+    throw new PublicOperationError(
+      409,
+      "受管区域外还存在 host/path 转发规则，请先清理或移入受管区域避免冲突"
+    )
+  }
+
+  const replaced = replaceManagedRegion(
+    text,
+    generateManagedRules(checked.rules)
+  )
+  if (!replaced.replaced) {
+    throw new PublicOperationError(
+      409,
+      "配置文件里找不到成对的受管区域标记，无法安全替换"
+    )
+  }
+  return { text, candidate: replaced.text, rules: checked.rules }
+}
+
+/** 一键启动、停止或重启整个 Caddy 服务进程。 */
+export const controlCaddyService = async (
+  action: CaddyServiceAction["action"],
+  targets: CaddyTargets = defaultCaddyTargets()
+): Promise<string> => {
+  const label = targets.launchdLabel
+  if (process.platform === "linux") {
+    return actOnSystemdService(action, { domain: "user", label })
+  }
+
+  const { filePath } = await resolveServicePlist({ domain: "user", label })
+  const runtime = await readRuntime("user", label)
+
+  if (action === "start") {
+    if (!runtime.loaded) {
+      await bootstrapPlist("user", filePath)
+    }
+    await setEnabled("user", label, true)
+    await kickstart("user", label)
+    return `已启动 Caddy 服务（${label}）`
+  }
+
+  if (action === "stop") {
+    if (!runtime.loaded) {
+      return `Caddy 服务当前未运行（${label}）`
+    }
+    // KeepAlive 为 true 时 kill 会被 launchd 立即拉起，使用 bootout 才能真正停止而不删 plist。
+    await bootoutPlist("user", filePath)
+    return `已停止 Caddy 服务（${label}）`
+  }
+
+  if (!runtime.loaded) {
+    await bootstrapPlist("user", filePath)
+    await setEnabled("user", label, true)
+    await kickstart("user", label)
+  } else {
+    await kickstartRestart("user", label)
+  }
+  return `已重启 Caddy 服务（${label}）`
 }
 
 const toVersionSummary = (record: CaddyApplyRecord): CaddyVersionSummary => {
@@ -699,85 +768,14 @@ const toVersionSummary = (record: CaddyApplyRecord): CaddyVersionSummary => {
   return {
     id: record.id,
     appliedAt: record.appliedAt,
-    // 记录状态只由本域写入三种之一；出现别的值时按「无法确认」处理。
     status: status.success ? status.data : "unknown",
     message: record.message,
     ruleCount: record.rules.length,
   }
 }
 
-/** 历史应用版本（倒序），供页面选择恢复目标。 */
 export const readCaddyVersions = (
   store: CaddyStore = getCaddyStore()
 ): CaddyVersionList => ({
   versions: store.listApplyRecords().map(toVersionSummary),
 })
-
-export type CaddyApplyReadiness = {
-  /** 配置文件原文，备份用。 */
-  text: string
-  /** 替换受管区域后准备写入的候选文本。 */
-  candidate: string
-}
-
-/**
- * 应用前的快速拒绝：全部检查都不产生副作用。
- *
- * handler 在提交任务前先跑一遍——被拒绝的请求不会留下任务记录；任务内再跑一遍，
- * 因为从提交到执行之间文件可能已被改动，并接着校验临时文件。
- */
-export const assertCaddyApplyReady = async (
-  targets: CaddyTargets = defaultCaddyTargets(),
-  probes: CaddyProbes = defaultCaddyProbes,
-  store: CaddyStore = getCaddyStore(),
-  expectedSignature?: string,
-  rules: CaddyRule[] = store.listRules()
-): Promise<CaddyApplyReadiness> => {
-  const text = await readCaddyConfigText(targets.configFile)
-  const inspected = await inspectCaddyConfig(text, targets, probes)
-
-  if (!inspected.managedRegionPresent) {
-    throw new PublicOperationError(
-      409,
-      "现有配置尚未接管，应用会与手工规则重复"
-    )
-  }
-  if (inspected.adaptFailureReason !== null) {
-    throw new PublicOperationError(409, inspected.adaptFailureReason)
-  }
-  if (inspected.externalRules.length > 0) {
-    throw new PublicOperationError(409, "配置文件里还有尚未接管的规则")
-  }
-  const emptyDatabaseReason = emptyDatabaseBlockReason({
-    hasApplied: store.latestApplyRecord() !== null,
-    ruleCount: rules.length,
-    managedRuleCount: inspected.managedRules.length,
-  })
-  if (emptyDatabaseReason !== null) {
-    throw new PublicOperationError(409, emptyDatabaseReason)
-  }
-  if (
-    expectedSignature !== undefined &&
-    expectedSignature !== caddyRulesSignature(rules)
-  ) {
-    throw new PublicOperationError(
-      409,
-      "规则已被其他改动更新，请重新读取后再应用"
-    )
-  }
-  if (!(await probes.isAdminReachable(targets.adminUrl))) {
-    throw new PublicOperationError(
-      409,
-      "Caddy 管理接口未启用，无法平滑加载配置；请先完成接管"
-    )
-  }
-
-  const replaced = replaceManagedRegion(text, generateManagedRules(rules))
-  if (!replaced.replaced) {
-    throw new PublicOperationError(
-      409,
-      "配置文件里找不到成对的受管区域标记，无法安全替换"
-    )
-  }
-  return { text, candidate: replaced.text }
-}

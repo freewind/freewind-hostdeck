@@ -1,53 +1,151 @@
 import {
+  type ActionResponse,
   type CaddyApplyResult,
   type CaddyRule,
   type CaddyRuleInput,
+  type CaddyServiceAction,
+  type CaddyValidateResult,
   TASK_KINDS,
 } from "@shared/api-contract"
-import { applyCaddyConfig, restoreCaddyVersion } from "@shared/client-api"
+import {
+  caddyDraftFingerprint,
+  caddyMatcherName,
+  generateManagedRules,
+  normalizeCaddyPathPrefix,
+  validateCaddyHost,
+  validateCaddyPathPrefix,
+  validateCaddyUpstream,
+} from "@shared/caddy-format"
+import {
+  applyCaddyConfig,
+  controlCaddyService,
+  restoreCaddyVersion,
+} from "@shared/client-api"
 import { describeError } from "@shared/format"
-import { caddyConfigTaskTarget } from "@shared/task-targets"
+import { caddyConfigTaskTarget, serviceTaskTarget } from "@shared/task-targets"
 import { useQueryClient } from "@tanstack/react-query"
 import { registerTaskCompletion } from "@web/features/tasks/completion"
 import { usePwaStatus } from "@web/hooks/use-pwa-status"
 import { useTaskAction } from "@web/hooks/use-task-action"
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
-import { toCaddyRuleInput } from "./format"
+import { buildDraftChanges, toCaddyRuleInput } from "./format"
 import {
   caddyKeys,
   useCaddyRulesQuery,
   useCaddyVersionsQuery,
-  useCreateCaddyRule,
-  useDeleteCaddyRule,
-  useImportCaddyRules,
-  useUpdateCaddyRule,
+  useValidateCaddyConfig,
 } from "./queries"
 
+const prefixesOverlap = (left: string, right: string): boolean => {
+  if (left === "/" || right === "/") return true
+  return (
+    left === right ||
+    left.startsWith(`${right}/`) ||
+    right.startsWith(`${left}/`)
+  )
+}
+
+const validateLocalRule = (
+  input: CaddyRuleInput,
+  existingRules: CaddyRule[],
+  editingId: string | null
+): string | null => {
+  const name = input.name.trim()
+  if (name.length === 0) return "请填写名称"
+  if (input.matchKind === "host") {
+    const err = validateCaddyHost((input.host ?? "").trim())
+    if (err !== null) return err
+  } else {
+    const err = validateCaddyPathPrefix((input.pathPrefix ?? "").trim())
+    if (err !== null) return err
+  }
+  const upstreamErr = validateCaddyUpstream(input.upstream.trim())
+  if (upstreamErr !== null) return upstreamErr
+
+  for (const other of existingRules) {
+    if (other.id === editingId) continue
+    if (other.matchKind !== input.matchKind) continue
+    if (
+      input.matchKind === "host" &&
+      other.host === (input.host ?? "").trim()
+    ) {
+      return `已有规则「${other.name}」使用同样的域名`
+    }
+    if (input.matchKind === "path" && other.pathPrefix !== null) {
+      if (other.pathPrefix === (input.pathPrefix ?? "").trim()) {
+        return `已有规则「${other.name}」使用同样的路径前缀`
+      }
+      const left = normalizeCaddyPathPrefix((input.pathPrefix ?? "").trim())
+      const right = normalizeCaddyPathPrefix(other.pathPrefix)
+      if (prefixesOverlap(left, right)) {
+        return `路径前缀与规则「${other.name}」（${other.pathPrefix}）重叠`
+      }
+    }
+  }
+  return null
+}
+
 /**
- * Caddy 页的数据与动作编排。
- *
- * - 远程状态全部归 TanStack Query（规则、状态、历史版本）
- * - 规则增删改与导入是快速本地写，直接 useMutation
- * - 应用与恢复会改真实配置文件，必须走 useTaskAction（受理不等于成功）
- * - 本页没有需要跨组件共享的本地状态，因此不建 store
+ * Caddy 页的数据与动作编排：
+ * - Caddyfile 是唯一真实来源，页面编辑先留在本地草稿；
+ * - 点「检查」走服务端语法与 caddy validate 预检；
+ * - 点「应用」把草稿保存进 Caddyfile 并重载，或控制整个 Caddy 服务启停。
  */
 export const useCaddy = () => {
   const queryClient = useQueryClient()
   const { online } = usePwaStatus()
   const rulesQuery = useCaddyRulesQuery()
   const versionsQuery = useCaddyVersionsQuery()
-  const createRule = useCreateCaddyRule()
-  const updateRule = useUpdateCaddyRule()
-  const deleteRule = useDeleteCaddyRule()
-  const importRules = useImportCaddyRules()
-  /** 表单里的持续失败原因（400/409）：留在对话框里，不用 toast 代替。 */
-  const [formFailure, setFormFailure] = useState<string | null>(null)
-  /** 列表动作的持续失败原因：显示在列表上方。 */
-  const [actionFailure, setActionFailure] = useState<string | null>(null)
+  const validateMutation = useValidateCaddyConfig()
 
   const data = rulesQuery.data ?? null
-  const currentSignature = data?.currentSignature ?? null
+  const fileFingerprint = data?.fileFingerprint ?? null
+  const launchdLabel = data?.status.launchdLabel ?? "com.freewind.caddy"
+
+  const [draftState, setDraftState] = useState<{
+    baseFingerprint: string
+    rules: CaddyRule[]
+  } | null>(null)
+  const [checkState, setCheckState] = useState<{
+    draftFingerprint: string
+    result: CaddyValidateResult
+  } | null>(null)
+  const [formFailure, setFormFailure] = useState<string | null>(null)
+  const [actionFailure, setActionFailure] = useState<string | null>(null)
+
+  const serverRules = data?.rules ?? []
+  const activeRules =
+    draftState !== null && draftState.baseFingerprint === fileFingerprint
+      ? draftState.rules
+      : serverRules
+
+  const activeDraftFingerprint = useMemo(
+    () => caddyDraftFingerprint(activeRules),
+    [activeRules]
+  )
+  const serverDraftFingerprint = useMemo(
+    () => caddyDraftFingerprint(serverRules),
+    [serverRules]
+  )
+  const hasUnappliedChanges =
+    data !== null && activeDraftFingerprint !== serverDraftFingerprint
+
+  const changes = useMemo(
+    () => buildDraftChanges(serverRules, activeRules),
+    [serverRules, activeRules]
+  )
+
+  const previewText = useMemo(
+    () => generateManagedRules(activeRules),
+    [activeRules]
+  )
+
+  const checkResult =
+    checkState !== null &&
+    checkState.draftFingerprint === activeDraftFingerprint
+      ? checkState.result
+      : null
 
   const invalidateAll = useCallback(async () => {
     await Promise.all([
@@ -56,9 +154,11 @@ export const useCaddy = () => {
     ])
   }, [queryClient])
 
-  // 任务在别处终结（受理后离开页面再回来）时也要把数据刷新回真实状态。
   useEffect(() => {
     registerTaskCompletion(TASK_KINDS.caddyConfigApply, async (task) => {
+      if (task.status === "done") await invalidateAll()
+    })
+    registerTaskCompletion(TASK_KINDS.caddyServiceAction, async (task) => {
       if (task.status === "done") await invalidateAll()
     })
   }, [invalidateAll])
@@ -68,9 +168,12 @@ export const useCaddy = () => {
     target: caddyConfigTaskTarget(),
     run: (requestId) =>
       applyCaddyConfig(requestId, {
-        expectedSignature: currentSignature ?? "",
+        rules: activeRules.map((rule) => toCaddyRuleInput(rule)),
+        expectedFingerprint: fileFingerprint ?? "",
       }),
     onCompleted: async (result) => {
+      setDraftState(null)
+      setCheckState(null)
       await invalidateAll()
       toast.success(result.message)
     },
@@ -81,87 +184,136 @@ export const useCaddy = () => {
     target: caddyConfigTaskTarget(),
     run: (requestId, versionId) => restoreCaddyVersion(requestId, versionId),
     onCompleted: async (result) => {
+      setDraftState(null)
+      setCheckState(null)
       await invalidateAll()
       toast.success(result.message)
     },
   })
 
-  /** 新增规则：失败时把后端中文原因留在表单里。 */
-  const create = async (input: CaddyRuleInput): Promise<boolean> => {
-    setFormFailure(null)
-    try {
-      const rule = await createRule.mutateAsync(input)
-      setActionFailure(null)
-      toast.success(`已新增规则「${rule.name}」`)
-      return true
-    } catch (error) {
-      setFormFailure(describeError(error))
-      return false
-    }
+  const serviceAction = useTaskAction<
+    ActionResponse,
+    CaddyServiceAction["action"]
+  >({
+    kind: TASK_KINDS.caddyServiceAction,
+    target: serviceTaskTarget("user", launchdLabel),
+    run: (requestId, action) => controlCaddyService(requestId, { action }),
+    onCompleted: async (result) => {
+      await invalidateAll()
+      toast.success(result.message)
+    },
+  })
+
+  const commitDraft = (nextRules: CaddyRule[]): void => {
+    if (fileFingerprint === null) return
+    setDraftState({
+      baseFingerprint: fileFingerprint,
+      rules: nextRules.map((rule, index) => ({ ...rule, sortOrder: index })),
+    })
+    setCheckState(null)
+    setActionFailure(null)
   }
 
-  /** 修改规则：同样把 400/409 留在表单里。 */
+  const create = async (input: CaddyRuleInput): Promise<boolean> => {
+    setFormFailure(null)
+    const err = validateLocalRule(input, activeRules, null)
+    if (err !== null) {
+      setFormFailure(err)
+      return false
+    }
+    const id = `draft_${caddyMatcherName(`${Date.now()}_${input.name}`)}`
+    const nextRule: CaddyRule = {
+      id,
+      name: input.name.trim(),
+      note: input.note.trim(),
+      matchKind: input.matchKind,
+      host: input.matchKind === "host" ? (input.host ?? "").trim() : null,
+      pathPrefix:
+        input.matchKind === "path" ? (input.pathPrefix ?? "").trim() : null,
+      stripPrefix: input.matchKind === "path" ? input.stripPrefix : false,
+      upstream: input.upstream.trim(),
+      enabled: input.enabled,
+      sortOrder: activeRules.length,
+    }
+    commitDraft([...activeRules, nextRule])
+    toast.success(`已加入草稿「${nextRule.name}」，点击「应用」后写入配置`)
+    return true
+  }
+
   const update = async (
     id: string,
     input: CaddyRuleInput
   ): Promise<boolean> => {
     setFormFailure(null)
-    try {
-      const rule = await updateRule.mutateAsync({ id, rule: input })
-      setActionFailure(null)
-      toast.success(`已更新规则「${rule.name}」`)
-      return true
-    } catch (error) {
-      setFormFailure(describeError(error))
+    const err = validateLocalRule(input, activeRules, id)
+    if (err !== null) {
+      setFormFailure(err)
       return false
     }
+    const nextRules = activeRules.map((rule) =>
+      rule.id === id
+        ? {
+            ...rule,
+            name: input.name.trim(),
+            note: input.note.trim(),
+            matchKind: input.matchKind,
+            host: input.matchKind === "host" ? (input.host ?? "").trim() : null,
+            pathPrefix:
+              input.matchKind === "path"
+                ? (input.pathPrefix ?? "").trim()
+                : null,
+            stripPrefix: input.matchKind === "path" ? input.stripPrefix : false,
+            upstream: input.upstream.trim(),
+            enabled: input.enabled,
+          }
+        : rule
+    )
+    commitDraft(nextRules)
+    toast.success(`已更新草稿「${input.name.trim()}」，点击「应用」后生效`)
+    return true
   }
 
-  /** 启用 / 停用：只改 enabled，其余字段原样传回。 */
   const setEnabled = async (
     rule: CaddyRule,
     enabled: boolean
   ): Promise<boolean> => {
-    setActionFailure(null)
-    try {
-      await updateRule.mutateAsync({
-        id: rule.id,
-        rule: toCaddyRuleInput(rule, { enabled }),
-      })
-      toast.success(
-        enabled ? `已启用规则「${rule.name}」` : `已停用规则「${rule.name}」`
-      )
-      return true
-    } catch (error) {
-      setActionFailure(describeError(error))
-      return false
-    }
+    const nextRules = activeRules.map((item) =>
+      item.id === rule.id ? { ...item, enabled } : item
+    )
+    commitDraft(nextRules)
+    toast.success(
+      enabled
+        ? `已将「${rule.name}」标记为启用（应用后取消注释）`
+        : `已将「${rule.name}」标记为停用（应用后将注释掉）`
+    )
+    return true
   }
 
   const remove = async (rule: CaddyRule): Promise<boolean> => {
-    setActionFailure(null)
-    try {
-      await deleteRule.mutateAsync(rule.id)
-      toast.success(`已删除规则「${rule.name}」`)
-      return true
-    } catch (error) {
-      setActionFailure(describeError(error))
-      return false
-    }
+    commitDraft(activeRules.filter((item) => item.id !== rule.id))
+    toast.success(`已从草稿移除「${rule.name}」（应用后从文件删除）`)
+    return true
   }
 
-  /** 导入文件里尚未接管的规则：只写数据库，不改文件。 */
-  const importExisting = async (): Promise<boolean> => {
+  const discardDraft = (): void => {
+    setDraftState(null)
+    setCheckState(null)
+    setActionFailure(null)
+    toast.success("已放弃未应用的编辑")
+  }
+
+  const check = async (): Promise<CaddyValidateResult | null> => {
     setActionFailure(null)
     try {
-      const result = await importRules.mutateAsync()
-      toast.success(
-        `已导入 ${result.imported} 条规则；跳过 ${result.skipped} 条已存在的`
-      )
-      return true
+      const result = await validateMutation.mutateAsync({
+        rules: activeRules.map((rule) => toCaddyRuleInput(rule)),
+        expectedFingerprint: fileFingerprint ?? undefined,
+      })
+      setCheckState({ draftFingerprint: activeDraftFingerprint, result })
+      return result
     } catch (error) {
       setActionFailure(describeError(error))
-      return false
+      return null
     }
   }
 
@@ -174,22 +326,25 @@ export const useCaddy = () => {
       toast.error("读取失败，请稍后再试")
       return
     }
-    toast.success("已重新读取 Caddy 状态")
+    setDraftState(null)
+    setCheckState(null)
+    toast.success("已重新读取 Caddyfile")
   }
 
   return {
-    // 数据
     data,
-    rules: data?.rules ?? [],
+    rules: activeRules,
     externalRules: data?.externalRules ?? [],
+    certificates: data?.certificates ?? [],
     versions: versionsQuery.data?.versions ?? [],
     status: data?.status ?? null,
-    changes: data?.changes ?? null,
-    previewText: data?.previewText ?? "",
+    changes,
+    previewText,
+    checkResult,
+    checking: validateMutation.isPending,
     writable: data?.writable ?? false,
     blockedReason: data?.blockedReason ?? null,
-    hasUnappliedChanges: data?.hasUnappliedChanges ?? false,
-    managedRegionDrifted: data?.managedRegionDrifted ?? false,
+    hasUnappliedChanges,
     unsupportedLines: data?.unsupportedLines ?? 0,
     unsupportedSamples: data?.unsupportedSamples ?? [],
     isLoading: rulesQuery.isLoading,
@@ -201,33 +356,25 @@ export const useCaddy = () => {
       ? describeError(versionsQuery.error)
       : null,
     online,
-
-    // 持续展示的失败原因
+    applyBusy: applyAction.busy,
+    restoreBusy: restoreAction.busy,
+    serviceBusy: serviceAction.busy,
+    applyUnknownResult:
+      applyAction.task?.status === "unknown" ||
+      restoreAction.task?.status === "unknown",
     formFailure,
-    clearFormFailure: (): void => setFormFailure(null),
     actionFailure,
-    clearActionFailure: (): void => setActionFailure(null),
-
-    // 规则动作
+    clearFormFailure: () => setFormFailure(null),
     create,
     update,
     setEnabled,
     remove,
-    importExisting,
+    discardDraft,
+    check,
     refresh,
-
-    // 应用与恢复
-    apply: (): Promise<boolean> => applyAction.run(undefined),
-    applyBusy: applyAction.busy,
-    restore: (versionId: string): Promise<boolean> =>
-      restoreAction.run(versionId),
-    restoreBusy: restoreAction.busy,
-    ruleBusy:
-      createRule.isPending ||
-      updateRule.isPending ||
-      deleteRule.isPending ||
-      importRules.isPending,
+    apply: () => applyAction.run(undefined),
+    restore: (versionId: string) => restoreAction.run(versionId),
+    controlService: (action: CaddyServiceAction["action"]) =>
+      serviceAction.run(action),
   }
 }
-
-export type CaddyPageModel = ReturnType<typeof useCaddy>

@@ -348,7 +348,7 @@ export const listSystemServices = async (): Promise<ServicesResponse> => {
  * - 指定 fileName 时，校验单文件名、归属目录与文件内容中的 Label 一致；
  * - 未指定时优先 <label>.plist，再回退扫描目录匹配内部 Label。
  */
-const resolveServicePlist = async (
+export const resolveServicePlist = async (
   target: ServiceTarget
 ): Promise<{ directory: string; filePath: string; requiresRoot: boolean }> => {
   const entry = directoryOf(target.domain)

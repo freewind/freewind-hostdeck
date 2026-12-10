@@ -1,11 +1,12 @@
 import type {
+  ActionResponse,
   CaddyApplyInput,
   CaddyApplyResult,
-  CaddyRule,
-  CaddyRuleImportResult,
-  CaddyRuleInput,
   CaddyRulesResponse,
+  CaddyServiceAction,
   CaddyStatus,
+  CaddyValidateInput,
+  CaddyValidateResult,
   CaddyVersionList,
 } from "@shared/api-contract"
 import {
@@ -21,43 +22,20 @@ const caddyApi = createDomainClient<"caddy">()
 export const fetchCaddyStatus = async (): Promise<CaddyStatus> =>
   unwrapResponse<CaddyStatus>(await caddyApi.api.caddy.status.$get())
 
-/** 读取受管规则、文件里未接管的规则与应用前预览。 */
+/** 直接从 Caddyfile 读取受管规则、外部规则与绑定的证书信息。 */
 export const fetchCaddyRules = async (): Promise<CaddyRulesResponse> =>
   unwrapResponse<CaddyRulesResponse>(await caddyApi.api.caddy.rules.$get())
 
-/** 新增规则：只写数据库，改配置文件要另行应用。 */
-export const createCaddyRule = async (
-  input: CaddyRuleInput
-): Promise<CaddyRule> =>
-  unwrapResponse<CaddyRule>(
-    await caddyApi.api.caddy.rules.$post({ json: input })
-  )
-
-export const updateCaddyRule = async (
-  id: string,
-  input: CaddyRuleInput
-): Promise<CaddyRule> =>
-  unwrapResponse<CaddyRule>(
-    await caddyApi.api.caddy.rules[":id"].$patch({
-      param: { id },
-      json: input,
-    })
-  )
-
-export const deleteCaddyRule = async (id: string): Promise<void> => {
-  await unwrapResponse<null>(
-    await caddyApi.api.caddy.rules[":id"].$delete({ param: { id } })
-  )
-}
-
-/** 把文件里尚未接管的规则一次性纳入管理；只写数据库。 */
-export const importCaddyRules = async (): Promise<CaddyRuleImportResult> =>
-  unwrapResponse<CaddyRuleImportResult>(
-    await caddyApi.api.caddy.rules.import.$post()
+/** 检查页面编辑中的草稿规则：校验格式、重叠与 caddy validate 预检。 */
+export const validateCaddyConfig = async (
+  input: CaddyValidateInput
+): Promise<CaddyValidateResult> =>
+  unwrapResponse<CaddyValidateResult>(
+    await caddyApi.api.caddy.validate.$post({ json: input })
   )
 
 /**
- * 应用规则到真实配置：写文件、平滑加载并核实。
+ * 保存并应用规则到真实 Caddyfile：校验、备份、原子写入并平滑重载。
  * 请求标识由服务端用来复用任务，网络重试不会变成第二次应用。
  */
 export const applyCaddyConfig = async (
@@ -66,6 +44,18 @@ export const applyCaddyConfig = async (
 ): Promise<Execution<CaddyApplyResult>> =>
   runExecution<CaddyApplyResult>(() =>
     caddyApi.api.caddy.apply.$post({
+      json: input,
+      header: taskRequestHeaders(requestId),
+    })
+  )
+
+/** 启动、停止或重启整个 Caddy 服务进程。 */
+export const controlCaddyService = async (
+  requestId: string,
+  input: CaddyServiceAction
+): Promise<Execution<ActionResponse>> =>
+  runExecution<ActionResponse>(() =>
+    caddyApi.api.caddy.service.$post({
       json: input,
       header: taskRequestHeaders(requestId),
     })

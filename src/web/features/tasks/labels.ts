@@ -26,6 +26,7 @@ const KIND_LABELS = {
   [TASK_KINDS.trafficSnapshotMerge]: "合并流量快照",
   [TASK_KINDS.trafficSnapshotDelete]: "删除流量快照",
   [TASK_KINDS.caddyConfigApply]: "应用 Caddy 配置",
+  [TASK_KINDS.caddyServiceAction]: "控制 Caddy 服务",
   [TASK_KINDS.databaseBackupCreate]: "创建数据库备份",
 } satisfies Record<TaskRecord["kind"], string>
 

@@ -142,7 +142,8 @@ export const RuleFormDialog = (props: RuleFormDialogProps) => {
               : `编辑规则「${props.rule.name}」`}
           </DialogTitle>
           <DialogDescription>
-            规则先存进数据库；点「应用变更」之后才会写进 Caddyfile 并重新加载。
+            改动先保存在当前编辑草稿中；点击「应用」之后才会校验并写入
+            Caddyfile。
           </DialogDescription>
         </DialogHeader>
 
@@ -165,7 +166,8 @@ export const RuleFormDialog = (props: RuleFormDialogProps) => {
               onChange={(event) => patch({ name: event.target.value })}
             />
             <FieldDescription>
-              只用于页面识别，不会写进配置文件。
+              用于页面识别；若与域名或路径不同，应用时将以注释保存在 Caddyfile
+              中。
             </FieldDescription>
             {errors.name ? <FieldError>{errors.name}</FieldError> : null}
           </Field>

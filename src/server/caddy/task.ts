@@ -1,6 +1,14 @@
 import { PublicOperationError } from "@server/common/public-error"
-import { TASK_KINDS, type TaskProgress } from "@shared/api-contract"
-import { caddyConfigTaskTarget } from "@shared/task-targets"
+import {
+  type ActionResponse,
+  TASK_KINDS,
+  type TaskProgress,
+} from "@shared/api-contract"
+import {
+  CaddyApplyInputSchema,
+  CaddyServiceActionSchema,
+} from "@shared/api-contract/schemas/caddy"
+import { caddyConfigTaskTarget, serviceTaskTarget } from "@shared/task-targets"
 import { z } from "zod"
 import {
   applyCaddyRules,
@@ -8,37 +16,35 @@ import {
   type CaddyApplyOutcome,
   CaddyUnknownResultError,
 } from "./apply"
+import { controlCaddyService, defaultCaddyTargets } from "./service"
 import { getCaddyStore } from "./store"
 
 export const CADDY_APPLY_KIND = TASK_KINDS.caddyConfigApply
+export const CADDY_SERVICE_KIND = TASK_KINDS.caddyServiceAction
 
 export { caddyConfigTaskTarget }
 
-/**
- * 应用任务的载荷：只允许「按当前规则应用」或「恢复到某个历史版本」，
- * 不接受路径、命令或规则内容——规则只从数据库读。
- */
+export const caddyServiceTaskTarget = (): string =>
+  serviceTaskTarget("user", defaultCaddyTargets().launchdLabel)
+
 export const CaddyApplyPayloadSchema = z.discriminatedUnion("mode", [
-  z.object({ mode: z.literal("apply"), expectedSignature: z.string().min(1) }),
+  z.object({
+    mode: z.literal("apply"),
+    rules: CaddyApplyInputSchema.shape.rules,
+    expectedFingerprint: z.string().min(1),
+  }),
   z.object({ mode: z.literal("restore"), versionId: z.string().min(1) }),
 ])
 
 export type CaddyApplyPayload = z.infer<typeof CaddyApplyPayloadSchema>
 
-/** 应用依赖；生产用默认实现，测试注入临时目标、替身与临时库。 */
 export type CaddyApplyDeps = Omit<
   CaddyApplyOptions,
-  "expectedSignature" | "rules" | "report"
+  "rules" | "expectedFingerprint" | "report"
 >
 
 export type CaddyApplyTaskOutcome = CaddyApplyOutcome & { error: string | null }
 
-/**
- * 任务侧入口。
- *
- * 恢复模式先把历史版本的规则写回数据库，再走同一条应用流程：这样「文件里
- * 写什么」永远由数据库决定，恢复与应用不会各写一套。
- */
 export const runCaddyApplyTask = async (options: {
   payload: unknown
   report: (progress: TaskProgress) => void
@@ -48,21 +54,25 @@ export const runCaddyApplyTask = async (options: {
   if (!parsed.success) throw new Error("Caddy 应用载荷非法")
   const deps = options.deps ?? {}
 
+  let targetRules = parsed.data.mode === "apply" ? parsed.data.rules : undefined
+  let expectedFingerprint =
+    parsed.data.mode === "apply" ? parsed.data.expectedFingerprint : undefined
+
   if (parsed.data.mode === "restore") {
     const store = deps.store ?? getCaddyStore()
     const version = store.findApplyRecord(parsed.data.versionId)
     if (version === null) {
       throw new PublicOperationError(404, "找不到要恢复的版本")
     }
-    store.replaceAllRules(version.rules)
+    targetRules = version.rules
+    expectedFingerprint = undefined
   }
 
   try {
     const outcome = await applyCaddyRules({
       ...deps,
-      ...(parsed.data.mode === "apply"
-        ? { expectedSignature: parsed.data.expectedSignature }
-        : {}),
+      rules: targetRules ?? [],
+      expectedFingerprint,
       report: options.report,
     })
     return {
@@ -72,7 +82,6 @@ export const runCaddyApplyTask = async (options: {
       error: outcome.status === "unknown" ? outcome.message : null,
     }
   } catch (error) {
-    // reload 超时：文件已写入但结果无法确认，按 unknown 返回而不是当成失败。
     if (error instanceof CaddyUnknownResultError) {
       return {
         result: error.outcome.result,
@@ -83,4 +92,36 @@ export const runCaddyApplyTask = async (options: {
     }
     throw error
   }
+}
+
+export const runCaddyServiceTask = async (options: {
+  payload: unknown
+  report: (progress: TaskProgress) => void
+}): Promise<{ result: ActionResponse; message: string }> => {
+  const parsed = CaddyServiceActionSchema.safeParse(options.payload)
+  if (!parsed.success) throw new Error("Caddy 服务操作载荷非法")
+  const targets = defaultCaddyTargets()
+  options.report({
+    done: 0,
+    total: 1,
+    bytesDone: null,
+    bytesTotal: null,
+    stage:
+      parsed.data.action === "start"
+        ? "正在启动 Caddy 服务"
+        : parsed.data.action === "stop"
+          ? "正在停止 Caddy 服务"
+          : "正在重启 Caddy 服务",
+    currentTarget: targets.launchdLabel,
+  })
+  const message = await controlCaddyService(parsed.data.action, targets)
+  options.report({
+    done: 1,
+    total: 1,
+    bytesDone: null,
+    bytesTotal: null,
+    stage: "完成",
+    currentTarget: targets.launchdLabel,
+  })
+  return { result: { message }, message }
 }

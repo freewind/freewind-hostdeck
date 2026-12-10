@@ -606,15 +606,40 @@ export type CaddyRuleSignatureInput = {
   sortOrder: number
 }
 
-export type ManagedRuleForGenerate = CaddyRuleSignatureInput & { id: string }
+export type ManagedRuleForGenerate = CaddyRuleSignatureInput & {
+  id: string
+  name?: string
+  note?: string
+}
+
+export type ManagedCaddyRuleRecord = {
+  id: string
+  name: string
+  note: string
+  matchKind: CaddyMatchKind
+  host: string | null
+  pathPrefix: string | null
+  stripPrefix: boolean
+  upstream: string
+  enabled: boolean
+  sortOrder: number
+  line: number
+}
+
+export type CaddyTlsBinding = {
+  listen: string[]
+  certFile: string
+  keyFile: string | null
+}
 
 /** 受管区域内的说明行，随标记一起写进文件，提醒不要手工改。 */
 export const CADDY_MANAGED_NOTICE =
   "# 本区域由 hostdeck 生成，手工改动会在下次应用时被覆盖。"
+export const CADDY_DISABLED_PREFIX = "# [disabled] "
+const CADDY_META_PREFIX = "# hostdeck:meta "
 
 /** 站点块一层的缩进：标记行与规则块同层。 */
 const INDENT = "\t"
-const BODY_INDENT = "\t\t"
 
 /** FNV-1a 取 4 位十六进制，用来区分被截断的 id。 */
 const hashSuffix = (value: string): string => {
@@ -635,36 +660,290 @@ export const caddyMatcherName = (id: string): string => {
   return `hd_${alphanumeric.slice(0, 13)}${hashSuffix(id)}`
 }
 
+const defaultRuleLabel = (rule: {
+  matchKind: CaddyMatchKind
+  host: string | null
+  pathPrefix: string | null
+}): string =>
+  rule.matchKind === "host" ? (rule.host ?? "") : (rule.pathPrefix ?? "")
+
 /**
  * 生成两个标记之间的正文行，不含标记行与站点块花括号。
- * 停用的规则不产出任何行；没有任何启用规则时返回空串，区域里只剩标记行。
+ * 停用的规则以 `# [disabled] ` 注释保留在原处；没有任何规则时返回空串。
  */
 export const generateManagedRules = (
   rules: ManagedRuleForGenerate[]
 ): string => {
-  const enabled = rules
-    .filter((rule) => rule.enabled)
-    .sort(
-      (left, right) =>
-        left.sortOrder - right.sortOrder || (left.id < right.id ? -1 : 1)
-    )
-  if (enabled.length === 0) return ""
+  const sorted = [...rules].sort(
+    (left, right) =>
+      left.sortOrder - right.sortOrder || (left.id < right.id ? -1 : 1)
+  )
+  if (sorted.length === 0) return ""
 
   const lines = [`${INDENT}${CADDY_MANAGED_NOTICE}`]
-  for (const rule of enabled) {
+  for (const rule of sorted) {
+    const label = defaultRuleLabel(rule)
+    const customName =
+      rule.name !== undefined && rule.name.trim() !== "" && rule.name !== label
+    const customNote = rule.note !== undefined && rule.note.trim() !== ""
+    if (customName || customNote) {
+      lines.push(
+        `${INDENT}${CADDY_META_PREFIX}${JSON.stringify({
+          name: rule.name ?? label,
+          note: rule.note ?? "",
+        })}`
+      )
+    }
+
+    const ruleLines: string[] = []
     if (rule.matchKind === "host") {
       const matcher = caddyMatcherName(rule.id)
-      lines.push(`${INDENT}@${matcher} host ${rule.host ?? ""}`)
-      lines.push(`${INDENT}handle @${matcher} {`)
+      ruleLines.push(`@${matcher} host ${rule.host ?? ""}`)
+      ruleLines.push(`handle @${matcher} {`)
     } else {
       const directive = rule.stripPrefix ? "handle_path" : "handle"
-      lines.push(`${INDENT}${directive} ${rule.pathPrefix ?? ""} {`)
+      ruleLines.push(`${directive} ${rule.pathPrefix ?? ""} {`)
     }
-    lines.push(`${BODY_INDENT}reverse_proxy ${rule.upstream}`)
-    lines.push(`${INDENT}}`)
+    ruleLines.push(`\treverse_proxy ${rule.upstream}`)
+    ruleLines.push("}")
+
+    for (const line of ruleLines) {
+      lines.push(
+        rule.enabled
+          ? `${INDENT}${line}`
+          : `${INDENT}${CADDY_DISABLED_PREFIX}${line}`
+      )
+    }
   }
   return `${lines.join("\n")}\n`
 }
+
+const parseMetaComment = (
+  trimmed: string
+): { name?: string; note?: string } | null => {
+  if (!trimmed.startsWith(CADDY_META_PREFIX)) return null
+  try {
+    const raw: unknown = JSON.parse(trimmed.slice(CADDY_META_PREFIX.length))
+    if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+      return null
+    }
+    const record = raw as { name?: unknown; note?: unknown }
+    return {
+      name: typeof record.name === "string" ? record.name : undefined,
+      note: typeof record.note === "string" ? record.note : undefined,
+    }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * 解析受管区域正文：同时还原启用规则与 `# [disabled] ` 注释规则，并读取紧邻的
+ * `# hostdeck:meta` 备注信息，保证不依赖数据库也能完整持久化规则。
+ */
+export const parseManagedRegionRules = (
+  bodyText: string,
+  regionStartLine = 1
+): { rules: ManagedCaddyRuleRecord[]; unsupportedLines: number } => {
+  const lines = splitLines(bodyText)
+  const rules: ManagedCaddyRuleRecord[] = []
+  const idCounts = new Map<string, number>()
+  let unsupportedLines = 0
+  let pendingMeta: { name?: string; note?: string } | null = null
+
+  const appendParsedSnippet = (
+    snippet: string,
+    enabled: boolean,
+    baseLine: number
+  ): void => {
+    const parsed = parseCaddyfile(`:0 {\n${snippet}\n}`)
+    unsupportedLines += parsed.unsupported.length
+    for (const item of parsed.rules) {
+      const base =
+        item.matchKind === "host"
+          ? `host:${item.host ?? ""}`
+          : `path:${item.pathPrefix ?? ""}`
+      const count = (idCounts.get(base) ?? 0) + 1
+      idCounts.set(base, count)
+      const defaultName = defaultRuleLabel(item)
+      rules.push({
+        id: `${base}#${count}`,
+        name: pendingMeta?.name?.trim() || defaultName,
+        note: pendingMeta?.note ?? "",
+        matchKind: item.matchKind,
+        host: item.host,
+        pathPrefix: item.pathPrefix,
+        stripPrefix: item.stripPrefix,
+        upstream: item.upstream,
+        enabled,
+        sortOrder: rules.length,
+        line: regionStartLine + baseLine,
+      })
+      pendingMeta = null
+    }
+  }
+
+  let index = 0
+  while (index < lines.length) {
+    const trimmed = (lines[index] ?? "").trim()
+    if (trimmed === "") {
+      index += 1
+      continue
+    }
+    const meta = parseMetaComment(trimmed)
+    if (meta !== null) {
+      pendingMeta = meta
+      index += 1
+      continue
+    }
+    if (trimmed.startsWith(CADDY_DISABLED_PREFIX.trimEnd())) {
+      const start = index
+      const disabledLines: string[] = []
+      while (index < lines.length) {
+        const current = (lines[index] ?? "").trim()
+        if (!current.startsWith(CADDY_DISABLED_PREFIX.trimEnd())) break
+        disabledLines.push(
+          current.startsWith(CADDY_DISABLED_PREFIX)
+            ? current.slice(CADDY_DISABLED_PREFIX.length)
+            : current.slice(CADDY_DISABLED_PREFIX.trimEnd().length)
+        )
+        index += 1
+      }
+      appendParsedSnippet(disabledLines.join("\n"), false, start + 1)
+      pendingMeta = null
+      continue
+    }
+    if (trimmed.startsWith("#")) {
+      index += 1
+      continue
+    }
+
+    // 收集连续的非注释语句（一次完整规则：可选 @matcher 行 + handle/handle_path 块）
+    const start = index
+    const activeLines: string[] = []
+    if (MATCHER_HOST_PATTERN.test(trimmed)) {
+      activeLines.push(lines[index] ?? "")
+      index += 1
+    }
+    if (index < lines.length) {
+      const blockHeader = (lines[index] ?? "").trim()
+      if (blockHeader.endsWith("{")) {
+        const end = findBlockEnd(lines, index)
+        const sliceEnd = end === null ? lines.length : end + 1
+        for (let i = index; i < sliceEnd; i++) {
+          activeLines.push(lines[i] ?? "")
+        }
+        index = sliceEnd
+      } else {
+        activeLines.push(lines[index] ?? "")
+        index += 1
+      }
+    }
+    appendParsedSnippet(activeLines.join("\n"), true, start + 1)
+    pendingMeta = null
+  }
+
+  return { rules, unsupportedLines }
+}
+
+/**
+ * 从 `caddy adapt` 输出的标准 JSON 中提取各监听端口绑定的 TLS 证书文件路径。
+ */
+export const extractTlsBindingsFromCaddyConfigJson = (
+  config: unknown
+): CaddyTlsBinding[] => {
+  const root = asObject(config)
+  const tls = asObject(root?.tls)
+  const certificates = asObject(tls?.certificates)
+  const loadFiles = Array.isArray(certificates?.load_files)
+    ? certificates.load_files
+    : []
+  const apps = asObject(root?.apps)
+  const http = asObject(apps?.http)
+  const servers = asObject(http?.servers)
+
+  const tagToListens = new Map<string, Set<string>>()
+  if (servers !== null) {
+    for (const serverItem of Object.values(servers)) {
+      const server = asObject(serverItem)
+      if (server === null) continue
+      const listens = asStringArray(server.listen)
+      const policies = Array.isArray(server.tls_connection_policies)
+        ? server.tls_connection_policies
+        : []
+      for (const policyItem of policies) {
+        const policy = asObject(policyItem)
+        const selection = asObject(policy?.certificate_selection)
+        const tags = asStringArray(selection?.any_tag)
+        for (const tag of tags) {
+          let set = tagToListens.get(tag)
+          if (!set) {
+            set = new Set<string>()
+            tagToListens.set(tag, set)
+          }
+          for (const addr of listens) set.add(addr)
+        }
+      }
+    }
+  }
+
+  const byCertKey = new Map<
+    string,
+    { certFile: string; keyFile: string | null; listens: Set<string> }
+  >()
+  for (const item of loadFiles) {
+    const entry = asObject(item)
+    if (entry === null || typeof entry.certificate !== "string") continue
+    const certFile = entry.certificate
+    const keyFile = typeof entry.key === "string" ? entry.key : null
+    const id = `${certFile}\0${keyFile ?? ""}`
+    let record = byCertKey.get(id)
+    if (!record) {
+      record = { certFile, keyFile, listens: new Set<string>() }
+      byCertKey.set(id, record)
+    }
+    for (const tag of asStringArray(entry.tags)) {
+      const listens = tagToListens.get(tag)
+      if (!listens) continue
+      for (const addr of listens) record.listens.add(addr)
+    }
+  }
+
+  return [...byCertKey.values()].map((item) => ({
+    listen: [...item.listens],
+    certFile: item.certFile,
+    keyFile: item.keyFile,
+  }))
+}
+
+/** 用于前端对比草稿编辑与文件内容是否一致的完整指纹（包含 name 与 note）。 */
+export const caddyDraftFingerprint = (
+  rules: {
+    name: string
+    note: string
+    matchKind: CaddyMatchKind
+    host: string | null
+    pathPrefix: string | null
+    stripPrefix: boolean
+    upstream: string
+    enabled: boolean
+    sortOrder: number
+  }[]
+): string =>
+  JSON.stringify(
+    [...rules]
+      .sort((left, right) => left.sortOrder - right.sortOrder)
+      .map((rule) => [
+        rule.name,
+        rule.note,
+        rule.matchKind,
+        rule.host,
+        rule.pathPrefix,
+        rule.stripPrefix,
+        rule.upstream,
+        rule.enabled,
+      ])
+  )
 
 /**
  * 只替换两个标记行之间的内容：标记行本身与文件其余部分逐字节保持原样，

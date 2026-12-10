@@ -6,23 +6,27 @@ import {
 } from "@server/common/hono"
 import type { TaskRuntime } from "@server/tasks/runtime"
 import {
+  type ActionResponse,
   type CaddyApplyResult,
   TASK_REQUEST_ID_HEADER,
 } from "@shared/api-contract"
 import { caddyRoutes } from "@shared/api-contract/routes/caddy"
 import { CaddyApplyResultSchema } from "@shared/api-contract/schemas/caddy"
+import { ActionResponseSchema } from "@shared/api-contract/schemas/common"
 import {
   assertCaddyApplyReady,
-  createCaddyRule,
-  deleteCaddyRule,
-  importCaddyRulesFromFile,
   readCaddyRules,
   readCaddyStatus,
   readCaddyVersions,
-  updateCaddyRule,
+  validateCaddyDraft,
 } from "./service"
 import { getCaddyStore } from "./store"
-import { CADDY_APPLY_KIND, caddyConfigTaskTarget } from "./task"
+import {
+  CADDY_APPLY_KIND,
+  CADDY_SERVICE_KIND,
+  caddyConfigTaskTarget,
+  caddyServiceTaskTarget,
+} from "./task"
 
 const toApplyResponse = (
   result: unknown
@@ -37,10 +41,19 @@ const toApplyResponse = (
   return { status: 200, body: parsed.data }
 }
 
-/**
- * 规则写入只改数据库、是快速本地写，不走任务运行时；
- * 应用与恢复要改真实配置文件、必须进统一运行器（同目标互斥、可查询）。
- */
+const toServiceResponse = (
+  result: unknown
+): {
+  status: 200
+  body: ActionResponse
+} => {
+  const parsed = ActionResponseSchema.safeParse(result)
+  if (!parsed.success) {
+    throw new Error("Caddy 服务操作结果不符合契约")
+  }
+  return { status: 200, body: parsed.data }
+}
+
 export const createCaddyApp = (runtime: TaskRuntime) =>
   createDomainApp()
     .openapi(caddyRoutes.getCaddyStatus, async (c) => {
@@ -57,35 +70,10 @@ export const createCaddyApp = (runtime: TaskRuntime) =>
         return respondCommonError(c, error)
       }
     })
-    .openapi(caddyRoutes.createCaddyRule, (c) => {
+    .openapi(caddyRoutes.validateCaddyConfig, async (c) => {
       const body = c.req.valid("json")
       try {
-        return c.json(createCaddyRule(body), 201)
-      } catch (error) {
-        return respondPublicError(c, error)
-      }
-    })
-    .openapi(caddyRoutes.updateCaddyRule, (c) => {
-      const params = c.req.valid("param")
-      const body = c.req.valid("json")
-      try {
-        return c.json(updateCaddyRule(params.id, body), 200)
-      } catch (error) {
-        return respondPublicError(c, error)
-      }
-    })
-    .openapi(caddyRoutes.deleteCaddyRule, (c) => {
-      const params = c.req.valid("param")
-      try {
-        deleteCaddyRule(params.id)
-        return c.body(null, 204)
-      } catch (error) {
-        return respondCommonError(c, error)
-      }
-    })
-    .openapi(caddyRoutes.importCaddyRules, async (c) => {
-      try {
-        return c.json(await importCaddyRulesFromFile(), 200)
+        return c.json(await validateCaddyDraft(body), 200)
       } catch (error) {
         return respondPublicError(c, error)
       }
@@ -97,22 +85,38 @@ export const createCaddyApp = (runtime: TaskRuntime) =>
       const headers = c.req.valid("header")
       const body = c.req.valid("json")
       try {
-        await assertCaddyApplyReady(
-          undefined,
-          undefined,
-          undefined,
-          body.expectedSignature
-        )
+        await assertCaddyApplyReady({
+          rules: body.rules,
+          expectedFingerprint: body.expectedFingerprint,
+        })
         const outcome = await runtime.runner.submit<CaddyApplyResult>({
           kind: CADDY_APPLY_KIND,
           target: caddyConfigTaskTarget(),
           lockTarget: caddyConfigTaskTarget(),
           payload: {
             mode: "apply",
-            expectedSignature: body.expectedSignature,
+            rules: body.rules,
+            expectedFingerprint: body.expectedFingerprint,
           },
           requestId: headers[TASK_REQUEST_ID_HEADER],
           toCompletedResponse: (result) => toApplyResponse(result.result),
+        })
+        return respondTaskOutcome(c, outcome, 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(caddyRoutes.controlCaddyService, async (c) => {
+      const headers = c.req.valid("header")
+      const body = c.req.valid("json")
+      try {
+        const outcome = await runtime.runner.submit<ActionResponse>({
+          kind: CADDY_SERVICE_KIND,
+          target: caddyServiceTaskTarget(),
+          lockTarget: caddyServiceTaskTarget(),
+          payload: body,
+          requestId: headers[TASK_REQUEST_ID_HEADER],
+          toCompletedResponse: (result) => toServiceResponse(result.result),
         })
         return respondTaskOutcome(c, outcome, 200)
       } catch (error) {
@@ -124,10 +128,11 @@ export const createCaddyApp = (runtime: TaskRuntime) =>
       const headers = c.req.valid("header")
       try {
         const store = getCaddyStore()
-        if (store.findApplyRecord(params.id) === null) {
+        const version = store.findApplyRecord(params.id)
+        if (version === null) {
           return c.json({ message: "找不到要恢复的版本" }, 404)
         }
-        await assertCaddyApplyReady(undefined, undefined, store)
+        await assertCaddyApplyReady({ rules: version.rules })
         const outcome = await runtime.runner.submit<CaddyApplyResult>({
           kind: CADDY_APPLY_KIND,
           target: caddyConfigTaskTarget(),

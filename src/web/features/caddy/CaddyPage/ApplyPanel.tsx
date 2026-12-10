@@ -1,5 +1,9 @@
-import type { CaddyRuleChanges } from "@shared/api-contract"
+import type {
+  CaddyRuleChanges,
+  CaddyValidateResult,
+} from "@shared/api-contract"
 import { ActionButton } from "@web/components/ActionButton"
+import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -9,6 +13,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@web/components/ui/alert-dialog"
+import { Button } from "@web/components/ui/button"
 import {
   Card,
   CardContent,
@@ -21,23 +26,21 @@ import { changeSummaryOf, describeChanges } from "../format"
 
 type ApplyPanelProps = {
   changes: CaddyRuleChanges
-  /** 将要写入受管区域的正文，应用前给用户看。 */
   previewText: string
   writable: boolean
   blockedReason: string | null
   hasUnappliedChanges: boolean
-  /** 应用进行中（含受理后等待终结）。 */
+  checking: boolean
+  checkResult: CaddyValidateResult | null
   busy: boolean
-  /** 非空表示现在不能应用（离线或读取失败）。 */
   disabledReason: string | null
+  onCheck: () => Promise<CaddyValidateResult | null>
   onApply: () => Promise<boolean>
+  onDiscard: () => void
 }
 
 /**
- * 变更预览与应用。
- *
- * 预览是唯一「将要写进文件的内容」来源：用户确认的是这份文本与变更条数，
- * 不是一句「确定」。
+ * 变更预览、检查与应用：展示草稿相对当前 Caddyfile 的改动及即将写入的正文。
  */
 export const ApplyPanel = (props: ApplyPanelProps) => {
   const [confirmOpen, setConfirmOpen] = useState(false)
@@ -47,10 +50,8 @@ export const ApplyPanel = (props: ApplyPanelProps) => {
   useHistoryOverlay(confirmOpen, () => setConfirmOpen(false))
 
   const blockedHint =
-    props.disabledReason ??
-    (props.writable ? null : props.blockedReason) ??
-    (props.hasUnappliedChanges ? null : "当前没有未应用的变更")
-  const disabled = blockedHint !== null
+    props.disabledReason ?? (props.writable ? null : props.blockedReason)
+  const applyDisabled = blockedHint !== null || !props.hasUnappliedChanges
 
   const apply = async (): Promise<boolean> => {
     const done = await props.onApply()
@@ -66,8 +67,8 @@ export const ApplyPanel = (props: ApplyPanelProps) => {
       <CardContent className="flex min-w-0 flex-col gap-3 px-4">
         <p className="text-xs text-muted-foreground">
           {summary.total === 0
-            ? "数据库里的规则与上次成功应用的内容一致，没有要写入的变更。"
-            : `相对上次成功应用共 ${summary.total} 处变化：${summary.text}。`}
+            ? "当前页面规则与 Caddyfile 一致，没有未应用的改动。"
+            : `相对当前 Caddyfile 共 ${summary.total} 处改动：${summary.text}。`}
         </p>
 
         {groups.length > 0 ? (
@@ -92,11 +93,29 @@ export const ApplyPanel = (props: ApplyPanelProps) => {
           </ul>
         ) : null}
 
+        {props.checkResult ? (
+          <Alert variant={props.checkResult.valid ? "default" : "destructive"}>
+            <AlertTitle>
+              {props.checkResult.valid ? "检查通过" : "检查未通过"}
+            </AlertTitle>
+            <AlertDescription>
+              <p>{props.checkResult.message}</p>
+              {props.checkResult.errors.length > 0 ? (
+                <ul className="mt-1 list-disc pl-4 text-xs">
+                  {props.checkResult.errors.map((err) => (
+                    <li key={err}>{err}</li>
+                  ))}
+                </ul>
+              ) : null}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
         <div className="flex min-w-0 flex-col gap-1">
           <span className="text-xs font-medium">将要写入受管区域的正文</span>
           {props.previewText === "" ? (
             <p className="text-xs text-muted-foreground">
-              受管区域里没有任何规则（全部停用或没有规则）。
+              受管区域里没有任何规则。
             </p>
           ) : (
             <div className="max-w-full overflow-x-auto rounded-md border bg-muted/40">
@@ -109,14 +128,34 @@ export const ApplyPanel = (props: ApplyPanelProps) => {
 
         <div className="flex flex-wrap items-center gap-2">
           <ActionButton
+            variant="outline"
+            className="px-3"
+            busy={props.checking}
+            busyLabel="检查中"
+            disabled={props.busy || props.disabledReason !== null}
+            onClick={() => void props.onCheck()}
+          >
+            检查
+          </ActionButton>
+          <ActionButton
             className="px-4"
             busy={props.busy}
-            busyLabel="应用并重新加载中"
-            disabled={disabled}
+            busyLabel="应用中"
+            disabled={applyDisabled}
             onClick={() => setConfirmOpen(true)}
           >
-            应用变更
+            应用
           </ActionButton>
+          {props.hasUnappliedChanges ? (
+            <Button
+              variant="ghost"
+              className="px-3"
+              disabled={props.busy}
+              onClick={props.onDiscard}
+            >
+              放弃改动
+            </Button>
+          ) : null}
           {blockedHint ? (
             <p className="text-xs text-muted-foreground" role="status">
               现在不能应用：{blockedHint}
@@ -128,22 +167,21 @@ export const ApplyPanel = (props: ApplyPanelProps) => {
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>应用变更并重新加载 Caddy？</AlertDialogTitle>
+            <AlertDialogTitle>保存并应用到 Caddyfile？</AlertDialogTitle>
             <AlertDialogDescription>
-              这次会{summary.text || "没有变化"}
-              ，共 {summary.total} 处变化；确认后先备份当前 Caddyfile，
-              再写入受管区域并重新加载 Caddy（不会重启服务）。
-              加载失败会自动还原文件；加载后若核实不到全部规则，会记为失败并提示恢复上一版本。
+              这次会{summary.text || "更新受管区域"}
+              ，共 {summary.total} 处改动；确认后先校验并备份当前 Caddyfile，
+              再写入受管区域；若 Caddy 正在运行则平滑重载。
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={props.busy}>取消</AlertDialogCancel>
             <ActionButton
               busy={props.busy}
-              busyLabel="应用并重新加载中"
+              busyLabel="应用中"
               onClick={() => void apply()}
             >
-              应用变更
+              应用
             </ActionButton>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -367,14 +367,17 @@ import type {
   CaddyApplyInputSchema,
   CaddyApplyResultSchema,
   CaddyApplyStatusSchema,
+  CaddyCertificateSchema,
   CaddyExternalRuleSchema,
   CaddyMatchKindSchema,
   CaddyRuleChangesSchema,
-  CaddyRuleImportResultSchema,
   CaddyRuleInputSchema,
   CaddyRuleSchema,
   CaddyRulesResponseSchema,
+  CaddyServiceActionSchema,
   CaddyStatusSchema,
+  CaddyValidateInputSchema,
+  CaddyValidateResultSchema,
   CaddyVersionListSchema,
   CaddyVersionSummarySchema,
 } from "./schemas/caddy"
@@ -382,12 +385,15 @@ import type {
 export type CaddyMatchKind = z.infer<typeof CaddyMatchKindSchema>
 export type CaddyRule = z.infer<typeof CaddyRuleSchema>
 export type CaddyExternalRule = z.infer<typeof CaddyExternalRuleSchema>
+export type CaddyCertificate = z.infer<typeof CaddyCertificateSchema>
 export type CaddyRuleInput = z.infer<typeof CaddyRuleInputSchema>
 export type CaddyRuleChanges = z.infer<typeof CaddyRuleChangesSchema>
-export type CaddyRuleImportResult = z.infer<typeof CaddyRuleImportResultSchema>
 export type CaddyApplyStatus = z.infer<typeof CaddyApplyStatusSchema>
 export type CaddyApplyResult = z.infer<typeof CaddyApplyResultSchema>
 export type CaddyApplyInput = z.infer<typeof CaddyApplyInputSchema>
+export type CaddyValidateInput = z.infer<typeof CaddyValidateInputSchema>
+export type CaddyValidateResult = z.infer<typeof CaddyValidateResultSchema>
+export type CaddyServiceAction = z.infer<typeof CaddyServiceActionSchema>
 export type CaddyVersionSummary = z.infer<typeof CaddyVersionSummarySchema>
 export type CaddyVersionList = z.infer<typeof CaddyVersionListSchema>
 export type CaddyStatus = z.infer<typeof CaddyStatusSchema>

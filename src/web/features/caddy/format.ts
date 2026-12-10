@@ -4,16 +4,11 @@ import type {
   CaddyRuleChanges,
   CaddyRuleInput,
 } from "@shared/api-contract"
-
-/**
- * Caddy 页的纯展示逻辑：匹配条件文案、变更描述、状态标签。
- * 放在域内供多个区块共用，避免同一句中文在多处各写一遍。
- */
+import { caddyRulesSignature } from "@shared/caddy-format"
 
 export const matchKindLabel = (kind: CaddyRule["matchKind"]): string =>
   kind === "host" ? "域名" : "路径前缀"
 
-/** 匹配条件：域名规则显示域名，路径规则显示前缀。 */
 export const matchConditionOf = (rule: {
   matchKind: CaddyRule["matchKind"]
   host: string | null
@@ -21,11 +16,11 @@ export const matchConditionOf = (rule: {
 }): string =>
   rule.matchKind === "host" ? (rule.host ?? "") : (rule.pathPrefix ?? "")
 
-/** 把受管规则转成写接口入参；只覆盖显式传入的字段（如启用状态）。 */
 export const toCaddyRuleInput = (
   rule: CaddyRule,
   overrides: Partial<CaddyRuleInput> = {}
 ): CaddyRuleInput => ({
+  id: rule.id,
   name: rule.name,
   note: rule.note,
   matchKind: rule.matchKind,
@@ -43,7 +38,6 @@ export const CADDY_APPLY_STATUS_LABELS: Record<CaddyApplyStatus, string> = {
   unknown: "结果未知",
 }
 
-/** 失败用破坏色，结果未知用描边提醒「不能当成成功」，成功不抢视觉注意力。 */
 export const caddyApplyStatusVariant = (
   status: CaddyApplyStatus
 ): "secondary" | "destructive" | "outline" => {
@@ -52,7 +46,42 @@ export const caddyApplyStatusVariant = (
   return "secondary"
 }
 
-/** 只列出真正变化的字段，便于用户看出这次改动动了什么。 */
+const forwardingChanged = (before: CaddyRule, after: CaddyRule): boolean =>
+  caddyRulesSignature([{ ...before, enabled: true }]) !==
+  caddyRulesSignature([{ ...after, enabled: true }])
+
+/** 对比文件里的规则与当前编辑草稿，生成应用确认清单。 */
+export const buildDraftChanges = (
+  baseline: CaddyRule[],
+  draft: CaddyRule[]
+): CaddyRuleChanges => {
+  const baseById = new Map(baseline.map((rule) => [rule.id, rule]))
+  const draftIds = new Set(draft.map((rule) => rule.id))
+  const added: CaddyRule[] = []
+  const updated: { before: CaddyRule; after: CaddyRule }[] = []
+  const enabled: CaddyRule[] = []
+  const disabled: CaddyRule[] = []
+
+  for (const rule of draft) {
+    const before = baseById.get(rule.id)
+    if (before === undefined) {
+      added.push(rule)
+      continue
+    }
+    if (forwardingChanged(before, rule)) updated.push({ before, after: rule })
+    if (!before.enabled && rule.enabled) enabled.push(rule)
+    if (before.enabled && !rule.enabled) disabled.push(rule)
+  }
+
+  return {
+    added,
+    updated,
+    removed: baseline.filter((rule) => !draftIds.has(rule.id)),
+    enabled,
+    disabled,
+  }
+}
+
 export const describeRuleDiff = (
   before: CaddyRule,
   after: CaddyRule
@@ -79,7 +108,7 @@ export const describeRuleDiff = (
     )
   }
   if (before.note !== after.note) parts.push("备注有改动")
-  return parts.length === 0 ? "顺序变化" : parts.join("；")
+  return parts.length === 0 ? "顺序或注释信息变化" : parts.join("；")
 }
 
 export type CaddyChangeGroup = {
@@ -91,7 +120,6 @@ export type CaddyChangeGroup = {
 const describeRule = (rule: CaddyRule): string =>
   `${rule.name}（${matchConditionOf(rule)} → ${rule.upstream}）`
 
-/** 变化清单：条数为 0 的分类不返回，页面也就不会显示空分类。 */
 export const describeChanges = (
   changes: CaddyRuleChanges
 ): CaddyChangeGroup[] => {
@@ -137,27 +165,28 @@ export const describeChanges = (
   return groups
 }
 
-/** 应用确认对话框要写清条数与后果，因此这里给出汇总文本。 */
 export const changeSummaryOf = (
   changes: CaddyRuleChanges
 ): { total: number; text: string } => {
   const parts: string[] = []
   if (changes.added.length > 0) parts.push(`新增 ${changes.added.length} 条`)
-  if (changes.updated.length > 0)
+  if (changes.updated.length > 0) {
     parts.push(`修改 ${changes.updated.length} 条`)
-  if (changes.removed.length > 0)
-    parts.push(`删除 ${changes.removed.length} 条`)
-  if (changes.enabled.length > 0)
-    parts.push(`启用 ${changes.enabled.length} 条`)
-  if (changes.disabled.length > 0)
-    parts.push(`停用 ${changes.disabled.length} 条`)
-  return {
-    total:
-      changes.added.length +
-      changes.updated.length +
-      changes.removed.length +
-      changes.enabled.length +
-      changes.disabled.length,
-    text: parts.join("、"),
   }
+  if (changes.removed.length > 0) {
+    parts.push(`删除 ${changes.removed.length} 条`)
+  }
+  if (changes.enabled.length > 0) {
+    parts.push(`启用 ${changes.enabled.length} 条`)
+  }
+  if (changes.disabled.length > 0) {
+    parts.push(`停用 ${changes.disabled.length} 条`)
+  }
+  const total =
+    changes.added.length +
+    changes.updated.length +
+    changes.removed.length +
+    changes.enabled.length +
+    changes.disabled.length
+  return { total, text: parts.join("、") }
 }

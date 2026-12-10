@@ -1,10 +1,10 @@
 import { z } from "zod"
 
-/** 规则的两类匹配方式；页面筛选与写入表单共用这份清单。 */
+/** 规则的两类匹配方式；页面筛选与编辑表单共用这份清单。 */
 export const CADDY_MATCH_KINDS = ["host", "path"] as const
 export const CaddyMatchKindSchema = z.enum(CADDY_MATCH_KINDS)
 
-/** 数据库里的受管规则；名称与备注只存这里，不写进配置文件。 */
+/** 从 Caddyfile 受管区域读取或编辑中的单条规则。 */
 export const CaddyRuleSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1).max(60),
@@ -16,11 +16,9 @@ export const CaddyRuleSchema = z.object({
   upstream: z.string().min(1),
   enabled: z.boolean(),
   sortOrder: z.number().int().min(0),
-  createdAt: z.number(),
-  updatedAt: z.number(),
 })
 
-/** 配置文件里识别到、但尚未纳入管理的规则；只读展示，不可编辑。 */
+/** 配置文件受管区域外尚未合并进来的 host/path 规则；只读展示。 */
 export const CaddyExternalRuleSchema = z.object({
   id: z.string().min(1),
   matchKind: CaddyMatchKindSchema,
@@ -31,8 +29,24 @@ export const CaddyExternalRuleSchema = z.object({
   line: z.number().int().min(1),
 })
 
-/** 新增与修改的入参；跨字段一致性在服务端校验。 */
+/** 站点绑定的 TLS 证书信息：来自 Caddyfile 与证书 PEM 文件解析。 */
+export const CaddyCertificateSchema = z.object({
+  listen: z.array(z.string()),
+  certFile: z.string().min(1),
+  keyFile: z.string().nullable(),
+  subject: z.string().nullable(),
+  issuer: z.string().nullable(),
+  subjectAltNames: z.array(z.string()),
+  validFrom: z.string().nullable(),
+  validTo: z.string().nullable(),
+  fingerprint256: z.string().nullable(),
+  serialNumber: z.string().nullable(),
+  error: z.string().nullable(),
+})
+
+/** 规则编辑入参；跨字段一致性在服务端校验。 */
 export const CaddyRuleInputSchema = z.object({
+  id: z.string().min(1).optional(),
   name: z.string().min(1).max(60),
   note: z.string().max(200).default(""),
   matchKind: CaddyMatchKindSchema,
@@ -43,7 +57,7 @@ export const CaddyRuleInputSchema = z.object({
   enabled: z.boolean(),
 })
 
-/** 相对上次成功应用的变化；从未应用时所有规则都算 added。 */
+/** 相对文件中现存规则的变化；用于应用确认弹窗汇总。 */
 export const CaddyRuleChangesSchema = z.object({
   added: z.array(CaddyRuleSchema),
   updated: z.array(
@@ -70,33 +84,36 @@ export const CaddyStatusSchema = z.object({
 
 export const CaddyRulesResponseSchema = z.object({
   status: CaddyStatusSchema,
-  /** 数据库里的受管规则。 */
+  /** 直接从 Caddyfile 受管区域读取的规则。 */
   rules: z.array(CaddyRuleSchema),
-  /** 文件里尚未接管的规则。 */
+  /** 受管区域外尚未合并的 host/path 规则。 */
   externalRules: z.array(CaddyExternalRuleSchema),
+  /** Caddyfile 中各监听站点绑定的 TLS 证书详情。 */
+  certificates: z.array(CaddyCertificateSchema),
   unsupportedLines: z.number().int().min(0),
-  /** 无法识别行的原文样本，最多 20 条，用于页面提示；不返回整份配置。 */
+  /** 解析失败样本，最多 20 条，用于页面提示；不返回整份配置。 */
   unsupportedSamples: z.array(z.string()).max(20),
-  /** 上次成功应用的规则指纹与时间；null 表示从未应用。 */
-  appliedSignature: z.string().nullable(),
+  /** 读取时 Caddyfile 原文的 SHA-256 指纹，用于乐观并发冲突检测。 */
+  fileFingerprint: z.string().min(1),
+  /** 最近一次应用时间戳（秒）；null 表示尚无记录。 */
   appliedAt: z.number().nullable(),
-  currentSignature: z.string(),
-  hasUnappliedChanges: z.boolean(),
-  /** 受管区域内容与数据库规则不一致（文件被手工改过）。 */
-  managedRegionDrifted: z.boolean(),
-  changes: CaddyRuleChangesSchema,
-  /** 将要写入受管区域的正文（不含标记行），供应用前透明展示。 */
+  /** 当前受管区域正文（不含标记行）。 */
   previewText: z.string(),
   /** 是否允许应用；false 时 blockedReason 说明原因。 */
   writable: z.boolean(),
   blockedReason: z.string().nullable(),
 })
 
-export const CaddyRuleIdPathParamsSchema = z.object({ id: z.string().min(1) })
+export const CaddyValidateInputSchema = z.object({
+  rules: z.array(CaddyRuleInputSchema),
+  expectedFingerprint: z.string().min(1).optional(),
+})
 
-export const CaddyRuleImportResultSchema = z.object({
-  imported: z.number().int().min(0),
-  skipped: z.number().int().min(0),
+export const CaddyValidateResultSchema = z.object({
+  valid: z.boolean(),
+  message: z.string(),
+  errors: z.array(z.string()),
+  previewText: z.string(),
 })
 
 /** 一次应用在数据库里的终态；unknown 表示无法核实，不得当成成功也不能重做。 */
@@ -126,11 +143,17 @@ export const CaddyVersionListSchema = z.object({
   versions: z.array(CaddyVersionSummarySchema),
 })
 
-/** 应用请求带客户端读到的规则指纹，服务端据此做乐观并发检查。 */
+/** 应用请求提交页面草稿规则与读取时的文件指纹。 */
 export const CaddyApplyInputSchema = z.object({
-  expectedSignature: z.string().min(1),
+  rules: z.array(CaddyRuleInputSchema),
+  expectedFingerprint: z.string().min(1),
 })
 
 export const CaddyVersionIdPathParamsSchema = z.object({
   id: z.string().min(1),
+})
+
+export const CADDY_SERVICE_ACTIONS = ["start", "stop", "restart"] as const
+export const CaddyServiceActionSchema = z.object({
+  action: z.enum(CADDY_SERVICE_ACTIONS),
 })

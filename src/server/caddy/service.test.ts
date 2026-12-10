@@ -1,20 +1,24 @@
 import { existsSync } from "node:fs"
-import { mkdtemp, rm, writeFile } from "node:fs/promises"
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
+import { applyCaddyRules } from "@server/caddy/apply"
 import {
   adaptCaddyConfig,
   assertCaddyApplyReady,
   type CaddyProbes,
   type CaddyTargets,
-  importCaddyRulesFromFile,
   readCaddyRules,
+  validateCaddyDraft,
 } from "@server/caddy/service"
 import { CaddyStore } from "@server/caddy/store"
 import {
   CADDY_MANAGED_END,
   CADDY_MANAGED_START,
   extractRulesFromCaddyConfigJson,
+  extractTlsBindingsFromCaddyConfigJson,
+  generateManagedRules,
+  parseManagedRegionRules,
 } from "@shared/caddy-format"
 import { afterEach, describe, expect, it } from "vitest"
 
@@ -24,6 +28,7 @@ const stores: CaddyStore[] = []
 const createWorkspace = async (
   caddyfileText: string
 ): Promise<{
+  dir: string
   targets: CaddyTargets
   store: CaddyStore
 }> => {
@@ -34,6 +39,7 @@ const createWorkspace = async (
   const store = new CaddyStore(path.join(dir, "test.db"))
   stores.push(store)
   return {
+    dir,
     targets: {
       configFile,
       binaryPath: "/usr/local/bin/caddy",
@@ -45,12 +51,15 @@ const createWorkspace = async (
 }
 
 const baseProbes = (
-  adaptConfig: NonNullable<CaddyProbes["adaptConfig"]>
+  adaptConfig: NonNullable<CaddyProbes["adaptConfig"]>,
+  overrides: Partial<CaddyProbes> = {}
 ): CaddyProbes => ({
   isProcessRunning: async () => true,
   readVersion: async () => "v2.9.1",
   isAdminReachable: async () => true,
   adaptConfig,
+  validateConfig: async () => ({ ok: true, timedOut: false, firstLine: "" }),
+  ...overrides,
 })
 
 afterEach(async () => {
@@ -63,13 +72,15 @@ afterEach(async () => {
   }
 })
 
-describe("extractRulesFromCaddyConfigJson", () => {
-  it("提取 host 与 path 反代规则并忽略整站兜底代理与非反代指令", () => {
+describe("extractRulesFromCaddyConfigJson & TLS bindings", () => {
+  it("提取 host 与 path 反代规则并忽略整站兜底代理，同时提取绑定证书", () => {
     const sourceText = [
       ":51511 {",
+      "\ttls /ca/server.crt /ca/server.key",
       "\treverse_proxy 127.0.0.1:51510",
       "}",
       ":8443 {",
+      "\ttls /ca/server.crt /ca/server.key",
       "\tencode gzip",
       '\trespond /health "ok"',
       "\thandle_path /fgd/* {",
@@ -91,6 +102,9 @@ describe("extractRulesFromCaddyConfigJson", () => {
           servers: {
             srv0: {
               listen: [":51511"],
+              tls_connection_policies: [
+                { certificate_selection: { any_tag: ["cert0"] } },
+              ],
               routes: [
                 {
                   handle: [
@@ -104,6 +118,9 @@ describe("extractRulesFromCaddyConfigJson", () => {
             },
             srv1: {
               listen: [":8443"],
+              tls_connection_policies: [
+                { certificate_selection: { any_tag: ["cert0"] } },
+              ],
               routes: [
                 {
                   handle: [
@@ -187,6 +204,17 @@ describe("extractRulesFromCaddyConfigJson", () => {
           },
         },
       },
+      tls: {
+        certificates: {
+          load_files: [
+            {
+              certificate: "/ca/server.crt",
+              key: "/ca/server.key",
+              tags: ["cert0"],
+            },
+          ],
+        },
+      },
     }
 
     const rules = extractRulesFromCaddyConfigJson(
@@ -194,46 +222,90 @@ describe("extractRulesFromCaddyConfigJson", () => {
       sourceText,
       "external"
     )
-    expect(rules).toEqual([
+    expect(rules).toHaveLength(3)
+    expect(rules[0]).toMatchObject({
+      matchKind: "path",
+      pathPrefix: "/fgd/*",
+      stripPrefix: true,
+      upstream: "127.0.0.1:52180",
+    })
+    expect(rules[1]).toMatchObject({
+      matchKind: "path",
+      pathPrefix: "/api/*",
+      stripPrefix: false,
+      upstream: "https://127.0.0.1:8444",
+    })
+    expect(rules[2]).toMatchObject({
+      matchKind: "host",
+      host: "mac.returncat.com",
+      upstream: "127.0.0.1:51510",
+    })
+
+    const tlsBindings = extractTlsBindingsFromCaddyConfigJson(adaptedJson)
+    expect(tlsBindings).toEqual([
       {
-        id: "external:path:/fgd/*#1",
+        listen: [":51511", ":8443"],
+        certFile: "/ca/server.crt",
+        keyFile: "/ca/server.key",
+      },
+    ])
+  })
+
+  it("受管区域支持注释停用规则与元信息注释往返解析", () => {
+    const body = generateManagedRules([
+      {
+        id: "r1",
+        name: "前端门户",
+        note: "局域网调试用",
         matchKind: "path",
         host: null,
         pathPrefix: "/fgd/*",
         stripPrefix: true,
         upstream: "127.0.0.1:52180",
-        origin: "external",
-        line: 7,
+        enabled: true,
+        sortOrder: 0,
       },
       {
-        id: "external:path:/api/*#1",
-        matchKind: "path",
-        host: null,
-        pathPrefix: "/api/*",
-        stripPrefix: false,
-        upstream: "https://127.0.0.1:8444",
-        origin: "external",
-        line: 10,
-      },
-      {
-        id: "external:host:mac.returncat.com#1",
+        id: "r2",
+        name: "停用站点",
+        note: "",
         matchKind: "host",
-        host: "mac.returncat.com",
+        host: "paused.returncat.com",
         pathPrefix: null,
         stripPrefix: false,
-        upstream: "127.0.0.1:51510",
-        origin: "external",
-        line: 13,
+        upstream: "127.0.0.1:4000",
+        enabled: false,
+        sortOrder: 1,
       },
     ])
+    expect(body).toContain("# [disabled] @")
+    expect(body).toContain("# hostdeck:meta")
+
+    const parsed = parseManagedRegionRules(body)
+    expect(parsed.unsupportedLines).toBe(0)
+    expect(parsed.rules).toHaveLength(2)
+    expect(parsed.rules[0]).toMatchObject({
+      name: "前端门户",
+      note: "局域网调试用",
+      pathPrefix: "/fgd/*",
+      stripPrefix: true,
+      upstream: "127.0.0.1:52180",
+      enabled: true,
+    })
+    expect(parsed.rules[1]).toMatchObject({
+      name: "停用站点",
+      host: "paused.returncat.com",
+      upstream: "127.0.0.1:4000",
+      enabled: false,
+    })
   })
 })
 
-describe("Caddy service with caddy adapt", () => {
-  it("外部包含独立端口反代与 encode 指令时不阻塞应用，导入受管规则后即可应用", async () => {
+describe("Caddy direct Caddyfile editor service", () => {
+  it("直接从 Caddyfile 读取规则与绑定证书，支持预检查与直接应用写回", async () => {
     const caddyfile = [
       ":8443 {",
-      "\ttls /a.crt /a.key",
+      "\ttls /nonexistent/server.crt /nonexistent/server.key",
       `\t${CADDY_MANAGED_START}`,
       "\thandle_path /fgd/* {",
       "\t\treverse_proxy 127.0.0.1:52180",
@@ -241,21 +313,30 @@ describe("Caddy service with caddy adapt", () => {
       `\t${CADDY_MANAGED_END}`,
       "}",
       ":51511 {",
-      "\ttls /a.crt /a.key",
+      "\ttls /nonexistent/server.crt /nonexistent/server.key",
       "\treverse_proxy 127.0.0.1:51510",
       "}",
     ].join("\n")
 
-    const { targets, store } = await createWorkspace(caddyfile)
+    const { dir, targets, store } = await createWorkspace(caddyfile)
     const probes = baseProbes(async () => ({
       ok: true,
       config: {
         apps: {
           http: {
             servers: {
-              srv0: { listen: [":8443"], routes: [] },
+              srv0: {
+                listen: [":8443"],
+                tls_connection_policies: [
+                  { certificate_selection: { any_tag: ["cert0"] } },
+                ],
+                routes: [],
+              },
               srv1: {
                 listen: [":51511"],
+                tls_connection_policies: [
+                  { certificate_selection: { any_tag: ["cert0"] } },
+                ],
                 routes: [
                   {
                     handle: [
@@ -270,25 +351,120 @@ describe("Caddy service with caddy adapt", () => {
             },
           },
         },
+        tls: {
+          certificates: {
+            load_files: [
+              {
+                certificate: "/nonexistent/server.crt",
+                key: "/nonexistent/server.key",
+                tags: ["cert0"],
+              },
+            ],
+          },
+        },
       },
     }))
 
-    const beforeImport = await readCaddyRules(targets, probes, store)
-    expect(beforeImport.unsupportedLines).toBe(0)
-    expect(beforeImport.externalRules).toEqual([])
-    expect(beforeImport.writable).toBe(false)
-    expect(beforeImport.blockedReason).toContain("先导入现有规则")
+    const initial = await readCaddyRules(targets, probes, store)
+    expect(initial.writable).toBe(true)
+    expect(initial.blockedReason).toBeNull()
+    expect(initial.rules).toHaveLength(1)
+    expect(initial.rules[0]).toMatchObject({
+      pathPrefix: "/fgd/*",
+      upstream: "127.0.0.1:52180",
+      enabled: true,
+    })
+    expect(initial.certificates).toHaveLength(1)
+    expect(initial.certificates[0]?.listen).toEqual([":8443", ":51511"])
+    expect(initial.certificates[0]?.error).toBeTruthy()
 
-    const imported = await importCaddyRulesFromFile(targets, store, probes)
-    expect(imported).toEqual({ imported: 1, skipped: 0 })
+    const validCheck = await validateCaddyDraft(
+      {
+        rules: [
+          {
+            name: "停用规则",
+            note: "",
+            matchKind: "path",
+            host: null,
+            pathPrefix: "/fgd/*",
+            stripPrefix: true,
+            upstream: "127.0.0.1:52180",
+            enabled: false,
+          },
+        ],
+        expectedFingerprint: initial.fileFingerprint,
+      },
+      targets,
+      probes
+    )
+    expect(validCheck.valid).toBe(true)
+    expect(validCheck.previewText).toContain("# [disabled]")
 
-    const afterImport = await readCaddyRules(targets, probes, store)
-    expect(afterImport.writable).toBe(true)
-    expect(afterImport.blockedReason).toBeNull()
+    const overlapCheck = await validateCaddyDraft(
+      {
+        rules: [
+          {
+            name: "A",
+            note: "",
+            matchKind: "path",
+            host: null,
+            pathPrefix: "/api/*",
+            stripPrefix: true,
+            upstream: "127.0.0.1:3000",
+            enabled: true,
+          },
+          {
+            name: "B",
+            note: "",
+            matchKind: "path",
+            host: null,
+            pathPrefix: "/api/v2/*",
+            stripPrefix: true,
+            upstream: "127.0.0.1:3001",
+            enabled: true,
+          },
+        ],
+      },
+      targets,
+      probes
+    )
+    expect(overlapCheck.valid).toBe(false)
+    expect(overlapCheck.errors[0]).toContain("重叠")
 
-    const ready = await assertCaddyApplyReady(targets, probes, store)
-    expect(ready.candidate).toContain(":51511")
-    expect(ready.candidate).toContain("reverse_proxy 127.0.0.1:51510")
+    // 当 Caddy 未运行时，应用会校验并写入 Caddyfile 但跳过 reload。
+    const stoppedProbes = baseProbes(
+      probes.adaptConfig ?? (async () => ({ ok: true, config: {} })),
+      { isAdminReachable: async () => false }
+    )
+    const outcome = await applyCaddyRules({
+      rules: [
+        {
+          name: "停用规则",
+          note: "保持注释",
+          matchKind: "path",
+          host: null,
+          pathPrefix: "/fgd/*",
+          stripPrefix: true,
+          upstream: "127.0.0.1:52180",
+          enabled: false,
+        },
+      ],
+      expectedFingerprint: initial.fileFingerprint,
+      targets,
+      probes: stoppedProbes,
+      commands: {
+        validate: async () => ({ ok: true, timedOut: false, firstLine: "" }),
+        reload: async () => ({ ok: true, timedOut: false, firstLine: "" }),
+      },
+      store,
+      backupDir: path.join(dir, "backups"),
+    })
+    expect(outcome.status).toBe("success")
+    expect(outcome.result.verified).toBe(false)
+
+    const written = await readFile(targets.configFile, "utf8")
+    expect(written).toContain("# [disabled] handle_path /fgd/* {")
+    expect(written).toContain(":51511")
   })
 
   it("caddy adapt 解析外部规则失败时记录错误样本并阻止应用", async () => {
@@ -313,14 +489,18 @@ describe("Caddy service with caddy adapt", () => {
       "第 4 行：unrecognized directive: bad_directive",
     ])
     expect(res.writable).toBe(false)
-    expect(res.blockedReason).toContain("caddy adapt")
 
     await expect(
-      assertCaddyApplyReady(targets, probes, store)
+      assertCaddyApplyReady({
+        rules: [],
+        expectedFingerprint: res.fileFingerprint,
+        targets,
+        probes,
+      })
     ).rejects.toMatchObject({ status: 409 })
   })
 
-  it("真实调用本机 caddy adapt（含未格式化警告与错误语法）", async () => {
+  it("真实调用本机 caddy adapt 与 X509 证书解析", async () => {
     const localCaddy = path.join(os.homedir(), "bin", "caddy")
     if (!existsSync(localCaddy)) return
 

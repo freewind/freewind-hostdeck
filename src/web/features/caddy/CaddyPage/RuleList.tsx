@@ -19,7 +19,6 @@ import {
 } from "@web/components/ui/collapsible"
 import {
   Empty,
-  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
@@ -49,11 +48,9 @@ import { matchConditionOf, matchKindLabel } from "../format"
 type RuleListProps = {
   rules: CaddyRule[]
   busy: boolean
-  /** 非空表示写操作目前不可用，文案说明原因（离线或读取失败）。 */
+  /** 非空表示写操作目前不可用（离线或读取失败）。 */
   disabledReason: string | null
-  /** 允许在空状态直接导入文件里已有的规则（例如受管区域已有规则但尚未入库）。 */
-  canImport?: boolean
-  onImport?: () => Promise<boolean>
+  hasUnappliedChanges: boolean
   /** 搜索词由页面持有：切到别的分区卸载列表时筛选不会丢。 */
   search: string
   onSearchChange: (value: string) => void
@@ -140,13 +137,9 @@ const StripeNote = (props: { rule: CaddyRule }) =>
 export const RuleList = (props: RuleListProps) => {
   const isDesktop = useIsDesktop()
   const [pendingDelete, setPendingDelete] = useState<CaddyRule | null>(null)
-  const [pendingDisable, setPendingDisable] = useState<CaddyRule | null>(null)
   const deleting = useDialogSubmit(() => setPendingDelete(null), props.busy)
-  const disabling = useDialogSubmit(() => setPendingDisable(null), props.busy)
 
-  // 宽屏以外的浮层也要接入统一的返回管理：系统返回先关确认框，再回退页面。
   useHistoryOverlay(pendingDelete !== null, () => setPendingDelete(null))
-  useHistoryOverlay(pendingDisable !== null, () => setPendingDisable(null))
 
   const keyword = props.search.trim().toLowerCase()
   const visible =
@@ -167,27 +160,19 @@ export const RuleList = (props: RuleListProps) => {
     void deleting.submit(() => props.onDelete(rule))
   }
 
-  const confirmDisable = (): void => {
-    const rule = pendingDisable
-    if (rule === null) return
-    void disabling.submit(() => props.onSetEnabled(rule, false))
-  }
-
   const toggle = (rule: CaddyRule): void => {
-    if (rule.enabled) {
-      setPendingDisable(rule)
-      return
-    }
-    void props.onSetEnabled(rule, true)
+    void props.onSetEnabled(rule, !rule.enabled)
   }
 
   return (
     <section className="flex min-w-0 flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-sm font-medium">受管规则</h2>
+        <h2 className="text-sm font-medium">转发规则</h2>
         <p className="text-xs text-muted-foreground">
-          共 {props.rules.length} 条；改动只存数据库，点「应用变更」后才写进
-          Caddyfile
+          共 {props.rules.length} 条；
+          {props.hasUnappliedChanges
+            ? "当前有未应用的修改，点击「应用」后写入 Caddyfile"
+            : "已与 Caddyfile 受管区域同步"}
         </p>
       </div>
 
@@ -214,25 +199,11 @@ export const RuleList = (props: RuleListProps) => {
             <EmptyMedia variant="icon">
               <Pencil />
             </EmptyMedia>
-            <EmptyTitle>还没有受管规则</EmptyTitle>
+            <EmptyTitle>当前没有转发规则</EmptyTitle>
             <EmptyDescription>
-              新增一条规则，或把 Caddyfile 里已有的规则导入进来。
+              点击上方「新增规则」添加一条转发，然后点击「应用」写入 Caddyfile。
             </EmptyDescription>
           </EmptyHeader>
-          {props.canImport && props.onImport ? (
-            <EmptyContent>
-              <ActionButton
-                variant="outline"
-                className="px-3"
-                busy={props.busy}
-                busyLabel="导入中"
-                disabled={props.disabledReason !== null}
-                onClick={() => void props.onImport?.()}
-              >
-                导入现有规则
-              </ActionButton>
-            </EmptyContent>
-          ) : null}
         </Empty>
       ) : visible.length === 0 ? (
         <p className="text-sm text-muted-foreground">
@@ -377,8 +348,8 @@ export const RuleList = (props: RuleListProps) => {
             </AlertDialogTitle>
             <AlertDialogDescription>
               {pendingDelete ? `${ruleSummary(pendingDelete)}。` : ""}
-              规则会从数据库删除；下次应用变更后，Caddyfile
-              里对应的转发也会消失，域名或路径将不再指向原来的上游。
+              规则会从当前编辑列表中删除；点击「应用」后将从 Caddyfile
+              中移除，域名或路径将不再指向原来的上游。
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -394,38 +365,6 @@ export const RuleList = (props: RuleListProps) => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-
-      <AlertDialog
-        open={pendingDisable !== null}
-        onOpenChange={(open) => {
-          if (!open) setPendingDisable(null)
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              停用规则「{pendingDisable?.name ?? ""}」？
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {pendingDisable ? `${ruleSummary(pendingDisable)}。` : ""}
-              停用后这条规则不再写进配置文件；应用变更时对应的转发会从 Caddy
-              里移除，规则本身仍留在数据库中，可以随时重新启用。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={disabling.busy}>
-              取消
-            </AlertDialogCancel>
-            <ActionButton
-              busy={disabling.busy}
-              busyLabel="停用中"
-              onClick={confirmDisable}
-            >
-              停用规则「{pendingDisable?.name ?? ""}」
-            </ActionButton>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </section>
   )
 }
@@ -434,19 +373,12 @@ type ExternalRulesSectionProps = {
   externalRules: CaddyExternalRule[]
   unsupportedLines: number
   unsupportedSamples: string[]
-  busy: boolean
-  disabledReason: string | null
-  onImport: () => Promise<boolean>
 }
 
 /**
- * 尚未接管的规则与无法识别的行：只读展示。
- *
- * 这些内容不会写进受管区域，应用变更会被后端拒绝；先导入或先手工整理，
- * 页面必须把这件事说清楚，而不是给一个点不动的按钮。
+ * 受管区域外的冲突规则与 Caddyfile 语法错误：只读提示。
  */
 export const ExternalRulesSection = (props: ExternalRulesSectionProps) => {
-  // 默认收起：外部规则是例外情况，不该占着分区首屏。
   const [open, setOpen] = useState(false)
 
   if (props.externalRules.length === 0 && props.unsupportedLines === 0) {
@@ -456,7 +388,7 @@ export const ExternalRulesSection = (props: ExternalRulesSectionProps) => {
   const summary = [
     props.unsupportedLines > 0 ? `${props.unsupportedLines} 条解析错误` : null,
     props.externalRules.length > 0
-      ? `${props.externalRules.length} 条尚未接管`
+      ? `${props.externalRules.length} 条受管区域外规则`
       : null,
   ]
     .filter(Boolean)
@@ -466,12 +398,12 @@ export const ExternalRulesSection = (props: ExternalRulesSectionProps) => {
     <Collapsible open={open} onOpenChange={setOpen}>
       <section className="flex min-w-0 flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-sm font-medium">外部规则</h2>
+          <h2 className="text-sm font-medium">外部配置提示</h2>
           <p className="text-xs text-muted-foreground">{summary}</p>
           <CollapsibleTrigger
             render={
               <Button variant="outline" className="ml-auto shrink-0 px-3">
-                {open ? "收起外部规则" : "展开外部规则"}
+                {open ? "收起详情" : "展开详情"}
               </Button>
             }
           />
@@ -482,7 +414,7 @@ export const ExternalRulesSection = (props: ExternalRulesSectionProps) => {
               <AlertTitle>配置文件未能通过 Caddy 解析</AlertTitle>
               <AlertDescription>
                 <p>
-                  请先修正下方语法或环境问题后再应用变更，避免配置处于异常状态。
+                  请先修正下方语法或环境问题后再应用，避免配置处于异常状态。
                 </p>
                 <div className="mt-2 max-w-full overflow-x-auto rounded-md border bg-muted/40">
                   <ul className="w-max min-w-full p-2 font-mono text-xs">
@@ -499,23 +431,12 @@ export const ExternalRulesSection = (props: ExternalRulesSectionProps) => {
 
           {props.externalRules.length > 0 ? (
             <div className="flex flex-col gap-2 rounded-lg border p-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-sm font-medium">
-                  Caddyfile 里尚未接管的规则（{props.externalRules.length} 条）
-                </h3>
-                <ActionButton
-                  variant="outline"
-                  className="ml-auto px-3"
-                  busy={props.busy}
-                  busyLabel="导入中"
-                  disabled={props.disabledReason !== null}
-                  onClick={() => void props.onImport()}
-                >
-                  导入现有规则
-                </ActionButton>
-              </div>
+              <h3 className="text-sm font-medium">
+                受管区域外的 host / path 规则（{props.externalRules.length} 条）
+              </h3>
               <p className="text-xs text-muted-foreground">
-                导入只把它们记进数据库，不修改文件；导入后仍要应用变更才会接管受管区域。
+                这些规则写在受管标记外部，为避免规则重复冲突，请先手工清理或移入{" "}
+                <code className="font-mono"># hostdeck:rules:start</code> 区域。
               </p>
               <ul className="flex flex-col gap-1">
                 {props.externalRules.map((rule) => (

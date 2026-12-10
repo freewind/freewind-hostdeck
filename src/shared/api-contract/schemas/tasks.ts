@@ -65,6 +65,7 @@ export const TASK_KINDS = {
   trafficSnapshotMerge: "traffic_snapshot_merge",
   trafficSnapshotDelete: "traffic_snapshot_delete",
   caddyConfigApply: "caddy_config_apply",
+  caddyServiceAction: "caddy_service_action",
   // 数据库备份：读整库、耗时远超响应阈值，靠任务中心查询进度
   databaseBackupCreate: "database_backup_create",
 } as const
@@ -219,6 +220,13 @@ export const CaddyConfigApplyTaskSchema = z.object({
   result: CaddyApplyResultSchema.nullable(),
 })
 
+/** Caddy 服务控制：启动、停止或重启 Caddy 进程。 */
+export const CaddyServiceActionTaskSchema = z.object({
+  ...taskBase,
+  kind: z.literal(TASK_KINDS.caddyServiceAction),
+  result: ActionResponseSchema.nullable(),
+})
+
 /** 数据库备份：结果带新备份的元信息，页面据此直接展示，不用再去猜文件名。 */
 export const DatabaseBackupCreateTaskSchema = z.object({
   ...taskBase,
@@ -248,6 +256,7 @@ export const TaskRecordSchema = z.discriminatedUnion("kind", [
   TrafficSnapshotMergeTaskSchema,
   TrafficSnapshotDeleteTaskSchema,
   CaddyConfigApplyTaskSchema,
+  CaddyServiceActionTaskSchema,
   DatabaseBackupCreateTaskSchema,
 ])
 

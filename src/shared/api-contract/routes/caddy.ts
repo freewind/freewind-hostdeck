@@ -5,21 +5,20 @@ import {
   errorResponses,
   jsonBody,
   jsonContent,
-  noContent,
 } from "../openapi"
 import {
   CaddyApplyInputSchema,
   CaddyApplyResultSchema,
-  CaddyRuleIdPathParamsSchema,
-  CaddyRuleImportResultSchema,
-  CaddyRuleInputSchema,
-  CaddyRuleSchema,
   CaddyRulesResponseSchema,
+  CaddyServiceActionSchema,
   CaddyStatusSchema,
+  CaddyValidateInputSchema,
+  CaddyValidateResultSchema,
   CaddyVersionIdPathParamsSchema,
   CaddyVersionListSchema,
 } from "../schemas/caddy"
 import {
+  ActionResponseSchema,
   TaskAcceptedSchema,
   TaskRequestIdHeadersSchema,
 } from "../schemas/common"
@@ -39,47 +38,16 @@ export const caddyRoutes = {
     method: "get",
     path: toOpenApiPath(ApiPath.caddyRules),
     responses: {
-      200: jsonContent(CaddyRulesResponseSchema, "Caddy 规则列表"),
+      200: jsonContent(CaddyRulesResponseSchema, "Caddy 配置与证书信息"),
       ...commonErrorResponses,
     },
   }),
-  createCaddyRule: createRoute({
+  validateCaddyConfig: createRoute({
     method: "post",
-    path: toOpenApiPath(ApiPath.caddyRules),
-    request: { body: jsonBody(CaddyRuleInputSchema) },
+    path: toOpenApiPath(ApiPath.caddyValidate),
+    request: { body: jsonBody(CaddyValidateInputSchema) },
     responses: {
-      201: jsonContent(CaddyRuleSchema, "已创建规则"),
-      ...commonErrorResponses,
-      ...conflictError,
-    },
-  }),
-  updateCaddyRule: createRoute({
-    method: "patch",
-    path: toOpenApiPath(ApiPath.caddyRule),
-    request: {
-      params: CaddyRuleIdPathParamsSchema,
-      body: jsonBody(CaddyRuleInputSchema),
-    },
-    responses: {
-      200: jsonContent(CaddyRuleSchema, "已更新规则"),
-      ...commonErrorResponses,
-      ...conflictError,
-    },
-  }),
-  deleteCaddyRule: createRoute({
-    method: "delete",
-    path: toOpenApiPath(ApiPath.caddyRule),
-    request: { params: CaddyRuleIdPathParamsSchema },
-    responses: {
-      204: noContent("已删除规则"),
-      ...commonErrorResponses,
-    },
-  }),
-  importCaddyRules: createRoute({
-    method: "post",
-    path: toOpenApiPath(ApiPath.caddyRulesImport),
-    responses: {
-      200: jsonContent(CaddyRuleImportResultSchema, "导入规则结果"),
+      200: jsonContent(CaddyValidateResultSchema, "Caddy 预检结果"),
       ...commonErrorResponses,
       ...conflictError,
     },
@@ -93,6 +61,20 @@ export const caddyRoutes = {
     },
     responses: {
       200: jsonContent(CaddyApplyResultSchema, "已应用配置"),
+      202: jsonContent(TaskAcceptedSchema, "已受理后台任务"),
+      ...commonErrorResponses,
+      ...conflictError,
+    },
+  }),
+  controlCaddyService: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.caddyService),
+    request: {
+      headers: TaskRequestIdHeadersSchema,
+      body: jsonBody(CaddyServiceActionSchema),
+    },
+    responses: {
+      200: jsonContent(ActionResponseSchema, "Caddy 服务操作完成"),
       202: jsonContent(TaskAcceptedSchema, "已受理后台任务"),
       ...commonErrorResponses,
       ...conflictError,

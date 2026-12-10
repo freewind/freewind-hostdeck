@@ -1,6 +1,5 @@
 import type { CaddyStatus } from "@shared/api-contract"
 import { formatTimestamp } from "@shared/format"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
 import {
   Card,
@@ -13,8 +12,6 @@ import type { ReactNode } from "react"
 type StatusPanelProps = {
   status: CaddyStatus
   hasUnappliedChanges: boolean
-  /** 受管区域被手工改动过：持续可见的提示，不用 toast。 */
-  drifted: boolean
 }
 
 const Fact = (props: { label: string; children: ReactNode }) => (
@@ -24,12 +21,6 @@ const Fact = (props: { label: string; children: ReactNode }) => (
   </div>
 )
 
-/**
- * 现状区。
- *
- * 进程、管理接口、配置文件与运行配置是四件独立的事，因此并列展示，
- * 不合并成一个「正常」总状态——合并会掩盖「文件已生效但接口不可达」这类组合。
- */
 export const StatusPanel = (props: StatusPanelProps) => (
   <Card className="gap-3 py-4">
     <CardHeader className="px-4">
@@ -41,7 +32,7 @@ export const StatusPanel = (props: StatusPanelProps) => (
           <Badge
             variant={props.status.processRunning ? "secondary" : "outline"}
           >
-            {props.status.processRunning ? "运行中" : "未运行"}
+            {props.status.processRunning ? "运行中" : "已停止"}
           </Badge>
         </Fact>
         <Fact label="Caddy 版本">
@@ -55,7 +46,7 @@ export const StatusPanel = (props: StatusPanelProps) => (
           </Badge>
           {props.status.adminReachable ? null : (
             <span className="ml-2 text-xs text-muted-foreground">
-              配置里 admin off 时无法平滑加载，应用变更会被拒绝
+              服务未运行或关闭了 admin 时，应用仅校验并写入 Caddyfile
             </span>
           )}
         </Fact>
@@ -68,7 +59,7 @@ export const StatusPanel = (props: StatusPanelProps) => (
             {props.status.managedRegionPresent ? "已建立" : "尚未建立"}
           </Badge>
         </Fact>
-        <Fact label="未应用的变更">
+        <Fact label="未应用的编辑">
           <Badge variant={props.hasUnappliedChanges ? "outline" : "secondary"}>
             {props.hasUnappliedChanges ? "有" : "无"}
           </Badge>
@@ -77,19 +68,8 @@ export const StatusPanel = (props: StatusPanelProps) => (
       </dl>
 
       <div className="mt-3 break-all text-xs text-muted-foreground">
-        配置文件 {props.status.configFile}；备份目录由服务端管理；launchd 标签{" "}
-        {props.status.launchdLabel}
+        配置文件 {props.status.configFile}；服务标签 {props.status.launchdLabel}
       </div>
-
-      {props.drifted ? (
-        <Alert className="mt-3">
-          <AlertTitle>受管区域被手工改动过</AlertTitle>
-          <AlertDescription>
-            文件里受管区域的内容与数据库里的规则不一致。应用变更会用它覆盖这一区域，
-            手工改动会丢失；如果手工改动是你想要的，请先按文件内容更新规则。
-          </AlertDescription>
-        </Alert>
-      ) : null}
     </CardContent>
   </Card>
 )
