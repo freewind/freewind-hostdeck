@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowRight, ArrowUp, Folder } from "lucide-react"
-import { fileTypeIcon } from "../file-icon"
+import { FileIcon } from "@/components/freewind/file-icon"
 
 /** 行内类型图标：目录与文件共用同一份扩展名映射。 */
 const EntryTypeIcon = ({
@@ -11,8 +11,8 @@ const EntryTypeIcon = ({
   name: string
   className?: string
 }) => {
-  const Icon = fileTypeIcon(kind, name)
-  return <Icon className={className} />
+  if (kind === "dir") return <Folder className={className} />
+  return <FileIcon fileName={name} fileTypeIcons size={16} />
 }
 
 import type { FileEntry } from "@shared/api-contract"

@@ -1,8 +1,10 @@
 import { formatBytes, formatTimestamp } from "@shared/format"
-import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import { relativeToRoot } from "@web/features/files/domain"
 import type { FilesModel } from "@web/features/files/useFiles"
+import { FilePath } from "@/components/freewind/file-path"
+import { Alert, AlertDescription } from "@/registry-reui/bases/base/reui/alert"
+import { Badge } from "@/registry-reui/bases/base/reui/badge"
 
 const SCOPE_LABELS = {
   current: "仅当前目录",
@@ -62,12 +64,14 @@ export const SearchResults = ({ model }: { model: FilesModel }) => {
       </div>
 
       {model.searchError ? (
-        <p role="alert" className="text-xs text-destructive">
-          搜索失败：
-          {model.searchError instanceof Error
-            ? model.searchError.message
-            : String(model.searchError)}
-        </p>
+        <Alert variant="destructive">
+          <AlertDescription>
+            搜索失败：
+            {model.searchError instanceof Error
+              ? model.searchError.message
+              : String(model.searchError)}
+          </AlertDescription>
+        </Alert>
       ) : null}
 
       {result && result.matches.length === 0 && !model.searchLoading ? (
@@ -102,9 +106,9 @@ export const SearchResults = ({ model }: { model: FilesModel }) => {
               >
                 {match.name}
               </Button>
-              <span className="min-w-0 truncate text-muted-foreground">
+              <FilePath path={match.path}>
                 {relativeToRoot(result.root, match.path)}
-              </span>
+              </FilePath>
               {match.size > 0 && !isStale(staleDirs, match.path) ? (
                 <span className="ml-auto shrink-0 text-muted-foreground tabular-nums">
                   {formatBytes(match.size)}

@@ -10,7 +10,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@web/components/ui/alert-dialog"
-import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
   DropdownMenu,
@@ -44,13 +43,15 @@ import {
   ArrowDown,
   ArrowRight,
   Copy,
-  File,
   Folder,
   FolderOpen,
   MoreHorizontal,
   Trash2,
 } from "lucide-react"
 import { type ReactNode, useMemo, useState } from "react"
+import { FileIcon } from "@/components/freewind/file-icon"
+import { FilePath } from "@/components/freewind/file-path"
+import { Badge } from "@/registry-reui/bases/base/reui/badge"
 
 const INDENT = 14
 
@@ -208,7 +209,7 @@ export const BranchRow = ({
             {entry.kind === "dir" ? (
               <Folder className="size-3.5 text-muted-foreground" />
             ) : (
-              <File className="size-3.5 text-muted-foreground" />
+              <FileIcon fileName={entry.name} fileTypeIcons size={14} />
             )}
             {/* 名称可能很长：外层格子继续省略，悬停看全文。 */}
             <span className="min-w-0 truncate">
@@ -249,9 +250,7 @@ export const BranchRow = ({
         <TableCell className="truncate text-xs text-muted-foreground">
           {/* 路径可能很长：格子继续负责省略，悬停看全文。 */}
           <Tooltip>
-            <TooltipTrigger
-              render={<span className="block truncate">{entry.path}</span>}
-            />
+            <TooltipTrigger render={<FilePath path={entry.path} />} />
             <TooltipContent className="max-w-lg break-all">
               {entry.path}
             </TooltipContent>
