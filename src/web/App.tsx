@@ -32,6 +32,7 @@ import { DockerPage } from "@web/features/docker/DockerPage"
 import { FilesPage } from "@web/features/files/FilesPage"
 import { FlClashPage } from "@web/features/flclash/FlClashPage"
 import { FrpPage } from "@web/features/frp/FrpPage"
+import { FsIndexPage } from "@web/features/fs-index/FsIndexPage"
 import { GeminiPage } from "@web/features/gemini/GeminiPage"
 import { HardwarePage } from "@web/features/hardware/HardwarePage"
 import { HostFeatureErrorBoundary } from "@web/features/hosts/HostFeatureErrorBoundary"
@@ -329,6 +330,7 @@ const AuthenticatedApp = () => {
                       {effectiveFeature === "disk-growth" ? (
                         <DiskGrowthPage />
                       ) : null}
+                      {effectiveFeature === "fs-index" ? <FsIndexPage /> : null}
                       {effectiveFeature === "processes" ? (
                         <ProcessesPage />
                       ) : null}

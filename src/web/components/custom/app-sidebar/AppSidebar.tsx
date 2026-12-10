@@ -288,6 +288,13 @@ const FEATURES: readonly FeatureItem[] = [
     keywords: ["disk", "storage", "cp"],
   },
   {
+    key: "fs-index",
+    label: "文件索引",
+    icon: Database,
+    group: "system",
+    keywords: ["index", "fsidx", "search", "sy"],
+  },
+  {
     key: "docker",
     label: "Docker",
     icon: Container,

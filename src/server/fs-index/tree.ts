@@ -225,6 +225,17 @@ export class CompactTree {
     this.dirMtime.data[id] = mtime
   }
 
+  /** 合并既有索引时直接写入折叠目录及其聚合大小。 */
+  addFoldedDir(rawPath: string, size: number, mtime: number): void {
+    const dirPath = normalizeTreePath(rawPath)
+    if (!isUnderPrefix(dirPath, this.rootPath)) return
+    const id = this.ensureDir(dirPath)
+    this.dirMtime.data[id] = mtime
+    this.dirFolded.data[id] = 1
+    this.addOwnBytes(id, size)
+    this.totalBytes += size
+  }
+
   addFile(rawPath: string, size: number, mtime: number): void {
     const filePath = normalizeTreePath(rawPath)
     if (!isUnderPrefix(filePath, this.rootPath) || filePath === this.rootPath) {

@@ -23,6 +23,20 @@ export const createFsIndexApp = (
 
   return createDomainApp()
     .openapi(fsIndexRoutes.getStatus, (c) => c.json(store.getStatus(), 200))
+    .openapi(fsIndexRoutes.getDetails, (c) => c.json(store.getDetails(), 200))
+    .openapi(fsIndexRoutes.browse, async (c) => {
+      const query = c.req.valid("query")
+      try {
+        return c.json(await store.browse(query), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(fsIndexRoutes.getSettings, (c) => c.json(store.getSettings(), 200))
+    .openapi(fsIndexRoutes.updateSettings, (c) => {
+      const body = c.req.valid("json")
+      return c.json(store.updateSettings(body), 200)
+    })
     .openapi(fsIndexRoutes.rebuild, async (c) => {
       const headers = c.req.valid("header")
       const body = c.req.valid("json")
@@ -49,6 +63,29 @@ export const createFsIndexApp = (
           },
         })
         return respondTaskOutcome(c, outcome, 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(fsIndexRoutes.refresh, (c) => {
+      const body = c.req.valid("json")
+      try {
+        return c.json(store.refreshPaths(body), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(fsIndexRoutes.delete, (c) => {
+      const body = c.req.valid("json")
+      try {
+        return c.json(store.deleteEntry(body), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(fsIndexRoutes.merge, (c) => {
+      try {
+        return c.json(store.mergeIntoBase(), 200)
       } catch (error) {
         return respondPublicError(c, error)
       }

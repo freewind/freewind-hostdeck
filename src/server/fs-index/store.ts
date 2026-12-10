@@ -17,11 +17,21 @@ import path from "node:path"
 import { PublicOperationError } from "@server/common/public-error"
 import { FS_INDEX_DIR } from "@server/env"
 import type {
+  FsIndexBrowseNode,
+  FsIndexBrowseQuery,
+  FsIndexBrowseResponse,
+  FsIndexDeleteBody,
+  FsIndexDeleteResult,
+  FsIndexDetails,
+  FsIndexMergeResult,
   FsIndexPatchSummary,
+  FsIndexRefreshResult,
+  FsIndexSettings,
   FsIndexStatus,
   GrowthEntry,
   TreeNode,
 } from "@shared/api-contract"
+import { readFsIndexSettings, writeFsIndexSettings } from "./config"
 import {
   type FsIndexHeader,
   type FsIndexNode,
@@ -39,10 +49,11 @@ import {
   defaultScanConfig,
   isFoldedDirName,
   isInsideFoldedDir,
+  resolveFdBinary,
   type ScanResult,
   scanWithNodeWalk,
 } from "./scanner"
-import { isUnderPrefix, normalizeTreePath } from "./tree"
+import { CompactTree, isUnderPrefix, normalizeTreePath } from "./tree"
 
 type SnapshotMeta = {
   id: number
@@ -111,10 +122,6 @@ export type UnifiedSearchResult = {
   indexedAt: number
 }
 
-/** 增量刷新目录时就地写进 Delta 的条目上限；超过则落成独立的目录补丁。 */
-const INLINE_MUTATION_LIMIT = 2_000
-/** 增量刷新目录时的遍历预算；超过则只标记该目录待重建，不拖住文件任务。 */
-const MUTATION_WALK_BUDGET = 50_000
 const LOCK_TIMEOUT_MS = 10_000
 const LOCK_STALE_MS = 60_000
 const STAGING_MAX_AGE_MS = 24 * 60 * 60 * 1000
@@ -679,7 +686,9 @@ export class FsIndexStore {
     if (targets.length === 0) return
     if (!this.hasAnyIndex(this.manifest())) return
 
-    const walkBudget = options?.walkBudget ?? MUTATION_WALK_BUDGET
+    const settings = readFsIndexSettings(this.dir)
+    const walkBudget = options?.walkBudget ?? settings.mutationWalkBudget
+    const inlineMutationLimit = settings.inlineMutationLimit
 
     type Probe =
       | { target: string; kind: "missing" }
@@ -704,6 +713,8 @@ export class FsIndexStore {
         probes.push({ target, kind: "file", size: info.size, mtime })
       } else if (info.isDirectory()) {
         const config = defaultScanConfig({ root: target })
+        config.prunePaths = new Set(settings.prunePaths)
+        config.foldedNames = new Set(settings.foldedNames)
         config.entryBudget = walkBudget
         const result = scanWithNodeWalk(config, target, () => {})
         probes.push(
@@ -770,7 +781,7 @@ export class FsIndexStore {
           continue
         }
 
-        if (probe.result.tree.nodeCount > INLINE_MUTATION_LIMIT) {
+        if (probe.result.tree.nodeCount > inlineMutationLimit) {
           largeDirs.push(probe.result)
           continue
         }
@@ -1279,6 +1290,920 @@ export class FsIndexStore {
       return build(root, rootBase, options.depth)
     } finally {
       pair.close()
+    }
+  }
+
+  /**
+   * 从统一索引（目录补丁 + 基准快照 + 增量层）中遍历指定目录下的文件。
+   * 供媒体库等业务直接复用索引，避免重复遍历磁盘；无可用索引时返回 null。
+   */
+  collectFilesUnder(
+    rawRoot: string,
+    options: {
+      maxDepth: number
+      limit: number
+      skipHidden?: boolean
+      skipDirNames?: ReadonlySet<string>
+      filter?: (name: string) => boolean
+    }
+  ): { path: string; name: string; size: number; mtime: number }[] | null {
+    const manifest = this.manifest()
+    if (!this.hasAnyIndex(manifest)) return null
+    const mutations = this.mutations(manifest.currentSnapshotId)
+    const root = normalizeTreePath(rawRoot)
+    if (isDeletedIn(root, mutations)) return []
+
+    const results: {
+      path: string
+      name: string
+      size: number
+      mtime: number
+    }[] = []
+    const seen = new Set<string>()
+    const readers = new Map<string, FsIndexReader>()
+    const openReader = (file: string): FsIndexReader | null => {
+      const cached = readers.get(file)
+      if (cached) return cached
+      if (!existsSync(file)) return null
+      const reader = new FsIndexReader(file)
+      readers.set(file, reader)
+      return reader
+    }
+
+    // 预先按父目录索引 patches 与 upserts，避免每层全表扫描
+    const patchesByParent = new Map<string, PatchMeta[]>()
+    for (const patch of manifest.patches) {
+      const p = parentOf(patch.rootPath)
+      const arr = patchesByParent.get(p) ?? []
+      arr.push(patch)
+      patchesByParent.set(p, arr)
+    }
+    const upsertsByParent = new Map<string, DeltaEntry[]>()
+    for (const entry of Object.values(mutations.upserts)) {
+      const arr = upsertsByParent.get(entry.parent) ?? []
+      arr.push(entry)
+      upsertsByParent.set(entry.parent, arr)
+    }
+
+    try {
+      const queue: { dir: string; depth: number }[] = [{ dir: root, depth: 0 }]
+      let head = 0
+      while (head < queue.length && results.length < options.limit) {
+        const current = queue[head++]
+        if (!current) continue
+        const { dir, depth } = current
+        if (depth > options.maxDepth || isDeletedIn(dir, mutations)) continue
+
+        const patch = deepestPatchFor(dir, manifest.patches)
+        const file = patch
+          ? this.patchFilePath(patch.fileName)
+          : manifest.currentSnapshotId !== null
+            ? this.snapshotFilePath(manifest.currentSnapshotId)
+            : null
+        const reader = file ? openReader(file) : null
+        const childrenByName = new Map<
+          string,
+          {
+            path: string
+            name: string
+            kind: "dir" | "file"
+            size: number
+            mtime: number
+            folded: boolean
+          }
+        >()
+
+        if (reader) {
+          for (const child of reader.listChildrenByPath(dir)) {
+            if (isDeletedIn(child.path, mutations)) continue
+            childrenByName.set(child.path, child)
+          }
+        }
+        for (const other of manifest.patches) {
+          if (other === patch || isDeletedIn(other.rootPath, mutations))
+            continue
+          if (!isUnderPrefix(other.rootPath, dir) || other.rootPath === dir)
+            continue
+          const tail =
+            dir === "/"
+              ? other.rootPath.slice(1)
+              : other.rootPath.slice(dir.length + 1)
+          const firstSeg = tail.split("/")[0]
+          if (!firstSeg) continue
+          const childPath = dir === "/" ? `/${firstSeg}` : `${dir}/${firstSeg}`
+          if (childPath === other.rootPath) {
+            childrenByName.set(other.rootPath, {
+              path: other.rootPath,
+              name: firstSeg,
+              kind: "dir",
+              size: other.totalSize,
+              mtime: Math.round(other.builtAt),
+              folded: false,
+            })
+          } else if (!childrenByName.has(childPath)) {
+            childrenByName.set(childPath, {
+              path: childPath,
+              name: firstSeg,
+              kind: "dir",
+              size: 0,
+              mtime: 0,
+              folded: false,
+            })
+          }
+        }
+        for (const entry of upsertsByParent.get(dir) ?? []) {
+          if (isDeletedIn(entry.path, mutations)) continue
+          childrenByName.set(entry.path, entry)
+        }
+
+        for (const child of childrenByName.values()) {
+          if (results.length >= options.limit) break
+          if (options.skipHidden && child.name.startsWith(".")) continue
+          if (options.skipDirNames?.has(child.name)) continue
+          if (child.kind === "dir") {
+            if (!child.folded && depth < options.maxDepth) {
+              queue.push({ dir: child.path, depth: depth + 1 })
+            }
+            continue
+          }
+          if (options.filter && !options.filter(child.name)) continue
+          if (seen.has(child.path)) continue
+          seen.add(child.path)
+          results.push({
+            path: child.path,
+            name: child.name,
+            size: child.size,
+            mtime: child.mtime,
+          })
+        }
+      }
+      return results
+    } finally {
+      for (const reader of readers.values()) reader.close()
+    }
+  }
+
+  async collectFilesUnderAsync(
+    rawRoot: string,
+    options: {
+      maxDepth: number
+      limit: number
+      skipHidden?: boolean
+      skipDirNames?: ReadonlySet<string>
+      filter?: (name: string) => boolean
+      signal?: AbortSignal
+      onProgress?: (progress: {
+        scannedNodes: number
+        totalNodes: number
+        matchedFiles: number
+      }) => void
+    }
+  ): Promise<
+    { path: string; name: string; size: number; mtime: number }[] | null
+  > {
+    const manifest = this.manifest()
+    if (!this.hasAnyIndex(manifest)) return null
+    const mutations = this.mutations(manifest.currentSnapshotId)
+    const root = normalizeTreePath(rawRoot)
+    if (isDeletedIn(root, mutations)) return []
+
+    const hasSkipSegment = (targetPath: string): boolean => {
+      if (!options.skipHidden && !options.skipDirNames?.size) return false
+      const rel =
+        root === "/" ? targetPath.slice(1) : targetPath.slice(root.length + 1)
+      if (!rel) return false
+      for (const seg of rel.split("/")) {
+        if (!seg) continue
+        if (options.skipHidden && seg.startsWith(".")) return true
+        if (options.skipDirNames?.has(seg)) return true
+      }
+      return false
+    }
+
+    const depthRelativeToRoot = (targetPath: string): number => {
+      if (targetPath === root) return 0
+      const rel =
+        root === "/" ? targetPath.slice(1) : targetPath.slice(root.length + 1)
+      return rel ? rel.split("/").filter(Boolean).length : 0
+    }
+
+    type ScanTask = {
+      file: string
+      scopeRoot: string
+      maxDepth: number
+      excludedPrefixes: string[]
+    }
+    const tasks: ScanTask[] = []
+    const rootPatch = deepestPatchFor(root, manifest.patches)
+    const deletedList = [...mutations.deletedPrefixes]
+
+    if (!rootPatch && manifest.currentSnapshotId !== null) {
+      const file = this.snapshotFilePath(manifest.currentSnapshotId)
+      if (existsSync(file)) {
+        const patchRoots = manifest.patches
+          .filter(
+            (p) =>
+              !isDeletedIn(p.rootPath, mutations) &&
+              isUnderPrefix(p.rootPath, root)
+          )
+          .map((p) => p.rootPath)
+        tasks.push({
+          file,
+          scopeRoot: root,
+          maxDepth: options.maxDepth,
+          excludedPrefixes: [...patchRoots, ...deletedList],
+        })
+      }
+    }
+
+    for (const patch of manifest.patches) {
+      if (isDeletedIn(patch.rootPath, mutations)) continue
+      const isRootCover = patch === rootPatch
+      if (!isRootCover && !isUnderPrefix(patch.rootPath, root)) continue
+      const scopeRoot = isRootCover ? root : patch.rootPath
+      if (!isRootCover && hasSkipSegment(scopeRoot)) continue
+      const baseDepth = depthRelativeToRoot(scopeRoot)
+      if (baseDepth > options.maxDepth) continue
+      const file = this.patchFilePath(patch.fileName)
+      if (!existsSync(file)) continue
+      const deeperPatches = manifest.patches
+        .filter(
+          (other) =>
+            other !== patch &&
+            !isDeletedIn(other.rootPath, mutations) &&
+            isUnderPrefix(other.rootPath, scopeRoot) &&
+            other.rootPath !== scopeRoot
+        )
+        .map((other) => other.rootPath)
+      tasks.push({
+        file,
+        scopeRoot,
+        maxDepth: options.maxDepth - baseDepth,
+        excludedPrefixes: [...deeperPatches, ...deletedList],
+      })
+    }
+
+    const readers: { task: ScanTask; reader: FsIndexReader }[] = []
+    let totalNodes = 0
+    try {
+      for (const task of tasks) {
+        const reader = new FsIndexReader(task.file)
+        totalNodes += reader.header.nodeCount
+        readers.push({ task, reader })
+      }
+
+      const results: {
+        path: string
+        name: string
+        size: number
+        mtime: number
+      }[] = []
+      const seen = new Set<string>()
+      let completedNodes = 0
+
+      options.onProgress?.({
+        scannedNodes: 0,
+        totalNodes,
+        matchedFiles: 0,
+      })
+
+      for (const { task, reader } of readers) {
+        if (options.signal?.aborted || results.length >= options.limit) break
+        const remaining = options.limit - results.length
+        const items = await reader.collectFiles({
+          rootPath: task.scopeRoot,
+          maxDepth: task.maxDepth,
+          limit: remaining,
+          skipHidden: options.skipHidden,
+          skipDirNames: options.skipDirNames,
+          excludedPrefixes: task.excludedPrefixes,
+          filter: options.filter,
+          signal: options.signal,
+          onProgress: (p) => {
+            options.onProgress?.({
+              scannedNodes: completedNodes + p.scannedNodes,
+              totalNodes,
+              matchedFiles: results.length + p.matchedFiles,
+            })
+          },
+        })
+        completedNodes += reader.header.nodeCount
+        for (const item of items) {
+          if (isDeletedIn(item.path, mutations) || seen.has(item.path)) continue
+          seen.add(item.path)
+          results.push(item)
+          if (results.length >= options.limit) break
+        }
+      }
+
+      for (const entry of Object.values(mutations.upserts)) {
+        if (results.length >= options.limit) break
+        if (entry.kind !== "file") continue
+        if (isDeletedIn(entry.path, mutations) || seen.has(entry.path)) continue
+        if (!isUnderPrefix(entry.path, root)) continue
+        if (depthRelativeToRoot(entry.path) > options.maxDepth) continue
+        const parentDir = parentOf(entry.path)
+        if (hasSkipSegment(parentDir)) continue
+        if (options.skipHidden && entry.name.startsWith(".")) continue
+        if (options.skipDirNames?.has(entry.name)) continue
+        if (options.filter && !options.filter(entry.name)) continue
+        seen.add(entry.path)
+        results.push({
+          path: entry.path,
+          name: entry.name,
+          size: entry.size,
+          mtime: entry.mtime,
+        })
+      }
+
+      options.onProgress?.({
+        scannedNodes: totalNodes,
+        totalNodes,
+        matchedFiles: results.length,
+      })
+      return results
+    } finally {
+      for (const { reader } of readers) reader.close()
+    }
+  }
+
+  // ---------- 管理页：详情、浏览、设置、刷新、删除、合并 ----------
+
+  getSettings(): FsIndexSettings {
+    return readFsIndexSettings(this.dir)
+  }
+
+  updateSettings(next: FsIndexSettings): FsIndexSettings {
+    return writeFsIndexSettings(next, this.dir)
+  }
+
+  getDetails(): FsIndexDetails {
+    const manifest = this.manifest()
+    const mutations = this.mutations(manifest.currentSnapshotId)
+    const fdPath = resolveFdBinary()
+    const upserts = Object.values(mutations.upserts)
+    return {
+      status: this.getStatus(),
+      indexDir: this.dir,
+      fdAvailable: fdPath !== null,
+      fdPath,
+      snapshots: manifest.snapshots.map((item) => ({
+        id: item.id,
+        fileName: path.basename(this.snapshotFilePath(item.id)),
+        rootPath: item.rootPath,
+        startedAt: item.startedAt,
+        finishedAt: item.finishedAt,
+        dirCount: item.dirCount,
+        fileCount: item.fileCount,
+        foldedCount: item.foldedCount,
+        totalSize: item.totalSize,
+        indexSizeBytes: item.indexSizeBytes,
+        incomplete: item.incomplete,
+        isCurrent: item.id === manifest.currentSnapshotId,
+      })),
+      patches: manifest.patches,
+      mutations: {
+        baseSnapshotId: mutations.baseSnapshotId,
+        updatedAt: mutations.updatedAt,
+        upsertCount: upserts.length,
+        deletedPrefixCount: mutations.deletedPrefixes.length,
+        dirSizeDeltaCount: Object.keys(mutations.dirSizeDeltas).length,
+        touchedCount: Object.keys(mutations.touched).length,
+        staleDirs: mutations.staleDirs,
+        upsertsPreview: upserts.slice(0, 200),
+        deletedPrefixes: mutations.deletedPrefixes,
+      },
+    }
+  }
+
+  async browse(options: FsIndexBrowseQuery): Promise<FsIndexBrowseResponse> {
+    const manifest = this.manifest()
+    const limit = options.limit ?? 200
+    const query = options.query?.trim() ?? ""
+    const mode = options.mode ?? "substring"
+    const kind = options.kind ?? "all"
+    const dir = normalizeTreePath(options.path ?? "/")
+
+    if (options.snapshotId !== undefined || options.patchId) {
+      let file: string | null = null
+      let source: "base" | "patch" = "base"
+      let sourceLabel = ""
+      if (options.patchId) {
+        const patch = manifest.patches.find((p) => p.id === options.patchId)
+        if (!patch) {
+          throw new PublicOperationError(
+            404,
+            `未找到目录补丁 ${options.patchId}`
+          )
+        }
+        file = this.patchFilePath(patch.fileName)
+        source = "patch"
+        sourceLabel = `补丁 ${patch.rootPath}`
+      } else if (options.snapshotId !== undefined) {
+        if (!this.hasSnapshot(options.snapshotId)) {
+          throw new PublicOperationError(
+            404,
+            `未找到快照 #${options.snapshotId}`
+          )
+        }
+        file = this.snapshotFilePath(options.snapshotId)
+        sourceLabel = `快照 #${options.snapshotId}`
+      }
+      if (!file || !existsSync(file)) {
+        return {
+          rootPath: dir,
+          query: query || null,
+          sourceLabel,
+          nodes: [],
+          totalCount: 0,
+          truncated: false,
+          indexedAt: null,
+        }
+      }
+      if (query) {
+        const found = await this.withReaderAsync(file, (reader) =>
+          reader.search({
+            query,
+            mode,
+            caseSensitive: false,
+            rootPath: dir,
+            kind,
+            limit,
+          })
+        )
+        const hits = found?.hits ?? []
+        return {
+          rootPath: dir,
+          query,
+          sourceLabel,
+          nodes: hits.map((hit) => ({
+            path: hit.path,
+            name: hit.name,
+            kind: hit.kind,
+            size: hit.size,
+            mtime: hit.mtime,
+            folded: hit.folded,
+            source,
+          })),
+          totalCount: hits.length,
+          truncated: found?.truncated ?? false,
+          indexedAt: manifest.updatedAt > 0 ? manifest.updatedAt : null,
+        }
+      }
+      const list = this.withReader(file, (reader) => {
+        const children = reader
+          .listChildrenByPath(dir)
+          .filter((node) => kind === "all" || node.kind === kind)
+          .sort((a, b) => {
+            if (a.kind !== b.kind) return a.kind === "dir" ? -1 : 1
+            return b.size - a.size || a.name.localeCompare(b.name)
+          })
+        return {
+          totalCount: children.length,
+          truncated: children.length > limit,
+          indexedAt: reader.header.createdAtMs / 1000,
+          nodes: children.slice(0, limit).map(
+            (node): FsIndexBrowseNode => ({
+              path: node.path,
+              name: node.name,
+              kind: node.kind,
+              size: node.size,
+              mtime: node.mtime,
+              folded: node.folded,
+              source,
+            })
+          ),
+        }
+      }) ?? {
+        totalCount: 0,
+        truncated: false,
+        indexedAt: null,
+        nodes: [],
+      }
+      return {
+        rootPath: dir,
+        query: null,
+        sourceLabel,
+        ...list,
+      }
+    }
+
+    if (!this.hasAnyIndex(manifest)) {
+      return {
+        rootPath: dir,
+        query: query || null,
+        sourceLabel: "当前合成视图",
+        nodes: [],
+        totalCount: 0,
+        truncated: false,
+        indexedAt: null,
+      }
+    }
+
+    if (query) {
+      const result = await this.search({
+        query,
+        mode,
+        caseSensitive: false,
+        rootPath: dir,
+        kind,
+        limit,
+      })
+      const mutations = this.mutations(manifest.currentSnapshotId)
+      const hits = result?.hits ?? []
+      return {
+        rootPath: dir,
+        query,
+        sourceLabel: "当前合成视图",
+        nodes: hits.map((hit) => ({
+          path: hit.path,
+          name: hit.name,
+          kind: hit.kind,
+          size: hit.size,
+          mtime: hit.mtime,
+          folded: hit.folded,
+          source: mutations.upserts[hit.path]
+            ? "delta"
+            : deepestPatchFor(hit.path, manifest.patches)
+              ? "patch"
+              : "base",
+        })),
+        totalCount: hits.length,
+        truncated: result?.truncated ?? false,
+        indexedAt: result?.indexedAt ?? null,
+      }
+    }
+
+    const mutations = this.mutations(manifest.currentSnapshotId)
+    const byPath = new Map<string, FsIndexBrowseNode>()
+    if (!isDeletedIn(dir, mutations)) {
+      const patch = deepestPatchFor(dir, manifest.patches)
+      const file = patch
+        ? this.patchFilePath(patch.fileName)
+        : manifest.currentSnapshotId !== null
+          ? this.snapshotFilePath(manifest.currentSnapshotId)
+          : null
+      const source: "base" | "patch" = patch ? "patch" : "base"
+      const children = file
+        ? (this.withReader(file, (reader) => reader.listChildrenByPath(dir)) ??
+          [])
+        : []
+      for (const child of children) {
+        if (isDeletedIn(child.path, mutations)) continue
+        byPath.set(child.path, {
+          path: child.path,
+          name: child.name,
+          kind: child.kind,
+          size:
+            child.kind === "dir"
+              ? Math.max(
+                  0,
+                  child.size + (mutations.dirSizeDeltas[child.path] ?? 0)
+                )
+              : child.size,
+          mtime: child.mtime,
+          folded: child.folded,
+          source,
+        })
+      }
+      for (const other of manifest.patches) {
+        if (parentOf(other.rootPath) === dir && other !== patch) {
+          byPath.set(other.rootPath, {
+            path: other.rootPath,
+            name: baseNameOf(other.rootPath),
+            kind: "dir",
+            size: Math.max(
+              0,
+              other.totalSize + (mutations.dirSizeDeltas[other.rootPath] ?? 0)
+            ),
+            mtime: Math.round(other.builtAt),
+            folded: false,
+            source: "patch",
+          })
+        }
+      }
+    }
+    for (const entry of Object.values(mutations.upserts)) {
+      if (entry.parent !== dir || isDeletedIn(entry.path, mutations)) continue
+      byPath.set(entry.path, {
+        path: entry.path,
+        name: entry.name,
+        kind: entry.kind,
+        size:
+          entry.kind === "dir"
+            ? Math.max(
+                0,
+                entry.size + (mutations.dirSizeDeltas[entry.path] ?? 0)
+              )
+            : entry.size,
+        mtime: entry.mtime,
+        folded: entry.folded,
+        source: "delta",
+      })
+    }
+    const allNodes = [...byPath.values()]
+      .filter((node) => kind === "all" || node.kind === kind)
+      .sort((a, b) => {
+        if (a.kind !== b.kind) return a.kind === "dir" ? -1 : 1
+        return b.size - a.size || a.name.localeCompare(b.name)
+      })
+    return {
+      rootPath: dir,
+      query: null,
+      sourceLabel: "当前合成视图",
+      nodes: allNodes.slice(0, limit),
+      totalCount: allNodes.length,
+      truncated: allNodes.length > limit,
+      indexedAt: manifest.updatedAt > 0 ? manifest.updatedAt : null,
+    }
+  }
+
+  refreshPaths(options: {
+    paths?: readonly string[]
+    refreshStale?: boolean
+  }): FsIndexRefreshResult {
+    const statusBefore = this.getStatus()
+    if (!statusBefore.ready) {
+      throw new PublicOperationError(
+        400,
+        "尚无可用索引，请先执行全盘或目录重建"
+      )
+    }
+    const rawTargets: string[] = [...(options.paths ?? [])]
+    if (options.refreshStale) {
+      rawTargets.push(...statusBefore.staleDirs)
+    }
+    const targets = Array.from(
+      new Set(
+        rawTargets.map((item) => item.trim()).filter((item) => item.length > 0)
+      )
+    ).map(normalizeTreePath)
+    if (targets.length === 0) {
+      return {
+        processedPaths: [],
+        mutationCount: statusBefore.mutationCount,
+        staleDirs: statusBefore.staleDirs,
+        updatedAt: statusBefore.updatedAt ?? Date.now() / 1000,
+      }
+    }
+    this.applyFileMutations(targets)
+    const statusAfter = this.getStatus()
+    return {
+      processedPaths: targets,
+      mutationCount: statusAfter.mutationCount,
+      staleDirs: statusAfter.staleDirs,
+      updatedAt: statusAfter.updatedAt ?? Date.now() / 1000,
+    }
+  }
+
+  deleteEntry(options: FsIndexDeleteBody): FsIndexDeleteResult {
+    if (options.target === "patch") {
+      if (!options.patchId) {
+        throw new PublicOperationError(400, "请提供要删除的补丁 ID")
+      }
+      const patchId = options.patchId
+      return this.withLock(() => {
+        const manifest = this.manifest(false)
+        const found = manifest.patches.find((p) => p.id === patchId)
+        if (!found) {
+          throw new PublicOperationError(404, `未找到目录补丁 ${patchId}`)
+        }
+        safeUnlink(this.patchFilePath(found.fileName))
+        manifest.patches = manifest.patches.filter((p) => p.id !== patchId)
+        manifest.updatedAt = Date.now() / 1000
+        this.saveManifest(manifest)
+        return {
+          deletedCount: 1,
+          message: `已删除目录补丁 ${found.rootPath}`,
+        }
+      })
+    }
+
+    if (options.target === "snapshot") {
+      if (options.snapshotId === undefined) {
+        throw new PublicOperationError(400, "请提供要删除的快照 ID")
+      }
+      const removed = this.deleteSnapshots([options.snapshotId])
+      if (removed === 0) {
+        throw new PublicOperationError(404, `未找到快照 #${options.snapshotId}`)
+      }
+      return {
+        deletedCount: removed,
+        message: `已删除快照 #${options.snapshotId}`,
+      }
+    }
+
+    if (options.target === "mutations") {
+      return this.withLock(() => {
+        const manifest = this.manifest(false)
+        const prev = this.mutations(manifest.currentSnapshotId, false)
+        const count =
+          Object.keys(prev.upserts).length + prev.deletedPrefixes.length
+        this.saveMutations(emptyMutations(manifest.currentSnapshotId))
+        manifest.updatedAt = Date.now() / 1000
+        this.saveManifest(manifest)
+        return {
+          deletedCount: count,
+          message: `已清空增量层（${count} 条记录）`,
+        }
+      })
+    }
+
+    return this.withLock(() => {
+      const manifest = this.manifest(false)
+      let count = 0
+      for (const snap of manifest.snapshots) {
+        if (existsSync(this.snapshotFilePath(snap.id))) {
+          safeUnlink(this.snapshotFilePath(snap.id))
+          count += 1
+        }
+      }
+      for (const patch of manifest.patches) {
+        if (existsSync(this.patchFilePath(patch.fileName))) {
+          safeUnlink(this.patchFilePath(patch.fileName))
+          count += 1
+        }
+      }
+      this.saveManifest(emptyManifest())
+      this.saveMutations(emptyMutations(null))
+      return {
+        deletedCount: count,
+        message: `已清空全部索引文件（共 ${count} 个 .fsidx）`,
+      }
+    })
+  }
+
+  mergeIntoBase(): FsIndexMergeResult {
+    const initialManifest = this.manifest()
+    if (!this.hasAnyIndex(initialManifest)) {
+      throw new PublicOperationError(
+        400,
+        "尚无可用索引，请先执行全盘或目录重建"
+      )
+    }
+    const initialMutations = this.mutations(initialManifest.currentSnapshotId)
+    const mutationCount =
+      Object.keys(initialMutations.upserts).length +
+      initialMutations.deletedPrefixes.length
+    if (
+      initialManifest.currentSnapshotId !== null &&
+      initialManifest.patches.length === 0 &&
+      mutationCount === 0
+    ) {
+      const base = initialManifest.snapshots.find(
+        (s) => s.id === initialManifest.currentSnapshotId
+      )
+      return {
+        snapshotId: initialManifest.currentSnapshotId,
+        mergedPatches: 0,
+        clearedMutations: 0,
+        dirCount: base?.dirCount ?? 0,
+        fileCount: base?.fileCount ?? 0,
+        foldedCount: base?.foldedCount ?? 0,
+        totalSize: base?.totalSize ?? 0,
+        indexSizeBytes: base?.indexSizeBytes ?? 0,
+        message: "当前基准快照已是最新，无需合并",
+      }
+    }
+
+    const settings = readFsIndexSettings(this.dir)
+    const baseMeta = initialManifest.snapshots.find(
+      (s) => s.id === initialManifest.currentSnapshotId
+    )
+    const rootPath = baseMeta?.rootPath ?? "/"
+    const tree = new CompactTree({
+      rootPath,
+      foldedNames: new Set(settings.foldedNames),
+      prunePaths: new Set(settings.prunePaths),
+      minFileSize: 0,
+    })
+
+    const copyReader = (file: string, ownerPatchId: string | null): void => {
+      this.withReader(file, (reader) => {
+        const n = reader.header.nodeCount
+        const pathCache = new Array<string>(n)
+        const resolvePath = (idx: number): string => {
+          const cached = pathCache[idx]
+          if (cached !== undefined) return cached
+          const resolved = reader.reconstructPath(idx)
+          pathCache[idx] = resolved
+          return resolved
+        }
+        for (let idx = 0; idx < n; idx++) {
+          const nodePath = resolvePath(idx)
+          if (isDeletedIn(nodePath, initialMutations)) continue
+          if (initialMutations.upserts[nodePath]) continue
+          const owner = deepestPatchFor(nodePath, initialManifest.patches)
+          if ((owner?.id ?? null) !== ownerPatchId) continue
+          const node = reader.getNode(idx)
+          if (node.kind === "dir") {
+            if (node.folded) {
+              tree.addFoldedDir(nodePath, node.size, node.mtime)
+            } else {
+              tree.addDir(nodePath, node.mtime)
+            }
+          } else {
+            tree.addFile(nodePath, node.size, node.mtime)
+          }
+        }
+      })
+    }
+
+    if (initialManifest.currentSnapshotId !== null) {
+      copyReader(this.snapshotFilePath(initialManifest.currentSnapshotId), null)
+    }
+    for (const patch of initialManifest.patches) {
+      copyReader(this.patchFilePath(patch.fileName), patch.id)
+    }
+    const upserts = Object.values(initialMutations.upserts)
+      .filter((entry) => !isDeletedIn(entry.path, initialMutations))
+      .sort(
+        (a, b) =>
+          a.path.split("/").length - b.path.split("/").length ||
+          a.path.localeCompare(b.path)
+      )
+    for (const entry of upserts) {
+      if (entry.kind === "dir") {
+        if (entry.folded) {
+          tree.addFoldedDir(entry.path, entry.size, entry.mtime)
+        } else {
+          tree.addDir(entry.path, entry.mtime)
+        }
+      } else {
+        tree.addFile(entry.path, entry.size, entry.mtime)
+      }
+    }
+
+    const now = Date.now() / 1000
+    const createdAtMs = Math.round(now * 1000)
+    const stagingDir = path.join(this.dir, "staging")
+    mkdirSync(stagingDir, { recursive: true })
+    const stagedPath = path.join(
+      stagingDir,
+      `merge-${process.pid}-${randomUUID()}.fsidx`
+    )
+    const header = writeFsIndexFile(stagedPath, tree, {
+      createdAtMs,
+      incomplete: baseMeta?.incomplete ?? false,
+    })
+
+    try {
+      return this.withLock(() => {
+        const manifest = this.manifest(false)
+        const targetSnapshotId =
+          manifest.currentSnapshotId ??
+          manifest.snapshots.reduce((max, s) => Math.max(max, s.id), 0) + 1
+        const targetPath = this.snapshotFilePath(targetSnapshotId)
+        mkdirSync(path.dirname(targetPath), { recursive: true })
+        renameSync(stagedPath, targetPath)
+
+        const totalSize = Math.round(tree.totalSize)
+        const mergedPatches = manifest.patches.length
+        for (const patch of manifest.patches) {
+          safeUnlink(this.patchFilePath(patch.fileName))
+        }
+        manifest.patches = []
+
+        const existingIdx = manifest.snapshots.findIndex(
+          (s) => s.id === targetSnapshotId
+        )
+        const nextMeta: SnapshotMeta = {
+          id: targetSnapshotId,
+          startedAt: baseMeta?.startedAt ?? now,
+          finishedAt: now,
+          rootPath,
+          totalSize,
+          dirCount: header.dirCount,
+          fileCount: header.fileCount,
+          foldedCount: header.foldedCount,
+          incomplete: header.incomplete,
+          indexSizeBytes: header.fileSizeBytes,
+        }
+        if (existingIdx >= 0) {
+          manifest.snapshots[existingIdx] = nextMeta
+        } else {
+          manifest.snapshots.unshift(nextMeta)
+        }
+        manifest.currentSnapshotId = targetSnapshotId
+        manifest.updatedAt = now
+        this.saveManifest(manifest)
+        this.saveMutations(emptyMutations(targetSnapshotId))
+
+        return {
+          snapshotId: targetSnapshotId,
+          mergedPatches,
+          clearedMutations: mutationCount,
+          dirCount: header.dirCount,
+          fileCount: header.fileCount,
+          foldedCount: header.foldedCount,
+          totalSize,
+          indexSizeBytes: header.fileSizeBytes,
+          message: `已将 ${mergedPatches} 个目录补丁与 ${mutationCount} 条增量合并到快照 #${targetSnapshotId}`,
+        }
+      })
+    } catch (error) {
+      safeUnlink(stagedPath)
+      throw error
     }
   }
 }

@@ -453,4 +453,116 @@ describe("作为文件管理与磁盘增长的统一底座", () => {
       diskStore.close()
     }
   })
+
+  it("支持索引管理页的详情、浏览、设置、增量刷新、合并与删除操作", async () => {
+    const tmp = createTempDir("fs-index-mgmt-")
+    const workDir = path.join(tmp, "work")
+    const indexDir = path.join(tmp, "index")
+    mkdirSync(path.join(workDir, "docs"), { recursive: true })
+    mkdirSync(path.join(workDir, "sub"), { recursive: true })
+    mkdirSync(path.join(workDir, "node_modules/pkg"), { recursive: true })
+    writeFileSync(path.join(workDir, "docs/readme.md"), "hello")
+    writeFileSync(path.join(workDir, "sub/a.txt"), "12345")
+    writeFileSync(path.join(workDir, "node_modules/pkg/index.js"), "0123456789")
+
+    const store = new FsIndexStore(indexDir)
+    const baseConfig = defaultScanConfig({ root: workDir })
+    baseConfig.useNodeWalkFallback = true
+    const baseScan = scanWithNodeWalk(baseConfig, workDir, () => {})
+    store.saveFullSnapshot(baseScan, {
+      snapshotId: 1,
+      startedAt: 100,
+      finishedAt: 101,
+    })
+
+    // 设置读写
+    const initialSettings = store.getSettings()
+    expect(initialSettings.statWorkers).toBe(8)
+    const savedSettings = store.updateSettings({
+      ...initialSettings,
+      statWorkers: 4,
+      keepSnapshots: 6,
+    })
+    expect(savedSettings.statWorkers).toBe(4)
+    expect(store.getSettings().keepSnapshots).toBe(6)
+
+    // 新增一个目录补丁与增量变更
+    writeFileSync(path.join(workDir, "sub/b.txt"), "67890")
+    const subConfig = defaultScanConfig({ root: path.join(workDir, "sub") })
+    subConfig.useNodeWalkFallback = true
+    const subScan = scanWithNodeWalk(
+      subConfig,
+      path.join(workDir, "sub"),
+      () => {}
+    )
+    const { patch } = store.saveSubtreePatch(subScan, {
+      startedAt: 102,
+      builtAt: 103,
+    })
+
+    const newFile = path.join(workDir, "docs/extra.md")
+    writeFileSync(newFile, "extra-data")
+    const refreshed = store.refreshPaths({ paths: [newFile] })
+    expect(refreshed.processedPaths).toContain(newFile)
+
+    const details = store.getDetails()
+    expect(details.snapshots).toHaveLength(1)
+    expect(details.patches).toHaveLength(1)
+    expect(details.mutations.upsertCount).toBeGreaterThanOrEqual(1)
+
+    // 浏览合成视图与检索
+    const dirView = await store.browse({ path: workDir })
+    expect(dirView.nodes.some((n) => n.name === "docs")).toBe(true)
+    expect(dirView.nodes.find((n) => n.name === "node_modules")?.folded).toBe(
+      true
+    )
+
+    const searchView = await store.browse({
+      path: workDir,
+      query: "extra",
+      mode: "substring",
+    })
+    expect(searchView.nodes.some((n) => n.path === newFile)).toBe(true)
+    expect(searchView.nodes.find((n) => n.path === newFile)?.source).toBe(
+      "delta"
+    )
+
+    // 合并补丁与增量到基准快照
+    const merged = store.mergeIntoBase()
+    expect(merged.snapshotId).toBe(1)
+    expect(merged.mergedPatches).toBe(1)
+    expect(merged.clearedMutations).toBeGreaterThanOrEqual(1)
+
+    const afterMergeDetails = store.getDetails()
+    expect(afterMergeDetails.patches).toHaveLength(0)
+    expect(afterMergeDetails.mutations.upsertCount).toBe(0)
+
+    // 合并后仍能查到新文件、补丁文件与折叠目录大小
+    const afterSearch = await store.browse({
+      path: workDir,
+      query: "extra",
+      mode: "substring",
+    })
+    expect(afterSearch.nodes.some((n) => n.path === newFile)).toBe(true)
+    const afterDir = await store.browse({ path: workDir })
+    expect(afterDir.nodes.find((n) => n.name === "node_modules")?.size).toBe(10)
+
+    // 删除补丁/增量/全部
+    const patchScan = scanWithNodeWalk(
+      subConfig,
+      path.join(workDir, "sub"),
+      () => {}
+    )
+    const { patch: patch2 } = store.saveSubtreePatch(patchScan, {
+      startedAt: 104,
+      builtAt: 105,
+    })
+    const delPatch = store.deleteEntry({ target: "patch", patchId: patch2.id })
+    expect(delPatch.deletedCount).toBe(1)
+
+    const delAll = store.deleteEntry({ target: "all" })
+    expect(delAll.deletedCount).toBe(1)
+    expect(store.getStatus().ready).toBe(false)
+    expect(patch.id).toBeTruthy()
+  })
 })

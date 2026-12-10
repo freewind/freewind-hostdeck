@@ -848,4 +848,169 @@ export class FsIndexReader {
       await handle.close()
     }
   }
+
+  /**
+   * 按块流式收集指定子树下的文件（利用 BFS 规范序 parentIdx < idx，O(N) 单遍扫描）。
+   */
+  async collectFiles(options: {
+    rootPath?: string
+    maxDepth: number
+    limit: number
+    skipHidden?: boolean
+    skipDirNames?: ReadonlySet<string>
+    excludedPrefixes?: string[]
+    filter?: (name: string) => boolean
+    signal?: AbortSignal
+    onProgress?: (progress: {
+      scannedNodes: number
+      totalNodes: number
+      matchedFiles: number
+    }) => void
+  }): Promise<{ path: string; name: string; size: number; mtime: number }[]> {
+    if (options.limit <= 0 || options.signal?.aborted) return []
+    const indexRoot = this.header.rootPath
+    const scopeRoot = options.rootPath
+      ? normalizeTreePath(options.rootPath)
+      : indexRoot
+    if (!isUnderPrefix(scopeRoot, indexRoot)) return []
+    const scopeIdx = this.findNodeIdxByPath(scopeRoot)
+    if (scopeIdx < 0) return []
+
+    const excluded = new Set<number>()
+    for (const prefix of options.excludedPrefixes ?? []) {
+      const normalized = normalizeTreePath(prefix)
+      if (isUnderPrefix(scopeRoot, normalized)) return []
+      if (!isUnderPrefix(normalized, scopeRoot)) continue
+      const idx = this.findNodeIdxByPath(normalized)
+      if (idx > 0) excluded.add(idx)
+    }
+
+    const total = this.header.nodeCount
+    if (total <= 1 || scopeIdx + 1 >= total) {
+      options.onProgress?.({
+        scannedNodes: total,
+        totalNodes: total,
+        matchedFiles: 0,
+      })
+      return []
+    }
+
+    const { offsets } = this.header
+    const handle = await fsPromises.open(this.filePath, "r")
+    try {
+      const parents = new Uint32Array(total)
+      await readExactAsync(
+        handle,
+        asBytes(parents),
+        total * 4,
+        offsets.parentIdx
+      )
+
+      const depths = new Int16Array(total).fill(-1)
+      depths[scopeIdx] = 0
+      const dirPathCache = new Map<number, string>([[scopeIdx, scopeRoot]])
+
+      const nameOffsets = new Uint32Array(SEARCH_CHUNK_NODES + 1)
+      const flags = new Uint8Array(SEARCH_CHUNK_NODES)
+      const sizes = new Float64Array(SEARCH_CHUNK_NODES)
+      const mtimes = new Uint32Array(SEARCH_CHUNK_NODES)
+      let arena = Buffer.allocUnsafe(4 * 1024 * 1024)
+      const results: {
+        path: string
+        name: string
+        size: number
+        mtime: number
+      }[] = []
+
+      for (
+        let chunkStart = scopeIdx + 1;
+        chunkStart < total;
+        chunkStart += SEARCH_CHUNK_NODES
+      ) {
+        if (options.signal?.aborted || results.length >= options.limit) break
+        const count = Math.min(SEARCH_CHUNK_NODES, total - chunkStart)
+        await readExactAsync(
+          handle,
+          asBytes(nameOffsets),
+          (count + 1) * 4,
+          offsets.nameOffset + chunkStart * 4
+        )
+        await readExactAsync(handle, flags, count, offsets.flags + chunkStart)
+        await readExactAsync(
+          handle,
+          asBytes(sizes),
+          count * 8,
+          offsets.size + chunkStart * 8
+        )
+        await readExactAsync(
+          handle,
+          asBytes(mtimes),
+          count * 4,
+          offsets.mtime + chunkStart * 4
+        )
+        const arenaStart = nameOffsets[0]
+        const arenaLength = nameOffsets[count] - arenaStart
+        if (arenaLength > arena.length) arena = Buffer.allocUnsafe(arenaLength)
+        if (arenaLength > 0) {
+          await readExactAsync(
+            handle,
+            arena,
+            arenaLength,
+            offsets.nameArena + arenaStart
+          )
+        }
+
+        for (let j = 0; j < count; j++) {
+          if (results.length >= options.limit) break
+          const nodeIdx = chunkStart + j
+          const p = parents[nodeIdx]
+          if (p === ROOT_PARENT_IDX) continue
+          const pDepth = depths[p]
+          if (pDepth < 0) continue
+          const nextDepth = pDepth + 1
+          if (nextDepth > options.maxDepth) continue
+          if (excluded.has(nodeIdx)) continue
+
+          const name = arena
+            .subarray(
+              nameOffsets[j] - arenaStart,
+              nameOffsets[j + 1] - arenaStart
+            )
+            .toString("utf8")
+          if (options.skipHidden && name.startsWith(".")) continue
+          if (options.skipDirNames?.has(name)) continue
+
+          const isDir = (flags[j] & NODE_FLAG_DIR) !== 0
+          const parentPath = dirPathCache.get(p) ?? this.reconstructPath(p)
+          const fullPath =
+            parentPath === "/" ? `/${name}` : `${parentPath}/${name}`
+
+          if (isDir) {
+            if ((flags[j] & NODE_FLAG_FOLDED) === 0) {
+              depths[nodeIdx] = nextDepth
+              dirPathCache.set(nodeIdx, fullPath)
+            }
+            continue
+          }
+
+          if (options.filter && !options.filter(name)) continue
+          results.push({
+            path: fullPath,
+            name,
+            size: sizes[j],
+            mtime: mtimes[j],
+          })
+        }
+
+        options.onProgress?.({
+          scannedNodes: Math.min(chunkStart + count, total),
+          totalNodes: total,
+          matchedFiles: results.length,
+        })
+      }
+      return results
+    } finally {
+      await handle.close()
+    }
+  }
 }

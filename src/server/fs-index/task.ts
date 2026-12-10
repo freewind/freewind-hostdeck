@@ -1,4 +1,4 @@
-import { DiskGrowthStore, KEEP_SNAPSHOTS } from "@server/disk-growth/store"
+import { DiskGrowthStore } from "@server/disk-growth/store"
 import { CACHE_DATABASE_FILE, FS_INDEX_DIR } from "@server/env"
 import { resolveExistingDirectory } from "@server/files/service"
 import {
@@ -7,6 +7,7 @@ import {
   type TaskProgress,
 } from "@shared/api-contract"
 import { FsIndexRebuildBodySchema } from "@shared/api-contract/schemas/fs-index"
+import { readFsIndexSettings } from "./config"
 import {
   defaultScanConfig,
   type ScanConfig,
@@ -61,6 +62,7 @@ export const runFsIndexRebuildTask = async (options: {
   databaseFile?: string
 }): Promise<FsIndexRebuildOutcome> => {
   const indexStore = new FsIndexStore(options.indexDir ?? FS_INDEX_DIR)
+  const settings = readFsIndexSettings(indexStore.dir)
   const scan = options.scan ?? scanFileSystem
   const startedAt = Date.now() / 1000
   const onProgress = (progress: ScanProgress): void =>
@@ -69,6 +71,9 @@ export const runFsIndexRebuildTask = async (options: {
   if (options.scope === "directory") {
     const targetDir = await resolveExistingDirectory(options.path ?? "")
     const config = defaultScanConfig({ root: targetDir })
+    config.prunePaths = new Set(settings.prunePaths)
+    config.foldedNames = new Set(settings.foldedNames)
+    config.statWorkers = settings.statWorkers
     config.useNodeWalkFallback = true
     const result = await scan(config, onProgress)
     options.report({
@@ -105,7 +110,11 @@ export const runFsIndexRebuildTask = async (options: {
     indexStore
   )
   try {
-    const result = await scan(defaultScanConfig({ root: "/" }), onProgress)
+    const fullConfig = defaultScanConfig({ root: "/" })
+    fullConfig.prunePaths = new Set(settings.prunePaths)
+    fullConfig.foldedNames = new Set(settings.foldedNames)
+    fullConfig.statWorkers = settings.statWorkers
+    const result = await scan(fullConfig, onProgress)
     options.report({
       done: result.fileCount,
       total: null,
@@ -119,7 +128,7 @@ export const runFsIndexRebuildTask = async (options: {
       finishedAt: Date.now() / 1000,
       root: "/",
     })
-    diskStore.pruneSnapshots(KEEP_SNAPSHOTS)
+    diskStore.pruneSnapshots(settings.keepSnapshots)
     return {
       result: {
         scope: "full",
