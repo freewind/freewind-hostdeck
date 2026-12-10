@@ -14,6 +14,7 @@ import { filesRoutes } from "./routes/files"
 import { flclashRoutes } from "./routes/flclash"
 import { frpRoutes } from "./routes/frp"
 import { fsIndexRoutes } from "./routes/fs-index"
+import { geminiRoutes } from "./routes/gemini"
 import { hardwareRoutes } from "./routes/hardware"
 import { healthRoutes } from "./routes/health"
 import { hostsRoutes } from "./routes/hosts"
@@ -42,6 +43,7 @@ export const openApiRoutes = {
   ...dashboardRoutes,
   ...portsRoutes,
   ...piRoutes,
+  ...geminiRoutes,
   ...aiAssistantRoutes,
   ...aiTopicRoutes,
   ...aiCallRoutes,
