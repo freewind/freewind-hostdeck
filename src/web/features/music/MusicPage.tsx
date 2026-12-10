@@ -7,7 +7,6 @@ import {
   nextPlayIndex,
 } from "@shared/media"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import { MediaDeleteDialog } from "@web/features/media/MediaDeleteDialog"
 import { MediaFolderManagerDialog } from "@web/features/media/MediaFolderManagerDialog"
@@ -36,6 +35,7 @@ import {
   VolumeX,
 } from "lucide-react"
 import { useMemo, useRef, useState } from "react"
+import { Badge } from "@/registry-reui/bases/base/reui/badge"
 
 const PLAY_MODE_ORDER: MediaPlayMode[] = ["sequence", "loop-one", "shuffle"]
 

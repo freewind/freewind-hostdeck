@@ -1,6 +1,5 @@
 import type { PiBenchmarkResult } from "@shared/api-contract"
 import { HighlightText } from "@web/components/custom/HighlightText"
-import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
   Card,
@@ -39,6 +38,7 @@ import {
 } from "lucide-react"
 import { Fragment, useState } from "react"
 import { toast } from "sonner"
+import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import { benchmarkStatusText } from "./benchmark-status"
 import type { PlaygroundTarget } from "./PlaygroundTab"
 import type { ModelDraft } from "./provider-drafts"

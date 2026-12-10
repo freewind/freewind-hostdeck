@@ -1,6 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Button } from "@web/components/ui/button"
 import {
   Empty,
@@ -19,6 +18,11 @@ import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import { Bot, ChevronDown, MessagesSquare, Settings2 } from "lucide-react"
 import { useCallback, useState } from "react"
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/registry-reui/bases/base/reui/alert"
 import {
   aiTopicKeys,
   useAiTopicMessagesQuery,

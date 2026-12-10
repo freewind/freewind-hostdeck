@@ -5,13 +5,7 @@ import type {
   McpTransport,
 } from "@shared/api-contract"
 
-type BadgeVariant =
-  | "default"
-  | "secondary"
-  | "destructive"
-  | "outline"
-  | "ghost"
-  | "link"
+type BadgeVariant = "default" | "secondary" | "destructive" | "outline"
 
 export const CONNECTION_LABELS: Record<McpConnectionState, string> = {
   connected: "已连接",

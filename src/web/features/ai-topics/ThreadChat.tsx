@@ -1,7 +1,7 @@
 import type { AiTopicMessage, AiTopicThread } from "@shared/api-contract"
 import { formatTimestamp } from "@shared/format"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Skeleton } from "@web/components/ui/skeleton"
+import { Spinner } from "@web/components/ui/spinner"
 import { AgentChat } from "@web/components/vendor/agent-elements/agent-chat"
 import {
   InputBar,
@@ -9,8 +9,13 @@ import {
 } from "@web/components/vendor/agent-elements/input-bar"
 import type { ChatStatus, UIMessage } from "ai"
 import { cn } from "cn"
-import { Archive, LoaderCircle } from "lucide-react"
+import { Archive } from "lucide-react"
 import { useEffect } from "react"
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/registry-reui/bases/base/reui/alert"
 import { useMarkAiTopicThreadRead } from "./queries"
 import { useTopicChat } from "./use-topic-chat"
 
@@ -97,10 +102,7 @@ export const ThreadChat = (props: ThreadChatProps) => {
         </span>
         {running ? (
           <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <LoaderCircle
-              className="size-3.5 animate-spin motion-reduce:animate-none"
-              aria-hidden="true"
-            />
+            <Spinner className="size-3.5" aria-hidden="true" />
             {chat.activity ?? "正在回答"}
           </span>
         ) : null}

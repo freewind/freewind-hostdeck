@@ -1,9 +1,9 @@
 import type { McpServer } from "@shared/api-contract"
-import { Badge } from "@web/components/ui/badge"
 import { Input } from "@web/components/ui/input"
 import { cn } from "cn"
 import { Search } from "lucide-react"
 import { useState } from "react"
+import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import {
   CONNECTION_LABELS,
   CONNECTION_VARIANTS,

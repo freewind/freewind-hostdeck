@@ -1,6 +1,4 @@
 import type { CaddyCertificate } from "@shared/api-contract"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import { Badge } from "@web/components/ui/badge"
 import {
   Card,
   CardContent,
@@ -8,6 +6,12 @@ import {
   CardTitle,
 } from "@web/components/ui/card"
 import { ShieldCheck } from "lucide-react"
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/registry-reui/bases/base/reui/alert"
+import { Badge } from "@/registry-reui/bases/base/reui/badge"
 
 type CertificatesCardProps = {
   certificates: CaddyCertificate[]

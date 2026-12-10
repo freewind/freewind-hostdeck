@@ -7,7 +7,6 @@ import {
   type MediaKind,
 } from "@shared/media"
 import { ActionButton } from "@web/components/custom/ActionButton"
-import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import { Input } from "@web/components/ui/input"
 import {
@@ -30,6 +29,7 @@ import {
   X,
 } from "lucide-react"
 import { useRef } from "react"
+import { Badge } from "@/registry-reui/bases/base/reui/badge"
 
 type MediaToolbarProps = {
   kind: MediaKind

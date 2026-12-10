@@ -3,7 +3,6 @@ import type {
   FlClashClientKind,
 } from "@shared/api-contract"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
   Tabs,
@@ -13,6 +12,7 @@ import {
 } from "@web/components/ui/tabs"
 import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
 import { RefreshCw } from "lucide-react"
+import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import { ConnectionsList } from "./ConnectionsList"
 import { EffectiveRoutingPanel } from "./EffectiveRoutingPanel"
 import { ExitChainCard } from "./ExitChainCard"

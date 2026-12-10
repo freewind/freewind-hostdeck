@@ -6,7 +6,6 @@ import type {
 } from "@shared/api-contract"
 import { describeError } from "@shared/format"
 import { ActionButton } from "@web/components/custom/ActionButton"
-import { Badge } from "@web/components/ui/badge"
 import {
   Empty,
   EmptyDescription,
@@ -19,6 +18,7 @@ import { Input } from "@web/components/ui/input"
 import { ChevronRight, FileText, Play } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
+import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import { useReadMcpResource } from "./queries"
 import { ResultView } from "./ResultView"
 

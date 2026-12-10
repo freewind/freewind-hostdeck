@@ -1,6 +1,5 @@
 import type { CaddyExternalRule, CaddyRule } from "@shared/api-contract"
 import { ActionButton } from "@web/components/custom/ActionButton"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -10,7 +9,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@web/components/ui/alert-dialog"
-import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
   Collapsible,
@@ -43,6 +41,12 @@ import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import { Pause, Pencil, Play, Search, Trash2 } from "lucide-react"
 import { useState } from "react"
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/registry-reui/bases/base/reui/alert"
+import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import { matchConditionOf, matchKindLabel } from "../format"
 
 type RuleListProps = {

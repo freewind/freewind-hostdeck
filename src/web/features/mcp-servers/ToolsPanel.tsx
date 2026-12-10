@@ -1,7 +1,6 @@
 import type { McpCallRecord, McpServer, McpTool } from "@shared/api-contract"
 import { describeError } from "@shared/format"
 import { ActionButton } from "@web/components/custom/ActionButton"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -11,7 +10,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@web/components/ui/alert-dialog"
-import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
   Collapsible,
@@ -30,6 +28,13 @@ import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { ChevronRight, Play, Search, Wrench } from "lucide-react"
 import { useState } from "react"
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/registry-reui/bases/base/reui/alert"
+import { Badge } from "@/registry-reui/bases/base/reui/badge"
+import { CodeBlock } from "@/registry-reui/bases/base/reui/code-block/code-block"
 import { draftToArgs, emptyDraft, type McpFormDraft } from "./form"
 import { prettyJson, toolRisk } from "./format"
 import { useCallMcpTool } from "./queries"
@@ -140,9 +145,11 @@ const ToolTrial = (props: {
 
             <div className="flex min-w-0 flex-col gap-1">
               <span className="text-xs font-medium">将发送的参数</span>
-              <pre className="max-w-full overflow-x-auto rounded-md border bg-muted/40 p-2 font-mono text-xs">
-                {prettyJson(converted.ok ? converted.args : draft)}
-              </pre>
+              <CodeBlock
+                code={prettyJson(converted.ok ? converted.args : draft)}
+                language="json"
+                wrap
+              />
             </div>
 
             {tool.annotations.destructive ? (
@@ -354,9 +361,11 @@ export const ToolsPanel = (props: ToolsPanelProps) => {
           <Alert variant="destructive">
             <AlertTitle>将发送的参数</AlertTitle>
             <AlertDescription>
-              <pre className="mt-1 max-h-48 max-w-full overflow-auto font-mono text-xs">
-                {prettyJson(pending?.args ?? {})}
-              </pre>
+              <CodeBlock
+                code={prettyJson(pending?.args ?? {})}
+                language="json"
+                wrap
+              />
             </AlertDescription>
           </Alert>
           <AlertDialogFooter>

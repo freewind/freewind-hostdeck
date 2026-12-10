@@ -1,6 +1,5 @@
 import type { FlClashClientKind } from "@shared/api-contract"
 import { describeError, formatTimestamp } from "@shared/format"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Button } from "@web/components/ui/button"
 import {
   Tabs,
@@ -11,6 +10,11 @@ import {
 import { Copy } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/registry-reui/bases/base/reui/alert"
 import { SAMPLE_FLCLASH_CONFIG } from "./flclash-config-sample"
 import { GeoDatabasesPanel } from "./GeoDatabasesPanel"
 import { bytesText } from "./geo-shared"

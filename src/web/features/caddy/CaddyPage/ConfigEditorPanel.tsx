@@ -1,6 +1,5 @@
 import type { CaddyValidateResult } from "@shared/api-contract"
 import { ActionButton } from "@web/components/custom/ActionButton"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -20,6 +19,11 @@ import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { Check, ShieldCheck } from "lucide-react"
 import { useState } from "react"
 import { IdeaEditor } from "@/components/freewind/idea-editor"
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/registry-reui/bases/base/reui/alert"
 
 type ConfigEditorPanelProps = {
   configFile: string

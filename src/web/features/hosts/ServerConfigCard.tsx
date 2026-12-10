@@ -4,8 +4,6 @@ import type {
 } from "@shared/api-contract"
 import { ALWAYS_ENABLED_FEATURES, type FeatureKey } from "@shared/features"
 import { describeError } from "@shared/format"
-import { Alert, AlertDescription } from "@web/components/ui/alert"
-import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
   Card,
@@ -25,9 +23,12 @@ import {
   SelectValue,
 } from "@web/components/ui/select"
 import { Skeleton } from "@web/components/ui/skeleton"
-import { LoaderCircle, Save, SlidersHorizontal } from "lucide-react"
+import { Spinner } from "@web/components/ui/spinner"
+import { Save, SlidersHorizontal } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
+import { Alert, AlertDescription } from "@/registry-reui/bases/base/reui/alert"
+import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import {
   useServerConfigQuery,
   useUpdateServerConfig,
@@ -522,7 +523,7 @@ export const ServerConfigCard = ({ hostLabel }: ServerConfigCardProps) => {
                 onClick={() => void handleSave()}
               >
                 {update.isPending ? (
-                  <LoaderCircle aria-hidden="true" className="animate-spin" />
+                  <Spinner aria-hidden="true" />
                 ) : (
                   <Save aria-hidden="true" />
                 )}

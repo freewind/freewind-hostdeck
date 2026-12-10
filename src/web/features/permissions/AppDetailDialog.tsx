@@ -6,7 +6,6 @@ import {
   type PermId,
   type PermissionAuthState,
 } from "@shared/permissions"
-import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
   Dialog,
@@ -24,6 +23,7 @@ import {
   Terminal,
 } from "lucide-react"
 import { useState } from "react"
+import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import { PermissionCellIcon, permissionStateLabel } from "./PermissionCellIcon"
 
 export const AppIconThumb = ({

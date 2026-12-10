@@ -1,6 +1,7 @@
 import type { AiCallMessage } from "@shared/api-contract"
 import { transcribeAiCallAudio } from "@shared/client-api"
-import { LoaderCircle, Mic, TriangleAlert } from "lucide-react"
+import { Spinner } from "@web/components/ui/spinner"
+import { Mic, TriangleAlert } from "lucide-react"
 import { useCallback, useRef, useState } from "react"
 import { TranscriptList } from "./TranscriptList"
 import { useCall } from "./use-call"
@@ -134,10 +135,7 @@ export const CallStage = (props: {
           {statusLabel}
         </span>
         {call.phase === "thinking" || recognizing ? (
-          <LoaderCircle
-            className="size-3.5 animate-spin text-muted-foreground motion-reduce:animate-none"
-            aria-hidden
-          />
+          <Spinner className="size-3.5 text-muted-foreground" aria-hidden />
         ) : null}
       </div>
 

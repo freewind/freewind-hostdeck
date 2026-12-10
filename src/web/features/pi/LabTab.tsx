@@ -35,6 +35,7 @@ import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
 import { IdeaEditor } from "@/components/freewind/idea-editor"
+import { CodeBlock } from "@/registry-reui/bases/base/reui/code-block/code-block"
 import { usePiModels } from "./queries"
 
 /**
@@ -475,20 +476,22 @@ export const LabTab = ({
           <p role="status">
             {run.data.status}：{run.data.message}
           </p>
-          <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-all">
-            {run.data.text}
-          </pre>
+          <CodeBlock code={run.data.text} language="text" wrap />
           <details>
             <summary>Thinking 输出</summary>
-            <pre className="overflow-auto whitespace-pre-wrap break-all">
-              {run.data.thinking || "没有可见思考内容，不代表不支持思考"}
-            </pre>
+            <CodeBlock
+              code={run.data.thinking || "没有可见思考内容，不代表不支持思考"}
+              language="text"
+              wrap
+            />
           </details>
           <details>
             <summary>输入及实际发送的脱敏 payload</summary>
-            <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-all">
-              {run.data.input}\n{run.data.payload}
-            </pre>
+            <CodeBlock
+              code={`${run.data.input}\n${run.data.payload}`}
+              language="text"
+              wrap
+            />
           </details>
           {run.data.samples.map((sample) => (
             <div
@@ -499,9 +502,11 @@ export const LabTab = ({
                 {sample.requestedThinking} / 请求 {sample.requestedMaxTokens}{" "}
                 tokens：{sample.status}；停止原因 {sample.stopReason ?? "未知"}
               </p>
-              <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-all">
-                {sample.sentParameters}
-              </pre>
+              <CodeBlock
+                code={sample.sentParameters ?? ""}
+                language="text"
+                wrap
+              />
             </div>
           ))}
         </article>

@@ -14,7 +14,6 @@ import {
   type PermissionAuthState,
 } from "@shared/permissions"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,7 +24,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@web/components/ui/alert-dialog"
-import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
   DropdownMenu,
@@ -47,6 +45,12 @@ import {
 } from "lucide-react"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/registry-reui/bases/base/reui/alert"
+import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import { AppDetailDialog, AppIconThumb } from "./AppDetailDialog"
 import { PermissionCellIcon } from "./PermissionCellIcon"
 import {

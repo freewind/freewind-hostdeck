@@ -1,7 +1,6 @@
 import type { McpServer, McpServerInput } from "@shared/api-contract"
 import { describeError } from "@shared/format"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Button } from "@web/components/ui/button"
 import {
   Empty,
@@ -15,6 +14,11 @@ import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import { Blocks, Plus, RefreshCw } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/registry-reui/bases/base/reui/alert"
 import {
   useConnectMcpServer,
   useCreateMcpServer,

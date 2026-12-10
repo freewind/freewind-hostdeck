@@ -1,7 +1,12 @@
 import type { McpServer } from "@shared/api-contract"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Button } from "@web/components/ui/button"
 import { RefreshCw } from "lucide-react"
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/registry-reui/bases/base/reui/alert"
+import { CodeBlock } from "@/registry-reui/bases/base/reui/code-block/code-block"
 import { useMcpLogsQuery } from "./queries"
 
 /**
@@ -54,9 +59,7 @@ export const ServerLogs = (props: { server: McpServer }) => {
               日志较长，只保留并显示最近一段。
             </span>
           ) : null}
-          <pre className="max-h-80 max-w-full overflow-auto rounded-md border bg-muted/40 p-2 font-mono text-xs whitespace-pre-wrap break-all">
-            {lines.join("\n")}
-          </pre>
+          <CodeBlock code={lines.join("\n")} language="text" wrap />
         </div>
       )}
     </section>

@@ -1,5 +1,4 @@
 import type { McpCallRecord } from "@shared/api-contract"
-import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
   Empty,
@@ -11,6 +10,8 @@ import {
 import { Skeleton } from "@web/components/ui/skeleton"
 import { History, RefreshCw } from "lucide-react"
 import { useState } from "react"
+import { Badge } from "@/registry-reui/bases/base/reui/badge"
+import { CodeBlock } from "@/registry-reui/bases/base/reui/code-block/code-block"
 import {
   CALL_STATUS_LABELS,
   CALL_STATUS_VARIANTS,
@@ -135,9 +136,11 @@ export const CallRecords = (props: { serverId: string | null }) => {
                 <div className="flex min-w-0 flex-col gap-3 border-t p-3">
                   <div className="flex min-w-0 flex-col gap-1">
                     <span className="text-xs font-medium">入参</span>
-                    <pre className="max-w-full overflow-x-auto rounded-md border bg-muted/40 p-2 font-mono text-xs">
-                      {prettyJson(record.request)}
-                    </pre>
+                    <CodeBlock
+                      code={prettyJson(record.request)}
+                      language="json"
+                      wrap
+                    />
                   </div>
                   <ResultView record={record} />
                 </div>

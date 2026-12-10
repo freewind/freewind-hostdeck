@@ -1,7 +1,11 @@
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Button } from "@web/components/ui/button"
 import { AlertTriangle, RefreshCw, Server } from "lucide-react"
 import { Component, type ErrorInfo, type ReactNode } from "react"
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/registry-reui/bases/base/reui/alert"
 
 type Props = {
   hostLabel: string

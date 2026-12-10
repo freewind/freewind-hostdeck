@@ -3,7 +3,6 @@ import type { AiAssistantSettingsMutationSchema } from "@shared/api-contract/sch
 import { AI_ASSISTANT_THINKING_LEVELS } from "@shared/api-contract/schemas/ai-assistant"
 import { saveAiAssistantSettings } from "@shared/client-api"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Button } from "@web/components/ui/button"
 import {
   Card,
@@ -32,6 +31,11 @@ import { useState } from "react"
 import { toast } from "sonner"
 import type { z } from "zod"
 import { IdeaEditor } from "@/components/freewind/idea-editor"
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/registry-reui/bases/base/reui/alert"
 import {
   aiAssistantKeys,
   useAiAssistantSettings,

@@ -1,7 +1,6 @@
 import type { HostSource, HostTestResult } from "@shared/api-contract"
 import { describeError } from "@shared/format"
 import { validateHostAddress } from "@shared/hosts"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Button } from "@web/components/ui/button"
 import { Checkbox } from "@web/components/ui/checkbox"
 import {
@@ -14,13 +13,14 @@ import {
 } from "@web/components/ui/dialog"
 import { Input } from "@web/components/ui/input"
 import { Label } from "@web/components/ui/label"
-import {
-  CheckCircle2,
-  LoaderCircle,
-  PlugZap,
-  TriangleAlert,
-} from "lucide-react"
+import { Spinner } from "@web/components/ui/spinner"
+import { CheckCircle2, PlugZap, TriangleAlert } from "lucide-react"
 import { type FormEvent, useState } from "react"
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/registry-reui/bases/base/reui/alert"
 import { useTestRemoteHost } from "./queries"
 
 export type HostFormInitialValue = {
@@ -297,7 +297,7 @@ export const HostFormDialog = ({
               onClick={() => void handleTest()}
             >
               {testMutation.isPending ? (
-                <LoaderCircle aria-hidden="true" className="animate-spin" />
+                <Spinner aria-hidden="true" />
               ) : (
                 <PlugZap aria-hidden="true" />
               )}

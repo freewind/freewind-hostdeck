@@ -1,11 +1,11 @@
 import { login, writeAccessPasswordCookie } from "@shared/client-api"
 import { describeError } from "@shared/format"
-import { Alert, AlertDescription } from "@web/components/ui/alert"
 import { Button } from "@web/components/ui/button"
 import { Checkbox } from "@web/components/ui/checkbox"
 import { Input } from "@web/components/ui/input"
 import { Label } from "@web/components/ui/label"
 import { type FormEvent, useState } from "react"
+import { Alert, AlertDescription } from "@/registry-reui/bases/base/reui/alert"
 
 type LoginPageProps = {
   configured: boolean

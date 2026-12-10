@@ -1,4 +1,3 @@
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Button } from "@web/components/ui/button"
 import {
   Sheet,
@@ -16,6 +15,11 @@ import {
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { ArrowRight, Plus } from "lucide-react"
 import { useEffect } from "react"
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/registry-reui/bases/base/reui/alert"
 import { AiAssistantToolCard } from "./AiAssistantToolCard"
 import { useAiAssistantSettings } from "./queries"
 import { useAiAssistantLocalStore } from "./store"

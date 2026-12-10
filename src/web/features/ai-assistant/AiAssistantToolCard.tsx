@@ -1,6 +1,7 @@
-import { Badge } from "@web/components/ui/badge"
 import type { CustomToolRendererProps } from "@web/components/vendor/agent-elements/types"
 import { Link2 } from "lucide-react"
+import { Badge } from "@/registry-reui/bases/base/reui/badge"
+import { CodeBlock } from "@/registry-reui/bases/base/reui/code-block/code-block"
 
 /** 后端工具结果是 pi 的 `{ content: [{ type, text }], details }` 形状。 */
 const unwrapToolOutput = (output: unknown): unknown => {
@@ -76,9 +77,7 @@ export const AiAssistantToolCard = (props: CustomToolRendererProps) => {
         <Badge variant={badgeVariant}>{badgeLabel}</Badge>
       </div>
       {body !== undefined && body !== null && props.status !== "pending" ? (
-        <pre className="mt-2 max-h-40 min-w-0 overflow-auto whitespace-pre-wrap break-words rounded bg-background/60 p-2 font-mono text-[0.6875rem] text-muted-foreground">
-          {summarize(body)}
-        </pre>
+        <CodeBlock code={summarize(body)} language="text" wrap />
       ) : null}
     </div>
   )

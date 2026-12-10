@@ -1,9 +1,14 @@
 import type { McpCallRecord, McpContentBlock } from "@shared/api-contract"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import { Copy } from "lucide-react"
 import { toast } from "sonner"
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/registry-reui/bases/base/reui/alert"
+import { Badge } from "@/registry-reui/bases/base/reui/badge"
+import { CodeBlock } from "@/registry-reui/bases/base/reui/code-block/code-block"
 import {
   CALL_STATUS_LABELS,
   CALL_STATUS_VARIANTS,
@@ -40,19 +45,11 @@ const ContentBlock = (props: { block: McpContentBlock }) => {
   const { block } = props
 
   if (block.type === "text") {
-    return (
-      <pre className="max-w-full overflow-x-auto rounded-md border bg-muted/40 p-2.5 font-mono text-xs whitespace-pre-wrap break-words">
-        {block.text}
-      </pre>
-    )
+    return <CodeBlock code={block.text} language="text" wrap />
   }
 
   if (block.type === "json") {
-    return (
-      <pre className="max-w-full overflow-x-auto rounded-md border bg-muted/40 p-2.5 font-mono text-xs">
-        {prettyJson(block.value)}
-      </pre>
-    )
+    return <CodeBlock code={prettyJson(block.value)} language="json" wrap />
   }
 
   if (block.type === "image") {
@@ -77,9 +74,7 @@ const ContentBlock = (props: { block: McpContentBlock }) => {
         <span className="min-w-0 truncate font-mono text-xs">{block.uri}</span>
         <span className="text-xs text-muted-foreground">{block.mimeType}</span>
       </div>
-      <pre className="max-w-full overflow-x-auto rounded-md border bg-muted/40 p-2.5 font-mono text-xs whitespace-pre-wrap break-words">
-        {block.text}
-      </pre>
+      <CodeBlock code={block.text} language="text" wrap />
     </div>
   )
 }

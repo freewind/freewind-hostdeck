@@ -1,7 +1,5 @@
 import type { HardwareOverview } from "@shared/api-contract"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
   Card,
@@ -24,6 +22,12 @@ import { Separator } from "@web/components/ui/separator"
 import { Skeleton } from "@web/components/ui/skeleton"
 import { CircuitBoard, Copy, Download, RefreshCw } from "lucide-react"
 import type { ReactNode } from "react"
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/registry-reui/bases/base/reui/alert"
+import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import {
   formatHardwareBytes,
   formatHardwareValue,

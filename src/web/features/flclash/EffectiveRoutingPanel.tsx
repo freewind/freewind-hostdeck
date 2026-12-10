@@ -3,8 +3,6 @@ import {
   TABLE_PAGE_SIZE,
   TablePagination,
 } from "@web/components/custom/TablePagination"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
   Card,
@@ -29,6 +27,12 @@ import {
 } from "@web/components/ui/table"
 import { ChevronRight, X } from "lucide-react"
 import { useMemo, useState } from "react"
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/registry-reui/bases/base/reui/alert"
+import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import { useFlClashRoutingQuery } from "./queries"
 
 export const EffectiveRoutingPanel = () => {

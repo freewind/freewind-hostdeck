@@ -5,7 +5,6 @@ import type {
   McpTransport,
 } from "@shared/api-contract"
 import { ActionButton } from "@web/components/custom/ActionButton"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Button } from "@web/components/ui/button"
 import { Checkbox } from "@web/components/ui/checkbox"
 import {
@@ -40,6 +39,11 @@ import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { Plus, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { IdeaEditor } from "@/components/freewind/idea-editor"
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/registry-reui/bases/base/reui/alert"
 
 /**
  * 环境变量/请求头的编辑行。

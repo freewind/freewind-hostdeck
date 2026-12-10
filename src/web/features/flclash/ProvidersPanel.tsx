@@ -1,7 +1,5 @@
 import type { FlClashClientKind, FlClashProvider } from "@shared/api-contract"
 import { describeError, formatTimestamp } from "@shared/format"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
   Collapsible,
@@ -19,6 +17,12 @@ import { Table, TableBody, TableCell, TableRow } from "@web/components/ui/table"
 import { ChevronRight, CircleCheck, Copy, FileCode } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/registry-reui/bases/base/reui/alert"
+import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import {
   useFlClashProviderFileQuery,
   useFlClashProvidersQuery,

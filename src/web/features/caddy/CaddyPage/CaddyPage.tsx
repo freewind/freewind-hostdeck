@@ -1,7 +1,6 @@
 import type { CaddyRule, CaddyRuleInput } from "@shared/api-contract"
 import { ActionButton } from "@web/components/custom/ActionButton"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -31,6 +30,11 @@ import {
   Square,
 } from "lucide-react"
 import { useState } from "react"
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/registry-reui/bases/base/reui/alert"
 import { changeSummaryOf } from "../format"
 import { CertificatesCard } from "./CertificatesCard"
 import { ConfigEditorPanel } from "./ConfigEditorPanel"

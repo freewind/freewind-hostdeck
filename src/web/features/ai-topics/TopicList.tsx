@@ -16,9 +16,10 @@ import {
 import { Input } from "@web/components/ui/input"
 import { Label } from "@web/components/ui/label"
 import { Skeleton } from "@web/components/ui/skeleton"
+import { Spinner } from "@web/components/ui/spinner"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { cn } from "cn"
-import { LoaderCircle, MessageSquarePlus, Plus } from "lucide-react"
+import { MessageSquarePlus, Plus } from "lucide-react"
 import { useState } from "react"
 
 type TopicListProps = {
@@ -104,8 +105,8 @@ export const TopicList = (props: TopicListProps) => {
                 >
                   <span className="min-w-0 flex-1 truncate">{topic.title}</span>
                   {topic.status === "running" ? (
-                    <LoaderCircle
-                      className="size-3.5 shrink-0 animate-spin text-muted-foreground motion-reduce:animate-none"
+                    <Spinner
+                      className="size-3.5 shrink-0 text-muted-foreground"
                       aria-label="正在执行"
                     />
                   ) : null}

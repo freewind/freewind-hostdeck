@@ -1,8 +1,6 @@
 import { fetchHosts, getActiveHostId } from "@shared/client-api"
 import { describeError } from "@shared/format"
 import { useQuery } from "@tanstack/react-query"
-import { Alert, AlertDescription } from "@web/components/ui/alert"
-import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
   Card,
@@ -20,6 +18,8 @@ import { Input } from "@web/components/ui/input"
 import { ChevronRight, Copy, Link2, Power, RefreshCw } from "lucide-react"
 import { useMemo } from "react"
 import { toast } from "sonner"
+import { Alert, AlertDescription } from "@/registry-reui/bases/base/reui/alert"
+import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import {
   useFlClashLanSubscriptionQuery,
   useUpdateFlClashLanSubscription,

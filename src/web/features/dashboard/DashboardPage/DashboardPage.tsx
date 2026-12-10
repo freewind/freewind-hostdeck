@@ -2,8 +2,6 @@ import type { DiskVolume } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
 import { useNavigate } from "@tanstack/react-router"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
   Card,
@@ -52,6 +50,12 @@ import {
   RefreshCw,
 } from "lucide-react"
 import type { ReactNode } from "react"
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/registry-reui/bases/base/reui/alert"
+import { Badge } from "@/registry-reui/bases/base/reui/badge"
 
 /** 端口卡只做摘要：完整列表在「端口管理」页，卡片里不再自己滚。 */
 const PORT_SUMMARY_LIMIT = 6

@@ -1,5 +1,4 @@
 import { describeError } from "@shared/format"
-import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
   Empty,
@@ -20,6 +19,7 @@ import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { usePwaStatus } from "@web/hooks/use-pwa-status"
 import { Clock } from "lucide-react"
 import { useState } from "react"
+import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import { useActiveTasks, useRecentTasks } from "./queries"
 import { TaskCard } from "./TaskCard"
 import { useTaskRecovery } from "./useTaskRecovery"

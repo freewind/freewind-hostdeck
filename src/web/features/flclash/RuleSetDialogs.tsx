@@ -14,7 +14,6 @@ import {
 import { describeError } from "@shared/format"
 import { useQuery } from "@tanstack/react-query"
 import { ActionButton } from "@web/components/custom/ActionButton"
-import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import { Checkbox } from "@web/components/ui/checkbox"
 import {
@@ -43,6 +42,7 @@ import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
 import { Copy } from "lucide-react"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
+import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import { useImportFlClashRuleSet } from "./queries"
 import { PlainYaml } from "./yaml-highlight"
 

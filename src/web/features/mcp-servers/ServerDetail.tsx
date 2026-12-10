@@ -1,6 +1,5 @@
 import type { McpServer } from "@shared/api-contract"
 import { ActionButton } from "@web/components/custom/ActionButton"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -10,7 +9,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@web/components/ui/alert-dialog"
-import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import { Separator } from "@web/components/ui/separator"
 import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
@@ -19,6 +17,13 @@ import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { ArrowLeft, Copy, Pencil, Plug, PlugZap, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/registry-reui/bases/base/reui/alert"
+import { Badge } from "@/registry-reui/bases/base/reui/badge"
+import { CodeBlock } from "@/registry-reui/bases/base/reui/code-block/code-block"
 import { CallRecords } from "./CallRecords"
 import {
   CONNECTION_LABELS,
@@ -99,14 +104,13 @@ const ConfigSummary = (props: { server: McpServer }) => {
         </Button>
       </div>
       {config.transport === "stdio" ? (
-        <pre className="max-w-full overflow-x-auto rounded-md border bg-muted/40 p-2 font-mono text-xs whitespace-pre-wrap break-words">
-          {[config.command, ...config.args].join(" ")}
-          {config.cwd ? `\n\n工作目录：${config.cwd}` : ""}
-        </pre>
+        <CodeBlock
+          code={`${[config.command, ...config.args].join(" ")}${config.cwd ? `\n\n工作目录：${config.cwd}` : ""}`}
+          language="bash"
+          wrap
+        />
       ) : (
-        <pre className="max-w-full overflow-x-auto rounded-md border bg-muted/40 p-2 font-mono text-xs whitespace-pre-wrap break-words">
-          {config.url}
-        </pre>
+        <CodeBlock code={config.url} language="text" wrap />
       )}
       {config.transport === "stdio" && config.env.length > 0 ? (
         <div className="flex min-w-0 flex-col gap-1">

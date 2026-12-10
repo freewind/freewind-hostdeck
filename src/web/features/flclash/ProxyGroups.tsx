@@ -1,7 +1,6 @@
 import type { FlClashProxiesResponse, FlClashProxy } from "@shared/api-contract"
 import { describeError } from "@shared/format"
 import { SortableTableHead } from "@web/components/custom/SortableTableHead"
-import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
   Card,
@@ -22,6 +21,7 @@ import { useTableSort } from "@web/hooks/use-table-sort"
 import { Gauge, Pin, PinOff } from "lucide-react"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
+import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import {
   useSelectFlClashProxy,
   useTestFlClashProxyDelay,

@@ -4,7 +4,6 @@ import {
   TABLE_PAGE_SIZE,
   TablePagination,
 } from "@web/components/custom/TablePagination"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import {
   InputGroup,
   InputGroupAddon,
@@ -27,6 +26,11 @@ import {
 } from "@web/components/ui/tabs"
 import { X } from "lucide-react"
 import { type ReactNode, useState } from "react"
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/registry-reui/bases/base/reui/alert"
 import { bytesText, GeoIntro, HeaderHelp } from "./geo-shared"
 import {
   useFlClashAsnQuery,

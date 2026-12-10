@@ -5,7 +5,6 @@ import type {
 } from "@shared/api-contract"
 import { describeError } from "@shared/format"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -16,7 +15,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@web/components/ui/alert-dialog"
-import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
   Card,
@@ -35,11 +33,11 @@ import {
 import { Input } from "@web/components/ui/input"
 import { Label } from "@web/components/ui/label"
 import { Skeleton } from "@web/components/ui/skeleton"
+import { Spinner } from "@web/components/ui/spinner"
 import { useEditorKeymapStore } from "@web/hooks/use-editor-keymap"
 import {
   ArrowRight,
   Laptop,
-  LoaderCircle,
   Pencil,
   PlugZap,
   Plus,
@@ -52,6 +50,12 @@ import { type ReactNode, useState } from "react"
 import { toast } from "sonner"
 import { EDITOR_COMMANDS } from "@/components/freewind/idea-editor"
 import { EditorKeymapPanel } from "@/components/freewind/idea-editor-bars"
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/registry-reui/bases/base/reui/alert"
+import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import {
   HostFormDialog,
   type HostFormInitialValue,
@@ -267,7 +271,7 @@ export const HostSettingsPage = ({
               onClick={() => void handleRefreshDiscover()}
             >
               {discover.isPending ? (
-                <LoaderCircle aria-hidden="true" className="animate-spin" />
+                <Spinner aria-hidden="true" />
               ) : (
                 <RefreshCw aria-hidden="true" />
               )}
@@ -550,10 +554,7 @@ export const HostSettingsPage = ({
                         onClick={() => void handleTestSaved(item)}
                       >
                         {testingHostId === item.id ? (
-                          <LoaderCircle
-                            aria-hidden="true"
-                            className="animate-spin"
-                          />
+                          <Spinner aria-hidden="true" />
                         ) : (
                           <PlugZap aria-hidden="true" />
                         )}
