@@ -13,7 +13,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@web/components/ui/alert-dialog"
-import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
   Card,
@@ -61,6 +60,8 @@ import {
 } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
+import { Badge } from "@/registry-reui/bases/base/reui/badge"
+import { CodeBlock } from "@/registry-reui/bases/base/reui/code-block/code-block"
 import { ProxyFormDialog } from "./ProxyFormDialog"
 import { ProxyTable } from "./ProxyTable"
 
@@ -257,7 +258,7 @@ export const FrpPage = () => {
               有未保存的改动
             </Badge>
           ) : model.hasConfig ? (
-            <Badge variant="ghost">已保存</Badge>
+            <Badge variant="outline">已保存</Badge>
           ) : (
             <Badge variant="outline" className="text-muted-foreground">
               配置未读到
@@ -407,9 +408,7 @@ export const FrpPage = () => {
                   aria-label="frpc 配置预览"
                   className="max-h-72 min-w-0 overflow-auto"
                 >
-                  <pre className="w-max min-w-full p-3 font-mono text-[0.6875rem] leading-relaxed whitespace-pre">
-                    {model.toml}
-                  </pre>
+                  <CodeBlock code={model.toml} language="toml" />
                 </section>
               </CollapsibleContent>
             </Card>
@@ -424,7 +423,7 @@ export const FrpPage = () => {
             有未保存的改动
           </Badge>
         ) : (
-          <Badge variant="ghost">已保存</Badge>
+          <Badge variant="outline">已保存</Badge>
         )}
         {model.dirty ? (
           <Button

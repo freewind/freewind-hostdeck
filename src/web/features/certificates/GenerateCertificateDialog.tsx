@@ -2,7 +2,6 @@ import type { GenerateCertificateResponse } from "@shared/api-contract"
 import type { CertificateGeneratePurpose } from "@shared/certificates"
 import { describeError } from "@shared/format"
 import { ActionButton } from "@web/components/custom/ActionButton"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Button } from "@web/components/ui/button"
 import {
   Dialog,
@@ -24,6 +23,12 @@ import {
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { useState } from "react"
 import { toast } from "sonner"
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/registry-reui/bases/base/reui/alert"
+import { CodeBlock } from "@/registry-reui/bases/base/reui/code-block/code-block"
 import { GENERATE_PURPOSE_LABELS } from "./format"
 import { useGenerateCertificate } from "./queries"
 
@@ -145,9 +150,11 @@ export const GenerateCertificateDialog = (
               <AlertDescription className="space-y-1.5 break-all text-xs">
                 <p>{partialResult.trustError}</p>
                 {partialResult.manualTrustCommand ? (
-                  <pre className="rounded bg-muted p-2 font-mono text-[11px]">
-                    {partialResult.manualTrustCommand}
-                  </pre>
+                  <CodeBlock
+                    code={partialResult.manualTrustCommand}
+                    language="bash"
+                    wrap
+                  />
                 ) : null}
               </AlertDescription>
             </Alert>

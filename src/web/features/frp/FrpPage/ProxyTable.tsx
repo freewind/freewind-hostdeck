@@ -16,6 +16,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@web/components/ui/empty"
+import { Spinner } from "@web/components/ui/spinner"
 import {
   Table,
   TableBody,
@@ -31,13 +32,7 @@ import {
 } from "@web/components/ui/tooltip"
 import type { FrpPageModel } from "@web/features/frp/useFrp"
 import { cn } from "@web/lib/utils"
-import {
-  LoaderCircle,
-  MoreHorizontal,
-  Pencil,
-  Radar,
-  Trash2,
-} from "lucide-react"
+import { MoreHorizontal, Pencil, Radar, Trash2 } from "lucide-react"
 
 type ProxyTableProps = {
   model: FrpPageModel
@@ -106,7 +101,7 @@ export const ProxyTable = (props: ProxyTableProps) => {
               <TableCell>
                 {checking ? (
                   <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <LoaderCircle className="size-3.5 animate-spin" />
+                    <Spinner aria-hidden />
                     探测中
                   </span>
                 ) : probe ? (

@@ -11,6 +11,7 @@ import {
   EmptyTitle,
 } from "@web/components/ui/empty"
 import { Skeleton } from "@web/components/ui/skeleton"
+import { Spinner } from "@web/components/ui/spinner"
 import {
   Table,
   TableBody,
@@ -23,7 +24,6 @@ import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
 import {
   DatabaseBackup as DatabaseBackupIcon,
   Download,
-  LoaderCircle,
   Plus,
   RefreshCw,
   Trash,
@@ -144,7 +144,7 @@ const BackupRow = (props: {
           {downloading ? (
             <div className="flex flex-col items-start gap-1">
               <Button variant="outline" size="sm" onClick={onCancelDownload}>
-                <LoaderCircle className="animate-spin" aria-hidden="true" />
+                <Spinner aria-hidden />
                 取消下载
               </Button>
               {downloadProgress === null ? null : (
@@ -255,7 +255,7 @@ export const BackupsPanel = () => {
             onClick={() => void model.createBackup()}
           >
             {model.createBusy ? (
-              <LoaderCircle className="animate-spin" aria-hidden="true" />
+              <Spinner aria-hidden />
             ) : (
               <Plus aria-hidden="true" />
             )}
@@ -271,11 +271,7 @@ export const BackupsPanel = () => {
           </Button>
           {model.importing ? (
             <span className="flex items-center gap-2 text-xs">
-              <LoaderCircle
-                className="animate-spin"
-                aria-hidden="true"
-                size={14}
-              />
+              <Spinner aria-hidden />
               正在导入备份…
               {model.importProgress === null
                 ? null

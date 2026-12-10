@@ -21,6 +21,7 @@ import {
 } from "@web/features/docker/queries"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { RefreshCw } from "lucide-react"
+import { CodeBlock } from "@/registry-reui/bases/base/reui/code-block/code-block"
 
 type ContainerLogsSheetProps = {
   container: DockerContainer | null
@@ -110,9 +111,11 @@ export const ContainerLogsSheet = (props: ContainerLogsSheetProps) => {
                 </p>
               ) : null}
               {/* 窄屏在抽屉内局部滚动：长行折行而不是把页面撑宽 */}
-              <pre className="min-w-0 whitespace-pre-wrap break-words font-mono text-xs leading-relaxed">
-                {logs.data.lines.join("\n")}
-              </pre>
+              <CodeBlock
+                code={logs.data.lines.join("\n")}
+                language="text"
+                wrap
+              />
             </>
           ) : (
             <p className="text-sm text-muted-foreground">

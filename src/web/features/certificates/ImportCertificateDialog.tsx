@@ -1,7 +1,6 @@
 import type { ImportCertificateResponse } from "@shared/api-contract"
 import { describeError } from "@shared/format"
 import { ActionButton } from "@web/components/custom/ActionButton"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Button, buttonVariants } from "@web/components/ui/button"
 import {
   Dialog,
@@ -31,6 +30,12 @@ import { Upload } from "lucide-react"
 import { type ChangeEvent, useState } from "react"
 import { toast } from "sonner"
 import { IdeaEditor } from "@/components/freewind/idea-editor"
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/registry-reui/bases/base/reui/alert"
+import { CodeBlock } from "@/registry-reui/bases/base/reui/code-block/code-block"
 import { useImportCertificate } from "./queries"
 
 type ImportCertificateDialogProps = {
@@ -179,9 +184,11 @@ export const ImportCertificateDialog = (
               <AlertDescription className="space-y-1.5 break-all text-xs">
                 <p>{partialResult.trustError}</p>
                 {partialResult.manualTrustCommand ? (
-                  <pre className="rounded bg-muted p-2 font-mono text-[11px]">
-                    {partialResult.manualTrustCommand}
-                  </pre>
+                  <CodeBlock
+                    code={partialResult.manualTrustCommand}
+                    language="bash"
+                    wrap
+                  />
                 ) : null}
               </AlertDescription>
             </Alert>

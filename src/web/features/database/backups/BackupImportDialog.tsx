@@ -13,7 +13,8 @@ import {
 import { Input } from "@web/components/ui/input"
 import { Label } from "@web/components/ui/label"
 import { Progress } from "@web/components/ui/progress"
-import { LoaderCircle, Upload } from "lucide-react"
+import { Spinner } from "@web/components/ui/spinner"
+import { Upload } from "lucide-react"
 import { useState } from "react"
 import { formatProgress, progressPercent } from "./labels"
 import type { TransferProgress } from "./useBackups"
@@ -92,7 +93,7 @@ export const BackupImportDialog = (props: BackupImportDialogProps) => {
           {importing ? (
             <Alert>
               <AlertTitle className="flex items-center gap-2">
-                <LoaderCircle className="animate-spin" aria-hidden="true" />
+                <Spinner aria-hidden />
                 正在导入
               </AlertTitle>
               <AlertDescription className="space-y-2">

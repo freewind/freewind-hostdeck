@@ -1,7 +1,6 @@
 import type { ServiceLogStream, SystemService } from "@shared/api-contract"
 import { describeError, formatBytes, formatTimestamp } from "@shared/format"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
   Card,
@@ -29,6 +28,8 @@ import {
 import type { InspectorTab } from "@web/features/system-services/store"
 import { ChevronUp, Copy, FolderOpen, RefreshCw, X } from "lucide-react"
 import { useMemo, useState } from "react"
+import { Badge } from "@/registry-reui/bases/base/reui/badge"
+import { CodeBlock } from "@/registry-reui/bases/base/reui/code-block/code-block"
 
 type Props = {
   service: SystemService
@@ -200,9 +201,7 @@ const ServiceLogsPane = (props: {
               {keyword ? "没有匹配关键词的日志行" : "日志文件当前为空"}
             </p>
           ) : (
-            <pre className="max-h-[420px] overflow-y-auto rounded-md border bg-background/80 p-3 font-mono text-xs leading-5 break-all whitespace-pre-wrap">
-              {displayedContent}
-            </pre>
+            <CodeBlock code={displayedContent} language="text" wrap />
           )}
         </>
       ) : null}
@@ -405,9 +404,7 @@ export const ServiceInlineDetail = ({
                 </Button>
               </div>
             </div>
-            <pre className="max-h-[420px] overflow-y-auto rounded-md border bg-background/80 p-3 font-mono text-xs leading-5 break-all whitespace-pre-wrap">
-              {service.plist}
-            </pre>
+            <CodeBlock code={service.plist} language="xml" wrap />
           </TabsContent>
         </Tabs>
       </div>
