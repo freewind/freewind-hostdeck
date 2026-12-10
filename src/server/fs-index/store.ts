@@ -228,7 +228,10 @@ const deepestPatchFor = (
   return best
 }
 
-const toGrowthEntry = (node: FsIndexNode, baselineSize: number): GrowthEntry => ({
+const toGrowthEntry = (
+  node: FsIndexNode,
+  baselineSize: number
+): GrowthEntry => ({
   path: node.path,
   name: node.name,
   kind: node.kind,
@@ -257,7 +260,10 @@ export class FsIndexStore {
   private readonly patchesDir: string
   private readonly stagingDir: string
   private readonly lockPath: string
-  private readonly jsonCache = new Map<string, { key: string; value: unknown }>()
+  private readonly jsonCache = new Map<
+    string,
+    { key: string; value: unknown }
+  >()
 
   constructor(readonly dir: string = FS_INDEX_DIR) {
     this.manifestPath = path.join(dir, "manifest.json")
@@ -298,7 +304,12 @@ export class FsIndexStore {
   }
 
   private manifest(cached = true): Manifest {
-    return this.readJson(this.manifestPath, parseManifest, emptyManifest, cached)
+    return this.readJson(
+      this.manifestPath,
+      parseManifest,
+      emptyManifest,
+      cached
+    )
   }
 
   private mutations(baseSnapshotId: number | null, cached = true): Mutations {
@@ -342,7 +353,10 @@ export class FsIndexStore {
           continue
         }
         if (Date.now() > deadline) {
-          throw new PublicOperationError(409, "文件索引正在被其它任务更新，请稍后重试")
+          throw new PublicOperationError(
+            409,
+            "文件索引正在被其它任务更新，请稍后重试"
+          )
         }
         sleepSync(25)
       }
@@ -370,7 +384,10 @@ export class FsIndexStore {
     return manifest.currentSnapshotId !== null || manifest.patches.length > 0
   }
 
-  private withReader<T>(file: string, fn: (reader: FsIndexReader) => T): T | null {
+  private withReader<T>(
+    file: string,
+    fn: (reader: FsIndexReader) => T
+  ): T | null {
     if (!existsSync(file)) return null
     const reader = new FsIndexReader(file)
     try {
@@ -400,18 +417,25 @@ export class FsIndexStore {
         ? this.snapshotFilePath(manifest.currentSnapshotId)
         : null
     if (!file) return null
-    const node = this.withReader(file, (reader) => reader.findNodeByPath(target))
+    const node = this.withReader(file, (reader) =>
+      reader.findNodeByPath(target)
+    )
     if (!node) return null
     return Math.max(0, node.size + (node.kind === "dir" ? extra : 0))
   }
 
-  private propagateDelta(target: string, delta: number, mutations: Mutations): void {
+  private propagateDelta(
+    target: string,
+    delta: number,
+    mutations: Mutations
+  ): void {
     if (delta === 0) return
     let cursor = target
     while (cursor !== "/") {
       const parent = parentOf(cursor)
       if (!parent) break
-      mutations.dirSizeDeltas[parent] = (mutations.dirSizeDeltas[parent] ?? 0) + delta
+      mutations.dirSizeDeltas[parent] =
+        (mutations.dirSizeDeltas[parent] ?? 0) + delta
       cursor = parent
     }
   }
@@ -426,7 +450,9 @@ export class FsIndexStore {
     }
     if (!isDeletedIn(target, mutations)) {
       mutations.deletedPrefixes = [
-        ...mutations.deletedPrefixes.filter((prefix) => !isUnderPrefix(prefix, target)),
+        ...mutations.deletedPrefixes.filter(
+          (prefix) => !isUnderPrefix(prefix, target)
+        ),
         target,
       ]
     }
@@ -535,8 +561,9 @@ export class FsIndexStore {
       // 保留的补丁比新快照更新：把两者对该子树大小的差值补到祖先目录
       for (const patch of kept) {
         const baseSize =
-          this.withReader(finalPath, (reader) => reader.findNodeByPath(patch.rootPath))
-            ?.size ?? 0
+          this.withReader(finalPath, (reader) =>
+            reader.findNodeByPath(patch.rootPath)
+          )?.size ?? 0
         this.propagateDelta(patch.rootPath, patch.totalSize - baseSize, fresh)
       }
       manifest.patches = kept
@@ -610,7 +637,11 @@ export class FsIndexStore {
         manifest.patches = [patch, ...kept]
         manifest.updatedAt = options.builtAt
 
-        const replayPaths = this.touchedSince(mutations, options.startedAt, rootPath)
+        const replayPaths = this.touchedSince(
+          mutations,
+          options.startedAt,
+          rootPath
+        )
         this.clearUnder(rootPath, mutations)
         // 旧视图里不存在且位于折叠目录内：折叠目录大小早已包含它，不能再加一次
         const delta =
@@ -637,13 +668,18 @@ export class FsIndexStore {
    * 文件管理写操作后的增量刷新：按真实文件系统现状刷新受影响路径。
    * 先在锁外探测（lstat / 有预算的目录遍历），再在锁内合并，避免长时间占锁。
    */
-  applyFileMutations(rawPaths: readonly string[]): void {
+  applyFileMutations(
+    rawPaths: readonly string[],
+    options?: { walkBudget?: number }
+  ): void {
     const targets = Array.from(new Set(rawPaths.map(normalizeTreePath))).filter(
       // 折叠目录内部不单独建索引，大小在下次重建时校准
       (target) => !isInsideFoldedDir(target)
     )
     if (targets.length === 0) return
     if (!this.hasAnyIndex(this.manifest())) return
+
+    const walkBudget = options?.walkBudget ?? MUTATION_WALK_BUDGET
 
     type Probe =
       | { target: string; kind: "missing" }
@@ -668,7 +704,7 @@ export class FsIndexStore {
         probes.push({ target, kind: "file", size: info.size, mtime })
       } else if (info.isDirectory()) {
         const config = defaultScanConfig({ root: target })
-        config.entryBudget = MUTATION_WALK_BUDGET
+        config.entryBudget = walkBudget
         const result = scanWithNodeWalk(config, target, () => {})
         probes.push(
           result.budgetExceeded
@@ -728,7 +764,8 @@ export class FsIndexStore {
             mtime: probe.mtime,
             folded: false,
           }
-          if (!mutations.staleDirs.includes(target)) mutations.staleDirs.push(target)
+          if (!mutations.staleDirs.includes(target))
+            mutations.staleDirs.push(target)
           this.propagateDelta(target, -(oldSize ?? 0), mutations)
           continue
         }
@@ -777,8 +814,9 @@ export class FsIndexStore {
   getStatus(): FsIndexStatus {
     const manifest = this.manifest()
     const base =
-      manifest.snapshots.find((item) => item.id === manifest.currentSnapshotId) ??
-      null
+      manifest.snapshots.find(
+        (item) => item.id === manifest.currentSnapshotId
+      ) ?? null
     const mutations = this.mutations(manifest.currentSnapshotId)
     const patchBytes = manifest.patches.reduce(
       (sum, patch) => sum + patch.indexSizeBytes,
@@ -795,14 +833,20 @@ export class FsIndexStore {
       fileCount: base ? base.fileCount : sum((patch) => patch.fileCount),
       foldedCount: base?.foldedCount ?? 0,
       totalSize: base
-        ? Math.max(0, base.totalSize + (mutations.dirSizeDeltas[base.rootPath] ?? 0))
+        ? Math.max(
+            0,
+            base.totalSize + (mutations.dirSizeDeltas[base.rootPath] ?? 0)
+          )
         : sum((patch) => patch.totalSize),
       indexSizeBytes: (base?.indexSizeBytes ?? 0) + patchBytes,
-      incomplete: base ? base.incomplete : manifest.patches.some((p) => p.incomplete),
+      incomplete: base
+        ? base.incomplete
+        : manifest.patches.some((p) => p.incomplete),
       patchCount: manifest.patches.length,
       patches: manifest.patches.map(({ fileName: _fileName, ...rest }) => rest),
       mutationCount:
-        Object.keys(mutations.upserts).length + mutations.deletedPrefixes.length,
+        Object.keys(mutations.upserts).length +
+        mutations.deletedPrefixes.length,
       staleDirs: mutations.staleDirs,
     }
   }
@@ -826,7 +870,8 @@ export class FsIndexStore {
           ? this.snapshotFilePath(manifest.currentSnapshotId)
           : null
       const children = file
-        ? (this.withReader(file, (reader) => reader.listChildrenByPath(dir)) ?? [])
+        ? (this.withReader(file, (reader) => reader.listChildrenByPath(dir)) ??
+          [])
         : []
       for (const child of children) {
         if (child.kind === "dir") result.set(child.path, child.size)
@@ -856,7 +901,9 @@ export class FsIndexStore {
    * 合成搜索：目录补丁（新）→ 全盘快照（基准）→ 增量层，按路径去重取最高分。
    * 没有任何索引时返回 null，由调用方回退到实时扫描。
    */
-  async search(options: UnifiedSearchOptions): Promise<UnifiedSearchResult | null> {
+  async search(
+    options: UnifiedSearchOptions
+  ): Promise<UnifiedSearchResult | null> {
     const manifest = this.manifest()
     if (!this.hasAnyIndex(manifest)) return null
     const mutations = this.mutations(manifest.currentSnapshotId)
@@ -873,7 +920,9 @@ export class FsIndexStore {
     // 文件级 upsert 不在墓碑下，需要按精确路径遮住快照/补丁里的旧记录
     const exactOverrides = upserts
       .map((entry) => entry.path)
-      .filter((target) => !deleted.some((prefix) => isUnderPrefix(target, prefix)))
+      .filter(
+        (target) => !deleted.some((prefix) => isUnderPrefix(target, prefix))
+      )
     const baseExcludes = [...deleted, ...exactOverrides]
 
     const merged = new Map<string, FsIndexSearchHit>()
@@ -897,7 +946,11 @@ export class FsIndexStore {
       if (options.maxDepth !== undefined && depth > options.maxDepth) return -1
       const score = scoreFileNameString(baseNameOf(target), compiled)
       if (score < 0) return -1
-      return matchesPathTokens(target, compiled.pathTokens, compiled.caseSensitive)
+      return matchesPathTokens(
+        target,
+        compiled.pathTokens,
+        compiled.caseSensitive
+      )
         ? score
         : -1
     }
@@ -1014,7 +1067,8 @@ export class FsIndexStore {
     }
 
     const sorted = [...merged.values()].sort(
-      (a, b) => b.score - a.score || a.name.length - b.name.length || b.size - a.size
+      (a, b) =>
+        b.score - a.score || a.name.length - b.name.length || b.size - a.size
     )
     return {
       hits: sorted.slice(0, options.limit),
@@ -1052,7 +1106,9 @@ export class FsIndexStore {
         }
       }
       const before = manifest.currentSnapshotId
-      manifest.snapshots = manifest.snapshots.filter((item) => !idSet.has(item.id))
+      manifest.snapshots = manifest.snapshots.filter(
+        (item) => !idSet.has(item.id)
+      )
       manifest.currentSnapshotId = manifest.snapshots[0]?.id ?? null
       if (manifest.currentSnapshotId !== before) {
         // 基准换了，原增量层失效（下次重建会重新校准）
@@ -1123,7 +1179,9 @@ export class FsIndexStore {
       const parent = normalizeTreePath(options.parent)
       const children = current
         .listChildrenByPath(parent)
-        .filter((node) => node.kind === "dir" || node.size >= options.minFileSize)
+        .filter(
+          (node) => node.kind === "dir" || node.size >= options.minFileSize
+        )
       const baselineChildren = new Map<string, number>()
       if (baseline) {
         for (const child of baseline.listChildrenByPath(parent)) {
@@ -1199,7 +1257,9 @@ export class FsIndexStore {
         }
         const children = current
           .listChildrenByIdx(node.idx, node.path)
-          .filter((child) => child.kind === "dir" || child.size >= options.minFileSize)
+          .filter(
+            (child) => child.kind === "dir" || child.size >= options.minFileSize
+          )
           .map((child) => {
             const childBase = baseline
               ? (baseMap.get(child.path) ?? 0)

@@ -19,6 +19,15 @@ const AUTO_VACUUM_MAX_BYTES = 256 * 1024 * 1024
  */
 export const GROWTH_MIN_FILE_SIZE = 1_048_576
 
+/**
+ * 快照保留策略：只留最新与上一份。增长对比的基线永远取前一份，历史趋势看 scan
+ * 表的汇总列，多留的完整文件树只是重复占空间。
+ *
+ * 放在 store 而不是 task：定时扫描与统一索引重建都要按同一份策略裁剪，
+ * 而两个 task 模块不能互相引用。
+ */
+export const KEEP_SNAPSHOTS = 2
+
 const DEFAULT_ENTRY_LIMIT = 2000
 
 type EntryQueryRow = {
@@ -103,7 +112,10 @@ export class DiskGrowthStore {
     result: ScanResult,
     options: { startedAt: number; finishedAt: number; root: string }
   ): { snapshotId: number; indexSizeBytes: number } {
-    const staged = this.fsIndex.stageIndexFile(result, options.finishedAt * 1000)
+    const staged = this.fsIndex.stageIndexFile(
+      result,
+      options.finishedAt * 1000
+    )
     let snapshotId: number
     try {
       const inserted = this.db

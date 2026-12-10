@@ -301,6 +301,10 @@ const FileRow = ({
   const isDesktop = useIsDesktop()
   const selected = model.isSelected(entry.path)
   const [dropActive, setDropActive] = useState(false)
+  // 体量过大未能即时刷新的目录：索引里的大小已过期，不能当成当前值
+  const isStaleDir = (model.indexStatus?.staleDirs ?? []).some(
+    (dir) => entry.path === dir || entry.path.startsWith(`${dir}/`)
+  )
 
   return (
     <ContextMenu
@@ -406,11 +410,17 @@ const FileRow = ({
         </TableCell>
         {isDesktop ? (
           <TableCell className="text-muted-foreground tabular-nums">
-            {entry.kind === "dir"
-              ? entry.size > 0
-                ? formatBytes(entry.size)
-                : "—"
-              : formatBytes(entry.size)}
+            {isStaleDir ? (
+              <span className="text-destructive">待重建</span>
+            ) : entry.kind === "dir" ? (
+              entry.size > 0 ? (
+                formatBytes(entry.size)
+              ) : (
+                "—"
+              )
+            ) : (
+              formatBytes(entry.size)
+            )}
           </TableCell>
         ) : null}
         <TableCell className="w-32 text-muted-foreground md:w-40">

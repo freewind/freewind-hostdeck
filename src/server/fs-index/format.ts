@@ -453,7 +453,12 @@ export class FsIndexReader {
   }
 
   readParentIdx(idx: number): number {
-    readExactSync(this.fd, this.scratch, 4, this.header.offsets.parentIdx + idx * 4)
+    readExactSync(
+      this.fd,
+      this.scratch,
+      4,
+      this.header.offsets.parentIdx + idx * 4
+    )
     return this.scratch.readUInt32LE(0)
   }
 
@@ -590,7 +595,12 @@ export class FsIndexReader {
     const sizes = Buffer.allocUnsafe(count * 8)
     const mtimes = Buffer.allocUnsafe(count * 4)
     const flags = Buffer.allocUnsafe(count)
-    readExactSync(this.fd, nameOff, nameOff.length, offsets.nameOffset + start * 4)
+    readExactSync(
+      this.fd,
+      nameOff,
+      nameOff.length,
+      offsets.nameOffset + start * 4
+    )
     readExactSync(this.fd, sizes, sizes.length, offsets.size + start * 8)
     readExactSync(this.fd, mtimes, mtimes.length, offsets.mtime + start * 4)
     readExactSync(this.fd, flags, flags.length, offsets.flags + start)
@@ -598,12 +608,7 @@ export class FsIndexReader {
     const arenaLength = nameOff.readUInt32LE(count * 4) - arenaStart
     const names = Buffer.allocUnsafe(Math.max(0, arenaLength))
     if (arenaLength > 0) {
-      readExactSync(
-        this.fd,
-        names,
-        arenaLength,
-        offsets.nameArena + arenaStart
-      )
+      readExactSync(this.fd, names, arenaLength, offsets.nameArena + arenaStart)
     }
     const result: FsIndexNode[] = []
     for (let i = 0; i < count; i++) {
@@ -684,7 +689,11 @@ export class FsIndexReader {
         const score = scoreCompiledNameMatch(bytes, 0, bytes.length, compiled)
         if (score < 0) continue
         if (
-          !matchesPathTokens(child.path, compiled.pathTokens, compiled.caseSensitive)
+          !matchesPathTokens(
+            child.path,
+            compiled.pathTokens,
+            compiled.caseSensitive
+          )
         ) {
           continue
         }
@@ -719,7 +728,8 @@ export class FsIndexReader {
       const masks = new Uint32Array(SEARCH_CHUNK_NODES)
       const nameOffsets = new Uint32Array(SEARCH_CHUNK_NODES + 1)
       const flags = new Uint8Array(SEARCH_CHUNK_NODES)
-      const sizes = minFileSize > 0 ? new Float64Array(SEARCH_CHUNK_NODES) : null
+      const sizes =
+        minFileSize > 0 ? new Float64Array(SEARCH_CHUNK_NODES) : null
       let arena = Buffer.allocUnsafe(4 * 1024 * 1024)
 
       const requiredMask = compiled.requiredMask
@@ -729,7 +739,11 @@ export class FsIndexReader {
       let matched = 0
       let scanned = 0
 
-      for (let chunkStart = 1; chunkStart < total; chunkStart += SEARCH_CHUNK_NODES) {
+      for (
+        let chunkStart = 1;
+        chunkStart < total;
+        chunkStart += SEARCH_CHUNK_NODES
+      ) {
         const count = Math.min(SEARCH_CHUNK_NODES, total - chunkStart)
         await readExactAsync(
           handle,
@@ -767,7 +781,7 @@ export class FsIndexReader {
         for (let j = 0; j < count; j++) {
           scanned += 1
           // `&` 的结果是有符号 int32：bit31 置位时为负数，必须 >>> 0 再比较
-          if (((masks[j] & requiredMask) >>> 0) !== requiredMask) continue
+          if ((masks[j] & requiredMask) >>> 0 !== requiredMask) continue
           const isDir = (flags[j] & NODE_FLAG_DIR) !== 0
           if (!passesFilters(isDir, sizes ? sizes[j] : 0)) continue
           const score = scoreCompiledNameMatch(

@@ -10,6 +10,10 @@ const SCOPE_LABELS = {
   global: "全盘",
 } as const
 
+/** 落在待重建目录下的条目：索引大小已过期，不拿它当当前值展示。 */
+const isStale = (staleDirs: readonly string[], target: string): boolean =>
+  staleDirs.some((dir) => target === dir || target.startsWith(`${dir}/`))
+
 /**
  * 搜索结果面板：只读展示文件名与内容两种命中，标明来源是统一索引还是实时扫描。
  * 打开目录结果直接进入，打开文件结果跳到所在目录并选中。
@@ -17,6 +21,7 @@ const SCOPE_LABELS = {
 export const SearchResults = ({ model }: { model: FilesModel }) => {
   if (!model.search.active) return null
   const result = model.searchResult
+  const staleDirs = model.indexStatus?.staleDirs ?? []
 
   return (
     <div className="flex min-w-0 flex-col gap-2 border-b bg-muted/30 px-3 py-2">
@@ -100,9 +105,14 @@ export const SearchResults = ({ model }: { model: FilesModel }) => {
               <span className="min-w-0 truncate text-muted-foreground">
                 {relativeToRoot(result.root, match.path)}
               </span>
-              {match.size > 0 ? (
+              {match.size > 0 && !isStale(staleDirs, match.path) ? (
                 <span className="ml-auto shrink-0 text-muted-foreground tabular-nums">
                   {formatBytes(match.size)}
+                </span>
+              ) : null}
+              {isStale(staleDirs, match.path) ? (
+                <span className="ml-auto shrink-0 text-destructive">
+                  大小待重建
                 </span>
               ) : null}
               {match.snippet ? (

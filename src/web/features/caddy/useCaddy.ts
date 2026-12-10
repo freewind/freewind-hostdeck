@@ -159,12 +159,17 @@ export const useCaddy = () => {
   }, [queryClient])
 
   useEffect(() => {
-    registerTaskCompletion(TASK_KINDS.caddyConfigApply, async (task) => {
-      if (task.status === "done") await invalidateAll()
-    })
-    registerTaskCompletion(TASK_KINDS.caddyServiceAction, async (task) => {
-      if (task.status === "done") await invalidateAll()
-    })
+    const unregister = [
+      registerTaskCompletion(TASK_KINDS.caddyConfigApply, async (task) => {
+        if (task.status === "done") await invalidateAll()
+      }),
+      registerTaskCompletion(TASK_KINDS.caddyServiceAction, async (task) => {
+        if (task.status === "done") await invalidateAll()
+      }),
+    ]
+    return () => {
+      for (const off of unregister) off()
+    }
   }, [invalidateAll])
 
   const applyRulesAction = useTaskAction<CaddyApplyResult, undefined>({

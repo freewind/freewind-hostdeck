@@ -87,13 +87,18 @@ export const useFiles = (paneId: PaneId = "primary") => {
 
   // 新建、改名、保存内容与索引重建完成后统一刷新目录与索引状态缓存。
   useEffect(() => {
-    registerTaskCompletion(TASK_KINDS.fileCreate, refreshFiles)
-    registerTaskCompletion(TASK_KINDS.fileRename, refreshFiles)
-    registerTaskCompletion(TASK_KINDS.fileWriteContent, refreshFiles)
-    registerTaskCompletion(TASK_KINDS.fsIndexRebuild, () => {
-      refreshFiles()
-      void queryClient.invalidateQueries({ queryKey: ["disk-growth"] })
-    })
+    const unregister = [
+      registerTaskCompletion(TASK_KINDS.fileCreate, refreshFiles),
+      registerTaskCompletion(TASK_KINDS.fileRename, refreshFiles),
+      registerTaskCompletion(TASK_KINDS.fileWriteContent, refreshFiles),
+      registerTaskCompletion(TASK_KINDS.fsIndexRebuild, () => {
+        refreshFiles()
+        void queryClient.invalidateQueries({ queryKey: ["disk-growth"] })
+      }),
+    ]
+    return () => {
+      for (const off of unregister) off()
+    }
   }, [queryClient, refreshFiles])
 
   const rebuildIndexAction = useTaskAction<
@@ -154,9 +159,14 @@ export const useFiles = (paneId: PaneId = "primary") => {
     const refresh = (): void => {
       void queryClient.invalidateQueries({ queryKey: ["files"] })
     }
-    registerTaskCompletion(TASK_KINDS.fileDelete, refresh)
-    registerTaskCompletion(TASK_KINDS.fileCopy, refresh)
-    registerTaskCompletion(TASK_KINDS.fileMove, refresh)
+    const unregister = [
+      registerTaskCompletion(TASK_KINDS.fileDelete, refresh),
+      registerTaskCompletion(TASK_KINDS.fileCopy, refresh),
+      registerTaskCompletion(TASK_KINDS.fileMove, refresh),
+    ]
+    return () => {
+      for (const off of unregister) off()
+    }
   }, [queryClient])
 
   const deleteAction = useTaskAction<FileBatchResult, string[]>({
@@ -344,6 +354,9 @@ export const useFiles = (paneId: PaneId = "primary") => {
       scope: "directory",
       path: resolvedPath || rootPath || "/",
     })
+  /** 重建某个指定目录的索引；待重建目录的逐条入口用它。 */
+  const rebuildDirIndex = (dirPath: string) =>
+    rebuildIndexAction.run({ scope: "directory", path: dirPath })
 
   return {
     paneId,
@@ -407,6 +420,7 @@ export const useFiles = (paneId: PaneId = "primary") => {
     isRebuildingIndex: rebuildIndexAction.busy,
     rebuildFullIndex,
     rebuildCurrentDirIndex,
+    rebuildDirIndex,
   }
 }
 

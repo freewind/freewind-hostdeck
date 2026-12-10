@@ -50,7 +50,7 @@ const selectionLabel = (model: FilesModel): string => {
 
 const describeIndexSummary = (model: FilesModel): string => {
   const status = model.indexStatus
-  if (!status || !status.ready) {
+  if (!status?.ready) {
     return "尚未建立文件索引（文件名搜索将回退到实时扫描）"
   }
   const updated =
@@ -61,6 +61,16 @@ const describeIndexSummary = (model: FilesModel): string => {
   const extraText = extras.length > 0 ? ` · ${extras.join(" / ")}` : ""
   return `已索引 ${status.dirCount.toLocaleString()} 目录 / ${status.fileCount.toLocaleString()} 文件（${formatBytes(status.indexSizeBytes)} · 更新于 ${updated}${extraText}）`
 }
+
+/**
+ * 待重建目录：体量过大未能在写操作后即时刷新，索引里它们的大小不是当前值。
+ * 必须标出来，不能让过期数据冒充当前状态。
+ */
+const staleDirsOf = (model: FilesModel): string[] =>
+  model.indexStatus?.staleDirs ?? []
+
+const describeStaleDirs = (count: number): string =>
+  `${count} 个目录体量过大，索引大小已过期，重建后才准确`
 
 /** 页头工具栏：新建类动作直接铺开，行相关动作收进「操作」菜单，索引重建独立入口。 */
 export const FilesToolbar = ({
@@ -143,6 +153,11 @@ export const FilesToolbar = ({
         <div className="px-2 py-1.5 text-xs text-muted-foreground">
           {describeIndexSummary(model)}
         </div>
+        {staleDirsOf(model).length > 0 ? (
+          <div className="px-2 py-1.5 text-xs text-destructive">
+            {describeStaleDirs(staleDirsOf(model).length)}
+          </div>
+        ) : null}
         <DropdownMenuSeparator />
         <DropdownMenuItem
           disabled={model.isRebuildingIndex || !model.currentPath}
@@ -158,6 +173,21 @@ export const FilesToolbar = ({
           <RefreshCw />
           重建全盘索引（同步磁盘增长）
         </DropdownMenuItem>
+        {staleDirsOf(model).length > 0 ? (
+          <>
+            <DropdownMenuSeparator />
+            {staleDirsOf(model).map((dir) => (
+              <DropdownMenuItem
+                key={dir}
+                disabled={model.isRebuildingIndex}
+                onClick={() => void model.rebuildDirIndex(dir)}
+              >
+                <FolderSync />
+                <span className="min-w-0 truncate">{dir}</span>
+              </DropdownMenuItem>
+            ))}
+          </>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
 

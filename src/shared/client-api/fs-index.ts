@@ -13,9 +13,7 @@ import { type Execution, runExecution } from "./execution"
 const fsIndexApi = createDomainClient<"fsIndex">()
 
 export const fetchFsIndexStatus = async (): Promise<FsIndexStatus> =>
-  unwrapResponse<FsIndexStatus>(
-    await fsIndexApi.api["fs-index"].status.$get()
-  )
+  unwrapResponse<FsIndexStatus>(await fsIndexApi.api["fs-index"].status.$get())
 
 /**
  * 手动触发全盘或指定目录的紧凑索引重建（后台任务，支持断网恢复与防重放）。

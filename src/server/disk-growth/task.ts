@@ -1,6 +1,8 @@
 import { CACHE_DATABASE_FILE, FS_INDEX_DIR } from "@server/env"
-import { FsIndexStore } from "@server/fs-index/store"
-import { recordFsMutationsBestEffort } from "@server/fs-index/task"
+import {
+  FsIndexStore,
+  recordFsMutationsBestEffort,
+} from "@server/fs-index/store"
 import {
   type ScanTaskResult,
   TASK_KINDS,
@@ -20,7 +22,7 @@ import {
   type ScanResult,
   scanFileSystem,
 } from "./scanner"
-import { DiskGrowthStore } from "./store"
+import { DiskGrowthStore, KEEP_SNAPSHOTS } from "./store"
 
 export const SCAN_KIND = TASK_KINDS.diskScan
 
@@ -241,7 +243,7 @@ export const runScanTask = async (options: {
       }
     }
 
-    const snapshotId = store.insertSnapshot(result, {
+    const { snapshotId } = store.insertSnapshot(result, {
       startedAt,
       finishedAt: Date.now() / 1000,
       root: options.root,
@@ -270,8 +272,6 @@ export const runScanTask = async (options: {
 }
 
 /**
- * 与 service 保持同一份保留策略，避免两处数字漂移。
- * 只留最新与上一份：增长对比的基线永远取前一份，历史趋势看 scan 表的汇总列，
- * 多留的完整文件树只是重复占空间。
+ * 与 store 保持同一份保留策略，避免两处数字漂移。
  */
-export const KEEP_SNAPSHOTS = 2
+export { KEEP_SNAPSHOTS }

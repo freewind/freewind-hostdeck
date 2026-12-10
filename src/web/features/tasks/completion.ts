@@ -4,23 +4,42 @@ import { taskKindLabel } from "./labels"
 
 type CompletionHandler = (task: TaskRecord) => void | Promise<void>
 
-const handlers = new Map<string, CompletionHandler>()
+/**
+ * 同一个 kind 可以有多个处理：统一索引重建既影响文件管理，也影响磁盘增长，
+ * 两个页面都要刷新；后注册的不再覆盖先注册的。
+ */
+const handlers = new Map<string, Set<CompletionHandler>>()
 
 /**
  * 各域在模块加载时登记自己任务种类的完成处理（刷新缓存、更新选择等）。
  *
  * 任务中心因此不需要引用任何域页面或私有 store，只按 kind 回调；域之间也不互相
- * 引用实现。
+ * 引用实现。返回注销函数，页面卸载时移除自己的处理，避免长期累积。
  */
 export const registerTaskCompletion = (
   kind: string,
   handler: CompletionHandler
-): void => {
-  handlers.set(kind, handler)
+): (() => void) => {
+  const forKind = handlers.get(kind) ?? new Set<CompletionHandler>()
+  forKind.add(handler)
+  handlers.set(kind, forKind)
+  return () => {
+    forKind.delete(handler)
+    if (forKind.size === 0) handlers.delete(kind)
+  }
 }
 
 export const runTaskCompletion = async (task: TaskRecord): Promise<void> => {
-  await handlers.get(task.kind)?.(task)
+  const forKind = handlers.get(task.kind)
+  if (!forKind) return
+  // 逐个执行：一个域的处理失败不能阻断其它域的刷新
+  for (const handler of [...forKind]) {
+    try {
+      await handler(task)
+    } catch {
+      // 完成回调只负责刷新，失败不影响任务本身的终态
+    }
+  }
 }
 
 const NOTIFIED_LIMIT = 500

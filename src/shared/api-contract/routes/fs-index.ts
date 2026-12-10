@@ -6,7 +6,10 @@ import {
   jsonBody,
   jsonContent,
 } from "../openapi"
-import { TaskAcceptedSchema, TaskRequestIdHeadersSchema } from "../schemas/common"
+import {
+  TaskAcceptedSchema,
+  TaskRequestIdHeadersSchema,
+} from "../schemas/common"
 import {
   FsIndexRebuildBodySchema,
   FsIndexRebuildResultSchema,

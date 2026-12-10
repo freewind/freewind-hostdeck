@@ -11,11 +11,7 @@ import path from "node:path"
  * 只需倒序线性扫一遍，不需要排序。
  */
 
-type NumericArray =
-  | Uint8Array
-  | Uint32Array
-  | Int32Array
-  | Float64Array
+type NumericArray = Uint8Array | Uint32Array | Int32Array | Float64Array
 
 class GrowableArray<T extends NumericArray> {
   data: T
@@ -131,7 +127,8 @@ export class CompactTree {
     this.prunes = [...config.prunePaths]
       .map(normalizeTreePath)
       .filter(
-        (prune) => prune !== this.rootPath && isUnderPrefix(prune, this.rootPath)
+        (prune) =>
+          prune !== this.rootPath && isUnderPrefix(prune, this.rootPath)
       )
       .map((prune) => ({ path: prune, anchor: parentPathOf(prune) }))
     this.createDir(this.rootPath, -1, "")
@@ -160,7 +157,9 @@ export class CompactTree {
     this.dirParent.push(parentId)
     this.dirMtime.push(0)
     this.dirOwnBytes.push(0)
-    this.dirFolded.push(parentId >= 0 && this.config.foldedNames.has(name) ? 1 : 0)
+    this.dirFolded.push(
+      parentId >= 0 && this.config.foldedNames.has(name) ? 1 : 0
+    )
     const slot = this.arena.append(name)
     this.dirNameOff.push(slot.offset)
     this.dirNameLen.push(slot.length)

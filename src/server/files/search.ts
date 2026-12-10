@@ -2,10 +2,7 @@ import { execFile } from "node:child_process"
 import { existsSync, promises as fs } from "node:fs"
 import path from "node:path"
 import { promisify } from "node:util"
-import {
-  compileNameQuery,
-  scoreFileNameString,
-} from "@server/fs-index/match"
+import { compileNameQuery, scoreFileNameString } from "@server/fs-index/match"
 import { type FsIndexStore, getFsIndexStore } from "@server/fs-index/store"
 import { resolveEffectiveFilesSettings } from "@server/server-config/service"
 import type { FileSearchMatch, FileSearchResponse } from "@shared/api-contract"
@@ -159,7 +156,8 @@ export const searchFiles = async (
   }
 
   // 无索引或需要搜文件内容：回退到有界实时扫描
-  const liveMaxDepth = scope === "global" ? Math.min(input.maxDepth, 4) : input.maxDepth
+  const liveMaxDepth =
+    scope === "global" ? Math.min(input.maxDepth, 4) : input.maxDepth
   const candidates = await listCandidateFiles(root, liveMaxDepth)
   const matches: FileSearchMatch[] = []
   let scannedFiles = 0

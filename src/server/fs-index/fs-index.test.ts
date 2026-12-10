@@ -13,11 +13,7 @@ import { DatabaseSync } from "node:sqlite"
 import { DiskGrowthStore } from "@server/disk-growth/store"
 import { searchFiles } from "@server/files/search"
 import { afterEach, describe, expect, it } from "vitest"
-import {
-  FsIndexReader,
-  readFsIndexHeader,
-  writeFsIndexFile,
-} from "./format"
+import { FsIndexReader, readFsIndexHeader, writeFsIndexFile } from "./format"
 import { defaultScanConfig, scanWithNodeWalk } from "./scanner"
 import { FsIndexStore } from "./store"
 
@@ -56,6 +52,14 @@ const populateSampleTree = (root: string): void => {
   )
 }
 
+/** 扫一个临时目录：全程只碰临时目录，不读宿主机真实磁盘与真实索引。 */
+const scanDir = (dir: string) =>
+  scanWithNodeWalk(
+    defaultScanConfig({ root: dir, minFileSize: 0 }),
+    dir,
+    () => {}
+  )
+
 afterEach(() => {
   while (tempDirs.length > 0) {
     const dir = tempDirs.pop()
@@ -69,21 +73,11 @@ describe("fs-index compact binary format (.fsidx)", () => {
     const idxDir = createTempDir("fsidx-out-")
     populateSampleTree(workDir)
 
-    const scanResult = scanWithNodeWalk(
-      defaultScanConfig({ root: workDir, minFileSize: 0 }),
-      workDir,
-      () => {}
-    )
+    const scanResult = scanDir(workDir)
     const idxFile = path.join(idxDir, "test.fsidx")
-    const header = writeFsIndexFile(idxFile, {
-      rootPath: workDir,
-      entries: scanResult.entries,
-      dirCount: scanResult.dirCount,
-      fileCount: scanResult.fileCount,
-      foldedCount: scanResult.foldedCount,
-      totalSize: scanResult.totalSize,
-      incomplete: false,
+    const header = writeFsIndexFile(idxFile, scanResult.tree, {
       createdAtMs: 1733812800000,
+      incomplete: false,
     })
 
     const rereadHeader = readFsIndexHeader(idxFile)
@@ -105,7 +99,7 @@ describe("fs-index compact binary format (.fsidx)", () => {
         )
       ).toBeNull()
 
-      // 直接子项列表
+      // 直接子项列表：BFS 规范序保证同目录子项按名称字节有序
       const rootChildren = reader.listChildrenByPath(workDir)
       expect(rootChildren.map((c) => c.name)).toEqual([
         "docs",
@@ -156,7 +150,7 @@ describe("fs-index compact binary format (.fsidx)", () => {
       })
       expect(globHit.hits.map((h) => h.name)).toEqual(["DiskGrowthPage.tsx"])
 
-      // 单目录快速路径（maxDepth = 1）
+      // 单目录快速路径（maxDepth = 1）：只读直接子项，不下钻
       const shallow = await reader.search({
         query: "search",
         mode: "substring",
@@ -166,6 +160,16 @@ describe("fs-index compact binary format (.fsidx)", () => {
         limit: 20,
       })
       expect(shallow.hits).toHaveLength(0)
+
+      // 补丁覆盖区域不返回：excludedPrefixes 排除自身与全部后代
+      const excluded = await reader.search({
+        query: "DiskGrowthPage",
+        mode: "substring",
+        caseSensitive: false,
+        excludedPrefixes: [path.join(workDir, "src")],
+        limit: 20,
+      })
+      expect(excluded.hits).toHaveLength(0)
     } finally {
       reader.close()
     }
@@ -179,17 +183,11 @@ describe("FsIndexStore 增量变更与指定目录重建", () => {
     populateSampleTree(workDir)
 
     const store = new FsIndexStore(idxDir)
-    const initialScan = scanWithNodeWalk(
-      defaultScanConfig({ root: workDir, minFileSize: 0 }),
-      workDir,
-      () => {}
-    )
     const now = Math.floor(Date.now() / 1000)
-    store.saveFullSnapshot(initialScan, {
+    store.saveFullSnapshot(scanDir(workDir), {
       snapshotId: 1,
       startedAt: now - 10,
       finishedAt: now,
-      rootPath: workDir,
     })
 
     // 1. 模拟应用内增量写操作：新增文件 + 删除旧文件
@@ -221,12 +219,10 @@ describe("FsIndexStore 增量变更与指定目录重建", () => {
     const webDir = path.join(workDir, "src", "web")
     const freshWebFile = path.join(webDir, "CompactIndexPanel.tsx")
     writeFileSync(freshWebFile, "x".repeat(2048))
-    const subtreeScan = scanWithNodeWalk(
-      defaultScanConfig({ root: webDir, minFileSize: 0 }),
-      webDir,
-      () => {}
-    )
-    store.saveSubtreePatch(subtreeScan)
+    store.saveSubtreePatch(scanDir(webDir), {
+      startedAt: now + 1,
+      builtAt: now + 2,
+    })
 
     expect(store.getStatus().patchCount).toBe(1)
     const patchHit = await store.search({
@@ -238,26 +234,100 @@ describe("FsIndexStore 增量变更与指定目录重建", () => {
     })
     expect(patchHit?.hits.map((h) => h.name)).toContain("CompactIndexPanel.tsx")
 
+    // 补丁根目录自身也能被搜到：它是比全盘快照更新的独立目录
+    const patchRootHit = await store.search({
+      query: "web",
+      mode: "substring",
+      caseSensitive: false,
+      rootPath: workDir,
+      limit: 20,
+    })
+    expect(patchRootHit?.hits.map((h) => h.name)).toContain("web")
+
     // 父目录 src 的索引大小已同步加上新增的 2048 字节
-    const sizes = store.getDirectorySizes([path.join(workDir, "src")])
+    const sizes = store.getChildDirectorySizes(workDir)
     expect(sizes.get(path.join(workDir, "src"))).toBeGreaterThanOrEqual(2048)
 
     // 3. 全盘重建后旧补丁与增量清空
-    const fullScan2 = scanWithNodeWalk(
-      defaultScanConfig({ root: workDir, minFileSize: 0 }),
-      workDir,
-      () => {}
-    )
-    store.saveFullSnapshot(fullScan2, {
+    store.saveFullSnapshot(scanDir(workDir), {
       snapshotId: 2,
       startedAt: now + 10,
       finishedAt: now + 20,
-      rootPath: workDir,
     })
     const status = store.getStatus()
     expect(status.baseSnapshotId).toBe(2)
     expect(status.patchCount).toBe(0)
     expect(status.mutationCount).toBe(0)
+  })
+
+  it("全盘重建不丢弃扫描期间发生的应用内写操作", async () => {
+    const workDir = createTempDir("fsidx-replay-tree-")
+    const idxDir = createTempDir("fsidx-replay-store-")
+    populateSampleTree(workDir)
+
+    const store = new FsIndexStore(idxDir)
+    const now = Math.floor(Date.now() / 1000)
+    store.saveFullSnapshot(scanDir(workDir), {
+      snapshotId: 1,
+      startedAt: now - 20,
+      finishedAt: now - 10,
+    })
+
+    // 模拟：全盘扫描进行中，应用内又新建了一个文件
+    const duringScan = path.join(workDir, "docs", "during-scan.md")
+    writeFileSync(duringScan, "created while scanning")
+    const scanStartedAt = now - 5
+    store.applyFileMutations([duringScan])
+    // 扫描完成：startedAt 早于 touched 时间，应重放这个变化
+    store.saveFullSnapshot(scanDir(workDir), {
+      snapshotId: 2,
+      startedAt: scanStartedAt,
+      finishedAt: now,
+    })
+
+    const hit = await store.search({
+      query: "during-scan",
+      mode: "substring",
+      caseSensitive: false,
+      rootPath: workDir,
+      limit: 20,
+    })
+    expect(hit?.hits.map((h) => h.name)).toContain("during-scan.md")
+  })
+
+  it("目录体量超出增量预算时登记为待重建，不冒充已知大小", () => {
+    const workDir = createTempDir("fsidx-stale-tree-")
+    const idxDir = createTempDir("fsidx-stale-store-")
+    const bigDir = path.join(workDir, "big")
+    mkdirSync(bigDir, { recursive: true })
+    for (let i = 0; i < 8; i++) {
+      writeFileSync(path.join(bigDir, `file-${i}.bin`), "x".repeat(1024))
+    }
+
+    const store = new FsIndexStore(idxDir)
+    const now = Math.floor(Date.now() / 1000)
+    store.saveFullSnapshot(scanDir(workDir), {
+      snapshotId: 1,
+      startedAt: now - 10,
+      finishedAt: now,
+    })
+    expect(store.getStatus().staleDirs).toEqual([])
+
+    // 追加文件后触发增量刷新；预算设为 1，目录遍历立即超预算
+    writeFileSync(path.join(bigDir, "extra.bin"), "y".repeat(2048))
+    store.applyFileMutations([bigDir], { walkBudget: 1 })
+
+    const status = store.getStatus()
+    expect(status.staleDirs).toEqual([bigDir])
+    // 待重建目录不冒充已知大小：增量层里只登记目录本身，大小为 0
+    expect(status.mutationCount).toBeGreaterThan(0)
+
+    // 手动重建该目录后待重建标记消失
+    store.saveSubtreePatch(scanDir(bigDir), {
+      startedAt: now + 1,
+      builtAt: now + 2,
+    })
+    expect(store.getStatus().staleDirs).toEqual([])
   })
 })
 
@@ -267,7 +337,7 @@ describe("作为文件管理与磁盘增长的统一底座", () => {
     const idxDir = createTempDir("fsidx-files-idx-")
     populateSampleTree(workDir)
 
-    const emptyStore = new FsIndexStore(idxDir)
+    const store = new FsIndexStore(idxDir)
     const liveResult = await searchFiles({
       root: workDir,
       query: "fwhd",
@@ -277,25 +347,19 @@ describe("作为文件管理与磁盘增长的统一底座", () => {
       scope: "subtree",
       maxDepth: 5,
       limit: 50,
-      indexStore: emptyStore,
+      indexStore: store,
     })
     expect(liveResult.engine).toBe("live")
     expect(liveResult.matches.map((m) => m.name)).toContain(
       "freewind-hostdeck.ts"
     )
 
-    // 构建统一索引后再次搜索：自动切换为 index 底座，且同时命中目录与文件
-    const scan = scanWithNodeWalk(
-      defaultScanConfig({ root: workDir, minFileSize: 0 }),
-      workDir,
-      () => {}
-    )
+    // 构建统一索引后再次搜索：自动切换为 index 底座
     const now = Math.floor(Date.now() / 1000)
-    emptyStore.saveFullSnapshot(scan, {
+    store.saveFullSnapshot(scanDir(workDir), {
       snapshotId: 1,
       startedAt: now - 5,
       finishedAt: now,
-      rootPath: workDir,
     })
 
     const indexedResult = await searchFiles({
@@ -307,7 +371,7 @@ describe("作为文件管理与磁盘增长的统一底座", () => {
       scope: "subtree",
       maxDepth: 3,
       limit: 50,
-      indexStore: emptyStore,
+      indexStore: store,
     })
     expect(indexedResult.engine).toBe("index")
     expect(indexedResult.matches.map((m) => m.name)).toContain(
@@ -325,25 +389,20 @@ describe("作为文件管理与磁盘增长的统一底座", () => {
     const fsIndex = new FsIndexStore(idxDir)
     const diskStore = new DiskGrowthStore(dbFile, fsIndex)
     try {
-      const scan1 = scanWithNodeWalk(
-        defaultScanConfig({ root: workDir, minFileSize: 0 }),
-        workDir,
-        () => {}
-      )
-      const id1 = diskStore.insertSnapshot(scan1, {
+      const { snapshotId: id1 } = diskStore.insertSnapshot(scanDir(workDir), {
         startedAt: 1000,
         finishedAt: 1005,
         root: workDir,
       })
 
-      // 新增一个 8192 字节的文件后扫第二次
-      writeFileSync(path.join(workDir, "docs", "big.bin"), Buffer.alloc(8192))
-      const scan2 = scanWithNodeWalk(
-        defaultScanConfig({ root: workDir, minFileSize: 0 }),
-        workDir,
-        () => {}
+      // 新增一个小文件与一个大文件后扫第二次：
+      // 两者都计入目录大小，但磁盘增长视图只展示达到 1MB 的文件
+      writeFileSync(path.join(workDir, "docs", "small.bin"), Buffer.alloc(8192))
+      writeFileSync(
+        path.join(workDir, "docs", "large.bin"),
+        Buffer.alloc(1_572_864)
       )
-      const id2 = diskStore.insertSnapshot(scan2, {
+      const { snapshotId: id2 } = diskStore.insertSnapshot(scanDir(workDir), {
         startedAt: 2000,
         finishedAt: 2005,
         root: workDir,
@@ -367,7 +426,7 @@ describe("作为文件管理与磁盘增长的统一底座", () => {
       })
       const docsEntry = entries.find((e) => e.name === "docs")
       expect(docsEntry).toBeDefined()
-      expect(docsEntry?.delta).toBe(8192)
+      expect(docsEntry?.delta).toBe(8192 + 1_572_864)
 
       const tree = await diskStore.subtree({
         scanId: id2,
@@ -376,9 +435,15 @@ describe("作为文件管理与磁盘增长的统一底座", () => {
         depth: 3,
       })
       expect(tree).not.toBeNull()
-      expect(tree?.delta).toBe(8192)
+      expect(tree?.delta).toBe(8192 + 1_572_864)
       const docsBranch = tree?.children.find((c) => c.name === "docs")
-      expect(docsBranch?.children.some((c) => c.name === "big.bin")).toBe(true)
+      // 大文件可见；小文件被磁盘增长的口径隐藏，目录大小与差值仍包含它
+      expect(docsBranch?.children.some((c) => c.name === "large.bin")).toBe(
+        true
+      )
+      expect(docsBranch?.children.some((c) => c.name === "small.bin")).toBe(
+        false
+      )
 
       // 删除快照同步删除 .fsidx 文件
       const removed = diskStore.deleteSnapshots([id1])

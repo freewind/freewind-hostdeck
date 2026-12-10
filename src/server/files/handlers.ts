@@ -10,7 +10,7 @@ import {
   webBodyToReadable,
 } from "@server/common/hono"
 import { publicSystemError } from "@server/common/public-error"
-import { recordFsMutationsBestEffort } from "@server/fs-index/task"
+import { recordFsMutationsBestEffort } from "@server/fs-index/store"
 import type { TaskRuntime } from "@server/tasks/runtime"
 import {
   type ActionResponse,

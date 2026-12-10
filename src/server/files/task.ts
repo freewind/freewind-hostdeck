@@ -1,6 +1,6 @@
-import { recordFsMutationsBestEffort } from "@server/fs-index/task"
-import { type FileBatchResult, TASK_KINDS } from "@shared/api-contract"
 import path from "node:path"
+import { recordFsMutationsBestEffort } from "@server/fs-index/store"
+import { type FileBatchResult, TASK_KINDS } from "@shared/api-contract"
 import { FileBatchResultSchema } from "@shared/api-contract/schemas/files"
 import {
   fileDirectoryTarget,

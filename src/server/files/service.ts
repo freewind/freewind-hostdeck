@@ -374,13 +374,13 @@ export const listDirectory = async (
       !dirent.name.endsWith(OPERATION_PART_SUFFIX)
   )
   const entries = await collectEntries(dir, dirents)
-  // 若统一紧凑索引已就绪，顺手补全目录聚合大小（O(log N) 随机读，不拖慢列目录）
+  // 若统一紧凑索引已就绪，顺手补全目录聚合大小：只定位本目录一次并批量读子项，
+  // 不对每个子目录单独开索引文件
   const dirEntries = entries.filter((entry) => entry.kind === "dir")
   if (dirEntries.length > 0) {
     try {
-      const sizes = getFsIndexStore().getDirectorySizes(
-        dirEntries.map((entry) => entry.path)
-      )
+      const index = getFsIndexStore()
+      const sizes = index.getChildDirectorySizes(dir)
       for (const entry of dirEntries) {
         const indexed = sizes.get(entry.path)
         if (indexed !== undefined) entry.size = indexed

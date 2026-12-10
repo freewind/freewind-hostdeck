@@ -133,8 +133,13 @@ export const DiskGrowthPage = () => {
 
   // 定时扫描与统一索引全盘重建都会生成新快照，统一登记刷新处理。
   useEffect(() => {
-    registerTaskCompletion(TASK_KINDS.diskScan, refreshAfterScan)
-    registerTaskCompletion(TASK_KINDS.fsIndexRebuild, refreshAfterScan)
+    const unregister = [
+      registerTaskCompletion(TASK_KINDS.diskScan, refreshAfterScan),
+      registerTaskCompletion(TASK_KINDS.fsIndexRebuild, refreshAfterScan),
+    ]
+    return () => {
+      for (const off of unregister) off()
+    }
   }, [refreshAfterScan])
 
   useHistoryOverlay(snapshotPanelOpen, () => setSnapshotPanelOpen(false))

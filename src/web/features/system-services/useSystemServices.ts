@@ -50,7 +50,11 @@ export const useSystemServices = () => {
   }, [queryClient])
 
   useEffect(() => {
-    registerTaskCompletion(TASK_KINDS.serviceAction, refreshServices)
+    const off = registerTaskCompletion(
+      TASK_KINDS.serviceAction,
+      refreshServices
+    )
+    return off
   }, [refreshServices])
 
   const serviceAction = useTaskAction<ActionResponse, ServiceActionInput>({
