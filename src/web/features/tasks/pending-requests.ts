@@ -3,7 +3,7 @@ import { getActiveHostId, subscribeActiveHostId } from "@shared/client-api"
 import { LOCAL_HOST_ID } from "@shared/hosts"
 import { useSyncExternalStore } from "react"
 
-const STORAGE_KEY = "computer-manager.pending-requests"
+const STORAGE_KEY = "hostdeck.pending-requests"
 const listeners = new Set<() => void>()
 let cachedRaw: string | null = null
 let cachedHostId: string | null = null

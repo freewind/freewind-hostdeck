@@ -38,17 +38,17 @@ export const AI_ASSISTANT_LIMITS = {
   contextMaxChars: 4000,
   /** 页面上下文快照每个列表最多保留条目数。 */
   contextMaxItemsPerList: 10,
-  /** call_computer_manager_api 请求体字节上限（256KiB）。 */
+  /** call_hostdeck_api 请求体字节上限（256KiB）。 */
   toolRequestBodyMaxBytes: 256 * 1024,
-  /** call_computer_manager_api 响应体截断上限（64KiB）。 */
+  /** call_hostdeck_api 响应体截断上限（64KiB）。 */
   toolResponseBodyMaxBytes: 64 * 1024,
-  /** call_computer_manager_api 单次调用超时（毫秒）。 */
+  /** call_hostdeck_api 单次调用超时（毫秒）。 */
   toolRequestTimeoutMs: 60_000,
   /** 工具卡片展示正文字符上限。 */
   toolSummaryMaxChars: 600,
 } as const
 
-export const AI_ASSISTANT_TOOL_NAME = "call_computer_manager_api" as const
+export const AI_ASSISTANT_TOOL_NAME = "call_hostdeck_api" as const
 
 export const AI_ASSISTANT_DEFAULT_TOOLS = [
   "read",

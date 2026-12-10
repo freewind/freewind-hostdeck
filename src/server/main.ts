@@ -31,7 +31,7 @@ const app = createApp({ tasks })
 app.use("*", serveStatic({ root: WEB_DIST_DIR }))
 
 if (restoreOutcome?.status === "applied") {
-  console.log(`[computer-manager] ${restoreOutcome.message}，启动迁移已通过`)
+  console.log(`[hostdeck] ${restoreOutcome.message}，启动迁移已通过`)
 }
 
 const port = resolveServerPort()
@@ -49,7 +49,7 @@ const server = serve(
   },
   () => {
     console.log(
-      `[computer-manager] 服务已启动：http://127.0.0.1:${port}（监听 ${BIND_HOST}，局域网可直接访问）`
+      `[hostdeck] 服务已启动：http://127.0.0.1:${port}（监听 ${BIND_HOST}，局域网可直接访问）`
     )
     startScheduler(tasks.runner)
     startTrafficSampler()
@@ -58,9 +58,7 @@ const server = serve(
 
 // 端口来自 package.json 的 ports.prod：被占用时直接启动失败，不自动换端口。
 server.on("error", (error) => {
-  console.error(
-    `[computer-manager] 无法监听 ${BIND_HOST}:${port}：${error.message}`
-  )
+  console.error(`[hostdeck] 无法监听 ${BIND_HOST}:${port}：${error.message}`)
   process.exit(1)
 })
 
@@ -68,7 +66,7 @@ server.on("error", (error) => {
  * 关闭时先停止接收新请求，再中止执行中的任务。
  */
 const shutdown = (signal: string): void => {
-  console.log(`[computer-manager] 收到 ${signal}，正在停止服务`)
+  console.log(`[hostdeck] 收到 ${signal}，正在停止服务`)
   server.close()
   tasks.runner.shutdown()
   tasks.store.close()

@@ -44,7 +44,7 @@ const errorMessage = (body: unknown): string | null => {
 
 export const dispatchUnauthorized = (): void => {
   if (typeof window !== "undefined") {
-    window.dispatchEvent(new Event("computer-manager:unauthorized"))
+    window.dispatchEvent(new Event("hostdeck:unauthorized"))
   }
 }
 

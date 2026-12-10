@@ -74,21 +74,17 @@ describe("Auth cookie, env config & protocol rules", () => {
     expect(parseAccessPasswordCookie(cleared)).toBe("")
   })
 
-  it("环境变量按 COMPUTER_MANAGER_PASSWORD 优先、MAC_MANAGER_PASSWORD 回退解析", () => {
+  it("环境变量从 HOSTDECK_PASSWORD 解析并判别是否已配置", () => {
     expect(
       resolveConfiguredPassword({
-        COMPUTER_MANAGER_PASSWORD: "new-pass",
-        MAC_MANAGER_PASSWORD: "old-pass",
+        HOSTDECK_PASSWORD: "new-pass",
       })
     ).toBe("new-pass")
-    expect(
-      resolveConfiguredPassword({ MAC_MANAGER_PASSWORD: "old-pass" })
-    ).toBe("old-pass")
     expect(isPasswordConfigured({})).toBe(false)
-    expect(isPasswordConfigured({ COMPUTER_MANAGER_PASSWORD: "" })).toBe(false)
+    expect(isPasswordConfigured({ HOSTDECK_PASSWORD: "" })).toBe(false)
   })
 
-  it("凭据提取按 Bearer 优先、Cookie 回退，忽略旧 Cookie，IP 剥离 ::ffff:", () => {
+  it("凭据提取按 Bearer 优先、Cookie 回退，忽略无关 Cookie，IP 剥离 ::ffff:", () => {
     for (const item of fixture.credentialPrecedence) {
       expect(
         extractCredential({

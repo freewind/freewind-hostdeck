@@ -1,6 +1,6 @@
 # 系统服务页（System Services）可执行行为与边界规范（SSOT）
 
-本目录是 `freewind-computer-manager` 中系统服务管理页面的唯一真实来源规范：定义 macOS `launchd` 三目录 plist 扫描边界、重复 Label 精准识别与卸载规则、只读日志尾读契约、全宽工作台 + 右侧排障抽屉状态机及视图投影。
+本目录是 `freewind-hostdeck` 中系统服务管理页面的唯一真实来源规范：定义 macOS `launchd` 三目录 plist 扫描边界、重复 Label 精准识别与卸载规则、只读日志尾读契约、全宽工作台 + 右侧排障抽屉状态机及视图投影。
 
 ## 分层索引
 

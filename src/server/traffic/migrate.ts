@@ -18,7 +18,7 @@ export const migrateTrafficDatabase = (
 
   const db = new DatabaseSync(databaseFile)
   db.exec(`
-    CREATE TABLE IF NOT EXISTS mac_manager_migrations (
+    CREATE TABLE IF NOT EXISTS hostdeck_migrations (
       name TEXT PRIMARY KEY,
       applied_at INTEGER NOT NULL
     )
@@ -26,7 +26,7 @@ export const migrateTrafficDatabase = (
   let attached = false
   try {
     const applied = db
-      .prepare("SELECT 1 AS applied FROM mac_manager_migrations WHERE name = ?")
+      .prepare("SELECT 1 AS applied FROM hostdeck_migrations WHERE name = ?")
       .get(MIGRATION_NAME) as { applied: number } | undefined
     if (applied) return false
 
@@ -63,7 +63,7 @@ export const migrateTrafficDatabase = (
           (snapshot_id, name, label, parent, command, ports, pids, bytes_in, bytes_out)
         SELECT snapshot_id, name, label, parent, command, ports, pids, bytes_in, bytes_out
         FROM legacy.traffic_snapshot_entries;
-        INSERT INTO mac_manager_migrations (name, applied_at)
+        INSERT INTO hostdeck_migrations (name, applied_at)
         VALUES ('${MIGRATION_NAME}', unixepoch());
       `)
       db.exec("COMMIT")

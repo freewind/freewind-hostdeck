@@ -27,7 +27,7 @@ export class HostFeatureErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
-    console.error("[computer-manager] 功能页面渲染异常", error, info)
+    console.error("[hostdeck] 功能页面渲染异常", error, info)
   }
 
   render(): ReactNode {

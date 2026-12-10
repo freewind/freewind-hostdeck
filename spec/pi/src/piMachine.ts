@@ -40,7 +40,7 @@ import type {
 } from "./types"
 
 const DEFAULT_ASSISTANT_SYSTEM_PROMPT =
-  "你是 freewind-computer-manager 的 AI 操作助手。"
+  "你是 freewind-hostdeck 的 AI 操作助手。"
 
 const emptyProviderDraft = (): PiProviderDraft => ({
   providerId: "",

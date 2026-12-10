@@ -620,7 +620,7 @@ const hashSuffix = (value: string): string => {
 
 export const caddyMatcherName = (id: string): string => {
   const alphanumeric = id.replace(/[^A-Za-z0-9]/g, "")
-  return `mm_${alphanumeric.slice(0, 13)}${hashSuffix(id)}`
+  return `hd_${alphanumeric.slice(0, 13)}${hashSuffix(id)}`
 }
 
 export const generateManagedRules = (

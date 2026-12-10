@@ -9,13 +9,12 @@
  */
 
 export const TRAFFIC_STORAGE_PATHS = {
-  /** 统一缓存库环境变量（优先）与兼容旧环境变量。 */
-  cacheDbEnv: "COMPUTER_MANAGER_CACHE_DB_FILE",
-  legacyCacheDbEnv: "MAC_MANAGER_CACHE_DB_FILE",
+  /** 统一缓存库环境变量。 */
+  cacheDbEnv: "HOSTDECK_CACHE_DB_FILE",
   defaultCacheDbRelative: "data/cache.sqlite3",
   /** 旧版独立库路径（迁移完成后幂等跳过）。 */
   legacyTrafficDbRelative: "data/traffic.sqlite3",
-  migrationTableName: "mac_manager_migrations",
+  migrationTableName: "hostdeck_migrations",
   migrationName: "traffic.sqlite3-to-main",
 } as const
 
@@ -77,7 +76,7 @@ export const TRAFFIC_SQLITE_DDL = [
   "CREATE INDEX IF NOT EXISTS idx_traffic_entries_snapshot ON traffic_snapshot_entries (snapshot_id);",
 ] as const
 
-export const TRAFFIC_MIGRATION_TABLE_DDL = `CREATE TABLE IF NOT EXISTS mac_manager_migrations (
+export const TRAFFIC_MIGRATION_TABLE_DDL = `CREATE TABLE IF NOT EXISTS hostdeck_migrations (
   name TEXT PRIMARY KEY,
   applied_at INTEGER NOT NULL
 );`

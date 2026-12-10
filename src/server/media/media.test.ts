@@ -10,7 +10,7 @@ import { MediaStore } from "./store"
 
 const tempDirs: string[] = []
 const servers: http.Server[] = []
-const originalPassword = process.env.COMPUTER_MANAGER_PASSWORD
+const originalPassword = process.env.HOSTDECK_PASSWORD
 
 const createTempDir = (prefix: string): string => {
   const dir = mkdtempSync(path.join(os.tmpdir(), prefix))
@@ -29,7 +29,7 @@ const listenApp = (app: ReturnType<typeof createApp>): Promise<number> =>
   })
 
 afterEach(async () => {
-  process.env.COMPUTER_MANAGER_PASSWORD = originalPassword
+  process.env.HOSTDECK_PASSWORD = originalPassword
   await Promise.all(
     servers.splice(0).map(
       (server) =>
@@ -45,7 +45,7 @@ afterEach(async () => {
 
 describe("media library endpoints", () => {
   it("支持配置目录、扫描、HTTP Range 流式读取、上传与删除", async () => {
-    process.env.COMPUTER_MANAGER_PASSWORD = "media-test-password"
+    process.env.HOSTDECK_PASSWORD = "media-test-password"
     const dbDir = createTempDir("cm-media-db-")
     const mediaDir = createTempDir("cm-media-files-")
     writeFileSync(path.join(mediaDir, "song.mp3"), "0123456789abcdef")

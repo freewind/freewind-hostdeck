@@ -1,6 +1,6 @@
 # 文件管理模块可执行行为与边界规范（SSOT）
 
-本目录是 `freewind-computer-manager` 中文件管理页（`FilesPage`）的唯一真实来源规范：覆盖 `FILE_ROOT` 路径安全与符号链接禁止、原子写入/硬链接发布、域级互斥任务锁、结果未知防盲重传，以及纯函数状态机与语言无关 JSON Traces。
+本目录是 `freewind-hostdeck` 中文件管理页（`FilesPage`）的唯一真实来源规范：覆盖 `FILE_ROOT` 路径安全与符号链接禁止、原子写入/硬链接发布、域级互斥任务锁、结果未知防盲重传，以及纯函数状态机与语言无关 JSON Traces。
 
 ## 分层索引
 

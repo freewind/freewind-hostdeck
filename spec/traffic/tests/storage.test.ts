@@ -58,7 +58,7 @@ describe("Traffic storage DDL & protocol pure rules", () => {
     expect(tables.map((row) => row.name)).toContain("traffic_samples")
     expect(tables.map((row) => row.name)).toContain("traffic_snapshots")
     expect(tables.map((row) => row.name)).toContain("traffic_snapshot_entries")
-    expect(tables.map((row) => row.name)).toContain("mac_manager_migrations")
+    expect(tables.map((row) => row.name)).toContain("hostdeck_migrations")
 
     db.prepare(
       `INSERT INTO traffic_samples (ts, name, label, parent, command, pid, bytes_in, bytes_out)

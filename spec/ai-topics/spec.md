@@ -1,6 +1,6 @@
 # AI 话题模块可执行行为与边界规范（SSOT）
 
-本目录是 `freewind-computer-manager` 中 **AI 话题（`ai-topics`）** 功能的唯一真实来源规范：定义话题/线程/消息/独立设置的 SQLite 持久化契约、前后端与 SSE 协议、工具与模型运行时 Ports、纯函数状态机、无副作用视图投影及语言无关 JSON Traces。
+本目录是 `freewind-hostdeck` 中 **AI 话题（`ai-topics`）** 功能的唯一真实来源规范：定义话题/线程/消息/独立设置的 SQLite 持久化契约、前后端与 SSE 协议、工具与模型运行时 Ports、纯函数状态机、无副作用视图投影及语言无关 JSON Traces。
 
 ## 核心业务边界
 

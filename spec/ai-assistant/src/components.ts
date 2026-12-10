@@ -123,7 +123,7 @@ export const AI_ASSISTANT_COMPONENTS: Readonly<
       component: "AgentChat + PrefilledInputBar",
       source: "@web/components/agent-elements/agent-chat",
       notes:
-        "模块级 PrefilledInputBar 消费 initialContext；注册 call_computer_manager_api 渲染器",
+        "模块级 PrefilledInputBar 消费 initialContext；注册 call_hostdeck_api 渲染器",
     },
   },
   AssistantToolCard: {

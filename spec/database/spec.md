@@ -1,6 +1,6 @@
 # Database 模块可执行行为与边界规范（SSOT）
 
-本目录是 `freewind-computer-manager` 中「数据库」页（通用 SQLite 数据浏览编辑 + 数据库备份与恢复）的唯一真实来源规范：定义双库与旁置文件存储契约、Worker 进程隔离边界、值语义与错误码纯规则、纯函数状态机与语言无关 JSON Traces。
+本目录是 `freewind-hostdeck` 中「数据库」页（通用 SQLite 数据浏览编辑 + 数据库备份与恢复）的唯一真实来源规范：定义双库与旁置文件存储契约、Worker 进程隔离边界、值语义与错误码纯规则、纯函数状态机与语言无关 JSON Traces。
 
 ## 分层索引
 

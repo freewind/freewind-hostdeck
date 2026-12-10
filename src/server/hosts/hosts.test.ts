@@ -23,7 +23,7 @@ import { HostStore } from "./store"
 
 const tempDirs: string[] = []
 const servers: http.Server[] = []
-const originalPassword = process.env.COMPUTER_MANAGER_PASSWORD
+const originalPassword = process.env.HOSTDECK_PASSWORD
 
 const createTempDb = (): string => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "cm-hosts-test-"))
@@ -92,7 +92,7 @@ const createStubLanScanner = (port = 51510): LanScanController => {
 }
 
 afterEach(async () => {
-  process.env.COMPUTER_MANAGER_PASSWORD = originalPassword
+  process.env.HOSTDECK_PASSWORD = originalPassword
   await Promise.all(
     servers.splice(0).map(
       (server) =>
@@ -340,7 +340,7 @@ describe("hosts domain, beacon & HTTP proxy", () => {
   })
 
   it("支持主机增删改查、手动扫描、免鉴权 beacon 探测与 runtimeToken 自环识别", async () => {
-    process.env.COMPUTER_MANAGER_PASSWORD = "hub-secret"
+    process.env.HOSTDECK_PASSWORD = "hub-secret"
     const store = new HostStore(createTempDb())
     const app = createApp({
       initializeBusiness: false,
@@ -447,7 +447,7 @@ describe("hosts domain, beacon & HTTP proxy", () => {
   })
 
   it("代理转发到真实远端实例并隔离远端 401、防循环与不可达 502", async () => {
-    process.env.COMPUTER_MANAGER_PASSWORD = "shared-test-password"
+    process.env.HOSTDECK_PASSWORD = "shared-test-password"
 
     const remoteStore = new HostStore(createTempDb())
     remoteStore.updateLocalSettings({ displayName: "Remote-Mac" })

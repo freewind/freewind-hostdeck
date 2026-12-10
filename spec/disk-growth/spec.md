@@ -1,6 +1,6 @@
 # 磁盘增长模块可执行行为与边界规范（SSOT）
 
-本目录是 `freewind-computer-manager` 中磁盘增长页（`DiskGrowthPage`）的唯一真实来源规范：覆盖缓存库 `scan` / `entry` SQLite Schema 与增量回收、定时快照保留与手动只对比不落库、连续区间多选合并、分布图布局派生，以及纯函数状态机与语言无关 JSON Traces。
+本目录是 `freewind-hostdeck` 中磁盘增长页（`DiskGrowthPage`）的唯一真实来源规范：覆盖缓存库 `scan` / `entry` SQLite Schema 与增量回收、定时快照保留与手动只对比不落库、连续区间多选合并、分布图布局派生，以及纯函数状态机与语言无关 JSON Traces。
 
 ## 分层索引
 

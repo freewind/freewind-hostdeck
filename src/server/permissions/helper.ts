@@ -43,7 +43,7 @@ export const ensurePermissionHelper = async (): Promise<string | null> => {
       return existsSync(HELPER_BINARY) ? HELPER_BINARY : null
     } catch (error) {
       console.warn(
-        "[computer-manager] 编译 permission-helper 失败，将回退到 Finder 定位",
+        "[hostdeck] 编译 permission-helper 失败，将回退到 Finder 定位",
         error
       )
       return null
@@ -157,7 +157,7 @@ export const launchDragHelper = async (input: {
     child.unref()
     return true
   } catch (error) {
-    console.warn("[computer-manager] 启动悬浮拖拽助手失败", error)
+    console.warn("[hostdeck] 启动悬浮拖拽助手失败", error)
     return false
   }
 }

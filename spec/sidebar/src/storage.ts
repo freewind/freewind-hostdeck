@@ -6,8 +6,8 @@ export const SIDEBAR_LIMITS = {
   defaultWidthPx: 256,
   minWidthPx: 200,
   maxWidthPx: 400,
-  storageWidthKey: "computer-manager.sidebar-width",
-  storageGroupsKey: "computer-manager.sidebar-groups",
+  storageWidthKey: "hostdeck.sidebar-width",
+  storageGroupsKey: "hostdeck.sidebar-groups",
 } as const
 
 export type SidebarGroupId = "pinned" | "media" | "ai" | "network" | "system"

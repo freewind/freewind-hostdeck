@@ -5,13 +5,13 @@
 
 ## 机制
 
-无状态认证：服务端不保存 session，每次请求直接核对 `COMPUTER_MANAGER_PASSWORD`。
+无状态认证：服务端不保存 session，每次请求直接核对 `HOSTDECK_PASSWORD`。
 因此 dev 热重载不会清掉登录态，也不会因为进程重启让人被动登出。
 
 | 环节 | 做法 |
 | --- | --- |
-| 密码来源 | 只从项目根 `.env` 的 `COMPUTER_MANAGER_PASSWORD` 读取（[src/server/env.ts](../src/server/env.ts)） |
-| Cookie 名 | `computer_manager_access_token`，前后端共用 [src/shared/auth.ts](../src/shared/auth.ts) |
+| 密码来源 | 只从项目根 `.env` 的 `HOSTDECK_PASSWORD` 读取（[src/server/env.ts](../src/server/env.ts)） |
+| Cookie 名 | `hostdeck_access_token`，前后端共用 [src/shared/auth.ts](../src/shared/auth.ts) |
 | 普通请求 | 前端从 cookie 读出密码放进 `Authorization: Bearer`（[src/shared/client-api/access-password.ts](../src/shared/client-api/access-password.ts)） |
 | 浏览器原生请求 | 下载、`<img>` 等无法自设 header，靠 cookie 自动携带；服务端先看 Bearer，再看 cookie |
 | 禁止的凭据渠道 | `?token=` query 参数；URL 会进访问日志、浏览器历史与 Referer |
@@ -26,9 +26,6 @@
   若将来引入外部脚本或多人使用，需要重新评估。
 - **Cookie 有效期上限**：勾选“记住密码”时写入 10 年，但 Chrome 104+ 会把上限截断到
   400 天，其它浏览器策略不同。到期后需要重新登录，不是故障。
-- **升级后需重新登录一次**：旧版用进程内 session（`mac_manager_session`）与 CSRF
-  cookie，本次已全部移除。升级后旧 cookie 不再被识别，浏览器里会残留一个无效 cookie，
-  重新输入一次密码即可；也可以在浏览器里手动清掉 `mac_manager_csrf`。
 - **弱网与结果未知**：登录失败与限流都返回明确文案；401 只表示凭据不对，
   不代表操作失败。写操作的结果未知仍按“重新读取核实”处理，不自动重试。
 - **端口与域名不隔离 Cookie**：cookie 只按 host 存，所以 cookie 名带项目前缀，

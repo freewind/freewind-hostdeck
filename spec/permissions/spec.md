@@ -1,6 +1,6 @@
 # Permissions 权限矩阵规范（SSOT）
 
-本目录是 `freewind-computer-manager` macOS 权限矩阵页面（「已安装应用 × 22 项系统权限」）的唯一真实来源规范，移植自 `freewind-mac-perm-matrix` 并扩展支持网页端触发系统设置面板与原生悬浮拖拽助手。
+本目录是 `freewind-hostdeck` macOS 权限矩阵页面（「已安装应用 × 22 项系统权限」）的唯一真实来源规范，移植自 `freewind-mac-perm-matrix` 并扩展支持网页端触发系统设置面板与原生悬浮拖拽助手。
 
 ## 核心业务边界
 

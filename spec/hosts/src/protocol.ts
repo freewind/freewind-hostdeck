@@ -25,7 +25,7 @@ export const HOST_API_PATHS = {
 
 export const PROXY_HEADERS = {
   upstreamMarker: "x-host-proxy-upstream",
-  proxyHop: "x-computer-manager-proxy-hop",
+  proxyHop: "x-hostdeck-proxy-hop",
 } as const
 
 export type HostInterfaceOption = {

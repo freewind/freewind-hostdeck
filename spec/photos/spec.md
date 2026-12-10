@@ -1,6 +1,6 @@
 # Photos 图片相册规范（SSOT）
 
-本目录是 `freewind-computer-manager`「图片相册」页面（`photos`）的唯一真实来源规范，底层复用 [spec/_shared/media.ts](../_shared/media.ts)。
+本目录是 `freewind-hostdeck`「图片相册」页面（`photos`）的唯一真实来源规范，底层复用 [spec/_shared/media.ts](../_shared/media.ts)。
 
 ## 核心业务边界
 

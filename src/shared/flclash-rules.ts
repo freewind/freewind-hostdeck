@@ -260,7 +260,7 @@ export const renderFlClashOverrideScript = (options: {
       : ""
 
   return [
-    "// 由 Computer Manager (FlClash) 生成：可挂到任意订阅以复用自定义规则集",
+    "// 由 HostDeck (FlClash) 生成：可挂到任意订阅以复用自定义规则集",
     `${passwordLine}function main(config) {`,
     "  const groups = Array.isArray(config['proxy-groups']) ? config['proxy-groups'] : []",
     "  const groupNames = new Set(groups.map((item) => item && item.name).filter(Boolean))",

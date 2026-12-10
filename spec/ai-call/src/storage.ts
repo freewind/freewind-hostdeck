@@ -68,7 +68,7 @@ export const AI_CALL_ASR_DEFAULT_MODEL_ID =
 
 export const AI_CALL_AUDIO_RELATIVE_DIR = "ai-call-audio" as const
 
-/** 通话开放 read/grep/ls/bash（外加 customTool call_computer_manager_api），危险动作靠提示词要求口头确认。 */
+/** 通话开放 read/grep/ls/bash（外加 customTool call_hostdeck_api），危险动作靠提示词要求口头确认。 */
 export const AI_CALL_BUILTIN_TOOLS = ["read", "grep", "ls", "bash"] as const
 
 export type DbAiCallPersonaRow = {

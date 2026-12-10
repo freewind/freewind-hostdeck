@@ -212,7 +212,7 @@ export const HostFormDialog = ({
               placeholder={
                 isEdit && initial.hasExistingPassword
                   ? "已配置密码，留空则保持不变"
-                  : "对应目标主机 .env 中的 COMPUTER_MANAGER_PASSWORD"
+                  : "对应目标主机 .env 中的 HOSTDECK_PASSWORD"
               }
               value={password}
               disabled={submitting || clearPassword}

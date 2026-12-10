@@ -28,9 +28,9 @@ export const CADDY_HOST_LAYOUT = {
 } as const
 
 export const CADDY_MANAGED_MARKERS = {
-  start: "# computer-manager:rules:start",
-  end: "# computer-manager:rules:end",
-  notice: "# 本区域由 computer-manager 生成，手工改动会在下次应用时被覆盖。",
+  start: "# hostdeck:rules:start",
+  end: "# hostdeck:rules:end",
+  notice: "# 本区域由 hostdeck 生成，手工改动会在下次应用时被覆盖。",
 } as const
 
 export const CADDY_STORAGE_TABLES = {

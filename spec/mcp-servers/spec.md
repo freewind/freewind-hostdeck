@@ -1,6 +1,6 @@
 # MCP Servers 模块可执行行为与边界规范（SSOT）
 
-本目录是 `freewind-computer-manager` 中「MCP Servers」页（stdio 本机子进程与 Streamable HTTP 远程服务器配置、连接管理、能力浏览、工具试用与危险调用确认、调用记录与子进程日志）的唯一真实来源规范。
+本目录是 `freewind-hostdeck` 中「MCP Servers」页（stdio 本机子进程与 Streamable HTTP 远程服务器配置、连接管理、能力浏览、工具试用与危险调用确认、调用记录与子进程日志）的唯一真实来源规范。
 
 ## 核心业务边界
 

@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 const tempDirs: string[] = []
 const servers: http.Server[] = []
-const originalPassword = process.env.COMPUTER_MANAGER_PASSWORD
+const originalPassword = process.env.HOSTDECK_PASSWORD
 
 const createTempDb = (name: string): string => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "cm-app-test-"))
@@ -114,9 +114,9 @@ const createStubDatabase = (
 afterEach(async () => {
   vi.useRealTimers()
   if (originalPassword === undefined) {
-    delete process.env.COMPUTER_MANAGER_PASSWORD
+    delete process.env.HOSTDECK_PASSWORD
   } else {
-    process.env.COMPUTER_MANAGER_PASSWORD = originalPassword
+    process.env.HOSTDECK_PASSWORD = originalPassword
   }
   await Promise.all(
     servers.splice(0).map(
@@ -133,7 +133,7 @@ afterEach(async () => {
 
 describe("Hono HTTP boundary parity", () => {
   it("鉴权：未配置密码 fail-closed，错误登录 5 次限流 429，正确登录后 Cookie 与 Bearer 均可访问", async () => {
-    delete process.env.COMPUTER_MANAGER_PASSWORD
+    delete process.env.HOSTDECK_PASSWORD
     const app = createApp({
       initializeBusiness: false,
       hosts: new HostStore(createTempDb("settings-auth.sqlite3")),
@@ -151,7 +151,7 @@ describe("Hono HTTP boundary parity", () => {
     const unconfiguredHealth = await fetch(`${base}/api/health`)
     expect(unconfiguredHealth.status).toBe(401)
 
-    process.env.COMPUTER_MANAGER_PASSWORD = "top-secret-password"
+    process.env.HOSTDECK_PASSWORD = "top-secret-password"
 
     vi.useFakeTimers({ toFake: ["Date"] })
     vi.setSystemTime(new Date("2026-06-01T00:00:00.000Z"))
@@ -213,7 +213,7 @@ describe("Hono HTTP boundary parity", () => {
   })
 
   it("契约边界：400 参数校验返回 {message, issues}，支持 JSON 数组 query 与 204 无响应体", async () => {
-    process.env.COMPUTER_MANAGER_PASSWORD = "parity-password"
+    process.env.HOSTDECK_PASSWORD = "parity-password"
     const listCalls: unknown[] = []
     const recordCalls: unknown[] = []
     const collabStore = new CollaborationStore(createTempDb("collab.sqlite3"))

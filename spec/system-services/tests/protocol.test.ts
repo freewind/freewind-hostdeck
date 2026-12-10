@@ -49,7 +49,7 @@ describe("System Services protocol & storage contracts", () => {
     expect(isValidPlistFileName("not-a-plist.txt")).toBe(false)
     expect(isValidPlistFileName(".plist")).toBe(false)
 
-    expect(isValidServiceLabel("com.freewind.computer-manager")).toBe(true)
+    expect(isValidServiceLabel("com.freewind.hostdeck")).toBe(true)
     expect(isValidServiceLabel("bad/label")).toBe(false)
     expect(isValidTaskRequestId("req_svc_1234567890")).toBe(true)
     expect(isValidTaskRequestId("short")).toBe(false)
@@ -74,9 +74,7 @@ describe("System Services protocol & storage contracts", () => {
   it("重复 Label 计数、短名提取、个人服务判定与智能排序正确", () => {
     const counts = computeDuplicateLabelCounts(sample.services)
     expect(counts[serviceLabelKey("user", "com.example.worker")]).toBe(2)
-    expect(
-      counts[serviceLabelKey("user", "com.freewind.computer-manager")]
-    ).toBe(1)
+    expect(counts[serviceLabelKey("user", "com.freewind.hostdeck")]).toBe(1)
 
     expect(shortServiceName("com.freewind.caddy")).toBe("caddy")
     expect(shortServiceName("com.carriez.RustDesk_service")).toBe(
@@ -105,7 +103,7 @@ describe("System Services protocol & storage contracts", () => {
       sortBy: "smart",
     })
     expect(sorted[0]?.label).toBe("com.pengli.broken")
-    expect(sorted[1]?.label).toBe("com.freewind.computer-manager")
+    expect(sorted[1]?.label).toBe("com.freewind.hostdeck")
     expect(sorted[sorted.length - 1]?.label).toBe("com.apple.system.daemon")
     expect(plistFileName(sorted[2]?.filePath ?? "")).toBe(
       "com.example.worker.plist"

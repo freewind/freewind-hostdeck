@@ -1,7 +1,7 @@
 {
-  "managedCaddyfile": "{\n\tadmin localhost:2019\n}\n\n:80 {\n\ttls internal\n\t# computer-manager:rules:start\n\t# 本区域由 computer-manager 生成，手工改动会在下次应用时被覆盖。\n\t@mm_rule1a2b host api.example.com\n\thandle @mm_rule1a2b {\n\t\treverse_proxy 127.0.0.1:8080\n\t}\n\thandle_path /llm/* {\n\t\treverse_proxy http://127.0.0.1:52390\n\t}\n\thandle /raw/* {\n\t\treverse_proxy https://upstream.internal:8443\n\t}\n\t# computer-manager:rules:end\n}\n",
-  "externalAndUnsupportedCaddyfile": ":80, example.com {\n\ttls internal\n\t@ext host legacy.example.com\n\thandle @ext {\n\t\treverse_proxy 127.0.0.1:9000\n\t}\n\tencode gzip {\n\t\tminimum_length 1024\n\t}\n\trespond /health \"ok\"\n\t# computer-manager:rules:start\n\thandle_path /app/* {\n\t\treverse_proxy 127.0.0.1:3000\n\t}\n\t# computer-manager:rules:end\n}\n",
-  "crlfTemplate": ":80 {\r\n\t# computer-manager:rules:start\r\n\t# computer-manager:rules:end\r\n}\r\n",
+  "managedCaddyfile": "{\n\tadmin localhost:2019\n}\n\n:80 {\n\ttls internal\n\t# hostdeck:rules:start\n\t# 本区域由 hostdeck 生成，手工改动会在下次应用时被覆盖。\n\t@hd_rule1a2b host api.example.com\n\thandle @hd_rule1a2b {\n\t\treverse_proxy 127.0.0.1:8080\n\t}\n\thandle_path /llm/* {\n\t\treverse_proxy http://127.0.0.1:52390\n\t}\n\thandle /raw/* {\n\t\treverse_proxy https://upstream.internal:8443\n\t}\n\t# hostdeck:rules:end\n}\n",
+  "externalAndUnsupportedCaddyfile": ":80, example.com {\n\ttls internal\n\t@ext host legacy.example.com\n\thandle @ext {\n\t\treverse_proxy 127.0.0.1:9000\n\t}\n\tencode gzip {\n\t\tminimum_length 1024\n\t}\n\trespond /health \"ok\"\n\t# hostdeck:rules:start\n\thandle_path /app/* {\n\t\treverse_proxy 127.0.0.1:3000\n\t}\n\t# hostdeck:rules:end\n}\n",
+  "crlfTemplate": ":80 {\r\n\t# hostdeck:rules:start\r\n\t# hostdeck:rules:end\r\n}\r\n",
   "sampleRules": [
     {
       "id": "rule-host-1",

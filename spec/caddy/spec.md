@@ -1,6 +1,6 @@
 # Caddy 网关模块可执行行为与边界规范（SSOT）
 
-本目录是 `freewind-computer-manager` 中 Caddy 网关页面的唯一真实来源规范：定义 `caddy_rule` / `caddy_apply` 数据库表结构、Caddyfile 受管区域解析/生成/原子替换规则、备份与六阶段应用管道（预检 → 校验 → 备份 → 原子写 → 平滑加载 → 运行配置核实）、历史版本恢复以及页面纯函数状态机。
+本目录是 `freewind-hostdeck` 中 Caddy 网关页面的唯一真实来源规范：定义 `caddy_rule` / `caddy_apply` 数据库表结构、Caddyfile 受管区域解析/生成/原子替换规则、备份与六阶段应用管道（预检 → 校验 → 备份 → 原子写 → 平滑加载 → 运行配置核实）、历史版本恢复以及页面纯函数状态机。
 
 ## 分层索引
 

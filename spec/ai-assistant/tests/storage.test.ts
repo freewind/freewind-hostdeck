@@ -41,7 +41,7 @@ describe("AI Assistant storage & protocol contract", () => {
     expect(AI_ASSISTANT_RETENTION_DELETE_SQL).toContain("status <> 'running'")
   })
 
-  it("call_computer_manager_api 路由守卫拒绝递归/改密/非本机回环并规范化合法路径", () => {
+  it("call_hostdeck_api 路由守卫拒绝递归/改密/非本机回环并规范化合法路径", () => {
     expect(
       resolveApiRequest(
         { method: "GET", path: "/api/docker/containers" },
@@ -96,7 +96,7 @@ describe("AI Assistant storage & protocol contract", () => {
     ).toBe(canonicalizeAssistantSettings({ providerId: "p1", modelId: "m1" }))
 
     expect(mapToolPartType(AI_ASSISTANT_TOOL_NAME)).toBe(
-      "tool-mcp__user-tools__call_computer_manager_api"
+      "tool-mcp__user-tools__call_hostdeck_api"
     )
     expect(mapToolPartType("bash")).toBe("tool-Bash")
     expect(formatToolBadgeLabel("success", 200)).toBe("HTTP 200")

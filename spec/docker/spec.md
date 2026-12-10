@@ -1,6 +1,6 @@
 # Docker 页（经 Colima）可执行行为与边界规范（SSOT）
 
-本目录是 `freewind-computer-manager` 中 Docker 管理页面的唯一真实来源规范：定义 Colima 与 Docker CLI 调用/缓存边界、15 条前后端契约端点、表单与进度同构纯规则、5 个 URL 驱动分区、日志抽屉、新建容器表单与危险操作二次确认状态机。
+本目录是 `freewind-hostdeck` 中 Docker 管理页面的唯一真实来源规范：定义 Colima 与 Docker CLI 调用/缓存边界、15 条前后端契约端点、表单与进度同构纯规则、5 个 URL 驱动分区、日志抽屉、新建容器表单与危险操作二次确认状态机。
 
 ## 分层索引
 

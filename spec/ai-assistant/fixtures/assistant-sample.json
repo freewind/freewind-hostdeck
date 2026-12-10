@@ -9,7 +9,7 @@
     "signature": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
     "updatedAt": 1765000000000,
     "defaults": {
-      "systemPrompt": "你是 freewind-computer-manager 的 AI 操作助手。",
+      "systemPrompt": "你是 freewind-hostdeck 的 AI 操作助手。",
       "enabledTools": ["read", "bash", "write", "edit", "grep", "ls"]
     }
   },

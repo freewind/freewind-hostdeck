@@ -16,13 +16,12 @@ export type TerminalTaskStatus = Exclude<TaskStatus, "running">
 
 export const TASK_STORAGE_LAYOUT = {
   /** 所在数据库：缓存库（删掉可重建），由 CACHE_DATABASE_FILE 指向。 */
-  databaseFileEnv: "COMPUTER_MANAGER_CACHE_DB_FILE",
-  legacyDatabaseFileEnv: "MAC_MANAGER_CACHE_DB_FILE",
+  databaseFileEnv: "HOSTDECK_CACHE_DB_FILE",
   defaultRelativeDbPath: "data/cache.sqlite3",
   sqliteBusyTimeoutMs: 5000,
   tableName: "task_record",
   /** 前端本地待核实请求存储键（仅存最小核实标识，严禁存业务载荷或离线队列）。 */
-  pendingRequestsStorageKey: "computer-manager.pending-requests",
+  pendingRequestsStorageKey: "hostdeck.pending-requests",
 } as const
 
 export const TASK_POLICY = {

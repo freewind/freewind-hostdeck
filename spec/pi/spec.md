@@ -1,6 +1,6 @@
 # Pi 模块可执行行为与边界规范（SSOT）
 
-本目录是 `freewind-computer-manager` 中「Pi 模型管理」页（模型与 Provider 配置、首字测速与历史、Pi 全局设置、有界能力探测、Playground 对话、AI 助手模型配置）的唯一真实来源规范。
+本目录是 `freewind-hostdeck` 中「Pi 模型管理」页（模型与 Provider 配置、首字测速与历史、Pi 全局设置、有界能力探测、Playground 对话、AI 助手模型配置）的唯一真实来源规范。
 
 ## 核心业务边界
 

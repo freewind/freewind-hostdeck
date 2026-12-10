@@ -90,14 +90,14 @@ describe("AI Assistant state machine invariants", () => {
       {
         type: "STREAM_TOOL",
         toolCallId: "tc1",
-        name: "call_computer_manager_api",
+        name: "call_hostdeck_api",
         status: "running",
         input: { method: "GET", path: "/api/health" },
       },
       {
         type: "STREAM_TOOL",
         toolCallId: "tc1",
-        name: "call_computer_manager_api",
+        name: "call_hostdeck_api",
         status: "done",
         output: { status: 200 },
       },

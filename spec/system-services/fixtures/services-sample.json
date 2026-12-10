@@ -1,9 +1,9 @@
 {
   "services": [
     {
-      "label": "com.freewind.computer-manager",
+      "label": "com.freewind.hostdeck",
       "domain": "user",
-      "filePath": "/Users/demo/Library/LaunchAgents/com.freewind.computer-manager.plist",
+      "filePath": "/Users/demo/Library/LaunchAgents/com.freewind.hostdeck.plist",
       "exists": true,
       "loaded": true,
       "disabled": false,
@@ -16,7 +16,7 @@
       "runAtLoad": true,
       "keepAlive": true,
       "startInterval": null,
-      "workingDirectory": "/Users/demo/workspace/freewind-computer-manager",
+      "workingDirectory": "/Users/demo/workspace/freewind-hostdeck",
       "stdoutPath": "/tmp/cm.out.log",
       "stderrPath": "/tmp/cm.err.log",
       "environment": { "NODE_ENV": "production" },
@@ -24,7 +24,7 @@
       "throttleInterval": 10,
       "requiresRoot": false,
       "listeningPorts": [51510],
-      "plist": "<plist version=\"1.0\"><dict><key>Label</key><string>com.freewind.computer-manager</string></dict></plist>"
+      "plist": "<plist version=\"1.0\"><dict><key>Label</key><string>com.freewind.hostdeck</string></dict></plist>"
     },
     {
       "label": "com.example.worker",

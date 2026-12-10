@@ -211,7 +211,7 @@ export const resolveControllerTarget = async (
   )
   lastFailure = { error, at: now() }
   console.warn(
-    `[computer-manager] FlClash / Mihomo 控制接口不可达：${describeTarget(candidate)}`
+    `[hostdeck] FlClash / Mihomo 控制接口不可达：${describeTarget(candidate)}`
   )
   throw error
 }

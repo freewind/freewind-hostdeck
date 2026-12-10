@@ -514,7 +514,7 @@ export const createDatabaseBackupService = (
     } catch (error) {
       // 文件已经落地且校验通过，清单没写上由下次核实接管，不因此报失败。
       console.warn(
-        `[computer-manager] 备份已发布但清单更新失败，将在下次核实时接管：${describeError(error)}`
+        `[hostdeck] 备份已发布但清单更新失败，将在下次核实时接管：${describeError(error)}`
       )
     }
     return published
@@ -1121,14 +1121,10 @@ export const reconcileDatabaseBackupsAtStartup = (): void => {
         report.symbolicLinks.length > 0 ||
         report.staleMarker
       if (changed) {
-        console.warn(
-          `[computer-manager] 启动核实备份目录：${JSON.stringify(report)}`
-        )
+        console.warn(`[hostdeck] 启动核实备份目录：${JSON.stringify(report)}`)
       }
     } catch (error) {
-      console.warn(
-        `[computer-manager] 启动核实备份目录失败：${describeError(error)}`
-      )
+      console.warn(`[hostdeck] 启动核实备份目录失败：${describeError(error)}`)
     }
   })()
 }

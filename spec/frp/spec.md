@@ -1,6 +1,6 @@
 # FRP 内网穿透模块可执行行为与边界规范（SSOT）
 
-本目录是 `freewind-computer-manager` 中 FRP 内网穿透页面的唯一真实来源规范：定义 launchd plist 解析、TOML 配置文件读写与未建模字段保留策略、异步保存任务与 TCP 连通性探测边界、纯函数状态机及视图投影。
+本目录是 `freewind-hostdeck` 中 FRP 内网穿透页面的唯一真实来源规范：定义 launchd plist 解析、TOML 配置文件读写与未建模字段保留策略、异步保存任务与 TCP 连通性探测边界、纯函数状态机及视图投影。
 
 ## 分层索引
 

@@ -17,19 +17,19 @@
     {
       "label": "Bearer 优先于 Cookie",
       "authorization": "Bearer from-header",
-      "cookie": "computer_manager_access_token=from-cookie",
+      "cookie": "hostdeck_access_token=from-cookie",
       "expected": "from-header"
     },
     {
       "label": "无 Bearer 时回退 Cookie",
       "authorization": null,
-      "cookie": "other=1; computer_manager_access_token=from%3Bcookie%3D1; tail=2",
+      "cookie": "other=1; hostdeck_access_token=from%3Bcookie%3D1; tail=2",
       "expected": "from;cookie=1"
     },
     {
-      "label": "旧版会话 Cookie 不被识别",
+      "label": "无关 Cookie 不被识别",
       "authorization": null,
-      "cookie": "mac_manager_session=legacy; mac_manager_csrf=legacy",
+      "cookie": "other_session=legacy; other_csrf=legacy",
       "expected": null
     }
   ],

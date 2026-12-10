@@ -7,11 +7,11 @@
 export const LOCAL_HOST_ID = "local" as const
 export const HOST_URL_PARAM = "host" as const
 export const HOST_BIND_HOST = "0.0.0.0" as const
-export const HOST_BEACON_APP = "freewind-computer-manager" as const
+export const HOST_BEACON_APP = "freewind-hostdeck" as const
 
 export const PROXY_UPSTREAM_HEADER = "x-host-proxy-upstream" as const
-export const PROXY_HOP_HEADER = "x-computer-manager-proxy-hop" as const
-export const HOST_RUNTIME_TOKEN_HEADER = "x-cm-runtime-token" as const
+export const PROXY_HOP_HEADER = "x-hostdeck-proxy-hop" as const
+export const HOST_RUNTIME_TOKEN_HEADER = "x-hostdeck-runtime-token" as const
 
 export const HOST_LIMITS = {
   maxNameLength: 64,

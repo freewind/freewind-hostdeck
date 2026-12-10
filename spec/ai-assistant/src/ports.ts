@@ -87,7 +87,7 @@ export type AiAssistantStreamPort = {
 }
 
 /**
- * 助手内建应用 API 工具 Port（call_computer_manager_api）：
+ * 助手内建应用 API 工具 Port（call_hostdeck_api）：
  * - 仅允许 127.0.0.1 当前端口下 `/api/*`，拒绝 `/api/ai-assistant/*` 与 `/api/auth/*`；
  * - 写操作携带 `x-task-request-id`，60s 超时且响应截断上限 64KiB。
  */

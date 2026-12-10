@@ -62,7 +62,7 @@
         "enabled": [],
         "disabled": []
       },
-      "previewText": "\t# 本区域由 computer-manager 生成，手工改动会在下次应用时被覆盖。\n\t@mm_r1 host web.example.com\n\thandle @mm_r1 {\n\t\treverse_proxy 127.0.0.1:51510\n\t}\n",
+      "previewText": "\t# 本区域由 hostdeck 生成，手工改动会在下次应用时被覆盖。\n\t@hd_r1 host web.example.com\n\thandle @hd_r1 {\n\t\treverse_proxy 127.0.0.1:51510\n\t}\n",
       "writable": true,
       "blockedReason": null
     },
@@ -159,7 +159,7 @@
               "enabled": [],
               "disabled": []
             },
-            "previewText": "\t# 本区域由 computer-manager 生成，手工改动会在下次应用时被覆盖。\n\t@mm_r1 host web.example.com\n\thandle @mm_r1 {\n\t\treverse_proxy 127.0.0.1:51510\n\t}\n",
+            "previewText": "\t# 本区域由 hostdeck 生成，手工改动会在下次应用时被覆盖。\n\t@hd_r1 host web.example.com\n\thandle @hd_r1 {\n\t\treverse_proxy 127.0.0.1:51510\n\t}\n",
             "writable": true,
             "blockedReason": null
           },

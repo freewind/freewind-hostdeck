@@ -204,7 +204,7 @@
               "enabled": [],
               "disabled": []
             },
-            "previewText": "\t# 本区域由 computer-manager 生成，手工改动会在下次应用时被覆盖。\n\thandle_path /api/* {\n\t\treverse_proxy 127.0.0.1:8080\n\t}\n",
+            "previewText": "\t# 本区域由 hostdeck 生成，手工改动会在下次应用时被覆盖。\n\thandle_path /api/* {\n\t\treverse_proxy 127.0.0.1:8080\n\t}\n",
             "writable": true,
             "blockedReason": null
           }

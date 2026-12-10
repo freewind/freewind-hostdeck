@@ -88,8 +88,7 @@ export const AUTH_COMPONENTS: Readonly<
       library: "shadcn/ui",
       component: "Alert (variant=destructive)",
       source: "@web/components/ui/alert",
-      notes:
-        "configured=false 时展示，提醒配置 COMPUTER_MANAGER_PASSWORD 并重启",
+      notes: "configured=false 时展示，提醒配置 HOSTDECK_PASSWORD 并重启",
     },
   },
   LoginErrorAlert: {

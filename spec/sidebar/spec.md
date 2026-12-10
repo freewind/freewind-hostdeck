@@ -1,6 +1,6 @@
 # Sidebar 左侧栏分组、搜索高亮与尺寸控制规范（SSOT）
 
-本目录是 `freewind-computer-manager` 左侧导航栏（`AppSidebar`）的唯一真实来源规范：覆盖顶部快速搜索与关键字高亮、常用区外置、相似功能分组折叠、关闭/收起与宽度持久化控制（不修改 shadcn `ui/sidebar` 源码）。
+本目录是 `freewind-hostdeck` 左侧导航栏（`AppSidebar`）的唯一真实来源规范：覆盖顶部快速搜索与关键字高亮、常用区外置、相似功能分组折叠、关闭/收起与宽度持久化控制（不修改 shadcn `ui/sidebar` 源码）。
 
 ## 核心业务边界
 

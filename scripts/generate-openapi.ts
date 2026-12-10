@@ -15,7 +15,7 @@ for (const route of Object.values(openApiRoutes)) {
 const document = docApp.getOpenAPI31Document({
   openapi: "3.1.0",
   info: {
-    title: "Freewind Computer Manager",
+    title: "Freewind HostDeck",
     version: "0.0.1",
   },
   // 路由路径本身已含 /api 前缀，所以 server 用同源根路径。

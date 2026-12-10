@@ -12,8 +12,7 @@
 
 export const DISK_GROWTH_DB_CONFIG = {
   /** 存放于缓存库（删掉后自动重建），不写入设置库。 */
-  envVar: "COMPUTER_MANAGER_CACHE_DB_FILE",
-  fallbackEnvVar: "MAC_MANAGER_CACHE_DB_FILE",
+  envVar: "HOSTDECK_CACHE_DB_FILE",
   defaultRelativePath: "data/cache.sqlite3",
   busyTimeoutMs: 5000,
   pragmas: [

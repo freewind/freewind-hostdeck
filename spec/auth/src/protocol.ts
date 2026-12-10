@@ -40,8 +40,7 @@ export const AUTH_MESSAGES = {
   loginRejected: "密码错误或服务尚未配置密码",
   statusCheckFailed: "无法检查登录状态",
   loginFallbackError: "登录失败",
-  unconfiguredPageNotice:
-    "服务尚未配置密码。请设置 COMPUTER_MANAGER_PASSWORD 后重启。",
+  unconfiguredPageNotice: "服务尚未配置密码。请设置 HOSTDECK_PASSWORD 后重启。",
   checkingLabel: "正在检查登录状态…",
 } as const
 
@@ -88,7 +87,7 @@ export const isAuthExemptPath = (requestPath: string): boolean =>
   AUTH_EXEMPT_PATHS.includes(requestPath)
 
 /**
- * 仅当非 /api/auth/* 接口返回 401 时，客户端广播 computer-manager:unauthorized 事件。
+ * 仅当非 /api/auth/* 接口返回 401 时，客户端广播 hostdeck:unauthorized 事件。
  * 登录页自身提交错误密码返回的 401 不应触发全局清缓存踢出。
  */
 export const shouldDispatchUnauthorized = (

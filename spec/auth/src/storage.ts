@@ -14,21 +14,13 @@ export type UnixMillis = number
  * 访问密码 Cookie 唯一名称，前后端共用。
  * 带项目前缀避免本机 localhost 多端口并行项目互相覆盖。
  */
-export const AUTH_COOKIE_NAME = "computer_manager_access_token" as const
-
-/** 已废弃的旧版会话与 CSRF Cookie，当前实现不再识别，也不再写入。 */
-export const OBSOLETE_AUTH_COOKIES = [
-  "mac_manager_session",
-  "mac_manager_csrf",
-] as const
+export const AUTH_COOKIE_NAME = "hostdeck_access_token" as const
 
 export const AUTH_ENV_CONFIG = {
   /** 唯一配置文件（相对于项目根目录）；已存在的进程环境变量优先于 .env 文件。 */
   envFileName: ".env",
   /** 主密码环境变量名。 */
-  primaryPasswordEnv: "COMPUTER_MANAGER_PASSWORD",
-  /** 过渡期兼容环境变量名（仅主变量未定义时回退）。 */
-  legacyPasswordEnv: "MAC_MANAGER_PASSWORD",
+  primaryPasswordEnv: "HOSTDECK_PASSWORD",
   /** 服务端完全无状态：不创建任何 SQLite 会话表，也不下发 Set-Cookie。 */
   serverSessionStorage: "none",
 } as const
@@ -60,17 +52,16 @@ export const AUTH_RATE_LIMIT_POLICY = {
 } as const
 
 export type AuthEnvSnapshot = {
-  readonly COMPUTER_MANAGER_PASSWORD?: string
-  readonly MAC_MANAGER_PASSWORD?: string
+  readonly HOSTDECK_PASSWORD?: string
 }
 
 /**
  * 密码解析纯规则（对齐 src/server/env.ts）：
- * 优先读取 COMPUTER_MANAGER_PASSWORD，未定义时回退 MAC_MANAGER_PASSWORD，否则返回空串。
+ * 读取 HOSTDECK_PASSWORD，未定义时返回空串。
  * 注意：空串视为「未配置」，由上游按 fail-closed 拒绝所有受保护 API。
  */
 export const resolveConfiguredPassword = (env: AuthEnvSnapshot): string =>
-  env.COMPUTER_MANAGER_PASSWORD ?? env.MAC_MANAGER_PASSWORD ?? ""
+  env.HOSTDECK_PASSWORD ?? ""
 
 export const isPasswordConfigured = (env: AuthEnvSnapshot): boolean =>
   resolveConfiguredPassword(env) !== ""

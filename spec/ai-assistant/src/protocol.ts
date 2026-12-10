@@ -164,7 +164,7 @@ export type ApiRequestDecision =
   | { readonly ok: false; readonly reason: string }
 
 /**
- * 校验并规范化 call_computer_manager_api 的目标请求（tool.ts）。
+ * 校验并规范化 call_hostdeck_api 的目标请求（tool.ts）。
  * 防止路径穿越、非 127.0.0.1 主机、递归调用 /api/ai-assistant/ 或改密 /api/auth/。
  */
 export const resolveApiRequest = (

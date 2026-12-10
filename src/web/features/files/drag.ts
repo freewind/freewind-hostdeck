@@ -1,4 +1,4 @@
-export const FILE_DRAG_MIME = "application/x-cm-file-paths"
+export const FILE_DRAG_MIME = "application/x-hostdeck-file-paths"
 
 export const writeDragPaths = (
   dataTransfer: DataTransfer | null | undefined,

@@ -75,8 +75,8 @@ type GroupMeta = {
   defaultOpen: boolean
 }
 
-const SIDEBAR_WIDTH_STORAGE_KEY = "computer-manager.sidebar-width"
-const SIDEBAR_GROUPS_STORAGE_KEY = "computer-manager.sidebar-groups"
+const SIDEBAR_WIDTH_STORAGE_KEY = "hostdeck.sidebar-width"
+const SIDEBAR_GROUPS_STORAGE_KEY = "hostdeck.sidebar-groups"
 const DEFAULT_SIDEBAR_WIDTH_PX = 256
 const MIN_SIDEBAR_WIDTH_PX = 200
 const MAX_SIDEBAR_WIDTH_PX = 400
@@ -395,9 +395,7 @@ export const AppSidebar = ({
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
             <Settings className="size-4 shrink-0" />
-            <span className="truncate text-sm font-medium">
-              Computer Manager
-            </span>
+            <span className="truncate text-sm font-medium">HostDeck</span>
           </div>
           <Button
             type="button"

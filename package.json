@@ -1,5 +1,5 @@
 {
-  "name": "freewind-computer-manager",
+  "name": "freewind-hostdeck",
   "private": true,
   "version": "0.0.1",
   "type": "module",
@@ -12,7 +12,7 @@
     "dev": "pnpm generate:openapi && vite --open",
     "build": "pnpm generate:openapi && pnpm typecheck && vite build && tsx scripts/generate-shell.ts && vite build --ssr src/server/main.ts --outDir dist-ssr/server && VITE_KEEP_OUT_DIR=1 vite build --ssr src/server/task-worker.ts --outDir dist-ssr/server && VITE_KEEP_OUT_DIR=1 vite build --ssr src/server/database/query-worker.ts --outDir dist-ssr/server && VITE_KEEP_OUT_DIR=1 vite build --ssr src/server/database/mutation-worker.ts --outDir dist-ssr/server && VITE_KEEP_OUT_DIR=1 vite build --ssr src/server/database/backups/validation-worker.ts --outDir dist-ssr/server",
     "start": "NODE_ENV=production node dist-ssr/server/main.js",
-    "deploy:prod": "pnpm build && launchctl kickstart -k gui/$(id -u)/com.freewind.computer-manager",
+    "deploy:prod": "pnpm build && launchctl kickstart -k gui/$(id -u)/com.freewind.hostdeck",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",

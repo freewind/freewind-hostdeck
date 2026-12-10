@@ -73,14 +73,14 @@
         {
           "type": "STREAM_TOOL",
           "toolCallId": "tc-1",
-          "name": "call_computer_manager_api",
+          "name": "call_hostdeck_api",
           "status": "running",
           "input": { "method": "GET", "path": "/api/ports/bindings" }
         },
         {
           "type": "STREAM_TOOL",
           "toolCallId": "tc-1",
-          "name": "call_computer_manager_api",
+          "name": "call_hostdeck_api",
           "status": "done",
           "output": { "status": 200, "body": { "bindings": [] } }
         },

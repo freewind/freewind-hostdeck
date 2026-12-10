@@ -44,9 +44,7 @@ const sample = JSON.parse(
 
 describe("MCP Servers storage & protocol contracts", () => {
   it("持久化 DDL、容量上限与迁移策略符合设置库约定", () => {
-    expect(MCP_DATABASE_ENV.settingsDbEnv).toBe(
-      "COMPUTER_MANAGER_SETTINGS_DB_FILE"
-    )
+    expect(MCP_DATABASE_ENV.settingsDbEnv).toBe("HOSTDECK_SETTINGS_DB_FILE")
     expect(MCP_SERVER_TABLE_DDL).toContain("timeout_seconds INTEGER")
     expect(MCP_SERVER_TABLE_DDL).toContain("capabilities_json TEXT")
     expect(MCP_CALL_TABLE_DDL).toContain("idx_mcp_call_server")

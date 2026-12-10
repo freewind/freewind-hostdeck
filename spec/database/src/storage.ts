@@ -17,16 +17,16 @@ export type DatabaseBackupSource = "manual" | "import" | "pre_restore"
 
 export const DATABASE_STORAGE_PATHS = {
   /** 设置库环境变量（不可删；备份仅覆盖此库） */
-  settingsDbEnv: "COMPUTER_MANAGER_SETTINGS_DB_FILE",
+  settingsDbEnv: "HOSTDECK_SETTINGS_DB_FILE",
   defaultSettingsDbRelative: "data/settings.sqlite3",
   /** 缓存库环境变量（可删除重建；不进备份也不恢复） */
-  cacheDbEnv: "COMPUTER_MANAGER_CACHE_DB_FILE",
+  cacheDbEnv: "HOSTDECK_CACHE_DB_FILE",
   defaultCacheDbRelative: "data/cache.sqlite3",
   /** 备份文件目录（0700） */
-  backupDirEnv: "COMPUTER_MANAGER_BACKUP_DIR",
+  backupDirEnv: "HOSTDECK_BACKUP_DIR",
   defaultBackupDirRelative: "data/database-backups",
   /** 恢复计划与维护状态目录（与备份文件分离，防止整库切换丢失状态） */
-  backupStateDirEnv: "COMPUTER_MANAGER_BACKUP_STATE_DIR",
+  backupStateDirEnv: "HOSTDECK_BACKUP_STATE_DIR",
   defaultBackupStateDirRelative: "data/database-backup-state",
   manifestFileName: "manifest.json",
   restorePlanFileName: "restore-plan.json",

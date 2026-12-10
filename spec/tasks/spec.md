@@ -1,6 +1,6 @@
 # Tasks 模块可执行行为与边界规范（SSOT）
 
-本目录是 `freewind-computer-manager` 任务中心与后台长任务恢复机制的唯一真实来源规范：覆盖 `cache.sqlite3` 中 `task_record` 表结构、客户端 `localStorage` 待核实请求持久化、服务端 5 秒阈值切换（200/201 vs 202）、受控子进程执行器协议、PWA 前台/联网恢复核实、防重入与终态去重通知。
+本目录是 `freewind-hostdeck` 任务中心与后台长任务恢复机制的唯一真实来源规范：覆盖 `cache.sqlite3` 中 `task_record` 表结构、客户端 `localStorage` 待核实请求持久化、服务端 5 秒阈值切换（200/201 vs 202）、受控子进程执行器协议、PWA 前台/联网恢复核实、防重入与终态去重通知。
 
 ## 核心业务边界
 

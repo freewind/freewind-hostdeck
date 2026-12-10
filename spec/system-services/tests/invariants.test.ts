@@ -98,7 +98,7 @@ describe("System Services state machine invariants", () => {
     })
 
     const userPath =
-      "/Users/demo/Library/LaunchAgents/com.freewind.computer-manager.plist"
+      "/Users/demo/Library/LaunchAgents/com.freewind.hostdeck.plist"
     const dupCopyPath =
       "/Users/demo/Library/LaunchAgents/com.example.worker copy.plist"
     const rootPath = "/Library/LaunchDaemons/com.apple.system.daemon.plist"

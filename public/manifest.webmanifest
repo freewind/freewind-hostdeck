@@ -1,6 +1,6 @@
 {
-  "name": "Computer Manager",
-  "short_name": "Computer Manager",
+  "name": "HostDeck",
+  "short_name": "HostDeck",
   "description": "个人 Mac 控制台",
   "start_url": "/?feature=overview",
   "display": "standalone",
@@ -9,7 +9,7 @@
   "lang": "zh-CN",
   "icons": [
     {
-      "src": "/computer-manager-icon.svg",
+      "src": "/hostdeck-icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"

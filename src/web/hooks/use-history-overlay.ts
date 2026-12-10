@@ -1,14 +1,14 @@
 import { useEffect, useId, useRef } from "react"
 
-type OverlayHistoryState = { computerManagerOverlays?: string[] }
+type OverlayHistoryState = { hostdeckOverlays?: string[] }
 const stackOf = (state: unknown): string[] => {
   if (
     typeof state !== "object" ||
     state === null ||
-    !("computerManagerOverlays" in state)
+    !("hostdeckOverlays" in state)
   )
     return []
-  const stack = (state as OverlayHistoryState).computerManagerOverlays
+  const stack = (state as OverlayHistoryState).hostdeckOverlays
   return Array.isArray(stack)
     ? stack.filter((id): id is string => typeof id === "string")
     : []
@@ -25,7 +25,7 @@ export const useHistoryOverlay = (open: boolean, onClose: () => void) => {
     const stack = stackOf(window.history.state)
     if (open && !wasOpen.current) {
       window.history.pushState(
-        { ...window.history.state, computerManagerOverlays: [...stack, id] },
+        { ...window.history.state, hostdeckOverlays: [...stack, id] },
         "",
         window.location.href
       )
@@ -36,7 +36,7 @@ export const useHistoryOverlay = (open: boolean, onClose: () => void) => {
         window.history.replaceState(
           {
             ...window.history.state,
-            computerManagerOverlays: stack.filter((item) => item !== id),
+            hostdeckOverlays: stack.filter((item) => item !== id),
           },
           "",
           window.location.href
@@ -64,7 +64,7 @@ export const useHistoryOverlay = (open: boolean, onClose: () => void) => {
           window.history.replaceState(
             {
               ...window.history.state,
-              computerManagerOverlays: stack.filter((item) => item !== id),
+              hostdeckOverlays: stack.filter((item) => item !== id),
             },
             "",
             window.location.href

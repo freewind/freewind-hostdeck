@@ -44,7 +44,7 @@ export const FINDER_LIMITS = {
   maxFavorites: 32,
 } as const
 
-const FAVORITES_STORAGE_PREFIX = "computer-manager.finder-favorites."
+const FAVORITES_STORAGE_PREFIX = "hostdeck.finder-favorites."
 
 export const tabTitleFromPath = (targetPath: string): string => {
   if (!targetPath) return "根目录"

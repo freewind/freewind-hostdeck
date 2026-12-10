@@ -1,6 +1,6 @@
 # FlClash 模块可执行行为与边界规范（SSOT）
 
-本目录是 `freewind-computer-manager` 中 FlClash 功能的唯一真实来源规范：既定义持久化、外部控制器与宿主只读边界，也通过纯函数状态机与 JSON Traces 验证关键交互和防误操作不变量。
+本目录是 `freewind-hostdeck` 中 FlClash 功能的唯一真实来源规范：既定义持久化、外部控制器与宿主只读边界，也通过纯函数状态机与 JSON Traces 验证关键交互和防误操作不变量。
 
 ## 分层索引
 

@@ -371,7 +371,7 @@ export const App = () => {
       queryClient.clear()
       markUnauthenticated()
     }
-    window.addEventListener("computer-manager:unauthorized", onUnauthorized)
+    window.addEventListener("hostdeck:unauthorized", onUnauthorized)
     const onVisibilityChange = (): void => {
       if (document.visibilityState === "visible" && navigator.onLine) {
         void refreshAuthStatus(false)
@@ -382,10 +382,7 @@ export const App = () => {
     return () => {
       document.removeEventListener("visibilitychange", onVisibilityChange)
       window.removeEventListener("online", onVisibilityChange)
-      window.removeEventListener(
-        "computer-manager:unauthorized",
-        onUnauthorized
-      )
+      window.removeEventListener("hostdeck:unauthorized", onUnauthorized)
     }
   }, [queryClient])
 

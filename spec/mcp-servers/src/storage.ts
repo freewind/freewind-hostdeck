@@ -8,8 +8,7 @@
  */
 
 export const MCP_DATABASE_ENV = {
-  settingsDbEnv: "COMPUTER_MANAGER_SETTINGS_DB_FILE",
-  legacySettingsDbEnv: "MAC_MANAGER_SETTINGS_DB_FILE",
+  settingsDbEnv: "HOSTDECK_SETTINGS_DB_FILE",
   defaultRelativePath: "data/settings.sqlite3",
 } as const
 
@@ -58,7 +57,7 @@ export const MCP_LIMITS = {
 } as const
 
 export const MCP_CLIENT_IDENTITY = {
-  name: "freewind-computer-manager",
+  name: "freewind-hostdeck",
   version: "0.0.1",
 } as const
 
