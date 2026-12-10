@@ -46,6 +46,7 @@ import {
 import { createFrpApp } from "./frp/handlers"
 import { createFsIndexApp } from "./fs-index/handlers"
 import type { FsIndexStore } from "./fs-index/store"
+import { createGeminiApp } from "./gemini/handlers"
 import { createHardwareApp } from "./hardware/handlers"
 import { createHealthApp } from "./health/handlers"
 import { createHostsApp } from "./hosts/handlers"
@@ -60,7 +61,10 @@ import {
   type McpServersService,
 } from "./mcp-servers/service"
 import { getMcpServerStore } from "./mcp-servers/store"
-import { createMediaApp } from "./media/handlers"
+import {
+  createMediaApp,
+  registerMediaDiscoverStreamEndpoint,
+} from "./media/handlers"
 import { getMediaStore, type MediaStore } from "./media/store"
 import { registerMediaTransferEndpoints } from "./media/transfer"
 import {
@@ -169,6 +173,7 @@ export const createApp = (injected?: {
     createCaddyApp(taskRuntime),
     createPortsApp(),
     createPiApp(taskRuntime),
+    createGeminiApp(),
     createAiAssistantApp(),
     createAiTopicApp(),
     createAiCallApp(),
@@ -176,7 +181,7 @@ export const createApp = (injected?: {
     createSystemServicesApp(taskRuntime),
     createPermissionsApp(injected?.permissions),
     createCertificatesApp(injected?.certificates),
-    createMediaApp(mediaStore),
+    createMediaApp(mediaStore, injected?.fsIndex),
     createTrafficApp(taskRuntime),
     createTasksApp(taskRuntime.store),
     createDatabaseApp(injected?.database ?? createDatabaseService()),
@@ -197,6 +202,7 @@ export const createApp = (injected?: {
   registerPermissionIconEndpoint(apiApp, injected?.permissions)
   registerCertificateDownloadEndpoint(apiApp, injected?.certificates)
   registerMediaTransferEndpoints(apiApp, mediaStore)
+  registerMediaDiscoverStreamEndpoint(apiApp, mediaStore, injected?.fsIndex)
   registerCollaborationEventEndpoint(apiApp)
 
   if (injected?.initializeBusiness !== false) initializeTraffic()
@@ -231,6 +237,7 @@ export type ServerDomainApps = {
   caddy: ReturnType<typeof createCaddyApp>
   ports: ReturnType<typeof createPortsApp>
   pi: ReturnType<typeof createPiApp>
+  gemini: ReturnType<typeof createGeminiApp>
   aiAssistant: ReturnType<typeof createAiAssistantApp>
   aiTopic: ReturnType<typeof createAiTopicApp>
   aiCall: ReturnType<typeof createAiCallApp>

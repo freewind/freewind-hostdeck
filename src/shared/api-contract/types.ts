@@ -27,10 +27,27 @@ import type {
   UploadResponseSchema,
 } from "./schemas/files"
 import type {
+  FsIndexBrowseKindSchema,
+  FsIndexBrowseModeSchema,
+  FsIndexBrowseNodeSchema,
+  FsIndexBrowseQuerySchema,
+  FsIndexBrowseResponseSchema,
+  FsIndexDeleteBodySchema,
+  FsIndexDeleteResultSchema,
+  FsIndexDeleteTargetSchema,
+  FsIndexDetailsSchema,
+  FsIndexMergeResultSchema,
+  FsIndexMutationEntrySchema,
+  FsIndexMutationsDetailSchema,
+  FsIndexPatchDetailSchema,
   FsIndexPatchSummarySchema,
   FsIndexRebuildBodySchema,
   FsIndexRebuildResultSchema,
   FsIndexRebuildScopeSchema,
+  FsIndexRefreshBodySchema,
+  FsIndexRefreshResultSchema,
+  FsIndexSettingsSchema,
+  FsIndexSnapshotSummarySchema,
   FsIndexStatusSchema,
 } from "./schemas/fs-index"
 import type {
@@ -211,6 +228,27 @@ export type FsIndexStatus = z.infer<typeof FsIndexStatusSchema>
 export type FsIndexRebuildScope = z.infer<typeof FsIndexRebuildScopeSchema>
 export type FsIndexRebuildBody = z.input<typeof FsIndexRebuildBodySchema>
 export type FsIndexRebuildResult = z.infer<typeof FsIndexRebuildResultSchema>
+export type FsIndexSnapshotSummary = z.infer<
+  typeof FsIndexSnapshotSummarySchema
+>
+export type FsIndexPatchDetail = z.infer<typeof FsIndexPatchDetailSchema>
+export type FsIndexMutationEntry = z.infer<typeof FsIndexMutationEntrySchema>
+export type FsIndexMutationsDetail = z.infer<
+  typeof FsIndexMutationsDetailSchema
+>
+export type FsIndexDetails = z.infer<typeof FsIndexDetailsSchema>
+export type FsIndexBrowseMode = z.infer<typeof FsIndexBrowseModeSchema>
+export type FsIndexBrowseKind = z.infer<typeof FsIndexBrowseKindSchema>
+export type FsIndexBrowseQuery = z.infer<typeof FsIndexBrowseQuerySchema>
+export type FsIndexBrowseNode = z.infer<typeof FsIndexBrowseNodeSchema>
+export type FsIndexBrowseResponse = z.infer<typeof FsIndexBrowseResponseSchema>
+export type FsIndexSettings = z.infer<typeof FsIndexSettingsSchema>
+export type FsIndexRefreshBody = z.input<typeof FsIndexRefreshBodySchema>
+export type FsIndexRefreshResult = z.infer<typeof FsIndexRefreshResultSchema>
+export type FsIndexDeleteTarget = z.infer<typeof FsIndexDeleteTargetSchema>
+export type FsIndexDeleteBody = z.input<typeof FsIndexDeleteBodySchema>
+export type FsIndexDeleteResult = z.infer<typeof FsIndexDeleteResultSchema>
+export type FsIndexMergeResult = z.infer<typeof FsIndexMergeResultSchema>
 
 import type {
   CpuInfoSchema,
@@ -787,6 +825,8 @@ import type {
   AddMediaFolderBodySchema,
   DeleteMediaItemsBodySchema,
   DeleteMediaItemsResponseSchema,
+  MediaDiscoverDirSchema,
+  MediaDiscoverResponseSchema,
   MediaFolderSchema,
   MediaItemSchema,
   MediaLibraryResponseSchema,
@@ -797,6 +837,8 @@ export type MediaFolder = z.infer<typeof MediaFolderSchema>
 export type MediaItem = z.infer<typeof MediaItemSchema>
 export type MediaLibraryResponse = z.infer<typeof MediaLibraryResponseSchema>
 export type AddMediaFolderBody = z.infer<typeof AddMediaFolderBodySchema>
+export type MediaDiscoverDir = z.infer<typeof MediaDiscoverDirSchema>
+export type MediaDiscoverResponse = z.infer<typeof MediaDiscoverResponseSchema>
 export type MediaScanResponse = z.infer<typeof MediaScanResponseSchema>
 export type DeleteMediaItemsBody = z.infer<typeof DeleteMediaItemsBodySchema>
 export type DeleteMediaItemsResponse = z.infer<
@@ -883,3 +925,37 @@ export type UpdateCertificateTrustBody = z.infer<
 >
 export type DeleteCertificateInput = z.input<typeof DeleteCertificateBodySchema>
 export type DeleteCertificateBody = z.infer<typeof DeleteCertificateBodySchema>
+
+import type {
+  GeminiConfigFileEntrySchema,
+  GeminiExportFormatSchema,
+  GeminiFileContentResponseSchema,
+  GeminiOverviewResponseSchema,
+  GeminiSaveFileBodySchema,
+  GeminiSessionExportResponseSchema,
+  GeminiSessionSourceSchema,
+  GeminiSessionSourceSummarySchema,
+  GeminiSessionSummarySchema,
+  GeminiSessionsResponseSchema,
+} from "./schemas/gemini"
+
+export type GeminiSessionSource = z.infer<typeof GeminiSessionSourceSchema>
+export type GeminiExportFormat = z.infer<typeof GeminiExportFormatSchema>
+export type GeminiConfigFileEntry = z.infer<typeof GeminiConfigFileEntrySchema>
+export type GeminiSessionSourceSummary = z.infer<
+  typeof GeminiSessionSourceSummarySchema
+>
+export type GeminiOverviewResponse = z.infer<
+  typeof GeminiOverviewResponseSchema
+>
+export type GeminiFileContentResponse = z.infer<
+  typeof GeminiFileContentResponseSchema
+>
+export type GeminiSaveFileBody = z.infer<typeof GeminiSaveFileBodySchema>
+export type GeminiSessionSummary = z.infer<typeof GeminiSessionSummarySchema>
+export type GeminiSessionsResponse = z.infer<
+  typeof GeminiSessionsResponseSchema
+>
+export type GeminiSessionExportResponse = z.infer<
+  typeof GeminiSessionExportResponseSchema
+>

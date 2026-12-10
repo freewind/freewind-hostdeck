@@ -1,13 +1,25 @@
 import { existsSync, lstatSync, realpathSync } from "node:fs"
 import path from "node:path"
-import { createDomainApp, respondPublicError } from "@server/common/hono"
+import {
+  type AppHono,
+  createDomainApp,
+  respondPublicError,
+} from "@server/common/hono"
 import { PublicOperationError } from "@server/common/public-error"
+import type { FsIndexStore } from "@server/fs-index/store"
 import { mediaRoutes } from "@shared/api-contract/routes/media"
-import { scanKindLibrary } from "./scanner"
+import { API_BASE } from "@shared/api-path"
+import { MEDIA_KINDS, type MediaKind } from "@shared/media"
+import { streamSSE } from "hono/streaming"
+import {
+  discoverMediaDirectoriesAsync,
+  type MediaDiscoverProgress,
+  scanKindLibrary,
+} from "./scanner"
 import type { MediaStore } from "./store"
 import { deleteMediaItemsSafe } from "./transfer"
 
-export const createMediaApp = (store: MediaStore) =>
+export const createMediaApp = (store: MediaStore, indexStore?: FsIndexStore) =>
   createDomainApp()
     .openapi(mediaRoutes.getMediaLibrary, (c) => {
       const params = c.req.valid("param")
@@ -62,10 +74,21 @@ export const createMediaApp = (store: MediaStore) =>
         return respondPublicError(c, error)
       }
     })
+    .openapi(mediaRoutes.discoverMediaFolders, async (c) => {
+      const params = c.req.valid("param")
+      try {
+        const result = await discoverMediaDirectoriesAsync(store, params.kind, {
+          indexStore,
+        })
+        return c.json(result, 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
     .openapi(mediaRoutes.scanMediaLibrary, async (c) => {
       const params = c.req.valid("param")
       try {
-        const result = await scanKindLibrary(store, params.kind)
+        const result = await scanKindLibrary(store, params.kind, { indexStore })
         return c.json(
           {
             kind: params.kind,
@@ -89,3 +112,66 @@ export const createMediaApp = (store: MediaStore) =>
         return respondPublicError(c, error)
       }
     })
+
+export const registerMediaDiscoverStreamEndpoint = (
+  app: AppHono,
+  store: MediaStore,
+  indexStore?: FsIndexStore
+) => {
+  app.get(`${API_BASE}/media/:kind/discover/stream`, (c) => {
+    const rawKind = c.req.param("kind")
+    if (!(MEDIA_KINDS as readonly string[]).includes(rawKind)) {
+      return c.json({ message: "不支持的媒体类型" }, 400)
+    }
+    const kind = rawKind as MediaKind
+    return streamSSE(c, async (stream) => {
+      const controller = new AbortController()
+      stream.onAbort(() => {
+        controller.abort()
+      })
+      let lastEmit = 0
+      let lastStage = ""
+      const emitProgress = async (progress: MediaDiscoverProgress) => {
+        const now = Date.now()
+        if (
+          progress.stage === lastStage &&
+          progress.percent < 98 &&
+          now - lastEmit < 80
+        ) {
+          return
+        }
+        lastEmit = now
+        lastStage = progress.stage
+        if (controller.signal.aborted) return
+        await stream.writeSSE({
+          event: "progress",
+          data: JSON.stringify(progress),
+        })
+      }
+      try {
+        const result = await discoverMediaDirectoriesAsync(store, kind, {
+          indexStore,
+          signal: controller.signal,
+          onProgress: (p) => {
+            void emitProgress(p)
+          },
+        })
+        if (!controller.signal.aborted) {
+          await stream.writeSSE({
+            event: "result",
+            data: JSON.stringify(result),
+          })
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          const message =
+            error instanceof Error ? error.message : "全盘索引查找失败"
+          await stream.writeSSE({
+            event: "error",
+            data: JSON.stringify({ message }),
+          })
+        }
+      }
+    })
+  })
+}

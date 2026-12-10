@@ -20,6 +20,7 @@ import {
   CheckSquare,
   Download,
   FolderCog,
+  FolderSearch,
   Minus,
   Plus,
   RefreshCw,
@@ -28,8 +29,9 @@ import {
   Upload,
   X,
 } from "lucide-react"
-import { useRef } from "react"
+import { useRef, useState } from "react"
 import { Badge } from "@/registry-reui/bases/base/reui/badge"
+import { MediaIndexDiscoveryDialog } from "./MediaIndexDiscoveryDialog"
 
 type MediaToolbarProps = {
   kind: MediaKind
@@ -79,6 +81,7 @@ export const MediaToolbar = ({
   onRequestDelete,
 }: MediaToolbarProps) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const [discoverOpen, setDiscoverOpen] = useState(false)
   const limits = MEDIA_GRID_LIMITS[kind]
   const uploadTargetFolderId = folderId || folders[0]?.id || ""
   const activeFolderLabel = folderId
@@ -206,6 +209,16 @@ export const MediaToolbar = ({
             目录 ({folders.length})
           </Button>
 
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setDiscoverOpen(true)}
+          >
+            <FolderSearch className="size-3.5" />
+            扫描全部
+          </Button>
+
           <ActionButton
             type="button"
             variant="outline"
@@ -297,6 +310,11 @@ export const MediaToolbar = ({
           </div>
         </div>
       ) : null}
+      <MediaIndexDiscoveryDialog
+        kind={kind}
+        open={discoverOpen}
+        onOpenChange={setDiscoverOpen}
+      />
     </div>
   )
 }

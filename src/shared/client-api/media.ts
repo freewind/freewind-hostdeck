@@ -2,6 +2,7 @@ import type {
   ActionResponse,
   AddMediaFolderBody,
   DeleteMediaItemsResponse,
+  MediaDiscoverResponse,
   MediaFolder,
   MediaItem,
   MediaLibraryResponse,
@@ -56,6 +57,117 @@ export const deleteMediaFolder = async (
     await mediaApi.api.media[":kind"].folders[":folderId"].$delete({
       param: { kind, folderId },
     })
+  )
+
+export type MediaDiscoverProgress = {
+  stage: "scanning" | "aggregating"
+  scannedNodes: number
+  totalNodes: number
+  matchedFiles: number
+  percent: number
+}
+
+export const discoverMediaFoldersStream = async (
+  kind: MediaKind,
+  options?: {
+    signal?: AbortSignal
+    onProgress?: (progress: MediaDiscoverProgress) => void
+  }
+): Promise<MediaDiscoverResponse> => {
+  const streamPath = ApiPath.mediaDiscoverStream.replace(
+    ":kind",
+    encodeURIComponent(kind)
+  )
+  const response = await fetch(resolveTargetApiPath(streamPath), {
+    method: "GET",
+    headers: {
+      ...buildAuthorizationHeader(),
+      Accept: "text/event-stream",
+    },
+    signal: options?.signal,
+  })
+  if (
+    isGlobalUnauthorizedResponse({
+      status: response.status,
+      path: streamPath,
+      hasUpstreamProxyHeader:
+        response.headers.get("x-host-proxy-upstream") !== null,
+    })
+  ) {
+    dispatchUnauthorized()
+  }
+  if (!response.ok || !response.body) {
+    let message = `查找失败（HTTP ${response.status}）`
+    try {
+      const body = (await response.json()) as { message?: unknown }
+      if (typeof body?.message === "string" && body.message) {
+        message = body.message
+      }
+    } catch {
+      // ignore
+    }
+    throw new ApiRequestError(message, response.status)
+  }
+
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ""
+  let finalResult: MediaDiscoverResponse | null = null
+
+  const processBlock = (block: string) => {
+    let eventName = "message"
+    const dataLines: string[] = []
+    for (const rawLine of block.split(/\r?\n/)) {
+      if (rawLine.startsWith("event:")) {
+        eventName = rawLine.slice(6).trim()
+      } else if (rawLine.startsWith("data:")) {
+        dataLines.push(rawLine.slice(5).trimStart())
+      }
+    }
+    if (dataLines.length === 0) return
+    const payload = JSON.parse(dataLines.join("\n")) as unknown
+    if (eventName === "progress") {
+      options?.onProgress?.(payload as MediaDiscoverProgress)
+    } else if (eventName === "result") {
+      finalResult = payload as MediaDiscoverResponse
+    } else if (eventName === "error") {
+      const msg =
+        typeof payload === "object" &&
+        payload !== null &&
+        "message" in payload &&
+        typeof (payload as { message: unknown }).message === "string"
+          ? (payload as { message: string }).message
+          : "全盘索引查找失败"
+      throw new ApiRequestError(msg, null, payload)
+    }
+  }
+
+  while (true) {
+    const { done, value } = await reader.read()
+    if (value) {
+      buffer += decoder.decode(value, { stream: true })
+      const parts = buffer.split(/\r?\n\r?\n/)
+      buffer = parts.pop() ?? ""
+      for (const part of parts) {
+        if (part.trim()) processBlock(part)
+      }
+    }
+    if (done) break
+  }
+  buffer += decoder.decode()
+  if (buffer.trim()) processBlock(buffer)
+
+  if (!finalResult) {
+    throw new ApiRequestError("查找连接中断，未收到完整结果", null)
+  }
+  return finalResult
+}
+
+export const discoverMediaFolders = async (
+  kind: MediaKind
+): Promise<MediaDiscoverResponse> =>
+  unwrapResponse<MediaDiscoverResponse>(
+    await mediaApi.api.media[":kind"].discover.$get({ param: { kind } })
   )
 
 export const scanMediaLibrary = async (

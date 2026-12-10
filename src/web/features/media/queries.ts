@@ -2,7 +2,9 @@ import {
   addMediaFolder,
   deleteMediaFolder,
   deleteMediaItems,
+  discoverMediaFoldersStream,
   fetchMediaLibrary,
+  type MediaDiscoverProgress,
   scanMediaLibrary,
   uploadMediaFile,
 } from "@shared/client-api"
@@ -16,6 +18,7 @@ export const mediaKeys = {
   all: ["media"] as const,
   kind: (kind: MediaKind) => ["media", kind] as const,
   library: (kind: MediaKind) => ["media", kind, "library"] as const,
+  discover: (kind: MediaKind) => ["media", kind, "discover"] as const,
 }
 
 export const useMediaLibraryQuery = (kind: MediaKind) =>
@@ -23,6 +26,26 @@ export const useMediaLibraryQuery = (kind: MediaKind) =>
     queryKey: mediaKeys.library(kind),
     queryFn: ({ signal }) => fetchMediaLibrary(kind, { signal }),
   })
+
+export const useDiscoverMediaFoldersQuery = (
+  kind: MediaKind,
+  enabled: boolean
+) => {
+  const [progress, setProgress] = useState<MediaDiscoverProgress | null>(null)
+  const query = useQuery({
+    queryKey: mediaKeys.discover(kind),
+    queryFn: ({ signal }) => {
+      setProgress(null)
+      return discoverMediaFoldersStream(kind, {
+        signal,
+        onProgress: setProgress,
+      })
+    },
+    enabled,
+    staleTime: 5 * 60 * 1000,
+  })
+  return { ...query, progress }
+}
 
 export const useAddMediaFolder = (kind: MediaKind) => {
   const queryClient = useQueryClient()

@@ -68,3 +68,24 @@ export const DeleteMediaItemsResponseSchema = z.object({
   ),
   message: z.string(),
 })
+
+export const MediaDiscoverDirSchema = z.object({
+  path: z.string(),
+  parentPath: z.string().nullable(),
+  name: z.string(),
+  directCount: z.number().int(),
+  totalCount: z.number().int(),
+  directSize: z.number(),
+  totalSize: z.number(),
+  alreadyAdded: z.boolean(),
+})
+
+export const MediaDiscoverResponseSchema = z.object({
+  kind: MediaKindSchema,
+  rootPath: z.string(),
+  totalFiles: z.number().int(),
+  totalDirs: z.number().int(),
+  truncated: z.boolean(),
+  indexedAt: z.number().nullable(),
+  dirs: z.array(MediaDiscoverDirSchema),
+})

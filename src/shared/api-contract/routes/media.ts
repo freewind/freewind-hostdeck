@@ -10,6 +10,7 @@ import {
   AddMediaFolderBodySchema,
   DeleteMediaItemsBodySchema,
   DeleteMediaItemsResponseSchema,
+  MediaDiscoverResponseSchema,
   MediaFolderPathParamsSchema,
   MediaFolderSchema,
   MediaKindPathParamsSchema,
@@ -54,6 +55,18 @@ export const mediaRoutes = {
     request: { params: MediaKindPathParamsSchema },
     responses: {
       200: jsonContent(MediaScanResponseSchema, "媒体库扫描结果"),
+      ...publicErrorResponses,
+    },
+  }),
+  discoverMediaFolders: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.mediaDiscover),
+    request: { params: MediaKindPathParamsSchema },
+    responses: {
+      200: jsonContent(
+        MediaDiscoverResponseSchema,
+        "从全盘文件索引发现的媒体目录树"
+      ),
       ...publicErrorResponses,
     },
   }),

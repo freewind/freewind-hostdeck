@@ -5,6 +5,7 @@ import os from "node:os"
 import path from "node:path"
 import { getRequestListener } from "@hono/node-server"
 import { createApp } from "@server/app"
+import { FsIndexStore } from "@server/fs-index/store"
 import { afterEach, describe, expect, it } from "vitest"
 import { MediaStore } from "./store"
 
@@ -58,7 +59,8 @@ describe("media library endpoints", () => {
       path.join(dbDir, "settings.sqlite3"),
       path.join(dbDir, "cache.sqlite3")
     )
-    const app = createApp({ initializeBusiness: false, media: store })
+    const fsIndex = new FsIndexStore(createTempDir("cm-media-fsidx-"))
+    const app = createApp({ initializeBusiness: false, media: store, fsIndex })
     const port = await listenApp(app)
     const base = `http://127.0.0.1:${port}`
     const headers = {
@@ -79,11 +81,27 @@ describe("media library endpoints", () => {
       method: "POST",
       headers,
     })
+    if (scanRes.status !== 200) console.error(await scanRes.clone().text())
     expect(scanRes.status).toBe(200)
     const scanBody = (await scanRes.json()) as {
       items: { id: string; name: string }[]
     }
     expect(scanBody.items.map((i) => i.name)).toEqual(["song.mp3"])
+    expect(fsIndex.getStatus().ready).toBe(true)
+
+    // 1.5 验证「扫描全部」直接从 fs-index 返回目录树，且不修改已添加目录
+    const discoverRes = await fetch(`${base}/api/media/music/discover`, {
+      headers,
+    })
+    expect(discoverRes.status).toBe(200)
+    const discoverBody = (await discoverRes.json()) as {
+      totalFiles: number
+      dirs: { path: string; totalCount: number; alreadyAdded: boolean }[]
+    }
+    expect(discoverBody.totalFiles).toBeGreaterThanOrEqual(1)
+    expect(
+      discoverBody.dirs.some((d) => d.alreadyAdded && d.totalCount >= 1)
+    ).toBe(true)
 
     // 2. 验证 Range 分段流式响应（206 Partial Content）
     const songId = scanBody.items[0]?.id ?? ""
