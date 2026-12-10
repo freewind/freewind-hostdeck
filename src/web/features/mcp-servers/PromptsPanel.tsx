@@ -1,6 +1,6 @@
 import type { McpCallRecord, McpPrompt, McpServer } from "@shared/api-contract"
 import { describeError } from "@shared/format"
-import { ActionButton } from "@web/components/ActionButton"
+import { ActionButton } from "@web/components/custom/ActionButton"
 import {
   Collapsible,
   CollapsibleContent,

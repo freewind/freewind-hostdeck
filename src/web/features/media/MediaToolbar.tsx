@@ -6,7 +6,7 @@ import {
   MEDIA_GRID_LIMITS,
   type MediaKind,
 } from "@shared/media"
-import { ActionButton } from "@web/components/ActionButton"
+import { ActionButton } from "@web/components/custom/ActionButton"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import { Input } from "@web/components/ui/input"

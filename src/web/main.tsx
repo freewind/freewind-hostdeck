@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createRouter, RouterProvider } from "@tanstack/react-router"
 import { rootRoute } from "@web/App"
-import { PwaStatus } from "@web/components/PwaStatus"
+import { PwaStatus } from "@web/components/custom/PwaStatus"
 import { Toaster } from "@web/components/ui/sonner"
 import { TooltipProvider } from "@web/components/ui/tooltip"
 import { StrictMode } from "react"

@@ -9,7 +9,7 @@ import {
   startPiLab,
 } from "@shared/client-api"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { HighlightText } from "@web/components/HighlightText"
+import { HighlightText } from "@web/components/custom/HighlightText"
 import { Button } from "@web/components/ui/button"
 import {
   Collapsible,

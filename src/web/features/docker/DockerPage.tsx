@@ -4,7 +4,7 @@ import type {
 } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
 import { useQuery } from "@tanstack/react-query"
-import { PageHeader } from "@web/components/PageHeader"
+import { PageHeader } from "@web/components/custom/PageHeader"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Button } from "@web/components/ui/button"
 import {

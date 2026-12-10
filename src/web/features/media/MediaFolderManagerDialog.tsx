@@ -1,7 +1,7 @@
 import type { MediaFolder } from "@shared/api-contract"
 import { formatTimestamp } from "@shared/format"
 import type { MediaKind } from "@shared/media"
-import { ActionButton } from "@web/components/ActionButton"
+import { ActionButton } from "@web/components/custom/ActionButton"
 import { Button } from "@web/components/ui/button"
 import {
   Dialog,

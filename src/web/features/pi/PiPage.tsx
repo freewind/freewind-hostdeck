@@ -1,4 +1,4 @@
-import { PageHeader } from "@web/components/PageHeader"
+import { PageHeader } from "@web/components/custom/PageHeader"
 import { Button } from "@web/components/ui/button"
 import {
   Card,

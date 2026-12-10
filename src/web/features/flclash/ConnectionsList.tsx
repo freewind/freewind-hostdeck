@@ -1,6 +1,6 @@
 import type { FlClashConnection } from "@shared/api-contract"
 import { describeError, formatBytes } from "@shared/format"
-import { ActionButton } from "@web/components/ActionButton"
+import { ActionButton } from "@web/components/custom/ActionButton"
 import {
   AlertDialog,
   AlertDialogCancel,

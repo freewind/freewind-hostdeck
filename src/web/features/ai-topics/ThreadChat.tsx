@@ -1,12 +1,12 @@
 import type { AiTopicMessage, AiTopicThread } from "@shared/api-contract"
 import { formatTimestamp } from "@shared/format"
-import { AgentChat } from "@web/components/agent-elements/agent-chat"
+import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
+import { Skeleton } from "@web/components/ui/skeleton"
+import { AgentChat } from "@web/components/vendor/agent-elements/agent-chat"
 import {
   InputBar,
   type InputBarProps,
-} from "@web/components/agent-elements/input-bar"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import { Skeleton } from "@web/components/ui/skeleton"
+} from "@web/components/vendor/agent-elements/input-bar"
 import type { ChatStatus, UIMessage } from "ai"
 import { cn } from "cn"
 import { Archive, LoaderCircle } from "lucide-react"

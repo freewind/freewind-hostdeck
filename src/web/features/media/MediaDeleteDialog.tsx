@@ -1,5 +1,5 @@
 import type { MediaItem } from "@shared/api-contract"
-import { ActionButton } from "@web/components/ActionButton"
+import { ActionButton } from "@web/components/custom/ActionButton"
 import {
   AlertDialog,
   AlertDialogCancel,

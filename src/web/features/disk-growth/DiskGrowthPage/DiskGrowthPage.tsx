@@ -8,8 +8,8 @@ import { rebuildFsIndex, triggerScan } from "@shared/client-api"
 import { formatBytes, formatSignedBytes } from "@shared/format"
 import { fsIndexRebuildTaskTarget, scanTaskTarget } from "@shared/task-targets"
 import { useQueryClient } from "@tanstack/react-query"
-import { ActionButton } from "@web/components/ActionButton"
-import { PageHeader } from "@web/components/PageHeader"
+import { ActionButton } from "@web/components/custom/ActionButton"
+import { PageHeader } from "@web/components/custom/PageHeader"
 import { Button } from "@web/components/ui/button"
 import {
   DropdownMenu,

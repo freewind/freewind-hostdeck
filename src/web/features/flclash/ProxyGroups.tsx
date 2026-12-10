@@ -1,6 +1,6 @@
 import type { FlClashProxiesResponse, FlClashProxy } from "@shared/api-contract"
 import { describeError } from "@shared/format"
-import { SortableTableHead } from "@web/components/SortableTableHead"
+import { SortableTableHead } from "@web/components/custom/SortableTableHead"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {

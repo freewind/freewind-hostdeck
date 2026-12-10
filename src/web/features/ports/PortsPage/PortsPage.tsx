@@ -1,6 +1,6 @@
 import { formatTimestamp } from "@shared/format"
-import { ActionButton } from "@web/components/ActionButton"
-import { PageHeader } from "@web/components/PageHeader"
+import { ActionButton } from "@web/components/custom/ActionButton"
+import { PageHeader } from "@web/components/custom/PageHeader"
 import {
   AlertDialog,
   AlertDialogCancel,

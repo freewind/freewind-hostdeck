@@ -1,5 +1,5 @@
 import type { HardwareOverview } from "@shared/api-contract"
-import { PageHeader } from "@web/components/PageHeader"
+import { PageHeader } from "@web/components/custom/PageHeader"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"

@@ -1,6 +1,6 @@
 import type { TrafficSnapshot } from "@shared/api-contract"
 import { formatBytes, formatTimestamp } from "@shared/format"
-import { ActionButton } from "@web/components/ActionButton"
+import { ActionButton } from "@web/components/custom/ActionButton"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import { ButtonGroup } from "@web/components/ui/button-group"

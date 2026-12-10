@@ -1,5 +1,5 @@
-import type { CustomToolRendererProps } from "@web/components/agent-elements/types"
 import { Badge } from "@web/components/ui/badge"
+import type { CustomToolRendererProps } from "@web/components/vendor/agent-elements/types"
 import { Link2 } from "lucide-react"
 
 /** 后端工具结果是 pi 的 `{ content: [{ type, text }], details }` 形状。 */

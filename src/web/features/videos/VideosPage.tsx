@@ -6,7 +6,7 @@ import {
   formatDurationSec,
   MEDIA_GRID_LIMITS,
 } from "@shared/media"
-import { PageHeader } from "@web/components/PageHeader"
+import { PageHeader } from "@web/components/custom/PageHeader"
 import { Button } from "@web/components/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@web/components/ui/dialog"
 import { MediaDeleteDialog } from "@web/features/media/MediaDeleteDialog"

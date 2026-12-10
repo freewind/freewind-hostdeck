@@ -1,6 +1,6 @@
 import type { AiCallSession } from "@shared/api-contract"
 import { useQueryClient } from "@tanstack/react-query"
-import { PageHeader } from "@web/components/PageHeader"
+import { PageHeader } from "@web/components/custom/PageHeader"
 import { Button } from "@web/components/ui/button"
 import {
   Empty,

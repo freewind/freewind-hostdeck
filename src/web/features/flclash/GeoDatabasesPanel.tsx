@@ -3,7 +3,7 @@ import { describeError, formatTimestamp } from "@shared/format"
 import {
   TABLE_PAGE_SIZE,
   TablePagination,
-} from "@web/components/TablePagination"
+} from "@web/components/custom/TablePagination"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import {
   InputGroup,

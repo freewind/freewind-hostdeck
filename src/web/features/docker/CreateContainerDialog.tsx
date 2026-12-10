@@ -2,7 +2,7 @@ import type {
   DockerContainerCreateBody,
   DockerImage,
 } from "@shared/api-contract"
-import { ActionButton } from "@web/components/ActionButton"
+import { ActionButton } from "@web/components/custom/ActionButton"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Button } from "@web/components/ui/button"
 import {

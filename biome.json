@@ -13,8 +13,7 @@
       "!dist",
       "!dist-ssr",
       "!generated",
-      "!src/web/components/ui",
-      "!src/web/components/agent-elements",
+      "!src/web/components/vendor",
       "!src/web/hooks/use-mobile.ts"
     ]
   },

@@ -1,8 +1,3 @@
-import { AgentChat } from "@web/components/agent-elements/agent-chat"
-import {
-  InputBar,
-  type InputBarProps,
-} from "@web/components/agent-elements/input-bar"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Button } from "@web/components/ui/button"
 import {
@@ -13,6 +8,11 @@ import {
   SheetTitle,
 } from "@web/components/ui/sheet"
 import { Skeleton } from "@web/components/ui/skeleton"
+import { AgentChat } from "@web/components/vendor/agent-elements/agent-chat"
+import {
+  InputBar,
+  type InputBarProps,
+} from "@web/components/vendor/agent-elements/input-bar"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { ArrowRight, Plus } from "lucide-react"
 import { useEffect } from "react"

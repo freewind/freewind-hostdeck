@@ -1,7 +1,7 @@
 import type { MachineCertificate } from "@shared/api-contract"
 import { buildCertificateDownloadUrl } from "@shared/client-api"
 import { describeError } from "@shared/format"
-import { PageHeader } from "@web/components/PageHeader"
+import { PageHeader } from "@web/components/custom/PageHeader"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
 import { Button, buttonVariants } from "@web/components/ui/button"

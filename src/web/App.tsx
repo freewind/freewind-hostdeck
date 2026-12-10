@@ -7,8 +7,11 @@ import {
 } from "@shared/hosts"
 import { QueryClientProvider, useQueryClient } from "@tanstack/react-query"
 import { createRootRoute, useNavigate, useRouter } from "@tanstack/react-router"
-import { AppSidebar, readStoredSidebarWidth } from "@web/components/app-sidebar"
-import { DesktopResizableShell } from "@web/components/DesktopResizableShell"
+import {
+  AppSidebar,
+  AppSidebarLayout,
+} from "@web/components/custom/app-sidebar"
+import { DesktopResizableShell } from "@web/components/custom/DesktopResizableShell"
 import { Button } from "@web/components/ui/button"
 import {
   SidebarInset,
@@ -29,6 +32,7 @@ import { DockerPage } from "@web/features/docker/DockerPage"
 import { FilesPage } from "@web/features/files/FilesPage"
 import { FlClashPage } from "@web/features/flclash/FlClashPage"
 import { FrpPage } from "@web/features/frp/FrpPage"
+import { GeminiPage } from "@web/features/gemini/GeminiPage"
 import { HardwarePage } from "@web/features/hardware/HardwarePage"
 import { HostFeatureErrorBoundary } from "@web/features/hosts/HostFeatureErrorBoundary"
 import { HostSettingsPage } from "@web/features/hosts/HostSettingsPage"
@@ -59,7 +63,6 @@ import {
 } from "@web/hooks/use-auth-status"
 import { ArrowLeft } from "lucide-react"
 import {
-  type CSSProperties,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -136,7 +139,6 @@ const useFeatureNavigation = () => {
 const AuthenticatedApp = () => {
   const rootQueryClient = useQueryClient()
   const navigate = useNavigate()
-  const [sidebarWidth, setSidebarWidth] = useState(readStoredSidebarWidth)
   const { feature, hostParam, canGoBack, selectFeature } =
     useFeatureNavigation()
   const hostsQuery = useHostsQuery(true)
@@ -247,120 +249,129 @@ const AuthenticatedApp = () => {
 
   return (
     <DesktopResizableShell>
-      <SidebarProvider
-        className="h-svh overflow-hidden"
-        style={{ "--sidebar-width": `${sidebarWidth}px` } as CSSProperties}
-      >
-        <AppSidebar
-          active={effectiveFeature}
-          onSelect={selectFeature}
-          widthPx={sidebarWidth}
-          onWidthChange={setSidebarWidth}
-          enabledFeatures={enabledFeatures}
-          hostSlot={
-            <HostTabsBar
-              overview={hostsQuery.data}
-              activeHostId={syncedHostId}
-              inHostSettings={effectiveFeature === "hosts"}
-              onSelectHost={selectHost}
-              onOpenHostSettings={() => selectFeature("hosts")}
+      <SidebarProvider className="h-svh overflow-hidden">
+        <AppSidebarLayout
+          sidebar={
+            <AppSidebar
+              active={effectiveFeature}
+              onSelect={selectFeature}
+              enabledFeatures={enabledFeatures}
+              hostSlot={
+                <HostTabsBar
+                  overview={hostsQuery.data}
+                  activeHostId={syncedHostId}
+                  inHostSettings={effectiveFeature === "hosts"}
+                  onSelectHost={selectHost}
+                  onOpenHostSettings={() => selectFeature("hosts")}
+                />
+              }
             />
           }
-        />
-        <SidebarInset className="min-h-0 min-w-0 overflow-hidden">
-          <div className="flex shrink-0 items-center gap-2 border-b px-2 py-2">
-            <SidebarTrigger />
-            {canGoBack ? (
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="返回"
-                title="返回"
-                onClick={goBack}
-              >
-                <ArrowLeft />
-              </Button>
-            ) : null}
-            <div className="ml-auto flex items-center gap-2">
-              <AiAssistantButton />
-              <QueryClientProvider client={scopedQueryClient}>
-                <TaskCenter key={syncedHostId} authenticated />
-              </QueryClientProvider>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => void signOut()}
-              >
-                退出登录
-              </Button>
-            </div>
-          </div>
-          {/* 内容区只给确定高度与兜底滚动：各页自己用 min-h-0 flex-1 的局部滚动区。 */}
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
-            {effectiveFeature === "hosts" ? (
-              <HostSettingsPage
-                onSelectHost={selectHost}
-                serverConfigSlot={
-                  <QueryClientProvider client={scopedQueryClient}>
-                    <ServerConfigCard
-                      key={syncedHostId}
-                      hostLabel={activeHostLabel}
-                    />
-                  </QueryClientProvider>
-                }
-              />
-            ) : (
-              <QueryClientProvider client={scopedQueryClient}>
-                <HostFeatureErrorBoundary
-                  key={`${syncedHostId}:${effectiveFeature}`}
-                  hostLabel={activeHostLabel}
-                  featureLabel={FEATURE_LABELS[effectiveFeature]}
-                  onOpenHostSettings={() => selectFeature("hosts")}
+        >
+          <SidebarInset className="h-full min-h-0 min-w-0 overflow-hidden">
+            <div className="flex shrink-0 items-center gap-2 border-b px-2 py-2">
+              <SidebarTrigger />
+              {canGoBack ? (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="返回"
+                  title="返回"
+                  onClick={goBack}
                 >
-                  <div
-                    key={syncedHostId}
-                    className="flex min-h-0 min-w-0 flex-1 flex-col"
+                  <ArrowLeft />
+                </Button>
+              ) : null}
+              <div className="ml-auto flex items-center gap-2">
+                <AiAssistantButton />
+                <QueryClientProvider client={scopedQueryClient}>
+                  <TaskCenter key={syncedHostId} authenticated />
+                </QueryClientProvider>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void signOut()}
+                >
+                  退出登录
+                </Button>
+              </div>
+            </div>
+            {/* 内容区只给确定高度与兜底滚动：各页自己用 min-h-0 flex-1 的局部滚动区。 */}
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
+              {effectiveFeature === "hosts" ? (
+                <HostSettingsPage
+                  onSelectHost={selectHost}
+                  serverConfigSlot={
+                    <QueryClientProvider client={scopedQueryClient}>
+                      <ServerConfigCard
+                        key={syncedHostId}
+                        hostLabel={activeHostLabel}
+                      />
+                    </QueryClientProvider>
+                  }
+                />
+              ) : (
+                <QueryClientProvider client={scopedQueryClient}>
+                  <HostFeatureErrorBoundary
+                    key={`${syncedHostId}:${effectiveFeature}`}
+                    hostLabel={activeHostLabel}
+                    featureLabel={FEATURE_LABELS[effectiveFeature]}
+                    onOpenHostSettings={() => selectFeature("hosts")}
                   >
-                    {effectiveFeature === "overview" ? <DashboardPage /> : null}
-                    {effectiveFeature === "files" ? <FilesPage /> : null}
-                    {effectiveFeature === "disk-growth" ? (
-                      <DiskGrowthPage />
-                    ) : null}
-                    {effectiveFeature === "processes" ? (
-                      <ProcessesPage />
-                    ) : null}
-                    {effectiveFeature === "traffic" ? <TrafficPage /> : null}
-                    {effectiveFeature === "ports" ? <PortsPage /> : null}
-                    {effectiveFeature === "frp" ? <FrpPage /> : null}
-                    {effectiveFeature === "caddy" ? <CaddyPage /> : null}
-                    {effectiveFeature === "system-services" ? (
-                      <SystemServicesPage />
-                    ) : null}
-                    {effectiveFeature === "pi" ? <PiPage /> : null}
-                    {effectiveFeature === "flclash" ? <FlClashPage /> : null}
-                    {effectiveFeature === "docker" ? <DockerPage /> : null}
-                    {effectiveFeature === "database" ? <DatabasePage /> : null}
-                    {effectiveFeature === "hardware" ? <HardwarePage /> : null}
-                    {effectiveFeature === "mcp-servers" ? (
-                      <McpServersPage />
-                    ) : null}
-                    {effectiveFeature === "ai-topics" ? <AiTopicsPage /> : null}
-                    {effectiveFeature === "ai-call" ? <AiCallPage /> : null}
-                    {effectiveFeature === "permissions" ? (
-                      <PermissionsPage />
-                    ) : null}
-                    {effectiveFeature === "certificates" ? (
-                      <CertificatesPage />
-                    ) : null}
-                    {effectiveFeature === "photos" ? <PhotosPage /> : null}
-                    {effectiveFeature === "videos" ? <VideosPage /> : null}
-                    {effectiveFeature === "music" ? <MusicPage /> : null}
-                  </div>
-                </HostFeatureErrorBoundary>
-              </QueryClientProvider>
-            )}
-          </div>
-        </SidebarInset>
+                    <div
+                      key={syncedHostId}
+                      className="flex min-h-0 min-w-0 flex-1 flex-col"
+                    >
+                      {effectiveFeature === "overview" ? (
+                        <DashboardPage />
+                      ) : null}
+                      {effectiveFeature === "files" ? <FilesPage /> : null}
+                      {effectiveFeature === "disk-growth" ? (
+                        <DiskGrowthPage />
+                      ) : null}
+                      {effectiveFeature === "processes" ? (
+                        <ProcessesPage />
+                      ) : null}
+                      {effectiveFeature === "traffic" ? <TrafficPage /> : null}
+                      {effectiveFeature === "ports" ? <PortsPage /> : null}
+                      {effectiveFeature === "frp" ? <FrpPage /> : null}
+                      {effectiveFeature === "caddy" ? <CaddyPage /> : null}
+                      {effectiveFeature === "system-services" ? (
+                        <SystemServicesPage />
+                      ) : null}
+                      {effectiveFeature === "pi" ? <PiPage /> : null}
+                      {effectiveFeature === "gemini" ? <GeminiPage /> : null}
+                      {effectiveFeature === "flclash" ? <FlClashPage /> : null}
+                      {effectiveFeature === "docker" ? <DockerPage /> : null}
+                      {effectiveFeature === "database" ? (
+                        <DatabasePage />
+                      ) : null}
+                      {effectiveFeature === "hardware" ? (
+                        <HardwarePage />
+                      ) : null}
+                      {effectiveFeature === "mcp-servers" ? (
+                        <McpServersPage />
+                      ) : null}
+                      {effectiveFeature === "ai-topics" ? (
+                        <AiTopicsPage />
+                      ) : null}
+                      {effectiveFeature === "ai-call" ? <AiCallPage /> : null}
+                      {effectiveFeature === "permissions" ? (
+                        <PermissionsPage />
+                      ) : null}
+                      {effectiveFeature === "certificates" ? (
+                        <CertificatesPage />
+                      ) : null}
+                      {effectiveFeature === "photos" ? <PhotosPage /> : null}
+                      {effectiveFeature === "videos" ? <VideosPage /> : null}
+                      {effectiveFeature === "music" ? <MusicPage /> : null}
+                    </div>
+                  </HostFeatureErrorBoundary>
+                </QueryClientProvider>
+              )}
+            </div>
+          </SidebarInset>
+        </AppSidebarLayout>
         <QueryClientProvider client={scopedQueryClient}>
           <AiAssistantDialog
             key={syncedHostId}

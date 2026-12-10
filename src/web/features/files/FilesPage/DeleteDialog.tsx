@@ -1,4 +1,4 @@
-import { ActionButton } from "@web/components/ActionButton"
+import { ActionButton } from "@web/components/custom/ActionButton"
 import {
   AlertDialog,
   AlertDialogCancel,

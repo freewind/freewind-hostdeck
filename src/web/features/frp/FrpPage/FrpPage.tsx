@@ -1,7 +1,7 @@
 import type { FrpProxy, FrpProxyType } from "@shared/api-contract"
 import { formatTimestamp } from "@shared/format"
-import { ActionButton } from "@web/components/ActionButton"
-import { PageHeader } from "@web/components/PageHeader"
+import { ActionButton } from "@web/components/custom/ActionButton"
+import { PageHeader } from "@web/components/custom/PageHeader"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import {
   AlertDialog,

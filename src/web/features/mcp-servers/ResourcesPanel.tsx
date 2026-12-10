@@ -5,7 +5,7 @@ import type {
   McpServer,
 } from "@shared/api-contract"
 import { describeError } from "@shared/format"
-import { ActionButton } from "@web/components/ActionButton"
+import { ActionButton } from "@web/components/custom/ActionButton"
 import { Badge } from "@web/components/ui/badge"
 import {
   Empty,

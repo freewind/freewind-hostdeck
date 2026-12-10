@@ -1,5 +1,5 @@
 import type { PiBenchmarkResult } from "@shared/api-contract"
-import { HighlightText } from "@web/components/HighlightText"
+import { HighlightText } from "@web/components/custom/HighlightText"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {

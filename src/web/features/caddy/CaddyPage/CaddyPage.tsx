@@ -1,6 +1,6 @@
 import type { CaddyRule, CaddyRuleInput } from "@shared/api-contract"
-import { ActionButton } from "@web/components/ActionButton"
-import { PageHeader } from "@web/components/PageHeader"
+import { ActionButton } from "@web/components/custom/ActionButton"
+import { PageHeader } from "@web/components/custom/PageHeader"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import {
   AlertDialog,

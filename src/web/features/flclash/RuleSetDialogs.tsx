@@ -13,7 +13,7 @@ import {
 } from "@shared/flclash-rules"
 import { describeError } from "@shared/format"
 import { useQuery } from "@tanstack/react-query"
-import { ActionButton } from "@web/components/ActionButton"
+import { ActionButton } from "@web/components/custom/ActionButton"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import { Checkbox } from "@web/components/ui/checkbox"
