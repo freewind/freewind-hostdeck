@@ -3,6 +3,7 @@ import type { HostsOverviewResponse } from "@shared/api-contract"
 import { discoverLanHosts } from "@shared/client-api"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { HostFeatureErrorBoundary } from "./HostFeatureErrorBoundary"
 import { HostSettingsPage } from "./HostSettingsPage"
@@ -85,7 +86,8 @@ afterEach(() => {
 })
 
 describe("Hosts UI components", () => {
-  it("HostTabsBar 渲染本机与已启用远程主机并支持切换", () => {
+  it("HostTabsBar 下拉列表默认显示当前主机标记并支持切换", async () => {
+    const user = userEvent.setup()
     const onSelectHost = vi.fn()
     const onOpenHostSettings = vi.fn()
     render(
@@ -98,14 +100,17 @@ describe("Hosts UI components", () => {
       />
     )
 
-    expect(screen.getByText("MacBook-Pro")).toBeTruthy()
-    expect(screen.getByText("客厅 Mac mini")).toBeTruthy()
+    const trigger = screen.getByRole("combobox", { name: "切换主机" })
+    expect(trigger.textContent).toContain("MacBook-Pro（当前）")
     expect(screen.queryByText("已隐藏主机")).toBeNull()
 
-    fireEvent.click(screen.getByText("客厅 Mac mini"))
+    await user.click(trigger)
+    const option = await screen.findByRole("option", { name: /客厅 Mac mini/ })
+    expect(option.textContent).not.toContain("（当前）")
+    await user.click(option)
     expect(onSelectHost).toHaveBeenCalledWith("host-mini")
 
-    fireEvent.click(screen.getByRole("button", { name: /主机/ }))
+    await user.click(screen.getByRole("button", { name: /主机/ }))
     expect(onOpenHostSettings).toHaveBeenCalled()
   })
 
