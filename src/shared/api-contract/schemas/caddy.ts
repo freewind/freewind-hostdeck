@@ -91,23 +91,31 @@ export const CaddyRulesResponseSchema = z.object({
   /** Caddyfile 中各监听站点绑定的 TLS 证书详情。 */
   certificates: z.array(CaddyCertificateSchema),
   unsupportedLines: z.number().int().min(0),
-  /** 解析失败样本，最多 20 条，用于页面提示；不返回整份配置。 */
+  /** 解析失败样本，最多 20 条，用于页面提示。 */
   unsupportedSamples: z.array(z.string()).max(20),
+  /** 完整 Caddyfile 原文，供「配置文件」标签页直接编辑。 */
+  rawContent: z.string(),
   /** 读取时 Caddyfile 原文的 SHA-256 指纹，用于乐观并发冲突检测。 */
   fileFingerprint: z.string().min(1),
-  /** 最近一次应用时间戳（秒）；null 表示尚无记录。 */
-  appliedAt: z.number().nullable(),
   /** 当前受管区域正文（不含标记行）。 */
   previewText: z.string(),
-  /** 是否允许应用；false 时 blockedReason 说明原因。 */
+  /** 是否允许应用规则草稿；false 时 blockedReason 说明原因。 */
   writable: z.boolean(),
   blockedReason: z.string().nullable(),
 })
 
-export const CaddyValidateInputSchema = z.object({
-  rules: z.array(CaddyRuleInputSchema),
-  expectedFingerprint: z.string().min(1).optional(),
-})
+export const CaddyValidateInputSchema = z.discriminatedUnion("mode", [
+  z.object({
+    mode: z.literal("rules"),
+    rules: z.array(CaddyRuleInputSchema),
+    expectedFingerprint: z.string().min(1).optional(),
+  }),
+  z.object({
+    mode: z.literal("raw"),
+    rawContent: z.string().max(1_000_000),
+    expectedFingerprint: z.string().min(1).optional(),
+  }),
+])
 
 export const CaddyValidateResultSchema = z.object({
   valid: z.boolean(),
@@ -130,28 +138,19 @@ export const CaddyApplyResultSchema = z.object({
   backupFile: z.string().nullable(),
 })
 
-/** 历史版本摘要，供页面选择恢复目标。 */
-export const CaddyVersionSummarySchema = z.object({
-  id: z.string().min(1),
-  appliedAt: z.number(),
-  status: CaddyApplyStatusSchema,
-  message: z.string(),
-  ruleCount: z.number().int().min(0),
-})
-
-export const CaddyVersionListSchema = z.object({
-  versions: z.array(CaddyVersionSummarySchema),
-})
-
-/** 应用请求提交页面草稿规则与读取时的文件指纹。 */
-export const CaddyApplyInputSchema = z.object({
-  rules: z.array(CaddyRuleInputSchema),
-  expectedFingerprint: z.string().min(1),
-})
-
-export const CaddyVersionIdPathParamsSchema = z.object({
-  id: z.string().min(1),
-})
+/** 应用请求提交规则草稿或完整配置文件正文。 */
+export const CaddyApplyInputSchema = z.discriminatedUnion("mode", [
+  z.object({
+    mode: z.literal("rules"),
+    rules: z.array(CaddyRuleInputSchema),
+    expectedFingerprint: z.string().min(1),
+  }),
+  z.object({
+    mode: z.literal("raw"),
+    rawContent: z.string().max(1_000_000),
+    expectedFingerprint: z.string().min(1),
+  }),
+])
 
 export const CADDY_SERVICE_ACTIONS = ["start", "stop", "restart"] as const
 export const CaddyServiceActionSchema = z.object({

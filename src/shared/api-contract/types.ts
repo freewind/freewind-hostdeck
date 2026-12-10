@@ -378,8 +378,6 @@ import type {
   CaddyStatusSchema,
   CaddyValidateInputSchema,
   CaddyValidateResultSchema,
-  CaddyVersionListSchema,
-  CaddyVersionSummarySchema,
 } from "./schemas/caddy"
 
 export type CaddyMatchKind = z.infer<typeof CaddyMatchKindSchema>
@@ -394,8 +392,6 @@ export type CaddyApplyInput = z.infer<typeof CaddyApplyInputSchema>
 export type CaddyValidateInput = z.infer<typeof CaddyValidateInputSchema>
 export type CaddyValidateResult = z.infer<typeof CaddyValidateResultSchema>
 export type CaddyServiceAction = z.infer<typeof CaddyServiceActionSchema>
-export type CaddyVersionSummary = z.infer<typeof CaddyVersionSummarySchema>
-export type CaddyVersionList = z.infer<typeof CaddyVersionListSchema>
 export type CaddyStatus = z.infer<typeof CaddyStatusSchema>
 export type CaddyRulesResponse = z.infer<typeof CaddyRulesResponseSchema>
 

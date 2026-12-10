@@ -124,8 +124,6 @@ export const ApiPath = {
   caddyValidate: `${API_BASE}/caddy/validate`,
   caddyApply: `${API_BASE}/caddy/apply`,
   caddyService: `${API_BASE}/caddy/service`,
-  caddyVersions: `${API_BASE}/caddy/versions`,
-  caddyVersionRestore: `${API_BASE}/caddy/versions/:id/restore`,
   piModels: `${API_BASE}/pi/models`,
   piSettings: `${API_BASE}/pi/settings`,
   piBenchmarks: `${API_BASE}/pi/benchmarks`,

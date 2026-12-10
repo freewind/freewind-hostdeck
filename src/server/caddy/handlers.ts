@@ -17,10 +17,8 @@ import {
   assertCaddyApplyReady,
   readCaddyRules,
   readCaddyStatus,
-  readCaddyVersions,
   validateCaddyDraft,
 } from "./service"
-import { getCaddyStore } from "./store"
 import {
   CADDY_APPLY_KIND,
   CADDY_SERVICE_KIND,
@@ -78,26 +76,16 @@ export const createCaddyApp = (runtime: TaskRuntime) =>
         return respondPublicError(c, error)
       }
     })
-    .openapi(caddyRoutes.listCaddyVersions, (c) =>
-      c.json(readCaddyVersions(), 200)
-    )
     .openapi(caddyRoutes.applyCaddyConfig, async (c) => {
       const headers = c.req.valid("header")
       const body = c.req.valid("json")
       try {
-        await assertCaddyApplyReady({
-          rules: body.rules,
-          expectedFingerprint: body.expectedFingerprint,
-        })
+        await assertCaddyApplyReady(body)
         const outcome = await runtime.runner.submit<CaddyApplyResult>({
           kind: CADDY_APPLY_KIND,
           target: caddyConfigTaskTarget(),
           lockTarget: caddyConfigTaskTarget(),
-          payload: {
-            mode: "apply",
-            rules: body.rules,
-            expectedFingerprint: body.expectedFingerprint,
-          },
+          payload: body,
           requestId: headers[TASK_REQUEST_ID_HEADER],
           toCompletedResponse: (result) => toApplyResponse(result.result),
         })
@@ -117,29 +105,6 @@ export const createCaddyApp = (runtime: TaskRuntime) =>
           payload: body,
           requestId: headers[TASK_REQUEST_ID_HEADER],
           toCompletedResponse: (result) => toServiceResponse(result.result),
-        })
-        return respondTaskOutcome(c, outcome, 200)
-      } catch (error) {
-        return respondPublicError(c, error)
-      }
-    })
-    .openapi(caddyRoutes.restoreCaddyVersion, async (c) => {
-      const params = c.req.valid("param")
-      const headers = c.req.valid("header")
-      try {
-        const store = getCaddyStore()
-        const version = store.findApplyRecord(params.id)
-        if (version === null) {
-          return c.json({ message: "找不到要恢复的版本" }, 404)
-        }
-        await assertCaddyApplyReady({ rules: version.rules })
-        const outcome = await runtime.runner.submit<CaddyApplyResult>({
-          kind: CADDY_APPLY_KIND,
-          target: caddyConfigTaskTarget(),
-          lockTarget: caddyConfigTaskTarget(),
-          payload: { mode: "restore", versionId: params.id },
-          requestId: headers[TASK_REQUEST_ID_HEADER],
-          toCompletedResponse: (result) => toApplyResponse(result.result),
         })
         return respondTaskOutcome(c, outcome, 200)
       } catch (error) {

@@ -365,9 +365,10 @@ describe("Caddy direct Caddyfile editor service", () => {
       },
     }))
 
-    const initial = await readCaddyRules(targets, probes, store)
+    const initial = await readCaddyRules(targets, probes)
     expect(initial.writable).toBe(true)
     expect(initial.blockedReason).toBeNull()
+    expect(initial.rawContent).toBe(caddyfile)
     expect(initial.rules).toHaveLength(1)
     expect(initial.rules[0]).toMatchObject({
       pathPrefix: "/fgd/*",
@@ -380,6 +381,7 @@ describe("Caddy direct Caddyfile editor service", () => {
 
     const validCheck = await validateCaddyDraft(
       {
+        mode: "rules",
         rules: [
           {
             name: "停用规则",
@@ -400,8 +402,20 @@ describe("Caddy direct Caddyfile editor service", () => {
     expect(validCheck.valid).toBe(true)
     expect(validCheck.previewText).toContain("# [disabled]")
 
+    const rawCheck = await validateCaddyDraft(
+      {
+        mode: "raw",
+        rawContent: caddyfile,
+        expectedFingerprint: initial.fileFingerprint,
+      },
+      targets,
+      probes
+    )
+    expect(rawCheck.valid).toBe(true)
+
     const overlapCheck = await validateCaddyDraft(
       {
+        mode: "rules",
         rules: [
           {
             name: "A",
@@ -437,19 +451,22 @@ describe("Caddy direct Caddyfile editor service", () => {
       { isAdminReachable: async () => false }
     )
     const outcome = await applyCaddyRules({
-      rules: [
-        {
-          name: "停用规则",
-          note: "保持注释",
-          matchKind: "path",
-          host: null,
-          pathPrefix: "/fgd/*",
-          stripPrefix: true,
-          upstream: "127.0.0.1:52180",
-          enabled: false,
-        },
-      ],
-      expectedFingerprint: initial.fileFingerprint,
+      input: {
+        mode: "rules",
+        rules: [
+          {
+            name: "停用规则",
+            note: "保持注释",
+            matchKind: "path",
+            host: null,
+            pathPrefix: "/fgd/*",
+            stripPrefix: true,
+            upstream: "127.0.0.1:52180",
+            enabled: false,
+          },
+        ],
+        expectedFingerprint: initial.fileFingerprint,
+      },
       targets,
       probes: stoppedProbes,
       commands: {
@@ -465,6 +482,26 @@ describe("Caddy direct Caddyfile editor service", () => {
     const written = await readFile(targets.configFile, "utf8")
     expect(written).toContain("# [disabled] handle_path /fgd/* {")
     expect(written).toContain(":51511")
+
+    const afterRules = await readCaddyRules(targets, probes)
+    const rawContentUpdated = `${written}\n# edited raw\n`
+    const rawOutcome = await applyCaddyRules({
+      input: {
+        mode: "raw",
+        rawContent: rawContentUpdated,
+        expectedFingerprint: afterRules.fileFingerprint,
+      },
+      targets,
+      probes: stoppedProbes,
+      commands: {
+        validate: async () => ({ ok: true, timedOut: false, firstLine: "" }),
+        reload: async () => ({ ok: true, timedOut: false, firstLine: "" }),
+      },
+      store,
+      backupDir: path.join(dir, "backups"),
+    })
+    expect(rawOutcome.status).toBe("success")
+    expect(await readFile(targets.configFile, "utf8")).toBe(rawContentUpdated)
   })
 
   it("caddy adapt 解析外部规则失败时记录错误样本并阻止应用", async () => {
@@ -476,14 +513,14 @@ describe("Caddy direct Caddyfile editor service", () => {
       "}",
     ].join("\n")
 
-    const { targets, store } = await createWorkspace(caddyfile)
+    const { targets } = await createWorkspace(caddyfile)
     const probes = baseProbes(async () => ({
       ok: false,
       samples: ["第 4 行：unrecognized directive: bad_directive"],
       reason: "配置文件无法通过 caddy adapt 解析，请先修正语法",
     }))
 
-    const res = await readCaddyRules(targets, probes, store)
+    const res = await readCaddyRules(targets, probes)
     expect(res.unsupportedLines).toBe(1)
     expect(res.unsupportedSamples).toEqual([
       "第 4 行：unrecognized directive: bad_directive",
@@ -491,12 +528,15 @@ describe("Caddy direct Caddyfile editor service", () => {
     expect(res.writable).toBe(false)
 
     await expect(
-      assertCaddyApplyReady({
-        rules: [],
-        expectedFingerprint: res.fileFingerprint,
+      assertCaddyApplyReady(
+        {
+          mode: "rules",
+          rules: [],
+          expectedFingerprint: res.fileFingerprint,
+        },
         targets,
-        probes,
-      })
+        probes
+      )
     ).rejects.toMatchObject({ status: 409 })
   })
 

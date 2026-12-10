@@ -10,17 +10,12 @@ import {
 import {
   caddyDraftFingerprint,
   caddyMatcherName,
-  generateManagedRules,
   normalizeCaddyPathPrefix,
   validateCaddyHost,
   validateCaddyPathPrefix,
   validateCaddyUpstream,
 } from "@shared/caddy-format"
-import {
-  applyCaddyConfig,
-  controlCaddyService,
-  restoreCaddyVersion,
-} from "@shared/client-api"
+import { applyCaddyConfig, controlCaddyService } from "@shared/client-api"
 import { describeError } from "@shared/format"
 import { caddyConfigTaskTarget, serviceTaskTarget } from "@shared/task-targets"
 import { useQueryClient } from "@tanstack/react-query"
@@ -33,7 +28,6 @@ import { buildDraftChanges, toCaddyRuleInput } from "./format"
 import {
   caddyKeys,
   useCaddyRulesQuery,
-  useCaddyVersionsQuery,
   useValidateCaddyConfig,
 } from "./queries"
 
@@ -88,15 +82,14 @@ const validateLocalRule = (
 
 /**
  * Caddy 页的数据与动作编排：
- * - Caddyfile 是唯一真实来源，页面编辑先留在本地草稿；
+ * - Caddyfile 是唯一真实来源，支持「规则」可视化编辑与「配置文件」原文编辑；
  * - 点「检查」走服务端语法与 caddy validate 预检；
- * - 点「应用」把草稿保存进 Caddyfile 并重载，或控制整个 Caddy 服务启停。
+ * - 点「应用」保存到 Caddyfile 并重载，或控制整个 Caddy 服务启停。
  */
 export const useCaddy = () => {
   const queryClient = useQueryClient()
   const { online } = usePwaStatus()
   const rulesQuery = useCaddyRulesQuery()
-  const versionsQuery = useCaddyVersionsQuery()
   const validateMutation = useValidateCaddyConfig()
 
   const data = rulesQuery.data ?? null
@@ -107,8 +100,16 @@ export const useCaddy = () => {
     baseFingerprint: string
     rules: CaddyRule[]
   } | null>(null)
+  const [rawDraftState, setRawDraftState] = useState<{
+    baseFingerprint: string
+    content: string
+  } | null>(null)
   const [checkState, setCheckState] = useState<{
     draftFingerprint: string
+    result: CaddyValidateResult
+  } | null>(null)
+  const [rawCheckState, setRawCheckState] = useState<{
+    content: string
     result: CaddyValidateResult
   } | null>(null)
   const [formFailure, setFormFailure] = useState<string | null>(null)
@@ -131,14 +132,15 @@ export const useCaddy = () => {
   const hasUnappliedChanges =
     data !== null && activeDraftFingerprint !== serverDraftFingerprint
 
+  const activeRawContent =
+    rawDraftState !== null && rawDraftState.baseFingerprint === fileFingerprint
+      ? rawDraftState.content
+      : (data?.rawContent ?? "")
+  const hasRawChanges = data !== null && activeRawContent !== data.rawContent
+
   const changes = useMemo(
     () => buildDraftChanges(serverRules, activeRules),
     [serverRules, activeRules]
-  )
-
-  const previewText = useMemo(
-    () => generateManagedRules(activeRules),
-    [activeRules]
   )
 
   const checkResult =
@@ -147,11 +149,13 @@ export const useCaddy = () => {
       ? checkState.result
       : null
 
+  const rawCheckResult =
+    rawCheckState !== null && rawCheckState.content === activeRawContent
+      ? rawCheckState.result
+      : null
+
   const invalidateAll = useCallback(async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: caddyKeys.rules }),
-      queryClient.invalidateQueries({ queryKey: caddyKeys.versions }),
-    ])
+    await queryClient.invalidateQueries({ queryKey: caddyKeys.rules })
   }, [queryClient])
 
   useEffect(() => {
@@ -163,29 +167,39 @@ export const useCaddy = () => {
     })
   }, [invalidateAll])
 
-  const applyAction = useTaskAction<CaddyApplyResult, undefined>({
+  const applyRulesAction = useTaskAction<CaddyApplyResult, undefined>({
     kind: TASK_KINDS.caddyConfigApply,
     target: caddyConfigTaskTarget(),
     run: (requestId) =>
       applyCaddyConfig(requestId, {
+        mode: "rules",
         rules: activeRules.map((rule) => toCaddyRuleInput(rule)),
         expectedFingerprint: fileFingerprint ?? "",
       }),
     onCompleted: async (result) => {
       setDraftState(null)
+      setRawDraftState(null)
       setCheckState(null)
+      setRawCheckState(null)
       await invalidateAll()
       toast.success(result.message)
     },
   })
 
-  const restoreAction = useTaskAction<CaddyApplyResult, string>({
+  const applyRawAction = useTaskAction<CaddyApplyResult, undefined>({
     kind: TASK_KINDS.caddyConfigApply,
     target: caddyConfigTaskTarget(),
-    run: (requestId, versionId) => restoreCaddyVersion(requestId, versionId),
+    run: (requestId) =>
+      applyCaddyConfig(requestId, {
+        mode: "raw",
+        rawContent: activeRawContent,
+        expectedFingerprint: fileFingerprint ?? "",
+      }),
     onCompleted: async (result) => {
       setDraftState(null)
+      setRawDraftState(null)
       setCheckState(null)
+      setRawCheckState(null)
       await invalidateAll()
       toast.success(result.message)
     },
@@ -211,6 +225,13 @@ export const useCaddy = () => {
       rules: nextRules.map((rule, index) => ({ ...rule, sortOrder: index })),
     })
     setCheckState(null)
+    setActionFailure(null)
+  }
+
+  const updateRawContent = (content: string): void => {
+    if (fileFingerprint === null) return
+    setRawDraftState({ baseFingerprint: fileFingerprint, content })
+    setRawCheckState(null)
     setActionFailure(null)
   }
 
@@ -299,13 +320,21 @@ export const useCaddy = () => {
     setDraftState(null)
     setCheckState(null)
     setActionFailure(null)
-    toast.success("已放弃未应用的编辑")
+    toast.success("已放弃未应用的规则编辑")
+  }
+
+  const discardRawDraft = (): void => {
+    setRawDraftState(null)
+    setRawCheckState(null)
+    setActionFailure(null)
+    toast.success("已恢复为文件中的内容")
   }
 
   const check = async (): Promise<CaddyValidateResult | null> => {
     setActionFailure(null)
     try {
       const result = await validateMutation.mutateAsync({
+        mode: "rules",
         rules: activeRules.map((rule) => toCaddyRuleInput(rule)),
         expectedFingerprint: fileFingerprint ?? undefined,
       })
@@ -317,17 +346,32 @@ export const useCaddy = () => {
     }
   }
 
+  const checkRaw = async (): Promise<CaddyValidateResult | null> => {
+    setActionFailure(null)
+    try {
+      const result = await validateMutation.mutateAsync({
+        mode: "raw",
+        rawContent: activeRawContent,
+        expectedFingerprint: fileFingerprint ?? undefined,
+      })
+      setRawCheckState({ content: activeRawContent, result })
+      return result
+    } catch (error) {
+      setActionFailure(describeError(error))
+      return null
+    }
+  }
+
   const refresh = async (): Promise<void> => {
-    const [rules, versions] = await Promise.all([
-      rulesQuery.refetch(),
-      versionsQuery.refetch(),
-    ])
-    if (rules.isError || versions.isError) {
+    const res = await rulesQuery.refetch()
+    if (res.isError) {
       toast.error("读取失败，请稍后再试")
       return
     }
     setDraftState(null)
+    setRawDraftState(null)
     setCheckState(null)
+    setRawCheckState(null)
     toast.success("已重新读取 Caddyfile")
   }
 
@@ -336,11 +380,12 @@ export const useCaddy = () => {
     rules: activeRules,
     externalRules: data?.externalRules ?? [],
     certificates: data?.certificates ?? [],
-    versions: versionsQuery.data?.versions ?? [],
+    rawContent: activeRawContent,
+    hasRawChanges,
     status: data?.status ?? null,
     changes,
-    previewText,
     checkResult,
+    rawCheckResult,
     checking: validateMutation.isPending,
     writable: data?.writable ?? false,
     blockedReason: data?.blockedReason ?? null,
@@ -350,18 +395,10 @@ export const useCaddy = () => {
     isLoading: rulesQuery.isLoading,
     isError: rulesQuery.isError,
     error: rulesQuery.isError ? describeError(rulesQuery.error) : null,
-    isFetching: rulesQuery.isFetching || versionsQuery.isFetching,
-    versionsLoading: versionsQuery.isLoading,
-    versionsError: versionsQuery.isError
-      ? describeError(versionsQuery.error)
-      : null,
+    isFetching: rulesQuery.isFetching,
     online,
-    applyBusy: applyAction.busy,
-    restoreBusy: restoreAction.busy,
+    applyBusy: applyRulesAction.busy || applyRawAction.busy,
     serviceBusy: serviceAction.busy,
-    applyUnknownResult:
-      applyAction.task?.status === "unknown" ||
-      restoreAction.task?.status === "unknown",
     formFailure,
     actionFailure,
     clearFormFailure: () => setFormFailure(null),
@@ -370,10 +407,13 @@ export const useCaddy = () => {
     setEnabled,
     remove,
     discardDraft,
+    updateRawContent,
+    discardRawDraft,
     check,
+    checkRaw,
     refresh,
-    apply: () => applyAction.run(undefined),
-    restore: (versionId: string) => restoreAction.run(versionId),
+    apply: () => applyRulesAction.run(undefined),
+    applyRaw: () => applyRawAction.run(undefined),
     controlService: (action: CaddyServiceAction["action"]) =>
       serviceAction.run(action),
   }

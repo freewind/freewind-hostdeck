@@ -14,8 +14,6 @@ import {
   CaddyStatusSchema,
   CaddyValidateInputSchema,
   CaddyValidateResultSchema,
-  CaddyVersionIdPathParamsSchema,
-  CaddyVersionListSchema,
 } from "../schemas/caddy"
 import {
   ActionResponseSchema,
@@ -75,28 +73,6 @@ export const caddyRoutes = {
     },
     responses: {
       200: jsonContent(ActionResponseSchema, "Caddy 服务操作完成"),
-      202: jsonContent(TaskAcceptedSchema, "已受理后台任务"),
-      ...commonErrorResponses,
-      ...conflictError,
-    },
-  }),
-  listCaddyVersions: createRoute({
-    method: "get",
-    path: toOpenApiPath(ApiPath.caddyVersions),
-    responses: {
-      200: jsonContent(CaddyVersionListSchema, "历史版本列表"),
-      ...commonErrorResponses,
-    },
-  }),
-  restoreCaddyVersion: createRoute({
-    method: "post",
-    path: toOpenApiPath(ApiPath.caddyVersionRestore),
-    request: {
-      params: CaddyVersionIdPathParamsSchema,
-      headers: TaskRequestIdHeadersSchema,
-    },
-    responses: {
-      200: jsonContent(CaddyApplyResultSchema, "已恢复版本"),
       202: jsonContent(TaskAcceptedSchema, "已受理后台任务"),
       ...commonErrorResponses,
       ...conflictError,

@@ -16,6 +16,7 @@ import { resolveEffectiveCaddySettings } from "@server/server-config/service"
 import { resolveServicePlist } from "@server/system-services/service"
 import { actOnSystemdService } from "@server/system-services/systemd"
 import type {
+  CaddyApplyInput,
   CaddyCertificate,
   CaddyExternalRule,
   CaddyRule,
@@ -25,10 +26,7 @@ import type {
   CaddyStatus,
   CaddyValidateInput,
   CaddyValidateResult,
-  CaddyVersionList,
-  CaddyVersionSummary,
 } from "@shared/api-contract"
-import { CaddyApplyStatusSchema } from "@shared/api-contract/schemas/caddy"
 import {
   caddyMatcherName,
   extractManagedRegionBody,
@@ -44,7 +42,6 @@ import {
   validateCaddyUpstream,
 } from "@shared/caddy-format"
 import { readCaddyCertificateDetails } from "./certificates"
-import { type CaddyApplyRecord, type CaddyStore, getCaddyStore } from "./store"
 
 /**
  * Caddy 配置管理：直接以 Caddyfile 为唯一来源，配合官方 `caddy adapt` 与
@@ -422,8 +419,7 @@ export const readCaddyStatus = async (
 
 export const readCaddyRules = async (
   targets: CaddyTargets = defaultCaddyTargets(),
-  probes: CaddyProbes = defaultCaddyProbes,
-  store: CaddyStore = getCaddyStore()
+  probes: CaddyProbes = defaultCaddyProbes
 ): Promise<CaddyRulesResponse> => {
   const text = await readCaddyConfigText(targets.configFile)
   const inspected = await inspectCaddyConfig(text, targets, probes)
@@ -432,13 +428,12 @@ export const readCaddyRules = async (
     probes,
     inspected.managedRegionPresent
   )
-  const applied = store.latestApplyRecord()
 
   const blockedReason = !inspected.managedRegionPresent
-    ? "现有配置尚未建立受管区域标记（# hostdeck:rules:start / end），无法定位写入范围"
+    ? "现有配置尚未建立受管区域标记（# hostdeck:rules:start / end），无法按规则编辑；可先在「配置文件」标签页直接编辑"
     : (inspected.adaptFailureReason ??
       (inspected.externalRules.length > 0
-        ? "受管区域外还存在 host/path 转发规则，请先清理或移入受管区域避免冲突"
+        ? "受管区域外还存在 host/path 转发规则，请先在「配置文件」里清理或移入受管区域"
         : null))
 
   return {
@@ -448,8 +443,8 @@ export const readCaddyRules = async (
     certificates: inspected.certificates,
     unsupportedLines: inspected.unsupportedLines,
     unsupportedSamples: inspected.unsupportedSamples,
+    rawContent: text,
     fileFingerprint: sha256Text(text),
-    appliedAt: applied?.appliedAt ?? null,
     previewText: generateManagedRules(inspected.managedRules),
     writable: blockedReason === null,
     blockedReason,
@@ -582,6 +577,62 @@ export const validateCaddyDraft = async (
   targets: CaddyTargets = defaultCaddyTargets(),
   probes: CaddyProbes = defaultCaddyProbes
 ): Promise<CaddyValidateResult> => {
+  const text = await readCaddyConfigText(targets.configFile)
+  if (
+    input.expectedFingerprint !== undefined &&
+    sha256Text(text) !== input.expectedFingerprint
+  ) {
+    return {
+      valid: false,
+      message: "Caddyfile 在本地已被外部修改，请先重新读取后再检查",
+      errors: ["文件指纹已变化，请刷新后再试"],
+      previewText: "",
+    }
+  }
+
+  const validateFn = probes.validateConfig ?? defaultValidateCaddyFile
+  const adaptFn = probes.adaptConfig ?? adaptCaddyConfig
+
+  if (input.mode === "raw") {
+    if (input.rawContent.trim() === "") {
+      return {
+        valid: false,
+        message: "配置文件内容不能为空",
+        errors: ["请输入有效的 Caddyfile 配置内容"],
+        previewText: "",
+      }
+    }
+    const adapted = await adaptFn(targets.binaryPath, input.rawContent)
+    if (!adapted.ok) {
+      return {
+        valid: false,
+        message: adapted.reason,
+        errors: adapted.samples,
+        previewText: "",
+      }
+    }
+    const validated = await validateCandidateConfig(
+      validateFn,
+      targets.binaryPath,
+      targets.configFile,
+      input.rawContent
+    )
+    if (!validated.ok) {
+      return {
+        valid: false,
+        message: `Caddy 官方校验未通过：${validated.firstLine}`,
+        errors: [validated.firstLine],
+        previewText: "",
+      }
+    }
+    return {
+      valid: true,
+      message: "校验通过：Caddyfile 语法与配置有效",
+      errors: [],
+      previewText: "",
+    }
+  }
+
   const checked = normalizeAndValidateDraftRules(input.rules)
   if (!checked.ok) {
     return {
@@ -592,26 +643,14 @@ export const validateCaddyDraft = async (
     }
   }
 
-  const text = await readCaddyConfigText(targets.configFile)
-  if (
-    input.expectedFingerprint !== undefined &&
-    sha256Text(text) !== input.expectedFingerprint
-  ) {
-    return {
-      valid: false,
-      message: "Caddyfile 在本地已被外部修改，请先重新读取后再检查",
-      errors: ["文件指纹已变化，请刷新后再试"],
-      previewText: generateManagedRules(checked.rules),
-    }
-  }
-
+  const previewText = generateManagedRules(checked.rules)
   const inspected = await inspectCaddyConfig(text, targets, probes)
   if (!inspected.managedRegionPresent) {
     return {
       valid: false,
       message: "Caddyfile 中缺少受管区域标记",
       errors: ["找不到成对的 # hostdeck:rules:start / # hostdeck:rules:end"],
-      previewText: generateManagedRules(checked.rules),
+      previewText,
     }
   }
   if (inspected.adaptFailureReason !== null) {
@@ -619,11 +658,10 @@ export const validateCaddyDraft = async (
       valid: false,
       message: inspected.adaptFailureReason,
       errors: inspected.unsupportedSamples,
-      previewText: generateManagedRules(checked.rules),
+      previewText,
     }
   }
 
-  const previewText = generateManagedRules(checked.rules)
   const replaced = replaceManagedRegion(text, previewText)
   if (!replaced.replaced) {
     return {
@@ -634,7 +672,6 @@ export const validateCaddyDraft = async (
     }
   }
 
-  const validateFn = probes.validateConfig ?? defaultValidateCaddyFile
   const validated = await validateCandidateConfig(
     validateFn,
     targets.binaryPath,
@@ -667,29 +704,54 @@ export type CaddyApplyReadiness = {
 /**
  * 应用前的快速拒绝（全部只读预检，不写盘、不留任务记录）。
  */
-export const assertCaddyApplyReady = async (options: {
-  rules: CaddyRuleInput[]
-  expectedFingerprint?: string
-  targets?: CaddyTargets
-  probes?: CaddyProbes
-}): Promise<CaddyApplyReadiness> => {
-  const targets = options.targets ?? defaultCaddyTargets()
-  const probes = options.probes ?? defaultCaddyProbes
-
-  const checked = normalizeAndValidateDraftRules(options.rules)
-  if (!checked.ok) {
-    throw new PublicOperationError(400, checked.errors[0] ?? "规则配置无效")
-  }
-
+export const assertCaddyApplyReady = async (
+  input: CaddyApplyInput,
+  targets: CaddyTargets = defaultCaddyTargets(),
+  probes: CaddyProbes = defaultCaddyProbes
+): Promise<CaddyApplyReadiness> => {
   const text = await readCaddyConfigText(targets.configFile)
   if (
-    options.expectedFingerprint !== undefined &&
-    sha256Text(text) !== options.expectedFingerprint
+    input.expectedFingerprint !== undefined &&
+    sha256Text(text) !== input.expectedFingerprint
   ) {
     throw new PublicOperationError(
       409,
       "Caddyfile 已被其他程序修改，请重新读取后再应用"
     )
+  }
+
+  if (input.mode === "raw") {
+    if (input.rawContent.trim() === "") {
+      throw new PublicOperationError(400, "配置文件内容不能为空")
+    }
+    const adaptFn = probes.adaptConfig ?? adaptCaddyConfig
+    const adapted = await adaptFn(targets.binaryPath, input.rawContent)
+    if (!adapted.ok) {
+      throw new PublicOperationError(400, adapted.samples[0] ?? adapted.reason)
+    }
+    const extracted = extractRulesFromCaddyConfigJson(
+      adapted.config,
+      input.rawContent,
+      "managed"
+    ).map((rule, index) => ({
+      id: rule.id,
+      name:
+        rule.matchKind === "host" ? (rule.host ?? "") : (rule.pathPrefix ?? ""),
+      note: "",
+      matchKind: rule.matchKind,
+      host: rule.host,
+      pathPrefix: rule.pathPrefix,
+      stripPrefix: rule.stripPrefix,
+      upstream: rule.upstream,
+      enabled: true,
+      sortOrder: index,
+    }))
+    return { text, candidate: input.rawContent, rules: extracted }
+  }
+
+  const checked = normalizeAndValidateDraftRules(input.rules)
+  if (!checked.ok) {
+    throw new PublicOperationError(400, checked.errors[0] ?? "规则配置无效")
   }
 
   const inspected = await inspectCaddyConfig(text, targets, probes)
@@ -705,7 +767,7 @@ export const assertCaddyApplyReady = async (options: {
   if (inspected.externalRules.length > 0) {
     throw new PublicOperationError(
       409,
-      "受管区域外还存在 host/path 转发规则，请先清理或移入受管区域避免冲突"
+      "受管区域外还存在 host/path 转发规则，请先在「配置文件」里清理或移入受管区域"
     )
   }
 
@@ -762,20 +824,3 @@ export const controlCaddyService = async (
   }
   return `已重启 Caddy 服务（${label}）`
 }
-
-const toVersionSummary = (record: CaddyApplyRecord): CaddyVersionSummary => {
-  const status = CaddyApplyStatusSchema.safeParse(record.status)
-  return {
-    id: record.id,
-    appliedAt: record.appliedAt,
-    status: status.success ? status.data : "unknown",
-    message: record.message,
-    ruleCount: record.rules.length,
-  }
-}
-
-export const readCaddyVersions = (
-  store: CaddyStore = getCaddyStore()
-): CaddyVersionList => ({
-  versions: store.listApplyRecords().map(toVersionSummary),
-})

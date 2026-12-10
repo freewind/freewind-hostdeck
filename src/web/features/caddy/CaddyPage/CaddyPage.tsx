@@ -32,16 +32,14 @@ import {
 } from "lucide-react"
 import { useState } from "react"
 import { changeSummaryOf } from "../format"
-import { ApplyPanel } from "./ApplyPanel"
 import { CertificatesCard } from "./CertificatesCard"
+import { ConfigEditorPanel } from "./ConfigEditorPanel"
 import { RuleFormDialog } from "./RuleFormDialog"
 import { ExternalRulesSection, RuleList } from "./RuleList"
-import { StatusPanel } from "./StatusPanel"
-import { VersionPanel } from "./VersionPanel"
 
 /**
- * Caddy 网关页：直接读取与编辑 Caddyfile，支持预检查、应用重载、
- * 绑定证书查看，以及一键启停 Caddy 服务。
+ * Caddy 网关页：提供「规则」可视化编辑与「配置文件」全文直编两个标签页，
+ * 支持预检查、应用重载、绑定证书查看以及一键启停 Caddy 服务。
  */
 export const CaddyPage = () => {
   const model = useCaddy()
@@ -107,16 +105,17 @@ export const CaddyPage = () => {
     ? null
     : "离线状态下不能修改、检查、应用或控制 Caddy 服务。"
   const summary = changeSummaryOf(model.changes)
-  const editBusy = model.applyBusy || model.restoreBusy || model.serviceBusy
+  const editBusy = model.applyBusy || model.serviceBusy
   const applyBlocked =
     writeDisabledReason !== null || !data.writable || !model.hasUnappliedChanges
 
   const statusSummary = [
     data.status.processRunning ? "Caddy 运行中" : "Caddy 已停止",
+    data.status.version ?? null,
     data.status.adminReachable ? "管理接口可达" : "管理接口不可达",
-    data.status.managedRegionPresent ? "受管区域已建立" : "受管区域未建立",
-    summary.total > 0 ? `未应用改动 ${summary.total} 处` : "与文件同步",
-  ].join(" · ")
+  ]
+    .filter(Boolean)
+    .join(" · ")
 
   const confirmApply = async (): Promise<void> => {
     const ok = await model.apply()
@@ -200,9 +199,9 @@ export const CaddyPage = () => {
         </Alert>
       ) : null}
 
-      {data.blockedReason ? (
+      {tab === "rules" && data.blockedReason ? (
         <Alert variant="destructive" className="mx-4 mt-3">
-          <AlertTitle>现在不能应用变更</AlertTitle>
+          <AlertTitle>规则模式暂不可应用</AlertTitle>
           <AlertDescription>{data.blockedReason}</AlertDescription>
         </Alert>
       ) : null}
@@ -214,7 +213,7 @@ export const CaddyPage = () => {
         </Alert>
       ) : null}
 
-      <div className="min-h-0 min-w-0 flex-1 overflow-auto p-4">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto p-4">
         {tab === "rules" ? (
           <div className="flex min-w-0 flex-col gap-4">
             <div className="flex flex-wrap items-center gap-2">
@@ -305,38 +304,19 @@ export const CaddyPage = () => {
           </div>
         ) : null}
 
-        {tab === "preview" ? (
-          <div className="flex min-w-0 flex-col gap-4">
-            <StatusPanel
-              status={data.status}
-              hasUnappliedChanges={model.hasUnappliedChanges}
-            />
-            <CertificatesCard certificates={model.certificates} />
-            <ApplyPanel
-              changes={model.changes}
-              previewText={model.previewText}
-              writable={data.writable}
-              blockedReason={data.blockedReason}
-              hasUnappliedChanges={model.hasUnappliedChanges}
-              checking={model.checking}
-              checkResult={model.checkResult}
-              busy={model.applyBusy}
-              disabledReason={writeDisabledReason}
-              onCheck={model.check}
-              onApply={model.apply}
-              onDiscard={model.discardDraft}
-            />
-          </div>
-        ) : null}
-
-        {tab === "versions" ? (
-          <VersionPanel
-            versions={model.versions}
-            isLoading={model.versionsLoading}
-            error={model.versionsError}
-            busy={model.restoreBusy}
+        {tab === "config" ? (
+          <ConfigEditorPanel
+            configFile={data.status.configFile}
+            content={model.rawContent}
+            hasChanges={model.hasRawChanges}
+            checking={model.checking}
+            checkResult={model.rawCheckResult}
+            busy={editBusy}
             disabledReason={writeDisabledReason}
-            onRestore={model.restore}
+            onChange={model.updateRawContent}
+            onCheck={model.checkRaw}
+            onApply={model.applyRaw}
+            onDiscard={model.discardRawDraft}
           />
         ) : null}
       </div>

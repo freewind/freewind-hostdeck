@@ -15,10 +15,10 @@ import path from "node:path"
 import { PublicOperationError } from "@server/common/public-error"
 import { CADDY_BACKUP_DIR } from "@server/env"
 import type {
+  CaddyApplyInput,
   CaddyApplyResult,
   CaddyApplyStatus,
   CaddyRule,
-  CaddyRuleInput,
   TaskProgress,
 } from "@shared/api-contract"
 import {
@@ -67,8 +67,7 @@ export class CaddyUnknownResultError extends Error {
 }
 
 export type CaddyApplyOptions = {
-  rules: CaddyRuleInput[]
-  expectedFingerprint?: string
+  input: CaddyApplyInput
   targets?: CaddyTargets
   probes?: CaddyProbes
   commands?: CaddyCommands
@@ -308,12 +307,7 @@ export const applyCaddyRules = async (
 
   // 1 预检与官方语法校验：到这一步为止失败不改文件、不留记录。
   progress(0, "校验配置", targets.configFile)
-  const ready = await assertCaddyApplyReady({
-    rules: options.rules,
-    expectedFingerprint: options.expectedFingerprint,
-    targets,
-    probes,
-  })
+  const ready = await assertCaddyApplyReady(options.input, targets, probes)
   const validated = await validateCandidateConfig(
     (_bin, file) => commands.validate(file),
     targets.binaryPath,

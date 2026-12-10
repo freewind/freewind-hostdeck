@@ -1,4 +1,3 @@
-import { PublicOperationError } from "@server/common/public-error"
 import {
   type ActionResponse,
   TASK_KINDS,
@@ -9,7 +8,6 @@ import {
   CaddyServiceActionSchema,
 } from "@shared/api-contract/schemas/caddy"
 import { caddyConfigTaskTarget, serviceTaskTarget } from "@shared/task-targets"
-import { z } from "zod"
 import {
   applyCaddyRules,
   type CaddyApplyOptions,
@@ -17,7 +15,6 @@ import {
   CaddyUnknownResultError,
 } from "./apply"
 import { controlCaddyService, defaultCaddyTargets } from "./service"
-import { getCaddyStore } from "./store"
 
 export const CADDY_APPLY_KIND = TASK_KINDS.caddyConfigApply
 export const CADDY_SERVICE_KIND = TASK_KINDS.caddyServiceAction
@@ -27,21 +24,9 @@ export { caddyConfigTaskTarget }
 export const caddyServiceTaskTarget = (): string =>
   serviceTaskTarget("user", defaultCaddyTargets().launchdLabel)
 
-export const CaddyApplyPayloadSchema = z.discriminatedUnion("mode", [
-  z.object({
-    mode: z.literal("apply"),
-    rules: CaddyApplyInputSchema.shape.rules,
-    expectedFingerprint: z.string().min(1),
-  }),
-  z.object({ mode: z.literal("restore"), versionId: z.string().min(1) }),
-])
+export const CaddyApplyPayloadSchema = CaddyApplyInputSchema
 
-export type CaddyApplyPayload = z.infer<typeof CaddyApplyPayloadSchema>
-
-export type CaddyApplyDeps = Omit<
-  CaddyApplyOptions,
-  "rules" | "expectedFingerprint" | "report"
->
+export type CaddyApplyDeps = Omit<CaddyApplyOptions, "input" | "report">
 
 export type CaddyApplyTaskOutcome = CaddyApplyOutcome & { error: string | null }
 
@@ -54,25 +39,10 @@ export const runCaddyApplyTask = async (options: {
   if (!parsed.success) throw new Error("Caddy 应用载荷非法")
   const deps = options.deps ?? {}
 
-  let targetRules = parsed.data.mode === "apply" ? parsed.data.rules : undefined
-  let expectedFingerprint =
-    parsed.data.mode === "apply" ? parsed.data.expectedFingerprint : undefined
-
-  if (parsed.data.mode === "restore") {
-    const store = deps.store ?? getCaddyStore()
-    const version = store.findApplyRecord(parsed.data.versionId)
-    if (version === null) {
-      throw new PublicOperationError(404, "找不到要恢复的版本")
-    }
-    targetRules = version.rules
-    expectedFingerprint = undefined
-  }
-
   try {
     const outcome = await applyCaddyRules({
       ...deps,
-      rules: targetRules ?? [],
-      expectedFingerprint,
+      input: parsed.data,
       report: options.report,
     })
     return {
