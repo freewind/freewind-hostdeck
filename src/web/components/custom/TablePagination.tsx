@@ -1,4 +1,12 @@
-import { Button } from "@web/components/ui/button"
+import {
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from "@web/components/ui/pagination"
 import {
   Select,
   SelectContent,
@@ -6,7 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@web/components/ui/select"
-import { cn } from "cn"
+import { Flex } from "@/components/freewind/flex"
 
 /** 每页条数的可选值：给到大跨度，规则表动辄上千行。 */
 export const TABLE_PAGE_SIZES = [10, 50, 100, 500] as const
@@ -38,9 +46,7 @@ const pageSlots = (page: number, pageCount: number): (number | "gap")[] => {
 /**
  * 表格分页条：每页条数 + 上一页 / 页码 / 下一页。
  *
- * 受控组件：页码、每页条数与总页数都由调用方持有（page 从 1 开始），
- * 本组件只负责渲染与回调，换表格时整套搬过去即可。
- * 只有一页时仍渲染每页条数（还要能改回来），页码按钮由调用方按需隐藏。
+ * 使用官方 shadcn Pagination 与 Select 组合，受控于调用方。
  */
 export const TablePagination = (props: {
   page: number
@@ -51,14 +57,14 @@ export const TablePagination = (props: {
   className?: string
 }) => {
   return (
-    <div className={cn("flex flex-wrap items-center gap-2", props.className)}>
+    <Flex wrap align="center" gap={8} className={props.className}>
       <Select
         value={String(props.pageSize)}
         onValueChange={(next) => {
           if (next !== null) props.onPageSizeChange(Number(next))
         }}
       >
-        <SelectTrigger aria-label="每页条数" className="w-auto">
+        <SelectTrigger aria-label="每页条数">
           <SelectValue>{`每页 ${props.pageSize}`}</SelectValue>
         </SelectTrigger>
         <SelectContent>
@@ -71,47 +77,51 @@ export const TablePagination = (props: {
       </Select>
 
       {props.pageCount <= 1 ? null : (
-        <nav aria-label="分页" className="flex flex-wrap items-center gap-1">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={props.page <= 1}
-            onClick={() => props.onPageChange(props.page - 1)}
-          >
-            上一页
-          </Button>
-          {pageSlots(props.page, props.pageCount).map((slot, index, slots) =>
-            slot === "gap" ? (
-              <span
-                key={`gap-${slots[index - 1] ?? 0}`}
-                aria-hidden="true"
-                className="px-1 text-xs text-muted-foreground"
-              >
-                …
-              </span>
-            ) : (
-              <Button
-                key={slot}
-                variant={slot === props.page ? "default" : "outline"}
-                size="sm"
-                aria-label={`第 ${slot} 页`}
-                aria-current={slot === props.page ? "page" : undefined}
-                onClick={() => props.onPageChange(slot)}
-              >
-                {slot}
-              </Button>
-            )
-          )}
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={props.page >= props.pageCount}
-            onClick={() => props.onPageChange(props.page + 1)}
-          >
-            下一页
-          </Button>
-        </nav>
+        <Pagination aria-label="分页">
+          <PaginationContent>
+            <PaginationItem>
+              <PaginationPrevious
+                aria-disabled={props.page <= 1}
+                onClick={(event) => {
+                  event.preventDefault()
+                  if (props.page > 1) props.onPageChange(props.page - 1)
+                }}
+              />
+            </PaginationItem>
+            {pageSlots(props.page, props.pageCount).map((slot, index, slots) =>
+              slot === "gap" ? (
+                <PaginationItem key={`gap-${slots[index - 1] ?? 0}`}>
+                  <PaginationEllipsis />
+                </PaginationItem>
+              ) : (
+                <PaginationItem key={slot}>
+                  <PaginationLink
+                    isActive={slot === props.page}
+                    aria-label={`第 ${slot} 页`}
+                    onClick={(event) => {
+                      event.preventDefault()
+                      props.onPageChange(slot)
+                    }}
+                  >
+                    {slot}
+                  </PaginationLink>
+                </PaginationItem>
+              )
+            )}
+            <PaginationItem>
+              <PaginationNext
+                aria-disabled={props.page >= props.pageCount}
+                onClick={(event) => {
+                  event.preventDefault()
+                  if (props.page < props.pageCount) {
+                    props.onPageChange(props.page + 1)
+                  }
+                }}
+              />
+            </PaginationItem>
+          </PaginationContent>
+        </Pagination>
       )}
-    </div>
+    </Flex>
   )
 }
