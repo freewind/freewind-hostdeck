@@ -359,6 +359,21 @@ export const FlClashGeoipSchema = z.object({
   categories: z.array(FlClashGeoipCategorySchema).max(4000),
 })
 
+export const FlClashLanSubscriptionSchema = z.object({
+  enabled: z.boolean(),
+  subscriptionPath: z.string().nullable(),
+  allowLan: z.boolean().nullable(),
+  proxyPort: z.number().int().nullable(),
+  proxyType: z.enum(["socks5", "http"]).nullable(),
+  nodeName: z.string(),
+  sampleYaml: z.string(),
+  updatedAt: z.number().int().nullable(),
+})
+
+export const UpdateFlClashLanSubscriptionBodySchema = z.object({
+  action: z.enum(["enable", "disable", "rotate"]),
+})
+
 export const FlClashMmdbMetaSchema = z.object({
   databaseType: z.string(),
   buildTime: z.number().int().nonnegative(),

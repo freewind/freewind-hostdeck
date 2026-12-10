@@ -47,6 +47,13 @@ export const ApiPath = {
    * 走统一鉴权中间件（Authorization: Bearer），供跨设备 Mihomo rule-providers 拉取。
    */
   flclashRuleSetYaml: `${API_BASE}/flclash/rule-sets/:slug/yaml`,
+  /** 局域网统一出口订阅状态与开关/重置接口（受登录鉴权保护）。 */
+  flclashLanSubscription: `${API_BASE}/flclash/lan-subscription`,
+  /**
+   * 局域网统一出口 Clash 订阅 YAML（传输例外，返回 text/yaml）：
+   * 需先开启订阅开关且校对随机路径令牌与 allow-lan 状态，供 FlClash 直接「从 URL 导入」。
+   */
+  flclashLanSubYaml: `${API_BASE}/flclash/sub/:file`,
   /** GeoSite.dat：全部分类与域名预览。 */
   flclashGeosite: `${API_BASE}/flclash/geosite`,
   /** GeoIP.dat：全部国家网段统计与预览。 */

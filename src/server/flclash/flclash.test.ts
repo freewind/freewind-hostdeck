@@ -14,6 +14,12 @@ import {
   readFlClashRuntimeConfig,
   sanitizeRuntimeConfigYaml,
 } from "./host"
+import {
+  FlClashLanSubscriptionStore,
+  renderLanSubscriptionYaml,
+  serveFlClashLanSubscriptionYaml,
+  updateFlClashLanSubscription,
+} from "./lan-subscription"
 import { FlClashRuleSetStore } from "./rule-sets-store"
 
 const tempDirs: string[] = []
@@ -277,6 +283,79 @@ describe("FlClashRuleSetStore", () => {
     expect(store.list().map((item) => item.slug)).toEqual(["ai-us"])
     expect(await store.remove("ai-us")).toBe(true)
     expect(store.list()).toHaveLength(0)
+    store.close()
+  })
+})
+
+describe("FlClashLanSubscriptionStore & YAML", () => {
+  it("管理随机路径令牌、校验 allow-lan 并生成局域网统一出口 YAML", async () => {
+    const dir = createTempDir()
+    const dbFile = path.join(dir, "settings.sqlite3")
+    const configDir = path.join(dir, "mihomo")
+    await mkdir(configDir, { recursive: true })
+    writeFileSync(
+      path.join(configDir, "config.yaml"),
+      "mixed-port: 7897\nallow-lan: false\n"
+    )
+
+    const store = new FlClashLanSubscriptionStore(dbFile)
+    expect(store.getState().enabled).toBe(false)
+
+    // allow-lan 为 false 时拒绝开启
+    await expect(
+      updateFlClashLanSubscription("enable", { store, dataDir: configDir })
+    ).rejects.toThrow("allow-lan")
+
+    // 开启 allow-lan 后允许生成并下发 YAML
+    writeFileSync(
+      path.join(configDir, "config.yaml"),
+      "mixed-port: 7897\nallow-lan: true\n"
+    )
+    const enabled = await updateFlClashLanSubscription("enable", {
+      hostHeader: "192.168.1.2:51510",
+      store,
+      dataDir: configDir,
+    })
+    expect(enabled.enabled).toBe(true)
+    expect(enabled.allowLan).toBe(true)
+    expect(enabled.proxyPort).toBe(7897)
+    expect(enabled.subscriptionPath).toMatch(
+      /^\/api\/flclash\/sub\/[A-Za-z0-9_-]+\.yaml$/
+    )
+
+    const fileParam = enabled.subscriptionPath?.split("/").pop() ?? ""
+    expect(fileParam).not.toBe("")
+    const served = await serveFlClashLanSubscriptionYaml(fileParam, {
+      hostHeader: "192.168.1.2:51510",
+      store,
+      dataDir: configDir,
+    })
+    expect(served.yaml).toContain('server: "192.168.1.2"')
+    expect(served.yaml).toContain("port: 7897")
+    expect(served.yaml).toContain("enhanced-mode: fake-ip")
+    expect(served.yaml).toContain('"MATCH,统一出口"')
+
+    // 重置链接后旧令牌立即失效
+    const rotated = await updateFlClashLanSubscription("rotate", {
+      hostHeader: "192.168.1.2:51510",
+      store,
+      dataDir: configDir,
+    })
+    expect(rotated.subscriptionPath).not.toBe(enabled.subscriptionPath)
+    await expect(
+      serveFlClashLanSubscriptionYaml(fileParam, { store, dataDir: configDir })
+    ).rejects.toThrow("不存在")
+
+    const rendered = renderLanSubscriptionYaml({
+      serverHost: "192.168.1.2",
+      port: 7897,
+      proxyType: "socks5",
+      nodeName: "🏠 Router 统一出口",
+    })
+    expect(rendered).toContain('name: "🏠 Router 统一出口"')
+
+    await updateFlClashLanSubscription("disable", { store, dataDir: configDir })
+    expect(store.getState().enabled).toBe(false)
     store.close()
   })
 })

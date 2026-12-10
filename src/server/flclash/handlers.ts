@@ -4,6 +4,11 @@ import { flclashRoutes } from "@shared/api-contract/routes/flclash"
 import { ApiPath } from "@shared/api-path"
 import type { Context } from "hono"
 import {
+  getFlClashLanSubscriptionStatus,
+  serveFlClashLanSubscriptionYaml,
+  updateFlClashLanSubscription,
+} from "./lan-subscription"
+import {
   closeAllFlClashConnections,
   closeFlClashConnection,
   deleteFlClashRuleSet,
@@ -221,6 +226,31 @@ export const createFlClashApp = () =>
         return respondNotFoundOrInternal(c, error)
       }
     })
+    .openapi(flclashRoutes.getFlClashLanSubscription, async (c) => {
+      try {
+        return c.json(
+          await getFlClashLanSubscriptionStatus({
+            hostHeader: c.req.header("host"),
+          }),
+          200
+        )
+      } catch (error) {
+        return c.json(publicSystemError(error).body, 500)
+      }
+    })
+    .openapi(flclashRoutes.updateFlClashLanSubscription, async (c) => {
+      const body = c.req.valid("json")
+      try {
+        return c.json(
+          await updateFlClashLanSubscription(body.action, {
+            hostHeader: c.req.header("host"),
+          }),
+          200
+        )
+      } catch (error) {
+        return respondMutationError(c, error)
+      }
+    })
 
 /**
  * 传输例外端点：直接返回标准 Mihomo classical YAML（text/yaml），
@@ -234,6 +264,24 @@ export const registerFlClashRuleSetYamlEndpoint = (app: AppHono): void => {
       return c.text(yamlText, 200, {
         "Content-Type": "text/yaml; charset=utf-8",
         "Cache-Control": "no-store",
+      })
+    } catch (error) {
+      const handled = publicSystemError(error)
+      return c.json(handled.body, handled.status)
+    }
+  })
+
+  app.get(ApiPath.flclashLanSubYaml, async (c) => {
+    try {
+      const file = c.req.param("file") ?? ""
+      const result = await serveFlClashLanSubscriptionYaml(file, {
+        hostHeader: c.req.header("host"),
+      })
+      return c.text(result.yaml, 200, {
+        "Content-Type": "text/yaml; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Content-Disposition": `inline; filename="${result.filename}"`,
+        "Profile-Update-Interval": "24",
       })
     } catch (error) {
       const handled = publicSystemError(error)

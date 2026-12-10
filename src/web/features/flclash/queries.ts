@@ -2,6 +2,7 @@ import type {
   FlClashMode,
   ImportFlClashRuleSetBody,
   TestFlClashProxyDelayBody,
+  UpdateFlClashLanSubscriptionBody,
   UpsertFlClashRuleSetBody,
 } from "@shared/api-contract"
 import {
@@ -13,6 +14,7 @@ import {
   fetchFlClashGeoip,
   fetchFlClashGeoipDb,
   fetchFlClashGeosite,
+  fetchFlClashLanSubscription,
   fetchFlClashProviderFile,
   fetchFlClashProviders,
   fetchFlClashProxies,
@@ -25,6 +27,7 @@ import {
   setFlClashMode,
   testFlClashProxyDelay,
   unpinFlClashProxy,
+  updateFlClashLanSubscription,
   upsertFlClashRuleSet,
 } from "@shared/client-api"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -44,6 +47,7 @@ export const flclashKeys = {
   geoip: () => [...flclashKeys.all, "geoip"] as const,
   geoipDb: () => [...flclashKeys.all, "geoip-db"] as const,
   asn: () => [...flclashKeys.all, "asn"] as const,
+  lanSubscription: () => [...flclashKeys.all, "lan-subscription"] as const,
 }
 
 export const useFlClashStatusQuery = () =>
@@ -141,6 +145,14 @@ export const useFlClashAsnQuery = () =>
     queryFn: ({ signal }) => fetchFlClashAsn({ signal }),
     staleTime: 5 * 60_000,
     retry: false,
+  })
+
+export const useFlClashLanSubscriptionQuery = () =>
+  useQuery({
+    queryKey: flclashKeys.lanSubscription(),
+    queryFn: ({ signal }) => fetchFlClashLanSubscription({ signal }),
+    staleTime: 15_000,
+    retry: 1,
   })
 
 /* ---------- 热操作与规则集写入（禁止盲重试） ---------- */
@@ -247,6 +259,20 @@ export const useImportFlClashRuleSet = () => {
     retry: false,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: flclashKeys.ruleSets() })
+    },
+  })
+}
+
+export const useUpdateFlClashLanSubscription = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: UpdateFlClashLanSubscriptionBody) =>
+      updateFlClashLanSubscription(body),
+    retry: false,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: flclashKeys.lanSubscription(),
+      })
     },
   })
 }

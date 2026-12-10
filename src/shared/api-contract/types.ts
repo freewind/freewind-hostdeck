@@ -74,6 +74,7 @@ import type {
   FlClashGeoipSchema,
   FlClashGeositeCategorySchema,
   FlClashGeositeSchema,
+  FlClashLanSubscriptionSchema,
   FlClashMmdbSchema,
   FlClashModeSchema,
   FlClashProviderFileSchema,
@@ -96,6 +97,7 @@ import type {
   TestFlClashProxyDelayBodySchema,
   TestFlClashProxyDelayResponseSchema,
   UnpinFlClashProxyBodySchema,
+  UpdateFlClashLanSubscriptionBodySchema,
   UpsertFlClashRuleSetBodySchema,
 } from "./schemas/flclash"
 
@@ -155,6 +157,12 @@ export type ImportFlClashRuleSetResponse = z.infer<
 export type FlClashGeosite = z.infer<typeof FlClashGeositeSchema>
 export type FlClashGeoip = z.infer<typeof FlClashGeoipSchema>
 export type FlClashMmdb = z.infer<typeof FlClashMmdbSchema>
+export type FlClashLanSubscription = z.infer<
+  typeof FlClashLanSubscriptionSchema
+>
+export type UpdateFlClashLanSubscriptionBody = z.input<
+  typeof UpdateFlClashLanSubscriptionBodySchema
+>
 export type FlClashGeositeCategory = z.infer<
   typeof FlClashGeositeCategorySchema
 >

@@ -12,6 +12,7 @@ import {
   FlClashConnectionsResponseSchema,
   FlClashGeoipSchema,
   FlClashGeositeSchema,
+  FlClashLanSubscriptionSchema,
   FlClashMmdbSchema,
   FlClashProviderFileQuerySchema,
   FlClashProviderFileSchema,
@@ -30,6 +31,7 @@ import {
   TestFlClashProxyDelayBodySchema,
   TestFlClashProxyDelayResponseSchema,
   UnpinFlClashProxyBodySchema,
+  UpdateFlClashLanSubscriptionBodySchema,
   UpsertFlClashRuleSetBodySchema,
 } from "../schemas/flclash"
 
@@ -215,6 +217,29 @@ export const flclashRoutes = {
     responses: {
       200: jsonContent(FlClashMmdbSchema, "ASN MMDB 统计"),
       ...notFoundAndInternal,
+    },
+  }),
+  getFlClashLanSubscription: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.flclashLanSubscription),
+    responses: {
+      200: jsonContent(
+        FlClashLanSubscriptionSchema,
+        "局域网统一出口订阅链接状态"
+      ),
+      ...readErrors,
+    },
+  }),
+  updateFlClashLanSubscription: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.flclashLanSubscription),
+    request: { body: jsonBody(UpdateFlClashLanSubscriptionBodySchema) },
+    responses: {
+      200: jsonContent(
+        FlClashLanSubscriptionSchema,
+        "已更新局域网统一出口订阅状态"
+      ),
+      ...fullErrorResponses,
     },
   }),
 } as const

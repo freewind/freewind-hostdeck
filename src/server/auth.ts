@@ -18,12 +18,17 @@ import { getAuthPassword, isAuthConfigured } from "./env"
  * - 认证中间件只做核对，不再维护进程内 session，所以 dev 热重载不会让用户被动登出。
  */
 
-/** 免鉴权端点：登录页与局域网扫描轻探测使用。 */
+/** 免鉴权端点：登录页、局域网扫描轻探测，以及带独立随机路径令牌的 Clash 订阅拉取。 */
 const AUTH_EXEMPT_PATHS: ReadonlySet<string> = new Set([
   ApiPath.authStatus,
   ApiPath.authLogin,
   ApiPath.hostsBeacon,
 ])
+
+const LAN_SUB_PATH_PATTERN = /^\/api\/flclash\/sub\/[A-Za-z0-9_-]{16,64}\.yaml$/
+
+const isAuthExemptPath = (path: string): boolean =>
+  AUTH_EXEMPT_PATHS.has(path) || LAN_SUB_PATH_PATTERN.test(path)
 
 /* ---------- 限流：按 IP 的内存计数，中间件与登录端点共用同一份状态 ---------- */
 
@@ -104,8 +109,8 @@ export const createAuthManager = (): {
   const middleware: MiddlewareHandler<AppEnv> = async (c, next) => {
     const path = c.req.path
     const isApi = path === API_BASE || path.startsWith(`${API_BASE}/`)
-    // 非 API（页面、静态资源）交给 SPA；登录端点自身免鉴权。
-    if (!isApi || AUTH_EXEMPT_PATHS.has(path)) {
+    // 非 API（页面、静态资源）交给 SPA；登录端点与独立订阅令牌端点自身免鉴权。
+    if (!isApi || isAuthExemptPath(path)) {
       await next()
       return
     }

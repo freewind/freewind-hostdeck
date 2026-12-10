@@ -16,6 +16,7 @@ import { RefreshCw } from "lucide-react"
 import { ConnectionsList } from "./ConnectionsList"
 import { EffectiveRoutingPanel } from "./EffectiveRoutingPanel"
 import { ExitChainCard } from "./ExitChainCard"
+import { LanSubscriptionCard } from "./LanSubscriptionCard"
 import { ProvidersPanel } from "./ProvidersPanel"
 import { ProxyGroups } from "./ProxyGroups"
 import { ResourcesPanel } from "./ResourcesPanel"
@@ -102,6 +103,7 @@ export const FlClashPage = () => {
               </p>
             ) : null}
             <StatusCards status={model.status} />
+            <LanSubscriptionCard />
             <Tabs defaultValue="proxies">
               <TabsList>
                 <TabsTrigger value="proxies">出口与代理组</TabsTrigger>

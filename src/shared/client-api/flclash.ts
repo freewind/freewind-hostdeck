@@ -3,6 +3,7 @@ import type {
   FlClashConnectionsResponse,
   FlClashGeoip,
   FlClashGeosite,
+  FlClashLanSubscription,
   FlClashMmdb,
   FlClashMode,
   FlClashProviderFile,
@@ -17,6 +18,7 @@ import type {
   ImportFlClashRuleSetResponse,
   TestFlClashProxyDelayBody,
   TestFlClashProxyDelayResponse,
+  UpdateFlClashLanSubscriptionBody,
   UpsertFlClashRuleSetBody,
 } from "@shared/api-contract"
 import { createDomainClient, unwrapResponse } from "./client"
@@ -214,4 +216,21 @@ export const fetchFlClashAsn = async (options?: {
       undefined,
       options?.signal ? { init: { signal: options.signal } } : undefined
     )
+  )
+
+export const fetchFlClashLanSubscription = async (options?: {
+  signal?: AbortSignal
+}): Promise<FlClashLanSubscription> =>
+  unwrapResponse<FlClashLanSubscription>(
+    await flclashApi.api.flclash["lan-subscription"].$get(
+      undefined,
+      options?.signal ? { init: { signal: options.signal } } : undefined
+    )
+  )
+
+export const updateFlClashLanSubscription = async (
+  body: UpdateFlClashLanSubscriptionBody
+): Promise<FlClashLanSubscription> =>
+  unwrapResponse<FlClashLanSubscription>(
+    await flclashApi.api.flclash["lan-subscription"].$post({ json: body })
   )
