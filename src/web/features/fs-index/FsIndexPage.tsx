@@ -142,6 +142,7 @@ const DEFAULT_SETTINGS_FALLBACK: FsIndexSettings = {
   inlineMutationLimit: 2000,
   mutationWalkBudget: 50000,
   keepSnapshots: 12,
+  defaultSearchLimit: 50,
 }
 
 const splitLines = (text: string): string[] =>
@@ -193,6 +194,7 @@ export const FsIndexPage = () => {
     inlineMutationLimit: string
     mutationWalkBudget: string
     keepSnapshots: string
+    defaultSearchLimit: string
   } | null>(null)
 
   const detailsQuery = useFsIndexDetailsQuery()
@@ -229,6 +231,7 @@ export const FsIndexPage = () => {
     inlineMutationLimit: String(baseSettings.inlineMutationLimit),
     mutationWalkBudget: String(baseSettings.mutationWalkBudget),
     keepSnapshots: String(baseSettings.keepSnapshots),
+    defaultSearchLimit: String(baseSettings.defaultSearchLimit),
   }
   const updateSettingsField = (patch: Partial<typeof settingsForm>): void => {
     setSettingsDraft({ ...settingsForm, ...patch })
@@ -342,6 +345,10 @@ export const FsIndexPage = () => {
         100,
         Math.max(1, Number(settingsForm.keepSnapshots) || 12)
       ),
+      defaultSearchLimit: Math.min(
+        10000,
+        Math.max(1, Number(settingsForm.defaultSearchLimit) || 50)
+      ),
     }
     try {
       await updateSettingsMutation.mutateAsync(next)
@@ -362,6 +369,7 @@ export const FsIndexPage = () => {
       ),
       mutationWalkBudget: String(DEFAULT_SETTINGS_FALLBACK.mutationWalkBudget),
       keepSnapshots: String(DEFAULT_SETTINGS_FALLBACK.keepSnapshots),
+      defaultSearchLimit: String(DEFAULT_SETTINGS_FALLBACK.defaultSearchLimit),
     })
   }
 
@@ -1365,6 +1373,23 @@ export const FsIndexPage = () => {
                         value={settingsForm.keepSnapshots}
                         onChange={(e) =>
                           updateSettingsField({ keepSnapshots: e.target.value })
+                        }
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="fs-index-default-search-limit">
+                        HTTP 搜索默认条数（limit）
+                      </Label>
+                      <Input
+                        id="fs-index-default-search-limit"
+                        type="number"
+                        min={1}
+                        max={10000}
+                        value={settingsForm.defaultSearchLimit}
+                        onChange={(e) =>
+                          updateSettingsField({
+                            defaultSearchLimit: e.target.value,
+                          })
                         }
                       />
                     </div>

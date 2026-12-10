@@ -47,6 +47,11 @@ import type {
   FsIndexRebuildScopeSchema,
   FsIndexRefreshBodySchema,
   FsIndexRefreshResultSchema,
+  FsIndexSearchBodySchema,
+  FsIndexSearchItemSchema,
+  FsIndexSearchResultSchema,
+  FsIndexSearchSortBySchema,
+  FsIndexSearchSortOrderSchema,
   FsIndexSettingsSchema,
   FsIndexSnapshotSummarySchema,
   FsIndexStatusSchema,
@@ -249,6 +254,13 @@ export type FsIndexBrowseResponse = z.infer<typeof FsIndexBrowseResponseSchema>
 export type FsIndexSettings = z.infer<typeof FsIndexSettingsSchema>
 export type FsIndexRefreshBody = z.input<typeof FsIndexRefreshBodySchema>
 export type FsIndexRefreshResult = z.infer<typeof FsIndexRefreshResultSchema>
+export type FsIndexSearchSortBy = z.infer<typeof FsIndexSearchSortBySchema>
+export type FsIndexSearchSortOrder = z.infer<
+  typeof FsIndexSearchSortOrderSchema
+>
+export type FsIndexSearchBody = z.input<typeof FsIndexSearchBodySchema>
+export type FsIndexSearchItem = z.infer<typeof FsIndexSearchItemSchema>
+export type FsIndexSearchResult = z.infer<typeof FsIndexSearchResultSchema>
 export type FsIndexDeleteTarget = z.infer<typeof FsIndexDeleteTargetSchema>
 export type FsIndexDeleteBody = z.input<typeof FsIndexDeleteBodySchema>
 export type FsIndexDeleteResult = z.infer<typeof FsIndexDeleteResultSchema>

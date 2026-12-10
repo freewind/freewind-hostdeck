@@ -86,6 +86,14 @@ export const createFsIndexApp = (
         return respondPublicError(c, error)
       }
     })
+    .openapi(fsIndexRoutes.search, (c) => {
+      const body = c.req.valid("json")
+      try {
+        return c.json(store.httpSearch(body), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
     .openapi(fsIndexRoutes.merge, (c) => {
       try {
         return c.json(store.mergeIntoBase(), 200)

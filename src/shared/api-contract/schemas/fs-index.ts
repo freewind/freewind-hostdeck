@@ -156,6 +156,7 @@ export const FsIndexSettingsSchema = z.object({
   inlineMutationLimit: z.number().int().min(100).max(50000),
   mutationWalkBudget: z.number().int().min(1000).max(500000),
   keepSnapshots: z.number().int().min(1).max(100),
+  defaultSearchLimit: z.number().int().min(1).max(10000).default(50),
 })
 
 export const FsIndexRefreshBodySchema = z.object({
@@ -204,4 +205,48 @@ export const FsIndexIncrementalCheckResponseSchema = z.object({
   canIncremental: z.boolean(),
   reason: z.string().nullable(),
   changedDirCount: z.number(),
+})
+
+export const FsIndexSearchSortBySchema = z.enum([
+  "score",
+  "name",
+  "size",
+  "mtime",
+  "path",
+  "pathLength",
+])
+
+export const FsIndexSearchSortOrderSchema = z.enum(["asc", "desc"])
+
+export const FsIndexSearchBodySchema = z.object({
+  roots: z.array(z.string()).optional(),
+  keyword: z.string().optional(),
+  caseSensitive: z.boolean().optional(),
+  kind: z.enum(["all", "file", "dir"]).optional(),
+  pathGlob: z.string().optional(),
+  exclude: z.array(z.string()).optional(),
+  maxDepth: z.number().int().min(1).max(128).optional(),
+  sortBy: FsIndexSearchSortBySchema.optional(),
+  sortOrder: FsIndexSearchSortOrderSchema.optional(),
+  limit: z.number().int().min(1).max(10000).optional(),
+})
+
+export const FsIndexSearchItemSchema = z.object({
+  path: z.string(),
+  name: z.string(),
+  kind: z.enum(["dir", "file"]),
+  size: z.number(),
+  mtime: z.number(),
+  folded: z.boolean(),
+  score: z.number(),
+})
+
+export const FsIndexSearchResultSchema = z.object({
+  roots: z.array(z.string()),
+  keyword: z.string().nullable(),
+  items: z.array(FsIndexSearchItemSchema),
+  totalMatches: z.number(),
+  limit: z.number(),
+  truncated: z.boolean(),
+  indexedAt: z.number().nullable(),
 })

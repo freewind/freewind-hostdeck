@@ -10,6 +10,8 @@ import type {
   FsIndexRebuildResult,
   FsIndexRefreshBody,
   FsIndexRefreshResult,
+  FsIndexSearchBody,
+  FsIndexSearchResult,
   FsIndexSettings,
   FsIndexStatus,
 } from "@shared/api-contract"
@@ -99,3 +101,10 @@ export const checkFsIndexIncremental =
     unwrapResponse<FsIndexIncrementalCheckResponse>(
       await fsIndexApi.api["fs-index"]["incremental-check"].$get()
     )
+
+export const searchFsIndex = async (
+  body: FsIndexSearchBody
+): Promise<FsIndexSearchResult> =>
+  unwrapResponse<FsIndexSearchResult>(
+    await fsIndexApi.api["fs-index"].search.$post({ json: body })
+  )

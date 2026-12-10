@@ -27,6 +27,9 @@ import type {
   FsIndexMergeResult,
   FsIndexPatchSummary,
   FsIndexRefreshResult,
+  FsIndexSearchBody,
+  FsIndexSearchItem,
+  FsIndexSearchResult,
   FsIndexSettings,
   FsIndexStatus,
   GrowthEntry,
@@ -45,6 +48,12 @@ import {
   type FsEventsCursor,
   queryFsEventsSince,
 } from "./fsevents"
+import {
+  compileGitignoreRules,
+  compilePathGlob,
+  globStaticPrefix,
+  hasGlobMeta,
+} from "./glob-filter"
 import {
   compileNameQuery,
   type IndexSearchMode,
@@ -944,6 +953,273 @@ export class FsIndexStore {
    * 合成搜索：目录补丁（新）→ 全盘快照（基准）→ 增量层，按路径去重取最高分。
    * 没有任何索引时返回 null，由调用方回退到实时扫描。
    */
+  httpSearch(options: FsIndexSearchBody): FsIndexSearchResult {
+    const manifest = this.manifest()
+    if (!this.hasAnyIndex(manifest)) {
+      throw new PublicOperationError(
+        400,
+        "尚未建立文件索引，请先在「文件索引」页执行全盘重建"
+      )
+    }
+    const settings = readFsIndexSettings(this.dir)
+    const limit = options.limit ?? settings.defaultSearchLimit
+    const mutations = this.mutations(manifest.currentSnapshotId)
+    const kind = options.kind ?? "all"
+    const maxDepth = options.maxDepth ?? 64
+    const keyword = options.keyword?.trim() || null
+    const compiledName = keyword
+      ? compileNameQuery(keyword, "fuzzy", options.caseSensitive ?? false)
+      : null
+    const rawPathGlob = options.pathGlob?.trim() || null
+    const pathGlobMatcher = rawPathGlob ? compilePathGlob(rawPathGlob) : null
+    const pathGlobIsAbs = rawPathGlob ? rawPathGlob.startsWith("/") : false
+    const ignoreMatcher = compileGitignoreRules(options.exclude ?? [])
+
+    const readers = new Map<string, FsIndexReader>()
+    const openReader = (file: string): FsIndexReader | null => {
+      const cached = readers.get(file)
+      if (cached) return cached
+      if (!existsSync(file)) return null
+      const reader = new FsIndexReader(file)
+      readers.set(file, reader)
+      return reader
+    }
+
+    const upsertsByParent = new Map<string, DeltaEntry[]>()
+    for (const entry of Object.values(mutations.upserts)) {
+      const arr = upsertsByParent.get(entry.parent) ?? []
+      arr.push(entry)
+      upsertsByParent.set(entry.parent, arr)
+    }
+
+    const listCompositeChildren = (dir: string) => {
+      const patch = deepestPatchFor(dir, manifest.patches)
+      const file = patch
+        ? this.patchFilePath(patch.fileName)
+        : manifest.currentSnapshotId !== null
+          ? this.snapshotFilePath(manifest.currentSnapshotId)
+          : null
+      const reader = file ? openReader(file) : null
+      const childrenByPath = new Map<
+        string,
+        {
+          path: string
+          name: string
+          kind: "dir" | "file"
+          size: number
+          mtime: number
+          folded: boolean
+        }
+      >()
+      if (reader) {
+        for (const child of reader.listChildrenByPath(dir)) {
+          if (isDeletedIn(child.path, mutations)) continue
+          const extra =
+            child.kind === "dir"
+              ? (mutations.dirSizeDeltas[child.path] ?? 0)
+              : 0
+          childrenByPath.set(child.path, {
+            path: child.path,
+            name: child.name,
+            kind: child.kind,
+            size: Math.max(0, child.size + extra),
+            mtime: child.mtime,
+            folded: child.folded,
+          })
+        }
+      }
+      for (const other of manifest.patches) {
+        if (other === patch || isDeletedIn(other.rootPath, mutations)) continue
+        if (!isUnderPrefix(other.rootPath, dir) || other.rootPath === dir)
+          continue
+        const tail =
+          dir === "/"
+            ? other.rootPath.slice(1)
+            : other.rootPath.slice(dir.length + 1)
+        const firstSeg = tail.split("/")[0]
+        if (!firstSeg) continue
+        const childPath = dir === "/" ? `/${firstSeg}` : `${dir}/${firstSeg}`
+        if (childPath === other.rootPath) {
+          const extra = mutations.dirSizeDeltas[other.rootPath] ?? 0
+          childrenByPath.set(other.rootPath, {
+            path: other.rootPath,
+            name: firstSeg,
+            kind: "dir",
+            size: Math.max(0, other.totalSize + extra),
+            mtime: Math.round(other.builtAt),
+            folded: false,
+          })
+        } else if (!childrenByPath.has(childPath)) {
+          childrenByPath.set(childPath, {
+            path: childPath,
+            name: firstSeg,
+            kind: "dir",
+            size: 0,
+            mtime: 0,
+            folded: false,
+          })
+        }
+      }
+      for (const entry of upsertsByParent.get(dir) ?? []) {
+        const extra =
+          entry.kind === "dir" ? (mutations.dirSizeDeltas[entry.path] ?? 0) : 0
+        childrenByPath.set(entry.path, {
+          path: entry.path,
+          name: entry.name,
+          kind: entry.kind,
+          size: Math.max(0, entry.size + extra),
+          mtime: entry.mtime,
+          folded: entry.folded,
+        })
+      }
+      return [...childrenByPath.values()]
+    }
+
+    try {
+      const rawRoots =
+        options.roots && options.roots.length > 0 ? options.roots : ["/"]
+      const resolvedRootSet = new Set<string>()
+      for (const rawRoot of rawRoots) {
+        const trimmed = rawRoot.trim()
+        if (!trimmed) continue
+        if (!hasGlobMeta(trimmed)) {
+          resolvedRootSet.add(normalizeTreePath(trimmed))
+          continue
+        }
+        const normalizedGlob = trimmed.startsWith("/") ? trimmed : `/${trimmed}`
+        const prefix = globStaticPrefix(normalizedGlob)
+        const matcher = compilePathGlob(normalizedGlob)
+        const hasDoubleStar = normalizedGlob.includes("**")
+        const targetSegs = normalizedGlob.split("/").filter(Boolean).length
+        const prefixSegs =
+          prefix === "/" ? 0 : prefix.split("/").filter(Boolean).length
+        const expandMaxDepth = hasDoubleStar
+          ? 64
+          : Math.max(0, targetSegs - prefixSegs)
+
+        const q: { dir: string; depth: number }[] = [{ dir: prefix, depth: 0 }]
+        let head = 0
+        while (head < q.length) {
+          const cur = q[head++]
+          if (!cur) continue
+          if (isDeletedIn(cur.dir, mutations) && !mutations.upserts[cur.dir]) {
+            continue
+          }
+          if (matcher(cur.dir)) {
+            resolvedRootSet.add(cur.dir)
+            if (!hasDoubleStar) continue
+          }
+          if (cur.depth >= expandMaxDepth) continue
+          for (const child of listCompositeChildren(cur.dir)) {
+            if (child.kind === "dir" && !child.folded) {
+              q.push({ dir: child.path, depth: cur.depth + 1 })
+            }
+          }
+        }
+      }
+
+      const resolvedRoots = [...resolvedRootSet]
+      const candidates: FsIndexSearchItem[] = []
+      const seenPaths = new Set<string>()
+
+      for (const root of resolvedRoots) {
+        if (isDeletedIn(root, mutations) && !mutations.upserts[root]) continue
+        const queue: { dir: string; depth: number }[] = [
+          { dir: root, depth: 0 },
+        ]
+        let head = 0
+        while (head < queue.length) {
+          const cur = queue[head++]
+          if (!cur) continue
+          const { dir, depth } = cur
+          if (depth >= maxDepth) continue
+          for (const child of listCompositeChildren(dir)) {
+            const relPath =
+              root === "/"
+                ? child.path.slice(1)
+                : child.path.slice(root.length + 1)
+            const ignored = ignoreMatcher.isIgnored(
+              child.path,
+              relPath,
+              child.kind === "dir"
+            )
+            if (ignored) {
+              if (
+                child.kind === "dir" &&
+                ignoreMatcher.hasNegation &&
+                !child.folded &&
+                depth + 1 < maxDepth
+              ) {
+                queue.push({ dir: child.path, depth: depth + 1 })
+              }
+              continue
+            }
+            if (child.kind === "dir" && !child.folded && depth + 1 < maxDepth) {
+              queue.push({ dir: child.path, depth: depth + 1 })
+            }
+            if (kind !== "all" && child.kind !== kind) continue
+            if (pathGlobMatcher) {
+              const targetForGlob = pathGlobIsAbs ? child.path : relPath
+              if (!pathGlobMatcher(targetForGlob)) continue
+            }
+            let score = 0
+            if (compiledName) {
+              score = scoreFileNameString(child.name, compiledName)
+              if (score < 0) continue
+            }
+            if (seenPaths.has(child.path)) continue
+            seenPaths.add(child.path)
+            candidates.push({
+              path: child.path,
+              name: child.name,
+              kind: child.kind,
+              size: child.size,
+              mtime: child.mtime,
+              folded: child.folded,
+              score,
+            })
+          }
+        }
+      }
+
+      const sortBy = options.sortBy ?? (keyword ? "score" : "pathLength")
+      const sortOrder =
+        options.sortOrder ??
+        (sortBy === "score" || sortBy === "size" || sortBy === "mtime"
+          ? "desc"
+          : "asc")
+      const dirFactor = sortOrder === "desc" ? -1 : 1
+
+      candidates.sort((a, b) => {
+        let cmp = 0
+        if (sortBy === "score") cmp = a.score - b.score
+        else if (sortBy === "pathLength") cmp = a.path.length - b.path.length
+        else if (sortBy === "name") cmp = a.name.localeCompare(b.name)
+        else if (sortBy === "size") cmp = a.size - b.size
+        else if (sortBy === "mtime") cmp = a.mtime - b.mtime
+        else cmp = a.path.localeCompare(b.path)
+        if (cmp !== 0) return cmp * dirFactor
+        if (a.path.length !== b.path.length) {
+          return a.path.length - b.path.length
+        }
+        return a.path.localeCompare(b.path)
+      })
+
+      const items = candidates.slice(0, limit)
+      return {
+        roots: resolvedRoots,
+        keyword,
+        items,
+        totalMatches: candidates.length,
+        limit,
+        truncated: candidates.length > limit,
+        indexedAt: manifest.updatedAt > 0 ? manifest.updatedAt : null,
+      }
+    } finally {
+      for (const reader of readers.values()) reader.close()
+    }
+  }
+
   async search(
     options: UnifiedSearchOptions
   ): Promise<UnifiedSearchResult | null> {

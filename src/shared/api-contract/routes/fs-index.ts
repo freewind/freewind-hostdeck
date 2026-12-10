@@ -22,6 +22,8 @@ import {
   FsIndexRebuildResultSchema,
   FsIndexRefreshBodySchema,
   FsIndexRefreshResultSchema,
+  FsIndexSearchBodySchema,
+  FsIndexSearchResultSchema,
   FsIndexSettingsSchema,
   FsIndexStatusSchema,
 } from "../schemas/fs-index"
@@ -129,6 +131,18 @@ export const fsIndexRoutes = {
       200: jsonContent(FsIndexDeleteResultSchema, "索引删除完成"),
       ...conflictError,
       ...commonErrorResponses,
+    },
+  }),
+  search: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.fsIndexSearch),
+    tags: ["文件索引"],
+    summary:
+      "按多根目录、glob、gitignore 排除、叶子 fuzzy 匹配与先排序后 limit 搜索索引",
+    request: { body: jsonBody(FsIndexSearchBodySchema) },
+    responses: {
+      200: jsonContent(FsIndexSearchResultSchema, "搜索结果"),
+      400: { description: "索引未就绪或请求参数无效" },
     },
   }),
   merge: createRoute({

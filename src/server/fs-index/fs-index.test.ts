@@ -638,4 +638,92 @@ describe("作为文件管理与磁盘增长的统一底座", () => {
     expect(noIdx.canIncremental).toBe(false)
     expect(noIdx.reason).toBeTruthy()
   })
+
+  it("httpSearch 支持多根目录 glob、gitignore exclude、仅叶子 fuzzy、无词全量、按路径总长度先排序再 limit 与可配置默认 limit", () => {
+    const dataDir = createTempDir("cm-fsidx-http-search-data-")
+    const workDir = createTempDir("cm-fsidx-http-search-work-")
+    mkdirSync(path.join(workDir, "svc-a", "src", "deep"), { recursive: true })
+    mkdirSync(path.join(workDir, "svc-b", "src"), { recursive: true })
+    mkdirSync(path.join(workDir, "svc-a", "src", "ignored_dir"), {
+      recursive: true,
+    })
+    mkdirSync(path.join(workDir, "other"), { recursive: true })
+
+    writeFileSync(path.join(workDir, "svc-a", "src", "a.ts"), "1")
+    writeFileSync(
+      path.join(workDir, "svc-a", "src", "deep", "UserController.ts"),
+      "12"
+    )
+    writeFileSync(path.join(workDir, "svc-a", "src", "debug.log"), "log")
+    writeFileSync(path.join(workDir, "svc-a", "src", "keep.log"), "keep")
+    writeFileSync(
+      path.join(workDir, "svc-a", "src", "ignored_dir", "hidden.ts"),
+      "skip"
+    )
+    writeFileSync(path.join(workDir, "svc-b", "src", "b.ts"), "123")
+    writeFileSync(path.join(workDir, "other", "skip.ts"), "other")
+
+    const store = new FsIndexStore(dataDir)
+    const cfg = defaultScanConfig({ root: workDir })
+    const snap = scanWithNodeWalk(cfg, workDir, () => {})
+    store.saveFullSnapshot(snap, {
+      snapshotId: 1,
+      startedAt: 100,
+      finishedAt: 101,
+    })
+
+    // 1. 多根目录 + glob + gitignore exclude（含取反）+ 无 keyword 返回全部，默认按 pathLength 升序
+    const resAll = store.httpSearch({
+      roots: [`${workDir}/svc-*/src`],
+      kind: "file",
+      exclude: ["ignored_dir/", "*.log", "!keep.log"],
+      sortBy: "pathLength",
+      sortOrder: "asc",
+    })
+    expect(resAll.roots.sort()).toEqual([
+      path.join(workDir, "svc-a", "src"),
+      path.join(workDir, "svc-b", "src"),
+    ])
+    expect(resAll.items.map((i) => i.name)).toEqual([
+      "a.ts",
+      "b.ts",
+      "keep.log",
+      "UserController.ts",
+    ])
+    expect(resAll.limit).toBe(50)
+
+    // 2. keyword 仅对叶子名 fuzzy 匹配（"svca" 仅在父路径里，不应命中）
+    const parentOnly = store.httpSearch({
+      roots: [workDir],
+      kind: "file",
+      keyword: "svca",
+    })
+    expect(parentOnly.items).toHaveLength(0)
+
+    const leafFuzzy = store.httpSearch({
+      roots: [workDir],
+      keyword: "usrctl",
+    })
+    expect(leafFuzzy.items.map((i) => i.name)).toEqual(["UserController.ts"])
+
+    // 3. 先排序再 limit + 可配置 defaultSearchLimit
+    store.updateSettings({
+      ...store.getSettings(),
+      defaultSearchLimit: 2,
+    })
+    const limited = store.httpSearch({
+      roots: [`${workDir}/svc-*/src`],
+      kind: "file",
+      exclude: ["ignored_dir/", "*.log"],
+      sortBy: "pathLength",
+      sortOrder: "desc",
+    })
+    expect(limited.limit).toBe(2)
+    expect(limited.totalMatches).toBe(3)
+    expect(limited.truncated).toBe(true)
+    expect(limited.items.map((i) => i.name)).toEqual([
+      "UserController.ts",
+      "a.ts",
+    ])
+  })
 })

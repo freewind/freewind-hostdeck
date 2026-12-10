@@ -20,6 +20,7 @@ export const defaultFsIndexSettings = (): FsIndexSettings => {
     inlineMutationLimit: 2000,
     mutationWalkBudget: 50000,
     keepSnapshots: 12,
+    defaultSearchLimit: 50,
   }
 }
 
@@ -37,6 +38,7 @@ export const normalizeFsIndexSettings = (
   inlineMutationLimit: input.inlineMutationLimit,
   mutationWalkBudget: input.mutationWalkBudget,
   keepSnapshots: input.keepSnapshots,
+  defaultSearchLimit: input.defaultSearchLimit,
 })
 
 export const readFsIndexSettings = (
