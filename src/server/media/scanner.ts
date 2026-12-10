@@ -1,23 +1,15 @@
 import { execFile } from "node:child_process"
 import { createHash } from "node:crypto"
-import { existsSync, lstatSync, readdirSync, realpathSync } from "node:fs"
 import path from "node:path"
 import { promisify } from "node:util"
 import { PublicOperationError } from "@server/common/public-error"
-import { readFsIndexSettings } from "@server/fs-index/config"
-import {
-  defaultScanConfig,
-  type ScanResult,
-  scanFileSystem,
-  scanWithNodeWalk,
-} from "@server/fs-index/scanner"
 import { type FsIndexStore, getFsIndexStore } from "@server/fs-index/store"
 import type {
   MediaDiscoverDir,
   MediaDiscoverResponse,
   MediaItem,
 } from "@shared/api-contract"
-import { isMediaExtension, type MediaKind } from "@shared/media"
+import { MEDIA_EXTENSIONS, type MediaKind } from "@shared/media"
 import type { MediaStore } from "./store"
 
 const execFileAsync = promisify(execFile)
@@ -78,33 +70,10 @@ const probeVideoOrAudio = async (
   }
 }
 
-const rebuildFolderInIndex = async (
-  indexStore: FsIndexStore,
-  folderRoot: string
-): Promise<void> => {
-  const settings = readFsIndexSettings(indexStore.dir)
-  const config = defaultScanConfig({ root: folderRoot })
-  config.prunePaths = new Set(settings.prunePaths)
-  config.foldedNames = new Set(settings.foldedNames)
-  config.statWorkers = settings.statWorkers
-  config.useNodeWalkFallback = true
-  const startedAt = Date.now() / 1000
-  let result: ScanResult
-  try {
-    result = await scanFileSystem(config, () => {})
-  } catch {
-    result = scanWithNodeWalk(config, folderRoot, () => {})
-  }
-  indexStore.saveSubtreePatch(result, {
-    startedAt,
-    builtAt: Date.now() / 1000,
-  })
-}
-
 export const scanKindLibrary = async (
   store: MediaStore,
   kind: MediaKind,
-  options?: { indexStore?: FsIndexStore; refreshIndex?: boolean }
+  options?: { indexStore?: FsIndexStore }
 ): Promise<{
   items: MediaItem[]
   folderCount: number
@@ -112,7 +81,12 @@ export const scanKindLibrary = async (
 }> => {
   const folders = store.listFolders(kind)
   const indexStore = options?.indexStore ?? getFsIndexStore()
-  const shouldRefresh = options?.refreshIndex !== false
+  if (!indexStore.getStatus().ready) {
+    throw new PublicOperationError(
+      400,
+      "尚未建立文件索引，请先在「文件索引」页执行全盘重建"
+    )
+  }
   const existingMap = new Map(
     store.listItems(kind).items.map((item) => [item.id, item])
   )
@@ -128,12 +102,7 @@ export const scanKindLibrary = async (
     mtimeSec: number
   ): void => {
     if (discovered.length >= MAX_MEDIA_ITEMS) return
-    let realPath = filePath
-    try {
-      realPath = realpathSync(filePath)
-    } catch {
-      realPath = filePath
-    }
+    const realPath = filePath
     const id = mediaItemIdFor(kind, realPath)
     if (seenIds.has(id)) return
     seenIds.add(id)
@@ -165,79 +134,17 @@ export const scanKindLibrary = async (
     }
   }
 
-  const walkFallback = (
-    folderId: string,
-    dirPath: string,
-    depth: number
-  ): void => {
-    if (depth > MAX_SCAN_DEPTH || discovered.length >= MAX_MEDIA_ITEMS) return
-    let entries: string[]
-    try {
-      entries = readdirSync(dirPath)
-    } catch {
-      return
-    }
-    for (const entryName of entries) {
-      if (discovered.length >= MAX_MEDIA_ITEMS) break
-      if (entryName.startsWith(".") || SKIP_DIR_NAMES.has(entryName)) continue
-      const fullPath = path.join(dirPath, entryName)
-      let stat: ReturnType<typeof lstatSync>
-      try {
-        stat = lstatSync(fullPath)
-      } catch {
-        continue
-      }
-      if (stat.isSymbolicLink()) continue
-      if (stat.isDirectory()) {
-        walkFallback(folderId, fullPath, depth + 1)
-        continue
-      }
-      if (!stat.isFile() || !isMediaExtension(kind, entryName)) continue
-      pushCandidate(
-        folderId,
-        fullPath,
-        entryName,
-        stat.size,
-        Math.floor(stat.mtimeMs / 1000)
-      )
-    }
-  }
-
   for (const folder of folders) {
     if (discovered.length >= MAX_MEDIA_ITEMS) break
-    let folderRoot = folder.path
-    try {
-      folderRoot = realpathSync(folder.path)
-    } catch {
-      folderRoot = folder.path
-    }
-    if (!existsSync(folderRoot)) continue
-
-    if (shouldRefresh) {
-      if (indexStore.getStatus().ready) {
-        indexStore.applyFileMutations([folderRoot])
-        if (indexStore.getStatus().staleDirs.includes(folderRoot)) {
-          await rebuildFolderInIndex(indexStore, folderRoot)
-        }
-      } else {
-        await rebuildFolderInIndex(indexStore, folderRoot)
-      }
-    }
-
-    const indexedFiles = indexStore.collectFilesUnder(folderRoot, {
+    const indexedFiles = indexStore.collectFilesUnder(folder.path, {
       maxDepth: MAX_SCAN_DEPTH,
       limit: MAX_MEDIA_ITEMS - discovered.length,
       skipHidden: true,
       skipDirNames: SKIP_DIR_NAMES,
-      filter: (name) => isMediaExtension(kind, name),
+      extensions: MEDIA_EXTENSIONS[kind],
     })
-
-    if (indexedFiles !== null) {
-      for (const file of indexedFiles) {
-        pushCandidate(folder.id, file.path, file.name, file.size, file.mtime)
-      }
-    } else {
-      walkFallback(folder.id, folderRoot, 0)
+    for (const file of indexedFiles ?? []) {
+      pushCandidate(folder.id, file.path, file.name, file.size, file.mtime)
     }
   }
 
@@ -309,7 +216,7 @@ export const discoverMediaDirectoriesAsync = async (
     limit: DISCOVER_MAX_FILES,
     skipHidden: true,
     skipDirNames: SKIP_DIR_NAMES,
-    filter: (name) => isMediaExtension(kind, name),
+    extensions: MEDIA_EXTENSIONS[kind],
     signal: options?.signal,
     onProgress: (p) => {
       lastTotalNodes = p.totalNodes
@@ -337,13 +244,7 @@ export const discoverMediaDirectoriesAsync = async (
   })
 
   const existingFolderPaths = new Set(
-    store.listFolders(kind).map((folder) => {
-      try {
-        return realpathSync(folder.path)
-      } catch {
-        return folder.path
-      }
-    })
+    store.listFolders(kind).map((folder) => folder.path)
   )
 
   const dirMap = new Map<string, MediaDiscoverDir>()
@@ -417,18 +318,12 @@ export const discoverMediaDirectories = (
     limit: DISCOVER_MAX_FILES,
     skipHidden: true,
     skipDirNames: SKIP_DIR_NAMES,
-    filter: (name) => isMediaExtension(kind, name),
+    extensions: MEDIA_EXTENSIONS[kind],
   })
   const list = files ?? []
 
   const existingFolderPaths = new Set(
-    store.listFolders(kind).map((folder) => {
-      try {
-        return realpathSync(folder.path)
-      } catch {
-        return folder.path
-      }
-    })
+    store.listFolders(kind).map((folder) => folder.path)
   )
 
   const dirMap = new Map<string, MediaDiscoverDir>()

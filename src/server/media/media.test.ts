@@ -1,10 +1,17 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
 import http from "node:http"
 import type { AddressInfo } from "node:net"
 import os from "node:os"
 import path from "node:path"
 import { getRequestListener } from "@hono/node-server"
 import { createApp } from "@server/app"
+import { defaultScanConfig, scanWithNodeWalk } from "@server/fs-index/scanner"
 import { FsIndexStore } from "@server/fs-index/store"
 import { afterEach, describe, expect, it } from "vitest"
 import { MediaStore } from "./store"
@@ -48,8 +55,10 @@ describe("media library endpoints", () => {
   it("支持配置目录、扫描、HTTP Range 流式读取、上传与删除", async () => {
     process.env.HOSTDECK_PASSWORD = "media-test-password"
     const dbDir = createTempDir("cm-media-db-")
-    const mediaDir = createTempDir("cm-media-files-")
+    const mediaDir = realpathSync(createTempDir("cm-media-files-"))
+    mkdirSync(path.join(mediaDir, "sub"), { recursive: true })
     writeFileSync(path.join(mediaDir, "song.mp3"), "0123456789abcdef")
+    writeFileSync(path.join(mediaDir, "sub", "nested.flac"), "nested-audio")
     writeFileSync(
       path.join(mediaDir, "icon.svg"),
       '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
@@ -77,6 +86,18 @@ describe("media library endpoints", () => {
     expect(addMusicFolder.status).toBe(201)
     const folder = (await addMusicFolder.json()) as { id: string }
 
+    // 索引未建立时应拒绝直接扫盘并提示先重建索引
+    const unreadyScanRes = await fetch(`${base}/api/media/music/scan`, {
+      method: "POST",
+      headers,
+    })
+    expect(unreadyScanRes.status).toBe(400)
+
+    // 建立 fs-index 快照后，扫描直接从索引递归读取（含子目录）
+    const cfg = defaultScanConfig({ root: mediaDir })
+    const snap = scanWithNodeWalk(cfg, mediaDir, () => {})
+    fsIndex.saveSubtreePatch(snap, { startedAt: 100, builtAt: 101 })
+
     const scanRes = await fetch(`${base}/api/media/music/scan`, {
       method: "POST",
       headers,
@@ -86,8 +107,10 @@ describe("media library endpoints", () => {
     const scanBody = (await scanRes.json()) as {
       items: { id: string; name: string }[]
     }
-    expect(scanBody.items.map((i) => i.name)).toEqual(["song.mp3"])
-    expect(fsIndex.getStatus().ready).toBe(true)
+    expect(scanBody.items.map((i) => i.name).sort()).toEqual([
+      "nested.flac",
+      "song.mp3",
+    ])
 
     // 1.5 验证「扫描全部」直接从 fs-index 返回目录树，且不修改已添加目录
     const discoverRes = await fetch(`${base}/api/media/music/discover`, {
@@ -104,7 +127,7 @@ describe("media library endpoints", () => {
     ).toBe(true)
 
     // 2. 验证 Range 分段流式响应（206 Partial Content）
-    const songId = scanBody.items[0]?.id ?? ""
+    const songId = scanBody.items.find((i) => i.name === "song.mp3")?.id ?? ""
     const rangeRes = await fetch(`${base}/api/media/music/stream/${songId}`, {
       headers: {
         Authorization: "Bearer media-test-password",
