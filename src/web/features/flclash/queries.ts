@@ -24,6 +24,7 @@ import {
   selectFlClashProxy,
   setFlClashMode,
   testFlClashProxyDelay,
+  unpinFlClashProxy,
   upsertFlClashRuleSet,
 } from "@shared/client-api"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -160,6 +161,17 @@ export const useSelectFlClashProxy = () => {
   return useMutation({
     mutationFn: (input: { group: string; member: string }) =>
       selectFlClashProxy(input.group, input.member),
+    retry: false,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: flclashKeys.proxies() })
+    },
+  })
+}
+
+export const useUnpinFlClashProxy = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (group: string) => unpinFlClashProxy(group),
     retry: false,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: flclashKeys.proxies() })

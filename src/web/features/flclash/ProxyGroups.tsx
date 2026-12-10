@@ -19,10 +19,14 @@ import {
   TableRow,
 } from "@web/components/ui/table"
 import { useTableSort } from "@web/hooks/use-table-sort"
-import { Gauge } from "lucide-react"
+import { Gauge, Pin, PinOff } from "lucide-react"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
-import { useSelectFlClashProxy, useTestFlClashProxyDelay } from "./queries"
+import {
+  useSelectFlClashProxy,
+  useTestFlClashProxyDelay,
+  useUnpinFlClashProxy,
+} from "./queries"
 
 type ProxyGroupsProps = {
   proxies: FlClashProxiesResponse | undefined
@@ -43,8 +47,21 @@ const GROUP_SORT_COLUMNS: Record<
   members: (group) => group.members.length,
 }
 
-const isSelectableGroup = (type: string): boolean =>
-  type.toLowerCase() === "selector" || type.toLowerCase() === "select"
+const isSelectableGroup = (type: string): boolean => {
+  const lower = type.toLowerCase()
+  return lower === "selector" || lower === "select"
+}
+
+const isPinnableAutoGroup = (type: string): boolean => {
+  const lower = type.toLowerCase()
+  return (
+    lower === "urltest" ||
+    lower === "url-test" ||
+    lower === "fallback" ||
+    lower === "loadbalance" ||
+    lower === "load-balance"
+  )
+}
 
 const latestDelayOf = (proxy: FlClashProxy | undefined): number | null => {
   if (!proxy || proxy.delays.length === 0) return null
@@ -66,7 +83,9 @@ export const ProxyGroups = ({
   const [openNames, setOpenNames] = useState<readonly string[]>([])
   const [testingName, setTestingName] = useState<string | null>(null)
   const selectProxy = useSelectFlClashProxy()
+  const unpinProxy = useUnpinFlClashProxy()
   const testDelay = useTestFlClashProxyDelay()
+  const proxyBusy = selectProxy.isPending || unpinProxy.isPending
 
   const proxyByName = useMemo(
     () => new Map((proxies?.proxies ?? []).map((item) => [item.name, item])),
@@ -82,9 +101,29 @@ export const ProxyGroups = ({
   }
 
   const handleSelect = async (groupName: string, member: string) => {
-    if (!controllerAvailable || selectProxy.isPending) return
+    if (!controllerAvailable || proxyBusy) return
     try {
       const result = await selectProxy.mutateAsync({ group: groupName, member })
+      toast.success(result.message)
+    } catch (error) {
+      toast.error(describeError(error))
+    }
+  }
+
+  const handlePin = async (groupName: string, member: string) => {
+    if (!controllerAvailable || proxyBusy) return
+    try {
+      await selectProxy.mutateAsync({ group: groupName, member })
+      toast.success(`已固定「${groupName}」至「${member}」`)
+    } catch (error) {
+      toast.error(describeError(error))
+    }
+  }
+
+  const handleUnpin = async (groupName: string) => {
+    if (!controllerAvailable || proxyBusy) return
+    try {
+      const result = await unpinProxy.mutateAsync(groupName)
       toast.success(result.message)
     } catch (error) {
       toast.error(describeError(error))
@@ -112,7 +151,9 @@ export const ProxyGroups = ({
           {proxies?.sampledAt
             ? `采集于 ${new Date(proxies.sampledAt).toLocaleTimeString()}`
             : "尚无成功采集"}
-          {" · "}手动选择组（Selector）可直接点选节点，点击测速按需刷新延迟
+          {" · "}
+          手动选择组（Selector）可直接点选；自动组（URLTest /
+          Fallback）可点图钉固定节点或取消固定恢复自动选择
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -151,6 +192,7 @@ export const ProxyGroups = ({
               {groups.map((group) => {
                 const open = openNames.includes(group.name)
                 const selectable = isSelectableGroup(group.type)
+                const pinnableAuto = isPinnableAutoGroup(group.type)
                 const selectedDelay = group.selected
                   ? latestDelayOf(proxyByName.get(group.selected))
                   : null
@@ -167,6 +209,12 @@ export const ProxyGroups = ({
                     <TableCell className="text-left break-all">
                       <span className="flex flex-wrap items-center gap-1">
                         <span>{group.selected ?? "未选择"}</span>
+                        {group.fixed ? (
+                          <Badge variant="default" className="gap-1">
+                            <Pin aria-hidden="true" className="size-3" />
+                            已固定
+                          </Badge>
+                        ) : null}
                         {selectedDelay !== null ? (
                           <Badge variant="secondary" className="tabular-nums">
                             {`${selectedDelay} ms`}
@@ -198,11 +246,24 @@ export const ProxyGroups = ({
                           <Gauge aria-hidden="true" />
                           {testingThisGroup ? "测速中…" : "整组测速"}
                         </Button>
+                        {pinnableAuto && group.fixed ? (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={!controllerAvailable || proxyBusy}
+                            aria-label={`取消固定「${group.name}」`}
+                            onClick={() => void handleUnpin(group.name)}
+                          >
+                            <PinOff aria-hidden="true" />
+                            取消固定
+                          </Button>
+                        ) : null}
                       </div>
                       {open ? (
                         <div className="mt-2 flex flex-wrap gap-1.5">
                           {group.members.map((member) => {
                             const active = group.selected === member
+                            const pinned = group.fixed === member
                             const memberDelay = latestDelayOf(
                               proxyByName.get(member)
                             )
@@ -215,9 +276,7 @@ export const ProxyGroups = ({
                                   size="sm"
                                   variant={active ? "default" : "outline"}
                                   disabled={
-                                    !controllerAvailable ||
-                                    selectProxy.isPending ||
-                                    active
+                                    !controllerAvailable || proxyBusy || active
                                   }
                                   className="h-auto max-w-full whitespace-normal py-1 text-left text-xs font-normal break-all"
                                   onClick={() =>
@@ -231,6 +290,74 @@ export const ProxyGroups = ({
                                     </span>
                                   ) : null}
                                 </Button>
+                              )
+                            }
+                            if (pinnableAuto) {
+                              return (
+                                <div
+                                  key={member}
+                                  className={`inline-flex max-w-full items-stretch overflow-hidden rounded-md border text-xs ${
+                                    pinned
+                                      ? "border-primary bg-primary/5"
+                                      : active
+                                        ? "bg-secondary/60"
+                                        : "bg-background"
+                                  }`}
+                                >
+                                  <button
+                                    type="button"
+                                    disabled={
+                                      !controllerAvailable ||
+                                      testDelay.isPending
+                                    }
+                                    title="点击测试该节点延迟"
+                                    onClick={() =>
+                                      void handleTestDelay(member, false)
+                                    }
+                                    className="flex min-w-0 items-center gap-1 px-2.5 py-1 text-left break-all hover:bg-accent disabled:pointer-events-none disabled:opacity-50"
+                                  >
+                                    <span>
+                                      {member}
+                                      {active ? " · 当前" : ""}
+                                    </span>
+                                    {testingMember ? (
+                                      <span className="opacity-75">…</span>
+                                    ) : memberDelay !== null ? (
+                                      <span className="text-muted-foreground tabular-nums">
+                                        {`${memberDelay}ms`}
+                                      </span>
+                                    ) : null}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={!controllerAvailable || proxyBusy}
+                                    aria-label={
+                                      pinned
+                                        ? `取消固定「${member}」`
+                                        : `固定「${member}」`
+                                    }
+                                    title={
+                                      pinned
+                                        ? "已固定此节点，点击取消固定并恢复自动选择"
+                                        : "固定使用此节点（不受自动测速切换影响）"
+                                    }
+                                    onClick={() =>
+                                      pinned
+                                        ? void handleUnpin(group.name)
+                                        : void handlePin(group.name, member)
+                                    }
+                                    className={`flex shrink-0 items-center border-l px-2 transition-colors disabled:pointer-events-none disabled:opacity-50 ${
+                                      pinned
+                                        ? "bg-primary text-primary-foreground hover:bg-primary/90"
+                                        : "text-muted-foreground hover:bg-accent hover:text-foreground"
+                                    }`}
+                                  >
+                                    <Pin
+                                      aria-hidden="true"
+                                      className="size-3.5"
+                                    />
+                                  </button>
+                                </div>
                               )
                             }
                             return (

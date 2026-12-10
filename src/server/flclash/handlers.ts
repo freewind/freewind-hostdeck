@@ -24,6 +24,7 @@ import {
   selectFlClashProxy,
   setFlClashMode,
   testFlClashProxyDelay,
+  unpinFlClashProxy,
   upsertFlClashRuleSet,
 } from "./service"
 
@@ -93,6 +94,14 @@ export const createFlClashApp = () =>
           { message: await selectFlClashProxy(body.group, body.member) },
           200
         )
+      } catch (error) {
+        return respondMutationError(c, error)
+      }
+    })
+    .openapi(flclashRoutes.unpinFlClashProxy, async (c) => {
+      const body = c.req.valid("json")
+      try {
+        return c.json({ message: await unpinFlClashProxy(body.group) }, 200)
       } catch (error) {
         return respondMutationError(c, error)
       }

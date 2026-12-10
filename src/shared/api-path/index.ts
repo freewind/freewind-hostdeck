@@ -20,8 +20,10 @@ export const ApiPath = {
   /** 热切换运行模式（rule / global / direct）。 */
   flclashMode: `${API_BASE}/flclash/mode`,
   flclashProxies: `${API_BASE}/flclash/proxies`,
-  /** 热切换手动选择组节点。 */
+  /** 热切换手动选择组节点或固定自动组节点。 */
   flclashProxySelect: `${API_BASE}/flclash/proxies/select`,
+  /** 取消自动组（url-test / fallback 等）的固定节点，恢复自动选择。 */
+  flclashProxyUnpin: `${API_BASE}/flclash/proxies/unpin`,
   /** 按需测速（单节点或整组）。 */
   flclashProxyDelay: `${API_BASE}/flclash/proxies/delay`,
   flclashConnections: `${API_BASE}/flclash/connections`,

@@ -95,6 +95,7 @@ import type {
   SetFlClashModeBodySchema,
   TestFlClashProxyDelayBodySchema,
   TestFlClashProxyDelayResponseSchema,
+  UnpinFlClashProxyBodySchema,
   UpsertFlClashRuleSetBodySchema,
 } from "./schemas/flclash"
 
@@ -113,6 +114,7 @@ export type SetFlClashModeBody = z.infer<typeof SetFlClashModeBodySchema>
 export type SelectFlClashProxyBody = z.infer<
   typeof SelectFlClashProxyBodySchema
 >
+export type UnpinFlClashProxyBody = z.infer<typeof UnpinFlClashProxyBodySchema>
 export type TestFlClashProxyDelayBody = z.input<
   typeof TestFlClashProxyDelayBodySchema
 >

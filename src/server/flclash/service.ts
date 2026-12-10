@@ -30,6 +30,7 @@ import {
 } from "@shared/flclash-rules"
 import {
   ControllerError,
+  clearControllerProxySelection,
   deleteAllControllerConnections,
   deleteControllerConnection,
   MAX_CONNECTIONS,
@@ -248,6 +249,10 @@ const mapProxy = (name: string, value: unknown): FlClashProxy | null => {
     type: value.type,
     alive: typeof value.alive === "boolean" ? value.alive : null,
     selected: typeof value.now === "string" ? value.now : null,
+    fixed:
+      typeof value.fixed === "string" && value.fixed !== ""
+        ? value.fixed
+        : null,
     members: Array.isArray(value.all)
       ? value.all
           .filter((member): member is string => typeof member === "string")
@@ -291,6 +296,15 @@ export const selectFlClashProxy = async (
   try {
     await selectControllerProxy(group, member)
     return `已将「${group}」切换至「${member}」`
+  } catch (error) {
+    return mapControllerMutationError(error)
+  }
+}
+
+export const unpinFlClashProxy = async (group: string): Promise<string> => {
+  try {
+    await clearControllerProxySelection(group)
+    return `已取消「${group}」的固定节点，恢复自动选择`
   } catch (error) {
     return mapControllerMutationError(error)
   }

@@ -79,6 +79,23 @@ export const selectControllerProxy = async (
   }
 }
 
+export const clearControllerProxySelection = async (
+  group: string
+): Promise<void> => {
+  const target = await resolveControllerTarget()
+  try {
+    await requestController(target, `/proxies/${encodeURIComponent(group)}`, {
+      method: "DELETE",
+      allowEmpty: true,
+    })
+  } catch (error) {
+    if (error instanceof ControllerError && error.kind === "unavailable") {
+      resetControllerTarget()
+    }
+    throw error
+  }
+}
+
 export const testControllerDelay = async (options: {
   name: string
   isGroup: boolean

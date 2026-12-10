@@ -29,6 +29,7 @@ import {
   SetFlClashModeBodySchema,
   TestFlClashProxyDelayBodySchema,
   TestFlClashProxyDelayResponseSchema,
+  UnpinFlClashProxyBodySchema,
   UpsertFlClashRuleSetBodySchema,
 } from "../schemas/flclash"
 
@@ -66,7 +67,16 @@ export const flclashRoutes = {
     path: toOpenApiPath(ApiPath.flclashProxySelect),
     request: { body: jsonBody(SelectFlClashProxyBodySchema) },
     responses: {
-      200: jsonContent(ActionResponseSchema, "已切换节点"),
+      200: jsonContent(ActionResponseSchema, "已切换或固定节点"),
+      ...fullErrorResponses,
+    },
+  }),
+  unpinFlClashProxy: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.flclashProxyUnpin),
+    request: { body: jsonBody(UnpinFlClashProxyBodySchema) },
+    responses: {
+      200: jsonContent(ActionResponseSchema, "已取消固定节点"),
       ...fullErrorResponses,
     },
   }),

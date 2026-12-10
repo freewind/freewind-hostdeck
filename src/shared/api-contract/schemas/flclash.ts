@@ -52,6 +52,8 @@ export const FlClashProxySchema = z.object({
   type: z.string(),
   alive: z.boolean().nullable(),
   selected: z.string().nullable(),
+  /** 自动组（url-test / fallback 等）被手动固定（Pin）的节点名，未固定时为 null。 */
+  fixed: z.string().nullable(),
   members: z.array(z.string()).max(1000),
   delays: z
     .array(
@@ -76,6 +78,10 @@ export const SetFlClashModeBodySchema = z.object({
 export const SelectFlClashProxyBodySchema = z.object({
   group: z.string().trim().min(1).max(200),
   member: z.string().trim().min(1).max(200),
+})
+
+export const UnpinFlClashProxyBodySchema = z.object({
+  group: z.string().trim().min(1).max(200),
 })
 
 export const TestFlClashProxyDelayBodySchema = z.object({

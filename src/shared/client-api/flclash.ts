@@ -60,6 +60,15 @@ export const selectFlClashProxy = async (
     })
   )
 
+export const unpinFlClashProxy = async (
+  group: string
+): Promise<ActionResponse> =>
+  unwrapResponse<ActionResponse>(
+    await flclashApi.api.flclash.proxies.unpin.$post({
+      json: { group },
+    })
+  )
+
 export const testFlClashProxyDelay = async (
   input: TestFlClashProxyDelayBody
 ): Promise<TestFlClashProxyDelayResponse> =>
