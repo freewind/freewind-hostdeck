@@ -15,7 +15,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@web/components/ui/select"
-import { Textarea } from "@web/components/ui/textarea"
+import {
+  BARE_IDEA_EDITOR_FEATURES,
+  getSharedIdeaEditorPlugins,
+  useEditorKeymapStore,
+} from "@web/hooks/use-editor-keymap"
+import { IdeaEditor } from "@/components/freewind/idea-editor"
 import type { McpFormDraft } from "./form"
 
 type SchemaFormProps = {
@@ -57,6 +62,8 @@ const hintOf = (property: McpJsonSchemaProperty): string | null => {
  * 遇到不认识的形状时退化成 JSON 文本输入，不假装支持全部 schema。
  */
 export const SchemaForm = (props: SchemaFormProps) => {
+  const keymap = useEditorKeymapStore((s) => s.keymap)
+  const setKeymap = useEditorKeymapStore((s) => s.setKeymap)
   const entries = Object.entries(props.schema.properties)
 
   if (entries.length === 0) {
@@ -124,15 +131,23 @@ export const SchemaForm = (props: SchemaFormProps) => {
                 ) : property.type === "array" ||
                   property.type === "object" ||
                   MULTILINE.has(name) ? (
-                  <Textarea
+                  <IdeaEditor
                     id={id}
-                    rows={property.type === "object" ? 4 : 3}
                     value={typeof value === "string" ? value : ""}
+                    defaultLanguage={
+                      property.type === "object" || property.type === "array"
+                        ? "typescript"
+                        : "plaintext"
+                    }
+                    plugins={getSharedIdeaEditorPlugins()}
+                    features={BARE_IDEA_EDITOR_FEATURES}
+                    keymapLayout="none"
+                    keymap={keymap}
+                    onKeymapChange={setKeymap}
+                    height={property.type === "object" ? 140 : 110}
                     placeholder={placeholderOf(property)}
                     disabled={props.disabled}
-                    onChange={(event) =>
-                      props.onChange(name, event.target.value)
-                    }
+                    onValueChange={(next) => props.onChange(name, next)}
                   />
                 ) : (
                   <Input

@@ -26,10 +26,15 @@ import {
 } from "@web/components/ui/combobox"
 import { Input } from "@web/components/ui/input"
 import { Label } from "@web/components/ui/label"
-import { Textarea } from "@web/components/ui/textarea"
+import {
+  BARE_IDEA_EDITOR_FEATURES,
+  getSharedIdeaEditorPlugins,
+  useEditorKeymapStore,
+} from "@web/hooks/use-editor-keymap"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
+import { IdeaEditor } from "@/components/freewind/idea-editor"
 import { usePiModels } from "./queries"
 
 /**
@@ -88,6 +93,8 @@ export const LabTab = ({
   const [modelInput, setModelInput] = useState<string | null>(null)
   const [sessionId, setSession] = useState<string>(() => crypto.randomUUID())
   const [prompt, setPrompt] = useState("请简短回答：1 + 1 等于多少？")
+  const keymap = useEditorKeymapStore((s) => s.keymap)
+  const setKeymap = useEditorKeymapStore((s) => s.setKeymap)
   const [systemPrompt, setSystem] = useState("你是一个简洁的对话助手。")
   const isDesktop = useIsDesktop()
   // 抽屉宽度比分区页窄：容器宽度不够时硬分两列，表单会被压成半宽、右侧留空。
@@ -399,16 +406,30 @@ export const LabTab = ({
       </Collapsible>
       <Label className="grid gap-2">
         系统提示词
-        <Textarea
+        <IdeaEditor
           value={systemPrompt}
-          onChange={(event) => setSystem(event.target.value)}
+          defaultLanguage="markdown"
+          plugins={getSharedIdeaEditorPlugins()}
+          features={BARE_IDEA_EDITOR_FEATURES}
+          keymapLayout="none"
+          keymap={keymap}
+          onKeymapChange={setKeymap}
+          height={140}
+          onValueChange={setSystem}
         />
       </Label>
       <Label className="grid gap-2">
         输入
-        <Textarea
+        <IdeaEditor
           value={prompt}
-          onChange={(event) => setPrompt(event.target.value)}
+          defaultLanguage="markdown"
+          plugins={getSharedIdeaEditorPlugins()}
+          features={BARE_IDEA_EDITOR_FEATURES}
+          keymapLayout="none"
+          keymap={keymap}
+          onKeymapChange={setKeymap}
+          height={140}
+          onValueChange={setPrompt}
         />
       </Label>
     </div>

@@ -18,12 +18,17 @@ import {
 } from "@web/components/ui/dialog"
 import { Label } from "@web/components/ui/label"
 import { Skeleton } from "@web/components/ui/skeleton"
-import { Textarea } from "@web/components/ui/textarea"
 import { usePiModelDirectory } from "@web/features/ai-assistant/queries"
+import {
+  BARE_IDEA_EDITOR_FEATURES,
+  getSharedIdeaEditorPlugins,
+  useEditorKeymapStore,
+} from "@web/hooks/use-editor-keymap"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { RotateCcw } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
+import { IdeaEditor } from "@/components/freewind/idea-editor"
 import { useAiTopicSettings, useSaveAiTopicSettings } from "./queries"
 
 /** 跟随 Pi 默认：不写 thinkingLevel，交给 Pi 自己决定。 */
@@ -72,6 +77,8 @@ type TopicSettingsDialogProps = {
  * 回收或服务重启。这一点与助手设置保持一致，避免进行中的对话被换模型。
  */
 export const TopicSettingsDialog = (props: TopicSettingsDialogProps) => {
+  const keymap = useEditorKeymapStore((s) => s.keymap)
+  const setKeymap = useEditorKeymapStore((s) => s.setKeymap)
   useHistoryOverlay(props.open, () => props.onOpenChange(false))
   const settings = useAiTopicSettings(props.open)
   const models = usePiModelDirectory(props.open)
@@ -261,20 +268,23 @@ export const TopicSettingsDialog = (props: TopicSettingsDialogProps) => {
 
             <Label className="grid gap-1 text-xs">
               系统提示词
-              <Textarea
+              <IdeaEditor
                 aria-label="话题系统提示词"
-                className="min-h-40"
-                maxLength={SYSTEM_PROMPT_MAX}
                 value={form.systemPrompt ?? loaded?.defaults.systemPrompt ?? ""}
-                onChange={(event) =>
-                  // 与默认值一致时回到「未自定义」，避免把默认文本也存一份。
+                defaultLanguage="markdown"
+                plugins={getSharedIdeaEditorPlugins()}
+                features={BARE_IDEA_EDITOR_FEATURES}
+                keymapLayout="none"
+                keymap={keymap}
+                onKeymapChange={setKeymap}
+                height={180}
+                onValueChange={(raw) => {
+                  const value = raw.slice(0, SYSTEM_PROMPT_MAX)
                   update({
                     systemPrompt:
-                      event.target.value === loaded?.defaults.systemPrompt
-                        ? null
-                        : event.target.value,
+                      value === loaded?.defaults.systemPrompt ? null : value,
                   })
-                }
+                }}
               />
             </Label>
             <div className="flex flex-wrap items-center gap-2">

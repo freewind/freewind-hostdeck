@@ -32,9 +32,14 @@ import {
   FieldLabel,
 } from "@web/components/ui/field"
 import { Input } from "@web/components/ui/input"
-import { Textarea } from "@web/components/ui/textarea"
+import {
+  BARE_IDEA_EDITOR_FEATURES,
+  getSharedIdeaEditorPlugins,
+  useEditorKeymapStore,
+} from "@web/hooks/use-editor-keymap"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { useState } from "react"
+import { IdeaEditor } from "@/components/freewind/idea-editor"
 import { matchKindLabel } from "../format"
 
 type FormState = {
@@ -89,6 +94,8 @@ type RuleFormDialogProps = {
  * 因为那些规则（重复匹配、前缀重叠）只有服务端能看到全部规则。
  */
 export const RuleFormDialog = (props: RuleFormDialogProps) => {
+  const keymap = useEditorKeymapStore((s) => s.keymap)
+  const setKeymap = useEditorKeymapStore((s) => s.setKeymap)
   // 对话框只在打开时挂载，因此这里按当前规则起表单即可：
   // 不需要在 effect 里同步 props（重开时是重新挂载，不会残留上一次的输入）。
   const [form, setForm] = useState<FormState>(() =>
@@ -174,13 +181,19 @@ export const RuleFormDialog = (props: RuleFormDialogProps) => {
 
           <Field>
             <FieldLabel htmlFor="caddy-rule-note">备注</FieldLabel>
-            <Textarea
+            <IdeaEditor
               id="caddy-rule-note"
               value={form.note}
-              rows={2}
+              defaultLanguage="markdown"
+              plugins={getSharedIdeaEditorPlugins()}
+              features={BARE_IDEA_EDITOR_FEATURES}
+              keymapLayout="none"
+              keymap={keymap}
+              onKeymapChange={setKeymap}
+              height={100}
               placeholder="可选，例如这条规则给谁用"
               disabled={props.busy}
-              onChange={(event) => patch({ note: event.target.value })}
+              onValueChange={(value) => patch({ note: value })}
             />
           </Field>
 

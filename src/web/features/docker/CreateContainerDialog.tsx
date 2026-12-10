@@ -29,15 +29,20 @@ import {
   FieldLabel,
 } from "@web/components/ui/field"
 import { Input } from "@web/components/ui/input"
-import { Textarea } from "@web/components/ui/textarea"
 import {
   buildCreateBody,
   type CreateFormState,
   emptyCreateForm,
   RESTART_POLICY_LABELS,
 } from "@web/features/docker/create-form"
+import {
+  BARE_IDEA_EDITOR_FEATURES,
+  getSharedIdeaEditorPlugins,
+  useEditorKeymapStore,
+} from "@web/hooks/use-editor-keymap"
 import { Plus, Trash2 } from "lucide-react"
 import { useState } from "react"
+import { IdeaEditor } from "@/components/freewind/idea-editor"
 
 type CreateContainerDialogProps = {
   open: boolean
@@ -54,6 +59,8 @@ type CreateContainerDialogProps = {
 const rowKey = (index: number, kind: string): string => `${kind}-${index}`
 
 export const CreateContainerDialog = (props: CreateContainerDialogProps) => {
+  const keymap = useEditorKeymapStore((s) => s.keymap)
+  const setKeymap = useEditorKeymapStore((s) => s.setKeymap)
   const [form, setForm] = useState<CreateFormState>(() => emptyCreateForm())
   const [errors, setErrors] = useState<Record<string, string>>({})
   // 只做输入建议：镜像引用仍可手输，列表变化时建议跟着变
@@ -379,13 +386,19 @@ export const CreateContainerDialog = (props: CreateContainerDialogProps) => {
             <FieldLabel htmlFor="create-command">
               覆盖启动命令（可选，每行一个参数）
             </FieldLabel>
-            <Textarea
+            <IdeaEditor
               id="create-command"
               value={form.command}
-              rows={4}
+              defaultLanguage="plaintext"
+              plugins={getSharedIdeaEditorPlugins()}
+              features={BARE_IDEA_EDITOR_FEATURES}
+              keymapLayout="none"
+              keymap={keymap}
+              onKeymapChange={setKeymap}
               disabled={props.busy}
+              height={140}
               placeholder={"redis-server\n--appendonly\nyes"}
-              onChange={(event) => patch({ command: event.target.value })}
+              onValueChange={(value) => patch({ command: value })}
             />
             <FieldDescription>
               每行是一个完整参数，不会被空格切开；留空则使用镜像自带的启动命令。

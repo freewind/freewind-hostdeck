@@ -20,12 +20,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@web/components/ui/select"
-import { Textarea } from "@web/components/ui/textarea"
+import {
+  BARE_IDEA_EDITOR_FEATURES,
+  getSharedIdeaEditorPlugins,
+  useEditorKeymapStore,
+} from "@web/hooks/use-editor-keymap"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { cn } from "cn"
 import { Upload } from "lucide-react"
 import { type ChangeEvent, useState } from "react"
 import { toast } from "sonner"
+import { IdeaEditor } from "@/components/freewind/idea-editor"
 import { useImportCertificate } from "./queries"
 
 type ImportCertificateDialogProps = {
@@ -72,6 +77,8 @@ export const ImportCertificateDialog = (
 
   const [fileName, setFileName] = useState<string | null>(null)
   const [contentBase64, setContentBase64] = useState<string | null>(null)
+  const keymap = useEditorKeymapStore((s) => s.keymap)
+  const setKeymap = useEditorKeymapStore((s) => s.setKeymap)
   const [pemText, setPemText] = useState("")
   const [passphrase, setPassphrase] = useState("")
   const [targetKeychain, setTargetKeychain] = useState<TargetKeychain>("login")
@@ -210,18 +217,23 @@ export const ImportCertificateDialog = (
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="cert-pem-text">或直接粘贴 PEM 文本</Label>
-            <Textarea
+            <IdeaEditor
               id="cert-pem-text"
-              rows={4}
               value={pemText}
+              defaultLanguage="plaintext"
+              plugins={getSharedIdeaEditorPlugins()}
+              features={BARE_IDEA_EDITOR_FEATURES}
+              keymapLayout="none"
+              keymap={keymap}
+              onKeymapChange={setKeymap}
               disabled={Boolean(contentBase64)}
-              onChange={(e) => setPemText(e.target.value)}
+              height={140}
+              onValueChange={setPemText}
               placeholder={
                 contentBase64
                   ? "已选择文件；清空文件后可改为粘贴 PEM"
                   : "-----BEGIN CERTIFICATE-----\n..."
               }
-              className="font-mono text-[11px]"
             />
           </div>
 

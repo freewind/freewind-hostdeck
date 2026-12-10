@@ -8,7 +8,12 @@ import {
   DialogTitle,
 } from "@web/components/ui/dialog"
 import { Input } from "@web/components/ui/input"
-import { Textarea } from "@web/components/ui/textarea"
+import {
+  BARE_IDEA_EDITOR_FEATURES,
+  getSharedIdeaEditorPlugins,
+  useEditorKeymapStore,
+} from "@web/hooks/use-editor-keymap"
+import { IdeaEditor } from "@/components/freewind/idea-editor"
 import { Field } from "./fields"
 import type { ProviderDraft } from "./provider-drafts"
 
@@ -31,6 +36,8 @@ export type ProviderDraftDialogProps = {
 
 /** 新增/编辑 Provider 的弹窗：编辑时不改模型列表，模型在卡片上逐条增删。 */
 export const ProviderDraftDialog = (props: ProviderDraftDialogProps) => {
+  const keymap = useEditorKeymapStore((s) => s.keymap)
+  const setKeymap = useEditorKeymapStore((s) => s.setKeymap)
   const { draft, editingId, save } = props
   return (
     <Dialog
@@ -111,11 +118,17 @@ export const ProviderDraftDialog = (props: ProviderDraftDialogProps) => {
             ) : null}
             {editingId === null ? (
               <Field label="模型列表 JSON（支持多个模型）">
-                <Textarea
-                  className="min-h-52 font-mono text-xs"
+                <IdeaEditor
                   value={draft.modelsJson}
-                  onChange={(event) =>
-                    props.onChange({ ...draft, modelsJson: event.target.value })
+                  defaultLanguage="typescript"
+                  plugins={getSharedIdeaEditorPlugins()}
+                  features={BARE_IDEA_EDITOR_FEATURES}
+                  keymapLayout="none"
+                  keymap={keymap}
+                  onKeymapChange={setKeymap}
+                  height={220}
+                  onValueChange={(value) =>
+                    props.onChange({ ...draft, modelsJson: value })
                   }
                 />
               </Field>

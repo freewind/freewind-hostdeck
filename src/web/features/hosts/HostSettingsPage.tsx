@@ -35,6 +35,7 @@ import {
 import { Input } from "@web/components/ui/input"
 import { Label } from "@web/components/ui/label"
 import { Skeleton } from "@web/components/ui/skeleton"
+import { useEditorKeymapStore } from "@web/hooks/use-editor-keymap"
 import {
   ArrowRight,
   Laptop,
@@ -49,6 +50,8 @@ import {
 } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import { toast } from "sonner"
+import { EDITOR_COMMANDS } from "@/components/freewind/idea-editor"
+import { EditorKeymapPanel } from "@/components/freewind/idea-editor-bars"
 import {
   HostFormDialog,
   type HostFormInitialValue,
@@ -64,6 +67,14 @@ import {
   useUpdateRemoteHost,
 } from "./queries"
 
+const ALL_EDITOR_COMMAND_IDS = new Set(EDITOR_COMMANDS.map((cmd) => cmd.id))
+const ALL_EDITOR_CAPABILITIES = new Set([
+  "ast",
+  "comment",
+  "outline",
+  "format",
+] as const)
+
 type HostSettingsPageProps = {
   onSelectHost: (hostId: string) => void
   /** 当前选中主机的每机功能与路径配置卡片（由外部传入以绑定对应主机 QueryClient）。 */
@@ -74,6 +85,8 @@ export const HostSettingsPage = ({
   onSelectHost,
   serverConfigSlot,
 }: HostSettingsPageProps) => {
+  const editorKeymap = useEditorKeymapStore((s) => s.keymap)
+  const setEditorKeymap = useEditorKeymapStore((s) => s.setKeymap)
   const query = useHostsQuery(true)
   const updateLocal = useUpdateLocalHostSettings()
   const discover = useDiscoverLanHosts()
@@ -575,6 +588,24 @@ export const HostSettingsPage = ({
       </Card>
 
       {serverConfigSlot}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>全局编辑器快捷键</CardTitle>
+          <CardDescription>
+            所有文本编辑器实例共用此快捷键配置。
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <EditorKeymapPanel
+            keymapConfig={editorKeymap}
+            activeCommandIds={ALL_EDITOR_COMMAND_IDS}
+            activeCapabilities={ALL_EDITOR_CAPABILITIES}
+            onKeymapChange={setEditorKeymap}
+            onExecuteCommand={() => {}}
+          />
+        </CardContent>
+      </Card>
 
       {formInitial ? (
         <HostFormDialog

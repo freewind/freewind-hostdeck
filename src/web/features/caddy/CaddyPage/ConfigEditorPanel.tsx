@@ -11,10 +11,15 @@ import {
   AlertDialogTitle,
 } from "@web/components/ui/alert-dialog"
 import { Button } from "@web/components/ui/button"
-import { Textarea } from "@web/components/ui/textarea"
+import {
+  BARE_IDEA_EDITOR_FEATURES,
+  getSharedIdeaEditorPlugins,
+  useEditorKeymapStore,
+} from "@web/hooks/use-editor-keymap"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { Check, ShieldCheck } from "lucide-react"
 import { useState } from "react"
+import { IdeaEditor } from "@/components/freewind/idea-editor"
 
 type ConfigEditorPanelProps = {
   configFile: string
@@ -32,6 +37,8 @@ type ConfigEditorPanelProps = {
 
 /** 直接编辑完整 Caddyfile：支持检查语法、放弃改动与保存并应用。 */
 export const ConfigEditorPanel = (props: ConfigEditorPanelProps) => {
+  const keymap = useEditorKeymapStore((s) => s.keymap)
+  const setKeymap = useEditorKeymapStore((s) => s.setKeymap)
   const [confirmOpen, setConfirmOpen] = useState(false)
   useHistoryOverlay(confirmOpen, () => setConfirmOpen(false))
 
@@ -105,13 +112,18 @@ export const ConfigEditorPanel = (props: ConfigEditorPanelProps) => {
         </Alert>
       ) : null}
 
-      <Textarea
+      <IdeaEditor
         aria-label="Caddyfile 配置内容"
         value={props.content}
-        spellCheck={false}
+        defaultLanguage="plaintext"
+        plugins={getSharedIdeaEditorPlugins()}
+        features={BARE_IDEA_EDITOR_FEATURES}
+        keymapLayout="none"
+        keymap={keymap}
+        onKeymapChange={setKeymap}
         disabled={props.busy}
-        className="min-h-[460px] flex-1 resize-y font-mono text-xs leading-relaxed"
-        onChange={(event) => props.onChange(event.target.value)}
+        height={460}
+        onValueChange={props.onChange}
       />
 
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>

@@ -8,7 +8,12 @@ import {
   DialogTitle,
 } from "@web/components/ui/dialog"
 import { Input } from "@web/components/ui/input"
-import { Textarea } from "@web/components/ui/textarea"
+import {
+  BARE_IDEA_EDITOR_FEATURES,
+  getSharedIdeaEditorPlugins,
+  useEditorKeymapStore,
+} from "@web/hooks/use-editor-keymap"
+import { IdeaEditor } from "@/components/freewind/idea-editor"
 import { Field } from "./fields"
 import type { ModelDraft } from "./provider-drafts"
 
@@ -25,6 +30,8 @@ export type ModelDraftDialogProps = {
 
 /** 新增/编辑模型的弹窗：粘贴 JSON 时以 JSON 为准，否则按字段拼。 */
 export const ModelDraftDialog = (props: ModelDraftDialogProps) => {
+  const keymap = useEditorKeymapStore((s) => s.keymap)
+  const setKeymap = useEditorKeymapStore((s) => s.setKeymap)
   const { modelDraft, addModel } = props
   return (
     <Dialog
@@ -47,11 +54,17 @@ export const ModelDraftDialog = (props: ModelDraftDialogProps) => {
         {modelDraft ? (
           <div className="grid gap-3">
             <Field label="模型 JSON（粘贴后以它为准）">
-              <Textarea
-                className="min-h-32 font-mono text-xs"
+              <IdeaEditor
                 value={modelDraft.json}
-                onChange={(event) =>
-                  props.onChange({ ...modelDraft, json: event.target.value })
+                defaultLanguage="typescript"
+                plugins={getSharedIdeaEditorPlugins()}
+                features={BARE_IDEA_EDITOR_FEATURES}
+                keymapLayout="none"
+                keymap={keymap}
+                onKeymapChange={setKeymap}
+                height={150}
+                onValueChange={(value) =>
+                  props.onChange({ ...modelDraft, json: value })
                 }
               />
             </Field>
@@ -140,14 +153,20 @@ export const ModelDraftDialog = (props: ModelDraftDialogProps) => {
               </Field>
             </div>
             <Field label="thinking 档位映射（JSON，可选）">
-              <Textarea
-                className="min-h-20 font-mono text-xs"
+              <IdeaEditor
                 placeholder='{"off": null, "high": "high"}'
                 value={modelDraft.thinkingLevelMapJson}
-                onChange={(event) =>
+                defaultLanguage="typescript"
+                plugins={getSharedIdeaEditorPlugins()}
+                features={BARE_IDEA_EDITOR_FEATURES}
+                keymapLayout="none"
+                keymap={keymap}
+                onKeymapChange={setKeymap}
+                height={110}
+                onValueChange={(value) =>
                   props.onChange({
                     ...modelDraft,
-                    thinkingLevelMapJson: event.target.value,
+                    thinkingLevelMapJson: value,
                   })
                 }
               />

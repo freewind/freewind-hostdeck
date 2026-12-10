@@ -22,11 +22,16 @@ import {
 } from "@web/components/ui/combobox"
 import { Label } from "@web/components/ui/label"
 import { Skeleton } from "@web/components/ui/skeleton"
-import { Textarea } from "@web/components/ui/textarea"
+import {
+  BARE_IDEA_EDITOR_FEATURES,
+  getSharedIdeaEditorPlugins,
+  useEditorKeymapStore,
+} from "@web/hooks/use-editor-keymap"
 import { RefreshCw, RotateCcw } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 import type { z } from "zod"
+import { IdeaEditor } from "@/components/freewind/idea-editor"
 import {
   aiAssistantKeys,
   useAiAssistantSettings,
@@ -87,6 +92,8 @@ const statusOf = (error: unknown): number | null =>
  * 保存只影响之后新建的会话，已在进行中的会话仍用旧配置。
  */
 export const SettingsCard = () => {
+  const keymap = useEditorKeymapStore((s) => s.keymap)
+  const setKeymap = useEditorKeymapStore((s) => s.setKeymap)
   const queryClient = useQueryClient()
   const settings = useAiAssistantSettings(true)
   const models = usePiModelDirectory(true)
@@ -343,14 +350,25 @@ export const SettingsCard = () => {
 
             <Label className="grid gap-1 text-xs">
               系统提示词
-              <Textarea
+              <IdeaEditor
                 aria-label="助手系统提示词"
-                className="min-h-40"
-                maxLength={SYSTEM_PROMPT_MAX}
-                value={form.systemPrompt}
-                onChange={(event) =>
-                  update({ systemPrompt: event.target.value })
-                }
+                value={form.systemPrompt ?? loaded?.defaults.systemPrompt ?? ""}
+                defaultLanguage="markdown"
+                plugins={getSharedIdeaEditorPlugins()}
+                features={BARE_IDEA_EDITOR_FEATURES}
+                keymapLayout="none"
+                keymap={keymap}
+                onKeymapChange={setKeymap}
+                height={180}
+                onValueChange={(raw) => {
+                  const value = raw.slice(0, SYSTEM_PROMPT_MAX)
+                  update({
+                    systemPrompt:
+                      value === loaded?.defaults.systemPrompt
+                        ? undefined
+                        : value,
+                  })
+                }}
               />
             </Label>
             <div className="flex flex-wrap items-center gap-2">

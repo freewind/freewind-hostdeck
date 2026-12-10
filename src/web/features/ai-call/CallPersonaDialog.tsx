@@ -29,12 +29,17 @@ import {
 import { Input } from "@web/components/ui/input"
 import { Label } from "@web/components/ui/label"
 import { Skeleton } from "@web/components/ui/skeleton"
-import { Textarea } from "@web/components/ui/textarea"
 import { usePiModelDirectory } from "@web/features/ai-assistant/queries"
+import {
+  BARE_IDEA_EDITOR_FEATURES,
+  getSharedIdeaEditorPlugins,
+  useEditorKeymapStore,
+} from "@web/hooks/use-editor-keymap"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { Plus, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
+import { IdeaEditor } from "@/components/freewind/idea-editor"
 import {
   useAiCallPersonasQuery,
   useCreateAiCallPersona,
@@ -84,6 +89,8 @@ export const CallPersonaDialog = (props: {
   const create = useCreateAiCallPersona()
   const update = useUpdateAiCallPersona()
   const remove = useDeleteAiCallPersona()
+  const keymap = useEditorKeymapStore((s) => s.keymap)
+  const setKeymap = useEditorKeymapStore((s) => s.setKeymap)
   const [draft, setDraft] = useState<Draft | null>(null)
   const [pendingDelete, setPendingDelete] = useState<AiCallPersona | null>(null)
 
@@ -226,14 +233,20 @@ export const CallPersonaDialog = (props: {
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="persona-prompt">提示词</Label>
-                <Textarea
+                <IdeaEditor
                   id="persona-prompt"
                   value={form.systemPrompt}
-                  onChange={(event) =>
-                    setDraft({ ...form, systemPrompt: event.target.value })
+                  defaultLanguage="markdown"
+                  plugins={getSharedIdeaEditorPlugins()}
+                  features={BARE_IDEA_EDITOR_FEATURES}
+                  keymapLayout="none"
+                  keymap={keymap}
+                  onKeymapChange={setKeymap}
+                  height={160}
+                  onValueChange={(value) =>
+                    setDraft({ ...form, systemPrompt: value })
                   }
                   placeholder="这个角色是谁、用什么语气、擅长聊什么"
-                  className="min-h-28 text-xs"
                 />
               </div>
             </div>

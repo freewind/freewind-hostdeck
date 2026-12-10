@@ -31,10 +31,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@web/components/ui/select"
-import { Textarea } from "@web/components/ui/textarea"
+import {
+  BARE_IDEA_EDITOR_FEATURES,
+  getSharedIdeaEditorPlugins,
+  useEditorKeymapStore,
+} from "@web/hooks/use-editor-keymap"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { Plus, Trash2 } from "lucide-react"
 import { useState } from "react"
+import { IdeaEditor } from "@/components/freewind/idea-editor"
 
 /**
  * 环境变量/请求头的编辑行。
@@ -415,6 +420,8 @@ type ServerFormDialogProps = {
  * 「连接」。启动本机命令前，页面会把将要执行的命令原样展示出来。
  */
 export const ServerFormDialog = (props: ServerFormDialogProps) => {
+  const keymap = useEditorKeymapStore((s) => s.keymap)
+  const setKeymap = useEditorKeymapStore((s) => s.setKeymap)
   const [form, setForm] = useState<FormState>(() =>
     props.server === null ? emptyForm() : formOf(props.server)
   )
@@ -511,15 +518,21 @@ export const ServerFormDialog = (props: ServerFormDialogProps) => {
               支持 {`{ "mcpServers": { "名称": { "command": ... } } }`}{" "}
               这种常见形状， 解析后填入下面的表单，可再手工修改。
             </p>
-            <Textarea
+            <IdeaEditor
               aria-label="MCP JSON 配置"
-              rows={5}
               value={jsonText}
+              defaultLanguage="typescript"
+              plugins={getSharedIdeaEditorPlugins()}
+              features={BARE_IDEA_EDITOR_FEATURES}
+              keymapLayout="none"
+              keymap={keymap}
+              onKeymapChange={setKeymap}
+              height={160}
               placeholder={
                 '{\n  "mcpServers": {\n    "my-server": { "command": "npx", "args": ["-y", "pkg"] }\n  }\n}'
               }
               disabled={props.busy}
-              onChange={(event) => setJsonText(event.target.value)}
+              onValueChange={setJsonText}
             />
             <Button
               variant="outline"
@@ -568,13 +581,19 @@ export const ServerFormDialog = (props: ServerFormDialogProps) => {
 
           <Field>
             <FieldLabel htmlFor={`mcp-${prefix}-description`}>说明</FieldLabel>
-            <Textarea
+            <IdeaEditor
               id={`mcp-${prefix}-description`}
-              rows={2}
               value={form.description}
+              defaultLanguage="markdown"
+              plugins={getSharedIdeaEditorPlugins()}
+              features={BARE_IDEA_EDITOR_FEATURES}
+              keymapLayout="none"
+              keymap={keymap}
+              onKeymapChange={setKeymap}
+              height={100}
               placeholder="这台服务器提供什么能力"
               disabled={props.busy}
-              onChange={(event) => patch({ description: event.target.value })}
+              onValueChange={(value) => patch({ description: value })}
             />
           </Field>
 
@@ -624,15 +643,21 @@ export const ServerFormDialog = (props: ServerFormDialogProps) => {
 
               <Field>
                 <FieldLabel htmlFor={`mcp-${prefix}-args`}>命令参数</FieldLabel>
-                <Textarea
+                <IdeaEditor
                   id={`mcp-${prefix}-args`}
-                  rows={3}
                   value={form.argsText}
+                  defaultLanguage="plaintext"
+                  plugins={getSharedIdeaEditorPlugins()}
+                  features={BARE_IDEA_EDITOR_FEATURES}
+                  keymapLayout="none"
+                  keymap={keymap}
+                  onKeymapChange={setKeymap}
+                  height={120}
                   placeholder={
                     "每行一个参数，例如\n-y\n@modelcontextprotocol/server-memory"
                   }
                   disabled={props.busy}
-                  onChange={(event) => patch({ argsText: event.target.value })}
+                  onValueChange={(value) => patch({ argsText: value })}
                 />
                 <FieldDescription>
                   参数原样传给进程，不经过 shell 解析，因此不会被执行命令注入。
