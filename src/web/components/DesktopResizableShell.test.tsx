@@ -55,7 +55,7 @@ describe("DesktopResizableShell", () => {
     ).toBeNull()
   })
 
-  it("桌面端在最外层包裹左右分栏且右栏为空白调节区", () => {
+  it("桌面端初次挂载保持无缓存，由右栏默认 100px 占位而不提前写入 localStorage", () => {
     mockMatchMedia(true)
 
     render(
@@ -75,10 +75,11 @@ describe("DesktopResizableShell", () => {
     expect(
       screen.getByRole("separator", { name: "调整主界面宽度" })
     ).toBeTruthy()
+    expect(readStoredMainPercent()).toBeUndefined()
   })
 
   it("读取与保存左栏百分比时自动校验并约束边界", () => {
-    expect(readStoredMainPercent()).toBe(100)
+    expect(readStoredMainPercent()).toBeUndefined()
 
     saveStoredMainPercent(62.34)
     expect(readStoredMainPercent()).toBe(62.3)
@@ -89,10 +90,13 @@ describe("DesktopResizableShell", () => {
     saveStoredMainPercent(150)
     expect(readStoredMainPercent()).toBe(100)
 
+    saveStoredMainPercent(0)
+    expect(readStoredMainPercent()).toBe(100)
+
     window.localStorage.setItem(
       "hostdeck.desktop-main-width-percent",
       "invalid"
     )
-    expect(readStoredMainPercent()).toBe(100)
+    expect(readStoredMainPercent()).toBeUndefined()
   })
 })
