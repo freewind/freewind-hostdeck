@@ -814,3 +814,60 @@ export type ServerConfigResponse = z.infer<typeof ServerConfigResponseSchema>
 export type UpdateServerConfigBody = z.infer<
   typeof UpdateServerConfigBodySchema
 >
+
+import type {
+  CertificatesListResponseSchema,
+  CertificatesSummarySchema,
+  CertificateTrustDomainSchema,
+  CertificateTrustPolicySchema,
+  DeleteCertificateBodySchema,
+  GenerateCertificateBodySchema,
+  GenerateCertificateResponseSchema,
+  ImportCertificateBodySchema,
+  ImportCertificateResponseSchema,
+  KeychainSummaryItemSchema,
+  MachineCertificateSchema,
+  UpdateCertificateTrustBodySchema,
+  VerifyCertificateBodySchema,
+  VerifyCertificateResponseSchema,
+} from "./schemas/certificates"
+
+export type CertificateTrustPolicy = z.infer<
+  typeof CertificateTrustPolicySchema
+>
+export type CertificateTrustDomain = z.infer<
+  typeof CertificateTrustDomainSchema
+>
+export type MachineCertificate = z.infer<typeof MachineCertificateSchema>
+export type KeychainSummaryItem = z.infer<typeof KeychainSummaryItemSchema>
+export type CertificatesSummary = z.infer<typeof CertificatesSummarySchema>
+export type CertificatesListResponse = z.infer<
+  typeof CertificatesListResponseSchema
+>
+export type VerifyCertificateInput = z.input<typeof VerifyCertificateBodySchema>
+export type VerifyCertificateBody = z.infer<typeof VerifyCertificateBodySchema>
+export type VerifyCertificateResponse = z.infer<
+  typeof VerifyCertificateResponseSchema
+>
+export type ImportCertificateInput = z.input<typeof ImportCertificateBodySchema>
+export type ImportCertificateBody = z.infer<typeof ImportCertificateBodySchema>
+export type ImportCertificateResponse = z.infer<
+  typeof ImportCertificateResponseSchema
+>
+export type GenerateCertificateInput = z.input<
+  typeof GenerateCertificateBodySchema
+>
+export type GenerateCertificateBody = z.infer<
+  typeof GenerateCertificateBodySchema
+>
+export type GenerateCertificateResponse = z.infer<
+  typeof GenerateCertificateResponseSchema
+>
+export type UpdateCertificateTrustInput = z.input<
+  typeof UpdateCertificateTrustBodySchema
+>
+export type UpdateCertificateTrustBody = z.infer<
+  typeof UpdateCertificateTrustBodySchema
+>
+export type DeleteCertificateInput = z.input<typeof DeleteCertificateBodySchema>
+export type DeleteCertificateBody = z.infer<typeof DeleteCertificateBodySchema>

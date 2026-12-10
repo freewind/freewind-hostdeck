@@ -21,6 +21,7 @@ export const FEATURE_KEYS = [
   "database",
   "hardware",
   "permissions",
+  "certificates",
   "hosts",
 ] as const
 
@@ -48,6 +49,7 @@ export const FEATURE_LABELS: Record<FeatureKey, string> = {
   database: "数据库",
   hardware: "硬件",
   permissions: "权限矩阵",
+  certificates: "本机证书",
   hosts: "主机设置",
 }
 

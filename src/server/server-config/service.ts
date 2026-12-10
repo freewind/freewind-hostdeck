@@ -188,6 +188,13 @@ const probeFeature = (
             available: false,
             reason: "仅支持 macOS（依赖系统 TCC 权限数据库）",
           }
+    case "certificates":
+      return platform === "darwin"
+        ? { available: true, reason: null }
+        : {
+            available: false,
+            reason: "仅支持 macOS（依赖系统钥匙串）",
+          }
     case "traffic":
       return platform === "darwin"
         ? { available: true, reason: null }

@@ -13,6 +13,7 @@ export * from "./ai-topic-stream"
 export * from "./auth"
 export * from "./auth-types"
 export * from "./caddy"
+export * from "./certificates"
 export {
   ApiRequestError,
   assertWriteOnline,

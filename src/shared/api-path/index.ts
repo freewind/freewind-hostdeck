@@ -107,6 +107,15 @@ export const ApiPath = {
   permissionsClearOutdated: `${API_BASE}/permissions/clear-outdated`,
   /** 应用图标读取例外（返回 image/png，供 <img> 直接展示）。 */
   permissionsIcon: `${API_BASE}/permissions/icon`,
+  /** 本机钥匙串证书管理（读取、验证、导入、自签生成、信任设置、删除与下载）。 */
+  certificates: `${API_BASE}/certificates`,
+  certificatesVerify: `${API_BASE}/certificates/verify`,
+  certificatesImport: `${API_BASE}/certificates/import`,
+  certificatesGenerate: `${API_BASE}/certificates/generate`,
+  certificatesTrust: `${API_BASE}/certificates/trust`,
+  certificatesDelete: `${API_BASE}/certificates/delete`,
+  /** 证书 PEM/.crt 下载例外（返回 application/x-x509-ca-cert 供直接安装或保存）。 */
+  certificatesDownload: `${API_BASE}/certificates/download`,
   /** 媒体库（图片相册 / 视频库 / 音乐播放器）：目录配置、扫描、缩略图、Range 流与批量下载。 */
   mediaLibrary: `${API_BASE}/media/:kind`,
   mediaFolders: `${API_BASE}/media/:kind/folders`,

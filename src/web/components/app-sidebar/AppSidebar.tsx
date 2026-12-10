@@ -21,6 +21,7 @@ import {
 } from "@web/components/ui/sidebar"
 import {
   Activity,
+  BadgeCheck,
   Blocks,
   Bot,
   ChartLine,
@@ -300,6 +301,13 @@ const FEATURES: readonly FeatureItem[] = [
     icon: ShieldCheck,
     group: "system",
     keywords: ["permission", "tcc", "qx"],
+  },
+  {
+    key: "certificates",
+    label: "本机证书",
+    icon: BadgeCheck,
+    group: "system",
+    keywords: ["cert", "certificate", "ssl", "tls", "ca", "keychain", "zs"],
   },
   {
     key: "hosts",

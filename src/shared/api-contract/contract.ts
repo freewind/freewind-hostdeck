@@ -3,6 +3,7 @@ import { aiCallRoutes } from "./routes/ai-call"
 import { aiTopicRoutes } from "./routes/ai-topic"
 import { authRoutes } from "./routes/auth"
 import { caddyRoutes } from "./routes/caddy"
+import { certificatesRoutes } from "./routes/certificates"
 import { collaborationRoutes } from "./routes/collaboration"
 import { dashboardRoutes } from "./routes/dashboard"
 import { databaseRoutes } from "./routes/database"
@@ -54,5 +55,6 @@ export const openApiRoutes = {
   ...collaborationRoutes,
   ...mcpServersRoutes,
   ...permissionsRoutes,
+  ...certificatesRoutes,
   ...mediaRoutes,
 } as const

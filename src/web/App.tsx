@@ -21,6 +21,7 @@ import { AiCallPage } from "@web/features/ai-call/AiCallPage"
 import { AiTopicsPage } from "@web/features/ai-topics/AiTopicsPage"
 import { LoginPage } from "@web/features/auth/LoginPage"
 import { CaddyPage } from "@web/features/caddy/CaddyPage"
+import { CertificatesPage } from "@web/features/certificates/CertificatesPage"
 import { DashboardPage } from "@web/features/dashboard/DashboardPage"
 import { DatabasePage } from "@web/features/database/DatabasePage"
 import { DiskGrowthPage } from "@web/features/disk-growth/DiskGrowthPage"
@@ -347,6 +348,9 @@ const AuthenticatedApp = () => {
                     {effectiveFeature === "ai-call" ? <AiCallPage /> : null}
                     {effectiveFeature === "permissions" ? (
                       <PermissionsPage />
+                    ) : null}
+                    {effectiveFeature === "certificates" ? (
+                      <CertificatesPage />
                     ) : null}
                     {effectiveFeature === "photos" ? <PhotosPage /> : null}
                     {effectiveFeature === "videos" ? <VideosPage /> : null}

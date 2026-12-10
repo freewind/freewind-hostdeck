@@ -14,6 +14,11 @@ import {
 } from "./ai-call/handlers"
 import { createAuthApp, createAuthManager } from "./auth"
 import { createCaddyApp } from "./caddy/handlers"
+import {
+  createCertificatesApp,
+  registerCertificateDownloadEndpoint,
+} from "./certificates/handlers"
+import type { CertificatesService } from "./certificates/service"
 import { registerCollaborationEventEndpoint } from "./collaboration/events"
 import { createCollaborationApp } from "./collaboration/handlers"
 import { CollaborationStore } from "./collaboration/store"
@@ -108,6 +113,8 @@ export const createApp = (injected?: {
   hostProbe?: HostProbeFn
   /** 仅测试使用：替换权限矩阵服务。 */
   permissions?: PermissionsService
+  /** 仅测试使用：替换本机证书服务。 */
+  certificates?: CertificatesService
   /** 仅测试使用：替换媒体库存储。 */
   media?: MediaStore
   /** 仅测试使用：替换当前主机功能配置存储。 */
@@ -163,6 +170,7 @@ export const createApp = (injected?: {
     createProcessesApp(),
     createSystemServicesApp(taskRuntime),
     createPermissionsApp(injected?.permissions),
+    createCertificatesApp(injected?.certificates),
     createMediaApp(mediaStore),
     createTrafficApp(taskRuntime),
     createTasksApp(taskRuntime.store),
@@ -182,6 +190,7 @@ export const createApp = (injected?: {
   registerAiTopicStreamEndpoint(apiApp)
   registerAiCallStreamEndpoint(apiApp)
   registerPermissionIconEndpoint(apiApp, injected?.permissions)
+  registerCertificateDownloadEndpoint(apiApp, injected?.certificates)
   registerMediaTransferEndpoints(apiApp, mediaStore)
   registerCollaborationEventEndpoint(apiApp)
 
@@ -222,6 +231,7 @@ export type ServerDomainApps = {
   processes: ReturnType<typeof createProcessesApp>
   systemServices: ReturnType<typeof createSystemServicesApp>
   permissions: ReturnType<typeof createPermissionsApp>
+  certificates: ReturnType<typeof createCertificatesApp>
   media: ReturnType<typeof createMediaApp>
   traffic: ReturnType<typeof createTrafficApp>
   tasks: ReturnType<typeof createTasksApp>
