@@ -244,7 +244,7 @@ export const MediaIndexDiscoveryDialog = ({
         onOpenChange(nextOpen)
       }}
     >
-      <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-2xl">
+      <DialogContent className="flex! max-h-[85vh] flex-col overflow-hidden sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>从全盘索引发现{KIND_LABELS[kind]}目录</DialogTitle>
           <DialogDescription>
@@ -305,7 +305,7 @@ export const MediaIndexDiscoveryDialog = ({
           </div>
         ) : null}
 
-        <div className="min-h-48 flex-1 overflow-y-auto rounded-md border p-1.5">
+        <div className="min-h-0 flex-1 overflow-y-auto rounded-md border p-1.5">
           {query.isLoading ? (
             <div className="flex h-44 flex-col justify-center gap-3 px-6">
               <div className="flex items-center justify-between gap-2 text-sm">
