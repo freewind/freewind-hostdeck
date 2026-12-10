@@ -95,13 +95,13 @@ export const DesktopResizableShell = ({
         <ResizableHandle
           withHandle
           aria-label="调整主界面宽度"
-          className="w-1.5 bg-muted/60 transition-colors hover:bg-muted data-[separator=active]:bg-primary/40"
+          className="transition-colors after:w-2 hover:bg-foreground/30 data-[separator=active]:bg-primary"
         />
         <ResizablePanel
           id={SPACER_PANEL_ID}
           defaultSize={spacerDefaultSize}
           minSize="0%"
-          className="bg-muted/25"
+          className="bg-muted/30"
         />
       </ResizablePanelGroup>
     </div>
