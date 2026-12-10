@@ -24,6 +24,9 @@ export const createFsIndexApp = (
   return createDomainApp()
     .openapi(fsIndexRoutes.getStatus, (c) => c.json(store.getStatus(), 200))
     .openapi(fsIndexRoutes.getDetails, (c) => c.json(store.getDetails(), 200))
+    .openapi(fsIndexRoutes.incrementalCheck, async (c) =>
+      c.json(await store.checkIncremental(), 200)
+    )
     .openapi(fsIndexRoutes.browse, async (c) => {
       const query = c.req.valid("query")
       try {

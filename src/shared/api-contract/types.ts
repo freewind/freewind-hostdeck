@@ -36,6 +36,7 @@ import type {
   FsIndexDeleteResultSchema,
   FsIndexDeleteTargetSchema,
   FsIndexDetailsSchema,
+  FsIndexIncrementalCheckResponseSchema,
   FsIndexMergeResultSchema,
   FsIndexMutationEntrySchema,
   FsIndexMutationsDetailSchema,
@@ -237,6 +238,9 @@ export type FsIndexMutationsDetail = z.infer<
   typeof FsIndexMutationsDetailSchema
 >
 export type FsIndexDetails = z.infer<typeof FsIndexDetailsSchema>
+export type FsIndexIncrementalCheckResponse = z.infer<
+  typeof FsIndexIncrementalCheckResponseSchema
+>
 export type FsIndexBrowseMode = z.infer<typeof FsIndexBrowseModeSchema>
 export type FsIndexBrowseKind = z.infer<typeof FsIndexBrowseKindSchema>
 export type FsIndexBrowseQuery = z.infer<typeof FsIndexBrowseQuerySchema>

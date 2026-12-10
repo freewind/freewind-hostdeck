@@ -12,10 +12,10 @@ export const scanTaskTarget = (root: string): string => `scan:${root}`
  * - 指定目录重建按规范化目录路径隔离，不阻塞其它目录的局部刷新。
  */
 export const fsIndexRebuildTaskTarget = (
-  scope: "full" | "directory",
+  scope: "full" | "directory" | "incremental",
   targetPath?: string
 ): string =>
-  scope === "full"
+  scope === "full" || scope === "incremental"
     ? scanTaskTarget("/")
     : `fs-index:dir:${encodeURIComponent(targetPath ?? "/")}`
 

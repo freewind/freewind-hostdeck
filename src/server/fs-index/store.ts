@@ -23,6 +23,7 @@ import type {
   FsIndexDeleteBody,
   FsIndexDeleteResult,
   FsIndexDetails,
+  FsIndexIncrementalCheckResponse,
   FsIndexMergeResult,
   FsIndexPatchSummary,
   FsIndexRefreshResult,
@@ -39,6 +40,11 @@ import {
   type FsIndexSearchHit,
   writeFsIndexFile,
 } from "./format"
+import {
+  collapseChangedDirs,
+  type FsEventsCursor,
+  queryFsEventsSince,
+} from "./fsevents"
 import {
   compileNameQuery,
   type IndexSearchMode,
@@ -76,6 +82,7 @@ type Manifest = {
   snapshots: SnapshotMeta[]
   patches: PatchMeta[]
   updatedAt: number
+  fsevents?: FsEventsCursor | null
 }
 
 type DeltaEntry = {
@@ -883,6 +890,7 @@ export class FsIndexStore {
         Object.keys(mutations.upserts).length +
         mutations.deletedPrefixes.length,
       staleDirs: mutations.staleDirs,
+      incrementalCapable: Boolean(manifest.fsevents && base !== null),
     }
   }
 
@@ -1952,6 +1960,66 @@ export class FsIndexStore {
       totalCount: allNodes.length,
       truncated: allNodes.length > limit,
       indexedAt: manifest.updatedAt > 0 ? manifest.updatedAt : null,
+    }
+  }
+
+  getFseventsCursor(): FsEventsCursor | null {
+    return this.manifest().fsevents ?? null
+  }
+
+  setFseventsCursor(cursor: FsEventsCursor | null): void {
+    this.withLock(() => {
+      const manifest = this.manifest(false)
+      manifest.fsevents = cursor
+      manifest.updatedAt = Date.now() / 1000
+      this.saveManifest(manifest)
+    })
+  }
+
+  async checkIncremental(): Promise<FsIndexIncrementalCheckResponse> {
+    const manifest = this.manifest()
+    if (!this.hasAnyIndex(manifest) || manifest.currentSnapshotId === null) {
+      return {
+        canIncremental: false,
+        reason: "尚未建立全盘基准快照，需要执行一次全量扫描。",
+        changedDirCount: 0,
+      }
+    }
+    const cursor = manifest.fsevents
+    if (!cursor) {
+      return {
+        canIncremental: false,
+        reason:
+          "当前基准快照尚未记录系统事件游标（FSEvents），需要先执行一次全量重建以启用增量扫描。",
+        changedDirCount: 0,
+      }
+    }
+    const res = await queryFsEventsSince(
+      cursor.volumeUuid,
+      cursor.lastEventId,
+      this.dir
+    )
+    if (!res.supported || res.mustFullRebuild) {
+      return {
+        canIncremental: false,
+        reason:
+          res.reason ?? "系统事件历史已截断或磁盘卷已变更，需要执行全量重建。",
+        changedDirCount: 0,
+      }
+    }
+    const settings = readFsIndexSettings(this.dir)
+    const collapsed = collapseChangedDirs(res.changedDirs, settings)
+    if (collapsed.includes("/")) {
+      return {
+        canIncremental: false,
+        reason: "根目录本身发生变更，建议执行全量重建以保证完整准确。",
+        changedDirCount: 0,
+      }
+    }
+    return {
+      canIncremental: true,
+      reason: null,
+      changedDirCount: collapsed.length,
     }
   }
 

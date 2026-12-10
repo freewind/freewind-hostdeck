@@ -9,6 +9,7 @@ export const FsIndexPatchSummarySchema = z.object({
   totalSize: z.number(),
   indexSizeBytes: z.number(),
   incomplete: z.boolean(),
+  changedDirs: z.number().optional(),
 })
 
 export const FsIndexStatusSchema = z.object({
@@ -31,9 +32,14 @@ export const FsIndexStatusSchema = z.object({
   mutationCount: z.number(),
   /** 应用内操作涉及、但因体量过大未能即时刷新的目录：需要手动重建才准确。 */
   staleDirs: z.array(z.string()),
+  incrementalCapable: z.boolean().optional(),
 })
 
-export const FsIndexRebuildScopeSchema = z.enum(["full", "directory"])
+export const FsIndexRebuildScopeSchema = z.enum([
+  "full",
+  "directory",
+  "incremental",
+])
 
 export const FsIndexRebuildBodySchema = z.object({
   scope: FsIndexRebuildScopeSchema.default("full"),
@@ -51,6 +57,7 @@ export const FsIndexRebuildResultSchema = z.object({
   totalSize: z.number(),
   indexSizeBytes: z.number(),
   incomplete: z.boolean(),
+  changedDirs: z.number().optional(),
 })
 
 export const FsIndexSnapshotSummarySchema = z.object({
@@ -191,4 +198,10 @@ export const FsIndexMergeResultSchema = z.object({
   totalSize: z.number(),
   indexSizeBytes: z.number(),
   message: z.string(),
+})
+
+export const FsIndexIncrementalCheckResponseSchema = z.object({
+  canIncremental: z.boolean(),
+  reason: z.string().nullable(),
+  changedDirCount: z.number(),
 })

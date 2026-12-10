@@ -16,6 +16,7 @@ import {
   FsIndexDeleteBodySchema,
   FsIndexDeleteResultSchema,
   FsIndexDetailsSchema,
+  FsIndexIncrementalCheckResponseSchema,
   FsIndexMergeResultSchema,
   FsIndexRebuildBodySchema,
   FsIndexRebuildResultSchema,
@@ -76,6 +77,20 @@ export const fsIndexRoutes = {
     responses: {
       200: jsonContent(FsIndexSettingsSchema, "已保存文件索引服务设置"),
       ...commonErrorResponses,
+    },
+  }),
+  incrementalCheck: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.fsIndexIncrementalCheck),
+    tags: ["文件索引"],
+    summary: "检查是否可执行基于 FSEvents 的全盘增量扫描",
+    responses: {
+      200: {
+        description: "检查结果",
+        content: {
+          "application/json": { schema: FsIndexIncrementalCheckResponseSchema },
+        },
+      },
     },
   }),
   rebuild: createRoute({

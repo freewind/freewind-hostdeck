@@ -7,7 +7,10 @@ import {
   type FsIndexSettings,
   TASK_KINDS,
 } from "@shared/api-contract"
-import { rebuildFsIndex as rebuildFsIndexApi } from "@shared/client-api"
+import {
+  checkFsIndexIncremental,
+  rebuildFsIndex as rebuildFsIndexApi,
+} from "@shared/client-api"
 import { describeError, formatBytes, formatTimestamp } from "@shared/format"
 import { fsIndexRebuildTaskTarget } from "@shared/task-targets"
 import { useQueryClient } from "@tanstack/react-query"
@@ -167,6 +170,10 @@ export const FsIndexPage = () => {
   const [dirRebuildInput, setDirRebuildInput] = useState("")
   const [refreshPathsInput, setRefreshPathsInput] = useState("")
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null)
+  const [checkingIncremental, setCheckingIncremental] = useState(false)
+  const [fullRebuildConfirmReason, setFullRebuildConfirmReason] = useState<
+    string | null
+  >(null)
 
   // 索引内容浏览状态
   const [browseSource, setBrowseSource] = useState<BrowseSource>({
@@ -246,7 +253,11 @@ export const FsIndexPage = () => {
         toast.success(
           result.scope === "full"
             ? `全盘索引已重建（${result.dirCount.toLocaleString()} 目录 / ${result.fileCount.toLocaleString()} 文件）`
-            : `目录索引已重建：${result.rootPath}`
+            : result.scope === "incremental"
+              ? (result.changedDirs ?? 0) > 0
+                ? `已完成全盘增量扫描（更新 ${result.changedDirs} 个变动目录）`
+                : "全盘索引已是最新，无目录变动"
+              : `目录索引已重建：${result.rootPath}`
         )
       },
     }
@@ -258,6 +269,24 @@ export const FsIndexPage = () => {
   const canMerge =
     Boolean(status?.ready) &&
     ((status?.patchCount ?? 0) > 0 || (status?.mutationCount ?? 0) > 0)
+
+  const handleIncrementalScan = async () => {
+    setCheckingIncremental(true)
+    try {
+      const check = await checkFsIndexIncremental()
+      if (check.canIncremental) {
+        void rebuildAction.run({ scope: "incremental" })
+      } else {
+        setFullRebuildConfirmReason(
+          check.reason ?? "当前无法执行增量扫描，需要改为执行全量重建。"
+        )
+      }
+    } catch (error) {
+      toast.error(describeError(error))
+    } finally {
+      setCheckingIncremental(false)
+    }
+  }
 
   const handleRefreshPaths = async (paths: string[], refreshStale = false) => {
     try {
@@ -385,16 +414,29 @@ export const FsIndexPage = () => {
             合并到基准
           </Button>
           <Button
+            variant="outline"
             size="sm"
-            onClick={() => void rebuildAction.run({ scope: "full" })}
-            disabled={rebuildAction.busy}
+            onClick={() =>
+              setFullRebuildConfirmReason(
+                "全量重建将重新扫描整个磁盘并生成新的基准快照，耗时较长。"
+              )
+            }
+            disabled={rebuildAction.busy || checkingIncremental}
           >
-            {rebuildAction.busy ? (
+            <Database className="mr-1.5 h-3.5 w-3.5" />
+            全量重建
+          </Button>
+          <Button
+            size="sm"
+            onClick={() => void handleIncrementalScan()}
+            disabled={rebuildAction.busy || checkingIncremental}
+          >
+            {rebuildAction.busy || checkingIncremental ? (
               <LoaderCircle className="mr-1.5 h-3.5 w-3.5 animate-spin" />
             ) : (
-              <Database className="mr-1.5 h-3.5 w-3.5" />
+              <FolderSync className="mr-1.5 h-3.5 w-3.5" />
             )}
-            全盘重建
+            全盘增量扫描
           </Button>
         </div>
       </div>
@@ -1355,6 +1397,33 @@ export const FsIndexPage = () => {
           </Tabs>
         </>
       ) : null}
+
+      <AlertDialog
+        open={fullRebuildConfirmReason !== null}
+        onOpenChange={(open) => {
+          if (!open) setFullRebuildConfirmReason(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>需要执行全量重建</AlertDialogTitle>
+            <AlertDialogDescription>
+              {fullRebuildConfirmReason} 确认要开始全量扫描吗？
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setFullRebuildConfirmReason(null)
+                void rebuildAction.run({ scope: "full" })
+              }}
+            >
+              确认全量重建
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog
         open={pendingDelete !== null}

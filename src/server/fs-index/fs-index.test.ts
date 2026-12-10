@@ -14,6 +14,7 @@ import { DiskGrowthStore } from "@server/disk-growth/store"
 import { searchFiles } from "@server/files/search"
 import { afterEach, describe, expect, it } from "vitest"
 import { FsIndexReader, readFsIndexHeader, writeFsIndexFile } from "./format"
+import { collapseChangedDirs } from "./fsevents"
 import { defaultScanConfig, scanWithNodeWalk } from "./scanner"
 import { FsIndexStore } from "./store"
 
@@ -611,5 +612,30 @@ describe("作为文件管理与磁盘增长的统一底座", () => {
       "b.PNG",
       "c.webp",
     ])
+  })
+
+  it("collapseChangedDirs 过滤排除路径、折叠目录并合并父子路径，checkIncremental 缺少游标时提示全量重建", async () => {
+    const collapsed = collapseChangedDirs(
+      [
+        "/Users/demo/project/src/",
+        "/Users/demo/project/src/nested/",
+        "/Users/demo/project/node_modules/pkg/dist/",
+        "/System/Volumes/Data",
+      ],
+      {
+        prunePaths: ["/System"],
+        foldedNames: ["node_modules", ".git"],
+      }
+    )
+    expect(collapsed).toEqual([
+      "/Users/demo/project/src",
+      "/Users/demo/project/node_modules",
+    ])
+
+    const dataDir = createTempDir("cm-fsidx-inc-check-")
+    const store = new FsIndexStore(dataDir)
+    const noIdx = await store.checkIncremental()
+    expect(noIdx.canIncremental).toBe(false)
+    expect(noIdx.reason).toBeTruthy()
   })
 })

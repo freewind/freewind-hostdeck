@@ -71,6 +71,7 @@ export const ApiPath = {
   /** 统一文件系统紧凑二进制索引：状态查询与全盘/指定目录重建。 */
   fsIndexStatus: `${API_BASE}/fs-index/status`,
   fsIndexRebuild: `${API_BASE}/fs-index/rebuild`,
+  fsIndexIncrementalCheck: `${API_BASE}/fs-index/incremental-check`,
   fsIndexDetails: `${API_BASE}/fs-index/details`,
   fsIndexBrowse: `${API_BASE}/fs-index/browse`,
   fsIndexSettings: `${API_BASE}/fs-index/settings`,

@@ -4,6 +4,7 @@ import type {
   FsIndexDeleteBody,
   FsIndexDeleteResult,
   FsIndexDetails,
+  FsIndexIncrementalCheckResponse,
   FsIndexMergeResult,
   FsIndexRebuildBody,
   FsIndexRebuildResult,
@@ -92,3 +93,9 @@ export const mergeFsIndex = async (): Promise<FsIndexMergeResult> =>
   unwrapResponse<FsIndexMergeResult>(
     await fsIndexApi.api["fs-index"].merge.$post()
   )
+
+export const checkFsIndexIncremental =
+  async (): Promise<FsIndexIncrementalCheckResponse> =>
+    unwrapResponse<FsIndexIncrementalCheckResponse>(
+      await fsIndexApi.api["fs-index"]["incremental-check"].$get()
+    )
