@@ -19,13 +19,26 @@ import { PI_AGENT_DIR } from "@server/env"
 export const createAssistantModelRuntime = async (
   signal: AbortSignal
 ): Promise<ModelRuntime> => {
-  const modelsPath = path.join(PI_AGENT_DIR, "models.json")
-  const authPath = path.join(PI_AGENT_DIR, "auth.json")
-  const rawModels: unknown = JSON.parse(readFileSync(modelsPath, "utf8"))
+  const modelsPath = path.resolve(PI_AGENT_DIR, "models.json")
+  const authPath = path.resolve(PI_AGENT_DIR, "auth.json")
+  let rawModels: unknown
+  try {
+    rawModels = JSON.parse(readFileSync(modelsPath, "utf8"))
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException)?.code
+    const reason = error instanceof Error ? error.message : String(error)
+    throw new PublicOperationError(
+      code === "ENOENT" ? 404 : 400,
+      `读取或解析模型配置文件失败（${modelsPath}）：${reason}`
+    )
+  }
   // 凭据字段允许写成以 ! 开头的 shell 命令，交给 pi CLI 执行；助手进程不执行配置里的命令。
   const rejectCommands = (value: unknown): void => {
     if (typeof value === "string" && value.trimStart().startsWith("!")) {
-      throw new PublicOperationError(403, "AI 助手不执行配置中的凭据命令")
+      throw new PublicOperationError(
+        403,
+        `AI 助手不执行配置中的凭据命令：${modelsPath}`
+      )
     }
     if (Array.isArray(value)) value.forEach(rejectCommands)
     else if (value && typeof value === "object")

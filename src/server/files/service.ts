@@ -952,19 +952,19 @@ export const readFileContent = async (
   const value = await resolveExistingPath(targetPath)
   const info = await stat(value)
   if (!info.isFile()) {
-    throw new Error("不是文件")
+    throw new Error(`不是文件：${value}`)
   }
   if (!isEditableTextFile(path.basename(value))) {
-    throw new Error("该文件类型不支持在线编辑")
+    throw new Error(`该文件类型不支持在线编辑：${value}`)
   }
   if (info.size > MAX_EDITABLE_BYTES) {
     throw new Error(
-      `文件超过 ${Math.floor(MAX_EDITABLE_BYTES / 1024 / 1024)} MB，不支持在线编辑`
+      `文件超过 ${Math.floor(MAX_EDITABLE_BYTES / 1024 / 1024)} MB，不支持在线编辑：${value}`
     )
   }
   const content = await readFile(value, "utf8")
   if (content.includes("\u0000")) {
-    throw new Error("二进制文件不支持在线编辑")
+    throw new Error(`二进制文件不支持在线编辑：${value}`)
   }
   return {
     path: value,

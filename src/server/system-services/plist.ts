@@ -29,16 +29,33 @@ export const readPlistText = (file: string): Promise<string> =>
  * 不引第三方 plist 解析库，二进制与 XML 两种格式都能处理。
  */
 export const readPlistJson = async (file: string): Promise<PlistJson> => {
-  const text = await runText("/usr/bin/plutil", [
-    "-convert",
-    "json",
-    "-o",
-    "-",
-    file,
-  ])
-  const parsed: unknown = JSON.parse(text)
+  const resolved = path.resolve(file)
+  let text: string
+  try {
+    text = await runText("/usr/bin/plutil", [
+      "-convert",
+      "json",
+      "-o",
+      "-",
+      resolved,
+    ])
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error)
+    throw new Error(`读取或转换 plist 文件失败（${resolved}）：${reason}`, {
+      cause: error,
+    })
+  }
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(text)
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error)
+    throw new Error(`解析 plist JSON 失败（${resolved}）：${reason}`, {
+      cause: error,
+    })
+  }
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-    throw new Error(`${path.basename(file)} 不是合法的 plist 字典`)
+    throw new Error(`${resolved} 不是合法的 plist 字典`)
   }
   return parsed as PlistJson
 }

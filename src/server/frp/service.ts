@@ -32,7 +32,15 @@ export const readFrpConfig = async (): Promise<FrpConfig> => {
     readConfigText(configPath),
     readRuntime(serviceName),
   ])
-  const persisted = parseFrpcConfig(text)
+  let persisted: ReturnType<typeof parseFrpcConfig>
+  try {
+    persisted = parseFrpcConfig(text)
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error)
+    throw new Error(`解析 frpc 配置文件失败（${configPath}）：${reason}`, {
+      cause: error,
+    })
+  }
   const server: FrpServer = {
     ...persisted.server,
     configPath,

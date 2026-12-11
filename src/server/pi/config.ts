@@ -35,9 +35,9 @@ type LoadedDocument = {
 }
 
 const modelsPath = (): string =>
-  path.join(resolveEffectivePiAgentDir(), CONFIG_MODELS)
+  path.resolve(resolveEffectivePiAgentDir(), CONFIG_MODELS)
 const settingsPath = (): string =>
-  path.join(resolveEffectivePiAgentDir(), CONFIG_SETTINGS)
+  path.resolve(resolveEffectivePiAgentDir(), CONFIG_SETTINGS)
 
 const sign = (raw: string): string =>
   createHash("sha256").update(raw).digest("hex")
@@ -65,15 +65,18 @@ const withFileLock = async <T>(operation: () => Promise<T>): Promise<T> => {
 const withModelLock = <T>(operation: () => Promise<T>): Promise<T> =>
   withFileLock(operation)
 
-const parseDocument = (raw: string): ModelsDocument => {
+const parseDocument = (raw: string, file: string): ModelsDocument => {
   if (Buffer.byteLength(raw, "utf8") > MAX_CONFIG_BYTES) {
-    throw new PublicOperationError(400, "models.json 超过允许大小")
+    throw new PublicOperationError(400, `models.json 超过允许大小：${file}`)
   }
   let parsed: unknown
   try {
     parsed = JSON.parse(raw)
   } catch {
-    throw new PublicOperationError(400, "models.json 不是合法 JSON，未修改文件")
+    throw new PublicOperationError(
+      400,
+      `models.json 不是合法 JSON，未修改文件：${file}`
+    )
   }
   if (
     typeof parsed !== "object" ||
@@ -83,7 +86,10 @@ const parseDocument = (raw: string): ModelsDocument => {
     (parsed as { providers?: unknown }).providers === null ||
     Array.isArray((parsed as { providers?: unknown }).providers)
   ) {
-    throw new PublicOperationError(400, "models.json 缺少有效的 providers 对象")
+    throw new PublicOperationError(
+      400,
+      `models.json 缺少有效的 providers 对象：${file}`
+    )
   }
   return parsed as ModelsDocument
 }
@@ -95,16 +101,19 @@ const readDocument = async (): Promise<LoadedDocument> => {
     stat = await fs.lstat(file)
   } catch (error) {
     if (isNodeError(error) && error.code === "ENOENT") {
-      throw new PublicOperationError(404, "Pi models.json 不存在")
+      throw new PublicOperationError(404, `Pi models.json 不存在：${file}`)
     }
     throw error
   }
   if (stat.isSymbolicLink() || !stat.isFile()) {
-    throw new PublicOperationError(403, "拒绝访问非普通 models.json 文件")
+    throw new PublicOperationError(
+      403,
+      `拒绝访问非普通 models.json 文件：${file}`
+    )
   }
   const raw = await fs.readFile(file, "utf8")
   return {
-    document: parseDocument(raw),
+    document: parseDocument(raw, file),
     raw,
     signature: sign(raw),
     mode: stat.mode,
@@ -171,7 +180,7 @@ const validateProviderId = (providerId: string): void => {
 }
 
 const readSettings = async (): Promise<Record<string, unknown> | null> => {
-  const file = path.join(resolveEffectivePiAgentDir(), "settings.json")
+  const file = settingsPath()
   let stat: Awaited<ReturnType<typeof fs.lstat>>
   try {
     stat = await fs.lstat(file)
@@ -180,7 +189,10 @@ const readSettings = async (): Promise<Record<string, unknown> | null> => {
     throw error
   }
   if (stat.isSymbolicLink() || !stat.isFile() || stat.size > 1024 * 1024) {
-    throw new PublicOperationError(403, "拒绝读取非普通或过大的 settings.json")
+    throw new PublicOperationError(
+      403,
+      `拒绝读取非普通或过大的 settings.json：${file}`
+    )
   }
   try {
     const parsed: unknown = JSON.parse(await fs.readFile(file, "utf8"))
@@ -195,7 +207,7 @@ const readSettings = async (): Promise<Record<string, unknown> | null> => {
   } catch {
     throw new PublicOperationError(
       409,
-      "settings.json 无法解析，拒绝修改 provider"
+      `settings.json 无法解析，拒绝修改 provider：${file}`
     )
   }
 }
@@ -220,7 +232,7 @@ const loadSettingsDocument = async (): Promise<{
     if (stat.isSymbolicLink() || !stat.isFile() || stat.size > 1024 * 1024) {
       throw new PublicOperationError(
         403,
-        "拒绝访问非普通或过大的 settings.json"
+        `拒绝访问非普通或过大的 settings.json：${file}`
       )
     }
     const raw = await fs.readFile(file, "utf8")
@@ -230,7 +242,7 @@ const loadSettingsDocument = async (): Promise<{
     } catch {
       throw new PublicOperationError(
         400,
-        "settings.json 不是合法 JSON，未修改文件"
+        `settings.json 不是合法 JSON，未修改文件：${file}`
       )
     }
     if (
@@ -238,7 +250,10 @@ const loadSettingsDocument = async (): Promise<{
       parsed === null ||
       Array.isArray(parsed)
     ) {
-      throw new PublicOperationError(400, "settings.json 必须是 JSON 对象")
+      throw new PublicOperationError(
+        400,
+        `settings.json 必须是 JSON 对象：${file}`
+      )
     }
     return {
       raw,

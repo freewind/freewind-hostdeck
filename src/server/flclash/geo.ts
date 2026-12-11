@@ -179,7 +179,16 @@ export const loadGeositeCategories = async (
       categories: geositeCache.categories,
     }
   }
-  const categories = parseGeosite(await readFile(file))
+  let categories: GeositeCategory[]
+  try {
+    categories = parseGeosite(await readFile(file))
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error)
+    throw new PublicOperationError(
+      400,
+      `读取或解析 GEO 文件失败（${file}）：${reason}`
+    )
+  }
   geositeCache = { file, modified, categories }
   return { file, size: info.size, modified, categories }
 }
@@ -228,10 +237,18 @@ export const readFlClashGeoip = async (
     geoipCache.file !== file ||
     geoipCache.modified !== modified
   ) {
-    geoipCache = {
-      file,
-      modified,
-      categories: parseGeoipDat(await readFile(file), GEO_PREVIEW_LIMIT),
+    try {
+      geoipCache = {
+        file,
+        modified,
+        categories: parseGeoipDat(await readFile(file), GEO_PREVIEW_LIMIT),
+      }
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error)
+      throw new PublicOperationError(
+        400,
+        `读取或解析 GEO 文件失败（${file}）：${reason}`
+      )
     }
   }
   const categories = geoipCache.categories
@@ -271,8 +288,18 @@ const loadMmdbGroups = async (
     return { path: file, ...cached }
   }
 
-  const buffer = await readFile(file)
-  const meta = readMmdbMeta(buffer)
+  let buffer: Buffer
+  let meta: ReturnType<typeof readMmdbMeta>
+  try {
+    buffer = await readFile(file)
+    meta = readMmdbMeta(buffer)
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error)
+    throw new PublicOperationError(
+      400,
+      `读取或解析 MMDB 文件失败（${file}）：${reason}`
+    )
+  }
   const accumulator = new Map<
     string | number,
     { label: string; count: number; preview: string[] }

@@ -716,7 +716,7 @@ export const assertCaddyApplyReady = async (
   ) {
     throw new PublicOperationError(
       409,
-      "Caddyfile 已被其他程序修改，请重新读取后再应用"
+      `Caddyfile 已被其他程序修改，请重新读取后再应用：${targets.configFile}`
     )
   }
 
@@ -758,16 +758,19 @@ export const assertCaddyApplyReady = async (
   if (!inspected.managedRegionPresent) {
     throw new PublicOperationError(
       409,
-      "现有配置尚未建立受管区域标记（# hostdeck:rules:start / end）"
+      `现有配置尚未建立受管区域标记（# hostdeck:rules:start / end）：${targets.configFile}`
     )
   }
   if (inspected.adaptFailureReason !== null) {
-    throw new PublicOperationError(409, inspected.adaptFailureReason)
+    throw new PublicOperationError(
+      409,
+      `Caddyfile 解析失败（${targets.configFile}）：${inspected.adaptFailureReason}`
+    )
   }
   if (inspected.externalRules.length > 0) {
     throw new PublicOperationError(
       409,
-      "受管区域外还存在 host/path 转发规则，请先在「配置文件」里清理或移入受管区域"
+      `受管区域外还存在 host/path 转发规则，请先在「配置文件」里清理或移入受管区域：${targets.configFile}`
     )
   }
 
@@ -778,7 +781,7 @@ export const assertCaddyApplyReady = async (
   if (!replaced.replaced) {
     throw new PublicOperationError(
       409,
-      "配置文件里找不到成对的受管区域标记，无法安全替换"
+      `配置文件里找不到成对的受管区域标记，无法安全替换：${targets.configFile}`
     )
   }
   return { text, candidate: replaced.text, rules: checked.rules }

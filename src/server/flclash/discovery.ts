@@ -173,10 +173,22 @@ export const resolveControllerTarget = async (
     throw error
   }
 
+  try {
+    parseYaml(configText)
+  } catch (yamlError) {
+    const reason =
+      yamlError instanceof Error ? yamlError.message : String(yamlError)
+    const error = new ControllerError(
+      `解析 FlClash / Mihomo 配置文件失败（${configFile}）：${reason}`,
+      "not_configured"
+    )
+    lastFailure = { error, at: now() }
+    throw error
+  }
   const extracted = extractRuntimeConfigController(configText)
   if (extracted.kind === "disabled") {
     const error = new ControllerError(
-      "外部控制器未开启；请在 FlClash 设置或 config.yaml 中开启 external-controller",
+      `外部控制器未开启（${configFile}）；请在 FlClash 设置或该配置文件中开启 external-controller`,
       "controller_disabled"
     )
     lastFailure = { error, at: now() }
@@ -184,7 +196,7 @@ export const resolveControllerTarget = async (
   }
   if (extracted.kind === "invalid") {
     const error = new ControllerError(
-      `config.yaml 中的 external-controller 不是本机可连接地址：${extracted.raw}`,
+      `${configFile} 中的 external-controller 不是本机可连接地址：${extracted.raw}`,
       "not_configured"
     )
     lastFailure = { error, at: now() }

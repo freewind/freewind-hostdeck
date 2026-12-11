@@ -88,12 +88,24 @@ const emptyMetrics = (): MutableMetrics => ({
 export const createPiModelRuntime = async (
   signal: AbortSignal
 ): Promise<BenchmarkRuntime> => {
-  const rawModels: unknown = JSON.parse(
-    readFileSync(path.join(PI_AGENT_DIR, "models.json"), "utf8")
-  )
+  const modelsPath = path.resolve(PI_AGENT_DIR, "models.json")
+  let rawModels: unknown
+  try {
+    rawModels = JSON.parse(readFileSync(modelsPath, "utf8"))
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException)?.code
+    const reason = error instanceof Error ? error.message : String(error)
+    throw new PublicOperationError(
+      code === "ENOENT" ? 404 : 400,
+      `读取或解析模型配置文件失败（${modelsPath}）：${reason}`
+    )
+  }
   const rejectCommands = (value: unknown): void => {
     if (typeof value === "string" && value.trimStart().startsWith("!")) {
-      throw new PublicOperationError(403, "测试台不执行配置中的凭据命令")
+      throw new PublicOperationError(
+        403,
+        `测试台不执行配置中的凭据命令：${modelsPath}`
+      )
     }
     if (Array.isArray(value)) value.forEach(rejectCommands)
     else if (value && typeof value === "object")

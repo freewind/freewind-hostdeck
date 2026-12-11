@@ -540,7 +540,10 @@ export class FreewindFsIndexClient {
         writeFileSync(configPath, previousContent, "utf8")
       }
       const message = error instanceof Error ? error.message : String(error)
-      throw new PublicOperationError(400, `索引配置校验失败: ${message}`)
+      throw new PublicOperationError(
+        400,
+        `索引配置校验失败（${configPath}）: ${message}`
+      )
     }
   }
 

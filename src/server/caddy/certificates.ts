@@ -46,7 +46,7 @@ export const readCaddyCertificateDetails = async (
           validTo: null,
           fingerprint256: null,
           serialNumber: null,
-          error: describeError(error),
+          error: `读取或解析证书失败（${binding.certFile}）：${describeError(error)}`,
         }
       }
     })

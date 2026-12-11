@@ -361,10 +361,7 @@ export const resolveServicePlist = async (
     }
     const candidate = path.join(entry.directory, target.fileName)
     if (path.dirname(candidate) !== entry.directory || !existsSync(candidate)) {
-      throw new PublicOperationError(
-        404,
-        `在 ${entry.directory} 中找不到 plist 文件：${target.fileName}`
-      )
+      throw new PublicOperationError(404, `找不到 plist 文件：${candidate}`)
     }
     const json = await readPlistJson(candidate)
     const fields = toPlistFields(json)
@@ -372,7 +369,7 @@ export const resolveServicePlist = async (
     if (actualLabel !== target.label) {
       throw new PublicOperationError(
         409,
-        `文件 ${target.fileName} 中的 Label（${actualLabel}）与目标 ${target.label} 不一致`
+        `文件 ${candidate} 中的 Label（${actualLabel}）与目标 ${target.label} 不一致`
       )
     }
     return {
