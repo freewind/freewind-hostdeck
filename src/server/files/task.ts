@@ -1,5 +1,5 @@
 import path from "node:path"
-import { recordFsMutationsBestEffort } from "@server/fs-index/store"
+import { triggerDirectoryRefreshBestEffort } from "@server/fs-index/client"
 import { type FileBatchResult, TASK_KINDS } from "@shared/api-contract"
 import { FileBatchResultSchema } from "@shared/api-contract/schemas/files"
 import {
@@ -80,7 +80,9 @@ export const runCreateTask = async (options: {
   } else {
     await createFile(options.parentPath, options.name)
   }
-  recordFsMutationsBestEffort([path.join(options.parentPath, options.name)])
+  triggerDirectoryRefreshBestEffort([
+    path.join(options.parentPath, options.name),
+  ])
   options.report({
     done: 1,
     total: 1,
@@ -108,7 +110,7 @@ export const runRenameTask = async (options: {
     currentTarget: options.path,
   })
   await renameEntry(options.path, options.name)
-  recordFsMutationsBestEffort([
+  triggerDirectoryRefreshBestEffort([
     options.path,
     path.join(path.dirname(options.path), options.name),
   ])
@@ -139,7 +141,7 @@ export const runWriteContentTask = async (options: {
     currentTarget: options.path,
   })
   await writeFileContent(options.path, options.content)
-  recordFsMutationsBestEffort([options.path])
+  triggerDirectoryRefreshBestEffort([options.path])
   options.report({
     done: 1,
     total: 1,
@@ -162,7 +164,7 @@ export const runDeleteTask = async (options: {
   const outcome = await deleteEntries(options.paths, {
     report: toReport(options.report),
   })
-  recordFsMutationsBestEffort(outcome.completed)
+  triggerDirectoryRefreshBestEffort(outcome.completed)
   return {
     result: toResult(outcome),
     message:
@@ -181,7 +183,7 @@ export const runCopyTask = async (options: {
   const outcome = await copyEntries(options.paths, options.destPath, {
     report: toReport(options.report),
   })
-  recordFsMutationsBestEffort(
+  triggerDirectoryRefreshBestEffort(
     outcome.completed.map((src) =>
       path.join(options.destPath, path.basename(src))
     )
@@ -204,7 +206,7 @@ export const runMoveTask = async (options: {
   const outcome = await moveEntries(options.paths, options.destPath, {
     report: toReport(options.report),
   })
-  recordFsMutationsBestEffort([
+  triggerDirectoryRefreshBestEffort([
     ...outcome.completed,
     ...outcome.completed.map((src) =>
       path.join(options.destPath, path.basename(src))

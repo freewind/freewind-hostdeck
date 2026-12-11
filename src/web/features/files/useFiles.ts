@@ -115,7 +115,7 @@ export const useFiles = (paneId: PaneId = "primary") => {
       toast.success(
         result.scope === "full"
           ? `全盘索引已重建（${result.dirCount} 个目录、${result.fileCount} 个文件）`
-          : `目录索引已重建：${result.rootPath}（${result.fileCount} 个文件）`
+          : `目录索引已更新：${result.roots[0] ?? "/"}（${result.fileCount} 个文件）`
       )
     },
   })

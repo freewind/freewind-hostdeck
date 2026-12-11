@@ -1,77 +1,61 @@
-import type {
-  FsIndexBrowseQuery,
-  FsIndexDeleteBody,
-  FsIndexRefreshBody,
-  FsIndexSettings,
-} from "@shared/api-contract"
+import type { FsIndexBrowseQuery, FsIndexSettings } from "@shared/api-contract"
 import {
   browseFsIndex,
-  deleteFsIndex,
-  fetchFsIndexDetails,
+  cleanFsIndex,
   fetchFsIndexSettings,
-  mergeFsIndex,
-  refreshFsIndex,
+  fetchFsIndexStatus,
   updateFsIndexSettings,
 } from "@shared/client-api"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import {
+  type QueryClient,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query"
 
 export const fsIndexKeys = {
   all: ["fs-index"] as const,
-  details: () => ["fs-index", "details"] as const,
-  browse: (query: FsIndexBrowseQuery) => ["fs-index", "browse", query] as const,
+  status: () => ["fs-index", "status"] as const,
+  browse: (query: Partial<FsIndexBrowseQuery>) =>
+    ["fs-index", "browse", query] as const,
   settings: () => ["fs-index", "settings"] as const,
 }
 
-export const useFsIndexDetailsQuery = () =>
+export const useFsIndexStatusQuery = () =>
   useQuery({
-    queryKey: fsIndexKeys.details(),
-    queryFn: () => fetchFsIndexDetails(),
+    queryKey: fsIndexKeys.status(),
+    queryFn: fetchFsIndexStatus,
+    staleTime: 5_000,
   })
 
 export const useFsIndexBrowseQuery = (
-  query: FsIndexBrowseQuery,
-  enabled = true
+  query: Partial<FsIndexBrowseQuery>,
+  enabled: boolean
 ) =>
   useQuery({
     queryKey: fsIndexKeys.browse(query),
     queryFn: () => browseFsIndex(query),
     enabled,
+    staleTime: 5_000,
   })
 
 export const useFsIndexSettingsQuery = () =>
   useQuery({
     queryKey: fsIndexKeys.settings(),
-    queryFn: () => fetchFsIndexSettings(),
+    queryFn: fetchFsIndexSettings,
+    staleTime: 10_000,
   })
 
-const invalidateAllIndexConsumers = (
-  queryClient: ReturnType<typeof useQueryClient>
-) => {
+const invalidateAllIndexConsumers = (queryClient: QueryClient) => {
   void queryClient.invalidateQueries({ queryKey: fsIndexKeys.all })
   void queryClient.invalidateQueries({ queryKey: ["files"] })
   void queryClient.invalidateQueries({ queryKey: ["disk-growth"] })
 }
 
-export const useRefreshFsIndexMutation = () => {
+export const useCleanFsIndexMutation = () => {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (body: FsIndexRefreshBody) => refreshFsIndex(body),
-    onSuccess: () => invalidateAllIndexConsumers(queryClient),
-  })
-}
-
-export const useDeleteFsIndexMutation = () => {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (body: FsIndexDeleteBody) => deleteFsIndex(body),
-    onSuccess: () => invalidateAllIndexConsumers(queryClient),
-  })
-}
-
-export const useMergeFsIndexMutation = () => {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: () => mergeFsIndex(),
+    mutationFn: () => cleanFsIndex(),
     onSuccess: () => invalidateAllIndexConsumers(queryClient),
   })
 }
@@ -82,7 +66,7 @@ export const useUpdateFsIndexSettingsMutation = () => {
     mutationFn: (body: FsIndexSettings) => updateFsIndexSettings(body),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: fsIndexKeys.settings() })
-      void queryClient.invalidateQueries({ queryKey: fsIndexKeys.details() })
+      void queryClient.invalidateQueries({ queryKey: fsIndexKeys.status() })
     },
   })
 }

@@ -13,6 +13,7 @@ import { ActionResponseSchema } from "@shared/api-contract/schemas/common"
 import { DiskSnapshotDeleteResultSchema } from "@shared/api-contract/schemas/tasks"
 import { fileMutationLockTarget } from "@shared/task-targets"
 import { diskGrowthStore, submitScanTask } from "../service"
+import { getDiskGrowthSettingsStore } from "../settings"
 import {
   DISCARD_KIND,
   entryTaskTarget,
@@ -24,6 +25,13 @@ import {
 /** 扫描要提交任务，因此需要由运行时注入；其余读接口只用共享 store。 */
 export const createDiskGrowthApp = (runtime: TaskRuntime) =>
   createDomainApp()
+    .openapi(diskGrowthRoutes.getSettings, (c) =>
+      c.json(getDiskGrowthSettingsStore().getSettings(), 200)
+    )
+    .openapi(diskGrowthRoutes.updateSettings, (c) => {
+      const body = c.req.valid("json")
+      return c.json(getDiskGrowthSettingsStore().updateSettings(body), 200)
+    })
     .openapi(diskGrowthRoutes.listScans, (c) =>
       c.json({ snapshots: diskGrowthStore().listSnapshots() }, 200)
     )

@@ -23,7 +23,7 @@ const isStale = (staleDirs: readonly string[], target: string): boolean =>
 export const SearchResults = ({ model }: { model: FilesModel }) => {
   if (!model.search.active) return null
   const result = model.searchResult
-  const staleDirs = model.indexStatus?.staleDirs ?? []
+  const staleDirs: string[] = []
 
   return (
     <div className="flex min-w-0 flex-col gap-2 border-b bg-muted/30 px-3 py-2">

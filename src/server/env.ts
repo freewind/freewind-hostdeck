@@ -20,13 +20,6 @@ export const DATA_DIR = path.join(PROJECT_ROOT, "data")
 /** 本机模型目录（whisper 等）：不入库，由脚本下载后由应用静态提供。 */
 export const MODELS_DIR = path.join(DATA_DIR, "models")
 /**
- * 统一文件系统紧凑二进制索引目录（.fsidx 快照、子树补丁与增量变更）。
- * 删掉后可通过扫描重建；测试可用 HOSTDECK_FS_INDEX_DIR 指向临时目录。
- */
-export const FS_INDEX_DIR = path.resolve(
-  process.env.HOSTDECK_FS_INDEX_DIR ?? path.join(DATA_DIR, "fs-index")
-)
-/**
  * 两个库文件，按「删掉会不会丢内容」分开：
  * - 设置库：配置与历史记录，不可删除，体积小；
  * - 缓存库：扫描结果、流量采样、任务与调用记录，删掉后应用自动重建。

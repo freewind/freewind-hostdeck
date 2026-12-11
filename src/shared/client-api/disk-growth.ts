@@ -1,5 +1,6 @@
 import type {
   ActionResponse,
+  DiskGrowthSettings,
   DiskSnapshotDeleteResult,
   EntriesResponse,
   ScansResponse,
@@ -86,4 +87,16 @@ export const fetchTree = async (options: {
 }): Promise<TreeResponse> =>
   unwrapResponse<TreeResponse>(
     await diskGrowthApi.api["disk-growth"].tree.$get({ query: options })
+  )
+
+export const fetchDiskGrowthSettings = async (): Promise<DiskGrowthSettings> =>
+  unwrapResponse<DiskGrowthSettings>(
+    await diskGrowthApi.api["disk-growth"].settings.$get()
+  )
+
+export const updateDiskGrowthSettings = async (
+  body: DiskGrowthSettings
+): Promise<DiskGrowthSettings> =>
+  unwrapResponse<DiskGrowthSettings>(
+    await diskGrowthApi.api["disk-growth"].settings.$put({ json: body })
   )

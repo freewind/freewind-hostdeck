@@ -13,15 +13,9 @@ import {
 import {
   FsIndexBrowseQuerySchema,
   FsIndexBrowseResponseSchema,
-  FsIndexDeleteBodySchema,
-  FsIndexDeleteResultSchema,
-  FsIndexDetailsSchema,
-  FsIndexIncrementalCheckResponseSchema,
-  FsIndexMergeResultSchema,
+  FsIndexCleanResultSchema,
   FsIndexRebuildBodySchema,
   FsIndexRebuildResultSchema,
-  FsIndexRefreshBodySchema,
-  FsIndexRefreshResultSchema,
   FsIndexSearchBodySchema,
   FsIndexSearchResultSchema,
   FsIndexSettingsSchema,
@@ -35,15 +29,8 @@ export const fsIndexRoutes = {
     method: "get",
     path: toOpenApiPath(ApiPath.fsIndexStatus),
     responses: {
-      200: jsonContent(FsIndexStatusSchema, "统一文件系统索引状态"),
-      ...commonErrorResponses,
-    },
-  }),
-  getDetails: createRoute({
-    method: "get",
-    path: toOpenApiPath(ApiPath.fsIndexDetails),
-    responses: {
-      200: jsonContent(FsIndexDetailsSchema, "统一文件系统索引文件与增量明细"),
+      200: jsonContent(FsIndexStatusSchema, "文件索引状态与统计"),
+      ...conflictError,
       ...commonErrorResponses,
     },
   }),
@@ -66,7 +53,8 @@ export const fsIndexRoutes = {
     method: "get",
     path: toOpenApiPath(ApiPath.fsIndexSettings),
     responses: {
-      200: jsonContent(FsIndexSettingsSchema, "文件索引服务设置"),
+      200: jsonContent(FsIndexSettingsSchema, "获取 freewind-fs-index 配置"),
+      ...conflictError,
       ...commonErrorResponses,
     },
   }),
@@ -77,22 +65,9 @@ export const fsIndexRoutes = {
       body: jsonBody(FsIndexSettingsSchema),
     },
     responses: {
-      200: jsonContent(FsIndexSettingsSchema, "已保存文件索引服务设置"),
+      200: jsonContent(FsIndexSettingsSchema, "更新 freewind-fs-index 配置"),
+      ...conflictError,
       ...commonErrorResponses,
-    },
-  }),
-  incrementalCheck: createRoute({
-    method: "get",
-    path: toOpenApiPath(ApiPath.fsIndexIncrementalCheck),
-    tags: ["文件索引"],
-    summary: "检查是否可执行基于 FSEvents 的全盘增量扫描",
-    responses: {
-      200: {
-        description: "检查结果",
-        content: {
-          "application/json": { schema: FsIndexIncrementalCheckResponseSchema },
-        },
-      },
     },
   }),
   rebuild: createRoute({
@@ -103,32 +78,17 @@ export const fsIndexRoutes = {
       body: jsonBody(FsIndexRebuildBodySchema),
     },
     responses: {
-      200: jsonContent(FsIndexRebuildResultSchema, "索引重建完成"),
-      202: jsonContent(TaskAcceptedSchema, "已受理后台索引重建任务"),
+      201: jsonContent(FsIndexRebuildResultSchema, "索引更新完成"),
+      202: jsonContent(TaskAcceptedSchema, "已受理后台更新任务"),
       ...conflictError,
       ...commonErrorResponses,
     },
   }),
-  refresh: createRoute({
+  clean: createRoute({
     method: "post",
-    path: toOpenApiPath(ApiPath.fsIndexRefresh),
-    request: {
-      body: jsonBody(FsIndexRefreshBodySchema),
-    },
+    path: toOpenApiPath(ApiPath.fsIndexClean),
     responses: {
-      200: jsonContent(FsIndexRefreshResultSchema, "增量刷新完成"),
-      ...conflictError,
-      ...commonErrorResponses,
-    },
-  }),
-  delete: createRoute({
-    method: "post",
-    path: toOpenApiPath(ApiPath.fsIndexDelete),
-    request: {
-      body: jsonBody(FsIndexDeleteBodySchema),
-    },
-    responses: {
-      200: jsonContent(FsIndexDeleteResultSchema, "索引删除完成"),
+      200: jsonContent(FsIndexCleanResultSchema, "清空索引文件"),
       ...conflictError,
       ...commonErrorResponses,
     },
@@ -136,20 +96,11 @@ export const fsIndexRoutes = {
   search: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.fsIndexSearch),
-    tags: ["文件索引"],
-    summary:
-      "按多根目录、glob、gitignore 排除、叶子 fuzzy 匹配与先排序后 limit 搜索索引",
-    request: { body: jsonBody(FsIndexSearchBodySchema) },
-    responses: {
-      200: jsonContent(FsIndexSearchResultSchema, "搜索结果"),
-      400: { description: "索引未就绪或请求参数无效" },
+    request: {
+      body: jsonBody(FsIndexSearchBodySchema),
     },
-  }),
-  merge: createRoute({
-    method: "post",
-    path: toOpenApiPath(ApiPath.fsIndexMerge),
     responses: {
-      200: jsonContent(FsIndexMergeResultSchema, "索引合并完成"),
+      200: jsonContent(FsIndexSearchResultSchema, "结构化索引检索结果"),
       ...conflictError,
       ...commonErrorResponses,
     },

@@ -7,6 +7,7 @@ import type {
   TaskAcceptedSchema,
 } from "./schemas/common"
 import type {
+  DiskGrowthSettingsSchema,
   EntriesResponseSchema,
   GrowthEntrySchema,
   ScanSnapshotSchema,
@@ -32,28 +33,17 @@ import type {
   FsIndexBrowseNodeSchema,
   FsIndexBrowseQuerySchema,
   FsIndexBrowseResponseSchema,
-  FsIndexDeleteBodySchema,
-  FsIndexDeleteResultSchema,
-  FsIndexDeleteTargetSchema,
-  FsIndexDetailsSchema,
-  FsIndexIncrementalCheckResponseSchema,
-  FsIndexMergeResultSchema,
-  FsIndexMutationEntrySchema,
-  FsIndexMutationsDetailSchema,
-  FsIndexPatchDetailSchema,
-  FsIndexPatchSummarySchema,
+  FsIndexCleanResultSchema,
   FsIndexRebuildBodySchema,
   FsIndexRebuildResultSchema,
   FsIndexRebuildScopeSchema,
-  FsIndexRefreshBodySchema,
-  FsIndexRefreshResultSchema,
   FsIndexSearchBodySchema,
   FsIndexSearchItemSchema,
   FsIndexSearchResultSchema,
-  FsIndexSearchSortBySchema,
-  FsIndexSearchSortOrderSchema,
   FsIndexSettingsSchema,
-  FsIndexSnapshotSummarySchema,
+  FsIndexSkippedPathSchema,
+  FsIndexSortBySchema,
+  FsIndexSortOrderSchema,
   FsIndexStatusSchema,
 } from "./schemas/fs-index"
 import type {
@@ -63,6 +53,7 @@ import type {
   TaskProgressSchema,
   TaskStatusSchema,
 } from "./schemas/tasks"
+export type DiskGrowthSettings = z.infer<typeof DiskGrowthSettingsSchema>
 export type ScanSnapshot = z.infer<typeof ScanSnapshotSchema>
 export type GrowthEntry = z.infer<typeof GrowthEntrySchema>
 export type ScansResponse = z.infer<typeof ScansResponseSchema>
@@ -229,42 +220,23 @@ export type FileSearchResponse = z.infer<typeof FileSearchResponseSchema>
 export type DirectoryResponse = z.infer<typeof DirectoryResponseSchema>
 export type FileContentResponse = z.infer<typeof FileContentResponseSchema>
 export type UploadResponse = z.infer<typeof UploadResponseSchema>
-export type FsIndexPatchSummary = z.infer<typeof FsIndexPatchSummarySchema>
+export type FsIndexSkippedPath = z.infer<typeof FsIndexSkippedPathSchema>
 export type FsIndexStatus = z.infer<typeof FsIndexStatusSchema>
 export type FsIndexRebuildScope = z.infer<typeof FsIndexRebuildScopeSchema>
 export type FsIndexRebuildBody = z.input<typeof FsIndexRebuildBodySchema>
 export type FsIndexRebuildResult = z.infer<typeof FsIndexRebuildResultSchema>
-export type FsIndexSnapshotSummary = z.infer<
-  typeof FsIndexSnapshotSummarySchema
->
-export type FsIndexPatchDetail = z.infer<typeof FsIndexPatchDetailSchema>
-export type FsIndexMutationEntry = z.infer<typeof FsIndexMutationEntrySchema>
-export type FsIndexMutationsDetail = z.infer<
-  typeof FsIndexMutationsDetailSchema
->
-export type FsIndexDetails = z.infer<typeof FsIndexDetailsSchema>
-export type FsIndexIncrementalCheckResponse = z.infer<
-  typeof FsIndexIncrementalCheckResponseSchema
->
+export type FsIndexCleanResult = z.infer<typeof FsIndexCleanResultSchema>
 export type FsIndexBrowseMode = z.infer<typeof FsIndexBrowseModeSchema>
 export type FsIndexBrowseKind = z.infer<typeof FsIndexBrowseKindSchema>
+export type FsIndexSortBy = z.infer<typeof FsIndexSortBySchema>
+export type FsIndexSortOrder = z.infer<typeof FsIndexSortOrderSchema>
 export type FsIndexBrowseQuery = z.infer<typeof FsIndexBrowseQuerySchema>
 export type FsIndexBrowseNode = z.infer<typeof FsIndexBrowseNodeSchema>
 export type FsIndexBrowseResponse = z.infer<typeof FsIndexBrowseResponseSchema>
 export type FsIndexSettings = z.infer<typeof FsIndexSettingsSchema>
-export type FsIndexRefreshBody = z.input<typeof FsIndexRefreshBodySchema>
-export type FsIndexRefreshResult = z.infer<typeof FsIndexRefreshResultSchema>
-export type FsIndexSearchSortBy = z.infer<typeof FsIndexSearchSortBySchema>
-export type FsIndexSearchSortOrder = z.infer<
-  typeof FsIndexSearchSortOrderSchema
->
 export type FsIndexSearchBody = z.input<typeof FsIndexSearchBodySchema>
 export type FsIndexSearchItem = z.infer<typeof FsIndexSearchItemSchema>
 export type FsIndexSearchResult = z.infer<typeof FsIndexSearchResultSchema>
-export type FsIndexDeleteTarget = z.infer<typeof FsIndexDeleteTargetSchema>
-export type FsIndexDeleteBody = z.input<typeof FsIndexDeleteBodySchema>
-export type FsIndexDeleteResult = z.infer<typeof FsIndexDeleteResultSchema>
-export type FsIndexMergeResult = z.infer<typeof FsIndexMergeResultSchema>
 
 import type {
   CpuInfoSchema,

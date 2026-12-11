@@ -105,18 +105,23 @@ describe("FilesPage Finder workspace", () => {
 
     mockClientApi.fetchFsIndexStatus.mockResolvedValue({
       ready: false,
-      baseSnapshotId: null,
-      baseBuiltAt: null,
+      dataDir: "/tmp/fs-index",
+      indexPath: "/tmp/fs-index/index.fsidx",
+      configPath: "/tmp/fs-index/config.toml",
+      platform: "macos",
+      builtAt: null,
       updatedAt: null,
+      roots: [],
       dirCount: 0,
       fileCount: 0,
       foldedCount: 0,
       totalSize: 0,
+      totalAllocatedSize: 0,
       indexSizeBytes: 0,
-      incomplete: false,
-      patchCount: 0,
-      patches: [],
-      mutationCount: 0,
+      incrementalCapable: false,
+      incrementalReason: "index not built yet",
+      skippedCount: 0,
+      skippedPaths: [],
     })
 
     mockClientApi.fetchDirectory.mockImplementation(async (dir: string) => {

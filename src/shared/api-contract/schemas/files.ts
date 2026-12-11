@@ -111,6 +111,8 @@ export const FileSearchResponseSchema = z.object({
   engine: z.enum(["index", "live"]).optional(),
   /** 索引模式下的最近更新时间（秒级时间戳）；实时扫描时为 null。 */
   indexedAt: z.number().nullable().optional(),
+  /** CLI 检索性能调试信息（可选）。 */
+  debug: z.record(z.string(), z.unknown()).optional(),
 })
 
 /**

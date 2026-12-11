@@ -23,7 +23,7 @@ import {
 } from "@server/common/hono"
 import { PublicOperationError } from "@server/common/public-error"
 import { DATA_DIR } from "@server/env"
-import { recordFsMutationsBestEffort } from "@server/fs-index/store"
+import { triggerDirectoryRefreshBestEffort } from "@server/fs-index/client"
 import { API_BASE } from "@shared/api-path"
 import { isMediaExtension, MEDIA_KINDS, type MediaKind } from "@shared/media"
 import type { Context } from "hono"
@@ -456,7 +456,7 @@ export const deleteMediaItemsSafe = (
   }
 
   store.deleteItemsByIds(kind, deletedIds)
-  if (deletedPaths.length > 0) recordFsMutationsBestEffort(deletedPaths)
+  if (deletedPaths.length > 0) triggerDirectoryRefreshBestEffort(deletedPaths)
   return {
     deletedIds,
     failed,

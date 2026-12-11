@@ -11,8 +11,7 @@ import os from "node:os"
 import path from "node:path"
 import { getRequestListener } from "@hono/node-server"
 import { createApp } from "@server/app"
-import { defaultScanConfig, scanWithNodeWalk } from "@server/fs-index/scanner"
-import { FsIndexStore } from "@server/fs-index/store"
+import { FreewindFsIndexClient } from "@server/fs-index/client"
 import { afterEach, describe, expect, it } from "vitest"
 import { MediaStore } from "./store"
 
@@ -65,7 +64,9 @@ describe("media library endpoints", () => {
       path.join(dbDir, "settings.sqlite3"),
       path.join(dbDir, "cache.sqlite3")
     )
-    const fsIndex = new FsIndexStore(createTempDir("cm-media-fsidx-"))
+    const fsIndex = new FreewindFsIndexClient({
+      dataDir: createTempDir("cm-media-fsidx-"),
+    })
     const app = createApp({ initializeBusiness: false, media: store, fsIndex })
     const port = await listenApp(app)
     const base = `http://127.0.0.1:${port}`
@@ -89,10 +90,15 @@ describe("media library endpoints", () => {
     })
     expect(unreadyScanRes.status).toBe(400)
 
-    // 建立 fs-index 快照后，扫描直接从索引递归读取（含子目录）
-    const cfg = defaultScanConfig({ root: mediaDir })
-    const snap = scanWithNodeWalk(cfg, mediaDir, () => {})
-    fsIndex.saveSubtreePatch(snap, { startedAt: 100, builtAt: 101 })
+    // 建立 freewind-fs-index 索引后，扫描直接从索引流式读取（含子目录）
+    await fsIndex.updateConfig({
+      roots: [mediaDir],
+      exclude: "",
+      fold: [],
+      workers: 2,
+      default_search_limit: 50,
+    })
+    await fsIndex.update({ full: true })
 
     const scanRes = await fetch(`${base}/api/media/music/scan`, {
       method: "POST",

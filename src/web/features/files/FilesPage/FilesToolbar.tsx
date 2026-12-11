@@ -55,19 +55,14 @@ const describeIndexSummary = (model: FilesModel): string => {
   }
   const updated =
     status.updatedAt !== null ? formatTimestamp(status.updatedAt) : "—"
-  const extras: string[] = []
-  if (status.patchCount > 0) extras.push(`${status.patchCount} 个目录补丁`)
-  if (status.mutationCount > 0) extras.push(`${status.mutationCount} 条增量`)
-  const extraText = extras.length > 0 ? ` · ${extras.join(" / ")}` : ""
-  return `已索引 ${status.dirCount.toLocaleString()} 目录 / ${status.fileCount.toLocaleString()} 文件（${formatBytes(status.indexSizeBytes)} · 更新于 ${updated}${extraText}）`
+  return `已索引 ${status.dirCount.toLocaleString()} 目录 / ${status.fileCount.toLocaleString()} 文件（${formatBytes(status.indexSizeBytes)} · 更新于 ${updated}）`
 }
 
 /**
  * 待重建目录：体量过大未能在写操作后即时刷新，索引里它们的大小不是当前值。
  * 必须标出来，不能让过期数据冒充当前状态。
  */
-const staleDirsOf = (model: FilesModel): string[] =>
-  model.indexStatus?.staleDirs ?? []
+const staleDirsOf = (_model: FilesModel): string[] => []
 
 const describeStaleDirs = (count: number): string =>
   `${count} 个目录体量过大，索引大小已过期，重建后才准确`

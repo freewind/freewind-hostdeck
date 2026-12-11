@@ -1,114 +1,64 @@
 import { z } from "@hono/zod-openapi"
 
-export const FsIndexPatchSummarySchema = z.object({
-  id: z.string(),
-  rootPath: z.string(),
-  builtAt: z.number(),
-  dirCount: z.number(),
-  fileCount: z.number(),
-  totalSize: z.number(),
-  indexSizeBytes: z.number(),
-  incomplete: z.boolean(),
-  changedDirs: z.number().optional(),
+export const FsIndexSkippedPathSchema = z.object({
+  path: z.string(),
+  reason: z.string(),
 })
 
 export const FsIndexStatusSchema = z.object({
-  /** 是否已有可用的全盘快照或子树索引。 */
   ready: z.boolean(),
-  baseSnapshotId: z.number().nullable(),
-  /** 最近一次全盘快照生成时间（秒级时间戳）。 */
-  baseBuiltAt: z.number().nullable(),
-  /** 最近一次索引更新时间（含全盘、子树重建与增量变更，秒级时间戳）。 */
+  dataDir: z.string(),
+  indexPath: z.string(),
+  configPath: z.string(),
+  platform: z.string(),
+  /** 首次构建时间（秒级时间戳）。 */
+  builtAt: z.number().nullable(),
+  /** 最近一次更新时间（秒级时间戳）。 */
   updatedAt: z.number().nullable(),
+  roots: z.array(z.string()),
   dirCount: z.number(),
   fileCount: z.number(),
   foldedCount: z.number(),
   totalSize: z.number(),
-  /** 磁盘上当前活跃 .fsidx 文件占用的总字节数。 */
+  totalAllocatedSize: z.number(),
   indexSizeBytes: z.number(),
-  incomplete: z.boolean(),
-  patchCount: z.number(),
-  patches: z.array(FsIndexPatchSummarySchema),
-  mutationCount: z.number(),
-  /** 应用内操作涉及、但因体量过大未能即时刷新的目录：需要手动重建才准确。 */
-  staleDirs: z.array(z.string()),
-  incrementalCapable: z.boolean().optional(),
+  incrementalCapable: z.boolean(),
+  incrementalReason: z.string().nullable(),
+  skippedCount: z.number(),
+  skippedPaths: z.array(FsIndexSkippedPathSchema),
 })
 
 export const FsIndexRebuildScopeSchema = z.enum([
+  "incremental",
   "full",
   "directory",
-  "incremental",
 ])
 
 export const FsIndexRebuildBodySchema = z.object({
-  scope: FsIndexRebuildScopeSchema.default("full"),
-  /** scope 为 directory 时指定要重建的目录路径。 */
+  scope: FsIndexRebuildScopeSchema.default("incremental"),
+  /** scope 为 directory 时指定要更新的目录路径。 */
   path: z.string().optional(),
 })
 
 export const FsIndexRebuildResultSchema = z.object({
   scope: FsIndexRebuildScopeSchema,
-  rootPath: z.string(),
-  snapshotId: z.number().nullable(),
+  mode: z.string(),
+  roots: z.array(z.string()),
+  changedDirs: z.number().nullable(),
+  fallbackReason: z.string().nullable(),
   dirCount: z.number(),
   fileCount: z.number(),
   foldedCount: z.number(),
   totalSize: z.number(),
+  totalAllocatedSize: z.number(),
   indexSizeBytes: z.number(),
-  incomplete: z.boolean(),
-  changedDirs: z.number().optional(),
-})
-
-export const FsIndexSnapshotSummarySchema = z.object({
-  id: z.number(),
-  fileName: z.string(),
-  rootPath: z.string(),
-  startedAt: z.number(),
-  finishedAt: z.number().nullable(),
-  dirCount: z.number(),
-  fileCount: z.number(),
-  foldedCount: z.number(),
-  totalSize: z.number(),
-  indexSizeBytes: z.number(),
-  incomplete: z.boolean(),
-  isCurrent: z.boolean(),
-})
-
-export const FsIndexPatchDetailSchema = FsIndexPatchSummarySchema.extend({
-  fileName: z.string(),
-})
-
-export const FsIndexMutationEntrySchema = z.object({
-  path: z.string(),
-  parent: z.string(),
-  name: z.string(),
-  kind: z.enum(["dir", "file"]),
-  size: z.number(),
-  mtime: z.number(),
-  folded: z.boolean(),
-})
-
-export const FsIndexMutationsDetailSchema = z.object({
-  baseSnapshotId: z.number().nullable(),
+  skippedCount: z.number(),
   updatedAt: z.number(),
-  upsertCount: z.number(),
-  deletedPrefixCount: z.number(),
-  dirSizeDeltaCount: z.number(),
-  touchedCount: z.number(),
-  staleDirs: z.array(z.string()),
-  upsertsPreview: z.array(FsIndexMutationEntrySchema),
-  deletedPrefixes: z.array(z.string()),
+  elapsedMs: z.number(),
 })
 
-export const FsIndexDetailsSchema = z.object({
-  status: FsIndexStatusSchema,
-  indexDir: z.string(),
-  fdAvailable: z.boolean(),
-  fdPath: z.string().nullable(),
-  snapshots: z.array(FsIndexSnapshotSummarySchema),
-  patches: z.array(FsIndexPatchDetailSchema),
-  mutations: FsIndexMutationsDetailSchema,
+export const FsIndexCleanResultSchema = z.object({
+  removed: z.boolean(),
 })
 
 export const FsIndexBrowseModeSchema = z.enum([
@@ -117,16 +67,31 @@ export const FsIndexBrowseModeSchema = z.enum([
   "wildcard",
   "exact",
 ])
+
 export const FsIndexBrowseKindSchema = z.enum(["all", "file", "dir"])
 
+export const FsIndexSortBySchema = z.enum([
+  "score",
+  "name",
+  "size",
+  "allocated",
+  "mtime",
+  "path",
+  "path-length",
+])
+
+export const FsIndexSortOrderSchema = z.enum(["asc", "desc"])
+
 export const FsIndexBrowseQuerySchema = z.object({
-  path: z.string().optional(),
-  query: z.string().optional(),
-  mode: FsIndexBrowseModeSchema.optional(),
-  kind: FsIndexBrowseKindSchema.optional(),
-  snapshotId: z.coerce.number().int().positive().optional(),
-  patchId: z.string().optional(),
-  limit: z.coerce.number().int().min(1).max(1000).optional(),
+  /** 浏览的目标目录或检索的根目录，默认 `/` */
+  path: z.string().default("/"),
+  /** 关键词为空时浏览目录直接子项，非空时在目录内检索 */
+  query: z.string().default(""),
+  mode: FsIndexBrowseModeSchema.default("fuzzy"),
+  kind: FsIndexBrowseKindSchema.default("all"),
+  sort: FsIndexSortBySchema.optional(),
+  order: FsIndexSortOrderSchema.optional(),
+  limit: z.coerce.number().int().min(1).max(2000).default(200),
 })
 
 export const FsIndexBrowseNodeSchema = z.object({
@@ -134,101 +99,53 @@ export const FsIndexBrowseNodeSchema = z.object({
   name: z.string(),
   kind: z.enum(["dir", "file"]),
   size: z.number(),
+  allocatedSize: z.number(),
   mtime: z.number(),
   folded: z.boolean(),
-  source: z.enum(["base", "patch", "delta"]),
+  hidden: z.boolean(),
+  fileCount: z.number().optional(),
+  dirCount: z.number().optional(),
+  score: z.number().optional(),
 })
 
 export const FsIndexBrowseResponseSchema = z.object({
-  rootPath: z.string(),
-  query: z.string().nullable(),
-  sourceLabel: z.string(),
-  nodes: z.array(FsIndexBrowseNodeSchema),
+  path: z.string(),
+  query: z.string(),
+  mode: z.enum(["browse", "search"]),
+  indexedAt: z.number().nullable(),
   totalCount: z.number(),
   truncated: z.boolean(),
-  indexedAt: z.number().nullable(),
+  items: z.array(FsIndexBrowseNodeSchema),
 })
 
 export const FsIndexSettingsSchema = z.object({
-  prunePaths: z.array(z.string()),
-  foldedNames: z.array(z.string()),
-  statWorkers: z.number().int().min(1).max(32),
-  inlineMutationLimit: z.number().int().min(100).max(50000),
-  mutationWalkBudget: z.number().int().min(1000).max(500000),
-  keepSnapshots: z.number().int().min(1).max(100),
-  defaultSearchLimit: z.number().int().min(1).max(10000).default(50),
+  /** 索引根路径列表；留空时由 CLI 自动选择默认根。 */
+  roots: z.array(z.string()),
+  /** .gitignore 风格的排除规则（多行文本）。 */
+  exclude: z.string(),
+  /** 折叠目录名（只计聚合大小、不收录内部子项）。 */
+  fold: z.array(z.string()),
+  /** 扫描并发线程数（0 表示自动）。 */
+  workers: z.number().int().min(0).max(256),
+  /** 默认搜索结果条数上限。 */
+  defaultSearchLimit: z.number().int().min(1).max(10000),
 })
-
-export const FsIndexRefreshBodySchema = z.object({
-  paths: z.array(z.string()).optional(),
-  refreshStale: z.boolean().optional(),
-})
-
-export const FsIndexRefreshResultSchema = z.object({
-  processedPaths: z.array(z.string()),
-  mutationCount: z.number(),
-  staleDirs: z.array(z.string()),
-  updatedAt: z.number(),
-})
-
-export const FsIndexDeleteTargetSchema = z.enum([
-  "patch",
-  "snapshot",
-  "mutations",
-  "all",
-])
-
-export const FsIndexDeleteBodySchema = z.object({
-  target: FsIndexDeleteTargetSchema,
-  patchId: z.string().optional(),
-  snapshotId: z.number().int().positive().optional(),
-})
-
-export const FsIndexDeleteResultSchema = z.object({
-  deletedCount: z.number(),
-  message: z.string(),
-})
-
-export const FsIndexMergeResultSchema = z.object({
-  snapshotId: z.number(),
-  mergedPatches: z.number(),
-  clearedMutations: z.number(),
-  dirCount: z.number(),
-  fileCount: z.number(),
-  foldedCount: z.number(),
-  totalSize: z.number(),
-  indexSizeBytes: z.number(),
-  message: z.string(),
-})
-
-export const FsIndexIncrementalCheckResponseSchema = z.object({
-  canIncremental: z.boolean(),
-  reason: z.string().nullable(),
-  changedDirCount: z.number(),
-})
-
-export const FsIndexSearchSortBySchema = z.enum([
-  "score",
-  "name",
-  "size",
-  "mtime",
-  "path",
-  "pathLength",
-])
-
-export const FsIndexSearchSortOrderSchema = z.enum(["asc", "desc"])
 
 export const FsIndexSearchBodySchema = z.object({
   roots: z.array(z.string()).optional(),
   keyword: z.string().optional(),
+  mode: FsIndexBrowseModeSchema.optional(),
   caseSensitive: z.boolean().optional(),
-  kind: z.enum(["all", "file", "dir"]).optional(),
+  kind: FsIndexBrowseKindSchema.optional(),
+  ext: z.array(z.string()).optional(),
   pathGlob: z.string().optional(),
   exclude: z.array(z.string()).optional(),
   maxDepth: z.number().int().min(1).max(128).optional(),
-  sortBy: FsIndexSearchSortBySchema.optional(),
-  sortOrder: FsIndexSearchSortOrderSchema.optional(),
-  limit: z.number().int().min(1).max(10000).optional(),
+  noHidden: z.boolean().optional(),
+  minSize: z.number().int().min(0).optional(),
+  sortBy: FsIndexSortBySchema.optional(),
+  sortOrder: FsIndexSortOrderSchema.optional(),
+  limit: z.number().int().min(0).max(10000).optional(),
 })
 
 export const FsIndexSearchItemSchema = z.object({
@@ -236,8 +153,10 @@ export const FsIndexSearchItemSchema = z.object({
   name: z.string(),
   kind: z.enum(["dir", "file"]),
   size: z.number(),
+  allocatedSize: z.number(),
   mtime: z.number(),
   folded: z.boolean(),
+  hidden: z.boolean(),
   score: z.number(),
 })
 
@@ -249,4 +168,6 @@ export const FsIndexSearchResultSchema = z.object({
   limit: z.number(),
   truncated: z.boolean(),
   indexedAt: z.number().nullable(),
+  elapsedMs: z.number(),
+  debug: z.record(z.string(), z.unknown()).optional(),
 })

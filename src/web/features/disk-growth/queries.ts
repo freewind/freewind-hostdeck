@@ -1,3 +1,4 @@
+import type { DiskGrowthSettings } from "@shared/api-contract"
 import {
   type ActionResponse,
   type DiskSnapshotDeleteResult,
@@ -7,14 +8,16 @@ import {
 } from "@shared/api-contract"
 import {
   deleteScans as deleteScansApi,
+  fetchDiskGrowthSettings,
   fetchEntries,
   fetchScans,
   fetchTree,
   revealEntry as revealEntryApi,
   trashEntry as trashEntryApi,
+  updateDiskGrowthSettings,
 } from "@shared/client-api"
 import { fileRevealTaskTarget, fileTaskTarget } from "@shared/task-targets"
-import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useDiskGrowthLocalStore } from "@web/features/disk-growth/store"
 import { registerTaskCompletion } from "@web/features/tasks/completion"
 import { useTaskAction } from "@web/hooks/use-task-action"
@@ -24,6 +27,7 @@ import { toast } from "sonner"
 export const diskGrowthKeys = {
   all: ["disk-growth"] as const,
   snapshots: ["disk-growth", "snapshots"] as const,
+  settings: ["disk-growth", "settings"] as const,
   entries: (scanId: number, baseline: number | null, path: string) =>
     ["disk-growth", "entries", scanId, baseline, path] as const,
   search: (scanId: number, baseline: number | null, keyword: string) =>
@@ -204,6 +208,23 @@ export const useTrashEntry = () => {
     onCompleted: (result) => {
       refresh()
       toast.success(result.message)
+    },
+  })
+}
+
+export const useDiskGrowthSettings = () =>
+  useQuery({
+    queryKey: diskGrowthKeys.settings,
+    queryFn: fetchDiskGrowthSettings,
+    staleTime: 10_000,
+  })
+
+export const useUpdateDiskGrowthSettings = () => {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (body: DiskGrowthSettings) => updateDiskGrowthSettings(body),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: diskGrowthKeys.settings })
     },
   })
 }

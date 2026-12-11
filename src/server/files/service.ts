@@ -21,7 +21,7 @@ import type { Readable } from "node:stream"
 import { Transform } from "node:stream"
 import { pipeline } from "node:stream/promises"
 import { PublicOperationError } from "@server/common/public-error"
-import { getFsIndexStore } from "@server/fs-index/store"
+import { getFsIndexClient } from "@server/fs-index/client"
 import { resolveEffectiveFilesSettings } from "@server/server-config/service"
 import type {
   DirectoryResponse,
@@ -379,8 +379,7 @@ export const listDirectory = async (
   const dirEntries = entries.filter((entry) => entry.kind === "dir")
   if (dirEntries.length > 0) {
     try {
-      const index = getFsIndexStore()
-      const sizes = index.getChildDirectorySizes(dir)
+      const sizes = await getChildDirectorySizes(dir)
       for (const entry of dirEntries) {
         const indexed = sizes.get(entry.path)
         if (indexed !== undefined) entry.size = indexed
@@ -1128,4 +1127,23 @@ export const receiveUpload = async (
     size: info.size,
     modified: toSeconds(info.mtimeMs),
   }
+}
+
+/** 通过 freewind-fs-index browse 批量获取直接子目录聚合大小。 */
+export const getChildDirectorySizes = async (
+  dir: string,
+  client = getFsIndexClient()
+) => {
+  const result = new Map<string, number>()
+  try {
+    const res = await client.browse({ path: dir, kind: "dir", limit: 0 })
+    for (const item of res.items) {
+      if (item.kind === "dir") {
+        result.set(item.path, item.size)
+      }
+    }
+  } catch {
+    // 未建索引或 CLI 不可用时静默返回空 Map
+  }
+  return result
 }

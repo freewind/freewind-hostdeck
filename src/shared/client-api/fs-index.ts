@@ -1,15 +1,9 @@
 import type {
   FsIndexBrowseQuery,
   FsIndexBrowseResponse,
-  FsIndexDeleteBody,
-  FsIndexDeleteResult,
-  FsIndexDetails,
-  FsIndexIncrementalCheckResponse,
-  FsIndexMergeResult,
+  FsIndexCleanResult,
   FsIndexRebuildBody,
   FsIndexRebuildResult,
-  FsIndexRefreshBody,
-  FsIndexRefreshResult,
   FsIndexSearchBody,
   FsIndexSearchResult,
   FsIndexSettings,
@@ -27,25 +21,18 @@ const fsIndexApi = createDomainClient<"fsIndex">()
 export const fetchFsIndexStatus = async (): Promise<FsIndexStatus> =>
   unwrapResponse<FsIndexStatus>(await fsIndexApi.api["fs-index"].status.$get())
 
-export const fetchFsIndexDetails = async (): Promise<FsIndexDetails> =>
-  unwrapResponse<FsIndexDetails>(
-    await fsIndexApi.api["fs-index"].details.$get()
-  )
-
 export const browseFsIndex = async (
-  query: FsIndexBrowseQuery
+  query: Partial<FsIndexBrowseQuery>
 ): Promise<FsIndexBrowseResponse> =>
   unwrapResponse<FsIndexBrowseResponse>(
     await fsIndexApi.api["fs-index"].browse.$get({
       query: {
-        ...(query.path ? { path: query.path } : {}),
-        ...(query.query ? { query: query.query } : {}),
-        ...(query.mode ? { mode: query.mode } : {}),
-        ...(query.kind ? { kind: query.kind } : {}),
-        ...(query.snapshotId !== undefined
-          ? { snapshotId: String(query.snapshotId) }
-          : {}),
-        ...(query.patchId ? { patchId: query.patchId } : {}),
+        ...(query.path !== undefined ? { path: query.path } : {}),
+        ...(query.query !== undefined ? { query: query.query } : {}),
+        ...(query.mode !== undefined ? { mode: query.mode } : {}),
+        ...(query.kind !== undefined ? { kind: query.kind } : {}),
+        ...(query.sort !== undefined ? { sort: query.sort } : {}),
+        ...(query.order !== undefined ? { order: query.order } : {}),
         ...(query.limit !== undefined ? { limit: String(query.limit) } : {}),
       },
     })
@@ -64,7 +51,7 @@ export const updateFsIndexSettings = async (
   )
 
 /**
- * 手动触发全盘或指定目录的紧凑索引重建（后台任务，支持断网恢复与防重放）。
+ * 手动触发全盘增量、强制全量或指定目录更新（后台任务，支持断网恢复与防重放）。
  */
 export const rebuildFsIndex = async (
   requestId: string,
@@ -77,30 +64,10 @@ export const rebuildFsIndex = async (
     })
   )
 
-export const refreshFsIndex = async (
-  body: FsIndexRefreshBody
-): Promise<FsIndexRefreshResult> =>
-  unwrapResponse<FsIndexRefreshResult>(
-    await fsIndexApi.api["fs-index"].refresh.$post({ json: body })
+export const cleanFsIndex = async (): Promise<FsIndexCleanResult> =>
+  unwrapResponse<FsIndexCleanResult>(
+    await fsIndexApi.api["fs-index"].clean.$post()
   )
-
-export const deleteFsIndex = async (
-  body: FsIndexDeleteBody
-): Promise<FsIndexDeleteResult> =>
-  unwrapResponse<FsIndexDeleteResult>(
-    await fsIndexApi.api["fs-index"].delete.$post({ json: body })
-  )
-
-export const mergeFsIndex = async (): Promise<FsIndexMergeResult> =>
-  unwrapResponse<FsIndexMergeResult>(
-    await fsIndexApi.api["fs-index"].merge.$post()
-  )
-
-export const checkFsIndexIncremental =
-  async (): Promise<FsIndexIncrementalCheckResponse> =>
-    unwrapResponse<FsIndexIncrementalCheckResponse>(
-      await fsIndexApi.api["fs-index"]["incremental-check"].$get()
-    )
 
 export const searchFsIndex = async (
   body: FsIndexSearchBody

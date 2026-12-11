@@ -105,3 +105,15 @@ export const TreeNodeSchema: z.ZodType<TreeNodeWire> = z
 export const TreeResponseSchema = z.object({
   root: TreeNodeSchema.nullable(),
 })
+
+export const DEFAULT_DISK_GROWTH_MIN_ENTRY_SIZE_MB = 100
+
+export const DiskGrowthSettingsSchema = z.object({
+  /** 磁盘增长快照记录的最小条目体积（MB），默认 100 MB。 */
+  minEntrySizeMb: z
+    .number()
+    .int()
+    .min(1)
+    .max(102400)
+    .default(DEFAULT_DISK_GROWTH_MIN_ENTRY_SIZE_MB),
+})

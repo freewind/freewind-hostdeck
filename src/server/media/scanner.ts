@@ -3,7 +3,10 @@ import { createHash } from "node:crypto"
 import path from "node:path"
 import { promisify } from "node:util"
 import { PublicOperationError } from "@server/common/public-error"
-import { type FsIndexStore, getFsIndexStore } from "@server/fs-index/store"
+import {
+  type FreewindFsIndexClient,
+  getFsIndexClient,
+} from "@server/fs-index/client"
 import type {
   MediaDiscoverDir,
   MediaDiscoverResponse,
@@ -16,12 +19,7 @@ const execFileAsync = promisify(execFile)
 
 const MAX_SCAN_DEPTH = 12
 const MAX_MEDIA_ITEMS = 20_000
-const SKIP_DIR_NAMES = new Set([
-  ".git",
-  "node_modules",
-  ".Trash",
-  "$RECYCLE.BIN",
-])
+const SKIP_DIR_NAMES = [".git", "node_modules", ".Trash", "$RECYCLE.BIN"]
 
 export const mediaItemIdFor = (kind: MediaKind, realFilePath: string): string =>
   createHash("sha256")
@@ -41,57 +39,67 @@ const probeVideoOrAudio = async (
       "ffprobe",
       [
         "-v",
-        "quiet",
-        "-print_format",
+        "error",
+        "-show_entries",
+        "format=duration:stream=width,height,codec_type",
+        "-of",
         "json",
-        "-show_format",
-        "-show_streams",
         filePath,
       ],
-      { timeout: 2_500, maxBuffer: 512 * 1024 }
+      { timeout: 3000 }
     )
     const parsed = JSON.parse(stdout) as {
       format?: { duration?: string }
       streams?: { width?: number; height?: number; codec_type?: string }[]
     }
-    const rawDuration = Number(parsed.format?.duration)
+    const durationRaw = Number(parsed.format?.duration)
     const durationSec =
-      Number.isFinite(rawDuration) && rawDuration >= 0 ? rawDuration : null
-    const videoStream = parsed.streams?.find(
-      (s) => s.codec_type === "video" && typeof s.width === "number"
-    )
-    return {
-      width: videoStream?.width ?? null,
-      height: videoStream?.height ?? null,
-      durationSec,
-    }
+      Number.isFinite(durationRaw) && durationRaw > 0
+        ? Math.round(durationRaw)
+        : null
+    const videoStream = parsed.streams?.find((s) => s.codec_type === "video")
+    const width =
+      typeof videoStream?.width === "number" ? videoStream.width : null
+    const height =
+      typeof videoStream?.height === "number" ? videoStream.height : null
+    return { width, height, durationSec }
   } catch {
     return { width: null, height: null, durationSec: null }
   }
 }
 
-export const scanKindLibrary = async (
-  store: MediaStore,
-  kind: MediaKind,
-  options?: { indexStore?: FsIndexStore }
-): Promise<{
+export type ScanKindResult = {
   items: MediaItem[]
   folderCount: number
   scannedAt: number
-}> => {
+}
+
+/**
+ * 扫描某类媒体库下所有已配置目录，统一通过 `freewind-fs-index search --jsonl` 流式读取，
+ * 不再在应用内遍历文件系统。
+ */
+export const scanKindLibrary = async (
+  store: MediaStore,
+  kind: MediaKind,
+  options?: { fsIndex?: FreewindFsIndexClient; signal?: AbortSignal }
+): Promise<ScanKindResult> => {
   const folders = store.listFolders(kind)
-  const indexStore = options?.indexStore ?? getFsIndexStore()
-  if (!indexStore.getStatus().ready) {
+  const client = options?.fsIndex ?? getFsIndexClient()
+  const status = await client.status(options?.signal)
+  if (!status.ready) {
     throw new PublicOperationError(
       400,
-      "尚未建立文件索引，请先在「文件索引」页执行全盘重建"
+      "尚未建立文件索引，请先在「文件索引」页执行全量重建"
     )
   }
-  const existingMap = new Map(
-    store.listItems(kind).items.map((item) => [item.id, item])
-  )
-  const seenIds = new Set<string>()
+
+  const existingMap = new Map<string, MediaItem>()
+  for (const existing of store.listItems(kind).items) {
+    existingMap.set(existing.id, existing)
+  }
+
   const discovered: MediaItem[] = []
+  const seenIds = new Set<string>()
   const needProbe: MediaItem[] = []
 
   const pushCandidate = (
@@ -99,7 +107,7 @@ export const scanKindLibrary = async (
     filePath: string,
     entryName: string,
     size: number,
-    mtimeSec: number
+    mtimeMs: number
   ): void => {
     if (discovered.length >= MAX_MEDIA_ITEMS) return
     const realPath = filePath
@@ -109,7 +117,7 @@ export const scanKindLibrary = async (
 
     const ext = path.extname(entryName).slice(1).toLowerCase()
     const cached = existingMap.get(id)
-    // 统一索引以秒级 mtime 存储，媒体缓存按秒级对齐对比即可
+    const mtimeSec = Math.floor(mtimeMs / 1000)
     const unchanged =
       cached &&
       cached.size === size &&
@@ -134,18 +142,24 @@ export const scanKindLibrary = async (
     }
   }
 
+  const extensions = [...MEDIA_EXTENSIONS[kind]]
+  const excludeRules = SKIP_DIR_NAMES.map((name) => `${name}/`)
+
   for (const folder of folders) {
     if (discovered.length >= MAX_MEDIA_ITEMS) break
-    const indexedFiles = indexStore.collectFilesUnder(folder.path, {
+    await client.searchStream({
+      roots: [folder.path],
+      kind: "file",
+      noHidden: true,
+      ext: extensions,
+      exclude: excludeRules,
       maxDepth: MAX_SCAN_DEPTH,
       limit: MAX_MEDIA_ITEMS - discovered.length,
-      skipHidden: true,
-      skipDirNames: SKIP_DIR_NAMES,
-      extensions: MEDIA_EXTENSIONS[kind],
+      signal: options?.signal,
+      onItem: (file) => {
+        pushCandidate(folder.id, file.path, file.name, file.size, file.mtime_ms)
+      },
     })
-    for (const file of indexedFiles ?? []) {
-      pushCandidate(folder.id, file.path, file.name, file.size, file.mtime)
-    }
   }
 
   // 有界的并发元信息探测（ffprobe 缺失时自动回落 null）
@@ -180,10 +194,6 @@ export const scanKindLibrary = async (
 
 const DISCOVER_MAX_FILES = 100_000
 
-/**
- * 直接从统一文件索引（fs-index）中查找全盘匹配的媒体文件并聚合成目录树，
- * 不修改媒体库列表，供前端展示目录树供用户勾选添加。
- */
 export type MediaDiscoverProgress = {
   stage: "scanning" | "aggregating"
   scannedNodes: number
@@ -192,188 +202,128 @@ export type MediaDiscoverProgress = {
   percent: number
 }
 
+/**
+ * 通过 `freewind-fs-index search --jsonl` 流式筛选全盘匹配的媒体文件并聚合成目录树，
+ * 支持 AbortSignal 终止子进程。
+ */
 export const discoverMediaDirectoriesAsync = async (
   store: MediaStore,
   kind: MediaKind,
   options?: {
-    indexStore?: FsIndexStore
+    fsIndex?: FreewindFsIndexClient
     signal?: AbortSignal
     onProgress?: (progress: MediaDiscoverProgress) => void
   }
 ): Promise<MediaDiscoverResponse> => {
-  const indexStore = options?.indexStore ?? getFsIndexStore()
-  const status = indexStore.getStatus()
+  const client = options?.fsIndex ?? getFsIndexClient()
+  const status = await client.status(options?.signal)
   if (!status.ready) {
     throw new PublicOperationError(
       400,
-      "尚未建立文件索引，请先在「文件索引」页执行全盘重建"
+      "尚未建立文件索引，请先在「文件索引」页执行全量重建"
     )
   }
 
-  let lastTotalNodes = 0
-  const files = await indexStore.collectFilesUnderAsync("/", {
+  const totalNodes = status.dir_count + status.file_count
+  const existingFolderPaths = new Set(
+    store.listFolders(kind).map((folder) => folder.path)
+  )
+
+  const dirMap = new Map<string, MediaDiscoverDir>()
+  const ensureDirNode = (dirPath: string): MediaDiscoverDir => {
+    const existing = dirMap.get(dirPath)
+    if (existing) return existing
+    const parent =
+      dirPath === "/"
+        ? null
+        : path.posix.dirname(dirPath) === "."
+          ? "/"
+          : path.posix.dirname(dirPath)
+    const node: MediaDiscoverDir = {
+      path: dirPath,
+      parentPath: parent,
+      name: dirPath === "/" ? "/" : path.posix.basename(dirPath),
+      directCount: 0,
+      totalCount: 0,
+      directSize: 0,
+      totalSize: 0,
+      alreadyAdded: existingFolderPaths.has(dirPath),
+    }
+    dirMap.set(dirPath, node)
+    if (parent !== null) ensureDirNode(parent)
+    return node
+  }
+
+  let matchedFiles = 0
+  let lastProgressAt = 0
+
+  options?.onProgress?.({
+    stage: "scanning",
+    scannedNodes: 0,
+    totalNodes,
+    matchedFiles: 0,
+    percent: 5,
+  })
+
+  await client.searchStream({
+    kind: "file",
+    noHidden: true,
+    ext: [...MEDIA_EXTENSIONS[kind]],
+    exclude: SKIP_DIR_NAMES.map((name) => `${name}/`),
     maxDepth: 64,
     limit: DISCOVER_MAX_FILES,
-    skipHidden: true,
-    skipDirNames: SKIP_DIR_NAMES,
-    extensions: MEDIA_EXTENSIONS[kind],
     signal: options?.signal,
-    onProgress: (p) => {
-      lastTotalNodes = p.totalNodes
-      const percent =
-        p.totalNodes > 0
-          ? Math.min(95, Math.round((p.scannedNodes / p.totalNodes) * 95))
-          : 0
-      options?.onProgress?.({
-        stage: "scanning",
-        scannedNodes: p.scannedNodes,
-        totalNodes: p.totalNodes,
-        matchedFiles: p.matchedFiles,
-        percent,
-      })
+    onItem: (file) => {
+      matchedFiles += 1
+      const dirPath = path.posix.dirname(file.path) || "/"
+      const leaf = ensureDirNode(dirPath)
+      leaf.directCount += 1
+      leaf.directSize += file.size
+
+      let cursor: string | null = dirPath
+      while (cursor !== null) {
+        const node = ensureDirNode(cursor)
+        node.totalCount += 1
+        node.totalSize += file.size
+        cursor = node.parentPath
+      }
+
+      const now = Date.now()
+      if (now - lastProgressAt >= 150) {
+        lastProgressAt = now
+        options?.onProgress?.({
+          stage: "scanning",
+          scannedNodes: Math.min(totalNodes, matchedFiles),
+          totalNodes,
+          matchedFiles,
+          percent: Math.min(
+            90,
+            10 + Math.round((matchedFiles / DISCOVER_MAX_FILES) * 80)
+          ),
+        })
+      }
     },
   })
-  const list = files ?? []
 
   options?.onProgress?.({
     stage: "aggregating",
-    scannedNodes: lastTotalNodes,
-    totalNodes: lastTotalNodes,
-    matchedFiles: list.length,
+    scannedNodes: totalNodes,
+    totalNodes,
+    matchedFiles,
     percent: 98,
   })
 
-  const existingFolderPaths = new Set(
-    store.listFolders(kind).map((folder) => folder.path)
-  )
-
-  const dirMap = new Map<string, MediaDiscoverDir>()
-  const ensureDirNode = (dirPath: string): MediaDiscoverDir => {
-    const existing = dirMap.get(dirPath)
-    if (existing) return existing
-    const parent =
-      dirPath === "/"
-        ? null
-        : path.posix.dirname(dirPath) === "."
-          ? "/"
-          : path.posix.dirname(dirPath)
-    const node: MediaDiscoverDir = {
-      path: dirPath,
-      parentPath: parent,
-      name: dirPath === "/" ? "/" : path.posix.basename(dirPath),
-      directCount: 0,
-      totalCount: 0,
-      directSize: 0,
-      totalSize: 0,
-      alreadyAdded: existingFolderPaths.has(dirPath),
-    }
-    dirMap.set(dirPath, node)
-    if (parent !== null) ensureDirNode(parent)
-    return node
-  }
-
-  for (const file of list) {
-    const dirPath = path.posix.dirname(file.path) || "/"
-    const leaf = ensureDirNode(dirPath)
-    leaf.directCount += 1
-    leaf.directSize += file.size
-
-    let cursor: string | null = dirPath
-    while (cursor !== null) {
-      const node = ensureDirNode(cursor)
-      node.totalCount += 1
-      node.totalSize += file.size
-      cursor = node.parentPath
-    }
-  }
-
   const dirs = [...dirMap.values()].sort((a, b) => a.path.localeCompare(b.path))
   return {
     kind,
     rootPath: "/",
-    totalFiles: list.length,
+    totalFiles: matchedFiles,
     totalDirs: dirs.length,
-    truncated: list.length >= DISCOVER_MAX_FILES,
-    indexedAt: status.updatedAt,
-    dirs,
-  }
-}
-
-export const discoverMediaDirectories = (
-  store: MediaStore,
-  kind: MediaKind,
-  options?: { indexStore?: FsIndexStore }
-): MediaDiscoverResponse => {
-  const indexStore = options?.indexStore ?? getFsIndexStore()
-  const status = indexStore.getStatus()
-  if (!status.ready) {
-    throw new PublicOperationError(
-      400,
-      "尚未建立文件索引，请先在「文件索引」页执行全盘重建"
-    )
-  }
-
-  const files = indexStore.collectFilesUnder("/", {
-    maxDepth: 64,
-    limit: DISCOVER_MAX_FILES,
-    skipHidden: true,
-    skipDirNames: SKIP_DIR_NAMES,
-    extensions: MEDIA_EXTENSIONS[kind],
-  })
-  const list = files ?? []
-
-  const existingFolderPaths = new Set(
-    store.listFolders(kind).map((folder) => folder.path)
-  )
-
-  const dirMap = new Map<string, MediaDiscoverDir>()
-  const ensureDirNode = (dirPath: string): MediaDiscoverDir => {
-    const existing = dirMap.get(dirPath)
-    if (existing) return existing
-    const parent =
-      dirPath === "/"
-        ? null
-        : path.posix.dirname(dirPath) === "."
-          ? "/"
-          : path.posix.dirname(dirPath)
-    const node: MediaDiscoverDir = {
-      path: dirPath,
-      parentPath: parent,
-      name: dirPath === "/" ? "/" : path.posix.basename(dirPath),
-      directCount: 0,
-      totalCount: 0,
-      directSize: 0,
-      totalSize: 0,
-      alreadyAdded: existingFolderPaths.has(dirPath),
-    }
-    dirMap.set(dirPath, node)
-    if (parent !== null) ensureDirNode(parent)
-    return node
-  }
-
-  for (const file of list) {
-    const dirPath = path.posix.dirname(file.path) || "/"
-    const leaf = ensureDirNode(dirPath)
-    leaf.directCount += 1
-    leaf.directSize += file.size
-
-    let cursor: string | null = dirPath
-    while (cursor !== null) {
-      const node = ensureDirNode(cursor)
-      node.totalCount += 1
-      node.totalSize += file.size
-      cursor = node.parentPath
-    }
-  }
-
-  const dirs = [...dirMap.values()].sort((a, b) => a.path.localeCompare(b.path))
-  return {
-    kind,
-    rootPath: "/",
-    totalFiles: list.length,
-    totalDirs: dirs.length,
-    truncated: list.length >= DISCOVER_MAX_FILES,
-    indexedAt: status.updatedAt,
+    truncated: matchedFiles >= DISCOVER_MAX_FILES,
+    indexedAt:
+      status.updated_at_ms !== null
+        ? Math.floor(status.updated_at_ms / 1000)
+        : null,
     dirs,
   }
 }

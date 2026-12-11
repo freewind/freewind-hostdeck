@@ -43,8 +43,8 @@ import {
   registerFlClashRuleSetYamlEndpoint,
 } from "./flclash/handlers"
 import { createFrpApp } from "./frp/handlers"
+import type { FreewindFsIndexClient } from "./fs-index/client"
 import { createFsIndexApp } from "./fs-index/handlers"
-import type { FsIndexStore } from "./fs-index/store"
 import { createGeminiApp } from "./gemini/handlers"
 import { createHardwareApp } from "./hardware/handlers"
 import { createHealthApp } from "./health/handlers"
@@ -125,7 +125,7 @@ export const createApp = (injected?: {
   /** 仅测试使用：替换当前主机功能配置存储。 */
   serverConfig?: ServerConfigStore
   /** 仅测试使用：替换统一文件系统索引存储。 */
-  fsIndex?: FsIndexStore
+  fsIndex?: FreewindFsIndexClient
 }) => {
   const taskRuntime = injected?.tasks ?? createTaskRuntime()
   const hostStore = injected?.hosts ?? getHostStore()

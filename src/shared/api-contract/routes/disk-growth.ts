@@ -13,6 +13,7 @@ import {
 } from "../schemas/common"
 import {
   DeleteScansQuerySchema,
+  DiskGrowthSettingsSchema,
   EntriesQuerySchema,
   EntriesResponseSchema,
   EntryPathBodySchema,
@@ -90,6 +91,25 @@ export const diskGrowthRoutes = {
       200: jsonContent(DiskSnapshotDeleteResultSchema, "已删除快照"),
       202: jsonContent(TaskAcceptedSchema, "已受理后台任务"),
       ...conflictError,
+      ...commonErrorResponses,
+    },
+  }),
+  getSettings: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.diskGrowthSettings),
+    responses: {
+      200: jsonContent(DiskGrowthSettingsSchema, "获取磁盘增长设置"),
+      ...commonErrorResponses,
+    },
+  }),
+  updateSettings: createRoute({
+    method: "put",
+    path: toOpenApiPath(ApiPath.diskGrowthSettings),
+    request: {
+      body: jsonBody(DiskGrowthSettingsSchema),
+    },
+    responses: {
+      200: jsonContent(DiskGrowthSettingsSchema, "更新磁盘增长设置"),
       ...commonErrorResponses,
     },
   }),

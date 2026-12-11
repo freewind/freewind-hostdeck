@@ -5,12 +5,20 @@ import {
   type TaskRecord,
 } from "@shared/api-contract"
 import { rebuildFsIndex, triggerScan } from "@shared/client-api"
-import { formatBytes, formatSignedBytes } from "@shared/format"
+import { describeError, formatBytes, formatSignedBytes } from "@shared/format"
 import { fsIndexRebuildTaskTarget, scanTaskTarget } from "@shared/task-targets"
 import { useQueryClient } from "@tanstack/react-query"
 import { ActionButton } from "@web/components/custom/ActionButton"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { Button } from "@web/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@web/components/ui/dialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -18,6 +26,7 @@ import {
   DropdownMenuTrigger,
 } from "@web/components/ui/dropdown-menu"
 import { Input } from "@web/components/ui/input"
+import { Label } from "@web/components/ui/label"
 import {
   Sheet,
   SheetContent,
@@ -37,8 +46,10 @@ import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
 import { IcicleChart } from "@web/features/disk-growth/IcicleChart"
 import {
   diskGrowthKeys,
+  useDiskGrowthSettings,
   useSelectionRange,
   useSnapshots,
+  useUpdateDiskGrowthSettings,
 } from "@web/features/disk-growth/queries"
 import { useDiskGrowthLocalStore } from "@web/features/disk-growth/store"
 import { registerTaskCompletion } from "@web/features/tasks/completion"
@@ -53,6 +64,7 @@ import {
   MoreHorizontal,
   RefreshCw,
   Search,
+  Settings,
 } from "lucide-react"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
@@ -97,6 +109,10 @@ export const DiskGrowthPage = () => {
   const { snapshots, isLoading } = useSnapshots()
   const isDesktop = useIsDesktop()
   const [snapshotPanelOpen, setSnapshotPanelOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [minEntrySizeMbInput, setMinEntrySizeMbInput] = useState("100")
+  const settingsQuery = useDiskGrowthSettings()
+  const updateSettings = useUpdateDiskGrowthSettings()
   const queryClient = useQueryClient()
   const resetForNewSnapshot = useDiskGrowthLocalStore(
     (state) => state.resetForNewSnapshot
@@ -161,7 +177,7 @@ export const DiskGrowthPage = () => {
     onCompleted: (result) => {
       refreshAfterScan()
       toast.success(
-        `全盘索引已重建（快照 #${result.snapshotId ?? "—"}，共 ${result.fileCount.toLocaleString()} 个文件）`
+        `全盘索引已重建（共 ${result.dirCount.toLocaleString()} 个目录、${result.fileCount.toLocaleString()} 个文件）`
       )
     },
   })
@@ -230,6 +246,18 @@ export const DiskGrowthPage = () => {
               }
             />
             <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                onClick={() => {
+                  setMinEntrySizeMbInput(
+                    String(settingsQuery.data?.minEntrySizeMb ?? 100)
+                  )
+                  setSettingsOpen(true)
+                }}
+              >
+                <Settings />
+                扫描阈值设置（当前 {settingsQuery.data?.minEntrySizeMb ?? 100}{" "}
+                MB）
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={collapseAll}>
                 全部收起
               </DropdownMenuItem>
@@ -255,6 +283,9 @@ export const DiskGrowthPage = () => {
         <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
           <span>
             区间 {range.ids.length} 份 / {spanDays.toFixed(1)} 天
+          </span>
+          <span>
+            最小记录体积：{settingsQuery.data?.minEntrySizeMb ?? 100} MB
           </span>
         </div>
         {/* 顶部只报一句话扫描进度，完整任务详情看任务中心。 */}
@@ -345,6 +376,56 @@ export const DiskGrowthPage = () => {
           </div>
         )}
       </div>
+      <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>磁盘增长设置</DialogTitle>
+            <DialogDescription>
+              配置每次磁盘增长扫描落库时收录的最小目录/文件体积，调整后下次扫描生效。
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-2 py-2">
+            <Label htmlFor="disk-growth-min-size-mb">最小记录体积（MB）</Label>
+            <Input
+              id="disk-growth-min-size-mb"
+              type="number"
+              min={1}
+              max={102400}
+              value={minEntrySizeMbInput}
+              onChange={(event) => setMinEntrySizeMbInput(event.target.value)}
+            />
+            <p className="text-xs text-muted-foreground">
+              默认 100 MB。阈值越小，SQLite 快照收录的条目越多、体积越大。
+            </p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSettingsOpen(false)}>
+              取消
+            </Button>
+            <Button
+              disabled={updateSettings.isPending}
+              onClick={async () => {
+                const parsed = Number.parseInt(minEntrySizeMbInput, 10)
+                if (Number.isNaN(parsed) || parsed < 1 || parsed > 102400) {
+                  toast.error("最小记录体积需为 1 ~ 102400 MB 之间的整数")
+                  return
+                }
+                try {
+                  await updateSettings.mutateAsync({ minEntrySizeMb: parsed })
+                  setSettingsOpen(false)
+                  toast.success(
+                    `已保存最小记录体积：${parsed} MB（下次扫描生效）`
+                  )
+                } catch (error) {
+                  toast.error(describeError(error))
+                }
+              }}
+            >
+              保存
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

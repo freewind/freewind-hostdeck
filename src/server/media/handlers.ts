@@ -6,7 +6,7 @@ import {
   respondPublicError,
 } from "@server/common/hono"
 import { PublicOperationError } from "@server/common/public-error"
-import type { FsIndexStore } from "@server/fs-index/store"
+import type { FreewindFsIndexClient } from "@server/fs-index/client"
 import { mediaRoutes } from "@shared/api-contract/routes/media"
 import { API_BASE } from "@shared/api-path"
 import { MEDIA_KINDS, type MediaKind } from "@shared/media"
@@ -19,7 +19,10 @@ import {
 import type { MediaStore } from "./store"
 import { deleteMediaItemsSafe } from "./transfer"
 
-export const createMediaApp = (store: MediaStore, indexStore?: FsIndexStore) =>
+export const createMediaApp = (
+  store: MediaStore,
+  fsIndex?: FreewindFsIndexClient
+) =>
   createDomainApp()
     .openapi(mediaRoutes.getMediaLibrary, (c) => {
       const params = c.req.valid("param")
@@ -78,7 +81,7 @@ export const createMediaApp = (store: MediaStore, indexStore?: FsIndexStore) =>
       const params = c.req.valid("param")
       try {
         const result = await discoverMediaDirectoriesAsync(store, params.kind, {
-          indexStore,
+          fsIndex,
         })
         return c.json(result, 200)
       } catch (error) {
@@ -88,7 +91,7 @@ export const createMediaApp = (store: MediaStore, indexStore?: FsIndexStore) =>
     .openapi(mediaRoutes.scanMediaLibrary, async (c) => {
       const params = c.req.valid("param")
       try {
-        const result = await scanKindLibrary(store, params.kind, { indexStore })
+        const result = await scanKindLibrary(store, params.kind, { fsIndex })
         return c.json(
           {
             kind: params.kind,
@@ -116,7 +119,7 @@ export const createMediaApp = (store: MediaStore, indexStore?: FsIndexStore) =>
 export const registerMediaDiscoverStreamEndpoint = (
   app: AppHono,
   store: MediaStore,
-  indexStore?: FsIndexStore
+  fsIndex?: FreewindFsIndexClient
 ) => {
   app.get(`${API_BASE}/media/:kind/discover/stream`, (c) => {
     const rawKind = c.req.param("kind")
@@ -150,7 +153,7 @@ export const registerMediaDiscoverStreamEndpoint = (
       }
       try {
         const result = await discoverMediaDirectoriesAsync(store, kind, {
-          indexStore,
+          fsIndex,
           signal: controller.signal,
           onProgress: (p) => {
             void emitProgress(p)

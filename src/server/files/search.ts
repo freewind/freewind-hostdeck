@@ -2,8 +2,11 @@ import { execFile } from "node:child_process"
 import { existsSync, promises as fs } from "node:fs"
 import path from "node:path"
 import { promisify } from "node:util"
-import { compileNameQuery, scoreFileNameString } from "@server/fs-index/match"
-import { type FsIndexStore, getFsIndexStore } from "@server/fs-index/store"
+import {
+  type FreewindFsIndexClient,
+  FreewindFsIndexError,
+  getFsIndexClient,
+} from "@server/fs-index/client"
 import { resolveEffectiveFilesSettings } from "@server/server-config/service"
 import type { FileSearchMatch, FileSearchResponse } from "@shared/api-contract"
 import { isInside, resolveExistingDirectory } from "./service"
@@ -26,25 +29,30 @@ export type FileSearchInput = {
   scope?: "current" | "subtree" | "global"
   maxDepth: number
   limit: number
-  /** 测试可注入受控索引目录，避免读取宿主机真实索引。 */
-  indexStore?: FsIndexStore
+  /** 测试可注入受控 CLI 客户端，避免读取宿主机真实索引。 */
+  fsIndex?: FreewindFsIndexClient
 }
 
-/** 文件名匹配：支持子序列模糊（fuzzy）、子串、通配与精确匹配。 */
+const matchFuzzySubsequence = (haystack: string, needle: string): boolean => {
+  if (needle.length === 0) return true
+  let j = 0
+  for (let i = 0; i < haystack.length && j < needle.length; i += 1) {
+    if (haystack[i] === needle[j]) j += 1
+  }
+  return j === needle.length
+}
+
+/** 文件名匹配：支持子序列模糊（fuzzy）、子串、通配与精确匹配（用于实时扫描回退）。 */
 export const matchFileName = (
   name: string,
   query: string,
   mode: FileSearchInput["mode"],
   caseSensitive: boolean
 ): boolean => {
-  if (mode === "fuzzy") {
-    const compiled = compileNameQuery(query, "fuzzy", caseSensitive)
-    return scoreFileNameString(name, compiled) >= 0
-  }
-
   const haystack = caseSensitive ? name : name.toLowerCase()
   const needle = caseSensitive ? query : query.toLowerCase()
 
+  if (mode === "fuzzy") return matchFuzzySubsequence(haystack, needle)
   if (mode === "exact") return haystack === needle
   if (mode === "substring") return haystack.includes(needle)
   const pattern = needle
@@ -52,7 +60,6 @@ export const matchFileName = (
     .map((char) => {
       if (char === "*") return ".*"
       if (char === "?") return "."
-      // 其余正则元字符转义，用户输入里的 . ( ) [ ] 等按字面匹配
       return char.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
     })
     .join("")
@@ -101,9 +108,9 @@ export const listCandidateFiles = async (
 
 /**
  * 统一搜索入口：
- * - 仅搜文件名（searchContent = false）时，优先走统一紧凑二进制索引（`.fsidx` + 补丁 + 增量），
+ * - 仅搜文件名（searchContent = false）时，优先调用 `freewind-fs-index search --json`，
  *   支持全盘/子树/当前目录的 fuzzy / substring / wildcard / exact 毫秒级检索，同时命中目录与文件；
- * - 若尚未建立任何索引，自动回退到实时 `find` 扫描，不阻塞开箱使用；
+ * - 若尚未建立索引，自动回退到实时 `find` 扫描，不阻塞开箱使用；
  * - 开启搜文件内容时，仍走有界实时读取。
  */
 export const searchFiles = async (
@@ -117,40 +124,56 @@ export const searchFiles = async (
       : await resolveExistingDirectory(input.root)
 
   if (!input.searchContent) {
-    const indexStore = input.indexStore ?? getFsIndexStore()
-    const indexResult = await indexStore.search({
-      query: input.query,
-      mode: input.mode,
-      caseSensitive: input.caseSensitive,
-      rootPath: root,
-      // 全盘模式或索引模式下的含子目录搜索不受 find 的 3 层限制
-      maxDepth: scope === "current" ? 1 : undefined,
-      kind: "all",
-      limit: input.limit,
-    })
+    const client = input.fsIndex ?? getFsIndexClient()
+    try {
+      const res = await client.search({
+        keyword: input.query,
+        roots: [root],
+        mode: input.mode,
+        caseSensitive: input.caseSensitive,
+        maxDepth: scope === "current" ? 1 : undefined,
+        kind: "all",
+        limit: input.limit,
+      })
 
-    if (indexResult !== null) {
-      const matches: FileSearchMatch[] = indexResult.hits
-        .filter((hit) => isInside(root, hit.path))
-        .map((hit) => ({
-          path: hit.path,
-          name: hit.name,
-          kind: hit.kind,
-          size: hit.size,
-          modified: hit.mtime,
+      const matches: FileSearchMatch[] = res.items
+        .filter((item) => isInside(root, item.path))
+        .map((item) => ({
+          path: item.path,
+          name: item.name,
+          kind: item.kind,
+          size: item.size,
+          modified: Math.floor(item.mtime_ms / 1000),
           source: "name",
           snippet: null,
           lineNumber: null,
         }))
 
+      const scannedCandidates =
+        typeof res.debug?.scanned_candidates === "number"
+          ? res.debug.scanned_candidates
+          : res.total_matches
+
       return {
         root,
         query: input.query,
         matches,
-        scannedFiles: indexResult.scannedNodes,
-        truncated: indexResult.truncated,
+        scannedFiles: scannedCandidates,
+        truncated: res.truncated,
         engine: "index",
-        indexedAt: indexResult.indexedAt > 0 ? indexResult.indexedAt : null,
+        indexedAt:
+          res.indexed_at_ms !== null
+            ? Math.floor(res.indexed_at_ms / 1000)
+            : null,
+        debug: res.debug,
+      }
+    } catch (error) {
+      // 未建索引或 CLI 暂不可用时回退到实时 find 扫描
+      if (!(error instanceof FreewindFsIndexError && error.isNotReady)) {
+        console.warn(
+          "[files/search] freewind-fs-index 检索失败，回退实时扫描:",
+          error instanceof Error ? error.message : String(error)
+        )
       }
     }
   }

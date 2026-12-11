@@ -38,7 +38,9 @@ export const TaskResult = ({ task }: { task: TaskRecord }) => {
       <p>
         {result.scope === "full"
           ? "全盘索引重建完成"
-          : `目录索引重建完成（${result.rootPath}）`}
+          : result.scope === "incremental"
+            ? "全盘索引增量更新完成"
+            : `目录索引更新完成（${result.roots[0] ?? "/"}）`}
         ：{result.fileCount} 个文件、{result.dirCount} 个目录，共{" "}
         {formatBytes(result.totalSize)}（索引{" "}
         {formatBytes(result.indexSizeBytes)}）
