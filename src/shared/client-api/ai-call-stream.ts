@@ -1,22 +1,12 @@
 import { ApiPath } from "@shared/api-path"
-import { buildAuthorizationHeader } from "./access-password"
 import {
   type AiAssistantStreamEvent,
   readJsonBody,
   readSseStream,
   toStreamEvent,
 } from "./ai-assistant-stream"
-import {
-  ApiRequestError,
-  assertWriteOnline,
-  dispatchUnauthorized,
-  unwrap,
-} from "./client"
-import {
-  hasProxyUpstreamHeader,
-  isGlobalUnauthorizedResponse,
-  resolveTargetApiPath,
-} from "./host-target"
+import { ApiRequestError, assertWriteOnline, unwrap } from "./client"
+import { resolveTargetApiPath } from "./host-target"
 
 /**
  * AI 通话的对话流。
@@ -48,7 +38,6 @@ export const streamAiCallMessage = async (
     response = await fetch(resolveTargetApiPath(rawPath), {
       method: "POST",
       headers: {
-        ...buildAuthorizationHeader(),
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ prompt: options.prompt }),
@@ -63,15 +52,6 @@ export const streamAiCallMessage = async (
       error,
       true
     )
-  }
-  if (
-    isGlobalUnauthorizedResponse({
-      status: response.status,
-      path: rawPath,
-      hasUpstreamProxyHeader: hasProxyUpstreamHeader(response.headers),
-    })
-  ) {
-    dispatchUnauthorized()
   }
   if (!response.ok) {
     unwrap({ status: response.status, body: await readJsonBody(response) })

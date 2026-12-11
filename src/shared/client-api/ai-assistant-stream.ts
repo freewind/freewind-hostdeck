@@ -1,16 +1,6 @@
 import { ApiPath } from "@shared/api-path"
-import { buildAuthorizationHeader } from "./access-password"
-import {
-  ApiRequestError,
-  assertWriteOnline,
-  dispatchUnauthorized,
-  unwrap,
-} from "./client"
-import {
-  hasProxyUpstreamHeader,
-  isGlobalUnauthorizedResponse,
-  resolveTargetApiPath,
-} from "./host-target"
+import { ApiRequestError, assertWriteOnline, unwrap } from "./client"
+import { resolveTargetApiPath } from "./host-target"
 
 /**
  * SSE 流式端点不在 JSON 契约内（传输例外，返回 text/event-stream），
@@ -214,7 +204,6 @@ export const streamAiAssistantMessage = async (
     response = await fetch(resolveTargetApiPath(rawPath), {
       method: "POST",
       headers: {
-        ...buildAuthorizationHeader(),
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
@@ -232,15 +221,6 @@ export const streamAiAssistantMessage = async (
       error,
       true
     )
-  }
-  if (
-    isGlobalUnauthorizedResponse({
-      status: response.status,
-      path: rawPath,
-      hasUpstreamProxyHeader: hasProxyUpstreamHeader(response.headers),
-    })
-  ) {
-    dispatchUnauthorized()
   }
   if (!response.ok) {
     // 复用统一解包：消息、状态码与 executionStatus 的语义与其它请求一致。
@@ -291,7 +271,6 @@ export const subscribeAiAssistantExecution = async (
     response = await fetch(resolveTargetApiPath(rawPath), {
       method: "GET",
       headers: {
-        ...buildAuthorizationHeader(),
         Accept: "text/event-stream",
       },
       signal: options.signal,
@@ -305,15 +284,6 @@ export const subscribeAiAssistantExecution = async (
       error,
       true
     )
-  }
-  if (
-    isGlobalUnauthorizedResponse({
-      status: response.status,
-      path: rawPath,
-      hasUpstreamProxyHeader: hasProxyUpstreamHeader(response.headers),
-    })
-  ) {
-    dispatchUnauthorized()
   }
   if (!response.ok) {
     unwrap({ status: response.status, body: await readJsonBody(response) })

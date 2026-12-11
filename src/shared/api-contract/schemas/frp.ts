@@ -64,3 +64,10 @@ export const FrpProbeSchema = z.object({
   message: z.string(),
   checkedAt: z.number(),
 })
+
+export const FRP_SERVICE_ACTIONS = ["start", "stop", "restart"] as const
+
+/** 控制整个 frpc 服务的动作。 */
+export const FrpServiceActionSchema = z.object({
+  action: z.enum(FRP_SERVICE_ACTIONS),
+})

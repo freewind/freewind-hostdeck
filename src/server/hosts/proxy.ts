@@ -106,9 +106,6 @@ const handleProxy = async (
   })
   outboundHeaders.host = parsedTarget.host
   outboundHeaders[PROXY_HOP_HEADER] = "1"
-  if (remoteHost.password) {
-    outboundHeaders.authorization = `Bearer ${remoteHost.password}`
-  }
 
   const method = c.req.method.toUpperCase()
   const longRunning = isStreamingOrLongUpload(

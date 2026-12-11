@@ -1,7 +1,6 @@
 import { aiAssistantRoutes } from "./routes/ai-assistant"
 import { aiCallRoutes } from "./routes/ai-call"
 import { aiTopicRoutes } from "./routes/ai-topic"
-import { authRoutes } from "./routes/auth"
 import { caddyRoutes } from "./routes/caddy"
 import { certificatesRoutes } from "./routes/certificates"
 import { collaborationRoutes } from "./routes/collaboration"
@@ -31,7 +30,6 @@ import { trafficRoutes } from "./routes/traffic"
 
 /** 按域拆到 routes/ 下，这里汇总为 OpenAPI 文档生成用的全量路由表。 */
 export const openApiRoutes = {
-  ...authRoutes,
   ...healthRoutes,
   ...hostsRoutes,
   ...serverConfigRoutes,

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 import { Type } from "@earendil-works/pi-ai"
 import { defineTool } from "@earendil-works/pi-coding-agent"
-import { getAuthPassword, resolveServerPort } from "@server/env"
+import { resolveServerPort } from "@server/env"
 import { TASK_REQUEST_ID_HEADER } from "@shared/api-contract/schemas/common"
 
 export const AI_ASSISTANT_TOOL_NAME = "call_hostdeck_api"
@@ -15,8 +15,8 @@ const MAX_BODY_BYTES = 256 * 1024
 const MAX_RESPONSE_BYTES = 64 * 1024
 const REQUEST_TIMEOUT_MS = 60_000
 
-/** 助手不能通过本工具碰自己的会话端点（会递归），也不能改访问密码。 */
-const FORBIDDEN_PREFIXES = ["/api/ai-assistant/", "/api/auth/"] as const
+/** 助手不能通过本工具碰自己的会话端点（会递归），防止递归。 */
+const FORBIDDEN_PREFIXES = ["/api/ai-assistant/"] as const
 const ALLOWED_HOST = "127.0.0.1"
 
 export type ApiRequestInput = {
@@ -42,7 +42,7 @@ export type ApiRequestDecision =
  * 校验并规范化助手要发起的本应用 API 调用。
  *
  * 先按 URL 规则解析（把 `%2e%2e`、`.`、重复斜杠都归一化）再检查，
- * 避免用编码或 `..` 绕过对 /api/ai-assistant/ 与 /api/auth/ 的限制；
+ * 避免用编码或 `..` 绕过对 /api/ai-assistant/ 的限制；
  * 主机必须是本机回环的当前端口，别的地址一律不发。
  */
 export const resolveApiRequest = (
@@ -152,7 +152,7 @@ export const callHostDeckApi = defineTool({
   name: AI_ASSISTANT_TOOL_NAME,
   label: "调用本应用 API",
   description:
-    "通过 freewind-hostdeck 自己的 HTTP API（只允许 127.0.0.1 当前端口）调用应用能力，覆盖只读与写操作端点，例如流量、磁盘、进程、端口、文件、系统服务、Docker、Caddy、FRP、任务。这是操作本应用功能的首选方式：入参由助手侧与应用侧各校验一次。写操作会带上任务请求标识并走任务运行时，返回 202 只表示任务已被接收，完成与否必须再用 GET /api/tasks 查任务状态核实，不能当成已完成；4xx/5xx 一律是失败。这个接口不会替你确认危险动作：杀进程、删文件、重启服务、覆盖配置前，必须先把目标和影响告诉用户并拿到明确同意。path 必须是本应用的真实接口路径，如 /api/docker/containers；不要调用 /api/ai-assistant/* 或 /api/auth/*。",
+    "通过 freewind-hostdeck 自己的 HTTP API（只允许 127.0.0.1 当前端口）调用应用能力，覆盖只读与写操作端点，例如流量、磁盘、进程、端口、文件、系统服务、Docker、Caddy、FRP、任务。这是操作本应用功能的首选方式：入参由助手侧与应用侧各校验一次。写操作会带上任务请求标识并走任务运行时，返回 202 只表示任务已被接收，完成与否必须再用 GET /api/tasks 查任务状态核实，不能当成已完成；4xx/5xx 一律是失败。这个接口不会替你确认危险动作：杀进程、删文件、重启服务、覆盖配置前，必须先把目标和影响告诉用户并拿到明确同意。path 必须是本应用的真实接口路径，如 /api/docker/containers；不要调用 /api/ai-assistant/*。",
   promptGuidelines: [
     "操作本应用功能时优先用 call_hostdeck_api；应用 API 无法满足时才用 read/bash/write/edit/grep/ls。",
     "写操作返回 202 只代表任务已接收：必须用 GET /api/tasks 核实结果，不能当作完成。危险动作先说明目标与影响并得到用户明确确认。",
@@ -183,8 +183,6 @@ export const callHostDeckApi = defineTool({
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
     }
-    const password = getAuthPassword()
-    if (password) headers.Authorization = `Bearer ${password}`
     // 写操作带上任务请求标识：服务端据此复用任务，重试不会变成第二次执行。
     if (write)
       headers[TASK_REQUEST_ID_HEADER] = requestIdForToolCall(toolCallId)

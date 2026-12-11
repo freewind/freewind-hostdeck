@@ -10,7 +10,6 @@ import type {
   DatabaseRestoreState,
 } from "@shared/api-contract"
 import { ApiPath } from "@shared/api-path"
-import { buildAuthorizationHeader } from "./access-password"
 import {
   ApiRequestError,
   createDomainClient,
@@ -178,7 +177,6 @@ const sendUpload = (
     const request = new XMLHttpRequest()
     request.open("POST", resolveTargetApiPath(ApiPath.databaseBackupUpload))
     for (const [key, value] of Object.entries({
-      ...buildAuthorizationHeader(),
       ...originalFileNameHeaders(options?.originalFileName),
     })) {
       request.setRequestHeader(key, value)
@@ -299,7 +297,6 @@ export const downloadDatabaseBackup = async (
       )
     ),
     {
-      headers: buildAuthorizationHeader(),
       signal: options?.signal,
     }
   )

@@ -16,6 +16,7 @@ import {
   FrpConfigSchema,
   FrpProbeBodySchema,
   FrpProbeSchema,
+  FrpServiceActionSchema,
 } from "../schemas/frp"
 
 export const frpRoutes = {
@@ -50,6 +51,21 @@ export const frpRoutes = {
     request: { body: jsonBody(FrpProbeBodySchema) },
     responses: {
       200: jsonContent(FrpProbeSchema, "FRP 探测结果"),
+      ...commonErrorResponses,
+    },
+  }),
+  // 服务控制：启动、停止或重启整个 frpc 服务进程。
+  controlFrpService: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.frpService),
+    request: {
+      headers: TaskRequestIdHeadersSchema,
+      body: jsonBody(FrpServiceActionSchema),
+    },
+    responses: {
+      200: jsonContent(ActionResponseSchema, "FRP 服务操作完成"),
+      202: jsonContent(TaskAcceptedSchema, "已受理后台任务"),
+      ...errorResponses(409),
       ...commonErrorResponses,
     },
   }),

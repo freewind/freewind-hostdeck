@@ -2,15 +2,17 @@ import {
   type ActionResponse,
   type FrpConfigInput,
   type FrpProxy,
+  type FrpServiceAction,
   TASK_KINDS,
 } from "@shared/api-contract"
 import {
+  controlFrpService as controlFrpServiceApi,
   fetchFrpConfig,
   saveFrpConfig as saveFrpConfigApi,
 } from "@shared/client-api"
 import { describeError } from "@shared/format"
 import { configSignature, serializeFrpcToml } from "@shared/frp-format"
-import { frpConfigTaskTarget } from "@shared/task-targets"
+import { frpConfigTaskTarget, serviceTaskTarget } from "@shared/task-targets"
 import { useQueryClient } from "@tanstack/react-query"
 import {
   frpKeys,
@@ -178,11 +180,43 @@ export const useFrp = () => {
     }
   }, [queryClient, local.markSaved])
 
+  const refreshRuntime = useCallback(async () => {
+    try {
+      const persisted = await fetchFrpConfig()
+      queryClient.setQueryData(frpKeys.persisted, persisted)
+      queryClient.setQueryData(frpKeys.config, persisted)
+      const currentDraft = useFrpLocalStore.getState().draft
+      if (currentDraft) {
+        useFrpLocalStore.getState().updateDraft({
+          ...currentDraft,
+          server: persisted.server,
+        })
+      } else {
+        local.markSaved(persisted.savedSignature)
+      }
+    } catch (error) {
+      toast.error(`服务操作已完成，但刷新状态失败：${describeError(error)}`)
+    }
+  }, [queryClient, local.markSaved])
+
   useEffect(() => {
-    registerTaskCompletion(TASK_KINDS.frpConfigSave, async (task) => {
-      if (task.status === "done") await reconcileSaved()
-    })
-  }, [reconcileSaved])
+    const unregisterSave = registerTaskCompletion(
+      TASK_KINDS.frpConfigSave,
+      async (task) => {
+        if (task.status === "done") await reconcileSaved()
+      }
+    )
+    const unregisterService = registerTaskCompletion(
+      TASK_KINDS.frpServiceAction,
+      async (task) => {
+        if (task.status === "done") await refreshRuntime()
+      }
+    )
+    return () => {
+      unregisterSave()
+      unregisterService()
+    }
+  }, [reconcileSaved, refreshRuntime])
 
   /** 重新读取 frpc 配置，结束后才反馈真实结果。 */
   const refresh = async () => {
@@ -197,6 +231,19 @@ export const useFrp = () => {
     run: (requestId, input) => saveFrpConfigApi(requestId, input),
     onCompleted: (result, input) => {
       local.markSaved(configSignature(input))
+      toast.success(result.message)
+    },
+  })
+
+  const serviceAction = useTaskAction<
+    ActionResponse,
+    FrpServiceAction["action"]
+  >({
+    kind: TASK_KINDS.frpServiceAction,
+    target: serviceTaskTarget("user", server?.launchdLabel ?? "frpc"),
+    run: (requestId, action) => controlFrpServiceApi(requestId, { action }),
+    onCompleted: async (result) => {
+      await refreshRuntime()
       toast.success(result.message)
     },
   })
@@ -255,7 +302,10 @@ export const useFrp = () => {
     refresh,
     discardDraft,
     save,
+    controlService: (action: FrpServiceAction["action"]) =>
+      serviceAction.run(action),
     saving: saveAction.busy,
+    serviceBusy: serviceAction.busy,
     probing: local.checking.length > 0,
   }
 }

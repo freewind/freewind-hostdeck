@@ -19,7 +19,6 @@ export type HostRemoteRecord = {
   name: string
   host: string
   port: number
-  password: string
   source: HostSource
   instanceId: string | null
   enabled: boolean
@@ -40,7 +39,6 @@ type RemoteRow = {
   name: string
   host: string
   port: number
-  password: string
   source: string
   instance_id: string | null
   enabled: number
@@ -61,7 +59,6 @@ const SCHEMA = `
     name TEXT NOT NULL,
     host TEXT NOT NULL,
     port INTEGER NOT NULL,
-    password TEXT NOT NULL,
     source TEXT NOT NULL,
     instance_id TEXT,
     enabled INTEGER NOT NULL,
@@ -73,7 +70,7 @@ const SCHEMA = `
     ON host_remote (position, created_at, id);
 `
 
-const REMOTE_COLUMNS = `id, name, host, port, password, source, instance_id,
+const REMOTE_COLUMNS = `id, name, host, port, source, instance_id,
   enabled, position, created_at, updated_at`
 
 const toLocalRecord = (row: LocalRow): HostLocalSettingsRecord => ({
@@ -91,7 +88,6 @@ const toRemoteRecord = (row: RemoteRow): HostRemoteRecord => ({
   name: row.name,
   host: row.host,
   port: row.port,
-  password: row.password,
   source: normalizeHostSource(row.source),
   instanceId: row.instance_id,
   enabled: row.enabled !== 0,
@@ -107,7 +103,6 @@ export const toRemoteHostSummary = (
   name: record.name,
   host: record.host,
   port: record.port,
-  hasPassword: record.password.length > 0,
   source: record.source,
   instanceId: record.instanceId,
   enabled: record.enabled,
@@ -172,6 +167,9 @@ export class HostStore {
       this.db.exec(
         "UPDATE host_remote SET source = 'lan' WHERE source = 'mdns';"
       )
+    }
+    if (remoteCols.includes("password")) {
+      this.db.exec("ALTER TABLE host_remote DROP COLUMN password;")
     }
   }
 
@@ -278,7 +276,6 @@ export class HostStore {
     name: string
     host: string
     port: number
-    password: string
     source: HostSource
     instanceId: string | null
     enabled: boolean
@@ -296,7 +293,6 @@ export class HostStore {
       name: input.name,
       host: input.host,
       port: input.port,
-      password: input.password,
       source: input.source,
       instanceId: input.instanceId,
       enabled: input.enabled,
@@ -307,15 +303,14 @@ export class HostStore {
     this.db
       .prepare(
         `INSERT INTO host_remote (
-          id, name, host, port, password, source, instance_id, enabled, position, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          id, name, host, port, source, instance_id, enabled, position, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         record.id,
         record.name,
         record.host,
         record.port,
-        record.password,
         record.source,
         record.instanceId,
         record.enabled ? 1 : 0,
@@ -332,7 +327,6 @@ export class HostStore {
       name?: string
       host?: string
       port?: number
-      password?: string
       enabled?: boolean
       position?: number
     }
@@ -344,8 +338,6 @@ export class HostStore {
       name: patch.name !== undefined ? patch.name : current.name,
       host: patch.host !== undefined ? patch.host : current.host,
       port: patch.port !== undefined ? patch.port : current.port,
-      password:
-        patch.password !== undefined ? patch.password : current.password,
       enabled: patch.enabled !== undefined ? patch.enabled : current.enabled,
       position:
         patch.position !== undefined ? patch.position : current.position,
@@ -354,14 +346,13 @@ export class HostStore {
     this.db
       .prepare(
         `UPDATE host_remote
-         SET name = ?, host = ?, port = ?, password = ?, enabled = ?, position = ?, updated_at = ?
+         SET name = ?, host = ?, port = ?, enabled = ?, position = ?, updated_at = ?
          WHERE id = ?`
       )
       .run(
         next.name,
         next.host,
         next.port,
-        next.password,
         next.enabled ? 1 : 0,
         next.position,
         next.updatedAt,

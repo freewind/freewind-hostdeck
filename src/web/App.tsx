@@ -1,4 +1,4 @@
-import { clearAccessPasswordCookie, setActiveHostId } from "@shared/client-api"
+import { setActiveHostId } from "@shared/client-api"
 import { FEATURE_KEYS, FEATURE_LABELS, type FeatureKey } from "@shared/features"
 import {
   HOST_URL_PARAM,
@@ -22,7 +22,6 @@ import { AiAssistantButton } from "@web/features/ai-assistant/AiAssistantButton"
 import { AiAssistantDialog } from "@web/features/ai-assistant/AiAssistantDialog"
 import { AiCallPage } from "@web/features/ai-call/AiCallPage"
 import { AiTopicsPage } from "@web/features/ai-topics/AiTopicsPage"
-import { LoginPage } from "@web/features/auth/LoginPage"
 import { CaddyPage } from "@web/features/caddy/CaddyPage"
 import { CertificatesPage } from "@web/features/certificates/CertificatesPage"
 import { DashboardPage } from "@web/features/dashboard/DashboardPage"
@@ -56,12 +55,6 @@ import { SystemServicesPage } from "@web/features/system-services/SystemServices
 import { TaskCenter } from "@web/features/tasks/TaskCenter"
 import { TrafficPage } from "@web/features/traffic/TrafficPage"
 import { VideosPage } from "@web/features/videos/VideosPage"
-import {
-  markAuthenticated,
-  markUnauthenticated,
-  refreshAuthStatus,
-  useAuthStatus,
-} from "@web/hooks/use-auth-status"
 import { ArrowLeft } from "lucide-react"
 import {
   useCallback,
@@ -137,7 +130,7 @@ const useFeatureNavigation = () => {
   return { feature, hostParam: search.host, canGoBack, selectFeature }
 }
 
-const AuthenticatedApp = () => {
+export const App = () => {
   const rootQueryClient = useQueryClient()
   const navigate = useNavigate()
   const { feature, hostParam, canGoBack, selectFeature } =
@@ -205,12 +198,6 @@ const AuthenticatedApp = () => {
   }
 
   // 认证是无状态的：清掉密码 cookie 后整页刷新即可回到登录页。
-  const signOut = (): void => {
-    clearAllHostQueryClients()
-    clearAccessPasswordCookie()
-    window.location.reload()
-  }
-
   const scopedQueryClient = getHostQueryClient(syncedHostId, rootQueryClient)
   const serverConfigQuery = useServerConfigQuery(true, scopedQueryClient)
   const enabledFeatures = useMemo(() => {
@@ -286,15 +273,8 @@ const AuthenticatedApp = () => {
               <div className="ml-auto flex items-center gap-2">
                 <AiAssistantButton />
                 <QueryClientProvider client={scopedQueryClient}>
-                  <TaskCenter key={syncedHostId} authenticated />
+                  <TaskCenter key={syncedHostId} />
                 </QueryClientProvider>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => void signOut()}
-                >
-                  退出登录
-                </Button>
               </div>
             </div>
             {/* 内容区只给确定高度与兜底滚动：各页自己用 min-h-0 flex-1 的局部滚动区。 */}
@@ -383,53 +363,6 @@ const AuthenticatedApp = () => {
       </SidebarProvider>
     </DesktopResizableShell>
   )
-}
-
-export const App = () => {
-  const queryClient = useQueryClient()
-  const { status: authStatus, error: authError } = useAuthStatus()
-
-  useEffect(() => {
-    void refreshAuthStatus(true)
-
-    const onUnauthorized = (): void => {
-      clearAllHostQueryClients()
-      queryClient.clear()
-      markUnauthenticated()
-    }
-    window.addEventListener("hostdeck:unauthorized", onUnauthorized)
-    const onVisibilityChange = (): void => {
-      if (document.visibilityState === "visible" && navigator.onLine) {
-        void refreshAuthStatus(false)
-      }
-    }
-    document.addEventListener("visibilitychange", onVisibilityChange)
-    window.addEventListener("online", onVisibilityChange)
-    return () => {
-      document.removeEventListener("visibilitychange", onVisibilityChange)
-      window.removeEventListener("online", onVisibilityChange)
-      window.removeEventListener("hostdeck:unauthorized", onUnauthorized)
-    }
-  }, [queryClient])
-
-  if (authError)
-    return <div className="p-6 text-sm text-destructive">{authError}</div>
-  if (!authStatus)
-    return (
-      <div className="grid min-h-dvh place-items-center text-sm text-muted-foreground">
-        正在检查登录状态…
-      </div>
-    )
-  if (!authStatus.authenticated) {
-    return (
-      <LoginPage
-        configured={authStatus.configured}
-        onAuthenticated={() => markAuthenticated()}
-      />
-    )
-  }
-
-  return <AuthenticatedApp />
 }
 
 /** 根路由只负责把 ?feature= 与 ?host= 规范化为类型安全的搜索状态，页面分发仍由 App 承担。 */

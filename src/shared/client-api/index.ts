@@ -1,24 +1,15 @@
-export {
-  buildAuthorizationHeader,
-  clearAccessPasswordCookie,
-  readAccessPasswordFromCookie,
-  writeAccessPasswordCookie,
-} from "./access-password"
 export * from "./ai-assistant"
 export * from "./ai-assistant-stream"
 export * from "./ai-call"
 export * from "./ai-call-stream"
 export * from "./ai-topic"
 export * from "./ai-topic-stream"
-export * from "./auth"
-export * from "./auth-types"
 export * from "./caddy"
 export * from "./certificates"
 export {
   ApiRequestError,
   assertWriteOnline,
   createDomainClient,
-  dispatchUnauthorized,
   isWriteMethod,
   newRequestId,
   readApiResult,

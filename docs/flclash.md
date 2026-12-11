@@ -30,7 +30,7 @@
 
 - 规则集存储在 `settings.sqlite3` 的 `flclash_rule_sets` 表中，每条规则只存匹配条件（不写死出口组），保存时同步原子导出标准 Mihomo `classical` YAML 到 `data/flclash/rule-sets/<slug>.yaml`。
 - **本机复用**：直接以 `type: file` 引用导出的本地 YAML，离线可用。
-- **跨设备复用（手机 FlClash / 路由器 OpenClash）**：通过 `GET /api/flclash/rule-sets/:slug/yaml` 拉取，复用统一鉴权中间件（在 Mihomo `rule-providers` 中通过 `header.Authorization: ["Bearer <访问密码>"]` 传递，禁用 URL query 传凭据）。
+- **跨设备复用（手机 FlClash / 路由器 OpenClash）**：通过 `GET /api/flclash/rule-sets/:slug/yaml` 拉取。
 - **合并进任意订阅**：在「规则集」页点击「导出脚本 / YAML」生成标准 FlClash `function main(config)` 覆写脚本，贴入 FlClash「脚本」页即可挂到任意机场订阅；同时支持从当前 `config.yaml`（按出口目标抽离）或历史 `clash_merge_config` 一键导入。
 
 ## GEO 数据库兼容

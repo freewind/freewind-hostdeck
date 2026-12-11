@@ -16,6 +16,7 @@ const KIND_LABELS = {
   [TASK_KINDS.fileRename]: "重命名文件",
   [TASK_KINDS.fileWriteContent]: "保存文件内容",
   [TASK_KINDS.frpConfigSave]: "保存 FRP 配置",
+  [TASK_KINDS.frpServiceAction]: "控制 FRP 服务",
   [TASK_KINDS.serviceAction]: "系统服务操作",
   [TASK_KINDS.dockerAction]: "Docker 操作",
   [TASK_KINDS.dockerColimaAction]: "Colima 操作",

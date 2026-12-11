@@ -254,7 +254,7 @@ export const createFlClashApp = () =>
 
 /**
  * 传输例外端点：直接返回标准 Mihomo classical YAML（text/yaml），
- * 挂载在 auth.middleware 之后，供手机/局域网设备通过 Mihomo rule-providers header 鉴权拉取。
+ * 供手机/局域网设备通过 Mihomo rule-providers 拉取。
  */
 export const registerFlClashRuleSetYamlEndpoint = (app: AppHono): void => {
   app.get(ApiPath.flclashRuleSetYaml, (c) => {

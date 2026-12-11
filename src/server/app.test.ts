@@ -8,12 +8,10 @@ import { createApp } from "@server/app"
 import { CollaborationStore } from "@server/collaboration/store"
 import type { DatabaseService } from "@server/database/handlers"
 import { HostStore } from "@server/hosts/store"
-import { AUTH_COOKIE_NAME } from "@shared/auth"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 const tempDirs: string[] = []
 const servers: http.Server[] = []
-const originalPassword = process.env.HOSTDECK_PASSWORD
 
 const createTempDb = (name: string): string => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "cm-app-test-"))
@@ -113,11 +111,6 @@ const createStubDatabase = (
 
 afterEach(async () => {
   vi.useRealTimers()
-  if (originalPassword === undefined) {
-    delete process.env.HOSTDECK_PASSWORD
-  } else {
-    process.env.HOSTDECK_PASSWORD = originalPassword
-  }
   await Promise.all(
     servers.splice(0).map(
       (server) =>
@@ -132,80 +125,19 @@ afterEach(async () => {
 })
 
 describe("Hono HTTP boundary parity", () => {
-  it("鉴权：未配置密码 fail-closed，错误登录 5 次限流 429，正确登录后 Cookie 与 Bearer 均可访问", async () => {
-    delete process.env.HOSTDECK_PASSWORD
+  it("基础端点：health 返回 200，未知接口返回 404 JSON", async () => {
     const app = createApp({
       initializeBusiness: false,
-      hosts: new HostStore(createTempDb("settings-auth.sqlite3")),
+      hosts: new HostStore(createTempDb("settings-health.sqlite3")),
       database: createStubDatabase(),
     })
     const base = await listenApp(app)
 
-    const statusUnconfigured = await fetch(`${base}/api/auth/status`)
-    expect(statusUnconfigured.status).toBe(200)
-    expect(await statusUnconfigured.json()).toEqual({
-      configured: false,
-      authenticated: false,
-    })
+    const healthRes = await fetch(`${base}/api/health`)
+    expect(healthRes.status).toBe(200)
+    expect(await healthRes.json()).toEqual({ ok: true })
 
-    const unconfiguredHealth = await fetch(`${base}/api/health`)
-    expect(unconfiguredHealth.status).toBe(401)
-
-    process.env.HOSTDECK_PASSWORD = "top-secret-password"
-
-    vi.useFakeTimers({ toFake: ["Date"] })
-    vi.setSystemTime(new Date("2026-06-01T00:00:00.000Z"))
-
-    for (let attempt = 0; attempt < 4; attempt++) {
-      const bad = await fetch(`${base}/api/auth/login`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ password: "wrong" }),
-      })
-      expect(bad.status).toBe(401)
-    }
-
-    const fifthBad = await fetch(`${base}/api/auth/login`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ password: "wrong" }),
-    })
-    expect(fifthBad.status).toBe(429)
-
-    const locked = await fetch(`${base}/api/auth/login`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ password: "top-secret-password" }),
-    })
-    expect(locked.status).toBe(429)
-
-    // 锁定超过 60 秒后解锁，正确密码登录并清理限流状态
-    vi.advanceTimersByTime(61_000)
-
-    const okLogin = await fetch(`${base}/api/auth/login`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ password: "top-secret-password" }),
-    })
-    expect(okLogin.status).toBe(200)
-    expect(await okLogin.json()).toEqual({ authenticated: true })
-
-    const healthByCookie = await fetch(`${base}/api/health`, {
-      headers: {
-        cookie: `${AUTH_COOKIE_NAME}=${encodeURIComponent("top-secret-password")}`,
-      },
-    })
-    expect(healthByCookie.status).toBe(200)
-    expect(await healthByCookie.json()).toEqual({ ok: true })
-
-    const healthByBearer = await fetch(`${base}/api/health`, {
-      headers: { authorization: "Bearer top-secret-password" },
-    })
-    expect(healthByBearer.status).toBe(200)
-
-    const missingApi = await fetch(`${base}/api/no-such-endpoint`, {
-      headers: { authorization: "Bearer top-secret-password" },
-    })
+    const missingApi = await fetch(`${base}/api/no-such-endpoint`)
     expect(missingApi.status).toBe(404)
     expect(await missingApi.json()).toEqual({
       message: "接口不存在：GET /api/no-such-endpoint",
@@ -213,7 +145,6 @@ describe("Hono HTTP boundary parity", () => {
   })
 
   it("契约边界：400 参数校验返回 {message, issues}，支持 JSON 数组 query 与 204 无响应体", async () => {
-    process.env.HOSTDECK_PASSWORD = "parity-password"
     const listCalls: unknown[] = []
     const recordCalls: unknown[] = []
     const collabStore = new CollaborationStore(createTempDb("collab.sqlite3"))
@@ -233,15 +164,14 @@ describe("Hono HTTP boundary parity", () => {
       }),
     })
     const base = await listenApp(app)
-    const authHeaders = {
-      authorization: "Bearer parity-password",
+    const jsonHeaders = {
       "content-type": "application/json",
     }
 
     // 1. 校验失败统一回 400 JSON + message/issues
     const badHost = await fetch(`${base}/api/hosts`, {
       method: "POST",
-      headers: authHeaders,
+      headers: jsonHeaders,
       body: JSON.stringify({ name: "" }),
     })
     expect(badHost.status).toBe(400)
@@ -263,8 +193,7 @@ describe("Hono HTTP boundary parity", () => {
       sorts: JSON.stringify([{ column: "id", direction: "desc" }]),
     })
     const recordsRes = await fetch(
-      `${base}/api/database/tables/host_remote/records?${listQuery}`,
-      { headers: authHeaders }
+      `${base}/api/database/tables/host_remote/records?${listQuery}`
     )
     expect(recordsRes.status).toBe(200)
     expect(listCalls).toHaveLength(1)
@@ -286,8 +215,7 @@ describe("Hono HTTP boundary parity", () => {
       ]),
     })
     const recordRes = await fetch(
-      `${base}/api/database/tables/host_remote/record?${keyQuery}`,
-      { headers: authHeaders }
+      `${base}/api/database/tables/host_remote/record?${keyQuery}`
     )
     expect(recordRes.status).toBe(200)
     expect(recordCalls).toHaveLength(1)
@@ -300,7 +228,7 @@ describe("Hono HTTP boundary parity", () => {
     // 3. 204 无响应体（DELETE collaboration topic）
     const deleteRes = await fetch(
       `${base}/api/collaboration/topics/${topic.id}`,
-      { method: "DELETE", headers: authHeaders }
+      { method: "DELETE" }
     )
     expect(deleteRes.status).toBe(204)
     expect(await deleteRes.text()).toBe("")

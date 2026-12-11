@@ -1,12 +1,7 @@
 import type { ServerDomainApps } from "@server/app"
 import { ApiErrorSchema, TASK_REQUEST_ID_HEADER } from "@shared/api-contract"
 import { hc } from "hono/client"
-import { buildAuthorizationHeader } from "./access-password"
-import {
-  hasProxyUpstreamHeader,
-  isGlobalUnauthorizedResponse,
-  resolveTargetApiPath,
-} from "./host-target"
+import { resolveTargetApiPath } from "./host-target"
 import { beginWrite } from "./write-activity"
 
 /**
@@ -40,12 +35,6 @@ const errorMessage = (body: unknown): string | null => {
     return typeof message === "string" && message.trim() ? message : null
   }
   return null
-}
-
-export const dispatchUnauthorized = (): void => {
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new Event("hostdeck:unauthorized"))
-  }
 }
 
 export type ApiResult = {
@@ -163,9 +152,6 @@ const honoFetch: typeof fetch = async (input, init) => {
   const method = (init?.method ?? "GET").toUpperCase()
   const requestHeaders = new Headers(init?.headers)
   // 访问密码从 cookie 读出后放进 Authorization：不依赖 cookie 自动携带。
-  for (const [key, value] of Object.entries(buildAuthorizationHeader())) {
-    requestHeaders.set(key, value)
-  }
   const write = isWriteMethod(method)
   const requestId = requestHeaders.get(TASK_REQUEST_ID_HEADER)
   if (write) assertWriteOnline()
@@ -205,16 +191,6 @@ const honoFetch: typeof fetch = async (input, init) => {
         write,
         requestId
       )
-    }
-    if (
-      isGlobalUnauthorizedResponse({
-        status: response.status,
-        path,
-        hasUpstreamProxyHeader: hasProxyUpstreamHeader(response.headers),
-      }) &&
-      typeof window !== "undefined"
-    ) {
-      dispatchUnauthorized()
     }
     let text: string
     try {

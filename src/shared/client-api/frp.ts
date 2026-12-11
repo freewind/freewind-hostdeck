@@ -4,6 +4,7 @@ import type {
   FrpConfigInput,
   FrpProbe,
   FrpProbeBody,
+  FrpServiceAction,
 } from "@shared/api-contract"
 import {
   createDomainClient,
@@ -34,3 +35,15 @@ export const saveFrpConfig = async (
 /** 探测某条隧道的远程端口是否可连接。 */
 export const probeFrpProxy = async (input: FrpProbeBody): Promise<FrpProbe> =>
   unwrapResponse<FrpProbe>(await frpApi.api.frp.probe.$post({ json: input }))
+
+/** 启动、停止或重启整个 frpc 服务进程。 */
+export const controlFrpService = async (
+  requestId: string,
+  input: FrpServiceAction
+): Promise<Execution<ActionResponse>> =>
+  runExecution<ActionResponse>(() =>
+    frpApi.api.frp.service.$post({
+      json: input,
+      header: taskRequestHeaders(requestId),
+    })
+  )

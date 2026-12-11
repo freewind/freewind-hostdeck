@@ -11,18 +11,13 @@ import type {
 import { MediaItemSchema } from "@shared/api-contract/schemas/media"
 import { ApiPath } from "@shared/api-path"
 import type { MediaKind } from "@shared/media"
-import { buildAuthorizationHeader } from "./access-password"
 import {
   ApiRequestError,
   assertWriteOnline,
   createDomainClient,
-  dispatchUnauthorized,
   unwrapResponse,
 } from "./client"
-import {
-  isGlobalUnauthorizedResponse,
-  resolveTargetApiPath,
-} from "./host-target"
+import { resolveTargetApiPath } from "./host-target"
 import { beginWrite } from "./write-activity"
 
 const mediaApi = createDomainClient<"media">()
@@ -81,21 +76,10 @@ export const discoverMediaFoldersStream = async (
   const response = await fetch(resolveTargetApiPath(streamPath), {
     method: "GET",
     headers: {
-      ...buildAuthorizationHeader(),
       Accept: "text/event-stream",
     },
     signal: options?.signal,
   })
-  if (
-    isGlobalUnauthorizedResponse({
-      status: response.status,
-      path: streamPath,
-      hasUpstreamProxyHeader:
-        response.headers.get("x-host-proxy-upstream") !== null,
-    })
-  ) {
-    dispatchUnauthorized()
-  }
   if (!response.ok || !response.body) {
     let message = `查找失败（HTTP ${response.status}）`
     try {
@@ -232,9 +216,6 @@ export const uploadMediaFile = (
     const uploadPath = `${base}?${query}`
     const request = new XMLHttpRequest()
     request.open("POST", resolveTargetApiPath(uploadPath))
-    for (const [key, value] of Object.entries(buildAuthorizationHeader())) {
-      request.setRequestHeader(key, value)
-    }
     request.setRequestHeader("content-type", "application/octet-stream")
     request.timeout = 10 * 60 * 1000
 
@@ -245,16 +226,6 @@ export const uploadMediaFile = (
     })
     request.addEventListener("load", () => {
       endWrite()
-      if (
-        isGlobalUnauthorizedResponse({
-          status: request.status,
-          path: uploadPath,
-          hasUpstreamProxyHeader:
-            request.getResponseHeader("x-host-proxy-upstream") !== null,
-        })
-      ) {
-        dispatchUnauthorized()
-      }
       let body: unknown = null
       try {
         body = JSON.parse(request.responseText)

@@ -93,10 +93,6 @@ export const FLCLASH_RULE_SETS_DIR = path.resolve(
     path.join(DATA_DIR, "flclash", "rule-sets")
 )
 
-/** 登录密码只从 .env 读取；未配置时返回空串，由调用方按“未配置”处理。 */
-export const getAuthPassword = (): string => process.env.HOSTDECK_PASSWORD ?? ""
-
-export const isAuthConfigured = (): boolean => getAuthPassword() !== ""
 /**
  * 文件管理可访问的根目录：默认整个文件系统，可用 FILE_ROOT 收窄到某个子目录。
  * 所有文件接口的入参路径都必须落在它之下。

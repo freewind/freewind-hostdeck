@@ -54,6 +54,7 @@ import {
   Plus,
   Radar,
   RefreshCw,
+  RotateCcw,
   Search,
   Square,
   Trash2,
@@ -101,6 +102,7 @@ export const FrpPage = () => {
   const isDesktop = useIsDesktop()
   const [formOpen, setFormOpen] = useState(false)
   const [discardOpen, setDiscardOpen] = useState(false)
+  const [stopConfirmOpen, setStopConfirmOpen] = useState(false)
   const [editing, setEditing] = useState<FrpProxy | null>(null)
   const [pendingDelete, setPendingDelete] = useState<FrpProxy | null>(null)
   // 服务端详情与配置预览默认收起：首屏留给隧道列表
@@ -108,15 +110,24 @@ export const FrpPage = () => {
   const [previewOpen, setPreviewOpen] = useState(false)
   useEditProtection(model.dirty || formOpen)
 
-  useHistoryOverlay(formOpen || pendingDelete !== null || discardOpen, () => {
-    setDiscardOpen(false)
-    setFormOpen(false)
-    setEditing(null)
-    setPendingDelete(null)
-  })
+  useHistoryOverlay(
+    formOpen || pendingDelete !== null || discardOpen || stopConfirmOpen,
+    () => {
+      setDiscardOpen(false)
+      setStopConfirmOpen(false)
+      setFormOpen(false)
+      setEditing(null)
+      setPendingDelete(null)
+    }
+  )
 
   const server = model.server
   const launchCommand = server ? launchCommandOf(server) : ""
+
+  const confirmStopService = async (): Promise<void> => {
+    const ok = await model.controlService("stop")
+    if (ok) setStopConfirmOpen(false)
+  }
 
   const openCreate = () => {
     if (model.saving) return
@@ -186,6 +197,47 @@ export const FrpPage = () => {
               <Radar />
               探测全部
             </ActionButton>
+            {server ? (
+              server.state === "running" ? (
+                <>
+                  <ActionButton
+                    variant="outline"
+                    size="sm"
+                    busy={model.serviceBusy}
+                    busyLabel="处理中…"
+                    disabled={model.saving}
+                    onClick={() => void model.controlService("restart")}
+                  >
+                    <RotateCcw />
+                    重启服务
+                  </ActionButton>
+                  <ActionButton
+                    variant="outline"
+                    size="sm"
+                    className="text-destructive"
+                    busy={model.serviceBusy}
+                    busyLabel="停止中…"
+                    disabled={model.saving}
+                    onClick={() => setStopConfirmOpen(true)}
+                  >
+                    <Square />
+                    停止服务
+                  </ActionButton>
+                </>
+              ) : (
+                <ActionButton
+                  variant="outline"
+                  size="sm"
+                  busy={model.serviceBusy}
+                  busyLabel="启动中…"
+                  disabled={model.saving}
+                  onClick={() => void model.controlService("start")}
+                >
+                  <Play />
+                  启动服务
+                </ActionButton>
+              )
+            ) : null}
             <ActionButton
               variant="outline"
               size="sm"
@@ -507,6 +559,30 @@ export const FrpPage = () => {
               <Trash2 />
               删除
             </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog open={stopConfirmOpen} onOpenChange={setStopConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>停止 FRP 服务？</AlertDialogTitle>
+            <AlertDialogDescription>
+              将停止服务 {server?.launchdLabel}
+              ，所有通过 frpc 映射的公网隧道会立即中断，直到再次启动。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={model.serviceBusy}>
+              取消
+            </AlertDialogCancel>
+            <ActionButton
+              variant="destructive"
+              busy={model.serviceBusy}
+              busyLabel="停止中…"
+              onClick={() => void confirmStopService()}
+            >
+              停止服务
+            </ActionButton>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

@@ -46,7 +46,12 @@ import {
   runRenameTask,
   runWriteContentTask,
 } from "@server/files/task"
-import { FRP_SAVE_KIND, runSaveFrpTask } from "@server/frp/task"
+import {
+  FRP_SAVE_KIND,
+  FRP_SERVICE_KIND,
+  runFrpServiceTask,
+  runSaveFrpTask,
+} from "@server/frp/task"
 import {
   FS_INDEX_REBUILD_KIND,
   FsIndexRebuildPayloadSchema,
@@ -309,6 +314,16 @@ export const taskExecutors: TaskExecutor[] = [
     kind: FRP_SAVE_KIND,
     run: async (payload, context) => {
       const outcome = await runSaveFrpTask({
+        payload,
+        report: context.report,
+      })
+      return { result: outcome.result, message: outcome.message }
+    },
+  },
+  {
+    kind: FRP_SERVICE_KIND,
+    run: async (payload, context) => {
+      const outcome = await runFrpServiceTask({
         payload,
         report: context.report,
       })

@@ -1,8 +1,6 @@
 export const API_BASE = "/api" as const
 
 export const ApiPath = {
-  authStatus: `${API_BASE}/auth/status`,
-  authLogin: `${API_BASE}/auth/login`,
   health: `${API_BASE}/health`,
   /** 多主机管理：本机局域网地址、/24 局域网扫描、远程主机配置与同源代理入口。 */
   hosts: `${API_BASE}/hosts`,
@@ -141,6 +139,7 @@ export const ApiPath = {
   mediaUpload: `${API_BASE}/media/:kind/upload`,
   frpConfig: `${API_BASE}/frp/config`,
   frpProbe: `${API_BASE}/frp/probe`,
+  frpService: `${API_BASE}/frp/service`,
   caddyStatus: `${API_BASE}/caddy/status`,
   caddyRules: `${API_BASE}/caddy/rules`,
   caddyValidate: `${API_BASE}/caddy/validate`,

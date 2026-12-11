@@ -9,20 +9,15 @@ import type {
 } from "@shared/api-contract"
 import { UploadResponseSchema } from "@shared/api-contract/schemas/files"
 import { ApiPath } from "@shared/api-path"
-import { buildAuthorizationHeader } from "./access-password"
 import {
   ApiRequestError,
   assertWriteOnline,
   createDomainClient,
-  dispatchUnauthorized,
   taskRequestHeaders,
   unwrapResponse,
 } from "./client"
 import { type Execution, runExecution } from "./execution"
-import {
-  isGlobalUnauthorizedResponse,
-  resolveTargetApiPath,
-} from "./host-target"
+import { resolveTargetApiPath } from "./host-target"
 import { beginWrite } from "./write-activity"
 
 const filesApi = createDomainClient<"files">()
@@ -232,9 +227,6 @@ export const uploadFile = (
     const request = new XMLHttpRequest()
     const uploadPath = `${ApiPath.filesUploads}?${query}`
     request.open("POST", resolveTargetApiPath(uploadPath))
-    for (const [key, value] of Object.entries(buildAuthorizationHeader())) {
-      request.setRequestHeader(key, value)
-    }
     request.setRequestHeader("content-type", "application/octet-stream")
     request.timeout = 10 * 60 * 1000
     const abort = () => request.abort()
@@ -260,16 +252,6 @@ export const uploadFile = (
       }
     })
     request.addEventListener("load", () => {
-      if (
-        isGlobalUnauthorizedResponse({
-          status: request.status,
-          path: uploadPath,
-          hasUpstreamProxyHeader:
-            request.getResponseHeader("x-host-proxy-upstream") !== null,
-        })
-      ) {
-        dispatchUnauthorized()
-      }
       let body: unknown
       try {
         body = JSON.parse(request.responseText)

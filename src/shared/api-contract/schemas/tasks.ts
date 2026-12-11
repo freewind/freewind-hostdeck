@@ -54,6 +54,7 @@ export const TASK_KINDS = {
   fileRename: "file_rename",
   fileWriteContent: "file_write_content",
   frpConfigSave: "frp_config_save",
+  frpServiceAction: "frp_service_action",
   serviceAction: "service_action",
   // 容器/镜像/卷/网络的写操作共用一种 kind；Colima 动作（任务 9）另定
   dockerAction: "docker_action",
@@ -176,6 +177,12 @@ export const FrpConfigSaveTaskSchema = z.object({
   result: ActionResponseSchema.nullable(),
 })
 
+export const FrpServiceActionTaskSchema = z.object({
+  ...taskBase,
+  kind: z.literal(TASK_KINDS.frpServiceAction),
+  result: ActionResponseSchema.nullable(),
+})
+
 export const ServiceActionTaskSchema = z.object({
   ...taskBase,
   kind: z.literal(TASK_KINDS.serviceAction),
@@ -254,6 +261,7 @@ export const TaskRecordSchema = z.discriminatedUnion("kind", [
   FileRenameTaskSchema,
   FileWriteContentTaskSchema,
   FrpConfigSaveTaskSchema,
+  FrpServiceActionTaskSchema,
   ServiceActionTaskSchema,
   DockerActionTaskSchema,
   DockerColimaActionTaskSchema,

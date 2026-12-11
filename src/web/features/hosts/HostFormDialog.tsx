@@ -28,7 +28,6 @@ export type HostFormInitialValue = {
   name: string
   host: string
   port: number
-  hasExistingPassword: boolean
   source: HostSource
   instanceId: string | null
   enabled: boolean
@@ -38,7 +37,6 @@ export type HostFormSubmitPayload = {
   name: string
   host: string
   port: number
-  password: string | undefined
   source: HostSource
   instanceId: string | null
   enabled: boolean
@@ -65,8 +63,6 @@ export const HostFormDialog = ({
   const [name, setName] = useState(initial.name)
   const [host, setHost] = useState(initial.host)
   const [portText, setPortText] = useState(String(initial.port))
-  const [password, setPassword] = useState("")
-  const [clearPassword, setClearPassword] = useState(false)
   const [enabled, setEnabled] = useState(initial.enabled)
   const [localError, setLocalError] = useState<string | null>(null)
   const [testResult, setTestResult] = useState<HostTestResult | null>(null)
@@ -96,11 +92,6 @@ export const HostFormDialog = ({
       const result = await testMutation.mutateAsync({
         host: addressCheck.value,
         port,
-        password: clearPassword ? "" : password || undefined,
-        existingHostId:
-          isEdit && !clearPassword && !password
-            ? (initial.editingHostId ?? undefined)
-            : undefined,
       })
       setTestResult(result)
       if (!name.trim() && result.displayName) {
@@ -131,19 +122,10 @@ export const HostFormDialog = ({
       setLocalError("端口必须是 1-65535 的整数")
       return
     }
-    let nextPassword: string | undefined
-    if (isEdit) {
-      if (clearPassword) nextPassword = ""
-      else if (password.length > 0) nextPassword = password
-      else nextPassword = undefined
-    } else {
-      nextPassword = password
-    }
     await onSubmit({
       name: trimmedName,
       host: addressCheck.value,
       port,
-      password: nextPassword,
       source: initial.source,
       instanceId: initial.instanceId,
       enabled,
@@ -204,45 +186,6 @@ export const HostFormDialog = ({
             </div>
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="host-form-password">目标主机访问密码</Label>
-            <Input
-              id="host-form-password"
-              type="password"
-              placeholder={
-                isEdit && initial.hasExistingPassword
-                  ? "已配置密码，留空则保持不变"
-                  : "对应目标主机 .env 中的 HOSTDECK_PASSWORD"
-              }
-              value={password}
-              disabled={submitting || clearPassword}
-              onChange={(event) => {
-                setPassword(event.target.value)
-                setTestResult(null)
-              }}
-            />
-            {isEdit && initial.hasExistingPassword ? (
-              <div className="flex items-center gap-2 pt-1">
-                <Checkbox
-                  id="host-form-clear-password"
-                  checked={clearPassword}
-                  disabled={submitting}
-                  onCheckedChange={(checked) => {
-                    setClearPassword(checked === true)
-                    if (checked === true) setPassword("")
-                    setTestResult(null)
-                  }}
-                />
-                <Label
-                  htmlFor="host-form-clear-password"
-                  className="text-xs text-muted-foreground"
-                >
-                  清空已保存的密码
-                </Label>
-              </div>
-            ) : null}
-          </div>
-
           <div className="flex items-center gap-2">
             <Checkbox
               id="host-form-enabled"
@@ -254,14 +197,8 @@ export const HostFormDialog = ({
           </div>
 
           {testResult ? (
-            <Alert
-              variant={
-                testResult.reachable && testResult.authenticated
-                  ? "default"
-                  : "destructive"
-              }
-            >
-              {testResult.reachable && testResult.authenticated ? (
+            <Alert variant={testResult.reachable ? "default" : "destructive"}>
+              {testResult.reachable ? (
                 <CheckCircle2 aria-hidden="true" />
               ) : (
                 <TriangleAlert aria-hidden="true" />

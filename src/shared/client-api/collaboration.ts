@@ -20,20 +20,14 @@ import type {
 } from "@shared/api-contract"
 import { CollaborationEventSchema } from "@shared/api-contract/schemas/collaboration"
 import { ApiPath } from "@shared/api-path"
-import { buildAuthorizationHeader } from "./access-password"
 import {
   ApiRequestError,
   assertWriteOnline,
   createDomainClient,
-  dispatchUnauthorized,
   taskRequestHeaders,
   unwrapResponse,
 } from "./client"
-import {
-  hasProxyUpstreamHeader,
-  isGlobalUnauthorizedResponse,
-  resolveTargetApiPath,
-} from "./host-target"
+import { resolveTargetApiPath } from "./host-target"
 
 const collaborationApi = createDomainClient<"collaboration">()
 
@@ -278,19 +272,10 @@ export const subscribeCollaborationEvents = async (options: {
   const response = await fetch(
     resolveTargetApiPath(ApiPath.collaborationEvents),
     {
-      headers: { ...buildAuthorizationHeader(), Accept: "text/event-stream" },
+      headers: { Accept: "text/event-stream" },
       signal: options.signal,
     }
   )
-  if (
-    isGlobalUnauthorizedResponse({
-      status: response.status,
-      path: ApiPath.collaborationEvents,
-      hasUpstreamProxyHeader: hasProxyUpstreamHeader(response.headers),
-    })
-  ) {
-    dispatchUnauthorized()
-  }
   if (!response.ok) {
     throw new ApiRequestError(
       `协作事件订阅失败：HTTP ${response.status}`,

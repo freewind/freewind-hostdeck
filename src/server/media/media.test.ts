@@ -18,7 +18,6 @@ import { MediaStore } from "./store"
 
 const tempDirs: string[] = []
 const servers: http.Server[] = []
-const originalPassword = process.env.HOSTDECK_PASSWORD
 
 const createTempDir = (prefix: string): string => {
   const dir = mkdtempSync(path.join(os.tmpdir(), prefix))
@@ -37,7 +36,6 @@ const listenApp = (app: ReturnType<typeof createApp>): Promise<number> =>
   })
 
 afterEach(async () => {
-  process.env.HOSTDECK_PASSWORD = originalPassword
   await Promise.all(
     servers.splice(0).map(
       (server) =>
@@ -53,7 +51,6 @@ afterEach(async () => {
 
 describe("media library endpoints", () => {
   it("支持配置目录、扫描、HTTP Range 流式读取、上传与删除", async () => {
-    process.env.HOSTDECK_PASSWORD = "media-test-password"
     const dbDir = createTempDir("cm-media-db-")
     const mediaDir = realpathSync(createTempDir("cm-media-files-"))
     mkdirSync(path.join(mediaDir, "sub"), { recursive: true })
@@ -73,7 +70,6 @@ describe("media library endpoints", () => {
     const port = await listenApp(app)
     const base = `http://127.0.0.1:${port}`
     const headers = {
-      Authorization: "Bearer media-test-password",
       "Content-Type": "application/json",
     }
 
@@ -130,7 +126,6 @@ describe("media library endpoints", () => {
     const songId = scanBody.items.find((i) => i.name === "song.mp3")?.id ?? ""
     const rangeRes = await fetch(`${base}/api/media/music/stream/${songId}`, {
       headers: {
-        Authorization: "Bearer media-test-password",
         Range: "bytes=2-5",
       },
     })
@@ -144,7 +139,6 @@ describe("media library endpoints", () => {
       {
         method: "POST",
         headers: {
-          Authorization: "Bearer media-test-password",
           "Content-Type": "application/octet-stream",
         },
         body: "new-audio-data",

@@ -56,7 +56,6 @@
 | --- | --- |
 | `200` / `201` | 读取成功；写入已完成并返回结果 |
 | `400` | 入参非法（页大小、筛选数量、未知列、生成列/主键/BLOB 被写入、值超限） |
-| `401` | 缺少访问密码（全部 7 个端点都在认证之后挂载） |
 | `403` | 该表不允许这个操作（视图、虚拟表、影子表、系统表、没有可靠主键的表） |
 | `404` | 表或记录不存在 |
 | `409` | 状态冲突：签名过期、唯一/非空/CHECK/外键/触发器约束、批量删除里有一条冲突 |
@@ -164,7 +163,7 @@ pnpm vitest run src/server/database/acceptance.test.ts   # 本次端到端验收
 | 3 | 系统表、虚拟表、影子表、视图、无可靠主键表拒写；恶意表列名与注入输入不能变成 SQL | `acceptance.test.ts` › 验收 3 的两条用例；`metadata.test.ts` › never pretends the hidden rowid is a primary key / marks views, virtual tables…；`query.test.ts` › treats injection text as a literal value | 5 类对象写入均为 `403`（虚拟表影子表按能力返回）；`no_pk` 的能力里带 `no_primary_key` 原因且表内 0 行；带空格/引号的表列名可正常写入；`inject_demo; DROP TABLE …` 表名 → `404`、恶意列名 → `400`、注入文本按字面值存回 |
 | 4 | 过期签名 409 不覆盖；约束冲突被拒；批量删除一条失败整体回滚 | `acceptance.test.ts` › 验收 4 的三条用例；`mutations.test.ts` › rejects a stale signature… / rolls the whole batch back… | 另一个连接改过之后用旧签名 `PATCH` → `409` + `executionStatus: not_started`，库里仍是「别人改的」；唯一 → `409`（文案含「唯一约束」且不含原值）、CHECK → `409`、非空 → `409`；批量删除第 3 条冲突 → `409` 且 3 条都还在 |
 | 5 | 离线或重复点击不产生多次写入；结果未知不自动重发、不误报成功 | `acceptance.test.ts` › 验收 5：写入超时按结果未知上报，且没有写入任何数据；`mutation-runner.test.ts` › reports a timeout as unknown and never retries；`DatabasePage.test.tsx` › 重复点击只发送一次 / 结果未知时不重发，只能重新读取核实且不宣称成功；`client-api/database.test.ts` › does not send an offline write | 写入超时 → `500` + `executionStatus: unknown`，表内 0 行；假 worker 的启动日志只 1 次（不重发）；组件层重复点击只调用 1 次；离线时客户端未发出请求；结果未知时按钮禁用、`toast.success` 未调用、核实只触发重新读取 |
-| 6 | 认证保护全部库端点；子进程有超时与有界并发；超时与繁忙可区分 | `acceptance.test.ts` › 验收 6 的三条用例；`query-runner.test.ts` › runs 2 at a time, queues 8 and refuses the rest with 429 / kills a worker that exceeds the timeout…；`mutation-runner.test.ts` › 同名前两条 | 7 个端点无密码都是 `401` 且响应体不含表名；查询并发/队列为 0 时 `GET /tables` → `429`（无 `executionStatus`）；页大小 101 / 删除 101 条 / 9 个筛选都是 `400` |
+| 6 | 子进程有超时与有界并发；超时与繁忙可区分 | `acceptance.test.ts` › 验收 6 的三条用例；`query-runner.test.ts` › runs 2 at a time, queues 8 and refuses the rest with 429 / kills a worker that exceeds the timeout…；`mutation-runner.test.ts` › 同名前两条 | 查询并发/队列为 0 时 `GET /tables` → `429`（无 `executionStatus`）；页大小 101 / 删除 101 条 / 9 个筛选都是 `400` |
 | 7 | 页面入口、表切换、筛选分页、详情、新增、修改、删除与历史返回在组件测试中通过 | `DatabasePage.test.tsx`（23 条）、`RecordList.test.tsx`（12 条）、`RecordFormDialog.test.tsx`（13 条）、`DeleteRecordsDialog.test.tsx`（8 条）、`AppSidebar.test.tsx` › 功能分组里有数据库入口 | 入口可点、切表清空旧筛选、筛选与翻页写进 URL 并触发新查询、详情打开/关闭/返回键关浮层、新增 201 后关闭并重读、修改只提交变化字段、单条与批量删除提交完整主键与签名、取消不发请求 |
 | 8 | `pnpm typecheck` / `lint` / `build` / `test` 通过且既有域未被破坏 | 命令输出（见下） | 见「检查结果」 |
 

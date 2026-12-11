@@ -159,7 +159,6 @@ export const HostSettingsPage = ({
       name: "",
       host: "",
       port: local?.port ?? 51510,
-      hasExistingPassword: false,
       source: "manual",
       instanceId: null,
       enabled: true,
@@ -173,7 +172,6 @@ export const HostSettingsPage = ({
       name: item.name,
       host: item.ip,
       port: item.port,
-      hasExistingPassword: false,
       source: "lan",
       instanceId: item.instanceId,
       enabled: true,
@@ -187,7 +185,6 @@ export const HostSettingsPage = ({
       name: item.name,
       host: item.host,
       port: item.port,
-      hasExistingPassword: item.hasPassword,
       source: item.source,
       instanceId: item.instanceId,
       enabled: item.enabled,
@@ -207,7 +204,6 @@ export const HostSettingsPage = ({
             name: payload.name,
             host: payload.host,
             port: payload.port,
-            password: payload.password,
             enabled: payload.enabled,
           },
         })
@@ -217,7 +213,6 @@ export const HostSettingsPage = ({
           name: payload.name,
           host: payload.host,
           port: payload.port,
-          password: payload.password ?? "",
           source: payload.source,
           instanceId: payload.instanceId,
           enabled: payload.enabled,
@@ -235,7 +230,7 @@ export const HostSettingsPage = ({
     try {
       const result = await testHost.mutateAsync({ hostId: host.id })
       setTestResults((prev) => ({ ...prev, [host.id]: result }))
-      if (result.reachable && result.authenticated) {
+      if (result.reachable) {
         toast.success(`${host.name}：${result.message}`)
       } else {
         toast.error(`${host.name}：${result.message}`)
@@ -510,11 +505,6 @@ export const HostSettingsPage = ({
                         <Badge variant="outline">
                           {item.source === "lan" ? "局域网扫描" : "手动"}
                         </Badge>
-                        {item.hasPassword ? (
-                          <Badge variant="secondary">已配密码</Badge>
-                        ) : (
-                          <Badge variant="outline">无密码</Badge>
-                        )}
                         {!item.enabled ? (
                           <Badge variant="outline">已隐藏标签</Badge>
                         ) : null}
@@ -525,7 +515,7 @@ export const HostSettingsPage = ({
                       {probe ? (
                         <p
                           className={
-                            probe.reachable && probe.authenticated
+                            probe.reachable
                               ? "text-xs text-emerald-600 dark:text-emerald-400"
                               : "text-xs text-destructive"
                           }

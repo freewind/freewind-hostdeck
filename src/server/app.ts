@@ -12,7 +12,6 @@ import {
   createAiCallApp,
   registerAiCallStreamEndpoint,
 } from "./ai-call/handlers"
-import { createAuthApp, createAuthManager } from "./auth"
 import { createCaddyApp } from "./caddy/handlers"
 import {
   createCertificatesApp,
@@ -129,7 +128,6 @@ export const createApp = (injected?: {
   fsIndex?: FsIndexStore
 }) => {
   const taskRuntime = injected?.tasks ?? createTaskRuntime()
-  const auth = createAuthManager()
   const hostStore = injected?.hosts ?? getHostStore()
   const mediaStore = injected?.media ?? getMediaStore()
 
@@ -142,9 +140,6 @@ export const createApp = (injected?: {
     }
     return jsonLimitMiddleware(c, next)
   })
-
-  apiApp.route("/", createAuthApp())
-  apiApp.use(`${API_BASE}/*`, auth.middleware)
 
   const domainApps: AppHono[] = [
     createHostsApp({
@@ -220,7 +215,6 @@ export const createApp = (injected?: {
 }
 
 export type ServerDomainApps = {
-  auth: ReturnType<typeof createAuthApp>
   hosts: ReturnType<typeof createHostsApp>
   serverConfig: ReturnType<typeof createServerConfigApp>
   health: ReturnType<typeof createHealthApp>

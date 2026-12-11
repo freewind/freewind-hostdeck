@@ -1,10 +1,22 @@
 import net from "node:net"
+import {
+  bootoutPlist,
+  bootstrapPlist,
+  kickstart,
+  kickstartRestart,
+  readRuntime as readLaunchdRuntime,
+  setEnabled,
+} from "@server/common/launchd"
+import { resolveEffectiveFrpSettings } from "@server/server-config/service"
+import { resolveServicePlist } from "@server/system-services/service"
+import { actOnSystemdService } from "@server/system-services/systemd"
 import type {
   FrpConfig,
   FrpConfigInput,
   FrpProbe,
   FrpProbeBody,
   FrpServer,
+  FrpServiceAction,
 } from "@shared/api-contract"
 import { configSignature, parseFrpcConfig } from "@shared/frp-format"
 import { readConfigText, writeConfigText } from "./config-file"
@@ -74,3 +86,43 @@ export const probeFrpProxy = (target: FrpProbeBody): Promise<FrpProbe> =>
       finish(false, `${address} ${error.code ?? error.message}`)
     )
   })
+
+/** 一键启动、停止或重启整个 frpc 服务进程。 */
+export const controlFrpService = async (
+  action: FrpServiceAction["action"]
+): Promise<string> => {
+  const label = resolveEffectiveFrpSettings().serviceName
+  if (process.platform === "linux") {
+    return actOnSystemdService(action, { domain: "user", label })
+  }
+
+  const { filePath } = await resolveServicePlist({ domain: "user", label })
+  const runtime = await readLaunchdRuntime("user", label)
+
+  if (action === "start") {
+    if (!runtime.loaded) {
+      await bootstrapPlist("user", filePath)
+    }
+    await setEnabled("user", label, true)
+    await kickstart("user", label)
+    return `已启动 FRP 服务（${label}）`
+  }
+
+  if (action === "stop") {
+    if (!runtime.loaded) {
+      return `FRP 服务当前未运行（${label}）`
+    }
+    // KeepAlive 为 true 时 kill 会被 launchd 立即拉起，使用 bootout 才能真正停止而不删 plist。
+    await bootoutPlist("user", filePath)
+    return `已停止 FRP 服务（${label}）`
+  }
+
+  if (!runtime.loaded) {
+    await bootstrapPlist("user", filePath)
+    await setEnabled("user", label, true)
+    await kickstart("user", label)
+  } else {
+    await kickstartRestart("user", label)
+  }
+  return `已重启 FRP 服务（${label}）`
+}

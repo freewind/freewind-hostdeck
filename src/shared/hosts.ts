@@ -16,7 +16,6 @@ export const HOST_RUNTIME_TOKEN_HEADER = "x-hostdeck-runtime-token" as const
 export const HOST_LIMITS = {
   maxNameLength: 64,
   maxHostLength: 253,
-  maxPasswordLength: 256,
   minPort: 1,
   maxPort: 65535,
   maxRemoteHosts: 32,
@@ -276,17 +275,6 @@ export const buildProxyTargetUrl = (
   const formattedHost =
     host.includes(":") && !host.startsWith("[") ? `[${host}]` : host
   return `http://${formattedHost}:${port}${targetPathAndQuery}`
-}
-
-export const shouldDispatchGlobalUnauthorized = (input: {
-  status: number
-  path: string
-  hasUpstreamProxyHeader: boolean
-}): boolean => {
-  if (input.status !== 401) return false
-  if (input.hasUpstreamProxyHeader) return false
-  if (input.path.startsWith("/api/auth/")) return false
-  return true
 }
 
 export const resolveActiveHostId = (

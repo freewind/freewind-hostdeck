@@ -11,7 +11,6 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import type { PermissionsService } from "./handlers"
 
 const servers: http.Server[] = []
-const originalPassword = process.env.HOSTDECK_PASSWORD
 
 const listenApp = (app: ReturnType<typeof createApp>): Promise<number> =>
   new Promise((resolve, reject) => {
@@ -30,7 +29,6 @@ const emptyStates = (): Record<PermId, PermissionAuthState> => {
 }
 
 afterEach(async () => {
-  process.env.HOSTDECK_PASSWORD = originalPassword
   await Promise.all(
     servers.splice(0).map(
       (server) =>
@@ -43,8 +41,6 @@ afterEach(async () => {
 
 describe("permissions handlers", () => {
   it("提供矩阵读取、打开面板/悬浮助手、重置与图标 400/404 校验", async () => {
-    process.env.HOSTDECK_PASSWORD = "perm-test-password"
-
     const states = emptyStates()
     states.accessibility = "allowed"
 
@@ -98,7 +94,6 @@ describe("permissions handlers", () => {
     const port = await listenApp(app)
     const base = `http://127.0.0.1:${port}`
     const headers = {
-      Authorization: "Bearer perm-test-password",
       "Content-Type": "application/json",
     }
 

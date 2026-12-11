@@ -32,7 +32,6 @@ export const RemoteHostSummarySchema = z.object({
   name: z.string(),
   host: z.string(),
   port: z.number().int(),
-  hasPassword: z.boolean(),
   source: HostSourceSchema,
   instanceId: z.string().nullable(),
   enabled: z.boolean(),
@@ -85,7 +84,6 @@ export const CreateHostBodySchema = z.object({
     .min(1, "请输入主机 IP 或域名")
     .max(HOST_LIMITS.maxHostLength),
   port: z.number().int().min(HOST_LIMITS.minPort).max(HOST_LIMITS.maxPort),
-  password: z.string().max(HOST_LIMITS.maxPasswordLength).optional(),
   source: HostSourceSchema.default("manual"),
   instanceId: z.string().nullable().optional(),
   enabled: z.boolean().default(true),
@@ -111,7 +109,6 @@ export const UpdateHostBodySchema = z.object({
     .max(HOST_LIMITS.maxPort)
     .optional(),
   /** 传 undefined 保留原密码；传空串可清空密码；传非空串则更新密码。 */
-  password: z.string().max(HOST_LIMITS.maxPasswordLength).optional(),
   enabled: z.boolean().optional(),
   position: z.number().int().min(0).optional(),
 })
@@ -131,15 +128,11 @@ export const TestHostBodySchema = z.union([
       .min(1, "请输入主机 IP 或域名")
       .max(HOST_LIMITS.maxHostLength),
     port: z.number().int().min(HOST_LIMITS.minPort).max(HOST_LIMITS.maxPort),
-    password: z.string().max(HOST_LIMITS.maxPasswordLength).optional(),
-    /** 编辑已有主机但未重新填写密码时，可传 hostId 复用已保存密码。 */
-    existingHostId: z.string().trim().min(1).optional(),
   }),
 ])
 
 export const HostTestResultSchema = z.object({
   reachable: z.boolean(),
-  authenticated: z.boolean(),
   latencyMs: z.number().nullable(),
   instanceId: z.string().nullable(),
   displayName: z.string().nullable(),

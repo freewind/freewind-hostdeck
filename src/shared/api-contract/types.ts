@@ -419,6 +419,7 @@ import type {
   FrpProxySchema,
   FrpProxyTypeSchema,
   FrpServerSchema,
+  FrpServiceActionSchema,
 } from "./schemas/frp"
 
 export type FrpProxyType = z.infer<typeof FrpProxyTypeSchema>
@@ -428,6 +429,7 @@ export type FrpConfig = z.infer<typeof FrpConfigSchema>
 export type FrpConfigInput = z.infer<typeof FrpConfigInputSchema>
 export type FrpProbeBody = z.infer<typeof FrpProbeBodySchema>
 export type FrpProbe = z.infer<typeof FrpProbeSchema>
+export type FrpServiceAction = z.infer<typeof FrpServiceActionSchema>
 
 import type {
   CaddyApplyInputSchema,

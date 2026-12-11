@@ -91,7 +91,7 @@ const unavailableResult = (error: unknown): FlClashAvailability => {
 
 const mapControllerMutationError = (error: unknown): never => {
   if (error instanceof ControllerError) {
-    // 上游控制接口认证失败映射为 403（避免触发本应用登录态失效的 401）
+    // 上游控制接口认证失败映射为 403
     const status =
       error.kind === "unauthorized"
         ? 403

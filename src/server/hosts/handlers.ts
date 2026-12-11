@@ -144,7 +144,6 @@ export const createHostsApp = (options: {
           name: body.name,
           host: addressCheck.value,
           port: body.port,
-          password: body.password ?? "",
           source: body.source ?? "manual",
           instanceId: body.instanceId ?? null,
           enabled: body.enabled ?? true,
@@ -186,7 +185,6 @@ export const createHostsApp = (options: {
           name: body.name,
           host: nextHost,
           port: nextPort,
-          password: body.password,
           enabled: body.enabled,
           position: body.position,
         })
@@ -221,7 +219,6 @@ export const createHostsApp = (options: {
           const result = await probe({
             host: existing.host,
             port: existing.port,
-            password: existing.password,
           })
           return c.json(result, 200)
         }
@@ -230,15 +227,9 @@ export const createHostsApp = (options: {
         if (!addressCheck.ok) {
           throw new PublicOperationError(400, addressCheck.message)
         }
-        let password = body.password ?? ""
-        if (!password && body.existingHostId) {
-          const existing = store.getRemoteHostById(body.existingHostId)
-          if (existing) password = existing.password
-        }
         const result = await probe({
           host: addressCheck.value,
           port: body.port,
-          password,
         })
         return c.json(result, 200)
       } catch (error) {
