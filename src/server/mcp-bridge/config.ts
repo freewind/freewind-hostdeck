@@ -13,6 +13,7 @@ export type UpstreamConfig = McpBridgeUpstreamConfig
 export type BridgeConfig = McpBridgeConfig
 
 export const DEFAULT_SKILLS_DIR = "~/.agents/skills"
+export const DEFAULT_INSTRUCTION_FILE_PATHS: string[] = []
 
 export const DEFAULT_TOOLS: ToolSwitches = {
   run_command: true,

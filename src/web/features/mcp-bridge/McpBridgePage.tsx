@@ -32,7 +32,11 @@ import {
   TabsList,
   TabsTrigger,
 } from "@web/components/ui/tabs"
-import { Textarea } from "@web/components/ui/textarea"
+import {
+  BARE_IDEA_EDITOR_FEATURES,
+  getSharedIdeaEditorPlugins,
+  useEditorKeymapStore,
+} from "@web/hooks/use-editor-keymap"
 import {
   Cable,
   Code2,
@@ -54,6 +58,7 @@ import {
 } from "lucide-react"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
+import { IdeaEditor } from "@/components/freewind/idea-editor"
 import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import {
   useClearMcpBridgeLogs,
@@ -106,6 +111,8 @@ const formatTime = (ms: number): string => {
 }
 
 export const McpBridgePage = () => {
+  const keymap = useEditorKeymapStore((s) => s.keymap)
+  const setKeymap = useEditorKeymapStore((s) => s.setKeymap)
   const [tab, setTab] = useState("overview")
   const stateQuery = useMcpBridgeStateQuery()
   const [autoRefreshLogs, setAutoRefreshLogs] = useState(true)
@@ -126,6 +133,12 @@ export const McpBridgePage = () => {
   const [skillsDirDraft, setSkillsDirDraft] = useState<string | null>(null)
   const [instructionFilesDraft, setInstructionFilesDraft] = useState<
     boolean | null
+  >(null)
+  const [instructionPathsDraft, setInstructionPathsDraft] = useState<
+    string | null
+  >(null)
+  const [customInstructionsDraft, setCustomInstructionsDraft] = useState<
+    string | null
   >(null)
 
   const [toolSearch, setToolSearch] = useState("")
@@ -151,6 +164,11 @@ export const McpBridgePage = () => {
   const skillsDir = skillsDirDraft ?? data?.config.skillsDir ?? ""
   const instructionFiles =
     instructionFilesDraft ?? data?.config.instructionFiles ?? true
+  const instructionPathsText =
+    instructionPathsDraft ??
+    (data?.config.instructionFilePaths ?? []).join("\n")
+  const customInstructions =
+    customInstructionsDraft ?? data?.config.customInstructions ?? ""
 
   const endpointUrl =
     typeof window !== "undefined" ? `${window.location.origin}/mcp` : "/mcp"
@@ -175,14 +193,22 @@ export const McpBridgePage = () => {
 
   const handleSaveBasicConfig = async () => {
     try {
+      const parsedInstructionPaths = instructionPathsText
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean)
       await updateConfig.mutateAsync({
         workDir: workDir.trim(),
         skillsDir: skillsDir.trim(),
         instructionFiles,
+        instructionFilePaths: parsedInstructionPaths,
+        customInstructions,
       })
       setWorkDirDraft(null)
       setSkillsDirDraft(null)
       setInstructionFilesDraft(null)
+      setInstructionPathsDraft(null)
+      setCustomInstructionsDraft(null)
       toast.success("基础配置已保存并生效")
     } catch (error) {
       toast.error(describeError(error))
@@ -355,7 +381,10 @@ export const McpBridgePage = () => {
   const basicDirty =
     workDir.trim() !== data.config.workDir ||
     skillsDir.trim() !== data.config.skillsDir ||
-    instructionFiles !== data.config.instructionFiles
+    instructionFiles !== data.config.instructionFiles ||
+    instructionPathsText.trim() !==
+      data.config.instructionFilePaths.join("\n").trim() ||
+    customInstructions !== data.config.customInstructions
 
   return (
     <div className="flex h-full flex-col">
@@ -510,7 +539,7 @@ export const McpBridgePage = () => {
                   工作目录、指令文件与 Skills 根目录
                 </CardTitle>
                 <CardDescription>
-                  配置命令执行的默认工作目录，以及注入给 AI 的 GEMINI.md 与全局
+                  配置命令执行的默认工作目录、自定义系统提示词、指令文件路径与全局
                   Skills 目录。
                 </CardDescription>
               </CardHeader>
@@ -543,14 +572,59 @@ export const McpBridgePage = () => {
                   </div>
                 </div>
 
+                <div className="space-y-1.5">
+                  <Label htmlFor="bridge-custom-instructions">
+                    自定义系统提示词（可选）
+                  </Label>
+                  <IdeaEditor
+                    id="bridge-custom-instructions"
+                    value={customInstructions}
+                    defaultLanguage="markdown"
+                    plugins={getSharedIdeaEditorPlugins()}
+                    features={BARE_IDEA_EDITOR_FEATURES}
+                    keymapLayout="none"
+                    keymap={keymap}
+                    onKeymapChange={setKeymap}
+                    height={160}
+                    placeholder="留空则不注入自定义提示词；与下方指令文件可同时生效"
+                    onValueChange={setCustomInstructionsDraft}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="bridge-instruction-paths">
+                    指令文件路径（可选，每行一个）
+                  </Label>
+                  <IdeaEditor
+                    id="bridge-instruction-paths"
+                    value={instructionPathsText}
+                    defaultLanguage="plaintext"
+                    plugins={getSharedIdeaEditorPlugins()}
+                    features={BARE_IDEA_EDITOR_FEATURES}
+                    keymapLayout="none"
+                    keymap={keymap}
+                    onKeymapChange={setKeymap}
+                    height={96}
+                    placeholder={
+                      "留空则不注入任何指令文件，例如：\n~/.gemini/GEMINI.md\nAGENTS.md"
+                    }
+                    onValueChange={setInstructionPathsDraft}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    支持 ~ 路径、绝对路径或相对工作目录的路径；文件内支持 @path
+                    递归导入。
+                  </p>
+                </div>
+
                 <div className="flex items-center justify-between rounded-md border px-3 py-2.5">
                   <div className="pr-4">
                     <div className="text-sm font-medium">
-                      注入 GEMINI.md 与 Skills 索引
+                      注入系统提示词、指令文件与 Skills 索引
                     </div>
                     <div className="text-xs text-muted-foreground">
-                      在 MCP initialize 握手时附带 ~/.gemini/GEMINI.md、工作目录
-                      GEMINI.md 及 Skills 清单
+                      开启后在 MCP initialize
+                      握手时附带自定义提示词、已配置的指令文件及 Skills
+                      清单（均为可选，都有则一并注入）
                     </div>
                   </div>
                   <Switch
@@ -583,7 +657,7 @@ export const McpBridgePage = () => {
                       </ul>
                     ) : (
                       <div className="text-xs text-muted-foreground">
-                        未找到 GEMINI.md
+                        未命中任何已配置的指令文件
                       </div>
                     )}
                   </div>
@@ -1054,11 +1128,18 @@ export const McpBridgePage = () => {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2 py-2">
-            <Textarea
-              rows={14}
+            <IdeaEditor
+              id="bridge-mcp-servers-json"
               value={jsonDraft}
-              onChange={(e) => setJsonDraft(e.target.value)}
-              className="font-mono text-xs"
+              defaultLanguage="json"
+              plugins={getSharedIdeaEditorPlugins()}
+              features={BARE_IDEA_EDITOR_FEATURES}
+              keymapLayout="none"
+              keymap={keymap}
+              onKeymapChange={setKeymap}
+              height={320}
+              placeholder='{"fsearch": {"command": "fsearch", "args": ["mcp"]}}'
+              onValueChange={setJsonDraft}
             />
             {jsonError ? (
               <div className="text-xs text-destructive">{jsonError}</div>

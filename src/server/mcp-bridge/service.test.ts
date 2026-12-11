@@ -137,6 +137,47 @@ describe("McpBridgeService", () => {
     service.clearPerfLog()
     expect(service.getPerfLog().content).toBe("")
 
+    // 自定义系统提示词与指令文件路径可各自可选、同时存在时都注入
+    const customGuide = path.join(tempDir, "CUSTOM_RULES.md")
+    writeFileSync(customGuide, "Always use custom bridge rules.", "utf8")
+    const withGuide = await service.updateConfig({
+      instructionFilePaths: ["CUSTOM_RULES.md"],
+      customInstructions: "Prefer concise Chinese replies.",
+    })
+    expect(withGuide.config.instructionFilePaths).toEqual(["CUSTOM_RULES.md"])
+    expect(withGuide.config.customInstructions).toBe(
+      "Prefer concise Chinese replies."
+    )
+    expect(withGuide.instructionFilesFound).toContain(customGuide)
+    const initRes = await fetch(`${baseUrl}/mcp`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+        authorization: `Bearer ${rotated.config.token}`,
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 3,
+        method: "initialize",
+        params: {
+          protocolVersion: "2025-03-26",
+          capabilities: {},
+          clientInfo: { name: "gemini-mcp-bridge", version: "0.12.0" },
+        },
+      }),
+    })
+    expect(initRes.status).toBe(200)
+    const initJson = (await initRes.json()) as {
+      result?: { instructions?: string }
+    }
+    expect(initJson.result?.instructions).toContain(
+      "Prefer concise Chinese replies."
+    )
+    expect(initJson.result?.instructions).toContain(
+      "Always use custom bridge rules."
+    )
+
     // 停用后 /mcp 返回 503
     const disabled = await service.updateConfig({ enabled: false })
     expect(disabled.running).toBe(false)

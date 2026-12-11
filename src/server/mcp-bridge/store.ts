@@ -7,6 +7,7 @@ import { SETTINGS_DATABASE_FILE } from "@server/env"
 import {
   type BridgeConfig,
   BUILTIN_TOOLS,
+  DEFAULT_INSTRUCTION_FILE_PATHS,
   DEFAULT_SKILLS_DIR,
   DEFAULT_TOOLS,
   type ToolSwitches,
@@ -20,6 +21,8 @@ type ConfigRow = {
   work_dir: string
   skills_dir: string
   instruction_files: number
+  instruction_file_paths_json: string
+  custom_instructions: string
   tools_json: string
   mcp_servers_json: string
   updated_at: number
@@ -87,6 +90,11 @@ const parseMcpServers = (raw: unknown): Record<string, UpstreamConfig> => {
   return out
 }
 
+const parseStringArray = (raw: unknown): string[] =>
+  Array.isArray(raw)
+    ? raw.filter((v): v is string => typeof v === "string" && v.trim() !== "")
+    : []
+
 /** 若本机已有旧版 local-mcp-bridge-server 配置文件，首次初始化时自动导入。 */
 const readLegacyBridgeConfig = (): Partial<BridgeConfig> | null => {
   const configPath = path.join(
@@ -129,6 +137,10 @@ const rowToConfig = (row: ConfigRow): BridgeConfig => ({
   workDir: row.work_dir,
   skillsDir: row.skills_dir,
   instructionFiles: row.instruction_files !== 0,
+  instructionFilePaths: parseStringArray(
+    parseJson(row.instruction_file_paths_json, [])
+  ),
+  customInstructions: row.custom_instructions ?? "",
   tools: parseTools(parseJson(row.tools_json, {})),
   mcpServers: parseMcpServers(parseJson(row.mcp_servers_json, {})),
   updatedAt: row.updated_at,
@@ -159,11 +171,26 @@ export class McpBridgeStore {
         work_dir TEXT NOT NULL,
         skills_dir TEXT NOT NULL,
         instruction_files INTEGER NOT NULL,
+        instruction_file_paths_json TEXT NOT NULL DEFAULT '[]',
+        custom_instructions TEXT NOT NULL DEFAULT '',
         tools_json TEXT NOT NULL,
         mcp_servers_json TEXT NOT NULL,
         updated_at INTEGER NOT NULL
       );
     `)
+    const cols = this.db
+      .prepare("PRAGMA table_info(mcp_bridge_config)")
+      .all() as { name: string }[]
+    if (!cols.some((c) => c.name === "instruction_file_paths_json")) {
+      this.db.exec(
+        "ALTER TABLE mcp_bridge_config ADD COLUMN instruction_file_paths_json TEXT NOT NULL DEFAULT '[]';"
+      )
+    }
+    if (!cols.some((c) => c.name === "custom_instructions")) {
+      this.db.exec(
+        "ALTER TABLE mcp_bridge_config ADD COLUMN custom_instructions TEXT NOT NULL DEFAULT '';"
+      )
+    }
   }
 
   private ensureRow(importLegacy: boolean): void {
@@ -179,6 +206,8 @@ export class McpBridgeStore {
       workDir: this.defaultWorkDir,
       skillsDir: legacy?.skillsDir ?? DEFAULT_SKILLS_DIR,
       instructionFiles: true,
+      instructionFilePaths: [...DEFAULT_INSTRUCTION_FILE_PATHS],
+      customInstructions: "",
       tools: legacy?.tools ?? { ...DEFAULT_TOOLS },
       mcpServers: legacy?.mcpServers ?? {},
       updatedAt: Date.now(),
@@ -207,14 +236,16 @@ export class McpBridgeStore {
         `
         INSERT INTO mcp_bridge_config (
           id, enabled, token, work_dir, skills_dir, instruction_files,
-          tools_json, mcp_servers_json, updated_at
-        ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)
+          instruction_file_paths_json, custom_instructions, tools_json, mcp_servers_json, updated_at
+        ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
           enabled = excluded.enabled,
           token = excluded.token,
           work_dir = excluded.work_dir,
           skills_dir = excluded.skills_dir,
           instruction_files = excluded.instruction_files,
+          instruction_file_paths_json = excluded.instruction_file_paths_json,
+          custom_instructions = excluded.custom_instructions,
           tools_json = excluded.tools_json,
           mcp_servers_json = excluded.mcp_servers_json,
           updated_at = excluded.updated_at
@@ -226,6 +257,8 @@ export class McpBridgeStore {
         next.workDir,
         next.skillsDir,
         next.instructionFiles ? 1 : 0,
+        JSON.stringify(next.instructionFilePaths),
+        next.customInstructions,
         JSON.stringify(next.tools),
         JSON.stringify(next.mcpServers),
         next.updatedAt

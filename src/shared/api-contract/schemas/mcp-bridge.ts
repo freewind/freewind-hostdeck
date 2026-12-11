@@ -45,6 +45,8 @@ export const McpBridgeConfigSchema = z.object({
   workDir: z.string(),
   skillsDir: z.string(),
   instructionFiles: z.boolean(),
+  instructionFilePaths: z.array(z.string()),
+  customInstructions: z.string(),
   tools: McpBridgeToolSwitchesSchema,
   mcpServers: z.record(z.string(), McpBridgeUpstreamConfigSchema),
   updatedAt: z.number().int(),
@@ -55,6 +57,8 @@ export const McpBridgeConfigUpdateSchema = z.object({
   workDir: z.string().optional(),
   skillsDir: z.string().optional(),
   instructionFiles: z.boolean().optional(),
+  instructionFilePaths: z.array(z.string()).optional(),
+  customInstructions: z.string().optional(),
   tools: McpBridgeToolSwitchesSchema.partial().optional(),
   mcpServers: z.record(z.string(), McpBridgeUpstreamConfigSchema).optional(),
 })

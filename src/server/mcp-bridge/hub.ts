@@ -251,13 +251,20 @@ export class Hub {
   private readonly allConfigured: [string, UpstreamConfig][]
   private readonly tellsFolder: boolean
   private readonly sendsFiles: boolean
+  private readonly instructionFilePaths: string[]
+  private readonly customInstructions: string
   private readonly home: string | undefined
   private readonly skillsDir: string
 
   constructor(
     config: Pick<
       BridgeConfig,
-      "tools" | "mcpServers" | "skillsDir" | "instructionFiles"
+      | "tools"
+      | "mcpServers"
+      | "skillsDir"
+      | "instructionFiles"
+      | "instructionFilePaths"
+      | "customInstructions"
     >,
     log: Logger = silent,
     work = process.cwd(),
@@ -269,6 +276,8 @@ export class Hub {
     this.skillsDir = config.skillsDir?.trim() || DEFAULT_SKILLS_DIR
     this.tellsFolder = Object.values(config.tools).some(Boolean)
     this.sendsFiles = config.instructionFiles !== false
+    this.instructionFilePaths = config.instructionFilePaths ?? []
+    this.customInstructions = config.customInstructions ?? ""
     this.builtin = builtinTools(config.tools)
     this.builtinNames = new Set(this.builtin.map((t) => t.name))
     this.note = systemNote(config.tools, work)
@@ -365,7 +374,9 @@ export class Hub {
           this.work,
           this.sendsFiles,
           this.home,
-          this.skillsDir
+          this.skillsDir,
+          this.instructionFilePaths,
+          this.customInstructions
         )
       )
     }

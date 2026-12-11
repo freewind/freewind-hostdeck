@@ -174,7 +174,7 @@ export class McpBridgeService {
     const skillsDir = config.skillsDir.trim() || DEFAULT_SKILLS_DIR
     const skillsDirResolved = resolveSkillsDir(skillsDir, homedir(), work)
     const [instructionFilesFound, skills] = await Promise.all([
-      instructionFilesThere(work),
+      instructionFilesThere(work, config.instructionFilePaths),
       loadSkillsIndex(skillsDir, homedir(), work),
     ])
     const upstreams = this.hub
@@ -220,6 +220,20 @@ export class McpBridgeService {
     if (nextSkillsDir.includes(NUL)) {
       throw new PublicOperationError(400, "Skills 目录包含非法字符。")
     }
+    const nextInstructionFilePaths =
+      patch.instructionFilePaths !== undefined
+        ? patch.instructionFilePaths.map((item) => item.trim()).filter(Boolean)
+        : current.instructionFilePaths
+    if (nextInstructionFilePaths.some((item) => item.includes(NUL))) {
+      throw new PublicOperationError(400, "指令文件路径包含非法字符。")
+    }
+    const nextCustomInstructions =
+      patch.customInstructions !== undefined
+        ? patch.customInstructions
+        : current.customInstructions
+    if (nextCustomInstructions.includes(NUL)) {
+      throw new PublicOperationError(400, "自定义系统提示词包含非法字符。")
+    }
     const nextMcpServers =
       patch.mcpServers !== undefined
         ? validateUpstreams(patch.mcpServers)
@@ -230,6 +244,8 @@ export class McpBridgeService {
       workDir: nextWorkDir,
       skillsDir: nextSkillsDir,
       instructionFiles: patch.instructionFiles ?? current.instructionFiles,
+      instructionFilePaths: nextInstructionFilePaths,
+      customInstructions: nextCustomInstructions,
       tools: {
         ...current.tools,
         ...(patch.tools ?? {}),

@@ -11,8 +11,13 @@ import {
 import { Input } from "@web/components/ui/input"
 import { Label } from "@web/components/ui/label"
 import { Switch } from "@web/components/ui/switch"
-import { Textarea } from "@web/components/ui/textarea"
+import {
+  BARE_IDEA_EDITOR_FEATURES,
+  getSharedIdeaEditorPlugins,
+  useEditorKeymapStore,
+} from "@web/hooks/use-editor-keymap"
 import { useState } from "react"
+import { IdeaEditor } from "@/components/freewind/idea-editor"
 
 export type UpstreamServerDialogProps = {
   open: boolean
@@ -54,6 +59,8 @@ export const UpstreamServerDialog = ({
   submitting,
   onSubmit,
 }: UpstreamServerDialogProps) => {
+  const keymap = useEditorKeymapStore((s) => s.keymap)
+  const setKeymap = useEditorKeymapStore((s) => s.setKeymap)
   const isHttpInit = Boolean(initialConfig && "url" in initialConfig)
   const [name, setName] = useState(editingName ?? "")
   const [transport, setTransport] = useState<"stdio" | "http">(
@@ -188,13 +195,18 @@ export const UpstreamServerDialog = ({
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="upstream-args">参数（每行一个）</Label>
-                <Textarea
+                <IdeaEditor
                   id="upstream-args"
-                  rows={3}
                   value={argsText}
-                  onChange={(e) => setArgsText(e.target.value)}
+                  defaultLanguage="plaintext"
+                  plugins={getSharedIdeaEditorPlugins()}
+                  features={BARE_IDEA_EDITOR_FEATURES}
+                  keymapLayout="none"
+                  keymap={keymap}
+                  onKeymapChange={setKeymap}
+                  height={96}
                   placeholder={"serve\n--mcp"}
-                  className="font-mono text-xs"
+                  onValueChange={setArgsText}
                 />
               </div>
               <div className="space-y-1.5">
@@ -210,13 +222,18 @@ export const UpstreamServerDialog = ({
                 <Label htmlFor="upstream-env">
                   环境变量（可选，每行 KEY=VALUE）
                 </Label>
-                <Textarea
+                <IdeaEditor
                   id="upstream-env"
-                  rows={3}
                   value={envText}
-                  onChange={(e) => setEnvText(e.target.value)}
-                  placeholder={"NODE_ENV=production"}
-                  className="font-mono text-xs"
+                  defaultLanguage="plaintext"
+                  plugins={getSharedIdeaEditorPlugins()}
+                  features={BARE_IDEA_EDITOR_FEATURES}
+                  keymapLayout="none"
+                  keymap={keymap}
+                  onKeymapChange={setKeymap}
+                  height={96}
+                  placeholder="NODE_ENV=production"
+                  onValueChange={setEnvText}
                 />
               </div>
             </>
@@ -235,13 +252,18 @@ export const UpstreamServerDialog = ({
                 <Label htmlFor="upstream-headers">
                   请求头（可选，每行 Key=Value）
                 </Label>
-                <Textarea
+                <IdeaEditor
                   id="upstream-headers"
-                  rows={3}
                   value={headersText}
-                  onChange={(e) => setHeadersText(e.target.value)}
-                  placeholder={"Authorization=Bearer xxx"}
-                  className="font-mono text-xs"
+                  defaultLanguage="plaintext"
+                  plugins={getSharedIdeaEditorPlugins()}
+                  features={BARE_IDEA_EDITOR_FEATURES}
+                  keymapLayout="none"
+                  keymap={keymap}
+                  onKeymapChange={setKeymap}
+                  height={96}
+                  placeholder="Authorization=Bearer xxx"
+                  onValueChange={setHeadersText}
                 />
               </div>
             </>
