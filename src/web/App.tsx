@@ -37,10 +37,7 @@ import { HardwarePage } from "@web/features/hardware/HardwarePage"
 import { HostFeatureErrorBoundary } from "@web/features/hosts/HostFeatureErrorBoundary"
 import { HostSettingsPage } from "@web/features/hosts/HostSettingsPage"
 import { HostTabsBar } from "@web/features/hosts/HostTabsBar"
-import {
-  clearAllHostQueryClients,
-  getHostQueryClient,
-} from "@web/features/hosts/host-query-client"
+import { getHostQueryClient } from "@web/features/hosts/host-query-client"
 import { useHostsQuery } from "@web/features/hosts/queries"
 import { ServerConfigCard } from "@web/features/hosts/ServerConfigCard"
 import { useServerConfigQuery } from "@web/features/hosts/server-config-queries"

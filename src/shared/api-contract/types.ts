@@ -954,17 +954,11 @@ import type {
   McpBridgeBuiltinToolNameSchema,
   McpBridgeConfigSchema,
   McpBridgeConfigUpdateSchema,
-  McpBridgeExposedToolSchema,
-  McpBridgeLogEntrySchema,
-  McpBridgeLogLevelSchema,
-  McpBridgeLogsResponseSchema,
   McpBridgePerfLogResponseSchema,
-  McpBridgeSkillSummarySchema,
   McpBridgeStateResponseSchema,
   McpBridgeToolSwitchesSchema,
   McpBridgeUpstreamConfigSchema,
   McpBridgeUpstreamHttpSchema,
-  McpBridgeUpstreamStatusSchema,
   McpBridgeUpstreamStdioSchema,
 } from "./schemas/mcp-bridge"
 
@@ -984,17 +978,9 @@ export type McpBridgeConfigUpdateInput = z.input<
   typeof McpBridgeConfigUpdateSchema
 >
 export type McpBridgeConfigUpdate = z.infer<typeof McpBridgeConfigUpdateSchema>
-export type McpBridgeUpstreamStatus = z.infer<
-  typeof McpBridgeUpstreamStatusSchema
->
-export type McpBridgeExposedTool = z.infer<typeof McpBridgeExposedToolSchema>
-export type McpBridgeSkillSummary = z.infer<typeof McpBridgeSkillSummarySchema>
 export type McpBridgeStateResponse = z.infer<
   typeof McpBridgeStateResponseSchema
 >
-export type McpBridgeLogLevel = z.infer<typeof McpBridgeLogLevelSchema>
-export type McpBridgeLogEntry = z.infer<typeof McpBridgeLogEntrySchema>
-export type McpBridgeLogsResponse = z.infer<typeof McpBridgeLogsResponseSchema>
 export type McpBridgePerfLogResponse = z.infer<
   typeof McpBridgePerfLogResponseSchema
 >

@@ -271,8 +271,6 @@ export const ApiPath = {
   mcpBridgeState: `${API_BASE}/mcp-bridge`,
   mcpBridgeConfig: `${API_BASE}/mcp-bridge/config`,
   mcpBridgeTokenRotate: `${API_BASE}/mcp-bridge/token/rotate`,
-  mcpBridgeRestart: `${API_BASE}/mcp-bridge/restart`,
-  mcpBridgeLogs: `${API_BASE}/mcp-bridge/logs`,
   mcpBridgePerfLog: `${API_BASE}/mcp-bridge/perf-log`,
 } as const
 

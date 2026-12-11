@@ -8,7 +8,6 @@ import {
 } from "../openapi"
 import {
   McpBridgeConfigUpdateSchema,
-  McpBridgeLogsResponseSchema,
   McpBridgePerfLogResponseSchema,
   McpBridgeStateResponseSchema,
 } from "../schemas/mcp-bridge"
@@ -18,7 +17,10 @@ export const mcpBridgeRoutes = {
     method: "get",
     path: toOpenApiPath(ApiPath.mcpBridgeState),
     responses: {
-      200: jsonContent(McpBridgeStateResponseSchema, "MCP Bridge 状态与配置"),
+      200: jsonContent(
+        McpBridgeStateResponseSchema,
+        "MCP Bridge 配置与运行状态"
+      ),
       ...publicErrorResponses,
     },
   }),
@@ -29,7 +31,7 @@ export const mcpBridgeRoutes = {
     responses: {
       200: jsonContent(
         McpBridgeStateResponseSchema,
-        "更新后的 MCP Bridge 状态与配置"
+        "更新后的 MCP Bridge 配置与状态"
       ),
       ...publicErrorResponses,
     },
@@ -40,35 +42,8 @@ export const mcpBridgeRoutes = {
     responses: {
       200: jsonContent(
         McpBridgeStateResponseSchema,
-        "重置 Token 后的 MCP Bridge 状态"
+        "重置 Token 后的 MCP Bridge 配置与状态"
       ),
-      ...publicErrorResponses,
-    },
-  }),
-  restartMcpBridge: createRoute({
-    method: "post",
-    path: toOpenApiPath(ApiPath.mcpBridgeRestart),
-    responses: {
-      200: jsonContent(
-        McpBridgeStateResponseSchema,
-        "重启后的 MCP Bridge 状态"
-      ),
-      ...publicErrorResponses,
-    },
-  }),
-  getMcpBridgeLogs: createRoute({
-    method: "get",
-    path: toOpenApiPath(ApiPath.mcpBridgeLogs),
-    responses: {
-      200: jsonContent(McpBridgeLogsResponseSchema, "MCP Bridge 运行日志"),
-      ...publicErrorResponses,
-    },
-  }),
-  clearMcpBridgeLogs: createRoute({
-    method: "delete",
-    path: toOpenApiPath(ApiPath.mcpBridgeLogs),
-    responses: {
-      204: noContent("已清空运行日志"),
       ...publicErrorResponses,
     },
   }),

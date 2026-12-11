@@ -40,7 +40,7 @@ export const McpBridgeUpstreamConfigSchema = z.union([
 ])
 
 export const McpBridgeConfigSchema = z.object({
-  enabled: z.boolean(),
+  port: z.number().int().min(1).max(65535),
   token: z.string(),
   workDir: z.string(),
   skillsDir: z.string(),
@@ -49,11 +49,10 @@ export const McpBridgeConfigSchema = z.object({
   customInstructions: z.string(),
   tools: McpBridgeToolSwitchesSchema,
   mcpServers: z.record(z.string(), McpBridgeUpstreamConfigSchema),
-  updatedAt: z.number().int(),
 })
 
 export const McpBridgeConfigUpdateSchema = z.object({
-  enabled: z.boolean().optional(),
+  port: z.number().int().min(1).max(65535).optional(),
   workDir: z.string().optional(),
   skillsDir: z.string().optional(),
   instructionFiles: z.boolean().optional(),
@@ -63,52 +62,10 @@ export const McpBridgeConfigUpdateSchema = z.object({
   mcpServers: z.record(z.string(), McpBridgeUpstreamConfigSchema).optional(),
 })
 
-export const McpBridgeUpstreamStatusSchema = z.object({
-  name: z.string(),
-  transport: z.enum(["stdio", "http"]),
-  disabled: z.boolean(),
-  connected: z.boolean(),
-  toolCount: z.number().int(),
-  error: z.string(),
-})
-
-export const McpBridgeExposedToolSchema = z.object({
-  name: z.string(),
-  source: z.enum(["builtin", "upstream"]),
-  serverName: z.string().nullable(),
-  originalName: z.string(),
-  description: z.string(),
-})
-
-export const McpBridgeSkillSummarySchema = z.object({
-  folder: z.string(),
-  name: z.string(),
-  description: z.string(),
-})
-
 export const McpBridgeStateResponseSchema = z.object({
   config: McpBridgeConfigSchema,
+  configPath: z.string(),
   running: z.boolean(),
-  startedAt: z.number().int().nullable(),
-  upstreams: z.array(McpBridgeUpstreamStatusSchema),
-  tools: z.array(McpBridgeExposedToolSchema),
-  instructionFilesFound: z.array(z.string()),
-  skillsDirResolved: z.string(),
-  skills: z.array(McpBridgeSkillSummarySchema),
-})
-
-export const McpBridgeLogLevelSchema = z.enum(["info", "warn", "error"])
-
-export const McpBridgeLogEntrySchema = z.object({
-  id: z.number().int(),
-  timestamp: z.number().int(),
-  level: McpBridgeLogLevelSchema,
-  tag: z.string().nullable(),
-  message: z.string(),
-})
-
-export const McpBridgeLogsResponseSchema = z.object({
-  logs: z.array(McpBridgeLogEntrySchema),
 })
 
 export const McpBridgePerfLogResponseSchema = z.object({

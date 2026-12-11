@@ -156,12 +156,7 @@ export const createApp = (injected?: {
     }),
     createServerConfigApp(injected?.serverConfig ?? getServerConfigStore()),
     createHealthApp(),
-    createMcpBridgeApp(
-      injected?.mcpBridge ??
-        getMcpBridgeService({
-          autoStart: injected?.initializeBusiness !== false,
-        })
-    ),
+    createMcpBridgeApp(injected?.mcpBridge ?? getMcpBridgeService()),
     createMcpServersApp(
       injected?.mcpServers ??
         createMcpServersService({

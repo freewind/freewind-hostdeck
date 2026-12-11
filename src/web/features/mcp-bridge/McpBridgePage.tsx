@@ -1,7 +1,6 @@
 import {
   MCP_BRIDGE_BUILTIN_TOOLS,
   type McpBridgeBuiltinToolName,
-  type McpBridgeLogLevel,
   type McpBridgeUpstreamConfig,
 } from "@shared/api-contract"
 import { describeError } from "@shared/format"
@@ -39,7 +38,6 @@ import {
 } from "@web/hooks/use-editor-keymap"
 import {
   Cable,
-  Code2,
   Copy,
   Eye,
   EyeOff,
@@ -49,10 +47,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
-  RotateCcw,
-  Search,
   Sparkles,
-  Terminal,
   Trash2,
   Wrench,
 } from "lucide-react"
@@ -61,74 +56,49 @@ import { toast } from "sonner"
 import { IdeaEditor } from "@/components/freewind/idea-editor"
 import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import {
-  useClearMcpBridgeLogs,
   useClearMcpBridgePerfLog,
-  useMcpBridgeLogsQuery,
   useMcpBridgePerfLogQuery,
   useMcpBridgeStateQuery,
-  useRestartMcpBridge,
   useRotateMcpBridgeToken,
   useUpdateMcpBridgeConfig,
 } from "./queries"
 import { UpstreamServerDialog } from "./UpstreamServerDialog"
 
-const BUILTIN_TOOL_META: Record<
-  McpBridgeBuiltinToolName,
-  { label: string; description: string; risk?: string }
-> = {
-  run_command: {
-    label: "run_command",
-    description: "在本机执行 bash 命令（支持工作目录、超时控制与超长输出落盘）",
-    risk: "高权限",
-  },
-  read_file: {
-    label: "read_file",
-    description: "按行号读取本机文本文件，支持 offset/limit 分段读取",
-  },
-  edit_file: {
-    label: "edit_file",
-    description: "按精确字符串替换编辑文本文件（支持全部替换）",
-    risk: "写文件",
-  },
-  write_file: {
-    label: "write_file",
-    description: "新建、覆盖或追加写入文本文件，自动创建父目录",
-    risk: "写文件",
-  },
-  list_directory: {
-    label: "list_directory",
-    description: "列出目录中的文件和子目录（最多 1000 项）",
-  },
-  DisplayMessage: {
-    label: "DisplayMessage",
-    description: "向客户端 UI 发送 ProjectPath / CurrentTask 状态消息",
-  },
+const TOOL_DESCRIPTIONS: Record<McpBridgeBuiltinToolName, string> = {
+  run_command: "在工作目录执行 bash 命令并返回 stdout/stderr",
+  read_file: "按行号读取文件内容",
+  edit_file: "精确替换文件中的指定片段",
+  list_directory: "列出目录及符号链接目标",
+  write_file: "写入或创建文件",
+  DisplayMessage: "向客户端推送项目路径或当前任务提示",
 }
 
-const formatTime = (ms: number): string => {
-  const d = new Date(ms)
-  return d.toLocaleTimeString("zh-CN", { hour12: false })
+const formatBytes = (bytes: number): string => {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
 }
 
 export const McpBridgePage = () => {
-  const keymap = useEditorKeymapStore((s) => s.keymap)
-  const setKeymap = useEditorKeymapStore((s) => s.setKeymap)
   const [tab, setTab] = useState("overview")
-  const stateQuery = useMcpBridgeStateQuery()
-  const [autoRefreshLogs, setAutoRefreshLogs] = useState(true)
-  const logsQuery = useMcpBridgeLogsQuery({
-    enabled: tab === "logs",
-    autoRefresh: tab === "logs" && autoRefreshLogs,
-  })
-  const perfQuery = useMcpBridgePerfLogQuery(tab === "perf")
+  const [showToken, setShowToken] = useState(false)
+  const [upstreamDialogOpen, setUpstreamDialogOpen] = useState(false)
+  const [editingUpstream, setEditingUpstream] = useState<{
+    name: string
+    config: McpBridgeUpstreamConfig
+  } | null>(null)
+  const [deletingUpstreamName, setDeletingUpstreamName] = useState<
+    string | null
+  >(null)
 
+  const { keymap, setKeymap } = useEditorKeymapStore()
+  const stateQuery = useMcpBridgeStateQuery()
+  const perfQuery = useMcpBridgePerfLogQuery(tab === "perf")
   const updateConfig = useUpdateMcpBridgeConfig()
   const rotateToken = useRotateMcpBridgeToken()
-  const restartBridge = useRestartMcpBridge()
-  const clearLogs = useClearMcpBridgeLogs()
   const clearPerfLog = useClearMcpBridgePerfLog()
 
-  const [showToken, setShowToken] = useState(false)
+  const [portDraft, setPortDraft] = useState<string | null>(null)
   const [workDirDraft, setWorkDirDraft] = useState<string | null>(null)
   const [skillsDirDraft, setSkillsDirDraft] = useState<string | null>(null)
   const [instructionFilesDraft, setInstructionFilesDraft] = useState<
@@ -141,25 +111,8 @@ export const McpBridgePage = () => {
     string | null
   >(null)
 
-  const [toolSearch, setToolSearch] = useState("")
-  const [toolFilter, setToolFilter] = useState<"all" | "builtin" | "upstream">(
-    "all"
-  )
-  const [logLevelFilter, setLogLevelFilter] = useState<
-    "all" | McpBridgeLogLevel
-  >("all")
-  const [logSearch, setLogSearch] = useState("")
-
-  const [upstreamDialogOpen, setUpstreamDialogOpen] = useState(false)
-  const [editingUpstreamName, setEditingUpstreamName] = useState<string | null>(
-    null
-  )
-  const [jsonDialogOpen, setJsonDialogOpen] = useState(false)
-  const [jsonDraft, setJsonDraft] = useState("{}")
-  const [jsonError, setJsonError] = useState<string | null>(null)
-
   const data = stateQuery.data
-
+  const portText = portDraft ?? (data ? String(data.config.port) : "7341")
   const workDir = workDirDraft ?? data?.config.workDir ?? ""
   const skillsDir = skillsDirDraft ?? data?.config.skillsDir ?? ""
   const instructionFiles =
@@ -171,7 +124,14 @@ export const McpBridgePage = () => {
     customInstructionsDraft ?? data?.config.customInstructions ?? ""
 
   const endpointUrl =
-    typeof window !== "undefined" ? `${window.location.origin}/mcp` : "/mcp"
+    typeof window !== "undefined" && data
+      ? `http://${window.location.hostname}:${data.config.port}/mcp`
+      : "http://127.0.0.1:7341/mcp"
+
+  const upstreamEntries = useMemo(
+    () => Object.entries(data?.config.mcpServers ?? {}),
+    [data?.config.mcpServers]
+  )
 
   const copyText = async (text: string, label: string) => {
     try {
@@ -182,36 +142,49 @@ export const McpBridgePage = () => {
     }
   }
 
-  const handleToggleEnabled = async (enabled: boolean) => {
-    try {
-      await updateConfig.mutateAsync({ enabled })
-      toast.success(enabled ? "MCP Bridge 已启用" : "MCP Bridge 已停用")
-    } catch (error) {
-      toast.error(describeError(error))
+  const handleSaveBasic = async () => {
+    const parsedPort = Number(portText.trim())
+    if (!Number.isInteger(parsedPort) || parsedPort < 1 || parsedPort > 65535) {
+      toast.error("端口必须是 1 到 65535 之间的整数")
+      return
     }
-  }
-
-  const handleSaveBasicConfig = async () => {
+    const parsedInstructionPaths = instructionPathsText
+      .split("\n")
+      .map((item) => item.trim())
+      .filter(Boolean)
+    const portChanged = data !== undefined && parsedPort !== data.config.port
     try {
-      const parsedInstructionPaths = instructionPathsText
-        .split("\n")
-        .map((line) => line.trim())
-        .filter(Boolean)
       await updateConfig.mutateAsync({
+        port: parsedPort,
         workDir: workDir.trim(),
         skillsDir: skillsDir.trim(),
         instructionFiles,
         instructionFilePaths: parsedInstructionPaths,
         customInstructions,
       })
+      setPortDraft(null)
       setWorkDirDraft(null)
       setSkillsDirDraft(null)
       setInstructionFilesDraft(null)
       setInstructionPathsDraft(null)
       setCustomInstructionsDraft(null)
-      toast.success("基础配置已保存并生效")
+      toast.success(
+        portChanged
+          ? "基础配置已保存；端口变更需重启独立服务生效，其余配置自动热重载"
+          : "基础配置已保存，独立服务将自动热重载"
+      )
     } catch (error) {
-      toast.error(describeError(error))
+      toast.error(`保存失败：${describeError(error)}`)
+    }
+  }
+
+  const handleRotateToken = async () => {
+    try {
+      await rotateToken.mutateAsync()
+      setShowToken(true)
+      toast.success("Token 已重置，独立服务将自动生效")
+    } catch (error) {
+      toast.error(`重置 Token 失败：${describeError(error)}`)
     }
   }
 
@@ -219,37 +192,14 @@ export const McpBridgePage = () => {
     name: McpBridgeBuiltinToolName,
     checked: boolean
   ) => {
+    if (!data) return
     try {
-      await updateConfig.mutateAsync({ tools: { [name]: checked } })
-      toast.success(`${name} 已${checked ? "启用" : "禁用"}`)
+      await updateConfig.mutateAsync({
+        tools: { ...data.config.tools, [name]: checked },
+      })
+      toast.success(`${name} 已${checked ? "开启" : "关闭"}`)
     } catch (error) {
-      toast.error(describeError(error))
-    }
-  }
-
-  const handleRotateToken = async () => {
-    if (
-      !window.confirm(
-        "确定要重置 Bearer Token 吗？重置后 Chrome 扩展需要同步更新为新 Token。"
-      )
-    ) {
-      return
-    }
-    try {
-      await rotateToken.mutateAsync()
-      setShowToken(true)
-      toast.success("Token 已重置，请更新扩展配置")
-    } catch (error) {
-      toast.error(describeError(error))
-    }
-  }
-
-  const handleRestart = async () => {
-    try {
-      await restartBridge.mutateAsync()
-      toast.success("MCP Bridge 已重启并刷新上游连接")
-    } catch (error) {
-      toast.error(describeError(error))
+      toast.error(`更新失败：${describeError(error)}`)
     }
   }
 
@@ -258,127 +208,86 @@ export const McpBridgePage = () => {
     cfg: McpBridgeUpstreamConfig
   ) => {
     if (!data) return
+    const nextServers: Record<string, McpBridgeUpstreamConfig> = {
+      ...data.config.mcpServers,
+    }
+    if (editingUpstream?.name && editingUpstream.name !== name) {
+      delete nextServers[editingUpstream.name]
+    }
+    nextServers[name] = cfg
     try {
-      await updateConfig.mutateAsync({
-        mcpServers: {
-          ...data.config.mcpServers,
-          [name]: cfg,
-        },
-      })
+      await updateConfig.mutateAsync({ mcpServers: nextServers })
       setUpstreamDialogOpen(false)
-      toast.success(`已保存上游 MCP「${name}」`)
+      setEditingUpstream(null)
+      toast.success(`上游服务器 "${name}" 已保存`)
     } catch (error) {
-      toast.error(describeError(error))
+      toast.error(`保存上游失败：${describeError(error)}`)
     }
   }
 
-  const handleToggleUpstream = async (name: string, disabled: boolean) => {
+  const handleToggleUpstream = async (name: string, enabled: boolean) => {
     if (!data) return
-    const existing = data.config.mcpServers[name]
-    if (!existing) return
+    const target = data.config.mcpServers[name]
+    if (!target) return
+    const nextCfg: McpBridgeUpstreamConfig = enabled
+      ? (({ disabled: _d, ...rest }) => rest)(target)
+      : { ...target, disabled: true }
     try {
       await updateConfig.mutateAsync({
         mcpServers: {
           ...data.config.mcpServers,
-          [name]: { ...existing, disabled },
+          [name]: nextCfg,
         },
       })
-      toast.success(`上游「${name}」已${disabled ? "禁用" : "启用"}`)
+      toast.success(`${name} 已${enabled ? "启用" : "禁用"}`)
     } catch (error) {
-      toast.error(describeError(error))
+      toast.error(`更新上游失败：${describeError(error)}`)
     }
   }
 
   const handleDeleteUpstream = async (name: string) => {
     if (!data) return
-    if (!window.confirm(`确定要删除上游 MCP「${name}」吗？`)) return
-    const next = { ...data.config.mcpServers }
-    delete next[name]
+    const nextServers = { ...data.config.mcpServers }
+    delete nextServers[name]
     try {
-      await updateConfig.mutateAsync({ mcpServers: next })
-      toast.success(`已删除上游 MCP「${name}」`)
+      await updateConfig.mutateAsync({ mcpServers: nextServers })
+      setDeletingUpstreamName(null)
+      toast.success(`已删除上游服务器 "${name}"`)
     } catch (error) {
-      toast.error(describeError(error))
+      toast.error(`删除失败：${describeError(error)}`)
     }
   }
 
-  const handleSaveJsonUpstreams = async () => {
+  const handleClearPerfLog = async () => {
     try {
-      const parsed = JSON.parse(jsonDraft) as Record<
-        string,
-        McpBridgeUpstreamConfig
-      >
-      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-        setJsonError("根结构必须是 JSON 对象（键值对为 服务器名 -> 配置）")
-        return
-      }
-      setJsonError(null)
-      await updateConfig.mutateAsync({ mcpServers: parsed })
-      setJsonDialogOpen(false)
-      toast.success("已保存上游 MCP JSON 配置")
+      await clearPerfLog.mutateAsync()
+      toast.success("性能日志已清空")
     } catch (error) {
-      setJsonError(describeError(error))
+      toast.error(`清空失败：${describeError(error)}`)
     }
   }
 
-  const filteredTools = useMemo(() => {
-    const list = data?.tools ?? []
-    const q = toolSearch.trim().toLowerCase()
-    return list.filter((item) => {
-      if (toolFilter !== "all" && item.source !== toolFilter) return false
-      if (!q) return true
-      return (
-        item.name.toLowerCase().includes(q) ||
-        item.description.toLowerCase().includes(q) ||
-        (item.serverName ?? "").toLowerCase().includes(q)
-      )
-    })
-  }, [data?.tools, toolSearch, toolFilter])
-
-  const filteredLogs = useMemo(() => {
-    const list = [...(logsQuery.data?.logs ?? [])].reverse()
-    const q = logSearch.trim().toLowerCase()
-    return list.filter((entry) => {
-      if (logLevelFilter !== "all" && entry.level !== logLevelFilter) {
-        return false
-      }
-      if (!q) return true
-      return (
-        entry.message.toLowerCase().includes(q) ||
-        (entry.tag ?? "").toLowerCase().includes(q)
-      )
-    })
-  }, [logsQuery.data?.logs, logLevelFilter, logSearch])
-
-  if (stateQuery.isLoading) {
+  if (stateQuery.isLoading || !data) {
     return (
-      <div className="space-y-4 p-4">
-        <Skeleton className="h-12 w-full" />
-        <Skeleton className="h-48 w-full" />
-        <Skeleton className="h-64 w-full" />
+      <div className="flex h-full flex-col">
+        <PageHeader title="MCP Bridge" loading />
+        <div className="space-y-4 p-4 md:p-6">
+          <Skeleton className="h-32 w-full" />
+          <Skeleton className="h-64 w-full" />
+        </div>
       </div>
     )
   }
 
-  if (stateQuery.isError || !data) {
-    return (
-      <div className="p-4">
-        <Card>
-          <CardHeader>
-            <CardTitle>无法加载 MCP Bridge 状态</CardTitle>
-            <CardDescription>{describeError(stateQuery.error)}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button onClick={() => void stateQuery.refetch()}>重试</Button>
-          </CardContent>
-        </Card>
-      </div>
-    )
-  }
+  const enabledUpstreams = upstreamEntries.filter(
+    ([, cfg]) => !cfg.disabled
+  ).length
+  const enabledBuiltins = MCP_BRIDGE_BUILTIN_TOOLS.filter(
+    (name) => data.config.tools[name]
+  ).length
 
-  const connectedUpstreams = data.upstreams.filter((u) => u.connected).length
-  const enabledUpstreams = data.upstreams.filter((u) => !u.disabled).length
   const basicDirty =
+    portText.trim() !== String(data.config.port) ||
     workDir.trim() !== data.config.workDir ||
     skillsDir.trim() !== data.config.skillsDir ||
     instructionFiles !== data.config.instructionFiles ||
@@ -387,146 +296,118 @@ export const McpBridgePage = () => {
     customInstructions !== data.config.customInstructions
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="border-b px-4 py-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <PageHeader
-            title="MCP Bridge"
-            titleClassName="text-lg font-semibold"
-            loading={stateQuery.isLoading}
+    <div className="flex h-full flex-col overflow-hidden">
+      <PageHeader title="MCP Bridge" loading={stateQuery.isFetching}>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant={data.running ? "success-light" : "warning-light"}>
+            {data.running
+              ? `独立服务运行中 :${data.config.port}`
+              : `未检测到端口 :${data.config.port}`}
+          </Badge>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => void stateQuery.refetch()}
+            disabled={stateQuery.isFetching}
           >
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant={data.running ? "success-light" : "secondary"}>
-                {data.running ? "运行中" : "已停用"}
-              </Badge>
-              <div className="flex items-center gap-1.5 rounded-md border px-2.5 py-1">
-                <span className="text-xs text-muted-foreground">启用</span>
-                <Switch
-                  checked={data.config.enabled}
-                  disabled={updateConfig.isPending}
-                  onCheckedChange={(v) => void handleToggleEnabled(v)}
-                />
-              </div>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={restartBridge.isPending || !data.config.enabled}
-                onClick={() => void handleRestart()}
-              >
-                <RotateCcw className="size-3.5" />
-                重启
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={stateQuery.isFetching}
-                onClick={() => void stateQuery.refetch()}
-              >
-                <RefreshCw className="size-3.5" />
-                刷新
-              </Button>
-            </div>
-          </PageHeader>
+            <RefreshCw className="size-3.5" />
+            刷新
+          </Button>
         </div>
-        <p className="mt-1 text-xs text-muted-foreground">
-          {`复用当前端口提供 /mcp 与 /perf · 已暴露 ${data.tools.length} 个工具 · 上游 ${connectedUpstreams}/${enabledUpstreams} 已连接`}
-        </p>
-      </div>
+      </PageHeader>
 
-      <div className="flex-1 overflow-y-auto p-4">
+      <div className="flex-1 overflow-y-auto p-4 md:p-6">
+        <p className="mb-4 text-xs text-muted-foreground">
+          管理独立运行的 local-mcp-bridge-server 配置文件（{data.configPath}）·
+          内置工具 {enabledBuiltins}/{MCP_BRIDGE_BUILTIN_TOOLS.length} 已开启 ·
+          上游 {enabledUpstreams}/{upstreamEntries.length} 已启用
+        </p>
         <Tabs value={tab} onValueChange={setTab} className="space-y-4">
-          <TabsList className="w-full justify-start overflow-x-auto sm:w-auto">
+          <TabsList className="flex-wrap">
             <TabsTrigger value="overview" className="gap-1.5">
               <Cable className="size-3.5" />
-              连接与配置
+              连接与基础配置
             </TabsTrigger>
             <TabsTrigger value="tools" className="gap-1.5">
               <Wrench className="size-3.5" />
-              工具与上游 ({data.tools.length})
-            </TabsTrigger>
-            <TabsTrigger value="logs" className="gap-1.5">
-              <Terminal className="size-3.5" />
-              运行日志
+              工具与上游 ({upstreamEntries.length})
             </TabsTrigger>
             <TabsTrigger value="perf" className="gap-1.5">
-              <FileText className="size-3.5" />
+              <Sparkles className="size-3.5" />
               性能日志
             </TabsTrigger>
           </TabsList>
 
-          {/* 1. 连接与基础配置 */}
           <TabsContent value="overview" className="space-y-4">
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <KeyRound className="size-4" />
-                  Chrome 扩展连接信息
-                </CardTitle>
+                <CardTitle className="text-base">扩展连接配置</CardTitle>
                 <CardDescription>
-                  在 Gemini MCP Bridge 扩展选项中填入以下地址与 Bearer
-                  Token。服务直接复用当前 HostDeck 端口，同时保持 Origin 与
-                  Token 校验。
+                  在 Chrome 扩展 Gemini MCP Bridge 中填写以下独立服务端点与
+                  Bearer Token
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="space-y-1.5">
-                  <Label>MCP 端点地址</Label>
-                  <div className="flex gap-2">
-                    <Input
-                      readOnly
-                      value={endpointUrl}
-                      className="font-mono text-xs"
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => void copyText(endpointUrl, "端点地址")}
-                    >
-                      <Copy className="size-3.5" />
-                      复制
-                    </Button>
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label>MCP 端点 URL</Label>
+                    <div className="flex gap-2">
+                      <Input
+                        readOnly
+                        value={endpointUrl}
+                        className="font-mono text-xs"
+                      />
+                      <Button
+                        size="icon"
+                        variant="outline"
+                        onClick={() => void copyText(endpointUrl, "端点地址")}
+                        aria-label="复制端点地址"
+                      >
+                        <Copy className="size-4" />
+                      </Button>
+                    </div>
                   </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label>Bearer Token</Label>
-                  <div className="flex flex-wrap gap-2">
-                    <Input
-                      readOnly
-                      type={showToken ? "text" : "password"}
-                      value={data.config.token}
-                      className="min-w-[200px] flex-1 font-mono text-xs"
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      onClick={() => setShowToken((v) => !v)}
-                      title={showToken ? "隐藏 Token" : "显示 Token"}
-                    >
-                      {showToken ? (
-                        <EyeOff className="size-4" />
-                      ) : (
-                        <Eye className="size-4" />
-                      )}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => void copyText(data.config.token, "Token")}
-                    >
-                      <Copy className="size-3.5" />
-                      复制
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={rotateToken.isPending}
-                      onClick={() => void handleRotateToken()}
-                    >
-                      <RotateCcw className="size-3.5" />
-                      重置
-                    </Button>
+                  <div className="space-y-1.5">
+                    <Label>Bearer Token</Label>
+                    <div className="flex gap-2">
+                      <Input
+                        readOnly
+                        type={showToken ? "text" : "password"}
+                        value={data.config.token}
+                        className="font-mono text-xs"
+                      />
+                      <Button
+                        size="icon"
+                        variant="outline"
+                        onClick={() => setShowToken((v) => !v)}
+                        aria-label={showToken ? "隐藏 Token" : "显示 Token"}
+                      >
+                        {showToken ? (
+                          <EyeOff className="size-4" />
+                        ) : (
+                          <Eye className="size-4" />
+                        )}
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="outline"
+                        onClick={() =>
+                          void copyText(data.config.token, "Bearer Token")
+                        }
+                        aria-label="复制 Token"
+                      >
+                        <Copy className="size-4" />
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => void handleRotateToken()}
+                        disabled={rotateToken.isPending}
+                      >
+                        <KeyRound className="size-3.5" />
+                        重置
+                      </Button>
+                    </div>
                   </div>
                 </div>
               </CardContent>
@@ -534,24 +415,41 @@ export const McpBridgePage = () => {
 
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <FolderOpen className="size-4" />
-                  工作目录、指令文件与 Skills 根目录
-                </CardTitle>
+                <CardTitle className="text-base">工作区与指令配置</CardTitle>
                 <CardDescription>
-                  配置命令执行的默认工作目录、自定义系统提示词、指令文件路径与全局
-                  Skills 目录。
+                  配置服务端口、工作目录、Skills
+                  根目录以及每次初始化注入的指令文件与自定义系统提示词（保存后独立服务自动热重载）
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-4 md:grid-cols-3">
                   <div className="space-y-1.5">
-                    <Label htmlFor="bridge-workdir">工作目录（workDir）</Label>
+                    <Label htmlFor="bridge-port">监听端口（port）</Label>
+                    <Input
+                      id="bridge-port"
+                      type="number"
+                      min={1}
+                      max={65535}
+                      value={portText}
+                      onChange={(e) => setPortDraft(e.target.value)}
+                      className="font-mono text-xs"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      修改端口后需手动重启独立服务进程
+                    </p>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="bridge-workdir">
+                      <span className="inline-flex items-center gap-1.5">
+                        <FolderOpen className="size-3.5" />
+                        工作目录（workDir）
+                      </span>
+                    </Label>
                     <Input
                       id="bridge-workdir"
                       value={workDir}
                       onChange={(e) => setWorkDirDraft(e.target.value)}
-                      placeholder="例如 /Users/you/workspace 或 ~"
+                      placeholder="留空则使用进程启动目录"
                       className="font-mono text-xs"
                     />
                   </div>
@@ -566,15 +464,12 @@ export const McpBridgePage = () => {
                       placeholder="~/.agents/skills"
                       className="font-mono text-xs"
                     />
-                    <p className="text-xs text-muted-foreground">
-                      实际解析：{data.skillsDirResolved}
-                    </p>
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
                   <Label htmlFor="bridge-custom-instructions">
-                    自定义系统提示词（可选）
+                    自定义系统提示词（customInstructions，可选）
                   </Label>
                   <IdeaEditor
                     id="bridge-custom-instructions"
@@ -585,15 +480,15 @@ export const McpBridgePage = () => {
                     keymapLayout="none"
                     keymap={keymap}
                     onKeymapChange={setKeymap}
-                    height={160}
-                    placeholder="留空则不注入自定义提示词；与下方指令文件可同时生效"
-                    onValueChange={setCustomInstructionsDraft}
+                    onValueChange={(next) => setCustomInstructionsDraft(next)}
+                    placeholder="填写需要每次连接时自动注入给 AI 的系统提示词（留空则不注入）"
+                    className="min-h-28 text-xs"
                   />
                 </div>
 
                 <div className="space-y-1.5">
                   <Label htmlFor="bridge-instruction-paths">
-                    指令文件路径（可选，每行一个）
+                    指令文件路径列表（instructionFilePaths，每行一个，可选）
                   </Label>
                   <IdeaEditor
                     id="bridge-instruction-paths"
@@ -604,253 +499,159 @@ export const McpBridgePage = () => {
                     keymapLayout="none"
                     keymap={keymap}
                     onKeymapChange={setKeymap}
-                    height={96}
-                    placeholder={
-                      "留空则不注入任何指令文件，例如：\n~/.gemini/GEMINI.md\nAGENTS.md"
-                    }
-                    onValueChange={setInstructionPathsDraft}
+                    onValueChange={(next) => setInstructionPathsDraft(next)}
+                    placeholder={"~/.gemini/GEMINI.md\nAGENTS.md"}
+                    className="min-h-24 font-mono text-xs"
                   />
                   <p className="text-xs text-muted-foreground">
-                    支持 ~ 路径、绝对路径或相对工作目录的路径；文件内支持 @path
-                    递归导入。
+                    支持 ~ 开头、绝对路径或相对于 workDir
+                    的路径；为空时不读取任何指令文件
                   </p>
                 </div>
 
-                <div className="flex items-center justify-between rounded-md border px-3 py-2.5">
-                  <div className="pr-4">
+                <div className="flex flex-wrap items-center justify-between gap-4 rounded-md border p-3">
+                  <div className="space-y-0.5">
                     <div className="text-sm font-medium">
-                      注入系统提示词、指令文件与 Skills 索引
+                      初始化时注入指令文件与 Skills 索引
                     </div>
                     <div className="text-xs text-muted-foreground">
-                      开启后在 MCP initialize
-                      握手时附带自定义提示词、已配置的指令文件及 Skills
-                      清单（均为可选，都有则一并注入）
+                      开启后在 MCP initialize 阶段注入上方配置的指令文件与
+                      skillsDir 索引
                     </div>
                   </div>
                   <Switch
                     checked={instructionFiles}
-                    onCheckedChange={setInstructionFilesDraft}
+                    onCheckedChange={(checked) =>
+                      setInstructionFilesDraft(checked)
+                    }
                   />
                 </div>
 
                 <div className="flex justify-end">
                   <Button
+                    onClick={() => void handleSaveBasic()}
                     disabled={!basicDirty || updateConfig.isPending}
-                    onClick={() => void handleSaveBasicConfig()}
                   >
-                    {updateConfig.isPending ? "保存中…" : "保存基础配置"}
+                    保存基础配置
                   </Button>
-                </div>
-
-                <div className="grid gap-3 border-t pt-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <div className="text-xs font-medium text-muted-foreground">
-                      已识别的指令文件 ({data.instructionFilesFound.length})
-                    </div>
-                    {data.instructionFilesFound.length ? (
-                      <ul className="space-y-1 font-mono text-xs">
-                        {data.instructionFilesFound.map((file) => (
-                          <li key={file} className="truncate">
-                            {file}
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <div className="text-xs text-muted-foreground">
-                        未命中任何已配置的指令文件
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                      <Sparkles className="size-3.5" />
-                      已扫描到的 Skills ({data.skills.length})
-                    </div>
-                    {data.skills.length ? (
-                      <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
-                        {data.skills.map((skill) => (
-                          <Badge
-                            key={skill.folder}
-                            variant="outline"
-                            title={skill.description || skill.name}
-                          >
-                            {skill.folder}
-                          </Badge>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="text-xs text-muted-foreground">
-                        该目录下未发现 SKILL.md
-                      </div>
-                    )}
-                  </div>
                 </div>
               </CardContent>
             </Card>
           </TabsContent>
 
-          {/* 2. 工具与上游 MCP */}
           <TabsContent value="tools" className="space-y-4">
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">内置工具开关</CardTitle>
                 <CardDescription>
-                  控制本机内置工具是否向扩展暴露；修改后立即重载生效。
+                  控制 local-mcp-bridge-server 对客户端暴露的本地内置工具
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {MCP_BRIDGE_BUILTIN_TOOLS.map((toolName) => {
-                    const meta = BUILTIN_TOOL_META[toolName]
-                    const checked = data.config.tools[toolName]
-                    return (
-                      <div
-                        key={toolName}
-                        className="flex items-start justify-between gap-3 rounded-lg border p-3"
-                      >
-                        <div className="min-w-0 space-y-1">
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-mono text-sm font-medium">
-                              {meta.label}
-                            </span>
-                            {meta.risk ? (
-                              <Badge variant="warning-light" size="sm">
-                                {meta.risk}
-                              </Badge>
-                            ) : null}
-                          </div>
-                          <p className="text-xs text-muted-foreground">
-                            {meta.description}
-                          </p>
+                <div className="grid gap-3 md:grid-cols-2">
+                  {MCP_BRIDGE_BUILTIN_TOOLS.map((toolName) => (
+                    <div
+                      key={toolName}
+                      className="flex items-center justify-between gap-3 rounded-md border p-3"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="font-mono text-xs font-medium">
+                          {toolName}
                         </div>
-                        <Switch
-                          checked={checked}
-                          disabled={updateConfig.isPending}
-                          onCheckedChange={(v) =>
-                            void handleToggleBuiltinTool(toolName, v)
-                          }
-                        />
+                        <div className="truncate text-xs text-muted-foreground">
+                          {TOOL_DESCRIPTIONS[toolName]}
+                        </div>
                       </div>
-                    )
-                  })}
+                      <Switch
+                        checked={data.config.tools[toolName]}
+                        onCheckedChange={(checked) =>
+                          void handleToggleBuiltinTool(toolName, checked)
+                        }
+                        disabled={updateConfig.isPending}
+                      />
+                    </div>
+                  ))}
                 </div>
               </CardContent>
             </Card>
 
             <Card>
-              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+              <CardHeader className="flex flex-row items-center justify-between gap-4">
                 <div>
                   <CardTitle className="text-base">
-                    上游 MCP Servers ({data.upstreams.length})
+                    上游 MCP Servers ({upstreamEntries.length})
                   </CardTitle>
                   <CardDescription>
-                    透传配置的 MCP 服务器，工具名自动加上 &lt;名称&gt;__ 前缀。
+                    透传外部 stdio / Streamable HTTP MCP
+                    服务的工具，暴露名称自动加 &lt;server&gt;__ 前缀
                   </CardDescription>
                 </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      setJsonDraft(
-                        JSON.stringify(data.config.mcpServers, null, 2)
-                      )
-                      setJsonError(null)
-                      setJsonDialogOpen(true)
-                    }}
-                  >
-                    <Code2 className="size-3.5" />
-                    JSON 编辑
-                  </Button>
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      setEditingUpstreamName(null)
-                      setUpstreamDialogOpen(true)
-                    }}
-                  >
-                    <Plus className="size-3.5" />
-                    添加上游
-                  </Button>
-                </div>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setEditingUpstream(null)
+                    setUpstreamDialogOpen(true)
+                  }}
+                >
+                  <Plus className="size-3.5" />
+                  添加上游
+                </Button>
               </CardHeader>
               <CardContent>
-                {data.upstreams.length === 0 ? (
-                  <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
-                    尚未配置上游 MCP 服务器。点击右上角「添加上游」或「JSON
-                    编辑」添加。
-                  </div>
+                {upstreamEntries.length === 0 ? (
+                  <p className="py-6 text-center text-sm text-muted-foreground">
+                    尚未配置任何上游 MCP 服务器
+                  </p>
                 ) : (
-                  <div className="space-y-2.5">
-                    {data.upstreams.map((u) => {
-                      const cfg = data.config.mcpServers[u.name]
-                      const summary =
-                        cfg && "url" in cfg
-                          ? cfg.url
-                          : cfg
-                            ? [cfg.command, ...(cfg.args ?? [])].join(" ")
-                            : ""
+                  <div className="space-y-2">
+                    {upstreamEntries.map(([name, cfg]) => {
+                      const transport = "url" in cfg ? "http" : "stdio"
+                      const enabled = !cfg.disabled
                       return (
                         <div
-                          key={u.name}
-                          className="flex flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between"
+                          key={name}
+                          className="flex flex-col justify-between gap-3 rounded-md border p-3 sm:flex-row sm:items-center"
                         >
                           <div className="min-w-0 space-y-1">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-mono text-sm font-semibold">
-                                {u.name}
+                              <span className="font-mono text-sm font-medium">
+                                {name}
                               </span>
-                              <Badge variant="outline" size="sm">
-                                {u.transport}
-                              </Badge>
-                              {u.disabled ? (
-                                <Badge variant="secondary" size="sm">
-                                  已禁用
-                                </Badge>
-                              ) : u.connected ? (
-                                <Badge variant="success-light" size="sm">
-                                  已连接 · {u.toolCount} 工具
-                                </Badge>
-                              ) : (
-                                <Badge variant="destructive-light" size="sm">
-                                  未连接
-                                </Badge>
-                              )}
+                              <Badge variant="outline">{transport}</Badge>
+                              {!enabled ? (
+                                <Badge variant="secondary">已禁用</Badge>
+                              ) : null}
                             </div>
                             <div className="truncate font-mono text-xs text-muted-foreground">
-                              {summary}
+                              {"url" in cfg
+                                ? cfg.url
+                                : [cfg.command, ...(cfg.args ?? [])].join(" ")}
                             </div>
-                            {u.error ? (
-                              <div className="text-xs text-destructive">
-                                {u.error}
-                              </div>
-                            ) : null}
                           </div>
-                          <div className="flex items-center gap-2 self-end sm:self-center">
+                          <div className="flex shrink-0 items-center gap-2">
                             <Switch
-                              checked={!u.disabled}
-                              disabled={updateConfig.isPending}
+                              checked={enabled}
                               onCheckedChange={(checked) =>
-                                void handleToggleUpstream(u.name, !checked)
+                                void handleToggleUpstream(name, checked)
                               }
+                              disabled={updateConfig.isPending}
                             />
                             <Button
                               size="icon"
                               variant="ghost"
                               onClick={() => {
-                                setEditingUpstreamName(u.name)
+                                setEditingUpstream({ name, config: cfg })
                                 setUpstreamDialogOpen(true)
                               }}
-                              title="编辑"
+                              aria-label={`编辑 ${name}`}
                             >
                               <Pencil className="size-4" />
                             </Button>
                             <Button
                               size="icon"
                               variant="ghost"
-                              onClick={() => void handleDeleteUpstream(u.name)}
-                              title="删除"
+                              onClick={() => setDeletingUpstreamName(name)}
+                              aria-label={`删除 ${name}`}
                             >
                               <Trash2 className="size-4 text-destructive" />
                             </Button>
@@ -862,196 +663,17 @@ export const McpBridgePage = () => {
                 )}
               </CardContent>
             </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">
-                  当前已暴露工具清单 ({filteredTools.length}/{data.tools.length}
-                  )
-                </CardTitle>
-                <div className="flex flex-wrap items-center gap-2 pt-2">
-                  <div className="relative min-w-[200px] flex-1">
-                    <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                      value={toolSearch}
-                      onChange={(e) => setToolSearch(e.target.value)}
-                      placeholder="按工具名、来源或描述筛选…"
-                      className="h-8 pl-8 text-xs"
-                    />
-                  </div>
-                  <div className="flex items-center gap-1">
-                    {(["all", "builtin", "upstream"] as const).map((mode) => (
-                      <Button
-                        key={mode}
-                        size="sm"
-                        variant={toolFilter === mode ? "default" : "outline"}
-                        onClick={() => setToolFilter(mode)}
-                      >
-                        {mode === "all"
-                          ? "全部"
-                          : mode === "builtin"
-                            ? "内置"
-                            : "上游"}
-                      </Button>
-                    ))}
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent>
-                {filteredTools.length === 0 ? (
-                  <div className="py-6 text-center text-sm text-muted-foreground">
-                    没有匹配的工具
-                  </div>
-                ) : (
-                  <div className="divide-y rounded-md border">
-                    {filteredTools.map((tool) => (
-                      <div key={tool.name} className="space-y-1 p-3">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-xs font-semibold">
-                            {tool.name}
-                          </span>
-                          <Badge
-                            variant={
-                              tool.source === "builtin"
-                                ? "info-light"
-                                : "outline"
-                            }
-                            size="sm"
-                          >
-                            {tool.source === "builtin"
-                              ? "内置"
-                              : tool.serverName}
-                          </Badge>
-                        </div>
-                        {tool.description ? (
-                          <p className="line-clamp-2 text-xs text-muted-foreground">
-                            {tool.description}
-                          </p>
-                        ) : null}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
           </TabsContent>
 
-          {/* 3. 运行日志 */}
-          <TabsContent value="logs" className="space-y-4">
-            <Card>
-              <CardHeader className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <CardTitle className="text-base">运行与调用日志</CardTitle>
-                    <CardDescription>
-                      内存中保留最近 300 条请求、工具调用与上游状态日志。
-                    </CardDescription>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div className="flex items-center gap-1.5 rounded-md border px-2.5 py-1">
-                      <span className="text-xs text-muted-foreground">
-                        自动刷新
-                      </span>
-                      <Switch
-                        checked={autoRefreshLogs}
-                        onCheckedChange={setAutoRefreshLogs}
-                      />
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => void logsQuery.refetch()}
-                    >
-                      <RefreshCw className="size-3.5" />
-                      刷新
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={clearLogs.isPending}
-                      onClick={() => void clearLogs.mutateAsync()}
-                    >
-                      <Trash2 className="size-3.5" />
-                      清空
-                    </Button>
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Input
-                    value={logSearch}
-                    onChange={(e) => setLogSearch(e.target.value)}
-                    placeholder="搜索日志内容或请求号 (#12)…"
-                    className="h-8 min-w-[200px] flex-1 text-xs"
-                  />
-                  <div className="flex items-center gap-1">
-                    {(["all", "info", "warn", "error"] as const).map((lvl) => (
-                      <Button
-                        key={lvl}
-                        size="sm"
-                        variant={logLevelFilter === lvl ? "default" : "outline"}
-                        onClick={() => setLogLevelFilter(lvl)}
-                      >
-                        {lvl === "all" ? "全部" : lvl.toUpperCase()}
-                      </Button>
-                    ))}
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent>
-                {filteredLogs.length === 0 ? (
-                  <div className="py-8 text-center text-sm text-muted-foreground">
-                    暂无日志记录
-                  </div>
-                ) : (
-                  <div className="max-h-[60vh] divide-y overflow-y-auto rounded-md border font-mono text-xs">
-                    {filteredLogs.map((entry) => (
-                      <div
-                        key={entry.id}
-                        className="flex flex-wrap items-baseline gap-2 px-3 py-1.5"
-                      >
-                        <span className="shrink-0 text-muted-foreground">
-                          {formatTime(entry.timestamp)}
-                        </span>
-                        <Badge
-                          size="sm"
-                          variant={
-                            entry.level === "error"
-                              ? "destructive-light"
-                              : entry.level === "warn"
-                                ? "warning-light"
-                                : "secondary"
-                          }
-                        >
-                          {entry.level.toUpperCase()}
-                        </Badge>
-                        {entry.tag ? (
-                          <span className="shrink-0 font-semibold text-primary">
-                            {entry.tag}
-                          </span>
-                        ) : null}
-                        <span className="min-w-0 flex-1 break-all">
-                          {entry.message}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          {/* 4. 性能日志 */}
           <TabsContent value="perf" className="space-y-4">
             <Card>
-              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
                 <div>
-                  <CardTitle className="text-base">
-                    扩展性能日志 (/perf)
-                  </CardTitle>
-                  <CardDescription className="font-mono text-xs">
+                  <CardTitle className="text-base">扩展性能日志</CardTitle>
+                  <CardDescription>
                     {perfQuery.data
-                      ? `${perfQuery.data.path} (${perfQuery.data.sizeBytes} bytes)`
-                      : "加载中…"}
+                      ? `${perfQuery.data.path} (${formatBytes(perfQuery.data.sizeBytes)})`
+                      : "来自独立服务 /perf 端点上报的扩展性能记录"}
                   </CardDescription>
                 </div>
                 <div className="flex items-center gap-2">
@@ -1059,6 +681,7 @@ export const McpBridgePage = () => {
                     size="sm"
                     variant="outline"
                     onClick={() => void perfQuery.refetch()}
+                    disabled={perfQuery.isFetching}
                   >
                     <RefreshCw className="size-3.5" />
                     刷新
@@ -1066,19 +689,8 @@ export const McpBridgePage = () => {
                   <Button
                     size="sm"
                     variant="outline"
-                    disabled={!perfQuery.data?.content}
-                    onClick={() =>
-                      void copyText(perfQuery.data?.content ?? "", "性能日志")
-                    }
-                  >
-                    <Copy className="size-3.5" />
-                    复制
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
+                    onClick={() => void handleClearPerfLog()}
                     disabled={clearPerfLog.isPending}
-                    onClick={() => void clearPerfLog.mutateAsync()}
                   >
                     <Trash2 className="size-3.5" />
                     清空
@@ -1086,79 +698,66 @@ export const McpBridgePage = () => {
                 </div>
               </CardHeader>
               <CardContent>
-                {perfQuery.data?.content ? (
-                  <pre className="max-h-[60vh] overflow-auto rounded-md border bg-muted/40 p-3 font-mono text-xs whitespace-pre-wrap">
-                    {perfQuery.data.content}
-                  </pre>
-                ) : (
-                  <div className="py-8 text-center text-sm text-muted-foreground">
-                    尚无性能日志。在 Chrome 扩展选项中开启 Performance log
-                    后，数据会自动上报到 /perf。
-                  </div>
-                )}
+                <div className="max-h-[540px] overflow-auto rounded-md border bg-muted/30 p-3 font-mono text-xs leading-relaxed">
+                  {perfQuery.data?.content ? (
+                    <pre className="whitespace-pre-wrap break-words">
+                      {perfQuery.data.content}
+                    </pre>
+                  ) : (
+                    <div className="flex items-center gap-2 py-8 text-center text-muted-foreground">
+                      <FileText className="size-4" />
+                      暂无性能日志
+                    </div>
+                  )}
+                </div>
               </CardContent>
             </Card>
           </TabsContent>
         </Tabs>
       </div>
 
-      {upstreamDialogOpen ? (
-        <UpstreamServerDialog
-          key={editingUpstreamName ?? "__new__"}
-          open={upstreamDialogOpen}
-          onOpenChange={setUpstreamDialogOpen}
-          editingName={editingUpstreamName}
-          initialConfig={
-            editingUpstreamName
-              ? (data.config.mcpServers[editingUpstreamName] ?? null)
-              : null
-          }
-          existingNames={Object.keys(data.config.mcpServers)}
-          submitting={updateConfig.isPending}
-          onSubmit={handleSaveUpstream}
-        />
-      ) : null}
+      <UpstreamServerDialog
+        open={upstreamDialogOpen}
+        onOpenChange={(open) => {
+          setUpstreamDialogOpen(open)
+          if (!open) setEditingUpstream(null)
+        }}
+        editingName={editingUpstream?.name ?? null}
+        initialConfig={editingUpstream?.config ?? null}
+        existingNames={Object.keys(data.config.mcpServers)}
+        submitting={updateConfig.isPending}
+        onSubmit={handleSaveUpstream}
+      />
 
-      <Dialog open={jsonDialogOpen} onOpenChange={setJsonDialogOpen}>
-        <DialogContent className="sm:max-w-xl">
+      <Dialog
+        open={deletingUpstreamName !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeletingUpstreamName(null)
+        }}
+      >
+        <DialogContent>
           <DialogHeader>
-            <DialogTitle>批量编辑 mcpServers JSON</DialogTitle>
+            <DialogTitle>删除上游 MCP 服务器</DialogTitle>
             <DialogDescription>
-              与标准 MCP 客户端的 mcpServers 格式完全兼容，可直接粘贴替换。
+              确定要从配置中移除上游服务器「{deletingUpstreamName}」吗？
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-2 py-2">
-            <IdeaEditor
-              id="bridge-mcp-servers-json"
-              value={jsonDraft}
-              defaultLanguage="json"
-              plugins={getSharedIdeaEditorPlugins()}
-              features={BARE_IDEA_EDITOR_FEATURES}
-              keymapLayout="none"
-              keymap={keymap}
-              onKeymapChange={setKeymap}
-              height={320}
-              placeholder='{"fsearch": {"command": "fsearch", "args": ["mcp"]}}'
-              onValueChange={setJsonDraft}
-            />
-            {jsonError ? (
-              <div className="text-xs text-destructive">{jsonError}</div>
-            ) : null}
-          </div>
           <DialogFooter>
             <Button
-              type="button"
               variant="outline"
-              onClick={() => setJsonDialogOpen(false)}
+              onClick={() => setDeletingUpstreamName(null)}
             >
               取消
             </Button>
             <Button
-              type="button"
+              variant="destructive"
+              onClick={() =>
+                deletingUpstreamName &&
+                void handleDeleteUpstream(deletingUpstreamName)
+              }
               disabled={updateConfig.isPending}
-              onClick={() => void handleSaveJsonUpstreams()}
             >
-              {updateConfig.isPending ? "保存中…" : "保存 JSON"}
+              确认删除
             </Button>
           </DialogFooter>
         </DialogContent>

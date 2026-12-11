@@ -10,6 +10,7 @@
   "files": {
     "includes": [
       "**/*.{js,ts,tsx,json}",
+      "!data",
       "!dist",
       "!dist-ssr",
       "!generated",

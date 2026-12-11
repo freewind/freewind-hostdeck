@@ -1,5 +1,4 @@
-import { createServer } from "node:http"
-import { getRequestListener } from "@hono/node-server"
+import { serve } from "@hono/node-server"
 import { serveStatic } from "@hono/node-server/serve-static"
 import { createApp } from "./app"
 import {
@@ -10,8 +9,6 @@ import { runPendingRestore } from "./database/backups/restore"
 import { hasPendingRestoreWork } from "./database/backups/restore-plan"
 import { startScheduler } from "./disk-growth/service"
 import { resolveServerPort, WEB_DIST_DIR } from "./env"
-import { isMcpBridgePath } from "./mcp-bridge/http"
-import { getMcpBridgeService } from "./mcp-bridge/service"
 import { createTaskRuntime } from "./tasks/runtime"
 import { startTrafficSampler } from "./traffic/service"
 
@@ -29,9 +26,8 @@ const restoreOutcome = await runStartupMaintenanceBarrier({
 const databaseUser = registerDatabaseUser("server")
 
 const tasks = createTaskRuntime()
-const mcpBridge = getMcpBridgeService()
 
-const app = createApp({ tasks, mcpBridge })
+const app = createApp({ tasks })
 app.use("*", serveStatic({ root: WEB_DIST_DIR }))
 
 if (restoreOutcome?.status === "applied") {
@@ -39,20 +35,10 @@ if (restoreOutcome?.status === "applied") {
 }
 
 const port = resolveServerPort()
-const honoListener = getRequestListener(app.fetch)
-
 const BIND_HOST = "0.0.0.0"
-const server = createServer((req, res) => {
-  if (isMcpBridgePath(req.url)) {
-    void mcpBridge.handleHttpRequest(req, res)
-    return
-  }
-  void honoListener(req, res)
-})
-
-server.listen(port, BIND_HOST, () => {
+const server = serve({ fetch: app.fetch, port, hostname: BIND_HOST }, () => {
   console.log(
-    `[hostdeck] 服务已启动：http://127.0.0.1:${port}（监听 ${BIND_HOST}，MCP Bridge 端点：/mcp）`
+    `[hostdeck] 服务已启动：http://127.0.0.1:${port}（监听 ${BIND_HOST}）`
   )
   startScheduler(tasks.runner)
   startTrafficSampler()
@@ -65,12 +51,11 @@ server.on("error", (error) => {
 })
 
 /**
- * 关闭时先停止接收新请求，再中止执行中的任务与 MCP Bridge。
+ * 关闭时先停止接收新请求，再中止执行中的任务。
  */
 const shutdown = (signal: string): void => {
   console.log(`[hostdeck] 收到 ${signal}，正在停止服务`)
   server.close()
-  void mcpBridge.shutdown()
   tasks.runner.shutdown()
   tasks.store.close()
   databaseUser.unregister()
