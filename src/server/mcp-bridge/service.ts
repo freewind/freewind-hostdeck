@@ -328,13 +328,25 @@ export class McpBridgeService {
 
 const GLOBAL_KEY = "__hostdeck_mcp_bridge_service__"
 
-/** 跨 Vite SSR 热重载保持单一运行时实例，避免重复拉起上游 MCP 子进程。 */
+/**
+ * 跨 Vite SSR 热重载保持单一运行时实例，避免无关改动重复拉起上游子进程；
+ * 若本模块或依赖模块已热重载（类引用变化），则平滑关闭旧实例并重建新实例。
+ */
 export const getMcpBridgeService = (
   opts?: McpBridgeServiceOptions
 ): McpBridgeService => {
   const g = globalThis as Record<string, unknown>
-  if (!g[GLOBAL_KEY]) {
-    g[GLOBAL_KEY] = new McpBridgeService(opts)
+  const existing = g[GLOBAL_KEY]
+  if (existing instanceof McpBridgeService) {
+    return existing
   }
-  return g[GLOBAL_KEY] as McpBridgeService
+  if (
+    existing &&
+    typeof (existing as { shutdown?: unknown }).shutdown === "function"
+  ) {
+    void (existing as { shutdown: () => Promise<void> }).shutdown()
+  }
+  const next = new McpBridgeService(opts)
+  g[GLOBAL_KEY] = next
+  return next
 }
