@@ -53,6 +53,11 @@ import type { LanScanController } from "./hosts/lan-scan"
 import type { HostProbeFn } from "./hosts/probe"
 import { registerHostProxyEndpoint } from "./hosts/proxy"
 import { getHostStore, type HostStore } from "./hosts/store"
+import { createMcpBridgeApp } from "./mcp-bridge/handlers"
+import {
+  getMcpBridgeService,
+  type McpBridgeService,
+} from "./mcp-bridge/service"
 import { createMcpServersApp } from "./mcp-servers/handlers"
 import { getMcpRuntime } from "./mcp-servers/runtime"
 import {
@@ -110,6 +115,8 @@ export const createApp = (injected?: {
   database?: DatabaseService
   /** 仅测试使用：替换 MCP Servers 域服务。 */
   mcpServers?: McpServersService
+  /** 仅测试使用：替换 MCP Bridge 域服务。 */
+  mcpBridge?: McpBridgeService
   /** 仅测试使用：替换协作数据存储。 */
   collaboration?: CollaborationStore
   /** 仅测试使用：替换多主机存储、局域网扫描器与探针。 */
@@ -149,6 +156,12 @@ export const createApp = (injected?: {
     }),
     createServerConfigApp(injected?.serverConfig ?? getServerConfigStore()),
     createHealthApp(),
+    createMcpBridgeApp(
+      injected?.mcpBridge ??
+        getMcpBridgeService({
+          autoStart: injected?.initializeBusiness !== false,
+        })
+    ),
     createMcpServersApp(
       injected?.mcpServers ??
         createMcpServersService({
@@ -218,6 +231,7 @@ export type ServerDomainApps = {
   hosts: ReturnType<typeof createHostsApp>
   serverConfig: ReturnType<typeof createServerConfigApp>
   health: ReturnType<typeof createHealthApp>
+  mcpBridge: ReturnType<typeof createMcpBridgeApp>
   mcpServers: ReturnType<typeof createMcpServersApp>
   hardware: ReturnType<typeof createHardwareApp>
   flclash: ReturnType<typeof createFlClashApp>

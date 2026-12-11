@@ -267,6 +267,13 @@ export const ApiPath = {
   mcpServerToolCall: `${API_BASE}/mcp-servers/:id/tool-call`,
   mcpServerResourceRead: `${API_BASE}/mcp-servers/:id/resource-read`,
   mcpServerPromptGet: `${API_BASE}/mcp-servers/:id/prompt-get`,
+  /** MCP Bridge：本地 MCP 桥接服务配置、状态、工具清单与日志。 */
+  mcpBridgeState: `${API_BASE}/mcp-bridge`,
+  mcpBridgeConfig: `${API_BASE}/mcp-bridge/config`,
+  mcpBridgeTokenRotate: `${API_BASE}/mcp-bridge/token/rotate`,
+  mcpBridgeRestart: `${API_BASE}/mcp-bridge/restart`,
+  mcpBridgeLogs: `${API_BASE}/mcp-bridge/logs`,
+  mcpBridgePerfLog: `${API_BASE}/mcp-bridge/perf-log`,
 } as const
 
 export type ApiPathKey = keyof typeof ApiPath

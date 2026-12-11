@@ -1,4 +1,5 @@
-import { serve } from "@hono/node-server"
+import { createServer } from "node:http"
+import { getRequestListener } from "@hono/node-server"
 import { serveStatic } from "@hono/node-server/serve-static"
 import { createApp } from "./app"
 import {
@@ -9,6 +10,8 @@ import { runPendingRestore } from "./database/backups/restore"
 import { hasPendingRestoreWork } from "./database/backups/restore-plan"
 import { startScheduler } from "./disk-growth/service"
 import { resolveServerPort, WEB_DIST_DIR } from "./env"
+import { isMcpBridgePath } from "./mcp-bridge/http"
+import { getMcpBridgeService } from "./mcp-bridge/service"
 import { createTaskRuntime } from "./tasks/runtime"
 import { startTrafficSampler } from "./traffic/service"
 
@@ -26,8 +29,9 @@ const restoreOutcome = await runStartupMaintenanceBarrier({
 const databaseUser = registerDatabaseUser("server")
 
 const tasks = createTaskRuntime()
+const mcpBridge = getMcpBridgeService()
 
-const app = createApp({ tasks })
+const app = createApp({ tasks, mcpBridge })
 app.use("*", serveStatic({ root: WEB_DIST_DIR }))
 
 if (restoreOutcome?.status === "applied") {
@@ -35,26 +39,24 @@ if (restoreOutcome?.status === "applied") {
 }
 
 const port = resolveServerPort()
+const honoListener = getRequestListener(app.fetch)
 
-/**
- * 监听全部网卡：手机在同一局域网才能直接访问。
- * 安全边界是访问密码（未配置密码时接口 fail-closed），不是回环绑定。
- */
 const BIND_HOST = "0.0.0.0"
-const server = serve(
-  {
-    fetch: app.fetch,
-    port,
-    hostname: BIND_HOST,
-  },
-  () => {
-    console.log(
-      `[hostdeck] 服务已启动：http://127.0.0.1:${port}（监听 ${BIND_HOST}，局域网可直接访问）`
-    )
-    startScheduler(tasks.runner)
-    startTrafficSampler()
+const server = createServer((req, res) => {
+  if (isMcpBridgePath(req.url)) {
+    void mcpBridge.handleHttpRequest(req, res)
+    return
   }
-)
+  void honoListener(req, res)
+})
+
+server.listen(port, BIND_HOST, () => {
+  console.log(
+    `[hostdeck] 服务已启动：http://127.0.0.1:${port}（监听 ${BIND_HOST}，MCP Bridge 端点：/mcp）`
+  )
+  startScheduler(tasks.runner)
+  startTrafficSampler()
+})
 
 // 端口来自 package.json 的 ports.prod：被占用时直接启动失败，不自动换端口。
 server.on("error", (error) => {
@@ -63,11 +65,12 @@ server.on("error", (error) => {
 })
 
 /**
- * 关闭时先停止接收新请求，再中止执行中的任务。
+ * 关闭时先停止接收新请求，再中止执行中的任务与 MCP Bridge。
  */
 const shutdown = (signal: string): void => {
   console.log(`[hostdeck] 收到 ${signal}，正在停止服务`)
   server.close()
+  void mcpBridge.shutdown()
   tasks.runner.shutdown()
   tasks.store.close()
   databaseUser.unregister()

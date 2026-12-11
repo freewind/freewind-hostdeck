@@ -28,6 +28,7 @@ import {
   BadgeCheck,
   Blocks,
   Bot,
+  Cable,
   ChartLine,
   ChevronRight,
   CircuitBoard,
@@ -249,6 +250,13 @@ const FEATURES: readonly FeatureItem[] = [
     icon: Blocks,
     group: "ai",
     keywords: ["mcp", "tool"],
+  },
+  {
+    key: "mcp-bridge",
+    label: "MCP Bridge",
+    icon: Cable,
+    group: "ai",
+    keywords: ["mcp", "bridge", "gemini", "extension", "tool"],
   },
 
   {

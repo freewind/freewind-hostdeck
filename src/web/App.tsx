@@ -44,6 +44,7 @@ import {
 import { useHostsQuery } from "@web/features/hosts/queries"
 import { ServerConfigCard } from "@web/features/hosts/ServerConfigCard"
 import { useServerConfigQuery } from "@web/features/hosts/server-config-queries"
+import { McpBridgePage } from "@web/features/mcp-bridge/McpBridgePage"
 import { McpServersPage } from "@web/features/mcp-servers/McpServersPage"
 import { MusicPage } from "@web/features/music/MusicPage"
 import { PermissionsPage } from "@web/features/permissions/PermissionsPage"
@@ -333,6 +334,9 @@ export const App = () => {
                       ) : null}
                       {effectiveFeature === "mcp-servers" ? (
                         <McpServersPage />
+                      ) : null}
+                      {effectiveFeature === "mcp-bridge" ? (
+                        <McpBridgePage />
                       ) : null}
                       {effectiveFeature === "ai-topics" ? (
                         <AiTopicsPage />
