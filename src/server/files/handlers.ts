@@ -27,8 +27,10 @@ import { searchFiles } from "./search"
 import {
   listDirectory,
   openDownload,
+  openPreviewStream,
   readFileContent,
   receiveUpload,
+  resolvePreviewFile,
 } from "./service"
 import {
   FILE_COPY_KIND,
@@ -220,6 +222,57 @@ export const createFilesApp = (runtime: TaskRuntime) =>
           "content-length": String(size),
           "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name)}`,
         })
+      } catch (error) {
+        return respondCommonError(c, error)
+      }
+    })
+    .openapi(filesRoutes.previewFile, async (c) => {
+      const query = c.req.valid("query")
+      try {
+        const info = await resolvePreviewFile(query.path)
+        const headers = new Headers({
+          "Accept-Ranges": "bytes",
+          "Content-Type": info.mime,
+          "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(info.name)}`,
+          "Cache-Control": "private, max-age=60",
+          "X-Content-Type-Options": "nosniff",
+        })
+        if (info.mime === "image/svg+xml") {
+          headers.set("Content-Security-Policy", "sandbox")
+        }
+        const rangeHeader = c.req.header("range")
+        if (rangeHeader?.startsWith("bytes=") && info.size > 0) {
+          const [startRaw, endRaw] = rangeHeader
+            .slice("bytes=".length)
+            .split("-")
+          const start = startRaw ? Number(startRaw) : 0
+          const end = endRaw
+            ? Math.min(info.size - 1, Number(endRaw))
+            : info.size - 1
+          if (
+            !Number.isInteger(start) ||
+            !Number.isInteger(end) ||
+            start < 0 ||
+            end >= info.size ||
+            start > end
+          ) {
+            headers.set("Content-Range", `bytes */${info.size}`)
+            return new Response(null, { status: 416, headers })
+          }
+          headers.set("Content-Range", `bytes ${start}-${end}/${info.size}`)
+          headers.set("Content-Length", String(end - start + 1))
+          return streamToWebResponse(
+            openPreviewStream(info.resolvedPath, { start, end }),
+            206,
+            headers
+          )
+        }
+        headers.set("Content-Length", String(info.size))
+        return streamToWebResponse(
+          openPreviewStream(info.resolvedPath),
+          200,
+          headers
+        )
       } catch (error) {
         return respondCommonError(c, error)
       }

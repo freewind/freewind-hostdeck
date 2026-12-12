@@ -83,6 +83,7 @@ export const ApiPath = {
   filesContent: `${API_BASE}/files/content`,
   filesSearch: `${API_BASE}/files/search`,
   filesDownload: `${API_BASE}/files/download`,
+  filesPreview: `${API_BASE}/files/preview`,
   filesUploads: `${API_BASE}/files/uploads`,
   trafficStatus: `${API_BASE}/traffic/status`,
   trafficSnapshots: `${API_BASE}/traffic/snapshots`,

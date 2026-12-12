@@ -171,4 +171,28 @@ export const filesRoutes = {
       ...commonErrorResponses,
     },
   }),
+  previewFile: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.filesPreview),
+    request: { query: PathQuerySchema },
+    responses: {
+      200: {
+        description: "文件内联预览流（支持 Range 字节段）",
+        content: {
+          "application/octet-stream": {
+            schema: z.any(),
+          },
+        },
+      },
+      206: {
+        description: "文件内联预览部分内容",
+        content: {
+          "application/octet-stream": {
+            schema: z.any(),
+          },
+        },
+      },
+      ...commonErrorResponses,
+    },
+  }),
 } as const

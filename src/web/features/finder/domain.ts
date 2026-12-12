@@ -1,0 +1,676 @@
+import type {
+  FileEntry,
+  FsIndexBrowseNode,
+  FsIndexSearchBody,
+} from "@shared/api-contract"
+import type {
+  FinderFileCategory,
+  FinderItem,
+  FinderLocation,
+  FinderPreviewKind,
+  FinderSortBy,
+  FinderSortOrder,
+  FinderTagColor,
+  SmartFolderId,
+} from "./types"
+
+const SEP = "/"
+
+export const FINDER_TAGS: readonly {
+  color: FinderTagColor
+  label: string
+  dotClass: string
+  ringClass: string
+  bgClass: string
+}[] = [
+  {
+    color: "red",
+    label: "红色",
+    dotClass: "bg-red-500",
+    ringClass: "ring-red-500/40",
+    bgClass: "bg-red-500/12 text-red-700 dark:text-red-300",
+  },
+  {
+    color: "orange",
+    label: "橙色",
+    dotClass: "bg-orange-500",
+    ringClass: "ring-orange-500/40",
+    bgClass: "bg-orange-500/12 text-orange-700 dark:text-orange-300",
+  },
+  {
+    color: "yellow",
+    label: "黄色",
+    dotClass: "bg-amber-400",
+    ringClass: "ring-amber-400/40",
+    bgClass: "bg-amber-400/15 text-amber-800 dark:text-amber-300",
+  },
+  {
+    color: "green",
+    label: "绿色",
+    dotClass: "bg-emerald-500",
+    ringClass: "ring-emerald-500/40",
+    bgClass: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300",
+  },
+  {
+    color: "blue",
+    label: "蓝色",
+    dotClass: "bg-blue-500",
+    ringClass: "ring-blue-500/40",
+    bgClass: "bg-blue-500/12 text-blue-700 dark:text-blue-300",
+  },
+  {
+    color: "purple",
+    label: "紫色",
+    dotClass: "bg-purple-500",
+    ringClass: "ring-purple-500/40",
+    bgClass: "bg-purple-500/12 text-purple-700 dark:text-purple-300",
+  },
+  {
+    color: "gray",
+    label: "灰色",
+    dotClass: "bg-zinc-400",
+    ringClass: "ring-zinc-400/40",
+    bgClass: "bg-zinc-500/12 text-zinc-700 dark:text-zinc-300",
+  },
+]
+
+export type SmartFolderMeta = {
+  id: SmartFolderId
+  label: string
+  description: string
+  buildQuery: (rootPath?: string) => Partial<FsIndexSearchBody>
+}
+
+export const SMART_FOLDERS: readonly SmartFolderMeta[] = [
+  {
+    id: "recents",
+    label: "最近修改",
+    description: "按修改时间倒序显示最近变动的文件",
+    buildQuery: (rootPath) => ({
+      roots: rootPath ? [rootPath] : undefined,
+      kind: "file",
+      noHidden: true,
+      sortBy: "mtime",
+      sortOrder: "desc",
+      limit: 200,
+    }),
+  },
+  {
+    id: "large-files",
+    label: "超大文件",
+    description: "体积 ≥ 100 MB 的文件，快速定位空间占用大户",
+    buildQuery: (rootPath) => ({
+      roots: rootPath ? [rootPath] : undefined,
+      kind: "file",
+      minSize: 100 * 1024 * 1024,
+      sortBy: "size",
+      sortOrder: "desc",
+      limit: 200,
+    }),
+  },
+  {
+    id: "images",
+    label: "图片",
+    description: "JPG / PNG / WebP / HEIC / SVG / RAW 等图像文件",
+    buildQuery: (rootPath) => ({
+      roots: rootPath ? [rootPath] : undefined,
+      kind: "file",
+      noHidden: true,
+      ext: [
+        "png",
+        "jpg",
+        "jpeg",
+        "webp",
+        "gif",
+        "heic",
+        "svg",
+        "avif",
+        "bmp",
+        "tiff",
+        "psd",
+      ],
+      sortBy: "mtime",
+      sortOrder: "desc",
+      limit: 200,
+    }),
+  },
+  {
+    id: "videos",
+    label: "视频",
+    description: "MP4 / MOV / MKV / WebM 等视频文件",
+    buildQuery: (rootPath) => ({
+      roots: rootPath ? [rootPath] : undefined,
+      kind: "file",
+      noHidden: true,
+      ext: ["mp4", "mov", "mkv", "webm", "m4v", "avi", "flv", "wmv"],
+      sortBy: "size",
+      sortOrder: "desc",
+      limit: 200,
+    }),
+  },
+  {
+    id: "audio",
+    label: "音频",
+    description: "MP3 / FLAC / WAV / M4A / AAC / OGG 等音频文件",
+    buildQuery: (rootPath) => ({
+      roots: rootPath ? [rootPath] : undefined,
+      kind: "file",
+      noHidden: true,
+      ext: ["mp3", "flac", "wav", "m4a", "aac", "ogg", "opus", "aiff"],
+      sortBy: "mtime",
+      sortOrder: "desc",
+      limit: 200,
+    }),
+  },
+  {
+    id: "documents",
+    label: "文稿",
+    description: "PDF / Markdown / Word / Excel / PPT / 文本文件",
+    buildQuery: (rootPath) => ({
+      roots: rootPath ? [rootPath] : undefined,
+      kind: "file",
+      noHidden: true,
+      ext: [
+        "pdf",
+        "md",
+        "markdown",
+        "txt",
+        "doc",
+        "docx",
+        "xls",
+        "xlsx",
+        "csv",
+        "ppt",
+        "pptx",
+        "pages",
+        "numbers",
+        "key",
+        "rtf",
+      ],
+      sortBy: "mtime",
+      sortOrder: "desc",
+      limit: 200,
+    }),
+  },
+  {
+    id: "code",
+    label: "代码",
+    description: "TS / JS / Rust / Go / Python / Swift / JSON / YAML 等源码",
+    buildQuery: (rootPath) => ({
+      roots: rootPath ? [rootPath] : undefined,
+      kind: "file",
+      noHidden: true,
+      ext: [
+        "ts",
+        "tsx",
+        "js",
+        "jsx",
+        "rs",
+        "go",
+        "py",
+        "swift",
+        "java",
+        "kt",
+        "c",
+        "cpp",
+        "h",
+        "css",
+        "html",
+        "json",
+        "toml",
+        "yaml",
+        "yml",
+        "sh",
+        "sql",
+      ],
+      sortBy: "mtime",
+      sortOrder: "desc",
+      limit: 200,
+    }),
+  },
+  {
+    id: "archives",
+    label: "压缩包与镜像",
+    description: "ZIP / TAR / GZ / 7Z / RAR / DMG / ISO 等归档文件",
+    buildQuery: (rootPath) => ({
+      roots: rootPath ? [rootPath] : undefined,
+      kind: "file",
+      noHidden: true,
+      ext: [
+        "zip",
+        "tar",
+        "gz",
+        "tgz",
+        "bz2",
+        "xz",
+        "7z",
+        "rar",
+        "dmg",
+        "iso",
+        "pkg",
+      ],
+      sortBy: "size",
+      sortOrder: "desc",
+      limit: 200,
+    }),
+  },
+]
+
+export const getSmartFolderMeta = (id: SmartFolderId): SmartFolderMeta =>
+  SMART_FOLDERS.find((item) => item.id === id) ?? SMART_FOLDERS[0]
+
+export const normalizePath = (input: string): string => {
+  const trimmed = input.trim()
+  if (!trimmed || trimmed === SEP) return SEP
+  const collapsed = trimmed.replace(/\/+/g, SEP)
+  return collapsed.length > 1 && collapsed.endsWith(SEP)
+    ? collapsed.slice(0, -1)
+    : collapsed
+}
+
+export const basenameOf = (target: string): string => {
+  const normalized = normalizePath(target)
+  if (normalized === SEP) return SEP
+  const idx = normalized.lastIndexOf(SEP)
+  return idx < 0 ? normalized : normalized.slice(idx + 1)
+}
+
+export const dirnameOf = (target: string): string => {
+  const normalized = normalizePath(target)
+  if (normalized === SEP) return SEP
+  const idx = normalized.lastIndexOf(SEP)
+  return idx <= 0 ? SEP : normalized.slice(0, idx)
+}
+
+export const joinPath = (dir: string, name: string): string => {
+  const base = normalizePath(dir)
+  return base === SEP ? `${SEP}${name}` : `${base}${SEP}${name}`
+}
+
+export const isDescendantPath = (ancestor: string, target: string): boolean => {
+  const a = normalizePath(ancestor)
+  const t = normalizePath(target)
+  if (a === t) return true
+  if (a === SEP) return t.startsWith(SEP)
+  return t.startsWith(`${a}${SEP}`)
+}
+
+export type PathSegment = {
+  name: string
+  path: string
+}
+
+export const buildBreadcrumbs = (target: string): PathSegment[] => {
+  const normalized = normalizePath(target)
+  const segments: PathSegment[] = [{ name: "Macintosh HD", path: SEP }]
+  if (normalized === SEP) return segments
+  let cursor = ""
+  for (const part of normalized.split(SEP).filter(Boolean)) {
+    cursor = `${cursor}${SEP}${part}`
+    segments.push({ name: part, path: cursor })
+  }
+  return segments
+}
+
+export const getExtension = (name: string): string => {
+  const lower = name.toLowerCase()
+  const idx = lower.lastIndexOf(".")
+  if (idx <= 0 || idx === lower.length - 1) return ""
+  return lower.slice(idx + 1)
+}
+
+const IMAGE_EXTS = new Set([
+  "png",
+  "jpg",
+  "jpeg",
+  "gif",
+  "webp",
+  "avif",
+  "bmp",
+  "ico",
+  "svg",
+])
+const VIDEO_EXTS = new Set(["mp4", "m4v", "webm", "mov", "mkv"])
+const AUDIO_EXTS = new Set(["mp3", "m4a", "aac", "wav", "ogg", "flac"])
+const CODE_EXTS = new Set([
+  "ts",
+  "tsx",
+  "js",
+  "jsx",
+  "mjs",
+  "cjs",
+  "rs",
+  "go",
+  "py",
+  "rb",
+  "swift",
+  "java",
+  "kt",
+  "c",
+  "cc",
+  "cpp",
+  "h",
+  "hpp",
+  "cs",
+  "php",
+  "css",
+  "scss",
+  "less",
+  "html",
+  "htm",
+  "xml",
+  "json",
+  "jsonc",
+  "toml",
+  "yaml",
+  "yml",
+  "sh",
+  "bash",
+  "zsh",
+  "sql",
+  "graphql",
+  "dockerfile",
+  "env",
+  "ini",
+  "conf",
+  "cfg",
+])
+const TEXT_EXTS = new Set([
+  ...CODE_EXTS,
+  "txt",
+  "md",
+  "markdown",
+  "mdx",
+  "csv",
+  "tsv",
+  "log",
+  "gitignore",
+  "editorconfig",
+  "license",
+  "readme",
+])
+const DOC_EXTS = new Set(["doc", "docx", "rtf", "pages", "odt", "md", "txt"])
+const SHEET_EXTS = new Set(["xls", "xlsx", "csv", "tsv", "numbers", "ods"])
+const SLIDE_EXTS = new Set(["ppt", "pptx", "key", "odp"])
+const ARCHIVE_EXTS = new Set([
+  "zip",
+  "tar",
+  "gz",
+  "tgz",
+  "bz2",
+  "xz",
+  "7z",
+  "rar",
+  "dmg",
+  "iso",
+  "pkg",
+])
+const APP_EXTS = new Set(["app", "exe", "msi", "deb", "rpm", "apk", "ipa"])
+
+const TEXT_BASENAMES = new Set([
+  "makefile",
+  "dockerfile",
+  "procfile",
+  "gemfile",
+  "rakefile",
+  "justfile",
+  "license",
+  "readme",
+  "changelog",
+  ".gitignore",
+  ".env",
+  ".npmrc",
+  ".zshrc",
+  ".bashrc",
+])
+
+export const getFileCategory = (
+  item: Pick<FinderItem, "name" | "kind">
+): FinderFileCategory => {
+  if (item.kind === "dir") {
+    if (item.name.toLowerCase().endsWith(".app")) return "app"
+    return "folder"
+  }
+  const ext = getExtension(item.name)
+  if (IMAGE_EXTS.has(ext) || ext === "heic" || ext === "psd" || ext === "tiff")
+    return "image"
+  if (VIDEO_EXTS.has(ext) || ext === "avi" || ext === "flv") return "video"
+  if (AUDIO_EXTS.has(ext) || ext === "opus" || ext === "aiff") return "audio"
+  if (ext === "pdf") return "pdf"
+  if (SHEET_EXTS.has(ext)) return "spreadsheet"
+  if (SLIDE_EXTS.has(ext)) return "presentation"
+  if (ARCHIVE_EXTS.has(ext)) return "archive"
+  if (APP_EXTS.has(ext)) return "app"
+  if (CODE_EXTS.has(ext) || TEXT_BASENAMES.has(item.name.toLowerCase()))
+    return "code"
+  if (DOC_EXTS.has(ext)) return "document"
+  return "other"
+}
+
+export const getPreviewKind = (
+  item: Pick<FinderItem, "name" | "kind">
+): FinderPreviewKind => {
+  if (item.kind === "dir") return "dir"
+  const ext = getExtension(item.name)
+  if (IMAGE_EXTS.has(ext)) return "image"
+  if (VIDEO_EXTS.has(ext)) return "video"
+  if (AUDIO_EXTS.has(ext)) return "audio"
+  if (ext === "pdf") return "pdf"
+  if (TEXT_EXTS.has(ext) || TEXT_BASENAMES.has(item.name.toLowerCase()))
+    return "text"
+  return "other"
+}
+
+const CATEGORY_LABELS: Record<FinderFileCategory, string> = {
+  folder: "文件夹",
+  image: "图像",
+  video: "影片",
+  audio: "音频",
+  pdf: "PDF 文稿",
+  document: "文稿",
+  spreadsheet: "电子表格",
+  presentation: "演示文稿",
+  code: "源代码",
+  archive: "归档文件",
+  app: "应用程序",
+  other: "文件",
+}
+
+export const getKindLabel = (
+  item: Pick<FinderItem, "name" | "kind">
+): string => {
+  const category = getFileCategory(item)
+  if (category === "folder") return "文件夹"
+  const ext = getExtension(item.name)
+  if (ext) return `${ext.toUpperCase()} ${CATEGORY_LABELS[category]}`
+  return CATEGORY_LABELS[category]
+}
+
+export const fromIndexNode = (node: FsIndexBrowseNode): FinderItem => ({
+  path: normalizePath(node.path),
+  name: node.name,
+  kind: node.kind,
+  size: node.size,
+  allocatedSize: node.allocatedSize,
+  modified: node.mtime,
+  hidden: node.hidden || node.name.startsWith("."),
+  folded: node.folded,
+  fileCount: node.fileCount ?? null,
+  dirCount: node.dirCount ?? null,
+  indexed: true,
+  score: node.score,
+})
+
+export const fromFileEntry = (entry: FileEntry): FinderItem => ({
+  path: normalizePath(entry.path),
+  name: entry.name,
+  kind: entry.kind,
+  size: entry.size,
+  allocatedSize: null,
+  modified: entry.modified,
+  hidden: entry.name.startsWith("."),
+  folded: false,
+  fileCount: null,
+  dirCount: null,
+  indexed: false,
+})
+
+/**
+ * 合并实时目录条目与 fs-index 索引条目：
+ * - 实时目录保证刚创建/删除/重命名的条目立即准确可见；
+ * - fs-index 补全目录递归总体积、磁盘占用、文件数与子目录数。
+ */
+export const mergeDirectoryItems = (
+  liveEntries: readonly FileEntry[] | null,
+  indexNodes: readonly FsIndexBrowseNode[] | null
+): FinderItem[] => {
+  const indexMap = new Map<string, FsIndexBrowseNode>()
+  if (indexNodes) {
+    for (const node of indexNodes) {
+      indexMap.set(normalizePath(node.path), node)
+    }
+  }
+
+  if (liveEntries) {
+    return liveEntries.map((entry) => {
+      const normalized = normalizePath(entry.path)
+      const indexed = indexMap.get(normalized)
+      if (!indexed) return fromFileEntry(entry)
+      return {
+        path: normalized,
+        name: entry.name,
+        kind: entry.kind,
+        size: entry.kind === "dir" ? indexed.size : entry.size,
+        allocatedSize: indexed.allocatedSize,
+        modified: entry.modified || indexed.mtime,
+        hidden: entry.name.startsWith(".") || indexed.hidden,
+        folded: indexed.folded,
+        fileCount: indexed.fileCount ?? null,
+        dirCount: indexed.dirCount ?? null,
+        indexed: true,
+      }
+    })
+  }
+
+  return (indexNodes ?? []).map(fromIndexNode)
+}
+
+export const sortFinderItems = (
+  items: readonly FinderItem[],
+  sortBy: FinderSortBy,
+  sortOrder: FinderSortOrder,
+  foldersFirst: boolean
+): FinderItem[] => {
+  const factor = sortOrder === "asc" ? 1 : -1
+  return [...items].sort((a, b) => {
+    if (foldersFirst && a.kind !== b.kind) {
+      return a.kind === "dir" ? -1 : 1
+    }
+    let diff = 0
+    if (sortBy === "name") {
+      diff = a.name.localeCompare(b.name, undefined, {
+        numeric: true,
+        sensitivity: "base",
+      })
+    } else if (sortBy === "size") {
+      diff = a.size - b.size
+    } else if (sortBy === "allocated") {
+      diff = (a.allocatedSize ?? a.size) - (b.allocatedSize ?? b.size)
+    } else if (sortBy === "modified") {
+      diff = a.modified - b.modified
+    } else if (sortBy === "kind") {
+      diff = getKindLabel(a).localeCompare(getKindLabel(b), "zh-CN")
+    }
+    if (diff !== 0) return diff * factor
+    return a.name.localeCompare(b.name, undefined, {
+      numeric: true,
+      sensitivity: "base",
+    })
+  })
+}
+
+export const getLocationTitle = (location: FinderLocation): string => {
+  if (location.type === "smart")
+    return getSmartFolderMeta(location.smartId).label
+  if (location.type === "tag") {
+    const meta = FINDER_TAGS.find((t) => t.color === location.color)
+    return meta ? `${meta.label}标签` : "标签"
+  }
+  const base = basenameOf(location.path)
+  return base === SEP ? "Macintosh HD" : base
+}
+
+export const isSameLocation = (
+  a: FinderLocation,
+  b: FinderLocation
+): boolean => {
+  if (a.type !== b.type) return false
+  if (a.type === "directory" && b.type === "directory") {
+    return normalizePath(a.path) === normalizePath(b.path)
+  }
+  if (a.type === "smart" && b.type === "smart") return a.smartId === b.smartId
+  if (a.type === "tag" && b.type === "tag") return a.color === b.color
+  return false
+}
+
+/** 根据默认 home 路径推导常见的 macOS 个人常用位置。 */
+export const buildDefaultMacPlaces = (
+  homePath: string
+): {
+  path: string
+  label: string
+  icon: "home" | "desktop" | "documents" | "downloads" | "workspace" | "disk"
+}[] => {
+  const normalized = normalizePath(homePath)
+  const items: {
+    path: string
+    label: string
+    icon: "home" | "desktop" | "documents" | "downloads" | "workspace" | "disk"
+  }[] = []
+  if (normalized && normalized !== SEP) {
+    items.push(
+      { path: normalized, label: basenameOf(normalized), icon: "home" },
+      { path: joinPath(normalized, "Desktop"), label: "桌面", icon: "desktop" },
+      {
+        path: joinPath(normalized, "Documents"),
+        label: "文稿",
+        icon: "documents",
+      },
+      {
+        path: joinPath(normalized, "Downloads"),
+        label: "下载",
+        icon: "downloads",
+      },
+      {
+        path: joinPath(normalized, "workspace"),
+        label: "Workspace",
+        icon: "workspace",
+      }
+    )
+  }
+  items.push({ path: SEP, label: "Macintosh HD", icon: "disk" })
+  return items
+}
+
+/** 计算分栏视图（Miller Columns）需要展开的目录链。 */
+export const buildColumnDirs = (
+  rootPath: string,
+  columnPath: string | null,
+  selectedIsDir: boolean
+): string[] => {
+  const base = normalizePath(rootPath)
+  if (!columnPath) return [base]
+  const target = normalizePath(columnPath)
+  if (!isDescendantPath(base, target) || target === base) return [base]
+
+  const dirs: string[] = [base]
+  const rel = base === SEP ? target.slice(1) : target.slice(base.length + 1)
+  const parts = rel.split(SEP).filter(Boolean)
+  const limit = selectedIsDir ? parts.length : Math.max(0, parts.length - 1)
+  let cursor = base
+  for (let i = 0; i < limit; i += 1) {
+    cursor = joinPath(cursor, parts[i])
+    dirs.push(cursor)
+  }
+  return dirs
+}

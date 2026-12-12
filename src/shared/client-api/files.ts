@@ -151,6 +151,12 @@ export const downloadFileUrl = (path: string): string =>
     `${ApiPath.filesDownload}?path=${encodeURIComponent(path)}`
   )
 
+/** 内联预览流 URL（图片/视频/音频/PDF，支持 Range）。 */
+export const previewFileUrl = (path: string): string =>
+  resolveTargetApiPath(
+    `${ApiPath.filesPreview}?path=${encodeURIComponent(path)}`
+  )
+
 export type UploadProgress = {
   loaded: number
   total: number

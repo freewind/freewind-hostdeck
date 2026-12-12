@@ -1051,6 +1051,67 @@ export const openDownload = async (
   }
 }
 
+const PREVIEW_MIME_BY_EXT: Record<string, string> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
+  ".avif": "image/avif",
+  ".bmp": "image/bmp",
+  ".ico": "image/x-icon",
+  ".svg": "image/svg+xml",
+  ".mp4": "video/mp4",
+  ".m4v": "video/mp4",
+  ".webm": "video/webm",
+  ".mov": "video/quicktime",
+  ".mkv": "video/x-matroska",
+  ".mp3": "audio/mpeg",
+  ".m4a": "audio/mp4",
+  ".aac": "audio/aac",
+  ".wav": "audio/wav",
+  ".ogg": "audio/ogg",
+  ".flac": "audio/flac",
+  ".pdf": "application/pdf",
+  ".txt": "text/plain; charset=utf-8",
+  ".md": "text/plain; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".xml": "text/plain; charset=utf-8",
+  ".csv": "text/plain; charset=utf-8",
+}
+
+export type PreviewFileInfo = {
+  resolvedPath: string
+  size: number
+  name: string
+  mime: string
+}
+
+export const resolvePreviewFile = async (
+  targetPath: string
+): Promise<PreviewFileInfo> => {
+  const value = await resolveExistingPath(targetPath)
+  const info = await stat(value)
+  if (!info.isFile()) {
+    throw new PublicOperationError(400, "只能预览文件")
+  }
+  const ext = path.extname(value).toLowerCase()
+  return {
+    resolvedPath: value,
+    size: info.size,
+    name: path.basename(value),
+    mime: PREVIEW_MIME_BY_EXT[ext] ?? "application/octet-stream",
+  }
+}
+
+export const openPreviewStream = (
+  resolvedPath: string,
+  range?: { start: number; end: number }
+): ReadStream =>
+  range
+    ? createReadStream(resolvedPath, { start: range.start, end: range.end })
+    : createReadStream(resolvedPath)
+
 /**
  * 接收上传：先写目标目录内的临时分片，收完再 rename 提交，保证同盘一次写盘。
  * 失败时清理分片，不留半成品。

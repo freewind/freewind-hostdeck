@@ -1,0 +1,231 @@
+import {
+  browseFsIndex,
+  fetchDirectory,
+  fetchFileContent,
+  fetchFsIndexStatus,
+  searchFsIndex,
+} from "@shared/client-api"
+import { useQuery } from "@tanstack/react-query"
+import {
+  fromIndexNode,
+  getSmartFolderMeta,
+  mergeDirectoryItems,
+  normalizePath,
+} from "./domain"
+import type { FinderItem, FinderSearchFilters, SmartFolderId } from "./types"
+
+export const finderKeys = {
+  all: ["finder"] as const,
+  home: ["finder", "home"] as const,
+  status: ["finder", "fs-index-status"] as const,
+  directory: (path: string) => ["finder", "dir", normalizePath(path)] as const,
+  smart: (id: SmartFolderId, rootPath?: string) =>
+    ["finder", "smart", id, rootPath ?? "global"] as const,
+  search: (
+    filters: FinderSearchFilters,
+    currentPath: string,
+    showHidden: boolean
+  ) =>
+    [
+      "finder",
+      "search",
+      filters.query,
+      filters.scope,
+      filters.mode,
+      filters.kind,
+      filters.ext,
+      filters.minSizeMb,
+      currentPath,
+      showHidden,
+    ] as const,
+  content: (path: string) =>
+    ["finder", "content", normalizePath(path)] as const,
+  dirSummary: (path: string) =>
+    ["finder", "dir-summary", normalizePath(path)] as const,
+}
+
+export type FinderDirectoryResult = {
+  path: string
+  items: FinderItem[]
+  source: "hybrid" | "live" | "index"
+  indexedAt: number | null
+  totalCount: number
+  truncated: boolean
+}
+
+/** 读取服务端默认路径（通常是当前用户 Home 目录）。 */
+export const useFinderHomeQuery = () =>
+  useQuery({
+    queryKey: finderKeys.home,
+    queryFn: async () => {
+      const res = await fetchDirectory("")
+      return res.path
+    },
+    staleTime: 5 * 60 * 1000,
+  })
+
+export const useFinderIndexStatusQuery = () =>
+  useQuery({
+    queryKey: finderKeys.status,
+    queryFn: fetchFsIndexStatus,
+    staleTime: 30_000,
+    retry: false,
+  })
+
+/**
+ * 混合目录查询：并发读取实时文件系统与 freewind-fs-index 聚合目录，
+ * 既保证文件增删改实时准确，又让每个子目录毫秒级展示递归总大小与文件数。
+ */
+export const useFinderDirectoryQuery = (path: string, enabled: boolean) => {
+  const normalized = normalizePath(path)
+  return useQuery({
+    queryKey: finderKeys.directory(normalized),
+    enabled,
+    staleTime: 10_000,
+    queryFn: async (): Promise<FinderDirectoryResult> => {
+      const [liveResult, indexResult] = await Promise.allSettled([
+        fetchDirectory(normalized),
+        browseFsIndex({
+          path: normalized,
+          limit: 2000,
+          sort: "size",
+          order: "desc",
+        }),
+      ])
+
+      const live = liveResult.status === "fulfilled" ? liveResult.value : null
+      const indexed =
+        indexResult.status === "fulfilled" ? indexResult.value : null
+
+      if (!live && !indexed) {
+        throw liveResult.status === "rejected"
+          ? liveResult.reason
+          : new Error("读取目录失败")
+      }
+
+      const items = mergeDirectoryItems(
+        live ? live.entries : null,
+        indexed ? indexed.items : null
+      )
+
+      return {
+        path: live?.path ?? indexed?.path ?? normalized,
+        items,
+        source: live && indexed ? "hybrid" : live ? "live" : "index",
+        indexedAt: indexed?.indexedAt ?? null,
+        totalCount: items.length,
+        truncated: indexed?.truncated ?? false,
+      }
+    },
+  })
+}
+
+/** 智能文件夹：由 freewind-fs-index search 毫秒级驱动。 */
+export const useFinderSmartFolderQuery = (
+  smartId: SmartFolderId,
+  enabled: boolean
+) =>
+  useQuery({
+    queryKey: finderKeys.smart(smartId),
+    enabled,
+    staleTime: 20_000,
+    retry: false,
+    queryFn: async () => {
+      const meta = getSmartFolderMeta(smartId)
+      const res = await searchFsIndex(
+        meta.buildQuery() as Parameters<typeof searchFsIndex>[0]
+      )
+      return {
+        items: res.items.map(fromIndexNode),
+        totalMatches: res.totalMatches,
+        truncated: res.truncated,
+        indexedAt: res.indexedAt,
+        elapsedMs: res.elapsedMs,
+      }
+    },
+  })
+
+/** Spotlight 级索引搜索：支持当前目录与全盘、模糊/子串/通配/精确、扩展名、最小体积。 */
+export const useFinderSearchQuery = (
+  filters: FinderSearchFilters,
+  currentPath: string,
+  showHidden: boolean,
+  enabled: boolean
+) => {
+  const trimmed = filters.query.trim()
+  const exts = filters.ext
+    .split(/[,\s]+/)
+    .map((s) => s.trim().replace(/^\./, ""))
+    .filter(Boolean)
+
+  return useQuery({
+    queryKey: finderKeys.search(filters, currentPath, showHidden),
+    enabled:
+      enabled &&
+      (trimmed.length > 0 || exts.length > 0 || filters.minSizeMb > 0),
+    staleTime: 10_000,
+    retry: false,
+    queryFn: async () => {
+      const res = await searchFsIndex({
+        keyword: trimmed || undefined,
+        roots:
+          filters.scope === "current" && currentPath !== "/"
+            ? [normalizePath(currentPath)]
+            : undefined,
+        mode: filters.mode,
+        caseSensitive: false,
+        kind: filters.kind,
+        ext: exts.length > 0 ? exts : undefined,
+        noHidden: !showHidden,
+        minSize:
+          filters.minSizeMb > 0
+            ? Math.round(filters.minSizeMb * 1024 * 1024)
+            : undefined,
+        sortBy: trimmed ? "score" : "size",
+        sortOrder: "desc",
+        limit: 250,
+      })
+      return {
+        items: res.items.map(fromIndexNode),
+        totalMatches: res.totalMatches,
+        truncated: res.truncated,
+        indexedAt: res.indexedAt,
+        elapsedMs: res.elapsedMs,
+      }
+    },
+  })
+}
+
+/** 文本/代码文件内容查询，用于 Quick Look 与检验器实时预览和在线编辑。 */
+export const useFinderTextContentQuery = (
+  path: string | null,
+  enabled: boolean
+) =>
+  useQuery({
+    queryKey: finderKeys.content(path ?? ""),
+    enabled: enabled && Boolean(path),
+    staleTime: 15_000,
+    retry: false,
+    queryFn: () => fetchFileContent(path ?? ""),
+  })
+
+/** 目录内最大子项摘要（用于 Quick Look 与检验器展示目录体积分布）。 */
+export const useFinderDirTopChildrenQuery = (
+  path: string | null,
+  enabled: boolean
+) =>
+  useQuery({
+    queryKey: finderKeys.dirSummary(path ?? ""),
+    enabled: enabled && Boolean(path),
+    staleTime: 30_000,
+    retry: false,
+    queryFn: async () => {
+      const res = await browseFsIndex({
+        path: path ?? "/",
+        sort: "size",
+        order: "desc",
+        limit: 8,
+      })
+      return res.items.map(fromIndexNode)
+    },
+  })

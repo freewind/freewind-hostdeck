@@ -29,6 +29,7 @@ import { DatabasePage } from "@web/features/database/DatabasePage"
 import { DiskGrowthPage } from "@web/features/disk-growth/DiskGrowthPage"
 import { DockerPage } from "@web/features/docker/DockerPage"
 import { FilesPage } from "@web/features/files/FilesPage"
+import { FinderPage } from "@web/features/finder/FinderPage"
 import { FlClashPage } from "@web/features/flclash/FlClashPage"
 import { FrpPage } from "@web/features/frp/FrpPage"
 import { FsIndexPage } from "@web/features/fs-index/FsIndexPage"
@@ -311,6 +312,7 @@ export const App = () => {
                         <DashboardPage />
                       ) : null}
                       {effectiveFeature === "files" ? <FilesPage /> : null}
+                      {effectiveFeature === "finder" ? <FinderPage /> : null}
                       {effectiveFeature === "disk-growth" ? (
                         <DiskGrowthPage />
                       ) : null}
