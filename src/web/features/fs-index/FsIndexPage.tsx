@@ -106,6 +106,18 @@ const splitLines = (text: string): string[] =>
     .map((line) => line.trim())
     .filter((line) => line.length > 0)
 
+const formatAge = (ageMs: number | null): string | null => {
+  if (ageMs === null || ageMs < 0) return null
+  const sec = Math.floor(ageMs / 1000)
+  if (sec < 5) return "刚刚"
+  if (sec < 60) return `${sec} 秒前`
+  const min = Math.floor(sec / 60)
+  if (min < 60) return `${min} 分钟前`
+  const hour = Math.floor(min / 60)
+  if (hour < 24) return `${hour} 小时前`
+  return `${Math.floor(hour / 24)} 天前`
+}
+
 const buildBreadcrumbs = (
   targetPath: string
 ): { label: string; path: string }[] => {
@@ -287,11 +299,29 @@ export const FsIndexPage = () => {
                 <CardTitle className="text-base">索引状态概览</CardTitle>
                 {statusQuery.isLoading ? (
                   <Skeleton className="h-5 w-16" />
+                ) : status?.freshness === "syncing" ? (
+                  <Badge variant="secondary" className="gap-1">
+                    <LoaderCircle className="size-3 animate-spin" />
+                    同步中
+                  </Badge>
+                ) : status?.freshness === "stale" ? (
+                  <Badge variant="destructive">已过期</Badge>
                 ) : isReady ? (
-                  <Badge variant="default">已就绪</Badge>
+                  <Badge variant="default">最新</Badge>
                 ) : (
                   <Badge variant="secondary">未建立</Badge>
                 )}
+                {status ? (
+                  <Badge
+                    variant={status.watchRunning ? "outline" : "secondary"}
+                  >
+                    {status.watchRunning
+                      ? `自动监听中${status.watchPid ? ` (PID ${status.watchPid})` : ""}`
+                      : status.watchInstalled
+                        ? "自动监听未运行"
+                        : "未安装自动监听"}
+                  </Badge>
+                ) : null}
                 {status ? (
                   <Badge
                     variant={
@@ -317,11 +347,17 @@ export const FsIndexPage = () => {
             {status ? (
               <CardDescription className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
                 <span>
-                  最近更新：{" "}
+                  最近更新：
                   {status.updatedAt
-                    ? formatTimestamp(status.updatedAt)
+                    ? `${formatTimestamp(status.updatedAt)}${formatAge(status.ageMs) ? `（${formatAge(status.ageMs)}）` : ""}`
                     : "从未更新"}
                 </span>
+                {status.builtAt ? (
+                  <span>首次构建：{formatTimestamp(status.builtAt)}</span>
+                ) : null}
+                {status.eventLag !== null ? (
+                  <span>事件滞后：{status.eventLag.toLocaleString()}</span>
+                ) : null}
                 <span>索引文件：{status.indexPath}</span>
                 {status.roots.length > 0 ? (
                   <span>根路径：{status.roots.join(", ")}</span>
@@ -380,6 +416,19 @@ export const FsIndexPage = () => {
                   </div>
                 </div>
               </div>
+            ) : null}
+
+            {status?.ready && (status.stale || status.configRootsChanged) ? (
+              <Alert variant="destructive">
+                <AlertTriangle className="size-4" />
+                <AlertTitle>索引状态需要关注</AlertTitle>
+                <AlertDescription className="text-xs">
+                  {status.staleReason ?? "当前索引可能已过期，建议执行重建。"}
+                  {status.configRootsChanged
+                    ? `（配置根目录：${status.configRoots.join(", ")}）`
+                    : ""}
+                </AlertDescription>
+              </Alert>
             ) : null}
 
             {status &&

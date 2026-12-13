@@ -36,6 +36,19 @@ export type CliStatusResponse = {
   incremental_reason: string | null
   skipped_count: number
   skipped_paths: CliSkippedPath[]
+  freshness?: "fresh" | "syncing" | "stale" | "not_ready"
+  stale?: boolean
+  stale_reason?: string | null
+  updating?: boolean
+  age_ms?: number | null
+  config_roots?: string[]
+  config_roots_changed?: boolean
+  cursor_event_id?: number | null
+  current_event_id?: number | null
+  event_lag?: number | null
+  watch_installed?: boolean
+  watch_running?: boolean
+  watch_pid?: number | null
 }
 
 export type CliUpdateProgress = {

@@ -31,7 +31,6 @@ import { FilesPage } from "@web/features/files"
 import { FlClashPage } from "@web/features/flclash/FlClashPage"
 import { FrpPage } from "@web/features/frp/FrpPage"
 import { FsIndexPage } from "@web/features/fs-index/FsIndexPage"
-import { HeaderIndexUpdateButton } from "@web/features/fs-index/HeaderIndexUpdateButton"
 import { GeminiPage } from "@web/features/gemini/GeminiPage"
 import { HardwarePage } from "@web/features/hardware/HardwarePage"
 import { HostFeatureErrorBoundary } from "@web/features/hosts/HostFeatureErrorBoundary"
@@ -278,9 +277,6 @@ export const App = () => {
                 </Button>
               ) : null}
               <div className="ml-auto flex items-center gap-2">
-                <QueryClientProvider client={scopedQueryClient}>
-                  <HeaderIndexUpdateButton key={syncedHostId} />
-                </QueryClientProvider>
                 <AiAssistantButton />
                 <QueryClientProvider client={scopedQueryClient}>
                   <TaskCenter key={syncedHostId} />

@@ -46,6 +46,19 @@ const toFsIndexStatus = (raw: CliStatusResponse): FsIndexStatus => ({
   incrementalReason: raw.incremental_reason,
   skippedCount: raw.skipped_count,
   skippedPaths: raw.skipped_paths,
+  freshness: raw.freshness ?? (raw.ready ? "fresh" : "not_ready"),
+  stale: raw.stale ?? !raw.ready,
+  staleReason: raw.stale_reason ?? null,
+  updating: raw.updating ?? false,
+  ageMs: raw.age_ms ?? null,
+  configRoots: raw.config_roots ?? raw.roots,
+  configRootsChanged: raw.config_roots_changed ?? false,
+  cursorEventId: raw.cursor_event_id ?? null,
+  currentEventId: raw.current_event_id ?? null,
+  eventLag: raw.event_lag ?? null,
+  watchInstalled: raw.watch_installed ?? false,
+  watchRunning: raw.watch_running ?? false,
+  watchPid: raw.watch_pid ?? null,
 })
 
 const toFsIndexSettings = (raw: CliConfig): FsIndexSettings => ({

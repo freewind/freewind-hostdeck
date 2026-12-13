@@ -26,6 +26,32 @@ export const FsIndexStatusSchema = z.object({
   incrementalReason: z.string().nullable(),
   skippedCount: z.number(),
   skippedPaths: z.array(FsIndexSkippedPathSchema),
+  /** 索引新鲜度状态：fresh 最新、syncing 正在同步、stale 已过期、not_ready 未建立。 */
+  freshness: z.enum(["fresh", "syncing", "stale", "not_ready"]),
+  /** 当前索引是否判定为过期或需要关注。 */
+  stale: z.boolean(),
+  /** 过期或异常原因说明。 */
+  staleReason: z.string().nullable(),
+  /** 是否正有进程持有写锁（索引正在更新/重建中）。 */
+  updating: z.boolean(),
+  /** 距上次更新已过去的时间（毫秒）。 */
+  ageMs: z.number().nullable(),
+  /** 当前 config.toml 配置的扫描根目录。 */
+  configRoots: z.array(z.string()),
+  /** 当前配置的根目录是否与已有索引不一致。 */
+  configRootsChanged: z.boolean(),
+  /** 索引中保存的 OS 事件游标 ID（macOS 为 FSEvents event id）。 */
+  cursorEventId: z.number().nullable(),
+  /** 查询时刻的当前 OS 事件 ID。 */
+  currentEventId: z.number().nullable(),
+  /** 事件游标滞后量（currentEventId - cursorEventId）。 */
+  eventLag: z.number().nullable(),
+  /** 后台自动监听（watch）LaunchAgent 是否已安装。 */
+  watchInstalled: z.boolean(),
+  /** 后台自动监听（watch）进程当前是否在运行。 */
+  watchRunning: z.boolean(),
+  /** 后台自动监听进程 PID。 */
+  watchPid: z.number().nullable(),
 })
 
 export const FsIndexRebuildScopeSchema = z.enum([
