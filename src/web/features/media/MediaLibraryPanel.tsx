@@ -13,7 +13,10 @@ import {
 import { Button } from "@web/components/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@web/components/ui/dialog"
 import { Spinner } from "@web/components/ui/spinner"
-import { MediaDeleteDialog } from "@web/features/media/MediaDeleteDialog"
+import {
+  MediaDeleteDialog,
+  MediaDeleteDirectoryDialog,
+} from "@web/features/media/MediaDeleteDialog"
 import { MediaFolderManagerDialog } from "@web/features/media/MediaFolderManagerDialog"
 import { MediaGridCard } from "@web/features/media/MediaGridCard"
 import { MediaListRow } from "@web/features/media/MediaListRow"
@@ -28,6 +31,7 @@ import {
   sortMediaItems,
 } from "@web/features/media/mediaHelpers"
 import {
+  useDeleteMediaDirectory,
   useDeleteMediaItems,
   useMediaLibraryQuery,
   useMediaUpload,
@@ -35,6 +39,7 @@ import {
 } from "@web/features/media/queries"
 import { useMediaSelection } from "@web/features/media/useMediaSelection"
 import {
+  type MediaDirectoryGroup,
   VirtualMediaDirectoryGrid,
   VirtualMediaDirectoryList,
   VirtualMediaGrid,
@@ -195,6 +200,8 @@ export const MediaLibraryPanel = ({
   )
   const [foldersOpen, setFoldersOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const [pendingDeleteDir, setPendingDeleteDir] =
+    useState<MediaDirectoryGroup<MediaItem> | null>(null)
 
   const [previewPhotoId, setPreviewPhotoId] = useState<string | null>(null)
   const [zoomed, setZoomed] = useState(false)
@@ -236,6 +243,7 @@ export const MediaLibraryPanel = ({
   const query = useMediaLibraryQuery()
   const scanMutation = useScanMediaLibrary()
   const deleteMutation = useDeleteMediaItems()
+  const deleteDirMutation = useDeleteMediaDirectory()
   const { uploading, uploadFiles } = useMediaUpload()
 
   const folders = query.data?.folders ?? []
@@ -244,6 +252,23 @@ export const MediaLibraryPanel = ({
   const folderMap = useMemo(
     () => new Map(folders.map((folder) => [folder.id, folder])),
     [folders]
+  )
+  const configuredRootPaths = useMemo(
+    () =>
+      new Set(
+        folders.map(
+          (folder) => folder.path.replace(/\\/g, "/").replace(/\/+$/, "") || "/"
+        )
+      ),
+    [folders]
+  )
+  const canDeleteDirectory = useCallback(
+    (group: MediaDirectoryGroup<MediaItem>) => {
+      const normalized =
+        group.dirPath.replace(/\\/g, "/").replace(/\/+$/, "") || "/"
+      return !configuredRootPaths.has(normalized)
+    },
+    [configuredRootPaths]
   )
 
   const itemCountsByFolder = useMemo(() => {
@@ -697,6 +722,8 @@ export const MediaLibraryPanel = ({
             estimateItemHeight={56}
             getItemKey={(item) => item.id}
             scrollKey={scrollKey}
+            onDeleteDirectory={setPendingDeleteDir}
+            canDeleteDirectory={canDeleteDirectory}
             renderItem={(item, idx) => {
               const selected = selection.selectedSet.has(item.id)
               const isCurrentMusic =
@@ -808,6 +835,8 @@ export const MediaLibraryPanel = ({
             getItemKey={(item) => item.id}
             scrollKey={scrollKey}
             layoutKey={String(showFileName)}
+            onDeleteDirectory={setPendingDeleteDir}
+            canDeleteDirectory={canDeleteDirectory}
             renderItem={(item) => {
               const selected = selection.selectedSet.has(item.id)
               const isCurrentMusic =
@@ -1652,6 +1681,23 @@ export const MediaLibraryPanel = ({
           await deleteMutation.mutateAsync(selectedItems.map((i) => i.id))
           selection.clearSelection()
           setDeleteOpen(false)
+        }}
+      />
+
+      <MediaDeleteDirectoryDialog
+        open={pendingDeleteDir !== null}
+        title={pendingDeleteDir?.title ?? ""}
+        dirPath={pendingDeleteDir?.dirPath ?? ""}
+        itemCount={pendingDeleteDir?.items.length ?? 0}
+        onOpenChange={(open) => {
+          if (!open) setPendingDeleteDir(null)
+        }}
+        busy={deleteDirMutation.isPending}
+        onConfirm={async () => {
+          if (!pendingDeleteDir) return
+          await deleteDirMutation.mutateAsync(pendingDeleteDir.dirPath)
+          selection.clearSelection()
+          setPendingDeleteDir(null)
         }}
       />
     </div>

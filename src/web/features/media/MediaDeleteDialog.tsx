@@ -56,3 +56,52 @@ export const MediaDeleteDialog = ({
     </AlertDialogContent>
   </AlertDialog>
 )
+
+type MediaDeleteDirectoryDialogProps = {
+  open: boolean
+  title: string
+  dirPath: string
+  itemCount: number
+  onOpenChange: (open: boolean) => void
+  onConfirm: () => Promise<void>
+  busy?: boolean
+}
+
+export const MediaDeleteDirectoryDialog = ({
+  open,
+  title,
+  dirPath,
+  itemCount,
+  onOpenChange,
+  onConfirm,
+  busy = false,
+}: MediaDeleteDirectoryDialogProps) => (
+  <AlertDialog open={open} onOpenChange={onOpenChange}>
+    <AlertDialogContent>
+      <AlertDialogHeader>
+        <AlertDialogTitle>从磁盘永久删除该目录？</AlertDialogTitle>
+        <AlertDialogDescription>
+          删除后无法恢复，将从磁盘永久移除该目录及其中的全部文件与子目录（当前索引包含{" "}
+          {itemCount} 项媒体文件）：
+        </AlertDialogDescription>
+      </AlertDialogHeader>
+      <div className="space-y-1 rounded-md border bg-muted/40 p-2.5 text-xs">
+        <div className="font-medium break-all">{title}</div>
+        <div className="font-mono text-[11px] text-muted-foreground break-all">
+          {dirPath}
+        </div>
+      </div>
+      <AlertDialogFooter>
+        <AlertDialogCancel disabled={busy}>取消</AlertDialogCancel>
+        <ActionButton
+          variant="destructive"
+          busy={busy}
+          busyLabel="删除中…"
+          onClick={() => void onConfirm()}
+        >
+          确认删除目录
+        </ActionButton>
+      </AlertDialogFooter>
+    </AlertDialogContent>
+  </AlertDialog>
+)

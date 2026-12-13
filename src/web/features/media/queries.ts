@@ -1,6 +1,7 @@
 import type { MediaItem, MediaLibraryResponse } from "@shared/api-contract"
 import {
   addMediaFolder,
+  deleteMediaDirectory,
   deleteMediaFolder,
   deleteMediaItems,
   discoverMediaFoldersStream,
@@ -146,6 +147,20 @@ export const useDeleteMediaItems = () => {
           result.message || `已从磁盘删除 ${result.deletedIds.length} 个文件`
         )
       }
+    },
+    onError: (error) => {
+      toast.error(describeError(error))
+    },
+  })
+}
+
+export const useDeleteMediaDirectory = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (dirPath: string) => deleteMediaDirectory(dirPath),
+    onSuccess: (result) => {
+      void queryClient.invalidateQueries({ queryKey: mediaKeys.all })
+      toast.success(result.message || "已从磁盘删除目录")
     },
     onError: (error) => {
       toast.error(describeError(error))

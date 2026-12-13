@@ -18,7 +18,7 @@ import {
   scanMediaLibrary,
 } from "./scanner"
 import type { MediaStore } from "./store"
-import { deleteMediaItemsSafe } from "./transfer"
+import { deleteMediaDirectorySafe, deleteMediaItemsSafe } from "./transfer"
 
 /** 展开开头的 ~ 为当前用户主目录并规范化为绝对路径。 */
 export const resolveMediaFolderPath = (
@@ -119,6 +119,14 @@ export const createMediaApp = (
       const body = c.req.valid("json")
       try {
         return c.json(deleteMediaItemsSafe(store, body.ids), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(mediaRoutes.deleteMediaDirectory, (c) => {
+      const body = c.req.valid("json")
+      try {
+        return c.json(deleteMediaDirectorySafe(store, body.dirPath), 200)
       } catch (error) {
         return respondPublicError(c, error)
       }

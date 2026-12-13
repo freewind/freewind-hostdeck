@@ -8,6 +8,8 @@ import {
 import { ActionResponseSchema } from "../schemas/common"
 import {
   AddMediaFolderBodySchema,
+  DeleteMediaDirectoryBodySchema,
+  DeleteMediaDirectoryResponseSchema,
   DeleteMediaItemsBodySchema,
   DeleteMediaItemsResponseSchema,
   MediaDiscoverResponseSchema,
@@ -73,6 +75,20 @@ export const mediaRoutes = {
     },
     responses: {
       200: jsonContent(DeleteMediaItemsResponseSchema, "媒体条目删除结果"),
+      ...publicErrorResponses,
+    },
+  }),
+  deleteMediaDirectory: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.mediaDeleteDirectory),
+    request: {
+      body: jsonBody(DeleteMediaDirectoryBodySchema),
+    },
+    responses: {
+      200: jsonContent(
+        DeleteMediaDirectoryResponseSchema,
+        "媒体子目录删除结果"
+      ),
       ...publicErrorResponses,
     },
   }),

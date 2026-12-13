@@ -465,3 +465,62 @@ export const deleteMediaItemsSafe = (
         : "没有文件被删除",
   }
 }
+
+export const deleteMediaDirectorySafe = (
+  store: MediaStore,
+  rawDirPath: string
+): {
+  deletedDirPath: string
+  removedItemCount: number
+  message: string
+} => {
+  const trimmed = rawDirPath.trim()
+  if (!trimmed || !path.isAbsolute(trimmed)) {
+    throw new PublicOperationError(400, "目录路径必须为绝对路径")
+  }
+  if (!existsSync(trimmed)) {
+    throw new PublicOperationError(404, `目录不存在：${trimmed}`)
+  }
+  const lst = lstatSync(trimmed)
+  if (lst.isSymbolicLink() || !lst.isDirectory()) {
+    throw new PublicOperationError(400, "只能删除真实存在的普通目录")
+  }
+  const realTarget = realpathSync(trimmed)
+
+  const folders = store.listFolders()
+  let insideSubdir = false
+  for (const folder of folders) {
+    try {
+      const realRoot = realpathSync(folder.path)
+      if (realTarget === realRoot) {
+        throw new PublicOperationError(
+          403,
+          "不允许直接删除已配置的媒体库根目录，请在「目录」管理中移除"
+        )
+      }
+      if (realTarget.startsWith(`${realRoot}${path.sep}`)) {
+        insideSubdir = true
+        break
+      }
+    } catch (error) {
+      if (error instanceof PublicOperationError) throw error
+      // 忽略已失效的配置目录
+    }
+  }
+
+  if (!insideSubdir) {
+    throw new PublicOperationError(403, "目录不在已配置的媒体库范围内")
+  }
+
+  rmSync(realTarget, { recursive: true, force: false })
+  let removedItemCount = store.deleteItemsUnderDir(realTarget)
+  if (trimmed !== realTarget) {
+    removedItemCount += store.deleteItemsUnderDir(trimmed)
+  }
+
+  return {
+    deletedDirPath: realTarget,
+    removedItemCount,
+    message: `已从磁盘删除目录：${path.basename(realTarget) || realTarget}`,
+  }
+}

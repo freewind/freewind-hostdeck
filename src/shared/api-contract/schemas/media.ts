@@ -68,6 +68,16 @@ export const DeleteMediaItemsResponseSchema = z.object({
   message: z.string(),
 })
 
+export const DeleteMediaDirectoryBodySchema = z.object({
+  dirPath: z.string().trim().min(1, "缺少目录路径"),
+})
+
+export const DeleteMediaDirectoryResponseSchema = z.object({
+  deletedDirPath: z.string(),
+  removedItemCount: z.number().int(),
+  message: z.string(),
+})
+
 export const MediaDiscoverDirSchema = z.object({
   path: z.string(),
   parentPath: z.string().nullable(),

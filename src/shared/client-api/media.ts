@@ -1,6 +1,7 @@
 import type {
   ActionResponse,
   AddMediaFolderBody,
+  DeleteMediaDirectoryResponse,
   DeleteMediaItemsResponse,
   MediaDiscoverResponse,
   MediaFolder,
@@ -249,6 +250,15 @@ export const deleteMediaItems = async (
   unwrapResponse<DeleteMediaItemsResponse>(
     await mediaApi.api.media.items.delete.$post({
       json: { ids },
+    })
+  )
+
+export const deleteMediaDirectory = async (
+  dirPath: string
+): Promise<DeleteMediaDirectoryResponse> =>
+  unwrapResponse<DeleteMediaDirectoryResponse>(
+    await mediaApi.api.media.directories.delete.$post({
+      json: { dirPath },
     })
   )
 

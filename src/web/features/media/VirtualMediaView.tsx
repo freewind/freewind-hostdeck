@@ -1,5 +1,12 @@
 import { useVirtualizer, type Virtualizer } from "@tanstack/react-virtual"
-import { Folder } from "lucide-react"
+import { Button } from "@web/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@web/components/ui/dropdown-menu"
+import { Folder, MoreHorizontal, Trash2 } from "lucide-react"
 import {
   Fragment,
   type ReactNode,
@@ -161,9 +168,7 @@ type VirtualDirectoryEntry<T> =
   | {
       type: "header"
       key: string
-      title: string
-      subtitle: string
-      count: number
+      group: MediaDirectoryGroup<T>
       isFirst: boolean
     }
   | {
@@ -176,10 +181,14 @@ const DirectoryGroupHeader = ({
   title,
   subtitle,
   count,
+  onDelete,
+  deleteDisabled = false,
 }: {
   title: string
   subtitle: string
   count: number
+  onDelete?: () => void
+  deleteDisabled?: boolean
 }) => (
   <div
     title={subtitle}
@@ -194,9 +203,37 @@ const DirectoryGroupHeader = ({
         {title}
       </span>
     </div>
-    <Badge variant="secondary" className="shrink-0 text-[11px]">
-      {count} 项
-    </Badge>
+    <div className="flex shrink-0 items-center gap-1.5">
+      <Badge variant="secondary" className="shrink-0 text-[11px]">
+        {count} 项
+      </Badge>
+      {onDelete ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label={`目录 ${title} 更多操作`}
+              />
+            }
+          >
+            <MoreHorizontal className="size-3.5" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem
+              variant="destructive"
+              disabled={deleteDisabled}
+              onClick={onDelete}
+            >
+              <Trash2 />
+              {deleteDisabled ? "根目录不可删除" : "删除"}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
+    </div>
   </div>
 )
 
@@ -207,6 +244,8 @@ type VirtualMediaDirectoryGridProps<T> = {
   estimateRowHeight: (columnWidth: number) => number
   getItemKey: (item: T) => string
   renderItem: (item: T) => ReactNode
+  onDeleteDirectory?: (group: MediaDirectoryGroup<T>) => void
+  canDeleteDirectory?: (group: MediaDirectoryGroup<T>) => boolean
   overscan?: number
   scrollKey?: string
   layoutKey?: string
@@ -219,6 +258,8 @@ export const VirtualMediaDirectoryGrid = <T,>({
   estimateRowHeight,
   getItemKey,
   renderItem,
+  onDeleteDirectory,
+  canDeleteDirectory,
   overscan = 4,
   scrollKey,
   layoutKey,
@@ -233,9 +274,7 @@ export const VirtualMediaDirectoryGrid = <T,>({
       list.push({
         type: "header",
         key: `header:${group.dirPath}`,
-        title: group.title,
-        subtitle: group.subtitle,
-        count: group.items.length,
+        group,
         isFirst: list.length === 0,
       })
       for (let i = 0; i < group.items.length; i += safeColumns) {
@@ -328,9 +367,19 @@ export const VirtualMediaDirectoryGrid = <T,>({
                 className={entry.isFirst ? "pb-2" : "pt-4 pb-2"}
               >
                 <DirectoryGroupHeader
-                  title={entry.title}
-                  subtitle={entry.subtitle}
-                  count={entry.count}
+                  title={entry.group.title}
+                  subtitle={entry.group.subtitle}
+                  count={entry.group.items.length}
+                  onDelete={
+                    onDeleteDirectory
+                      ? () => onDeleteDirectory(entry.group)
+                      : undefined
+                  }
+                  deleteDisabled={
+                    canDeleteDirectory
+                      ? !canDeleteDirectory(entry.group)
+                      : false
+                  }
                 />
               </div>
             )
@@ -445,9 +494,7 @@ type VirtualDirectoryListEntry<T> =
   | {
       type: "header"
       key: string
-      title: string
-      subtitle: string
-      count: number
+      group: MediaDirectoryGroup<T>
       isFirst: boolean
     }
   | {
@@ -464,6 +511,8 @@ type VirtualMediaDirectoryListProps<T> = {
   estimateItemHeight: number
   getItemKey: (item: T) => string
   renderItem: (item: T, index: number) => ReactNode
+  onDeleteDirectory?: (group: MediaDirectoryGroup<T>) => void
+  canDeleteDirectory?: (group: MediaDirectoryGroup<T>) => boolean
   overscan?: number
   scrollKey?: string
 }
@@ -473,6 +522,8 @@ export const VirtualMediaDirectoryList = <T,>({
   estimateItemHeight,
   getItemKey,
   renderItem,
+  onDeleteDirectory,
+  canDeleteDirectory,
   overscan = 8,
   scrollKey,
 }: VirtualMediaDirectoryListProps<T>) => {
@@ -485,9 +536,7 @@ export const VirtualMediaDirectoryList = <T,>({
       list.push({
         type: "header",
         key: `header:${group.dirPath}`,
-        title: group.title,
-        subtitle: group.subtitle,
-        count: group.items.length,
+        group,
         isFirst: list.length === 0,
       })
       group.items.forEach((item, indexInGroup) => {
@@ -570,9 +619,19 @@ export const VirtualMediaDirectoryList = <T,>({
                 }}
               >
                 <DirectoryGroupHeader
-                  title={entry.title}
-                  subtitle={entry.subtitle}
-                  count={entry.count}
+                  title={entry.group.title}
+                  subtitle={entry.group.subtitle}
+                  count={entry.group.items.length}
+                  onDelete={
+                    onDeleteDirectory
+                      ? () => onDeleteDirectory(entry.group)
+                      : undefined
+                  }
+                  deleteDisabled={
+                    canDeleteDirectory
+                      ? !canDeleteDirectory(entry.group)
+                      : false
+                  }
                 />
               </li>
             )

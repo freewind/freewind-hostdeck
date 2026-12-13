@@ -813,6 +813,8 @@ export type ClearOutdatedPermissionsResponse = z.infer<
 
 import type {
   AddMediaFolderBodySchema,
+  DeleteMediaDirectoryBodySchema,
+  DeleteMediaDirectoryResponseSchema,
   DeleteMediaItemsBodySchema,
   DeleteMediaItemsResponseSchema,
   MediaDiscoverDirSchema,
@@ -833,6 +835,12 @@ export type MediaScanResponse = z.infer<typeof MediaScanResponseSchema>
 export type DeleteMediaItemsBody = z.infer<typeof DeleteMediaItemsBodySchema>
 export type DeleteMediaItemsResponse = z.infer<
   typeof DeleteMediaItemsResponseSchema
+>
+export type DeleteMediaDirectoryBody = z.infer<
+  typeof DeleteMediaDirectoryBodySchema
+>
+export type DeleteMediaDirectoryResponse = z.infer<
+  typeof DeleteMediaDirectoryResponseSchema
 >
 
 import type {

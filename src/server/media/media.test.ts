@@ -1,4 +1,5 @@
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   realpathSync,
@@ -212,6 +213,32 @@ describe("media library endpoints", () => {
     expect(delRes.status).toBe(200)
     const delBody = (await delRes.json()) as { deletedIds: string[] }
     expect(delBody.deletedIds).toEqual([uploaded.id])
+
+    // 4. 删除子目录：拒绝删除已配置根目录，允许删除内部子目录并同步清理缓存
+    const delRootRes = await fetch(`${base}/api/media/directories/delete`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ dirPath: mediaDir }),
+    })
+    expect(delRootRes.status).toBe(403)
+
+    const subDirPath = path.join(mediaDir, "sub")
+    const delDirRes = await fetch(`${base}/api/media/directories/delete`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ dirPath: subDirPath }),
+    })
+    expect(delDirRes.status).toBe(200)
+    const delDirBody = (await delDirRes.json()) as {
+      deletedDirPath: string
+      removedItemCount: number
+    }
+    expect(delDirBody.deletedDirPath).toBe(subDirPath)
+    expect(delDirBody.removedItemCount).toBe(1)
+    expect(existsSync(subDirPath)).toBe(false)
+    expect(store.listItems().items.some((i) => i.name === "nested.flac")).toBe(
+      false
+    )
 
     store.close()
   })

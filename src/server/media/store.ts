@@ -354,6 +354,18 @@ export class MediaStore {
       .prepare(`DELETE FROM media_item WHERE id IN (${placeholders})`)
       .run(...ids)
   }
+
+  deleteItemsUnderDir(dirPath: string): number {
+    const normalized = dirPath.replace(/\/+$/, "") || "/"
+    const prefix = normalized === "/" ? "/" : `${normalized}/`
+    const escapedPrefix = prefix.replace(/[\\%_]/g, "\\$&")
+    const result = this.cacheDb
+      .prepare(
+        "DELETE FROM media_item WHERE path = ? OR path LIKE ? ESCAPE '\\'"
+      )
+      .run(normalized, `${escapedPrefix}%`)
+    return Number(result.changes)
+  }
 }
 
 let sharedMediaStore: MediaStore | null = null
