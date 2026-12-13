@@ -32,7 +32,6 @@ import {
   ArrowUpNarrowWide,
   ChevronLeft,
   ChevronRight,
-  Columns3,
   Compass,
   Eye,
   EyeOff,
@@ -40,7 +39,6 @@ import {
   FolderHeart,
   FolderPlus,
   FolderTree,
-  GalleryHorizontalEnd,
   Layers,
   LayoutGrid,
   List,
@@ -61,15 +59,12 @@ import type {
   FinderSortOrder,
   FinderTab,
   FinderViewMode,
-  ResultViewMode,
 } from "./types"
 
 type Props = {
   tabs: FinderTab[]
   activeTab: FinderTab
-  isResultMode: boolean
   viewMode: FinderViewMode
-  resultViewMode: ResultViewMode
   sortBy: FinderSortBy
   sortOrder: FinderSortOrder
   foldersFirst: boolean
@@ -80,7 +75,7 @@ type Props = {
   canGoParent: boolean
   isDirectory: boolean
   isCurrentDirFavorite: boolean
-  flattenDir: boolean
+  includeSubdirs: boolean
   groupByDirectory: boolean
   search: FinderSearchFilters
   searchExpanded: boolean
@@ -95,10 +90,9 @@ type Props = {
   onCloseTab: (tabId: string) => void
   onNewTab: () => void
   onViewModeChange: (mode: FinderViewMode) => void
-  onResultViewModeChange: (mode: ResultViewMode) => void
   onSortChange: (sortBy: FinderSortBy) => void
   onToggleFoldersFirst: () => void
-  onToggleFlattenDir: () => void
+  onToggleIncludeSubdirs: () => void
   onToggleGroupByDirectory: () => void
   onToggleShowHidden: () => void
   onToggleInspector: () => void
@@ -112,32 +106,15 @@ type Props = {
   onToggleSearchExpanded: () => void
 }
 
-const DIR_VIEW_ITEMS: readonly {
+const VIEW_MODE_ITEMS: readonly {
   mode: FinderViewMode
   label: string
   shortcut: string
   icon: typeof LayoutGrid
 }[] = [
   { mode: "list", label: "列表", shortcut: "⌘1", icon: List },
-  { mode: "icons", label: "图标", shortcut: "⌘2", icon: LayoutGrid },
-  { mode: "columns", label: "分栏", shortcut: "⌘3", icon: Columns3 },
-  {
-    mode: "gallery",
-    label: "画廊",
-    shortcut: "⌘4",
-    icon: GalleryHorizontalEnd,
-  },
-]
-
-const RESULT_VIEW_ITEMS: readonly {
-  mode: ResultViewMode
-  label: string
-  icon: typeof LayoutGrid
-}[] = [
-  { mode: "tree", label: "目录树", icon: FolderTree },
-  { mode: "list", label: "列表", icon: List },
-  { mode: "icons", label: "图标", icon: LayoutGrid },
-  { mode: "gallery", label: "画廊", icon: GalleryHorizontalEnd },
+  { mode: "icons", label: "相册", shortcut: "⌘2", icon: LayoutGrid },
+  { mode: "tree", label: "树形", shortcut: "⌘3", icon: FolderTree },
 ]
 
 const SORT_LABELS: Record<FinderSortBy, string> = {
@@ -151,9 +128,7 @@ const SORT_LABELS: Record<FinderSortBy, string> = {
 export const FilesToolbar = ({
   tabs,
   activeTab,
-  isResultMode,
   viewMode,
-  resultViewMode,
   sortBy,
   sortOrder,
   foldersFirst,
@@ -164,7 +139,7 @@ export const FilesToolbar = ({
   canGoParent,
   isDirectory,
   isCurrentDirFavorite,
-  flattenDir,
+  includeSubdirs,
   groupByDirectory,
   search,
   searchExpanded,
@@ -179,10 +154,9 @@ export const FilesToolbar = ({
   onCloseTab,
   onNewTab,
   onViewModeChange,
-  onResultViewModeChange,
   onSortChange,
   onToggleFoldersFirst,
-  onToggleFlattenDir,
+  onToggleIncludeSubdirs,
   onToggleGroupByDirectory,
   onToggleShowHidden,
   onToggleInspector,
@@ -296,50 +270,33 @@ export const FilesToolbar = ({
           ) : null}
         </div>
 
-        {/* 视图切换器 */}
-        {isResultMode ? (
-          <fieldset
-            aria-label="结果视图模式"
-            className="m-0 flex items-center rounded-md border bg-background/80 p-0.5"
-          >
-            {RESULT_VIEW_ITEMS.map(({ mode, label, icon: Icon }) => (
+        {/* 展示模式切换（全局统一：列表 / 相册 / 树形） */}
+        <fieldset
+          aria-label="展示模式"
+          className="m-0 inline-flex items-center rounded-md border bg-muted/40 p-0.5"
+        >
+          {VIEW_MODE_ITEMS.map(({ mode, label, shortcut, icon: Icon }) => {
+            const active = viewMode === mode
+            return (
               <Tooltip key={mode}>
                 <TooltipTrigger
                   render={
                     <Button
                       type="button"
-                      variant={resultViewMode === mode ? "secondary" : "ghost"}
-                      size="icon-xs"
+                      variant={active ? "secondary" : "ghost"}
+                      size="xs"
                       aria-label={`${label}视图`}
-                      aria-pressed={resultViewMode === mode}
-                      onClick={() => onResultViewModeChange(mode)}
-                    >
-                      <Icon className="size-3.5" />
-                    </Button>
-                  }
-                />
-                <TooltipContent>{label}视图</TooltipContent>
-              </Tooltip>
-            ))}
-          </fieldset>
-        ) : (
-          <fieldset
-            aria-label="视图模式"
-            className="m-0 flex items-center rounded-md border bg-background/80 p-0.5"
-          >
-            {DIR_VIEW_ITEMS.map(({ mode, label, shortcut, icon: Icon }) => (
-              <Tooltip key={mode}>
-                <TooltipTrigger
-                  render={
-                    <Button
-                      type="button"
-                      variant={viewMode === mode ? "secondary" : "ghost"}
-                      size="icon-xs"
-                      aria-label={`${label}视图`}
-                      aria-pressed={viewMode === mode}
+                      aria-pressed={active}
                       onClick={() => onViewModeChange(mode)}
+                      className={cn(
+                        "gap-1 px-2",
+                        active
+                          ? "bg-background text-foreground shadow-xs hover:bg-background"
+                          : "text-muted-foreground hover:text-foreground"
+                      )}
                     >
-                      <Icon className="size-3.5" />
+                      <Icon className="size-3.5" aria-hidden="true" />
+                      <span className="hidden sm:inline">{label}</span>
                     </Button>
                   }
                 />
@@ -347,12 +304,12 @@ export const FilesToolbar = ({
                   {label}视图 ({shortcut})
                 </TooltipContent>
               </Tooltip>
-            ))}
-          </fieldset>
-        )}
+            )
+          })}
+        </fieldset>
 
-        {/* 排序菜单（目录树模式自带独立排序条，非树模式显示这里） */}
-        {!(isResultMode && resultViewMode === "tree") ? (
+        {/* 排序菜单（树形视图自带独立排序条，列表与相册视图显示这里） */}
+        {viewMode !== "tree" ? (
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
@@ -396,36 +353,33 @@ export const FilesToolbar = ({
           </DropdownMenu>
         ) : null}
 
-        {/* 平铺与按目录分组开关（参考媒体库交互） */}
-        {isDirectory ? (
+        {/* 控制选项：含子目录（展开所有子文件和子目录） & 按目录分组（参考媒体库） */}
+        {isDirectory && viewMode !== "tree" ? (
           <label
-            htmlFor="files-flatten-dir-switch"
+            htmlFor="files-include-subdirs-switch"
             className="flex cursor-pointer items-center gap-1.5 rounded-md border bg-background/80 px-2 py-1 text-xs font-medium select-none"
-            title="递归显示当前目录下所有子目录和子文件"
+            title="展示当前目录下所有子目录和子文件"
           >
             <Switch
-              id="files-flatten-dir-switch"
+              id="files-include-subdirs-switch"
               size="sm"
-              aria-label="平铺"
-              checked={flattenDir}
-              onCheckedChange={() => onToggleFlattenDir()}
+              aria-label="含子目录"
+              checked={includeSubdirs}
+              onCheckedChange={() => onToggleIncludeSubdirs()}
             />
             <Layers
               className="size-3.5 text-muted-foreground"
               aria-hidden="true"
             />
-            <span>平铺</span>
+            <span>含子目录</span>
           </label>
         ) : null}
 
-        {!(isResultMode && resultViewMode === "tree") &&
-        (isResultMode
-          ? resultViewMode === "list" || resultViewMode === "icons"
-          : viewMode === "list" || viewMode === "icons") ? (
+        {viewMode !== "tree" ? (
           <label
             htmlFor="files-group-by-directory-switch"
             className="flex cursor-pointer items-center gap-1.5 rounded-md border bg-background/80 px-2 py-1 text-xs font-medium select-none"
-            title="按所属目录分组显示"
+            title="按所属目录分块展示"
           >
             <Switch
               id="files-group-by-directory-switch"

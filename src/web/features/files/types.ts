@@ -1,7 +1,6 @@
 import type { FsIndexBrowseKind, FsIndexBrowseMode } from "@shared/api-contract"
 
-export type FinderViewMode = "icons" | "list" | "columns" | "gallery"
-export type ResultViewMode = "tree" | "list" | "icons" | "gallery"
+export type FinderViewMode = "list" | "icons" | "tree"
 export type ResultTreeSortBy = "size" | "count" | "name" | "modified"
 
 export type FinderSortBy = "name" | "size" | "allocated" | "modified" | "kind"
@@ -87,8 +86,6 @@ export type FinderTab = {
   location: FinderLocation
   history: FinderLocation[]
   historyIndex: number
-  /** 分栏视图下的选中路径链，用于展开子列。 */
-  columnPath: string | null
 }
 
 export type FinderFavorite = {

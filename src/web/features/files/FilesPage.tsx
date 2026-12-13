@@ -47,9 +47,11 @@ import {
   buildBreadcrumbs,
   dirnameOf,
   getSmartFolderMeta,
+  groupFinderItemsByDirectory,
   isDescendantPath,
   normalizePath,
   sortFinderItems,
+  summarizeFinderItems,
 } from "./domain"
 import {
   type DeleteDialogState,
@@ -62,8 +64,6 @@ import { FilesInspector } from "./FilesInspector"
 import { FinderSidebar } from "./FilesSidebar"
 import { FilesToolbar } from "./FilesToolbar"
 import {
-  FinderColumnsView,
-  FinderGalleryView,
   FinderIconsView,
   type FinderItemActions,
   FinderListView,
@@ -131,10 +131,9 @@ export const FilesPage = () => {
     tabs,
     activeTabId,
     viewMode,
-    resultViewMode,
     treeSortBy,
     treeCompact,
-    flattenDir,
+    includeSubdirs,
     groupByDirectory,
     iconScale,
     sortBy,
@@ -151,15 +150,13 @@ export const FilesPage = () => {
     navigate,
     goBack,
     goForward,
-    setColumnPath,
     openNewTab,
     switchTab,
     closeTab,
     setViewMode,
-    setResultViewMode,
     setTreeSortBy,
     toggleTreeCompact,
-    toggleFlattenDir,
+    toggleIncludeSubdirs,
     toggleGroupByDirectory,
     setIconScale,
     setSort,
@@ -196,8 +193,6 @@ export const FilesPage = () => {
     search.query.trim().length > 0 ||
     search.ext.trim().length > 0 ||
     search.minSizeMb > 0
-
-  const isResultMode = hasActiveSearch || location.type === "smart"
 
   const [searchExpanded, setSearchExpanded] = useState(false)
   const locationKey = JSON.stringify(location)
@@ -285,18 +280,20 @@ export const FilesPage = () => {
   useHistoryOverlay(mobileInspectorOpen, () => setMobileInspectorOpen(false))
   useHistoryOverlay(quickLookPath !== null, () => setQuickLookPath(null))
 
-  // 远程数据查询
-  const isFlattened =
-    location.type === "directory" && !hasActiveSearch && flattenDir
+  // 远程数据查询：普通目录在开启「含子目录」或切换到「树形」视图时，递归拉取该目录下全部子目录与子文件
+  const isRecursiveDir =
+    location.type === "directory" &&
+    !hasActiveSearch &&
+    (includeSubdirs || viewMode === "tree")
   const indexStatusQuery = useFinderIndexStatusQuery()
   const dirQuery = useFinderDirectoryQuery(
     location.type === "directory" ? location.path : "/",
-    location.type === "directory" && !hasActiveSearch && !flattenDir
+    location.type === "directory" && !hasActiveSearch && !isRecursiveDir
   )
   const flattenQuery = useFinderFlattenQuery(
     location.type === "directory" ? location.path : "/",
     showHidden,
-    isFlattened
+    isRecursiveDir
   )
   const smartQuery = useFinderSmartFolderQuery(
     location.type === "smart" ? location.smartId : "videos",
@@ -349,7 +346,7 @@ export const FilesPage = () => {
   const rawItems = useMemo<FinderItem[]>(() => {
     let base: FinderItem[]
     if (hasActiveSearch) base = searchQuery.data?.items ?? []
-    else if (isFlattened) base = flattenQuery.data?.items ?? []
+    else if (isRecursiveDir) base = flattenQuery.data?.items ?? []
     else if (location.type === "directory") base = dirQuery.data?.items ?? []
     else if (location.type === "smart") base = smartQuery.data?.items ?? []
     else base = tagItems
@@ -363,7 +360,7 @@ export const FilesPage = () => {
     )
   }, [
     hasActiveSearch,
-    isFlattened,
+    isRecursiveDir,
     location.type,
     searchQuery.data,
     flattenQuery.data,
@@ -380,17 +377,35 @@ export const FilesPage = () => {
     return sortFinderItems(filtered, sortBy, sortOrder, foldersFirst)
   }, [rawItems, showHidden, sortBy, sortOrder, foldersFirst])
 
-  // 结果树模式下的有序文件列表，供 Quick Look 上一项/下一项按目录顺序切换
+  const visibleStats = useMemo(
+    () => summarizeFinderItems(visibleItems),
+    [visibleItems]
+  )
+
+  // Quick Look 上一项/下一项切换顺序与当前视图顺序一致
   const quickLookSequence = useMemo(() => {
-    if (isResultMode && resultViewMode === "tree") {
+    if (viewMode === "tree") {
       const tree = buildResultTree(visibleItems, {
         compactSingleChild: treeCompact,
         sortBy: treeSortBy,
       })
       return collectAllFilesInTreeOrder(tree.roots)
     }
+    if (groupByDirectory) {
+      const basePath = location.type === "directory" ? location.path : undefined
+      return groupFinderItemsByDirectory(visibleItems, basePath).flatMap(
+        (group) => group.items
+      )
+    }
     return visibleItems
-  }, [isResultMode, resultViewMode, visibleItems, treeCompact, treeSortBy])
+  }, [
+    viewMode,
+    groupByDirectory,
+    location,
+    visibleItems,
+    treeCompact,
+    treeSortBy,
+  ])
 
   const itemByPath = useMemo(() => {
     const map = new Map<string, FinderItem>()
@@ -595,19 +610,8 @@ export const FilesPage = () => {
       }
       setSelectedPaths(new Set([item.path]))
       setLastSelectedPath(item.path)
-      if (!isResultMode && viewMode === "columns") {
-        setColumnPath(item.path)
-      }
     },
-    [
-      lastSelectedPath,
-      visibleItems,
-      isResultMode,
-      viewMode,
-      setColumnPath,
-      setSelectedPaths,
-      setLastSelectedPath,
-    ]
+    [lastSelectedPath, visibleItems, setSelectedPaths, setLastSelectedPath]
   )
 
   const handleSelectTreeItem = useCallback(
@@ -702,20 +706,13 @@ export const FilesPage = () => {
 
       if (mod && event.key === "1") {
         event.preventDefault()
-        if (isResultMode) setResultViewMode("tree")
-        else setViewMode("list")
+        setViewMode("list")
       } else if (mod && event.key === "2") {
         event.preventDefault()
-        if (isResultMode) setResultViewMode("list")
-        else setViewMode("icons")
+        setViewMode("icons")
       } else if (mod && event.key === "3") {
         event.preventDefault()
-        if (isResultMode) setResultViewMode("icons")
-        else setViewMode("columns")
-      } else if (mod && event.key === "4") {
-        event.preventDefault()
-        if (isResultMode) setResultViewMode("gallery")
-        else setViewMode("gallery")
+        setViewMode("tree")
       } else if (mod && event.key === "[") {
         event.preventDefault()
         goBack()
@@ -776,14 +773,12 @@ export const FilesPage = () => {
     },
     [
       quickLookPath,
-      isResultMode,
       location,
       visibleItems,
       selectedItems,
       primaryItem,
       clipboard,
       setViewMode,
-      setResultViewMode,
       goBack,
       goForward,
       navigate,
@@ -844,7 +839,7 @@ export const FilesPage = () => {
 
   const activeQuery = hasActiveSearch
     ? searchQuery
-    : isFlattened
+    : isRecursiveDir
       ? flattenQuery
       : location.type === "directory"
         ? dirQuery
@@ -955,9 +950,7 @@ export const FilesPage = () => {
       <FilesToolbar
         tabs={tabs}
         activeTab={activeTab}
-        isResultMode={isResultMode}
         viewMode={viewMode}
-        resultViewMode={resultViewMode}
         sortBy={sortBy}
         sortOrder={sortOrder}
         foldersFirst={foldersFirst}
@@ -968,7 +961,7 @@ export const FilesPage = () => {
         canGoParent={canGoParent}
         isDirectory={location.type === "directory" && !hasActiveSearch}
         isCurrentDirFavorite={isCurrentDirFavorite}
-        flattenDir={flattenDir}
+        includeSubdirs={includeSubdirs}
         groupByDirectory={groupByDirectory}
         search={search}
         searchExpanded={searchExpanded}
@@ -985,10 +978,9 @@ export const FilesPage = () => {
         onCloseTab={closeTab}
         onNewTab={() => openNewTab()}
         onViewModeChange={setViewMode}
-        onResultViewModeChange={setResultViewMode}
         onSortChange={setSort}
         onToggleFoldersFirst={toggleFoldersFirst}
-        onToggleFlattenDir={toggleFlattenDir}
+        onToggleIncludeSubdirs={toggleIncludeSubdirs}
         onToggleGroupByDirectory={toggleGroupByDirectory}
         onToggleShowHidden={toggleShowHidden}
         onToggleInspector={() =>
@@ -1004,10 +996,10 @@ export const FilesPage = () => {
         onToggleSearchExpanded={() => setSearchExpanded((v) => !v)}
       />
 
-      {/* 智能分类 / 索引检索状态横幅 */}
+      {/* 智能分类 / 索引检索 / 含子目录 状态横幅 */}
       {hasActiveSearch ? (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-violet-500/8 px-3 py-1 text-xs">
-          <span className="flex items-center gap-1.5">
+          <span className="flex flex-wrap items-center gap-1.5">
             <Sparkles className="size-3.5 text-violet-500" />
             <span>
               本机索引检索：
@@ -1022,10 +1014,15 @@ export const FilesPage = () => {
                 </>
               ) : (
                 <>
-                  共命中 <strong>{visibleItems.length.toLocaleString()}</strong>{" "}
-                  项
+                  共 <strong>{visibleStats.dirCount.toLocaleString()}</strong>{" "}
+                  个目录 ·{" "}
+                  <strong>{visibleStats.fileCount.toLocaleString()}</strong>{" "}
+                  个文件
                 </>
               )}
+              {visibleStats.fileTotalSize > 0
+                ? ` · ${formatBytes(visibleStats.fileTotalSize)}`
+                : ""}
               {resultMeta?.elapsedMs !== undefined
                 ? `（${resultMeta.elapsedMs} ms）`
                 : ""}
@@ -1044,7 +1041,7 @@ export const FilesPage = () => {
               <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
                 {resultMeta.truncated
                   ? `显示前 ${visibleItems.length.toLocaleString()} / 共 ${resultMeta.totalMatches.toLocaleString()} 项`
-                  : `共 ${visibleItems.length.toLocaleString()} 项`}
+                  : `${visibleStats.fileCount.toLocaleString()} 个文件 · ${formatBytes(visibleStats.fileTotalSize)}`}
               </Badge>
             ) : null}
             {resultMeta?.elapsedMs !== undefined ? (
@@ -1054,39 +1051,35 @@ export const FilesPage = () => {
             ) : null}
           </span>
         </div>
-      ) : isFlattened ? (
+      ) : isRecursiveDir ? (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-emerald-500/8 px-3 py-1 text-xs">
           <span className="flex flex-wrap items-center gap-1.5 text-muted-foreground">
             <Layers className="size-3.5 text-emerald-500" />
             <span>
-              目录平铺（含所有子目录与子文件）：
-              {flattenQuery.data?.truncated ? (
-                <>
-                  已显示前{" "}
-                  <strong>{visibleItems.length.toLocaleString()}</strong> / 共{" "}
-                  <strong>
-                    {(flattenQuery.data.totalMatches ?? 0).toLocaleString()}
-                  </strong>{" "}
-                  项
-                </>
-              ) : (
-                <>
-                  共 <strong>{visibleItems.length.toLocaleString()}</strong> 项
-                </>
-              )}
+              含全部子目录与子文件：
+              <strong>{visibleStats.dirCount.toLocaleString()}</strong> 个目录 ·{" "}
+              <strong>{visibleStats.fileCount.toLocaleString()}</strong> 个文件
+              {visibleStats.fileTotalSize > 0
+                ? ` · ${formatBytes(visibleStats.fileTotalSize)}`
+                : ""}
+              {flattenQuery.data?.truncated
+                ? `（已截断，索引共 ${(flattenQuery.data.totalMatches ?? 0).toLocaleString()} 项）`
+                : ""}
               {flattenQuery.data?.elapsedMs !== undefined
                 ? `（${flattenQuery.data.elapsedMs} ms）`
                 : ""}
             </span>
           </span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            onClick={toggleFlattenDir}
-          >
-            退出平铺
-          </Button>
+          {includeSubdirs && viewMode !== "tree" ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              onClick={toggleIncludeSubdirs}
+            >
+              仅看当前层
+            </Button>
+          ) : null}
         </div>
       ) : null}
 
@@ -1126,7 +1119,7 @@ export const FilesPage = () => {
                       : "此文件夹为空"}
               </div>
             </div>
-          ) : isResultMode && resultViewMode === "tree" ? (
+          ) : viewMode === "tree" ? (
             <ResultTreeView
               items={visibleItems}
               selectedItem={primaryItem}
@@ -1142,11 +1135,7 @@ export const FilesPage = () => {
               }
               onRequestDelete={(request) => setDeleteDialog(request)}
             />
-          ) : (
-              isResultMode
-                ? resultViewMode === "list"
-                : viewMode === "list"
-            ) ? (
+          ) : viewMode === "list" ? (
             <FinderListView
               items={visibleItems}
               selectedPaths={selectedPaths}
@@ -1155,7 +1144,9 @@ export const FilesPage = () => {
               sortBy={sortBy}
               sortOrder={sortOrder}
               showParentPath={
-                hasActiveSearch || isFlattened || location.type !== "directory"
+                hasActiveSearch ||
+                isRecursiveDir ||
+                location.type !== "directory"
               }
               groupByDirectory={groupByDirectory}
               basePath={
@@ -1172,10 +1163,6 @@ export const FilesPage = () => {
               actions={itemActions}
             />
           ) : (
-              isResultMode
-                ? resultViewMode === "icons"
-                : viewMode === "icons"
-            ) ? (
             <FinderIconsView
               items={visibleItems}
               selectedPaths={selectedPaths}
@@ -1194,34 +1181,6 @@ export const FilesPage = () => {
                 navigate({ type: "directory", path: dirPath })
               }
               onIconScaleChange={setIconScale}
-              actions={itemActions}
-            />
-          ) : !isResultMode &&
-            viewMode === "columns" &&
-            location.type === "directory" ? (
-            <FinderColumnsView
-              rootPath={location.path}
-              columnPath={activeTab.columnPath}
-              activeItem={primaryItem}
-              selectedPaths={selectedPaths}
-              selectedItems={selectedItems}
-              tagsByPath={tagsByPath}
-              sortBy={sortBy}
-              sortOrder={sortOrder}
-              foldersFirst={foldersFirst}
-              showHidden={showHidden}
-              canPaste={Boolean(clipboard)}
-              onSelectColumnItem={handleSelectItem}
-              actions={itemActions}
-            />
-          ) : (
-            <FinderGalleryView
-              items={visibleItems}
-              activeItem={primaryItem}
-              selectedPaths={selectedPaths}
-              selectedItems={selectedItems}
-              tagsByPath={tagsByPath}
-              canPaste={Boolean(clipboard && location.type === "directory")}
               actions={itemActions}
             />
           )}
@@ -1266,8 +1225,17 @@ export const FilesPage = () => {
 
       {/* 底部状态栏 */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/30 px-3 py-1 text-[11px] text-muted-foreground select-none">
-        <div className="flex items-center gap-2">
-          <span>共 {visibleItems.length.toLocaleString()} 项</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span>
+            {visibleStats.dirCount > 0 && visibleStats.fileCount > 0
+              ? `${visibleStats.dirCount.toLocaleString()} 个目录 · ${visibleStats.fileCount.toLocaleString()} 个文件`
+              : visibleStats.dirCount > 0
+                ? `${visibleStats.dirCount.toLocaleString()} 个目录`
+                : `${visibleStats.fileCount.toLocaleString()} 个文件`}
+            {visibleStats.fileTotalSize > 0
+              ? ` · ${formatBytes(visibleStats.fileTotalSize)}`
+              : ""}
+          </span>
           {selectedItems.length > 0 ? (
             <span>
               · 已选 {selectedItems.length} 项（{formatBytes(selectedTotalSize)}

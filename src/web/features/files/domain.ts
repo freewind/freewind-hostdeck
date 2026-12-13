@@ -708,40 +708,51 @@ export const buildDefaultMacPlaces = (
   return items
 }
 
-/** 计算分栏视图（Miller Columns）需要展开的目录链。 */
-export const buildColumnDirs = (
-  rootPath: string,
-  columnPath: string | null,
-  selectedIsDir: boolean
-): string[] => {
-  const base = normalizePath(rootPath)
-  if (!columnPath) return [base]
-  const target = normalizePath(columnPath)
-  if (!isDescendantPath(base, target) || target === base) return [base]
-
-  const dirs: string[] = [base]
-  const rel = base === SEP ? target.slice(1) : target.slice(base.length + 1)
-  const parts = rel.split(SEP).filter(Boolean)
-  const limit = selectedIsDir ? parts.length : Math.max(0, parts.length - 1)
-  let cursor = base
-  for (let i = 0; i < limit; i += 1) {
-    cursor = joinPath(cursor, parts[i])
-    dirs.push(cursor)
-  }
-  return dirs
-}
-
 export type FinderDirectoryGroup = {
   dirPath: string
   title: string
   subtitle: string
+  dirCount: number
+  fileCount: number
+  totalSize: number
   items: FinderItem[]
+}
+
+export type FinderItemStats = {
+  totalCount: number
+  dirCount: number
+  fileCount: number
+  /** 仅汇总文件大小，避免含子目录展开时目录聚合体积重复计算。 */
+  fileTotalSize: number
+}
+
+/** 统计条目列表中的目录数、文件数与文件总大小。 */
+export const summarizeFinderItems = (
+  items: readonly FinderItem[]
+): FinderItemStats => {
+  let dirCount = 0
+  let fileCount = 0
+  let fileTotalSize = 0
+  for (const item of items) {
+    if (item.kind === "dir") {
+      dirCount += 1
+    } else {
+      fileCount += 1
+      fileTotalSize += item.size
+    }
+  }
+  return {
+    totalCount: items.length,
+    dirCount,
+    fileCount,
+    fileTotalSize,
+  }
 }
 
 const compareNaturalPath = (a: string, b: string): number =>
   a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" })
 
-/** 按所属目录聚合文件条目，参考媒体库分组语义（相对路径标题 + 自然排序）。 */
+/** 按所属目录聚合文件条目，参考媒体库分组语义（相对路径标题 + 自然排序 + 分组统计）。 */
 export const groupFinderItemsByDirectory = (
   items: readonly FinderItem[],
   basePath?: string
@@ -771,10 +782,14 @@ export const groupFinderItemsByDirectory = (
         title = dirPath.slice(normalizedBase.length + 1)
       }
     }
+    const stats = summarizeFinderItems(groupItems)
     groups.push({
       dirPath,
       title,
       subtitle: dirPath,
+      dirCount: stats.dirCount,
+      fileCount: stats.fileCount,
+      totalSize: stats.fileTotalSize,
       items: groupItems,
     })
   }

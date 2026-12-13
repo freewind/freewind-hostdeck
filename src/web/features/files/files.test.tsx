@@ -12,13 +12,13 @@ import { TooltipProvider } from "@web/components/ui/tooltip"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
   buildBreadcrumbs,
-  buildColumnDirs,
   getFileCategory,
   getPreviewKind,
   getSmartFolderMeta,
   groupFinderItemsByDirectory,
   mergeDirectoryItems,
   sortFinderItems,
+  summarizeFinderItems,
 } from "./domain"
 import { FilesPage } from "./FilesPage"
 import { buildResultTree, collectAllFilesInTreeOrder } from "./resultTree"
@@ -125,24 +125,13 @@ describe("files domain & resultTree", () => {
     expect(sorted.map((i) => i.name)).toEqual(["docs", "b.txt", "a.txt"])
   })
 
-  it("buildBreadcrumbs 与 buildColumnDirs 正确拆分路径链", () => {
+  it("buildBreadcrumbs 正确拆分路径链", () => {
     expect(buildBreadcrumbs("/Users/peng/workspace")).toEqual([
       { name: "Macintosh HD", path: "/" },
       { name: "Users", path: "/Users" },
       { name: "peng", path: "/Users/peng" },
       { name: "workspace", path: "/Users/peng/workspace" },
     ])
-
-    expect(
-      buildColumnDirs("/Users/peng", "/Users/peng/workspace/app", true)
-    ).toEqual([
-      "/Users/peng",
-      "/Users/peng/workspace",
-      "/Users/peng/workspace/app",
-    ])
-    expect(
-      buildColumnDirs("/Users/peng", "/Users/peng/workspace/readme.md", false)
-    ).toEqual(["/Users/peng", "/Users/peng/workspace"])
   })
 
   it("视频智能分类使用高上限 10000 并包含常见视频格式", () => {
@@ -165,19 +154,32 @@ describe("files domain & resultTree", () => {
     expect(getFileCategory({ name: "Safari.app", kind: "dir" })).toBe("app")
   })
 
-  it("groupFinderItemsByDirectory 按相对目录聚合条目并自然排序", () => {
-    const items = [
+  it("groupFinderItemsByDirectory 与 summarizeFinderItems 正确统计目录数、文件数与总大小", () => {
+    const items: FinderItem[] = [
+      { ...makeFile("/Users/tester/sub", 500), kind: "dir", name: "sub" },
       makeFile("/Users/tester/sub/b.mp4", 100),
       makeFile("/Users/tester/a.txt", 50),
       makeFile("/Users/tester/sub/nested/c.mp4", 200),
     ]
+    expect(summarizeFinderItems(items)).toEqual({
+      totalCount: 4,
+      dirCount: 1,
+      fileCount: 3,
+      fileTotalSize: 350,
+    })
+
     const groups = groupFinderItemsByDirectory(items, "/Users/tester")
     expect(
-      groups.map((g) => ({ title: g.title, count: g.items.length }))
+      groups.map((g) => ({
+        title: g.title,
+        dirCount: g.dirCount,
+        fileCount: g.fileCount,
+        totalSize: g.totalSize,
+      }))
     ).toEqual([
-      { title: "当前目录", count: 1 },
-      { title: "sub", count: 1 },
-      { title: "sub/nested", count: 1 },
+      { title: "当前目录", dirCount: 1, fileCount: 1, totalSize: 50 },
+      { title: "sub", dirCount: 0, fileCount: 1, totalSize: 100 },
+      { title: "sub/nested", dirCount: 0, fileCount: 1, totalSize: 200 },
     ])
   })
 
@@ -237,9 +239,10 @@ describe("FilesPage", () => {
     window.localStorage.clear()
     useFilesLocalStore.setState({
       viewMode: "list",
-      resultViewMode: "tree",
       treeSortBy: "size",
       treeCompact: true,
+      includeSubdirs: false,
+      groupByDirectory: false,
       showHidden: false,
       showInspector: true,
       sidebarOpen: true,
@@ -391,7 +394,7 @@ describe("FilesPage", () => {
     )
   }
 
-  it("渲染目录内容、切换到视频智能分类以目录树展示并支持预览与删除", async () => {
+  it("统一提供列表/相册/树形三种展示模式，支持含子目录、按目录分组以及视频分类操作", async () => {
     renderPage()
 
     expect(await screen.findByText("Projects")).toBeTruthy()
@@ -399,6 +402,13 @@ describe("FilesPage", () => {
     expect(screen.getByText("120 项")).toBeTruthy()
     expect(screen.queryByText("fs-index 聚合加速")).toBeNull()
     expect(screen.queryByText("更新本目录索引")).toBeNull()
+
+    // 展示模式只保留 列表 / 相册 / 树形 3 种，不再有画廊与分栏
+    expect(screen.getByRole("button", { name: "列表视图" })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "相册视图" })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "树形视图" })).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "画廊视图" })).toBeNull()
+    expect(screen.queryByRole("button", { name: "分栏视图" })).toBeNull()
 
     // 验证「向上」按钮与「..（上一级）」行均可见，且可将当前目录添加到个人收藏
     expect(screen.getByRole("button", { name: "向上" })).toBeTruthy()
@@ -411,26 +421,41 @@ describe("FilesPage", () => {
       await screen.findByRole("button", { name: "移出个人收藏" })
     ).toBeTruthy()
 
-    // 验证「平铺」与「按目录分组」开关
-    fireEvent.click(screen.getByRole("switch", { name: "平铺" }))
-    expect(await screen.findByText(/目录平铺/)).toBeTruthy()
+    // 验证「含子目录」与「按目录分组」控制开关
+    fireEvent.click(screen.getByRole("switch", { name: "含子目录" }))
+    expect(await screen.findByText(/含全部子目录与子文件/)).toBeTruthy()
     expect(await screen.findByText("demo-1.mp4")).toBeTruthy()
 
     fireEvent.click(screen.getByRole("switch", { name: "按目录分组" }))
     expect(await screen.findByText("Movies")).toBeTruthy()
 
-    // 关闭平铺与分组以便继续后续智能分类测试
-    fireEvent.click(screen.getByRole("switch", { name: "按目录分组" }))
-    fireEvent.click(screen.getByRole("switch", { name: "平铺" }))
-
-    // 切换到智能分类「视频」，默认以结果目录树展示
-    fireEvent.click(screen.getByText("视频"))
+    // 切换到相册视图，仍保留按目录分组
+    fireEvent.click(screen.getByRole("button", { name: "相册视图" }))
     expect(await screen.findByText("Movies")).toBeTruthy()
     expect(screen.getByText("demo-1.mp4")).toBeTruthy()
+
+    // 切回列表并关闭含子目录与分组
+    fireEvent.click(screen.getByRole("button", { name: "列表视图" }))
+    fireEvent.click(screen.getByRole("switch", { name: "按目录分组" }))
+    fireEvent.click(screen.getByRole("switch", { name: "含子目录" }))
+
+    // 切换到智能分类「视频」，默认列表直接展示所有视频文件，不再被折叠在目录树里
+    fireEvent.click(screen.getByText("视频"))
+    expect(await screen.findByText("demo-1.mp4")).toBeTruthy()
     expect(screen.getByText("demo-2.mov")).toBeTruthy()
     expect(mockSearchFsIndex).toHaveBeenCalledWith(
       expect.objectContaining({ limit: 10000 })
     )
+
+    // 在视频智能分类下开启「按目录分组」可按目录分块展示
+    fireEvent.click(screen.getByRole("switch", { name: "按目录分组" }))
+    expect(await screen.findByText("/Users/tester/Movies")).toBeTruthy()
+
+    // 切换到「树形视图」，验证树形展示与回收/永久删除
+    fireEvent.click(screen.getByRole("button", { name: "树形视图" }))
+    expect(await screen.findByText("Movies")).toBeTruthy()
+    expect(screen.getByText("demo-1.mp4")).toBeTruthy()
+    expect(screen.getByText("demo-2.mov")).toBeTruthy()
 
     // 通过「...」菜单回收单个视频：弹出 AlertDialog 确认后执行回收（permanent=false）并从树中即时隐藏
     fireEvent.click(screen.getByLabelText("文件 demo-1.mp4 操作菜单"))

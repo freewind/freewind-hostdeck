@@ -11,7 +11,6 @@ import type {
   FinderTab,
   FinderViewMode,
   ResultTreeSortBy,
-  ResultViewMode,
 } from "./types"
 
 const DEFAULT_SEARCH_FILTERS: FinderSearchFilters = {
@@ -31,23 +30,20 @@ const createTab = (location: FinderLocation): FinderTab => ({
   location,
   history: [location],
   historyIndex: 0,
-  columnPath: null,
 })
 
 export type FilesLocalState = {
   tabs: FinderTab[]
   activeTabId: string
-  /** 普通目录浏览视图模式 */
+  /** 通用展示模式：列表 / 相册 / 树形 */
   viewMode: FinderViewMode
-  /** 智能分类与索引检索结果的视图模式（默认目录树） */
-  resultViewMode: ResultViewMode
-  /** 结果目录树的排序方式 */
+  /** 树形视图的排序方式 */
   treeSortBy: ResultTreeSortBy
-  /** 结果目录树是否折叠单子目录空链 */
+  /** 树形视图是否折叠单子目录空链 */
   treeCompact: boolean
-  /** 目录视图是否递归平铺显示所有子目录和子文件 */
-  flattenDir: boolean
-  /** 列表/图标视图是否按所属目录分组展示 */
+  /** 目录浏览时是否包含所有子目录与子文件 */
+  includeSubdirs: boolean
+  /** 列表/相册视图是否按所属目录分块展示 */
   groupByDirectory: boolean
   iconScale: number
   sortBy: FinderSortBy
@@ -67,15 +63,13 @@ export type FilesLocalState = {
   navigate: (location: FinderLocation) => void
   goBack: () => void
   goForward: () => void
-  setColumnPath: (path: string | null) => void
   openNewTab: (location?: FinderLocation) => void
   switchTab: (tabId: string) => void
   closeTab: (tabId: string) => void
   setViewMode: (mode: FinderViewMode) => void
-  setResultViewMode: (mode: ResultViewMode) => void
   setTreeSortBy: (sortBy: ResultTreeSortBy) => void
   toggleTreeCompact: () => void
-  toggleFlattenDir: () => void
+  toggleIncludeSubdirs: () => void
   toggleGroupByDirectory: () => void
   setIconScale: (scale: number) => void
   setSort: (sortBy: FinderSortBy, sortOrder?: FinderSortOrder) => void
@@ -99,10 +93,9 @@ export const useFilesLocalStore = create<FilesLocalState>()(
       tabs: [initialTab],
       activeTabId: initialTab.id,
       viewMode: "list",
-      resultViewMode: "tree",
       treeSortBy: "size",
       treeCompact: true,
-      flattenDir: false,
+      includeSubdirs: false,
       groupByDirectory: false,
       iconScale: 96,
       sortBy: "name",
@@ -139,7 +132,6 @@ export const useFilesLocalStore = create<FilesLocalState>()(
               location: loc,
               history: [loc],
               historyIndex: 0,
-              columnPath: null,
             },
           ],
         })
@@ -155,7 +147,7 @@ export const useFilesLocalStore = create<FilesLocalState>()(
           tabs: state.tabs.map((tab) => {
             if (tab.id !== state.activeTabId) return tab
             if (isSameLocation(tab.location, normalizedLoc)) {
-              return { ...tab, columnPath: null }
+              return tab
             }
             const truncated = tab.history.slice(0, tab.historyIndex + 1)
             const nextHistory = [...truncated, normalizedLoc].slice(-50)
@@ -164,7 +156,6 @@ export const useFilesLocalStore = create<FilesLocalState>()(
               location: normalizedLoc,
               history: nextHistory,
               historyIndex: nextHistory.length - 1,
-              columnPath: null,
             }
           }),
         }))
@@ -180,7 +171,6 @@ export const useFilesLocalStore = create<FilesLocalState>()(
               ...tab,
               location: tab.history[nextIndex],
               historyIndex: nextIndex,
-              columnPath: null,
             }
           }),
         }))
@@ -200,19 +190,8 @@ export const useFilesLocalStore = create<FilesLocalState>()(
               ...tab,
               location: tab.history[nextIndex],
               historyIndex: nextIndex,
-              columnPath: null,
             }
           }),
-        }))
-      },
-
-      setColumnPath: (path) => {
-        set((state) => ({
-          tabs: state.tabs.map((tab) =>
-            tab.id === state.activeTabId
-              ? { ...tab, columnPath: path ? normalizePath(path) : null }
-              : tab
-          ),
         }))
       },
 
@@ -259,12 +238,11 @@ export const useFilesLocalStore = create<FilesLocalState>()(
       },
 
       setViewMode: (viewMode) => set({ viewMode }),
-      setResultViewMode: (resultViewMode) => set({ resultViewMode }),
       setTreeSortBy: (treeSortBy) => set({ treeSortBy }),
       toggleTreeCompact: () =>
         set((state) => ({ treeCompact: !state.treeCompact })),
-      toggleFlattenDir: () =>
-        set((state) => ({ flattenDir: !state.flattenDir })),
+      toggleIncludeSubdirs: () =>
+        set((state) => ({ includeSubdirs: !state.includeSubdirs })),
       toggleGroupByDirectory: () =>
         set((state) => ({ groupByDirectory: !state.groupByDirectory })),
       setIconScale: (iconScale) =>
@@ -328,21 +306,32 @@ export const useFilesLocalStore = create<FilesLocalState>()(
     }),
     {
       name: "hostdeck-files-v2",
-      version: 2,
+      version: 3,
       migrate: (persisted) => {
         if (persisted && typeof persisted === "object") {
           const rest = { ...(persisted as Record<string, unknown>) }
           delete rest.tagsByPath
+          delete rest.resultViewMode
+          if (typeof rest.flattenDir === "boolean") {
+            rest.includeSubdirs = rest.flattenDir
+            delete rest.flattenDir
+          }
+          if (
+            rest.viewMode !== "list" &&
+            rest.viewMode !== "icons" &&
+            rest.viewMode !== "tree"
+          ) {
+            rest.viewMode = "list"
+          }
           return rest as unknown as FilesLocalState
         }
         return persisted as FilesLocalState
       },
       partialize: (state) => ({
         viewMode: state.viewMode,
-        resultViewMode: state.resultViewMode,
         treeSortBy: state.treeSortBy,
         treeCompact: state.treeCompact,
-        flattenDir: state.flattenDir,
+        includeSubdirs: state.includeSubdirs,
         groupByDirectory: state.groupByDirectory,
         iconScale: state.iconScale,
         sortBy: state.sortBy,
