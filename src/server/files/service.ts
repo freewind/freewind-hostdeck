@@ -14,6 +14,7 @@ import {
   rm,
   rmdir,
   stat,
+  utimes,
   writeFile,
 } from "node:fs/promises"
 import path from "node:path"
@@ -26,8 +27,10 @@ import { getFsIndexClient } from "@server/fs-index/client"
 import { resolveEffectiveFilesSettings } from "@server/server-config/service"
 import type {
   DirectoryResponse,
+  FileConflictPolicy,
   FileContentResponse,
   FileEntry,
+  TransferManifestResponse,
 } from "@shared/api-contract"
 import { describeError } from "@shared/format"
 
@@ -77,6 +80,8 @@ type OperationIo = {
 
 type OperationOptions = {
   report?: (progress: FileOperationProgress) => void
+  /** 同名冲突策略：默认 fail 保持兼容；支持 overwrite / skip / rename。 */
+  conflictPolicy?: FileConflictPolicy
   /** 测试注入真实环境难以稳定复现的跨卷与文件系统竞争。 */
   io?: OperationIo
 }
@@ -861,24 +866,61 @@ const resolveTransferTarget = async (
   return destination
 }
 
+/** 生成不与目标目录已有条目重名的候选文件名（如 foo (2) / report (2).pdf）。 */
+export const buildUniqueEntryName = (
+  baseName: string,
+  existsFn: (candidate: string) => boolean
+): string => {
+  if (!existsFn(baseName)) return baseName
+  const dot = baseName.lastIndexOf(".")
+  const hasExt = dot > 0 && dot < baseName.length - 1
+  const stem = hasExt ? baseName.slice(0, dot) : baseName
+  const ext = hasExt ? baseName.slice(dot) : ""
+  for (let index = 2; index < 10_000; index++) {
+    const candidate = `${stem} (${index})${ext}`
+    if (!existsFn(candidate)) return candidate
+  }
+  return `${stem} (${Date.now()})${ext}`
+}
+
 export const copyEntries = async (
   paths: string[],
   destPath: string,
   options?: OperationOptions
 ): Promise<FileBatchOutcome> => {
   const report = options?.report ?? noop
+  const policy: FileConflictPolicy = options?.conflictPolicy ?? "fail"
   const destination = await resolveTransferTarget(paths, destPath)
   const completed: string[] = []
   const failed: { path: string; message: string }[] = []
   const partial: { path: string; destination?: string; message: string }[] = []
+  const skipped: string[] = []
   const counter = { done: 0, bytes: 0 }
 
   for (const item of paths) {
     try {
       const source = await resolveExistingPath(item)
-      const target = path.join(destination, path.basename(source))
+      const baseName = path.basename(source)
+      let target = path.join(destination, baseName)
       if (existsSync(target)) {
-        throw new Error(`目标已存在同名条目：${path.basename(source)}`)
+        if (policy === "skip") {
+          skipped.push(source)
+          continue
+        }
+        if (policy === "rename") {
+          const uniqueName = buildUniqueEntryName(baseName, (candidate) =>
+            existsSync(path.join(destination, candidate))
+          )
+          target = path.join(destination, uniqueName)
+        } else if (policy === "overwrite") {
+          if (target === source) {
+            skipped.push(source)
+            continue
+          }
+          await rm(target, { recursive: true, force: true })
+        } else {
+          throw new Error(`目标已存在同名条目：${baseName}`)
+        }
       }
       await copyToDestination(source, target, counter, report, options)
       completed.push(source)
@@ -895,7 +937,7 @@ export const copyEntries = async (
     }
   }
 
-  return { completed, failed, partial, skipped: [], bytes: counter.bytes }
+  return { completed, failed, partial, skipped, bytes: counter.bytes }
 }
 
 export const moveEntries = async (
@@ -904,21 +946,41 @@ export const moveEntries = async (
   options?: OperationOptions
 ): Promise<FileBatchOutcome> => {
   const report = options?.report ?? noop
+  const policy: FileConflictPolicy = options?.conflictPolicy ?? "fail"
   const renameFile = options?.io?.rename ?? rename
   const removeFile = options?.io?.remove ?? rm
   const destination = await resolveTransferTarget(paths, destPath)
   const completed: string[] = []
   const failed: { path: string; message: string }[] = []
   const partial: { path: string; destination?: string; message: string }[] = []
+  const skipped: string[] = []
   const progress = { done: 0, bytes: 0 }
   let writtenBytes = 0
 
   for (const item of paths) {
     try {
       const source = await resolveExistingPath(item)
-      const target = path.join(destination, path.basename(source))
+      const baseName = path.basename(source)
+      let target = path.join(destination, baseName)
       if (existsSync(target)) {
-        throw new Error(`目标已存在同名条目：${path.basename(source)}`)
+        if (policy === "skip") {
+          skipped.push(source)
+          continue
+        }
+        if (policy === "rename") {
+          const uniqueName = buildUniqueEntryName(baseName, (candidate) =>
+            existsSync(path.join(destination, candidate))
+          )
+          target = path.join(destination, uniqueName)
+        } else if (policy === "overwrite") {
+          if (target === source) {
+            skipped.push(source)
+            continue
+          }
+          await removeFile(target, { recursive: true, force: true })
+        } else {
+          throw new Error(`目标已存在同名条目：${baseName}`)
+        }
       }
       try {
         await renameFile(source, target)
@@ -969,7 +1031,7 @@ export const moveEntries = async (
     completed,
     failed,
     partial,
-    skipped: [],
+    skipped,
     bytes: writtenBytes,
   }
 }
@@ -1202,6 +1264,161 @@ export const receiveUpload = async (
     }
     // 硬链接发布是原子的排他创建，不能覆盖上传期间出现的同名文件。
     await link(partPath, destination)
+  } finally {
+    await output.close().catch(() => undefined)
+    const current = await lstat(partPath).catch(() => null)
+    if (current?.dev === owned.dev && current.ino === owned.ino) {
+      await rm(partPath, { force: true })
+    }
+  }
+
+  const info = await stat(destination)
+  return {
+    name: fileName,
+    path: destination,
+    kind: "file",
+    size: info.size,
+    modified: toSeconds(info.mtimeMs),
+  }
+}
+
+/**
+ * 为跨主机传输构建文件清单：递归展开目录，返回有序的子目录列表与文件列表。
+ * 符号链接被跳过以防止循环与目录越界。
+ */
+export const buildTransferManifest = async (
+  paths: string[]
+): Promise<TransferManifestResponse> => {
+  const roots: TransferManifestResponse["roots"] = []
+  let totalFiles = 0
+  let totalBytes = 0
+
+  for (const item of paths) {
+    const source = await resolveExistingPath(item)
+    const info = await lstat(source)
+    if (info.isSymbolicLink()) {
+      throw new PublicOperationError(400, `暂不支持跨主机传输符号链接：${item}`)
+    }
+    const name = path.basename(source)
+    if (!info.isDirectory()) {
+      totalFiles += 1
+      totalBytes += info.size
+      roots.push({
+        sourcePath: source,
+        name,
+        kind: "file",
+        dirs: [],
+        files: [
+          {
+            sourcePath: source,
+            relativePath: "",
+            size: info.size,
+            modified: toSeconds(info.mtimeMs),
+          },
+        ],
+      })
+      continue
+    }
+
+    const dirs: string[] = []
+    const files: TransferManifestResponse["roots"][number]["files"] = []
+
+    const walk = async (currentAbs: string, relPrefix: string) => {
+      const entries = await readdir(currentAbs, { withFileTypes: true })
+      for (const entry of entries) {
+        if (entry.isSymbolicLink()) continue
+        const childAbs = path.join(currentAbs, entry.name)
+        const childRel = relPrefix ? `${relPrefix}/${entry.name}` : entry.name
+        if (entry.isDirectory()) {
+          dirs.push(childRel)
+          await walk(childAbs, childRel)
+        } else if (entry.isFile()) {
+          const fileStat = await lstat(childAbs)
+          totalFiles += 1
+          totalBytes += fileStat.size
+          files.push({
+            sourcePath: childAbs,
+            relativePath: childRel,
+            size: fileStat.size,
+            modified: toSeconds(fileStat.mtimeMs),
+          })
+        }
+      }
+    }
+
+    await walk(source, "")
+    roots.push({
+      sourcePath: source,
+      name,
+      kind: "dir",
+      dirs,
+      files,
+    })
+  }
+
+  return { roots, totalFiles, totalBytes }
+}
+
+/**
+ * 跨主机流式文件接收：无 512MB 限制，支持可选 overwrite 与保留 mtime。
+ * 写入独立临时文件，落盘完成后再原子发布；中止或失败时自动清理临时文件。
+ */
+export const receiveTransferFile = async (
+  targetPath: string,
+  relativePath: string,
+  source: Readable,
+  options?: { overwrite?: boolean; mtime?: number }
+): Promise<FileEntry> => {
+  const destRoot = await resolveExistingDirectory(targetPath)
+  const segments = relativePath.split("/").filter(Boolean).map(assertSafeName)
+  const fileName = segments.pop()
+  if (!fileName) {
+    throw new PublicOperationError(400, "非法名称")
+  }
+  let dir = destRoot
+  for (const segment of segments) {
+    const next = path.join(dir, segment)
+    try {
+      await mkdir(next)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error
+    }
+    dir = await resolveExistingDirectory(next)
+  }
+  const directoryInfo = await lstat(dir)
+  const destination = path.join(dir, fileName)
+  const overwrite = options?.overwrite === true
+
+  if (!overwrite && existsSync(destination)) {
+    throw new PublicOperationError(409, "目标已存在同名文件")
+  }
+
+  const partPath = `${destination}.${randomUUID()}${OPERATION_PART_SUFFIX}`
+  const output = await open(partPath, "wx")
+  const owned = await output.stat()
+  try {
+    await pipeline(source, output.createWriteStream())
+    const currentDirectory = await lstat(dir)
+    if (
+      currentDirectory.dev !== directoryInfo.dev ||
+      currentDirectory.ino !== directoryInfo.ino ||
+      currentDirectory.isSymbolicLink()
+    ) {
+      throw new Error("目标目录已变化，未发布文件")
+    }
+    if (overwrite) {
+      await rename(partPath, destination)
+    } else {
+      await link(partPath, destination)
+    }
+    if (
+      typeof options?.mtime === "number" &&
+      Number.isFinite(options.mtime) &&
+      options.mtime > 0
+    ) {
+      const date = new Date(options.mtime * 1000)
+      await utimes(destination, date, date).catch(() => undefined)
+    }
   } finally {
     await output.close().catch(() => undefined)
     const current = await lstat(partPath).catch(() => null)

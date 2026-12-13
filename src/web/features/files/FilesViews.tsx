@@ -1,5 +1,6 @@
 import { downloadFileUrl, previewFileUrl } from "@shared/client-api"
 import { formatBytes, formatTimestamp } from "@shared/format"
+import { LOCAL_HOST_ID } from "@shared/hosts"
 import { useVirtualizer, type Virtualizer } from "@tanstack/react-virtual"
 import {
   RecycleContextMenuItems,
@@ -63,15 +64,17 @@ import {
   getPreviewKind,
   groupFinderItemsByDirectory,
 } from "./domain"
+import { FINDER_DRAG_MIME, parseFinderDragPayload } from "./FileHostPane"
 import { FileKindIcon } from "./FileKindIcon"
 import type {
+  FinderDragPayload,
   FinderItem,
   FinderSortBy,
   FinderSortOrder,
   FinderTagColor,
 } from "./types"
 
-const DRAG_MIME = "application/x-hostdeck-finder-paths"
+const DRAG_MIME = FINDER_DRAG_MIME
 const FALLBACK_VIEWPORT = { width: 800, height: 600 }
 
 const observeScrollElementRect = <T extends Element>(
@@ -119,7 +122,11 @@ export type FinderItemActions = {
   onAddFavorite: (item: FinderItem) => void
   onCopyPath: (item: FinderItem) => void
   onToggleTag: (path: string, color: FinderTagColor) => void
-  onDropToDir: (destDir: string, paths: string[], copy: boolean) => void
+  onDropToDir: (
+    destDir: string,
+    payload: FinderDragPayload,
+    pos: { x: number; y: number }
+  ) => void
 }
 
 type ContextWrapProps = {
@@ -378,26 +385,20 @@ const TagDots = ({ tags }: { tags: FinderTagColor[] }) => {
 const startDrag = (
   event: React.DragEvent,
   item: FinderItem,
-  selectedPaths: Set<string>
+  selectedPaths: Set<string>,
+  sourceHostId: string,
+  sourceHostName: string
 ) => {
   const paths = selectedPaths.has(item.path)
     ? Array.from(selectedPaths)
     : [item.path]
-  event.dataTransfer.setData(DRAG_MIME, JSON.stringify(paths))
-  event.dataTransfer.effectAllowed = "copyMove"
-}
-
-const readDraggedPaths = (dt: DataTransfer): string[] => {
-  const raw = dt.getData(DRAG_MIME)
-  if (!raw) return []
-  try {
-    const parsed = JSON.parse(raw)
-    return Array.isArray(parsed)
-      ? parsed.filter((v): v is string => typeof v === "string")
-      : []
-  } catch {
-    return []
+  const payload: FinderDragPayload = {
+    sourceHostId,
+    sourceHostName,
+    paths,
   }
+  event.dataTransfer.setData(DRAG_MIME, JSON.stringify(payload))
+  event.dataTransfer.effectAllowed = "copyMove"
 }
 
 const makeDirItemForGroup = (dirPath: string): FinderItem => ({
@@ -573,8 +574,10 @@ export const FinderListView = ({
   onGoParent,
   onOpenDirectory,
   onSortChange,
+  hostId = LOCAL_HOST_ID,
+  hostName = "本机",
   actions,
-}: ListViewProps) => {
+}: ListViewProps & { hostId?: string; hostName?: string }) => {
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const [dropDir, setDropDir] = useState<string | null>(null)
   const maxSize = useMemo(
@@ -699,10 +702,13 @@ export const FinderListView = ({
           aria-selected={selected}
           tabIndex={0}
           draggable
-          onDragStart={(e) => startDrag(e, item, selectedPaths)}
+          onDragStart={(e) =>
+            startDrag(e, item, selectedPaths, hostId, hostName)
+          }
           onDragOver={(e) => {
             if (item.kind !== "dir") return
             e.preventDefault()
+            e.stopPropagation()
             e.dataTransfer.dropEffect = e.altKey ? "copy" : "move"
             setDropDir(item.path)
           }}
@@ -712,10 +718,18 @@ export const FinderListView = ({
           onDrop={(e) => {
             if (item.kind !== "dir") return
             e.preventDefault()
+            e.stopPropagation()
             setDropDir(null)
-            const paths = readDraggedPaths(e.dataTransfer)
-            if (paths.length > 0) {
-              actions.onDropToDir(item.path, paths, e.altKey)
+            const payload = parseFinderDragPayload(
+              e.dataTransfer,
+              hostId,
+              hostName
+            )
+            if (payload) {
+              actions.onDropToDir(item.path, payload, {
+                x: e.clientX,
+                y: e.clientY,
+              })
             }
           }}
           onClick={(e) => actions.onSelectItem(item, e)}
@@ -960,8 +974,10 @@ export const FinderIconsView = ({
   onGoParent,
   onOpenDirectory,
   onIconScaleChange,
+  hostId = LOCAL_HOST_ID,
+  hostName = "本机",
   actions,
-}: IconsViewProps) => {
+}: IconsViewProps & { hostId?: string; hostName?: string }) => {
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const resizeObserverRef = useRef<ResizeObserver | null>(null)
   const [containerWidth, setContainerWidth] = useState(FALLBACK_VIEWPORT.width)
@@ -1080,10 +1096,13 @@ export const FinderIconsView = ({
           aria-selected={selected}
           tabIndex={0}
           draggable
-          onDragStart={(e) => startDrag(e, item, selectedPaths)}
+          onDragStart={(e) =>
+            startDrag(e, item, selectedPaths, hostId, hostName)
+          }
           onDragOver={(e) => {
             if (item.kind !== "dir") return
             e.preventDefault()
+            e.stopPropagation()
             setDropDir(item.path)
           }}
           onDragLeave={() => {
@@ -1092,10 +1111,18 @@ export const FinderIconsView = ({
           onDrop={(e) => {
             if (item.kind !== "dir") return
             e.preventDefault()
+            e.stopPropagation()
             setDropDir(null)
-            const paths = readDraggedPaths(e.dataTransfer)
-            if (paths.length > 0) {
-              actions.onDropToDir(item.path, paths, e.altKey)
+            const payload = parseFinderDragPayload(
+              e.dataTransfer,
+              hostId,
+              hostName
+            )
+            if (payload) {
+              actions.onDropToDir(item.path, payload, {
+                x: e.clientX,
+                y: e.clientY,
+              })
             }
           }}
           onClick={(e) => actions.onSelectItem(item, e)}

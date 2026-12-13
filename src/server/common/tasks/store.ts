@@ -3,7 +3,13 @@ import { mkdirSync } from "node:fs"
 import path from "node:path"
 import { DatabaseSync } from "node:sqlite"
 
-export type TaskStatus = "running" | "done" | "partial" | "failed" | "unknown"
+export type TaskStatus =
+  | "running"
+  | "done"
+  | "partial"
+  | "failed"
+  | "cancelled"
+  | "unknown"
 
 export type TaskStoredRow = {
   id: string

@@ -45,6 +45,7 @@ type Running = {
   taskId: string
   controller: AbortController
   lastProgressWrite: number
+  cancelled: boolean
 }
 
 const nowSeconds = (): number => Date.now() / 1000
@@ -191,7 +192,42 @@ export class TaskRunner {
         httpStatus: final.errorStatus ?? 500,
       }
     }
+    if (final.status === "cancelled") {
+      return {
+        kind: "failed",
+        message: final.error ?? "任务已停止",
+        httpStatus: 409,
+      }
+    }
     return this.completedResponse(final, request)
+  }
+
+  /** 手动停止正在执行的任务：向执行子进程发送终止信号，并标记为已停止。 */
+  cancel(taskId: string): {
+    kind: "cancelled" | "not_found" | "not_running"
+    message: string
+  } {
+    const running = this.running.get(taskId)
+    if (running) {
+      running.cancelled = true
+      running.controller.abort()
+      return { kind: "cancelled", message: "已请求停止任务" }
+    }
+    const row = this.store.get(taskId)
+    if (!row) {
+      return { kind: "not_found", message: "没有找到该任务记录" }
+    }
+    if (row.status !== "running") {
+      return { kind: "not_running", message: "任务已结束，无需停止" }
+    }
+    // 数据库显示 running 但当前进程未持有句柄（如重启残留），直接收口为 cancelled
+    this.finish(taskId, {
+      status: "cancelled",
+      result: null,
+      message: "任务已手动停止",
+      error: "任务已手动停止",
+    })
+    return { kind: "cancelled", message: "已停止任务" }
   }
 
   /** 服务关闭：中止仍在执行的子进程，并把它们标成结果未知。 */
@@ -286,6 +322,7 @@ export class TaskRunner {
       taskId,
       controller,
       lastProgressWrite: 0,
+      cancelled: false,
     }
     this.running.set(taskId, state)
 
@@ -310,19 +347,28 @@ export class TaskRunner {
         error: outcome.error ?? null,
       })
     } catch (error) {
-      const status =
-        error instanceof TaskHostError
-          ? error.status
-          : controller.signal.aborted
-            ? "unknown"
-            : "failed"
-      this.finish(taskId, {
-        status,
-        result: null,
-        message: null,
-        error: describeError(error),
-        errorStatus: error instanceof TaskHostError ? error.httpStatus : 500,
-      })
+      if (state.cancelled) {
+        this.finish(taskId, {
+          status: "cancelled",
+          result: null,
+          message: "任务已手动停止",
+          error: "任务已手动停止",
+        })
+      } else {
+        const status =
+          error instanceof TaskHostError
+            ? error.status
+            : controller.signal.aborted
+              ? "unknown"
+              : "failed"
+        this.finish(taskId, {
+          status,
+          result: null,
+          message: null,
+          error: describeError(error),
+          errorStatus: error instanceof TaskHostError ? error.httpStatus : 500,
+        })
+      }
     } finally {
       this.running.delete(taskId)
     }

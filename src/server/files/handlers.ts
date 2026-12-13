@@ -24,16 +24,19 @@ import type { Context } from "hono"
 import { z } from "zod"
 import { searchFiles } from "./search"
 import {
+  buildTransferManifest,
   listDirectory,
   openDownload,
   openPreviewStream,
   readFileContent,
+  receiveTransferFile,
   receiveUpload,
   resolvePreviewFile,
 } from "./service"
 import {
   FILE_COPY_KIND,
   FILE_CREATE_KIND,
+  FILE_CROSS_HOST_TRANSFER_KIND,
   FILE_DELETE_KIND,
   FILE_MOVE_KIND,
   FILE_RENAME_KIND,
@@ -173,7 +176,11 @@ export const createFilesApp = (runtime: TaskRuntime) =>
       const body = c.req.valid("json")
       return submitFileTask(c, runtime, {
         kind: FILE_COPY_KIND,
-        payload: { paths: body.paths, destPath: body.destPath },
+        payload: {
+          paths: body.paths,
+          destPath: body.destPath,
+          conflictPolicy: body.conflictPolicy,
+        },
         requestId: headers[TASK_REQUEST_ID_HEADER],
       })
     })
@@ -182,9 +189,30 @@ export const createFilesApp = (runtime: TaskRuntime) =>
       const body = c.req.valid("json")
       return submitFileTask(c, runtime, {
         kind: FILE_MOVE_KIND,
-        payload: { paths: body.paths, destPath: body.destPath },
+        payload: {
+          paths: body.paths,
+          destPath: body.destPath,
+          conflictPolicy: body.conflictPolicy,
+        },
         requestId: headers[TASK_REQUEST_ID_HEADER],
       })
+    })
+    .openapi(filesRoutes.crossHostTransfer, (c) => {
+      const headers = c.req.valid("header")
+      const body = c.req.valid("json")
+      return submitFileTask(c, runtime, {
+        kind: FILE_CROSS_HOST_TRANSFER_KIND,
+        payload: body,
+        requestId: headers[TASK_REQUEST_ID_HEADER],
+      })
+    })
+    .openapi(filesRoutes.transferManifest, async (c) => {
+      const body = c.req.valid("json")
+      try {
+        return c.json(await buildTransferManifest(body.paths), 200)
+      } catch (error) {
+        return respondCommonError(c, error)
+      }
     })
     .openapi(filesRoutes.readFileContent, async (c) => {
       const query = c.req.valid("query")
@@ -296,6 +324,30 @@ export const registerUploadEndpoint = (app: AppHono): void => {
     try {
       const file = await receiveUpload(targetPath, relativePath, source)
       return c.json({ message: "文件已上传", file }, 200)
+    } catch (error) {
+      const failure = publicSystemError(error)
+      return c.json(failure.body, failure.status)
+    }
+  })
+
+  // 跨主机流式文件接收端点：无 512MB 限制，支持 overwrite 与 mtime 保留。
+  app.post(ApiPath.filesTransferReceive, async (c) => {
+    const targetPath = c.req.query("targetPath") ?? ""
+    const relativePath = c.req.query("relativePath") ?? ""
+    if (!targetPath || !relativePath) {
+      return c.json({ message: "缺少 targetPath 或 relativePath 参数" }, 400)
+    }
+    const overwrite = c.req.query("overwrite") === "1"
+    const mtimeRaw = Number(c.req.query("mtime") ?? 0)
+    const mtime =
+      Number.isFinite(mtimeRaw) && mtimeRaw > 0 ? mtimeRaw : undefined
+    const source = webBodyToReadable(c, 30 * 60 * 1000)
+    try {
+      const file = await receiveTransferFile(targetPath, relativePath, source, {
+        overwrite,
+        mtime,
+      })
+      return c.json({ message: "文件已接收", file }, 200)
     } catch (error) {
       const failure = publicSystemError(error)
       return c.json(failure.body, failure.status)

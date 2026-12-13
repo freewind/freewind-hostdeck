@@ -95,8 +95,29 @@ export type FinderFavorite = {
 
 export type FinderClipboard = {
   mode: "copy" | "cut"
+  /** 来源主机 ID（缺省视为当前主机，兼容旧本地存储）。 */
+  hostId?: string
+  /** 来源主机可读名称，便于粘贴提示。 */
+  hostName?: string
   paths: string[]
 }
+
+export type FinderDragPayload = {
+  sourceHostId: string
+  sourceHostName: string
+  paths: string[]
+}
+
+export type FinderExtraPane = {
+  id: string
+  hostId: string
+  path: string
+  history: string[]
+  historyIndex: number
+  initialized: boolean
+}
+
+export type FinderSplitDirection = "horizontal" | "vertical"
 
 export type FinderSearchScope = "current" | "global"
 

@@ -32,6 +32,7 @@ import {
   ArrowUpNarrowWide,
   ChevronLeft,
   ChevronRight,
+  Columns2,
   Compass,
   Eye,
   EyeOff,
@@ -39,6 +40,7 @@ import {
   FolderHeart,
   FolderPlus,
   FolderTree,
+  Laptop,
   Layers,
   LayoutGrid,
   List,
@@ -46,17 +48,21 @@ import {
   PanelRight,
   Plus,
   RefreshCw,
+  Rows2,
   Search,
+  Server,
   SlidersHorizontal,
   Upload,
   X,
 } from "lucide-react"
 import type { RefObject } from "react"
 import { getLocationTitle } from "./domain"
+import type { HostOptionItem } from "./FileHostPane"
 import type {
   FinderSearchFilters,
   FinderSortBy,
   FinderSortOrder,
+  FinderSplitDirection,
   FinderTab,
   FinderViewMode,
 } from "./types"
@@ -104,6 +110,12 @@ type Props = {
   onSearchChange: (patch: Partial<FinderSearchFilters>) => void
   onClearSearch: () => void
   onToggleSearchExpanded: () => void
+  /** 多主机分屏支持：可选添加多个 Host 窗格及切换左右/上下排布。 */
+  hostOptions?: HostOptionItem[]
+  extraPaneCount?: number
+  splitDirection?: FinderSplitDirection
+  onAddHostPane?: (hostId: string) => void
+  onToggleSplitDirection?: () => void
 }
 
 const VIEW_MODE_ITEMS: readonly {
@@ -168,6 +180,11 @@ export const FilesToolbar = ({
   onSearchChange,
   onClearSearch,
   onToggleSearchExpanded,
+  hostOptions = [],
+  extraPaneCount = 0,
+  splitDirection = "horizontal",
+  onAddHostPane,
+  onToggleSplitDirection,
 }: Props) => {
   const title = getLocationTitle(activeTab.location)
   const hasSearchFilter =
@@ -469,6 +486,63 @@ export const FilesToolbar = ({
           >
             <RefreshCw className={cn("size-4", refreshing && "animate-spin")} />
           </Button>
+
+          {onAddHostPane && hostOptions.length > 0 ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant={extraPaneCount > 0 ? "secondary" : "ghost"}
+                    size="sm"
+                    className="h-7 gap-1 px-2 text-xs"
+                    aria-label="添加分屏主机"
+                    title="添加分屏窗格，可同时打开多个主机目录进行复制、移动与拖拽"
+                  />
+                }
+              >
+                <Columns2 className="size-3.5" />
+                <span className="hidden sm:inline">
+                  {extraPaneCount > 0 ? `分屏(${extraPaneCount + 1})` : "分屏"}
+                </span>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-56">
+                <DropdownMenuLabel>添加主机窗格</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {hostOptions.map((item) => (
+                  <DropdownMenuItem
+                    key={item.id}
+                    onClick={() => onAddHostPane(item.id)}
+                  >
+                    {item.isLocal ? (
+                      <Laptop className="size-3.5 text-muted-foreground" />
+                    ) : (
+                      <Server className="size-3.5 text-muted-foreground" />
+                    )}
+                    <span className="truncate">{item.name}</span>
+                  </DropdownMenuItem>
+                ))}
+                {extraPaneCount > 0 && onToggleSplitDirection ? (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={onToggleSplitDirection}>
+                      {splitDirection === "horizontal" ? (
+                        <>
+                          <Rows2 className="size-3.5 text-muted-foreground" />
+                          <span>切换为上下排列</span>
+                        </>
+                      ) : (
+                        <>
+                          <Columns2 className="size-3.5 text-muted-foreground" />
+                          <span>切换为左右排列</span>
+                        </>
+                      )}
+                    </DropdownMenuItem>
+                  </>
+                ) : null}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
         </div>
 
         {/* 右侧：本机索引搜索框 + 检验器按钮 */}

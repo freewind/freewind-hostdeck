@@ -1,7 +1,9 @@
 import type {
   ActionResponse,
+  CrossHostTransferBody,
   DirectoryResponse,
   FileBatchResult,
+  FileConflictPolicy,
   FileContentResponse,
   FileEntry,
   FileSearchQuery,
@@ -21,12 +23,15 @@ import { resolveTargetApiPath } from "./host-target"
 import { beginWrite } from "./write-activity"
 
 const filesApi = createDomainClient<"files">()
+const filesApiFor = (hostId?: string) =>
+  hostId ? createDomainClient<"files">(hostId) : filesApi
 
 export const fetchDirectory = async (
-  path: string
+  path: string,
+  hostId?: string
 ): Promise<DirectoryResponse> =>
   unwrapResponse<DirectoryResponse>(
-    await filesApi.api.files.directory.$get({ query: { path } })
+    await filesApiFor(hostId).api.files.directory.$get({ query: { path } })
   )
 
 /**
@@ -54,10 +59,11 @@ export const searchFiles = async (
 export const createDirectory = async (
   requestId: string,
   parentPath: string,
-  name: string
+  name: string,
+  hostId?: string
 ): Promise<Execution<ActionResponse>> =>
   runExecution<ActionResponse>(() =>
-    filesApi.api.files.directories.$post({
+    filesApiFor(hostId).api.files.directories.$post({
       json: { parentPath, name },
       header: taskRequestHeaders(requestId),
     })
@@ -66,10 +72,11 @@ export const createDirectory = async (
 export const createFile = async (
   requestId: string,
   parentPath: string,
-  name: string
+  name: string,
+  hostId?: string
 ): Promise<Execution<ActionResponse>> =>
   runExecution<ActionResponse>(() =>
-    filesApi.api.files.entries.$post({
+    filesApiFor(hostId).api.files.entries.$post({
       json: { parentPath, name },
       header: taskRequestHeaders(requestId),
     })
@@ -78,10 +85,11 @@ export const createFile = async (
 export const renameEntry = async (
   requestId: string,
   path: string,
-  name: string
+  name: string,
+  hostId?: string
 ): Promise<Execution<ActionResponse>> =>
   runExecution<ActionResponse>(() =>
-    filesApi.api.files.entries.name.$put({
+    filesApiFor(hostId).api.files.entries.name.$put({
       json: { path, name },
       header: taskRequestHeaders(requestId),
     })
@@ -94,10 +102,10 @@ export const renameEntry = async (
 export const deleteEntries = async (
   requestId: string,
   paths: string[],
-  options?: { permanent?: boolean }
+  options?: { permanent?: boolean; hostId?: string }
 ): Promise<Execution<FileBatchResult>> =>
   runExecution<FileBatchResult>(() =>
-    filesApi.api.files.entries.$delete({
+    filesApiFor(options?.hostId).api.files.entries.$delete({
       query: {
         paths,
         ...(options?.permanent ? { permanent: true } : {}),
@@ -109,11 +117,18 @@ export const deleteEntries = async (
 export const copyEntries = async (
   requestId: string,
   paths: string[],
-  destPath: string
+  destPath: string,
+  options?: { conflictPolicy?: FileConflictPolicy; hostId?: string }
 ): Promise<Execution<FileBatchResult>> =>
   runExecution<FileBatchResult>(() =>
-    filesApi.api.files.entries.copy.$post({
-      json: { paths, destPath },
+    filesApiFor(options?.hostId).api.files.entries.copy.$post({
+      json: {
+        paths,
+        destPath,
+        ...(options?.conflictPolicy
+          ? { conflictPolicy: options.conflictPolicy }
+          : {}),
+      },
       header: taskRequestHeaders(requestId),
     })
   )
@@ -121,44 +136,67 @@ export const copyEntries = async (
 export const moveEntries = async (
   requestId: string,
   paths: string[],
-  destPath: string
+  destPath: string,
+  options?: { conflictPolicy?: FileConflictPolicy; hostId?: string }
 ): Promise<Execution<FileBatchResult>> =>
   runExecution<FileBatchResult>(() =>
-    filesApi.api.files.entries.move.$post({
-      json: { paths, destPath },
+    filesApiFor(options?.hostId).api.files.entries.move.$post({
+      json: {
+        paths,
+        destPath,
+        ...(options?.conflictPolicy
+          ? { conflictPolicy: options.conflictPolicy }
+          : {}),
+      },
+      header: taskRequestHeaders(requestId),
+    })
+  )
+
+/** 跨主机流式文件复制/移动（固定由主控端编排后台任务，支持进度与手动停止）。 */
+export const crossHostTransferEntries = async (
+  requestId: string,
+  body: CrossHostTransferBody
+): Promise<Execution<FileBatchResult>> =>
+  runExecution<FileBatchResult>(() =>
+    filesApi.api.files["cross-host-transfer"].$post({
+      json: body,
       header: taskRequestHeaders(requestId),
     })
   )
 
 export const fetchFileContent = async (
-  path: string
+  path: string,
+  hostId?: string
 ): Promise<FileContentResponse> =>
   unwrapResponse<FileContentResponse>(
-    await filesApi.api.files.content.$get({ query: { path } })
+    await filesApiFor(hostId).api.files.content.$get({ query: { path } })
   )
 
 export const saveFileContent = async (
   requestId: string,
   path: string,
-  content: string
+  content: string,
+  hostId?: string
 ): Promise<Execution<ActionResponse>> =>
   runExecution<ActionResponse>(() =>
-    filesApi.api.files.content.$put({
+    filesApiFor(hostId).api.files.content.$put({
       json: { path, content },
       header: taskRequestHeaders(requestId),
     })
   )
 
 /** 下载走浏览器原生请求，由 <a download> 或 window.open 触发，不经过 Hono client。 */
-export const downloadFileUrl = (path: string): string =>
+export const downloadFileUrl = (path: string, hostId?: string): string =>
   resolveTargetApiPath(
-    `${ApiPath.filesDownload}?path=${encodeURIComponent(path)}`
+    `${ApiPath.filesDownload}?path=${encodeURIComponent(path)}`,
+    hostId
   )
 
 /** 内联预览流 URL（图片/视频/音频/PDF，支持 Range）。 */
-export const previewFileUrl = (path: string): string =>
+export const previewFileUrl = (path: string, hostId?: string): string =>
   resolveTargetApiPath(
-    `${ApiPath.filesPreview}?path=${encodeURIComponent(path)}`
+    `${ApiPath.filesPreview}?path=${encodeURIComponent(path)}`,
+    hostId
   )
 
 export type UploadProgress = {
@@ -209,6 +247,7 @@ export const uploadFile = (
     relativePath?: string
     signal?: AbortSignal
     onProgress?: (progress: UploadProgress) => void
+    hostId?: string
   }
 ): Promise<FileEntry> =>
   new Promise((resolve, reject) => {
@@ -236,7 +275,7 @@ export const uploadFile = (
     })
     const request = new XMLHttpRequest()
     const uploadPath = `${ApiPath.filesUploads}?${query}`
-    request.open("POST", resolveTargetApiPath(uploadPath))
+    request.open("POST", resolveTargetApiPath(uploadPath, options?.hostId))
     request.setRequestHeader("content-type", "application/octet-stream")
     request.timeout = 10 * 60 * 1000
     const abort = () => request.abort()

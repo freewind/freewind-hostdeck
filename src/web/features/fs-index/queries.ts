@@ -24,7 +24,7 @@ export const fsIndexKeys = {
 export const useFsIndexStatusQuery = () =>
   useQuery({
     queryKey: fsIndexKeys.status(),
-    queryFn: fetchFsIndexStatus,
+    queryFn: () => fetchFsIndexStatus(),
     staleTime: 5_000,
     refetchInterval: (query) => {
       const data = query.state.data

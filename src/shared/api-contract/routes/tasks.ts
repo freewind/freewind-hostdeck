@@ -1,5 +1,6 @@
 import { ApiPath, toOpenApiPath } from "@shared/api-path"
 import { createRoute, errorResponses, jsonContent } from "../openapi"
+import { ActionResponseSchema } from "../schemas/common"
 import {
   TaskIdPathParamsSchema,
   TaskListQuerySchema,
@@ -28,6 +29,16 @@ export const tasksRoutes = {
       200: jsonContent(TaskRecordSchema, "任务详情"),
       ...taskErrors,
       ...errorResponses(404),
+    },
+  }),
+  cancelTask: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.taskCancel),
+    request: { params: TaskIdPathParamsSchema },
+    responses: {
+      200: jsonContent(ActionResponseSchema, "已请求停止任务"),
+      ...taskErrors,
+      ...errorResponses(404, 409),
     },
   }),
 } as const

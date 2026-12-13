@@ -3,11 +3,13 @@ import { persist } from "zustand/middleware"
 import { isSameLocation, normalizePath } from "./domain"
 import type {
   FinderClipboard,
+  FinderExtraPane,
   FinderFavorite,
   FinderLocation,
   FinderSearchFilters,
   FinderSortBy,
   FinderSortOrder,
+  FinderSplitDirection,
   FinderTab,
   FinderViewMode,
   ResultTreeSortBy,
@@ -24,6 +26,8 @@ const DEFAULT_SEARCH_FILTERS: FinderSearchFilters = {
 
 let tabSeq = 1
 const nextTabId = (): string => `files-tab-${Date.now()}-${tabSeq++}`
+let paneSeq = 1
+const nextPaneId = (): string => `files-pane-${Date.now()}-${paneSeq++}`
 
 const createTab = (location: FinderLocation): FinderTab => ({
   id: nextTabId(),
@@ -58,6 +62,10 @@ export type FilesLocalState = {
   search: FinderSearchFilters
   /** 已初始化默认路径标记，首次拿到服务端默认 home 后自动定位。 */
   initializedRoot: boolean
+  /** 额外分屏主机窗格（支持打开一个或多个 Host 目录并排操作）。 */
+  extraPanes: FinderExtraPane[]
+  /** 多窗格排列方向：左右或上下。 */
+  splitDirection: FinderSplitDirection
 
   initHomePath: (homePath: string) => void
   navigate: (location: FinderLocation) => void
@@ -83,6 +91,14 @@ export type FilesLocalState = {
   setClipboard: (clipboard: FinderClipboard | null) => void
   updateSearch: (patch: Partial<FinderSearchFilters>) => void
   clearSearch: () => void
+  addExtraPane: (hostId: string, initialPath?: string) => string
+  removeExtraPane: (paneId: string) => void
+  updateExtraPaneHost: (paneId: string, hostId: string) => void
+  initExtraPaneHome: (paneId: string, homePath: string) => void
+  navigateExtraPane: (paneId: string, path: string) => void
+  goBackExtraPane: (paneId: string) => void
+  goForwardExtraPane: (paneId: string) => void
+  setSplitDirection: (dir: FinderSplitDirection) => void
 }
 
 const initialTab = createTab({ type: "directory", path: "/" })
@@ -109,6 +125,8 @@ export const useFilesLocalStore = create<FilesLocalState>()(
       clipboard: null,
       search: { ...DEFAULT_SEARCH_FILTERS },
       initializedRoot: false,
+      extraPanes: [],
+      splitDirection: "horizontal",
 
       initHomePath: (homePath) => {
         const state = get()
@@ -303,6 +321,102 @@ export const useFilesLocalStore = create<FilesLocalState>()(
       updateSearch: (patch) =>
         set((state) => ({ search: { ...state.search, ...patch } })),
       clearSearch: () => set({ search: { ...DEFAULT_SEARCH_FILTERS } }),
+      addExtraPane: (hostId, initialPath) => {
+        const id = nextPaneId()
+        const normalized = initialPath ? normalizePath(initialPath) : "/"
+        const pane: FinderExtraPane = {
+          id,
+          hostId,
+          path: normalized,
+          history: [normalized],
+          historyIndex: 0,
+          initialized: Boolean(initialPath),
+        }
+        set((state) => ({ extraPanes: [...state.extraPanes, pane] }))
+        return id
+      },
+      removeExtraPane: (paneId) =>
+        set((state) => ({
+          extraPanes: state.extraPanes.filter((p) => p.id !== paneId),
+        })),
+      updateExtraPaneHost: (paneId, hostId) =>
+        set((state) => ({
+          extraPanes: state.extraPanes.map((p) =>
+            p.id === paneId
+              ? {
+                  ...p,
+                  hostId,
+                  path: "/",
+                  history: ["/"],
+                  historyIndex: 0,
+                  initialized: false,
+                }
+              : p
+          ),
+        })),
+      initExtraPaneHome: (paneId, homePath) => {
+        const normalized = normalizePath(homePath)
+        set((state) => ({
+          extraPanes: state.extraPanes.map((p) =>
+            p.id === paneId && !p.initialized
+              ? {
+                  ...p,
+                  path: normalized,
+                  history: [normalized],
+                  historyIndex: 0,
+                  initialized: true,
+                }
+              : p
+          ),
+        }))
+      },
+      navigateExtraPane: (paneId, nextPath) => {
+        const normalized = normalizePath(nextPath)
+        set((state) => ({
+          extraPanes: state.extraPanes.map((p) => {
+            if (p.id !== paneId) return p
+            if (p.path === normalized) return { ...p, initialized: true }
+            const nextHistory = [
+              ...p.history.slice(0, p.historyIndex + 1),
+              normalized,
+            ].slice(-50)
+            return {
+              ...p,
+              path: normalized,
+              history: nextHistory,
+              historyIndex: nextHistory.length - 1,
+              initialized: true,
+            }
+          }),
+        }))
+      },
+      goBackExtraPane: (paneId) =>
+        set((state) => ({
+          extraPanes: state.extraPanes.map((p) => {
+            if (p.id !== paneId || p.historyIndex <= 0) return p
+            const nextIndex = p.historyIndex - 1
+            return {
+              ...p,
+              path: p.history[nextIndex] ?? p.path,
+              historyIndex: nextIndex,
+            }
+          }),
+        })),
+      goForwardExtraPane: (paneId) =>
+        set((state) => ({
+          extraPanes: state.extraPanes.map((p) => {
+            if (p.id !== paneId || p.historyIndex >= p.history.length - 1) {
+              return p
+            }
+            const nextIndex = p.historyIndex + 1
+            return {
+              ...p,
+              path: p.history[nextIndex] ?? p.path,
+              historyIndex: nextIndex,
+            }
+          }),
+        })),
+      setSplitDirection: (splitDirection) => set({ splitDirection }),
     }),
     {
       name: "hostdeck-files-v2",
@@ -341,6 +455,7 @@ export const useFilesLocalStore = create<FilesLocalState>()(
         showInspector: state.showInspector,
         showPathBar: state.showPathBar,
         favorites: state.favorites,
+        splitDirection: state.splitDirection,
       }),
     }
   )

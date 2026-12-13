@@ -163,7 +163,7 @@ export const createApp = (injected?: {
     createCertificatesApp(injected?.certificates),
     createMediaApp(mediaStore, injected?.fsIndex),
     createTrafficApp(taskRuntime),
-    createTasksApp(taskRuntime.store),
+    createTasksApp(taskRuntime),
     createDatabaseApp(injected?.database ?? createDatabaseService()),
     createCollaborationApp(injected?.collaboration ?? new CollaborationStore()),
   ]

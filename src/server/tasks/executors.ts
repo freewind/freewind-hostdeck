@@ -14,14 +14,17 @@ import {
   runColimaActionTask,
 } from "@server/docker/colima-task"
 import { DOCKER_ACTION_KIND, runDockerActionTask } from "@server/docker/task"
+import { runCrossHostTransferTask } from "@server/files/cross-host-transfer"
 import {
   FILE_COPY_KIND,
   FILE_CREATE_KIND,
+  FILE_CROSS_HOST_TRANSFER_KIND,
   FILE_DELETE_KIND,
   FILE_MOVE_KIND,
   FILE_RENAME_KIND,
   FILE_WRITE_KIND,
   CreatePayloadSchema as FileCreatePayloadSchema,
+  CrossHostTransferPayloadSchema as FileCrossHostTransferPayloadSchema,
   DeletePayloadSchema as FileDeletePayloadSchema,
   RenamePayloadSchema as FileRenamePayloadSchema,
   TransferPayloadSchema as FileTransferPayloadSchema,
@@ -332,6 +335,7 @@ export const taskExecutors: TaskExecutor[] = [
       const outcome = await runCopyTask({
         paths: parsed.data.paths,
         destPath: parsed.data.destPath,
+        conflictPolicy: parsed.data.conflictPolicy,
         report: (progress) => context.report(toTaskProgressOf(progress)),
       })
       return {
@@ -349,7 +353,24 @@ export const taskExecutors: TaskExecutor[] = [
       const outcome = await runMoveTask({
         paths: parsed.data.paths,
         destPath: parsed.data.destPath,
+        conflictPolicy: parsed.data.conflictPolicy,
         report: (progress) => context.report(toTaskProgressOf(progress)),
+      })
+      return {
+        result: outcome.result,
+        message: outcome.message,
+        status: outcome.partial ? "partial" : "done",
+      }
+    },
+  },
+  {
+    kind: FILE_CROSS_HOST_TRANSFER_KIND,
+    run: async (payload, context) => {
+      const parsed = FileCrossHostTransferPayloadSchema.safeParse(payload)
+      if (!parsed.success) throw new Error("跨主机文件传输载荷非法")
+      const outcome = await runCrossHostTransferTask({
+        payload: parsed.data,
+        report: context.report,
       })
       return {
         result: outcome.result,

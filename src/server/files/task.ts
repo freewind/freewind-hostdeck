@@ -1,5 +1,9 @@
 import { type FileBatchResult, TASK_KINDS } from "@shared/api-contract"
-import { FileBatchResultSchema } from "@shared/api-contract/schemas/files"
+import {
+  CrossHostTransferBodySchema,
+  FileBatchResultSchema,
+  FileConflictPolicySchema,
+} from "@shared/api-contract/schemas/files"
 import {
   fileDirectoryTarget,
   fileMutationLockTarget,
@@ -21,6 +25,7 @@ import {
 export const FILE_COPY_KIND = TASK_KINDS.fileCopy
 export const FILE_DELETE_KIND = TASK_KINDS.fileDelete
 export const FILE_MOVE_KIND = TASK_KINDS.fileMove
+export const FILE_CROSS_HOST_TRANSFER_KIND = TASK_KINDS.fileCrossHostTransfer
 export const FILE_CREATE_KIND = TASK_KINDS.fileCreate
 export const FILE_RENAME_KIND = TASK_KINDS.fileRename
 export const FILE_WRITE_KIND = TASK_KINDS.fileWriteContent
@@ -39,7 +44,9 @@ export const DeletePayloadSchema = z.object({
 export const TransferPayloadSchema = z.object({
   paths: z.array(z.string().min(1)).min(1).max(64),
   destPath: z.string().min(1),
+  conflictPolicy: FileConflictPolicySchema.default("fail"),
 })
+export const CrossHostTransferPayloadSchema = CrossHostTransferBodySchema
 
 const toResult = (outcome: FileBatchOutcome): FileBatchResult =>
   FileBatchResultSchema.parse(outcome)
@@ -172,16 +179,18 @@ export const runDeleteTask = async (options: {
 export const runCopyTask = async (options: {
   paths: string[]
   destPath: string
+  conflictPolicy?: z.infer<typeof FileConflictPolicySchema>
   report: (progress: FileOperationProgress) => void
 }): Promise<{ result: FileBatchResult; message: string; partial: boolean }> => {
   const outcome = await copyEntries(options.paths, options.destPath, {
+    conflictPolicy: options.conflictPolicy,
     report: toReport(options.report),
   })
   return {
     result: toResult(outcome),
     message:
       outcome.failed.length === 0 && (outcome.partial?.length ?? 0) === 0
-        ? `已复制 ${outcome.completed.length} 项`
+        ? `已复制 ${outcome.completed.length} 项${outcome.skipped.length > 0 ? `，跳过 ${outcome.skipped.length} 项` : ""}`
         : `已复制 ${outcome.completed.length} 项，${outcome.failed.length + (outcome.partial?.length ?? 0)} 项需要核实`,
     partial: outcome.failed.length > 0 || (outcome.partial?.length ?? 0) > 0,
   }
@@ -190,16 +199,18 @@ export const runCopyTask = async (options: {
 export const runMoveTask = async (options: {
   paths: string[]
   destPath: string
+  conflictPolicy?: z.infer<typeof FileConflictPolicySchema>
   report: (progress: FileOperationProgress) => void
 }): Promise<{ result: FileBatchResult; message: string; partial: boolean }> => {
   const outcome = await moveEntries(options.paths, options.destPath, {
+    conflictPolicy: options.conflictPolicy,
     report: toReport(options.report),
   })
   return {
     result: toResult(outcome),
     message:
       outcome.failed.length === 0 && (outcome.partial?.length ?? 0) === 0
-        ? `已移动 ${outcome.completed.length} 项`
+        ? `已移动 ${outcome.completed.length} 项${outcome.skipped.length > 0 ? `，跳过 ${outcome.skipped.length} 项` : ""}`
         : `已移动 ${outcome.completed.length} 项，${outcome.failed.length + (outcome.partial?.length ?? 0)} 项需要核实`,
     partial: outcome.failed.length > 0 || (outcome.partial?.length ?? 0) > 0,
   }

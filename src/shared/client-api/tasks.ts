@@ -1,4 +1,5 @@
 import type {
+  ActionResponse,
   TaskListQueryInput,
   TaskListResponse,
   TaskRecord,
@@ -6,16 +7,18 @@ import type {
 import { createDomainClient, unwrapResponse } from "./client"
 
 const tasksApi = createDomainClient<"tasks">()
+const tasksApiFor = (hostId?: string) =>
+  hostId ? createDomainClient<"tasks">(hostId) : tasksApi
 
 /**
  * 任务查询是只读的：AbortSignal 只取消这次读取，不影响服务端正在执行的任务。
  */
 export const fetchTasks = async (
   query: TaskListQueryInput,
-  options?: { signal?: AbortSignal }
+  options?: { signal?: AbortSignal; hostId?: string }
 ): Promise<TaskListResponse> =>
   unwrapResponse<TaskListResponse>(
-    await tasksApi.api.tasks.$get(
+    await tasksApiFor(options?.hostId).api.tasks.$get(
       { query },
       options?.signal ? { init: { signal: options.signal } } : undefined
     )
@@ -51,5 +54,17 @@ export const fetchTaskByRequestId = async (
 /** 只看仍在运行的任务，用于任务中心与冲突判断。 */
 export const fetchActiveTasks = async (options?: {
   signal?: AbortSignal
+  hostId?: string
 }): Promise<TaskListResponse> =>
   fetchTasks({ status: "active", pageSize: 50 }, options)
+
+/** 手动停止正在执行的后台任务。 */
+export const cancelTask = async (
+  id: string,
+  options?: { hostId?: string }
+): Promise<ActionResponse> =>
+  unwrapResponse<ActionResponse>(
+    await tasksApiFor(options?.hostId).api.tasks[":id"].cancel.$post({
+      param: { id },
+    })
+  )

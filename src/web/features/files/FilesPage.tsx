@@ -1,9 +1,12 @@
-import { TASK_KINDS } from "@shared/api-contract"
+import { type FileConflictPolicy, TASK_KINDS } from "@shared/api-contract"
 import {
   copyEntries,
   createDirectory,
   createFile,
+  crossHostTransferEntries,
   deleteEntries,
+  fetchDirectory,
+  getActiveHostId,
   moveEntries,
   renameEntry,
   saveFileContent,
@@ -11,6 +14,7 @@ import {
   uploadFile,
 } from "@shared/client-api"
 import { describeError, formatBytes } from "@shared/format"
+import { LOCAL_HOST_ID } from "@shared/hosts"
 import { useQueryClient } from "@tanstack/react-query"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import {
@@ -31,6 +35,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@web/components/ui/sheet"
+import { useHostsQuery } from "@web/features/hosts/queries"
 import { registerTaskCompletion } from "@web/features/tasks/completion"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
@@ -64,6 +69,12 @@ import {
   summarizeFinderItems,
 } from "./domain"
 import {
+  FINDER_DRAG_MIME,
+  FileHostPane,
+  type HostOptionItem,
+  parseFinderDragPayload,
+} from "./FileHostPane"
+import {
   type DeleteDialogState,
   FilesDeleteDialog,
   FilesGoToFolderDialog,
@@ -78,6 +89,13 @@ import {
   type FinderItemActions,
   FinderListView,
 } from "./FilesViews"
+import {
+  DropActionMenu,
+  FileConflictDialog,
+  FileTransferTasksBar,
+  type PendingConflictState,
+  type PendingDropRequest,
+} from "./FileTransferOverlays"
 import { QuickLookDialog } from "./QuickLookDialog"
 import {
   filesKeys,
@@ -92,7 +110,12 @@ import {
 import { ResultTreeView } from "./ResultTreeView"
 import { buildResultTree, collectAllFilesInTreeOrder } from "./resultTree"
 import { useFilesLocalStore } from "./store"
-import type { FinderItem, FinderLocation, FinderTagColor } from "./types"
+import type {
+  FinderDragPayload,
+  FinderItem,
+  FinderLocation,
+  FinderTagColor,
+} from "./types"
 
 const isInputFocused = (target: EventTarget | null): boolean => {
   if (!(target instanceof HTMLElement)) return false
@@ -156,6 +179,8 @@ export const FilesPage = () => {
     favorites,
     clipboard,
     search,
+    extraPanes,
+    splitDirection,
     initHomePath,
     navigate,
     goBack,
@@ -179,7 +204,55 @@ export const FilesPage = () => {
     setClipboard,
     updateSearch,
     clearSearch,
+    addExtraPane,
+    removeExtraPane,
+    updateExtraPaneHost,
+    initExtraPaneHome,
+    navigateExtraPane,
+    goBackExtraPane,
+    goForwardExtraPane,
+    setSplitDirection,
   } = useFilesLocalStore()
+
+  const hostsQuery = useHostsQuery()
+  const primaryHostId = getActiveHostId()
+  const hostOptions = useMemo<HostOptionItem[]>(() => {
+    const overview = hostsQuery.data
+    const localLabel = overview?.local.displayName || "本机"
+    const localSubtitle = overview?.local.primaryIp
+      ? `${overview.local.primaryIp}:${overview.local.port}`
+      : "本机"
+    const enabledRemotes = (overview?.hosts ?? []).filter((h) => h.enabled)
+    return [
+      {
+        id: LOCAL_HOST_ID,
+        name: localLabel,
+        subtitle: localSubtitle,
+        isLocal: true,
+      },
+      ...enabledRemotes.map((remote) => ({
+        id: remote.id,
+        name: remote.name,
+        subtitle: `${remote.host}:${remote.port}`,
+        isLocal: false,
+      })),
+    ]
+  }, [hostsQuery.data])
+
+  const getHostName = useCallback(
+    (hostId: string) =>
+      hostOptions.find((item) => item.id === hostId)?.name ??
+      (hostId === LOCAL_HOST_ID ? "本机" : hostId),
+    [hostOptions]
+  )
+  const primaryHostName = getHostName(primaryHostId)
+
+  const [pendingDrop, setPendingDrop] = useState<PendingDropRequest | null>(
+    null
+  )
+  const [pendingConflict, setPendingConflict] =
+    useState<PendingConflictState | null>(null)
+  const [mainDropActive, setMainDropActive] = useState(false)
 
   const homeQuery = useFinderHomeQuery()
   const homePath = homeQuery.data ?? "/"
@@ -517,6 +590,7 @@ export const FilesPage = () => {
       registerTaskCompletion(TASK_KINDS.fileWriteContent, refresh),
       registerTaskCompletion(TASK_KINDS.fileCopy, refresh),
       registerTaskCompletion(TASK_KINDS.fileMove, refresh),
+      registerTaskCompletion(TASK_KINDS.fileCrossHostTransfer, refresh),
       registerTaskCompletion(TASK_KINDS.fileDelete, refresh),
       registerTaskCompletion(TASK_KINDS.fsIndexRebuild, refresh),
     ]
@@ -595,10 +669,23 @@ export const FilesPage = () => {
   const copyAction = useTaskAction({
     kind: "files:copy",
     target: (p: { destPath: string }) => p.destPath,
-    run: (reqId, p: { paths: string[]; destPath: string }) =>
-      copyEntries(reqId, p.paths, p.destPath),
+    run: (
+      reqId,
+      p: {
+        paths: string[]
+        destPath: string
+        conflictPolicy?: FileConflictPolicy
+        hostId?: string
+      }
+    ) =>
+      copyEntries(reqId, p.paths, p.destPath, {
+        conflictPolicy: p.conflictPolicy,
+        hostId: p.hostId,
+      }),
     onCompleted: async (res) => {
-      toast.success(`已复制 ${res.completed.length} 项`)
+      toast.success(
+        `已复制 ${res.completed.length} 项${res.skipped.length > 0 ? `，跳过 ${res.skipped.length} 项` : ""}`
+      )
       await invalidateFiles()
     },
   })
@@ -606,14 +693,159 @@ export const FilesPage = () => {
   const moveAction = useTaskAction({
     kind: "files:move",
     target: (p: { destPath: string }) => p.destPath,
-    run: (reqId, p: { paths: string[]; destPath: string }) =>
-      moveEntries(reqId, p.paths, p.destPath),
+    run: (
+      reqId,
+      p: {
+        paths: string[]
+        destPath: string
+        conflictPolicy?: FileConflictPolicy
+        hostId?: string
+      }
+    ) =>
+      moveEntries(reqId, p.paths, p.destPath, {
+        conflictPolicy: p.conflictPolicy,
+        hostId: p.hostId,
+      }),
     onCompleted: async (res) => {
-      toast.success(`已移动 ${res.completed.length} 项`)
+      toast.success(
+        `已移动 ${res.completed.length} 项${res.skipped.length > 0 ? `，跳过 ${res.skipped.length} 项` : ""}`
+      )
       setSelectedPaths(new Set())
       await invalidateFiles()
     },
   })
+
+  const crossHostTransferAction = useTaskAction({
+    kind: "files:cross-host-transfer",
+    target: (p: { destHostName: string; destPath: string }) =>
+      `${p.destHostName}:${p.destPath}`,
+    run: (
+      reqId,
+      p: {
+        mode: "copy" | "move"
+        sourceHostId: string
+        destHostId: string
+        destHostName: string
+        paths: string[]
+        destPath: string
+        conflictPolicy: FileConflictPolicy
+      }
+    ) =>
+      crossHostTransferEntries(reqId, {
+        mode: p.mode,
+        sourceHostId: p.sourceHostId,
+        destHostId: p.destHostId,
+        paths: p.paths,
+        destPath: p.destPath,
+        conflictPolicy: p.conflictPolicy,
+      }),
+    onCompleted: async (res) => {
+      toast.success(
+        `跨主机传输完成：${res.completed.length} 项${res.skipped.length > 0 ? `，跳过 ${res.skipped.length} 项` : ""}`
+      )
+      await invalidateFiles()
+    },
+  })
+
+  const executeTransfer = useCallback(
+    async (params: {
+      mode: "copy" | "move"
+      sourceHostId: string
+      destHostId: string
+      destHostName: string
+      paths: string[]
+      destPath: string
+      conflictPolicy: FileConflictPolicy
+    }): Promise<boolean> => {
+      if (params.sourceHostId === params.destHostId) {
+        if (params.mode === "copy") {
+          return copyAction.run({
+            paths: params.paths,
+            destPath: params.destPath,
+            conflictPolicy: params.conflictPolicy,
+            hostId: params.destHostId,
+          })
+        }
+        return moveAction.run({
+          paths: params.paths,
+          destPath: params.destPath,
+          conflictPolicy: params.conflictPolicy,
+          hostId: params.destHostId,
+        })
+      }
+      return crossHostTransferAction.run({
+        mode: params.mode,
+        sourceHostId: params.sourceHostId,
+        destHostId: params.destHostId,
+        destHostName: params.destHostName,
+        paths: params.paths,
+        destPath: params.destPath,
+        conflictPolicy: params.conflictPolicy,
+      })
+    },
+    [copyAction, moveAction, crossHostTransferAction]
+  )
+
+  /** 统一传输入口：先检测目标目录同名冲突，有冲突则弹窗询问策略后再执行。 */
+  const requestTransfer = useCallback(
+    async (params: {
+      mode: "copy" | "move"
+      sourceHostId: string
+      sourceHostName: string
+      destHostId: string
+      destHostName: string
+      paths: string[]
+      destPath: string
+      clearClipboardOnSuccess?: boolean
+    }) => {
+      const validPaths =
+        params.sourceHostId === params.destHostId
+          ? params.paths.filter(
+              (p) => normalizePath(p) !== normalizePath(params.destPath)
+            )
+          : params.paths
+      if (validPaths.length === 0) return
+
+      let conflictNames: string[] = []
+      try {
+        const listing = await fetchDirectory(params.destPath, params.destHostId)
+        const existing = new Set(listing.entries.map((entry) => entry.name))
+        conflictNames = validPaths
+          .map((p) => normalizePath(p).split("/").filter(Boolean).pop() ?? "")
+          .filter((name) => name.length > 0 && existing.has(name))
+      } catch {
+        // 读取目标列表失败时不阻断，交由后端任务校验并给出明确错误
+      }
+
+      if (conflictNames.length > 0) {
+        setPendingConflict({
+          mode: params.mode,
+          sourceHostId: params.sourceHostId,
+          sourceHostName: params.sourceHostName,
+          destHostId: params.destHostId,
+          destHostName: params.destHostName,
+          paths: validPaths,
+          destPath: params.destPath,
+          conflictNames,
+        })
+        return
+      }
+
+      const ok = await executeTransfer({
+        mode: params.mode,
+        sourceHostId: params.sourceHostId,
+        destHostId: params.destHostId,
+        destHostName: params.destHostName,
+        paths: validPaths,
+        destPath: params.destPath,
+        conflictPolicy: "fail",
+      })
+      if (ok && params.clearClipboardOnSuccess) {
+        setClipboard(null)
+      }
+    },
+    [executeTransfer, setClipboard]
+  )
 
   const saveTextAction = useTaskAction({
     kind: "files:write",
@@ -679,39 +911,62 @@ export const FilesPage = () => {
     [navigate]
   )
 
+  const handlePasteInto = useCallback(
+    async (destHostId: string, destPath: string) => {
+      if (!clipboard || clipboard.paths.length === 0) return
+      const sourceHostId = clipboard.hostId ?? primaryHostId
+      const sourceHostName = clipboard.hostName ?? getHostName(sourceHostId)
+      const destHostName = getHostName(destHostId)
+      await requestTransfer({
+        mode: clipboard.mode === "cut" ? "move" : "copy",
+        sourceHostId,
+        sourceHostName,
+        destHostId,
+        destHostName,
+        paths: clipboard.paths,
+        destPath,
+        clearClipboardOnSuccess: clipboard.mode === "cut",
+      })
+    },
+    [clipboard, primaryHostId, getHostName, requestTransfer]
+  )
+
   const handlePaste = useCallback(async () => {
     if (!clipboard || clipboard.paths.length === 0) return
     if (location.type !== "directory") {
       toast.error("只能在真实文件夹内粘贴")
       return
     }
-    if (clipboard.mode === "copy") {
-      await copyAction.run({
-        paths: clipboard.paths,
-        destPath: location.path,
-      })
-    } else {
-      const ok = await moveAction.run({
-        paths: clipboard.paths,
-        destPath: location.path,
-      })
-      if (ok) setClipboard(null)
-    }
-  }, [clipboard, location, copyAction, moveAction, setClipboard])
+    await handlePasteInto(primaryHostId, location.path)
+  }, [clipboard, location, primaryHostId, handlePasteInto])
 
-  const handleDropToDir = useCallback(
-    async (destDir: string, paths: string[], copy: boolean) => {
-      const valid = paths.filter(
-        (p) => normalizePath(p) !== normalizePath(destDir)
-      )
-      if (valid.length === 0) return
-      if (copy) {
-        await copyAction.run({ paths: valid, destPath: destDir })
-      } else {
-        await moveAction.run({ paths: valid, destPath: destDir })
-      }
+  const handleOpenDropMenu = useCallback(
+    (
+      payload: FinderDragPayload,
+      destHostId: string,
+      destHostName: string,
+      destPath: string,
+      pos: { x: number; y: number }
+    ) => {
+      const validPaths =
+        payload.sourceHostId === destHostId
+          ? payload.paths.filter(
+              (p) => normalizePath(p) !== normalizePath(destPath)
+            )
+          : payload.paths
+      if (validPaths.length === 0) return
+      setPendingDrop({
+        sourceHostId: payload.sourceHostId,
+        sourceHostName: payload.sourceHostName,
+        destHostId,
+        destHostName,
+        paths: validPaths,
+        destPath,
+        x: pos.x,
+        y: pos.y,
+      })
     },
-    [copyAction, moveAction]
+    []
   )
 
   const handleUploadFiles = async (files: FileList | null) => {
@@ -855,11 +1110,21 @@ export const FilesPage = () => {
     onDelete: (items, permanent = false) =>
       setDeleteDialog(buildDeleteStateForItems(items, permanent)),
     onCopyClipboard: (items) => {
-      setClipboard({ mode: "copy", paths: items.map((i) => i.path) })
+      setClipboard({
+        mode: "copy",
+        hostId: primaryHostId,
+        hostName: primaryHostName,
+        paths: items.map((i) => i.path),
+      })
       toast.success(`已拷贝 ${items.length} 项`)
     },
     onCutClipboard: (items) => {
-      setClipboard({ mode: "cut", paths: items.map((i) => i.path) })
+      setClipboard({
+        mode: "cut",
+        hostId: primaryHostId,
+        hostName: primaryHostName,
+        paths: items.map((i) => i.path),
+      })
       toast.success(`已剪切 ${items.length} 项`)
     },
     onPasteHere: () => void handlePaste(),
@@ -876,7 +1141,8 @@ export const FilesPage = () => {
         .catch(() => toast.error("复制路径失败"))
     },
     onToggleTag: toggleTag,
-    onDropToDir: (dest, paths, copy) => void handleDropToDir(dest, paths, copy),
+    onDropToDir: (dest, payload, pos) =>
+      handleOpenDropMenu(payload, primaryHostId, primaryHostName, dest, pos),
   }
 
   const activeQuery = hasActiveSearch
@@ -937,7 +1203,15 @@ export const FilesPage = () => {
       onOpenInNewTab={(loc: FinderLocation) => openNewTab(loc)}
       onRemoveFavorite={removeFavorite}
       onDropToPath={(dest, paths, copy) =>
-        void handleDropToDir(dest, paths, copy)
+        void requestTransfer({
+          mode: copy ? "copy" : "move",
+          sourceHostId: primaryHostId,
+          sourceHostName: primaryHostName,
+          destHostId: primaryHostId,
+          destHostName: primaryHostName,
+          paths,
+          destPath: dest,
+        })
       }
     />
   )
@@ -1036,7 +1310,21 @@ export const FilesPage = () => {
         onSearchChange={updateSearch}
         onClearSearch={clearSearch}
         onToggleSearchExpanded={() => setSearchExpanded((v) => !v)}
+        hostOptions={hostOptions}
+        extraPaneCount={extraPanes.length}
+        splitDirection={splitDirection}
+        onAddHostPane={(hostId) => {
+          addExtraPane(hostId)
+        }}
+        onToggleSplitDirection={() =>
+          setSplitDirection(
+            splitDirection === "horizontal" ? "vertical" : "horizontal"
+          )
+        }
       />
+
+      {/* 后台文件传输进度条（支持实时进度与一键停止） */}
+      <FileTransferTasksBar onTaskSettled={() => void invalidateFiles()} />
 
       {/* 智能分类 / 索引检索 / 含子目录 状态横幅 */}
       {hasActiveSearch ? (
@@ -1125,114 +1413,191 @@ export const FilesPage = () => {
         </div>
       ) : null}
 
-      {/* 主体三栏：左侧栏 + 内容视图 + 右侧检验器 */}
-      <div className="flex min-h-0 flex-1 overflow-hidden">
-        {isDesktop && sidebarOpen ? (
-          <aside className="min-h-0 w-52 shrink-0 overflow-hidden border-r bg-muted/15">
-            {sidebarNode}
-          </aside>
-        ) : null}
+      {/* 主体：支持单窗格或多主机分屏 */}
+      <div
+        className={cn(
+          "flex min-h-0 flex-1 overflow-hidden",
+          extraPanes.length > 0 &&
+            (isDesktop && splitDirection === "horizontal"
+              ? "flex-row divide-x"
+              : "flex-col divide-y")
+        )}
+      >
+        <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+          {isDesktop && sidebarOpen ? (
+            <aside className="min-h-0 w-52 shrink-0 overflow-hidden border-r bg-muted/15">
+              {sidebarNode}
+            </aside>
+          ) : null}
 
-        <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
-          {activeQuery?.isError ? (
-            <div className="p-4">
-              <Alert variant="destructive">
-                <AlertTriangle className="size-4" />
-                <AlertTitle>无法加载内容</AlertTitle>
-                <AlertDescription>
-                  {describeError(activeQuery.error)}
-                </AlertDescription>
-              </Alert>
-            </div>
-          ) : activeQuery?.isLoading && visibleItems.length === 0 ? (
-            <div className="flex flex-1 items-center justify-center text-xs text-muted-foreground">
-              正在从本机索引加载…
-            </div>
-          ) : visibleItems.length === 0 ? (
-            <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center text-xs text-muted-foreground">
-              <Folder className="size-10 opacity-30" />
-              <div>
-                {hasActiveSearch
-                  ? "没有匹配的索引结果"
-                  : location.type === "tag"
-                    ? "该标签下还没有文件，可在任意文件右键菜单中添加标签"
-                    : location.type === "smart"
-                      ? "本机索引中暂无该分类的文件"
-                      : "此文件夹为空"}
+          <main
+            className={cn(
+              "relative flex min-w-0 flex-1 flex-col overflow-hidden transition-colors",
+              mainDropActive && "bg-primary/5 ring-1 ring-primary/40 ring-inset"
+            )}
+            onDragOver={(e) => {
+              if (
+                location.type === "directory" &&
+                e.dataTransfer.types.includes(FINDER_DRAG_MIME)
+              ) {
+                e.preventDefault()
+                setMainDropActive(true)
+              }
+            }}
+            onDragLeave={(e) => {
+              if (e.currentTarget === e.target) {
+                setMainDropActive(false)
+              }
+            }}
+            onDrop={(e) => {
+              if (location.type !== "directory") return
+              e.preventDefault()
+              setMainDropActive(false)
+              const payload = parseFinderDragPayload(
+                e.dataTransfer,
+                primaryHostId,
+                primaryHostName
+              )
+              if (payload) {
+                handleOpenDropMenu(
+                  payload,
+                  primaryHostId,
+                  primaryHostName,
+                  location.path,
+                  { x: e.clientX, y: e.clientY }
+                )
+              }
+            }}
+          >
+            {activeQuery?.isError ? (
+              <div className="p-4">
+                <Alert variant="destructive">
+                  <AlertTriangle className="size-4" />
+                  <AlertTitle>无法加载内容</AlertTitle>
+                  <AlertDescription>
+                    {describeError(activeQuery.error)}
+                  </AlertDescription>
+                </Alert>
               </div>
-            </div>
-          ) : viewMode === "tree" ? (
-            <ResultTreeView
-              items={visibleItems}
-              selectedItem={primaryItem}
-              sortBy={treeSortBy}
-              compact={treeCompact}
-              itemActions={itemActions}
-              onSortByChange={setTreeSortBy}
-              onToggleCompact={toggleTreeCompact}
-              onSelectItem={handleSelectTreeItem}
-              onQuickLook={(item) => setQuickLookPath(item.path)}
-              onOpenDirectory={(dirPath) =>
-                navigate({ type: "directory", path: dirPath })
-              }
-              onRequestDelete={(request) => setDeleteDialog(request)}
-            />
-          ) : viewMode === "list" ? (
-            <FinderListView
-              items={visibleItems}
-              selectedPaths={selectedPaths}
-              selectedItems={selectedItems}
-              tagsByPath={tagsByPath}
-              sortBy={sortBy}
-              sortOrder={sortOrder}
-              showParentPath={
-                hasActiveSearch ||
-                isRecursiveDir ||
-                location.type !== "directory"
-              }
-              groupByDirectory={groupByDirectory}
-              basePath={
-                location.type === "directory" ? location.path : undefined
-              }
-              canPaste={Boolean(clipboard && location.type === "directory")}
-              onGoParent={
-                !hasActiveSearch && canGoParent ? handleGoParent : undefined
-              }
-              onOpenDirectory={(dirPath) =>
-                navigate({ type: "directory", path: dirPath })
-              }
-              onSortChange={setSort}
-              actions={itemActions}
-            />
-          ) : (
-            <FinderIconsView
-              items={visibleItems}
-              selectedPaths={selectedPaths}
-              selectedItems={selectedItems}
-              tagsByPath={tagsByPath}
-              iconScale={iconScale}
-              groupByDirectory={groupByDirectory}
-              basePath={
-                location.type === "directory" ? location.path : undefined
-              }
-              canPaste={Boolean(clipboard && location.type === "directory")}
-              onGoParent={
-                !hasActiveSearch && canGoParent ? handleGoParent : undefined
-              }
-              onOpenDirectory={(dirPath) =>
-                navigate({ type: "directory", path: dirPath })
-              }
-              onIconScaleChange={setIconScale}
-              actions={itemActions}
-            />
-          )}
-        </main>
+            ) : activeQuery?.isLoading && visibleItems.length === 0 ? (
+              <div className="flex flex-1 items-center justify-center text-xs text-muted-foreground">
+                正在从本机索引加载…
+              </div>
+            ) : visibleItems.length === 0 ? (
+              <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center text-xs text-muted-foreground">
+                <Folder className="size-10 opacity-30" />
+                <div>
+                  {hasActiveSearch
+                    ? "没有匹配的索引结果"
+                    : location.type === "tag"
+                      ? "该标签下还没有文件，可在任意文件右键菜单中添加标签"
+                      : location.type === "smart"
+                        ? "本机索引中暂无该分类的文件"
+                        : "此文件夹为空"}
+                </div>
+              </div>
+            ) : viewMode === "tree" ? (
+              <ResultTreeView
+                items={visibleItems}
+                selectedItem={primaryItem}
+                sortBy={treeSortBy}
+                compact={treeCompact}
+                itemActions={itemActions}
+                onSortByChange={setTreeSortBy}
+                onToggleCompact={toggleTreeCompact}
+                onSelectItem={handleSelectTreeItem}
+                onQuickLook={(item) => setQuickLookPath(item.path)}
+                onOpenDirectory={(dirPath) =>
+                  navigate({ type: "directory", path: dirPath })
+                }
+                onRequestDelete={(request) => setDeleteDialog(request)}
+              />
+            ) : viewMode === "list" ? (
+              <FinderListView
+                items={visibleItems}
+                selectedPaths={selectedPaths}
+                selectedItems={selectedItems}
+                tagsByPath={tagsByPath}
+                sortBy={sortBy}
+                sortOrder={sortOrder}
+                showParentPath={
+                  hasActiveSearch ||
+                  isRecursiveDir ||
+                  location.type !== "directory"
+                }
+                groupByDirectory={groupByDirectory}
+                basePath={
+                  location.type === "directory" ? location.path : undefined
+                }
+                canPaste={Boolean(clipboard && location.type === "directory")}
+                onGoParent={
+                  !hasActiveSearch && canGoParent ? handleGoParent : undefined
+                }
+                onOpenDirectory={(dirPath) =>
+                  navigate({ type: "directory", path: dirPath })
+                }
+                onSortChange={setSort}
+                hostId={primaryHostId}
+                hostName={primaryHostName}
+                actions={itemActions}
+              />
+            ) : (
+              <FinderIconsView
+                items={visibleItems}
+                selectedPaths={selectedPaths}
+                selectedItems={selectedItems}
+                tagsByPath={tagsByPath}
+                iconScale={iconScale}
+                groupByDirectory={groupByDirectory}
+                basePath={
+                  location.type === "directory" ? location.path : undefined
+                }
+                canPaste={Boolean(clipboard && location.type === "directory")}
+                onGoParent={
+                  !hasActiveSearch && canGoParent ? handleGoParent : undefined
+                }
+                onOpenDirectory={(dirPath) =>
+                  navigate({ type: "directory", path: dirPath })
+                }
+                onIconScaleChange={setIconScale}
+                hostId={primaryHostId}
+                hostName={primaryHostName}
+                actions={itemActions}
+              />
+            )}
+          </main>
 
-        {isDesktop && showInspector ? (
-          <aside className="min-h-0 w-72 shrink-0 overflow-hidden border-l bg-muted/10">
-            {inspectorNode}
-          </aside>
-        ) : null}
+          {isDesktop && showInspector && extraPanes.length === 0 ? (
+            <aside className="min-h-0 w-72 shrink-0 overflow-hidden border-l bg-muted/10">
+              {inspectorNode}
+            </aside>
+          ) : null}
+        </div>
+
+        {extraPanes.map((pane) => (
+          <div
+            key={pane.id}
+            className="flex min-h-0 min-w-0 flex-1 overflow-hidden"
+          >
+            <FileHostPane
+              pane={pane}
+              hostOptions={hostOptions}
+              showHidden={showHidden}
+              clipboard={clipboard}
+              onChangeHost={updateExtraPaneHost}
+              onInitHome={initExtraPaneHome}
+              onNavigate={navigateExtraPane}
+              onGoBack={goBackExtraPane}
+              onGoForward={goForwardExtraPane}
+              onClose={removeExtraPane}
+              onCopyToClipboard={setClipboard}
+              onPasteIntoPane={(destHostId, destPath) =>
+                void handlePasteInto(destHostId, destPath)
+              }
+              onDropRequest={handleOpenDropMenu}
+            />
+          </div>
+        ))}
       </div>
 
       {/* 底部路径栏 */}
@@ -1288,6 +1653,7 @@ export const FilesPage = () => {
             <Badge variant="outline" className="h-4 px-1.5 text-[10px]">
               剪贴板：{clipboard.mode === "copy" ? "拷贝" : "剪切"}{" "}
               {clipboard.paths.length} 项
+              {clipboard.hostName ? `（${clipboard.hostName}）` : ""}
             </Badge>
           ) : null}
         </div>
@@ -1397,12 +1763,17 @@ export const FilesPage = () => {
         onClose={() => setTransferState(null)}
         onConfirm={async (destPath) => {
           if (!transferState) return
-          const paths = transferState.items.map((i) => i.path)
-          const ok =
-            transferState.mode === "copy"
-              ? await copyAction.run({ paths, destPath })
-              : await moveAction.run({ paths, destPath })
-          if (ok) setTransferState(null)
+          const req = transferState
+          setTransferState(null)
+          await requestTransfer({
+            mode: req.mode,
+            sourceHostId: primaryHostId,
+            sourceHostName: primaryHostName,
+            destHostId: primaryHostId,
+            destHostName: primaryHostName,
+            paths: req.items.map((i) => i.path),
+            destPath,
+          })
         }}
       />
 
@@ -1466,6 +1837,50 @@ export const FilesPage = () => {
         onNavigate={(targetPath) =>
           navigate({ type: "directory", path: targetPath })
         }
+      />
+
+      {/* 拖拽放下后的操作菜单：复制到这里 / 移动到这里 */}
+      <DropActionMenu
+        request={pendingDrop}
+        onClose={() => setPendingDrop(null)}
+        onSelect={(mode) => {
+          const req = pendingDrop
+          setPendingDrop(null)
+          if (!req) return
+          void requestTransfer({
+            mode,
+            sourceHostId: req.sourceHostId,
+            sourceHostName: req.sourceHostName,
+            destHostId: req.destHostId,
+            destHostName: req.destHostName,
+            paths: req.paths,
+            destPath: req.destPath,
+          })
+        }}
+      />
+
+      {/* 同名冲突询问弹窗：覆盖 / 跳过 / 保留两份 */}
+      <FileConflictDialog
+        state={pendingConflict}
+        onCancel={() => setPendingConflict(null)}
+        onChoose={(policy) => {
+          const req = pendingConflict
+          setPendingConflict(null)
+          if (!req) return
+          void executeTransfer({
+            mode: req.mode,
+            sourceHostId: req.sourceHostId,
+            destHostId: req.destHostId,
+            destHostName: req.destHostName,
+            paths: req.paths,
+            destPath: req.destPath,
+            conflictPolicy: policy,
+          }).then((ok) => {
+            if (ok && req.mode === "move" && clipboard?.mode === "cut") {
+              setClipboard(null)
+            }
+          })
+        }}
       />
     </div>
   )

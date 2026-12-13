@@ -1,7 +1,12 @@
 import { TASK_KINDS, type TaskRecord } from "@shared/api-contract"
-import { formatBytes, formatTimestamp } from "@shared/format"
+import { cancelTask } from "@shared/client-api"
+import { describeError, formatBytes, formatTimestamp } from "@shared/format"
 import { TASK_ELAPSED_PREFIX } from "@shared/task-policy"
+import { Button } from "@web/components/ui/button"
 import { Progress } from "@web/components/ui/progress"
+import { Square } from "lucide-react"
+import { useState } from "react"
+import { toast } from "sonner"
 import { useClockSeconds } from "./clock"
 import { taskKindLabel, taskStatusLabel } from "./labels"
 import { TaskResult } from "./TaskResult"
@@ -27,7 +32,9 @@ const progressText = (task: TaskRecord): string | null => {
         ? "已删除"
         : task.kind === TASK_KINDS.fileCopy || task.kind === TASK_KINDS.fileMove
           ? "已复制到临时副本"
-          : "已写入"
+          : task.kind === TASK_KINDS.fileCrossHostTransfer
+            ? "已传输"
+            : "已写入"
     parts.push(
       progress.bytesTotal === null
         ? `${verb} ${formatBytes(progress.bytesDone)}`
@@ -67,6 +74,7 @@ export const TaskCard = ({
   task: TaskRecord
   onVerify?: (task: TaskRecord) => void
 }) => {
+  const [stopping, setStopping] = useState(false)
   const running = task.status === "running"
   const now = useClockSeconds(running)
   const finishedAt = task.finishedAt ?? now
@@ -75,16 +83,43 @@ export const TaskCard = ({
   const detail = progressText(task)
   const updatedAt = task.updatedAt
 
+  const handleStop = async () => {
+    if (stopping) return
+    setStopping(true)
+    try {
+      const res = await cancelTask(task.id)
+      toast.info(res.message)
+    } catch (error) {
+      toast.error(describeError(error))
+    } finally {
+      setStopping(false)
+    }
+  }
+
   return (
     <div
       data-slot="task-card"
       className="flex flex-col gap-1.5 rounded-md border p-3"
     >
-      <div className="flex items-center gap-2">
-        <span className="font-medium">{taskKindLabel(task.kind)}</span>
-        <span className="text-muted-foreground">
-          {taskStatusLabel(task.status)}
-        </span>
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="font-medium">{taskKindLabel(task.kind)}</span>
+          <span className="text-muted-foreground">
+            {taskStatusLabel(task.status)}
+          </span>
+        </div>
+        {running ? (
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            disabled={stopping}
+            onClick={() => void handleStop()}
+          >
+            <Square className="size-3" />
+            {stopping ? "停止中…" : "停止"}
+          </Button>
+        ) : null}
       </div>
       <div className="truncate text-muted-foreground" title={task.target}>
         {task.target}

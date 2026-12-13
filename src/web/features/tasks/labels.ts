@@ -10,6 +10,7 @@ const KIND_LABELS = {
   [TASK_KINDS.fileCopy]: "复制文件",
   [TASK_KINDS.fileDelete]: "删除文件",
   [TASK_KINDS.fileMove]: "移动文件",
+  [TASK_KINDS.fileCrossHostTransfer]: "跨主机传输文件",
   [TASK_KINDS.fileCreate]: "创建文件或目录",
   [TASK_KINDS.fileRename]: "重命名文件",
   [TASK_KINDS.fileWriteContent]: "保存文件内容",
@@ -33,6 +34,7 @@ const STATUS_LABELS: Record<TaskRecord["status"], string> = {
   done: "已完成",
   partial: "部分完成",
   failed: "失败",
+  cancelled: "已停止",
   unknown: "结果未知",
 }
 

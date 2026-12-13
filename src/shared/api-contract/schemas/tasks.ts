@@ -35,6 +35,7 @@ export const TaskStatusSchema = z.enum([
   "done",
   "partial",
   "failed",
+  "cancelled",
   "unknown",
 ])
 
@@ -47,6 +48,7 @@ export const TASK_KINDS = {
   fileCopy: "file_copy",
   fileDelete: "file_delete",
   fileMove: "file_move",
+  fileCrossHostTransfer: "file_cross_host_transfer",
   fileCreate: "file_create",
   fileRename: "file_rename",
   fileWriteContent: "file_write_content",
@@ -106,6 +108,12 @@ export const FileDeleteTaskSchema = z.object({
 export const FileMoveTaskSchema = z.object({
   ...taskBase,
   kind: z.literal(TASK_KINDS.fileMove),
+  result: FileBatchResultSchema.nullable(),
+})
+
+export const FileCrossHostTransferTaskSchema = z.object({
+  ...taskBase,
+  kind: z.literal(TASK_KINDS.fileCrossHostTransfer),
   result: FileBatchResultSchema.nullable(),
 })
 
@@ -221,6 +229,7 @@ export const TaskRecordSchema = z.discriminatedUnion("kind", [
   FileCopyTaskSchema,
   FileDeleteTaskSchema,
   FileMoveTaskSchema,
+  FileCrossHostTransferTaskSchema,
   FileCreateTaskSchema,
   FileRenameTaskSchema,
   FileWriteContentTaskSchema,

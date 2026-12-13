@@ -147,80 +147,86 @@ const requestPathOf = (input: RequestInfo | URL): string => {
 }
 
 /** 前端统一走相对路径，所有请求都附带访问密码与任务请求标识。 */
-const honoFetch: typeof fetch = async (input, init) => {
-  const path = requestPathOf(input)
-  const method = (init?.method ?? "GET").toUpperCase()
-  const requestHeaders = new Headers(init?.headers)
-  // 访问密码从 cookie 读出后放进 Authorization：不依赖 cookie 自动携带。
-  const write = isWriteMethod(method)
-  const requestId = requestHeaders.get(TASK_REQUEST_ID_HEADER)
-  if (write) assertWriteOnline()
-  const endWrite = write ? beginWrite() : () => {}
-  try {
-    const targetPath = resolveTargetApiPath(path)
-    const timeoutSignal = AbortSignal.timeout(NETWORK_WAIT_MS)
-    const combined = init?.signal
-      ? AbortSignal.any([init.signal, timeoutSignal])
-      : timeoutSignal
-
-    let response: Response
+const createHonoFetch =
+  (hostId?: string): typeof fetch =>
+  async (input, init) => {
+    const path = requestPathOf(input)
+    const method = (init?.method ?? "GET").toUpperCase()
+    const requestHeaders = new Headers(init?.headers)
+    // 访问密码从 cookie 读出后放进 Authorization：不依赖 cookie 自动携带。
+    const write = isWriteMethod(method)
+    const requestId = requestHeaders.get(TASK_REQUEST_ID_HEADER)
+    if (write) assertWriteOnline()
+    const endWrite = write ? beginWrite() : () => {}
     try {
-      response = await fetch(targetPath, {
-        ...init,
-        method,
-        headers: requestHeaders,
-        credentials: "same-origin",
-        signal: combined,
+      const targetPath = resolveTargetApiPath(path, hostId)
+      const timeoutSignal = AbortSignal.timeout(NETWORK_WAIT_MS)
+      const combined = init?.signal
+        ? AbortSignal.any([init.signal, timeoutSignal])
+        : timeoutSignal
+
+      let response: Response
+      try {
+        response = await fetch(targetPath, {
+          ...init,
+          method,
+          headers: requestHeaders,
+          credentials: "same-origin",
+          signal: combined,
+        })
+      } catch (error) {
+        const exceeded =
+          timeoutSignal.aborted ||
+          (error instanceof Error && error.name === "TimeoutError")
+        const message = exceeded
+          ? write
+            ? "等待响应超时，结果未知，请重新读取确认"
+            : "请求超时"
+          : write
+            ? "请求结果未知，请重新读取确认"
+            : "网络请求失败"
+        throw new ApiRequestError(
+          message,
+          null,
+          undefined,
+          error,
+          write,
+          requestId
+        )
+      }
+      let text: string
+      try {
+        text = await response.text()
+      } catch (error) {
+        throw new ApiRequestError(
+          write ? "响应中断，结果未知，请重新读取确认" : "响应读取失败",
+          null,
+          undefined,
+          error,
+          write,
+          requestId
+        )
+      }
+      const nullBodyStatus =
+        response.status === 204 ||
+        response.status === 205 ||
+        response.status === 304
+      return new Response(nullBodyStatus || text.length === 0 ? null : text, {
+        status: response.status,
+        statusText: response.statusText,
+        headers: response.headers,
       })
-    } catch (error) {
-      const exceeded =
-        timeoutSignal.aborted ||
-        (error instanceof Error && error.name === "TimeoutError")
-      const message = exceeded
-        ? write
-          ? "等待响应超时，结果未知，请重新读取确认"
-          : "请求超时"
-        : write
-          ? "请求结果未知，请重新读取确认"
-          : "网络请求失败"
-      throw new ApiRequestError(
-        message,
-        null,
-        undefined,
-        error,
-        write,
-        requestId
-      )
+    } finally {
+      endWrite()
     }
-    let text: string
-    try {
-      text = await response.text()
-    } catch (error) {
-      throw new ApiRequestError(
-        write ? "响应中断，结果未知，请重新读取确认" : "响应读取失败",
-        null,
-        undefined,
-        error,
-        write,
-        requestId
-      )
-    }
-    const nullBodyStatus =
-      response.status === 204 ||
-      response.status === 205 ||
-      response.status === 304
-    return new Response(nullBodyStatus || text.length === 0 ? null : text, {
-      status: response.status,
-      statusText: response.statusText,
-      headers: response.headers,
-    })
-  } finally {
-    endWrite()
   }
-}
 
-export const createDomainClient = <K extends keyof ServerDomainApps>() =>
+const honoFetch = createHonoFetch()
+
+export const createDomainClient = <K extends keyof ServerDomainApps>(
+  hostId?: string
+) =>
   hc<ServerDomainApps[K]>("", {
-    fetch: honoFetch,
+    fetch: hostId ? createHonoFetch(hostId) : honoFetch,
     buildSearchParams,
   })

@@ -20,7 +20,11 @@ export const subscribeActiveHostId = (listener: () => void): (() => void) => {
 const isLocalOnlyApiPath = (path: string): boolean => {
   const qIndex = path.indexOf("?")
   const pathname = qIndex === -1 ? path : path.slice(0, qIndex)
-  return pathname === "/api/hosts" || pathname.startsWith("/api/hosts/")
+  return (
+    pathname === "/api/hosts" ||
+    pathname.startsWith("/api/hosts/") ||
+    pathname === "/api/files/cross-host-transfer"
+  )
 }
 
 /**

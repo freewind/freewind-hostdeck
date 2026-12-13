@@ -48,10 +48,64 @@ export const RenameEntryBodySchema = z.object({
   name: z.string().min(1),
 })
 
+export const FileConflictPolicySchema = z.enum([
+  "fail",
+  "overwrite",
+  "skip",
+  "rename",
+])
+
+export type FileConflictPolicy = z.infer<typeof FileConflictPolicySchema>
+
 export const TransferEntriesBodySchema = z.object({
   paths: z.array(z.string().min(1)).min(1).max(64),
   destPath: z.string().min(1),
+  conflictPolicy: FileConflictPolicySchema.default("fail"),
 })
+
+export const CrossHostTransferBodySchema = z.object({
+  mode: z.enum(["copy", "move"]),
+  sourceHostId: z.string().min(1),
+  destHostId: z.string().min(1),
+  paths: z.array(z.string().min(1)).min(1).max(64),
+  destPath: z.string().min(1),
+  conflictPolicy: FileConflictPolicySchema.default("fail"),
+})
+
+export type CrossHostTransferBody = z.infer<typeof CrossHostTransferBodySchema>
+
+export const TransferManifestBodySchema = z.object({
+  paths: z.array(z.string().min(1)).min(1).max(64),
+})
+
+export const TransferManifestFileSchema = z.object({
+  /** 源主机上的完整绝对路径 */
+  sourcePath: z.string().min(1),
+  /** 相对于对应顶层源条目的相对路径（文件本身为空字符串） */
+  relativePath: z.string(),
+  size: z.number().min(0),
+  modified: z.number(),
+})
+
+export const TransferManifestRootSchema = z.object({
+  sourcePath: z.string().min(1),
+  name: z.string().min(1),
+  kind: z.enum(["dir", "file"]),
+  /** 需要创建的相对子目录列表（按深度升序，不含顶层目录自身） */
+  dirs: z.array(z.string()),
+  /** 需逐个传输的文件列表 */
+  files: z.array(TransferManifestFileSchema),
+})
+
+export const TransferManifestResponseSchema = z.object({
+  roots: z.array(TransferManifestRootSchema),
+  totalFiles: z.number().int().min(0),
+  totalBytes: z.number().min(0),
+})
+
+export type TransferManifestResponse = z.infer<
+  typeof TransferManifestResponseSchema
+>
 
 export const SaveFileContentBodySchema = z.object({
   path: z.string().min(1),

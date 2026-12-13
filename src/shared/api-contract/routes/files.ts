@@ -14,6 +14,7 @@ import {
 } from "../schemas/common"
 import {
   CreateEntryBodySchema,
+  CrossHostTransferBodySchema,
   DirectoryResponseSchema,
   FileBatchResultSchema,
   FileContentResponseSchema,
@@ -24,6 +25,8 @@ import {
   RenameEntryBodySchema,
   SaveFileContentBodySchema,
   TransferEntriesBodySchema,
+  TransferManifestBodySchema,
+  TransferManifestResponseSchema,
 } from "../schemas/files"
 
 const conflictError = errorResponses(409)
@@ -119,6 +122,31 @@ export const filesRoutes = {
       200: jsonContent(FileBatchResultSchema, "批量移动结果"),
       202: jsonContent(TaskAcceptedSchema, "已受理后台任务"),
       ...conflictError,
+      ...commonErrorResponses,
+    },
+  }),
+  crossHostTransfer: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.filesCrossHostTransfer),
+    request: {
+      headers: TaskRequestIdHeadersSchema,
+      body: jsonBody(CrossHostTransferBodySchema),
+    },
+    responses: {
+      200: jsonContent(FileBatchResultSchema, "跨主机文件传输结果"),
+      202: jsonContent(TaskAcceptedSchema, "已受理后台任务"),
+      ...conflictError,
+      ...commonErrorResponses,
+    },
+  }),
+  transferManifest: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.filesTransferManifest),
+    request: {
+      body: jsonBody(TransferManifestBodySchema),
+    },
+    responses: {
+      200: jsonContent(TransferManifestResponseSchema, "跨主机传输文件清单"),
       ...commonErrorResponses,
     },
   }),

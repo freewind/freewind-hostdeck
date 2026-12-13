@@ -8,12 +8,14 @@ import type {
   TaskStore,
   TaskStoredRow,
 } from "../common/tasks/store"
+import type { TaskRuntime } from "./runtime"
 
 const ALL_STATUSES: TaskStatus[] = [
   "running",
   "done",
   "partial",
   "failed",
+  "cancelled",
   "unknown",
 ]
 
@@ -57,8 +59,10 @@ const toRecord = (row: TaskStoredRow): TaskRecord | null => {
   return parsed.data
 }
 
-export const createTasksApp = (store: TaskStore) =>
-  createDomainApp()
+export const createTasksApp = (runtime: TaskRuntime | TaskStore) => {
+  const store = "store" in runtime ? runtime.store : runtime
+  const runner = "runner" in runtime ? runtime.runner : null
+  return createDomainApp()
     .openapi(tasksRoutes.listTasks, (c) => {
       try {
         const query = c.req.valid("query")
@@ -117,3 +121,22 @@ export const createTasksApp = (store: TaskStore) =>
         return c.json(publicSystemError(error).body, 500)
       }
     })
+    .openapi(tasksRoutes.cancelTask, (c) => {
+      try {
+        const params = c.req.valid("param")
+        if (!runner) {
+          return c.json({ message: "当前任务运行时不支持停止操作" }, 409)
+        }
+        const outcome = runner.cancel(params.id)
+        if (outcome.kind === "not_found") {
+          return c.json({ message: outcome.message }, 404)
+        }
+        if (outcome.kind === "not_running") {
+          return c.json({ message: outcome.message }, 409)
+        }
+        return c.json({ message: outcome.message }, 200)
+      } catch (error) {
+        return c.json(publicSystemError(error).body, 500)
+      }
+    })
+}

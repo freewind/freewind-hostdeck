@@ -19,15 +19,22 @@ import {
 import { type Execution, runExecution } from "./execution"
 
 const fsIndexApi = createDomainClient<"fsIndex">()
+const fsIndexApiFor = (hostId?: string) =>
+  hostId ? createDomainClient<"fsIndex">(hostId) : fsIndexApi
 
-export const fetchFsIndexStatus = async (): Promise<FsIndexStatus> =>
-  unwrapResponse<FsIndexStatus>(await fsIndexApi.api["fs-index"].status.$get())
+export const fetchFsIndexStatus = async (
+  hostId?: string
+): Promise<FsIndexStatus> =>
+  unwrapResponse<FsIndexStatus>(
+    await fsIndexApiFor(hostId).api["fs-index"].status.$get()
+  )
 
 export const browseFsIndex = async (
-  query: Partial<FsIndexBrowseQuery>
+  query: Partial<FsIndexBrowseQuery>,
+  hostId?: string
 ): Promise<FsIndexBrowseResponse> =>
   unwrapResponse<FsIndexBrowseResponse>(
-    await fsIndexApi.api["fs-index"].browse.$get({
+    await fsIndexApiFor(hostId).api["fs-index"].browse.$get({
       query: {
         ...(query.path !== undefined ? { path: query.path } : {}),
         ...(query.query !== undefined ? { query: query.query } : {}),
@@ -73,15 +80,17 @@ export const cleanFsIndex = async (): Promise<FsIndexCleanResult> =>
   )
 
 export const searchFsIndex = async (
-  body: FsIndexSearchBody
+  body: FsIndexSearchBody,
+  hostId?: string
 ): Promise<FsIndexSearchResult> =>
   unwrapResponse<FsIndexSearchResult>(
-    await fsIndexApi.api["fs-index"].search.$post({ json: body })
+    await fsIndexApiFor(hostId).api["fs-index"].search.$post({ json: body })
   )
 
 export const setFsIndexAttrs = async (
-  body: FsIndexAttrSetBody
+  body: FsIndexAttrSetBody,
+  hostId?: string
 ): Promise<FsIndexAttrSetResult> =>
   unwrapResponse<FsIndexAttrSetResult>(
-    await fsIndexApi.api["fs-index"].attrs.set.$post({ json: body })
+    await fsIndexApiFor(hostId).api["fs-index"].attrs.set.$post({ json: body })
   )

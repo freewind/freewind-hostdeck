@@ -11,6 +11,11 @@ export {
   DOCKER_CONTAINER_ACTIONS,
   DOCKER_CONTAINER_STATES,
 } from "./schemas/docker"
+export type {
+  CrossHostTransferBody,
+  FileConflictPolicy,
+  TransferManifestResponse,
+} from "./schemas/files"
 export { FRP_PROXY_TYPES } from "./schemas/frp"
 export { HostSourceSchema } from "./schemas/hosts"
 export { MCP_BRIDGE_BUILTIN_TOOLS } from "./schemas/mcp-bridge"

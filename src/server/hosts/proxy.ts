@@ -52,6 +52,7 @@ const isStreamingOrLongUpload = (
   if (
     method.toUpperCase() === "POST" &&
     (targetPath.startsWith(`${API_BASE}/files/uploads`) ||
+      targetPath.startsWith(`${API_BASE}/files/transfer-receive`) ||
       targetPath.startsWith(`${API_BASE}/database/backups/upload`) ||
       targetPath.startsWith(`${API_BASE}/ai-assistant/`) ||
       targetPath.startsWith(`${API_BASE}/ai-topics/`) ||
