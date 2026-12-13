@@ -37,6 +37,8 @@ const phaseLabel = (phase: string, mode: string): string => {
       return "汇总目录大小"
     case "writing":
       return "写入索引文件"
+    case "requires_full_scan":
+      return "需要全量重扫"
     case "done":
       return "完成"
     default:
