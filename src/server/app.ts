@@ -1,5 +1,4 @@
 import { API_BASE } from "@shared/api-path"
-import { bodyLimit } from "hono/body-limit"
 import {
   createAiAssistantApp,
   registerAiAssistantStreamEndpoint,
@@ -91,19 +90,6 @@ import { createTaskRuntime, type TaskRuntime } from "./tasks/runtime"
 import { createTrafficApp } from "./traffic/handlers"
 import { initializeTraffic, startTrafficSampler } from "./traffic/service"
 
-const JSON_BODY_LIMIT_BYTES = 32 * 1024 * 1024
-
-const isStreamingOrProxyUploadPath = (path: string): boolean =>
-  (path.startsWith(`${API_BASE}/hosts/`) && path.includes("/proxy")) ||
-  path === `${API_BASE}/files/uploads` ||
-  path === `${API_BASE}/database/backups/upload` ||
-  (path.startsWith(`${API_BASE}/media/`) && path.endsWith("/upload"))
-
-const jsonLimitMiddleware = bodyLimit({
-  maxSize: JSON_BODY_LIMIT_BYTES,
-  onError: (c) => c.json({ message: "请求体超过 32 MB 限制" }, 413),
-})
-
 /** dev 与生产共用的 Hono 应用（fetch 形态，不监听端口）。 */
 export const createApp = (injected?: {
   /** 注入任务运行时；缺省时使用真实数据库与子进程执行器。测试可传受控替身。 */
@@ -139,15 +125,7 @@ export const createApp = (injected?: {
   const hostStore = injected?.hosts ?? getHostStore()
   const mediaStore = injected?.media ?? getMediaStore()
 
-  // 常规 JSON 端点放宽到 32mb；远程主机代理与 GB 级大文件流式上传跳过此限制。
   const apiApp: AppHono = createDomainApp()
-  apiApp.use(`${API_BASE}/*`, async (c, next) => {
-    if (isStreamingOrProxyUploadPath(c.req.path)) {
-      await next()
-      return
-    }
-    return jsonLimitMiddleware(c, next)
-  })
 
   const domainApps: AppHono[] = [
     createHostsApp({
