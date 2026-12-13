@@ -17,6 +17,7 @@ import {
   MediaDeleteDialog,
   MediaDeleteDirectoryDialog,
 } from "@web/features/media/MediaDeleteDialog"
+import { isMediaItemInDir } from "@web/features/media/MediaDirectoryTreePicker"
 import { MediaFolderManagerDialog } from "@web/features/media/MediaFolderManagerDialog"
 import { MediaGridCard } from "@web/features/media/MediaGridCard"
 import { MediaListRow } from "@web/features/media/MediaListRow"
@@ -188,7 +189,7 @@ export const MediaLibraryPanel = ({
   visibleKinds,
   showFileName = false,
 }: MediaLibraryPanelProps) => {
-  const [folderId, setFolderId] = useState("")
+  const [selectedDirPath, setSelectedDirPath] = useState("")
   const [searchQuery, setSearchQuery] = useState("")
   const [columns, setColumns] = useState(readStoredColumns)
   const [sortBy, setSortBy] = useState<MediaSortBy>(readStoredSortBy)
@@ -281,11 +282,17 @@ export const MediaLibraryPanel = ({
 
   const visibleKindSet = useMemo(() => new Set(visibleKinds), [visibleKinds])
 
+  const visibleKindItems = useMemo(
+    () => allItems.filter((item) => visibleKindSet.has(item.kind)),
+    [allItems, visibleKindSet]
+  )
+
   const items = useMemo(() => {
     const keyword = searchQuery.trim().toLowerCase()
-    const filtered = allItems.filter((item) => {
-      if (!visibleKindSet.has(item.kind)) return false
-      if (folderId && item.folderId !== folderId) return false
+    const filtered = visibleKindItems.filter((item) => {
+      if (selectedDirPath && !isMediaItemInDir(item.path, selectedDirPath)) {
+        return false
+      }
       if (
         keyword &&
         !item.name.toLowerCase().includes(keyword) &&
@@ -296,7 +303,7 @@ export const MediaLibraryPanel = ({
       return true
     })
     return sortMediaItems(filtered, sortBy)
-  }, [allItems, folderId, searchQuery, sortBy, visibleKindSet])
+  }, [searchQuery, selectedDirPath, sortBy, visibleKindItems])
 
   const isMusicOnly = visibleKinds.length === 1 && visibleKinds[0] === "music"
   const viewMode: MediaViewMode =
@@ -592,7 +599,7 @@ export const MediaLibraryPanel = ({
   const effectiveDuration =
     audioDuration > 0 ? audioDuration : (currentTrack?.durationSec ?? 0)
   const showMusicPlayer = currentTrack !== null || musicItems.length > 0
-  const scrollKey = `${visibleKinds.join(",")}\0${folderId}\0${searchQuery}`
+  const scrollKey = `${visibleKinds.join(",")}\0${selectedDirPath}\0${searchQuery}`
 
   const summaryText = useMemo(() => {
     const parts = visibleKinds.map(
@@ -637,8 +644,9 @@ export const MediaLibraryPanel = ({
         <div className="shrink-0">
           <MediaToolbar
             folders={folders}
-            folderId={folderId}
-            onFolderIdChange={setFolderId}
+            allItems={visibleKindItems}
+            selectedDirPath={selectedDirPath}
+            onSelectedDirPathChange={setSelectedDirPath}
             searchQuery={searchQuery}
             onSearchQueryChange={setSearchQuery}
             sortBy={sortBy}
@@ -651,8 +659,15 @@ export const MediaLibraryPanel = ({
             onColumnsChange={
               viewMode === "list" ? undefined : handleColumnsChange
             }
+            refreshing={query.isFetching}
+            onRefresh={() => void query.refetch()}
             scanning={scanMutation.isPending}
-            onScan={() => scanMutation.mutate()}
+            onUpdateData={() =>
+              scanMutation.mutate({
+                dirPath: selectedDirPath || undefined,
+                forceProbe: true,
+              })
+            }
             onOpenFolders={() => setFoldersOpen(true)}
             uploading={uploading}
             onUploadFiles={(targetId, files) =>
@@ -728,6 +743,18 @@ export const MediaLibraryPanel = ({
             estimateItemHeight={56}
             getItemKey={(item) => item.id}
             scrollKey={scrollKey}
+            onRefreshDirectory={() => void query.refetch()}
+            onUpdateDirectoryData={(group) =>
+              scanMutation.mutate({
+                dirPath: group.dirPath,
+                forceProbe: true,
+              })
+            }
+            updatingDirPath={
+              scanMutation.isPending
+                ? (scanMutation.variables?.dirPath ?? null)
+                : null
+            }
             onDeleteDirectory={setPendingDeleteDir}
             canDeleteDirectory={canDeleteDirectory}
             renderItem={(item, idx) => {
@@ -841,6 +868,18 @@ export const MediaLibraryPanel = ({
             getItemKey={(item) => item.id}
             scrollKey={scrollKey}
             layoutKey={String(showFileName)}
+            onRefreshDirectory={() => void query.refetch()}
+            onUpdateDirectoryData={(group) =>
+              scanMutation.mutate({
+                dirPath: group.dirPath,
+                forceProbe: true,
+              })
+            }
+            updatingDirPath={
+              scanMutation.isPending
+                ? (scanMutation.variables?.dirPath ?? null)
+                : null
+            }
             onDeleteDirectory={setPendingDeleteDir}
             canDeleteDirectory={canDeleteDirectory}
             renderItem={(item) => {

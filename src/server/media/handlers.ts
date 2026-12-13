@@ -12,6 +12,7 @@ import {
   type FreewindFsIndexClient,
 } from "@server/fs-index/client"
 import { mediaRoutes } from "@shared/api-contract/routes/media"
+import { MediaScanBodySchema } from "@shared/api-contract/schemas/media"
 import { API_BASE } from "@shared/api-path"
 import { streamSSE } from "hono/streaming"
 import {
@@ -106,7 +107,20 @@ export const createMediaApp = (
     })
     .openapi(mediaRoutes.scanMediaLibrary, async (c) => {
       try {
-        const result = await scanMediaLibrary(store, { fsIndex })
+        let scanOptions: { dirPath?: string; forceProbe?: boolean } = {}
+        const rawText = await c.req.text().catch(() => "")
+        if (rawText.trim()) {
+          const parsed = MediaScanBodySchema.safeParse(JSON.parse(rawText))
+          if (!parsed.success) {
+            throw new PublicOperationError(400, "扫描参数非法")
+          }
+          scanOptions = parsed.data
+        }
+        const result = await scanMediaLibrary(store, {
+          fsIndex,
+          dirPath: scanOptions.dirPath,
+          forceProbe: scanOptions.forceProbe,
+        })
         return c.json(
           {
             scannedCount: result.items.length,
@@ -216,7 +230,26 @@ export const registerMediaScanStreamEndpoint = (
   store: MediaStore,
   fsIndex?: FreewindFsIndexClient
 ) => {
-  app.post(`${API_BASE}/media/scan/stream`, (c) => {
+  app.post(`${API_BASE}/media/scan/stream`, async (c) => {
+    let scanOptions: { dirPath?: string; forceProbe?: boolean } = {}
+    try {
+      const rawText = await c.req.text()
+      if (rawText.trim()) {
+        const parsed = MediaScanBodySchema.safeParse(JSON.parse(rawText))
+        if (!parsed.success) {
+          return respondPublicError(
+            c,
+            new PublicOperationError(400, "扫描参数非法")
+          )
+        }
+        scanOptions = parsed.data
+      }
+    } catch {
+      return respondPublicError(
+        c,
+        new PublicOperationError(400, "扫描参数 JSON 解析失败")
+      )
+    }
     return streamSSE(c, async (stream) => {
       const controller = new AbortController()
       stream.onAbort(() => {
@@ -236,6 +269,8 @@ export const registerMediaScanStreamEndpoint = (
       try {
         const result = await scanMediaLibrary(store, {
           fsIndex,
+          dirPath: scanOptions.dirPath,
+          forceProbe: scanOptions.forceProbe,
           signal: controller.signal,
           onProgress: (progress: MediaScanProgress) => {
             enqueueWrite("progress", progress)

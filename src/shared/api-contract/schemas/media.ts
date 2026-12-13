@@ -39,6 +39,13 @@ export const AddMediaFolderBodySchema = z.object({
   label: z.string().trim().max(64).optional(),
 })
 
+export const MediaScanBodySchema = z.object({
+  /** 可选：仅更新指定目录（须位于已配置媒体目录内）的索引与媒体数据。 */
+  dirPath: z.string().trim().min(1).optional(),
+  /** 可选：强制重新探测音视频元信息并回写 freewind-fs-index 自定义属性。 */
+  forceProbe: z.boolean().optional(),
+})
+
 export const MediaScanCountsSchema = z.object({
   photos: z.number().int(),
   videos: z.number().int(),

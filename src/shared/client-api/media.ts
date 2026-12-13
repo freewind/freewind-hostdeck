@@ -163,10 +163,36 @@ export const discoverMediaFoldersStream = async (options?: {
   return result
 }
 
-export const scanMediaLibrary = async (): Promise<MediaScanResponse> =>
-  unwrapResponse<MediaScanResponse>(await mediaApi.api.media.scan.$post())
+export type ScanMediaOptions = {
+  dirPath?: string
+  forceProbe?: boolean
+}
+
+export const scanMediaLibrary = async (
+  options?: ScanMediaOptions
+): Promise<MediaScanResponse> => {
+  if (!options?.dirPath && !options?.forceProbe) {
+    return unwrapResponse<MediaScanResponse>(
+      await mediaApi.api.media.scan.$post()
+    )
+  }
+  assertWriteOnline()
+  const endWrite = beginWrite()
+  try {
+    const response = await fetch(resolveTargetApiPath(ApiPath.mediaScan), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(options),
+    })
+    return await unwrapResponse<MediaScanResponse>(response)
+  } finally {
+    endWrite()
+  }
+}
 
 export const scanMediaLibraryStream = async (options?: {
+  dirPath?: string
+  forceProbe?: boolean
   signal?: AbortSignal
   onBatch?: (items: MediaItem[], progress: MediaScanProgress) => void
   onUpdate?: (items: MediaItem[], progress: MediaScanProgress) => void
@@ -175,13 +201,23 @@ export const scanMediaLibraryStream = async (options?: {
   assertWriteOnline()
   const endWrite = beginWrite()
   try {
+    const hasBody = Boolean(options?.dirPath || options?.forceProbe)
     const response = await fetch(
       resolveTargetApiPath(ApiPath.mediaScanStream),
       {
         method: "POST",
         headers: {
           Accept: "text/event-stream",
+          ...(hasBody ? { "Content-Type": "application/json" } : {}),
         },
+        ...(hasBody
+          ? {
+              body: JSON.stringify({
+                ...(options?.dirPath ? { dirPath: options.dirPath } : {}),
+                ...(options?.forceProbe ? { forceProbe: true } : {}),
+              }),
+            }
+          : {}),
         signal: options?.signal,
       }
     )

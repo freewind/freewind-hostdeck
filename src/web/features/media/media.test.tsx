@@ -750,4 +750,111 @@ describe("media feature pages", () => {
       expect(screen.queryByText(/正在读取媒体元信息/)).toBeNull()
     })
   })
+
+  it("支持目录树筛选子目录，并支持工具栏与目录分组的刷新和更新数据", async () => {
+    const user = userEvent.setup()
+    mockClientApi.fetchMediaLibrary.mockResolvedValue({
+      lastScannedAt: 2000,
+      folders: [
+        {
+          id: "f1",
+          path: "/tmp/media",
+          label: "主媒体",
+          createdAt: 1000,
+        },
+      ],
+      items: [
+        {
+          id: "p1",
+          folderId: "f1",
+          kind: "photos",
+          name: "root.jpg",
+          path: "/tmp/media/root.jpg",
+          ext: "jpg",
+          size: 100,
+          mtimeMs: 2000,
+          durationSec: null,
+          width: 100,
+          height: 100,
+        },
+        {
+          id: "v1",
+          folderId: "f1",
+          kind: "videos",
+          name: "ep01.mp4",
+          path: "/tmp/media/anime/s1/ep01.mp4",
+          ext: "mp4",
+          size: 200,
+          mtimeMs: 3000,
+          durationSec: 120,
+          width: 1920,
+          height: 1080,
+        },
+      ],
+    })
+    mockClientApi.scanMediaLibraryStream.mockResolvedValue({
+      scannedCount: 1,
+      folderCount: 1,
+      counts: { photos: 0, videos: 1, music: 0 },
+      scannedAt: 4000,
+    })
+
+    renderWithQuery(
+      <MediaLibraryPanel
+        visibleKinds={["photos", "videos", "music"]}
+        showFileName
+      />
+    )
+
+    expect(await screen.findByText("root.jpg")).toBeTruthy()
+    expect(screen.getByText("ep01.mp4")).toBeTruthy()
+
+    // 打开目录树并选择子目录 anime/s1
+    await user.click(screen.getByRole("button", { name: "按目录筛选" }))
+    await user.click(
+      await screen.findByRole("button", { name: "展开目录 anime" })
+    )
+    await user.click(screen.getByTitle("/tmp/media/anime/s1"))
+
+    expect(screen.queryByText("root.jpg")).toBeNull()
+    expect(screen.getByText("ep01.mp4")).toBeTruthy()
+
+    // 工具栏主按钮「刷新」重新读取索引
+    const callsBeforeRefresh = mockClientApi.fetchMediaLibrary.mock.calls.length
+    await user.click(screen.getByRole("button", { name: "刷新" }))
+    await waitFor(() => {
+      expect(mockClientApi.fetchMediaLibrary.mock.calls.length).toBeGreaterThan(
+        callsBeforeRefresh
+      )
+    })
+
+    // 工具栏下拉菜单「更新数据」对当前选中子目录触发 fs-index update + forceProbe
+    await user.click(screen.getByRole("button", { name: "更多刷新与更新选项" }))
+    await user.click(await screen.findByRole("menuitem", { name: "更新数据" }))
+    await waitFor(() => {
+      expect(mockClientApi.scanMediaLibraryStream).toHaveBeenCalledWith(
+        expect.objectContaining({
+          dirPath: "/tmp/media/anime/s1",
+          forceProbe: true,
+        })
+      )
+    })
+
+    // 开启按目录分块，验证目录分组菜单中的「更新数据」
+    mockClientApi.scanMediaLibraryStream.mockClear()
+    await user.click(screen.getByRole("switch", { name: "按目录分组" }))
+    await user.click(
+      await screen.findByRole("button", { name: "目录 anime/s1 更多操作" })
+    )
+    expect(await screen.findByRole("menuitem", { name: "刷新" })).toBeTruthy()
+    await user.click(screen.getByRole("menuitem", { name: "更新数据" }))
+    await waitFor(() => {
+      expect(mockClientApi.scanMediaLibraryStream).toHaveBeenCalledWith(
+        expect.objectContaining({
+          dirPath: "/tmp/media/anime/s1",
+          forceProbe: true,
+        })
+      )
+    })
+  })
 })

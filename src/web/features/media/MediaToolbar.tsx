@@ -8,6 +8,12 @@ import {
 import { ActionButton } from "@web/components/custom/ActionButton"
 import { Button } from "@web/components/ui/button"
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@web/components/ui/dropdown-menu"
+import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
@@ -23,6 +29,8 @@ import {
 import { Switch } from "@web/components/ui/switch"
 import {
   CheckSquare,
+  ChevronDown,
+  DatabaseZap,
   Download,
   FolderCog,
   FolderSearch,
@@ -40,6 +48,10 @@ import {
 } from "lucide-react"
 import { useRef, useState } from "react"
 import { Badge } from "@/registry-reui/bases/base/reui/badge"
+import {
+  isMediaItemInDir,
+  MediaDirectoryTreePicker,
+} from "./MediaDirectoryTreePicker"
 import { MediaIndexDiscoveryDialog } from "./MediaIndexDiscoveryDialog"
 
 export type MediaViewMode = "grid" | "list"
@@ -73,8 +85,9 @@ const VIEW_MODE_OPTIONS: readonly {
 
 type MediaToolbarProps = {
   folders: MediaFolder[]
-  folderId: string
-  onFolderIdChange: (next: string) => void
+  allItems: MediaItem[]
+  selectedDirPath: string
+  onSelectedDirPathChange: (next: string) => void
   searchQuery: string
   onSearchQueryChange: (next: string) => void
   sortBy?: MediaSortBy
@@ -85,8 +98,10 @@ type MediaToolbarProps = {
   onGroupByDirectoryChange?: (next: boolean) => void
   columns?: number
   onColumnsChange?: (next: number) => void
+  refreshing?: boolean
+  onRefresh: () => void
   scanning: boolean
-  onScan: () => void
+  onUpdateData: () => void
   onOpenFolders: () => void
   uploading: boolean
   onUploadFiles: (folderId: string, files: File[]) => void
@@ -99,13 +114,13 @@ type MediaToolbarProps = {
   onRequestDelete: () => void
 }
 
-const ALL_FOLDERS_VALUE = "__all__"
 const ACCEPT_EXTENSIONS = ALL_MEDIA_EXTENSIONS.map((ext) => `.${ext}`).join(",")
 
 export const MediaToolbar = ({
   folders,
-  folderId,
-  onFolderIdChange,
+  allItems,
+  selectedDirPath,
+  onSelectedDirPathChange,
   searchQuery,
   onSearchQueryChange,
   sortBy = "mtime-desc",
@@ -116,8 +131,10 @@ export const MediaToolbar = ({
   onGroupByDirectoryChange,
   columns,
   onColumnsChange,
+  refreshing = false,
+  onRefresh,
   scanning,
-  onScan,
+  onUpdateData,
   onOpenFolders,
   uploading,
   onUploadFiles,
@@ -131,10 +148,12 @@ export const MediaToolbar = ({
 }: MediaToolbarProps) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const [discoverOpen, setDiscoverOpen] = useState(false)
-  const uploadTargetFolderId = folderId || folders[0]?.id || ""
-  const activeFolderLabel = folderId
-    ? (folders.find((f) => f.id === folderId)?.label ?? "指定目录")
-    : "全部目录"
+  const uploadTargetFolderId =
+    (selectedDirPath
+      ? folders.find((f) => isMediaItemInDir(selectedDirPath, f.path))?.id
+      : undefined) ||
+    folders[0]?.id ||
+    ""
 
   const handleDownloadSelected = () => {
     if (selectedItems.length === 0) return
@@ -177,25 +196,12 @@ export const MediaToolbar = ({
           ) : null}
         </InputGroup>
 
-        <Select
-          value={folderId || ALL_FOLDERS_VALUE}
-          onValueChange={(value) => {
-            if (value === null) return
-            onFolderIdChange(value === ALL_FOLDERS_VALUE ? "" : value)
-          }}
-        >
-          <SelectTrigger className="w-40" aria-label="按目录筛选">
-            <SelectValue>{activeFolderLabel}</SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL_FOLDERS_VALUE}>全部目录</SelectItem>
-            {folders.map((folder) => (
-              <SelectItem key={folder.id} value={folder.id}>
-                {folder.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <MediaDirectoryTreePicker
+          folders={folders}
+          items={allItems}
+          selectedPath={selectedDirPath}
+          onSelectPath={onSelectedDirPathChange}
+        />
 
         {onSortByChange ? (
           <Select
@@ -330,18 +336,51 @@ export const MediaToolbar = ({
             扫描全部
           </Button>
 
-          <ActionButton
-            type="button"
-            variant="outline"
-            size="sm"
-            busy={scanning}
-            busyLabel="扫描中…"
-            disabled={folders.length === 0}
-            onClick={onScan}
-          >
-            <RefreshCw className="size-3.5" />
-            扫描
-          </ActionButton>
+          <div className="inline-flex items-center">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="rounded-r-none border-r-0"
+              disabled={folders.length === 0 || refreshing || scanning}
+              onClick={onRefresh}
+              title="从文件索引重新读取当前目录"
+            >
+              <RefreshCw
+                className={`size-3.5 ${refreshing || scanning ? "animate-spin" : ""}`}
+              />
+              {scanning ? "更新中…" : "刷新"}
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="rounded-l-none px-1.5"
+                    disabled={folders.length === 0 || scanning}
+                    aria-label="更多刷新与更新选项"
+                  />
+                }
+              >
+                <ChevronDown className="size-3.5" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  disabled={refreshing || scanning}
+                  onClick={onRefresh}
+                >
+                  <RefreshCw />
+                  刷新
+                </DropdownMenuItem>
+                <DropdownMenuItem disabled={scanning} onClick={onUpdateData}>
+                  <DatabaseZap />
+                  更新数据
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
 
           <input
             ref={fileInputRef}

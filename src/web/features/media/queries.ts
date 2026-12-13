@@ -13,6 +13,8 @@ import {
 } from "@shared/client-api"
 import { describeError } from "@shared/format"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { fsIndexKeys } from "@web/features/fs-index/queries"
+import { isMediaItemInDir } from "@web/features/media/MediaDirectoryTreePicker"
 import { useState } from "react"
 import { toast } from "sonner"
 
@@ -80,20 +82,37 @@ export const useScanMediaLibrary = () => {
   const [progress, setProgress] = useState<MediaScanProgress | null>(null)
 
   const mutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (options?: {
+      dirPath?: string
+      forceProbe?: boolean
+    }) => {
       setProgress(null)
+      const targetDirPath = options?.dirPath?.trim() || undefined
       const streamed = new Map<string, MediaItem>()
       const syncCache = (lastScannedAt?: number) => {
         queryClient.setQueryData<MediaLibraryResponse>(
           mediaKeys.library(),
-          (prev) => ({
-            folders: prev?.folders ?? [],
-            items: Array.from(streamed.values()),
-            lastScannedAt: lastScannedAt ?? prev?.lastScannedAt ?? null,
-          })
+          (prev) => {
+            const prevItems = prev?.items ?? []
+            const mergedItems = targetDirPath
+              ? [
+                  ...prevItems.filter(
+                    (item) => !isMediaItemInDir(item.path, targetDirPath)
+                  ),
+                  ...Array.from(streamed.values()),
+                ]
+              : Array.from(streamed.values())
+            return {
+              folders: prev?.folders ?? [],
+              items: mergedItems,
+              lastScannedAt: lastScannedAt ?? prev?.lastScannedAt ?? null,
+            }
+          }
         )
       }
       const result = await scanMediaLibraryStream({
+        dirPath: targetDirPath,
+        forceProbe: options?.forceProbe,
         onProgress: (next) => {
           setProgress(next)
         },
@@ -113,13 +132,15 @@ export const useScanMediaLibrary = () => {
         },
       })
       syncCache(result.scannedAt)
-      return result
+      return { result, dirPath: targetDirPath }
     },
-    onSuccess: (result) => {
+    onSuccess: ({ result, dirPath }) => {
       setProgress(null)
       void queryClient.invalidateQueries({ queryKey: mediaKeys.all })
+      void queryClient.invalidateQueries({ queryKey: fsIndexKeys.all })
+      const prefix = dirPath ? "目录数据已更新" : "扫描完成"
       toast.success(
-        `扫描完成：共 ${result.scannedCount} 项（图片 ${result.counts.photos} · 视频 ${result.counts.videos} · 音乐 ${result.counts.music}）`
+        `${prefix}：共 ${result.scannedCount} 项（图片 ${result.counts.photos} · 视频 ${result.counts.videos} · 音乐 ${result.counts.music}）`
       )
     },
     onError: (error) => {

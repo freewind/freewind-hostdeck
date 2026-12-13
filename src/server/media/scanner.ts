@@ -210,10 +210,25 @@ export const listMediaItemsFromIndex = async (
  * - 通过 `freewind-fs-index search --with-attrs --jsonl` 检索并复用 attrs.db 中已有的新鲜属性；
  * - 仅对缺失新鲜属性的视频/音频执行 ffprobe，并把探测结果直接回写到 `freewind-fs-index attrs.db`。
  */
+const normalizeMediaPath = (value: string): string => {
+  const resolved = path.resolve(value)
+  return resolved.length > 1 ? resolved.replace(/\/+$/, "") : resolved
+}
+
+const isPathInsideRoot = (target: string, root: string): boolean => {
+  const normalizedTarget = normalizeMediaPath(target)
+  const normalizedRoot = normalizeMediaPath(root)
+  if (normalizedTarget === normalizedRoot) return true
+  if (normalizedRoot === "/") return normalizedTarget.startsWith("/")
+  return normalizedTarget.startsWith(`${normalizedRoot}/`)
+}
+
 export const scanMediaLibrary = async (
   store: MediaStore,
   options?: {
     fsIndex?: FreewindFsIndexClient
+    dirPath?: string
+    forceProbe?: boolean
     signal?: AbortSignal
     onBatch?: (items: MediaItem[], progress: MediaScanProgress) => void
     onProbeBatch?: (items: MediaItem[], progress: MediaScanProgress) => void
@@ -221,6 +236,23 @@ export const scanMediaLibrary = async (
   }
 ): Promise<ScanLibraryResult> => {
   const folders = store.listFolders()
+  const rawDirPath = options?.dirPath?.trim()
+  let searchTargets: { folderId: string; rootPath: string }[]
+  if (rawDirPath) {
+    const normalizedDir = normalizeMediaPath(rawDirPath)
+    const matchedFolder = folders.find((folder) =>
+      isPathInsideRoot(normalizedDir, folder.path)
+    )
+    if (!matchedFolder) {
+      throw new PublicOperationError(400, "指定目录不在已配置的媒体库目录内")
+    }
+    searchTargets = [{ folderId: matchedFolder.id, rootPath: normalizedDir }]
+  } else {
+    searchTargets = folders.map((folder) => ({
+      folderId: folder.id,
+      rootPath: folder.path,
+    }))
+  }
   const client = options?.fsIndex ?? getFsIndexClient()
   const status = await client.status(options?.signal)
   if (!status.ready) {
@@ -274,7 +306,11 @@ export const scanMediaLibrary = async (
   }
 
   const existingFolderPaths = Array.from(
-    new Set(folders.map((folder) => folder.path).filter((p) => existsSync(p)))
+    new Set(
+      searchTargets
+        .map((target) => target.rootPath)
+        .filter((p) => existsSync(p))
+    )
   )
   if (existingFolderPaths.length > 0) {
     options?.onProgress?.(
@@ -330,7 +366,10 @@ export const scanMediaLibrary = async (
     }
     discovered.push(item)
     counts[kind] += 1
-    if (!meta.probed && (kind === "videos" || kind === "music")) {
+    if (
+      (options?.forceProbe || !meta.probed) &&
+      (kind === "videos" || kind === "music")
+    ) {
       needProbe.push({ item, rawMtimeMs: mtimeMs })
     }
     if (streamEnabled) {
@@ -342,11 +381,11 @@ export const scanMediaLibrary = async (
   const extensions = [...ALL_MEDIA_EXTENSIONS]
   const excludeRules = SKIP_DIR_NAMES.map((name) => `${name}/`)
 
-  for (const folder of folders) {
+  for (const target of searchTargets) {
     if (options?.signal?.aborted) break
     if (discovered.length >= MAX_MEDIA_ITEMS) break
     await client.searchStream({
-      roots: [folder.path],
+      roots: [target.rootPath],
       kind: "file",
       noHidden: true,
       ext: extensions,
@@ -357,7 +396,7 @@ export const scanMediaLibrary = async (
       signal: options?.signal,
       onItem: (file) => {
         pushCandidate(
-          folder.id,
+          target.folderId,
           file.path,
           file.name,
           file.size,
@@ -447,7 +486,7 @@ export const scanMediaLibrary = async (
   )
   return {
     items: discovered,
-    folderCount: folders.length,
+    folderCount: searchTargets.length,
     counts,
     scannedAt: Date.now(),
   }

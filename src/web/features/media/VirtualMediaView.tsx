@@ -1,12 +1,26 @@
 import { useVirtualizer, type Virtualizer } from "@tanstack/react-virtual"
 import { Button } from "@web/components/ui/button"
 import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@web/components/ui/context-menu"
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@web/components/ui/dropdown-menu"
-import { Folder, MoreHorizontal, Trash2 } from "lucide-react"
+import {
+  DatabaseZap,
+  Folder,
+  MoreHorizontal,
+  RefreshCw,
+  Trash2,
+} from "lucide-react"
 import {
   Fragment,
   type ReactNode,
@@ -181,61 +195,122 @@ const DirectoryGroupHeader = ({
   title,
   subtitle,
   count,
+  onRefresh,
+  onUpdateData,
+  updating = false,
   onDelete,
   deleteDisabled = false,
 }: {
   title: string
   subtitle: string
   count: number
+  onRefresh?: () => void
+  onUpdateData?: () => void
+  updating?: boolean
   onDelete?: () => void
   deleteDisabled?: boolean
-}) => (
-  <div
-    title={subtitle}
-    className="flex items-start justify-between gap-2 rounded-md border bg-muted/40 px-3 py-1.5"
-  >
-    <div className="flex min-w-0 items-start gap-2">
-      <Folder
-        className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-        aria-hidden="true"
-      />
-      <span className="break-all text-xs font-semibold leading-snug">
-        {title}
-      </span>
-    </div>
-    <div className="flex shrink-0 items-center gap-1.5">
-      <Badge variant="secondary" className="shrink-0 text-[11px]">
-        {count} 项
-      </Badge>
-      {onDelete ? (
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                aria-label={`目录 ${title} 更多操作`}
-              />
-            }
-          >
-            <MoreHorizontal className="size-3.5" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem
-              variant="destructive"
-              disabled={deleteDisabled}
-              onClick={onDelete}
+}) => {
+  const hasMenu = Boolean(onRefresh || onUpdateData || onDelete)
+  const headerRow = (
+    <div
+      title={subtitle}
+      className="flex items-start justify-between gap-2 rounded-md border bg-muted/40 px-3 py-1.5"
+    >
+      <div className="flex min-w-0 items-start gap-2">
+        <Folder
+          className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+          aria-hidden="true"
+        />
+        <span className="break-all text-xs font-semibold leading-snug">
+          {title}
+        </span>
+      </div>
+      <div className="flex shrink-0 items-center gap-1.5">
+        <Badge variant="secondary" className="shrink-0 text-[11px]">
+          {count} 项
+        </Badge>
+        {hasMenu ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={`目录 ${title} 更多操作`}
+                />
+              }
             >
-              <Trash2 />
-              {deleteDisabled ? "根目录不可删除" : "删除"}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ) : null}
+              <MoreHorizontal className="size-3.5" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {onRefresh ? (
+                <DropdownMenuItem onClick={onRefresh}>
+                  <RefreshCw />
+                  刷新
+                </DropdownMenuItem>
+              ) : null}
+              {onUpdateData ? (
+                <DropdownMenuItem disabled={updating} onClick={onUpdateData}>
+                  <DatabaseZap />
+                  {updating ? "更新数据中…" : "更新数据"}
+                </DropdownMenuItem>
+              ) : null}
+              {(onRefresh || onUpdateData) && onDelete ? (
+                <DropdownMenuSeparator />
+              ) : null}
+              {onDelete ? (
+                <DropdownMenuItem
+                  variant="destructive"
+                  disabled={deleteDisabled}
+                  onClick={onDelete}
+                >
+                  <Trash2 />
+                  {deleteDisabled ? "根目录不可删除" : "删除"}
+                </DropdownMenuItem>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
+      </div>
     </div>
-  </div>
-)
+  )
+
+  if (!hasMenu) return headerRow
+
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger>{headerRow}</ContextMenuTrigger>
+      <ContextMenuContent>
+        {onRefresh ? (
+          <ContextMenuItem onClick={onRefresh}>
+            <RefreshCw />
+            刷新
+          </ContextMenuItem>
+        ) : null}
+        {onUpdateData ? (
+          <ContextMenuItem disabled={updating} onClick={onUpdateData}>
+            <DatabaseZap />
+            {updating ? "更新数据中…" : "更新数据"}
+          </ContextMenuItem>
+        ) : null}
+        {(onRefresh || onUpdateData) && onDelete ? (
+          <ContextMenuSeparator />
+        ) : null}
+        {onDelete ? (
+          <ContextMenuItem
+            variant="destructive"
+            disabled={deleteDisabled}
+            onClick={onDelete}
+          >
+            <Trash2 />
+            {deleteDisabled ? "根目录不可删除" : "删除"}
+          </ContextMenuItem>
+        ) : null}
+      </ContextMenuContent>
+    </ContextMenu>
+  )
+}
 
 type VirtualMediaDirectoryGridProps<T> = {
   groups: readonly MediaDirectoryGroup<T>[]
@@ -244,6 +319,9 @@ type VirtualMediaDirectoryGridProps<T> = {
   estimateRowHeight: (columnWidth: number) => number
   getItemKey: (item: T) => string
   renderItem: (item: T) => ReactNode
+  onRefreshDirectory?: (group: MediaDirectoryGroup<T>) => void
+  onUpdateDirectoryData?: (group: MediaDirectoryGroup<T>) => void
+  updatingDirPath?: string | null
   onDeleteDirectory?: (group: MediaDirectoryGroup<T>) => void
   canDeleteDirectory?: (group: MediaDirectoryGroup<T>) => boolean
   overscan?: number
@@ -258,6 +336,9 @@ export const VirtualMediaDirectoryGrid = <T,>({
   estimateRowHeight,
   getItemKey,
   renderItem,
+  onRefreshDirectory,
+  onUpdateDirectoryData,
+  updatingDirPath,
   onDeleteDirectory,
   canDeleteDirectory,
   overscan = 4,
@@ -370,6 +451,19 @@ export const VirtualMediaDirectoryGrid = <T,>({
                   title={entry.group.title}
                   subtitle={entry.group.subtitle}
                   count={entry.group.items.length}
+                  onRefresh={
+                    onRefreshDirectory
+                      ? () => onRefreshDirectory(entry.group)
+                      : undefined
+                  }
+                  onUpdateData={
+                    onUpdateDirectoryData
+                      ? () => onUpdateDirectoryData(entry.group)
+                      : undefined
+                  }
+                  updating={Boolean(
+                    updatingDirPath && updatingDirPath === entry.group.dirPath
+                  )}
                   onDelete={
                     onDeleteDirectory
                       ? () => onDeleteDirectory(entry.group)
@@ -511,6 +605,9 @@ type VirtualMediaDirectoryListProps<T> = {
   estimateItemHeight: number
   getItemKey: (item: T) => string
   renderItem: (item: T, index: number) => ReactNode
+  onRefreshDirectory?: (group: MediaDirectoryGroup<T>) => void
+  onUpdateDirectoryData?: (group: MediaDirectoryGroup<T>) => void
+  updatingDirPath?: string | null
   onDeleteDirectory?: (group: MediaDirectoryGroup<T>) => void
   canDeleteDirectory?: (group: MediaDirectoryGroup<T>) => boolean
   overscan?: number
@@ -522,6 +619,9 @@ export const VirtualMediaDirectoryList = <T,>({
   estimateItemHeight,
   getItemKey,
   renderItem,
+  onRefreshDirectory,
+  onUpdateDirectoryData,
+  updatingDirPath,
   onDeleteDirectory,
   canDeleteDirectory,
   overscan = 8,
@@ -622,6 +722,19 @@ export const VirtualMediaDirectoryList = <T,>({
                   title={entry.group.title}
                   subtitle={entry.group.subtitle}
                   count={entry.group.items.length}
+                  onRefresh={
+                    onRefreshDirectory
+                      ? () => onRefreshDirectory(entry.group)
+                      : undefined
+                  }
+                  onUpdateData={
+                    onUpdateDirectoryData
+                      ? () => onUpdateDirectoryData(entry.group)
+                      : undefined
+                  }
+                  updating={Boolean(
+                    updatingDirPath && updatingDirPath === entry.group.dirPath
+                  )}
                   onDelete={
                     onDeleteDirectory
                       ? () => onDeleteDirectory(entry.group)

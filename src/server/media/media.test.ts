@@ -185,8 +185,32 @@ describe("media library endpoints", () => {
     }
     expect(rescanBody.counts.photos).toBe(2)
     expect(rescanBody.items.some((i) => i.name === "fresh.svg")).toBe(true)
+    // 1.8 指定子目录 dirPath + forceProbe 局部更新索引并仅返回该子目录条目
+    const subDir = path.join(mediaDir, "sub")
+    writeFileSync(path.join(subDir, "sub-fresh.svg"), "<svg/>")
+    const subScanRes = await fetch(`${base}/api/media/scan`, {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ dirPath: subDir, forceProbe: true }),
+    })
+    expect(subScanRes.status).toBe(200)
+    const subScanBody = (await subScanRes.json()) as {
+      items: { name: string }[]
+    }
+    expect(subScanBody.items.map((i) => i.name).sort()).toEqual([
+      "nested.flac",
+      "sub-fresh.svg",
+    ])
+    const invalidDirRes = await fetch(`${base}/api/media/scan`, {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ dirPath: "/tmp/not-in-media-lib" }),
+    })
+    expect(invalidDirRes.status).toBe(400)
+
     // 清理新增文件并同步索引，避免影响后续断言
     rmSync(path.join(mediaDir, "fresh.svg"))
+    rmSync(path.join(subDir, "sub-fresh.svg"))
     await fetch(`${base}/api/media/scan`, { method: "POST", headers })
     expect(resultEvent?.data.scannedCount).toBe(4)
     expect(resultEvent?.data.counts).toEqual({ photos: 1, videos: 1, music: 2 })
