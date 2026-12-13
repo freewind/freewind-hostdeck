@@ -1,5 +1,6 @@
 import { downloadFileUrl } from "@shared/client-api"
 import { formatBytes, formatTimestamp } from "@shared/format"
+import { RecycleActionButton } from "@web/components/custom/RecycleActionButton"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import { Checkbox } from "@web/components/ui/checkbox"
@@ -66,6 +67,7 @@ export type TreeDeleteRequest = {
   title: string
   description: string
   confirmLabel: string
+  permanent: boolean
   paths: string[]
   displayItems: { path: string; kind: "dir" | "file" }[]
 }
@@ -141,9 +143,9 @@ type BranchProps = {
   onSelectFile: (file: FinderItem) => void
   onQuickLook: (file: FinderItem) => void
   onOpenDirectory: (dirPath: string) => void
-  onDeleteMatchedFiles: (node: ResultTreeDirNode) => void
-  onDeleteDirectory: (node: ResultTreeDirNode) => void
-  onDeleteFile: (file: FinderItem) => void
+  onDeleteMatchedFiles: (node: ResultTreeDirNode, permanent: boolean) => void
+  onDeleteDirectory: (node: ResultTreeDirNode, permanent: boolean) => void
+  onDeleteFile: (file: FinderItem, permanent: boolean) => void
 }
 
 const TreeDirBranch = ({
@@ -240,11 +242,29 @@ const TreeDirBranch = ({
       ? [
           {
             kind: "item" as const,
+            key: "recycle-matched",
+            label: `仅回收匹配文件（${node.matchedFileCount} 个 · ${formatBytes(node.totalSize)}）`,
+            icon: Trash2,
+            onSelect: () => onDeleteMatchedFiles(node, false),
+          },
+        ]
+      : []),
+    {
+      kind: "item",
+      key: "recycle-dir",
+      label: `回收整个目录「${node.leafName}」`,
+      icon: Trash2,
+      onSelect: () => onDeleteDirectory(node, false),
+    },
+    ...(node.matchedFileCount > 0
+      ? [
+          {
+            kind: "item" as const,
             key: "delete-matched",
-            label: `仅删除匹配文件（${node.matchedFileCount} 个 · ${formatBytes(node.totalSize)}）`,
+            label: `删除匹配文件（${node.matchedFileCount} 个 · ${formatBytes(node.totalSize)}）`,
             icon: Trash2,
             destructive: true,
-            onSelect: () => onDeleteMatchedFiles(node),
+            onSelect: () => onDeleteMatchedFiles(node, true),
           },
         ]
       : []),
@@ -254,7 +274,7 @@ const TreeDirBranch = ({
       label: `删除整个目录「${node.leafName}」`,
       icon: Trash2,
       destructive: true,
-      onSelect: () => onDeleteDirectory(node),
+      onSelect: () => onDeleteDirectory(node, true),
     },
   ]
 
@@ -467,11 +487,18 @@ const TreeDirBranch = ({
               { kind: "separator", key: "sep-2" },
               {
                 kind: "item",
+                key: "recycle",
+                label: "回收",
+                icon: Trash2,
+                onSelect: () => onDeleteFile(file, false),
+              },
+              {
+                kind: "item",
                 key: "delete",
-                label: "永久删除",
+                label: "删除",
                 icon: Trash2,
                 destructive: true,
-                onSelect: () => onDeleteFile(file),
+                onSelect: () => onDeleteFile(file, true),
               },
             ]
             return (
@@ -633,23 +660,28 @@ export const ResultTreeView = ({
     })
   }
 
-  const handleBatchDelete = () => {
+  const handleBatchDelete = (permanent: boolean) => {
     if (checkedMap.size === 0) return
     const displayItems = Array.from(checkedMap.entries()).map(
       ([path, kind]) => ({ path, kind })
     )
     const dirCount = displayItems.filter((i) => i.kind === "dir").length
     const fileCount = displayItems.length - dirCount
+    const verb = permanent ? "永久删除" : "回收"
     onRequestDelete({
-      title: `永久删除已勾选的 ${displayItems.length} 项？`,
-      description:
-        dirCount > 0
+      title: `${verb}已勾选的 ${displayItems.length} 项？`,
+      description: permanent
+        ? dirCount > 0
           ? `包含 ${dirCount} 个整个目录${fileCount > 0 ? `和 ${fileCount} 个文件` : ""}。删除整个目录会移除目录内所有文件（含非当前筛选类型的文件），此操作不可恢复：`
-          : `将从磁盘永久删除以下 ${fileCount} 个文件，此操作不可恢复：`,
+          : `将从磁盘永久删除以下 ${fileCount} 个文件，此操作不可恢复：`
+        : dirCount > 0
+          ? `包含 ${dirCount} 个整个目录${fileCount > 0 ? `和 ${fileCount} 个文件` : ""}。以下项目将移入系统废纸篓：`
+          : `以下 ${fileCount} 个文件将移入系统废纸篓：`,
       confirmLabel:
         dirCount > 0
-          ? `永久删除这 ${displayItems.length} 项`
-          : `永久删除这 ${fileCount} 个文件`,
+          ? `${verb}这 ${displayItems.length} 项`
+          : `${verb}这 ${fileCount} 个文件`,
+      permanent,
       paths: displayItems.map((i) => i.path),
       displayItems,
     })
@@ -766,16 +798,14 @@ export const ResultTreeView = ({
             >
               取消勾选
             </Button>
-            <Button
-              type="button"
+            <RecycleActionButton
               size="xs"
               variant="destructive"
-              onClick={handleBatchDelete}
-              className="gap-1"
-            >
-              <Trash2 className="size-3" />
-              删除选中 ({checkedMap.size})
-            </Button>
+              label={`回收选中 (${checkedMap.size})`}
+              permanentLabel={`删除选中 (${checkedMap.size})`}
+              onRecycle={() => handleBatchDelete(false)}
+              onPermanentDelete={() => handleBatchDelete(true)}
+            />
           </div>
         </div>
       ) : null}
@@ -808,11 +838,14 @@ export const ResultTreeView = ({
                 onSelectFile={onSelectItem}
                 onQuickLook={onQuickLook}
                 onOpenDirectory={onOpenDirectory}
-                onDeleteMatchedFiles={(node) =>
+                onDeleteMatchedFiles={(node, permanent) =>
                   onRequestDelete({
-                    title: `删除「${node.leafName}」下的 ${node.matchedFileCount} 个匹配文件？`,
-                    description: `仅删除此目录（含子目录）下当前命中的 ${node.matchedFileCount} 个文件（共 ${formatBytes(node.totalSize)}），不会删除同目录下的其他类型文件。此操作不可恢复：`,
-                    confirmLabel: `永久删除这 ${node.matchedFileCount} 个文件`,
+                    title: `${permanent ? "永久删除" : "回收"}「${node.leafName}」下的 ${node.matchedFileCount} 个匹配文件？`,
+                    description: permanent
+                      ? `仅删除此目录（含子目录）下当前命中的 ${node.matchedFileCount} 个文件（共 ${formatBytes(node.totalSize)}），不会删除同目录下的其他类型文件。此操作不可恢复：`
+                      : `仅将此目录（含子目录）下当前命中的 ${node.matchedFileCount} 个文件（共 ${formatBytes(node.totalSize)}）移入系统废纸篓，不影响同目录下的其他类型文件：`,
+                    confirmLabel: `${permanent ? "永久删除" : "回收"}这 ${node.matchedFileCount} 个文件`,
+                    permanent,
                     paths: node.allMatchedFilePaths,
                     displayItems: node.allMatchedFilePaths.map((p) => ({
                       path: p,
@@ -820,20 +853,26 @@ export const ResultTreeView = ({
                     })),
                   })
                 }
-                onDeleteDirectory={(node) =>
+                onDeleteDirectory={(node, permanent) =>
                   onRequestDelete({
-                    title: `永久删除整个目录「${node.leafName}」？`,
-                    description: `将从磁盘永久移除整个目录及其内部的全部文件与子目录（不仅限于当前筛选命中的 ${node.matchedFileCount} 个文件），此操作不可恢复：`,
-                    confirmLabel: `永久删除目录「${node.leafName}」`,
+                    title: `${permanent ? "永久删除" : "回收"}整个目录「${node.leafName}」？`,
+                    description: permanent
+                      ? `将从磁盘永久移除整个目录及其内部的全部文件与子目录（不仅限于当前筛选命中的 ${node.matchedFileCount} 个文件），此操作不可恢复：`
+                      : `将把整个目录及其内部的全部文件与子目录移入系统废纸篓（不仅限于当前筛选命中的 ${node.matchedFileCount} 个文件）：`,
+                    confirmLabel: `${permanent ? "永久删除" : "回收"}目录「${node.leafName}」`,
+                    permanent,
                     paths: [node.path],
                     displayItems: [{ path: node.path, kind: "dir" }],
                   })
                 }
-                onDeleteFile={(file) =>
+                onDeleteFile={(file, permanent) =>
                   onRequestDelete({
-                    title: `永久删除文件「${file.name}」？`,
-                    description: `将从磁盘永久删除此文件（${formatBytes(file.size)}），此操作不可恢复：`,
-                    confirmLabel: "永久删除此文件",
+                    title: `${permanent ? "永久删除" : "回收"}文件「${file.name}」？`,
+                    description: permanent
+                      ? `将从磁盘永久删除此文件（${formatBytes(file.size)}），此操作不可恢复：`
+                      : `将把此文件（${formatBytes(file.size)}）移入系统废纸篓：`,
+                    confirmLabel: permanent ? "永久删除此文件" : "回收此文件",
+                    permanent,
                     paths: [file.path],
                     displayItems: [{ path: file.path, kind: "file" }],
                   })

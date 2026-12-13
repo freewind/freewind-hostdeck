@@ -93,11 +93,15 @@ export const renameEntry = async (
  */
 export const deleteEntries = async (
   requestId: string,
-  paths: string[]
+  paths: string[],
+  options?: { permanent?: boolean }
 ): Promise<Execution<FileBatchResult>> =>
   runExecution<FileBatchResult>(() =>
     filesApi.api.files.entries.$delete({
-      query: { paths },
+      query: {
+        paths,
+        ...(options?.permanent ? { permanent: true } : {}),
+      },
       header: taskRequestHeaders(requestId),
     })
   )

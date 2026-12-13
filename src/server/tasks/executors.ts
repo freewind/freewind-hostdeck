@@ -381,6 +381,7 @@ export const taskExecutors: TaskExecutor[] = [
       if (!parsed.success) throw new Error("删除文件载荷非法")
       const outcome = await runDeleteTask({
         paths: parsed.data.paths,
+        permanent: parsed.data.permanent,
         report: (progress) => context.report(toTaskProgressOf(progress)),
       })
       return {

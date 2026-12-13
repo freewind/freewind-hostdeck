@@ -200,9 +200,14 @@ export const MediaLibraryPanel = ({
     readStoredGroupByDirectory
   )
   const [foldersOpen, setFoldersOpen] = useState(false)
-  const [deleteOpen, setDeleteOpen] = useState(false)
-  const [pendingDeleteDir, setPendingDeleteDir] =
-    useState<MediaDirectoryGroup<MediaItem> | null>(null)
+  const [deleteDialog, setDeleteDialog] = useState<{
+    open: boolean
+    permanent: boolean
+  }>({ open: false, permanent: false })
+  const [pendingDeleteDir, setPendingDeleteDir] = useState<{
+    group: MediaDirectoryGroup<MediaItem>
+    permanent: boolean
+  } | null>(null)
 
   const [previewPhotoId, setPreviewPhotoId] = useState<string | null>(null)
   const [zoomed, setZoomed] = useState(false)
@@ -679,7 +684,12 @@ export const MediaLibraryPanel = ({
             onToggleSelectionMode={selection.toggleSelectionMode}
             onSelectAll={selection.selectAll}
             onClearSelection={selection.clearSelection}
-            onRequestDelete={() => setDeleteOpen(true)}
+            onRequestRecycle={() =>
+              setDeleteDialog({ open: true, permanent: false })
+            }
+            onRequestPermanentDelete={() =>
+              setDeleteDialog({ open: true, permanent: true })
+            }
           />
         </div>
 
@@ -755,7 +765,9 @@ export const MediaLibraryPanel = ({
                 ? (scanMutation.variables?.dirPath ?? null)
                 : null
             }
-            onDeleteDirectory={setPendingDeleteDir}
+            onDeleteDirectory={(group, permanent) =>
+              setPendingDeleteDir({ group, permanent })
+            }
             canDeleteDirectory={canDeleteDirectory}
             renderItem={(item, idx) => {
               const selected = selection.selectedSet.has(item.id)
@@ -880,7 +892,9 @@ export const MediaLibraryPanel = ({
                 ? (scanMutation.variables?.dirPath ?? null)
                 : null
             }
-            onDeleteDirectory={setPendingDeleteDir}
+            onDeleteDirectory={(group, permanent) =>
+              setPendingDeleteDir({ group, permanent })
+            }
             canDeleteDirectory={canDeleteDirectory}
             renderItem={(item) => {
               const selected = selection.selectedSet.has(item.id)
@@ -1718,29 +1732,37 @@ export const MediaLibraryPanel = ({
       />
 
       <MediaDeleteDialog
-        open={deleteOpen}
+        open={deleteDialog.open}
+        permanent={deleteDialog.permanent}
         items={selectedItems}
-        onOpenChange={setDeleteOpen}
+        onOpenChange={(open) => setDeleteDialog((prev) => ({ ...prev, open }))}
         busy={deleteMutation.isPending}
         onConfirm={async () => {
-          await deleteMutation.mutateAsync(selectedItems.map((i) => i.id))
+          await deleteMutation.mutateAsync({
+            ids: selectedItems.map((i) => i.id),
+            permanent: deleteDialog.permanent,
+          })
           selection.clearSelection()
-          setDeleteOpen(false)
+          setDeleteDialog((prev) => ({ ...prev, open: false }))
         }}
       />
 
       <MediaDeleteDirectoryDialog
         open={pendingDeleteDir !== null}
-        title={pendingDeleteDir?.title ?? ""}
-        dirPath={pendingDeleteDir?.dirPath ?? ""}
-        itemCount={pendingDeleteDir?.items.length ?? 0}
+        permanent={pendingDeleteDir?.permanent ?? false}
+        title={pendingDeleteDir?.group.title ?? ""}
+        dirPath={pendingDeleteDir?.group.dirPath ?? ""}
+        itemCount={pendingDeleteDir?.group.items.length ?? 0}
         onOpenChange={(open) => {
           if (!open) setPendingDeleteDir(null)
         }}
         busy={deleteDirMutation.isPending}
         onConfirm={async () => {
           if (!pendingDeleteDir) return
-          await deleteDirMutation.mutateAsync(pendingDeleteDir.dirPath)
+          await deleteDirMutation.mutateAsync({
+            dirPath: pendingDeleteDir.group.dirPath,
+            permanent: pendingDeleteDir.permanent,
+          })
           selection.clearSelection()
           setPendingDeleteDir(null)
         }}

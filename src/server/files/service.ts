@@ -20,6 +20,7 @@ import path from "node:path"
 import type { Readable } from "node:stream"
 import { Transform } from "node:stream"
 import { pipeline } from "node:stream/promises"
+import { moveToTrash } from "@server/common/file-actions"
 import { PublicOperationError } from "@server/common/public-error"
 import { getFsIndexClient } from "@server/fs-index/client"
 import { resolveEffectiveFilesSettings } from "@server/server-config/service"
@@ -473,11 +474,20 @@ const removeTree = async (
   })
 }
 
+export type DeleteEntriesOptions = OperationOptions & {
+  /** 默认 false（回收至废纸篓）；为 true 时执行真实永久删除。 */
+  permanent?: boolean
+  /** 仅测试使用：替换废纸篓实现。 */
+  trash?: (target: string) => Promise<string>
+}
+
 export const deleteEntries = async (
   paths: string[],
-  options?: OperationOptions
+  options?: DeleteEntriesOptions
 ): Promise<FileBatchOutcome> => {
   const report = options?.report ?? noop
+  const permanent = options?.permanent === true
+  const trashTarget = options?.trash ?? moveToTrash
   const completed: string[] = []
   const failed: { path: string; message: string }[] = []
   const partial: { path: string; message: string }[] = []
@@ -485,9 +495,9 @@ export const deleteEntries = async (
   const removeFile = options?.io?.remove ?? rm
   report({
     done: 0,
-    total: null,
+    total: permanent ? null : paths.length,
     bytesDone: 0,
-    stage: "删除中",
+    stage: permanent ? "删除中" : "回收中",
     currentTarget: null,
   })
 
@@ -495,13 +505,26 @@ export const deleteEntries = async (
     const removedBefore = counter.removed
     try {
       const target = await resolveExistingPath(item)
-      await removeTree(
-        target,
-        counter,
-        report,
-        createTransferContext(),
-        removeFile
-      )
+      if (permanent) {
+        await removeTree(
+          target,
+          counter,
+          report,
+          createTransferContext(),
+          removeFile
+        )
+      } else {
+        await trashTarget(target)
+        counter.removed += 1
+        counter.done += 1
+        report({
+          done: counter.done,
+          total: paths.length,
+          bytesDone: counter.bytes,
+          stage: "回收中",
+          currentTarget: target,
+        })
+      }
       completed.push(target)
     } catch (error) {
       const removed = counter.removed - removedBefore

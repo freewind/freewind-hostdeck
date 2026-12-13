@@ -138,8 +138,11 @@ export const createMediaApp = (
       const body = c.req.valid("json")
       try {
         let deletedPaths: string[] = []
-        const result = deleteMediaItemsSafe(store, body.ids, (paths) => {
-          deletedPaths = paths
+        const result = await deleteMediaItemsSafe(store, body.ids, {
+          permanent: body.permanent,
+          onDeletedPaths: (paths) => {
+            deletedPaths = paths
+          },
         })
         if (deletedPaths.length > 0) {
           await applyFsIndexPatchBestEffort(
@@ -208,7 +211,9 @@ export const createMediaApp = (
     .openapi(mediaRoutes.deleteMediaDirectory, async (c) => {
       const body = c.req.valid("json")
       try {
-        const result = deleteMediaDirectorySafe(store, body.dirPath)
+        const result = await deleteMediaDirectorySafe(store, body.dirPath, {
+          permanent: body.permanent,
+        })
         await applyFsIndexPatchBestEffort(
           [{ op: "delete", path: result.deletedDirPath }],
           fsIndex

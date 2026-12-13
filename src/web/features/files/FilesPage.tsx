@@ -97,19 +97,27 @@ const isInputFocused = (target: EventTarget | null): boolean => {
   )
 }
 
-const buildDeleteStateForItems = (items: FinderItem[]): DeleteDialogState => {
+const buildDeleteStateForItems = (
+  items: FinderItem[],
+  permanent = false
+): DeleteDialogState => {
   const dirCount = items.filter((i) => i.kind === "dir").length
   const fileCount = items.length - dirCount
+  const verb = permanent ? "永久删除" : "回收"
   return {
-    title: `永久删除 ${items.length} 项？`,
-    description:
-      dirCount > 0
+    title: `${verb} ${items.length} 项？`,
+    description: permanent
+      ? dirCount > 0
         ? `包含 ${dirCount} 个目录${fileCount > 0 ? `和 ${fileCount} 个文件` : ""}。删除目录将移除其下全部内容，此操作无法撤销：`
-        : "将从磁盘永久删除以下文件，此操作无法撤销：",
+        : "将从磁盘永久删除以下文件，此操作无法撤销："
+      : dirCount > 0
+        ? `包含 ${dirCount} 个目录${fileCount > 0 ? `和 ${fileCount} 个文件` : ""}。以下项目将移入系统废纸篓：`
+        : "以下文件将移入系统废纸篓：",
     confirmLabel:
       items.length === 1
-        ? `永久删除「${items[0].name}」`
-        : `永久删除这 ${items.length} 项`,
+        ? `${verb}「${items[0].name}」`
+        : `${verb}这 ${items.length} 项`,
+    permanent,
     paths: items.map((i) => i.path),
     displayItems: items.map((i) => ({ path: i.path, kind: i.kind })),
   }
@@ -482,21 +490,24 @@ export const FilesPage = () => {
 
   const deleteAction = useTaskAction({
     kind: "files:delete",
-    target: (paths: string[]) => paths.join(","),
-    run: (reqId, paths: string[]) => deleteEntries(reqId, paths),
-    onCompleted: async (res) => {
+    target: (input: { paths: string[]; permanent: boolean }) =>
+      input.paths.join(","),
+    run: (reqId, input: { paths: string[]; permanent: boolean }) =>
+      deleteEntries(reqId, input.paths, { permanent: input.permanent }),
+    onCompleted: async (res, input) => {
       const completedPaths = res.completed.map(normalizePath)
       if (completedPaths.length > 0) {
         setConfirmedDeletedPaths((prev) =>
           Array.from(new Set([...prev, ...completedPaths]))
         )
       }
+      const verb = input.permanent ? "永久删除" : "回收"
       const issueCount = res.failed.length + (res.partial?.length ?? 0)
       if (issueCount === 0) {
-        toast.success(`已删除 ${completedPaths.length} 项`)
+        toast.success(`已${verb} ${completedPaths.length} 项`)
       } else {
         toast.warning(
-          `已删除 ${completedPaths.length} 项，${issueCount} 项需要核实`
+          `已${verb} ${completedPaths.length} 项，${issueCount} 项需要核实`
         )
       }
       setSelectedPaths(new Set())
@@ -807,7 +818,8 @@ export const FilesPage = () => {
       setLastSelectedPath(item.path)
     },
     onRename: (item) => setRenameTarget(item),
-    onDelete: (items) => setDeleteDialog(buildDeleteStateForItems(items)),
+    onDelete: (items, permanent = false) =>
+      setDeleteDialog(buildDeleteStateForItems(items, permanent)),
     onCopyClipboard: (items) => {
       setClipboard({ mode: "copy", paths: items.map((i) => i.path) })
       toast.success(`已拷贝 ${items.length} 项`)
@@ -883,7 +895,9 @@ export const FilesPage = () => {
       onOpen={handleOpenItem}
       onRevealParent={itemActions.onRevealParent}
       onRename={(item) => setRenameTarget(item)}
-      onDelete={(item) => setDeleteDialog(buildDeleteStateForItems([item]))}
+      onDelete={(item, permanent = false) =>
+        setDeleteDialog(buildDeleteStateForItems([item], permanent))
+      }
       onMove={(item) => setTransferState({ mode: "move", items: [item] })}
       onUpdateDirIndex={itemActions.onUpdateDirIndex}
       updatingDirIndex={rebuildIndexAction.busy}
@@ -1296,7 +1310,9 @@ export const FilesPage = () => {
         onSaveText={async (filePath, content) => {
           await saveTextAction.run({ path: filePath, content })
         }}
-        onDelete={(item) => setDeleteDialog(buildDeleteStateForItems([item]))}
+        onDelete={(item, permanent = false) =>
+          setDeleteDialog(buildDeleteStateForItems([item], permanent))
+        }
       />
 
       {/* 新建文件夹 / 文件弹窗 */}
@@ -1353,14 +1369,17 @@ export const FilesPage = () => {
         }}
       />
 
-      {/* 删除确认 AlertDialog */}
+      {/* 回收/删除确认 AlertDialog */}
       <FilesDeleteDialog
         state={deleteDialog}
         busy={deleteAction.busy}
         onClose={() => setDeleteDialog(null)}
         onConfirm={async () => {
           if (!deleteDialog) return
-          const ok = await deleteAction.run(deleteDialog.paths)
+          const ok = await deleteAction.run({
+            paths: deleteDialog.paths,
+            permanent: deleteDialog.permanent,
+          })
           if (ok) setDeleteDialog(null)
         }}
       />

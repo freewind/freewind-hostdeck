@@ -352,20 +352,22 @@ export const scanMediaLibraryStream = async (options?: {
 }
 
 export const deleteMediaItems = async (
-  ids: string[]
+  ids: string[],
+  options?: { permanent?: boolean }
 ): Promise<DeleteMediaItemsResponse> =>
   unwrapResponse<DeleteMediaItemsResponse>(
     await mediaApi.api.media.items.delete.$post({
-      json: { ids },
+      json: { ids, permanent: options?.permanent ?? false },
     })
   )
 
 export const deleteMediaDirectory = async (
-  dirPath: string
+  dirPath: string,
+  options?: { permanent?: boolean }
 ): Promise<DeleteMediaDirectoryResponse> =>
   unwrapResponse<DeleteMediaDirectoryResponse>(
     await mediaApi.api.media.directories.delete.$post({
-      json: { dirPath },
+      json: { dirPath, permanent: options?.permanent ?? false },
     })
   )
 

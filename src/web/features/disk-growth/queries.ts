@@ -2,11 +2,13 @@ import type { DiskGrowthSettings } from "@shared/api-contract"
 import {
   type ActionResponse,
   type DiskSnapshotDeleteResult,
+  type FileBatchResult,
   type GrowthEntry,
   TASK_KINDS,
   type TreeNode,
 } from "@shared/api-contract"
 import {
+  deleteEntries as deleteEntriesApi,
   deleteScans as deleteScansApi,
   fetchDiskGrowthSettings,
   fetchEntries,
@@ -208,6 +210,31 @@ export const useTrashEntry = () => {
     onCompleted: (result) => {
       refresh()
       toast.success(result.message)
+    },
+  })
+}
+
+export const usePermanentDeleteEntry = () => {
+  const client = useQueryClient()
+
+  const refresh = useCallback((): void => {
+    void client.invalidateQueries({ queryKey: diskGrowthKeys.all })
+  }, [client])
+
+  return useTaskAction<FileBatchResult, string>({
+    kind: TASK_KINDS.fileDelete,
+    target: (path) => fileTaskTarget([path]),
+    run: (requestId, path) =>
+      deleteEntriesApi(requestId, [path], { permanent: true }),
+    onCompleted: (result) => {
+      refresh()
+      if (result.failed.length === 0 && (result.partial?.length ?? 0) === 0) {
+        toast.success(`已永久删除 ${result.completed.length} 项`)
+      } else {
+        toast.warning(
+          `已永久删除 ${result.completed.length} 项，${result.failed.length + (result.partial?.length ?? 0)} 项需要核实`
+        )
+      }
     },
   })
 }

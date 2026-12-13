@@ -37,6 +37,7 @@ export { fileDirectoryTarget, fileMutationLockTarget, fileTaskTarget }
  */
 export const DeletePayloadSchema = z.object({
   paths: z.array(z.string().min(1)).min(1).max(64),
+  permanent: z.boolean().default(false),
 })
 export const TransferPayloadSchema = z.object({
   paths: z.array(z.string().min(1)).min(1).max(64),
@@ -191,9 +192,13 @@ const toReport =
 
 export const runDeleteTask = async (options: {
   paths: string[]
+  permanent?: boolean
   report: (progress: FileOperationProgress) => void
 }): Promise<{ result: FileBatchResult; message: string; partial: boolean }> => {
+  const permanent = options.permanent === true
+  const verb = permanent ? "永久删除" : "回收"
   const outcome = await deleteEntries(options.paths, {
+    permanent,
     report: toReport(options.report),
   })
   // 若目标已不存在于磁盘（例如历史已删但索引尚存的残留条目），也同步从索引中清理
@@ -217,8 +222,8 @@ export const runDeleteTask = async (options: {
     result: toResult(outcome),
     message:
       outcome.failed.length === 0 && (outcome.partial?.length ?? 0) === 0
-        ? `已删除 ${outcome.completed.length} 项`
-        : `已删除 ${outcome.completed.length} 项，${outcome.failed.length + (outcome.partial?.length ?? 0)} 项需要核实`,
+        ? `已${verb} ${outcome.completed.length} 项`
+        : `已${verb} ${outcome.completed.length} 项，${outcome.failed.length + (outcome.partial?.length ?? 0)} 项需要核实`,
     partial: outcome.failed.length > 0 || (outcome.partial?.length ?? 0) > 0,
   }
 }

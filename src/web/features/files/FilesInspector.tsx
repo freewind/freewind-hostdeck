@@ -1,5 +1,6 @@
 import { downloadFileUrl, previewFileUrl } from "@shared/client-api"
 import { formatBytes, formatTimestamp } from "@shared/format"
+import { RecycleActionButton } from "@web/components/custom/RecycleActionButton"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import { ScrollArea } from "@web/components/ui/scroll-area"
@@ -15,7 +16,6 @@ import {
   FolderOpen,
   Pencil,
   RefreshCw,
-  Trash2,
 } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
@@ -37,7 +37,7 @@ type Props = {
   onOpen: (item: FinderItem) => void
   onRevealParent: (item: FinderItem) => void
   onRename: (item: FinderItem) => void
-  onDelete: (item: FinderItem) => void
+  onDelete: (item: FinderItem, permanent?: boolean) => void
   onMove: (item: FinderItem) => void
   onToggleFavorite: (item: FinderItem) => void
   onUpdateDirIndex?: (item: FinderItem) => void
@@ -255,16 +255,12 @@ export const FilesInspector = ({
               </Button>
             </>
           ) : null}
-          <Button
-            type="button"
+          <RecycleActionButton
             size="xs"
             variant="outline"
-            className="gap-1 text-destructive hover:text-destructive"
-            onClick={() => onDelete(item)}
-          >
-            <Trash2 className="size-3" />
-            删除
-          </Button>
+            onRecycle={() => onDelete(item, false)}
+            onPermanentDelete={() => onDelete(item, true)}
+          />
         </div>
 
         <Separator />

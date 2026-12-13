@@ -13,6 +13,7 @@ import {
 type MediaDeleteDialogProps = {
   open: boolean
   items: MediaItem[]
+  permanent?: boolean
   onOpenChange: (open: boolean) => void
   onConfirm: () => Promise<void>
   busy?: boolean
@@ -21,6 +22,7 @@ type MediaDeleteDialogProps = {
 export const MediaDeleteDialog = ({
   open,
   items,
+  permanent = false,
   onOpenChange,
   onConfirm,
   busy = false,
@@ -29,10 +31,14 @@ export const MediaDeleteDialog = ({
     <AlertDialogContent>
       <AlertDialogHeader>
         <AlertDialogTitle>
-          从磁盘删除选中的 {items.length} 个文件？
+          {permanent
+            ? `永久删除选中的 ${items.length} 个文件？`
+            : `回收选中的 ${items.length} 个文件？`}
         </AlertDialogTitle>
         <AlertDialogDescription>
-          删除后无法恢复，以下文件将从配置目录及索引中永久移除：
+          {permanent
+            ? "删除后无法恢复，以下文件将从配置目录及索引中永久移除："
+            : "以下文件将移入系统废纸篓，并从媒体索引中移除："}
         </AlertDialogDescription>
       </AlertDialogHeader>
       <ul className="max-h-48 overflow-y-auto rounded-md border p-2 text-xs">
@@ -47,10 +53,10 @@ export const MediaDeleteDialog = ({
         <ActionButton
           variant="destructive"
           busy={busy}
-          busyLabel="删除中…"
+          busyLabel={permanent ? "删除中…" : "回收中…"}
           onClick={() => void onConfirm()}
         >
-          确认删除
+          {permanent ? "确认删除" : "确认回收"}
         </ActionButton>
       </AlertDialogFooter>
     </AlertDialogContent>
@@ -62,6 +68,7 @@ type MediaDeleteDirectoryDialogProps = {
   title: string
   dirPath: string
   itemCount: number
+  permanent?: boolean
   onOpenChange: (open: boolean) => void
   onConfirm: () => Promise<void>
   busy?: boolean
@@ -72,6 +79,7 @@ export const MediaDeleteDirectoryDialog = ({
   title,
   dirPath,
   itemCount,
+  permanent = false,
   onOpenChange,
   onConfirm,
   busy = false,
@@ -79,10 +87,13 @@ export const MediaDeleteDirectoryDialog = ({
   <AlertDialog open={open} onOpenChange={onOpenChange}>
     <AlertDialogContent>
       <AlertDialogHeader>
-        <AlertDialogTitle>从磁盘永久删除该目录？</AlertDialogTitle>
+        <AlertDialogTitle>
+          {permanent ? "从磁盘永久删除该目录？" : "回收该目录到废纸篓？"}
+        </AlertDialogTitle>
         <AlertDialogDescription>
-          删除后无法恢复，将从磁盘永久移除该目录及其中的全部文件与子目录（当前索引包含{" "}
-          {itemCount} 项媒体文件）：
+          {permanent
+            ? `删除后无法恢复，将从磁盘永久移除该目录及其中的全部文件与子目录（当前索引包含 ${itemCount} 项媒体文件）：`
+            : `将把该目录及其中的全部文件与子目录移入系统废纸篓（当前索引包含 ${itemCount} 项媒体文件）：`}
         </AlertDialogDescription>
       </AlertDialogHeader>
       <div className="space-y-1 rounded-md border bg-muted/40 p-2.5 text-xs">
@@ -96,10 +107,10 @@ export const MediaDeleteDirectoryDialog = ({
         <ActionButton
           variant="destructive"
           busy={busy}
-          busyLabel="删除中…"
+          busyLabel={permanent ? "删除中…" : "回收中…"}
           onClick={() => void onConfirm()}
         >
-          确认删除目录
+          {permanent ? "确认删除目录" : "确认回收目录"}
         </ActionButton>
       </AlertDialogFooter>
     </AlertDialogContent>

@@ -1,5 +1,6 @@
 import { downloadFileUrl, previewFileUrl } from "@shared/client-api"
 import { formatBytes, formatTimestamp } from "@shared/format"
+import { RecycleActionButton } from "@web/components/custom/RecycleActionButton"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
@@ -17,7 +18,6 @@ import {
   FolderOpen,
   Pencil,
   Save,
-  Trash2,
 } from "lucide-react"
 import { useEffect, useState } from "react"
 import { getKindLabel, getPreviewKind } from "./domain"
@@ -38,7 +38,7 @@ type Props = {
   onNext: () => void
   onOpenDirectory: (path: string) => void
   onSaveText: (path: string, content: string) => Promise<void>
-  onDelete?: (item: FinderItem) => void
+  onDelete?: (item: FinderItem, permanent?: boolean) => void
 }
 
 export const QuickLookDialog = ({
@@ -205,16 +205,12 @@ export const QuickLookDialog = ({
               </>
             )}
             {onDelete ? (
-              <Button
-                type="button"
-                variant="outline"
+              <RecycleActionButton
                 size="xs"
-                className="gap-1 text-destructive hover:text-destructive"
-                onClick={() => onDelete(item)}
-              >
-                <Trash2 className="size-3" />
-                删除
-              </Button>
+                variant="outline"
+                onRecycle={() => onDelete(item, false)}
+                onPermanentDelete={() => onDelete(item, true)}
+              />
             ) : null}
           </div>
         </DialogHeader>

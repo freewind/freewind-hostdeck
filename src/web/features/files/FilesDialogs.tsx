@@ -202,6 +202,8 @@ export type DeleteDialogState = {
   title: string
   description: string
   confirmLabel: string
+  /** 默认 false（回收至废纸篓）；true 表示真实永久删除。 */
+  permanent: boolean
   paths: string[]
   displayItems: { path: string; kind: "dir" | "file" }[]
 }
@@ -213,7 +215,7 @@ type DeleteDialogProps = {
   onConfirm: () => void
 }
 
-/** 危险删除确认：按规范使用 AlertDialog，完整展示路径与类型，采用动作化按钮文案。 */
+/** 危险操作确认：按规范使用 AlertDialog，完整展示路径与类型，采用动作化按钮文案。 */
 export const FilesDeleteDialog = ({
   state,
   busy,
@@ -226,9 +228,14 @@ export const FilesDeleteDialog = ({
   >
     <AlertDialogContent className="sm:max-w-lg">
       <AlertDialogHeader>
-        <AlertDialogTitle>{state?.title ?? "永久删除"}</AlertDialogTitle>
+        <AlertDialogTitle>
+          {state?.title ?? (state?.permanent ? "永久删除" : "回收")}
+        </AlertDialogTitle>
         <AlertDialogDescription>
-          {state?.description ?? "将从磁盘永久删除以下项目，此操作无法撤销："}
+          {state?.description ??
+            (state?.permanent
+              ? "将从磁盘永久删除以下项目，此操作无法撤销："
+              : "将把以下项目移入系统废纸篓：")}
         </AlertDialogDescription>
       </AlertDialogHeader>
       <ul className="max-h-56 space-y-1 overflow-y-auto rounded-md border bg-muted/40 p-2.5 text-xs">
@@ -256,10 +263,10 @@ export const FilesDeleteDialog = ({
         <ActionButton
           variant="destructive"
           busy={busy}
-          busyLabel="删除中…"
+          busyLabel={state?.permanent ? "删除中…" : "回收中…"}
           onClick={onConfirm}
         >
-          {state?.confirmLabel ?? "永久删除"}
+          {state?.confirmLabel ?? (state?.permanent ? "永久删除" : "确认回收")}
         </ActionButton>
       </AlertDialogFooter>
     </AlertDialogContent>

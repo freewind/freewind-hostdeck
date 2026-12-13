@@ -34,6 +34,8 @@ export const PathQuerySchema = z.object({
  */
 export const PathsQuerySchema = z.object({
   paths: stringArrayQuery(z.array(z.string().min(1)).min(1).max(64)),
+  /** 默认 false（回收至系统废纸篓）；仅显式传 true 时执行真实永久删除。 */
+  permanent: booleanQuery(false),
 })
 
 export const CreateEntryBodySchema = z.object({

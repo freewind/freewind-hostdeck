@@ -1,5 +1,6 @@
 import type { GrowthEntry } from "@shared/api-contract"
 import { describeError, formatBytes, formatSignedBytes } from "@shared/format"
+import { RecycleDropdownMenuItems } from "@web/components/custom/RecycleActionButton"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -34,6 +35,7 @@ import {
 } from "@web/components/ui/tooltip"
 import {
   useChildren,
+  usePermanentDeleteEntry,
   useRevealEntry,
   useTrashEntry,
 } from "@web/features/disk-growth/queries"
@@ -46,7 +48,6 @@ import {
   Folder,
   FolderOpen,
   MoreHorizontal,
-  Trash2,
 } from "lucide-react"
 import { type ReactNode, useMemo, useState } from "react"
 import { FileIcon } from "@/components/freewind/file-icon"
@@ -169,9 +170,12 @@ export const BranchRow = ({
   onNotice,
   children,
 }: BranchRowProps) => {
-  const [confirmOpen, setConfirmOpen] = useState(false)
+  const [confirmMode, setConfirmMode] = useState<"trash" | "permanent" | null>(
+    null
+  )
   const reveal = useRevealEntry()
   const trash = useTrashEntry()
+  const permanentDelete = usePermanentDeleteEntry()
   const isExpandable = entry.kind === "dir" && !entry.folded
 
   const copyRow = async (): Promise<void> => {
@@ -278,32 +282,47 @@ export const BranchRow = ({
                 在访达中打开
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem
-                variant="destructive"
-                onClick={() => setConfirmOpen(true)}
-              >
-                <Trash2 />
-                移到废纸篓
-              </DropdownMenuItem>
+              <RecycleDropdownMenuItems
+                onRecycle={() => setConfirmMode("trash")}
+                onPermanentDelete={() => setConfirmMode("permanent")}
+              />
             </DropdownMenuContent>
           </DropdownMenu>
-          <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+          <AlertDialog
+            open={confirmMode !== null}
+            onOpenChange={(open) => {
+              if (!open) setConfirmMode(null)
+            }}
+          >
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>移到废纸篓？</AlertDialogTitle>
-                <AlertDialogDescription>{entry.path}</AlertDialogDescription>
+                <AlertDialogTitle>
+                  {confirmMode === "permanent"
+                    ? "从磁盘永久删除？"
+                    : "回收至废纸篓？"}
+                </AlertDialogTitle>
+                <AlertDialogDescription>
+                  {confirmMode === "permanent"
+                    ? `删除后无法恢复：${entry.path}`
+                    : entry.path}
+                </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>取消</AlertDialogCancel>
                 <AlertDialogAction
                   variant="destructive"
-                  disabled={trash.busy}
+                  disabled={trash.busy || permanentDelete.busy}
                   onClick={() => {
-                    setConfirmOpen(false)
-                    void trash.run(entry.path)
+                    const mode = confirmMode
+                    setConfirmMode(null)
+                    if (mode === "permanent") {
+                      void permanentDelete.run(entry.path)
+                    } else {
+                      void trash.run(entry.path)
+                    }
                   }}
                 >
-                  移到废纸篓
+                  {confirmMode === "permanent" ? "确认删除" : "确认回收"}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>

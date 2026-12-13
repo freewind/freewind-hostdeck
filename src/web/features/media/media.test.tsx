@@ -415,22 +415,24 @@ describe("media feature pages", () => {
     ).not.toBeNull()
     expect(screen.getByText("媒体根目录")).toBeTruthy()
 
-    // 在分组头「...」菜单中点击删除子目录，弹出确认框并确认删除
+    // 在分组头「...」菜单中同时提供「回收」与「删除」：先测真实删除
     mockClientApi.deleteMediaDirectory.mockResolvedValueOnce({
       deletedDirPath: "/tmp/media/sub/deep",
       removedItemCount: 1,
-      message: "已从磁盘删除目录：deep",
+      message: "已从磁盘永久删除目录：deep",
     })
     await user.click(
       screen.getByRole("button", { name: "目录 sub/deep 更多操作" })
     )
+    expect(await screen.findByRole("menuitem", { name: "回收" })).toBeTruthy()
     await user.click(await screen.findByRole("menuitem", { name: "删除" }))
     expect(await screen.findByText("从磁盘永久删除该目录？")).toBeTruthy()
     expect(screen.getByText("/tmp/media/sub/deep")).toBeTruthy()
     await user.click(screen.getByRole("button", { name: "确认删除目录" }))
     await waitFor(() => {
       expect(mockClientApi.deleteMediaDirectory).toHaveBeenCalledWith(
-        "/tmp/media/sub/deep"
+        "/tmp/media/sub/deep",
+        { permanent: true }
       )
     })
 

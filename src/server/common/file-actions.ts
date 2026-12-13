@@ -1,13 +1,25 @@
 import { execFile } from "node:child_process"
-import { existsSync, mkdirSync, renameSync, statSync } from "node:fs"
+import {
+  cpSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  renameSync,
+  rmSync,
+} from "node:fs"
 import { homedir } from "node:os"
 import path from "node:path"
 import { resolveCliBin } from "./cli"
 
-const TRASH_DIR =
+const defaultTrashDir = (): string =>
   process.platform === "linux"
     ? path.join(homedir(), ".local", "share", "Trash", "files")
     : path.join(homedir(), ".Trash")
+
+export const resolveTrashDir = (override?: string): string => {
+  const candidate = override?.trim() || process.env.HOSTDECK_TRASH_DIR?.trim()
+  return candidate ? path.resolve(candidate) : defaultTrashDir()
+}
 
 const run = (command: string, args: string[]): Promise<void> =>
   new Promise((resolve, reject) => {
@@ -39,19 +51,37 @@ export const revealInFinder = async (target: string): Promise<string> => {
   return `已在访达中显示：${target}`
 }
 
-/** 移到废纸篓（同名时追加时间戳，避免覆盖）。 */
-export const moveToTrash = async (target: string): Promise<string> => {
+/** 移到废纸篓（同名时追加时间戳，避免覆盖；跨卷移动时自动复制后移除源路径）。 */
+export const moveToTrash = async (
+  target: string,
+  options?: { trashDir?: string }
+): Promise<string> => {
   assertExists(target)
-  if (target.startsWith(`${TRASH_DIR}/`) || target === TRASH_DIR) {
+  const trashDir = resolveTrashDir(options?.trashDir)
+  if (target.startsWith(`${trashDir}${path.sep}`) || target === trashDir) {
     throw new Error("该路径已在废纸篓中")
   }
-  mkdirSync(TRASH_DIR, { recursive: true })
-  let destination = path.join(TRASH_DIR, path.basename(target))
+  mkdirSync(trashDir, { recursive: true })
+  const baseName = path.basename(target)
+  let destination = path.join(trashDir, baseName)
   if (existsSync(destination)) {
     const stamp = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14)
-    destination = path.join(TRASH_DIR, `${stamp}-${path.basename(target)}`)
+    const suffix = Math.random().toString(16).slice(2, 6)
+    destination = path.join(trashDir, `${stamp}-${suffix}-${baseName}`)
   }
-  const isDirectory = statSync(target).isDirectory()
-  renameSync(target, destination)
+  const info = lstatSync(target)
+  const isDirectory = info.isDirectory()
+  try {
+    renameSync(target, destination)
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException | undefined)?.code
+    if (code !== "EXDEV") throw error
+    cpSync(target, destination, {
+      recursive: isDirectory,
+      preserveTimestamps: true,
+      verbatimSymlinks: true,
+    })
+    rmSync(target, { recursive: isDirectory, force: false })
+  }
   return `已移到废纸篓：${target}${isDirectory ? "（目录）" : ""}`
 }

@@ -6,6 +6,7 @@ import {
   MEDIA_GRID_LIMITS,
 } from "@shared/media"
 import { ActionButton } from "@web/components/custom/ActionButton"
+import { RecycleActionButton } from "@web/components/custom/RecycleActionButton"
 import { Button } from "@web/components/ui/button"
 import {
   DropdownMenu,
@@ -42,7 +43,6 @@ import {
   Plus,
   RefreshCw,
   Search,
-  Trash2,
   Upload,
   X,
 } from "lucide-react"
@@ -111,7 +111,8 @@ type MediaToolbarProps = {
   onToggleSelectionMode: () => void
   onSelectAll: () => void
   onClearSelection: () => void
-  onRequestDelete: () => void
+  onRequestRecycle: () => void
+  onRequestPermanentDelete: () => void
 }
 
 const ACCEPT_EXTENSIONS = ALL_MEDIA_EXTENSIONS.map((ext) => `.${ext}`).join(",")
@@ -144,7 +145,8 @@ export const MediaToolbar = ({
   onToggleSelectionMode,
   onSelectAll,
   onClearSelection,
-  onRequestDelete,
+  onRequestRecycle,
+  onRequestPermanentDelete,
 }: MediaToolbarProps) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const [discoverOpen, setDiscoverOpen] = useState(false)
@@ -447,16 +449,13 @@ export const MediaToolbar = ({
               <Download className="size-3.5" />
               下载{selectedItems.length > 1 ? " (ZIP)" : ""}
             </Button>
-            <Button
-              type="button"
+            <RecycleActionButton
               variant="destructive"
               size="sm"
               disabled={selectedItems.length === 0}
-              onClick={onRequestDelete}
-            >
-              <Trash2 className="size-3.5" />
-              删除
-            </Button>
+              onRecycle={onRequestRecycle}
+              onPermanentDelete={onRequestPermanentDelete}
+            />
           </div>
         </div>
       ) : null}

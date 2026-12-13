@@ -1,5 +1,6 @@
 import { downloadFileUrl, previewFileUrl } from "@shared/client-api"
 import { formatBytes, formatTimestamp } from "@shared/format"
+import { RecycleContextMenuItems } from "@web/components/custom/RecycleActionButton"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
@@ -32,7 +33,6 @@ import {
   RefreshCw,
   Scissors,
   Tag,
-  Trash2,
 } from "lucide-react"
 import { type MouseEvent, type ReactNode, useState } from "react"
 import {
@@ -61,7 +61,7 @@ export type FinderItemActions = {
   onQuickLook: (item: FinderItem) => void
   onRevealParent: (item: FinderItem) => void
   onRename: (item: FinderItem) => void
-  onDelete: (items: FinderItem[]) => void
+  onDelete: (items: FinderItem[], permanent?: boolean) => void
   onCopyClipboard: (items: FinderItem[]) => void
   onCutClipboard: (items: FinderItem[]) => void
   onPasteHere: () => void
@@ -194,13 +194,12 @@ const ItemContextMenu = ({
           </ContextMenuSubContent>
         </ContextMenuSub>
         <ContextMenuSeparator />
-        <ContextMenuItem
-          variant="destructive"
-          onClick={() => actions.onDelete(targets)}
-        >
-          <Trash2 className="mr-2 size-3.5" />
-          永久删除 {targets.length > 1 ? `(${targets.length} 项)` : ""}
-        </ContextMenuItem>
+        <RecycleContextMenuItems
+          recycleLabel={`回收${targets.length > 1 ? ` (${targets.length} 项)` : ""}`}
+          permanentLabel={`删除${targets.length > 1 ? ` (${targets.length} 项)` : ""}`}
+          onRecycle={() => actions.onDelete(targets, false)}
+          onPermanentDelete={() => actions.onDelete(targets, true)}
+        />
       </ContextMenuContent>
     </ContextMenu>
   )

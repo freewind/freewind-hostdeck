@@ -156,16 +156,18 @@ export const useScanMediaLibrary = () => {
 export const useDeleteMediaItems = () => {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (ids: string[]) => deleteMediaItems(ids),
-    onSuccess: (result) => {
+    mutationFn: (input: { ids: string[]; permanent?: boolean }) =>
+      deleteMediaItems(input.ids, { permanent: input.permanent }),
+    onSuccess: (result, input) => {
       void queryClient.invalidateQueries({ queryKey: mediaKeys.all })
+      const verb = input.permanent ? "永久删除" : "回收"
       if (result.failed.length > 0) {
         toast.warning(
-          `已删除 ${result.deletedIds.length} 项，失败 ${result.failed.length} 项`
+          `已${verb} ${result.deletedIds.length} 项，失败 ${result.failed.length} 项`
         )
       } else {
         toast.success(
-          result.message || `已从磁盘删除 ${result.deletedIds.length} 个文件`
+          result.message || `已${verb} ${result.deletedIds.length} 个文件`
         )
       }
     },
@@ -178,10 +180,14 @@ export const useDeleteMediaItems = () => {
 export const useDeleteMediaDirectory = () => {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (dirPath: string) => deleteMediaDirectory(dirPath),
-    onSuccess: (result) => {
+    mutationFn: (input: { dirPath: string; permanent?: boolean }) =>
+      deleteMediaDirectory(input.dirPath, { permanent: input.permanent }),
+    onSuccess: (result, input) => {
       void queryClient.invalidateQueries({ queryKey: mediaKeys.all })
-      toast.success(result.message || "已从磁盘删除目录")
+      toast.success(
+        result.message ||
+          (input.permanent ? "已从磁盘永久删除目录" : "已回收目录至废纸篓")
+      )
     },
     onError: (error) => {
       toast.error(describeError(error))

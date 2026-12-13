@@ -172,6 +172,8 @@ export const MediaScanResponseSchema = z.object({
 
 export const DeleteMediaItemsBodySchema = z.object({
   ids: z.array(z.string().trim().min(1)).min(1).max(200),
+  /** 默认 false（回收至系统废纸篓）；仅显式传 true 时执行真实永久删除。 */
+  permanent: z.boolean().default(false),
 })
 
 export const DeleteMediaItemsResponseSchema = z.object({
@@ -187,6 +189,8 @@ export const DeleteMediaItemsResponseSchema = z.object({
 
 export const DeleteMediaDirectoryBodySchema = z.object({
   dirPath: z.string().trim().min(1, "缺少目录路径"),
+  /** 默认 false（回收至系统废纸篓）；仅显式传 true 时执行真实永久删除。 */
+  permanent: z.boolean().default(false),
 })
 
 export const DeleteMediaDirectoryResponseSchema = z.object({

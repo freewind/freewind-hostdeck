@@ -391,20 +391,45 @@ describe("FilesPage", () => {
       expect.objectContaining({ limit: 10000 })
     )
 
-    // 通过「...」菜单删除单个视频：弹出 AlertDialog 确认后执行删除并从树中即时隐藏
+    // 通过「...」菜单回收单个视频：弹出 AlertDialog 确认后执行回收（permanent=false）并从树中即时隐藏
     fireEvent.click(screen.getByLabelText("文件 demo-1.mp4 操作菜单"))
-    fireEvent.click(await screen.findByText("永久删除"))
-    expect(await screen.findByText("永久删除文件「demo-1.mp4」？")).toBeTruthy()
-    fireEvent.click(screen.getByText("永久删除此文件"))
+    fireEvent.click(await screen.findByText("回收"))
+    expect(await screen.findByText("回收文件「demo-1.mp4」？")).toBeTruthy()
+    fireEvent.click(screen.getByText("回收此文件"))
 
     await waitFor(() => {
-      expect(mockDeleteEntries).toHaveBeenCalledWith(expect.any(String), [
-        "/Users/tester/Movies/demo-1.mp4",
-      ])
+      expect(mockDeleteEntries).toHaveBeenCalledWith(
+        expect.any(String),
+        ["/Users/tester/Movies/demo-1.mp4"],
+        { permanent: false }
+      )
     })
     await waitFor(() => {
       expect(screen.queryByText("demo-1.mp4")).toBeNull()
     })
     expect(screen.getByText("demo-2.mov")).toBeTruthy()
+
+    // 同一菜单也提供真实「删除」入口（permanent=true）
+    mockDeleteEntries.mockResolvedValueOnce({
+      kind: "completed",
+      status: 200,
+      body: {
+        completed: ["/Users/tester/Movies/demo-2.mov"],
+        failed: [],
+        partial: [],
+      },
+    })
+    fireEvent.click(screen.getByLabelText("文件 demo-2.mov 操作菜单"))
+    fireEvent.click(await screen.findByText("删除"))
+    expect(await screen.findByText("永久删除文件「demo-2.mov」？")).toBeTruthy()
+    fireEvent.click(screen.getByText("永久删除此文件"))
+
+    await waitFor(() => {
+      expect(mockDeleteEntries).toHaveBeenCalledWith(
+        expect.any(String),
+        ["/Users/tester/Movies/demo-2.mov"],
+        { permanent: true }
+      )
+    })
   })
 })

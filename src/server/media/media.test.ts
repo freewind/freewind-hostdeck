@@ -2,6 +2,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   realpathSync,
   rmSync,
   writeFileSync,
@@ -20,6 +21,7 @@ import { deduplicateInFlight, parseThumbWidthBucket } from "./transfer"
 
 const tempDirs: string[] = []
 const servers: http.Server[] = []
+const originalTrashDir = process.env.HOSTDECK_TRASH_DIR
 
 const createTempDir = (prefix: string): string => {
   const dir = mkdtempSync(path.join(os.tmpdir(), prefix))
@@ -38,6 +40,11 @@ const listenApp = (app: ReturnType<typeof createApp>): Promise<number> =>
   })
 
 afterEach(async () => {
+  if (originalTrashDir === undefined) {
+    delete process.env.HOSTDECK_TRASH_DIR
+  } else {
+    process.env.HOSTDECK_TRASH_DIR = originalTrashDir
+  }
   await Promise.all(
     servers.splice(0).map(
       (server) =>
@@ -53,6 +60,8 @@ afterEach(async () => {
 
 describe("media library endpoints", () => {
   it("支持统一配置目录并同时扫描图片/视频/音乐、Range 流式读取、上传与删除", async () => {
+    const trashDir = createTempDir("cm-media-trash-")
+    process.env.HOSTDECK_TRASH_DIR = trashDir
     const dbDir = createTempDir("cm-media-db-")
     const mediaDir = realpathSync(createTempDir("cm-media-files-"))
     mkdirSync(path.join(mediaDir, "sub"), { recursive: true })
@@ -253,8 +262,41 @@ describe("media library endpoints", () => {
       body: JSON.stringify({ ids: [uploaded.id] }),
     })
     expect(delRes.status).toBe(200)
-    const delBody = (await delRes.json()) as { deletedIds: string[] }
+    const delBody = (await delRes.json()) as {
+      deletedIds: string[]
+      message: string
+    }
     expect(delBody.deletedIds).toEqual([uploaded.id])
+    expect(delBody.message).toContain("已回收")
+    // 默认回收：文件进入临时废纸篓目录，而非直接销毁
+    expect(readdirSync(trashDir).some((n) => n.endsWith("new.mp3"))).toBe(true)
+
+    // 显式 permanent=true 走真实永久删除（不再进入废纸篓）
+    const permUploadRes = await fetch(
+      `${base}/api/media/upload?folderId=${folder.id}&fileName=perm.mp3`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/octet-stream" },
+        body: "perm-audio",
+      }
+    )
+    expect(permUploadRes.status).toBe(201)
+    const permUploaded = (await permUploadRes.json()) as { id: string }
+    const permDelRes = await fetch(`${base}/api/media/items/delete`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ ids: [permUploaded.id], permanent: true }),
+    })
+    expect(permDelRes.status).toBe(200)
+    const permDelBody = (await permDelRes.json()) as {
+      deletedIds: string[]
+      message: string
+    }
+    expect(permDelBody.deletedIds).toEqual([permUploaded.id])
+    expect(permDelBody.message).toContain("已永久删除")
+    expect(readdirSync(trashDir).some((n) => n.endsWith("perm.mp3"))).toBe(
+      false
+    )
 
     // 4. 删除子目录：拒绝删除已配置根目录，允许删除内部子目录并同步清理缓存
     const delRootRes = await fetch(`${base}/api/media/directories/delete`, {

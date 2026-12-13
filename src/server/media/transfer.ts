@@ -18,6 +18,7 @@ import path from "node:path"
 import { pipeline } from "node:stream/promises"
 import { promisify } from "node:util"
 import { resolveCliBin } from "@server/common/cli"
+import { moveToTrash } from "@server/common/file-actions"
 import {
   type AppEnv,
   type AppHono,
@@ -630,15 +631,20 @@ export const registerMediaTransferEndpoints = (
   })
 }
 
-export const deleteMediaItemsSafe = (
+export const deleteMediaItemsSafe = async (
   store: MediaStore,
   ids: readonly string[],
-  onDeletedPaths?: (paths: string[]) => void
-): {
+  options?: {
+    permanent?: boolean
+    onDeletedPaths?: (paths: string[]) => void
+  }
+): Promise<{
   deletedIds: string[]
   failed: { id: string; reason: string }[]
   message: string
-} => {
+}> => {
+  const permanent = options?.permanent === true
+  const verb = permanent ? "永久删除" : "回收"
   const deletedIds: string[] = []
   const deletedPaths: string[] = []
   const failed: { id: string; reason: string }[] = []
@@ -654,38 +660,44 @@ export const deleteMediaItemsSafe = (
       continue
     }
     try {
-      unlinkSync(decoded)
+      if (permanent) {
+        unlinkSync(decoded)
+      } else {
+        await moveToTrash(decoded)
+      }
       deletedIds.push(id)
       deletedPaths.push(decoded)
     } catch (error) {
       failed.push({
         id,
-        reason: error instanceof Error ? error.message : "删除失败",
+        reason: error instanceof Error ? error.message : `${verb}失败`,
       })
     }
   }
 
   if (deletedPaths.length > 0) {
-    onDeletedPaths?.(deletedPaths)
+    options?.onDeletedPaths?.(deletedPaths)
   }
   return {
     deletedIds,
     failed,
     message:
       deletedIds.length > 0
-        ? `已删除 ${deletedIds.length} 个文件${failed.length > 0 ? `，${failed.length} 个失败` : ""}`
-        : "没有文件被删除",
+        ? `已${verb} ${deletedIds.length} 个文件${failed.length > 0 ? `，${failed.length} 个失败` : ""}`
+        : `没有文件被${verb}`,
   }
 }
 
-export const deleteMediaDirectorySafe = (
+export const deleteMediaDirectorySafe = async (
   store: MediaStore,
-  rawDirPath: string
-): {
+  rawDirPath: string,
+  options?: { permanent?: boolean }
+): Promise<{
   deletedDirPath: string
   removedItemCount: number
   message: string
-} => {
+}> => {
+  const permanent = options?.permanent === true
   const trimmed = rawDirPath.trim()
   if (!trimmed || !path.isAbsolute(trimmed)) {
     throw new PublicOperationError(400, "目录路径必须为绝对路径")
@@ -695,7 +707,7 @@ export const deleteMediaDirectorySafe = (
   }
   const lst = lstatSync(trimmed)
   if (lst.isSymbolicLink() || !lst.isDirectory()) {
-    throw new PublicOperationError(400, "只能删除真实存在的普通目录")
+    throw new PublicOperationError(400, "只能操作真实存在的普通目录")
   }
   const realTarget = realpathSync(trimmed)
 
@@ -707,7 +719,7 @@ export const deleteMediaDirectorySafe = (
       if (realTarget === realRoot) {
         throw new PublicOperationError(
           403,
-          "不允许直接删除已配置的媒体库根目录，请在「目录」管理中移除"
+          "不允许直接移除已配置的媒体库根目录，请在「目录」管理中移除"
         )
       }
       if (realTarget.startsWith(`${realRoot}${path.sep}`)) {
@@ -725,11 +737,18 @@ export const deleteMediaDirectorySafe = (
   }
 
   const removedItemCount = countMediaFilesRecursive(realTarget)
-  rmSync(realTarget, { recursive: true, force: false })
+  if (permanent) {
+    rmSync(realTarget, { recursive: true, force: false })
+  } else {
+    await moveToTrash(realTarget)
+  }
 
+  const label = path.basename(realTarget) || realTarget
   return {
     deletedDirPath: realTarget,
     removedItemCount,
-    message: `已从磁盘删除目录：${path.basename(realTarget) || realTarget}`,
+    message: permanent
+      ? `已从磁盘永久删除目录：${label}`
+      : `已回收目录至废纸篓：${label}`,
   }
 }

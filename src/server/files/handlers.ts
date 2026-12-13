@@ -165,7 +165,7 @@ export const createFilesApp = (runtime: TaskRuntime) =>
       const query = c.req.valid("query")
       return submitFileTask(c, runtime, {
         kind: FILE_DELETE_KIND,
-        payload: { paths: query.paths },
+        payload: { paths: query.paths, permanent: query.permanent },
         requestId: headers[TASK_REQUEST_ID_HEADER],
       })
     })
