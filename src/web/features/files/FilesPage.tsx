@@ -280,11 +280,9 @@ export const FilesPage = () => {
   useHistoryOverlay(mobileInspectorOpen, () => setMobileInspectorOpen(false))
   useHistoryOverlay(quickLookPath !== null, () => setQuickLookPath(null))
 
-  // 远程数据查询：普通目录在开启「含子目录」或切换到「树形」视图时，递归拉取该目录下全部子目录与子文件
+  // 远程数据查询：普通目录仅在开启「含子目录」时递归拉取该目录下全部子目录与子文件
   const isRecursiveDir =
-    location.type === "directory" &&
-    !hasActiveSearch &&
-    (includeSubdirs || viewMode === "tree")
+    location.type === "directory" && !hasActiveSearch && includeSubdirs
   const indexStatusQuery = useFinderIndexStatusQuery()
   const dirQuery = useFinderDirectoryQuery(
     location.type === "directory" ? location.path : "/",
@@ -1070,7 +1068,7 @@ export const FilesPage = () => {
                 : ""}
             </span>
           </span>
-          {includeSubdirs && viewMode !== "tree" ? (
+          {includeSubdirs ? (
             <Button
               type="button"
               variant="ghost"

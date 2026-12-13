@@ -354,7 +354,7 @@ export const FilesToolbar = ({
         ) : null}
 
         {/* 控制选项：含子目录（展开所有子文件和子目录） & 按目录分组（参考媒体库） */}
-        {isDirectory && viewMode !== "tree" ? (
+        {isDirectory ? (
           <label
             htmlFor="files-include-subdirs-switch"
             className="flex cursor-pointer items-center gap-1.5 rounded-md border bg-background/80 px-2 py-1 text-xs font-medium select-none"

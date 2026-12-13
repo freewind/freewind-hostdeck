@@ -133,10 +133,10 @@ describe("files domain & resultTree", () => {
     ])
   })
 
-  it("视频智能分类使用高上限 10000 并包含常见视频格式", () => {
+  it("视频智能分类不设条数上限并包含常见视频格式", () => {
     const meta = getSmartFolderMeta("videos")
     const q = meta.buildQuery({ showHidden: true })
-    expect(q.limit).toBe(10000)
+    expect(q.limit).toBe(0)
     expect(q.noHidden).toBe(false)
     expect(q.ext).toContain("mp4")
     expect(q.ext).toContain("wmv")
@@ -453,7 +453,7 @@ describe("FilesPage", () => {
     expect(await screen.findByText("demo-1.mp4")).toBeTruthy()
     expect(screen.getByText("demo-2.mov")).toBeTruthy()
     expect(mockSearchFsIndex).toHaveBeenCalledWith(
-      expect.objectContaining({ limit: 10000 })
+      expect.objectContaining({ limit: 0 })
     )
 
     // 在视频智能分类下开启「按目录分组」可按目录分块展示

@@ -119,7 +119,7 @@ export const SMART_FOLDERS: readonly SmartFolderMeta[] = [
       ext: [...VIDEO_EXTENSIONS],
       sortBy: "size",
       sortOrder: "desc",
-      limit: 10000,
+      limit: 0,
     }),
   },
   {
@@ -149,7 +149,7 @@ export const SMART_FOLDERS: readonly SmartFolderMeta[] = [
       ],
       sortBy: "size",
       sortOrder: "desc",
-      limit: 10000,
+      limit: 0,
     }),
   },
   {
@@ -163,7 +163,7 @@ export const SMART_FOLDERS: readonly SmartFolderMeta[] = [
       ext: ["mp3", "flac", "wav", "m4a", "aac", "ogg", "opus", "aiff", "wma"],
       sortBy: "size",
       sortOrder: "desc",
-      limit: 10000,
+      limit: 0,
     }),
   },
   {
@@ -177,7 +177,7 @@ export const SMART_FOLDERS: readonly SmartFolderMeta[] = [
       minSize: 100 * 1024 * 1024,
       sortBy: "size",
       sortOrder: "desc",
-      limit: 5000,
+      limit: 0,
     }),
   },
   {
@@ -220,7 +220,7 @@ export const SMART_FOLDERS: readonly SmartFolderMeta[] = [
       ],
       sortBy: "mtime",
       sortOrder: "desc",
-      limit: 10000,
+      limit: 0,
     }),
   },
   {
@@ -256,7 +256,7 @@ export const SMART_FOLDERS: readonly SmartFolderMeta[] = [
       ],
       sortBy: "mtime",
       sortOrder: "desc",
-      limit: 10000,
+      limit: 0,
     }),
   },
   {
@@ -282,7 +282,7 @@ export const SMART_FOLDERS: readonly SmartFolderMeta[] = [
       ],
       sortBy: "size",
       sortOrder: "desc",
-      limit: 10000,
+      limit: 0,
     }),
   },
 ]

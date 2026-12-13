@@ -132,7 +132,7 @@ export const FsIndexBrowseQuerySchema = z.object({
   kind: FsIndexBrowseKindSchema.default("all"),
   sort: FsIndexSortBySchema.optional(),
   order: FsIndexSortOrderSchema.optional(),
-  limit: z.coerce.number().int().min(1).max(2000).default(200),
+  limit: z.coerce.number().int().min(0).default(0),
   withAttrs: z
     .enum(["true", "false"])
     .optional()
@@ -190,7 +190,7 @@ export const FsIndexSearchBodySchema = z.object({
   minSize: z.number().int().min(0).optional(),
   sortBy: FsIndexSortBySchema.optional(),
   sortOrder: FsIndexSortOrderSchema.optional(),
-  limit: z.number().int().min(0).max(10000).optional(),
+  limit: z.number().int().min(0).optional(),
   withAttrs: z.boolean().optional(),
   hasAttr: z.array(z.string()).optional(),
   missingAttr: z.array(z.string()).optional(),

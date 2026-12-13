@@ -89,7 +89,7 @@ export const useFinderDirectoryQuery = (path: string, enabled: boolean) => {
         fetchDirectory(normalized),
         browseFsIndex({
           path: normalized,
-          limit: 2000,
+          limit: 0,
           sort: "size",
           order: "desc",
           withAttrs: true,
@@ -142,7 +142,7 @@ export const useFinderFlattenQuery = (
         noHidden: !showHidden,
         sortBy: "mtime",
         sortOrder: "desc",
-        limit: 5000,
+        limit: 0,
         withAttrs: true,
       })
       const items = res.items
@@ -228,7 +228,7 @@ export const useFinderSearchQuery = (
             : undefined,
         sortBy: trimmed ? "score" : "size",
         sortOrder: "desc",
-        limit: 5000,
+        limit: 0,
         withAttrs: true,
       })
       return {
@@ -255,7 +255,7 @@ export const useFinderTaggedQuery = (enabled: boolean) =>
         withAttrs: true,
         sortBy: "mtime",
         sortOrder: "desc",
-        limit: 5000,
+        limit: 0,
       })
       return res.items.map(fromIndexNode)
     },

@@ -270,7 +270,7 @@ export const FsIndexPage = () => {
       kind: kindFilter,
       sort: sortBy,
       order: sortBy === "name" || sortBy === "path" ? "asc" : "desc",
-      limit: 200,
+      limit: 0,
     },
     activeTab === "browse" && isReady
   )
