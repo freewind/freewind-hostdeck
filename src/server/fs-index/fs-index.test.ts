@@ -57,7 +57,7 @@ describe("FreewindFsIndexClient (real CLI with temp --data-dir)", () => {
     const updatedCfg = await client.updateConfig({
       roots: [rootDir],
       exclude: "# test exclude\n*.log\n",
-      fold: ["node_modules", ".git"],
+      respect_gitignore: true,
       workers: 2,
       default_search_limit: 100,
     })

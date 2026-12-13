@@ -5,6 +5,19 @@ export const FsIndexSkippedPathSchema = z.object({
   reason: z.string(),
 })
 
+export const FsIndexSyncProgressSchema = z.object({
+  phase: z.string(),
+  mode: z.string(),
+  dirs: z.number(),
+  files: z.number(),
+  skipped: z.number(),
+  totalSize: z.number(),
+  changedDirsDone: z.number().nullable(),
+  changedDirsTotal: z.number().nullable(),
+  currentPath: z.string().nullable(),
+  elapsedMs: z.number(),
+})
+
 export const FsIndexStatusSchema = z.object({
   ready: z.boolean(),
   dataDir: z.string(),
@@ -18,7 +31,6 @@ export const FsIndexStatusSchema = z.object({
   roots: z.array(z.string()),
   dirCount: z.number(),
   fileCount: z.number(),
-  foldedCount: z.number(),
   totalSize: z.number(),
   totalAllocatedSize: z.number(),
   indexSizeBytes: z.number(),
@@ -52,6 +64,8 @@ export const FsIndexStatusSchema = z.object({
   watchRunning: z.boolean(),
   /** 后台自动监听进程 PID。 */
   watchPid: z.number().nullable(),
+  /** 后台同步/重建进行中的实时进度快照。 */
+  syncProgress: FsIndexSyncProgressSchema.nullable(),
 })
 
 export const FsIndexRebuildScopeSchema = z.enum([
@@ -76,7 +90,6 @@ export const FsIndexRebuildResultSchema = z.object({
   fallbackReason: z.string().nullable(),
   dirCount: z.number(),
   fileCount: z.number(),
-  foldedCount: z.number(),
   totalSize: z.number(),
   totalAllocatedSize: z.number(),
   indexSizeBytes: z.number(),
@@ -133,7 +146,6 @@ export const FsIndexBrowseNodeSchema = z.object({
   size: z.number(),
   allocatedSize: z.number(),
   mtime: z.number(),
-  folded: z.boolean(),
   hidden: z.boolean(),
   fileCount: z.number().optional(),
   dirCount: z.number().optional(),
@@ -156,8 +168,8 @@ export const FsIndexSettingsSchema = z.object({
   roots: z.array(z.string()),
   /** .gitignore 风格的排除规则（多行文本）。 */
   exclude: z.string(),
-  /** 折叠目录名（只计聚合大小、不收录内部子项）。 */
-  fold: z.array(z.string()),
+  /** 是否自动遵守全局 gitignore、.git/info/exclude 及各级项目 .gitignore。 */
+  respectGitignore: z.boolean(),
   /** 扫描并发线程数（0 表示自动）。 */
   workers: z.number().int().min(0).max(256),
   /** 默认搜索结果条数上限。 */
@@ -193,7 +205,6 @@ export const FsIndexSearchItemSchema = z.object({
   size: z.number(),
   allocatedSize: z.number(),
   mtime: z.number(),
-  folded: z.boolean(),
   hidden: z.boolean(),
   score: z.number(),
   attrs: z.record(z.string(), z.unknown()).optional(),

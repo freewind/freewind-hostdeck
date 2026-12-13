@@ -41,6 +41,7 @@ import {
 } from "@web/components/ui/empty"
 import { Input } from "@web/components/ui/input"
 import { Label } from "@web/components/ui/label"
+import { Progress } from "@web/components/ui/progress"
 import {
   Select,
   SelectContent,
@@ -49,6 +50,7 @@ import {
   SelectValue,
 } from "@web/components/ui/select"
 import { Skeleton } from "@web/components/ui/skeleton"
+import { Switch } from "@web/components/ui/switch"
 import {
   Table,
   TableBody,
@@ -80,7 +82,7 @@ import {
   Settings,
   Trash2,
 } from "lucide-react"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import {
   fsIndexKeys,
@@ -94,9 +96,40 @@ import {
 const DEFAULT_SETTINGS_FALLBACK: FsIndexSettings = {
   roots: [],
   exclude: "",
-  fold: [],
+  respectGitignore: true,
   workers: 0,
   defaultSearchLimit: 50,
+}
+
+const syncPhaseLabel = (phase: string, mode: string): string => {
+  switch (phase) {
+    case "checking":
+      return "检查目录变更"
+    case "scanning":
+      return mode === "incremental"
+        ? "增量扫描目录"
+        : mode === "directory"
+          ? "更新指定目录"
+          : "全量扫描磁盘"
+    case "aggregating":
+      return "汇总目录大小"
+    case "writing":
+      return "写入索引文件"
+    case "requires_full_scan":
+      return "需要全量重扫"
+    case "done":
+      return "完成"
+    default:
+      return "正在同步索引"
+  }
+}
+
+const formatElapsed = (ms: number): string => {
+  if (ms < 1000) return `${ms} ms`
+  const sec = Math.floor(ms / 1000)
+  if (sec < 60) return `${sec} 秒`
+  const min = Math.floor(sec / 60)
+  return `${min} 分 ${sec % 60} 秒`
 }
 
 const splitLines = (text: string): string[] =>
@@ -161,7 +194,7 @@ export const FsIndexPage = () => {
   const [settingsDraft, setSettingsDraft] = useState<{
     rootsText: string
     excludeText: string
-    foldText: string
+    respectGitignore: boolean
     workersInput: string
     limitInput: string
   } | null>(null)
@@ -169,11 +202,11 @@ export const FsIndexPage = () => {
   const formValues = settingsDraft ?? {
     rootsText: serverSettings.roots.join("\n"),
     excludeText: serverSettings.exclude,
-    foldText: serverSettings.fold.join("\n"),
+    respectGitignore: serverSettings.respectGitignore,
     workersInput: String(serverSettings.workers),
     limitInput: String(serverSettings.defaultSearchLimit),
   }
-  const { rootsText, excludeText, foldText, workersInput, limitInput } =
+  const { rootsText, excludeText, respectGitignore, workersInput, limitInput } =
     formValues
   const settingsDirty = settingsDraft !== null
   const patchSettingsDraft = (patch: Partial<typeof formValues>) =>
@@ -217,6 +250,17 @@ export const FsIndexPage = () => {
 
   const status = statusQuery.data
   const isReady = Boolean(status?.ready)
+  const prevUpdatingRef = useRef<boolean>(false)
+
+  useEffect(() => {
+    const isUpdatingNow = Boolean(
+      status?.updating || status?.freshness === "syncing"
+    )
+    if (prevUpdatingRef.current && !isUpdatingNow) {
+      void queryClient.invalidateQueries({ queryKey: fsIndexKeys.all })
+    }
+    prevUpdatingRef.current = isUpdatingNow
+  }, [queryClient, status?.freshness, status?.updating])
 
   const browseQuery = useFsIndexBrowseQuery(
     {
@@ -260,7 +304,7 @@ export const FsIndexPage = () => {
       await updateSettingsMutation.mutateAsync({
         roots: splitLines(rootsText),
         exclude: excludeText,
-        fold: splitLines(foldText),
+        respectGitignore,
         workers,
         defaultSearchLimit,
       })
@@ -367,15 +411,13 @@ export const FsIndexPage = () => {
 
           <CardContent className="flex flex-col gap-4">
             {statusQuery.isLoading ? (
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
-                {["dirs", "files", "folded", "size", "alloc", "idx"].map(
-                  (k) => (
-                    <Skeleton key={k} className="h-14 w-full" />
-                  )
-                )}
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+                {["dirs", "files", "size", "alloc", "idx"].map((k) => (
+                  <Skeleton key={k} className="h-14 w-full" />
+                ))}
               </div>
             ) : status ? (
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
                 <div className="rounded-md border p-2.5">
                   <div className="text-xs text-muted-foreground">目录数</div>
                   <div className="mt-1 font-mono text-base font-semibold">
@@ -386,12 +428,6 @@ export const FsIndexPage = () => {
                   <div className="text-xs text-muted-foreground">文件数</div>
                   <div className="mt-1 font-mono text-base font-semibold">
                     {status.fileCount.toLocaleString()}
-                  </div>
-                </div>
-                <div className="rounded-md border p-2.5">
-                  <div className="text-xs text-muted-foreground">折叠目录</div>
-                  <div className="mt-1 font-mono text-base font-semibold">
-                    {status.foldedCount.toLocaleString()}
                   </div>
                 </div>
                 <div className="rounded-md border p-2.5">
@@ -535,48 +571,104 @@ export const FsIndexPage = () => {
               </Button>
             </div>
 
-            {/* 后台任务实时进度 */}
-            {activeTask && activeTask.status === "running"
+            {/* 实时同步进度（同时覆盖网页手动触发任务与后台 watch / CLI 同步） */}
+            {(activeTask && activeTask.status === "running") ||
+            status?.updating ||
+            status?.syncProgress
               ? (() => {
-                  const progress = activeTask.progress
-                  const hasProgressDetail = Boolean(
-                    progress?.total ||
-                      progress?.done ||
-                      progress?.bytesDone ||
-                      progress?.currentTarget
+                  const taskProg =
+                    activeTask?.status === "running"
+                      ? activeTask.progress
+                      : null
+                  const liveProg = status?.syncProgress ?? null
+
+                  const stage = liveProg
+                    ? syncPhaseLabel(liveProg.phase, liveProg.mode)
+                    : (taskProg?.stage ?? "正在同步索引…")
+                  const dirDone =
+                    liveProg?.changedDirsDone ??
+                    (taskProg?.total ? taskProg.done : null)
+                  const dirTotal =
+                    liveProg?.changedDirsTotal ?? taskProg?.total ?? null
+                  const percent =
+                    dirTotal && dirTotal > 0 && dirDone !== null
+                      ? Math.min(100, Math.round((dirDone / dirTotal) * 100))
+                      : null
+                  const scannedDirs = liveProg?.dirs ?? null
+                  const scannedFiles = liveProg?.files ?? null
+                  const scannedNodes =
+                    scannedDirs === null &&
+                    scannedFiles === null &&
+                    !dirTotal &&
+                    taskProg?.done
+                      ? taskProg.done
+                      : null
+                  const bytesDone =
+                    liveProg?.totalSize ?? taskProg?.bytesDone ?? 0
+                  const currentTarget =
+                    liveProg?.currentPath ?? taskProg?.currentTarget ?? null
+                  const elapsedMs = liveProg?.elapsedMs ?? null
+
+                  const hasDetail = Boolean(
+                    dirTotal ||
+                      scannedDirs ||
+                      scannedFiles ||
+                      scannedNodes ||
+                      bytesDone ||
+                      elapsedMs !== null ||
+                      currentTarget
                   )
+
                   return (
                     <Alert
                       className={
-                        hasProgressDetail
+                        hasDetail
                           ? undefined
                           : "items-center [&>svg]:row-span-1 [&>svg]:translate-y-0"
                       }
                     >
                       <LoaderCircle className="animate-spin" />
-                      <AlertTitle>
-                        {progress?.stage ?? "正在更新索引…"}
+                      <AlertTitle className="flex flex-wrap items-center justify-between gap-2">
+                        <span>{stage}</span>
+                        {percent !== null ? (
+                          <span className="font-mono text-xs text-muted-foreground">
+                            {percent}%
+                          </span>
+                        ) : null}
                       </AlertTitle>
-                      {hasProgressDetail ? (
-                        <AlertDescription className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
-                          {progress?.total ? (
-                            <span>
-                              目录进度：{progress.done} / {progress.total}
-                            </span>
-                          ) : progress?.done ? (
-                            <span>
-                              已扫描节点：{progress.done.toLocaleString()}
-                            </span>
+                      {hasDetail ? (
+                        <AlertDescription className="flex flex-col gap-2 text-xs">
+                          {percent !== null ? (
+                            <Progress value={percent} className="h-1.5" />
                           ) : null}
-                          {progress?.bytesDone ? (
-                            <span>
-                              已统计：{formatBytes(progress.bytesDone)}
-                            </span>
-                          ) : null}
-                          {progress?.currentTarget ? (
-                            <span className="truncate font-mono">
-                              {progress.currentTarget}
-                            </span>
+                          <div className="flex flex-wrap gap-x-4 gap-y-1">
+                            {dirTotal && dirDone !== null ? (
+                              <span>
+                                目录进度：{dirDone.toLocaleString()} /{" "}
+                                {dirTotal.toLocaleString()}
+                              </span>
+                            ) : null}
+                            {scannedDirs !== null && scannedFiles !== null ? (
+                              <span>
+                                已扫描：{scannedDirs.toLocaleString()} 目录 /{" "}
+                                {scannedFiles.toLocaleString()} 文件
+                              </span>
+                            ) : scannedNodes ? (
+                              <span>
+                                已扫描节点：{scannedNodes.toLocaleString()}
+                              </span>
+                            ) : null}
+                            {bytesDone > 0 ? (
+                              <span>已统计：{formatBytes(bytesDone)}</span>
+                            ) : null}
+                            {elapsedMs !== null ? (
+                              <span>已耗时：{formatElapsed(elapsedMs)}</span>
+                            ) : null}
+                          </div>
+                          {currentTarget ? (
+                            <div className="truncate font-mono text-[11px] text-muted-foreground">
+                              {currentTarget}
+                            </div>
                           ) : null}
                         </AlertDescription>
                       ) : null}
@@ -806,14 +898,6 @@ export const FsIndexPage = () => {
                                           {item.name}
                                         </span>
                                       )}
-                                      {item.folded ? (
-                                        <Badge
-                                          variant="secondary"
-                                          className="text-[10px]"
-                                        >
-                                          已折叠
-                                        </Badge>
-                                      ) : null}
                                     </div>
                                     {browseQuery.data.mode === "search" ? (
                                       <div className="truncate pl-6 font-mono text-[11px] text-muted-foreground">
@@ -893,17 +977,23 @@ export const FsIndexPage = () => {
                       />
                     </div>
 
-                    <div className="flex flex-col gap-1.5">
-                      <Label htmlFor="fs-index-fold">
-                        折叠目录名（fold，每行一个目录名，仅聚合大小不收录子项）
-                      </Label>
-                      <Textarea
-                        id="fs-index-fold"
-                        rows={5}
-                        className="font-mono text-xs"
-                        value={foldText}
-                        onChange={(e) =>
-                          patchSettingsDraft({ foldText: e.target.value })
+                    <div className="flex items-center justify-between gap-4 rounded-md border p-3">
+                      <div className="flex flex-col gap-0.5">
+                        <Label htmlFor="fs-index-respect-gitignore">
+                          自动遵守 Git Ignore 规则（respect_gitignore）
+                        </Label>
+                        <p className="text-xs text-muted-foreground">
+                          同时生效全局 gitignore、仓库 .git/info/exclude
+                          与各级项目 .gitignore，跳过构建产物与忽略文件。
+                        </p>
+                      </div>
+                      <Switch
+                        id="fs-index-respect-gitignore"
+                        checked={respectGitignore}
+                        onCheckedChange={(checked) =>
+                          patchSettingsDraft({
+                            respectGitignore: Boolean(checked),
+                          })
                         }
                       />
                     </div>

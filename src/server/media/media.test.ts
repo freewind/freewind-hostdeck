@@ -108,7 +108,7 @@ describe("media library endpoints", () => {
     await fsIndex.updateConfig({
       roots: [mediaDir],
       exclude: "",
-      fold: [],
+      respect_gitignore: false,
       workers: 2,
       default_search_limit: 50,
     })
@@ -403,7 +403,7 @@ describe("media library endpoints", () => {
     await fsIndex.updateConfig({
       roots: [mediaDir],
       exclude: "",
-      fold: [],
+      respect_gitignore: false,
       workers: 2,
       default_search_limit: 50,
     })

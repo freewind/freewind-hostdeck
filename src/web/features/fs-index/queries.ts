@@ -26,6 +26,13 @@ export const useFsIndexStatusQuery = () =>
     queryKey: fsIndexKeys.status(),
     queryFn: fetchFsIndexStatus,
     staleTime: 5_000,
+    refetchInterval: (query) => {
+      const data = query.state.data
+      if (data?.updating || data?.freshness === "syncing") {
+        return 1_000
+      }
+      return false
+    },
   })
 
 export const useFsIndexBrowseQuery = (

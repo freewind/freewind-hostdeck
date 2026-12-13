@@ -28,7 +28,6 @@ export type CliStatusResponse = {
   roots: string[]
   dir_count: number
   file_count: number
-  folded_count: number
   total_size: number
   total_allocated_size: number
   index_size_bytes: number
@@ -49,6 +48,7 @@ export type CliStatusResponse = {
   watch_installed?: boolean
   watch_running?: boolean
   watch_pid?: number | null
+  sync_progress?: CliUpdateProgress | null
 }
 
 export type CliUpdateProgress = {
@@ -57,7 +57,6 @@ export type CliUpdateProgress = {
   mode: string
   dirs: number
   files: number
-  folded: number
   skipped: number
   total_size: number
   changed_dirs_done?: number | null
@@ -73,7 +72,6 @@ export type CliUpdateResponse = {
   fallback_reason: string | null
   dir_count: number
   file_count: number
-  folded_count: number
   total_size: number
   total_allocated_size: number
   index_size_bytes: number
@@ -97,7 +95,6 @@ export type CliEntryItem = {
   nlink?: number
   hidden: boolean
   readonly?: boolean
-  folded: boolean
   score?: number
   attrs?: Record<string, unknown>
 }
@@ -126,7 +123,7 @@ export type CliBrowseResponse = {
 export type CliConfig = {
   roots: string[]
   exclude: string
-  fold: string[]
+  respect_gitignore: boolean
   workers: number
   default_search_limit: number
 }
@@ -154,7 +151,6 @@ export type CliPatchResponse = {
   skipped: number
   dir_count: number
   file_count: number
-  folded_count: number
   total_size: number
   total_allocated_size: number
   index_size_bytes: number
@@ -750,9 +746,7 @@ export class FreewindFsIndexClient {
         new Set(cfg.roots.map((s) => s.trim()).filter((s) => s.length > 0))
       ),
       exclude: cfg.exclude,
-      fold: Array.from(
-        new Set(cfg.fold.map((s) => s.trim()).filter((s) => s.length > 0))
-      ),
+      respect_gitignore: Boolean(cfg.respect_gitignore),
       workers: Math.max(0, Math.floor(cfg.workers)),
       default_search_limit: Math.max(1, Math.floor(cfg.default_search_limit)),
     }

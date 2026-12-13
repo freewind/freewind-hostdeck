@@ -116,7 +116,6 @@ export const runFsIndexRebuildTask = async (options: {
     fallbackReason: res.fallback_reason,
     dirCount: res.dir_count,
     fileCount: res.file_count,
-    foldedCount: res.folded_count,
     totalSize: res.total_size,
     totalAllocatedSize: res.total_allocated_size,
     indexSizeBytes: res.index_size_bytes,

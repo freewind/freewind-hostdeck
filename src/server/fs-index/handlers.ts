@@ -38,7 +38,6 @@ const toFsIndexStatus = (raw: CliStatusResponse): FsIndexStatus => ({
   roots: raw.roots,
   dirCount: raw.dir_count,
   fileCount: raw.file_count,
-  foldedCount: raw.folded_count,
   totalSize: raw.total_size,
   totalAllocatedSize: raw.total_allocated_size,
   indexSizeBytes: raw.index_size_bytes,
@@ -59,12 +58,26 @@ const toFsIndexStatus = (raw: CliStatusResponse): FsIndexStatus => ({
   watchInstalled: raw.watch_installed ?? false,
   watchRunning: raw.watch_running ?? false,
   watchPid: raw.watch_pid ?? null,
+  syncProgress: raw.sync_progress
+    ? {
+        phase: raw.sync_progress.phase,
+        mode: raw.sync_progress.mode,
+        dirs: raw.sync_progress.dirs,
+        files: raw.sync_progress.files,
+        skipped: raw.sync_progress.skipped,
+        totalSize: raw.sync_progress.total_size,
+        changedDirsDone: raw.sync_progress.changed_dirs_done ?? null,
+        changedDirsTotal: raw.sync_progress.changed_dirs_total ?? null,
+        currentPath: raw.sync_progress.current_path ?? null,
+        elapsedMs: raw.sync_progress.elapsed_ms,
+      }
+    : null,
 })
 
 const toFsIndexSettings = (raw: CliConfig): FsIndexSettings => ({
   roots: raw.roots,
   exclude: raw.exclude,
-  fold: raw.fold,
+  respectGitignore: raw.respect_gitignore ?? true,
   workers: raw.workers,
   defaultSearchLimit: raw.default_search_limit,
 })
@@ -76,7 +89,6 @@ const toBrowseNode = (item: CliEntryItem): FsIndexBrowseNode => ({
   size: item.size,
   allocatedSize: item.allocated_size,
   mtime: Math.floor(item.mtime_ms / 1000),
-  folded: item.folded,
   hidden: item.hidden,
   fileCount: item.file_count,
   dirCount: item.dir_count,
@@ -181,7 +193,7 @@ export const createFsIndexApp = (
         const updated = await client.updateConfig({
           roots: body.roots,
           exclude: body.exclude,
-          fold: body.fold,
+          respect_gitignore: body.respectGitignore,
           workers: body.workers,
           default_search_limit: body.defaultSearchLimit,
         })
@@ -285,7 +297,6 @@ export const createFsIndexApp = (
               size: item.size,
               allocatedSize: item.allocated_size,
               mtime: Math.floor(item.mtime_ms / 1000),
-              folded: item.folded,
               hidden: item.hidden,
               score: item.score ?? 0,
               ...(item.attrs ? { attrs: item.attrs } : {}),
