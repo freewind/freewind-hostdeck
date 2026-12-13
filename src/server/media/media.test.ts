@@ -16,6 +16,7 @@ import { FreewindFsIndexClient } from "@server/fs-index/client"
 import { afterEach, describe, expect, it } from "vitest"
 import { resolveMediaFolderPath } from "./handlers"
 import { MediaStore } from "./store"
+import { deduplicateInFlight, parseThumbWidthBucket } from "./transfer"
 
 const tempDirs: string[] = []
 const servers: http.Server[] = []
@@ -298,5 +299,402 @@ describe("media library endpoints", () => {
     expect(resolveMediaFolderPath("/Volumes/Media", "/Users/tester")).toBe(
       "/Volumes/Media"
     )
+  })
+
+  it("支持 capabilities、folders 统计、directories 浏览、items/query 分页排序与单条详情", async () => {
+    const dbDir = createTempDir("cm-media-v2-db-")
+    const mediaDir = realpathSync(createTempDir("cm-media-v2-files-"))
+    const moviesDir = path.join(mediaDir, "movies")
+    const nestedMoviesDir = path.join(moviesDir, "series")
+    const photosDir = path.join(mediaDir, "photos")
+    mkdirSync(nestedMoviesDir, { recursive: true })
+    mkdirSync(photosDir, { recursive: true })
+
+    writeFileSync(path.join(moviesDir, "alpha.mp4"), "a".repeat(100))
+    writeFileSync(path.join(nestedMoviesDir, "beta.mkv"), "b".repeat(300))
+    writeFileSync(path.join(nestedMoviesDir, "gamma.mp4"), "c".repeat(200))
+    writeFileSync(path.join(photosDir, "cover.svg"), "<svg/>")
+    writeFileSync(path.join(mediaDir, "track.mp3"), "m".repeat(50))
+
+    const store = new MediaStore(
+      path.join(dbDir, "settings.sqlite3"),
+      path.join(dbDir, "cache.sqlite3")
+    )
+    const fsIndex = new FreewindFsIndexClient({
+      dataDir: createTempDir("cm-media-v2-fsidx-"),
+    })
+    const app = createApp({ initializeBusiness: false, media: store, fsIndex })
+    const port = await listenApp(app)
+    const base = `http://127.0.0.1:${port}`
+    const jsonHeaders = { "Content-Type": "application/json" }
+
+    // 1. 索引未就绪时 capabilities 正常返回 fsIndexReady=false
+    const capUnready = await fetch(`${base}/api/media/capabilities`)
+    expect(capUnready.status).toBe(200)
+    const capUnreadyBody = (await capUnready.json()) as {
+      apiVersion: number
+      fsIndexReady: boolean
+      folderCount: number
+      capabilities: {
+        rangeStream: boolean
+        thumbResize: boolean
+        ffprobe: boolean
+      }
+    }
+    expect(capUnreadyBody.apiVersion).toBe(1)
+    expect(capUnreadyBody.fsIndexReady).toBe(false)
+    expect(capUnreadyBody.folderCount).toBe(0)
+    expect(capUnreadyBody.capabilities.rangeStream).toBe(true)
+    expect(capUnreadyBody.capabilities.thumbResize).toBe(true)
+
+    // 添加媒体根目录并建索引
+    const addRes = await fetch(`${base}/api/media/folders`, {
+      method: "POST",
+      headers: jsonHeaders,
+      body: JSON.stringify({ path: mediaDir, label: "片库" }),
+    })
+    expect(addRes.status).toBe(201)
+    const folder = (await addRes.json()) as { id: string }
+
+    await fsIndex.updateConfig({
+      roots: [mediaDir],
+      exclude: "",
+      fold: [],
+      workers: 2,
+      default_search_limit: 50,
+    })
+    await fsIndex.update({ full: true })
+
+    // 写入部分缓存属性，验证详情与 duration 排序复用 fs-index attrs
+    await fsIndex.attrsSet([
+      {
+        path: path.join(moviesDir, "alpha.mp4"),
+        attrs: {
+          media_probed: true,
+          media_detail_probed: true,
+          width: 1920,
+          height: 1080,
+          duration_sec: 120,
+          video_codec: "h264",
+          audio_codec: "aac",
+          container: "mov,mp4",
+          bitrate: 2_500_000,
+          fps: 30,
+          has_audio: true,
+        },
+      },
+      {
+        path: path.join(nestedMoviesDir, "beta.mkv"),
+        attrs: {
+          media_probed: true,
+          duration_sec: 300,
+        },
+      },
+    ])
+
+    // 2. capabilities 反映就绪状态
+    const capReady = await fetch(`${base}/api/media/capabilities`)
+    expect(capReady.status).toBe(200)
+    const capReadyBody = (await capReady.json()) as {
+      fsIndexReady: boolean
+      folderCount: number
+      lastScannedAt: number | null
+    }
+    expect(capReadyBody.fsIndexReady).toBe(true)
+    expect(capReadyBody.folderCount).toBe(1)
+    expect(capReadyBody.lastScannedAt).not.toBeNull()
+
+    // 3. GET /api/media/folders 返回分类计数与总大小
+    const foldersRes = await fetch(`${base}/api/media/folders`)
+    expect(foldersRes.status).toBe(200)
+    const foldersBody = (await foldersRes.json()) as {
+      folders: {
+        id: string
+        counts: { videos: number; photos: number; audio: number }
+        totalSize: number
+      }[]
+    }
+    expect(foldersBody.folders).toHaveLength(1)
+    expect(foldersBody.folders[0]?.id).toBe(folder.id)
+    expect(foldersBody.folders[0]?.counts).toEqual({
+      videos: 3,
+      photos: 1,
+      audio: 1,
+    })
+    expect(foldersBody.folders[0]?.totalSize).toBe(100 + 300 + 200 + 6 + 50)
+
+    // 4. GET /api/media/directories 支持 kind=videos、flat 与 parentPath 过滤
+    const flatVideoDirsRes = await fetch(
+      `${base}/api/media/directories?kind=videos&flat=true`
+    )
+    expect(flatVideoDirsRes.status).toBe(200)
+    const flatVideoDirs = (await flatVideoDirsRes.json()) as {
+      directories: {
+        path: string
+        directCount: number
+        totalCount: number
+        coverItemId: string | null
+      }[]
+    }
+    expect(flatVideoDirs.directories.map((d) => d.path)).toEqual([
+      moviesDir,
+      nestedMoviesDir,
+    ])
+    expect(flatVideoDirs.directories[0]?.directCount).toBe(1)
+    expect(flatVideoDirs.directories[0]?.totalCount).toBe(3)
+    expect(flatVideoDirs.directories[0]?.coverItemId).not.toBeNull()
+    expect(flatVideoDirs.directories[1]?.directCount).toBe(2)
+
+    const childDirsRes = await fetch(
+      `${base}/api/media/directories?kind=videos&parentPath=${encodeURIComponent(moviesDir)}`
+    )
+    expect(childDirsRes.status).toBe(200)
+    const childDirs = (await childDirsRes.json()) as {
+      directories: { path: string }[]
+    }
+    expect(childDirs.directories.map((d) => d.path)).toEqual([nestedMoviesDir])
+
+    const invalidParentRes = await fetch(
+      `${base}/api/media/directories?parentPath=${encodeURIComponent("/tmp/outside-dir")}`
+    )
+    expect(invalidParentRes.status).toBe(400)
+
+    const missingFolderRes = await fetch(
+      `${base}/api/media/directories?folderId=non-existent`
+    )
+    expect(missingFolderRes.status).toBe(404)
+
+    // 5. POST /api/media/items/query：分页、筛选、递归开关、排序、随机种子稳定性
+    const queryVideosPage1 = await fetch(`${base}/api/media/items/query`, {
+      method: "POST",
+      headers: jsonHeaders,
+      body: JSON.stringify({
+        kinds: ["videos"],
+        dirs: [moviesDir],
+        recursive: true,
+        sortBy: "size",
+        sortOrder: "desc",
+        offset: 0,
+        limit: 2,
+      }),
+    })
+    expect(queryVideosPage1.status).toBe(200)
+    const page1 = (await queryVideosPage1.json()) as {
+      items: {
+        id: string
+        name: string
+        dirPath: string
+        streamPath: string
+        thumbPath: string
+      }[]
+      total: number
+      hasMore: boolean
+    }
+    expect(page1.total).toBe(3)
+    expect(page1.hasMore).toBe(true)
+    expect(page1.items.map((i) => i.name)).toEqual(["beta.mkv", "gamma.mp4"])
+    expect(page1.items[0]?.dirPath).toBe(nestedMoviesDir)
+    expect(page1.items[0]?.streamPath).toMatch(/^\/api\/media\/stream\//)
+    expect(page1.items[0]?.thumbPath).toMatch(/^\/api\/media\/thumb\//)
+
+    // recursive=false 只返回 moviesDir 直接子文件
+    const nonRecursiveRes = await fetch(`${base}/api/media/items/query`, {
+      method: "POST",
+      headers: jsonHeaders,
+      body: JSON.stringify({
+        kinds: ["videos"],
+        dirs: [moviesDir],
+        recursive: false,
+      }),
+    })
+    expect(nonRecursiveRes.status).toBe(200)
+    const nonRecursive = (await nonRecursiveRes.json()) as {
+      items: { name: string }[]
+      total: number
+    }
+    expect(nonRecursive.total).toBe(1)
+    expect(nonRecursive.items.map((i) => i.name)).toEqual(["alpha.mp4"])
+
+    // keyword 模糊匹配 + duration 排序（未知时长排在末尾）
+    const durationRes = await fetch(`${base}/api/media/items/query`, {
+      method: "POST",
+      headers: jsonHeaders,
+      body: JSON.stringify({
+        kinds: ["videos"],
+        sortBy: "duration",
+        sortOrder: "desc",
+      }),
+    })
+    expect(durationRes.status).toBe(200)
+    const durationBody = (await durationRes.json()) as {
+      items: { name: string; durationSec: number | null }[]
+    }
+    expect(durationBody.items.map((i) => i.name)).toEqual([
+      "beta.mkv",
+      "alpha.mp4",
+      "gamma.mp4",
+    ])
+
+    // randomSeed 保证分页顺序一致且无重复
+    const rand1 = (await (
+      await fetch(`${base}/api/media/items/query`, {
+        method: "POST",
+        headers: jsonHeaders,
+        body: JSON.stringify({
+          kinds: ["videos"],
+          sortBy: "random",
+          randomSeed: 42,
+          offset: 0,
+          limit: 2,
+        }),
+      })
+    ).json()) as { items: { id: string }[] }
+    const rand2 = (await (
+      await fetch(`${base}/api/media/items/query`, {
+        method: "POST",
+        headers: jsonHeaders,
+        body: JSON.stringify({
+          kinds: ["videos"],
+          sortBy: "random",
+          randomSeed: 42,
+          offset: 2,
+          limit: 2,
+        }),
+      })
+    ).json()) as { items: { id: string }[] }
+    const combinedRandIds = [
+      ...rand1.items.map((i) => i.id),
+      ...rand2.items.map((i) => i.id),
+    ]
+    expect(new Set(combinedRandIds).size).toBe(3)
+
+    // 越界目录拒绝查询
+    const outsideQueryRes = await fetch(`${base}/api/media/items/query`, {
+      method: "POST",
+      headers: jsonHeaders,
+      body: JSON.stringify({ dirs: ["/tmp/outside-root"] }),
+    })
+    expect(outsideQueryRes.status).toBe(400)
+
+    // 6. GET /api/media/items/:itemId 详情与缓存的 probe 元信息
+    const alphaItem = durationBody.items.find((i) => i.name === "alpha.mp4") as
+      | { id: string; name: string }
+      | undefined
+    expect(alphaItem).toBeDefined()
+    const detailRes = await fetch(
+      `${base}/api/media/items/${encodeURIComponent(alphaItem?.id ?? "")}`
+    )
+    expect(detailRes.status).toBe(200)
+    const detailBody = (await detailRes.json()) as {
+      item: { id: string; name: string; width: number | null }
+      probe: {
+        videoCodec: string | null
+        audioCodec: string | null
+        fps: number | null
+        hasAudio: boolean
+      } | null
+    }
+    expect(detailBody.item.name).toBe("alpha.mp4")
+    expect(detailBody.item.width).toBe(1920)
+    expect(detailBody.probe).toEqual({
+      videoCodec: "h264",
+      audioCodec: "aac",
+      container: "mov,mp4",
+      bitrate: 2_500_000,
+      fps: 30,
+      hasAudio: true,
+    })
+
+    const missingDetailRes = await fetch(
+      `${base}/api/media/items/${encodeURIComponent(Buffer.from("/tmp/not-allowed.mp4").toString("base64url"))}`
+    )
+    expect(missingDetailRes.status).toBe(404)
+
+    // 7. HEAD / GET stream（ETag / Last-Modified / Range / suffix Range / 416 / 304）
+    const alphaStreamUrl = `${base}/api/media/stream/${encodeURIComponent(alphaItem?.id ?? "")}`
+    const headRes = await fetch(alphaStreamUrl, { method: "HEAD" })
+    expect(headRes.status).toBe(200)
+    expect(headRes.headers.get("accept-ranges")).toBe("bytes")
+    expect(headRes.headers.get("content-length")).toBe("100")
+    expect(headRes.headers.get("content-type")).toBe("video/mp4")
+    const etag = headRes.headers.get("etag")
+    expect(etag).toBeTruthy()
+    expect(headRes.headers.get("last-modified")).toBeTruthy()
+    expect(await headRes.text()).toBe("")
+
+    const notModifiedRes = await fetch(alphaStreamUrl, {
+      headers: { "If-None-Match": etag ?? "" },
+    })
+    expect(notModifiedRes.status).toBe(304)
+
+    const headRangeRes = await fetch(alphaStreamUrl, {
+      method: "HEAD",
+      headers: { Range: "bytes=0-9" },
+    })
+    expect(headRangeRes.status).toBe(206)
+    expect(headRangeRes.headers.get("content-range")).toBe("bytes 0-9/100")
+    expect(headRangeRes.headers.get("content-length")).toBe("10")
+    expect(await headRangeRes.text()).toBe("")
+
+    const suffixRangeRes = await fetch(alphaStreamUrl, {
+      headers: { Range: "bytes=-10" },
+    })
+    expect(suffixRangeRes.status).toBe(206)
+    expect(suffixRangeRes.headers.get("content-range")).toBe("bytes 90-99/100")
+    expect((await suffixRangeRes.text()).length).toBe(10)
+
+    const invalidRangeRes = await fetch(alphaStreamUrl, {
+      headers: { Range: "bytes=500-600" },
+    })
+    expect(invalidRangeRes.status).toBe(416)
+    expect(invalidRangeRes.headers.get("content-range")).toBe("bytes */100")
+
+    // 8. thumb ETag / Cache-Control / 304
+    const svgItemId = Buffer.from(path.join(photosDir, "cover.svg")).toString(
+      "base64url"
+    )
+    const thumbRes = await fetch(
+      `${base}/api/media/thumb/${encodeURIComponent(svgItemId)}?w=320`
+    )
+    expect(thumbRes.status).toBe(200)
+    expect(thumbRes.headers.get("cache-control")).toBe("private, max-age=86400")
+    const thumbEtag = thumbRes.headers.get("etag")
+    expect(thumbEtag).toBeTruthy()
+    const thumb304 = await fetch(
+      `${base}/api/media/thumb/${encodeURIComponent(svgItemId)}?w=320`,
+      { headers: { "If-None-Match": thumbEtag ?? "" } }
+    )
+    expect(thumb304.status).toBe(304)
+
+    store.close()
+  })
+
+  it("缩略图宽度分档与并发去重行为正确", async () => {
+    expect(parseThumbWidthBucket(undefined)).toBe(480)
+    expect(parseThumbWidthBucket("invalid")).toBe(480)
+    expect(parseThumbWidthBucket("200")).toBe(320)
+    expect(parseThumbWidthBucket("320")).toBe(320)
+    expect(parseThumbWidthBucket("480")).toBe(480)
+    expect(parseThumbWidthBucket("640")).toBe(640)
+    expect(parseThumbWidthBucket("1024")).toBe(640)
+
+    const inflight = new Map<string, Promise<string>>()
+    let runs = 0
+    const runTask = () =>
+      deduplicateInFlight(inflight, "same-key", async () => {
+        runs += 1
+        await new Promise((resolve) => setTimeout(resolve, 20))
+        return `result-${runs}`
+      })
+
+    const [r1, r2, r3] = await Promise.all([runTask(), runTask(), runTask()])
+    expect(runs).toBe(1)
+    expect([r1, r2, r3]).toEqual(["result-1", "result-1", "result-1"])
+    expect(inflight.size).toBe(0)
+
+    // 完成后再次触发应重新执行
+    const r4 = await runTask()
+    expect(runs).toBe(2)
+    expect(r4).toBe("result-2")
   })
 })

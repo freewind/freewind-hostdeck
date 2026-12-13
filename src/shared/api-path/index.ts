@@ -124,10 +124,14 @@ export const ApiPath = {
   certificatesDelete: `${API_BASE}/certificates/delete`,
   /** 证书 PEM/.crt 下载例外（返回 application/x-x509-ca-cert 供直接安装或保存）。 */
   certificatesDownload: `${API_BASE}/certificates/download`,
-  /** 媒体库（统一目录配置、扫描、缩略图、Range 流与批量下载）。 */
+  /** 媒体库（统一目录配置、能力探测、目录树、分页查询、扫描、缩略图、Range 流与批量下载）。 */
   mediaLibrary: `${API_BASE}/media`,
+  mediaCapabilities: `${API_BASE}/media/capabilities`,
   mediaFolders: `${API_BASE}/media/folders`,
   mediaFolder: `${API_BASE}/media/folders/:folderId`,
+  mediaDirectories: `${API_BASE}/media/directories`,
+  mediaItemsQuery: `${API_BASE}/media/items/query`,
+  mediaItem: `${API_BASE}/media/items/:itemId`,
   mediaScan: `${API_BASE}/media/scan`,
   mediaScanStream: `${API_BASE}/media/scan/stream`,
   mediaDiscover: `${API_BASE}/media/discover`,

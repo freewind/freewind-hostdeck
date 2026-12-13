@@ -12,9 +12,18 @@ import {
   DeleteMediaDirectoryResponseSchema,
   DeleteMediaItemsBodySchema,
   DeleteMediaItemsResponseSchema,
+  MediaCapabilitiesResponseSchema,
+  MediaDirectoriesQuerySchema,
+  MediaDirectoriesResponseSchema,
   MediaDiscoverResponseSchema,
   MediaFolderPathParamsSchema,
   MediaFolderSchema,
+  MediaFoldersResponseSchema,
+  MediaItemDetailQuerySchema,
+  MediaItemDetailResponseSchema,
+  MediaItemPathParamsSchema,
+  MediaItemsQueryBodySchema,
+  MediaItemsQueryResponseSchema,
   MediaLibraryResponseSchema,
   MediaScanResponseSchema,
 } from "../schemas/media"
@@ -25,6 +34,22 @@ export const mediaRoutes = {
     path: toOpenApiPath(ApiPath.mediaLibrary),
     responses: {
       200: jsonContent(MediaLibraryResponseSchema, "媒体库内容"),
+      ...publicErrorResponses,
+    },
+  }),
+  getMediaCapabilities: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.mediaCapabilities),
+    responses: {
+      200: jsonContent(MediaCapabilitiesResponseSchema, "媒体服务能力与状态"),
+      ...publicErrorResponses,
+    },
+  }),
+  listMediaFolders: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.mediaFolders),
+    responses: {
+      200: jsonContent(MediaFoldersResponseSchema, "已授权媒体根目录列表"),
       ...publicErrorResponses,
     },
   }),
@@ -45,6 +70,41 @@ export const mediaRoutes = {
     request: { params: MediaFolderPathParamsSchema },
     responses: {
       200: jsonContent(ActionResponseSchema, "已移除媒体目录"),
+      ...publicErrorResponses,
+    },
+  }),
+  listMediaDirectories: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.mediaDirectories),
+    request: { query: MediaDirectoriesQuerySchema },
+    responses: {
+      200: jsonContent(
+        MediaDirectoriesResponseSchema,
+        "已授权媒体目录下的子目录列表"
+      ),
+      ...publicErrorResponses,
+    },
+  }),
+  queryMediaItems: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.mediaItemsQuery),
+    request: {
+      body: jsonBody(MediaItemsQueryBodySchema),
+    },
+    responses: {
+      200: jsonContent(MediaItemsQueryResponseSchema, "分页媒体条目查询结果"),
+      ...publicErrorResponses,
+    },
+  }),
+  getMediaItem: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.mediaItem),
+    request: {
+      params: MediaItemPathParamsSchema,
+      query: MediaItemDetailQuerySchema,
+    },
+    responses: {
+      200: jsonContent(MediaItemDetailResponseSchema, "单条媒体详情与元信息"),
       ...publicErrorResponses,
     },
   }),

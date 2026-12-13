@@ -1,10 +1,15 @@
 import { MEDIA_KINDS } from "@shared/media"
 import { z } from "zod"
+import { booleanQuery } from "../openapi"
 
 export const MediaKindSchema = z.enum(MEDIA_KINDS)
 
 export const MediaFolderPathParamsSchema = z.object({
   folderId: z.string().trim().min(1),
+})
+
+export const MediaItemPathParamsSchema = z.object({
+  itemId: z.string().trim().min(1),
 })
 
 export const MediaFolderSchema = z.object({
@@ -14,11 +19,41 @@ export const MediaFolderSchema = z.object({
   createdAt: z.number(),
 })
 
+export const MediaFolderCountsSchema = z.object({
+  videos: z.number().int(),
+  photos: z.number().int(),
+  audio: z.number().int(),
+})
+
+export const MediaFolderSummarySchema = MediaFolderSchema.extend({
+  counts: MediaFolderCountsSchema,
+  totalSize: z.number(),
+})
+
+export const MediaFoldersResponseSchema = z.object({
+  folders: z.array(MediaFolderSummarySchema),
+  lastScannedAt: z.number().nullable(),
+})
+
+export const MediaCapabilitiesResponseSchema = z.object({
+  apiVersion: z.number().int(),
+  hostName: z.string(),
+  fsIndexReady: z.boolean(),
+  lastScannedAt: z.number().nullable(),
+  folderCount: z.number().int(),
+  capabilities: z.object({
+    rangeStream: z.boolean(),
+    thumbResize: z.boolean(),
+    ffprobe: z.boolean(),
+  }),
+})
+
 export const MediaItemSchema = z.object({
   id: z.string(),
   kind: MediaKindSchema,
   folderId: z.string(),
   path: z.string(),
+  dirPath: z.string(),
   name: z.string(),
   ext: z.string(),
   size: z.number(),
@@ -26,6 +61,81 @@ export const MediaItemSchema = z.object({
   width: z.number().nullable(),
   height: z.number().nullable(),
   durationSec: z.number().nullable(),
+  streamPath: z.string(),
+  thumbPath: z.string(),
+})
+
+export const MediaDirectoriesQuerySchema = z.object({
+  folderId: z.string().trim().min(1).optional(),
+  parentPath: z.string().trim().min(1).optional(),
+  kind: z.enum(["all", ...MEDIA_KINDS]).default("all"),
+  flat: booleanQuery(false),
+})
+
+export const MediaDirectoryItemSchema = z.object({
+  path: z.string(),
+  parentPath: z.string().nullable(),
+  folderId: z.string(),
+  name: z.string(),
+  directCount: z.number().int(),
+  totalCount: z.number().int(),
+  totalSize: z.number(),
+  coverItemId: z.string().nullable(),
+})
+
+export const MediaDirectoriesResponseSchema = z.object({
+  indexedAt: z.number().nullable(),
+  directories: z.array(MediaDirectoryItemSchema),
+})
+
+export const MediaItemsSortBySchema = z.enum([
+  "mtime",
+  "name",
+  "size",
+  "duration",
+  "random",
+])
+
+export const MediaItemsSortOrderSchema = z.enum(["asc", "desc"])
+
+export const MediaItemsQueryBodySchema = z.object({
+  kinds: z.array(MediaKindSchema).min(1).optional(),
+  folderIds: z.array(z.string().trim().min(1)).optional(),
+  dirs: z.array(z.string().trim().min(1)).optional(),
+  recursive: z.boolean().default(true),
+  keyword: z.string().trim().optional(),
+  sortBy: MediaItemsSortBySchema.default("mtime"),
+  sortOrder: MediaItemsSortOrderSchema.default("desc"),
+  randomSeed: z.number().int().optional(),
+  offset: z.number().int().min(0).default(0),
+  limit: z.number().int().min(1).max(200).default(50),
+})
+
+export const MediaItemsQueryResponseSchema = z.object({
+  items: z.array(MediaItemSchema),
+  total: z.number().int(),
+  offset: z.number().int(),
+  limit: z.number().int(),
+  hasMore: z.boolean(),
+  lastScannedAt: z.number().nullable(),
+})
+
+export const MediaItemDetailQuerySchema = z.object({
+  probe: booleanQuery(false),
+})
+
+export const MediaProbeInfoSchema = z.object({
+  videoCodec: z.string().nullable(),
+  audioCodec: z.string().nullable(),
+  container: z.string().nullable(),
+  bitrate: z.number().nullable(),
+  fps: z.number().nullable(),
+  hasAudio: z.boolean(),
+})
+
+export const MediaItemDetailResponseSchema = z.object({
+  item: MediaItemSchema,
+  probe: MediaProbeInfoSchema.nullable(),
 })
 
 export const MediaLibraryResponseSchema = z.object({

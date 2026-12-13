@@ -30,12 +30,57 @@ import { applyFsIndexPatchBestEffort } from "@server/fs-index/client"
 import { API_BASE } from "@shared/api-path"
 import { detectMediaKind, type MediaKind } from "@shared/media"
 import type { Context } from "hono"
-import { decodeMediaItemPath, mediaItemIdFor } from "./scanner"
+import { buildMediaItem, decodeMediaItemPath, mediaItemIdFor } from "./scanner"
 import type { MediaStore } from "./store"
 
 const execFileAsync = promisify(execFile)
 const THUMB_CACHE_DIR = path.join(DATA_DIR, "media-thumbs")
 const MAX_MEDIA_UPLOAD_BYTES = 2 * 1024 * 1024 * 1024
+const THUMB_CACHE_CONTROL = "private, max-age=86400"
+
+export type ThumbWidthBucket = 320 | 480 | 640
+
+/** 内存级并发去重表：避免列表快速滑动时对同一视频/图片重复拉起多个 ffmpeg/sips 进程。 */
+const inFlightThumbMap = new Map<string, Promise<string | null>>()
+
+export const deduplicateInFlight = <T>(
+  map: Map<string, Promise<T>>,
+  key: string,
+  factory: () => Promise<T>
+): Promise<T> => {
+  const existing = map.get(key)
+  if (existing) return existing
+  const promise = factory().finally(() => {
+    map.delete(key)
+  })
+  map.set(key, promise)
+  return promise
+}
+
+export const parseThumbWidthBucket = (
+  raw: string | undefined
+): ThumbWidthBucket => {
+  if (!raw) return 480
+  const parsed = Number(raw)
+  if (!Number.isFinite(parsed) || parsed <= 0) return 480
+  if (parsed <= 320) return 320
+  if (parsed <= 480) return 480
+  return 640
+}
+
+const buildFileEtag = (size: number, mtimeMs: number): string =>
+  `"${size}-${Math.floor(mtimeMs)}"`
+
+const matchesIfNoneMatch = (
+  ifNoneMatchHeader: string | undefined,
+  etag: string
+): boolean => {
+  if (!ifNoneMatchHeader) return false
+  return ifNoneMatchHeader
+    .split(",")
+    .map((part) => part.trim())
+    .some((tag) => tag === "*" || tag === etag || tag === `W/${etag}`)
+}
 
 const MIME_BY_EXT: Record<string, string> = {
   jpg: "image/jpeg",
@@ -146,19 +191,126 @@ const countMediaFilesRecursive = (dirPath: string): number => {
   return total
 }
 
+const generateThumbFileUncached = async (
+  kind: MediaKind,
+  filePath: string,
+  thumbPath: string,
+  width: ThumbWidthBucket,
+  seekBucket: number | null
+): Promise<string | null> => {
+  const tmpPath = `${thumbPath}.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2)}.tmp.jpg`
+  const commitTmp = (): string | null => {
+    if (!existsSync(tmpPath)) return null
+    try {
+      renameSync(tmpPath, thumbPath)
+      return thumbPath
+    } catch {
+      rmSync(tmpPath, { force: true })
+      return existsSync(thumbPath) ? thumbPath : null
+    }
+  }
+
+  try {
+    if (kind === "photos") {
+      if (process.platform === "darwin") {
+        try {
+          await execFileAsync(
+            "/usr/bin/sips",
+            [
+              "-s",
+              "format",
+              "jpeg",
+              "-Z",
+              String(width),
+              filePath,
+              "--out",
+              tmpPath,
+            ],
+            { timeout: 8_000 }
+          )
+          const committed = commitTmp()
+          if (committed) return committed
+        } catch {
+          rmSync(tmpPath, { force: true })
+          // 回落 ffmpeg
+        }
+      }
+      try {
+        await execFileAsync(
+          resolveCliBin("ffmpeg"),
+          [
+            "-y",
+            "-i",
+            filePath,
+            "-vf",
+            `scale='min(${width},iw)':-2`,
+            "-frames:v",
+            "1",
+            tmpPath,
+          ],
+          { timeout: 10_000 }
+        )
+        return commitTmp()
+      } catch {
+        rmSync(tmpPath, { force: true })
+        return null
+      }
+    }
+
+    if (kind === "videos") {
+      const seekPoints = seekBucket !== null ? [String(seekBucket)] : ["1", "0"]
+      const scaleExpr = `scale='min(${width},iw)':-2`
+      for (const seek of seekPoints) {
+        try {
+          await execFileAsync(
+            resolveCliBin("ffmpeg"),
+            [
+              "-y",
+              "-ss",
+              seek,
+              "-i",
+              filePath,
+              "-frames:v",
+              "1",
+              "-vf",
+              scaleExpr,
+              tmpPath,
+            ],
+            { timeout: 12_000 }
+          )
+          const committed = commitTmp()
+          if (committed) return committed
+        } catch {
+          rmSync(tmpPath, { force: true })
+          // 尝试下一时间点
+        }
+      }
+    }
+    return null
+  } finally {
+    rmSync(tmpPath, { force: true })
+  }
+}
+
 const generateThumbFile = async (
   kind: MediaKind,
   filePath: string,
   mtimeMs: number,
-  timeSec?: number
+  options?: {
+    timeSec?: number
+    width?: ThumbWidthBucket
+  }
 ): Promise<string | null> => {
   mkdirSync(THUMB_CACHE_DIR, { recursive: true })
   const hasSeekTime =
     kind === "videos" &&
-    typeof timeSec === "number" &&
-    Number.isFinite(timeSec) &&
-    timeSec >= 0
-  const seekBucket = hasSeekTime ? Math.max(0, Math.round(timeSec)) : null
+    typeof options?.timeSec === "number" &&
+    Number.isFinite(options.timeSec) &&
+    options.timeSec >= 0
+  const seekBucket = hasSeekTime
+    ? Math.max(0, Math.round(options?.timeSec ?? 0))
+    : null
+  const width: ThumbWidthBucket = options?.width ?? 480
   const thumbKey = createHash("sha256")
     .update(filePath)
     .digest("hex")
@@ -166,75 +318,21 @@ const generateThumbFile = async (
   const thumbPath = path.join(
     THUMB_CACHE_DIR,
     seekBucket !== null
-      ? `${kind}-${thumbKey}-${Math.floor(mtimeMs)}-t${seekBucket}.jpg`
-      : `${kind}-${thumbKey}-${Math.floor(mtimeMs)}.jpg`
+      ? `${kind}-${thumbKey}-${Math.floor(mtimeMs)}-w${width}-t${seekBucket}.jpg`
+      : `${kind}-${thumbKey}-${Math.floor(mtimeMs)}-w${width}.jpg`
   )
   if (existsSync(thumbPath)) return thumbPath
 
-  if (kind === "photos") {
-    if (process.platform === "darwin") {
-      try {
-        await execFileAsync(
-          "/usr/bin/sips",
-          ["-s", "format", "jpeg", "-Z", "480", filePath, "--out", thumbPath],
-          { timeout: 8_000 }
-        )
-        if (existsSync(thumbPath)) return thumbPath
-      } catch {
-        // 回落 ffmpeg
-      }
-    }
-    try {
-      await execFileAsync(
-        resolveCliBin("ffmpeg"),
-        [
-          "-y",
-          "-i",
-          filePath,
-          "-vf",
-          "scale='min(480,iw)':-2",
-          "-frames:v",
-          "1",
-          thumbPath,
-        ],
-        { timeout: 10_000 }
-      )
-      if (existsSync(thumbPath)) return thumbPath
-    } catch {
-      return null
-    }
-    return null
-  }
-
-  if (kind === "videos") {
-    const seekPoints = seekBucket !== null ? [String(seekBucket)] : ["1", "0"]
-    const scaleExpr =
-      seekBucket !== null ? "scale='min(320,iw)':-2" : "scale='min(480,iw)':-2"
-    for (const seek of seekPoints) {
-      try {
-        await execFileAsync(
-          resolveCliBin("ffmpeg"),
-          [
-            "-y",
-            "-ss",
-            seek,
-            "-i",
-            filePath,
-            "-frames:v",
-            "1",
-            "-vf",
-            scaleExpr,
-            thumbPath,
-          ],
-          { timeout: 12_000 }
-        )
-        if (existsSync(thumbPath)) return thumbPath
-      } catch {
-        // 尝试下一时间点
-      }
-    }
-  }
-  return null
+  return deduplicateInFlight(inFlightThumbMap, thumbPath, () => {
+    if (existsSync(thumbPath)) return Promise.resolve(thumbPath)
+    return generateThumbFileUncached(
+      kind,
+      filePath,
+      thumbPath,
+      width,
+      seekBucket
+    )
+  })
 }
 
 const streamFileWithRange = (
@@ -242,15 +340,20 @@ const streamFileWithRange = (
   filePath: string,
   ext: string,
   fileName: string,
-  download: boolean
+  download: boolean,
+  headOnly = false
 ): Response => {
   const stat = statSync(filePath)
   const total = stat.size
   const mime = MIME_BY_EXT[ext.toLowerCase()] ?? "application/octet-stream"
+  const etag = buildFileEtag(total, stat.mtimeMs)
+  const lastModified = stat.mtime.toUTCString()
 
   const headers = new Headers({
     "Accept-Ranges": "bytes",
     "Content-Type": mime,
+    ETag: etag,
+    "Last-Modified": lastModified,
   })
   if (download) {
     headers.set(
@@ -260,14 +363,41 @@ const streamFileWithRange = (
   }
 
   const rangeHeader = c.req.header("range")
-  if (rangeHeader?.startsWith("bytes=") && total > 0) {
-    const [startRaw, endRaw] = rangeHeader.slice("bytes=".length).split("-")
-    const start = startRaw ? Number(startRaw) : 0
-    const end = endRaw ? Math.min(total - 1, Number(endRaw)) : total - 1
+  if (!rangeHeader && matchesIfNoneMatch(c.req.header("if-none-match"), etag)) {
+    return new Response(null, { status: 304, headers })
+  }
+
+  if (rangeHeader?.startsWith("bytes=")) {
+    const spec = rangeHeader.slice("bytes=".length).split(",")[0]?.trim() ?? ""
+    const dashIndex = spec.indexOf("-")
+    if (dashIndex === -1 || total === 0) {
+      headers.set("Content-Range", `bytes */${total}`)
+      return new Response(null, { status: 416, headers })
+    }
+    const startRaw = spec.slice(0, dashIndex).trim()
+    const endRaw = spec.slice(dashIndex + 1).trim()
+
+    let start: number
+    let end: number
+    if (startRaw === "" && endRaw !== "") {
+      // RFC 9110 suffix-byte-range: bytes=-<suffixLength>
+      const suffix = Number(endRaw)
+      if (!Number.isInteger(suffix) || suffix <= 0) {
+        headers.set("Content-Range", `bytes */${total}`)
+        return new Response(null, { status: 416, headers })
+      }
+      start = Math.max(0, total - suffix)
+      end = total - 1
+    } else {
+      start = startRaw ? Number(startRaw) : Number.NaN
+      end = endRaw ? Math.min(total - 1, Number(endRaw)) : total - 1
+    }
+
     if (
       !Number.isInteger(start) ||
       !Number.isInteger(end) ||
       start < 0 ||
+      start >= total ||
       end >= total ||
       start > end
     ) {
@@ -276,6 +406,9 @@ const streamFileWithRange = (
     }
     headers.set("Content-Range", `bytes ${start}-${end}/${total}`)
     headers.set("Content-Length", String(end - start + 1))
+    if (headOnly) {
+      return new Response(null, { status: 206, headers })
+    }
     return streamToWebResponse(
       createReadStream(filePath, { start, end }),
       206,
@@ -284,6 +417,29 @@ const streamFileWithRange = (
   }
 
   headers.set("Content-Length", String(total))
+  if (headOnly) {
+    return new Response(null, { status: 200, headers })
+  }
+  return streamToWebResponse(createReadStream(filePath), 200, headers)
+}
+
+const serveThumbFile = (
+  c: Context<AppEnv>,
+  filePath: string,
+  contentType: string
+): Response => {
+  const stat = statSync(filePath)
+  const etag = buildFileEtag(stat.size, stat.mtimeMs)
+  const headers = new Headers({
+    "Cache-Control": THUMB_CACHE_CONTROL,
+    "Content-Type": contentType,
+    "Content-Length": String(stat.size),
+    ETag: etag,
+    "Last-Modified": stat.mtime.toUTCString(),
+  })
+  if (matchesIfNoneMatch(c.req.header("if-none-match"), etag)) {
+    return new Response(null, { status: 304, headers })
+  }
   return streamToWebResponse(createReadStream(filePath), 200, headers)
 }
 
@@ -298,12 +454,7 @@ export const registerMediaTransferEndpoints = (
       return c.json({ message: "媒体文件不存在" }, 404)
     }
     if (item.kind === "photos" && item.ext === "svg") {
-      const stat = statSync(item.path)
-      return streamToWebResponse(createReadStream(item.path), 200, {
-        "Cache-Control": "private, max-age=3600",
-        "Content-Type": "image/svg+xml",
-        "Content-Length": String(stat.size),
-      })
+      return serveThumbFile(c, item.path, "image/svg+xml")
     }
     const rawTime = c.req.query("t")
     const parsedTime = rawTime !== undefined ? Number(rawTime) : Number.NaN
@@ -311,41 +462,39 @@ export const registerMediaTransferEndpoints = (
       item.kind === "videos" && Number.isFinite(parsedTime) && parsedTime >= 0
         ? parsedTime
         : undefined
+    const width = parseThumbWidthBucket(c.req.query("w"))
     const thumbPath = await generateThumbFile(
       item.kind,
       item.path,
       item.mtimeMs,
-      timeSec
+      { timeSec, width }
     )
     if (thumbPath) {
-      const stat = statSync(thumbPath)
-      return streamToWebResponse(createReadStream(thumbPath), 200, {
-        "Cache-Control": "private, max-age=3600",
-        "Content-Type": "image/jpeg",
-        "Content-Length": String(stat.size),
-      })
+      return serveThumbFile(c, thumbPath, "image/jpeg")
     }
     if (item.kind === "photos") {
-      const stat = statSync(item.path)
       const mime =
         MIME_BY_EXT[item.ext.toLowerCase()] ?? "application/octet-stream"
-      return streamToWebResponse(createReadStream(item.path), 200, {
-        "Cache-Control": "private, max-age=3600",
-        "Content-Type": mime,
-        "Content-Length": String(stat.size),
-      })
+      return serveThumbFile(c, item.path, mime)
     }
     return c.json({ message: "无法生成缩略图" }, 404)
   })
 
-  app.get(`${API_BASE}/media/stream/:itemId`, (c) => {
+  app.on(["GET", "HEAD"], `${API_BASE}/media/stream/:itemId`, (c) => {
     const itemId = c.req.param("itemId") ?? ""
     const item = resolveMediaItemById(store, itemId)
     if (!item) {
       return c.json({ message: "媒体文件不存在" }, 404)
     }
     const download = c.req.query("download") === "1"
-    return streamFileWithRange(c, item.path, item.ext, item.name, download)
+    return streamFileWithRange(
+      c,
+      item.path,
+      item.ext,
+      item.name,
+      download,
+      c.req.method === "HEAD"
+    )
   })
 
   app.get(`${API_BASE}/media/download`, async (c) => {
@@ -446,19 +595,18 @@ export const registerMediaTransferEndpoints = (
       renameSync(partPath, destPath)
       const realPath = realpathSync(destPath)
       const stat = statSync(realPath)
-      const item = {
+      const item = buildMediaItem({
         id: mediaItemIdFor(kind, realPath),
         kind,
         folderId: folder.id,
         path: realPath,
         name: safeName,
-        ext: path.extname(safeName).slice(1).toLowerCase(),
         size: stat.size,
         mtimeMs: Math.floor(stat.mtimeMs),
         width: null,
         height: null,
         durationSec: null,
-      }
+      })
       await applyFsIndexPatchBestEffort([
         {
           op: "upsert",

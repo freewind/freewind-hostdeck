@@ -17,9 +17,14 @@ import { API_BASE } from "@shared/api-path"
 import { streamSSE } from "hono/streaming"
 import {
   discoverMediaDirectoriesAsync,
+  getMediaCapabilities,
+  getMediaItemDetail,
+  listMediaDirectories,
+  listMediaFoldersWithStats,
   listMediaItemsFromIndex,
   type MediaDiscoverProgress,
   type MediaScanProgress,
+  queryMediaItems,
   scanMediaLibrary,
 } from "./scanner"
 import type { MediaStore } from "./store"
@@ -61,6 +66,22 @@ export const createMediaApp = (
         return respondPublicError(c, error)
       }
     })
+    .openapi(mediaRoutes.getMediaCapabilities, async (c) => {
+      try {
+        const result = await getMediaCapabilities(store, { fsIndex })
+        return c.json(result, 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(mediaRoutes.listMediaFolders, async (c) => {
+      try {
+        const result = await listMediaFoldersWithStats(store, { fsIndex })
+        return c.json(result, 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
     .openapi(mediaRoutes.addMediaFolder, (c) => {
       const body = c.req.valid("json")
       try {
@@ -91,6 +112,55 @@ export const createMediaApp = (
           throw new PublicOperationError(404, "目录不存在")
         }
         return c.json({ message: "已移除目录及其缓存索引" }, 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(mediaRoutes.listMediaDirectories, async (c) => {
+      const query = c.req.valid("query")
+      try {
+        const result = await listMediaDirectories(store, query, { fsIndex })
+        return c.json(result, 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(mediaRoutes.queryMediaItems, async (c) => {
+      const body = c.req.valid("json")
+      try {
+        const result = await queryMediaItems(store, body, { fsIndex })
+        return c.json(result, 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(mediaRoutes.deleteMediaItems, async (c) => {
+      const body = c.req.valid("json")
+      try {
+        let deletedPaths: string[] = []
+        const result = deleteMediaItemsSafe(store, body.ids, (paths) => {
+          deletedPaths = paths
+        })
+        if (deletedPaths.length > 0) {
+          await applyFsIndexPatchBestEffort(
+            deletedPaths.map((p) => ({ op: "delete" as const, path: p })),
+            fsIndex
+          )
+        }
+        return c.json(result, 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(mediaRoutes.getMediaItem, async (c) => {
+      const params = c.req.valid("param")
+      const query = c.req.valid("query")
+      try {
+        const result = await getMediaItemDetail(store, params.itemId, {
+          fsIndex,
+          probe: query.probe,
+        })
+        return c.json(result, 200)
       } catch (error) {
         return respondPublicError(c, error)
       }
@@ -131,24 +201,6 @@ export const createMediaApp = (
           },
           200
         )
-      } catch (error) {
-        return respondPublicError(c, error)
-      }
-    })
-    .openapi(mediaRoutes.deleteMediaItems, async (c) => {
-      const body = c.req.valid("json")
-      try {
-        let deletedPaths: string[] = []
-        const result = deleteMediaItemsSafe(store, body.ids, (paths) => {
-          deletedPaths = paths
-        })
-        if (deletedPaths.length > 0) {
-          await applyFsIndexPatchBestEffort(
-            deletedPaths.map((p) => ({ op: "delete" as const, path: p })),
-            fsIndex
-          )
-        }
-        return c.json(result, 200)
       } catch (error) {
         return respondPublicError(c, error)
       }

@@ -821,16 +821,56 @@ import type {
   DeleteMediaDirectoryResponseSchema,
   DeleteMediaItemsBodySchema,
   DeleteMediaItemsResponseSchema,
+  MediaCapabilitiesResponseSchema,
+  MediaDirectoriesQuerySchema,
+  MediaDirectoriesResponseSchema,
+  MediaDirectoryItemSchema,
   MediaDiscoverDirSchema,
   MediaDiscoverResponseSchema,
+  MediaFolderCountsSchema,
   MediaFolderSchema,
+  MediaFolderSummarySchema,
+  MediaFoldersResponseSchema,
+  MediaItemDetailQuerySchema,
+  MediaItemDetailResponseSchema,
   MediaItemSchema,
+  MediaItemsQueryBodySchema,
+  MediaItemsQueryResponseSchema,
+  MediaItemsSortBySchema,
+  MediaItemsSortOrderSchema,
   MediaLibraryResponseSchema,
+  MediaProbeInfoSchema,
   MediaScanResponseSchema,
 } from "./schemas/media"
 
 export type MediaFolder = z.infer<typeof MediaFolderSchema>
+export type MediaFolderCounts = z.infer<typeof MediaFolderCountsSchema>
+export type MediaFolderSummary = z.infer<typeof MediaFolderSummarySchema>
+export type MediaFoldersResponse = z.infer<typeof MediaFoldersResponseSchema>
+export type MediaCapabilitiesResponse = z.infer<
+  typeof MediaCapabilitiesResponseSchema
+>
 export type MediaItem = z.infer<typeof MediaItemSchema>
+export type MediaDirectoriesQuery = z.infer<typeof MediaDirectoriesQuerySchema>
+export type MediaDirectoriesQueryInput = z.input<
+  typeof MediaDirectoriesQuerySchema
+>
+export type MediaDirectoryItem = z.infer<typeof MediaDirectoryItemSchema>
+export type MediaDirectoriesResponse = z.infer<
+  typeof MediaDirectoriesResponseSchema
+>
+export type MediaItemsSortBy = z.infer<typeof MediaItemsSortBySchema>
+export type MediaItemsSortOrder = z.infer<typeof MediaItemsSortOrderSchema>
+export type MediaItemsQueryBody = z.infer<typeof MediaItemsQueryBodySchema>
+export type MediaItemsQueryInput = z.input<typeof MediaItemsQueryBodySchema>
+export type MediaItemsQueryResponse = z.infer<
+  typeof MediaItemsQueryResponseSchema
+>
+export type MediaItemDetailQuery = z.infer<typeof MediaItemDetailQuerySchema>
+export type MediaProbeInfo = z.infer<typeof MediaProbeInfoSchema>
+export type MediaItemDetailResponse = z.infer<
+  typeof MediaItemDetailResponseSchema
+>
 export type MediaLibraryResponse = z.infer<typeof MediaLibraryResponseSchema>
 export type AddMediaFolderBody = z.infer<typeof AddMediaFolderBodySchema>
 export type MediaDiscoverDir = z.infer<typeof MediaDiscoverDirSchema>

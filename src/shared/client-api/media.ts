@@ -3,9 +3,16 @@ import type {
   AddMediaFolderBody,
   DeleteMediaDirectoryResponse,
   DeleteMediaItemsResponse,
+  MediaCapabilitiesResponse,
+  MediaDirectoriesQueryInput,
+  MediaDirectoriesResponse,
   MediaDiscoverResponse,
   MediaFolder,
+  MediaFoldersResponse,
   MediaItem,
+  MediaItemDetailResponse,
+  MediaItemsQueryInput,
+  MediaItemsQueryResponse,
   MediaLibraryResponse,
   MediaScanResponse,
 } from "@shared/api-contract"
@@ -28,6 +35,69 @@ export const fetchMediaLibrary = async (options?: {
   unwrapResponse<MediaLibraryResponse>(
     await mediaApi.api.media.$get(
       undefined,
+      options?.signal ? { init: { signal: options.signal } } : undefined
+    )
+  )
+
+export const fetchMediaCapabilities = async (options?: {
+  signal?: AbortSignal
+}): Promise<MediaCapabilitiesResponse> =>
+  unwrapResponse<MediaCapabilitiesResponse>(
+    await mediaApi.api.media.capabilities.$get(
+      undefined,
+      options?.signal ? { init: { signal: options.signal } } : undefined
+    )
+  )
+
+export const fetchMediaFolders = async (options?: {
+  signal?: AbortSignal
+}): Promise<MediaFoldersResponse> =>
+  unwrapResponse<MediaFoldersResponse>(
+    await mediaApi.api.media.folders.$get(
+      undefined,
+      options?.signal ? { init: { signal: options.signal } } : undefined
+    )
+  )
+
+export const fetchMediaDirectories = async (
+  query?: MediaDirectoriesQueryInput,
+  options?: { signal?: AbortSignal }
+): Promise<MediaDirectoriesResponse> =>
+  unwrapResponse<MediaDirectoriesResponse>(
+    await mediaApi.api.media.directories.$get(
+      {
+        query: {
+          ...(query?.folderId ? { folderId: query.folderId } : {}),
+          ...(query?.parentPath ? { parentPath: query.parentPath } : {}),
+          ...(query?.kind ? { kind: query.kind } : {}),
+          ...(query?.flat !== undefined ? { flat: query.flat } : {}),
+        },
+      },
+      options?.signal ? { init: { signal: options.signal } } : undefined
+    )
+  )
+
+export const queryMediaItems = async (
+  body: MediaItemsQueryInput = {},
+  options?: { signal?: AbortSignal }
+): Promise<MediaItemsQueryResponse> =>
+  unwrapResponse<MediaItemsQueryResponse>(
+    await mediaApi.api.media.items.query.$post(
+      { json: body },
+      options?.signal ? { init: { signal: options.signal } } : undefined
+    )
+  )
+
+export const fetchMediaItem = async (
+  itemId: string,
+  options?: { probe?: boolean; signal?: AbortSignal }
+): Promise<MediaItemDetailResponse> =>
+  unwrapResponse<MediaItemDetailResponse>(
+    await mediaApi.api.media.items[":itemId"].$get(
+      {
+        param: { itemId },
+        query: options?.probe !== undefined ? { probe: options.probe } : {},
+      },
       options?.signal ? { init: { signal: options.signal } } : undefined
     )
   )
@@ -299,13 +369,21 @@ export const deleteMediaDirectory = async (
     })
   )
 
-export const mediaThumbUrl = (itemId: string, timeSec?: number): string => {
+export const mediaThumbUrl = (
+  itemId: string,
+  timeSec?: number,
+  width?: 320 | 480 | 640
+): string => {
   const base = ApiPath.mediaThumb.replace(":itemId", encodeURIComponent(itemId))
-  const hasTime =
-    typeof timeSec === "number" && Number.isFinite(timeSec) && timeSec >= 0
-  return resolveTargetApiPath(
-    hasTime ? `${base}?t=${Math.round(timeSec)}` : base
-  )
+  const params = new URLSearchParams()
+  if (typeof timeSec === "number" && Number.isFinite(timeSec) && timeSec >= 0) {
+    params.set("t", String(Math.round(timeSec)))
+  }
+  if (width !== undefined) {
+    params.set("w", String(width))
+  }
+  const qs = params.toString()
+  return resolveTargetApiPath(qs ? `${base}?${qs}` : base)
 }
 
 export const mediaStreamUrl = (itemId: string, download = false): string => {

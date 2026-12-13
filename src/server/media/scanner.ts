@@ -1,8 +1,9 @@
 import { execFile } from "node:child_process"
-import { existsSync } from "node:fs"
+import { existsSync, statSync } from "node:fs"
+import os from "node:os"
 import path from "node:path"
 import { promisify } from "node:util"
-import { resolveCliBin } from "@server/common/cli"
+import { findCliBin, resolveCliBin } from "@server/common/cli"
 import { PublicOperationError } from "@server/common/public-error"
 import {
   type FreewindFsIndexClient,
@@ -10,19 +11,31 @@ import {
   getFsIndexClient,
 } from "@server/fs-index/client"
 import type {
+  MediaCapabilitiesResponse,
+  MediaDirectoriesQuery,
+  MediaDirectoriesResponse,
+  MediaDirectoryItem,
   MediaDiscoverDir,
   MediaDiscoverResponse,
+  MediaFolderSummary,
   MediaItem,
+  MediaItemDetailResponse,
+  MediaItemsQueryBody,
+  MediaItemsQueryResponse,
+  MediaProbeInfo,
 } from "@shared/api-contract"
+import { ApiPath } from "@shared/api-path"
 import {
   ALL_MEDIA_EXTENSIONS,
   detectMediaKind,
+  MEDIA_EXTENSIONS,
   type MediaKind,
 } from "@shared/media"
 import type { MediaStore } from "./store"
 
 const execFileAsync = promisify(execFile)
 
+const MEDIA_API_VERSION = 1
 const MAX_SCAN_DEPTH = 12
 const MAX_MEDIA_ITEMS = 30_000
 const SKIP_DIR_NAMES = [".git", "node_modules", ".Trash", "$RECYCLE.BIN"]
@@ -44,10 +57,79 @@ export const decodeMediaItemPath = (itemId: string): string | null => {
   }
 }
 
+export const buildMediaItemPaths = (
+  id: string
+): { streamPath: string; thumbPath: string } => {
+  const encodedId = encodeURIComponent(id)
+  return {
+    streamPath: ApiPath.mediaStream.replace(":itemId", encodedId),
+    thumbPath: ApiPath.mediaThumb.replace(":itemId", encodedId),
+  }
+}
+
+export const buildMediaItem = (input: {
+  id: string
+  kind: MediaKind
+  folderId: string
+  path: string
+  name: string
+  size: number
+  mtimeMs: number
+  width: number | null
+  height: number | null
+  durationSec: number | null
+}): MediaItem => {
+  const { streamPath, thumbPath } = buildMediaItemPaths(input.id)
+  return {
+    id: input.id,
+    kind: input.kind,
+    folderId: input.folderId,
+    path: input.path,
+    dirPath: path.dirname(input.path),
+    name: input.name,
+    ext: path.extname(input.name).slice(1).toLowerCase(),
+    size: input.size,
+    mtimeMs: input.mtimeMs,
+    width: input.width,
+    height: input.height,
+    durationSec: input.durationSec,
+    streamPath,
+    thumbPath,
+  }
+}
+
 const asPositiveInt = (val: unknown): number | null =>
   typeof val === "number" && Number.isFinite(val) && val > 0
     ? Math.round(val)
     : null
+
+const asPositiveNumber = (val: unknown): number | null =>
+  typeof val === "number" && Number.isFinite(val) && val > 0 ? val : null
+
+const asNonEmptyString = (val: unknown): string | null =>
+  typeof val === "string" && val.trim().length > 0 ? val.trim() : null
+
+const parseFrameRate = (raw: unknown): number | null => {
+  if (typeof raw !== "string" || !raw.trim()) return null
+  if (raw.includes("/")) {
+    const [numStr, denStr] = raw.split("/")
+    const num = Number(numStr)
+    const den = Number(denStr)
+    if (
+      !Number.isFinite(num) ||
+      !Number.isFinite(den) ||
+      den <= 0 ||
+      num <= 0
+    ) {
+      return null
+    }
+    return Math.round((num / den) * 100) / 100
+  }
+  const value = Number(raw)
+  return Number.isFinite(value) && value > 0
+    ? Math.round(value * 100) / 100
+    : null
+}
 
 const extractMediaAttrs = (
   attrs?: Record<string, unknown>
@@ -56,9 +138,16 @@ const extractMediaAttrs = (
   height: number | null
   durationSec: number | null
   probed: boolean
+  probe: MediaProbeInfo | null
 } => {
   if (!attrs) {
-    return { width: null, height: null, durationSec: null, probed: false }
+    return {
+      width: null,
+      height: null,
+      durationSec: null,
+      probed: false,
+      probe: null,
+    }
   }
   const width = asPositiveInt(attrs.width)
   const height = asPositiveInt(attrs.height)
@@ -68,7 +157,96 @@ const extractMediaAttrs = (
     width !== null ||
     height !== null ||
     attrs.media_probed === true
-  return { width, height, durationSec, probed }
+  const probe: MediaProbeInfo | null =
+    attrs.media_detail_probed === true
+      ? {
+          videoCodec: asNonEmptyString(attrs.video_codec),
+          audioCodec: asNonEmptyString(attrs.audio_codec),
+          container: asNonEmptyString(attrs.container),
+          bitrate: asPositiveInt(attrs.bitrate),
+          fps: asPositiveNumber(attrs.fps),
+          hasAudio: attrs.has_audio === true,
+        }
+      : null
+  return { width, height, durationSec, probed, probe }
+}
+
+const probeDetailedMedia = async (
+  filePath: string
+): Promise<{
+  width: number | null
+  height: number | null
+  durationSec: number | null
+  probe: MediaProbeInfo
+} | null> => {
+  try {
+    const { stdout } = await execFileAsync(
+      resolveCliBin("ffprobe"),
+      [
+        "-v",
+        "error",
+        "-show_entries",
+        "format=duration,format_name,bit_rate:stream=width,height,codec_type,codec_name,avg_frame_rate,r_frame_rate",
+        "-of",
+        "json",
+        filePath,
+      ],
+      { timeout: 5000 }
+    )
+    const parsed = JSON.parse(stdout) as {
+      format?: {
+        duration?: string
+        format_name?: string
+        bit_rate?: string
+      }
+      streams?: {
+        width?: number
+        height?: number
+        codec_type?: string
+        codec_name?: string
+        avg_frame_rate?: string
+        r_frame_rate?: string
+      }[]
+    }
+    const durationRaw = Number(parsed.format?.duration)
+    const durationSec =
+      Number.isFinite(durationRaw) && durationRaw > 0
+        ? Math.round(durationRaw)
+        : null
+    const bitrateRaw = Number(parsed.format?.bit_rate)
+    const bitrate =
+      Number.isFinite(bitrateRaw) && bitrateRaw > 0
+        ? Math.round(bitrateRaw)
+        : null
+    const videoStream = parsed.streams?.find((s) => s.codec_type === "video")
+    const audioStream = parsed.streams?.find((s) => s.codec_type === "audio")
+    const width =
+      typeof videoStream?.width === "number" && videoStream.width > 0
+        ? videoStream.width
+        : null
+    const height =
+      typeof videoStream?.height === "number" && videoStream.height > 0
+        ? videoStream.height
+        : null
+    const fps =
+      parseFrameRate(videoStream?.avg_frame_rate) ??
+      parseFrameRate(videoStream?.r_frame_rate)
+    return {
+      width,
+      height,
+      durationSec,
+      probe: {
+        videoCodec: asNonEmptyString(videoStream?.codec_name),
+        audioCodec: asNonEmptyString(audioStream?.codec_name),
+        container: asNonEmptyString(parsed.format?.format_name),
+        bitrate,
+        fps,
+        hasAudio: Boolean(audioStream),
+      },
+    }
+  } catch {
+    return null
+  }
 }
 
 const probeVideoOrAudio = async (
@@ -179,19 +357,20 @@ export const listMediaItemsFromIndex = async (
         if (seenIds.has(id)) return
         seenIds.add(id)
         const meta = extractMediaAttrs(file.attrs)
-        items.push({
-          id,
-          kind,
-          folderId: folder.id,
-          path: file.path,
-          name: file.name,
-          ext: path.extname(file.name).slice(1).toLowerCase(),
-          size: file.size,
-          mtimeMs: file.mtime_ms,
-          width: meta.width,
-          height: meta.height,
-          durationSec: meta.durationSec,
-        })
+        items.push(
+          buildMediaItem({
+            id,
+            kind,
+            folderId: folder.id,
+            path: file.path,
+            name: file.name,
+            size: file.size,
+            mtimeMs: file.mtime_ms,
+            width: meta.width,
+            height: meta.height,
+            durationSec: meta.durationSec,
+          })
+        )
       },
     })
   }
@@ -348,22 +527,20 @@ export const scanMediaLibrary = async (
     if (seenIds.has(id)) return
     seenIds.add(id)
 
-    const ext = path.extname(entryName).slice(1).toLowerCase()
     const meta = extractMediaAttrs(attrs)
 
-    const item: MediaItem = {
+    const item = buildMediaItem({
       id,
       kind,
       folderId,
       path: filePath,
       name: entryName,
-      ext,
       size,
       mtimeMs,
       width: meta.width,
       height: meta.height,
       durationSec: meta.durationSec,
-    }
+    })
     discovered.push(item)
     counts[kind] += 1
     if (
@@ -623,4 +800,597 @@ export const discoverMediaDirectoriesAsync = async (
         : null,
     dirs,
   }
+}
+
+const extensionsForKinds = (kinds?: readonly MediaKind[]): string[] => {
+  if (!kinds || kinds.length === 0) return [...ALL_MEDIA_EXTENSIONS]
+  return Array.from(new Set(kinds.flatMap((kind) => MEDIA_EXTENSIONS[kind])))
+}
+
+/** 确定性 32 位哈希，保证 sortBy === "random" 在同一 randomSeed 下分页顺序稳定。 */
+const deterministicHash = (seed: number, input: string): number => {
+  let hash = (2166136261 ^ seed) >>> 0
+  for (let i = 0; i < input.length; i += 1) {
+    hash ^= input.charCodeAt(i)
+    hash = Math.imul(hash, 16777619) >>> 0
+  }
+  return hash
+}
+
+/** 获取媒体服务能力与索引状态（供外部客户端连接测试与能力协商）。 */
+export const getMediaCapabilities = async (
+  store: MediaStore,
+  options?: {
+    fsIndex?: FreewindFsIndexClient
+    signal?: AbortSignal
+  }
+): Promise<MediaCapabilitiesResponse> => {
+  const folders = store.listFolders()
+  const client = options?.fsIndex ?? getFsIndexClient()
+  let fsIndexReady = false
+  let lastScannedAt: number | null = null
+  try {
+    const status = await client.status(options?.signal)
+    fsIndexReady = status.ready
+    lastScannedAt = status.updated_at_ms
+  } catch {
+    fsIndexReady = false
+    lastScannedAt = null
+  }
+  return {
+    apiVersion: MEDIA_API_VERSION,
+    hostName: os.hostname(),
+    fsIndexReady,
+    lastScannedAt,
+    folderCount: folders.length,
+    capabilities: {
+      rangeStream: true,
+      thumbResize: true,
+      ffprobe: findCliBin("ffprobe") !== null,
+    },
+  }
+}
+
+/** 获取已授权媒体根目录列表及各目录的分类计数与总大小。 */
+export const listMediaFoldersWithStats = async (
+  store: MediaStore,
+  options?: {
+    fsIndex?: FreewindFsIndexClient
+    signal?: AbortSignal
+  }
+): Promise<{
+  folders: MediaFolderSummary[]
+  lastScannedAt: number | null
+}> => {
+  const configured = store.listFolders()
+  if (configured.length === 0) {
+    return { folders: [], lastScannedAt: null }
+  }
+  const client = options?.fsIndex ?? getFsIndexClient()
+  let status: { ready: boolean; updated_at_ms: number | null }
+  try {
+    status = await client.status(options?.signal)
+  } catch {
+    status = { ready: false, updated_at_ms: null }
+  }
+
+  const summaries: MediaFolderSummary[] = configured.map((folder) => ({
+    ...folder,
+    counts: { videos: 0, photos: 0, audio: 0 },
+    totalSize: 0,
+  }))
+
+  if (!status.ready) {
+    return { folders: summaries, lastScannedAt: status.updated_at_ms }
+  }
+
+  const extensions = [...ALL_MEDIA_EXTENSIONS]
+  const excludeRules = SKIP_DIR_NAMES.map((name) => `${name}/`)
+
+  for (const summary of summaries) {
+    if (options?.signal?.aborted) break
+    const seenIds = new Set<string>()
+    await client.searchStream({
+      roots: [summary.path],
+      kind: "file",
+      noHidden: true,
+      ext: extensions,
+      exclude: excludeRules,
+      maxDepth: MAX_SCAN_DEPTH,
+      limit: MAX_MEDIA_ITEMS,
+      signal: options?.signal,
+      onItem: (file) => {
+        const kind = detectMediaKind(file.name)
+        if (!kind) return
+        const id = mediaItemIdFor(kind, file.path)
+        if (seenIds.has(id)) return
+        seenIds.add(id)
+        if (kind === "videos") summary.counts.videos += 1
+        else if (kind === "photos") summary.counts.photos += 1
+        else summary.counts.audio += 1
+        summary.totalSize += file.size
+      },
+    })
+  }
+
+  return { folders: summaries, lastScannedAt: status.updated_at_ms }
+}
+
+/** 列出已授权媒体目录下的子目录统计（支持目录树与扁平列表）。 */
+export const listMediaDirectories = async (
+  store: MediaStore,
+  query: MediaDirectoriesQuery,
+  options?: {
+    fsIndex?: FreewindFsIndexClient
+    signal?: AbortSignal
+  }
+): Promise<MediaDirectoriesResponse> => {
+  const allFolders = store.listFolders()
+  const activeFolders = query.folderId
+    ? allFolders.filter((folder) => folder.id === query.folderId)
+    : allFolders
+
+  if (query.folderId && activeFolders.length === 0) {
+    throw new PublicOperationError(404, "媒体目录不存在")
+  }
+
+  const normalizedParentPath = query.parentPath
+    ? normalizeMediaPath(query.parentPath)
+    : null
+  if (
+    normalizedParentPath &&
+    !activeFolders.some((folder) =>
+      isPathInsideRoot(normalizedParentPath, folder.path)
+    )
+  ) {
+    throw new PublicOperationError(400, "指定目录不在已配置的媒体库目录内")
+  }
+
+  if (activeFolders.length === 0) {
+    return { indexedAt: null, directories: [] }
+  }
+
+  const client = options?.fsIndex ?? getFsIndexClient()
+  const status = await client.status(options?.signal)
+  if (!status.ready) {
+    return { indexedAt: null, directories: [] }
+  }
+
+  const targetKinds: readonly MediaKind[] | undefined =
+    query.kind === "all" ? undefined : [query.kind]
+  const extensions = extensionsForKinds(targetKinds)
+  const excludeRules = SKIP_DIR_NAMES.map((name) => `${name}/`)
+
+  type DirAccumulator = MediaDirectoryItem & { coverMtimeMs: number }
+  const dirMap = new Map<string, DirAccumulator>()
+
+  const ensureDir = (
+    dirPath: string,
+    folderRoot: string,
+    folderId: string
+  ): DirAccumulator => {
+    const normalized = normalizeMediaPath(dirPath)
+    const existing = dirMap.get(normalized)
+    if (existing) return existing
+    const normalizedRoot = normalizeMediaPath(folderRoot)
+    const isRoot = normalized === normalizedRoot
+    const parent = isRoot ? null : normalizeMediaPath(path.dirname(normalized))
+    const node: DirAccumulator = {
+      path: normalized,
+      parentPath: parent,
+      folderId,
+      name: path.basename(normalized) || normalized,
+      directCount: 0,
+      totalCount: 0,
+      totalSize: 0,
+      coverItemId: null,
+      coverMtimeMs: -1,
+    }
+    dirMap.set(normalized, node)
+    if (parent !== null && isPathInsideRoot(parent, normalizedRoot)) {
+      ensureDir(parent, normalizedRoot, folderId)
+    }
+    return node
+  }
+
+  const searchTargets = normalizedParentPath
+    ? activeFolders
+        .filter((folder) => isPathInsideRoot(normalizedParentPath, folder.path))
+        .map((folder) => ({
+          folderId: folder.id,
+          folderRoot: normalizeMediaPath(folder.path),
+          searchRoot: normalizedParentPath,
+        }))
+    : activeFolders.map((folder) => ({
+        folderId: folder.id,
+        folderRoot: normalizeMediaPath(folder.path),
+        searchRoot: normalizeMediaPath(folder.path),
+      }))
+
+  const seenIds = new Set<string>()
+  for (const target of searchTargets) {
+    if (options?.signal?.aborted) break
+    await client.searchStream({
+      roots: [target.searchRoot],
+      kind: "file",
+      noHidden: true,
+      ext: extensions,
+      exclude: excludeRules,
+      maxDepth: MAX_SCAN_DEPTH,
+      limit: MAX_MEDIA_ITEMS,
+      signal: options?.signal,
+      onItem: (file) => {
+        const kind = detectMediaKind(file.name)
+        if (!kind) return
+        if (targetKinds && !targetKinds.includes(kind)) return
+        const id = mediaItemIdFor(kind, file.path)
+        if (seenIds.has(id)) return
+        seenIds.add(id)
+
+        const itemDir = normalizeMediaPath(path.dirname(file.path))
+        if (!isPathInsideRoot(itemDir, target.folderRoot)) return
+        const leaf = ensureDir(itemDir, target.folderRoot, target.folderId)
+        leaf.directCount += 1
+
+        let cursor: string | null = itemDir
+        while (cursor !== null) {
+          const node = ensureDir(cursor, target.folderRoot, target.folderId)
+          node.totalCount += 1
+          node.totalSize += file.size
+          if (file.mtime_ms > node.coverMtimeMs) {
+            node.coverMtimeMs = file.mtime_ms
+            node.coverItemId = id
+          }
+          cursor = node.parentPath
+        }
+      },
+    })
+  }
+
+  let nodes = Array.from(dirMap.values())
+  if (query.flat) {
+    nodes = nodes.filter(
+      (node) =>
+        node.directCount > 0 &&
+        (!normalizedParentPath ||
+          isPathInsideRoot(node.path, normalizedParentPath))
+    )
+  } else if (normalizedParentPath) {
+    nodes = nodes.filter((node) => node.parentPath === normalizedParentPath)
+  }
+
+  nodes.sort((a, b) => a.path.localeCompare(b.path))
+  const directories: MediaDirectoryItem[] = nodes.map(
+    ({ coverMtimeMs: _ignored, ...rest }) => rest
+  )
+
+  return {
+    indexedAt: status.updated_at_ms,
+    directories,
+  }
+}
+
+/** 分页、筛选、排序与搜索媒体条目（供外部客户端与 Web 媒体库共用）。 */
+export const queryMediaItems = async (
+  store: MediaStore,
+  body: MediaItemsQueryBody,
+  options?: {
+    fsIndex?: FreewindFsIndexClient
+    signal?: AbortSignal
+  }
+): Promise<MediaItemsQueryResponse> => {
+  const allFolders = store.listFolders()
+  const activeFolders =
+    body.folderIds && body.folderIds.length > 0
+      ? allFolders.filter((folder) => body.folderIds?.includes(folder.id))
+      : allFolders
+
+  const normalizedDirs = (body.dirs ?? []).map((dir) => normalizeMediaPath(dir))
+  for (const dir of normalizedDirs) {
+    const insideAnyConfigured = allFolders.some((folder) =>
+      isPathInsideRoot(dir, folder.path)
+    )
+    if (!insideAnyConfigured) {
+      throw new PublicOperationError(400, "指定目录不在已配置的媒体库目录内")
+    }
+  }
+
+  if (activeFolders.length === 0) {
+    return {
+      items: [],
+      total: 0,
+      offset: body.offset,
+      limit: body.limit,
+      hasMore: false,
+      lastScannedAt: null,
+    }
+  }
+
+  const client = options?.fsIndex ?? getFsIndexClient()
+  const status = await client.status(options?.signal)
+  if (!status.ready) {
+    return {
+      items: [],
+      total: 0,
+      offset: body.offset,
+      limit: body.limit,
+      hasMore: false,
+      lastScannedAt: null,
+    }
+  }
+
+  type SearchTarget = {
+    folderId: string
+    folderRoot: string
+    searchRoot: string
+  }
+  const searchTargets: SearchTarget[] = []
+  if (normalizedDirs.length > 0) {
+    const seenRoots = new Set<string>()
+    for (const dir of normalizedDirs) {
+      if (seenRoots.has(dir)) continue
+      const matchedFolder = activeFolders.find((folder) =>
+        isPathInsideRoot(dir, folder.path)
+      )
+      if (!matchedFolder) continue
+      seenRoots.add(dir)
+      searchTargets.push({
+        folderId: matchedFolder.id,
+        folderRoot: normalizeMediaPath(matchedFolder.path),
+        searchRoot: dir,
+      })
+    }
+  } else {
+    for (const folder of activeFolders) {
+      const normalizedRoot = normalizeMediaPath(folder.path)
+      searchTargets.push({
+        folderId: folder.id,
+        folderRoot: normalizedRoot,
+        searchRoot: normalizedRoot,
+      })
+    }
+  }
+
+  if (searchTargets.length === 0) {
+    return {
+      items: [],
+      total: 0,
+      offset: body.offset,
+      limit: body.limit,
+      hasMore: false,
+      lastScannedAt: status.updated_at_ms,
+    }
+  }
+
+  const kindFilter = body.kinds ? new Set<MediaKind>(body.kinds) : null
+  const extensions = extensionsForKinds(body.kinds)
+  const excludeRules = SKIP_DIR_NAMES.map((name) => `${name}/`)
+  const keywordLower = body.keyword?.trim().toLowerCase() ?? ""
+  const collected: MediaItem[] = []
+  const seenIds = new Set<string>()
+
+  for (const target of searchTargets) {
+    if (options?.signal?.aborted || collected.length >= MAX_MEDIA_ITEMS) break
+    await client.searchStream({
+      roots: [target.searchRoot],
+      kind: "file",
+      noHidden: true,
+      ext: extensions,
+      exclude: excludeRules,
+      maxDepth: body.recursive ? MAX_SCAN_DEPTH : 1,
+      limit: MAX_MEDIA_ITEMS - collected.length,
+      withAttrs: true,
+      signal: options?.signal,
+      onItem: (file) => {
+        if (collected.length >= MAX_MEDIA_ITEMS) return
+        const kind = detectMediaKind(file.name)
+        if (!kind) return
+        if (kindFilter && !kindFilter.has(kind)) return
+
+        const itemDir = normalizeMediaPath(path.dirname(file.path))
+        if (!body.recursive && itemDir !== target.searchRoot) return
+
+        if (keywordLower) {
+          const relPath = path
+            .relative(target.folderRoot, file.path)
+            .toLowerCase()
+          if (
+            !file.name.toLowerCase().includes(keywordLower) &&
+            !relPath.includes(keywordLower)
+          ) {
+            return
+          }
+        }
+
+        const id = mediaItemIdFor(kind, file.path)
+        if (seenIds.has(id)) return
+        seenIds.add(id)
+        const meta = extractMediaAttrs(file.attrs)
+        collected.push(
+          buildMediaItem({
+            id,
+            kind,
+            folderId: target.folderId,
+            path: file.path,
+            name: file.name,
+            size: file.size,
+            mtimeMs: file.mtime_ms,
+            width: meta.width,
+            height: meta.height,
+            durationSec: meta.durationSec,
+          })
+        )
+      },
+    })
+  }
+
+  const dirFactor = body.sortOrder === "asc" ? 1 : -1
+  if (body.sortBy === "random") {
+    const seed = body.randomSeed ?? 0
+    collected.sort((a, b) => {
+      const ha = deterministicHash(seed, a.id)
+      const hb = deterministicHash(seed, b.id)
+      return ha !== hb ? (ha - hb) * dirFactor : a.id.localeCompare(b.id)
+    })
+  } else {
+    collected.sort((a, b) => {
+      let cmp = 0
+      switch (body.sortBy) {
+        case "mtime":
+          cmp = (a.mtimeMs - b.mtimeMs) * dirFactor
+          break
+        case "name":
+          cmp =
+            a.name.localeCompare(b.name, undefined, {
+              numeric: true,
+              sensitivity: "base",
+            }) * dirFactor
+          break
+        case "size":
+          cmp = (a.size - b.size) * dirFactor
+          break
+        case "duration": {
+          if (a.durationSec === null && b.durationSec === null) cmp = 0
+          else if (a.durationSec === null) cmp = 1
+          else if (b.durationSec === null) cmp = -1
+          else cmp = (a.durationSec - b.durationSec) * dirFactor
+          break
+        }
+      }
+      if (cmp !== 0) return cmp
+      return a.name.localeCompare(b.name)
+    })
+  }
+
+  const total = collected.length
+  const paged = collected.slice(body.offset, body.offset + body.limit)
+  return {
+    items: paged,
+    total,
+    offset: body.offset,
+    limit: body.limit,
+    hasMore: body.offset + paged.length < total,
+    lastScannedAt: status.updated_at_ms,
+  }
+}
+
+/** 获取单条媒体详情，优先复用 fs-index 扩展属性，必要时按需执行 ffprobe 并回写缓存。 */
+export const getMediaItemDetail = async (
+  store: MediaStore,
+  itemId: string,
+  options?: {
+    fsIndex?: FreewindFsIndexClient
+    probe?: boolean
+    signal?: AbortSignal
+  }
+): Promise<MediaItemDetailResponse> => {
+  const decoded = decodeMediaItemPath(itemId)
+  if (!decoded) {
+    throw new PublicOperationError(404, "媒体文件不存在")
+  }
+  const normalizedPath = normalizeMediaPath(decoded)
+  const folders = store.listFolders()
+  const matchedFolder = folders.find((folder) =>
+    isPathInsideRoot(normalizedPath, folder.path)
+  )
+  if (!matchedFolder || !existsSync(normalizedPath)) {
+    throw new PublicOperationError(404, "媒体文件不存在")
+  }
+
+  let stat: ReturnType<typeof statSync>
+  try {
+    stat = statSync(normalizedPath)
+  } catch {
+    throw new PublicOperationError(404, "媒体文件不存在")
+  }
+  if (!stat.isFile()) {
+    throw new PublicOperationError(404, "媒体文件不存在")
+  }
+
+  const name = path.basename(normalizedPath)
+  const kind = detectMediaKind(name)
+  if (!kind) {
+    throw new PublicOperationError(404, "媒体文件不存在")
+  }
+
+  const client = options?.fsIndex ?? getFsIndexClient()
+  let cachedAttrs: Record<string, unknown> | undefined
+  try {
+    const attrItems = await client.attrsGet([normalizedPath], {
+      signal: options?.signal,
+    })
+    if (attrItems[0]?.status === "ok") {
+      cachedAttrs = attrItems[0].attrs
+    }
+  } catch {
+    // 索引未就绪或 attrs 不可用时降级继续返回基础文件信息
+  }
+
+  const meta = extractMediaAttrs(cachedAttrs)
+  let width = meta.width
+  let height = meta.height
+  let durationSec = meta.durationSec
+  let probeInfo: MediaProbeInfo | null = meta.probe
+
+  if (options?.probe && !probeInfo && (kind === "videos" || kind === "music")) {
+    const probed = await probeDetailedMedia(normalizedPath)
+    if (probed) {
+      width = probed.width ?? width
+      height = probed.height ?? height
+      durationSec = probed.durationSec ?? durationSec
+      probeInfo = probed.probe
+
+      const attrsToWrite: Record<string, unknown> = {
+        media_probed: true,
+        media_detail_probed: true,
+        has_audio: probed.probe.hasAudio,
+      }
+      if (width !== null) attrsToWrite.width = width
+      if (height !== null) attrsToWrite.height = height
+      if (durationSec !== null) attrsToWrite.duration_sec = durationSec
+      if (probed.probe.videoCodec !== null) {
+        attrsToWrite.video_codec = probed.probe.videoCodec
+      }
+      if (probed.probe.audioCodec !== null) {
+        attrsToWrite.audio_codec = probed.probe.audioCodec
+      }
+      if (probed.probe.container !== null) {
+        attrsToWrite.container = probed.probe.container
+      }
+      if (probed.probe.bitrate !== null) {
+        attrsToWrite.bitrate = probed.probe.bitrate
+      }
+      if (probed.probe.fps !== null) {
+        attrsToWrite.fps = probed.probe.fps
+      }
+      await client
+        .attrsSet(
+          [
+            {
+              path: normalizedPath,
+              attrs: attrsToWrite,
+              size: stat.size,
+              mtime_ms: Math.floor(stat.mtimeMs),
+            },
+          ],
+          { signal: options?.signal }
+        )
+        .catch(() => undefined)
+    }
+  }
+
+  const item = buildMediaItem({
+    id: mediaItemIdFor(kind, normalizedPath),
+    kind,
+    folderId: matchedFolder.id,
+    path: normalizedPath,
+    name,
+    size: stat.size,
+    mtimeMs: Math.floor(stat.mtimeMs),
+    width,
+    height,
+    durationSec,
+  })
+
+  return { item, probe: probeInfo }
 }
