@@ -1,7 +1,15 @@
+import { downloadFileUrl } from "@shared/client-api"
 import { formatBytes, formatTimestamp } from "@shared/format"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import { Checkbox } from "@web/components/ui/checkbox"
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@web/components/ui/context-menu"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,16 +33,26 @@ import {
   ChevronRight,
   ChevronsDownUp,
   ChevronsUpDown,
+  ClipboardCopy,
+  Copy,
+  Download,
   Eye,
   Folder,
+  FolderHeart,
+  FolderInput,
   FolderOpen,
+  FolderPlus,
   Minimize2,
+  MoreHorizontal,
+  Pencil,
+  Scissors,
   Search,
   Trash2,
   X,
 } from "lucide-react"
 import { useMemo, useState } from "react"
 import { FileKindIcon } from "./FileKindIcon"
+import type { FinderItemActions } from "./FilesViews"
 import {
   buildResultTree,
   collectAllDirPaths,
@@ -56,6 +74,7 @@ type Props = {
   selectedItem: FinderItem | null
   sortBy: ResultTreeSortBy
   compact: boolean
+  itemActions: FinderItemActions
   onSortByChange: (sortBy: ResultTreeSortBy) => void
   onToggleCompact: () => void
   onSelectItem: (item: FinderItem) => void
@@ -71,12 +90,50 @@ const TREE_SORT_LABELS: Record<ResultTreeSortBy, string> = {
   modified: "按修改时间",
 }
 
+type TreeMenuEntry =
+  | { kind: "separator"; key: string }
+  | {
+      kind: "item"
+      key: string
+      label: string
+      icon: typeof Eye
+      destructive?: boolean
+      onSelect: () => void
+    }
+
+/** 右键菜单与行尾「...」下拉菜单共用同一份条目定义，避免两套菜单漂移。 */
+const renderTreeMenuEntries = (
+  entries: readonly TreeMenuEntry[],
+  variant: "context" | "dropdown"
+) => {
+  const Item = variant === "context" ? ContextMenuItem : DropdownMenuItem
+  const Separator =
+    variant === "context" ? ContextMenuSeparator : DropdownMenuSeparator
+  return entries.map((entry) => {
+    if (entry.kind === "separator") {
+      return <Separator key={entry.key} />
+    }
+    const Icon = entry.icon
+    return (
+      <Item
+        key={entry.key}
+        variant={entry.destructive ? "destructive" : "default"}
+        onClick={entry.onSelect}
+      >
+        <Icon className="size-3.5" />
+        <span className="truncate">{entry.label}</span>
+      </Item>
+    )
+  })
+}
+
 type BranchProps = {
   node: ResultTreeDirNode
   depth: number
   expandedDirs: Set<string>
   checkedPaths: Set<string>
   selectedPath: string | null
+  itemActions: FinderItemActions
   onToggleExpand: (dirPath: string) => void
   onToggleCheck: (path: string, checked: boolean) => void
   onSelectDir: (node: ResultTreeDirNode) => void
@@ -94,6 +151,7 @@ const TreeDirBranch = ({
   expandedDirs,
   checkedPaths,
   selectedPath,
+  itemActions,
   onToggleExpand,
   onToggleCheck,
   onSelectDir,
@@ -109,129 +167,200 @@ const TreeDirBranch = ({
   const isChecked = checkedPaths.has(node.path)
   const hasChildren = node.subdirs.length > 0 || node.files.length > 0
   const indentPx = Math.min(depth, 8) * 16
+  const dirItem = dirNodeToFinderItem(node)
+
+  const dirMenuEntries: TreeMenuEntry[] = [
+    {
+      kind: "item",
+      key: "open",
+      label: "进入此目录",
+      icon: FolderOpen,
+      onSelect: () => onOpenDirectory(node.path),
+    },
+    {
+      kind: "item",
+      key: "open-tab",
+      label: "在新标签页中打开",
+      icon: FolderPlus,
+      onSelect: () => itemActions.onOpenInNewTab(dirItem),
+    },
+    {
+      kind: "item",
+      key: "quicklook",
+      label: "快速查看",
+      icon: Eye,
+      onSelect: () => onQuickLook(dirItem),
+    },
+    { kind: "separator", key: "sep-1" },
+    {
+      kind: "item",
+      key: "favorite",
+      label: "添加到个人收藏",
+      icon: FolderHeart,
+      onSelect: () => itemActions.onAddFavorite(dirItem),
+    },
+    {
+      kind: "item",
+      key: "copy-path",
+      label: "复制路径",
+      icon: Copy,
+      onSelect: () => itemActions.onCopyPath(dirItem),
+    },
+    {
+      kind: "item",
+      key: "rename",
+      label: "重命名",
+      icon: Pencil,
+      onSelect: () => itemActions.onRename(dirItem),
+    },
+    {
+      kind: "item",
+      key: "copy-to",
+      label: "复制到…",
+      icon: Copy,
+      onSelect: () => itemActions.onCopyTo([dirItem]),
+    },
+    {
+      kind: "item",
+      key: "move-to",
+      label: "移动到…",
+      icon: FolderInput,
+      onSelect: () => itemActions.onMoveTo([dirItem]),
+    },
+    { kind: "separator", key: "sep-2" },
+    ...(node.matchedFileCount > 0
+      ? [
+          {
+            kind: "item" as const,
+            key: "delete-matched",
+            label: `仅删除匹配文件（${node.matchedFileCount} 个 · ${formatBytes(node.totalSize)}）`,
+            icon: Trash2,
+            destructive: true,
+            onSelect: () => onDeleteMatchedFiles(node),
+          },
+        ]
+      : []),
+    {
+      kind: "item",
+      key: "delete-dir",
+      label: `删除整个目录「${node.leafName}」`,
+      icon: Trash2,
+      destructive: true,
+      onSelect: () => onDeleteDirectory(node),
+    },
+  ]
 
   return (
     <div>
-      <div
-        className={cn(
-          "group flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs transition-colors",
-          isSelected ? "bg-primary/12 text-foreground" : "hover:bg-muted/60"
-        )}
-        style={{ paddingLeft: `${8 + indentPx}px` }}
-      >
-        <button
-          type="button"
-          className={cn(
-            "flex size-5 shrink-0 cursor-pointer items-center justify-center rounded hover:bg-muted",
-            !hasChildren && "invisible"
-          )}
-          aria-label={
-            expanded ? `收起目录 ${node.leafName}` : `展开目录 ${node.leafName}`
-          }
-          aria-expanded={expanded}
-          onClick={() => onToggleExpand(node.path)}
-        >
-          {expanded ? (
-            <ChevronDown className="size-3.5 text-muted-foreground" />
-          ) : (
-            <ChevronRight className="size-3.5 text-muted-foreground" />
-          )}
-        </button>
-
-        <Checkbox
-          checked={isChecked}
-          aria-label={`选择目录 ${node.path}`}
-          onCheckedChange={(checked) =>
-            onToggleCheck(node.path, Boolean(checked))
-          }
-        />
-
-        <button
-          type="button"
-          className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left"
-          title={node.path}
-          onClick={() => {
-            onSelectDir(node)
-            if (hasChildren) onToggleExpand(node.path)
-          }}
-        >
-          {expanded ? (
-            <FolderOpen className="size-4 shrink-0 fill-sky-400/25 text-sky-500" />
-          ) : (
-            <Folder className="size-4 shrink-0 fill-sky-400/25 text-sky-500" />
-          )}
-          <span className="min-w-0 truncate">
-            {node.prefixLabel ? (
-              <span className="text-muted-foreground">{node.prefixLabel}</span>
-            ) : null}
-            <span className="font-medium">{node.leafName}</span>
-          </span>
-        </button>
-
-        <div className="flex shrink-0 items-center gap-1.5">
-          <Badge
-            variant="secondary"
-            className="h-5 px-1.5 font-mono text-[10px]"
+      <ContextMenu>
+        <ContextMenuTrigger>
+          <div
+            className={cn(
+              "group flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs transition-colors",
+              isSelected ? "bg-primary/12 text-foreground" : "hover:bg-muted/60"
+            )}
+            style={{ paddingLeft: `${8 + indentPx}px` }}
           >
-            {node.matchedFileCount.toLocaleString()} 个
-          </Badge>
-          <span className="hidden w-18 text-right font-mono text-[11px] text-muted-foreground sm:inline">
-            {formatBytes(node.totalSize)}
-          </span>
+            <button
+              type="button"
+              className={cn(
+                "flex size-5 shrink-0 cursor-pointer items-center justify-center rounded hover:bg-muted",
+                !hasChildren && "invisible"
+              )}
+              aria-label={
+                expanded
+                  ? `收起目录 ${node.leafName}`
+                  : `展开目录 ${node.leafName}`
+              }
+              aria-expanded={expanded}
+              onClick={() => onToggleExpand(node.path)}
+            >
+              {expanded ? (
+                <ChevronDown className="size-3.5 text-muted-foreground" />
+              ) : (
+                <ChevronRight className="size-3.5 text-muted-foreground" />
+              )}
+            </button>
 
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            aria-label={`进入目录 ${node.leafName}`}
-            title="进入此真实目录"
-            onClick={() => onOpenDirectory(node.path)}
-          >
-            <FolderOpen className="size-3.5" />
-          </Button>
-
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label={`删除目录 ${node.leafName} 或其下匹配文件`}
-                  title="删除此目录下匹配文件或整个目录"
-                  className="text-muted-foreground hover:text-destructive"
-                >
-                  <Trash2 className="size-3.5" />
-                </Button>
+            <Checkbox
+              checked={isChecked}
+              aria-label={`选择目录 ${node.path}`}
+              onCheckedChange={(checked) =>
+                onToggleCheck(node.path, Boolean(checked))
               }
             />
-            <DropdownMenuContent align="end" className="w-64">
-              {node.matchedFileCount > 0 ? (
-                <DropdownMenuItem
-                  variant="destructive"
-                  onClick={() => onDeleteMatchedFiles(node)}
-                >
-                  <Trash2 className="size-3.5" />
-                  <span className="truncate">
-                    仅删除匹配文件（{node.matchedFileCount} 个 ·{" "}
-                    {formatBytes(node.totalSize)}）
+
+            <button
+              type="button"
+              className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left"
+              title={node.path}
+              onClick={() => {
+                onSelectDir(node)
+                if (hasChildren) onToggleExpand(node.path)
+              }}
+            >
+              {expanded ? (
+                <FolderOpen className="size-4 shrink-0 fill-sky-400/25 text-sky-500" />
+              ) : (
+                <Folder className="size-4 shrink-0 fill-sky-400/25 text-sky-500" />
+              )}
+              <span className="min-w-0 truncate">
+                {node.prefixLabel ? (
+                  <span className="text-muted-foreground">
+                    {node.prefixLabel}
                   </span>
-                </DropdownMenuItem>
-              ) : null}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                variant="destructive"
-                onClick={() => onDeleteDirectory(node)}
+                ) : null}
+                <span className="font-medium">{node.leafName}</span>
+              </span>
+            </button>
+
+            <div className="flex shrink-0 items-center gap-1.5">
+              <Badge
+                variant="secondary"
+                className="h-5 px-1.5 font-mono text-[10px]"
               >
-                <Trash2 className="size-3.5" />
-                <span className="truncate">
-                  删除整个目录「{node.leafName}」
-                </span>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </div>
+                {node.matchedFileCount.toLocaleString()} 个
+              </Badge>
+              <span className="hidden w-18 text-right font-mono text-[11px] text-muted-foreground sm:inline">
+                {formatBytes(node.totalSize)}
+              </span>
+
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label={`进入目录 ${node.leafName}`}
+                title="进入此真实目录"
+                onClick={() => onOpenDirectory(node.path)}
+              >
+                <FolderOpen className="size-3.5" />
+              </Button>
+
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label={`目录 ${node.leafName} 操作菜单`}
+                      title="更多操作"
+                    >
+                      <MoreHorizontal className="size-3.5" />
+                    </Button>
+                  }
+                />
+                <DropdownMenuContent align="end" className="w-64">
+                  {renderTreeMenuEntries(dirMenuEntries, "dropdown")}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          </div>
+        </ContextMenuTrigger>
+        <ContextMenuContent className="w-64">
+          {renderTreeMenuEntries(dirMenuEntries, "context")}
+        </ContextMenuContent>
+      </ContextMenu>
 
       {expanded ? (
         <div>
@@ -243,6 +372,7 @@ const TreeDirBranch = ({
               expandedDirs={expandedDirs}
               checkedPaths={checkedPaths}
               selectedPath={selectedPath}
+              itemActions={itemActions}
               onToggleExpand={onToggleExpand}
               onToggleCheck={onToggleCheck}
               onSelectDir={onSelectDir}
@@ -259,65 +389,157 @@ const TreeDirBranch = ({
             const fileSelected = selectedPath === file.path
             const fileChecked = checkedPaths.has(file.path)
             const fileIndentPx = Math.min(depth + 1, 8) * 16 + 24
+            const fileMenuEntries: TreeMenuEntry[] = [
+              {
+                kind: "item",
+                key: "preview",
+                label: "预览",
+                icon: Eye,
+                onSelect: () => onQuickLook(file),
+              },
+              {
+                kind: "item",
+                key: "reveal",
+                label: "在所在目录中显示",
+                icon: FolderInput,
+                onSelect: () => itemActions.onRevealParent(file),
+              },
+              {
+                kind: "item",
+                key: "download",
+                label: "下载",
+                icon: Download,
+                onSelect: () => {
+                  window.open(downloadFileUrl(file.path), "_blank")
+                },
+              },
+              { kind: "separator", key: "sep-1" },
+              {
+                kind: "item",
+                key: "copy-clip",
+                label: "拷贝",
+                icon: ClipboardCopy,
+                onSelect: () => itemActions.onCopyClipboard([file]),
+              },
+              {
+                kind: "item",
+                key: "cut-clip",
+                label: "剪切",
+                icon: Scissors,
+                onSelect: () => itemActions.onCutClipboard([file]),
+              },
+              {
+                kind: "item",
+                key: "copy-to",
+                label: "复制到…",
+                icon: Copy,
+                onSelect: () => itemActions.onCopyTo([file]),
+              },
+              {
+                kind: "item",
+                key: "move-to",
+                label: "移动到…",
+                icon: FolderInput,
+                onSelect: () => itemActions.onMoveTo([file]),
+              },
+              {
+                kind: "item",
+                key: "rename",
+                label: "重命名",
+                icon: Pencil,
+                onSelect: () => itemActions.onRename(file),
+              },
+              {
+                kind: "item",
+                key: "copy-path",
+                label: "复制路径",
+                icon: Copy,
+                onSelect: () => itemActions.onCopyPath(file),
+              },
+              { kind: "separator", key: "sep-2" },
+              {
+                kind: "item",
+                key: "delete",
+                label: "永久删除",
+                icon: Trash2,
+                destructive: true,
+                onSelect: () => onDeleteFile(file),
+              },
+            ]
             return (
-              <div
-                key={file.path}
-                className={cn(
-                  "group flex items-center gap-1.5 rounded-md px-2 py-1 text-xs transition-colors",
-                  fileSelected
-                    ? "bg-primary/15 text-foreground"
-                    : "hover:bg-muted/50"
-                )}
-                style={{ paddingLeft: `${8 + fileIndentPx}px` }}
-              >
-                <Checkbox
-                  checked={fileChecked}
-                  aria-label={`选择文件 ${file.name}`}
-                  onCheckedChange={(checked) =>
-                    onToggleCheck(file.path, Boolean(checked))
-                  }
-                />
+              <ContextMenu key={file.path}>
+                <ContextMenuTrigger>
+                  <div
+                    className={cn(
+                      "group flex items-center gap-1.5 rounded-md px-2 py-1 text-xs transition-colors",
+                      fileSelected
+                        ? "bg-primary/15 text-foreground"
+                        : "hover:bg-muted/50"
+                    )}
+                    style={{ paddingLeft: `${8 + fileIndentPx}px` }}
+                  >
+                    <Checkbox
+                      checked={fileChecked}
+                      aria-label={`选择文件 ${file.name}`}
+                      onCheckedChange={(checked) =>
+                        onToggleCheck(file.path, Boolean(checked))
+                      }
+                    />
 
-                <button
-                  type="button"
-                  className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left"
-                  title={file.path}
-                  onClick={() => onSelectFile(file)}
-                  onDoubleClick={() => onQuickLook(file)}
-                >
-                  <FileKindIcon item={file} className="size-3.5" />
-                  <span className="min-w-0 flex-1 truncate">{file.name}</span>
-                </button>
+                    <button
+                      type="button"
+                      className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left"
+                      title={file.path}
+                      onClick={() => onSelectFile(file)}
+                      onDoubleClick={() => onQuickLook(file)}
+                    >
+                      <FileKindIcon item={file} className="size-3.5" />
+                      <span className="min-w-0 flex-1 truncate">
+                        {file.name}
+                      </span>
+                    </button>
 
-                <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
-                  {formatBytes(file.size)}
-                </span>
-                <span className="hidden w-32 shrink-0 text-right font-mono text-[10px] text-muted-foreground lg:inline">
-                  {file.modified > 0 ? formatTimestamp(file.modified) : "—"}
-                </span>
+                    <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+                      {formatBytes(file.size)}
+                    </span>
+                    <span className="hidden w-32 shrink-0 text-right font-mono text-[10px] text-muted-foreground lg:inline">
+                      {file.modified > 0 ? formatTimestamp(file.modified) : "—"}
+                    </span>
 
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label={`预览 ${file.name}`}
-                  title="预览"
-                  onClick={() => onQuickLook(file)}
-                >
-                  <Eye className="size-3.5" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label={`删除 ${file.name}`}
-                  title="永久删除此文件"
-                  className="text-muted-foreground hover:text-destructive"
-                  onClick={() => onDeleteFile(file)}
-                >
-                  <Trash2 className="size-3.5" />
-                </Button>
-              </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label={`预览 ${file.name}`}
+                      title="预览"
+                      onClick={() => onQuickLook(file)}
+                    >
+                      <Eye className="size-3.5" />
+                    </Button>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger
+                        render={
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            aria-label={`文件 ${file.name} 操作菜单`}
+                            title="更多操作"
+                          >
+                            <MoreHorizontal className="size-3.5" />
+                          </Button>
+                        }
+                      />
+                      <DropdownMenuContent align="end" className="w-48">
+                        {renderTreeMenuEntries(fileMenuEntries, "dropdown")}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+                </ContextMenuTrigger>
+                <ContextMenuContent className="w-48">
+                  {renderTreeMenuEntries(fileMenuEntries, "context")}
+                </ContextMenuContent>
+              </ContextMenu>
             )
           })}
         </div>
@@ -331,6 +553,7 @@ export const ResultTreeView = ({
   selectedItem,
   sortBy,
   compact,
+  itemActions,
   onSortByChange,
   onToggleCompact,
   onSelectItem,
@@ -565,6 +788,7 @@ export const ResultTreeView = ({
                 expandedDirs={expandedDirs}
                 checkedPaths={checkedPaths}
                 selectedPath={selectedItem?.path ?? null}
+                itemActions={itemActions}
                 onToggleExpand={handleToggleExpand}
                 onToggleCheck={(path, checked) => {
                   const isFile = items.some(

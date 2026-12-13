@@ -392,8 +392,9 @@ describe("FilesPage", () => {
       expect.objectContaining({ limit: 10000 })
     )
 
-    // 删除单个视频：弹出 AlertDialog 确认后执行删除并从树中即时隐藏
-    fireEvent.click(screen.getByLabelText("删除 demo-1.mp4"))
+    // 通过「...」菜单删除单个视频：弹出 AlertDialog 确认后执行删除并从树中即时隐藏
+    fireEvent.click(screen.getByLabelText("文件 demo-1.mp4 操作菜单"))
+    fireEvent.click(await screen.findByText("永久删除"))
     expect(await screen.findByText("永久删除文件「demo-1.mp4」？")).toBeTruthy()
     fireEvent.click(screen.getByText("永久删除此文件"))
 

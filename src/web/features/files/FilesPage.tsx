@@ -1024,6 +1024,7 @@ export const FilesPage = () => {
               selectedItem={primaryItem}
               sortBy={treeSortBy}
               compact={treeCompact}
+              itemActions={itemActions}
               onSortByChange={setTreeSortBy}
               onToggleCompact={toggleTreeCompact}
               onSelectItem={handleSelectTreeItem}
