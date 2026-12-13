@@ -526,6 +526,18 @@ export const getKindLabel = (
   return CATEGORY_LABELS[category]
 }
 
+const VALID_TAG_COLORS = new Set<string>(FINDER_TAGS.map((t) => t.color))
+
+export const parseItemTags = (
+  attrs?: Record<string, unknown>
+): FinderTagColor[] => {
+  const raw = attrs?.tags
+  if (!Array.isArray(raw)) return []
+  return raw.filter(
+    (v): v is FinderTagColor => typeof v === "string" && VALID_TAG_COLORS.has(v)
+  )
+}
+
 export const fromIndexNode = (node: FsIndexBrowseNode): FinderItem => ({
   path: normalizePath(node.path),
   name: node.name,
@@ -539,6 +551,8 @@ export const fromIndexNode = (node: FsIndexBrowseNode): FinderItem => ({
   dirCount: node.dirCount ?? null,
   indexed: true,
   score: node.score,
+  attrs: node.attrs,
+  tags: parseItemTags(node.attrs),
 })
 
 export const fromFileEntry = (entry: FileEntry): FinderItem => ({
@@ -588,6 +602,8 @@ export const mergeDirectoryItems = (
         fileCount: indexed.fileCount ?? null,
         dirCount: indexed.dirCount ?? null,
         indexed: true,
+        attrs: indexed.attrs,
+        tags: parseItemTags(indexed.attrs),
       }
     })
   }

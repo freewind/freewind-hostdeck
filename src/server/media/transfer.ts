@@ -1,10 +1,12 @@
 import { execFile } from "node:child_process"
+import { createHash } from "node:crypto"
 import {
   createReadStream,
   createWriteStream,
   existsSync,
   lstatSync,
   mkdirSync,
+  readdirSync,
   realpathSync,
   renameSync,
   rmSync,
@@ -28,7 +30,7 @@ import { applyFsIndexPatchBestEffort } from "@server/fs-index/client"
 import { API_BASE } from "@shared/api-path"
 import { detectMediaKind, type MediaKind } from "@shared/media"
 import type { Context } from "hono"
-import { mediaItemIdFor } from "./scanner"
+import { decodeMediaItemPath, mediaItemIdFor } from "./scanner"
 import type { MediaStore } from "./store"
 
 const execFileAsync = promisify(execFile)
@@ -94,9 +96,58 @@ export const isPathInsideConfiguredFolders = (
   })
 }
 
+const resolveMediaItemById = (
+  store: MediaStore,
+  itemId: string
+): {
+  id: string
+  kind: MediaKind
+  path: string
+  name: string
+  ext: string
+  mtimeMs: number
+} | null => {
+  const decoded = decodeMediaItemPath(itemId)
+  if (!decoded || !isPathInsideConfiguredFolders(store, decoded)) return null
+  const name = path.basename(decoded)
+  const kind = detectMediaKind(name)
+  if (!kind) return null
+  try {
+    const stat = statSync(decoded)
+    if (!stat.isFile()) return null
+    return {
+      id: itemId,
+      kind,
+      path: decoded,
+      name,
+      ext: path.extname(name).slice(1).toLowerCase(),
+      mtimeMs: Math.floor(stat.mtimeMs),
+    }
+  } catch {
+    return null
+  }
+}
+
+const countMediaFilesRecursive = (dirPath: string): number => {
+  let total = 0
+  try {
+    const entries = readdirSync(dirPath, { withFileTypes: true })
+    for (const entry of entries) {
+      const full = path.join(dirPath, entry.name)
+      if (entry.isDirectory()) {
+        total += countMediaFilesRecursive(full)
+      } else if (entry.isFile() && detectMediaKind(entry.name)) {
+        total += 1
+      }
+    }
+  } catch {
+    // 忽略不可读子目录
+  }
+  return total
+}
+
 const generateThumbFile = async (
   kind: MediaKind,
-  itemId: string,
   filePath: string,
   mtimeMs: number,
   timeSec?: number
@@ -108,11 +159,15 @@ const generateThumbFile = async (
     Number.isFinite(timeSec) &&
     timeSec >= 0
   const seekBucket = hasSeekTime ? Math.max(0, Math.round(timeSec)) : null
+  const thumbKey = createHash("sha256")
+    .update(filePath)
+    .digest("hex")
+    .slice(0, 24)
   const thumbPath = path.join(
     THUMB_CACHE_DIR,
     seekBucket !== null
-      ? `${kind}-${itemId}-${Math.floor(mtimeMs)}-t${seekBucket}.jpg`
-      : `${kind}-${itemId}-${Math.floor(mtimeMs)}.jpg`
+      ? `${kind}-${thumbKey}-${Math.floor(mtimeMs)}-t${seekBucket}.jpg`
+      : `${kind}-${thumbKey}-${Math.floor(mtimeMs)}.jpg`
   )
   if (existsSync(thumbPath)) return thumbPath
 
@@ -238,8 +293,8 @@ export const registerMediaTransferEndpoints = (
 ): void => {
   app.get(`${API_BASE}/media/thumb/:itemId`, async (c) => {
     const itemId = c.req.param("itemId") ?? ""
-    const item = store.getItemById(itemId)
-    if (!item || !isPathInsideConfiguredFolders(store, item.path)) {
+    const item = resolveMediaItemById(store, itemId)
+    if (!item) {
       return c.json({ message: "媒体文件不存在" }, 404)
     }
     if (item.kind === "photos" && item.ext === "svg") {
@@ -258,7 +313,6 @@ export const registerMediaTransferEndpoints = (
         : undefined
     const thumbPath = await generateThumbFile(
       item.kind,
-      item.id,
       item.path,
       item.mtimeMs,
       timeSec
@@ -286,8 +340,8 @@ export const registerMediaTransferEndpoints = (
 
   app.get(`${API_BASE}/media/stream/:itemId`, (c) => {
     const itemId = c.req.param("itemId") ?? ""
-    const item = store.getItemById(itemId)
-    if (!item || !isPathInsideConfiguredFolders(store, item.path)) {
+    const item = resolveMediaItemById(store, itemId)
+    if (!item) {
       return c.json({ message: "媒体文件不存在" }, 404)
     }
     const download = c.req.query("download") === "1"
@@ -303,9 +357,9 @@ export const registerMediaTransferEndpoints = (
     if (ids.length === 0) {
       return c.json({ message: "缺少下载条目 ID" }, 400)
     }
-    const items = store
-      .getItemsByIds(ids)
-      .filter((item) => isPathInsideConfiguredFolders(store, item.path))
+    const items = ids
+      .map((id) => resolveMediaItemById(store, id))
+      .filter((item): item is NonNullable<typeof item> => item !== null)
     if (items.length === 0) {
       return c.json({ message: "没有可下载的媒体文件" }, 404)
     }
@@ -405,7 +459,6 @@ export const registerMediaTransferEndpoints = (
         height: null,
         durationSec: null,
       }
-      store.upsertItem(item, Date.now())
       await applyFsIndexPatchBestEffort([
         {
           op: "upsert",
@@ -438,26 +491,24 @@ export const deleteMediaItemsSafe = (
   failed: { id: string; reason: string }[]
   message: string
 } => {
-  const items = store.getItemsByIds(ids)
-  const itemById = new Map(items.map((item) => [item.id, item]))
   const deletedIds: string[] = []
   const deletedPaths: string[] = []
   const failed: { id: string; reason: string }[] = []
 
   for (const id of ids) {
-    const item = itemById.get(id)
-    if (!item) {
+    const decoded = decodeMediaItemPath(id)
+    if (!decoded) {
       failed.push({ id, reason: "记录不存在" })
       continue
     }
-    if (!isPathInsideConfiguredFolders(store, item.path)) {
+    if (!isPathInsideConfiguredFolders(store, decoded)) {
       failed.push({ id, reason: "文件不在已配置目录内或已不存在" })
       continue
     }
     try {
-      unlinkSync(item.path)
+      unlinkSync(decoded)
       deletedIds.push(id)
-      deletedPaths.push(item.path)
+      deletedPaths.push(decoded)
     } catch (error) {
       failed.push({
         id,
@@ -466,7 +517,6 @@ export const deleteMediaItemsSafe = (
     }
   }
 
-  store.deleteItemsByIds(deletedIds)
   if (deletedPaths.length > 0) {
     onDeletedPaths?.(deletedPaths)
   }
@@ -526,11 +576,8 @@ export const deleteMediaDirectorySafe = (
     throw new PublicOperationError(403, "目录不在已配置的媒体库范围内")
   }
 
+  const removedItemCount = countMediaFilesRecursive(realTarget)
   rmSync(realTarget, { recursive: true, force: false })
-  let removedItemCount = store.deleteItemsUnderDir(realTarget)
-  if (trimmed !== realTarget) {
-    removedItemCount += store.deleteItemsUnderDir(trimmed)
-  }
 
   return {
     deletedDirPath: realTarget,

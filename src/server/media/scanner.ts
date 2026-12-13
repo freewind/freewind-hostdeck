@@ -1,11 +1,11 @@
 import { execFile } from "node:child_process"
-import { createHash } from "node:crypto"
 import path from "node:path"
 import { promisify } from "node:util"
 import { resolveCliBin } from "@server/common/cli"
 import { PublicOperationError } from "@server/common/public-error"
 import {
   type FreewindFsIndexClient,
+  type FsIndexAttrSetItem,
   getFsIndexClient,
 } from "@server/fs-index/client"
 import type {
@@ -26,11 +26,49 @@ const MAX_SCAN_DEPTH = 12
 const MAX_MEDIA_ITEMS = 30_000
 const SKIP_DIR_NAMES = [".git", "node_modules", ".Trash", "$RECYCLE.BIN"]
 
-export const mediaItemIdFor = (kind: MediaKind, realFilePath: string): string =>
-  createHash("sha256")
-    .update(`${kind}:${realFilePath}`)
-    .digest("hex")
-    .slice(0, 24)
+/** 使用可逆 base64url 编码真实路径作为媒体条目 ID，消除对本地 SQLite 映射表的依赖。 */
+export const mediaItemIdFor = (
+  _kind: MediaKind,
+  realFilePath: string
+): string => Buffer.from(realFilePath, "utf8").toString("base64url")
+
+export const decodeMediaItemPath = (itemId: string): string | null => {
+  if (!itemId) return null
+  try {
+    const decoded = Buffer.from(itemId, "base64url").toString("utf8")
+    if (!decoded || !path.isAbsolute(decoded)) return null
+    return decoded
+  } catch {
+    return null
+  }
+}
+
+const asPositiveInt = (val: unknown): number | null =>
+  typeof val === "number" && Number.isFinite(val) && val > 0
+    ? Math.round(val)
+    : null
+
+const extractMediaAttrs = (
+  attrs?: Record<string, unknown>
+): {
+  width: number | null
+  height: number | null
+  durationSec: number | null
+  probed: boolean
+} => {
+  if (!attrs) {
+    return { width: null, height: null, durationSec: null, probed: false }
+  }
+  const width = asPositiveInt(attrs.width)
+  const height = asPositiveInt(attrs.height)
+  const durationSec = asPositiveInt(attrs.duration_sec)
+  const probed =
+    durationSec !== null ||
+    width !== null ||
+    height !== null ||
+    attrs.media_probed === true
+  return { width, height, durationSec, probed }
+}
 
 const probeVideoOrAudio = async (
   filePath: string
@@ -94,9 +132,81 @@ const PROBE_BATCH_SIZE = 10
 const PROBE_FLUSH_MS = 200
 
 /**
- * 扫描所有已配置媒体目录，统一通过 `freewind-fs-index search --jsonl` 一次检索
- * 图片、视频与音乐三种格式并按扩展名归类。
- * 传入流式回调时会边扫描边落库并分批推送，确保前端立即可展示并加载缩略图。
+ * 直接从 freewind-fs-index（含 attrs.db 扩展属性）读取已配置媒体目录下的全部媒体条目，
+ * 不再依赖本地 SQLite 缓存表，文件增删改即时同步。
+ */
+export const listMediaItemsFromIndex = async (
+  store: MediaStore,
+  options?: {
+    fsIndex?: FreewindFsIndexClient
+    signal?: AbortSignal
+  }
+): Promise<{ items: MediaItem[]; lastScannedAt: number | null }> => {
+  const folders = store.listFolders()
+  if (folders.length === 0) {
+    return { items: [], lastScannedAt: null }
+  }
+  const client = options?.fsIndex ?? getFsIndexClient()
+  const status = await client.status(options?.signal)
+  if (!status.ready) {
+    return { items: [], lastScannedAt: null }
+  }
+
+  const items: MediaItem[] = []
+  const seenIds = new Set<string>()
+  const extensions = [...ALL_MEDIA_EXTENSIONS]
+  const excludeRules = SKIP_DIR_NAMES.map((name) => `${name}/`)
+
+  for (const folder of folders) {
+    if (options?.signal?.aborted || items.length >= MAX_MEDIA_ITEMS) break
+    await client.searchStream({
+      roots: [folder.path],
+      kind: "file",
+      noHidden: true,
+      ext: extensions,
+      exclude: excludeRules,
+      maxDepth: MAX_SCAN_DEPTH,
+      limit: MAX_MEDIA_ITEMS - items.length,
+      withAttrs: true,
+      signal: options?.signal,
+      onItem: (file) => {
+        if (items.length >= MAX_MEDIA_ITEMS) return
+        const kind = detectMediaKind(file.name)
+        if (!kind) return
+        const id = mediaItemIdFor(kind, file.path)
+        if (seenIds.has(id)) return
+        seenIds.add(id)
+        const meta = extractMediaAttrs(file.attrs)
+        items.push({
+          id,
+          kind,
+          folderId: folder.id,
+          path: file.path,
+          name: file.name,
+          ext: path.extname(file.name).slice(1).toLowerCase(),
+          size: file.size,
+          mtimeMs: file.mtime_ms,
+          width: meta.width,
+          height: meta.height,
+          durationSec: meta.durationSec,
+        })
+      },
+    })
+  }
+
+  items.sort((a, b) =>
+    b.mtimeMs !== a.mtimeMs
+      ? b.mtimeMs - a.mtimeMs
+      : a.name.localeCompare(b.name)
+  )
+
+  return { items, lastScannedAt: status.updated_at_ms }
+}
+
+/**
+ * 扫描所有已配置媒体目录：
+ * - 通过 `freewind-fs-index search --with-attrs --jsonl` 检索并复用 attrs.db 中已有的新鲜属性；
+ * - 仅对缺失新鲜属性的视频/音频执行 ffprobe，并把探测结果直接回写到 `freewind-fs-index attrs.db`。
  */
 export const scanMediaLibrary = async (
   store: MediaStore,
@@ -118,14 +228,9 @@ export const scanMediaLibrary = async (
     )
   }
 
-  const existingMap = new Map<string, MediaItem>()
-  for (const existing of store.listItems().items) {
-    existingMap.set(existing.id, existing)
-  }
-
   const discovered: MediaItem[] = []
   const seenIds = new Set<string>()
-  const needProbe: MediaItem[] = []
+  const needProbe: { item: MediaItem; rawMtimeMs: number }[] = []
   const counts: Record<MediaKind, number> = {
     photos: 0,
     videos: 0,
@@ -134,7 +239,6 @@ export const scanMediaLibrary = async (
   const streamEnabled = Boolean(
     options?.onBatch || options?.onProbeBatch || options?.onProgress
   )
-  const scanStartedAt = Date.now()
   let pendingBatch: MediaItem[] = []
   let lastBatchFlushAt = 0
   let probedCount = 0
@@ -162,8 +266,6 @@ export const scanMediaLibrary = async (
     const batch = pendingBatch
     pendingBatch = []
     lastBatchFlushAt = now
-    // 先落库再推送，确保前端渲染时缩略图与流式预览接口能立即查到记录
-    store.upsertItems(batch, scanStartedAt)
     options?.onBatch?.(batch, snapshotProgress("scanning"))
   }
 
@@ -174,42 +276,37 @@ export const scanMediaLibrary = async (
     filePath: string,
     entryName: string,
     size: number,
-    mtimeMs: number
+    mtimeMs: number,
+    attrs?: Record<string, unknown>
   ): void => {
     if (discovered.length >= MAX_MEDIA_ITEMS) return
     const kind = detectMediaKind(entryName)
     if (!kind) return
 
-    const realPath = filePath
-    const id = mediaItemIdFor(kind, realPath)
+    const id = mediaItemIdFor(kind, filePath)
     if (seenIds.has(id)) return
     seenIds.add(id)
 
     const ext = path.extname(entryName).slice(1).toLowerCase()
-    const cached = existingMap.get(id)
-    const mtimeSec = Math.floor(mtimeMs / 1000)
-    const unchanged =
-      cached &&
-      cached.size === size &&
-      Math.floor(cached.mtimeMs / 1000) === mtimeSec
+    const meta = extractMediaAttrs(attrs)
 
     const item: MediaItem = {
       id,
       kind,
       folderId,
-      path: realPath,
+      path: filePath,
       name: entryName,
       ext,
       size,
-      mtimeMs: mtimeSec * 1000,
-      width: unchanged ? cached.width : null,
-      height: unchanged ? cached.height : null,
-      durationSec: unchanged ? cached.durationSec : null,
+      mtimeMs,
+      width: meta.width,
+      height: meta.height,
+      durationSec: meta.durationSec,
     }
     discovered.push(item)
     counts[kind] += 1
-    if (!unchanged && (kind === "videos" || kind === "music")) {
-      needProbe.push(item)
+    if (!meta.probed && (kind === "videos" || kind === "music")) {
+      needProbe.push({ item, rawMtimeMs: mtimeMs })
     }
     if (streamEnabled) {
       pendingBatch.push(item)
@@ -231,9 +328,17 @@ export const scanMediaLibrary = async (
       exclude: excludeRules,
       maxDepth: MAX_SCAN_DEPTH,
       limit: MAX_MEDIA_ITEMS - discovered.length,
+      withAttrs: true,
       signal: options?.signal,
       onItem: (file) => {
-        pushCandidate(folder.id, file.path, file.name, file.size, file.mtime_ms)
+        pushCandidate(
+          folder.id,
+          file.path,
+          file.name,
+          file.size,
+          file.mtime_ms,
+          file.attrs
+        )
       },
     })
     flushScanBatch(true)
@@ -241,49 +346,73 @@ export const scanMediaLibrary = async (
 
   flushScanBatch(true)
 
-  // 有界的并发元信息探测（ffprobe 缺失时自动回落 null）
+  // 有界并发元信息探测，并将结果直接回写到 freewind-fs-index attrs.db
   if (needProbe.length > 0 && !options?.signal?.aborted) {
     options?.onProgress?.(snapshotProgress("probing"))
     let cursor = 0
     let pendingProbeBatch: MediaItem[] = []
+    let pendingAttrWrites: FsIndexAttrSetItem[] = []
     let lastProbeFlushAt = 0
 
-    const flushProbeBatch = (force = false): void => {
-      if (!streamEnabled || pendingProbeBatch.length === 0) return
+    const flushProbeBatch = async (force = false): Promise<void> => {
+      if (pendingAttrWrites.length === 0 && pendingProbeBatch.length === 0) {
+        return
+      }
       const now = Date.now()
       if (
         !force &&
-        pendingProbeBatch.length < PROBE_BATCH_SIZE &&
+        pendingAttrWrites.length < PROBE_BATCH_SIZE &&
         now - lastProbeFlushAt < PROBE_FLUSH_MS
       ) {
         return
       }
-      const batch = pendingProbeBatch
+      const attrBatch = pendingAttrWrites
+      pendingAttrWrites = []
+      const uiBatch = pendingProbeBatch
       pendingProbeBatch = []
       lastProbeFlushAt = now
-      store.upsertItems(batch, scanStartedAt)
-      options?.onProbeBatch?.(batch, snapshotProgress("probing"))
+
+      if (attrBatch.length > 0) {
+        await client
+          .attrsSet(attrBatch, { signal: options?.signal })
+          .catch(() => undefined)
+      }
+      if (streamEnabled && uiBatch.length > 0) {
+        options?.onProbeBatch?.(uiBatch, snapshotProgress("probing"))
+      }
     }
 
     const probeLimit = Math.min(4, needProbe.length)
     await Promise.all(
       Array.from({ length: probeLimit }, async () => {
         while (cursor < needProbe.length && !options?.signal?.aborted) {
-          const target = needProbe[cursor++]
-          if (!target) break
-          const meta = await probeVideoOrAudio(target.path)
-          target.width = meta.width
-          target.height = meta.height
-          target.durationSec = meta.durationSec
+          const entry = needProbe[cursor++]
+          if (!entry) break
+          const { item, rawMtimeMs } = entry
+          const meta = await probeVideoOrAudio(item.path)
+          item.width = meta.width
+          item.height = meta.height
+          item.durationSec = meta.durationSec
           probedCount += 1
+
+          const attrs: Record<string, unknown> = { media_probed: true }
+          if (meta.width !== null) attrs.width = meta.width
+          if (meta.height !== null) attrs.height = meta.height
+          if (meta.durationSec !== null) attrs.duration_sec = meta.durationSec
+          pendingAttrWrites.push({
+            path: item.path,
+            attrs,
+            size: item.size,
+            mtime_ms: rawMtimeMs,
+          })
           if (streamEnabled) {
-            pendingProbeBatch.push({ ...target })
-            flushProbeBatch(false)
+            pendingProbeBatch.push({ ...item })
           }
+          await flushProbeBatch(false)
         }
       })
     )
-    flushProbeBatch(true)
+    await flushProbeBatch(true)
   }
 
   discovered.sort((a, b) =>
@@ -291,15 +420,11 @@ export const scanMediaLibrary = async (
       ? b.mtimeMs - a.mtimeMs
       : a.name.localeCompare(b.name)
   )
-  const scannedAt = Date.now()
-  if (!options?.signal?.aborted) {
-    store.replaceAllItems(discovered, scannedAt)
-  }
   return {
     items: discovered,
     folderCount: folders.length,
     counts,
-    scannedAt,
+    scannedAt: Date.now(),
   }
 }
 

@@ -68,6 +68,7 @@ const toBrowseNode = (item: CliEntryItem): FsIndexBrowseNode => ({
   fileCount: item.file_count,
   dirCount: item.dir_count,
   score: item.score,
+  ...(item.attrs ? { attrs: item.attrs } : {}),
 })
 
 const mapCliError = (error: unknown): unknown => {
@@ -108,6 +109,7 @@ export const createFsIndexApp = (
             sort: query.sort,
             order: query.order,
             limit: query.limit,
+            withAttrs: query.withAttrs,
           })
           return c.json(
             {
@@ -132,6 +134,7 @@ export const createFsIndexApp = (
           sort: query.sort,
           order: query.order,
           limit: query.limit,
+          withAttrs: query.withAttrs,
         })
         return c.json(
           {
@@ -229,6 +232,11 @@ export const createFsIndexApp = (
           sort: body.sortBy,
           order: body.sortOrder,
           limit: body.limit,
+          withAttrs: body.withAttrs,
+          hasAttr: body.hasAttr,
+          missingAttr: body.missingAttr,
+          whereAttr: body.whereAttr,
+          sortAttr: body.sortAttr,
         })
         return c.json(
           {
@@ -244,6 +252,7 @@ export const createFsIndexApp = (
               folded: item.folded,
               hidden: item.hidden,
               score: item.score ?? 0,
+              ...(item.attrs ? { attrs: item.attrs } : {}),
             })),
             totalMatches: res.total_matches,
             limit: res.limit,
@@ -254,6 +263,32 @@ export const createFsIndexApp = (
                 : null,
             elapsedMs: res.elapsed_ms,
             debug: res.debug,
+          },
+          200
+        )
+      } catch (error) {
+        return respondPublicError(c, mapCliError(error))
+      }
+    })
+    .openapi(fsIndexRoutes.setAttrs, async (c) => {
+      const body = c.req.valid("json")
+      try {
+        const res = await client.attrsSet(
+          body.items.map((item) => ({
+            path: item.path,
+            attrs: item.attrs,
+            ...(item.size !== undefined ? { size: item.size } : {}),
+            ...(item.mtimeMs !== undefined ? { mtime_ms: item.mtimeMs } : {}),
+          })),
+          { replace: body.replace }
+        )
+        return c.json(
+          {
+            written: res.written,
+            deleted: res.deleted,
+            skipped: res.skipped,
+            totalEntries: res.total_attrs_count,
+            elapsedMs: res.elapsed_ms,
           },
           200
         )

@@ -1,4 +1,6 @@
 import type {
+  FsIndexAttrSetBody,
+  FsIndexAttrSetResult,
   FsIndexBrowseQuery,
   FsIndexBrowseResponse,
   FsIndexCleanResult,
@@ -34,6 +36,7 @@ export const browseFsIndex = async (
         ...(query.sort !== undefined ? { sort: query.sort } : {}),
         ...(query.order !== undefined ? { order: query.order } : {}),
         ...(query.limit !== undefined ? { limit: String(query.limit) } : {}),
+        ...(query.withAttrs ? { withAttrs: "true" as const } : {}),
       },
     })
   )
@@ -74,4 +77,11 @@ export const searchFsIndex = async (
 ): Promise<FsIndexSearchResult> =>
   unwrapResponse<FsIndexSearchResult>(
     await fsIndexApi.api["fs-index"].search.$post({ json: body })
+  )
+
+export const setFsIndexAttrs = async (
+  body: FsIndexAttrSetBody
+): Promise<FsIndexAttrSetResult> =>
+  unwrapResponse<FsIndexAttrSetResult>(
+    await fsIndexApi.api["fs-index"].attrs.set.$post({ json: body })
   )

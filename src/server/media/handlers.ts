@@ -16,6 +16,7 @@ import { API_BASE } from "@shared/api-path"
 import { streamSSE } from "hono/streaming"
 import {
   discoverMediaDirectoriesAsync,
+  listMediaItemsFromIndex,
   type MediaDiscoverProgress,
   type MediaScanProgress,
   scanMediaLibrary,
@@ -41,10 +42,12 @@ export const createMediaApp = (
   fsIndex?: FreewindFsIndexClient
 ) =>
   createDomainApp()
-    .openapi(mediaRoutes.getMediaLibrary, (c) => {
+    .openapi(mediaRoutes.getMediaLibrary, async (c) => {
       try {
         const folders = store.listFolders()
-        const { items, lastScannedAt } = store.listItems()
+        const { items, lastScannedAt } = await listMediaItemsFromIndex(store, {
+          fsIndex,
+        })
         return c.json(
           {
             folders,

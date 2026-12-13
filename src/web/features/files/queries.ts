@@ -21,6 +21,7 @@ export const filesKeys = {
   directory: (path: string) => ["files", "dir", normalizePath(path)] as const,
   smart: (id: SmartFolderId, showHidden: boolean, rootPath?: string) =>
     ["files", "smart", id, showHidden, rootPath ?? "global"] as const,
+  tagged: ["files", "tagged"] as const,
   search: (
     filters: FinderSearchFilters,
     currentPath: string,
@@ -89,6 +90,7 @@ export const useFinderDirectoryQuery = (path: string, enabled: boolean) => {
           limit: 2000,
           sort: "size",
           order: "desc",
+          withAttrs: true,
         }),
       ])
 
@@ -133,11 +135,12 @@ export const useFinderSmartFolderQuery = (
     retry: false,
     queryFn: async () => {
       const meta = getSmartFolderMeta(smartId)
-      const res = await searchFsIndex(
-        meta.buildQuery({ rootPath, showHidden }) as Parameters<
+      const res = await searchFsIndex({
+        ...(meta.buildQuery({ rootPath, showHidden }) as Parameters<
           typeof searchFsIndex
-        >[0]
-      )
+        >[0]),
+        withAttrs: true,
+      })
       return {
         items: res.items.map(fromIndexNode),
         totalMatches: res.totalMatches,
@@ -187,6 +190,7 @@ export const useFinderSearchQuery = (
         sortBy: trimmed ? "score" : "size",
         sortOrder: "desc",
         limit: 5000,
+        withAttrs: true,
       })
       return {
         items: res.items.map(fromIndexNode),
@@ -198,6 +202,25 @@ export const useFinderSearchQuery = (
     },
   })
 }
+
+/** 查询所有带标签属性的文件/目录（走 freewind-fs-index --has-attr 反向索引快路径）。 */
+export const useFinderTaggedQuery = (enabled: boolean) =>
+  useQuery({
+    queryKey: filesKeys.tagged,
+    enabled,
+    staleTime: 20_000,
+    retry: false,
+    queryFn: async () => {
+      const res = await searchFsIndex({
+        hasAttr: ["tags"],
+        withAttrs: true,
+        sortBy: "mtime",
+        sortOrder: "desc",
+        limit: 5000,
+      })
+      return res.items.map(fromIndexNode)
+    },
+  })
 
 /** 文本/代码文件内容查询，用于快速预览与检验器在线编辑。 */
 export const useFinderTextContentQuery = (

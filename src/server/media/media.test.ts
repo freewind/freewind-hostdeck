@@ -236,9 +236,12 @@ describe("media library endpoints", () => {
     expect(delDirBody.deletedDirPath).toBe(subDirPath)
     expect(delDirBody.removedItemCount).toBe(1)
     expect(existsSync(subDirPath)).toBe(false)
-    expect(store.listItems().items.some((i) => i.name === "nested.flac")).toBe(
-      false
-    )
+
+    // 验证 GET /api/media 直接从 fs-index 返回最新列表，已删目录内容已消失
+    const libRes = await fetch(`${base}/api/media`, { headers })
+    expect(libRes.status).toBe(200)
+    const libBody = (await libRes.json()) as { items: { name: string }[] }
+    expect(libBody.items.some((i) => i.name === "nested.flac")).toBe(false)
 
     store.close()
   })

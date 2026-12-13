@@ -74,6 +74,7 @@ export const ApiPath = {
   fsIndexSettings: `${API_BASE}/fs-index/settings`,
   fsIndexClean: `${API_BASE}/fs-index/clean`,
   fsIndexSearch: `${API_BASE}/fs-index/search`,
+  fsIndexAttrsSet: `${API_BASE}/fs-index/attrs/set`,
   filesDirectory: `${API_BASE}/files/directory`,
   filesEntries: `${API_BASE}/files/entries`,
   filesEntryName: `${API_BASE}/files/entries/name`,

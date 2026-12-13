@@ -228,7 +228,6 @@ describe("FilesPage", () => {
       sidebarOpen: true,
       initializedRoot: false,
       favorites: [],
-      tagsByPath: {},
       clipboard: null,
     })
 

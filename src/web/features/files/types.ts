@@ -76,6 +76,10 @@ export type FinderItem = {
   indexed: boolean
   /** 搜索匹配得分（仅检索结果有值）。 */
   score?: number
+  /** 来自 freewind-fs-index 的自定义属性（如 tags、width、height、duration_sec）。 */
+  attrs?: Record<string, unknown>
+  /** 从 attrs.tags 解析出的彩色标签列表。 */
+  tags?: FinderTagColor[]
 }
 
 export type FinderTab = {

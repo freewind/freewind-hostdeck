@@ -8,6 +8,7 @@ import {
   rebuildFsIndex,
   renameEntry,
   saveFileContent,
+  setFsIndexAttrs,
   uploadFile,
 } from "@shared/client-api"
 import { describeError, formatBytes, formatTimestamp } from "@shared/format"
@@ -45,7 +46,6 @@ import {
 } from "react"
 import { toast } from "sonner"
 import {
-  basenameOf,
   buildBreadcrumbs,
   dirnameOf,
   getSmartFolderMeta,
@@ -78,11 +78,12 @@ import {
   useFinderIndexStatusQuery,
   useFinderSearchQuery,
   useFinderSmartFolderQuery,
+  useFinderTaggedQuery,
 } from "./queries"
 import { ResultTreeView } from "./ResultTreeView"
 import { buildResultTree, collectAllFilesInTreeOrder } from "./resultTree"
 import { useFilesLocalStore } from "./store"
-import type { FinderItem, FinderLocation } from "./types"
+import type { FinderItem, FinderLocation, FinderTagColor } from "./types"
 
 const isInputFocused = (target: EventTarget | null): boolean => {
   if (!(target instanceof HTMLElement)) return false
@@ -135,7 +136,6 @@ export const FilesPage = () => {
     showPathBar,
     sidebarOpen,
     favorites,
-    tagsByPath,
     clipboard,
     search,
     initHomePath,
@@ -158,7 +158,6 @@ export const FilesPage = () => {
     toggleSidebar,
     addFavorite,
     removeFavorite,
-    toggleTag,
     setClipboard,
     updateSearch,
     clearSearch,
@@ -292,29 +291,39 @@ export const FilesPage = () => {
     showHidden,
     hasActiveSearch
   )
+  const taggedQuery = useFinderTaggedQuery(
+    Boolean(indexStatusQuery.data?.ready)
+  )
 
-  // 本地彩色标签视图构建条目
+  // 由 freewind-fs-index 命令行返回的 attrs.tags 派生标签映射，不再保存在浏览器 localStorage
+  const tagsByPath = useMemo<Record<string, FinderTagColor[]>>(() => {
+    const map: Record<string, FinderTagColor[]> = {}
+    const mergeSource = (list?: readonly FinderItem[]) => {
+      if (!list) return
+      for (const item of list) {
+        if (item.tags && item.tags.length > 0) {
+          map[item.path] = item.tags
+        }
+      }
+    }
+    mergeSource(taggedQuery.data)
+    mergeSource(dirQuery.data?.items)
+    mergeSource(smartQuery.data?.items)
+    mergeSource(searchQuery.data?.items)
+    return map
+  }, [
+    taggedQuery.data,
+    dirQuery.data?.items,
+    smartQuery.data?.items,
+    searchQuery.data?.items,
+  ])
+
   const tagItems = useMemo<FinderItem[]>(() => {
     if (location.type !== "tag") return []
-    const matched: FinderItem[] = []
-    for (const [itemPath, colors] of Object.entries(tagsByPath)) {
-      if (!colors.includes(location.color)) continue
-      matched.push({
-        path: itemPath,
-        name: basenameOf(itemPath),
-        kind: itemPath.includes(".") ? "file" : "dir",
-        size: 0,
-        allocatedSize: null,
-        modified: 0,
-        hidden: basenameOf(itemPath).startsWith("."),
-        folded: false,
-        fileCount: null,
-        dirCount: null,
-        indexed: false,
-      })
-    }
-    return matched
-  }, [location, tagsByPath])
+    return (taggedQuery.data ?? []).filter((item) =>
+      item.tags?.includes(location.color)
+    )
+  }, [location, taggedQuery.data])
 
   // 聚合当前视图条目，并过滤掉本会话已确认删除的路径
   const rawItems = useMemo<FinderItem[]>(() => {
@@ -392,6 +401,29 @@ export const FilesPage = () => {
   const invalidateFiles = useCallback(async () => {
     await queryClient.invalidateQueries({ queryKey: filesKeys.all })
   }, [queryClient])
+
+  const toggleTag = useCallback(
+    (targetPath: string, color: FinderTagColor) => {
+      const normalized = normalizePath(targetPath)
+      const prev = tagsByPath[normalized] ?? []
+      const next = prev.includes(color)
+        ? prev.filter((c) => c !== color)
+        : [...prev, color]
+      void setFsIndexAttrs({
+        items: [
+          {
+            path: normalized,
+            attrs: { tags: next.length > 0 ? next : null },
+          },
+        ],
+      })
+        .then(() => invalidateFiles())
+        .catch((error: unknown) => {
+          toast.error(`更新标签失败：${describeError(error)}`)
+        })
+    },
+    [tagsByPath, invalidateFiles]
+  )
 
   // 慢路径（HTTP 202 后台任务）终结时刷新目录与索引查询缓存；
   // 服务端已完成 fs-index patch，重拉后列表与祖先目录聚合大小即同步最新状态。

@@ -11,6 +11,8 @@ import {
   TaskRequestIdHeadersSchema,
 } from "../schemas/common"
 import {
+  FsIndexAttrSetBodySchema,
+  FsIndexAttrSetResultSchema,
   FsIndexBrowseQuerySchema,
   FsIndexBrowseResponseSchema,
   FsIndexCleanResultSchema,
@@ -101,6 +103,21 @@ export const fsIndexRoutes = {
     },
     responses: {
       200: jsonContent(FsIndexSearchResultSchema, "结构化索引检索结果"),
+      ...conflictError,
+      ...commonErrorResponses,
+    },
+  }),
+  setAttrs: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.fsIndexAttrsSet),
+    request: {
+      body: jsonBody(FsIndexAttrSetBodySchema),
+    },
+    responses: {
+      200: jsonContent(
+        FsIndexAttrSetResultSchema,
+        "批量写入或合并文件自定义属性"
+      ),
       ...conflictError,
       ...commonErrorResponses,
     },

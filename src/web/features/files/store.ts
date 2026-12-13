@@ -9,7 +9,6 @@ import type {
   FinderSortBy,
   FinderSortOrder,
   FinderTab,
-  FinderTagColor,
   FinderViewMode,
   ResultTreeSortBy,
   ResultViewMode,
@@ -55,8 +54,6 @@ export type FilesLocalState = {
   showPathBar: boolean
   sidebarOpen: boolean
   favorites: FinderFavorite[]
-  /** 路径 -> 彩色标签数组，持久化在本地浏览器。 */
-  tagsByPath: Record<string, FinderTagColor[]>
   clipboard: FinderClipboard | null
   search: FinderSearchFilters
   /** 已初始化默认路径标记，首次拿到服务端默认 home 后自动定位。 */
@@ -83,7 +80,6 @@ export type FilesLocalState = {
   toggleSidebar: () => void
   addFavorite: (fav: FinderFavorite) => void
   removeFavorite: (path: string) => void
-  toggleTag: (path: string, color: FinderTagColor) => void
   setClipboard: (clipboard: FinderClipboard | null) => void
   updateSearch: (patch: Partial<FinderSearchFilters>) => void
   clearSearch: () => void
@@ -109,7 +105,6 @@ export const useFilesLocalStore = create<FilesLocalState>()(
       showPathBar: true,
       sidebarOpen: true,
       favorites: [],
-      tagsByPath: {},
       clipboard: null,
       search: { ...DEFAULT_SEARCH_FILTERS },
       initializedRoot: false,
@@ -314,23 +309,6 @@ export const useFilesLocalStore = create<FilesLocalState>()(
         }))
       },
 
-      toggleTag: (target, color) => {
-        const normalized = normalizePath(target)
-        set((state) => {
-          const prev = state.tagsByPath[normalized] ?? []
-          const next = prev.includes(color)
-            ? prev.filter((c) => c !== color)
-            : [...prev, color]
-          const updated = { ...state.tagsByPath }
-          if (next.length === 0) {
-            delete updated[normalized]
-          } else {
-            updated[normalized] = next
-          }
-          return { tagsByPath: updated }
-        })
-      },
-
       setClipboard: (clipboard) => set({ clipboard }),
       updateSearch: (patch) =>
         set((state) => ({ search: { ...state.search, ...patch } })),
@@ -338,6 +316,15 @@ export const useFilesLocalStore = create<FilesLocalState>()(
     }),
     {
       name: "hostdeck-files-v2",
+      version: 2,
+      migrate: (persisted) => {
+        if (persisted && typeof persisted === "object") {
+          const rest = { ...(persisted as Record<string, unknown>) }
+          delete rest.tagsByPath
+          return rest as unknown as FilesLocalState
+        }
+        return persisted as FilesLocalState
+      },
       partialize: (state) => ({
         viewMode: state.viewMode,
         resultViewMode: state.resultViewMode,
@@ -351,7 +338,6 @@ export const useFilesLocalStore = create<FilesLocalState>()(
         showInspector: state.showInspector,
         showPathBar: state.showPathBar,
         favorites: state.favorites,
-        tagsByPath: state.tagsByPath,
       }),
     }
   )
