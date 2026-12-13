@@ -36,6 +36,7 @@ import {
   Eye,
   EyeOff,
   FilePlus,
+  FolderHeart,
   FolderPlus,
   FolderTree,
   GalleryHorizontalEnd,
@@ -76,6 +77,7 @@ type Props = {
   canGoForward: boolean
   canGoParent: boolean
   isDirectory: boolean
+  isCurrentDirFavorite: boolean
   search: FinderSearchFilters
   searchExpanded: boolean
   searchInputRef: RefObject<HTMLInputElement | null>
@@ -84,6 +86,7 @@ type Props = {
   onGoBack: () => void
   onGoForward: () => void
   onGoParent: () => void
+  onToggleCurrentFavorite: () => void
   onSwitchTab: (tabId: string) => void
   onCloseTab: (tabId: string) => void
   onNewTab: () => void
@@ -154,6 +157,7 @@ export const FilesToolbar = ({
   canGoForward,
   canGoParent,
   isDirectory,
+  isCurrentDirFavorite,
   search,
   searchExpanded,
   searchInputRef,
@@ -162,6 +166,7 @@ export const FilesToolbar = ({
   onGoBack,
   onGoForward,
   onGoParent,
+  onToggleCurrentFavorite,
   onSwitchTab,
   onCloseTab,
   onNewTab,
@@ -228,25 +233,58 @@ export const FilesToolbar = ({
           <Button
             type="button"
             variant="ghost"
-            size="icon-xs"
+            size="xs"
             disabled={!canGoParent}
             onClick={onGoParent}
-            aria-label="上一级"
-            title="上一级 (⌘↑)"
+            aria-label="向上"
+            title="向上一级 (⌘↑)"
+            className="gap-1 px-1.5"
           >
             <ArrowUp className="size-3.5" />
+            <span>向上</span>
           </Button>
         </div>
 
-        {/* 当前目录标题（点击可前往文件夹） */}
-        <button
-          type="button"
-          onClick={onOpenGoToFolder}
-          className="flex max-w-44 cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-sm font-semibold hover:bg-muted/80"
-          title="前往文件夹 (⌘⇧G)"
-        >
-          <span className="truncate">{title}</span>
-        </button>
+        {/* 当前目录标题（点击可前往文件夹） + 收藏当前目录 */}
+        <div className="flex items-center gap-0.5">
+          <button
+            type="button"
+            onClick={onOpenGoToFolder}
+            className="flex max-w-44 cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-sm font-semibold hover:bg-muted/80"
+            title="前往文件夹 (⌘⇧G)"
+          >
+            <span className="truncate">{title}</span>
+          </button>
+          {isDirectory ? (
+            <Button
+              type="button"
+              variant={isCurrentDirFavorite ? "secondary" : "ghost"}
+              size="xs"
+              onClick={onToggleCurrentFavorite}
+              aria-label={
+                isCurrentDirFavorite
+                  ? "移出个人收藏"
+                  : "将当前目录添加到个人收藏"
+              }
+              title={
+                isCurrentDirFavorite
+                  ? "已添加到个人收藏（点击移出）"
+                  : "将当前目录添加到个人收藏"
+              }
+              className="gap-1 px-1.5"
+            >
+              <FolderHeart
+                className={cn(
+                  "size-3.5",
+                  isCurrentDirFavorite && "text-rose-500"
+                )}
+              />
+              <span className="hidden sm:inline">
+                {isCurrentDirFavorite ? "已收藏" : "收藏"}
+              </span>
+            </Button>
+          ) : null}
+        </div>
 
         {/* 视图切换器 */}
         {isResultMode ? (

@@ -260,6 +260,7 @@ type ListViewProps = {
   sortOrder: FinderSortOrder
   showParentPath: boolean
   canPaste: boolean
+  onGoParent?: () => void
   onSortChange: (sortBy: FinderSortBy) => void
   actions: FinderItemActions
 }
@@ -273,6 +274,7 @@ export const FinderListView = ({
   sortOrder,
   showParentPath,
   canPaste,
+  onGoParent,
   onSortChange,
   actions,
 }: ListViewProps) => {
@@ -304,8 +306,8 @@ export const FinderListView = ({
   )
 
   return (
-    <div className="flex h-full flex-col overflow-hidden">
-      <div className="grid grid-cols-[minmax(200px,1fr)_130px_120px_96px] items-center gap-2 border-b bg-muted/30 px-3 py-1.5 select-none">
+    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="grid shrink-0 grid-cols-[minmax(200px,1fr)_130px_120px_96px] items-center gap-2 border-b bg-muted/30 px-3 py-1.5 select-none">
         <div>{renderSortHead("name", "名称")}</div>
         <div className="hidden sm:block">
           {renderSortHead("modified", "修改日期")}
@@ -315,8 +317,24 @@ export const FinderListView = ({
         </div>
         <div className="hidden md:block">{renderSortHead("kind", "种类")}</div>
       </div>
-      <ScrollArea className="flex-1">
+      <ScrollArea className="min-h-0 flex-1">
         <div className="divide-y divide-border/40 select-none">
+          {onGoParent ? (
+            <button
+              type="button"
+              onClick={onGoParent}
+              className="grid w-full cursor-pointer grid-cols-[minmax(200px,1fr)_130px_120px_96px] items-center gap-2 px-3 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
+              title="返回上一级目录"
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                <ArrowUp className="size-4 shrink-0" aria-hidden="true" />
+                <span className="truncate font-medium">..（上一级）</span>
+              </div>
+              <div className="hidden sm:block">—</div>
+              <div className="text-right">—</div>
+              <div className="hidden md:block">上级目录</div>
+            </button>
+          ) : null}
           {items.map((item) => {
             const selected = selectedPaths.has(item.path)
             const tags = tagsByPath[item.path] ?? []
@@ -440,6 +458,7 @@ type IconsViewProps = {
   tagsByPath: Record<string, FinderTagColor[]>
   iconScale: number
   canPaste: boolean
+  onGoParent?: () => void
   onIconScaleChange: (scale: number) => void
   actions: FinderItemActions
 }
@@ -451,6 +470,7 @@ export const FinderIconsView = ({
   tagsByPath,
   iconScale,
   canPaste,
+  onGoParent,
   onIconScaleChange,
   actions,
 }: IconsViewProps) => {
@@ -458,14 +478,35 @@ export const FinderIconsView = ({
   const cardWidth = Math.max(88, iconScale + 24)
 
   return (
-    <div className="flex h-full flex-col overflow-hidden">
-      <ScrollArea className="flex-1">
+    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
+      <ScrollArea className="min-h-0 flex-1">
         <div
           className="grid gap-2.5 p-4 select-none"
           style={{
             gridTemplateColumns: `repeat(auto-fill, minmax(${cardWidth}px, 1fr))`,
           }}
         >
+          {onGoParent ? (
+            <button
+              type="button"
+              onClick={onGoParent}
+              className="flex cursor-pointer flex-col items-center gap-1.5 rounded-lg p-2 text-center text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+              title="返回上一级目录"
+            >
+              <div
+                className="flex items-center justify-center overflow-hidden rounded-md border border-dashed"
+                style={{ width: iconScale, height: iconScale }}
+              >
+                <ArrowUp
+                  style={{ width: iconScale * 0.45, height: iconScale * 0.45 }}
+                  aria-hidden="true"
+                />
+              </div>
+              <span className="line-clamp-2 w-full text-[11px] leading-tight font-medium">
+                ..（上一级）
+              </span>
+            </button>
+          ) : null}
           {items.map((item) => {
             const selected = selectedPaths.has(item.path)
             const tags = tagsByPath[item.path] ?? []
@@ -610,8 +651,8 @@ const MillerColumn = ({
   const sorted = sortFinderItems(filtered, sortBy, sortOrder, foldersFirst)
 
   return (
-    <div className="flex h-full w-60 shrink-0 flex-col border-r">
-      <ScrollArea className="flex-1">
+    <div className="flex h-full min-h-0 w-60 shrink-0 flex-col border-r">
+      <ScrollArea className="min-h-0 flex-1">
         {query.isLoading ? (
           <div className="p-3 text-xs text-muted-foreground">加载中…</div>
         ) : sorted.length === 0 ? (
@@ -704,7 +745,7 @@ export const FinderColumnsView = ({
   const cols = buildColumnDirs(rootPath, columnPath, activeItem?.kind === "dir")
 
   return (
-    <div className="flex h-full overflow-x-auto">
+    <div className="flex h-full min-h-0 flex-1 overflow-x-auto">
       {cols.map((dir) => (
         <MillerColumn
           key={dir}
@@ -779,7 +820,7 @@ export const FinderGalleryView = ({
   const previewKind = current ? getPreviewKind(current) : "other"
 
   return (
-    <div className="flex h-full flex-col overflow-hidden">
+    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
       {/* 上方主舞台 */}
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden bg-muted/20 p-4">
         {current ? (

@@ -382,6 +382,17 @@ describe("FilesPage", () => {
     expect(screen.getByText("120 项")).toBeTruthy()
     expect(screen.getByText("fs-index 聚合加速")).toBeTruthy()
 
+    // 验证「向上」按钮与「..（上一级）」行均可见，且可将当前目录添加到个人收藏
+    expect(screen.getByRole("button", { name: "向上" })).toBeTruthy()
+    expect(screen.getByText("..（上一级）")).toBeTruthy()
+    const favBtn = screen.getByRole("button", {
+      name: "将当前目录添加到个人收藏",
+    })
+    fireEvent.click(favBtn)
+    expect(
+      await screen.findByRole("button", { name: "移出个人收藏" })
+    ).toBeTruthy()
+
     // 切换到智能分类「视频」，默认以结果目录树展示
     fireEvent.click(screen.getByText("视频"))
     expect(await screen.findByText("Movies")).toBeTruthy()

@@ -862,6 +862,30 @@ export const FilesPage = () => {
   const canGoForward = activeTab.historyIndex < activeTab.history.length - 1
   const canGoParent =
     location.type === "directory" && normalizePath(location.path) !== "/"
+  const isCurrentDirFavorite =
+    location.type === "directory" &&
+    favorites.some(
+      (f) => normalizePath(f.path) === normalizePath(location.path)
+    )
+  const handleToggleCurrentFavorite = () => {
+    if (location.type !== "directory") return
+    const targetPath = normalizePath(location.path)
+    if (isCurrentDirFavorite) {
+      removeFavorite(targetPath)
+      toast.success("已移出个人收藏")
+    } else {
+      addFavorite({
+        path: targetPath,
+        label: targetPath.split("/").filter(Boolean).pop() || "/",
+      })
+      toast.success("已将当前目录添加到个人收藏")
+    }
+  }
+  const handleGoParent = () => {
+    if (location.type === "directory") {
+      navigate({ type: "directory", path: dirnameOf(location.path) })
+    }
+  }
 
   const sidebarNode = (
     <FinderSidebar
@@ -946,6 +970,7 @@ export const FilesPage = () => {
         canGoForward={canGoForward}
         canGoParent={canGoParent}
         isDirectory={location.type === "directory" && !hasActiveSearch}
+        isCurrentDirFavorite={isCurrentDirFavorite}
         search={search}
         searchExpanded={searchExpanded}
         searchInputRef={searchInputRef}
@@ -955,11 +980,8 @@ export const FilesPage = () => {
         }
         onGoBack={goBack}
         onGoForward={goForward}
-        onGoParent={() => {
-          if (location.type === "directory") {
-            navigate({ type: "directory", path: dirnameOf(location.path) })
-          }
-        }}
+        onGoParent={handleGoParent}
+        onToggleCurrentFavorite={handleToggleCurrentFavorite}
         onSwitchTab={switchTab}
         onCloseTab={closeTab}
         onNewTab={() => openNewTab()}
@@ -1036,7 +1058,7 @@ export const FilesPage = () => {
       {/* 主体三栏：左侧栏 + 内容视图 + 右侧检验器 */}
       <div className="flex min-h-0 flex-1 overflow-hidden">
         {isDesktop && sidebarOpen ? (
-          <aside className="w-52 shrink-0 border-r bg-muted/15">
+          <aside className="min-h-0 w-52 shrink-0 overflow-hidden border-r bg-muted/15">
             {sidebarNode}
           </aside>
         ) : null}
@@ -1099,6 +1121,9 @@ export const FilesPage = () => {
               sortOrder={sortOrder}
               showParentPath={hasActiveSearch || location.type !== "directory"}
               canPaste={Boolean(clipboard && location.type === "directory")}
+              onGoParent={
+                !hasActiveSearch && canGoParent ? handleGoParent : undefined
+              }
               onSortChange={setSort}
               actions={itemActions}
             />
@@ -1114,6 +1139,9 @@ export const FilesPage = () => {
               tagsByPath={tagsByPath}
               iconScale={iconScale}
               canPaste={Boolean(clipboard && location.type === "directory")}
+              onGoParent={
+                !hasActiveSearch && canGoParent ? handleGoParent : undefined
+              }
               onIconScaleChange={setIconScale}
               actions={itemActions}
             />
@@ -1149,7 +1177,7 @@ export const FilesPage = () => {
         </main>
 
         {isDesktop && showInspector ? (
-          <aside className="w-72 shrink-0 border-l bg-muted/10">
+          <aside className="min-h-0 w-72 shrink-0 overflow-hidden border-l bg-muted/10">
             {inspectorNode}
           </aside>
         ) : null}
