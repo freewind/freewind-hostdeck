@@ -5,6 +5,7 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
@@ -348,7 +349,9 @@ export const FilesToolbar = ({
               }
             />
             <DropdownMenuContent align="start" className="w-44">
-              <DropdownMenuLabel>排序方式</DropdownMenuLabel>
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>排序方式</DropdownMenuLabel>
+              </DropdownMenuGroup>
               <DropdownMenuRadioGroup
                 value={sortBy}
                 onValueChange={(value) => onSortChange(value as FinderSortBy)}
@@ -507,21 +510,23 @@ export const FilesToolbar = ({
                 </span>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-56">
-                <DropdownMenuLabel>添加主机窗格</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                {hostOptions.map((item) => (
-                  <DropdownMenuItem
-                    key={item.id}
-                    onClick={() => onAddHostPane(item.id)}
-                  >
-                    {item.isLocal ? (
-                      <Laptop className="size-3.5 text-muted-foreground" />
-                    ) : (
-                      <Server className="size-3.5 text-muted-foreground" />
-                    )}
-                    <span className="truncate">{item.name}</span>
-                  </DropdownMenuItem>
-                ))}
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>添加主机窗格</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  {hostOptions.map((item) => (
+                    <DropdownMenuItem
+                      key={item.id}
+                      onClick={() => onAddHostPane(item.id)}
+                    >
+                      {item.isLocal ? (
+                        <Laptop className="size-3.5 text-muted-foreground" />
+                      ) : (
+                        <Server className="size-3.5 text-muted-foreground" />
+                      )}
+                      <span className="truncate">{item.name}</span>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuGroup>
                 {extraPaneCount > 0 && onToggleSplitDirection ? (
                   <>
                     <DropdownMenuSeparator />
