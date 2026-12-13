@@ -161,6 +161,7 @@ export const useFilesLocalStore = create<FilesLocalState>()(
             ? { type: "directory", path: normalizePath(location.path) }
             : location
         set((state) => ({
+          includeSubdirs: false,
           search: { ...DEFAULT_SEARCH_FILTERS, scope: state.search.scope },
           tabs: state.tabs.map((tab) => {
             if (tab.id !== state.activeTabId) return tab
@@ -181,6 +182,7 @@ export const useFilesLocalStore = create<FilesLocalState>()(
 
       goBack: () => {
         set((state) => ({
+          includeSubdirs: false,
           tabs: state.tabs.map((tab) => {
             if (tab.id !== state.activeTabId || tab.historyIndex <= 0)
               return tab
@@ -196,6 +198,7 @@ export const useFilesLocalStore = create<FilesLocalState>()(
 
       goForward: () => {
         set((state) => ({
+          includeSubdirs: false,
           tabs: state.tabs.map((tab) => {
             if (
               tab.id !== state.activeTabId ||
@@ -236,7 +239,7 @@ export const useFilesLocalStore = create<FilesLocalState>()(
       switchTab: (tabId) => {
         set((state) =>
           state.tabs.some((t) => t.id === tabId)
-            ? { activeTabId: tabId }
+            ? { activeTabId: tabId, includeSubdirs: false }
             : state
         )
       },
@@ -420,16 +423,15 @@ export const useFilesLocalStore = create<FilesLocalState>()(
     }),
     {
       name: "hostdeck-files-v2",
-      version: 3,
+      version: 4,
       migrate: (persisted) => {
         if (persisted && typeof persisted === "object") {
           const rest = { ...(persisted as Record<string, unknown>) }
           delete rest.tagsByPath
           delete rest.resultViewMode
-          if (typeof rest.flattenDir === "boolean") {
-            rest.includeSubdirs = rest.flattenDir
-            delete rest.flattenDir
-          }
+          delete rest.flattenDir
+          // 不持久化 includeSubdirs，避免刷新或切回根目录时自动拉取全盘子项
+          delete rest.includeSubdirs
           if (
             rest.viewMode !== "list" &&
             rest.viewMode !== "icons" &&
@@ -445,7 +447,6 @@ export const useFilesLocalStore = create<FilesLocalState>()(
         viewMode: state.viewMode,
         treeSortBy: state.treeSortBy,
         treeCompact: state.treeCompact,
-        includeSubdirs: state.includeSubdirs,
         groupByDirectory: state.groupByDirectory,
         iconScale: state.iconScale,
         sortBy: state.sortBy,
