@@ -11,6 +11,7 @@ import {
   renameEntry,
   saveFileContent,
   setFsIndexAttrs,
+  subscribeActiveHostId,
   uploadFile,
 } from "@shared/client-api"
 import { describeError, formatBytes } from "@shared/format"
@@ -53,9 +54,11 @@ import {
   type MouseEvent,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react"
 import { toast } from "sonner"
 import {
@@ -161,6 +164,7 @@ export const FilesPage = () => {
   const uploadInputRef = useRef<HTMLInputElement | null>(null)
 
   const {
+    activeHostId: storeHostId,
     tabs,
     activeTabId,
     viewMode,
@@ -182,6 +186,7 @@ export const FilesPage = () => {
     extraPanes,
     splitDirection,
     initHomePath,
+    switchHost,
     navigate,
     goBack,
     goForward,
@@ -215,7 +220,18 @@ export const FilesPage = () => {
   } = useFilesLocalStore()
 
   const hostsQuery = useHostsQuery()
-  const primaryHostId = getActiveHostId()
+  const primaryHostId = useSyncExternalStore(
+    subscribeActiveHostId,
+    getActiveHostId,
+    getActiveHostId
+  )
+  const hostSynced = storeHostId === primaryHostId
+
+  useLayoutEffect(() => {
+    if (storeHostId !== primaryHostId) {
+      switchHost(primaryHostId)
+    }
+  }, [storeHostId, primaryHostId, switchHost])
   const hostOptions = useMemo<HostOptionItem[]>(() => {
     const overview = hostsQuery.data
     const localLabel = overview?.local.displayName || "本机"
@@ -258,10 +274,10 @@ export const FilesPage = () => {
   const homePath = homeQuery.data ?? "/"
 
   useEffect(() => {
-    if (homeQuery.data) {
+    if (hostSynced && homeQuery.data) {
       initHomePath(homeQuery.data)
     }
-  }, [homeQuery.data, initHomePath])
+  }, [hostSynced, homeQuery.data, initHomePath])
 
   const activeTab = useMemo(
     () => tabs.find((t) => t.id === activeTabId) ?? tabs[0],
@@ -374,7 +390,10 @@ export const FilesPage = () => {
   const indexStatusQuery = useFinderIndexStatusQuery()
   const dirQuery = useFinderDirectoryQuery(
     location.type === "directory" ? location.path : "/",
-    location.type === "directory" && !hasActiveSearch && !isRecursiveDir
+    hostSynced &&
+      location.type === "directory" &&
+      !hasActiveSearch &&
+      !isRecursiveDir
   )
   const estimatedRecursiveCount = useMemo(() => {
     const items = dirQuery.data?.items

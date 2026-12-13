@@ -1,3 +1,4 @@
+import { LOCAL_HOST_ID } from "@shared/hosts"
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
 import { isSameLocation, normalizePath } from "./domain"
@@ -36,7 +37,19 @@ const createTab = (location: FinderLocation): FinderTab => ({
   historyIndex: 0,
 })
 
+export type HostFilesSession = {
+  tabs: FinderTab[]
+  activeTabId: string
+  initializedRoot: boolean
+}
+
 export type FilesLocalState = {
+  /** 当前主窗格绑定的主机 ID，用于按主机隔离与记忆标签页路径。 */
+  activeHostId: string
+  /** 按主机记忆的标签页与路径会话，切换主机时自动保存并恢复。 */
+  hostSessions: Record<string, HostFilesSession>
+  /** 按主机记忆的最近访问目录路径（供分屏窗格切换主机时直接恢复）。 */
+  lastPathByHost: Record<string, string>
   tabs: FinderTab[]
   activeTabId: string
   /** 通用展示模式：列表 / 相册 / 树形 */
@@ -68,6 +81,7 @@ export type FilesLocalState = {
   splitDirection: FinderSplitDirection
 
   initHomePath: (homePath: string) => void
+  switchHost: (hostId: string) => void
   navigate: (location: FinderLocation) => void
   goBack: () => void
   goForward: () => void
@@ -106,6 +120,9 @@ const initialTab = createTab({ type: "directory", path: "/" })
 export const useFilesLocalStore = create<FilesLocalState>()(
   persist(
     (set, get) => ({
+      activeHostId: LOCAL_HOST_ID,
+      hostSessions: {},
+      lastPathByHost: {},
       tabs: [initialTab],
       activeTabId: initialTab.id,
       viewMode: "list",
@@ -138,20 +155,84 @@ export const useFilesLocalStore = create<FilesLocalState>()(
           first?.location.type === "directory" &&
           first.location.path === "/"
         if (!shouldReplace) {
-          set({ initializedRoot: true })
+          set((prev) => ({
+            initializedRoot: true,
+            hostSessions: {
+              ...prev.hostSessions,
+              [prev.activeHostId]: {
+                tabs: prev.tabs,
+                activeTabId: prev.activeTabId,
+                initializedRoot: true,
+              },
+            },
+          }))
           return
         }
         const loc: FinderLocation = { type: "directory", path: normalized }
-        set({
+        const nextTabs: FinderTab[] = [
+          {
+            ...first,
+            location: loc,
+            history: [loc],
+            historyIndex: 0,
+          },
+        ]
+        set((prev) => ({
           initializedRoot: true,
-          tabs: [
-            {
-              ...first,
-              location: loc,
-              history: [loc],
-              historyIndex: 0,
+          tabs: nextTabs,
+          lastPathByHost: {
+            ...prev.lastPathByHost,
+            [prev.activeHostId]: normalized,
+          },
+          hostSessions: {
+            ...prev.hostSessions,
+            [prev.activeHostId]: {
+              tabs: nextTabs,
+              activeTabId: first.id,
+              initializedRoot: true,
             },
-          ],
+          },
+        }))
+      },
+
+      switchHost: (nextHostId) => {
+        const normalizedHost = nextHostId.trim() || LOCAL_HOST_ID
+        set((state) => {
+          if (state.activeHostId === normalizedHost) return state
+          const savedSessions: Record<string, HostFilesSession> = {
+            ...state.hostSessions,
+            [state.activeHostId]: {
+              tabs: state.tabs,
+              activeTabId: state.activeTabId,
+              initializedRoot: state.initializedRoot,
+            },
+          }
+          const existing = savedSessions[normalizedHost]
+          if (existing && existing.tabs.length > 0) {
+            return {
+              activeHostId: normalizedHost,
+              hostSessions: savedSessions,
+              tabs: existing.tabs,
+              activeTabId: existing.activeTabId,
+              initializedRoot: existing.initializedRoot,
+              includeSubdirs: false,
+              search: { ...DEFAULT_SEARCH_FILTERS, scope: state.search.scope },
+            }
+          }
+          const rememberedPath = state.lastPathByHost[normalizedHost]
+          const freshTab = createTab({
+            type: "directory",
+            path: rememberedPath ? normalizePath(rememberedPath) : "/",
+          })
+          return {
+            activeHostId: normalizedHost,
+            hostSessions: savedSessions,
+            tabs: [freshTab],
+            activeTabId: freshTab.id,
+            initializedRoot: Boolean(rememberedPath),
+            includeSubdirs: false,
+            search: { ...DEFAULT_SEARCH_FILTERS, scope: state.search.scope },
+          }
         })
       },
 
@@ -160,10 +241,8 @@ export const useFilesLocalStore = create<FilesLocalState>()(
           location.type === "directory"
             ? { type: "directory", path: normalizePath(location.path) }
             : location
-        set((state) => ({
-          includeSubdirs: false,
-          search: { ...DEFAULT_SEARCH_FILTERS, scope: state.search.scope },
-          tabs: state.tabs.map((tab) => {
+        set((state) => {
+          const nextTabs = state.tabs.map((tab) => {
             if (tab.id !== state.activeTabId) return tab
             if (isSameLocation(tab.location, normalizedLoc)) {
               return tab
@@ -176,8 +255,29 @@ export const useFilesLocalStore = create<FilesLocalState>()(
               history: nextHistory,
               historyIndex: nextHistory.length - 1,
             }
-          }),
-        }))
+          })
+          const nextLastPathByHost =
+            normalizedLoc.type === "directory"
+              ? {
+                  ...state.lastPathByHost,
+                  [state.activeHostId]: normalizedLoc.path,
+                }
+              : state.lastPathByHost
+          return {
+            includeSubdirs: false,
+            search: { ...DEFAULT_SEARCH_FILTERS, scope: state.search.scope },
+            tabs: nextTabs,
+            lastPathByHost: nextLastPathByHost,
+            hostSessions: {
+              ...state.hostSessions,
+              [state.activeHostId]: {
+                tabs: nextTabs,
+                activeTabId: state.activeTabId,
+                initializedRoot: true,
+              },
+            },
+          }
+        })
       },
 
       goBack: () => {
@@ -326,14 +426,15 @@ export const useFilesLocalStore = create<FilesLocalState>()(
       clearSearch: () => set({ search: { ...DEFAULT_SEARCH_FILTERS } }),
       addExtraPane: (hostId, initialPath) => {
         const id = nextPaneId()
-        const normalized = initialPath ? normalizePath(initialPath) : "/"
+        const remembered = initialPath ?? get().lastPathByHost[hostId]
+        const normalized = remembered ? normalizePath(remembered) : "/"
         const pane: FinderExtraPane = {
           id,
           hostId,
           path: normalized,
           history: [normalized],
           historyIndex: 0,
-          initialized: Boolean(initialPath),
+          initialized: Boolean(remembered),
         }
         set((state) => ({ extraPanes: [...state.extraPanes, pane] }))
         return id
@@ -343,55 +444,71 @@ export const useFilesLocalStore = create<FilesLocalState>()(
           extraPanes: state.extraPanes.filter((p) => p.id !== paneId),
         })),
       updateExtraPaneHost: (paneId, hostId) =>
-        set((state) => ({
-          extraPanes: state.extraPanes.map((p) =>
-            p.id === paneId
-              ? {
-                  ...p,
-                  hostId,
-                  path: "/",
-                  history: ["/"],
-                  historyIndex: 0,
-                  initialized: false,
-                }
-              : p
-          ),
-        })),
+        set((state) => {
+          const remembered = state.lastPathByHost[hostId]
+          const nextPath = remembered ? normalizePath(remembered) : "/"
+          return {
+            extraPanes: state.extraPanes.map((p) =>
+              p.id === paneId
+                ? {
+                    ...p,
+                    hostId,
+                    path: nextPath,
+                    history: [nextPath],
+                    historyIndex: 0,
+                    initialized: Boolean(remembered),
+                  }
+                : p
+            ),
+          }
+        }),
       initExtraPaneHome: (paneId, homePath) => {
         const normalized = normalizePath(homePath)
-        set((state) => ({
-          extraPanes: state.extraPanes.map((p) =>
-            p.id === paneId && !p.initialized
-              ? {
-                  ...p,
-                  path: normalized,
-                  history: [normalized],
-                  historyIndex: 0,
-                  initialized: true,
-                }
-              : p
-          ),
-        }))
+        set((state) => {
+          const target = state.extraPanes.find((p) => p.id === paneId)
+          return {
+            lastPathByHost: target
+              ? { ...state.lastPathByHost, [target.hostId]: normalized }
+              : state.lastPathByHost,
+            extraPanes: state.extraPanes.map((p) =>
+              p.id === paneId && !p.initialized
+                ? {
+                    ...p,
+                    path: normalized,
+                    history: [normalized],
+                    historyIndex: 0,
+                    initialized: true,
+                  }
+                : p
+            ),
+          }
+        })
       },
       navigateExtraPane: (paneId, nextPath) => {
         const normalized = normalizePath(nextPath)
-        set((state) => ({
-          extraPanes: state.extraPanes.map((p) => {
-            if (p.id !== paneId) return p
-            if (p.path === normalized) return { ...p, initialized: true }
-            const nextHistory = [
-              ...p.history.slice(0, p.historyIndex + 1),
-              normalized,
-            ].slice(-50)
-            return {
-              ...p,
-              path: normalized,
-              history: nextHistory,
-              historyIndex: nextHistory.length - 1,
-              initialized: true,
-            }
-          }),
-        }))
+        set((state) => {
+          const target = state.extraPanes.find((p) => p.id === paneId)
+          return {
+            lastPathByHost: target
+              ? { ...state.lastPathByHost, [target.hostId]: normalized }
+              : state.lastPathByHost,
+            extraPanes: state.extraPanes.map((p) => {
+              if (p.id !== paneId) return p
+              if (p.path === normalized) return { ...p, initialized: true }
+              const nextHistory = [
+                ...p.history.slice(0, p.historyIndex + 1),
+                normalized,
+              ].slice(-50)
+              return {
+                ...p,
+                path: normalized,
+                history: nextHistory,
+                historyIndex: nextHistory.length - 1,
+                initialized: true,
+              }
+            }),
+          }
+        })
       },
       goBackExtraPane: (paneId) =>
         set((state) => ({
@@ -457,6 +574,7 @@ export const useFilesLocalStore = create<FilesLocalState>()(
         showPathBar: state.showPathBar,
         favorites: state.favorites,
         splitDirection: state.splitDirection,
+        lastPathByHost: state.lastPathByHost,
       }),
     }
   )
