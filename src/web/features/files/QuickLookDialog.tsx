@@ -17,6 +17,7 @@ import {
   FolderOpen,
   Pencil,
   Save,
+  Trash2,
 } from "lucide-react"
 import { useEffect, useState } from "react"
 import { getKindLabel, getPreviewKind } from "./domain"
@@ -37,6 +38,7 @@ type Props = {
   onNext: () => void
   onOpenDirectory: (path: string) => void
   onSaveText: (path: string, content: string) => Promise<void>
+  onDelete?: (item: FinderItem) => void
 }
 
 export const QuickLookDialog = ({
@@ -49,6 +51,7 @@ export const QuickLookDialog = ({
   onNext,
   onOpenDirectory,
   onSaveText,
+  onDelete,
 }: Props) => {
   const previewKind = item ? getPreviewKind(item) : "other"
   const [editingPath, setEditingPath] = useState<string | null>(null)
@@ -201,8 +204,25 @@ export const QuickLookDialog = ({
                 />
               </>
             )}
+            {onDelete ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                className="gap-1 text-destructive hover:text-destructive"
+                onClick={() => onDelete(item)}
+              >
+                <Trash2 className="size-3" />
+                删除
+              </Button>
+            ) : null}
           </div>
         </DialogHeader>
+
+        {/* 路径提示 */}
+        <div className="truncate font-mono text-[11px] text-muted-foreground">
+          {item.path}
+        </div>
 
         {/* 预览主体 */}
         <div className="min-h-[320px] flex-1 overflow-auto rounded-lg border bg-muted/25 p-3">
@@ -217,6 +237,7 @@ export const QuickLookDialog = ({
           ) : previewKind === "video" ? (
             <div className="flex h-full min-h-[320px] items-center justify-center rounded bg-black/90">
               <video
+                key={item.path}
                 src={previewFileUrl(item.path)}
                 controls
                 autoPlay={false}
@@ -229,6 +250,7 @@ export const QuickLookDialog = ({
             <div className="flex h-full min-h-[260px] flex-col items-center justify-center gap-4">
               <FileKindIcon item={item} className="size-16" />
               <audio
+                key={item.path}
                 src={previewFileUrl(item.path)}
                 controls
                 className="w-full max-w-md"
@@ -276,9 +298,6 @@ export const QuickLookDialog = ({
                     {item.fileCount !== null
                       ? ` · ${item.fileCount.toLocaleString()} 文件 / ${(item.dirCount ?? 0).toLocaleString()} 目录`
                       : ""}
-                  </div>
-                  <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">
-                    {item.path}
                   </div>
                 </div>
               </div>
@@ -328,6 +347,9 @@ export const QuickLookDialog = ({
                 {getKindLabel(item)} · {formatBytes(item.size)} · 修改于{" "}
                 {item.modified > 0 ? formatTimestamp(item.modified) : "—"}
               </div>
+              <p className="text-xs text-muted-foreground">
+                浏览器不支持直接播放此格式，可下载到本地查看。
+              </p>
               <Button
                 type="button"
                 size="sm"

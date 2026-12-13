@@ -41,7 +41,6 @@ import {
   Cpu,
   Database,
   EthernetPort,
-  FolderSearch,
   FolderTree,
   Gauge,
   Globe,
@@ -173,14 +172,7 @@ const FEATURES: readonly FeatureItem[] = [
     label: "文件管理",
     icon: FolderTree,
     group: "pinned",
-    keywords: ["files", "wj"],
-  },
-  {
-    key: "finder",
-    label: "Finder",
-    icon: FolderSearch,
-    group: "pinned",
-    keywords: ["finder", "fangda", "fd", "访达", "files", "wj"],
+    keywords: ["files", "wj", "finder", "fangda", "fd", "访达"],
   },
   {
     key: "processes",

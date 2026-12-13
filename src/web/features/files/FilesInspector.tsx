@@ -42,7 +42,7 @@ type Props = {
   onToggleTag: (path: string, color: FinderTagColor) => void
 }
 
-export const FinderInspector = ({
+export const FilesInspector = ({
   item,
   selectedCount,
   selectedTotalSize,
@@ -116,6 +116,7 @@ export const FinderInspector = ({
             />
           ) : previewKind === "video" ? (
             <video
+              key={item.path}
               src={previewFileUrl(item.path)}
               controls
               preload="metadata"
@@ -127,6 +128,7 @@ export const FinderInspector = ({
             <div className="flex w-full flex-col items-center gap-2 py-3">
               <FileKindIcon item={item} className="size-10" />
               <audio
+                key={item.path}
                 src={previewFileUrl(item.path)}
                 controls
                 preload="metadata"
@@ -172,7 +174,7 @@ export const FinderInspector = ({
             onClick={() => onQuickLook(item)}
           >
             <Eye className="size-3" />
-            快速查看
+            预览
           </Button>
           {item.kind === "dir" ? (
             <Button
@@ -183,7 +185,7 @@ export const FinderInspector = ({
               onClick={() => onOpen(item)}
             >
               <FolderOpen className="size-3" />
-              打开
+              进入
             </Button>
           ) : (
             <Button

@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 import type { FileEntry, FsIndexBrowseNode } from "@shared/api-contract"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react"
 import { TooltipProvider } from "@web/components/ui/tooltip"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
@@ -9,16 +15,20 @@ import {
   buildColumnDirs,
   getFileCategory,
   getPreviewKind,
+  getSmartFolderMeta,
   mergeDirectoryItems,
   sortFinderItems,
 } from "./domain"
-import { FinderPage } from "./FinderPage"
-import { useFinderStore } from "./store"
+import { FilesPage } from "./FilesPage"
+import { buildResultTree, collectAllFilesInTreeOrder } from "./resultTree"
+import { useFilesLocalStore } from "./store"
+import type { FinderItem } from "./types"
 
 const mockFetchDirectory = vi.fn()
 const mockBrowseFsIndex = vi.fn()
 const mockSearchFsIndex = vi.fn()
 const mockFetchFsIndexStatus = vi.fn()
+const mockDeleteEntries = vi.fn()
 
 vi.mock("@shared/client-api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@shared/client-api")>()
@@ -28,10 +38,29 @@ vi.mock("@shared/client-api", async (importOriginal) => {
     browseFsIndex: (...args: unknown[]) => mockBrowseFsIndex(...args),
     searchFsIndex: (...args: unknown[]) => mockSearchFsIndex(...args),
     fetchFsIndexStatus: (...args: unknown[]) => mockFetchFsIndexStatus(...args),
+    deleteEntries: (...args: unknown[]) => mockDeleteEntries(...args),
   }
 })
 
-describe("finder domain", () => {
+const makeFile = (
+  path: string,
+  size: number,
+  modified = 1700000000
+): FinderItem => ({
+  path,
+  name: path.split("/").pop() ?? path,
+  kind: "file",
+  size,
+  allocatedSize: size,
+  modified,
+  hidden: false,
+  folded: false,
+  fileCount: null,
+  dirCount: null,
+  indexed: true,
+})
+
+describe("files domain & resultTree", () => {
   it("mergeDirectoryItems 融合实时目录条目与 fs-index 目录聚合大小", () => {
     const live: FileEntry[] = [
       {
@@ -115,21 +144,85 @@ describe("finder domain", () => {
     ).toEqual(["/Users/peng", "/Users/peng/workspace"])
   })
 
+  it("视频智能分类使用高上限 10000 并包含常见视频格式", () => {
+    const meta = getSmartFolderMeta("videos")
+    const q = meta.buildQuery({ showHidden: true })
+    expect(q.limit).toBe(10000)
+    expect(q.noHidden).toBe(false)
+    expect(q.ext).toContain("mp4")
+    expect(q.ext).toContain("wmv")
+    expect(q.ext).toContain("rmvb")
+  })
+
   it("getFileCategory 与 getPreviewKind 识别常见类型", () => {
     expect(getFileCategory({ name: "photo.webp", kind: "file" })).toBe("image")
     expect(getPreviewKind({ name: "photo.webp", kind: "file" })).toBe("image")
     expect(getPreviewKind({ name: "movie.mp4", kind: "file" })).toBe("video")
+    expect(getFileCategory({ name: "clip.rmvb", kind: "file" })).toBe("video")
     expect(getPreviewKind({ name: "doc.pdf", kind: "file" })).toBe("pdf")
     expect(getPreviewKind({ name: "main.tsx", kind: "file" })).toBe("text")
     expect(getFileCategory({ name: "Safari.app", kind: "dir" })).toBe("app")
   })
+
+  it("buildResultTree 正确构建剪枝目录树、折叠单子链并按总大小排序", () => {
+    const items = [
+      makeFile("/Users/tester/Movies/trip/a.mp4", 100),
+      makeFile("/Users/tester/Movies/trip/b.mp4", 400),
+      makeFile("/Users/tester/Downloads/clips/c.mkv", 200),
+    ]
+
+    const tree = buildResultTree(items, {
+      compactSingleChild: true,
+      sortBy: "size",
+    })
+
+    expect(tree.totalFiles).toBe(3)
+    expect(tree.totalSize).toBe(700)
+    expect(tree.roots).toHaveLength(1)
+    expect(tree.roots[0].path).toBe("/Users/tester")
+    expect(tree.roots[0].label).toBe("Users/tester")
+    expect(tree.roots[0].subdirs.map((d) => d.path)).toEqual([
+      "/Users/tester/Movies/trip",
+      "/Users/tester/Downloads/clips",
+    ])
+    expect(tree.roots[0].subdirs[0].allMatchedFilePaths).toEqual([
+      "/Users/tester/Movies/trip/b.mp4",
+      "/Users/tester/Movies/trip/a.mp4",
+    ])
+
+    const ordered = collectAllFilesInTreeOrder(tree.roots)
+    expect(ordered.map((f) => f.name)).toEqual(["b.mp4", "a.mp4", "c.mkv"])
+  })
+
+  it("buildResultTree 支持关闭路径压缩与按关键词过滤", () => {
+    const items = [
+      makeFile("/Users/tester/Movies/a.mp4", 100),
+      makeFile("/Users/tester/Downloads/b.mp4", 200),
+    ]
+
+    const uncompressed = buildResultTree(items, {
+      compactSingleChild: false,
+      sortBy: "name",
+    })
+    expect(uncompressed.roots[0].label).toBe("Users")
+
+    const filtered = buildResultTree(items, {
+      compactSingleChild: true,
+      filterText: "movies",
+    })
+    expect(filtered.totalFiles).toBe(1)
+    expect(filtered.roots[0].path).toBe("/Users/tester/Movies")
+  })
 })
 
-describe("FinderPage", () => {
+describe("FilesPage", () => {
   beforeEach(() => {
     window.localStorage.clear()
-    useFinderStore.setState({
+    useFilesLocalStore.setState({
       viewMode: "list",
+      resultViewMode: "tree",
+      treeSortBy: "size",
+      treeCompact: true,
       showHidden: false,
       showInspector: true,
       sidebarOpen: true,
@@ -225,8 +318,8 @@ describe("FinderPage", () => {
       keyword: null,
       items: [
         {
-          name: "big-video.mp4",
-          path: "/Users/tester/Movies/big-video.mp4",
+          name: "demo-1.mp4",
+          path: "/Users/tester/Movies/demo-1.mp4",
           kind: "file",
           size: 250 * 1024 * 1024,
           allocatedSize: 250 * 1024 * 1024,
@@ -235,12 +328,32 @@ describe("FinderPage", () => {
           hidden: false,
           score: 1,
         },
+        {
+          name: "demo-2.mov",
+          path: "/Users/tester/Movies/demo-2.mov",
+          kind: "file",
+          size: 100 * 1024 * 1024,
+          allocatedSize: 100 * 1024 * 1024,
+          mtime: 1700000400,
+          folded: false,
+          hidden: false,
+          score: 1,
+        },
       ],
-      totalMatches: 1,
-      limit: 200,
+      totalMatches: 2,
+      limit: 10000,
       truncated: false,
       indexedAt: 1700000300,
       elapsedMs: 12,
+    })
+    mockDeleteEntries.mockResolvedValue({
+      kind: "completed",
+      status: 200,
+      body: {
+        completed: ["/Users/tester/Movies/demo-1.mp4"],
+        failed: [],
+        partial: [],
+      },
     })
   })
 
@@ -256,13 +369,13 @@ describe("FinderPage", () => {
     return render(
       <QueryClientProvider client={client}>
         <TooltipProvider>
-          <FinderPage />
+          <FilesPage />
         </TooltipProvider>
       </QueryClientProvider>
     )
   }
 
-  it("渲染目录内容、展示 fs-index 聚合大小并支持智能文件夹与视图切换", async () => {
+  it("渲染目录内容、切换到视频智能分类以目录树展示并支持预览与删除", async () => {
     renderPage()
 
     expect(await screen.findByText("Projects")).toBeTruthy()
@@ -270,13 +383,28 @@ describe("FinderPage", () => {
     expect(screen.getByText("120 项")).toBeTruthy()
     expect(screen.getByText("fs-index 聚合加速")).toBeTruthy()
 
-    // 切换到图标视图
-    fireEvent.click(screen.getByLabelText("图标视图"))
-    expect(screen.getByText("图标大小")).toBeTruthy()
+    // 切换到智能分类「视频」，默认以结果目录树展示
+    fireEvent.click(screen.getByText("视频"))
+    expect(await screen.findByText("Movies")).toBeTruthy()
+    expect(screen.getByText("demo-1.mp4")).toBeTruthy()
+    expect(screen.getByText("demo-2.mov")).toBeTruthy()
+    expect(mockSearchFsIndex).toHaveBeenCalledWith(
+      expect.objectContaining({ limit: 10000 })
+    )
 
-    // 切换到智能文件夹「超大文件」
-    fireEvent.click(screen.getByText("超大文件"))
-    expect(await screen.findByText("big-video.mp4")).toBeTruthy()
-    expect(mockSearchFsIndex).toHaveBeenCalled()
+    // 删除单个视频：弹出 AlertDialog 确认后执行删除并从树中即时隐藏
+    fireEvent.click(screen.getByLabelText("删除 demo-1.mp4"))
+    expect(await screen.findByText("永久删除文件「demo-1.mp4」？")).toBeTruthy()
+    fireEvent.click(screen.getByText("永久删除此文件"))
+
+    await waitFor(() => {
+      expect(mockDeleteEntries).toHaveBeenCalledWith(expect.any(String), [
+        "/Users/tester/Movies/demo-1.mp4",
+      ])
+    })
+    await waitFor(() => {
+      expect(screen.queryByText("demo-1.mp4")).toBeNull()
+    })
+    expect(screen.getByText("demo-2.mov")).toBeTruthy()
   })
 })

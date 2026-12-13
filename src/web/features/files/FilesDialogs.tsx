@@ -1,3 +1,14 @@
+import { ActionButton } from "@web/components/custom/ActionButton"
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@web/components/ui/alert-dialog"
+import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
   Dialog,
@@ -43,9 +54,9 @@ const NameForm = ({
       className="flex flex-col gap-4"
     >
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="finder-name-input">名称</Label>
+        <Label htmlFor="files-name-input">名称</Label>
         <Input
-          id="finder-name-input"
+          id="files-name-input"
           autoFocus
           value={value}
           onChange={(event) => setValue(event.target.value)}
@@ -64,7 +75,7 @@ const NameForm = ({
   )
 }
 
-export const FinderNameDialog = ({
+export const FilesNameDialog = ({
   open,
   title,
   description,
@@ -127,9 +138,9 @@ const TransferForm = ({
       className="flex flex-col gap-4"
     >
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="finder-dest-input">目标目录路径</Label>
+        <Label htmlFor="files-dest-input">目标目录路径</Label>
         <Input
-          id="finder-dest-input"
+          id="files-dest-input"
           autoFocus
           value={dest}
           onChange={(event) => setDest(event.target.value)}
@@ -149,7 +160,7 @@ const TransferForm = ({
   )
 }
 
-export const FinderTransferDialog = ({
+export const FilesTransferDialog = ({
   open,
   mode,
   names,
@@ -187,51 +198,72 @@ export const FinderTransferDialog = ({
   )
 }
 
+export type DeleteDialogState = {
+  title: string
+  description: string
+  confirmLabel: string
+  paths: string[]
+  displayItems: { path: string; kind: "dir" | "file" }[]
+}
+
 type DeleteDialogProps = {
-  open: boolean
-  names: string[]
+  state: DeleteDialogState | null
   busy: boolean
   onClose: () => void
   onConfirm: () => void
 }
 
-export const FinderDeleteDialog = ({
-  open,
-  names,
+/** 危险删除确认：按规范使用 AlertDialog，完整展示路径与类型，采用动作化按钮文案。 */
+export const FilesDeleteDialog = ({
+  state,
   busy,
   onClose,
   onConfirm,
 }: DeleteDialogProps) => (
-  <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-    <DialogContent className="sm:max-w-md">
-      <DialogHeader>
-        <DialogTitle>永久删除 {names.length} 项？</DialogTitle>
-        <DialogDescription>
-          将从磁盘永久删除以下项目，此操作无法撤销：
-        </DialogDescription>
-      </DialogHeader>
-      <ul className="max-h-40 space-y-1 overflow-y-auto rounded-md border bg-muted/40 p-2.5 text-xs">
-        {names.map((name) => (
-          <li key={name} className="truncate font-mono">
-            {name}
+  <AlertDialog
+    open={state !== null}
+    onOpenChange={(next) => !next && onClose()}
+  >
+    <AlertDialogContent className="sm:max-w-lg">
+      <AlertDialogHeader>
+        <AlertDialogTitle>{state?.title ?? "永久删除"}</AlertDialogTitle>
+        <AlertDialogDescription>
+          {state?.description ?? "将从磁盘永久删除以下项目，此操作无法撤销："}
+        </AlertDialogDescription>
+      </AlertDialogHeader>
+      <ul className="max-h-56 space-y-1 overflow-y-auto rounded-md border bg-muted/40 p-2.5 text-xs">
+        {(state?.displayItems ?? []).map((item) => (
+          <li
+            key={item.path}
+            className="flex items-start gap-1.5 break-all font-mono"
+          >
+            {item.kind === "dir" ? (
+              <Badge
+                variant="destructive"
+                className="mt-0.5 h-4 shrink-0 px-1 text-[10px]"
+              >
+                目录
+              </Badge>
+            ) : null}
+            <span>{item.path}</span>
           </li>
         ))}
       </ul>
-      <DialogFooter>
-        <Button type="button" variant="outline" onClick={onClose}>
+      <AlertDialogFooter>
+        <AlertDialogCancel disabled={busy} onClick={onClose}>
           取消
-        </Button>
-        <Button
-          type="button"
+        </AlertDialogCancel>
+        <ActionButton
           variant="destructive"
-          disabled={busy}
+          busy={busy}
+          busyLabel="删除中…"
           onClick={onConfirm}
         >
-          {busy ? "删除中…" : "永久删除"}
-        </Button>
-      </DialogFooter>
-    </DialogContent>
-  </Dialog>
+          {state?.confirmLabel ?? "永久删除"}
+        </ActionButton>
+      </AlertDialogFooter>
+    </AlertDialogContent>
+  </AlertDialog>
 )
 
 type GoToFolderDialogProps = {
@@ -316,7 +348,7 @@ const GoToFolderForm = ({
   )
 }
 
-export const FinderGoToFolderDialog = ({
+export const FilesGoToFolderDialog = ({
   open,
   currentPath,
   homePath,

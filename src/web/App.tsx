@@ -28,8 +28,7 @@ import { DashboardPage } from "@web/features/dashboard/DashboardPage"
 import { DatabasePage } from "@web/features/database/DatabasePage"
 import { DiskGrowthPage } from "@web/features/disk-growth/DiskGrowthPage"
 import { DockerPage } from "@web/features/docker/DockerPage"
-import { FilesPage } from "@web/features/files/FilesPage"
-import { FinderPage } from "@web/features/finder/FinderPage"
+import { FilesPage } from "@web/features/files"
 import { FlClashPage } from "@web/features/flclash/FlClashPage"
 import { FrpPage } from "@web/features/frp/FrpPage"
 import { FsIndexPage } from "@web/features/fs-index/FsIndexPage"
@@ -89,6 +88,9 @@ export const parseFeatureSearch = (
     ? { ...stringRest, [HOST_URL_PARAM]: normalizedHost }
     : stringRest
   if (typeof feature !== "string") return base
+  if (feature === "finder") {
+    return { ...base, feature: "files" }
+  }
   if (feature === "photos" || feature === "videos" || feature === "music") {
     return {
       ...base,
@@ -316,7 +318,6 @@ export const App = () => {
                         <DashboardPage />
                       ) : null}
                       {effectiveFeature === "files" ? <FilesPage /> : null}
-                      {effectiveFeature === "finder" ? <FinderPage /> : null}
                       {effectiveFeature === "disk-growth" ? (
                         <DiskGrowthPage />
                       ) : null}

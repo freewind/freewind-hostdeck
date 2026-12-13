@@ -20,6 +20,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@web/components/ui/sheet"
+import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import { useTaskAction } from "@web/hooks/use-task-action"
 import { cn } from "@web/lib/utils"
@@ -46,35 +47,39 @@ import {
   buildBreadcrumbs,
   dirnameOf,
   getSmartFolderMeta,
+  isDescendantPath,
   normalizePath,
   sortFinderItems,
 } from "./domain"
 import {
-  FinderDeleteDialog,
-  FinderGoToFolderDialog,
-  FinderNameDialog,
-  FinderTransferDialog,
-} from "./FinderDialogs"
-import { FinderInspector } from "./FinderInspector"
-import { FinderSidebar } from "./FinderSidebar"
-import { FinderToolbar } from "./FinderToolbar"
+  type DeleteDialogState,
+  FilesDeleteDialog,
+  FilesGoToFolderDialog,
+  FilesNameDialog,
+  FilesTransferDialog,
+} from "./FilesDialogs"
+import { FilesInspector } from "./FilesInspector"
+import { FinderSidebar } from "./FilesSidebar"
+import { FilesToolbar } from "./FilesToolbar"
 import {
   FinderColumnsView,
   FinderGalleryView,
   FinderIconsView,
   type FinderItemActions,
   FinderListView,
-} from "./FinderViews"
+} from "./FilesViews"
 import { QuickLookDialog } from "./QuickLookDialog"
 import {
-  finderKeys,
+  filesKeys,
   useFinderDirectoryQuery,
   useFinderHomeQuery,
   useFinderIndexStatusQuery,
   useFinderSearchQuery,
   useFinderSmartFolderQuery,
 } from "./queries"
-import { useFinderStore } from "./store"
+import { ResultTreeView } from "./ResultTreeView"
+import { buildResultTree, collectAllFilesInTreeOrder } from "./resultTree"
+import { useFilesLocalStore } from "./store"
 import type { FinderItem, FinderLocation } from "./types"
 
 const isInputFocused = (target: EventTarget | null): boolean => {
@@ -88,7 +93,25 @@ const isInputFocused = (target: EventTarget | null): boolean => {
   )
 }
 
-export const FinderPage = () => {
+const buildDeleteStateForItems = (items: FinderItem[]): DeleteDialogState => {
+  const dirCount = items.filter((i) => i.kind === "dir").length
+  const fileCount = items.length - dirCount
+  return {
+    title: `永久删除 ${items.length} 项？`,
+    description:
+      dirCount > 0
+        ? `包含 ${dirCount} 个目录${fileCount > 0 ? `和 ${fileCount} 个文件` : ""}。删除目录将移除其下全部内容，此操作无法撤销：`
+        : "将从磁盘永久删除以下文件，此操作无法撤销：",
+    confirmLabel:
+      items.length === 1
+        ? `永久删除「${items[0].name}」`
+        : `永久删除这 ${items.length} 项`,
+    paths: items.map((i) => i.path),
+    displayItems: items.map((i) => ({ path: i.path, kind: i.kind })),
+  }
+}
+
+export const FilesPage = () => {
   const queryClient = useQueryClient()
   const isDesktop = useIsDesktop()
   const searchInputRef = useRef<HTMLInputElement | null>(null)
@@ -98,6 +121,9 @@ export const FinderPage = () => {
     tabs,
     activeTabId,
     viewMode,
+    resultViewMode,
+    treeSortBy,
+    treeCompact,
     iconScale,
     sortBy,
     sortOrder,
@@ -119,6 +145,9 @@ export const FinderPage = () => {
     switchTab,
     closeTab,
     setViewMode,
+    setResultViewMode,
+    setTreeSortBy,
+    toggleTreeCompact,
     setIconScale,
     setSort,
     toggleFoldersFirst,
@@ -131,7 +160,7 @@ export const FinderPage = () => {
     setClipboard,
     updateSearch,
     clearSearch,
-  } = useFinderStore()
+  } = useFilesLocalStore()
 
   const homeQuery = useFinderHomeQuery()
   const homePath = homeQuery.data ?? "/"
@@ -156,13 +185,23 @@ export const FinderPage = () => {
     search.ext.trim().length > 0 ||
     search.minSizeMb > 0
 
+  const isResultMode = hasActiveSearch || location.type === "smart"
+
   const [searchExpanded, setSearchExpanded] = useState(false)
   const locationKey = JSON.stringify(location)
   const [selection, setSelection] = useState<{
     locationKey: string
     paths: Set<string>
     lastPath: string | null
-  }>(() => ({ locationKey, paths: new Set(), lastPath: null }))
+    /** 结果树中选中虚拟目录节点时的兜底对象 */
+    customItem: FinderItem | null
+  }>(() => ({
+    locationKey,
+    paths: new Set(),
+    lastPath: null,
+    customItem: null,
+  }))
+
   const selectedPaths = useMemo(
     () =>
       selection.locationKey === locationKey
@@ -172,6 +211,9 @@ export const FinderPage = () => {
   )
   const lastSelectedPath =
     selection.locationKey === locationKey ? selection.lastPath : null
+  const customSelectedItem =
+    selection.locationKey === locationKey ? selection.customItem : null
+
   const setSelectedPaths = useCallback(
     (next: Set<string> | ((prev: Set<string>) => Set<string>)) => {
       setSelection((prev) => {
@@ -181,6 +223,7 @@ export const FinderPage = () => {
           locationKey,
           paths: typeof next === "function" ? next(base) : next,
           lastPath: prev.locationKey === locationKey ? prev.lastPath : null,
+          customItem: null,
         }
       })
     },
@@ -193,13 +236,24 @@ export const FinderPage = () => {
         paths:
           prev.locationKey === locationKey ? prev.paths : new Set<string>(),
         lastPath: next,
+        customItem: null,
       }))
     },
     [locationKey]
   )
+
   const [quickLookPath, setQuickLookPath] = useState<string | null>(null)
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
   const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false)
+
+  /**
+   * 本会话内已由服务端确认删除的路径集合。
+   * 因禁止删除后自动触发全盘/目录重扫，此处用于在索引尚未手动更新前，
+   * 立即将已确认删除的文件/目录从智能分类和索引搜索结果中过滤掉。
+   */
+  const [confirmedDeletedPaths, setConfirmedDeletedPaths] = useState<string[]>(
+    []
+  )
 
   // 弹窗状态
   const [createKind, setCreateKind] = useState<"dir" | "file" | null>(null)
@@ -208,9 +262,16 @@ export const FinderPage = () => {
     mode: "copy" | "move"
     items: FinderItem[]
   } | null>(null)
-  const [deleteTargets, setDeleteTargets] = useState<FinderItem[] | null>(null)
+  const [deleteDialog, setDeleteDialog] = useState<DeleteDialogState | null>(
+    null
+  )
   const [goToOpen, setGoToOpen] = useState(false)
   const [uploading, setUploading] = useState(false)
+
+  // 窄屏浮层返回键管理
+  useHistoryOverlay(mobileSidebarOpen, () => setMobileSidebarOpen(false))
+  useHistoryOverlay(mobileInspectorOpen, () => setMobileInspectorOpen(false))
+  useHistoryOverlay(quickLookPath !== null, () => setQuickLookPath(null))
 
   // 远程数据查询
   const indexStatusQuery = useFinderIndexStatusQuery()
@@ -219,7 +280,8 @@ export const FinderPage = () => {
     location.type === "directory" && !hasActiveSearch
   )
   const smartQuery = useFinderSmartFolderQuery(
-    location.type === "smart" ? location.smartId : "recents",
+    location.type === "smart" ? location.smartId : "videos",
+    showHidden,
     location.type === "smart" && !hasActiveSearch
   )
   const searchQuery = useFinderSearchQuery(
@@ -252,12 +314,21 @@ export const FinderPage = () => {
     return matched
   }, [location, tagsByPath])
 
-  // 聚合当前视图条目
+  // 聚合当前视图条目，并过滤掉本会话已确认删除的路径
   const rawItems = useMemo<FinderItem[]>(() => {
-    if (hasActiveSearch) return searchQuery.data?.items ?? []
-    if (location.type === "directory") return dirQuery.data?.items ?? []
-    if (location.type === "smart") return smartQuery.data?.items ?? []
-    return tagItems
+    let base: FinderItem[]
+    if (hasActiveSearch) base = searchQuery.data?.items ?? []
+    else if (location.type === "directory") base = dirQuery.data?.items ?? []
+    else if (location.type === "smart") base = smartQuery.data?.items ?? []
+    else base = tagItems
+
+    if (confirmedDeletedPaths.length === 0) return base
+    return base.filter(
+      (item) =>
+        !confirmedDeletedPaths.some((deleted) =>
+          isDescendantPath(deleted, item.path)
+        )
+    )
   }, [
     hasActiveSearch,
     location.type,
@@ -265,6 +336,7 @@ export const FinderPage = () => {
     dirQuery.data,
     smartQuery.data,
     tagItems,
+    confirmedDeletedPaths,
   ])
 
   const visibleItems = useMemo(() => {
@@ -273,6 +345,18 @@ export const FinderPage = () => {
       : rawItems.filter((item) => !item.hidden)
     return sortFinderItems(filtered, sortBy, sortOrder, foldersFirst)
   }, [rawItems, showHidden, sortBy, sortOrder, foldersFirst])
+
+  // 结果树模式下的有序文件列表，供 Quick Look 上一项/下一项按目录顺序切换
+  const quickLookSequence = useMemo(() => {
+    if (isResultMode && resultViewMode === "tree") {
+      const tree = buildResultTree(visibleItems, {
+        compactSingleChild: treeCompact,
+        sortBy: treeSortBy,
+      })
+      return collectAllFilesInTreeOrder(tree.roots)
+    }
+    return visibleItems
+  }, [isResultMode, resultViewMode, visibleItems, treeCompact, treeSortBy])
 
   const itemByPath = useMemo(() => {
     const map = new Map<string, FinderItem>()
@@ -289,21 +373,22 @@ export const FinderPage = () => {
   )
 
   const primaryItem = useMemo(() => {
+    if (customSelectedItem) return customSelectedItem
     if (lastSelectedPath && itemByPath.has(lastSelectedPath)) {
       return itemByPath.get(lastSelectedPath) ?? null
     }
     return selectedItems[0] ?? null
-  }, [lastSelectedPath, itemByPath, selectedItems])
+  }, [customSelectedItem, lastSelectedPath, itemByPath, selectedItems])
 
   const quickLookItem = quickLookPath
     ? (itemByPath.get(quickLookPath) ?? primaryItem)
     : null
   const quickLookIndex = quickLookItem
-    ? visibleItems.findIndex((i) => i.path === quickLookItem.path)
+    ? quickLookSequence.findIndex((i) => i.path === quickLookItem.path)
     : -1
 
-  const invalidateFinder = useCallback(async () => {
-    await queryClient.invalidateQueries({ queryKey: finderKeys.all })
+  const invalidateFiles = useCallback(async () => {
+    await queryClient.invalidateQueries({ queryKey: filesKeys.all })
   }, [queryClient])
 
   // 写操作（统一经 useTaskAction 防重放）
@@ -314,7 +399,7 @@ export const FinderPage = () => {
       createDirectory(reqId, p.parentPath, p.name),
     onCompleted: async () => {
       toast.success("文件夹已创建")
-      await invalidateFinder()
+      await invalidateFiles()
     },
   })
 
@@ -325,7 +410,7 @@ export const FinderPage = () => {
       createFile(reqId, p.parentPath, p.name),
     onCompleted: async () => {
       toast.success("文件已创建")
-      await invalidateFinder()
+      await invalidateFiles()
     },
   })
 
@@ -336,7 +421,7 @@ export const FinderPage = () => {
       renameEntry(reqId, p.path, p.name),
     onCompleted: async () => {
       toast.success("已重命名")
-      await invalidateFinder()
+      await invalidateFiles()
     },
   })
 
@@ -345,9 +430,28 @@ export const FinderPage = () => {
     target: (paths: string[]) => paths.join(","),
     run: (reqId, paths: string[]) => deleteEntries(reqId, paths),
     onCompleted: async (res) => {
-      toast.success(`已删除 ${res.completed.length} 项`)
+      const completedPaths = res.completed.map(normalizePath)
+      if (completedPaths.length > 0) {
+        setConfirmedDeletedPaths((prev) =>
+          Array.from(new Set([...prev, ...completedPaths]))
+        )
+      }
+      const issueCount = res.failed.length + (res.partial?.length ?? 0)
+      if (issueCount === 0) {
+        toast.success(`已删除 ${completedPaths.length} 项`)
+      } else {
+        toast.warning(
+          `已删除 ${completedPaths.length} 项，${issueCount} 项需要核实`
+        )
+      }
       setSelectedPaths(new Set())
-      await invalidateFinder()
+      if (
+        quickLookPath &&
+        completedPaths.some((p) => isDescendantPath(p, quickLookPath))
+      ) {
+        setQuickLookPath(null)
+      }
+      await invalidateFiles()
     },
   })
 
@@ -358,7 +462,7 @@ export const FinderPage = () => {
       copyEntries(reqId, p.paths, p.destPath),
     onCompleted: async (res) => {
       toast.success(`已复制 ${res.completed.length} 项`)
-      await invalidateFinder()
+      await invalidateFiles()
     },
   })
 
@@ -370,7 +474,7 @@ export const FinderPage = () => {
     onCompleted: async (res) => {
       toast.success(`已移动 ${res.completed.length} 项`)
       setSelectedPaths(new Set())
-      await invalidateFinder()
+      await invalidateFiles()
     },
   })
 
@@ -381,7 +485,7 @@ export const FinderPage = () => {
       saveFileContent(reqId, p.path, p.content),
     onCompleted: async () => {
       toast.success("文件已保存")
-      await invalidateFinder()
+      await invalidateFiles()
     },
   })
 
@@ -392,10 +496,11 @@ export const FinderPage = () => {
     run: (reqId, p: { scope: "incremental" | "directory"; path?: string }) =>
       rebuildFsIndex(reqId, p),
     onCompleted: async (res) => {
+      setConfirmedDeletedPaths([])
       toast.success(
         `索引已更新（${res.fileCount.toLocaleString()} 文件，耗时 ${(res.elapsedMs / 1000).toFixed(1)}s）`
       )
-      await invalidateFinder()
+      await invalidateFiles()
     },
   })
 
@@ -425,18 +530,31 @@ export const FinderPage = () => {
       }
       setSelectedPaths(new Set([item.path]))
       setLastSelectedPath(item.path)
-      if (viewMode === "columns") {
+      if (!isResultMode && viewMode === "columns") {
         setColumnPath(item.path)
       }
     },
     [
       lastSelectedPath,
       visibleItems,
+      isResultMode,
       viewMode,
       setColumnPath,
       setSelectedPaths,
       setLastSelectedPath,
     ]
+  )
+
+  const handleSelectTreeItem = useCallback(
+    (item: FinderItem) => {
+      setSelection({
+        locationKey,
+        paths: new Set([item.path]),
+        lastPath: item.path,
+        customItem: item,
+      })
+    },
+    [locationKey]
   )
 
   const handleOpenItem = useCallback(
@@ -495,7 +613,7 @@ export const FinderPage = () => {
         success += 1
       }
       toast.success(`已上传 ${success} 个文件`)
-      await invalidateFinder()
+      await invalidateFiles()
     } catch (error) {
       toast.error(`上传失败：${describeError(error)}`)
     } finally {
@@ -504,8 +622,8 @@ export const FinderPage = () => {
     }
   }
 
-  // Finder 键盘快捷键
-  const onFinderKeyDown = useCallback(
+  // 快捷键
+  const onFilesKeyDown = useCallback(
     (event: KeyboardEvent) => {
       if (quickLookPath) return
       const mod = event.metaKey || event.ctrlKey
@@ -519,16 +637,20 @@ export const FinderPage = () => {
 
       if (mod && event.key === "1") {
         event.preventDefault()
-        setViewMode("icons")
+        if (isResultMode) setResultViewMode("tree")
+        else setViewMode("list")
       } else if (mod && event.key === "2") {
         event.preventDefault()
-        setViewMode("list")
+        if (isResultMode) setResultViewMode("list")
+        else setViewMode("icons")
       } else if (mod && event.key === "3") {
         event.preventDefault()
-        setViewMode("columns")
+        if (isResultMode) setResultViewMode("icons")
+        else setViewMode("columns")
       } else if (mod && event.key === "4") {
         event.preventDefault()
-        setViewMode("gallery")
+        if (isResultMode) setResultViewMode("gallery")
+        else setViewMode("gallery")
       } else if (mod && event.key === "[") {
         event.preventDefault()
         goBack()
@@ -585,34 +707,18 @@ export const FinderPage = () => {
       } else if (event.key === "Enter" && primaryItem) {
         event.preventDefault()
         handleOpenItem(primaryItem)
-      } else if (
-        (event.key === "ArrowDown" || event.key === "ArrowUp") &&
-        visibleItems.length > 0
-      ) {
-        event.preventDefault()
-        const idx = primaryItem
-          ? visibleItems.findIndex((i) => i.path === primaryItem.path)
-          : -1
-        const delta = event.key === "ArrowDown" ? 1 : -1
-        const nextIdx =
-          idx < 0
-            ? 0
-            : Math.max(0, Math.min(visibleItems.length - 1, idx + delta))
-        const nextItem = visibleItems[nextIdx]
-        if (nextItem) {
-          setSelectedPaths(new Set([nextItem.path]))
-          setLastSelectedPath(nextItem.path)
-        }
       }
     },
     [
       quickLookPath,
+      isResultMode,
       location,
       visibleItems,
       selectedItems,
       primaryItem,
       clipboard,
       setViewMode,
+      setResultViewMode,
       goBack,
       goForward,
       navigate,
@@ -623,14 +729,13 @@ export const FinderPage = () => {
       handlePaste,
       handleOpenItem,
       setSelectedPaths,
-      setLastSelectedPath,
     ]
   )
 
   useEffect(() => {
-    window.addEventListener("keydown", onFinderKeyDown)
-    return () => window.removeEventListener("keydown", onFinderKeyDown)
-  }, [onFinderKeyDown])
+    window.addEventListener("keydown", onFilesKeyDown)
+    return () => window.removeEventListener("keydown", onFilesKeyDown)
+  }, [onFilesKeyDown])
 
   const itemActions: FinderItemActions = {
     onSelectItem: handleSelectItem,
@@ -645,7 +750,7 @@ export const FinderPage = () => {
       setLastSelectedPath(item.path)
     },
     onRename: (item) => setRenameTarget(item),
-    onDelete: (items) => setDeleteTargets(items),
+    onDelete: (items) => setDeleteDialog(buildDeleteStateForItems(items)),
     onCopyClipboard: (items) => {
       setClipboard({ mode: "copy", paths: items.map((i) => i.path) })
       toast.success(`已拷贝 ${items.length} 项`)
@@ -709,7 +814,7 @@ export const FinderPage = () => {
   )
 
   const inspectorNode = (
-    <FinderInspector
+    <FilesInspector
       item={selectedItems.length <= 1 ? primaryItem : null}
       selectedCount={selectedItems.length}
       selectedTotalSize={selectedTotalSize}
@@ -721,7 +826,7 @@ export const FinderPage = () => {
       onOpen={handleOpenItem}
       onRevealParent={itemActions.onRevealParent}
       onRename={(item) => setRenameTarget(item)}
-      onDelete={(item) => setDeleteTargets([item])}
+      onDelete={(item) => setDeleteDialog(buildDeleteStateForItems([item]))}
       onMove={(item) => setTransferState({ mode: "move", items: [item] })}
       onToggleFavorite={(item) => {
         if (favorites.some((f) => f.path === item.path)) {
@@ -739,6 +844,8 @@ export const FinderPage = () => {
   const breadcrumbs =
     location.type === "directory" ? buildBreadcrumbs(location.path) : []
 
+  const resultMeta = hasActiveSearch ? searchQuery.data : smartQuery.data
+
   return (
     <div className="flex h-[calc(100dvh-5rem)] min-h-[540px] flex-col overflow-hidden rounded-xl border bg-background shadow-xs">
       {/* 隐藏文件上传控件 */}
@@ -750,11 +857,13 @@ export const FinderPage = () => {
         onChange={(event) => void handleUploadFiles(event.target.files)}
       />
 
-      {/* 顶部 Finder 工具栏 + 搜索筛选条 + 标签页栏 */}
-      <FinderToolbar
+      {/* 顶部工具栏 + 高级筛选条 + 多标签页栏 */}
+      <FilesToolbar
         tabs={tabs}
         activeTab={activeTab}
+        isResultMode={isResultMode}
         viewMode={viewMode}
+        resultViewMode={resultViewMode}
         sortBy={sortBy}
         sortOrder={sortOrder}
         foldersFirst={foldersFirst}
@@ -782,6 +891,7 @@ export const FinderPage = () => {
         onCloseTab={closeTab}
         onNewTab={() => openNewTab()}
         onViewModeChange={setViewMode}
+        onResultViewModeChange={setResultViewMode}
         onSortChange={setSort}
         onToggleFoldersFirst={toggleFoldersFirst}
         onToggleShowHidden={toggleShowHidden}
@@ -792,25 +902,36 @@ export const FinderPage = () => {
         onCreateFile={() => setCreateKind("file")}
         onUploadClick={() => uploadInputRef.current?.click()}
         onOpenGoToFolder={() => setGoToOpen(true)}
-        onRefresh={() => void invalidateFinder()}
+        onRefresh={() => void invalidateFiles()}
         onSearchChange={updateSearch}
         onClearSearch={clearSearch}
         onToggleSearchExpanded={() => setSearchExpanded((v) => !v)}
       />
 
-      {/* 智能文件夹 / 搜索状态横幅 */}
+      {/* 智能分类 / 索引检索状态横幅 */}
       {hasActiveSearch ? (
-        <div className="flex items-center justify-between border-b bg-violet-500/8 px-3 py-1 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-violet-500/8 px-3 py-1 text-xs">
           <span className="flex items-center gap-1.5">
             <Sparkles className="size-3.5 text-violet-500" />
             <span>
-              索引检索：共命中{" "}
-              <strong>
-                {(searchQuery.data?.totalMatches ?? 0).toLocaleString()}
-              </strong>{" "}
-              项
-              {searchQuery.data?.elapsedMs !== undefined
-                ? `（${searchQuery.data.elapsedMs} ms）`
+              本机索引检索：
+              {resultMeta?.truncated ? (
+                <>
+                  已显示前{" "}
+                  <strong>{visibleItems.length.toLocaleString()}</strong> / 共{" "}
+                  <strong>
+                    {(resultMeta.totalMatches ?? 0).toLocaleString()}
+                  </strong>{" "}
+                  项
+                </>
+              ) : (
+                <>
+                  共命中 <strong>{visibleItems.length.toLocaleString()}</strong>{" "}
+                  项
+                </>
+              )}
+              {resultMeta?.elapsedMs !== undefined
+                ? `（${resultMeta.elapsedMs} ms）`
                 : ""}
             </span>
           </span>
@@ -819,16 +940,29 @@ export const FinderPage = () => {
           </Button>
         </div>
       ) : location.type === "smart" ? (
-        <div className="flex items-center justify-between border-b bg-sky-500/8 px-3 py-1 text-xs">
-          <span className="flex items-center gap-1.5 text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-sky-500/8 px-3 py-1 text-xs">
+          <span className="flex flex-wrap items-center gap-1.5 text-muted-foreground">
             <Sparkles className="size-3.5 text-sky-500" />
             <span>{getSmartFolderMeta(location.smartId).description}</span>
-            {smartQuery.data?.elapsedMs !== undefined ? (
-              <Badge variant="secondary" className="h-4 px-1 text-[10px]">
-                {smartQuery.data.elapsedMs} ms
+            {resultMeta ? (
+              <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
+                {resultMeta.truncated
+                  ? `显示前 ${visibleItems.length.toLocaleString()} / 共 ${resultMeta.totalMatches.toLocaleString()} 项`
+                  : `共 ${visibleItems.length.toLocaleString()} 项`}
+              </Badge>
+            ) : null}
+            {resultMeta?.elapsedMs !== undefined ? (
+              <Badge variant="outline" className="h-4 px-1 text-[10px]">
+                {resultMeta.elapsedMs} ms
               </Badge>
             ) : null}
           </span>
+          {confirmedDeletedPaths.length > 0 ? (
+            <span className="text-[11px] text-amber-600 dark:text-amber-400">
+              已即时隐藏 {confirmedDeletedPaths.length}{" "}
+              处已删除项（可点击底部「增量更新索引」同步）
+            </span>
+          ) : null}
         </div>
       ) : null}
 
@@ -853,7 +987,7 @@ export const FinderPage = () => {
             </div>
           ) : activeQuery?.isLoading && visibleItems.length === 0 ? (
             <div className="flex flex-1 items-center justify-center text-xs text-muted-foreground">
-              正在加载…
+              正在从本机索引加载…
             </div>
           ) : visibleItems.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center text-xs text-muted-foreground">
@@ -863,10 +997,31 @@ export const FinderPage = () => {
                   ? "没有匹配的索引结果"
                   : location.type === "tag"
                     ? "该标签下还没有文件，可在任意文件右键菜单中添加标签"
-                    : "此文件夹为空"}
+                    : location.type === "smart"
+                      ? "本机索引中暂无该分类的文件"
+                      : "此文件夹为空"}
               </div>
             </div>
-          ) : viewMode === "list" ? (
+          ) : isResultMode && resultViewMode === "tree" ? (
+            <ResultTreeView
+              items={visibleItems}
+              selectedItem={primaryItem}
+              sortBy={treeSortBy}
+              compact={treeCompact}
+              onSortByChange={setTreeSortBy}
+              onToggleCompact={toggleTreeCompact}
+              onSelectItem={handleSelectTreeItem}
+              onQuickLook={(item) => setQuickLookPath(item.path)}
+              onOpenDirectory={(dirPath) =>
+                navigate({ type: "directory", path: dirPath })
+              }
+              onRequestDelete={(request) => setDeleteDialog(request)}
+            />
+          ) : (
+              isResultMode
+                ? resultViewMode === "list"
+                : viewMode === "list"
+            ) ? (
             <FinderListView
               items={visibleItems}
               selectedPaths={selectedPaths}
@@ -879,7 +1034,11 @@ export const FinderPage = () => {
               onSortChange={setSort}
               actions={itemActions}
             />
-          ) : viewMode === "icons" ? (
+          ) : (
+              isResultMode
+                ? resultViewMode === "icons"
+                : viewMode === "icons"
+            ) ? (
             <FinderIconsView
               items={visibleItems}
               selectedPaths={selectedPaths}
@@ -890,9 +1049,9 @@ export const FinderPage = () => {
               onIconScaleChange={setIconScale}
               actions={itemActions}
             />
-          ) : viewMode === "columns" &&
-            location.type === "directory" &&
-            !hasActiveSearch ? (
+          ) : !isResultMode &&
+            viewMode === "columns" &&
+            location.type === "directory" ? (
             <FinderColumnsView
               rootPath={location.path}
               columnPath={activeTab.columnPath}
@@ -928,7 +1087,7 @@ export const FinderPage = () => {
         ) : null}
       </div>
 
-      {/* 底部路径栏 (macOS Path Bar) */}
+      {/* 底部路径栏 */}
       {showPathBar && breadcrumbs.length > 0 ? (
         <div className="flex items-center gap-0.5 overflow-x-auto border-t bg-muted/20 px-3 py-1 text-[11px] select-none">
           {breadcrumbs.map((seg, idx) => (
@@ -958,7 +1117,7 @@ export const FinderPage = () => {
         </div>
       ) : null}
 
-      {/* 底部状态栏（项目数 + 选中统计 + fs-index 状态与增量更新） */}
+      {/* 底部状态栏 */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/30 px-3 py-1 text-[11px] text-muted-foreground select-none">
         <div className="flex items-center gap-2">
           <span>共 {visibleItems.length.toLocaleString()} 项</span>
@@ -1033,7 +1192,7 @@ export const FinderPage = () => {
       <Sheet open={mobileSidebarOpen} onOpenChange={setMobileSidebarOpen}>
         <SheetContent side="left" className="w-64 p-0">
           <SheetHeader className="border-b px-3 py-2.5">
-            <SheetTitle className="text-sm">Finder 导航</SheetTitle>
+            <SheetTitle className="text-sm">文件导航</SheetTitle>
           </SheetHeader>
           <div className="h-[calc(100%-3rem)]">{sidebarNode}</div>
         </SheetContent>
@@ -1049,26 +1208,29 @@ export const FinderPage = () => {
         </SheetContent>
       </Sheet>
 
-      {/* Quick Look 空格快速预览弹窗 */}
+      {/* 快速预览弹窗 */}
       <QuickLookDialog
         item={quickLookItem}
         hasPrev={quickLookIndex > 0}
         hasNext={
-          quickLookIndex >= 0 && quickLookIndex < visibleItems.length - 1
+          quickLookIndex >= 0 && quickLookIndex < quickLookSequence.length - 1
         }
         saving={saveTextAction.busy}
         onClose={() => setQuickLookPath(null)}
         onPrev={() => {
           if (quickLookIndex > 0) {
-            const prev = visibleItems[quickLookIndex - 1]
+            const prev = quickLookSequence[quickLookIndex - 1]
             setQuickLookPath(prev.path)
             setSelectedPaths(new Set([prev.path]))
             setLastSelectedPath(prev.path)
           }
         }}
         onNext={() => {
-          if (quickLookIndex >= 0 && quickLookIndex < visibleItems.length - 1) {
-            const next = visibleItems[quickLookIndex + 1]
+          if (
+            quickLookIndex >= 0 &&
+            quickLookIndex < quickLookSequence.length - 1
+          ) {
+            const next = quickLookSequence[quickLookIndex + 1]
             setQuickLookPath(next.path)
             setSelectedPaths(new Set([next.path]))
             setLastSelectedPath(next.path)
@@ -1080,10 +1242,11 @@ export const FinderPage = () => {
         onSaveText={async (filePath, content) => {
           await saveTextAction.run({ path: filePath, content })
         }}
+        onDelete={(item) => setDeleteDialog(buildDeleteStateForItems([item]))}
       />
 
       {/* 新建文件夹 / 文件弹窗 */}
-      <FinderNameDialog
+      <FilesNameDialog
         open={createKind !== null}
         title={createKind === "dir" ? "新建文件夹" : "新建空白文件"}
         description={`将在 ${currentDirPath} 中创建`}
@@ -1102,7 +1265,7 @@ export const FinderPage = () => {
       />
 
       {/* 重命名弹窗 */}
-      <FinderNameDialog
+      <FilesNameDialog
         open={renameTarget !== null}
         title="重命名"
         description={renameTarget?.path ?? ""}
@@ -1118,7 +1281,7 @@ export const FinderPage = () => {
       />
 
       {/* 复制到 / 移动到弹窗 */}
-      <FinderTransferDialog
+      <FilesTransferDialog
         open={transferState !== null}
         mode={transferState?.mode ?? "move"}
         names={(transferState?.items ?? []).map((i) => i.name)}
@@ -1136,21 +1299,20 @@ export const FinderPage = () => {
         }}
       />
 
-      {/* 删除确认弹窗 */}
-      <FinderDeleteDialog
-        open={deleteTargets !== null}
-        names={(deleteTargets ?? []).map((i) => i.name)}
+      {/* 删除确认 AlertDialog */}
+      <FilesDeleteDialog
+        state={deleteDialog}
         busy={deleteAction.busy}
-        onClose={() => setDeleteTargets(null)}
+        onClose={() => setDeleteDialog(null)}
         onConfirm={async () => {
-          if (!deleteTargets) return
-          const ok = await deleteAction.run(deleteTargets.map((i) => i.path))
-          if (ok) setDeleteTargets(null)
+          if (!deleteDialog) return
+          const ok = await deleteAction.run(deleteDialog.paths)
+          if (ok) setDeleteDialog(null)
         }}
       />
 
       {/* 前往文件夹弹窗 (⌘⇧G) */}
-      <FinderGoToFolderDialog
+      <FilesGoToFolderDialog
         open={goToOpen}
         currentPath={currentDirPath}
         homePath={homePath}

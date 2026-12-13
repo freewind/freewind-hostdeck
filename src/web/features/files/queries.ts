@@ -1,240 +1,234 @@
-import type { FileBatchResult } from "@shared/api-contract"
 import {
-  copyEntries as copyEntriesApi,
-  createDirectory as createDirectoryApi,
-  createFile as createFileApi,
-  deleteEntries as deleteEntriesApi,
+  browseFsIndex,
   fetchDirectory,
+  fetchFileContent,
   fetchFsIndexStatus,
-  moveEntries as moveEntriesApi,
-  renameEntry as renameEntryApi,
-  searchFiles as searchFilesApi,
+  searchFsIndex,
 } from "@shared/client-api"
-import type { QueryClient } from "@tanstack/react-query"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { dirnameOf, isDescendantPath } from "@web/features/files/domain"
+import { useQuery } from "@tanstack/react-query"
+import {
+  fromIndexNode,
+  getSmartFolderMeta,
+  mergeDirectoryItems,
+  normalizePath,
+} from "./domain"
+import type { FinderItem, FinderSearchFilters, SmartFolderId } from "./types"
 
-/**
- * 远程状态统一走 TanStack Query，数据都从 `@shared/client-api` 取。
- * 组件只消费这里的 hook，不直接碰 contract / initClient。
- */
 export const filesKeys = {
   all: ["files"] as const,
-  directory: (path: string) => ["files", "directory", path] as const,
-  search: (input: FileSearchRequest | null) =>
-    ["files", "search", input] as const,
-  indexStatus: ["fs-index", "status"] as const,
+  home: ["files", "home"] as const,
+  status: ["files", "fs-index-status"] as const,
+  directory: (path: string) => ["files", "dir", normalizePath(path)] as const,
+  smart: (id: SmartFolderId, showHidden: boolean, rootPath?: string) =>
+    ["files", "smart", id, showHidden, rootPath ?? "global"] as const,
+  search: (
+    filters: FinderSearchFilters,
+    currentPath: string,
+    showHidden: boolean
+  ) =>
+    [
+      "files",
+      "search",
+      filters.query,
+      filters.scope,
+      filters.mode,
+      filters.kind,
+      filters.ext,
+      filters.minSizeMb,
+      currentPath,
+      showHidden,
+    ] as const,
+  content: (path: string) => ["files", "content", normalizePath(path)] as const,
+  dirSummary: (path: string) =>
+    ["files", "dir-summary", normalizePath(path)] as const,
 }
 
-export const useFsIndexStatusQuery = () =>
-  useQuery({
-    queryKey: filesKeys.indexStatus,
-    queryFn: fetchFsIndexStatus,
-    staleTime: 15_000,
-  })
-
-/**
- * 搜索边界：与服务端 schema 的上限一致，并原样告诉用户，
- * 不让人以为扫了整个磁盘。
- */
-export const SEARCH_CURRENT_DEPTH = 1
-export const SEARCH_SUBTREE_DEPTH = 3
-export const SEARCH_RESULT_LIMIT = 200
-export const SEARCH_MAX_FILE_BYTES = 2 * 1024 * 1024
-
-export type FileSearchRequest = {
-  root: string
-  query: string
-  mode: "fuzzy" | "substring" | "wildcard" | "exact"
-  caseSensitive: boolean
-  searchContent: boolean
-  scope: "current" | "subtree" | "global"
-  /** 由范围选项派生：仅当前目录传 1，含子目录传递归上限。 */
-  maxDepth: number
-}
-
-/**
- * 目录内搜索：input 为 null 时不发请求。
- * 只读查询，不重试、不排队，失败就直接如实显示错误。
- */
-export const useFileSearchQuery = (input: FileSearchRequest | null) =>
-  useQuery({
-    queryKey: filesKeys.search(input),
-    queryFn: async () => {
-      if (input === null) throw new Error("没有搜索条件")
-      return searchFilesApi({
-        ...input,
-        maxDepth: input.maxDepth,
-        limit: SEARCH_RESULT_LIMIT,
-      })
-    },
-    enabled: input !== null,
-    retry: false,
-    staleTime: 5_000,
-  })
-
-/**
- * 一个目录 = 一份 DirectoryResponse：目录树、文件表与面包屑共用同一份缓存，
- * 互不重复请求。空字符串是显式的「根目录」请求，服务端解析成真实根路径。
- */
-export const useDirectoryQuery = (path: string) =>
-  useQuery({
-    queryKey: filesKeys.directory(path),
-    queryFn: () => fetchDirectory(path),
-    staleTime: 10_000,
-  })
-
-/**
- * 移出 path 及其全部后代的目录缓存（改名、删除、移动后旧路径已不存在）。
- * Query 的数组键只做逐元素相等匹配、不做字符串前缀，因此按已缓存键逐个判断。
- */
-const dropDirectorySubtree = (queryClient: QueryClient, path: string): void => {
-  for (const [key] of queryClient.getQueriesData({
-    queryKey: ["files", "directory"],
-  })) {
-    const cached = key[2]
-    if (typeof cached !== "string") continue
-    if (cached === path || isDescendantPath(path, cached)) {
-      queryClient.removeQueries({
-        queryKey: filesKeys.directory(cached),
-        exact: true,
-      })
-    }
-  }
-}
-
-/** 让指定目录重新取数；未缓存的目录不产生请求。 */
-const invalidateDirectories = async (
-  queryClient: QueryClient,
-  paths: readonly string[]
-): Promise<void> => {
-  await Promise.all(
-    Array.from(new Set(paths)).map((path) =>
-      queryClient.invalidateQueries({
-        queryKey: filesKeys.directory(path),
-        exact: true,
-      })
-    )
-  )
-}
-
-export type CreateEntryInput = {
-  kind: "mkdir" | "newfile"
-  parent: string
-  name: string
-}
-
-/** 新建目录 / 新建文件：受理时不动缓存，真正完成后只失效父目录。 */
-export const useCreateEntryMutation = (options: {
-  onCompleted: (message: string, input: CreateEntryInput) => void
-}) => {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: ({
-      requestId,
-      kind,
-      parent,
-      name,
-    }: CreateEntryInput & { requestId: string }) =>
-      kind === "mkdir"
-        ? createDirectoryApi(requestId, parent, name)
-        : createFileApi(requestId, parent, name),
-    onSuccess: async (execution, variables) => {
-      if (execution.kind !== "completed") return
-      await invalidateDirectories(queryClient, [variables.parent])
-      options.onCompleted(execution.body.message, variables)
-    },
-  })
-}
-
-export type RenameEntryInput = {
+export type FinderDirectoryResult = {
   path: string
-  name: string
+  items: FinderItem[]
+  source: "hybrid" | "live" | "index"
+  indexedAt: number | null
+  totalCount: number
+  truncated: boolean
 }
 
-/** 改名：同样只在真正完成后作废旧路径子树并失效所在目录。 */
-export const useRenameEntryMutation = (options: {
-  onCompleted: (message: string, input: RenameEntryInput) => void
-}) => {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: ({
-      requestId,
-      path,
-      name,
-    }: RenameEntryInput & { requestId: string }) =>
-      renameEntryApi(requestId, path, name),
-    onSuccess: async (execution, variables) => {
-      if (execution.kind !== "completed") return
-      dropDirectorySubtree(queryClient, variables.path)
-      await invalidateDirectories(queryClient, [dirnameOf(variables.path)])
-      options.onCompleted(execution.body.message, variables)
+/** 读取服务端默认路径（通常是当前用户 Home 目录）。 */
+export const useFinderHomeQuery = () =>
+  useQuery({
+    queryKey: filesKeys.home,
+    queryFn: async () => {
+      const res = await fetchDirectory("")
+      return res.path
     },
+    staleTime: 5 * 60 * 1000,
   })
-}
+
+export const useFinderIndexStatusQuery = () =>
+  useQuery({
+    queryKey: filesKeys.status,
+    queryFn: fetchFsIndexStatus,
+    staleTime: 30_000,
+    retry: false,
+  })
 
 /**
- * 删除：受理（202）时不做任何缓存改动——那时还没有结果；
- * 真正完成后的刷新由按种类登记的完成处理负责。
+ * 混合目录查询：并发读取实时文件系统与 freewind-fs-index 聚合目录，
+ * 既保证文件增删改实时准确，又让每个子目录毫秒级展示递归总大小与文件数。
  */
-export const useDeleteEntriesMutation = (options: {
-  onCompleted: (result: FileBatchResult, paths: string[]) => void
-}) => {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: ({
-      requestId,
-      paths,
-    }: {
-      requestId: string
-      paths: string[]
-    }) => deleteEntriesApi(requestId, paths),
-    onSuccess: async (execution, variables) => {
-      if (execution.kind !== "completed") return
-      for (const path of variables.paths) {
-        if (execution.body.completed.includes(path)) {
-          dropDirectorySubtree(queryClient, path)
-        }
-      }
-      await invalidateDirectories(queryClient, variables.paths.map(dirnameOf))
-      options.onCompleted(execution.body, variables.paths)
-    },
-  })
-}
-
-export type TransferEntriesInput = {
-  mode: "copy" | "move"
-  paths: string[]
-  destPath: string
-}
-
-/** 复制 / 移动：同样只在真正完成时改动缓存。 */
-export const useTransferEntriesMutation = (options: {
-  onCompleted: (result: FileBatchResult, input: TransferEntriesInput) => void
-}) => {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: ({
-      requestId,
-      mode,
-      paths,
-      destPath,
-    }: TransferEntriesInput & { requestId: string }) =>
-      mode === "copy"
-        ? copyEntriesApi(requestId, paths, destPath)
-        : moveEntriesApi(requestId, paths, destPath),
-    onSuccess: async (execution, variables) => {
-      if (execution.kind !== "completed") return
-      if (variables.mode === "move") {
-        for (const path of execution.body.completed) {
-          dropDirectorySubtree(queryClient, path)
-        }
-      }
-      await invalidateDirectories(queryClient, [
-        ...variables.paths.map(dirnameOf),
-        variables.destPath,
+export const useFinderDirectoryQuery = (path: string, enabled: boolean) => {
+  const normalized = normalizePath(path)
+  return useQuery({
+    queryKey: filesKeys.directory(normalized),
+    enabled,
+    staleTime: 10_000,
+    queryFn: async (): Promise<FinderDirectoryResult> => {
+      const [liveResult, indexResult] = await Promise.allSettled([
+        fetchDirectory(normalized),
+        browseFsIndex({
+          path: normalized,
+          limit: 2000,
+          sort: "size",
+          order: "desc",
+        }),
       ])
-      options.onCompleted(execution.body, variables)
+
+      const live = liveResult.status === "fulfilled" ? liveResult.value : null
+      const indexed =
+        indexResult.status === "fulfilled" ? indexResult.value : null
+
+      if (!live && !indexed) {
+        throw liveResult.status === "rejected"
+          ? liveResult.reason
+          : new Error("读取目录失败")
+      }
+
+      const items = mergeDirectoryItems(
+        live ? live.entries : null,
+        indexed ? indexed.items : null
+      )
+
+      return {
+        path: live?.path ?? indexed?.path ?? normalized,
+        items,
+        source: live && indexed ? "hybrid" : live ? "live" : "index",
+        indexedAt: indexed?.indexedAt ?? null,
+        totalCount: items.length,
+        truncated: indexed?.truncated ?? false,
+      }
     },
   })
 }
+
+/** 智能分类：由 freewind-fs-index search 毫秒级驱动，支持高上限返回以完整构建目录树。 */
+export const useFinderSmartFolderQuery = (
+  smartId: SmartFolderId,
+  showHidden: boolean,
+  enabled: boolean,
+  rootPath?: string
+) =>
+  useQuery({
+    queryKey: filesKeys.smart(smartId, showHidden, rootPath),
+    enabled,
+    staleTime: 20_000,
+    retry: false,
+    queryFn: async () => {
+      const meta = getSmartFolderMeta(smartId)
+      const res = await searchFsIndex(
+        meta.buildQuery({ rootPath, showHidden }) as Parameters<
+          typeof searchFsIndex
+        >[0]
+      )
+      return {
+        items: res.items.map(fromIndexNode),
+        totalMatches: res.totalMatches,
+        truncated: res.truncated,
+        indexedAt: res.indexedAt,
+        elapsedMs: res.elapsedMs,
+      }
+    },
+  })
+
+/** 本机索引搜索：支持当前目录与全盘、模糊/子串/通配/精确、扩展名、最小体积。 */
+export const useFinderSearchQuery = (
+  filters: FinderSearchFilters,
+  currentPath: string,
+  showHidden: boolean,
+  enabled: boolean
+) => {
+  const trimmed = filters.query.trim()
+  const exts = filters.ext
+    .split(/[,\s]+/)
+    .map((s) => s.trim().replace(/^\./, ""))
+    .filter(Boolean)
+
+  return useQuery({
+    queryKey: filesKeys.search(filters, currentPath, showHidden),
+    enabled:
+      enabled &&
+      (trimmed.length > 0 || exts.length > 0 || filters.minSizeMb > 0),
+    staleTime: 10_000,
+    retry: false,
+    queryFn: async () => {
+      const res = await searchFsIndex({
+        keyword: trimmed || undefined,
+        roots:
+          filters.scope === "current" && currentPath !== "/"
+            ? [normalizePath(currentPath)]
+            : undefined,
+        mode: filters.mode,
+        caseSensitive: false,
+        kind: filters.kind,
+        ext: exts.length > 0 ? exts : undefined,
+        noHidden: !showHidden,
+        minSize:
+          filters.minSizeMb > 0
+            ? Math.round(filters.minSizeMb * 1024 * 1024)
+            : undefined,
+        sortBy: trimmed ? "score" : "size",
+        sortOrder: "desc",
+        limit: 5000,
+      })
+      return {
+        items: res.items.map(fromIndexNode),
+        totalMatches: res.totalMatches,
+        truncated: res.truncated,
+        indexedAt: res.indexedAt,
+        elapsedMs: res.elapsedMs,
+      }
+    },
+  })
+}
+
+/** 文本/代码文件内容查询，用于快速预览与检验器在线编辑。 */
+export const useFinderTextContentQuery = (
+  path: string | null,
+  enabled: boolean
+) =>
+  useQuery({
+    queryKey: filesKeys.content(path ?? ""),
+    enabled: enabled && Boolean(path),
+    staleTime: 15_000,
+    retry: false,
+    queryFn: () => fetchFileContent(path ?? ""),
+  })
+
+/** 目录内最大子项摘要（用于快速预览与检验器展示目录体积分布）。 */
+export const useFinderDirTopChildrenQuery = (
+  path: string | null,
+  enabled: boolean
+) =>
+  useQuery({
+    queryKey: filesKeys.dirSummary(path ?? ""),
+    enabled: enabled && Boolean(path),
+    staleTime: 30_000,
+    retry: false,
+    queryFn: async () => {
+      const res = await browseFsIndex({
+        path: path ?? "/",
+        sort: "size",
+        order: "desc",
+        limit: 8,
+      })
+      return res.items.map(fromIndexNode)
+    },
+  })

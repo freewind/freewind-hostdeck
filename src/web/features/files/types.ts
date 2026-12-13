@@ -1,6 +1,8 @@
 import type { FsIndexBrowseKind, FsIndexBrowseMode } from "@shared/api-contract"
 
 export type FinderViewMode = "icons" | "list" | "columns" | "gallery"
+export type ResultViewMode = "tree" | "list" | "icons" | "gallery"
+export type ResultTreeSortBy = "size" | "count" | "name" | "modified"
 
 export type FinderSortBy = "name" | "size" | "allocated" | "modified" | "kind"
 export type FinderSortOrder = "asc" | "desc"
@@ -15,11 +17,11 @@ export type FinderTagColor =
   | "gray"
 
 export type SmartFolderId =
-  | "recents"
-  | "large-files"
-  | "images"
   | "videos"
+  | "images"
   | "audio"
+  | "large-files"
+  | "recents"
   | "documents"
   | "code"
   | "archives"
@@ -52,7 +54,7 @@ export type FinderFileCategory =
   | "app"
   | "other"
 
-/** Finder 统一条目模型：融合实时目录条目与 freewind-fs-index 聚合元数据。 */
+/** 统一文件条目模型：融合实时目录条目与 freewind-fs-index 聚合元数据。 */
 export type FinderItem = {
   path: string
   name: string

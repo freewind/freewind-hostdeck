@@ -58,7 +58,7 @@ export const HeaderIndexUpdateButton = () => {
           return
         }
         void queryClient.invalidateQueries({ queryKey: fsIndexKeys.all })
-        void queryClient.invalidateQueries({ queryKey: ["finder"] })
+        void queryClient.invalidateQueries({ queryKey: ["files"] })
         void queryClient.invalidateQueries({ queryKey: ["disk-growth"] })
       }),
     [queryClient]
@@ -74,7 +74,7 @@ export const HeaderIndexUpdateButton = () => {
         return
       }
       void queryClient.invalidateQueries({ queryKey: fsIndexKeys.all })
-      void queryClient.invalidateQueries({ queryKey: ["finder"] })
+      void queryClient.invalidateQueries({ queryKey: ["files"] })
       void queryClient.invalidateQueries({ queryKey: ["disk-growth"] })
       toast.success(
         `增量更新完成（${result.dirCount.toLocaleString()} 目录 / ${result.fileCount.toLocaleString()} 文件，耗时 ${result.elapsedMs} ms）`

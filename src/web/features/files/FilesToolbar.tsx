@@ -37,6 +37,7 @@ import {
   EyeOff,
   FilePlus,
   FolderPlus,
+  FolderTree,
   GalleryHorizontalEnd,
   LayoutGrid,
   List,
@@ -57,12 +58,15 @@ import type {
   FinderSortOrder,
   FinderTab,
   FinderViewMode,
+  ResultViewMode,
 } from "./types"
 
 type Props = {
   tabs: FinderTab[]
   activeTab: FinderTab
+  isResultMode: boolean
   viewMode: FinderViewMode
+  resultViewMode: ResultViewMode
   sortBy: FinderSortBy
   sortOrder: FinderSortOrder
   foldersFirst: boolean
@@ -84,6 +88,7 @@ type Props = {
   onCloseTab: (tabId: string) => void
   onNewTab: () => void
   onViewModeChange: (mode: FinderViewMode) => void
+  onResultViewModeChange: (mode: ResultViewMode) => void
   onSortChange: (sortBy: FinderSortBy) => void
   onToggleFoldersFirst: () => void
   onToggleShowHidden: () => void
@@ -98,14 +103,14 @@ type Props = {
   onToggleSearchExpanded: () => void
 }
 
-const VIEW_ITEMS: readonly {
+const DIR_VIEW_ITEMS: readonly {
   mode: FinderViewMode
   label: string
   shortcut: string
   icon: typeof LayoutGrid
 }[] = [
-  { mode: "icons", label: "图标", shortcut: "⌘1", icon: LayoutGrid },
-  { mode: "list", label: "列表", shortcut: "⌘2", icon: List },
+  { mode: "list", label: "列表", shortcut: "⌘1", icon: List },
+  { mode: "icons", label: "图标", shortcut: "⌘2", icon: LayoutGrid },
   { mode: "columns", label: "分栏", shortcut: "⌘3", icon: Columns3 },
   {
     mode: "gallery",
@@ -113,6 +118,17 @@ const VIEW_ITEMS: readonly {
     shortcut: "⌘4",
     icon: GalleryHorizontalEnd,
   },
+]
+
+const RESULT_VIEW_ITEMS: readonly {
+  mode: ResultViewMode
+  label: string
+  icon: typeof LayoutGrid
+}[] = [
+  { mode: "tree", label: "目录树", icon: FolderTree },
+  { mode: "list", label: "列表", icon: List },
+  { mode: "icons", label: "图标", icon: LayoutGrid },
+  { mode: "gallery", label: "画廊", icon: GalleryHorizontalEnd },
 ]
 
 const SORT_LABELS: Record<FinderSortBy, string> = {
@@ -123,10 +139,12 @@ const SORT_LABELS: Record<FinderSortBy, string> = {
   kind: "种类",
 }
 
-export const FinderToolbar = ({
+export const FilesToolbar = ({
   tabs,
   activeTab,
+  isResultMode,
   viewMode,
+  resultViewMode,
   sortBy,
   sortOrder,
   foldersFirst,
@@ -148,6 +166,7 @@ export const FinderToolbar = ({
   onCloseTab,
   onNewTab,
   onViewModeChange,
+  onResultViewModeChange,
   onSortChange,
   onToggleFoldersFirst,
   onToggleShowHidden,
@@ -219,7 +238,7 @@ export const FinderToolbar = ({
           </Button>
         </div>
 
-        {/* 当前目录标题（点击可触发前往文件夹） */}
+        {/* 当前目录标题（点击可前往文件夹） */}
         <button
           type="button"
           onClick={onOpenGoToFolder}
@@ -229,76 +248,107 @@ export const FinderToolbar = ({
           <span className="truncate">{title}</span>
         </button>
 
-        {/* 四种 Finder 视图切换器 */}
-        <fieldset
-          aria-label="视图模式"
-          className="m-0 flex items-center rounded-md border bg-background/80 p-0.5"
-        >
-          {VIEW_ITEMS.map(({ mode, label, shortcut, icon: Icon }) => (
-            <Tooltip key={mode}>
-              <TooltipTrigger
-                render={
-                  <Button
-                    type="button"
-                    variant={viewMode === mode ? "secondary" : "ghost"}
-                    size="icon-xs"
-                    aria-label={`${label}视图`}
-                    aria-pressed={viewMode === mode}
-                    onClick={() => onViewModeChange(mode)}
-                  >
-                    <Icon className="size-3.5" />
-                  </Button>
-                }
-              />
-              <TooltipContent>
-                {label}视图 ({shortcut})
-              </TooltipContent>
-            </Tooltip>
-          ))}
-        </fieldset>
+        {/* 视图切换器 */}
+        {isResultMode ? (
+          <fieldset
+            aria-label="结果视图模式"
+            className="m-0 flex items-center rounded-md border bg-background/80 p-0.5"
+          >
+            {RESULT_VIEW_ITEMS.map(({ mode, label, icon: Icon }) => (
+              <Tooltip key={mode}>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      type="button"
+                      variant={resultViewMode === mode ? "secondary" : "ghost"}
+                      size="icon-xs"
+                      aria-label={`${label}视图`}
+                      aria-pressed={resultViewMode === mode}
+                      onClick={() => onResultViewModeChange(mode)}
+                    >
+                      <Icon className="size-3.5" />
+                    </Button>
+                  }
+                />
+                <TooltipContent>{label}视图</TooltipContent>
+              </Tooltip>
+            ))}
+          </fieldset>
+        ) : (
+          <fieldset
+            aria-label="视图模式"
+            className="m-0 flex items-center rounded-md border bg-background/80 p-0.5"
+          >
+            {DIR_VIEW_ITEMS.map(({ mode, label, shortcut, icon: Icon }) => (
+              <Tooltip key={mode}>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      type="button"
+                      variant={viewMode === mode ? "secondary" : "ghost"}
+                      size="icon-xs"
+                      aria-label={`${label}视图`}
+                      aria-pressed={viewMode === mode}
+                      onClick={() => onViewModeChange(mode)}
+                    >
+                      <Icon className="size-3.5" />
+                    </Button>
+                  }
+                />
+                <TooltipContent>
+                  {label}视图 ({shortcut})
+                </TooltipContent>
+              </Tooltip>
+            ))}
+          </fieldset>
+        )}
 
-        {/* 排序菜单 */}
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-7 gap-1 px-2 text-xs"
+        {/* 排序菜单（目录树模式自带独立排序条，非树模式显示这里） */}
+        {!(isResultMode && resultViewMode === "tree") ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 gap-1 px-2 text-xs"
+                >
+                  {sortOrder === "asc" ? (
+                    <ArrowUpNarrowWide className="size-3.5" />
+                  ) : (
+                    <ArrowDownWideNarrow className="size-3.5" />
+                  )}
+                  <span className="hidden sm:inline">
+                    {SORT_LABELS[sortBy]}
+                  </span>
+                </Button>
+              }
+            />
+            <DropdownMenuContent align="start" className="w-44">
+              <DropdownMenuLabel>排序方式</DropdownMenuLabel>
+              <DropdownMenuRadioGroup
+                value={sortBy}
+                onValueChange={(value) => onSortChange(value as FinderSortBy)}
               >
-                {sortOrder === "asc" ? (
-                  <ArrowUpNarrowWide className="size-3.5" />
-                ) : (
-                  <ArrowDownWideNarrow className="size-3.5" />
-                )}
-                <span className="hidden sm:inline">{SORT_LABELS[sortBy]}</span>
-              </Button>
-            }
-          />
-          <DropdownMenuContent align="start" className="w-44">
-            <DropdownMenuLabel>排序方式</DropdownMenuLabel>
-            <DropdownMenuRadioGroup
-              value={sortBy}
-              onValueChange={(value) => onSortChange(value as FinderSortBy)}
-            >
-              {(Object.keys(SORT_LABELS) as FinderSortBy[]).map((key) => (
-                <DropdownMenuRadioItem key={key} value={key}>
-                  {SORT_LABELS[key]}
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuCheckboxItem
-              checked={foldersFirst}
-              onCheckedChange={onToggleFoldersFirst}
-            >
-              文件夹始终置顶
-            </DropdownMenuCheckboxItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+                {(Object.keys(SORT_LABELS) as FinderSortBy[]).map((key) => (
+                  <DropdownMenuRadioItem key={key} value={key}>
+                    {SORT_LABELS[key]}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+              <DropdownMenuSeparator />
+              <DropdownMenuCheckboxItem
+                checked={foldersFirst}
+                onCheckedChange={onToggleFoldersFirst}
+              >
+                文件夹始终置顶
+              </DropdownMenuCheckboxItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
 
-        {/* 操作菜单与快捷按钮 */}
+        {/* 操作按钮 */}
         <div className="flex items-center gap-1">
           {isDirectory ? (
             <>
@@ -373,7 +423,7 @@ export const FinderToolbar = ({
           </Button>
         </div>
 
-        {/* 右侧：Spotlight 索引搜索框 + 检验器按钮 */}
+        {/* 右侧：本机索引搜索框 + 检验器按钮 */}
         <div className="ml-auto flex min-w-0 items-center gap-1.5">
           <InputGroup className="h-7 w-44 sm:w-64">
             <InputGroupAddon>
@@ -385,9 +435,9 @@ export const FinderToolbar = ({
               onChange={(event) =>
                 onSearchChange({ query: event.target.value })
               }
-              placeholder="Spotlight 索引搜索 (⌘F)"
+              placeholder="索引搜索 (⌘F)"
               className="text-xs"
-              aria-label="Spotlight 索引搜索"
+              aria-label="本机索引搜索"
             />
             <InputGroupAddon align="inline-end">
               {hasSearchFilter ? (
@@ -426,23 +476,11 @@ export const FinderToolbar = ({
         </div>
       </div>
 
-      {/* 搜索筛选条（Scope Bar） */}
+      {/* 高级筛选条（按需展开） */}
       {searchExpanded || hasSearchFilter ? (
         <div className="flex flex-wrap items-center gap-2 border-t bg-background/70 px-3 py-1.5 text-xs">
           <span className="font-medium text-muted-foreground">范围:</span>
           <div className="flex items-center rounded border bg-muted/40 p-0.5">
-            <button
-              type="button"
-              className={cn(
-                "cursor-pointer rounded px-2 py-0.5 transition",
-                search.scope === "current"
-                  ? "bg-background font-medium shadow-2xs"
-                  : "text-muted-foreground"
-              )}
-              onClick={() => onSearchChange({ scope: "current" })}
-            >
-              当前目录
-            </button>
             <button
               type="button"
               className={cn(
@@ -454,6 +492,18 @@ export const FinderToolbar = ({
               onClick={() => onSearchChange({ scope: "global" })}
             >
               整个磁盘
+            </button>
+            <button
+              type="button"
+              className={cn(
+                "cursor-pointer rounded px-2 py-0.5 transition",
+                search.scope === "current"
+                  ? "bg-background font-medium shadow-2xs"
+                  : "text-muted-foreground"
+              )}
+              onClick={() => onSearchChange({ scope: "current" })}
+            >
+              当前目录
             </button>
           </div>
 
@@ -525,7 +575,7 @@ export const FinderToolbar = ({
           <Input
             value={search.ext}
             onChange={(event) => onSearchChange({ ext: event.target.value })}
-            placeholder="扩展名如 ts,png,pdf"
+            placeholder="扩展名如 mp4,mov"
             className="h-6 w-36 text-xs"
             aria-label="扩展名筛选"
           />
@@ -550,7 +600,7 @@ export const FinderToolbar = ({
         </div>
       ) : null}
 
-      {/* 多标签页栏（当有多个标签页或随时支持新建） */}
+      {/* 多标签页栏 */}
       <div className="flex items-center gap-1 overflow-x-auto border-t bg-muted/35 px-2 py-1">
         {tabs.map((tab) => {
           const active = tab.id === activeTab.id
