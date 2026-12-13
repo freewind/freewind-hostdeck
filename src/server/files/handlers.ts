@@ -10,6 +10,7 @@ import {
   webBodyToReadable,
 } from "@server/common/hono"
 import { publicSystemError } from "@server/common/public-error"
+import { applyFsIndexPatchBestEffort } from "@server/fs-index/client"
 import type { TaskRuntime } from "@server/tasks/runtime"
 import {
   type ActionResponse,
@@ -295,6 +296,15 @@ export const registerUploadEndpoint = (app: AppHono): void => {
     const source = webBodyToReadable(c, 10 * 60 * 1000)
     try {
       const file = await receiveUpload(targetPath, relativePath, source)
+      await applyFsIndexPatchBestEffort([
+        {
+          op: "upsert",
+          path: file.path,
+          kind: "file",
+          size: file.size,
+          mtime_ms: file.modified * 1000,
+        },
+      ])
       return c.json({ message: "文件已上传", file }, 200)
     } catch (error) {
       const failure = publicSystemError(error)

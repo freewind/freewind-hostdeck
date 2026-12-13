@@ -394,26 +394,30 @@ export const listDirectory = async (
 export const createDirectory = async (
   parentPath: string,
   name: string
-): Promise<void> => {
+): Promise<string> => {
   const parent = await resolveExistingDirectory(parentPath)
-  await mkdir(path.join(parent, assertSafeName(name)))
+  const created = path.join(parent, assertSafeName(name))
+  await mkdir(created)
+  return created
 }
 
 export const createFile = async (
   parentPath: string,
   name: string
-): Promise<void> => {
+): Promise<string> => {
   // flag "wx" 让同名文件直接失败，不覆盖已有内容
   const parent = await resolveExistingDirectory(parentPath)
-  await writeFile(path.join(parent, assertSafeName(name)), "", {
+  const created = path.join(parent, assertSafeName(name))
+  await writeFile(created, "", {
     flag: "wx",
   })
+  return created
 }
 
 export const renameEntry = async (
   targetPath: string,
   name: string
-): Promise<void> => {
+): Promise<{ from: string; to: string }> => {
   const source = await resolveExistingPath(targetPath)
   const destination = path.join(path.dirname(source), assertSafeName(name))
   // macOS 的 rename 会静默覆盖同名条目，这里先挡住
@@ -421,6 +425,7 @@ export const renameEntry = async (
     throw new PublicOperationError(409, "目标位置已存在同名条目")
   }
   await rename(source, destination)
+  return { from: source, to: destination }
 }
 
 /**
@@ -978,7 +983,7 @@ export const writeFileContent = async (
   targetPath: string,
   content: string,
   options?: { publish?: typeof rename }
-): Promise<void> => {
+): Promise<{ path: string; size: number }> => {
   const value = await resolveExistingPath(targetPath)
   const info = await stat(value)
   if (!info.isFile()) {
@@ -987,7 +992,8 @@ export const writeFileContent = async (
   if (!isEditableTextFile(path.basename(value))) {
     throw new Error("该文件类型不支持在线编辑")
   }
-  if (Buffer.byteLength(content, "utf8") > MAX_EDITABLE_BYTES) {
+  const bytes = Buffer.byteLength(content, "utf8")
+  if (bytes > MAX_EDITABLE_BYTES) {
     throw new PublicOperationError(400, "文件内容超过 2 MB，不支持保存")
   }
   const tempPath = `${value}.${randomUUID()}.writing`
@@ -1028,6 +1034,7 @@ export const writeFileContent = async (
     }
   }
   if (failed) throw failure
+  return { path: value, size: bytes }
 }
 
 export type DownloadHandle = {

@@ -13,7 +13,11 @@ import { runScanTask } from "@server/disk-growth/task"
 import { searchFiles } from "@server/files/search"
 import { getChildDirectorySizes } from "@server/files/service"
 import { afterEach, describe, expect, it } from "vitest"
-import { type CliUpdateProgress, FreewindFsIndexClient } from "./client"
+import {
+  applyFsIndexPatchBestEffort,
+  type CliUpdateProgress,
+  FreewindFsIndexClient,
+} from "./client"
 import { runFsIndexRebuildTask } from "./task"
 
 const tempDirs: string[] = []
@@ -149,6 +153,34 @@ describe("FreewindFsIndexClient (real CLI with temp --data-dir)", () => {
     })
     expect(taskOutcome.result.scope).toBe("directory")
     expect(reportedStages.length).toBeGreaterThan(0)
+
+    // 8.5 patch 直接更新索引（零扫盘）并联动祖先目录聚合大小
+    const patchRes = await client.patch([
+      { op: "delete", path: path.join(rootDir, "docs", "guide.txt") },
+      {
+        op: "move",
+        from: path.join(rootDir, "src", "components"),
+        to: path.join(rootDir, "docs", "components"),
+      },
+      {
+        op: "upsert",
+        path: path.join(rootDir, "docs", "notes.md"),
+        kind: "file",
+        size: 512,
+        mtime_ms: Date.now(),
+      },
+    ])
+    expect(patchRes.applied).toBe(3)
+    const sizesAfterPatch = await getChildDirectorySizes(rootDir, client)
+    expect(sizesAfterPatch.get(path.join(rootDir, "docs"))).toBe(
+      512 + "export const Button = () => null\n".length
+    )
+    await applyFsIndexPatchBestEffort(
+      [{ op: "delete", path: path.join(rootDir, "docs") }],
+      client
+    )
+    const afterDeleteDocs = await client.browse({ path: rootDir })
+    expect(afterDeleteDocs.items.map((i) => i.name)).not.toContain("docs")
 
     // 9. clean 清空索引后，searchFiles 自动回退到 live 引擎
     const cleanRes = await client.clean()

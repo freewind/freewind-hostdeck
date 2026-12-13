@@ -1,3 +1,4 @@
+import { TASK_KINDS } from "@shared/api-contract"
 import {
   copyEntries,
   createDirectory,
@@ -20,6 +21,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@web/components/ui/sheet"
+import { registerTaskCompletion } from "@web/features/tasks/completion"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import { useTaskAction } from "@web/hooks/use-task-action"
@@ -390,6 +392,26 @@ export const FilesPage = () => {
   const invalidateFiles = useCallback(async () => {
     await queryClient.invalidateQueries({ queryKey: filesKeys.all })
   }, [queryClient])
+
+  // 慢路径（HTTP 202 后台任务）终结时刷新目录与索引查询缓存；
+  // 服务端已完成 fs-index patch，重拉后列表与祖先目录聚合大小即同步最新状态。
+  useEffect(() => {
+    const refresh = () => {
+      void invalidateFiles()
+    }
+    const unregister = [
+      registerTaskCompletion(TASK_KINDS.fileCreate, refresh),
+      registerTaskCompletion(TASK_KINDS.fileRename, refresh),
+      registerTaskCompletion(TASK_KINDS.fileWriteContent, refresh),
+      registerTaskCompletion(TASK_KINDS.fileCopy, refresh),
+      registerTaskCompletion(TASK_KINDS.fileMove, refresh),
+      registerTaskCompletion(TASK_KINDS.fileDelete, refresh),
+      registerTaskCompletion(TASK_KINDS.fsIndexRebuild, refresh),
+    ]
+    return () => {
+      for (const off of unregister) off()
+    }
+  }, [invalidateFiles])
 
   // 写操作（统一经 useTaskAction 防重放）
   const createDirAction = useTaskAction({
@@ -957,12 +979,6 @@ export const FilesPage = () => {
               </Badge>
             ) : null}
           </span>
-          {confirmedDeletedPaths.length > 0 ? (
-            <span className="text-[11px] text-amber-600 dark:text-amber-400">
-              已即时隐藏 {confirmedDeletedPaths.length}{" "}
-              处已删除项（可点击底部「增量更新索引」同步）
-            </span>
-          ) : null}
         </div>
       ) : null}
 

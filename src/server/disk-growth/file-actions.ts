@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, renameSync, statSync } from "node:fs"
 import { homedir } from "node:os"
 import path from "node:path"
 import { resolveCliBin } from "@server/common/cli"
+import { applyFsIndexPatchBestEffort } from "@server/fs-index/client"
 
 const TRASH_DIR =
   process.platform === "linux"
@@ -53,5 +54,8 @@ export const moveToTrash = async (target: string): Promise<string> => {
   }
   const isDirectory = statSync(target).isDirectory()
   renameSync(target, destination)
+  await applyFsIndexPatchBestEffort([
+    { op: "move", from: target, to: destination },
+  ])
   return `已移到废纸篓：${target}${isDirectory ? "（目录）" : ""}`
 }

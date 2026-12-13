@@ -24,6 +24,7 @@ import {
 } from "@server/common/hono"
 import { PublicOperationError } from "@server/common/public-error"
 import { DATA_DIR } from "@server/env"
+import { applyFsIndexPatchBestEffort } from "@server/fs-index/client"
 import { API_BASE } from "@shared/api-path"
 import { detectMediaKind, type MediaKind } from "@shared/media"
 import type { Context } from "hono"
@@ -405,6 +406,15 @@ export const registerMediaTransferEndpoints = (
         durationSec: null,
       }
       store.upsertItem(item, Date.now())
+      await applyFsIndexPatchBestEffort([
+        {
+          op: "upsert",
+          path: realPath,
+          kind: "file",
+          size: stat.size,
+          mtime_ms: Math.floor(stat.mtimeMs),
+        },
+      ])
       return c.json(item, 201)
     } catch (error) {
       rmSync(partPath, { force: true })
@@ -421,7 +431,8 @@ export const registerMediaTransferEndpoints = (
 
 export const deleteMediaItemsSafe = (
   store: MediaStore,
-  ids: readonly string[]
+  ids: readonly string[],
+  onDeletedPaths?: (paths: string[]) => void
 ): {
   deletedIds: string[]
   failed: { id: string; reason: string }[]
@@ -456,6 +467,9 @@ export const deleteMediaItemsSafe = (
   }
 
   store.deleteItemsByIds(deletedIds)
+  if (deletedPaths.length > 0) {
+    onDeletedPaths?.(deletedPaths)
+  }
   return {
     deletedIds,
     failed,

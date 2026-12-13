@@ -121,6 +121,33 @@ export type CliCleanResponse = {
   removed: boolean
 }
 
+export type FsIndexPatchOp =
+  | { op: "delete"; path: string }
+  | { op: "move"; from: string; to: string }
+  | { op: "copy"; from: string; to: string }
+  | {
+      op: "upsert"
+      path: string
+      kind: "file" | "dir"
+      size?: number
+      allocated_size?: number
+      mtime_ms?: number
+      hidden?: boolean
+    }
+
+export type CliPatchResponse = {
+  applied: number
+  skipped: number
+  dir_count: number
+  file_count: number
+  folded_count: number
+  total_size: number
+  total_allocated_size: number
+  index_size_bytes: number
+  updated_at_ms: number
+  elapsed_ms: number
+}
+
 export type FsIndexSearchOptions = {
   keyword?: string
   roots?: string[]
@@ -550,6 +577,84 @@ export class FreewindFsIndexClient {
   clean(signal?: AbortSignal): Promise<CliCleanResponse> {
     return this.execJson<CliCleanResponse>(["clean", "--json"], signal)
   }
+
+  /**
+   * 直接对已有索引应用精确变更（删除/移动/复制/新增更新），完全不扫描真实文件系统。
+   * 通过 stdin 传递 JSON 数组，避免超长路径列表超过命令行参数上限。
+   */
+  patch(
+    ops: readonly FsIndexPatchOp[],
+    signal?: AbortSignal
+  ): Promise<CliPatchResponse> {
+    return new Promise<CliPatchResponse>((resolve, reject) => {
+      const child = spawn(
+        this.bin,
+        this.withBaseArgs(["patch", "--stdin", "--json"]),
+        {
+          stdio: ["pipe", "pipe", "pipe"],
+          env: process.env,
+        }
+      )
+      if (signal) {
+        if (signal.aborted) {
+          child.kill("SIGTERM")
+        } else {
+          const onAbort = () => child.kill("SIGTERM")
+          signal.addEventListener("abort", onAbort, { once: true })
+          child.once("close", () => {
+            signal.removeEventListener("abort", onAbort)
+          })
+        }
+      }
+
+      const stdoutChunks: Buffer[] = []
+      const stderrChunks: Buffer[] = []
+      child.stdout?.on("data", (chunk: Buffer) => stdoutChunks.push(chunk))
+      child.stderr?.on("data", (chunk: Buffer) => stderrChunks.push(chunk))
+
+      child.once("error", (error) => {
+        reject(
+          new FreewindFsIndexError(
+            `启动 freewind-fs-index 失败: ${error.message}`,
+            null,
+            error.message
+          )
+        )
+      })
+
+      child.once("close", (code) => {
+        const stdout = Buffer.concat(stdoutChunks).toString("utf8").trim()
+        const stderr = Buffer.concat(stderrChunks).toString("utf8").trim()
+        if (signal?.aborted) {
+          reject(new Error("已取消"))
+          return
+        }
+        if (code !== 0) {
+          reject(
+            new FreewindFsIndexError(
+              stderr || stdout || `freewind-fs-index patch 退出码 ${code}`,
+              code,
+              stderr || stdout
+            )
+          )
+          return
+        }
+        try {
+          resolve(JSON.parse(stdout) as CliPatchResponse)
+        } catch (error) {
+          reject(
+            new FreewindFsIndexError(
+              `解析 patch 输出失败: ${error instanceof Error ? error.message : String(error)}`,
+              code,
+              stderr || stdout
+            )
+          )
+        }
+      })
+
+      child.stdin?.end(JSON.stringify(ops))
+    })
+  }
 }
 
 let sharedClient: FreewindFsIndexClient | null = null
@@ -557,4 +662,87 @@ let sharedClient: FreewindFsIndexClient | null = null
 export const getFsIndexClient = (): FreewindFsIndexClient => {
   sharedClient ??= new FreewindFsIndexClient()
   return sharedClient
+}
+
+type QueuedPatchEntry = {
+  ops: FsIndexPatchOp[]
+  resolve: () => void
+}
+
+const pendingPatchQueue: QueuedPatchEntry[] = []
+let activePatchFlush: Promise<void> | null = null
+
+const sleep = (ms: number): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, ms))
+
+const runPatchWithLockRetry = async (
+  client: FreewindFsIndexClient,
+  ops: readonly FsIndexPatchOp[]
+): Promise<void> => {
+  const maxAttempts = 4
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      await client.patch(ops)
+      return
+    } catch (error) {
+      if (error instanceof FreewindFsIndexError) {
+        // 索引尚未建立时静默跳过，绝不自动扫盘建索引
+        if (error.isNotReady) return
+        if (error.isLockConflict && attempt < maxAttempts) {
+          await sleep(300 * attempt)
+          continue
+        }
+      }
+      console.warn(
+        `[hostdeck] fs-index patch 同步失败（已忽略，不影响真实文件操作）: ${error instanceof Error ? error.message : String(error)}`
+      )
+      return
+    }
+  }
+}
+
+const drainPatchQueue = async (
+  client: FreewindFsIndexClient
+): Promise<void> => {
+  while (pendingPatchQueue.length > 0) {
+    const batchEntries = pendingPatchQueue.splice(0, pendingPatchQueue.length)
+    const mergedOps = batchEntries.flatMap((entry) => entry.ops)
+    if (mergedOps.length > 0) {
+      await runPatchWithLockRetry(client, mergedOps)
+    }
+    for (const entry of batchEntries) {
+      entry.resolve()
+    }
+  }
+}
+
+/**
+ * 尽力将已完成的文件/目录操作直接同步到 freewind-fs-index（零扫盘、合并串行、遇写锁自动退避重试）。
+ * - 索引未就绪或异常时只记录告警，绝不导致已完成的真实文件操作失败。
+ * - 测试环境未显式注入 client 或临时 FREEWIND_FS_INDEX_HOME 时直接跳过，避免改写本机真实索引。
+ */
+export const applyFsIndexPatchBestEffort = (
+  ops: readonly FsIndexPatchOp[],
+  injectedClient?: FreewindFsIndexClient
+): Promise<void> => {
+  if (ops.length === 0) return Promise.resolve()
+  if (
+    !injectedClient &&
+    process.env.VITEST &&
+    !process.env.FREEWIND_FS_INDEX_HOME
+  ) {
+    return Promise.resolve()
+  }
+  if (injectedClient) {
+    return runPatchWithLockRetry(injectedClient, ops)
+  }
+
+  return new Promise<void>((resolve) => {
+    pendingPatchQueue.push({ ops: [...ops], resolve })
+    if (!activePatchFlush) {
+      activePatchFlush = drainPatchQueue(getFsIndexClient()).finally(() => {
+        activePatchFlush = null
+      })
+    }
+  })
 }

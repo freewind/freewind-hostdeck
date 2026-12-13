@@ -7,7 +7,10 @@ import {
   respondPublicError,
 } from "@server/common/hono"
 import { PublicOperationError } from "@server/common/public-error"
-import type { FreewindFsIndexClient } from "@server/fs-index/client"
+import {
+  applyFsIndexPatchBestEffort,
+  type FreewindFsIndexClient,
+} from "@server/fs-index/client"
 import { mediaRoutes } from "@shared/api-contract/routes/media"
 import { API_BASE } from "@shared/api-path"
 import { streamSSE } from "hono/streaming"
@@ -115,18 +118,33 @@ export const createMediaApp = (
         return respondPublicError(c, error)
       }
     })
-    .openapi(mediaRoutes.deleteMediaItems, (c) => {
+    .openapi(mediaRoutes.deleteMediaItems, async (c) => {
       const body = c.req.valid("json")
       try {
-        return c.json(deleteMediaItemsSafe(store, body.ids), 200)
+        let deletedPaths: string[] = []
+        const result = deleteMediaItemsSafe(store, body.ids, (paths) => {
+          deletedPaths = paths
+        })
+        if (deletedPaths.length > 0) {
+          await applyFsIndexPatchBestEffort(
+            deletedPaths.map((p) => ({ op: "delete" as const, path: p })),
+            fsIndex
+          )
+        }
+        return c.json(result, 200)
       } catch (error) {
         return respondPublicError(c, error)
       }
     })
-    .openapi(mediaRoutes.deleteMediaDirectory, (c) => {
+    .openapi(mediaRoutes.deleteMediaDirectory, async (c) => {
       const body = c.req.valid("json")
       try {
-        return c.json(deleteMediaDirectorySafe(store, body.dirPath), 200)
+        const result = deleteMediaDirectorySafe(store, body.dirPath)
+        await applyFsIndexPatchBestEffort(
+          [{ op: "delete", path: result.deletedDirPath }],
+          fsIndex
+        )
+        return c.json(result, 200)
       } catch (error) {
         return respondPublicError(c, error)
       }
