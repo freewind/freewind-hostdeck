@@ -35,6 +35,7 @@ import {
 import { useMediaSelection } from "@web/features/media/useMediaSelection"
 import {
   VirtualMediaDirectoryGrid,
+  VirtualMediaDirectoryList,
   VirtualMediaGrid,
   VirtualMediaList,
 } from "@web/features/media/VirtualMediaView"
@@ -66,6 +67,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 const STORAGE_KEY = "media.grid.columns"
 const SORT_STORAGE_KEY = "media.sortBy"
 const VIEW_MODE_STORAGE_KEY = "media.viewMode"
+const GROUP_BY_DIRECTORY_STORAGE_KEY = "media.groupByDirectory"
 const VIDEO_DIALOG_SIZE_STORAGE_KEY = "media.videoDialog.customSize"
 
 type CustomDialogSize = { width: number; height?: number }
@@ -129,13 +131,28 @@ const readStoredSortBy = (): MediaSortBy => {
 const readStoredViewMode = (): MediaViewMode | null => {
   try {
     const raw = window.localStorage.getItem(VIEW_MODE_STORAGE_KEY)
-    if (raw === "grid" || raw === "list" || raw === "folders") {
+    if (raw === "grid" || raw === "list") {
       return raw
+    }
+    if (raw === "folders") {
+      return "grid"
     }
   } catch {
     // 忽略存储限制
   }
   return null
+}
+
+const readStoredGroupByDirectory = (): boolean => {
+  try {
+    const raw = window.localStorage.getItem(GROUP_BY_DIRECTORY_STORAGE_KEY)
+    if (raw === "1") return true
+    if (raw === "0") return false
+    // 兼容历史 viewMode="folders" 配置
+    return window.localStorage.getItem(VIEW_MODE_STORAGE_KEY) === "folders"
+  } catch {
+    return false
+  }
 }
 
 const readStoredColumns = (): number => {
@@ -171,6 +188,9 @@ export const MediaLibraryPanel = ({
   const [sortBy, setSortBy] = useState<MediaSortBy>(readStoredSortBy)
   const [storedViewMode, setStoredViewMode] = useState<MediaViewMode | null>(
     readStoredViewMode
+  )
+  const [groupByDirectory, setGroupByDirectory] = useState<boolean>(
+    readStoredGroupByDirectory
   )
   const [foldersOpen, setFoldersOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
@@ -287,10 +307,10 @@ export const MediaLibraryPanel = ({
 
   const orderedIds = useMemo(
     () =>
-      viewMode === "folders"
+      groupByDirectory
         ? directoryGroups.flatMap((group) => group.items.map((item) => item.id))
         : items.map((item) => item.id),
-    [directoryGroups, items, viewMode]
+    [directoryGroups, groupByDirectory, items]
   )
   const selection = useMediaSelection(orderedIds)
   const selectedItems = useMemo(
@@ -419,6 +439,18 @@ export const MediaLibraryPanel = ({
     setStoredViewMode(next)
     try {
       window.localStorage.setItem(VIEW_MODE_STORAGE_KEY, next)
+    } catch {
+      // 忽略存储限制
+    }
+  }
+
+  const handleGroupByDirectoryChange = (next: boolean) => {
+    setGroupByDirectory(next)
+    try {
+      window.localStorage.setItem(
+        GROUP_BY_DIRECTORY_STORAGE_KEY,
+        next ? "1" : "0"
+      )
     } catch {
       // 忽略存储限制
     }
@@ -576,6 +608,8 @@ export const MediaLibraryPanel = ({
             onSortByChange={handleSortByChange}
             viewMode={viewMode}
             onViewModeChange={handleViewModeChange}
+            groupByDirectory={groupByDirectory}
+            onGroupByDirectoryChange={handleGroupByDirectoryChange}
             columns={viewMode === "list" ? undefined : columns}
             onColumnsChange={
               viewMode === "list" ? undefined : handleColumnsChange
@@ -651,6 +685,58 @@ export const MediaLibraryPanel = ({
               </>
             )}
           </div>
+        ) : viewMode === "list" && groupByDirectory ? (
+          <VirtualMediaDirectoryList
+            groups={directoryGroups}
+            estimateItemHeight={56}
+            getItemKey={(item) => item.id}
+            scrollKey={scrollKey}
+            renderItem={(item, idx) => {
+              const selected = selection.selectedSet.has(item.id)
+              const isCurrentMusic =
+                item.kind === "music" && currentMusicId === item.id
+              return (
+                <MediaListRow
+                  item={item}
+                  index={idx}
+                  selected={selected}
+                  isCurrentMusic={isCurrentMusic}
+                  playing={playing}
+                  showKindBadge={visibleKinds.length > 1}
+                  onOpen={(event) => {
+                    if (
+                      selection.selectionMode ||
+                      event.shiftKey ||
+                      event.metaKey ||
+                      event.ctrlKey
+                    ) {
+                      selection.toggleItem(item.id, {
+                        shiftKey: event.shiftKey,
+                        metaOrCtrlKey: event.metaKey || event.ctrlKey,
+                      })
+                      return
+                    }
+                    if (item.kind === "photos") {
+                      setZoomed(false)
+                      setPreviewPhotoId(item.id)
+                    } else if (item.kind === "videos") {
+                      setActiveVideoId(item.id)
+                    } else {
+                      playTrack(item)
+                    }
+                  }}
+                  onPlayTrack={() => playTrack(item)}
+                  onToggleSelect={(event) => {
+                    selection.toggleItem(item.id, {
+                      shiftKey: event.shiftKey,
+                      metaOrCtrlKey: event.metaKey || event.ctrlKey,
+                      forceMulti: true,
+                    })
+                  }}
+                />
+              )
+            }}
+          />
         ) : viewMode === "list" ? (
           <VirtualMediaList
             items={items}
@@ -703,7 +789,7 @@ export const MediaLibraryPanel = ({
               )
             }}
           />
-        ) : viewMode === "folders" ? (
+        ) : groupByDirectory ? (
           <VirtualMediaDirectoryGrid
             groups={directoryGroups}
             columns={columns}

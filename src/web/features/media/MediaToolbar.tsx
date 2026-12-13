@@ -20,6 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@web/components/ui/select"
+import { Switch } from "@web/components/ui/switch"
 import {
   CheckSquare,
   Download,
@@ -41,7 +42,7 @@ import { useRef, useState } from "react"
 import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import { MediaIndexDiscoveryDialog } from "./MediaIndexDiscoveryDialog"
 
-export type MediaViewMode = "grid" | "list" | "folders"
+export type MediaViewMode = "grid" | "list"
 export type MediaSortBy =
   | "mtime-desc"
   | "mtime-asc"
@@ -68,7 +69,6 @@ const VIEW_MODE_OPTIONS: readonly {
 }[] = [
   { key: "grid", label: "多格", icon: LayoutGrid },
   { key: "list", label: "列表", icon: List },
-  { key: "folders", label: "按目录分块", icon: FolderTree },
 ]
 
 type MediaToolbarProps = {
@@ -81,6 +81,8 @@ type MediaToolbarProps = {
   onSortByChange?: (next: MediaSortBy) => void
   viewMode?: MediaViewMode
   onViewModeChange?: (next: MediaViewMode) => void
+  groupByDirectory?: boolean
+  onGroupByDirectoryChange?: (next: boolean) => void
   columns?: number
   onColumnsChange?: (next: number) => void
   scanning: boolean
@@ -110,6 +112,8 @@ export const MediaToolbar = ({
   onSortByChange,
   viewMode = "grid",
   onViewModeChange,
+  groupByDirectory = false,
+  onGroupByDirectoryChange,
   columns,
   onColumnsChange,
   scanning,
@@ -244,6 +248,26 @@ export const MediaToolbar = ({
               )
             })}
           </fieldset>
+        ) : null}
+
+        {onGroupByDirectoryChange ? (
+          <label
+            htmlFor="media-group-by-directory-switch"
+            className="flex cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium select-none"
+          >
+            <Switch
+              id="media-group-by-directory-switch"
+              size="sm"
+              aria-label="按目录分组"
+              checked={groupByDirectory}
+              onCheckedChange={(checked) => onGroupByDirectoryChange(checked)}
+            />
+            <FolderTree
+              className="size-3.5 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <span>按目录分组</span>
+          </label>
         ) : null}
 
         {typeof columns === "number" && onColumnsChange ? (

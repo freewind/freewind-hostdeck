@@ -172,6 +172,34 @@ type VirtualDirectoryEntry<T> =
       items: readonly T[]
     }
 
+const DirectoryGroupHeader = ({
+  title,
+  subtitle,
+  count,
+}: {
+  title: string
+  subtitle: string
+  count: number
+}) => (
+  <div className="flex items-center justify-between gap-2 rounded-md border bg-muted/40 px-3 py-1.5">
+    <div className="flex min-w-0 items-center gap-2">
+      <Folder
+        className="size-4 shrink-0 text-muted-foreground"
+        aria-hidden="true"
+      />
+      <span className="truncate text-xs font-semibold">{title}</span>
+      {subtitle !== title ? (
+        <span className="hidden truncate font-mono text-[11px] text-muted-foreground sm:inline">
+          {subtitle}
+        </span>
+      ) : null}
+    </div>
+    <Badge variant="secondary" className="shrink-0 text-[11px]">
+      {count} 项
+    </Badge>
+  </div>
+)
+
 type VirtualMediaDirectoryGridProps<T> = {
   groups: readonly MediaDirectoryGroup<T>[]
   columns: number
@@ -299,25 +327,11 @@ export const VirtualMediaDirectoryGrid = <T,>({
                 }}
                 className={entry.isFirst ? "pb-2" : "pt-4 pb-2"}
               >
-                <div className="flex items-center justify-between gap-2 rounded-md border bg-muted/40 px-3 py-1.5">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <Folder
-                      className="size-4 shrink-0 text-muted-foreground"
-                      aria-hidden="true"
-                    />
-                    <span className="truncate text-xs font-semibold">
-                      {entry.title}
-                    </span>
-                    {entry.subtitle !== entry.title ? (
-                      <span className="hidden truncate font-mono text-[11px] text-muted-foreground sm:inline">
-                        {entry.subtitle}
-                      </span>
-                    ) : null}
-                  </div>
-                  <Badge variant="secondary" className="shrink-0 text-[11px]">
-                    {entry.count} 项
-                  </Badge>
-                </div>
+                <DirectoryGroupHeader
+                  title={entry.title}
+                  subtitle={entry.subtitle}
+                  count={entry.count}
+                />
               </div>
             )
           }
@@ -419,6 +433,174 @@ export const VirtualMediaList = <T,>({
               }}
             >
               {renderItem(item, virtualItem.index)}
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
+type VirtualDirectoryListEntry<T> =
+  | {
+      type: "header"
+      key: string
+      title: string
+      subtitle: string
+      count: number
+      isFirst: boolean
+    }
+  | {
+      type: "item"
+      key: string
+      item: T
+      indexInGroup: number
+      isFirstInGroup: boolean
+      isLastInGroup: boolean
+    }
+
+type VirtualMediaDirectoryListProps<T> = {
+  groups: readonly MediaDirectoryGroup<T>[]
+  estimateItemHeight: number
+  getItemKey: (item: T) => string
+  renderItem: (item: T, index: number) => ReactNode
+  overscan?: number
+  scrollKey?: string
+}
+
+export const VirtualMediaDirectoryList = <T,>({
+  groups,
+  estimateItemHeight,
+  getItemKey,
+  renderItem,
+  overscan = 8,
+  scrollKey,
+}: VirtualMediaDirectoryListProps<T>) => {
+  const scrollRef = useRef<HTMLDivElement | null>(null)
+
+  const entries = useMemo<VirtualDirectoryListEntry<T>[]>(() => {
+    const list: VirtualDirectoryListEntry<T>[] = []
+    for (const group of groups) {
+      if (group.items.length === 0) continue
+      list.push({
+        type: "header",
+        key: `header:${group.dirPath}`,
+        title: group.title,
+        subtitle: group.subtitle,
+        count: group.items.length,
+        isFirst: list.length === 0,
+      })
+      group.items.forEach((item, indexInGroup) => {
+        list.push({
+          type: "item",
+          key: getItemKey(item),
+          item,
+          indexInGroup,
+          isFirstInGroup: indexInGroup === 0,
+          isLastInGroup: indexInGroup === group.items.length - 1,
+        })
+      })
+    }
+    return list
+  }, [getItemKey, groups])
+
+  useEffect(() => {
+    if (scrollKey !== undefined && scrollRef.current) {
+      scrollRef.current.scrollTop = 0
+    }
+  }, [scrollKey])
+
+  const virtualizer = useVirtualizer({
+    count: entries.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: (index) => {
+      const entry = entries[index]
+      if (entry?.type === "header") {
+        return entry.isFirst ? 44 : 56
+      }
+      return estimateItemHeight
+    },
+    overscan,
+    initialRect: FALLBACK_VIEWPORT,
+    observeElementRect: observeScrollElementRect,
+    measureElement: (element) => {
+      const index = Number(element.getAttribute("data-index"))
+      const entry = entries[index]
+      const height = element.getBoundingClientRect().height
+      if (entry?.type === "header") {
+        return height > 0 ? height : entry.isFirst ? 44 : 56
+      }
+      return height > 0 ? height : estimateItemHeight
+    },
+  })
+
+  useEffect(() => {
+    void entries.length
+    virtualizer.measure()
+  }, [entries.length, virtualizer])
+
+  const virtualItems = virtualizer.getVirtualItems()
+
+  return (
+    <div
+      ref={scrollRef}
+      data-virtual-scroll="list-folders"
+      className="min-h-0 flex-1 overflow-y-auto px-0.5"
+    >
+      <ul
+        className="relative w-full"
+        style={{ height: `${virtualizer.getTotalSize()}px` }}
+      >
+        {virtualItems.map((virtualItem) => {
+          const entry = entries[virtualItem.index]
+          if (!entry) return null
+          if (entry.type === "header") {
+            return (
+              <li
+                key={entry.key}
+                data-index={virtualItem.index}
+                ref={virtualizer.measureElement}
+                className={entry.isFirst ? "pb-2" : "pt-4 pb-2"}
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  left: 0,
+                  width: "100%",
+                  transform: `translateY(${virtualItem.start}px)`,
+                }}
+              >
+                <DirectoryGroupHeader
+                  title={entry.title}
+                  subtitle={entry.subtitle}
+                  count={entry.count}
+                />
+              </li>
+            )
+          }
+
+          const borderClasses = [
+            "border-x",
+            entry.isFirstInGroup ? "rounded-t-md border-t" : "",
+            entry.isLastInGroup ? "rounded-b-md border-b" : "border-b",
+          ]
+            .filter(Boolean)
+            .join(" ")
+
+          return (
+            <li
+              key={entry.key}
+              data-index={virtualItem.index}
+              ref={virtualizer.measureElement}
+              className={borderClasses}
+              style={{
+                position: "absolute",
+                top: 0,
+                left: 0,
+                width: "100%",
+                transform: `translateY(${virtualItem.start}px)`,
+              }}
+            >
+              {renderItem(entry.item, entry.indexInGroup)}
             </li>
           )
         })}

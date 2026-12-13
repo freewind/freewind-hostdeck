@@ -382,12 +382,28 @@ describe("media feature pages", () => {
       container.querySelector('[data-virtual-scroll="list"]')
     ).not.toBeNull()
 
-    fireEvent.click(screen.getByRole("button", { name: "按目录分块" }))
-    expect(window.localStorage.getItem("media.viewMode")).toBe("folders")
+    // 开启「按目录分组」开关：列表模式支持按目录分组
+    const groupSwitch = screen.getByRole("switch", { name: "按目录分组" })
+    fireEvent.click(groupSwitch)
+    expect(window.localStorage.getItem("media.groupByDirectory")).toBe("1")
+    expect(
+      container.querySelector('[data-virtual-scroll="list-folders"]')
+    ).not.toBeNull()
     expect(screen.getByText("媒体根目录")).toBeTruthy()
     expect(screen.getByText("sub")).toBeTruthy()
     expect(screen.getByText("sub/deep")).toBeTruthy()
 
+    // 切回多格模式时，保持「按目录分组」开启
+    fireEvent.click(screen.getByRole("button", { name: "多格" }))
+    expect(window.localStorage.getItem("media.viewMode")).toBe("grid")
+    expect(
+      container.querySelector('[data-virtual-scroll="folders"]')
+    ).not.toBeNull()
+    expect(screen.getByText("媒体根目录")).toBeTruthy()
+
+    // 关闭「按目录分组」并切回列表模式验证排序
+    fireEvent.click(groupSwitch)
+    expect(window.localStorage.getItem("media.groupByDirectory")).toBe("0")
     fireEvent.click(screen.getByRole("button", { name: "列表" }))
     await user.click(screen.getByRole("combobox", { name: "排序方式" }))
     await user.click(await screen.findByRole("option", { name: "文件最大" }))
