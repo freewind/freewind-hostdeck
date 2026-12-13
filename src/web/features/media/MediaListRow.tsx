@@ -14,6 +14,8 @@ type MediaListRowProps = {
   isCurrentMusic: boolean
   playing: boolean
   showKindBadge: boolean
+  displayPath?: string
+  hidePath?: boolean
   onOpen: (event: MouseEvent) => void
   onPlayTrack: () => void
   onToggleSelect: (event: MouseEvent) => void
@@ -26,6 +28,8 @@ export const MediaListRow = ({
   isCurrentMusic,
   playing,
   showKindBadge,
+  displayPath,
+  hidePath = false,
   onOpen,
   onPlayTrack,
   onToggleSelect,
@@ -99,6 +103,7 @@ export const MediaListRow = ({
           {index + 1}
         </span>
         <span
+          title={item.name}
           className={`truncate font-medium ${isCurrentMusic ? "text-primary" : ""}`}
         >
           {item.name}
@@ -114,9 +119,14 @@ export const MediaListRow = ({
           </Badge>
         ) : null}
       </div>
-      <div className="truncate text-xs text-muted-foreground sm:pl-8">
-        {item.path}
-      </div>
+      {!hidePath ? (
+        <div
+          title={item.path}
+          className="break-all text-xs leading-snug text-muted-foreground sm:pl-8"
+        >
+          {displayPath ?? item.path}
+        </div>
+      ) : null}
     </button>
 
     <span className="hidden font-mono text-xs text-muted-foreground tabular-nums sm:inline">

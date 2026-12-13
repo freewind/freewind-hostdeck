@@ -23,6 +23,7 @@ import {
   type MediaViewMode,
 } from "@web/features/media/MediaToolbar"
 import {
+  formatMediaRelativeDir,
   groupMediaByDirectory,
   sortMediaItems,
 } from "@web/features/media/mediaHelpers"
@@ -239,6 +240,11 @@ export const MediaLibraryPanel = ({
 
   const folders = query.data?.folders ?? []
   const allItems = query.data?.items ?? []
+
+  const folderMap = useMemo(
+    () => new Map(folders.map((folder) => [folder.id, folder])),
+    [folders]
+  )
 
   const itemCountsByFolder = useMemo(() => {
     const counts: Record<string, number> = {}
@@ -703,6 +709,7 @@ export const MediaLibraryPanel = ({
                   isCurrentMusic={isCurrentMusic}
                   playing={playing}
                   showKindBadge={visibleKinds.length > 1}
+                  hidePath
                   onOpen={(event) => {
                     if (
                       selection.selectionMode ||
@@ -755,6 +762,7 @@ export const MediaLibraryPanel = ({
                   isCurrentMusic={isCurrentMusic}
                   playing={playing}
                   showKindBadge={visibleKinds.length > 1}
+                  displayPath={formatMediaRelativeDir(item, folderMap)}
                   onOpen={(event) => {
                     if (
                       selection.selectionMode ||

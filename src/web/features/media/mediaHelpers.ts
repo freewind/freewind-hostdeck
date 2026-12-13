@@ -53,6 +53,24 @@ export const sortMediaItems = (
   return copy
 }
 
+export const formatMediaRelativeDir = (
+  item: MediaItem,
+  folderMap: ReadonlyMap<string, MediaFolder>
+): string => {
+  const dirPath = getParentDir(item.path) || "/"
+  const folder = folderMap.get(item.folderId)
+  const folderRoot = folder ? normalizeDirPath(folder.path) : ""
+  if (folder && folderRoot) {
+    if (dirPath === folderRoot) {
+      return folder.label
+    }
+    if (dirPath.startsWith(`${folderRoot}/`)) {
+      return `${folder.label} / ${dirPath.slice(folderRoot.length + 1)}`
+    }
+  }
+  return dirPath
+}
+
 export const groupMediaByDirectory = (
   items: readonly MediaItem[],
   folders: readonly MediaFolder[]

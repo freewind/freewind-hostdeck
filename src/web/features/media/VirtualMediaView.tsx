@@ -181,18 +181,18 @@ const DirectoryGroupHeader = ({
   subtitle: string
   count: number
 }) => (
-  <div className="flex items-center justify-between gap-2 rounded-md border bg-muted/40 px-3 py-1.5">
-    <div className="flex min-w-0 items-center gap-2">
+  <div
+    title={subtitle}
+    className="flex items-start justify-between gap-2 rounded-md border bg-muted/40 px-3 py-1.5"
+  >
+    <div className="flex min-w-0 items-start gap-2">
       <Folder
-        className="size-4 shrink-0 text-muted-foreground"
+        className="mt-0.5 size-4 shrink-0 text-muted-foreground"
         aria-hidden="true"
       />
-      <span className="truncate text-xs font-semibold">{title}</span>
-      {subtitle !== title ? (
-        <span className="hidden truncate font-mono text-[11px] text-muted-foreground sm:inline">
-          {subtitle}
-        </span>
-      ) : null}
+      <span className="break-all text-xs font-semibold leading-snug">
+        {title}
+      </span>
     </div>
     <Badge variant="secondary" className="shrink-0 text-[11px]">
       {count} 项

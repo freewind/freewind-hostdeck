@@ -381,14 +381,20 @@ describe("media feature pages", () => {
     expect(
       container.querySelector('[data-virtual-scroll="list"]')
     ).not.toBeNull()
+    // 列表模式显示去掉根目录前缀和末尾文件名的相对目录，title 保留完整路径
+    expect(screen.getByText("媒体根目录 / sub/deep")).toBeTruthy()
+    expect(
+      screen.getByText("媒体根目录 / sub/deep").getAttribute("title")
+    ).toBe("/tmp/media/sub/deep/deep-c.mp4")
 
-    // 开启「按目录分组」开关：列表模式支持按目录分组
+    // 开启「按目录分组」开关：列表模式支持按目录分组，行内省去重复路径
     const groupSwitch = screen.getByRole("switch", { name: "按目录分组" })
     fireEvent.click(groupSwitch)
     expect(window.localStorage.getItem("media.groupByDirectory")).toBe("1")
     expect(
       container.querySelector('[data-virtual-scroll="list-folders"]')
     ).not.toBeNull()
+    expect(screen.queryByText("媒体根目录 / sub/deep")).toBeNull()
     expect(screen.getByText("媒体根目录")).toBeTruthy()
     expect(screen.getByText("sub")).toBeTruthy()
     expect(screen.getByText("sub/deep")).toBeTruthy()
