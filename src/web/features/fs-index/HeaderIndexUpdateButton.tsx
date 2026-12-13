@@ -21,7 +21,7 @@ import { fsIndexKeys } from "./queries"
 const notifyRequiresFullScan = (reason: string | null) => {
   const detail = reason?.trim() || "当前索引无法执行增量更新"
   toast.error("增量更新失败，需要手动全量重建", {
-    description: `${detail}（常见原因：索引由旧版本建立、扫描配置已变更，或当前索引缺少增量基线）。请前往「文件索引」页手动全量重建。`,
+    description: `${detail}。请前往「文件索引」页手动全量重建。`,
     duration: 8000,
   })
 }
