@@ -507,4 +507,60 @@ describe("FilesPage", () => {
       )
     })
   })
+
+  it("开启「含子目录」时若预计递归数量 >= 1000，先弹出确认 AlertDialog 再执行", async () => {
+    useFilesLocalStore
+      .getState()
+      .navigate({ type: "directory", path: "/Users/tester" })
+    mockBrowseFsIndex.mockResolvedValue({
+      path: "/Users/tester",
+      query: "",
+      mode: "browse",
+      indexedAt: 1700000300,
+      totalCount: 2,
+      truncated: false,
+      items: [
+        {
+          name: "Projects",
+          path: "/Users/tester/Projects",
+          kind: "dir",
+          size: 5242880,
+          allocatedSize: 5300000,
+          mtime: 1700000100,
+          hidden: false,
+          fileCount: 1200,
+          dirCount: 80,
+        },
+      ],
+    })
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <FilesPage />
+      </QueryClientProvider>
+    )
+
+    expect(await screen.findByText("Projects")).toBeTruthy()
+    mockSearchFsIndex.mockClear()
+
+    // 预计 1200 + 80 + 2 = 1282 >= 1000，点击开关后应弹出确认框，不立即发递归查询
+    fireEvent.click(screen.getByRole("switch", { name: "含子目录" }))
+    expect(await screen.findByText("确认展开全部子目录与文件？")).toBeTruthy()
+    expect(mockSearchFsIndex).not.toHaveBeenCalled()
+
+    // 点「继续展开全部」后才发起递归查询
+    fireEvent.click(screen.getByText("继续展开全部"))
+    await waitFor(() => {
+      expect(mockSearchFsIndex).toHaveBeenCalledWith(
+        expect.objectContaining({
+          roots: ["/Users/tester"],
+          limit: 0,
+        })
+      )
+    })
+  })
 })

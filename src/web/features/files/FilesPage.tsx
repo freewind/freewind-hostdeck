@@ -13,6 +13,16 @@ import {
 import { describeError, formatBytes } from "@shared/format"
 import { useQueryClient } from "@tanstack/react-query"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@web/components/ui/alert-dialog"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
@@ -274,6 +284,11 @@ export const FilesPage = () => {
   )
   const [goToOpen, setGoToOpen] = useState(false)
   const [uploading, setUploading] = useState(false)
+  const [includeSubdirsConfirm, setIncludeSubdirsConfirm] = useState<{
+    open: boolean
+    count: number
+    dirPath: string
+  }>({ open: false, count: 0, dirPath: "" })
 
   // 窄屏浮层返回键管理
   useHistoryOverlay(mobileSidebarOpen, () => setMobileSidebarOpen(false))
@@ -288,6 +303,35 @@ export const FilesPage = () => {
     location.type === "directory" ? location.path : "/",
     location.type === "directory" && !hasActiveSearch && !isRecursiveDir
   )
+  const estimatedRecursiveCount = useMemo(() => {
+    const items = dirQuery.data?.items
+    if (!items) return 0
+    let total = 0
+    for (const item of items) {
+      if (item.kind === "dir") {
+        total += 1 + (item.fileCount ?? 0) + (item.dirCount ?? 0)
+      } else {
+        total += 1
+      }
+    }
+    return total
+  }, [dirQuery.data?.items])
+
+  const handleToggleIncludeSubdirs = useCallback(() => {
+    if (includeSubdirs) {
+      toggleIncludeSubdirs()
+      return
+    }
+    if (location.type === "directory" && estimatedRecursiveCount >= 1000) {
+      setIncludeSubdirsConfirm({
+        open: true,
+        count: estimatedRecursiveCount,
+        dirPath: location.path,
+      })
+      return
+    }
+    toggleIncludeSubdirs()
+  }, [estimatedRecursiveCount, includeSubdirs, location, toggleIncludeSubdirs])
   const flattenQuery = useFinderFlattenQuery(
     location.type === "directory" ? location.path : "/",
     showHidden,
@@ -978,7 +1022,7 @@ export const FilesPage = () => {
         onViewModeChange={setViewMode}
         onSortChange={setSort}
         onToggleFoldersFirst={toggleFoldersFirst}
-        onToggleIncludeSubdirs={toggleIncludeSubdirs}
+        onToggleIncludeSubdirs={handleToggleIncludeSubdirs}
         onToggleGroupByDirectory={toggleGroupByDirectory}
         onToggleShowHidden={toggleShowHidden}
         onToggleInspector={() =>
@@ -1376,6 +1420,42 @@ export const FilesPage = () => {
           if (ok) setDeleteDialog(null)
         }}
       />
+
+      {/* 含子目录大数量确认 AlertDialog */}
+      <AlertDialog
+        open={includeSubdirsConfirm.open}
+        onOpenChange={(open) =>
+          setIncludeSubdirsConfirm((prev) => ({ ...prev, open }))
+        }
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>确认展开全部子目录与文件？</AlertDialogTitle>
+            <AlertDialogDescription>
+              目录{" "}
+              <span className="font-mono text-foreground">
+                {includeSubdirsConfirm.dirPath}
+              </span>{" "}
+              下预计包含约{" "}
+              <strong className="text-foreground">
+                {includeSubdirsConfirm.count.toLocaleString()}
+              </strong>{" "}
+              个子目录与文件，一次性加载全部条目可能需要一点时间。是否继续打开「含子目录」？
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setIncludeSubdirsConfirm((prev) => ({ ...prev, open: false }))
+                toggleIncludeSubdirs()
+              }}
+            >
+              继续展开全部
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* 前往文件夹弹窗 (⌘⇧G) */}
       <FilesGoToFolderDialog
