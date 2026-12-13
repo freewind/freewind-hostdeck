@@ -14,6 +14,12 @@ import {
 } from "@web/components/ui/dropdown-menu"
 import { Input } from "@web/components/ui/input"
 import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@web/components/ui/input-group"
+import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -369,46 +375,43 @@ export const FinderToolbar = ({
 
         {/* 右侧：Spotlight 索引搜索框 + 检验器按钮 */}
         <div className="ml-auto flex min-w-0 items-center gap-1.5">
-          <div className="relative flex w-44 items-center sm:w-64">
-            <Search className="pointer-events-none absolute left-2.5 size-3.5 text-muted-foreground" />
-            <Input
+          <InputGroup className="h-7 w-44 sm:w-64">
+            <InputGroupAddon>
+              <Search aria-hidden="true" />
+            </InputGroupAddon>
+            <InputGroupInput
               ref={searchInputRef}
               value={search.query}
               onChange={(event) =>
                 onSearchChange({ query: event.target.value })
               }
               placeholder="Spotlight 索引搜索 (⌘F)"
-              className="h-7 pr-14 pl-8 text-xs"
+              className="text-xs"
               aria-label="Spotlight 索引搜索"
             />
-            <div className="absolute right-1 flex items-center gap-0.5">
+            <InputGroupAddon align="inline-end">
               {hasSearchFilter ? (
-                <Button
-                  type="button"
-                  variant="ghost"
+                <InputGroupButton
                   size="icon-xs"
-                  className="size-5"
                   onClick={onClearSearch}
                   aria-label="清空搜索"
                 >
-                  <X className="size-3" />
-                </Button>
+                  <X aria-hidden="true" />
+                </InputGroupButton>
               ) : null}
-              <Button
-                type="button"
+              <InputGroupButton
+                size="icon-xs"
                 variant={
                   searchExpanded || hasSearchFilter ? "secondary" : "ghost"
                 }
-                size="icon-xs"
-                className="size-5"
                 onClick={onToggleSearchExpanded}
                 aria-label="高级筛选"
                 title="展开索引高级筛选"
               >
-                <SlidersHorizontal className="size-3" />
-              </Button>
-            </div>
-          </div>
+                <SlidersHorizontal aria-hidden="true" />
+              </InputGroupButton>
+            </InputGroupAddon>
+          </InputGroup>
 
           <Button
             type="button"
