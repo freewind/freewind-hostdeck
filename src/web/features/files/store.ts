@@ -45,6 +45,10 @@ export type FilesLocalState = {
   treeSortBy: ResultTreeSortBy
   /** 结果目录树是否折叠单子目录空链 */
   treeCompact: boolean
+  /** 目录视图是否递归平铺显示所有子目录和子文件 */
+  flattenDir: boolean
+  /** 列表/图标视图是否按所属目录分组展示 */
+  groupByDirectory: boolean
   iconScale: number
   sortBy: FinderSortBy
   sortOrder: FinderSortOrder
@@ -71,6 +75,8 @@ export type FilesLocalState = {
   setResultViewMode: (mode: ResultViewMode) => void
   setTreeSortBy: (sortBy: ResultTreeSortBy) => void
   toggleTreeCompact: () => void
+  toggleFlattenDir: () => void
+  toggleGroupByDirectory: () => void
   setIconScale: (scale: number) => void
   setSort: (sortBy: FinderSortBy, sortOrder?: FinderSortOrder) => void
   toggleFoldersFirst: () => void
@@ -96,6 +102,8 @@ export const useFilesLocalStore = create<FilesLocalState>()(
       resultViewMode: "tree",
       treeSortBy: "size",
       treeCompact: true,
+      flattenDir: false,
+      groupByDirectory: false,
       iconScale: 96,
       sortBy: "name",
       sortOrder: "asc",
@@ -255,6 +263,10 @@ export const useFilesLocalStore = create<FilesLocalState>()(
       setTreeSortBy: (treeSortBy) => set({ treeSortBy }),
       toggleTreeCompact: () =>
         set((state) => ({ treeCompact: !state.treeCompact })),
+      toggleFlattenDir: () =>
+        set((state) => ({ flattenDir: !state.flattenDir })),
+      toggleGroupByDirectory: () =>
+        set((state) => ({ groupByDirectory: !state.groupByDirectory })),
       setIconScale: (iconScale) =>
         set({ iconScale: Math.max(64, Math.min(160, iconScale)) }),
       setSort: (sortBy, sortOrder) =>
@@ -330,6 +342,8 @@ export const useFilesLocalStore = create<FilesLocalState>()(
         resultViewMode: state.resultViewMode,
         treeSortBy: state.treeSortBy,
         treeCompact: state.treeCompact,
+        flattenDir: state.flattenDir,
+        groupByDirectory: state.groupByDirectory,
         iconScale: state.iconScale,
         sortBy: state.sortBy,
         sortOrder: state.sortOrder,

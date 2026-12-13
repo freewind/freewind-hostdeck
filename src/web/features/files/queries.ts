@@ -19,6 +19,8 @@ export const filesKeys = {
   home: ["files", "home"] as const,
   status: ["files", "fs-index-status"] as const,
   directory: (path: string) => ["files", "dir", normalizePath(path)] as const,
+  flatten: (path: string, showHidden: boolean) =>
+    ["files", "flatten", normalizePath(path), showHidden] as const,
   smart: (id: SmartFolderId, showHidden: boolean, rootPath?: string) =>
     ["files", "smart", id, showHidden, rootPath ?? "global"] as const,
   tagged: ["files", "tagged"] as const,
@@ -116,6 +118,43 @@ export const useFinderDirectoryQuery = (path: string, enabled: boolean) => {
         indexedAt: indexed?.indexedAt ?? null,
         totalCount: items.length,
         truncated: indexed?.truncated ?? false,
+      }
+    },
+  })
+}
+
+/** 递归平铺当前目录：通过 freewind-fs-index 返回该目录下所有子目录与子文件。 */
+export const useFinderFlattenQuery = (
+  path: string,
+  showHidden: boolean,
+  enabled: boolean
+) => {
+  const normalized = normalizePath(path)
+  return useQuery({
+    queryKey: filesKeys.flatten(normalized, showHidden),
+    enabled,
+    staleTime: 15_000,
+    retry: false,
+    queryFn: async () => {
+      const res = await searchFsIndex({
+        roots: [normalized],
+        kind: "all",
+        noHidden: !showHidden,
+        sortBy: "mtime",
+        sortOrder: "desc",
+        limit: 5000,
+        withAttrs: true,
+      })
+      const items = res.items
+        .map(fromIndexNode)
+        .filter((item) => normalizePath(item.path) !== normalized)
+      return {
+        path: normalized,
+        items,
+        totalMatches: res.totalMatches,
+        truncated: res.truncated,
+        indexedAt: res.indexedAt,
+        elapsedMs: res.elapsedMs,
       }
     },
   })

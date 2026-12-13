@@ -16,6 +16,7 @@ import {
   getFileCategory,
   getPreviewKind,
   getSmartFolderMeta,
+  groupFinderItemsByDirectory,
   mergeDirectoryItems,
   sortFinderItems,
 } from "./domain"
@@ -162,6 +163,22 @@ describe("files domain & resultTree", () => {
     expect(getPreviewKind({ name: "doc.pdf", kind: "file" })).toBe("pdf")
     expect(getPreviewKind({ name: "main.tsx", kind: "file" })).toBe("text")
     expect(getFileCategory({ name: "Safari.app", kind: "dir" })).toBe("app")
+  })
+
+  it("groupFinderItemsByDirectory 按相对目录聚合条目并自然排序", () => {
+    const items = [
+      makeFile("/Users/tester/sub/b.mp4", 100),
+      makeFile("/Users/tester/a.txt", 50),
+      makeFile("/Users/tester/sub/nested/c.mp4", 200),
+    ]
+    const groups = groupFinderItemsByDirectory(items, "/Users/tester")
+    expect(
+      groups.map((g) => ({ title: g.title, count: g.items.length }))
+    ).toEqual([
+      { title: "当前目录", count: 1 },
+      { title: "sub", count: 1 },
+      { title: "sub/nested", count: 1 },
+    ])
   })
 
   it("buildResultTree 正确构建剪枝目录树、折叠单子链并按总大小排序", () => {
@@ -392,6 +409,18 @@ describe("FilesPage", () => {
     expect(
       await screen.findByRole("button", { name: "移出个人收藏" })
     ).toBeTruthy()
+
+    // 验证「平铺」与「按目录分组」开关
+    fireEvent.click(screen.getByRole("switch", { name: "平铺" }))
+    expect(await screen.findByText(/目录平铺/)).toBeTruthy()
+    expect(await screen.findByText("demo-1.mp4")).toBeTruthy()
+
+    fireEvent.click(screen.getByRole("switch", { name: "按目录分组" }))
+    expect(await screen.findByText("Movies")).toBeTruthy()
+
+    // 关闭平铺与分组以便继续后续智能分类测试
+    fireEvent.click(screen.getByRole("switch", { name: "按目录分组" }))
+    fireEvent.click(screen.getByRole("switch", { name: "平铺" }))
 
     // 切换到智能分类「视频」，默认以结果目录树展示
     fireEvent.click(screen.getByText("视频"))

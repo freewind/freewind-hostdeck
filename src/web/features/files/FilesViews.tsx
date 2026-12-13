@@ -1,6 +1,9 @@
 import { downloadFileUrl, previewFileUrl } from "@shared/client-api"
 import { formatBytes, formatTimestamp } from "@shared/format"
-import { RecycleContextMenuItems } from "@web/components/custom/RecycleActionButton"
+import {
+  RecycleContextMenuItems,
+  RecycleDropdownMenuItems,
+} from "@web/components/custom/RecycleActionButton"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
@@ -13,6 +16,13 @@ import {
   ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from "@web/components/ui/context-menu"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@web/components/ui/dropdown-menu"
 import { ScrollArea } from "@web/components/ui/scroll-area"
 import { Slider } from "@web/components/ui/slider"
 import { cn } from "@web/lib/utils"
@@ -25,22 +35,25 @@ import {
   Copy,
   Download,
   Eye,
+  Folder,
   FolderHeart,
   FolderInput,
   FolderOpen,
   FolderPlus,
+  MoreHorizontal,
   Pencil,
   RefreshCw,
   Scissors,
   Tag,
 } from "lucide-react"
-import { type MouseEvent, type ReactNode, useState } from "react"
+import { type MouseEvent, type ReactNode, useMemo, useState } from "react"
 import {
   buildColumnDirs,
   dirnameOf,
   FINDER_TAGS,
   getKindLabel,
   getPreviewKind,
+  groupFinderItemsByDirectory,
   sortFinderItems,
 } from "./domain"
 import { FileKindIcon } from "./FileKindIcon"
@@ -249,6 +262,127 @@ const readDraggedPaths = (dt: DataTransfer): string[] => {
   }
 }
 
+const makeDirItemForGroup = (dirPath: string): FinderItem => ({
+  path: dirPath,
+  name: dirPath.split("/").filter(Boolean).pop() || "/",
+  kind: "dir",
+  size: 0,
+  allocatedSize: null,
+  modified: 0,
+  hidden: false,
+  folded: false,
+  fileCount: null,
+  dirCount: null,
+  indexed: false,
+})
+
+const FinderDirectoryGroupHeader = ({
+  dirPath,
+  title,
+  subtitle,
+  count,
+  onOpenDirectory,
+  actions,
+}: {
+  dirPath: string
+  title: string
+  subtitle: string
+  count: number
+  onOpenDirectory?: (dirPath: string) => void
+  actions: FinderItemActions
+}) => {
+  const dirItem = makeDirItemForGroup(dirPath)
+  const canDelete = dirPath !== "/"
+
+  const headerRow = (
+    <div
+      title={subtitle}
+      className="flex items-center justify-between gap-2 border-y bg-muted/40 px-3 py-1.5"
+    >
+      <button
+        type="button"
+        onClick={() => onOpenDirectory?.(dirPath)}
+        className="flex min-w-0 cursor-pointer items-center gap-2 text-left hover:text-primary"
+      >
+        <Folder
+          className="size-4 shrink-0 fill-sky-400/25 text-sky-500"
+          aria-hidden="true"
+        />
+        <span className="truncate text-xs font-semibold">{title}</span>
+      </button>
+      <div className="flex shrink-0 items-center gap-1.5">
+        <Badge variant="secondary" className="shrink-0 text-[11px]">
+          {count} 项
+        </Badge>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label={`目录 ${title} 更多操作`}
+              />
+            }
+          >
+            <MoreHorizontal className="size-3.5" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {onOpenDirectory ? (
+              <DropdownMenuItem onClick={() => onOpenDirectory(dirPath)}>
+                <FolderOpen />
+                进入目录
+              </DropdownMenuItem>
+            ) : null}
+            <DropdownMenuItem onClick={() => actions.onUpdateDirIndex(dirItem)}>
+              <RefreshCw />
+              更新目录索引
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => actions.onAddFavorite(dirItem)}>
+              <FolderHeart />
+              添加到个人收藏
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <RecycleDropdownMenuItems
+              disabled={!canDelete}
+              onRecycle={() => actions.onDelete([dirItem], false)}
+              onPermanentDelete={() => actions.onDelete([dirItem], true)}
+            />
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </div>
+  )
+
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger>{headerRow}</ContextMenuTrigger>
+      <ContextMenuContent>
+        {onOpenDirectory ? (
+          <ContextMenuItem onClick={() => onOpenDirectory(dirPath)}>
+            <FolderOpen />
+            进入目录
+          </ContextMenuItem>
+        ) : null}
+        <ContextMenuItem onClick={() => actions.onUpdateDirIndex(dirItem)}>
+          <RefreshCw />
+          更新目录索引
+        </ContextMenuItem>
+        <ContextMenuItem onClick={() => actions.onAddFavorite(dirItem)}>
+          <FolderHeart />
+          添加到个人收藏
+        </ContextMenuItem>
+        <ContextMenuSeparator />
+        <RecycleContextMenuItems
+          disabled={!canDelete}
+          onRecycle={() => actions.onDelete([dirItem], false)}
+          onPermanentDelete={() => actions.onDelete([dirItem], true)}
+        />
+      </ContextMenuContent>
+    </ContextMenu>
+  )
+}
+
 /* ===================== 1. 列表视图 ===================== */
 
 type ListViewProps = {
@@ -259,8 +393,11 @@ type ListViewProps = {
   sortBy: FinderSortBy
   sortOrder: FinderSortOrder
   showParentPath: boolean
+  groupByDirectory?: boolean
+  basePath?: string
   canPaste: boolean
   onGoParent?: () => void
+  onOpenDirectory?: (dirPath: string) => void
   onSortChange: (sortBy: FinderSortBy) => void
   actions: FinderItemActions
 }
@@ -273,13 +410,21 @@ export const FinderListView = ({
   sortBy,
   sortOrder,
   showParentPath,
+  groupByDirectory = false,
+  basePath,
   canPaste,
   onGoParent,
+  onOpenDirectory,
   onSortChange,
   actions,
 }: ListViewProps) => {
   const [dropDir, setDropDir] = useState<string | null>(null)
   const maxSize = Math.max(1, ...items.map((item) => item.size))
+  const directoryGroups = useMemo(
+    () =>
+      groupByDirectory ? groupFinderItemsByDirectory(items, basePath) : [],
+    [groupByDirectory, items, basePath]
+  )
 
   const renderSortHead = (
     field: FinderSortBy,
@@ -304,6 +449,107 @@ export const FinderListView = ({
       ) : null}
     </button>
   )
+
+  const renderRow = (item: FinderItem, hideParentPath = false) => {
+    const selected = selectedPaths.has(item.path)
+    const tags = tagsByPath[item.path] ?? []
+    const sizeRatio =
+      item.size > 0 ? Math.max(3, Math.round((item.size / maxSize) * 100)) : 0
+    return (
+      <ItemContextMenu
+        key={item.path}
+        item={item}
+        selectedItems={selectedItems}
+        tags={tags}
+        canPaste={canPaste}
+        actions={actions}
+      >
+        <div
+          role="option"
+          aria-selected={selected}
+          tabIndex={0}
+          draggable
+          onDragStart={(e) => startDrag(e, item, selectedPaths)}
+          onDragOver={(e) => {
+            if (item.kind !== "dir") return
+            e.preventDefault()
+            e.dataTransfer.dropEffect = e.altKey ? "copy" : "move"
+            setDropDir(item.path)
+          }}
+          onDragLeave={() => {
+            if (dropDir === item.path) setDropDir(null)
+          }}
+          onDrop={(e) => {
+            if (item.kind !== "dir") return
+            e.preventDefault()
+            setDropDir(null)
+            const paths = readDraggedPaths(e.dataTransfer)
+            if (paths.length > 0) {
+              actions.onDropToDir(item.path, paths, e.altKey)
+            }
+          }}
+          onClick={(e) => actions.onSelectItem(item, e)}
+          onDoubleClick={() => actions.onOpenItem(item)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") actions.onOpenItem(item)
+          }}
+          className={cn(
+            "grid cursor-default grid-cols-[minmax(200px,1fr)_130px_120px_96px] items-center gap-2 px-3 py-1.5 text-xs transition-colors",
+            selected ? "bg-primary/14 text-foreground" : "hover:bg-muted/50",
+            item.hidden && "opacity-65",
+            dropDir === item.path && "bg-primary/15 ring-2 ring-primary"
+          )}
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            <FileKindIcon item={item} className="size-4" />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5">
+                <span className="truncate font-medium">{item.name}</span>
+                <TagDots tags={tags} />
+                {item.kind === "dir" && item.fileCount !== null ? (
+                  <span className="hidden shrink-0 rounded bg-muted px-1 text-[10px] text-muted-foreground lg:inline">
+                    {item.fileCount.toLocaleString()} 项
+                  </span>
+                ) : null}
+              </div>
+              {showParentPath && !hideParentPath ? (
+                <div className="truncate font-mono text-[10px] text-muted-foreground">
+                  {dirnameOf(item.path)}
+                </div>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="hidden font-mono text-[11px] text-muted-foreground sm:block">
+            {item.modified > 0 ? formatTimestamp(item.modified) : "—"}
+          </div>
+
+          <div className="flex flex-col items-end gap-0.5">
+            <span className="font-mono text-[11px] tabular-nums">
+              {item.size > 0 || item.kind === "file"
+                ? formatBytes(item.size)
+                : "—"}
+            </span>
+            {sizeRatio > 0 ? (
+              <div className="h-1 w-16 overflow-hidden rounded-full bg-muted">
+                <div
+                  className={cn(
+                    "h-full rounded-full",
+                    item.kind === "dir" ? "bg-sky-500/70" : "bg-violet-500/60"
+                  )}
+                  style={{ width: `${sizeRatio}%` }}
+                />
+              </div>
+            ) : null}
+          </div>
+
+          <div className="hidden truncate text-[11px] text-muted-foreground md:block">
+            {getKindLabel(item)}
+          </div>
+        </div>
+      </ItemContextMenu>
+    )
+  }
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
@@ -335,114 +581,21 @@ export const FinderListView = ({
               <div className="hidden md:block">上级目录</div>
             </button>
           ) : null}
-          {items.map((item) => {
-            const selected = selectedPaths.has(item.path)
-            const tags = tagsByPath[item.path] ?? []
-            const sizeRatio =
-              item.size > 0
-                ? Math.max(3, Math.round((item.size / maxSize) * 100))
-                : 0
-            return (
-              <ItemContextMenu
-                key={item.path}
-                item={item}
-                selectedItems={selectedItems}
-                tags={tags}
-                canPaste={canPaste}
-                actions={actions}
-              >
-                <div
-                  role="option"
-                  aria-selected={selected}
-                  tabIndex={0}
-                  draggable
-                  onDragStart={(e) => startDrag(e, item, selectedPaths)}
-                  onDragOver={(e) => {
-                    if (item.kind !== "dir") return
-                    e.preventDefault()
-                    e.dataTransfer.dropEffect = e.altKey ? "copy" : "move"
-                    setDropDir(item.path)
-                  }}
-                  onDragLeave={() => {
-                    if (dropDir === item.path) setDropDir(null)
-                  }}
-                  onDrop={(e) => {
-                    if (item.kind !== "dir") return
-                    e.preventDefault()
-                    setDropDir(null)
-                    const paths = readDraggedPaths(e.dataTransfer)
-                    if (paths.length > 0) {
-                      actions.onDropToDir(item.path, paths, e.altKey)
-                    }
-                  }}
-                  onClick={(e) => actions.onSelectItem(item, e)}
-                  onDoubleClick={() => actions.onOpenItem(item)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") actions.onOpenItem(item)
-                  }}
-                  className={cn(
-                    "grid cursor-default grid-cols-[minmax(200px,1fr)_130px_120px_96px] items-center gap-2 px-3 py-1.5 text-xs transition-colors",
-                    selected
-                      ? "bg-primary/14 text-foreground"
-                      : "hover:bg-muted/50",
-                    item.hidden && "opacity-65",
-                    dropDir === item.path && "bg-primary/15 ring-2 ring-primary"
-                  )}
-                >
-                  <div className="flex min-w-0 items-center gap-2">
-                    <FileKindIcon item={item} className="size-4" />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <span className="truncate font-medium">
-                          {item.name}
-                        </span>
-                        <TagDots tags={tags} />
-                        {item.kind === "dir" && item.fileCount !== null ? (
-                          <span className="hidden shrink-0 rounded bg-muted px-1 text-[10px] text-muted-foreground lg:inline">
-                            {item.fileCount.toLocaleString()} 项
-                          </span>
-                        ) : null}
-                      </div>
-                      {showParentPath ? (
-                        <div className="truncate font-mono text-[10px] text-muted-foreground">
-                          {dirnameOf(item.path)}
-                        </div>
-                      ) : null}
-                    </div>
-                  </div>
-
-                  <div className="hidden font-mono text-[11px] text-muted-foreground sm:block">
-                    {item.modified > 0 ? formatTimestamp(item.modified) : "—"}
-                  </div>
-
-                  <div className="flex flex-col items-end gap-0.5">
-                    <span className="font-mono text-[11px] tabular-nums">
-                      {item.size > 0 || item.kind === "file"
-                        ? formatBytes(item.size)
-                        : "—"}
-                    </span>
-                    {sizeRatio > 0 ? (
-                      <div className="h-1 w-16 overflow-hidden rounded-full bg-muted">
-                        <div
-                          className={cn(
-                            "h-full rounded-full",
-                            item.kind === "dir"
-                              ? "bg-sky-500/70"
-                              : "bg-violet-500/60"
-                          )}
-                          style={{ width: `${sizeRatio}%` }}
-                        />
-                      </div>
-                    ) : null}
-                  </div>
-
-                  <div className="hidden truncate text-[11px] text-muted-foreground md:block">
-                    {getKindLabel(item)}
-                  </div>
+          {groupByDirectory
+            ? directoryGroups.map((group) => (
+                <div key={group.dirPath} className="divide-y divide-border/40">
+                  <FinderDirectoryGroupHeader
+                    dirPath={group.dirPath}
+                    title={group.title}
+                    subtitle={group.subtitle}
+                    count={group.items.length}
+                    onOpenDirectory={onOpenDirectory}
+                    actions={actions}
+                  />
+                  {group.items.map((item) => renderRow(item, true))}
                 </div>
-              </ItemContextMenu>
-            )
-          })}
+              ))
+            : items.map((item) => renderRow(item, false))}
         </div>
       </ScrollArea>
     </div>
@@ -457,8 +610,11 @@ type IconsViewProps = {
   selectedItems: FinderItem[]
   tagsByPath: Record<string, FinderTagColor[]>
   iconScale: number
+  groupByDirectory?: boolean
+  basePath?: string
   canPaste: boolean
   onGoParent?: () => void
+  onOpenDirectory?: (dirPath: string) => void
   onIconScaleChange: (scale: number) => void
   actions: FinderItemActions
 }
@@ -469,131 +625,183 @@ export const FinderIconsView = ({
   selectedItems,
   tagsByPath,
   iconScale,
+  groupByDirectory = false,
+  basePath,
   canPaste,
   onGoParent,
+  onOpenDirectory,
   onIconScaleChange,
   actions,
 }: IconsViewProps) => {
   const [dropDir, setDropDir] = useState<string | null>(null)
   const cardWidth = Math.max(88, iconScale + 24)
+  const directoryGroups = useMemo(
+    () =>
+      groupByDirectory ? groupFinderItemsByDirectory(items, basePath) : [],
+    [groupByDirectory, items, basePath]
+  )
+
+  const renderIconCard = (item: FinderItem) => {
+    const selected = selectedPaths.has(item.path)
+    const tags = tagsByPath[item.path] ?? []
+    const isImage = getPreviewKind(item) === "image"
+    return (
+      <ItemContextMenu
+        key={item.path}
+        item={item}
+        selectedItems={selectedItems}
+        tags={tags}
+        canPaste={canPaste}
+        actions={actions}
+      >
+        <div
+          role="option"
+          aria-selected={selected}
+          tabIndex={0}
+          draggable
+          onDragStart={(e) => startDrag(e, item, selectedPaths)}
+          onDragOver={(e) => {
+            if (item.kind !== "dir") return
+            e.preventDefault()
+            setDropDir(item.path)
+          }}
+          onDragLeave={() => {
+            if (dropDir === item.path) setDropDir(null)
+          }}
+          onDrop={(e) => {
+            if (item.kind !== "dir") return
+            e.preventDefault()
+            setDropDir(null)
+            const paths = readDraggedPaths(e.dataTransfer)
+            if (paths.length > 0) {
+              actions.onDropToDir(item.path, paths, e.altKey)
+            }
+          }}
+          onClick={(e) => actions.onSelectItem(item, e)}
+          onDoubleClick={() => actions.onOpenItem(item)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") actions.onOpenItem(item)
+          }}
+          className={cn(
+            "flex cursor-default flex-col items-center gap-1.5 rounded-lg p-2 text-center transition-colors",
+            selected
+              ? "bg-primary/14 ring-1 ring-primary/40"
+              : "hover:bg-muted/60",
+            item.hidden && "opacity-65",
+            dropDir === item.path && "bg-primary/15 ring-2 ring-primary"
+          )}
+        >
+          <div
+            className="flex items-center justify-center overflow-hidden rounded-md"
+            style={{
+              width: iconScale * 0.72,
+              height: iconScale * 0.62,
+            }}
+          >
+            {isImage ? (
+              <img
+                src={previewFileUrl(item.path)}
+                alt={item.name}
+                loading="lazy"
+                className="size-full rounded border object-cover shadow-2xs"
+              />
+            ) : (
+              <FileKindIcon
+                item={item}
+                className="size-full max-h-14 max-w-14"
+              />
+            )}
+          </div>
+          <div className="flex max-w-full items-center justify-center gap-1">
+            <TagDots tags={tags} />
+            <span className="line-clamp-2 break-all text-[11px] leading-tight font-medium">
+              {item.name}
+            </span>
+          </div>
+          {item.size > 0 ? (
+            <span className="font-mono text-[10px] text-muted-foreground">
+              {formatBytes(item.size)}
+            </span>
+          ) : null}
+        </div>
+      </ItemContextMenu>
+    )
+  }
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
       <ScrollArea className="min-h-0 flex-1">
-        <div
-          className="grid gap-2.5 p-4 select-none"
-          style={{
-            gridTemplateColumns: `repeat(auto-fill, minmax(${cardWidth}px, 1fr))`,
-          }}
-        >
-          {onGoParent ? (
-            <button
-              type="button"
-              onClick={onGoParent}
-              className="flex cursor-pointer flex-col items-center gap-1.5 rounded-lg p-2 text-center text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
-              title="返回上一级目录"
-            >
-              <div
-                className="flex items-center justify-center overflow-hidden rounded-md border border-dashed"
-                style={{ width: iconScale, height: iconScale }}
-              >
-                <ArrowUp
-                  style={{ width: iconScale * 0.45, height: iconScale * 0.45 }}
-                  aria-hidden="true"
-                />
+        {groupByDirectory ? (
+          <div className="select-none">
+            {onGoParent ? (
+              <div className="border-b px-3 py-1.5">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  onClick={onGoParent}
+                  className="gap-1 text-muted-foreground"
+                >
+                  <ArrowUp className="size-3.5" />
+                  ..（上一级）
+                </Button>
               </div>
-              <span className="line-clamp-2 w-full text-[11px] leading-tight font-medium">
-                ..（上一级）
-              </span>
-            </button>
-          ) : null}
-          {items.map((item) => {
-            const selected = selectedPaths.has(item.path)
-            const tags = tagsByPath[item.path] ?? []
-            const isImage = getPreviewKind(item) === "image"
-            return (
-              <ItemContextMenu
-                key={item.path}
-                item={item}
-                selectedItems={selectedItems}
-                tags={tags}
-                canPaste={canPaste}
-                actions={actions}
+            ) : null}
+            {directoryGroups.map((group) => (
+              <div key={group.dirPath}>
+                <FinderDirectoryGroupHeader
+                  dirPath={group.dirPath}
+                  title={group.title}
+                  subtitle={group.subtitle}
+                  count={group.items.length}
+                  onOpenDirectory={onOpenDirectory}
+                  actions={actions}
+                />
+                <div
+                  className="grid gap-2.5 p-4"
+                  style={{
+                    gridTemplateColumns: `repeat(auto-fill, minmax(${cardWidth}px, 1fr))`,
+                  }}
+                >
+                  {group.items.map(renderIconCard)}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div
+            className="grid gap-2.5 p-4 select-none"
+            style={{
+              gridTemplateColumns: `repeat(auto-fill, minmax(${cardWidth}px, 1fr))`,
+            }}
+          >
+            {onGoParent ? (
+              <button
+                type="button"
+                onClick={onGoParent}
+                className="flex cursor-pointer flex-col items-center gap-1.5 rounded-lg p-2 text-center text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+                title="返回上一级目录"
               >
                 <div
-                  role="option"
-                  aria-selected={selected}
-                  tabIndex={0}
-                  draggable
-                  onDragStart={(e) => startDrag(e, item, selectedPaths)}
-                  onDragOver={(e) => {
-                    if (item.kind !== "dir") return
-                    e.preventDefault()
-                    setDropDir(item.path)
-                  }}
-                  onDragLeave={() => {
-                    if (dropDir === item.path) setDropDir(null)
-                  }}
-                  onDrop={(e) => {
-                    if (item.kind !== "dir") return
-                    e.preventDefault()
-                    setDropDir(null)
-                    const paths = readDraggedPaths(e.dataTransfer)
-                    if (paths.length > 0) {
-                      actions.onDropToDir(item.path, paths, e.altKey)
-                    }
-                  }}
-                  onClick={(e) => actions.onSelectItem(item, e)}
-                  onDoubleClick={() => actions.onOpenItem(item)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") actions.onOpenItem(item)
-                  }}
-                  className={cn(
-                    "flex cursor-default flex-col items-center gap-1.5 rounded-lg p-2 text-center transition-colors",
-                    selected
-                      ? "bg-primary/14 ring-1 ring-primary/40"
-                      : "hover:bg-muted/60",
-                    item.hidden && "opacity-65",
-                    dropDir === item.path && "bg-primary/15 ring-2 ring-primary"
-                  )}
+                  className="flex items-center justify-center overflow-hidden rounded-md border border-dashed"
+                  style={{ width: iconScale, height: iconScale }}
                 >
-                  <div
-                    className="flex items-center justify-center overflow-hidden rounded-md"
+                  <ArrowUp
                     style={{
-                      width: iconScale * 0.72,
-                      height: iconScale * 0.62,
+                      width: iconScale * 0.45,
+                      height: iconScale * 0.45,
                     }}
-                  >
-                    {isImage ? (
-                      <img
-                        src={previewFileUrl(item.path)}
-                        alt={item.name}
-                        loading="lazy"
-                        className="size-full rounded border object-cover shadow-2xs"
-                      />
-                    ) : (
-                      <FileKindIcon
-                        item={item}
-                        className="size-full max-h-14 max-w-14"
-                      />
-                    )}
-                  </div>
-                  <div className="flex max-w-full items-center justify-center gap-1">
-                    <TagDots tags={tags} />
-                    <span className="line-clamp-2 break-all text-[11px] leading-tight font-medium">
-                      {item.name}
-                    </span>
-                  </div>
-                  {item.size > 0 ? (
-                    <span className="font-mono text-[10px] text-muted-foreground">
-                      {formatBytes(item.size)}
-                    </span>
-                  ) : null}
+                    aria-hidden="true"
+                  />
                 </div>
-              </ItemContextMenu>
-            )
-          })}
-        </div>
+                <span className="line-clamp-2 w-full text-[11px] leading-tight font-medium">
+                  ..（上一级）
+                </span>
+              </button>
+            ) : null}
+            {items.map(renderIconCard)}
+          </div>
+        )}
       </ScrollArea>
       <div className="flex items-center justify-end gap-2 border-t bg-muted/20 px-3 py-1 text-[11px] text-muted-foreground">
         <span>图标大小</span>

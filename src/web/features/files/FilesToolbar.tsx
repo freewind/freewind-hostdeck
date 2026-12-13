@@ -19,6 +19,7 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@web/components/ui/input-group"
+import { Switch } from "@web/components/ui/switch"
 import {
   Tooltip,
   TooltipContent,
@@ -40,6 +41,7 @@ import {
   FolderPlus,
   FolderTree,
   GalleryHorizontalEnd,
+  Layers,
   LayoutGrid,
   List,
   PanelLeft,
@@ -78,6 +80,8 @@ type Props = {
   canGoParent: boolean
   isDirectory: boolean
   isCurrentDirFavorite: boolean
+  flattenDir: boolean
+  groupByDirectory: boolean
   search: FinderSearchFilters
   searchExpanded: boolean
   searchInputRef: RefObject<HTMLInputElement | null>
@@ -94,6 +98,8 @@ type Props = {
   onResultViewModeChange: (mode: ResultViewMode) => void
   onSortChange: (sortBy: FinderSortBy) => void
   onToggleFoldersFirst: () => void
+  onToggleFlattenDir: () => void
+  onToggleGroupByDirectory: () => void
   onToggleShowHidden: () => void
   onToggleInspector: () => void
   onCreateDir: () => void
@@ -158,6 +164,8 @@ export const FilesToolbar = ({
   canGoParent,
   isDirectory,
   isCurrentDirFavorite,
+  flattenDir,
+  groupByDirectory,
   search,
   searchExpanded,
   searchInputRef,
@@ -174,6 +182,8 @@ export const FilesToolbar = ({
   onResultViewModeChange,
   onSortChange,
   onToggleFoldersFirst,
+  onToggleFlattenDir,
+  onToggleGroupByDirectory,
   onToggleShowHidden,
   onToggleInspector,
   onCreateDir,
@@ -384,6 +394,52 @@ export const FilesToolbar = ({
               </DropdownMenuCheckboxItem>
             </DropdownMenuContent>
           </DropdownMenu>
+        ) : null}
+
+        {/* 平铺与按目录分组开关（参考媒体库交互） */}
+        {isDirectory ? (
+          <label
+            htmlFor="files-flatten-dir-switch"
+            className="flex cursor-pointer items-center gap-1.5 rounded-md border bg-background/80 px-2 py-1 text-xs font-medium select-none"
+            title="递归显示当前目录下所有子目录和子文件"
+          >
+            <Switch
+              id="files-flatten-dir-switch"
+              size="sm"
+              aria-label="平铺"
+              checked={flattenDir}
+              onCheckedChange={() => onToggleFlattenDir()}
+            />
+            <Layers
+              className="size-3.5 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <span>平铺</span>
+          </label>
+        ) : null}
+
+        {!(isResultMode && resultViewMode === "tree") &&
+        (isResultMode
+          ? resultViewMode === "list" || resultViewMode === "icons"
+          : viewMode === "list" || viewMode === "icons") ? (
+          <label
+            htmlFor="files-group-by-directory-switch"
+            className="flex cursor-pointer items-center gap-1.5 rounded-md border bg-background/80 px-2 py-1 text-xs font-medium select-none"
+            title="按所属目录分组显示"
+          >
+            <Switch
+              id="files-group-by-directory-switch"
+              size="sm"
+              aria-label="按目录分组"
+              checked={groupByDirectory}
+              onCheckedChange={() => onToggleGroupByDirectory()}
+            />
+            <FolderTree
+              className="size-3.5 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <span>按目录分组</span>
+          </label>
         ) : null}
 
         {/* 操作按钮 */}

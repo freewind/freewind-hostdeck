@@ -34,6 +34,7 @@ import {
   DatabaseZap,
   Folder,
   HardDrive,
+  Layers,
   RefreshCw,
   Sparkles,
 } from "lucide-react"
@@ -75,6 +76,7 @@ import { QuickLookDialog } from "./QuickLookDialog"
 import {
   filesKeys,
   useFinderDirectoryQuery,
+  useFinderFlattenQuery,
   useFinderHomeQuery,
   useFinderIndexStatusQuery,
   useFinderSearchQuery,
@@ -136,6 +138,8 @@ export const FilesPage = () => {
     resultViewMode,
     treeSortBy,
     treeCompact,
+    flattenDir,
+    groupByDirectory,
     iconScale,
     sortBy,
     sortOrder,
@@ -159,6 +163,8 @@ export const FilesPage = () => {
     setResultViewMode,
     setTreeSortBy,
     toggleTreeCompact,
+    toggleFlattenDir,
+    toggleGroupByDirectory,
     setIconScale,
     setSort,
     toggleFoldersFirst,
@@ -284,10 +290,17 @@ export const FilesPage = () => {
   useHistoryOverlay(quickLookPath !== null, () => setQuickLookPath(null))
 
   // 远程数据查询
+  const isFlattened =
+    location.type === "directory" && !hasActiveSearch && flattenDir
   const indexStatusQuery = useFinderIndexStatusQuery()
   const dirQuery = useFinderDirectoryQuery(
     location.type === "directory" ? location.path : "/",
-    location.type === "directory" && !hasActiveSearch
+    location.type === "directory" && !hasActiveSearch && !flattenDir
+  )
+  const flattenQuery = useFinderFlattenQuery(
+    location.type === "directory" ? location.path : "/",
+    showHidden,
+    isFlattened
   )
   const smartQuery = useFinderSmartFolderQuery(
     location.type === "smart" ? location.smartId : "videos",
@@ -317,12 +330,14 @@ export const FilesPage = () => {
     }
     mergeSource(taggedQuery.data)
     mergeSource(dirQuery.data?.items)
+    mergeSource(flattenQuery.data?.items)
     mergeSource(smartQuery.data?.items)
     mergeSource(searchQuery.data?.items)
     return map
   }, [
     taggedQuery.data,
     dirQuery.data?.items,
+    flattenQuery.data?.items,
     smartQuery.data?.items,
     searchQuery.data?.items,
   ])
@@ -338,6 +353,7 @@ export const FilesPage = () => {
   const rawItems = useMemo<FinderItem[]>(() => {
     let base: FinderItem[]
     if (hasActiveSearch) base = searchQuery.data?.items ?? []
+    else if (isFlattened) base = flattenQuery.data?.items ?? []
     else if (location.type === "directory") base = dirQuery.data?.items ?? []
     else if (location.type === "smart") base = smartQuery.data?.items ?? []
     else base = tagItems
@@ -351,8 +367,10 @@ export const FilesPage = () => {
     )
   }, [
     hasActiveSearch,
+    isFlattened,
     location.type,
     searchQuery.data,
+    flattenQuery.data,
     dirQuery.data,
     smartQuery.data,
     tagItems,
@@ -847,11 +865,13 @@ export const FilesPage = () => {
 
   const activeQuery = hasActiveSearch
     ? searchQuery
-    : location.type === "directory"
-      ? dirQuery
-      : location.type === "smart"
-        ? smartQuery
-        : null
+    : isFlattened
+      ? flattenQuery
+      : location.type === "directory"
+        ? dirQuery
+        : location.type === "smart"
+          ? smartQuery
+          : null
 
   const selectedTotalSize = useMemo(
     () => selectedItems.reduce((sum, item) => sum + item.size, 0),
@@ -971,6 +991,8 @@ export const FilesPage = () => {
         canGoParent={canGoParent}
         isDirectory={location.type === "directory" && !hasActiveSearch}
         isCurrentDirFavorite={isCurrentDirFavorite}
+        flattenDir={flattenDir}
+        groupByDirectory={groupByDirectory}
         search={search}
         searchExpanded={searchExpanded}
         searchInputRef={searchInputRef}
@@ -989,6 +1011,8 @@ export const FilesPage = () => {
         onResultViewModeChange={setResultViewMode}
         onSortChange={setSort}
         onToggleFoldersFirst={toggleFoldersFirst}
+        onToggleFlattenDir={toggleFlattenDir}
+        onToggleGroupByDirectory={toggleGroupByDirectory}
         onToggleShowHidden={toggleShowHidden}
         onToggleInspector={() =>
           isDesktop ? toggleInspector() : setMobileInspectorOpen((v) => !v)
@@ -1052,6 +1076,40 @@ export const FilesPage = () => {
               </Badge>
             ) : null}
           </span>
+        </div>
+      ) : isFlattened ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-emerald-500/8 px-3 py-1 text-xs">
+          <span className="flex flex-wrap items-center gap-1.5 text-muted-foreground">
+            <Layers className="size-3.5 text-emerald-500" />
+            <span>
+              目录平铺（含所有子目录与子文件）：
+              {flattenQuery.data?.truncated ? (
+                <>
+                  已显示前{" "}
+                  <strong>{visibleItems.length.toLocaleString()}</strong> / 共{" "}
+                  <strong>
+                    {(flattenQuery.data.totalMatches ?? 0).toLocaleString()}
+                  </strong>{" "}
+                  项
+                </>
+              ) : (
+                <>
+                  共 <strong>{visibleItems.length.toLocaleString()}</strong> 项
+                </>
+              )}
+              {flattenQuery.data?.elapsedMs !== undefined
+                ? `（${flattenQuery.data.elapsedMs} ms）`
+                : ""}
+            </span>
+          </span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            onClick={toggleFlattenDir}
+          >
+            退出平铺
+          </Button>
         </div>
       ) : null}
 
@@ -1119,10 +1177,19 @@ export const FilesPage = () => {
               tagsByPath={tagsByPath}
               sortBy={sortBy}
               sortOrder={sortOrder}
-              showParentPath={hasActiveSearch || location.type !== "directory"}
+              showParentPath={
+                hasActiveSearch || isFlattened || location.type !== "directory"
+              }
+              groupByDirectory={groupByDirectory}
+              basePath={
+                location.type === "directory" ? location.path : undefined
+              }
               canPaste={Boolean(clipboard && location.type === "directory")}
               onGoParent={
                 !hasActiveSearch && canGoParent ? handleGoParent : undefined
+              }
+              onOpenDirectory={(dirPath) =>
+                navigate({ type: "directory", path: dirPath })
               }
               onSortChange={setSort}
               actions={itemActions}
@@ -1138,9 +1205,16 @@ export const FilesPage = () => {
               selectedItems={selectedItems}
               tagsByPath={tagsByPath}
               iconScale={iconScale}
+              groupByDirectory={groupByDirectory}
+              basePath={
+                location.type === "directory" ? location.path : undefined
+              }
               canPaste={Boolean(clipboard && location.type === "directory")}
               onGoParent={
                 !hasActiveSearch && canGoParent ? handleGoParent : undefined
+              }
+              onOpenDirectory={(dirPath) =>
+                navigate({ type: "directory", path: dirPath })
               }
               onIconScaleChange={setIconScale}
               actions={itemActions}

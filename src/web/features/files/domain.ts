@@ -730,3 +730,55 @@ export const buildColumnDirs = (
   }
   return dirs
 }
+
+export type FinderDirectoryGroup = {
+  dirPath: string
+  title: string
+  subtitle: string
+  items: FinderItem[]
+}
+
+const compareNaturalPath = (a: string, b: string): number =>
+  a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" })
+
+/** 按所属目录聚合文件条目，参考媒体库分组语义（相对路径标题 + 自然排序）。 */
+export const groupFinderItemsByDirectory = (
+  items: readonly FinderItem[],
+  basePath?: string
+): FinderDirectoryGroup[] => {
+  const normalizedBase = basePath ? normalizePath(basePath) : ""
+  const grouped = new Map<string, FinderItem[]>()
+  for (const item of items) {
+    const dirPath = dirnameOf(item.path)
+    const bucket = grouped.get(dirPath)
+    if (bucket) bucket.push(item)
+    else grouped.set(dirPath, [item])
+  }
+
+  const groups: FinderDirectoryGroup[] = []
+  for (const [dirPath, groupItems] of grouped.entries()) {
+    let title = dirPath
+    if (normalizedBase) {
+      if (dirPath === normalizedBase) {
+        title = "当前目录"
+      } else if (
+        normalizedBase === SEP &&
+        dirPath.startsWith(SEP) &&
+        dirPath.length > 1
+      ) {
+        title = dirPath.slice(1)
+      } else if (dirPath.startsWith(`${normalizedBase}${SEP}`)) {
+        title = dirPath.slice(normalizedBase.length + 1)
+      }
+    }
+    groups.push({
+      dirPath,
+      title,
+      subtitle: dirPath,
+      items: groupItems,
+    })
+  }
+
+  groups.sort((a, b) => compareNaturalPath(a.dirPath, b.dirPath))
+  return groups
+}
