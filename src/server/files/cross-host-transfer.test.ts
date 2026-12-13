@@ -16,7 +16,7 @@ import { TaskRunner } from "@server/common/tasks/runner"
 import { TaskStore } from "@server/common/tasks/store"
 import { createInlineHost } from "@server/common/tasks/worker-host"
 import { HostStore } from "@server/hosts/store"
-import type { TaskProgress } from "@shared/api-contract"
+import { TASK_REQUEST_ID_HEADER, type TaskProgress } from "@shared/api-contract"
 import { ApiPath } from "@shared/api-path"
 import { LOCAL_HOST_ID } from "@shared/hosts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
@@ -88,6 +88,15 @@ describe("文件同名冲突策略、跨主机流式传输与任务停止", () =
         return
       }
       if (req.method === "POST" && url.pathname === ApiPath.filesDirectories) {
+        if (!req.headers[TASK_REQUEST_ID_HEADER]) {
+          res.writeHead(400, { "content-type": "application/json" })
+          res.end(
+            JSON.stringify({
+              message: "Invalid input: expected string, received undefined",
+            })
+          )
+          return
+        }
         const chunks: Buffer[] = []
         for await (const chunk of req) chunks.push(Buffer.from(chunk))
         const body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as {

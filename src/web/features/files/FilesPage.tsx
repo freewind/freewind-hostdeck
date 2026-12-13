@@ -759,9 +759,18 @@ export const FilesPage = () => {
         conflictPolicy: p.conflictPolicy,
       }),
     onCompleted: async (res) => {
-      toast.success(
-        `跨主机传输完成：${res.completed.length} 项${res.skipped.length > 0 ? `，跳过 ${res.skipped.length} 项` : ""}`
-      )
+      const issueCount = res.failed.length + (res.partial?.length ?? 0)
+      if (issueCount > 0) {
+        const firstMsg =
+          res.failed[0]?.message ?? res.partial?.[0]?.message ?? "部分条目失败"
+        toast.error(
+          `跨主机传输未全部成功（完成 ${res.completed.length} 项，失败 ${issueCount} 项）：${firstMsg}`
+        )
+      } else {
+        toast.success(
+          `跨主机传输完成：${res.completed.length} 项${res.skipped.length > 0 ? `，跳过 ${res.skipped.length} 项` : ""}`
+        )
+      }
       await invalidateFiles()
     },
   })

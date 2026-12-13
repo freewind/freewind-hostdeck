@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto"
 import { createReadStream } from "node:fs"
 import { mkdir, readdir, rm, rmdir } from "node:fs/promises"
 import http from "node:http"
@@ -5,12 +6,13 @@ import path from "node:path"
 import { type Readable, Transform } from "node:stream"
 import { PublicOperationError } from "@server/common/public-error"
 import { getHostStore, type HostStore } from "@server/hosts/store"
-import type {
-  CrossHostTransferBody,
-  FileBatchResult,
-  FileConflictPolicy,
-  TaskProgress,
-  TransferManifestResponse,
+import {
+  type CrossHostTransferBody,
+  type FileBatchResult,
+  type FileConflictPolicy,
+  TASK_REQUEST_ID_HEADER,
+  type TaskProgress,
+  type TransferManifestResponse,
 } from "@shared/api-contract"
 import { ApiPath } from "@shared/api-path"
 import { describeError } from "@shared/format"
@@ -118,6 +120,9 @@ const listDestEntryNames = async (
   return new Set(dir.entries.map((e) => e.name))
 }
 
+const newRemoteRequestId = (): string =>
+  `req_${randomUUID().replaceAll("-", "")}`
+
 const ensureDestDirectory = async (
   endpoint: HostEndpoint,
   parentPath: string,
@@ -133,7 +138,10 @@ const ensureDestDirectory = async (
       `${remoteBaseUrl(endpoint)}${ApiPath.filesDirectories}`,
       {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: {
+          "content-type": "application/json",
+          [TASK_REQUEST_ID_HEADER]: newRemoteRequestId(),
+        },
         body: JSON.stringify({ parentPath, name }),
         signal,
       }
@@ -165,6 +173,9 @@ const removeSourcePaths = async (
     `${remoteBaseUrl(endpoint)}${ApiPath.filesEntries}?${params.toString()}`,
     {
       method: "DELETE",
+      headers: {
+        [TASK_REQUEST_ID_HEADER]: newRemoteRequestId(),
+      },
       signal,
     }
   )
