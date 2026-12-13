@@ -82,6 +82,8 @@ export const ApiPath = {
   filesCrossHostTransfer: `${API_BASE}/files/cross-host-transfer`,
   filesTransferManifest: `${API_BASE}/files/transfer-manifest`,
   filesTransferReceive: `${API_BASE}/files/transfer-receive`,
+  filesTransferMkdir: `${API_BASE}/files/transfer-mkdir`,
+  filesTransferCleanup: `${API_BASE}/files/transfer-cleanup`,
   trafficStatus: `${API_BASE}/traffic/status`,
   trafficSnapshots: `${API_BASE}/traffic/snapshots`,
   trafficSnapshotsMerge: `${API_BASE}/traffic/snapshots/merge`,

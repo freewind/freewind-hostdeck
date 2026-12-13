@@ -1,18 +1,16 @@
-import { randomUUID } from "node:crypto"
 import { createReadStream } from "node:fs"
-import { mkdir, readdir, rm, rmdir } from "node:fs/promises"
+import { readdir, rmdir } from "node:fs/promises"
 import http from "node:http"
 import path from "node:path"
 import { type Readable, Transform } from "node:stream"
 import { PublicOperationError } from "@server/common/public-error"
 import { getHostStore, type HostStore } from "@server/hosts/store"
-import {
-  type CrossHostTransferBody,
-  type FileBatchResult,
-  type FileConflictPolicy,
-  TASK_REQUEST_ID_HEADER,
-  type TaskProgress,
-  type TransferManifestResponse,
+import type {
+  CrossHostTransferBody,
+  FileBatchResult,
+  FileConflictPolicy,
+  TaskProgress,
+  TransferManifestResponse,
 } from "@shared/api-contract"
 import { ApiPath } from "@shared/api-path"
 import { describeError } from "@shared/format"
@@ -20,6 +18,8 @@ import { LOCAL_HOST_ID, PROXY_HOP_HEADER } from "@shared/hosts"
 import {
   buildTransferManifest,
   buildUniqueEntryName,
+  cleanupTransferSources,
+  ensureTransferDirectories,
   listDirectory,
   receiveTransferFile,
 } from "./service"
@@ -120,38 +120,26 @@ const listDestEntryNames = async (
   return new Set(dir.entries.map((e) => e.name))
 }
 
-const newRemoteRequestId = (): string =>
-  `req_${randomUUID().replaceAll("-", "")}`
-
-const ensureDestDirectory = async (
+const ensureDestDirectoriesBatch = async (
   endpoint: HostEndpoint,
-  parentPath: string,
-  name: string,
+  targetPath: string,
+  relativeDirs: string[],
   signal: AbortSignal
 ): Promise<void> => {
+  if (relativeDirs.length === 0) return
   if (endpoint.kind === "local") {
-    await mkdir(path.join(parentPath, name), { recursive: true })
+    await ensureTransferDirectories(targetPath, relativeDirs)
     return
   }
-  try {
-    await readJsonResponse(
-      `${remoteBaseUrl(endpoint)}${ApiPath.filesDirectories}`,
-      {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          [TASK_REQUEST_ID_HEADER]: newRemoteRequestId(),
-        },
-        body: JSON.stringify({ parentPath, name }),
-        signal,
-      }
-    )
-  } catch (error) {
-    const msg = describeError(error)
-    // 目录已存在时忽略冲突（overwrite / 多级目录并发场景）
-    if (msg.includes("已存在") || msg.includes("EEXIST")) return
-    throw error
-  }
+  await readJsonResponse(
+    `${remoteBaseUrl(endpoint)}${ApiPath.filesTransferMkdir}`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ targetPath, dirs: relativeDirs }),
+      signal,
+    }
+  )
 }
 
 const removeSourcePaths = async (
@@ -161,21 +149,15 @@ const removeSourcePaths = async (
 ): Promise<void> => {
   if (paths.length === 0) return
   if (endpoint.kind === "local") {
-    for (const target of paths) {
-      await rm(target, { recursive: true, force: true })
-    }
+    await cleanupTransferSources(paths)
     return
   }
-  const params = new URLSearchParams()
-  for (const p of paths) params.append("paths", p)
-  params.set("permanent", "true")
   await readJsonResponse(
-    `${remoteBaseUrl(endpoint)}${ApiPath.filesEntries}?${params.toString()}`,
+    `${remoteBaseUrl(endpoint)}${ApiPath.filesTransferCleanup}`,
     {
-      method: "DELETE",
-      headers: {
-        [TASK_REQUEST_ID_HEADER]: newRemoteRequestId(),
-      },
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ paths }),
       signal,
     }
   )
@@ -476,16 +458,20 @@ export const runCrossHostTransferTask = async (options: {
       let destRootName = root.name
       const hasConflict = existingNames.has(destRootName)
       let allowOverwrite = false
+      let skipExistingFiles = false
 
       if (hasConflict) {
         if (policy === "skip") {
-          skipped.push(root.sourcePath)
-          doneFiles += root.files.length
-          bytesDone += root.files.reduce((sum, f) => sum + f.size, 0)
-          emitProgress(`${verb}中`, root.sourcePath)
-          continue
-        }
-        if (policy === "rename") {
+          if (root.kind === "file") {
+            skipped.push(root.sourcePath)
+            doneFiles += 1
+            bytesDone += root.files[0]?.size ?? 0
+            emitProgress(`${verb}中`, root.sourcePath)
+            continue
+          }
+          // 目录在「跳过已存在」模式下进入合并续传：跳过目标端已存在的同名文件，继续传未传完的文件
+          skipExistingFiles = true
+        } else if (policy === "rename") {
           destRootName = buildUniqueEntryName(root.name, (candidate) =>
             existingNames.has(candidate)
           )
@@ -556,22 +542,16 @@ export const runCrossHostTransferTask = async (options: {
       const failedInDirMessages: string[] = []
 
       try {
-        await ensureDestDirectory(
+        const allRelDirs = [
+          destRootName,
+          ...root.dirs.map((relDir) => `${destRootName}/${relDir}`),
+        ]
+        await ensureDestDirectoriesBatch(
           destEndpoint,
           payload.destPath,
-          destRootName,
+          allRelDirs,
           signal
         )
-        for (const relDir of root.dirs) {
-          if (signal.aborted) throw new Error("任务已停止")
-          const relParent = path.posix.dirname(relDir)
-          const dirName = path.posix.basename(relDir)
-          const fullParent =
-            relParent === "."
-              ? targetDirPath
-              : path.posix.join(targetDirPath, relParent)
-          await ensureDestDirectory(destEndpoint, fullParent, dirName, signal)
-        }
       } catch (error) {
         if (signal.aborted) throw new Error("任务已停止")
         dirFailed = true
@@ -638,10 +618,15 @@ export const runCrossHostTransferTask = async (options: {
           }
         } catch (error) {
           if (signal.aborted) throw new Error("任务已停止")
+          const msg = describeError(error)
+          if (skipExistingFiles && msg.includes("已存在同名文件")) {
+            doneFiles += 1
+            bytesDone += file.size
+            emitProgress(`${verb}中`, file.sourcePath)
+            continue
+          }
           anyFailedInDir = true
-          failedInDirMessages.push(
-            `${file.relativePath}: ${describeError(error)}`
-          )
+          failedInDirMessages.push(`${file.relativePath}: ${msg}`)
         }
       }
 

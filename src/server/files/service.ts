@@ -1437,6 +1437,38 @@ export const receiveTransferFile = async (
   }
 }
 
+/** 跨主机传输专用：批量幂等创建目标子目录，不走 TaskRunner 子进程锁。 */
+export const ensureTransferDirectories = async (
+  targetPath: string,
+  relativeDirs: string[]
+): Promise<void> => {
+  const destRoot = await resolveExistingDirectory(targetPath)
+  for (const rel of relativeDirs) {
+    const segments = rel.split("/").filter(Boolean).map(assertSafeName)
+    let dir = destRoot
+    for (const segment of segments) {
+      const next = path.join(dir, segment)
+      try {
+        await mkdir(next)
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error
+      }
+      dir = await resolveExistingDirectory(next)
+    }
+  }
+}
+
+/** 跨主机移动专用：删除已确认写入目标端的源文件或空目录，不走 TaskRunner 子进程锁。 */
+export const cleanupTransferSources = async (
+  paths: string[]
+): Promise<void> => {
+  for (const item of paths) {
+    const resolved = resolvePath(item)
+    if (!existsSync(resolved)) continue
+    await rm(resolved, { recursive: true, force: true })
+  }
+}
+
 /** 通过 freewind-fs-index browse 批量获取直接子目录聚合大小。 */
 export const getChildDirectorySizes = async (
   dir: string,

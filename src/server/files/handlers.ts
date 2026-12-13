@@ -25,6 +25,8 @@ import { z } from "zod"
 import { searchFiles } from "./search"
 import {
   buildTransferManifest,
+  cleanupTransferSources,
+  ensureTransferDirectories,
   listDirectory,
   openDownload,
   openPreviewStream,
@@ -348,6 +350,42 @@ export const registerUploadEndpoint = (app: AppHono): void => {
         mtime,
       })
       return c.json({ message: "文件已接收", file }, 200)
+    } catch (error) {
+      const failure = publicSystemError(error)
+      return c.json(failure.body, failure.status)
+    }
+  })
+
+  // 跨主机传输专用批量幂等建目录端点（零子进程、零任务锁冲突）
+  app.post(ApiPath.filesTransferMkdir, async (c) => {
+    try {
+      const body = (await c.req.json()) as {
+        targetPath?: unknown
+        dirs?: unknown
+      }
+      if (typeof body.targetPath !== "string" || !body.targetPath) {
+        return c.json({ message: "缺少 targetPath 参数" }, 400)
+      }
+      const dirs = Array.isArray(body.dirs)
+        ? body.dirs.filter((d): d is string => typeof d === "string")
+        : []
+      await ensureTransferDirectories(body.targetPath, dirs)
+      return c.json({ message: "目录已就绪" }, 200)
+    } catch (error) {
+      const failure = publicSystemError(error)
+      return c.json(failure.body, failure.status)
+    }
+  })
+
+  // 跨主机移动专用源端尽早清理端点（零子进程、零任务锁冲突）
+  app.post(ApiPath.filesTransferCleanup, async (c) => {
+    try {
+      const body = (await c.req.json()) as { paths?: unknown }
+      const paths = Array.isArray(body.paths)
+        ? body.paths.filter((p): p is string => typeof p === "string")
+        : []
+      await cleanupTransferSources(paths)
+      return c.json({ message: "源端已清理" }, 200)
     } catch (error) {
       const failure = publicSystemError(error)
       return c.json(failure.body, failure.status)

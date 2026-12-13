@@ -199,7 +199,7 @@ export const FileConflictDialog = ({
             variant="outline"
             onClick={() => onChoose("skip")}
           >
-            跳过冲突项
+            跳过已存在（续传）
           </Button>
           <Button
             type="button"
