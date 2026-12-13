@@ -5,14 +5,12 @@ import {
   createFile,
   deleteEntries,
   moveEntries,
-  rebuildFsIndex,
   renameEntry,
   saveFileContent,
   setFsIndexAttrs,
   uploadFile,
 } from "@shared/client-api"
-import { describeError, formatBytes, formatTimestamp } from "@shared/format"
-import { fsIndexRebuildTaskTarget } from "@shared/task-targets"
+import { describeError, formatBytes } from "@shared/format"
 import { useQueryClient } from "@tanstack/react-query"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
@@ -31,11 +29,9 @@ import { cn } from "@web/lib/utils"
 import {
   AlertTriangle,
   ChevronRight,
-  DatabaseZap,
   Folder,
   HardDrive,
   Layers,
-  RefreshCw,
   Sparkles,
 } from "lucide-react"
 import {
@@ -573,21 +569,6 @@ export const FilesPage = () => {
     },
   })
 
-  const rebuildIndexAction = useTaskAction({
-    kind: "fs-index:rebuild",
-    target: (p: { scope: "incremental" | "directory"; path?: string }) =>
-      fsIndexRebuildTaskTarget(p.scope, p.path),
-    run: (reqId, p: { scope: "incremental" | "directory"; path?: string }) =>
-      rebuildFsIndex(reqId, p),
-    onCompleted: async (res) => {
-      setConfirmedDeletedPaths([])
-      toast.success(
-        `索引已更新（${res.fileCount.toLocaleString()} 文件，耗时 ${(res.elapsedMs / 1000).toFixed(1)}s）`
-      )
-      await invalidateFiles()
-    },
-  })
-
   const handleSelectItem = useCallback(
     (item: FinderItem, event: MouseEvent) => {
       const isMeta = event.metaKey || event.ctrlKey
@@ -826,8 +807,6 @@ export const FilesPage = () => {
     onOpenItem: handleOpenItem,
     onOpenInNewTab: (item) =>
       openNewTab({ type: "directory", path: item.path }),
-    onUpdateDirIndex: (item) =>
-      void rebuildIndexAction.run({ scope: "directory", path: item.path }),
     onQuickLook: (item) => setQuickLookPath(item.path),
     onRevealParent: (item) => {
       const parent = dirnameOf(item.path)
@@ -943,8 +922,6 @@ export const FilesPage = () => {
         setDeleteDialog(buildDeleteStateForItems([item], permanent))
       }
       onMove={(item) => setTransferState({ mode: "move", items: [item] })}
-      onUpdateDirIndex={itemActions.onUpdateDirIndex}
-      updatingDirIndex={rebuildIndexAction.busy}
       onToggleFavorite={(item) => {
         if (favorites.some((f) => f.path === item.path)) {
           removeFavorite(item.path)
@@ -1303,58 +1280,6 @@ export const FilesPage = () => {
               {clipboard.paths.length} 项
             </Badge>
           ) : null}
-        </div>
-
-        <div className="flex items-center gap-2">
-          {location.type === "directory" && dirQuery.data ? (
-            <span className="flex items-center gap-1">
-              <DatabaseZap
-                className={cn(
-                  "size-3",
-                  dirQuery.data.source === "live"
-                    ? "text-muted-foreground"
-                    : "text-emerald-500"
-                )}
-              />
-              <span>
-                {dirQuery.data.source === "hybrid"
-                  ? "fs-index 聚合加速"
-                  : dirQuery.data.source === "index"
-                    ? "fs-index 索引"
-                    : "实时文件系统"}
-              </span>
-            </span>
-          ) : null}
-          {indexStatusQuery.data?.updatedAt ? (
-            <span className="hidden sm:inline">
-              · 索引更新于 {formatTimestamp(indexStatusQuery.data.updatedAt)}
-            </span>
-          ) : null}
-          <button
-            type="button"
-            disabled={rebuildIndexAction.busy}
-            onClick={() =>
-              void rebuildIndexAction.run(
-                location.type === "directory"
-                  ? { scope: "directory", path: location.path }
-                  : { scope: "incremental" }
-              )
-            }
-            className="inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-foreground/80 hover:bg-muted disabled:opacity-50"
-            title="使用 freewind-fs-index 更新当前目录或全盘增量索引"
-          >
-            <RefreshCw
-              className={cn(
-                "size-3",
-                rebuildIndexAction.busy && "animate-spin"
-              )}
-            />
-            <span>
-              {location.type === "directory"
-                ? "更新本目录索引"
-                : "增量更新索引"}
-            </span>
-          </button>
         </div>
       </div>
 

@@ -1,12 +1,5 @@
-import {
-  type FsIndexRebuildResult,
-  type MediaFolder,
-  TASK_KINDS,
-} from "@shared/api-contract"
-import { rebuildFsIndex } from "@shared/client-api"
+import type { MediaFolder } from "@shared/api-contract"
 import { formatTimestamp } from "@shared/format"
-import { fsIndexRebuildTaskTarget } from "@shared/task-targets"
-import { useQueryClient } from "@tanstack/react-query"
 import { ActionButton } from "@web/components/custom/ActionButton"
 import { Button } from "@web/components/ui/button"
 import {
@@ -18,17 +11,13 @@ import {
 } from "@web/components/ui/dialog"
 import { Field, FieldGroup, FieldLabel } from "@web/components/ui/field"
 import { Input } from "@web/components/ui/input"
-import { fsIndexKeys } from "@web/features/fs-index/queries"
 import {
-  mediaKeys,
   useAddMediaFolder,
   useDeleteMediaFolder,
   useScanMediaLibrary,
 } from "@web/features/media/queries"
-import { useTaskAction } from "@web/hooks/use-task-action"
 import { FolderPlus, RefreshCw, Trash2 } from "lucide-react"
 import { type FormEvent, useState } from "react"
-import { toast } from "sonner"
 
 type MediaFolderManagerDialogProps = {
   open: boolean
@@ -45,32 +34,11 @@ export const MediaFolderManagerDialog = ({
   itemCountsByFolder,
   lastScannedAt,
 }: MediaFolderManagerDialogProps) => {
-  const queryClient = useQueryClient()
   const [pathInput, setPathInput] = useState("")
   const [labelInput, setLabelInput] = useState("")
-  const [updatingFolderPath, setUpdatingFolderPath] = useState<string | null>(
-    null
-  )
   const addMutation = useAddMediaFolder()
   const deleteMutation = useDeleteMediaFolder()
   const scanMutation = useScanMediaLibrary()
-  const updateDirIndexAction = useTaskAction<
-    FsIndexRebuildResult,
-    { path: string; label: string }
-  >({
-    kind: TASK_KINDS.fsIndexRebuild,
-    target: (payload) => fsIndexRebuildTaskTarget("directory", payload.path),
-    run: (requestId, payload) =>
-      rebuildFsIndex(requestId, { scope: "directory", path: payload.path }),
-    onCompleted: (result) => {
-      setUpdatingFolderPath(null)
-      void queryClient.invalidateQueries({ queryKey: mediaKeys.all })
-      void queryClient.invalidateQueries({ queryKey: fsIndexKeys.all })
-      toast.success(
-        `目录索引已更新（${result.dirCount.toLocaleString()} 目录 / ${result.fileCount.toLocaleString()} 文件，耗时 ${result.elapsedMs} ms）`
-      )
-    },
-  })
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault()
@@ -181,25 +149,6 @@ export const MediaFolderManagerDialog = ({
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`更新 ${folder.label} 索引`}
-                      title="更新该目录的文件索引"
-                      disabled={updateDirIndexAction.busy}
-                      onClick={() => {
-                        setUpdatingFolderPath(folder.path)
-                        void updateDirIndexAction.run({
-                          path: folder.path,
-                          label: folder.label,
-                        })
-                      }}
-                    >
-                      <RefreshCw
-                        className={`size-4 ${updateDirIndexAction.busy && updatingFolderPath === folder.path ? "animate-spin" : ""}`}
-                      />
-                    </Button>
                     <Button
                       type="button"
                       variant="ghost"

@@ -397,7 +397,8 @@ describe("FilesPage", () => {
     expect(await screen.findByText("Projects")).toBeTruthy()
     expect(screen.getByText("notes.md")).toBeTruthy()
     expect(screen.getByText("120 项")).toBeTruthy()
-    expect(screen.getByText("fs-index 聚合加速")).toBeTruthy()
+    expect(screen.queryByText("fs-index 聚合加速")).toBeNull()
+    expect(screen.queryByText("更新本目录索引")).toBeNull()
 
     // 验证「向上」按钮与「..（上一级）」行均可见，且可将当前目录添加到个人收藏
     expect(screen.getByRole("button", { name: "向上" })).toBeTruthy()

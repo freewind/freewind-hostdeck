@@ -79,7 +79,6 @@ import {
   Search,
   Settings,
   Trash2,
-  Zap,
 } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
@@ -484,20 +483,8 @@ export const FsIndexPage = () => {
               </div>
             ) : null}
 
-            {/* 操作区 */}
+            {/* 操作区（日常变更由 watch 自动同步，此处仅保留兜底维护） */}
             <div className="flex flex-wrap items-center gap-2 border-t pt-3">
-              <Button
-                size="sm"
-                disabled={isBusy}
-                onClick={() => void rebuildAction.run({ scope: "incremental" })}
-              >
-                {rebuildAction.busy ? (
-                  <LoaderCircle className="size-3.5 animate-spin" />
-                ) : (
-                  <Zap className="size-3.5" />
-                )}
-                全盘增量更新
-              </Button>
               <Button
                 size="sm"
                 variant="outline"
@@ -506,7 +493,11 @@ export const FsIndexPage = () => {
                   setFullConfirmDialog({ open: true, reason: null })
                 }
               >
-                <RefreshCw className="size-3.5" />
+                {rebuildAction.busy ? (
+                  <LoaderCircle className="size-3.5 animate-spin" />
+                ) : (
+                  <RefreshCw className="size-3.5" />
+                )}
                 强制全量重建
               </Button>
               <div className="flex items-center gap-1.5">
@@ -621,7 +612,7 @@ export const FsIndexPage = () => {
                   </EmptyMedia>
                   <EmptyTitle>尚未建立索引</EmptyTitle>
                   <EmptyDescription>
-                    点击上方「全盘增量更新」或「强制全量重建」构建索引后即可浏览与检索。
+                    点击上方「强制全量重建」构建索引后即可浏览与检索。
                   </EmptyDescription>
                 </EmptyHeader>
               </Empty>

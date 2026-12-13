@@ -46,7 +46,6 @@ import {
   Minimize2,
   MoreHorizontal,
   Pencil,
-  RefreshCw,
   Scissors,
   Search,
   Trash2,
@@ -195,13 +194,6 @@ const TreeDirBranch = ({
       onSelect: () => onQuickLook(dirItem),
     },
     { kind: "separator", key: "sep-1" },
-    {
-      kind: "item",
-      key: "update-dir-index",
-      label: "更新此目录索引",
-      icon: RefreshCw,
-      onSelect: () => itemActions.onUpdateDirIndex(dirItem),
-    },
     {
       kind: "item",
       key: "favorite",

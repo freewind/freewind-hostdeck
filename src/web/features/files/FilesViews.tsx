@@ -42,7 +42,6 @@ import {
   FolderPlus,
   MoreHorizontal,
   Pencil,
-  RefreshCw,
   Scissors,
   Tag,
 } from "lucide-react"
@@ -81,7 +80,6 @@ export type FinderItemActions = {
   onCopyTo: (items: FinderItem[]) => void
   onMoveTo: (items: FinderItem[]) => void
   onAddFavorite: (item: FinderItem) => void
-  onUpdateDirIndex: (item: FinderItem) => void
   onCopyPath: (item: FinderItem) => void
   onToggleTag: (path: string, color: FinderTagColor) => void
   onDropToDir: (destDir: string, paths: string[], copy: boolean) => void
@@ -117,16 +115,10 @@ const ItemContextMenu = ({
           {item.kind === "dir" ? "打开文件夹" : "打开 / 预览"}
         </ContextMenuItem>
         {item.kind === "dir" ? (
-          <>
-            <ContextMenuItem onClick={() => actions.onOpenInNewTab(item)}>
-              <FolderPlus className="mr-2 size-3.5" />
-              在新标签页中打开
-            </ContextMenuItem>
-            <ContextMenuItem onClick={() => actions.onUpdateDirIndex(item)}>
-              <RefreshCw className="mr-2 size-3.5" />
-              更新此目录索引
-            </ContextMenuItem>
-          </>
+          <ContextMenuItem onClick={() => actions.onOpenInNewTab(item)}>
+            <FolderPlus className="mr-2 size-3.5" />
+            在新标签页中打开
+          </ContextMenuItem>
         ) : null}
         <ContextMenuItem onClick={() => actions.onQuickLook(item)}>
           <Eye className="mr-2 size-3.5" />
@@ -334,10 +326,6 @@ const FinderDirectoryGroupHeader = ({
                 进入目录
               </DropdownMenuItem>
             ) : null}
-            <DropdownMenuItem onClick={() => actions.onUpdateDirIndex(dirItem)}>
-              <RefreshCw />
-              更新目录索引
-            </DropdownMenuItem>
             <DropdownMenuItem onClick={() => actions.onAddFavorite(dirItem)}>
               <FolderHeart />
               添加到个人收藏
@@ -364,10 +352,6 @@ const FinderDirectoryGroupHeader = ({
             进入目录
           </ContextMenuItem>
         ) : null}
-        <ContextMenuItem onClick={() => actions.onUpdateDirIndex(dirItem)}>
-          <RefreshCw />
-          更新目录索引
-        </ContextMenuItem>
         <ContextMenuItem onClick={() => actions.onAddFavorite(dirItem)}>
           <FolderHeart />
           添加到个人收藏

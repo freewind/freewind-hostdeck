@@ -15,7 +15,6 @@ import {
   FolderInput,
   FolderOpen,
   Pencil,
-  RefreshCw,
 } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
@@ -40,8 +39,6 @@ type Props = {
   onDelete: (item: FinderItem, permanent?: boolean) => void
   onMove: (item: FinderItem) => void
   onToggleFavorite: (item: FinderItem) => void
-  onUpdateDirIndex?: (item: FinderItem) => void
-  updatingDirIndex?: boolean
   onToggleTag: (path: string, color: FinderTagColor) => void
 }
 
@@ -58,8 +55,6 @@ export const FilesInspector = ({
   onDelete,
   onMove,
   onToggleFavorite,
-  onUpdateDirIndex,
-  updatingDirIndex,
   onToggleTag,
 }: Props) => {
   const [copied, setCopied] = useState(false)
@@ -227,33 +222,16 @@ export const FilesInspector = ({
             移动
           </Button>
           {item.kind === "dir" ? (
-            <>
-              {onUpdateDirIndex ? (
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="outline"
-                  className="gap-1"
-                  disabled={updatingDirIndex}
-                  onClick={() => onUpdateDirIndex(item)}
-                >
-                  <RefreshCw
-                    className={`size-3 ${updatingDirIndex ? "animate-spin" : ""}`}
-                  />
-                  更新索引
-                </Button>
-              ) : null}
-              <Button
-                type="button"
-                size="xs"
-                variant={isFavorite ? "secondary" : "outline"}
-                className="gap-1"
-                onClick={() => onToggleFavorite(item)}
-              >
-                <FolderHeart className="size-3" />
-                {isFavorite ? "已收藏" : "收藏"}
-              </Button>
-            </>
+            <Button
+              type="button"
+              size="xs"
+              variant={isFavorite ? "secondary" : "outline"}
+              className="gap-1"
+              onClick={() => onToggleFavorite(item)}
+            >
+              <FolderHeart className="size-3" />
+              {isFavorite ? "已收藏" : "收藏"}
+            </Button>
           ) : null}
           <RecycleActionButton
             size="xs"
