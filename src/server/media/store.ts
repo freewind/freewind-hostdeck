@@ -292,6 +292,38 @@ export class MediaStore {
     }
   }
 
+  upsertItems(items: readonly MediaItem[], scannedAt: number): void {
+    if (items.length === 0) return
+    this.cacheDb.exec("BEGIN")
+    try {
+      const stmt = this.cacheDb.prepare(
+        `INSERT OR REPLACE INTO media_item (
+          id, kind, folder_id, path, name, ext, size, mtime_ms, width, height, duration_sec, scanned_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      for (const item of items) {
+        stmt.run(
+          item.id,
+          item.kind,
+          item.folderId,
+          item.path,
+          item.name,
+          item.ext,
+          item.size,
+          item.mtimeMs,
+          item.width,
+          item.height,
+          item.durationSec,
+          scannedAt
+        )
+      }
+      this.cacheDb.exec("COMMIT")
+    } catch (error) {
+      this.cacheDb.exec("ROLLBACK")
+      throw error
+    }
+  }
+
   upsertItem(item: MediaItem, scannedAt: number): void {
     this.cacheDb
       .prepare(

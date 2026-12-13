@@ -538,12 +538,31 @@ export const MediaLibraryPanel = ({
     return `共 ${items.length} 项（${parts.join(" · ")}）`
   }, [countsByKind, items.length, visibleKinds])
 
+  const scanProgressText = useMemo(() => {
+    if (!scanMutation.isPending) return null
+    const p = scanMutation.progress
+    if (!p) return "正在扫描…"
+    if (p.stage === "probing") {
+      return `正在读取媒体元信息 ${p.probedCount}/${p.probeTotal}…`
+    }
+    return p.scannedCount > 0
+      ? `正在扫描…（已发现 ${p.scannedCount} 项）`
+      : "正在扫描…"
+  }, [scanMutation.isPending, scanMutation.progress])
+
   return (
     <div className="flex h-full flex-col overflow-hidden">
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden p-3 sm:p-4">
         <div className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
           <span>{summaryText}</span>
-          {query.isFetching ? <Spinner aria-label="媒体库 加载中" /> : null}
+          {scanProgressText ? <span>· {scanProgressText}</span> : null}
+          {query.isFetching || scanMutation.isPending ? (
+            <Spinner
+              aria-label={
+                scanMutation.isPending ? "媒体库 扫描中" : "媒体库 加载中"
+              }
+            />
+          ) : null}
         </div>
 
         <div className="shrink-0">
@@ -598,25 +617,39 @@ export const MediaLibraryPanel = ({
           </div>
         ) : items.length === 0 && !query.isLoading ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-lg border border-dashed p-8 text-center">
-            <Images className="size-10 text-muted-foreground" />
-            <p className="text-sm text-muted-foreground">
-              {searchQuery.trim()
-                ? "没有匹配搜索关键词的媒体文件"
-                : allItems.length > 0
-                  ? "当前筛选类型下没有媒体文件"
-                  : "当前目录还没有扫描到媒体索引"}
-            </p>
-            {!searchQuery.trim() && allItems.length === 0 ? (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={scanMutation.isPending}
-                onClick={() => scanMutation.mutate()}
-              >
-                <RefreshCw className="size-4" />
-                立即扫描
-              </Button>
-            ) : null}
+            {scanMutation.isPending ? (
+              <>
+                <Spinner className="size-8 text-muted-foreground" />
+                <p className="text-sm text-muted-foreground">
+                  {scanMutation.progress &&
+                  scanMutation.progress.scannedCount > 0
+                    ? `正在扫描媒体目录…（已发现 ${scanMutation.progress.scannedCount} 项）`
+                    : "正在扫描媒体目录…"}
+                </p>
+              </>
+            ) : (
+              <>
+                <Images className="size-10 text-muted-foreground" />
+                <p className="text-sm text-muted-foreground">
+                  {searchQuery.trim()
+                    ? "没有匹配搜索关键词的媒体文件"
+                    : allItems.length > 0
+                      ? "当前筛选类型下没有媒体文件"
+                      : "当前目录还没有扫描到媒体索引"}
+                </p>
+                {!searchQuery.trim() && allItems.length === 0 ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={scanMutation.isPending}
+                    onClick={() => scanMutation.mutate()}
+                  >
+                    <RefreshCw className="size-4" />
+                    立即扫描
+                  </Button>
+                ) : null}
+              </>
+            )}
           </div>
         ) : viewMode === "list" ? (
           <VirtualMediaList

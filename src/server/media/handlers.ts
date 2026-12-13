@@ -14,6 +14,7 @@ import { streamSSE } from "hono/streaming"
 import {
   discoverMediaDirectoriesAsync,
   type MediaDiscoverProgress,
+  type MediaScanProgress,
   scanMediaLibrary,
 } from "./scanner"
 import type { MediaStore } from "./store"
@@ -174,6 +175,71 @@ export const registerMediaDiscoverStreamEndpoint = (
           await stream.writeSSE({
             event: "error",
             data: JSON.stringify({ message }),
+          })
+        }
+      }
+    })
+  })
+}
+
+export const registerMediaScanStreamEndpoint = (
+  app: AppHono,
+  store: MediaStore,
+  fsIndex?: FreewindFsIndexClient
+) => {
+  app.post(`${API_BASE}/media/scan/stream`, (c) => {
+    return streamSSE(c, async (stream) => {
+      const controller = new AbortController()
+      stream.onAbort(() => {
+        controller.abort()
+      })
+      let writeChain = Promise.resolve()
+      const enqueueWrite = (event: string, payload: unknown) => {
+        if (controller.signal.aborted) return
+        writeChain = writeChain.then(async () => {
+          if (controller.signal.aborted) return
+          await stream.writeSSE({
+            event,
+            data: JSON.stringify(payload),
+          })
+        })
+      }
+      try {
+        const result = await scanMediaLibrary(store, {
+          fsIndex,
+          signal: controller.signal,
+          onProgress: (progress: MediaScanProgress) => {
+            enqueueWrite("progress", progress)
+          },
+          onBatch: (items, progress) => {
+            enqueueWrite("batch", { items, progress })
+          },
+          onProbeBatch: (items, progress) => {
+            enqueueWrite("update", { items, progress })
+          },
+        })
+        await writeChain
+        if (!controller.signal.aborted) {
+          await stream.writeSSE({
+            event: "result",
+            data: JSON.stringify({
+              scannedCount: result.items.length,
+              folderCount: result.folderCount,
+              counts: result.counts,
+              scannedAt: result.scannedAt,
+            }),
+          })
+        }
+      } catch (error) {
+        await writeChain
+        if (!controller.signal.aborted) {
+          const message =
+            error instanceof Error ? error.message : "媒体库扫描失败"
+          const status =
+            error instanceof PublicOperationError ? error.status : 500
+          await stream.writeSSE({
+            event: "error",
+            data: JSON.stringify({ message, status }),
           })
         }
       }

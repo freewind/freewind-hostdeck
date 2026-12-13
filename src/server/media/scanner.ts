@@ -73,6 +73,14 @@ const probeVideoOrAudio = async (
   }
 }
 
+export type MediaScanProgress = {
+  stage: "scanning" | "probing"
+  scannedCount: number
+  probedCount: number
+  probeTotal: number
+  counts: Record<MediaKind, number>
+}
+
 export type ScanLibraryResult = {
   items: MediaItem[]
   folderCount: number
@@ -80,13 +88,25 @@ export type ScanLibraryResult = {
   scannedAt: number
 }
 
+const STREAM_BATCH_SIZE = 50
+const STREAM_FLUSH_MS = 120
+const PROBE_BATCH_SIZE = 10
+const PROBE_FLUSH_MS = 200
+
 /**
  * 扫描所有已配置媒体目录，统一通过 `freewind-fs-index search --jsonl` 一次检索
  * 图片、视频与音乐三种格式并按扩展名归类。
+ * 传入流式回调时会边扫描边落库并分批推送，确保前端立即可展示并加载缩略图。
  */
 export const scanMediaLibrary = async (
   store: MediaStore,
-  options?: { fsIndex?: FreewindFsIndexClient; signal?: AbortSignal }
+  options?: {
+    fsIndex?: FreewindFsIndexClient
+    signal?: AbortSignal
+    onBatch?: (items: MediaItem[], progress: MediaScanProgress) => void
+    onProbeBatch?: (items: MediaItem[], progress: MediaScanProgress) => void
+    onProgress?: (progress: MediaScanProgress) => void
+  }
 ): Promise<ScanLibraryResult> => {
   const folders = store.listFolders()
   const client = options?.fsIndex ?? getFsIndexClient()
@@ -111,6 +131,43 @@ export const scanMediaLibrary = async (
     videos: 0,
     music: 0,
   }
+  const streamEnabled = Boolean(
+    options?.onBatch || options?.onProbeBatch || options?.onProgress
+  )
+  const scanStartedAt = Date.now()
+  let pendingBatch: MediaItem[] = []
+  let lastBatchFlushAt = 0
+  let probedCount = 0
+
+  const snapshotProgress = (
+    stage: MediaScanProgress["stage"]
+  ): MediaScanProgress => ({
+    stage,
+    scannedCount: discovered.length,
+    probedCount,
+    probeTotal: needProbe.length,
+    counts: { ...counts },
+  })
+
+  const flushScanBatch = (force = false): void => {
+    if (!streamEnabled || pendingBatch.length === 0) return
+    const now = Date.now()
+    if (
+      !force &&
+      pendingBatch.length < STREAM_BATCH_SIZE &&
+      now - lastBatchFlushAt < STREAM_FLUSH_MS
+    ) {
+      return
+    }
+    const batch = pendingBatch
+    pendingBatch = []
+    lastBatchFlushAt = now
+    // 先落库再推送，确保前端渲染时缩略图与流式预览接口能立即查到记录
+    store.upsertItems(batch, scanStartedAt)
+    options?.onBatch?.(batch, snapshotProgress("scanning"))
+  }
+
+  options?.onProgress?.(snapshotProgress("scanning"))
 
   const pushCandidate = (
     folderId: string,
@@ -154,12 +211,17 @@ export const scanMediaLibrary = async (
     if (!unchanged && (kind === "videos" || kind === "music")) {
       needProbe.push(item)
     }
+    if (streamEnabled) {
+      pendingBatch.push(item)
+      flushScanBatch(false)
+    }
   }
 
   const extensions = [...ALL_MEDIA_EXTENSIONS]
   const excludeRules = SKIP_DIR_NAMES.map((name) => `${name}/`)
 
   for (const folder of folders) {
+    if (options?.signal?.aborted) break
     if (discovered.length >= MAX_MEDIA_ITEMS) break
     await client.searchStream({
       roots: [folder.path],
@@ -174,23 +236,55 @@ export const scanMediaLibrary = async (
         pushCandidate(folder.id, file.path, file.name, file.size, file.mtime_ms)
       },
     })
+    flushScanBatch(true)
   }
 
+  flushScanBatch(true)
+
   // 有界的并发元信息探测（ffprobe 缺失时自动回落 null）
-  let cursor = 0
-  const probeLimit = Math.min(4, needProbe.length)
-  await Promise.all(
-    Array.from({ length: probeLimit }, async () => {
-      while (cursor < needProbe.length) {
-        const target = needProbe[cursor++]
-        if (!target) break
-        const meta = await probeVideoOrAudio(target.path)
-        target.width = meta.width
-        target.height = meta.height
-        target.durationSec = meta.durationSec
+  if (needProbe.length > 0 && !options?.signal?.aborted) {
+    options?.onProgress?.(snapshotProgress("probing"))
+    let cursor = 0
+    let pendingProbeBatch: MediaItem[] = []
+    let lastProbeFlushAt = 0
+
+    const flushProbeBatch = (force = false): void => {
+      if (!streamEnabled || pendingProbeBatch.length === 0) return
+      const now = Date.now()
+      if (
+        !force &&
+        pendingProbeBatch.length < PROBE_BATCH_SIZE &&
+        now - lastProbeFlushAt < PROBE_FLUSH_MS
+      ) {
+        return
       }
-    })
-  )
+      const batch = pendingProbeBatch
+      pendingProbeBatch = []
+      lastProbeFlushAt = now
+      store.upsertItems(batch, scanStartedAt)
+      options?.onProbeBatch?.(batch, snapshotProgress("probing"))
+    }
+
+    const probeLimit = Math.min(4, needProbe.length)
+    await Promise.all(
+      Array.from({ length: probeLimit }, async () => {
+        while (cursor < needProbe.length && !options?.signal?.aborted) {
+          const target = needProbe[cursor++]
+          if (!target) break
+          const meta = await probeVideoOrAudio(target.path)
+          target.width = meta.width
+          target.height = meta.height
+          target.durationSec = meta.durationSec
+          probedCount += 1
+          if (streamEnabled) {
+            pendingProbeBatch.push({ ...target })
+            flushProbeBatch(false)
+          }
+        }
+      })
+    )
+    flushProbeBatch(true)
+  }
 
   discovered.sort((a, b) =>
     b.mtimeMs !== a.mtimeMs
@@ -198,7 +292,9 @@ export const scanMediaLibrary = async (
       : a.name.localeCompare(b.name)
   )
   const scannedAt = Date.now()
-  store.replaceAllItems(discovered, scannedAt)
+  if (!options?.signal?.aborted) {
+    store.replaceAllItems(discovered, scannedAt)
+  }
   return {
     items: discovered,
     folderCount: folders.length,

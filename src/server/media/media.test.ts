@@ -133,6 +133,46 @@ describe("media library endpoints", () => {
       discoverBody.dirs.some((d) => d.alreadyAdded && d.totalCount === 4)
     ).toBe(true)
 
+    // 1.6 验证流式扫描 SSE 端点：先推送 batch 再推送 result，且流式落库
+    const streamRes = await fetch(`${base}/api/media/scan/stream`, {
+      method: "POST",
+      headers: { Accept: "text/event-stream" },
+    })
+    expect(streamRes.status).toBe(200)
+    expect(streamRes.headers.get("content-type")).toContain("text/event-stream")
+    const rawSse = await streamRes.text()
+    const sseEvents = rawSse
+      .split("\n\n")
+      .map((block) => block.trim())
+      .filter(Boolean)
+      .map((block) => {
+        let event = "message"
+        const dataLines: string[] = []
+        for (const line of block.split("\n")) {
+          if (line.startsWith("event:")) event = line.slice(6).trim()
+          else if (line.startsWith("data:"))
+            dataLines.push(line.slice(5).trimStart())
+        }
+        return {
+          event,
+          data: JSON.parse(dataLines.join("\n")) as Record<string, unknown>,
+        }
+      })
+    const batchEvents = sseEvents.filter((e) => e.event === "batch")
+    const resultEvent = sseEvents.find((e) => e.event === "result")
+    expect(batchEvents.length).toBeGreaterThan(0)
+    const streamedNames = batchEvents
+      .flatMap((e) => (e.data.items as { name: string }[]).map((i) => i.name))
+      .sort()
+    expect(streamedNames).toEqual([
+      "icon.svg",
+      "movie.mp4",
+      "nested.flac",
+      "song.mp3",
+    ])
+    expect(resultEvent?.data.scannedCount).toBe(4)
+    expect(resultEvent?.data.counts).toEqual({ photos: 1, videos: 1, music: 2 })
+
     // 2. 验证 Range 分段流式响应（206 Partial Content）
     const songId = scanBody.items.find((i) => i.name === "song.mp3")?.id ?? ""
     const rangeRes = await fetch(`${base}/api/media/stream/${songId}`, {

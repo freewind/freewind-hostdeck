@@ -128,6 +128,7 @@ export const ApiPath = {
   mediaFolders: `${API_BASE}/media/folders`,
   mediaFolder: `${API_BASE}/media/folders/:folderId`,
   mediaScan: `${API_BASE}/media/scan`,
+  mediaScanStream: `${API_BASE}/media/scan/stream`,
   mediaDiscover: `${API_BASE}/media/discover`,
   mediaDiscoverStream: `${API_BASE}/media/discover/stream`,
   mediaDeleteItems: `${API_BASE}/media/items/delete`,

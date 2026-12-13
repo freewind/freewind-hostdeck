@@ -1,3 +1,4 @@
+import type { MediaItem, MediaLibraryResponse } from "@shared/api-contract"
 import {
   addMediaFolder,
   deleteMediaFolder,
@@ -5,7 +6,8 @@ import {
   discoverMediaFoldersStream,
   fetchMediaLibrary,
   type MediaDiscoverProgress,
-  scanMediaLibrary,
+  type MediaScanProgress,
+  scanMediaLibraryStream,
   uploadMediaFile,
 } from "@shared/client-api"
 import { describeError } from "@shared/format"
@@ -74,18 +76,59 @@ export const useDeleteMediaFolder = () => {
 
 export const useScanMediaLibrary = () => {
   const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: () => scanMediaLibrary(),
+  const [progress, setProgress] = useState<MediaScanProgress | null>(null)
+
+  const mutation = useMutation({
+    mutationFn: async () => {
+      setProgress(null)
+      const streamed = new Map<string, MediaItem>()
+      const syncCache = (lastScannedAt?: number) => {
+        queryClient.setQueryData<MediaLibraryResponse>(
+          mediaKeys.library(),
+          (prev) => ({
+            folders: prev?.folders ?? [],
+            items: Array.from(streamed.values()),
+            lastScannedAt: lastScannedAt ?? prev?.lastScannedAt ?? null,
+          })
+        )
+      }
+      const result = await scanMediaLibraryStream({
+        onProgress: (next) => {
+          setProgress(next)
+        },
+        onBatch: (batch, next) => {
+          setProgress(next)
+          for (const item of batch) {
+            streamed.set(item.id, item)
+          }
+          syncCache()
+        },
+        onUpdate: (batch, next) => {
+          setProgress(next)
+          for (const item of batch) {
+            streamed.set(item.id, item)
+          }
+          syncCache()
+        },
+      })
+      syncCache(result.scannedAt)
+      return result
+    },
     onSuccess: (result) => {
+      setProgress(null)
       void queryClient.invalidateQueries({ queryKey: mediaKeys.all })
       toast.success(
         `扫描完成：共 ${result.scannedCount} 项（图片 ${result.counts.photos} · 视频 ${result.counts.videos} · 音乐 ${result.counts.music}）`
       )
     },
     onError: (error) => {
+      setProgress(null)
+      void queryClient.invalidateQueries({ queryKey: mediaKeys.library() })
       toast.error(describeError(error))
     },
   })
+
+  return { ...mutation, progress }
 }
 
 export const useDeleteMediaItems = () => {

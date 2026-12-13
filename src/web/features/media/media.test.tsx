@@ -18,6 +18,7 @@ const mockClientApi = vi.hoisted(() => ({
   addMediaFolder: vi.fn(),
   deleteMediaFolder: vi.fn(),
   scanMediaLibrary: vi.fn(),
+  scanMediaLibraryStream: vi.fn(),
   deleteMediaItems: vi.fn(),
   uploadMediaFile: vi.fn(),
   mediaThumbUrl: (id: string, t?: number) =>
@@ -518,5 +519,186 @@ describe("media feature pages", () => {
     expect(
       screen.getByRole("button", { name: "还原弹窗" }).hasAttribute("disabled")
     ).toBe(true)
+  })
+
+  it("扫描时流式接收批次结果并实时在下方展示", async () => {
+    mockClientApi.fetchMediaLibrary.mockResolvedValue({
+      lastScannedAt: null,
+      folders: [
+        {
+          id: "f1",
+          path: "/tmp/media",
+          label: "媒体目录",
+          createdAt: 1000,
+        },
+      ],
+      items: [],
+    })
+
+    let emitBatch:
+      | ((
+          items: {
+            id: string
+            folderId: string
+            kind: "photos" | "videos" | "music"
+            name: string
+            path: string
+            ext: string
+            size: number
+            mtimeMs: number
+            durationSec: number | null
+            width: number | null
+            height: number | null
+          }[],
+          progress: {
+            stage: "scanning" | "probing"
+            scannedCount: number
+            probedCount: number
+            probeTotal: number
+            counts: { photos: number; videos: number; music: number }
+          }
+        ) => void)
+      | undefined
+    let emitUpdate: typeof emitBatch
+    let finishScan:
+      | ((result: {
+          scannedCount: number
+          folderCount: number
+          counts: { photos: number; videos: number; music: number }
+          scannedAt: number
+        }) => void)
+      | undefined
+
+    mockClientApi.scanMediaLibraryStream.mockImplementation(
+      (options?: {
+        onBatch?: typeof emitBatch
+        onUpdate?: typeof emitUpdate
+      }) =>
+        new Promise((resolve) => {
+          emitBatch = options?.onBatch
+          emitUpdate = options?.onUpdate
+          finishScan = resolve
+        })
+    )
+
+    renderWithQuery(
+      <MediaLibraryPanel
+        visibleKinds={["photos", "videos", "music"]}
+        showFileName
+      />
+    )
+
+    expect(await screen.findByText("当前目录还没有扫描到媒体索引")).toBeTruthy()
+
+    fireEvent.click(screen.getByRole("button", { name: "立即扫描" }))
+
+    // 扫描开始但尚未收到首批数据时，显示正在扫描而非空提示
+    expect(await screen.findByText("正在扫描媒体目录…")).toBeTruthy()
+    expect(screen.queryByText("当前目录还没有扫描到媒体索引")).toBeNull()
+
+    // 第一批流式到达：未结束扫描就已经展示在下方
+    emitBatch?.(
+      [
+        {
+          id: "p1",
+          folderId: "f1",
+          kind: "photos",
+          name: "stream-photo.jpg",
+          path: "/tmp/media/stream-photo.jpg",
+          ext: "jpg",
+          size: 1024,
+          mtimeMs: 3000,
+          durationSec: null,
+          width: 800,
+          height: 600,
+        },
+      ],
+      {
+        stage: "scanning",
+        scannedCount: 1,
+        probedCount: 0,
+        probeTotal: 0,
+        counts: { photos: 1, videos: 0, music: 0 },
+      }
+    )
+
+    expect(await screen.findByText("stream-photo.jpg")).toBeTruthy()
+    expect(screen.getByText("共 1 项（图片 1 · 视频 0 · 音乐 0）")).toBeTruthy()
+    expect(screen.getByText("· 正在扫描…（已发现 1 项）")).toBeTruthy()
+
+    // 第二批视频到达，再通过 update 补齐时长
+    const videoItem = {
+      id: "v1",
+      folderId: "f1",
+      kind: "videos" as const,
+      name: "stream-video.mp4",
+      path: "/tmp/media/stream-video.mp4",
+      ext: "mp4",
+      size: 2048,
+      mtimeMs: 2000,
+      durationSec: null,
+      width: null,
+      height: null,
+    }
+    emitBatch?.([videoItem], {
+      stage: "scanning",
+      scannedCount: 2,
+      probedCount: 0,
+      probeTotal: 1,
+      counts: { photos: 1, videos: 1, music: 0 },
+    })
+
+    expect(await screen.findByText("stream-video.mp4")).toBeTruthy()
+
+    emitUpdate?.(
+      [{ ...videoItem, durationSec: 65, width: 1280, height: 720 }],
+      {
+        stage: "probing",
+        scannedCount: 2,
+        probedCount: 1,
+        probeTotal: 1,
+        counts: { photos: 1, videos: 1, music: 0 },
+      }
+    )
+    expect(await screen.findByText("01:05")).toBeTruthy()
+
+    // 扫描完成后更新缓存并结束扫描状态
+    mockClientApi.fetchMediaLibrary.mockResolvedValue({
+      lastScannedAt: 5000,
+      folders: [
+        {
+          id: "f1",
+          path: "/tmp/media",
+          label: "媒体目录",
+          createdAt: 1000,
+        },
+      ],
+      items: [
+        {
+          id: "p1",
+          folderId: "f1",
+          kind: "photos",
+          name: "stream-photo.jpg",
+          path: "/tmp/media/stream-photo.jpg",
+          ext: "jpg",
+          size: 1024,
+          mtimeMs: 3000,
+          durationSec: null,
+          width: 800,
+          height: 600,
+        },
+        { ...videoItem, durationSec: 65, width: 1280, height: 720 },
+      ],
+    })
+    finishScan?.({
+      scannedCount: 2,
+      folderCount: 1,
+      counts: { photos: 1, videos: 1, music: 0 },
+      scannedAt: 5000,
+    })
+
+    await waitFor(() => {
+      expect(screen.queryByText(/正在读取媒体元信息/)).toBeNull()
+    })
   })
 })

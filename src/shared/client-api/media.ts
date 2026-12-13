@@ -57,6 +57,60 @@ export type MediaDiscoverProgress = {
   percent: number
 }
 
+export type MediaScanProgress = {
+  stage: "scanning" | "probing"
+  scannedCount: number
+  probedCount: number
+  probeTotal: number
+  counts: {
+    photos: number
+    videos: number
+    music: number
+  }
+}
+
+export type MediaScanStreamResult = Omit<MediaScanResponse, "items">
+
+const consumeSseStream = async (
+  body: ReadableStream<Uint8Array>,
+  onEvent: (eventName: string, parsed: unknown) => void
+): Promise<void> => {
+  const reader = body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ""
+
+  const handleBlock = (rawBlock: string) => {
+    const lines = rawBlock.split("\n")
+    let eventName = "message"
+    const dataLines: string[] = []
+    for (const line of lines) {
+      if (line.startsWith("event:")) {
+        eventName = line.slice("event:".length).trim()
+      } else if (line.startsWith("data:")) {
+        dataLines.push(line.slice("data:".length).trimStart())
+      }
+    }
+    const rawData = dataLines.join("\n").trim()
+    if (!rawData) return
+    onEvent(eventName, JSON.parse(rawData) as unknown)
+  }
+
+  while (true) {
+    const { value, done } = await reader.read()
+    if (done) break
+    buffer += decoder.decode(value, { stream: true })
+    let boundary = buffer.indexOf("\n\n")
+    while (boundary !== -1) {
+      const block = buffer.slice(0, boundary)
+      buffer = buffer.slice(boundary + 2)
+      if (block.trim()) handleBlock(block)
+      boundary = buffer.indexOf("\n\n")
+    }
+  }
+  const tail = buffer.trim()
+  if (tail) handleBlock(tail)
+}
+
 export const discoverMediaFoldersStream = async (options?: {
   signal?: AbortSignal
   onProgress?: (progress: MediaDiscoverProgress) => void
@@ -84,25 +138,8 @@ export const discoverMediaFoldersStream = async (options?: {
     throw new ApiRequestError(message, response.status)
   }
 
-  const reader = response.body.getReader()
-  const decoder = new TextDecoder()
-  let buffer = ""
   let result: MediaDiscoverResponse | null = null
-
-  const handleEvent = (rawBlock: string) => {
-    const lines = rawBlock.split("\n")
-    let eventName = "message"
-    const dataLines: string[] = []
-    for (const line of lines) {
-      if (line.startsWith("event:")) {
-        eventName = line.slice("event:".length).trim()
-      } else if (line.startsWith("data:")) {
-        dataLines.push(line.slice("data:".length).trimStart())
-      }
-    }
-    const rawData = dataLines.join("\n").trim()
-    if (!rawData) return
-    const parsed = JSON.parse(rawData) as unknown
+  await consumeSseStream(response.body, (eventName, parsed) => {
     if (eventName === "progress") {
       options?.onProgress?.(parsed as MediaDiscoverProgress)
     } else if (eventName === "result") {
@@ -117,22 +154,7 @@ export const discoverMediaFoldersStream = async (options?: {
           : "全盘索引查找失败"
       throw new ApiRequestError(msg, 500, parsed)
     }
-  }
-
-  while (true) {
-    const { value, done } = await reader.read()
-    if (done) break
-    buffer += decoder.decode(value, { stream: true })
-    let boundary = buffer.indexOf("\n\n")
-    while (boundary !== -1) {
-      const block = buffer.slice(0, boundary)
-      buffer = buffer.slice(boundary + 2)
-      if (block.trim()) handleEvent(block)
-      boundary = buffer.indexOf("\n\n")
-    }
-  }
-  const tail = buffer.trim()
-  if (tail) handleEvent(tail)
+  })
   if (!result) {
     throw new ApiRequestError("未收到全盘索引结果", 500)
   }
@@ -141,6 +163,85 @@ export const discoverMediaFoldersStream = async (options?: {
 
 export const scanMediaLibrary = async (): Promise<MediaScanResponse> =>
   unwrapResponse<MediaScanResponse>(await mediaApi.api.media.scan.$post())
+
+export const scanMediaLibraryStream = async (options?: {
+  signal?: AbortSignal
+  onBatch?: (items: MediaItem[], progress: MediaScanProgress) => void
+  onUpdate?: (items: MediaItem[], progress: MediaScanProgress) => void
+  onProgress?: (progress: MediaScanProgress) => void
+}): Promise<MediaScanStreamResult> => {
+  assertWriteOnline()
+  const endWrite = beginWrite()
+  try {
+    const response = await fetch(
+      resolveTargetApiPath(ApiPath.mediaScanStream),
+      {
+        method: "POST",
+        headers: {
+          Accept: "text/event-stream",
+        },
+        signal: options?.signal,
+      }
+    )
+    if (!response.ok || !response.body) {
+      let message = `扫描失败（HTTP ${response.status}）`
+      try {
+        const payload = (await response.json()) as { message?: unknown }
+        if (typeof payload.message === "string" && payload.message.trim()) {
+          message = payload.message
+        }
+      } catch {
+        // 忽略非 JSON 错误体
+      }
+      throw new ApiRequestError(message, response.status)
+    }
+
+    let result: MediaScanStreamResult | null = null
+    await consumeSseStream(response.body, (eventName, parsed) => {
+      if (eventName === "batch") {
+        const payload = parsed as {
+          items: MediaItem[]
+          progress: MediaScanProgress
+        }
+        options?.onBatch?.(payload.items, payload.progress)
+      } else if (eventName === "update") {
+        const payload = parsed as {
+          items: MediaItem[]
+          progress: MediaScanProgress
+        }
+        options?.onUpdate?.(payload.items, payload.progress)
+      } else if (eventName === "progress") {
+        options?.onProgress?.(parsed as MediaScanProgress)
+      } else if (eventName === "result") {
+        result = parsed as MediaScanStreamResult
+      } else if (eventName === "error") {
+        const payload =
+          typeof parsed === "object" && parsed !== null
+            ? (parsed as { message?: unknown; status?: unknown })
+            : null
+        const msg =
+          typeof payload?.message === "string" && payload.message.trim()
+            ? payload.message
+            : "媒体库扫描失败"
+        const status =
+          typeof payload?.status === "number" ? payload.status : 500
+        throw new ApiRequestError(msg, status, parsed)
+      }
+    })
+    if (!result) {
+      throw new ApiRequestError(
+        "扫描连接中断，未收到完成结果",
+        null,
+        undefined,
+        undefined,
+        true
+      )
+    }
+    return result
+  } finally {
+    endWrite()
+  }
+}
 
 export const deleteMediaItems = async (
   ids: string[]
