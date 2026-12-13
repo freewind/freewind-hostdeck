@@ -55,7 +55,6 @@ import {
   Settings,
   ShieldCheck,
   Sparkles,
-  TrendingUp,
   Wifi,
   X,
 } from "lucide-react"
@@ -295,13 +294,6 @@ const FEATURES: readonly FeatureItem[] = [
     keywords: ["launchd", "service", "fw"],
   },
 
-  {
-    key: "disk-growth",
-    label: "磁盘增长",
-    icon: TrendingUp,
-    group: "system",
-    keywords: ["disk", "storage", "cp"],
-  },
   {
     key: "fs-index",
     label: "文件索引",

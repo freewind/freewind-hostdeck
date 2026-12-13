@@ -109,9 +109,9 @@ export const FileSearchResponseSchema = z.object({
   scannedFiles: z.number(),
   /** 因为条数或扫描上限而截断时为 true，不谎报完整结果。 */
   truncated: z.boolean(),
-  /** 本次搜索使用的底座：index 为统一紧凑索引，live 为实时文件系统回退。 */
-  engine: z.enum(["index", "live"]).optional(),
-  /** 索引模式下的最近更新时间（秒级时间戳）；实时扫描时为 null。 */
+  /** 本次搜索使用的底座：固定由统一文件索引提供候选集与文件名检索。 */
+  engine: z.enum(["index"]).optional(),
+  /** 索引的最近更新时间（秒级时间戳）。 */
   indexedAt: z.number().nullable().optional(),
   /** CLI 检索性能调试信息（可选）。 */
   debug: z.record(z.string(), z.unknown()).optional(),

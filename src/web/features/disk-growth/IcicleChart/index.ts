@@ -1,1 +1,0 @@
-export { IcicleChart } from "./IcicleChart"

@@ -7,17 +7,6 @@ import type {
   TaskAcceptedSchema,
 } from "./schemas/common"
 import type {
-  DiskGrowthSettingsSchema,
-  EntriesResponseSchema,
-  GrowthEntrySchema,
-  ScanSnapshotSchema,
-  ScanStartResponseSchema,
-  ScansResponseSchema,
-  ScanTaskResultSchema,
-  TreeNodeWire,
-  TreeResponseSchema,
-} from "./schemas/disk-growth"
-import type {
   DirectoryResponseSchema,
   FileBatchResultSchema,
   FileContentResponseSchema,
@@ -49,18 +38,11 @@ import type {
   FsIndexStatusSchema,
 } from "./schemas/fs-index"
 import type {
-  DiskSnapshotDeleteResultSchema,
   TaskListQuerySchema,
   TaskListResponseSchema,
   TaskProgressSchema,
   TaskStatusSchema,
 } from "./schemas/tasks"
-export type DiskGrowthSettings = z.infer<typeof DiskGrowthSettingsSchema>
-export type ScanSnapshot = z.infer<typeof ScanSnapshotSchema>
-export type GrowthEntry = z.infer<typeof GrowthEntrySchema>
-export type ScansResponse = z.infer<typeof ScansResponseSchema>
-export type EntriesResponse = z.infer<typeof EntriesResponseSchema>
-export type ScanStartResponse = z.infer<typeof ScanStartResponseSchema>
 
 import type {
   SnapshotMutationResultSchema,
@@ -204,17 +186,11 @@ export type TaskListQueryInput = z.input<typeof TaskListQuerySchema>
 export type TaskListResponse = z.infer<typeof TaskListResponseSchema>
 export type FileBatchResult = z.infer<typeof FileBatchResultSchema>
 export type SnapshotSaveResult = z.infer<typeof SnapshotSaveResultSchema>
-export type DiskSnapshotDeleteResult = z.infer<
-  typeof DiskSnapshotDeleteResultSchema
->
 export type SnapshotMutationResult = z.infer<
   typeof SnapshotMutationResultSchema
 >
-export type ScanTaskResult = z.infer<typeof ScanTaskResultSchema>
 /** 任务记录与种类只在 schemas/tasks.ts 定义一份，这里只转发。 */
 export type { TaskKind, TaskRecord } from "./schemas/tasks"
-export type TreeResponse = z.infer<typeof TreeResponseSchema>
-export type TreeNode = TreeNodeWire
 export type FileEntry = z.infer<typeof FileEntrySchema>
 export type FileSearchQuery = z.infer<typeof FileSearchQuerySchema>
 export type FileSearchMatch = z.infer<typeof FileSearchMatchSchema>

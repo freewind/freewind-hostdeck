@@ -101,7 +101,7 @@ src/
 
 ### 5.1 后端分工
 
-- 每域对外提供 `<域>Contract` 和 `<域>Router`，命名反映真实归属；health 不挂在 disk-growth 名下。
+- 每域对外提供 `<域>Contract` 和 `<域>Router`，命名反映真实归属；health 不挂在其它业务域下。
 - 小域可用 `handlers.ts`，大域可用 `handlers/index.ts` 汇总独立端点，两种内部组织都允许。
 - handler 负责入参到服务的映射和响应，业务与 IO 能力按需要放服务、采集或 store；`app.ts` 不承载域内业务。
 - 已知错误按语义映射，未预期异常有统一兜底；可以共享错误处理，不要求每个端点复制 `try/catch`。
@@ -113,6 +113,7 @@ src/
 - 仅使用 `env.DATABASE_FILE`，禁止各域自行拼接数据库文件。
 - 各域创建并维护自己的表，表名带域前缀；初始化包含 `journal_mode=WAL` 与 `synchronous=NORMAL`。
 - 批量或关联写入使用事务，失败回滚；数据库迁移必须考虑已有数据，不能简单换路径后丢掉历史记录。
+- 文件读写与索引边界：直接子目录列举、单文件读写/流式播放与全部文件写操作（增删改移复上传）直走真实 `node:fs`，不手工 `patch` 索引，索引保鲜由本机 `freewind-fs-index watch` 常驻服务后台异步维护；非直接子目录的递归搜索与媒体全量扫描严格走 `freewind-fs-index`（不回退 `/usr/bin/find` 实时扫盘）；媒体派生元数据（宽高、时长、ffprobe 编解码）存于 `media` 域自己的 `media_meta` 表（`CACHE_DATABASE_FILE`），按 `path + size + mtime_ms` 校验自动失效。
 - 测试使用临时目录和临时数据库，不能写入真实记录或执行真实的删除、杀进程、服务重启。
 
 ### 5.3 服务访问边界

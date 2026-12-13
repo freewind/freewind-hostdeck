@@ -47,18 +47,9 @@ export const TaskResult = ({ task }: { task: TaskRecord }) => {
       </p>
     )
   }
-  if ("fileCount" in result) {
-    return (
-      <p>
-        扫描完成：{result.fileCount} 个文件、{result.dirCount} 个目录， 共{" "}
-        {formatBytes(result.totalSize)}
-      </p>
-    )
-  }
   if ("rangeText" in result) return <p>已保存快照：{result.rangeText}</p>
   if ("snapshotIds" in result) {
     return <p>操作后保留 {result.snapshotIds.length} 份快照</p>
   }
-  if ("removed" in result) return <p>已删除 {result.removed} 份快照</p>
   return task.message === result.message ? null : <p>{result.message}</p>
 }

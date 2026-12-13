@@ -7,7 +7,6 @@ import { collaborationRoutes } from "./routes/collaboration"
 import { dashboardRoutes } from "./routes/dashboard"
 import { databaseRoutes } from "./routes/database"
 import { databaseBackupRoutes } from "./routes/database-backups"
-import { diskGrowthRoutes } from "./routes/disk-growth"
 import { dockerRoutes } from "./routes/docker"
 import { filesRoutes } from "./routes/files"
 import { flclashRoutes } from "./routes/flclash"
@@ -36,7 +35,6 @@ export const openApiRoutes = {
   ...serverConfigRoutes,
   ...hardwareRoutes,
   ...flclashRoutes,
-  ...diskGrowthRoutes,
   ...dockerRoutes,
   ...trafficRoutes,
   ...dashboardRoutes,

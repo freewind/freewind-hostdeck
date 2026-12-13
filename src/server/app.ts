@@ -33,7 +33,6 @@ import {
   createDatabaseService,
   type DatabaseService,
 } from "./database/handlers"
-import { createDiskGrowthApp } from "./disk-growth/handlers"
 import { createDockerApp } from "./docker/handlers"
 import { createDockerService, type DockerServiceCli } from "./docker/service"
 import { createFilesApp, registerUploadEndpoint } from "./files/handlers"
@@ -146,7 +145,6 @@ export const createApp = (injected?: {
     createHardwareApp(),
     createFlClashApp(),
     createDashboardApp(),
-    createDiskGrowthApp(taskRuntime),
     createFsIndexApp(taskRuntime, injected?.fsIndex),
     createFilesApp(taskRuntime),
     createDatabaseBackupsApp(taskRuntime),
@@ -211,7 +209,6 @@ export type ServerDomainApps = {
   hardware: ReturnType<typeof createHardwareApp>
   flclash: ReturnType<typeof createFlClashApp>
   dashboard: ReturnType<typeof createDashboardApp>
-  diskGrowth: ReturnType<typeof createDiskGrowthApp>
   fsIndex: ReturnType<typeof createFsIndexApp>
   files: ReturnType<typeof createFilesApp>
   databaseBackups: ReturnType<typeof createDatabaseBackupsApp>

@@ -7,7 +7,6 @@ import { findCliBin, resolveCliBin } from "@server/common/cli"
 import { PublicOperationError } from "@server/common/public-error"
 import {
   type FreewindFsIndexClient,
-  type FsIndexAttrSetItem,
   getFsIndexClient,
 } from "@server/fs-index/client"
 import type {
@@ -31,7 +30,7 @@ import {
   MEDIA_EXTENSIONS,
   type MediaKind,
 } from "@shared/media"
-import type { MediaStore } from "./store"
+import type { MediaMetaUpsertInput, MediaStore } from "./store"
 
 const execFileAsync = promisify(execFile)
 
@@ -98,14 +97,6 @@ export const buildMediaItem = (input: {
   }
 }
 
-const asPositiveInt = (val: unknown): number | null =>
-  typeof val === "number" && Number.isFinite(val) && val > 0
-    ? Math.round(val)
-    : null
-
-const asPositiveNumber = (val: unknown): number | null =>
-  typeof val === "number" && Number.isFinite(val) && val > 0 ? val : null
-
 const asNonEmptyString = (val: unknown): string | null =>
   typeof val === "string" && val.trim().length > 0 ? val.trim() : null
 
@@ -129,46 +120,6 @@ const parseFrameRate = (raw: unknown): number | null => {
   return Number.isFinite(value) && value > 0
     ? Math.round(value * 100) / 100
     : null
-}
-
-const extractMediaAttrs = (
-  attrs?: Record<string, unknown>
-): {
-  width: number | null
-  height: number | null
-  durationSec: number | null
-  probed: boolean
-  probe: MediaProbeInfo | null
-} => {
-  if (!attrs) {
-    return {
-      width: null,
-      height: null,
-      durationSec: null,
-      probed: false,
-      probe: null,
-    }
-  }
-  const width = asPositiveInt(attrs.width)
-  const height = asPositiveInt(attrs.height)
-  const durationSec = asPositiveInt(attrs.duration_sec)
-  const probed =
-    durationSec !== null ||
-    width !== null ||
-    height !== null ||
-    attrs.media_probed === true
-  const probe: MediaProbeInfo | null =
-    attrs.media_detail_probed === true
-      ? {
-          videoCodec: asNonEmptyString(attrs.video_codec),
-          audioCodec: asNonEmptyString(attrs.audio_codec),
-          container: asNonEmptyString(attrs.container),
-          bitrate: asPositiveInt(attrs.bitrate),
-          fps: asPositiveNumber(attrs.fps),
-          hasAudio: attrs.has_audio === true,
-        }
-      : null
-  return { width, height, durationSec, probed, probe }
 }
 
 const probeDetailedMedia = async (
@@ -347,7 +298,6 @@ export const listMediaItemsFromIndex = async (
       exclude: excludeRules,
       maxDepth: MAX_SCAN_DEPTH,
       limit: MAX_MEDIA_ITEMS - items.length,
-      withAttrs: true,
       signal: options?.signal,
       onItem: (file) => {
         if (items.length >= MAX_MEDIA_ITEMS) return
@@ -356,7 +306,7 @@ export const listMediaItemsFromIndex = async (
         const id = mediaItemIdFor(kind, file.path)
         if (seenIds.has(id)) return
         seenIds.add(id)
-        const meta = extractMediaAttrs(file.attrs)
+        const meta = store.getMeta(file.path, file.size, file.mtime_ms)
         items.push(
           buildMediaItem({
             id,
@@ -366,9 +316,9 @@ export const listMediaItemsFromIndex = async (
             name: file.name,
             size: file.size,
             mtimeMs: file.mtime_ms,
-            width: meta.width,
-            height: meta.height,
-            durationSec: meta.durationSec,
+            width: meta?.width ?? null,
+            height: meta?.height ?? null,
+            durationSec: meta?.durationSec ?? null,
           })
         )
       },
@@ -516,8 +466,7 @@ export const scanMediaLibrary = async (
     filePath: string,
     entryName: string,
     size: number,
-    mtimeMs: number,
-    attrs?: Record<string, unknown>
+    mtimeMs: number
   ): void => {
     if (discovered.length >= MAX_MEDIA_ITEMS) return
     const kind = detectMediaKind(entryName)
@@ -527,7 +476,7 @@ export const scanMediaLibrary = async (
     if (seenIds.has(id)) return
     seenIds.add(id)
 
-    const meta = extractMediaAttrs(attrs)
+    const meta = store.getMeta(filePath, size, mtimeMs)
 
     const item = buildMediaItem({
       id,
@@ -537,14 +486,14 @@ export const scanMediaLibrary = async (
       name: entryName,
       size,
       mtimeMs,
-      width: meta.width,
-      height: meta.height,
-      durationSec: meta.durationSec,
+      width: meta?.width ?? null,
+      height: meta?.height ?? null,
+      durationSec: meta?.durationSec ?? null,
     })
     discovered.push(item)
     counts[kind] += 1
     if (
-      (options?.forceProbe || !meta.probed) &&
+      (options?.forceProbe || !meta) &&
       (kind === "videos" || kind === "music")
     ) {
       needProbe.push({ item, rawMtimeMs: mtimeMs })
@@ -569,7 +518,6 @@ export const scanMediaLibrary = async (
       exclude: excludeRules,
       maxDepth: MAX_SCAN_DEPTH,
       limit: MAX_MEDIA_ITEMS - discovered.length,
-      withAttrs: true,
       signal: options?.signal,
       onItem: (file) => {
         pushCandidate(
@@ -577,8 +525,7 @@ export const scanMediaLibrary = async (
           file.path,
           file.name,
           file.size,
-          file.mtime_ms,
-          file.attrs
+          file.mtime_ms
         )
       },
     })
@@ -587,36 +534,34 @@ export const scanMediaLibrary = async (
 
   flushScanBatch(true)
 
-  // 有界并发元信息探测，并将结果直接回写到 freewind-fs-index attrs.db
+  // 有界并发元信息探测，并将结果批量写回 media_meta 缓存表
   if (needProbe.length > 0 && !options?.signal?.aborted) {
     options?.onProgress?.(snapshotProgress("probing"))
     let cursor = 0
     let pendingProbeBatch: MediaItem[] = []
-    let pendingAttrWrites: FsIndexAttrSetItem[] = []
+    let pendingMetaWrites: MediaMetaUpsertInput[] = []
     let lastProbeFlushAt = 0
 
     const flushProbeBatch = async (force = false): Promise<void> => {
-      if (pendingAttrWrites.length === 0 && pendingProbeBatch.length === 0) {
+      if (pendingMetaWrites.length === 0 && pendingProbeBatch.length === 0) {
         return
       }
       const now = Date.now()
       if (
         !force &&
-        pendingAttrWrites.length < PROBE_BATCH_SIZE &&
+        pendingMetaWrites.length < PROBE_BATCH_SIZE &&
         now - lastProbeFlushAt < PROBE_FLUSH_MS
       ) {
         return
       }
-      const attrBatch = pendingAttrWrites
-      pendingAttrWrites = []
+      const metaBatch = pendingMetaWrites
+      pendingMetaWrites = []
       const uiBatch = pendingProbeBatch
       pendingProbeBatch = []
       lastProbeFlushAt = now
 
-      if (attrBatch.length > 0) {
-        await client
-          .attrsSet(attrBatch, { signal: options?.signal })
-          .catch(() => undefined)
+      if (metaBatch.length > 0) {
+        store.upsertMetaBatch(metaBatch)
       }
       if (streamEnabled && uiBatch.length > 0) {
         options?.onProbeBatch?.(uiBatch, snapshotProgress("probing"))
@@ -636,15 +581,13 @@ export const scanMediaLibrary = async (
           item.durationSec = meta.durationSec
           probedCount += 1
 
-          const attrs: Record<string, unknown> = { media_probed: true }
-          if (meta.width !== null) attrs.width = meta.width
-          if (meta.height !== null) attrs.height = meta.height
-          if (meta.durationSec !== null) attrs.duration_sec = meta.durationSec
-          pendingAttrWrites.push({
+          pendingMetaWrites.push({
             path: item.path,
-            attrs,
             size: item.size,
-            mtime_ms: rawMtimeMs,
+            mtimeMs: rawMtimeMs,
+            width: meta.width,
+            height: meta.height,
+            durationSec: meta.durationSec,
           })
           if (streamEnabled) {
             pendingProbeBatch.push({ ...item })
@@ -1179,7 +1122,6 @@ export const queryMediaItems = async (
       exclude: excludeRules,
       maxDepth: body.recursive ? MAX_SCAN_DEPTH : 1,
       limit: MAX_MEDIA_ITEMS - collected.length,
-      withAttrs: true,
       signal: options?.signal,
       onItem: (file) => {
         if (collected.length >= MAX_MEDIA_ITEMS) return
@@ -1205,7 +1147,7 @@ export const queryMediaItems = async (
         const id = mediaItemIdFor(kind, file.path)
         if (seenIds.has(id)) return
         seenIds.add(id)
-        const meta = extractMediaAttrs(file.attrs)
+        const meta = store.getMeta(file.path, file.size, file.mtime_ms)
         collected.push(
           buildMediaItem({
             id,
@@ -1215,9 +1157,9 @@ export const queryMediaItems = async (
             name: file.name,
             size: file.size,
             mtimeMs: file.mtime_ms,
-            width: meta.width,
-            height: meta.height,
-            durationSec: meta.durationSec,
+            width: meta?.width ?? null,
+            height: meta?.height ?? null,
+            durationSec: meta?.durationSec ?? null,
           })
         )
       },
@@ -1313,24 +1255,12 @@ export const getMediaItemDetail = async (
     throw new PublicOperationError(404, "媒体文件不存在")
   }
 
-  const client = options?.fsIndex ?? getFsIndexClient()
-  let cachedAttrs: Record<string, unknown> | undefined
-  try {
-    const attrItems = await client.attrsGet([normalizedPath], {
-      signal: options?.signal,
-    })
-    if (attrItems[0]?.status === "ok") {
-      cachedAttrs = attrItems[0].attrs
-    }
-  } catch {
-    // 索引未就绪或 attrs 不可用时降级继续返回基础文件信息
-  }
-
-  const meta = extractMediaAttrs(cachedAttrs)
-  let width = meta.width
-  let height = meta.height
-  let durationSec = meta.durationSec
-  let probeInfo: MediaProbeInfo | null = meta.probe
+  const flooredMtimeMs = Math.floor(stat.mtimeMs)
+  const cachedMeta = store.getMeta(normalizedPath, stat.size, flooredMtimeMs)
+  let width = cachedMeta?.width ?? null
+  let height = cachedMeta?.height ?? null
+  let durationSec = cachedMeta?.durationSec ?? null
+  let probeInfo: MediaProbeInfo | null = cachedMeta?.probe ?? null
 
   if (options?.probe && !probeInfo && (kind === "videos" || kind === "music")) {
     const probed = await probeDetailedMedia(normalizedPath)
@@ -1340,42 +1270,18 @@ export const getMediaItemDetail = async (
       durationSec = probed.durationSec ?? durationSec
       probeInfo = probed.probe
 
-      const attrsToWrite: Record<string, unknown> = {
-        media_probed: true,
-        media_detail_probed: true,
-        has_audio: probed.probe.hasAudio,
-      }
-      if (width !== null) attrsToWrite.width = width
-      if (height !== null) attrsToWrite.height = height
-      if (durationSec !== null) attrsToWrite.duration_sec = durationSec
-      if (probed.probe.videoCodec !== null) {
-        attrsToWrite.video_codec = probed.probe.videoCodec
-      }
-      if (probed.probe.audioCodec !== null) {
-        attrsToWrite.audio_codec = probed.probe.audioCodec
-      }
-      if (probed.probe.container !== null) {
-        attrsToWrite.container = probed.probe.container
-      }
-      if (probed.probe.bitrate !== null) {
-        attrsToWrite.bitrate = probed.probe.bitrate
-      }
-      if (probed.probe.fps !== null) {
-        attrsToWrite.fps = probed.probe.fps
-      }
-      await client
-        .attrsSet(
-          [
-            {
-              path: normalizedPath,
-              attrs: attrsToWrite,
-              size: stat.size,
-              mtime_ms: Math.floor(stat.mtimeMs),
-            },
-          ],
-          { signal: options?.signal }
-        )
-        .catch(() => undefined)
+      store.upsertMetaBatch([
+        {
+          path: normalizedPath,
+          size: stat.size,
+          mtimeMs: flooredMtimeMs,
+          width,
+          height,
+          durationSec,
+          detailProbed: true,
+          probe: probed.probe,
+        },
+      ])
     }
   }
 

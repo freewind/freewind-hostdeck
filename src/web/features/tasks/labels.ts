@@ -6,8 +6,6 @@ import { TASK_KINDS, type TaskRecord } from "@shared/api-contract"
  * 未登记的种类直接显示标识本身，不猜测含义：宁可难看，也不要给出错误的名字。
  */
 const KIND_LABELS = {
-  [TASK_KINDS.diskScan]: "磁盘扫描",
-  [TASK_KINDS.diskSnapshotDelete]: "删除快照",
   [TASK_KINDS.fsIndexRebuild]: "重建文件索引",
   [TASK_KINDS.fileCopy]: "复制文件",
   [TASK_KINDS.fileDelete]: "删除文件",
@@ -22,8 +20,6 @@ const KIND_LABELS = {
   [TASK_KINDS.dockerColimaAction]: "Colima 操作",
   [TASK_KINDS.piBenchmark]: "Pi 模型测速",
   [TASK_KINDS.piLab]: "Pi 测试台",
-  [TASK_KINDS.diskEntryReveal]: "在访达中定位",
-  [TASK_KINDS.diskEntryTrash]: "移到废纸篓",
   [TASK_KINDS.trafficSnapshotSave]: "保存流量快照",
   [TASK_KINDS.trafficSnapshotMerge]: "合并流量快照",
   [TASK_KINDS.trafficSnapshotDelete]: "删除流量快照",

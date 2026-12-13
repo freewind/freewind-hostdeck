@@ -5,6 +5,7 @@ import {
   readdirSync,
   realpathSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs"
 import http from "node:http"
@@ -321,7 +322,8 @@ describe("media library endpoints", () => {
     expect(delDirBody.removedItemCount).toBe(1)
     expect(existsSync(subDirPath)).toBe(false)
 
-    // 验证 GET /api/media 直接从 fs-index 返回最新列表，已删目录内容已消失
+    // 写操作不再手工 patch 索引，模拟后台 watch 更新索引后验证已删目录内容消失
+    await fsIndex.update({ full: true })
     const libRes = await fetch(`${base}/api/media`, { headers })
     expect(libRes.status).toBe(200)
     const libBody = (await libRes.json()) as { items: { name: string }[] }
@@ -407,32 +409,42 @@ describe("media library endpoints", () => {
     })
     await fsIndex.update({ full: true })
 
-    // 写入部分缓存属性，验证详情与 duration 排序复用 fs-index attrs
-    await fsIndex.attrsSet([
+    // 写入部分媒体派生元数据缓存，验证详情与 duration 排序复用本地 media_meta 表
+    const alphaPath = path.join(moviesDir, "alpha.mp4")
+    const betaPath = path.join(nestedMoviesDir, "beta.mkv")
+    const alphaStat = statSync(alphaPath)
+    const betaStat = statSync(betaPath)
+    store.upsertMetaBatch([
       {
-        path: path.join(moviesDir, "alpha.mp4"),
-        attrs: {
-          media_probed: true,
-          media_detail_probed: true,
-          width: 1920,
-          height: 1080,
-          duration_sec: 120,
-          video_codec: "h264",
-          audio_codec: "aac",
+        path: alphaPath,
+        size: alphaStat.size,
+        mtimeMs: Math.floor(alphaStat.mtimeMs),
+        width: 1920,
+        height: 1080,
+        durationSec: 120,
+        detailProbed: true,
+        probe: {
+          videoCodec: "h264",
+          audioCodec: "aac",
           container: "mov,mp4",
           bitrate: 2_500_000,
           fps: 30,
-          has_audio: true,
+          hasAudio: true,
         },
       },
       {
-        path: path.join(nestedMoviesDir, "beta.mkv"),
-        attrs: {
-          media_probed: true,
-          duration_sec: 300,
-        },
+        path: betaPath,
+        size: betaStat.size,
+        mtimeMs: Math.floor(betaStat.mtimeMs),
+        width: null,
+        height: null,
+        durationSec: 300,
       },
     ])
+    // 指纹不匹配时自动视为过期，不返回旧元数据
+    expect(
+      store.getMeta(alphaPath, alphaStat.size + 1, alphaStat.mtimeMs)
+    ).toBeNull()
 
     // 2. capabilities 反映就绪状态
     const capReady = await fetch(`${base}/api/media/capabilities`)

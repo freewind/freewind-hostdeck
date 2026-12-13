@@ -1,5 +1,3 @@
-import path from "node:path"
-import { applyFsIndexPatchBestEffort } from "@server/fs-index/client"
 import { type FileBatchResult, TASK_KINDS } from "@shared/api-contract"
 import { FileBatchResultSchema } from "@shared/api-contract/schemas/files"
 import {
@@ -17,7 +15,6 @@ import {
   type FileOperationProgress,
   moveEntries,
   renameEntry,
-  resolveExistingDirectory,
   writeFileContent,
 } from "./service"
 
@@ -77,26 +74,11 @@ export const runCreateTask = async (options: {
     stage: options.kind === "dir" ? "新建文件夹" : "新建文件",
     currentTarget: null,
   })
-  const createdPath =
-    options.kind === "dir"
-      ? await createDirectory(options.parentPath, options.name)
-      : await createFile(options.parentPath, options.name)
-  options.report({
-    done: 1,
-    total: 1,
-    bytesDone: 0,
-    stage: "同步文件索引",
-    currentTarget: createdPath,
-  })
-  await applyFsIndexPatchBestEffort([
-    {
-      op: "upsert",
-      path: createdPath,
-      kind: options.kind,
-      size: 0,
-      mtime_ms: Date.now(),
-    },
-  ])
+  if (options.kind === "dir") {
+    await createDirectory(options.parentPath, options.name)
+  } else {
+    await createFile(options.parentPath, options.name)
+  }
   options.report({
     done: 1,
     total: 1,
@@ -123,15 +105,7 @@ export const runRenameTask = async (options: {
     stage: "重命名",
     currentTarget: options.path,
   })
-  const { from, to } = await renameEntry(options.path, options.name)
-  options.report({
-    done: 1,
-    total: 1,
-    bytesDone: 0,
-    stage: "同步文件索引",
-    currentTarget: to,
-  })
-  await applyFsIndexPatchBestEffort([{ op: "move", from, to }])
+  await renameEntry(options.path, options.name)
   options.report({
     done: 1,
     total: 1,
@@ -158,23 +132,7 @@ export const runWriteContentTask = async (options: {
     stage: "保存内容",
     currentTarget: options.path,
   })
-  const written = await writeFileContent(options.path, options.content)
-  options.report({
-    done: 1,
-    total: 1,
-    bytesDone: bytes,
-    stage: "同步文件索引",
-    currentTarget: written.path,
-  })
-  await applyFsIndexPatchBestEffort([
-    {
-      op: "upsert",
-      path: written.path,
-      kind: "file",
-      size: written.size,
-      mtime_ms: Date.now(),
-    },
-  ])
+  await writeFileContent(options.path, options.content)
   options.report({
     done: 1,
     total: 1,
@@ -201,23 +159,6 @@ export const runDeleteTask = async (options: {
     permanent,
     report: toReport(options.report),
   })
-  // 若目标已不存在于磁盘（例如历史已删但索引尚存的残留条目），也同步从索引中清理
-  const missingPaths = outcome.failed
-    .filter((item) => item.message === "路径不存在")
-    .map((item) => item.path)
-  const pathsToPrune = [...outcome.completed, ...missingPaths]
-  if (pathsToPrune.length > 0) {
-    options.report({
-      done: outcome.completed.length,
-      total: options.paths.length,
-      bytesDone: outcome.bytes ?? 0,
-      stage: "同步文件索引",
-      currentTarget: pathsToPrune[0] ?? null,
-    })
-    await applyFsIndexPatchBestEffort(
-      pathsToPrune.map((p) => ({ op: "delete" as const, path: p }))
-    )
-  }
   return {
     result: toResult(outcome),
     message:
@@ -236,25 +177,6 @@ export const runCopyTask = async (options: {
   const outcome = await copyEntries(options.paths, options.destPath, {
     report: toReport(options.report),
   })
-  if (outcome.completed.length > 0) {
-    const resolvedDest = await resolveExistingDirectory(options.destPath).catch(
-      () => options.destPath
-    )
-    options.report({
-      done: outcome.completed.length,
-      total: options.paths.length,
-      bytesDone: outcome.bytes ?? 0,
-      stage: "同步文件索引",
-      currentTarget: resolvedDest,
-    })
-    await applyFsIndexPatchBestEffort(
-      outcome.completed.map((src) => ({
-        op: "copy" as const,
-        from: src,
-        to: path.join(resolvedDest, path.basename(src)),
-      }))
-    )
-  }
   return {
     result: toResult(outcome),
     message:
@@ -273,25 +195,6 @@ export const runMoveTask = async (options: {
   const outcome = await moveEntries(options.paths, options.destPath, {
     report: toReport(options.report),
   })
-  if (outcome.completed.length > 0) {
-    const resolvedDest = await resolveExistingDirectory(options.destPath).catch(
-      () => options.destPath
-    )
-    options.report({
-      done: outcome.completed.length,
-      total: options.paths.length,
-      bytesDone: outcome.bytes ?? 0,
-      stage: "同步文件索引",
-      currentTarget: resolvedDest,
-    })
-    await applyFsIndexPatchBestEffort(
-      outcome.completed.map((src) => ({
-        op: "move" as const,
-        from: src,
-        to: path.join(resolvedDest, path.basename(src)),
-      }))
-    )
-  }
   return {
     result: toResult(outcome),
     message:

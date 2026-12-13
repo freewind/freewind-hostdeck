@@ -138,6 +138,7 @@ export const filesRoutes = {
     request: { query: FileSearchQuerySchema },
     responses: {
       200: jsonContent(FileSearchResponseSchema, "搜索结果"),
+      ...conflictError,
       ...commonErrorResponses,
     },
   }),

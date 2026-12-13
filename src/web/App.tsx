@@ -26,7 +26,6 @@ import { CaddyPage } from "@web/features/caddy/CaddyPage"
 import { CertificatesPage } from "@web/features/certificates/CertificatesPage"
 import { DashboardPage } from "@web/features/dashboard/DashboardPage"
 import { DatabasePage } from "@web/features/database/DatabasePage"
-import { DiskGrowthPage } from "@web/features/disk-growth/DiskGrowthPage"
 import { DockerPage } from "@web/features/docker/DockerPage"
 import { FilesPage } from "@web/features/files"
 import { FlClashPage } from "@web/features/flclash/FlClashPage"
@@ -318,9 +317,6 @@ export const App = () => {
                         <DashboardPage />
                       ) : null}
                       {effectiveFeature === "files" ? <FilesPage /> : null}
-                      {effectiveFeature === "disk-growth" ? (
-                        <DiskGrowthPage />
-                      ) : null}
                       {effectiveFeature === "fs-index" ? <FsIndexPage /> : null}
                       {effectiveFeature === "processes" ? (
                         <ProcessesPage />

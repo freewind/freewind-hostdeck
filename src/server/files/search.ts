@@ -1,8 +1,5 @@
-import { execFile } from "node:child_process"
 import { promises as fs } from "node:fs"
-import path from "node:path"
-import { promisify } from "node:util"
-import { resolveCliBin } from "@server/common/cli"
+import { PublicOperationError } from "@server/common/public-error"
 import {
   type FreewindFsIndexClient,
   FreewindFsIndexError,
@@ -12,14 +9,10 @@ import { resolveEffectiveFilesSettings } from "@server/server-config/service"
 import type { FileSearchMatch, FileSearchResponse } from "@shared/api-contract"
 import { isInside, resolveExistingDirectory } from "./service"
 
-const execFileAsync = promisify(execFile)
-
-/** 单次实时内容搜索的硬边界：命令超时、读文件上限与数量上限，避免拖垮服务。 */
-export const SEARCH_TIMEOUT_MS = 10_000
+/** 单次内容搜索的硬边界：读文件上限与数量上限，避免拖垮服务。 */
 export const SEARCH_SCANNED_FILE_LIMIT = 2000
 export const SEARCH_MAX_FILE_BYTES = 2 * 1024 * 1024
 export const SEARCH_SNIPPET_MAX_CHARS = 200
-const FIND_MAX_BUFFER = 16 * 1024 * 1024
 
 export type FileSearchInput = {
   root: string
@@ -43,7 +36,7 @@ const matchFuzzySubsequence = (haystack: string, needle: string): boolean => {
   return j === needle.length
 }
 
-/** 文件名匹配：支持子序列模糊（fuzzy）、子串、通配与精确匹配（用于实时扫描回退）。 */
+/** 文件名匹配：支持子序列模糊（fuzzy）、子串、通配与精确匹配。 */
 export const matchFileName = (
   name: string,
   query: string,
@@ -87,30 +80,21 @@ export const findSnippet = (
   return null
 }
 
-/**
- * 用系统 `find` 列出候选文件（实时回退与内容搜索用）。
- */
-export const listCandidateFiles = async (
-  directory: string,
-  maxDepth: number
-): Promise<string[]> => {
-  const findBin = resolveCliBin("find", {
-    candidates: ["/usr/bin/find", "/bin/find"],
-  })
-  const { stdout } = await execFileAsync(
-    findBin,
-    [directory, "-maxdepth", String(maxDepth), "-type", "f", "-print"],
-    { timeout: SEARCH_TIMEOUT_MS, maxBuffer: FIND_MAX_BUFFER }
-  )
-  return stdout.split("\n").filter((line) => line.length > 0)
+const toIndexError = (error: unknown): unknown => {
+  if (error instanceof FreewindFsIndexError && error.isNotReady) {
+    return new PublicOperationError(
+      409,
+      "文件索引尚未建立，请先在「文件索引」中初始化"
+    )
+  }
+  return error
 }
 
 /**
- * 统一搜索入口：
- * - 仅搜文件名（searchContent = false）时，优先调用 `freewind-fs-index search --json`，
- *   支持全盘/子树/当前目录的 fuzzy / substring / wildcard / exact 毫秒级检索，同时命中目录与文件；
- * - 若尚未建立索引，自动回退到实时 `find` 扫描，不阻塞开箱使用；
- * - 开启搜文件内容时，仍走有界实时读取。
+ * 统一搜索入口（严格基于 freewind-fs-index，不再回退 `/usr/bin/find` 实时扫盘）：
+ * - 仅搜文件名（searchContent = false）时，直接调用 `freewind-fs-index search --json`；
+ * - 开启搜文件内容时，由索引给出受限候选文件列表，再逐个读取真实文件内容匹配片段；
+ * - 索引未建立时明确返回 409，由用户先建立索引。
  */
 export const searchFiles = async (
   input: FileSearchInput
@@ -122,10 +106,11 @@ export const searchFiles = async (
       ? await resolveExistingDirectory(effectiveSettings.rootPath)
       : await resolveExistingDirectory(input.root)
 
+  const client = input.fsIndex ?? getFsIndexClient()
+
   if (!input.searchContent) {
-    const client = input.fsIndex ?? getFsIndexClient()
-    try {
-      const res = await client.search({
+    const res = await client
+      .search({
         keyword: input.query,
         roots: [root],
         mode: input.mode,
@@ -134,58 +119,67 @@ export const searchFiles = async (
         kind: "all",
         limit: input.limit,
       })
+      .catch((error) => {
+        throw toIndexError(error)
+      })
 
-      const matches: FileSearchMatch[] = res.items
-        .filter((item) => isInside(root, item.path))
-        .map((item) => ({
-          path: item.path,
-          name: item.name,
-          kind: item.kind,
-          size: item.size,
-          modified: Math.floor(item.mtime_ms / 1000),
-          source: "name",
-          snippet: null,
-          lineNumber: null,
-        }))
+    const matches: FileSearchMatch[] = res.items
+      .filter((item) => isInside(root, item.path))
+      .map((item) => ({
+        path: item.path,
+        name: item.name,
+        kind: item.kind,
+        size: item.size,
+        modified: Math.floor(item.mtime_ms / 1000),
+        source: "name",
+        snippet: null,
+        lineNumber: null,
+      }))
 
-      const scannedCandidates =
-        typeof res.debug?.scanned_candidates === "number"
-          ? res.debug.scanned_candidates
-          : res.total_matches
+    const scannedCandidates =
+      typeof res.debug?.scanned_candidates === "number"
+        ? res.debug.scanned_candidates
+        : res.total_matches
 
-      return {
-        root,
-        query: input.query,
-        matches,
-        scannedFiles: scannedCandidates,
-        truncated: res.truncated,
-        engine: "index",
-        indexedAt:
-          res.indexed_at_ms !== null
-            ? Math.floor(res.indexed_at_ms / 1000)
-            : null,
-        debug: res.debug,
-      }
-    } catch (error) {
-      // 未建索引或 CLI 暂不可用时回退到实时 find 扫描
-      if (!(error instanceof FreewindFsIndexError && error.isNotReady)) {
-        console.warn(
-          "[files/search] freewind-fs-index 检索失败，回退实时扫描:",
-          error instanceof Error ? error.message : String(error)
-        )
-      }
+    return {
+      root,
+      query: input.query,
+      matches,
+      scannedFiles: scannedCandidates,
+      truncated: res.truncated,
+      engine: "index",
+      indexedAt:
+        res.indexed_at_ms !== null
+          ? Math.floor(res.indexed_at_ms / 1000)
+          : null,
+      debug: res.debug,
     }
   }
 
-  // 无索引或需要搜文件内容：回退到有界实时扫描
-  const liveMaxDepth =
-    scope === "global" ? Math.min(input.maxDepth, 4) : input.maxDepth
-  const candidates = await listCandidateFiles(root, liveMaxDepth)
+  // 内容搜索：由索引枚举候选文件（受 maxDepth 和数量上限约束），再读真实文件内容
+  const contentMaxDepth =
+    scope === "current"
+      ? 1
+      : scope === "global"
+        ? Math.min(input.maxDepth, 4)
+        : input.maxDepth
+
+  const candidateRes = await client
+    .search({
+      roots: [root],
+      kind: "file",
+      maxDepth: contentMaxDepth,
+      limit: SEARCH_SCANNED_FILE_LIMIT,
+    })
+    .catch((error) => {
+      throw toIndexError(error)
+    })
+
   const matches: FileSearchMatch[] = []
   let scannedFiles = 0
-  let truncated = false
+  let truncated = candidateRes.truncated
 
-  for (const filePath of candidates) {
+  for (const item of candidateRes.items) {
     if (matches.length >= input.limit) {
       truncated = true
       break
@@ -194,15 +188,15 @@ export const searchFiles = async (
       truncated = true
       break
     }
-    if (!isInside(root, filePath)) continue
+    if (!isInside(root, item.path)) continue
 
-    const info = await fs.stat(filePath).catch(() => null)
+    const info = await fs.stat(item.path).catch(() => null)
     if (!info?.isFile()) continue
     scannedFiles += 1
 
     const base = {
-      path: filePath,
-      name: path.basename(filePath),
+      path: item.path,
+      name: item.name,
       kind: "file" as const,
       size: info.size,
       modified: Math.floor(info.mtimeMs / 1000),
@@ -214,10 +208,9 @@ export const searchFiles = async (
       matches.push({ ...base, source: "name", snippet: null, lineNumber: null })
       continue
     }
-    if (!input.searchContent) continue
     if (info.size > SEARCH_MAX_FILE_BYTES) continue
 
-    const content = await fs.readFile(filePath, "utf8").catch(() => null)
+    const content = await fs.readFile(item.path, "utf8").catch(() => null)
     if (content === null) continue
     const hit = findSnippet(content, input.query, input.caseSensitive)
     if (hit) {
@@ -236,7 +229,10 @@ export const searchFiles = async (
     matches,
     scannedFiles,
     truncated,
-    engine: "live",
-    indexedAt: null,
+    engine: "index",
+    indexedAt:
+      candidateRes.indexed_at_ms !== null
+        ? Math.floor(candidateRes.indexed_at_ms / 1000)
+        : null,
   }
 }

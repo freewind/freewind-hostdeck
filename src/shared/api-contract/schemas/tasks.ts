@@ -2,7 +2,6 @@ import { z } from "zod"
 import { CaddyApplyResultSchema } from "./caddy"
 import { ActionResponseSchema } from "./common"
 import { DatabaseBackupCreatedSchema } from "./database-backups"
-import { ScanTaskResultSchema } from "./disk-growth"
 import { FileBatchResultSchema } from "./files"
 import { FsIndexRebuildResultSchema } from "./fs-index"
 import { PiBenchmarkResultSchema } from "./pi"
@@ -44,8 +43,6 @@ export const TaskStatusSchema = z.enum([
  * 完成处理都取自这里，避免两边各写一份字符串。
  */
 export const TASK_KINDS = {
-  diskScan: "disk_scan",
-  diskSnapshotDelete: "disk_snapshot_delete",
   fsIndexRebuild: "fs_index_rebuild",
   fileCopy: "file_copy",
   fileDelete: "file_delete",
@@ -62,8 +59,6 @@ export const TASK_KINDS = {
   dockerColimaAction: "docker_colima_action",
   piBenchmark: "pi_benchmark",
   piLab: "pi_lab",
-  diskEntryReveal: "disk_entry_reveal",
-  diskEntryTrash: "disk_entry_trash",
   trafficSnapshotSave: "traffic_snapshot_save",
   trafficSnapshotMerge: "traffic_snapshot_merge",
   trafficSnapshotDelete: "traffic_snapshot_delete",
@@ -89,23 +84,6 @@ const taskBase = {
   /** 最近一次进度更新时间，用于判断数据新鲜度。 */
   updatedAt: z.number(),
 }
-
-export const DiskScanTaskSchema = z.object({
-  ...taskBase,
-  kind: z.literal(TASK_KINDS.diskScan),
-  result: ScanTaskResultSchema.nullable(),
-})
-
-/** 删除快照的结果：只报真实删掉的份数，剩余快照由客户端重新读取。 */
-export const DiskSnapshotDeleteResultSchema = z.object({
-  removed: z.number().int().min(0),
-})
-
-export const DiskSnapshotDeleteTaskSchema = z.object({
-  ...taskBase,
-  kind: z.literal(TASK_KINDS.diskSnapshotDelete),
-  result: DiskSnapshotDeleteResultSchema.nullable(),
-})
 
 export const FsIndexRebuildTaskSchema = z.object({
   ...taskBase,
@@ -209,18 +187,6 @@ export const PiBenchmarkTaskSchema = z.object({
   result: PiBenchmarkResultSchema.nullable(),
 })
 
-export const DiskEntryRevealTaskSchema = z.object({
-  ...taskBase,
-  kind: z.literal(TASK_KINDS.diskEntryReveal),
-  result: ActionResponseSchema.nullable(),
-})
-
-export const DiskEntryTrashTaskSchema = z.object({
-  ...taskBase,
-  kind: z.literal(TASK_KINDS.diskEntryTrash),
-  result: ActionResponseSchema.nullable(),
-})
-
 /** Colima 动作同样只返回可读消息。 */
 export const DockerColimaActionTaskSchema = z.object({
   ...taskBase,
@@ -251,8 +217,6 @@ export const DatabaseBackupCreateTaskSchema = z.object({
 
 /** 每种任务的结果结构由 discriminated union 固定，禁止用任意 JSON 承载结果。 */
 export const TaskRecordSchema = z.discriminatedUnion("kind", [
-  DiskScanTaskSchema,
-  DiskSnapshotDeleteTaskSchema,
   FsIndexRebuildTaskSchema,
   FileCopyTaskSchema,
   FileDeleteTaskSchema,
@@ -267,8 +231,6 @@ export const TaskRecordSchema = z.discriminatedUnion("kind", [
   DockerColimaActionTaskSchema,
   PiBenchmarkTaskSchema,
   PiLabTaskSchema,
-  DiskEntryRevealTaskSchema,
-  DiskEntryTrashTaskSchema,
   TrafficSnapshotSaveTaskSchema,
   TrafficSnapshotMergeTaskSchema,
   TrafficSnapshotDeleteTaskSchema,

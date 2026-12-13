@@ -2,7 +2,6 @@
 export const FEATURE_KEYS = [
   "overview",
   "files",
-  "disk-growth",
   "fs-index",
   "processes",
   "traffic",
@@ -31,7 +30,6 @@ export type FeatureKey = (typeof FEATURE_KEYS)[number]
 export const FEATURE_LABELS: Record<FeatureKey, string> = {
   overview: "概览",
   files: "文件管理",
-  "disk-growth": "磁盘增长",
   "fs-index": "文件索引",
   processes: "进程管理",
   traffic: "流量监控",

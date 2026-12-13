@@ -60,13 +60,6 @@ export const ApiPath = {
   flclashGeoipDb: `${API_BASE}/flclash/geoip-db`,
   /** ASN.mmdb：按 ASN 聚合的网段。 */
   flclashAsn: `${API_BASE}/flclash/asn`,
-  diskGrowthScans: `${API_BASE}/disk-growth/scans`,
-  diskGrowthEntries: `${API_BASE}/disk-growth/entries`,
-  diskGrowthTree: `${API_BASE}/disk-growth/tree`,
-  diskGrowthScan: `${API_BASE}/disk-growth/scan`,
-  diskGrowthReveal: `${API_BASE}/disk-growth/reveal`,
-  diskGrowthEntry: `${API_BASE}/disk-growth/entry`,
-  diskGrowthSettings: `${API_BASE}/disk-growth/settings`,
   /** 文件系统索引（由外部 freewind-fs-index CLI 驱动）。 */
   fsIndexStatus: `${API_BASE}/fs-index/status`,
   fsIndexRebuild: `${API_BASE}/fs-index/rebuild`,

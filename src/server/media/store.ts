@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto"
-import { existsSync, mkdirSync } from "node:fs"
+import { mkdirSync } from "node:fs"
 import path from "node:path"
 import { DatabaseSync } from "node:sqlite"
 import { CACHE_DATABASE_FILE, SETTINGS_DATABASE_FILE } from "@server/env"
-import type { MediaFolder } from "@shared/api-contract"
+import type { MediaFolder, MediaProbeInfo } from "@shared/api-contract"
 
 const UNIFIED_FOLDER_KIND = "all"
 
@@ -20,12 +20,71 @@ const SETTINGS_SCHEMA = `
     ON media_folder (kind, created_at, id);
 `
 
+const CACHE_SCHEMA = `
+  DROP TABLE IF EXISTS media_item;
+  CREATE TABLE IF NOT EXISTS media_meta (
+    path TEXT PRIMARY KEY,
+    size INTEGER NOT NULL,
+    mtime_ms INTEGER NOT NULL,
+    width INTEGER,
+    height INTEGER,
+    duration_sec INTEGER,
+    detail_probed INTEGER NOT NULL DEFAULT 0,
+    video_codec TEXT,
+    audio_codec TEXT,
+    container TEXT,
+    bitrate INTEGER,
+    fps REAL,
+    has_audio INTEGER,
+    updated_at INTEGER NOT NULL
+  );
+`
+
 type FolderRow = {
   id: string
   kind: string
   path: string
   label: string
   created_at: number
+}
+
+type MediaMetaRow = {
+  path: string
+  size: number
+  mtime_ms: number
+  width: number | null
+  height: number | null
+  duration_sec: number | null
+  detail_probed: number
+  video_codec: string | null
+  audio_codec: string | null
+  container: string | null
+  bitrate: number | null
+  fps: number | null
+  has_audio: number | null
+  updated_at: number
+}
+
+export type MediaMetaRecord = {
+  path: string
+  size: number
+  mtimeMs: number
+  width: number | null
+  height: number | null
+  durationSec: number | null
+  detailProbed: boolean
+  probe: MediaProbeInfo | null
+}
+
+export type MediaMetaUpsertInput = {
+  path: string
+  size: number
+  mtimeMs: number
+  width: number | null
+  height: number | null
+  durationSec: number | null
+  detailProbed?: boolean
+  probe?: MediaProbeInfo | null
 }
 
 const toFolder = (row: FolderRow): MediaFolder => ({
@@ -35,25 +94,52 @@ const toFolder = (row: FolderRow): MediaFolder => ({
   createdAt: row.created_at,
 })
 
+const toMetaRecord = (row: MediaMetaRow): MediaMetaRecord => ({
+  path: row.path,
+  size: row.size,
+  mtimeMs: row.mtime_ms,
+  width: row.width,
+  height: row.height,
+  durationSec: row.duration_sec,
+  detailProbed: row.detail_probed === 1,
+  probe:
+    row.detail_probed === 1
+      ? {
+          videoCodec: row.video_codec,
+          audioCodec: row.audio_codec,
+          container: row.container,
+          bitrate: row.bitrate,
+          fps: row.fps,
+          hasAudio: row.has_audio === 1,
+        }
+      : null,
+})
+
 /**
- * 媒体库配置存储：仅保存用户配置的媒体目录清单（settings.sqlite3）。
- * 媒体文件列表与视频/音频元信息（width/height/duration_sec）统一由
- * freewind-fs-index（index.fsidx + attrs.db）维护，不再在本地重复建 media_item 缓存表。
+ * 媒体库存储：
+ * - settingsDb（settings.sqlite3）：保存用户配置的媒体目录清单（media_folder）；
+ * - cacheDb（cache.sqlite3）：保存媒体派生元数据缓存（media_meta：宽高、时长与 ffprobe 编解码详情），
+ *   通过 path + size + mtime_ms 校验新鲜度，与 freewind-fs-index 解耦。
  */
 export class MediaStore {
   private readonly settingsDb: DatabaseSync
+  private readonly cacheDb: DatabaseSync
 
   constructor(
     settingsDbPath: string = SETTINGS_DATABASE_FILE,
-    legacyCacheDbPath: string = CACHE_DATABASE_FILE
+    cacheDbPath: string = CACHE_DATABASE_FILE
   ) {
     mkdirSync(path.dirname(settingsDbPath), { recursive: true })
     this.settingsDb = new DatabaseSync(settingsDbPath)
     this.settingsDb.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
     this.settingsDb.exec(SETTINGS_SCHEMA)
 
+    mkdirSync(path.dirname(cacheDbPath), { recursive: true })
+    this.cacheDb = new DatabaseSync(cacheDbPath)
+    this.cacheDb.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
+    this.cacheDb.exec(CACHE_SCHEMA)
+
     this.migrateLegacyFolders()
-    this.dropLegacyMediaItemTable(legacyCacheDbPath)
   }
 
   /** 将历史按 photos/videos/music 拆分的目录配置平滑合并为统一媒体库目录。 */
@@ -99,22 +185,9 @@ export class MediaStore {
     }
   }
 
-  /** 清理历史上保存在 cache.sqlite3 中的冗余 media_item 表。 */
-  private dropLegacyMediaItemTable(cacheDbPath: string): void {
-    if (!existsSync(cacheDbPath)) return
-    let db: DatabaseSync | null = null
-    try {
-      db = new DatabaseSync(cacheDbPath)
-      db.exec("DROP TABLE IF EXISTS media_item;")
-    } catch {
-      // 忽略清理失败，不影响正常启动
-    } finally {
-      db?.close()
-    }
-  }
-
   close(): void {
     this.settingsDb.close()
+    this.cacheDb.close()
   }
 
   listFolders(): MediaFolder[] {
@@ -170,6 +243,130 @@ export class MediaStore {
       .prepare("DELETE FROM media_folder WHERE kind = ? AND id = ?")
       .run(UNIFIED_FOLDER_KIND, folderId)
     return Number(result.changes) > 0
+  }
+
+  /** 按路径 + (size, mtimeMs) 读取新鲜的媒体派生元数据；指纹不匹配视为过期返回 null。 */
+  getMeta(
+    filePath: string,
+    size: number,
+    mtimeMs: number
+  ): MediaMetaRecord | null {
+    const flooredMtime = Math.floor(mtimeMs)
+    const row = this.cacheDb
+      .prepare(
+        `SELECT path, size, mtime_ms, width, height, duration_sec, detail_probed,
+                video_codec, audio_codec, container, bitrate, fps, has_audio, updated_at
+         FROM media_meta
+         WHERE path = ?`
+      )
+      .get(filePath) as MediaMetaRow | undefined
+    if (!row) return null
+    if (row.size !== size || row.mtime_ms !== flooredMtime) return null
+    return toMetaRecord(row)
+  }
+
+  /** 批量写入媒体派生元数据；文件指纹未变且仅写基础探测时保留已有详细编解码字段。 */
+  upsertMetaBatch(items: readonly MediaMetaUpsertInput[]): void {
+    if (items.length === 0) return
+    const now = Date.now()
+    const stmt = this.cacheDb.prepare(`
+      INSERT INTO media_meta (
+        path, size, mtime_ms, width, height, duration_sec, detail_probed,
+        video_codec, audio_codec, container, bitrate, fps, has_audio, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(path) DO UPDATE SET
+        size = excluded.size,
+        mtime_ms = excluded.mtime_ms,
+        width = excluded.width,
+        height = excluded.height,
+        duration_sec = excluded.duration_sec,
+        detail_probed = CASE
+          WHEN excluded.detail_probed = 1 THEN 1
+          WHEN media_meta.size = excluded.size AND media_meta.mtime_ms = excluded.mtime_ms THEN media_meta.detail_probed
+          ELSE 0
+        END,
+        video_codec = CASE
+          WHEN excluded.detail_probed = 1 THEN excluded.video_codec
+          WHEN media_meta.size = excluded.size AND media_meta.mtime_ms = excluded.mtime_ms THEN media_meta.video_codec
+          ELSE NULL
+        END,
+        audio_codec = CASE
+          WHEN excluded.detail_probed = 1 THEN excluded.audio_codec
+          WHEN media_meta.size = excluded.size AND media_meta.mtime_ms = excluded.mtime_ms THEN media_meta.audio_codec
+          ELSE NULL
+        END,
+        container = CASE
+          WHEN excluded.detail_probed = 1 THEN excluded.container
+          WHEN media_meta.size = excluded.size AND media_meta.mtime_ms = excluded.mtime_ms THEN media_meta.container
+          ELSE NULL
+        END,
+        bitrate = CASE
+          WHEN excluded.detail_probed = 1 THEN excluded.bitrate
+          WHEN media_meta.size = excluded.size AND media_meta.mtime_ms = excluded.mtime_ms THEN media_meta.bitrate
+          ELSE NULL
+        END,
+        fps = CASE
+          WHEN excluded.detail_probed = 1 THEN excluded.fps
+          WHEN media_meta.size = excluded.size AND media_meta.mtime_ms = excluded.mtime_ms THEN media_meta.fps
+          ELSE NULL
+        END,
+        has_audio = CASE
+          WHEN excluded.detail_probed = 1 THEN excluded.has_audio
+          WHEN media_meta.size = excluded.size AND media_meta.mtime_ms = excluded.mtime_ms THEN media_meta.has_audio
+          ELSE NULL
+        END,
+        updated_at = excluded.updated_at
+    `)
+
+    this.cacheDb.exec("BEGIN")
+    try {
+      for (const item of items) {
+        const detailProbed = item.detailProbed === true ? 1 : 0
+        const probe = item.probe ?? null
+        stmt.run(
+          item.path,
+          item.size,
+          Math.floor(item.mtimeMs),
+          item.width,
+          item.height,
+          item.durationSec,
+          detailProbed,
+          probe?.videoCodec ?? null,
+          probe?.audioCodec ?? null,
+          probe?.container ?? null,
+          probe?.bitrate ?? null,
+          probe?.fps ?? null,
+          probe ? (probe.hasAudio ? 1 : 0) : null,
+          now
+        )
+      }
+      this.cacheDb.exec("COMMIT")
+    } catch (error) {
+      this.cacheDb.exec("ROLLBACK")
+      throw error
+    }
+  }
+
+  deleteMetaByPaths(paths: readonly string[]): void {
+    if (paths.length === 0) return
+    const stmt = this.cacheDb.prepare("DELETE FROM media_meta WHERE path = ?")
+    this.cacheDb.exec("BEGIN")
+    try {
+      for (const filePath of paths) {
+        stmt.run(filePath)
+      }
+      this.cacheDb.exec("COMMIT")
+    } catch (error) {
+      this.cacheDb.exec("ROLLBACK")
+      throw error
+    }
+  }
+
+  deleteMetaByPrefix(dirPath: string): void {
+    const normalized = dirPath.endsWith("/") ? dirPath.slice(0, -1) : dirPath
+    this.cacheDb
+      .prepare("DELETE FROM media_meta WHERE path = ? OR path LIKE ?")
+      .run(normalized, `${normalized}/%`)
   }
 }
 

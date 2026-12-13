@@ -7,17 +7,11 @@ import {
 } from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { DiskGrowthSettingsStore } from "@server/disk-growth/settings"
-import { DiskGrowthStore } from "@server/disk-growth/store"
-import { runScanTask } from "@server/disk-growth/task"
+import { PublicOperationError } from "@server/common/public-error"
 import { searchFiles } from "@server/files/search"
 import { getChildDirectorySizes } from "@server/files/service"
 import { afterEach, describe, expect, it } from "vitest"
-import {
-  applyFsIndexPatchBestEffort,
-  type CliUpdateProgress,
-  FreewindFsIndexClient,
-} from "./client"
+import { type CliUpdateProgress, FreewindFsIndexClient } from "./client"
 import { runFsIndexRebuildTask } from "./task"
 
 const tempDirs: string[] = []
@@ -228,126 +222,30 @@ describe("FreewindFsIndexClient (real CLI with temp --data-dir)", () => {
     })
     expect(delAttrRes.updated).toBe(1)
 
-    await applyFsIndexPatchBestEffort(
-      [{ op: "delete", path: path.join(rootDir, "docs") }],
-      client
-    )
+    await client.patch([{ op: "delete", path: path.join(rootDir, "docs") }])
     const afterDeleteDocs = await client.browse({ path: rootDir })
     expect(afterDeleteDocs.items.map((i) => i.name)).not.toContain("docs")
 
-    // 9. clean 清空索引后，searchFiles 自动回退到 live 引擎
+    // 9. clean 清空索引后，searchFiles 不再回退 live 扫盘，而是返回 409 提示初始化索引
     const cleanRes = await client.clean()
     expect(cleanRes.removed).toBe(true)
     expect((await client.status()).ready).toBe(false)
 
-    const liveFallback = await searchFiles({
-      root: rootDir,
-      query: "guide",
-      mode: "substring",
-      caseSensitive: false,
-      searchContent: false,
-      scope: "subtree",
-      maxDepth: 5,
-      limit: 20,
-      fsIndex: client,
-    })
-    expect(liveFallback.engine).toBe("live")
-    expect(liveFallback.matches.map((m) => m.name)).toEqual(["guide.txt"])
-  })
-
-  it("disk-growth stores thresholded entries in SQLite and respects minEntrySizeMb setting", async () => {
-    const dataDir = createTempDir("hostdeck-dg-fsidx-")
-    const rootDir = createTempDir("hostdeck-dg-root-")
-    const dbDir = createTempDir("hostdeck-dg-db-")
-    const cacheDb = path.join(dbDir, "cache.sqlite3")
-    const settingsDb = path.join(dbDir, "settings.sqlite3")
-
-    mkdirSync(path.join(rootDir, "big"), { recursive: true })
-    mkdirSync(path.join(rootDir, "small"), { recursive: true })
-    // 2 MB 文件与 1 KB 文件
-    writeFileSync(
-      path.join(rootDir, "big", "blob.bin"),
-      Buffer.alloc(2 * 1024 * 1024)
-    )
-    writeFileSync(path.join(rootDir, "small", "tiny.txt"), "tiny")
-
-    const client = new FreewindFsIndexClient({ dataDir })
-    await client.updateConfig({
-      roots: [rootDir],
-      exclude: "",
-      fold: [],
-      workers: 2,
-      default_search_limit: 50,
-    })
-
-    // 验证默认阈值为 100 MB 且可持久化修改
-    const settingsStore = new DiskGrowthSettingsStore(settingsDb)
-    expect(settingsStore.getSettings().minEntrySizeMb).toBe(100)
-    expect(
-      settingsStore.updateSettings({ minEntrySizeMb: 1 }).minEntrySizeMb
-    ).toBe(1)
-    settingsStore.close()
-
-    // 第一次定时扫描：阈值 1 MB，仅收录 >= 1 MB 的条目
-    const scan1 = await runScanTask({
-      root: rootDir,
-      savedBy: "scheduled",
-      fsIndex: client,
-      databaseFile: cacheDb,
-      settingsDatabaseFile: settingsDb,
-      report: () => {},
-    })
-    expect(scan1.result.saved).toBe(true)
-    expect(scan1.result.snapshotId).toBeGreaterThan(0)
-
-    // 再追加 1 MB 文件，执行第二次定时扫描验证差值计算
-    writeFileSync(
-      path.join(rootDir, "big", "blob2.bin"),
-      Buffer.alloc(1 * 1024 * 1024)
-    )
-    await client.update({ full: true })
-    const scan2 = await runScanTask({
-      root: rootDir,
-      savedBy: "scheduled",
-      fsIndex: client,
-      databaseFile: cacheDb,
-      settingsDatabaseFile: settingsDb,
-      report: () => {},
-    })
-    expect(scan2.result.saved).toBe(true)
-
-    const dgStore = new DiskGrowthStore(cacheDb)
-    try {
-      const snapshots = dgStore.listSnapshots()
-      expect(snapshots.length).toBe(2)
-      const latest = snapshots[0]
-      const prev = snapshots[1]
-      if (!latest || !prev) throw new Error("expected 2 snapshots")
-      const latestId = latest.id
-      const prevId = prev.id
-
-      const rootChildren = await dgStore.listEntries({
-        scanId: latestId,
-        baselineScanId: prevId,
-        parent: rootDir,
+    await expect(
+      searchFiles({
+        root: rootDir,
+        query: "guide",
+        mode: "substring",
+        caseSensitive: false,
+        searchContent: false,
+        scope: "subtree",
+        maxDepth: 5,
+        limit: 20,
+        fsIndex: client,
       })
-      // small 目录（< 1 MB）不应入库，big 目录（3 MB，增长 +1 MB）应入库
-      expect(rootChildren.map((e) => e.name)).toEqual(["big"])
-      expect(rootChildren[0]?.delta).toBe(1 * 1024 * 1024)
-
-      const tree = await dgStore.subtree({
-        scanId: latestId,
-        baselineScanId: prevId,
-        path: rootDir,
-        depth: 3,
-      })
-      expect(tree).not.toBeNull()
-      expect(tree?.children.map((c) => c.name)).toEqual(["big"])
-
-      expect(dgStore.deleteSnapshots([prevId])).toBe(1)
-      expect(dgStore.listSnapshots().length).toBe(1)
-    } finally {
-      dgStore.close()
-    }
+    ).rejects.toMatchObject({
+      status: 409,
+    })
+    expect(PublicOperationError).toBeDefined()
   })
 })

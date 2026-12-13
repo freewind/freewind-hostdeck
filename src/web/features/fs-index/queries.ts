@@ -49,7 +49,6 @@ export const useFsIndexSettingsQuery = () =>
 const invalidateAllIndexConsumers = (queryClient: QueryClient) => {
   void queryClient.invalidateQueries({ queryKey: fsIndexKeys.all })
   void queryClient.invalidateQueries({ queryKey: ["files"] })
-  void queryClient.invalidateQueries({ queryKey: ["disk-growth"] })
 }
 
 export const useCleanFsIndexMutation = () => {

@@ -10,19 +10,6 @@ import {
   runDatabaseBackupCreateTask,
 } from "@server/database/backups/task"
 import {
-  DeleteSnapshotsPayloadSchema,
-  DISCARD_KIND,
-  EntryPathPayloadSchema,
-  REVEAL_KIND,
-  runDeleteScansTask,
-  runRevealEntryTask,
-  runScanTask,
-  runTrashEntryTask,
-  SCAN_KIND,
-  ScanPayloadSchema,
-  TRASH_KIND,
-} from "@server/disk-growth/task"
-import {
   COLIMA_ACTION_KIND,
   runColimaActionTask,
 } from "@server/docker/colima-task"
@@ -180,24 +167,6 @@ export const taskExecutors: TaskExecutor[] = [
     },
   },
   {
-    kind: SCAN_KIND,
-    run: async (payload, context) => {
-      const parsed = ScanPayloadSchema.safeParse(payload)
-      if (!parsed.success) throw new Error("扫描任务载荷非法")
-      const outcome = await runScanTask({
-        root: parsed.data.root,
-        savedBy: parsed.data.savedBy,
-        report: context.report,
-      })
-      return {
-        result: outcome.result,
-        message: outcome.message,
-        // 有不可读项时如实报部分完成，不报成完整成功。
-        status: outcome.incomplete ? "partial" : "done",
-      }
-    },
-  },
-  {
     kind: FS_INDEX_REBUILD_KIND,
     run: async (payload, context) => {
       const parsed = FsIndexRebuildPayloadSchema.safeParse(payload)
@@ -213,30 +182,6 @@ export const taskExecutors: TaskExecutor[] = [
         message: outcome.message,
         status: outcome.incomplete ? "partial" : "done",
       }
-    },
-  },
-  {
-    kind: REVEAL_KIND,
-    run: async (payload, context) => {
-      const parsed = EntryPathPayloadSchema.safeParse(payload)
-      if (!parsed.success) throw new Error("访达定位载荷非法")
-      const outcome = await runRevealEntryTask({
-        path: parsed.data.path,
-        report: context.report,
-      })
-      return { result: outcome.result, message: outcome.message }
-    },
-  },
-  {
-    kind: TRASH_KIND,
-    run: async (payload, context) => {
-      const parsed = EntryPathPayloadSchema.safeParse(payload)
-      if (!parsed.success) throw new Error("移到废纸篓载荷非法")
-      const outcome = await runTrashEntryTask({
-        path: parsed.data.path,
-        report: context.report,
-      })
-      return { result: outcome.result, message: outcome.message }
     },
   },
   {
@@ -357,18 +302,6 @@ export const taskExecutors: TaskExecutor[] = [
     run: async (payload, context) => {
       const outcome = await runCaddyServiceTask({
         payload,
-        report: context.report,
-      })
-      return { result: outcome.result, message: outcome.message }
-    },
-  },
-  {
-    kind: DISCARD_KIND,
-    run: async (payload, context) => {
-      const parsed = DeleteSnapshotsPayloadSchema.safeParse(payload)
-      if (!parsed.success) throw new Error("删除快照任务载荷非法")
-      const outcome = await runDeleteScansTask({
-        scanIds: parsed.data.scanIds,
         report: context.report,
       })
       return { result: outcome.result, message: outcome.message }
