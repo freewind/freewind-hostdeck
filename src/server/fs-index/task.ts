@@ -15,6 +15,7 @@ export const FS_INDEX_REBUILD_KIND = TASK_KINDS.fsIndexRebuild
 export const FsIndexRebuildPayloadSchema = z.object({
   scope: z.enum(["incremental", "full", "directory"]).default("incremental"),
   path: z.string().optional(),
+  paths: z.array(z.string()).optional(),
 })
 
 export type FsIndexRebuildOutcome = {
@@ -67,13 +68,20 @@ export const cliProgressToTaskProgress = (
 export const runFsIndexRebuildTask = async (options: {
   scope: FsIndexRebuildScope
   path?: string
+  paths?: string[]
   report: (progress: TaskProgress) => void
   client?: FreewindFsIndexClient
   signal?: AbortSignal
 }): Promise<FsIndexRebuildOutcome> => {
   const client = options.client ?? getFsIndexClient()
   const scope = options.scope
-  const targetPath = options.path?.trim()
+  const targetPaths = Array.from(
+    new Set(
+      [...(options.paths ?? []), ...(options.path ? [options.path] : [])]
+        .map((item) => item.trim())
+        .filter((item) => item.length > 0)
+    )
+  )
 
   options.report({
     done: 0,
@@ -86,13 +94,14 @@ export const runFsIndexRebuildTask = async (options: {
         : scope === "directory"
           ? "准备更新目录"
           : "检查增量变更",
-    currentTarget: targetPath ?? null,
+    currentTarget: targetPaths[0] ?? null,
   })
 
   const res = await client.update({
     full: scope === "full",
     noFullFallback: scope === "incremental",
-    paths: scope === "directory" && targetPath ? [targetPath] : undefined,
+    paths:
+      scope === "directory" && targetPaths.length > 0 ? targetPaths : undefined,
     signal: options.signal,
     onProgress: (p) => {
       options.report(cliProgressToTaskProgress(p))
@@ -123,8 +132,10 @@ export const runFsIndexRebuildTask = async (options: {
   let message: string
   if (res.mode === "requires_full_scan") {
     message = `需要全量重扫磁盘：${res.fallback_reason ?? "当前无法执行增量更新"}`
-  } else if (scope === "directory" && targetPath) {
-    message = `已更新目录 ${targetPath}（${countSummary}）${skippedSuffix}`
+  } else if (scope === "directory" && targetPaths.length === 1) {
+    message = `已更新目录 ${targetPaths[0]}（${countSummary}）${skippedSuffix}`
+  } else if (scope === "directory" && targetPaths.length > 1) {
+    message = `已更新 ${targetPaths.length} 个目录（${countSummary}）${skippedSuffix}`
   } else if (res.mode === "incremental") {
     message =
       res.changed_dirs && res.changed_dirs > 0

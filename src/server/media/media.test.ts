@@ -171,6 +171,23 @@ describe("media library endpoints", () => {
       "nested.flac",
       "song.mp3",
     ])
+
+    // 1.7 媒体目录新增文件后不手动 update，直接触发 /api/media/scan 应自动更新目录索引并扫出新文件
+    writeFileSync(path.join(mediaDir, "fresh.svg"), "<svg/>")
+    const rescanRes = await fetch(`${base}/api/media/scan`, {
+      method: "POST",
+      headers,
+    })
+    expect(rescanRes.status).toBe(200)
+    const rescanBody = (await rescanRes.json()) as {
+      counts: Record<string, number>
+      items: { name: string }[]
+    }
+    expect(rescanBody.counts.photos).toBe(2)
+    expect(rescanBody.items.some((i) => i.name === "fresh.svg")).toBe(true)
+    // 清理新增文件并同步索引，避免影响后续断言
+    rmSync(path.join(mediaDir, "fresh.svg"))
+    await fetch(`${base}/api/media/scan`, { method: "POST", headers })
     expect(resultEvent?.data.scannedCount).toBe(4)
     expect(resultEvent?.data.counts).toEqual({ photos: 1, videos: 1, music: 2 })
 

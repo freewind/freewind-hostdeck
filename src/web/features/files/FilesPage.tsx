@@ -12,6 +12,7 @@ import {
   uploadFile,
 } from "@shared/client-api"
 import { describeError, formatBytes, formatTimestamp } from "@shared/format"
+import { fsIndexRebuildTaskTarget } from "@shared/task-targets"
 import { useQueryClient } from "@tanstack/react-query"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
@@ -546,7 +547,7 @@ export const FilesPage = () => {
   const rebuildIndexAction = useTaskAction({
     kind: "fs-index:rebuild",
     target: (p: { scope: "incremental" | "directory"; path?: string }) =>
-      p.path ?? "incremental",
+      fsIndexRebuildTaskTarget(p.scope, p.path),
     run: (reqId, p: { scope: "incremental" | "directory"; path?: string }) =>
       rebuildFsIndex(reqId, p),
     onCompleted: async (res) => {
@@ -796,6 +797,8 @@ export const FilesPage = () => {
     onOpenItem: handleOpenItem,
     onOpenInNewTab: (item) =>
       openNewTab({ type: "directory", path: item.path }),
+    onUpdateDirIndex: (item) =>
+      void rebuildIndexAction.run({ scope: "directory", path: item.path }),
     onQuickLook: (item) => setQuickLookPath(item.path),
     onRevealParent: (item) => {
       const parent = dirnameOf(item.path)
@@ -882,6 +885,8 @@ export const FilesPage = () => {
       onRename={(item) => setRenameTarget(item)}
       onDelete={(item) => setDeleteDialog(buildDeleteStateForItems([item]))}
       onMove={(item) => setTransferState({ mode: "move", items: [item] })}
+      onUpdateDirIndex={itemActions.onUpdateDirIndex}
+      updatingDirIndex={rebuildIndexAction.busy}
       onToggleFavorite={(item) => {
         if (favorites.some((f) => f.path === item.path)) {
           removeFavorite(item.path)

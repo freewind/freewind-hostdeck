@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process"
+import { existsSync } from "node:fs"
 import path from "node:path"
 import { promisify } from "node:util"
 import { resolveCliBin } from "@server/common/cli"
@@ -112,10 +113,11 @@ const probeVideoOrAudio = async (
 }
 
 export type MediaScanProgress = {
-  stage: "scanning" | "probing"
+  stage: "indexing" | "scanning" | "probing"
   scannedCount: number
   probedCount: number
   probeTotal: number
+  currentPath?: string | null
   counts: Record<MediaKind, number>
 }
 
@@ -244,12 +246,14 @@ export const scanMediaLibrary = async (
   let probedCount = 0
 
   const snapshotProgress = (
-    stage: MediaScanProgress["stage"]
+    stage: MediaScanProgress["stage"],
+    currentPath: string | null = null
   ): MediaScanProgress => ({
     stage,
     scannedCount: discovered.length,
     probedCount,
     probeTotal: needProbe.length,
+    ...(currentPath !== null ? { currentPath } : {}),
     counts: { ...counts },
   })
 
@@ -267,6 +271,27 @@ export const scanMediaLibrary = async (
     pendingBatch = []
     lastBatchFlushAt = now
     options?.onBatch?.(batch, snapshotProgress("scanning"))
+  }
+
+  const existingFolderPaths = Array.from(
+    new Set(folders.map((folder) => folder.path).filter((p) => existsSync(p)))
+  )
+  if (existingFolderPaths.length > 0) {
+    options?.onProgress?.(
+      snapshotProgress("indexing", existingFolderPaths[0] ?? null)
+    )
+    await client.update({
+      paths: existingFolderPaths,
+      signal: options?.signal,
+      onProgress: (progress) => {
+        options?.onProgress?.(
+          snapshotProgress(
+            "indexing",
+            progress.current_path ?? existingFolderPaths[0] ?? null
+          )
+        )
+      },
+    })
   }
 
   options?.onProgress?.(snapshotProgress("scanning"))

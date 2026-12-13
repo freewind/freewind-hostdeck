@@ -154,6 +154,33 @@ describe("FreewindFsIndexClient (real CLI with temp --data-dir)", () => {
     expect(taskOutcome.result.scope).toBe("directory")
     expect(reportedStages.length).toBeGreaterThan(0)
 
+    // 8.1 runFsIndexRebuildTask 支持一次更新多个目录
+    mkdirSync(path.join(rootDir, "extra-a"), { recursive: true })
+    mkdirSync(path.join(rootDir, "extra-b"), { recursive: true })
+    writeFileSync(
+      path.join(rootDir, "extra-a", "multi_a.ts"),
+      "export const a = 1\n"
+    )
+    writeFileSync(path.join(rootDir, "extra-b", "multi_b.md"), "# b\n")
+    const multiDirOutcome = await runFsIndexRebuildTask({
+      scope: "directory",
+      paths: [path.join(rootDir, "extra-a"), path.join(rootDir, "extra-b")],
+      client,
+      report: () => {},
+    })
+    expect(multiDirOutcome.result.scope).toBe("directory")
+    expect(multiDirOutcome.message).toContain("已更新 2 个目录")
+    const extraSearch = await client.search({
+      keyword: "multi_",
+      mode: "substring",
+      kind: "file",
+      limit: 10,
+    })
+    expect(extraSearch.items.map((i) => i.name).sort()).toEqual([
+      "multi_a.ts",
+      "multi_b.md",
+    ])
+
     // 8.5 patch 直接更新索引（零扫盘）并联动祖先目录聚合大小
     const patchRes = await client.patch([
       { op: "delete", path: path.join(rootDir, "docs", "guide.txt") },

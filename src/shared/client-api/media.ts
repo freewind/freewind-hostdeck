@@ -59,10 +59,11 @@ export type MediaDiscoverProgress = {
 }
 
 export type MediaScanProgress = {
-  stage: "scanning" | "probing"
+  stage: "indexing" | "scanning" | "probing"
   scannedCount: number
   probedCount: number
   probeTotal: number
+  currentPath?: string | null
   counts: {
     photos: number
     videos: number

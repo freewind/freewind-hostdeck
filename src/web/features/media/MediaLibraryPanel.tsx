@@ -605,6 +605,12 @@ export const MediaLibraryPanel = ({
     if (!scanMutation.isPending) return null
     const p = scanMutation.progress
     if (!p) return "正在扫描…"
+    if (p.stage === "indexing") {
+      const leaf = p.currentPath
+        ? p.currentPath.split("/").filter(Boolean).pop()
+        : null
+      return leaf ? `正在更新目录索引（${leaf}）…` : "正在更新目录索引…"
+    }
     if (p.stage === "probing") {
       return `正在读取媒体元信息 ${p.probedCount}/${p.probeTotal}…`
     }

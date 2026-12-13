@@ -181,16 +181,39 @@ export const createFsIndexApp = (
       const headers = c.req.valid("header")
       const body = c.req.valid("json")
       try {
-        const resolvedPath =
-          body.scope === "directory"
-            ? await resolveExistingDirectory(body.path ?? "/")
-            : undefined
+        let resolvedPaths: string[] | undefined
+        if (body.scope === "directory") {
+          const rawPaths = [
+            ...(body.paths ?? []),
+            ...(body.path ? [body.path] : []),
+          ]
+            .map((item) => item.trim())
+            .filter((item) => item.length > 0)
+          const candidates = rawPaths.length > 0 ? rawPaths : ["/"]
+          const resolved: string[] = []
+          for (const candidate of candidates) {
+            const normalized = await resolveExistingDirectory(candidate)
+            if (!resolved.includes(normalized)) {
+              resolved.push(normalized)
+            }
+          }
+          resolvedPaths = resolved
+        }
+        const targetArg =
+          resolvedPaths && resolvedPaths.length === 1
+            ? resolvedPaths[0]
+            : resolvedPaths
         const outcome = await runtime.runner.submit<FsIndexRebuildResult>({
           kind: FS_INDEX_REBUILD_KIND,
-          target: fsIndexRebuildTaskTarget(body.scope, resolvedPath),
+          target: fsIndexRebuildTaskTarget(body.scope, targetArg),
           payload: {
             scope: body.scope,
-            ...(resolvedPath ? { path: resolvedPath } : {}),
+            ...(resolvedPaths && resolvedPaths.length === 1
+              ? { path: resolvedPaths[0] }
+              : {}),
+            ...(resolvedPaths && resolvedPaths.length > 0
+              ? { paths: resolvedPaths }
+              : {}),
           },
           requestId: headers[TASK_REQUEST_ID_HEADER],
           toCompletedResponse: (result) => {

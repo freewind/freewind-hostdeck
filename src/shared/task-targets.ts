@@ -13,11 +13,26 @@ export const scanTaskTarget = (root: string): string => `scan:${root}`
  */
 export const fsIndexRebuildTaskTarget = (
   scope: "full" | "directory" | "incremental",
-  targetPath?: string
-): string =>
-  scope === "full" || scope === "incremental"
-    ? scanTaskTarget("/")
-    : `fs-index:dir:${encodeURIComponent(targetPath ?? "/")}`
+  targetPathOrPaths?: string | readonly string[]
+): string => {
+  if (scope === "full" || scope === "incremental") {
+    return scanTaskTarget("/")
+  }
+  if (Array.isArray(targetPathOrPaths)) {
+    const normalized = Array.from(
+      new Set(targetPathOrPaths.filter(Boolean))
+    ).sort()
+    if (normalized.length === 0) {
+      return `fs-index:dir:${encodeURIComponent("/")}`
+    }
+    const [only] = normalized
+    if (normalized.length === 1 && only) {
+      return `fs-index:dir:${encodeURIComponent(only)}`
+    }
+    return `fs-index:dirs:${normalized.map(encodeURIComponent).join("|")}`
+  }
+  return `fs-index:dir:${encodeURIComponent((targetPathOrPaths as string | undefined) ?? "/")}`
+}
 
 /** 文件单项写操作的展示目标。 */
 export const fileDirectoryTarget = (parentPath: string): string =>

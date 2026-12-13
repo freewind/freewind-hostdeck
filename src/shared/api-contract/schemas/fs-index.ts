@@ -36,8 +36,10 @@ export const FsIndexRebuildScopeSchema = z.enum([
 
 export const FsIndexRebuildBodySchema = z.object({
   scope: FsIndexRebuildScopeSchema.default("incremental"),
-  /** scope 为 directory 时指定要更新的目录路径。 */
+  /** scope 为 directory 时指定要更新的单个目录路径。 */
   path: z.string().optional(),
+  /** scope 为 directory 时指定要批量更新的多个目录路径。 */
+  paths: z.array(z.string().min(1)).optional(),
 })
 
 export const FsIndexRebuildResultSchema = z.object({

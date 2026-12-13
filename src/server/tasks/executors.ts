@@ -205,6 +205,7 @@ export const taskExecutors: TaskExecutor[] = [
       const outcome = await runFsIndexRebuildTask({
         scope: parsed.data.scope,
         path: parsed.data.path,
+        paths: parsed.data.paths,
         report: context.report,
       })
       return {

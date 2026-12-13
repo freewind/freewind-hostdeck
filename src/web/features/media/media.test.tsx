@@ -22,6 +22,7 @@ const mockClientApi = vi.hoisted(() => ({
   deleteMediaItems: vi.fn(),
   deleteMediaDirectory: vi.fn(),
   uploadMediaFile: vi.fn(),
+  rebuildFsIndex: vi.fn(),
   mediaThumbUrl: (id: string, t?: number) =>
     typeof t === "number"
       ? `/api/media/thumb/${id}?t=${t}`
@@ -32,7 +33,13 @@ const mockClientApi = vi.hoisted(() => ({
     `/api/media/download?ids=${ids.join(",")}`,
 }))
 
-vi.mock("@shared/client-api", () => mockClientApi)
+vi.mock("@shared/client-api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@shared/client-api")>()
+  return {
+    ...actual,
+    ...mockClientApi,
+  }
+})
 
 const renderWithQuery = (ui: ReactNode) => {
   const client = new QueryClient({
