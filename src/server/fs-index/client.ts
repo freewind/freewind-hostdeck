@@ -194,8 +194,6 @@ export type FreewindFsIndexClientOptions = {
   dataDir?: string
 }
 
-const DEFAULT_REFRESH_DEBOUNCE_MS = 500
-
 const buildSearchArgs = (
   opts: FsIndexSearchOptions,
   format: "json" | "jsonl"
@@ -244,9 +242,6 @@ const buildSearchArgs = (
 export class FreewindFsIndexClient {
   readonly bin: string
   readonly dataDir?: string
-  private pendingRefreshDirs = new Set<string>()
-  private refreshTimer: ReturnType<typeof setTimeout> | null = null
-  private refreshRunning = false
 
   constructor(options?: FreewindFsIndexClientOptions) {
     this.bin =
@@ -555,67 +550,6 @@ export class FreewindFsIndexClient {
   clean(signal?: AbortSignal): Promise<CliCleanResponse> {
     return this.execJson<CliCleanResponse>(["clean", "--json"], signal)
   }
-
-  /**
-   * 提取受影响路径的父目录并去重，防抖后异步触发 `freewind-fs-index update <dirs...>`。
-   * 写锁冲突或失败时静默记日志，不阻断主请求。
-   */
-  triggerDirectoryRefreshBestEffort(
-    paths: readonly string[],
-    debounceMs = DEFAULT_REFRESH_DEBOUNCE_MS
-  ): void {
-    for (const raw of paths) {
-      const trimmed = raw.trim()
-      if (!trimmed) continue
-      const resolved = path.resolve(trimmed)
-      const parent = path.dirname(resolved)
-      if (parent) this.pendingRefreshDirs.add(parent)
-    }
-    if (this.pendingRefreshDirs.size === 0) return
-
-    if (this.refreshTimer) {
-      clearTimeout(this.refreshTimer)
-    }
-    this.refreshTimer = setTimeout(() => {
-      this.refreshTimer = null
-      void this.flushPendingRefresh()
-    }, debounceMs)
-    if (typeof this.refreshTimer.unref === "function") {
-      this.refreshTimer.unref()
-    }
-  }
-
-  private async flushPendingRefresh(): Promise<void> {
-    if (this.refreshRunning || this.pendingRefreshDirs.size === 0) return
-    const dirs = Array.from(this.pendingRefreshDirs)
-    this.pendingRefreshDirs.clear()
-    this.refreshRunning = true
-    try {
-      await this.update({ paths: dirs })
-    } catch (error) {
-      if (error instanceof FreewindFsIndexError && error.isLockConflict) {
-        // 已有更新进程持有写锁，宽容忽略
-      } else if (error instanceof FreewindFsIndexError && error.isNotReady) {
-        // 尚未建索引，忽略后台局部刷新
-      } else {
-        console.warn(
-          "[fs-index] 后台目录刷新失败（已忽略）:",
-          error instanceof Error ? error.message : String(error)
-        )
-      }
-    } finally {
-      this.refreshRunning = false
-      if (this.pendingRefreshDirs.size > 0 && !this.refreshTimer) {
-        this.refreshTimer = setTimeout(() => {
-          this.refreshTimer = null
-          void this.flushPendingRefresh()
-        }, DEFAULT_REFRESH_DEBOUNCE_MS)
-        if (typeof this.refreshTimer.unref === "function") {
-          this.refreshTimer.unref()
-        }
-      }
-    }
-  }
 }
 
 let sharedClient: FreewindFsIndexClient | null = null
@@ -623,11 +557,4 @@ let sharedClient: FreewindFsIndexClient | null = null
 export const getFsIndexClient = (): FreewindFsIndexClient => {
   sharedClient ??= new FreewindFsIndexClient()
   return sharedClient
-}
-
-export const triggerDirectoryRefreshBestEffort = (
-  paths: readonly string[],
-  client: FreewindFsIndexClient = getFsIndexClient()
-): void => {
-  client.triggerDirectoryRefreshBestEffort(paths)
 }

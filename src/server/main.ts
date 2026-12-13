@@ -7,7 +7,6 @@ import {
 } from "./common/database-maintenance"
 import { runPendingRestore } from "./database/backups/restore"
 import { hasPendingRestoreWork } from "./database/backups/restore-plan"
-import { startScheduler } from "./disk-growth/service"
 import { resolveServerPort, WEB_DIST_DIR } from "./env"
 import { createTaskRuntime } from "./tasks/runtime"
 import { startTrafficSampler } from "./traffic/service"
@@ -40,7 +39,7 @@ const server = serve({ fetch: app.fetch, port, hostname: BIND_HOST }, () => {
   console.log(
     `[hostdeck] 服务已启动：http://127.0.0.1:${port}（监听 ${BIND_HOST}）`
   )
-  startScheduler(tasks.runner)
+  // 禁止后台定时主动触发全盘索引扫描，仅保留手动触发入口。
   startTrafficSampler()
 })
 

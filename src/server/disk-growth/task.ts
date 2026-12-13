@@ -2,7 +2,6 @@ import { CACHE_DATABASE_FILE, SETTINGS_DATABASE_FILE } from "@server/env"
 import {
   type FreewindFsIndexClient,
   getFsIndexClient,
-  triggerDirectoryRefreshBestEffort,
 } from "@server/fs-index/client"
 import { cliProgressToTaskProgress } from "@server/fs-index/task"
 import {
@@ -82,7 +81,6 @@ export const runTrashEntryTask = async (options: {
     currentTarget: options.path,
   })
   const message = await moveToTrash(options.path)
-  triggerDirectoryRefreshBestEffort([options.path])
   options.report({
     done: 1,
     total: 1,

@@ -283,7 +283,7 @@ export const MediaIndexDiscoveryDialog = ({
               <span className="font-medium">
                 {query.progress?.stage === "aggregating"
                   ? "正在汇总目录树…"
-                  : "正在重新扫描全盘文件索引…"}
+                  : "正在从已有文件索引中重新筛选…"}
               </span>
               <span className="font-mono text-muted-foreground tabular-nums">
                 {query.progress?.percent ?? 0}%
@@ -300,7 +300,7 @@ export const MediaIndexDiscoveryDialog = ({
                 <span className="font-medium">
                   {query.progress?.stage === "aggregating"
                     ? "正在汇总目录树…"
-                    : "正在扫描全盘文件索引…"}
+                    : "正在从已有文件索引中筛选…"}
                 </span>
                 <span className="font-mono text-muted-foreground tabular-nums">
                   {query.progress?.percent ?? 0}%

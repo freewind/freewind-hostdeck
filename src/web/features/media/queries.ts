@@ -38,6 +38,7 @@ export const useDiscoverMediaFoldersQuery = (enabled: boolean) => {
     },
     enabled,
     staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false,
   })
   return { ...query, progress }
 }

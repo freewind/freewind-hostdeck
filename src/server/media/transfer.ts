@@ -24,7 +24,6 @@ import {
 } from "@server/common/hono"
 import { PublicOperationError } from "@server/common/public-error"
 import { DATA_DIR } from "@server/env"
-import { triggerDirectoryRefreshBestEffort } from "@server/fs-index/client"
 import { API_BASE } from "@shared/api-path"
 import { detectMediaKind, type MediaKind } from "@shared/media"
 import type { Context } from "hono"
@@ -457,7 +456,6 @@ export const deleteMediaItemsSafe = (
   }
 
   store.deleteItemsByIds(deletedIds)
-  if (deletedPaths.length > 0) triggerDirectoryRefreshBestEffort(deletedPaths)
   return {
     deletedIds,
     failed,
