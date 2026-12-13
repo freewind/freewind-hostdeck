@@ -196,16 +196,21 @@ export const runDeleteTask = async (options: {
   const outcome = await deleteEntries(options.paths, {
     report: toReport(options.report),
   })
-  if (outcome.completed.length > 0) {
+  // 若目标已不存在于磁盘（例如历史已删但索引尚存的残留条目），也同步从索引中清理
+  const missingPaths = outcome.failed
+    .filter((item) => item.message === "路径不存在")
+    .map((item) => item.path)
+  const pathsToPrune = [...outcome.completed, ...missingPaths]
+  if (pathsToPrune.length > 0) {
     options.report({
       done: outcome.completed.length,
       total: options.paths.length,
       bytesDone: outcome.bytes ?? 0,
       stage: "同步文件索引",
-      currentTarget: outcome.completed[0] ?? null,
+      currentTarget: pathsToPrune[0] ?? null,
     })
     await applyFsIndexPatchBestEffort(
-      outcome.completed.map((p) => ({ op: "delete" as const, path: p }))
+      pathsToPrune.map((p) => ({ op: "delete" as const, path: p }))
     )
   }
   return {
