@@ -7,10 +7,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"os/exec"
 	"strconv"
 	"strings"
+	"time"
 
 	"hostdeck/server/internal/cli"
 )
@@ -48,10 +50,24 @@ type FsIndexSearchOptions struct {
 	WithAttrs bool
 }
 
-// FsIndexClient is a self-contained CLI wrapper around freewind-fs-index.
+// FsIndexClient calls freewind-fs-index via HTTP when available, falling back to CLI.
 type FsIndexClient struct {
-	Bin     string
-	DataDir string
+	Bin         string
+	DataDir     string
+	HttpBaseURL string
+	httpClient  *http.Client
+}
+
+func resolveFsIndexHTTPBaseURL() string {
+	raw := strings.TrimSpace(os.Getenv("FREEWIND_FS_INDEX_ADDR"))
+	if raw == "" {
+		raw = "127.0.0.1:47291"
+	}
+	raw = strings.TrimRight(raw, "/")
+	if strings.HasPrefix(strings.ToLower(raw), "http://") || strings.HasPrefix(strings.ToLower(raw), "https://") {
+		return raw
+	}
+	return "http://" + raw
 }
 
 func NewFsIndexClient() *FsIndexClient {
@@ -60,8 +76,10 @@ func NewFsIndexClient() *FsIndexClient {
 		bin = cli.ResolveBin("freewind-fs-index")
 	}
 	return &FsIndexClient{
-		Bin:     bin,
-		DataDir: strings.TrimSpace(os.Getenv("FREEWIND_FS_INDEX_HOME")),
+		Bin:         bin,
+		DataDir:     strings.TrimSpace(os.Getenv("FREEWIND_FS_INDEX_HOME")),
+		HttpBaseURL: resolveFsIndexHTTPBaseURL(),
+		httpClient:  &http.Client{Timeout: 30 * time.Second},
 	}
 }
 
@@ -76,6 +94,21 @@ func (c *FsIndexClient) withBaseArgs(args []string) []string {
 }
 
 func (c *FsIndexClient) Status(ctx context.Context) (FsIndexStatus, error) {
+	if c.DataDir == "" && c.HttpBaseURL != "" && c.httpClient != nil {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.HttpBaseURL+"/api/status", nil)
+		if err == nil {
+			resp, err := c.httpClient.Do(req)
+			if err == nil {
+				defer resp.Body.Close()
+				if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+					var st FsIndexStatus
+					if json.NewDecoder(resp.Body).Decode(&st) == nil {
+						return st, nil
+					}
+				}
+			}
+		}
+	}
 	cmd := exec.CommandContext(ctx, c.Bin, c.withBaseArgs([]string{"status", "--json"})...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
@@ -186,6 +219,58 @@ func (c *FsIndexClient) Patch(ctx context.Context, ops []FsIndexPatchOp) error {
 }
 
 func (c *FsIndexClient) SearchStream(ctx context.Context, opts FsIndexSearchOptions, onItem func(FsIndexEntry)) error {
+	if c.DataDir == "" && c.HttpBaseURL != "" && c.httpClient != nil {
+		bodyMap := map[string]any{
+			"roots":      opts.Roots,
+			"kind":       opts.Kind,
+			"no_hidden":  opts.NoHidden,
+			"extensions": opts.Ext,
+			"exclude":    opts.Exclude,
+			"with_attrs": opts.WithAttrs,
+			"jsonl":      true,
+		}
+		if opts.MaxDepth > 0 {
+			bodyMap["max_depth"] = opts.MaxDepth
+		}
+		if opts.Limit >= 0 {
+			bodyMap["limit"] = opts.Limit
+		}
+		if payload, err := json.Marshal(bodyMap); err == nil {
+			req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.HttpBaseURL+"/api/search", bytes.NewReader(payload))
+			if err == nil {
+				req.Header.Set("Content-Type", "application/json")
+				req.Header.Set("Accept", "application/x-ndjson")
+				resp, err := c.httpClient.Do(req)
+				if err == nil {
+					defer resp.Body.Close()
+					if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+						sc := bufio.NewScanner(resp.Body)
+						sc.Buffer(make([]byte, 64*1024), 4*1024*1024)
+						for sc.Scan() {
+							if ctx.Err() != nil {
+								return errors.New("已取消")
+							}
+							line := strings.TrimSpace(sc.Text())
+							if line == "" {
+								continue
+							}
+							var item FsIndexEntry
+							if json.Unmarshal([]byte(line), &item) != nil {
+								continue
+							}
+							if onItem != nil {
+								onItem(item)
+							}
+						}
+						if ctx.Err() != nil {
+							return errors.New("已取消")
+						}
+						return nil
+					}
+				}
+			}
+		}
+	}
 	args := []string{"search", "--jsonl"}
 	for _, root := range opts.Roots {
 		if strings.TrimSpace(root) != "" {
