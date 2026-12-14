@@ -51,11 +51,11 @@ export const revealInFinder = async (target: string): Promise<string> => {
   return `已在访达中显示：${target}`
 }
 
-/** 移到废纸篓（同名时追加时间戳，避免覆盖；跨卷移动时自动复制后移除源路径）。 */
-export const moveToTrash = async (
+/** 移到废纸篓并返回废纸篓目标路径（同名时追加时间戳，避免覆盖；跨卷移动时自动复制后移除源路径）。 */
+export const moveToTrashWithDest = async (
   target: string,
   options?: { trashDir?: string }
-): Promise<string> => {
+): Promise<{ dest: string; message: string }> => {
   assertExists(target)
   const trashDir = resolveTrashDir(options?.trashDir)
   if (target.startsWith(`${trashDir}${path.sep}`) || target === trashDir) {
@@ -83,5 +83,58 @@ export const moveToTrash = async (
     })
     rmSync(target, { recursive: isDirectory, force: false })
   }
-  return `已移到废纸篓：${target}${isDirectory ? "（目录）" : ""}`
+  return {
+    dest: destination,
+    message: `已移到废纸篓：${target}${isDirectory ? "（目录）" : ""}`,
+  }
+}
+
+/** 移到废纸篓（同名时追加时间戳，避免覆盖；跨卷移动时自动复制后移除源路径）。 */
+export const moveToTrash = async (
+  target: string,
+  options?: { trashDir?: string }
+): Promise<string> => (await moveToTrashWithDest(target, options)).message
+
+/** 从废纸篓恢复到原始路径。 */
+export const restoreFromTrash = async (
+  trashPath: string,
+  sourcePath: string,
+  options?: { trashDir?: string }
+): Promise<void> => {
+  if (!path.isAbsolute(trashPath) || !path.isAbsolute(sourcePath)) {
+    throw new Error("路径必须是绝对路径")
+  }
+  const trashDir = resolveTrashDir(options?.trashDir)
+  const cleanTrash = path.resolve(trashPath)
+  const cleanSource = path.resolve(sourcePath)
+  if (!cleanTrash.startsWith(`${trashDir}${path.sep}`)) {
+    throw new Error("源路径不在废纸篓中")
+  }
+  if (
+    cleanSource === trashDir ||
+    cleanSource.startsWith(`${trashDir}${path.sep}`)
+  ) {
+    throw new Error("目标路径不能位于废纸篓中")
+  }
+  if (!existsSync(cleanTrash)) {
+    throw new Error(`废纸篓中未找到文件：${cleanTrash}`)
+  }
+  if (existsSync(cleanSource)) {
+    throw new Error(`目标路径已存在：${cleanSource}`)
+  }
+  mkdirSync(path.dirname(cleanSource), { recursive: true })
+  const info = lstatSync(cleanTrash)
+  const isDirectory = info.isDirectory()
+  try {
+    renameSync(cleanTrash, cleanSource)
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException | undefined)?.code
+    if (code !== "EXDEV") throw error
+    cpSync(cleanTrash, cleanSource, {
+      recursive: isDirectory,
+      preserveTimestamps: true,
+      verbatimSymlinks: true,
+    })
+    rmSync(cleanTrash, { recursive: isDirectory, force: false })
+  }
 }

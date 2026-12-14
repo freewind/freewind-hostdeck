@@ -23,6 +23,7 @@ import {
   PathQuerySchema,
   PathsQuerySchema,
   RenameEntryBodySchema,
+  RestoreEntriesBodySchema,
   SaveFileContentBodySchema,
   TransferEntriesBodySchema,
   TransferManifestBodySchema,
@@ -122,6 +123,17 @@ export const filesRoutes = {
       200: jsonContent(FileBatchResultSchema, "批量移动结果"),
       202: jsonContent(TaskAcceptedSchema, "已受理后台任务"),
       ...conflictError,
+      ...commonErrorResponses,
+    },
+  }),
+  restoreEntries: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.filesEntriesRestore),
+    request: {
+      body: jsonBody(RestoreEntriesBodySchema),
+    },
+    responses: {
+      200: jsonContent(FileBatchResultSchema, "批量恢复结果"),
       ...commonErrorResponses,
     },
   }),

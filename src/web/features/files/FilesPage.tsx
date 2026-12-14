@@ -9,6 +9,7 @@ import {
   getActiveHostId,
   moveEntries,
   renameEntry,
+  restoreEntries,
   saveFileContent,
   setFsIndexAttrs,
   subscribeActiveHostId,
@@ -667,11 +668,49 @@ export const FilesPage = () => {
       }
       const verb = input.permanent ? "永久删除" : "回收"
       const issueCount = res.failed.length + (res.partial?.length ?? 0)
+      const trashedEntries = !input.permanent ? (res.trashed ?? []) : []
+      const undoAction =
+        trashedEntries.length > 0
+          ? {
+              label: "撤销",
+              onClick: () => {
+                void (async () => {
+                  try {
+                    const restored = await restoreEntries(
+                      trashedEntries,
+                      primaryHostId
+                    )
+                    if (restored.failed.length > 0) {
+                      toast.warning(
+                        `已恢复 ${restored.completed.length} 项，失败 ${restored.failed.length} 项`
+                      )
+                    } else {
+                      toast.success(`已恢复 ${restored.completed.length} 项`)
+                    }
+                    setConfirmedDeletedPaths((prev) =>
+                      prev.filter(
+                        (p) =>
+                          !restored.completed.map(normalizePath).includes(p)
+                      )
+                    )
+                    await invalidateFiles()
+                  } catch (error) {
+                    toast.error(`恢复失败：${describeError(error)}`)
+                  }
+                })()
+              },
+            }
+          : undefined
       if (issueCount === 0) {
-        toast.success(`已${verb} ${completedPaths.length} 项`)
+        toast.success(`已${verb} ${completedPaths.length} 项`, {
+          ...(undoAction ? { action: undoAction, duration: 8000 } : {}),
+        })
       } else {
         toast.warning(
-          `已${verb} ${completedPaths.length} 项，${issueCount} 项需要核实`
+          `已${verb} ${completedPaths.length} 项，${issueCount} 项需要核实`,
+          {
+            ...(undoAction ? { action: undoAction, duration: 8000 } : {}),
+          }
         )
       }
       setSelectedPaths(new Set())
@@ -1135,8 +1174,16 @@ export const FilesPage = () => {
       setLastSelectedPath(item.path)
     },
     onRename: (item) => setRenameTarget(item),
-    onDelete: (items, permanent = false) =>
-      setDeleteDialog(buildDeleteStateForItems(items, permanent)),
+    onDelete: (items, permanent = false) => {
+      if (permanent) {
+        setDeleteDialog(buildDeleteStateForItems(items, true))
+        return
+      }
+      void deleteAction.run({
+        paths: items.map((i) => i.path),
+        permanent: false,
+      })
+    },
     onCopyClipboard: (items) => {
       setClipboard({
         mode: "copy",
@@ -1258,9 +1305,13 @@ export const FilesPage = () => {
       onOpen={handleOpenItem}
       onRevealParent={itemActions.onRevealParent}
       onRename={(item) => setRenameTarget(item)}
-      onDelete={(item, permanent = false) =>
-        setDeleteDialog(buildDeleteStateForItems([item], permanent))
-      }
+      onDelete={(item, permanent = false) => {
+        if (permanent) {
+          setDeleteDialog(buildDeleteStateForItems([item], true))
+          return
+        }
+        void deleteAction.run({ paths: [item.path], permanent: false })
+      }}
       onMove={(item) => setTransferState({ mode: "move", items: [item] })}
       onToggleFavorite={(item) => {
         if (favorites.some((f) => f.path === item.path)) {
@@ -1539,7 +1590,16 @@ export const FilesPage = () => {
                 onOpenDirectory={(dirPath) =>
                   navigate({ type: "directory", path: dirPath })
                 }
-                onRequestDelete={(request) => setDeleteDialog(request)}
+                onRequestDelete={(request) => {
+                  if (request.permanent) {
+                    setDeleteDialog(request)
+                    return
+                  }
+                  void deleteAction.run({
+                    paths: request.paths,
+                    permanent: false,
+                  })
+                }}
               />
             ) : viewMode === "list" ? (
               <FinderListView
@@ -1742,9 +1802,13 @@ export const FilesPage = () => {
         onSaveText={async (filePath, content) => {
           await saveTextAction.run({ path: filePath, content })
         }}
-        onDelete={(item, permanent = false) =>
-          setDeleteDialog(buildDeleteStateForItems([item], permanent))
-        }
+        onDelete={(item, permanent = false) => {
+          if (permanent) {
+            setDeleteDialog(buildDeleteStateForItems([item], true))
+            return
+          }
+          void deleteAction.run({ paths: [item.path], permanent: false })
+        }}
       />
 
       {/* 新建文件夹 / 文件弹窗 */}

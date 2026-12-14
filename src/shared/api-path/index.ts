@@ -73,6 +73,7 @@ export const ApiPath = {
   filesEntryName: `${API_BASE}/files/entries/name`,
   filesEntriesCopy: `${API_BASE}/files/entries/copy`,
   filesEntriesMove: `${API_BASE}/files/entries/move`,
+  filesEntriesRestore: `${API_BASE}/files/entries/restore`,
   filesDirectories: `${API_BASE}/files/directories`,
   filesContent: `${API_BASE}/files/content`,
   filesSearch: `${API_BASE}/files/search`,

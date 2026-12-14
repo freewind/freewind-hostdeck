@@ -19,7 +19,10 @@ import path from "node:path"
 import { pipeline } from "node:stream/promises"
 import { promisify } from "node:util"
 import { resolveCliBin } from "@server/common/cli"
-import { moveToTrash, resolveTrashDir } from "@server/common/file-actions"
+import {
+  moveToTrashWithDest,
+  resolveTrashDir,
+} from "@server/common/file-actions"
 import {
   type AppEnv,
   type AppHono,
@@ -690,11 +693,13 @@ export const deleteMediaItemsSafe = async (
   deletedIds: string[]
   failed: { id: string; reason: string }[]
   message: string
+  trashed?: { sourcePath: string; trashPath: string }[]
 }> => {
   const permanent = options?.permanent === true
   const verb = permanent ? "永久删除" : "回收"
   const deletedIds: string[] = []
   const deletedPaths: string[] = []
+  const trashed: { sourcePath: string; trashPath: string }[] = []
   const failed: { id: string; reason: string }[] = []
 
   for (const id of ids) {
@@ -720,7 +725,8 @@ export const deleteMediaItemsSafe = async (
       if (permanent) {
         unlinkSync(decoded)
       } else {
-        await moveToTrash(decoded)
+        const moved = await moveToTrashWithDest(decoded)
+        trashed.push({ sourcePath: decoded, trashPath: moved.dest })
       }
       deletedIds.push(id)
       deletedPaths.push(decoded)
@@ -743,6 +749,7 @@ export const deleteMediaItemsSafe = async (
       deletedIds.length > 0
         ? `已${verb} ${deletedIds.length} 个文件${failed.length > 0 ? `，${failed.length} 个失败` : ""}`
         : `没有文件被${verb}`,
+    ...(trashed.length > 0 ? { trashed } : {}),
   }
 }
 
@@ -754,6 +761,7 @@ export const deleteMediaDirectorySafe = async (
   deletedDirPath: string
   removedItemCount: number
   message: string
+  trashPath?: string
 }> => {
   const permanent = options?.permanent === true
   const trimmed = rawDirPath.trim()
@@ -795,10 +803,12 @@ export const deleteMediaDirectorySafe = async (
   }
 
   const removedItemCount = countMediaFilesRecursive(realTarget)
+  let trashPath: string | undefined
   if (permanent) {
     rmSync(realTarget, { recursive: true, force: false })
   } else {
-    await moveToTrash(realTarget)
+    const moved = await moveToTrashWithDest(realTarget)
+    trashPath = moved.dest
   }
   store.deleteMetaByPrefix(realTarget)
 
@@ -809,5 +819,6 @@ export const deleteMediaDirectorySafe = async (
     message: permanent
       ? `已从磁盘永久删除目录：${label}`
       : `已回收目录至废纸篓：${label}`,
+    ...(trashPath ? { trashPath } : {}),
   }
 }

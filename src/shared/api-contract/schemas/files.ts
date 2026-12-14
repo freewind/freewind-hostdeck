@@ -186,6 +186,15 @@ export const FileBatchPartialSchema = FileBatchFailureSchema.extend({
   destination: z.string().optional(),
 })
 
+export const TrashedEntrySchema = z.object({
+  sourcePath: z.string(),
+  trashPath: z.string(),
+})
+
+export const RestoreEntriesBodySchema = z.object({
+  entries: z.array(TrashedEntrySchema).min(1),
+})
+
 export const FileBatchResultSchema = z.object({
   completed: z.array(z.string()),
   failed: z.array(FileBatchFailureSchema),
@@ -195,4 +204,6 @@ export const FileBatchResultSchema = z.object({
   skipped: z.array(z.string()),
   /** 复制/移动实际写入的字节数；删除等不适用时为 null。 */
   bytes: z.number().min(0).nullable(),
+  /** 回收至废纸篓的源路径与废纸篓路径映射，供前端撤销恢复使用。 */
+  trashed: z.array(TrashedEntrySchema).optional(),
 })
