@@ -21,7 +21,6 @@ import {
 } from "@shared/api-contract"
 import { databaseBackupRoutes } from "@shared/api-contract/routes/database-backups"
 import { ApiPath } from "@shared/api-path"
-import { formatBytes } from "@shared/format"
 import type { Context } from "hono"
 import { DatabaseBackupError } from "./files"
 import {
@@ -32,11 +31,7 @@ import {
 } from "./restore-plan"
 import { createDatabaseBackupService } from "./service"
 import { DATABASE_BACKUP_CREATE_KIND, databaseBackupTaskTarget } from "./task"
-import {
-  BACKUP_UPLOAD_MAX_BYTES,
-  BACKUP_UPLOAD_TIMEOUT_MS,
-  openBackupDownload,
-} from "./transfer"
+import { BACKUP_UPLOAD_TIMEOUT_MS, openBackupDownload } from "./transfer"
 
 type BackupErrorBody = {
   message: string
@@ -234,15 +229,6 @@ export const registerDatabaseBackupTransferEndpoints = (app: AppHono): void => {
   app.post(ApiPath.databaseBackupUpload, async (c) => {
     try {
       const declared = Number(c.req.header("content-length") ?? 0)
-      if (Number.isFinite(declared) && declared > BACKUP_UPLOAD_MAX_BYTES) {
-        return c.json(
-          {
-            message: `上传文件超过 ${formatBytes(BACKUP_UPLOAD_MAX_BYTES)} 上限`,
-            code: "too_large",
-          },
-          413
-        )
-      }
       const source = webBodyToReadable(c, BACKUP_UPLOAD_TIMEOUT_MS)
       const created = await createDatabaseBackupService().importUpload({
         source,

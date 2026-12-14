@@ -1,5 +1,4 @@
 import {
-  DATABASE_BACKUP_UPLOAD_MAX_BYTES,
   type DatabaseBackup,
   type DatabaseBackupCreated,
   type DatabaseBackupSource,
@@ -11,7 +10,7 @@ import {
   type TransferProgressHandler,
   uploadDatabaseBackup,
 } from "@shared/client-api"
-import { describeError, formatBytes } from "@shared/format"
+import { describeError } from "@shared/format"
 import { databaseBackupTaskTarget } from "@shared/task-targets"
 import { useQueryClient } from "@tanstack/react-query"
 import { useTaskAction } from "@web/hooks/use-task-action"
@@ -110,14 +109,6 @@ export const useBackups = () => {
    */
   const importBackup = async (file: File): Promise<boolean> => {
     if (importing) return false
-    if (file.size > DATABASE_BACKUP_UPLOAD_MAX_BYTES) {
-      toast.error(
-        `${file.name} 有 ${formatBytes(file.size)}，超过 ${formatBytes(
-          DATABASE_BACKUP_UPLOAD_MAX_BYTES
-        )} 上限`
-      )
-      return false
-    }
     const controller = new AbortController()
     importAbort.current = controller
     setImporting(true)
