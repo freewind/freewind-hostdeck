@@ -637,10 +637,6 @@ func (s *Service) handleUploadBackup(w http.ResponseWriter, r *http.Request) {
 			declared = n
 		}
 	}
-	if declared > BackupUploadMaxBytes {
-		writeTransferError(w, newBackupError("too_large", fmt.Sprintf("上传文件超过 %s 上限", formatBytes(BackupUploadMaxBytes))))
-		return
-	}
 
 	origName := ""
 	if rawName := r.Header.Get(originalFileNameHeader); rawName != "" {

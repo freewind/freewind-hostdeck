@@ -670,11 +670,6 @@ func (s *Service) handleUpload(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, httpx.NotFound("目标目录不存在"))
 		return
 	}
-	if r.ContentLength > maxMediaUploadBytes {
-		httpx.WriteError(w, httpx.NewError(http.StatusRequestEntityTooLarge, "上传文件超过 2 GiB 上限"))
-		return
-	}
-
 	destPath := filepath.Join(folder.Path, safeName)
 	partPath := filepath.Join(folder.Path, fmt.Sprintf(".%s.%d.uploading.part", safeName, time.Now().UnixMilli()))
 	defer os.Remove(partPath)
@@ -685,7 +680,7 @@ func (s *Service) handleUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	n, copyErr := io.Copy(out, io.LimitReader(r.Body, maxMediaUploadBytes+1))
+	_, copyErr := io.Copy(out, r.Body)
 	closeErr := out.Close()
 	if copyErr != nil {
 		httpx.WriteError(w, httpx.Internal(copyErr.Error()))
@@ -693,10 +688,6 @@ func (s *Service) handleUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	if closeErr != nil {
 		httpx.WriteError(w, httpx.Internal(closeErr.Error()))
-		return
-	}
-	if n > maxMediaUploadBytes {
-		httpx.WriteError(w, httpx.BadRequest("上传文件超过 2 GiB 上限"))
 		return
 	}
 	if err := os.Rename(partPath, destPath); err != nil {

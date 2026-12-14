@@ -22,8 +22,6 @@ import (
 const (
 	mediaAPIVersion  = 1
 	maxScanDepth     = 12
-	maxMediaItems    = 30_000
-	discoverMaxFiles = 100_000
 	streamBatchSize  = 50
 	streamFlushMs    = 120
 	probeBatchSize   = 10
@@ -320,7 +318,7 @@ func (s *Service) ListMediaItemsFromIndex(ctx context.Context) ([]MediaItem, *in
 	seenIDs := make(map[string]struct{})
 
 	for _, folder := range folders {
-		if ctx.Err() != nil || len(items) >= maxMediaItems {
+		if ctx.Err() != nil {
 			break
 		}
 		err := s.fsIndex.SearchStream(ctx, FsIndexSearchOptions{
@@ -330,11 +328,8 @@ func (s *Service) ListMediaItemsFromIndex(ctx context.Context) ([]MediaItem, *in
 			Ext:      AllMediaExtensions,
 			Exclude:  skipDirExcludes,
 			MaxDepth: maxScanDepth,
-			Limit:    maxMediaItems - len(items),
+			Limit:    0,
 		}, func(file FsIndexEntry) {
-			if len(items) >= maxMediaItems {
-				return
-			}
 			kind := DetectMediaKind(file.Name)
 			if kind == "" {
 				return
@@ -504,9 +499,6 @@ func (s *Service) ScanMediaLibrary(ctx context.Context, opts ScanOptions) (ScanL
 	}
 
 	pushCandidate := func(folderID, filePath, entryName string, size, mtimeMs int64) {
-		if len(discovered) >= maxMediaItems {
-			return
-		}
 		kind := DetectMediaKind(entryName)
 		if kind == "" {
 			return
@@ -553,7 +545,7 @@ func (s *Service) ScanMediaLibrary(ctx context.Context, opts ScanOptions) (ScanL
 	}
 
 	for _, target := range searchTargets {
-		if ctx.Err() != nil || len(discovered) >= maxMediaItems {
+		if ctx.Err() != nil {
 			break
 		}
 		err := s.fsIndex.SearchStream(ctx, FsIndexSearchOptions{
@@ -563,7 +555,7 @@ func (s *Service) ScanMediaLibrary(ctx context.Context, opts ScanOptions) (ScanL
 			Ext:      AllMediaExtensions,
 			Exclude:  skipDirExcludes,
 			MaxDepth: maxScanDepth,
-			Limit:    maxMediaItems - len(discovered),
+			Limit:    0,
 		}, func(file FsIndexEntry) {
 			pushCandidate(target.folderID, file.Path, file.Name, file.Size, file.MtimeMs)
 		})
@@ -742,7 +734,7 @@ func (s *Service) DiscoverMediaDirectories(ctx context.Context, onProgress func(
 		Ext:      AllMediaExtensions,
 		Exclude:  skipDirExcludes,
 		MaxDepth: 64,
-		Limit:    discoverMaxFiles,
+		Limit:    0,
 	}, func(file FsIndexEntry) {
 		matchedFiles++
 		dirPath := path.Dir(file.Path)
@@ -771,7 +763,7 @@ func (s *Service) DiscoverMediaDirectories(ctx context.Context, onProgress func(
 			if scannedNodes > totalNodes {
 				scannedNodes = totalNodes
 			}
-			pct := 10 + int(math.Round((float64(matchedFiles)/float64(discoverMaxFiles))*80))
+			pct := 10 + int(math.Round((float64(matchedFiles)/math.Max(float64(totalNodes), 1))*80))
 			if pct > 90 {
 				pct = 90
 			}
@@ -816,7 +808,7 @@ func (s *Service) DiscoverMediaDirectories(ctx context.Context, onProgress func(
 		RootPath:   "/",
 		TotalFiles: matchedFiles,
 		TotalDirs:  len(dirs),
-		Truncated:  matchedFiles >= discoverMaxFiles,
+		Truncated:  false,
 		IndexedAt:  indexedAt,
 		Dirs:       dirs,
 	}, nil
@@ -886,7 +878,7 @@ func (s *Service) ListMediaFoldersWithStats(ctx context.Context) (MediaFoldersRe
 			Ext:      AllMediaExtensions,
 			Exclude:  skipDirExcludes,
 			MaxDepth: maxScanDepth,
-			Limit:    maxMediaItems,
+			Limit:    0,
 		}, func(file FsIndexEntry) {
 			kind := DetectMediaKind(file.Name)
 			if kind == "" {
@@ -1044,7 +1036,7 @@ func (s *Service) ListMediaDirectories(ctx context.Context, query MediaDirectori
 			Ext:      extensions,
 			Exclude:  skipDirExcludes,
 			MaxDepth: maxScanDepth,
-			Limit:    maxMediaItems,
+			Limit:    0,
 		}, func(file FsIndexEntry) {
 			kind := DetectMediaKind(file.Name)
 			if kind == "" {
@@ -1294,7 +1286,7 @@ func (s *Service) QueryMediaItems(ctx context.Context, body MediaItemsQueryBody)
 	}
 
 	for _, target := range searchTargets {
-		if ctx.Err() != nil || len(collected) >= maxMediaItems {
+		if ctx.Err() != nil {
 			break
 		}
 		err := s.fsIndex.SearchStream(ctx, FsIndexSearchOptions{
@@ -1304,12 +1296,9 @@ func (s *Service) QueryMediaItems(ctx context.Context, body MediaItemsQueryBody)
 			Ext:       extensions,
 			Exclude:   skipDirExcludes,
 			MaxDepth:  maxDepth,
-			Limit:     maxMediaItems - len(collected),
+			Limit:     0,
 			WithAttrs: body.WithAttrs,
 		}, func(file FsIndexEntry) {
-			if len(collected) >= maxMediaItems {
-				return
-			}
 			kind := DetectMediaKind(file.Name)
 			if kind == "" {
 				return

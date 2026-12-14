@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
 	"os"
 	"path/filepath"
 	"sort"
@@ -1533,12 +1532,8 @@ func (s *Service) ReceiveUpload(targetPath, relativePath string, source io.Reade
 	}()
 
 	buf := make([]byte, copyBufferSize)
-	written, err := io.CopyBuffer(out, io.LimitReader(source, MaxUploadBytes+1), buf)
-	if err != nil {
+	if _, err := io.CopyBuffer(out, source, buf); err != nil {
 		return nil, err
-	}
-	if written > MaxUploadBytes {
-		return nil, httpx.NewError(http.StatusRequestEntityTooLarge, "上传文件超过 512 MB 限制")
 	}
 	if err := out.Close(); err != nil {
 		return nil, err

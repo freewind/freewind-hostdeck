@@ -469,10 +469,6 @@ func RegisterRoutes(mux *http.ServeMux, svc *Service, runner *tasks.Runner) {
 			httpx.WriteError(w, httpx.BadRequest("缺少 targetPath 参数"))
 			return
 		}
-		if r.ContentLength > MaxUploadBytes {
-			httpx.WriteError(w, httpx.NewError(http.StatusRequestEntityTooLarge, "上传文件超过 512 MB 限制"))
-			return
-		}
 		file, err := svc.ReceiveUpload(targetPath, relativePath, r.Body)
 		if err != nil {
 			httpx.WriteError(w, err)

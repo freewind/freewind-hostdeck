@@ -73,9 +73,6 @@ func receiveBackupUpload(
 	if err := ensurePrivateDirectory(backupDir); err != nil {
 		return nil, toUploadError(err)
 	}
-	if declaredLength > BackupUploadMaxBytes {
-		return nil, newBackupError("too_large", fmt.Sprintf("上传文件超过 %s 上限", formatBytes(BackupUploadMaxBytes)))
-	}
 	if declaredLength > 0 {
 		needed := requiredBytesFor(declaredLength)
 		avail, err := freeBytesAt(backupDir)
@@ -123,9 +120,6 @@ func receiveBackupUpload(
 		}
 		n, rerr := source.Read(buf)
 		if n > 0 {
-			if int64(n) > BackupUploadMaxBytes-written {
-				return cleanup(newBackupError("too_large", fmt.Sprintf("上传文件超过 %s 上限", formatBytes(BackupUploadMaxBytes))))
-			}
 			if _, werr := f.Write(buf[:n]); werr != nil {
 				return cleanup(werr)
 			}
