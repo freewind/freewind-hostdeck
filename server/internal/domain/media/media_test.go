@@ -186,7 +186,15 @@ func TestHTTPFoldersUploadStreamAndDelete(t *testing.T) {
 		t.Fatalf("expected 403 deleting root dir, got %d: %s", delRootRec.Code, delRootRec.Body.String())
 	}
 
-	// 7. Delete item to trash
+	// 7. Delete item to trash (also patches fake fs-index binary if configured)
+	logFile := filepath.Join(root, "fsindex-patch.log")
+	fakeBin := filepath.Join(root, "freewind-fs-index")
+	script := "#!/bin/sh\nif [ \"$1\" = \"patch\" ]; then\n  cat >> \"" + logFile + "\"\n  echo '{\"applied\":1}'\n  exit 0\nfi\necho '{\"ready\":false}'\n"
+	if err := os.WriteFile(fakeBin, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	svc.fsIndex.Bin = fakeBin
+
 	delItemBody, _ := json.Marshal(DeleteMediaItemsBody{IDs: []string{uploaded.ID}})
 	delItemReq := httptest.NewRequest(http.MethodPost, "/api/media/items/delete", bytes.NewReader(delItemBody))
 	delItemRec := httptest.NewRecorder()
@@ -200,5 +208,38 @@ func TestHTTPFoldersUploadStreamAndDelete(t *testing.T) {
 	}
 	if len(delRes.DeletedIDs) != 1 || len(delRes.Failed) != 0 {
 		t.Fatalf("unexpected delete response: %+v", delRes)
+	}
+	patchRaw, err := os.ReadFile(logFile)
+	if err != nil {
+		t.Fatalf("expected fs-index patch call: %v", err)
+	}
+	var patchOps []FsIndexPatchOp
+	if err := json.Unmarshal(patchRaw, &patchOps); err != nil || len(patchOps) != 1 || patchOps[0].Op != "delete" {
+		t.Fatalf("unexpected patch ops: %s (err=%v)", string(patchRaw), err)
+	}
+
+	// 8. Delete subdirectory to trash also patches fs-index
+	subDir := filepath.Join(mediaDir, "sub")
+	if err := os.MkdirAll(subDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(subDir, "a.jpg"), []byte("jpg"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.Remove(logFile)
+	delSubBody, _ := json.Marshal(DeleteMediaDirectoryBody{DirPath: subDir})
+	delSubReq := httptest.NewRequest(http.MethodPost, "/api/media/directories/delete", bytes.NewReader(delSubBody))
+	delSubRec := httptest.NewRecorder()
+	mux.ServeHTTP(delSubRec, delSubReq)
+	if delSubRec.Code != http.StatusOK {
+		t.Fatalf("delete subdir status=%d body=%s", delSubRec.Code, delSubRec.Body.String())
+	}
+	patchSubRaw, err := os.ReadFile(logFile)
+	if err != nil {
+		t.Fatalf("expected fs-index patch call for dir: %v", err)
+	}
+	var subOps []FsIndexPatchOp
+	if err := json.Unmarshal(patchSubRaw, &subOps); err != nil || len(subOps) != 1 || subOps[0].Op != "delete" {
+		t.Fatalf("unexpected dir patch ops: %s (err=%v)", string(patchSubRaw), err)
 	}
 }

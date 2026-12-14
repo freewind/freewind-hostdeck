@@ -152,6 +152,39 @@ func (c *FsIndexClient) Update(ctx context.Context, paths []string, onProgress f
 	return nil
 }
 
+type FsIndexPatchOp struct {
+	Op   string `json:"op"`
+	Path string `json:"path,omitempty"`
+	From string `json:"from,omitempty"`
+	To   string `json:"to,omitempty"`
+}
+
+func (c *FsIndexClient) Patch(ctx context.Context, ops []FsIndexPatchOp) error {
+	if len(ops) == 0 {
+		return nil
+	}
+	payload, err := json.Marshal(ops)
+	if err != nil {
+		return err
+	}
+	cmd := exec.CommandContext(ctx, c.Bin, c.withBaseArgs([]string{"patch", "--stdin", "--json"})...)
+	cmd.Stdin = bytes.NewReader(payload)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		msg := strings.TrimSpace(stderr.String())
+		if msg == "" {
+			msg = strings.TrimSpace(stdout.String())
+		}
+		if msg == "" {
+			msg = fmt.Sprintf("freewind-fs-index patch 失败: %v", err)
+		}
+		return errors.New(msg)
+	}
+	return nil
+}
+
 func (c *FsIndexClient) SearchStream(ctx context.Context, opts FsIndexSearchOptions, onItem func(FsIndexEntry)) error {
 	args := []string{"search", "--jsonl"}
 	for _, root := range opts.Roots {
@@ -176,7 +209,7 @@ func (c *FsIndexClient) SearchStream(ctx context.Context, opts FsIndexSearchOpti
 	if opts.NoHidden {
 		args = append(args, "--no-hidden")
 	}
-	if opts.Limit > 0 {
+	if opts.Limit >= 0 {
 		args = append(args, "--limit", strconv.Itoa(opts.Limit))
 	}
 	if opts.WithAttrs {

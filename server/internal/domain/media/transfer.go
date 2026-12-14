@@ -509,6 +509,11 @@ func (s *Service) DeleteMediaItemsSafe(ids []string, permanent bool) DeleteMedia
 
 	if len(deletedPaths) > 0 {
 		_ = s.store.DeleteMetaByPaths(deletedPaths)
+		ops := make([]FsIndexPatchOp, 0, len(deletedPaths))
+		for _, p := range deletedPaths {
+			ops = append(ops, FsIndexPatchOp{Op: "delete", Path: p})
+		}
+		_ = s.fsIndex.Patch(context.Background(), ops)
 	}
 
 	msg := fmt.Sprintf("没有文件被%s", verb)
@@ -578,6 +583,7 @@ func (s *Service) DeleteMediaDirectorySafe(rawDirPath string, permanent bool) (D
 		}
 	}
 	_ = s.store.DeleteMetaByPrefix(realTarget)
+	_ = s.fsIndex.Patch(context.Background(), []FsIndexPatchOp{{Op: "delete", Path: realTarget}})
 
 	label := filepath.Base(realTarget)
 	if label == "" || label == "." {
