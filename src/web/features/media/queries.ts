@@ -169,6 +169,19 @@ export const useDeleteMediaItems = () => {
     mutationFn: (input: { ids: string[]; permanent?: boolean }) =>
       deleteMediaItems(input.ids, { permanent: input.permanent }),
     onSuccess: (result, input) => {
+      if (result.deletedIds.length > 0) {
+        const deletedSet = new Set(result.deletedIds)
+        queryClient.setQueryData<MediaLibraryResponse>(
+          mediaKeys.library(),
+          (prev) =>
+            prev
+              ? {
+                  ...prev,
+                  items: prev.items.filter((item) => !deletedSet.has(item.id)),
+                }
+              : prev
+        )
+      }
       void queryClient.invalidateQueries({ queryKey: mediaKeys.all })
       const verb = input.permanent ? "永久删除" : "回收"
       if (result.failed.length > 0) {
@@ -193,6 +206,19 @@ export const useDeleteMediaDirectory = () => {
     mutationFn: (input: { dirPath: string; permanent?: boolean }) =>
       deleteMediaDirectory(input.dirPath, { permanent: input.permanent }),
     onSuccess: (result, input) => {
+      const targetDir = result.deletedDirPath || input.dirPath
+      queryClient.setQueryData<MediaLibraryResponse>(
+        mediaKeys.library(),
+        (prev) =>
+          prev
+            ? {
+                ...prev,
+                items: prev.items.filter(
+                  (item) => !isMediaItemInDir(item.path, targetDir)
+                ),
+              }
+            : prev
+      )
       void queryClient.invalidateQueries({ queryKey: mediaKeys.all })
       toast.success(
         result.message ||

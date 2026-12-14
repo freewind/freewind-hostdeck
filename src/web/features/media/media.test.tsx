@@ -423,6 +423,45 @@ describe("media feature pages", () => {
       removedItemCount: 1,
       message: "已从磁盘永久删除目录：deep",
     })
+    mockClientApi.fetchMediaLibrary.mockResolvedValueOnce({
+      lastScannedAt: 3000,
+      folders: [
+        {
+          id: "f1",
+          path: "/tmp/media",
+          label: "媒体根目录",
+          createdAt: 1000,
+        },
+      ],
+      items: [
+        {
+          id: "root-1",
+          folderId: "f1",
+          kind: "photos",
+          name: "root-b.jpg",
+          path: "/tmp/media/root-b.jpg",
+          ext: "jpg",
+          size: 500,
+          mtimeMs: 1000,
+          durationSec: null,
+          width: 800,
+          height: 600,
+        },
+        {
+          id: "sub-1",
+          folderId: "f1",
+          kind: "photos",
+          name: "sub-a.jpg",
+          path: "/tmp/media/sub/sub-a.jpg",
+          ext: "jpg",
+          size: 3000,
+          mtimeMs: 3000,
+          durationSec: null,
+          width: 800,
+          height: 600,
+        },
+      ],
+    })
     await user.click(
       screen.getByRole("button", { name: "目录 sub/deep 更多操作" })
     )
@@ -437,6 +476,11 @@ describe("media feature pages", () => {
         { permanent: true }
       )
     })
+    // 即使后端 fetchMediaLibrary 尚未同步索引，前端缓存也应立即移除已删除目录下的条目
+    await waitFor(() => {
+      expect(screen.queryByText("deep-c.mp4")).toBeNull()
+      expect(screen.queryByText("sub/deep")).toBeNull()
+    })
 
     // 关闭「按目录分组」并切回列表模式验证排序
     fireEvent.click(groupSwitch)
@@ -449,8 +493,7 @@ describe("media feature pages", () => {
       (li) => li.textContent ?? ""
     )
     expect(listItems[0]).toContain("sub-a.jpg")
-    expect(listItems[1]).toContain("deep-c.mp4")
-    expect(listItems[2]).toContain("root-b.jpg")
+    expect(listItems[1]).toContain("root-b.jpg")
   })
 
   it("支持图片大图左右键切换与视频播放弹窗放大/缩小/还原", async () => {
