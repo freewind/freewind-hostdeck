@@ -6,6 +6,7 @@ import {
   deleteMediaItems,
   discoverMediaFoldersStream,
   fetchMediaLibrary,
+  fetchMediaTrash,
   type MediaDiscoverProgress,
   type MediaScanProgress,
   scanMediaLibraryStream,
@@ -21,13 +22,22 @@ import { toast } from "sonner"
 export const mediaKeys = {
   all: ["media"] as const,
   library: () => ["media", "library"] as const,
+  trash: () => ["media", "trash"] as const,
   discover: () => ["media", "discover"] as const,
 }
 
-export const useMediaLibraryQuery = () =>
+export const useMediaLibraryQuery = (enabled = true) =>
   useQuery({
     queryKey: mediaKeys.library(),
     queryFn: ({ signal }) => fetchMediaLibrary({ signal }),
+    enabled,
+  })
+
+export const useMediaTrashQuery = (enabled = true) =>
+  useQuery({
+    queryKey: mediaKeys.trash(),
+    queryFn: ({ signal }) => fetchMediaTrash({ signal }),
+    enabled,
   })
 
 export const useDiscoverMediaFoldersQuery = (enabled: boolean) => {

@@ -77,6 +77,7 @@ export type FinderDirectoryResult = {
   indexedAt: number | null
   totalCount: number
   truncated: boolean
+  trashPath?: string
 }
 
 /** 读取服务端默认路径（通常是当前用户 Home 目录）。 */
@@ -149,6 +150,7 @@ export const useFinderDirectoryQuery = (
         indexedAt: indexed?.indexedAt ?? null,
         totalCount: items.length,
         truncated: indexed?.truncated ?? false,
+        trashPath: live?.trashPath,
       }
     },
   })

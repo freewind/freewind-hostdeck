@@ -10,6 +10,34 @@ export const MEDIA_FILTER_OPTIONS: readonly {
   { key: "music", label: "音乐" },
 ]
 
+export type MediaSection = "library" | "trash"
+
+export const useMediaSection = (): {
+  section: MediaSection
+  setSection: (next: MediaSection) => void
+} => {
+  const search = useSearch({ strict: false }) as Record<
+    string,
+    string | undefined
+  >
+  const navigate = useNavigate()
+  const section: MediaSection =
+    search.mediaSection === "trash" ? "trash" : "library"
+
+  return {
+    section,
+    setSection: (next: MediaSection) => {
+      void navigate({
+        to: ".",
+        search: (prev: Record<string, string | undefined>) => ({
+          ...prev,
+          mediaSection: next === "trash" ? "trash" : undefined,
+        }),
+      })
+    },
+  }
+}
+
 export const DEFAULT_MEDIA_KINDS: readonly MediaKind[] = MEDIA_KINDS
 
 const parseMediaKinds = (raw: unknown): MediaKind[] => {

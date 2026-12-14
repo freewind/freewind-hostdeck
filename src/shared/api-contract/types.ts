@@ -817,6 +817,7 @@ import type {
   MediaLibraryResponseSchema,
   MediaProbeInfoSchema,
   MediaScanResponseSchema,
+  MediaTrashResponseSchema,
   MediaVideoSamplesBodySchema,
   MediaVideoSamplesErrorItemSchema,
   MediaVideoSamplesResultSchema,
@@ -851,6 +852,7 @@ export type MediaItemDetailResponse = z.infer<
   typeof MediaItemDetailResponseSchema
 >
 export type MediaLibraryResponse = z.infer<typeof MediaLibraryResponseSchema>
+export type MediaTrashResponse = z.infer<typeof MediaTrashResponseSchema>
 export type AddMediaFolderBody = z.infer<typeof AddMediaFolderBodySchema>
 export type MediaDiscoverDir = z.infer<typeof MediaDiscoverDirSchema>
 export type MediaDiscoverResponse = z.infer<typeof MediaDiscoverResponseSchema>

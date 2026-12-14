@@ -20,7 +20,7 @@ import {
 import path from "node:path"
 import type { Readable } from "node:stream"
 import { pipeline } from "node:stream/promises"
-import { moveToTrash } from "@server/common/file-actions"
+import { moveToTrash, resolveTrashDir } from "@server/common/file-actions"
 import { PublicOperationError } from "@server/common/public-error"
 import { getFsIndexClient } from "@server/fs-index/client"
 import { resolveEffectiveFilesSettings } from "@server/server-config/service"
@@ -392,7 +392,11 @@ export const listDirectory = async (
       // 索引读取失败不影响实时目录列表展示
     }
   }
-  return { path: dir, entries: entries.sort(byKindThenName) }
+  return {
+    path: dir,
+    entries: entries.sort(byKindThenName),
+    trashPath: resolveTrashDir(),
+  }
 }
 
 export const createDirectory = async (

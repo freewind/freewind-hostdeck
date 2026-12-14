@@ -44,6 +44,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Trash2,
   Upload,
   X,
 } from "lucide-react"
@@ -86,6 +87,7 @@ const VIEW_MODE_OPTIONS: readonly {
 ]
 
 type MediaToolbarProps = {
+  trashMode?: boolean
   folders: MediaFolder[]
   allItems: MediaItem[]
   selectedDirPath: string
@@ -125,6 +127,7 @@ type MediaToolbarProps = {
 const ACCEPT_EXTENSIONS = ALL_MEDIA_EXTENSIONS.map((ext) => `.${ext}`).join(",")
 
 export const MediaToolbar = ({
+  trashMode = false,
   folders,
   allItems,
   selectedDirPath,
@@ -210,67 +213,69 @@ export const MediaToolbar = ({
           ) : null}
         </InputGroup>
 
-        <div className="inline-flex items-center gap-1">
-          <MediaDirectoryTreePicker
-            folders={folders}
-            items={allItems}
-            selectedPath={selectedDirPath}
-            onSelectPath={onSelectedDirPathChange}
-          />
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon-sm"
-                  disabled={folders.length === 0}
-                  aria-label="当前目录更多操作"
-                  title={
+        {!trashMode ? (
+          <div className="inline-flex items-center gap-1">
+            <MediaDirectoryTreePicker
+              folders={folders}
+              items={allItems}
+              selectedPath={selectedDirPath}
+              onSelectPath={onSelectedDirPathChange}
+            />
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon-sm"
+                    disabled={folders.length === 0}
+                    aria-label="当前目录更多操作"
+                    title={
+                      selectedDirPath
+                        ? `管理当前目录：${selectedDirPath}`
+                        : "当前目录更多操作"
+                    }
+                  />
+                }
+              >
+                <MoreHorizontal className="size-3.5" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                <MediaDirectoryDropdownMenuItems
+                  onRefresh={onRefresh}
+                  refreshing={refreshing}
+                  onUpdateData={onUpdateData}
+                  updating={scanning}
+                  onGenerateVideoSamples={onGenerateCurrentDirVideoSamples}
+                  generatingSamples={generatingSamples}
+                  videoSamplesDisabled={!selectedDirPath}
+                  videoSamplesLabel={
                     selectedDirPath
-                      ? `管理当前目录：${selectedDirPath}`
-                      : "当前目录更多操作"
+                      ? "生成视频样图"
+                      : "生成视频样图（请先选择目录）"
+                  }
+                  onRecycle={onRecycleCurrentDir}
+                  onPermanentDelete={onPermanentDeleteCurrentDir}
+                  deleteDisabled={!selectedDirPath || !canDeleteCurrentDir}
+                  recycleLabel={
+                    !selectedDirPath
+                      ? "回收（请先选择子目录）"
+                      : !canDeleteCurrentDir
+                        ? "根目录不可回收"
+                        : "回收"
+                  }
+                  permanentLabel={
+                    !selectedDirPath
+                      ? "删除（请先选择子目录）"
+                      : !canDeleteCurrentDir
+                        ? "根目录不可删除"
+                        : "删除"
                   }
                 />
-              }
-            >
-              <MoreHorizontal className="size-3.5" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
-              <MediaDirectoryDropdownMenuItems
-                onRefresh={onRefresh}
-                refreshing={refreshing}
-                onUpdateData={onUpdateData}
-                updating={scanning}
-                onGenerateVideoSamples={onGenerateCurrentDirVideoSamples}
-                generatingSamples={generatingSamples}
-                videoSamplesDisabled={!selectedDirPath}
-                videoSamplesLabel={
-                  selectedDirPath
-                    ? "生成视频样图"
-                    : "生成视频样图（请先选择目录）"
-                }
-                onRecycle={onRecycleCurrentDir}
-                onPermanentDelete={onPermanentDeleteCurrentDir}
-                deleteDisabled={!selectedDirPath || !canDeleteCurrentDir}
-                recycleLabel={
-                  !selectedDirPath
-                    ? "回收（请先选择子目录）"
-                    : !canDeleteCurrentDir
-                      ? "根目录不可回收"
-                      : "回收"
-                }
-                permanentLabel={
-                  !selectedDirPath
-                    ? "删除（请先选择子目录）"
-                    : !canDeleteCurrentDir
-                      ? "根目录不可删除"
-                      : "删除"
-                }
-              />
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        ) : null}
 
         {onSortByChange ? (
           <Select
@@ -325,7 +330,7 @@ export const MediaToolbar = ({
           </fieldset>
         ) : null}
 
-        {onGroupByDirectoryChange ? (
+        {!trashMode && onGroupByDirectoryChange ? (
           <label
             htmlFor="media-group-by-directory-switch"
             className="flex cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium select-none"
@@ -385,97 +390,118 @@ export const MediaToolbar = ({
             {selectionMode ? "完成多选" : "多选"}
           </Button>
 
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onOpenFolders}
-          >
-            <FolderCog className="size-3.5" />
-            目录 ({folders.length})
-          </Button>
+          {!trashMode ? (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onOpenFolders}
+              >
+                <FolderCog className="size-3.5" />
+                目录 ({folders.length})
+              </Button>
 
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setDiscoverOpen(true)}
-          >
-            <FolderSearch className="size-3.5" />
-            扫描全部
-          </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setDiscoverOpen(true)}
+              >
+                <FolderSearch className="size-3.5" />
+                扫描全部
+              </Button>
 
-          <div className="inline-flex items-center">
+              <div className="inline-flex items-center">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="rounded-r-none border-r-0"
+                  disabled={folders.length === 0 || refreshing || scanning}
+                  onClick={onRefresh}
+                  title="从文件索引重新读取当前目录"
+                >
+                  <RefreshCw
+                    className={`size-3.5 ${refreshing || scanning ? "animate-spin" : ""}`}
+                  />
+                  {scanning ? "更新中…" : "刷新"}
+                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="rounded-l-none px-1.5"
+                        disabled={folders.length === 0 || scanning}
+                        aria-label="更多刷新与更新选项"
+                      />
+                    }
+                  >
+                    <ChevronDown className="size-3.5" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem
+                      disabled={refreshing || scanning}
+                      onClick={onRefresh}
+                    >
+                      <RefreshCw />
+                      刷新
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      disabled={scanning}
+                      onClick={onUpdateData}
+                    >
+                      <DatabaseZap />
+                      更新数据
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                accept={ACCEPT_EXTENSIONS}
+                className="hidden"
+                onChange={(e) => {
+                  const files = Array.from(e.target.files ?? [])
+                  e.target.value = ""
+                  if (files.length > 0 && uploadTargetFolderId) {
+                    onUploadFiles(uploadTargetFolderId, files)
+                  }
+                }}
+              />
+              <ActionButton
+                type="button"
+                size="sm"
+                busy={uploading}
+                busyLabel="上传中…"
+                disabled={!uploadTargetFolderId}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <Upload className="size-3.5" />
+                上传
+              </ActionButton>
+            </>
+          ) : (
             <Button
               type="button"
               variant="outline"
               size="sm"
-              className="rounded-r-none border-r-0"
-              disabled={folders.length === 0 || refreshing || scanning}
+              disabled={refreshing}
               onClick={onRefresh}
-              title="从文件索引重新读取当前目录"
+              title="从文件索引重新读取回收站"
             >
               <RefreshCw
-                className={`size-3.5 ${refreshing || scanning ? "animate-spin" : ""}`}
+                className={`size-3.5 ${refreshing ? "animate-spin" : ""}`}
               />
-              {scanning ? "更新中…" : "刷新"}
+              刷新
             </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="rounded-l-none px-1.5"
-                    disabled={folders.length === 0 || scanning}
-                    aria-label="更多刷新与更新选项"
-                  />
-                }
-              >
-                <ChevronDown className="size-3.5" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem
-                  disabled={refreshing || scanning}
-                  onClick={onRefresh}
-                >
-                  <RefreshCw />
-                  刷新
-                </DropdownMenuItem>
-                <DropdownMenuItem disabled={scanning} onClick={onUpdateData}>
-                  <DatabaseZap />
-                  更新数据
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-
-          <input
-            ref={fileInputRef}
-            type="file"
-            multiple
-            accept={ACCEPT_EXTENSIONS}
-            className="hidden"
-            onChange={(e) => {
-              const files = Array.from(e.target.files ?? [])
-              e.target.value = ""
-              if (files.length > 0 && uploadTargetFolderId) {
-                onUploadFiles(uploadTargetFolderId, files)
-              }
-            }}
-          />
-          <ActionButton
-            type="button"
-            size="sm"
-            busy={uploading}
-            busyLabel="上传中…"
-            disabled={!uploadTargetFolderId}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            <Upload className="size-3.5" />
-            上传
-          </ActionButton>
+          )}
         </div>
       </div>
 
@@ -516,13 +542,26 @@ export const MediaToolbar = ({
               <Download className="size-3.5" />
               下载{selectedItems.length > 1 ? " (ZIP)" : ""}
             </Button>
-            <RecycleActionButton
-              variant="destructive"
-              size="sm"
-              disabled={selectedItems.length === 0}
-              onRecycle={onRequestRecycle}
-              onPermanentDelete={onRequestPermanentDelete}
-            />
+            {trashMode ? (
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                disabled={selectedItems.length === 0}
+                onClick={onRequestPermanentDelete}
+              >
+                <Trash2 className="size-3.5" />
+                永久删除
+              </Button>
+            ) : (
+              <RecycleActionButton
+                variant="destructive"
+                size="sm"
+                disabled={selectedItems.length === 0}
+                onRecycle={onRequestRecycle}
+                onPermanentDelete={onRequestPermanentDelete}
+              />
+            )}
           </div>
         </div>
       ) : null}

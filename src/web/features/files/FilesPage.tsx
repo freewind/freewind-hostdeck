@@ -1220,6 +1220,7 @@ export const FilesPage = () => {
   const sidebarNode = (
     <FinderSidebar
       homePath={homePath}
+      trashPath={dirQuery.data?.trashPath}
       activeLocation={location}
       favorites={favorites}
       tagsByPath={tagsByPath}

@@ -18,12 +18,15 @@ import {
   PinOff,
   Scale,
   Sparkles,
+  Trash2,
 } from "lucide-react"
 import { useState } from "react"
 import {
   buildDefaultMacPlaces,
   FINDER_TAGS,
   isSameLocation,
+  joinPath,
+  normalizePath,
   SMART_FOLDERS,
 } from "./domain"
 import type {
@@ -55,6 +58,7 @@ const PLACE_ICON = {
 
 type Props = {
   homePath: string
+  trashPath?: string
   activeLocation: FinderLocation
   favorites: FinderFavorite[]
   tagsByPath: Record<string, FinderTagColor[]>
@@ -82,6 +86,7 @@ const parseDraggedPaths = (dt: DataTransfer): string[] => {
 
 export const FinderSidebar = ({
   homePath,
+  trashPath,
   activeLocation,
   favorites,
   tagsByPath,
@@ -93,6 +98,13 @@ export const FinderSidebar = ({
 }: Props) => {
   const [dropTarget, setDropTarget] = useState<string | null>(null)
   const defaultPlaces = buildDefaultMacPlaces(homePath)
+  const normalizedHome = normalizePath(homePath)
+  const resolvedTrashPath =
+    trashPath && trashPath.trim().length > 0
+      ? normalizePath(trashPath)
+      : normalizedHome !== "/"
+        ? joinPath(normalizedHome, ".Trash")
+        : null
 
   const tagCounts = new Map<FinderTagColor, number>()
   for (const colors of Object.values(tagsByPath)) {
@@ -189,6 +201,18 @@ export const FinderSidebar = ({
             )}
           </div>
         </div>
+
+        {/* 回收站（系统废纸篓） */}
+        {resolvedTrashPath ? (
+          <div>
+            <div className="mb-1 px-2 text-[11px] font-semibold tracking-wide text-muted-foreground">
+              回收站
+            </div>
+            <div className="flex flex-col gap-0.5">
+              {renderDropRow(resolvedTrashPath, "回收站", Trash2)}
+            </div>
+          </div>
+        ) : null}
 
         {/* 智能文件夹（fs-index 毫秒级聚合） */}
         <div>

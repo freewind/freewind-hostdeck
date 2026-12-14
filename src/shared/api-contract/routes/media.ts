@@ -30,6 +30,7 @@ import {
   MediaItemsQueryResponseSchema,
   MediaLibraryResponseSchema,
   MediaScanResponseSchema,
+  MediaTrashResponseSchema,
   MediaVideoSamplesBodySchema,
   MediaVideoSamplesResultSchema,
 } from "../schemas/media"
@@ -40,6 +41,14 @@ export const mediaRoutes = {
     path: toOpenApiPath(ApiPath.mediaLibrary),
     responses: {
       200: jsonContent(MediaLibraryResponseSchema, "媒体库内容"),
+      ...publicErrorResponses,
+    },
+  }),
+  getMediaTrash: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.mediaTrash),
+    responses: {
+      200: jsonContent(MediaTrashResponseSchema, "媒体回收站内容"),
       ...publicErrorResponses,
     },
   }),
