@@ -121,12 +121,12 @@ export const receiveBackupUpload = async (
   }
 
   const timeoutMs = options.timeoutMs ?? BACKUP_UPLOAD_TIMEOUT_MS
-  const maxBytes = options.maxBytes ?? BACKUP_UPLOAD_MAX_BYTES
+  const maxBytes = options.maxBytes ?? null
   const declared =
     typeof options.declaredLength === "number" && options.declaredLength >= 0
       ? options.declaredLength
       : null
-  if (declared !== null && declared > maxBytes) {
+  if (maxBytes !== null && declared !== null && declared > maxBytes) {
     throw new DatabaseBackupError(
       "too_large",
       `上传文件超过 ${formatBytes(maxBytes)} 上限`
@@ -173,7 +173,7 @@ export const receiveBackupUpload = async (
   try {
     const limiter = new Transform({
       transform(chunk: Buffer, _encoding, callback) {
-        if (chunk.length > maxBytes - bytesWritten) {
+        if (maxBytes !== null && chunk.length > maxBytes - bytesWritten) {
           callback(
             new DatabaseBackupError(
               "too_large",

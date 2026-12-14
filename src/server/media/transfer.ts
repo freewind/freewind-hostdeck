@@ -35,7 +35,6 @@ import type { MediaStore } from "./store"
 
 const execFileAsync = promisify(execFile)
 const THUMB_CACHE_DIR = path.join(DATA_DIR, "media-thumbs")
-const MAX_MEDIA_UPLOAD_BYTES = 2 * 1024 * 1024 * 1024
 const THUMB_CACHE_CONTROL = "private, max-age=86400"
 
 export type ThumbWidthBucket = 320 | 480 | 640
@@ -569,11 +568,6 @@ export const registerMediaTransferEndpoints = (
     if (!folder || !existsSync(folder.path)) {
       return c.json({ message: "目标目录不存在" }, 404)
     }
-    const contentLength = Number(c.req.header("content-length") ?? 0)
-    if (contentLength > MAX_MEDIA_UPLOAD_BYTES) {
-      return c.json({ message: "上传文件超过 2 GiB 上限" }, 413)
-    }
-
     const destPath = path.join(folder.path, safeName)
     const partPath = path.join(
       folder.path,
@@ -582,15 +576,6 @@ export const registerMediaTransferEndpoints = (
     const source = webBodyToReadable(c)
 
     try {
-      let received = 0
-      source.on("data", (chunk: Buffer) => {
-        received += chunk.length
-        if (received > MAX_MEDIA_UPLOAD_BYTES) {
-          source.destroy(
-            new PublicOperationError(400, "上传文件超过 2 GiB 上限")
-          )
-        }
-      })
       await pipeline(source, createWriteStream(partPath))
       renameSync(partPath, destPath)
       const realPath = realpathSync(destPath)

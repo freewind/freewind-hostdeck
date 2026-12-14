@@ -318,10 +318,6 @@ export const registerUploadEndpoint = (app: AppHono): void => {
     if (!targetPath) {
       return c.json({ message: "缺少 targetPath 参数" }, 400)
     }
-    const contentLength = Number(c.req.header("content-length") ?? 0)
-    if (contentLength > 512 * 1024 * 1024) {
-      return c.json({ message: "上传文件超过 512 MB 限制" }, 413)
-    }
     const source = webBodyToReadable(c, 10 * 60 * 1000)
     try {
       const file = await receiveUpload(targetPath, relativePath, source)

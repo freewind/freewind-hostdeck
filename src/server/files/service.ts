@@ -19,7 +19,6 @@ import {
 } from "node:fs/promises"
 import path from "node:path"
 import type { Readable } from "node:stream"
-import { Transform } from "node:stream"
 import { pipeline } from "node:stream/promises"
 import { moveToTrash } from "@server/common/file-actions"
 import { PublicOperationError } from "@server/common/public-error"
@@ -40,7 +39,6 @@ const OPERATION_PART_SUFFIX = ".operation.part"
 
 /** 在线编辑的大小上限，超过直接拒绝，避免把大文件读进内存。 */
 const MAX_EDITABLE_BYTES = 2 * 1024 * 1024
-const MAX_UPLOAD_BYTES = 512 * 1024 * 1024
 
 /** 批量 stat 的批大小，避免一次对大目录的每个条目同时发起请求。 */
 const STAT_BATCH_SIZE = 64
@@ -1241,19 +1239,7 @@ export const receiveUpload = async (
   const output = await open(partPath, "wx")
   const owned = await output.stat()
   try {
-    const limiter = new Transform({
-      transform(chunk: unknown, _encoding, callback) {
-        const data = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk))
-        if (data.length > MAX_UPLOAD_BYTES - bytes) {
-          callback(new Error("上传文件超过 512 MB 限制"))
-          return
-        }
-        bytes += data.length
-        callback(null, data)
-      },
-    })
-    let bytes = 0
-    await pipeline(source, limiter, output.createWriteStream())
+    await pipeline(source, output.createWriteStream())
     const currentDirectory = await lstat(dir)
     if (
       currentDirectory.dev !== directoryInfo.dev ||

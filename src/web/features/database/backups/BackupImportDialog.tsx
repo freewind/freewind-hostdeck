@@ -1,4 +1,3 @@
-import { DATABASE_BACKUP_UPLOAD_MAX_BYTES } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Button } from "@web/components/ui/button"
@@ -41,7 +40,6 @@ export const BackupImportDialog = (props: BackupImportDialogProps) => {
     props
   const [file, setFile] = useState<File | null>(null)
 
-  const tooLarge = file !== null && file.size > DATABASE_BACKUP_UPLOAD_MAX_BYTES
   const percent = progress === null ? null : progressPercent(progress)
 
   const close = (next: boolean): void => {
@@ -58,7 +56,6 @@ export const BackupImportDialog = (props: BackupImportDialogProps) => {
           <DialogDescription>
             选中的 .sqlite3
             文件会复制进备份目录并标记为「导入」来源，原文件不会被移动或删除。
-            上限 {formatBytes(DATABASE_BACKUP_UPLOAD_MAX_BYTES)}。
           </DialogDescription>
         </DialogHeader>
 
@@ -79,16 +76,6 @@ export const BackupImportDialog = (props: BackupImportDialogProps) => {
               已选：{file.name} · {formatBytes(file.size)}
             </p>
           )}
-
-          {tooLarge ? (
-            <Alert variant="destructive">
-              <AlertTitle>文件超过上限</AlertTitle>
-              <AlertDescription>
-                {file === null ? "" : formatBytes(file.size)} 超过{" "}
-                {formatBytes(DATABASE_BACKUP_UPLOAD_MAX_BYTES)}，不会上传。
-              </AlertDescription>
-            </Alert>
-          ) : null}
 
           {importing ? (
             <Alert>
@@ -120,7 +107,7 @@ export const BackupImportDialog = (props: BackupImportDialogProps) => {
             </Button>
           )}
           <Button
-            disabled={file === null || tooLarge || importing}
+            disabled={file === null || importing}
             onClick={() => {
               if (file === null) return
               void onImport(file).then((ok) => {

@@ -36,7 +36,6 @@ const execFileAsync = promisify(execFile)
 
 const MEDIA_API_VERSION = 1
 const MAX_SCAN_DEPTH = 12
-const MAX_MEDIA_ITEMS = 30_000
 const SKIP_DIR_NAMES = [".git", "node_modules", ".Trash", "$RECYCLE.BIN"]
 
 /** 使用可逆 base64url 编码真实路径作为媒体条目 ID，消除对本地 SQLite 映射表的依赖。 */
@@ -291,7 +290,7 @@ export const listMediaItemsFromIndex = async (
   const excludeRules = SKIP_DIR_NAMES.map((name) => `${name}/`)
 
   for (const folder of folders) {
-    if (options?.signal?.aborted || items.length >= MAX_MEDIA_ITEMS) break
+    if (options?.signal?.aborted) break
     await client.searchStream({
       roots: [folder.path],
       kind: "file",
@@ -299,10 +298,9 @@ export const listMediaItemsFromIndex = async (
       ext: extensions,
       exclude: excludeRules,
       maxDepth: MAX_SCAN_DEPTH,
-      limit: MAX_MEDIA_ITEMS - items.length,
+      limit: 0,
       signal: options?.signal,
       onItem: (file) => {
-        if (items.length >= MAX_MEDIA_ITEMS) return
         const kind = detectMediaKind(file.name)
         if (!kind) return
         const id = mediaItemIdFor(kind, file.path)
@@ -470,7 +468,6 @@ export const scanMediaLibrary = async (
     size: number,
     mtimeMs: number
   ): void => {
-    if (discovered.length >= MAX_MEDIA_ITEMS) return
     const kind = detectMediaKind(entryName)
     if (!kind) return
 
@@ -511,7 +508,6 @@ export const scanMediaLibrary = async (
 
   for (const target of searchTargets) {
     if (options?.signal?.aborted) break
-    if (discovered.length >= MAX_MEDIA_ITEMS) break
     await client.searchStream({
       roots: [target.rootPath],
       kind: "file",
@@ -519,7 +515,7 @@ export const scanMediaLibrary = async (
       ext: extensions,
       exclude: excludeRules,
       maxDepth: MAX_SCAN_DEPTH,
-      limit: MAX_MEDIA_ITEMS - discovered.length,
+      limit: 0,
       signal: options?.signal,
       onItem: (file) => {
         pushCandidate(
@@ -614,8 +610,6 @@ export const scanMediaLibrary = async (
   }
 }
 
-const DISCOVER_MAX_FILES = 100_000
-
 export type MediaDiscoverProgress = {
   stage: "scanning" | "aggregating"
   scannedNodes: number
@@ -691,7 +685,7 @@ export const discoverMediaDirectoriesAsync = async (
     ext: [...ALL_MEDIA_EXTENSIONS],
     exclude: SKIP_DIR_NAMES.map((name) => `${name}/`),
     maxDepth: 64,
-    limit: DISCOVER_MAX_FILES,
+    limit: 0,
     signal: options?.signal,
     onItem: (file) => {
       matchedFiles += 1
@@ -718,7 +712,7 @@ export const discoverMediaDirectoriesAsync = async (
           matchedFiles,
           percent: Math.min(
             90,
-            10 + Math.round((matchedFiles / DISCOVER_MAX_FILES) * 80)
+            10 + Math.round((matchedFiles / Math.max(totalNodes, 1)) * 80)
           ),
         })
       }
@@ -738,7 +732,7 @@ export const discoverMediaDirectoriesAsync = async (
     rootPath: "/",
     totalFiles: matchedFiles,
     totalDirs: dirs.length,
-    truncated: matchedFiles >= DISCOVER_MAX_FILES,
+    truncated: false,
     indexedAt:
       status.updated_at_ms !== null
         ? Math.floor(status.updated_at_ms / 1000)
@@ -842,7 +836,7 @@ export const listMediaFoldersWithStats = async (
       ext: extensions,
       exclude: excludeRules,
       maxDepth: MAX_SCAN_DEPTH,
-      limit: MAX_MEDIA_ITEMS,
+      limit: 0,
       signal: options?.signal,
       onItem: (file) => {
         const kind = detectMediaKind(file.name)
@@ -962,7 +956,7 @@ export const listMediaDirectories = async (
       ext: extensions,
       exclude: excludeRules,
       maxDepth: MAX_SCAN_DEPTH,
-      limit: MAX_MEDIA_ITEMS,
+      limit: 0,
       signal: options?.signal,
       onItem: (file) => {
         const kind = detectMediaKind(file.name)
@@ -1115,7 +1109,7 @@ export const queryMediaItems = async (
   const seenIds = new Set<string>()
 
   for (const target of searchTargets) {
-    if (options?.signal?.aborted || collected.length >= MAX_MEDIA_ITEMS) break
+    if (options?.signal?.aborted) break
     await client.searchStream({
       roots: [target.searchRoot],
       kind: "file",
@@ -1123,11 +1117,10 @@ export const queryMediaItems = async (
       ext: extensions,
       exclude: excludeRules,
       maxDepth: body.recursive ? MAX_SCAN_DEPTH : 1,
-      limit: MAX_MEDIA_ITEMS - collected.length,
+      limit: 0,
       withAttrs: body.withAttrs,
       signal: options?.signal,
       onItem: (file) => {
-        if (collected.length >= MAX_MEDIA_ITEMS) return
         const kind = detectMediaKind(file.name)
         if (!kind) return
         if (kindFilter && !kindFilter.has(kind)) return
