@@ -645,10 +645,11 @@ func (s *Service) handleDownload(w http.ResponseWriter, r *http.Request) {
 
 func (s *Service) handleUpload(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	folderID := q.Get("folderId")
+	folderID := strings.TrimSpace(q.Get("folderId"))
+	rawDirPath := strings.TrimSpace(q.Get("dirPath"))
 	rawFileName := q.Get("fileName")
 	safeName := strings.TrimSpace(filepath.Base(rawFileName))
-	if folderID == "" || safeName == "" || safeName == "." || safeName == "/" {
+	if (folderID == "" && rawDirPath == "") || safeName == "" || safeName == "." || safeName == "/" {
 		httpx.WriteError(w, httpx.BadRequest("缺少目标目录或文件名"))
 		return
 	}
@@ -657,10 +658,31 @@ func (s *Service) handleUpload(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, httpx.BadRequest("不支持的文件格式："+safeName))
 		return
 	}
-	folder, err := s.store.GetFolder(folderID)
-	if err != nil {
-		httpx.WriteError(w, err)
-		return
+
+	var folder *MediaFolder
+	var err error
+	if folderID != "" {
+		folder, err = s.store.GetFolder(folderID)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+	}
+	if folder == nil && rawDirPath != "" {
+		cleanTarget := filepath.Clean(rawDirPath)
+		allFolders, ferr := s.store.ListFolders()
+		if ferr != nil {
+			httpx.WriteError(w, ferr)
+			return
+		}
+		for i := range allFolders {
+			f := allFolders[i]
+			rel, rerr := filepath.Rel(filepath.Clean(f.Path), cleanTarget)
+			if rerr == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+				folder = &f
+				break
+			}
+		}
 	}
 	if folder == nil {
 		httpx.WriteError(w, httpx.NotFound("目标目录不存在"))
@@ -670,8 +692,47 @@ func (s *Service) handleUpload(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, httpx.NotFound("目标目录不存在"))
 		return
 	}
-	destPath := filepath.Join(folder.Path, safeName)
-	partPath := filepath.Join(folder.Path, fmt.Sprintf(".%s.%d.uploading.part", safeName, time.Now().UnixMilli()))
+
+	targetDir := folder.Path
+	if rawDirPath != "" {
+		cleanTarget := filepath.Clean(rawDirPath)
+		rel, rerr := filepath.Rel(filepath.Clean(folder.Path), cleanTarget)
+		if rerr != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			httpx.WriteError(w, httpx.BadRequest("目标子目录超出媒体库范围"))
+			return
+		}
+		targetDir = cleanTarget
+		if err := os.MkdirAll(targetDir, 0o755); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+	}
+
+	destPath := filepath.Join(targetDir, safeName)
+	skipIfExists := q.Get("skipIfExists") == "1" || strings.EqualFold(q.Get("skipIfExists"), "true")
+	if skipIfExists {
+		if st, serr := os.Stat(destPath); serr == nil && !st.IsDir() {
+			if r.ContentLength <= 0 || st.Size() == r.ContentLength {
+				realPath, rerr := filepath.EvalSymlinks(destPath)
+				if rerr != nil {
+					realPath = destPath
+				}
+				item := BuildMediaItem(BuildMediaItemInput{
+					ID:       MediaItemIDFor(kind, realPath),
+					Kind:     kind,
+					FolderID: folder.ID,
+					Path:     realPath,
+					Name:     safeName,
+					Size:     st.Size(),
+					MtimeMs:  st.ModTime().UnixMilli(),
+				})
+				httpx.WriteJSON(w, http.StatusOK, item)
+				return
+			}
+		}
+	}
+
+	partPath := filepath.Join(targetDir, fmt.Sprintf(".%s.%d.uploading.part", safeName, time.Now().UnixMilli()))
 	defer os.Remove(partPath)
 
 	out, err := os.OpenFile(partPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
@@ -693,6 +754,12 @@ func (s *Service) handleUpload(w http.ResponseWriter, r *http.Request) {
 	if err := os.Rename(partPath, destPath); err != nil {
 		httpx.WriteError(w, err)
 		return
+	}
+	if rawMtime := strings.TrimSpace(q.Get("mtimeMs")); rawMtime != "" {
+		if ms, perr := strconv.ParseInt(rawMtime, 10, 64); perr == nil && ms > 0 {
+			t := time.UnixMilli(ms)
+			_ = os.Chtimes(destPath, t, t)
+		}
 	}
 
 	realPath, err := filepath.EvalSymlinks(destPath)

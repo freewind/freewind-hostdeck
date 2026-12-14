@@ -12,6 +12,7 @@ import {
   rmSync,
   statSync,
   unlinkSync,
+  utimesSync,
 } from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -576,23 +577,68 @@ export const registerMediaTransferEndpoints = (
   })
 
   app.post(`${API_BASE}/media/upload`, async (c) => {
-    const folderId = c.req.query("folderId") ?? ""
+    const folderId = (c.req.query("folderId") ?? "").trim()
+    const rawDirPath = (c.req.query("dirPath") ?? "").trim()
     const rawFileName = c.req.query("fileName") ?? ""
     const safeName = path.basename(rawFileName).trim()
-    if (!folderId || !safeName) {
+    if ((!folderId && !rawDirPath) || !safeName) {
       return c.json({ message: "缺少目标目录或文件名" }, 400)
     }
     const kind = detectMediaKind(safeName)
     if (!kind) {
       return c.json({ message: `不支持的文件格式：${safeName}` }, 400)
     }
-    const folder = store.getFolder(folderId)
+    let folder = folderId ? store.getFolder(folderId) : null
+    if (!folder && rawDirPath) {
+      const cleanTarget = path.resolve(rawDirPath)
+      folder =
+        store.listFolders().find((f) => {
+          const rel = path.relative(path.resolve(f.path), cleanTarget)
+          return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel))
+        }) ?? null
+    }
     if (!folder || !existsSync(folder.path)) {
       return c.json({ message: "目标目录不存在" }, 404)
     }
-    const destPath = path.join(folder.path, safeName)
+    let targetDir = folder.path
+    if (rawDirPath) {
+      const cleanTarget = path.resolve(rawDirPath)
+      const rel = path.relative(path.resolve(folder.path), cleanTarget)
+      if (rel.startsWith("..") || path.isAbsolute(rel)) {
+        return c.json({ message: "目标子目录超出媒体库范围" }, 400)
+      }
+      targetDir = cleanTarget
+      mkdirSync(targetDir, { recursive: true })
+    }
+    const destPath = path.join(targetDir, safeName)
+    const skipIfExists =
+      c.req.query("skipIfExists") === "1" ||
+      c.req.query("skipIfExists")?.toLowerCase() === "true"
+    const contentLength = Number(c.req.header("content-length") ?? 0)
+    if (skipIfExists && existsSync(destPath)) {
+      const existingStat = statSync(destPath)
+      if (
+        !existingStat.isDirectory() &&
+        (contentLength <= 0 || existingStat.size === contentLength)
+      ) {
+        const realPath = realpathSync(destPath)
+        const item = buildMediaItem({
+          id: mediaItemIdFor(kind, realPath),
+          kind,
+          folderId: folder.id,
+          path: realPath,
+          name: safeName,
+          size: existingStat.size,
+          mtimeMs: Math.floor(existingStat.mtimeMs),
+          width: null,
+          height: null,
+          durationSec: null,
+        })
+        return c.json(item, 200)
+      }
+    }
     const partPath = path.join(
-      folder.path,
+      targetDir,
       `.${safeName}.${Date.now()}.uploading.part`
     )
     const source = webBodyToReadable(c)
@@ -600,6 +646,11 @@ export const registerMediaTransferEndpoints = (
     try {
       await pipeline(source, createWriteStream(partPath))
       renameSync(partPath, destPath)
+      const mtimeMs = Number(c.req.query("mtimeMs") ?? 0)
+      if (Number.isFinite(mtimeMs) && mtimeMs > 0) {
+        const t = new Date(mtimeMs)
+        utimesSync(destPath, t, t)
+      }
       const realPath = realpathSync(destPath)
       const stat = statSync(realPath)
       const item = buildMediaItem({
