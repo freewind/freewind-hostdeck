@@ -35,7 +35,7 @@ export const HostTabsBar = ({
     {
       id: LOCAL_HOST_ID,
       name: localLabel,
-      displayLabel: `${localLabel}（当前）`,
+      displayLabel: `${localLabel}（本机）`,
       subtitle: localSubtitle,
       isLocal: true,
     },
