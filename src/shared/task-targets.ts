@@ -86,3 +86,7 @@ export const dockerColimaTaskTarget = (): string => "docker:colima"
  * 避免两份备份重复读盘、互相抢磁盘空间。
  */
 export const databaseBackupTaskTarget = (): string => "database:backup"
+
+/** 媒体库视频样图生成按规范化目录加锁：同目录互斥，不同目录可并行。 */
+export const mediaVideoSamplesTaskTarget = (dirPath: string): string =>
+  `media:video-samples:${encodeURIComponent(dirPath)}`

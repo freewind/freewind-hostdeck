@@ -15,6 +15,8 @@ import type {
   MediaItemsQueryResponse,
   MediaLibraryResponse,
   MediaScanResponse,
+  MediaVideoSamplesBody,
+  MediaVideoSamplesResult,
 } from "@shared/api-contract"
 import { MediaItemSchema } from "@shared/api-contract/schemas/media"
 import { ApiPath } from "@shared/api-path"
@@ -22,8 +24,10 @@ import {
   ApiRequestError,
   assertWriteOnline,
   createDomainClient,
+  taskRequestHeaders,
   unwrapResponse,
 } from "./client"
+import { type Execution, runExecution } from "./execution"
 import { resolveTargetApiPath } from "./host-target"
 import { beginWrite } from "./write-activity"
 
@@ -368,6 +372,18 @@ export const deleteMediaDirectory = async (
   unwrapResponse<DeleteMediaDirectoryResponse>(
     await mediaApi.api.media.directories.delete.$post({
       json: { dirPath, permanent: options?.permanent ?? false },
+    })
+  )
+
+/** 递归为指定目录内的视频生成等分点 PNG 样图（多视频目录先建同名子目录并移入）。 */
+export const generateMediaVideoSamples = async (
+  requestId: string,
+  body: MediaVideoSamplesBody
+): Promise<Execution<MediaVideoSamplesResult>> =>
+  runExecution<MediaVideoSamplesResult>(() =>
+    mediaApi.api.media.directories["video-samples"].$post({
+      json: body,
+      header: taskRequestHeaders(requestId),
     })
   )
 

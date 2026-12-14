@@ -47,6 +47,21 @@ export const TaskResult = ({ task }: { task: TaskRecord }) => {
       </p>
     )
   }
+  if ("totalVideos" in result && "createdImages" in result) {
+    return (
+      <section className="flex flex-col gap-1 break-all" aria-label="样图结果">
+        <p>{result.message}</p>
+        {result.errors.map((item) => (
+          <p
+            key={`video-sample-error:${item.videoPath}`}
+            className="text-destructive"
+          >
+            异常：{item.videoPath}，{item.message}
+          </p>
+        ))}
+      </section>
+    )
+  }
   if ("rangeText" in result) return <p>已保存快照：{result.rangeText}</p>
   if ("snapshotIds" in result) {
     return <p>操作后保留 {result.snapshotIds.length} 份快照</p>

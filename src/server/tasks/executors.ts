@@ -48,6 +48,11 @@ import {
   runFsIndexRebuildTask,
 } from "@server/fs-index/task"
 import {
+  MEDIA_VIDEO_SAMPLES_KIND,
+  MediaVideoSamplesPayloadSchema,
+  runMediaVideoSamplesTask,
+} from "@server/media/video-samples"
+import {
   piBenchmarkErrorMessage,
   runPiBenchmarkTask,
 } from "@server/pi/benchmark"
@@ -424,6 +429,26 @@ export const taskExecutors: TaskExecutor[] = [
         report: context.report,
       })
       return { result: outcome.result, message: outcome.message }
+    },
+  },
+  {
+    kind: MEDIA_VIDEO_SAMPLES_KIND,
+    run: async (payload, context) => {
+      const parsed = MediaVideoSamplesPayloadSchema.safeParse(payload)
+      if (!parsed.success) throw new Error("视频样图生成任务载荷非法")
+      const outcome = await runMediaVideoSamplesTask({
+        dirPath: parsed.data.dirPath,
+        count: parsed.data.count,
+        maxWidth: parsed.data.maxWidth ?? null,
+        jobs: parsed.data.jobs,
+        overwrite: parsed.data.overwrite,
+        report: context.report,
+      })
+      return {
+        result: outcome.result,
+        message: outcome.message,
+        status: outcome.partial ? "partial" : "done",
+      }
     },
   },
 ]

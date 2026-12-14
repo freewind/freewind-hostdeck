@@ -161,7 +161,7 @@ export const createApp = (injected?: {
     createSystemServicesApp(taskRuntime),
     createPermissionsApp(injected?.permissions),
     createCertificatesApp(injected?.certificates),
-    createMediaApp(mediaStore, injected?.fsIndex),
+    createMediaApp(mediaStore, taskRuntime, injected?.fsIndex),
     createTrafficApp(taskRuntime),
     createTasksApp(taskRuntime),
     createDatabaseApp(injected?.database ?? createDatabaseService()),

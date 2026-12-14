@@ -40,6 +40,7 @@ import {
   List,
   type LucideIcon,
   Minus,
+  MoreHorizontal,
   Plus,
   RefreshCw,
   Search,
@@ -48,6 +49,7 @@ import {
 } from "lucide-react"
 import { useRef, useState } from "react"
 import { Badge } from "@/registry-reui/bases/base/reui/badge"
+import { MediaDirectoryDropdownMenuItems } from "./MediaDirectoryMenuItems"
 import {
   isMediaItemInDir,
   MediaDirectoryTreePicker,
@@ -102,6 +104,11 @@ type MediaToolbarProps = {
   onRefresh: () => void
   scanning: boolean
   onUpdateData: () => void
+  generatingSamples?: boolean
+  onGenerateCurrentDirVideoSamples?: () => void
+  onRecycleCurrentDir?: () => void
+  onPermanentDeleteCurrentDir?: () => void
+  canDeleteCurrentDir?: boolean
   onOpenFolders: () => void
   uploading: boolean
   onUploadFiles: (folderId: string, files: File[]) => void
@@ -136,6 +143,11 @@ export const MediaToolbar = ({
   onRefresh,
   scanning,
   onUpdateData,
+  generatingSamples = false,
+  onGenerateCurrentDirVideoSamples,
+  onRecycleCurrentDir,
+  onPermanentDeleteCurrentDir,
+  canDeleteCurrentDir = false,
   onOpenFolders,
   uploading,
   onUploadFiles,
@@ -198,12 +210,67 @@ export const MediaToolbar = ({
           ) : null}
         </InputGroup>
 
-        <MediaDirectoryTreePicker
-          folders={folders}
-          items={allItems}
-          selectedPath={selectedDirPath}
-          onSelectPath={onSelectedDirPathChange}
-        />
+        <div className="inline-flex items-center gap-1">
+          <MediaDirectoryTreePicker
+            folders={folders}
+            items={allItems}
+            selectedPath={selectedDirPath}
+            onSelectPath={onSelectedDirPathChange}
+          />
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-sm"
+                  disabled={folders.length === 0}
+                  aria-label="当前目录更多操作"
+                  title={
+                    selectedDirPath
+                      ? `管理当前目录：${selectedDirPath}`
+                      : "当前目录更多操作"
+                  }
+                />
+              }
+            >
+              <MoreHorizontal className="size-3.5" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              <MediaDirectoryDropdownMenuItems
+                onRefresh={onRefresh}
+                refreshing={refreshing}
+                onUpdateData={onUpdateData}
+                updating={scanning}
+                onGenerateVideoSamples={onGenerateCurrentDirVideoSamples}
+                generatingSamples={generatingSamples}
+                videoSamplesDisabled={!selectedDirPath}
+                videoSamplesLabel={
+                  selectedDirPath
+                    ? "生成视频样图"
+                    : "生成视频样图（请先选择目录）"
+                }
+                onRecycle={onRecycleCurrentDir}
+                onPermanentDelete={onPermanentDeleteCurrentDir}
+                deleteDisabled={!selectedDirPath || !canDeleteCurrentDir}
+                recycleLabel={
+                  !selectedDirPath
+                    ? "回收（请先选择子目录）"
+                    : !canDeleteCurrentDir
+                      ? "根目录不可回收"
+                      : "回收"
+                }
+                permanentLabel={
+                  !selectedDirPath
+                    ? "删除（请先选择子目录）"
+                    : !canDeleteCurrentDir
+                      ? "根目录不可删除"
+                      : "删除"
+                }
+              />
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
 
         {onSortByChange ? (
           <Select

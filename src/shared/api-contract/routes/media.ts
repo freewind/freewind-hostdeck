@@ -5,7 +5,11 @@ import {
   jsonContent,
   publicErrorResponses,
 } from "../openapi"
-import { ActionResponseSchema } from "../schemas/common"
+import {
+  ActionResponseSchema,
+  TaskAcceptedSchema,
+  TaskRequestIdHeadersSchema,
+} from "../schemas/common"
 import {
   AddMediaFolderBodySchema,
   DeleteMediaDirectoryBodySchema,
@@ -26,6 +30,8 @@ import {
   MediaItemsQueryResponseSchema,
   MediaLibraryResponseSchema,
   MediaScanResponseSchema,
+  MediaVideoSamplesBodySchema,
+  MediaVideoSamplesResultSchema,
 } from "../schemas/media"
 
 export const mediaRoutes = {
@@ -149,6 +155,19 @@ export const mediaRoutes = {
         DeleteMediaDirectoryResponseSchema,
         "媒体子目录删除结果"
       ),
+      ...publicErrorResponses,
+    },
+  }),
+  generateMediaVideoSamples: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.mediaVideoSamples),
+    request: {
+      headers: TaskRequestIdHeadersSchema,
+      body: jsonBody(MediaVideoSamplesBodySchema),
+    },
+    responses: {
+      200: jsonContent(MediaVideoSamplesResultSchema, "视频样图生成完成"),
+      202: jsonContent(TaskAcceptedSchema, "已受理后台视频样图生成任务"),
       ...publicErrorResponses,
     },
   }),

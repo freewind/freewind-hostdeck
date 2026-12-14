@@ -1,5 +1,13 @@
-import type { MediaItem } from "@shared/api-contract"
-import { mediaStreamUrl, mediaThumbUrl } from "@shared/client-api"
+import {
+  type MediaItem,
+  type MediaVideoSamplesBody,
+  TASK_KINDS,
+} from "@shared/api-contract"
+import {
+  generateMediaVideoSamples,
+  mediaStreamUrl,
+  mediaThumbUrl,
+} from "@shared/client-api"
 import { formatBytes, formatTimestamp } from "@shared/format"
 import {
   clampGridColumns,
@@ -10,14 +18,20 @@ import {
   type MediaPlayMode,
   nextPlayIndex,
 } from "@shared/media"
+import { mediaVideoSamplesTaskTarget } from "@shared/task-targets"
+import { useQueryClient } from "@tanstack/react-query"
 import { Button } from "@web/components/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@web/components/ui/dialog"
 import { Spinner } from "@web/components/ui/spinner"
+import { fsIndexKeys } from "@web/features/fs-index/queries"
 import {
   MediaDeleteDialog,
   MediaDeleteDirectoryDialog,
 } from "@web/features/media/MediaDeleteDialog"
-import { isMediaItemInDir } from "@web/features/media/MediaDirectoryTreePicker"
+import {
+  isMediaItemInDir,
+  normalizeMediaDirPath,
+} from "@web/features/media/MediaDirectoryTreePicker"
 import { MediaFolderManagerDialog } from "@web/features/media/MediaFolderManagerDialog"
 import { MediaGridCard } from "@web/features/media/MediaGridCard"
 import { MediaListRow } from "@web/features/media/MediaListRow"
@@ -26,12 +40,14 @@ import {
   MediaToolbar,
   type MediaViewMode,
 } from "@web/features/media/MediaToolbar"
+import { MediaVideoSamplesDialog } from "@web/features/media/MediaVideoSamplesDialog"
 import {
   formatMediaRelativeDir,
   groupMediaByDirectory,
   sortMediaItems,
 } from "@web/features/media/mediaHelpers"
 import {
+  mediaKeys,
   useDeleteMediaDirectory,
   useDeleteMediaItems,
   useMediaLibraryQuery,
@@ -46,6 +62,8 @@ import {
   VirtualMediaGrid,
   VirtualMediaList,
 } from "@web/features/media/VirtualMediaView"
+import { registerTaskCompletion } from "@web/features/tasks/completion"
+import { useTaskAction } from "@web/hooks/use-task-action"
 import {
   ChevronLeft,
   ChevronRight,
@@ -70,6 +88,7 @@ import {
   ZoomOut,
 } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { toast } from "sonner"
 
 const STORAGE_KEY = "media.grid.columns"
 const SORT_STORAGE_KEY = "media.sortBy"
@@ -208,6 +227,13 @@ export const MediaLibraryPanel = ({
     group: MediaDirectoryGroup<MediaItem>
     permanent: boolean
   } | null>(null)
+  const [pendingVideoSamplesDir, setPendingVideoSamplesDir] = useState<{
+    title: string
+    dirPath: string
+  } | null>(null)
+  const [activeSamplesDirPath, setActiveSamplesDirPath] = useState<
+    string | null
+  >(null)
 
   const [previewPhotoId, setPreviewPhotoId] = useState<string | null>(null)
   const [zoomed, setZoomed] = useState(false)
@@ -246,11 +272,52 @@ export const MediaLibraryPanel = ({
   const [muted, setMuted] = useState(false)
   const audioRef = useRef<HTMLAudioElement | null>(null)
 
+  const queryClient = useQueryClient()
   const query = useMediaLibraryQuery()
   const scanMutation = useScanMediaLibrary()
   const deleteMutation = useDeleteMediaItems()
   const deleteDirMutation = useDeleteMediaDirectory()
   const { uploading, uploadFiles } = useMediaUpload()
+
+  useEffect(
+    () =>
+      registerTaskCompletion(TASK_KINDS.mediaVideoSamples, () => {
+        setActiveSamplesDirPath(null)
+        void queryClient.invalidateQueries({ queryKey: mediaKeys.all })
+        void queryClient.invalidateQueries({ queryKey: fsIndexKeys.all })
+      }),
+    [queryClient]
+  )
+
+  const videoSamplesAction = useTaskAction<
+    Awaited<ReturnType<typeof generateMediaVideoSamples>> extends infer E
+      ? E extends { kind: "completed"; body: infer B }
+        ? B
+        : never
+      : never,
+    MediaVideoSamplesBody
+  >({
+    kind: TASK_KINDS.mediaVideoSamples,
+    target: (payload) => mediaVideoSamplesTaskTarget(payload.dirPath),
+    run: (requestId, payload) => generateMediaVideoSamples(requestId, payload),
+    onCompleted: (result) => {
+      setActiveSamplesDirPath(null)
+      void queryClient.invalidateQueries({ queryKey: mediaKeys.all })
+      void queryClient.invalidateQueries({ queryKey: fsIndexKeys.all })
+      if (result.failVideos > 0) {
+        toast.warning(result.message)
+      } else {
+        toast.success(result.message)
+      }
+    },
+    onAccepted: () => {
+      toast("已交给后台生成视频样图，可在任务中心查看进度")
+    },
+  })
+
+  const generatingSamplesDirPath = videoSamplesAction.busy
+    ? activeSamplesDirPath
+    : null
 
   const folders = query.data?.folders ?? []
   const allItems = query.data?.items ?? []
@@ -268,14 +335,48 @@ export const MediaLibraryPanel = ({
       ),
     [folders]
   )
-  const canDeleteDirectory = useCallback(
-    (group: MediaDirectoryGroup<MediaItem>) => {
-      const normalized =
-        group.dirPath.replace(/\\/g, "/").replace(/\/+$/, "") || "/"
-      return !configuredRootPaths.has(normalized)
+  const canDeleteDirectoryPath = useCallback(
+    (dirPath: string) => {
+      const normalized = normalizeMediaDirPath(dirPath)
+      return normalized.length > 0 && !configuredRootPaths.has(normalized)
     },
     [configuredRootPaths]
   )
+  const canDeleteDirectory = useCallback(
+    (group: MediaDirectoryGroup<MediaItem>) =>
+      canDeleteDirectoryPath(group.dirPath),
+    [canDeleteDirectoryPath]
+  )
+
+  const currentSelectedDirTitle = useMemo(() => {
+    if (!selectedDirPath) return ""
+    const normalized = normalizeMediaDirPath(selectedDirPath)
+    for (const folder of folders) {
+      const rootPath = normalizeMediaDirPath(folder.path)
+      if (normalized === rootPath) return folder.label
+      if (normalized.startsWith(`${rootPath}/`)) {
+        const rel = normalized.slice(rootPath.length + 1)
+        return `${folder.label}/${rel}`
+      }
+    }
+    return normalized.split("/").filter(Boolean).pop() ?? normalized
+  }, [folders, selectedDirPath])
+
+  const currentSelectedDirGroup =
+    useMemo<MediaDirectoryGroup<MediaItem> | null>(
+      () =>
+        selectedDirPath
+          ? {
+              dirPath: selectedDirPath,
+              title: currentSelectedDirTitle,
+              subtitle: selectedDirPath,
+              items: allItems.filter((item) =>
+                isMediaItemInDir(item.path, selectedDirPath)
+              ),
+            }
+          : null,
+      [allItems, currentSelectedDirTitle, selectedDirPath]
+    )
 
   const itemCountsByFolder = useMemo(() => {
     const counts: Record<string, number> = {}
@@ -673,6 +774,36 @@ export const MediaLibraryPanel = ({
                 forceProbe: true,
               })
             }
+            generatingSamples={Boolean(
+              selectedDirPath &&
+                generatingSamplesDirPath &&
+                normalizeMediaDirPath(generatingSamplesDirPath) ===
+                  normalizeMediaDirPath(selectedDirPath)
+            )}
+            onGenerateCurrentDirVideoSamples={() => {
+              if (!currentSelectedDirGroup) return
+              setPendingVideoSamplesDir({
+                title: currentSelectedDirGroup.title,
+                dirPath: currentSelectedDirGroup.dirPath,
+              })
+            }}
+            onRecycleCurrentDir={() => {
+              if (!currentSelectedDirGroup) return
+              setPendingDeleteDir({
+                group: currentSelectedDirGroup,
+                permanent: false,
+              })
+            }}
+            onPermanentDeleteCurrentDir={() => {
+              if (!currentSelectedDirGroup) return
+              setPendingDeleteDir({
+                group: currentSelectedDirGroup,
+                permanent: true,
+              })
+            }}
+            canDeleteCurrentDir={
+              selectedDirPath ? canDeleteDirectoryPath(selectedDirPath) : false
+            }
             onOpenFolders={() => setFoldersOpen(true)}
             uploading={uploading}
             onUploadFiles={(targetId, files) =>
@@ -765,6 +896,13 @@ export const MediaLibraryPanel = ({
                 ? (scanMutation.variables?.dirPath ?? null)
                 : null
             }
+            onGenerateDirectoryVideoSamples={(group) =>
+              setPendingVideoSamplesDir({
+                title: group.title,
+                dirPath: group.dirPath,
+              })
+            }
+            generatingSamplesDirPath={generatingSamplesDirPath}
             onDeleteDirectory={(group, permanent) =>
               setPendingDeleteDir({ group, permanent })
             }
@@ -892,6 +1030,13 @@ export const MediaLibraryPanel = ({
                 ? (scanMutation.variables?.dirPath ?? null)
                 : null
             }
+            onGenerateDirectoryVideoSamples={(group) =>
+              setPendingVideoSamplesDir({
+                title: group.title,
+                dirPath: group.dirPath,
+              })
+            }
+            generatingSamplesDirPath={generatingSamplesDirPath}
             onDeleteDirectory={(group, permanent) =>
               setPendingDeleteDir({ group, permanent })
             }
@@ -1759,12 +1904,45 @@ export const MediaLibraryPanel = ({
         busy={deleteDirMutation.isPending}
         onConfirm={async () => {
           if (!pendingDeleteDir) return
+          const deletedPath = pendingDeleteDir.group.dirPath
           await deleteDirMutation.mutateAsync({
-            dirPath: pendingDeleteDir.group.dirPath,
+            dirPath: deletedPath,
             permanent: pendingDeleteDir.permanent,
           })
+          if (
+            selectedDirPath &&
+            isMediaItemInDir(selectedDirPath, deletedPath)
+          ) {
+            setSelectedDirPath("")
+          }
           selection.clearSelection()
           setPendingDeleteDir(null)
+        }}
+      />
+
+      <MediaVideoSamplesDialog
+        open={pendingVideoSamplesDir !== null}
+        title={pendingVideoSamplesDir?.title ?? ""}
+        dirPath={pendingVideoSamplesDir?.dirPath ?? ""}
+        busy={videoSamplesAction.busy}
+        onOpenChange={(open) => {
+          if (!open) setPendingVideoSamplesDir(null)
+        }}
+        onConfirm={async (values) => {
+          if (!pendingVideoSamplesDir) return
+          const targetDirPath = pendingVideoSamplesDir.dirPath
+          setActiveSamplesDirPath(targetDirPath)
+          const acceptedOrDone = await videoSamplesAction.run({
+            dirPath: targetDirPath,
+            count: values.count,
+            maxWidth: values.maxWidth,
+            overwrite: values.overwrite,
+          })
+          if (acceptedOrDone) {
+            setPendingVideoSamplesDir(null)
+          } else {
+            setActiveSamplesDirPath(null)
+          }
         }}
       />
     </div>

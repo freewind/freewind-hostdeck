@@ -21,6 +21,7 @@ const mockClientApi = vi.hoisted(() => ({
   scanMediaLibraryStream: vi.fn(),
   deleteMediaItems: vi.fn(),
   deleteMediaDirectory: vi.fn(),
+  generateMediaVideoSamples: vi.fn(),
   uploadMediaFile: vi.fn(),
   rebuildFsIndex: vi.fn(),
   mediaThumbUrl: (id: string, t?: number) =>
@@ -858,5 +859,110 @@ describe("media feature pages", () => {
         })
       )
     })
+  })
+
+  it("支持从目录分组菜单与顶部当前目录工具栏触发生成视频样图和目录管理", async () => {
+    const user = userEvent.setup()
+    mockClientApi.fetchMediaLibrary.mockResolvedValue({
+      lastScannedAt: 2000,
+      folders: [
+        {
+          id: "f1",
+          path: "/tmp/media",
+          label: "主媒体",
+          createdAt: 1000,
+        },
+      ],
+      items: [
+        {
+          id: "v1",
+          folderId: "f1",
+          kind: "videos",
+          name: "ep01.mp4",
+          path: "/tmp/media/anime/s1/ep01.mp4",
+          ext: "mp4",
+          size: 200,
+          mtimeMs: 3000,
+          durationSec: 120,
+          width: 1920,
+          height: 1080,
+        },
+      ],
+    })
+    mockClientApi.generateMediaVideoSamples.mockResolvedValue({
+      kind: "completed",
+      body: {
+        dirPath: "/tmp/media/anime/s1",
+        totalVideos: 1,
+        okVideos: 1,
+        failVideos: 0,
+        movedVideos: 0,
+        createdImages: 12,
+        skippedImages: 0,
+        failedImages: 0,
+        errors: [],
+        message: "处理 1 个视频（成功 1），新生成 12 张样图",
+      },
+    })
+
+    renderWithQuery(
+      <MediaLibraryPanel
+        visibleKinds={["photos", "videos", "music"]}
+        showFileName
+      />
+    )
+
+    expect(await screen.findByText("ep01.mp4")).toBeTruthy()
+
+    // 1. 先选择子目录，测试顶部当前目录更多操作菜单
+    await user.click(screen.getByRole("button", { name: "按目录筛选" }))
+    await user.click(
+      await screen.findByRole("button", { name: "展开目录 anime" })
+    )
+    await user.click(screen.getByTitle("/tmp/media/anime/s1"))
+
+    await user.click(screen.getByRole("button", { name: "当前目录更多操作" }))
+    expect(await screen.findByRole("menuitem", { name: "刷新" })).toBeTruthy()
+    expect(screen.getByRole("menuitem", { name: "更新数据" })).toBeTruthy()
+    expect(screen.getByRole("menuitem", { name: "回收" })).toBeTruthy()
+    expect(screen.getByRole("menuitem", { name: "删除" })).toBeTruthy()
+    await user.click(screen.getByRole("menuitem", { name: "生成视频样图" }))
+
+    expect(
+      await screen.findByRole("heading", { name: "生成视频样图" })
+    ).toBeTruthy()
+    await user.click(screen.getByRole("button", { name: "开始生成" }))
+
+    await waitFor(() => {
+      expect(mockClientApi.generateMediaVideoSamples).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({
+          dirPath: "/tmp/media/anime/s1",
+          count: 12,
+          maxWidth: null,
+          overwrite: false,
+        })
+      )
+    })
+
+    // 2. 开启按目录分组，验证目录分组下拉菜单与右键菜单均包含「生成视频样图」
+    mockClientApi.generateMediaVideoSamples.mockClear()
+    await user.click(screen.getByRole("switch", { name: "按目录分组" }))
+    await user.click(
+      await screen.findByRole("button", { name: "目录 anime/s1 更多操作" })
+    )
+    await user.click(
+      await screen.findByRole("menuitem", { name: "生成视频样图" })
+    )
+    expect(
+      await screen.findByRole("heading", { name: "生成视频样图" })
+    ).toBeTruthy()
+    await user.click(screen.getByRole("button", { name: "取消" }))
+
+    // 右键目录标题同样展示「生成视频样图」
+    fireEvent.contextMenu(screen.getByText("anime/s1"))
+    expect(
+      await screen.findByRole("menuitem", { name: "生成视频样图" })
+    ).toBeTruthy()
   })
 })

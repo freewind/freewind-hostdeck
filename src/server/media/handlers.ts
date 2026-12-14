@@ -5,12 +5,22 @@ import {
   type AppHono,
   createDomainApp,
   respondPublicError,
+  respondTaskOutcome,
 } from "@server/common/hono"
 import { PublicOperationError } from "@server/common/public-error"
 import type { FreewindFsIndexClient } from "@server/fs-index/client"
+import type { TaskRuntime } from "@server/tasks/runtime"
+import {
+  type MediaVideoSamplesResult,
+  TASK_REQUEST_ID_HEADER,
+} from "@shared/api-contract"
 import { mediaRoutes } from "@shared/api-contract/routes/media"
-import { MediaScanBodySchema } from "@shared/api-contract/schemas/media"
+import {
+  MediaScanBodySchema,
+  MediaVideoSamplesResultSchema,
+} from "@shared/api-contract/schemas/media"
 import { API_BASE } from "@shared/api-path"
+import { mediaVideoSamplesTaskTarget } from "@shared/task-targets"
 import { streamSSE } from "hono/streaming"
 import {
   discoverMediaDirectoriesAsync,
@@ -26,6 +36,10 @@ import {
 } from "./scanner"
 import type { MediaStore } from "./store"
 import { deleteMediaDirectorySafe, deleteMediaItemsSafe } from "./transfer"
+import {
+  MEDIA_VIDEO_SAMPLES_KIND,
+  resolveMediaVideoSamplesDir,
+} from "./video-samples"
 
 /** 展开开头的 ~ 为当前用户主目录并规范化为绝对路径。 */
 export const resolveMediaFolderPath = (
@@ -42,6 +56,7 @@ export const resolveMediaFolderPath = (
 
 export const createMediaApp = (
   store: MediaStore,
+  runtime: TaskRuntime,
   fsIndex?: FreewindFsIndexClient
 ) =>
   createDomainApp()
@@ -202,6 +217,39 @@ export const createMediaApp = (
           permanent: body.permanent,
         })
         return c.json(result, 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(mediaRoutes.generateMediaVideoSamples, async (c) => {
+      const headers = c.req.valid("header")
+      const body = c.req.valid("json")
+      try {
+        const realDir = resolveMediaVideoSamplesDir(store, body.dirPath)
+        const outcome = await runtime.runner.submit<MediaVideoSamplesResult>({
+          kind: MEDIA_VIDEO_SAMPLES_KIND,
+          target: mediaVideoSamplesTaskTarget(realDir),
+          payload: {
+            dirPath: realDir,
+            count: body.count,
+            maxWidth: body.maxWidth ?? null,
+            jobs: body.jobs,
+            overwrite: body.overwrite,
+          },
+          requestId: headers[TASK_REQUEST_ID_HEADER],
+          toCompletedResponse: (result) => {
+            const parsed = MediaVideoSamplesResultSchema.safeParse(
+              result.result
+            )
+            if (!parsed.success) {
+              throw new Error(
+                "视频样图生成结果不符合契约，无法作为完成结果返回"
+              )
+            }
+            return { status: 200, body: parsed.data }
+          },
+        })
+        return respondTaskOutcome(c, outcome, 200)
       } catch (error) {
         return respondPublicError(c, error)
       }

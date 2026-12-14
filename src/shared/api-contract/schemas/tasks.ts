@@ -4,6 +4,7 @@ import { ActionResponseSchema } from "./common"
 import { DatabaseBackupCreatedSchema } from "./database-backups"
 import { FileBatchResultSchema } from "./files"
 import { FsIndexRebuildResultSchema } from "./fs-index"
+import { MediaVideoSamplesResultSchema } from "./media"
 import { PiBenchmarkResultSchema } from "./pi"
 import { PiLabResultSchema } from "./pi-lab"
 import {
@@ -68,6 +69,8 @@ export const TASK_KINDS = {
   caddyServiceAction: "caddy_service_action",
   // 数据库备份：读整库、耗时远超响应阈值，靠任务中心查询进度
   databaseBackupCreate: "database_backup_create",
+  // 媒体库目录视频样图生成：按目录递归整理并调用 ffmpeg 截帧
+  mediaVideoSamples: "media_video_samples",
 } as const
 
 const taskBase = {
@@ -223,6 +226,13 @@ export const DatabaseBackupCreateTaskSchema = z.object({
   result: DatabaseBackupCreatedSchema.nullable(),
 })
 
+/** 媒体库视频样图生成：递归整理多视频目录并按等分时间点生成 PNG 样图。 */
+export const MediaVideoSamplesTaskSchema = z.object({
+  ...taskBase,
+  kind: z.literal(TASK_KINDS.mediaVideoSamples),
+  result: MediaVideoSamplesResultSchema.nullable(),
+})
+
 /** 每种任务的结果结构由 discriminated union 固定，禁止用任意 JSON 承载结果。 */
 export const TaskRecordSchema = z.discriminatedUnion("kind", [
   FsIndexRebuildTaskSchema,
@@ -246,6 +256,7 @@ export const TaskRecordSchema = z.discriminatedUnion("kind", [
   CaddyConfigApplyTaskSchema,
   CaddyServiceActionTaskSchema,
   DatabaseBackupCreateTaskSchema,
+  MediaVideoSamplesTaskSchema,
 ])
 
 export type TaskRecord = z.infer<typeof TaskRecordSchema>

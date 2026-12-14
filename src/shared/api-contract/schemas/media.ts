@@ -220,3 +220,33 @@ export const MediaDiscoverResponseSchema = z.object({
   indexedAt: z.number().nullable(),
   dirs: z.array(MediaDiscoverDirSchema),
 })
+
+export const MediaVideoSamplesBodySchema = z.object({
+  dirPath: z.string().trim().min(1, "缺少目录路径"),
+  /** 每个视频生成的等分点样图张数（1~100，默认 12）。 */
+  count: z.number().int().min(1).max(100).default(12),
+  /** 可选最大宽度（像素，不放大；留空保持原视频显示分辨率）。 */
+  maxWidth: z.number().int().min(64).max(7680).nullable().optional(),
+  /** 单个视频截帧并发数（1~16，默认 4）。 */
+  jobs: z.number().int().min(1).max(16).default(4),
+  /** 目标样图已存在时是否覆盖（默认跳过已有非空图片）。 */
+  overwrite: z.boolean().default(false),
+})
+
+export const MediaVideoSamplesErrorItemSchema = z.object({
+  videoPath: z.string(),
+  message: z.string(),
+})
+
+export const MediaVideoSamplesResultSchema = z.object({
+  dirPath: z.string(),
+  totalVideos: z.number().int().min(0),
+  okVideos: z.number().int().min(0),
+  failVideos: z.number().int().min(0),
+  movedVideos: z.number().int().min(0),
+  createdImages: z.number().int().min(0),
+  skippedImages: z.number().int().min(0),
+  failedImages: z.number().int().min(0),
+  errors: z.array(MediaVideoSamplesErrorItemSchema),
+  message: z.string(),
+})

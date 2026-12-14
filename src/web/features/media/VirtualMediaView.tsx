@@ -1,24 +1,16 @@
 import { useVirtualizer, type Virtualizer } from "@tanstack/react-virtual"
-import {
-  RecycleContextMenuItems,
-  RecycleDropdownMenuItems,
-} from "@web/components/custom/RecycleActionButton"
 import { Button } from "@web/components/ui/button"
 import {
   ContextMenu,
   ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@web/components/ui/context-menu"
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@web/components/ui/dropdown-menu"
-import { DatabaseZap, Folder, MoreHorizontal, RefreshCw } from "lucide-react"
+import { Folder, MoreHorizontal } from "lucide-react"
 import {
   Fragment,
   type ReactNode,
@@ -28,6 +20,10 @@ import {
   useRef,
 } from "react"
 import { Badge } from "@/registry-reui/bases/base/reui/badge"
+import {
+  MediaDirectoryContextMenuItems,
+  MediaDirectoryDropdownMenuItems,
+} from "./MediaDirectoryMenuItems"
 
 const FALLBACK_VIEWPORT = { width: 800, height: 600 }
 
@@ -196,6 +192,8 @@ const DirectoryGroupHeader = ({
   onRefresh,
   onUpdateData,
   updating = false,
+  onGenerateVideoSamples,
+  generatingSamples = false,
   onRecycle,
   onPermanentDelete,
   deleteDisabled = false,
@@ -206,12 +204,16 @@ const DirectoryGroupHeader = ({
   onRefresh?: () => void
   onUpdateData?: () => void
   updating?: boolean
+  onGenerateVideoSamples?: () => void
+  generatingSamples?: boolean
   onRecycle?: () => void
   onPermanentDelete?: () => void
   deleteDisabled?: boolean
 }) => {
   const hasDeleteActions = Boolean(onRecycle || onPermanentDelete)
-  const hasMenu = Boolean(onRefresh || onUpdateData || hasDeleteActions)
+  const hasMenu = Boolean(
+    onRefresh || onUpdateData || onGenerateVideoSamples || hasDeleteActions
+  )
   const headerRow = (
     <div
       title={subtitle}
@@ -245,27 +247,15 @@ const DirectoryGroupHeader = ({
               <MoreHorizontal className="size-3.5" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              {onRefresh ? (
-                <DropdownMenuItem onClick={onRefresh}>
-                  <RefreshCw />
-                  刷新
-                </DropdownMenuItem>
-              ) : null}
-              {onUpdateData ? (
-                <DropdownMenuItem disabled={updating} onClick={onUpdateData}>
-                  <DatabaseZap />
-                  {updating ? "更新数据中…" : "更新数据"}
-                </DropdownMenuItem>
-              ) : null}
-              {(onRefresh || onUpdateData) && hasDeleteActions ? (
-                <DropdownMenuSeparator />
-              ) : null}
-              <RecycleDropdownMenuItems
-                recycleLabel={deleteDisabled ? "根目录不可回收" : "回收"}
-                permanentLabel={deleteDisabled ? "根目录不可删除" : "删除"}
-                disabled={deleteDisabled}
+              <MediaDirectoryDropdownMenuItems
+                onRefresh={onRefresh}
+                onUpdateData={onUpdateData}
+                updating={updating}
+                onGenerateVideoSamples={onGenerateVideoSamples}
+                generatingSamples={generatingSamples}
                 onRecycle={onRecycle}
                 onPermanentDelete={onPermanentDelete}
+                deleteDisabled={deleteDisabled}
               />
             </DropdownMenuContent>
           </DropdownMenu>
@@ -280,27 +270,15 @@ const DirectoryGroupHeader = ({
     <ContextMenu>
       <ContextMenuTrigger>{headerRow}</ContextMenuTrigger>
       <ContextMenuContent>
-        {onRefresh ? (
-          <ContextMenuItem onClick={onRefresh}>
-            <RefreshCw />
-            刷新
-          </ContextMenuItem>
-        ) : null}
-        {onUpdateData ? (
-          <ContextMenuItem disabled={updating} onClick={onUpdateData}>
-            <DatabaseZap />
-            {updating ? "更新数据中…" : "更新数据"}
-          </ContextMenuItem>
-        ) : null}
-        {(onRefresh || onUpdateData) && hasDeleteActions ? (
-          <ContextMenuSeparator />
-        ) : null}
-        <RecycleContextMenuItems
-          recycleLabel={deleteDisabled ? "根目录不可回收" : "回收"}
-          permanentLabel={deleteDisabled ? "根目录不可删除" : "删除"}
-          disabled={deleteDisabled}
+        <MediaDirectoryContextMenuItems
+          onRefresh={onRefresh}
+          onUpdateData={onUpdateData}
+          updating={updating}
+          onGenerateVideoSamples={onGenerateVideoSamples}
+          generatingSamples={generatingSamples}
           onRecycle={onRecycle}
           onPermanentDelete={onPermanentDelete}
+          deleteDisabled={deleteDisabled}
         />
       </ContextMenuContent>
     </ContextMenu>
@@ -317,6 +295,8 @@ type VirtualMediaDirectoryGridProps<T> = {
   onRefreshDirectory?: (group: MediaDirectoryGroup<T>) => void
   onUpdateDirectoryData?: (group: MediaDirectoryGroup<T>) => void
   updatingDirPath?: string | null
+  onGenerateDirectoryVideoSamples?: (group: MediaDirectoryGroup<T>) => void
+  generatingSamplesDirPath?: string | null
   onDeleteDirectory?: (
     group: MediaDirectoryGroup<T>,
     permanent: boolean
@@ -337,6 +317,8 @@ export const VirtualMediaDirectoryGrid = <T,>({
   onRefreshDirectory,
   onUpdateDirectoryData,
   updatingDirPath,
+  onGenerateDirectoryVideoSamples,
+  generatingSamplesDirPath,
   onDeleteDirectory,
   canDeleteDirectory,
   overscan = 4,
@@ -461,6 +443,15 @@ export const VirtualMediaDirectoryGrid = <T,>({
                   }
                   updating={Boolean(
                     updatingDirPath && updatingDirPath === entry.group.dirPath
+                  )}
+                  onGenerateVideoSamples={
+                    onGenerateDirectoryVideoSamples
+                      ? () => onGenerateDirectoryVideoSamples(entry.group)
+                      : undefined
+                  }
+                  generatingSamples={Boolean(
+                    generatingSamplesDirPath &&
+                      generatingSamplesDirPath === entry.group.dirPath
                   )}
                   onRecycle={
                     onDeleteDirectory
@@ -611,6 +602,8 @@ type VirtualMediaDirectoryListProps<T> = {
   onRefreshDirectory?: (group: MediaDirectoryGroup<T>) => void
   onUpdateDirectoryData?: (group: MediaDirectoryGroup<T>) => void
   updatingDirPath?: string | null
+  onGenerateDirectoryVideoSamples?: (group: MediaDirectoryGroup<T>) => void
+  generatingSamplesDirPath?: string | null
   onDeleteDirectory?: (
     group: MediaDirectoryGroup<T>,
     permanent: boolean
@@ -628,6 +621,8 @@ export const VirtualMediaDirectoryList = <T,>({
   onRefreshDirectory,
   onUpdateDirectoryData,
   updatingDirPath,
+  onGenerateDirectoryVideoSamples,
+  generatingSamplesDirPath,
   onDeleteDirectory,
   canDeleteDirectory,
   overscan = 8,
@@ -740,6 +735,15 @@ export const VirtualMediaDirectoryList = <T,>({
                   }
                   updating={Boolean(
                     updatingDirPath && updatingDirPath === entry.group.dirPath
+                  )}
+                  onGenerateVideoSamples={
+                    onGenerateDirectoryVideoSamples
+                      ? () => onGenerateDirectoryVideoSamples(entry.group)
+                      : undefined
+                  }
+                  generatingSamples={Boolean(
+                    generatingSamplesDirPath &&
+                      generatingSamplesDirPath === entry.group.dirPath
                   )}
                   onRecycle={
                     onDeleteDirectory
