@@ -36,6 +36,17 @@ type FileBatchPartial struct {
 	Message     string `json:"message"`
 }
 
+// TrashedEntry records where a recycled item was moved in trash.
+type TrashedEntry struct {
+	SourcePath string `json:"sourcePath"`
+	TrashPath  string `json:"trashPath"`
+}
+
+// RestoreEntriesBody matches RestoreEntriesBodySchema.
+type RestoreEntriesBody struct {
+	Entries []TrashedEntry `json:"entries"`
+}
+
 // FileBatchResult matches FileBatchResultSchema.
 type FileBatchResult struct {
 	Completed []string           `json:"completed"`
@@ -43,6 +54,7 @@ type FileBatchResult struct {
 	Partial   []FileBatchPartial `json:"partial,omitempty"`
 	Skipped   []string           `json:"skipped"`
 	Bytes     *int64             `json:"bytes"`
+	Trashed   []TrashedEntry     `json:"trashed,omitempty"`
 }
 
 // TransferManifestFile matches TransferManifestFileSchema.

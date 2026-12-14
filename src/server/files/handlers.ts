@@ -1,4 +1,5 @@
 import path from "node:path"
+import { restoreFromTrash } from "@server/common/file-actions"
 import {
   type AppEnv,
   type AppHono,
@@ -198,6 +199,31 @@ export const createFilesApp = (runtime: TaskRuntime) =>
         },
         requestId: headers[TASK_REQUEST_ID_HEADER],
       })
+    })
+    .openapi(filesRoutes.restoreEntries, async (c) => {
+      const body = c.req.valid("json")
+      const completed: string[] = []
+      const failed: { path: string; message: string }[] = []
+      for (const entry of body.entries) {
+        try {
+          await restoreFromTrash(entry.trashPath, entry.sourcePath)
+          completed.push(entry.sourcePath)
+        } catch (error) {
+          failed.push({
+            path: entry.sourcePath,
+            message: error instanceof Error ? error.message : "恢复失败",
+          })
+        }
+      }
+      return c.json(
+        {
+          completed,
+          failed,
+          skipped: [],
+          bytes: null,
+        },
+        200
+      )
     })
     .openapi(filesRoutes.crossHostTransfer, (c) => {
       const headers = c.req.valid("header")

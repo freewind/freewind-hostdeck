@@ -818,10 +818,21 @@ export const MediaLibraryPanel = ({
             }}
             onRecycleCurrentDir={() => {
               if (!currentSelectedDirGroup) return
-              setPendingDeleteDir({
-                group: currentSelectedDirGroup,
-                permanent: false,
-              })
+              const deletedPath = currentSelectedDirGroup.dirPath
+              void deleteDirMutation
+                .mutateAsync({
+                  dirPath: deletedPath,
+                  permanent: false,
+                })
+                .then(() => {
+                  if (
+                    selectedDirPath &&
+                    isMediaItemInDir(selectedDirPath, deletedPath)
+                  ) {
+                    setSelectedDirPath("")
+                  }
+                  selection.clearSelection()
+                })
             }}
             onPermanentDeleteCurrentDir={() => {
               if (!currentSelectedDirGroup) return
@@ -844,9 +855,17 @@ export const MediaLibraryPanel = ({
             onToggleSelectionMode={selection.toggleSelectionMode}
             onSelectAll={selection.selectAll}
             onClearSelection={selection.clearSelection}
-            onRequestRecycle={() =>
-              setDeleteDialog({ open: true, permanent: false })
-            }
+            onRequestRecycle={() => {
+              if (selectedItems.length === 0) return
+              void deleteMutation
+                .mutateAsync({
+                  ids: selectedItems.map((i) => i.id),
+                  permanent: false,
+                })
+                .then(() => {
+                  selection.clearSelection()
+                })
+            }}
             onRequestPermanentDelete={() =>
               setDeleteDialog({ open: true, permanent: true })
             }

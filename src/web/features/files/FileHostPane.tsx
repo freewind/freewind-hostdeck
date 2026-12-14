@@ -5,6 +5,7 @@ import {
   downloadFileUrl,
   newRequestId,
   renameEntry,
+  restoreEntries,
   uploadFile,
 } from "@shared/client-api"
 import { describeError, formatBytes, formatTimestamp } from "@shared/format"
@@ -358,17 +359,71 @@ export const FileHostPane = ({
   }
 
   const openDeleteFor = (targets: FinderItem[], permanent: boolean) => {
-    const verb = permanent ? "永久删除" : "回收"
+    if (!permanent) {
+      void (async () => {
+        setBusy(true)
+        try {
+          const reqId = newRequestId()
+          const exec = await deleteEntries(
+            reqId,
+            targets.map((t) => t.path),
+            {
+              permanent: false,
+              hostId: pane.hostId,
+            }
+          )
+          const trashedEntries =
+            exec.kind === "completed" ? (exec.body.trashed ?? []) : []
+          const undoAction =
+            trashedEntries.length > 0
+              ? {
+                  label: "撤销",
+                  onClick: () => {
+                    void (async () => {
+                      try {
+                        const restored = await restoreEntries(
+                          trashedEntries,
+                          pane.hostId
+                        )
+                        if (restored.failed.length > 0) {
+                          toast.warning(
+                            `已恢复 ${restored.completed.length} 项，失败 ${restored.failed.length} 项`
+                          )
+                        } else {
+                          toast.success(
+                            `已恢复 ${restored.completed.length} 项`
+                          )
+                        }
+                        refreshPane()
+                      } catch (error) {
+                        toast.error(`恢复失败：${describeError(error)}`)
+                      }
+                    })()
+                  },
+                }
+              : undefined
+          toast.success(`已移入废纸篓 ${targets.length} 项`, {
+            ...(undoAction ? { action: undoAction, duration: 8000 } : {}),
+          })
+          setSelectedPaths(new Set())
+          refreshPane()
+        } catch (error) {
+          toast.error(describeError(error))
+        } finally {
+          setBusy(false)
+        }
+      })()
+      return
+    }
+    const verb = "永久删除"
     setDeleteDialog({
       title: `在「${hostMeta.name}」${verb} ${targets.length} 项？`,
-      description: permanent
-        ? "此操作将从目标主机磁盘永久删除以下项目，无法撤销："
-        : "以下项目将移入目标主机系统废纸篓：",
+      description: "此操作将从目标主机磁盘永久删除以下项目，无法撤销：",
       confirmLabel:
         targets.length === 1
           ? `${verb}「${targets[0].name}」`
           : `${verb}这 ${targets.length} 项`,
-      permanent,
+      permanent: true,
       paths: targets.map((t) => t.path),
       displayItems: targets.map((t) => ({ path: t.path, kind: t.kind })),
     })

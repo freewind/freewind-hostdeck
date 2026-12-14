@@ -9,6 +9,7 @@ import {
   fetchMediaTrash,
   type MediaDiscoverProgress,
   type MediaScanProgress,
+  restoreEntries,
   scanMediaLibraryStream,
   uploadMediaFile,
 } from "@shared/client-api"
@@ -184,13 +185,45 @@ export const useDeleteMediaItems = () => {
       }
       void queryClient.invalidateQueries({ queryKey: mediaKeys.all })
       const verb = input.permanent ? "永久删除" : "回收"
+      const trashedEntries = !input.permanent ? (result.trashed ?? []) : []
+      const undoAction =
+        trashedEntries.length > 0
+          ? {
+              label: "撤销",
+              onClick: () => {
+                void (async () => {
+                  try {
+                    const restored = await restoreEntries(trashedEntries)
+                    if (restored.failed.length > 0) {
+                      toast.warning(
+                        `已恢复 ${restored.completed.length} 项，失败 ${restored.failed.length} 项`
+                      )
+                    } else {
+                      toast.success(`已恢复 ${restored.completed.length} 项`)
+                    }
+                    void queryClient.invalidateQueries({
+                      queryKey: mediaKeys.all,
+                    })
+                  } catch (error) {
+                    toast.error(`恢复失败：${describeError(error)}`)
+                  }
+                })()
+              },
+            }
+          : undefined
       if (result.failed.length > 0) {
         toast.warning(
-          `已${verb} ${result.deletedIds.length} 项，失败 ${result.failed.length} 项`
+          `已${verb} ${result.deletedIds.length} 项，失败 ${result.failed.length} 项`,
+          {
+            ...(undoAction ? { action: undoAction, duration: 8000 } : {}),
+          }
         )
       } else {
         toast.success(
-          result.message || `已${verb} ${result.deletedIds.length} 个文件`
+          result.message || `已${verb} ${result.deletedIds.length} 个文件`,
+          {
+            ...(undoAction ? { action: undoAction, duration: 8000 } : {}),
+          }
         )
       }
     },
@@ -220,9 +253,41 @@ export const useDeleteMediaDirectory = () => {
             : prev
       )
       void queryClient.invalidateQueries({ queryKey: mediaKeys.all })
+      const trashedEntry =
+        !input.permanent && result.trashPath && targetDir
+          ? [{ sourcePath: targetDir, trashPath: result.trashPath }]
+          : []
+      const undoAction =
+        trashedEntry.length > 0
+          ? {
+              label: "撤销",
+              onClick: () => {
+                void (async () => {
+                  try {
+                    const restored = await restoreEntries(trashedEntry)
+                    if (restored.failed.length > 0) {
+                      toast.warning(
+                        `已恢复 ${restored.completed.length} 项，失败 ${restored.failed.length} 项`
+                      )
+                    } else {
+                      toast.success("已恢复目录")
+                    }
+                    void queryClient.invalidateQueries({
+                      queryKey: mediaKeys.all,
+                    })
+                  } catch (error) {
+                    toast.error(`恢复失败：${describeError(error)}`)
+                  }
+                })()
+              },
+            }
+          : undefined
       toast.success(
         result.message ||
-          (input.permanent ? "已从磁盘永久删除目录" : "已回收目录至废纸篓")
+          (input.permanent ? "已从磁盘永久删除目录" : "已回收目录至废纸篓"),
+        {
+          ...(undoAction ? { action: undoAction, duration: 8000 } : {}),
+        }
       )
     },
     onError: (error) => {

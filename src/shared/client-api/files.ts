@@ -8,6 +8,7 @@ import type {
   FileEntry,
   FileSearchQuery,
   FileSearchResponse,
+  TrashedEntry,
 } from "@shared/api-contract"
 import { UploadResponseSchema } from "@shared/api-contract/schemas/files"
 import { ApiPath } from "@shared/api-path"
@@ -149,6 +150,16 @@ export const moveEntries = async (
           : {}),
       },
       header: taskRequestHeaders(requestId),
+    })
+  )
+
+export const restoreEntries = async (
+  entries: TrashedEntry[],
+  hostId?: string
+): Promise<FileBatchResult> =>
+  unwrapResponse<FileBatchResult>(
+    await filesApiFor(hostId).api.files.entries.restore.$post({
+      json: { entries },
     })
   )
 

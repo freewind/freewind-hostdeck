@@ -20,7 +20,12 @@ import {
 import path from "node:path"
 import type { Readable } from "node:stream"
 import { pipeline } from "node:stream/promises"
-import { moveToTrash, resolveTrashDir } from "@server/common/file-actions"
+import {
+  moveToTrash,
+  moveToTrashWithDest,
+  resolveTrashDir,
+  restoreFromTrash,
+} from "@server/common/file-actions"
 import { PublicOperationError } from "@server/common/public-error"
 import { getFsIndexClient } from "@server/fs-index/client"
 import { resolveEffectiveFilesSettings } from "@server/server-config/service"
@@ -67,6 +72,8 @@ export type FileBatchOutcome = {
   skipped: string[]
   /** 实际写入的字节数；删除不适用时为 null。 */
   bytes: number | null
+  /** 回收至废纸篓的源路径与废纸篓路径映射。 */
+  trashed?: { sourcePath: string; trashPath: string }[]
 }
 
 type OperationIo = {
@@ -498,6 +505,7 @@ export const deleteEntries = async (
   const completed: string[] = []
   const failed: { path: string; message: string }[] = []
   const partial: { path: string; message: string }[] = []
+  const trashed: { sourcePath: string; trashPath: string }[] = []
   const counter: DeleteCounter = { done: 0, bytes: 0, removed: 0 }
   const removeFile = options?.io?.remove ?? rm
   report({
@@ -521,7 +529,12 @@ export const deleteEntries = async (
           removeFile
         )
       } else {
-        await trashTarget(target)
+        if (options?.trash) {
+          await trashTarget(target)
+        } else {
+          const moved = await moveToTrashWithDest(target)
+          trashed.push({ sourcePath: target, trashPath: moved.dest })
+        }
         counter.removed += 1
         counter.done += 1
         report({
@@ -546,7 +559,7 @@ export const deleteEntries = async (
     }
   }
 
-  return { completed, failed, partial, skipped: [], bytes: null }
+  return { completed, failed, partial, skipped: [], bytes: null, trashed }
 }
 
 const copyRegularFile = async (

@@ -282,10 +282,16 @@ type DeleteMediaItemFailure struct {
 	Reason string `json:"reason"`
 }
 
+type MediaTrashedEntry struct {
+	SourcePath string `json:"sourcePath"`
+	TrashPath  string `json:"trashPath"`
+}
+
 type DeleteMediaItemsResponse struct {
 	DeletedIDs []string                 `json:"deletedIds"`
 	Failed     []DeleteMediaItemFailure `json:"failed"`
 	Message    string                   `json:"message"`
+	Trashed    []MediaTrashedEntry      `json:"trashed,omitempty"`
 }
 
 type DeleteMediaDirectoryBody struct {
@@ -297,6 +303,7 @@ type DeleteMediaDirectoryResponse struct {
 	DeletedDirPath   string `json:"deletedDirPath"`
 	RemovedItemCount int    `json:"removedItemCount"`
 	Message          string `json:"message"`
+	TrashPath        string `json:"trashPath,omitempty"`
 }
 
 type MediaDiscoverDir struct {

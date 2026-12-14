@@ -477,6 +477,7 @@ func (s *Service) DeleteMediaItemsSafe(ids []string, permanent bool) DeleteMedia
 	}
 	deletedIDs := make([]string, 0)
 	deletedPaths := make([]string, 0)
+	trashed := make([]MediaTrashedEntry, 0)
 	failed := make([]DeleteMediaItemFailure, 0)
 
 	for _, id := range ids {
@@ -493,7 +494,11 @@ func (s *Service) DeleteMediaItemsSafe(ids []string, permanent bool) DeleteMedia
 		if permanent {
 			err = os.Remove(decoded)
 		} else {
-			_, err = cli.MoveToTrash(decoded, "")
+			var trashPath string
+			trashPath, _, err = cli.MoveToTrashWithDest(decoded, "")
+			if err == nil {
+				trashed = append(trashed, MediaTrashedEntry{SourcePath: decoded, TrashPath: trashPath})
+			}
 		}
 		if err != nil {
 			reason := err.Error()
@@ -527,6 +532,7 @@ func (s *Service) DeleteMediaItemsSafe(ids []string, permanent bool) DeleteMedia
 		DeletedIDs: deletedIDs,
 		Failed:     failed,
 		Message:    msg,
+		Trashed:    trashed,
 	}
 }
 
@@ -573,12 +579,15 @@ func (s *Service) DeleteMediaDirectorySafe(rawDirPath string, permanent bool) (D
 	}
 
 	removedItemCount := countMediaFilesRecursive(realTarget)
+	var trashPath string
 	if permanent {
 		if err := os.RemoveAll(realTarget); err != nil {
 			return DeleteMediaDirectoryResponse{}, err
 		}
 	} else {
-		if _, err := cli.MoveToTrash(realTarget, ""); err != nil {
+		var err error
+		trashPath, _, err = cli.MoveToTrashWithDest(realTarget, "")
+		if err != nil {
 			return DeleteMediaDirectoryResponse{}, err
 		}
 	}
@@ -597,5 +606,6 @@ func (s *Service) DeleteMediaDirectorySafe(rawDirPath string, permanent bool) (D
 		DeletedDirPath:   realTarget,
 		RemovedItemCount: removedItemCount,
 		Message:          msg,
+		TrashPath:        trashPath,
 	}, nil
 }

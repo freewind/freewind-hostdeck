@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"hostdeck/server/internal/cli"
 	"hostdeck/server/internal/httpx"
 	"hostdeck/server/internal/tasks"
 )
@@ -235,6 +236,33 @@ func RegisterRoutes(mux *http.ServeMux, svc *Service, runner *tasks.Runner) {
 		}
 		body.ConflictPolicy = policy
 		submitBatch(w, TaskKindMove, body.Paths, body.DestPath, body, reqID)
+	})
+
+	mux.HandleFunc("POST /api/files/entries/restore", func(w http.ResponseWriter, r *http.Request) {
+		var body RestoreEntriesBody
+		if err := httpx.DecodeJSON(r, &body); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		if len(body.Entries) == 0 {
+			httpx.WriteError(w, httpx.BadRequest("entries 不能为空"))
+			return
+		}
+		completed := make([]string, 0, len(body.Entries))
+		failed := make([]FileBatchFailure, 0)
+		for _, entry := range body.Entries {
+			if err := cli.RestoreFromTrash(entry.TrashPath, entry.SourcePath, ""); err != nil {
+				failed = append(failed, FileBatchFailure{Path: entry.SourcePath, Message: DescribeFileError(err)})
+				continue
+			}
+			completed = append(completed, entry.SourcePath)
+		}
+		httpx.WriteJSON(w, http.StatusOK, FileBatchResult{
+			Completed: completed,
+			Failed:    failed,
+			Skipped:   []string{},
+			Bytes:     nil,
+		})
 	})
 
 	mux.HandleFunc("POST /api/files/cross-host-transfer", func(w http.ResponseWriter, r *http.Request) {

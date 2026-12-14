@@ -14,6 +14,7 @@ import type {
   FileSearchMatchSchema,
   FileSearchQuerySchema,
   FileSearchResponseSchema,
+  TrashedEntrySchema,
   UploadResponseSchema,
 } from "./schemas/files"
 import type {
@@ -184,6 +185,7 @@ export type TaskListQuery = z.infer<typeof TaskListQuerySchema>
 /** 请求侧的入参类型：带默认值的字段在这里是可选的。 */
 export type TaskListQueryInput = z.input<typeof TaskListQuerySchema>
 export type TaskListResponse = z.infer<typeof TaskListResponseSchema>
+export type TrashedEntry = z.infer<typeof TrashedEntrySchema>
 export type FileBatchResult = z.infer<typeof FileBatchResultSchema>
 export type SnapshotSaveResult = z.infer<typeof SnapshotSaveResultSchema>
 export type SnapshotMutationResult = z.infer<

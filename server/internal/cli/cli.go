@@ -303,20 +303,20 @@ func RevealInFinder(ctx context.Context, target string) (string, error) {
 	return "已在访达中显示：" + target, nil
 }
 
-func MoveToTrash(target, trashDirOverride string) (string, error) {
+func MoveToTrashWithDest(target, trashDirOverride string) (string, string, error) {
 	if !filepath.IsAbs(target) {
-		return "", errors.New("路径必须是绝对路径")
+		return "", "", errors.New("路径必须是绝对路径")
 	}
 	info, err := os.Lstat(target)
 	if err != nil {
-		return "", fmt.Errorf("路径不存在：%s", target)
+		return "", "", fmt.Errorf("路径不存在：%s", target)
 	}
 	trashDir := ResolveTrashDir(trashDirOverride)
 	if target == trashDir || strings.HasPrefix(target, trashDir+string(os.PathSeparator)) {
-		return "", errors.New("该路径已在废纸篓中")
+		return "", "", errors.New("该路径已在废纸篓中")
 	}
 	if err := os.MkdirAll(trashDir, 0o755); err != nil {
-		return "", err
+		return "", "", err
 	}
 	baseName := filepath.Base(target)
 	dest := filepath.Join(trashDir, baseName)
@@ -329,20 +329,59 @@ func MoveToTrash(target, trashDirOverride string) (string, error) {
 	if err := os.Rename(target, dest); err != nil {
 		if errors.Is(err, syscall.EXDEV) {
 			if err := copyPathRecursive(target, dest); err != nil {
-				return "", err
+				return "", "", err
 			}
 			if err := os.RemoveAll(target); err != nil {
-				return "", err
+				return "", "", err
 			}
 		} else {
-			return "", err
+			return "", "", err
 		}
 	}
 	suffix := ""
 	if info.IsDir() {
 		suffix = "（目录）"
 	}
-	return fmt.Sprintf("已移到废纸篓：%s%s", target, suffix), nil
+	return dest, fmt.Sprintf("已移到废纸篓：%s%s", target, suffix), nil
+}
+
+func MoveToTrash(target, trashDirOverride string) (string, error) {
+	_, msg, err := MoveToTrashWithDest(target, trashDirOverride)
+	return msg, err
+}
+
+func RestoreFromTrash(trashPath, sourcePath, trashDirOverride string) error {
+	if !filepath.IsAbs(trashPath) || !filepath.IsAbs(sourcePath) {
+		return errors.New("路径必须是绝对路径")
+	}
+	trashDir := ResolveTrashDir(trashDirOverride)
+	cleanTrash := filepath.Clean(trashPath)
+	cleanSource := filepath.Clean(sourcePath)
+	if !strings.HasPrefix(cleanTrash, trashDir+string(os.PathSeparator)) {
+		return errors.New("源路径不在废纸篓中")
+	}
+	if cleanSource == trashDir || strings.HasPrefix(cleanSource, trashDir+string(os.PathSeparator)) {
+		return errors.New("目标路径不能位于废纸篓中")
+	}
+	if _, err := os.Lstat(cleanTrash); err != nil {
+		return fmt.Errorf("废纸篓中未找到文件：%s", cleanTrash)
+	}
+	if _, err := os.Lstat(cleanSource); err == nil {
+		return fmt.Errorf("目标路径已存在：%s", cleanSource)
+	}
+	if err := os.MkdirAll(filepath.Dir(cleanSource), 0o755); err != nil {
+		return err
+	}
+	if err := os.Rename(cleanTrash, cleanSource); err != nil {
+		if errors.Is(err, syscall.EXDEV) {
+			if err := copyPathRecursive(cleanTrash, cleanSource); err != nil {
+				return err
+			}
+			return os.RemoveAll(cleanTrash)
+		}
+		return err
+	}
+	return nil
 }
 
 func copyPathRecursive(src, dst string) error {

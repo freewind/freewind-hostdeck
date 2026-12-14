@@ -197,6 +197,14 @@ export const DeleteMediaItemsResponseSchema = z.object({
     })
   ),
   message: z.string(),
+  trashed: z
+    .array(
+      z.object({
+        sourcePath: z.string(),
+        trashPath: z.string(),
+      })
+    )
+    .optional(),
 })
 
 export const DeleteMediaDirectoryBodySchema = z.object({
@@ -209,6 +217,7 @@ export const DeleteMediaDirectoryResponseSchema = z.object({
   deletedDirPath: z.string(),
   removedItemCount: z.number().int(),
   message: z.string(),
+  trashPath: z.string().optional(),
 })
 
 export const MediaDiscoverDirSchema = z.object({
