@@ -36,7 +36,10 @@ import { HardwarePage } from "@web/features/hardware/HardwarePage"
 import { HostFeatureErrorBoundary } from "@web/features/hosts/HostFeatureErrorBoundary"
 import { HostSettingsPage } from "@web/features/hosts/HostSettingsPage"
 import { HostTabsBar } from "@web/features/hosts/HostTabsBar"
-import { getHostQueryClient } from "@web/features/hosts/host-query-client"
+import {
+  clearHostQueryData,
+  getHostQueryClient,
+} from "@web/features/hosts/host-query-client"
 import { useHostsQuery } from "@web/features/hosts/queries"
 import { ServerConfigCard } from "@web/features/hosts/ServerConfigCard"
 import { useServerConfigQuery } from "@web/features/hosts/server-config-queries"
@@ -159,6 +162,7 @@ export const App = () => {
 
   useLayoutEffect(() => {
     if (resolvedHostId !== syncedHostId) {
+      clearHostQueryData(resolvedHostId, rootQueryClient)
       setActiveHostId(resolvedHostId)
       setSyncedHostId(resolvedHostId)
     }
@@ -169,10 +173,18 @@ export const App = () => {
         search: (prev: AppSearch) => ({ ...prev, host: undefined }),
       })
     }
-  }, [resolvedHostId, syncedHostId, hostsQuery.data, hostParam, navigate])
+  }, [
+    resolvedHostId,
+    syncedHostId,
+    hostsQuery.data,
+    hostParam,
+    navigate,
+    rootQueryClient,
+  ])
 
   const selectHost = (nextHostId: string): void => {
     const validTarget = resolveActiveHostId(nextHostId, enabledRemoteIds)
+    clearHostQueryData(validTarget, rootQueryClient)
     setActiveHostId(validTarget)
     setSyncedHostId(validTarget)
     void navigate({

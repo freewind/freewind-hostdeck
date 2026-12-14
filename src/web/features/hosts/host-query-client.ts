@@ -37,6 +37,22 @@ export const removeHostQueryClient = (hostId: string): void => {
   hostClients.delete(hostId)
 }
 
+export const clearHostQueryData = (
+  hostId: string,
+  localClient: QueryClient
+): void => {
+  if (hostId === "local") {
+    void localClient.cancelQueries({
+      predicate: (query) => query.queryKey[0] !== "hosts",
+    })
+    localClient.removeQueries({
+      predicate: (query) => query.queryKey[0] !== "hosts",
+    })
+    return
+  }
+  removeHostQueryClient(hostId)
+}
+
 export const clearAllHostQueryClients = (): void => {
   for (const client of hostClients.values()) {
     client.clear()

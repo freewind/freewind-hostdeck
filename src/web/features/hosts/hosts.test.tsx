@@ -84,7 +84,7 @@ afterEach(() => {
 })
 
 describe("Hosts UI components", () => {
-  it("HostTabsBar 下拉列表默认显示当前主机标记并支持切换", async () => {
+  it("HostTabsBar 下拉列表默认显示本机标记并支持切换", async () => {
     const user = userEvent.setup()
     const onSelectHost = vi.fn()
     const onOpenHostSettings = vi.fn()
@@ -99,12 +99,12 @@ describe("Hosts UI components", () => {
     )
 
     const trigger = screen.getByRole("combobox", { name: "切换主机" })
-    expect(trigger.textContent).toContain("MacBook-Pro（当前）")
+    expect(trigger.textContent).toContain("MacBook-Pro（本机）")
     expect(screen.queryByText("已隐藏主机")).toBeNull()
 
     await user.click(trigger)
     const option = await screen.findByRole("option", { name: /客厅 Mac mini/ })
-    expect(option.textContent).not.toContain("（当前）")
+    expect(option.textContent).not.toContain("（本机）")
     await user.click(option)
     expect(onSelectHost).toHaveBeenCalledWith("host-mini")
 
