@@ -13,6 +13,8 @@
       "!data",
       "!dist",
       "!dist-ssr",
+      "!dist-go",
+      "!server/internal/webdist/dist",
       "!generated",
       "!src/web/components/vendor",
       "!src/web/hooks/use-mobile.ts"
