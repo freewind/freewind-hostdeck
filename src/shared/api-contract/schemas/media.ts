@@ -63,6 +63,7 @@ export const MediaItemSchema = z.object({
   durationSec: z.number().nullable(),
   streamPath: z.string(),
   thumbPath: z.string(),
+  attrs: z.record(z.string(), z.unknown()).optional(),
 })
 
 export const MediaDirectoriesQuerySchema = z.object({
@@ -108,7 +109,8 @@ export const MediaItemsQueryBodySchema = z.object({
   sortOrder: MediaItemsSortOrderSchema.default("desc"),
   randomSeed: z.number().int().optional(),
   offset: z.number().int().min(0).default(0),
-  limit: z.number().int().min(1).max(200).default(50),
+  limit: z.number().int().min(0).optional(),
+  withAttrs: z.boolean().default(false),
 })
 
 export const MediaItemsQueryResponseSchema = z.object({

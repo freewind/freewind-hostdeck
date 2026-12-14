@@ -77,6 +77,7 @@ export const buildMediaItem = (input: {
   width: number | null
   height: number | null
   durationSec: number | null
+  attrs?: Record<string, unknown>
 }): MediaItem => {
   const { streamPath, thumbPath } = buildMediaItemPaths(input.id)
   return {
@@ -94,6 +95,7 @@ export const buildMediaItem = (input: {
     durationSec: input.durationSec,
     streamPath,
     thumbPath,
+    ...(input.attrs !== undefined ? { attrs: input.attrs } : {}),
   }
 }
 
@@ -1043,7 +1045,7 @@ export const queryMediaItems = async (
       items: [],
       total: 0,
       offset: body.offset,
-      limit: body.limit,
+      limit: body.limit ?? 0,
       hasMore: false,
       lastScannedAt: null,
     }
@@ -1056,7 +1058,7 @@ export const queryMediaItems = async (
       items: [],
       total: 0,
       offset: body.offset,
-      limit: body.limit,
+      limit: body.limit ?? 0,
       hasMore: false,
       lastScannedAt: null,
     }
@@ -1099,7 +1101,7 @@ export const queryMediaItems = async (
       items: [],
       total: 0,
       offset: body.offset,
-      limit: body.limit,
+      limit: body.limit ?? 0,
       hasMore: false,
       lastScannedAt: status.updated_at_ms,
     }
@@ -1122,6 +1124,7 @@ export const queryMediaItems = async (
       exclude: excludeRules,
       maxDepth: body.recursive ? MAX_SCAN_DEPTH : 1,
       limit: MAX_MEDIA_ITEMS - collected.length,
+      withAttrs: body.withAttrs,
       signal: options?.signal,
       onItem: (file) => {
         if (collected.length >= MAX_MEDIA_ITEMS) return
@@ -1148,6 +1151,34 @@ export const queryMediaItems = async (
         if (seenIds.has(id)) return
         seenIds.add(id)
         const meta = store.getMeta(file.path, file.size, file.mtime_ms)
+        const fsAttrs = file.attrs
+        const attrNumber = (...keys: string[]): number | null => {
+          if (!fsAttrs) return null
+          for (const key of keys) {
+            const v = fsAttrs[key]
+            if (typeof v === "number" && Number.isFinite(v)) return v
+            if (typeof v === "string" && v.trim() !== "") {
+              const n = Number(v)
+              if (Number.isFinite(n)) return n
+            }
+          }
+          return null
+        }
+        const mergedAttrs: Record<string, unknown> | undefined = body.withAttrs
+          ? {
+              ...(meta?.probe ?? {}),
+              ...(meta?.width !== null && meta?.width !== undefined
+                ? { width: meta.width }
+                : {}),
+              ...(meta?.height !== null && meta?.height !== undefined
+                ? { height: meta.height }
+                : {}),
+              ...(meta?.durationSec !== null && meta?.durationSec !== undefined
+                ? { durationSec: meta.durationSec }
+                : {}),
+              ...(fsAttrs ?? {}),
+            }
+          : undefined
         collected.push(
           buildMediaItem({
             id,
@@ -1157,9 +1188,12 @@ export const queryMediaItems = async (
             name: file.name,
             size: file.size,
             mtimeMs: file.mtime_ms,
-            width: meta?.width ?? null,
-            height: meta?.height ?? null,
-            durationSec: meta?.durationSec ?? null,
+            width: meta?.width ?? attrNumber("width"),
+            height: meta?.height ?? attrNumber("height"),
+            durationSec:
+              meta?.durationSec ??
+              attrNumber("durationSec", "duration_sec", "duration"),
+            attrs: mergedAttrs,
           })
         )
       },
@@ -1205,13 +1239,18 @@ export const queryMediaItems = async (
   }
 
   const total = collected.length
-  const paged = collected.slice(body.offset, body.offset + body.limit)
+  const effectiveLimit =
+    typeof body.limit === "number" && body.limit > 0 ? body.limit : null
+  const paged =
+    effectiveLimit === null
+      ? collected.slice(body.offset)
+      : collected.slice(body.offset, body.offset + effectiveLimit)
   return {
     items: paged,
     total,
     offset: body.offset,
-    limit: body.limit,
-    hasMore: body.offset + paged.length < total,
+    limit: effectiveLimit ?? total,
+    hasMore: effectiveLimit !== null && body.offset + paged.length < total,
     lastScannedAt: status.updated_at_ms,
   }
 }
