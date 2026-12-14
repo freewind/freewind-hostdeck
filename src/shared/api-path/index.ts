@@ -124,6 +124,7 @@ export const ApiPath = {
   certificatesDownload: `${API_BASE}/certificates/download`,
   /** 媒体库（统一目录配置、能力探测、目录树、分页查询、扫描、缩略图、Range 流与批量下载）。 */
   mediaLibrary: `${API_BASE}/media`,
+  mediaTrash: `${API_BASE}/media/trash`,
   mediaCapabilities: `${API_BASE}/media/capabilities`,
   mediaFolders: `${API_BASE}/media/folders`,
   mediaFolder: `${API_BASE}/media/folders/:folderId`,

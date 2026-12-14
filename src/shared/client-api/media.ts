@@ -15,6 +15,7 @@ import type {
   MediaItemsQueryResponse,
   MediaLibraryResponse,
   MediaScanResponse,
+  MediaTrashResponse,
   MediaVideoSamplesBody,
   MediaVideoSamplesResult,
 } from "@shared/api-contract"
@@ -38,6 +39,16 @@ export const fetchMediaLibrary = async (options?: {
 }): Promise<MediaLibraryResponse> =>
   unwrapResponse<MediaLibraryResponse>(
     await mediaApi.api.media.$get(
+      undefined,
+      options?.signal ? { init: { signal: options.signal } } : undefined
+    )
+  )
+
+export const fetchMediaTrash = async (options?: {
+  signal?: AbortSignal
+}): Promise<MediaTrashResponse> =>
+  unwrapResponse<MediaTrashResponse>(
+    await mediaApi.api.media.trash.$get(
       undefined,
       options?.signal ? { init: { signal: options.signal } } : undefined
     )

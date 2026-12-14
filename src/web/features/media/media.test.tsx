@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const mockClientApi = vi.hoisted(() => ({
   fetchMediaLibrary: vi.fn(),
+  fetchMediaTrash: vi.fn(),
   addMediaFolder: vi.fn(),
   deleteMediaFolder: vi.fn(),
   scanMediaLibrary: vi.fn(),
@@ -964,5 +965,83 @@ describe("media feature pages", () => {
     expect(
       await screen.findByRole("menuitem", { name: "生成视频样图" })
     ).toBeTruthy()
+  })
+
+  it("支持切换到独立媒体回收站视图查看内容并执行永久删除，无权限时给出明确提示", async () => {
+    const user = userEvent.setup()
+    mockClientApi.fetchMediaTrash.mockResolvedValue({
+      trashDir: "/Users/tester/.Trash",
+      readable: true,
+      error: null,
+      lastScannedAt: 5000,
+      items: [
+        {
+          id: "trash-photo-1",
+          folderId: "__trash__",
+          kind: "photos",
+          name: "old-pic.jpg",
+          path: "/Users/tester/.Trash/old-pic.jpg",
+          dirPath: "/Users/tester/.Trash",
+          ext: "jpg",
+          size: 512,
+          mtimeMs: 4000,
+          width: 800,
+          height: 600,
+          durationSec: null,
+          streamPath: "/api/media/stream/trash-photo-1",
+          thumbPath: "/api/media/thumb/trash-photo-1",
+        },
+      ],
+    })
+    mockClientApi.deleteMediaItems.mockResolvedValue({
+      deletedIds: ["trash-photo-1"],
+      failed: [],
+      message: "已永久删除 1 个文件",
+    })
+
+    const onChangeSection = vi.fn()
+    renderWithQuery(
+      <MediaPageView
+        kinds={["photos", "videos", "music"]}
+        onChangeKinds={vi.fn()}
+        section="trash"
+        onChangeSection={onChangeSection}
+        showFileName
+      />
+    )
+
+    expect(await screen.findByText("old-pic.jpg")).toBeTruthy()
+    expect(
+      screen.getByRole("button", { name: "回收站", pressed: true })
+    ).toBeTruthy()
+
+    // 进入多选并选择后，仅显示「永久删除」按钮
+    await user.click(screen.getByRole("button", { name: "多选" }))
+    await user.click(screen.getByRole("button", { name: /全选/ }))
+    await user.click(screen.getByRole("button", { name: "永久删除" }))
+    await user.click(await screen.findByRole("button", { name: /确认删除/ }))
+
+    await waitFor(() => {
+      expect(mockClientApi.deleteMediaItems).toHaveBeenCalledWith(
+        ["trash-photo-1"],
+        { permanent: true }
+      )
+    })
+
+    // 无权限读取回收站时展示明确提示
+    mockClientApi.fetchMediaTrash.mockResolvedValue({
+      trashDir: "/Users/tester/.Trash",
+      readable: false,
+      error: "文件索引无权读取系统废纸篓",
+      lastScannedAt: 5000,
+      items: [],
+    })
+    await user.click(screen.getByRole("button", { name: "刷新" }))
+    expect(await screen.findByText("无法读取系统回收站")).toBeTruthy()
+    expect(screen.getByText("文件索引无权读取系统废纸篓")).toBeTruthy()
+
+    // 点击切回媒体库
+    await user.click(screen.getByRole("button", { name: "媒体库" }))
+    expect(onChangeSection).toHaveBeenCalledWith("library")
   })
 })

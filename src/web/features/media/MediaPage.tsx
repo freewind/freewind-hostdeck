@@ -1,10 +1,23 @@
 import type { MediaKind } from "@shared/media"
 import { PageHeader } from "@web/components/custom/PageHeader"
+import { Button } from "@web/components/ui/button"
 import { Switch } from "@web/components/ui/switch"
-import { FileText, Film, Images, type LucideIcon, Music } from "lucide-react"
+import {
+  FileText,
+  Film,
+  Images,
+  type LucideIcon,
+  Music,
+  Trash2,
+} from "lucide-react"
 import { useState } from "react"
 import { MediaLibraryPanel } from "./MediaLibraryPanel"
-import { MEDIA_FILTER_OPTIONS, useMediaKinds } from "./useMediaTab"
+import {
+  MEDIA_FILTER_OPTIONS,
+  type MediaSection,
+  useMediaKinds,
+  useMediaSection,
+} from "./useMediaTab"
 
 const SHOW_FILENAME_STORAGE_KEY = "media.showFileName"
 
@@ -25,6 +38,8 @@ const KIND_ICONS: Record<MediaKind, LucideIcon> = {
 type MediaPageViewProps = {
   kinds: readonly MediaKind[]
   onChangeKinds: (next: readonly MediaKind[]) => void
+  section?: MediaSection
+  onChangeSection?: (next: MediaSection) => void
   showFileName?: boolean
   onChangeShowFileName?: (next: boolean) => void
 }
@@ -32,13 +47,52 @@ type MediaPageViewProps = {
 export const MediaPageView = ({
   kinds,
   onChangeKinds,
+  section = "library",
+  onChangeSection,
   showFileName = false,
   onChangeShowFileName,
 }: MediaPageViewProps) => (
   <div className="flex h-full flex-col overflow-hidden">
     <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-2.5 sm:px-4">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2.5">
         <PageHeader title="媒体库" />
+        {onChangeSection ? (
+          <fieldset
+            aria-label="切换媒体库视图"
+            className="m-0 inline-flex items-center rounded-md border bg-muted/40 p-0.5"
+          >
+            <Button
+              type="button"
+              variant={section === "library" ? "secondary" : "ghost"}
+              size="xs"
+              aria-pressed={section === "library"}
+              onClick={() => onChangeSection("library")}
+              className={
+                section === "library"
+                  ? "bg-background text-foreground shadow-xs hover:bg-background"
+                  : "text-muted-foreground hover:text-foreground"
+              }
+            >
+              <Images className="size-3.5" aria-hidden="true" />
+              <span>媒体库</span>
+            </Button>
+            <Button
+              type="button"
+              variant={section === "trash" ? "secondary" : "ghost"}
+              size="xs"
+              aria-pressed={section === "trash"}
+              onClick={() => onChangeSection("trash")}
+              className={
+                section === "trash"
+                  ? "bg-background text-foreground shadow-xs hover:bg-background"
+                  : "text-muted-foreground hover:text-foreground"
+              }
+            >
+              <Trash2 className="size-3.5" aria-hidden="true" />
+              <span>回收站</span>
+            </Button>
+          </fieldset>
+        ) : null}
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <fieldset
@@ -104,13 +158,18 @@ export const MediaPageView = ({
     </header>
 
     <div className="min-h-0 flex-1 overflow-hidden">
-      <MediaLibraryPanel visibleKinds={kinds} showFileName={showFileName} />
+      <MediaLibraryPanel
+        visibleKinds={kinds}
+        showFileName={showFileName}
+        mode={section}
+      />
     </div>
   </div>
 )
 
 export const MediaPage = () => {
   const { kinds, setKinds } = useMediaKinds()
+  const { section, setSection } = useMediaSection()
   const [showFileName, setShowFileName] = useState(readStoredShowFileName)
 
   const handleShowFileNameChange = (next: boolean) => {
@@ -126,6 +185,8 @@ export const MediaPage = () => {
     <MediaPageView
       kinds={kinds}
       onChangeKinds={setKinds}
+      section={section}
+      onChangeSection={setSection}
       showFileName={showFileName}
       onChangeShowFileName={handleShowFileNameChange}
     />

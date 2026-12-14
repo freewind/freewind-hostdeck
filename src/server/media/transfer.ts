@@ -18,7 +18,7 @@ import path from "node:path"
 import { pipeline } from "node:stream/promises"
 import { promisify } from "node:util"
 import { resolveCliBin } from "@server/common/cli"
-import { moveToTrash } from "@server/common/file-actions"
+import { moveToTrash, resolveTrashDir } from "@server/common/file-actions"
 import {
   type AppEnv,
   type AppHono,
@@ -140,6 +140,22 @@ export const isPathInsideConfiguredFolders = (
   })
 }
 
+export const isPathInsideTrashDir = (targetPath: string): boolean => {
+  let realTarget: string
+  let realTrash: string
+  try {
+    const lst = lstatSync(targetPath)
+    if (lst.isSymbolicLink() || !lst.isFile()) return false
+    realTarget = realpathSync(targetPath)
+    realTrash = realpathSync(resolveTrashDir())
+  } catch {
+    return false
+  }
+  return (
+    realTarget === realTrash || realTarget.startsWith(`${realTrash}${path.sep}`)
+  )
+}
+
 const resolveMediaItemById = (
   store: MediaStore,
   itemId: string
@@ -152,7 +168,13 @@ const resolveMediaItemById = (
   mtimeMs: number
 } | null => {
   const decoded = decodeMediaItemPath(itemId)
-  if (!decoded || !isPathInsideConfiguredFolders(store, decoded)) return null
+  if (
+    !decoded ||
+    (!isPathInsideConfiguredFolders(store, decoded) &&
+      !isPathInsideTrashDir(decoded))
+  ) {
+    return null
+  }
   const name = path.basename(decoded)
   const kind = detectMediaKind(name)
   if (!kind) return null
@@ -630,8 +652,17 @@ export const deleteMediaItemsSafe = async (
       failed.push({ id, reason: "记录不存在" })
       continue
     }
-    if (!isPathInsideConfiguredFolders(store, decoded)) {
+    const inConfigured = isPathInsideConfiguredFolders(store, decoded)
+    const inTrash = !inConfigured && isPathInsideTrashDir(decoded)
+    if (!inConfigured && !inTrash) {
       failed.push({ id, reason: "文件不在已配置目录内或已不存在" })
+      continue
+    }
+    if (inTrash && !permanent) {
+      failed.push({
+        id,
+        reason: "该文件已在废纸篓中，如需清理请执行永久删除",
+      })
       continue
     }
     try {

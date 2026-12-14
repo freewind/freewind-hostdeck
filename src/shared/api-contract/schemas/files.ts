@@ -15,6 +15,8 @@ export const FileEntrySchema = z.object({
 export const DirectoryResponseSchema = z.object({
   path: z.string(),
   entries: z.array(FileEntrySchema),
+  /** 当前主机的系统废纸篓目录路径（供侧边栏回收站入口使用）。 */
+  trashPath: z.string().optional(),
 })
 
 export const FileContentResponseSchema = z.object({

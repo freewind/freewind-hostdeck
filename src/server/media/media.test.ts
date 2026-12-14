@@ -751,4 +751,89 @@ describe("media library endpoints", () => {
     expect(runs).toBe(2)
     expect(r4).toBe("result-2")
   })
+
+  it("支持通过 fs-index 查看媒体回收站、流式读取并永久删除回收站内媒体文件", async () => {
+    const trashDir = realpathSync(createTempDir("cm-media-trash-view-"))
+    process.env.HOSTDECK_TRASH_DIR = trashDir
+    const dbDir = createTempDir("cm-media-trash-db-")
+    const trashedPhoto = path.join(trashDir, "deleted.jpg")
+    const trashedVideo = path.join(trashDir, "deleted.mp4")
+    writeFileSync(trashedPhoto, "fake-jpg-bytes")
+    writeFileSync(trashedVideo, "fake-mp4-bytes")
+
+    const store = new MediaStore(
+      path.join(dbDir, "settings.sqlite3"),
+      path.join(dbDir, "cache.sqlite3")
+    )
+    const fsIndex = new FreewindFsIndexClient({
+      dataDir: createTempDir("cm-media-trash-fsidx-"),
+    })
+    await fsIndex.updateConfig({
+      roots: [trashDir],
+      exclude: "",
+      respect_gitignore: false,
+      workers: 2,
+      default_search_limit: 50,
+    })
+    await fsIndex.update({ full: true })
+
+    const app = createApp({ initializeBusiness: false, media: store, fsIndex })
+    const port = await listenApp(app)
+    const base = `http://127.0.0.1:${port}`
+
+    const trashRes = await fetch(`${base}/api/media/trash`)
+    expect(trashRes.status).toBe(200)
+    const trashBody = (await trashRes.json()) as {
+      trashDir: string
+      readable: boolean
+      items: { id: string; name: string; kind: string; streamPath: string }[]
+    }
+    expect(trashBody.readable).toBe(true)
+    expect(trashBody.trashDir).toBe(trashDir)
+    expect(trashBody.items.map((item) => item.name).sort()).toEqual([
+      "deleted.jpg",
+      "deleted.mp4",
+    ])
+
+    // 回收站中的媒体文件可直接通过 stream 接口预览/下载
+    const photoItem = trashBody.items.find(
+      (item) => item.name === "deleted.jpg"
+    )
+    expect(photoItem).toBeDefined()
+    const streamRes = await fetch(`${base}${photoItem?.streamPath}`)
+    expect(streamRes.status).toBe(200)
+    expect(await streamRes.text()).toBe("fake-jpg-bytes")
+
+    // 对已在废纸篓中的文件再次执行普通回收应被拒绝
+    const recycleAgain = await fetch(`${base}/api/media/items/delete`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids: [photoItem?.id], permanent: false }),
+    })
+    expect(recycleAgain.status).toBe(200)
+    const recycleBody = (await recycleAgain.json()) as {
+      deletedIds: string[]
+      failed: { id: string; reason: string }[]
+    }
+    expect(recycleBody.deletedIds).toEqual([])
+    expect(recycleBody.failed).toHaveLength(1)
+    expect(existsSync(trashedPhoto)).toBe(true)
+
+    // 显式 permanent=true 允许永久删除回收站中的文件
+    const permRes = await fetch(`${base}/api/media/items/delete`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids: [photoItem?.id], permanent: true }),
+    })
+    expect(permRes.status).toBe(200)
+    const permBody = (await permRes.json()) as {
+      deletedIds: string[]
+      failed: { id: string; reason: string }[]
+    }
+    expect(permBody.deletedIds).toEqual([photoItem?.id])
+    expect(permBody.failed).toEqual([])
+    expect(existsSync(trashedPhoto)).toBe(false)
+
+    store.close()
+  })
 })

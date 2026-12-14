@@ -4,6 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import { promisify } from "node:util"
 import { findCliBin, resolveCliBin } from "@server/common/cli"
+import { resolveTrashDir } from "@server/common/file-actions"
 import { PublicOperationError } from "@server/common/public-error"
 import {
   type FreewindFsIndexClient,
@@ -22,6 +23,7 @@ import type {
   MediaItemsQueryBody,
   MediaItemsQueryResponse,
   MediaProbeInfo,
+  MediaTrashResponse,
 } from "@shared/api-contract"
 import { ApiPath } from "@shared/api-path"
 import {
@@ -37,6 +39,10 @@ const execFileAsync = promisify(execFile)
 const MEDIA_API_VERSION = 1
 const MAX_SCAN_DEPTH = 12
 const SKIP_DIR_NAMES = [".git", "node_modules", ".Trash", "$RECYCLE.BIN"]
+const TRASH_SKIP_DIR_NAMES = [".git", "node_modules"]
+
+/** 媒体库回收站条目的虚拟 folderId，不与任何已配置目录冲突。 */
+export const MEDIA_TRASH_FOLDER_ID = "__trash__"
 
 /** 使用可逆 base64url 编码真实路径作为媒体条目 ID，消除对本地 SQLite 映射表的依赖。 */
 export const mediaItemIdFor = (
@@ -332,6 +338,97 @@ export const listMediaItemsFromIndex = async (
   )
 
   return { items, lastScannedAt: status.updated_at_ms }
+}
+
+/**
+ * 通过 freewind-fs-index 读取系统废纸篓中的媒体文件（独立于已配置媒体目录）。
+ * 注意：`.Trash` 本身是隐藏目录，检索时不得传 `noHidden: true` 或排除 `.Trash/`。
+ */
+export const listMediaTrashItems = async (
+  store: MediaStore,
+  options?: {
+    fsIndex?: FreewindFsIndexClient
+    signal?: AbortSignal
+  }
+): Promise<MediaTrashResponse> => {
+  const trashDir = normalizeMediaPath(resolveTrashDir())
+  const client = options?.fsIndex ?? getFsIndexClient()
+  const status = await client.status(options?.signal)
+  if (!status.ready) {
+    return {
+      trashDir,
+      items: [],
+      lastScannedAt: null,
+      readable: false,
+      error: "文件索引尚未就绪，请先在「文件索引」中建立索引",
+    }
+  }
+
+  const skippedTrash = status.skipped_paths.find(
+    (entry) => normalizeMediaPath(entry.path) === trashDir
+  )
+  if (skippedTrash) {
+    return {
+      trashDir,
+      items: [],
+      lastScannedAt: status.updated_at_ms,
+      readable: false,
+      error:
+        "文件索引无权读取系统废纸篓，请在系统设置「隐私与安全性 → 完全磁盘访问权限」中为 freewind-fs-index 授权后刷新",
+    }
+  }
+
+  const items: MediaItem[] = []
+  const seenIds = new Set<string>()
+  const extensions = [...ALL_MEDIA_EXTENSIONS]
+  const excludeRules = TRASH_SKIP_DIR_NAMES.map((name) => `${name}/`)
+
+  await client.searchStream({
+    roots: [trashDir],
+    kind: "file",
+    noHidden: false,
+    ext: extensions,
+    exclude: excludeRules,
+    maxDepth: MAX_SCAN_DEPTH,
+    limit: 0,
+    signal: options?.signal,
+    onItem: (file) => {
+      const kind = detectMediaKind(file.name)
+      if (!kind) return
+      const id = mediaItemIdFor(kind, file.path)
+      if (seenIds.has(id)) return
+      seenIds.add(id)
+      const meta = store.getMeta(file.path, file.size, file.mtime_ms)
+      items.push(
+        buildMediaItem({
+          id,
+          kind,
+          folderId: MEDIA_TRASH_FOLDER_ID,
+          path: file.path,
+          name: file.name,
+          size: file.size,
+          mtimeMs: file.mtime_ms,
+          width: meta?.width ?? null,
+          height: meta?.height ?? null,
+          durationSec: meta?.durationSec ?? null,
+        })
+      )
+    },
+  })
+
+  items.sort((a, b) =>
+    b.mtimeMs !== a.mtimeMs
+      ? b.mtimeMs - a.mtimeMs
+      : a.name.localeCompare(b.name)
+  )
+
+  return {
+    trashDir,
+    items,
+    lastScannedAt: status.updated_at_ms,
+    readable: true,
+    error: null,
+  }
 }
 
 /**
@@ -1267,7 +1364,11 @@ export const getMediaItemDetail = async (
   const matchedFolder = folders.find((folder) =>
     isPathInsideRoot(normalizedPath, folder.path)
   )
-  if (!matchedFolder || !existsSync(normalizedPath)) {
+  const trashDir = normalizeMediaPath(resolveTrashDir())
+  const insideTrash = isPathInsideRoot(normalizedPath, trashDir)
+  const effectiveFolderId =
+    matchedFolder?.id ?? (insideTrash ? MEDIA_TRASH_FOLDER_ID : null)
+  if (!effectiveFolderId || !existsSync(normalizedPath)) {
     throw new PublicOperationError(404, "媒体文件不存在")
   }
 
@@ -1320,7 +1421,7 @@ export const getMediaItemDetail = async (
   const item = buildMediaItem({
     id: mediaItemIdFor(kind, normalizedPath),
     kind,
-    folderId: matchedFolder.id,
+    folderId: effectiveFolderId,
     path: normalizedPath,
     name,
     size: stat.size,

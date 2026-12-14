@@ -29,6 +29,7 @@ import {
   listMediaDirectories,
   listMediaFoldersWithStats,
   listMediaItemsFromIndex,
+  listMediaTrashItems,
   type MediaDiscoverProgress,
   type MediaScanProgress,
   queryMediaItems,
@@ -74,6 +75,14 @@ export const createMediaApp = (
           },
           200
         )
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(mediaRoutes.getMediaTrash, async (c) => {
+      try {
+        const result = await listMediaTrashItems(store, { fsIndex })
+        return c.json(result, 200)
       } catch (error) {
         return respondPublicError(c, error)
       }

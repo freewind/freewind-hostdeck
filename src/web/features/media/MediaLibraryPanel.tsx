@@ -51,6 +51,7 @@ import {
   useDeleteMediaDirectory,
   useDeleteMediaItems,
   useMediaLibraryQuery,
+  useMediaTrashQuery,
   useMediaUpload,
   useScanMediaLibrary,
 } from "@web/features/media/queries"
@@ -82,6 +83,7 @@ import {
   Shuffle,
   SkipBack,
   SkipForward,
+  Trash2,
   Volume2,
   VolumeX,
   ZoomIn,
@@ -202,12 +204,15 @@ const PLAY_MODE_LABEL: Record<MediaPlayMode, string> = {
 type MediaLibraryPanelProps = {
   visibleKinds: readonly MediaKind[]
   showFileName?: boolean
+  mode?: "library" | "trash"
 }
 
 export const MediaLibraryPanel = ({
   visibleKinds,
   showFileName = false,
+  mode = "library",
 }: MediaLibraryPanelProps) => {
+  const isTrash = mode === "trash"
   const [selectedDirPath, setSelectedDirPath] = useState("")
   const [searchQuery, setSearchQuery] = useState("")
   const [columns, setColumns] = useState(readStoredColumns)
@@ -273,7 +278,9 @@ export const MediaLibraryPanel = ({
   const audioRef = useRef<HTMLAudioElement | null>(null)
 
   const queryClient = useQueryClient()
-  const query = useMediaLibraryQuery()
+  const libraryQuery = useMediaLibraryQuery(!isTrash)
+  const trashQuery = useMediaTrashQuery(isTrash)
+  const query = isTrash ? trashQuery : libraryQuery
   const scanMutation = useScanMediaLibrary()
   const deleteMutation = useDeleteMediaItems()
   const deleteDirMutation = useDeleteMediaDirectory()
@@ -319,8 +326,23 @@ export const MediaLibraryPanel = ({
     ? activeSamplesDirPath
     : null
 
-  const folders = query.data?.folders ?? []
-  const allItems = query.data?.items ?? []
+  const trashDir = trashQuery.data?.trashDir ?? ""
+  const trashReadable = trashQuery.data?.readable ?? true
+  const trashUnreadableReason = trashQuery.data?.error ?? null
+  const folders = useMemo(
+    () =>
+      isTrash
+        ? trashDir
+          ? [{ id: "__trash__", path: trashDir, label: "回收站", createdAt: 0 }]
+          : []
+        : (libraryQuery.data?.folders ?? []),
+    [isTrash, libraryQuery.data?.folders, trashDir]
+  )
+  const allItems = isTrash
+    ? (trashQuery.data?.items ?? [])
+    : (libraryQuery.data?.items ?? [])
+  const effectiveSelectedDirPath = isTrash ? "" : selectedDirPath
+  const effectiveGroupByDirectory = isTrash ? false : groupByDirectory
 
   const folderMap = useMemo(
     () => new Map(folders.map((folder) => [folder.id, folder])),
@@ -396,7 +418,10 @@ export const MediaLibraryPanel = ({
   const items = useMemo(() => {
     const keyword = searchQuery.trim().toLowerCase()
     const filtered = visibleKindItems.filter((item) => {
-      if (selectedDirPath && !isMediaItemInDir(item.path, selectedDirPath)) {
+      if (
+        effectiveSelectedDirPath &&
+        !isMediaItemInDir(item.path, effectiveSelectedDirPath)
+      ) {
         return false
       }
       if (
@@ -409,7 +434,7 @@ export const MediaLibraryPanel = ({
       return true
     })
     return sortMediaItems(filtered, sortBy)
-  }, [searchQuery, selectedDirPath, sortBy, visibleKindItems])
+  }, [effectiveSelectedDirPath, searchQuery, sortBy, visibleKindItems])
 
   const isMusicOnly = visibleKinds.length === 1 && visibleKinds[0] === "music"
   const viewMode: MediaViewMode =
@@ -451,10 +476,10 @@ export const MediaLibraryPanel = ({
 
   const orderedIds = useMemo(
     () =>
-      groupByDirectory
+      effectiveGroupByDirectory
         ? directoryGroups.flatMap((group) => group.items.map((item) => item.id))
         : items.map((item) => item.id),
-    [directoryGroups, groupByDirectory, items]
+    [directoryGroups, effectiveGroupByDirectory, items]
   )
   const selection = useMediaSelection(orderedIds)
   const selectedItems = useMemo(
@@ -705,14 +730,17 @@ export const MediaLibraryPanel = ({
   const effectiveDuration =
     audioDuration > 0 ? audioDuration : (currentTrack?.durationSec ?? 0)
   const showMusicPlayer = currentTrack !== null || musicItems.length > 0
-  const scrollKey = `${visibleKinds.join(",")}\0${selectedDirPath}\0${searchQuery}`
+  const scrollKey = `${mode}\0${visibleKinds.join(",")}\0${effectiveSelectedDirPath}\0${searchQuery}`
 
   const summaryText = useMemo(() => {
     const parts = visibleKinds.map(
       (kind) => `${MEDIA_KIND_LABELS[kind]} ${countsByKind[kind]}`
     )
+    if (isTrash) {
+      return `回收站 · 共 ${items.length} 项（${parts.join(" · ")}）${trashDir ? ` · ${trashDir}` : ""}`
+    }
     return `共 ${items.length} 项（${parts.join(" · ")}）`
-  }, [countsByKind, items.length, visibleKinds])
+  }, [countsByKind, isTrash, items.length, trashDir, visibleKinds])
 
   const scanProgressText = useMemo(() => {
     if (!scanMutation.isPending) return null
@@ -749,6 +777,7 @@ export const MediaLibraryPanel = ({
 
         <div className="shrink-0">
           <MediaToolbar
+            trashMode={isTrash}
             folders={folders}
             allItems={visibleKindItems}
             selectedDirPath={selectedDirPath}
@@ -826,9 +855,34 @@ export const MediaLibraryPanel = ({
 
         {query.isError ? (
           <div className="rounded-md border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive">
-            加载媒体库失败：{query.error.message}
+            {isTrash ? "加载媒体回收站失败" : "加载媒体库失败"}：
+            {query.error.message}
           </div>
-        ) : folders.length === 0 && !query.isLoading ? (
+        ) : isTrash && !trashReadable && !query.isLoading ? (
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-lg border border-dashed p-8 text-center">
+            <Trash2 className="size-10 text-muted-foreground" />
+            <div className="max-w-md space-y-1">
+              <p className="text-sm font-medium">无法读取系统回收站</p>
+              <p className="text-xs text-muted-foreground">
+                {trashUnreadableReason ||
+                  "请确认文件索引已建立且已授予完全磁盘访问权限。"}
+              </p>
+              {trashDir ? (
+                <p className="font-mono text-[11px] text-muted-foreground">
+                  {trashDir}
+                </p>
+              ) : null}
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void query.refetch()}
+            >
+              <RefreshCw className="size-4" />
+              重试
+            </Button>
+          </div>
+        ) : !isTrash && folders.length === 0 && !query.isLoading ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-lg border border-dashed p-8 text-center">
             <Images className="size-10 text-muted-foreground" />
             <div className="space-y-1">
@@ -844,7 +898,7 @@ export const MediaLibraryPanel = ({
           </div>
         ) : items.length === 0 && !query.isLoading ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-lg border border-dashed p-8 text-center">
-            {scanMutation.isPending ? (
+            {!isTrash && scanMutation.isPending ? (
               <>
                 <Spinner className="size-8 text-muted-foreground" />
                 <p className="text-sm text-muted-foreground">
@@ -853,6 +907,22 @@ export const MediaLibraryPanel = ({
                     ? `正在扫描媒体目录…（已发现 ${scanMutation.progress.scannedCount} 项）`
                     : "正在扫描媒体目录…"}
                 </p>
+              </>
+            ) : isTrash ? (
+              <>
+                <Trash2 className="size-10 text-muted-foreground" />
+                <p className="text-sm text-muted-foreground">
+                  {searchQuery.trim()
+                    ? "回收站中没有匹配搜索关键词的媒体文件"
+                    : allItems.length > 0
+                      ? "回收站中当前筛选类型下没有媒体文件"
+                      : "回收站中没有媒体文件"}
+                </p>
+                {trashDir ? (
+                  <p className="font-mono text-[11px] text-muted-foreground">
+                    {trashDir}
+                  </p>
+                ) : null}
               </>
             ) : (
               <>
@@ -878,7 +948,7 @@ export const MediaLibraryPanel = ({
               </>
             )}
           </div>
-        ) : viewMode === "list" && groupByDirectory ? (
+        ) : viewMode === "list" && effectiveGroupByDirectory ? (
           <VirtualMediaDirectoryList
             groups={directoryGroups}
             estimateItemHeight={56}
@@ -1007,7 +1077,7 @@ export const MediaLibraryPanel = ({
               )
             }}
           />
-        ) : groupByDirectory ? (
+        ) : effectiveGroupByDirectory ? (
           <VirtualMediaDirectoryGrid
             groups={directoryGroups}
             columns={columns}

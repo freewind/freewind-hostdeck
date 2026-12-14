@@ -146,6 +146,16 @@ export const MediaLibraryResponseSchema = z.object({
   lastScannedAt: z.number().nullable(),
 })
 
+export const MediaTrashResponseSchema = z.object({
+  trashDir: z.string(),
+  items: z.array(MediaItemSchema),
+  lastScannedAt: z.number().nullable(),
+  /** 是否成功读取系统回收站（macOS 未授完全磁盘访问权限时为 false）。 */
+  readable: z.boolean(),
+  /** 读取失败或未授权时的可读说明。 */
+  error: z.string().nullable().optional(),
+})
+
 export const AddMediaFolderBodySchema = z.object({
   path: z.string().trim().min(1, "请输入目录路径"),
   label: z.string().trim().max(64).optional(),
