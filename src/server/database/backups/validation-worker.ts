@@ -1,3 +1,4 @@
+import { IS_ROUTER_BUNDLE } from "../../env"
 import {
   BackupValidationJobSchema,
   type BackupValidationMessage,
@@ -24,7 +25,7 @@ const readJob = async (): Promise<string> => {
   return Buffer.concat(chunks).toString("utf8").trim()
 }
 
-const main = async (): Promise<void> => {
+export const main = async (): Promise<void> => {
   const raw = await readJob()
   if (raw.length === 0) {
     // 父进程在派发前就退出了：这里没有开始任何动作。
@@ -53,4 +54,6 @@ process.stdout.on("error", () => {
   process.exit(1)
 })
 
-void main()
+if (!IS_ROUTER_BUNDLE) {
+  void main()
+}

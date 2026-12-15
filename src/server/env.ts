@@ -2,6 +2,12 @@ import fs from "node:fs"
 import path from "node:path"
 import pkg from "../../package.json" with { type: "json" }
 
+declare const __HOSTDECK_BUNDLE__: boolean
+
+/** 路由端单文件 bundle 构建时由 Vite define 注入为 true。 */
+export const IS_ROUTER_BUNDLE =
+  typeof __HOSTDECK_BUNDLE__ !== "undefined" && __HOSTDECK_BUNDLE__
+
 /** 向上查找含 package.json 的目录作为项目根，源码与产物两种位置都成立。 */
 const findRoot = (start: string): string => {
   let dir = start
@@ -15,7 +21,14 @@ const findRoot = (start: string): string => {
   }
 }
 
-export const PROJECT_ROOT = findRoot(import.meta.dirname)
+const resolveProjectRoot = (): string => {
+  // 独立 bundle 部署时没有仓库结构：优先显式根目录，否则以 bundle 所在目录为根。
+  if (process.env.HOSTDECK_ROOT) return path.resolve(process.env.HOSTDECK_ROOT)
+  if (IS_ROUTER_BUNDLE) return path.resolve(import.meta.dirname)
+  return findRoot(import.meta.dirname)
+}
+
+export const PROJECT_ROOT = resolveProjectRoot()
 export const WEB_DIST_DIR = path.join(PROJECT_ROOT, "dist")
 export const DATA_DIR = path.join(PROJECT_ROOT, "data")
 /** 本机模型目录（whisper 等）：不入库，由脚本下载后由应用静态提供。 */
@@ -201,6 +214,18 @@ const BACKUP_VALIDATION_WORKER_DIST = path.join(
   "dist-ssr/server/validation-worker.js"
 )
 
+const bundleWorkerCommand = (
+  role: string
+): {
+  command: string
+  args: string[]
+  cwd: string
+} => ({
+  command: process.execPath,
+  args: [path.resolve(process.argv[1] ?? "hostdeck.mjs"), "--worker", role],
+  cwd: PROJECT_ROOT,
+})
+
 /**
  * 后台任务子进程的启动方式。
  *
@@ -215,17 +240,19 @@ export const taskWorkerCommand = (): {
   args: string[]
   cwd: string
 } =>
-  IS_PRODUCTION
-    ? {
-        command: process.execPath,
-        args: [TASK_WORKER_DIST],
-        cwd: PROJECT_ROOT,
-      }
-    : {
-        command: process.execPath,
-        args: ["--import", "tsx", TASK_WORKER_SOURCE],
-        cwd: PROJECT_ROOT,
-      }
+  IS_ROUTER_BUNDLE
+    ? bundleWorkerCommand("task")
+    : IS_PRODUCTION
+      ? {
+          command: process.execPath,
+          args: [TASK_WORKER_DIST],
+          cwd: PROJECT_ROOT,
+        }
+      : {
+          command: process.execPath,
+          args: ["--import", "tsx", TASK_WORKER_SOURCE],
+          cwd: PROJECT_ROOT,
+        }
 
 /**
  * 数据库查询子进程的启动方式，与任务子进程同一套判断：
@@ -236,17 +263,19 @@ export const databaseQueryWorkerCommand = (): {
   args: string[]
   cwd: string
 } =>
-  IS_PRODUCTION
-    ? {
-        command: process.execPath,
-        args: [DATABASE_QUERY_WORKER_DIST],
-        cwd: PROJECT_ROOT,
-      }
-    : {
-        command: process.execPath,
-        args: ["--import", "tsx", DATABASE_QUERY_WORKER_SOURCE],
-        cwd: PROJECT_ROOT,
-      }
+  IS_ROUTER_BUNDLE
+    ? bundleWorkerCommand("query")
+    : IS_PRODUCTION
+      ? {
+          command: process.execPath,
+          args: [DATABASE_QUERY_WORKER_DIST],
+          cwd: PROJECT_ROOT,
+        }
+      : {
+          command: process.execPath,
+          args: ["--import", "tsx", DATABASE_QUERY_WORKER_SOURCE],
+          cwd: PROJECT_ROOT,
+        }
 
 /**
  * 数据库写子进程的启动方式，与查询子进程同一套判断：
@@ -257,17 +286,19 @@ export const mutationWorkerCommand = (): {
   args: string[]
   cwd: string
 } =>
-  IS_PRODUCTION
-    ? {
-        command: process.execPath,
-        args: [MUTATION_WORKER_DIST],
-        cwd: PROJECT_ROOT,
-      }
-    : {
-        command: process.execPath,
-        args: ["--import", "tsx", MUTATION_WORKER_SOURCE],
-        cwd: PROJECT_ROOT,
-      }
+  IS_ROUTER_BUNDLE
+    ? bundleWorkerCommand("mutation")
+    : IS_PRODUCTION
+      ? {
+          command: process.execPath,
+          args: [MUTATION_WORKER_DIST],
+          cwd: PROJECT_ROOT,
+        }
+      : {
+          command: process.execPath,
+          args: ["--import", "tsx", MUTATION_WORKER_SOURCE],
+          cwd: PROJECT_ROOT,
+        }
 
 /**
  * 备份校验子进程的启动方式，与查询、写子进程同一套判断：
@@ -278,14 +309,16 @@ export const databaseBackupValidationWorkerCommand = (): {
   args: string[]
   cwd: string
 } =>
-  IS_PRODUCTION
-    ? {
-        command: process.execPath,
-        args: [BACKUP_VALIDATION_WORKER_DIST],
-        cwd: PROJECT_ROOT,
-      }
-    : {
-        command: process.execPath,
-        args: ["--import", "tsx", BACKUP_VALIDATION_WORKER_SOURCE],
-        cwd: PROJECT_ROOT,
-      }
+  IS_ROUTER_BUNDLE
+    ? bundleWorkerCommand("validation")
+    : IS_PRODUCTION
+      ? {
+          command: process.execPath,
+          args: [BACKUP_VALIDATION_WORKER_DIST],
+          cwd: PROJECT_ROOT,
+        }
+      : {
+          command: process.execPath,
+          args: ["--import", "tsx", BACKUP_VALIDATION_WORKER_SOURCE],
+          cwd: PROJECT_ROOT,
+        }

@@ -30,10 +30,16 @@
   },
   "overrides": [
     {
-      "includes": ["vite.config.ts", "vitest.config.ts"],
+      "includes": [
+        "vite.config.ts",
+        "vite.router-bundle.config.ts",
+        "vitest.config.ts"
+      ],
       "linter": {
         "rules": {
-          "style": { "noDefaultExport": "off" }
+          "style": {
+            "noDefaultExport": "off"
+          }
         }
       }
     },
@@ -41,7 +47,9 @@
       "includes": ["src/web/lib/next-dynamic.tsx"],
       "linter": {
         "rules": {
-          "style": { "noDefaultExport": "off" }
+          "style": {
+            "noDefaultExport": "off"
+          }
         }
       }
     }

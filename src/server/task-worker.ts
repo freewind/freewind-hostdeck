@@ -8,6 +8,7 @@ import {
   serializeWorkerMessage,
   type WorkerMessage,
 } from "./common/tasks/worker-protocol"
+import { IS_ROUTER_BUNDLE } from "./env"
 import { createExecutorRegistry, taskExecutors } from "./tasks/executors"
 
 /**
@@ -29,7 +30,7 @@ const readJob = async (): Promise<string> => {
   return Buffer.concat(chunks).toString("utf8").trim()
 }
 
-const main = async (): Promise<void> => {
+export const main = async (): Promise<void> => {
   // 遵守维护屏障：数据库正在恢复时不碰库、不执行任务，只报告冲突；
   // 恢复本身只由启动入口执行，后台 worker 绝不擅自恢复。
   try {
@@ -113,4 +114,6 @@ process.stdout.on("error", () => {
   process.exit(1)
 })
 
-void main()
+if (!IS_ROUTER_BUNDLE) {
+  void main()
+}
