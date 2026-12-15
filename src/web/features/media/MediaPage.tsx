@@ -5,6 +5,7 @@ import { Switch } from "@web/components/ui/switch"
 import {
   FileText,
   Film,
+  Heart,
   Images,
   type LucideIcon,
   Music,
@@ -75,6 +76,21 @@ export const MediaPageView = ({
             >
               <Images className="size-3.5" aria-hidden="true" />
               <span>媒体库</span>
+            </Button>
+            <Button
+              type="button"
+              variant={section === "favorites" ? "secondary" : "ghost"}
+              size="xs"
+              aria-pressed={section === "favorites"}
+              onClick={() => onChangeSection("favorites")}
+              className={
+                section === "favorites"
+                  ? "bg-background text-foreground shadow-xs hover:bg-background"
+                  : "text-muted-foreground hover:text-foreground"
+              }
+            >
+              <Heart className="size-3.5" aria-hidden="true" />
+              <span>收藏</span>
             </Button>
             <Button
               type="button"

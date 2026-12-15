@@ -315,6 +315,10 @@ func (s *Service) ListMediaItemsFromIndex(ctx context.Context) ([]MediaItem, *in
 		return []MediaItem{}, nil, nil
 	}
 
+	favSet, err := s.store.ListFavoritePaths()
+	if err != nil {
+		return nil, nil, err
+	}
 	items := make([]MediaItem, 0)
 	seenIDs := make(map[string]struct{})
 
@@ -345,6 +349,7 @@ func (s *Service) ListMediaItemsFromIndex(ctx context.Context) ([]MediaItem, *in
 			if meta != nil {
 				w, h, dur = meta.Width, meta.Height, meta.DurationSec
 			}
+			_, isFav := favSet[normalizeMediaPath(file.Path)]
 			items = append(items, BuildMediaItem(BuildMediaItemInput{
 				ID:          id,
 				Kind:        kind,
@@ -356,6 +361,7 @@ func (s *Service) ListMediaItemsFromIndex(ctx context.Context) ([]MediaItem, *in
 				Width:       w,
 				Height:      h,
 				DurationSec: dur,
+				Favorite:    isFav,
 			}))
 		})
 		if err != nil {
@@ -515,6 +521,7 @@ func (s *Service) ScanMediaLibrary(ctx context.Context, opts ScanOptions) (ScanL
 		if meta != nil {
 			w, h, dur = meta.Width, meta.Height, meta.DurationSec
 		}
+		isFav, _ := s.store.IsFavorite(normalizeMediaPath(filePath))
 		item := BuildMediaItem(BuildMediaItemInput{
 			ID:          id,
 			Kind:        kind,
@@ -526,6 +533,7 @@ func (s *Service) ScanMediaLibrary(ctx context.Context, opts ScanOptions) (ScanL
 			Width:       w,
 			Height:      h,
 			DurationSec: dur,
+			Favorite:    isFav,
 		})
 		discovered = append(discovered, item)
 		switch kind {
@@ -1277,6 +1285,10 @@ func (s *Service) QueryMediaItems(ctx context.Context, body MediaItemsQueryBody)
 		}
 	}
 	extensions := ExtensionsForKinds(body.Kinds)
+	favSet, err := s.store.ListFavoritePaths()
+	if err != nil {
+		return MediaItemsQueryResponse{}, err
+	}
 	keywordLower := strings.ToLower(strings.TrimSpace(body.Keyword))
 	collected := make([]MediaItem, 0)
 	seenIDs := make(map[string]struct{})
@@ -1324,6 +1336,14 @@ func (s *Service) QueryMediaItems(ctx context.Context, body MediaItemsQueryBody)
 					!strings.Contains(strings.ToLower(relPath), keywordLower) {
 					return
 				}
+			}
+
+			_, isFav := favSet[normalizeMediaPath(file.Path)]
+			if body.FavoriteOnly && !isFav {
+				return
+			}
+			if body.ExcludeFavorites && isFav {
+				return
 			}
 
 			id := MediaItemIDFor(kind, file.Path)
@@ -1384,6 +1404,7 @@ func (s *Service) QueryMediaItems(ctx context.Context, body MediaItemsQueryBody)
 				Width:       w,
 				Height:      h,
 				DurationSec: dur,
+				Favorite:    isFav,
 				Attrs:       attrsPtr,
 			}))
 		})
@@ -1655,6 +1676,7 @@ func (s *Service) GetMediaItemDetail(ctx context.Context, itemID string, probe b
 		}
 	}
 
+	isFav, _ := s.store.IsFavorite(normalizedPath)
 	item := BuildMediaItem(BuildMediaItemInput{
 		ID:          MediaItemIDFor(kind, normalizedPath),
 		Kind:        kind,
@@ -1666,6 +1688,7 @@ func (s *Service) GetMediaItemDetail(ctx context.Context, itemID string, probe b
 		Width:       width,
 		Height:      height,
 		DurationSec: durationSec,
+		Favorite:    isFav,
 	})
 	return MediaItemDetailResponse{Item: item, Probe: probeInfo}, nil
 }

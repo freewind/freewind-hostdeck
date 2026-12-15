@@ -366,6 +366,16 @@ export const scanMediaLibraryStream = async (options?: {
   }
 }
 
+export const setMediaFavorites = async (
+  ids: string[],
+  favorite: boolean
+): Promise<{ updatedIds: string[]; favorite: boolean }> =>
+  unwrapResponse<{ updatedIds: string[]; favorite: boolean }>(
+    await mediaApi.api.media.items.favorite.$post({
+      json: { ids, favorite },
+    })
+  )
+
 export const deleteMediaItems = async (
   ids: string[],
   options?: { permanent?: boolean }

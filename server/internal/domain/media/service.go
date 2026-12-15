@@ -102,6 +102,7 @@ func (s *Service) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/media/scan/stream", s.handleScanStream)
 	mux.HandleFunc("GET /api/media/discover", s.handleDiscover)
 	mux.HandleFunc("GET /api/media/discover/stream", s.handleDiscoverStream)
+	mux.HandleFunc("POST /api/media/items/favorite", s.handleSetFavorites)
 	mux.HandleFunc("POST /api/media/items/delete", s.handleDeleteItems)
 	mux.HandleFunc("POST /api/media/directories/delete", s.handleDeleteDirectory)
 	mux.HandleFunc("POST /api/media/directories/video-samples", s.handleGenerateVideoSamples)
@@ -444,6 +445,57 @@ func (s *Service) handleDiscoverStream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = sse.SendEvent("result", res)
+}
+
+func (s *Service) handleSetFavorites(w http.ResponseWriter, r *http.Request) {
+	var body SetMediaFavoritesBody
+	if err := httpx.DecodeJSON(r, &body); err != nil {
+		httpx.WriteError(w, err)
+		return
+	}
+	if len(body.IDs) == 0 || len(body.IDs) > 200 {
+		httpx.WriteError(w, httpx.BadRequest("收藏条目数量须在 1~200 之间"))
+		return
+	}
+	folders, err := s.store.ListFolders()
+	if err != nil {
+		httpx.WriteError(w, err)
+		return
+	}
+	paths := make([]string, 0, len(body.IDs))
+	updatedIDs := make([]string, 0, len(body.IDs))
+	for _, rawID := range body.IDs {
+		id := strings.TrimSpace(rawID)
+		if id == "" {
+			httpx.WriteError(w, httpx.BadRequest("收藏条目 ID 不能为空"))
+			return
+		}
+		decoded := DecodeMediaItemPath(id)
+		if decoded == "" {
+			continue
+		}
+		normalized := normalizeMediaPath(decoded)
+		inside := false
+		for i := range folders {
+			if isPathInsideRoot(normalized, folders[i].Path) {
+				inside = true
+				break
+			}
+		}
+		if !inside {
+			continue
+		}
+		paths = append(paths, normalized)
+		updatedIDs = append(updatedIDs, id)
+	}
+	if err := s.store.SetFavorites(paths, body.Favorite); err != nil {
+		httpx.WriteError(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, SetMediaFavoritesResponse{
+		UpdatedIDs: updatedIDs,
+		Favorite:   body.Favorite,
+	})
 }
 
 func (s *Service) handleDeleteItems(w http.ResponseWriter, r *http.Request) {

@@ -54,6 +54,7 @@ import {
   useMediaTrashQuery,
   useMediaUpload,
   useScanMediaLibrary,
+  useSetMediaFavorites,
 } from "@web/features/media/queries"
 import { useMediaSelection } from "@web/features/media/useMediaSelection"
 import {
@@ -70,6 +71,7 @@ import {
   ChevronRight,
   Download,
   FolderPlus,
+  Heart,
   Images,
   ListOrdered,
   Maximize2,
@@ -204,7 +206,7 @@ const PLAY_MODE_LABEL: Record<MediaPlayMode, string> = {
 type MediaLibraryPanelProps = {
   visibleKinds: readonly MediaKind[]
   showFileName?: boolean
-  mode?: "library" | "trash"
+  mode?: "library" | "favorites" | "trash"
 }
 
 export const MediaLibraryPanel = ({
@@ -213,6 +215,7 @@ export const MediaLibraryPanel = ({
   mode = "library",
 }: MediaLibraryPanelProps) => {
   const isTrash = mode === "trash"
+  const isFavorites = mode === "favorites"
   const [selectedDirPath, setSelectedDirPath] = useState("")
   const [searchQuery, setSearchQuery] = useState("")
   const [columns, setColumns] = useState(readStoredColumns)
@@ -282,6 +285,7 @@ export const MediaLibraryPanel = ({
   const trashQuery = useMediaTrashQuery(isTrash)
   const query = isTrash ? trashQuery : libraryQuery
   const scanMutation = useScanMediaLibrary()
+  const favoriteMutation = useSetMediaFavorites()
   const deleteMutation = useDeleteMediaItems()
   const deleteDirMutation = useDeleteMediaDirectory()
   const { uploading, uploadFiles } = useMediaUpload()
@@ -411,8 +415,14 @@ export const MediaLibraryPanel = ({
   const visibleKindSet = useMemo(() => new Set(visibleKinds), [visibleKinds])
 
   const visibleKindItems = useMemo(
-    () => allItems.filter((item) => visibleKindSet.has(item.kind)),
-    [allItems, visibleKindSet]
+    () =>
+      allItems.filter((item) => {
+        if (!visibleKindSet.has(item.kind)) return false
+        if (isFavorites) return item.favorite
+        if (!isTrash) return !item.favorite
+        return true
+      }),
+    [allItems, isFavorites, isTrash, visibleKindSet]
   )
 
   const items = useMemo(() => {
@@ -1032,6 +1042,15 @@ export const MediaLibraryPanel = ({
                     }
                   }}
                   onPlayTrack={() => playTrack(item)}
+                  onToggleFavorite={
+                    isTrash
+                      ? undefined
+                      : () =>
+                          favoriteMutation.mutate({
+                            ids: [item.id],
+                            favorite: !item.favorite,
+                          })
+                  }
                   onToggleSelect={(event) => {
                     selection.toggleItem(item.id, {
                       shiftKey: event.shiftKey,
@@ -1085,6 +1104,15 @@ export const MediaLibraryPanel = ({
                     }
                   }}
                   onPlayTrack={() => playTrack(item)}
+                  onToggleFavorite={
+                    isTrash
+                      ? undefined
+                      : () =>
+                          favoriteMutation.mutate({
+                            ids: [item.id],
+                            favorite: !item.favorite,
+                          })
+                  }
                   onToggleSelect={(event) => {
                     selection.toggleItem(item.id, {
                       shiftKey: event.shiftKey,
@@ -1141,6 +1169,15 @@ export const MediaLibraryPanel = ({
                   isCurrentMusic={isCurrentMusic}
                   playing={playing}
                   showFileName={showFileName}
+                  onToggleFavorite={
+                    isTrash
+                      ? undefined
+                      : () =>
+                          favoriteMutation.mutate({
+                            ids: [item.id],
+                            favorite: !item.favorite,
+                          })
+                  }
                   onOpen={(event) => {
                     if (
                       selection.selectionMode ||
@@ -1196,6 +1233,15 @@ export const MediaLibraryPanel = ({
                   isCurrentMusic={isCurrentMusic}
                   playing={playing}
                   showFileName={showFileName}
+                  onToggleFavorite={
+                    isTrash
+                      ? undefined
+                      : () =>
+                          favoriteMutation.mutate({
+                            ids: [item.id],
+                            favorite: !item.favorite,
+                          })
+                  }
                   onOpen={(event) => {
                     if (
                       selection.selectionMode ||
@@ -1405,6 +1451,25 @@ export const MediaLibraryPanel = ({
                   {previewPhoto.name}
                 </DialogTitle>
                 <div className="flex items-center gap-1.5">
+                  {!isTrash ? (
+                    <Button
+                      type="button"
+                      variant={previewPhoto.favorite ? "secondary" : "outline"}
+                      size="sm"
+                      aria-pressed={previewPhoto.favorite}
+                      onClick={() =>
+                        favoriteMutation.mutate({
+                          ids: [previewPhoto.id],
+                          favorite: !previewPhoto.favorite,
+                        })
+                      }
+                    >
+                      <Heart
+                        className={`size-4 ${previewPhoto.favorite ? "fill-red-500 text-red-500" : ""}`}
+                      />
+                      {previewPhoto.favorite ? "已收藏" : "收藏"}
+                    </Button>
+                  ) : null}
                   <Button
                     type="button"
                     variant="outline"
@@ -1557,6 +1622,25 @@ export const MediaLibraryPanel = ({
                   {activeVideo.name}
                 </DialogTitle>
                 <div className="flex items-center gap-1.5">
+                  {!isTrash ? (
+                    <Button
+                      type="button"
+                      variant={activeVideo.favorite ? "secondary" : "outline"}
+                      size="sm"
+                      aria-pressed={activeVideo.favorite}
+                      onClick={() =>
+                        favoriteMutation.mutate({
+                          ids: [activeVideo.id],
+                          favorite: !activeVideo.favorite,
+                        })
+                      }
+                    >
+                      <Heart
+                        className={`size-4 ${activeVideo.favorite ? "fill-red-500 text-red-500" : ""}`}
+                      />
+                      {activeVideo.favorite ? "已收藏" : "收藏"}
+                    </Button>
+                  ) : null}
                   <Button
                     type="button"
                     variant="outline"

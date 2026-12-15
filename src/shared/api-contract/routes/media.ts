@@ -33,6 +33,8 @@ import {
   MediaTrashResponseSchema,
   MediaVideoSamplesBodySchema,
   MediaVideoSamplesResultSchema,
+  SetMediaFavoritesBodySchema,
+  SetMediaFavoritesResponseSchema,
 } from "../schemas/media"
 
 export const mediaRoutes = {
@@ -138,6 +140,20 @@ export const mediaRoutes = {
       200: jsonContent(
         MediaDiscoverResponseSchema,
         "从全盘文件索引发现的媒体目录树"
+      ),
+      ...publicErrorResponses,
+    },
+  }),
+  setMediaFavorites: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.mediaFavoriteItems),
+    request: {
+      body: jsonBody(SetMediaFavoritesBodySchema),
+    },
+    responses: {
+      200: jsonContent(
+        SetMediaFavoritesResponseSchema,
+        "媒体条目收藏状态更新结果"
       ),
       ...publicErrorResponses,
     },

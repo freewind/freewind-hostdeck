@@ -171,6 +171,7 @@ type MediaItem struct {
 	DurationSec *int            `json:"durationSec"`
 	StreamPath  string          `json:"streamPath"`
 	ThumbPath   string          `json:"thumbPath"`
+	Favorite    bool            `json:"favorite"`
 	Attrs       *map[string]any `json:"attrs,omitempty"`
 }
 
@@ -198,17 +199,29 @@ type MediaDirectoriesQuery struct {
 }
 
 type MediaItemsQueryBody struct {
-	Kinds      []MediaKind `json:"kinds,omitempty"`
-	FolderIDs  []string    `json:"folderIds,omitempty"`
-	Dirs       []string    `json:"dirs,omitempty"`
-	Recursive  *bool       `json:"recursive,omitempty"`
-	Keyword    string      `json:"keyword,omitempty"`
-	SortBy     string      `json:"sortBy,omitempty"`
-	SortOrder  string      `json:"sortOrder,omitempty"`
-	RandomSeed *int        `json:"randomSeed,omitempty"`
-	Offset     int         `json:"offset,omitempty"`
-	Limit      *int        `json:"limit,omitempty"`
-	WithAttrs  bool        `json:"withAttrs,omitempty"`
+	Kinds            []MediaKind `json:"kinds,omitempty"`
+	FolderIDs        []string    `json:"folderIds,omitempty"`
+	Dirs             []string    `json:"dirs,omitempty"`
+	Recursive        *bool       `json:"recursive,omitempty"`
+	Keyword          string      `json:"keyword,omitempty"`
+	SortBy           string      `json:"sortBy,omitempty"`
+	SortOrder        string      `json:"sortOrder,omitempty"`
+	RandomSeed       *int        `json:"randomSeed,omitempty"`
+	Offset           int         `json:"offset,omitempty"`
+	Limit            *int        `json:"limit,omitempty"`
+	WithAttrs        bool        `json:"withAttrs,omitempty"`
+	FavoriteOnly     bool        `json:"favoriteOnly,omitempty"`
+	ExcludeFavorites bool        `json:"excludeFavorites,omitempty"`
+}
+
+type SetMediaFavoritesBody struct {
+	IDs      []string `json:"ids"`
+	Favorite bool     `json:"favorite"`
+}
+
+type SetMediaFavoritesResponse struct {
+	UpdatedIDs []string `json:"updatedIds"`
+	Favorite   bool     `json:"favorite"`
 }
 
 type MediaItemsQueryResponse struct {
@@ -387,6 +400,7 @@ type BuildMediaItemInput struct {
 	Width       *int
 	Height      *int
 	DurationSec *int
+	Favorite    bool
 	Attrs       *map[string]any
 }
 
@@ -409,6 +423,7 @@ func BuildMediaItem(in BuildMediaItemInput) MediaItem {
 		DurationSec: in.DurationSec,
 		StreamPath:  streamPath,
 		ThumbPath:   thumbPath,
+		Favorite:    in.Favorite,
 		Attrs:       in.Attrs,
 	}
 }

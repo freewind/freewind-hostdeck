@@ -11,6 +11,7 @@ import {
   type MediaScanProgress,
   restoreEntries,
   scanMediaLibraryStream,
+  setMediaFavorites,
   uploadMediaFile,
 } from "@shared/client-api"
 import { describeError } from "@shared/format"
@@ -162,6 +163,38 @@ export const useScanMediaLibrary = () => {
   })
 
   return { ...mutation, progress }
+}
+
+export const useSetMediaFavorites = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { ids: string[]; favorite: boolean }) =>
+      setMediaFavorites(input.ids, input.favorite),
+    onSuccess: (result) => {
+      if (result.updatedIds.length > 0) {
+        const updatedSet = new Set(result.updatedIds)
+        queryClient.setQueryData<MediaLibraryResponse>(
+          mediaKeys.library(),
+          (prev) =>
+            prev
+              ? {
+                  ...prev,
+                  items: prev.items.map((item) =>
+                    updatedSet.has(item.id)
+                      ? { ...item, favorite: result.favorite }
+                      : item
+                  ),
+                }
+              : prev
+        )
+      }
+      void queryClient.invalidateQueries({ queryKey: mediaKeys.all })
+      toast.success(result.favorite ? "已加入收藏" : "已取消收藏")
+    },
+    onError: (error) => {
+      toast.error(describeError(error))
+    },
+  })
 }
 
 export const useDeleteMediaItems = () => {

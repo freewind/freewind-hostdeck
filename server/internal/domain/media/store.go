@@ -25,6 +25,10 @@ CREATE TABLE IF NOT EXISTS media_folder (
 );
 CREATE INDEX IF NOT EXISTS idx_media_folder_kind
   ON media_folder (kind, created_at, id);
+CREATE TABLE IF NOT EXISTS media_favorite (
+  path TEXT PRIMARY KEY,
+  created_at INTEGER NOT NULL
+);
 `
 
 const cacheSchema = `
@@ -511,4 +515,65 @@ func (s *Store) DeleteMetaByPrefix(dirPath string) error {
 		normalized, normalized+"/%",
 	)
 	return err
+}
+
+func (s *Store) ListFavoritePaths() (map[string]struct{}, error) {
+	rows, err := s.settingsDB.Query("SELECT path FROM media_favorite")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make(map[string]struct{})
+	for rows.Next() {
+		var p string
+		if err := rows.Scan(&p); err != nil {
+			return nil, err
+		}
+		out[p] = struct{}{}
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) IsFavorite(filePath string) (bool, error) {
+	var exists int
+	err := s.settingsDB.QueryRow("SELECT 1 FROM media_favorite WHERE path = ?", filePath).Scan(&exists)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func (s *Store) SetFavorites(paths []string, favorite bool) error {
+	if len(paths) == 0 {
+		return nil
+	}
+	now := time.Now().UnixMilli()
+	return db.WithTx(context.Background(), s.settingsDB, func(tx *sql.Tx) error {
+		var stmt *sql.Stmt
+		var err error
+		if favorite {
+			stmt, err = tx.Prepare("INSERT INTO media_favorite (path, created_at) VALUES (?, ?) ON CONFLICT(path) DO NOTHING")
+		} else {
+			stmt, err = tx.Prepare("DELETE FROM media_favorite WHERE path = ?")
+		}
+		if err != nil {
+			return err
+		}
+		defer stmt.Close()
+		for _, p := range paths {
+			if favorite {
+				if _, err := stmt.Exec(p, now); err != nil {
+					return err
+				}
+			} else {
+				if _, err := stmt.Exec(p); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
 }
