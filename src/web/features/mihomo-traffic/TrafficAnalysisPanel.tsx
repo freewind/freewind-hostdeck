@@ -1,6 +1,5 @@
 import { describeError, formatBytes } from "@shared/format"
 import { useQueryClient } from "@tanstack/react-query"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import { Checkbox } from "@web/components/ui/checkbox"
@@ -176,7 +175,7 @@ const MultiSelectFilter = ({
   )
 }
 
-export const MihomoTrafficPage = () => {
+export const TrafficAnalysisPanel = () => {
   const queryClient = useQueryClient()
   const { tab, selectTab } = useUrlTab<TrafficTab>(
     "mihomoTrafficTab",
@@ -261,7 +260,7 @@ export const MihomoTrafficPage = () => {
     const val = (
       quickUrlDraft ??
       statusQuery.data?.serviceUrl ??
-      "http://192.168.1.2:9091"
+      "http://127.0.0.1:9091"
     ).trim()
     try {
       const res = await updateUrl.mutateAsync(val)
@@ -309,10 +308,26 @@ export const MihomoTrafficPage = () => {
   }
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <header className="flex flex-col gap-2 border-b px-4 py-3">
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Tabs
+          value={tab}
+          onValueChange={(next) => {
+            if (TRAFFIC_TAB_KEYS.includes(next as TrafficTab)) {
+              selectTab(next as TrafficTab)
+            }
+          }}
+        >
+          <TabsList>
+            {TRAFFIC_TABS.map((item) => (
+              <TabsTrigger key={item.key} value={item.key}>
+                {item.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+
         <div className="flex flex-wrap items-center gap-2">
-          <PageHeader title="Mihomo 流量分析" loading={statusQuery.isPending} />
           {health ? (
             <div className="flex flex-wrap items-center gap-1.5">
               <Badge variant={health.paused ? "secondary" : "outline"}>
@@ -333,33 +348,16 @@ export const MihomoTrafficPage = () => {
           <Button
             size="sm"
             variant="outline"
-            className="ml-auto min-w-11"
+            className="min-w-11"
             onClick={handleRefresh}
           >
             <RefreshCw aria-hidden="true" />
             刷新
           </Button>
         </div>
+      </div>
 
-        <Tabs
-          value={tab}
-          onValueChange={(next) => {
-            if (TRAFFIC_TAB_KEYS.includes(next as TrafficTab)) {
-              selectTab(next as TrafficTab)
-            }
-          }}
-        >
-          <TabsList className="w-full justify-start overflow-x-auto sm:w-auto">
-            {TRAFFIC_TABS.map((item) => (
-              <TabsTrigger key={item.key} value={item.key}>
-                {item.label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-      </header>
-
-      <div className="min-h-0 min-w-0 flex-1 space-y-4 overflow-auto p-4">
+      <div className="space-y-4">
         {statusQuery.isError ? (
           <Alert variant="destructive">
             <AlertDescription>
@@ -380,12 +378,12 @@ export const MihomoTrafficPage = () => {
                 <Input
                   aria-label="Mihomo 流量服务地址"
                   className="max-w-xs"
-                  placeholder="http://192.168.1.2:9091"
+                  placeholder="http://127.0.0.1:9091"
                   value={
                     quickUrlDraft ??
                     (statusQuery.data.configured
                       ? statusQuery.data.serviceUrl
-                      : "http://192.168.1.2:9091")
+                      : "http://127.0.0.1:9091")
                   }
                   onChange={(e) => setQuickUrlDraft(e.target.value)}
                 />

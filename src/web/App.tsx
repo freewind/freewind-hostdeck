@@ -46,7 +46,6 @@ import { useServerConfigQuery } from "@web/features/hosts/server-config-queries"
 import { McpBridgePage } from "@web/features/mcp-bridge/McpBridgePage"
 import { McpServersPage } from "@web/features/mcp-servers/McpServersPage"
 import { MediaPage } from "@web/features/media/MediaPage"
-import { MihomoTrafficPage } from "@web/features/mihomo-traffic/MihomoTrafficPage"
 import { PermissionsPage } from "@web/features/permissions/PermissionsPage"
 import { PiPage } from "@web/features/pi/PiPage"
 import { PortsPage } from "@web/features/ports/PortsPage"
@@ -340,9 +339,6 @@ export const App = () => {
                       {effectiveFeature === "pi" ? <PiPage /> : null}
                       {effectiveFeature === "gemini" ? <GeminiPage /> : null}
                       {effectiveFeature === "flclash" ? <FlClashPage /> : null}
-                      {effectiveFeature === "mihomo-traffic" ? (
-                        <MihomoTrafficPage />
-                      ) : null}
                       {effectiveFeature === "docker" ? <DockerPage /> : null}
                       {effectiveFeature === "database" ? (
                         <DatabasePage />

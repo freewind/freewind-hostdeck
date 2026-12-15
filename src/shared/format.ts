@@ -34,3 +34,16 @@ export const formatTimestamp = (seconds: number): string => {
  */
 export const formatToSeconds = (milliseconds: number | null): string =>
   milliseconds === null ? "—" : `${(milliseconds / 1000).toFixed(1)} s`
+
+export const formatRelativeAge = (
+  seconds: number,
+  nowMs = Date.now()
+): string => {
+  const elapsedSec = Math.max(0, Math.floor(nowMs / 1000 - seconds))
+  if (elapsedSec < 60) return `${elapsedSec}s`
+  const min = Math.floor(elapsedSec / 60)
+  if (min < 60) return `${min}m`
+  const hour = Math.floor(min / 60)
+  if (hour < 24) return `${hour}h`
+  return `${Math.floor(hour / 24)}d`
+}

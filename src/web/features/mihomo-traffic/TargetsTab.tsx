@@ -1,5 +1,10 @@
 import type { MihomoTrafficTargetsResponse } from "@shared/api-contract"
-import { describeError, formatBytes, formatTimestamp } from "@shared/format"
+import {
+  describeError,
+  formatBytes,
+  formatRelativeAge,
+  formatTimestamp,
+} from "@shared/format"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
@@ -227,8 +232,11 @@ export const TargetsTab = ({
                           ))}
                         </div>
                       </TableCell>
-                      <TableCell className="text-right text-xs text-muted-foreground tabular-nums">
-                        {formatTimestamp(item.lastSeenAt)}
+                      <TableCell
+                        title={formatTimestamp(item.lastSeenAt)}
+                        className="text-right text-xs text-muted-foreground tabular-nums"
+                      >
+                        {formatRelativeAge(item.lastSeenAt)}
                       </TableCell>
                     </TableRow>
                   ))}

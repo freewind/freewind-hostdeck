@@ -9,6 +9,7 @@ export const FLCLASH_TABS = [
   { key: "ruleSets", label: "规则集" },
   { key: "routing", label: "生效分流" },
   { key: "resources", label: "规则库与配置" },
+  { key: "traffic", label: "流量分析" },
 ] as const
 
 export type FlClashTab = (typeof FLCLASH_TABS)[number]["key"]

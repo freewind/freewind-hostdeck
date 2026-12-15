@@ -311,7 +311,7 @@ export const ServerConfigCard = ({ hostLabel }: ServerConfigCardProps) => {
                   <Label htmlFor="cfg-mihomo-traffic-url">服务地址</Label>
                   <Input
                     id="cfg-mihomo-traffic-url"
-                    placeholder="留空默认 http://127.0.0.1:9091（远程可填 http://192.168.1.2:9091）"
+                    placeholder="留空默认 http://127.0.0.1:9091"
                     value={current.mihomoTraffic.serviceUrl}
                     onChange={(event) =>
                       setDraft({
