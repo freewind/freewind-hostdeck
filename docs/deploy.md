@@ -66,7 +66,7 @@ lsof -nP -iTCP -sTCP:LISTEN | grep 51510
 在没有仓库、没有 `node_modules` 的 Linux 机器上部署时，可构建单文件 bundle：
 
 ```bash
-pnpm build:router
+pnpm build:single
 ```
 
 产物是 `dist-router/hostdeck.mjs`，已内联前端静态资源、服务端依赖与 worker 逻辑。
