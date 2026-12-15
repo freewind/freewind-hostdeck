@@ -32,6 +32,8 @@ import {
   TestFlClashProxyDelayResponseSchema,
   UnpinFlClashProxyBodySchema,
   UpdateFlClashLanSubscriptionBodySchema,
+  UpdateFlClashProvidersBodySchema,
+  UpdateFlClashProvidersResponseSchema,
   UpsertFlClashRuleSetBodySchema,
 } from "../schemas/flclash"
 
@@ -122,6 +124,15 @@ export const flclashRoutes = {
     responses: {
       200: jsonContent(FlClashProvidersResponseSchema, "订阅源列表"),
       ...notFoundAndInternal,
+    },
+  }),
+  updateFlClashProviders: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.flclashProvidersUpdate),
+    request: { body: jsonBody(UpdateFlClashProvidersBodySchema) },
+    responses: {
+      200: jsonContent(UpdateFlClashProvidersResponseSchema, "订阅源更新结果"),
+      ...fullErrorResponses,
     },
   }),
   getFlClashProviderFile: createRoute({

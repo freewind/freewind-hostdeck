@@ -1,0 +1,96 @@
+import type { OpenAPIHono, RouteConfig } from "@hono/zod-openapi"
+import type { Env, Hono, Schema } from "hono"
+import type { aiAssistantRoutes } from "./routes/ai-assistant"
+import type { aiCallRoutes } from "./routes/ai-call"
+import type { aiTopicRoutes } from "./routes/ai-topic"
+import type { caddyRoutes } from "./routes/caddy"
+import type { certificatesRoutes } from "./routes/certificates"
+import type { collaborationRoutes } from "./routes/collaboration"
+import type { dashboardRoutes } from "./routes/dashboard"
+import type { databaseRoutes } from "./routes/database"
+import type { databaseBackupRoutes } from "./routes/database-backups"
+import type { dockerRoutes } from "./routes/docker"
+import type { filesRoutes } from "./routes/files"
+import type { flclashRoutes } from "./routes/flclash"
+import type { frpRoutes } from "./routes/frp"
+import type { fsIndexRoutes } from "./routes/fs-index"
+import type { geminiRoutes } from "./routes/gemini"
+import type { hardwareRoutes } from "./routes/hardware"
+import type { healthRoutes } from "./routes/health"
+import type { hostsRoutes } from "./routes/hosts"
+import type { mcpBridgeRoutes } from "./routes/mcp-bridge"
+import type { mcpServersRoutes } from "./routes/mcp-servers"
+import type { mediaRoutes } from "./routes/media"
+import type { permissionsRoutes } from "./routes/permissions"
+import type { piRoutes } from "./routes/pi"
+import type { portsRoutes } from "./routes/ports"
+import type { processesRoutes } from "./routes/processes"
+import type { serverConfigRoutes } from "./routes/server-config"
+import type { systemServicesRoutes } from "./routes/system-services"
+import type { tasksRoutes } from "./routes/tasks"
+import type { trafficRoutes } from "./routes/traffic"
+
+type UnionToIntersection<U> = (
+  U extends unknown
+    ? (value: U) => void
+    : never
+) extends (value: infer I) => void
+  ? I
+  : never
+
+declare const openApiInstance: OpenAPIHono<Env>
+
+type RouteAppSchema<R extends RouteConfig> =
+  ReturnType<typeof openApiInstance.openapi<R>> extends OpenAPIHono<
+    Env,
+    infer S,
+    "/"
+  >
+    ? S
+    : never
+
+type ContractApp<Routes extends Record<string, RouteConfig>> = Hono<
+  Env,
+  Extract<
+    UnionToIntersection<
+      {
+        [K in keyof Routes]: RouteAppSchema<Routes[K]>
+      }[keyof Routes]
+    >,
+    Schema
+  >,
+  "/"
+>
+
+/** 由 OpenAPI 路由契约直接派生的各域 Hono 客户端类型映射（供 hc 使用）。 */
+export type ContractDomainApps = {
+  hosts: ContractApp<typeof hostsRoutes>
+  serverConfig: ContractApp<typeof serverConfigRoutes>
+  health: ContractApp<typeof healthRoutes>
+  mcpBridge: ContractApp<typeof mcpBridgeRoutes>
+  mcpServers: ContractApp<typeof mcpServersRoutes>
+  hardware: ContractApp<typeof hardwareRoutes>
+  flclash: ContractApp<typeof flclashRoutes>
+  dashboard: ContractApp<typeof dashboardRoutes>
+  fsIndex: ContractApp<typeof fsIndexRoutes>
+  files: ContractApp<typeof filesRoutes>
+  databaseBackups: ContractApp<typeof databaseBackupRoutes>
+  docker: ContractApp<typeof dockerRoutes>
+  frp: ContractApp<typeof frpRoutes>
+  caddy: ContractApp<typeof caddyRoutes>
+  ports: ContractApp<typeof portsRoutes>
+  pi: ContractApp<typeof piRoutes>
+  gemini: ContractApp<typeof geminiRoutes>
+  aiAssistant: ContractApp<typeof aiAssistantRoutes>
+  aiTopic: ContractApp<typeof aiTopicRoutes>
+  aiCall: ContractApp<typeof aiCallRoutes>
+  processes: ContractApp<typeof processesRoutes>
+  systemServices: ContractApp<typeof systemServicesRoutes>
+  permissions: ContractApp<typeof permissionsRoutes>
+  certificates: ContractApp<typeof certificatesRoutes>
+  media: ContractApp<typeof mediaRoutes>
+  traffic: ContractApp<typeof trafficRoutes>
+  tasks: ContractApp<typeof tasksRoutes>
+  database: ContractApp<typeof databaseRoutes>
+  collaboration: ContractApp<typeof collaborationRoutes>
+}
