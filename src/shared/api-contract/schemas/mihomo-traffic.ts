@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { stringArrayQuery } from "../openapi"
 
 export const MihomoTrafficHealthSchema = z.object({
   version: z.string(),
@@ -44,6 +45,8 @@ export const MihomoTrafficBreakdownItemSchema = z.object({
   totalBytes: z.number().int().min(0),
   connCount: z.number().int().min(0),
   lastSeenAt: z.number().int().min(0),
+  providers: z.array(z.string()).optional(),
+  chains: z.array(z.string()).optional(),
 })
 
 export const MihomoTrafficQuerySchema = z.object({
@@ -52,7 +55,8 @@ export const MihomoTrafficQuerySchema = z.object({
   sourceIp: z.string().optional(),
   target: z.string().optional(),
   rule: z.string().optional(),
-  chain: z.string().optional(),
+  provider: stringArrayQuery(z.array(z.string())).optional(),
+  chain: stringArrayQuery(z.array(z.string())).optional(),
   q: z.string().optional(),
   sort: z.string().optional(),
   limit: z.string().optional(),
@@ -76,6 +80,7 @@ export const MihomoTrafficOverviewSchema = z.object({
   series: z.array(MihomoTrafficSeriesPointSchema),
   topTargets: z.array(MihomoTrafficBreakdownItemSchema),
   topSources: z.array(MihomoTrafficBreakdownItemSchema),
+  topProviders: z.array(MihomoTrafficBreakdownItemSchema),
   topChains: z.array(MihomoTrafficBreakdownItemSchema),
   topRules: z.array(MihomoTrafficBreakdownItemSchema),
 })
@@ -88,6 +93,7 @@ export const MihomoTrafficTargetSummarySchema = z.object({
   connCount: z.number().int().min(0),
   sourceCount: z.number().int().min(0),
   lastSeenAt: z.number().int().min(0),
+  providers: z.array(z.string()),
   chains: z.array(z.string()),
   rules: z.array(z.string()),
 })
@@ -117,6 +123,7 @@ export const MihomoTrafficTargetDetailResponseSchema = z.object({
   lastSeenAt: z.number().int().min(0),
   series: z.array(MihomoTrafficSeriesPointSchema),
   sources: z.array(MihomoTrafficBreakdownItemSchema),
+  providers: z.array(MihomoTrafficBreakdownItemSchema),
   chains: z.array(MihomoTrafficBreakdownItemSchema),
   rules: z.array(MihomoTrafficBreakdownItemSchema),
   ports: z.array(MihomoTrafficBreakdownItemSchema),
@@ -131,6 +138,7 @@ export const MihomoTrafficRecordSchema = z.object({
   network: z.string(),
   rule: z.string(),
   chain: z.string(),
+  provider: z.string(),
   uploadBytes: z.number().int().min(0),
   downloadBytes: z.number().int().min(0),
   totalBytes: z.number().int().min(0),
@@ -152,6 +160,7 @@ export const MihomoTrafficFiltersQuerySchema = z.object({
 
 export const MihomoTrafficFiltersResponseSchema = z.object({
   sources: z.array(z.string()),
+  providers: z.array(z.string()),
   chains: z.array(z.string()),
   rules: z.array(z.string()),
 })

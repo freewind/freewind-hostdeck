@@ -21,7 +21,8 @@ export type MihomoTrafficQueryParams = {
   sourceIp?: string
   target?: string
   rule?: string
-  chain?: string
+  provider?: string[]
+  chain?: string[]
   q?: string
   sort?: string
   limit?: string
@@ -30,9 +31,11 @@ export type MihomoTrafficQueryParams = {
 
 const cleanQuery = (params: MihomoTrafficQueryParams) =>
   Object.fromEntries(
-    Object.entries(params).filter(
-      ([, value]) => value !== undefined && value !== ""
-    )
+    Object.entries(params).filter(([, value]) => {
+      if (value === undefined || value === "") return false
+      if (Array.isArray(value)) return value.length > 0
+      return true
+    })
   ) as MihomoTrafficQueryParams
 
 export const fetchMihomoTrafficStatus =

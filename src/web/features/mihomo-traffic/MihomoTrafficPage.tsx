@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
+import { Checkbox } from "@web/components/ui/checkbox"
 import { Input } from "@web/components/ui/input"
 import {
   InputGroup,
@@ -10,6 +11,12 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@web/components/ui/input-group"
+import { Label } from "@web/components/ui/label"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@web/components/ui/popover"
 import {
   Select,
   SelectContent,
@@ -20,7 +27,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "@web/components/ui/tabs"
 import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
 import { useUrlTab } from "@web/hooks/use-url-tab"
-import { RefreshCw, Save, X } from "lucide-react"
+import { ChevronDown, RefreshCw, Save, X } from "lucide-react"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
 import {
@@ -71,6 +78,104 @@ const PRESET_LABELS: Record<TimePreset, string> = {
 
 const PAGE_SIZE = 50
 
+const MultiSelectFilter = ({
+  label,
+  allLabel,
+  options,
+  selected,
+  onChange,
+}: {
+  label: string
+  allLabel: string
+  options: string[]
+  selected: string[]
+  onChange: (next: string[]) => void
+}) => {
+  const triggerText =
+    selected.length === 0
+      ? allLabel
+      : selected.length === 1
+        ? selected[0]
+        : `${label} (${selected.length})`
+
+  const toggle = (value: string) => {
+    if (selected.includes(value)) {
+      onChange(selected.filter((item) => item !== value))
+    } else {
+      onChange([...selected, value])
+    }
+  }
+
+  return (
+    <Popover>
+      <PopoverTrigger
+        render={
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-label={label}
+            className="max-w-48 justify-between gap-2 font-normal"
+          >
+            <span className="truncate">{triggerText}</span>
+            <ChevronDown
+              className="size-3.5 shrink-0 opacity-60"
+              aria-hidden="true"
+            />
+          </Button>
+        }
+      />
+      <PopoverContent align="start" className="w-64 p-2">
+        <div className="mb-1.5 flex items-center justify-between border-b pb-1.5 text-xs">
+          <span className="font-medium text-muted-foreground">
+            多选{label}（已选 {selected.length}）
+          </span>
+          {selected.length > 0 ? (
+            <button
+              type="button"
+              className="text-primary hover:underline"
+              onClick={() => onChange([])}
+            >
+              清空
+            </button>
+          ) : null}
+        </div>
+        {options.length === 0 ? (
+          <p className="py-3 text-center text-xs text-muted-foreground">
+            暂无可选项
+          </p>
+        ) : (
+          <div className="max-h-64 space-y-1 overflow-y-auto">
+            {options.map((opt) => {
+              const id = `multi-${label}-${opt}`
+              const checked = selected.includes(opt)
+              return (
+                <div
+                  key={opt}
+                  className="flex items-center gap-2 rounded-sm px-1.5 py-1 hover:bg-muted/60"
+                >
+                  <Checkbox
+                    id={id}
+                    aria-label={opt}
+                    checked={checked}
+                    onCheckedChange={() => toggle(opt)}
+                  />
+                  <Label
+                    htmlFor={id}
+                    className="min-w-0 flex-1 cursor-pointer truncate text-xs font-normal"
+                  >
+                    {opt}
+                  </Label>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </PopoverContent>
+    </Popover>
+  )
+}
+
 export const MihomoTrafficPage = () => {
   const queryClient = useQueryClient()
   const { tab, selectTab } = useUrlTab<TrafficTab>(
@@ -84,7 +189,8 @@ export const MihomoTrafficPage = () => {
     Math.floor(Date.now() / 1000)
   )
   const [sourceIp, setSourceIp] = useState("")
-  const [chain, setChain] = useState("")
+  const [selectedProviders, setSelectedProviders] = useState<string[]>([])
+  const [selectedChains, setSelectedChains] = useState<string[]>([])
   const [rule, setRule] = useState("")
   const [search, setSearch] = useState("")
   const [sortBy, setSortBy] = useState("total")
@@ -105,11 +211,12 @@ export const MihomoTrafficPage = () => {
       from: fromStr,
       to: toStr,
       sourceIp: sourceIp || undefined,
-      chain: chain || undefined,
+      provider: selectedProviders.length > 0 ? selectedProviders : undefined,
+      chain: selectedChains.length > 0 ? selectedChains : undefined,
       rule: rule || undefined,
       q: search.trim() || undefined,
     }),
-    [fromStr, toStr, sourceIp, chain, rule, search]
+    [fromStr, toStr, sourceIp, selectedProviders, selectedChains, rule, search]
   )
 
   const filtersQuery = useMihomoTrafficFilters(
@@ -171,15 +278,35 @@ export const MihomoTrafficPage = () => {
 
   const clearFilters = () => {
     setSourceIp("")
-    setChain("")
+    setSelectedProviders([])
+    setSelectedChains([])
     setRule("")
     setSearch("")
     setTargetsPage(0)
     setRecordsPage(0)
   }
 
-  const hasFilters = Boolean(sourceIp || chain || rule || search.trim())
+  const hasFilters = Boolean(
+    sourceIp ||
+      selectedProviders.length > 0 ||
+      selectedChains.length > 0 ||
+      rule ||
+      search.trim()
+  )
   const health = statusQuery.data?.health
+
+  const toggleSelection = (
+    setter: React.Dispatch<React.SetStateAction<string[]>>,
+    value: string
+  ) => {
+    setter((prev) =>
+      prev.includes(value)
+        ? prev.filter((item) => item !== value)
+        : [...prev, value]
+    )
+    setTargetsPage(0)
+    setRecordsPage(0)
+  }
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -338,26 +465,29 @@ export const MihomoTrafficPage = () => {
               </SelectContent>
             </Select>
 
-            <Select
-              value={chain || "__all__"}
-              onValueChange={(v) => {
-                setChain(v === "__all__" || !v ? "" : v)
+            <MultiSelectFilter
+              label="订阅"
+              allLabel="全部订阅"
+              options={filtersQuery.data?.providers ?? []}
+              selected={selectedProviders}
+              onChange={(next) => {
+                setSelectedProviders(next)
                 setTargetsPage(0)
                 setRecordsPage(0)
               }}
-            >
-              <SelectTrigger className="w-40" aria-label="出站节点">
-                <SelectValue>{chain || "全部节点"}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="__all__">全部节点</SelectItem>
-                {(filtersQuery.data?.chains ?? []).map((ch) => (
-                  <SelectItem key={ch} value={ch}>
-                    {ch}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            />
+
+            <MultiSelectFilter
+              label="节点"
+              allLabel="全部节点"
+              options={filtersQuery.data?.chains ?? []}
+              selected={selectedChains}
+              onChange={(next) => {
+                setSelectedChains(next)
+                setTargetsPage(0)
+                setRecordsPage(0)
+              }}
+            />
 
             <Select
               value={rule || "__all__"}
@@ -400,11 +530,8 @@ export const MihomoTrafficPage = () => {
               setTargetsPage(0)
               setRecordsPage(0)
             }}
-            onFilterChain={(ch) => {
-              setChain((prev) => (prev === ch ? "" : ch))
-              setTargetsPage(0)
-              setRecordsPage(0)
-            }}
+            onFilterProvider={(p) => toggleSelection(setSelectedProviders, p)}
+            onFilterChain={(ch) => toggleSelection(setSelectedChains, ch)}
             onFilterRule={(r) => {
               setRule((prev) => (prev === r ? "" : r))
               setTargetsPage(0)

@@ -30,6 +30,7 @@ type OverviewTabProps = {
   error: Error | null
   onSelectTarget: (target: string) => void
   onFilterSource: (sourceIp: string) => void
+  onFilterProvider: (provider: string) => void
   onFilterChain: (chain: string) => void
   onFilterRule: (rule: string) => void
 }
@@ -48,12 +49,14 @@ const RankingCard = ({
   description,
   items,
   totalBytes,
+  showMetaBadges = false,
   onSelect,
 }: {
   title: string
   description: string
   items: MihomoTrafficBreakdownItem[]
   totalBytes: number
+  showMetaBadges?: boolean
   onSelect: (name: string) => void
 }) => (
   <Card size="sm" className="min-w-0">
@@ -74,6 +77,8 @@ const RankingCard = ({
                     Math.round((item.totalBytes / totalBytes) * 100)
                   )
                 : 0
+            const providers = item.providers ?? []
+            const chains = item.chains ?? []
             return (
               <button
                 key={item.name}
@@ -101,6 +106,29 @@ const RankingCard = ({
                     {formatBytes(item.uploadBytes)} · {pct}%
                   </span>
                 </div>
+                {showMetaBadges &&
+                (providers.length > 0 || chains.length > 0) ? (
+                  <div className="mt-1.5 flex flex-wrap gap-1">
+                    {providers.map((provider) => (
+                      <Badge
+                        key={`p:${provider}`}
+                        variant="outline"
+                        className="text-[10px]"
+                      >
+                        订阅：{provider}
+                      </Badge>
+                    ))}
+                    {chains.map((chain) => (
+                      <Badge
+                        key={`c:${chain}`}
+                        variant="secondary"
+                        className="text-[10px]"
+                      >
+                        节点：{chain}
+                      </Badge>
+                    ))}
+                  </div>
+                ) : null}
               </button>
             )
           })}
@@ -117,6 +145,7 @@ export const OverviewTab = ({
   error,
   onSelectTarget,
   onFilterSource,
+  onFilterProvider,
   onFilterChain,
   onFilterRule,
 }: OverviewTabProps) => {
@@ -282,10 +311,25 @@ export const OverviewTab = ({
       <div className="grid gap-4 lg:grid-cols-2">
         <RankingCard
           title="Top 10 目标地址"
-          description="点击任意目标查看分时趋势、来源与节点分布"
+          description="展示所属订阅与出站节点，点击查看分时趋势与来源分布"
           items={overview.topTargets}
           totalBytes={overview.totalBytes}
+          showMetaBadges
           onSelect={onSelectTarget}
+        />
+        <RankingCard
+          title="Top 10 订阅消耗"
+          description="点击订阅可加入多选筛选"
+          items={overview.topProviders}
+          totalBytes={overview.totalBytes}
+          onSelect={onFilterProvider}
+        />
+        <RankingCard
+          title="Top 10 出站节点"
+          description="点击节点可加入多选筛选"
+          items={overview.topChains}
+          totalBytes={overview.totalBytes}
+          onSelect={onFilterChain}
         />
         <RankingCard
           title="Top 10 来源设备"
@@ -293,13 +337,6 @@ export const OverviewTab = ({
           items={overview.topSources}
           totalBytes={overview.totalBytes}
           onSelect={onFilterSource}
-        />
-        <RankingCard
-          title="Top 10 出站节点"
-          description="点击节点可按出口过滤"
-          items={overview.topChains}
-          totalBytes={overview.totalBytes}
-          onSelect={onFilterChain}
         />
         <RankingCard
           title="Top 10 命中规则"
