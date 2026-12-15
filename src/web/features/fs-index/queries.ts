@@ -31,7 +31,7 @@ export const useFsIndexStatusQuery = () =>
       if (data?.updating || data?.freshness === "syncing") {
         return 1_000
       }
-      return false
+      return 30_000
     },
   })
 

@@ -171,6 +171,13 @@ const FEATURES: readonly FeatureItem[] = [
     keywords: ["dashboard", "gailan", "gl"],
   },
   {
+    key: "fs-index",
+    label: "文件索引",
+    icon: Database,
+    group: "pinned",
+    keywords: ["index", "fsidx", "search", "suoyin", "sy"],
+  },
+  {
     key: "files",
     label: "文件管理",
     icon: FolderTree,
@@ -312,13 +319,6 @@ const FEATURES: readonly FeatureItem[] = [
     keywords: ["launchd", "service", "fw"],
   },
 
-  {
-    key: "fs-index",
-    label: "文件索引",
-    icon: Database,
-    group: "system",
-    keywords: ["index", "fsidx", "search", "sy"],
-  },
   {
     key: "docker",
     label: "Docker",

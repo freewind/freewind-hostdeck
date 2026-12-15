@@ -34,6 +34,7 @@ import { FirewallPage } from "@web/features/firewall/FirewallPage"
 import { FlClashPage } from "@web/features/flclash/FlClashPage"
 import { FrpPage } from "@web/features/frp/FrpPage"
 import { FsIndexPage } from "@web/features/fs-index/FsIndexPage"
+import { FsIndexStatusButton } from "@web/features/fs-index/FsIndexStatusButton"
 import { GeminiPage } from "@web/features/gemini/GeminiPage"
 import { HardwarePage } from "@web/features/hardware/HardwarePage"
 import { HostFeatureErrorBoundary } from "@web/features/hosts/HostFeatureErrorBoundary"
@@ -297,6 +298,15 @@ export const App = () => {
                 <QueryClientProvider client={scopedQueryClient}>
                   <TaskCenter key={syncedHostId} />
                 </QueryClientProvider>
+                {enabledFeatures === undefined ||
+                enabledFeatures.has("fs-index") ? (
+                  <QueryClientProvider client={scopedQueryClient}>
+                    <FsIndexStatusButton
+                      key={syncedHostId}
+                      onOpen={() => selectFeature("fs-index")}
+                    />
+                  </QueryClientProvider>
+                ) : null}
               </div>
             </div>
             {/* 内容区只给确定高度与兜底滚动：各页自己用 min-h-0 flex-1 的局部滚动区。 */}
