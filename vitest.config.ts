@@ -16,6 +16,7 @@ export default defineConfig({
       "@/lib": `${root}src/web/lib`,
       "@web/components/ui": `${root}src/web/components/vendor/shadcn/_template`,
       "@web": `${root}src/web`,
+      "@server": `${root}src/server`,
       "@shared": `${root}src/shared`,
       // 与 vite.config.ts 保持一致：官方组件里的 next/dynamic 指向本地等价实现。
       "next/dynamic": `${root}src/web/lib/next-dynamic.tsx`,

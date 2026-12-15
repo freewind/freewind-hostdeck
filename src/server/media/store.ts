@@ -18,6 +18,10 @@ const SETTINGS_SCHEMA = `
   );
   CREATE INDEX IF NOT EXISTS idx_media_folder_kind
     ON media_folder (kind, created_at, id);
+  CREATE TABLE IF NOT EXISTS media_favorite (
+    path TEXT PRIMARY KEY,
+    created_at INTEGER NOT NULL
+  );
 `
 
 const CACHE_SCHEMA = `
@@ -358,6 +362,43 @@ export class MediaStore {
       this.cacheDb.exec("COMMIT")
     } catch (error) {
       this.cacheDb.exec("ROLLBACK")
+      throw error
+    }
+  }
+
+  /** 收藏以真实路径为主键，与索引、缓存解耦：重建索引不会丢收藏。 */
+  listFavoritePaths(): Set<string> {
+    const rows = this.settingsDb
+      .prepare("SELECT path FROM media_favorite")
+      .all() as { path: string }[]
+    return new Set(rows.map((row) => row.path))
+  }
+
+  isFavorite(filePath: string): boolean {
+    const row = this.settingsDb
+      .prepare("SELECT 1 AS hit FROM media_favorite WHERE path = ?")
+      .get(filePath) as { hit: number } | undefined
+    return row !== undefined
+  }
+
+  setFavorites(paths: readonly string[], favorite: boolean): void {
+    if (paths.length === 0) return
+    const now = Date.now()
+    const insert = this.settingsDb.prepare(
+      "INSERT INTO media_favorite (path, created_at) VALUES (?, ?) ON CONFLICT(path) DO NOTHING"
+    )
+    const remove = this.settingsDb.prepare(
+      "DELETE FROM media_favorite WHERE path = ?"
+    )
+    this.settingsDb.exec("BEGIN")
+    try {
+      for (const filePath of paths) {
+        if (favorite) insert.run(filePath, now)
+        else remove.run(filePath)
+      }
+      this.settingsDb.exec("COMMIT")
+    } catch (error) {
+      this.settingsDb.exec("ROLLBACK")
       throw error
     }
   }

@@ -1,9 +1,7 @@
 import { createReadStream, existsSync, readFileSync } from "node:fs"
 import { extname, join } from "node:path"
-import { fileURLToPath } from "node:url"
 import type { Plugin } from "vite"
-
-const PROJECT_ROOT = fileURLToPath(new URL(".", import.meta.url))
+import { PROJECT_ROOT } from "./src/server/env.ts"
 
 const SWAGGER_DIST = join(PROJECT_ROOT, "node_modules", "swagger-ui-dist")
 const OPENAPI_PATH = join(PROJECT_ROOT, "generated", "openapi.yaml")

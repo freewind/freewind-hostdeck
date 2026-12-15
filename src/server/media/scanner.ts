@@ -82,6 +82,7 @@ export const buildMediaItem = (input: {
   width: number | null
   height: number | null
   durationSec: number | null
+  favorite?: boolean
   attrs?: Record<string, unknown>
 }): MediaItem => {
   const { streamPath, thumbPath } = buildMediaItemPaths(input.id)
@@ -100,6 +101,7 @@ export const buildMediaItem = (input: {
     durationSec: input.durationSec,
     streamPath,
     thumbPath,
+    favorite: input.favorite === true,
     ...(input.attrs !== undefined ? { attrs: input.attrs } : {}),
   }
 }
@@ -290,6 +292,7 @@ export const listMediaItemsFromIndex = async (
     return { items: [], lastScannedAt: null }
   }
 
+  const favoritePaths = store.listFavoritePaths()
   const items: MediaItem[] = []
   const seenIds = new Set<string>()
   const extensions = [...ALL_MEDIA_EXTENSIONS]
@@ -325,6 +328,7 @@ export const listMediaItemsFromIndex = async (
             width: meta?.width ?? null,
             height: meta?.height ?? null,
             durationSec: meta?.durationSec ?? null,
+            favorite: favoritePaths.has(file.path),
           })
         )
       },
@@ -558,6 +562,8 @@ export const scanMediaLibrary = async (
 
   options?.onProgress?.(snapshotProgress("scanning"))
 
+  const favoritePaths = store.listFavoritePaths()
+
   const pushCandidate = (
     folderId: string,
     filePath: string,
@@ -585,6 +591,7 @@ export const scanMediaLibrary = async (
       width: meta?.width ?? null,
       height: meta?.height ?? null,
       durationSec: meta?.durationSec ?? null,
+      favorite: favoritePaths.has(filePath),
     })
     discovered.push(item)
     counts[kind] += 1
@@ -1202,6 +1209,7 @@ export const queryMediaItems = async (
   const extensions = extensionsForKinds(body.kinds)
   const excludeRules = SKIP_DIR_NAMES.map((name) => `${name}/`)
   const keywordLower = body.keyword?.trim().toLowerCase() ?? ""
+  const favoritePaths = store.listFavoritePaths()
   const collected: MediaItem[] = []
   const seenIds = new Set<string>()
 
@@ -1236,6 +1244,10 @@ export const queryMediaItems = async (
             return
           }
         }
+
+        const isFavorite = favoritePaths.has(normalizeMediaPath(file.path))
+        if (body.favoriteOnly && !isFavorite) return
+        if (body.excludeFavorites && isFavorite) return
 
         const id = mediaItemIdFor(kind, file.path)
         if (seenIds.has(id)) return
@@ -1283,6 +1295,7 @@ export const queryMediaItems = async (
             durationSec:
               meta?.durationSec ??
               attrNumber("durationSec", "duration_sec", "duration"),
+            favorite: isFavorite,
             attrs: mergedAttrs,
           })
         )
@@ -1343,6 +1356,35 @@ export const queryMediaItems = async (
     hasMore: effectiveLimit !== null && body.offset + paged.length < total,
     lastScannedAt: status.updated_at_ms,
   }
+}
+
+/**
+ * 设置收藏状态：只接受落在已配置媒体目录内的条目，
+ * 越界或不存在的编码路径直接跳过，不因单条脏数据整体失败。
+ */
+export const setMediaFavorites = (
+  store: MediaStore,
+  ids: readonly string[],
+  favorite: boolean
+): { updatedIds: string[]; favorite: boolean } => {
+  const folders = store.listFolders()
+  const paths: string[] = []
+  const updatedIds: string[] = []
+  for (const rawId of ids) {
+    const id = rawId.trim()
+    if (!id) continue
+    const decoded = decodeMediaItemPath(id)
+    if (!decoded) continue
+    const normalized = normalizeMediaPath(decoded)
+    const inside = folders.some((folder) =>
+      isPathInsideRoot(normalized, folder.path)
+    )
+    if (!inside) continue
+    paths.push(normalized)
+    updatedIds.push(id)
+  }
+  store.setFavorites(paths, favorite)
+  return { updatedIds, favorite }
 }
 
 /** 获取单条媒体详情，优先复用 fs-index 扩展属性，必要时按需执行 ffprobe 并回写缓存。 */
@@ -1429,6 +1471,7 @@ export const getMediaItemDetail = async (
     width,
     height,
     durationSec,
+    favorite: store.isFavorite(normalizedPath),
   })
 
   return { item, probe: probeInfo }

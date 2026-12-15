@@ -70,6 +70,7 @@ import {
 } from "./media/handlers"
 import { getMediaStore, type MediaStore } from "./media/store"
 import { registerMediaTransferEndpoints } from "./media/transfer"
+import { createMihomoTrafficApp } from "./mihomo-traffic/handlers"
 import {
   createPermissionsApp,
   type PermissionsService,
@@ -144,6 +145,7 @@ export const createApp = (injected?: {
     ),
     createHardwareApp(),
     createFlClashApp(),
+    createMihomoTrafficApp(),
     createDashboardApp(),
     createFsIndexApp(taskRuntime, injected?.fsIndex),
     createFilesApp(taskRuntime),

@@ -4,6 +4,18 @@ import { flclashRoutes } from "@shared/api-contract/routes/flclash"
 import { ApiPath } from "@shared/api-path"
 import type { Context } from "hono"
 import {
+  applyFlClashProfile,
+  deleteFlClashBuilderProxyGroup,
+  deleteFlClashBuilderSubscription,
+  deleteFlClashProfile,
+  getFlClashBuilderOverview,
+  importFlClashBuilderFromRuntime,
+  previewFlClashProfile,
+  upsertFlClashBuilderProxyGroup,
+  upsertFlClashBuilderSubscription,
+  upsertFlClashProfile,
+} from "./builder"
+import {
   getFlClashLanSubscriptionStatus,
   serveFlClashLanSubscriptionYaml,
   updateFlClashLanSubscription,
@@ -30,6 +42,7 @@ import {
   setFlClashMode,
   testFlClashProxyDelay,
   unpinFlClashProxy,
+  updateFlClashProviders,
   upsertFlClashRuleSet,
 } from "./service"
 
@@ -148,6 +161,14 @@ export const createFlClashApp = () =>
         return respondNotFoundOrInternal(c, error)
       }
     })
+    .openapi(flclashRoutes.updateFlClashProviders, async (c) => {
+      const body = c.req.valid("json")
+      try {
+        return c.json(await updateFlClashProviders(body), 200)
+      } catch (error) {
+        return respondMutationError(c, error)
+      }
+    })
     .openapi(flclashRoutes.getFlClashProviderFile, async (c) => {
       const query = c.req.valid("query")
       try {
@@ -236,6 +257,91 @@ export const createFlClashApp = () =>
         )
       } catch (error) {
         return c.json(publicSystemError(error).body, 500)
+      }
+    })
+    .openapi(flclashRoutes.getFlClashBuilder, (c) => {
+      try {
+        return c.json(getFlClashBuilderOverview(), 200)
+      } catch (error) {
+        return c.json(publicSystemError(error).body, 500)
+      }
+    })
+    .openapi(flclashRoutes.importFlClashBuilderRuntime, async (c) => {
+      try {
+        return c.json(await importFlClashBuilderFromRuntime(), 200)
+      } catch (error) {
+        return respondMutationError(c, error)
+      }
+    })
+    .openapi(flclashRoutes.upsertFlClashSubscription, (c) => {
+      const body = c.req.valid("json")
+      try {
+        return c.json(upsertFlClashBuilderSubscription(body), 200)
+      } catch (error) {
+        return respondMutationError(c, error)
+      }
+    })
+    .openapi(flclashRoutes.deleteFlClashSubscription, (c) => {
+      const query = c.req.valid("query")
+      try {
+        return c.json(
+          { message: deleteFlClashBuilderSubscription(query.id) },
+          200
+        )
+      } catch (error) {
+        return respondMutationError(c, error)
+      }
+    })
+    .openapi(flclashRoutes.upsertFlClashProxyGroup, (c) => {
+      const body = c.req.valid("json")
+      try {
+        return c.json(upsertFlClashBuilderProxyGroup(body), 200)
+      } catch (error) {
+        return respondMutationError(c, error)
+      }
+    })
+    .openapi(flclashRoutes.deleteFlClashProxyGroup, (c) => {
+      const query = c.req.valid("query")
+      try {
+        return c.json(
+          { message: deleteFlClashBuilderProxyGroup(query.name) },
+          200
+        )
+      } catch (error) {
+        return respondMutationError(c, error)
+      }
+    })
+    .openapi(flclashRoutes.upsertFlClashProfile, (c) => {
+      const params = c.req.valid("param")
+      const body = c.req.valid("json")
+      try {
+        return c.json(upsertFlClashProfile(params.id, body), 200)
+      } catch (error) {
+        return respondMutationError(c, error)
+      }
+    })
+    .openapi(flclashRoutes.deleteFlClashProfile, (c) => {
+      const params = c.req.valid("param")
+      try {
+        return c.json({ message: deleteFlClashProfile(params.id) }, 200)
+      } catch (error) {
+        return respondMutationError(c, error)
+      }
+    })
+    .openapi(flclashRoutes.previewFlClashProfile, async (c) => {
+      const params = c.req.valid("param")
+      try {
+        return c.json(await previewFlClashProfile(params.id), 200)
+      } catch (error) {
+        return respondMutationError(c, error)
+      }
+    })
+    .openapi(flclashRoutes.applyFlClashProfile, async (c) => {
+      const params = c.req.valid("param")
+      try {
+        return c.json(await applyFlClashProfile(params.id), 200)
+      } catch (error) {
+        return respondMutationError(c, error)
       }
     })
     .openapi(flclashRoutes.updateFlClashLanSubscription, async (c) => {

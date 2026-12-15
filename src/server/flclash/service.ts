@@ -4,6 +4,8 @@ import type {
   FlClashConnection,
   FlClashConnectionsResponse,
   FlClashMode,
+  FlClashProvidersResponse,
+  FlClashProviderUpdateResult,
   FlClashProxiesResponse,
   FlClashProxy,
   FlClashRuleEntry,
@@ -14,6 +16,8 @@ import type {
   ImportFlClashRuleSetResponse,
   TestFlClashProxyDelayBody,
   TestFlClashProxyDelayResponse,
+  UpdateFlClashProvidersBody,
+  UpdateFlClashProvidersResponse,
   UpsertFlClashRuleSetBody,
 } from "@shared/api-contract"
 import {
@@ -28,6 +32,7 @@ import {
   normalizeRuleSetSlug,
   renderRuleSetYaml,
 } from "@shared/flclash-rules"
+import { getFlClashBuilderStore } from "./builder-store"
 import {
   ControllerError,
   clearControllerProxySelection,
@@ -38,6 +43,7 @@ import {
   requestControllerRead,
   selectControllerProxy,
   testControllerDelay,
+  updateControllerProvider,
 } from "./controller"
 import {
   loadGeositeCategories,
@@ -48,6 +54,8 @@ import {
 } from "./geo"
 import {
   detectProxyClientKind,
+  INLINE_PROVIDER_ID,
+  isValidProviderId,
   readFlClashProviderFile,
   readFlClashProviders,
   readFlClashRouting,
@@ -89,7 +97,7 @@ const unavailableResult = (error: unknown): FlClashAvailability => {
   return availability("unavailable", "无法读取 FlClash 控制接口")
 }
 
-const mapControllerMutationError = (error: unknown): never => {
+export const mapControllerMutationError = (error: unknown): never => {
   if (error instanceof ControllerError) {
     // 上游控制接口认证失败映射为 403
     const status =
@@ -503,7 +511,216 @@ export const deleteFlClashRuleSet = async (slug: string): Promise<string> => {
   if (!deleted) {
     throw new PublicOperationError(404, `规则集「${slug}」不存在`)
   }
+  // 同步清理各组装方案中的绑定，避免留下悬空引用
+  getFlClashBuilderStore().removeRuleSetFromProfiles(slug)
   return `已删除规则集「${slug}」及对应 YAML 文件`
+}
+
+const PROVIDER_UPDATE_CONCURRENCY = 3
+
+/** 控制器不可用类错误统一映射，用于判断整批订阅更新是否完全因宿主不可达失败。 */
+const isControllerAvailabilityError = (error: unknown): boolean =>
+  error instanceof ControllerError &&
+  [
+    "controller_disabled",
+    "not_configured",
+    "unauthorized",
+    "unavailable",
+  ].includes(error.kind)
+
+/**
+ * 让运行中的 Mihomo 重新拉取订阅：
+ * - 指定 id 时仅更新该订阅，失败直接映射错误；
+ * - 不指定时并发更新全部可更新的 HTTP 订阅，逐条返回成功/失败结果。
+ */
+export const updateFlClashProviders = async (
+  body: UpdateFlClashProvidersBody
+): Promise<UpdateFlClashProvidersResponse> => {
+  let targetId: string | null = null
+  if (body.id !== undefined) {
+    const trimmed = body.id.trim()
+    if (!isValidProviderId(trimmed)) {
+      throw new PublicOperationError(400, "非法的订阅标识")
+    }
+    if (trimmed === INLINE_PROVIDER_ID) {
+      throw new PublicOperationError(400, "内联节点不支持远程订阅更新")
+    }
+    targetId = trimmed
+  }
+
+  const initial = await readFlClashProviders()
+  let targets: FlClashProvidersResponse["providers"]
+  if (targetId !== null) {
+    const matched = initial.providers.find((item) => item.id === targetId)
+    if (!matched) {
+      throw new PublicOperationError(
+        404,
+        "订阅不存在：未在 FlClash / Mihomo 中找到该配置"
+      )
+    }
+    if (!matched.updatable) {
+      throw new PublicOperationError(
+        400,
+        "该订阅不是运行中的 HTTP 远程订阅，无法通过内核自动更新"
+      )
+    }
+    targets = [matched]
+  } else {
+    targets = initial.providers.filter((item) => item.updatable)
+    if (targets.length === 0) {
+      throw new PublicOperationError(
+        404,
+        "当前配置中没有可远程更新的 HTTP 订阅（proxy-providers）"
+      )
+    }
+  }
+
+  if (targetId !== null && targets.length === 1) {
+    const single = targets[0]
+    try {
+      await updateControllerProvider(single.name)
+    } catch (error) {
+      return mapControllerMutationError(error)
+    }
+    let nodeCount = single.nodeCount
+    let updatedAt = single.updatedAt
+    try {
+      const refreshed = await readFlClashProviders()
+      const latest = refreshed.providers.find((item) => item.id === single.id)
+      if (latest) {
+        nodeCount = latest.nodeCount
+        updatedAt = latest.updatedAt
+      }
+    } catch {
+      // 更新已成功，刷新失败时沿用更新前的快照
+    }
+    const result: FlClashProviderUpdateResult = {
+      id: single.id,
+      name: single.name,
+      success: true,
+      nodeCount,
+      updatedAt,
+      message: `共 ${nodeCount} 个节点`,
+    }
+    return {
+      message: `已更新订阅「${single.name}」（共 ${nodeCount} 个节点）`,
+      updatedCount: 1,
+      failedCount: 0,
+      results: [result],
+    }
+  }
+
+  type Attempt = {
+    id: string
+    name: string
+    success: boolean
+    error: Error | null
+  }
+  const attempts: Attempt[] = new Array(targets.length)
+  let cursor = 0
+  const worker = async (): Promise<void> => {
+    for (;;) {
+      const index = cursor
+      cursor += 1
+      if (index >= targets.length) return
+      const provider = targets[index]
+      try {
+        await updateControllerProvider(provider.name)
+        attempts[index] = {
+          id: provider.id,
+          name: provider.name,
+          success: true,
+          error: null,
+        }
+      } catch (error) {
+        attempts[index] = {
+          id: provider.id,
+          name: provider.name,
+          success: false,
+          error: error instanceof Error ? error : new Error(String(error)),
+        }
+      }
+    }
+  }
+  const workerCount = Math.min(PROVIDER_UPDATE_CONCURRENCY, targets.length)
+  await Promise.all(Array.from({ length: workerCount }, () => worker()))
+
+  let succeededCount = 0
+  let failedCount = 0
+  let allAvailabilityError = true
+  let firstError: Error | null = null
+  for (const attempt of attempts) {
+    if (attempt.success) {
+      succeededCount += 1
+      allAvailabilityError = false
+    } else {
+      failedCount += 1
+      if (firstError === null) firstError = attempt.error
+      if (!isControllerAvailabilityError(attempt.error)) {
+        allAvailabilityError = false
+      }
+    }
+  }
+  if (
+    succeededCount === 0 &&
+    failedCount > 0 &&
+    allAvailabilityError &&
+    firstError
+  ) {
+    return mapControllerMutationError(firstError)
+  }
+
+  const latestMap = new Map(targets.map((item) => [item.id, item]))
+  if (succeededCount > 0) {
+    try {
+      const refreshed = await readFlClashProviders()
+      for (const item of refreshed.providers) {
+        latestMap.set(item.id, item)
+      }
+    } catch {
+      // 刷新失败时沿用更新前的节点数快照
+    }
+  }
+
+  const results: FlClashProviderUpdateResult[] = attempts.map((attempt) => {
+    const latest = latestMap.get(attempt.id)
+    if (attempt.success) {
+      return {
+        id: attempt.id,
+        name: attempt.name,
+        success: true,
+        nodeCount: latest?.nodeCount ?? null,
+        updatedAt: latest?.updatedAt ?? null,
+        message:
+          latest !== undefined
+            ? `已更新（${latest.nodeCount} 个节点）`
+            : "已更新",
+      }
+    }
+    const detail = attempt.error?.message.trim() ?? ""
+    return {
+      id: attempt.id,
+      name: attempt.name,
+      success: false,
+      nodeCount: latest?.nodeCount ?? null,
+      updatedAt: latest?.updatedAt ?? null,
+      message: detail !== "" ? detail : "更新订阅失败",
+    }
+  })
+
+  let message = `已更新全部 ${succeededCount} 个订阅`
+  if (failedCount > 0) {
+    message =
+      succeededCount === 0
+        ? `更新订阅失败（${failedCount} 个均未成功）`
+        : `已更新 ${succeededCount} 个订阅，${failedCount} 个失败`
+  }
+  return {
+    message,
+    updatedCount: succeededCount,
+    failedCount,
+    results,
+  }
 }
 
 export const readFlClashRuleSetYaml = (slug: string): string => {

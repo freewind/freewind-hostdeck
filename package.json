@@ -10,10 +10,8 @@
   },
   "scripts": {
     "dev": "pnpm generate:openapi && vite --open",
-    "build": "pnpm generate:openapi && pnpm typecheck && vite build && tsx scripts/generate-shell.ts && pnpm build:server",
-    "build:server": "rm -rf server/internal/webdist/dist && mkdir -p server/internal/webdist/dist && cp -R dist/. server/internal/webdist/dist/ && cd server && go build -o ../dist-go/hostdeck ./cmd/hostdeck",
-    "build:server:linux": "rm -rf server/internal/webdist/dist && mkdir -p server/internal/webdist/dist && cp -R dist/. server/internal/webdist/dist/ && cd server && CGO_ENABLED=1 GOOS=linux GOARCH=amd64 CC='zig cc -target x86_64-linux-musl' CXX='zig c++ -target x86_64-linux-musl' go build -ldflags='-s -w -linkmode external -extldflags \"-static\"' -o ../dist-go/hostdeck-linux-amd64 ./cmd/hostdeck",
-    "start": "./dist-go/hostdeck",
+    "build": "pnpm generate:openapi && pnpm typecheck && vite build && tsx scripts/generate-shell.ts && vite build --ssr src/server/main.ts --outDir dist-ssr/server && VITE_KEEP_OUT_DIR=1 vite build --ssr src/server/task-worker.ts --outDir dist-ssr/server && VITE_KEEP_OUT_DIR=1 vite build --ssr src/server/database/query-worker.ts --outDir dist-ssr/server && VITE_KEEP_OUT_DIR=1 vite build --ssr src/server/database/mutation-worker.ts --outDir dist-ssr/server && VITE_KEEP_OUT_DIR=1 vite build --ssr src/server/database/backups/validation-worker.ts --outDir dist-ssr/server",
+    "start": "NODE_ENV=production node dist-ssr/server/main.js",
     "deploy:prod": "pnpm build && launchctl kickstart -k gui/$(id -u)/com.freewind.hostdeck",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",

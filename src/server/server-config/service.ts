@@ -1,4 +1,5 @@
-import { existsSync, readFileSync } from "node:fs"
+import { spawnSync } from "node:child_process"
+import { existsSync, readdirSync, readFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { findCliBin } from "@server/common/cli"
@@ -47,6 +48,75 @@ export const resolveOsLabel = (
   return platform
 }
 
+/** 从 mihomo/clash 命令行参数中解析 -d（数据目录）或 -f（配置文件所在目录）。 */
+export const parseMihomoArgsForDir = (args: readonly string[]): string => {
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = (args[i] ?? "").trim()
+    if (arg === "-d" && i + 1 < args.length) {
+      return (args[i + 1] ?? "").trim()
+    }
+    if (arg.startsWith("-d=")) return arg.slice(3).trim()
+    if (arg.startsWith("-d") && arg.length > 2) return arg.slice(2).trim()
+    if (arg === "-f" && i + 1 < args.length) {
+      return path.dirname((args[i + 1] ?? "").trim())
+    }
+    if (arg.startsWith("-f=")) {
+      return path.dirname(arg.slice(3).trim())
+    }
+    if (arg.startsWith("-f") && arg.length > 2) {
+      return path.dirname(arg.slice(2).trim())
+    }
+  }
+  return ""
+}
+
+const MIHOMO_BIN_NAMES = new Set(["mihomo", "clash", "clash-meta"])
+
+/**
+ * Linux 下探测正在运行的 mihomo/clash 进程实际使用的数据目录。
+ * 先扫 /proc/<pid>/cmdline（不依赖外部命令），再回退 pgrep -fa。
+ */
+export const detectRunningMihomoDir = (
+  platform: NodeJS.Platform = process.platform
+): string => {
+  if (platform !== "linux") return ""
+  try {
+    for (const entry of readdirSync("/proc")) {
+      if (!/^\d+$/.test(entry)) continue
+      let raw = ""
+      try {
+        raw = readFileSync(`/proc/${entry}/cmdline`, "utf8")
+      } catch {
+        continue
+      }
+      if (raw === "") continue
+      const parts = raw.split("\u0000")
+      if (parts.length === 0) continue
+      const binName = path.basename((parts[0] ?? "").trim())
+      if (!MIHOMO_BIN_NAMES.has(binName)) continue
+      const dir = parseMihomoArgsForDir(parts.slice(1))
+      if (dir !== "") return path.resolve(dir)
+    }
+  } catch {
+    // /proc 不可读时继续尝试 pgrep
+  }
+  const result = spawnSync("pgrep", ["-fa", "mihomo"], {
+    encoding: "utf8",
+    timeout: 3000,
+  })
+  if (result.status === 0 && result.stdout) {
+    for (const line of result.stdout.split("\n")) {
+      const fields = line.trim().split(/\s+/).filter(Boolean)
+      if (fields.length < 2) continue
+      const binName = path.basename(fields[1] ?? "")
+      if (!MIHOMO_BIN_NAMES.has(binName)) continue
+      const dir = parseMihomoArgsForDir(fields.slice(2))
+      if (dir !== "") return path.resolve(dir)
+    }
+  }
+  return ""
+}
+
 export const detectDefaultFlClashDataDir = (
   platform: NodeJS.Platform = process.platform,
   home: string = os.homedir()
@@ -57,6 +127,8 @@ export const detectDefaultFlClashDataDir = (
   if (platform === "darwin") {
     return path.join(home, "Library", "Application Support", "com.follow.clash")
   }
+  const runningDir = detectRunningMihomoDir(platform)
+  if (runningDir !== "") return runningDir
   const candidates = [
     path.join(home, ".config", "mihomo"),
     "/etc/mihomo",
