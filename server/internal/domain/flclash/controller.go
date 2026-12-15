@@ -24,12 +24,15 @@ import (
 )
 
 const (
-	maxJSONBytes         = 4 * 1024 * 1024
-	maxStreamSampleBytes = 64 * 1024
-	requestTimeout       = 2500 * time.Millisecond
-	probeTimeout         = 1200 * time.Millisecond
-	targetTTL            = 30 * time.Second
-	failureBackoff       = 5 * time.Second
+	maxJSONBytes           = 4 * 1024 * 1024
+	maxStreamSampleBytes   = 64 * 1024
+	maxErrorBodyBytes      = 4096
+	maxErrorMessageRunes   = 300
+	requestTimeout         = 2500 * time.Millisecond
+	providerUpdateTimeout  = 20 * time.Second
+	probeTimeout           = 1200 * time.Millisecond
+	targetTTL              = 30 * time.Second
+	failureBackoff         = 5 * time.Second
 )
 
 type controllerErrorKind string
@@ -40,6 +43,7 @@ const (
 	errUnauthorized  controllerErrorKind = "unauthorized"
 	errNotFound      controllerErrorKind = "not_found"
 	errRateLimited   controllerErrorKind = "rate_limited"
+	errRequestFailed controllerErrorKind = "request_failed"
 	errUnavailable   controllerErrorKind = "unavailable"
 	errInvalidResp   controllerErrorKind = "invalid_response"
 )
@@ -362,7 +366,11 @@ func (c *controllerClient) doRequest(
 	case resp.StatusCode == 429:
 		return nil, &controllerError{kind: errRateLimited, message: "代理控制接口请求过于频繁，请稍后重试"}
 	case resp.StatusCode < 200 || resp.StatusCode >= 300:
-		return nil, &controllerError{kind: errUnavailable, message: fmt.Sprintf("代理控制接口返回错误（HTTP %d）", resp.StatusCode)}
+		msg := fmt.Sprintf("代理控制接口返回错误（HTTP %d）", resp.StatusCode)
+		if detail := readControllerErrorDetail(resp.Body); detail != "" {
+			msg += "：" + detail
+		}
+		return nil, &controllerError{kind: errRequestFailed, message: msg}
 	}
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, nil
@@ -394,6 +402,28 @@ func (c *controllerClient) doRequest(
 		return nil, &controllerError{kind: errInvalidResp, message: "FlClash 返回了无效 JSON"}
 	}
 	return parsed, nil
+}
+
+func readControllerErrorDetail(body io.Reader) string {
+	raw, err := io.ReadAll(io.LimitReader(body, maxErrorBodyBytes))
+	if err != nil || len(bytes.TrimSpace(raw)) == 0 {
+		return ""
+	}
+	var payload struct {
+		Message string `json:"message"`
+	}
+	if err := json.Unmarshal(raw, &payload); err != nil {
+		return ""
+	}
+	msg := strings.TrimSpace(payload.Message)
+	if msg == "" {
+		return ""
+	}
+	runes := []rune(msg)
+	if len(runes) > maxErrorMessageRunes {
+		return string(runes[:maxErrorMessageRunes])
+	}
+	return msg
 }
 
 func readFirstJSONObject(r io.Reader) (any, error) {
@@ -479,4 +509,10 @@ func (c *controllerClient) requestWrite(ctx context.Context, method, path string
 		return nil, err
 	}
 	return val, nil
+}
+
+func (c *controllerClient) updateProvider(ctx context.Context, providerName string) error {
+	path := "/providers/proxies/" + url.PathEscape(providerName)
+	_, err := c.requestWrite(ctx, http.MethodPut, path, nil, providerUpdateTimeout, true)
+	return err
 }

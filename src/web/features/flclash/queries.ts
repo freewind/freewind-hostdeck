@@ -3,6 +3,7 @@ import type {
   ImportFlClashRuleSetBody,
   TestFlClashProxyDelayBody,
   UpdateFlClashLanSubscriptionBody,
+  UpdateFlClashProvidersBody,
   UpsertFlClashRuleSetBody,
 } from "@shared/api-contract"
 import {
@@ -28,6 +29,7 @@ import {
   testFlClashProxyDelay,
   unpinFlClashProxy,
   updateFlClashLanSubscription,
+  updateFlClashProviders,
   upsertFlClashRuleSet,
 } from "@shared/client-api"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -273,6 +275,25 @@ export const useUpdateFlClashLanSubscription = () => {
       void queryClient.invalidateQueries({
         queryKey: flclashKeys.lanSubscription(),
       })
+    },
+  })
+}
+
+export const useUpdateFlClashProviders = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: UpdateFlClashProvidersBody) =>
+      updateFlClashProviders(body),
+    retry: false,
+    onSettled: () => {
+      void Promise.all([
+        queryClient.invalidateQueries({ queryKey: flclashKeys.providers() }),
+        queryClient.invalidateQueries({
+          queryKey: [...flclashKeys.all, "provider-file"],
+        }),
+        queryClient.invalidateQueries({ queryKey: flclashKeys.proxies() }),
+        queryClient.invalidateQueries({ queryKey: flclashKeys.routing() }),
+      ])
     },
   })
 }

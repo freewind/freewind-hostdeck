@@ -519,6 +519,240 @@ func (s *Service) CloseAllConnections(ctx context.Context) (string, error) {
 	return "已断开全部活动连接", nil
 }
 
+const providerUpdateConcurrency = 3
+
+type providerUpdateDeps struct {
+	readProviders  func() (ProvidersResponse, error)
+	updateProvider func(ctx context.Context, providerName string) error
+}
+
+func isControllerAvailabilityError(err error) bool {
+	var ce *controllerError
+	if !errors.As(err, &ce) {
+		return false
+	}
+	switch ce.kind {
+	case errCtrlDisabled, errNotConfigured, errUnauthorized, errUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+func (s *Service) UpdateProviders(ctx context.Context, body UpdateProvidersBody, injected ...providerUpdateDeps) (UpdateProvidersResponse, error) {
+	deps := providerUpdateDeps{
+		readProviders:  s.ReadProviders,
+		updateProvider: s.ctrl.updateProvider,
+	}
+	if len(injected) > 0 {
+		if injected[0].readProviders != nil {
+			deps.readProviders = injected[0].readProviders
+		}
+		if injected[0].updateProvider != nil {
+			deps.updateProvider = injected[0].updateProvider
+		}
+	}
+
+	var targetID *string
+	if body.ID != nil {
+		trimmed := strings.TrimSpace(*body.ID)
+		if !isValidProviderID(trimmed) {
+			return UpdateProvidersResponse{}, httpx.BadRequest("非法的订阅标识")
+		}
+		if trimmed == inlineProviderID {
+			return UpdateProvidersResponse{}, httpx.BadRequest("内联节点不支持远程订阅更新")
+		}
+		targetID = &trimmed
+	}
+
+	initial, err := deps.readProviders()
+	if err != nil {
+		return UpdateProvidersResponse{}, err
+	}
+
+	var targets []ProviderItem
+	if targetID != nil {
+		var matched *ProviderItem
+		for i := range initial.Providers {
+			if initial.Providers[i].ID == *targetID {
+				matched = &initial.Providers[i]
+				break
+			}
+		}
+		if matched == nil {
+			return UpdateProvidersResponse{}, httpx.NotFound("订阅不存在：未在 FlClash / Mihomo 中找到该配置")
+		}
+		if !matched.Updatable {
+			return UpdateProvidersResponse{}, httpx.BadRequest("该订阅不是运行中的 HTTP 远程订阅，无法通过内核自动更新")
+		}
+		targets = []ProviderItem{*matched}
+	} else {
+		for _, item := range initial.Providers {
+			if item.Updatable {
+				targets = append(targets, item)
+			}
+		}
+		if len(targets) == 0 {
+			return UpdateProvidersResponse{}, httpx.NotFound("当前配置中没有可远程更新的 HTTP 订阅（proxy-providers）")
+		}
+	}
+
+	if targetID != nil && len(targets) == 1 {
+		single := targets[0]
+		if err := deps.updateProvider(ctx, single.Name); err != nil {
+			return UpdateProvidersResponse{}, mapControllerMutationError(err)
+		}
+		nodeCount := single.NodeCount
+		updatedAt := single.UpdatedAt
+		if refreshed, rerr := deps.readProviders(); rerr == nil {
+			for _, item := range refreshed.Providers {
+				if item.ID == single.ID {
+					nodeCount = item.NodeCount
+					updatedAt = item.UpdatedAt
+					break
+				}
+			}
+		}
+		nc := nodeCount
+		return UpdateProvidersResponse{
+			Message:      fmt.Sprintf("已更新订阅「%s」（共 %d 个节点）", single.Name, nodeCount),
+			UpdatedCount: 1,
+			FailedCount:  0,
+			Results: []ProviderUpdateResult{{
+				ID:        single.ID,
+				Name:      single.Name,
+				Success:   true,
+				NodeCount: &nc,
+				UpdatedAt: updatedAt,
+				Message:   fmt.Sprintf("共 %d 个节点", nodeCount),
+			}},
+		}, nil
+	}
+
+	type attempt struct {
+		id      string
+		name    string
+		success bool
+		err     error
+	}
+	attempts := make([]attempt, len(targets))
+	jobs := make(chan int, len(targets))
+	for i := range targets {
+		jobs <- i
+	}
+	close(jobs)
+
+	workers := providerUpdateConcurrency
+	if len(targets) < workers {
+		workers = len(targets)
+	}
+	var wg sync.WaitGroup
+	for w := 0; w < workers; w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for idx := range jobs {
+				p := targets[idx]
+				uerr := deps.updateProvider(ctx, p.Name)
+				attempts[idx] = attempt{
+					id:      p.ID,
+					name:    p.Name,
+					success: uerr == nil,
+					err:     uerr,
+				}
+			}
+		}()
+	}
+	wg.Wait()
+
+	var succeededCount, failedCount int
+	allAvailabilityErr := true
+	var firstErr error
+	for _, a := range attempts {
+		if a.success {
+			succeededCount++
+			allAvailabilityErr = false
+		} else {
+			failedCount++
+			if firstErr == nil {
+				firstErr = a.err
+			}
+			if !isControllerAvailabilityError(a.err) {
+				allAvailabilityErr = false
+			}
+		}
+	}
+	if succeededCount == 0 && failedCount > 0 && allAvailabilityErr && firstErr != nil {
+		return UpdateProvidersResponse{}, mapControllerMutationError(firstErr)
+	}
+
+	latestMap := make(map[string]ProviderItem, len(targets))
+	for _, item := range targets {
+		latestMap[item.ID] = item
+	}
+	if succeededCount > 0 {
+		if refreshed, rerr := deps.readProviders(); rerr == nil {
+			for _, item := range refreshed.Providers {
+				latestMap[item.ID] = item
+			}
+		}
+	}
+
+	results := make([]ProviderUpdateResult, 0, len(attempts))
+	for _, a := range attempts {
+		latest, hasLatest := latestMap[a.id]
+		var nc *int
+		var ua *int64
+		if hasLatest {
+			v := latest.NodeCount
+			nc = &v
+			ua = latest.UpdatedAt
+		}
+		if a.success {
+			msg := "已更新"
+			if nc != nil {
+				msg = fmt.Sprintf("已更新（%d 个节点）", *nc)
+			}
+			results = append(results, ProviderUpdateResult{
+				ID:        a.id,
+				Name:      a.name,
+				Success:   true,
+				NodeCount: nc,
+				UpdatedAt: ua,
+				Message:   msg,
+			})
+		} else {
+			msg := "更新订阅失败"
+			if a.err != nil && strings.TrimSpace(a.err.Error()) != "" {
+				msg = strings.TrimSpace(a.err.Error())
+			}
+			results = append(results, ProviderUpdateResult{
+				ID:        a.id,
+				Name:      a.name,
+				Success:   false,
+				NodeCount: nc,
+				UpdatedAt: ua,
+				Message:   msg,
+			})
+		}
+	}
+
+	msg := fmt.Sprintf("已更新全部 %d 个订阅", succeededCount)
+	if failedCount > 0 {
+		if succeededCount == 0 {
+			msg = fmt.Sprintf("更新订阅失败（%d 个均未成功）", failedCount)
+		} else {
+			msg = fmt.Sprintf("已更新 %d 个订阅，%d 个失败", succeededCount, failedCount)
+		}
+	}
+	return UpdateProvidersResponse{
+		Message:      msg,
+		UpdatedCount: succeededCount,
+		FailedCount:  failedCount,
+		Results:      results,
+	}, nil
+}
+
 func (s *Service) validateGeositeValues(rules []RuleEntry) error {
 	var values []string
 	seen := make(map[string]struct{})
@@ -859,6 +1093,20 @@ func (s *Service) RegisterRoutes(mux *http.ServeMux) {
 
 	mux.HandleFunc("GET /api/flclash/providers", func(w http.ResponseWriter, r *http.Request) {
 		res, err := s.ReadProviders()
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, http.StatusOK, res)
+	})
+
+	mux.HandleFunc("POST /api/flclash/providers/update", func(w http.ResponseWriter, r *http.Request) {
+		var body UpdateProvidersBody
+		if err := httpx.DecodeJSON(r, &body); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		res, err := s.UpdateProviders(r.Context(), body)
 		if err != nil {
 			httpx.WriteError(w, err)
 			return

@@ -19,6 +19,8 @@ import type {
   TestFlClashProxyDelayBody,
   TestFlClashProxyDelayResponse,
   UpdateFlClashLanSubscriptionBody,
+  UpdateFlClashProvidersBody,
+  UpdateFlClashProvidersResponse,
   UpsertFlClashRuleSetBody,
 } from "@shared/api-contract"
 import { createDomainClient, unwrapResponse } from "./client"
@@ -108,6 +110,13 @@ export const fetchFlClashProviders = async (options?: {
       undefined,
       options?.signal ? { init: { signal: options.signal } } : undefined
     )
+  )
+
+export const updateFlClashProviders = async (
+  body: UpdateFlClashProvidersBody
+): Promise<UpdateFlClashProvidersResponse> =>
+  unwrapResponse<UpdateFlClashProvidersResponse>(
+    await flclashApi.api.flclash.providers.update.$post({ json: body })
   )
 
 export const fetchFlClashProviderFile = async (

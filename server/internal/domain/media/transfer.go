@@ -160,6 +160,22 @@ func isPathInsideConfiguredFolders(store *Store, targetPath string) bool {
 	return false
 }
 
+func isPathInsideTrashDir(targetPath string) bool {
+	lst, err := os.Lstat(targetPath)
+	if err != nil || lst.Mode()&os.ModeSymlink != 0 || !lst.Mode().IsRegular() {
+		return false
+	}
+	realTarget, err := filepath.EvalSymlinks(targetPath)
+	if err != nil {
+		return false
+	}
+	realTrash, err := filepath.EvalSymlinks(cli.ResolveTrashDir(""))
+	if err != nil {
+		return false
+	}
+	return realTarget == realTrash || strings.HasPrefix(realTarget, realTrash+string(os.PathSeparator))
+}
+
 type resolvedMediaFile struct {
 	ID      string
 	Kind    MediaKind
@@ -171,7 +187,7 @@ type resolvedMediaFile struct {
 
 func resolveMediaItemByID(store *Store, itemID string) *resolvedMediaFile {
 	decoded := DecodeMediaItemPath(itemID)
-	if decoded == "" || !isPathInsideConfiguredFolders(store, decoded) {
+	if decoded == "" || (!isPathInsideConfiguredFolders(store, decoded) && !isPathInsideTrashDir(decoded)) {
 		return nil
 	}
 	name := filepath.Base(decoded)
@@ -486,8 +502,14 @@ func (s *Service) DeleteMediaItemsSafe(ids []string, permanent bool) DeleteMedia
 			failed = append(failed, DeleteMediaItemFailure{ID: id, Reason: "记录不存在"})
 			continue
 		}
-		if !isPathInsideConfiguredFolders(s.store, decoded) {
+		inConfigured := isPathInsideConfiguredFolders(s.store, decoded)
+		inTrash := !inConfigured && isPathInsideTrashDir(decoded)
+		if !inConfigured && !inTrash {
 			failed = append(failed, DeleteMediaItemFailure{ID: id, Reason: "文件不在已配置目录内或已不存在"})
+			continue
+		}
+		if inTrash && !permanent {
+			failed = append(failed, DeleteMediaItemFailure{ID: id, Reason: "该文件已在废纸篓中，如需清理请执行永久删除"})
 			continue
 		}
 		var err error

@@ -87,6 +87,7 @@ import type {
   FlClashProviderNodeSchema,
   FlClashProviderSchema,
   FlClashProvidersResponseSchema,
+  FlClashProviderUpdateResultSchema,
   FlClashProxiesResponseSchema,
   FlClashProxySchema,
   FlClashRoutingResponseSchema,
@@ -104,6 +105,8 @@ import type {
   TestFlClashProxyDelayResponseSchema,
   UnpinFlClashProxyBodySchema,
   UpdateFlClashLanSubscriptionBodySchema,
+  UpdateFlClashProvidersBodySchema,
+  UpdateFlClashProvidersResponseSchema,
   UpsertFlClashRuleSetBodySchema,
 } from "./schemas/flclash"
 
@@ -137,6 +140,15 @@ export type FlClashProviderNode = z.infer<typeof FlClashProviderNodeSchema>
 export type FlClashProvider = z.infer<typeof FlClashProviderSchema>
 export type FlClashProvidersResponse = z.infer<
   typeof FlClashProvidersResponseSchema
+>
+export type UpdateFlClashProvidersBody = z.input<
+  typeof UpdateFlClashProvidersBodySchema
+>
+export type FlClashProviderUpdateResult = z.infer<
+  typeof FlClashProviderUpdateResultSchema
+>
+export type UpdateFlClashProvidersResponse = z.infer<
+  typeof UpdateFlClashProvidersResponseSchema
 >
 export type FlClashProviderFile = z.infer<typeof FlClashProviderFileSchema>
 export type FlClashEffectiveGroup = z.infer<typeof FlClashEffectiveGroupSchema>

@@ -424,10 +424,15 @@ func resolveImplicitProviderFile(dataDir, providerName string) string {
 type providerSourceInfo struct {
 	id              string
 	name            string
+	providerType    string
 	filePath        string
 	url             *string
 	inRuntimeConfig bool
 	usedByGroups    []string
+}
+
+func isValidProviderID(id string) bool {
+	return id != "" && filepath.Base(id) == id && !strings.Contains(id, "..") && reSafeProviderID.MatchString(id)
 }
 
 func collectProviderSources(dataDir string, doc map[string]any, dbProfiles map[string]hostDBProfile, clientKind string) []providerSourceInfo {
@@ -467,6 +472,10 @@ func collectProviderSources(dataDir string, doc map[string]any, dbProfiles map[s
 			if !ok {
 				continue
 			}
+			var providerType string
+			if t, ok := cfg["type"].(string); ok {
+				providerType = strings.ToLower(strings.TrimSpace(t))
+			}
 			var urlPtr *string
 			if u, ok := cfg["url"].(string); ok && strings.TrimSpace(u) != "" {
 				v := strings.TrimSpace(u)
@@ -505,6 +514,7 @@ func collectProviderSources(dataDir string, doc map[string]any, dbProfiles map[s
 			byID[id] = providerSourceInfo{
 				id:              id,
 				name:            pName,
+				providerType:    providerType,
 				filePath:        filePath,
 				url:             urlPtr,
 				inRuntimeConfig: true,
@@ -535,6 +545,7 @@ func collectProviderSources(dataDir string, doc map[string]any, dbProfiles map[s
 				byID[id] = providerSourceInfo{
 					id:              id,
 					name:            displayName,
+					providerType:    "file",
 					filePath:        filepath.Join(profilesDir, name),
 					url:             nil,
 					inRuntimeConfig: false,
@@ -594,9 +605,16 @@ func (s *Service) ReadProviders() (ProvidersResponse, error) {
 		if hasDB && dbMeta.updatedAt != nil {
 			updatedAt = dbMeta.updatedAt
 		}
+		var pTypePtr *string
+		if src.providerType != "" {
+			pt := src.providerType
+			pTypePtr = &pt
+		}
 		providers = append(providers, ProviderItem{
 			ID:              src.id,
 			Name:            src.name,
+			ProviderType:    pTypePtr,
+			Updatable:       src.inRuntimeConfig && src.providerType == "http",
 			URL:             u,
 			UpdatedAt:       updatedAt,
 			InRuntimeConfig: src.inRuntimeConfig,
@@ -638,6 +656,8 @@ func (s *Service) ReadProviders() (ProvidersResponse, error) {
 		providers = append(providers, ProviderItem{
 			ID:              inlineProviderID,
 			Name:            "内联节点（config.yaml）",
+			ProviderType:    nil,
+			Updatable:       false,
 			URL:             nil,
 			UpdatedAt:       &mod,
 			InRuntimeConfig: true,
@@ -657,7 +677,7 @@ func (s *Service) ReadProviders() (ProvidersResponse, error) {
 }
 
 func (s *Service) ReadProviderFile(id string) (ProviderFileResponse, error) {
-	if id == "" || filepath.Base(id) != id || strings.Contains(id, "..") || !reSafeProviderID.MatchString(id) {
+	if !isValidProviderID(id) {
 		return ProviderFileResponse{}, httpx.BadRequest("非法的订阅标识")
 	}
 	dataDir := s.resolveSettings().dataDir

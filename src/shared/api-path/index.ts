@@ -28,6 +28,8 @@ export const ApiPath = {
   flclashConnection: `${API_BASE}/flclash/connections/:id`,
   /** FlClash 订阅源（proxy-providers + 只读 database.sqlite）。 */
   flclashProviders: `${API_BASE}/flclash/providers`,
+  /** 触发运行中 Mihomo 内核拉取并更新指定或全部 HTTP 订阅源。 */
+  flclashProvidersUpdate: `${API_BASE}/flclash/providers/update`,
   /** 单个订阅源的配置文件原文（只读）。 */
   flclashProviderFile: `${API_BASE}/flclash/providers/file`,
   /** 运行时 config.yaml 中实际生效的代理组、rule-providers 与分流规则。 */

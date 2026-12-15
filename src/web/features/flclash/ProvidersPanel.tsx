@@ -14,7 +14,13 @@ import {
   DialogTitle,
 } from "@web/components/ui/dialog"
 import { Table, TableBody, TableCell, TableRow } from "@web/components/ui/table"
-import { ChevronRight, CircleCheck, Copy, FileCode } from "lucide-react"
+import {
+  ChevronRight,
+  CircleCheck,
+  Copy,
+  FileCode,
+  RefreshCw,
+} from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 import {
@@ -26,6 +32,7 @@ import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import {
   useFlClashProviderFileQuery,
   useFlClashProvidersQuery,
+  useUpdateFlClashProviders,
 } from "./queries"
 import { PlainYaml, YamlHighlight } from "./yaml-highlight"
 
@@ -126,12 +133,26 @@ const ProfileFileDialog = (props: {
   )
 }
 
-export const ProvidersPanel = (props: { clientKind?: FlClashClientKind }) => {
+export const ProvidersPanel = (props: {
+  clientKind?: FlClashClientKind
+  controllerAvailable?: boolean
+}) => {
   const query = useFlClashProvidersQuery()
+  const updateProviders = useUpdateFlClashProviders()
   const data = query.data
   const effectiveKind = data?.clientKind ?? props.clientKind
   const isMihomo = effectiveKind === "mihomo"
   const [fileProvider, setFileProvider] = useState<FlClashProvider | null>(null)
+  const [updatingTarget, setUpdatingTarget] = useState<string | null>(null)
+  const [providerErrors, setProviderErrors] = useState<Record<string, string>>(
+    {}
+  )
+
+  const updatableProviders = (data?.providers ?? []).filter(
+    (provider) => provider.updatable
+  )
+  const controllerUnavailable = props.controllerAvailable === false
+  const isBusy = updateProviders.isPending
 
   const copyUrl = async (url: string, name: string) => {
     try {
@@ -142,16 +163,97 @@ export const ProvidersPanel = (props: { clientKind?: FlClashClientKind }) => {
     }
   }
 
+  const handleUpdateOne = async (provider: FlClashProvider) => {
+    if (isBusy || controllerUnavailable || !provider.updatable) return
+    setUpdatingTarget(provider.id)
+    setProviderErrors((prev) => {
+      if (!(provider.id in prev)) return prev
+      const next = { ...prev }
+      delete next[provider.id]
+      return next
+    })
+    try {
+      const result = await updateProviders.mutateAsync({ id: provider.id })
+      toast.success(result.message)
+    } catch (error) {
+      const message = describeError(error)
+      setProviderErrors((prev) => ({ ...prev, [provider.id]: message }))
+      toast.error(message)
+    } finally {
+      setUpdatingTarget(null)
+    }
+  }
+
+  const handleUpdateAll = async () => {
+    if (isBusy || controllerUnavailable || updatableProviders.length === 0) {
+      return
+    }
+    setUpdatingTarget("__all__")
+    setProviderErrors({})
+    try {
+      const result = await updateProviders.mutateAsync({})
+      const nextErrors: Record<string, string> = {}
+      for (const item of result.results) {
+        if (!item.success) {
+          nextErrors[item.id] = item.message
+        }
+      }
+      setProviderErrors(nextErrors)
+      if (result.failedCount === 0) {
+        toast.success(result.message)
+      } else if (result.updatedCount > 0) {
+        toast.warning(result.message)
+      } else {
+        toast.error(result.message)
+      }
+    } catch (error) {
+      toast.error(describeError(error))
+    } finally {
+      setUpdatingTarget(null)
+    }
+  }
+
   return (
     <section className="space-y-3" aria-label="代理订阅源">
-      <div>
-        <h2 className="text-sm font-medium">订阅源（proxy-providers）</h2>
-        <p className="text-xs text-muted-foreground">
-          {isMihomo
-            ? "只读解析 Mihomo config.yaml 中的 proxy-providers 与内联节点（纯 Mihomo 环境已禁用 FlClash 数据库与 profiles 目录读取）"
-            : "只读解析 FlClash 的运行时 config.yaml、database.sqlite 与 profiles/*.yaml，不写入私有配置文件"}
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-sm font-medium">订阅源（proxy-providers）</h2>
+          <p className="text-xs text-muted-foreground">
+            {isMihomo
+              ? "解析 Mihomo config.yaml 中的 proxy-providers 与内联节点；HTTP 订阅可通过控制接口点击更新"
+              : "只读解析 FlClash 的运行时 config.yaml、database.sqlite 与 profiles/*.yaml，不写入私有配置文件"}
+          </p>
+        </div>
+        {updatableProviders.length > 0 ? (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={isBusy || controllerUnavailable}
+            onClick={() => void handleUpdateAll()}
+          >
+            <RefreshCw
+              aria-hidden="true"
+              className={
+                isBusy && updatingTarget === "__all__"
+                  ? "animate-spin motion-reduce:animate-none"
+                  : undefined
+              }
+            />
+            {isBusy && updatingTarget === "__all__"
+              ? "更新中…"
+              : "更新全部订阅"}
+          </Button>
+        ) : null}
       </div>
+
+      {controllerUnavailable && updatableProviders.length > 0 ? (
+        <Alert>
+          <AlertTitle>控制接口不可用</AlertTitle>
+          <AlertDescription>
+            当前无法连接 Mihomo 外部控制接口，暂不能触发订阅自动更新。
+          </AlertDescription>
+        </Alert>
+      ) : null}
 
       {query.isLoading ? (
         <p className="text-sm text-muted-foreground">正在读取订阅源…</p>
@@ -202,6 +304,30 @@ export const ProvidersPanel = (props: { clientKind?: FlClashClientKind }) => {
                       ))}
                     </span>
 
+                    {provider.updatable ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={isBusy || controllerUnavailable}
+                        aria-label={`更新订阅：${provider.name}`}
+                        onClick={() => void handleUpdateOne(provider)}
+                      >
+                        <RefreshCw
+                          aria-hidden="true"
+                          className={
+                            isBusy &&
+                            (updatingTarget === provider.id ||
+                              updatingTarget === "__all__")
+                              ? "animate-spin motion-reduce:animate-none"
+                              : undefined
+                          }
+                        />
+                        {isBusy && updatingTarget === provider.id
+                          ? "更新中…"
+                          : "更新订阅"}
+                      </Button>
+                    ) : null}
+
                     {provider.url ? (
                       <Button
                         size="sm"
@@ -226,6 +352,15 @@ export const ProvidersPanel = (props: { clientKind?: FlClashClientKind }) => {
                       文件
                     </Button>
                   </div>
+
+                  {providerErrors[provider.id] ? (
+                    <p
+                      role="alert"
+                      className="text-xs break-words text-destructive"
+                    >
+                      {`更新失败：${providerErrors[provider.id]}`}
+                    </p>
+                  ) : null}
 
                   <p className="font-mono text-xs break-all text-muted-foreground">
                     {provider.url ??

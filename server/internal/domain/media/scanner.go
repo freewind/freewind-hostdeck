@@ -29,6 +29,7 @@ const (
 )
 
 var skipDirExcludes = []string{".git/", "node_modules/", ".Trash/", "$RECYCLE.BIN/"}
+var trashSkipDirExcludes = []string{"node_modules/", ".git/", "$RECYCLE.BIN/"}
 
 // MediaItemIDFor encodes a real file path as unpadded base64url (matches Node Buffer.toString("base64url")).
 func MediaItemIDFor(_ MediaKind, realFilePath string) string {
@@ -1493,6 +1494,93 @@ func (s *Service) QueryMediaItems(ctx context.Context, body MediaItemsQueryBody)
 	}, nil
 }
 
+func (s *Service) ListMediaTrashItems(ctx context.Context) (MediaTrashResponse, error) {
+	trashDir := normalizeMediaPath(cli.ResolveTrashDir(""))
+	status, err := s.fsIndex.Status(ctx)
+	if err != nil {
+		return MediaTrashResponse{}, err
+	}
+	if !status.Ready {
+		msg := "文件索引尚未就绪，请先在「文件索引」中建立索引"
+		return MediaTrashResponse{
+			TrashDir:      trashDir,
+			Items:         make([]MediaItem, 0),
+			LastScannedAt: nil,
+			Readable:      false,
+			Error:         &msg,
+		}, nil
+	}
+	for _, entry := range status.SkippedPaths {
+		if normalizeMediaPath(entry.Path) == trashDir {
+			msg := "文件索引无权读取系统废纸篓，请在系统设置「隐私与安全性 → 完全磁盘访问权限」中为 freewind-fs-index 授权后刷新"
+			return MediaTrashResponse{
+				TrashDir:      trashDir,
+				Items:         make([]MediaItem, 0),
+				LastScannedAt: status.UpdatedAtMs,
+				Readable:      false,
+				Error:         &msg,
+			}, nil
+		}
+	}
+
+	items := make([]MediaItem, 0)
+	seenIDs := make(map[string]struct{})
+	err = s.fsIndex.SearchStream(ctx, FsIndexSearchOptions{
+		Roots:    []string{trashDir},
+		Kind:     "file",
+		NoHidden: false,
+		Ext:      AllMediaExtensions,
+		Exclude:  trashSkipDirExcludes,
+		MaxDepth: maxScanDepth,
+		Limit:    0,
+	}, func(file FsIndexEntry) {
+		kind := DetectMediaKind(file.Name)
+		if kind == "" {
+			return
+		}
+		id := MediaItemIDFor(kind, file.Path)
+		if _, dup := seenIDs[id]; dup {
+			return
+		}
+		seenIDs[id] = struct{}{}
+		meta := s.store.GetMeta(file.Path, file.Size, file.MtimeMs)
+		var w, h, dur *int
+		if meta != nil {
+			w, h, dur = meta.Width, meta.Height, meta.DurationSec
+		}
+		items = append(items, BuildMediaItem(BuildMediaItemInput{
+			ID:          id,
+			Kind:        kind,
+			FolderID:    MediaTrashFolderID,
+			Path:        file.Path,
+			Name:        file.Name,
+			Size:        file.Size,
+			MtimeMs:     file.MtimeMs,
+			Width:       w,
+			Height:      h,
+			DurationSec: dur,
+		}))
+	})
+	if err != nil {
+		return MediaTrashResponse{}, err
+	}
+
+	sort.Slice(items, func(i, j int) bool {
+		if items[i].MtimeMs != items[j].MtimeMs {
+			return items[i].MtimeMs > items[j].MtimeMs
+		}
+		return items[i].Name < items[j].Name
+	})
+
+	return MediaTrashResponse{
+		TrashDir:      trashDir,
+		Items:         items,
+		LastScannedAt: status.UpdatedAtMs,
+		Readable:      true,
+		Error:         nil,
+	}, nil
+}
+
 func (s *Service) GetMediaItemDetail(ctx context.Context, itemID string, probe bool) (MediaItemDetailResponse, error) {
 	decoded := DecodeMediaItemPath(itemID)
 	if decoded == "" {
@@ -1503,14 +1591,20 @@ func (s *Service) GetMediaItemDetail(ctx context.Context, itemID string, probe b
 	if err != nil {
 		return MediaItemDetailResponse{}, err
 	}
-	var matchedFolder *MediaFolder
+	effectiveFolderID := ""
 	for i := range folders {
 		if isPathInsideRoot(normalizedPath, folders[i].Path) {
-			matchedFolder = &folders[i]
+			effectiveFolderID = folders[i].ID
 			break
 		}
 	}
-	if matchedFolder == nil {
+	if effectiveFolderID == "" {
+		trashDir := normalizeMediaPath(cli.ResolveTrashDir(""))
+		if isPathInsideRoot(normalizedPath, trashDir) {
+			effectiveFolderID = MediaTrashFolderID
+		}
+	}
+	if effectiveFolderID == "" {
 		return MediaItemDetailResponse{}, httpx.NotFound("媒体文件不存在")
 	}
 	st, err := os.Stat(normalizedPath)
@@ -1564,7 +1658,7 @@ func (s *Service) GetMediaItemDetail(ctx context.Context, itemID string, probe b
 	item := BuildMediaItem(BuildMediaItemInput{
 		ID:          MediaItemIDFor(kind, normalizedPath),
 		Kind:        kind,
-		FolderID:    matchedFolder.ID,
+		FolderID:    effectiveFolderID,
 		Path:        normalizedPath,
 		Name:        name,
 		Size:        st.Size(),

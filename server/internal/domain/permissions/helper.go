@@ -34,7 +34,7 @@ type helperManager struct {
 
 func newHelperManager(projectRoot, dataDir string) *helperManager {
 	return &helperManager{
-		sourcePath: filepath.Join(projectRoot, "src", "server", "permissions", "helper", "permission-helper.swift"),
+		sourcePath: filepath.Join(projectRoot, "server", "internal", "domain", "permissions", "helper", "permission-helper.swift"),
 		binaryPath: filepath.Join(dataDir, "bin", "permission-helper"),
 	}
 }

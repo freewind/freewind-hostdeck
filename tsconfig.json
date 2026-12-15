@@ -39,7 +39,6 @@
         "./src/web/components/vendor/shadcn/_template/*"
       ],
       "@web/*": ["./src/web/*"],
-      "@server/*": ["./src/server/*"],
       "@shared/*": ["./src/shared/*"],
       "next/dynamic": ["./src/web/lib/next-dynamic.tsx"]
     }

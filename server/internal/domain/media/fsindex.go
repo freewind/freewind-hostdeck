@@ -17,11 +17,17 @@ import (
 	"hostdeck/server/internal/cli"
 )
 
+type FsIndexSkippedPath struct {
+	Path   string `json:"path"`
+	Reason string `json:"reason"`
+}
+
 type FsIndexStatus struct {
-	Ready       bool   `json:"ready"`
-	UpdatedAtMs *int64 `json:"updated_at_ms"`
-	DirCount    int64  `json:"dir_count"`
-	FileCount   int64  `json:"file_count"`
+	Ready        bool                 `json:"ready"`
+	UpdatedAtMs  *int64               `json:"updated_at_ms"`
+	DirCount     int64                `json:"dir_count"`
+	FileCount    int64                `json:"file_count"`
+	SkippedPaths []FsIndexSkippedPath `json:"skipped_paths"`
 }
 
 type FsIndexUpdateProgress struct {

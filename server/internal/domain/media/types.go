@@ -10,9 +10,10 @@ import (
 type MediaKind string
 
 const (
-	KindPhotos MediaKind = "photos"
-	KindVideos MediaKind = "videos"
-	KindMusic  MediaKind = "music"
+	KindPhotos         MediaKind = "photos"
+	KindVideos         MediaKind = "videos"
+	KindMusic          MediaKind = "music"
+	MediaTrashFolderID           = "__trash__"
 )
 
 var (
@@ -237,6 +238,14 @@ type MediaLibraryResponse struct {
 	Folders       []MediaFolder `json:"folders"`
 	Items         []MediaItem   `json:"items"`
 	LastScannedAt *int64        `json:"lastScannedAt"`
+}
+
+type MediaTrashResponse struct {
+	TrashDir      string      `json:"trashDir"`
+	Items         []MediaItem `json:"items"`
+	LastScannedAt *int64      `json:"lastScannedAt"`
+	Readable      bool        `json:"readable"`
+	Error         *string     `json:"error,omitempty"`
 }
 
 type AddMediaFolderBody struct {

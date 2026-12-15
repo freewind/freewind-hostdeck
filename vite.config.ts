@@ -1,12 +1,31 @@
+import fs from "node:fs"
 import { fileURLToPath } from "node:url"
 import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
 import { defineConfig } from "vite"
 import { devApiPlugin } from "./api-middleware.ts"
-import { resolveServerPort } from "./src/server/env.ts"
 import { openApiDocsPlugin } from "./vite-openapi-docs-plugin.ts"
 
 const root = fileURLToPath(new URL(".", import.meta.url))
+
+const resolveDevPort = (): number => {
+  const envRaw = process.env.APP_PORT
+  if (envRaw !== undefined) {
+    const envPort = Number(envRaw)
+    if (!Number.isInteger(envPort) || envPort < 0) {
+      throw new Error(`[hostdeck] APP_PORT 非法：${envRaw}`)
+    }
+    return envPort
+  }
+  const pkg = JSON.parse(fs.readFileSync(`${root}package.json`, "utf8")) as {
+    ports?: { dev?: number }
+  }
+  const port = Number(pkg.ports?.dev)
+  if (!Number.isInteger(port) || port <= 0) {
+    throw new Error("[hostdeck] package.json 缺少合法的 ports.dev")
+  }
+  return port
+}
 
 export default defineConfig(({ command }) => ({
   plugins: [openApiDocsPlugin(), devApiPlugin(), react(), tailwindcss()],
@@ -22,7 +41,6 @@ export default defineConfig(({ command }) => ({
       "@/lib": `${root}src/web/lib`,
       "@web/components/ui": `${root}src/web/components/vendor/shadcn/_template`,
       "@web": `${root}src/web`,
-      "@server": `${root}src/server`,
       "@shared": `${root}src/shared`,
       // 官方 agent-elements 里用到 next/dynamic；本项目是 Vite，用本地等价实现替掉。
       "next/dynamic": `${root}src/web/lib/next-dynamic.tsx`,
@@ -32,7 +50,7 @@ export default defineConfig(({ command }) => ({
   // host 用 0.0.0.0：手机在同一局域网可直接访问；安全边界靠访问密码，不靠回环绑定。
   server:
     command === "serve"
-      ? { port: resolveServerPort("dev"), strictPort: true, host: "0.0.0.0" }
+      ? { port: resolveDevPort(), strictPort: true, host: "0.0.0.0" }
       : undefined,
   build: {
     outDir: "dist",

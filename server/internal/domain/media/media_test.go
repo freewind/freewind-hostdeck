@@ -242,4 +242,48 @@ func TestHTTPFoldersUploadStreamAndDelete(t *testing.T) {
 	if err := json.Unmarshal(patchSubRaw, &subOps); err != nil || len(subOps) != 1 || subOps[0].Op != "delete" {
 		t.Fatalf("unexpected dir patch ops: %s (err=%v)", string(patchSubRaw), err)
 	}
+
+	// 9. GET /api/media/trash lists trashed media and allows permanent delete
+	trashedPhoto := filepath.Join(trashDir, "trashed.jpg")
+	if err := os.WriteFile(trashedPhoto, []byte("fake-jpg"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	trashScript := "#!/bin/sh\ncase \"$*\" in\n  *\" status \"*) echo '{\"ready\":true,\"updated_at_ms\":1700000000000,\"dir_count\":1,\"file_count\":1,\"skipped_paths\":[]}' ;;\n  *\" search \"*) echo '{\"path\":\"" + trashedPhoto + "\",\"name\":\"trashed.jpg\",\"kind\":\"file\",\"size\":8,\"mtime_ms\":1700000000000,\"hidden\":false}' ;;\n  *\" patch\"*) echo '{\"applied\":1}' ;;\nesac\n"
+	if err := os.WriteFile(fakeBin, []byte(trashScript), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	svc.fsIndex.DataDir = filepath.Join(root, "fsidx-data")
+
+	trashReq := httptest.NewRequest(http.MethodGet, "/api/media/trash", nil)
+	trashRec := httptest.NewRecorder()
+	mux.ServeHTTP(trashRec, trashReq)
+	if trashRec.Code != http.StatusOK {
+		t.Fatalf("GET /api/media/trash status=%d body=%s", trashRec.Code, trashRec.Body.String())
+	}
+	var trashRes MediaTrashResponse
+	if err := json.Unmarshal(trashRec.Body.Bytes(), &trashRes); err != nil {
+		t.Fatalf("decode trash: %v", err)
+	}
+	if !trashRes.Readable || len(trashRes.Items) != 1 || trashRes.Items[0].FolderID != MediaTrashFolderID {
+		t.Fatalf("unexpected trash response: %+v", trashRes)
+	}
+	trashedID := trashRes.Items[0].ID
+
+	trashDetReq := httptest.NewRequest(http.MethodGet, "/api/media/items/"+trashedID, nil)
+	trashDetRec := httptest.NewRecorder()
+	mux.ServeHTTP(trashDetRec, trashDetReq)
+	if trashDetRec.Code != http.StatusOK {
+		t.Fatalf("GET trashed item detail status=%d body=%s", trashDetRec.Code, trashDetRec.Body.String())
+	}
+
+	permDelBody, _ := json.Marshal(DeleteMediaItemsBody{IDs: []string{trashedID}, Permanent: true})
+	permDelReq := httptest.NewRequest(http.MethodPost, "/api/media/items/delete", bytes.NewReader(permDelBody))
+	permDelRec := httptest.NewRecorder()
+	mux.ServeHTTP(permDelRec, permDelReq)
+	if permDelRec.Code != http.StatusOK {
+		t.Fatalf("permanent delete trash item status=%d body=%s", permDelRec.Code, permDelRec.Body.String())
+	}
+	if _, err := os.Stat(trashedPhoto); !os.IsNotExist(err) {
+		t.Fatalf("expected trashed photo removed, stat err=%v", err)
+	}
 }

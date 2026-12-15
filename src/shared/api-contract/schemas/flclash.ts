@@ -150,6 +150,10 @@ export const FlClashProviderSchema = z.object({
   /** profile 文件 stem（如 385019718030856192），作为读取原文的唯一查证键。 */
   id: z.string(),
   name: z.string(),
+  /** proxy-providers 中的配置类型（如 http / file），未挂载或内联时为 null。 */
+  providerType: z.string().nullable(),
+  /** 是否支持通过运行中 Mihomo 控制接口远程拉取更新（inRuntimeConfig && http）。 */
+  updatable: z.boolean(),
   url: z.string().nullable(),
   /** 最近更新时间（秒级），来自 database.sqlite 或文件 mtime。 */
   updatedAt: z.number().int().nullable(),
@@ -167,6 +171,27 @@ export const FlClashProvidersResponseSchema = z.object({
   clientKind: FlClashClientKindSchema,
   sampledAt: z.number().int(),
   providers: z.array(FlClashProviderSchema).max(200),
+})
+
+export const UpdateFlClashProvidersBodySchema = z.object({
+  /** 指定要更新的订阅 ID；省略时更新全部可远程拉取的 HTTP 订阅。 */
+  id: z.string().trim().min(1).max(128).optional(),
+})
+
+export const FlClashProviderUpdateResultSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  success: z.boolean(),
+  nodeCount: z.number().int().nonnegative().nullable(),
+  updatedAt: z.number().int().nullable(),
+  message: z.string(),
+})
+
+export const UpdateFlClashProvidersResponseSchema = z.object({
+  message: z.string(),
+  updatedCount: z.number().int().nonnegative(),
+  failedCount: z.number().int().nonnegative(),
+  results: z.array(FlClashProviderUpdateResultSchema).max(200),
 })
 
 export const FlClashProviderFileQuerySchema = z.object({

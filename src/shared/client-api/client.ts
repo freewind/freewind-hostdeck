@@ -1,5 +1,5 @@
-import type { ServerDomainApps } from "@server/app"
 import { ApiErrorSchema, TASK_REQUEST_ID_HEADER } from "@shared/api-contract"
+import type { ContractDomainApps } from "@shared/api-contract/client-types"
 import { hc } from "hono/client"
 import { resolveTargetApiPath } from "./host-target"
 import { beginWrite } from "./write-activity"
@@ -223,10 +223,10 @@ const createHonoFetch =
 
 const honoFetch = createHonoFetch()
 
-export const createDomainClient = <K extends keyof ServerDomainApps>(
+export const createDomainClient = <K extends keyof ContractDomainApps>(
   hostId?: string
 ) =>
-  hc<ServerDomainApps[K]>("", {
+  hc<ContractDomainApps[K]>("", {
     fetch: hostId ? createHonoFetch(hostId) : honoFetch,
     buildSearchParams,
   })

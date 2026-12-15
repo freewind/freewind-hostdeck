@@ -138,7 +138,12 @@ export const FlClashPage = () => {
           </div>
         ) : null}
         {tab === "providers" ? (
-          <ProvidersPanel clientKind={clientKind} />
+          <ProvidersPanel
+            clientKind={clientKind}
+            controllerAvailable={
+              model.status !== undefined ? controllerAvailable : undefined
+            }
+          />
         ) : null}
         {tab === "ruleSets" ? <RuleSetsPanel clientKind={clientKind} /> : null}
         {tab === "routing" ? <EffectiveRoutingPanel /> : null}

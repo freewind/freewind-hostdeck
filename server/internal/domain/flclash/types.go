@@ -156,6 +156,8 @@ type ProviderNode struct {
 type ProviderItem struct {
 	ID              string         `json:"id"`
 	Name            string         `json:"name"`
+	ProviderType    *string        `json:"providerType"`
+	Updatable       bool           `json:"updatable"`
 	URL             *string        `json:"url"`
 	UpdatedAt       *int64         `json:"updatedAt"`
 	InRuntimeConfig bool           `json:"inRuntimeConfig"`
@@ -170,6 +172,26 @@ type ProvidersResponse struct {
 	ClientKind string         `json:"clientKind"`
 	SampledAt  int64          `json:"sampledAt"`
 	Providers  []ProviderItem `json:"providers"`
+}
+
+type UpdateProvidersBody struct {
+	ID *string `json:"id,omitempty"`
+}
+
+type ProviderUpdateResult struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Success   bool   `json:"success"`
+	NodeCount *int   `json:"nodeCount"`
+	UpdatedAt *int64 `json:"updatedAt"`
+	Message   string `json:"message"`
+}
+
+type UpdateProvidersResponse struct {
+	Message      string                 `json:"message"`
+	UpdatedCount int                    `json:"updatedCount"`
+	FailedCount  int                    `json:"failedCount"`
+	Results      []ProviderUpdateResult `json:"results"`
 }
 
 type ProviderFileResponse struct {

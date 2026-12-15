@@ -90,6 +90,7 @@ func ResolveMediaFolderPath(rawPath, homeDir string) string {
 // RegisterRoutes mounts all media endpoints onto mux.
 func (s *Service) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/media", s.handleGetLibrary)
+	mux.HandleFunc("GET /api/media/trash", s.handleGetTrash)
 	mux.HandleFunc("GET /api/media/capabilities", s.handleGetCapabilities)
 	mux.HandleFunc("GET /api/media/folders", s.handleListFolders)
 	mux.HandleFunc("POST /api/media/folders", s.handleAddFolder)
@@ -126,6 +127,15 @@ func (s *Service) handleGetLibrary(w http.ResponseWriter, r *http.Request) {
 		Items:         items,
 		LastScannedAt: lastScannedAt,
 	})
+}
+
+func (s *Service) handleGetTrash(w http.ResponseWriter, r *http.Request) {
+	res, err := s.ListMediaTrashItems(r.Context())
+	if err != nil {
+		httpx.WriteError(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, res)
 }
 
 func (s *Service) handleGetCapabilities(w http.ResponseWriter, r *http.Request) {
