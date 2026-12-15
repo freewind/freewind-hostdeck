@@ -13,13 +13,11 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"time"
 
 	"gopkg.in/yaml.v3"
-	"hostdeck/server/internal/config"
 	"hostdeck/server/internal/db"
 )
 
@@ -66,39 +64,6 @@ type effectiveSettings struct {
 	dataDir       string
 	controllerURL string
 	secret        string
-}
-
-func detectDefaultDataDir(cfg *config.Config) string {
-	if envDir := strings.TrimSpace(os.Getenv("FLCLASH_DATA_DIR")); envDir != "" {
-		if abs, err := filepath.Abs(envDir); err == nil {
-			return abs
-		}
-		return envDir
-	}
-	if cfg != nil && cfg.FlClashDataDir != "" && runtime.GOOS == "darwin" {
-		return cfg.FlClashDataDir
-	}
-	home, _ := os.UserHomeDir()
-	if runtime.GOOS == "darwin" {
-		return filepath.Join(home, "Library", "Application Support", "com.follow.clash")
-	}
-	candidates := []string{
-		filepath.Join(home, ".config", "mihomo"),
-		"/etc/mihomo",
-		filepath.Join(home, ".config", "flclash"),
-		filepath.Join(home, ".config", "clash"),
-	}
-	for _, dir := range candidates {
-		if _, err := os.Stat(filepath.Join(dir, "config.yaml")); err == nil {
-			return dir
-		}
-	}
-	for _, dir := range candidates {
-		if _, err := os.Stat(dir); err == nil {
-			return dir
-		}
-	}
-	return candidates[0]
 }
 
 func (s *Service) resolveSettings() effectiveSettings {
