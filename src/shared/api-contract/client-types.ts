@@ -21,6 +21,7 @@ import type { hostsRoutes } from "./routes/hosts"
 import type { mcpBridgeRoutes } from "./routes/mcp-bridge"
 import type { mcpServersRoutes } from "./routes/mcp-servers"
 import type { mediaRoutes } from "./routes/media"
+import type { mihomoTrafficRoutes } from "./routes/mihomo-traffic"
 import type { permissionsRoutes } from "./routes/permissions"
 import type { piRoutes } from "./routes/pi"
 import type { portsRoutes } from "./routes/ports"
@@ -89,6 +90,7 @@ export type ContractDomainApps = {
   permissions: ContractApp<typeof permissionsRoutes>
   certificates: ContractApp<typeof certificatesRoutes>
   media: ContractApp<typeof mediaRoutes>
+  mihomoTraffic: ContractApp<typeof mihomoTrafficRoutes>
   traffic: ContractApp<typeof trafficRoutes>
   tasks: ContractApp<typeof tasksRoutes>
   database: ContractApp<typeof databaseRoutes>

@@ -32,6 +32,7 @@ import (
 	"hostdeck/server/internal/domain/mcpbridge"
 	"hostdeck/server/internal/domain/mcpservers"
 	"hostdeck/server/internal/domain/media"
+	"hostdeck/server/internal/domain/mihomotraffic"
 	"hostdeck/server/internal/domain/permissions"
 	"hostdeck/server/internal/domain/pi"
 	"hostdeck/server/internal/domain/ports"
@@ -131,6 +132,8 @@ func New(opts Options) (*App, error) {
 	}
 	addCloser(flclashSvc.Close)
 
+	mihomoTrafficSvc := mihomotraffic.New(cfg, serverCfgSvc)
+
 	fsIndexClient := fsindex.NewClient("", "")
 	filesSvc := files.NewService(cfg, fsIndexClient)
 
@@ -210,6 +213,7 @@ func New(opts Options) (*App, error) {
 	mcpservers.RegisterRoutes(apiMux, mcpServersSvc)
 	hardware.RegisterRoutes(apiMux)
 	flclashSvc.RegisterRoutes(apiMux)
+	mihomoTrafficSvc.RegisterRoutes(apiMux)
 	dashboard.RegisterRoutes(apiMux)
 	fsindex.RegisterRoutes(apiMux, cfg, runner, fsIndexClient)
 	files.RegisterRoutes(apiMux, filesSvc, runner)

@@ -19,6 +19,7 @@ import { hostsRoutes } from "./routes/hosts"
 import { mcpBridgeRoutes } from "./routes/mcp-bridge"
 import { mcpServersRoutes } from "./routes/mcp-servers"
 import { mediaRoutes } from "./routes/media"
+import { mihomoTrafficRoutes } from "./routes/mihomo-traffic"
 import { permissionsRoutes } from "./routes/permissions"
 import { piRoutes } from "./routes/pi"
 import { portsRoutes } from "./routes/ports"
@@ -59,4 +60,5 @@ export const openApiRoutes = {
   ...permissionsRoutes,
   ...certificatesRoutes,
   ...mediaRoutes,
+  ...mihomoTrafficRoutes,
 } as const

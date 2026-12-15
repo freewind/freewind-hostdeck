@@ -47,6 +47,7 @@ var FeatureKeys = []string{
 	"frp",
 	"caddy",
 	"flclash",
+	"mihomo-traffic",
 	"system-services",
 	"docker",
 	"database",
@@ -73,6 +74,7 @@ var FeatureLabels = map[string]string{
 	"frp":             "FRP 内网穿透",
 	"caddy":           "Caddy 网关",
 	"flclash":         "Mihomo/FLClash",
+	"mihomo-traffic":  "Mihomo 流量分析",
 	"system-services": "系统服务",
 	"docker":          "Docker",
 	"database":        "数据库",
@@ -102,6 +104,11 @@ type ServerFlClashConfig struct {
 	Secret        string `json:"secret"`
 }
 
+type ServerMihomoTrafficConfig struct {
+	Enabled    *bool  `json:"enabled"`
+	ServiceURL string `json:"serviceUrl"`
+}
+
 type ServerFrpConfig struct {
 	Enabled     *bool  `json:"enabled"`
 	ServiceName string `json:"serviceName"`
@@ -128,7 +135,8 @@ type ServerPiConfig struct {
 
 type ServerConfigSettings struct {
 	DisabledFeatures []string            `json:"disabledFeatures"`
-	FlClash          ServerFlClashConfig `json:"flclash"`
+	FlClash          ServerFlClashConfig       `json:"flclash"`
+	MihomoTraffic    ServerMihomoTrafficConfig `json:"mihomoTraffic"`
 	Frp              ServerFrpConfig     `json:"frp"`
 	Caddy            ServerCaddyConfig   `json:"caddy"`
 	Files            ServerFilesConfig   `json:"files"`
@@ -199,6 +207,9 @@ func validateAndNormalize(in ServerConfigSettings) (ServerConfigSettings, error)
 		return ServerConfigSettings{}, err
 	}
 	if in.FlClash.Secret, err = checkLen(in.FlClash.Secret, 512, "flclash.secret"); err != nil {
+		return ServerConfigSettings{}, err
+	}
+	if in.MihomoTraffic.ServiceURL, err = checkLen(in.MihomoTraffic.ServiceURL, 512, "mihomoTraffic.serviceUrl"); err != nil {
 		return ServerConfigSettings{}, err
 	}
 	if in.Frp.ServiceName, err = checkLen(in.Frp.ServiceName, 256, "frp.serviceName"); err != nil {
@@ -550,6 +561,18 @@ func (s *Service) ResolveEffectivePiAgentDir() string {
 	return s.cfg.PiAgentDir
 }
 
+func (s *Service) ResolveMihomoTrafficURL(cfg ServerConfigSettings) (url string, configured bool) {
+	if v := strings.TrimRight(strings.TrimSpace(cfg.MihomoTraffic.ServiceURL), "/"); v != "" {
+		return v, true
+	}
+	if s.cfg != nil {
+		if v := strings.TrimRight(strings.TrimSpace(s.cfg.MihomoTrafficURL), "/"); v != "" {
+			return v, true
+		}
+	}
+	return "http://127.0.0.1:9091", false
+}
+
 type probeResult struct {
 	available       bool
 	reason          *string
@@ -609,6 +632,8 @@ func (s *Service) probeFeature(key string, cfg ServerConfigSettings, platform st
 			reason = strPtr("未检测到 Caddy 可执行文件或 Caddyfile")
 		}
 		return probeResult{available: available, explicitEnabled: cfg.Caddy.Enabled, reason: reason}
+	case "mihomo-traffic":
+		return probeResult{available: true, explicitEnabled: cfg.MihomoTraffic.Enabled}
 	default:
 		return probeResult{available: true}
 	}

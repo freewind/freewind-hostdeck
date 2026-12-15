@@ -74,6 +74,17 @@ export const ApiPath = {
   flclashProfile: `${API_BASE}/flclash/profiles/:id`,
   flclashProfilePreview: `${API_BASE}/flclash/profiles/:id/preview`,
   flclashProfileApply: `${API_BASE}/flclash/profiles/:id/apply`,
+  /** Mihomo 流量分析服务（对接独立部署的 freewind-mihomo-traffic）。 */
+  mihomoTrafficStatus: `${API_BASE}/mihomo-traffic/status`,
+  mihomoTrafficServiceUrl: `${API_BASE}/mihomo-traffic/service-url`,
+  mihomoTrafficOverview: `${API_BASE}/mihomo-traffic/overview`,
+  mihomoTrafficTargets: `${API_BASE}/mihomo-traffic/targets`,
+  mihomoTrafficTargetDetail: `${API_BASE}/mihomo-traffic/target-detail`,
+  mihomoTrafficRecords: `${API_BASE}/mihomo-traffic/records`,
+  mihomoTrafficFilters: `${API_BASE}/mihomo-traffic/filters`,
+  mihomoTrafficSettings: `${API_BASE}/mihomo-traffic/settings`,
+  mihomoTrafficFlush: `${API_BASE}/mihomo-traffic/flush`,
+  mihomoTrafficPurge: `${API_BASE}/mihomo-traffic/purge`,
   /** 文件系统索引（由外部 freewind-fs-index CLI 驱动）。 */
   fsIndexStatus: `${API_BASE}/fs-index/status`,
   fsIndexRebuild: `${API_BASE}/fs-index/rebuild`,

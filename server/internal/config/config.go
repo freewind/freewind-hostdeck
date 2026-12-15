@@ -36,6 +36,7 @@ type Config struct {
 	FlClashControllerURL     string
 	FlClashSecret            string
 	FlClashAutoDiscover      string
+	MihomoTrafficURL         string
 	ASRModel                 string
 }
 
@@ -167,6 +168,7 @@ func FromRoot(root string) *Config {
 		FlClashControllerURL:   os.Getenv("FLCLASH_CONTROLLER_URL"),
 		FlClashSecret:          os.Getenv("FLCLASH_SECRET"),
 		FlClashAutoDiscover:    os.Getenv("FLCLASH_AUTO_DISCOVER"),
+		MihomoTrafficURL:       os.Getenv("MIHOMO_TRAFFIC_URL"),
 		ASRModel:               os.Getenv("ASR_MODEL"),
 	}
 }
