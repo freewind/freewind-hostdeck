@@ -5,6 +5,7 @@ export const FLCLASH_TABS = [
   { key: "status", label: "状态" },
   { key: "builder", label: "配置组装" },
   { key: "providers", label: "订阅源" },
+  { key: "proxyGroups", label: "代理组" },
   { key: "ruleSets", label: "规则集" },
   { key: "routing", label: "生效分流" },
   { key: "resources", label: "规则库与配置" },

@@ -20,6 +20,7 @@ import { ExitChainCard } from "./ExitChainCard"
 import { LanSubscriptionCard } from "./LanSubscriptionCard"
 import { ProvidersPanel } from "./ProvidersPanel"
 import { ProxyGroups } from "./ProxyGroups"
+import { ProxyGroupsPanel } from "./ProxyGroupsPanel"
 import { ResourcesPanel } from "./ResourcesPanel"
 import { RuleSetsPanel } from "./RuleSetsPanel"
 import { StatusCards } from "./StatusCards"
@@ -149,6 +150,7 @@ export const FlClashPage = () => {
             }
           />
         ) : null}
+        {tab === "proxyGroups" ? <ProxyGroupsPanel /> : null}
         {tab === "ruleSets" ? <RuleSetsPanel clientKind={clientKind} /> : null}
         {tab === "routing" ? <EffectiveRoutingPanel /> : null}
         {tab === "resources" ? (

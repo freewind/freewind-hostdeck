@@ -1,7 +1,6 @@
 import type {
   FlClashProfile,
   FlClashProfilePreview,
-  FlClashProxyGroup,
   FlClashSubscription,
 } from "@shared/api-contract"
 import { describeError, formatTimestamp } from "@shared/format"
@@ -51,13 +50,11 @@ import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import {
   ProfileFormDialog,
   ProfilePreviewDialog,
-  ProxyGroupFormDialog,
   SubscriptionFormDialog,
 } from "./BuilderDialogs"
 import {
   useApplyFlClashProfile,
   useDeleteFlClashProfile,
-  useDeleteFlClashProxyGroup,
   useDeleteFlClashSubscription,
   useFlClashBuilderQuery,
   useImportFlClashBuilderRuntime,
@@ -68,17 +65,12 @@ export const BuilderPanel = (props: { onOpenRuleSets: () => void }) => {
   const query = useFlClashBuilderQuery()
   const importRuntime = useImportFlClashBuilderRuntime()
   const deleteSub = useDeleteFlClashSubscription()
-  const deleteGroup = useDeleteFlClashProxyGroup()
   const deleteProfile = useDeleteFlClashProfile()
   const previewProfile = usePreviewFlClashProfile()
   const applyProfile = useApplyFlClashProfile()
 
   const [subDialogOpen, setSubDialogOpen] = useState(false)
   const [editingSub, setEditingSub] = useState<FlClashSubscription | null>(null)
-  const [groupDialogOpen, setGroupDialogOpen] = useState(false)
-  const [editingGroup, setEditingGroup] = useState<FlClashProxyGroup | null>(
-    null
-  )
   const [profileDialogOpen, setProfileDialogOpen] = useState(false)
   const [editingProfile, setEditingProfile] = useState<FlClashProfile | null>(
     null
@@ -90,8 +82,6 @@ export const BuilderPanel = (props: { onOpenRuleSets: () => void }) => {
   const [confirmApply, setConfirmApply] = useState<FlClashProfile | null>(null)
   const [confirmDeleteSub, setConfirmDeleteSub] =
     useState<FlClashSubscription | null>(null)
-  const [confirmDeleteGroup, setConfirmDeleteGroup] =
-    useState<FlClashProxyGroup | null>(null)
   const [confirmDeleteProfile, setConfirmDeleteProfile] =
     useState<FlClashProfile | null>(null)
   const [confirmReimport, setConfirmReimport] = useState(false)
@@ -103,10 +93,6 @@ export const BuilderPanel = (props: { onOpenRuleSets: () => void }) => {
   const deleteSubSubmit = useDialogSubmit(
     () => setConfirmDeleteSub(null),
     deleteSub.isPending
-  )
-  const deleteGroupSubmit = useDialogSubmit(
-    () => setConfirmDeleteGroup(null),
-    deleteGroup.isPending
   )
   const deleteProfileSubmit = useDialogSubmit(
     () => setConfirmDeleteProfile(null),
@@ -259,9 +245,6 @@ export const BuilderPanel = (props: { onOpenRuleSets: () => void }) => {
           </TabsTrigger>
           <TabsTrigger value="subscriptions">
             {`托管订阅（${data.subscriptions.length}）`}
-          </TabsTrigger>
-          <TabsTrigger value="groups">
-            {`自定义代理组（${data.proxyGroups.length}）`}
           </TabsTrigger>
         </TabsList>
 
@@ -471,111 +454,12 @@ export const BuilderPanel = (props: { onOpenRuleSets: () => void }) => {
             </div>
           )}
         </TabsContent>
-
-        <TabsContent value="groups" className="space-y-3 pt-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs text-muted-foreground">
-              自定义 url-test / select / fallback / load-balance
-              代理组，按地区或用途筛选机场节点。
-            </p>
-            <Button
-              size="sm"
-              onClick={() => {
-                setEditingGroup(null)
-                setGroupDialogOpen(true)
-              }}
-            >
-              <Plus aria-hidden="true" />
-              新增代理组
-            </Button>
-          </div>
-
-          {data.proxyGroups.length === 0 ? (
-            <Card size="sm">
-              <CardContent className="py-6 text-center text-sm text-muted-foreground">
-                暂无自定义代理组，请点击「新增代理组」或「从运行配置导入」。
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="space-y-2">
-              {data.proxyGroups.map((group) => (
-                <Card key={group.name} size="sm">
-                  <CardContent className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-medium text-sm">
-                          {group.name}
-                        </span>
-                        <Badge variant="outline">{group.type}</Badge>
-                        {group.type !== "select" ? (
-                          <span className="text-xs text-muted-foreground">
-                            {`每 ${group.interval}s${group.tolerance !== null ? ` · 容差 ${group.tolerance}ms` : ""}`}
-                          </span>
-                        ) : null}
-                      </div>
-                      <div className="flex flex-wrap gap-1">
-                        {group.use.map((u) => (
-                          <Badge
-                            key={u}
-                            variant="secondary"
-                            className="text-xs"
-                          >
-                            {u}
-                          </Badge>
-                        ))}
-                        {group.proxies.map((p) => (
-                          <Badge key={p} variant="outline" className="text-xs">
-                            {p}
-                          </Badge>
-                        ))}
-                      </div>
-                      {group.filter ? (
-                        <p className="truncate font-mono text-xs text-muted-foreground">
-                          {`filter: ${group.filter}`}
-                        </p>
-                      ) : null}
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          setEditingGroup(group)
-                          setGroupDialogOpen(true)
-                        }}
-                      >
-                        <Pencil aria-hidden="true" />
-                        编辑
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        aria-label={`删除代理组 ${group.name}`}
-                        onClick={() => setConfirmDeleteGroup(group)}
-                      >
-                        <Trash2 aria-hidden="true" />
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          )}
-        </TabsContent>
       </Tabs>
 
       <SubscriptionFormDialog
         open={subDialogOpen}
         initial={editingSub}
         onOpenChange={setSubDialogOpen}
-      />
-
-      <ProxyGroupFormDialog
-        open={groupDialogOpen}
-        initial={editingGroup}
-        subscriptions={data.subscriptions}
-        otherGroupNames={data.proxyGroups.map((g) => g.name)}
-        onOpenChange={setGroupDialogOpen}
       />
 
       <ProfileFormDialog
@@ -660,48 +544,6 @@ export const BuilderPanel = (props: { onOpenRuleSets: () => void }) => {
               }
             >
               确认删除订阅
-            </ActionButton>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      <AlertDialog
-        open={confirmDeleteGroup !== null}
-        onOpenChange={(open) => {
-          if (!open && !deleteGroupSubmit.busy) setConfirmDeleteGroup(null)
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {confirmDeleteGroup
-                ? `删除代理组「${confirmDeleteGroup.name}」？`
-                : ""}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              会同时从方案列表与引用它的代理组中清理该组名。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleteGroupSubmit.busy}>
-              取消
-            </AlertDialogCancel>
-            <ActionButton
-              variant="destructive"
-              busy={deleteGroupSubmit.busy}
-              busyLabel="删除中…"
-              onClick={() =>
-                void deleteGroupSubmit.submit(async () => {
-                  if (!confirmDeleteGroup) return false
-                  const res = await deleteGroup.mutateAsync(
-                    confirmDeleteGroup.name
-                  )
-                  toast.success(res.message)
-                  return true
-                })
-              }
-            >
-              确认删除代理组
             </ActionButton>
           </AlertDialogFooter>
         </AlertDialogContent>
