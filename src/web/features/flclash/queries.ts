@@ -4,13 +4,21 @@ import type {
   TestFlClashProxyDelayBody,
   UpdateFlClashLanSubscriptionBody,
   UpdateFlClashProvidersBody,
+  UpsertFlClashProfileBody,
+  UpsertFlClashProxyGroupBody,
   UpsertFlClashRuleSetBody,
+  UpsertFlClashSubscriptionBody,
 } from "@shared/api-contract"
 import {
+  applyFlClashProfile,
   closeAllFlClashConnections,
   closeFlClashConnection,
+  deleteFlClashProfile,
+  deleteFlClashProxyGroup,
   deleteFlClashRuleSet,
+  deleteFlClashSubscription,
   fetchFlClashAsn,
+  fetchFlClashBuilder,
   fetchFlClashConnections,
   fetchFlClashGeoip,
   fetchFlClashGeoipDb,
@@ -23,14 +31,19 @@ import {
   fetchFlClashRuleSets,
   fetchFlClashRuntimeConfig,
   fetchFlClashStatus,
+  importFlClashBuilderRuntime,
   importFlClashRuleSet,
+  previewFlClashProfile,
   selectFlClashProxy,
   setFlClashMode,
   testFlClashProxyDelay,
   unpinFlClashProxy,
   updateFlClashLanSubscription,
   updateFlClashProviders,
+  upsertFlClashProfile,
+  upsertFlClashProxyGroup,
   upsertFlClashRuleSet,
+  upsertFlClashSubscription,
 } from "@shared/client-api"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
@@ -50,6 +63,7 @@ export const flclashKeys = {
   geoipDb: () => [...flclashKeys.all, "geoip-db"] as const,
   asn: () => [...flclashKeys.all, "asn"] as const,
   lanSubscription: () => [...flclashKeys.all, "lan-subscription"] as const,
+  builder: () => [...flclashKeys.all, "builder"] as const,
 }
 
 export const useFlClashStatusQuery = () =>
@@ -238,7 +252,10 @@ export const useUpsertFlClashRuleSet = () => {
       upsertFlClashRuleSet(input.slug, input.body),
     retry: false,
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: flclashKeys.ruleSets() })
+      void Promise.all([
+        queryClient.invalidateQueries({ queryKey: flclashKeys.ruleSets() }),
+        queryClient.invalidateQueries({ queryKey: flclashKeys.builder() }),
+      ])
     },
   })
 }
@@ -249,7 +266,10 @@ export const useDeleteFlClashRuleSet = () => {
     mutationFn: (slug: string) => deleteFlClashRuleSet(slug),
     retry: false,
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: flclashKeys.ruleSets() })
+      void Promise.all([
+        queryClient.invalidateQueries({ queryKey: flclashKeys.ruleSets() }),
+        queryClient.invalidateQueries({ queryKey: flclashKeys.builder() }),
+      ])
     },
   })
 }
@@ -260,7 +280,10 @@ export const useImportFlClashRuleSet = () => {
     mutationFn: (body: ImportFlClashRuleSetBody) => importFlClashRuleSet(body),
     retry: false,
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: flclashKeys.ruleSets() })
+      void Promise.all([
+        queryClient.invalidateQueries({ queryKey: flclashKeys.ruleSets() }),
+        queryClient.invalidateQueries({ queryKey: flclashKeys.builder() }),
+      ])
     },
   })
 }
@@ -294,6 +317,117 @@ export const useUpdateFlClashProviders = () => {
         queryClient.invalidateQueries({ queryKey: flclashKeys.proxies() }),
         queryClient.invalidateQueries({ queryKey: flclashKeys.routing() }),
       ])
+    },
+  })
+}
+
+export const useFlClashBuilderQuery = () =>
+  useQuery({
+    queryKey: flclashKeys.builder(),
+    queryFn: ({ signal }) => fetchFlClashBuilder({ signal }),
+    staleTime: 15_000,
+    retry: 1,
+  })
+
+export const useImportFlClashBuilderRuntime = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => importFlClashBuilderRuntime(),
+    retry: false,
+    onSuccess: () => {
+      void Promise.all([
+        queryClient.invalidateQueries({ queryKey: flclashKeys.builder() }),
+        queryClient.invalidateQueries({ queryKey: flclashKeys.ruleSets() }),
+      ])
+    },
+  })
+}
+
+export const useUpsertFlClashSubscription = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: UpsertFlClashSubscriptionBody) =>
+      upsertFlClashSubscription(body),
+    retry: false,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: flclashKeys.builder() })
+    },
+  })
+}
+
+export const useDeleteFlClashSubscription = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => deleteFlClashSubscription(id),
+    retry: false,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: flclashKeys.builder() })
+    },
+  })
+}
+
+export const useUpsertFlClashProxyGroup = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: UpsertFlClashProxyGroupBody) =>
+      upsertFlClashProxyGroup(body),
+    retry: false,
+    onSuccess: () => {
+      void Promise.all([
+        queryClient.invalidateQueries({ queryKey: flclashKeys.builder() }),
+        queryClient.invalidateQueries({ queryKey: flclashKeys.ruleSets() }),
+      ])
+    },
+  })
+}
+
+export const useDeleteFlClashProxyGroup = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (name: string) => deleteFlClashProxyGroup(name),
+    retry: false,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: flclashKeys.builder() })
+    },
+  })
+}
+
+export const useUpsertFlClashProfile = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { id: string; body: UpsertFlClashProfileBody }) =>
+      upsertFlClashProfile(input.id, input.body),
+    retry: false,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: flclashKeys.builder() })
+    },
+  })
+}
+
+export const useDeleteFlClashProfile = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => deleteFlClashProfile(id),
+    retry: false,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: flclashKeys.builder() })
+    },
+  })
+}
+
+export const usePreviewFlClashProfile = () =>
+  useMutation({
+    mutationFn: (id: string) => previewFlClashProfile(id),
+    retry: false,
+  })
+
+export const useApplyFlClashProfile = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => applyFlClashProfile(id),
+    retry: false,
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: flclashKeys.all })
     },
   })
 }

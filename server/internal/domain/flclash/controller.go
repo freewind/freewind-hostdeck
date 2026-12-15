@@ -28,9 +28,10 @@ const (
 	maxStreamSampleBytes   = 64 * 1024
 	maxErrorBodyBytes      = 4096
 	maxErrorMessageRunes   = 300
-	requestTimeout         = 2500 * time.Millisecond
-	providerUpdateTimeout  = 20 * time.Second
-	probeTimeout           = 1200 * time.Millisecond
+	requestTimeout        = 2500 * time.Millisecond
+	providerUpdateTimeout = 20 * time.Second
+	configReloadTimeout   = 30 * time.Second
+	probeTimeout          = 1200 * time.Millisecond
 	targetTTL              = 30 * time.Second
 	failureBackoff         = 5 * time.Second
 )
@@ -514,5 +515,17 @@ func (c *controllerClient) requestWrite(ctx context.Context, method, path string
 func (c *controllerClient) updateProvider(ctx context.Context, providerName string) error {
 	path := "/providers/proxies/" + url.PathEscape(providerName)
 	_, err := c.requestWrite(ctx, http.MethodPut, path, nil, providerUpdateTimeout, true)
+	return err
+}
+
+func (c *controllerClient) reloadConfigs(ctx context.Context, configPath string) error {
+	_, err := c.requestWrite(
+		ctx,
+		http.MethodPut,
+		"/configs?force=true",
+		map[string]string{"path": configPath, "payload": ""},
+		configReloadTimeout,
+		true,
+	)
 	return err
 }

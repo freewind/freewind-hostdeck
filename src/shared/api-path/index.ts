@@ -62,6 +62,18 @@ export const ApiPath = {
   flclashGeoipDb: `${API_BASE}/flclash/geoip-db`,
   /** ASN.mmdb：按 ASN 聚合的网段。 */
   flclashAsn: `${API_BASE}/flclash/asn`,
+  /** Mihomo 可插拔配置组装总览（订阅/代理组/规则集/方案）。 */
+  flclashBuilder: `${API_BASE}/flclash/builder`,
+  /** 从当前运行 config.yaml 导入积木与初始方案。 */
+  flclashBuilderImportRuntime: `${API_BASE}/flclash/builder/import-runtime`,
+  /** 托管订阅源增删改。 */
+  flclashSubscriptions: `${API_BASE}/flclash/subscriptions`,
+  /** 自定义代理组增删改。 */
+  flclashProxyGroups: `${API_BASE}/flclash/proxy-groups`,
+  /** 组装方案增删改与切换应用。 */
+  flclashProfile: `${API_BASE}/flclash/profiles/:id`,
+  flclashProfilePreview: `${API_BASE}/flclash/profiles/:id/preview`,
+  flclashProfileApply: `${API_BASE}/flclash/profiles/:id/apply`,
   /** 文件系统索引（由外部 freewind-fs-index CLI 驱动）。 */
   fsIndexStatus: `${API_BASE}/fs-index/status`,
   fsIndexRebuild: `${API_BASE}/fs-index/rebuild`,

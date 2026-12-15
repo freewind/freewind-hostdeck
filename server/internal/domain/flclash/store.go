@@ -58,6 +58,10 @@ func NewStore(dbFile, ruleSetsDir string) (*Store, error) {
 		_ = conn.Close()
 		return nil, fmt.Errorf("init flclash tables: %w", err)
 	}
+	if _, err := conn.Exec(flclashBuilderStoreSchema); err != nil {
+		_ = conn.Close()
+		return nil, fmt.Errorf("init flclash builder tables: %w", err)
+	}
 	return &Store{conn: conn, ruleSetsDir: ruleSetsDir}, nil
 }
 
@@ -216,6 +220,7 @@ func (s *Store) RemoveRuleSet(slug string) (bool, error) {
 		return false, err
 	}
 	_ = os.Remove(s.localFilePathOf(slug))
+	_ = s.removeRuleSetFromProfiles(slug)
 	n, _ := res.RowsAffected()
 	return n > 0, nil
 }

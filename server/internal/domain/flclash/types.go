@@ -591,3 +591,137 @@ func fmtFloatMS(v float64) string {
 	}
 	return fmt.Sprintf("%.0f", v)
 }
+
+// --- Mihomo 可插拔配置组装与方案切换 ---
+
+type SubscriptionItem struct {
+	ID                  string `json:"id"`
+	URL                 string `json:"url"`
+	Interval            int    `json:"interval"`
+	Filter              string `json:"filter"`
+	ExcludeFilter       string `json:"excludeFilter"`
+	HealthCheckEnabled  bool   `json:"healthCheckEnabled"`
+	HealthCheckURL      string `json:"healthCheckUrl"`
+	HealthCheckInterval int    `json:"healthCheckInterval"`
+	FilePath            string `json:"filePath"`
+	CreatedAt           int64  `json:"createdAt"`
+	UpdatedAt           int64  `json:"updatedAt"`
+}
+
+type UpsertSubscriptionBody struct {
+	OriginalID          string `json:"originalId"`
+	ID                  string `json:"id"`
+	URL                 string `json:"url"`
+	Interval            *int   `json:"interval"`
+	Filter              string `json:"filter"`
+	ExcludeFilter       string `json:"excludeFilter"`
+	HealthCheckEnabled  *bool  `json:"healthCheckEnabled"`
+	HealthCheckURL      string `json:"healthCheckUrl"`
+	HealthCheckInterval *int   `json:"healthCheckInterval"`
+	FilePath            string `json:"filePath"`
+}
+
+type ProxyGroupItem struct {
+	Name          string   `json:"name"`
+	Type          string   `json:"type"`
+	Use           []string `json:"use"`
+	Proxies       []string `json:"proxies"`
+	Filter        string   `json:"filter"`
+	ExcludeFilter string   `json:"excludeFilter"`
+	URL           string   `json:"url"`
+	Interval      int      `json:"interval"`
+	Tolerance     *int     `json:"tolerance"`
+	Lazy          bool     `json:"lazy"`
+	CreatedAt     int64    `json:"createdAt"`
+	UpdatedAt     int64    `json:"updatedAt"`
+}
+
+type UpsertProxyGroupBody struct {
+	OriginalName  string   `json:"originalName"`
+	Name          string   `json:"name"`
+	Type          string   `json:"type"`
+	Use           []string `json:"use"`
+	Proxies       []string `json:"proxies"`
+	Filter        string   `json:"filter"`
+	ExcludeFilter string   `json:"excludeFilter"`
+	URL           string   `json:"url"`
+	Interval      *int     `json:"interval"`
+	Tolerance     *int     `json:"tolerance"`
+	Lazy          *bool    `json:"lazy"`
+}
+
+type ProfileRuleBinding struct {
+	Slug   string  `json:"slug"`
+	Target *string `json:"target"`
+}
+
+type ConfigProfile struct {
+	ID              string               `json:"id"`
+	Name            string               `json:"name"`
+	Description     string               `json:"description"`
+	SubscriptionIDs []string             `json:"subscriptionIds"`
+	ProxyGroupNames []string             `json:"proxyGroupNames"`
+	RuleSetBindings []ProfileRuleBinding `json:"ruleSetBindings"`
+	MatchTarget     string               `json:"matchTarget"`
+	CreatedAt       int64                `json:"createdAt"`
+	UpdatedAt       int64                `json:"updatedAt"`
+	LastAppliedAt   *int64               `json:"lastAppliedAt"`
+}
+
+type UpsertProfileBody struct {
+	Name            string               `json:"name"`
+	Description     string               `json:"description"`
+	SubscriptionIDs []string             `json:"subscriptionIds"`
+	ProxyGroupNames []string             `json:"proxyGroupNames"`
+	RuleSetBindings []ProfileRuleBinding `json:"ruleSetBindings"`
+	MatchTarget     string               `json:"matchTarget"`
+}
+
+type BuilderOverviewResponse struct {
+	ClientKind      string             `json:"clientKind"`
+	ConfigPath      string             `json:"configPath"`
+	Writable        bool               `json:"writable"`
+	ActiveProfileID *string            `json:"activeProfileId"`
+	LastAppliedAt   *int64             `json:"lastAppliedAt"`
+	LastBackupPath  *string            `json:"lastBackupPath"`
+	Subscriptions   []SubscriptionItem `json:"subscriptions"`
+	ProxyGroups     []ProxyGroupItem   `json:"proxyGroups"`
+	RuleSets        []RuleSet          `json:"ruleSets"`
+	Profiles        []ConfigProfile    `json:"profiles"`
+}
+
+type BuilderImportResponse struct {
+	Message               string `json:"message"`
+	ImportedSubscriptions int    `json:"importedSubscriptions"`
+	ImportedGroups        int    `json:"importedGroups"`
+	ImportedRuleSets      int    `json:"importedRuleSets"`
+	ProfileID             string `json:"profileId"`
+}
+
+type ProfilePreviewResponse struct {
+	ProfileID     string   `json:"profileId"`
+	ProfileName   string   `json:"profileName"`
+	ProviderCount int      `json:"providerCount"`
+	GroupCount    int      `json:"groupCount"`
+	RuleCount     int      `json:"ruleCount"`
+	Warnings      []string `json:"warnings"`
+	PreviewYaml   string   `json:"previewYaml"`
+}
+
+type ProfileApplyResponse struct {
+	Message    string `json:"message"`
+	ProfileID  string `json:"profileId"`
+	ConfigPath string `json:"configPath"`
+	BackupPath string `json:"backupPath"`
+	Reloaded   bool   `json:"reloaded"`
+	AppliedAt  int64  `json:"appliedAt"`
+}
+
+func isValidBuilderProxyGroupType(t string) bool {
+	switch t {
+	case "url-test", "select", "fallback", "load-balance":
+		return true
+	default:
+		return false
+	}
+}

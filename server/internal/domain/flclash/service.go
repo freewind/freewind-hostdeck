@@ -1283,4 +1283,115 @@ func (s *Service) RegisterRoutes(mux *http.ServeMux) {
 		}
 		httpx.WriteJSON(w, http.StatusOK, res)
 	})
+
+	mux.HandleFunc("GET /api/flclash/builder", func(w http.ResponseWriter, r *http.Request) {
+		res, err := s.GetBuilderOverview()
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, http.StatusOK, res)
+	})
+
+	mux.HandleFunc("POST /api/flclash/builder/import-runtime", func(w http.ResponseWriter, r *http.Request) {
+		res, err := s.ImportBuilderFromRuntime()
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, http.StatusOK, res)
+	})
+
+	mux.HandleFunc("PUT /api/flclash/subscriptions", func(w http.ResponseWriter, r *http.Request) {
+		var body UpsertSubscriptionBody
+		if err := httpx.DecodeJSON(r, &body); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		res, err := s.UpsertSubscription(body)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, http.StatusOK, res)
+	})
+
+	mux.HandleFunc("DELETE /api/flclash/subscriptions", func(w http.ResponseWriter, r *http.Request) {
+		id := strings.TrimSpace(r.URL.Query().Get("id"))
+		msg, err := s.DeleteSubscription(id)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteAction(w, http.StatusOK, msg)
+	})
+
+	mux.HandleFunc("PUT /api/flclash/proxy-groups", func(w http.ResponseWriter, r *http.Request) {
+		var body UpsertProxyGroupBody
+		if err := httpx.DecodeJSON(r, &body); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		res, err := s.UpsertProxyGroup(body)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, http.StatusOK, res)
+	})
+
+	mux.HandleFunc("DELETE /api/flclash/proxy-groups", func(w http.ResponseWriter, r *http.Request) {
+		name := strings.TrimSpace(r.URL.Query().Get("name"))
+		msg, err := s.DeleteProxyGroup(name)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteAction(w, http.StatusOK, msg)
+	})
+
+	mux.HandleFunc("PUT /api/flclash/profiles/{id}", func(w http.ResponseWriter, r *http.Request) {
+		id := strings.TrimSpace(r.PathValue("id"))
+		var body UpsertProfileBody
+		if err := httpx.DecodeJSON(r, &body); err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		res, err := s.UpsertProfile(id, body)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, http.StatusOK, res)
+	})
+
+	mux.HandleFunc("DELETE /api/flclash/profiles/{id}", func(w http.ResponseWriter, r *http.Request) {
+		id := strings.TrimSpace(r.PathValue("id"))
+		msg, err := s.DeleteProfile(id)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteAction(w, http.StatusOK, msg)
+	})
+
+	mux.HandleFunc("POST /api/flclash/profiles/{id}/preview", func(w http.ResponseWriter, r *http.Request) {
+		id := strings.TrimSpace(r.PathValue("id"))
+		res, err := s.PreviewProfile(id)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, http.StatusOK, res)
+	})
+
+	mux.HandleFunc("POST /api/flclash/profiles/{id}/apply", func(w http.ResponseWriter, r *http.Request) {
+		id := strings.TrimSpace(r.PathValue("id"))
+		res, err := s.ApplyProfile(r.Context(), id)
+		if err != nil {
+			httpx.WriteError(w, err)
+			return
+		}
+		httpx.WriteJSON(w, http.StatusOK, res)
+	})
 }

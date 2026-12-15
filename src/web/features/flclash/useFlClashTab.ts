@@ -1,8 +1,9 @@
 import { useUrlTab } from "@web/hooks/use-url-tab"
 
-/** FlClash 页的 5 个顶级分区，与 spec/flclash/src/types.ts 保持一致。 */
+/** FlClash / Mihomo 页的顶级分区。 */
 export const FLCLASH_TABS = [
   { key: "status", label: "状态" },
+  { key: "builder", label: "配置组装" },
   { key: "providers", label: "订阅源" },
   { key: "ruleSets", label: "规则集" },
   { key: "routing", label: "生效分流" },

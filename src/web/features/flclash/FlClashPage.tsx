@@ -13,6 +13,7 @@ import {
 import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
 import { RefreshCw } from "lucide-react"
 import { Badge } from "@/registry-reui/bases/base/reui/badge"
+import { BuilderPanel } from "./BuilderPanel"
 import { ConnectionsList } from "./ConnectionsList"
 import { EffectiveRoutingPanel } from "./EffectiveRoutingPanel"
 import { ExitChainCard } from "./ExitChainCard"
@@ -136,6 +137,9 @@ export const FlClashPage = () => {
               </TabsContent>
             </Tabs>
           </div>
+        ) : null}
+        {tab === "builder" ? (
+          <BuilderPanel onOpenRuleSets={() => selectTab("ruleSets")} />
         ) : null}
         {tab === "providers" ? (
           <ProvidersPanel

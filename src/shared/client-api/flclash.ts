@@ -1,19 +1,26 @@
 import type {
   ActionResponse,
+  FlClashBuilderImportResponse,
+  FlClashBuilderOverview,
   FlClashConnectionsResponse,
   FlClashGeoip,
   FlClashGeosite,
   FlClashLanSubscription,
   FlClashMmdb,
   FlClashMode,
+  FlClashProfile,
+  FlClashProfileApplyResponse,
+  FlClashProfilePreview,
   FlClashProviderFile,
   FlClashProvidersResponse,
   FlClashProxiesResponse,
+  FlClashProxyGroup,
   FlClashRoutingResponse,
   FlClashRuleSet,
   FlClashRuleSetsResponse,
   FlClashRuntimeConfig,
   FlClashStatus,
+  FlClashSubscription,
   ImportFlClashRuleSetBody,
   ImportFlClashRuleSetResponse,
   TestFlClashProxyDelayBody,
@@ -21,7 +28,10 @@ import type {
   UpdateFlClashLanSubscriptionBody,
   UpdateFlClashProvidersBody,
   UpdateFlClashProvidersResponse,
+  UpsertFlClashProfileBody,
+  UpsertFlClashProxyGroupBody,
   UpsertFlClashRuleSetBody,
+  UpsertFlClashSubscriptionBody,
 } from "@shared/api-contract"
 import { createDomainClient, unwrapResponse } from "./client"
 
@@ -242,4 +252,84 @@ export const updateFlClashLanSubscription = async (
 ): Promise<FlClashLanSubscription> =>
   unwrapResponse<FlClashLanSubscription>(
     await flclashApi.api.flclash["lan-subscription"].$post({ json: body })
+  )
+
+export const fetchFlClashBuilder = async (options?: {
+  signal?: AbortSignal
+}): Promise<FlClashBuilderOverview> =>
+  unwrapResponse<FlClashBuilderOverview>(
+    await flclashApi.api.flclash.builder.$get(
+      undefined,
+      options?.signal ? { init: { signal: options.signal } } : undefined
+    )
+  )
+
+export const importFlClashBuilderRuntime =
+  async (): Promise<FlClashBuilderImportResponse> =>
+    unwrapResponse<FlClashBuilderImportResponse>(
+      await flclashApi.api.flclash.builder["import-runtime"].$post()
+    )
+
+export const upsertFlClashSubscription = async (
+  body: UpsertFlClashSubscriptionBody
+): Promise<FlClashSubscription> =>
+  unwrapResponse<FlClashSubscription>(
+    await flclashApi.api.flclash.subscriptions.$put({ json: body })
+  )
+
+export const deleteFlClashSubscription = async (
+  id: string
+): Promise<ActionResponse> =>
+  unwrapResponse<ActionResponse>(
+    await flclashApi.api.flclash.subscriptions.$delete({ query: { id } })
+  )
+
+export const upsertFlClashProxyGroup = async (
+  body: UpsertFlClashProxyGroupBody
+): Promise<FlClashProxyGroup> =>
+  unwrapResponse<FlClashProxyGroup>(
+    await flclashApi.api.flclash["proxy-groups"].$put({ json: body })
+  )
+
+export const deleteFlClashProxyGroup = async (
+  name: string
+): Promise<ActionResponse> =>
+  unwrapResponse<ActionResponse>(
+    await flclashApi.api.flclash["proxy-groups"].$delete({ query: { name } })
+  )
+
+export const upsertFlClashProfile = async (
+  id: string,
+  body: UpsertFlClashProfileBody
+): Promise<FlClashProfile> =>
+  unwrapResponse<FlClashProfile>(
+    await flclashApi.api.flclash.profiles[":id"].$put({
+      param: { id },
+      json: body,
+    })
+  )
+
+export const deleteFlClashProfile = async (
+  id: string
+): Promise<ActionResponse> =>
+  unwrapResponse<ActionResponse>(
+    await flclashApi.api.flclash.profiles[":id"].$delete({ param: { id } })
+  )
+
+export const previewFlClashProfile = async (
+  id: string
+): Promise<FlClashProfilePreview> =>
+  unwrapResponse<FlClashProfilePreview>(
+    await flclashApi.api.flclash.profiles[":id"].preview.$post({
+      param: { id },
+    })
+  )
+
+export const applyFlClashProfile = async (
+  id: string
+): Promise<FlClashProfileApplyResponse> =>
+  unwrapResponse<FlClashProfileApplyResponse>(
+    await flclashApi.api.flclash.profiles[":id"].apply.$post({
+      param: { id },
+    })
   )
