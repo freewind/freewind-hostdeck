@@ -63,6 +63,7 @@ export const MediaItemSchema = z.object({
   durationSec: z.number().nullable(),
   streamPath: z.string(),
   thumbPath: z.string(),
+  favorite: z.boolean().default(false),
   attrs: z.record(z.string(), z.unknown()).optional(),
 })
 
@@ -111,6 +112,8 @@ export const MediaItemsQueryBodySchema = z.object({
   offset: z.number().int().min(0).default(0),
   limit: z.number().int().min(0).optional(),
   withAttrs: z.boolean().default(false),
+  favoriteOnly: z.boolean().optional(),
+  excludeFavorites: z.boolean().optional(),
 })
 
 export const MediaItemsQueryResponseSchema = z.object({
@@ -180,6 +183,16 @@ export const MediaScanResponseSchema = z.object({
   counts: MediaScanCountsSchema,
   scannedAt: z.number(),
   items: z.array(MediaItemSchema),
+})
+
+export const SetMediaFavoritesBodySchema = z.object({
+  ids: z.array(z.string().trim().min(1)).min(1).max(200),
+  favorite: z.boolean(),
+})
+
+export const SetMediaFavoritesResponseSchema = z.object({
+  updatedIds: z.array(z.string()),
+  favorite: z.boolean(),
 })
 
 export const DeleteMediaItemsBodySchema = z.object({

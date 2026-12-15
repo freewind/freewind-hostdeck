@@ -1,7 +1,7 @@
 import type { MediaItem } from "@shared/api-contract"
 import { mediaThumbUrl } from "@shared/client-api"
 import { formatDurationSec } from "@shared/media"
-import { Check, Music, Pause, Play } from "lucide-react"
+import { Check, Heart, Music, Pause, Play } from "lucide-react"
 import type { MouseEvent } from "react"
 
 type MediaGridCardProps = {
@@ -12,6 +12,7 @@ type MediaGridCardProps = {
   showFileName: boolean
   onOpen: (event: MouseEvent) => void
   onToggleSelect: (event: MouseEvent) => void
+  onToggleFavorite?: (event: MouseEvent) => void
 }
 
 export const MediaGridCard = ({
@@ -22,6 +23,7 @@ export const MediaGridCard = ({
   showFileName,
   onOpen,
   onToggleSelect,
+  onToggleFavorite,
 }: MediaGridCardProps) => (
   <div
     className={`group flex flex-col overflow-hidden rounded-md border bg-card transition ${
@@ -98,6 +100,29 @@ export const MediaGridCard = ({
       >
         <Check className="size-3.5" />
       </button>
+
+      {onToggleFavorite ? (
+        <button
+          type="button"
+          aria-label={
+            item.favorite ? `取消收藏 ${item.name}` : `收藏 ${item.name}`
+          }
+          aria-pressed={item.favorite}
+          onClick={(event) => {
+            event.stopPropagation()
+            onToggleFavorite(event)
+          }}
+          className={`absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded-full border shadow-sm transition ${
+            item.favorite
+              ? "border-red-500/80 bg-black/60 text-red-500 opacity-100"
+              : "border-white/80 bg-black/45 text-white opacity-90 sm:opacity-0 sm:group-hover:opacity-100"
+          }`}
+        >
+          <Heart
+            className={`size-3.5 ${item.favorite ? "fill-current" : ""}`}
+          />
+        </button>
+      ) : null}
 
       {item.durationSec !== null ? (
         <span className="pointer-events-none absolute right-1.5 bottom-1.5 rounded bg-black/75 px-1.5 py-0.5 font-mono text-[11px] text-white tabular-nums">

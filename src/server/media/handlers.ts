@@ -34,6 +34,7 @@ import {
   type MediaScanProgress,
   queryMediaItems,
   scanMediaLibrary,
+  setMediaFavorites,
 } from "./scanner"
 import type { MediaStore } from "./store"
 import { deleteMediaDirectorySafe, deleteMediaItemsSafe } from "./transfer"
@@ -150,6 +151,15 @@ export const createMediaApp = (
       const body = c.req.valid("json")
       try {
         const result = await queryMediaItems(store, body, { fsIndex })
+        return c.json(result, 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(mediaRoutes.setMediaFavorites, (c) => {
+      const body = c.req.valid("json")
+      try {
+        const result = setMediaFavorites(store, body.ids, body.favorite)
         return c.json(result, 200)
       } catch (error) {
         return respondPublicError(c, error)

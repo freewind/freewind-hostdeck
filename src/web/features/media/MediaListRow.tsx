@@ -3,7 +3,7 @@ import { mediaStreamUrl, mediaThumbUrl } from "@shared/client-api"
 import { formatBytes } from "@shared/format"
 import { formatDurationSec, MEDIA_KIND_LABELS } from "@shared/media"
 import { Button } from "@web/components/ui/button"
-import { Check, Download, Pause, Play } from "lucide-react"
+import { Check, Download, Heart, Pause, Play } from "lucide-react"
 import type { MouseEvent } from "react"
 import { Badge } from "@/registry-reui/bases/base/reui/badge"
 
@@ -19,6 +19,7 @@ type MediaListRowProps = {
   onOpen: (event: MouseEvent) => void
   onPlayTrack: () => void
   onToggleSelect: (event: MouseEvent) => void
+  onToggleFavorite?: (event: MouseEvent) => void
 }
 
 export const MediaListRow = ({
@@ -33,6 +34,7 @@ export const MediaListRow = ({
   onOpen,
   onPlayTrack,
   onToggleSelect,
+  onToggleFavorite,
 }: MediaListRowProps) => (
   <div
     className={`flex items-center gap-2 px-2.5 py-2 text-sm transition hover:bg-muted/40 ${
@@ -139,6 +141,26 @@ export const MediaListRow = ({
     <span className="hidden w-16 text-right text-xs text-muted-foreground md:inline">
       {formatBytes(item.size)}
     </span>
+
+    {onToggleFavorite ? (
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-xs"
+        aria-label={
+          item.favorite ? `取消收藏 ${item.name}` : `收藏 ${item.name}`
+        }
+        aria-pressed={item.favorite}
+        onClick={(event) => {
+          event.stopPropagation()
+          onToggleFavorite(event)
+        }}
+      >
+        <Heart
+          className={`size-3.5 ${item.favorite ? "fill-red-500 text-red-500" : ""}`}
+        />
+      </Button>
+    ) : null}
 
     <Button
       nativeButton={false}

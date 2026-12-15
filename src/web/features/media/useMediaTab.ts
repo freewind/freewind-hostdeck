@@ -10,7 +10,7 @@ export const MEDIA_FILTER_OPTIONS: readonly {
   { key: "music", label: "音乐" },
 ]
 
-export type MediaSection = "library" | "trash"
+export type MediaSection = "library" | "favorites" | "trash"
 
 export const useMediaSection = (): {
   section: MediaSection
@@ -22,7 +22,11 @@ export const useMediaSection = (): {
   >
   const navigate = useNavigate()
   const section: MediaSection =
-    search.mediaSection === "trash" ? "trash" : "library"
+    search.mediaSection === "trash"
+      ? "trash"
+      : search.mediaSection === "favorites"
+        ? "favorites"
+        : "library"
 
   return {
     section,
@@ -31,7 +35,7 @@ export const useMediaSection = (): {
         to: ".",
         search: (prev: Record<string, string | undefined>) => ({
           ...prev,
-          mediaSection: next === "trash" ? "trash" : undefined,
+          mediaSection: next === "library" ? undefined : next,
         }),
       })
     },
