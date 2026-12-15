@@ -1,5 +1,6 @@
 import fs from "node:fs"
 import path from "node:path"
+import pkg from "../../package.json" with { type: "json" }
 
 /** 向上查找含 package.json 的目录作为项目根，源码与产物两种位置都成立。 */
 const findRoot = (start: string): string => {
@@ -141,9 +142,6 @@ export type PortMode = "dev" | "prod"
  * 前端连不上已配置的地址，也让 dev 与生产互相顶掉。
  */
 export const resolveConfiguredPorts = (): { dev: number; prod: number } => {
-  const pkg = JSON.parse(
-    fs.readFileSync(path.join(PROJECT_ROOT, "package.json"), "utf8")
-  ) as { ports?: Record<PortMode, number> }
   const dev = Number(pkg.ports?.dev)
   const prod = Number(pkg.ports?.prod)
   if (!Number.isInteger(dev) || dev <= 0) {
@@ -164,9 +162,6 @@ export const resolveServerPort = (mode: PortMode = "prod"): number => {
     }
     return envPort
   }
-  const pkg = JSON.parse(
-    fs.readFileSync(path.join(PROJECT_ROOT, "package.json"), "utf8")
-  ) as { ports?: Record<PortMode, number> }
   const port = Number(pkg.ports?.[mode])
   if (!Number.isInteger(port) || port <= 0) {
     throw new Error(`[hostdeck] package.json 缺少合法的 ports.${mode}`)
