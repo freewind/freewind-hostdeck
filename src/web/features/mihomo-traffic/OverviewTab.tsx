@@ -2,7 +2,12 @@ import type {
   MihomoTrafficBreakdownItem,
   MihomoTrafficOverview,
 } from "@shared/api-contract"
-import { describeError, formatBytes } from "@shared/format"
+import {
+  describeError,
+  formatBytes,
+  formatRelativeAge,
+  formatTimestamp,
+} from "@shared/format"
 import { Badge } from "@web/components/ui/badge"
 import {
   Card,
@@ -106,27 +111,42 @@ const RankingCard = ({
                     {formatBytes(item.uploadBytes)} · {pct}%
                   </span>
                 </div>
-                {showMetaBadges &&
-                (providers.length > 0 || chains.length > 0) ? (
-                  <div className="mt-1.5 flex flex-wrap gap-1">
-                    {providers.map((provider) => (
-                      <Badge
-                        key={`p:${provider}`}
-                        variant="outline"
-                        className="text-[10px]"
+                {(showMetaBadges &&
+                  (providers.length > 0 || chains.length > 0)) ||
+                item.lastSeenAt > 0 ? (
+                  <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5">
+                    <div className="flex flex-wrap gap-1">
+                      {showMetaBadges
+                        ? providers.map((provider) => (
+                            <Badge
+                              key={`p:${provider}`}
+                              variant="outline"
+                              className="text-[10px]"
+                            >
+                              订阅：{provider}
+                            </Badge>
+                          ))
+                        : null}
+                      {showMetaBadges
+                        ? chains.map((chain) => (
+                            <Badge
+                              key={`c:${chain}`}
+                              variant="secondary"
+                              className="text-[10px]"
+                            >
+                              节点：{chain}
+                            </Badge>
+                          ))
+                        : null}
+                    </div>
+                    {item.lastSeenAt > 0 ? (
+                      <span
+                        title={formatTimestamp(item.lastSeenAt)}
+                        className="ml-auto text-[11px] text-muted-foreground tabular-nums"
                       >
-                        订阅：{provider}
-                      </Badge>
-                    ))}
-                    {chains.map((chain) => (
-                      <Badge
-                        key={`c:${chain}`}
-                        variant="secondary"
-                        className="text-[10px]"
-                      >
-                        节点：{chain}
-                      </Badge>
-                    ))}
+                        最近 {formatRelativeAge(item.lastSeenAt)}
+                      </span>
+                    ) : null}
                   </div>
                 ) : null}
               </button>

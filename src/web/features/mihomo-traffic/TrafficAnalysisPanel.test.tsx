@@ -14,7 +14,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { cleanup, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { MihomoTrafficPage } from "./MihomoTrafficPage"
+import { TrafficAnalysisPanel } from "./TrafficAnalysisPanel"
 
 vi.mock("@web/hooks/use-url-tab", () => ({
   useUrlTab: (_key: string, _tabs: readonly string[], def: string) => ({
@@ -42,12 +42,12 @@ const renderPage = () => {
   })
   return render(
     <QueryClientProvider client={client}>
-      <MihomoTrafficPage />
+      <TrafficAnalysisPanel />
     </QueryClientProvider>
   )
 }
 
-describe("MihomoTrafficPage", () => {
+describe("TrafficAnalysisPanel", () => {
   afterEach(() => {
     cleanup()
     vi.clearAllMocks()
@@ -230,6 +230,9 @@ describe("MihomoTrafficPage", () => {
     expect(screen.getByText("192.168.1.59")).toBeTruthy()
     expect(screen.getByText("订阅：Kitty Network")).toBeTruthy()
     expect(screen.getByText("节点：JP-01")).toBeTruthy()
+    expect(
+      screen.getAllByText(/^最近 \d+[smhd]$/).length
+    ).toBeGreaterThanOrEqual(3)
     expect(screen.getByText("Mihomo v1.19.33 · 88 连接")).toBeTruthy()
 
     // Test multi-select filter for providers

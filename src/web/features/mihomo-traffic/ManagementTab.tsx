@@ -144,7 +144,7 @@ export const ManagementTab = ({ status }: ManagementTabProps) => {
             <div className="flex gap-2">
               <Input
                 id="mihomo-traffic-service-url"
-                placeholder="http://192.168.1.2:9091"
+                placeholder="http://127.0.0.1:9091"
                 value={effectiveUrl}
                 onChange={(e) => setUrlDraft(e.target.value)}
               />
@@ -157,12 +157,6 @@ export const ManagementTab = ({ status }: ManagementTabProps) => {
                 {updateUrl.isPending ? "保存中…" : "保存"}
               </Button>
             </div>
-            <p className="text-xs text-muted-foreground">
-              本机部署在路由器时填{" "}
-              <span className="font-mono">http://127.0.0.1:9091</span>
-              ；Mac 远程查看可填{" "}
-              <span className="font-mono">http://192.168.1.2:9091</span>
-            </p>
           </div>
 
           {health ? (

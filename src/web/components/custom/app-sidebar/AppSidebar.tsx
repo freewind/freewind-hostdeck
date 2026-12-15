@@ -287,13 +287,6 @@ const FEATURES: readonly FeatureItem[] = [
     keywords: ["clash", "mihomo", "proxy", "vpn"],
   },
   {
-    key: "mihomo-traffic",
-    label: FEATURE_LABELS["mihomo-traffic"],
-    icon: ChartLine,
-    group: "network",
-    keywords: ["mihomo", "traffic", "clash", "stats", "ll"],
-  },
-  {
     key: "system-services",
     label: "系统服务",
     icon: Activity,

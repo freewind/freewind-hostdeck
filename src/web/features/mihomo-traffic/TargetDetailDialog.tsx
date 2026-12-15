@@ -1,5 +1,10 @@
 import type { MihomoTrafficBreakdownItem } from "@shared/api-contract"
-import { describeError, formatBytes, formatTimestamp } from "@shared/format"
+import {
+  describeError,
+  formatBytes,
+  formatRelativeAge,
+  formatTimestamp,
+} from "@shared/format"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -58,7 +63,7 @@ const BreakdownSection = ({
   title: string
   items: MihomoTrafficBreakdownItem[]
 }) => (
-  <div className="space-y-2 rounded-lg border p-3">
+  <div className="min-w-0 space-y-2 rounded-lg border p-3">
     <h4 className="text-xs font-medium text-muted-foreground">{title}</h4>
     {items.length === 0 ? (
       <p className="text-xs text-muted-foreground">暂无记录</p>
@@ -114,7 +119,10 @@ export const TargetDetailDialog = ({
           if (!open) onClose()
         }}
       >
-        <DialogContent className="max-h-[88dvh] w-[95vw] overflow-y-auto sm:max-w-4xl lg:max-w-5xl">
+        <DialogContent
+          className="max-h-[88dvh] w-[min(96vw,1040px)] overflow-y-auto"
+          style={{ maxWidth: "min(96vw, 1040px)" }}
+        >
           <DialogHeader>
             <DialogTitle className="break-all font-mono text-base">
               {target ?? ""}
@@ -150,8 +158,11 @@ export const TargetDetailDialog = ({
                   </Badge>
                   <Badge variant="outline">{detail.connCount} 次连接</Badge>
                   {detail.lastSeenAt > 0 ? (
-                    <Badge variant="outline">
-                      最近 {formatTimestamp(detail.lastSeenAt)}
+                    <Badge
+                      variant="outline"
+                      title={formatTimestamp(detail.lastSeenAt)}
+                    >
+                      最近 {formatRelativeAge(detail.lastSeenAt)}
                     </Badge>
                   ) : null}
                 </div>

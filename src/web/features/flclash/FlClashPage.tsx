@@ -11,6 +11,7 @@ import {
   TabsTrigger,
 } from "@web/components/ui/tabs"
 import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
+import { TrafficAnalysisPanel } from "@web/features/mihomo-traffic/TrafficAnalysisPanel"
 import { RefreshCw } from "lucide-react"
 import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import { BuilderPanel } from "./BuilderPanel"
@@ -156,6 +157,7 @@ export const FlClashPage = () => {
         {tab === "resources" ? (
           <ResourcesPanel clientKind={clientKind} />
         ) : null}
+        {tab === "traffic" ? <TrafficAnalysisPanel /> : null}
       </div>
     </div>
   )
