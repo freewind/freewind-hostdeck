@@ -131,7 +131,7 @@ export const readHostDbProfiles = (
   return result
 }
 
-const readRuntimeConfigDoc = async (
+export const readRuntimeConfigDoc = async (
   dataDir = resolveEffectiveFlClashSettings().dataDir
 ): Promise<{
   filePath: string
@@ -229,13 +229,21 @@ export const compileMihomoFilter = (pattern: string | null): RegExp | null => {
 type ProviderSourceInfo = {
   id: string
   name: string
+  providerType: string | null
   filePath: string | null
   url: string | null
   inRuntimeConfig: boolean
   usedByGroups: string[]
 }
 
-const INLINE_PROVIDER_ID = "__inline__"
+export const INLINE_PROVIDER_ID = "__inline__"
+
+/** 订阅标识只允许单段文件名安全字符，禁止路径分隔与上跳。 */
+export const isValidProviderId = (id: string): boolean =>
+  id !== "" &&
+  path.basename(id) === id &&
+  !id.includes("..") &&
+  /^[A-Za-z0-9._-]+$/.test(id)
 
 const isWithinDir = (rootDir: string, targetPath: string): boolean => {
   const realRoot = path.resolve(rootDir)
@@ -335,6 +343,10 @@ const collectProviderSources = async (
   if (isRecord(rawProviders)) {
     for (const [providerName, config] of Object.entries(rawProviders)) {
       if (!isRecord(config)) continue
+      const providerType =
+        typeof config.type === "string" && config.type.trim() !== ""
+          ? config.type.trim().toLowerCase()
+          : null
       const url =
         typeof config.url === "string" && config.url.trim() !== ""
           ? config.url.trim()
@@ -363,6 +375,7 @@ const collectProviderSources = async (
       byId.set(id, {
         id,
         name: providerName,
+        providerType,
         filePath,
         url,
         inRuntimeConfig: true,
@@ -383,6 +396,7 @@ const collectProviderSources = async (
         byId.set(id, {
           id,
           name: dbMeta?.label ?? id,
+          providerType: "file",
           filePath: path.join(profilesDir, file),
           url: null,
           inRuntimeConfig: false,
@@ -430,6 +444,8 @@ export const readFlClashProviders = async (
       return {
         id: source.id,
         name: source.name,
+        providerType: source.providerType,
+        updatable: source.inRuntimeConfig && source.providerType === "http",
         url: dbMeta?.url ?? source.url ?? null,
         updatedAt: dbMeta?.updatedAt ?? fileMtime,
         inRuntimeConfig: source.inRuntimeConfig,
@@ -460,6 +476,8 @@ export const readFlClashProviders = async (
     providers.push({
       id: INLINE_PROVIDER_ID,
       name: "内联节点（config.yaml）",
+      providerType: null,
+      updatable: false,
       url: null,
       updatedAt: modified,
       inRuntimeConfig: true,
@@ -482,12 +500,7 @@ export const readFlClashProviderFile = async (
   id: string,
   dataDir = resolveEffectiveFlClashSettings().dataDir
 ): Promise<FlClashProviderFile> => {
-  if (
-    id === "" ||
-    path.basename(id) !== id ||
-    id.includes("..") ||
-    !/^[A-Za-z0-9._-]+$/.test(id)
-  ) {
+  if (!isValidProviderId(id)) {
     throw new PublicOperationError(400, "非法的订阅标识")
   }
   const { filePath, text, doc } = await readRuntimeConfigDoc(dataDir)

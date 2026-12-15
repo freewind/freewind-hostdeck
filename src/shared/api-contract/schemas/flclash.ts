@@ -424,3 +424,170 @@ export const FlClashMmdbSchema = z.object({
   totalGroups: z.number().int().nonnegative(),
   groups: z.array(FlClashMmdbGroupSchema).max(2000),
 })
+
+/* ---------- Mihomo 可插拔配置组装与方案切换 ---------- */
+
+export const FlClashProxyGroupTypeSchema = z.enum([
+  "url-test",
+  "select",
+  "fallback",
+  "load-balance",
+])
+
+export const FlClashSubscriptionSchema = z.object({
+  id: z.string().min(1).max(64),
+  url: z.string().min(1).max(2048),
+  interval: z.number().int().min(60).max(604800),
+  filter: z.string(),
+  excludeFilter: z.string(),
+  healthCheckEnabled: z.boolean(),
+  healthCheckUrl: z.string(),
+  healthCheckInterval: z.number().int().min(30).max(86400),
+  filePath: z.string(),
+  createdAt: z.number().int().nonnegative(),
+  updatedAt: z.number().int().nonnegative(),
+})
+
+export const UpsertFlClashSubscriptionBodySchema = z.object({
+  originalId: z.string().trim().min(1).max(64).optional(),
+  id: z.string().trim().min(1).max(64),
+  url: z.string().trim().url().max(2048),
+  interval: z.number().int().min(60).max(604800).default(3600),
+  filter: z.string().trim().max(500).default(""),
+  excludeFilter: z.string().trim().max(500).default(""),
+  healthCheckEnabled: z.boolean().default(true),
+  healthCheckUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .default("https://www.gstatic.com/generate_204"),
+  healthCheckInterval: z.number().int().min(30).max(86400).default(600),
+  filePath: z.string().trim().max(500).default(""),
+})
+
+export const FlClashSubscriptionIdQuerySchema = z.object({
+  id: z.string().trim().min(1).max(64),
+})
+
+export const FlClashProxyGroupSchema = z.object({
+  name: z.string().min(1).max(64),
+  type: FlClashProxyGroupTypeSchema,
+  use: z.array(z.string()),
+  proxies: z.array(z.string()),
+  filter: z.string(),
+  excludeFilter: z.string(),
+  url: z.string(),
+  interval: z.number().int().min(30).max(86400),
+  tolerance: z.number().int().min(0).max(5000).nullable(),
+  lazy: z.boolean(),
+  createdAt: z.number().int().nonnegative(),
+  updatedAt: z.number().int().nonnegative(),
+})
+
+export const UpsertFlClashProxyGroupBodySchema = z.object({
+  originalName: z.string().trim().min(1).max(64).optional(),
+  name: z.string().trim().min(1).max(64),
+  type: FlClashProxyGroupTypeSchema.default("url-test"),
+  use: z.array(z.string().trim().min(1).max(64)).max(100).default([]),
+  proxies: z.array(z.string().trim().min(1).max(64)).max(100).default([]),
+  filter: z.string().trim().max(500).default(""),
+  excludeFilter: z.string().trim().max(500).default(""),
+  url: z
+    .string()
+    .trim()
+    .max(500)
+    .default("https://www.gstatic.com/generate_204"),
+  interval: z.number().int().min(30).max(86400).default(300),
+  tolerance: z.number().int().min(0).max(5000).nullable().default(50),
+  lazy: z.boolean().default(false),
+})
+
+export const FlClashProxyGroupNameQuerySchema = z.object({
+  name: z.string().trim().min(1).max(64),
+})
+
+export const FlClashProfileRuleBindingSchema = z.object({
+  slug: z.string().min(1).max(48),
+  target: z.string().nullable(),
+})
+
+export const FlClashProfileSchema = z.object({
+  id: z.string().min(1).max(48),
+  name: z.string().min(1).max(60),
+  description: z.string(),
+  subscriptionIds: z.array(z.string()),
+  proxyGroupNames: z.array(z.string()),
+  ruleSetBindings: z.array(FlClashProfileRuleBindingSchema),
+  matchTarget: z.string().min(1).max(64),
+  createdAt: z.number().int().nonnegative(),
+  updatedAt: z.number().int().nonnegative(),
+  lastAppliedAt: z.number().int().nonnegative().nullable(),
+})
+
+export const UpsertFlClashProfileBodySchema = z.object({
+  name: z.string().trim().min(1).max(60),
+  description: z.string().trim().max(200).default(""),
+  subscriptionIds: z.array(z.string().trim().min(1).max(64)).max(100),
+  proxyGroupNames: z.array(z.string().trim().min(1).max(64)).max(100),
+  ruleSetBindings: z
+    .array(
+      z.object({
+        slug: z
+          .string()
+          .trim()
+          .regex(/^[a-z0-9][a-z0-9-]{0,47}$/),
+        target: z.string().trim().min(1).max(64).nullable().optional(),
+      })
+    )
+    .max(100),
+  matchTarget: z.string().trim().min(1).max(64),
+})
+
+export const FlClashProfileIdParamsSchema = z.object({
+  id: z
+    .string()
+    .trim()
+    .regex(/^[a-z0-9][a-z0-9-]{0,47}$/, {
+      message: "方案标识仅支持小写字母、数字和连字符（1~48 字符）",
+    }),
+})
+
+export const FlClashBuilderOverviewSchema = z.object({
+  clientKind: FlClashClientKindSchema,
+  configPath: z.string(),
+  writable: z.boolean(),
+  activeProfileId: z.string().nullable(),
+  lastAppliedAt: z.number().int().nonnegative().nullable(),
+  lastBackupPath: z.string().nullable(),
+  subscriptions: z.array(FlClashSubscriptionSchema),
+  proxyGroups: z.array(FlClashProxyGroupSchema),
+  ruleSets: z.array(FlClashRuleSetSchema),
+  profiles: z.array(FlClashProfileSchema),
+})
+
+export const FlClashBuilderImportResponseSchema = z.object({
+  message: z.string(),
+  importedSubscriptions: z.number().int().nonnegative(),
+  importedGroups: z.number().int().nonnegative(),
+  importedRuleSets: z.number().int().nonnegative(),
+  profileId: z.string(),
+})
+
+export const FlClashProfilePreviewSchema = z.object({
+  profileId: z.string(),
+  profileName: z.string(),
+  providerCount: z.number().int().nonnegative(),
+  groupCount: z.number().int().nonnegative(),
+  ruleCount: z.number().int().nonnegative(),
+  warnings: z.array(z.string()),
+  previewYaml: z.string(),
+})
+
+export const FlClashProfileApplyResponseSchema = z.object({
+  message: z.string(),
+  profileId: z.string(),
+  configPath: z.string(),
+  backupPath: z.string(),
+  reloaded: z.boolean(),
+  appliedAt: z.number().int().nonnegative(),
+})

@@ -9,21 +9,31 @@ import {
 import { ActionResponseSchema } from "../schemas/common"
 import {
   CloseFlClashConnectionParamsSchema,
+  FlClashBuilderImportResponseSchema,
+  FlClashBuilderOverviewSchema,
   FlClashConnectionsResponseSchema,
   FlClashGeoipSchema,
   FlClashGeositeSchema,
   FlClashLanSubscriptionSchema,
   FlClashMmdbSchema,
+  FlClashProfileApplyResponseSchema,
+  FlClashProfileIdParamsSchema,
+  FlClashProfilePreviewSchema,
+  FlClashProfileSchema,
   FlClashProviderFileQuerySchema,
   FlClashProviderFileSchema,
   FlClashProvidersResponseSchema,
   FlClashProxiesResponseSchema,
+  FlClashProxyGroupNameQuerySchema,
+  FlClashProxyGroupSchema,
   FlClashRoutingResponseSchema,
   FlClashRuleSetSchema,
   FlClashRuleSetSlugParamsSchema,
   FlClashRuleSetsResponseSchema,
   FlClashRuntimeConfigSchema,
   FlClashStatusSchema,
+  FlClashSubscriptionIdQuerySchema,
+  FlClashSubscriptionSchema,
   ImportFlClashRuleSetBodySchema,
   ImportFlClashRuleSetResponseSchema,
   SelectFlClashProxyBodySchema,
@@ -34,7 +44,10 @@ import {
   UpdateFlClashLanSubscriptionBodySchema,
   UpdateFlClashProvidersBodySchema,
   UpdateFlClashProvidersResponseSchema,
+  UpsertFlClashProfileBodySchema,
+  UpsertFlClashProxyGroupBodySchema,
   UpsertFlClashRuleSetBodySchema,
+  UpsertFlClashSubscriptionBodySchema,
 } from "../schemas/flclash"
 
 const readErrors = errorResponses(500)
@@ -250,6 +263,100 @@ export const flclashRoutes = {
         FlClashLanSubscriptionSchema,
         "已更新局域网统一出口订阅状态"
       ),
+      ...fullErrorResponses,
+    },
+  }),
+  getFlClashBuilder: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.flclashBuilder),
+    responses: {
+      200: jsonContent(FlClashBuilderOverviewSchema, "配置组装积木与方案总览"),
+      ...readErrors,
+    },
+  }),
+  importFlClashBuilderRuntime: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.flclashBuilderImportRuntime),
+    responses: {
+      200: jsonContent(
+        FlClashBuilderImportResponseSchema,
+        "从运行配置导入积木与默认方案"
+      ),
+      ...fullErrorResponses,
+    },
+  }),
+  upsertFlClashSubscription: createRoute({
+    method: "put",
+    path: toOpenApiPath(ApiPath.flclashSubscriptions),
+    request: { body: jsonBody(UpsertFlClashSubscriptionBodySchema) },
+    responses: {
+      200: jsonContent(FlClashSubscriptionSchema, "已保存托管订阅源"),
+      ...fullErrorResponses,
+    },
+  }),
+  deleteFlClashSubscription: createRoute({
+    method: "delete",
+    path: toOpenApiPath(ApiPath.flclashSubscriptions),
+    request: { query: FlClashSubscriptionIdQuerySchema },
+    responses: {
+      200: jsonContent(ActionResponseSchema, "已删除托管订阅源"),
+      ...fullErrorResponses,
+    },
+  }),
+  upsertFlClashProxyGroup: createRoute({
+    method: "put",
+    path: toOpenApiPath(ApiPath.flclashProxyGroups),
+    request: { body: jsonBody(UpsertFlClashProxyGroupBodySchema) },
+    responses: {
+      200: jsonContent(FlClashProxyGroupSchema, "已保存自定义代理组"),
+      ...fullErrorResponses,
+    },
+  }),
+  deleteFlClashProxyGroup: createRoute({
+    method: "delete",
+    path: toOpenApiPath(ApiPath.flclashProxyGroups),
+    request: { query: FlClashProxyGroupNameQuerySchema },
+    responses: {
+      200: jsonContent(ActionResponseSchema, "已删除自定义代理组"),
+      ...fullErrorResponses,
+    },
+  }),
+  upsertFlClashProfile: createRoute({
+    method: "put",
+    path: toOpenApiPath(ApiPath.flclashProfile),
+    request: {
+      params: FlClashProfileIdParamsSchema,
+      body: jsonBody(UpsertFlClashProfileBodySchema),
+    },
+    responses: {
+      200: jsonContent(FlClashProfileSchema, "已保存组装方案"),
+      ...fullErrorResponses,
+    },
+  }),
+  deleteFlClashProfile: createRoute({
+    method: "delete",
+    path: toOpenApiPath(ApiPath.flclashProfile),
+    request: { params: FlClashProfileIdParamsSchema },
+    responses: {
+      200: jsonContent(ActionResponseSchema, "已删除组装方案"),
+      ...fullErrorResponses,
+    },
+  }),
+  previewFlClashProfile: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.flclashProfilePreview),
+    request: { params: FlClashProfileIdParamsSchema },
+    responses: {
+      200: jsonContent(FlClashProfilePreviewSchema, "组装方案配置预览"),
+      ...fullErrorResponses,
+    },
+  }),
+  applyFlClashProfile: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.flclashProfileApply),
+    request: { params: FlClashProfileIdParamsSchema },
+    responses: {
+      200: jsonContent(FlClashProfileApplyResponseSchema, "方案应用结果"),
       ...fullErrorResponses,
     },
   }),

@@ -8,6 +8,8 @@
 
 const MAX_JSON_BYTES = 4 * 1024 * 1024
 const MAX_STREAM_SAMPLE_BYTES = 64 * 1024
+const MAX_ERROR_BODY_BYTES = 4096
+const MAX_ERROR_MESSAGE_CHARS = 300
 const REQUEST_TIMEOUT_MS = 2500
 
 export type ControllerTarget = {
@@ -23,6 +25,7 @@ export type ControllerErrorKind =
   | "unauthorized"
   | "not_found"
   | "rate_limited"
+  | "request_failed"
   | "unavailable"
   | "invalid_response"
 
@@ -68,10 +71,36 @@ const statusError = (status: number): ControllerError | null => {
   if (status < 200 || status >= 300) {
     return new ControllerError(
       `代理控制接口返回错误（HTTP ${status}）`,
-      "unavailable"
+      "request_failed"
     )
   }
   return null
+}
+
+/** 读取上游错误响应里的 JSON message，附在错误文案后，便于定位订阅更新失败原因。 */
+const readErrorDetail = async (response: Response): Promise<string> => {
+  try {
+    const raw = await response.text()
+    if (raw.length === 0) return ""
+    const trimmed = raw.slice(0, MAX_ERROR_BODY_BYTES)
+    let message = ""
+    try {
+      const parsed = JSON.parse(trimmed) as unknown
+      if (parsed && typeof parsed === "object" && "message" in parsed) {
+        const value = (parsed as { message?: unknown }).message
+        if (typeof value === "string") message = value.trim()
+      }
+    } catch {
+      return ""
+    }
+    if (message === "") return ""
+    const chars = [...message]
+    return chars.length > MAX_ERROR_MESSAGE_CHARS
+      ? chars.slice(0, MAX_ERROR_MESSAGE_CHARS).join("")
+      : message
+  } catch {
+    return ""
+  }
 }
 
 const isTimeout = (error: unknown): boolean =>
@@ -201,6 +230,13 @@ export const requestController = async (
 
   const failure = statusError(response.status)
   if (failure) {
+    if (failure.kind === "request_failed") {
+      const detail = await readErrorDetail(response)
+      if (detail !== "") {
+        throw new ControllerError(`${failure.message}：${detail}`, failure.kind)
+      }
+      throw failure
+    }
     await response.body?.cancel().catch(() => {})
     throw failure
   }

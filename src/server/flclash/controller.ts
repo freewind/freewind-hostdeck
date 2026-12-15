@@ -8,6 +8,8 @@ export { ControllerError } from "./transport"
 export const MAX_CONNECTIONS = 200
 export const DEFAULT_DELAY_TEST_URL = "https://www.gstatic.com/generate_204"
 export const DEFAULT_DELAY_TIMEOUT_MS = 5000
+export const PROVIDER_UPDATE_TIMEOUT_MS = 20_000
+export const CONFIG_RELOAD_TIMEOUT_MS = 30_000
 
 export type ControllerReadEndpoint =
   | "version"
@@ -148,6 +150,49 @@ export const deleteAllControllerConnections = async (): Promise<void> => {
     await requestController(target, "/connections", {
       method: "DELETE",
       allowEmpty: true,
+    })
+  } catch (error) {
+    if (error instanceof ControllerError && error.kind === "unavailable") {
+      resetControllerTarget()
+    }
+    throw error
+  }
+}
+
+/** 让运行中的 Mihomo 通过 PUT /providers/proxies/:name 重新拉取指定订阅。 */
+export const updateControllerProvider = async (
+  providerName: string
+): Promise<void> => {
+  const target = await resolveControllerTarget()
+  try {
+    await requestController(
+      target,
+      `/providers/proxies/${encodeURIComponent(providerName)}`,
+      {
+        method: "PUT",
+        allowEmpty: true,
+        timeoutMs: PROVIDER_UPDATE_TIMEOUT_MS,
+      }
+    )
+  } catch (error) {
+    if (error instanceof ControllerError && error.kind === "unavailable") {
+      resetControllerTarget()
+    }
+    throw error
+  }
+}
+
+/** 热重载运行配置：PUT /configs?force=true，body 指向新的 config.yaml 路径。 */
+export const reloadControllerConfig = async (
+  configPath: string
+): Promise<void> => {
+  const target = await resolveControllerTarget()
+  try {
+    await requestController(target, "/configs?force=true", {
+      method: "PUT",
+      body: { path: configPath, payload: "" },
+      allowEmpty: true,
+      timeoutMs: CONFIG_RELOAD_TIMEOUT_MS,
     })
   } catch (error) {
     if (error instanceof ControllerError && error.kind === "unavailable") {

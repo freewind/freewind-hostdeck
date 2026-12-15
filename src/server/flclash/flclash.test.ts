@@ -4,6 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import { DatabaseSync } from "node:sqlite"
 import { afterEach, describe, expect, it } from "vitest"
+import { FlClashBuilderStore } from "./builder-store"
 import { extractRuntimeConfigController, parseLoopbackTcp } from "./discovery"
 import {
   compileMihomoFilter,
@@ -356,6 +357,125 @@ describe("FlClashLanSubscriptionStore & YAML", () => {
 
     await updateFlClashLanSubscription("disable", { store, dataDir: configDir })
     expect(store.getState().enabled).toBe(false)
+    store.close()
+  })
+})
+
+describe("FlClashBuilderStore", () => {
+  it("重命名订阅与代理组时级联更新引用，删除时清理悬空成员", () => {
+    const dir = createTempDir()
+    const store = new FlClashBuilderStore(path.join(dir, "settings.sqlite3"))
+
+    store.upsertSubscription({
+      id: "sub-a",
+      url: "https://sub.example.com/a",
+      interval: 3600,
+      filter: "",
+      excludeFilter: "",
+      healthCheckEnabled: true,
+      healthCheckUrl: "https://www.gstatic.com/generate_204",
+      healthCheckInterval: 600,
+      filePath: "",
+    })
+    store.upsertProxyGroup({
+      name: "自动选择",
+      type: "url-test",
+      use: ["sub-a"],
+      proxies: [],
+      filter: "",
+      excludeFilter: "",
+      url: "https://www.gstatic.com/generate_204",
+      interval: 300,
+      tolerance: 50,
+      lazy: false,
+    })
+    store.upsertProxyGroup({
+      name: "手动选择",
+      type: "select",
+      use: [],
+      proxies: ["自动选择", "DIRECT"],
+      filter: "",
+      excludeFilter: "",
+      url: "https://www.gstatic.com/generate_204",
+      interval: 300,
+      tolerance: null,
+      lazy: false,
+    })
+    store.upsertProfile("default", {
+      name: "默认方案",
+      description: "",
+      subscriptionIds: ["sub-a"],
+      proxyGroupNames: ["自动选择", "手动选择"],
+      ruleSetBindings: [{ slug: "rules-a", target: "自动选择" }],
+      matchTarget: "自动选择",
+    })
+
+    // 订阅改名：代理组 use 与方案订阅列表同步替换
+    store.upsertSubscription(
+      {
+        id: "sub-b",
+        url: "https://sub.example.com/a",
+        interval: 3600,
+        filter: "",
+        excludeFilter: "",
+        healthCheckEnabled: true,
+        healthCheckUrl: "https://www.gstatic.com/generate_204",
+        healthCheckInterval: 600,
+        filePath: "",
+      },
+      "sub-a"
+    )
+    expect(store.listProxyGroups()[0]?.use).toEqual(["sub-b"])
+    expect(store.getProfile("default")?.subscriptionIds).toEqual(["sub-b"])
+
+    // 代理组改名：其它组成员、方案目标与绑定目标同步替换
+    store.upsertProxyGroup(
+      {
+        name: "自动选择 2",
+        type: "url-test",
+        use: ["sub-b"],
+        proxies: [],
+        filter: "",
+        excludeFilter: "",
+        url: "https://www.gstatic.com/generate_204",
+        interval: 300,
+        tolerance: 50,
+        lazy: false,
+      },
+      "自动选择"
+    )
+    const manual = store.listProxyGroups().find((g) => g.name === "手动选择")
+    expect(manual?.proxies).toEqual(["自动选择 2", "DIRECT"])
+    expect(store.getProfile("default")?.matchTarget).toBe("自动选择 2")
+    expect(store.getProfile("default")?.ruleSetBindings[0]?.target).toBe(
+      "自动选择 2"
+    )
+
+    // 删除代理组：手动选择成员与其绑定目标被清理
+    store.removeProxyGroup("自动选择 2")
+    const afterRemove = store
+      .listProxyGroups()
+      .find((g) => g.name === "手动选择")
+    expect(afterRemove?.proxies).toEqual(["DIRECT"])
+    expect(store.getProfile("default")?.ruleSetBindings[0]?.target).toBeNull()
+
+    // 规则集删除后的绑定清理
+    store.upsertProfile("default", {
+      name: "默认方案",
+      description: "",
+      subscriptionIds: ["sub-b"],
+      proxyGroupNames: ["手动选择"],
+      ruleSetBindings: [
+        { slug: "rules-a", target: null },
+        { slug: "rules-b", target: "DIRECT" },
+      ],
+      matchTarget: "DIRECT",
+    })
+    store.removeRuleSetFromProfiles("rules-a")
+    expect(
+      store.getProfile("default")?.ruleSetBindings.map((b) => b.slug)
+    ).toEqual(["rules-b"])
+
     store.close()
   })
 })

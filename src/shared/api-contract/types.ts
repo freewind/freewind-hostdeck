@@ -72,6 +72,8 @@ export type TrafficGroupsResponse = z.infer<typeof TrafficGroupsResponseSchema>
 import type {
   FlClashAvailabilitySchema,
   FlClashAvailabilityStateSchema,
+  FlClashBuilderImportResponseSchema,
+  FlClashBuilderOverviewSchema,
   FlClashClientKindSchema,
   FlClashConnectionSchema,
   FlClashConnectionsResponseSchema,
@@ -83,12 +85,18 @@ import type {
   FlClashLanSubscriptionSchema,
   FlClashMmdbSchema,
   FlClashModeSchema,
+  FlClashProfileApplyResponseSchema,
+  FlClashProfilePreviewSchema,
+  FlClashProfileRuleBindingSchema,
+  FlClashProfileSchema,
   FlClashProviderFileSchema,
   FlClashProviderNodeSchema,
   FlClashProviderSchema,
   FlClashProvidersResponseSchema,
   FlClashProviderUpdateResultSchema,
   FlClashProxiesResponseSchema,
+  FlClashProxyGroupSchema,
+  FlClashProxyGroupTypeSchema,
   FlClashProxySchema,
   FlClashRoutingResponseSchema,
   FlClashRuleEntrySchema,
@@ -97,6 +105,7 @@ import type {
   FlClashRuleTypeSchema,
   FlClashRuntimeConfigSchema,
   FlClashStatusSchema,
+  FlClashSubscriptionSchema,
   ImportFlClashRuleSetBodySchema,
   ImportFlClashRuleSetResponseSchema,
   SelectFlClashProxyBodySchema,
@@ -107,7 +116,10 @@ import type {
   UpdateFlClashLanSubscriptionBodySchema,
   UpdateFlClashProvidersBodySchema,
   UpdateFlClashProvidersResponseSchema,
+  UpsertFlClashProfileBodySchema,
+  UpsertFlClashProxyGroupBodySchema,
   UpsertFlClashRuleSetBodySchema,
+  UpsertFlClashSubscriptionBodySchema,
 } from "./schemas/flclash"
 
 export type FlClashAvailabilityState = z.infer<
@@ -183,6 +195,32 @@ export type UpdateFlClashLanSubscriptionBody = z.input<
 >
 export type FlClashGeositeCategory = z.infer<
   typeof FlClashGeositeCategorySchema
+>
+export type FlClashSubscription = z.infer<typeof FlClashSubscriptionSchema>
+export type UpsertFlClashSubscriptionBody = z.input<
+  typeof UpsertFlClashSubscriptionBodySchema
+>
+export type FlClashProxyGroupType = z.infer<typeof FlClashProxyGroupTypeSchema>
+export type FlClashProxyGroup = z.infer<typeof FlClashProxyGroupSchema>
+export type UpsertFlClashProxyGroupBody = z.input<
+  typeof UpsertFlClashProxyGroupBodySchema
+>
+export type FlClashProfileRuleBinding = z.infer<
+  typeof FlClashProfileRuleBindingSchema
+>
+export type FlClashProfile = z.infer<typeof FlClashProfileSchema>
+export type UpsertFlClashProfileBody = z.input<
+  typeof UpsertFlClashProfileBodySchema
+>
+export type FlClashBuilderOverview = z.infer<
+  typeof FlClashBuilderOverviewSchema
+>
+export type FlClashBuilderImportResponse = z.infer<
+  typeof FlClashBuilderImportResponseSchema
+>
+export type FlClashProfilePreview = z.infer<typeof FlClashProfilePreviewSchema>
+export type FlClashProfileApplyResponse = z.infer<
+  typeof FlClashProfileApplyResponseSchema
 >
 
 export type KillProcessesBody = z.infer<typeof KillProcessesBodySchema>
