@@ -275,6 +275,59 @@ export const ServerConfigCard = ({ hostLabel }: ServerConfigCardProps) => {
 
               <div className="space-y-3 rounded-lg border p-3">
                 <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-medium">
+                    Mihomo 流量分析服务
+                  </span>
+                  <Select
+                    value={toTriState(current.mihomoTraffic.enabled)}
+                    onValueChange={(value) =>
+                      setDraft({
+                        ...current,
+                        mihomoTraffic: {
+                          ...current.mihomoTraffic,
+                          enabled: fromTriState(value ?? "auto"),
+                        },
+                      })
+                    }
+                  >
+                    <SelectTrigger
+                      className="w-32"
+                      aria-label="Mihomo 流量分析启用模式"
+                    >
+                      <SelectValue>
+                        {triStateLabel(
+                          toTriState(current.mihomoTraffic.enabled)
+                        )}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="auto">自动探测</SelectItem>
+                      <SelectItem value="enabled">强制开启</SelectItem>
+                      <SelectItem value="disabled">强制关闭</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="cfg-mihomo-traffic-url">服务地址</Label>
+                  <Input
+                    id="cfg-mihomo-traffic-url"
+                    placeholder="留空默认 http://127.0.0.1:9091（远程可填 http://192.168.1.2:9091）"
+                    value={current.mihomoTraffic.serviceUrl}
+                    onChange={(event) =>
+                      setDraft({
+                        ...current,
+                        mihomoTraffic: {
+                          ...current.mihomoTraffic,
+                          serviceUrl: event.target.value,
+                        },
+                      })
+                    }
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-3 rounded-lg border p-3">
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-medium">FRP 内网穿透配置</span>
                   <Select
                     value={toTriState(current.frp.enabled)}

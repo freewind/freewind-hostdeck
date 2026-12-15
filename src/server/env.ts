@@ -55,6 +55,10 @@ export const env = {
   get FLCLASH_AUTO_DISCOVER() {
     return process.env.FLCLASH_AUTO_DISCOVER
   },
+  /** Mihomo 流量分析服务地址；调用方把该环境变量透传为运行时配置的兜底值。 */
+  get MIHOMO_TRAFFIC_URL() {
+    return process.env.MIHOMO_TRAFFIC_URL
+  },
   /**
    * 语音识别用的模型 id，对应 Pi 的 models.json 里的模型。
    *

@@ -13,6 +13,11 @@ export const ServerFlClashConfigSchema = z.object({
   secret: z.string().trim().max(512).default(""),
 })
 
+export const ServerMihomoTrafficConfigSchema = z.object({
+  enabled: TriStateBooleanSchema.default(null),
+  serviceUrl: z.string().trim().max(512).default(""),
+})
+
 export const ServerFrpConfigSchema = z.object({
   enabled: TriStateBooleanSchema.default(null),
   serviceName: z.string().trim().max(256).default(""),
@@ -44,6 +49,10 @@ export const ServerConfigSettingsSchema = z.object({
     dataDir: "",
     controllerUrl: "",
     secret: "",
+  }),
+  mihomoTraffic: ServerMihomoTrafficConfigSchema.default({
+    enabled: null,
+    serviceUrl: "",
   }),
   frp: ServerFrpConfigSchema.default({
     enabled: null,

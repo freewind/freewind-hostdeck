@@ -1076,3 +1076,61 @@ export type McpBridgeStateResponse = z.infer<
 export type McpBridgePerfLogResponse = z.infer<
   typeof McpBridgePerfLogResponseSchema
 >
+
+import type {
+  MihomoTrafficBreakdownItemSchema,
+  MihomoTrafficFiltersResponseSchema,
+  MihomoTrafficHealthSchema,
+  MihomoTrafficOverviewSchema,
+  MihomoTrafficRecordSchema,
+  MihomoTrafficRecordsResponseSchema,
+  MihomoTrafficSeriesPointSchema,
+  MihomoTrafficSettingsSchema,
+  MihomoTrafficStatusSchema,
+  MihomoTrafficTargetDetailResponseSchema,
+  MihomoTrafficTargetSummarySchema,
+  MihomoTrafficTargetsResponseSchema,
+  PurgeMihomoTrafficBodySchema,
+  PurgeMihomoTrafficResponseSchema,
+  UpdateMihomoTrafficServiceUrlBodySchema,
+  UpdateMihomoTrafficSettingsBodySchema,
+} from "./schemas/mihomo-traffic"
+
+export type MihomoTrafficHealth = z.infer<typeof MihomoTrafficHealthSchema>
+export type MihomoTrafficStatus = z.infer<typeof MihomoTrafficStatusSchema>
+export type UpdateMihomoTrafficServiceUrlBody = z.infer<
+  typeof UpdateMihomoTrafficServiceUrlBodySchema
+>
+export type MihomoTrafficSeriesPoint = z.infer<
+  typeof MihomoTrafficSeriesPointSchema
+>
+export type MihomoTrafficBreakdownItem = z.infer<
+  typeof MihomoTrafficBreakdownItemSchema
+>
+export type MihomoTrafficOverview = z.infer<typeof MihomoTrafficOverviewSchema>
+export type MihomoTrafficTargetSummary = z.infer<
+  typeof MihomoTrafficTargetSummarySchema
+>
+export type MihomoTrafficTargetsResponse = z.infer<
+  typeof MihomoTrafficTargetsResponseSchema
+>
+export type MihomoTrafficTargetDetailResponse = z.infer<
+  typeof MihomoTrafficTargetDetailResponseSchema
+>
+export type MihomoTrafficRecord = z.infer<typeof MihomoTrafficRecordSchema>
+export type MihomoTrafficRecordsResponse = z.infer<
+  typeof MihomoTrafficRecordsResponseSchema
+>
+export type MihomoTrafficFiltersResponse = z.infer<
+  typeof MihomoTrafficFiltersResponseSchema
+>
+export type MihomoTrafficSettings = z.infer<typeof MihomoTrafficSettingsSchema>
+export type UpdateMihomoTrafficSettingsBody = z.infer<
+  typeof UpdateMihomoTrafficSettingsBodySchema
+>
+export type PurgeMihomoTrafficBody = z.infer<
+  typeof PurgeMihomoTrafficBodySchema
+>
+export type PurgeMihomoTrafficResponse = z.infer<
+  typeof PurgeMihomoTrafficResponseSchema
+>
