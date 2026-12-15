@@ -49,6 +49,7 @@
     "src",
     "scripts",
     "vite.config.ts",
+    "vite.router-bundle.config.ts",
     "api-middleware.ts",
     "vite-openapi-docs-plugin.ts"
   ],

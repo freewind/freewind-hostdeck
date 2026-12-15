@@ -60,3 +60,23 @@ lsof -nP -iTCP -sTCP:LISTEN | grep 51510
 
 > 注：现行版本已主动监听 `0.0.0.0`，`*:51510` 是预期结果；本事故的
 > “过期进程”判断方法仍然适用。
+
+## Router 单文件部署包
+
+在没有仓库、没有 `node_modules` 的 Linux 机器上部署时，可构建单文件 bundle：
+
+```bash
+pnpm build:router
+```
+
+产物是 `dist-router/hostdeck.mjs`，已内联前端静态资源、服务端依赖与 worker 逻辑。
+上传后用 Node 执行：
+
+```bash
+node hostdeck.mjs
+```
+
+- 运行要求：Node 版本需提供 `node:sqlite`（22.5+，建议 24 或更新）
+- 数据目录默认取 bundle 所在目录下的 `data/`，可用 `HOSTDECK_ROOT` 覆盖
+- 端口默认 `51510`，可用 `APP_PORT` 临时覆盖
+- 子进程 worker 会复用同一个 bundle 和 `node` 可执行文件，无需额外文件
