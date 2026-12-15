@@ -308,6 +308,23 @@ export const ApiPath = {
   mcpBridgeConfig: `${API_BASE}/mcp-bridge/config`,
   mcpBridgeTokenRotate: `${API_BASE}/mcp-bridge/token/rotate`,
   mcpBridgePerfLog: `${API_BASE}/mcp-bridge/perf-log`,
+  /** 磁盘管理：卷、块设备及挂载/卸载/推出操作。 */
+  disksOverview: `${API_BASE}/disks/overview`,
+  disksAction: `${API_BASE}/disks/action`,
+  /** 网络管理：网卡、地址、路由、DNS 与网络服务配置。 */
+  networkOverview: `${API_BASE}/network/overview`,
+  networkDns: `${API_BASE}/network/dns`,
+  networkIpv4: `${API_BASE}/network/ipv4`,
+  /** 应用管理：macOS .app 与 Linux 软件包列表、卸载与定位。 */
+  appsOverview: `${API_BASE}/apps/overview`,
+  appsUninstall: `${API_BASE}/apps/uninstall`,
+  appsReveal: `${API_BASE}/apps/reveal`,
+  /** 防火墙管理：状态、开关、规则增删与重载。 */
+  firewallOverview: `${API_BASE}/firewall/overview`,
+  firewallToggle: `${API_BASE}/firewall/toggle`,
+  firewallRule: `${API_BASE}/firewall/rule`,
+  firewallRulesDelete: `${API_BASE}/firewall/rules/delete`,
+  firewallReload: `${API_BASE}/firewall/reload`,
 } as const
 
 export type ApiPathKey = keyof typeof ApiPath

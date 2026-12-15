@@ -1,14 +1,17 @@
 import { aiAssistantRoutes } from "./routes/ai-assistant"
 import { aiCallRoutes } from "./routes/ai-call"
 import { aiTopicRoutes } from "./routes/ai-topic"
+import { appsRoutes } from "./routes/apps"
 import { caddyRoutes } from "./routes/caddy"
 import { certificatesRoutes } from "./routes/certificates"
 import { collaborationRoutes } from "./routes/collaboration"
 import { dashboardRoutes } from "./routes/dashboard"
 import { databaseRoutes } from "./routes/database"
 import { databaseBackupRoutes } from "./routes/database-backups"
+import { disksRoutes } from "./routes/disks"
 import { dockerRoutes } from "./routes/docker"
 import { filesRoutes } from "./routes/files"
+import { firewallRoutes } from "./routes/firewall"
 import { flclashRoutes } from "./routes/flclash"
 import { frpRoutes } from "./routes/frp"
 import { fsIndexRoutes } from "./routes/fs-index"
@@ -20,6 +23,7 @@ import { mcpBridgeRoutes } from "./routes/mcp-bridge"
 import { mcpServersRoutes } from "./routes/mcp-servers"
 import { mediaRoutes } from "./routes/media"
 import { mihomoTrafficRoutes } from "./routes/mihomo-traffic"
+import { networkRoutes } from "./routes/network"
 import { permissionsRoutes } from "./routes/permissions"
 import { piRoutes } from "./routes/pi"
 import { portsRoutes } from "./routes/ports"
@@ -61,4 +65,8 @@ export const openApiRoutes = {
   ...certificatesRoutes,
   ...mediaRoutes,
   ...mihomoTrafficRoutes,
+  ...disksRoutes,
+  ...networkRoutes,
+  ...appsRoutes,
+  ...firewallRoutes,
 } as const

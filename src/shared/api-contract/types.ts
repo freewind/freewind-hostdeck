@@ -1134,3 +1134,70 @@ export type PurgeMihomoTrafficBody = z.infer<
 export type PurgeMihomoTrafficResponse = z.infer<
   typeof PurgeMihomoTrafficResponseSchema
 >
+
+import type {
+  AppEntrySchema,
+  AppsActionResponseSchema,
+  AppsOverviewSchema,
+  RevealAppBodySchema,
+  UninstallAppBodySchema,
+} from "./schemas/apps"
+import type {
+  DiskActionBodySchema,
+  DiskActionResponseSchema,
+  DisksOverviewSchema,
+  ManagedDiskDeviceSchema,
+  ManagedDiskVolumeSchema,
+} from "./schemas/disks"
+import type {
+  AddFirewallRuleBodySchema,
+  DeleteFirewallRuleBodySchema,
+  FirewallActionResponseSchema,
+  FirewallOverviewSchema,
+  FirewallRuleSchema,
+  FirewallToggleSchema,
+  ToggleFirewallBodySchema,
+} from "./schemas/firewall"
+import type {
+  NetworkActionResponseSchema,
+  NetworkAddressSchema,
+  NetworkInterfaceSchema,
+  NetworkOverviewSchema,
+  NetworkRouteSchema,
+  NetworkServiceSchema,
+  SetNetworkDnsBodySchema,
+  SetNetworkIpv4BodySchema,
+} from "./schemas/network"
+
+export type ManagedDiskVolume = z.infer<typeof ManagedDiskVolumeSchema>
+export type ManagedDiskDevice = z.infer<typeof ManagedDiskDeviceSchema>
+export type DisksOverview = z.infer<typeof DisksOverviewSchema>
+export type DiskActionBody = z.infer<typeof DiskActionBodySchema>
+export type DiskActionResponse = z.infer<typeof DiskActionResponseSchema>
+
+export type NetworkAddress = z.infer<typeof NetworkAddressSchema>
+export type NetworkInterface = z.infer<typeof NetworkInterfaceSchema>
+export type NetworkRoute = z.infer<typeof NetworkRouteSchema>
+export type NetworkService = z.infer<typeof NetworkServiceSchema>
+export type NetworkOverview = z.infer<typeof NetworkOverviewSchema>
+export type SetNetworkDnsBody = z.infer<typeof SetNetworkDnsBodySchema>
+export type SetNetworkIpv4Body = z.infer<typeof SetNetworkIpv4BodySchema>
+export type NetworkActionResponse = z.infer<typeof NetworkActionResponseSchema>
+
+export type AppEntry = z.infer<typeof AppEntrySchema>
+export type AppsOverview = z.infer<typeof AppsOverviewSchema>
+export type UninstallAppBody = z.infer<typeof UninstallAppBodySchema>
+export type RevealAppBody = z.infer<typeof RevealAppBodySchema>
+export type AppsActionResponse = z.infer<typeof AppsActionResponseSchema>
+
+export type FirewallToggle = z.infer<typeof FirewallToggleSchema>
+export type FirewallRule = z.infer<typeof FirewallRuleSchema>
+export type FirewallOverview = z.infer<typeof FirewallOverviewSchema>
+export type ToggleFirewallBody = z.infer<typeof ToggleFirewallBodySchema>
+export type AddFirewallRuleBody = z.infer<typeof AddFirewallRuleBodySchema>
+export type DeleteFirewallRuleBody = z.infer<
+  typeof DeleteFirewallRuleBodySchema
+>
+export type FirewallActionResponse = z.infer<
+  typeof FirewallActionResponseSchema
+>

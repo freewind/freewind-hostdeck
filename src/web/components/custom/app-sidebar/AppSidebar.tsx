@@ -30,6 +30,7 @@ import {
 } from "@web/components/ui/sidebar"
 import {
   Activity,
+  AppWindow,
   BadgeCheck,
   Blocks,
   Bot,
@@ -41,12 +42,15 @@ import {
   Cpu,
   Database,
   EthernetPort,
+  Flame,
   FolderTree,
   Gauge,
   Globe,
+  HardDrive,
   Images,
   type LucideIcon,
   MessagesSquare,
+  Network,
   PanelLeftClose,
   Phone,
   Router,
@@ -266,6 +270,20 @@ const FEATURES: readonly FeatureItem[] = [
   },
 
   {
+    key: "network",
+    label: FEATURE_LABELS.network,
+    icon: Network,
+    group: "network",
+    keywords: ["network", "ip", "dns", "nic", "wifi", "wl", "wangluo"],
+  },
+  {
+    key: "firewall",
+    label: FEATURE_LABELS.firewall,
+    icon: Flame,
+    group: "network",
+    keywords: ["firewall", "ufw", "iptables", "nft", "pf", "fhq"],
+  },
+  {
     key: "frp",
     label: "FRP 内网穿透",
     icon: Globe,
@@ -321,6 +339,20 @@ const FEATURES: readonly FeatureItem[] = [
     icon: CircuitBoard,
     group: "system",
     keywords: ["hardware", "cpu", "yj"],
+  },
+  {
+    key: "disks",
+    label: FEATURE_LABELS.disks,
+    icon: HardDrive,
+    group: "system",
+    keywords: ["disk", "volume", "mount", "umount", "df", "cp"],
+  },
+  {
+    key: "apps",
+    label: FEATURE_LABELS.apps,
+    icon: AppWindow,
+    group: "system",
+    keywords: ["app", "application", "uninstall", "package", "yj"],
   },
   {
     key: "permissions",

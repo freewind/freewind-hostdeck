@@ -22,12 +22,15 @@ import { AiAssistantButton } from "@web/features/ai-assistant/AiAssistantButton"
 import { AiAssistantDialog } from "@web/features/ai-assistant/AiAssistantDialog"
 import { AiCallPage } from "@web/features/ai-call/AiCallPage"
 import { AiTopicsPage } from "@web/features/ai-topics/AiTopicsPage"
+import { AppsPage } from "@web/features/apps/AppsPage"
 import { CaddyPage } from "@web/features/caddy/CaddyPage"
 import { CertificatesPage } from "@web/features/certificates/CertificatesPage"
 import { DashboardPage } from "@web/features/dashboard/DashboardPage"
 import { DatabasePage } from "@web/features/database/DatabasePage"
+import { DisksPage } from "@web/features/disks/DisksPage"
 import { DockerPage } from "@web/features/docker/DockerPage"
 import { FilesPage } from "@web/features/files"
+import { FirewallPage } from "@web/features/firewall/FirewallPage"
 import { FlClashPage } from "@web/features/flclash/FlClashPage"
 import { FrpPage } from "@web/features/frp/FrpPage"
 import { FsIndexPage } from "@web/features/fs-index/FsIndexPage"
@@ -46,6 +49,7 @@ import { useServerConfigQuery } from "@web/features/hosts/server-config-queries"
 import { McpBridgePage } from "@web/features/mcp-bridge/McpBridgePage"
 import { McpServersPage } from "@web/features/mcp-servers/McpServersPage"
 import { MediaPage } from "@web/features/media/MediaPage"
+import { NetworkPage } from "@web/features/network/NetworkPage"
 import { PermissionsPage } from "@web/features/permissions/PermissionsPage"
 import { PiPage } from "@web/features/pi/PiPage"
 import { PortsPage } from "@web/features/ports/PortsPage"
@@ -345,6 +349,12 @@ export const App = () => {
                       ) : null}
                       {effectiveFeature === "hardware" ? (
                         <HardwarePage />
+                      ) : null}
+                      {effectiveFeature === "disks" ? <DisksPage /> : null}
+                      {effectiveFeature === "network" ? <NetworkPage /> : null}
+                      {effectiveFeature === "apps" ? <AppsPage /> : null}
+                      {effectiveFeature === "firewall" ? (
+                        <FirewallPage />
                       ) : null}
                       {effectiveFeature === "mcp-servers" ? (
                         <McpServersPage />

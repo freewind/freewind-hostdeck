@@ -2,10 +2,12 @@ export { openApiRoutes } from "./contract"
 export { createRoute, z } from "./openapi"
 export * from "./schemas/ai-call"
 export * from "./schemas/ai-topic"
+export * from "./schemas/apps"
 export { CADDY_APPLY_STATUSES, CADDY_MATCH_KINDS } from "./schemas/caddy"
 export * from "./schemas/common"
 export * from "./schemas/database"
 export * from "./schemas/database-backups"
+export * from "./schemas/disks"
 export {
   DOCKER_COLIMA_ACTIONS,
   DOCKER_CONTAINER_ACTIONS,
@@ -16,6 +18,7 @@ export type {
   FileConflictPolicy,
   TransferManifestResponse,
 } from "./schemas/files"
+export * from "./schemas/firewall"
 export { FRP_PROXY_TYPES } from "./schemas/frp"
 export { HostSourceSchema } from "./schemas/hosts"
 export { MCP_BRIDGE_BUILTIN_TOOLS } from "./schemas/mcp-bridge"
@@ -27,5 +30,6 @@ export {
   MCP_JSON_SCHEMA_TYPES,
   MCP_TRANSPORTS,
 } from "./schemas/mcp-servers"
+export * from "./schemas/network"
 export * from "./schemas/tasks"
 export * from "./types"

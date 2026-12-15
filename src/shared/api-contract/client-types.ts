@@ -3,14 +3,17 @@ import type { Env, Hono, Schema } from "hono"
 import type { aiAssistantRoutes } from "./routes/ai-assistant"
 import type { aiCallRoutes } from "./routes/ai-call"
 import type { aiTopicRoutes } from "./routes/ai-topic"
+import type { appsRoutes } from "./routes/apps"
 import type { caddyRoutes } from "./routes/caddy"
 import type { certificatesRoutes } from "./routes/certificates"
 import type { collaborationRoutes } from "./routes/collaboration"
 import type { dashboardRoutes } from "./routes/dashboard"
 import type { databaseRoutes } from "./routes/database"
 import type { databaseBackupRoutes } from "./routes/database-backups"
+import type { disksRoutes } from "./routes/disks"
 import type { dockerRoutes } from "./routes/docker"
 import type { filesRoutes } from "./routes/files"
+import type { firewallRoutes } from "./routes/firewall"
 import type { flclashRoutes } from "./routes/flclash"
 import type { frpRoutes } from "./routes/frp"
 import type { fsIndexRoutes } from "./routes/fs-index"
@@ -22,6 +25,7 @@ import type { mcpBridgeRoutes } from "./routes/mcp-bridge"
 import type { mcpServersRoutes } from "./routes/mcp-servers"
 import type { mediaRoutes } from "./routes/media"
 import type { mihomoTrafficRoutes } from "./routes/mihomo-traffic"
+import type { networkRoutes } from "./routes/network"
 import type { permissionsRoutes } from "./routes/permissions"
 import type { piRoutes } from "./routes/pi"
 import type { portsRoutes } from "./routes/ports"
@@ -95,4 +99,8 @@ export type ContractDomainApps = {
   tasks: ContractApp<typeof tasksRoutes>
   database: ContractApp<typeof databaseRoutes>
   collaboration: ContractApp<typeof collaborationRoutes>
+  disks: ContractApp<typeof disksRoutes>
+  network: ContractApp<typeof networkRoutes>
+  apps: ContractApp<typeof appsRoutes>
+  firewall: ContractApp<typeof firewallRoutes>
 }

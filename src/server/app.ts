@@ -11,6 +11,7 @@ import {
   createAiCallApp,
   registerAiCallStreamEndpoint,
 } from "./ai-call/handlers"
+import { createAppsApp } from "./apps/handlers"
 import { createCaddyApp } from "./caddy/handlers"
 import {
   createCertificatesApp,
@@ -33,9 +34,11 @@ import {
   createDatabaseService,
   type DatabaseService,
 } from "./database/handlers"
+import { createDisksApp } from "./disks/handlers"
 import { createDockerApp } from "./docker/handlers"
 import { createDockerService, type DockerServiceCli } from "./docker/service"
 import { createFilesApp, registerUploadEndpoint } from "./files/handlers"
+import { createFirewallApp } from "./firewall/handlers"
 import {
   createFlClashApp,
   registerFlClashRuleSetYamlEndpoint,
@@ -71,6 +74,7 @@ import {
 import { getMediaStore, type MediaStore } from "./media/store"
 import { registerMediaTransferEndpoints } from "./media/transfer"
 import { createMihomoTrafficApp } from "./mihomo-traffic/handlers"
+import { createNetworkApp } from "./network/handlers"
 import {
   createPermissionsApp,
   type PermissionsService,
@@ -144,6 +148,10 @@ export const createApp = (injected?: {
         })
     ),
     createHardwareApp(),
+    createDisksApp(),
+    createNetworkApp(),
+    createAppsApp(),
+    createFirewallApp(),
     createFlClashApp(),
     createMihomoTrafficApp(),
     createDashboardApp(),
@@ -209,6 +217,10 @@ export type ServerDomainApps = {
   mcpBridge: ReturnType<typeof createMcpBridgeApp>
   mcpServers: ReturnType<typeof createMcpServersApp>
   hardware: ReturnType<typeof createHardwareApp>
+  disks: ReturnType<typeof createDisksApp>
+  network: ReturnType<typeof createNetworkApp>
+  apps: ReturnType<typeof createAppsApp>
+  firewall: ReturnType<typeof createFirewallApp>
   flclash: ReturnType<typeof createFlClashApp>
   dashboard: ReturnType<typeof createDashboardApp>
   fsIndex: ReturnType<typeof createFsIndexApp>
