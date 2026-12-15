@@ -114,7 +114,7 @@ export const TargetDetailDialog = ({
           if (!open) onClose()
         }}
       >
-        <DialogContent className="max-h-[88dvh] max-w-3xl overflow-y-auto">
+        <DialogContent className="max-h-[88dvh] w-[95vw] overflow-y-auto sm:max-w-4xl lg:max-w-5xl">
           <DialogHeader>
             <DialogTitle className="break-all font-mono text-base">
               {target ?? ""}
@@ -217,9 +217,10 @@ export const TargetDetailDialog = ({
                 </div>
               ) : null}
 
-              <div className="grid gap-3 md:grid-cols-2">
-                <BreakdownSection title="来源设备" items={detail.sources} />
+              <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+                <BreakdownSection title="所属订阅" items={detail.providers} />
                 <BreakdownSection title="出站节点" items={detail.chains} />
+                <BreakdownSection title="来源设备" items={detail.sources} />
                 <BreakdownSection title="命中规则" items={detail.rules} />
                 <BreakdownSection title="协议与端口" items={detail.ports} />
               </div>

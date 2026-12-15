@@ -130,11 +130,20 @@ export const TargetsTab = ({
                     <span>· {item.connCount} 次</span>
                     <span>· {item.sourceCount} 台设备</span>
                   </div>
-                  {item.chains.length > 0 ? (
+                  {item.providers.length > 0 || item.chains.length > 0 ? (
                     <div className="mt-1.5 flex flex-wrap gap-1">
+                      {item.providers.map((provider) => (
+                        <Badge
+                          key={`p:${provider}`}
+                          variant="outline"
+                          className="text-[10px]"
+                        >
+                          {provider}
+                        </Badge>
+                      ))}
                       {item.chains.map((ch) => (
                         <Badge
-                          key={ch}
+                          key={`c:${ch}`}
                           variant="secondary"
                           className="text-[10px]"
                         >
@@ -158,7 +167,7 @@ export const TargetsTab = ({
                     <TableHead className="text-right">上传</TableHead>
                     <TableHead className="text-right">连接数</TableHead>
                     <TableHead className="text-right">设备数</TableHead>
-                    <TableHead>节点 / 规则</TableHead>
+                    <TableHead>订阅 / 节点 / 规则</TableHead>
                     <TableHead className="text-right">最近活跃</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -187,11 +196,20 @@ export const TargetsTab = ({
                       <TableCell className="text-right tabular-nums">
                         {item.sourceCount}
                       </TableCell>
-                      <TableCell className="max-w-60">
+                      <TableCell className="max-w-72">
                         <div className="flex flex-wrap gap-1">
+                          {item.providers.slice(0, 2).map((provider) => (
+                            <Badge
+                              key={`p:${provider}`}
+                              variant="outline"
+                              className="text-[11px]"
+                            >
+                              {provider}
+                            </Badge>
+                          ))}
                           {item.chains.slice(0, 2).map((ch) => (
                             <Badge
-                              key={ch}
+                              key={`c:${ch}`}
                               variant="secondary"
                               className="text-[11px]"
                             >
@@ -200,7 +218,7 @@ export const TargetsTab = ({
                           ))}
                           {item.rules.slice(0, 1).map((rule) => (
                             <Badge
-                              key={rule}
+                              key={`r:${rule}`}
                               variant="outline"
                               className="text-[11px]"
                             >

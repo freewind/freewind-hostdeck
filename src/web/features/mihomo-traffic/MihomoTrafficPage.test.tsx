@@ -106,14 +106,18 @@ describe("MihomoTrafficPage", () => {
           totalBytes: 3072,
           connCount: 4,
           lastSeenAt: 1797332973,
+          providers: ["Kitty Network"],
+          chains: ["JP-01"],
         },
       ],
       topSources: [],
+      topProviders: [],
       topChains: [],
       topRules: [],
     }
     const filters: MihomoTrafficFiltersResponse = {
       sources: ["192.168.1.50"],
+      providers: ["Kitty Network"],
       chains: ["JP-01"],
       rules: ["Match"],
     }
@@ -184,11 +188,23 @@ describe("MihomoTrafficPage", () => {
           totalBytes: 5120,
           connCount: 7,
           lastSeenAt: 1797332973,
+          providers: ["Kitty Network"],
+          chains: ["JP-01"],
         },
       ],
       topSources: [
         {
           name: "192.168.1.59",
+          uploadBytes: 1024,
+          downloadBytes: 4096,
+          totalBytes: 5120,
+          connCount: 7,
+          lastSeenAt: 1797332973,
+        },
+      ],
+      topProviders: [
+        {
+          name: "Kitty Network",
           uploadBytes: 1024,
           downloadBytes: 4096,
           totalBytes: 5120,
@@ -203,7 +219,8 @@ describe("MihomoTrafficPage", () => {
     vi.mocked(fetchMihomoTrafficOverview).mockResolvedValue(overview)
     vi.mocked(fetchMihomoTrafficFilters).mockResolvedValue({
       sources: ["192.168.1.59"],
-      chains: [],
+      providers: ["Kitty Network", "Capybara"],
+      chains: ["JP-01", "US-05"],
       rules: [],
     })
 
@@ -211,6 +228,25 @@ describe("MihomoTrafficPage", () => {
 
     expect(await screen.findByText("api.github.com")).toBeTruthy()
     expect(screen.getByText("192.168.1.59")).toBeTruthy()
+    expect(screen.getByText("订阅：Kitty Network")).toBeTruthy()
+    expect(screen.getByText("节点：JP-01")).toBeTruthy()
     expect(screen.getByText("Mihomo v1.19.33 · 88 连接")).toBeTruthy()
+
+    // Test multi-select filter for providers
+    await userEvent.click(screen.getByRole("button", { name: "订阅" }))
+    await userEvent.click(
+      await screen.findByRole("checkbox", { name: "Kitty Network" })
+    )
+    await userEvent.click(
+      await screen.findByRole("checkbox", { name: "Capybara" })
+    )
+
+    await waitFor(() => {
+      expect(fetchMihomoTrafficOverview).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          provider: ["Kitty Network", "Capybara"],
+        })
+      )
+    })
   })
 })
