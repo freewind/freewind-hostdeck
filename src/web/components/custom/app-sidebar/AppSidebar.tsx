@@ -41,7 +41,6 @@ import {
   Container,
   Cpu,
   Database,
-  EthernetPort,
   Flame,
   FolderTree,
   Gauge,
@@ -197,13 +196,6 @@ const FEATURES: readonly FeatureItem[] = [
     icon: ChartLine,
     group: "pinned",
     keywords: ["traffic", "net", "ll"],
-  },
-  {
-    key: "ports",
-    label: "端口管理",
-    icon: EthernetPort,
-    group: "pinned",
-    keywords: ["ports", "lsof", "dk"],
   },
 
   {

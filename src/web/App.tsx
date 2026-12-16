@@ -53,7 +53,6 @@ import { MediaPage } from "@web/features/media/MediaPage"
 import { NetworkPage } from "@web/features/network/NetworkPage"
 import { PermissionsPage } from "@web/features/permissions/PermissionsPage"
 import { PiPage } from "@web/features/pi/PiPage"
-import { PortsPage } from "@web/features/ports/PortsPage"
 import { ProcessesPage } from "@web/features/processes/ProcessesPage"
 import { SystemServicesPage } from "@web/features/system-services/SystemServicesPage"
 import { TaskCenter } from "@web/features/tasks/TaskCenter"
@@ -72,6 +71,7 @@ import {
 export type AppSearch = {
   feature?: FeatureKey
   host?: string
+  networkTab?: "config" | "ports"
 } & Record<string, string | undefined>
 
 /**
@@ -96,6 +96,9 @@ export const parseFeatureSearch = (
   if (typeof feature !== "string") return base
   if (feature === "finder") {
     return { ...base, feature: "files" }
+  }
+  if (feature === "ports") {
+    return { ...base, feature: "network", networkTab: "ports" }
   }
   if (feature === "photos" || feature === "videos" || feature === "music") {
     return {
@@ -137,18 +140,47 @@ const useFeatureNavigation = () => {
         // 切换功能时清掉子页定位，避免留下无意义的深链。
         piTab: undefined,
         mediaTab: undefined,
+        networkTab: undefined,
       }),
     })
   }
 
-  return { feature, hostParam: search.host, canGoBack, selectFeature }
+  const networkTab: "config" | "ports" =
+    search.networkTab === "ports" ? "ports" : "config"
+
+  const selectNetworkTab = (next: "config" | "ports"): void => {
+    void navigate({
+      to: ".",
+      replace: true,
+      search: (prev: AppSearch) => ({
+        ...prev,
+        feature: "network",
+        networkTab: next === "config" ? undefined : next,
+      }),
+    })
+  }
+
+  return {
+    feature,
+    hostParam: search.host,
+    networkTab,
+    canGoBack,
+    selectFeature,
+    selectNetworkTab,
+  }
 }
 
 export const App = () => {
   const rootQueryClient = useQueryClient()
   const navigate = useNavigate()
-  const { feature, hostParam, canGoBack, selectFeature } =
-    useFeatureNavigation()
+  const {
+    feature,
+    hostParam,
+    networkTab,
+    canGoBack,
+    selectFeature,
+    selectNetworkTab,
+  } = useFeatureNavigation()
   const hostsQuery = useHostsQuery(true)
 
   const enabledRemoteIds = (hostsQuery.data?.hosts ?? [])
@@ -344,7 +376,6 @@ export const App = () => {
                         <ProcessesPage />
                       ) : null}
                       {effectiveFeature === "traffic" ? <TrafficPage /> : null}
-                      {effectiveFeature === "ports" ? <PortsPage /> : null}
                       {effectiveFeature === "frp" ? <FrpPage /> : null}
                       {effectiveFeature === "caddy" ? <CaddyPage /> : null}
                       {effectiveFeature === "system-services" ? (
@@ -361,7 +392,12 @@ export const App = () => {
                         <HardwarePage />
                       ) : null}
                       {effectiveFeature === "disks" ? <DisksPage /> : null}
-                      {effectiveFeature === "network" ? <NetworkPage /> : null}
+                      {effectiveFeature === "network" ? (
+                        <NetworkPage
+                          initialTab={networkTab}
+                          onTabChange={selectNetworkTab}
+                        />
+                      ) : null}
                       {effectiveFeature === "apps" ? <AppsPage /> : null}
                       {effectiveFeature === "firewall" ? (
                         <FirewallPage />

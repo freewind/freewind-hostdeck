@@ -1,1 +1,1 @@
-export { PortsPage } from "./PortsPage"
+export { PortsPanel } from "./PortsPanel"

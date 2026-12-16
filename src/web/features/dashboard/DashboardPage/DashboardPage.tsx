@@ -57,7 +57,7 @@ import {
 } from "@/registry-reui/bases/base/reui/alert"
 import { Badge } from "@/registry-reui/bases/base/reui/badge"
 
-/** 端口卡只做摘要：完整列表在「端口管理」页，卡片里不再自己滚。 */
+/** 端口卡只做摘要：完整列表在「网络管理 → 端口管理」，卡片里不再自己滚。 */
 const PORT_SUMMARY_LIMIT = 6
 
 export const DashboardPage = () => {
@@ -65,12 +65,13 @@ export const DashboardPage = () => {
   const navigate = useNavigate()
 
   /** 跳到对应功能页：与侧栏同一套 URL 协议，由 router 切页，不做整页刷新。 */
-  const openFeature = (feature: "processes" | "ports"): void => {
+  const openFeature = (feature: "processes" | "network"): void => {
     void navigate({
       to: ".",
       search: (prev: Record<string, string | undefined>) => ({
         ...prev,
         feature,
+        networkTab: feature === "network" ? "ports" : undefined,
       }),
     })
   }
@@ -449,7 +450,7 @@ export const DashboardPage = () => {
                 <Button
                   size="xs"
                   variant="outline"
-                  onClick={() => openFeature("ports")}
+                  onClick={() => openFeature("network")}
                 >
                   查看全部端口
                 </Button>

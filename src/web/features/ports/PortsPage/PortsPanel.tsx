@@ -1,6 +1,5 @@
-import { formatTimestamp } from "@shared/format"
+import { describeError, formatTimestamp } from "@shared/format"
 import { ActionButton } from "@web/components/custom/ActionButton"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -17,12 +16,13 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from "@web/components/ui/input-group"
+import { Skeleton } from "@web/components/ui/skeleton"
 import { PORT_VIEWS, REFRESH_INTERVAL_SECONDS } from "@web/features/ports/store"
 import { usePorts } from "@web/features/ports/usePorts"
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
-import { Network, RefreshCw, Search } from "lucide-react"
+import { RefreshCw, Search } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 import { PortFilterBar } from "./PortFilterBar"
@@ -36,7 +36,7 @@ type PendingConfirm = {
   onConfirm: () => Promise<boolean>
 }
 
-export const PortsPage = () => {
+export const PortsPanel = () => {
   const model = usePorts()
   const isDesktop = useIsDesktop()
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(
@@ -62,36 +62,32 @@ export const PortsPage = () => {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex flex-col gap-3 border-b px-4 py-3">
+      <header className="flex flex-col gap-2 border-b px-4 py-2">
         <div className="flex flex-wrap items-center gap-2">
-          <Network className="size-4" />
-          <PageHeader title="端口管理" loading={model.isLoading} />
-
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            {isDesktop ? null : <PortViewSelect model={model} />}
-            <InputGroup className="h-7 w-full md:w-64">
-              <InputGroupAddon>
-                <Search aria-hidden="true" />
-              </InputGroupAddon>
-              <InputGroupInput
-                value={model.search}
-                onChange={(event) => model.setSearch(event.target.value)}
-                placeholder="搜索端口 / 进程 / 命令 / 项目"
-              />
-            </InputGroup>
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Checkbox
-                aria-label="自动刷新"
-                checked={model.autoRefresh}
-                onCheckedChange={(checked) => model.setAutoRefresh(checked)}
-              />
-              自动刷新（{REFRESH_INTERVAL_SECONDS}s）
-            </div>
-            <Button size="sm" variant="outline" onClick={model.refresh}>
-              <RefreshCw />
-              刷新
-            </Button>
+          {isDesktop ? null : <PortViewSelect model={model} />}
+          <InputGroup className="h-7 w-full md:w-64">
+            <InputGroupAddon>
+              <Search aria-hidden="true" />
+            </InputGroupAddon>
+            <InputGroupInput
+              aria-label="搜索端口"
+              value={model.search}
+              onChange={(event) => model.setSearch(event.target.value)}
+              placeholder="搜索端口 / 进程 / 命令 / 项目"
+            />
+          </InputGroup>
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Checkbox
+              aria-label="自动刷新"
+              checked={model.autoRefresh}
+              onCheckedChange={(checked) => model.setAutoRefresh(checked)}
+            />
+            自动刷新（{REFRESH_INTERVAL_SECONDS}s）
           </div>
+          <Button size="sm" variant="outline" onClick={model.refresh}>
+            <RefreshCw />
+            刷新
+          </Button>
         </div>
 
         {/* 一行紧凑摘要：四个关键数字，详细说明不再常驻顶部。 */}
@@ -107,18 +103,30 @@ export const PortsPage = () => {
         {isDesktop ? <PortQuickViews model={model} /> : null}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <PortFilterBar model={model} />
-          <PortTable
-            model={model}
-            onCopy={copyText}
-            onRequestKill={(port, pids, names) =>
-              setPendingConfirm({
-                title: `结束端口 ${port} 上的 ${pids.length} 个进程？`,
-                description: `进程：${names.join(", ")}；PID：${pids.join(", ")}。进程被结束后不可恢复。`,
-                confirmText: "结束进程",
-                onConfirm: () => model.terminate(port, pids),
-              })
-            }
-          />
+          {model.isLoading ? (
+            <div className="flex flex-col gap-2 p-4">
+              <Skeleton className="h-8 w-full" />
+              <Skeleton className="h-8 w-full" />
+              <Skeleton className="h-8 w-full" />
+            </div>
+          ) : model.error ? (
+            <p className="p-4 text-sm text-destructive">
+              读取端口失败：{describeError(model.error)}
+            </p>
+          ) : (
+            <PortTable
+              model={model}
+              onCopy={copyText}
+              onRequestKill={(port, pids, names) =>
+                setPendingConfirm({
+                  title: `结束端口 ${port} 上的 ${pids.length} 个进程？`,
+                  description: `进程：${names.join(", ")}；PID：${pids.join(", ")}。进程被结束后不可恢复。`,
+                  confirmText: "结束进程",
+                  onConfirm: () => model.terminate(port, pids),
+                })
+              }
+            />
+          )}
         </div>
       </div>
 
