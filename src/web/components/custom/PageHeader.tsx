@@ -27,7 +27,15 @@ export const PageHeader = ({
 }: PageHeaderProps) => (
   <>
     <Flex align="center" gap={8}>
-      <h1 className={titleClassName}>{title}</h1>
+      <h1
+        className={
+          titleClassName
+            ? `text-lg font-semibold tracking-tight ${titleClassName}`
+            : "text-lg font-semibold tracking-tight"
+        }
+      >
+        {title}
+      </h1>
       {loading ? <Spinner aria-label={`${title} 加载中`} /> : null}
     </Flex>
     {children}

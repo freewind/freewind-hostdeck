@@ -289,7 +289,9 @@ export const FsIndexPage = () => {
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-auto">
-      <PageHeader title="文件索引" />
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
+        <PageHeader title="文件索引" loading={statusQuery.isLoading} />
+      </header>
 
       <div className="flex flex-col gap-4 p-4">
         {/* 状态概览卡片 */}
