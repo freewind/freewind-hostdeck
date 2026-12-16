@@ -183,9 +183,7 @@ export const compareServices = (
   sortBy: ServiceSortBy
 ): number => {
   if (sortBy === "name") {
-    const diff = shortServiceName(left.label).localeCompare(
-      shortServiceName(right.label)
-    )
+    const diff = left.label.localeCompare(right.label)
     return diff !== 0 ? diff : tieBreakByFilePath(left, right)
   }
   if (sortBy === "state") {

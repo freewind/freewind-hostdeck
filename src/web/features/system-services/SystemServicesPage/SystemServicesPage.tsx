@@ -42,7 +42,6 @@ import {
   isSystemdService,
   plistFileName,
   policyBadges,
-  shortServiceName,
 } from "@web/features/system-services/service-presentation"
 import type {
   ScopeFilter,
@@ -169,7 +168,7 @@ const ServiceRowActions = (props: {
   onReveal: (service: SystemService) => void
 }) => {
   const { service, fileName, busy, onAction, onRunAction, onReveal } = props
-  const displayName = shortServiceName(service.label)
+  const displayName = service.label
 
   return (
     <>
@@ -480,15 +479,15 @@ export const SystemServicesPage = () => {
           <>
             {/* 桌面端：全宽信息表格；每个 plist 单独占一行，点击行直接在正下方展开详情 */}
             <div className="hidden rounded-lg border md:block">
-              <Table className="min-w-[760px] table-fixed">
+              <Table className="min-w-[860px] table-fixed">
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-[27%]">服务 / plist 文件</TableHead>
-                    <TableHead className="w-[15%]">状态</TableHead>
-                    <TableHead className="w-[14%]">运行方式</TableHead>
-                    <TableHead className="w-[18%]">执行内容</TableHead>
+                    <TableHead className="w-[34%]">服务 / plist 文件</TableHead>
+                    <TableHead className="w-[13%]">状态</TableHead>
+                    <TableHead className="w-[13%]">运行方式</TableHead>
+                    <TableHead className="w-[16%]">执行内容</TableHead>
                     <TableHead className="w-[10%]">端口 / 日志</TableHead>
-                    <TableHead className="w-[16%] text-right">操作</TableHead>
+                    <TableHead className="w-[14%] text-right">操作</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -539,13 +538,13 @@ export const SystemServicesPage = () => {
                                   <button
                                     type="button"
                                     aria-expanded={expanded}
-                                    className="truncate text-left text-sm font-medium hover:underline"
+                                    className="text-left font-mono text-[13px] font-medium break-all hover:underline"
                                     onClick={(event) => {
                                       event.stopPropagation()
                                       model.toggleInspector(target)
                                     }}
                                   >
-                                    {shortServiceName(service.label)}
+                                    {service.label}
                                   </button>
                                   {mine ? (
                                     <Badge
@@ -576,9 +575,6 @@ export const SystemServicesPage = () => {
                                     </Badge>
                                   ) : null}
                                 </div>
-                                <p className="truncate font-mono text-[11px] text-muted-foreground">
-                                  {service.label}
-                                </p>
                                 {showFileName ? (
                                   <p
                                     title={service.filePath}
@@ -654,7 +650,7 @@ export const SystemServicesPage = () => {
                                   size="sm"
                                   variant="ghost"
                                   className="h-6 px-1.5 text-xs"
-                                  aria-label={`查看 ${shortServiceName(service.label)} 日志`}
+                                  aria-label={`查看 ${service.label} 日志`}
                                   onClick={(event) => {
                                     event.stopPropagation()
                                     model.openInspector(target, "logs")
@@ -757,8 +753,8 @@ export const SystemServicesPage = () => {
                                 className="size-4 shrink-0 text-muted-foreground"
                               />
                             )}
-                            <span className="truncate">
-                              {shortServiceName(service.label)}
+                            <span className="font-mono break-all">
+                              {service.label}
                             </span>
                           </span>
                           <span
@@ -772,7 +768,12 @@ export const SystemServicesPage = () => {
                         </div>
 
                         <p className="truncate font-mono text-[11px] text-muted-foreground">
-                          {`${service.label}${uptime ? ` · ${uptime}` : ""}${service.pid !== null ? ` · PID ${service.pid}` : ""}`}
+                          {[
+                            uptime,
+                            service.pid !== null ? `PID ${service.pid}` : "",
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
                         </p>
 
                         {showFileName ? (
@@ -883,7 +884,7 @@ export const SystemServicesPage = () => {
         }}
         title={
           pendingCopy && model.pending
-            ? `${pendingCopy.title}「${shortServiceName(model.pending.label)}」？`
+            ? `${pendingCopy.title}「${model.pending.label}」？`
             : ""
         }
         description={
