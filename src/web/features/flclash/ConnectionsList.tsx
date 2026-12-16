@@ -121,6 +121,7 @@ export const ConnectionsList = ({
       <CardContent className="space-y-3">
         <InputGroup className="max-w-sm">
           <InputGroupInput
+            autoFocus
             value={search}
             placeholder="过滤目标域名、进程、规则或出口链"
             aria-label="过滤活动连接"

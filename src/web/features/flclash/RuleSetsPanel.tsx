@@ -429,6 +429,7 @@ const RuleSetEditor = (props: {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <InputGroup className="w-full max-w-sm">
             <InputGroupInput
+              autoFocus
               value={search}
               placeholder="搜索域名、关键词、IP 或类型"
               aria-label="搜索规则条目"

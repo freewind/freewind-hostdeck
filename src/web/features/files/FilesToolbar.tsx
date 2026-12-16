@@ -557,6 +557,7 @@ export const FilesToolbar = ({
               <Search aria-hidden="true" />
             </InputGroupAddon>
             <InputGroupInput
+              autoFocus
               ref={searchInputRef}
               value={search.query}
               onChange={(event) =>

@@ -61,6 +61,7 @@ export const PortsPanel = () => {
               <Search aria-hidden="true" />
             </InputGroupAddon>
             <InputGroupInput
+              autoFocus
               aria-label="搜索端口"
               value={model.search}
               onChange={(event) => model.setSearch(event.target.value)}

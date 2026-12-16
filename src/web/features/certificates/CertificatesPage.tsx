@@ -268,6 +268,7 @@ export const CertificatesPage = () => {
                 <Search aria-hidden="true" />
               </InputGroupAddon>
               <InputGroupInput
+                autoFocus
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
                 placeholder="搜索名称、SAN 域名/IP、颁发者或 SHA-256 指纹…"

@@ -247,6 +247,7 @@ export const FrpPage = () => {
               <Search aria-hidden="true" />
             </InputGroupAddon>
             <InputGroupInput
+              autoFocus
               value={model.search}
               onChange={(event) => model.setSearch(event.target.value)}
               placeholder="搜索隧道名、本地或远程端口"

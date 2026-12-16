@@ -175,6 +175,7 @@ export const RuleList = (props: RuleListProps) => {
         <div className="flex items-center gap-2">
           <Input
             id="caddy-rule-search"
+            autoFocus
             aria-label="搜索规则"
             placeholder="按名称、域名或上游搜索"
             autoComplete="off"

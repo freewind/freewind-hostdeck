@@ -420,6 +420,7 @@ export const TrafficAnalysisPanel = () => {
 
             <InputGroup className="w-full sm:w-56">
               <InputGroupInput
+                autoFocus
                 placeholder="搜索目标域名或 IP"
                 aria-label="搜索目标域名或 IP"
                 value={search}

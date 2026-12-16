@@ -195,6 +195,7 @@ export const MediaToolbar = ({
             <Search aria-hidden="true" />
           </InputGroupAddon>
           <InputGroupInput
+            autoFocus
             value={searchQuery}
             onChange={(e) => onSearchQueryChange(e.target.value)}
             placeholder="搜索文件名或路径…"

@@ -294,6 +294,7 @@ export const EffectiveRoutingPanel = () => {
 
               <InputGroup className="max-w-sm">
                 <InputGroupInput
+                  autoFocus
                   value={search}
                   placeholder="搜索域名、IP、规则类型或出口"
                   aria-label="搜索生效规则"

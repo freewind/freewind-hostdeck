@@ -120,6 +120,7 @@ export const AppsPage = () => {
             </InputGroupAddon>
             <InputGroupInput
               aria-label="搜索应用"
+              autoFocus
               value={keyword}
               onChange={(event) => setKeyword(event.target.value)}
               placeholder="搜索名称 / 标识 / 路径 / 描述"

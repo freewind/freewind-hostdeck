@@ -319,6 +319,7 @@ const SessionsTabPanel = ({
               <Search aria-hidden="true" />
             </InputGroupAddon>
             <InputGroupInput
+              autoFocus
               value={searchInput}
               onChange={(event) => setSearchInput(event.target.value)}
               placeholder="搜索标题、摘要或工作区路径…"

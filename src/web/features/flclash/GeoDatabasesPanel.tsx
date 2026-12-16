@@ -96,6 +96,7 @@ const GeoSiteView = (props: { clientKind?: FlClashClientKind }) => {
           </p>
           <InputGroup className="max-w-sm">
             <InputGroupInput
+              autoFocus
               value={keyword}
               onChange={(event) => {
                 setKeyword(event.target.value)
@@ -231,6 +232,7 @@ const GeoIpDatView = () => {
           </p>
           <InputGroup className="max-w-sm">
             <InputGroupInput
+              autoFocus
               value={keyword}
               onChange={(event) => {
                 setKeyword(event.target.value)
@@ -371,6 +373,7 @@ const MmdbView = (props: {
           </p>
           <InputGroup className="max-w-sm">
             <InputGroupInput
+              autoFocus
               value={keyword}
               onChange={(event) => {
                 setKeyword(event.target.value)

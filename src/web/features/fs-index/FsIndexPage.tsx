@@ -717,6 +717,7 @@ export const FsIndexPage = () => {
                       }}
                     >
                       <Input
+                        autoFocus
                         value={searchInput}
                         onChange={(e) => setSearchInput(e.target.value)}
                         placeholder="在当前目录内检索文件名…"

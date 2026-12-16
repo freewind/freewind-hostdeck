@@ -296,6 +296,7 @@ export const DatabasePage = () => {
                   <ComboboxInput
                     id="database-table"
                     className="w-56"
+                    autoFocus
                     placeholder="搜索表"
                     disabled={model.tables.length === 0 || dirty}
                   />

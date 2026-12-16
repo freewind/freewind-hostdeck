@@ -51,6 +51,7 @@ export const ServerList = (props: ServerListProps) => {
       <div className="flex items-center gap-2">
         <Input
           id="mcp-server-search"
+          autoFocus
           aria-label="搜索服务器"
           placeholder="按名称、说明或标签搜索"
           autoComplete="off"

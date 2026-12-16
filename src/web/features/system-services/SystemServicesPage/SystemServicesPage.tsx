@@ -404,6 +404,7 @@ export const SystemServicesPage = () => {
         <div className="flex flex-wrap items-center gap-2">
           <InputGroup className="min-w-[200px] flex-1 sm:max-w-sm">
             <InputGroupInput
+              autoFocus
               value={model.keyword}
               placeholder="搜索服务名、命令、端口或路径…"
               aria-label="搜索系统服务"

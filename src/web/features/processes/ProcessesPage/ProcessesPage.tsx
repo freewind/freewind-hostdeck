@@ -120,6 +120,7 @@ export const ProcessesPage = () => {
           <PageHeader title="进程管理" loading={model.isLoading} />
           <InputGroup className="w-full md:ml-auto md:w-64">
             <InputGroupInput
+              autoFocus
               value={model.search}
               onChange={(event) => model.setSearch(event.target.value)}
               placeholder="搜索进程名、PID、用户、端口"
