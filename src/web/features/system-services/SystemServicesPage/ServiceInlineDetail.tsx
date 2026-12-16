@@ -27,6 +27,7 @@ import {
   formatIntervalHuman,
   formatUptime,
   fullCommandLine,
+  isSystemdService,
   plistFileName,
   policyBadges,
 } from "@web/features/system-services/service-presentation"
@@ -327,10 +328,19 @@ export const ServiceInlineDetail = ({
                   />
                 ) : null}
                 <FieldBlock
-                  label="plist 文件"
+                  label={isSystemdService(service) ? "unit 文件" : "plist 文件"}
                   value={service.filePath}
-                  onCopy={() => onCopy(service.filePath, "plist 路径")}
-                  onReveal={() => onReveal(service)}
+                  onCopy={() =>
+                    onCopy(
+                      service.filePath,
+                      isSystemdService(service) ? "unit 路径" : "plist 路径"
+                    )
+                  }
+                  onReveal={
+                    isSystemdService(service)
+                      ? undefined
+                      : () => onReveal(service)
+                  }
                 />
                 {service.stderrPath ? (
                   <FieldBlock
@@ -389,15 +399,17 @@ export const ServiceInlineDetail = ({
                 {service.filePath}
               </span>
               <div className="flex items-center gap-1.5">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => onReveal(service)}
-                >
-                  <FolderOpen aria-hidden="true" className="size-3.5" />
-                  Finder
-                </Button>
+                {isSystemdService(service) ? null : (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => onReveal(service)}
+                  >
+                    <FolderOpen aria-hidden="true" className="size-3.5" />
+                    Finder
+                  </Button>
+                )}
                 <Button
                   size="sm"
                   variant="outline"

@@ -47,21 +47,19 @@ export const ServicesResponseSchema = z.object({
   skipped: z.array(z.object({ path: z.string(), reason: z.string() })),
 })
 
-/** 同域内可存在多个共用同一 Label 的 plist，通过单个文件名精准定位具体文件（拒绝路径片段）。 */
+/** 同域内可存在多个共用同一 Label 的单元文件，通过单个文件名精准定位具体文件（拒绝路径片段）。 */
 export const ServicePlistFileNameSchema = z
   .string()
   .min(6)
   .max(255)
   .refine(
     (value) =>
-      value.endsWith(".plist") &&
-      value !== ".plist" &&
-      value !== "." &&
-      value !== ".." &&
+      (value.endsWith(".plist") || value.endsWith(".service")) &&
+      !/^\.(plist|service)$/.test(value) &&
       !value.includes("/") &&
       !value.includes("\\") &&
       !value.includes("\0"),
-    "plist 文件名非法"
+    "服务文件名非法"
   )
 
 export const ServiceTargetQuerySchema = z.object({

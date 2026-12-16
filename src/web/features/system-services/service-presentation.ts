@@ -7,6 +7,11 @@ export const plistFileName = (filePath: string): string => {
   return parts[parts.length - 1] ?? filePath
 }
 
+/** Linux systemd 单元文件（macOS 为 .plist）。 */
+export const isSystemdService = (
+  service: Pick<SystemService, "filePath">
+): boolean => service.filePath.endsWith(".service")
+
 /** 同域同 Label 分组键，用于检测目录内重复 Label 的 plist 冲突。 */
 export const serviceLabelKey = (domain: ServiceDomain, label: string): string =>
   `${domain}:${label}`

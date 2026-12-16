@@ -39,6 +39,7 @@ import {
   formatUptime,
   hasAnyLogFile,
   isPersonalService,
+  isSystemdService,
   plistFileName,
   policyBadges,
   shortServiceName,
@@ -235,10 +236,12 @@ const ServiceRowActions = (props: {
           align="end"
           onClick={(event) => event.stopPropagation()}
         >
-          <DropdownMenuItem onClick={() => onReveal(service)}>
-            <FolderOpen aria-hidden="true" className="size-3.5" />
-            Finder 显示
-          </DropdownMenuItem>
+          {isSystemdService(service) ? null : (
+            <DropdownMenuItem onClick={() => onReveal(service)}>
+              <FolderOpen aria-hidden="true" className="size-3.5" />
+              Finder 显示
+            </DropdownMenuItem>
+          )}
           {service.requiresRoot ? null : (
             <>
               {service.disabled ? (
