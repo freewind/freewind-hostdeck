@@ -64,6 +64,7 @@ import {
   TableRow,
 } from "@web/components/ui/table"
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
+import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import {
   Copy,
   Download,
@@ -226,6 +227,7 @@ const RuleSetEditor = (props: {
   onDeleted: () => void
   onOpenExport: () => void
 }) => {
+  const autoFocusSearch = usePageSearchAutoFocus()
   const upsert = useUpsertFlClashRuleSet()
   const remove = useDeleteFlClashRuleSet()
   const [name, setName] = useState(props.ruleSet.name)
@@ -429,7 +431,7 @@ const RuleSetEditor = (props: {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <InputGroup className="w-full max-w-sm">
             <InputGroupInput
-              autoFocus
+              autoFocus={autoFocusSearch}
               value={search}
               placeholder="搜索域名、关键词、IP 或类型"
               aria-label="搜索规则条目"

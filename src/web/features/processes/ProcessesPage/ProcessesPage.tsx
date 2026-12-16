@@ -33,6 +33,7 @@ import {
 } from "@web/features/processes/store"
 import { useProcesses } from "@web/features/processes/useProcesses"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
+import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import {
   ArrowDown,
   ArrowUp,
@@ -51,6 +52,7 @@ type PendingTerminate = {
 }
 
 export const ProcessesPage = () => {
+  const autoFocusSearch = usePageSearchAutoFocus()
   const model = useProcesses()
   const [pending, setPending] = useState<PendingTerminate | null>(null)
   /** 完整资源卡片默认收起：固定区只占一行摘要，列表拿到主要高度。 */
@@ -120,7 +122,7 @@ export const ProcessesPage = () => {
           <PageHeader title="进程管理" loading={model.isLoading} />
           <InputGroup className="w-full md:ml-auto md:w-64">
             <InputGroupInput
-              autoFocus
+              autoFocus={autoFocusSearch}
               value={model.search}
               onChange={(event) => model.setSearch(event.target.value)}
               placeholder="搜索进程名、PID、用户、端口"

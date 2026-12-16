@@ -28,6 +28,7 @@ import {
 } from "@web/components/ui/tabs"
 import { Textarea } from "@web/components/ui/textarea"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
+import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import {
   Download,
   FileText,
@@ -253,6 +254,7 @@ const SessionsTabPanel = ({
   exists: boolean
   sessionCount: number
 }) => {
+  const autoFocusSearch = usePageSearchAutoFocus()
   const [searchInput, setSearchInput] = useState("")
   const [searchQuery, setSearchQuery] = useState("")
   const sessionsQuery = useGeminiSessions(source, searchQuery)
@@ -319,7 +321,7 @@ const SessionsTabPanel = ({
               <Search aria-hidden="true" />
             </InputGroupAddon>
             <InputGroupInput
-              autoFocus
+              autoFocus={autoFocusSearch}
               value={searchInput}
               onChange={(event) => setSearchInput(event.target.value)}
               placeholder="搜索标题、摘要或工作区路径…"

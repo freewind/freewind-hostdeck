@@ -28,6 +28,7 @@ import {
   SelectValue,
 } from "@web/components/ui/select"
 import { Switch } from "@web/components/ui/switch"
+import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import {
   CheckSquare,
   ChevronDown,
@@ -163,6 +164,7 @@ export const MediaToolbar = ({
   onRequestRecycle,
   onRequestPermanentDelete,
 }: MediaToolbarProps) => {
+  const autoFocusSearch = usePageSearchAutoFocus()
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const [discoverOpen, setDiscoverOpen] = useState(false)
   const uploadTargetFolderId =
@@ -195,7 +197,7 @@ export const MediaToolbar = ({
             <Search aria-hidden="true" />
           </InputGroupAddon>
           <InputGroupInput
-            autoFocus
+            autoFocus={autoFocusSearch}
             value={searchQuery}
             onChange={(e) => onSearchQueryChange(e.target.value)}
             placeholder="搜索文件名或路径…"

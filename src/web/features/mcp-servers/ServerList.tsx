@@ -1,5 +1,6 @@
 import type { McpServer } from "@shared/api-contract"
 import { Input } from "@web/components/ui/input"
+import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import { cn } from "cn"
 import { Search } from "lucide-react"
 import { useState } from "react"
@@ -33,6 +34,7 @@ const metaOf = (server: McpServer): string => {
  * 操作在两处出现两份实现。手机上是整页列表，桌面是左侧栏。
  */
 export const ServerList = (props: ServerListProps) => {
+  const autoFocusSearch = usePageSearchAutoFocus()
   const [keyword, setKeyword] = useState("")
   const normalized = keyword.trim().toLowerCase()
   const visible =
@@ -51,7 +53,7 @@ export const ServerList = (props: ServerListProps) => {
       <div className="flex items-center gap-2">
         <Input
           id="mcp-server-search"
-          autoFocus
+          autoFocus={autoFocusSearch}
           aria-label="搜索服务器"
           placeholder="按名称、说明或标签搜索"
           autoComplete="off"

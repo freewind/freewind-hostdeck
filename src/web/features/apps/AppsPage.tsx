@@ -25,6 +25,7 @@ import {
   SelectValue,
 } from "@web/components/ui/select"
 import { Skeleton } from "@web/components/ui/skeleton"
+import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import {
   AppWindow,
   FolderOpen,
@@ -55,6 +56,7 @@ const FILTER_LABELS: Record<SourceFilter, string> = {
 }
 
 export const AppsPage = () => {
+  const autoFocusSearch = usePageSearchAutoFocus()
   const { query, uninstallMutation, revealMutation, refresh } = useApps()
   const [keyword, setKeyword] = useState("")
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all")
@@ -120,7 +122,7 @@ export const AppsPage = () => {
             </InputGroupAddon>
             <InputGroupInput
               aria-label="搜索应用"
-              autoFocus
+              autoFocus={autoFocusSearch}
               value={keyword}
               onChange={(event) => setKeyword(event.target.value)}
               placeholder="搜索名称 / 标识 / 路径 / 描述"

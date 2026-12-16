@@ -26,6 +26,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@web/components/ui/tooltip"
+import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import { cn } from "@web/lib/utils"
 import {
   ArrowDownWideNarrow,
@@ -187,6 +188,7 @@ export const FilesToolbar = ({
   onAddHostPane,
   onToggleSplitDirection,
 }: Props) => {
+  const autoFocusSearch = usePageSearchAutoFocus()
   const title = getLocationTitle(activeTab.location)
   const hasSearchFilter =
     search.query.trim().length > 0 ||
@@ -557,7 +559,7 @@ export const FilesToolbar = ({
               <Search aria-hidden="true" />
             </InputGroupAddon>
             <InputGroupInput
-              autoFocus
+              autoFocus={autoFocusSearch}
               ref={searchInputRef}
               value={search.query}
               onChange={(event) =>

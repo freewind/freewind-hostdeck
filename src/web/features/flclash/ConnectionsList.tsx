@@ -21,6 +21,7 @@ import {
   InputGroupInput,
 } from "@web/components/ui/input-group"
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
+import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import { Trash2, X } from "lucide-react"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
@@ -52,6 +53,7 @@ export const ConnectionsList = ({
   limit,
   controllerAvailable,
 }: ConnectionsListProps) => {
+  const autoFocusSearch = usePageSearchAutoFocus()
   const cap = limit ?? DEFAULT_CONNECTION_LIMIT
   const [search, setSearch] = useState("")
   const [pending, setPending] = useState<PendingClose | null>(null)
@@ -121,7 +123,7 @@ export const ConnectionsList = ({
       <CardContent className="space-y-3">
         <InputGroup className="max-w-sm">
           <InputGroupInput
-            autoFocus
+            autoFocus={autoFocusSearch}
             value={search}
             placeholder="过滤目标域名、进程、规则或出口链"
             aria-label="过滤活动连接"

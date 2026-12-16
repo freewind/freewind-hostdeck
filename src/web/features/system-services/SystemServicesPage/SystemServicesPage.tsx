@@ -50,6 +50,7 @@ import type {
 } from "@web/features/system-services/store"
 import { useSystemServices } from "@web/features/system-services/useSystemServices"
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
+import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import {
   ChevronDown,
   ChevronRight,
@@ -317,6 +318,7 @@ const ServiceRowActions = (props: {
 }
 
 export const SystemServicesPage = () => {
+  const autoFocusSearch = usePageSearchAutoFocus()
   const model = useSystemServices()
   const confirm = useDialogSubmit(model.cancelPending, model.isPending)
 
@@ -404,7 +406,7 @@ export const SystemServicesPage = () => {
         <div className="flex flex-wrap items-center gap-2">
           <InputGroup className="min-w-[200px] flex-1 sm:max-w-sm">
             <InputGroupInput
-              autoFocus
+              autoFocus={autoFocusSearch}
               value={model.keyword}
               placeholder="搜索服务名、命令、端口或路径…"
               aria-label="搜索系统服务"

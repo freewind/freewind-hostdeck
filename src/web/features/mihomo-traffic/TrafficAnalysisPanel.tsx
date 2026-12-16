@@ -25,6 +25,7 @@ import {
 } from "@web/components/ui/select"
 import { Tabs, TabsList, TabsTrigger } from "@web/components/ui/tabs"
 import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
+import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import { useUrlTab } from "@web/hooks/use-url-tab"
 import { ChevronDown, RefreshCw, Save, X } from "lucide-react"
 import { useMemo, useState } from "react"
@@ -176,6 +177,7 @@ const MultiSelectFilter = ({
 }
 
 export const TrafficAnalysisPanel = () => {
+  const autoFocusSearch = usePageSearchAutoFocus()
   const queryClient = useQueryClient()
   const { tab, selectTab } = useUrlTab<TrafficTab>(
     "mihomoTrafficTab",
@@ -420,7 +422,7 @@ export const TrafficAnalysisPanel = () => {
 
             <InputGroup className="w-full sm:w-56">
               <InputGroupInput
-                autoFocus
+                autoFocus={autoFocusSearch}
                 placeholder="搜索目标域名或 IP"
                 aria-label="搜索目标域名或 IP"
                 value={search}

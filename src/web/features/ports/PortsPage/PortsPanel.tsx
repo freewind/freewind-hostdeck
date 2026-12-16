@@ -13,6 +13,7 @@ import { usePorts } from "@web/features/ports/usePorts"
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
+import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import { RefreshCw, Search } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
@@ -28,6 +29,7 @@ type PendingConfirm = {
 }
 
 export const PortsPanel = () => {
+  const autoFocusSearch = usePageSearchAutoFocus()
   const model = usePorts()
   const isDesktop = useIsDesktop()
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(
@@ -61,7 +63,7 @@ export const PortsPanel = () => {
               <Search aria-hidden="true" />
             </InputGroupAddon>
             <InputGroupInput
-              autoFocus
+              autoFocus={autoFocusSearch}
               aria-label="搜索端口"
               value={model.search}
               onChange={(event) => model.setSearch(event.target.value)}

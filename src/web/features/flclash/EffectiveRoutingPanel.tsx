@@ -30,6 +30,7 @@ import {
   TableHeader,
   TableRow,
 } from "@web/components/ui/table"
+import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import { ChevronRight, X } from "lucide-react"
 import { useMemo, useState } from "react"
 import {
@@ -41,6 +42,7 @@ import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import { useFlClashRoutingQuery } from "./queries"
 
 export const EffectiveRoutingPanel = () => {
+  const autoFocusSearch = usePageSearchAutoFocus()
   const query = useFlClashRoutingQuery()
   const data = query.data
   const [targetFilter, setTargetFilter] = useState("ALL")
@@ -294,7 +296,7 @@ export const EffectiveRoutingPanel = () => {
 
               <InputGroup className="max-w-sm">
                 <InputGroupInput
-                  autoFocus
+                  autoFocus={autoFocusSearch}
                   value={search}
                   placeholder="搜索域名、IP、规则类型或出口"
                   aria-label="搜索生效规则"

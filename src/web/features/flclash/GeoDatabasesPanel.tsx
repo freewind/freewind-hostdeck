@@ -24,6 +24,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@web/components/ui/tabs"
+import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import { X } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import {
@@ -47,6 +48,7 @@ const DOMAIN_TYPE_LABEL: Record<string, string> = {
 }
 
 const GeoSiteView = (props: { clientKind?: FlClashClientKind }) => {
+  const autoFocusSearch = usePageSearchAutoFocus()
   const query = useFlClashGeositeQuery()
   const data = query.data
   const [keyword, setKeyword] = useState("")
@@ -96,7 +98,7 @@ const GeoSiteView = (props: { clientKind?: FlClashClientKind }) => {
           </p>
           <InputGroup className="max-w-sm">
             <InputGroupInput
-              autoFocus
+              autoFocus={autoFocusSearch}
               value={keyword}
               onChange={(event) => {
                 setKeyword(event.target.value)
@@ -187,6 +189,7 @@ const GeoSiteView = (props: { clientKind?: FlClashClientKind }) => {
 }
 
 const GeoIpDatView = () => {
+  const autoFocusSearch = usePageSearchAutoFocus()
   const query = useFlClashGeoipQuery()
   const data = query.data
   const [keyword, setKeyword] = useState("")
@@ -232,7 +235,7 @@ const GeoIpDatView = () => {
           </p>
           <InputGroup className="max-w-sm">
             <InputGroupInput
-              autoFocus
+              autoFocus={autoFocusSearch}
               value={keyword}
               onChange={(event) => {
                 setKeyword(event.target.value)
@@ -324,6 +327,7 @@ const MmdbView = (props: {
   intro: ReactNode
   query: ReturnType<typeof useFlClashGeoipDbQuery>
 }) => {
+  const autoFocusSearch = usePageSearchAutoFocus()
   const data = props.query.data
   const [keyword, setKeyword] = useState("")
   const [page, setPage] = useState(1)
@@ -373,7 +377,7 @@ const MmdbView = (props: {
           </p>
           <InputGroup className="max-w-sm">
             <InputGroupInput
-              autoFocus
+              autoFocus={autoFocusSearch}
               value={keyword}
               onChange={(event) => {
                 setKeyword(event.target.value)

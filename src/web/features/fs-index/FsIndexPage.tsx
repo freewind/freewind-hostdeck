@@ -58,6 +58,7 @@ import {
 } from "@web/components/ui/tabs"
 import { Textarea } from "@web/components/ui/textarea"
 import { registerTaskCompletion } from "@web/features/tasks/completion"
+import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import { useTaskAction } from "@web/hooks/use-task-action"
 import {
   AlertTriangle,
@@ -123,6 +124,7 @@ const buildBreadcrumbs = (
 }
 
 export const FsIndexPage = () => {
+  const autoFocusSearch = usePageSearchAutoFocus()
   const queryClient = useQueryClient()
   const statusQuery = useFsIndexStatusQuery()
   const settingsQuery = useFsIndexSettingsQuery()
@@ -717,7 +719,7 @@ export const FsIndexPage = () => {
                       }}
                     >
                       <Input
-                        autoFocus
+                        autoFocus={autoFocusSearch}
                         value={searchInput}
                         onChange={(e) => setSearchInput(e.target.value)}
                         placeholder="在当前目录内检索文件名…"

@@ -21,6 +21,7 @@ import {
 import { Label } from "@web/components/ui/label"
 import { Skeleton } from "@web/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
+import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import { usePwaStatus } from "@web/hooks/use-pwa-status"
 import {
   BadgeCheck,
@@ -88,6 +89,7 @@ const matchesFilter = (
  * 支持 X.509 详情查看、verify-cert 诊断、导出下载、导入、自签生成、信任调整与删除。
  */
 export const CertificatesPage = () => {
+  const autoFocusSearch = usePageSearchAutoFocus()
   const { online } = usePwaStatus()
   const offline = !online
   const [includeSystemRoots, setIncludeSystemRoots] = useState(false)
@@ -268,7 +270,7 @@ export const CertificatesPage = () => {
                 <Search aria-hidden="true" />
               </InputGroupAddon>
               <InputGroupInput
-                autoFocus
+                autoFocus={autoFocusSearch}
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
                 placeholder="搜索名称、SAN 域名/IP、颁发者或 SHA-256 指纹…"

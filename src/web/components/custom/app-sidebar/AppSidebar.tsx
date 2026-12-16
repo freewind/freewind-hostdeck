@@ -389,6 +389,13 @@ export const AppSidebar = ({
   const [collapsedGroups, setCollapsedGroups] = useState<SidebarGroupId[]>(
     readStoredCollapsedGroups
   )
+  const searchInputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    const input = searchInputRef.current
+    if (!input || input.getClientRects().length === 0) return
+    input.focus()
+  }, [])
 
   const trimmedQuery = searchQuery.trim().toLowerCase()
   const searching = trimmedQuery.length > 0
@@ -454,6 +461,7 @@ export const AppSidebar = ({
             <Search aria-hidden="true" />
           </InputGroupAddon>
           <InputGroupInput
+            ref={searchInputRef}
             aria-label="搜索功能"
             placeholder="搜索功能…"
             value={searchQuery}

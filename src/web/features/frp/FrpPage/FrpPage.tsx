@@ -41,6 +41,7 @@ import { useFrp } from "@web/features/frp/useFrp"
 import { useEditProtection } from "@web/hooks/use-edit-protection"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
+import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import {
   CloudCheck,
   Copy,
@@ -92,6 +93,7 @@ const InfoField = (props: { label: string; children: React.ReactNode }) => (
 )
 
 export const FrpPage = () => {
+  const autoFocusSearch = usePageSearchAutoFocus()
   const model = useFrp()
   const isDesktop = useIsDesktop()
   const [formOpen, setFormOpen] = useState(false)
@@ -247,7 +249,7 @@ export const FrpPage = () => {
               <Search aria-hidden="true" />
             </InputGroupAddon>
             <InputGroupInput
-              autoFocus
+              autoFocus={autoFocusSearch}
               value={model.search}
               onChange={(event) => model.setSearch(event.target.value)}
               placeholder="搜索隧道名、本地或远程端口"

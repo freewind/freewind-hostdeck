@@ -25,6 +25,7 @@ import { Input } from "@web/components/ui/input"
 import { Sheet, SheetContent, SheetTitle } from "@web/components/ui/sheet"
 import { SettingsCard } from "@web/features/ai-assistant/SettingsCard"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
+import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import { Bot, Plus, RefreshCw } from "lucide-react"
 import { useState } from "react"
 import { BenchmarkHistoryTab } from "./BenchmarkHistoryTab"
@@ -78,6 +79,7 @@ const providerSearchText = (entry: ProviderEntry): string =>
     .toLowerCase()
 
 export const PiPage = () => {
+  const autoFocusSearch = usePageSearchAutoFocus()
   const query = usePiModels()
   const isDesktop = useIsDesktop()
   const { tab: activeTab, selectTab: setActiveTab } = usePiTab()
@@ -273,7 +275,7 @@ export const PiPage = () => {
             <h2 className="text-sm font-medium">Provider 列表</h2>
             <Input
               className="h-8 w-56"
-              autoFocus
+              autoFocus={autoFocusSearch}
               placeholder="搜索 Provider / URL / 模型"
               aria-label="搜索 Provider、URL 或模型"
               value={providerKeyword}

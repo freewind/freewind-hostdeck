@@ -30,6 +30,7 @@ import {
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
+import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import { Pause, Pencil, Play, Search, Trash2 } from "lucide-react"
 import { useState } from "react"
 import {
@@ -130,6 +131,7 @@ const StripeNote = (props: { rule: CaddyRule }) =>
  * 不给同一份数据建第二套查询或校验。
  */
 export const RuleList = (props: RuleListProps) => {
+  const autoFocusSearch = usePageSearchAutoFocus()
   const isDesktop = useIsDesktop()
   const [pendingDelete, setPendingDelete] = useState<CaddyRule | null>(null)
   const deleting = useDialogSubmit(() => setPendingDelete(null), props.busy)
@@ -175,7 +177,7 @@ export const RuleList = (props: RuleListProps) => {
         <div className="flex items-center gap-2">
           <Input
             id="caddy-rule-search"
-            autoFocus
+            autoFocus={autoFocusSearch}
             aria-label="搜索规则"
             placeholder="按名称、域名或上游搜索"
             autoComplete="off"

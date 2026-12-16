@@ -41,6 +41,7 @@ import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
 import { useEditProtection } from "@web/hooks/use-edit-protection"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
+import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import { Plus, RefreshCw } from "lucide-react"
 import { useState } from "react"
 import { BackupsPanel } from "./backups/BackupsPanel"
@@ -68,6 +69,7 @@ type ListModel = Omit<RecordListProps, "table">
  * 这里负责布局：桌面主从两列、手机列表加详情 Sheet。
  */
 export const DatabasePage = () => {
+  const autoFocusSearch = usePageSearchAutoFocus()
   const model = useDatabase()
   const isDesktop = useIsDesktop()
   const { tab, selectTab } = useDatabaseTab()
@@ -296,7 +298,7 @@ export const DatabasePage = () => {
                   <ComboboxInput
                     id="database-table"
                     className="w-56"
-                    autoFocus
+                    autoFocus={autoFocusSearch}
                     placeholder="搜索表"
                     disabled={model.tables.length === 0 || dirty}
                   />
