@@ -617,7 +617,7 @@ export const SystemServicesPage = () => {
                           <TableCell className="align-top">
                             <p
                               title={cmd}
-                              className="truncate font-mono text-xs text-muted-foreground"
+                              className="font-mono text-xs break-all whitespace-pre-wrap text-muted-foreground"
                             >
                               {cmd}
                             </p>
@@ -771,7 +771,7 @@ export const SystemServicesPage = () => {
                           </p>
                         ) : null}
 
-                        <p className="truncate font-mono text-xs text-muted-foreground">
+                        <p className="font-mono text-xs break-all whitespace-pre-wrap text-muted-foreground">
                           {cmd}
                         </p>
 
