@@ -1,7 +1,7 @@
 import type { FrpProxy, FrpProxyType } from "@shared/api-contract"
 import { formatTimestamp } from "@shared/format"
 import { ActionButton } from "@web/components/custom/ActionButton"
-import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Button } from "@web/components/ui/button"
@@ -98,22 +98,17 @@ export const FrpPage = () => {
   const [discardOpen, setDiscardOpen] = useState(false)
   const [stopConfirmOpen, setStopConfirmOpen] = useState(false)
   const [editing, setEditing] = useState<FrpProxy | null>(null)
-  const [pendingDelete, setPendingDelete] = useState<FrpProxy | null>(null)
   // 服务端详情与配置预览默认收起：首屏留给隧道列表
   const [serverOpen, setServerOpen] = useState(false)
   const [previewOpen, setPreviewOpen] = useState(false)
   useEditProtection(model.dirty || formOpen)
 
-  useHistoryOverlay(
-    formOpen || pendingDelete !== null || discardOpen || stopConfirmOpen,
-    () => {
-      setDiscardOpen(false)
-      setStopConfirmOpen(false)
-      setFormOpen(false)
-      setEditing(null)
-      setPendingDelete(null)
-    }
-  )
+  useHistoryOverlay(formOpen || discardOpen || stopConfirmOpen, () => {
+    setDiscardOpen(false)
+    setStopConfirmOpen(false)
+    setFormOpen(false)
+    setEditing(null)
+  })
 
   const server = model.server
   const launchCommand = server ? launchCommandOf(server) : ""
@@ -424,7 +419,7 @@ export const FrpPage = () => {
             <ProxyTable
               model={model}
               onEdit={openEdit}
-              onDelete={setPendingDelete}
+              onDelete={(proxy) => model.remove(proxy.name)}
             />
           </Card>
 
@@ -486,7 +481,7 @@ export const FrpPage = () => {
           className="ml-auto"
           busy={model.saving}
           busyLabel="保存中…"
-          disabled={!model.dirty || formOpen || pendingDelete !== null}
+          disabled={!model.dirty || formOpen}
           onClick={model.save}
         >
           <CloudCheck />
@@ -510,7 +505,7 @@ export const FrpPage = () => {
         />
       ) : null}
 
-      <ConfirmPopover
+      <ConfirmMenu
         open={discardOpen}
         onOpenChange={setDiscardOpen}
         title="放弃未保存的 FRP 改动？"
@@ -522,21 +517,7 @@ export const FrpPage = () => {
           void model.discardDraft()
         }}
       />
-      <ConfirmPopover
-        open={pendingDelete !== null}
-        onOpenChange={(open) => {
-          if (!open) setPendingDelete(null)
-        }}
-        title={<>删除隧道 {pendingDelete?.name}？</>}
-        description="删除后该映射从配置中移除；需保存并重载 frpc 才会生效，删除不可恢复。"
-        actionText="删除"
-        variant="destructive"
-        onConfirm={() => {
-          if (pendingDelete) model.remove(pendingDelete.name)
-          setPendingDelete(null)
-        }}
-      />
-      <ConfirmPopover
+      <ConfirmMenu
         open={stopConfirmOpen}
         onOpenChange={setStopConfirmOpen}
         title="停止 FRP 服务？"

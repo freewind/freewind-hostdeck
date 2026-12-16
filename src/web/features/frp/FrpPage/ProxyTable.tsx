@@ -1,5 +1,6 @@
 import type { FrpProxy } from "@shared/api-contract"
 import { formatTimestamp } from "@shared/format"
+import { ConfirmSubmenu } from "@web/components/custom/ConfirmMenu"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
@@ -167,14 +168,17 @@ export const ProxyTable = (props: ProxyTableProps) => {
                       探测连通
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem
+                    <ConfirmSubmenu
+                      title={`删除隧道 ${proxy.name}？`}
+                      description="删除后该映射从配置中移除；需保存并重载 frpc 才会生效，删除不可恢复。"
+                      actionText="删除"
                       variant="destructive"
-                      disabled={model.saving}
-                      onClick={() => onDelete(proxy)}
+                      busy={model.saving}
+                      onConfirm={() => onDelete(proxy)}
                     >
                       <Trash2 />
                       删除
-                    </DropdownMenuItem>
+                    </ConfirmSubmenu>
                   </DropdownMenuContent>
                 </DropdownMenu>
               </TableCell>

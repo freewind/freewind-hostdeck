@@ -1,6 +1,6 @@
 import type { DiskActionBody, ManagedDiskVolume } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
-import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
@@ -342,7 +342,7 @@ export const DisksPage = () => {
         )}
       </div>
 
-      <ConfirmPopover
+      <ConfirmMenu
         open={pending !== null}
         onOpenChange={(open) => !open && setPending(null)}
         title={

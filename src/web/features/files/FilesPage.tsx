@@ -18,7 +18,7 @@ import {
 import { describeError, formatBytes } from "@shared/format"
 import { LOCAL_HOST_ID } from "@shared/hosts"
 import { useQueryClient } from "@tanstack/react-query"
-import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
@@ -1175,6 +1175,12 @@ export const FilesPage = () => {
         permanent: false,
       })
     },
+    onDeleteNow: (items, permanent = false) => {
+      void deleteAction.run({
+        paths: items.map((i) => i.path),
+        permanent,
+      })
+    },
     onCopyClipboard: (items) => {
       setClipboard({
         mode: "copy",
@@ -1877,7 +1883,7 @@ export const FilesPage = () => {
       />
 
       {/* 含子目录大数量确认 AlertDialog */}
-      <ConfirmPopover
+      <ConfirmMenu
         open={includeSubdirsConfirm.open}
         onOpenChange={(open) =>
           setIncludeSubdirsConfirm((prev) => ({ ...prev, open }))

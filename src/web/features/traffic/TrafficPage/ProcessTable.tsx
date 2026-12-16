@@ -1,5 +1,6 @@
 import type { TrafficChild } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
+import { ConfirmSubmenu } from "@web/components/custom/ConfirmMenu"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
@@ -49,14 +50,13 @@ type ProcessTableProps = {
   model: ReturnType<typeof useTraffic>
   scopeText: string
   onCopy: (text: string) => void
-  onRequestKill: (label: string, pids: number[]) => void
   /** 查看对象（实时 / 选中快照）的标识：变化时明细回到顶部。 */
   resetKey: string
 }
 
 /** 右栏：选中快照（或实时）的进程明细表。 */
 export const ProcessTable = (props: ProcessTableProps) => {
-  const { model, scopeText, onCopy, onRequestKill, resetKey } = props
+  const { model, scopeText, onCopy, resetKey } = props
   const [sortKey, setSortKey] = useState<SortKey>("total")
   const [descending, setDescending] = useState(true)
 
@@ -253,8 +253,10 @@ export const ProcessTable = (props: ProcessTableProps) => {
                             })
                           )
                         }
-                        onKill={() =>
-                          onRequestKill(groupItem.name, runningPids)
+                        killLabel={groupItem.name}
+                        killPids={runningPids}
+                        onConfirmKill={() =>
+                          model.terminate(groupItem.name, runningPids)
                         }
                       />
                     </TableCell>
@@ -330,8 +332,10 @@ export const ProcessTable = (props: ProcessTableProps) => {
                                 })
                               )
                             }
-                            onKill={() =>
-                              onRequestKill(
+                            killLabel={childItem.scriptName}
+                            killPids={childItem.pids}
+                            onConfirmKill={() =>
+                              model.terminate(
                                 childItem.scriptName,
                                 childItem.pids
                               )
@@ -354,7 +358,9 @@ type RowActionsProps = {
   busy: boolean
   running: boolean | null
   onCopy: () => void
-  onKill: () => void
+  killLabel: string
+  killPids: number[]
+  onConfirmKill: () => void
 }
 
 const RowActions = (props: RowActionsProps) => (
@@ -372,13 +378,20 @@ const RowActions = (props: RowActionsProps) => (
         复制整行信息
       </DropdownMenuItem>
       <DropdownMenuSeparator />
-      <DropdownMenuItem
-        disabled={!props.running || props.busy}
-        onClick={props.onKill}
+      <ConfirmSubmenu
+        title={`结束 ${props.killLabel} 的 ${props.killPids.length} 个进程？`}
+        description={`PID: ${props.killPids.join(", ")}。进程被结束后不可恢复。`}
+        actionText="结束进程"
+        variant="destructive"
+        busy={props.busy}
+        onConfirm={() => {
+          if (!props.running || props.busy) return
+          props.onConfirmKill()
+        }}
       >
         <Trash2 />
         结束进程
-      </DropdownMenuItem>
+      </ConfirmSubmenu>
     </DropdownMenuContent>
   </DropdownMenu>
 )

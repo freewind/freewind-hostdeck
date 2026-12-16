@@ -5,7 +5,7 @@ import type {
 } from "@shared/api-contract"
 import { describeError, formatTimestamp } from "@shared/format"
 import { ActionButton } from "@web/components/custom/ActionButton"
-import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { Button } from "@web/components/ui/button"
 import {
   Card,
@@ -468,7 +468,7 @@ export const BuilderPanel = (props: { onOpenRuleSets: () => void }) => {
         onClose={() => setPreviewData(null)}
       />
 
-      <ConfirmPopover
+      <ConfirmMenu
         open={confirmApply !== null}
         onOpenChange={(open) => {
           if (!open && !applySubmit.busy) setConfirmApply(null)
@@ -486,7 +486,7 @@ export const BuilderPanel = (props: { onOpenRuleSets: () => void }) => {
         onConfirm={() => void runApply()}
       />
 
-      <ConfirmPopover
+      <ConfirmMenu
         open={confirmDeleteSub !== null}
         onOpenChange={(open) => {
           if (!open && !deleteSubSubmit.busy) setConfirmDeleteSub(null)
@@ -506,7 +506,7 @@ export const BuilderPanel = (props: { onOpenRuleSets: () => void }) => {
         }
       />
 
-      <ConfirmPopover
+      <ConfirmMenu
         open={confirmDeleteProfile !== null}
         onOpenChange={(open) => {
           if (!open && !deleteProfileSubmit.busy) setConfirmDeleteProfile(null)
@@ -530,7 +530,7 @@ export const BuilderPanel = (props: { onOpenRuleSets: () => void }) => {
         }
       />
 
-      <ConfirmPopover
+      <ConfirmMenu
         open={confirmReimport}
         onOpenChange={(open) => {
           if (!open && !reimportSubmit.busy) setConfirmReimport(false)

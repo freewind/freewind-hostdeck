@@ -13,7 +13,7 @@ import {
   type PermId,
   type PermissionAuthState,
 } from "@shared/permissions"
-import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
+import { ConfirmMenu, ConfirmSubmenu } from "@web/components/custom/ConfirmMenu"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { Button } from "@web/components/ui/button"
 import {
@@ -161,9 +161,7 @@ export const PermissionsPage = () => {
     }
   }
 
-  const confirmResetAll = async (): Promise<void> => {
-    if (!pendingResetAll?.bundleId) return
-    const row = pendingResetAll
+  const resetAllNow = async (row: PermissionAppRow): Promise<void> => {
     const bundleId = row.bundleId
     if (!bundleId) return
     try {
@@ -182,6 +180,11 @@ export const PermissionsPage = () => {
     } catch (error) {
       toast.error(describeError(error))
     }
+  }
+
+  const confirmResetAll = async (): Promise<void> => {
+    if (!pendingResetAll) return
+    await resetAllNow(pendingResetAll)
   }
 
   const confirmBatchOutdated = async (): Promise<void> => {
@@ -446,12 +449,20 @@ export const PermissionsPage = () => {
                           {row.bundleId ? (
                             <>
                               <DropdownMenuSeparator />
-                              <DropdownMenuItem
+                              <ConfirmSubmenu
+                                title={`重置「${row.name}」的全部权限？`}
+                                description={
+                                  <span className="whitespace-pre-line">
+                                    {formatResetAllWarning(row)}
+                                  </span>
+                                }
+                                actionText="重置全部"
                                 variant="destructive"
-                                onClick={() => setPendingResetAll(row)}
+                                busy={resetAllMutation.isPending}
+                                onConfirm={() => resetAllNow(row)}
                               >
                                 重置该应用全部权限…
-                              </DropdownMenuItem>
+                              </ConfirmSubmenu>
                             </>
                           ) : null}
                         </DropdownMenuContent>
@@ -547,7 +558,7 @@ export const PermissionsPage = () => {
         onReveal={(row) => void handleReveal(row)}
       />
 
-      <ConfirmPopover
+      <ConfirmMenu
         open={pendingResetSingle !== null}
         onOpenChange={(open) => {
           if (!open && !resetSingleMutation.isPending) {
@@ -578,7 +589,7 @@ export const PermissionsPage = () => {
         onConfirm={() => void confirmResetSingle()}
       />
 
-      <ConfirmPopover
+      <ConfirmMenu
         open={pendingResetAll !== null}
         onOpenChange={(open) => {
           if (!open && !resetAllMutation.isPending) setPendingResetAll(null)
@@ -595,7 +606,7 @@ export const PermissionsPage = () => {
         onConfirm={() => void confirmResetAll()}
       />
 
-      <ConfirmPopover
+      <ConfirmMenu
         open={batchTargetsConfirm !== null}
         onOpenChange={(open) => {
           if (!open && !clearOutdatedMutation.isPending) {

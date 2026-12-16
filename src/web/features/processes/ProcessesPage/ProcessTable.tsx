@@ -1,5 +1,6 @@
 import type { ProcessEntry } from "@shared/api-contract"
 import { describeError, formatBytes } from "@shared/format"
+import { ConfirmSubmenu } from "@web/components/custom/ConfirmMenu"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import { Checkbox } from "@web/components/ui/checkbox"
@@ -78,13 +79,12 @@ const compareRows = (
 
 type ProcessTableProps = {
   model: ReturnType<typeof useProcesses>
-  onRequestTerminate: (items: ProcessEntry[], force: boolean) => void
   /** 表格上方的附加内容（例如可展开的资源详情），随列表一起滚动。 */
   resources?: ReactNode
 }
 
 export const ProcessTable = (props: ProcessTableProps) => {
-  const { model, onRequestTerminate } = props
+  const { model } = props
   const [sortKey, setSortKey] = useState<SortKey>("cpu")
   const [descending, setDescending] = useState(true)
 
@@ -188,7 +188,8 @@ export const ProcessTable = (props: ProcessTableProps) => {
               uptimeSeconds={model.nowMs / 1000 - item.startedAt}
               onCheck={model.toggleChecked}
               onOpen={() => model.selectProcess(item.pid)}
-              onRequestTerminate={onRequestTerminate}
+              onTerminate={(items, force) => model.terminate(items, force)}
+              killBusy={model.killBusy}
             />
           ))}
           {rows.length === 0 && !model.isLoading ? (
@@ -222,7 +223,8 @@ type ProcessRowProps = {
   uptimeSeconds: number
   onCheck: (pid: number, checked: boolean) => void
   onOpen: () => void
-  onRequestTerminate: (items: ProcessEntry[], force: boolean) => void
+  onTerminate: (items: ProcessEntry[], force: boolean) => void
+  killBusy: boolean
 }
 
 const ProcessRow = (props: ProcessRowProps) => {
@@ -234,7 +236,8 @@ const ProcessRow = (props: ProcessRowProps) => {
     uptimeSeconds,
     onCheck,
     onOpen,
-    onRequestTerminate,
+    onTerminate,
+    killBusy,
   } = props
   const hot = item.cpu >= 20
 
@@ -355,17 +358,28 @@ const ProcessRow = (props: ProcessRowProps) => {
               复制 PID
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => onRequestTerminate([item], false)}>
+            <ConfirmSubmenu
+              title={`结束 ${item.name}？`}
+              description={`结束进程（SIGTERM）会请求进程正常退出，未保存的数据可能丢失。 目标：${item.name}（${item.pid}）`}
+              actionText="结束进程"
+              variant="destructive"
+              busy={killBusy}
+              onConfirm={() => onTerminate([item], false)}
+            >
               <X />
               结束进程
-            </DropdownMenuItem>
-            <DropdownMenuItem
+            </ConfirmSubmenu>
+            <ConfirmSubmenu
+              title={`结束 ${item.name}？`}
+              description={`强制结束（SIGKILL）会立刻终止进程，它没有机会保存数据。 目标：${item.name}（${item.pid}）`}
+              actionText="强制结束"
               variant="destructive"
-              onClick={() => onRequestTerminate([item], true)}
+              busy={killBusy}
+              onConfirm={() => onTerminate([item], true)}
             >
               <Trash2 />
               强制结束
-            </DropdownMenuItem>
+            </ConfirmSubmenu>
           </DropdownMenuContent>
         </DropdownMenu>
       </TableCell>

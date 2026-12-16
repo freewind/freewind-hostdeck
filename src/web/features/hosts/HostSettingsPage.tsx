@@ -4,7 +4,7 @@ import type {
   RemoteHostSummary,
 } from "@shared/api-contract"
 import { describeError } from "@shared/format"
-import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { Button } from "@web/components/ui/button"
 import {
@@ -605,7 +605,7 @@ export const HostSettingsPage = ({
         />
       ) : null}
 
-      <ConfirmPopover
+      <ConfirmMenu
         open={deletingHost !== null}
         onOpenChange={(open) => {
           if (!open && !deleteHost.isPending) setDeletingHost(null)

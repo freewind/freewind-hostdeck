@@ -1,7 +1,7 @@
 import type { McpCallRecord, McpServer, McpTool } from "@shared/api-contract"
 import { describeError } from "@shared/format"
 import { ActionButton } from "@web/components/custom/ActionButton"
-import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { Button } from "@web/components/ui/button"
 import {
   Collapsible,
@@ -333,7 +333,7 @@ export const ToolsPanel = (props: ToolsPanelProps) => {
         </div>
       )}
 
-      <ConfirmPopover
+      <ConfirmMenu
         open={pending !== null}
         onOpenChange={(open) => {
           if (!open && !confirming.busy) setPending(null)

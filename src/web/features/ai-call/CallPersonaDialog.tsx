@@ -1,5 +1,5 @@
 import type { AiCallPersona } from "@shared/api-contract"
-import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { Button } from "@web/components/ui/button"
 import {
   Combobox,
@@ -264,7 +264,7 @@ export const CallPersonaDialog = (props: {
         </DialogContent>
       </Dialog>
 
-      <ConfirmPopover
+      <ConfirmMenu
         open={pendingDelete !== null}
         onOpenChange={(open) => {
           if (!open) setPendingDelete(null)

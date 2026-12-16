@@ -1,5 +1,5 @@
 import type { MediaItem } from "@shared/api-contract"
-import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 
 type MediaDeleteDialogProps = {
   open: boolean
@@ -18,7 +18,7 @@ export const MediaDeleteDialog = ({
   onConfirm,
   busy = false,
 }: MediaDeleteDialogProps) => (
-  <ConfirmPopover
+  <ConfirmMenu
     open={open}
     onOpenChange={onOpenChange}
     title={
@@ -68,7 +68,7 @@ export const MediaDeleteDirectoryDialog = ({
   onConfirm,
   busy = false,
 }: MediaDeleteDirectoryDialogProps) => (
-  <ConfirmPopover
+  <ConfirmMenu
     open={open}
     onOpenChange={onOpenChange}
     title={permanent ? "从磁盘永久删除该目录？" : "回收该目录到废纸篓？"}

@@ -1,3 +1,7 @@
+import {
+  ConfirmContextSubmenu,
+  ConfirmSubmenu,
+} from "@web/components/custom/ConfirmMenu"
 import { Button } from "@web/components/ui/button"
 import { ContextMenuItem } from "@web/components/ui/context-menu"
 import {
@@ -8,6 +12,12 @@ import {
 } from "@web/components/ui/dropdown-menu"
 import { cn } from "@web/lib/utils"
 import { ChevronDown, Trash2 } from "lucide-react"
+import type { ReactNode } from "react"
+
+export type PermanentConfirmCopy = {
+  title: ReactNode
+  description?: ReactNode
+}
 
 export type RecycleMenuItemsProps = {
   /** 回收项文案，默认“回收”。 */
@@ -17,6 +27,8 @@ export type RecycleMenuItemsProps = {
   disabled?: boolean
   onRecycle?: () => void
   onPermanentDelete?: () => void
+  /** 提供后在菜单项二级菜单中就地确认并直接执行永久删除。 */
+  permanentConfirm?: PermanentConfirmCopy
 }
 
 /**
@@ -28,6 +40,7 @@ export const RecycleDropdownMenuItems = ({
   disabled = false,
   onRecycle,
   onPermanentDelete,
+  permanentConfirm,
 }: RecycleMenuItemsProps) => (
   <>
     {onRecycle ? (
@@ -37,14 +50,28 @@ export const RecycleDropdownMenuItems = ({
       </DropdownMenuItem>
     ) : null}
     {onPermanentDelete ? (
-      <DropdownMenuItem
-        variant="destructive"
-        disabled={disabled}
-        onClick={onPermanentDelete}
-      >
-        <Trash2 />
-        {permanentLabel}
-      </DropdownMenuItem>
+      permanentConfirm ? (
+        <ConfirmSubmenu
+          title={permanentConfirm.title}
+          description={permanentConfirm.description}
+          actionText={permanentLabel.replace(/^确认/, "")}
+          variant="destructive"
+          disabled={disabled}
+          onConfirm={onPermanentDelete}
+        >
+          <Trash2 />
+          {permanentLabel}
+        </ConfirmSubmenu>
+      ) : (
+        <DropdownMenuItem
+          variant="destructive"
+          disabled={disabled}
+          onClick={onPermanentDelete}
+        >
+          <Trash2 />
+          {permanentLabel}
+        </DropdownMenuItem>
+      )
     ) : null}
   </>
 )
@@ -58,6 +85,7 @@ export const RecycleContextMenuItems = ({
   disabled = false,
   onRecycle,
   onPermanentDelete,
+  permanentConfirm,
 }: RecycleMenuItemsProps) => (
   <>
     {onRecycle ? (
@@ -67,14 +95,28 @@ export const RecycleContextMenuItems = ({
       </ContextMenuItem>
     ) : null}
     {onPermanentDelete ? (
-      <ContextMenuItem
-        variant="destructive"
-        disabled={disabled}
-        onClick={onPermanentDelete}
-      >
-        <Trash2 />
-        {permanentLabel}
-      </ContextMenuItem>
+      permanentConfirm ? (
+        <ConfirmContextSubmenu
+          title={permanentConfirm.title}
+          description={permanentConfirm.description}
+          actionText={permanentLabel.replace(/^确认/, "")}
+          variant="destructive"
+          disabled={disabled}
+          onConfirm={onPermanentDelete}
+        >
+          <Trash2 />
+          {permanentLabel}
+        </ConfirmContextSubmenu>
+      ) : (
+        <ContextMenuItem
+          variant="destructive"
+          disabled={disabled}
+          onClick={onPermanentDelete}
+        >
+          <Trash2 />
+          {permanentLabel}
+        </ContextMenuItem>
+      )
     ) : null}
   </>
 )

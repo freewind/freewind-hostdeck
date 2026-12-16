@@ -1,6 +1,9 @@
-import type { TrafficSnapshot } from "@shared/api-contract"
 import { formatBytes, formatTimestamp } from "@shared/format"
 import { ActionButton } from "@web/components/custom/ActionButton"
+import {
+  ConfirmContextSubmenu,
+  ConfirmSubmenu,
+} from "@web/components/custom/ConfirmMenu"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import { ButtonGroup } from "@web/components/ui/button-group"
@@ -39,19 +42,13 @@ import { Download, MoreHorizontal, Trash2, Upload } from "lucide-react"
 
 type SnapshotListProps = {
   model: ReturnType<typeof useTraffic>
-  onRequestDelete: (snapshot: TrafficSnapshot) => void
   onRequestDeleteSelected: () => void
   onRequestMergeSelected: () => void
 }
 
 /** 快照列表：桌面是页面左栏，手机放在抽屉里填满抽屉高度。 */
 export const SnapshotList = (props: SnapshotListProps) => {
-  const {
-    model,
-    onRequestDelete,
-    onRequestDeleteSelected,
-    onRequestMergeSelected,
-  } = props
+  const { model, onRequestDeleteSelected, onRequestMergeSelected } = props
 
   return (
     <aside className="flex min-h-0 w-full flex-1 flex-col border-b md:w-72 md:flex-none md:border-r md:border-b-0">
@@ -197,13 +194,17 @@ export const SnapshotList = (props: SnapshotListProps) => {
                           >
                             {model.selectionMode ? "退出多选" : "多选…"}
                           </DropdownMenuItem>
-                          <DropdownMenuItem
-                            disabled={model.snapshotWriteBusy}
-                            onClick={() => onRequestDelete(snapshot)}
+                          <ConfirmSubmenu
+                            title="删除这份快照？"
+                            description={`${snapshot.rangeText} 的增量会并入它后面一份，不会被丢掉。`}
+                            actionText="删除"
+                            variant="destructive"
+                            busy={model.snapshotWriteBusy}
+                            onConfirm={() => model.removeSnapshot(snapshot.id)}
                           >
                             <Trash2 />
                             删除快照
-                          </DropdownMenuItem>
+                          </ConfirmSubmenu>
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </ItemActions>
@@ -219,13 +220,17 @@ export const SnapshotList = (props: SnapshotListProps) => {
                   >
                     {model.selectionMode ? "退出多选" : "多选…"}
                   </ContextMenuItem>
-                  <ContextMenuItem
-                    disabled={model.snapshotWriteBusy}
-                    onClick={() => onRequestDelete(snapshot)}
+                  <ConfirmContextSubmenu
+                    title="删除这份快照？"
+                    description={`${snapshot.rangeText} 的增量会并入它后面一份，不会被丢掉。`}
+                    actionText="删除"
+                    variant="destructive"
+                    busy={model.snapshotWriteBusy}
+                    onConfirm={() => model.removeSnapshot(snapshot.id)}
                   >
                     <Trash2 />
                     删除快照
-                  </ContextMenuItem>
+                  </ConfirmContextSubmenu>
                 </ContextMenuContent>
               </ContextMenu>
             )

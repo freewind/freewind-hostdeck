@@ -158,14 +158,24 @@ export const useSystemServices = () => {
       action,
     })
 
-  const requestAction = (action: ServiceAction, target: SystemService) => {
-    if (serviceAction.busy || revealAction.busy) return
+  const guardAction = (target: SystemService): boolean => {
+    if (serviceAction.busy || revealAction.busy) return false
     if (target.requiresRoot) {
       toast.error(
         `${target.label} 位于系统目录，需要 root 权限；此处只提供查看与复制。`
       )
-      return
+      return false
     }
+    return true
+  }
+
+  const runAction = (action: ServiceAction, target: SystemService) => {
+    if (!guardAction(target)) return
+    void run(action, target)
+  }
+
+  const requestAction = (action: ServiceAction, target: SystemService) => {
+    if (!guardAction(target)) return
     if (CONFIRM_REQUIRED.includes(action)) {
       setPending({
         action,
@@ -256,6 +266,7 @@ export const useSystemServices = () => {
     setSortBy: local.setSortBy,
 
     requestAction,
+    runAction,
     pending,
     pendingTarget,
     cancelPending: () => setPending(null),

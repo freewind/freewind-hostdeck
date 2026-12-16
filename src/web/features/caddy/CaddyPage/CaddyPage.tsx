@@ -1,6 +1,6 @@
 import type { CaddyRule, CaddyRuleInput } from "@shared/api-contract"
 import { ActionButton } from "@web/components/custom/ActionButton"
-import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { Button } from "@web/components/ui/button"
 import { Skeleton } from "@web/components/ui/skeleton"
@@ -328,7 +328,7 @@ export const CaddyPage = () => {
         />
       ) : null}
 
-      <ConfirmPopover
+      <ConfirmMenu
         open={applyConfirmOpen}
         onOpenChange={setApplyConfirmOpen}
         title="保存并应用到 Caddyfile？"
@@ -344,7 +344,7 @@ export const CaddyPage = () => {
         onConfirm={() => void confirmApply()}
       />
 
-      <ConfirmPopover
+      <ConfirmMenu
         open={stopConfirmOpen}
         onOpenChange={setStopConfirmOpen}
         title="停止 Caddy 服务？"

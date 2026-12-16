@@ -1,6 +1,6 @@
 import type { FlClashProxyGroup } from "@shared/api-contract"
 import { describeError } from "@shared/format"
-import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { Button } from "@web/components/ui/button"
 import { Card, CardContent } from "@web/components/ui/card"
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
@@ -142,7 +142,7 @@ export const ProxyGroupsPanel = () => {
         onOpenChange={setGroupDialogOpen}
       />
 
-      <ConfirmPopover
+      <ConfirmMenu
         open={confirmDeleteGroup !== null}
         onOpenChange={(open) => {
           if (!open && !deleteGroupSubmit.busy) setConfirmDeleteGroup(null)

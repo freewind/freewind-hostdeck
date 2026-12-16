@@ -1,5 +1,5 @@
 import type { FirewallRule, FirewallToggle } from "@shared/api-contract"
-import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
@@ -383,7 +383,7 @@ export const FirewallPage = () => {
         ) : null}
       </div>
 
-      <ConfirmPopover
+      <ConfirmMenu
         open={pendingToggle !== null}
         onOpenChange={(open) => !open && setPendingToggle(null)}
         title={
@@ -412,7 +412,7 @@ export const FirewallPage = () => {
         }}
       />
 
-      <ConfirmPopover
+      <ConfirmMenu
         open={pendingDelete !== null}
         onOpenChange={(open) => !open && setPendingDelete(null)}
         title="删除防火墙规则"

@@ -1,6 +1,6 @@
 import type { FlClashConnection } from "@shared/api-contract"
 import { describeError, formatBytes } from "@shared/format"
-import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { Button } from "@web/components/ui/button"
 import {
   Card,
@@ -210,7 +210,7 @@ export const ConnectionsList = ({
         )}
       </CardContent>
 
-      <ConfirmPopover
+      <ConfirmMenu
         open={pending !== null}
         onOpenChange={(open) => {
           if (!open && !confirm.busy) setPending(null)

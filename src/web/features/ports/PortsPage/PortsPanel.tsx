@@ -1,5 +1,5 @@
 import { describeError, formatTimestamp } from "@shared/format"
-import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { Button } from "@web/components/ui/button"
 import { Checkbox } from "@web/components/ui/checkbox"
 import {
@@ -138,7 +138,7 @@ export const PortsPanel = () => {
         </span>
       </footer>
 
-      <ConfirmPopover
+      <ConfirmMenu
         open={pendingConfirm !== null}
         onOpenChange={(open) => {
           if (!open) setPendingConfirm(null)

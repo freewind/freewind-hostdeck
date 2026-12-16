@@ -5,7 +5,7 @@ import {
   formatRelativeAge,
   formatTimestamp,
 } from "@shared/format"
-import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
@@ -231,7 +231,7 @@ export const TargetDetailDialog = ({
         </DialogContent>
       </Dialog>
 
-      <ConfirmPopover
+      <ConfirmMenu
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
         title="清除该目标地址的历史流量记录？"

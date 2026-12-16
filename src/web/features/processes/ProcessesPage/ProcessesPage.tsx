@@ -1,6 +1,6 @@
 import type { MachineOverview, ProcessEntry } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
-import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { Button } from "@web/components/ui/button"
 import {
@@ -194,7 +194,6 @@ export const ProcessesPage = () => {
 
       <ProcessTable
         model={model}
-        onRequestTerminate={requestTerminate}
         resources={
           <CollapsibleContent className="border-b bg-muted/20">
             <div className="flex flex-col gap-2 p-3">
@@ -253,7 +252,7 @@ export const ProcessesPage = () => {
 
       <ProcessDetailSheet model={model} onRequestTerminate={requestTerminate} />
 
-      <ConfirmPopover
+      <ConfirmMenu
         open={pending !== null}
         onOpenChange={(open) => {
           if (!open) setPending(null)

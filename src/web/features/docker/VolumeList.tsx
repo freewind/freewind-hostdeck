@@ -1,6 +1,6 @@
 import type { DockerVolume } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
-import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Button } from "@web/components/ui/button"
 import {
@@ -96,7 +96,7 @@ export const VolumeList = () => {
         />
       )}
 
-      <ConfirmPopover
+      <ConfirmMenu
         open={pending !== null}
         onOpenChange={(open) => {
           if (!open && !submission.busy) model.cancelRemove()

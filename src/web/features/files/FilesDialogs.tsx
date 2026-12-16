@@ -1,4 +1,4 @@
-import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
@@ -213,7 +213,7 @@ export const FilesDeleteDialog = ({
   onClose,
   onConfirm,
 }: DeleteDialogProps) => (
-  <ConfirmPopover
+  <ConfirmMenu
     open={state !== null}
     onOpenChange={(next) => !next && onClose()}
     title={state?.title ?? (state?.permanent ? "永久删除" : "回收")}

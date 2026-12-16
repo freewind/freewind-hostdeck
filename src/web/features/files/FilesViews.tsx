@@ -114,6 +114,7 @@ export type FinderItemActions = {
   onRevealParent: (item: FinderItem) => void
   onRename: (item: FinderItem) => void
   onDelete: (items: FinderItem[], permanent?: boolean) => void
+  onDeleteNow: (items: FinderItem[], permanent?: boolean) => void
   onCopyClipboard: (items: FinderItem[]) => void
   onCutClipboard: (items: FinderItem[]) => void
   onPasteHere: () => void
@@ -356,7 +357,11 @@ const ItemRowActionMenu = ({
           recycleLabel={`回收${targets.length > 1 ? ` (${targets.length} 项)` : ""}`}
           permanentLabel={`删除${targets.length > 1 ? ` (${targets.length} 项)` : ""}`}
           onRecycle={() => actions.onDelete(targets, false)}
-          onPermanentDelete={() => actions.onDelete(targets, true)}
+          onPermanentDelete={() => actions.onDeleteNow(targets, true)}
+          permanentConfirm={{
+            title: `永久删除所选的 ${targets.length} 项？`,
+            description: "将从磁盘永久删除以下项目，此操作无法撤销。",
+          }}
         />
       </DropdownMenuContent>
     </DropdownMenu>
@@ -490,7 +495,11 @@ const FinderDirectoryGroupHeader = ({
             <RecycleDropdownMenuItems
               disabled={!canDelete}
               onRecycle={() => actions.onDelete([dirItem], false)}
-              onPermanentDelete={() => actions.onDelete([dirItem], true)}
+              onPermanentDelete={() => actions.onDeleteNow([dirItem], true)}
+              permanentConfirm={{
+                title: `永久删除目录「${dirItem.name}」？`,
+                description: "将从磁盘永久删除该目录及其内容，此操作无法撤销。",
+              }}
             />
           </DropdownMenuContent>
         </DropdownMenu>
@@ -516,7 +525,11 @@ const FinderDirectoryGroupHeader = ({
         <RecycleContextMenuItems
           disabled={!canDelete}
           onRecycle={() => actions.onDelete([dirItem], false)}
-          onPermanentDelete={() => actions.onDelete([dirItem], true)}
+          onPermanentDelete={() => actions.onDeleteNow([dirItem], true)}
+          permanentConfirm={{
+            title: `永久删除目录「${dirItem.name}」？`,
+            description: "将从磁盘永久删除该目录及其内容，此操作无法撤销。",
+          }}
         />
       </ContextMenuContent>
     </ContextMenu>

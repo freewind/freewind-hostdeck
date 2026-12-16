@@ -1,6 +1,5 @@
-import type { TrafficSnapshot } from "@shared/api-contract"
 import { describeError, formatBytes } from "@shared/format"
-import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { Button } from "@web/components/ui/button"
 import {
@@ -128,17 +127,8 @@ export const TrafficPage = () => {
     }
   }
 
-  const requestDeleteSnapshot = (snapshot: TrafficSnapshot) =>
-    setPendingConfirm({
-      title: "删除这份快照？",
-      description: `${snapshot.rangeText} 的增量会并入它后面一份，不会被丢掉。`,
-      confirmText: "删除",
-      onConfirm: () => model.removeSnapshot(snapshot.id),
-    })
-
   const snapshotListProps = {
     model,
-    onRequestDelete: requestDeleteSnapshot,
     onRequestDeleteSelected: () =>
       setPendingConfirm({
         title: `删除选中的 ${model.selectedSnapshotCount} 份快照？`,
@@ -256,14 +246,6 @@ export const TrafficPage = () => {
           scopeText={scopeText}
           resetKey={detailResetKey}
           onCopy={copyText}
-          onRequestKill={(label, pids) =>
-            setPendingConfirm({
-              title: `结束 ${label} 的 ${pids.length} 个进程？`,
-              description: `PID: ${pids.join(", ")}。进程被结束后不可恢复。`,
-              confirmText: "结束进程",
-              onConfirm: () => model.terminate(label, pids),
-            })
-          }
         />
       </div>
 
@@ -289,7 +271,7 @@ export const TrafficPage = () => {
         </span>
       </footer>
 
-      <ConfirmPopover
+      <ConfirmMenu
         open={pendingConfirm !== null}
         onOpenChange={(open) => {
           if (!open) setPendingConfirm(null)

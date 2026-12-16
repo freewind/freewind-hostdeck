@@ -1,6 +1,6 @@
 import type { McpServer } from "@shared/api-contract"
 import { ActionButton } from "@web/components/custom/ActionButton"
-import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { Button } from "@web/components/ui/button"
 import { Separator } from "@web/components/ui/separator"
 import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
@@ -355,7 +355,7 @@ export const ServerDetail = (props: ServerDetailProps) => {
         </div>
       </div>
 
-      <ConfirmPopover
+      <ConfirmMenu
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
         title={<>删除服务器「{server.config.name}」？</>}

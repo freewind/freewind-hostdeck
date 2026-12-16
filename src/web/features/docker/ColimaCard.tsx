@@ -1,5 +1,5 @@
 import type { DockerColimaStatus } from "@shared/api-contract"
-import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Button } from "@web/components/ui/button"
 import {
@@ -118,7 +118,7 @@ export const ColimaCard = (props: ColimaCardProps) => {
         )}
       </CardContent>
 
-      <ConfirmPopover
+      <ConfirmMenu
         open={pending !== null}
         onOpenChange={(open) => {
           if (!open && !submission.busy) model.cancelAction()

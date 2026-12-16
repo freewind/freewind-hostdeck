@@ -11,7 +11,7 @@ import { rebuildFsIndex as rebuildFsIndexApi } from "@shared/client-api"
 import { describeError, formatBytes, formatTimestamp } from "@shared/format"
 import { fsIndexRebuildTaskTarget } from "@shared/task-targets"
 import { useQueryClient } from "@tanstack/react-query"
-import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
@@ -1019,7 +1019,7 @@ export const FsIndexPage = () => {
       </div>
 
       {/* 全量重扫确认弹窗 */}
-      <ConfirmPopover
+      <ConfirmMenu
         open={fullConfirmDialog.open}
         onOpenChange={(open) =>
           setFullConfirmDialog((prev) => ({ ...prev, open }))
@@ -1048,7 +1048,7 @@ export const FsIndexPage = () => {
       />
 
       {/* 清空索引确认弹窗 */}
-      <ConfirmPopover
+      <ConfirmMenu
         open={cleanDialogOpen}
         onOpenChange={setCleanDialogOpen}
         title="确认清空文件索引？"

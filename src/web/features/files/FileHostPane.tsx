@@ -338,6 +338,25 @@ export const FileHostPane = ({
     }
   }
 
+  const deletePermanentNow = async (targets: FinderItem[]) => {
+    setBusy(true)
+    try {
+      const reqId = newRequestId()
+      await deleteEntries(
+        reqId,
+        targets.map((t) => t.path),
+        { permanent: true, hostId: pane.hostId }
+      )
+      toast.success(`已永久删除 ${targets.length} 项`)
+      setSelectedPaths(new Set())
+      refreshPane()
+    } catch (error) {
+      toast.error(describeError(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const handleUploadFiles = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return
     const files = Array.from(fileList)
@@ -805,12 +824,18 @@ export const FileHostPane = ({
                           重命名
                         </DropdownMenuItem>
                         <RecycleDropdownMenuItems
+                          disabled={busy}
                           onRecycle={() =>
                             openDeleteFor(targetItemsFor(item), false)
                           }
                           onPermanentDelete={() =>
-                            openDeleteFor(targetItemsFor(item), true)
+                            void deletePermanentNow(targetItemsFor(item))
                           }
+                          permanentConfirm={{
+                            title: `永久删除所选的 ${targetItemsFor(item).length} 项？`,
+                            description:
+                              "此操作将从目标主机磁盘永久删除以下项目，无法撤销。",
+                          }}
                         />
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -893,12 +918,18 @@ export const FileHostPane = ({
                       重命名
                     </ContextMenuItem>
                     <RecycleContextMenuItems
+                      disabled={busy}
                       onRecycle={() =>
                         openDeleteFor(targetItemsFor(item), false)
                       }
                       onPermanentDelete={() =>
-                        openDeleteFor(targetItemsFor(item), true)
+                        void deletePermanentNow(targetItemsFor(item))
                       }
+                      permanentConfirm={{
+                        title: `永久删除所选的 ${targetItemsFor(item).length} 项？`,
+                        description:
+                          "此操作将从目标主机磁盘永久删除以下项目，无法撤销。",
+                      }}
                     />
                   </ContextMenuContent>
                 </ContextMenu>

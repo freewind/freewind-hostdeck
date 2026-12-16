@@ -1,6 +1,6 @@
 import type { DockerContainer } from "@shared/api-contract"
 import { ActionButton } from "@web/components/custom/ActionButton"
-import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
@@ -193,7 +193,7 @@ export const ContainerList = () => {
         }}
       />
 
-      <ConfirmPopover
+      <ConfirmMenu
         open={pending !== null}
         onOpenChange={(open) => {
           if (!open && !submission.busy) model.cancelDanger()

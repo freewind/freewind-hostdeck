@@ -1,6 +1,6 @@
 import type { CaddyValidateResult } from "@shared/api-contract"
 import { ActionButton } from "@web/components/custom/ActionButton"
-import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { Button } from "@web/components/ui/button"
 import {
   BARE_IDEA_EDITOR_FEATURES,
@@ -122,7 +122,7 @@ export const ConfigEditorPanel = (props: ConfigEditorPanelProps) => {
         onValueChange={props.onChange}
       />
 
-      <ConfirmPopover
+      <ConfirmMenu
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         title="保存并应用 Caddyfile？"

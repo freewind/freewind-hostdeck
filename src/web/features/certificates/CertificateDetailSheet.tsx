@@ -9,7 +9,7 @@ import type {
 import { buildCertificateDownloadUrl } from "@shared/client-api"
 import { describeError } from "@shared/format"
 import { ActionButton } from "@web/components/custom/ActionButton"
-import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
 import { Button, buttonVariants } from "@web/components/ui/button"
@@ -524,7 +524,7 @@ const CertificateDetailBody = ({
         </SheetContent>
       </Sheet>
 
-      <ConfirmPopover
+      <ConfirmMenu
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
         title="从钥匙串删除证书？"

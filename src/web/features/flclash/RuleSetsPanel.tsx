@@ -11,7 +11,7 @@ import {
 } from "@shared/flclash-rules"
 import { describeError, formatTimestamp } from "@shared/format"
 import { ActionButton } from "@web/components/custom/ActionButton"
-import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import {
   TABLE_PAGE_SIZE,
   TablePagination,
@@ -522,7 +522,7 @@ const RuleSetEditor = (props: {
         </div>
       </CardContent>
 
-      <ConfirmPopover
+      <ConfirmMenu
         open={confirmDelete}
         onOpenChange={(open) => {
           if (!open && !deleteConfirm.busy) setConfirmDelete(false)

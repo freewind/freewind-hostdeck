@@ -1,6 +1,6 @@
 import type { MihomoTrafficStatus } from "@shared/api-contract"
 import { describeError, formatBytes, formatTimestamp } from "@shared/format"
-import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
@@ -325,7 +325,7 @@ export const ManagementTab = ({ status }: ManagementTabProps) => {
         </CardContent>
       </Card>
 
-      <ConfirmPopover
+      <ConfirmMenu
         open={Boolean(pendingPurge)}
         onOpenChange={(open) => {
           if (!open && !purgeMutation.isPending) setPendingPurge(null)

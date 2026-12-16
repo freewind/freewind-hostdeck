@@ -1,5 +1,5 @@
 import type { SystemService } from "@shared/api-contract"
-import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
+import { ConfirmMenu, ConfirmSubmenu } from "@web/components/custom/ConfirmMenu"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
@@ -163,9 +163,10 @@ const ServiceRowActions = (props: {
   fileName: string
   busy: boolean
   onAction: (action: ServiceAction, service: SystemService) => void
+  onRunAction: (action: ServiceAction, service: SystemService) => void
   onReveal: (service: SystemService) => void
 }) => {
-  const { service, fileName, busy, onAction, onReveal } = props
+  const { service, fileName, busy, onAction, onRunAction, onReveal } = props
   const displayName = shortServiceName(service.label)
 
   return (
@@ -239,14 +240,31 @@ const ServiceRowActions = (props: {
           </DropdownMenuItem>
           {service.requiresRoot ? null : (
             <>
-              <DropdownMenuItem
-                onClick={() =>
-                  onAction(service.disabled ? "enable" : "disable", service)
-                }
-              >
-                <Power aria-hidden="true" className="size-3.5" />
-                {service.disabled ? "启用开机自启" : "禁用开机自启"}
-              </DropdownMenuItem>
+              {service.disabled ? (
+                <DropdownMenuItem onClick={() => onAction("enable", service)}>
+                  <Power aria-hidden="true" className="size-3.5" />
+                  启用开机自启
+                </DropdownMenuItem>
+              ) : (
+                <ConfirmSubmenu
+                  title={`禁用服务「${displayName}」？`}
+                  description={
+                    <>
+                      {CONFIRM_COPY.disable.description}
+                      <span className="mt-1.5 block font-mono text-[11px] break-all">
+                        {service.label} ({fileName})
+                      </span>
+                    </>
+                  }
+                  actionText="禁用"
+                  variant="destructive"
+                  busy={busy}
+                  onConfirm={() => onRunAction("disable", service)}
+                >
+                  <Power aria-hidden="true" className="size-3.5" />
+                  禁用开机自启
+                </ConfirmSubmenu>
+              )}
               {service.loaded ? (
                 <DropdownMenuItem onClick={() => onAction("load", service)}>
                   <RefreshCw aria-hidden="true" className="size-3.5" />
@@ -254,20 +272,42 @@ const ServiceRowActions = (props: {
                 </DropdownMenuItem>
               ) : null}
               <DropdownMenuSeparator />
-              <DropdownMenuItem
-                className="text-destructive focus:text-destructive"
-                onClick={() => onAction("unload", service)}
+              <ConfirmSubmenu
+                title={`卸载并移到废纸篓「${displayName}」？`}
+                description={
+                  <>
+                    {CONFIRM_COPY.unload.description}
+                    <span className="mt-1.5 block font-mono text-[11px] break-all">
+                      {service.filePath}
+                    </span>
+                  </>
+                }
+                actionText="卸载"
+                variant="destructive"
+                busy={busy}
+                onConfirm={() => onRunAction("unload", service)}
               >
                 <Trash2 aria-hidden="true" className="size-3.5" />
                 卸载
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                className="text-destructive focus:text-destructive"
-                onClick={() => onAction("trash", service)}
+              </ConfirmSubmenu>
+              <ConfirmSubmenu
+                title={`把「${displayName}」移入回收站？`}
+                description={
+                  <>
+                    {CONFIRM_COPY.trash.description}
+                    <span className="mt-1.5 block font-mono text-[11px] break-all">
+                      {service.filePath}
+                    </span>
+                  </>
+                }
+                actionText="移入回收站"
+                variant="destructive"
+                busy={busy}
+                onConfirm={() => onRunAction("trash", service)}
               >
                 <Trash2 aria-hidden="true" className="size-3.5" />
                 移入回收站
-              </DropdownMenuItem>
+              </ConfirmSubmenu>
             </>
           )}
         </DropdownMenuContent>
@@ -635,6 +675,7 @@ export const SystemServicesPage = () => {
                                 fileName={fileName}
                                 busy={model.isPending}
                                 onAction={model.requestAction}
+                                onRunAction={model.runAction}
                                 onReveal={model.reveal}
                               />
                             </div>
@@ -784,6 +825,7 @@ export const SystemServicesPage = () => {
                           fileName={fileName}
                           busy={model.isPending}
                           onAction={model.requestAction}
+                          onRunAction={model.runAction}
                           onReveal={model.reveal}
                         />
                         {hasLogs ? (
@@ -828,7 +870,7 @@ export const SystemServicesPage = () => {
         )}
       </div>
 
-      <ConfirmPopover
+      <ConfirmMenu
         open={model.pending !== null}
         onOpenChange={(open) => {
           if (!open && !confirm.busy) model.cancelPending()

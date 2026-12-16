@@ -1,6 +1,6 @@
 import type { AiTopicThread } from "@shared/api-contract"
 import { describeError } from "@shared/format"
-import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { Button } from "@web/components/ui/button"
 import {
   Collapsible,
@@ -325,7 +325,7 @@ export const ThreadPanel = (props: ThreadPanelProps) => {
         </DialogContent>
       </Dialog>
 
-      <ConfirmPopover
+      <ConfirmMenu
         open={pendingDelete !== null}
         onOpenChange={(open) => {
           if (!open) setPendingDelete(null)
