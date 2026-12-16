@@ -63,12 +63,13 @@ import { ProcessesPage } from "@web/features/processes/ProcessesPage"
 import { SystemServicesPage } from "@web/features/system-services/SystemServicesPage"
 import { TaskCenter } from "@web/features/tasks/TaskCenter"
 import { TrafficPage } from "@web/features/traffic/TrafficPage"
-import { ArrowLeft, MoreVertical } from "lucide-react"
+import { ArrowLeft, ArrowRight, MoreVertical } from "lucide-react"
 import {
   useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react"
@@ -136,6 +137,62 @@ const useFeatureNavigation = () => {
     () => window.history.state !== null,
     () => false
   )
+  const historyNavRef = useRef<{ index: number; length: number }>({
+    index: 0,
+    length: 1,
+  })
+  const lastLocationHrefRef = useRef(
+    typeof window === "undefined" ? "" : window.location.href
+  )
+  const popDirectionRef = useRef<"back" | "forward" | null>(null)
+  const subscribeForwardHistory = useCallback(
+    (onStoreChange: () => void) => {
+      const handlePopState = (event: PopStateEvent) => {
+        popDirectionRef.current = event.state === null ? "back" : "forward"
+      }
+      window.addEventListener("popstate", handlePopState)
+      const syncPosition = () => {
+        const nextHref = window.location.href
+        const prevHref = lastLocationHrefRef.current
+        lastLocationHrefRef.current = nextHref
+        const popDir = popDirectionRef.current
+        popDirectionRef.current = null
+        if (nextHref === prevHref) return
+        const prev = historyNavRef.current
+        if (popDir === "back") {
+          historyNavRef.current = {
+            ...prev,
+            index: Math.max(0, prev.index - 1),
+          }
+        } else if (popDir === "forward") {
+          historyNavRef.current = {
+            ...prev,
+            index: Math.min(prev.length - 1, prev.index + 1),
+          }
+        } else {
+          const nextIndex = prev.index + 1
+          historyNavRef.current = {
+            index: nextIndex,
+            length: nextIndex + 1,
+          }
+        }
+        onStoreChange()
+      }
+      const unsubscribe = router.history.subscribe(syncPosition)
+      return () => {
+        window.removeEventListener("popstate", handlePopState)
+        unsubscribe()
+      }
+    },
+    [router]
+  )
+  const canGoForward = useSyncExternalStore(
+    subscribeForwardHistory,
+    () =>
+      historyNavRef.current.index < historyNavRef.current.length - 1 &&
+      window.history.state !== null,
+    () => false
+  )
 
   const selectFeature = (next: FeatureKey): void => {
     if (next === feature) return
@@ -176,6 +233,7 @@ const useFeatureNavigation = () => {
     hostParam: search.host,
     networkTab,
     canGoBack,
+    canGoForward,
     selectFeature,
     selectNetworkTab,
   }
@@ -189,6 +247,7 @@ export const App = () => {
     hostParam,
     networkTab,
     canGoBack,
+    canGoForward,
     selectFeature,
     selectNetworkTab,
   } = useFeatureNavigation()
@@ -249,6 +308,11 @@ export const App = () => {
 
   const goBack = (): void => {
     window.history.back()
+  }
+
+  const goForward = (): void => {
+    if (!canGoForward) return
+    window.history.forward()
   }
 
   /** 定位到 Pi 页的「AI助手」子标签；即使已在 Pi 页，也要改写 piTab 参数。 */
@@ -358,6 +422,16 @@ export const App = () => {
                   <ArrowLeft />
                 </Button>
               ) : null}
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="向前"
+                title="向前"
+                disabled={!canGoForward}
+                onClick={goForward}
+              >
+                <ArrowRight />
+              </Button>
               <div className="ml-auto flex items-center gap-2">
                 <AiAssistantButton />
                 <QueryClientProvider client={scopedQueryClient}>
