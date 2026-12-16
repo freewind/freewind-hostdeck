@@ -114,8 +114,9 @@ describe("ProxyGroups", () => {
       })
     })
 
-    expect(await screen.findByText("42ms")).toBeTruthy()
-    expect(screen.getByText("118ms")).toBeTruthy()
-    expect(screen.getAllByText("42 ms")).toHaveLength(2)
+    await waitFor(() => {
+      expect(screen.getAllByText("42 ms")).toHaveLength(3)
+    })
+    expect(screen.getByText("118 ms")).toBeTruthy()
   })
 })

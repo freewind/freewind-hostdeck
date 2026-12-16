@@ -69,6 +69,34 @@ const latestDelayOf = (proxy: FlClashProxy | undefined): number | null => {
   return last && last.delay > 0 ? last.delay : null
 }
 
+const delayBadgeTone = (delay: number): string => {
+  if (delay <= 150) {
+    return "border-emerald-500/35 bg-emerald-500/15 text-emerald-700 dark:border-emerald-400/35 dark:bg-emerald-500/20 dark:text-emerald-300"
+  }
+  if (delay <= 400) {
+    return "border-amber-500/35 bg-amber-500/15 text-amber-800 dark:border-amber-400/35 dark:bg-amber-500/20 dark:text-amber-300"
+  }
+  return "border-rose-500/35 bg-rose-500/15 text-rose-700 dark:border-rose-400/35 dark:bg-rose-500/20 dark:text-rose-300"
+}
+
+const DelayPill = ({
+  delay,
+  inverted = false,
+}: {
+  delay: number
+  inverted?: boolean
+}) => (
+  <span
+    className={`inline-flex shrink-0 items-center rounded border px-1.5 py-0.5 text-[11px] leading-none font-semibold tabular-nums ${
+      inverted
+        ? "border-primary-foreground/30 bg-primary-foreground/15 text-primary-foreground"
+        : delayBadgeTone(delay)
+    }`}
+  >
+    {`${delay} ms`}
+  </span>
+)
+
 const resolveDelayOf = (
   name: string,
   proxyByName: ReadonlyMap<string, FlClashProxy>,
@@ -267,9 +295,7 @@ export const ProxyGroups = ({
                           </Badge>
                         ) : null}
                         {selectedDelay !== null ? (
-                          <Badge variant="secondary" className="tabular-nums">
-                            {`${selectedDelay} ms`}
-                          </Badge>
+                          <DelayPill delay={selectedDelay} />
                         ) : null}
                       </span>
                     </TableCell>
@@ -338,8 +364,11 @@ export const ProxyGroups = ({
                                 >
                                   <span>{member}</span>
                                   {memberDelay !== null ? (
-                                    <span className="ml-1 opacity-75 tabular-nums">
-                                      {`${memberDelay}ms`}
+                                    <span className="ml-1.5">
+                                      <DelayPill
+                                        delay={memberDelay}
+                                        inverted={active}
+                                      />
                                     </span>
                                   ) : null}
                                 </Button>
@@ -376,8 +405,8 @@ export const ProxyGroups = ({
                                     {testingMember ? (
                                       <span className="opacity-75">…</span>
                                     ) : memberDelay !== null ? (
-                                      <span className="text-muted-foreground tabular-nums">
-                                        {`${memberDelay}ms`}
+                                      <span className="ml-1">
+                                        <DelayPill delay={memberDelay} />
                                       </span>
                                     ) : null}
                                   </button>
@@ -434,8 +463,8 @@ export const ProxyGroups = ({
                                 {testingMember ? (
                                   <span className="ml-1 opacity-75">…</span>
                                 ) : memberDelay !== null ? (
-                                  <span className="ml-1 text-muted-foreground tabular-nums">
-                                    {`${memberDelay}ms`}
+                                  <span className="ml-1.5">
+                                    <DelayPill delay={memberDelay} />
                                   </span>
                                 ) : null}
                               </Button>
