@@ -1,18 +1,9 @@
 import type { FrpProxy, FrpProxyType } from "@shared/api-contract"
 import { formatTimestamp } from "@shared/format"
 import { ActionButton } from "@web/components/custom/ActionButton"
+import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@web/components/ui/alert-dialog"
 import { Button } from "@web/components/ui/button"
 import {
   Card,
@@ -61,7 +52,6 @@ import {
   RotateCcw,
   Search,
   Square,
-  Trash2,
 } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
@@ -520,77 +510,47 @@ export const FrpPage = () => {
         />
       ) : null}
 
-      <AlertDialog open={discardOpen} onOpenChange={setDiscardOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>放弃未保存的 FRP 改动？</AlertDialogTitle>
-            <AlertDialogDescription>
-              重新读取磁盘配置，当前草稿将丢弃；读取失败则保留草稿。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>保留草稿</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void model.discardDraft()}>
-              放弃并重新读取
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-      <AlertDialog
+      <ConfirmPopover
+        open={discardOpen}
+        onOpenChange={setDiscardOpen}
+        title="放弃未保存的 FRP 改动？"
+        description="重新读取磁盘配置，当前草稿将丢弃；读取失败则保留草稿。"
+        actionText="放弃并重新读取"
+        variant="destructive"
+        onConfirm={() => {
+          setDiscardOpen(false)
+          void model.discardDraft()
+        }}
+      />
+      <ConfirmPopover
         open={pendingDelete !== null}
         onOpenChange={(open) => {
           if (!open) setPendingDelete(null)
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              删除隧道 {pendingDelete?.name}？
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              删除后该映射从配置中移除；需保存并重载 frpc
-              才会生效，删除不可恢复。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => {
-                if (pendingDelete) model.remove(pendingDelete.name)
-                setPendingDelete(null)
-              }}
-            >
-              <Trash2 />
-              删除
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-      <AlertDialog open={stopConfirmOpen} onOpenChange={setStopConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>停止 FRP 服务？</AlertDialogTitle>
-            <AlertDialogDescription>
-              将停止服务 {server?.launchdLabel}
-              ，所有通过 frpc 映射的公网隧道会立即中断，直到再次启动。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={model.serviceBusy}>
-              取消
-            </AlertDialogCancel>
-            <ActionButton
-              variant="destructive"
-              busy={model.serviceBusy}
-              busyLabel="停止中…"
-              onClick={() => void confirmStopService()}
-            >
-              停止服务
-            </ActionButton>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={<>删除隧道 {pendingDelete?.name}？</>}
+        description="删除后该映射从配置中移除；需保存并重载 frpc 才会生效，删除不可恢复。"
+        actionText="删除"
+        variant="destructive"
+        onConfirm={() => {
+          if (pendingDelete) model.remove(pendingDelete.name)
+          setPendingDelete(null)
+        }}
+      />
+      <ConfirmPopover
+        open={stopConfirmOpen}
+        onOpenChange={setStopConfirmOpen}
+        title="停止 FRP 服务？"
+        description={
+          <>
+            将停止服务 {server?.launchdLabel}
+            ，所有通过 frpc 映射的公网隧道会立即中断，直到再次启动。
+          </>
+        }
+        actionText="停止服务"
+        variant="destructive"
+        busy={model.serviceBusy}
+        onConfirm={() => void confirmStopService()}
+      />
     </div>
   )
 }

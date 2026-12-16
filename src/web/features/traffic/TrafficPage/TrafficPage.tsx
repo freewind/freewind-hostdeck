@@ -1,16 +1,7 @@
 import type { TrafficSnapshot } from "@shared/api-contract"
 import { describeError, formatBytes } from "@shared/format"
-import { ActionButton } from "@web/components/custom/ActionButton"
+import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@web/components/ui/alert-dialog"
 import { Button } from "@web/components/ui/button"
 import {
   Sheet,
@@ -298,38 +289,20 @@ export const TrafficPage = () => {
         </span>
       </footer>
 
-      <AlertDialog
+      <ConfirmPopover
         open={pendingConfirm !== null}
         onOpenChange={(open) => {
-          if (!open) {
-            setPendingConfirm(null)
-          }
+          if (!open) setPendingConfirm(null)
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{pendingConfirm?.title}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {pendingConfirm?.description}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={submission.busy}>
-              取消
-            </AlertDialogCancel>
-            <ActionButton
-              busy={submission.busy}
-              busyLabel="执行中…"
-              onClick={() => {
-                if (pendingConfirm)
-                  void submission.submit(pendingConfirm.onConfirm)
-              }}
-            >
-              {pendingConfirm?.confirmText ?? "确认"}
-            </ActionButton>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={pendingConfirm?.title ?? ""}
+        description={pendingConfirm?.description}
+        actionText={pendingConfirm?.confirmText ?? "执行"}
+        variant="destructive"
+        busy={submission.busy}
+        onConfirm={() => {
+          if (pendingConfirm) return submission.submit(pendingConfirm.onConfirm)
+        }}
+      />
     </div>
   )
 }

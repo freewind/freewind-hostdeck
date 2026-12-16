@@ -5,16 +5,7 @@ import {
   formatRelativeAge,
   formatTimestamp,
 } from "@shared/format"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@web/components/ui/alert-dialog"
+import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
@@ -240,29 +231,21 @@ export const TargetDetailDialog = ({
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>清除该目标地址的历史流量记录？</AlertDialogTitle>
-            <AlertDialogDescription>
-              将永久删除目标「{target}
-              」在全部时间段内的聚合流量记录，此操作不可撤销。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={purgeMutation.isPending}>
-              取消
-            </AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              disabled={purgeMutation.isPending}
-              onClick={handleDeleteTarget}
-            >
-              {purgeMutation.isPending ? "清理中…" : "确认清除"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmPopover
+        open={confirmDelete}
+        onOpenChange={setConfirmDelete}
+        title="清除该目标地址的历史流量记录？"
+        description={
+          <>
+            将永久删除目标「{target}
+            」在全部时间段内的聚合流量记录，此操作不可撤销。
+          </>
+        }
+        actionText="清除记录"
+        variant="destructive"
+        busy={purgeMutation.isPending}
+        onConfirm={() => void handleDeleteTarget()}
+      />
     </>
   )
 }

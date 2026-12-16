@@ -1,16 +1,7 @@
 import type { SystemService } from "@shared/api-contract"
-import { ActionButton } from "@web/components/custom/ActionButton"
+import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@web/components/ui/alert-dialog"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
@@ -837,44 +828,34 @@ export const SystemServicesPage = () => {
         )}
       </div>
 
-      <AlertDialog
+      <ConfirmPopover
         open={model.pending !== null}
         onOpenChange={(open) => {
           if (!open && !confirm.busy) model.cancelPending()
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {pendingCopy && model.pending
-                ? `${pendingCopy.title}「${shortServiceName(model.pending.label)}」？`
-                : ""}
-            </AlertDialogTitle>
-            <AlertDialogDescription className="space-y-1.5">
-              <span className="block">{pendingCopy?.description ?? ""}</span>
-              {model.pending ? (
-                <span className="block font-mono text-xs break-all">
-                  {model.pending.action === "unload" ||
-                  model.pending.action === "trash"
-                    ? model.pending.filePath
-                    : `${model.pending.label} (${plistFileName(model.pending.filePath)})`}
-                </span>
-              ) : null}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={confirm.busy}>取消</AlertDialogCancel>
-            <ActionButton
-              variant={pendingCopy?.danger ? "destructive" : "default"}
-              busy={confirm.busy}
-              busyLabel="执行中…"
-              onClick={() => void confirm.submit(model.confirmPending)}
-            >
-              {pendingCopy?.confirmLabel ?? "确认"}
-            </ActionButton>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={
+          pendingCopy && model.pending
+            ? `${pendingCopy.title}「${shortServiceName(model.pending.label)}」？`
+            : ""
+        }
+        description={
+          <>
+            <span className="block">{pendingCopy?.description ?? ""}</span>
+            {model.pending ? (
+              <span className="mt-1.5 block font-mono text-[11px] break-all">
+                {model.pending.action === "unload" ||
+                model.pending.action === "trash"
+                  ? model.pending.filePath
+                  : `${model.pending.label} (${plistFileName(model.pending.filePath)})`}
+              </span>
+            ) : null}
+          </>
+        }
+        actionText={pendingCopy?.confirmLabel.replace(/^确认/, "") ?? "执行"}
+        variant={pendingCopy?.danger ? "destructive" : "default"}
+        busy={confirm.busy}
+        onConfirm={() => confirm.submit(model.confirmPending)}
+      />
     </div>
   )
 }

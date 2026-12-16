@@ -1,14 +1,5 @@
 import type { AiCallPersona } from "@shared/api-contract"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@web/components/ui/alert-dialog"
+import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
 import { Button } from "@web/components/ui/button"
 import {
   Combobox,
@@ -273,42 +264,27 @@ export const CallPersonaDialog = (props: {
         </DialogContent>
       </Dialog>
 
-      <AlertDialog
+      <ConfirmPopover
         open={pendingDelete !== null}
         onOpenChange={(open) => {
           if (!open) setPendingDelete(null)
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              删除角色「{pendingDelete?.name}」？
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              用这个角色的历史通话仍能回看，但不能继续。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                const target = pendingDelete
-                setPendingDelete(null)
-                if (!target) return
-                remove.mutate(target.id, {
-                  onSuccess: () => toast.success("角色已删除"),
-                  onError: (error) =>
-                    toast.error(
-                      error instanceof Error ? error.message : "删除失败"
-                    ),
-                })
-              }}
-            >
-              删除
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={<>删除角色「{pendingDelete?.name}」？</>}
+        description="用这个角色的历史通话仍能回看，但不能继续。"
+        actionText="删除"
+        variant="destructive"
+        busy={remove.isPending}
+        onConfirm={() => {
+          const target = pendingDelete
+          setPendingDelete(null)
+          if (!target) return
+          remove.mutate(target.id, {
+            onSuccess: () => toast.success("角色已删除"),
+            onError: (error) =>
+              toast.error(error instanceof Error ? error.message : "删除失败"),
+          })
+        }}
+      />
     </>
   )
 }

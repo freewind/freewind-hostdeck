@@ -11,19 +11,11 @@ import {
 } from "@shared/flclash-rules"
 import { describeError, formatTimestamp } from "@shared/format"
 import { ActionButton } from "@web/components/custom/ActionButton"
+import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
 import {
   TABLE_PAGE_SIZE,
   TablePagination,
 } from "@web/components/custom/TablePagination"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@web/components/ui/alert-dialog"
 import { Button } from "@web/components/ui/button"
 import {
   Card,
@@ -530,36 +522,18 @@ const RuleSetEditor = (props: {
         </div>
       </CardContent>
 
-      <AlertDialog
+      <ConfirmPopover
         open={confirmDelete}
         onOpenChange={(open) => {
           if (!open && !deleteConfirm.busy) setConfirmDelete(false)
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {`删除规则集「${props.ruleSet.name}」？`}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {`会删除数据库记录（共 ${props.ruleSet.rules.length} 条规则）并移除导出的本地 YAML 文件（${props.ruleSet.slug}.yaml）。如果 FlClash 的脚本或配置仍在引用它，请同步更新。`}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleteConfirm.busy}>
-              取消
-            </AlertDialogCancel>
-            <ActionButton
-              variant="destructive"
-              busy={deleteConfirm.busy}
-              busyLabel="删除中…"
-              onClick={() => void deleteConfirm.submit(executeDelete)}
-            >
-              确认删除
-            </ActionButton>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={`删除规则集「${props.ruleSet.name}」？`}
+        description={`会删除数据库记录（共 ${props.ruleSet.rules.length} 条规则）并移除导出的本地 YAML 文件（${props.ruleSet.slug}.yaml）。如果 FlClash 的脚本或配置仍在引用它，请同步更新。`}
+        actionText="删除"
+        variant="destructive"
+        busy={deleteConfirm.busy}
+        onConfirm={() => void deleteConfirm.submit(executeDelete)}
+      />
     </Card>
   )
 }

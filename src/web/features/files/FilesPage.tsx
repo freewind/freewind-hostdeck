@@ -18,17 +18,8 @@ import {
 import { describeError, formatBytes } from "@shared/format"
 import { LOCAL_HOST_ID } from "@shared/hosts"
 import { useQueryClient } from "@tanstack/react-query"
+import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@web/components/ui/alert-dialog"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
@@ -1886,40 +1877,31 @@ export const FilesPage = () => {
       />
 
       {/* 含子目录大数量确认 AlertDialog */}
-      <AlertDialog
+      <ConfirmPopover
         open={includeSubdirsConfirm.open}
         onOpenChange={(open) =>
           setIncludeSubdirsConfirm((prev) => ({ ...prev, open }))
         }
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>确认展开全部子目录与文件？</AlertDialogTitle>
-            <AlertDialogDescription>
-              目录{" "}
-              <span className="font-mono text-foreground">
-                {includeSubdirsConfirm.dirPath}
-              </span>{" "}
-              下预计包含约{" "}
-              <strong className="text-foreground">
-                {includeSubdirsConfirm.count.toLocaleString()}
-              </strong>{" "}
-              个子目录与文件，一次性加载全部条目可能需要一点时间。是否继续打开「含子目录」？
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                setIncludeSubdirsConfirm((prev) => ({ ...prev, open: false }))
-                toggleIncludeSubdirs()
-              }}
-            >
-              继续展开全部
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title="展开全部子目录与文件？"
+        description={
+          <>
+            目录{" "}
+            <span className="font-mono text-foreground">
+              {includeSubdirsConfirm.dirPath}
+            </span>{" "}
+            下预计包含约{" "}
+            <strong className="text-foreground">
+              {includeSubdirsConfirm.count.toLocaleString()}
+            </strong>{" "}
+            个子目录与文件，一次性加载全部条目可能需要一点时间。
+          </>
+        }
+        actionText="展开全部"
+        onConfirm={() => {
+          setIncludeSubdirsConfirm((prev) => ({ ...prev, open: false }))
+          toggleIncludeSubdirs()
+        }}
+      />
 
       {/* 前往文件夹弹窗 (⌘⇧G) */}
       <FilesGoToFolderDialog

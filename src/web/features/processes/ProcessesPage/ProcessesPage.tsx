@@ -1,16 +1,7 @@
 import type { MachineOverview, ProcessEntry } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
+import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@web/components/ui/alert-dialog"
 import { Button } from "@web/components/ui/button"
 import {
   Collapsible,
@@ -262,46 +253,37 @@ export const ProcessesPage = () => {
 
       <ProcessDetailSheet model={model} onRequestTerminate={requestTerminate} />
 
-      <AlertDialog
+      <ConfirmPopover
         open={pending !== null}
         onOpenChange={(open) => {
           if (!open) setPending(null)
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {pending !== null && pending.items.length === 1
-                ? `结束 ${pending.items[0].name}？`
-                : `结束所选的 ${pending?.items.length ?? 0} 个进程？`}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {pending?.force
-                ? "强制结束（SIGKILL）会立刻终止进程，它没有机会保存数据。"
-                : "结束进程（SIGTERM）会请求进程正常退出，未保存的数据可能丢失。"}
-              {pending === null
-                ? ""
-                : ` 目标：${pending.items
-                    .map((item) => `${item.name}（${item.pid}）`)
-                    .join("、")}`}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={model.killBusy}
-              variant="destructive"
-              onClick={() => {
-                const action = pending
-                setPending(null)
-                if (action !== null) model.terminate(action.items, action.force)
-              }}
-            >
-              {pending?.force ? "强制结束" : "结束进程"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={
+          pending !== null && pending.items.length === 1
+            ? `结束 ${pending.items[0].name}？`
+            : `结束所选的 ${pending?.items.length ?? 0} 个进程？`
+        }
+        description={
+          <>
+            {pending?.force
+              ? "强制结束（SIGKILL）会立刻终止进程，它没有机会保存数据。"
+              : "结束进程（SIGTERM）会请求进程正常退出，未保存的数据可能丢失。"}
+            {pending === null
+              ? ""
+              : ` 目标：${pending.items
+                  .map((item) => `${item.name}（${item.pid}）`)
+                  .join("、")}`}
+          </>
+        }
+        actionText={pending?.force ? "强制结束" : "结束进程"}
+        variant="destructive"
+        busy={model.killBusy}
+        onConfirm={() => {
+          const action = pending
+          setPending(null)
+          if (action !== null) model.terminate(action.items, action.force)
+        }}
+      />
     </Collapsible>
   )
 }

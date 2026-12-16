@@ -1,15 +1,6 @@
 import type { DockerNetwork } from "@shared/api-contract"
-import { ActionButton } from "@web/components/custom/ActionButton"
+import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@web/components/ui/alert-dialog"
 import { Button } from "@web/components/ui/button"
 import {
   Empty,
@@ -103,44 +94,29 @@ export const NetworkList = () => {
         />
       )}
 
-      <AlertDialog
+      <ConfirmPopover
         open={pending !== null}
         onOpenChange={(open) => {
-          if (!open) model.cancelRemove()
+          if (!open && !submission.busy) model.cancelRemove()
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              删除网络 {pending?.name ?? ""}？
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              网络 {pending?.name ?? ""}
-              当前有 {pending?.containers ?? 0}{" "}
-              个容器接入。删除只影响这个自定义网络，
-              不会删除容器、镜像与卷；若仍有容器接入，docker 会拒绝删除。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={submission.busy}>
-              取消
-            </AlertDialogCancel>
-            <ActionButton
-              variant="destructive"
-              busy={submission.busy}
-              busyLabel="正在删除…"
-              onClick={() => {
-                if (!pending) return
-                void submission.submit(() =>
-                  model.action.run({ networkId: pending.id })
-                )
-              }}
-            >
-              删除网络 {pending?.name ?? ""}
-            </ActionButton>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={<>删除网络 {pending?.name ?? ""}？</>}
+        description={
+          <>
+            网络 {pending?.name ?? ""} 当前有 {pending?.containers ?? 0}{" "}
+            个容器接入。删除只影响这个自定义网络，不会删除容器、镜像与卷；若仍有容器接入，docker
+            会拒绝删除。
+          </>
+        }
+        actionText="删除网络"
+        variant="destructive"
+        busy={submission.busy}
+        onConfirm={() => {
+          if (!pending) return
+          void submission.submit(() =>
+            model.action.run({ networkId: pending.id })
+          )
+        }}
+      />
     </section>
   )
 }

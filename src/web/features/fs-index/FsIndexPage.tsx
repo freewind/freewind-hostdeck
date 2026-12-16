@@ -11,18 +11,9 @@ import { rebuildFsIndex as rebuildFsIndexApi } from "@shared/client-api"
 import { describeError, formatBytes, formatTimestamp } from "@shared/format"
 import { fsIndexRebuildTaskTarget } from "@shared/task-targets"
 import { useQueryClient } from "@tanstack/react-query"
+import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@web/components/ui/alert-dialog"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
@@ -1028,64 +1019,50 @@ export const FsIndexPage = () => {
       </div>
 
       {/* 全量重扫确认弹窗 */}
-      <AlertDialog
+      <ConfirmPopover
         open={fullConfirmDialog.open}
         onOpenChange={(open) =>
           setFullConfirmDialog((prev) => ({ ...prev, open }))
         }
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {fullConfirmDialog.reason
-                ? "无法增量更新，是否全量重扫磁盘？"
-                : "确认全量重扫磁盘？"}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {fullConfirmDialog.reason ? (
-                <span className="block font-medium text-foreground">
-                  原因：{fullConfirmDialog.reason}
-                </span>
-              ) : null}
-              全量扫描会遍历全部已配置的根目录，文件较多时可能耗时较长。你可以选择取消，或确认后继续执行。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                setFullConfirmDialog({ open: false, reason: null })
-                void rebuildAction.run({ scope: "full" })
-              }}
-              disabled={isBusy}
-            >
-              确认全量重扫
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={
+          fullConfirmDialog.reason
+            ? "无法增量更新，是否全量重扫磁盘？"
+            : "确认全量重扫磁盘？"
+        }
+        description={
+          <>
+            {fullConfirmDialog.reason ? (
+              <span className="block font-medium text-foreground">
+                原因：{fullConfirmDialog.reason}
+              </span>
+            ) : null}
+            全量扫描会遍历全部已配置的根目录，文件较多时可能耗时较长。你可以选择取消，或确认后继续执行。
+          </>
+        }
+        actionText="全量重扫"
+        busy={isBusy}
+        onConfirm={() => {
+          setFullConfirmDialog({ open: false, reason: null })
+          void rebuildAction.run({ scope: "full" })
+        }}
+      />
 
       {/* 清空索引确认弹窗 */}
-      <AlertDialog open={cleanDialogOpen} onOpenChange={setCleanDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>确认清空文件索引？</AlertDialogTitle>
-            <AlertDialogDescription>
-              将删除 {status?.indexPath ?? "索引文件"}
-              ，清空后文件名检索、媒体库发现和目录大小统计会退回无索引状态，直到再次重建。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => void handleClean()}
-              disabled={cleanMutation.isPending}
-            >
-              确认清空
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmPopover
+        open={cleanDialogOpen}
+        onOpenChange={setCleanDialogOpen}
+        title="确认清空文件索引？"
+        description={
+          <>
+            将删除 {status?.indexPath ?? "索引文件"}
+            ，清空后文件名检索、媒体库发现和目录大小统计会退回无索引状态，直到再次重建。
+          </>
+        }
+        actionText="清空索引"
+        variant="destructive"
+        busy={cleanMutation.isPending}
+        onConfirm={() => void handleClean()}
+      />
     </div>
   )
 }

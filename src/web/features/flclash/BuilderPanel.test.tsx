@@ -161,8 +161,8 @@ describe("BuilderPanel", () => {
     await user.keyboard("{Escape}")
 
     await user.click(screen.getByRole("button", { name: "启用并热重载" }))
-    await screen.findByText(/确认切换到方案「精简备用方案」并热重载？/)
-    await user.click(screen.getByRole("button", { name: "确认写入并热重载" }))
+    await screen.findByText(/切换到方案「精简备用方案」并热重载？/)
+    await user.click(screen.getByRole("button", { name: "写入并热重载" }))
 
     await waitFor(() => {
       expect(applyFlClashProfile).toHaveBeenCalledWith("backup-plan")
@@ -205,8 +205,8 @@ describe("BuilderPanel", () => {
 
     // 先触发 reimport（因为已有 1 个 profile，会弹二次确认）
     await user.click(screen.getByRole("button", { name: "从运行配置导入" }))
-    await screen.findByText("确认从运行配置重新导入？")
-    await user.click(screen.getByRole("button", { name: "确认重新导入" }))
+    await screen.findByText("从运行配置重新导入？")
+    await user.click(screen.getByRole("button", { name: "重新导入" }))
     await waitFor(() => {
       expect(importFlClashBuilderRuntime).toHaveBeenCalledTimes(1)
     })

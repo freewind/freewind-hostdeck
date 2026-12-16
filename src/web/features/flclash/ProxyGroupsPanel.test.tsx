@@ -90,7 +90,7 @@ describe("ProxyGroupsPanel", () => {
       screen.getByRole("button", { name: "删除代理组 自动选择" })
     )
     await screen.findByText(/删除代理组「自动选择」？/)
-    await user.click(screen.getByRole("button", { name: "确认删除代理组" }))
+    await user.click(screen.getByRole("button", { name: "删除代理组" }))
 
     await waitFor(() => {
       expect(vi.mocked(deleteFlClashProxyGroup)).toHaveBeenCalledWith(

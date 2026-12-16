@@ -1,15 +1,7 @@
 import type { CaddyRule, CaddyRuleInput } from "@shared/api-contract"
 import { ActionButton } from "@web/components/custom/ActionButton"
+import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@web/components/ui/alert-dialog"
 import { Button } from "@web/components/ui/button"
 import { Skeleton } from "@web/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
@@ -336,56 +328,37 @@ export const CaddyPage = () => {
         />
       ) : null}
 
-      <AlertDialog open={applyConfirmOpen} onOpenChange={setApplyConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>保存并应用到 Caddyfile？</AlertDialogTitle>
-            <AlertDialogDescription>
-              这次会{summary.text || "更新受管区域"}
-              ，共 {summary.total} 处改动；确认后先校验语法并备份当前
-              Caddyfile， 再写入受管区域；若 Caddy 正在运行则平滑重载。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={model.applyBusy}>
-              取消
-            </AlertDialogCancel>
-            <ActionButton
-              busy={model.applyBusy}
-              busyLabel="应用中"
-              onClick={() => void confirmApply()}
-            >
-              应用
-            </ActionButton>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmPopover
+        open={applyConfirmOpen}
+        onOpenChange={setApplyConfirmOpen}
+        title="保存并应用到 Caddyfile？"
+        description={
+          <>
+            这次会{summary.text || "更新受管区域"}，共 {summary.total}{" "}
+            处改动；确认后先校验语法并备份当前 Caddyfile， 再写入受管区域；若
+            Caddy 正在运行则平滑重载。
+          </>
+        }
+        actionText="应用"
+        busy={model.applyBusy}
+        onConfirm={() => void confirmApply()}
+      />
 
-      <AlertDialog open={stopConfirmOpen} onOpenChange={setStopConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>停止 Caddy 服务？</AlertDialogTitle>
-            <AlertDialogDescription>
-              将停止服务 {data.status.launchdLabel}
-              ，所有通过 Caddy
-              网关转发的域名与端口入口会立即中断，直到再次启动。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={model.serviceBusy}>
-              取消
-            </AlertDialogCancel>
-            <ActionButton
-              variant="destructive"
-              busy={model.serviceBusy}
-              busyLabel="停止中"
-              onClick={() => void confirmStopService()}
-            >
-              停止 Caddy
-            </ActionButton>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmPopover
+        open={stopConfirmOpen}
+        onOpenChange={setStopConfirmOpen}
+        title="停止 Caddy 服务？"
+        description={
+          <>
+            将停止服务 {data.status.launchdLabel}
+            ，所有通过 Caddy 网关转发的域名与端口入口会立即中断，直到再次启动。
+          </>
+        }
+        actionText="停止 Caddy"
+        variant="destructive"
+        busy={model.serviceBusy}
+        onConfirm={() => void confirmStopService()}
+      />
     </div>
   )
 }

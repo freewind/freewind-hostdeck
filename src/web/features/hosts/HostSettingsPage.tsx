@@ -4,17 +4,8 @@ import type {
   RemoteHostSummary,
 } from "@shared/api-contract"
 import { describeError } from "@shared/format"
+import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@web/components/ui/alert-dialog"
 import { Button } from "@web/components/ui/button"
 import {
   Card,
@@ -614,34 +605,24 @@ export const HostSettingsPage = ({
         />
       ) : null}
 
-      <AlertDialog
+      <ConfirmPopover
         open={deletingHost !== null}
         onOpenChange={(open) => {
           if (!open && !deleteHost.isPending) setDeletingHost(null)
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>删除远程主机</AlertDialogTitle>
-            <AlertDialogDescription>
-              确认删除主机「{deletingHost?.name}」（{deletingHost?.host}:
-              {deletingHost?.port}
-              ）？删除后顶部标签页将移除该主机，目标电脑上的服务本身不受影响。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleteHost.isPending}>
-              取消
-            </AlertDialogCancel>
-            <AlertDialogAction
-              disabled={deleteHost.isPending}
-              onClick={() => void handleConfirmDelete()}
-            >
-              {deleteHost.isPending ? "删除中…" : "确认删除"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title="删除远程主机"
+        description={
+          <>
+            确认删除主机「{deletingHost?.name}」（{deletingHost?.host}:
+            {deletingHost?.port}
+            ）？删除后顶部标签页将移除该主机，目标电脑上的服务本身不受影响。
+          </>
+        }
+        actionText="删除主机"
+        variant="destructive"
+        busy={deleteHost.isPending}
+        onConfirm={() => void handleConfirmDelete()}
+      />
     </div>
   )
 }

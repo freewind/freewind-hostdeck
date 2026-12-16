@@ -1,15 +1,7 @@
 import type { McpCallRecord, McpServer, McpTool } from "@shared/api-contract"
 import { describeError } from "@shared/format"
 import { ActionButton } from "@web/components/custom/ActionButton"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@web/components/ui/alert-dialog"
+import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
 import { Button } from "@web/components/ui/button"
 import {
   Collapsible,
@@ -341,55 +333,37 @@ export const ToolsPanel = (props: ToolsPanelProps) => {
         </div>
       )}
 
-      <AlertDialog
+      <ConfirmPopover
         open={pending !== null}
         onOpenChange={(open) => {
-          if (!open) setPending(null)
+          if (!open && !confirming.busy) setPending(null)
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              真的调用「{pending?.tool.name ?? ""}」？
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              这个工具被标记为可能改动外部状态。它会在服务器「
-              {server.config.name}」上真实执行，可能写入文件、改配置或启动进程，
-              且多数情况下不能撤销。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <Alert variant="destructive">
-            <AlertTitle>将发送的参数</AlertTitle>
-            <AlertDescription>
-              <CodeBlock
-                code={prettyJson(pending?.args ?? {})}
-                language="json"
-                wrap
-              />
-            </AlertDescription>
-          </Alert>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={confirming.busy}>
-              取消
-            </AlertDialogCancel>
-            <ActionButton
-              variant="destructive"
-              busy={confirming.busy}
-              busyLabel="调用中"
-              onClick={() => {
-                const target = pending
-                if (!target) return
-                void confirming.submit(async () => {
-                  await run(target.tool, target.args, true)
-                  return true
-                })
-              }}
-            >
-              确认调用「{pending?.tool.name ?? ""}」
-            </ActionButton>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={<>调用「{pending?.tool.name ?? ""}」？</>}
+        description={
+          <>
+            这个工具被标记为可能改动外部状态。它会在服务器「
+            {server.config.name}」上真实执行，可能写入文件、改配置或启动进程，
+            且多数情况下不能撤销。
+            <span className="mt-2 block font-medium text-foreground">
+              将发送的参数
+            </span>
+            <pre className="mt-1 max-h-48 max-w-64 overflow-auto whitespace-pre-wrap break-all rounded-md bg-muted p-2 font-mono text-[11px]">
+              {prettyJson(pending?.args ?? {})}
+            </pre>
+          </>
+        }
+        actionText="调用工具"
+        variant="destructive"
+        busy={confirming.busy}
+        onConfirm={() => {
+          const target = pending
+          if (!target) return
+          void confirming.submit(async () => {
+            await run(target.tool, target.args, true)
+            return true
+          })
+        }}
+      />
     </section>
   )
 }

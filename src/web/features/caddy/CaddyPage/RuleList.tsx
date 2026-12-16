@@ -1,14 +1,5 @@
 import type { CaddyExternalRule, CaddyRule } from "@shared/api-contract"
-import { ActionButton } from "@web/components/custom/ActionButton"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@web/components/ui/alert-dialog"
+import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
 import { Button } from "@web/components/ui/button"
 import {
   Collapsible,
@@ -339,36 +330,24 @@ export const RuleList = (props: RuleListProps) => {
         </ul>
       )}
 
-      <AlertDialog
+      <ConfirmPopover
         open={pendingDelete !== null}
         onOpenChange={(open) => {
           if (!open) setPendingDelete(null)
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              删除规则「{pendingDelete?.name ?? ""}」？
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {pendingDelete ? `${ruleSummary(pendingDelete)}。` : ""}
-              规则会从当前编辑列表中删除；点击「应用」后将从 Caddyfile
-              中移除，域名或路径将不再指向原来的上游。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting.busy}>取消</AlertDialogCancel>
-            <ActionButton
-              variant="destructive"
-              busy={deleting.busy}
-              busyLabel="删除中"
-              onClick={confirmDelete}
-            >
-              删除规则「{pendingDelete?.name ?? ""}」
-            </ActionButton>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={<>删除规则「{pendingDelete?.name ?? ""}」？</>}
+        description={
+          <>
+            {pendingDelete ? `${ruleSummary(pendingDelete)}。` : ""}
+            规则会从当前编辑列表中删除；点击「应用」后将从 Caddyfile
+            中移除，域名或路径将不再指向原来的上游。
+          </>
+        }
+        actionText="删除规则"
+        variant="destructive"
+        busy={deleting.busy}
+        onConfirm={() => confirmDelete()}
+      />
     </section>
   )
 }

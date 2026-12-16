@@ -1,16 +1,8 @@
 import type { AppEntry } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
+import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@web/components/ui/alert-dialog"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import { Card, CardContent } from "@web/components/ui/card"
@@ -292,38 +284,25 @@ export const AppsPage = () => {
         )}
       </div>
 
-      <AlertDialog
+      <ConfirmPopover
         open={pending !== null}
         onOpenChange={(open) => !open && setPending(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {pending?.kind === "macos-app" ? "卸载应用" : "卸载软件包"}：
-              {pending?.name}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {pending?.kind === "macos-app"
-                ? `将把 ${pending?.path} 整个应用包移到废纸篓（可在废纸篓中恢复），不会删除用户数据文件。`
-                : `将调用系统包管理器卸载软件包 ${pending?.path}，其依赖或相关服务可能受到影响，且无法通过本页面一键恢复。`}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
-            <Button
-              variant="destructive"
-              disabled={uninstallMutation.isPending}
-              onClick={confirmUninstall}
-            >
-              {uninstallMutation.isPending
-                ? "卸载中…"
-                : pending?.kind === "macos-app"
-                  ? "确认移到废纸篓"
-                  : "确认卸载"}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={
+          <>
+            {pending?.kind === "macos-app" ? "卸载应用" : "卸载软件包"}：
+            {pending?.name}
+          </>
+        }
+        description={
+          pending?.kind === "macos-app"
+            ? `将把 ${pending?.path} 整个应用包移到废纸篓（可在废纸篓中恢复），不会删除用户数据文件。`
+            : `将调用系统包管理器卸载软件包 ${pending?.path}，其依赖或相关服务可能受到影响，且无法通过本页面一键恢复。`
+        }
+        actionText={pending?.kind === "macos-app" ? "移到废纸篓" : "卸载"}
+        variant="destructive"
+        busy={uninstallMutation.isPending}
+        onConfirm={confirmUninstall}
+      />
     </div>
   )
 }

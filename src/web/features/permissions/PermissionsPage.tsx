@@ -13,17 +13,8 @@ import {
   type PermId,
   type PermissionAuthState,
 } from "@shared/permissions"
+import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@web/components/ui/alert-dialog"
 import { Button } from "@web/components/ui/button"
 import {
   DropdownMenu,
@@ -556,105 +547,68 @@ export const PermissionsPage = () => {
         onReveal={(row) => void handleReveal(row)}
       />
 
-      <AlertDialog
+      <ConfirmPopover
         open={pendingResetSingle !== null}
         onOpenChange={(open) => {
           if (!open && !resetSingleMutation.isPending) {
             setPendingResetSingle(null)
           }
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              清除「{pendingResetSingle?.row.name}」的
-              {pendingResetSingle
-                ? getPermDefinition(pendingResetSingle.perm).fullTitle
-                : ""}
-              记录？
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              将执行：tccutil reset{" "}
-              {pendingResetSingle
-                ? getPermDefinition(pendingResetSingle.perm).tccutilName
-                : ""}{" "}
-              {pendingResetSingle?.row.bundleId ?? "—"}
-              。清除后应用下次用到该权限时会重新弹出授权请求。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={resetSingleMutation.isPending}>
-              取消
-            </AlertDialogCancel>
-            <AlertDialogAction
-              disabled={resetSingleMutation.isPending}
-              onClick={() => void confirmResetSingle()}
-            >
-              {resetSingleMutation.isPending ? "清除中…" : "确认清除"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={
+          <>
+            清除「{pendingResetSingle?.row.name}」的
+            {pendingResetSingle
+              ? getPermDefinition(pendingResetSingle.perm).fullTitle
+              : ""}
+            记录？
+          </>
+        }
+        description={
+          <>
+            将执行：tccutil reset{" "}
+            {pendingResetSingle
+              ? getPermDefinition(pendingResetSingle.perm).tccutilName
+              : ""}{" "}
+            {pendingResetSingle?.row.bundleId ?? "—"}
+            。清除后应用下次用到该权限时会重新弹出授权请求。
+          </>
+        }
+        actionText="清除"
+        busy={resetSingleMutation.isPending}
+        onConfirm={() => void confirmResetSingle()}
+      />
 
-      <AlertDialog
+      <ConfirmPopover
         open={pendingResetAll !== null}
         onOpenChange={(open) => {
           if (!open && !resetAllMutation.isPending) setPendingResetAll(null)
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              重置「{pendingResetAll?.name}」的全部权限？
-            </AlertDialogTitle>
-            <AlertDialogDescription className="whitespace-pre-line">
-              {pendingResetAll ? formatResetAllWarning(pendingResetAll) : ""}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={resetAllMutation.isPending}>
-              取消
-            </AlertDialogCancel>
-            <AlertDialogAction
-              disabled={resetAllMutation.isPending}
-              onClick={() => void confirmResetAll()}
-            >
-              {resetAllMutation.isPending ? "重置中…" : "确认重置"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={<>重置「{pendingResetAll?.name}」的全部权限？</>}
+        description={
+          <span className="whitespace-pre-line">
+            {pendingResetAll ? formatResetAllWarning(pendingResetAll) : ""}
+          </span>
+        }
+        actionText="重置全部"
+        variant="destructive"
+        busy={resetAllMutation.isPending}
+        onConfirm={() => void confirmResetAll()}
+      />
 
-      <AlertDialog
+      <ConfirmPopover
         open={batchTargetsConfirm !== null}
         onOpenChange={(open) => {
           if (!open && !clearOutdatedMutation.isPending) {
             setBatchTargetsConfirm(null)
           }
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              清除 {batchTargetsConfirm?.length ?? 0} 条失效记录？
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              完全磁盘访问、输入监控、开发者工具、应用管理等无法自行重新请求的权限会自动跳过；清除后需要对应应用重新申请。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={clearOutdatedMutation.isPending}>
-              取消
-            </AlertDialogCancel>
-            <AlertDialogAction
-              disabled={clearOutdatedMutation.isPending}
-              onClick={() => void confirmBatchOutdated()}
-            >
-              {clearOutdatedMutation.isPending ? "清除中…" : "全部清除"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={<>清除 {batchTargetsConfirm?.length ?? 0} 条失效记录？</>}
+        description="完全磁盘访问、输入监控、开发者工具、应用管理等无法自行重新请求的权限会自动跳过；清除后需要对应应用重新申请。"
+        actionText="全部清除"
+        variant="destructive"
+        busy={clearOutdatedMutation.isPending}
+        onConfirm={() => void confirmBatchOutdated()}
+      />
     </div>
   )
 }

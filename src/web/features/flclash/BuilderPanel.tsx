@@ -5,15 +5,7 @@ import type {
 } from "@shared/api-contract"
 import { describeError, formatTimestamp } from "@shared/format"
 import { ActionButton } from "@web/components/custom/ActionButton"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@web/components/ui/alert-dialog"
+import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
 import { Button } from "@web/components/ui/button"
 import {
   Card,
@@ -476,156 +468,90 @@ export const BuilderPanel = (props: { onOpenRuleSets: () => void }) => {
         onClose={() => setPreviewData(null)}
       />
 
-      <AlertDialog
+      <ConfirmPopover
         open={confirmApply !== null}
         onOpenChange={(open) => {
           if (!open && !applySubmit.busy) setConfirmApply(null)
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {confirmApply
-                ? `确认切换到方案「${confirmApply.name}」并热重载？`
-                : ""}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {confirmApply
-                ? `将保留路由器 tun / dns / external-controller / 端口等基础段落，自动备份 ${data.configPath}，写入 ${confirmApply.subscriptionIds.length} 个订阅、${confirmApply.proxyGroupNames.length} 个代理组和 ${confirmApply.ruleSetBindings.length} 个规则集后调用 Mihomo 热重载；若 Mihomo 拒绝配置将自动回滚。`
-                : ""}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={applySubmit.busy}>
-              取消
-            </AlertDialogCancel>
-            <ActionButton
-              busy={applySubmit.busy}
-              busyLabel="正在写入并重载…"
-              onClick={runApply}
-            >
-              确认写入并热重载
-            </ActionButton>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={
+          confirmApply ? `切换到方案「${confirmApply.name}」并热重载？` : ""
+        }
+        description={
+          confirmApply
+            ? `将保留路由器 tun / dns / external-controller / 端口等基础段落，自动备份 ${data.configPath}，写入 ${confirmApply.subscriptionIds.length} 个订阅、${confirmApply.proxyGroupNames.length} 个代理组和 ${confirmApply.ruleSetBindings.length} 个规则集后调用 Mihomo 热重载；若 Mihomo 拒绝配置将自动回滚。`
+            : ""
+        }
+        actionText="写入并热重载"
+        busy={applySubmit.busy}
+        onConfirm={() => void runApply()}
+      />
 
-      <AlertDialog
+      <ConfirmPopover
         open={confirmDeleteSub !== null}
         onOpenChange={(open) => {
           if (!open && !deleteSubSubmit.busy) setConfirmDeleteSub(null)
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {confirmDeleteSub ? `删除订阅「${confirmDeleteSub.id}」？` : ""}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              会同时从引用它的自定义代理组和组装方案中移除（不会直接修改当前正在运行的
-              config.yaml，直到你重新应用某个方案）。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleteSubSubmit.busy}>
-              取消
-            </AlertDialogCancel>
-            <ActionButton
-              variant="destructive"
-              busy={deleteSubSubmit.busy}
-              busyLabel="删除中…"
-              onClick={() =>
-                void deleteSubSubmit.submit(async () => {
-                  if (!confirmDeleteSub) return false
-                  const res = await deleteSub.mutateAsync(confirmDeleteSub.id)
-                  toast.success(res.message)
-                  return true
-                })
-              }
-            >
-              确认删除订阅
-            </ActionButton>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={confirmDeleteSub ? `删除订阅「${confirmDeleteSub.id}」？` : ""}
+        description="会同时从引用它的自定义代理组和组装方案中移除（不会直接修改当前正在运行的 config.yaml，直到你重新应用某个方案）。"
+        actionText="删除订阅"
+        variant="destructive"
+        busy={deleteSubSubmit.busy}
+        onConfirm={() =>
+          void deleteSubSubmit.submit(async () => {
+            if (!confirmDeleteSub) return false
+            const res = await deleteSub.mutateAsync(confirmDeleteSub.id)
+            toast.success(res.message)
+            return true
+          })
+        }
+      />
 
-      <AlertDialog
+      <ConfirmPopover
         open={confirmDeleteProfile !== null}
         onOpenChange={(open) => {
           if (!open && !deleteProfileSubmit.busy) setConfirmDeleteProfile(null)
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {confirmDeleteProfile
-                ? `删除组装方案「${confirmDeleteProfile.name}」？`
-                : ""}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              仅删除此组装方案本身，不会删除底层订阅、代理组和规则集积木。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleteProfileSubmit.busy}>
-              取消
-            </AlertDialogCancel>
-            <ActionButton
-              variant="destructive"
-              busy={deleteProfileSubmit.busy}
-              busyLabel="删除中…"
-              onClick={() =>
-                void deleteProfileSubmit.submit(async () => {
-                  if (!confirmDeleteProfile) return false
-                  const res = await deleteProfile.mutateAsync(
-                    confirmDeleteProfile.id
-                  )
-                  toast.success(res.message)
-                  return true
-                })
-              }
-            >
-              确认删除方案
-            </ActionButton>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={
+          confirmDeleteProfile
+            ? `删除组装方案「${confirmDeleteProfile.name}」？`
+            : ""
+        }
+        description="仅删除此组装方案本身，不会删除底层订阅、代理组和规则集积木。"
+        actionText="删除方案"
+        variant="destructive"
+        busy={deleteProfileSubmit.busy}
+        onConfirm={() =>
+          void deleteProfileSubmit.submit(async () => {
+            if (!confirmDeleteProfile) return false
+            const res = await deleteProfile.mutateAsync(confirmDeleteProfile.id)
+            toast.success(res.message)
+            return true
+          })
+        }
+      />
 
-      <AlertDialog
+      <ConfirmPopover
         open={confirmReimport}
         onOpenChange={(open) => {
           if (!open && !reimportSubmit.busy) setConfirmReimport(false)
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>确认从运行配置重新导入？</AlertDialogTitle>
-            <AlertDialogDescription>
-              会按当前 {data.configPath} 更新同名的订阅、代理组、runtime-block-*
-              规则集以及「路由器当前方案」
-              (runtime-default)；你自己新建的其它规则集与方案不会被删除。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={reimportSubmit.busy}>
-              取消
-            </AlertDialogCancel>
-            <ActionButton
-              busy={reimportSubmit.busy}
-              busyLabel="正在导入…"
-              onClick={() =>
-                void reimportSubmit.submit(async () => {
-                  const res = await importRuntime.mutateAsync()
-                  toast.success(res.message)
-                  return true
-                })
-              }
-            >
-              确认重新导入
-            </ActionButton>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title="从运行配置重新导入？"
+        description={
+          <>
+            会按当前 {data.configPath} 更新同名的订阅、代理组、runtime-block-*
+            规则集以及「路由器当前方案」(runtime-default)；你自己新建的其它规则集与方案不会被删除。
+          </>
+        }
+        actionText="重新导入"
+        busy={reimportSubmit.busy}
+        onConfirm={() =>
+          void reimportSubmit.submit(async () => {
+            const res = await importRuntime.mutateAsync()
+            toast.success(res.message)
+            return true
+          })
+        }
+      />
     </section>
   )
 }

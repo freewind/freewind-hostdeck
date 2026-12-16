@@ -1,16 +1,8 @@
 import type { DiskActionBody, ManagedDiskVolume } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
+import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@web/components/ui/alert-dialog"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
@@ -39,11 +31,11 @@ import { useDisks } from "./queries"
 
 const ACTION_META: Record<
   DiskActionBody["action"],
-  { title: string; confirm: string; verb: string }
+  { title: string; action: string; verb: string }
 > = {
-  mount: { title: "挂载卷", confirm: "确认挂载", verb: "挂载" },
-  unmount: { title: "卸载卷", confirm: "确认卸载", verb: "卸载" },
-  eject: { title: "推出卷", confirm: "确认推出", verb: "推出" },
+  mount: { title: "挂载卷", action: "挂载", verb: "挂载" },
+  unmount: { title: "卸载卷", action: "卸载", verb: "卸载" },
+  eject: { title: "推出卷", action: "推出", verb: "推出" },
 }
 
 const CapacityBar = ({ volume }: { volume: ManagedDiskVolume }) => {
@@ -350,35 +342,26 @@ export const DisksPage = () => {
         )}
       </div>
 
-      <AlertDialog
+      <ConfirmPopover
         open={pending !== null}
         onOpenChange={(open) => !open && setPending(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {pendingMeta?.title}：{pending?.volume.name}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {pending?.action === "mount"
-                ? `将挂载设备 ${pending?.volume.device}。挂载后该卷内容可在文件系统中访问。`
-                : pending?.action === "unmount"
-                  ? `将卸载 ${pending?.volume.mountPoint}。正在使用该卷的程序可能报错，未保存的数据可能丢失。`
-                  : `将推出设备 ${pending?.volume.device}。请确保没有程序正在读写该卷。`}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
-            <Button
-              variant={pending?.action === "mount" ? "default" : "destructive"}
-              disabled={action.isPending}
-              onClick={confirmAction}
-            >
-              {action.isPending ? "执行中…" : (pendingMeta?.confirm ?? "确认")}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={
+          <>
+            {pendingMeta?.title}：{pending?.volume.name}
+          </>
+        }
+        description={
+          pending?.action === "mount"
+            ? `将挂载设备 ${pending?.volume.device}。挂载后该卷内容可在文件系统中访问。`
+            : pending?.action === "unmount"
+              ? `将卸载 ${pending?.volume.mountPoint}。正在使用该卷的程序可能报错，未保存的数据可能丢失。`
+              : `将推出设备 ${pending?.volume.device}。请确保没有程序正在读写该卷。`
+        }
+        actionText={pendingMeta?.action ?? "执行"}
+        variant={pending?.action === "mount" ? "default" : "destructive"}
+        busy={action.isPending}
+        onConfirm={confirmAction}
+      />
     </div>
   )
 }

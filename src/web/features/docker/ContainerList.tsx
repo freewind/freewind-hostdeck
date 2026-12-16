@@ -1,14 +1,6 @@
 import type { DockerContainer } from "@shared/api-contract"
 import { ActionButton } from "@web/components/custom/ActionButton"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@web/components/ui/alert-dialog"
+import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
@@ -201,62 +193,38 @@ export const ContainerList = () => {
         }}
       />
 
-      <AlertDialog
+      <ConfirmPopover
         open={pending !== null}
         onOpenChange={(open) => {
-          if (!open) model.cancelDanger()
+          if (!open && !submission.busy) model.cancelDanger()
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {pending?.action === "kill"
-                ? `立即终止容器 ${pending.container.name}？`
-                : `删除容器 ${pending?.container.name ?? ""}？`}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {pending?.action === "kill"
-                ? `终止会立刻杀掉容器 ${pending.container.name} 的进程（SIGKILL），进程没有清理机会，未写入的数据可能丢失；挂载的卷与绑定目录不受影响。需要优雅停止请改用「停止」。`
-                : pending?.container.state === "running"
-                  ? `容器 ${pending.container.name} 正在运行。删除会丢掉容器本身的文件系统改动（挂载的卷与绑定目录不受影响），但不会删除镜像与卷。可以先停止它，再删除；或者显式选择强制删除。`
-                  : `容器 ${pending?.container.name ?? ""} 已停止。删除会丢掉容器本身的文件系统改动（挂载的卷与绑定目录不受影响）。`}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={submission.busy}>
-              取消
-            </AlertDialogCancel>
-            {pending?.action === "kill" ? (
-              <ActionButton
-                variant="destructive"
-                busy={submission.busy}
-                busyLabel={containerActionBusyLabels.kill}
-                onClick={() => confirmDanger()}
-              >
-                立即终止容器 {pending.container.name}
-              </ActionButton>
-            ) : pending?.container.state === "running" ? (
-              <ActionButton
-                variant="destructive"
-                busy={submission.busy}
-                busyLabel={containerActionBusyLabels.remove}
-                onClick={() => confirmDanger(true)}
-              >
-                强制删除容器 {pending.container.name}
-              </ActionButton>
-            ) : (
-              <ActionButton
-                variant="destructive"
-                busy={submission.busy}
-                busyLabel={containerActionBusyLabels.remove}
-                onClick={() => confirmDanger()}
-              >
-                删除容器 {pending?.container.name ?? ""}
-              </ActionButton>
-            )}
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={
+          pending?.action === "kill"
+            ? `立即终止容器 ${pending.container.name}？`
+            : `删除容器 ${pending?.container.name ?? ""}？`
+        }
+        description={
+          pending?.action === "kill"
+            ? `终止会立刻杀掉容器 ${pending.container.name} 的进程（SIGKILL），进程没有清理机会，未写入的数据可能丢失；挂载的卷与绑定目录不受影响。需要优雅停止请改用「停止」。`
+            : pending?.container.state === "running"
+              ? `容器 ${pending.container.name} 正在运行。删除会丢掉容器本身的文件系统改动（挂载的卷与绑定目录不受影响），但不会删除镜像与卷。可以先停止它，再删除；这里将强制删除。`
+              : `容器 ${pending?.container.name ?? ""} 已停止。删除会丢掉容器本身的文件系统改动（挂载的卷与绑定目录不受影响）。`
+        }
+        actionText={
+          pending?.action === "kill"
+            ? "立即终止"
+            : pending?.container.state === "running"
+              ? "强制删除"
+              : "删除"
+        }
+        variant="destructive"
+        busy={submission.busy}
+        onConfirm={() =>
+          confirmDanger(
+            pending?.action !== "kill" && pending?.container.state === "running"
+          )
+        }
+      />
     </section>
   )
 }

@@ -1,15 +1,6 @@
 import type { DockerColimaStatus } from "@shared/api-contract"
-import { ActionButton } from "@web/components/custom/ActionButton"
+import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@web/components/ui/alert-dialog"
 import { Button } from "@web/components/ui/button"
 import {
   Card,
@@ -127,47 +118,33 @@ export const ColimaCard = (props: ColimaCardProps) => {
         )}
       </CardContent>
 
-      <AlertDialog
+      <ConfirmPopover
         open={pending !== null}
         onOpenChange={(open) => {
-          if (!open) model.cancelAction()
+          if (!open && !submission.busy) model.cancelAction()
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {pendingDanger === "stop"
-                ? `停止 Colima 并停止 ${props.runningContainers} 个容器？`
-                : `重启 Colima（会中断 ${props.runningContainers} 个容器）？`}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {pendingDanger
-                ? impactOf(pendingDanger, props.runningContainers)
-                : ""}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={submission.busy}>
-              取消
-            </AlertDialogCancel>
-            <ActionButton
-              variant="destructive"
-              busy={submission.busy}
-              busyLabel={pendingDanger === "stop" ? "正在停止…" : "正在重启…"}
-              onClick={() => {
-                if (!pendingDanger) return
-                void submission.submit(() =>
-                  model.action.run({ action: pendingDanger })
-                )
-              }}
-            >
-              {pendingDanger
-                ? confirmLabelOf(pendingDanger, props.runningContainers)
-                : ""}
-            </ActionButton>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={
+          pendingDanger === "stop"
+            ? `停止 Colima 并停止 ${props.runningContainers} 个容器？`
+            : `重启 Colima（会中断 ${props.runningContainers} 个容器）？`
+        }
+        description={
+          pendingDanger ? impactOf(pendingDanger, props.runningContainers) : ""
+        }
+        actionText={
+          pendingDanger
+            ? confirmLabelOf(pendingDanger, props.runningContainers)
+            : "执行"
+        }
+        variant="destructive"
+        busy={submission.busy}
+        onConfirm={() => {
+          if (!pendingDanger) return
+          void submission.submit(() =>
+            model.action.run({ action: pendingDanger })
+          )
+        }}
+      />
     </Card>
   )
 }

@@ -1,14 +1,6 @@
 import type { AiTopicThread } from "@shared/api-contract"
 import { describeError } from "@shared/format"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@web/components/ui/alert-dialog"
+import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
 import { Button } from "@web/components/ui/button"
 import {
   Collapsible,
@@ -333,50 +325,39 @@ export const ThreadPanel = (props: ThreadPanelProps) => {
         </DialogContent>
       </Dialog>
 
-      <AlertDialog
+      <ConfirmPopover
         open={pendingDelete !== null}
         onOpenChange={(open) => {
           if (!open) setPendingDelete(null)
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              删除线程「{pendingDelete?.thread.title}」？
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              该线程的 {pendingDelete?.thread.messageCount ?? 0}{" "}
-              条消息会一起删除，无法恢复。Agent 之后也不会再把回答写到这里。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
-            <Button
-              variant="destructive"
-              disabled={deleteThread.isPending}
-              onClick={() => {
-                if (!pendingDelete) return
-                deleteThread.mutate(
-                  {
-                    topicId: props.topicId,
-                    threadId: pendingDelete.thread.id,
-                  },
-                  {
-                    onSuccess: () => {
-                      setPendingDelete(null)
-                      toast.success("已删除线程")
-                    },
-                    onError: (error) =>
-                      toast.error(`删除失败：${describeError(error)}`),
-                  }
-                )
-              }}
-            >
-              删除线程
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={<>删除线程「{pendingDelete?.thread.title}」？</>}
+        description={
+          <>
+            该线程的 {pendingDelete?.thread.messageCount ?? 0}{" "}
+            条消息会一起删除，无法恢复。Agent 之后也不会再把回答写到这里。
+          </>
+        }
+        actionText="删除线程"
+        variant="destructive"
+        busy={deleteThread.isPending}
+        onConfirm={() => {
+          if (!pendingDelete) return
+          deleteThread.mutate(
+            {
+              topicId: props.topicId,
+              threadId: pendingDelete.thread.id,
+            },
+            {
+              onSuccess: () => {
+                setPendingDelete(null)
+                toast.success("已删除线程")
+              },
+              onError: (error) =>
+                toast.error(`删除失败：${describeError(error)}`),
+            }
+          )
+        }}
+      />
     </div>
   )
 }

@@ -549,11 +549,11 @@ describe("FilesPage", () => {
 
     // 预计 1200 + 80 + 2 = 1282 >= 1000，点击开关后应弹出确认框，不立即发递归查询
     fireEvent.click(screen.getByRole("switch", { name: "含子目录" }))
-    expect(await screen.findByText("确认展开全部子目录与文件？")).toBeTruthy()
+    expect(await screen.findByText("展开全部子目录与文件？")).toBeTruthy()
     expect(mockSearchFsIndex).not.toHaveBeenCalled()
 
-    // 点「继续展开全部」后才发起递归查询
-    fireEvent.click(screen.getByText("继续展开全部"))
+    // 点「展开全部」后才发起递归查询
+    fireEvent.click(screen.getByText("展开全部"))
     await waitFor(() => {
       expect(mockSearchFsIndex).toHaveBeenCalledWith(
         expect.objectContaining({

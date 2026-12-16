@@ -1,15 +1,6 @@
 import type { MihomoTrafficStatus } from "@shared/api-contract"
 import { describeError, formatBytes, formatTimestamp } from "@shared/format"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@web/components/ui/alert-dialog"
+import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
@@ -334,39 +325,26 @@ export const ManagementTab = ({ status }: ManagementTabProps) => {
         </CardContent>
       </Card>
 
-      <AlertDialog
+      <ConfirmPopover
         open={Boolean(pendingPurge)}
         onOpenChange={(open) => {
-          if (!open) setPendingPurge(null)
+          if (!open && !purgeMutation.isPending) setPendingPurge(null)
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {pendingPurge?.kind === "all"
-                ? "确认清空全部历史流量记录？"
-                : `确认清理 ${pendingPurge?.days ?? 0} 天前的历史记录？`}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {pendingPurge?.kind === "all"
-                ? "将删除 traffic_hourly 与全局对照表中的全部历史统计并执行 VACUUM 压缩，此操作不可撤销。"
-                : `将永久删除 ${pendingPurge?.days ?? 0} 天以前的小时级聚合记录与全局对照记录并回收空间，此操作不可撤销。`}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={purgeMutation.isPending}>
-              取消
-            </AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              disabled={purgeMutation.isPending}
-              onClick={executePurge}
-            >
-              {purgeMutation.isPending ? "清理中…" : "确认清理"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={
+          pendingPurge?.kind === "all"
+            ? "清空全部历史流量记录？"
+            : `清理 ${pendingPurge?.days ?? 0} 天前的历史记录？`
+        }
+        description={
+          pendingPurge?.kind === "all"
+            ? "将删除 traffic_hourly 与全局对照表中的全部历史统计并执行 VACUUM 压缩，此操作不可撤销。"
+            : `将永久删除 ${pendingPurge?.days ?? 0} 天以前的小时级聚合记录与全局对照记录并回收空间，此操作不可撤销。`
+        }
+        actionText={pendingPurge?.kind === "all" ? "清空全部" : "清理"}
+        variant="destructive"
+        busy={purgeMutation.isPending}
+        onConfirm={() => void executePurge()}
+      />
     </div>
   )
 }

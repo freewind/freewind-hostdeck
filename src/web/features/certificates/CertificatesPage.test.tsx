@@ -208,7 +208,7 @@ describe("CertificatesPage", () => {
     const deleteBtn = screen.getByRole("button", { name: "从钥匙串删除" })
     fireEvent.click(deleteBtn)
 
-    expect(await screen.findByText("确认从钥匙串删除证书？")).toBeTruthy()
+    expect(await screen.findByText("从钥匙串删除证书？")).toBeTruthy()
     expect(screen.getByText(`SHA-256：${"A".repeat(64)}`)).toBeTruthy()
 
     fireEvent.click(screen.getByRole("button", { name: "取消" }))

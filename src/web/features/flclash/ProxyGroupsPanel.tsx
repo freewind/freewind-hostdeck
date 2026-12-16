@@ -1,15 +1,6 @@
 import type { FlClashProxyGroup } from "@shared/api-contract"
 import { describeError } from "@shared/format"
-import { ActionButton } from "@web/components/custom/ActionButton"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@web/components/ui/alert-dialog"
+import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
 import { Button } from "@web/components/ui/button"
 import { Card, CardContent } from "@web/components/ui/card"
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
@@ -151,47 +142,27 @@ export const ProxyGroupsPanel = () => {
         onOpenChange={setGroupDialogOpen}
       />
 
-      <AlertDialog
+      <ConfirmPopover
         open={confirmDeleteGroup !== null}
         onOpenChange={(open) => {
           if (!open && !deleteGroupSubmit.busy) setConfirmDeleteGroup(null)
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {confirmDeleteGroup
-                ? `删除代理组「${confirmDeleteGroup.name}」？`
-                : ""}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              会同时从方案列表与引用它的代理组中清理该组名。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleteGroupSubmit.busy}>
-              取消
-            </AlertDialogCancel>
-            <ActionButton
-              variant="destructive"
-              busy={deleteGroupSubmit.busy}
-              busyLabel="删除中…"
-              onClick={() =>
-                void deleteGroupSubmit.submit(async () => {
-                  if (!confirmDeleteGroup) return false
-                  const res = await deleteGroup.mutateAsync(
-                    confirmDeleteGroup.name
-                  )
-                  toast.success(res.message)
-                  return true
-                })
-              }
-            >
-              确认删除代理组
-            </ActionButton>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={
+          confirmDeleteGroup ? `删除代理组「${confirmDeleteGroup.name}」？` : ""
+        }
+        description="会同时从方案列表与引用它的代理组中清理该组名。"
+        actionText="删除代理组"
+        variant="destructive"
+        busy={deleteGroupSubmit.busy}
+        onConfirm={() =>
+          void deleteGroupSubmit.submit(async () => {
+            if (!confirmDeleteGroup) return false
+            const res = await deleteGroup.mutateAsync(confirmDeleteGroup.name)
+            toast.success(res.message)
+            return true
+          })
+        }
+      />
     </section>
   )
 }

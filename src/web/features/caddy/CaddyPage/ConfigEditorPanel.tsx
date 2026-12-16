@@ -1,14 +1,6 @@
 import type { CaddyValidateResult } from "@shared/api-contract"
 import { ActionButton } from "@web/components/custom/ActionButton"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@web/components/ui/alert-dialog"
+import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
 import { Button } from "@web/components/ui/button"
 import {
   BARE_IDEA_EDITOR_FEATURES,
@@ -130,29 +122,22 @@ export const ConfigEditorPanel = (props: ConfigEditorPanelProps) => {
         onValueChange={props.onChange}
       />
 
-      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>保存并应用 Caddyfile？</AlertDialogTitle>
-            <AlertDialogDescription>
-              将把当前编辑器里的完整内容写入{" "}
-              <code className="font-mono">{props.configFile}</code>
-              ，写入前会自动备份原文件并做官方语法校验；若 Caddy
-              正在运行则平滑重载。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={props.busy}>取消</AlertDialogCancel>
-            <ActionButton
-              busy={props.busy}
-              busyLabel="应用中"
-              onClick={() => void confirmApply()}
-            >
-              应用
-            </ActionButton>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmPopover
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title="保存并应用 Caddyfile？"
+        description={
+          <>
+            将把当前编辑器里的完整内容写入{" "}
+            <code className="font-mono">{props.configFile}</code>
+            ，写入前会自动备份原文件并做官方语法校验；若 Caddy
+            正在运行则平滑重载。
+          </>
+        }
+        actionText="应用"
+        busy={props.busy}
+        onConfirm={() => void confirmApply()}
+      />
     </div>
   )
 }

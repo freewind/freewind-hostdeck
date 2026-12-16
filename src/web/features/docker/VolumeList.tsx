@@ -1,16 +1,7 @@
 import type { DockerVolume } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
-import { ActionButton } from "@web/components/custom/ActionButton"
+import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@web/components/ui/alert-dialog"
 import { Button } from "@web/components/ui/button"
 import {
   Empty,
@@ -105,40 +96,21 @@ export const VolumeList = () => {
         />
       )}
 
-      <AlertDialog
+      <ConfirmPopover
         open={pending !== null}
         onOpenChange={(open) => {
-          if (!open) model.cancelRemove()
+          if (!open && !submission.busy) model.cancelRemove()
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>删除卷 {pending?.name ?? ""}？</AlertDialogTitle>
-            <AlertDialogDescription>
-              删除会永久丢掉这个卷里的数据（挂载它的容器若仍在使用，docker
-              会拒绝删除）； 镜像、容器与网络不受影响。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={submission.busy}>
-              取消
-            </AlertDialogCancel>
-            <ActionButton
-              variant="destructive"
-              busy={submission.busy}
-              busyLabel="正在删除…"
-              onClick={() => {
-                if (!pending) return
-                void submission.submit(() =>
-                  model.action.run({ name: pending.name })
-                )
-              }}
-            >
-              删除卷 {pending?.name ?? ""}
-            </ActionButton>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={<>删除卷 {pending?.name ?? ""}？</>}
+        description="删除会永久丢掉这个卷里的数据（挂载它的容器若仍在使用，docker 会拒绝删除）；镜像、容器与网络不受影响。"
+        actionText="删除卷"
+        variant="destructive"
+        busy={submission.busy}
+        onConfirm={() => {
+          if (!pending) return
+          void submission.submit(() => model.action.run({ name: pending.name }))
+        }}
+      />
     </section>
   )
 }

@@ -1,15 +1,7 @@
 import type { FirewallRule, FirewallToggle } from "@shared/api-contract"
+import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@web/components/ui/alert-dialog"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
@@ -391,76 +383,49 @@ export const FirewallPage = () => {
         ) : null}
       </div>
 
-      <AlertDialog
+      <ConfirmPopover
         open={pendingToggle !== null}
         onOpenChange={(open) => !open && setPendingToggle(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {pendingToggle?.nextValue ? "开启" : "关闭"}：
-              {pendingToggle?.toggle.label}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {pendingToggle?.toggle.key === "enabled"
-                ? pendingToggle?.nextValue
-                  ? "开启防火墙会按当前规则过滤入站连接，请确认不会阻断需要的远程访问（如 SSH / 网页管理）。"
-                  : "关闭防火墙会使主机暴露于当前网络中的入站连接，请确认你了解影响。"
-                : `将${pendingToggle?.nextValue ? "开启" : "关闭"}「${pendingToggle?.toggle.label}」。此操作需要管理员权限。`}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
-            <Button
-              variant={pendingToggle?.nextValue ? "default" : "destructive"}
-              disabled={toggleMutation.isPending}
-              onClick={() => {
-                if (!pendingToggle) return
-                toggleMutation.mutate({
-                  key: pendingToggle.toggle.key,
-                  value: pendingToggle.nextValue,
-                })
-                setPendingToggle(null)
-              }}
-            >
-              {toggleMutation.isPending
-                ? "执行中…"
-                : pendingToggle?.nextValue
-                  ? "确认开启"
-                  : "确认关闭"}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={
+          <>
+            {pendingToggle?.nextValue ? "开启" : "关闭"}：
+            {pendingToggle?.toggle.label}
+          </>
+        }
+        description={
+          pendingToggle?.toggle.key === "enabled"
+            ? pendingToggle?.nextValue
+              ? "开启防火墙会按当前规则过滤入站连接，请确认不会阻断需要的远程访问（如 SSH / 网页管理）。"
+              : "关闭防火墙会使主机暴露于当前网络中的入站连接，请确认你了解影响。"
+            : `将${pendingToggle?.nextValue ? "开启" : "关闭"}「${pendingToggle?.toggle.label}」。此操作需要管理员权限。`
+        }
+        actionText={pendingToggle?.nextValue ? "开启" : "关闭"}
+        variant={pendingToggle?.nextValue ? "default" : "destructive"}
+        busy={toggleMutation.isPending}
+        onConfirm={() => {
+          if (!pendingToggle) return
+          toggleMutation.mutate({
+            key: pendingToggle.toggle.key,
+            value: pendingToggle.nextValue,
+          })
+          setPendingToggle(null)
+        }}
+      />
 
-      <AlertDialog
+      <ConfirmPopover
         open={pendingDelete !== null}
         onOpenChange={(open) => !open && setPendingDelete(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>删除防火墙规则</AlertDialogTitle>
-            <AlertDialogDescription>
-              将删除规则：{pendingDelete?.description}
-              。删除后对应的端口/来源将不再按该规则处理，请确认不会误拦截或放行流量。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
-            <Button
-              variant="destructive"
-              disabled={deleteRuleMutation.isPending}
-              onClick={() => {
-                if (!pendingDelete) return
-                deleteRuleMutation.mutate({ id: pendingDelete.id })
-                setPendingDelete(null)
-              }}
-            >
-              {deleteRuleMutation.isPending ? "删除中…" : "确认删除"}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title="删除防火墙规则"
+        description={`将删除规则：${pendingDelete?.description ?? ""}。删除后对应的端口/来源将不再按该规则处理，请确认不会误拦截或放行流量。`}
+        actionText="删除"
+        variant="destructive"
+        busy={deleteRuleMutation.isPending}
+        onConfirm={() => {
+          if (!pendingDelete) return
+          deleteRuleMutation.mutate({ id: pendingDelete.id })
+          setPendingDelete(null)
+        }}
+      />
     </div>
   )
 }

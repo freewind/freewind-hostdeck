@@ -1,14 +1,6 @@
 import type { McpServer } from "@shared/api-contract"
 import { ActionButton } from "@web/components/custom/ActionButton"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@web/components/ui/alert-dialog"
+import { ConfirmPopover } from "@web/components/custom/ConfirmPopover"
 import { Button } from "@web/components/ui/button"
 import { Separator } from "@web/components/ui/separator"
 import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
@@ -363,30 +355,16 @@ export const ServerDetail = (props: ServerDetailProps) => {
         </div>
       </div>
 
-      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              删除服务器「{server.config.name}」？
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              只删除这里的配置与调用记录，不会删除这台服务器访问的文件、远程资源，
-              也不会卸载它对应的本机程序。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting.busy}>取消</AlertDialogCancel>
-            <ActionButton
-              variant="destructive"
-              busy={deleting.busy}
-              busyLabel="删除中"
-              onClick={() => void deleting.submit(() => props.onDelete())}
-            >
-              删除「{server.config.name}」
-            </ActionButton>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmPopover
+        open={confirmDelete}
+        onOpenChange={setConfirmDelete}
+        title={<>删除服务器「{server.config.name}」？</>}
+        description="只删除这里的配置与调用记录，不会删除这台服务器访问的文件、远程资源，也不会卸载它对应的本机程序。"
+        actionText="删除"
+        variant="destructive"
+        busy={deleting.busy}
+        onConfirm={() => void deleting.submit(() => props.onDelete())}
+      />
     </div>
   )
 }
