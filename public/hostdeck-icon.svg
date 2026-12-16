@@ -1,6 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
-  <rect width="192" height="192" rx="40" fill="#f7f7f5"/>
-  <path fill="#20201d" d="M96 34a62 62 0 1 0 0 124 62 62 0 0 0 0-124Zm0 18a44 44 0 1 1 0 88 44 44 0 0 1 0-88Z"/>
-  <path fill="#4d6b5b" d="M96 67a29 29 0 1 0 0 58 29 29 0 0 0 0-58Zm0 15a14 14 0 1 1 0 28 14 14 0 0 1 0-28Z"/>
-  <path fill="#20201d" d="m91 20 10 0 3 22-16 0zM91 150l10 0-3 22-10 0zM20 91l22 0 0 10-22 0zM150 91l22 0 0 10-22 0z"/>
+  <defs>
+    <linearGradient id="hd-bg" x1="24" y1="16" x2="168" y2="176" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#26262a"/>
+      <stop offset="100%" stop-color="#141417"/>
+    </linearGradient>
+    <linearGradient id="hd-accent" x1="48" y1="48" x2="144" y2="144" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#10b981"/>
+    </linearGradient>
+  </defs>
+  <rect width="192" height="192" rx="44" fill="url(#hd-bg)"/>
+  <rect x="42" y="48" width="108" height="42" rx="11" fill="#2c2c32" stroke="#3f3f46" stroke-width="2"/>
+  <circle cx="62" cy="69" r="6" fill="url(#hd-accent)"/>
+  <rect x="78" y="65" width="54" height="8" rx="4" fill="#e4e4e7"/>
+  <rect x="42" y="102" width="108" height="42" rx="11" fill="#232328" stroke="#3f3f46" stroke-width="2"/>
+  <circle cx="62" cy="123" r="6" fill="#71717a"/>
+  <rect x="78" y="119" width="38" height="8" rx="4" fill="#a1a1aa"/>
 </svg>

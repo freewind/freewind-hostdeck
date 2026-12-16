@@ -55,7 +55,6 @@ import {
   Router,
   Search,
   Server,
-  Settings,
   ShieldCheck,
   Sparkles,
   Wifi,
@@ -436,8 +435,14 @@ export const AppSidebar = ({
       <SidebarHeader className="gap-2 border-b px-2.5 py-2">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
-            <Settings className="size-4 shrink-0" />
-            <span className="truncate text-sm font-medium">HostDeck</span>
+            <img
+              src="/hostdeck-icon.svg"
+              alt=""
+              className="size-5 shrink-0 rounded-[5px]"
+            />
+            <span className="truncate text-sm font-semibold tracking-tight">
+              HostDeck
+            </span>
           </div>
           <Button
             type="button"
