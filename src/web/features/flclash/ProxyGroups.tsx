@@ -69,6 +69,27 @@ const latestDelayOf = (proxy: FlClashProxy | undefined): number | null => {
   return last && last.delay > 0 ? last.delay : null
 }
 
+const resolveDelayOf = (
+  name: string,
+  proxyByName: ReadonlyMap<string, FlClashProxy>,
+  measuredDelays: Readonly<Record<string, number>>,
+  visited = new Set<string>()
+): number | null => {
+  if (visited.has(name)) return null
+  visited.add(name)
+  if (Object.hasOwn(measuredDelays, name)) {
+    const measured = measuredDelays[name]
+    return typeof measured === "number" && measured > 0 ? measured : null
+  }
+  const proxy = proxyByName.get(name)
+  const ownDelay = latestDelayOf(proxy)
+  if (ownDelay !== null) return ownDelay
+  if (proxy?.selected) {
+    return resolveDelayOf(proxy.selected, proxyByName, measuredDelays, visited)
+  }
+  return null
+}
+
 export const ProxyGroups = ({
   proxies,
   isError,
@@ -82,6 +103,9 @@ export const ProxyGroups = ({
   })
   const [openNames, setOpenNames] = useState<readonly string[]>([])
   const [testingName, setTestingName] = useState<string | null>(null)
+  const [measuredDelays, setMeasuredDelays] = useState<
+    Readonly<Record<string, number>>
+  >({})
   const selectProxy = useSelectFlClashProxy()
   const unpinProxy = useUnpinFlClashProxy()
   const testDelay = useTestFlClashProxyDelay()
@@ -135,6 +159,33 @@ export const ProxyGroups = ({
     setTestingName(name)
     try {
       const result = await testDelay.mutateAsync({ name, isGroup })
+      if (isGroup) {
+        const groupMembers = proxyByName.get(name)?.members ?? []
+        const groupDelays = result.delays ?? {}
+        setMeasuredDelays((current) => {
+          const next = { ...current }
+          for (const member of groupMembers) {
+            delete next[member]
+          }
+          for (const [member, delay] of Object.entries(groupDelays)) {
+            next[member] = delay
+          }
+          return next
+        })
+        setOpenNames((current) =>
+          current.includes(name) ? current : [...current, name]
+        )
+      } else {
+        setMeasuredDelays((current) => {
+          const next = { ...current }
+          if (result.delay !== null) {
+            next[name] = result.delay
+          } else {
+            delete next[name]
+          }
+          return next
+        })
+      }
       toast.success(result.message)
     } catch (error) {
       toast.error(describeError(error))
@@ -194,7 +245,7 @@ export const ProxyGroups = ({
                 const selectable = isSelectableGroup(group.type)
                 const pinnableAuto = isPinnableAutoGroup(group.type)
                 const selectedDelay = group.selected
-                  ? latestDelayOf(proxyByName.get(group.selected))
+                  ? resolveDelayOf(group.selected, proxyByName, measuredDelays)
                   : null
                 const testingThisGroup =
                   testDelay.isPending && testingName === group.name
@@ -264,8 +315,10 @@ export const ProxyGroups = ({
                           {group.members.map((member) => {
                             const active = group.selected === member
                             const pinned = group.fixed === member
-                            const memberDelay = latestDelayOf(
-                              proxyByName.get(member)
+                            const memberDelay = resolveDelayOf(
+                              member,
+                              proxyByName,
+                              measuredDelays
                             )
                             const testingMember =
                               testDelay.isPending && testingName === member
