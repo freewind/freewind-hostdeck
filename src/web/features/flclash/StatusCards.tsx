@@ -1,4 +1,11 @@
-import type { FlClashMode, FlClashStatus } from "@shared/api-contract"
+import type {
+  FlClashConnection,
+  FlClashMode,
+  FlClashProxiesResponse,
+  FlClashRoutingResponse,
+  FlClashStatus,
+} from "@shared/api-contract"
+import { resolveExitChain } from "@shared/flclash-rules"
 import { describeError, formatBytes } from "@shared/format"
 import {
   Card,
@@ -23,11 +30,72 @@ const normalizeMode = (raw: string | null | undefined): FlClashMode | null => {
   return null
 }
 
-type StatusCardsProps = {
-  status: FlClashStatus | undefined
+const BUILTIN_DIRECT_TARGETS = new Set(["DIRECT", "REJECT", "PASS"])
+
+type ActiveProxyNode = {
+  name: string
+  connections: number
+  chainText: string
 }
 
-export const StatusCards = ({ status }: StatusCardsProps) => {
+const formatConnectionChain = (chains: readonly string[]): string => {
+  // Mihomo connection.chains 顺序为 [出口节点, ..., 入口策略组]，反转后即为「策略组 → ... → 出口节点」
+  return [...chains].reverse().join(" → ")
+}
+
+const collectActiveProxyNodes = (
+  connections: readonly FlClashConnection[] | undefined,
+  fallbackChain: readonly { name: string; isNode: boolean }[],
+  mode: FlClashMode | null
+): ActiveProxyNode[] => {
+  if (mode === "direct") {
+    return [
+      {
+        name: "DIRECT",
+        connections: connections?.length ?? 0,
+        chainText: "DIRECT",
+      },
+    ]
+  }
+  const counts = new Map<string, ActiveProxyNode>()
+  for (const conn of connections ?? []) {
+    const exit = conn.chains.at(0)
+    if (!exit || BUILTIN_DIRECT_TARGETS.has(exit)) continue
+    const chainText = formatConnectionChain(conn.chains)
+    const existing = counts.get(exit)
+    if (existing) {
+      existing.connections += 1
+    } else {
+      counts.set(exit, { name: exit, connections: 1, chainText })
+    }
+  }
+  if (counts.size > 0) {
+    return [...counts.values()].sort((a, b) => b.connections - a.connections)
+  }
+  const fallbackNode = fallbackChain.at(-1)?.name
+  if (fallbackNode) {
+    const chainText =
+      fallbackChain.length > 0
+        ? fallbackChain.map((hop) => hop.name).join(" → ")
+        : fallbackNode
+    return [{ name: fallbackNode, connections: 0, chainText }]
+  }
+  return []
+}
+
+type StatusCardsProps = {
+  status: FlClashStatus | undefined
+  proxies: FlClashProxiesResponse | undefined
+  routing: FlClashRoutingResponse | undefined
+  connections?: readonly FlClashConnection[]
+}
+
+export const StatusCards = ({
+  status,
+  proxies,
+  routing,
+  connections,
+}: StatusCardsProps) => {
   const setMode = useSetFlClashMode()
   const controllerAvailable = status?.availability.state === "available"
   const currentMode = normalizeMode(status?.config.mode)
@@ -49,6 +117,20 @@ export const StatusCards = ({ status }: StatusCardsProps) => {
       : status?.config.allowLan === false
         ? "（仅本机）"
         : ""
+
+  const preferredStartGroup =
+    currentMode === "global" ? "GLOBAL" : routing?.matchTarget
+  const exitChain = resolveExitChain(
+    proxies?.proxies ?? [],
+    preferredStartGroup
+  )
+  const activeNodes = collectActiveProxyNodes(
+    connections,
+    exitChain,
+    currentMode
+  )
+  const exitChainSummary =
+    exitChain.length > 1 ? exitChain.map((hop) => hop.name).join(" → ") : null
 
   return (
     <section
@@ -113,24 +195,55 @@ export const StatusCards = ({ status }: StatusCardsProps) => {
         </CardHeader>
       </Card>
 
-      <Card className="min-w-0 gap-1 py-3">
+      <Card className="min-w-0 gap-1.5 py-3">
         <CardHeader className="px-4">
-          <CardDescription>下载速率</CardDescription>
-          <CardTitle className="break-words text-base tabular-nums">
-            {status?.traffic.downloadRate === null || status === undefined
-              ? "—"
-              : `${formatBytes(status.traffic.downloadRate)}/s`}
-          </CardTitle>
+          <CardDescription>
+            {activeNodes.length > 1
+              ? `使用中节点（${activeNodes.length}）`
+              : "当前节点"}
+          </CardDescription>
+          {activeNodes.length <= 1 ? (
+            <CardTitle className="break-words text-base">
+              {activeNodes[0]?.name ?? "—"}
+            </CardTitle>
+          ) : null}
         </CardHeader>
+        {activeNodes.length > 1 ? (
+          <CardContent className="flex flex-col gap-1.5 px-4">
+            {activeNodes.map((node) => (
+              <div
+                key={node.name}
+                title={`${node.chainText}（${node.connections} 条连接）`}
+                className="flex min-w-0 items-center justify-between gap-2 rounded-md border bg-muted/40 px-2.5 py-1 text-xs"
+              >
+                <span className="min-w-0 truncate font-medium">
+                  {node.chainText}
+                </span>
+                <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
+                  {`${node.connections} 连接`}
+                </span>
+              </div>
+            ))}
+          </CardContent>
+        ) : currentMode !== "direct" &&
+          (activeNodes[0]?.chainText.includes(" → ") || exitChainSummary) ? (
+          <CardContent className="px-4 text-xs text-muted-foreground break-words">
+            {activeNodes[0]?.chainText.includes(" → ")
+              ? activeNodes[0].chainText
+              : exitChainSummary}
+          </CardContent>
+        ) : null}
       </Card>
 
       <Card className="min-w-0 gap-1 py-3">
         <CardHeader className="px-4">
-          <CardDescription>上传速率</CardDescription>
+          <CardDescription>实时速率</CardDescription>
           <CardTitle className="break-words text-base tabular-nums">
-            {status?.traffic.uploadRate === null || status === undefined
+            {status === undefined ||
+            (status.traffic.downloadRate === null &&
+              status.traffic.uploadRate === null)
               ? "—"
-              : `${formatBytes(status.traffic.uploadRate)}/s`}
+              : `下载 ${status.traffic.downloadRate === null ? "—" : `${formatBytes(status.traffic.downloadRate)}/s`} · 上传 ${status.traffic.uploadRate === null ? "—" : `${formatBytes(status.traffic.uploadRate)}/s`}`}
           </CardTitle>
         </CardHeader>
       </Card>
