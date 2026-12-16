@@ -84,7 +84,7 @@ afterEach(() => {
 })
 
 describe("Hosts UI components", () => {
-  it("HostTabsBar 下拉列表默认显示本机标记并支持切换", async () => {
+  it("HostTabsBar 下拉列表默认显示本机标记、向下完整展开并支持切换", async () => {
     const user = userEvent.setup()
     const onSelectHost = vi.fn()
     const onOpenHostSettings = vi.fn()
@@ -103,6 +103,10 @@ describe("Hosts UI components", () => {
     expect(screen.queryByText("已隐藏主机")).toBeNull()
 
     await user.click(trigger)
+    const listbox = await screen.findByRole("listbox")
+    const popup = listbox.closest("[data-slot='select-content']")
+    expect(popup?.getAttribute("data-align-trigger")).toBe("false")
+    expect(popup?.getAttribute("data-side")).toBe("bottom")
     const option = await screen.findByRole("option", { name: /客厅 Mac mini/ })
     expect(option.textContent).not.toContain("（本机）")
     await user.click(option)

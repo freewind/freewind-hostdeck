@@ -78,7 +78,7 @@ export const HostTabsBar = ({
               </span>
             </SelectValue>
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent align="start" alignItemWithTrigger={false}>
             {hostOptions.map((item) => (
               <SelectItem
                 key={item.id}
