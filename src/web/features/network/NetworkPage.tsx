@@ -1,4 +1,4 @@
-import type { NetworkService } from "@shared/api-contract"
+import type { NetworkOverview, NetworkService } from "@shared/api-contract"
 import { fetchPortBindings } from "@shared/client-api"
 import { useQuery } from "@tanstack/react-query"
 import { PageHeader } from "@web/components/custom/PageHeader"
@@ -35,6 +35,7 @@ import {
 } from "@web/components/ui/tabs"
 import { PortsPanel } from "@web/features/ports/PortsPage"
 import {
+  Cable,
   EthernetPort,
   Globe,
   Network,
@@ -43,12 +44,12 @@ import {
   TriangleAlert,
   Wifi,
 } from "lucide-react"
-import { useMemo, useState } from "react"
+import { type ReactNode, useMemo, useState } from "react"
 import { useNetwork } from "./queries"
 
 type EditMode = { serviceId: string; kind: "dns" | "ipv4" } | null
 
-export type NetworkTab = "config" | "ports"
+export type NetworkTab = "services" | "interfaces" | "dns-routes" | "ports"
 
 const formatAddress = (item: {
   address: string
@@ -61,7 +62,7 @@ type NetworkPageProps = {
 }
 
 export const NetworkPage = ({
-  initialTab = "config",
+  initialTab = "services",
   onTabChange,
 }: NetworkPageProps) => {
   const { query, dnsMutation, ipv4Mutation, refresh } = useNetwork()
@@ -130,6 +131,37 @@ export const NetworkPage = ({
   const capabilities = data?.capabilities
   const busy = dnsMutation.isPending || ipv4Mutation.isPending
 
+  const renderBody = (render: (overview: NetworkOverview) => ReactNode) => {
+    if (query.isLoading) {
+      return (
+        <div className="grid gap-3 lg:grid-cols-2">
+          {Array.from({ length: 4 }, (_, index) => `skeleton-${index}`).map(
+            (key) => (
+              <Skeleton key={key} className="h-48 w-full" />
+            )
+          )}
+        </div>
+      )
+    }
+    if (query.isError) {
+      return (
+        <Alert variant="destructive">
+          <TriangleAlert />
+          <AlertTitle>读取网络信息失败</AlertTitle>
+          <AlertDescription>
+            <div className="flex flex-wrap items-center gap-2">
+              <span>{query.error.message}</span>
+              <Button size="sm" variant="outline" onClick={refresh}>
+                重试
+              </Button>
+            </div>
+          </AlertDescription>
+        </Alert>
+      )
+    }
+    return data ? render(data) : null
+  }
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="flex flex-col gap-2 border-b px-4 py-3">
@@ -178,14 +210,22 @@ export const NetworkPage = ({
         }}
         className="flex min-h-0 flex-1 flex-col"
       >
-        <div className="border-b px-4 py-2">
+        <div className="overflow-x-auto border-b px-4 py-2">
           <TabsList>
-            <TabsTrigger value="config" className="gap-1.5">
+            <TabsTrigger value="services" className="gap-1.5">
               <Network className="size-3.5" />
-              网络配置
+              网络服务
+            </TabsTrigger>
+            <TabsTrigger value="interfaces" className="gap-1.5">
+              <EthernetPort className="size-3.5" />
+              网卡
+            </TabsTrigger>
+            <TabsTrigger value="dns-routes" className="gap-1.5">
+              <Router className="size-3.5" />
+              DNS 与路由
             </TabsTrigger>
             <TabsTrigger value="ports" className="gap-1.5">
-              <EthernetPort className="size-3.5" />
+              <Cable className="size-3.5" />
               端口管理
               <span className="font-mono text-[0.6875rem] text-muted-foreground">
                 {listeningPorts.length}
@@ -195,40 +235,18 @@ export const NetworkPage = ({
         </div>
 
         <TabsContent
-          value="config"
+          value="services"
           className="mt-0 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4"
         >
-          {query.isLoading ? (
-            <div className="grid gap-3 lg:grid-cols-2">
-              {Array.from({ length: 4 }, (_, index) => `skeleton-${index}`).map(
-                (key) => (
-                  <Skeleton key={key} className="h-48 w-full" />
-                )
-              )}
-            </div>
-          ) : query.isError ? (
-            <Alert variant="destructive">
-              <TriangleAlert />
-              <AlertTitle>读取网络信息失败</AlertTitle>
-              <AlertDescription>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span>{query.error.message}</span>
-                  <Button size="sm" variant="outline" onClick={refresh}>
-                    重试
-                  </Button>
-                </div>
-              </AlertDescription>
-            </Alert>
-          ) : data ? (
+          {renderBody((overview) => (
             <>
-              {data.note ? (
+              {overview.note ? (
                 <Alert>
                   <TriangleAlert />
                   <AlertTitle>提示</AlertTitle>
-                  <AlertDescription>{data.note}</AlertDescription>
+                  <AlertDescription>{overview.note}</AlertDescription>
                 </Alert>
               ) : null}
-
               <section className="flex flex-col gap-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-sm font-medium">网络服务与配置</h2>
@@ -239,7 +257,7 @@ export const NetworkPage = ({
                     </span>
                   ) : null}
                 </div>
-                {data.services.length === 0 ? (
+                {overview.services.length === 0 ? (
                   <Card>
                     <CardContent className="p-4 text-sm text-muted-foreground">
                       当前系统没有可配置的网络服务（macOS 使用
@@ -248,7 +266,7 @@ export const NetworkPage = ({
                   </Card>
                 ) : (
                   <div className="grid gap-3 lg:grid-cols-2">
-                    {data.services.map((service) => {
+                    {overview.services.map((service) => {
                       const isEditing = editing?.serviceId === service.id
                       return (
                         <Card key={service.id} className="min-w-0">
@@ -489,146 +507,154 @@ export const NetworkPage = ({
                   </div>
                 )}
               </section>
+            </>
+          ))}
+        </TabsContent>
 
-              <div className="grid gap-3 lg:grid-cols-2">
-                <Card className="min-w-0">
-                  <CardHeader className="pb-2">
-                    <CardTitle className="flex items-center gap-2 text-base">
-                      <EthernetPort className="size-4" />
-                      网卡与地址
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="flex flex-col gap-3">
-                    {data.interfaces.length === 0 ? (
-                      <Empty>
-                        <EmptyHeader>
-                          <EmptyTitle>没有读取到网卡</EmptyTitle>
-                          <EmptyDescription>
-                            请检查系统是否提供 ifconfig 或 ip 命令。
-                          </EmptyDescription>
-                        </EmptyHeader>
-                      </Empty>
-                    ) : (
-                      data.interfaces.map((item) => (
-                        <div
-                          key={item.name}
-                          className="flex flex-col gap-1 border-b pb-2 last:border-b-0 last:pb-0"
+        <TabsContent
+          value="interfaces"
+          className="mt-0 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4"
+        >
+          {renderBody((overview) => (
+            <Card className="min-w-0">
+              <CardHeader className="pb-2">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <EthernetPort className="size-4" />
+                  网卡与地址
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {overview.interfaces.length === 0 ? (
+                  <Empty>
+                    <EmptyHeader>
+                      <EmptyTitle>没有读取到网卡</EmptyTitle>
+                      <EmptyDescription>
+                        请检查系统是否提供 ifconfig 或 ip 命令。
+                      </EmptyDescription>
+                    </EmptyHeader>
+                  </Empty>
+                ) : (
+                  overview.interfaces.map((item) => (
+                    <div
+                      key={item.name}
+                      className="flex flex-col gap-1 rounded-md border p-3"
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-sm font-medium">
+                          {item.name}
+                        </span>
+                        <Badge
+                          variant={
+                            item.state === "up" ? "secondary" : "outline"
+                          }
                         >
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-mono text-sm font-medium">
-                              {item.name}
-                            </span>
-                            <Badge
-                              variant={
-                                item.state === "up" ? "secondary" : "outline"
-                              }
-                            >
-                              {item.state ?? "未知"}
-                            </Badge>
-                            {item.isLoopback ? (
-                              <Badge variant="outline">回环</Badge>
-                            ) : null}
-                            {item.mtu !== null ? (
-                              <span className="text-xs text-muted-foreground">
-                                MTU {item.mtu}
-                              </span>
-                            ) : null}
-                          </div>
-                          <div className="break-all text-xs text-muted-foreground">
-                            {item.mac ?? "无 MAC 地址"}
-                          </div>
-                          {item.addresses.length === 0 ? (
-                            <span className="text-xs text-muted-foreground">
-                              未分配地址
-                            </span>
-                          ) : (
-                            <div className="flex flex-wrap gap-1.5">
-                              {item.addresses.map((address) => (
-                                <Badge
-                                  key={`${address.family}-${address.address}-${address.prefixLength}`}
-                                  variant="outline"
-                                  className="font-mono"
-                                >
-                                  {address.family === "ipv4" ? "IPv4" : "IPv6"}{" "}
-                                  {formatAddress(address)}
-                                </Badge>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      ))
-                    )}
-                  </CardContent>
-                </Card>
-
-                <div className="flex flex-col gap-3">
-                  <Card className="min-w-0">
-                    <CardHeader className="pb-2">
-                      <CardTitle className="flex items-center gap-2 text-base">
-                        <Globe className="size-4" />
-                        DNS 解析
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="flex flex-col gap-2 text-sm">
-                      <div className="break-all">
-                        <span className="text-muted-foreground">服务器：</span>
-                        {data.dnsServers.length > 0
-                          ? data.dnsServers.join("、")
-                          : "未配置"}
+                          {item.state ?? "未知"}
+                        </Badge>
+                        {item.isLoopback ? (
+                          <Badge variant="outline">回环</Badge>
+                        ) : null}
+                        {item.mtu !== null ? (
+                          <span className="text-xs text-muted-foreground">
+                            MTU {item.mtu}
+                          </span>
+                        ) : null}
                       </div>
-                      <div className="break-all">
-                        <span className="text-muted-foreground">搜索域：</span>
-                        {data.dnsSearch.length > 0
-                          ? data.dnsSearch.join("、")
-                          : "—"}
+                      <div className="break-all text-xs text-muted-foreground">
+                        {item.mac ?? "无 MAC 地址"}
                       </div>
-                    </CardContent>
-                  </Card>
-
-                  <Card className="min-w-0">
-                    <CardHeader className="pb-2">
-                      <CardTitle className="flex items-center gap-2 text-base">
-                        <Router className="size-4" />
-                        路由表
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="flex max-h-64 flex-col gap-1.5 overflow-auto text-xs">
-                      {data.routes.length === 0 ? (
-                        <span className="text-muted-foreground">
-                          没有路由信息
+                      {item.addresses.length === 0 ? (
+                        <span className="text-xs text-muted-foreground">
+                          未分配地址
                         </span>
                       ) : (
-                        data.routes.map((route) => (
-                          <div
-                            key={`${route.destination}-${route.gateway ?? ""}-${route.interfaceName ?? ""}-${route.metric ?? ""}`}
-                            className="flex flex-wrap gap-x-2 gap-y-0.5 border-b pb-1.5 last:border-b-0 last:pb-0"
-                          >
-                            <span className="font-mono">
-                              {route.destination}
-                            </span>
-                            <span className="text-muted-foreground">via</span>
-                            <span className="font-mono">
-                              {route.gateway ?? "直连"}
-                            </span>
-                            {route.interfaceName ? (
-                              <span className="text-muted-foreground">
-                                dev {route.interfaceName}
-                              </span>
-                            ) : null}
-                            {route.metric !== null ? (
-                              <span className="text-muted-foreground">
-                                metric {route.metric}
-                              </span>
-                            ) : null}
-                          </div>
-                        ))
+                        <div className="flex flex-wrap gap-1.5">
+                          {item.addresses.map((address) => (
+                            <Badge
+                              key={`${address.family}-${address.address}-${address.prefixLength}`}
+                              variant="outline"
+                              className="font-mono"
+                            >
+                              {address.family === "ipv4" ? "IPv4" : "IPv6"}{" "}
+                              {formatAddress(address)}
+                            </Badge>
+                          ))}
+                        </div>
                       )}
-                    </CardContent>
-                  </Card>
-                </div>
-              </div>
-            </>
-          ) : null}
+                    </div>
+                  ))
+                )}
+              </CardContent>
+            </Card>
+          ))}
+        </TabsContent>
+
+        <TabsContent
+          value="dns-routes"
+          className="mt-0 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4"
+        >
+          {renderBody((overview) => (
+            <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
+              <Card className="min-w-0">
+                <CardHeader className="pb-2">
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <Globe className="size-4" />
+                    DNS 解析
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="flex flex-col gap-2 text-sm">
+                  <div className="break-all">
+                    <span className="text-muted-foreground">服务器：</span>
+                    {overview.dnsServers.length > 0
+                      ? overview.dnsServers.join("、")
+                      : "未配置"}
+                  </div>
+                  <div className="break-all">
+                    <span className="text-muted-foreground">搜索域：</span>
+                    {overview.dnsSearch.length > 0
+                      ? overview.dnsSearch.join("、")
+                      : "—"}
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="min-w-0">
+                <CardHeader className="pb-2">
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <Router className="size-4" />
+                    路由表
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="flex flex-col gap-1.5 text-xs">
+                  {overview.routes.length === 0 ? (
+                    <span className="text-muted-foreground">没有路由信息</span>
+                  ) : (
+                    overview.routes.map((route) => (
+                      <div
+                        key={`${route.destination}-${route.gateway ?? ""}-${route.interfaceName ?? ""}-${route.metric ?? ""}`}
+                        className="flex flex-wrap gap-x-2 gap-y-0.5 border-b pb-1.5 last:border-b-0 last:pb-0"
+                      >
+                        <span className="font-mono">{route.destination}</span>
+                        <span className="text-muted-foreground">via</span>
+                        <span className="font-mono">
+                          {route.gateway ?? "直连"}
+                        </span>
+                        {route.interfaceName ? (
+                          <span className="text-muted-foreground">
+                            dev {route.interfaceName}
+                          </span>
+                        ) : null}
+                        {route.metric !== null ? (
+                          <span className="text-muted-foreground">
+                            metric {route.metric}
+                          </span>
+                        ) : null}
+                      </div>
+                    ))
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          ))}
         </TabsContent>
 
         <TabsContent

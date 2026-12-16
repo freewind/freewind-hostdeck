@@ -50,7 +50,7 @@ import { useServerConfigQuery } from "@web/features/hosts/server-config-queries"
 import { McpBridgePage } from "@web/features/mcp-bridge/McpBridgePage"
 import { McpServersPage } from "@web/features/mcp-servers/McpServersPage"
 import { MediaPage } from "@web/features/media/MediaPage"
-import { NetworkPage } from "@web/features/network/NetworkPage"
+import { NetworkPage, type NetworkTab } from "@web/features/network/NetworkPage"
 import { PermissionsPage } from "@web/features/permissions/PermissionsPage"
 import { PiPage } from "@web/features/pi/PiPage"
 import { ProcessesPage } from "@web/features/processes/ProcessesPage"
@@ -71,7 +71,7 @@ import {
 export type AppSearch = {
   feature?: FeatureKey
   host?: string
-  networkTab?: "config" | "ports"
+  networkTab?: NetworkTab
 } & Record<string, string | undefined>
 
 /**
@@ -145,17 +145,21 @@ const useFeatureNavigation = () => {
     })
   }
 
-  const networkTab: "config" | "ports" =
-    search.networkTab === "ports" ? "ports" : "config"
+  const networkTab: NetworkTab =
+    search.networkTab === "ports" ||
+    search.networkTab === "interfaces" ||
+    search.networkTab === "dns-routes"
+      ? search.networkTab
+      : "services"
 
-  const selectNetworkTab = (next: "config" | "ports"): void => {
+  const selectNetworkTab = (next: NetworkTab): void => {
     void navigate({
       to: ".",
       replace: true,
       search: (prev: AppSearch) => ({
         ...prev,
         feature: "network",
-        networkTab: next === "config" ? undefined : next,
+        networkTab: next === "services" ? undefined : next,
       }),
     })
   }
