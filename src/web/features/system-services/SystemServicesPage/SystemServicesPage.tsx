@@ -38,7 +38,6 @@ import {
   commandSummary,
   formatUptime,
   hasAnyLogFile,
-  isPersonalService,
   isSystemdService,
   plistFileName,
   policyBadges,
@@ -154,7 +153,7 @@ const CONFIRM_COPY: Record<
 }
 
 const SORT_LABELS: Record<ServiceSortBy, string> = {
-  smart: "推荐排序（异常/自建优先）",
+  smart: "推荐排序（异常优先）",
   name: "按名称排序",
   state: "按状态排序",
 }
@@ -334,7 +333,6 @@ export const SystemServicesPage = () => {
 
   const scopePills: { key: ScopeFilter; label: string; count: number }[] = [
     { key: "all", label: "全部归属", count: model.stats.total },
-    { key: "mine", label: "我的服务", count: model.stats.mine },
     { key: "writable", label: "可操作", count: model.stats.writable },
     { key: "system", label: "系统只读", count: model.stats.system },
   ]
@@ -497,7 +495,6 @@ export const SystemServicesPage = () => {
                     const policies = policyBadges(service)
                     const cmd = commandSummary(service)
                     const hasLogs = hasAnyLogFile(service)
-                    const mine = isPersonalService(service)
                     const duplicateCount = model.duplicateCountOf(service)
                     const fileName = plistFileName(service.filePath)
                     const showFileName =
@@ -546,14 +543,6 @@ export const SystemServicesPage = () => {
                                   >
                                     {service.label}
                                   </button>
-                                  {mine ? (
-                                    <Badge
-                                      variant="secondary"
-                                      className="shrink-0 text-[10px]"
-                                    >
-                                      自建
-                                    </Badge>
-                                  ) : null}
                                   {duplicateCount > 1 ? (
                                     <Badge
                                       variant="outline"
@@ -787,11 +776,6 @@ export const SystemServicesPage = () => {
                         </p>
 
                         <div className="flex flex-wrap gap-1">
-                          {isPersonalService(service) ? (
-                            <Badge variant="secondary" className="text-[10px]">
-                              自建
-                            </Badge>
-                          ) : null}
                           {duplicateCount > 1 ? (
                             <Badge
                               variant="outline"

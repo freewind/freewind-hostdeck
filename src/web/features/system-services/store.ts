@@ -3,7 +3,7 @@ import { subscribeActiveHostId } from "@shared/client-api"
 import { create } from "zustand"
 
 export type StateFilter = "all" | ServiceState
-export type ScopeFilter = "all" | "mine" | "writable" | "system"
+export type ScopeFilter = "all" | "writable" | "system"
 export type ServiceSortBy = "smart" | "name" | "state"
 export type InspectorTab = "overview" | "logs" | "plist"
 

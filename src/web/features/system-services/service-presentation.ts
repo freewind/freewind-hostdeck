@@ -33,27 +33,6 @@ export const shortServiceName = (label: string): string => {
   return label
 }
 
-/** 识别用户自己维护的服务（例如 freewind 系列、workspace 脚本、~/bin 程序）。 */
-export const isPersonalService = (service: SystemService): boolean => {
-  if (service.requiresRoot) return false
-  const haystack = [
-    service.label,
-    service.program,
-    service.workingDirectory ?? "",
-    ...service.args,
-  ]
-    .join(" ")
-    .toLowerCase()
-  return (
-    haystack.includes("freewind") ||
-    haystack.includes("/workspace/") ||
-    haystack.includes("/bin/caddy") ||
-    haystack.includes("/bin/frpc") ||
-    haystack.includes("/.local/") ||
-    haystack.includes("/paseo")
-  )
-}
-
 /** 提炼直观的执行命令摘要（隐藏冗长二进制绝对路径前缀）。 */
 export const commandSummary = (service: SystemService): string => {
   const tokens =
@@ -151,19 +130,15 @@ const STATE_ORDER: Record<SystemService["state"], number> = {
 /**
  * 推荐排序：
  * 1. 失败/异常服务永远最先露出；
- * 2. 自建服务（我的服务）紧随其后，其中运行中优先于已停止；
- * 3. 其余用户域可操作服务；
- * 4. 系统只读服务排在最后。
+ * 2. 普通用户可写服务；
+ * 3. 系统只读服务排在最后。
  */
 const smartRank = (service: SystemService): number => {
   if (service.state === "failed") return 0
-  const mine = isPersonalService(service)
-  if (mine && service.state === "running") return 1
-  if (mine) return 2
-  if (!service.requiresRoot && service.state === "running") return 3
-  if (!service.requiresRoot) return 4
-  if (service.state === "running") return 5
-  return 6
+  if (!service.requiresRoot && service.state === "running") return 1
+  if (!service.requiresRoot) return 2
+  if (service.state === "running") return 3
+  return 4
 }
 
 const tieBreakByFilePath = (

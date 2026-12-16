@@ -20,7 +20,6 @@ import {
 } from "@web/features/system-services/queries"
 import {
   compareServices,
-  isPersonalService,
   plistFileName,
   serviceLabelKey,
   shortServiceName,
@@ -77,9 +76,6 @@ export const useSystemServices = () => {
     const needle = local.keyword.trim().toLowerCase()
     const matched = services.filter((service) => {
       if (local.stateFilter !== "all" && service.state !== local.stateFilter) {
-        return false
-      }
-      if (local.scopeFilter === "mine" && !isPersonalService(service)) {
         return false
       }
       if (local.scopeFilter === "writable" && service.requiresRoot) {
@@ -143,7 +139,6 @@ export const useSystemServices = () => {
       stopped: services.filter((item) => item.state === "stopped").length,
       failed: services.filter((item) => item.state === "failed").length,
       disabled: services.filter((item) => item.state === "disabled").length,
-      mine: services.filter((item) => isPersonalService(item)).length,
       writable: services.filter((item) => !item.requiresRoot).length,
       system: services.filter((item) => item.requiresRoot).length,
     }),
