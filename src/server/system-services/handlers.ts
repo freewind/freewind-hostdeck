@@ -5,6 +5,7 @@ import {
   respondPublicError,
   respondTaskOutcome,
 } from "@server/common/hono"
+import { kickstartRestart } from "@server/common/launchd"
 import type { TaskRuntime } from "@server/tasks/runtime"
 import {
   type ActionResponse,
@@ -93,6 +94,23 @@ export const createSystemServicesApp = (runtime: TaskRuntime) =>
         target: body,
         requestId: headers[TASK_REQUEST_ID_HEADER],
       })
+    })
+    .openapi(systemServicesRoutes.restartSelfSystemService, async (c) => {
+      try {
+        // kickstart -k 会终止当前 launchd 托管进程并重新拉起，略微延迟后再触发以避免切断当前响应。
+        setTimeout(() => {
+          void kickstartRestart("user", "com.freewind.hostdeck").catch(
+            (error) => {
+              console.error(
+                `[hostdeck] 重启 com.freewind.hostdeck 失败：${error instanceof Error ? error.message : String(error)}`
+              )
+            }
+          )
+        }, 150)
+        return c.json({ message: "已触发重启 com.freewind.hostdeck" }, 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
     })
     .openapi(systemServicesRoutes.loadSystemService, (c) => {
       const headers = c.req.valid("header")

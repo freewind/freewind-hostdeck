@@ -1,4 +1,4 @@
-import { setActiveHostId } from "@shared/client-api"
+import { restartSelfSystemService, setActiveHostId } from "@shared/client-api"
 import { FEATURE_KEYS, FEATURE_LABELS, type FeatureKey } from "@shared/features"
 import {
   HOST_URL_PARAM,
@@ -13,6 +13,12 @@ import {
 } from "@web/components/custom/app-sidebar"
 import { DesktopResizableShell } from "@web/components/custom/DesktopResizableShell"
 import { Button } from "@web/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@web/components/ui/dropdown-menu"
 import {
   SidebarInset,
   SidebarProvider,
@@ -57,7 +63,7 @@ import { ProcessesPage } from "@web/features/processes/ProcessesPage"
 import { SystemServicesPage } from "@web/features/system-services/SystemServicesPage"
 import { TaskCenter } from "@web/features/tasks/TaskCenter"
 import { TrafficPage } from "@web/features/traffic/TrafficPage"
-import { ArrowLeft } from "lucide-react"
+import { ArrowLeft, MoreVertical } from "lucide-react"
 import {
   useCallback,
   useEffect,
@@ -66,6 +72,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react"
+import { toast } from "sonner"
 
 /** URL 查询参数的规范化结果：值只能是字符串或删除（undefined）。 */
 export type AppSearch = {
@@ -256,6 +263,28 @@ export const App = () => {
     })
   }
 
+  const [restartingSelfService, setRestartingSelfService] = useState(false)
+
+  const handleRestartSelfService = async (): Promise<void> => {
+    if (restartingSelfService) return
+    setRestartingSelfService(true)
+    try {
+      const res = await restartSelfSystemService()
+      toast.success(res.message || "已触发重启 com.freewind.hostdeck")
+    } catch (error) {
+      // 重启当前服务可能导致连接提前中断，按“结果未知/正在重启”提示而不误报失败。
+      toast.message(
+        error instanceof Error && error.message.trim()
+          ? `正在重启服务（${error.message}）`
+          : "正在重启服务，请稍后刷新"
+      )
+    } finally {
+      window.setTimeout(() => {
+        setRestartingSelfService(false)
+      }, 1500)
+    }
+  }
+
   // 认证是无状态的：清掉密码 cookie 后整页刷新即可回到登录页。
   const scopedQueryClient = getHostQueryClient(syncedHostId, rootQueryClient)
   const serverConfigQuery = useServerConfigQuery(true, scopedQueryClient)
@@ -343,6 +372,30 @@ export const App = () => {
                     />
                   </QueryClientProvider>
                 ) : null}
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label="服务操作"
+                        title="服务操作"
+                        disabled={restartingSelfService}
+                      />
+                    }
+                  >
+                    <MoreVertical className="size-4" aria-hidden="true" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem
+                      disabled={restartingSelfService}
+                      onClick={() => void handleRestartSelfService()}
+                    >
+                      重启当前服务
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </div>
             </div>
             {/* 内容区只给确定高度与兜底滚动：各页自己用 min-h-0 flex-1 的局部滚动区。 */}

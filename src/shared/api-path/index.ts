@@ -127,6 +127,7 @@ export const ApiPath = {
   systemService: `${API_BASE}/system-services/service`,
   systemServicesRun: `${API_BASE}/system-services/run`,
   systemServicesRestart: `${API_BASE}/system-services/restart`,
+  systemServicesRestartSelf: `${API_BASE}/system-services/restart-self`,
   systemServicesLoaded: `${API_BASE}/system-services/loaded`,
   systemServicesReveal: `${API_BASE}/system-services/reveal`,
   systemServicesTrash: `${API_BASE}/system-services/trash`,

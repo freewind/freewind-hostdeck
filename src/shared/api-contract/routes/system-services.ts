@@ -72,6 +72,15 @@ export const systemServicesRoutes = {
     },
     responses: taskResponses,
   }),
+  restartSelfSystemService: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.systemServicesRestartSelf),
+    responses: {
+      200: jsonContent(ActionResponseSchema, "已触发重启当前服务"),
+      ...errorResponses(409),
+      ...commonErrorResponses,
+    },
+  }),
   loadSystemService: createRoute({
     method: "put",
     path: toOpenApiPath(ApiPath.systemServicesLoaded),
