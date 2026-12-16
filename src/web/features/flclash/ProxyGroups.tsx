@@ -1,27 +1,18 @@
 import type { FlClashProxiesResponse, FlClashProxy } from "@shared/api-contract"
 import { describeError } from "@shared/format"
-import { SortableTableHead } from "@web/components/custom/SortableTableHead"
 import { Button } from "@web/components/ui/button"
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
 } from "@web/components/ui/card"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@web/components/ui/table"
 import { useTableSort } from "@web/hooks/use-table-sort"
-import { Gauge, Pin, PinOff } from "lucide-react"
+import { ArrowDown, ArrowUp, ArrowUpDown, Gauge, Pin } from "lucide-react"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
-import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import {
   useSelectFlClashProxy,
   useTestFlClashProxyDelay,
@@ -129,8 +120,8 @@ export const ProxyGroups = ({
     initialKey: "name",
     descendingOnSwitch: () => false,
   })
-  const [openNames, setOpenNames] = useState<readonly string[]>([])
   const [testingName, setTestingName] = useState<string | null>(null)
+  const [testingAll, setTestingAll] = useState(false)
   const [measuredDelays, setMeasuredDelays] = useState<
     Readonly<Record<string, number>>
   >({})
@@ -138,19 +129,12 @@ export const ProxyGroups = ({
   const unpinProxy = useUnpinFlClashProxy()
   const testDelay = useTestFlClashProxyDelay()
   const proxyBusy = selectProxy.isPending || unpinProxy.isPending
+  const delayBusy = testingAll || testDelay.isPending
 
   const proxyByName = useMemo(
     () => new Map((proxies?.proxies ?? []).map((item) => [item.name, item])),
     [proxies]
   )
-
-  const toggle = (name: string) => {
-    setOpenNames((current) =>
-      current.includes(name)
-        ? current.filter((item) => item !== name)
-        : [...current, name]
-    )
-  }
 
   const handleSelect = async (groupName: string, member: string) => {
     if (!controllerAvailable || proxyBusy) return
@@ -182,43 +166,64 @@ export const ProxyGroups = ({
     }
   }
 
-  const handleTestDelay = async (name: string, isGroup: boolean) => {
-    if (!controllerAvailable || testDelay.isPending) return
+  const handleTestDelay = async (name: string) => {
+    if (!controllerAvailable || delayBusy) return
     setTestingName(name)
+    const providerName = proxyByName.get(name)?.providerName ?? undefined
     try {
-      const result = await testDelay.mutateAsync({ name, isGroup })
-      if (isGroup) {
-        const groupMembers = proxyByName.get(name)?.members ?? []
-        const groupDelays = result.delays ?? {}
-        setMeasuredDelays((current) => {
-          const next = { ...current }
-          for (const member of groupMembers) {
-            delete next[member]
-          }
-          for (const [member, delay] of Object.entries(groupDelays)) {
-            next[member] = delay
-          }
-          return next
-        })
-        setOpenNames((current) =>
-          current.includes(name) ? current : [...current, name]
-        )
-      } else {
-        setMeasuredDelays((current) => {
-          const next = { ...current }
-          if (result.delay !== null) {
-            next[name] = result.delay
-          } else {
-            delete next[name]
-          }
-          return next
-        })
-      }
+      const result = await testDelay.mutateAsync({
+        name,
+        isGroup: false,
+        ...(providerName ? { providerName } : {}),
+      })
+      setMeasuredDelays((current) => {
+        const next = { ...current }
+        if (result.delay !== null) {
+          next[name] = result.delay
+        } else {
+          delete next[name]
+        }
+        return next
+      })
       toast.success(result.message)
     } catch (error) {
       toast.error(describeError(error))
     } finally {
       setTestingName(null)
+    }
+  }
+
+  const handleTestAllGroups = async () => {
+    if (!controllerAvailable || delayBusy || groups.length === 0) return
+    setTestingAll(true)
+    try {
+      const nextDelays: Record<string, number> = {}
+      let succeeded = 0
+      let failed = 0
+      for (const group of groups) {
+        try {
+          const result = await testDelay.mutateAsync({
+            name: group.name,
+            isGroup: true,
+          })
+          succeeded += 1
+          for (const [member, delay] of Object.entries(result.delays ?? {})) {
+            nextDelays[member] = delay
+          }
+        } catch {
+          failed += 1
+        }
+      }
+      setMeasuredDelays((current) => ({ ...current, ...nextDelays }))
+      if (succeeded === 0) {
+        toast.error("全部代理组测速失败")
+      } else if (failed > 0) {
+        toast.warning(`已测速 ${succeeded} 个代理组，${failed} 个失败`)
+      } else {
+        toast.success(`全部 ${succeeded} 个代理组测速完成`)
+      }
+    } finally {
+      setTestingAll(false)
     }
   }
 
@@ -232,8 +237,55 @@ export const ProxyGroups = ({
             : "尚无成功采集"}
           {" · "}
           手动选择组（Selector）可直接点选；自动组（URLTest /
-          Fallback）可点图钉固定节点或取消固定恢复自动选择
+          Fallback）可点图钉固定节点，点击已固定图钉可取消固定恢复自动选择
         </CardDescription>
+        <CardAction>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button
+              variant={sort.key === "name" ? "secondary" : "outline"}
+              size="sm"
+              disabled={groups.length === 0}
+              aria-label="按组名排序"
+              onClick={() => sort.toggle("name")}
+            >
+              <span>组名</span>
+              {sort.key !== "name" ? (
+                <ArrowUpDown aria-hidden="true" className="size-3 opacity-60" />
+              ) : sort.descending ? (
+                <ArrowDown aria-hidden="true" className="size-3" />
+              ) : (
+                <ArrowUp aria-hidden="true" className="size-3" />
+              )}
+            </Button>
+            <Button
+              variant={sort.key === "members" ? "secondary" : "outline"}
+              size="sm"
+              disabled={groups.length === 0}
+              aria-label="按成员数排序"
+              onClick={() => sort.toggle("members")}
+            >
+              <span>成员数</span>
+              {sort.key !== "members" ? (
+                <ArrowUpDown aria-hidden="true" className="size-3 opacity-60" />
+              ) : sort.descending ? (
+                <ArrowDown aria-hidden="true" className="size-3" />
+              ) : (
+                <ArrowUp aria-hidden="true" className="size-3" />
+              )}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={
+                !controllerAvailable || delayBusy || groups.length === 0
+              }
+              onClick={() => void handleTestAllGroups()}
+            >
+              <Gauge aria-hidden="true" />
+              {testingAll ? "测速中…" : "全部测速"}
+            </Button>
+          </div>
+        </CardAction>
       </CardHeader>
       <CardContent>
         {groups.length === 0 ? (
@@ -245,239 +297,186 @@ export const ProxyGroups = ({
                 : "内核里还没有代理组"}
           </p>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <SortableTableHead
-                  sort={sort}
-                  column="name"
-                  label="组名"
-                  className="min-w-[100px]"
-                />
-                <TableHead className="min-w-[80px]">类型</TableHead>
-                <TableHead className="min-w-[180px]">当前选中</TableHead>
-                <SortableTableHead
-                  sort={sort}
-                  column="members"
-                  label="成员数"
-                  className="min-w-[60px]"
-                />
-                <TableHead className="w-full min-w-[120px]">
-                  操作与节点
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {groups.map((group) => {
-                const open = openNames.includes(group.name)
-                const selectable = isSelectableGroup(group.type)
-                const pinnableAuto = isPinnableAutoGroup(group.type)
-                const selectedDelay = group.selected
-                  ? resolveDelayOf(group.selected, proxyByName, measuredDelays)
-                  : null
-                const testingThisGroup =
-                  testDelay.isPending && testingName === group.name
-                return (
-                  <TableRow key={group.name}>
-                    <TableCell className="max-w-0 truncate text-left font-medium">
-                      {group.name}
-                    </TableCell>
-                    <TableCell className="text-left text-muted-foreground">
-                      {group.type}
-                    </TableCell>
-                    <TableCell className="text-left break-all">
-                      <span className="flex flex-wrap items-center gap-1">
-                        <span>{group.selected ?? "未选择"}</span>
-                        {group.fixed ? (
-                          <Badge variant="default" className="gap-1">
-                            <Pin aria-hidden="true" className="size-3" />
-                            已固定
-                          </Badge>
-                        ) : null}
-                        {selectedDelay !== null ? (
-                          <DelayPill delay={selectedDelay} />
-                        ) : null}
+          <div className="grid gap-3">
+            {groups.map((group) => {
+              const selectable = isSelectableGroup(group.type)
+              const pinnableAuto = isPinnableAutoGroup(group.type)
+              const selectedDelay = group.selected
+                ? resolveDelayOf(group.selected, proxyByName, measuredDelays)
+                : null
+              return (
+                <Card key={group.name} size="sm" className="bg-muted/20">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="flex flex-wrap items-center gap-2 text-sm">
+                      <span>{group.name}</span>
+                      <span className="rounded border bg-background px-1.5 py-0.5 text-[11px] font-normal text-muted-foreground">
+                        {group.type}
                       </span>
-                    </TableCell>
-                    <TableCell className="text-left text-muted-foreground tabular-nums">
-                      {group.members.length}
-                    </TableCell>
-                    <TableCell className="w-full text-left align-top">
-                      <div className="flex flex-wrap items-center gap-1">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          aria-expanded={open}
-                          aria-label={`${open ? "收起" : "展开"}「${group.name}」的节点`}
-                          onClick={() => toggle(group.name)}
-                        >
-                          {open ? "收起节点" : "展开节点"}
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          disabled={!controllerAvailable || testDelay.isPending}
-                          aria-label={`测速「${group.name}」`}
-                          onClick={() => void handleTestDelay(group.name, true)}
-                        >
-                          <Gauge aria-hidden="true" />
-                          {testingThisGroup ? "测速中…" : "整组测速"}
-                        </Button>
-                        {pinnableAuto && group.fixed ? (
-                          <Button
-                            variant="outline"
-                            size="sm"
+                      <span className="text-xs font-normal text-muted-foreground tabular-nums">
+                        {group.members.length} 项
+                      </span>
+                    </CardTitle>
+                    <CardDescription className="flex flex-wrap items-center gap-1.5 pt-0.5 text-foreground">
+                      <span className="text-xs text-muted-foreground">
+                        当前：
+                      </span>
+                      <span className="text-xs font-medium break-all">
+                        {group.selected ?? "未选择"}
+                      </span>
+                      {group.fixed ? (
+                        pinnableAuto ? (
+                          <button
+                            type="button"
                             disabled={!controllerAvailable || proxyBusy}
                             aria-label={`取消固定「${group.name}」`}
+                            title={`已固定至「${group.fixed}」，点击取消固定并恢复自动选择`}
                             onClick={() => void handleUnpin(group.name)}
+                            className="inline-flex size-5 shrink-0 items-center justify-center rounded bg-primary text-primary-foreground transition-colors hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50"
                           >
-                            <PinOff aria-hidden="true" />
-                            取消固定
-                          </Button>
-                        ) : null}
-                      </div>
-                      {open ? (
-                        <div className="mt-2 flex flex-wrap gap-1.5">
-                          {group.members.map((member) => {
-                            const active = group.selected === member
-                            const pinned = group.fixed === member
-                            const memberDelay = resolveDelayOf(
-                              member,
-                              proxyByName,
-                              measuredDelays
-                            )
-                            const testingMember =
-                              testDelay.isPending && testingName === member
-                            if (selectable) {
-                              return (
-                                <Button
-                                  key={member}
-                                  size="sm"
-                                  variant={active ? "default" : "outline"}
-                                  disabled={
-                                    !controllerAvailable || proxyBusy || active
-                                  }
-                                  className="h-auto max-w-full whitespace-normal py-1 text-left text-xs font-normal break-all"
-                                  onClick={() =>
-                                    void handleSelect(group.name, member)
-                                  }
-                                >
-                                  <span>{member}</span>
-                                  {memberDelay !== null ? (
-                                    <span className="ml-1.5">
-                                      <DelayPill
-                                        delay={memberDelay}
-                                        inverted={active}
-                                      />
-                                    </span>
-                                  ) : null}
-                                </Button>
-                              )
-                            }
-                            if (pinnableAuto) {
-                              return (
-                                <div
-                                  key={member}
-                                  className={`inline-flex max-w-full items-stretch overflow-hidden rounded-md border text-xs ${
-                                    pinned
-                                      ? "border-primary bg-primary/5"
-                                      : active
-                                        ? "bg-secondary/60"
-                                        : "bg-background"
-                                  }`}
-                                >
-                                  <button
-                                    type="button"
-                                    disabled={
-                                      !controllerAvailable ||
-                                      testDelay.isPending
-                                    }
-                                    title="点击测试该节点延迟"
-                                    onClick={() =>
-                                      void handleTestDelay(member, false)
-                                    }
-                                    className="flex min-w-0 items-center gap-1 px-2.5 py-1 text-left break-all hover:bg-accent disabled:pointer-events-none disabled:opacity-50"
-                                  >
-                                    <span>
-                                      {member}
-                                      {active ? " · 当前" : ""}
-                                    </span>
-                                    {testingMember ? (
-                                      <span className="opacity-75">…</span>
-                                    ) : memberDelay !== null ? (
-                                      <span className="ml-1">
-                                        <DelayPill delay={memberDelay} />
-                                      </span>
-                                    ) : null}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    disabled={!controllerAvailable || proxyBusy}
-                                    aria-label={
-                                      pinned
-                                        ? `取消固定「${member}」`
-                                        : `固定「${member}」`
-                                    }
-                                    title={
-                                      pinned
-                                        ? "已固定此节点，点击取消固定并恢复自动选择"
-                                        : "固定使用此节点（不受自动测速切换影响）"
-                                    }
-                                    onClick={() =>
-                                      pinned
-                                        ? void handleUnpin(group.name)
-                                        : void handlePin(group.name, member)
-                                    }
-                                    className={`flex shrink-0 items-center border-l px-2 transition-colors disabled:pointer-events-none disabled:opacity-50 ${
-                                      pinned
-                                        ? "bg-primary text-primary-foreground hover:bg-primary/90"
-                                        : "text-muted-foreground hover:bg-accent hover:text-foreground"
-                                    }`}
-                                  >
-                                    <Pin
-                                      aria-hidden="true"
-                                      className="size-3.5"
-                                    />
-                                  </button>
-                                </div>
-                              )
-                            }
-                            return (
-                              <Button
-                                key={member}
-                                size="sm"
-                                variant={active ? "secondary" : "outline"}
-                                disabled={
-                                  !controllerAvailable || testDelay.isPending
-                                }
+                            <Pin aria-hidden="true" className="size-3" />
+                          </button>
+                        ) : (
+                          <span
+                            title={`已固定至「${group.fixed}」`}
+                            className="inline-flex size-5 shrink-0 items-center justify-center rounded bg-primary text-primary-foreground"
+                          >
+                            <Pin aria-hidden="true" className="size-3" />
+                          </span>
+                        )
+                      ) : null}
+                      {selectedDelay !== null ? (
+                        <DelayPill delay={selectedDelay} />
+                      ) : null}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="flex flex-wrap gap-1.5">
+                      {group.members.map((member) => {
+                        const active = group.selected === member
+                        const pinned = group.fixed === member
+                        const memberDelay = resolveDelayOf(
+                          member,
+                          proxyByName,
+                          measuredDelays
+                        )
+                        const testingMember =
+                          testDelay.isPending && testingName === member
+                        if (selectable) {
+                          return (
+                            <Button
+                              key={member}
+                              size="sm"
+                              variant={active ? "default" : "outline"}
+                              disabled={
+                                !controllerAvailable || proxyBusy || active
+                              }
+                              className="h-auto max-w-full whitespace-normal py-1 text-left text-xs font-normal break-all"
+                              onClick={() =>
+                                void handleSelect(group.name, member)
+                              }
+                            >
+                              <span>{member}</span>
+                              {memberDelay !== null ? (
+                                <span className="ml-1.5">
+                                  <DelayPill
+                                    delay={memberDelay}
+                                    inverted={active}
+                                  />
+                                </span>
+                              ) : null}
+                            </Button>
+                          )
+                        }
+                        if (pinnableAuto) {
+                          return (
+                            <div
+                              key={member}
+                              className={`inline-flex max-w-full items-stretch overflow-hidden rounded-md border text-xs ${
+                                pinned
+                                  ? "border-primary bg-primary/5"
+                                  : active
+                                    ? "bg-secondary/60"
+                                    : "bg-background"
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                disabled={!controllerAvailable || delayBusy}
                                 title="点击测试该节点延迟"
-                                className="h-auto max-w-full whitespace-normal py-1 text-left text-xs font-normal break-all"
-                                onClick={() =>
-                                  void handleTestDelay(member, false)
-                                }
+                                onClick={() => void handleTestDelay(member)}
+                                className="flex min-w-0 items-center gap-1 px-2.5 py-1 text-left break-all hover:bg-accent disabled:pointer-events-none disabled:opacity-50"
                               >
                                 <span>
                                   {member}
                                   {active ? " · 当前" : ""}
                                 </span>
                                 {testingMember ? (
-                                  <span className="ml-1 opacity-75">…</span>
+                                  <span className="opacity-75">…</span>
                                 ) : memberDelay !== null ? (
-                                  <span className="ml-1.5">
+                                  <span className="ml-1">
                                     <DelayPill delay={memberDelay} />
                                   </span>
                                 ) : null}
-                              </Button>
-                            )
-                          })}
-                        </div>
-                      ) : null}
-                    </TableCell>
-                  </TableRow>
-                )
-              })}
-            </TableBody>
-          </Table>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={!controllerAvailable || proxyBusy}
+                                aria-label={
+                                  pinned
+                                    ? `取消固定「${member}」`
+                                    : `固定「${member}」`
+                                }
+                                title={
+                                  pinned
+                                    ? "已固定此节点，点击取消固定并恢复自动选择"
+                                    : "固定使用此节点（不受自动测速切换影响）"
+                                }
+                                onClick={() =>
+                                  pinned
+                                    ? void handleUnpin(group.name)
+                                    : void handlePin(group.name, member)
+                                }
+                                className={`flex shrink-0 items-center border-l px-2 transition-colors disabled:pointer-events-none disabled:opacity-50 ${
+                                  pinned
+                                    ? "bg-primary text-primary-foreground hover:bg-primary/90"
+                                    : "text-muted-foreground hover:bg-accent hover:text-foreground"
+                                }`}
+                              >
+                                <Pin aria-hidden="true" className="size-3.5" />
+                              </button>
+                            </div>
+                          )
+                        }
+                        return (
+                          <Button
+                            key={member}
+                            size="sm"
+                            variant={active ? "secondary" : "outline"}
+                            disabled={!controllerAvailable || delayBusy}
+                            title="点击测试该节点延迟"
+                            className="h-auto max-w-full whitespace-normal py-1 text-left text-xs font-normal break-all"
+                            onClick={() => void handleTestDelay(member)}
+                          >
+                            <span>
+                              {member}
+                              {active ? " · 当前" : ""}
+                            </span>
+                            {testingMember ? (
+                              <span className="ml-1 opacity-75">…</span>
+                            ) : memberDelay !== null ? (
+                              <span className="ml-1.5">
+                                <DelayPill delay={memberDelay} />
+                              </span>
+                            ) : null}
+                          </Button>
+                        )
+                      })}
+                    </div>
+                  </CardContent>
+                </Card>
+              )
+            })}
+          </div>
         )}
       </CardContent>
     </Card>

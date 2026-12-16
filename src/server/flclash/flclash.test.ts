@@ -5,6 +5,7 @@ import path from "node:path"
 import { DatabaseSync } from "node:sqlite"
 import { afterEach, describe, expect, it } from "vitest"
 import { FlClashBuilderStore } from "./builder-store"
+import { testControllerDelay } from "./controller"
 import { extractRuntimeConfigController, parseLoopbackTcp } from "./discovery"
 import {
   compileMihomoFilter,
@@ -477,5 +478,65 @@ describe("FlClashBuilderStore", () => {
     ).toEqual(["rules-b"])
 
     store.close()
+  })
+})
+
+describe("FlClash proxy delay routing", () => {
+  it("按节点归属选择唯一测速路径：provider 节点直连 healthcheck，顶层节点直连 /proxies/:name/delay", async () => {
+    const prevHost = process.env.FLCLASH_CONTROLLER_URL
+    const prevSecret = process.env.FLCLASH_SECRET
+    const originalFetch = globalThis.fetch
+    const requestedUrls: string[] = []
+
+    process.env.FLCLASH_CONTROLLER_URL = "http://127.0.0.1:19090"
+    process.env.FLCLASH_SECRET = "unit-test-secret"
+
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = typeof input === "string" ? input : input.toString()
+      requestedUrls.push(url)
+      if (
+        url.startsWith(
+          "http://127.0.0.1:19090/providers/proxies/Capybara/%E7%BE%8E%E5%9B%BD%E9%AB%98%E9%80%9F04%7CCTCU%7C0.1x/healthcheck"
+        )
+      ) {
+        return new Response(JSON.stringify({ delay: 138 }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        })
+      }
+      if (url.startsWith("http://127.0.0.1:19090/proxies/InlineNode/delay")) {
+        return new Response(JSON.stringify({ delay: 45 }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        })
+      }
+      return new Response("unexpected", { status: 500 })
+    }) as typeof fetch
+
+    try {
+      const providerNodeResult = await testControllerDelay({
+        name: "美国高速04|CTCU|0.1x",
+        isGroup: false,
+        providerName: "Capybara",
+      })
+      expect(providerNodeResult).toEqual({ delay: 138 })
+
+      const inlineNodeResult = await testControllerDelay({
+        name: "InlineNode",
+        isGroup: false,
+      })
+      expect(inlineNodeResult).toEqual({ delay: 45 })
+
+      expect(requestedUrls).toEqual([
+        "http://127.0.0.1:19090/providers/proxies/Capybara/%E7%BE%8E%E5%9B%BD%E9%AB%98%E9%80%9F04%7CCTCU%7C0.1x/healthcheck?url=https%3A%2F%2Fwww.gstatic.com%2Fgenerate_204&timeout=5000",
+        "http://127.0.0.1:19090/proxies/InlineNode/delay?url=https%3A%2F%2Fwww.gstatic.com%2Fgenerate_204&timeout=5000",
+      ])
+    } finally {
+      globalThis.fetch = originalFetch
+      if (prevHost === undefined) delete process.env.FLCLASH_CONTROLLER_URL
+      else process.env.FLCLASH_CONTROLLER_URL = prevHost
+      if (prevSecret === undefined) delete process.env.FLCLASH_SECRET
+      else process.env.FLCLASH_SECRET = prevSecret
+    }
   })
 })

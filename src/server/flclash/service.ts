@@ -238,7 +238,11 @@ export const setFlClashMode = async (mode: FlClashMode): Promise<string> => {
   }
 }
 
-const mapProxy = (name: string, value: unknown): FlClashProxy | null => {
+const mapProxy = (
+  name: string,
+  value: unknown,
+  providerName: string | null = null
+): FlClashProxy | null => {
   if (!isRecord(value) || typeof value.type !== "string") return null
   const history = Array.isArray(value.history) ? value.history : []
   const delays = history
@@ -252,9 +256,14 @@ const mapProxy = (name: string, value: unknown): FlClashProxy | null => {
       time: entry.time as string,
       delay: entry.delay as number,
     }))
+  const declaredProvider =
+    typeof value["provider-name"] === "string" && value["provider-name"] !== ""
+      ? value["provider-name"]
+      : providerName
   return {
     name,
     type: value.type,
+    providerName: declaredProvider,
     alive: typeof value.alive === "boolean" ? value.alive : null,
     selected: typeof value.now === "string" ? value.now : null,
     fixed:
@@ -272,17 +281,47 @@ const mapProxy = (name: string, value: unknown): FlClashProxy | null => {
 
 export const getFlClashProxies = async (): Promise<FlClashProxiesResponse> => {
   try {
-    const { value: result } = await requestControllerRead("proxies")
+    const [proxiesRead, providersRead] = await Promise.all([
+      requestControllerRead("proxies"),
+      requestControllerRead("providers"),
+    ])
+    const result = proxiesRead.value
     if (!isRecord(result) || !isRecord(result.proxies)) {
       throw new ControllerError(
         "FlClash 代理组数据格式无效",
         "invalid_response"
       )
     }
-    const proxies = Object.entries(result.proxies)
-      .slice(0, 2000)
-      .map(([name, value]) => mapProxy(name, value))
-      .filter((proxy): proxy is FlClashProxy => proxy !== null)
+    const providersPayload = providersRead.value
+    if (!isRecord(providersPayload) || !isRecord(providersPayload.providers)) {
+      throw new ControllerError(
+        "FlClash 订阅节点数据格式无效",
+        "invalid_response"
+      )
+    }
+    const proxyMap = new Map<string, FlClashProxy>()
+    // Mihomo 的 proxy-providers 节点归属于 /providers/proxies，带 providerName 标记单节点测速路径
+    for (const [providerKey, providerValue] of Object.entries(
+      providersPayload.providers
+    )) {
+      if (!isRecord(providerValue) || !Array.isArray(providerValue.proxies)) {
+        continue
+      }
+      for (const item of providerValue.proxies) {
+        if (!isRecord(item) || typeof item.name !== "string") continue
+        const mapped = mapProxy(item.name, item, providerKey)
+        if (mapped && !proxyMap.has(mapped.name)) {
+          proxyMap.set(mapped.name, mapped)
+        }
+      }
+    }
+    for (const [name, value] of Object.entries(result.proxies)) {
+      const mapped = mapProxy(name, value, null)
+      if (mapped) {
+        proxyMap.set(mapped.name, mapped)
+      }
+    }
+    const proxies = [...proxyMap.values()].slice(0, 2000)
     return FlClashProxiesResponseSchema.parse({
       sampledAt: Date.now(),
       availability: availability("available"),
@@ -326,6 +365,7 @@ export const testFlClashProxyDelay = async (
     const raw = await testControllerDelay({
       name: input.name,
       isGroup,
+      providerName: isGroup ? undefined : input.providerName,
       url: input.url,
       timeoutMs: input.timeoutMs,
     })

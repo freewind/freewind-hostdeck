@@ -15,6 +15,7 @@ export type ControllerReadEndpoint =
   | "version"
   | "configs"
   | "proxies"
+  | "providers"
   | "traffic"
   | "connections"
 
@@ -22,6 +23,7 @@ const ENDPOINT_PATHS: Record<ControllerReadEndpoint, string> = {
   version: "/version",
   configs: "/configs",
   proxies: "/proxies",
+  providers: "/providers/proxies",
   traffic: "/traffic",
   connections: "/connections",
 }
@@ -101,26 +103,27 @@ export const clearControllerProxySelection = async (
 export const testControllerDelay = async (options: {
   name: string
   isGroup: boolean
+  providerName?: string
   url?: string
   timeoutMs?: number
 }): Promise<unknown> => {
   const target = await resolveControllerTarget()
   const timeoutMs = options.timeoutMs ?? DEFAULT_DELAY_TIMEOUT_MS
   const testUrl = options.url ?? DEFAULT_DELAY_TEST_URL
-  const prefix = options.isGroup ? "/group/" : "/proxies/"
   const query = new URLSearchParams({
     url: testUrl,
     timeout: String(timeoutMs),
   })
+  const endpointPath = options.isGroup
+    ? `/group/${encodeURIComponent(options.name)}/delay?${query.toString()}`
+    : options.providerName
+      ? `/providers/proxies/${encodeURIComponent(options.providerName)}/${encodeURIComponent(options.name)}/healthcheck?${query.toString()}`
+      : `/proxies/${encodeURIComponent(options.name)}/delay?${query.toString()}`
   try {
-    return await requestController(
-      target,
-      `${prefix}${encodeURIComponent(options.name)}/delay?${query.toString()}`,
-      {
-        method: "GET",
-        timeoutMs: timeoutMs + 2000,
-      }
-    )
+    return await requestController(target, endpointPath, {
+      method: "GET",
+      timeoutMs: timeoutMs + 2000,
+    })
   } catch (error) {
     if (error instanceof ControllerError && error.kind === "unavailable") {
       resetControllerTarget()

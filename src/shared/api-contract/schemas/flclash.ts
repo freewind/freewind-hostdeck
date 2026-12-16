@@ -50,6 +50,8 @@ export const FlClashStatusSchema = z.object({
 export const FlClashProxySchema = z.object({
   name: z.string(),
   type: z.string(),
+  /** 所属 proxy-provider 名称；顶层内联节点或代理组时为 null。 */
+  providerName: z.string().nullable(),
   alive: z.boolean().nullable(),
   selected: z.string().nullable(),
   /** 自动组（url-test / fallback 等）被手动固定（Pin）的节点名，未固定时为 null。 */
@@ -89,6 +91,8 @@ export const TestFlClashProxyDelayBodySchema = z.object({
   name: z.string().trim().min(1).max(200),
   /** 是否按组测速（调用 /group/:name/delay）；false 时测单个节点。 */
   isGroup: z.boolean().default(false),
+  /** 节点所属的 proxy-provider 名称；传入时直接走 /providers/proxies/:provider/:name/healthcheck。 */
+  providerName: z.string().trim().min(1).max(200).optional(),
   url: z
     .string()
     .trim()
