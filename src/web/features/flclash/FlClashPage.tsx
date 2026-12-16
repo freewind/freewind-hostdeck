@@ -105,8 +105,12 @@ export const FlClashPage = () => {
                 正在读取代理内核状态…
               </p>
             ) : null}
-            <StatusCards status={model.status} />
-            <LanSubscriptionCard />
+            <StatusCards
+              status={model.status}
+              proxies={model.proxies}
+              routing={model.routing}
+              connections={model.connections?.connections}
+            />
             <Tabs defaultValue="proxies">
               <TabsList>
                 <TabsTrigger value="proxies">出口与代理组</TabsTrigger>
@@ -140,6 +144,7 @@ export const FlClashPage = () => {
             </Tabs>
           </div>
         ) : null}
+        {tab === "lanSubscription" ? <LanSubscriptionCard /> : null}
         {tab === "builder" ? (
           <BuilderPanel onOpenRuleSets={() => selectTab("ruleSets")} />
         ) : null}

@@ -3,6 +3,7 @@ import { useUrlTab } from "@web/hooks/use-url-tab"
 /** FlClash / Mihomo 页的顶级分区。 */
 export const FLCLASH_TABS = [
   { key: "status", label: "状态" },
+  { key: "lanSubscription", label: "统一出口" },
   { key: "builder", label: "配置组装" },
   { key: "providers", label: "订阅源" },
   { key: "proxyGroups", label: "代理组" },
