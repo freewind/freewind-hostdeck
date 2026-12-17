@@ -52,8 +52,6 @@ export const RecycleDropdownMenuItems = ({
     {onPermanentDelete ? (
       permanentConfirm ? (
         <ConfirmSubmenu
-          title={permanentConfirm.title}
-          description={permanentConfirm.description}
           actionText={permanentLabel.replace(/^确认/, "")}
           variant="destructive"
           disabled={disabled}
@@ -97,8 +95,6 @@ export const RecycleContextMenuItems = ({
     {onPermanentDelete ? (
       permanentConfirm ? (
         <ConfirmContextSubmenu
-          title={permanentConfirm.title}
-          description={permanentConfirm.description}
           actionText={permanentLabel.replace(/^确认/, "")}
           variant="destructive"
           disabled={disabled}

@@ -234,13 +234,6 @@ export const TargetDetailDialog = ({
       <ConfirmMenu
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
-        title="清除该目标地址的历史流量记录？"
-        description={
-          <>
-            将永久删除目标「{target}
-            」在全部时间段内的聚合流量记录，此操作不可撤销。
-          </>
-        }
         actionText="清除记录"
         variant="destructive"
         busy={purgeMutation.isPending}

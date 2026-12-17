@@ -386,19 +386,6 @@ export const FirewallPage = () => {
       <ConfirmMenu
         open={pendingToggle !== null}
         onOpenChange={(open) => !open && setPendingToggle(null)}
-        title={
-          <>
-            {pendingToggle?.nextValue ? "开启" : "关闭"}：
-            {pendingToggle?.toggle.label}
-          </>
-        }
-        description={
-          pendingToggle?.toggle.key === "enabled"
-            ? pendingToggle?.nextValue
-              ? "开启防火墙会按当前规则过滤入站连接，请确认不会阻断需要的远程访问（如 SSH / 网页管理）。"
-              : "关闭防火墙会使主机暴露于当前网络中的入站连接，请确认你了解影响。"
-            : `将${pendingToggle?.nextValue ? "开启" : "关闭"}「${pendingToggle?.toggle.label}」。此操作需要管理员权限。`
-        }
         actionText={pendingToggle?.nextValue ? "开启" : "关闭"}
         variant={pendingToggle?.nextValue ? "default" : "destructive"}
         busy={toggleMutation.isPending}
@@ -415,8 +402,6 @@ export const FirewallPage = () => {
       <ConfirmMenu
         open={pendingDelete !== null}
         onOpenChange={(open) => !open && setPendingDelete(null)}
-        title="删除防火墙规则"
-        description={`将删除规则：${pendingDelete?.description ?? ""}。删除后对应的端口/来源将不再按该规则处理，请确认不会误拦截或放行流量。`}
         actionText="删除"
         variant="destructive"
         busy={deleteRuleMutation.isPending}

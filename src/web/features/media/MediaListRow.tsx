@@ -6,6 +6,7 @@ import { Button } from "@web/components/ui/button"
 import { Check, Download, Heart, Pause, Play } from "lucide-react"
 import type { MouseEvent } from "react"
 import { Badge } from "@/registry-reui/bases/base/reui/badge"
+import { MediaThumbImage } from "./MediaThumbImage"
 
 type MediaListRowProps = {
   item: MediaItem
@@ -80,11 +81,9 @@ export const MediaListRow = ({
         onClick={onOpen}
         className="relative size-10 shrink-0 cursor-pointer overflow-hidden rounded border bg-muted/30"
       >
-        <img
-          src={mediaThumbUrl(item.id)}
+        <MediaThumbImage
+          url={mediaThumbUrl(item.id)}
           alt={item.name}
-          loading="lazy"
-          decoding="async"
           className="size-full object-cover"
         />
         {item.kind === "videos" ? (

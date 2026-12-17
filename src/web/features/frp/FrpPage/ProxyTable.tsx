@@ -169,8 +169,6 @@ export const ProxyTable = (props: ProxyTableProps) => {
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <ConfirmSubmenu
-                      title={`删除隧道 ${proxy.name}？`}
-                      description="删除后该映射从配置中移除；需保存并重载 frpc 才会生效，删除不可恢复。"
                       actionText="删除"
                       variant="destructive"
                       busy={model.saving}

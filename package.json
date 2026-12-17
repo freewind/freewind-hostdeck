@@ -72,6 +72,7 @@
     "react-resizable-panels": "^4.14.3",
     "recharts": "^3.11.3",
     "shadcn": "^4.21.4",
+    "sharp": "^0.35.6",
     "shiki": "^4.6.1",
     "smol-toml": "^1.9.0",
     "sonner": "^2.0.8",

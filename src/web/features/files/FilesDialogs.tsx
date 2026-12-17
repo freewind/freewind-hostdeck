@@ -1,5 +1,4 @@
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
-import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
   Dialog,
@@ -216,33 +215,6 @@ export const FilesDeleteDialog = ({
   <ConfirmMenu
     open={state !== null}
     onOpenChange={(next) => !next && onClose()}
-    title={state?.title ?? (state?.permanent ? "永久删除" : "回收")}
-    description={
-      <>
-        {state?.description ??
-          (state?.permanent
-            ? "将从磁盘永久删除以下项目，此操作无法撤销："
-            : "将把以下项目移入系统废纸篓：")}
-        <ul className="mt-2 max-h-56 space-y-1 overflow-y-auto rounded-md border bg-muted/40 p-2.5 text-xs">
-          {(state?.displayItems ?? []).map((item) => (
-            <li
-              key={item.path}
-              className="flex items-start gap-1.5 break-all font-mono"
-            >
-              {item.kind === "dir" ? (
-                <Badge
-                  variant="destructive"
-                  className="mt-0.5 h-4 shrink-0 px-1 text-[10px]"
-                >
-                  目录
-                </Badge>
-              ) : null}
-              <span>{item.path}</span>
-            </li>
-          ))}
-        </ul>
-      </>
-    }
     actionText={(
       state?.confirmLabel ?? (state?.permanent ? "永久删除" : "回收")
     ).replace(/^确认/, "")}

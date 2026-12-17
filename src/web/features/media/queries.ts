@@ -1,23 +1,35 @@
-import type { MediaItem, MediaLibraryResponse } from "@shared/api-contract"
+import type {
+  MediaItem,
+  MediaLibraryResponse,
+  UpdateMediaSettingsBody,
+} from "@shared/api-contract"
 import {
   addMediaFolder,
+  clearMediaThumbs,
   deleteMediaDirectory,
   deleteMediaFolder,
   deleteMediaItems,
+  deleteMediaThumbFile,
   discoverMediaFoldersStream,
   fetchMediaLibrary,
+  fetchMediaSettings,
+  fetchMediaThumbs,
   fetchMediaTrash,
   type MediaDiscoverProgress,
   type MediaScanProgress,
   restoreEntries,
   scanMediaLibraryStream,
   setMediaFavorites,
+  startMediaThumbsPrewarm,
+  stopMediaThumbsPrewarm,
+  updateMediaSettings,
   uploadMediaFile,
 } from "@shared/client-api"
-import { describeError } from "@shared/format"
+import { describeError, formatBytes } from "@shared/format"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { fsIndexKeys } from "@web/features/fs-index/queries"
 import { isMediaItemInDir } from "@web/features/media/MediaDirectoryTreePicker"
+import { mediaThumbLoader } from "@web/features/media/thumbLoader"
 import { useState } from "react"
 import { toast } from "sonner"
 
@@ -26,6 +38,105 @@ export const mediaKeys = {
   library: () => ["media", "library"] as const,
   trash: () => ["media", "trash"] as const,
   discover: () => ["media", "discover"] as const,
+  settings: () => ["media", "settings"] as const,
+  thumbs: () => ["media", "thumbs"] as const,
+}
+
+export const useMediaSettingsQuery = (enabled = true) =>
+  useQuery({
+    queryKey: mediaKeys.settings(),
+    queryFn: () => fetchMediaSettings(),
+    enabled,
+  })
+
+export const useMediaThumbsQuery = (enabled = true) =>
+  useQuery({
+    queryKey: mediaKeys.thumbs(),
+    queryFn: () => fetchMediaThumbs(),
+    enabled,
+    refetchInterval: (query) =>
+      query.state.data?.prewarm.running ? 2_000 : false,
+  })
+
+export const useStartMediaThumbsPrewarm = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => startMediaThumbsPrewarm(),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: mediaKeys.thumbs() })
+      toast.success("已开始后台自动生成缩略图")
+    },
+    onError: (error) => {
+      toast.error(describeError(error))
+    },
+  })
+}
+
+export const useStopMediaThumbsPrewarm = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => stopMediaThumbsPrewarm(),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: mediaKeys.thumbs() })
+      toast.success("已停止后台预热")
+    },
+    onError: (error) => {
+      toast.error(describeError(error))
+    },
+  })
+}
+
+export const useUpdateMediaSettings = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: UpdateMediaSettingsBody) => updateMediaSettings(body),
+    onSuccess: (data) => {
+      queryClient.setQueryData(mediaKeys.settings(), data)
+      mediaThumbLoader.clearCache()
+      toast.success(`缩略图边长已更新为 ${data.thumbSize}px`)
+    },
+    onError: (error) => {
+      toast.error(describeError(error))
+    },
+  })
+}
+
+export const useClearMediaThumbs = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => clearMediaThumbs(),
+    onSuccess: (result) => {
+      mediaThumbLoader.clearCache()
+      void queryClient.invalidateQueries({ queryKey: mediaKeys.settings() })
+      void queryClient.invalidateQueries({ queryKey: mediaKeys.thumbs() })
+      toast.success(
+        result.deletedCount > 0
+          ? `已清空 ${result.deletedCount} 个缩略图（释放 ${formatBytes(result.freedBytes)}）`
+          : result.message
+      )
+    },
+    onError: (error) => {
+      toast.error(describeError(error))
+    },
+  })
+}
+
+export const useDeleteMediaThumbFile = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (fileName: string) => deleteMediaThumbFile(fileName),
+    onSuccess: (result) => {
+      mediaThumbLoader.clearCache()
+      void queryClient.invalidateQueries({ queryKey: mediaKeys.settings() })
+      void queryClient.invalidateQueries({ queryKey: mediaKeys.thumbs() })
+      toast.success(
+        `${result.message}（释放 ${formatBytes(result.freedBytes)}）`
+      )
+    },
+    onError: (error) => {
+      toast.error(describeError(error))
+    },
+  })
 }
 
 export const useMediaLibraryQuery = (enabled = true) =>

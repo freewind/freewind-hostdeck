@@ -14,6 +14,8 @@ export default defineConfig((env) =>
       outDir: "dist-router",
       emptyOutDir: true,
       rolldownOptions: {
+        // sharp 含平台原生二进制，由目标机器的 node_modules 提供，不内联进跨平台单文件。
+        external: ["sharp"],
         output: { codeSplitting: false, entryFileNames: "hostdeck.mjs" },
       },
     },

@@ -276,8 +276,6 @@ export const TrafficPage = () => {
         onOpenChange={(open) => {
           if (!open) setPendingConfirm(null)
         }}
-        title={pendingConfirm?.title ?? ""}
-        description={pendingConfirm?.description}
         actionText={pendingConfirm?.confirmText ?? "执行"}
         variant="destructive"
         busy={submission.busy}

@@ -24,12 +24,6 @@ const STATE_LABELS: Record<ReturnType<typeof colimaStateOf>, string> = {
   missing: "未安装",
 }
 
-/** 停止 / 重启会影响正在运行的容器数量，确认文案要把影响范围说清楚。 */
-const impactOf = (action: "stop" | "restart", running: number): string =>
-  action === "stop"
-    ? `停止 Colima 会同时停止全部正在运行的容器（当前 ${running} 个），Docker 能力会一直不可用，直到再次启动。`
-    : `重启 Colima 会先停止再启动虚拟机，正在运行的 ${running} 个容器会被中断（容器本身与卷、镜像不会被删除）。`
-
 const confirmLabelOf = (action: "stop" | "restart", running: number): string =>
   action === "stop"
     ? `停止 Colima 并停止 ${running} 个容器`
@@ -123,14 +117,6 @@ export const ColimaCard = (props: ColimaCardProps) => {
         onOpenChange={(open) => {
           if (!open && !submission.busy) model.cancelAction()
         }}
-        title={
-          pendingDanger === "stop"
-            ? `停止 Colima 并停止 ${props.runningContainers} 个容器？`
-            : `重启 Colima（会中断 ${props.runningContainers} 个容器）？`
-        }
-        description={
-          pendingDanger ? impactOf(pendingDanger, props.runningContainers) : ""
-        }
         actionText={
           pendingDanger
             ? confirmLabelOf(pendingDanger, props.runningContainers)

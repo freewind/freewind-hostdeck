@@ -112,9 +112,6 @@ const RuleActions = (props: {
   )
 }
 
-const ruleSummary = (rule: CaddyRule): string =>
-  `${rule.name}（${matchConditionOf(rule)} → ${rule.upstream}）`
-
 const StripeNote = (props: { rule: CaddyRule }) =>
   props.rule.matchKind === "path" ? (
     <span className="text-xs text-muted-foreground">
@@ -338,14 +335,6 @@ export const RuleList = (props: RuleListProps) => {
         onOpenChange={(open) => {
           if (!open) setPendingDelete(null)
         }}
-        title={<>删除规则「{pendingDelete?.name ?? ""}」？</>}
-        description={
-          <>
-            {pendingDelete ? `${ruleSummary(pendingDelete)}。` : ""}
-            规则会从当前编辑列表中删除；点击「应用」后将从 Caddyfile
-            中移除，域名或路径将不再指向原来的上游。
-          </>
-        }
         actionText="删除规则"
         variant="destructive"
         busy={deleting.busy}

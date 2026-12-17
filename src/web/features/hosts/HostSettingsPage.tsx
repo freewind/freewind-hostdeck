@@ -610,14 +610,6 @@ export const HostSettingsPage = ({
         onOpenChange={(open) => {
           if (!open && !deleteHost.isPending) setDeletingHost(null)
         }}
-        title="删除远程主机"
-        description={
-          <>
-            确认删除主机「{deletingHost?.name}」（{deletingHost?.host}:
-            {deletingHost?.port}
-            ）？删除后顶部标签页将移除该主机，目标电脑上的服务本身不受影响。
-          </>
-        }
         actionText="删除主机"
         variant="destructive"
         busy={deleteHost.isPending}

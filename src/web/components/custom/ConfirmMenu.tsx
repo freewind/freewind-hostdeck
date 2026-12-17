@@ -8,13 +8,13 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@web/components/ui/dropdown-menu"
-import { LoaderCircle } from "lucide-react"
+import { cn } from "cn"
+import { Check, LoaderCircle } from "lucide-react"
 import { type ReactNode, useRef, useState } from "react"
 
 type AnchorRect = {
@@ -85,56 +85,37 @@ const captureAnchor = (): AnchorRect => {
   return { left: 16, top: 56, width: 1, height: 1 }
 }
 
+const confirmItemClass = (variant: "default" | "destructive") =>
+  cn(
+    "cursor-pointer justify-center gap-1.5 rounded-md px-2.5 py-1.5 font-semibold whitespace-nowrap [&_svg]:!text-current",
+    variant === "destructive"
+      ? "bg-destructive text-white hover:bg-destructive/90 focus:bg-destructive/90 focus:text-white data-highlighted:bg-destructive/90 data-highlighted:text-white"
+      : "bg-foreground text-background hover:bg-foreground/90 focus:bg-foreground/90 focus:text-background data-highlighted:bg-foreground/90 data-highlighted:text-background"
+  )
+
 export type ConfirmMenuProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
-  title: ReactNode
-  description?: ReactNode
   /** 按钮上展示真实动作动词，例如“删除”“卸载”“结束进程”。 */
   actionText: string
   variant?: "default" | "destructive"
   busy?: boolean
   disabled?: boolean
   onConfirm: () => unknown
-  children?: ReactNode
-  align?: "start" | "center" | "end"
 }
 
-const ConfirmBody = ({
-  title,
-  description,
-  children,
-}: Pick<ConfirmMenuProps, "title" | "description" | "children">) => (
-  <>
-    <div className="px-2.5 py-2">
-      <div className="text-sm font-medium text-foreground">{title}</div>
-      {description ? (
-        <div className="mt-1 max-h-60 overflow-y-auto whitespace-pre-wrap break-words text-xs leading-relaxed text-muted-foreground">
-          {description}
-        </div>
-      ) : null}
-    </div>
-    {children}
-    <DropdownMenuSeparator />
-  </>
-)
-
 /**
- * 独立危险操作确认：锚定在触发控件附近弹出的 DropdownMenu。
- * 菜单内只保留一个展示真实动作的菜单项，点击外部或 Esc 关闭。
+ * 独立操作二次确认：锚定在触发控件附近自适应弹出紧凑气泡（PopConfirm 风格）。
+ * 仅保留单个高对比度反色动作按钮与后置确认勾图标，点击外部或 Esc 关闭。
  */
 export const ConfirmMenu = ({
   open,
   onOpenChange,
-  title,
-  description,
   actionText,
   variant = "default",
   busy = false,
   disabled = false,
   onConfirm,
-  children,
-  align = "start",
 }: ConfirmMenuProps) => {
   installPointerAnchor()
   const [pending, setPending] = useState(false)
@@ -198,22 +179,22 @@ export const ConfirmMenu = ({
         }
       />
       <DropdownMenuContent
-        side="bottom"
-        align={align}
+        side="top"
         sideOffset={6}
-        className="w-72 max-w-[calc(100vw-1rem)] p-1.5"
+        className="w-auto min-w-0 p-1.5"
       >
-        <ConfirmBody title={title} description={description}>
-          {children}
-        </ConfirmBody>
         <DropdownMenuItem
-          variant={variant === "destructive" ? "destructive" : "default"}
           disabled={locked}
           closeOnClick={false}
+          className={confirmItemClass(variant)}
           onClick={() => void handleConfirm()}
         >
-          {pending ? <LoaderCircle className="animate-spin" /> : null}
           {actionText}
+          {pending ? (
+            <LoaderCircle className="animate-spin" />
+          ) : (
+            <Check aria-hidden="true" />
+          )}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -222,18 +203,16 @@ export const ConfirmMenu = ({
 
 export type ConfirmSubmenuProps = Omit<
   ConfirmMenuProps,
-  "open" | "onOpenChange" | "align"
+  "open" | "onOpenChange"
 > & {
   /** 二级菜单触发项内容，例如图标与动作名。 */
   children: ReactNode
 }
 
 /**
- * 已在 DropdownMenu 中的待确认动作：直接在原菜单项的二级菜单里展示说明与真实动作项。
+ * 已在 DropdownMenu 中的待确认动作：二级菜单内仅弹出单个高对比度反色确认按钮。
  */
 export const ConfirmSubmenu = ({
-  title,
-  description,
   actionText,
   variant = "default",
   busy = false,
@@ -271,23 +250,18 @@ export const ConfirmSubmenu = ({
       >
         {children}
       </DropdownMenuSubTrigger>
-      <DropdownMenuSubContent className="w-72 max-w-[calc(100vw-1rem)] p-1.5">
-        <div className="px-2.5 py-2">
-          <div className="text-sm font-medium text-foreground">{title}</div>
-          {description ? (
-            <div className="mt-1 max-h-60 overflow-y-auto whitespace-pre-wrap break-words text-xs leading-relaxed text-muted-foreground">
-              {description}
-            </div>
-          ) : null}
-        </div>
-        <DropdownMenuSeparator />
+      <DropdownMenuSubContent className="w-auto min-w-0 p-1.5">
         <DropdownMenuItem
-          variant={variant === "destructive" ? "destructive" : "default"}
           disabled={locked}
+          className={confirmItemClass(variant)}
           onClick={() => void handleConfirm()}
         >
-          {pending ? <LoaderCircle className="animate-spin" /> : null}
           {actionText}
+          {pending ? (
+            <LoaderCircle className="animate-spin" />
+          ) : (
+            <Check aria-hidden="true" />
+          )}
         </DropdownMenuItem>
       </DropdownMenuSubContent>
     </DropdownMenuSub>
@@ -301,10 +275,8 @@ export type ConfirmContextSubmenuProps = Omit<
   children: ReactNode
 }
 
-/** ContextMenu（右键菜单）中的待确认动作：同样在二级菜单内展示说明与真实动作项。 */
+/** ContextMenu（右键菜单）中的待确认动作：二级菜单内仅弹出单个高对比度反色确认按钮。 */
 export const ConfirmContextSubmenu = ({
-  title,
-  description,
   actionText,
   variant = "default",
   busy = false,
@@ -342,23 +314,18 @@ export const ConfirmContextSubmenu = ({
       >
         {children}
       </ContextMenuSubTrigger>
-      <ContextMenuSubContent className="w-72 max-w-[calc(100vw-1rem)] p-1.5">
-        <div className="px-2.5 py-2">
-          <div className="text-sm font-medium text-foreground">{title}</div>
-          {description ? (
-            <div className="mt-1 max-h-60 overflow-y-auto whitespace-pre-wrap break-words text-xs leading-relaxed text-muted-foreground">
-              {description}
-            </div>
-          ) : null}
-        </div>
-        <DropdownMenuSeparator />
+      <ContextMenuSubContent className="w-auto min-w-0 p-1.5">
         <ContextMenuItem
-          variant={variant === "destructive" ? "destructive" : "default"}
           disabled={locked}
+          className={confirmItemClass(variant)}
           onClick={() => void handleConfirm()}
         >
-          {pending ? <LoaderCircle className="animate-spin" /> : null}
           {actionText}
+          {pending ? (
+            <LoaderCircle className="animate-spin" />
+          ) : (
+            <Check aria-hidden="true" />
+          )}
         </ContextMenuItem>
       </ContextMenuSubContent>
     </ContextMenuSub>

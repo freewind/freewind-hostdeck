@@ -146,8 +146,6 @@ export const PortsPanel = () => {
         onOpenChange={(open) => {
           if (!open) setPendingConfirm(null)
         }}
-        title={pendingConfirm?.title ?? ""}
-        description={pendingConfirm?.description}
         actionText={pendingConfirm?.confirmText ?? "结束进程"}
         variant="destructive"
         busy={submission.busy}

@@ -16,6 +16,32 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 const mockClientApi = vi.hoisted(() => ({
   fetchMediaLibrary: vi.fn(),
   fetchMediaTrash: vi.fn(),
+  fetchMediaSettings: vi.fn().mockResolvedValue({
+    thumbSize: 320,
+    thumbCache: { dir: "/tmp/media-thumbs", fileCount: 0, totalBytes: 0 },
+  }),
+  fetchMediaThumbs: vi.fn().mockResolvedValue({
+    dir: "/tmp/media-thumbs",
+    fileCount: 0,
+    totalBytes: 0,
+    items: [],
+    prewarm: {
+      running: false,
+      thumbSize: 320,
+      total: 0,
+      done: 0,
+      generated: 0,
+      skipped: 0,
+      failed: 0,
+    },
+  }),
+  startMediaThumbsPrewarm: vi.fn(),
+  stopMediaThumbsPrewarm: vi.fn(),
+  updateMediaSettings: vi.fn(),
+  clearMediaThumbs: vi.fn(),
+  deleteMediaThumbFile: vi.fn(),
+  mediaThumbCacheFileUrl: (name: string) =>
+    `/api/media/thumbs/file/${encodeURIComponent(name)}`,
   addMediaFolder: vi.fn(),
   deleteMediaFolder: vi.fn(),
   scanMediaLibrary: vi.fn(),
@@ -285,7 +311,9 @@ describe("media feature pages", () => {
     expect(
       await screen.findByText("共 200 项（图片 200 · 视频 0 · 音乐 0）")
     ).toBeTruthy()
-    const renderedPhotos = gridView.container.querySelectorAll("img").length
+    const renderedPhotos = gridView.container.querySelectorAll(
+      'button[aria-label^="预览 "]'
+    ).length
     expect(renderedPhotos).toBeGreaterThan(0)
     expect(renderedPhotos).toBeLessThan(60)
     gridView.unmount()
@@ -467,9 +495,7 @@ describe("media feature pages", () => {
     )
     expect(await screen.findByRole("menuitem", { name: "回收" })).toBeTruthy()
     await user.click(await screen.findByRole("menuitem", { name: "删除" }))
-    expect(await screen.findByText("从磁盘永久删除该目录？")).toBeTruthy()
-    expect(screen.getByText("/tmp/media/sub/deep")).toBeTruthy()
-    await user.click(screen.getByRole("menuitem", { name: "删除目录" }))
+    await user.click(await screen.findByRole("menuitem", { name: "删除目录" }))
     await waitFor(() => {
       expect(mockClientApi.deleteMediaDirectory).toHaveBeenCalledWith(
         "/tmp/media/sub/deep",

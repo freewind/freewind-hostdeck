@@ -511,8 +511,6 @@ export const FrpPage = () => {
       <ConfirmMenu
         open={discardOpen}
         onOpenChange={setDiscardOpen}
-        title="放弃未保存的 FRP 改动？"
-        description="重新读取磁盘配置，当前草稿将丢弃；读取失败则保留草稿。"
         actionText="放弃并重新读取"
         variant="destructive"
         onConfirm={() => {
@@ -523,13 +521,6 @@ export const FrpPage = () => {
       <ConfirmMenu
         open={stopConfirmOpen}
         onOpenChange={setStopConfirmOpen}
-        title="停止 FRP 服务？"
-        description={
-          <>
-            将停止服务 {server?.launchdLabel}
-            ，所有通过 frpc 映射的公网隧道会立即中断，直到再次启动。
-          </>
-        }
         actionText="停止服务"
         variant="destructive"
         busy={model.serviceBusy}

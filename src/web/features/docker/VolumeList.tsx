@@ -101,8 +101,6 @@ export const VolumeList = () => {
         onOpenChange={(open) => {
           if (!open && !submission.busy) model.cancelRemove()
         }}
-        title={<>删除卷 {pending?.name ?? ""}？</>}
-        description="删除会永久丢掉这个卷里的数据（挂载它的容器若仍在使用，docker 会拒绝删除）；镜像、容器与网络不受影响。"
         actionText="删除卷"
         variant="destructive"
         busy={submission.busy}

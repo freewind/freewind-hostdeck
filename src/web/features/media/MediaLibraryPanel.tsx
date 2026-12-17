@@ -35,6 +35,8 @@ import {
 import { MediaFolderManagerDialog } from "@web/features/media/MediaFolderManagerDialog"
 import { MediaGridCard } from "@web/features/media/MediaGridCard"
 import { MediaListRow } from "@web/features/media/MediaListRow"
+import { MediaPhotoPreviewImage } from "@web/features/media/MediaPhotoPreviewImage"
+import { MediaThumbImage } from "@web/features/media/MediaThumbImage"
 import {
   type MediaSortBy,
   MediaToolbar,
@@ -208,6 +210,9 @@ type MediaLibraryPanelProps = {
   showFileName?: boolean
   mode?: "library" | "favorites" | "trash"
 }
+
+const getMediaItemThumbUrl = (item: MediaItem): string | null =>
+  item.kind === "music" ? null : mediaThumbUrl(item.id)
 
 export const MediaLibraryPanel = ({
   visibleKinds,
@@ -982,6 +987,7 @@ export const MediaLibraryPanel = ({
             groups={directoryGroups}
             estimateItemHeight={56}
             getItemKey={(item) => item.id}
+            getItemThumbUrl={getMediaItemThumbUrl}
             scrollKey={scrollKey}
             onRefreshDirectory={() => void query.refetch()}
             onUpdateDirectoryData={(group) =>
@@ -1067,6 +1073,7 @@ export const MediaLibraryPanel = ({
             items={items}
             estimateItemHeight={56}
             getItemKey={(item) => item.id}
+            getItemThumbUrl={getMediaItemThumbUrl}
             scrollKey={scrollKey}
             renderItem={(item, idx) => {
               const selected = selection.selectedSet.has(item.id)
@@ -1133,6 +1140,7 @@ export const MediaLibraryPanel = ({
               columnWidth + (showFileName ? 30 : 0)
             }
             getItemKey={(item) => item.id}
+            getItemThumbUrl={getMediaItemThumbUrl}
             scrollKey={scrollKey}
             layoutKey={String(showFileName)}
             onRefreshDirectory={() => void query.refetch()}
@@ -1220,6 +1228,7 @@ export const MediaLibraryPanel = ({
               columnWidth + (showFileName ? 30 : 0)
             }
             getItemKey={(item) => item.id}
+            getItemThumbUrl={getMediaItemThumbUrl}
             scrollKey={scrollKey}
             layoutKey={String(showFileName)}
             renderItem={(item) => {
@@ -1511,14 +1520,11 @@ export const MediaLibraryPanel = ({
                       : "m-auto flex items-center justify-center border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   }
                 >
-                  <img
-                    src={mediaStreamUrl(previewPhoto.id)}
+                  <MediaPhotoPreviewImage
+                    thumbUrl={mediaThumbUrl(previewPhoto.id)}
+                    originalUrl={mediaStreamUrl(previewPhoto.id)}
                     alt={previewPhoto.name}
-                    className={
-                      zoomed
-                        ? "h-auto w-full max-h-none max-w-none cursor-zoom-out"
-                        : "max-h-[68vh] max-w-full cursor-zoom-in object-contain"
-                    }
+                    zoomed={zoomed}
                   />
                 </button>
                 {previewList.length > 1 ? (
@@ -1884,13 +1890,14 @@ export const MediaLibraryPanel = ({
                         }}
                       >
                         <div className="h-20 w-36 overflow-hidden rounded-sm bg-black">
-                          <img
-                            src={mediaThumbUrl(
+                          <MediaThumbImage
+                            url={mediaThumbUrl(
                               activeVideo.id,
                               debouncedHoverSec ?? hoverProgress.timeSec
                             )}
                             alt={`${activeVideo.name} ${formatDurationSec(hoverProgress.timeSec)}`}
                             className="size-full object-cover"
+                            ignoreScrollPause
                           />
                         </div>
                         <div className="pt-1 text-center font-mono text-[11px] text-zinc-100 tabular-nums">
@@ -2052,7 +2059,6 @@ export const MediaLibraryPanel = ({
       <MediaDeleteDialog
         open={deleteDialog.open}
         permanent={deleteDialog.permanent}
-        items={selectedItems}
         onOpenChange={(open) => setDeleteDialog((prev) => ({ ...prev, open }))}
         busy={deleteMutation.isPending}
         onConfirm={async () => {
@@ -2068,9 +2074,6 @@ export const MediaLibraryPanel = ({
       <MediaDeleteDirectoryDialog
         open={pendingDeleteDir !== null}
         permanent={pendingDeleteDir?.permanent ?? false}
-        title={pendingDeleteDir?.group.title ?? ""}
-        dirPath={pendingDeleteDir?.group.dirPath ?? ""}
-        itemCount={pendingDeleteDir?.group.items.length ?? 0}
         onOpenChange={(open) => {
           if (!open) setPendingDeleteDir(null)
         }}

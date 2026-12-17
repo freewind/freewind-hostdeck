@@ -845,6 +845,7 @@ export type ClearOutdatedPermissionsResponse = z.infer<
 
 import type {
   AddMediaFolderBodySchema,
+  ClearMediaThumbsResponseSchema,
   DeleteMediaDirectoryBodySchema,
   DeleteMediaDirectoryResponseSchema,
   DeleteMediaItemsBodySchema,
@@ -869,10 +870,16 @@ import type {
   MediaLibraryResponseSchema,
   MediaProbeInfoSchema,
   MediaScanResponseSchema,
+  MediaSettingsResponseSchema,
+  MediaThumbCacheItemSchema,
+  MediaThumbCacheListResponseSchema,
+  MediaThumbCacheStatsSchema,
+  MediaThumbPrewarmStatusSchema,
   MediaTrashResponseSchema,
   MediaVideoSamplesBodySchema,
   MediaVideoSamplesErrorItemSchema,
   MediaVideoSamplesResultSchema,
+  UpdateMediaSettingsBodySchema,
 } from "./schemas/media"
 
 export type MediaFolder = z.infer<typeof MediaFolderSchema>
@@ -925,6 +932,21 @@ export type MediaVideoSamplesErrorItem = z.infer<
 >
 export type MediaVideoSamplesResult = z.infer<
   typeof MediaVideoSamplesResultSchema
+>
+export type MediaThumbCacheStats = z.infer<typeof MediaThumbCacheStatsSchema>
+export type MediaSettingsResponse = z.infer<typeof MediaSettingsResponseSchema>
+export type UpdateMediaSettingsBody = z.infer<
+  typeof UpdateMediaSettingsBodySchema
+>
+export type ClearMediaThumbsResponse = z.infer<
+  typeof ClearMediaThumbsResponseSchema
+>
+export type MediaThumbCacheItem = z.infer<typeof MediaThumbCacheItemSchema>
+export type MediaThumbCacheListResponse = z.infer<
+  typeof MediaThumbCacheListResponseSchema
+>
+export type MediaThumbPrewarmStatus = z.infer<
+  typeof MediaThumbPrewarmStatusSchema
 >
 
 import type {

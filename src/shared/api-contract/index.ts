@@ -30,6 +30,11 @@ export {
   MCP_JSON_SCHEMA_TYPES,
   MCP_TRANSPORTS,
 } from "./schemas/mcp-servers"
+export {
+  DEFAULT_MEDIA_THUMB_SIZE,
+  MAX_MEDIA_THUMB_SIZE,
+  MIN_MEDIA_THUMB_SIZE,
+} from "./schemas/media"
 export * from "./schemas/network"
 export * from "./schemas/tasks"
 export * from "./types"

@@ -269,8 +269,6 @@ export const CallPersonaDialog = (props: {
         onOpenChange={(open) => {
           if (!open) setPendingDelete(null)
         }}
-        title={<>删除角色「{pendingDelete?.name}」？</>}
-        description="用这个角色的历史通话仍能回看，但不能继续。"
         actionText="删除"
         variant="destructive"
         busy={remove.isPending}

@@ -330,13 +330,6 @@ export const ThreadPanel = (props: ThreadPanelProps) => {
         onOpenChange={(open) => {
           if (!open) setPendingDelete(null)
         }}
-        title={<>删除线程「{pendingDelete?.thread.title}」？</>}
-        description={
-          <>
-            该线程的 {pendingDelete?.thread.messageCount ?? 0}{" "}
-            条消息会一起删除，无法恢复。Agent 之后也不会再把回答写到这里。
-          </>
-        }
         actionText="删除线程"
         variant="destructive"
         busy={deleteThread.isPending}

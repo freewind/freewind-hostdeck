@@ -1029,21 +1029,6 @@ export const FsIndexPage = () => {
         onOpenChange={(open) =>
           setFullConfirmDialog((prev) => ({ ...prev, open }))
         }
-        title={
-          fullConfirmDialog.reason
-            ? "无法增量更新，是否全量重扫磁盘？"
-            : "确认全量重扫磁盘？"
-        }
-        description={
-          <>
-            {fullConfirmDialog.reason ? (
-              <span className="block font-medium text-foreground">
-                原因：{fullConfirmDialog.reason}
-              </span>
-            ) : null}
-            全量扫描会遍历全部已配置的根目录，文件较多时可能耗时较长。你可以选择取消，或确认后继续执行。
-          </>
-        }
         actionText="全量重扫"
         busy={isBusy}
         onConfirm={() => {
@@ -1056,13 +1041,6 @@ export const FsIndexPage = () => {
       <ConfirmMenu
         open={cleanDialogOpen}
         onOpenChange={setCleanDialogOpen}
-        title="确认清空文件索引？"
-        description={
-          <>
-            将删除 {status?.indexPath ?? "索引文件"}
-            ，清空后文件名检索、媒体库发现和目录大小统计会退回无索引状态，直到再次重建。
-          </>
-        }
         actionText="清空索引"
         variant="destructive"
         busy={cleanMutation.isPending}

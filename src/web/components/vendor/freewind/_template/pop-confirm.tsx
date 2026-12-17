@@ -1,75 +1,40 @@
 import { cn } from "cn";
-import {
-	cloneElement,
-	type MouseEvent,
-	type ReactElement,
-	type ReactNode,
-	useState,
-} from "react";
+import { type ReactElement, useState } from "react";
 import { IconPlaceholder } from "@/app/(create)/components/icon-placeholder";
-import { useIsMobile } from "@/hooks/use-mobile";
-import {
-	AlertDialog,
-	AlertDialogAction,
-	AlertDialogCancel,
-	AlertDialogContent,
-	AlertDialogDescription,
-	AlertDialogFooter,
-	AlertDialogHeader,
-	AlertDialogTitle,
-} from "@/registry/bases/base/ui/alert-dialog";
 import { Button } from "@/registry/bases/base/ui/button";
 import {
 	Popover,
 	PopoverContent,
 	PopoverTrigger,
 } from "@/registry/bases/base/ui/popover";
-import { FW_LABEL_CASE, FW_TEXT_BODY } from "./style-variants";
 
 export interface PopConfirmProps {
-	/** 确认标题（移动端弹窗必显；桌面气泡可选）。 */
-	title: ReactNode;
-	/** 补充说明（移动端弹窗中展示）。 */
-	description?: ReactNode;
-	confirmText?: string;
-	cancelText?: string;
-	variant?: "default" | "destructive";
-	/** 支持同步或异步确认；异步进行中自动锁定弹窗并显示加载态。 */
+	/** 弹出层内确认按钮的文案。 */
+	actionLabel: string;
+	/** 点击确认后的回调；返回 Promise 时自动进入加载态并防止重复点击。 */
 	onConfirm: () => void | Promise<void>;
 	/**
-	 * 呈现形态：
-	 * - `auto`（默认）：桌面端就地弹出气泡，移动端退化为 AlertDialog；
-	 * - `desktop` / `mobile`：显式固定形态。
+	 * 弹出确认按钮的配色风格：
+	 * - `default`：高对比度实底反色（亮色下黑底白字，暗色下白底黑字）
+	 * - `destructive`：高对比度实底红白字
 	 */
-	mode?: "auto" | "desktop" | "mobile";
-	align?: "start" | "center" | "end";
-	children: ReactElement<{
-		onClick?: (event: MouseEvent<HTMLElement>) => void;
-	}>;
+	variant?: "default" | "destructive";
+	/** 触发弹出确认的元素。 */
+	children: ReactElement;
 }
 
 /**
- * 跨端就地二次确认：
- * - 桌面端在触发按钮旁弹出紧凑 Popover，保留当前视觉上下文；
- * - 移动端屏幕较窄时自动升级为居中 AlertDialog，清晰交代后果；
- * - 原生支持异步 `onConfirm` 的加载守卫，防止重复点击或误关。
+ * 轻量就地气泡确认：接收任意触发元素作为 `children`，点击后自适应弹出仅含单个高对比度反色确认按钮的 Popover，
+ * 文案后固定附带确认勾图标，原生支持异步确认加载守卫。
  */
 export function PopConfirm({
-	title,
-	description,
-	confirmText = "确定",
-	cancelText = "取消",
-	variant = "default",
+	actionLabel,
 	onConfirm,
-	mode = "auto",
-	align = "end",
+	variant = "default",
 	children,
 }: PopConfirmProps) {
-	const isMobile = useIsMobile();
 	const [open, setOpen] = useState(false);
 	const [pending, setPending] = useState(false);
-
-	const useDialog = mode === "mobile" || (mode === "auto" && isMobile);
 
 	const handleConfirm = async () => {
 		if (pending) return;
@@ -85,120 +50,54 @@ export function PopConfirm({
 		}
 	};
 
-	if (useDialog) {
-		return (
-			<>
-				{cloneElement(children, {
-					onClick: (event: MouseEvent<HTMLElement>) => {
-						children.props.onClick?.(event);
-						setOpen(true);
-					},
-				})}
-				<AlertDialog
-					open={open}
-					onOpenChange={(next) => {
-						if (!next && pending) return;
-						setOpen(next);
-					}}
-				>
-					<AlertDialogContent>
-						<AlertDialogHeader>
-							<AlertDialogTitle>{title}</AlertDialogTitle>
-							{description ? (
-								<AlertDialogDescription>{description}</AlertDialogDescription>
-							) : null}
-						</AlertDialogHeader>
-						<AlertDialogFooter>
-							<AlertDialogCancel disabled={pending}>
-								{cancelText}
-							</AlertDialogCancel>
-							<AlertDialogAction
-								variant={variant === "destructive" ? "destructive" : "default"}
-								disabled={pending}
-								onClick={(event) => {
-									event.preventDefault();
-									void handleConfirm();
-								}}
-							>
-								{pending ? (
-									<IconPlaceholder
-										lucide="Loader2Icon"
-										tabler="IconLoader"
-										hugeicons="Loading03Icon"
-										phosphor="SpinnerIcon"
-										remixicon="RiLoaderLine"
-										className="animate-spin"
-									/>
-								) : null}
-								{confirmText}
-							</AlertDialogAction>
-						</AlertDialogFooter>
-					</AlertDialogContent>
-				</AlertDialog>
-			</>
-		);
-	}
-
 	return (
 		<Popover
 			open={open}
-			onOpenChange={(next) => {
-				if (!next && pending) return;
-				setOpen(next);
+			onOpenChange={(nextOpen) => {
+				if (!nextOpen && pending) return;
+				setOpen(nextOpen);
 			}}
 		>
 			<PopoverTrigger render={children} />
 			<PopoverContent
-				align={align}
-				className="w-auto max-w-72 p-3"
-				onClick={(event) => event.stopPropagation()}
+				data-slot="pop-confirm"
+				side="top"
+				sideOffset={6}
+				className="w-auto min-w-0 p-1.5"
+				onClick={(e) => e.stopPropagation()}
 			>
-				<div className="flex flex-col gap-2.5">
-					<div
-						className={cn(
-							"font-medium text-foreground",
-							FW_TEXT_BODY,
-							FW_LABEL_CASE,
-						)}
-					>
-						{title}
-					</div>
-					{description ? (
-						<div className="text-xs text-muted-foreground style-mira:text-[11px]">
-							{description}
-						</div>
-					) : null}
-					<div className="flex items-center justify-end gap-1.5">
-						<Button
-							type="button"
-							size="xs"
-							variant="outline"
-							disabled={pending}
-							onClick={() => setOpen(false)}
-						>
-							{cancelText}
-						</Button>
-						<Button
-							type="button"
-							size="xs"
-							variant={variant === "destructive" ? "destructive" : "default"}
-							disabled={pending}
-							onClick={() => void handleConfirm()}
-						>
-							{pending ? (
-								<IconPlaceholder
-									lucide="Loader2Icon"
-									tabler="IconLoader"
-									hugeicons="Loading03Icon"
-									phosphor="SpinnerIcon"
-									remixicon="RiLoaderLine"
-									className="animate-spin"
-								/>
-							) : null}
-							{confirmText}
-						</Button>
-					</div>
-				</div>
+				<Button
+					type="button"
+					size="sm"
+					disabled={pending}
+					className={cn(
+						"cursor-pointer font-semibold whitespace-nowrap",
+						variant === "destructive"
+							? "bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/40"
+							: "bg-foreground text-background hover:bg-foreground/90",
+					)}
+					onClick={() => void handleConfirm()}
+				>
+					{actionLabel}
+					{pending ? (
+						<IconPlaceholder
+							lucide="Loader2Icon"
+							tabler="IconLoader"
+							hugeicons="Loading03Icon"
+							phosphor="SpinnerIcon"
+							remixicon="RiLoaderLine"
+							className="animate-spin"
+						/>
+					) : (
+						<IconPlaceholder
+							lucide="CheckIcon"
+							tabler="IconCheck"
+							hugeicons="Tick02Icon"
+							phosphor="CheckIcon"
+							remixicon="RiCheckLine"
+						/>
+					)}
+				</Button>
 			</PopoverContent>
 		</Popover>
 	);

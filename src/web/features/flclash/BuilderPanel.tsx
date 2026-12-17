@@ -473,14 +473,6 @@ export const BuilderPanel = (props: { onOpenRuleSets: () => void }) => {
         onOpenChange={(open) => {
           if (!open && !applySubmit.busy) setConfirmApply(null)
         }}
-        title={
-          confirmApply ? `切换到方案「${confirmApply.name}」并热重载？` : ""
-        }
-        description={
-          confirmApply
-            ? `将保留路由器 tun / dns / external-controller / 端口等基础段落，自动备份 ${data.configPath}，写入 ${confirmApply.subscriptionIds.length} 个订阅、${confirmApply.proxyGroupNames.length} 个代理组和 ${confirmApply.ruleSetBindings.length} 个规则集后调用 Mihomo 热重载；若 Mihomo 拒绝配置将自动回滚。`
-            : ""
-        }
         actionText="写入并热重载"
         busy={applySubmit.busy}
         onConfirm={() => void runApply()}
@@ -491,8 +483,6 @@ export const BuilderPanel = (props: { onOpenRuleSets: () => void }) => {
         onOpenChange={(open) => {
           if (!open && !deleteSubSubmit.busy) setConfirmDeleteSub(null)
         }}
-        title={confirmDeleteSub ? `删除订阅「${confirmDeleteSub.id}」？` : ""}
-        description="会同时从引用它的自定义代理组和组装方案中移除（不会直接修改当前正在运行的 config.yaml，直到你重新应用某个方案）。"
         actionText="删除订阅"
         variant="destructive"
         busy={deleteSubSubmit.busy}
@@ -511,12 +501,6 @@ export const BuilderPanel = (props: { onOpenRuleSets: () => void }) => {
         onOpenChange={(open) => {
           if (!open && !deleteProfileSubmit.busy) setConfirmDeleteProfile(null)
         }}
-        title={
-          confirmDeleteProfile
-            ? `删除组装方案「${confirmDeleteProfile.name}」？`
-            : ""
-        }
-        description="仅删除此组装方案本身，不会删除底层订阅、代理组和规则集积木。"
         actionText="删除方案"
         variant="destructive"
         busy={deleteProfileSubmit.busy}
@@ -535,13 +519,6 @@ export const BuilderPanel = (props: { onOpenRuleSets: () => void }) => {
         onOpenChange={(open) => {
           if (!open && !reimportSubmit.busy) setConfirmReimport(false)
         }}
-        title="从运行配置重新导入？"
-        description={
-          <>
-            会按当前 {data.configPath} 更新同名的订阅、代理组、runtime-block-*
-            规则集以及「路由器当前方案」(runtime-default)；你自己新建的其它规则集与方案不会被删除。
-          </>
-        }
         actionText="重新导入"
         busy={reimportSubmit.busy}
         onConfirm={() =>

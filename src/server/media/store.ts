@@ -3,9 +3,16 @@ import { mkdirSync } from "node:fs"
 import path from "node:path"
 import { DatabaseSync } from "node:sqlite"
 import { CACHE_DATABASE_FILE, SETTINGS_DATABASE_FILE } from "@server/env"
-import type { MediaFolder, MediaProbeInfo } from "@shared/api-contract"
+import {
+  DEFAULT_MEDIA_THUMB_SIZE,
+  MAX_MEDIA_THUMB_SIZE,
+  type MediaFolder,
+  type MediaProbeInfo,
+  MIN_MEDIA_THUMB_SIZE,
+} from "@shared/api-contract"
 
 const UNIFIED_FOLDER_KIND = "all"
+const THUMB_SIZE_SETTING_KEY = "thumb_size"
 
 const SETTINGS_SCHEMA = `
   CREATE TABLE IF NOT EXISTS media_folder (
@@ -21,6 +28,10 @@ const SETTINGS_SCHEMA = `
   CREATE TABLE IF NOT EXISTS media_favorite (
     path TEXT PRIMARY KEY,
     created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS media_setting (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
   );
 `
 
@@ -408,6 +419,35 @@ export class MediaStore {
     this.cacheDb
       .prepare("DELETE FROM media_meta WHERE path = ? OR path LIKE ?")
       .run(normalized, `${normalized}/%`)
+  }
+
+  getThumbSize(): number {
+    const row = this.settingsDb
+      .prepare("SELECT value FROM media_setting WHERE key = ?")
+      .get(THUMB_SIZE_SETTING_KEY) as { value: string } | undefined
+    if (!row) return DEFAULT_MEDIA_THUMB_SIZE
+    const parsed = Number(row.value)
+    if (
+      !Number.isInteger(parsed) ||
+      parsed < MIN_MEDIA_THUMB_SIZE ||
+      parsed > MAX_MEDIA_THUMB_SIZE
+    ) {
+      return DEFAULT_MEDIA_THUMB_SIZE
+    }
+    return parsed
+  }
+
+  setThumbSize(size: number): number {
+    const normalized = Math.max(
+      MIN_MEDIA_THUMB_SIZE,
+      Math.min(MAX_MEDIA_THUMB_SIZE, Math.round(size))
+    )
+    this.settingsDb
+      .prepare(
+        "INSERT INTO media_setting (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+      )
+      .run(THUMB_SIZE_SETTING_KEY, String(normalized))
+    return normalized
   }
 }
 

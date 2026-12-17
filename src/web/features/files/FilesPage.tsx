@@ -1888,20 +1888,6 @@ export const FilesPage = () => {
         onOpenChange={(open) =>
           setIncludeSubdirsConfirm((prev) => ({ ...prev, open }))
         }
-        title="展开全部子目录与文件？"
-        description={
-          <>
-            目录{" "}
-            <span className="font-mono text-foreground">
-              {includeSubdirsConfirm.dirPath}
-            </span>{" "}
-            下预计包含约{" "}
-            <strong className="text-foreground">
-              {includeSubdirsConfirm.count.toLocaleString()}
-            </strong>{" "}
-            个子目录与文件，一次性加载全部条目可能需要一点时间。
-          </>
-        }
         actionText="展开全部"
         onConfirm={() => {
           setIncludeSubdirsConfirm((prev) => ({ ...prev, open: false }))

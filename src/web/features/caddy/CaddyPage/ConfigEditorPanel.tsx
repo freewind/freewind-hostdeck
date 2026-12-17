@@ -125,15 +125,6 @@ export const ConfigEditorPanel = (props: ConfigEditorPanelProps) => {
       <ConfirmMenu
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
-        title="保存并应用 Caddyfile？"
-        description={
-          <>
-            将把当前编辑器里的完整内容写入{" "}
-            <code className="font-mono">{props.configFile}</code>
-            ，写入前会自动备份原文件并做官方语法校验；若 Caddy
-            正在运行则平滑重载。
-          </>
-        }
         actionText="应用"
         busy={props.busy}
         onConfirm={() => void confirmApply()}

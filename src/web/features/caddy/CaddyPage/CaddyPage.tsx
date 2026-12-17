@@ -27,7 +27,6 @@ import {
   AlertDescription,
   AlertTitle,
 } from "@/registry-reui/bases/base/reui/alert"
-import { changeSummaryOf } from "../format"
 import { CertificatesCard } from "./CertificatesCard"
 import { ConfigEditorPanel } from "./ConfigEditorPanel"
 import { RuleFormDialog } from "./RuleFormDialog"
@@ -100,7 +99,6 @@ export const CaddyPage = () => {
   const writeDisabledReason = model.online
     ? null
     : "离线状态下不能修改、检查、应用或控制 Caddy 服务。"
-  const summary = changeSummaryOf(model.changes)
   const editBusy = model.applyBusy || model.serviceBusy
   const applyBlocked =
     writeDisabledReason !== null || !data.writable || !model.hasUnappliedChanges
@@ -331,14 +329,6 @@ export const CaddyPage = () => {
       <ConfirmMenu
         open={applyConfirmOpen}
         onOpenChange={setApplyConfirmOpen}
-        title="保存并应用到 Caddyfile？"
-        description={
-          <>
-            这次会{summary.text || "更新受管区域"}，共 {summary.total}{" "}
-            处改动；确认后先校验语法并备份当前 Caddyfile， 再写入受管区域；若
-            Caddy 正在运行则平滑重载。
-          </>
-        }
         actionText="应用"
         busy={model.applyBusy}
         onConfirm={() => void confirmApply()}
@@ -347,13 +337,6 @@ export const CaddyPage = () => {
       <ConfirmMenu
         open={stopConfirmOpen}
         onOpenChange={setStopConfirmOpen}
-        title="停止 Caddy 服务？"
-        description={
-          <>
-            将停止服务 {data.status.launchdLabel}
-            ，所有通过 Caddy 网关转发的域名与端口入口会立即中断，直到再次启动。
-          </>
-        }
         actionText="停止 Caddy"
         variant="destructive"
         busy={model.serviceBusy}

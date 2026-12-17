@@ -6,8 +6,6 @@ import { describeError } from "@shared/format"
 import {
   collectBatchOutdatedTargets,
   filterPermissionRows,
-  formatResetAllWarning,
-  getPermDefinition,
   hasTccRecord,
   PERM_DEFINITIONS,
   type PermId,
@@ -450,12 +448,6 @@ export const PermissionsPage = () => {
                             <>
                               <DropdownMenuSeparator />
                               <ConfirmSubmenu
-                                title={`重置「${row.name}」的全部权限？`}
-                                description={
-                                  <span className="whitespace-pre-line">
-                                    {formatResetAllWarning(row)}
-                                  </span>
-                                }
                                 actionText="重置全部"
                                 variant="destructive"
                                 busy={resetAllMutation.isPending}
@@ -565,25 +557,6 @@ export const PermissionsPage = () => {
             setPendingResetSingle(null)
           }
         }}
-        title={
-          <>
-            清除「{pendingResetSingle?.row.name}」的
-            {pendingResetSingle
-              ? getPermDefinition(pendingResetSingle.perm).fullTitle
-              : ""}
-            记录？
-          </>
-        }
-        description={
-          <>
-            将执行：tccutil reset{" "}
-            {pendingResetSingle
-              ? getPermDefinition(pendingResetSingle.perm).tccutilName
-              : ""}{" "}
-            {pendingResetSingle?.row.bundleId ?? "—"}
-            。清除后应用下次用到该权限时会重新弹出授权请求。
-          </>
-        }
         actionText="清除"
         busy={resetSingleMutation.isPending}
         onConfirm={() => void confirmResetSingle()}
@@ -594,12 +567,6 @@ export const PermissionsPage = () => {
         onOpenChange={(open) => {
           if (!open && !resetAllMutation.isPending) setPendingResetAll(null)
         }}
-        title={<>重置「{pendingResetAll?.name}」的全部权限？</>}
-        description={
-          <span className="whitespace-pre-line">
-            {pendingResetAll ? formatResetAllWarning(pendingResetAll) : ""}
-          </span>
-        }
         actionText="重置全部"
         variant="destructive"
         busy={resetAllMutation.isPending}
@@ -613,8 +580,6 @@ export const PermissionsPage = () => {
             setBatchTargetsConfirm(null)
           }
         }}
-        title={<>清除 {batchTargetsConfirm?.length ?? 0} 条失效记录？</>}
-        description="完全磁盘访问、输入监控、开发者工具、应用管理等无法自行重新请求的权限会自动跳过；清除后需要对应应用重新申请。"
         actionText="全部清除"
         variant="destructive"
         busy={clearOutdatedMutation.isPending}

@@ -358,8 +358,6 @@ export const ServerDetail = (props: ServerDetailProps) => {
       <ConfirmMenu
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
-        title={<>删除服务器「{server.config.name}」？</>}
-        description="只删除这里的配置与调用记录，不会删除这台服务器访问的文件、远程资源，也不会卸载它对应的本机程序。"
         actionText="删除"
         variant="destructive"
         busy={deleting.busy}

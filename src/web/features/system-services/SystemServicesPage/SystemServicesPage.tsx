@@ -249,15 +249,6 @@ const ServiceRowActions = (props: {
                 </DropdownMenuItem>
               ) : (
                 <ConfirmSubmenu
-                  title={`禁用服务「${displayName}」？`}
-                  description={
-                    <>
-                      {CONFIRM_COPY.disable.description}
-                      <span className="mt-1.5 block font-mono text-[11px] break-all">
-                        {service.label} ({fileName})
-                      </span>
-                    </>
-                  }
                   actionText="禁用"
                   variant="destructive"
                   busy={busy}
@@ -275,15 +266,6 @@ const ServiceRowActions = (props: {
               ) : null}
               <DropdownMenuSeparator />
               <ConfirmSubmenu
-                title={`卸载并移到废纸篓「${displayName}」？`}
-                description={
-                  <>
-                    {CONFIRM_COPY.unload.description}
-                    <span className="mt-1.5 block font-mono text-[11px] break-all">
-                      {service.filePath}
-                    </span>
-                  </>
-                }
                 actionText="卸载"
                 variant="destructive"
                 busy={busy}
@@ -293,15 +275,6 @@ const ServiceRowActions = (props: {
                 卸载
               </ConfirmSubmenu>
               <ConfirmSubmenu
-                title={`把「${displayName}」移入回收站？`}
-                description={
-                  <>
-                    {CONFIRM_COPY.trash.description}
-                    <span className="mt-1.5 block font-mono text-[11px] break-all">
-                      {service.filePath}
-                    </span>
-                  </>
-                }
                 actionText="移入回收站"
                 variant="destructive"
                 busy={busy}
@@ -866,24 +839,6 @@ export const SystemServicesPage = () => {
         onOpenChange={(open) => {
           if (!open && !confirm.busy) model.cancelPending()
         }}
-        title={
-          pendingCopy && model.pending
-            ? `${pendingCopy.title}「${model.pending.label}」？`
-            : ""
-        }
-        description={
-          <>
-            <span className="block">{pendingCopy?.description ?? ""}</span>
-            {model.pending ? (
-              <span className="mt-1.5 block font-mono text-[11px] break-all">
-                {model.pending.action === "unload" ||
-                model.pending.action === "trash"
-                  ? model.pending.filePath
-                  : `${model.pending.label} (${plistFileName(model.pending.filePath)})`}
-              </span>
-            ) : null}
-          </>
-        }
         actionText={pendingCopy?.confirmLabel.replace(/^确认/, "") ?? "执行"}
         variant={pendingCopy?.danger ? "destructive" : "default"}
         busy={confirm.busy}

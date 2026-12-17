@@ -3,6 +3,7 @@ import { mediaThumbUrl } from "@shared/client-api"
 import { formatDurationSec } from "@shared/media"
 import { Check, Heart, Music, Pause, Play } from "lucide-react"
 import type { MouseEvent } from "react"
+import { MediaThumbImage } from "./MediaThumbImage"
 
 type MediaGridCardProps = {
   item: MediaItem
@@ -66,11 +67,9 @@ export const MediaGridCard = ({
           </div>
         ) : (
           <>
-            <img
-              src={mediaThumbUrl(item.id)}
+            <MediaThumbImage
+              url={mediaThumbUrl(item.id)}
               alt={item.name}
-              loading="lazy"
-              decoding="async"
               className="size-full object-cover transition duration-200 group-hover:scale-[1.03]"
             />
             {item.kind === "videos" ? (

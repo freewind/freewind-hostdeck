@@ -24,6 +24,33 @@ import {
   MediaDirectoryContextMenuItems,
   MediaDirectoryDropdownMenuItems,
 } from "./MediaDirectoryMenuItems"
+import {
+  buildBidirectionalPrefetchUrls,
+  MediaThumbPausedContext,
+  mediaThumbLoader,
+} from "./thumbLoader"
+
+const useIdleBidirectionalThumbPrefetch = <T,>(options: {
+  items: readonly T[]
+  startIndex: number
+  endIndex: number
+  isScrolling: boolean
+  getItemThumbUrl?: (item: T) => string | null
+}) => {
+  const { items, startIndex, endIndex, isScrolling, getItemThumbUrl } = options
+  useEffect(() => {
+    if (!getItemThumbUrl || isScrolling || items.length === 0) return
+    if (startIndex < 0 || endIndex < startIndex) return
+    const urls = buildBidirectionalPrefetchUrls(
+      items,
+      startIndex,
+      endIndex,
+      getItemThumbUrl
+    )
+    if (urls.length === 0) return
+    return mediaThumbLoader.startPrefetch(urls)
+  }, [endIndex, getItemThumbUrl, isScrolling, items, startIndex])
+}
 
 const FALLBACK_VIEWPORT = { width: 800, height: 600 }
 
@@ -64,6 +91,7 @@ type VirtualMediaGridProps<T> = {
   gap?: number
   estimateRowHeight: (columnWidth: number) => number
   getItemKey: (item: T) => string
+  getItemThumbUrl?: (item: T) => string | null
   renderItem: (item: T, index: number) => ReactNode
   overscan?: number
   scrollKey?: string
@@ -76,6 +104,7 @@ export const VirtualMediaGrid = <T,>({
   gap = 8,
   estimateRowHeight,
   getItemKey,
+  getItemThumbUrl,
   renderItem,
   overscan = 4,
   scrollKey,
@@ -107,6 +136,7 @@ export const VirtualMediaGrid = <T,>({
     getScrollElement: () => scrollRef.current,
     estimateSize: () => computeEstimatedRowHeight() + gap,
     overscan,
+    isScrollingResetDelay: 100,
     initialRect: FALLBACK_VIEWPORT,
     observeElementRect: observeScrollElementRect,
     measureElement: (element) => {
@@ -122,46 +152,62 @@ export const VirtualMediaGrid = <T,>({
   }, [layoutKey, safeColumns, virtualizer])
 
   const virtualRows = virtualizer.getVirtualItems()
+  const firstRow = virtualRows[0]
+  const lastRow = virtualRows[virtualRows.length - 1]
+  const visibleStartIndex = firstRow ? firstRow.index * safeColumns : -1
+  const visibleEndIndex = lastRow
+    ? Math.min(items.length - 1, (lastRow.index + 1) * safeColumns - 1)
+    : -1
+
+  useIdleBidirectionalThumbPrefetch({
+    items,
+    startIndex: visibleStartIndex,
+    endIndex: visibleEndIndex,
+    isScrolling: virtualizer.isScrolling,
+    getItemThumbUrl,
+  })
 
   return (
-    <div
-      ref={scrollRef}
-      data-virtual-scroll="grid"
-      className="min-h-0 flex-1 overflow-y-auto px-0.5"
-    >
+    <MediaThumbPausedContext.Provider value={virtualizer.isScrolling}>
       <div
-        className="relative w-full"
-        style={{ height: `${virtualizer.getTotalSize()}px` }}
+        ref={scrollRef}
+        data-virtual-scroll="grid"
+        className="min-h-0 flex-1 overflow-y-auto px-0.5"
       >
-        {virtualRows.map((virtualRow) => {
-          const startIndex = virtualRow.index * safeColumns
-          const rowItems = items.slice(startIndex, startIndex + safeColumns)
-          return (
-            <div
-              key={virtualRow.key}
-              data-index={virtualRow.index}
-              ref={virtualizer.measureElement}
-              className="grid"
-              style={{
-                position: "absolute",
-                top: 0,
-                left: 0,
-                width: "100%",
-                transform: `translateY(${virtualRow.start}px)`,
-                gridTemplateColumns: `repeat(${safeColumns}, minmax(0, 1fr))`,
-                gap: `${gap}px`,
-              }}
-            >
-              {rowItems.map((item, colIndex) => (
-                <Fragment key={getItemKey(item)}>
-                  {renderItem(item, startIndex + colIndex)}
-                </Fragment>
-              ))}
-            </div>
-          )
-        })}
+        <div
+          className="relative w-full"
+          style={{ height: `${virtualizer.getTotalSize()}px` }}
+        >
+          {virtualRows.map((virtualRow) => {
+            const startIndex = virtualRow.index * safeColumns
+            const rowItems = items.slice(startIndex, startIndex + safeColumns)
+            return (
+              <div
+                key={virtualRow.key}
+                data-index={virtualRow.index}
+                ref={virtualizer.measureElement}
+                className="grid"
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  left: 0,
+                  width: "100%",
+                  transform: `translateY(${virtualRow.start}px)`,
+                  gridTemplateColumns: `repeat(${safeColumns}, minmax(0, 1fr))`,
+                  gap: `${gap}px`,
+                }}
+              >
+                {rowItems.map((item, colIndex) => (
+                  <Fragment key={getItemKey(item)}>
+                    {renderItem(item, startIndex + colIndex)}
+                  </Fragment>
+                ))}
+              </div>
+            )
+          })}
+        </div>
       </div>
-    </div>
+    </MediaThumbPausedContext.Provider>
   )
 }
 
@@ -183,6 +229,8 @@ type VirtualDirectoryEntry<T> =
       type: "row"
       key: string
       items: readonly T[]
+      startIndex: number
+      endIndex: number
     }
 
 const DirectoryGroupHeader = ({
@@ -305,6 +353,7 @@ type VirtualMediaDirectoryGridProps<T> = {
   overscan?: number
   scrollKey?: string
   layoutKey?: string
+  getItemThumbUrl?: (item: T) => string | null
 }
 
 export const VirtualMediaDirectoryGrid = <T,>({
@@ -313,6 +362,7 @@ export const VirtualMediaDirectoryGrid = <T,>({
   gap = 8,
   estimateRowHeight,
   getItemKey,
+  getItemThumbUrl,
   renderItem,
   onRefreshDirectory,
   onUpdateDirectoryData,
@@ -328,8 +378,12 @@ export const VirtualMediaDirectoryGrid = <T,>({
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const safeColumns = Math.max(1, columns)
 
-  const entries = useMemo<VirtualDirectoryEntry<T>[]>(() => {
+  const { entries, flatItems } = useMemo<{
+    entries: VirtualDirectoryEntry<T>[]
+    flatItems: T[]
+  }>(() => {
     const list: VirtualDirectoryEntry<T>[] = []
+    const flattened: T[] = []
     for (const group of groups) {
       if (group.items.length === 0) continue
       list.push({
@@ -339,14 +393,19 @@ export const VirtualMediaDirectoryGrid = <T,>({
         isFirst: list.length === 0,
       })
       for (let i = 0; i < group.items.length; i += safeColumns) {
+        const rowItems = group.items.slice(i, i + safeColumns)
+        const startIndex = flattened.length
+        flattened.push(...rowItems)
         list.push({
           type: "row",
           key: `row:${group.dirPath}:${i}`,
-          items: group.items.slice(i, i + safeColumns),
+          items: rowItems,
+          startIndex,
+          endIndex: flattened.length - 1,
         })
       }
     }
-    return list
+    return { entries: list, flatItems: flattened }
   }, [groups, safeColumns])
 
   const computeEstimatedRowHeight = useCallback(() => {
@@ -377,6 +436,7 @@ export const VirtualMediaDirectoryGrid = <T,>({
       return computeEstimatedRowHeight() + gap
     },
     overscan,
+    isScrollingResetDelay: 100,
     initialRect: FALLBACK_VIEWPORT,
     observeElementRect: observeScrollElementRect,
     measureElement: (element) => {
@@ -398,105 +458,124 @@ export const VirtualMediaDirectoryGrid = <T,>({
   }, [entries.length, layoutKey, safeColumns, virtualizer])
 
   const virtualRows = virtualizer.getVirtualItems()
+  let visibleStartIndex = -1
+  let visibleEndIndex = -1
+  for (const virtualRow of virtualRows) {
+    const entry = entries[virtualRow.index]
+    if (entry?.type === "row") {
+      if (visibleStartIndex === -1) visibleStartIndex = entry.startIndex
+      visibleEndIndex = entry.endIndex
+    }
+  }
+
+  useIdleBidirectionalThumbPrefetch({
+    items: flatItems,
+    startIndex: visibleStartIndex,
+    endIndex: visibleEndIndex,
+    isScrolling: virtualizer.isScrolling,
+    getItemThumbUrl,
+  })
 
   return (
-    <div
-      ref={scrollRef}
-      data-virtual-scroll="folders"
-      className="min-h-0 flex-1 overflow-y-auto px-0.5"
-    >
+    <MediaThumbPausedContext.Provider value={virtualizer.isScrolling}>
       <div
-        className="relative w-full"
-        style={{ height: `${virtualizer.getTotalSize()}px` }}
+        ref={scrollRef}
+        data-virtual-scroll="folders"
+        className="min-h-0 flex-1 overflow-y-auto px-0.5"
       >
-        {virtualRows.map((virtualRow) => {
-          const entry = entries[virtualRow.index]
-          if (!entry) return null
-          if (entry.type === "header") {
+        <div
+          className="relative w-full"
+          style={{ height: `${virtualizer.getTotalSize()}px` }}
+        >
+          {virtualRows.map((virtualRow) => {
+            const entry = entries[virtualRow.index]
+            if (!entry) return null
+            if (entry.type === "header") {
+              return (
+                <div
+                  key={entry.key}
+                  data-index={virtualRow.index}
+                  ref={virtualizer.measureElement}
+                  style={{
+                    position: "absolute",
+                    top: 0,
+                    left: 0,
+                    width: "100%",
+                    transform: `translateY(${virtualRow.start}px)`,
+                  }}
+                  className={entry.isFirst ? "pb-2" : "pt-4 pb-2"}
+                >
+                  <DirectoryGroupHeader
+                    title={entry.group.title}
+                    subtitle={entry.group.subtitle}
+                    count={entry.group.items.length}
+                    onRefresh={
+                      onRefreshDirectory
+                        ? () => onRefreshDirectory(entry.group)
+                        : undefined
+                    }
+                    onUpdateData={
+                      onUpdateDirectoryData
+                        ? () => onUpdateDirectoryData(entry.group)
+                        : undefined
+                    }
+                    updating={Boolean(
+                      updatingDirPath && updatingDirPath === entry.group.dirPath
+                    )}
+                    onGenerateVideoSamples={
+                      onGenerateDirectoryVideoSamples
+                        ? () => onGenerateDirectoryVideoSamples(entry.group)
+                        : undefined
+                    }
+                    generatingSamples={Boolean(
+                      generatingSamplesDirPath &&
+                        generatingSamplesDirPath === entry.group.dirPath
+                    )}
+                    onRecycle={
+                      onDeleteDirectory
+                        ? () => onDeleteDirectory(entry.group, false)
+                        : undefined
+                    }
+                    onPermanentDelete={
+                      onDeleteDirectory
+                        ? () => onDeleteDirectory(entry.group, true)
+                        : undefined
+                    }
+                    deleteDisabled={
+                      canDeleteDirectory
+                        ? !canDeleteDirectory(entry.group)
+                        : false
+                    }
+                  />
+                </div>
+              )
+            }
+
             return (
               <div
                 key={entry.key}
                 data-index={virtualRow.index}
                 ref={virtualizer.measureElement}
+                className="grid"
                 style={{
                   position: "absolute",
                   top: 0,
                   left: 0,
                   width: "100%",
                   transform: `translateY(${virtualRow.start}px)`,
+                  gridTemplateColumns: `repeat(${safeColumns}, minmax(0, 1fr))`,
+                  gap: `${gap}px`,
                 }}
-                className={entry.isFirst ? "pb-2" : "pt-4 pb-2"}
               >
-                <DirectoryGroupHeader
-                  title={entry.group.title}
-                  subtitle={entry.group.subtitle}
-                  count={entry.group.items.length}
-                  onRefresh={
-                    onRefreshDirectory
-                      ? () => onRefreshDirectory(entry.group)
-                      : undefined
-                  }
-                  onUpdateData={
-                    onUpdateDirectoryData
-                      ? () => onUpdateDirectoryData(entry.group)
-                      : undefined
-                  }
-                  updating={Boolean(
-                    updatingDirPath && updatingDirPath === entry.group.dirPath
-                  )}
-                  onGenerateVideoSamples={
-                    onGenerateDirectoryVideoSamples
-                      ? () => onGenerateDirectoryVideoSamples(entry.group)
-                      : undefined
-                  }
-                  generatingSamples={Boolean(
-                    generatingSamplesDirPath &&
-                      generatingSamplesDirPath === entry.group.dirPath
-                  )}
-                  onRecycle={
-                    onDeleteDirectory
-                      ? () => onDeleteDirectory(entry.group, false)
-                      : undefined
-                  }
-                  onPermanentDelete={
-                    onDeleteDirectory
-                      ? () => onDeleteDirectory(entry.group, true)
-                      : undefined
-                  }
-                  deleteDisabled={
-                    canDeleteDirectory
-                      ? !canDeleteDirectory(entry.group)
-                      : false
-                  }
-                />
+                {entry.items.map((item) => (
+                  <Fragment key={getItemKey(item)}>{renderItem(item)}</Fragment>
+                ))}
               </div>
             )
-          }
-
-          return (
-            <div
-              key={entry.key}
-              data-index={virtualRow.index}
-              ref={virtualizer.measureElement}
-              className="grid"
-              style={{
-                position: "absolute",
-                top: 0,
-                left: 0,
-                width: "100%",
-                transform: `translateY(${virtualRow.start}px)`,
-                gridTemplateColumns: `repeat(${safeColumns}, minmax(0, 1fr))`,
-                gap: `${gap}px`,
-              }}
-            >
-              {entry.items.map((item) => (
-                <Fragment key={getItemKey(item)}>{renderItem(item)}</Fragment>
-              ))}
-            </div>
-          )
-        })}
+          })}
+        </div>
       </div>
-    </div>
+    </MediaThumbPausedContext.Provider>
   )
 }
 
@@ -504,6 +583,7 @@ type VirtualMediaListProps<T> = {
   items: readonly T[]
   estimateItemHeight: number
   getItemKey: (item: T) => string
+  getItemThumbUrl?: (item: T) => string | null
   renderItem: (item: T, index: number) => ReactNode
   overscan?: number
   scrollKey?: string
@@ -513,6 +593,7 @@ export const VirtualMediaList = <T,>({
   items,
   estimateItemHeight,
   getItemKey,
+  getItemThumbUrl,
   renderItem,
   overscan = 8,
   scrollKey,
@@ -530,6 +611,7 @@ export const VirtualMediaList = <T,>({
     getScrollElement: () => scrollRef.current,
     estimateSize: () => estimateItemHeight,
     overscan,
+    isScrollingResetDelay: 100,
     initialRect: FALLBACK_VIEWPORT,
     observeElementRect: observeScrollElementRect,
     measureElement: (element) => {
@@ -539,42 +621,54 @@ export const VirtualMediaList = <T,>({
   })
 
   const virtualItems = virtualizer.getVirtualItems()
+  const visibleStartIndex = virtualItems[0]?.index ?? -1
+  const visibleEndIndex = virtualItems[virtualItems.length - 1]?.index ?? -1
+
+  useIdleBidirectionalThumbPrefetch({
+    items,
+    startIndex: visibleStartIndex,
+    endIndex: visibleEndIndex,
+    isScrolling: virtualizer.isScrolling,
+    getItemThumbUrl,
+  })
 
   return (
-    <div
-      ref={scrollRef}
-      data-virtual-scroll="list"
-      className="min-h-0 flex-1 overflow-y-auto"
-    >
-      <ul
-        className="relative w-full overflow-hidden rounded-md border"
-        style={{ height: `${virtualizer.getTotalSize()}px` }}
+    <MediaThumbPausedContext.Provider value={virtualizer.isScrolling}>
+      <div
+        ref={scrollRef}
+        data-virtual-scroll="list"
+        className="min-h-0 flex-1 overflow-y-auto"
       >
-        {virtualItems.map((virtualItem) => {
-          const item = items[virtualItem.index]
-          if (!item) return null
-          return (
-            <li
-              key={getItemKey(item)}
-              data-index={virtualItem.index}
-              ref={virtualizer.measureElement}
-              className={
-                virtualItem.index < items.length - 1 ? "border-b" : undefined
-              }
-              style={{
-                position: "absolute",
-                top: 0,
-                left: 0,
-                width: "100%",
-                transform: `translateY(${virtualItem.start}px)`,
-              }}
-            >
-              {renderItem(item, virtualItem.index)}
-            </li>
-          )
-        })}
-      </ul>
-    </div>
+        <ul
+          className="relative w-full overflow-hidden rounded-md border"
+          style={{ height: `${virtualizer.getTotalSize()}px` }}
+        >
+          {virtualItems.map((virtualItem) => {
+            const item = items[virtualItem.index]
+            if (!item) return null
+            return (
+              <li
+                key={getItemKey(item)}
+                data-index={virtualItem.index}
+                ref={virtualizer.measureElement}
+                className={
+                  virtualItem.index < items.length - 1 ? "border-b" : undefined
+                }
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  left: 0,
+                  width: "100%",
+                  transform: `translateY(${virtualItem.start}px)`,
+                }}
+              >
+                {renderItem(item, virtualItem.index)}
+              </li>
+            )
+          })}
+        </ul>
+      </div>
+    </MediaThumbPausedContext.Provider>
   )
 }
 
@@ -589,6 +683,7 @@ type VirtualDirectoryListEntry<T> =
       type: "item"
       key: string
       item: T
+      flatIndex: number
       indexInGroup: number
       isFirstInGroup: boolean
       isLastInGroup: boolean
@@ -598,6 +693,7 @@ type VirtualMediaDirectoryListProps<T> = {
   groups: readonly MediaDirectoryGroup<T>[]
   estimateItemHeight: number
   getItemKey: (item: T) => string
+  getItemThumbUrl?: (item: T) => string | null
   renderItem: (item: T, index: number) => ReactNode
   onRefreshDirectory?: (group: MediaDirectoryGroup<T>) => void
   onUpdateDirectoryData?: (group: MediaDirectoryGroup<T>) => void
@@ -617,6 +713,7 @@ export const VirtualMediaDirectoryList = <T,>({
   groups,
   estimateItemHeight,
   getItemKey,
+  getItemThumbUrl,
   renderItem,
   onRefreshDirectory,
   onUpdateDirectoryData,
@@ -630,8 +727,12 @@ export const VirtualMediaDirectoryList = <T,>({
 }: VirtualMediaDirectoryListProps<T>) => {
   const scrollRef = useRef<HTMLDivElement | null>(null)
 
-  const entries = useMemo<VirtualDirectoryListEntry<T>[]>(() => {
+  const { entries, flatItems } = useMemo<{
+    entries: VirtualDirectoryListEntry<T>[]
+    flatItems: T[]
+  }>(() => {
     const list: VirtualDirectoryListEntry<T>[] = []
+    const flattened: T[] = []
     for (const group of groups) {
       if (group.items.length === 0) continue
       list.push({
@@ -641,17 +742,20 @@ export const VirtualMediaDirectoryList = <T,>({
         isFirst: list.length === 0,
       })
       group.items.forEach((item, indexInGroup) => {
+        const flatIndex = flattened.length
+        flattened.push(item)
         list.push({
           type: "item",
           key: getItemKey(item),
           item,
+          flatIndex,
           indexInGroup,
           isFirstInGroup: indexInGroup === 0,
           isLastInGroup: indexInGroup === group.items.length - 1,
         })
       })
     }
-    return list
+    return { entries: list, flatItems: flattened }
   }, [getItemKey, groups])
 
   useEffect(() => {
@@ -671,6 +775,7 @@ export const VirtualMediaDirectoryList = <T,>({
       return estimateItemHeight
     },
     overscan,
+    isScrollingResetDelay: 100,
     initialRect: FALLBACK_VIEWPORT,
     observeElementRect: observeScrollElementRect,
     measureElement: (element) => {
@@ -690,27 +795,113 @@ export const VirtualMediaDirectoryList = <T,>({
   }, [entries.length, virtualizer])
 
   const virtualItems = virtualizer.getVirtualItems()
+  let visibleStartIndex = -1
+  let visibleEndIndex = -1
+  for (const virtualItem of virtualItems) {
+    const entry = entries[virtualItem.index]
+    if (entry?.type === "item") {
+      if (visibleStartIndex === -1) visibleStartIndex = entry.flatIndex
+      visibleEndIndex = entry.flatIndex
+    }
+  }
+
+  useIdleBidirectionalThumbPrefetch({
+    items: flatItems,
+    startIndex: visibleStartIndex,
+    endIndex: visibleEndIndex,
+    isScrolling: virtualizer.isScrolling,
+    getItemThumbUrl,
+  })
 
   return (
-    <div
-      ref={scrollRef}
-      data-virtual-scroll="list-folders"
-      className="min-h-0 flex-1 overflow-y-auto px-0.5"
-    >
-      <ul
-        className="relative w-full"
-        style={{ height: `${virtualizer.getTotalSize()}px` }}
+    <MediaThumbPausedContext.Provider value={virtualizer.isScrolling}>
+      <div
+        ref={scrollRef}
+        data-virtual-scroll="list-folders"
+        className="min-h-0 flex-1 overflow-y-auto px-0.5"
       >
-        {virtualItems.map((virtualItem) => {
-          const entry = entries[virtualItem.index]
-          if (!entry) return null
-          if (entry.type === "header") {
+        <ul
+          className="relative w-full"
+          style={{ height: `${virtualizer.getTotalSize()}px` }}
+        >
+          {virtualItems.map((virtualItem) => {
+            const entry = entries[virtualItem.index]
+            if (!entry) return null
+            if (entry.type === "header") {
+              return (
+                <li
+                  key={entry.key}
+                  data-index={virtualItem.index}
+                  ref={virtualizer.measureElement}
+                  className={entry.isFirst ? "pb-2" : "pt-4 pb-2"}
+                  style={{
+                    position: "absolute",
+                    top: 0,
+                    left: 0,
+                    width: "100%",
+                    transform: `translateY(${virtualItem.start}px)`,
+                  }}
+                >
+                  <DirectoryGroupHeader
+                    title={entry.group.title}
+                    subtitle={entry.group.subtitle}
+                    count={entry.group.items.length}
+                    onRefresh={
+                      onRefreshDirectory
+                        ? () => onRefreshDirectory(entry.group)
+                        : undefined
+                    }
+                    onUpdateData={
+                      onUpdateDirectoryData
+                        ? () => onUpdateDirectoryData(entry.group)
+                        : undefined
+                    }
+                    updating={Boolean(
+                      updatingDirPath && updatingDirPath === entry.group.dirPath
+                    )}
+                    onGenerateVideoSamples={
+                      onGenerateDirectoryVideoSamples
+                        ? () => onGenerateDirectoryVideoSamples(entry.group)
+                        : undefined
+                    }
+                    generatingSamples={Boolean(
+                      generatingSamplesDirPath &&
+                        generatingSamplesDirPath === entry.group.dirPath
+                    )}
+                    onRecycle={
+                      onDeleteDirectory
+                        ? () => onDeleteDirectory(entry.group, false)
+                        : undefined
+                    }
+                    onPermanentDelete={
+                      onDeleteDirectory
+                        ? () => onDeleteDirectory(entry.group, true)
+                        : undefined
+                    }
+                    deleteDisabled={
+                      canDeleteDirectory
+                        ? !canDeleteDirectory(entry.group)
+                        : false
+                    }
+                  />
+                </li>
+              )
+            }
+
+            const borderClasses = [
+              "border-x",
+              entry.isFirstInGroup ? "rounded-t-md border-t" : "",
+              entry.isLastInGroup ? "rounded-b-md border-b" : "border-b",
+            ]
+              .filter(Boolean)
+              .join(" ")
+
             return (
               <li
                 key={entry.key}
                 data-index={virtualItem.index}
                 ref={virtualizer.measureElement}
-                className={entry.isFirst ? "pb-2" : "pt-4 pb-2"}
+                className={borderClasses}
                 style={{
                   position: "absolute",
                   top: 0,
@@ -719,79 +910,12 @@ export const VirtualMediaDirectoryList = <T,>({
                   transform: `translateY(${virtualItem.start}px)`,
                 }}
               >
-                <DirectoryGroupHeader
-                  title={entry.group.title}
-                  subtitle={entry.group.subtitle}
-                  count={entry.group.items.length}
-                  onRefresh={
-                    onRefreshDirectory
-                      ? () => onRefreshDirectory(entry.group)
-                      : undefined
-                  }
-                  onUpdateData={
-                    onUpdateDirectoryData
-                      ? () => onUpdateDirectoryData(entry.group)
-                      : undefined
-                  }
-                  updating={Boolean(
-                    updatingDirPath && updatingDirPath === entry.group.dirPath
-                  )}
-                  onGenerateVideoSamples={
-                    onGenerateDirectoryVideoSamples
-                      ? () => onGenerateDirectoryVideoSamples(entry.group)
-                      : undefined
-                  }
-                  generatingSamples={Boolean(
-                    generatingSamplesDirPath &&
-                      generatingSamplesDirPath === entry.group.dirPath
-                  )}
-                  onRecycle={
-                    onDeleteDirectory
-                      ? () => onDeleteDirectory(entry.group, false)
-                      : undefined
-                  }
-                  onPermanentDelete={
-                    onDeleteDirectory
-                      ? () => onDeleteDirectory(entry.group, true)
-                      : undefined
-                  }
-                  deleteDisabled={
-                    canDeleteDirectory
-                      ? !canDeleteDirectory(entry.group)
-                      : false
-                  }
-                />
+                {renderItem(entry.item, entry.indexInGroup)}
               </li>
             )
-          }
-
-          const borderClasses = [
-            "border-x",
-            entry.isFirstInGroup ? "rounded-t-md border-t" : "",
-            entry.isLastInGroup ? "rounded-b-md border-b" : "border-b",
-          ]
-            .filter(Boolean)
-            .join(" ")
-
-          return (
-            <li
-              key={entry.key}
-              data-index={virtualItem.index}
-              ref={virtualizer.measureElement}
-              className={borderClasses}
-              style={{
-                position: "absolute",
-                top: 0,
-                left: 0,
-                width: "100%",
-                transform: `translateY(${virtualItem.start}px)`,
-              }}
-            >
-              {renderItem(entry.item, entry.indexInGroup)}
-            </li>
-          )
-        })}
-      </ul>
-    </div>
+          })}
+        </ul>
+      </div>
+    </MediaThumbPausedContext.Provider>
   )
 }

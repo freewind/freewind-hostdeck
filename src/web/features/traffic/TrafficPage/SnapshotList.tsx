@@ -195,8 +195,6 @@ export const SnapshotList = (props: SnapshotListProps) => {
                             {model.selectionMode ? "退出多选" : "多选…"}
                           </DropdownMenuItem>
                           <ConfirmSubmenu
-                            title="删除这份快照？"
-                            description={`${snapshot.rangeText} 的增量会并入它后面一份，不会被丢掉。`}
                             actionText="删除"
                             variant="destructive"
                             busy={model.snapshotWriteBusy}
@@ -221,8 +219,6 @@ export const SnapshotList = (props: SnapshotListProps) => {
                     {model.selectionMode ? "退出多选" : "多选…"}
                   </ContextMenuItem>
                   <ConfirmContextSubmenu
-                    title="删除这份快照？"
-                    description={`${snapshot.rangeText} 的增量会并入它后面一份，不会被丢掉。`}
                     actionText="删除"
                     variant="destructive"
                     busy={model.snapshotWriteBusy}

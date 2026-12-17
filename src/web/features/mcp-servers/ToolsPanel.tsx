@@ -338,20 +338,6 @@ export const ToolsPanel = (props: ToolsPanelProps) => {
         onOpenChange={(open) => {
           if (!open && !confirming.busy) setPending(null)
         }}
-        title={<>调用「{pending?.tool.name ?? ""}」？</>}
-        description={
-          <>
-            这个工具被标记为可能改动外部状态。它会在服务器「
-            {server.config.name}」上真实执行，可能写入文件、改配置或启动进程，
-            且多数情况下不能撤销。
-            <span className="mt-2 block font-medium text-foreground">
-              将发送的参数
-            </span>
-            <pre className="mt-1 max-h-48 max-w-64 overflow-auto whitespace-pre-wrap break-all rounded-md bg-muted p-2 font-mono text-[11px]">
-              {prettyJson(pending?.args ?? {})}
-            </pre>
-          </>
-        }
         actionText="调用工具"
         variant="destructive"
         busy={confirming.busy}

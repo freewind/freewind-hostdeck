@@ -527,25 +527,6 @@ const CertificateDetailBody = ({
       <ConfirmMenu
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
-        title="从钥匙串删除证书？"
-        description={
-          <>
-            <span className="block">
-              即将从「{cert.keychainLabel}」永久删除证书
-              <strong className="text-foreground">「{cert.commonName}」</strong>
-              ，同时清除其自定义信任设置。
-            </span>
-            <span className="mt-1.5 block break-all font-mono text-[11px]">
-              SHA-256：{cert.sha256}
-            </span>
-            {cert.hasPrivateKey ? (
-              <span className="mt-1.5 block text-destructive">
-                该证书关联了本机私钥身份，删除后依赖此证书的 HTTPS
-                或代码签名将不可用。
-              </span>
-            ) : null}
-          </>
-        }
         actionText="删除证书"
         variant="destructive"
         busy={deleteMutation.isPending}

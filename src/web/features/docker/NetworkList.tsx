@@ -99,14 +99,6 @@ export const NetworkList = () => {
         onOpenChange={(open) => {
           if (!open && !submission.busy) model.cancelRemove()
         }}
-        title={<>删除网络 {pending?.name ?? ""}？</>}
-        description={
-          <>
-            网络 {pending?.name ?? ""} 当前有 {pending?.containers ?? 0}{" "}
-            个容器接入。删除只影响这个自定义网络，不会删除容器、镜像与卷；若仍有容器接入，docker
-            会拒绝删除。
-          </>
-        }
         actionText="删除网络"
         variant="destructive"
         busy={submission.busy}

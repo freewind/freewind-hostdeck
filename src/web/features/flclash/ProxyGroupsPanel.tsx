@@ -147,10 +147,6 @@ export const ProxyGroupsPanel = () => {
         onOpenChange={(open) => {
           if (!open && !deleteGroupSubmit.busy) setConfirmDeleteGroup(null)
         }}
-        title={
-          confirmDeleteGroup ? `删除代理组「${confirmDeleteGroup.name}」？` : ""
-        }
-        description="会同时从方案列表与引用它的代理组中清理该组名。"
         actionText="删除代理组"
         variant="destructive"
         busy={deleteGroupSubmit.busy}

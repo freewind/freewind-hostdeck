@@ -290,17 +290,6 @@ export const AppsPage = () => {
       <ConfirmMenu
         open={pending !== null}
         onOpenChange={(open) => !open && setPending(null)}
-        title={
-          <>
-            {pending?.kind === "macos-app" ? "卸载应用" : "卸载软件包"}：
-            {pending?.name}
-          </>
-        }
-        description={
-          pending?.kind === "macos-app"
-            ? `将把 ${pending?.path} 整个应用包移到废纸篓（可在废纸篓中恢复），不会删除用户数据文件。`
-            : `将调用系统包管理器卸载软件包 ${pending?.path}，其依赖或相关服务可能受到影响，且无法通过本页面一键恢复。`
-        }
         actionText={pending?.kind === "macos-app" ? "移到废纸篓" : "卸载"}
         variant="destructive"
         busy={uninstallMutation.isPending}

@@ -72,6 +72,7 @@ import {
   registerMediaScanStreamEndpoint,
 } from "./media/handlers"
 import { getMediaStore, type MediaStore } from "./media/store"
+import { startThumbPrewarm } from "./media/thumb-prewarm"
 import { registerMediaTransferEndpoints } from "./media/transfer"
 import { createMihomoTrafficApp } from "./mihomo-traffic/handlers"
 import { createNetworkApp } from "./network/handlers"
@@ -206,7 +207,14 @@ export const createApp = (injected?: {
     c.json({ message: `接口不存在：${c.req.method} ${c.req.path}` }, 404)
   )
 
-  if (injected?.initializeBusiness !== false) startTrafficSampler()
+  if (injected?.initializeBusiness !== false) {
+    startTrafficSampler()
+    // 服务启动后延迟 5 秒自动在后台低优先级预热缺失的缩略图，不拖慢启动。
+    const prewarmTimer = setTimeout(() => {
+      startThumbPrewarm(mediaStore, injected?.fsIndex)
+    }, 5_000)
+    prewarmTimer.unref()
+  }
   return apiApp
 }
 

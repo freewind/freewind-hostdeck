@@ -260,23 +260,6 @@ export const ProcessesPage = () => {
         onOpenChange={(open) => {
           if (!open) setPending(null)
         }}
-        title={
-          pending !== null && pending.items.length === 1
-            ? `结束 ${pending.items[0].name}？`
-            : `结束所选的 ${pending?.items.length ?? 0} 个进程？`
-        }
-        description={
-          <>
-            {pending?.force
-              ? "强制结束（SIGKILL）会立刻终止进程，它没有机会保存数据。"
-              : "结束进程（SIGTERM）会请求进程正常退出，未保存的数据可能丢失。"}
-            {pending === null
-              ? ""
-              : ` 目标：${pending.items
-                  .map((item) => `${item.name}（${item.pid}）`)
-                  .join("、")}`}
-          </>
-        }
         actionText={pending?.force ? "强制结束" : "结束进程"}
         variant="destructive"
         busy={model.killBusy}

@@ -359,8 +359,6 @@ const ProcessRow = (props: ProcessRowProps) => {
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <ConfirmSubmenu
-              title={`结束 ${item.name}？`}
-              description={`结束进程（SIGTERM）会请求进程正常退出，未保存的数据可能丢失。 目标：${item.name}（${item.pid}）`}
               actionText="结束进程"
               variant="destructive"
               busy={killBusy}
@@ -370,8 +368,6 @@ const ProcessRow = (props: ProcessRowProps) => {
               结束进程
             </ConfirmSubmenu>
             <ConfirmSubmenu
-              title={`结束 ${item.name}？`}
-              description={`强制结束（SIGKILL）会立刻终止进程，它没有机会保存数据。 目标：${item.name}（${item.pid}）`}
               actionText="强制结束"
               variant="destructive"
               busy={killBusy}

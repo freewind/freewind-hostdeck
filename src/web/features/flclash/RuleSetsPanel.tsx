@@ -530,8 +530,6 @@ const RuleSetEditor = (props: {
         onOpenChange={(open) => {
           if (!open && !deleteConfirm.busy) setConfirmDelete(false)
         }}
-        title={`删除规则集「${props.ruleSet.name}」？`}
-        description={`会删除数据库记录（共 ${props.ruleSet.rules.length} 条规则）并移除导出的本地 YAML 文件（${props.ruleSet.slug}.yaml）。如果 FlClash 的脚本或配置仍在引用它，请同步更新。`}
         actionText="删除"
         variant="destructive"
         busy={deleteConfirm.busy}

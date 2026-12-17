@@ -345,18 +345,6 @@ export const DisksPage = () => {
       <ConfirmMenu
         open={pending !== null}
         onOpenChange={(open) => !open && setPending(null)}
-        title={
-          <>
-            {pendingMeta?.title}：{pending?.volume.name}
-          </>
-        }
-        description={
-          pending?.action === "mount"
-            ? `将挂载设备 ${pending?.volume.device}。挂载后该卷内容可在文件系统中访问。`
-            : pending?.action === "unmount"
-              ? `将卸载 ${pending?.volume.mountPoint}。正在使用该卷的程序可能报错，未保存的数据可能丢失。`
-              : `将推出设备 ${pending?.volume.device}。请确保没有程序正在读写该卷。`
-        }
         actionText={pendingMeta?.action ?? "执行"}
         variant={pending?.action === "mount" ? "default" : "destructive"}
         busy={action.isPending}

@@ -379,8 +379,6 @@ const RowActions = (props: RowActionsProps) => (
       </DropdownMenuItem>
       <DropdownMenuSeparator />
       <ConfirmSubmenu
-        title={`结束 ${props.killLabel} 的 ${props.killPids.length} 个进程？`}
-        description={`PID: ${props.killPids.join(", ")}。进程被结束后不可恢复。`}
         actionText="结束进程"
         variant="destructive"
         busy={props.busy}

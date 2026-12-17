@@ -218,16 +218,6 @@ export const ConnectionsList = ({
         onOpenChange={(open) => {
           if (!open && !confirm.busy) setPending(null)
         }}
-        title={
-          pending?.kind === "all"
-            ? `断开全部 ${pending.total} 条活动连接？`
-            : `断开连接「${pending?.connection.destination ?? "未知目标"}」？`
-        }
-        description={
-          pending?.kind === "all"
-            ? "会立即中断当前通过 FlClash 的所有活跃连接（包含正在进行的下载、终端或长连接）；如果当前正通过代理访问本页，页面请求可能会短暂中断。"
-            : `进程：${pending?.connection.process ?? "未知"}。断开后该连接会立即终止，客户端通常会按最新规则重新发起连接。`
-        }
         actionText={pending?.kind === "all" ? "断开全部" : "断开"}
         variant="destructive"
         busy={confirm.busy}

@@ -15,14 +15,17 @@ import path from "node:path"
 import { getRequestListener } from "@hono/node-server"
 import { createApp } from "@server/app"
 import { FreewindFsIndexClient } from "@server/fs-index/client"
+import sharp from "sharp"
 import { afterEach, describe, expect, it } from "vitest"
 import { resolveMediaFolderPath } from "./handlers"
 import { MediaStore } from "./store"
-import { deduplicateInFlight, parseThumbWidthBucket } from "./transfer"
+import { LifoAbortableQueue } from "./thumb-queue"
+import { DEFAULT_THUMB_MAX_EDGE, resolveThumbConcurrency } from "./transfer"
 
 const tempDirs: string[] = []
 const servers: http.Server[] = []
 const originalTrashDir = process.env.HOSTDECK_TRASH_DIR
+const originalThumbCacheDir = process.env.HOSTDECK_THUMB_CACHE_DIR
 
 const createTempDir = (prefix: string): string => {
   const dir = mkdtempSync(path.join(os.tmpdir(), prefix))
@@ -45,6 +48,11 @@ afterEach(async () => {
     delete process.env.HOSTDECK_TRASH_DIR
   } else {
     process.env.HOSTDECK_TRASH_DIR = originalTrashDir
+  }
+  if (originalThumbCacheDir === undefined) {
+    delete process.env.HOSTDECK_THUMB_CACHE_DIR
+  } else {
+    process.env.HOSTDECK_THUMB_CACHE_DIR = originalThumbCacheDir
   }
   await Promise.all(
     servers.splice(0).map(
@@ -708,48 +716,195 @@ describe("media library endpoints", () => {
       "base64url"
     )
     const thumbRes = await fetch(
-      `${base}/api/media/thumb/${encodeURIComponent(svgItemId)}?w=320`
+      `${base}/api/media/thumb/${encodeURIComponent(svgItemId)}`
     )
     expect(thumbRes.status).toBe(200)
     expect(thumbRes.headers.get("cache-control")).toBe("private, max-age=86400")
     const thumbEtag = thumbRes.headers.get("etag")
     expect(thumbEtag).toBeTruthy()
     const thumb304 = await fetch(
-      `${base}/api/media/thumb/${encodeURIComponent(svgItemId)}?w=320`,
+      `${base}/api/media/thumb/${encodeURIComponent(svgItemId)}`,
       { headers: { "If-None-Match": thumbEtag ?? "" } }
     )
     expect(thumb304.status).toBe(304)
 
+    // 9. sharp 默认按 320px 最大边长生成保持比例的 JPEG 缩略图，且支持配置修改与缓存清理
+    process.env.HOSTDECK_THUMB_CACHE_DIR = createTempDir("cm-media-thumbs-")
+    const settingsInitRes = await fetch(`${base}/api/media/settings`)
+    expect(settingsInitRes.status).toBe(200)
+    const settingsInit = (await settingsInitRes.json()) as {
+      thumbSize: number
+      thumbCache: { dir: string; fileCount: number; totalBytes: number }
+    }
+    expect(settingsInit.thumbSize).toBe(DEFAULT_THUMB_MAX_EDGE)
+
+    const widePngPath = path.join(photosDir, "wide-sample.png")
+    await sharp({
+      create: {
+        width: 640,
+        height: 320,
+        channels: 3,
+        background: { r: 64, g: 128, b: 220 },
+      },
+    })
+      .png()
+      .toFile(widePngPath)
+    const wideItemId = Buffer.from(widePngPath).toString("base64url")
+    const wideThumbRes = await fetch(
+      `${base}/api/media/thumb/${encodeURIComponent(wideItemId)}`
+    )
+    expect(wideThumbRes.status).toBe(200)
+    expect(wideThumbRes.headers.get("content-type")).toBe("image/jpeg")
+    const wideThumbBuf = Buffer.from(await wideThumbRes.arrayBuffer())
+    const wideMeta = await sharp(wideThumbBuf).metadata()
+    expect(wideMeta.width).toBe(320)
+    expect(wideMeta.height).toBe(160)
+
+    // 修改缩略图边长为 200 后按新尺寸生成
+    const patchRes = await fetch(`${base}/api/media/settings`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ thumbSize: 200 }),
+    })
+    expect(patchRes.status).toBe(200)
+    const patched = (await patchRes.json()) as {
+      thumbSize: number
+      thumbCache: { fileCount: number; totalBytes: number }
+    }
+    expect(patched.thumbSize).toBe(200)
+    expect(patched.thumbCache.fileCount).toBeGreaterThanOrEqual(1)
+
+    const resizedThumbRes = await fetch(
+      `${base}/api/media/thumb/${encodeURIComponent(wideItemId)}`
+    )
+    expect(resizedThumbRes.status).toBe(200)
+    const resizedMeta = await sharp(
+      Buffer.from(await resizedThumbRes.arrayBuffer())
+    ).metadata()
+    expect(resizedMeta.width).toBe(200)
+    expect(resizedMeta.height).toBe(100)
+
+    // 查看缩略图缓存列表、直接读取单张缓存文件并删除单张
+    const listThumbsRes = await fetch(`${base}/api/media/thumbs`)
+    expect(listThumbsRes.status).toBe(200)
+    const thumbList = (await listThumbsRes.json()) as {
+      fileCount: number
+      totalBytes: number
+      items: Array<{
+        name: string
+        kind: string
+        edge: number | null
+        size: number
+      }>
+    }
+    expect(thumbList.fileCount).toBe(2)
+    expect(
+      thumbList.items
+        .map((item) => item.edge)
+        .sort((a, b) => (a ?? 0) - (b ?? 0))
+    ).toEqual([200, 320])
+    const firstThumbName = thumbList.items[0]?.name ?? ""
+    const rawThumbRes = await fetch(
+      `${base}/api/media/thumbs/file/${encodeURIComponent(firstThumbName)}`
+    )
+    expect(rawThumbRes.status).toBe(200)
+    expect(rawThumbRes.headers.get("content-type")).toBe("image/jpeg")
+
+    const delOneRes = await fetch(
+      `${base}/api/media/thumbs/${encodeURIComponent(firstThumbName)}`,
+      { method: "DELETE" }
+    )
+    expect(delOneRes.status).toBe(200)
+    const delOne = (await delOneRes.json()) as { deletedCount: number }
+    expect(delOne.deletedCount).toBe(1)
+
+    // 清空剩余缩略图缓存
+    const clearRes = await fetch(`${base}/api/media/thumbs`, {
+      method: "DELETE",
+    })
+    expect(clearRes.status).toBe(200)
+    const cleared = (await clearRes.json()) as {
+      deletedCount: number
+      freedBytes: number
+    }
+    expect(cleared.deletedCount).toBe(1)
+    expect(cleared.freedBytes).toBeGreaterThan(0)
+
     store.close()
   })
 
-  it("缩略图宽度分档与并发去重行为正确", async () => {
-    expect(parseThumbWidthBucket(undefined)).toBe(480)
-    expect(parseThumbWidthBucket("invalid")).toBe(480)
-    expect(parseThumbWidthBucket("200")).toBe(320)
-    expect(parseThumbWidthBucket("320")).toBe(320)
-    expect(parseThumbWidthBucket("480")).toBe(480)
-    expect(parseThumbWidthBucket("640")).toBe(640)
-    expect(parseThumbWidthBucket("1024")).toBe(640)
+  it("缩略图并发数按核数动态计算，队列支持 LIFO 优先、去重与取消", async () => {
+    expect(resolveThumbConcurrency(1)).toBe(1)
+    expect(resolveThumbConcurrency(4)).toBe(2)
+    expect(resolveThumbConcurrency(8)).toBe(4)
+    expect(resolveThumbConcurrency(16)).toBe(6)
 
-    const inflight = new Map<string, Promise<string>>()
-    let runs = 0
-    const runTask = () =>
-      deduplicateInFlight(inflight, "same-key", async () => {
-        runs += 1
-        await new Promise((resolve) => setTimeout(resolve, 20))
-        return `result-${runs}`
-      })
+    const queue = new LifoAbortableQueue<string>(1)
+    const started: string[] = []
+    let releaseFirst!: () => void
+    const firstGate = new Promise<void>((resolve) => {
+      releaseFirst = resolve
+    })
 
-    const [r1, r2, r3] = await Promise.all([runTask(), runTask(), runTask()])
-    expect(runs).toBe(1)
-    expect([r1, r2, r3]).toEqual(["result-1", "result-1", "result-1"])
-    expect(inflight.size).toBe(0)
+    const p1 = queue.enqueue("k1", async () => {
+      started.push("k1")
+      await firstGate
+      return "v1"
+    })
+    const p2 = queue.enqueue("k2", async () => {
+      started.push("k2")
+      return "v2"
+    })
+    const p3 = queue.enqueue("k3", async () => {
+      started.push("k3")
+      return "v3"
+    })
 
-    // 完成后再次触发应重新执行
-    const r4 = await runTask()
-    expect(runs).toBe(2)
-    expect(r4).toBe("result-2")
+    // 排队中的任务取消后应直接丢弃，不进入执行
+    const cancelCtrl = new AbortController()
+    const pCanceled = queue.enqueue(
+      "k-canceled",
+      async () => {
+        started.push("k-canceled")
+        return "never"
+      },
+      cancelCtrl.signal
+    )
+    cancelCtrl.abort()
+    await expect(pCanceled).rejects.toThrow("缩略图生成已取消")
+
+    // k1 释放后，栈顶 k3 应先于 k2 执行（LIFO）
+    releaseFirst()
+    expect(await Promise.all([p1, p2, p3])).toEqual(["v1", "v2", "v3"])
+    expect(started).toEqual(["k1", "k3", "k2"])
+
+    // 同 key 去重：只有一个等待者取消时不应中断底层任务；全部取消才中断
+    let activeAborted = false
+    const ctrlA = new AbortController()
+    const ctrlB = new AbortController()
+    const runA = queue.enqueue(
+      "shared",
+      async (signal) =>
+        new Promise<string>((_resolve, reject) => {
+          signal.addEventListener("abort", () => {
+            activeAborted = true
+            reject(new Error("aborted"))
+          })
+        }),
+      ctrlA.signal
+    )
+    const runB = queue.enqueue(
+      "shared",
+      async () => "should-reuse",
+      ctrlB.signal
+    )
+    ctrlA.abort()
+    await expect(runA).rejects.toThrow("缩略图生成已取消")
+    expect(activeAborted).toBe(false)
+
+    ctrlB.abort()
+    await expect(runB).rejects.toThrow("缩略图生成已取消")
+    expect(activeAborted).toBe(true)
   })
 
   it("支持通过 fs-index 查看媒体回收站、流式读取并永久删除回收站内媒体文件", async () => {

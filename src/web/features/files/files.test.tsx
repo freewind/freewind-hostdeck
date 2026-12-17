@@ -8,6 +8,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { TooltipProvider } from "@web/components/ui/tooltip"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
@@ -466,11 +467,10 @@ describe("FilesPage", () => {
     expect(screen.getByText("demo-1.mp4")).toBeTruthy()
     expect(screen.getByText("demo-2.mov")).toBeTruthy()
 
-    // 通过「...」菜单回收单个视频：弹出 AlertDialog 确认后执行回收（permanent=false）并从树中即时隐藏
-    fireEvent.click(screen.getByLabelText("文件 demo-1.mp4 操作菜单"))
-    fireEvent.click(await screen.findByText("回收"))
-    expect(await screen.findByText("回收文件「demo-1.mp4」？")).toBeTruthy()
-    fireEvent.click(screen.getByText("回收此文件"))
+    // 通过「...」菜单回收单个视频：直接执行回收（permanent=false）并从树中即时隐藏
+    const user = userEvent.setup()
+    await user.click(screen.getByLabelText("文件 demo-1.mp4 操作菜单"))
+    await user.click(await screen.findByRole("menuitem", { name: "回收" }))
 
     await waitFor(() => {
       expect(mockDeleteEntries).toHaveBeenCalledWith(
@@ -494,10 +494,11 @@ describe("FilesPage", () => {
         partial: [],
       },
     })
-    fireEvent.click(screen.getByLabelText("文件 demo-2.mov 操作菜单"))
-    fireEvent.click(await screen.findByText("删除"))
-    expect(await screen.findByText("永久删除文件「demo-2.mov」？")).toBeTruthy()
-    fireEvent.click(screen.getByText("永久删除此文件"))
+    await user.click(screen.getByLabelText("文件 demo-2.mov 操作菜单"))
+    await user.click(await screen.findByRole("menuitem", { name: "删除" }))
+    await user.click(
+      await screen.findByRole("menuitem", { name: "永久删除此文件" })
+    )
 
     await waitFor(() => {
       expect(mockDeleteEntries).toHaveBeenCalledWith(
@@ -549,11 +550,12 @@ describe("FilesPage", () => {
 
     // 预计 1200 + 80 + 2 = 1282 >= 1000，点击开关后应弹出确认框，不立即发递归查询
     fireEvent.click(screen.getByRole("switch", { name: "含子目录" }))
-    expect(await screen.findByText("展开全部子目录与文件？")).toBeTruthy()
+    const expandAllItem = await screen.findByText("展开全部")
+    expect(expandAllItem).toBeTruthy()
     expect(mockSearchFsIndex).not.toHaveBeenCalled()
 
     // 点「展开全部」后才发起递归查询
-    fireEvent.click(screen.getByText("展开全部"))
+    fireEvent.click(expandAllItem)
     await waitFor(() => {
       expect(mockSearchFsIndex).toHaveBeenCalledWith(
         expect.objectContaining({
