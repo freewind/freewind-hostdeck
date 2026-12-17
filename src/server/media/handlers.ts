@@ -22,7 +22,7 @@ import {
 } from "@shared/api-contract/schemas/media"
 import { API_BASE } from "@shared/api-path"
 import { mediaVideoSamplesTaskTarget } from "@shared/task-targets"
-import { streamSSE } from "hono/streaming"
+import { stream, streamSSE } from "hono/streaming"
 import {
   discoverMediaDirectoriesAsync,
   getMediaCapabilities,
@@ -471,29 +471,30 @@ export const registerMediaBasicItemsStreamEndpoint = (
       )
     }
     const body = parsed.data
-    return streamSSE(c, async (stream) => {
+    return stream(c, async (s) => {
+      c.header("Content-Type", "application/x-ndjson; charset=utf-8")
+      c.header("Cache-Control", "no-cache")
       const controller = new AbortController()
-      stream.onAbort(() => {
-        controller.abort()
-      })
-      const write = async (event: string, payload: unknown) => {
+      s.onAbort(() => controller.abort())
+      const writeLine = async (payload: unknown) => {
         if (controller.signal.aborted) return
-        await stream.writeSSE({ event, data: JSON.stringify(payload) })
+        await s.write(`${JSON.stringify(payload)}\n`)
       }
       try {
         const result = await streamMediaItemsBasic(store, body, {
           fsIndex,
           signal: controller.signal,
           onTotal: async (total) => {
-            await write("total", { total })
+            await writeLine({ type: "meta", total })
           },
           onBatch: async (items, received) => {
-            await write("batch", { items, received })
+            await writeLine({ type: "batch", items, received })
           },
         })
-        await write("done", result)
+        await writeLine({ type: "done", ...result })
       } catch (error) {
-        await write("error", {
+        await writeLine({
+          type: "error",
           message: error instanceof Error ? error.message : "加载媒体列表失败",
         })
       }
