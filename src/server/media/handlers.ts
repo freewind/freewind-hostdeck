@@ -32,7 +32,8 @@ import {
   listMediaTrashItems,
   type MediaDiscoverProgress,
   type MediaScanProgress,
-  queryMediaItems,
+  queryMediaItemsBasic,
+  queryMediaItemsBatch,
   scanMediaLibrary,
   setMediaFavorites,
 } from "./scanner"
@@ -250,10 +251,19 @@ export const createMediaApp = (
         return respondPublicError(c, error)
       }
     })
-    .openapi(mediaRoutes.queryMediaItems, async (c) => {
+    .openapi(mediaRoutes.queryMediaItemsBasic, async (c) => {
       const body = c.req.valid("json")
       try {
-        const result = await queryMediaItems(store, body, { fsIndex })
+        const result = await queryMediaItemsBasic(store, body, { fsIndex })
+        return c.json(result, 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(mediaRoutes.queryMediaItemsBatch, (c) => {
+      const body = c.req.valid("json")
+      try {
+        const result = queryMediaItemsBatch(store, body)
         return c.json(result, 200)
       } catch (error) {
         return respondPublicError(c, error)

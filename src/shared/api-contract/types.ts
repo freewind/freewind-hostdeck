@@ -846,6 +846,7 @@ import type {
   DeleteMediaDirectoryResponseSchema,
   DeleteMediaItemsBodySchema,
   DeleteMediaItemsResponseSchema,
+  MediaBasicItemSchema,
   MediaCapabilitiesResponseSchema,
   MediaDirectoriesQuerySchema,
   MediaDirectoriesResponseSchema,
@@ -858,9 +859,12 @@ import type {
   MediaFoldersResponseSchema,
   MediaItemDetailQuerySchema,
   MediaItemDetailResponseSchema,
+  MediaItemDetailsSchema,
   MediaItemSchema,
-  MediaItemsQueryBodySchema,
-  MediaItemsQueryResponseSchema,
+  MediaItemsBasicBodySchema,
+  MediaItemsBasicResponseSchema,
+  MediaItemsBatchBodySchema,
+  MediaItemsBatchResponseSchema,
   MediaItemsSortBySchema,
   MediaItemsSortOrderSchema,
   MediaLibraryResponseSchema,
@@ -896,10 +900,16 @@ export type MediaDirectoriesResponse = z.infer<
 >
 export type MediaItemsSortBy = z.infer<typeof MediaItemsSortBySchema>
 export type MediaItemsSortOrder = z.infer<typeof MediaItemsSortOrderSchema>
-export type MediaItemsQueryBody = z.infer<typeof MediaItemsQueryBodySchema>
-export type MediaItemsQueryInput = z.input<typeof MediaItemsQueryBodySchema>
-export type MediaItemsQueryResponse = z.infer<
-  typeof MediaItemsQueryResponseSchema
+export type MediaBasicItem = z.infer<typeof MediaBasicItemSchema>
+export type MediaItemsBasicBody = z.infer<typeof MediaItemsBasicBodySchema>
+export type MediaItemsBasicInput = z.input<typeof MediaItemsBasicBodySchema>
+export type MediaItemsBasicResponse = z.infer<
+  typeof MediaItemsBasicResponseSchema
+>
+export type MediaItemsBatchBody = z.infer<typeof MediaItemsBatchBodySchema>
+export type MediaItemDetails = z.infer<typeof MediaItemDetailsSchema>
+export type MediaItemsBatchResponse = z.infer<
+  typeof MediaItemsBatchResponseSchema
 >
 export type MediaItemDetailQuery = z.infer<typeof MediaItemDetailQuerySchema>
 export type MediaProbeInfo = z.infer<typeof MediaProbeInfoSchema>

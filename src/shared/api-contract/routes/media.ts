@@ -27,8 +27,10 @@ import {
   MediaItemDetailQuerySchema,
   MediaItemDetailResponseSchema,
   MediaItemPathParamsSchema,
-  MediaItemsQueryBodySchema,
-  MediaItemsQueryResponseSchema,
+  MediaItemsBasicBodySchema,
+  MediaItemsBasicResponseSchema,
+  MediaItemsBatchBodySchema,
+  MediaItemsBatchResponseSchema,
   MediaLibraryResponseSchema,
   MediaScanResponseSchema,
   MediaSettingsResponseSchema,
@@ -171,14 +173,25 @@ export const mediaRoutes = {
       ...publicErrorResponses,
     },
   }),
-  queryMediaItems: createRoute({
+  queryMediaItemsBasic: createRoute({
     method: "post",
-    path: toOpenApiPath(ApiPath.mediaItemsQuery),
+    path: toOpenApiPath(ApiPath.mediaItemsBasic),
     request: {
-      body: jsonBody(MediaItemsQueryBodySchema),
+      body: jsonBody(MediaItemsBasicBodySchema),
     },
     responses: {
-      200: jsonContent(MediaItemsQueryResponseSchema, "分页媒体条目查询结果"),
+      200: jsonContent(MediaItemsBasicResponseSchema, "轻量媒体条目列表"),
+      ...publicErrorResponses,
+    },
+  }),
+  queryMediaItemsBatch: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.mediaItemsBatch),
+    request: {
+      body: jsonBody(MediaItemsBatchBodySchema),
+    },
+    responses: {
+      200: jsonContent(MediaItemsBatchResponseSchema, "批量媒体条目详情"),
       ...publicErrorResponses,
     },
   }),

@@ -167,29 +167,61 @@ export const MediaItemsSortBySchema = z.enum([
 
 export const MediaItemsSortOrderSchema = z.enum(["asc", "desc"])
 
-export const MediaItemsQueryBodySchema = z.object({
+/** 轻量列表条目：只带排序、分组与缩略图所需基础字段，不查 media_meta 与收藏表之外的本地库。 */
+export const MediaBasicItemSchema = MediaItemSchema.pick({
+  id: true,
+  kind: true,
+  folderId: true,
+  path: true,
+  dirPath: true,
+  name: true,
+  ext: true,
+  size: true,
+  mtimeMs: true,
+  streamPath: true,
+  thumbPath: true,
+  favorite: true,
+})
+
+export const MediaItemsBasicBodySchema = z.object({
   kinds: z.array(MediaKindSchema).min(1).optional(),
   folderIds: z.array(z.string().trim().min(1)).optional(),
   dirs: z.array(z.string().trim().min(1)).optional(),
   recursive: z.boolean().default(true),
   keyword: z.string().trim().optional(),
-  sortBy: MediaItemsSortBySchema.default("mtime"),
-  sortOrder: MediaItemsSortOrderSchema.default("desc"),
-  randomSeed: z.number().int().optional(),
-  offset: z.number().int().min(0).default(0),
-  limit: z.number().int().min(0).optional(),
-  withAttrs: z.boolean().default(false),
   favoriteOnly: z.boolean().optional(),
   excludeFavorites: z.boolean().optional(),
 })
 
-export const MediaItemsQueryResponseSchema = z.object({
-  items: z.array(MediaItemSchema),
+export const MediaItemsBasicResponseSchema = z.object({
+  items: z.array(MediaBasicItemSchema),
   total: z.number().int(),
-  offset: z.number().int(),
-  limit: z.number().int(),
-  hasMore: z.boolean(),
   lastScannedAt: z.number().nullable(),
+})
+
+/** 批量取条目详情（宽高、时长、收藏），一次请求按路径批量查本地 SQLite。 */
+export const MediaItemsBatchBodySchema = z.object({
+  items: z
+    .array(
+      z.object({
+        id: z.string().trim().min(1),
+        size: z.number(),
+        mtimeMs: z.number(),
+      })
+    )
+    .min(1)
+    .max(500),
+})
+
+export const MediaItemDetailsSchema = z.object({
+  id: z.string(),
+  width: z.number().nullable(),
+  height: z.number().nullable(),
+  durationSec: z.number().nullable(),
+})
+
+export const MediaItemsBatchResponseSchema = z.object({
+  items: z.array(MediaItemDetailsSchema),
 })
 
 export const MediaItemDetailQuerySchema = z.object({
