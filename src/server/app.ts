@@ -68,6 +68,7 @@ import {
 import { getMcpServerStore } from "./mcp-servers/store"
 import {
   createMediaApp,
+  registerMediaBasicItemsStreamEndpoint,
   registerMediaDiscoverStreamEndpoint,
   registerMediaScanStreamEndpoint,
 } from "./media/handlers"
@@ -195,6 +196,7 @@ export const createApp = (injected?: {
   registerMediaTransferEndpoints(apiApp, mediaStore)
   registerMediaDiscoverStreamEndpoint(apiApp, mediaStore, injected?.fsIndex)
   registerMediaScanStreamEndpoint(apiApp, mediaStore, injected?.fsIndex)
+  registerMediaBasicItemsStreamEndpoint(apiApp, mediaStore, injected?.fsIndex)
   registerCollaborationEventEndpoint(apiApp)
 
   if (injected?.initializeBusiness !== false) initializeTraffic()

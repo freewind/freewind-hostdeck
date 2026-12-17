@@ -1251,16 +1251,25 @@ const resolveMediaSearchContext = async (
 
 /**
  * 轻量列表：只输出排序、分组、渲染缩略图所需基础字段，不查 media_meta。
- * 客户端一次拉全后在本地排序，详情另走 {@link queryMediaItemsBatch} 按页批量取。
+ * 传 `onBatch` 时边扫描边分批吐出并回报已获取条数；传 `onTotal` 时先用一次轻量计数查询给出总数。
  */
-export const queryMediaItemsBasic = async (
+const collectMediaItemsBasic = async (
   store: MediaStore,
   body: MediaItemsBasicBody,
-  options?: {
+  options: {
     fsIndex?: FreewindFsIndexClient
     signal?: AbortSignal
-  }
-): Promise<MediaItemsBasicResponse> => {
+    onTotal?: (total: number) => void | Promise<void>
+    onBatch?: (
+      items: MediaBasicItem[],
+      received: number
+    ) => void | Promise<void>
+  } = {}
+): Promise<{
+  items: MediaBasicItem[]
+  total: number
+  lastScannedAt: number | null
+}> => {
   const resolved = await resolveMediaSearchContext(store, body, options)
   if (!resolved.ready || resolved.context.searchTargets.length === 0) {
     return { items: [], total: 0, lastScannedAt: resolved.statusUpdatedAt }
@@ -1274,12 +1283,46 @@ export const queryMediaItemsBasic = async (
     favoritePaths,
     statusUpdatedAt,
   } = resolved.context
-  const client = options?.fsIndex ?? getFsIndexClient()
-  const items: MediaBasicItem[] = []
+  const client = options.fsIndex ?? getFsIndexClient()
+  const allItems: MediaBasicItem[] = []
   const seenIds = new Set<string>()
+  let batch: MediaBasicItem[] = []
+  let lastFlushAt = 0
+  let received = 0
+
+  const flush = async (force: boolean) => {
+    if (!options.onBatch || batch.length === 0) return
+    if (!force && batch.length < 200 && Date.now() - lastFlushAt < 100) return
+    const chunk = batch
+    batch = []
+    lastFlushAt = Date.now()
+    await options.onBatch(chunk, received)
+  }
+
+  // 总数先报给流式调用方（不改变筛选语义时才可用单次轻量查询求出）。
+  if (
+    options.onTotal &&
+    !keywordLower &&
+    !body.favoriteOnly &&
+    !body.excludeFavorites
+  ) {
+    const countRes = await client.search({
+      roots: searchTargets.map((t) => t.searchRoot),
+      kind: "file",
+      noHidden: true,
+      ext: extensions,
+      exclude: excludeRules,
+      maxDepth: body.recursive ? MAX_SCAN_DEPTH : 1,
+      sort: "path",
+      order: "asc",
+      limit: 1,
+      signal: options.signal,
+    })
+    await options.onTotal(countRes.total_matches)
+  }
 
   for (const target of searchTargets) {
-    if (options?.signal?.aborted) break
+    if (options.signal?.aborted) break
     await client.searchStream({
       roots: [target.searchRoot],
       kind: "file",
@@ -1288,8 +1331,8 @@ export const queryMediaItemsBasic = async (
       exclude: excludeRules,
       maxDepth: body.recursive ? MAX_SCAN_DEPTH : 1,
       limit: 0,
-      signal: options?.signal,
-      onItem: (file) => {
+      signal: options.signal,
+      onItem: async (file) => {
         const kind = detectMediaKind(file.name)
         if (!kind) return
         if (kindFilter && !kindFilter.has(kind)) return
@@ -1317,7 +1360,7 @@ export const queryMediaItemsBasic = async (
         if (seenIds.has(id)) return
         seenIds.add(id)
         const { streamPath, thumbPath } = buildMediaItemPaths(id)
-        items.push({
+        const item: MediaBasicItem = {
           id,
           kind,
           folderId: target.folderId,
@@ -1330,13 +1373,53 @@ export const queryMediaItemsBasic = async (
           streamPath,
           thumbPath,
           favorite: isFavorite,
-        })
+        }
+        if (options.onBatch) {
+          batch.push(item)
+          received += 1
+          await flush(false)
+        } else {
+          allItems.push(item)
+        }
       },
     })
+    await flush(true)
   }
 
-  return { items, total: items.length, lastScannedAt: statusUpdatedAt }
+  return {
+    items: allItems,
+    total: options.onBatch ? received : allItems.length,
+    lastScannedAt: statusUpdatedAt,
+  }
 }
+
+export const queryMediaItemsBasic = (
+  store: MediaStore,
+  body: MediaItemsBasicBody,
+  options?: {
+    fsIndex?: FreewindFsIndexClient
+    signal?: AbortSignal
+  }
+): Promise<MediaItemsBasicResponse> =>
+  collectMediaItemsBasic(store, body, options)
+
+/** 流式轻量列表：先回报总数，再边扫描边分批吐出新增条目。 */
+export const streamMediaItemsBasic = (
+  store: MediaStore,
+  body: MediaItemsBasicBody,
+  options: {
+    fsIndex?: FreewindFsIndexClient
+    signal?: AbortSignal
+    onTotal?: (total: number) => void | Promise<void>
+    onBatch: (items: MediaBasicItem[], received: number) => void | Promise<void>
+  }
+): Promise<{ total: number; lastScannedAt: number | null }> =>
+  collectMediaItemsBasic(store, body, options).then(
+    ({ total, lastScannedAt }) => ({
+      total,
+      lastScannedAt,
+    })
+  )
 
 /** 批量取条目详情：一次请求对最多 500 条路径批量查 media_meta，不触发 ffprobe。 */
 export const queryMediaItemsBatch = (

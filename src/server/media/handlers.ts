@@ -16,6 +16,7 @@ import {
 } from "@shared/api-contract"
 import { mediaRoutes } from "@shared/api-contract/routes/media"
 import {
+  MediaItemsBasicBodySchema,
   MediaScanBodySchema,
   MediaVideoSamplesResultSchema,
 } from "@shared/api-contract/schemas/media"
@@ -36,6 +37,7 @@ import {
   queryMediaItemsBatch,
   scanMediaLibrary,
   setMediaFavorites,
+  streamMediaItemsBasic,
 } from "./scanner"
 import type { MediaStore } from "./store"
 import {
@@ -441,6 +443,59 @@ export const registerMediaDiscoverStreamEndpoint = (
             data: JSON.stringify({ message }),
           })
         }
+      }
+    })
+  })
+}
+
+export const registerMediaBasicItemsStreamEndpoint = (
+  app: AppHono,
+  store: MediaStore,
+  fsIndex?: FreewindFsIndexClient
+) => {
+  app.post(`${API_BASE}/media/items/basic/stream`, async (c) => {
+    let rawBody: unknown
+    try {
+      rawBody = await c.req.json()
+    } catch {
+      return respondPublicError(
+        c,
+        new PublicOperationError(400, "列表参数 JSON 解析失败")
+      )
+    }
+    const parsed = MediaItemsBasicBodySchema.safeParse(rawBody)
+    if (!parsed.success) {
+      return respondPublicError(
+        c,
+        new PublicOperationError(400, "列表参数非法")
+      )
+    }
+    const body = parsed.data
+    return streamSSE(c, async (stream) => {
+      const controller = new AbortController()
+      stream.onAbort(() => {
+        controller.abort()
+      })
+      const write = async (event: string, payload: unknown) => {
+        if (controller.signal.aborted) return
+        await stream.writeSSE({ event, data: JSON.stringify(payload) })
+      }
+      try {
+        const result = await streamMediaItemsBasic(store, body, {
+          fsIndex,
+          signal: controller.signal,
+          onTotal: async (total) => {
+            await write("total", { total })
+          },
+          onBatch: async (items, received) => {
+            await write("batch", { items, received })
+          },
+        })
+        await write("done", result)
+      } catch (error) {
+        await write("error", {
+          message: error instanceof Error ? error.message : "加载媒体列表失败",
+        })
       }
     })
   })
