@@ -96,7 +96,6 @@ export type CliEntryItem = {
   hidden: boolean
   readonly?: boolean
   score?: number
-  attrs?: Record<string, unknown>
 }
 
 export type CliSearchResponse = {
@@ -180,11 +179,6 @@ export type FsIndexSearchOptions = {
     | "path-length"
   order?: "asc" | "desc"
   limit?: number
-  withAttrs?: boolean
-  hasAttr?: string[]
-  missingAttr?: string[]
-  whereAttr?: string[]
-  sortAttr?: string
   signal?: AbortSignal
 }
 
@@ -201,52 +195,7 @@ export type FsIndexBrowseOptions = {
     | "path-length"
   order?: "asc" | "desc"
   limit?: number
-  withAttrs?: boolean
   signal?: AbortSignal
-}
-
-export type FsIndexAttrSetItem = {
-  path: string
-  attrs: Record<string, unknown>
-  size?: number
-  mtime_ms?: number
-}
-
-export type CliAttrSetResponse = {
-  written: number
-  deleted: number
-  skipped: number
-  total_attrs_count: number
-  elapsed_ms: number
-}
-
-export type CliAttrGetItem = {
-  path: string
-  status: "ok" | "missing" | "stale" | "not_found"
-  attrs?: Record<string, unknown>
-  updated_at_ms?: number
-}
-
-export type CliAttrDeleteResponse = {
-  deleted: number
-  updated: number
-  skipped: number
-  total_attrs_count: number
-  elapsed_ms: number
-}
-
-export type CliAttrGcResponse = {
-  removed: number
-  dry_run: boolean
-  elapsed_ms: number
-}
-
-export type CliAttrStatsResponse = {
-  exists: boolean
-  attrs_path: string
-  entry_count: number
-  volume_count: number
-  db_size_bytes: number
 }
 
 export type FsIndexUpdateOptions = {
@@ -318,25 +267,6 @@ const buildSearchArgs = (
   if (opts.order) args.push("--order", opts.order)
   if (opts.limit !== undefined) {
     args.push("--limit", String(opts.limit))
-  }
-  if (opts.withAttrs) args.push("--with-attrs")
-  if (opts.hasAttr) {
-    for (const key of opts.hasAttr) {
-      if (key.trim().length > 0) args.push("--has-attr", key)
-    }
-  }
-  if (opts.missingAttr) {
-    for (const key of opts.missingAttr) {
-      if (key.trim().length > 0) args.push("--missing-attr", key)
-    }
-  }
-  if (opts.whereAttr) {
-    for (const expr of opts.whereAttr) {
-      if (expr.trim().length > 0) args.push("--where", expr)
-    }
-  }
-  if (opts.sortAttr?.trim()) {
-    args.push("--sort-attr", opts.sortAttr.trim())
   }
   const keyword = opts.keyword?.trim()
   if (keyword) {
@@ -590,141 +520,8 @@ export class FreewindFsIndexClient {
     if (options.sort) args.push("--sort", options.sort)
     if (options.order) args.push("--order", options.order)
     if (options.limit !== undefined) args.push("--limit", String(options.limit))
-    if (options.withAttrs) args.push("--with-attrs")
     args.push("--", options.path)
     return this.execJson<CliBrowseResponse>(args, options.signal)
-  }
-
-  /**
-   * 批量写入或合并文件自定义属性到 attrs.db（按 volume_key + inode 绑定，重命名/移动后自动跟随）。
-   * 值为 null 的属性键会被删除。
-   */
-  attrsSet(
-    items: readonly FsIndexAttrSetItem[],
-    options?: { replace?: boolean; signal?: AbortSignal }
-  ): Promise<CliAttrSetResponse> {
-    if (items.length === 0) {
-      return Promise.resolve({
-        written: 0,
-        deleted: 0,
-        skipped: 0,
-        total_attrs_count: 0,
-        elapsed_ms: 0,
-      })
-    }
-    const args = ["attrs", "set", "--stdin", "--json"]
-    if (options?.replace) args.push("--replace")
-    return new Promise<CliAttrSetResponse>((resolve, reject) => {
-      const child = spawn(this.bin, this.withBaseArgs(args), {
-        stdio: ["pipe", "pipe", "pipe"],
-        env: process.env,
-      })
-      const signal = options?.signal
-      if (signal) {
-        if (signal.aborted) {
-          child.kill("SIGTERM")
-        } else {
-          const onAbort = () => child.kill("SIGTERM")
-          signal.addEventListener("abort", onAbort, { once: true })
-          child.once("close", () => {
-            signal.removeEventListener("abort", onAbort)
-          })
-        }
-      }
-      const stdoutChunks: Buffer[] = []
-      const stderrChunks: Buffer[] = []
-      child.stdout?.on("data", (chunk: Buffer) => stdoutChunks.push(chunk))
-      child.stderr?.on("data", (chunk: Buffer) => stderrChunks.push(chunk))
-      child.once("error", (error) => {
-        reject(
-          new FreewindFsIndexError(
-            `启动 freewind-fs-index 失败: ${error.message}`,
-            null,
-            error.message
-          )
-        )
-      })
-      child.once("close", (code) => {
-        const stdout = Buffer.concat(stdoutChunks).toString("utf8").trim()
-        const stderr = Buffer.concat(stderrChunks).toString("utf8").trim()
-        if (signal?.aborted) {
-          reject(new Error("已取消"))
-          return
-        }
-        if (code !== 0) {
-          reject(
-            new FreewindFsIndexError(
-              stderr || stdout || `freewind-fs-index attrs set 退出码 ${code}`,
-              code,
-              stderr || stdout
-            )
-          )
-          return
-        }
-        try {
-          resolve(JSON.parse(stdout) as CliAttrSetResponse)
-        } catch (error) {
-          reject(
-            new FreewindFsIndexError(
-              `解析 attrs set 输出失败: ${error instanceof Error ? error.message : String(error)}`,
-              code,
-              stderr || stdout
-            )
-          )
-        }
-      })
-      child.stdin?.end(JSON.stringify(items))
-    })
-  }
-
-  attrsGet(
-    paths: readonly string[],
-    options?: { includeStale?: boolean; signal?: AbortSignal }
-  ): Promise<CliAttrGetItem[]> {
-    if (paths.length === 0) return Promise.resolve([])
-    const args = ["attrs", "get", "--json"]
-    if (options?.includeStale) args.push("--include-stale")
-    args.push("--", ...paths)
-    return this.execJson<CliAttrGetItem[]>(args, options?.signal)
-  }
-
-  attrsDelete(
-    paths: readonly string[],
-    options?: { keys?: readonly string[]; signal?: AbortSignal }
-  ): Promise<CliAttrDeleteResponse> {
-    if (paths.length === 0) {
-      return Promise.resolve({
-        deleted: 0,
-        updated: 0,
-        skipped: 0,
-        total_attrs_count: 0,
-        elapsed_ms: 0,
-      })
-    }
-    const args = ["attrs", "delete", "--json"]
-    if (options?.keys) {
-      for (const k of options.keys) {
-        if (k.trim().length > 0) args.push("--key", k)
-      }
-    }
-    args.push("--", ...paths)
-    return this.execJson<CliAttrDeleteResponse>(args, options?.signal)
-  }
-
-  attrsGc(options?: {
-    dryRun?: boolean
-    signal?: AbortSignal
-  }): Promise<CliAttrGcResponse> {
-    const args = ["attrs", "gc", "--json"]
-    if (options?.dryRun) args.push("--dry-run")
-    return this.execJson<CliAttrGcResponse>(args, options?.signal)
-  }
-
-  attrsStats(signal?: AbortSignal): Promise<CliAttrStatsResponse> {
-    return this.execJson<CliAttrStatsResponse>(
-      ["attrs", "stats", "--json"],
-      signal
-    )
   }
 
   getConfig(signal?: AbortSignal): Promise<CliConfig> {

@@ -544,7 +544,6 @@ export const useFilesLocalStore = create<FilesLocalState>()(
       migrate: (persisted) => {
         if (persisted && typeof persisted === "object") {
           const rest = { ...(persisted as Record<string, unknown>) }
-          delete rest.tagsByPath
           delete rest.resultViewMode
           delete rest.flattenDir
           // 不持久化 includeSubdirs，避免刷新或切回根目录时自动拉取全盘子项

@@ -5,7 +5,6 @@ import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import { ScrollArea } from "@web/components/ui/scroll-area"
 import { Separator } from "@web/components/ui/separator"
-import { cn } from "@web/lib/utils"
 import {
   Check,
   Copy,
@@ -18,19 +17,18 @@ import {
 } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
-import { FINDER_TAGS, getKindLabel, getPreviewKind } from "./domain"
+import { getKindLabel, getPreviewKind } from "./domain"
 import { FileKindIcon } from "./FileKindIcon"
 import {
   useFinderDirTopChildrenQuery,
   useFinderTextContentQuery,
 } from "./queries"
-import type { FinderItem, FinderTagColor } from "./types"
+import type { FinderItem } from "./types"
 
 type Props = {
   item: FinderItem | null
   selectedCount: number
   selectedTotalSize: number
-  tags: FinderTagColor[]
   isFavorite: boolean
   onQuickLook: (item: FinderItem) => void
   onOpen: (item: FinderItem) => void
@@ -39,14 +37,12 @@ type Props = {
   onDelete: (item: FinderItem, permanent?: boolean) => void
   onMove: (item: FinderItem) => void
   onToggleFavorite: (item: FinderItem) => void
-  onToggleTag: (path: string, color: FinderTagColor) => void
 }
 
 export const FilesInspector = ({
   item,
   selectedCount,
   selectedTotalSize,
-  tags,
   isFavorite,
   onQuickLook,
   onOpen,
@@ -55,7 +51,6 @@ export const FilesInspector = ({
   onDelete,
   onMove,
   onToggleFavorite,
-  onToggleTag,
 }: Props) => {
   const [copied, setCopied] = useState(false)
   const previewKind = item ? getPreviewKind(item) : "other"
@@ -243,37 +238,6 @@ export const FilesInspector = ({
 
         <Separator />
 
-        {/* 彩色标签 */}
-        <div>
-          <div className="mb-1.5 font-medium text-muted-foreground">标签</div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {FINDER_TAGS.map((tag) => {
-              const active = tags.includes(tag.color)
-              return (
-                <button
-                  key={tag.color}
-                  type="button"
-                  onClick={() => onToggleTag(item.path, tag.color)}
-                  className={cn(
-                    "flex cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] transition",
-                    active
-                      ? cn("border-transparent font-medium", tag.bgClass)
-                      : "border-border/70 text-muted-foreground hover:bg-muted"
-                  )}
-                  title={
-                    active ? `移除${tag.label}标签` : `添加${tag.label}标签`
-                  }
-                >
-                  <span className={cn("size-2 rounded-full", tag.dotClass)} />
-                  <span>{tag.label}</span>
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
-        <Separator />
-
         {/* 元数据详情 */}
         <dl className="space-y-1.5">
           <div className="flex justify-between gap-2">
@@ -297,27 +261,6 @@ export const FilesInspector = ({
               <dd>
                 {(item.fileCount ?? 0).toLocaleString()} 文件 ·{" "}
                 {(item.dirCount ?? 0).toLocaleString()} 目录
-              </dd>
-            </div>
-          ) : null}
-          {typeof item.attrs?.width === "number" &&
-          typeof item.attrs?.height === "number" ? (
-            <div className="flex justify-between gap-2">
-              <dt className="text-muted-foreground">分辨率</dt>
-              <dd className="font-mono">
-                {item.attrs.width} × {item.attrs.height}
-              </dd>
-            </div>
-          ) : null}
-          {typeof item.attrs?.duration_sec === "number" ? (
-            <div className="flex justify-between gap-2">
-              <dt className="text-muted-foreground">时长</dt>
-              <dd className="font-mono">
-                {Math.floor(item.attrs.duration_sec / 60)}:
-                {String(Math.round(item.attrs.duration_sec % 60)).padStart(
-                  2,
-                  "0"
-                )}
               </dd>
             </div>
           ) : null}

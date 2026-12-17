@@ -197,31 +197,6 @@ describe("FreewindFsIndexClient (real CLI with temp --data-dir)", () => {
       512 + "export const Button = () => null\n".length
     )
 
-    // 8.6 attrsSet / attrsGet / search(--with-attrs, --where) / attrsDelete 端到端验证
-    const readmePath = path.join(rootDir, "README.md")
-    const setAttrRes = await client.attrsSet([
-      {
-        path: readmePath,
-        attrs: { tags: ["red", "blue"], duration_sec: 120 },
-      },
-    ])
-    expect(setAttrRes.written).toBe(1)
-    const gotAttrs = await client.attrsGet([readmePath])
-    expect(gotAttrs[0]?.status).toBe("ok")
-    expect(gotAttrs[0]?.attrs?.tags).toEqual(["red", "blue"])
-
-    const taggedSearch = await client.search({
-      whereAttr: ["tags~red"],
-      withAttrs: true,
-    })
-    expect(taggedSearch.items.map((i) => i.name)).toEqual(["README.md"])
-    expect(taggedSearch.items[0]?.attrs?.duration_sec).toBe(120)
-
-    const delAttrRes = await client.attrsDelete([readmePath], {
-      keys: ["tags"],
-    })
-    expect(delAttrRes.updated).toBe(1)
-
     await client.patch([{ op: "delete", path: path.join(rootDir, "docs") }])
     const afterDeleteDocs = await client.browse({ path: rootDir })
     expect(afterDeleteDocs.items.map((i) => i.name)).not.toContain("docs")

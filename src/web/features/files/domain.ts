@@ -10,69 +10,10 @@ import type {
   FinderPreviewKind,
   FinderSortBy,
   FinderSortOrder,
-  FinderTagColor,
   SmartFolderId,
 } from "./types"
 
 const SEP = "/"
-
-export const FINDER_TAGS: readonly {
-  color: FinderTagColor
-  label: string
-  dotClass: string
-  ringClass: string
-  bgClass: string
-}[] = [
-  {
-    color: "red",
-    label: "红色",
-    dotClass: "bg-red-500",
-    ringClass: "ring-red-500/40",
-    bgClass: "bg-red-500/12 text-red-700 dark:text-red-300",
-  },
-  {
-    color: "orange",
-    label: "橙色",
-    dotClass: "bg-orange-500",
-    ringClass: "ring-orange-500/40",
-    bgClass: "bg-orange-500/12 text-orange-700 dark:text-orange-300",
-  },
-  {
-    color: "yellow",
-    label: "黄色",
-    dotClass: "bg-amber-400",
-    ringClass: "ring-amber-400/40",
-    bgClass: "bg-amber-400/15 text-amber-800 dark:text-amber-300",
-  },
-  {
-    color: "green",
-    label: "绿色",
-    dotClass: "bg-emerald-500",
-    ringClass: "ring-emerald-500/40",
-    bgClass: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300",
-  },
-  {
-    color: "blue",
-    label: "蓝色",
-    dotClass: "bg-blue-500",
-    ringClass: "ring-blue-500/40",
-    bgClass: "bg-blue-500/12 text-blue-700 dark:text-blue-300",
-  },
-  {
-    color: "purple",
-    label: "紫色",
-    dotClass: "bg-purple-500",
-    ringClass: "ring-purple-500/40",
-    bgClass: "bg-purple-500/12 text-purple-700 dark:text-purple-300",
-  },
-  {
-    color: "gray",
-    label: "灰色",
-    dotClass: "bg-zinc-400",
-    ringClass: "ring-zinc-400/40",
-    bgClass: "bg-zinc-500/12 text-zinc-700 dark:text-zinc-300",
-  },
-]
 
 export type SmartFolderQueryOptions = {
   rootPath?: string
@@ -526,18 +467,6 @@ export const getKindLabel = (
   return CATEGORY_LABELS[category]
 }
 
-const VALID_TAG_COLORS = new Set<string>(FINDER_TAGS.map((t) => t.color))
-
-export const parseItemTags = (
-  attrs?: Record<string, unknown>
-): FinderTagColor[] => {
-  const raw = attrs?.tags
-  if (!Array.isArray(raw)) return []
-  return raw.filter(
-    (v): v is FinderTagColor => typeof v === "string" && VALID_TAG_COLORS.has(v)
-  )
-}
-
 export const fromIndexNode = (node: FsIndexBrowseNode): FinderItem => ({
   path: normalizePath(node.path),
   name: node.name,
@@ -551,8 +480,6 @@ export const fromIndexNode = (node: FsIndexBrowseNode): FinderItem => ({
   dirCount: node.dirCount ?? null,
   indexed: true,
   score: node.score,
-  attrs: node.attrs,
-  tags: parseItemTags(node.attrs),
 })
 
 export const fromFileEntry = (entry: FileEntry): FinderItem => ({
@@ -602,8 +529,6 @@ export const mergeDirectoryItems = (
         fileCount: indexed.fileCount ?? null,
         dirCount: indexed.dirCount ?? null,
         indexed: true,
-        attrs: indexed.attrs,
-        tags: parseItemTags(indexed.attrs),
       }
     })
   }
@@ -648,10 +573,6 @@ export const sortFinderItems = (
 export const getLocationTitle = (location: FinderLocation): string => {
   if (location.type === "smart")
     return getSmartFolderMeta(location.smartId).label
-  if (location.type === "tag") {
-    const meta = FINDER_TAGS.find((t) => t.color === location.color)
-    return meta ? `${meta.label}标签` : "标签"
-  }
   const base = basenameOf(location.path)
   return base === SEP ? "Macintosh HD" : base
 }
@@ -665,7 +586,6 @@ export const isSameLocation = (
     return normalizePath(a.path) === normalizePath(b.path)
   }
   if (a.type === "smart" && b.type === "smart") return a.smartId === b.smartId
-  if (a.type === "tag" && b.type === "tag") return a.color === b.color
   return false
 }
 

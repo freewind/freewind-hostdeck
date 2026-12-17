@@ -23,18 +23,12 @@ import {
 import { useState } from "react"
 import {
   buildDefaultMacPlaces,
-  FINDER_TAGS,
   isSameLocation,
   joinPath,
   normalizePath,
   SMART_FOLDERS,
 } from "./domain"
-import type {
-  FinderFavorite,
-  FinderLocation,
-  FinderTagColor,
-  SmartFolderId,
-} from "./types"
+import type { FinderFavorite, FinderLocation, SmartFolderId } from "./types"
 
 const SMART_ICON: Record<SmartFolderId, typeof Clock> = {
   recents: Clock,
@@ -61,7 +55,6 @@ type Props = {
   trashPath?: string
   activeLocation: FinderLocation
   favorites: FinderFavorite[]
-  tagsByPath: Record<string, FinderTagColor[]>
   indexReady: boolean
   onSelect: (location: FinderLocation) => void
   onOpenInNewTab: (location: FinderLocation) => void
@@ -89,7 +82,6 @@ export const FinderSidebar = ({
   trashPath,
   activeLocation,
   favorites,
-  tagsByPath,
   indexReady,
   onSelect,
   onOpenInNewTab,
@@ -105,13 +97,6 @@ export const FinderSidebar = ({
       : normalizedHome !== "/"
         ? joinPath(normalizedHome, ".Trash")
         : null
-
-  const tagCounts = new Map<FinderTagColor, number>()
-  for (const colors of Object.values(tagsByPath)) {
-    for (const color of colors) {
-      tagCounts.set(color, (tagCounts.get(color) ?? 0) + 1)
-    }
-  }
 
   const renderDropRow = (
     path: string,
@@ -261,45 +246,6 @@ export const FinderSidebar = ({
                     )}
                   />
                   <span className="truncate">{smart.label}</span>
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
-        {/* 彩色标签 */}
-        <div>
-          <div className="mb-1 px-2 text-[11px] font-semibold tracking-wide text-muted-foreground">
-            标签
-          </div>
-          <div className="flex flex-col gap-0.5">
-            {FINDER_TAGS.map((tag) => {
-              const loc: FinderLocation = { type: "tag", color: tag.color }
-              const active = isSameLocation(activeLocation, loc)
-              const count = tagCounts.get(tag.color) ?? 0
-              return (
-                <button
-                  key={tag.color}
-                  type="button"
-                  className={cn(
-                    "flex w-full cursor-pointer items-center justify-between rounded-md px-2 py-1 text-left text-xs transition-colors",
-                    active
-                      ? "bg-primary/12 font-medium text-primary"
-                      : "text-foreground/85 hover:bg-muted/70"
-                  )}
-                  onClick={() => onSelect(loc)}
-                >
-                  <span className="flex items-center gap-2">
-                    <span
-                      className={cn("size-2.5 rounded-full", tag.dotClass)}
-                    />
-                    <span>{tag.label}</span>
-                  </span>
-                  {count > 0 ? (
-                    <span className="text-[10px] text-muted-foreground">
-                      {count}
-                    </span>
-                  ) : null}
                 </button>
               )
             })}

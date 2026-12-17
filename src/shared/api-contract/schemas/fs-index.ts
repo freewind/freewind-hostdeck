@@ -133,10 +133,6 @@ export const FsIndexBrowseQuerySchema = z.object({
   sort: FsIndexSortBySchema.optional(),
   order: FsIndexSortOrderSchema.optional(),
   limit: z.coerce.number().int().min(0).default(0),
-  withAttrs: z
-    .enum(["true", "false"])
-    .optional()
-    .transform((v) => v === "true"),
 })
 
 export const FsIndexBrowseNodeSchema = z.object({
@@ -150,7 +146,6 @@ export const FsIndexBrowseNodeSchema = z.object({
   fileCount: z.number().optional(),
   dirCount: z.number().optional(),
   score: z.number().optional(),
-  attrs: z.record(z.string(), z.unknown()).optional(),
 })
 
 export const FsIndexBrowseResponseSchema = z.object({
@@ -191,11 +186,6 @@ export const FsIndexSearchBodySchema = z.object({
   sortBy: FsIndexSortBySchema.optional(),
   sortOrder: FsIndexSortOrderSchema.optional(),
   limit: z.number().int().min(0).optional(),
-  withAttrs: z.boolean().optional(),
-  hasAttr: z.array(z.string()).optional(),
-  missingAttr: z.array(z.string()).optional(),
-  whereAttr: z.array(z.string()).optional(),
-  sortAttr: z.string().optional(),
 })
 
 export const FsIndexSearchItemSchema = z.object({
@@ -207,27 +197,6 @@ export const FsIndexSearchItemSchema = z.object({
   mtime: z.number(),
   hidden: z.boolean(),
   score: z.number(),
-  attrs: z.record(z.string(), z.unknown()).optional(),
-})
-
-export const FsIndexAttrSetItemSchema = z.object({
-  path: z.string().min(1),
-  attrs: z.record(z.string(), z.unknown()),
-  size: z.number().int().min(0).optional(),
-  mtimeMs: z.number().int().optional(),
-})
-
-export const FsIndexAttrSetBodySchema = z.object({
-  items: z.array(FsIndexAttrSetItemSchema).min(1).max(500),
-  replace: z.boolean().optional(),
-})
-
-export const FsIndexAttrSetResultSchema = z.object({
-  written: z.number(),
-  deleted: z.number(),
-  skipped: z.number(),
-  totalEntries: z.number(),
-  elapsedMs: z.number(),
 })
 
 export const FsIndexSearchResultSchema = z.object({

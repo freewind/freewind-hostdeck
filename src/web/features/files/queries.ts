@@ -44,7 +44,6 @@ export const filesKeys = {
       showHidden,
       rootPath ?? "global",
     ] as const,
-  tagged: (hostId?: string) => ["files", hostId ?? "active", "tagged"] as const,
   search: (
     filters: FinderSearchFilters,
     currentPath: string,
@@ -122,7 +121,6 @@ export const useFinderDirectoryQuery = (
             limit: 0,
             sort: "size",
             order: "desc",
-            withAttrs: true,
           },
           hostId
         ),
@@ -179,7 +177,6 @@ export const useFinderFlattenQuery = (
               sortBy: "mtime",
               sortOrder: "desc",
               limit: 0,
-              withAttrs: true,
             },
             hostId
           )
@@ -190,7 +187,6 @@ export const useFinderFlattenQuery = (
             sortBy: "mtime",
             sortOrder: "desc",
             limit: 0,
-            withAttrs: true,
           })
       const items = res.items
         .map(fromIndexNode)
@@ -226,7 +222,6 @@ export const useFinderSmartFolderQuery = (
         ...(meta.buildQuery({ rootPath, showHidden }) as Parameters<
           typeof searchFsIndex
         >[0]),
-        withAttrs: true,
       }
       const res = hostId
         ? await searchFsIndex(body, hostId)
@@ -281,7 +276,6 @@ export const useFinderSearchQuery = (
         sortBy: (trimmed ? "score" : "size") as "score" | "size",
         sortOrder: "desc" as const,
         limit: 0,
-        withAttrs: true,
       }
       const res = hostId
         ? await searchFsIndex(body, hostId)
@@ -296,28 +290,6 @@ export const useFinderSearchQuery = (
     },
   })
 }
-
-/** 查询所有带标签属性的文件/目录（走 freewind-fs-index --has-attr 反向索引快路径）。 */
-export const useFinderTaggedQuery = (enabled: boolean, hostId?: string) =>
-  useQuery({
-    queryKey: filesKeys.tagged(hostId),
-    enabled,
-    staleTime: 20_000,
-    retry: false,
-    queryFn: async () => {
-      const body = {
-        hasAttr: ["tags"],
-        withAttrs: true,
-        sortBy: "mtime" as const,
-        sortOrder: "desc" as const,
-        limit: 0,
-      }
-      const res = hostId
-        ? await searchFsIndex(body, hostId)
-        : await searchFsIndex(body)
-      return res.items.map(fromIndexNode)
-    },
-  })
 
 /** 文本/代码文件内容查询，用于快速预览与检验器在线编辑。 */
 export const useFinderTextContentQuery = (

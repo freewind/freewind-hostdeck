@@ -11,7 +11,6 @@ import {
   renameEntry,
   restoreEntries,
   saveFileContent,
-  setFsIndexAttrs,
   subscribeActiveHostId,
   uploadFile,
 } from "@shared/client-api"
@@ -100,17 +99,11 @@ import {
   useFinderIndexStatusQuery,
   useFinderSearchQuery,
   useFinderSmartFolderQuery,
-  useFinderTaggedQuery,
 } from "./queries"
 import { ResultTreeView } from "./ResultTreeView"
 import { buildResultTree, collectAllFilesInTreeOrder } from "./resultTree"
 import { useFilesLocalStore } from "./store"
-import type {
-  FinderDragPayload,
-  FinderItem,
-  FinderLocation,
-  FinderTagColor,
-} from "./types"
+import type { FinderDragPayload, FinderItem, FinderLocation } from "./types"
 
 const isInputFocused = (target: EventTarget | null): boolean => {
   if (!(target instanceof HTMLElement)) return false
@@ -432,41 +425,6 @@ export const FilesPage = () => {
     showHidden,
     hasActiveSearch
   )
-  const taggedQuery = useFinderTaggedQuery(
-    Boolean(indexStatusQuery.data?.ready)
-  )
-
-  // 由 freewind-fs-index 命令行返回的 attrs.tags 派生标签映射，不再保存在浏览器 localStorage
-  const tagsByPath = useMemo<Record<string, FinderTagColor[]>>(() => {
-    const map: Record<string, FinderTagColor[]> = {}
-    const mergeSource = (list?: readonly FinderItem[]) => {
-      if (!list) return
-      for (const item of list) {
-        if (item.tags && item.tags.length > 0) {
-          map[item.path] = item.tags
-        }
-      }
-    }
-    mergeSource(taggedQuery.data)
-    mergeSource(dirQuery.data?.items)
-    mergeSource(flattenQuery.data?.items)
-    mergeSource(smartQuery.data?.items)
-    mergeSource(searchQuery.data?.items)
-    return map
-  }, [
-    taggedQuery.data,
-    dirQuery.data?.items,
-    flattenQuery.data?.items,
-    smartQuery.data?.items,
-    searchQuery.data?.items,
-  ])
-
-  const tagItems = useMemo<FinderItem[]>(() => {
-    if (location.type !== "tag") return []
-    return (taggedQuery.data ?? []).filter((item) =>
-      item.tags?.includes(location.color)
-    )
-  }, [location, taggedQuery.data])
 
   // 聚合当前视图条目，并过滤掉本会话已确认删除的路径
   const rawItems = useMemo<FinderItem[]>(() => {
@@ -474,8 +432,7 @@ export const FilesPage = () => {
     if (hasActiveSearch) base = searchQuery.data?.items ?? []
     else if (isRecursiveDir) base = flattenQuery.data?.items ?? []
     else if (location.type === "directory") base = dirQuery.data?.items ?? []
-    else if (location.type === "smart") base = smartQuery.data?.items ?? []
-    else base = tagItems
+    else base = smartQuery.data?.items ?? []
 
     if (confirmedDeletedPaths.length === 0) return base
     return base.filter(
@@ -492,7 +449,6 @@ export const FilesPage = () => {
     flattenQuery.data,
     dirQuery.data,
     smartQuery.data,
-    tagItems,
     confirmedDeletedPaths,
   ])
 
@@ -565,29 +521,6 @@ export const FilesPage = () => {
   const invalidateFiles = useCallback(async () => {
     await queryClient.invalidateQueries({ queryKey: filesKeys.all })
   }, [queryClient])
-
-  const toggleTag = useCallback(
-    (targetPath: string, color: FinderTagColor) => {
-      const normalized = normalizePath(targetPath)
-      const prev = tagsByPath[normalized] ?? []
-      const next = prev.includes(color)
-        ? prev.filter((c) => c !== color)
-        : [...prev, color]
-      void setFsIndexAttrs({
-        items: [
-          {
-            path: normalized,
-            attrs: { tags: next.length > 0 ? next : null },
-          },
-        ],
-      })
-        .then(() => invalidateFiles())
-        .catch((error: unknown) => {
-          toast.error(`更新标签失败：${describeError(error)}`)
-        })
-    },
-    [tagsByPath, invalidateFiles]
-  )
 
   // 慢路径（HTTP 202 后台任务）终结时刷新目录与索引查询缓存；
   // 服务端已完成 fs-index patch，重拉后列表与祖先目录聚合大小即同步最新状态。
@@ -1212,7 +1145,6 @@ export const FilesPage = () => {
         .then(() => toast.success("已复制路径"))
         .catch(() => toast.error("复制路径失败"))
     },
-    onToggleTag: toggleTag,
     onDropToDir: (dest, payload, pos) =>
       handleOpenDropMenu(payload, primaryHostId, primaryHostName, dest, pos),
   }
@@ -1267,7 +1199,6 @@ export const FilesPage = () => {
       trashPath={dirQuery.data?.trashPath}
       activeLocation={location}
       favorites={favorites}
-      tagsByPath={tagsByPath}
       indexReady={Boolean(indexStatusQuery.data?.ready)}
       onSelect={(loc: FinderLocation) => {
         navigate(loc)
@@ -1294,7 +1225,6 @@ export const FilesPage = () => {
       item={selectedItems.length <= 1 ? primaryItem : null}
       selectedCount={selectedItems.length}
       selectedTotalSize={selectedTotalSize}
-      tags={primaryItem ? (tagsByPath[primaryItem.path] ?? []) : []}
       isFavorite={
         primaryItem ? favorites.some((f) => f.path === primaryItem.path) : false
       }
@@ -1319,7 +1249,6 @@ export const FilesPage = () => {
           toast.success("已添加到个人收藏")
         }
       }}
-      onToggleTag={toggleTag}
     />
   )
 
@@ -1566,11 +1495,9 @@ export const FilesPage = () => {
                 <div>
                   {hasActiveSearch
                     ? "没有匹配的索引结果"
-                    : location.type === "tag"
-                      ? "该标签下还没有文件，可在任意文件右键菜单中添加标签"
-                      : location.type === "smart"
-                        ? "本机索引中暂无该分类的文件"
-                        : "此文件夹为空"}
+                    : location.type === "smart"
+                      ? "本机索引中暂无该分类的文件"
+                      : "此文件夹为空"}
                 </div>
               </div>
             ) : viewMode === "tree" ? (
@@ -1603,7 +1530,6 @@ export const FilesPage = () => {
                 items={visibleItems}
                 selectedPaths={selectedPaths}
                 selectedItems={selectedItems}
-                tagsByPath={tagsByPath}
                 sortBy={sortBy}
                 sortOrder={sortOrder}
                 showParentPath={
@@ -1632,7 +1558,6 @@ export const FilesPage = () => {
                 items={visibleItems}
                 selectedPaths={selectedPaths}
                 selectedItems={selectedItems}
-                tagsByPath={tagsByPath}
                 iconScale={iconScale}
                 groupByDirectory={groupByDirectory}
                 basePath={

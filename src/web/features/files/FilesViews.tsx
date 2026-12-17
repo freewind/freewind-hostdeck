@@ -13,9 +13,6 @@ import {
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuSeparator,
-  ContextMenuSub,
-  ContextMenuSubContent,
-  ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from "@web/components/ui/context-menu"
 import {
@@ -44,7 +41,6 @@ import {
   Pencil,
   Play,
   Scissors,
-  Tag,
 } from "lucide-react"
 import {
   Fragment,
@@ -58,7 +54,6 @@ import {
 } from "react"
 import {
   dirnameOf,
-  FINDER_TAGS,
   type FinderDirectoryGroup,
   getKindLabel,
   getPreviewKind,
@@ -71,7 +66,6 @@ import type {
   FinderItem,
   FinderSortBy,
   FinderSortOrder,
-  FinderTagColor,
 } from "./types"
 
 const DRAG_MIME = FINDER_DRAG_MIME
@@ -122,7 +116,6 @@ export type FinderItemActions = {
   onMoveTo: (items: FinderItem[]) => void
   onAddFavorite: (item: FinderItem) => void
   onCopyPath: (item: FinderItem) => void
-  onToggleTag: (path: string, color: FinderTagColor) => void
   onDropToDir: (
     destDir: string,
     payload: FinderDragPayload,
@@ -133,7 +126,6 @@ export type FinderItemActions = {
 type ContextWrapProps = {
   item: FinderItem
   selectedItems: FinderItem[]
-  tags: FinderTagColor[]
   canPaste: boolean
   actions: FinderItemActions
   children: ReactNode
@@ -142,7 +134,6 @@ type ContextWrapProps = {
 const ItemContextMenu = ({
   item,
   selectedItems,
-  tags,
   canPaste,
   actions,
   children,
@@ -220,29 +211,6 @@ const ItemContextMenu = ({
           <Copy className="mr-2 size-3.5" />
           复制路径
         </ContextMenuItem>
-        <ContextMenuSub>
-          <ContextMenuSubTrigger>
-            <Tag className="mr-2 size-3.5" />
-            标签
-          </ContextMenuSubTrigger>
-          <ContextMenuSubContent className="w-36">
-            {FINDER_TAGS.map((tag) => {
-              const active = tags.includes(tag.color)
-              return (
-                <ContextMenuItem
-                  key={tag.color}
-                  onClick={() => actions.onToggleTag(item.path, tag.color)}
-                >
-                  <span
-                    className={cn("mr-2 size-2.5 rounded-full", tag.dotClass)}
-                  />
-                  <span className="flex-1">{tag.label}</span>
-                  {active ? <span className="text-primary">✓</span> : null}
-                </ContextMenuItem>
-              )
-            })}
-          </ContextMenuSubContent>
-        </ContextMenuSub>
         <ContextMenuSeparator />
         <RecycleContextMenuItems
           recycleLabel={`回收${targets.length > 1 ? ` (${targets.length} 项)` : ""}`}
@@ -365,25 +333,6 @@ const ItemRowActionMenu = ({
         />
       </DropdownMenuContent>
     </DropdownMenu>
-  )
-}
-
-const TagDots = ({ tags }: { tags: FinderTagColor[] }) => {
-  if (tags.length === 0) return null
-  return (
-    <span className="inline-flex shrink-0 items-center gap-0.5">
-      {tags.map((color) => {
-        const meta = FINDER_TAGS.find((t) => t.color === color)
-        if (!meta) return null
-        return (
-          <span
-            key={color}
-            className={cn("size-2 rounded-full", meta.dotClass)}
-            title={`${meta.label}标签`}
-          />
-        )
-      })}
-    </span>
   )
 }
 
@@ -542,7 +491,6 @@ type ListViewProps = {
   items: FinderItem[]
   selectedPaths: Set<string>
   selectedItems: FinderItem[]
-  tagsByPath: Record<string, FinderTagColor[]>
   sortBy: FinderSortBy
   sortOrder: FinderSortOrder
   showParentPath: boolean
@@ -577,7 +525,6 @@ export const FinderListView = ({
   items,
   selectedPaths,
   selectedItems,
-  tagsByPath,
   sortBy,
   sortOrder,
   showParentPath,
@@ -699,14 +646,12 @@ export const FinderListView = ({
 
   const renderRow = (item: FinderItem, hideParentPath: boolean) => {
     const selected = selectedPaths.has(item.path)
-    const tags = tagsByPath[item.path] ?? []
     const sizeRatio =
       item.size > 0 ? Math.max(3, Math.round((item.size / maxSize) * 100)) : 0
     return (
       <ItemContextMenu
         item={item}
         selectedItems={selectedItems}
-        tags={tags}
         canPaste={canPaste}
         actions={actions}
       >
@@ -762,7 +707,6 @@ export const FinderListView = ({
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
                 <span className="truncate font-medium">{item.name}</span>
-                <TagDots tags={tags} />
                 {item.kind === "dir" && item.fileCount !== null ? (
                   <span className="hidden shrink-0 rounded bg-muted px-1 text-[10px] text-muted-foreground lg:inline">
                     {item.fileCount.toLocaleString()} 项
@@ -949,7 +893,6 @@ type IconsViewProps = {
   items: FinderItem[]
   selectedPaths: Set<string>
   selectedItems: FinderItem[]
-  tagsByPath: Record<string, FinderTagColor[]>
   iconScale: number
   groupByDirectory?: boolean
   basePath?: string
@@ -979,7 +922,6 @@ export const FinderIconsView = ({
   items,
   selectedPaths,
   selectedItems,
-  tagsByPath,
   iconScale,
   groupByDirectory = false,
   basePath,
@@ -1091,7 +1033,6 @@ export const FinderIconsView = ({
 
   const renderIconCard = (item: FinderItem) => {
     const selected = selectedPaths.has(item.path)
-    const tags = tagsByPath[item.path] ?? []
     const previewKind = getPreviewKind(item)
     const isImage = previewKind === "image"
     const isVideo = previewKind === "video"
@@ -1100,7 +1041,6 @@ export const FinderIconsView = ({
       <ItemContextMenu
         item={item}
         selectedItems={selectedItems}
-        tags={tags}
         canPaste={canPaste}
         actions={actions}
       >
@@ -1184,7 +1124,6 @@ export const FinderIconsView = ({
 
           <div className="flex flex-col gap-0.5 border-t px-2 py-1.5 text-center">
             <div className="flex items-center justify-center gap-1">
-              <TagDots tags={tags} />
               <span
                 className="truncate text-[11px] leading-tight font-medium"
                 title={item.name}

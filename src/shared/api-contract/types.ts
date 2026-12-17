@@ -18,8 +18,6 @@ import type {
   UploadResponseSchema,
 } from "./schemas/files"
 import type {
-  FsIndexAttrSetBodySchema,
-  FsIndexAttrSetResultSchema,
   FsIndexBrowseKindSchema,
   FsIndexBrowseModeSchema,
   FsIndexBrowseNodeSchema,
@@ -267,8 +265,6 @@ export type FsIndexSettings = z.infer<typeof FsIndexSettingsSchema>
 export type FsIndexSearchBody = z.input<typeof FsIndexSearchBodySchema>
 export type FsIndexSearchItem = z.infer<typeof FsIndexSearchItemSchema>
 export type FsIndexSearchResult = z.infer<typeof FsIndexSearchResultSchema>
-export type FsIndexAttrSetBody = z.input<typeof FsIndexAttrSetBodySchema>
-export type FsIndexAttrSetResult = z.infer<typeof FsIndexAttrSetResultSchema>
 
 import type {
   CpuInfoSchema,

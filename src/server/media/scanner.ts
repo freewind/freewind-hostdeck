@@ -1223,7 +1223,6 @@ export const queryMediaItems = async (
       exclude: excludeRules,
       maxDepth: body.recursive ? MAX_SCAN_DEPTH : 1,
       limit: 0,
-      withAttrs: body.withAttrs,
       signal: options?.signal,
       onItem: (file) => {
         const kind = detectMediaKind(file.name)
@@ -1253,19 +1252,6 @@ export const queryMediaItems = async (
         if (seenIds.has(id)) return
         seenIds.add(id)
         const meta = store.getMeta(file.path, file.size, file.mtime_ms)
-        const fsAttrs = file.attrs
-        const attrNumber = (...keys: string[]): number | null => {
-          if (!fsAttrs) return null
-          for (const key of keys) {
-            const v = fsAttrs[key]
-            if (typeof v === "number" && Number.isFinite(v)) return v
-            if (typeof v === "string" && v.trim() !== "") {
-              const n = Number(v)
-              if (Number.isFinite(n)) return n
-            }
-          }
-          return null
-        }
         const mergedAttrs: Record<string, unknown> | undefined = body.withAttrs
           ? {
               ...(meta?.probe ?? {}),
@@ -1278,7 +1264,6 @@ export const queryMediaItems = async (
               ...(meta?.durationSec !== null && meta?.durationSec !== undefined
                 ? { durationSec: meta.durationSec }
                 : {}),
-              ...(fsAttrs ?? {}),
             }
           : undefined
         collected.push(
@@ -1290,11 +1275,9 @@ export const queryMediaItems = async (
             name: file.name,
             size: file.size,
             mtimeMs: file.mtime_ms,
-            width: meta?.width ?? attrNumber("width"),
-            height: meta?.height ?? attrNumber("height"),
-            durationSec:
-              meta?.durationSec ??
-              attrNumber("durationSec", "duration_sec", "duration"),
+            width: meta?.width ?? null,
+            height: meta?.height ?? null,
+            durationSec: meta?.durationSec ?? null,
             favorite: isFavorite,
             attrs: mergedAttrs,
           })
