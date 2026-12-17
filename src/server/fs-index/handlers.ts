@@ -133,6 +133,7 @@ export const createFsIndexApp = (
             sort: query.sort,
             order: query.order,
             limit: query.limit,
+            offset: query.offset,
           })
           return c.json(
             {
@@ -157,6 +158,7 @@ export const createFsIndexApp = (
           sort: query.sort,
           order: query.order,
           limit: query.limit,
+          offset: query.offset,
         })
         return c.json(
           {
@@ -277,6 +279,7 @@ export const createFsIndexApp = (
           sort: body.sortBy,
           order: body.sortOrder,
           limit: body.limit,
+          offset: body.offset,
         })
         return c.json(
           {
@@ -294,6 +297,7 @@ export const createFsIndexApp = (
             })),
             totalMatches: res.total_matches,
             limit: res.limit,
+            offset: res.offset,
             truncated: res.truncated,
             indexedAt:
               res.indexed_at_ms !== null

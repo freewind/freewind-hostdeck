@@ -293,7 +293,15 @@ export const listMediaItemsFromIndex = async (
   }
 
   const favoritePaths = store.listFavoritePaths()
-  const items: MediaItem[] = []
+  const rawEntries: {
+    id: string
+    kind: MediaKind
+    folderId: string
+    path: string
+    name: string
+    size: number
+    mtimeMs: number
+  }[] = []
   const seenIds = new Set<string>()
   const extensions = [...ALL_MEDIA_EXTENSIONS]
   const excludeRules = SKIP_DIR_NAMES.map((name) => `${name}/`)
@@ -315,25 +323,36 @@ export const listMediaItemsFromIndex = async (
         const id = mediaItemIdFor(kind, file.path)
         if (seenIds.has(id)) return
         seenIds.add(id)
-        const meta = store.getMeta(file.path, file.size, file.mtime_ms)
-        items.push(
-          buildMediaItem({
-            id,
-            kind,
-            folderId: folder.id,
-            path: file.path,
-            name: file.name,
-            size: file.size,
-            mtimeMs: file.mtime_ms,
-            width: meta?.width ?? null,
-            height: meta?.height ?? null,
-            durationSec: meta?.durationSec ?? null,
-            favorite: favoritePaths.has(file.path),
-          })
-        )
+        rawEntries.push({
+          id,
+          kind,
+          folderId: folder.id,
+          path: file.path,
+          name: file.name,
+          size: file.size,
+          mtimeMs: file.mtime_ms,
+        })
       },
     })
   }
+
+  const metaMap = store.getMetaBatch(rawEntries)
+  const items: MediaItem[] = rawEntries.map((entry) => {
+    const meta = metaMap.get(entry.path)
+    return buildMediaItem({
+      id: entry.id,
+      kind: entry.kind,
+      folderId: entry.folderId,
+      path: entry.path,
+      name: entry.name,
+      size: entry.size,
+      mtimeMs: entry.mtimeMs,
+      width: meta?.width ?? null,
+      height: meta?.height ?? null,
+      durationSec: meta?.durationSec ?? null,
+      favorite: favoritePaths.has(entry.path),
+    })
+  })
 
   items.sort((a, b) =>
     b.mtimeMs !== a.mtimeMs
@@ -382,7 +401,14 @@ export const listMediaTrashItems = async (
     }
   }
 
-  const items: MediaItem[] = []
+  const rawEntries: {
+    id: string
+    kind: MediaKind
+    path: string
+    name: string
+    size: number
+    mtimeMs: number
+  }[] = []
   const seenIds = new Set<string>()
   const extensions = [...ALL_MEDIA_EXTENSIONS]
   const excludeRules = TRASH_SKIP_DIR_NAMES.map((name) => `${name}/`)
@@ -402,22 +428,32 @@ export const listMediaTrashItems = async (
       const id = mediaItemIdFor(kind, file.path)
       if (seenIds.has(id)) return
       seenIds.add(id)
-      const meta = store.getMeta(file.path, file.size, file.mtime_ms)
-      items.push(
-        buildMediaItem({
-          id,
-          kind,
-          folderId: MEDIA_TRASH_FOLDER_ID,
-          path: file.path,
-          name: file.name,
-          size: file.size,
-          mtimeMs: file.mtime_ms,
-          width: meta?.width ?? null,
-          height: meta?.height ?? null,
-          durationSec: meta?.durationSec ?? null,
-        })
-      )
+      rawEntries.push({
+        id,
+        kind,
+        path: file.path,
+        name: file.name,
+        size: file.size,
+        mtimeMs: file.mtime_ms,
+      })
     },
+  })
+
+  const metaMap = store.getMetaBatch(rawEntries)
+  const items: MediaItem[] = rawEntries.map((entry) => {
+    const meta = metaMap.get(entry.path)
+    return buildMediaItem({
+      id: entry.id,
+      kind: entry.kind,
+      folderId: MEDIA_TRASH_FOLDER_ID,
+      path: entry.path,
+      name: entry.name,
+      size: entry.size,
+      mtimeMs: entry.mtimeMs,
+      width: meta?.width ?? null,
+      height: meta?.height ?? null,
+      durationSec: meta?.durationSec ?? null,
+    })
   })
 
   items.sort((a, b) =>
@@ -1210,7 +1246,142 @@ export const queryMediaItems = async (
   const excludeRules = SKIP_DIR_NAMES.map((name) => `${name}/`)
   const keywordLower = body.keyword?.trim().toLowerCase() ?? ""
   const favoritePaths = store.listFavoritePaths()
-  const collected: MediaItem[] = []
+  const effectiveLimit =
+    typeof body.limit === "number" && body.limit > 0 ? body.limit : null
+
+  const buildItemWithMeta = (
+    entry: {
+      id: string
+      kind: MediaKind
+      folderId: string
+      path: string
+      name: string
+      size: number
+      mtimeMs: number
+      favorite: boolean
+    },
+    meta: ReturnType<MediaStore["getMeta"]>
+  ): MediaItem => {
+    const mergedAttrs: Record<string, unknown> | undefined = body.withAttrs
+      ? {
+          ...(meta?.probe ?? {}),
+          ...(meta?.width !== null && meta?.width !== undefined
+            ? { width: meta.width }
+            : {}),
+          ...(meta?.height !== null && meta?.height !== undefined
+            ? { height: meta.height }
+            : {}),
+          ...(meta?.durationSec !== null && meta?.durationSec !== undefined
+            ? { durationSec: meta.durationSec }
+            : {}),
+        }
+      : undefined
+    return buildMediaItem({
+      id: entry.id,
+      kind: entry.kind,
+      folderId: entry.folderId,
+      path: entry.path,
+      name: entry.name,
+      size: entry.size,
+      mtimeMs: entry.mtimeMs,
+      width: meta?.width ?? null,
+      height: meta?.height ?? null,
+      durationSec: meta?.durationSec ?? null,
+      favorite: entry.favorite,
+      attrs: mergedAttrs,
+    })
+  }
+
+  // 快路径：无关键词、无收藏过滤、按 mtime/name/size 排序且搜索根互不重叠时，
+  // 直接将排序 + offset/limit 分页下推给 freewind-fs-index，仅对当前页执行 1 次 SQLite 批量查询。
+  const hasOverlappingTargets = searchTargets.some((a, i) =>
+    searchTargets.some(
+      (b, j) => i !== j && isPathInsideRoot(a.searchRoot, b.searchRoot)
+    )
+  )
+  const pushdownSort: "mtime" | "name" | "size" | null =
+    body.sortBy === "mtime" || body.sortBy === "name" || body.sortBy === "size"
+      ? body.sortBy
+      : null
+  const canPushdownToFsIndex =
+    !keywordLower &&
+    !body.favoriteOnly &&
+    !body.excludeFavorites &&
+    !hasOverlappingTargets &&
+    pushdownSort !== null
+
+  if (canPushdownToFsIndex && pushdownSort !== null) {
+    const res = await client.search({
+      roots: searchTargets.map((t) => t.searchRoot),
+      kind: "file",
+      noHidden: true,
+      ext: extensions,
+      exclude: excludeRules,
+      maxDepth: body.recursive ? MAX_SCAN_DEPTH : 1,
+      sort: pushdownSort,
+      order: body.sortOrder,
+      offset: body.offset,
+      limit: effectiveLimit ?? 0,
+      signal: options?.signal,
+    })
+
+    const pageEntries: {
+      id: string
+      kind: MediaKind
+      folderId: string
+      path: string
+      name: string
+      size: number
+      mtimeMs: number
+      favorite: boolean
+    }[] = []
+    for (const file of res.items) {
+      const kind = detectMediaKind(file.name)
+      if (!kind) continue
+      if (kindFilter && !kindFilter.has(kind)) continue
+      const normalizedFilePath = normalizeMediaPath(file.path)
+      const matchedTarget =
+        searchTargets.find((t) =>
+          isPathInsideRoot(normalizedFilePath, t.searchRoot)
+        ) ?? searchTargets[0]
+      if (!matchedTarget) continue
+      pageEntries.push({
+        id: mediaItemIdFor(kind, file.path),
+        kind,
+        folderId: matchedTarget.folderId,
+        path: file.path,
+        name: file.name,
+        size: file.size,
+        mtimeMs: file.mtime_ms,
+        favorite: favoritePaths.has(normalizedFilePath),
+      })
+    }
+
+    const metaMap = store.getMetaBatch(pageEntries)
+    const paged = pageEntries.map((entry) =>
+      buildItemWithMeta(entry, metaMap.get(entry.path) ?? null)
+    )
+    return {
+      items: paged,
+      total: res.total_matches,
+      offset: body.offset,
+      limit: effectiveLimit ?? res.total_matches,
+      hasMore: res.truncated,
+      lastScannedAt: status.updated_at_ms,
+    }
+  }
+
+  type RawCandidate = {
+    id: string
+    kind: MediaKind
+    folderId: string
+    path: string
+    name: string
+    size: number
+    mtimeMs: number
+    favorite: boolean
+  }
+  const candidates: RawCandidate[] = []
   const seenIds = new Set<string>()
 
   for (const target of searchTargets) {
@@ -1251,51 +1422,34 @@ export const queryMediaItems = async (
         const id = mediaItemIdFor(kind, file.path)
         if (seenIds.has(id)) return
         seenIds.add(id)
-        const meta = store.getMeta(file.path, file.size, file.mtime_ms)
-        const mergedAttrs: Record<string, unknown> | undefined = body.withAttrs
-          ? {
-              ...(meta?.probe ?? {}),
-              ...(meta?.width !== null && meta?.width !== undefined
-                ? { width: meta.width }
-                : {}),
-              ...(meta?.height !== null && meta?.height !== undefined
-                ? { height: meta.height }
-                : {}),
-              ...(meta?.durationSec !== null && meta?.durationSec !== undefined
-                ? { durationSec: meta.durationSec }
-                : {}),
-            }
-          : undefined
-        collected.push(
-          buildMediaItem({
-            id,
-            kind,
-            folderId: target.folderId,
-            path: file.path,
-            name: file.name,
-            size: file.size,
-            mtimeMs: file.mtime_ms,
-            width: meta?.width ?? null,
-            height: meta?.height ?? null,
-            durationSec: meta?.durationSec ?? null,
-            favorite: isFavorite,
-            attrs: mergedAttrs,
-          })
-        )
+        candidates.push({
+          id,
+          kind,
+          folderId: target.folderId,
+          path: file.path,
+          name: file.name,
+          size: file.size,
+          mtimeMs: file.mtime_ms,
+          favorite: isFavorite,
+        })
       },
     })
   }
 
+  // 仅当按 duration 排序时才需要排序前批量读 media_meta；其余排序先分页，再只对当前页执行 1 次批量查询。
+  const preloadedMeta =
+    body.sortBy === "duration" ? store.getMetaBatch(candidates) : null
+
   const dirFactor = body.sortOrder === "asc" ? 1 : -1
   if (body.sortBy === "random") {
     const seed = body.randomSeed ?? 0
-    collected.sort((a, b) => {
+    candidates.sort((a, b) => {
       const ha = deterministicHash(seed, a.id)
       const hb = deterministicHash(seed, b.id)
       return ha !== hb ? (ha - hb) * dirFactor : a.id.localeCompare(b.id)
     })
   } else {
-    collected.sort((a, b) => {
+    candidates.sort((a, b) => {
       let cmp = 0
       switch (body.sortBy) {
         case "mtime":
@@ -1312,10 +1466,12 @@ export const queryMediaItems = async (
           cmp = (a.size - b.size) * dirFactor
           break
         case "duration": {
-          if (a.durationSec === null && b.durationSec === null) cmp = 0
-          else if (a.durationSec === null) cmp = 1
-          else if (b.durationSec === null) cmp = -1
-          else cmp = (a.durationSec - b.durationSec) * dirFactor
+          const da = preloadedMeta?.get(a.path)?.durationSec ?? null
+          const db = preloadedMeta?.get(b.path)?.durationSec ?? null
+          if (da === null && db === null) cmp = 0
+          else if (da === null) cmp = 1
+          else if (db === null) cmp = -1
+          else cmp = (da - db) * dirFactor
           break
         }
       }
@@ -1324,13 +1480,15 @@ export const queryMediaItems = async (
     })
   }
 
-  const total = collected.length
-  const effectiveLimit =
-    typeof body.limit === "number" && body.limit > 0 ? body.limit : null
-  const paged =
+  const total = candidates.length
+  const pagedCandidates =
     effectiveLimit === null
-      ? collected.slice(body.offset)
-      : collected.slice(body.offset, body.offset + effectiveLimit)
+      ? candidates.slice(body.offset)
+      : candidates.slice(body.offset, body.offset + effectiveLimit)
+  const pageMeta = preloadedMeta ?? store.getMetaBatch(pagedCandidates)
+  const paged = pagedCandidates.map((entry) =>
+    buildItemWithMeta(entry, pageMeta.get(entry.path) ?? null)
+  )
   return {
     items: paged,
     total,

@@ -105,6 +105,7 @@ export type CliSearchResponse = {
   items: CliEntryItem[]
   total_matches: number
   limit: number
+  offset: number
   truncated: boolean
   indexed_at_ms: number | null
   elapsed_ms: number
@@ -115,6 +116,8 @@ export type CliBrowseResponse = {
   path: string
   items: CliEntryItem[]
   total_count: number
+  limit: number
+  offset: number
   truncated: boolean
   indexed_at_ms: number | null
 }
@@ -175,10 +178,12 @@ export type FsIndexSearchOptions = {
     | "size"
     | "allocated"
     | "mtime"
+    | "birthtime"
     | "path"
     | "path-length"
   order?: "asc" | "desc"
   limit?: number
+  offset?: number
   signal?: AbortSignal
 }
 
@@ -191,10 +196,12 @@ export type FsIndexBrowseOptions = {
     | "size"
     | "allocated"
     | "mtime"
+    | "birthtime"
     | "path"
     | "path-length"
   order?: "asc" | "desc"
   limit?: number
+  offset?: number
   signal?: AbortSignal
 }
 
@@ -228,6 +235,61 @@ export class FreewindFsIndexError extends Error {
 export type FreewindFsIndexClientOptions = {
   bin?: string
   dataDir?: string
+  /**
+   * 本机 freewind-fs-index HTTP 服务地址（默认 http://127.0.0.1:47291，可用 FREEWIND_FS_INDEX_ADDR 覆盖）。
+   * 传入自定义 `dataDir` 或显式传 `null` 时禁用 HTTP，改走 CLI 子进程。
+   */
+  httpUrl?: string | null
+}
+
+const DEFAULT_FS_INDEX_HTTP_ADDR = "127.0.0.1:47291"
+
+const resolveHttpBaseUrl = (
+  override: string | null | undefined,
+  hasCustomDataDir: boolean
+): string | null => {
+  if (override === null || hasCustomDataDir) return null
+  const raw = (
+    override ??
+    process.env.FREEWIND_FS_INDEX_ADDR ??
+    DEFAULT_FS_INDEX_HTTP_ADDR
+  ).trim()
+  if (!raw) return null
+  const withScheme = /^https?:\/\//i.test(raw) ? raw : `http://${raw}`
+  return withScheme.replace(/\/+$/, "")
+}
+
+const buildSearchHttpBody = (
+  opts: FsIndexSearchOptions,
+  jsonl: boolean
+): Record<string, unknown> => {
+  const body: Record<string, unknown> = {}
+  if (opts.roots && opts.roots.length > 0) {
+    const roots = opts.roots.filter((r) => r.trim().length > 0)
+    if (roots.length > 0) body.roots = roots
+  }
+  const keyword = opts.keyword?.trim()
+  if (keyword) body.keyword = keyword
+  if (opts.mode) body.mode = opts.mode
+  if (opts.caseSensitive) body.case_sensitive = true
+  if (opts.kind) body.kind = opts.kind
+  if (opts.ext && opts.ext.length > 0) body.ext = opts.ext
+  if (opts.glob) body.glob = opts.glob
+  if (opts.exclude && opts.exclude.length > 0) {
+    const exclude = opts.exclude.filter((r) => r.trim().length > 0)
+    if (exclude.length > 0) body.exclude = exclude
+  }
+  if (opts.maxDepth !== undefined) body.max_depth = opts.maxDepth
+  if (opts.noHidden) body.no_hidden = true
+  if (opts.minSize !== undefined && opts.minSize > 0) {
+    body.min_size = Math.floor(opts.minSize)
+  }
+  if (opts.sort) body.sort = opts.sort
+  if (opts.order) body.order = opts.order
+  if (opts.limit !== undefined) body.limit = opts.limit
+  if (opts.offset !== undefined && opts.offset > 0) body.offset = opts.offset
+  if (jsonl) body.jsonl = true
+  return body
 }
 
 const buildSearchArgs = (
@@ -268,6 +330,9 @@ const buildSearchArgs = (
   if (opts.limit !== undefined) {
     args.push("--limit", String(opts.limit))
   }
+  if (opts.offset !== undefined && opts.offset > 0) {
+    args.push("--offset", String(opts.offset))
+  }
   const keyword = opts.keyword?.trim()
   if (keyword) {
     args.push("--", keyword)
@@ -278,6 +343,7 @@ const buildSearchArgs = (
 export class FreewindFsIndexClient {
   readonly bin: string
   readonly dataDir?: string
+  readonly httpBaseUrl: string | null
 
   constructor(options?: FreewindFsIndexClientOptions) {
     this.bin =
@@ -285,6 +351,65 @@ export class FreewindFsIndexClient {
       process.env.FREEWIND_FS_INDEX_BIN ??
       resolveCliBin("freewind-fs-index")
     this.dataDir = options?.dataDir ?? process.env.FREEWIND_FS_INDEX_HOME
+    this.httpBaseUrl = resolveHttpBaseUrl(
+      options?.httpUrl,
+      Boolean(this.dataDir)
+    )
+  }
+
+  private async httpJson<T>(
+    method: "GET" | "POST" | "PUT",
+    endpoint: string,
+    body?: unknown,
+    signal?: AbortSignal
+  ): Promise<T> {
+    const url = `${this.httpBaseUrl}${endpoint}`
+    let res: Response
+    try {
+      res = await fetch(url, {
+        method,
+        headers:
+          body !== undefined
+            ? { "Content-Type": "application/json" }
+            : undefined,
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+        signal,
+      })
+    } catch (error) {
+      if (signal?.aborted) throw new Error("已取消")
+      const msg = error instanceof Error ? error.message : String(error)
+      throw new FreewindFsIndexError(
+        `请求 freewind-fs-index HTTP 服务失败（${url}）: ${msg}`,
+        null,
+        msg
+      )
+    }
+
+    const text = await res.text()
+    if (!res.ok) {
+      let errMsg = text
+      try {
+        const parsed = JSON.parse(text) as { error?: string }
+        if (parsed.error) errMsg = parsed.error
+      } catch {
+        // 保留原始响应文本
+      }
+      throw new FreewindFsIndexError(
+        errMsg || `freewind-fs-index HTTP ${res.status}`,
+        res.status,
+        errMsg
+      )
+    }
+    try {
+      return JSON.parse(text) as T
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error)
+      throw new FreewindFsIndexError(
+        `解析 freewind-fs-index HTTP 响应失败: ${msg}`,
+        res.status,
+        text
+      )
+    }
   }
 
   private withBaseArgs(args: string[]): string[] {
@@ -370,10 +495,30 @@ export class FreewindFsIndexClient {
   }
 
   status(signal?: AbortSignal): Promise<CliStatusResponse> {
+    if (this.httpBaseUrl) {
+      return this.httpJson<CliStatusResponse>(
+        "GET",
+        "/api/status",
+        undefined,
+        signal
+      )
+    }
     return this.execJson<CliStatusResponse>(["status", "--json"], signal)
   }
 
   update(options: FsIndexUpdateOptions = {}): Promise<CliUpdateResponse> {
+    if (this.httpBaseUrl && !options.onProgress) {
+      return this.httpJson<CliUpdateResponse>(
+        "POST",
+        "/api/update",
+        {
+          full: Boolean(options.full),
+          no_full_fallback: Boolean(options.noFullFallback),
+          paths: options.paths ?? [],
+        },
+        options.signal
+      )
+    }
     const args: string[] = ["update", "--progress", "--json"]
     if (options.full) args.push("--full")
     if (options.noFullFallback) args.push("--no-full-fallback")
@@ -453,6 +598,14 @@ export class FreewindFsIndexClient {
   }
 
   search(options: FsIndexSearchOptions = {}): Promise<CliSearchResponse> {
+    if (this.httpBaseUrl) {
+      return this.httpJson<CliSearchResponse>(
+        "POST",
+        "/api/search",
+        buildSearchHttpBody(options, false),
+        options.signal
+      )
+    }
     return this.execJson<CliSearchResponse>(
       buildSearchArgs(options, "json"),
       options.signal
@@ -464,6 +617,83 @@ export class FreewindFsIndexClient {
       onItem: (item: CliEntryItem) => void | Promise<void>
     }
   ): Promise<{ count: number }> {
+    if (this.httpBaseUrl) {
+      const url = `${this.httpBaseUrl}/api/search`
+      let res: Response
+      try {
+        res = await fetch(url, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/x-ndjson",
+          },
+          body: JSON.stringify(buildSearchHttpBody(options, true)),
+          signal: options.signal,
+        })
+      } catch (error) {
+        if (options.signal?.aborted) throw new Error("已取消")
+        const msg = error instanceof Error ? error.message : String(error)
+        throw new FreewindFsIndexError(
+          `请求 freewind-fs-index HTTP 流式搜索失败（${url}）: ${msg}`,
+          null,
+          msg
+        )
+      }
+      if (!res.ok) {
+        const text = await res.text()
+        let errMsg = text
+        try {
+          const parsed = JSON.parse(text) as { error?: string }
+          if (parsed.error) errMsg = parsed.error
+        } catch {
+          // 保留原始文本
+        }
+        throw new FreewindFsIndexError(
+          errMsg || `freewind-fs-index HTTP ${res.status}`,
+          res.status,
+          errMsg
+        )
+      }
+      let count = 0
+      if (res.body) {
+        const reader = res.body.getReader()
+        const decoder = new TextDecoder()
+        let buffer = ""
+        try {
+          while (true) {
+            if (options.signal?.aborted) break
+            const { value, done } = await reader.read()
+            if (done) break
+            buffer += decoder.decode(value, { stream: true })
+            let nl = buffer.indexOf("\n")
+            while (nl >= 0) {
+              const trimmed = buffer.slice(0, nl).trim()
+              buffer = buffer.slice(nl + 1)
+              if (trimmed) {
+                const item = JSON.parse(trimmed) as CliEntryItem
+                count += 1
+                await options.onItem(item)
+              }
+              nl = buffer.indexOf("\n")
+            }
+          }
+          buffer += decoder.decode()
+          const tail = buffer.trim()
+          if (tail && !options.signal?.aborted) {
+            const item = JSON.parse(tail) as CliEntryItem
+            count += 1
+            await options.onItem(item)
+          }
+        } finally {
+          reader.releaseLock()
+        }
+      }
+      if (options.signal?.aborted) {
+        throw new Error("已取消")
+      }
+      return { count }
+    }
+
     const args = buildSearchArgs(options, "jsonl")
     const child = this.spawnCli(args, options.signal)
     const stderrChunks: Buffer[] = []
@@ -515,20 +745,47 @@ export class FreewindFsIndexClient {
   }
 
   browse(options: FsIndexBrowseOptions): Promise<CliBrowseResponse> {
+    if (this.httpBaseUrl) {
+      return this.httpJson<CliBrowseResponse>(
+        "POST",
+        "/api/browse",
+        {
+          path: options.path,
+          ...(options.kind ? { kind: options.kind } : {}),
+          ...(options.sort ? { sort: options.sort } : {}),
+          ...(options.order ? { order: options.order } : {}),
+          ...(options.limit !== undefined ? { limit: options.limit } : {}),
+          ...(options.offset !== undefined && options.offset > 0
+            ? { offset: options.offset }
+            : {}),
+        },
+        options.signal
+      )
+    }
     const args: string[] = ["browse", "--json"]
     if (options.kind) args.push("--kind", options.kind)
     if (options.sort) args.push("--sort", options.sort)
     if (options.order) args.push("--order", options.order)
     if (options.limit !== undefined) args.push("--limit", String(options.limit))
+    if (options.offset !== undefined && options.offset > 0) {
+      args.push("--offset", String(options.offset))
+    }
     args.push("--", options.path)
     return this.execJson<CliBrowseResponse>(args, options.signal)
   }
 
   getConfig(signal?: AbortSignal): Promise<CliConfig> {
+    if (this.httpBaseUrl) {
+      return this.httpJson<CliConfig>("GET", "/api/config", undefined, signal)
+    }
     return this.execJson<CliConfig>(["config", "show", "--json"], signal)
   }
 
   async getConfigPath(signal?: AbortSignal): Promise<string> {
+    if (this.httpBaseUrl) {
+      const st = await this.status(signal)
+      return st.config_path
+    }
     const res = await this.execJson<{ path: string }>(
       ["config", "path", "--json"],
       signal
@@ -537,7 +794,6 @@ export class FreewindFsIndexClient {
   }
 
   async updateConfig(cfg: CliConfig): Promise<CliConfig> {
-    const configPath = await this.getConfigPath()
     const normalized: CliConfig = {
       roots: Array.from(
         new Set(cfg.roots.map((s) => s.trim()).filter((s) => s.length > 0))
@@ -547,6 +803,17 @@ export class FreewindFsIndexClient {
       workers: Math.max(0, Math.floor(cfg.workers)),
       default_search_limit: Math.max(1, Math.floor(cfg.default_search_limit)),
     }
+
+    if (this.httpBaseUrl) {
+      try {
+        return await this.httpJson<CliConfig>("PUT", "/api/config", normalized)
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        throw new PublicOperationError(400, `索引配置校验失败: ${message}`)
+      }
+    }
+
+    const configPath = await this.getConfigPath()
 
     const hadPrevious = existsSync(configPath)
     const previousContent = hadPrevious
@@ -582,6 +849,9 @@ export class FreewindFsIndexClient {
   }
 
   clean(signal?: AbortSignal): Promise<CliCleanResponse> {
+    if (this.httpBaseUrl) {
+      return this.httpJson<CliCleanResponse>("POST", "/api/clean", {}, signal)
+    }
     return this.execJson<CliCleanResponse>(["clean", "--json"], signal)
   }
 
@@ -593,6 +863,14 @@ export class FreewindFsIndexClient {
     ops: readonly FsIndexPatchOp[],
     signal?: AbortSignal
   ): Promise<CliPatchResponse> {
+    if (this.httpBaseUrl) {
+      return this.httpJson<CliPatchResponse>(
+        "POST",
+        "/api/patch",
+        { ops },
+        signal
+      )
+    }
     return new Promise<CliPatchResponse>((resolve, reject) => {
       const child = spawn(
         this.bin,

@@ -280,6 +280,52 @@ export class MediaStore {
     return toMetaRecord(row)
   }
 
+  /**
+   * 批量按路径 + (size, mtimeMs) 读取新鲜的媒体派生元数据；
+   * 内部按 500 条分片执行 `WHERE path IN (...)`，消除逐条查询（N+1）。
+   */
+  getMetaBatch(
+    entries: readonly { path: string; size: number; mtimeMs: number }[]
+  ): Map<string, MediaMetaRecord> {
+    const result = new Map<string, MediaMetaRecord>()
+    if (entries.length === 0) return result
+
+    const expected = new Map<string, { size: number; mtimeMs: number }>()
+    const uniquePaths: string[] = []
+    for (const entry of entries) {
+      if (!expected.has(entry.path)) {
+        expected.set(entry.path, {
+          size: entry.size,
+          mtimeMs: Math.floor(entry.mtimeMs),
+        })
+        uniquePaths.push(entry.path)
+      }
+    }
+
+    const CHUNK_SIZE = 500
+    for (let i = 0; i < uniquePaths.length; i += CHUNK_SIZE) {
+      const chunk = uniquePaths.slice(i, i + CHUNK_SIZE)
+      const placeholders = chunk.map(() => "?").join(", ")
+      const rows = this.cacheDb
+        .prepare(
+          `SELECT path, size, mtime_ms, width, height, duration_sec, detail_probed,
+                  video_codec, audio_codec, container, bitrate, fps, has_audio, updated_at
+           FROM media_meta
+           WHERE path IN (${placeholders})`
+        )
+        .all(...chunk) as MediaMetaRow[]
+
+      for (const row of rows) {
+        const exp = expected.get(row.path)
+        if (!exp) continue
+        if (row.size !== exp.size || row.mtime_ms !== exp.mtimeMs) continue
+        result.set(row.path, toMetaRecord(row))
+      }
+    }
+
+    return result
+  }
+
   /** 批量写入媒体派生元数据；文件指纹未变且仅写基础探测时保留已有详细编解码字段。 */
   upsertMetaBatch(items: readonly MediaMetaUpsertInput[]): void {
     if (items.length === 0) return

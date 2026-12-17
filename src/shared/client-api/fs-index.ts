@@ -41,6 +41,7 @@ export const browseFsIndex = async (
         ...(query.sort !== undefined ? { sort: query.sort } : {}),
         ...(query.order !== undefined ? { order: query.order } : {}),
         ...(query.limit !== undefined ? { limit: String(query.limit) } : {}),
+        ...(query.offset !== undefined ? { offset: String(query.offset) } : {}),
       },
     })
   )

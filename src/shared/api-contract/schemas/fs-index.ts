@@ -117,6 +117,7 @@ export const FsIndexSortBySchema = z.enum([
   "size",
   "allocated",
   "mtime",
+  "birthtime",
   "path",
   "path-length",
 ])
@@ -133,6 +134,7 @@ export const FsIndexBrowseQuerySchema = z.object({
   sort: FsIndexSortBySchema.optional(),
   order: FsIndexSortOrderSchema.optional(),
   limit: z.coerce.number().int().min(0).default(0),
+  offset: z.coerce.number().int().min(0).default(0),
 })
 
 export const FsIndexBrowseNodeSchema = z.object({
@@ -186,6 +188,7 @@ export const FsIndexSearchBodySchema = z.object({
   sortBy: FsIndexSortBySchema.optional(),
   sortOrder: FsIndexSortOrderSchema.optional(),
   limit: z.number().int().min(0).optional(),
+  offset: z.number().int().min(0).optional(),
 })
 
 export const FsIndexSearchItemSchema = z.object({
@@ -205,6 +208,7 @@ export const FsIndexSearchResultSchema = z.object({
   items: z.array(FsIndexSearchItemSchema),
   totalMatches: z.number(),
   limit: z.number(),
+  offset: z.number().optional(),
   truncated: z.boolean(),
   indexedAt: z.number().nullable(),
   elapsedMs: z.number(),
