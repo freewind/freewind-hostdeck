@@ -11,12 +11,13 @@ import {
   deleteMediaItems,
   deleteMediaThumbFile,
   discoverMediaFoldersStream,
-  fetchMediaLibrary,
+  fetchMediaFolders,
   fetchMediaSettings,
   fetchMediaThumbs,
   fetchMediaTrash,
   type MediaDiscoverProgress,
   type MediaScanProgress,
+  queryMediaItemsBasic,
   restoreEntries,
   scanMediaLibraryStream,
   setMediaFavorites,
@@ -142,7 +143,27 @@ export const useDeleteMediaThumbFile = () => {
 export const useMediaLibraryQuery = (enabled = true) =>
   useQuery({
     queryKey: mediaKeys.library(),
-    queryFn: ({ signal }) => fetchMediaLibrary({ signal }),
+    queryFn: async ({ signal }): Promise<MediaLibraryResponse> => {
+      const [foldersRes, basicRes] = await Promise.all([
+        fetchMediaFolders({ signal }),
+        queryMediaItemsBasic({}, { signal }),
+      ])
+      return {
+        folders: foldersRes.folders.map((folder) => ({
+          id: folder.id,
+          path: folder.path,
+          label: folder.label,
+          createdAt: folder.createdAt,
+        })),
+        items: basicRes.items.map((item) => ({
+          ...item,
+          width: null,
+          height: null,
+          durationSec: null,
+        })),
+        lastScannedAt: basicRes.lastScannedAt ?? foldersRes.lastScannedAt,
+      }
+    },
     enabled,
   })
 

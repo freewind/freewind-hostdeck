@@ -24,32 +24,29 @@ import {
   MediaDirectoryContextMenuItems,
   MediaDirectoryDropdownMenuItems,
 } from "./MediaDirectoryMenuItems"
-import {
-  buildBidirectionalPrefetchUrls,
-  MediaThumbPausedContext,
-  mediaThumbLoader,
-} from "./thumbLoader"
+import { MediaThumbPausedContext } from "./thumbLoader"
 
-const useIdleBidirectionalThumbPrefetch = <T,>(options: {
+const MAX_VIEWPORT_WINDOW_ITEMS = 500
+
+const useViewportWindowItems = <T,>(options: {
   items: readonly T[]
   startIndex: number
   endIndex: number
   isScrolling: boolean
-  getItemThumbUrl?: (item: T) => string | null
+  onViewportWindowItems?: (windowItems: readonly T[]) => void
 }) => {
-  const { items, startIndex, endIndex, isScrolling, getItemThumbUrl } = options
+  const { items, startIndex, endIndex, isScrolling, onViewportWindowItems } =
+    options
   useEffect(() => {
-    if (!getItemThumbUrl || isScrolling || items.length === 0) return
+    if (!onViewportWindowItems || isScrolling || items.length === 0) return
     if (startIndex < 0 || endIndex < startIndex) return
-    const urls = buildBidirectionalPrefetchUrls(
-      items,
-      startIndex,
+    const clampedEnd = Math.min(
+      items.length - 1,
       endIndex,
-      getItemThumbUrl
+      startIndex + MAX_VIEWPORT_WINDOW_ITEMS - 1
     )
-    if (urls.length === 0) return
-    return mediaThumbLoader.startPrefetch(urls)
-  }, [endIndex, getItemThumbUrl, isScrolling, items, startIndex])
+    onViewportWindowItems(items.slice(startIndex, clampedEnd + 1))
+  }, [endIndex, isScrolling, items, onViewportWindowItems, startIndex])
 }
 
 const FALLBACK_VIEWPORT = { width: 800, height: 600 }
@@ -91,7 +88,7 @@ type VirtualMediaGridProps<T> = {
   gap?: number
   estimateRowHeight: (columnWidth: number) => number
   getItemKey: (item: T) => string
-  getItemThumbUrl?: (item: T) => string | null
+  onViewportWindowItems?: (windowItems: readonly T[]) => void
   renderItem: (item: T, index: number) => ReactNode
   overscan?: number
   scrollKey?: string
@@ -104,7 +101,7 @@ export const VirtualMediaGrid = <T,>({
   gap = 8,
   estimateRowHeight,
   getItemKey,
-  getItemThumbUrl,
+  onViewportWindowItems,
   renderItem,
   overscan = 4,
   scrollKey,
@@ -159,12 +156,12 @@ export const VirtualMediaGrid = <T,>({
     ? Math.min(items.length - 1, (lastRow.index + 1) * safeColumns - 1)
     : -1
 
-  useIdleBidirectionalThumbPrefetch({
+  useViewportWindowItems({
     items,
     startIndex: visibleStartIndex,
     endIndex: visibleEndIndex,
     isScrolling: virtualizer.isScrolling,
-    getItemThumbUrl,
+    onViewportWindowItems,
   })
 
   return (
@@ -353,7 +350,7 @@ type VirtualMediaDirectoryGridProps<T> = {
   overscan?: number
   scrollKey?: string
   layoutKey?: string
-  getItemThumbUrl?: (item: T) => string | null
+  onViewportWindowItems?: (windowItems: readonly T[]) => void
 }
 
 export const VirtualMediaDirectoryGrid = <T,>({
@@ -362,7 +359,7 @@ export const VirtualMediaDirectoryGrid = <T,>({
   gap = 8,
   estimateRowHeight,
   getItemKey,
-  getItemThumbUrl,
+  onViewportWindowItems,
   renderItem,
   onRefreshDirectory,
   onUpdateDirectoryData,
@@ -468,12 +465,12 @@ export const VirtualMediaDirectoryGrid = <T,>({
     }
   }
 
-  useIdleBidirectionalThumbPrefetch({
+  useViewportWindowItems({
     items: flatItems,
     startIndex: visibleStartIndex,
     endIndex: visibleEndIndex,
     isScrolling: virtualizer.isScrolling,
-    getItemThumbUrl,
+    onViewportWindowItems,
   })
 
   return (
@@ -583,7 +580,7 @@ type VirtualMediaListProps<T> = {
   items: readonly T[]
   estimateItemHeight: number
   getItemKey: (item: T) => string
-  getItemThumbUrl?: (item: T) => string | null
+  onViewportWindowItems?: (windowItems: readonly T[]) => void
   renderItem: (item: T, index: number) => ReactNode
   overscan?: number
   scrollKey?: string
@@ -593,7 +590,7 @@ export const VirtualMediaList = <T,>({
   items,
   estimateItemHeight,
   getItemKey,
-  getItemThumbUrl,
+  onViewportWindowItems,
   renderItem,
   overscan = 8,
   scrollKey,
@@ -624,12 +621,12 @@ export const VirtualMediaList = <T,>({
   const visibleStartIndex = virtualItems[0]?.index ?? -1
   const visibleEndIndex = virtualItems[virtualItems.length - 1]?.index ?? -1
 
-  useIdleBidirectionalThumbPrefetch({
+  useViewportWindowItems({
     items,
     startIndex: visibleStartIndex,
     endIndex: visibleEndIndex,
     isScrolling: virtualizer.isScrolling,
-    getItemThumbUrl,
+    onViewportWindowItems,
   })
 
   return (
@@ -693,7 +690,7 @@ type VirtualMediaDirectoryListProps<T> = {
   groups: readonly MediaDirectoryGroup<T>[]
   estimateItemHeight: number
   getItemKey: (item: T) => string
-  getItemThumbUrl?: (item: T) => string | null
+  onViewportWindowItems?: (windowItems: readonly T[]) => void
   renderItem: (item: T, index: number) => ReactNode
   onRefreshDirectory?: (group: MediaDirectoryGroup<T>) => void
   onUpdateDirectoryData?: (group: MediaDirectoryGroup<T>) => void
@@ -713,7 +710,7 @@ export const VirtualMediaDirectoryList = <T,>({
   groups,
   estimateItemHeight,
   getItemKey,
-  getItemThumbUrl,
+  onViewportWindowItems,
   renderItem,
   onRefreshDirectory,
   onUpdateDirectoryData,
@@ -805,12 +802,12 @@ export const VirtualMediaDirectoryList = <T,>({
     }
   }
 
-  useIdleBidirectionalThumbPrefetch({
+  useViewportWindowItems({
     items: flatItems,
     startIndex: visibleStartIndex,
     endIndex: visibleEndIndex,
     isScrolling: virtualizer.isScrolling,
-    getItemThumbUrl,
+    onViewportWindowItems,
   })
 
   return (

@@ -526,41 +526,37 @@ describe("media library endpoints", () => {
     )
     expect(missingFolderRes.status).toBe(404)
 
-    // 5. POST /api/media/items/query：分页、筛选、递归开关、排序、随机种子稳定性
-    const queryVideosPage1 = await fetch(`${base}/api/media/items/query`, {
+    // 5. POST /api/media/items/basic（轻量全量列表）+ POST /api/media/items/batch（批量属性）
+    const basicRes = await fetch(`${base}/api/media/items/basic`, {
       method: "POST",
       headers: jsonHeaders,
       body: JSON.stringify({
         kinds: ["videos"],
         dirs: [moviesDir],
         recursive: true,
-        sortBy: "size",
-        sortOrder: "desc",
-        offset: 0,
-        limit: 2,
       }),
     })
-    expect(queryVideosPage1.status).toBe(200)
-    const page1 = (await queryVideosPage1.json()) as {
+    expect(basicRes.status).toBe(200)
+    const basicBody = (await basicRes.json()) as {
       items: {
         id: string
         name: string
         dirPath: string
+        size: number
+        mtimeMs: number
         streamPath: string
         thumbPath: string
       }[]
       total: number
-      hasMore: boolean
     }
-    expect(page1.total).toBe(3)
-    expect(page1.hasMore).toBe(true)
-    expect(page1.items.map((i) => i.name)).toEqual(["beta.mkv", "gamma.mp4"])
-    expect(page1.items[0]?.dirPath).toBe(nestedMoviesDir)
-    expect(page1.items[0]?.streamPath).toMatch(/^\/api\/media\/stream\//)
-    expect(page1.items[0]?.thumbPath).toMatch(/^\/api\/media\/thumb\//)
+    expect(basicBody.total).toBe(3)
+    const betaBasic = basicBody.items.find((i) => i.name === "beta.mkv")
+    expect(betaBasic?.dirPath).toBe(nestedMoviesDir)
+    expect(betaBasic?.streamPath).toMatch(/^\/api\/media\/stream\//)
+    expect(betaBasic?.thumbPath).toMatch(/^\/api\/media\/thumb\//)
 
     // recursive=false 只返回 moviesDir 直接子文件
-    const nonRecursiveRes = await fetch(`${base}/api/media/items/query`, {
+    const nonRecursiveRes = await fetch(`${base}/api/media/items/basic`, {
       method: "POST",
       headers: jsonHeaders,
       body: JSON.stringify({
@@ -577,61 +573,37 @@ describe("media library endpoints", () => {
     expect(nonRecursive.total).toBe(1)
     expect(nonRecursive.items.map((i) => i.name)).toEqual(["alpha.mp4"])
 
-    // keyword 模糊匹配 + duration 排序（未知时长排在末尾）
-    const durationRes = await fetch(`${base}/api/media/items/query`, {
+    // POST /api/media/items/batch 一次批量查询宽高、时长与收藏
+    const batchRes = await fetch(`${base}/api/media/items/batch`, {
       method: "POST",
       headers: jsonHeaders,
       body: JSON.stringify({
-        kinds: ["videos"],
-        sortBy: "duration",
-        sortOrder: "desc",
+        items: basicBody.items.map((i) => ({
+          id: i.id,
+          size: i.size,
+          mtimeMs: i.mtimeMs,
+        })),
       }),
     })
-    expect(durationRes.status).toBe(200)
-    const durationBody = (await durationRes.json()) as {
-      items: { name: string; durationSec: number | null }[]
+    expect(batchRes.status).toBe(200)
+    const batchBody = (await batchRes.json()) as {
+      items: {
+        id: string
+        width: number | null
+        height: number | null
+        durationSec: number | null
+        favorite: boolean
+      }[]
     }
-    expect(durationBody.items.map((i) => i.name)).toEqual([
-      "beta.mkv",
-      "alpha.mp4",
-      "gamma.mp4",
-    ])
-
-    // randomSeed 保证分页顺序一致且无重复
-    const rand1 = (await (
-      await fetch(`${base}/api/media/items/query`, {
-        method: "POST",
-        headers: jsonHeaders,
-        body: JSON.stringify({
-          kinds: ["videos"],
-          sortBy: "random",
-          randomSeed: 42,
-          offset: 0,
-          limit: 2,
-        }),
-      })
-    ).json()) as { items: { id: string }[] }
-    const rand2 = (await (
-      await fetch(`${base}/api/media/items/query`, {
-        method: "POST",
-        headers: jsonHeaders,
-        body: JSON.stringify({
-          kinds: ["videos"],
-          sortBy: "random",
-          randomSeed: 42,
-          offset: 2,
-          limit: 2,
-        }),
-      })
-    ).json()) as { items: { id: string }[] }
-    const combinedRandIds = [
-      ...rand1.items.map((i) => i.id),
-      ...rand2.items.map((i) => i.id),
-    ]
-    expect(new Set(combinedRandIds).size).toBe(3)
+    const batchById = new Map(batchBody.items.map((i) => [i.id, i]))
+    const alphaBasic = basicBody.items.find((i) => i.name === "alpha.mp4")
+    const gammaBasic = basicBody.items.find((i) => i.name === "gamma.mp4")
+    expect(batchById.get(betaBasic?.id ?? "")?.durationSec).toBe(300)
+    expect(batchById.get(alphaBasic?.id ?? "")?.durationSec).toBe(120)
+    expect(batchById.get(gammaBasic?.id ?? "")?.durationSec).toBeNull()
 
     // 越界目录拒绝查询
-    const outsideQueryRes = await fetch(`${base}/api/media/items/query`, {
+    const outsideQueryRes = await fetch(`${base}/api/media/items/basic`, {
       method: "POST",
       headers: jsonHeaders,
       body: JSON.stringify({ dirs: ["/tmp/outside-root"] }),
@@ -639,9 +611,7 @@ describe("media library endpoints", () => {
     expect(outsideQueryRes.status).toBe(400)
 
     // 6. GET /api/media/items/:itemId 详情与缓存的 probe 元信息
-    const alphaItem = durationBody.items.find((i) => i.name === "alpha.mp4") as
-      | { id: string; name: string }
-      | undefined
+    const alphaItem = alphaBasic
     expect(alphaItem).toBeDefined()
     const detailRes = await fetch(
       `${base}/api/media/items/${encodeURIComponent(alphaItem?.id ?? "")}`

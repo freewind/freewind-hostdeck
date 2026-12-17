@@ -1,5 +1,6 @@
 import {
   type MediaItem,
+  type MediaItemDetails,
   type MediaVideoSamplesBody,
   TASK_KINDS,
 } from "@shared/api-contract"
@@ -7,6 +8,7 @@ import {
   generateMediaVideoSamples,
   mediaStreamUrl,
   mediaThumbUrl,
+  queryMediaItemsBatch,
 } from "@shared/client-api"
 import { formatBytes, formatTimestamp } from "@shared/format"
 import {
@@ -210,9 +212,6 @@ type MediaLibraryPanelProps = {
   showFileName?: boolean
   mode?: "library" | "favorites" | "trash"
 }
-
-const getMediaItemThumbUrl = (item: MediaItem): string | null =>
-  item.kind === "music" ? null : mediaThumbUrl(item.id)
 
 export const MediaLibraryPanel = ({
   visibleKinds,
@@ -502,6 +501,86 @@ export const MediaLibraryPanel = ({
     [items, selection.selectedSet]
   )
 
+  const [viewportDetails, setViewportDetails] = useState<
+    Record<string, MediaItemDetails>
+  >({})
+  const batchAbortRef = useRef<AbortController | null>(null)
+  const lastBatchKeyRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (isTrash) {
+      batchAbortRef.current?.abort()
+      batchAbortRef.current = null
+      lastBatchKeyRef.current = null
+    }
+    return () => {
+      batchAbortRef.current?.abort()
+      batchAbortRef.current = null
+    }
+  }, [isTrash])
+
+  const handleViewportWindowItems = useCallback(
+    (windowItems: readonly MediaItem[]) => {
+      if (isTrash || windowItems.length === 0) {
+        batchAbortRef.current?.abort()
+        batchAbortRef.current = null
+        lastBatchKeyRef.current = null
+        setViewportDetails({})
+        return
+      }
+      const key = windowItems
+        .map((item) => `${item.id}:${item.size}:${item.mtimeMs}`)
+        .join("|")
+      if (key === lastBatchKeyRef.current) return
+      lastBatchKeyRef.current = key
+
+      batchAbortRef.current?.abort()
+      const controller = new AbortController()
+      batchAbortRef.current = controller
+
+      void queryMediaItemsBatch(
+        {
+          items: windowItems.map((item) => ({
+            id: item.id,
+            size: item.size,
+            mtimeMs: item.mtimeMs,
+          })),
+        },
+        { signal: controller.signal }
+      )
+        .then((res) => {
+          if (controller.signal.aborted) return
+          const next: Record<string, MediaItemDetails> = {}
+          for (const detail of res.items) {
+            next[detail.id] = detail
+          }
+          setViewportDetails(next)
+        })
+        .catch(() => {
+          if (controller.signal.aborted) return
+          if (lastBatchKeyRef.current === key) {
+            lastBatchKeyRef.current = null
+          }
+        })
+    },
+    [isTrash]
+  )
+
+  const resolveItemWithDetails = useCallback(
+    (item: MediaItem): MediaItem => {
+      if (isTrash) return item
+      const detail = viewportDetails[item.id]
+      if (!detail) return item
+      return {
+        ...item,
+        width: item.width ?? detail.width,
+        height: item.height ?? detail.height,
+        durationSec: item.durationSec ?? detail.durationSec,
+      }
+    },
+    [isTrash, viewportDetails]
+  )
+
   const previewList = photoItems
   const previewPhotoIndex = useMemo(
     () =>
@@ -511,7 +590,9 @@ export const MediaLibraryPanel = ({
     [previewList, previewPhotoId]
   )
   const previewPhoto: MediaItem | null =
-    previewPhotoIndex >= 0 ? (previewList[previewPhotoIndex] ?? null) : null
+    previewPhotoIndex >= 0 && previewList[previewPhotoIndex]
+      ? resolveItemWithDetails(previewList[previewPhotoIndex])
+      : null
 
   const activeVideoIndex = useMemo(
     () =>
@@ -521,7 +602,9 @@ export const MediaLibraryPanel = ({
     [videoItems, activeVideoId]
   )
   const activeVideo: MediaItem | null =
-    activeVideoIndex >= 0 ? (videoItems[activeVideoIndex] ?? null) : null
+    activeVideoIndex >= 0 && videoItems[activeVideoIndex]
+      ? resolveItemWithDetails(videoItems[activeVideoIndex])
+      : null
 
   const musicPlaylist = musicItems.length > 0 ? musicItems : allMusicItems
   const currentMusicIndex = useMemo(() => {
@@ -529,7 +612,9 @@ export const MediaLibraryPanel = ({
     return musicPlaylist.findIndex((item) => item.id === currentMusicId)
   }, [currentMusicId, musicPlaylist])
   const currentTrack: MediaItem | null =
-    currentMusicIndex >= 0 ? (musicPlaylist[currentMusicIndex] ?? null) : null
+    currentMusicIndex >= 0 && musicPlaylist[currentMusicIndex]
+      ? resolveItemWithDetails(musicPlaylist[currentMusicIndex])
+      : null
 
   const handleColumnsChange = (next: number) => {
     const clamped = clampGridColumns(next)
@@ -987,7 +1072,9 @@ export const MediaLibraryPanel = ({
             groups={directoryGroups}
             estimateItemHeight={56}
             getItemKey={(item) => item.id}
-            getItemThumbUrl={getMediaItemThumbUrl}
+            onViewportWindowItems={
+              isTrash ? undefined : handleViewportWindowItems
+            }
             scrollKey={scrollKey}
             onRefreshDirectory={() => void query.refetch()}
             onUpdateDirectoryData={(group) =>
@@ -1012,7 +1099,8 @@ export const MediaLibraryPanel = ({
               setPendingDeleteDir({ group, permanent })
             }
             canDeleteDirectory={canDeleteDirectory}
-            renderItem={(item, idx) => {
+            renderItem={(rawItem, idx) => {
+              const item = resolveItemWithDetails(rawItem)
               const selected = selection.selectedSet.has(item.id)
               const isCurrentMusic =
                 item.kind === "music" && currentMusicId === item.id
@@ -1073,9 +1161,12 @@ export const MediaLibraryPanel = ({
             items={items}
             estimateItemHeight={56}
             getItemKey={(item) => item.id}
-            getItemThumbUrl={getMediaItemThumbUrl}
+            onViewportWindowItems={
+              isTrash ? undefined : handleViewportWindowItems
+            }
             scrollKey={scrollKey}
-            renderItem={(item, idx) => {
+            renderItem={(rawItem, idx) => {
+              const item = resolveItemWithDetails(rawItem)
               const selected = selection.selectedSet.has(item.id)
               const isCurrentMusic =
                 item.kind === "music" && currentMusicId === item.id
@@ -1140,7 +1231,9 @@ export const MediaLibraryPanel = ({
               columnWidth + (showFileName ? 30 : 0)
             }
             getItemKey={(item) => item.id}
-            getItemThumbUrl={getMediaItemThumbUrl}
+            onViewportWindowItems={
+              isTrash ? undefined : handleViewportWindowItems
+            }
             scrollKey={scrollKey}
             layoutKey={String(showFileName)}
             onRefreshDirectory={() => void query.refetch()}
@@ -1166,7 +1259,8 @@ export const MediaLibraryPanel = ({
               setPendingDeleteDir({ group, permanent })
             }
             canDeleteDirectory={canDeleteDirectory}
-            renderItem={(item) => {
+            renderItem={(rawItem) => {
+              const item = resolveItemWithDetails(rawItem)
               const selected = selection.selectedSet.has(item.id)
               const isCurrentMusic =
                 item.kind === "music" && currentMusicId === item.id
@@ -1228,10 +1322,13 @@ export const MediaLibraryPanel = ({
               columnWidth + (showFileName ? 30 : 0)
             }
             getItemKey={(item) => item.id}
-            getItemThumbUrl={getMediaItemThumbUrl}
+            onViewportWindowItems={
+              isTrash ? undefined : handleViewportWindowItems
+            }
             scrollKey={scrollKey}
             layoutKey={String(showFileName)}
-            renderItem={(item) => {
+            renderItem={(rawItem) => {
+              const item = resolveItemWithDetails(rawItem)
               const selected = selection.selectedSet.has(item.id)
               const isCurrentMusic =
                 item.kind === "music" && currentMusicId === item.id

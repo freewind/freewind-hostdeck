@@ -12,8 +12,10 @@ import type {
   MediaFoldersResponse,
   MediaItem,
   MediaItemDetailResponse,
-  MediaItemsQueryInput,
-  MediaItemsQueryResponse,
+  MediaItemsBasicInput,
+  MediaItemsBasicResponse,
+  MediaItemsBatchBody,
+  MediaItemsBatchResponse,
   MediaLibraryResponse,
   MediaScanResponse,
   MediaSettingsResponse,
@@ -97,12 +99,23 @@ export const fetchMediaDirectories = async (
     )
   )
 
-export const queryMediaItems = async (
-  body: MediaItemsQueryInput = {},
+export const queryMediaItemsBasic = async (
+  body: MediaItemsBasicInput = {},
   options?: { signal?: AbortSignal }
-): Promise<MediaItemsQueryResponse> =>
-  unwrapResponse<MediaItemsQueryResponse>(
-    await mediaApi.api.media.items.query.$post(
+): Promise<MediaItemsBasicResponse> =>
+  unwrapResponse<MediaItemsBasicResponse>(
+    await mediaApi.api.media.items.basic.$post(
+      { json: body },
+      options?.signal ? { init: { signal: options.signal } } : undefined
+    )
+  )
+
+export const queryMediaItemsBatch = async (
+  body: MediaItemsBatchBody,
+  options?: { signal?: AbortSignal }
+): Promise<MediaItemsBatchResponse> =>
+  unwrapResponse<MediaItemsBatchResponse>(
+    await mediaApi.api.media.items.batch.$post(
       { json: body },
       options?.signal ? { init: { signal: options.signal } } : undefined
     )

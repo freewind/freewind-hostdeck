@@ -14,7 +14,9 @@ import type { ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const mockClientApi = vi.hoisted(() => ({
-  fetchMediaLibrary: vi.fn(),
+  fetchMediaFolders: vi.fn(),
+  queryMediaItemsBasic: vi.fn(),
+  queryMediaItemsBatch: vi.fn().mockResolvedValue({ items: [] }),
   fetchMediaTrash: vi.fn(),
   fetchMediaSettings: vi.fn().mockResolvedValue({
     thumbSize: 320,
@@ -78,6 +80,93 @@ const renderWithQuery = (ui: ReactNode) => {
   return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>)
 }
 
+type MockLibraryPayload = {
+  lastScannedAt: number | null
+  folders: Array<{
+    id: string
+    path: string
+    label: string
+    createdAt: number
+  }>
+  items: Array<{
+    id: string
+    folderId: string
+    kind: "photos" | "videos" | "music"
+    name: string
+    path: string
+    ext: string
+    size: number
+    mtimeMs: number
+    durationSec?: number | null
+    width?: number | null
+    height?: number | null
+    favorite?: boolean
+  }>
+}
+
+const toMockFoldersResponse = (data: MockLibraryPayload) => ({
+  folders: data.folders.map((f) => ({
+    ...f,
+    counts: { videos: 0, photos: 0, audio: 0 },
+    totalSize: 0,
+  })),
+  lastScannedAt: data.lastScannedAt,
+})
+
+const toMockBasicResponse = (data: MockLibraryPayload) => ({
+  items: data.items.map((item) => ({
+    id: item.id,
+    kind: item.kind,
+    folderId: item.folderId,
+    path: item.path,
+    dirPath: item.path.slice(0, Math.max(0, item.path.lastIndexOf("/"))) || "/",
+    name: item.name,
+    ext: item.ext,
+    size: item.size,
+    mtimeMs: item.mtimeMs,
+    streamPath: `/api/media/stream/${item.id}`,
+    thumbPath: `/api/media/thumb/${item.id}`,
+    favorite: item.favorite ?? false,
+  })),
+  total: data.items.length,
+  lastScannedAt: data.lastScannedAt,
+})
+
+const bindBatchMock = (data: MockLibraryPayload) => {
+  const byId = new Map(data.items.map((item) => [item.id, item]))
+  mockClientApi.queryMediaItemsBatch.mockImplementation(
+    async (body: { items: Array<{ id: string }> }) => ({
+      items: body.items.map((entry) => {
+        const item = byId.get(entry.id)
+        return {
+          id: entry.id,
+          width: item?.width ?? null,
+          height: item?.height ?? null,
+          durationSec: item?.durationSec ?? null,
+        }
+      }),
+    })
+  )
+}
+
+const mockMediaLibrary = (data: MockLibraryPayload) => {
+  mockClientApi.fetchMediaFolders.mockResolvedValue(toMockFoldersResponse(data))
+  mockClientApi.queryMediaItemsBasic.mockResolvedValue(
+    toMockBasicResponse(data)
+  )
+  bindBatchMock(data)
+}
+
+const mockMediaLibraryOnce = (data: MockLibraryPayload) => {
+  mockClientApi.fetchMediaFolders.mockResolvedValueOnce(
+    toMockFoldersResponse(data)
+  )
+  mockClientApi.queryMediaItemsBasic.mockResolvedValueOnce(
+    toMockBasicResponse(data)
+  )
+  bindBatchMock(data)
+}
+
 describe("media feature pages", () => {
   beforeEach(() => {
     window.localStorage.clear()
@@ -89,7 +178,7 @@ describe("media feature pages", () => {
   })
 
   it("统一目录支持同时展示图片/视频/音乐，并支持列数调节、Shift 连选与图片预览", async () => {
-    mockClientApi.fetchMediaLibrary.mockResolvedValue({
+    mockMediaLibrary({
       lastScannedAt: 2000,
       folders: [
         {
@@ -179,7 +268,7 @@ describe("media feature pages", () => {
     vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue()
     vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {})
 
-    mockClientApi.fetchMediaLibrary.mockResolvedValue({
+    mockMediaLibrary({
       lastScannedAt: 2000,
       folders: [
         {
@@ -250,7 +339,7 @@ describe("media feature pages", () => {
   })
 
   it("MediaPageView 支持多选筛选显示的媒体类型", async () => {
-    mockClientApi.fetchMediaLibrary.mockResolvedValue({
+    mockMediaLibrary({
       lastScannedAt: 2000,
       folders: [],
       items: [],
@@ -280,7 +369,7 @@ describe("media feature pages", () => {
   })
 
   it("大数量媒体项启用虚拟列表，只渲染可视区域附近节点", async () => {
-    mockClientApi.fetchMediaLibrary.mockResolvedValueOnce({
+    mockMediaLibraryOnce({
       lastScannedAt: 2000,
       folders: [
         {
@@ -318,7 +407,7 @@ describe("media feature pages", () => {
     expect(renderedPhotos).toBeLessThan(60)
     gridView.unmount()
 
-    mockClientApi.fetchMediaLibrary.mockResolvedValueOnce({
+    mockMediaLibraryOnce({
       lastScannedAt: 2000,
       folders: [
         {
@@ -354,7 +443,7 @@ describe("media feature pages", () => {
 
   it("支持多格/列表/按目录分块切换及常用排序方式", async () => {
     const user = userEvent.setup()
-    mockClientApi.fetchMediaLibrary.mockResolvedValue({
+    mockMediaLibrary({
       lastScannedAt: 2000,
       folders: [
         {
@@ -451,7 +540,7 @@ describe("media feature pages", () => {
       removedItemCount: 1,
       message: "已从磁盘永久删除目录：deep",
     })
-    mockClientApi.fetchMediaLibrary.mockResolvedValueOnce({
+    mockMediaLibraryOnce({
       lastScannedAt: 3000,
       folders: [
         {
@@ -523,7 +612,7 @@ describe("media feature pages", () => {
   })
 
   it("支持图片大图左右键切换与视频播放弹窗放大/缩小/还原", async () => {
-    mockClientApi.fetchMediaLibrary.mockResolvedValue({
+    mockMediaLibrary({
       lastScannedAt: 2000,
       folders: [
         {
@@ -644,7 +733,7 @@ describe("media feature pages", () => {
   })
 
   it("扫描时流式接收批次结果并实时在下方展示", async () => {
-    mockClientApi.fetchMediaLibrary.mockResolvedValue({
+    mockMediaLibrary({
       lastScannedAt: null,
       folders: [
         {
@@ -785,7 +874,7 @@ describe("media feature pages", () => {
     expect(await screen.findByText("01:05")).toBeTruthy()
 
     // 扫描完成后更新缓存并结束扫描状态
-    mockClientApi.fetchMediaLibrary.mockResolvedValue({
+    mockMediaLibrary({
       lastScannedAt: 5000,
       folders: [
         {
@@ -826,7 +915,7 @@ describe("media feature pages", () => {
 
   it("支持目录树筛选子目录，并支持工具栏与目录分组的刷新和更新数据", async () => {
     const user = userEvent.setup()
-    mockClientApi.fetchMediaLibrary.mockResolvedValue({
+    mockMediaLibrary({
       lastScannedAt: 2000,
       folders: [
         {
@@ -893,12 +982,13 @@ describe("media feature pages", () => {
     expect(screen.getByText("ep01.mp4")).toBeTruthy()
 
     // 工具栏主按钮「刷新」重新读取索引
-    const callsBeforeRefresh = mockClientApi.fetchMediaLibrary.mock.calls.length
+    const callsBeforeRefresh =
+      mockClientApi.queryMediaItemsBasic.mock.calls.length
     await user.click(screen.getByRole("button", { name: "刷新" }))
     await waitFor(() => {
-      expect(mockClientApi.fetchMediaLibrary.mock.calls.length).toBeGreaterThan(
-        callsBeforeRefresh
-      )
+      expect(
+        mockClientApi.queryMediaItemsBasic.mock.calls.length
+      ).toBeGreaterThan(callsBeforeRefresh)
     })
 
     // 工具栏下拉菜单「更新数据」对当前选中子目录触发 fs-index update + forceProbe
@@ -933,7 +1023,7 @@ describe("media feature pages", () => {
 
   it("支持从目录分组菜单与顶部当前目录工具栏触发生成视频样图和目录管理", async () => {
     const user = userEvent.setup()
-    mockClientApi.fetchMediaLibrary.mockResolvedValue({
+    mockMediaLibrary({
       lastScannedAt: 2000,
       folders: [
         {
