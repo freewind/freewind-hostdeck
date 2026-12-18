@@ -202,6 +202,8 @@ export const ApiPath = {
   piDaemonProcessRpc: `${API_BASE}/pi-daemon/processes/:id/rpc`,
   piDaemonProcessAbort: `${API_BASE}/pi-daemon/processes/:id/abort`,
   piDaemonService: `${API_BASE}/pi-daemon/service`,
+  /** pi-daemon 实时事件流（SSE 传输例外，不进 OpenAPI 契约）。 */
+  piDaemonEvents: `${API_BASE}/pi-daemon/events`,
   geminiOverview: `${API_BASE}/gemini/overview`,
   geminiFile: `${API_BASE}/gemini/file`,
   geminiSessions: `${API_BASE}/gemini/sessions`,

@@ -89,6 +89,7 @@ import {
   registerPermissionIconEndpoint,
 } from "./permissions/handlers"
 import { createPiApp } from "./pi/handlers"
+import { registerPiDaemonEventEndpoint } from "./pi-daemon/events"
 import { createPiDaemonApp } from "./pi-daemon/handlers"
 import { createPortsApp } from "./ports/handlers"
 import { createProcessesApp } from "./processes/handlers"
@@ -215,6 +216,7 @@ export const createApp = (injected?: {
   registerMediaScanStreamEndpoint(apiApp, mediaStore, injected?.fsIndex)
   registerMediaBasicItemsStreamEndpoint(apiApp, mediaStore, injected?.fsIndex)
   registerCollaborationEventEndpoint(apiApp)
+  registerPiDaemonEventEndpoint(apiApp)
 
   if (injected?.initializeBusiness !== false) initializeTraffic()
   if (injected?.initializeBusiness !== false) {

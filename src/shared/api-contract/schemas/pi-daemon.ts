@@ -60,12 +60,23 @@ export const PiDaemonProcessParamsSchema = z.object({
   id: z.string().trim().min(1).max(200),
 })
 
-export const PI_DAEMON_RPC_METHODS = ["getState", "getSessionStats"] as const
+export const PI_DAEMON_RPC_METHODS = [
+  "getState",
+  "getSessionStats",
+  "getAvailableModels",
+  "getAvailableThinkingLevels",
+  "getCommands",
+  "compact",
+  "setSessionName",
+  "setModel",
+  "setThinkingLevel",
+] as const
 
 export const PiDaemonRpcMethodSchema = z.enum(PI_DAEMON_RPC_METHODS)
 
 export const PiDaemonRpcBodySchema = z.object({
   method: PiDaemonRpcMethodSchema,
+  args: z.array(z.unknown()).max(4).default([]),
 })
 
 export const PiDaemonRpcResultSchema = z.object({
@@ -78,3 +89,29 @@ export const PI_DAEMON_SERVICE_ACTIONS = ["start", "stop", "restart"] as const
 export const PiDaemonServiceActionSchema = z.object({
   action: z.enum(PI_DAEMON_SERVICE_ACTIONS),
 })
+
+/** daemon SSE 事件（传输例外，仅用于前端刷新缓存与展示，不是真相来源）。 */
+export const PiDaemonSseEventSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("process_started"),
+    process: PiDaemonProcessInfoSchema,
+  }),
+  z.object({
+    type: z.literal("process_updated"),
+    process: PiDaemonProcessInfoSchema,
+  }),
+  z.object({
+    type: z.literal("process_exited"),
+    processId: z.string(),
+    sessionId: z.string(),
+    reason: z.string(),
+    at: z.number().int(),
+  }),
+  z.object({
+    type: z.literal("pi_event"),
+    processId: z.string(),
+    sessionId: z.string(),
+    seq: z.number().int(),
+    event: z.record(z.string(), z.unknown()),
+  }),
+])

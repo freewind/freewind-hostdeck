@@ -9,11 +9,14 @@ import {
   fetchPiDaemonProcess,
   fetchPiDaemonProcesses,
   fetchPiDaemonStatus,
+  fetchSystemServiceLogs,
   rpcPiDaemonProcess,
   stopPiDaemonProcess,
+  subscribePiDaemonEvents,
 } from "@shared/client-api"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -35,6 +38,8 @@ vi.mock("@shared/client-api", async (importOriginal) => {
     abortPiDaemonProcess: vi.fn(),
     stopPiDaemonProcess: vi.fn(),
     controlPiDaemonService: vi.fn(),
+    subscribePiDaemonEvents: vi.fn(),
+    fetchSystemServiceLogs: vi.fn(),
   }
 })
 
@@ -120,6 +125,18 @@ describe("PiDaemonPage", () => {
         dispatchEvent: vi.fn(),
       })),
     })
+    vi.mocked(subscribePiDaemonEvents).mockImplementation(async (options) => {
+      options.onOpen?.()
+      await new Promise<void>((resolve) => {
+        if (options.signal.aborted) {
+          resolve()
+          return
+        }
+        options.signal.addEventListener("abort", () => resolve(), {
+          once: true,
+        })
+      })
+    })
   })
 
   afterEach(() => {
@@ -164,7 +181,12 @@ describe("PiDaemonPage", () => {
 
     await user.click(within(sheet).getByRole("button", { name: /读取状态/ }))
     expect(await within(sheet).findByText(/isStreaming/)).toBeTruthy()
-    expect(rpcPiDaemonProcess).toHaveBeenCalledWith("proc-alpha", "getState")
+    expect(rpcPiDaemonProcess).toHaveBeenCalledWith(
+      "proc-alpha",
+      "getState",
+      []
+    )
+    expect(await screen.findByText("实时")).toBeTruthy()
   })
 
   it("确认后停止进程并关闭详情", async () => {
@@ -200,6 +222,118 @@ describe("PiDaemonPage", () => {
     await user.click(within(dialog).getByRole("button", { name: "停止进程" }))
     await waitFor(() =>
       expect(stopPiDaemonProcess).toHaveBeenCalledWith("proc-alpha")
+    )
+  })
+
+  it("SSE 事件到达时刷新已打开的进程详情", async () => {
+    vi.mocked(fetchPiDaemonStatus).mockResolvedValue(onlineStatus)
+    vi.mocked(fetchPiDaemonProcesses).mockResolvedValue({ processes: [alpha] })
+    vi.mocked(fetchPiDaemonProcess).mockResolvedValue(alphaDetail)
+    let handlers: Parameters<typeof subscribePiDaemonEvents>[0] | null = null
+    vi.mocked(subscribePiDaemonEvents).mockImplementation(async (options) => {
+      handlers = options
+      options.onOpen?.()
+      await new Promise<void>((resolve) => {
+        if (options.signal.aborted) {
+          resolve()
+          return
+        }
+        options.signal.addEventListener("abort", () => resolve(), {
+          once: true,
+        })
+      })
+    })
+
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.click(
+      await screen.findByRole("button", {
+        name: "查看进程 /Users/me/alpha 详情",
+      })
+    )
+    const sheet = await screen.findByRole("dialog")
+    await within(sheet).findByText("Pi 进程详情")
+    await waitFor(() => expect(fetchPiDaemonProcess).toHaveBeenCalledTimes(1))
+
+    await act(async () => {
+      handlers?.onEvent({
+        type: "pi_event",
+        processId: "proc-alpha",
+        sessionId: "sess-alpha",
+        seq: 5,
+        event: { type: "agent_start" },
+      })
+    })
+    await waitFor(() => expect(fetchPiDaemonProcess).toHaveBeenCalledTimes(2))
+  })
+
+  it("压缩会话上下文需二次确认", async () => {
+    vi.mocked(fetchPiDaemonStatus).mockResolvedValue(onlineStatus)
+    vi.mocked(fetchPiDaemonProcesses).mockResolvedValue({ processes: [alpha] })
+    vi.mocked(fetchPiDaemonProcess).mockResolvedValue(alphaDetail)
+    vi.mocked(rpcPiDaemonProcess).mockResolvedValue({
+      method: "compact",
+      data: { tokensBefore: 1000 },
+    })
+
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.click(
+      await screen.findByRole("button", {
+        name: "查看进程 /Users/me/alpha 详情",
+      })
+    )
+    const sheet = await screen.findByRole("dialog")
+    await within(sheet).findByText("Pi 进程详情")
+
+    await user.click(within(sheet).getByRole("button", { name: "压缩上下文" }))
+    const dialog = await screen.findByRole("alertdialog")
+    expect(within(dialog).getByText("压缩会话上下文？")).toBeTruthy()
+    expect(rpcPiDaemonProcess).not.toHaveBeenCalled()
+
+    await user.click(within(dialog).getByRole("button", { name: "压缩上下文" }))
+    await waitFor(() =>
+      expect(rpcPiDaemonProcess).toHaveBeenCalledWith(
+        "proc-alpha",
+        "compact",
+        []
+      )
+    )
+  })
+
+  it("打开日志抽屉时读取 daemon 的 stderr 日志", async () => {
+    vi.mocked(fetchPiDaemonStatus).mockResolvedValue(onlineStatus)
+    vi.mocked(fetchPiDaemonProcesses).mockResolvedValue({ processes: [] })
+    vi.mocked(fetchSystemServiceLogs).mockResolvedValue({
+      label: "com.freewind.pi-harness.daemon",
+      domain: "user",
+      stream: "stderr",
+      path: "/tmp/pi-harness-daemon.stderr.log",
+      exists: true,
+      size: 128,
+      modified: 1_700_000_000,
+      truncated: false,
+      content: "daemon error line",
+    })
+
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.click(await screen.findByRole("button", { name: "查看日志" }))
+    expect(await screen.findByText("pi-daemon 日志")).toBeTruthy()
+    expect(
+      await screen.findByText(/\/tmp\/pi-harness-daemon\.stderr\.log/)
+    ).toBeTruthy()
+    expect(fetchSystemServiceLogs).toHaveBeenCalledWith(
+      {
+        label: "com.freewind.pi-harness.daemon",
+        domain: "user",
+        stream: "stderr",
+        lines: 300,
+      },
+      expect.objectContaining({ signal: expect.anything() })
     )
   })
 

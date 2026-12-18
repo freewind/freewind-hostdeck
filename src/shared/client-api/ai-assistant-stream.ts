@@ -1,15 +1,16 @@
 import { ApiPath } from "@shared/api-path"
 import { ApiRequestError, assertWriteOnline, unwrap } from "./client"
 import { resolveTargetApiPath } from "./host-target"
+import { parseSseFrames, type SseEvent } from "./sse"
+
+export type { SseEvent }
+export { parseSseFrames }
 
 /**
  * SSE 流式端点不在 JSON 契约内（传输例外，返回 text/event-stream），
  * 但传输逻辑仍归 client-api：前端只调用这里的具名函数，不自己拼地址与请求。
  */
 
-export type SseEvent = { event: string; data: string }
-
-/** 助手流的事件：把线上格式收敛成前端可直接消费的形状。 */
 export type AiAssistantStreamEvent =
   | { type: "delta"; kind: "text" | "thinking"; delta: string }
   | {
@@ -52,31 +53,6 @@ export const aiAssistantExecutionEventsPath = (executionId: string): string =>
     ":executionId",
     encodeURIComponent(executionId)
   )
-
-/**
- * 按 SSE 的空行分帧。返回已完整的帧与尚未结束的尾巴，
- * 尾巴要留在缓冲区，等下一个 chunk 到齐再解析。
- */
-export const parseSseFrames = (
-  buffer: string
-): { events: SseEvent[]; rest: string } => {
-  const chunks = buffer.replace(/\r\n/g, "\n").split("\n\n")
-  const rest = chunks.pop() ?? ""
-  const events: SseEvent[] = []
-  for (const chunk of chunks) {
-    if (!chunk.trim()) continue
-    let event = "message"
-    const dataLines: string[] = []
-    for (const line of chunk.split("\n")) {
-      if (line.startsWith("event:")) event = line.slice(6).trim()
-      else if (line.startsWith("data:")) {
-        dataLines.push(line.slice(5).replace(/^ /, ""))
-      }
-    }
-    events.push({ event, data: dataLines.join("\n") })
-  }
-  return { events, rest }
-}
 
 const asRecord = (value: unknown): Record<string, unknown> =>
   typeof value === "object" && value !== null

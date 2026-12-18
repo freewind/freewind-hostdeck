@@ -35,15 +35,21 @@ import {
   ProcessCardList,
   ProcessTable,
 } from "@web/features/pi-daemon/ProcessList"
+import { ProcessLogSheet } from "@web/features/pi-daemon/ProcessLogSheet"
 import {
   type PiDaemonModel,
   usePiDaemon,
 } from "@web/features/pi-daemon/usePiDaemon"
+import {
+  type PiDaemonRealtimeState,
+  usePiDaemonEvents,
+} from "@web/features/pi-daemon/usePiDaemonEvents"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import { usePwaStatus } from "@web/hooks/use-pwa-status"
 import {
+  FileText,
   Play,
   RefreshCw,
   RotateCcw,
@@ -67,9 +73,11 @@ export const PiDaemonPage = () => {
   const [serviceConfirm, setServiceConfirm] = useState<ServiceConfirm | null>(
     null
   )
+  const [logOpen, setLogOpen] = useState(false)
 
   useHistoryOverlay(selectedId !== null, () => setSelectedId(null))
   useHistoryOverlay(serviceConfirm !== null, () => setServiceConfirm(null))
+  useHistoryOverlay(logOpen, () => setLogOpen(false))
 
   const filtered = useMemo(
     () => filterProcesses(model.processes, search, statusFilter),
@@ -77,6 +85,10 @@ export const PiDaemonPage = () => {
   )
   const aliveCount = model.processes.filter((item) => item.alive).length
   const daemonOnline = model.status?.reachable === true
+  const realtimeState = usePiDaemonEvents({
+    enabled: daemonOnline,
+    openProcessId: selectedId,
+  })
 
   const confirmService = async (): Promise<void> => {
     if (serviceConfirm === null || model.serviceBusy) return
@@ -141,7 +153,9 @@ export const PiDaemonPage = () => {
         <ServiceOverview
           model={model}
           online={online}
+          realtimeState={realtimeState}
           onRequest={setServiceConfirm}
+          onOpenLog={() => setLogOpen(true)}
         />
 
         <section className="flex min-w-0 flex-col gap-2">
@@ -254,6 +268,12 @@ export const PiDaemonPage = () => {
         onClose={() => setSelectedId(null)}
       />
 
+      <ProcessLogSheet
+        open={logOpen}
+        label={status?.service.label ?? ""}
+        onClose={() => setLogOpen(false)}
+      />
+
       <ConfirmActionDialog
         open={serviceConfirm !== null}
         onOpenChange={(open) => {
@@ -298,7 +318,9 @@ export const PiDaemonPage = () => {
 const ServiceOverview = (props: {
   model: PiDaemonModel
   online: boolean
+  realtimeState: PiDaemonRealtimeState
   onRequest: (action: ServiceConfirm) => void
+  onOpenLog: () => void
 }) => {
   const { model, online } = props
   const status = model.status
@@ -350,12 +372,29 @@ const ServiceOverview = (props: {
           <Badge variant={daemonOnline ? "default" : "destructive"}>
             {daemonOnline ? "在线" : "离线"}
           </Badge>
+          {daemonOnline ? (
+            <Badge variant="outline" className="gap-1.5">
+              <span
+                aria-hidden="true"
+                className={
+                  props.realtimeState === "connected"
+                    ? "size-1.5 rounded-full bg-emerald-500"
+                    : "size-1.5 rounded-full bg-amber-500"
+                }
+              />
+              {props.realtimeState === "connected" ? "实时" : "重连中"}
+            </Badge>
+          ) : null}
           <span className="font-mono text-xs break-all text-muted-foreground">
             {status.baseUrl}
           </span>
         </div>
         <CardAction>
           <div className="flex flex-wrap items-center gap-2">
+            <ActionButton variant="outline" size="sm" onClick={props.onOpenLog}>
+              <FileText aria-hidden="true" />
+              查看日志
+            </ActionButton>
             {service.running ? (
               <>
                 <ActionButton

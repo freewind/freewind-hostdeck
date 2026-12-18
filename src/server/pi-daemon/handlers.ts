@@ -3,11 +3,10 @@ import {
   respondCommonError,
   respondTaskOutcome,
 } from "@server/common/hono"
+import { PublicOperationError } from "@server/common/public-error"
 import type { TaskRuntime } from "@server/tasks/runtime"
-import {
-  type ActionResponse,
-  TASK_REQUEST_ID_HEADER,
-} from "@shared/api-contract"
+import type { ActionResponse, PiDaemonRpcMethod } from "@shared/api-contract"
+import { TASK_REQUEST_ID_HEADER } from "@shared/api-contract"
 import { piDaemonRoutes } from "@shared/api-contract/routes/pi-daemon"
 import { ActionResponseSchema } from "@shared/api-contract/schemas/common"
 import { describeError } from "@shared/format"
@@ -24,6 +23,71 @@ export type PiDaemonAppDeps = {
   client?: PiDaemonClient
   /** 仅测试使用：替换 launchd 状态读取。 */
   readServiceState?: typeof readPiDaemonServiceState
+}
+
+/** 按方法名校验并整理 RPC 参数：只允许固定形状，不接受任意载荷透传。 */
+export const normalizePiDaemonRpcArgs = (
+  method: PiDaemonRpcMethod,
+  args: readonly unknown[]
+): unknown[] => {
+  const nonEmptyString = (value: unknown, field: string): string => {
+    if (typeof value !== "string" || value.trim() === "") {
+      throw new PublicOperationError(
+        400,
+        `${method} 需要非空字符串参数 ${field}`
+      )
+    }
+    return value.trim()
+  }
+  switch (method) {
+    case "setSessionName": {
+      if (args.length !== 1) {
+        throw new PublicOperationError(
+          400,
+          "setSessionName 需要一个会话名称参数"
+        )
+      }
+      const name = nonEmptyString(args[0], "name")
+      if (name.length > 200) {
+        throw new PublicOperationError(400, "会话名称不能超过 200 个字符")
+      }
+      return [name]
+    }
+    case "setModel": {
+      if (args.length !== 2) {
+        throw new PublicOperationError(
+          400,
+          "setModel 需要 provider 与 modelId 两个参数"
+        )
+      }
+      return [
+        nonEmptyString(args[0], "provider"),
+        nonEmptyString(args[1], "modelId"),
+      ]
+    }
+    case "setThinkingLevel": {
+      if (args.length !== 1) {
+        throw new PublicOperationError(
+          400,
+          "setThinkingLevel 需要一个思考档位参数"
+        )
+      }
+      return [nonEmptyString(args[0], "level")]
+    }
+    case "compact": {
+      if (args.length === 0) return []
+      if (args.length === 1 && typeof args[0] === "string") {
+        return [args[0].trim()]
+      }
+      throw new PublicOperationError(400, "compact 只接受可选的字符串指令参数")
+    }
+    default: {
+      if (args.length > 0) {
+        throw new PublicOperationError(400, `${method} 不接受参数`)
+      }
+      return []
+    }
+  }
 }
 
 export const createPiDaemonApp = (
@@ -87,9 +151,10 @@ export const createPiDaemonApp = (
     })
     .openapi(piDaemonRoutes.rpcPiDaemonProcess, async (c) => {
       const { id } = c.req.valid("param")
-      const { method } = c.req.valid("json")
+      const { method, args } = c.req.valid("json")
       try {
-        return c.json(await client.rpc(id, method), 200)
+        const normalized = normalizePiDaemonRpcArgs(method, args)
+        return c.json(await client.rpc(id, method, normalized), 200)
       } catch (error) {
         return respondCommonError(c, error)
       }

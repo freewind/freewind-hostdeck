@@ -92,6 +92,15 @@ const RawRpcSchema = z.object({ data: z.unknown() })
 
 const RawStopSchema = z.object({ stopped: z.boolean() })
 
+/** 只读 RPC 不改变会话状态；其余方法按写操作对待，中断时提示结果未知。 */
+const READ_RPC_METHODS = new Set<PiDaemonRpcMethod>([
+  "getState",
+  "getSessionStats",
+  "getAvailableModels",
+  "getAvailableThinkingLevels",
+  "getCommands",
+])
+
 const toProcessInfo = (
   raw: z.infer<typeof RawProcessSchema>
 ): PiDaemonProcessInfo => ({
@@ -382,19 +391,28 @@ export const createPiDaemonClient = (deps: PiDaemonClientDeps = {}) => {
 
     rpc: async (
       id: string,
-      method: PiDaemonRpcMethod
+      method: PiDaemonRpcMethod,
+      args: unknown[] = []
     ): Promise<PiDaemonRpcResult> => {
       const target = targetOf()
-      const text = await read(
-        target,
-        `/processes/${encodeURIComponent(id)}/rpc`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ method }),
-        },
-        `RPC ${method}`
-      )
+      const params: RequestInit = {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ method, args }),
+      }
+      const text = READ_RPC_METHODS.has(method)
+        ? await read(
+            target,
+            `/processes/${encodeURIComponent(id)}/rpc`,
+            params,
+            `RPC ${method}`
+          )
+        : await write(
+            target,
+            `/processes/${encodeURIComponent(id)}/rpc`,
+            params,
+            `RPC ${method}`
+          )
       const raw = parseJson(text, RawRpcSchema, `RPC ${method}`)
       return { method, data: raw.data ?? null }
     },

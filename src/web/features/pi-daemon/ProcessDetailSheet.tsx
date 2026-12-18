@@ -1,8 +1,4 @@
-import type {
-  PiDaemonProcessDetail,
-  PiDaemonRpcMethod,
-  PiDaemonRpcResult,
-} from "@shared/api-contract"
+import type { PiDaemonProcessDetail } from "@shared/api-contract"
 import { ApiRequestError } from "@shared/client-api"
 import { describeError } from "@shared/format"
 import { ActionButton } from "@web/components/custom/ActionButton"
@@ -26,10 +22,11 @@ import {
   formatUptime,
   prettyJson,
 } from "@web/features/pi-daemon/display"
+import { JsonBlock } from "@web/features/pi-daemon/JsonBlock"
+import { ProcessRpcPanel } from "@web/features/pi-daemon/ProcessRpcPanel"
 import {
   useAbortPiDaemonProcessMutation,
   usePiDaemonProcessDetailQuery,
-  usePiDaemonRpcMutation,
   useStopPiDaemonProcessMutation,
 } from "@web/features/pi-daemon/queries"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
@@ -38,14 +35,6 @@ import { type ReactNode, useState } from "react"
 import { toast } from "sonner"
 
 type PendingProcessAction = "abort" | "stop"
-
-const RPC_ACTIONS: readonly {
-  method: PiDaemonRpcMethod
-  label: string
-}[] = [
-  { method: "getState", label: "读取状态" },
-  { method: "getSessionStats", label: "读取会话统计" },
-]
 
 type ProcessDetailSheetProps = {
   processId: string | null
@@ -80,17 +69,10 @@ const ProcessDetailContent = (props: {
   onClose: () => void
 }) => {
   const detailQuery = usePiDaemonProcessDetailQuery(props.processId, true)
-  const rpcMutation = usePiDaemonRpcMutation()
   const abortMutation = useAbortPiDaemonProcessMutation()
   const stopMutation = useStopPiDaemonProcessMutation()
   const [pendingAction, setPendingAction] =
     useState<PendingProcessAction | null>(null)
-  const [rpcResults, setRpcResults] = useState<
-    Partial<Record<PiDaemonRpcMethod, PiDaemonRpcResult>>
-  >({})
-  const [rpcErrors, setRpcErrors] = useState<
-    Partial<Record<PiDaemonRpcMethod, string>>
-  >({})
 
   const actionBusy = abortMutation.isPending || stopMutation.isPending
   useHistoryOverlay(pendingAction !== null, () => {
@@ -99,29 +81,6 @@ const ProcessDetailContent = (props: {
 
   const detail = detailQuery.data ?? null
   const process = detail?.process ?? null
-
-  const requestRpc = (method: PiDaemonRpcMethod): void => {
-    if (rpcMutation.isPending) return
-    setRpcErrors((previous) => {
-      const next = { ...previous }
-      delete next[method]
-      return next
-    })
-    rpcMutation.mutate(
-      { id: props.processId, method },
-      {
-        onSuccess: (result) => {
-          setRpcResults((previous) => ({ ...previous, [method]: result }))
-        },
-        onError: (error, variables) => {
-          setRpcErrors((previous) => ({
-            ...previous,
-            [variables.method]: describeError(error),
-          }))
-        },
-      }
-    )
-  }
 
   const runPendingAction = (): void => {
     if (!process || pendingAction === null || actionBusy) return
@@ -295,50 +254,7 @@ const ProcessDetailContent = (props: {
 
             <Separator />
 
-            <section className="flex flex-col gap-2">
-              <h3 className="text-sm font-medium">会话 RPC</h3>
-              <div className="flex flex-wrap items-center gap-2">
-                {RPC_ACTIONS.map((item) => (
-                  <ActionButton
-                    key={item.method}
-                    variant="outline"
-                    size="sm"
-                    busy={
-                      rpcMutation.isPending &&
-                      rpcMutation.variables?.method === item.method
-                    }
-                    busyLabel="读取中…"
-                    disabled={!process.alive || rpcMutation.isPending}
-                    onClick={() => requestRpc(item.method)}
-                  >
-                    {item.label}
-                    <span className="font-mono text-[0.6875rem] text-muted-foreground">
-                      {item.method}
-                    </span>
-                  </ActionButton>
-                ))}
-              </div>
-              {RPC_ACTIONS.map((item) => {
-                const result = rpcResults[item.method]
-                const error = rpcErrors[item.method]
-                if (!result && !error) return null
-                return (
-                  <div key={item.method} className="flex flex-col gap-1.5">
-                    <span className="font-mono text-[0.6875rem] text-muted-foreground">
-                      {item.method}
-                    </span>
-                    {error ? (
-                      <Alert variant="destructive">
-                        <AlertTitle>读取 {item.method} 失败</AlertTitle>
-                        <AlertDescription>{error}</AlertDescription>
-                      </Alert>
-                    ) : (
-                      <JsonBlock value={result?.data ?? null} />
-                    )}
-                  </div>
-                )
-              })}
-            </section>
+            <ProcessRpcPanel process={process} />
 
             <Separator />
 
@@ -436,12 +352,6 @@ const TurnEvents = (props: { detail: PiDaemonProcessDetail }) => {
     </div>
   )
 }
-
-const JsonBlock = (props: { value: unknown }) => (
-  <pre className="max-h-56 overflow-auto rounded-md bg-muted/60 px-2.5 py-2 font-mono text-[0.6875rem] leading-relaxed break-all whitespace-pre-wrap">
-    {typeof props.value === "string" ? props.value : prettyJson(props.value)}
-  </pre>
-)
 
 const DetailField = (props: { label: string; children: ReactNode }) => (
   <div className="flex min-w-0 gap-3 text-xs">

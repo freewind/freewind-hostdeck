@@ -1245,6 +1245,7 @@ import type {
   PiDaemonRpcResultSchema,
   PiDaemonServiceActionSchema,
   PiDaemonServiceStateSchema,
+  PiDaemonSseEventSchema,
   PiDaemonStatusSchema,
 } from "./schemas/pi-daemon"
 
@@ -1259,3 +1260,4 @@ export type PiDaemonRpcMethod = z.infer<typeof PiDaemonRpcMethodSchema>
 export type PiDaemonRpcBody = z.infer<typeof PiDaemonRpcBodySchema>
 export type PiDaemonRpcResult = z.infer<typeof PiDaemonRpcResultSchema>
 export type PiDaemonServiceAction = z.infer<typeof PiDaemonServiceActionSchema>
+export type PiDaemonSseEvent = z.infer<typeof PiDaemonSseEventSchema>

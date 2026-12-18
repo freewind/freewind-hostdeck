@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
+import { createDomainApp } from "@server/common/hono"
 import { PublicOperationError } from "@server/common/public-error"
 import { TaskStore } from "@server/common/tasks/store"
 import { createTaskRuntime } from "@server/tasks/runtime"
@@ -8,6 +9,7 @@ import type { PiDaemonServiceState } from "@shared/api-contract"
 import { TASK_REQUEST_ID_HEADER } from "@shared/api-contract"
 import { afterEach, describe, expect, it } from "vitest"
 import { createPiDaemonClient, type PiDaemonTarget } from "./client"
+import { registerPiDaemonEventEndpoint } from "./events"
 import { createPiDaemonApp } from "./handlers"
 
 const tempDirs: string[] = []
@@ -219,7 +221,7 @@ describe("pi-daemon 状态与进程接口", () => {
       method: "getSessionStats",
       data: { sessionId: "sess-1", messages: 3 },
     })
-    expect(bodies).toEqual([{ method: "getSessionStats" }])
+    expect(bodies).toEqual([{ method: "getSessionStats", args: [] }])
 
     const bad = await app.request("/api/pi-daemon/processes/proc-1/rpc", {
       method: "POST",
@@ -227,6 +229,39 @@ describe("pi-daemon 状态与进程接口", () => {
       body: JSON.stringify({ method: "prompt" }),
     })
     expect(bad.status).toBe(400)
+  })
+
+  it("扩展 RPC 方法按约定校验参数并转发", async () => {
+    const bodies: unknown[] = []
+    const app = createApp({
+      fetchImpl: async (_input, init) => {
+        bodies.push(JSON.parse(String(init?.body)))
+        return jsonResponse({ data: null })
+      },
+    })
+    const send = (method: string, args: unknown[]) =>
+      app.request("/api/pi-daemon/processes/proc-1/rpc", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ method, args }),
+      })
+
+    expect((await send("setSessionName", ["新会话名称"])).status).toBe(200)
+    expect((await send("setModel", ["anthropic", "claude-x"])).status).toBe(200)
+    expect((await send("setThinkingLevel", ["high"])).status).toBe(200)
+    expect((await send("compact", [])).status).toBe(200)
+    expect(bodies).toEqual([
+      { method: "setSessionName", args: ["新会话名称"] },
+      { method: "setModel", args: ["anthropic", "claude-x"] },
+      { method: "setThinkingLevel", args: ["high"] },
+      { method: "compact", args: [] },
+    ])
+
+    expect((await send("setSessionName", [""])).status).toBe(400)
+    expect((await send("setModel", ["anthropic"])).status).toBe(400)
+    expect((await send("setThinkingLevel", [123])).status).toBe(400)
+    expect((await send("getState", ["extra"])).status).toBe(400)
+    expect((await send("getCommands", [])).status).toBe(200)
   })
 
   it("中止与停止进程返回已完成动作消息", async () => {
@@ -294,6 +329,60 @@ describe("pi-daemon 状态与进程接口", () => {
     const unknownBody = (await unknownRes.json()) as { message: string }
     expect(unknownBody.message).toContain("结果未知")
     expect(unknownBody.message).toContain("请重新读取进程状态确认")
+
+    const unknownRpc = await unknown.request(
+      "/api/pi-daemon/processes/proc-1/rpc",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ method: "setSessionName", args: ["新名称"] }),
+      }
+    )
+    expect(unknownRpc.status).toBe(500)
+    const unknownRpcBody = (await unknownRpc.json()) as { message: string }
+    expect(unknownRpcBody.message).toContain("RPC setSessionName的结果未知")
+  })
+
+  it("SSE 事件流透传上游帧，上游不可用时返回 500", async () => {
+    const encoder = new TextEncoder()
+    const app = createDomainApp()
+    registerPiDaemonEventEndpoint(app, {
+      resolveTarget: () => target,
+      fetchImpl: async () => {
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(encoder.encode("event: connected\ndata: {}\n\n"))
+            controller.enqueue(
+              encoder.encode(
+                'data: {"type":"process_exited","processId":"p1","sessionId":"s1","reason":"stopped","at":1}\n\n'
+              )
+            )
+            controller.close()
+          },
+        })
+        return new Response(body, {
+          headers: { "Content-Type": "text/event-stream" },
+        })
+      },
+    })
+
+    const res = await app.request("/api/pi-daemon/events")
+    expect(res.status).toBe(200)
+    expect(res.headers.get("content-type")).toContain("text/event-stream")
+    const text = await res.text()
+    expect(text).toContain("event: connected")
+    expect(text).toContain('"process_exited"')
+
+    const downApp = createDomainApp()
+    registerPiDaemonEventEndpoint(downApp, {
+      resolveTarget: () => target,
+      fetchImpl: async () => jsonResponse({ error: "daemon down" }, 502),
+    })
+    const downRes = await downApp.request("/api/pi-daemon/events")
+    expect(downRes.status).toBe(500)
+    expect(await downRes.json()).toEqual({
+      message: "pi-daemon 事件流不可用：HTTP 502",
+    })
   })
 
   it("服务控制必须携带请求标识，合法动作走任务并返回完成结果", async () => {
