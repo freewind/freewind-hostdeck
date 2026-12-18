@@ -16,7 +16,6 @@ import {
 import {
   APP_VERSION,
   DATA_DIR,
-  IS_PRODUCTION,
   IS_ROUTER_BUNDLE,
   LOGDUCK_URL,
   resolveServerPort,
@@ -77,10 +76,9 @@ export const startServer = async (
         logduck_configured: LOGDUCK_URL.length > 0,
       },
     })
-    // 心跳只由常驻主进程发，开发/一次性子进程/网页都不发。
+    // 心跳：startServer 只在真实常驻进程里跑（开发 Vite 中间件与测试都不走这里）。
     stopHeartbeat = logduck.startHeartbeat({
       intervalSec: 60,
-      enabled: IS_PRODUCTION,
       status: () => (logduck.pendingCount() > 10 ? "degraded" : "ok"),
       metrics: () => ({
         mem_mb: Math.round(process.memoryUsage().rss / 1024 / 1024),

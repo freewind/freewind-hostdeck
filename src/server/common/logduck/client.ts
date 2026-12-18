@@ -5,7 +5,6 @@ import path from "node:path"
 import {
   APP_VERSION,
   DATA_DIR,
-  IS_PRODUCTION,
   LOGDUCK_QUEUE_DIR,
   LOGDUCK_URL,
 } from "@server/env"
@@ -125,7 +124,8 @@ const instanceId = (): string => {
   cachedInstanceId ??= readOrCreateId(
     path.join(DATA_DIR, "logduck-instance-id"),
     () =>
-      `${hostname()}-${IS_PRODUCTION ? "prod" : "dev"}-${randomBytes(2).toString("hex")}`
+      // 无 NODE_ENV 的 systemd/launchd 服务同样算正式实例，只有显式开发模式才带 dev。
+      `${hostname()}-${process.env.NODE_ENV === "development" ? "dev" : "prod"}-${randomBytes(2).toString("hex")}`
   )
   return cachedInstanceId
 }
