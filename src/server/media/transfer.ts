@@ -73,6 +73,7 @@ const resolveThumbCacheDir = (): string =>
     process.env.HOSTDECK_THUMB_CACHE_DIR ?? path.join(DATA_DIR, "media-thumbs")
   )
 const THUMB_CACHE_CONTROL = "private, max-age=86400"
+const STREAM_CACHE_CONTROL = "private, max-age=86400"
 
 /** 缩略图默认最大边长（实际生成时优先读取 MediaStore 中的用户配置）。 */
 export const DEFAULT_THUMB_MAX_EDGE = DEFAULT_MEDIA_THUMB_SIZE
@@ -617,6 +618,8 @@ const streamFileWithRange = (
       "Content-Disposition",
       `attachment; filename*=UTF-8''${encodeURIComponent(fileName)}`
     )
+  } else {
+    headers.set("Cache-Control", STREAM_CACHE_CONTROL)
   }
 
   const rangeHeader = c.req.header("range")
@@ -666,18 +669,22 @@ const streamFileWithRange = (
     if (headOnly) {
       return new Response(null, { status: 206, headers })
     }
-    return streamToWebResponse(
-      createReadStream(filePath, { start, end }),
-      206,
-      headers
-    )
+    const stream = createReadStream(filePath, { start, end })
+    thumbQueue.suspend()
+    return streamToWebResponse(stream, 206, headers, () => {
+      thumbQueue.resume()
+    })
   }
 
   headers.set("Content-Length", String(total))
   if (headOnly) {
     return new Response(null, { status: 200, headers })
   }
-  return streamToWebResponse(createReadStream(filePath), 200, headers)
+  const stream = createReadStream(filePath)
+  thumbQueue.suspend()
+  return streamToWebResponse(stream, 200, headers, () => {
+    thumbQueue.resume()
+  })
 }
 
 const serveThumbFile = (

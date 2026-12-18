@@ -16,29 +16,6 @@ export const mediaOriginalLoader = new MediaThumbLoader({
   priority: "high",
 })
 
-const useMediaOriginalSrc = (url: string): string | null => {
-  const subscribe = useCallback(
-    (onStoreChange: () => void) =>
-      mediaOriginalLoader.subscribe(url, onStoreChange),
-    [url]
-  )
-  const getSnapshot = useCallback(
-    () => mediaOriginalLoader.getCached(url),
-    [url]
-  )
-  const src = useSyncExternalStore(subscribe, getSnapshot, () => null)
-
-  useEffect(() => {
-    if (src) return
-    const task = mediaOriginalLoader.load(url)
-    return () => {
-      task.cancel()
-    }
-  }, [src, url])
-
-  return src
-}
-
 type MediaPhotoPreviewImageProps = {
   thumbUrl: string
   originalUrl: string
@@ -49,7 +26,7 @@ type MediaPhotoPreviewImageProps = {
 /**
  * 大图渐进预览：
  * 1. 点开瞬间先显示缩略图（命中前端内存缓存时零白屏）；
- * 2. 后台静默下载原图并无缝切换；
+ * 2. 原图下载期间立即中止并暂缓在飞的缩略图请求，把连接和带宽让给当前大图；
  * 3. 快速切换上一张/下一张或关闭弹窗时立刻 abort 上一张未下完的原图，避免占满带宽。
  */
 export const MediaPhotoPreviewImage = ({
@@ -58,10 +35,22 @@ export const MediaPhotoPreviewImage = ({
   alt,
   zoomed,
 }: MediaPhotoPreviewImageProps) => {
-  const thumbSrc = useMediaThumbSrc(thumbUrl, { paused: false })
-  const originalSrc = useMediaOriginalSrc(originalUrl)
+  const subscribeOriginal = useCallback(
+    (onStoreChange: () => void) =>
+      mediaOriginalLoader.subscribe(originalUrl, onStoreChange),
+    [originalUrl]
+  )
+  const getOriginalSnapshot = useCallback(
+    () => mediaOriginalLoader.getCached(originalUrl),
+    [originalUrl]
+  )
+  const originalSrc = useSyncExternalStore(
+    subscribeOriginal,
+    getOriginalSnapshot,
+    () => null
+  )
 
-  // 原图下载期间暂停后台网格缩略图拉取，把浏览器连接与带宽全部让给当前大图。
+  // 原图下载期间立即暂停并中止在飞的缩略图请求，把浏览器连接与后端资源全部让给当前大图。
   useEffect(() => {
     if (originalSrc) return
     mediaThumbLoader.suspend()
@@ -69,6 +58,18 @@ export const MediaPhotoPreviewImage = ({
       mediaThumbLoader.resume()
     }
   }, [originalSrc])
+
+  // 在 suspend 之后再发起原图请求，避免与尚未中止的缩略图抢占 HTTP/1.1 连接槽位。
+  useEffect(() => {
+    if (originalSrc) return
+    const task = mediaOriginalLoader.load(originalUrl)
+    return () => {
+      task.cancel()
+    }
+  }, [originalSrc, originalUrl])
+
+  // 缩略图已命中内存缓存时会同步返回零白屏垫底；未命中且原图仍在加载时不额外抢占连接。
+  const thumbSrc = useMediaThumbSrc(thumbUrl, { paused: !originalSrc })
 
   const displaySrc = originalSrc ?? thumbSrc
   const loadingOriginal = !originalSrc

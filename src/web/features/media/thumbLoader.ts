@@ -24,6 +24,7 @@ type QueueItem = {
   url: string
   subscribers: Set<Subscriber>
   running: boolean
+  preempted: boolean
   controller: AbortController
 }
 
@@ -61,6 +62,7 @@ export class MediaThumbLoader {
   private readonly fetcher: ThumbFetcher
   private runningCount = 0
   private suspendCount = 0
+  private readonly runningItems = new Set<QueueItem>()
   private readonly pending: QueueItem[] = []
   private readonly itemsByUrl = new Map<string, QueueItem>()
   private readonly cache = new Map<string, string>()
@@ -78,9 +80,18 @@ export class MediaThumbLoader {
       options?.fetcher ?? createDefaultThumbFetcher(options?.priority)
   }
 
-  /** 暂停启动新请求（例如正在查看/下载大图原图时，把浏览器并发连接让给原图）。 */
+  /**
+   * 暂停缩略图加载并立即中止在飞请求（放回队列等待 resume 后重拉），
+   * 例如点开原图时瞬间释放 HTTP/1.1 连接池并通知后端取消当前缩略图计算。
+   */
   suspend(): void {
     this.suspendCount += 1
+    if (this.suspendCount === 1) {
+      for (const item of this.runningItems) {
+        item.preempted = true
+        item.controller.abort()
+      }
+    }
   }
 
   resume(): void {
@@ -130,6 +141,7 @@ export class MediaThumbLoader {
         url,
         subscribers: new Set(),
         running: false,
+        preempted: false,
         controller: new AbortController(),
       }
       this.itemsByUrl.set(url, item)
@@ -252,7 +264,9 @@ export class MediaThumbLoader {
         continue
       }
       item.running = true
+      item.preempted = false
       this.runningCount += 1
+      this.runningItems.add(item)
       void this.runItem(item)
     }
   }
@@ -264,12 +278,14 @@ export class MediaThumbLoader {
     } catch {
       result = null
     } finally {
-      this.itemsByUrl.delete(item.url)
+      this.runningItems.delete(item)
       this.runningCount -= 1
 
-      if (result && !item.controller.signal.aborted) {
-        this.putCache(item.url, result)
-      } else {
+      if (
+        item.preempted &&
+        item.subscribers.size > 0 &&
+        (!result || item.controller.signal.aborted)
+      ) {
         if (
           result &&
           typeof URL !== "undefined" &&
@@ -278,16 +294,36 @@ export class MediaThumbLoader {
           URL.revokeObjectURL(result)
           result = null
         }
-        this.notify(item.url)
-      }
+        item.running = false
+        item.preempted = false
+        item.controller = new AbortController()
+        this.pending.push(item)
+        this.drain()
+      } else {
+        this.itemsByUrl.delete(item.url)
 
-      for (const subscriber of item.subscribers) {
-        if (!subscriber.canceled) {
-          subscriber.resolve(result)
+        if (result && !item.controller.signal.aborted) {
+          this.putCache(item.url, result)
+        } else {
+          if (
+            result &&
+            typeof URL !== "undefined" &&
+            typeof URL.revokeObjectURL === "function"
+          ) {
+            URL.revokeObjectURL(result)
+            result = null
+          }
+          this.notify(item.url)
         }
+
+        for (const subscriber of item.subscribers) {
+          if (!subscriber.canceled) {
+            subscriber.resolve(result)
+          }
+        }
+        item.subscribers.clear()
+        this.drain()
       }
-      item.subscribers.clear()
-      this.drain()
     }
   }
 }
