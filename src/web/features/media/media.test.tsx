@@ -1203,4 +1203,55 @@ describe("media feature pages", () => {
     await user.click(screen.getByRole("button", { name: "媒体库" }))
     expect(onChangeSection).toHaveBeenCalledWith("library")
   })
+
+  it("初次加载时展示加载占位而非共 0 项，加载失败立即提示并支持重试", async () => {
+    const user = userEvent.setup()
+    const deferred: { reject?: (err: Error) => void } = {}
+    mockClientApi.fetchMediaFolders.mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          deferred.reject = reject
+        })
+    )
+    mockClientApi.queryMediaItemsBasic.mockImplementationOnce(
+      () => new Promise(() => {})
+    )
+
+    renderWithQuery(<MediaLibraryPanel visibleKinds={["photos"]} />)
+
+    expect(
+      screen.getAllByText("正在加载媒体库…").length
+    ).toBeGreaterThanOrEqual(2)
+    expect(screen.queryByText(/共 0 项/)).toBeNull()
+
+    deferred.reject?.(new Error("后端返回 500"))
+    expect(await screen.findByText("加载媒体库失败：后端返回 500")).toBeTruthy()
+
+    mockMediaLibrary({
+      lastScannedAt: 2000,
+      folders: [
+        {
+          id: "f1",
+          path: "/tmp/media",
+          label: "媒体目录",
+          createdAt: 1000,
+        },
+      ],
+      items: [
+        {
+          id: "p1",
+          folderId: "f1",
+          kind: "photos",
+          name: "recovered.jpg",
+          path: "/tmp/media/recovered.jpg",
+          ext: "jpg",
+          size: 1024,
+          mtimeMs: 3000,
+        },
+      ],
+    })
+
+    await user.click(screen.getByRole("button", { name: "重试" }))
+    expect(await screen.findByText("共 1 项（图片 1）")).toBeTruthy()
+  })
 })

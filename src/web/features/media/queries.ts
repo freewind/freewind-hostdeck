@@ -165,6 +165,7 @@ export const useMediaLibraryQuery = (enabled = true) =>
       }
     },
     enabled,
+    retry: false,
   })
 
 export const useMediaTrashQuery = (enabled = true) =>
@@ -172,6 +173,7 @@ export const useMediaTrashQuery = (enabled = true) =>
     queryKey: mediaKeys.trash(),
     queryFn: ({ signal }) => fetchMediaTrash({ signal }),
     enabled,
+    retry: false,
   })
 
 export const useDiscoverMediaFoldersQuery = (enabled: boolean) => {

@@ -109,16 +109,24 @@ describe("FreewindFsIndexClient (real CLI with temp --data-dir)", () => {
     expect(searchRes.items[0]?.name).toBe("Button.tsx")
     expect(searchRes.debug).toBeDefined()
 
+    let metaTotal: number | null = null
     const streamed: string[] = []
     const streamRes = await client.searchStream({
       roots: [rootDir],
       kind: "file",
       ext: ["ts", "tsx"],
       limit: 0,
+      onMeta: (meta) => {
+        expect(meta.type).toBe("meta")
+        expect(streamed.length).toBe(0)
+        metaTotal = meta.total_matches
+      },
       onItem: (item) => {
         streamed.push(item.name)
       },
     })
+    expect(metaTotal).toBe(2)
+    expect(streamRes.totalMatches).toBe(2)
     expect(streamRes.count).toBe(2)
     expect(streamed.sort()).toEqual(["Button.tsx", "index.ts"])
 

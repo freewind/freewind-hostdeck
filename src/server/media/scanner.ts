@@ -1251,7 +1251,7 @@ const resolveMediaSearchContext = async (
 
 /**
  * 轻量列表：只输出排序、分组、渲染缩略图所需基础字段，不查 media_meta。
- * 传 `onBatch` 时边扫描边分批吐出并回报已获取条数；传 `onTotal` 时先用一次轻量计数查询给出总数。
+ * 传 `onBatch` 时边扫描边分批吐出并回报已获取条数；传 `onTotal` 时直接通过流式搜索首行 meta 给出总数。
  */
 const collectMediaItemsBasic = async (
   store: MediaStore,
@@ -1299,32 +1299,16 @@ const collectMediaItemsBasic = async (
     await options.onBatch(chunk, received)
   }
 
-  // 总数先报给流式调用方（不改变筛选语义时才可用单次轻量查询求出）。
-  if (
-    options.onTotal &&
-    !keywordLower &&
-    !body.favoriteOnly &&
-    !body.excludeFavorites
-  ) {
-    const countRes = await client.search({
-      roots: searchTargets.map((t) => t.searchRoot),
-      kind: "file",
-      noHidden: true,
-      ext: extensions,
-      exclude: excludeRules,
-      maxDepth: body.recursive ? MAX_SCAN_DEPTH : 1,
-      sort: "path",
-      order: "asc",
-      limit: 1,
-      signal: options.signal,
-    })
-    await options.onTotal(countRes.total_matches)
-  }
+  // 按 searchRoot 长度降序排列，便于将多根目录单次流式结果归属到最精确的 target。
+  const targetsBySpecificity = [...searchTargets].sort(
+    (a, b) => b.searchRoot.length - a.searchRoot.length
+  )
+  const canReportTotalDirectly =
+    !keywordLower && !body.favoriteOnly && !body.excludeFavorites
 
-  for (const target of searchTargets) {
-    if (options.signal?.aborted) break
+  if (!options.signal?.aborted) {
     await client.searchStream({
-      roots: [target.searchRoot],
+      roots: searchTargets.map((t) => t.searchRoot),
       kind: "file",
       noHidden: true,
       ext: extensions,
@@ -1332,13 +1316,24 @@ const collectMediaItemsBasic = async (
       maxDepth: body.recursive ? MAX_SCAN_DEPTH : 1,
       limit: 0,
       signal: options.signal,
+      onMeta: async (meta) => {
+        if (options.onTotal && canReportTotalDirectly) {
+          await options.onTotal(meta.total_matches)
+        }
+      },
       onItem: async (file) => {
         const kind = detectMediaKind(file.name)
         if (!kind) return
         if (kindFilter && !kindFilter.has(kind)) return
 
+        const normalizedFilePath = normalizeMediaPath(file.path)
         const itemDir = normalizeMediaPath(path.dirname(file.path))
-        if (!body.recursive && itemDir !== target.searchRoot) return
+        const target = body.recursive
+          ? targetsBySpecificity.find((t) =>
+              isPathInsideRoot(normalizedFilePath, t.searchRoot)
+            )
+          : targetsBySpecificity.find((t) => itemDir === t.searchRoot)
+        if (!target) return
 
         if (keywordLower) {
           const relPath = path
@@ -1352,7 +1347,7 @@ const collectMediaItemsBasic = async (
           }
         }
 
-        const isFavorite = favoritePaths.has(normalizeMediaPath(file.path))
+        const isFavorite = favoritePaths.has(normalizedFilePath)
         if (body.favoriteOnly && !isFavorite) return
         if (body.excludeFavorites && isFavorite) return
 

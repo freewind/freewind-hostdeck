@@ -98,6 +98,12 @@ export type CliEntryItem = {
   score?: number
 }
 
+export type CliSearchStreamMeta = {
+  type: "meta"
+  total_matches: number
+  elapsed_ms: number
+}
+
 export type CliSearchResponse = {
   roots: string[]
   keyword: string | null
@@ -614,9 +620,27 @@ export class FreewindFsIndexClient {
 
   async searchStream(
     options: FsIndexSearchOptions & {
+      onMeta?: (meta: CliSearchStreamMeta) => void | Promise<void>
       onItem: (item: CliEntryItem) => void | Promise<void>
     }
-  ): Promise<{ count: number }> {
+  ): Promise<{ count: number; totalMatches: number }> {
+    let count = 0
+    let totalMatches = 0
+    let sawMeta = false
+    const handleLine = async (trimmed: string) => {
+      if (!trimmed) return
+      const parsed = JSON.parse(trimmed) as CliSearchStreamMeta | CliEntryItem
+      if (!sawMeta) {
+        sawMeta = true
+        const meta = parsed as CliSearchStreamMeta
+        totalMatches = meta.total_matches
+        await options.onMeta?.(meta)
+        return
+      }
+      count += 1
+      await options.onItem(parsed as CliEntryItem)
+    }
+
     if (this.httpBaseUrl) {
       const url = `${this.httpBaseUrl}/api/search`
       let res: Response
@@ -654,7 +678,6 @@ export class FreewindFsIndexClient {
           errMsg
         )
       }
-      let count = 0
       if (res.body) {
         const reader = res.body.getReader()
         const decoder = new TextDecoder()
@@ -669,20 +692,14 @@ export class FreewindFsIndexClient {
             while (nl >= 0) {
               const trimmed = buffer.slice(0, nl).trim()
               buffer = buffer.slice(nl + 1)
-              if (trimmed) {
-                const item = JSON.parse(trimmed) as CliEntryItem
-                count += 1
-                await options.onItem(item)
-              }
+              await handleLine(trimmed)
               nl = buffer.indexOf("\n")
             }
           }
           buffer += decoder.decode()
           const tail = buffer.trim()
           if (tail && !options.signal?.aborted) {
-            const item = JSON.parse(tail) as CliEntryItem
-            count += 1
-            await options.onItem(item)
+            await handleLine(tail)
           }
         } finally {
           reader.releaseLock()
@@ -691,7 +708,7 @@ export class FreewindFsIndexClient {
       if (options.signal?.aborted) {
         throw new Error("已取消")
       }
-      return { count }
+      return { count, totalMatches }
     }
 
     const args = buildSearchArgs(options, "jsonl")
@@ -712,17 +729,12 @@ export class FreewindFsIndexClient {
       child.once("close", (code) => resolve(code))
     })
 
-    let count = 0
     if (child.stdout) {
       const rl = createInterface({ input: child.stdout, crlfDelay: Infinity })
       try {
         for await (const line of rl) {
           if (options.signal?.aborted) break
-          const trimmed = line.trim()
-          if (!trimmed) continue
-          const item = JSON.parse(trimmed) as CliEntryItem
-          count += 1
-          await options.onItem(item)
+          await handleLine(line.trim())
         }
       } finally {
         rl.close()
@@ -741,7 +753,7 @@ export class FreewindFsIndexClient {
         stderr
       )
     }
-    return { count }
+    return { count, totalMatches }
   }
 
   browse(options: FsIndexBrowseOptions): Promise<CliBrowseResponse> {

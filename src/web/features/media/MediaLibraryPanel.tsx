@@ -833,6 +833,12 @@ export const MediaLibraryPanel = ({
   const scrollKey = `${mode}\0${visibleKinds.join(",")}\0${effectiveSelectedDirPath}\0${searchQuery}`
 
   const summaryText = useMemo(() => {
+    if (query.isLoading) {
+      return isTrash ? "正在加载回收站…" : "正在加载媒体库…"
+    }
+    if (query.isError && !query.data) {
+      return isTrash ? "加载媒体回收站失败" : "加载媒体库失败"
+    }
     const parts = visibleKinds.map(
       (kind) => `${MEDIA_KIND_LABELS[kind]} ${countsByKind[kind]}`
     )
@@ -840,7 +846,16 @@ export const MediaLibraryPanel = ({
       return `回收站 · 共 ${items.length} 项（${parts.join(" · ")}）${trashDir ? ` · ${trashDir}` : ""}`
     }
     return `共 ${items.length} 项（${parts.join(" · ")}）`
-  }, [countsByKind, isTrash, items.length, trashDir, visibleKinds])
+  }, [
+    countsByKind,
+    isTrash,
+    items.length,
+    query.data,
+    query.isError,
+    query.isLoading,
+    trashDir,
+    visibleKinds,
+  ])
 
   const scanProgressText = useMemo(() => {
     if (!scanMutation.isPending) return null
@@ -973,11 +988,32 @@ export const MediaLibraryPanel = ({
         </div>
 
         {query.isError ? (
-          <div className="rounded-md border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive">
-            {isTrash ? "加载媒体回收站失败" : "加载媒体库失败"}：
-            {query.error.message}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive">
+            <span>
+              {isTrash ? "加载媒体回收站失败" : "加载媒体库失败"}：
+              {query.error.message}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={query.isFetching}
+              onClick={() => void query.refetch()}
+            >
+              <RefreshCw
+                className={`size-3.5 ${query.isFetching ? "animate-spin" : ""}`}
+              />
+              重试
+            </Button>
           </div>
-        ) : isTrash && !trashReadable && !query.isLoading ? (
+        ) : query.isLoading ? (
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-lg border border-dashed p-8 text-center">
+            <Spinner className="size-8 text-muted-foreground" />
+            <p className="text-sm text-muted-foreground">
+              {isTrash ? "正在加载回收站…" : "正在加载媒体库…"}
+            </p>
+          </div>
+        ) : isTrash && !trashReadable ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-lg border border-dashed p-8 text-center">
             <Trash2 className="size-10 text-muted-foreground" />
             <div className="max-w-md space-y-1">
@@ -1001,7 +1037,7 @@ export const MediaLibraryPanel = ({
               重试
             </Button>
           </div>
-        ) : !isTrash && folders.length === 0 && !query.isLoading ? (
+        ) : !isTrash && folders.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-lg border border-dashed p-8 text-center">
             <Images className="size-10 text-muted-foreground" />
             <div className="space-y-1">
@@ -1015,7 +1051,7 @@ export const MediaLibraryPanel = ({
               添加媒体目录
             </Button>
           </div>
-        ) : items.length === 0 && !query.isLoading ? (
+        ) : items.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-lg border border-dashed p-8 text-center">
             {!isTrash && scanMutation.isPending ? (
               <>
