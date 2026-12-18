@@ -37,6 +37,7 @@ import {
   queryMediaItemsBatch,
   scanMediaLibrary,
   setMediaFavorites,
+  setMediaTrashed,
   streamMediaItemsBasic,
 } from "./scanner"
 import type { MediaStore } from "./store"
@@ -275,6 +276,15 @@ export const createMediaApp = (
       const body = c.req.valid("json")
       try {
         const result = setMediaFavorites(store, body.ids, body.favorite)
+        return c.json(result, 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(mediaRoutes.setMediaTrashed, (c) => {
+      const body = c.req.valid("json")
+      try {
+        const result = setMediaTrashed(store, body.ids, body.trashed)
         return c.json(result, 200)
       } catch (error) {
         return respondPublicError(c, error)

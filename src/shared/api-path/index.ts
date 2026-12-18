@@ -170,6 +170,7 @@ export const ApiPath = {
   mediaDiscover: `${API_BASE}/media/discover`,
   mediaDiscoverStream: `${API_BASE}/media/discover/stream`,
   mediaFavoriteItems: `${API_BASE}/media/items/favorite`,
+  mediaTrashItems: `${API_BASE}/media/items/trash`,
   mediaDeleteItems: `${API_BASE}/media/items/delete`,
   mediaDeleteDirectory: `${API_BASE}/media/directories/delete`,
   mediaVideoSamples: `${API_BASE}/media/directories/video-samples`,

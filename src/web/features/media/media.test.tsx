@@ -1127,21 +1127,18 @@ describe("media feature pages", () => {
     ).toBeTruthy()
   })
 
-  it("支持切换到独立媒体回收站视图查看内容并执行永久删除，无权限时给出明确提示", async () => {
+  it("支持切换到回收站视图查看标记为回收的媒体并执行永久删除", async () => {
     const user = userEvent.setup()
     mockClientApi.fetchMediaTrash.mockResolvedValue({
-      trashDir: "/Users/tester/.Trash",
-      readable: true,
-      error: null,
       lastScannedAt: 5000,
       items: [
         {
           id: "trash-photo-1",
-          folderId: "__trash__",
+          folderId: "folder-1",
           kind: "photos",
           name: "old-pic.jpg",
-          path: "/Users/tester/.Trash/old-pic.jpg",
-          dirPath: "/Users/tester/.Trash",
+          path: "/Users/tester/photos/old-pic.jpg",
+          dirPath: "/Users/tester/photos",
           ext: "jpg",
           size: 512,
           mtimeMs: 4000,
@@ -1150,6 +1147,8 @@ describe("media feature pages", () => {
           durationSec: null,
           streamPath: "/api/media/stream/trash-photo-1",
           thumbPath: "/api/media/thumb/trash-photo-1",
+          favorite: false,
+          trashed: true,
         },
       ],
     })
@@ -1187,18 +1186,6 @@ describe("media feature pages", () => {
         { permanent: true }
       )
     })
-
-    // 无权限读取回收站时展示明确提示
-    mockClientApi.fetchMediaTrash.mockResolvedValue({
-      trashDir: "/Users/tester/.Trash",
-      readable: false,
-      error: "文件索引无权读取系统废纸篓",
-      lastScannedAt: 5000,
-      items: [],
-    })
-    await user.click(screen.getByRole("button", { name: "刷新" }))
-    expect(await screen.findByText("无法读取系统回收站")).toBeTruthy()
-    expect(screen.getByText("文件索引无权读取系统废纸篓")).toBeTruthy()
 
     // 点击切回媒体库
     await user.click(screen.getByRole("button", { name: "媒体库" }))

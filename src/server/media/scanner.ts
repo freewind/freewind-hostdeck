@@ -4,7 +4,6 @@ import os from "node:os"
 import path from "node:path"
 import { promisify } from "node:util"
 import { findCliBin, resolveCliBin } from "@server/common/cli"
-import { resolveTrashDir } from "@server/common/file-actions"
 import { PublicOperationError } from "@server/common/public-error"
 import {
   type FreewindFsIndexClient,
@@ -43,10 +42,6 @@ const execFileAsync = promisify(execFile)
 const MEDIA_API_VERSION = 1
 const MAX_SCAN_DEPTH = 12
 const SKIP_DIR_NAMES = [".git", "node_modules", ".Trash", "$RECYCLE.BIN"]
-const TRASH_SKIP_DIR_NAMES = [".git", "node_modules"]
-
-/** 媒体库回收站条目的虚拟 folderId，不与任何已配置目录冲突。 */
-export const MEDIA_TRASH_FOLDER_ID = "__trash__"
 
 /** 使用可逆 base64url 编码真实路径作为媒体条目 ID，消除对本地 SQLite 映射表的依赖。 */
 export const mediaItemIdFor = (
@@ -87,6 +82,7 @@ export const buildMediaItem = (input: {
   height: number | null
   durationSec: number | null
   favorite?: boolean
+  trashed?: boolean
   attrs?: Record<string, unknown>
 }): MediaItem => {
   const { streamPath, thumbPath } = buildMediaItemPaths(input.id)
@@ -106,6 +102,7 @@ export const buildMediaItem = (input: {
     streamPath,
     thumbPath,
     favorite: input.favorite === true,
+    trashed: input.trashed === true,
     ...(input.attrs !== undefined ? { attrs: input.attrs } : {}),
   }
 }
@@ -297,6 +294,7 @@ export const listMediaItemsFromIndex = async (
   }
 
   const favoritePaths = store.listFavoritePaths()
+  const trashPaths = store.listTrashPaths()
   const rawEntries: {
     id: string
     kind: MediaKind
@@ -355,6 +353,7 @@ export const listMediaItemsFromIndex = async (
       height: meta?.height ?? null,
       durationSec: meta?.durationSec ?? null,
       favorite: favoritePaths.has(entry.path),
+      trashed: trashPaths.has(entry.path),
     })
   })
 
@@ -368,8 +367,7 @@ export const listMediaItemsFromIndex = async (
 }
 
 /**
- * 通过 freewind-fs-index 读取系统废纸篓中的媒体文件（独立于已配置媒体目录）。
- * 注意：`.Trash` 本身是隐藏目录，检索时不得传 `noHidden: true` 或排除 `.Trash/`。
+ * 读取已打上「回收」标记的媒体文件：直接按 media_trash 表中的路径读取 stat 与元信息（无需全量扫描）。
  */
 export const listMediaTrashItems = async (
   store: MediaStore,
@@ -378,70 +376,50 @@ export const listMediaTrashItems = async (
     signal?: AbortSignal
   }
 ): Promise<MediaTrashResponse> => {
-  const trashDir = normalizeMediaPath(resolveTrashDir())
-  const client = options?.fsIndex ?? getFsIndexClient()
-  const status = await client.status(options?.signal)
-  if (!status.ready) {
-    return {
-      trashDir,
-      items: [],
-      lastScannedAt: null,
-      readable: false,
-      error: "文件索引尚未就绪，请先在「文件索引」中建立索引",
-    }
+  const trashPaths = store.listTrashPaths()
+  if (trashPaths.size === 0) {
+    return { items: [], lastScannedAt: Date.now() }
   }
 
-  const skippedTrash = status.skipped_paths.find(
-    (entry) => normalizeMediaPath(entry.path) === trashDir
-  )
-  if (skippedTrash) {
-    return {
-      trashDir,
-      items: [],
-      lastScannedAt: status.updated_at_ms,
-      readable: false,
-      error:
-        "文件索引无权读取系统废纸篓，请在系统设置「隐私与安全性 → 完全磁盘访问权限」中为 freewind-fs-index 授权后刷新",
-    }
-  }
-
+  const folders = store.listFolders()
+  const favoritePaths = store.listFavoritePaths()
   const rawEntries: {
     id: string
     kind: MediaKind
+    folderId: string
     path: string
     name: string
     size: number
     mtimeMs: number
   }[] = []
-  const seenIds = new Set<string>()
-  const extensions = [...ALL_MEDIA_EXTENSIONS]
-  const excludeRules = TRASH_SKIP_DIR_NAMES.map((name) => `${name}/`)
 
-  await client.searchStream({
-    roots: [trashDir],
-    kind: "file",
-    noHidden: false,
-    ext: extensions,
-    exclude: excludeRules,
-    maxDepth: MAX_SCAN_DEPTH,
-    limit: 0,
-    signal: options?.signal,
-    onItem: (file) => {
-      const kind = detectMediaKind(file.name)
-      if (!kind) return
-      const id = mediaItemIdFor(kind, file.path)
-      if (seenIds.has(id)) return
-      seenIds.add(id)
-      rawEntries.push({
-        id,
-        kind,
-        path: file.path,
-        name: file.name,
-        size: file.size,
-        mtimeMs: file.mtime_ms,
-      })
-    },
-  })
+  for (const rawPath of trashPaths) {
+    if (options?.signal?.aborted) break
+    const normalizedPath = normalizeMediaPath(rawPath)
+    const matchedFolder = folders.find((folder) =>
+      isPathInsideRoot(normalizedPath, folder.path)
+    )
+    if (!matchedFolder) continue
+    const name = path.basename(normalizedPath)
+    const kind = detectMediaKind(name)
+    if (!kind) continue
+    let stat: ReturnType<typeof statSync>
+    try {
+      stat = statSync(normalizedPath)
+    } catch {
+      continue
+    }
+    if (!stat.isFile()) continue
+    rawEntries.push({
+      id: mediaItemIdFor(kind, normalizedPath),
+      kind,
+      folderId: matchedFolder.id,
+      path: normalizedPath,
+      name,
+      size: stat.size,
+      mtimeMs: Math.floor(stat.mtimeMs),
+    })
+  }
 
   const metaMap = store.getMetaBatch(rawEntries)
   const items: MediaItem[] = rawEntries.map((entry) => {
@@ -449,7 +427,7 @@ export const listMediaTrashItems = async (
     return buildMediaItem({
       id: entry.id,
       kind: entry.kind,
-      folderId: MEDIA_TRASH_FOLDER_ID,
+      folderId: entry.folderId,
       path: entry.path,
       name: entry.name,
       size: entry.size,
@@ -457,6 +435,8 @@ export const listMediaTrashItems = async (
       width: meta?.width ?? null,
       height: meta?.height ?? null,
       durationSec: meta?.durationSec ?? null,
+      favorite: favoritePaths.has(entry.path),
+      trashed: true,
     })
   })
 
@@ -467,11 +447,8 @@ export const listMediaTrashItems = async (
   )
 
   return {
-    trashDir,
     items,
-    lastScannedAt: status.updated_at_ms,
-    readable: true,
-    error: null,
+    lastScannedAt: Date.now(),
   }
 }
 
@@ -603,6 +580,7 @@ export const scanMediaLibrary = async (
   options?.onProgress?.(snapshotProgress("scanning"))
 
   const favoritePaths = store.listFavoritePaths()
+  const trashPaths = store.listTrashPaths()
 
   const pushCandidate = (
     folderId: string,
@@ -632,6 +610,7 @@ export const scanMediaLibrary = async (
       height: meta?.height ?? null,
       durationSec: meta?.durationSec ?? null,
       favorite: favoritePaths.has(filePath),
+      trashed: trashPaths.has(filePath),
     })
     discovered.push(item)
     counts[kind] += 1
@@ -1157,6 +1136,7 @@ type MediaSearchContext = {
   excludeRules: string[]
   keywordLower: string
   favoritePaths: Set<string>
+  trashPaths: Set<string>
 }
 
 /**
@@ -1245,6 +1225,7 @@ const resolveMediaSearchContext = async (
       excludeRules: SKIP_DIR_NAMES.map((name) => `${name}/`),
       keywordLower: params.keyword?.trim().toLowerCase() ?? "",
       favoritePaths: store.listFavoritePaths(),
+      trashPaths: store.listTrashPaths(),
     },
   }
 }
@@ -1281,6 +1262,7 @@ const collectMediaItemsBasic = async (
     excludeRules,
     keywordLower,
     favoritePaths,
+    trashPaths,
     statusUpdatedAt,
   } = resolved.context
   const client = options.fsIndex ?? getFsIndexClient()
@@ -1348,6 +1330,7 @@ const collectMediaItemsBasic = async (
         }
 
         const isFavorite = favoritePaths.has(normalizedFilePath)
+        const isTrashed = trashPaths.has(normalizedFilePath)
         if (body.favoriteOnly && !isFavorite) return
         if (body.excludeFavorites && isFavorite) return
 
@@ -1368,6 +1351,7 @@ const collectMediaItemsBasic = async (
           streamPath,
           thumbPath,
           favorite: isFavorite,
+          trashed: isTrashed,
         }
         if (options.onBatch) {
           batch.push(item)
@@ -1482,6 +1466,34 @@ export const setMediaFavorites = (
   return { updatedIds, favorite }
 }
 
+/**
+ * 设置「回收」标记：只接受落在已配置媒体目录内的条目，不移动原文件。
+ */
+export const setMediaTrashed = (
+  store: MediaStore,
+  ids: readonly string[],
+  trashed: boolean
+): { updatedIds: string[]; trashed: boolean } => {
+  const folders = store.listFolders()
+  const paths: string[] = []
+  const updatedIds: string[] = []
+  for (const rawId of ids) {
+    const id = rawId.trim()
+    if (!id) continue
+    const decoded = decodeMediaItemPath(id)
+    if (!decoded) continue
+    const normalized = normalizeMediaPath(decoded)
+    const inside = folders.some((folder) =>
+      isPathInsideRoot(normalized, folder.path)
+    )
+    if (!inside) continue
+    paths.push(normalized)
+    updatedIds.push(id)
+  }
+  store.setTrashed(paths, trashed)
+  return { updatedIds, trashed }
+}
+
 /** 获取单条媒体详情，优先复用 fs-index 扩展属性，必要时按需执行 ffprobe 并回写缓存。 */
 export const getMediaItemDetail = async (
   store: MediaStore,
@@ -1501,10 +1513,7 @@ export const getMediaItemDetail = async (
   const matchedFolder = folders.find((folder) =>
     isPathInsideRoot(normalizedPath, folder.path)
   )
-  const trashDir = normalizeMediaPath(resolveTrashDir())
-  const insideTrash = isPathInsideRoot(normalizedPath, trashDir)
-  const effectiveFolderId =
-    matchedFolder?.id ?? (insideTrash ? MEDIA_TRASH_FOLDER_ID : null)
+  const effectiveFolderId = matchedFolder?.id ?? null
   if (!effectiveFolderId || !existsSync(normalizedPath)) {
     throw new PublicOperationError(404, "媒体文件不存在")
   }
@@ -1567,6 +1576,7 @@ export const getMediaItemDetail = async (
     height,
     durationSec,
     favorite: store.isFavorite(normalizedPath),
+    trashed: store.isTrashed(normalizedPath),
   })
 
   return { item, probe: probeInfo }

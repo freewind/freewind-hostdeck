@@ -20,10 +20,6 @@ import { pipeline } from "node:stream/promises"
 import { promisify } from "node:util"
 import { resolveCliBin } from "@server/common/cli"
 import {
-  moveToTrashWithDest,
-  resolveTrashDir,
-} from "@server/common/file-actions"
-import {
   type AppEnv,
   type AppHono,
   streamToWebResponse,
@@ -302,22 +298,6 @@ export const isPathInsideConfiguredFolders = (
   })
 }
 
-export const isPathInsideTrashDir = (targetPath: string): boolean => {
-  let realTarget: string
-  let realTrash: string
-  try {
-    const lst = lstatSync(targetPath)
-    if (lst.isSymbolicLink() || !lst.isFile()) return false
-    realTarget = realpathSync(targetPath)
-    realTrash = realpathSync(resolveTrashDir())
-  } catch {
-    return false
-  }
-  return (
-    realTarget === realTrash || realTarget.startsWith(`${realTrash}${path.sep}`)
-  )
-}
-
 const resolveMediaItemById = (
   store: MediaStore,
   itemId: string
@@ -330,11 +310,7 @@ const resolveMediaItemById = (
   mtimeMs: number
 } | null => {
   const decoded = decodeMediaItemPath(itemId)
-  if (
-    !decoded ||
-    (!isPathInsideConfiguredFolders(store, decoded) &&
-      !isPathInsideTrashDir(decoded))
-  ) {
+  if (!decoded || !isPathInsideConfiguredFolders(store, decoded)) {
     return null
   }
   const name = path.basename(decoded)
@@ -1019,6 +995,25 @@ export const registerMediaTransferEndpoints = (
   })
 }
 
+const collectMediaFilePathsRecursive = (dirPath: string): string[] => {
+  const files: string[] = []
+  try {
+    const entries = readdirSync(dirPath, { withFileTypes: true })
+    for (const entry of entries) {
+      const fullPath = path.join(dirPath, entry.name)
+      if (entry.isSymbolicLink()) continue
+      if (entry.isDirectory()) {
+        files.push(...collectMediaFilePathsRecursive(fullPath))
+      } else if (entry.isFile() && detectMediaKind(entry.name)) {
+        files.push(fullPath)
+      }
+    }
+  } catch {
+    // 忽略无权读取的子项
+  }
+  return files
+}
+
 export const deleteMediaItemsSafe = async (
   store: MediaStore,
   ids: readonly string[],
@@ -1030,13 +1025,12 @@ export const deleteMediaItemsSafe = async (
   deletedIds: string[]
   failed: { id: string; reason: string }[]
   message: string
-  trashed?: { sourcePath: string; trashPath: string }[]
 }> => {
   const permanent = options?.permanent === true
   const verb = permanent ? "永久删除" : "回收"
   const deletedIds: string[] = []
   const deletedPaths: string[] = []
-  const trashed: { sourcePath: string; trashPath: string }[] = []
+  const markedTrashPaths: string[] = []
   const failed: { id: string; reason: string }[] = []
 
   for (const id of ids) {
@@ -1045,28 +1039,18 @@ export const deleteMediaItemsSafe = async (
       failed.push({ id, reason: "记录不存在" })
       continue
     }
-    const inConfigured = isPathInsideConfiguredFolders(store, decoded)
-    const inTrash = !inConfigured && isPathInsideTrashDir(decoded)
-    if (!inConfigured && !inTrash) {
+    if (!isPathInsideConfiguredFolders(store, decoded)) {
       failed.push({ id, reason: "文件不在已配置目录内或已不存在" })
-      continue
-    }
-    if (inTrash && !permanent) {
-      failed.push({
-        id,
-        reason: "该文件已在废纸篓中，如需清理请执行永久删除",
-      })
       continue
     }
     try {
       if (permanent) {
         unlinkSync(decoded)
+        deletedPaths.push(decoded)
       } else {
-        const moved = await moveToTrashWithDest(decoded)
-        trashed.push({ sourcePath: decoded, trashPath: moved.dest })
+        markedTrashPaths.push(decoded)
       }
       deletedIds.push(id)
-      deletedPaths.push(decoded)
     } catch (error) {
       failed.push({
         id,
@@ -1075,6 +1059,9 @@ export const deleteMediaItemsSafe = async (
     }
   }
 
+  if (markedTrashPaths.length > 0) {
+    store.setTrashed(markedTrashPaths, true)
+  }
   if (deletedPaths.length > 0) {
     store.deleteMetaByPaths(deletedPaths)
     options?.onDeletedPaths?.(deletedPaths)
@@ -1086,7 +1073,6 @@ export const deleteMediaItemsSafe = async (
       deletedIds.length > 0
         ? `已${verb} ${deletedIds.length} 个文件${failed.length > 0 ? `，${failed.length} 个失败` : ""}`
         : `没有文件被${verb}`,
-    ...(trashed.length > 0 ? { trashed } : {}),
   }
 }
 
@@ -1098,7 +1084,6 @@ export const deleteMediaDirectorySafe = async (
   deletedDirPath: string
   removedItemCount: number
   message: string
-  trashPath?: string
 }> => {
   const permanent = options?.permanent === true
   const trimmed = rawDirPath.trim()
@@ -1139,23 +1124,23 @@ export const deleteMediaDirectorySafe = async (
     throw new PublicOperationError(403, "目录不在已配置的媒体库范围内")
   }
 
-  const removedItemCount = countMediaFilesRecursive(realTarget)
-  let trashPath: string | undefined
-  if (permanent) {
-    rmSync(realTarget, { recursive: true, force: false })
-  } else {
-    const moved = await moveToTrashWithDest(realTarget)
-    trashPath = moved.dest
-  }
-  store.deleteMetaByPrefix(realTarget)
-
   const label = path.basename(realTarget) || realTarget
+  if (permanent) {
+    const removedItemCount = countMediaFilesRecursive(realTarget)
+    rmSync(realTarget, { recursive: true, force: false })
+    store.deleteMetaByPrefix(realTarget)
+    return {
+      deletedDirPath: realTarget,
+      removedItemCount,
+      message: `已从磁盘永久删除目录：${label}`,
+    }
+  }
+
+  const mediaPaths = collectMediaFilePathsRecursive(realTarget)
+  store.setTrashed(mediaPaths, true)
   return {
     deletedDirPath: realTarget,
-    removedItemCount,
-    message: permanent
-      ? `已从磁盘永久删除目录：${label}`
-      : `已回收目录至废纸篓：${label}`,
-    ...(trashPath ? { trashPath } : {}),
+    removedItemCount: mediaPaths.length,
+    message: `已回收目录下 ${mediaPaths.length} 项：${label}`,
   }
 }

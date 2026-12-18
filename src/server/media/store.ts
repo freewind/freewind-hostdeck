@@ -29,6 +29,10 @@ const SETTINGS_SCHEMA = `
     path TEXT PRIMARY KEY,
     created_at INTEGER NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS media_trash (
+    path TEXT PRIMARY KEY,
+    created_at INTEGER NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS media_setting (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -410,17 +414,21 @@ export class MediaStore {
 
   deleteMetaByPaths(paths: readonly string[]): void {
     if (paths.length === 0) return
-    const stmt = this.cacheDb.prepare("DELETE FROM media_meta WHERE path = ?")
+    const metaStmt = this.cacheDb.prepare(
+      "DELETE FROM media_meta WHERE path = ?"
+    )
     this.cacheDb.exec("BEGIN")
     try {
       for (const filePath of paths) {
-        stmt.run(filePath)
+        metaStmt.run(filePath)
       }
       this.cacheDb.exec("COMMIT")
     } catch (error) {
       this.cacheDb.exec("ROLLBACK")
       throw error
     }
+    this.setFavorites(paths, false)
+    this.setTrashed(paths, false)
   }
 
   /** 收藏以真实路径为主键，与索引、缓存解耦：重建索引不会丢收藏。 */
@@ -460,10 +468,53 @@ export class MediaStore {
     }
   }
 
+  /** 回收标记以真实路径为主键，与索引、缓存解耦：打标记时不移动原文件。 */
+  listTrashPaths(): Set<string> {
+    const rows = this.settingsDb
+      .prepare("SELECT path FROM media_trash")
+      .all() as { path: string }[]
+    return new Set(rows.map((row) => row.path))
+  }
+
+  isTrashed(filePath: string): boolean {
+    const row = this.settingsDb
+      .prepare("SELECT 1 AS hit FROM media_trash WHERE path = ?")
+      .get(filePath) as { hit: number } | undefined
+    return row !== undefined
+  }
+
+  setTrashed(paths: readonly string[], trashed: boolean): void {
+    if (paths.length === 0) return
+    const now = Date.now()
+    const insert = this.settingsDb.prepare(
+      "INSERT INTO media_trash (path, created_at) VALUES (?, ?) ON CONFLICT(path) DO NOTHING"
+    )
+    const remove = this.settingsDb.prepare(
+      "DELETE FROM media_trash WHERE path = ?"
+    )
+    this.settingsDb.exec("BEGIN")
+    try {
+      for (const filePath of paths) {
+        if (trashed) insert.run(filePath, now)
+        else remove.run(filePath)
+      }
+      this.settingsDb.exec("COMMIT")
+    } catch (error) {
+      this.settingsDb.exec("ROLLBACK")
+      throw error
+    }
+  }
+
   deleteMetaByPrefix(dirPath: string): void {
     const normalized = dirPath.endsWith("/") ? dirPath.slice(0, -1) : dirPath
     this.cacheDb
       .prepare("DELETE FROM media_meta WHERE path = ? OR path LIKE ?")
+      .run(normalized, `${normalized}/%`)
+    this.settingsDb
+      .prepare("DELETE FROM media_favorite WHERE path = ? OR path LIKE ?")
+      .run(normalized, `${normalized}/%`)
+    this.settingsDb
+      .prepare("DELETE FROM media_trash WHERE path = ? OR path LIKE ?")
       .run(normalized, `${normalized}/%`)
   }
 

@@ -2,7 +2,6 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
-  readdirSync,
   realpathSync,
   rmSync,
   statSync,
@@ -74,8 +73,6 @@ afterEach(async () => {
 
 describe("media library endpoints", () => {
   it("支持统一配置目录并同时扫描图片/视频/音乐、Range 流式读取、上传与删除", async () => {
-    const trashDir = createTempDir("cm-media-trash-")
-    process.env.HOSTDECK_TRASH_DIR = trashDir
     const dbDir = createTempDir("cm-media-db-")
     const mediaDir = realpathSync(createTempDir("cm-media-files-"))
     mkdirSync(path.join(mediaDir, "sub"), { recursive: true })
@@ -282,10 +279,10 @@ describe("media library endpoints", () => {
     }
     expect(delBody.deletedIds).toEqual([uploaded.id])
     expect(delBody.message).toContain("已回收")
-    // 默认回收：文件进入临时废纸篓目录，而非直接销毁
-    expect(readdirSync(trashDir).some((n) => n.endsWith("new.mp3"))).toBe(true)
+    // 默认回收：仅打「回收」标记，文件仍保留在原目录
+    expect(existsSync(path.join(mediaDir, "new.mp3"))).toBe(true)
 
-    // 显式 permanent=true 走真实永久删除（不再进入废纸篓）
+    // 显式 permanent=true 走真实永久删除（从磁盘移除）
     const permUploadRes = await fetch(
       `${base}/api/media/upload?folderId=${folder.id}&fileName=perm.mp3`,
       {
@@ -308,11 +305,9 @@ describe("media library endpoints", () => {
     }
     expect(permDelBody.deletedIds).toEqual([permUploaded.id])
     expect(permDelBody.message).toContain("已永久删除")
-    expect(readdirSync(trashDir).some((n) => n.endsWith("perm.mp3"))).toBe(
-      false
-    )
+    expect(existsSync(path.join(mediaDir, "perm.mp3"))).toBe(false)
 
-    // 4. 删除子目录：拒绝删除已配置根目录，允许删除内部子目录并同步清理缓存
+    // 4. 删除子目录：拒绝删除已配置根目录，默认仅将目录下媒体标记为回收，permanent=true 才从磁盘删除
     const delRootRes = await fetch(`${base}/api/media/directories/delete`, {
       method: "POST",
       headers,
@@ -333,14 +328,17 @@ describe("media library endpoints", () => {
     }
     expect(delDirBody.deletedDirPath).toBe(subDirPath)
     expect(delDirBody.removedItemCount).toBe(1)
-    expect(existsSync(subDirPath)).toBe(false)
+    expect(existsSync(subDirPath)).toBe(true)
 
-    // 写操作不再手工 patch 索引，模拟后台 watch 更新索引后验证已删目录内容消失
     await fsIndex.update({ full: true })
     const libRes = await fetch(`${base}/api/media`, { headers })
     expect(libRes.status).toBe(200)
-    const libBody = (await libRes.json()) as { items: { name: string }[] }
-    expect(libBody.items.some((i) => i.name === "nested.flac")).toBe(false)
+    const libBody = (await libRes.json()) as {
+      items: { name: string; trashed: boolean }[]
+    }
+    expect(libBody.items.find((i) => i.name === "nested.flac")?.trashed).toBe(
+      true
+    )
 
     store.close()
   })
@@ -1002,24 +1000,24 @@ describe("media library endpoints", () => {
     store.close()
   })
 
-  it("支持通过 fs-index 查看媒体回收站、流式读取并永久删除回收站内媒体文件", async () => {
-    const trashDir = realpathSync(createTempDir("cm-media-trash-view-"))
-    process.env.HOSTDECK_TRASH_DIR = trashDir
+  it("支持通过「回收」标记查看媒体回收站、取消标记恢复并永久删除文件", async () => {
     const dbDir = createTempDir("cm-media-trash-db-")
-    const trashedPhoto = path.join(trashDir, "deleted.jpg")
-    const trashedVideo = path.join(trashDir, "deleted.mp4")
-    writeFileSync(trashedPhoto, "fake-jpg-bytes")
-    writeFileSync(trashedVideo, "fake-mp4-bytes")
+    const mediaDir = realpathSync(createTempDir("cm-media-trash-view-"))
+    const photoPath = path.join(mediaDir, "deleted.jpg")
+    const videoPath = path.join(mediaDir, "deleted.mp4")
+    writeFileSync(photoPath, "fake-jpg-bytes")
+    writeFileSync(videoPath, "fake-mp4-bytes")
 
     const store = new MediaStore(
       path.join(dbDir, "settings.sqlite3"),
       path.join(dbDir, "cache.sqlite3")
     )
+    store.addFolder(mediaDir, "媒体目录")
     const fsIndex = new FreewindFsIndexClient({
       dataDir: createTempDir("cm-media-trash-fsidx-"),
     })
     await fsIndex.updateConfig({
-      roots: [trashDir],
+      roots: [mediaDir],
       exclude: "",
       respect_gitignore: false,
       workers: 2,
@@ -1031,45 +1029,66 @@ describe("media library endpoints", () => {
     const port = await listenApp(app)
     const base = `http://127.0.0.1:${port}`
 
+    const libRes = await fetch(`${base}/api/media`)
+    const libBody = (await libRes.json()) as {
+      items: { id: string; name: string; trashed: boolean }[]
+    }
+    const photoItem = libBody.items.find((item) => item.name === "deleted.jpg")
+    const videoItem = libBody.items.find((item) => item.name === "deleted.mp4")
+    expect(photoItem).toBeDefined()
+    expect(videoItem).toBeDefined()
+
+    // 打「回收」标记（文件保留在原目录）
+    const markRes = await fetch(`${base}/api/media/items/trash`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ids: [photoItem?.id, videoItem?.id],
+        trashed: true,
+      }),
+    })
+    expect(markRes.status).toBe(200)
+    expect(existsSync(photoPath)).toBe(true)
+
     const trashRes = await fetch(`${base}/api/media/trash`)
     expect(trashRes.status).toBe(200)
     const trashBody = (await trashRes.json()) as {
-      trashDir: string
-      readable: boolean
-      items: { id: string; name: string; kind: string; streamPath: string }[]
+      items: {
+        id: string
+        name: string
+        streamPath: string
+        trashed: boolean
+      }[]
     }
-    expect(trashBody.readable).toBe(true)
-    expect(trashBody.trashDir).toBe(trashDir)
     expect(trashBody.items.map((item) => item.name).sort()).toEqual([
       "deleted.jpg",
       "deleted.mp4",
     ])
+    expect(trashBody.items.every((item) => item.trashed)).toBe(true)
 
-    // 回收站中的媒体文件可直接通过 stream 接口预览/下载
-    const photoItem = trashBody.items.find(
-      (item) => item.name === "deleted.jpg"
+    // 取消回收标记（恢复）
+    const restoreRes = await fetch(`${base}/api/media/items/trash`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids: [videoItem?.id], trashed: false }),
+    })
+    expect(restoreRes.status).toBe(200)
+
+    const trashAfterRestore = (await (
+      await fetch(`${base}/api/media/trash`)
+    ).json()) as { items: { name: string }[] }
+    expect(trashAfterRestore.items.map((item) => item.name)).toEqual([
+      "deleted.jpg",
+    ])
+
+    // 回收站中的媒体文件仍可直接通过 stream 接口读取
+    const streamRes = await fetch(
+      `${base}${trashBody.items.find((item) => item.name === "deleted.jpg")?.streamPath}`
     )
-    expect(photoItem).toBeDefined()
-    const streamRes = await fetch(`${base}${photoItem?.streamPath}`)
     expect(streamRes.status).toBe(200)
     expect(await streamRes.text()).toBe("fake-jpg-bytes")
 
-    // 对已在废纸篓中的文件再次执行普通回收应被拒绝
-    const recycleAgain = await fetch(`${base}/api/media/items/delete`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ids: [photoItem?.id], permanent: false }),
-    })
-    expect(recycleAgain.status).toBe(200)
-    const recycleBody = (await recycleAgain.json()) as {
-      deletedIds: string[]
-      failed: { id: string; reason: string }[]
-    }
-    expect(recycleBody.deletedIds).toEqual([])
-    expect(recycleBody.failed).toHaveLength(1)
-    expect(existsSync(trashedPhoto)).toBe(true)
-
-    // 显式 permanent=true 允许永久删除回收站中的文件
+    // 显式 permanent=true 永久删除文件并同步清除回收标记
     const permRes = await fetch(`${base}/api/media/items/delete`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -1082,7 +1101,8 @@ describe("media library endpoints", () => {
     }
     expect(permBody.deletedIds).toEqual([photoItem?.id])
     expect(permBody.failed).toEqual([])
-    expect(existsSync(trashedPhoto)).toBe(false)
+    expect(existsSync(photoPath)).toBe(false)
+    expect(store.isTrashed(photoPath)).toBe(false)
 
     store.close()
   })

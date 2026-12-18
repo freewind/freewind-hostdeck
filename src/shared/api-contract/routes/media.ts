@@ -42,6 +42,8 @@ import {
   MediaVideoSamplesResultSchema,
   SetMediaFavoritesBodySchema,
   SetMediaFavoritesResponseSchema,
+  SetMediaTrashedBodySchema,
+  SetMediaTrashedResponseSchema,
   UpdateMediaSettingsBodySchema,
 } from "../schemas/media"
 
@@ -236,6 +238,20 @@ export const mediaRoutes = {
       200: jsonContent(
         SetMediaFavoritesResponseSchema,
         "媒体条目收藏状态更新结果"
+      ),
+      ...publicErrorResponses,
+    },
+  }),
+  setMediaTrashed: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.mediaTrashItems),
+    request: {
+      body: jsonBody(SetMediaTrashedBodySchema),
+    },
+    responses: {
+      200: jsonContent(
+        SetMediaTrashedResponseSchema,
+        "媒体条目回收标记更新结果"
       ),
       ...publicErrorResponses,
     },

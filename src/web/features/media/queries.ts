@@ -19,9 +19,9 @@ import {
   type MediaLibraryLoadProgress,
   type MediaScanProgress,
   queryMediaItemsBasicStream,
-  restoreEntries,
   scanMediaLibraryStream,
   setMediaFavorites,
+  setMediaTrashed,
   startMediaThumbsPrewarm,
   stopMediaThumbsPrewarm,
   updateMediaSettings,
@@ -354,6 +354,38 @@ export const useSetMediaFavorites = () => {
   })
 }
 
+export const useSetMediaTrashed = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { ids: string[]; trashed: boolean }) =>
+      setMediaTrashed(input.ids, input.trashed),
+    onSuccess: (result) => {
+      if (result.updatedIds.length > 0) {
+        const updatedSet = new Set(result.updatedIds)
+        queryClient.setQueryData<MediaLibraryResponse>(
+          mediaKeys.library(),
+          (prev) =>
+            prev
+              ? {
+                  ...prev,
+                  items: prev.items.map((item) =>
+                    updatedSet.has(item.id)
+                      ? { ...item, trashed: result.trashed }
+                      : item
+                  ),
+                }
+              : prev
+        )
+      }
+      void queryClient.invalidateQueries({ queryKey: mediaKeys.all })
+      toast.success(result.trashed ? "已回收" : "已恢复")
+    },
+    onError: (error) => {
+      toast.error(describeError(error))
+    },
+  })
+}
+
 export const useDeleteMediaItems = () => {
   const queryClient = useQueryClient()
   return useMutation({
@@ -375,22 +407,15 @@ export const useDeleteMediaItems = () => {
       }
       void queryClient.invalidateQueries({ queryKey: mediaKeys.all })
       const verb = input.permanent ? "永久删除" : "回收"
-      const trashedEntries = !input.permanent ? (result.trashed ?? []) : []
       const undoAction =
-        trashedEntries.length > 0
+        !input.permanent && result.deletedIds.length > 0
           ? {
               label: "撤销",
               onClick: () => {
                 void (async () => {
                   try {
-                    const restored = await restoreEntries(trashedEntries)
-                    if (restored.failed.length > 0) {
-                      toast.warning(
-                        `已恢复 ${restored.completed.length} 项，失败 ${restored.failed.length} 项`
-                      )
-                    } else {
-                      toast.success(`已恢复 ${restored.completed.length} 项`)
-                    }
+                    await setMediaTrashed(result.deletedIds, false)
+                    toast.success(`已恢复 ${result.deletedIds.length} 项`)
                     void queryClient.invalidateQueries({
                       queryKey: mediaKeys.all,
                     })
@@ -443,41 +468,9 @@ export const useDeleteMediaDirectory = () => {
             : prev
       )
       void queryClient.invalidateQueries({ queryKey: mediaKeys.all })
-      const trashedEntry =
-        !input.permanent && result.trashPath && targetDir
-          ? [{ sourcePath: targetDir, trashPath: result.trashPath }]
-          : []
-      const undoAction =
-        trashedEntry.length > 0
-          ? {
-              label: "撤销",
-              onClick: () => {
-                void (async () => {
-                  try {
-                    const restored = await restoreEntries(trashedEntry)
-                    if (restored.failed.length > 0) {
-                      toast.warning(
-                        `已恢复 ${restored.completed.length} 项，失败 ${restored.failed.length} 项`
-                      )
-                    } else {
-                      toast.success("已恢复目录")
-                    }
-                    void queryClient.invalidateQueries({
-                      queryKey: mediaKeys.all,
-                    })
-                  } catch (error) {
-                    toast.error(`恢复失败：${describeError(error)}`)
-                  }
-                })()
-              },
-            }
-          : undefined
       toast.success(
         result.message ||
-          (input.permanent ? "已从磁盘永久删除目录" : "已回收目录至废纸篓"),
-        {
-          ...(undoAction ? { action: undoAction, duration: 8000 } : {}),
-        }
+          (input.permanent ? "已从磁盘永久删除目录" : "已回收目录下媒体")
       )
     },
     onError: (error) => {

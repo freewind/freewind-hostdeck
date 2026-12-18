@@ -536,6 +536,16 @@ export const setMediaFavorites = async (
     })
   )
 
+export const setMediaTrashed = async (
+  ids: string[],
+  trashed: boolean
+): Promise<{ updatedIds: string[]; trashed: boolean }> =>
+  unwrapResponse<{ updatedIds: string[]; trashed: boolean }>(
+    await mediaApi.api.media.items.trash.$post({
+      json: { ids, trashed },
+    })
+  )
+
 export const deleteMediaItems = async (
   ids: string[],
   options?: { permanent?: boolean }

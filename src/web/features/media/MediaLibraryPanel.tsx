@@ -335,17 +335,9 @@ export const MediaLibraryPanel = ({
     ? activeSamplesDirPath
     : null
 
-  const trashDir = trashQuery.data?.trashDir ?? ""
-  const trashReadable = trashQuery.data?.readable ?? true
-  const trashUnreadableReason = trashQuery.data?.error ?? null
   const folders = useMemo(
-    () =>
-      isTrash
-        ? trashDir
-          ? [{ id: "__trash__", path: trashDir, label: "回收站", createdAt: 0 }]
-          : []
-        : (libraryQuery.data?.folders ?? []),
-    [isTrash, libraryQuery.data?.folders, trashDir]
+    () => (isTrash ? [] : (libraryQuery.data?.folders ?? [])),
+    [isTrash, libraryQuery.data?.folders]
   )
   const allItems = isTrash
     ? (trashQuery.data?.items ?? [])
@@ -423,9 +415,10 @@ export const MediaLibraryPanel = ({
     () =>
       allItems.filter((item) => {
         if (!visibleKindSet.has(item.kind)) return false
+        if (isTrash) return true
+        if (item.trashed) return false
         if (isFavorites) return item.favorite
-        if (!isTrash) return !item.favorite
-        return true
+        return !item.favorite
       }),
     [allItems, isFavorites, isTrash, visibleKindSet]
   )
@@ -875,7 +868,7 @@ export const MediaLibraryPanel = ({
       (kind) => `${MEDIA_KIND_LABELS[kind]} ${countsByKind[kind]}`
     )
     if (isTrash) {
-      return `回收站 · 共 ${items.length} 项（${parts.join(" · ")}）${trashDir ? ` · ${trashDir}` : ""}`
+      return `回收站 · 共 ${items.length} 项（${parts.join(" · ")}）`
     }
     return `共 ${items.length} 项（${parts.join(" · ")}）`
   }, [
@@ -886,7 +879,6 @@ export const MediaLibraryPanel = ({
     query.data,
     query.isError,
     query.isLoading,
-    trashDir,
     visibleKinds,
   ])
 
@@ -1112,30 +1104,6 @@ export const MediaLibraryPanel = ({
               </div>
             )}
           </div>
-        ) : isTrash && !trashReadable ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-lg border border-dashed p-8 text-center">
-            <Trash2 className="size-10 text-muted-foreground" />
-            <div className="max-w-md space-y-1">
-              <p className="text-sm font-medium">无法读取系统回收站</p>
-              <p className="text-xs text-muted-foreground">
-                {trashUnreadableReason ||
-                  "请确认文件索引已建立且已授予完全磁盘访问权限。"}
-              </p>
-              {trashDir ? (
-                <p className="font-mono text-[11px] text-muted-foreground">
-                  {trashDir}
-                </p>
-              ) : null}
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => void query.refetch()}
-            >
-              <RefreshCw className="size-4" />
-              重试
-            </Button>
-          </div>
         ) : !isTrash && folders.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-lg border border-dashed p-8 text-center">
             <Images className="size-10 text-muted-foreground" />
@@ -1170,13 +1138,8 @@ export const MediaLibraryPanel = ({
                     ? "回收站中没有匹配搜索关键词的媒体文件"
                     : allItems.length > 0
                       ? "回收站中当前筛选类型下没有媒体文件"
-                      : "回收站中没有媒体文件"}
+                      : "回收站中没有标记为回收的媒体文件"}
                 </p>
-                {trashDir ? (
-                  <p className="font-mono text-[11px] text-muted-foreground">
-                    {trashDir}
-                  </p>
-                ) : null}
               </>
             ) : (
               <>

@@ -131,6 +131,7 @@ export const MediaItemSchema = z.object({
   streamPath: z.string(),
   thumbPath: z.string(),
   favorite: z.boolean().default(false),
+  trashed: z.boolean().default(false),
   attrs: z.record(z.string(), z.unknown()).optional(),
 })
 
@@ -181,6 +182,7 @@ export const MediaBasicItemSchema = MediaItemSchema.pick({
   streamPath: true,
   thumbPath: true,
   favorite: true,
+  trashed: true,
 })
 
 export const MediaItemsBasicBodySchema = z.object({
@@ -249,13 +251,8 @@ export const MediaLibraryResponseSchema = z.object({
 })
 
 export const MediaTrashResponseSchema = z.object({
-  trashDir: z.string(),
   items: z.array(MediaItemSchema),
   lastScannedAt: z.number().nullable(),
-  /** 是否成功读取系统回收站（macOS 未授完全磁盘访问权限时为 false）。 */
-  readable: z.boolean(),
-  /** 读取失败或未授权时的可读说明。 */
-  error: z.string().nullable().optional(),
 })
 
 export const AddMediaFolderBodySchema = z.object({
@@ -285,7 +282,7 @@ export const MediaScanResponseSchema = z.object({
 })
 
 export const SetMediaFavoritesBodySchema = z.object({
-  ids: z.array(z.string().trim().min(1)).min(1).max(200),
+  ids: z.array(z.string().trim().min(1)).min(1),
   favorite: z.boolean(),
 })
 
@@ -294,9 +291,19 @@ export const SetMediaFavoritesResponseSchema = z.object({
   favorite: z.boolean(),
 })
 
+export const SetMediaTrashedBodySchema = z.object({
+  ids: z.array(z.string().trim().min(1)).min(1),
+  trashed: z.boolean(),
+})
+
+export const SetMediaTrashedResponseSchema = z.object({
+  updatedIds: z.array(z.string()),
+  trashed: z.boolean(),
+})
+
 export const DeleteMediaItemsBodySchema = z.object({
-  ids: z.array(z.string().trim().min(1)).min(1).max(200),
-  /** 默认 false（回收至系统废纸篓）；仅显式传 true 时执行真实永久删除。 */
+  ids: z.array(z.string().trim().min(1)).min(1),
+  /** 默认 false（打上「回收」标记）；仅显式传 true 时从磁盘永久删除。 */
   permanent: z.boolean().default(false),
 })
 
@@ -309,19 +316,11 @@ export const DeleteMediaItemsResponseSchema = z.object({
     })
   ),
   message: z.string(),
-  trashed: z
-    .array(
-      z.object({
-        sourcePath: z.string(),
-        trashPath: z.string(),
-      })
-    )
-    .optional(),
 })
 
 export const DeleteMediaDirectoryBodySchema = z.object({
   dirPath: z.string().trim().min(1, "缺少目录路径"),
-  /** 默认 false（回收至系统废纸篓）；仅显式传 true 时执行真实永久删除。 */
+  /** 默认 false（为目录下媒体打上「回收」标记）；仅显式传 true 时从磁盘永久删除。 */
   permanent: z.boolean().default(false),
 })
 
@@ -329,7 +328,6 @@ export const DeleteMediaDirectoryResponseSchema = z.object({
   deletedDirPath: z.string(),
   removedItemCount: z.number().int(),
   message: z.string(),
-  trashPath: z.string().optional(),
 })
 
 export const MediaDiscoverDirSchema = z.object({
