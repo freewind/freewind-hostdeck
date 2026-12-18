@@ -169,9 +169,7 @@ describe("PiDaemonPage", () => {
     expect(screen.getByText("/Users/me/beta")).toBeTruthy()
 
     await user.clear(screen.getByLabelText("搜索托管进程"))
-    await user.click(
-      screen.getByRole("button", { name: "查看进程 /Users/me/alpha 详情" })
-    )
+    await user.click(screen.getByText("/Users/me/alpha"))
 
     const sheet = await screen.findByRole("dialog")
     expect(within(sheet).getByText("Pi 进程详情")).toBeTruthy()
@@ -203,11 +201,7 @@ describe("PiDaemonPage", () => {
     const user = userEvent.setup()
     renderPage()
 
-    await user.click(
-      await screen.findByRole("button", {
-        name: "查看进程 /Users/me/alpha 详情",
-      })
-    )
+    await user.click(await screen.findByText("/Users/me/alpha"))
     await waitFor(async () => {
       expect(fetchPiDaemonProcess).toHaveBeenCalledWith("proc-alpha")
       expect(await screen.findByRole("dialog")).toBeTruthy()
@@ -248,11 +242,7 @@ describe("PiDaemonPage", () => {
     const user = userEvent.setup()
     renderPage()
 
-    await user.click(
-      await screen.findByRole("button", {
-        name: "查看进程 /Users/me/alpha 详情",
-      })
-    )
+    await user.click(await screen.findByText("/Users/me/alpha"))
     const sheet = await screen.findByRole("dialog")
     await within(sheet).findByText("Pi 进程详情")
     await waitFor(() => expect(fetchPiDaemonProcess).toHaveBeenCalledTimes(1))
@@ -281,11 +271,7 @@ describe("PiDaemonPage", () => {
     const user = userEvent.setup()
     renderPage()
 
-    await user.click(
-      await screen.findByRole("button", {
-        name: "查看进程 /Users/me/alpha 详情",
-      })
-    )
+    await user.click(await screen.findByText("/Users/me/alpha"))
     const sheet = await screen.findByRole("dialog")
     await within(sheet).findByText("Pi 进程详情")
 

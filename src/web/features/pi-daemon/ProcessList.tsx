@@ -1,5 +1,4 @@
 import type { PiDaemonProcessInfo } from "@shared/api-contract"
-import { ActionButton } from "@web/components/custom/ActionButton"
 import { Badge } from "@web/components/ui/badge"
 import {
   Table,
@@ -10,7 +9,6 @@ import {
   TableRow,
 } from "@web/components/ui/table"
 import { formatStartedAt, formatUptime } from "@web/features/pi-daemon/display"
-import { Eye } from "lucide-react"
 
 type ProcessTableProps = {
   processes: readonly PiDaemonProcessInfo[]
@@ -31,12 +29,22 @@ export const ProcessTable = ({ processes, onSelect }: ProcessTableProps) => (
           <TableHead className="w-[1%] whitespace-nowrap">运行时长</TableHead>
           <TableHead className="w-[1%] whitespace-nowrap">Seq</TableHead>
           <TableHead>退出原因</TableHead>
-          <TableHead className="w-[1%] whitespace-nowrap" />
         </TableRow>
       </TableHeader>
       <TableBody>
         {processes.map((process) => (
-          <TableRow key={process.id}>
+          <TableRow
+            key={process.id}
+            tabIndex={0}
+            className="cursor-pointer hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
+            onClick={() => onSelect(process.id)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault()
+                onSelect(process.id)
+              }
+            }}
+          >
             <TableCell className="whitespace-nowrap">
               <Badge variant={process.alive ? "default" : "secondary"}>
                 {process.alive ? "运行中" : "已退出"}
@@ -85,17 +93,6 @@ export const ProcessTable = ({ processes, onSelect }: ProcessTableProps) => (
             <TableCell className="max-w-[14rem] text-xs break-words text-muted-foreground">
               {process.exitReason ?? "—"}
             </TableCell>
-            <TableCell className="whitespace-nowrap">
-              <ActionButton
-                variant="ghost"
-                size="sm"
-                aria-label={`查看进程 ${process.cwd || process.id} 详情`}
-                onClick={() => onSelect(process.id)}
-              >
-                <Eye aria-hidden="true" />
-                详情
-              </ActionButton>
-            </TableCell>
           </TableRow>
         ))}
       </TableBody>
@@ -108,7 +105,11 @@ export const ProcessCardList = ({ processes, onSelect }: ProcessTableProps) => (
   <ul className="flex flex-col gap-2">
     {processes.map((process) => (
       <li key={process.id}>
-        <div className="flex flex-col gap-2 rounded-lg border p-3">
+        <button
+          type="button"
+          className="flex w-full cursor-pointer flex-col gap-2 rounded-lg border p-3 text-left transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
+          onClick={() => onSelect(process.id)}
+        >
           <div className="flex items-center gap-2">
             <Badge variant={process.alive ? "default" : "secondary"}>
               {process.alive ? "运行中" : "已退出"}
@@ -142,19 +143,7 @@ export const ProcessCardList = ({ processes, onSelect }: ProcessTableProps) => (
               {process.sessionFile}
             </span>
           ) : null}
-          <span className="flex items-center gap-2">
-            <ActionButton
-              variant="outline"
-              size="sm"
-              className="w-full"
-              aria-label={`查看进程 ${process.cwd || process.id} 详情`}
-              onClick={() => onSelect(process.id)}
-            >
-              <Eye aria-hidden="true" />
-              查看详情
-            </ActionButton>
-          </span>
-        </div>
+        </button>
       </li>
     ))}
   </ul>
