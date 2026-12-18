@@ -22,6 +22,12 @@ export const describeError = (error: unknown): string => {
   return "操作失败"
 }
 
+export const formatDate = (seconds: number): string => {
+  const date = new Date(seconds * 1000)
+  const pad = (input: number): string => String(input).padStart(2, "0")
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
 export const formatTimestamp = (seconds: number): string => {
   const date = new Date(seconds * 1000)
   const pad = (input: number): string => String(input).padStart(2, "0")

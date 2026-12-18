@@ -13,8 +13,10 @@ import type {
   FlClashProvidersResponse,
   FlClashRoutingResponse,
   FlClashRuntimeConfig,
+  FlClashSubscriptionInfo,
 } from "@shared/api-contract"
 import { parseConfigRuleLine } from "@shared/flclash-rules"
+import { requestControllerRead } from "./controller"
 import { parseYamlRecord } from "./discovery"
 
 /**
@@ -54,6 +56,7 @@ type HostDbProfile = {
   label: string | null
   url: string | null
   updatedAt: number | null
+  subscriptionInfo: FlClashSubscriptionInfo | null
 }
 
 const parseTimestampSeconds = (value: unknown): number | null => {
@@ -72,6 +75,79 @@ const parseTimestampSeconds = (value: unknown): number | null => {
     if (Number.isFinite(parsed)) return Math.floor(parsed / 1000)
   }
   return null
+}
+
+const toPositiveInt = (value: unknown): number | null => {
+  if (typeof value === "number" && Number.isFinite(value) && value > 0) {
+    return Math.floor(value)
+  }
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsed = Number(value)
+    if (Number.isFinite(parsed) && parsed > 0) return Math.floor(parsed)
+  }
+  return null
+}
+
+/**
+ * 归一化 Mihomo / FlClash 的订阅用量结构：
+ * - 字段名兼容 Upload/upload、Expire/expire（Mihomo 用大写，宿主数据库用小写）；
+ * - Expire 为 0 或缺失时归一化为 null；
+ * - 全部为 0 且无到期时间视为「没有订阅信息」，返回 null 避免前端展示空用量。
+ */
+export const normalizeSubscriptionInfo = (
+  value: unknown
+): FlClashSubscriptionInfo | null => {
+  if (!isRecord(value)) return null
+  const source = isRecord(value.subscriptionInfo)
+    ? value.subscriptionInfo
+    : value
+  const upload = toPositiveInt(source.Upload ?? source.upload) ?? 0
+  const download = toPositiveInt(source.Download ?? source.download) ?? 0
+  const total = toPositiveInt(source.Total ?? source.total) ?? 0
+  const expire = toPositiveInt(source.Expire ?? source.expire)
+  if (upload === 0 && download === 0 && total === 0 && expire === null) {
+    return null
+  }
+  return { upload, download, total, expire }
+}
+
+/** 从 GET /providers/proxies 响应按 provider 名称提取 subscriptionInfo。 */
+export const extractControllerSubscriptionInfo = (
+  payload: unknown
+): Map<string, FlClashSubscriptionInfo> => {
+  const result = new Map<string, FlClashSubscriptionInfo>()
+  if (!isRecord(payload)) return result
+  // Mihomo 返回 { providers: { [name]: Provider } }；缺 providers 包装时直接按映射遍历
+  const providers = isRecord(payload.providers) ? payload.providers : payload
+  for (const [name, entry] of Object.entries(providers)) {
+    if (!isRecord(entry)) continue
+    const info = normalizeSubscriptionInfo(entry)
+    if (info !== null) result.set(name, info)
+  }
+  return result
+}
+
+/** 控制接口关闭、不可达或超时只降级为无用量，不阻断订阅列表读取。 */
+const readControllerSubscriptionInfo = async (): Promise<
+  Map<string, FlClashSubscriptionInfo>
+> => {
+  try {
+    const { value } = await requestControllerRead("providers")
+    return extractControllerSubscriptionInfo(value)
+  } catch {
+    return new Map()
+  }
+}
+
+const parseDbSubscriptionInfo = (
+  raw: unknown
+): FlClashSubscriptionInfo | null => {
+  if (typeof raw !== "string" || raw.trim() === "") return null
+  try {
+    return normalizeSubscriptionInfo(JSON.parse(raw) as unknown)
+  } catch {
+    return null
+  }
 }
 
 export const readHostDbProfiles = (
@@ -99,10 +175,19 @@ export const readHostDbProfiles = (
       : columns.includes("lastUpdateDate")
         ? "lastUpdateDate"
         : null
+    const subscriptionCol = columns.includes("subscription_info")
+      ? "subscription_info"
+      : columns.includes("subscriptionInfo")
+        ? "subscriptionInfo"
+        : null
 
-    const selectCols = ["id", labelCol, urlCol, updatedCol].filter(
-      (col): col is string => col !== null
-    )
+    const selectCols = [
+      "id",
+      labelCol,
+      urlCol,
+      updatedCol,
+      subscriptionCol,
+    ].filter((col): col is string => col !== null)
     const rows = db
       .prepare(`SELECT ${selectCols.join(", ")} FROM profiles`)
       .all() as Record<string, unknown>[]
@@ -121,7 +206,10 @@ export const readHostDbProfiles = (
       const updatedAt = updatedCol
         ? parseTimestampSeconds(row[updatedCol])
         : null
-      result.set(id, { id, label, url, updatedAt })
+      const subscriptionInfo = subscriptionCol
+        ? parseDbSubscriptionInfo(row[subscriptionCol])
+        : null
+      result.set(id, { id, label, url, updatedAt, subscriptionInfo })
     }
   } catch {
     // 宿主 database.sqlite 不存在、锁定或结构变化时只降级，不阻断主页面
@@ -420,6 +508,8 @@ export const readFlClashProviders = async (
   dataDir = resolveEffectiveFlClashSettings().dataDir
 ): Promise<FlClashProvidersResponse> => {
   const clientKind = detectProxyClientKind(dataDir)
+  // 控制接口探测与磁盘读取并行，避免控制器超时拖慢列表
+  const controllerSubscriptionInfo = readControllerSubscriptionInfo()
   const { doc, modified } = await readRuntimeConfigDoc(dataDir)
   const dbProfiles =
     clientKind === "flclash" ? readHostDbProfiles(dataDir) : new Map()
@@ -429,6 +519,7 @@ export const readFlClashProviders = async (
     dbProfiles,
     clientKind
   )
+  const controllerInfo = await controllerSubscriptionInfo
 
   const providers: FlClashProvider[] = await Promise.all(
     sources.map(async (source) => {
@@ -453,6 +544,9 @@ export const readFlClashProviders = async (
         nodeCount: parsed.totalCount,
         nodes: parsed.nodes,
         nodesTruncated: parsed.nodesTruncated,
+        // 运行中的控制接口最准确；控制接口未提供时回退到宿主数据库的订阅快照
+        subscriptionInfo:
+          controllerInfo.get(source.name) ?? dbMeta?.subscriptionInfo ?? null,
       }
     })
   )
@@ -485,6 +579,7 @@ export const readFlClashProviders = async (
       nodeCount: inlineParsed.totalCount,
       nodes: inlineParsed.nodes,
       nodesTruncated: inlineParsed.nodesTruncated,
+      subscriptionInfo: null,
     })
   }
 

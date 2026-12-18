@@ -27,6 +27,12 @@ const sampleProviders: FlClashProvidersResponse = {
       nodeCount: 32,
       nodes: [],
       nodesTruncated: false,
+      subscriptionInfo: {
+        upload: 1048576,
+        download: 8803634381,
+        total: 86005390218,
+        expire: 1795348800,
+      },
     },
     {
       id: "Backup",
@@ -40,6 +46,7 @@ const sampleProviders: FlClashProvidersResponse = {
       nodeCount: 10,
       nodes: [],
       nodesTruncated: false,
+      subscriptionInfo: null,
     },
     {
       id: "LocalOnly",
@@ -53,6 +60,7 @@ const sampleProviders: FlClashProvidersResponse = {
       nodeCount: 2,
       nodes: [],
       nodesTruncated: false,
+      subscriptionInfo: null,
     },
   ],
 }
@@ -164,5 +172,18 @@ describe("ProvidersPanel", () => {
     })) as HTMLButtonElement
     expect(kittyBtn.disabled).toBe(true)
     expect(screen.getByText("控制接口不可用")).toBeTruthy()
+  })
+
+  it("有订阅用量时展示已用 / 总量、进度条与到期日期", async () => {
+    renderWithClient(<ProvidersPanel clientKind="mihomo" controllerAvailable />)
+
+    expect(await screen.findByText("8.2 GB / 80.1 GB")).toBeTruthy()
+    expect(screen.getByText("到期 2026-11-22")).toBeTruthy()
+    const progress = screen.getByRole("progressbar", {
+      name: "Kitty Network 订阅流量用量",
+    })
+    expect(progress.getAttribute("aria-valuenow")).toBe("10")
+    // 没有 subscriptionInfo 的订阅不渲染用量区域
+    expect(screen.queryByText(/已用/)).toBeNull()
   })
 })

@@ -103,6 +103,7 @@ import type {
   FlClashRuleTypeSchema,
   FlClashRuntimeConfigSchema,
   FlClashStatusSchema,
+  FlClashSubscriptionInfoSchema,
   FlClashSubscriptionSchema,
   ImportFlClashRuleSetBodySchema,
   ImportFlClashRuleSetResponseSchema,
@@ -147,6 +148,9 @@ export type FlClashConnectionsResponse = z.infer<
   typeof FlClashConnectionsResponseSchema
 >
 export type FlClashProviderNode = z.infer<typeof FlClashProviderNodeSchema>
+export type FlClashSubscriptionInfo = z.infer<
+  typeof FlClashSubscriptionInfoSchema
+>
 export type FlClashProvider = z.infer<typeof FlClashProviderSchema>
 export type FlClashProvidersResponse = z.infer<
   typeof FlClashProvidersResponseSchema

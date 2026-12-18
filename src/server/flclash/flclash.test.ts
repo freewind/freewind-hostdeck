@@ -6,10 +6,16 @@ import { DatabaseSync } from "node:sqlite"
 import { afterEach, describe, expect, it } from "vitest"
 import { FlClashBuilderStore } from "./builder-store"
 import { testControllerDelay } from "./controller"
-import { extractRuntimeConfigController, parseLoopbackTcp } from "./discovery"
+import {
+  extractRuntimeConfigController,
+  parseLoopbackTcp,
+  resetControllerTarget,
+} from "./discovery"
 import {
   compileMihomoFilter,
   detectProxyClientKind,
+  extractControllerSubscriptionInfo,
+  normalizeSubscriptionInfo,
   readFlClashProviderFile,
   readFlClashProviders,
   readFlClashRouting,
@@ -33,6 +39,7 @@ const createTempDir = (): string => {
 }
 
 afterEach(() => {
+  resetControllerTarget()
   while (tempDirs.length > 0) {
     const dir = tempDirs.pop()
     if (dir) rmSync(dir, { recursive: true, force: true })
@@ -233,6 +240,204 @@ describe("FlClash host readonly reader", () => {
     const inlineFile = await readFlClashProviderFile("__inline__", dir)
     expect(inlineFile.content).toContain("JP Inline")
     expect(inlineFile.content).not.toContain("mihomo-secret-value")
+  })
+})
+
+describe("FlClash 订阅流量与到期信息", () => {
+  it("归一化 Mihomo 大写与宿主小写字段，0 或缺失的到期时间归一为 null", () => {
+    expect(
+      normalizeSubscriptionInfo({
+        Upload: 1024,
+        Download: 2048,
+        Total: 8192,
+        Expire: 1795348800,
+      })
+    ).toEqual({ upload: 1024, download: 2048, total: 8192, expire: 1795348800 })
+    expect(
+      normalizeSubscriptionInfo({
+        upload: 1,
+        download: 2,
+        total: 3,
+        expire: 0,
+      })
+    ).toEqual({ upload: 1, download: 2, total: 3, expire: null })
+    expect(
+      normalizeSubscriptionInfo({ total: 100, upload: 10, download: 20 })
+    ).toEqual({ upload: 10, download: 20, total: 100, expire: null })
+    // 全 0 且无到期时间视为没有订阅信息
+    expect(
+      normalizeSubscriptionInfo({ upload: 0, download: 0, total: 0, expire: 0 })
+    ).toBeNull()
+    expect(normalizeSubscriptionInfo(null)).toBeNull()
+  })
+
+  it("从控制接口响应按 provider 名称提取 subscriptionInfo", () => {
+    const extracted = extractControllerSubscriptionInfo({
+      providers: {
+        Capybara: {
+          name: "Capybara",
+          type: "Proxy",
+          subscriptionInfo: {
+            Upload: 10,
+            Download: 20,
+            Total: 100,
+            Expire: 0,
+          },
+        },
+        NoInfo: { name: "NoInfo", type: "Proxy" },
+      },
+    })
+    expect([...extracted.entries()]).toEqual([
+      ["Capybara", { upload: 10, download: 20, total: 100, expire: null }],
+    ])
+    expect(extractControllerSubscriptionInfo("not-an-object").size).toBe(0)
+  })
+
+  it("读取订阅源时优先用控制接口用量，控制接口不可达时回退到宿主数据库", async () => {
+    const dir = createTempDir()
+    const profilesDir = path.join(dir, "profiles")
+    await mkdir(profilesDir, { recursive: true })
+    for (const [id, server] of [
+      ["1001", "a.example.com"],
+      ["1002", "b.example.com"],
+      ["1003", "c.example.com"],
+    ]) {
+      writeFileSync(
+        path.join(profilesDir, `${id}.yaml`),
+        `proxies:\n  - { name: '${id}', type: ss, server: ${server}, port: 443 }\n`
+      )
+    }
+
+    const db = new DatabaseSync(path.join(dir, "database.sqlite"))
+    db.exec(`
+      CREATE TABLE profiles (
+        id TEXT PRIMARY KEY,
+        label TEXT,
+        url TEXT,
+        last_update_date INTEGER,
+        subscription_info TEXT
+      );
+    `)
+    const insert = db.prepare(
+      "INSERT INTO profiles (id, label, url, last_update_date, subscription_info) VALUES (?, ?, ?, ?, ?)"
+    )
+    insert.run(
+      "1001",
+      "Capybara",
+      "https://sub.example.com/a",
+      1700000000,
+      JSON.stringify({
+        upload: 100,
+        download: 200,
+        total: 1000,
+        expire: 1795348800,
+      })
+    )
+    insert.run(
+      "1002",
+      "DbOnly",
+      "https://sub.example.com/b",
+      1700000000,
+      JSON.stringify({ upload: 111, download: 222, total: 1000, expire: 0 })
+    )
+    insert.run("1003", "NoInfo", "https://sub.example.com/c", 1700000000, null)
+    db.close()
+
+    writeFileSync(
+      path.join(dir, "config.yaml"),
+      [
+        'external-controller: "127.0.0.1:9090"',
+        'secret: "provider-secret"',
+        "proxy-providers:",
+        "  Capybara:",
+        '    type: "file"',
+        `    path: "${path.join(profilesDir, "1001.yaml")}"`,
+        "  DbOnly:",
+        '    type: "file"',
+        `    path: "${path.join(profilesDir, "1002.yaml")}"`,
+        "  NoInfo:",
+        '    type: "file"',
+        `    path: "${path.join(profilesDir, "1003.yaml")}"`,
+      ].join("\n")
+    )
+
+    const prevHost = process.env.FLCLASH_CONTROLLER_URL
+    const prevSecret = process.env.FLCLASH_SECRET
+    const originalFetch = globalThis.fetch
+    process.env.FLCLASH_CONTROLLER_URL = "http://127.0.0.1:19090"
+    process.env.FLCLASH_SECRET = "unit-test-secret"
+
+    try {
+      globalThis.fetch = (async (input: RequestInfo | URL) => {
+        const url = typeof input === "string" ? input : input.toString()
+        if (url.endsWith("/providers/proxies")) {
+          return new Response(
+            JSON.stringify({
+              providers: {
+                Capybara: {
+                  name: "Capybara",
+                  subscriptionInfo: {
+                    Upload: 1000,
+                    Download: 2000,
+                    Total: 10000,
+                    Expire: 1795348800,
+                  },
+                },
+              },
+            }),
+            { status: 200, headers: { "content-type": "application/json" } }
+          )
+        }
+        return new Response("unexpected", { status: 500 })
+      }) as typeof fetch
+      resetControllerTarget()
+
+      const withController = await readFlClashProviders(dir)
+      const byName = (name: string) =>
+        withController.providers.find((item) => item.name === name)
+      expect(byName("Capybara")?.subscriptionInfo).toEqual({
+        upload: 1000,
+        download: 2000,
+        total: 10000,
+        expire: 1795348800,
+      })
+      expect(byName("DbOnly")?.subscriptionInfo).toEqual({
+        upload: 111,
+        download: 222,
+        total: 1000,
+        expire: null,
+      })
+      expect(byName("NoInfo")?.subscriptionInfo).toBeNull()
+
+      // 控制接口不可达：不阻断主列表，改用宿主数据库补充
+      globalThis.fetch = (async () => {
+        throw new TypeError("fetch failed")
+      }) as typeof fetch
+      resetControllerTarget()
+
+      const fallback = await readFlClashProviders(dir)
+      const capybara = fallback.providers.find(
+        (item) => item.name === "Capybara"
+      )
+      expect(capybara?.nodeCount).toBe(1)
+      expect(capybara?.subscriptionInfo).toEqual({
+        upload: 100,
+        download: 200,
+        total: 1000,
+        expire: 1795348800,
+      })
+      expect(
+        fallback.providers.find((item) => item.name === "NoInfo")
+          ?.subscriptionInfo
+      ).toBeNull()
+    } finally {
+      globalThis.fetch = originalFetch
+      resetControllerTarget()
+      if (prevHost === undefined) delete process.env.FLCLASH_CONTROLLER_URL
+      else process.env.FLCLASH_CONTROLLER_URL = prevHost
+      if (prevSecret === undefined) delete process.env.FLCLASH_SECRET
+      else process.env.FLCLASH_SECRET = prevSecret
+    }
   })
 })
 

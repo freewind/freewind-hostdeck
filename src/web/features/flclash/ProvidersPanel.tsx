@@ -1,5 +1,14 @@
-import type { FlClashClientKind, FlClashProvider } from "@shared/api-contract"
-import { describeError, formatTimestamp } from "@shared/format"
+import type {
+  FlClashClientKind,
+  FlClashProvider,
+  FlClashSubscriptionInfo,
+} from "@shared/api-contract"
+import {
+  describeError,
+  formatBytes,
+  formatDate,
+  formatTimestamp,
+} from "@shared/format"
 import { Button } from "@web/components/ui/button"
 import {
   Collapsible,
@@ -13,6 +22,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@web/components/ui/dialog"
+import { Progress } from "@web/components/ui/progress"
 import { Table, TableBody, TableCell, TableRow } from "@web/components/ui/table"
 import {
   ChevronRight,
@@ -39,6 +49,39 @@ import { PlainYaml, YamlHighlight } from "./yaml-highlight"
 const endpointOf = (server: string, port: number | null): string => {
   if (server === "") return "地址未知"
   return port === null ? server : `${server}:${port}`
+}
+
+const ProviderUsage = (props: {
+  name: string
+  info: FlClashSubscriptionInfo
+}) => {
+  const used = props.info.upload + props.info.download
+  const { total, expire } = props.info
+  const percent =
+    total > 0 ? Math.min(100, Math.round((used / total) * 100)) : null
+  return (
+    <div className="min-w-0 space-y-1.5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-xs tabular-nums">
+        <span className="break-all">
+          {total > 0
+            ? `${formatBytes(used)} / ${formatBytes(total)}`
+            : `已用 ${formatBytes(used)}`}
+        </span>
+        {expire !== null ? (
+          <span className="text-muted-foreground">
+            {`到期 ${formatDate(expire)}`}
+          </span>
+        ) : null}
+      </div>
+      {percent !== null ? (
+        <Progress
+          value={percent}
+          aria-label={`${props.name} 订阅流量用量`}
+          className="gap-0"
+        />
+      ) : null}
+    </div>
+  )
 }
 
 const NodeTable = (props: { nodes: FlClashProvider["nodes"] }) => (
@@ -366,6 +409,13 @@ export const ProvidersPanel = (props: {
                     {provider.url ??
                       "（本地配置或未在 database.sqlite 中记录链接）"}
                   </p>
+
+                  {provider.subscriptionInfo !== null ? (
+                    <ProviderUsage
+                      name={provider.name}
+                      info={provider.subscriptionInfo}
+                    />
+                  ) : null}
 
                   <Collapsible>
                     <div className="flex flex-wrap items-baseline gap-2">

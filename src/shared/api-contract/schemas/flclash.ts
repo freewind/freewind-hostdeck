@@ -150,6 +150,17 @@ export const FlClashProviderNodeSchema = z.object({
   duplicateOf: z.number().int().positive().nullable(),
 })
 
+export const FlClashSubscriptionInfoSchema = z.object({
+  /** 已上传字节数。 */
+  upload: z.number().int().nonnegative(),
+  /** 已下载字节数。 */
+  download: z.number().int().nonnegative(),
+  /** 订阅总量字节数；0 表示未提供。 */
+  total: z.number().int().nonnegative(),
+  /** 到期时间（秒级）；0 或缺失时归一化为 null。 */
+  expire: z.number().int().nullable(),
+})
+
 export const FlClashProviderSchema = z.object({
   /** profile 文件 stem（如 385019718030856192），作为读取原文的唯一查证键。 */
   id: z.string(),
@@ -168,6 +179,8 @@ export const FlClashProviderSchema = z.object({
   nodeCount: z.number().int().nonnegative(),
   nodes: z.array(FlClashProviderNodeSchema).max(300),
   nodesTruncated: z.boolean(),
+  /** 订阅流量与到期信息；控制接口、宿主数据库均未提供时为 null。 */
+  subscriptionInfo: FlClashSubscriptionInfoSchema.nullable(),
 })
 
 export const FlClashProvidersResponseSchema = z.object({
