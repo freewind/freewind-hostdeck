@@ -160,6 +160,7 @@ describe("PiDaemonPage", () => {
 
     expect(await screen.findByText("在线")).toBeTruthy()
     expect(await screen.findByText("/Users/me/alpha")).toBeTruthy()
+    expect(screen.getByText("proc-alpha")).toBeTruthy()
     expect(screen.getByText("/Users/me/beta")).toBeTruthy()
     expect(screen.getByText("共 2 个 · 运行中 2 个")).toBeTruthy()
 

@@ -25,6 +25,7 @@ export const ProcessTable = ({ processes, onSelect }: ProcessTableProps) => (
         <TableRow>
           <TableHead className="w-[1%] whitespace-nowrap">状态</TableHead>
           <TableHead className="w-[1%] whitespace-nowrap">PID</TableHead>
+          <TableHead className="w-[1%] whitespace-nowrap">进程 ID</TableHead>
           <TableHead>工作目录</TableHead>
           <TableHead>Session</TableHead>
           <TableHead className="w-[1%] whitespace-nowrap">运行时长</TableHead>
@@ -44,15 +45,17 @@ export const ProcessTable = ({ processes, onSelect }: ProcessTableProps) => (
             <TableCell className="whitespace-nowrap tabular-nums">
               {process.pid ?? "—"}
             </TableCell>
-            <TableCell className="max-w-[26rem]">
-              <span className="block font-mono text-xs break-all">
-                {process.cwd}
-              </span>
+            <TableCell className="max-w-[10rem]">
               <span
                 className="block truncate font-mono text-[0.6875rem] text-muted-foreground"
                 title={process.id}
               >
                 {process.id}
+              </span>
+            </TableCell>
+            <TableCell className="max-w-[26rem]">
+              <span className="block font-mono text-xs break-all">
+                {process.cwd}
               </span>
             </TableCell>
             <TableCell className="max-w-[16rem]">
@@ -119,6 +122,9 @@ export const ProcessCardList = ({ processes, onSelect }: ProcessTableProps) => (
           </div>
           <span className="font-mono text-xs break-all">{process.cwd}</span>
           <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+            <div className="col-span-2">
+              <MobileField label="进程 ID" value={process.id} mono />
+            </div>
             <MobileField
               label="Session"
               value={process.sessionId || "—"}
