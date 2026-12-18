@@ -11,6 +11,7 @@ import {
   StdioTransport,
   StreamableHttpTransport,
 } from "@earendil-works/pi-mcp"
+import { logduck } from "@server/common/logduck/client"
 import type {
   McpCallStatus,
   McpCapabilities,
@@ -383,9 +384,9 @@ export class McpRuntime {
       } catch (error) {
         // 服务端没声明这项能力时按「没有」处理；其它错误记日志但不让连接失败。
         if (error instanceof McpError && error.code === -32601) return fallback
-        console.error(
-          `[hostdeck] 读取 ${label} 失败：${describeFailure(error)}`
-        )
+        logduck.error(`读取 ${label} 失败：${describeFailure(error)}`, {
+          tag: "mcp-servers",
+        })
         return fallback
       }
     }

@@ -21,6 +21,7 @@ export type {
 export * from "./schemas/firewall"
 export { FRP_PROXY_TYPES } from "./schemas/frp"
 export { HostSourceSchema } from "./schemas/hosts"
+export * from "./schemas/logduck"
 export { MCP_BRIDGE_BUILTIN_TOOLS } from "./schemas/mcp-bridge"
 export {
   MCP_CALL_KINDS,

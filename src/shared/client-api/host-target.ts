@@ -23,7 +23,9 @@ const isLocalOnlyApiPath = (path: string): boolean => {
   return (
     pathname === "/api/hosts" ||
     pathname.startsWith("/api/hosts/") ||
-    pathname === "/api/files/cross-host-transfer"
+    pathname === "/api/files/cross-host-transfer" ||
+    // 日志上报固定发给当前同源服务，不随选中主机走远程代理。
+    pathname.startsWith("/api/logduck/")
   )
 }
 

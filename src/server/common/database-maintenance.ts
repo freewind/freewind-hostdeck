@@ -12,6 +12,7 @@ import {
 import path from "node:path"
 import { DATABASE_BACKUP_STATE_DIR } from "@server/env"
 import { resolveCliBin } from "./cli"
+import { logduck } from "./logduck/client"
 
 /**
  * 数据库维护公共层：进程登记、排他恢复锁与启动维护屏障。
@@ -426,14 +427,16 @@ export const runStartupMaintenanceBarrier = async <T>(
     const reason = wait.scan.unverifiable
       ? "无法证明数据库使用者已全部退出"
       : `仍有 ${wait.scan.active.length} 个数据库使用者在运行`
-    console.warn(
-      `[hostdeck] 暂不执行数据库恢复：${reason}，等待 ${wait.waitedMs} 毫秒后放弃本次恢复，计划留待下次启动`
+    logduck.warn(
+      `暂不执行数据库恢复：${reason}，等待 ${wait.waitedMs} 毫秒后放弃本次恢复，计划留待下次启动`,
+      { tag: "database", extra: { waited_ms: wait.waitedMs } }
     )
     return null
   }
   if (wait.waitedMs > 0) {
-    console.warn(
-      `[hostdeck] 已等待 ${wait.waitedMs} 毫秒，数据库使用者全部退出，开始执行恢复`
+    logduck.warn(
+      `已等待 ${wait.waitedMs} 毫秒，数据库使用者全部退出，开始执行恢复`,
+      { tag: "database", extra: { waited_ms: wait.waitedMs } }
     )
   }
   return await options.executeRestore()

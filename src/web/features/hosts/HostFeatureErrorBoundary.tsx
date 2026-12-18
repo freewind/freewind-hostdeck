@@ -1,4 +1,5 @@
 import { Button } from "@web/components/ui/button"
+import { reportErrorBoundary } from "@web/lib/logduck"
 import { AlertTriangle, RefreshCw, Server } from "lucide-react"
 import { Component, type ErrorInfo, type ReactNode } from "react"
 import {
@@ -31,7 +32,7 @@ export class HostFeatureErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
-    console.error("[hostdeck] 功能页面渲染异常", error, info)
+    reportErrorBoundary(error, info.componentStack)
   }
 
   render(): ReactNode {

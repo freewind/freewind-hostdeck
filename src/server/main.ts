@@ -1,3 +1,4 @@
+import { hostname } from "node:os"
 import { serve } from "@hono/node-server"
 import { serveStatic } from "@hono/node-server/serve-static"
 import { createApp } from "./app"
@@ -5,13 +6,22 @@ import {
   registerDatabaseUser,
   runStartupMaintenanceBarrier,
 } from "./common/database-maintenance"
+import { logduck } from "./common/logduck/client"
 import { runPendingRestore } from "./database/backups/restore"
 import { hasPendingRestoreWork } from "./database/backups/restore-plan"
 import {
   createEmbeddedStaticMiddleware,
   type EmbeddedWebAssetMap,
 } from "./embedded-static"
-import { IS_ROUTER_BUNDLE, resolveServerPort, WEB_DIST_DIR } from "./env"
+import {
+  APP_VERSION,
+  DATA_DIR,
+  IS_PRODUCTION,
+  IS_ROUTER_BUNDLE,
+  LOGDUCK_URL,
+  resolveServerPort,
+  WEB_DIST_DIR,
+} from "./env"
 import { createTaskRuntime } from "./tasks/runtime"
 import { startTrafficSampler } from "./traffic/service"
 
@@ -46,39 +56,77 @@ export const startServer = async (
   }
 
   if (restoreOutcome?.status === "applied") {
-    console.log(`[hostdeck] ${restoreOutcome.message}，启动迁移已通过`)
+    logduck.info(`${restoreOutcome.message}，启动迁移已通过`, {
+      tag: "lifecycle",
+    })
   }
 
   const port = resolveServerPort()
   const BIND_HOST = "0.0.0.0"
+  let activeConnections = 0
+  let stopHeartbeat: (() => void) | null = null
   const server = serve({ fetch: app.fetch, port, hostname: BIND_HOST }, () => {
-    console.log(
-      `[hostdeck] 服务已启动：http://127.0.0.1:${port}（监听 ${BIND_HOST}）`
-    )
+    logduck.info("app_started", {
+      tag: "lifecycle",
+      extra: {
+        version: APP_VERSION,
+        node: process.version,
+        platform: process.platform,
+        host: hostname(),
+        data_dir: DATA_DIR,
+        logduck_configured: LOGDUCK_URL.length > 0,
+      },
+    })
+    // 心跳只由常驻主进程发，开发/一次性子进程/网页都不发。
+    stopHeartbeat = logduck.startHeartbeat({
+      intervalSec: 60,
+      enabled: IS_PRODUCTION,
+      status: () => (logduck.pendingCount() > 10 ? "degraded" : "ok"),
+      metrics: () => ({
+        mem_mb: Math.round(process.memoryUsage().rss / 1024 / 1024),
+        active_handles: process.getActiveResourcesInfo().length,
+        pending_logs: logduck.pendingCount(),
+        active_conns: activeConnections,
+      }),
+    })
     // 禁止后台定时主动触发全盘索引扫描，仅保留手动触发入口。
     startTrafficSampler()
+  })
+  server.on("connection", (socket) => {
+    activeConnections += 1
+    socket.once("close", () => {
+      activeConnections = Math.max(0, activeConnections - 1)
+    })
   })
 
   // 端口来自 package.json 的 ports.prod：被占用时直接启动失败，不自动换端口。
   server.on("error", (error) => {
-    console.error(`[hostdeck] 无法监听 ${BIND_HOST}:${port}：${error.message}`)
-    process.exit(1)
+    const message = `无法监听 ${BIND_HOST}:${port}：${error.message}`
+    logduck.error(message, { tag: "lifecycle" })
+    console.error(`[hostdeck] ${message}`)
+    void logduck.shutdown(1000).finally(() => process.exit(1))
   })
 
   /**
-   * 关闭时先停止接收新请求，再中止执行中的任务。
+   * 关闭时先停止接收新请求，再中止执行中的任务，最后限时把日志队列发出去。
    */
-  const shutdown = (signal: string): void => {
-    console.log(`[hostdeck] 收到 ${signal}，正在停止服务`)
+  const shutdown = async (signal: string): Promise<void> => {
+    logduck.info(`收到 ${signal}，正在停止服务`, { tag: "lifecycle" })
+    stopHeartbeat?.()
     server.close()
     tasks.runner.shutdown()
     tasks.store.close()
     databaseUser.unregister()
+    await logduck.shutdown(1500)
     process.exit(0)
   }
 
-  process.on("SIGINT", () => shutdown("SIGINT"))
-  process.on("SIGTERM", () => shutdown("SIGTERM"))
+  process.on("SIGINT", () => {
+    void shutdown("SIGINT")
+  })
+  process.on("SIGTERM", () => {
+    void shutdown("SIGTERM")
+  })
 }
 
 if (!IS_ROUTER_BUNDLE) {

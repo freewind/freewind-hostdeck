@@ -1,4 +1,5 @@
 import path from "node:path"
+import { logduck } from "@server/common/logduck/client"
 import { CACHE_DATABASE_FILE, DATA_DIR } from "@server/env"
 import type {
   TaskProgress,
@@ -73,10 +74,22 @@ const seconds = (timestamp: number): number => Math.floor(timestamp / 1000)
  * 采集失败时返回 null，调用方据此显示「状态未知」；若返回空集合，
  * 会把还在运行的进程误报成「已退出」。
  */
+let lastRunningPidsWarnAt = 0
 const runningPids = async (): Promise<Set<number> | null> => {
   try {
     return new Set((await snapshotProcesses()).keys())
-  } catch {
+  } catch (error) {
+    // 每秒采样失败会刷屏：同一分钟内只上报一次。
+    const nowMs = Date.now()
+    if (nowMs - lastRunningPidsWarnAt > 60_000) {
+      lastRunningPidsWarnAt = nowMs
+      logduck.warn("进程存活状态采集失败，流量列表按状态未知展示", {
+        tag: "fallback",
+        extra: {
+          error: error instanceof Error ? error.message : String(error),
+        },
+      })
+    }
     return null
   }
 }

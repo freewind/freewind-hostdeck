@@ -21,6 +21,7 @@ import type { geminiRoutes } from "./routes/gemini"
 import type { hardwareRoutes } from "./routes/hardware"
 import type { healthRoutes } from "./routes/health"
 import type { hostsRoutes } from "./routes/hosts"
+import type { logduckRoutes } from "./routes/logduck"
 import type { mcpBridgeRoutes } from "./routes/mcp-bridge"
 import type { mcpServersRoutes } from "./routes/mcp-servers"
 import type { mediaRoutes } from "./routes/media"
@@ -103,4 +104,5 @@ export type ContractDomainApps = {
   network: ContractApp<typeof networkRoutes>
   apps: ContractApp<typeof appsRoutes>
   firewall: ContractApp<typeof firewallRoutes>
+  logduck: ContractApp<typeof logduckRoutes>
 }

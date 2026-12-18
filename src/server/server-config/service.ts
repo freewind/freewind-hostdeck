@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { findCliBin } from "@server/common/cli"
+import { logduck } from "@server/common/logduck/client"
 import {
   CADDY_ADMIN_URL,
   CADDY_BINARY,
@@ -41,6 +42,9 @@ export const resolveOsLabel = (
       if (pretty) return pretty[1] ?? pretty[2] ?? "Linux"
     } catch {
       // 读不到 os-release 时回退通用名称
+      logduck.warn("读取 /etc/os-release 失败，回退通用系统名称", {
+        tag: "fallback",
+      })
     }
     return `Linux (${os.release()})`
   }

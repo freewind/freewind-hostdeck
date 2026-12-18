@@ -4,6 +4,7 @@ import {
   type RegisteredDatabaseUser,
   registerDatabaseUser,
 } from "@server/common/database-maintenance"
+import { logduck, workerProcessEnv } from "@server/common/logduck/client"
 import { databaseQueryWorkerCommand } from "@server/env"
 import type {
   DatabaseFilter,
@@ -96,7 +97,7 @@ export const createQueryRunner = (
   const command = options.command ?? worker.command
   const args = options.args ?? worker.args
   const cwd = options.cwd ?? worker.cwd
-  const env = options.env ?? process.env
+  const env = workerProcessEnv("query-worker", options.env ?? process.env)
   const maxConcurrency =
     options.maxConcurrency ?? DATABASE_QUERY_MAX_CONCURRENCY
   const queueLimit = options.queueLimit ?? DATABASE_QUERY_QUEUE_LIMIT
@@ -246,7 +247,9 @@ export const createQueryRunner = (
         children.delete(child)
         if (settled) {
           if (stderr.trim().length > 0) {
-            console.error(`[hostdeck] 数据库查询子进程输出：${stderr.trim()}`)
+            logduck.error(`数据库查询子进程输出：${stderr.trim()}`, {
+              tag: "database",
+            })
           }
           return
         }
@@ -257,7 +260,9 @@ export const createQueryRunner = (
           return
         }
         if (stderr.trim().length > 0) {
-          console.error(`[hostdeck] 数据库查询子进程输出：${stderr.trim()}`)
+          logduck.error(`数据库查询子进程输出：${stderr.trim()}`, {
+            tag: "database",
+          })
         }
         fail(
           new DatabaseQueryError(
@@ -276,14 +281,21 @@ export const createQueryRunner = (
       child.stdin?.end()
     })
 
-  const runJob = async (job: DatabaseQueryJob): Promise<unknown> => {
-    await acquire()
-    try {
-      return await runOnce(job)
-    } finally {
-      release()
-    }
-  }
+  const runJob = async (job: DatabaseQueryJob): Promise<unknown> =>
+    logduck.span(
+      `db.query.${job.kind}`,
+      3000,
+      async (ctx) => {
+        ctx.count("db_queries", 1)
+        await acquire()
+        try {
+          return await runOnce(job)
+        } finally {
+          release()
+        }
+      },
+      { tag: "perf" }
+    )
 
   return {
     listTables: async (database) =>

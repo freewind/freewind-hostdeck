@@ -6,6 +6,7 @@ import {
   type RegisteredDatabaseUser,
   registerDatabaseUser,
 } from "@server/common/database-maintenance"
+import { logduck, workerProcessEnv } from "@server/common/logduck/client"
 import { databaseBackupValidationWorkerCommand } from "@server/env"
 import { z } from "zod"
 import { inspectBackupContent } from "./catalog"
@@ -252,7 +253,7 @@ export const createBackupValidationRunner = (
   const command = options.command ?? worker.command
   const args = options.args ?? worker.args
   const cwd = options.cwd ?? worker.cwd
-  const env = options.env ?? process.env
+  const env = workerProcessEnv("validation-worker", options.env ?? process.env)
   const maxConcurrency =
     options.maxConcurrency ?? DATABASE_BACKUP_VALIDATION_MAX_CONCURRENCY
   const queueLimit =
@@ -398,7 +399,9 @@ export const createBackupValidationRunner = (
         children.delete(child)
         if (settled) {
           if (stderr.trim().length > 0) {
-            console.error(`[hostdeck] 备份校验子进程输出：${stderr.trim()}`)
+            logduck.error(`备份校验子进程输出：${stderr.trim()}`, {
+              tag: "database",
+            })
           }
           return
         }
@@ -409,7 +412,9 @@ export const createBackupValidationRunner = (
           return
         }
         if (stderr.trim().length > 0) {
-          console.error(`[hostdeck] 备份校验子进程输出：${stderr.trim()}`)
+          logduck.error(`备份校验子进程输出：${stderr.trim()}`, {
+            tag: "database",
+          })
         }
         fail(
           new Error(

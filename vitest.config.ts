@@ -1,9 +1,24 @@
+import { execFileSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import { defineConfig } from "vitest/config"
+import pkg from "./package.json" with { type: "json" }
 
 const root = fileURLToPath(new URL(".", import.meta.url))
 
+const gitSha = (() => {
+  try {
+    return execFileSync("git", ["rev-parse", "--short", "HEAD"], {
+      cwd: root,
+    })
+      .toString()
+      .trim()
+  } catch {
+    return "nogit"
+  }
+})()
+
 export default defineConfig({
+  define: { __HOSTDECK_VERSION__: JSON.stringify(`${pkg.version}+${gitSha}`) },
   resolve: {
     alias: {
       "@/registry/bases/base/ui": `${root}src/web/components/vendor/shadcn/_template`,

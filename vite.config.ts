@@ -1,14 +1,31 @@
+import { execFileSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
 import { defineConfig } from "vite"
 import { devApiPlugin } from "./api-middleware.ts"
+import pkg from "./package.json" with { type: "json" }
 import { resolveServerPort } from "./src/server/env.ts"
 import { openApiDocsPlugin } from "./vite-openapi-docs-plugin.ts"
 
 const root = fileURLToPath(new URL(".", import.meta.url))
 
+/** 版本号 = package.json 版本 + git short sha；构建时注入，日志与心跳据此区分版本基线。 */
+const gitSha = (() => {
+  try {
+    return execFileSync("git", ["rev-parse", "--short", "HEAD"], {
+      cwd: root,
+    })
+      .toString()
+      .trim()
+  } catch {
+    return "nogit"
+  }
+})()
+const appVersion = `${pkg.version}+${gitSha}`
+
 export default defineConfig(({ command }) => ({
+  define: { __HOSTDECK_VERSION__: JSON.stringify(appVersion) },
   plugins: [openApiDocsPlugin(), devApiPlugin(), react(), tailwindcss()],
   resolve: {
     alias: {

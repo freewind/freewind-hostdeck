@@ -23,6 +23,11 @@ import { createCollaborationApp } from "./collaboration/handlers"
 import { CollaborationStore } from "./collaboration/store"
 import type { AppHono } from "./common/hono"
 import { createDomainApp } from "./common/hono"
+import {
+  currentTraceId,
+  newTraceId,
+  runWithTraceId,
+} from "./common/logduck/trace"
 import { createDashboardApp } from "./dashboard/handlers"
 import {
   createDatabaseBackupsApp,
@@ -54,6 +59,7 @@ import type { LanScanController } from "./hosts/lan-scan"
 import type { HostProbeFn } from "./hosts/probe"
 import { registerHostProxyEndpoint } from "./hosts/proxy"
 import { getHostStore, type HostStore } from "./hosts/store"
+import { createLogduckApp } from "./logduck/handlers"
 import { createMcpBridgeApp } from "./mcp-bridge/handlers"
 import {
   getMcpBridgeService,
@@ -133,6 +139,14 @@ export const createApp = (injected?: {
 
   const apiApp: AppHono = createDomainApp()
 
+  // 每个请求一个有界的 trace_id：优先沿用客户端传来的，没有就新生成，并回写响应头。
+  apiApp.use("*", async (c, next) => {
+    const incoming = c.req.header("x-trace-id")?.trim()
+    const traceId = incoming && incoming.length <= 120 ? incoming : newTraceId()
+    c.header("x-trace-id", traceId)
+    await runWithTraceId(traceId, () => next())
+  })
+
   const domainApps: AppHono[] = [
     createHostsApp({
       store: hostStore,
@@ -178,6 +192,7 @@ export const createApp = (injected?: {
     createTasksApp(taskRuntime),
     createDatabaseApp(injected?.database ?? createDatabaseService()),
     createCollaborationApp(injected?.collaboration ?? new CollaborationStore()),
+    createLogduckApp(),
   ]
   for (const subApp of domainApps) {
     apiApp.route("/", subApp)

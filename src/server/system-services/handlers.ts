@@ -6,6 +6,7 @@ import {
   respondTaskOutcome,
 } from "@server/common/hono"
 import { kickstartRestart } from "@server/common/launchd"
+import { logduck } from "@server/common/logduck/client"
 import type { TaskRuntime } from "@server/tasks/runtime"
 import {
   type ActionResponse,
@@ -101,8 +102,9 @@ export const createSystemServicesApp = (runtime: TaskRuntime) =>
         setTimeout(() => {
           void kickstartRestart("user", "com.freewind.hostdeck").catch(
             (error) => {
-              console.error(
-                `[hostdeck] 重启 com.freewind.hostdeck 失败：${error instanceof Error ? error.message : String(error)}`
+              logduck.error(
+                `重启 com.freewind.hostdeck 失败：${error instanceof Error ? error.message : String(error)}`,
+                { tag: "system-services" }
               )
             }
           )

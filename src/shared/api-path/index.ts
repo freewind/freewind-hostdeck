@@ -333,6 +333,11 @@ export const ApiPath = {
   firewallRule: `${API_BASE}/firewall/rule`,
   firewallRulesDelete: `${API_BASE}/firewall/rules/delete`,
   firewallReload: `${API_BASE}/firewall/reload`,
+  /**
+   * 浏览器日志上报的同源代理入口（传输例外，支持 sendBeacon）：
+   * 服务端按 LOGDUCK_URL 转发，页面与业务代码不接触真实地址。
+   */
+  logduckLogs: `${API_BASE}/logduck/logs`,
 } as const
 
 export type ApiPathKey = keyof typeof ApiPath

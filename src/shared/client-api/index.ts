@@ -34,6 +34,14 @@ export * from "./gemini"
 export * from "./hardware"
 export * from "./host-target"
 export * from "./hosts"
+export {
+  getWebDeviceId,
+  LOGDUCK_APP,
+  newTraceId,
+  sendLogDuckLogs,
+  sendLogDuckLogsBeacon,
+  webAppVersion,
+} from "./logduck"
 export * from "./mcp-bridge"
 export * from "./mcp-servers"
 export * from "./media"

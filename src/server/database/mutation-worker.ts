@@ -1,4 +1,5 @@
 import type { DatabaseSync } from "node:sqlite"
+import { logduck } from "../common/logduck/client"
 import { IS_ROUTER_BUNDLE } from "../env"
 import { closeDatabase, databaseFileOf, openDatabase } from "./connection"
 import {
@@ -144,5 +145,5 @@ process.stdout.on("error", () => {
 })
 
 if (!IS_ROUTER_BUNDLE) {
-  void main()
+  void main().finally(() => logduck.flush())
 }

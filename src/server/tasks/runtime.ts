@@ -1,3 +1,4 @@
+import { logduck } from "@server/common/logduck/client"
 import { TaskRunner } from "@server/common/tasks/runner"
 import { TaskStore } from "@server/common/tasks/store"
 import {
@@ -44,7 +45,10 @@ export const createTaskRuntime = (options?: {
   if (shouldRecover) {
     const count = runner.recoverInterrupted()
     if (count > 0) {
-      console.log(`[hostdeck] ${count} 个任务在上次服务中断，已标记为结果未知`)
+      logduck.warn(`${count} 个任务在上次服务中断，已标记为结果未知`, {
+        tag: "fallback",
+        extra: { items: count },
+      })
     }
     // 退出时同步回收执行子进程：开发环境热重启等路径不会走 main.ts 的关闭流程。
     // 不接管 SIGINT/SIGTERM，避免和外部（Vite、main.ts）的处理顺序打架。

@@ -2,6 +2,7 @@ import { execFile, spawn } from "node:child_process"
 import { existsSync, mkdirSync, statSync } from "node:fs"
 import path from "node:path"
 import { promisify } from "node:util"
+import { logduck } from "@server/common/logduck/client"
 import { DATA_DIR, PROJECT_ROOT } from "@server/env"
 
 const execFileAsync = promisify(execFile)
@@ -42,10 +43,13 @@ export const ensurePermissionHelper = async (): Promise<string | null> => {
       )
       return existsSync(HELPER_BINARY) ? HELPER_BINARY : null
     } catch (error) {
-      console.warn(
-        "[hostdeck] 编译 permission-helper 失败，将回退到 Finder 定位",
-        error
-      )
+      logduck.warn("编译 permission-helper 失败，将回退到 Finder 定位", {
+        tag: "fallback",
+        stack: error instanceof Error ? error.stack : undefined,
+        extra: {
+          error: error instanceof Error ? error.message : String(error),
+        },
+      })
       return null
     } finally {
       compilePromise = null
@@ -157,7 +161,11 @@ export const launchDragHelper = async (input: {
     child.unref()
     return true
   } catch (error) {
-    console.warn("[hostdeck] 启动悬浮拖拽助手失败", error)
+    logduck.warn("启动悬浮拖拽助手失败", {
+      tag: "fallback",
+      stack: error instanceof Error ? error.stack : undefined,
+      extra: { error: error instanceof Error ? error.message : String(error) },
+    })
     return false
   }
 }

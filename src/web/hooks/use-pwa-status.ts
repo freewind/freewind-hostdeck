@@ -1,6 +1,7 @@
 import { activeWriteCount } from "@shared/client-api"
 import { useQueryClient } from "@tanstack/react-query"
 import { listPendingRequests } from "@web/features/tasks/pending-requests"
+import { logduck } from "@web/lib/logduck"
 import { useSyncExternalStore } from "react"
 import { hasProtectedEdits } from "./use-edit-protection"
 
@@ -51,6 +52,7 @@ const initializeWaitingStore = () => {
     .then(observeRegistration)
     .catch(() => {
       registrationFailed = true
+      logduck.warn("离线应用壳注册失败", { tag: "fallback" })
       for (const listener of waitingListeners) listener()
     })
 }

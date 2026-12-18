@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto"
 import type { AgentSessionEvent } from "@earendil-works/pi-coding-agent"
+import { logduck } from "@server/common/logduck/client"
 import { PublicOperationError } from "@server/common/public-error"
 import { beginSessionRun, endSessionRun, onSessionDisposed } from "./session"
 import {
@@ -260,10 +261,11 @@ const persistFinish = (
     execution.persistence.saveContext?.(execution.sessionId)
     return null
   } catch (error) {
-    console.error(
-      `[hostdeck] AI 助手历史保存失败（会话 ${execution.sessionId}，终态 ${status}）：${
+    logduck.error(
+      `AI 助手历史保存失败（会话 ${execution.sessionId}，终态 ${status}）：${
         error instanceof Error ? error.message : "未知错误"
-      }`
+      }`,
+      { tag: "ai-assistant" }
     )
     return status === "done" ? HISTORY_FAILED_DONE : HISTORY_FAILED_UNKNOWN
   }
@@ -277,10 +279,11 @@ const persistAnswer = (execution: Execution): void => {
   try {
     execution.persistence.saveAnswer(execution.sessionId, answer)
   } catch (error) {
-    console.error(
-      `[hostdeck] AI 助手中间结果落盘失败（会话 ${execution.sessionId}）：${
+    logduck.error(
+      `AI 助手中间结果落盘失败（会话 ${execution.sessionId}）：${
         error instanceof Error ? error.message : "未知错误"
-      }`
+      }`,
+      { tag: "ai-assistant" }
     )
   }
 }

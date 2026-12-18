@@ -4,6 +4,7 @@ import type { HttpBindings } from "@hono/node-server"
 import { OpenAPIHono } from "@hono/zod-openapi"
 import type { TaskAccepted } from "@shared/api-contract"
 import type { Context, TypedResponse } from "hono"
+import { logduck } from "./logduck/client"
 import { publicSystemError } from "./public-error"
 import { toTaskHttpResponse } from "./tasks/response"
 import type { TaskSubmitResult } from "./tasks/runner"
@@ -34,6 +35,14 @@ export const createDomainApp = (): OpenAPIHono<AppEnv> =>
     },
   })
 
+/** 未预期 500 统一打 error（带当前请求 trace_id），业务已知错误不刷日志。 */
+const logServerError = (message: string): void => {
+  logduck.error(`接口内部错误：${message}`, {
+    tag: "http",
+    extra: { status: 500 },
+  })
+}
+
 /** 把 PublicErrorStatus 分发为字面量状态码响应，满足 OpenAPIHono 严格类型校验。 */
 export const respondPublicError = (c: Context<AppEnv>, error: unknown) => {
   const mapped = publicSystemError(error)
@@ -47,6 +56,7 @@ export const respondPublicError = (c: Context<AppEnv>, error: unknown) => {
     case 409:
       return c.json(mapped.body, 409)
     case 500:
+      logServerError(mapped.body.message)
       return c.json(mapped.body, 500)
   }
 }
@@ -66,6 +76,7 @@ export const respondCommonError = (c: Context<AppEnv>, error: unknown) => {
       return c.json(mapped.body, 404)
     case 409:
     case 500:
+      if (mapped.status === 500) logServerError(mapped.body.message)
       return c.json(mapped.body, 500)
   }
 }

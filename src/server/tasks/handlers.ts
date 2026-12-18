@@ -1,4 +1,5 @@
 import { createDomainApp } from "@server/common/hono"
+import { logduck } from "@server/common/logduck/client"
 import { publicSystemError } from "@server/common/public-error"
 import type { TaskRecord } from "@shared/api-contract"
 import { tasksRoutes } from "@shared/api-contract/routes/tasks"
@@ -53,7 +54,10 @@ const toRecord = (row: TaskStoredRow): TaskRecord | null => {
     updatedAt: row.updatedAt,
   })
   if (!parsed.success) {
-    console.warn(`[hostdeck] 任务 ${row.id} 的记录无法通过校验，已跳过返回`)
+    logduck.warn(`任务 ${row.id} 的记录无法通过校验，已跳过返回`, {
+      tag: "fallback",
+      extra: { task_id: row.id },
+    })
     return null
   }
   return parsed.data

@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises"
 import path from "node:path"
+import { logduck } from "@server/common/logduck/client"
 import { env } from "@server/env"
 import { resolveEffectiveFlClashSettings } from "@server/server-config/service"
 import { parse as parseYaml } from "yaml"
@@ -222,8 +223,11 @@ export const resolveControllerTarget = async (
     "unavailable"
   )
   lastFailure = { error, at: now() }
-  console.warn(
-    `[hostdeck] FlClash / Mihomo 控制接口不可达：${describeTarget(candidate)}`
+  logduck.warn(
+    `FlClash / Mihomo 控制接口不可达：${describeTarget(candidate)}`,
+    {
+      tag: "fallback",
+    }
   )
   throw error
 }

@@ -2,6 +2,7 @@ import {
   assertRestoreBarrierOpen,
   registerDatabaseUser,
 } from "./common/database-maintenance"
+import { logduck } from "./common/logduck/client"
 import { publicSystemError } from "./common/public-error"
 import {
   parseWorkerJob,
@@ -115,5 +116,5 @@ process.stdout.on("error", () => {
 })
 
 if (!IS_ROUTER_BUNDLE) {
-  void main()
+  void main().finally(() => logduck.flush())
 }

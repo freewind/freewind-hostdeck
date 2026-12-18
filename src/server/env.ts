@@ -58,6 +58,29 @@ export const PI_AGENT_DIR = path.resolve(
 const ENV_FILE = path.join(PROJECT_ROOT, ".env")
 if (fs.existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE)
 
+/**
+ * LogDuck 集中日志与心跳服务地址。
+ * 唯一来源是 .env / 环境变量；留空时全链路跳过上报，不在业务代码里硬编码地址。
+ */
+export const LOGDUCK_URL = (process.env.LOGDUCK_URL ?? "")
+  .trim()
+  .replace(/\/+$/, "")
+
+/** LogDuck 分片队列目录：只在服务端主进程写，随 HOSTDECK_ROOT 走（测试指向临时目录）。 */
+export const LOGDUCK_QUEUE_DIR = path.resolve(
+  process.env.HOSTDECK_LOGDUCK_QUEUE_DIR ?? path.join(DATA_DIR, "logduck-queue")
+)
+
+/**
+ * 应用版本：`package.json` 版本 + git short sha，构建期由 Vite define 注入。
+ * 未经 Vite（如 tsx 直接跑脚本、单测）时退回带 dev 后缀的版本，避免伪造 sha。
+ */
+declare const __HOSTDECK_VERSION__: string | undefined
+export const APP_VERSION =
+  typeof __HOSTDECK_VERSION__ !== "undefined" && __HOSTDECK_VERSION__
+    ? __HOSTDECK_VERSION__
+    : `${pkg.version}+dev`
+
 export const env = {
   get FLCLASH_CONTROLLER_URL() {
     return process.env.FLCLASH_CONTROLLER_URL
@@ -182,7 +205,7 @@ export const resolveServerPort = (mode: PortMode = "prod"): number => {
   return port
 }
 
-const IS_PRODUCTION = process.env.NODE_ENV === "production"
+export const IS_PRODUCTION = process.env.NODE_ENV === "production"
 
 const TASK_WORKER_SOURCE = path.join(PROJECT_ROOT, "src/server/task-worker.ts")
 const TASK_WORKER_DIST = path.join(

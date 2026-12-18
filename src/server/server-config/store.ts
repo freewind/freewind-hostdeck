@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs"
 import path from "node:path"
 import { DatabaseSync } from "node:sqlite"
+import { logduck } from "@server/common/logduck/client"
 import { SETTINGS_DATABASE_FILE } from "@server/env"
 import type { ServerConfigSettings } from "@shared/api-contract"
 import { ServerConfigSettingsSchema } from "@shared/api-contract/schemas/server-config"
@@ -70,10 +71,17 @@ export class ServerConfigStore {
         raw.disabledFeatures = cleaned
       }
       const parsed = ServerConfigSettingsSchema.safeParse(raw)
-      return parsed.success
-        ? normalizeServerConfig(parsed.data)
-        : defaultServerConfig()
+      if (!parsed.success) {
+        logduck.warn("设置库里的功能配置不符合契约，已回退默认值", {
+          tag: "fallback",
+        })
+        return defaultServerConfig()
+      }
+      return normalizeServerConfig(parsed.data)
     } catch {
+      logduck.warn("读取设置库里的功能配置失败，已回退默认值", {
+        tag: "fallback",
+      })
       return defaultServerConfig()
     }
   }

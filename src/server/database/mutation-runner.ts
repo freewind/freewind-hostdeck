@@ -4,6 +4,7 @@ import {
   type RegisteredDatabaseUser,
   registerDatabaseUser,
 } from "@server/common/database-maintenance"
+import { logduck, workerProcessEnv } from "@server/common/logduck/client"
 import { mutationWorkerCommand } from "@server/env"
 import type {
   DatabaseDeleteResult,
@@ -96,7 +97,7 @@ export const createMutationRunner = (
   const command = options.command ?? worker.command
   const args = options.args ?? worker.args
   const cwd = options.cwd ?? worker.cwd
-  const env = options.env ?? process.env
+  const env = workerProcessEnv("mutation-worker", options.env ?? process.env)
   const maxConcurrency = options.maxConcurrency ?? MUTATION_MAX_CONCURRENCY
   const queueLimit = options.queueLimit ?? MUTATION_QUEUE_LIMIT
   const timeoutMs = options.timeoutMs ?? MUTATION_TIMEOUT_MS
@@ -266,7 +267,9 @@ export const createMutationRunner = (
       child.on("close", (code, signalName) => {
         children.delete(child)
         if (stderr.trim().length > 0) {
-          console.error(`[hostdeck] 数据库写子进程输出：${stderr.trim()}`)
+          logduck.error(`数据库写子进程输出：${stderr.trim()}`, {
+            tag: "database",
+          })
         }
         if (settled) return
         if (buffer.trim().length > 0) handleLine(buffer)
@@ -292,14 +295,21 @@ export const createMutationRunner = (
       child.stdin?.end()
     })
 
-  const runJob = async (job: MutationJob): Promise<unknown> => {
-    await acquire()
-    try {
-      return await runOnce(job)
-    } finally {
-      release()
-    }
-  }
+  const runJob = async (job: MutationJob): Promise<unknown> =>
+    logduck.span(
+      `db.mutation.${job.kind}`,
+      3000,
+      async (ctx) => {
+        ctx.count("db_queries", 1)
+        await acquire()
+        try {
+          return await runOnce(job)
+        } finally {
+          release()
+        }
+      },
+      { tag: "perf" }
+    )
 
   return {
     insert: async (input) =>

@@ -19,6 +19,7 @@ import { geminiRoutes } from "./routes/gemini"
 import { hardwareRoutes } from "./routes/hardware"
 import { healthRoutes } from "./routes/health"
 import { hostsRoutes } from "./routes/hosts"
+import { logduckRoutes } from "./routes/logduck"
 import { mcpBridgeRoutes } from "./routes/mcp-bridge"
 import { mcpServersRoutes } from "./routes/mcp-servers"
 import { mediaRoutes } from "./routes/media"
@@ -69,4 +70,5 @@ export const openApiRoutes = {
   ...networkRoutes,
   ...appsRoutes,
   ...firewallRoutes,
+  ...logduckRoutes,
 } as const

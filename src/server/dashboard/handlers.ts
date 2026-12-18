@@ -4,6 +4,7 @@ import {
   collectTopProcesses,
 } from "@server/common/collect"
 import { createDomainApp } from "@server/common/hono"
+import { logduck } from "@server/common/logduck/client"
 import { dashboardRoutes } from "@shared/api-contract/routes/dashboard"
 import { describeError } from "@shared/format"
 
@@ -19,9 +20,19 @@ export const createDashboardApp = () =>
   createDomainApp()
     .openapi(dashboardRoutes.dashboardOverview, async (c) => {
       try {
+        const overview = await logduck.span(
+          "dashboard.overview",
+          300,
+          async (ctx) => {
+            ctx.count("ps_calls", 1)
+            return collectMachineOverview()
+          },
+          // 3 秒轮询：预算内不打 info，只在超出或出错时提醒。
+          { onlyWhenSlow: true }
+        )
         return c.json(
           {
-            ...(await collectMachineOverview()),
+            ...overview,
             refreshIntervalSeconds: OVERVIEW_REFRESH_INTERVAL_SECONDS,
           },
           200
@@ -33,17 +44,34 @@ export const createDashboardApp = () =>
     .openapi(dashboardRoutes.listTopProcesses, async (c) => {
       try {
         const query = c.req.valid("query")
-        return c.json(
-          { processes: await collectTopProcesses(query.limit) },
-          200
+        const processes = await logduck.span(
+          "dashboard.processes",
+          300,
+          async (ctx) => {
+            const list = await collectTopProcesses(query.limit)
+            ctx.count("items", list.length)
+            return list
+          },
+          { onlyWhenSlow: true }
         )
+        return c.json({ processes }, 200)
       } catch (error) {
         return c.json({ message: describeError(error) }, 500)
       }
     })
     .openapi(dashboardRoutes.listListeningPorts, async (c) => {
       try {
-        return c.json({ ports: await collectListeningPorts() }, 200)
+        const ports = await logduck.span(
+          "dashboard.ports",
+          300,
+          async (ctx) => {
+            const list = await collectListeningPorts()
+            ctx.count("items", list.length)
+            return list
+          },
+          { onlyWhenSlow: true }
+        )
+        return c.json({ ports }, 200)
       } catch (error) {
         return c.json({ message: describeError(error) }, 500)
       }

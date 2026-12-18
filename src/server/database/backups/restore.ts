@@ -8,6 +8,7 @@ import {
   releaseRestoreLock,
   waitForDatabaseUsersExit,
 } from "@server/common/database-maintenance"
+import { logduck } from "@server/common/logduck/client"
 import { SETTINGS_DATABASE_FILE } from "@server/env"
 import type { TaskProgress } from "@shared/api-contract"
 import { describeError, formatBytes } from "@shared/format"
@@ -242,7 +243,9 @@ export const runPendingRestore = async (
   const read = readRestorePlan(context)
   if (read.corrupt) {
     const message = "恢复计划文件损坏，无法判定恢复进度，已停下报告"
-    console.warn(`[hostdeck] ${message}；不执行恢复，也不清理计划文件`)
+    logduck.warn(`${message}；不执行恢复，也不清理计划文件`, {
+      tag: "fallback",
+    })
     return { status: "unknown", planId: null, phase: "accepted", message }
   }
   const plan = read.plan
@@ -311,7 +314,9 @@ export const runPendingRestore = async (
         context,
       })
     } catch (error) {
-      console.warn(`[hostdeck] 恢复状态写入失败：${describeError(error)}`)
+      logduck.warn(`恢复状态写入失败：${describeError(error)}`, {
+        tag: "fallback",
+      })
     }
     return { status: "unknown", planId, phase, message }
   }
@@ -323,7 +328,9 @@ export const runPendingRestore = async (
     try {
       transitionRestorePlan("failed", { phase, message, context })
     } catch (error) {
-      console.warn(`[hostdeck] 恢复状态写入失败：${describeError(error)}`)
+      logduck.warn(`恢复状态写入失败：${describeError(error)}`, {
+        tag: "fallback",
+      })
     }
     return { status: "failed", planId, phase, message }
   }
@@ -507,8 +514,9 @@ export const runPendingRestore = async (
         Math.floor(now() / 1000)
       )
       if (interruptedTasks > 0) {
-        console.warn(
-          `[hostdeck] 恢复临时库中 ${interruptedTasks} 个运行任务已标为结果未知，不自动重做`
+        logduck.warn(
+          `恢复临时库中 ${interruptedTasks} 个运行任务已标为结果未知，不自动重做`,
+          { tag: "backup", extra: { items: interruptedTasks } }
         )
       }
     }
@@ -641,8 +649,9 @@ export const runPendingRestore = async (
       context,
     })
     // 只报告数据层结果；整体成功由入口在启动迁移通过后宣布。
-    console.warn(
-      `[hostdeck] 恢复数据已应用并复验通过：计划 ${applied.id}，当前库签名 ${contentSignature.slice(0, 16)}；启动迁移通过后才算整体完成`
+    logduck.info(
+      `恢复数据已应用并复验通过：计划 ${applied.id}，当前库签名 ${contentSignature.slice(0, 16)}；启动迁移通过后才算整体完成`,
+      { tag: "lifecycle" }
     )
     return {
       status: "applied",

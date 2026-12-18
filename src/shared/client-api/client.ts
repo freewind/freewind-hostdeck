@@ -2,6 +2,13 @@ import { ApiErrorSchema, TASK_REQUEST_ID_HEADER } from "@shared/api-contract"
 import type { ContractDomainApps } from "@shared/api-contract/client-types"
 import { hc } from "hono/client"
 import { resolveTargetApiPath } from "./host-target"
+import {
+  getWebDeviceId,
+  LOGDUCK_APP,
+  newTraceId,
+  sendLogDuckLogs,
+  webAppVersion,
+} from "./logduck"
 import { beginWrite } from "./write-activity"
 
 /**
@@ -147,6 +154,34 @@ const requestPathOf = (input: RequestInfo | URL): string => {
 }
 
 /** 前端统一走相对路径，所有请求都附带访问密码与任务请求标识。 */
+/** 请求层上报：只打慢请求与失败请求，避免把 3 秒轮询写成日志灾。 */
+const reportRequestEvent = (
+  level: "warn" | "error",
+  message: string,
+  traceId: string,
+  durationMs: number,
+  extra: Record<string, unknown>
+): void => {
+  void sendLogDuckLogs([
+    {
+      app: LOGDUCK_APP,
+      version: webAppVersion(),
+      platform: "web",
+      device_id: getWebDeviceId(),
+      level,
+      tag: "perf",
+      message,
+      trace_id: traceId,
+      duration_ms: Math.round(durationMs),
+      timestamp: Date.now(),
+      extra,
+    },
+  ])
+}
+
+const LOCAL_API_BUDGET_MS = 300
+const REMOTE_API_BUDGET_MS = 2_000
+
 const createHonoFetch =
   (hostId?: string): typeof fetch =>
   async (input, init) => {
@@ -157,6 +192,10 @@ const createHonoFetch =
     const write = isWriteMethod(method)
     const requestId = requestHeaders.get(TASK_REQUEST_ID_HEADER)
     if (write) assertWriteOnline()
+    // 跨端 trace：每个动作带一个 trace_id，服务端与远程主机日志沿用它。
+    const traceId = requestHeaders.get("x-trace-id") ?? newTraceId()
+    requestHeaders.set("x-trace-id", traceId)
+    const startedAt = performance.now()
     const endWrite = write ? beginWrite() : () => {}
     try {
       const targetPath = resolveTargetApiPath(path, hostId)
@@ -185,6 +224,13 @@ const createHonoFetch =
           : write
             ? "请求结果未知，请重新读取确认"
             : "网络请求失败"
+        reportRequestEvent(
+          "warn",
+          `${method} ${path} ${message}`,
+          traceId,
+          performance.now() - startedAt,
+          { status: 0, method, budget_ms: 0 }
+        )
         throw new ApiRequestError(
           message,
           null,
@@ -211,6 +257,27 @@ const createHonoFetch =
         response.status === 204 ||
         response.status === 205 ||
         response.status === 304
+      const durationMs = performance.now() - startedAt
+      const budgetMs = targetPath.startsWith("/api/hosts/")
+        ? REMOTE_API_BUDGET_MS
+        : LOCAL_API_BUDGET_MS
+      if (response.status >= 400) {
+        reportRequestEvent(
+          response.status >= 500 ? "error" : "warn",
+          `${method} ${path} 返回 HTTP ${response.status}`,
+          traceId,
+          durationMs,
+          { status: response.status, method, budget_ms: budgetMs }
+        )
+      } else if (durationMs > budgetMs) {
+        reportRequestEvent(
+          "warn",
+          `${method} ${path} 响应过慢`,
+          traceId,
+          durationMs,
+          { status: response.status, method, budget_ms: budgetMs }
+        )
+      }
       return new Response(nullBodyStatus || text.length === 0 ? null : text, {
         status: response.status,
         statusText: response.statusText,

@@ -10,6 +10,7 @@ import {
   streamToWebResponse,
   webBodyToReadable,
 } from "@server/common/hono"
+import { logduck } from "@server/common/logduck/client"
 import { publicSystemError } from "@server/common/public-error"
 import type { TaskRuntime } from "@server/tasks/runtime"
 import {
@@ -130,7 +131,16 @@ export const createFilesApp = (runtime: TaskRuntime) =>
     .openapi(filesRoutes.listDirectory, async (c) => {
       const query = c.req.valid("query")
       try {
-        return c.json(await listDirectory(query.path), 200)
+        const result = await logduck.span(
+          "files.list",
+          300,
+          async (ctx) => {
+            ctx.count("fs_reads", 1)
+            return listDirectory(query.path)
+          },
+          { tag: "perf" }
+        )
+        return c.json(result, 200)
       } catch (error) {
         return respondCommonError(c, error)
       }

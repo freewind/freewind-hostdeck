@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process"
+import { workerProcessEnv } from "@server/common/logduck/client"
 import type { TaskProgress } from "@shared/api-contract"
 import { TASK_MAX_CONCURRENCY } from "@shared/task-policy"
 import {
@@ -123,8 +124,8 @@ export const createProcessHost = (options: {
       const child = spawn(options.command, options.args, {
         cwd: options.cwd,
         stdio: ["pipe", "pipe", "pipe"],
-        // 子进程只消费任务载荷，不继承父进程的额外环境差异。
-        env: process.env,
+        // 子进程只消费任务载荷，不继承父进程的额外环境差异；只补日志角色与 trace。
+        env: workerProcessEnv("task-worker"),
       })
 
       let outcome: TaskOutcome | null = null

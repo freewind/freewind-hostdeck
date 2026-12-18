@@ -6,6 +6,7 @@ import {
   writeFileSync,
 } from "node:fs"
 import path from "node:path"
+import { logduck } from "@server/common/logduck/client"
 import { PublicOperationError } from "@server/common/public-error"
 import { DATA_DIR, env, PI_AGENT_DIR } from "@server/env"
 
@@ -132,10 +133,9 @@ const saveAudio = (wav: Buffer, model: string): AudioRecord | null => {
     return record
   } catch (error) {
     // 存不上不能影响识别：这只是留样本的辅助能力。
-    console.error(
-      `[hostdeck] 识别音频保存失败：${
-        error instanceof Error ? error.message : "未知错误"
-      }`
+    logduck.error(
+      `识别音频保存失败：${error instanceof Error ? error.message : "未知错误"}`,
+      { tag: "fallback", extra: { op: "transcribe.save_audio" } }
     )
     return null
   }

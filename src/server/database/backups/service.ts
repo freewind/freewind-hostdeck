@@ -2,6 +2,7 @@ import { chmodSync, existsSync, renameSync } from "node:fs"
 import path from "node:path"
 import { backup, DatabaseSync } from "node:sqlite"
 import type { Readable } from "node:stream"
+import { logduck } from "@server/common/logduck/client"
 import { closeDatabase, openDatabase } from "@server/database/connection"
 import { SETTINGS_DATABASE_FILE } from "@server/env"
 import type {
@@ -513,8 +514,9 @@ export const createDatabaseBackupService = (
       saveManifest(backupDir, upsertEntry(loadManifest(backupDir), published))
     } catch (error) {
       // 文件已经落地且校验通过，清单没写上由下次核实接管，不因此报失败。
-      console.warn(
-        `[hostdeck] 备份已发布但清单更新失败，将在下次核实时接管：${describeError(error)}`
+      logduck.warn(
+        `备份已发布但清单更新失败，将在下次核实时接管：${describeError(error)}`,
+        { tag: "fallback" }
       )
     }
     return published
@@ -1121,10 +1123,14 @@ export const reconcileDatabaseBackupsAtStartup = (): void => {
         report.symbolicLinks.length > 0 ||
         report.staleMarker
       if (changed) {
-        console.warn(`[hostdeck] 启动核实备份目录：${JSON.stringify(report)}`)
+        logduck.warn(`启动核实备份目录：${JSON.stringify(report)}`, {
+          tag: "backup",
+        })
       }
     } catch (error) {
-      console.warn(`[hostdeck] 启动核实备份目录失败：${describeError(error)}`)
+      logduck.warn(`启动核实备份目录失败：${describeError(error)}`, {
+        tag: "backup",
+      })
     }
   })()
 }
