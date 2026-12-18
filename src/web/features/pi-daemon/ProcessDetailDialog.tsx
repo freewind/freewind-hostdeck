@@ -5,15 +5,14 @@ import { ActionButton } from "@web/components/custom/ActionButton"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
-import { ScrollArea } from "@web/components/ui/scroll-area"
-import { Separator } from "@web/components/ui/separator"
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@web/components/ui/sheet"
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@web/components/ui/dialog"
+import { Separator } from "@web/components/ui/separator"
 import { Skeleton } from "@web/components/ui/skeleton"
 import { ConfirmActionDialog } from "@web/features/pi-daemon/ConfirmActionDialog"
 import {
@@ -36,23 +35,23 @@ import { toast } from "sonner"
 
 type PendingProcessAction = "abort" | "stop"
 
-type ProcessDetailSheetProps = {
+type ProcessDetailDialogProps = {
   processId: string | null
   onClose: () => void
 }
 
-/** 选中进程的详情抽屉：基本信息、按需 RPC、最新状态、本回合事件与进程操作。 */
-export const ProcessDetailSheet = ({
+/** 选中进程的详情弹窗：基本信息、按需 RPC、最新状态、本回合事件与进程操作。 */
+export const ProcessDetailDialog = ({
   processId,
   onClose,
-}: ProcessDetailSheetProps) => (
-  <Sheet
+}: ProcessDetailDialogProps) => (
+  <Dialog
     open={processId !== null}
     onOpenChange={(open) => {
       if (!open) onClose()
     }}
   >
-    <SheetContent className="gap-0 p-0 sm:max-w-xl">
+    <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-4xl">
       {processId !== null ? (
         <ProcessDetailContent
           key={processId}
@@ -60,8 +59,8 @@ export const ProcessDetailSheet = ({
           onClose={onClose}
         />
       ) : null}
-    </SheetContent>
-  </Sheet>
+    </DialogContent>
+  </Dialog>
 )
 
 const ProcessDetailContent = (props: {
@@ -111,13 +110,13 @@ const ProcessDetailContent = (props: {
 
   return (
     <>
-      <SheetHeader className="gap-2 border-b p-5">
+      <DialogHeader className="gap-2 text-left">
         <div className="flex min-w-0 items-start gap-2">
           <div className="flex min-w-0 flex-col gap-1">
-            <SheetTitle className="break-all">Pi 进程详情</SheetTitle>
-            <SheetDescription className="font-mono text-[0.6875rem] break-all">
+            <DialogTitle className="break-all">Pi 进程详情</DialogTitle>
+            <DialogDescription className="font-mono text-[0.6875rem] break-all">
               {props.processId}
-            </SheetDescription>
+            </DialogDescription>
           </div>
           {process ? (
             <Badge
@@ -128,19 +127,18 @@ const ProcessDetailContent = (props: {
             </Badge>
           ) : null}
         </div>
-      </SheetHeader>
+      </DialogHeader>
 
       {detailQuery.isLoading ? (
-        <div className="flex flex-col gap-3 p-5">
-          <p className="text-sm text-muted-foreground">正在读取进程详情…</p>
+        <div className="flex flex-col gap-3">
+          <p className="text-xs text-muted-foreground">正在读取进程详情…</p>
           <Skeleton className="h-8 w-full" />
-          <Skeleton className="h-24 w-full" />
           <Skeleton className="h-24 w-full" />
         </div>
       ) : null}
 
       {detailQuery.isError ? (
-        <div className="p-5">
+        <div className="flex flex-col gap-3">
           <Alert variant="destructive">
             <AlertTitle>
               {notFound ? "进程已不存在" : "读取进程详情失败"}
@@ -151,14 +149,15 @@ const ProcessDetailContent = (props: {
                 : describeError(detailQuery.error)}
             </AlertDescription>
           </Alert>
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
+              size="sm"
               onClick={() => void detailQuery.refetch()}
             >
               重新读取
             </Button>
-            <Button variant="ghost" onClick={props.onClose}>
+            <Button variant="ghost" size="sm" onClick={props.onClose}>
               关闭
             </Button>
           </div>
@@ -166,128 +165,126 @@ const ProcessDetailContent = (props: {
       ) : null}
 
       {detail && process ? (
-        <ScrollArea className="min-h-0 flex-1">
-          <div className="flex flex-col gap-4 p-5">
-            <section className="flex flex-wrap items-center gap-2">
-              <ActionButton
-                variant="outline"
-                size="sm"
-                busy={abortMutation.isPending}
-                busyLabel="中止中…"
-                disabled={!process.alive || stopMutation.isPending}
-                onClick={() => setPendingAction("abort")}
-              >
-                <OctagonX aria-hidden="true" />
-                中止当前回合
-              </ActionButton>
-              <ActionButton
-                variant="destructive"
-                size="sm"
-                busy={stopMutation.isPending}
-                busyLabel="停止中…"
-                disabled={!process.alive || abortMutation.isPending}
-                onClick={() => setPendingAction("stop")}
-              >
-                <Square aria-hidden="true" />
-                停止进程
-              </ActionButton>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="ml-auto"
-                onClick={props.onClose}
-              >
-                关闭
-              </Button>
-            </section>
+        <div className="flex flex-col gap-4">
+          <section className="flex flex-wrap items-center gap-2">
+            <ActionButton
+              variant="outline"
+              size="sm"
+              busy={abortMutation.isPending}
+              busyLabel="中止中…"
+              disabled={!process.alive || stopMutation.isPending}
+              onClick={() => setPendingAction("abort")}
+            >
+              <OctagonX aria-hidden="true" />
+              中止当前回合
+            </ActionButton>
+            <ActionButton
+              variant="destructive"
+              size="sm"
+              busy={stopMutation.isPending}
+              busyLabel="停止中…"
+              disabled={!process.alive || abortMutation.isPending}
+              onClick={() => setPendingAction("stop")}
+            >
+              <Square aria-hidden="true" />
+              停止进程
+            </ActionButton>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="ml-auto"
+              onClick={props.onClose}
+            >
+              关闭
+            </Button>
+          </section>
 
-            {abortMutation.isError ? (
-              <Alert variant="destructive">
-                <AlertTitle>中止请求失败</AlertTitle>
-                <AlertDescription>
-                  {describeError(abortMutation.error)}
-                </AlertDescription>
-              </Alert>
-            ) : null}
+          {abortMutation.isError ? (
+            <Alert variant="destructive">
+              <AlertTitle>中止请求失败</AlertTitle>
+              <AlertDescription>
+                {describeError(abortMutation.error)}
+              </AlertDescription>
+            </Alert>
+          ) : null}
 
-            {stopMutation.isError ? (
-              <Alert variant="destructive">
-                <AlertTitle>停止进程失败</AlertTitle>
-                <AlertDescription>
-                  {describeError(stopMutation.error)}
-                </AlertDescription>
-              </Alert>
-            ) : null}
+          {stopMutation.isError ? (
+            <Alert variant="destructive">
+              <AlertTitle>停止进程失败</AlertTitle>
+              <AlertDescription>
+                {describeError(stopMutation.error)}
+              </AlertDescription>
+            </Alert>
+          ) : null}
 
-            <section className="flex flex-col gap-2">
-              <h3 className="text-sm font-medium">基本信息</h3>
-              <div className="flex flex-col gap-1.5">
-                <DetailField label="进程 ID">
-                  <MonoValue>{process.id}</MonoValue>
-                </DetailField>
-                <DetailField label="PID">{process.pid ?? "—"}</DetailField>
-                <DetailField label="工作目录">
-                  <MonoValue breakAll>{process.cwd}</MonoValue>
-                </DetailField>
-                <DetailField label="Session ID">
-                  <MonoValue breakAll>{process.sessionId || "—"}</MonoValue>
-                </DetailField>
-                <DetailField label="Session 文件">
-                  <MonoValue breakAll>{process.sessionFile || "—"}</MonoValue>
-                </DetailField>
-                <DetailField label="Bridge 端口">
-                  {process.bridgePort ?? "—"}
-                </DetailField>
-                <DetailField label="启动时间">
-                  {formatStartedAt(process.startedAt)}
-                  <span className="text-muted-foreground">
-                    {" "}
-                    · 已运行 {formatUptime(process.startedAt)}
-                  </span>
-                </DetailField>
-                <DetailField label="事件序号">seq {process.seq}</DetailField>
-                <DetailField label="退出原因">
-                  {process.exitReason ?? "—"}
-                </DetailField>
+          <section className="flex flex-col gap-2">
+            <h3 className="text-sm font-medium">基本信息</h3>
+            <div className="flex flex-col gap-1.5">
+              <DetailField label="进程 ID">
+                <MonoValue>{process.id}</MonoValue>
+              </DetailField>
+              <DetailField label="PID">{process.pid ?? "—"}</DetailField>
+              <DetailField label="工作目录">
+                <MonoValue breakAll>{process.cwd}</MonoValue>
+              </DetailField>
+              <DetailField label="Session ID">
+                <MonoValue breakAll>{process.sessionId || "—"}</MonoValue>
+              </DetailField>
+              <DetailField label="Session 文件">
+                <MonoValue breakAll>{process.sessionFile || "—"}</MonoValue>
+              </DetailField>
+              <DetailField label="Bridge 端口">
+                {process.bridgePort ?? "—"}
+              </DetailField>
+              <DetailField label="启动时间">
+                {formatStartedAt(process.startedAt)}
+                <span className="text-muted-foreground">
+                  {" "}
+                  · 已运行 {formatUptime(process.startedAt)}
+                </span>
+              </DetailField>
+              <DetailField label="事件序号">seq {process.seq}</DetailField>
+              <DetailField label="退出原因">
+                {process.exitReason ?? "—"}
+              </DetailField>
+            </div>
+          </section>
+
+          <Separator />
+
+          <ProcessRpcPanel process={process} />
+
+          <Separator />
+
+          <section className="flex flex-col gap-2">
+            <h3 className="text-sm font-medium">
+              最新状态（{detail.latestStatuses.length}）
+            </h3>
+            {detail.latestStatuses.length === 0 ? (
+              <p className="text-xs text-muted-foreground">暂无状态事件</p>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {detail.latestStatuses.map((status) => {
+                  const key =
+                    typeof status.statusKey === "string" &&
+                    status.statusKey !== ""
+                      ? status.statusKey
+                      : prettyJson(status)
+                  return <JsonBlock key={key} value={status} />
+                })}
               </div>
-            </section>
+            )}
+          </section>
 
-            <Separator />
+          <Separator />
 
-            <ProcessRpcPanel process={process} />
-
-            <Separator />
-
-            <section className="flex flex-col gap-2">
-              <h3 className="text-sm font-medium">
-                最新状态（{detail.latestStatuses.length}）
-              </h3>
-              {detail.latestStatuses.length === 0 ? (
-                <p className="text-xs text-muted-foreground">暂无状态事件</p>
-              ) : (
-                <div className="flex flex-col gap-2">
-                  {detail.latestStatuses.map((status) => {
-                    const key =
-                      typeof status.statusKey === "string" &&
-                      status.statusKey !== ""
-                        ? status.statusKey
-                        : prettyJson(status)
-                    return <JsonBlock key={key} value={status} />
-                  })}
-                </div>
-              )}
-            </section>
-
-            <Separator />
-
-            <section className="flex flex-col gap-2">
-              <h3 className="text-sm font-medium">
-                本回合事件（共 {detail.turnEvents.length} 条）
-              </h3>
-              <TurnEvents detail={detail} />
-            </section>
-          </div>
-        </ScrollArea>
+          <section className="flex flex-col gap-2">
+            <h3 className="text-sm font-medium">
+              本回合事件（共 {detail.turnEvents.length} 条）
+            </h3>
+            <TurnEvents detail={detail} />
+          </section>
+        </div>
       ) : null}
 
       {pendingAction !== null && process ? (

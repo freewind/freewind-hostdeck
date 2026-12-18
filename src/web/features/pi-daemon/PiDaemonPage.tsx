@@ -30,7 +30,7 @@ import {
   PROCESS_STATUS_FILTERS,
   type ProcessStatusFilter,
 } from "@web/features/pi-daemon/display"
-import { ProcessDetailSheet } from "@web/features/pi-daemon/ProcessDetailSheet"
+import { ProcessDetailDialog } from "@web/features/pi-daemon/ProcessDetailDialog"
 import {
   ProcessCardList,
   ProcessTable,
@@ -263,7 +263,7 @@ export const PiDaemonPage = () => {
         </section>
       </div>
 
-      <ProcessDetailSheet
+      <ProcessDetailDialog
         processId={selectedId}
         onClose={() => setSelectedId(null)}
       />
