@@ -1233,3 +1233,29 @@ export type DeleteFirewallRuleBody = z.infer<
 export type FirewallActionResponse = z.infer<
   typeof FirewallActionResponseSchema
 >
+
+import type {
+  PiDaemonBufferedEventSchema,
+  PiDaemonHealthSchema,
+  PiDaemonProcessDetailSchema,
+  PiDaemonProcessInfoSchema,
+  PiDaemonProcessListSchema,
+  PiDaemonRpcBodySchema,
+  PiDaemonRpcMethodSchema,
+  PiDaemonRpcResultSchema,
+  PiDaemonServiceActionSchema,
+  PiDaemonServiceStateSchema,
+  PiDaemonStatusSchema,
+} from "./schemas/pi-daemon"
+
+export type PiDaemonHealth = z.infer<typeof PiDaemonHealthSchema>
+export type PiDaemonServiceState = z.infer<typeof PiDaemonServiceStateSchema>
+export type PiDaemonStatus = z.infer<typeof PiDaemonStatusSchema>
+export type PiDaemonProcessInfo = z.infer<typeof PiDaemonProcessInfoSchema>
+export type PiDaemonProcessList = z.infer<typeof PiDaemonProcessListSchema>
+export type PiDaemonBufferedEvent = z.infer<typeof PiDaemonBufferedEventSchema>
+export type PiDaemonProcessDetail = z.infer<typeof PiDaemonProcessDetailSchema>
+export type PiDaemonRpcMethod = z.infer<typeof PiDaemonRpcMethodSchema>
+export type PiDaemonRpcBody = z.infer<typeof PiDaemonRpcBodySchema>
+export type PiDaemonRpcResult = z.infer<typeof PiDaemonRpcResultSchema>
+export type PiDaemonServiceAction = z.infer<typeof PiDaemonServiceActionSchema>

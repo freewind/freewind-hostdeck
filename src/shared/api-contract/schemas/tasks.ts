@@ -55,6 +55,7 @@ export const TASK_KINDS = {
   fileWriteContent: "file_write_content",
   frpConfigSave: "frp_config_save",
   frpServiceAction: "frp_service_action",
+  piDaemonServiceAction: "pi_daemon_service_action",
   serviceAction: "service_action",
   // 容器/镜像/卷/网络的写操作共用一种 kind；Colima 动作（任务 9）另定
   dockerAction: "docker_action",
@@ -172,6 +173,13 @@ export const FrpServiceActionTaskSchema = z.object({
   result: ActionResponseSchema.nullable(),
 })
 
+/** pi-daemon 服务控制：启动、停止或重启 pi-daemon 进程。 */
+export const PiDaemonServiceActionTaskSchema = z.object({
+  ...taskBase,
+  kind: z.literal(TASK_KINDS.piDaemonServiceAction),
+  result: ActionResponseSchema.nullable(),
+})
+
 export const ServiceActionTaskSchema = z.object({
   ...taskBase,
   kind: z.literal(TASK_KINDS.serviceAction),
@@ -245,6 +253,7 @@ export const TaskRecordSchema = z.discriminatedUnion("kind", [
   FileWriteContentTaskSchema,
   FrpConfigSaveTaskSchema,
   FrpServiceActionTaskSchema,
+  PiDaemonServiceActionTaskSchema,
   ServiceActionTaskSchema,
   DockerActionTaskSchema,
   DockerColimaActionTaskSchema,

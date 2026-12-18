@@ -27,6 +27,7 @@ import { mihomoTrafficRoutes } from "./routes/mihomo-traffic"
 import { networkRoutes } from "./routes/network"
 import { permissionsRoutes } from "./routes/permissions"
 import { piRoutes } from "./routes/pi"
+import { piDaemonRoutes } from "./routes/pi-daemon"
 import { portsRoutes } from "./routes/ports"
 import { processesRoutes } from "./routes/processes"
 import { serverConfigRoutes } from "./routes/server-config"
@@ -46,6 +47,7 @@ export const openApiRoutes = {
   ...dashboardRoutes,
   ...portsRoutes,
   ...piRoutes,
+  ...piDaemonRoutes,
   ...geminiRoutes,
   ...aiAssistantRoutes,
   ...aiTopicRoutes,

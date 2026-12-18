@@ -59,6 +59,7 @@ import { MediaPage } from "@web/features/media/MediaPage"
 import { NetworkPage, type NetworkTab } from "@web/features/network/NetworkPage"
 import { PermissionsPage } from "@web/features/permissions/PermissionsPage"
 import { PiPage } from "@web/features/pi/PiPage"
+import { PiDaemonPage } from "@web/features/pi-daemon"
 import { ProcessesPage } from "@web/features/processes/ProcessesPage"
 import { SystemServicesPage } from "@web/features/system-services/SystemServicesPage"
 import { TaskCenter } from "@web/features/tasks/TaskCenter"
@@ -513,6 +514,9 @@ export const App = () => {
                         <SystemServicesPage />
                       ) : null}
                       {effectiveFeature === "pi" ? <PiPage /> : null}
+                      {effectiveFeature === "pi-daemon" ? (
+                        <PiDaemonPage />
+                      ) : null}
                       {effectiveFeature === "gemini" ? <GeminiPage /> : null}
                       {effectiveFeature === "flclash" ? <FlClashPage /> : null}
                       {effectiveFeature === "docker" ? <DockerPage /> : null}

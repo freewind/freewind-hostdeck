@@ -29,6 +29,7 @@ import type { mihomoTrafficRoutes } from "./routes/mihomo-traffic"
 import type { networkRoutes } from "./routes/network"
 import type { permissionsRoutes } from "./routes/permissions"
 import type { piRoutes } from "./routes/pi"
+import type { piDaemonRoutes } from "./routes/pi-daemon"
 import type { portsRoutes } from "./routes/ports"
 import type { processesRoutes } from "./routes/processes"
 import type { serverConfigRoutes } from "./routes/server-config"
@@ -86,6 +87,7 @@ export type ContractDomainApps = {
   caddy: ContractApp<typeof caddyRoutes>
   ports: ContractApp<typeof portsRoutes>
   pi: ContractApp<typeof piRoutes>
+  piDaemon: ContractApp<typeof piDaemonRoutes>
   gemini: ContractApp<typeof geminiRoutes>
   aiAssistant: ContractApp<typeof aiAssistantRoutes>
   aiTopic: ContractApp<typeof aiTopicRoutes>

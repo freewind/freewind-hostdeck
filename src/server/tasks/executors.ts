@@ -58,6 +58,10 @@ import {
 } from "@server/pi/benchmark"
 import { runPiLab } from "@server/pi/lab"
 import {
+  PI_DAEMON_SERVICE_KIND,
+  runPiDaemonServiceTask,
+} from "@server/pi-daemon/task"
+import {
   runServiceActionTask,
   SERVICE_ACTION_KIND,
 } from "@server/system-services/task"
@@ -278,6 +282,16 @@ export const taskExecutors: TaskExecutor[] = [
     kind: FRP_SERVICE_KIND,
     run: async (payload, context) => {
       const outcome = await runFrpServiceTask({
+        payload,
+        report: context.report,
+      })
+      return { result: outcome.result, message: outcome.message }
+    },
+  },
+  {
+    kind: PI_DAEMON_SERVICE_KIND,
+    run: async (payload, context) => {
+      const outcome = await runPiDaemonServiceTask({
         payload,
         report: context.report,
       })

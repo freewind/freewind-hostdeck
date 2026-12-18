@@ -96,6 +96,10 @@ export const env = {
   get MIHOMO_TRAFFIC_URL() {
     return process.env.MIHOMO_TRAFFIC_URL
   },
+  /** pi-daemon 本地服务地址；留空时使用 127.0.0.1:56435。 */
+  get PI_DAEMON_URL() {
+    return process.env.PI_DAEMON_URL
+  },
   /**
    * 语音识别用的模型 id，对应 Pi 的 models.json 里的模型。
    *
@@ -148,6 +152,8 @@ export const CADDY_ADMIN_URL =
   process.env.CADDY_ADMIN_URL ?? "http://127.0.0.1:2019"
 /** launchd 标签是本机固定事实，不提供覆盖。 */
 export const CADDY_LAUNCHD_LABEL = "com.freewind.caddy"
+/** freewind-pi-harness 的 pi-daemon launchd 标签。 */
+export const PI_DAEMON_LAUNCHD_LABEL = "com.freewind.pi-harness.daemon"
 
 /** Caddy 配置备份目录：应用前先留一份原文，失败时能还原。 */
 export const CADDY_BACKUP_DIR = path.join(DATA_DIR, "caddy-backups")

@@ -55,6 +55,7 @@ import {
   Router,
   Search,
   Server,
+  ServerCog,
   ShieldCheck,
   Sparkles,
   Wifi,
@@ -230,6 +231,13 @@ const FEATURES: readonly FeatureItem[] = [
     icon: Bot,
     group: "ai",
     keywords: ["pi", "model", "provider"],
+  },
+  {
+    key: "pi-daemon",
+    label: FEATURE_LABELS["pi-daemon"],
+    icon: ServerCog,
+    group: "ai",
+    keywords: ["pi", "daemon", "harness", "process", "launchd", "守护进程"],
   },
   {
     key: "gemini",

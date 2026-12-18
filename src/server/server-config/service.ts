@@ -267,6 +267,13 @@ const probeFeature = (
             available: false,
             reason: "Linux 暂不支持进程级流量采样（可在概览查看网卡实时速率）",
           }
+    case "pi-daemon":
+      return platform === "darwin"
+        ? { available: true, reason: null }
+        : {
+            available: false,
+            reason: "仅支持 macOS（通过 launchd 管理 pi-daemon 服务）",
+          }
     case "docker": {
       const dockerBin = findExecutable(
         [

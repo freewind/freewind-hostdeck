@@ -195,6 +195,13 @@ export const ApiPath = {
   piLabSession: `${API_BASE}/pi/lab/session`,
   piProvider: `${API_BASE}/pi/providers/:providerId`,
   piProviderApiKey: `${API_BASE}/pi/providers/:providerId/api-key`,
+  /** freewind-pi-harness 的 pi-daemon 本地服务与它托管的 Pi 进程。 */
+  piDaemonStatus: `${API_BASE}/pi-daemon/status`,
+  piDaemonProcesses: `${API_BASE}/pi-daemon/processes`,
+  piDaemonProcess: `${API_BASE}/pi-daemon/processes/:id`,
+  piDaemonProcessRpc: `${API_BASE}/pi-daemon/processes/:id/rpc`,
+  piDaemonProcessAbort: `${API_BASE}/pi-daemon/processes/:id/abort`,
+  piDaemonService: `${API_BASE}/pi-daemon/service`,
   geminiOverview: `${API_BASE}/gemini/overview`,
   geminiFile: `${API_BASE}/gemini/file`,
   geminiSessions: `${API_BASE}/gemini/sessions`,

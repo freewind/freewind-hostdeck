@@ -89,6 +89,7 @@ import {
   registerPermissionIconEndpoint,
 } from "./permissions/handlers"
 import { createPiApp } from "./pi/handlers"
+import { createPiDaemonApp } from "./pi-daemon/handlers"
 import { createPortsApp } from "./ports/handlers"
 import { createProcessesApp } from "./processes/handlers"
 import { createServerConfigApp } from "./server-config/handlers"
@@ -179,6 +180,7 @@ export const createApp = (injected?: {
     createCaddyApp(taskRuntime),
     createPortsApp(),
     createPiApp(taskRuntime),
+    createPiDaemonApp(taskRuntime),
     createGeminiApp(),
     createAiAssistantApp(),
     createAiTopicApp(),
@@ -256,6 +258,7 @@ export type ServerDomainApps = {
   caddy: ReturnType<typeof createCaddyApp>
   ports: ReturnType<typeof createPortsApp>
   pi: ReturnType<typeof createPiApp>
+  piDaemon: ReturnType<typeof createPiDaemonApp>
   gemini: ReturnType<typeof createGeminiApp>
   aiAssistant: ReturnType<typeof createAiAssistantApp>
   aiTopic: ReturnType<typeof createAiTopicApp>
