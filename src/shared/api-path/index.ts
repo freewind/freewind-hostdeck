@@ -162,6 +162,7 @@ export const ApiPath = {
   mediaFolder: `${API_BASE}/media/folders/:folderId`,
   mediaDirectories: `${API_BASE}/media/directories`,
   mediaItemsBasic: `${API_BASE}/media/items/basic`,
+  mediaItemsBasicStream: `${API_BASE}/media/items/basic/stream`,
   mediaItemsBatch: `${API_BASE}/media/items/batch`,
   mediaItem: `${API_BASE}/media/items/:itemId`,
   mediaScan: `${API_BASE}/media/scan`,

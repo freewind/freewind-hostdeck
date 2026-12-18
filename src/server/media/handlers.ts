@@ -20,7 +20,7 @@ import {
   MediaScanBodySchema,
   MediaVideoSamplesResultSchema,
 } from "@shared/api-contract/schemas/media"
-import { API_BASE } from "@shared/api-path"
+import { API_BASE, ApiPath } from "@shared/api-path"
 import { mediaVideoSamplesTaskTarget } from "@shared/task-targets"
 import { stream, streamSSE } from "hono/streaming"
 import {
@@ -453,7 +453,7 @@ export const registerMediaBasicItemsStreamEndpoint = (
   store: MediaStore,
   fsIndex?: FreewindFsIndexClient
 ) => {
-  app.post(`${API_BASE}/media/items/basic/stream`, async (c) => {
+  app.post(ApiPath.mediaItemsBasicStream, async (c) => {
     let rawBody: unknown
     try {
       rawBody = await c.req.json()

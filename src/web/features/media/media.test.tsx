@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 const mockClientApi = vi.hoisted(() => ({
   fetchMediaFolders: vi.fn(),
   queryMediaItemsBasic: vi.fn(),
+  queryMediaItemsBasicStream: vi.fn(),
   queryMediaItemsBatch: vi.fn().mockResolvedValue({ items: [] }),
   fetchMediaTrash: vi.fn(),
   fetchMediaSettings: vi.fn().mockResolvedValue({
@@ -151,7 +152,7 @@ const bindBatchMock = (data: MockLibraryPayload) => {
 
 const mockMediaLibrary = (data: MockLibraryPayload) => {
   mockClientApi.fetchMediaFolders.mockResolvedValue(toMockFoldersResponse(data))
-  mockClientApi.queryMediaItemsBasic.mockResolvedValue(
+  mockClientApi.queryMediaItemsBasicStream.mockResolvedValue(
     toMockBasicResponse(data)
   )
   bindBatchMock(data)
@@ -161,7 +162,7 @@ const mockMediaLibraryOnce = (data: MockLibraryPayload) => {
   mockClientApi.fetchMediaFolders.mockResolvedValueOnce(
     toMockFoldersResponse(data)
   )
-  mockClientApi.queryMediaItemsBasic.mockResolvedValueOnce(
+  mockClientApi.queryMediaItemsBasicStream.mockResolvedValueOnce(
     toMockBasicResponse(data)
   )
   bindBatchMock(data)
@@ -983,11 +984,11 @@ describe("media feature pages", () => {
 
     // 工具栏主按钮「刷新」重新读取索引
     const callsBeforeRefresh =
-      mockClientApi.queryMediaItemsBasic.mock.calls.length
+      mockClientApi.queryMediaItemsBasicStream.mock.calls.length
     await user.click(screen.getByRole("button", { name: "刷新" }))
     await waitFor(() => {
       expect(
-        mockClientApi.queryMediaItemsBasic.mock.calls.length
+        mockClientApi.queryMediaItemsBasicStream.mock.calls.length
       ).toBeGreaterThan(callsBeforeRefresh)
     })
 
@@ -1204,7 +1205,7 @@ describe("media feature pages", () => {
     expect(onChangeSection).toHaveBeenCalledWith("library")
   })
 
-  it("初次加载时展示加载占位而非共 0 项，加载失败立即提示并支持重试", async () => {
+  it("初次加载时展示流式进度数据而非共 0 项，加载失败立即提示并支持重试", async () => {
     const user = userEvent.setup()
     const deferred: { reject?: (err: Error) => void } = {}
     mockClientApi.fetchMediaFolders.mockImplementationOnce(
@@ -1213,15 +1214,39 @@ describe("media feature pages", () => {
           deferred.reject = reject
         })
     )
-    mockClientApi.queryMediaItemsBasic.mockImplementationOnce(
-      () => new Promise(() => {})
+    mockClientApi.queryMediaItemsBasicStream.mockImplementationOnce(
+      (
+        _body: unknown,
+        options?: {
+          onProgress?: (p: {
+            total: number | null
+            received: number
+            bytesReceived: number
+            bytesPerSec: number
+            elapsedMs: number
+            counts: { photos: number; videos: number; music: number }
+          }) => void
+        }
+      ) => {
+        options?.onProgress?.({
+          total: 59695,
+          received: 12000,
+          bytesReceived: 12 * 1024 * 1024,
+          bytesPerSec: 4 * 1024 * 1024,
+          elapsedMs: 3000,
+          counts: { photos: 10000, videos: 1800, music: 200 },
+        })
+        return new Promise(() => {})
+      }
     )
 
     renderWithQuery(<MediaLibraryPanel visibleKinds={["photos"]} />)
 
-    expect(
-      screen.getAllByText("正在加载媒体库…").length
-    ).toBeGreaterThanOrEqual(2)
+    expect(await screen.findByText("正在流式加载媒体库…")).toBeTruthy()
+    expect(screen.getByText("59,695 项")).toBeTruthy()
+    expect(screen.getByText("12,000 项")).toBeTruthy()
+    expect(screen.getByText("20%")).toBeTruthy()
+    expect(screen.getByText("3.0 s")).toBeTruthy()
     expect(screen.queryByText(/共 0 项/)).toBeNull()
 
     deferred.reject?.(new Error("后端返回 500"))

@@ -4,6 +4,7 @@ import type {
   ClearMediaThumbsResponse,
   DeleteMediaDirectoryResponse,
   DeleteMediaItemsResponse,
+  MediaBasicItem,
   MediaCapabilitiesResponse,
   MediaDirectoriesQueryInput,
   MediaDirectoriesResponse,
@@ -109,6 +110,147 @@ export const queryMediaItemsBasic = async (
       options?.signal ? { init: { signal: options.signal } } : undefined
     )
   )
+
+export type MediaLibraryLoadProgress = {
+  total: number | null
+  received: number
+  bytesReceived: number
+  bytesPerSec: number
+  elapsedMs: number
+  counts: {
+    photos: number
+    videos: number
+    music: number
+  }
+}
+
+export const queryMediaItemsBasicStream = async (
+  body: MediaItemsBasicInput = {},
+  options?: {
+    signal?: AbortSignal
+    onProgress?: (progress: MediaLibraryLoadProgress) => void
+  }
+): Promise<MediaItemsBasicResponse> => {
+  const startedAt = Date.now()
+  const response = await fetch(
+    resolveTargetApiPath(ApiPath.mediaItemsBasicStream),
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/x-ndjson",
+      },
+      body: JSON.stringify(body),
+      signal: options?.signal,
+    }
+  )
+  if (!response.ok || !response.body) {
+    let message = `加载媒体列表失败（HTTP ${response.status}）`
+    try {
+      const payload = (await response.json()) as { message?: unknown }
+      if (typeof payload.message === "string" && payload.message.trim()) {
+        message = payload.message
+      }
+    } catch {
+      // 忽略非 JSON 错误体
+    }
+    throw new ApiRequestError(message, response.status)
+  }
+
+  const allItems: MediaBasicItem[] = []
+  let total: number | null = null
+  let received = 0
+  let bytesReceived = 0
+  let lastScannedAt: number | null = null
+  let lastEmitAt = 0
+  let finished = false
+  const counts = { photos: 0, videos: 0, music: 0 }
+
+  const emitProgress = (force: boolean) => {
+    if (!options?.onProgress) return
+    const now = Date.now()
+    if (!force && now - lastEmitAt < 80) return
+    lastEmitAt = now
+    const elapsedMs = Math.max(1, now - startedAt)
+    options.onProgress({
+      total,
+      received,
+      bytesReceived,
+      bytesPerSec: Math.round((bytesReceived * 1000) / elapsedMs),
+      elapsedMs,
+      counts: { ...counts },
+    })
+  }
+
+  const handleLine = (trimmed: string) => {
+    if (!trimmed) return
+    const payload = JSON.parse(trimmed) as
+      | { type: "meta"; total: number }
+      | { type: "batch"; items: MediaBasicItem[]; received: number }
+      | { type: "done"; total: number; lastScannedAt: number | null }
+      | { type: "error"; message?: string }
+
+    if (payload.type === "meta") {
+      total = payload.total
+      emitProgress(true)
+    } else if (payload.type === "batch") {
+      for (const item of payload.items) {
+        allItems.push(item)
+        counts[item.kind] += 1
+      }
+      received = payload.received
+      emitProgress(false)
+    } else if (payload.type === "done") {
+      finished = true
+      total = payload.total
+      received = allItems.length
+      lastScannedAt = payload.lastScannedAt
+      emitProgress(true)
+    } else if (payload.type === "error") {
+      throw new ApiRequestError(payload.message || "加载媒体列表失败", 500)
+    }
+  }
+
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ""
+  try {
+    while (true) {
+      const { value, done } = await reader.read()
+      if (done) break
+      bytesReceived += value.byteLength
+      buffer += decoder.decode(value, { stream: true })
+      let nl = buffer.indexOf("\n")
+      while (nl >= 0) {
+        const line = buffer.slice(0, nl).trim()
+        buffer = buffer.slice(nl + 1)
+        handleLine(line)
+        nl = buffer.indexOf("\n")
+      }
+    }
+    buffer += decoder.decode()
+    const tail = buffer.trim()
+    if (tail) handleLine(tail)
+  } finally {
+    reader.releaseLock()
+  }
+
+  if (!finished) {
+    throw new ApiRequestError(
+      "媒体列表流中断，未收到完成结果",
+      null,
+      undefined,
+      undefined,
+      true
+    )
+  }
+
+  return {
+    items: allItems,
+    total: total ?? allItems.length,
+    lastScannedAt,
+  }
+}
 
 export const queryMediaItemsBatch = async (
   body: MediaItemsBatchBody,

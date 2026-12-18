@@ -16,8 +16,9 @@ import {
   fetchMediaThumbs,
   fetchMediaTrash,
   type MediaDiscoverProgress,
+  type MediaLibraryLoadProgress,
   type MediaScanProgress,
-  queryMediaItemsBasic,
+  queryMediaItemsBasicStream,
   restoreEntries,
   scanMediaLibraryStream,
   setMediaFavorites,
@@ -140,33 +141,55 @@ export const useDeleteMediaThumbFile = () => {
   })
 }
 
-export const useMediaLibraryQuery = (enabled = true) =>
-  useQuery({
+export const useMediaLibraryQuery = (enabled = true) => {
+  const [loadProgress, setLoadProgress] =
+    useState<MediaLibraryLoadProgress | null>(null)
+  const query = useQuery({
     queryKey: mediaKeys.library(),
     queryFn: async ({ signal }): Promise<MediaLibraryResponse> => {
-      const [foldersRes, basicRes] = await Promise.all([
-        fetchMediaFolders({ signal }),
-        queryMediaItemsBasic({}, { signal }),
-      ])
-      return {
-        folders: foldersRes.folders.map((folder) => ({
-          id: folder.id,
-          path: folder.path,
-          label: folder.label,
-          createdAt: folder.createdAt,
-        })),
-        items: basicRes.items.map((item) => ({
-          ...item,
-          width: null,
-          height: null,
-          durationSec: null,
-        })),
-        lastScannedAt: basicRes.lastScannedAt ?? foldersRes.lastScannedAt,
+      setLoadProgress({
+        total: null,
+        received: 0,
+        bytesReceived: 0,
+        bytesPerSec: 0,
+        elapsedMs: 0,
+        counts: { photos: 0, videos: 0, music: 0 },
+      })
+      try {
+        const [foldersRes, basicRes] = await Promise.all([
+          fetchMediaFolders({ signal }),
+          queryMediaItemsBasicStream(
+            {},
+            {
+              signal,
+              onProgress: setLoadProgress,
+            }
+          ),
+        ])
+        return {
+          folders: foldersRes.folders.map((folder) => ({
+            id: folder.id,
+            path: folder.path,
+            label: folder.label,
+            createdAt: folder.createdAt,
+          })),
+          items: basicRes.items.map((item) => ({
+            ...item,
+            width: null,
+            height: null,
+            durationSec: null,
+          })),
+          lastScannedAt: basicRes.lastScannedAt ?? foldersRes.lastScannedAt,
+        }
+      } finally {
+        setLoadProgress(null)
       }
     },
     enabled,
     retry: false,
   })
+  return { ...query, loadProgress }
+}
 
 export const useMediaTrashQuery = (enabled = true) =>
   useQuery({
