@@ -29,6 +29,7 @@ import {
   streamToWebResponse,
   webBodyToReadable,
 } from "@server/common/hono"
+import { logduck } from "@server/common/logduck/client"
 import { PublicOperationError } from "@server/common/public-error"
 import { DATA_DIR } from "@server/env"
 import {
@@ -74,6 +75,8 @@ const resolveThumbCacheDir = (): string =>
   )
 const THUMB_CACHE_CONTROL = "private, max-age=86400"
 const STREAM_CACHE_CONTROL = "private, max-age=86400"
+const STREAM_BUDGET_MS = 1000
+const THUMB_SLOW_WARN_MS = 500
 
 /** 缩略图默认最大边长（实际生成时优先读取 MediaStore 中的用户配置）。 */
 export const DEFAULT_THUMB_MAX_EDGE = DEFAULT_MEDIA_THUMB_SIZE
@@ -599,7 +602,13 @@ const streamFileWithRange = (
   ext: string,
   fileName: string,
   download: boolean,
-  headOnly = false
+  headOnly = false,
+  telemetry?: {
+    startedAt: number
+    resolveMs: number
+    thumbQueueActive: number
+    thumbQueuePending: number
+  }
 ): Response => {
   const stat = statSync(filePath)
   const total = stat.size
@@ -623,7 +632,37 @@ const streamFileWithRange = (
   }
 
   const rangeHeader = c.req.header("range")
+  const emitStreamLog = (status: number, bytes: number) => {
+    if (!telemetry || headOnly) return
+    const totalMs = Math.round(performance.now() - telemetry.startedAt)
+    const streamMs = Math.max(0, totalMs - telemetry.resolveMs)
+    const aborted = c.req.raw.signal.aborted
+    const isSlow = totalMs > STREAM_BUDGET_MS
+    logduck[isSlow || aborted ? "warn" : "info"](
+      aborted ? "媒体流传输已中断" : "媒体流传输完成",
+      {
+        tag: "media-stream",
+        durationMs: totalMs,
+        extra: {
+          ext: ext.toLowerCase(),
+          status,
+          bytes,
+          file_size: total,
+          download,
+          range: rangeHeader ?? null,
+          resolve_ms: telemetry.resolveMs,
+          stream_ms: streamMs,
+          aborted,
+          thumb_queue_active: telemetry.thumbQueueActive,
+          thumb_queue_pending: telemetry.thumbQueuePending,
+          budget_ms: STREAM_BUDGET_MS,
+        },
+      }
+    )
+  }
+
   if (!rangeHeader && matchesIfNoneMatch(c.req.header("if-none-match"), etag)) {
+    emitStreamLog(304, 0)
     return new Response(null, { status: 304, headers })
   }
 
@@ -664,8 +703,9 @@ const streamFileWithRange = (
       headers.set("Content-Range", `bytes */${total}`)
       return new Response(null, { status: 416, headers })
     }
+    const rangeBytes = end - start + 1
     headers.set("Content-Range", `bytes ${start}-${end}/${total}`)
-    headers.set("Content-Length", String(end - start + 1))
+    headers.set("Content-Length", String(rangeBytes))
     if (headOnly) {
       return new Response(null, { status: 206, headers })
     }
@@ -673,6 +713,7 @@ const streamFileWithRange = (
     thumbQueue.suspend()
     return streamToWebResponse(stream, 206, headers, () => {
       thumbQueue.resume()
+      emitStreamLog(206, rangeBytes)
     })
   }
 
@@ -684,6 +725,7 @@ const streamFileWithRange = (
   thumbQueue.suspend()
   return streamToWebResponse(stream, 200, headers, () => {
     thumbQueue.resume()
+    emitStreamLog(200, total)
   })
 }
 
@@ -728,6 +770,7 @@ export const registerMediaTransferEndpoints = (
   })
 
   app.get(`${API_BASE}/media/thumb/:itemId`, async (c) => {
+    const startedAt = performance.now()
     const itemId = c.req.param("itemId") ?? ""
     const item = resolveMediaItemById(store, itemId)
     if (!item) {
@@ -736,16 +779,23 @@ export const registerMediaTransferEndpoints = (
     if (item.kind === "photos" && item.ext === "svg") {
       return serveThumbFile(c, item.path, "image/svg+xml")
     }
+    const maxEdge = store.getThumbSize()
     const rawTime = c.req.query("t")
     const parsedTime = rawTime !== undefined ? Number(rawTime) : Number.NaN
     const timeSec =
       item.kind === "videos" && Number.isFinite(parsedTime) && parsedTime >= 0
         ? parsedTime
         : undefined
+    const cachedBefore =
+      timeSec === undefined &&
+      hasThumbCacheFile(item.kind, item.path, item.mtimeMs, maxEdge)
+    const queueActive = thumbQueue.activeCount
+    const queuePending = thumbQueue.pendingCount
+    const queueSuspended = thumbQueue.isSuspended
     let thumbPath: string | null
     try {
       thumbPath = await generateThumbFile(item.kind, item.path, item.mtimeMs, {
-        maxEdge: store.getThumbSize(),
+        maxEdge,
         timeSec,
         signal: c.req.raw.signal,
       })
@@ -754,6 +804,22 @@ export const registerMediaTransferEndpoints = (
         return new Response(null, { status: 499 })
       }
       throw error
+    }
+    const durationMs = Math.round(performance.now() - startedAt)
+    if (durationMs >= THUMB_SLOW_WARN_MS) {
+      logduck.warn("缩略图生成或读取过慢", {
+        tag: "media-thumb",
+        durationMs,
+        extra: {
+          kind: item.kind,
+          ext: item.ext,
+          cached: cachedBefore,
+          queue_active: queueActive,
+          queue_pending: queuePending,
+          queue_suspended: queueSuspended,
+          budget_ms: THUMB_SLOW_WARN_MS,
+        },
+      })
     }
     if (thumbPath) {
       return serveThumbFile(c, thumbPath, "image/jpeg")
@@ -767,8 +833,12 @@ export const registerMediaTransferEndpoints = (
   })
 
   app.on(["GET", "HEAD"], `${API_BASE}/media/stream/:itemId`, (c) => {
+    const startedAt = performance.now()
+    const thumbQueueActive = thumbQueue.activeCount
+    const thumbQueuePending = thumbQueue.pendingCount
     const itemId = c.req.param("itemId") ?? ""
     const item = resolveMediaItemById(store, itemId)
+    const resolveMs = Math.round(performance.now() - startedAt)
     if (!item) {
       return c.json({ message: "媒体文件不存在" }, 404)
     }
@@ -779,7 +849,13 @@ export const registerMediaTransferEndpoints = (
       item.ext,
       item.name,
       download,
-      c.req.method === "HEAD"
+      c.req.method === "HEAD",
+      {
+        startedAt,
+        resolveMs,
+        thumbQueueActive,
+        thumbQueuePending,
+      }
     )
   })
 

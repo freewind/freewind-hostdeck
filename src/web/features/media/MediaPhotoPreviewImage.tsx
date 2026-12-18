@@ -1,9 +1,104 @@
+import { logduck } from "@web/lib/logduck"
 import { useCallback, useEffect, useSyncExternalStore } from "react"
 import {
   MediaThumbLoader,
   mediaThumbLoader,
   useMediaThumbSrc,
 } from "./thumbLoader"
+
+const ORIGINAL_PREVIEW_BUDGET_MS = 1000
+
+const fetchOriginalWithTelemetry = async (
+  url: string,
+  signal: AbortSignal
+): Promise<string | null> => {
+  const traceId = logduck.newTraceId()
+  const startedAt = performance.now()
+  const thumbActive = mediaThumbLoader.activeCount
+  const thumbPending = mediaThumbLoader.pendingCount
+  let headersMs: number | null = null
+  let status = 0
+  let cacheControl: string | null = null
+  let contentLength: number | null = null
+
+  try {
+    const init: RequestInit & { priority?: "high" | "low" | "auto" } = {
+      signal,
+      credentials: "same-origin",
+      priority: "high",
+      headers: {
+        "X-Trace-Id": traceId,
+      },
+    }
+    const response = await fetch(url, init)
+    headersMs = Math.round(performance.now() - startedAt)
+    status = response.status
+    cacheControl = response.headers.get("cache-control")
+    const rawLen = response.headers.get("content-length")
+    contentLength = rawLen !== null ? Number(rawLen) : null
+
+    if (!response.ok) {
+      logduck.warn("原图加载失败", {
+        tag: "media-original",
+        traceId,
+        durationMs: headersMs,
+        extra: {
+          status,
+          headers_ms: headersMs,
+          thumb_active: thumbActive,
+          thumb_pending: thumbPending,
+        },
+      })
+      return null
+    }
+
+    const blob = await response.blob()
+    const totalMs = Math.round(performance.now() - startedAt)
+    const downloadMs = Math.max(0, totalMs - headersMs)
+    const aborted = signal.aborted
+    const level =
+      !aborted && totalMs > ORIGINAL_PREVIEW_BUDGET_MS ? "warn" : "info"
+    logduck[level](aborted ? "原图下载已取消" : "原图加载完成", {
+      tag: "media-original",
+      traceId,
+      durationMs: totalMs,
+      extra: {
+        status,
+        headers_ms: headersMs,
+        download_ms: downloadMs,
+        bytes: blob.size,
+        content_length: contentLength,
+        cache_control: cacheControl,
+        aborted,
+        thumb_active: thumbActive,
+        thumb_pending: thumbPending,
+        budget_ms: ORIGINAL_PREVIEW_BUDGET_MS,
+      },
+    })
+    if (aborted) return null
+    return URL.createObjectURL(blob)
+  } catch (error) {
+    const totalMs = Math.round(performance.now() - startedAt)
+    const aborted = signal.aborted
+    logduck[aborted ? "info" : "warn"](
+      aborted ? "原图下载已中止" : "原图加载异常",
+      {
+        tag: "media-original",
+        traceId,
+        durationMs: totalMs,
+        extra: {
+          status,
+          headers_ms: headersMs,
+          aborted,
+          thumb_active: thumbActive,
+          thumb_pending: thumbPending,
+          error: error instanceof Error ? error.message : String(error),
+        },
+      }
+    )
+    return null
+  }
+}
 
 /**
  * 原图预览专用 loader：
@@ -14,6 +109,7 @@ export const mediaOriginalLoader = new MediaThumbLoader({
   concurrency: 2,
   maxCacheSize: 10,
   priority: "high",
+  fetcher: fetchOriginalWithTelemetry,
 })
 
 type MediaPhotoPreviewImageProps = {
