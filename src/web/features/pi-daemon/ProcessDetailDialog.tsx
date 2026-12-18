@@ -51,7 +51,7 @@ export const ProcessDetailDialog = ({
       if (!open) onClose()
     }}
   >
-    <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-4xl">
+    <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-6xl!">
       {processId !== null ? (
         <ProcessDetailContent
           key={processId}
