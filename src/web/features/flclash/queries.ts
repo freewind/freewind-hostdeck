@@ -46,6 +46,7 @@ import {
   upsertFlClashSubscription,
 } from "@shared/client-api"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { afterSettledRefetch } from "@web/lib/refetch-interval"
 
 export const flclashKeys = {
   all: ["flclash"] as const,
@@ -70,7 +71,7 @@ export const useFlClashStatusQuery = () =>
   useQuery({
     queryKey: flclashKeys.status(),
     queryFn: ({ signal }) => fetchFlClashStatus({ signal }),
-    refetchInterval: 5000,
+    refetchInterval: afterSettledRefetch(5000),
     retry: 1,
   })
 
@@ -78,7 +79,7 @@ export const useFlClashProxiesQuery = () =>
   useQuery({
     queryKey: flclashKeys.proxies(),
     queryFn: ({ signal }) => fetchFlClashProxies({ signal }),
-    refetchInterval: 10_000,
+    refetchInterval: afterSettledRefetch(10_000),
     retry: 1,
   })
 
@@ -86,7 +87,7 @@ export const useFlClashConnectionsQuery = () =>
   useQuery({
     queryKey: flclashKeys.connections(),
     queryFn: ({ signal }) => fetchFlClashConnections({ signal }),
-    refetchInterval: 5000,
+    refetchInterval: afterSettledRefetch(5000),
     retry: 1,
   })
 

@@ -8,6 +8,7 @@ import {
   fetchDockerVolumes,
 } from "@shared/client-api"
 import { useQuery } from "@tanstack/react-query"
+import { afterSettledRefetch } from "@web/lib/refetch-interval"
 
 /**
  * 概览轮询间隔：Colima 状态与各项计数都不需要秒级刷新，
@@ -34,14 +35,14 @@ export const useDockerOverviewQuery = () =>
   useQuery({
     queryKey: dockerKeys.overview,
     queryFn: fetchDockerOverview,
-    refetchInterval: DOCKER_OVERVIEW_INTERVAL_MS,
+    refetchInterval: afterSettledRefetch(DOCKER_OVERVIEW_INTERVAL_MS),
   })
 
 export const useDockerColimaQuery = () =>
   useQuery({
     queryKey: dockerKeys.colima,
     queryFn: fetchDockerColimaStatus,
-    refetchInterval: DOCKER_OVERVIEW_INTERVAL_MS,
+    refetchInterval: afterSettledRefetch(DOCKER_OVERVIEW_INTERVAL_MS),
   })
 
 export const useDockerContainersQuery = () =>

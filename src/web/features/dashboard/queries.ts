@@ -5,6 +5,7 @@ import {
 } from "@shared/client-api"
 import { useQuery } from "@tanstack/react-query"
 import { useDashboardLocalStore } from "@web/features/dashboard/store"
+import { afterSettledRefetch } from "@web/lib/refetch-interval"
 
 /** 进程表只展示占用最高的这几个。 */
 export const PROCESS_LIMIT = 6
@@ -33,10 +34,13 @@ export const useMachineOverview = () => {
   return useQuery({
     queryKey: dashboardKeys.overview,
     queryFn: fetchMachineOverview,
-    // 间隔不写死：跟随响应里的刷新秒数；还没拿到数据时先按兜底间隔取一次。
+    // 间隔不写死：跟随响应里的刷新秒数；且等上一次完成后再计时。
     refetchInterval: paused
       ? false
-      : (query) => overviewPollMs(query.state.data?.refreshIntervalSeconds),
+      : (query) =>
+          query.state.fetchStatus === "fetching"
+            ? false
+            : overviewPollMs(query.state.data?.refreshIntervalSeconds),
   })
 }
 
@@ -45,7 +49,7 @@ export const useTopProcesses = () => {
   return useQuery({
     queryKey: dashboardKeys.processes,
     queryFn: () => fetchTopProcesses(PROCESS_LIMIT),
-    refetchInterval: paused ? false : 3000,
+    refetchInterval: paused ? false : afterSettledRefetch(3000),
   })
 }
 
@@ -54,6 +58,6 @@ export const useListeningPorts = () => {
   return useQuery({
     queryKey: dashboardKeys.ports,
     queryFn: fetchListeningPorts,
-    refetchInterval: paused ? false : 5000,
+    refetchInterval: paused ? false : afterSettledRefetch(5000),
   })
 }

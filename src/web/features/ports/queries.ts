@@ -8,6 +8,7 @@ import {
   REFRESH_INTERVAL_SECONDS,
   usePortsLocalStore,
 } from "@web/features/ports/store"
+import { afterSettledRefetch } from "@web/lib/refetch-interval"
 
 /**
  * 远程状态统一走 TanStack Query，数据都从 `@shared/client-api` 取。
@@ -25,7 +26,9 @@ export const usePortBindings = () => {
       const response = await fetchPortBindingsApi()
       return response.bindings
     },
-    refetchInterval: autoRefresh ? REFRESH_INTERVAL_SECONDS * 1000 : false,
+    refetchInterval: autoRefresh
+      ? afterSettledRefetch(REFRESH_INTERVAL_SECONDS * 1000)
+      : false,
   })
 }
 

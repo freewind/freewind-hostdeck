@@ -25,6 +25,7 @@ import {
   updateMihomoTrafficSettings,
 } from "@shared/client-api"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { afterSettledRefetch } from "@web/lib/refetch-interval"
 
 export const mihomoTrafficKeys = {
   all: ["mihomo-traffic"] as const,
@@ -45,7 +46,7 @@ export const useMihomoTrafficStatus = () =>
   useQuery<MihomoTrafficStatus>({
     queryKey: mihomoTrafficKeys.status,
     queryFn: fetchMihomoTrafficStatus,
-    refetchInterval: 15_000,
+    refetchInterval: afterSettledRefetch(15_000),
   })
 
 export const useMihomoTrafficOverview = (

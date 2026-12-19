@@ -22,6 +22,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query"
+import { afterSettledRefetch } from "@web/lib/refetch-interval"
 
 export const piDaemonKeys = {
   all: ["pi-daemon"] as const,
@@ -37,7 +38,9 @@ export const usePiDaemonStatusQuery = () =>
     queryKey: piDaemonKeys.status,
     queryFn: fetchPiDaemonStatus,
     staleTime: 3_000,
-    refetchInterval: (query) => (query.state.data?.reachable ? 10_000 : 5_000),
+    refetchInterval: afterSettledRefetch((query) =>
+      query.state.data?.reachable ? 10_000 : 5_000
+    ),
   })
 
 export const usePiDaemonProcessesQuery = (enabled: boolean) =>
@@ -46,7 +49,7 @@ export const usePiDaemonProcessesQuery = (enabled: boolean) =>
     queryFn: fetchPiDaemonProcesses,
     enabled,
     staleTime: 2_000,
-    refetchInterval: enabled ? 5_000 : false,
+    refetchInterval: enabled ? afterSettledRefetch(5_000) : false,
   })
 
 export const usePiDaemonProcessDetailQuery = (
@@ -58,7 +61,8 @@ export const usePiDaemonProcessDetailQuery = (
     queryFn: () => fetchPiDaemonProcess(id ?? ""),
     enabled: enabled && id !== null,
     staleTime: 2_000,
-    refetchInterval: enabled && id !== null ? 5_000 : false,
+    refetchInterval:
+      enabled && id !== null ? afterSettledRefetch(5_000) : false,
     retry: false,
   })
 

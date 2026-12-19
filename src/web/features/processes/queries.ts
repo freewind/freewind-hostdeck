@@ -5,6 +5,7 @@ import {
   REFRESH_INTERVAL_SECONDS,
   useProcessesLocalStore,
 } from "@web/features/processes/store"
+import { afterSettledRefetch } from "@web/lib/refetch-interval"
 
 /** 远程状态统一走 TanStack Query；本地共享状态在 Zustand，页面不自己开定时器。 */
 export const processKeys = {
@@ -16,7 +17,9 @@ export const useProcessList = () => {
   return useQuery({
     queryKey: processKeys.list,
     queryFn: fetchProcessList,
-    refetchInterval: autoRefresh ? REFRESH_INTERVAL_SECONDS * 1000 : false,
+    refetchInterval: autoRefresh
+      ? afterSettledRefetch(REFRESH_INTERVAL_SECONDS * 1000)
+      : false,
   })
 }
 

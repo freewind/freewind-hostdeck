@@ -15,7 +15,7 @@ export const useTrafficLive = (paused: boolean) =>
     queryKey: trafficKeys.live,
     queryFn: async (): Promise<TrafficLiveResponse> => fetchTrafficLive(),
     refetchInterval: (query) => {
-      if (paused) return false
+      if (paused || query.state.fetchStatus === "fetching") return false
       const data = query.state.data
       if (!data) return DEFAULT_REFRESH_MS
       if (!data.supported) return false
