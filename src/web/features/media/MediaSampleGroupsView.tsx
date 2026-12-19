@@ -1,6 +1,6 @@
 import type { MediaItem, MediaSamplesMapItem } from "@shared/api-contract"
 import {
-  mediaSampleFileUrl,
+  mediaSampleThumbUrl,
   mediaStreamUrl,
   mediaThumbUrl,
 } from "@shared/client-api"
@@ -443,10 +443,12 @@ export const MediaSampleGroupsView = ({
                         }
                         className="group relative aspect-video cursor-pointer overflow-hidden rounded border bg-muted/30 transition hover:ring-2 hover:ring-primary"
                       >
-                        <img
-                          src={mediaSampleFileUrl(sample.fingerprint, fileName)}
+                        <MediaThumbImage
+                          url={mediaSampleThumbUrl(
+                            sample.fingerprint,
+                            fileName
+                          )}
                           alt={`${item.name} 样图 ${idx + 1}`}
-                          loading="lazy"
                           className="size-full object-cover transition duration-200 group-hover:scale-[1.03]"
                         />
                         <span className="pointer-events-none absolute right-1 bottom-1 rounded bg-black/60 px-1 font-mono text-[10px] text-white tabular-nums">

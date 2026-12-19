@@ -1,14 +1,21 @@
-import { mediaSampleFileUrl } from "@shared/client-api"
+import { mediaSampleFileUrl, mediaSampleThumbUrl } from "@shared/client-api"
 import { Button } from "@web/components/ui/button"
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogHeader,
   DialogTitle,
 } from "@web/components/ui/dialog"
-import { ChevronLeft, ChevronRight } from "lucide-react"
-import { useEffect } from "react"
+import {
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react"
+import { useEffect, useState } from "react"
+import { MediaPhotoPreviewImage } from "./MediaPhotoPreviewImage"
+import { MediaThumbImage } from "./MediaThumbImage"
 
 export type MediaSamplePreviewState = {
   title: string
@@ -27,9 +34,18 @@ export const MediaSamplePreviewDialog = ({
   state,
   onChange,
 }: MediaSamplePreviewDialogProps) => {
+  const [zoomedKey, setZoomedKey] = useState<string | null>(null)
   const total = state?.files.length ?? 0
   const index = state ? Math.min(Math.max(0, state.index), total - 1) : 0
   const fileName = state?.files[index] ?? null
+  const currentKey =
+    state && fileName ? `${state.fingerprint}/${fileName}` : null
+  const zoomed = currentKey !== null && zoomedKey === currentKey
+
+  const toggleZoom = () => {
+    if (!currentKey) return
+    setZoomedKey((prev) => (prev === currentKey ? null : currentKey))
+  }
 
   useEffect(() => {
     if (!state || total <= 1) return
@@ -46,33 +62,86 @@ export const MediaSamplePreviewDialog = ({
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [state, index, total, onChange])
 
+  const step = (delta: number) => {
+    if (!state || total <= 1) return
+    setZoomedKey(null)
+    onChange({ ...state, index: (index + delta + total) % total })
+  }
+
   return (
     <Dialog
       open={state !== null}
       onOpenChange={(open) => {
-        if (!open) onChange(null)
+        if (!open) {
+          setZoomedKey(null)
+          onChange(null)
+        }
       }}
     >
-      <DialogContent className="sm:max-w-4xl">
-        <DialogHeader>
-          <DialogTitle className="truncate pr-6">
-            {state ? state.title : "样图预览"}
-          </DialogTitle>
-          <DialogDescription className="truncate">
-            {state && fileName
-              ? `${index + 1} / ${total} · ${fileName}${state.subtitle ? ` · ${state.subtitle}` : ""}`
-              : ""}
-          </DialogDescription>
-        </DialogHeader>
-
+      <DialogContent
+        className="overflow-hidden p-3 sm:p-4"
+        style={{ width: "min(94vw, 1024px)", maxWidth: "calc(100vw - 2rem)" }}
+      >
         {state && fileName ? (
-          <div className="space-y-3">
-            <div className="relative flex max-h-[70vh] min-h-48 items-center justify-center overflow-hidden rounded-md border bg-muted/30">
-              <img
-                src={mediaSampleFileUrl(state.fingerprint, fileName)}
-                alt={`${state.title} 样图 ${index + 1}`}
-                className="max-h-[70vh] w-auto object-contain"
-              />
+          <div className="flex min-w-0 flex-col gap-3">
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 pr-8">
+              <div className="min-w-0 flex-1">
+                <DialogTitle className="truncate text-sm font-medium">
+                  {state.title}
+                </DialogTitle>
+                <DialogDescription className="truncate text-xs">
+                  {`${index + 1} / ${total} · ${fileName}${state.subtitle ? ` · ${state.subtitle}` : ""}`}
+                </DialogDescription>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={toggleZoom}
+                >
+                  {zoomed ? (
+                    <ZoomOut className="size-4" />
+                  ) : (
+                    <ZoomIn className="size-4" />
+                  )}
+                  {zoomed ? "适应窗口" : "放大"}
+                </Button>
+                <Button
+                  nativeButton={false}
+                  variant="outline"
+                  size="sm"
+                  render={
+                    <a
+                      href={mediaSampleFileUrl(state.fingerprint, fileName)}
+                      download={`${state.title}-${fileName}`}
+                    />
+                  }
+                >
+                  <Download className="size-4" />
+                  下载原图
+                </Button>
+              </div>
+            </div>
+
+            <div className="relative flex max-h-[70vh] min-h-64 min-w-0 overflow-auto rounded-md bg-black/90 p-2">
+              <button
+                type="button"
+                aria-label={zoomed ? "缩小至适应窗口" : "放大预览图片"}
+                onClick={toggleZoom}
+                className={
+                  zoomed
+                    ? "m-auto flex w-[180%] shrink-0 items-center justify-center border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    : "m-auto flex items-center justify-center border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                }
+              >
+                <MediaPhotoPreviewImage
+                  thumbUrl={mediaSampleThumbUrl(state.fingerprint, fileName)}
+                  originalUrl={mediaSampleFileUrl(state.fingerprint, fileName)}
+                  alt={`${state.title} 样图 ${index + 1}`}
+                  zoomed={zoomed}
+                />
+              </button>
               {total > 1 ? (
                 <>
                   <Button
@@ -80,48 +149,47 @@ export const MediaSamplePreviewDialog = ({
                     variant="secondary"
                     size="icon"
                     aria-label="上一张样图"
-                    className="absolute left-2 top-1/2 -translate-y-1/2 shadow"
-                    onClick={() =>
-                      onChange({ ...state, index: (index - 1 + total) % total })
-                    }
+                    className="absolute top-1/2 left-2 -translate-y-1/2 opacity-85"
+                    onClick={() => step(-1)}
                   >
-                    <ChevronLeft className="size-4" />
+                    <ChevronLeft className="size-5" />
                   </Button>
                   <Button
                     type="button"
                     variant="secondary"
                     size="icon"
                     aria-label="下一张样图"
-                    className="absolute right-2 top-1/2 -translate-y-1/2 shadow"
-                    onClick={() =>
-                      onChange({ ...state, index: (index + 1) % total })
-                    }
+                    className="absolute top-1/2 right-2 -translate-y-1/2 opacity-85"
+                    onClick={() => step(1)}
                   >
-                    <ChevronRight className="size-4" />
+                    <ChevronRight className="size-5" />
                   </Button>
                 </>
               ) : null}
             </div>
 
             {total > 1 ? (
-              <div className="flex gap-1.5 overflow-x-auto pb-1">
+              <div className="flex w-full min-w-0 gap-1.5 overflow-x-auto pb-1">
                 {state.files.map((name, i) => (
                   <button
                     key={name}
                     type="button"
                     aria-label={`切换到第 ${i + 1} 张样图`}
                     aria-current={i === index}
-                    onClick={() => onChange({ ...state, index: i })}
-                    className={`h-14 w-20 shrink-0 overflow-hidden rounded border bg-muted/30 transition ${
+                    onClick={() => {
+                      setZoomedKey(null)
+                      onChange({ ...state, index: i })
+                    }}
+                    className={`h-14 w-20 shrink-0 cursor-pointer overflow-hidden rounded border bg-muted/30 transition ${
                       i === index
                         ? "ring-2 ring-primary ring-offset-1"
                         : "opacity-70 hover:opacity-100"
                     }`}
                   >
-                    <img
-                      src={mediaSampleFileUrl(state.fingerprint, name)}
+                    <MediaThumbImage
+                      url={mediaSampleThumbUrl(state.fingerprint, name)}
                       alt={name}
-                      loading="lazy"
+                      ignoreScrollPause
                       className="size-full object-cover"
                     />
                   </button>

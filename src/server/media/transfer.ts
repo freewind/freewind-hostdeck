@@ -742,6 +742,41 @@ export const registerMediaTransferEndpoints = (
     return serveThumbFile(c, fullPath, "image/jpeg")
   })
 
+  app.get(
+    `${API_BASE}/media/samples/thumb/:fingerprint/:fileName`,
+    async (c) => {
+      const fingerprint = c.req.param("fingerprint") ?? ""
+      const fileName = c.req.param("fileName") ?? ""
+      const fullPath = resolveSampleFilePath(fingerprint, fileName)
+      if (!fullPath) {
+        return c.json({ message: "样图文件不存在" }, 404)
+      }
+      const stat = statSync(fullPath)
+      const maxEdge = store.getThumbSize()
+      let thumbPath: string | null
+      try {
+        thumbPath = await generateThumbFile(
+          "photos",
+          fullPath,
+          Math.floor(stat.mtimeMs),
+          {
+            maxEdge,
+            signal: c.req.raw.signal,
+          }
+        )
+      } catch (error) {
+        if (isAbortError(error) || c.req.raw.signal.aborted) {
+          return new Response(null, { status: 499 })
+        }
+        throw error
+      }
+      if (!thumbPath) {
+        return serveThumbFile(c, fullPath, sampleFileMimeType(fileName))
+      }
+      return serveThumbFile(c, thumbPath, "image/jpeg")
+    }
+  )
+
   app.get(`${API_BASE}/media/samples/file/:fingerprint/:fileName`, (c) => {
     const fingerprint = c.req.param("fingerprint") ?? ""
     const fileName = c.req.param("fileName") ?? ""

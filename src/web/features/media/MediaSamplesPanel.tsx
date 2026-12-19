@@ -1,5 +1,5 @@
 import type { MediaSampleGroup } from "@shared/api-contract"
-import { mediaSampleFileUrl } from "@shared/client-api"
+import { mediaSampleThumbUrl } from "@shared/client-api"
 import { formatBytes, formatTimestamp } from "@shared/format"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { ActionButton } from "@web/components/custom/ActionButton"
@@ -30,6 +30,7 @@ import {
   MediaSamplePreviewDialog,
   type MediaSamplePreviewState,
 } from "./MediaSamplePreviewDialog"
+import { MediaThumbImage } from "./MediaThumbImage"
 
 type FilterMode = "all" | "orphan"
 
@@ -278,13 +279,12 @@ export const MediaSamplesPanel = () => {
                           }
                           className="h-16 w-24 shrink-0 cursor-pointer overflow-hidden rounded border bg-muted/30 transition hover:ring-2 hover:ring-primary"
                         >
-                          <img
-                            src={mediaSampleFileUrl(
+                          <MediaThumbImage
+                            url={mediaSampleThumbUrl(
                               group.fingerprint,
                               fileName
                             )}
                             alt={`${group.videoName} 样图 ${idx + 1}`}
-                            loading="lazy"
                             className="size-full object-cover"
                           />
                         </button>

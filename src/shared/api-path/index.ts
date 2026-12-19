@@ -176,6 +176,7 @@ export const ApiPath = {
   mediaSamplesRelink: `${API_BASE}/media/samples/relink`,
   mediaSamplesCleanupOrphans: `${API_BASE}/media/samples/cleanup-orphans`,
   mediaSample: `${API_BASE}/media/samples/:fingerprint`,
+  mediaSampleThumbFile: `${API_BASE}/media/samples/thumb/:fingerprint/:fileName`,
   mediaSampleRawFile: `${API_BASE}/media/samples/file/:fingerprint/:fileName`,
   mediaThumb: `${API_BASE}/media/thumb/:itemId`,
   mediaStream: `${API_BASE}/media/stream/:itemId`,

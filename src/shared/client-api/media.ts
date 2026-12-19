@@ -628,6 +628,16 @@ export const deleteMediaSampleGroup = async (
   )
 }
 
+export const mediaSampleThumbUrl = (
+  fingerprint: string,
+  fileName: string
+): string =>
+  resolveTargetApiPath(
+    ApiPath.mediaSampleThumbFile
+      .replace(":fingerprint", encodeURIComponent(fingerprint))
+      .replace(":fileName", encodeURIComponent(fileName))
+  )
+
 export const mediaSampleFileUrl = (
   fingerprint: string,
   fileName: string
