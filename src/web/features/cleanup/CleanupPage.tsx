@@ -423,27 +423,11 @@ export const CleanupPage = () => {
     [mergedItems]
   )
 
-  // 分类卡片顺序：已测体积降序 -> 推荐类别靠前
+  // 分类卡片固定按名称字母序排列，避免扫描过程中卡片跳动
   const orderedCategories = useMemo(() => {
     const cats = scanData?.categories ?? []
-    const defaultOrder = new Map<CleanupCategory, number>([
-      ["rust", 0],
-      ["updaters", 1],
-      ["package-caches", 2],
-      ["apple", 3],
-      ["node", 4],
-      ["jvm", 5],
-      ["python", 6],
-      ["logs-temp", 7],
-      ["app-caches", 8],
-    ])
-    return [...cats].sort((a, b) => {
-      const ba = categoryStats.get(a.id)?.knownBytes ?? 0
-      const bb = categoryStats.get(b.id)?.knownBytes ?? 0
-      if (ba !== bb) return bb - ba
-      return (defaultOrder.get(a.id) ?? 99) - (defaultOrder.get(b.id) ?? 99)
-    })
-  }, [scanData?.categories, categoryStats])
+    return [...cats].sort((a, b) => a.label.localeCompare(b.label, "zh-CN"))
+  }, [scanData?.categories])
 
   // 总览下方：已测出的大项 Top 排行
   const topMeasuredItems = useMemo(() => {
