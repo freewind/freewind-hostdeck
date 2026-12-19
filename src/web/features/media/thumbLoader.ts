@@ -175,11 +175,18 @@ export class MediaThumbLoader {
       if (!targetItem.running) {
         const idx = this.pending.indexOf(targetItem)
         if (idx !== -1) this.pending.splice(idx, 1)
-        this.itemsByUrl.delete(targetItem.url)
+        if (this.itemsByUrl.get(targetItem.url) === targetItem) {
+          this.itemsByUrl.delete(targetItem.url)
+        }
         this.notify(targetItem.url)
         return
       }
 
+      // 立刻从 itemsByUrl 摘掉：避免紧随其后的 load(url)（如 StrictMode 双挂载或快速切回同图）
+      // 复用到这个已经被 abort 的旧请求而永久卡在加载态。
+      if (this.itemsByUrl.get(targetItem.url) === targetItem) {
+        this.itemsByUrl.delete(targetItem.url)
+      }
       targetItem.controller.abort()
     }
 
@@ -284,6 +291,7 @@ export class MediaThumbLoader {
       if (
         item.preempted &&
         item.subscribers.size > 0 &&
+        this.itemsByUrl.get(item.url) === item &&
         (!result || item.controller.signal.aborted)
       ) {
         if (
@@ -300,7 +308,9 @@ export class MediaThumbLoader {
         this.pending.push(item)
         this.drain()
       } else {
-        this.itemsByUrl.delete(item.url)
+        if (this.itemsByUrl.get(item.url) === item) {
+          this.itemsByUrl.delete(item.url)
+        }
 
         if (result && !item.controller.signal.aborted) {
           this.putCache(item.url, result)

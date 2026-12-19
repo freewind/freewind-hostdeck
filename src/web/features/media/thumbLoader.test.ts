@@ -97,4 +97,33 @@ describe("MediaThumbLoader", () => {
     expect(await tPreempted.promise).toBe("blob:/t/in-flight-retry")
     expect(preemptAttempts).toBe(2)
   })
+
+  it("取消进行中的请求后立刻重拉同 URL 时，不复用已 abort 的旧任务", async () => {
+    let attempts = 0
+    const loader = new MediaThumbLoader({
+      concurrency: 2,
+      maxCacheSize: 10,
+      fetcher: async (url, signal) => {
+        attempts += 1
+        const current = attempts
+        if (current === 1) {
+          return await new Promise<string | null>((resolve) => {
+            signal.addEventListener("abort", () => {
+              resolve(null)
+            })
+          })
+        }
+        return `blob:${url}#${current}`
+      },
+    })
+
+    const first = loader.load("/t/same-url")
+    first.cancel()
+    // 紧接着同步重新 load（模拟 React StrictMode 双挂载或快速切回同图）
+    const second = loader.load("/t/same-url")
+
+    expect(await first.promise).toBeNull()
+    expect(await second.promise).toBe("blob:/t/same-url#2")
+    expect(attempts).toBe(2)
+  })
 })
