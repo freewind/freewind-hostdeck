@@ -897,6 +897,12 @@ import type {
   MediaItemsSortOrderSchema,
   MediaLibraryResponseSchema,
   MediaProbeInfoSchema,
+  MediaSampleGroupSchema,
+  MediaSamplesDeleteResponseSchema,
+  MediaSamplesListResponseSchema,
+  MediaSamplesMapItemSchema,
+  MediaSamplesMapResponseSchema,
+  MediaSamplesRelinkResponseSchema,
   MediaScanResponseSchema,
   MediaSettingsResponseSchema,
   MediaThumbCacheItemSchema,
@@ -966,6 +972,20 @@ export type MediaVideoSamplesErrorItem = z.infer<
 >
 export type MediaVideoSamplesResult = z.infer<
   typeof MediaVideoSamplesResultSchema
+>
+export type MediaSampleGroup = z.infer<typeof MediaSampleGroupSchema>
+export type MediaSamplesListResponse = z.infer<
+  typeof MediaSamplesListResponseSchema
+>
+export type MediaSamplesMapItem = z.infer<typeof MediaSamplesMapItemSchema>
+export type MediaSamplesMapResponse = z.infer<
+  typeof MediaSamplesMapResponseSchema
+>
+export type MediaSamplesRelinkResponse = z.infer<
+  typeof MediaSamplesRelinkResponseSchema
+>
+export type MediaSamplesDeleteResponse = z.infer<
+  typeof MediaSamplesDeleteResponseSchema
 >
 export type MediaThumbCacheStats = z.infer<typeof MediaThumbCacheStatsSchema>
 export type MediaSettingsResponse = z.infer<typeof MediaSettingsResponseSchema>

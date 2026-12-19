@@ -3,13 +3,16 @@ import {
   mkdirSync,
   mkdtempSync,
   realpathSync,
+  renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { createApp } from "@server/app"
 import { TaskStore } from "@server/common/tasks/store"
+import type { FreewindFsIndexClient } from "@server/fs-index/client"
 import { createExecutorRegistry, taskExecutors } from "@server/tasks/executors"
 import { createTaskRuntime } from "@server/tasks/runtime"
 import { TASK_REQUEST_ID_HEADER } from "@shared/api-contract"
@@ -17,10 +20,17 @@ import { afterEach, describe, expect, it } from "vitest"
 import { MediaStore } from "./store"
 import {
   buildVideoSampleFilter,
+  cleanupOrphanMediaSamples,
+  clearAllMediaSamples,
   collectVideoSampleInputs,
   computeSampleTimestamps,
+  computeVideoFingerprint,
+  deleteMediaSampleGroup,
+  getMediaSamplesMap,
+  listMediaSamplesSummary,
+  relinkMediaSamples,
   resolveMediaVideoSamplesDir,
-  resolveUniqueSampleDir,
+  resolveSampleFilePath,
   runMediaVideoSamplesTask,
   type VideoSamplesExecFn,
 } from "./video-samples"
@@ -40,7 +50,7 @@ afterEach(() => {
 })
 
 describe("media video samples helpers", () => {
-  it("等分时间点与滤镜构造保持与 video-samples 规则一致", () => {
+  it("等分时间点与滤镜构造保持稳定", () => {
     expect(computeSampleTimestamps(130, 12).map((n) => Math.round(n))).toEqual([
       10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120,
     ])
@@ -64,21 +74,55 @@ describe("media video samples helpers", () => {
     ).toBe("scale=trunc(iw*sar/2)*2:ih,setsar=1,scale=800:-2")
   })
 
-  it("单视频目录直接同目录生成，多视频目录先建独立子目录并移入", async () => {
+  it("内容抽样指纹对大小和头中尾内容敏感，且跨路径稳定", () => {
+    const dir = createTempDir("cm-vs-fp-")
+    const fileA = path.join(dir, "a.mp4")
+    const fileB = path.join(dir, "b.mp4")
+    const fileBig = path.join(dir, "big.mp4")
+
+    writeFileSync(fileA, "hello-video-content")
+    writeFileSync(fileB, "hello-video-content")
+    expect(computeVideoFingerprint(fileA)).toBe(computeVideoFingerprint(fileB))
+
+    // 大于 3MB 的文件只抽样头/中/尾各 1MB，并把总 size 纳入哈希
+    const size = 4 * 1024 * 1024
+    const buf = Buffer.alloc(size, 1)
+    buf[0] = 2
+    buf[Math.floor(size / 2)] = 3
+    buf[size - 1] = 4
+    writeFileSync(fileBig, buf)
+    const fp1 = computeVideoFingerprint(fileBig)
+    expect(fp1).toMatch(/^[0-9a-f]{24}$/)
+
+    // 改中间字节指纹必须改变
+    buf[Math.floor(size / 2)] = 9
+    writeFileSync(fileBig, buf)
+    expect(computeVideoFingerprint(fileBig)).not.toBe(fp1)
+  })
+
+  it("原地截帧写入媒体库托管目录，不移动原视频也不写原目录", async () => {
+    const dbDir = createTempDir("cm-vs-db-")
+    const samplesDir = createTempDir("cm-vs-samples-")
     const root = realpathSync(createTempDir("cm-vs-run-"))
     const singleDir = path.join(root, "single")
     const multiDir = path.join(root, "multi")
     mkdirSync(singleDir, { recursive: true })
     mkdirSync(multiDir, { recursive: true })
-    // 预建同名目录验证自动追加 (2)
-    mkdirSync(path.join(multiDir, "a"), { recursive: true })
 
-    writeFileSync(path.join(singleDir, "solo.mp4"), "solo")
-    writeFileSync(path.join(singleDir, "Sample-1.png"), "existing-png")
-    writeFileSync(path.join(multiDir, "a.mp4"), "video-a")
-    writeFileSync(path.join(multiDir, "b.mkv"), "video-b")
+    const soloPath = path.join(singleDir, "solo.mp4")
+    const aPath = path.join(multiDir, "a.mp4")
+    const bPath = path.join(multiDir, "b.mkv")
+    writeFileSync(soloPath, "solo-bytes")
+    writeFileSync(aPath, "video-a-bytes")
+    writeFileSync(bPath, "video-b-bytes")
     writeFileSync(path.join(multiDir, ".hidden.mp4"), "ignored")
     writeFileSync(path.join(multiDir, "temp.part.mp4"), "ignored")
+
+    const store = new MediaStore(
+      path.join(dbDir, "settings.sqlite3"),
+      path.join(dbDir, "cache.sqlite3")
+    )
+    store.addFolder(root, "测试库")
 
     const collected = collectVideoSampleInputs(root)
     expect(collected).toHaveLength(3)
@@ -107,6 +151,8 @@ describe("media video samples helpers", () => {
       jobs: 2,
       overwrite: false,
       report: () => {},
+      store,
+      samplesDir,
       ffmpegBin: "ffmpeg",
       ffprobeBin: "ffprobe",
       runExec: mockExec,
@@ -115,29 +161,87 @@ describe("media video samples helpers", () => {
     expect(outcome.partial).toBe(false)
     expect(outcome.result.totalVideos).toBe(3)
     expect(outcome.result.okVideos).toBe(3)
-    expect(outcome.result.movedVideos).toBe(2)
-    expect(outcome.result.skippedImages).toBe(1)
-    expect(outcome.result.createdImages).toBe(8)
+    expect(outcome.result.createdImages).toBe(9)
 
-    // 单视频目录：保留原位，跳过 Sample-1.png，生成 Sample-2/3.png
-    expect(existsSync(path.join(singleDir, "solo.mp4"))).toBe(true)
-    expect(existsSync(path.join(singleDir, "Sample-2.png"))).toBe(true)
-    expect(existsSync(path.join(singleDir, "Sample-3.png"))).toBe(true)
+    // 原视频保持原位，原目录下没有生成任何 Sample-*.png
+    expect(existsSync(soloPath)).toBe(true)
+    expect(existsSync(aPath)).toBe(true)
+    expect(existsSync(bPath)).toBe(true)
+    expect(existsSync(path.join(singleDir, "Sample-1.png"))).toBe(false)
+    expect(existsSync(path.join(multiDir, "a"))).toBe(false)
 
-    // 多视频目录：a.mp4 因同名目录存在移入 a (2)/，b.mkv 移入 b/
-    expect(existsSync(path.join(multiDir, "a (2)", "a.mp4"))).toBe(true)
-    expect(existsSync(path.join(multiDir, "a (2)", "Sample-1.png"))).toBe(true)
-    expect(existsSync(path.join(multiDir, "b", "b.mkv"))).toBe(true)
-    expect(existsSync(path.join(multiDir, "b", "Sample-3.png"))).toBe(true)
-  })
+    // 托管目录中按指纹存放样图和 meta.json
+    const soloFp = computeVideoFingerprint(soloPath)
+    expect(existsSync(path.join(samplesDir, soloFp, "01.png"))).toBe(true)
+    expect(existsSync(path.join(samplesDir, soloFp, "03.png"))).toBe(true)
+    expect(existsSync(path.join(samplesDir, soloFp, "meta.json"))).toBe(true)
 
-  it("resolveUniqueSampleDir 在目录冲突时递增编号", () => {
-    const root = createTempDir("cm-vs-uniq-")
-    mkdirSync(path.join(root, "clip"))
-    mkdirSync(path.join(root, "clip (2)"))
-    expect(resolveUniqueSampleDir(root, "clip")).toBe(
-      path.join(root, "clip (3)")
+    const summary = listMediaSamplesSummary(store, samplesDir)
+    expect(summary.groupCount).toBe(3)
+    expect(summary.orphanCount).toBe(0)
+    expect(summary.fileCount).toBe(9)
+
+    const map = getMediaSamplesMap(store)
+    expect(map.items.map((x) => x.videoPath).sort()).toEqual(
+      [aPath, bPath, soloPath].sort()
     )
+
+    // 安全路径校验
+    expect(resolveSampleFilePath(soloFp, "01.png", samplesDir)).not.toBeNull()
+    expect(resolveSampleFilePath(soloFp, "../01.png", samplesDir)).toBeNull()
+    expect(resolveSampleFilePath("invalid", "01.png", samplesDir)).toBeNull()
+
+    // 手动移动视频后标记为孤儿，并可通过 relink 自动找回
+    const movedDir = path.join(root, "moved")
+    mkdirSync(movedDir, { recursive: true })
+    const movedSolo = path.join(movedDir, "solo-renamed.mp4")
+    renameSync(soloPath, movedSolo)
+
+    expect(listMediaSamplesSummary(store, samplesDir).orphanCount).toBe(1)
+
+    const movedStat = statSync(movedSolo)
+    const mockFsIndex = {
+      status: async () => ({ ready: true, updated_at: Date.now() }),
+      searchStream: async ({
+        onItem,
+      }: {
+        onItem: (item: {
+          path: string
+          name: string
+          size: number
+          mtime_ms: number
+        }) => void
+      }) => {
+        onItem({
+          path: movedSolo,
+          name: "solo-renamed.mp4",
+          size: movedStat.size,
+          mtime_ms: movedStat.mtimeMs,
+        })
+      },
+    } as unknown as FreewindFsIndexClient
+
+    const relinkRes = await relinkMediaSamples(store, {
+      fsIndex: mockFsIndex,
+      samplesDir,
+    })
+    expect(relinkRes.relinkedCount).toBe(1)
+    expect(relinkRes.remainingOrphans).toBe(0)
+    expect(store.getMediaSample(soloFp)?.videoPath).toBe(movedSolo)
+
+    // 单组删除 + 孤儿清理 + 清空
+    const delRes = deleteMediaSampleGroup(store, soloFp, samplesDir)
+    expect(delRes.deletedGroups).toBe(1)
+    expect(delRes.deletedFiles).toBeGreaterThanOrEqual(3)
+    expect(existsSync(path.join(samplesDir, soloFp))).toBe(false)
+
+    rmSync(aPath)
+    const cleanupRes = cleanupOrphanMediaSamples(store, samplesDir)
+    expect(cleanupRes.deletedGroups).toBe(1)
+
+    const clearRes = clearAllMediaSamples(store, samplesDir)
+    expect(clearRes.deletedGroups).toBe(1)
+    expect(listMediaSamplesSummary(store, samplesDir).groupCount).toBe(0)
   })
 
   it("resolveMediaVideoSamplesDir 拒绝越权路径并允许已配置根目录与子目录", () => {
@@ -226,5 +330,10 @@ describe("media video samples helpers", () => {
     }
     expect(body.dirPath).toBe(mediaRoot)
     expect(body.totalVideos).toBe(0)
+
+    const listRes = await app.request("/api/media/samples")
+    expect(listRes.status).toBe(200)
+    const listBody = (await listRes.json()) as { groupCount: number }
+    expect(listBody.groupCount).toBe(0)
   })
 })

@@ -72,9 +72,8 @@ export const MediaVideoSamplesDialog = ({
         <DialogHeader>
           <DialogTitle>生成视频样图</DialogTitle>
           <DialogDescription>
-            递归扫描目录内的视频并按等分时间点生成 PNG 样图：单视频目录直接生成{" "}
-            <code className="font-mono text-[11px]">Sample-1.png</code>…；
-            多视频目录会先新建同名子目录并移入视频后再生成。
+            递归扫描目录内的视频并按等分时间点生成 PNG
+            样图，统一存放到媒体库托管目录（按视频内容指纹关联，不移动或修改原视频）。
           </DialogDescription>
         </DialogHeader>
 
@@ -128,7 +127,7 @@ export const MediaVideoSamplesDialog = ({
             <div className="space-y-0.5">
               <div className="font-medium">覆盖已有样图</div>
               <div className="text-muted-foreground">
-                默认跳过已存在的非空 Sample-*.png
+                默认跳过已存在的非空托管样图
               </div>
             </div>
             <Switch

@@ -18,6 +18,10 @@ import type {
   MediaItemsBatchBody,
   MediaItemsBatchResponse,
   MediaLibraryResponse,
+  MediaSamplesDeleteResponse,
+  MediaSamplesListResponse,
+  MediaSamplesMapResponse,
+  MediaSamplesRelinkResponse,
   MediaScanResponse,
   MediaSettingsResponse,
   MediaThumbCacheListResponse,
@@ -566,7 +570,7 @@ export const deleteMediaDirectory = async (
     })
   )
 
-/** 递归为指定目录内的视频生成等分点 PNG 样图（多视频目录先建同名子目录并移入）。 */
+/** 递归为指定目录内的视频原地截帧并写入媒体库托管样图目录（不移动原视频）。 */
 export const generateMediaVideoSamples = async (
   requestId: string,
   body: MediaVideoSamplesBody
@@ -576,6 +580,62 @@ export const generateMediaVideoSamples = async (
       json: body,
       header: taskRequestHeaders(requestId),
     })
+  )
+
+export const fetchMediaSamples = async (): Promise<MediaSamplesListResponse> =>
+  unwrapResponse<MediaSamplesListResponse>(
+    await mediaApi.api.media.samples.$get()
+  )
+
+export const fetchMediaSamplesMap =
+  async (): Promise<MediaSamplesMapResponse> =>
+    unwrapResponse<MediaSamplesMapResponse>(
+      await mediaApi.api.media.samples.map.$get()
+    )
+
+export const relinkMediaSamples =
+  async (): Promise<MediaSamplesRelinkResponse> => {
+    assertWriteOnline()
+    return unwrapResponse<MediaSamplesRelinkResponse>(
+      await mediaApi.api.media.samples.relink.$post()
+    )
+  }
+
+export const cleanupOrphanMediaSamples =
+  async (): Promise<MediaSamplesDeleteResponse> => {
+    assertWriteOnline()
+    return unwrapResponse<MediaSamplesDeleteResponse>(
+      await mediaApi.api.media.samples["cleanup-orphans"].$post()
+    )
+  }
+
+export const clearMediaSamples =
+  async (): Promise<MediaSamplesDeleteResponse> => {
+    assertWriteOnline()
+    return unwrapResponse<MediaSamplesDeleteResponse>(
+      await mediaApi.api.media.samples.$delete()
+    )
+  }
+
+export const deleteMediaSampleGroup = async (
+  fingerprint: string
+): Promise<MediaSamplesDeleteResponse> => {
+  assertWriteOnline()
+  return unwrapResponse<MediaSamplesDeleteResponse>(
+    await mediaApi.api.media.samples[":fingerprint"].$delete({
+      param: { fingerprint },
+    })
+  )
+}
+
+export const mediaSampleFileUrl = (
+  fingerprint: string,
+  fileName: string
+): string =>
+  resolveTargetApiPath(
+    ApiPath.mediaSampleRawFile
+      .replace(":fingerprint", encodeURIComponent(fingerprint))
+      .replace(":fileName", encodeURIComponent(fileName))
   )
 
 export const fetchMediaSettings = async (): Promise<MediaSettingsResponse> =>

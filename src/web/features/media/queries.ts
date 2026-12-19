@@ -5,13 +5,18 @@ import type {
 } from "@shared/api-contract"
 import {
   addMediaFolder,
+  cleanupOrphanMediaSamples,
+  clearMediaSamples,
   clearMediaThumbs,
   deleteMediaDirectory,
   deleteMediaFolder,
   deleteMediaItems,
+  deleteMediaSampleGroup,
   deleteMediaThumbFile,
   discoverMediaFoldersStream,
   fetchMediaFolders,
+  fetchMediaSamples,
+  fetchMediaSamplesMap,
   fetchMediaSettings,
   fetchMediaThumbs,
   fetchMediaTrash,
@@ -19,6 +24,7 @@ import {
   type MediaLibraryLoadProgress,
   type MediaScanProgress,
   queryMediaItemsBasicStream,
+  relinkMediaSamples,
   scanMediaLibraryStream,
   setMediaFavorites,
   setMediaTrashed,
@@ -42,6 +48,8 @@ export const mediaKeys = {
   discover: () => ["media", "discover"] as const,
   settings: () => ["media", "settings"] as const,
   thumbs: () => ["media", "thumbs"] as const,
+  samples: () => ["media", "samples"] as const,
+  samplesMap: () => ["media", "samples", "map"] as const,
 }
 
 export const useMediaSettingsQuery = (enabled = true) =>
@@ -131,6 +139,86 @@ export const useDeleteMediaThumbFile = () => {
       mediaThumbLoader.clearCache()
       void queryClient.invalidateQueries({ queryKey: mediaKeys.settings() })
       void queryClient.invalidateQueries({ queryKey: mediaKeys.thumbs() })
+      toast.success(
+        `${result.message}（释放 ${formatBytes(result.freedBytes)}）`
+      )
+    },
+    onError: (error) => {
+      toast.error(describeError(error))
+    },
+  })
+}
+
+export const useMediaSamplesQuery = (enabled = true) =>
+  useQuery({
+    queryKey: mediaKeys.samples(),
+    queryFn: () => fetchMediaSamples(),
+    enabled,
+  })
+
+export const useMediaSamplesMapQuery = (enabled = true) =>
+  useQuery({
+    queryKey: mediaKeys.samplesMap(),
+    queryFn: () => fetchMediaSamplesMap(),
+    enabled,
+  })
+
+export const useRelinkMediaSamples = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => relinkMediaSamples(),
+    onSuccess: (result) => {
+      void queryClient.invalidateQueries({ queryKey: mediaKeys.samples() })
+      toast.success(result.message)
+    },
+    onError: (error) => {
+      toast.error(describeError(error))
+    },
+  })
+}
+
+export const useCleanupOrphanMediaSamples = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => cleanupOrphanMediaSamples(),
+    onSuccess: (result) => {
+      void queryClient.invalidateQueries({ queryKey: mediaKeys.samples() })
+      toast.success(
+        result.deletedGroups > 0
+          ? `${result.message}（释放 ${formatBytes(result.freedBytes)}）`
+          : result.message
+      )
+    },
+    onError: (error) => {
+      toast.error(describeError(error))
+    },
+  })
+}
+
+export const useClearMediaSamples = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => clearMediaSamples(),
+    onSuccess: (result) => {
+      void queryClient.invalidateQueries({ queryKey: mediaKeys.samples() })
+      toast.success(
+        result.deletedFiles > 0
+          ? `${result.message}（释放 ${formatBytes(result.freedBytes)}）`
+          : result.message
+      )
+    },
+    onError: (error) => {
+      toast.error(describeError(error))
+    },
+  })
+}
+
+export const useDeleteMediaSampleGroup = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (fingerprint: string) => deleteMediaSampleGroup(fingerprint),
+    onSuccess: (result) => {
+      void queryClient.invalidateQueries({ queryKey: mediaKeys.samples() })
       toast.success(
         `${result.message}（释放 ${formatBytes(result.freedBytes)}）`
       )

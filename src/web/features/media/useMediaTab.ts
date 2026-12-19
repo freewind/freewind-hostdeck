@@ -10,7 +10,12 @@ export const MEDIA_FILTER_OPTIONS: readonly {
   { key: "music", label: "音乐" },
 ]
 
-export type MediaSection = "library" | "favorites" | "trash" | "thumbs"
+export type MediaSection =
+  | "library"
+  | "favorites"
+  | "trash"
+  | "thumbs"
+  | "samples"
 
 export const useMediaSection = (): {
   section: MediaSection
@@ -28,7 +33,9 @@ export const useMediaSection = (): {
         ? "favorites"
         : search.mediaSection === "thumbs"
           ? "thumbs"
-          : "library"
+          : search.mediaSection === "samples"
+            ? "samples"
+            : "library"
 
   return {
     section,

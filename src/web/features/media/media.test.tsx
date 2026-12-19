@@ -1057,7 +1057,6 @@ describe("media feature pages", () => {
         totalVideos: 1,
         okVideos: 1,
         failVideos: 0,
-        movedVideos: 0,
         createdImages: 12,
         skippedImages: 0,
         failedImages: 0,

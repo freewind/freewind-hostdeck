@@ -1,31 +1,51 @@
 import { execFile } from "node:child_process"
+import { createHash } from "node:crypto"
 import {
+  closeSync,
   existsSync,
   lstatSync,
   mkdirSync,
+  openSync,
   readdirSync,
+  readFileSync,
+  readSync,
   realpathSync,
   renameSync,
   rmSync,
   statSync,
+  writeFileSync,
 } from "node:fs"
 import path from "node:path"
 import { findCliBin } from "@server/common/cli"
 import { PublicOperationError } from "@server/common/public-error"
+import { DATA_DIR } from "@server/env"
+import type { FreewindFsIndexClient } from "@server/fs-index/client"
 import {
+  type MediaSampleGroup,
+  type MediaSamplesDeleteResponse,
+  type MediaSamplesListResponse,
+  type MediaSamplesMapResponse,
+  type MediaSamplesRelinkResponse,
   type MediaVideoSamplesErrorItem,
   type MediaVideoSamplesResult,
   TASK_KINDS,
   type TaskProgress,
 } from "@shared/api-contract"
 import { MediaVideoSamplesBodySchema } from "@shared/api-contract/schemas/media"
-import type { MediaStore } from "./store"
+import { listMediaItemsFromIndex } from "./scanner"
+import { getMediaStore, type MediaSampleRecord, type MediaStore } from "./store"
 
 export const MEDIA_VIDEO_SAMPLES_KIND = TASK_KINDS.mediaVideoSamples
 
 export const MediaVideoSamplesPayloadSchema = MediaVideoSamplesBodySchema
 
-const VIDEO_SAMPLE_EXTS = new Set([
+const FINGERPRINT_CHUNK_BYTES = 1024 * 1024
+const FINGERPRINT_HEX_LENGTH = 24
+export const SAMPLE_META_FILE_NAME = "meta.json"
+const SAFE_FINGERPRINT_RE = /^[0-9a-f]{24}$/
+const SAFE_SAMPLE_FILE_RE = /^[A-Za-z0-9._-]+\.(png|jpe?g|webp)$/i
+
+export const VIDEO_SAMPLE_EXTS = new Set([
   ".mp4",
   ".avi",
   ".wmv",
@@ -52,11 +72,6 @@ const VIDEO_SAMPLE_EXTS = new Set([
   ".dat",
 ])
 
-export type VideoSampleInputItem = {
-  src: string
-  needsOwnDir: boolean
-}
-
 export type VideoSampleMeta = {
   duration: number
   width: number
@@ -65,11 +80,105 @@ export type VideoSampleMeta = {
   sarDen: number
 }
 
+export type VideoSampleMetaFile = {
+  fingerprint: string
+  videoPath: string
+  size: number
+  mtimeMs: number
+  files: string[]
+  totalBytes: number
+  updatedAt: number
+}
+
 export type VideoSamplesExecFn = (
   bin: string,
   args: string[],
   timeoutMs: number
 ) => Promise<{ ok: boolean; stdout: string; stderr: string }>
+
+export const resolveVideoSamplesDir = (): string =>
+  path.resolve(
+    process.env.HOSTDECK_VIDEO_SAMPLES_DIR ??
+      path.join(DATA_DIR, "media-samples")
+  )
+
+export const isSafeSampleFingerprint = (value: string): boolean =>
+  SAFE_FINGERPRINT_RE.test(value)
+
+export const isSafeSampleFileName = (value: string): boolean =>
+  value.length > 0 &&
+  !value.includes("/") &&
+  !value.includes("\\") &&
+  !value.includes("..") &&
+  SAFE_SAMPLE_FILE_RE.test(value)
+
+/**
+ * 计算视频内容抽样指纹：SHA-256("${size}:" + 头/中/尾各 1MB) 前 24 位 hex。
+ * 小于等于 3MB 的文件直接哈希全文件。
+ */
+export const computeVideoFingerprint = (
+  filePath: string,
+  knownSize?: number
+): string => {
+  const size = knownSize ?? statSync(filePath).size
+  const hash = createHash("sha256")
+  hash.update(`${size}:`)
+  const fd = openSync(filePath, "r")
+  try {
+    if (size <= FINGERPRINT_CHUNK_BYTES * 3) {
+      if (size > 0) {
+        const buf = Buffer.allocUnsafe(size)
+        let offset = 0
+        while (offset < size) {
+          const read = readSync(fd, buf, offset, size - offset, offset)
+          if (read === 0) break
+          offset += read
+        }
+        hash.update(buf.subarray(0, offset))
+      }
+    } else {
+      const buf = Buffer.allocUnsafe(FINGERPRINT_CHUNK_BYTES)
+      const offsets = [
+        0,
+        Math.floor(size / 2) - Math.floor(FINGERPRINT_CHUNK_BYTES / 2),
+        size - FINGERPRINT_CHUNK_BYTES,
+      ]
+      for (const baseOffset of offsets) {
+        let readTotal = 0
+        while (readTotal < FINGERPRINT_CHUNK_BYTES) {
+          const read = readSync(
+            fd,
+            buf,
+            readTotal,
+            FINGERPRINT_CHUNK_BYTES - readTotal,
+            baseOffset + readTotal
+          )
+          if (read === 0) break
+          readTotal += read
+        }
+        hash.update(buf.subarray(0, readTotal))
+      }
+    }
+  } finally {
+    closeSync(fd)
+  }
+  return hash.digest("hex").slice(0, FINGERPRINT_HEX_LENGTH)
+}
+
+export const formatSampleFileName = (index: number, count: number): string => {
+  const width = Math.max(2, String(count).length)
+  return `${String(index).padStart(width, "0")}.png`
+}
+
+export const writeSampleMetaFile = (
+  sampleDir: string,
+  meta: VideoSampleMetaFile
+): void => {
+  const metaPath = path.join(sampleDir, SAMPLE_META_FILE_NAME)
+  const tmpPath = `${metaPath}.${process.pid}.tmp`
+  writeFileSync(tmpPath, `${JSON.stringify(meta, null, 2)}\n`, "utf8")
+  renameSync(tmpPath, metaPath)
+}
 
 const defaultRunExec: VideoSamplesExecFn = (bin, args, timeoutMs) =>
   new Promise((resolve) => {
@@ -128,33 +237,15 @@ const isVideoSampleFile = (fullPath: string, name: string): boolean => {
   }
 }
 
-export const resolveUniqueSampleDir = (
-  parentDir: string,
-  stem: string
-): string => {
-  const base = path.join(parentDir, stem)
-  if (!existsSync(base)) return base
-  for (let n = 2; ; n += 1) {
-    const candidate = path.join(parentDir, `${stem} (${n})`)
-    if (!existsSync(candidate)) return candidate
-  }
-}
-
-const walkVideoSampleDir = (
-  dir: string,
-  items: VideoSampleInputItem[]
-): void => {
+const walkVideoSampleDir = (dir: string, items: string[]): void => {
   const entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
     a.name.localeCompare(b.name, "zh-CN", { numeric: true })
   )
   const subdirs: string[] = []
-  const videosInDir: { name: string; full: string }[] = []
-
   for (const ent of entries) {
     if (ent.name.startsWith(".")) continue
     const full = path.join(dir, ent.name)
     if (ent.isDirectory()) {
-      if (ent.name.endsWith(".samples")) continue
       subdirs.push(full)
       continue
     }
@@ -162,28 +253,16 @@ const walkVideoSampleDir = (
       (ent.isFile() || ent.isSymbolicLink()) &&
       isVideoSampleFile(full, ent.name)
     ) {
-      videosInDir.push({ name: ent.name, full })
+      items.push(full)
     }
-  }
-
-  const needsOwnDir = videosInDir.length > 1
-  videosInDir.sort(
-    (a, b) =>
-      a.name.length - b.name.length ||
-      a.name.localeCompare(b.name, "zh-CN", { numeric: true })
-  )
-  for (const video of videosInDir) {
-    items.push({ src: video.full, needsOwnDir })
   }
   for (const sub of subdirs) {
     walkVideoSampleDir(sub, items)
   }
 }
 
-export const collectVideoSampleInputs = (
-  rootDir: string
-): VideoSampleInputItem[] => {
-  const items: VideoSampleInputItem[] = []
+export const collectVideoSampleInputs = (rootDir: string): string[] => {
+  const items: string[] = []
   walkVideoSampleDir(rootDir, items)
   return items
 }
@@ -393,6 +472,47 @@ const mapConcurrent = async <T, R>(
   return results
 }
 
+const scanSampleDirFiles = (
+  sampleDir: string
+): {
+  files: string[]
+  totalBytes: number
+} => {
+  if (!existsSync(sampleDir)) return { files: [], totalBytes: 0 }
+  const files: string[] = []
+  let totalBytes = 0
+  for (const ent of readdirSync(sampleDir, { withFileTypes: true })) {
+    if (!ent.isFile() || !isSafeSampleFileName(ent.name)) continue
+    try {
+      const st = statSync(path.join(sampleDir, ent.name))
+      if (st.size > 0) {
+        files.push(ent.name)
+        totalBytes += st.size
+      }
+    } catch {
+      // 忽略异常条目
+    }
+  }
+  files.sort((a, b) => a.localeCompare(b, "en", { numeric: true }))
+  return { files, totalBytes }
+}
+
+const measureDirFiles = (dir: string): { fileCount: number; bytes: number } => {
+  if (!existsSync(dir)) return { fileCount: 0, bytes: 0 }
+  let fileCount = 0
+  let bytes = 0
+  for (const ent of readdirSync(dir, { withFileTypes: true })) {
+    if (!ent.isFile()) continue
+    try {
+      bytes += statSync(path.join(dir, ent.name)).size
+      fileCount += 1
+    } catch {
+      // 忽略
+    }
+  }
+  return { fileCount, bytes }
+}
+
 export type MediaVideoSamplesOutcome = {
   result: MediaVideoSamplesResult
   message: string
@@ -406,6 +526,8 @@ export const runMediaVideoSamplesTask = async (options: {
   jobs?: number
   overwrite?: boolean
   report: (progress: TaskProgress) => void
+  store?: MediaStore
+  samplesDir?: string
   ffmpegBin?: string
   ffprobeBin?: string
   runExec?: VideoSamplesExecFn
@@ -419,6 +541,8 @@ export const runMediaVideoSamplesTask = async (options: {
     )
   }
 
+  const store = options.store ?? getMediaStore()
+  const samplesRoot = options.samplesDir ?? resolveVideoSamplesDir()
   const runExec = options.runExec ?? defaultRunExec
   const dirPath = options.dirPath
   const count = options.count ?? 12
@@ -439,8 +563,8 @@ export const runMediaVideoSamplesTask = async (options: {
     throw new PublicOperationError(404, `目录不存在：${dirPath}`)
   }
 
-  const items = collectVideoSampleInputs(dirPath)
-  if (items.length === 0) {
+  const videoPaths = collectVideoSampleInputs(dirPath)
+  if (videoPaths.length === 0) {
     const message = "该目录下未找到可处理的视频文件"
     return {
       result: {
@@ -448,7 +572,6 @@ export const runMediaVideoSamplesTask = async (options: {
         totalVideos: 0,
         okVideos: 0,
         failVideos: 0,
-        movedVideos: 0,
         createdImages: 0,
         skippedImages: 0,
         failedImages: 0,
@@ -460,29 +583,44 @@ export const runMediaVideoSamplesTask = async (options: {
     }
   }
 
+  mkdirSync(samplesRoot, { recursive: true })
+
   let okVideos = 0
   let failVideos = 0
-  let movedVideos = 0
   let createdImages = 0
   let skippedImages = 0
   let failedImages = 0
   const errors: MediaVideoSamplesErrorItem[] = []
 
-  for (let idx = 0; idx < items.length; idx += 1) {
-    const item = items[idx]
-    if (!item) continue
-    const { src, needsOwnDir } = item
+  for (let idx = 0; idx < videoPaths.length; idx += 1) {
+    const src = videoPaths[idx]
+    if (!src) continue
     const label = path.relative(dirPath, src) || path.basename(src)
 
     options.report({
       done: idx,
-      total: items.length,
+      total: videoPaths.length,
       bytesDone: null,
       bytesTotal: null,
       stage: "生成视频样图",
       currentTarget: label,
     })
 
+    let stat: ReturnType<typeof statSync>
+    let fingerprint: string
+    try {
+      stat = statSync(src)
+      fingerprint = computeVideoFingerprint(src, stat.size)
+    } catch (error) {
+      failVideos += 1
+      errors.push({
+        videoPath: label,
+        message: error instanceof Error ? error.message : "读取视频文件失败",
+      })
+      continue
+    }
+
+    const sampleDir = path.join(samplesRoot, fingerprint)
     const [meta, probeErr] = await probeVideoMeta(ffprobe, src, runExec)
     if (!meta) {
       failVideos += 1
@@ -493,54 +631,66 @@ export const runMediaVideoSamplesTask = async (options: {
       continue
     }
 
+    mkdirSync(sampleDir, { recursive: true })
     const timestamps = computeSampleTimestamps(meta.duration, count)
-    const dir = path.dirname(src)
-    const baseName = path.basename(src)
-    const stem = path.basename(src, path.extname(src))
-    const targetDir = needsOwnDir ? resolveUniqueSampleDir(dir, stem) : dir
-    const targetVideoPath = needsOwnDir ? path.join(targetDir, baseName) : src
-
     const targets = timestamps.map((ts, i) => ({
       index: i + 1,
       ts,
-      outPath: path.join(targetDir, `Sample-${i + 1}.png`),
+      fileName: formatSampleFileName(i + 1, count),
+      outPath: path.join(sampleDir, formatSampleFileName(i + 1, count)),
     }))
 
-    const pending =
-      overwrite || needsOwnDir
-        ? targets
-        : targets.filter(
-            (t) => !(existsSync(t.outPath) && statSync(t.outPath).size > 0)
-          )
+    const pending = overwrite
+      ? targets
+      : targets.filter(
+          (t) => !(existsSync(t.outPath) && statSync(t.outPath).size > 0)
+        )
     const already = targets.length - pending.length
 
-    if (!needsOwnDir && pending.length === 0) {
-      skippedImages += already
-      okVideos += 1
-      continue
+    let okCount = 0
+    let failList: { index: number }[] = []
+
+    if (pending.length > 0) {
+      const vfilter = buildVideoSampleFilter(meta, maxWidth)
+      const results = await mapConcurrent(pending, jobs, async (t) => {
+        const res = await captureSampleFrame(
+          ffmpeg,
+          src,
+          t.ts,
+          t.outPath,
+          vfilter,
+          runExec
+        )
+        return { ...t, ...res }
+      })
+      okCount = results.filter((r) => r.ok).length
+      failList = results.filter((r) => !r.ok)
     }
 
-    if (needsOwnDir) {
-      mkdirSync(targetDir, { recursive: true })
-      renameSync(src, targetVideoPath)
-      movedVideos += 1
+    const scanned = scanSampleDirFiles(sampleDir)
+    if (scanned.files.length > 0) {
+      const now = Date.now()
+      const record: MediaSampleRecord = {
+        fingerprint,
+        videoPath: src,
+        size: stat.size,
+        mtimeMs: Math.floor(stat.mtimeMs),
+        count: scanned.files.length,
+        totalBytes: scanned.totalBytes,
+        files: scanned.files,
+        updatedAt: now,
+      }
+      writeSampleMetaFile(sampleDir, {
+        fingerprint: record.fingerprint,
+        videoPath: record.videoPath,
+        size: record.size,
+        mtimeMs: record.mtimeMs,
+        files: record.files,
+        totalBytes: record.totalBytes,
+        updatedAt: record.updatedAt,
+      })
+      store.upsertMediaSample(record)
     }
-
-    const vfilter = buildVideoSampleFilter(meta, maxWidth)
-    const results = await mapConcurrent(pending, jobs, async (t) => {
-      const res = await captureSampleFrame(
-        ffmpeg,
-        targetVideoPath,
-        t.ts,
-        t.outPath,
-        vfilter,
-        runExec
-      )
-      return { ...t, ...res }
-    })
-
-    const okCount = results.filter((r) => r.ok).length
-    const failList = results.filter((r) => !r.ok)
 
     createdImages += okCount
     skippedImages += already
@@ -559,8 +709,8 @@ export const runMediaVideoSamplesTask = async (options: {
   }
 
   options.report({
-    done: items.length,
-    total: items.length,
+    done: videoPaths.length,
+    total: videoPaths.length,
     bytesDone: null,
     bytesTotal: null,
     stage: "完成",
@@ -568,21 +718,19 @@ export const runMediaVideoSamplesTask = async (options: {
   })
 
   const parts = [
-    `处理 ${items.length} 个视频（成功 ${okVideos}${failVideos > 0 ? `，异常 ${failVideos}` : ""}）`,
+    `处理 ${videoPaths.length} 个视频（成功 ${okVideos}${failVideos > 0 ? `，异常 ${failVideos}` : ""}）`,
     `新生成 ${createdImages} 张样图`,
   ]
   if (skippedImages > 0) parts.push(`跳过已有 ${skippedImages} 张`)
-  if (movedVideos > 0) parts.push(`归档 ${movedVideos} 个视频到独立目录`)
   if (failedImages > 0) parts.push(`失败 ${failedImages} 张`)
   const message = parts.join("，")
 
   return {
     result: {
       dirPath,
-      totalVideos: items.length,
+      totalVideos: videoPaths.length,
       okVideos,
       failVideos,
-      movedVideos,
       createdImages,
       skippedImages,
       failedImages,
@@ -591,5 +739,255 @@ export const runMediaVideoSamplesTask = async (options: {
     },
     message,
     partial: failVideos > 0,
+  }
+}
+
+const isVideoPathPresent = (filePath: string): boolean => {
+  try {
+    return statSync(filePath).isFile()
+  } catch {
+    return false
+  }
+}
+
+const toSampleGroup = (record: MediaSampleRecord): MediaSampleGroup => ({
+  fingerprint: record.fingerprint,
+  videoPath: record.videoPath,
+  videoName: path.basename(record.videoPath),
+  size: record.size,
+  mtimeMs: record.mtimeMs,
+  count: record.count,
+  totalBytes: record.totalBytes,
+  files: record.files,
+  updatedAt: record.updatedAt,
+  orphan: !isVideoPathPresent(record.videoPath),
+})
+
+export const listMediaSamplesSummary = (
+  store: MediaStore,
+  samplesDir: string = resolveVideoSamplesDir()
+): MediaSamplesListResponse => {
+  const items = store.listMediaSamples().map(toSampleGroup)
+  let orphanCount = 0
+  let fileCount = 0
+  let totalBytes = 0
+  for (const item of items) {
+    if (item.orphan) orphanCount += 1
+    fileCount += item.count
+    totalBytes += item.totalBytes
+  }
+  return {
+    dir: samplesDir,
+    groupCount: items.length,
+    orphanCount,
+    fileCount,
+    totalBytes,
+    items,
+  }
+}
+
+export const getMediaSamplesMap = (
+  store: MediaStore
+): MediaSamplesMapResponse => ({
+  items: store.listMediaSamples().map((record) => ({
+    videoPath: record.videoPath,
+    fingerprint: record.fingerprint,
+    files: record.files,
+  })),
+})
+
+/**
+ * 重新关联移动/重命名后的视频样图：
+ * 先按精确 size 粗筛出候选视频，只对撞上 size 的视频计算头/中/尾 1MB 指纹。
+ */
+export const relinkMediaSamples = async (
+  store: MediaStore,
+  options?: {
+    fsIndex?: FreewindFsIndexClient
+    samplesDir?: string
+  }
+): Promise<MediaSamplesRelinkResponse> => {
+  const samplesDir = options?.samplesDir ?? resolveVideoSamplesDir()
+  const records = store.listMediaSamples()
+  const orphans = records.filter((r) => !isVideoPathPresent(r.videoPath))
+  if (orphans.length === 0) {
+    return {
+      checkedOrphans: 0,
+      candidateVideos: 0,
+      relinkedCount: 0,
+      remainingOrphans: 0,
+      message: "没有需要重新关联的失联样图",
+    }
+  }
+
+  const orphanByFp = new Map(orphans.map((r) => [r.fingerprint, r]))
+  const wantedSizes = new Set(orphans.map((r) => r.size))
+  const { items } = await listMediaItemsFromIndex(store, {
+    fsIndex: options?.fsIndex,
+  })
+  const candidates = items.filter(
+    (item) => item.kind === "videos" && wantedSizes.has(item.size)
+  )
+
+  let relinkedCount = 0
+  const now = Date.now()
+
+  for (const video of candidates) {
+    if (orphanByFp.size === 0) break
+    let fp: string
+    try {
+      fp = computeVideoFingerprint(video.path, video.size)
+    } catch {
+      continue
+    }
+    const matched = orphanByFp.get(fp)
+    if (!matched) continue
+    orphanByFp.delete(fp)
+    store.updateMediaSampleLocation(fp, video.path, video.mtimeMs, now)
+    const sampleDir = path.join(samplesDir, fp)
+    if (existsSync(sampleDir)) {
+      writeSampleMetaFile(sampleDir, {
+        fingerprint: matched.fingerprint,
+        videoPath: video.path,
+        size: matched.size,
+        mtimeMs: Math.floor(video.mtimeMs),
+        files: matched.files,
+        totalBytes: matched.totalBytes,
+        updatedAt: now,
+      })
+    }
+    relinkedCount += 1
+  }
+
+  const remainingOrphans = orphanByFp.size
+  return {
+    checkedOrphans: orphans.length,
+    candidateVideos: candidates.length,
+    relinkedCount,
+    remainingOrphans,
+    message:
+      relinkedCount > 0
+        ? `已重新关联 ${relinkedCount} 个视频样图${remainingOrphans > 0 ? `，仍有 ${remainingOrphans} 个未找到原视频` : ""}`
+        : `未找到匹配的视频（已检查 ${orphans.length} 个失联样图、${candidates.length} 个同大小候选视频）`,
+  }
+}
+
+export const deleteMediaSampleGroup = (
+  store: MediaStore,
+  fingerprint: string,
+  samplesDir: string = resolveVideoSamplesDir()
+): MediaSamplesDeleteResponse => {
+  if (!isSafeSampleFingerprint(fingerprint)) {
+    throw new PublicOperationError(400, "非法视频指纹")
+  }
+  const existing = store.getMediaSample(fingerprint)
+  const dir = path.join(samplesDir, fingerprint)
+  const dirExists = existsSync(dir)
+  if (!existing && !dirExists) {
+    throw new PublicOperationError(404, "样图组不存在")
+  }
+  const measured = measureDirFiles(dir)
+  rmSync(dir, { recursive: true, force: true })
+  store.deleteMediaSample(fingerprint)
+  return {
+    deletedGroups: 1,
+    deletedFiles: measured.fileCount,
+    freedBytes: measured.bytes,
+    message: "已删除该视频的全部样图",
+  }
+}
+
+export const cleanupOrphanMediaSamples = (
+  store: MediaStore,
+  samplesDir: string = resolveVideoSamplesDir()
+): MediaSamplesDeleteResponse => {
+  const orphans = store
+    .listMediaSamples()
+    .filter((r) => !isVideoPathPresent(r.videoPath))
+  let deletedFiles = 0
+  let freedBytes = 0
+  for (const orphan of orphans) {
+    const dir = path.join(samplesDir, orphan.fingerprint)
+    const measured = measureDirFiles(dir)
+    deletedFiles += measured.fileCount
+    freedBytes += measured.bytes
+    rmSync(dir, { recursive: true, force: true })
+    store.deleteMediaSample(orphan.fingerprint)
+  }
+  return {
+    deletedGroups: orphans.length,
+    deletedFiles,
+    freedBytes,
+    message:
+      orphans.length > 0
+        ? `已清理 ${orphans.length} 个孤儿样图组（共 ${deletedFiles} 张）`
+        : "没有可清理的孤儿样图",
+  }
+}
+
+export const clearAllMediaSamples = (
+  store: MediaStore,
+  samplesDir: string = resolveVideoSamplesDir()
+): MediaSamplesDeleteResponse => {
+  const records = store.listMediaSamples()
+  let deletedGroups = 0
+  let deletedFiles = 0
+  let freedBytes = 0
+  if (existsSync(samplesDir)) {
+    for (const ent of readdirSync(samplesDir, { withFileTypes: true })) {
+      const full = path.join(samplesDir, ent.name)
+      if (ent.isDirectory()) {
+        const measured = measureDirFiles(full)
+        deletedFiles += measured.fileCount
+        freedBytes += measured.bytes
+        deletedGroups += 1
+      }
+      rmSync(full, { recursive: true, force: true })
+    }
+  }
+  store.deleteAllMediaSamples()
+  return {
+    deletedGroups: Math.max(deletedGroups, records.length),
+    deletedFiles,
+    freedBytes,
+    message:
+      deletedFiles > 0 ? `已清空 ${deletedFiles} 张视频样图` : "样图目录已为空",
+  }
+}
+
+export const resolveSampleFilePath = (
+  fingerprint: string,
+  fileName: string,
+  samplesDir: string = resolveVideoSamplesDir()
+): string | null => {
+  if (
+    !isSafeSampleFingerprint(fingerprint) ||
+    !isSafeSampleFileName(fileName)
+  ) {
+    return null
+  }
+  const fullPath = path.join(samplesDir, fingerprint, fileName)
+  if (!existsSync(fullPath)) return null
+  const lst = lstatSync(fullPath)
+  if (lst.isSymbolicLink() || !lst.isFile()) return null
+  return fullPath
+}
+
+export const sampleFileMimeType = (fileName: string): string => {
+  const ext = path.extname(fileName).toLowerCase()
+  if (ext === ".jpg" || ext === ".jpeg") return "image/jpeg"
+  if (ext === ".webp") return "image/webp"
+  return "image/png"
+}
+
+export const reconstructSampleMeta = (
+  sampleDir: string
+): VideoSampleMetaFile | null => {
+  const metaPath = path.join(sampleDir, SAMPLE_META_FILE_NAME)
+  if (!existsSync(metaPath)) return null
+  try {
+    return JSON.parse(readFileSync(metaPath, "utf8")) as VideoSampleMetaFile
+  } catch {
+    return null
   }
 }

@@ -45,6 +45,7 @@ import {
   LifoAbortableQueue,
   ThumbTaskAbortError,
 } from "./thumb-queue"
+import { resolveSampleFilePath, sampleFileMimeType } from "./video-samples"
 
 type SharpFn = typeof SharpModule
 
@@ -739,6 +740,16 @@ export const registerMediaTransferEndpoints = (
       return c.json({ message: "目标不是普通文件" }, 400)
     }
     return serveThumbFile(c, fullPath, "image/jpeg")
+  })
+
+  app.get(`${API_BASE}/media/samples/file/:fingerprint/:fileName`, (c) => {
+    const fingerprint = c.req.param("fingerprint") ?? ""
+    const fileName = c.req.param("fileName") ?? ""
+    const fullPath = resolveSampleFilePath(fingerprint, fileName)
+    if (!fullPath) {
+      return c.json({ message: "样图文件不存在" }, 404)
+    }
+    return serveThumbFile(c, fullPath, sampleFileMimeType(fileName))
   })
 
   app.get(`${API_BASE}/media/thumb/:itemId`, async (c) => {

@@ -55,7 +55,13 @@ import {
   listMediaThumbCacheItems,
 } from "./transfer"
 import {
+  cleanupOrphanMediaSamples,
+  clearAllMediaSamples,
+  deleteMediaSampleGroup,
+  getMediaSamplesMap,
+  listMediaSamplesSummary,
   MEDIA_VIDEO_SAMPLES_KIND,
+  relinkMediaSamples,
   resolveMediaVideoSamplesDir,
 } from "./video-samples"
 
@@ -394,6 +400,50 @@ export const createMediaApp = (
           },
         })
         return respondTaskOutcome(c, outcome, 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(mediaRoutes.listMediaSamples, (c) => {
+      try {
+        return c.json(listMediaSamplesSummary(store), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(mediaRoutes.getMediaSamplesMap, (c) => {
+      try {
+        return c.json(getMediaSamplesMap(store), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(mediaRoutes.relinkMediaSamples, async (c) => {
+      try {
+        const result = await relinkMediaSamples(store, { fsIndex })
+        return c.json(result, 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(mediaRoutes.cleanupOrphanMediaSamples, (c) => {
+      try {
+        return c.json(cleanupOrphanMediaSamples(store), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(mediaRoutes.clearMediaSamples, (c) => {
+      try {
+        return c.json(clearAllMediaSamples(store), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(mediaRoutes.deleteMediaSampleGroup, (c) => {
+      const { fingerprint } = c.req.valid("param")
+      try {
+        return c.json(deleteMediaSampleGroup(store, fingerprint), 200)
       } catch (error) {
         return respondPublicError(c, error)
       }

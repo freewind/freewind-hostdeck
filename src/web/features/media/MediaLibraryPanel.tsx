@@ -40,6 +40,7 @@ import { MediaFolderManagerDialog } from "@web/features/media/MediaFolderManager
 import { MediaGridCard } from "@web/features/media/MediaGridCard"
 import { MediaListRow } from "@web/features/media/MediaListRow"
 import { MediaPhotoPreviewImage } from "@web/features/media/MediaPhotoPreviewImage"
+import { MediaSampleGroupsView } from "@web/features/media/MediaSampleGroupsView"
 import { MediaThumbImage } from "@web/features/media/MediaThumbImage"
 import {
   type MediaSortBy,
@@ -57,6 +58,7 @@ import {
   useDeleteMediaDirectory,
   useDeleteMediaItems,
   useMediaLibraryQuery,
+  useMediaSamplesMapQuery,
   useMediaTrashQuery,
   useMediaUpload,
   useScanMediaLibrary,
@@ -212,12 +214,14 @@ const PLAY_MODE_LABEL: Record<MediaPlayMode, string> = {
 type MediaLibraryPanelProps = {
   visibleKinds: readonly MediaKind[]
   showFileName?: boolean
+  showSamples?: boolean
   mode?: "library" | "favorites" | "trash"
 }
 
 export const MediaLibraryPanel = ({
   visibleKinds,
   showFileName = false,
+  showSamples = false,
   mode = "library",
 }: MediaLibraryPanelProps) => {
   const isTrash = mode === "trash"
@@ -289,6 +293,17 @@ export const MediaLibraryPanel = ({
   const queryClient = useQueryClient()
   const libraryQuery = useMediaLibraryQuery(!isTrash)
   const trashQuery = useMediaTrashQuery(isTrash)
+  const samplesMapQuery = useMediaSamplesMapQuery(showSamples)
+  const sampleMap = useMemo(() => {
+    const map = new Map<
+      string,
+      NonNullable<typeof samplesMapQuery.data>["items"][number]
+    >()
+    for (const entry of samplesMapQuery.data?.items ?? []) {
+      map.set(entry.videoPath, entry)
+    }
+    return map
+  }, [samplesMapQuery.data])
   const query = isTrash ? trashQuery : libraryQuery
   const scanMutation = useScanMediaLibrary()
   const favoriteMutation = useSetMediaFavorites()
@@ -1160,6 +1175,51 @@ export const MediaLibraryPanel = ({
               </>
             )}
           </div>
+        ) : showSamples ? (
+          <MediaSampleGroupsView
+            items={items}
+            sampleMap={sampleMap}
+            selectedSet={selection.selectedSet}
+            onOpenItem={(rawItem, event) => {
+              const item = resolveItemWithDetails(rawItem)
+              if (
+                selection.selectionMode ||
+                event.shiftKey ||
+                event.metaKey ||
+                event.ctrlKey
+              ) {
+                selection.toggleItem(item.id, {
+                  shiftKey: event.shiftKey,
+                  metaOrCtrlKey: event.metaKey || event.ctrlKey,
+                })
+                return
+              }
+              if (item.kind === "photos") {
+                setZoomed(false)
+                setPreviewPhotoId(item.id)
+              } else if (item.kind === "videos") {
+                setActiveVideoId(item.id)
+              } else {
+                playTrack(item)
+              }
+            }}
+            onToggleSelect={(item, event) => {
+              selection.toggleItem(item.id, {
+                shiftKey: event.shiftKey,
+                metaOrCtrlKey: event.metaKey || event.ctrlKey,
+                forceMulti: true,
+              })
+            }}
+            onToggleFavorite={
+              isTrash
+                ? undefined
+                : (item) =>
+                    favoriteMutation.mutate({
+                      ids: [item.id],
+                      favorite: !item.favorite,
+                    })
+            }
+          />
         ) : viewMode === "list" && effectiveGroupByDirectory ? (
           <VirtualMediaDirectoryList
             groups={directoryGroups}

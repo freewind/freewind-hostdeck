@@ -8,12 +8,14 @@ import {
   Heart,
   Image,
   Images,
+  LayoutGrid,
   type LucideIcon,
   Music,
   Trash2,
 } from "lucide-react"
 import { useState } from "react"
 import { MediaLibraryPanel } from "./MediaLibraryPanel"
+import { MediaSamplesPanel } from "./MediaSamplesPanel"
 import { MediaThumbsPanel } from "./MediaThumbsPanel"
 import {
   MEDIA_FILTER_OPTIONS,
@@ -23,10 +25,11 @@ import {
 } from "./useMediaTab"
 
 const SHOW_FILENAME_STORAGE_KEY = "media.showFileName"
+const SHOW_SAMPLES_STORAGE_KEY = "media.showSamples"
 
-const readStoredShowFileName = (): boolean => {
+const readStoredFlag = (key: string): boolean => {
   try {
-    return window.localStorage.getItem(SHOW_FILENAME_STORAGE_KEY) === "1"
+    return window.localStorage.getItem(key) === "1"
   } catch {
     return false
   }
@@ -45,6 +48,8 @@ type MediaPageViewProps = {
   onChangeSection?: (next: MediaSection) => void
   showFileName?: boolean
   onChangeShowFileName?: (next: boolean) => void
+  showSamples?: boolean
+  onChangeShowSamples?: (next: boolean) => void
 }
 
 export const MediaPageView = ({
@@ -54,6 +59,8 @@ export const MediaPageView = ({
   onChangeSection,
   showFileName = false,
   onChangeShowFileName,
+  showSamples = false,
+  onChangeShowSamples,
 }: MediaPageViewProps) => (
   <div className="flex h-full flex-col overflow-hidden">
     <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-2.5 sm:px-4">
@@ -124,10 +131,25 @@ export const MediaPageView = ({
               <Image className="size-3.5" aria-hidden="true" />
               <span>缩略图</span>
             </Button>
+            <Button
+              type="button"
+              variant={section === "samples" ? "secondary" : "ghost"}
+              size="xs"
+              aria-pressed={section === "samples"}
+              onClick={() => onChangeSection("samples")}
+              className={
+                section === "samples"
+                  ? "bg-background text-foreground shadow-xs hover:bg-background"
+                  : "text-muted-foreground hover:text-foreground"
+              }
+            >
+              <LayoutGrid className="size-3.5" aria-hidden="true" />
+              <span>样图</span>
+            </Button>
           </fieldset>
         ) : null}
       </div>
-      {section === "thumbs" ? null : (
+      {section === "thumbs" || section === "samples" ? null : (
         <div className="flex flex-wrap items-center gap-3">
           <fieldset
             aria-label="筛选显示的媒体类型"
@@ -188,6 +210,28 @@ export const MediaPageView = ({
               </label>
             </>
           ) : null}
+          {onChangeShowSamples && kinds.includes("videos") ? (
+            <>
+              <span className="h-4 w-px bg-border" aria-hidden="true" />
+              <label
+                htmlFor="media-show-samples-switch"
+                className="flex cursor-pointer items-center gap-1.5 text-xs font-medium select-none"
+              >
+                <Switch
+                  id="media-show-samples-switch"
+                  size="sm"
+                  aria-label="显示样例文件"
+                  checked={showSamples}
+                  onCheckedChange={(checked) => onChangeShowSamples(checked)}
+                />
+                <LayoutGrid
+                  className="size-3.5 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <span>显示样例文件</span>
+              </label>
+            </>
+          ) : null}
         </div>
       )}
     </header>
@@ -195,10 +239,13 @@ export const MediaPageView = ({
     <div className="min-h-0 flex-1 overflow-hidden">
       {section === "thumbs" ? (
         <MediaThumbsPanel />
+      ) : section === "samples" ? (
+        <MediaSamplesPanel />
       ) : (
         <MediaLibraryPanel
           visibleKinds={kinds}
           showFileName={showFileName}
+          showSamples={showSamples && kinds.includes("videos")}
           mode={section}
         />
       )}
@@ -209,12 +256,26 @@ export const MediaPageView = ({
 export const MediaPage = () => {
   const { kinds, setKinds } = useMediaKinds()
   const { section, setSection } = useMediaSection()
-  const [showFileName, setShowFileName] = useState(readStoredShowFileName)
+  const [showFileName, setShowFileName] = useState(() =>
+    readStoredFlag(SHOW_FILENAME_STORAGE_KEY)
+  )
+  const [showSamples, setShowSamples] = useState(() =>
+    readStoredFlag(SHOW_SAMPLES_STORAGE_KEY)
+  )
 
   const handleShowFileNameChange = (next: boolean) => {
     setShowFileName(next)
     try {
       window.localStorage.setItem(SHOW_FILENAME_STORAGE_KEY, next ? "1" : "0")
+    } catch {
+      // 忽略存储限制
+    }
+  }
+
+  const handleShowSamplesChange = (next: boolean) => {
+    setShowSamples(next)
+    try {
+      window.localStorage.setItem(SHOW_SAMPLES_STORAGE_KEY, next ? "1" : "0")
     } catch {
       // 忽略存储限制
     }
@@ -228,6 +289,8 @@ export const MediaPage = () => {
       onChangeSection={setSection}
       showFileName={showFileName}
       onChangeShowFileName={handleShowFileNameChange}
+      showSamples={showSamples}
+      onChangeShowSamples={handleShowSamplesChange}
     />
   )
 }

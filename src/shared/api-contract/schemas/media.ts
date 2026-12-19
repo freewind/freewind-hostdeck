@@ -372,10 +372,60 @@ export const MediaVideoSamplesResultSchema = z.object({
   totalVideos: z.number().int().min(0),
   okVideos: z.number().int().min(0),
   failVideos: z.number().int().min(0),
-  movedVideos: z.number().int().min(0),
   createdImages: z.number().int().min(0),
   skippedImages: z.number().int().min(0),
   failedImages: z.number().int().min(0),
   errors: z.array(MediaVideoSamplesErrorItemSchema),
+  message: z.string(),
+})
+
+export const MediaSampleFingerprintParamsSchema = z.object({
+  fingerprint: z.string().regex(/^[0-9a-f]{24}$/, "非法视频指纹"),
+})
+
+export const MediaSampleGroupSchema = z.object({
+  fingerprint: z.string(),
+  videoPath: z.string(),
+  videoName: z.string(),
+  size: z.number().int().min(0),
+  mtimeMs: z.number(),
+  count: z.number().int().min(0),
+  totalBytes: z.number().int().min(0),
+  files: z.array(z.string()),
+  updatedAt: z.number(),
+  orphan: z.boolean(),
+})
+
+export const MediaSamplesListResponseSchema = z.object({
+  dir: z.string(),
+  groupCount: z.number().int().min(0),
+  orphanCount: z.number().int().min(0),
+  fileCount: z.number().int().min(0),
+  totalBytes: z.number().int().min(0),
+  items: z.array(MediaSampleGroupSchema),
+})
+
+export const MediaSamplesMapItemSchema = z.object({
+  videoPath: z.string(),
+  fingerprint: z.string(),
+  files: z.array(z.string()),
+})
+
+export const MediaSamplesMapResponseSchema = z.object({
+  items: z.array(MediaSamplesMapItemSchema),
+})
+
+export const MediaSamplesRelinkResponseSchema = z.object({
+  checkedOrphans: z.number().int().min(0),
+  candidateVideos: z.number().int().min(0),
+  relinkedCount: z.number().int().min(0),
+  remainingOrphans: z.number().int().min(0),
+  message: z.string(),
+})
+
+export const MediaSamplesDeleteResponseSchema = z.object({
+  deletedGroups: z.number().int().min(0),
+  deletedFiles: z.number().int().min(0),
+  freedBytes: z.number().int().min(0),
   message: z.string(),
 })
