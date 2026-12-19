@@ -31,7 +31,7 @@ export const MediaGridCard = ({
       selected ? "ring-2 ring-primary ring-offset-1" : ""
     } ${isCurrentMusic ? "ring-2 ring-primary" : ""}`}
   >
-    <div className="relative aspect-square overflow-hidden bg-muted/30">
+    <div className="@container relative aspect-square overflow-hidden bg-muted/30">
       <button
         type="button"
         aria-label={
@@ -72,13 +72,6 @@ export const MediaGridCard = ({
               alt={item.name}
               className="size-full object-cover transition duration-200 group-hover:scale-[1.03]"
             />
-            {item.kind === "videos" ? (
-              <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                <span className="flex size-10 items-center justify-center rounded-full bg-black/55 text-white shadow">
-                  <Play className="size-5 fill-current" />
-                </span>
-              </span>
-            ) : null}
           </>
         )}
       </button>
@@ -123,7 +116,19 @@ export const MediaGridCard = ({
         </button>
       ) : null}
 
-      {item.durationSec !== null ? (
+      {item.kind === "videos" ? (
+        <span className="pointer-events-none absolute bottom-0.5 left-0.5 flex items-center gap-0.5 rounded-full bg-black/55 p-[1.5px] text-white/95 @[52px]:bottom-[3px] @[52px]:left-[3px] @[52px]:p-[2px] @[90px]:bottom-1 @[90px]:left-1 @[90px]:px-1 @[90px]:py-[2px] @[160px]:bottom-[5px] @[160px]:left-[5px] @[160px]:px-[5px]">
+          <Play
+            className="size-2 shrink-0 fill-current @[52px]:size-2.5 @[90px]:size-3 @[160px]:size-3.5"
+            aria-hidden="true"
+          />
+          {item.durationSec !== null ? (
+            <span className="hidden font-mono text-[10px] leading-none tabular-nums @[90px]:inline @[160px]:text-[11px]">
+              {formatDurationSec(item.durationSec)}
+            </span>
+          ) : null}
+        </span>
+      ) : item.durationSec !== null ? (
         <span className="pointer-events-none absolute right-1.5 bottom-1.5 rounded bg-black/75 px-1.5 py-0.5 font-mono text-[11px] text-white tabular-nums">
           {formatDurationSec(item.durationSec)}
         </span>

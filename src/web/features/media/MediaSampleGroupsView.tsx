@@ -393,17 +393,23 @@ export const MediaSampleGroupsView = ({
                       type="button"
                       aria-label={`播放 ${item.name}`}
                       onClick={(event) => onOpenItem(item, event)}
-                      className="group relative aspect-video cursor-pointer overflow-hidden rounded border bg-muted/30 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="group @container relative aspect-video cursor-pointer overflow-hidden rounded border bg-muted/30 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <MediaThumbImage
                         url={mediaThumbUrl(item.id)}
                         alt={item.name}
                         className="size-full object-cover transition duration-200 group-hover:scale-[1.03]"
                       />
-                      <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/25 text-white">
-                        <span className="flex size-9 items-center justify-center rounded-full bg-black/60 shadow">
-                          <Play className="size-4 fill-current" />
-                        </span>
+                      <span className="pointer-events-none absolute bottom-0.5 left-0.5 flex items-center gap-0.5 rounded-full bg-black/55 p-[1.5px] text-white/95 @[52px]:bottom-[3px] @[52px]:left-[3px] @[52px]:p-[2px] @[90px]:bottom-1 @[90px]:left-1 @[90px]:px-1 @[90px]:py-[2px] @[160px]:bottom-[5px] @[160px]:left-[5px] @[160px]:px-[5px]">
+                        <Play
+                          className="size-2 shrink-0 fill-current @[52px]:size-2.5 @[90px]:size-3 @[160px]:size-3.5"
+                          aria-hidden="true"
+                        />
+                        {item.durationSec !== null ? (
+                          <span className="hidden font-mono text-[10px] leading-none tabular-nums @[90px]:inline @[160px]:text-[11px]">
+                            {formatDurationSec(item.durationSec)}
+                          </span>
+                        ) : null}
                       </span>
                       <span className="pointer-events-none absolute top-1 left-1 rounded bg-black/65 px-1.5 py-0.5 text-[10px] font-medium text-white">
                         视频
