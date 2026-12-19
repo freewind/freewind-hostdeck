@@ -9,6 +9,7 @@ import {
   TASK_KINDS,
 } from "@shared/api-contract"
 import {
+  cancelTask,
   executeCleanup,
   fetchCleanupScan,
   fetchCleanupSizes,
@@ -50,6 +51,7 @@ import {
 } from "@web/components/ui/select"
 import { Skeleton } from "@web/components/ui/skeleton"
 import { registerTaskCompletion } from "@web/features/tasks/completion"
+import { useActiveTasks } from "@web/features/tasks/queries"
 import { useTaskAction } from "@web/hooks/use-task-action"
 import {
   AppWindow,
@@ -156,8 +158,12 @@ export const CleanupPage = () => {
   // 确认弹窗的待删除目标（整类或单项），不走先勾选再删除
   const [pendingDelete, setPendingDelete] = useState<{
     title?: string
+    category?: CleanupCategory
     items: CleanupItem[]
   } | null>(null)
+  const [stoppingDelete, setStoppingDelete] = useState(false)
+  const [lastDeleteCategory, setLastDeleteCategory] =
+    useState<CleanupCategory | null>(null)
 
   // 组件卸载时取消进行中的后续批次写入
   useEffect(() => {
@@ -365,6 +371,7 @@ export const CleanupPage = () => {
     run: (requestId, payload) => executeCleanup(requestId, payload),
     onCompleted: (result) => {
       setPendingDelete(null)
+      setLastDeleteCategory(null)
       const actionText = result.mode === "trash" ? "已移到废纸篓" : "已永久删除"
       const reclaimedText =
         result.reclaimedBytes > 0
@@ -376,6 +383,52 @@ export const CleanupPage = () => {
       void queryClient.invalidateQueries({ queryKey: cleanupKeys.all })
     },
   })
+
+  // 同时监听全局进行中任务：刷新页面或从其他页面切回后仍能看到进度并停止
+  const activeTasksQuery = useActiveTasks(true)
+  const activeCleanupTask = useMemo(
+    () =>
+      (activeTasksQuery.data?.tasks ?? []).find(
+        (task) =>
+          task.kind === TASK_KINDS.cleanupExecute && task.status === "running"
+      ) ?? null,
+    [activeTasksQuery.data?.tasks]
+  )
+  const runningCleanupTask =
+    cleanupAction.task?.status === "running"
+      ? cleanupAction.task
+      : activeCleanupTask
+  const isDeleting = cleanupAction.busy || runningCleanupTask !== null
+  const deleteProgress = runningCleanupTask?.progress ?? null
+  const deleteTarget = deleteProgress?.currentTarget ?? null
+  const deletePercent =
+    deleteProgress?.total && deleteProgress.total > 0
+      ? Math.min(
+          100,
+          Math.round((deleteProgress.done / deleteProgress.total) * 100)
+        )
+      : null
+  const deletingCategory = useMemo<CleanupCategory | null>(() => {
+    if (!isDeleting) return null
+    if (deleteTarget) {
+      const matched = mergedItems.find((item) => item.path === deleteTarget)
+      if (matched) return matched.category
+    }
+    return lastDeleteCategory
+  }, [deleteTarget, isDeleting, lastDeleteCategory, mergedItems])
+
+  const handleStopDelete = useCallback(async () => {
+    if (!runningCleanupTask || stoppingDelete) return
+    setStoppingDelete(true)
+    try {
+      const res = await cancelTask(runningCleanupTask.id)
+      toast.info(res.message || "已请求停止清理任务")
+    } catch (error) {
+      toast.error(`停止失败：${describeError(error)}`)
+    } finally {
+      setStoppingDelete(false)
+    }
+  }, [runningCleanupTask, stoppingDelete])
 
   // 分类汇总统计
   const categoryStats = useMemo(() => {
@@ -521,6 +574,11 @@ export const CleanupPage = () => {
   const handleExecuteConfirm = () => {
     if (confirmItems.length === 0) return
     const paths = confirmItems.map((it) => it.path)
+    const targetCategory =
+      pendingDelete?.category ??
+      (confirmItems.length === 1 ? confirmItems[0]?.category : undefined) ??
+      null
+    setLastDeleteCategory(targetCategory)
     setPendingDelete(null)
     void cleanupAction.run({ paths, mode: deleteMode })
   }
@@ -624,7 +682,17 @@ export const CleanupPage = () => {
                 : ""}
             </Badge>
           ) : null}
-          {isMeasuring ? (
+          {isDeleting && runningCleanupTask ? (
+            <Button
+              size="sm"
+              variant="destructive"
+              disabled={stoppingDelete}
+              onClick={() => void handleStopDelete()}
+            >
+              <Square className="size-3.5" />
+              {stoppingDelete ? "停止中…" : "停止删除"}
+            </Button>
+          ) : isMeasuring ? (
             <Button size="sm" variant="outline" onClick={stopMeasuring}>
               <Square className="size-3.5" />
               停止扫描
@@ -634,7 +702,7 @@ export const CleanupPage = () => {
               <Button
                 size="sm"
                 variant="outline"
-                disabled={scanQuery.isFetching || cleanupAction.busy}
+                disabled={scanQuery.isFetching || isDeleting}
                 onClick={() => void refreshIndexOnly()}
               >
                 <RefreshCw
@@ -644,7 +712,7 @@ export const CleanupPage = () => {
               </Button>
               <Button
                 size="sm"
-                disabled={scanQuery.isLoading || cleanupAction.busy}
+                disabled={scanQuery.isLoading || isDeleting}
                 onClick={() =>
                   void runCategoryScan({
                     categories: activeCategory ? [activeCategory] : "all",
@@ -661,10 +729,11 @@ export const CleanupPage = () => {
                   size="sm"
                   variant="outline"
                   className="text-destructive hover:text-destructive"
-                  disabled={cleanupAction.busy}
+                  disabled={isDeleting}
                   onClick={() =>
                     setPendingDelete({
                       title: `确认删除「${detailMeta.label}」全部 ${detailCategoryItems.length} 项？`,
+                      category: detailMeta.id,
                       items: detailCategoryItems,
                     })
                   }
@@ -716,6 +785,54 @@ export const CleanupPage = () => {
                 <AlertTitle>索引提示</AlertTitle>
                 <AlertDescription>{scanData.indexWarning}</AlertDescription>
               </Alert>
+            ) : null}
+
+            {/* 删除任务进度条（刷新/切回后仍可见，支持直接停止） */}
+            {isDeleting ? (
+              <div className="flex shrink-0 flex-col gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2.5 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <LoaderCircle className="size-3.5 shrink-0 animate-spin text-destructive" />
+                  <span className="font-medium text-destructive">
+                    {deleteProgress?.stage ?? "正在执行清理任务…"}
+                  </span>
+                  {deleteProgress?.total ? (
+                    <span className="font-mono text-muted-foreground">
+                      {deleteProgress.done} / {deleteProgress.total}
+                    </span>
+                  ) : null}
+                  {deletePercent !== null ? (
+                    <span className="font-mono text-muted-foreground">
+                      {deletePercent}%
+                    </span>
+                  ) : null}
+                  {deleteProgress?.bytesDone && deleteProgress.bytesDone > 0 ? (
+                    <span className="font-mono text-muted-foreground">
+                      已释放 {formatBytes(deleteProgress.bytesDone)}
+                    </span>
+                  ) : null}
+                  {runningCleanupTask ? (
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      className="ml-auto text-destructive hover:text-destructive"
+                      disabled={stoppingDelete}
+                      onClick={() => void handleStopDelete()}
+                    >
+                      <Square className="size-3" />
+                      {stoppingDelete ? "停止中…" : "停止"}
+                    </Button>
+                  ) : null}
+                </div>
+                <Progress value={deletePercent} className="h-1.5" />
+                {deleteTarget ? (
+                  <div
+                    className="truncate font-mono text-[11px] text-muted-foreground"
+                    title={deleteTarget}
+                  >
+                    正在处理：{shortPath(deleteTarget, homeDir)}
+                  </div>
+                ) : null}
+              </div>
             ) : null}
 
             {/* 扫描进度条 */}
@@ -799,7 +916,7 @@ export const CleanupPage = () => {
                   <Button
                     size="sm"
                     variant="outline"
-                    disabled={isMeasuring || cleanupAction.busy}
+                    disabled={isMeasuring || isDeleting}
                     onClick={() =>
                       void runCategoryScan({
                         categories: RECOMMENDED_SCAN_CATEGORIES,
@@ -824,6 +941,7 @@ export const CleanupPage = () => {
                     const catScanning = Boolean(
                       measuring?.activeCategories.has(cat.id)
                     )
+                    const catDeleting = deletingCategory === cat.id
                     const catItems = mergedItems.filter(
                       (item) => item.category === cat.id
                     )
@@ -857,7 +975,36 @@ export const CleanupPage = () => {
 
                         <CardContent className="flex flex-col gap-3 pt-0">
                           <div className="rounded-md bg-muted/40 px-3 py-2">
-                            {catScanning ? (
+                            {catDeleting ? (
+                              <div className="flex flex-col gap-1.5 text-xs">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="flex items-center gap-1.5 font-medium text-destructive">
+                                    <LoaderCircle className="size-3.5 animate-spin" />
+                                    {deleteProgress?.stage ?? "删除中…"}
+                                  </span>
+                                  <span className="font-mono text-muted-foreground">
+                                    {deleteProgress?.total
+                                      ? `${deleteProgress.done}/${deleteProgress.total}`
+                                      : ""}
+                                    {deletePercent !== null
+                                      ? ` · ${deletePercent}%`
+                                      : ""}
+                                  </span>
+                                </div>
+                                <Progress
+                                  value={deletePercent}
+                                  className="h-1.5"
+                                />
+                                {deleteTarget ? (
+                                  <div
+                                    className="truncate font-mono text-[11px] text-muted-foreground"
+                                    title={deleteTarget}
+                                  >
+                                    {shortPath(deleteTarget, homeDir)}
+                                  </div>
+                                ) : null}
+                              </div>
+                            ) : catScanning ? (
                               (() => {
                                 const catProg = measuring?.byCategory[cat.id]
                                 const catPct =
@@ -948,9 +1095,7 @@ export const CleanupPage = () => {
                               variant={
                                 stat.measuredCount > 0 ? "outline" : "default"
                               }
-                              disabled={
-                                isMeasuring || cleanupAction.busy || !hasData
-                              }
+                              disabled={isMeasuring || isDeleting || !hasData}
                               onClick={() =>
                                 void runCategoryScan({
                                   categories: [cat.id],
@@ -970,16 +1115,28 @@ export const CleanupPage = () => {
                               查看明细
                               <ArrowRight className="size-3.5" />
                             </Button>
-                            {catItems.length > 0 ? (
+                            {catDeleting && runningCleanupTask ? (
+                              <Button
+                                size="sm"
+                                variant="destructive"
+                                className="ml-auto"
+                                disabled={stoppingDelete}
+                                onClick={() => void handleStopDelete()}
+                              >
+                                <Square className="size-3.5" />
+                                {stoppingDelete ? "停止中…" : "停止"}
+                              </Button>
+                            ) : catItems.length > 0 ? (
                               <Button
                                 size="sm"
                                 variant="outline"
                                 className="ml-auto text-destructive hover:text-destructive"
-                                disabled={cleanupAction.busy}
+                                disabled={isDeleting}
                                 aria-label={`删除${cat.label}全部 ${catItems.length} 项`}
                                 onClick={() =>
                                   setPendingDelete({
                                     title: `确认删除「${cat.label}」全部 ${catItems.length} 项？`,
+                                    category: cat.id,
                                     items: catItems,
                                   })
                                 }
@@ -1032,25 +1189,35 @@ export const CleanupPage = () => {
                             </div>
                           </div>
                           <div className="flex shrink-0 items-center gap-2">
-                            <span className="font-mono text-sm font-semibold">
-                              {renderSizeCell(item)}
-                            </span>
-                            <Button
-                              size="icon-sm"
-                              variant="ghost"
-                              className="text-destructive hover:text-destructive"
-                              disabled={cleanupAction.busy}
-                              aria-label={`删除 ${item.path}`}
-                              title="删除此项"
-                              onClick={() =>
-                                setPendingDelete({
-                                  title: `确认删除「${item.groupLabel ?? item.name}」？`,
-                                  items: [item],
-                                })
-                              }
-                            >
-                              <Trash2 className="size-3.5" />
-                            </Button>
+                            {deleteTarget === item.path ? (
+                              <span className="flex items-center gap-1 text-xs text-destructive">
+                                <LoaderCircle className="size-3.5 animate-spin" />
+                                删除中
+                              </span>
+                            ) : (
+                              <>
+                                <span className="font-mono text-sm font-semibold">
+                                  {renderSizeCell(item)}
+                                </span>
+                                <Button
+                                  size="icon-sm"
+                                  variant="ghost"
+                                  className="text-destructive hover:text-destructive"
+                                  disabled={isDeleting}
+                                  aria-label={`删除 ${item.path}`}
+                                  title="删除此项"
+                                  onClick={() =>
+                                    setPendingDelete({
+                                      title: `确认删除「${item.groupLabel ?? item.name}」？`,
+                                      category: item.category,
+                                      items: [item],
+                                    })
+                                  }
+                                >
+                                  <Trash2 className="size-3.5" />
+                                </Button>
+                              </>
+                            )}
                           </div>
                         </div>
                       ))}
@@ -1181,25 +1348,35 @@ export const CleanupPage = () => {
                             </div>
                           </div>
                           <div className="flex shrink-0 items-center gap-2">
-                            <div className="text-right font-mono text-sm">
-                              {renderSizeCell(item)}
-                            </div>
-                            <Button
-                              size="icon-sm"
-                              variant="ghost"
-                              className="text-destructive hover:text-destructive"
-                              disabled={cleanupAction.busy}
-                              aria-label={`删除 ${item.path}`}
-                              title="删除此项"
-                              onClick={() =>
-                                setPendingDelete({
-                                  title: `确认删除「${item.groupLabel ?? item.name}」？`,
-                                  items: [item],
-                                })
-                              }
-                            >
-                              <Trash2 className="size-3.5" />
-                            </Button>
+                            {deleteTarget === item.path ? (
+                              <span className="flex items-center gap-1 text-xs text-destructive">
+                                <LoaderCircle className="size-3.5 animate-spin" />
+                                删除中
+                              </span>
+                            ) : (
+                              <>
+                                <div className="text-right font-mono text-sm">
+                                  {renderSizeCell(item)}
+                                </div>
+                                <Button
+                                  size="icon-sm"
+                                  variant="ghost"
+                                  className="text-destructive hover:text-destructive"
+                                  disabled={isDeleting}
+                                  aria-label={`删除 ${item.path}`}
+                                  title="删除此项"
+                                  onClick={() =>
+                                    setPendingDelete({
+                                      title: `确认删除「${item.groupLabel ?? item.name}」？`,
+                                      category: item.category,
+                                      items: [item],
+                                    })
+                                  }
+                                >
+                                  <Trash2 className="size-3.5" />
+                                </Button>
+                              </>
+                            )}
                           </div>
                         </div>
                       ))}
@@ -1232,7 +1409,7 @@ export const CleanupPage = () => {
         estimatedBytes={confirmBytes}
         unknownSizeCount={confirmUnknownCount}
         hasMediumRisk={confirmHasMediumRisk}
-        busy={cleanupAction.busy}
+        busy={isDeleting}
         onConfirm={handleExecuteConfirm}
       />
     </div>
