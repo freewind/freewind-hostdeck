@@ -8,10 +8,6 @@ import { FsIndexRebuildResultSchema } from "./fs-index"
 import { MediaVideoSamplesResultSchema } from "./media"
 import { PiBenchmarkResultSchema } from "./pi"
 import { PiLabResultSchema } from "./pi-lab"
-import {
-  SnapshotMutationResultSchema,
-  SnapshotSaveResultSchema,
-} from "./traffic"
 
 /**
  * 任务进度必须来自真实处理事件：done/bytesDone 是已经确认完成的数量，
@@ -64,9 +60,6 @@ export const TASK_KINDS = {
   dockerColimaAction: "docker_colima_action",
   piBenchmark: "pi_benchmark",
   piLab: "pi_lab",
-  trafficSnapshotSave: "traffic_snapshot_save",
-  trafficSnapshotMerge: "traffic_snapshot_merge",
-  trafficSnapshotDelete: "traffic_snapshot_delete",
   caddyConfigApply: "caddy_config_apply",
   caddyServiceAction: "caddy_service_action",
   // 数据库备份：读整库、耗时远超响应阈值，靠任务中心查询进度
@@ -122,24 +115,6 @@ export const FileCrossHostTransferTaskSchema = z.object({
   ...taskBase,
   kind: z.literal(TASK_KINDS.fileCrossHostTransfer),
   result: FileBatchResultSchema.nullable(),
-})
-
-export const TrafficSnapshotSaveTaskSchema = z.object({
-  ...taskBase,
-  kind: z.literal(TASK_KINDS.trafficSnapshotSave),
-  result: SnapshotSaveResultSchema.nullable(),
-})
-
-export const TrafficSnapshotMergeTaskSchema = z.object({
-  ...taskBase,
-  kind: z.literal(TASK_KINDS.trafficSnapshotMerge),
-  result: SnapshotMutationResultSchema.nullable(),
-})
-
-export const TrafficSnapshotDeleteTaskSchema = z.object({
-  ...taskBase,
-  kind: z.literal(TASK_KINDS.trafficSnapshotDelete),
-  result: SnapshotMutationResultSchema.nullable(),
 })
 
 /**
@@ -269,9 +244,6 @@ export const TaskRecordSchema = z.discriminatedUnion("kind", [
   DockerColimaActionTaskSchema,
   PiBenchmarkTaskSchema,
   PiLabTaskSchema,
-  TrafficSnapshotSaveTaskSchema,
-  TrafficSnapshotMergeTaskSchema,
-  TrafficSnapshotDeleteTaskSchema,
   CaddyConfigApplyTaskSchema,
   CaddyServiceActionTaskSchema,
   DatabaseBackupCreateTaskSchema,

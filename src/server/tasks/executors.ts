@@ -69,17 +69,6 @@ import {
   runServiceActionTask,
   SERVICE_ACTION_KIND,
 } from "@server/system-services/task"
-import {
-  runDeleteSnapshotsTask,
-  runMergeSnapshotsTask,
-  runSaveSnapshotTask,
-  TRAFFIC_DELETE_KIND,
-  TRAFFIC_MERGE_KIND,
-  TRAFFIC_SAVE_KIND,
-  DeletePayloadSchema as TrafficDeletePayloadSchema,
-  MergePayloadSchema as TrafficMergePayloadSchema,
-  SavePayloadSchema as TrafficSavePayloadSchema,
-} from "@server/traffic/task"
 import { TASK_KINDS, type TaskProgress } from "@shared/api-contract"
 import { PiBenchmarkTaskPayloadSchema } from "@shared/api-contract/schemas/pi"
 
@@ -400,42 +389,6 @@ export const taskExecutors: TaskExecutor[] = [
         message: outcome.message,
         status: outcome.partial ? "partial" : "done",
       }
-    },
-  },
-  {
-    kind: TRAFFIC_SAVE_KIND,
-    run: async (payload, context) => {
-      const parsed = TrafficSavePayloadSchema.safeParse(payload)
-      if (!parsed.success) throw new Error("保存快照载荷非法")
-      const outcome = await runSaveSnapshotTask({
-        savedBy: parsed.data.savedBy,
-        report: context.report,
-      })
-      return { result: outcome.result, message: outcome.message }
-    },
-  },
-  {
-    kind: TRAFFIC_MERGE_KIND,
-    run: async (payload, context) => {
-      const parsed = TrafficMergePayloadSchema.safeParse(payload)
-      if (!parsed.success) throw new Error("合并快照载荷非法")
-      const outcome = await runMergeSnapshotsTask({
-        ids: parsed.data.ids,
-        report: context.report,
-      })
-      return { result: outcome.result, message: outcome.message }
-    },
-  },
-  {
-    kind: TRAFFIC_DELETE_KIND,
-    run: async (payload, context) => {
-      const parsed = TrafficDeletePayloadSchema.safeParse(payload)
-      if (!parsed.success) throw new Error("删除快照载荷非法")
-      const outcome = await runDeleteSnapshotsTask({
-        ids: parsed.data.ids,
-        report: context.report,
-      })
-      return { result: outcome.result, message: outcome.message }
     },
   },
   {

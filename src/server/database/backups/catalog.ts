@@ -290,15 +290,9 @@ export const computeContentSignature = async (
 }
 
 /**
- * 应用必要结构：本安装版本启动时由 initializeTraffic 无条件创建的流量表。
- * 缺少这些表的 SQLite 库不是本应用的数据库：可以纳入备份列表，但不允许用于恢复。
- * 其他域的表按需创建、缺了会在启动时重建，因此不算必要结构。
+ * 应用必要结构：流量监控改为纯内存实时采集后不再强制要求特定业务表。
  */
-export const APP_REQUIRED_TABLES = [
-  "traffic_samples",
-  "traffic_snapshots",
-  "traffic_snapshot_entries",
-] as const
+export const APP_REQUIRED_TABLES = [] as const
 
 /** 缺失的应用必要表（空数组表示具备恢复所需结构）。 */
 export const findMissingAppTables = (names: readonly string[]): string[] =>

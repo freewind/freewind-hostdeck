@@ -53,9 +53,6 @@ export const fileRevealTaskTarget = (target: string): string =>
 export const serviceTaskTarget = (domain: string, label: string): string =>
   `service:${domain}/${label}`
 
-/** 流量快照的写操作共用一个域级锁：它们互相依赖同一份增量链。 */
-export const trafficSnapshotTaskTarget = (): string => "traffic:snapshots"
-
 /** FRP 配置写入按配置文件加锁。 */
 export const frpConfigTaskTarget = (): string => "frp:config"
 

@@ -1,196 +1,141 @@
 import { describeError, formatBytes } from "@shared/format"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { PageHeader } from "@web/components/custom/PageHeader"
+import { Alert, AlertDescription } from "@web/components/ui/alert"
+import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@web/components/ui/sheet"
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@web/components/ui/empty"
+import { Input } from "@web/components/ui/input"
+import { ScrollArea } from "@web/components/ui/scroll-area"
+import { Tabs, TabsList, TabsTrigger } from "@web/components/ui/tabs"
 import { AiAssistantButton } from "@web/features/ai-assistant/AiAssistantButton"
 import { buildAiAssistantContext } from "@web/features/ai-assistant/context"
-import { useTraffic } from "@web/features/traffic/useTraffic"
-import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
-import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
+import {
+  type TrafficViewMode,
+  useTraffic,
+} from "@web/features/traffic/useTraffic"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import {
   ArrowDown,
   ArrowUp,
-  Clock,
-  Download,
   Gauge,
   type LucideIcon,
+  Pause,
+  Play,
   RefreshCw,
-  Upload,
 } from "lucide-react"
-import { useState } from "react"
 import { toast } from "sonner"
-import { ProcessTable } from "./ProcessTable"
-import { SnapshotList } from "./SnapshotList"
-
-type PendingConfirm = {
-  title: string
-  description: string
-  confirmText: string
-  onConfirm: () => Promise<boolean>
-}
+import { AppsView, formatRate, TargetsView } from "./TrafficTables"
 
 export const TrafficPage = () => {
   const model = useTraffic()
   const isDesktop = useIsDesktop()
-  const [snapshotListOpen, setSnapshotListOpen] = useState(false)
-  const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(
-    null
-  )
+  const data = model.data
+  const totals = data?.totals
 
-  // 采样与明细是两个频率：采样只读 sqlite，明细含 ps+lsof，不能混为一谈。
-  const realtimeFrequencies = `采样每 ${model.samplingIntervalSeconds} 秒 · 明细每 ${model.detailsRefreshSeconds} 秒`
+  const totalRate = (totals?.downloadRate ?? 0) + (totals?.uploadRate ?? 0)
+  const totalBytes = (totals?.downloadBytes ?? 0) + (totals?.uploadBytes ?? 0)
 
-  // 只整理页面上已经显示出来的数据；进程明细未就绪时绝不把 0 当真实值。
   const assistantContext = buildAiAssistantContext({
     feature: "流量监控",
-    subject: model.isRealtime
-      ? `实时视图（${realtimeFrequencies}）`
-      : model.selectedSnapshots[0]
-        ? `快照区间 ${model.selectedSnapshots[0].rangeText}${
-            model.selectedSnapshotCount > 1
-              ? `（已选 ${model.selectedSnapshotCount} 份，显示合计）`
-              : ""
-          }`
-        : "尚未选择快照",
-    // 流量侧的时间戳是秒，这里统一换算成毫秒。
-    collectedAt: model.status?.sampledAt ? model.status.sampledAt * 1000 : null,
+    subject:
+      data === null
+        ? "正在读取实时流量"
+        : data.domainSourceAvailable
+          ? "实时流量（已识别域名）"
+          : "实时流量（仅连接地址）",
+    collectedAt: data?.sampledAt ?? null,
     status: model.error ? "error" : model.isLoading ? "loading" : "ready",
     errorMessage: model.error ? describeError(model.error) : null,
-    summary: [
-      model.status
-        ? `实时速率：下载 ${formatBytes(model.status.downloadRate)}/s、上传 ${formatBytes(model.status.uploadRate)}/s`
-        : "实时速率：页面尚未获取",
-      model.groupsFailed
-        ? "进程明细读取失败，累计与进程数不可用（不把 0 当真实值）"
-        : model.groupsLoading
-          ? "正在读取进程明细，累计值暂不可用"
-          : `累计：${formatBytes(model.totals.total)}（入 ${formatBytes(
-              model.totals.bytesIn
-            )} / 出 ${formatBytes(model.totals.bytesOut)}）· ${
-              model.totals.processCount
-            } 个进程`,
-      `忽略代理进程：${model.ignoreProxy ? "是" : "否"}${
-        model.ignoreProxy && model.hiddenCount > 0
-          ? `（已隐藏 ${model.hiddenCount} 个）`
-          : ""
-      }`,
-    ],
-    lists:
-      model.groupsFailed || model.groupsLoading
-        ? []
-        : [
-            {
-              label: "按流量的进程分组",
-              items: model.groups
-                .slice(0, 10)
-                .map(
-                  (group) =>
-                    `${group.name}：入 ${formatBytes(group.bytesIn)} / 出 ${formatBytes(group.bytesOut)}`
-                ),
-              total: model.groups.length,
-            },
-          ],
+    summary: data
+      ? [
+          data.rateReady
+            ? `当前速度：下载 ${formatRate(data.totals.downloadRate)} / 上传 ${formatRate(data.totals.uploadRate)}`
+            : "当前速度：正在建立采样基线",
+          `活跃累计：下载 ${formatBytes(data.totals.downloadBytes)} / 上传 ${formatBytes(data.totals.uploadBytes)}`,
+          `${data.totals.appCount} 个应用 · ${data.totals.targetCount} 个目标 · ${data.totals.connectionCount} 条连接`,
+        ]
+      : [],
+    lists: data
+      ? [
+          {
+            label: "应用实时流量",
+            items: model.apps
+              .slice(0, 10)
+              .map(
+                (app) =>
+                  `${app.name}：↓${formatRate(app.downloadRate)} ↑${formatRate(app.uploadRate)}（累计 ↓${formatBytes(app.downloadBytes)} ↑${formatBytes(app.uploadBytes)}）`
+              ),
+            total: model.apps.length,
+          },
+          {
+            label: "网址/目标实时流量",
+            items: model.targets
+              .slice(0, 10)
+              .map(
+                (item) =>
+                  `${item.target} [${item.apps.join(", ")}]：↓${formatRate(item.downloadRate)} ↑${formatRate(item.uploadRate)}`
+              ),
+            total: model.targets.length,
+          },
+        ]
+      : [],
   })
-
-  const submission = useDialogSubmit(
-    () => setPendingConfirm(null),
-    model.killBusy || model.snapshotWriteBusy
-  )
-  useHistoryOverlay(pendingConfirm !== null, () => setPendingConfirm(null))
-  useHistoryOverlay(snapshotListOpen, () => setSnapshotListOpen(false))
-
-  const scopeText = model.isRealtime
-    ? "实时（当前正在跑的进程）"
-    : model.selectedSnapshotCount > 1
-      ? `快照合计（${model.selectedSnapshotCount} 份：${model.selectedSnapshots
-          .map((item) => item.rangeText)
-          .join("；")}）`
-      : model.selectedSnapshots[0]
-        ? `快照 ${model.selectedSnapshots[0].rangeText}`
-        : "未选择快照"
 
   const copyText = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text)
-      model.notify("已复制到剪贴板")
+      toast.success("已复制到剪贴板")
     } catch {
       toast.error("复制失败：浏览器拒绝了剪贴板访问")
     }
   }
 
-  const snapshotListProps = {
-    model,
-    onRequestDeleteSelected: () =>
-      setPendingConfirm({
-        title: `删除选中的 ${model.selectedSnapshotCount} 份快照？`,
-        description: "这些快照的增量会依次并入各自后面一份，不会被丢掉。",
-        confirmText: "删除所选",
-        onConfirm: model.removeSelected,
-      }),
-    onRequestMergeSelected: () =>
-      setPendingConfirm({
-        title: `把选中的 ${model.selectedSnapshotCount} 份快照合并成一份？`,
-        description:
-          "合并后会把它们覆盖的整段变成一份，原来的分份记录不再保留。",
-        confirmText: "合并",
-        onConfirm: model.mergeSelected,
-      }),
-  }
-
-  // 切换实时/快照后明细要回到顶部，但左侧列表的位置保持不动。
-  const detailResetKey = model.isRealtime
-    ? "realtime"
-    : model.selectedIds.join(",")
-
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex flex-col gap-2 border-b px-4 py-2">
+      <header className="flex flex-col gap-2 border-b px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <Gauge className="size-4" aria-hidden="true" />
           <PageHeader title="流量监控" loading={model.isLoading} />
+          {data ? (
+            <Badge
+              variant={
+                !data.supported
+                  ? "outline"
+                  : data.domainSourceAvailable
+                    ? "secondary"
+                    : "outline"
+              }
+            >
+              {!data.supported
+                ? "暂不支持"
+                : model.paused
+                  ? "已暂停"
+                  : data.domainSourceAvailable
+                    ? "实时 · 已识别域名"
+                    : "实时 · 仅连接地址"}
+            </Badge>
+          ) : null}
 
           <div className="ml-auto flex flex-wrap items-center gap-2">
-            {/* 手机上快照列表收进抽屉，把宽度留给明细。 */}
-            {isDesktop ? null : (
-              <Sheet open={snapshotListOpen} onOpenChange={setSnapshotListOpen}>
-                <SheetTrigger
-                  render={
-                    <Button variant="outline" size="sm">
-                      <Clock aria-hidden="true" />
-                      快照
-                    </Button>
-                  }
-                />
-                <SheetContent side="left" className="gap-2">
-                  <SheetHeader>
-                    <SheetTitle>选择快照</SheetTitle>
-                    <SheetDescription>
-                      选一份看历史累计；多选后可以合并或删除。
-                    </SheetDescription>
-                  </SheetHeader>
-                  <SnapshotList {...snapshotListProps} />
-                </SheetContent>
-              </Sheet>
-            )}
             <AiAssistantButton context={assistantContext} />
-            <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <input
-                type="checkbox"
-                className="size-3.5 accent-primary"
-                checked={model.ignoreProxy}
-                onChange={(event) => model.setIgnoreProxy(event.target.checked)}
-              />
-              忽略代理进程
-            </label>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={model.togglePaused}
+              disabled={data !== null && !data.supported}
+            >
+              {model.paused ? (
+                <Play aria-hidden="true" />
+              ) : (
+                <Pause aria-hidden="true" />
+              )}
+              {model.paused ? "继续" : "暂停"}
+            </Button>
             <Button size="sm" variant="outline" onClick={model.refresh}>
               <RefreshCw aria-hidden="true" />
               刷新
@@ -198,91 +143,138 @@ export const TrafficPage = () => {
           </div>
         </div>
 
-        {/* 一行摘要：实时速率与当前累计分开标识，不再占三张统计卡片。 */}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.6875rem] text-muted-foreground">
-          <Metric
-            icon={ArrowDown}
-            label="实时下载"
-            value={`${formatBytes(model.status?.downloadRate ?? 0)}/s`}
-          />
-          <Metric
-            icon={ArrowUp}
-            label="实时上传"
-            value={`${formatBytes(model.status?.uploadRate ?? 0)}/s`}
-          />
-          <span className="flex items-center gap-1">
-            {model.isRealtime
-              ? "当前累计"
-              : model.selectedSnapshotCount > 1
-                ? `${model.selectedSnapshotCount} 份快照合计`
-                : "本快照合计"}
-            <span className="font-medium text-foreground tabular-nums">
-              {model.groupsFailed
-                ? "读取失败"
-                : model.groupsLoading
-                  ? "读取中…"
-                  : formatBytes(model.totals.total)}
-            </span>
-            {model.groupsFailed ? (
-              <span>进程级数据不可用，不代表流量为 0</span>
-            ) : (
-              <span className="flex items-center gap-1 tabular-nums">
-                <Upload className="size-3" aria-hidden="true" />入{" "}
-                {formatBytes(model.totals.bytesIn)}
-                <Download className="ml-1 size-3" aria-hidden="true" />出{" "}
-                {formatBytes(model.totals.bytesOut)}
+        {data?.supported ? (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+            <Metric
+              icon={ArrowDown}
+              label="下载速度"
+              value={
+                data.rateReady
+                  ? formatRate(data.totals.downloadRate)
+                  : "计算中…"
+              }
+            />
+            <Metric
+              icon={ArrowUp}
+              label="上传速度"
+              value={
+                data.rateReady ? formatRate(data.totals.uploadRate) : "计算中…"
+              }
+            />
+            <span className="tabular-nums">
+              活跃累计：下载{" "}
+              <span className="font-medium text-foreground">
+                {formatBytes(data.totals.downloadBytes)}
               </span>
-            )}
-          </span>
-          <span className="ml-auto min-w-0 truncate">{scopeText}</span>
-        </div>
+              {" · "}上传{" "}
+              <span className="font-medium text-foreground">
+                {formatBytes(data.totals.uploadBytes)}
+              </span>
+            </span>
+            <span className="ml-auto tabular-nums">
+              {data.totals.appCount} 个应用 · {data.totals.targetCount} 个目标 ·{" "}
+              {data.totals.connectionCount} 条连接
+            </span>
+          </div>
+        ) : null}
+
+        {data?.supported ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <Tabs
+              value={model.viewMode}
+              onValueChange={(value) =>
+                model.setViewMode(value as TrafficViewMode)
+              }
+            >
+              <TabsList>
+                <TabsTrigger value="apps">按应用</TabsTrigger>
+                <TabsTrigger value="targets">按网址</TabsTrigger>
+              </TabsList>
+            </Tabs>
+
+            <Input
+              value={model.keyword}
+              onChange={(event) => model.setKeyword(event.target.value)}
+              placeholder="搜索应用或网址…"
+              aria-label="搜索应用或网址"
+              className="w-full sm:w-56"
+            />
+
+            <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <input
+                type="checkbox"
+                className="size-3.5 accent-primary"
+                checked={model.activeOnly}
+                onChange={(event) => model.setActiveOnly(event.target.checked)}
+              />
+              只看有速度
+            </label>
+          </div>
+        ) : null}
+
+        {data?.notice ? (
+          <Alert>
+            <AlertDescription>{data.notice}</AlertDescription>
+          </Alert>
+        ) : null}
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-        {isDesktop ? <SnapshotList {...snapshotListProps} /> : null}
-
-        <ProcessTable
-          model={model}
-          scopeText={scopeText}
-          resetKey={detailResetKey}
-          onCopy={copyText}
-        />
-      </div>
-
-      <footer className="flex flex-wrap items-center gap-3 border-t px-4 py-2 text-xs text-muted-foreground">
-        <span>
-          {model.groupsFailed
-            ? "进程明细读取失败，累计与进程数不可用"
-            : model.groupsLoading
-              ? "正在读取进程明细…"
-              : `共 ${model.totals.processCount} 个进程`}
-          {model.ignoreProxy && model.hiddenCount > 0
-            ? `（已隐藏 ${model.hiddenCount} 个代理进程）`
-            : ""}
-        </span>
-        <span className="ml-auto">
-          {model.isRealtime
-            ? `实时视图（${realtimeFrequencies}）`
-            : model.selectedSnapshotCount > 1
-              ? `已选 ${model.selectedSnapshotCount} 份快照，显示合计`
-              : model.selectedSnapshots[0]
-                ? `快照区间 ${model.selectedSnapshots[0].rangeText}`
-                : "尚未选择快照"}
-        </span>
-      </footer>
-
-      <ConfirmMenu
-        open={pendingConfirm !== null}
-        onOpenChange={(open) => {
-          if (!open) setPendingConfirm(null)
-        }}
-        actionText={pendingConfirm?.confirmText ?? "执行"}
-        variant="destructive"
-        busy={submission.busy}
-        onConfirm={() => {
-          if (pendingConfirm) return submission.submit(pendingConfirm.onConfirm)
-        }}
-      />
+      <ScrollArea className="min-h-0 flex-1">
+        {model.error ? (
+          <Empty>
+            <EmptyHeader>
+              <EmptyTitle>读取实时流量失败</EmptyTitle>
+              <EmptyDescription>{describeError(model.error)}</EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        ) : model.isLoading ? (
+          <Empty>
+            <EmptyHeader>
+              <EmptyTitle>正在采集实时流量…</EmptyTitle>
+              <EmptyDescription>首次采集约需 1 秒。</EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        ) : !data?.supported ? (
+          <Empty>
+            <EmptyHeader>
+              <EmptyTitle>当前平台暂不支持</EmptyTitle>
+              <EmptyDescription>
+                {data?.notice ?? "仅 macOS 支持进程与连接级实时流量采集。"}
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        ) : model.viewMode === "apps" ? (
+          <AppsView
+            apps={model.apps}
+            rateReady={data.rateReady}
+            totalRate={totalRate}
+            totalBytes={totalBytes}
+            sortKey={model.sortKey}
+            descending={model.descending}
+            onSort={model.toggleSort}
+            isExpanded={model.isExpanded}
+            onToggleExpand={model.toggleExpanded}
+            isDesktop={isDesktop}
+            killBusy={model.killBusy}
+            onCopy={copyText}
+            onKill={(label, pids) => {
+              void model.terminate(label, pids)
+            }}
+          />
+        ) : (
+          <TargetsView
+            targets={model.targets}
+            rateReady={data.rateReady}
+            totalRate={totalRate}
+            totalBytes={totalBytes}
+            sortKey={model.sortKey}
+            descending={model.descending}
+            onSort={model.toggleSort}
+            isDesktop={isDesktop}
+            onCopy={copyText}
+          />
+        )}
+      </ScrollArea>
     </div>
   )
 }
@@ -293,7 +285,6 @@ type MetricProps = {
   value: string
 }
 
-/** 摘要里的一项：图标 + 名称 + 数值，说明文字不再各占一张卡片。 */
 const Metric = (props: MetricProps) => (
   <span className="flex items-center gap-1">
     <props.icon className="size-3" aria-hidden="true" />

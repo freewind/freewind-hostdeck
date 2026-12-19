@@ -1,89 +1,74 @@
 import { z } from "zod"
-import { stringArrayQuery } from "../openapi"
 
-/** 展开后的明细行：某个进程名下的具体脚本与启动者。 */
-export const TrafficChildSchema = z.object({
-  label: z.string(),
-  scriptName: z.string(),
-  parent: z.string(),
-  pids: z.array(z.number().int().max(999999)).max(64),
-  ports: z.array(z.number().int()),
-  /** true 运行中，false 已退出，null 表示存活状态未知（进程表采集失败）。 */
-  running: z.boolean().nullable(),
-  bytesIn: z.number().int().nonnegative(),
-  bytesOut: z.number().int().nonnegative(),
-  command: z.string(),
+export const TrafficTargetSourceSchema = z.enum(["proxy", "socket"])
+
+/** 某个应用下的单个目标（网址/域名或直连 IP:端口）。 */
+export const TrafficAppTargetSchema = z.object({
+  target: z.string(),
+  source: TrafficTargetSourceSchema,
+  /** 当前下载速度（B/s，入站）。 */
+  downloadRate: z.number().nonnegative(),
+  /** 当前上传速度（B/s，出站）。 */
+  uploadRate: z.number().nonnegative(),
+  /** 当前活跃连接累计下载字节（入站）。 */
+  downloadBytes: z.number().int().nonnegative(),
+  /** 当前活跃连接累计上传字节（出站）。 */
+  uploadBytes: z.number().int().nonnegative(),
+  connections: z.number().int().nonnegative(),
 })
 
-/** 折叠状态下的一行：按进程名聚合。 */
-export const TrafficGroupSchema = z.object({
+/** 按应用聚合的实时流量（已将 Helper 子进程归并到主应用名）。 */
+export const TrafficAppSchema = z.object({
   name: z.string(),
-  bytesIn: z.number().int().nonnegative(),
-  bytesOut: z.number().int().nonnegative(),
-  children: z.array(TrafficChildSchema),
-})
-
-/** 一份增量快照：覆盖 [fromAt, toAt) 区间内各进程新增的流量。 */
-export const TrafficSnapshotSchema = z.object({
-  id: z.string(),
-  savedAt: z.number().int(),
-  fromAt: z.number().int(),
-  toAt: z.number().int(),
-  rangeText: z.string(),
-  savedBy: z.enum(["scheduled", "manual"]),
-  bytesIn: z.number().int().nonnegative(),
-  bytesOut: z.number().int().nonnegative(),
-  groups: z.array(TrafficGroupSchema),
-})
-
-export const TrafficStatusSchema = z.object({
-  running: z.boolean(),
-  intervalSeconds: z.number(),
-  sampledAt: z.number().int().nullable(),
+  pids: z.array(z.number().int().nonnegative()),
   downloadRate: z.number().nonnegative(),
   uploadRate: z.number().nonnegative(),
+  downloadBytes: z.number().int().nonnegative(),
+  uploadBytes: z.number().int().nonnegative(),
+  connections: z.number().int().nonnegative(),
+  targets: z.array(TrafficAppTargetSchema),
 })
 
-export const TrafficSnapshotsResponseSchema = z.object({
-  snapshots: z.array(TrafficSnapshotSchema),
+/** 按网址/目标聚合的实时流量。 */
+export const TrafficTargetSchema = z.object({
+  target: z.string(),
+  source: TrafficTargetSourceSchema,
+  downloadRate: z.number().nonnegative(),
+  uploadRate: z.number().nonnegative(),
+  downloadBytes: z.number().int().nonnegative(),
+  uploadBytes: z.number().int().nonnegative(),
+  connections: z.number().int().nonnegative(),
+  apps: z.array(z.string()),
 })
 
-export const TrafficSnapshotResponseSchema = z.object({
-  snapshot: TrafficSnapshotSchema,
+export const TrafficTotalsSchema = z.object({
+  downloadRate: z.number().nonnegative(),
+  uploadRate: z.number().nonnegative(),
+  downloadBytes: z.number().int().nonnegative(),
+  uploadBytes: z.number().int().nonnegative(),
+  appCount: z.number().int().nonnegative(),
+  targetCount: z.number().int().nonnegative(),
+  connectionCount: z.number().int().nonnegative(),
 })
 
-/** query 里的 id 数组：普通 query string 下可能是单值或重复键。 */
-const idListQuery = stringArrayQuery(z.array(z.string()))
-
-/** 读进程明细：传快照 id 列表（多选即合计），或 realtime=1 看当前。 */
-export const TrafficGroupsQuerySchema = z.object({
-  ids: idListQuery.optional(),
-  realtime: z.string().optional(),
-})
-
-export const TrafficGroupsResponseSchema = z.object({
-  scope: z.string(),
-  groups: z.array(TrafficGroupSchema),
-})
-
-export const MergeSnapshotsBodySchema = z.object({
-  ids: z.array(z.string()).min(2),
-})
-
-export const DeleteSnapshotsQuerySchema = z.object({
-  ids: idListQuery,
-})
-
-/**
- * 写操作的完成结果只带定位与说明所需的最小信息：
- * 不回传整份历史快照与进程明细，任务记录因此不会被撑大。
- */
-export const SnapshotSaveResultSchema = z.object({
-  snapshotId: z.string().min(1),
-  rangeText: z.string(),
-})
-
-export const SnapshotMutationResultSchema = z.object({
-  /** 操作之后仍然存在的快照 id（按保存时间倒序）。 */
-  snapshotIds: z.array(z.string()).max(200),
+export const TrafficLiveResponseSchema = z.object({
+  /** 当前平台是否支持实时采集（macOS 支持；Linux 暂不支持）。 */
+  supported: z.boolean(),
+  /** 采样时间戳（毫秒）。 */
+  sampledAt: z.number().int(),
+  /** 是否已完成至少两次有效采样，速率字段可用。 */
+  rateReady: z.boolean(),
+  /** 两次采样的实际间隔（秒）；rateReady 为 false 时为 null。 */
+  intervalSeconds: z.number().positive().nullable(),
+  /** 是否已关联本地代理控制器（如 FlClash）识别真实域名。 */
+  domainSourceAvailable: z.boolean(),
+  /** 代理控制器来源说明；不可用时为 null。 */
+  domainSourceLabel: z.string().nullable(),
+  /** 建议轮询间隔（毫秒）。 */
+  refreshIntervalMs: z.number().int().positive(),
+  /** 平台不支持或域名来源不可用时的说明。 */
+  notice: z.string().nullable(),
+  totals: TrafficTotalsSchema,
+  apps: z.array(TrafficAppSchema),
+  targets: z.array(TrafficTargetSchema),
 })

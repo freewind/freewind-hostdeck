@@ -103,7 +103,6 @@ import { createSystemServicesApp } from "./system-services/handlers"
 import { createTasksApp } from "./tasks/handlers"
 import { createTaskRuntime, type TaskRuntime } from "./tasks/runtime"
 import { createTrafficApp } from "./traffic/handlers"
-import { initializeTraffic, startTrafficSampler } from "./traffic/service"
 
 /** dev 与生产共用的 Hono 应用（fetch 形态，不监听端口）。 */
 export const createApp = (injected?: {
@@ -193,7 +192,7 @@ export const createApp = (injected?: {
     createPermissionsApp(injected?.permissions),
     createCertificatesApp(injected?.certificates),
     createMediaApp(mediaStore, taskRuntime, injected?.fsIndex),
-    createTrafficApp(taskRuntime),
+    createTrafficApp(),
     createTasksApp(taskRuntime),
     createDatabaseApp(injected?.database ?? createDatabaseService()),
     createCollaborationApp(injected?.collaboration ?? new CollaborationStore()),
@@ -220,7 +219,6 @@ export const createApp = (injected?: {
   registerCollaborationEventEndpoint(apiApp)
   registerPiDaemonEventEndpoint(apiApp)
 
-  if (injected?.initializeBusiness !== false) initializeTraffic()
   if (injected?.initializeBusiness !== false) {
     reconcileDatabaseBackupsAtStartup()
   }
@@ -231,7 +229,6 @@ export const createApp = (injected?: {
   )
 
   if (injected?.initializeBusiness !== false) {
-    startTrafficSampler()
     // 服务启动后延迟 5 秒自动在后台低优先级预热缺失的缩略图，不拖慢启动。
     const prewarmTimer = setTimeout(() => {
       startThumbPrewarm(mediaStore, injected?.fsIndex)

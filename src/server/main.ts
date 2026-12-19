@@ -22,7 +22,6 @@ import {
   WEB_DIST_DIR,
 } from "./env"
 import { createTaskRuntime } from "./tasks/runtime"
-import { startTrafficSampler } from "./traffic/service"
 
 export type StartServerOptions = {
   /** 单文件 bundle 内嵌的前端静态资源；缺省时从 WEB_DIST_DIR 读取。 */
@@ -88,7 +87,6 @@ export const startServer = async (
       }),
     })
     // 禁止后台定时主动触发全盘索引扫描，仅保留手动触发入口。
-    startTrafficSampler()
   })
   server.on("connection", (socket) => {
     activeConnections += 1

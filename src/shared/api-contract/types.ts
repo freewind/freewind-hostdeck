@@ -44,28 +44,20 @@ import type {
 } from "./schemas/tasks"
 
 import type {
-  SnapshotMutationResultSchema,
-  SnapshotSaveResultSchema,
-  TrafficChildSchema,
-  TrafficGroupSchema,
-  TrafficGroupsResponseSchema,
-  TrafficSnapshotResponseSchema,
-  TrafficSnapshotSchema,
-  TrafficSnapshotsResponseSchema,
-  TrafficStatusSchema,
+  TrafficAppSchema,
+  TrafficAppTargetSchema,
+  TrafficLiveResponseSchema,
+  TrafficTargetSchema,
+  TrafficTargetSourceSchema,
+  TrafficTotalsSchema,
 } from "./schemas/traffic"
 
-export type TrafficChild = z.infer<typeof TrafficChildSchema>
-export type TrafficGroup = z.infer<typeof TrafficGroupSchema>
-export type TrafficSnapshot = z.infer<typeof TrafficSnapshotSchema>
-export type TrafficStatus = z.infer<typeof TrafficStatusSchema>
-export type TrafficSnapshotsResponse = z.infer<
-  typeof TrafficSnapshotsResponseSchema
->
-export type TrafficSnapshotResponse = z.infer<
-  typeof TrafficSnapshotResponseSchema
->
-export type TrafficGroupsResponse = z.infer<typeof TrafficGroupsResponseSchema>
+export type TrafficTargetSource = z.infer<typeof TrafficTargetSourceSchema>
+export type TrafficAppTarget = z.infer<typeof TrafficAppTargetSchema>
+export type TrafficApp = z.infer<typeof TrafficAppSchema>
+export type TrafficTarget = z.infer<typeof TrafficTargetSchema>
+export type TrafficTotals = z.infer<typeof TrafficTotalsSchema>
+export type TrafficLiveResponse = z.infer<typeof TrafficLiveResponseSchema>
 
 import type {
   FlClashAvailabilitySchema,
@@ -239,10 +231,6 @@ export type TaskListQueryInput = z.input<typeof TaskListQuerySchema>
 export type TaskListResponse = z.infer<typeof TaskListResponseSchema>
 export type TrashedEntry = z.infer<typeof TrashedEntrySchema>
 export type FileBatchResult = z.infer<typeof FileBatchResultSchema>
-export type SnapshotSaveResult = z.infer<typeof SnapshotSaveResultSchema>
-export type SnapshotMutationResult = z.infer<
-  typeof SnapshotMutationResultSchema
->
 /** 任务记录与种类只在 schemas/tasks.ts 定义一份，这里只转发。 */
 export type { TaskKind, TaskRecord } from "./schemas/tasks"
 export type FileEntry = z.infer<typeof FileEntrySchema>
