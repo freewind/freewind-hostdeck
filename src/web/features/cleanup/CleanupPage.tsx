@@ -35,7 +35,12 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@web/components/ui/empty"
-import { Input } from "@web/components/ui/input"
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@web/components/ui/input-group"
 import { Progress } from "@web/components/ui/progress"
 import {
   Select,
@@ -67,6 +72,7 @@ import {
   Trash2,
   TriangleAlert,
   Wrench,
+  X,
 } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
@@ -680,7 +686,13 @@ export const CleanupPage = () => {
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 pb-28">
+      <div
+        className={
+          activeCategory
+            ? "flex min-h-0 flex-1 flex-col gap-4 p-4 max-md:overflow-y-auto max-md:pb-28 md:overflow-hidden"
+            : "flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 pb-28"
+        }
+      >
         {scanQuery.isLoading ? (
           <div className="grid gap-3 md:grid-cols-3">
             {["c1", "c2", "c3", "c4", "c5", "c6"].map((k) => (
@@ -716,7 +728,7 @@ export const CleanupPage = () => {
 
             {/* 扫描进度条 */}
             {measuring ? (
-              <div className="flex flex-wrap items-center gap-3 rounded-md border bg-muted/40 px-3 py-2 text-xs">
+              <div className="flex shrink-0 flex-wrap items-center gap-3 rounded-md border bg-muted/40 px-3 py-2 text-xs">
                 <LoaderCircle className="size-3.5 shrink-0 animate-spin" />
                 <span className="shrink-0 font-medium">{measuring.label}</span>
                 {measuring.total > 0 ? (
@@ -739,7 +751,7 @@ export const CleanupPage = () => {
             ) : null}
 
             {/* 顶部 3 张核心状态卡 */}
-            <div className="grid gap-3 md:grid-cols-3">
+            <div className="grid shrink-0 gap-3 md:grid-cols-3">
               <Card>
                 <CardContent className="flex flex-col gap-1.5 p-3">
                   <div className="flex items-center justify-between text-xs text-muted-foreground">
@@ -803,7 +815,7 @@ export const CleanupPage = () => {
             {/* 第一层：分类总览 */}
             {!activeCategory ? (
               <>
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-dashed bg-muted/20 px-3 py-2.5 text-xs">
+                <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-md border border-dashed bg-muted/20 px-3 py-2.5 text-xs">
                   <span className="text-muted-foreground">
                     ① 先点卡片上的{" "}
                     <strong className="text-foreground">扫描</strong>{" "}
@@ -827,7 +839,7 @@ export const CleanupPage = () => {
                   </Button>
                 </div>
 
-                <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+                <div className="grid shrink-0 gap-3 md:grid-cols-2 lg:grid-cols-3">
                   {orderedCategories.map((cat) => {
                     const Icon = CATEGORY_ICONS[cat.id]
                     const stat = categoryStats.get(cat.id) ?? {
@@ -973,7 +985,7 @@ export const CleanupPage = () => {
 
                 {/* 已测大项 Top 排行 */}
                 {topMeasuredItems.length > 0 ? (
-                  <Card>
+                  <Card className="shrink-0">
                     <CardHeader className="pb-2">
                       <CardTitle className="text-sm">
                         最大占用 Top {topMeasuredItems.length}
@@ -1026,16 +1038,27 @@ export const CleanupPage = () => {
             ) : (
               /* 第二层：分类明细视图 */
               <>
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="relative min-w-48 flex-1">
-                    <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-                    <Input
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  <InputGroup className="min-w-48 flex-1">
+                    <InputGroupAddon>
+                      <Search />
+                    </InputGroupAddon>
+                    <InputGroupInput
                       value={searchText}
                       onChange={(e) => setSearchText(e.target.value)}
                       placeholder="搜索项目名、路径或说明…"
-                      className="pl-8 text-xs"
                     />
-                  </div>
+                    {searchText ? (
+                      <InputGroupAddon align="inline-end">
+                        <InputGroupButton
+                          aria-label="清空搜索"
+                          onClick={() => setSearchText("")}
+                        >
+                          <X />
+                        </InputGroupButton>
+                      </InputGroupAddon>
+                    ) : null}
+                  </InputGroup>
                   <Select
                     value={sortMode}
                     onValueChange={(v) => setSortMode(v as SortMode)}
@@ -1098,7 +1121,7 @@ export const CleanupPage = () => {
                 </div>
 
                 {detailItems.length === 0 ? (
-                  <Empty className="border">
+                  <Empty className="shrink-0 border">
                     <EmptyHeader>
                       <EmptyMedia variant="icon">
                         <Sparkles />
@@ -1110,8 +1133,8 @@ export const CleanupPage = () => {
                     </EmptyHeader>
                   </Empty>
                 ) : (
-                  <Card>
-                    <CardContent className="divide-y p-0">
+                  <Card className="flex flex-col max-md:shrink-0 md:min-h-0 md:flex-1">
+                    <CardContent className="divide-y p-0 md:min-h-0 md:flex-1 md:overflow-y-auto">
                       {detailItems.map((item) => (
                         <div
                           key={item.path}
@@ -1174,7 +1197,7 @@ export const CleanupPage = () => {
             )}
 
             {scanData && scanData.notes.length > 0 ? (
-              <div className="text-xs text-muted-foreground">
+              <div className="shrink-0 text-xs text-muted-foreground">
                 {scanData.notes.map((note) => (
                   <p key={note}>{note}</p>
                 ))}
