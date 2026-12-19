@@ -6,6 +6,7 @@ import type {
 } from "@shared/api-contract"
 import { describeError, formatBytes } from "@shared/format"
 import { PageHeader } from "@web/components/custom/PageHeader"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
@@ -36,7 +37,6 @@ import {
   FolderCog,
   Lock,
   MessageSquare,
-  RefreshCw,
   RotateCcw,
   Save,
   Search,
@@ -293,18 +293,12 @@ const SessionsTabPanel = ({
             <Badge variant="secondary">{sessionCount} 个会话</Badge>
             {!exists ? <Badge variant="outline">未发现数据库</Badge> : null}
           </div>
-          <Button
-            type="button"
+          <RefreshButton
             size="xs"
-            variant="outline"
+            onRefresh={() => void sessionsQuery.refetch()}
+            refreshing={sessionsQuery.isFetching}
             disabled={sessionsQuery.isFetching}
-            onClick={() => void sessionsQuery.refetch()}
-          >
-            <RefreshCw
-              className={sessionsQuery.isFetching ? "animate-spin" : undefined}
-            />
-            刷新
-          </Button>
+          />
         </div>
         <CardDescription className="truncate font-mono text-xs" title={dbPath}>
           {dbPath}
@@ -474,20 +468,11 @@ export const GeminiPage = () => {
                 {overview.configDir}
               </Badge>
             ) : null}
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
+            <RefreshButton
+              onRefresh={() => void overviewQuery.refetch()}
+              refreshing={overviewQuery.isFetching}
               disabled={overviewQuery.isFetching}
-              onClick={() => void overviewQuery.refetch()}
-            >
-              <RefreshCw
-                className={
-                  overviewQuery.isFetching ? "animate-spin" : undefined
-                }
-              />
-              刷新
-            </Button>
+            />
           </div>
         </PageHeader>
       </header>

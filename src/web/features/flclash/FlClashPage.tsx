@@ -3,7 +3,7 @@ import type {
   FlClashClientKind,
 } from "@shared/api-contract"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { Button } from "@web/components/ui/button"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import {
   Tabs,
   TabsContent,
@@ -12,7 +12,6 @@ import {
 } from "@web/components/ui/tabs"
 import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
 import { TrafficAnalysisPanel } from "@web/features/mihomo-traffic/TrafficAnalysisPanel"
-import { RefreshCw } from "lucide-react"
 import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import { BuilderPanel } from "./BuilderPanel"
 import { ConnectionsList } from "./ConnectionsList"
@@ -83,16 +82,14 @@ export const FlClashPage = () => {
               {notices.join("；")}
             </span>
           ) : null}
-          <Button
-            size="sm"
+          <RefreshButton
             className="ml-auto min-w-11"
-            variant="outline"
-            onClick={model.refresh}
+            onRefresh={model.refresh}
+            refreshing={model.isFetching && !model.isLoading}
             disabled={model.isFetching}
-          >
-            <RefreshCw aria-hidden="true" />
-            刷新
-          </Button>
+            autoRefreshIntervalMs={5000}
+            lastUpdatedAt={model.updatedAt}
+          />
         </div>
         <FlClashTabNav tab={tab} selectTab={selectTab} />
       </header>

@@ -1,5 +1,6 @@
 import type { HardwareOverview } from "@shared/api-contract"
 import { PageHeader } from "@web/components/custom/PageHeader"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Button } from "@web/components/ui/button"
 import {
   Card,
@@ -20,7 +21,7 @@ import {
 } from "@web/components/ui/empty"
 import { Separator } from "@web/components/ui/separator"
 import { Skeleton } from "@web/components/ui/skeleton"
-import { CircuitBoard, Copy, Download, RefreshCw } from "lucide-react"
+import { CircuitBoard, Copy, Download } from "lucide-react"
 import type { ReactNode } from "react"
 import {
   Alert,
@@ -497,15 +498,11 @@ export const HardwarePage = () => {
             <Download />
             导出
           </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => void model.refresh()}
+          <RefreshButton
+            onRefresh={() => void model.refresh()}
+            refreshing={model.isFetching}
             disabled={model.isFetching}
-          >
-            <RefreshCw />
-            刷新
-          </Button>
+          />
         </div>
       </header>
       <Separator />

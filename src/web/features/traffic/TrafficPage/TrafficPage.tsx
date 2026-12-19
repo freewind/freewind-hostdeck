@@ -1,5 +1,6 @@
 import { describeError, formatBytes } from "@shared/format"
 import { PageHeader } from "@web/components/custom/PageHeader"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Alert, AlertDescription } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
@@ -26,7 +27,6 @@ import {
   type LucideIcon,
   Pause,
   Play,
-  RefreshCw,
 } from "lucide-react"
 import { toast } from "sonner"
 import { AppsView, formatRate, TargetsView } from "./TrafficTables"
@@ -136,10 +136,21 @@ export const TrafficPage = () => {
               )}
               {model.paused ? "继续" : "暂停"}
             </Button>
-            <Button size="sm" variant="outline" onClick={model.refresh}>
-              <RefreshCw aria-hidden="true" />
-              刷新
-            </Button>
+            <RefreshButton
+              onRefresh={model.refresh}
+              refreshing={model.isFetching && !model.isLoading}
+              autoRefreshIntervalMs={
+                data === null
+                  ? null
+                  : !data.supported
+                    ? null
+                    : !data.rateReady
+                      ? 1_200
+                      : data.refreshIntervalMs
+              }
+              lastUpdatedAt={model.dataUpdatedAt}
+              paused={model.paused}
+            />
           </div>
         </div>
 

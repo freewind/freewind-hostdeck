@@ -7,6 +7,7 @@ import {
 import { mediaThumbCacheFileUrl } from "@shared/client-api"
 import { formatBytes, formatTimestamp } from "@shared/format"
 import { ActionButton } from "@web/components/custom/ActionButton"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -36,7 +37,7 @@ import {
   useUpdateMediaSettings,
 } from "@web/features/media/queries"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
-import { Play, RefreshCw, Save, Square, Trash2 } from "lucide-react"
+import { Play, Save, Square, Trash2 } from "lucide-react"
 import { type FormEvent, useMemo, useState } from "react"
 import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import { MediaThumbImage } from "./MediaThumbImage"
@@ -191,21 +192,14 @@ export const MediaThumbsPanel = () => {
               </ActionButton>
             </form>
 
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={thumbsQuery.isFetching}
-              onClick={() => {
+            <RefreshButton
+              onRefresh={() => {
                 void thumbsQuery.refetch()
                 void settingsQuery.refetch()
               }}
-            >
-              <RefreshCw
-                className={`size-3.5 ${thumbsQuery.isFetching ? "animate-spin" : ""}`}
-              />
-              刷新
-            </Button>
+              refreshing={thumbsQuery.isFetching || settingsQuery.isFetching}
+              disabled={thumbsQuery.isFetching}
+            />
 
             <Button
               type="button"

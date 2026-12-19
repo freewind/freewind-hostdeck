@@ -1,6 +1,5 @@
 import type { McpServer } from "@shared/api-contract"
-import { Button } from "@web/components/ui/button"
-import { RefreshCw } from "lucide-react"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import {
   Alert,
   AlertDescription,
@@ -26,16 +25,13 @@ export const ServerLogs = (props: { server: McpServer }) => {
         <p className="text-xs text-muted-foreground">
           服务端 stderr 的尾部，只保留最近一段
         </p>
-        <Button
-          variant="outline"
-          size="sm"
+        <RefreshButton
           className="ml-auto shrink-0 px-3"
+          label="刷新日志"
+          onRefresh={() => void query.refetch()}
+          refreshing={query.isFetching}
           disabled={query.isFetching}
-          onClick={() => void query.refetch()}
-        >
-          <RefreshCw aria-hidden="true" />
-          刷新日志
-        </Button>
+        />
       </div>
 
       {query.isError ? (

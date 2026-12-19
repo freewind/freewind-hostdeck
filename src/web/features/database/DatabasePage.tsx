@@ -1,6 +1,7 @@
 import type { DatabaseScope, DatabaseTable } from "@shared/api-contract"
 import { describeError } from "@shared/format"
 import { PageHeader } from "@web/components/custom/PageHeader"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Button } from "@web/components/ui/button"
 import {
@@ -42,7 +43,7 @@ import { useEditProtection } from "@web/hooks/use-edit-protection"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
-import { Plus, RefreshCw } from "lucide-react"
+import { Plus } from "lucide-react"
 import { useState } from "react"
 import { BackupsPanel } from "./backups/BackupsPanel"
 import { DeleteRecordsDialog } from "./DeleteRecordsDialog"
@@ -314,14 +315,12 @@ export const DatabasePage = () => {
                   </ComboboxContent>
                 </Combobox>
               </div>
-              <Button
-                variant="outline"
-                onClick={editing.refreshAll}
+              <RefreshButton
+                size="default"
+                onRefresh={editing.refreshAll}
+                refreshing={model.tablesPending}
                 disabled={model.tablesPending}
-              >
-                <RefreshCw aria-hidden="true" />
-                刷新
-              </Button>
+              />
               <Button
                 onClick={editing.openInsert}
                 disabled={

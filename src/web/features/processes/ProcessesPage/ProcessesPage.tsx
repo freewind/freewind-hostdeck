@@ -2,6 +2,7 @@ import type { MachineOverview, ProcessEntry } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { PageHeader } from "@web/components/custom/PageHeader"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Button } from "@web/components/ui/button"
 import {
   Collapsible,
@@ -30,18 +31,12 @@ import { ProcessTable } from "@web/features/processes/ProcessesPage/ProcessTable
 import {
   PROCESS_SCOPES,
   type ProcessScope,
+  REFRESH_INTERVAL_SECONDS,
 } from "@web/features/processes/store"
 import { useProcesses } from "@web/features/processes/useProcesses"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
-import {
-  ArrowDown,
-  ArrowUp,
-  Pause,
-  Play,
-  RefreshCw,
-  Search,
-} from "lucide-react"
+import { ArrowDown, ArrowUp, Pause, Play, Search } from "lucide-react"
 import { useState } from "react"
 
 /** 页面级瞬时状态：确认弹窗的目标。
@@ -156,10 +151,14 @@ export const ProcessesPage = () => {
             {model.autoRefresh ? "自动刷新" : "已暂停"}
           </Toggle>
           <AiAssistantButton context={assistantContext} />
-          <Button variant="outline" size="sm" onClick={model.refresh}>
-            <RefreshCw />
-            立即刷新
-          </Button>
+          <RefreshButton
+            label="立即刷新"
+            onRefresh={model.refresh}
+            refreshing={model.isFetching && !model.isLoading}
+            autoRefreshIntervalMs={REFRESH_INTERVAL_SECONDS * 1000}
+            lastUpdatedAt={model.updatedAt}
+            paused={!model.autoRefresh}
+          />
         </div>
 
         {/* 一行薄摘要：资源占用与采样状态；完整卡片放到列表区里按需展开。 */}

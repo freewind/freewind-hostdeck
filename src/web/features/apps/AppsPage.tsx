@@ -2,6 +2,7 @@ import type { AppEntry } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { PageHeader } from "@web/components/custom/PageHeader"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
@@ -30,7 +31,6 @@ import {
   AppWindow,
   FolderOpen,
   Package,
-  RefreshCw,
   Search,
   Trash2,
   TriangleAlert,
@@ -102,17 +102,11 @@ export const AppsPage = () => {
           <PageHeader title="应用管理" loading={query.isLoading} />
           <div className="ml-auto flex flex-wrap items-center gap-2">
             {data ? <Badge variant="secondary">{data.backend}</Badge> : null}
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={refresh}
+            <RefreshButton
+              onRefresh={refresh}
+              refreshing={query.isFetching}
               disabled={query.isFetching}
-            >
-              <RefreshCw
-                className={query.isFetching ? "animate-spin" : undefined}
-              />
-              刷新
-            </Button>
+            />
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">

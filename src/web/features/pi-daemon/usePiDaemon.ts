@@ -69,6 +69,8 @@ export const usePiDaemon = () => {
       ? describeError(processesQuery.error)
       : null,
     refreshing: statusQuery.isFetching || processesQuery.isFetching,
+    updatedAt: statusQuery.dataUpdatedAt,
+    refreshIntervalMs: reachable ? 10_000 : 5_000,
     refresh,
     serviceBusy: serviceAction.busy,
     controlService,

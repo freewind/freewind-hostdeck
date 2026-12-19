@@ -1,5 +1,6 @@
 import { describeError, formatBytes } from "@shared/format"
 import { useQueryClient } from "@tanstack/react-query"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import { Checkbox } from "@web/components/ui/checkbox"
@@ -27,7 +28,7 @@ import { Tabs, TabsList, TabsTrigger } from "@web/components/ui/tabs"
 import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import { useUrlTab } from "@web/hooks/use-url-tab"
-import { ChevronDown, RefreshCw, Save, X } from "lucide-react"
+import { ChevronDown, Save, X } from "lucide-react"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
 import {
@@ -347,15 +348,13 @@ export const TrafficAnalysisPanel = () => {
               </Badge>
             </div>
           ) : null}
-          <Button
-            size="sm"
-            variant="outline"
+          <RefreshButton
             className="min-w-11"
-            onClick={handleRefresh}
-          >
-            <RefreshCw aria-hidden="true" />
-            刷新
-          </Button>
+            onRefresh={handleRefresh}
+            refreshing={statusQuery.isFetching && !statusQuery.isPending}
+            autoRefreshIntervalMs={15_000}
+            lastUpdatedAt={statusQuery.dataUpdatedAt}
+          />
         </div>
       </div>
 

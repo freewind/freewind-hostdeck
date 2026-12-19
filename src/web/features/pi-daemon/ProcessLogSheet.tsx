@@ -1,5 +1,6 @@
 import type { ServiceLogStream } from "@shared/api-contract"
 import { describeError, formatBytes, formatTimestamp } from "@shared/format"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Button } from "@web/components/ui/button"
 import {
@@ -17,7 +18,7 @@ import {
 } from "@web/components/ui/sheet"
 import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
 import { usePiDaemonLogsQuery } from "@web/features/pi-daemon/queries"
-import { Copy, RefreshCw, X } from "lucide-react"
+import { Copy, X } from "lucide-react"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
 import { CodeBlock } from "@/registry-reui/bases/base/reui/code-block/code-block"
@@ -93,15 +94,11 @@ export const ProcessLogSheet = (props: ProcessLogSheetProps) => {
               </ToggleGroupItem>
             </ToggleGroup>
             <div className="ml-auto flex items-center gap-1.5">
-              <Button
-                size="sm"
-                variant="outline"
+              <RefreshButton
+                onRefresh={() => void query.refetch()}
+                refreshing={query.isFetching}
                 disabled={query.isFetching}
-                onClick={() => void query.refetch()}
-              >
-                <RefreshCw aria-hidden="true" className="size-3.5" />
-                刷新
-              </Button>
+              />
               <Button
                 size="sm"
                 variant="outline"

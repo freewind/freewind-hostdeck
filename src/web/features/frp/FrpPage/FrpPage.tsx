@@ -3,6 +3,7 @@ import { formatTimestamp } from "@shared/format"
 import { ActionButton } from "@web/components/custom/ActionButton"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { PageHeader } from "@web/components/custom/PageHeader"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Button } from "@web/components/ui/button"
 import {
@@ -49,7 +50,6 @@ import {
   Play,
   Plus,
   Radar,
-  RefreshCw,
   RotateCcw,
   Search,
   Square,
@@ -229,17 +229,12 @@ export const FrpPage = () => {
                 </ActionButton>
               )
             ) : null}
-            <ActionButton
-              variant="outline"
-              size="sm"
-              busy={model.isFetching}
-              busyLabel="读取中…"
-              onClick={model.refresh}
-              disabled={model.saving}
-            >
-              <RefreshCw />
-              重新读取
-            </ActionButton>
+            <RefreshButton
+              label={model.isFetching ? "读取中…" : "重新读取"}
+              onRefresh={model.refresh}
+              refreshing={model.isFetching}
+              disabled={model.isFetching || model.saving}
+            />
           </div>
         </div>
 

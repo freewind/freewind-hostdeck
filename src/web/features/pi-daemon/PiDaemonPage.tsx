@@ -1,8 +1,8 @@
 import { ActionButton } from "@web/components/custom/ActionButton"
 import { PageHeader } from "@web/components/custom/PageHeader"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
 import {
   Card,
   CardAction,
@@ -51,7 +51,6 @@ import { usePwaStatus } from "@web/hooks/use-pwa-status"
 import {
   FileText,
   Play,
-  RefreshCw,
   RotateCcw,
   Search,
   ServerOff,
@@ -136,16 +135,13 @@ export const PiDaemonPage = () => {
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
-          <ActionButton
-            variant="outline"
-            size="sm"
-            busy={model.refreshing}
-            busyLabel="刷新中"
-            onClick={model.refresh}
-          >
-            <RefreshCw aria-hidden="true" />
-            刷新
-          </ActionButton>
+          <RefreshButton
+            onRefresh={model.refresh}
+            refreshing={model.refreshing}
+            disabled={model.refreshing}
+            autoRefreshIntervalMs={model.refreshIntervalMs}
+            lastUpdatedAt={model.updatedAt}
+          />
         </div>
       </header>
 
@@ -206,15 +202,12 @@ export const PiDaemonPage = () => {
                 <AlertTitle>读取托管进程失败</AlertTitle>
                 <AlertDescription>{model.processesError}</AlertDescription>
               </Alert>
-              <Button
-                variant="outline"
-                size="sm"
+              <RefreshButton
                 className="self-start"
-                onClick={model.refresh}
-              >
-                <RefreshCw aria-hidden="true" />
-                重新读取
-              </Button>
+                label="重新读取"
+                onRefresh={model.refresh}
+                refreshing={model.refreshing}
+              />
             </div>
           ) : null}
 

@@ -1,5 +1,5 @@
 import type { McpCallRecord } from "@shared/api-contract"
-import { Button } from "@web/components/ui/button"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import {
   Empty,
   EmptyDescription,
@@ -8,7 +8,7 @@ import {
   EmptyTitle,
 } from "@web/components/ui/empty"
 import { Skeleton } from "@web/components/ui/skeleton"
-import { History, RefreshCw } from "lucide-react"
+import { History } from "lucide-react"
 import { useState } from "react"
 import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import { CodeBlock } from "@/registry-reui/bases/base/reui/code-block/code-block"
@@ -54,15 +54,12 @@ export const CallRecords = (props: { serverId: string | null }) => {
         <p className="text-sm text-destructive">
           读取调用记录失败：{query.error?.message ?? "未知原因"}
         </p>
-        <Button
-          variant="outline"
-          size="sm"
+        <RefreshButton
           className="px-3"
-          onClick={() => void query.refetch()}
-        >
-          <RefreshCw aria-hidden="true" />
-          重新读取
-        </Button>
+          label="重新读取"
+          onRefresh={() => void query.refetch()}
+          refreshing={query.isFetching}
+        />
       </div>
     )
   }
@@ -92,16 +89,12 @@ export const CallRecords = (props: { serverId: string | null }) => {
         <p className="text-xs text-muted-foreground">
           共 {records.length} 条，最近的在前
         </p>
-        <Button
-          variant="outline"
-          size="sm"
+        <RefreshButton
           className="ml-auto shrink-0 px-3"
+          onRefresh={() => void query.refetch()}
+          refreshing={query.isFetching}
           disabled={query.isFetching}
-          onClick={() => void query.refetch()}
-        >
-          <RefreshCw aria-hidden="true" />
-          刷新
-        </Button>
+        />
       </div>
 
       <ul className="flex min-w-0 flex-col gap-2">

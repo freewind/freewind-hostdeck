@@ -2,6 +2,7 @@ import type { NetworkOverview, NetworkService } from "@shared/api-contract"
 import { fetchPortBindings } from "@shared/client-api"
 import { useQuery } from "@tanstack/react-query"
 import { PageHeader } from "@web/components/custom/PageHeader"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
@@ -39,7 +40,6 @@ import {
   EthernetPort,
   Globe,
   Network,
-  RefreshCw,
   Router,
   TriangleAlert,
   Wifi,
@@ -174,20 +174,14 @@ export const NetworkPage = ({
                 配置后端：{data.capabilities.backend}
               </Badge>
             ) : null}
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
+            <RefreshButton
+              onRefresh={() => {
                 refresh()
                 void portsQuery.refetch()
               }}
+              refreshing={query.isFetching || portsQuery.isFetching}
               disabled={query.isFetching}
-            >
-              <RefreshCw
-                className={query.isFetching ? "animate-spin" : undefined}
-              />
-              刷新
-            </Button>
+            />
           </div>
         </div>
         {data ? (

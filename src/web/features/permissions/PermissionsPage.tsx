@@ -13,6 +13,7 @@ import {
 } from "@shared/permissions"
 import { ConfirmMenu, ConfirmSubmenu } from "@web/components/custom/ConfirmMenu"
 import { PageHeader } from "@web/components/custom/PageHeader"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Button } from "@web/components/ui/button"
 import {
   DropdownMenu,
@@ -29,7 +30,6 @@ import {
   Eye,
   EyeOff,
   MoreHorizontal,
-  RefreshCw,
   ShieldAlert,
 } from "lucide-react"
 import { useMemo, useState } from "react"
@@ -244,19 +244,12 @@ export const PermissionsPage = () => {
             )}
             {showPath ? "隐藏路径" : "显示路径"}
           </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
+          <RefreshButton
+            label="重新扫描"
+            onRefresh={() => void handleRescan()}
+            refreshing={query.isFetching}
             disabled={query.isFetching}
-            onClick={() => void handleRescan()}
-          >
-            <RefreshCw
-              aria-hidden="true"
-              className={query.isFetching ? "animate-spin" : undefined}
-            />
-            重新扫描
-          </Button>
+          />
         </div>
       </div>
 
@@ -326,15 +319,11 @@ export const PermissionsPage = () => {
             <AlertTitle>读取权限矩阵失败</AlertTitle>
             <AlertDescription className="space-y-2">
               <p>{describeError(query.error)}</p>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => void query.refetch()}
-              >
-                <RefreshCw aria-hidden="true" />
-                重试
-              </Button>
+              <RefreshButton
+                label="重试"
+                onRefresh={() => void query.refetch()}
+                refreshing={query.isFetching}
+              />
             </AlertDescription>
           </Alert>
         </div>

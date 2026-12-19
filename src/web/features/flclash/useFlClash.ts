@@ -40,6 +40,7 @@ export const useFlClash = () => {
       statusQuery.isFetching ||
       proxiesQuery.isFetching ||
       connectionsQuery.isFetching,
+    updatedAt: statusQuery.dataUpdatedAt,
     refresh,
   }
 }

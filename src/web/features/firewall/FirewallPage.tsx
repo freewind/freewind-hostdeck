@@ -1,6 +1,7 @@
 import type { FirewallRule, FirewallToggle } from "@shared/api-contract"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { PageHeader } from "@web/components/custom/PageHeader"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
@@ -30,7 +31,6 @@ import { Switch } from "@web/components/ui/switch"
 import {
   Flame,
   Plus,
-  RefreshCw,
   RotateCw,
   ShieldCheck,
   Trash2,
@@ -119,17 +119,11 @@ export const FirewallPage = () => {
                 重载规则
               </Button>
             ) : null}
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={refresh}
+            <RefreshButton
+              onRefresh={refresh}
+              refreshing={query.isFetching}
               disabled={query.isFetching}
-            >
-              <RefreshCw
-                className={query.isFetching ? "animate-spin" : undefined}
-              />
-              刷新
-            </Button>
+            />
           </div>
         </div>
         {data ? (

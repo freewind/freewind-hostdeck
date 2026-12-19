@@ -22,6 +22,7 @@ import {
 } from "@shared/media"
 import { mediaVideoSamplesTaskTarget } from "@shared/task-targets"
 import { useQueryClient } from "@tanstack/react-query"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Button } from "@web/components/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@web/components/ui/dialog"
 import { Progress } from "@web/components/ui/progress"
@@ -1023,18 +1024,12 @@ export const MediaLibraryPanel = ({
               {isTrash ? "加载媒体回收站失败" : "加载媒体库失败"}：
               {query.error.message}
             </span>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
+            <RefreshButton
+              label="重试"
+              onRefresh={() => void query.refetch()}
+              refreshing={query.isFetching}
               disabled={query.isFetching}
-              onClick={() => void query.refetch()}
-            >
-              <RefreshCw
-                className={`size-3.5 ${query.isFetching ? "animate-spin" : ""}`}
-              />
-              重试
-            </Button>
+            />
           </div>
         ) : query.isLoading ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-4 rounded-lg border border-dashed p-6 text-center">

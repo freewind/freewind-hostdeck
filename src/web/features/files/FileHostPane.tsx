@@ -15,6 +15,7 @@ import {
   RecycleContextMenuItems,
   RecycleDropdownMenuItems,
 } from "@web/components/custom/RecycleActionButton"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
@@ -53,7 +54,6 @@ import {
   Loader2,
   MoreHorizontal,
   Pencil,
-  RefreshCw,
   Scissors,
   Server,
   Upload,
@@ -578,18 +578,14 @@ export const FileHostPane = ({
           >
             <Upload className="size-3.5" />
           </Button>
-          <Button
-            type="button"
+          <RefreshButton
             size="icon-xs"
             variant="ghost"
             aria-label="刷新窗格"
             title="刷新"
-            onClick={refreshPane}
-          >
-            <RefreshCw
-              className={cn("size-3.5", dirQuery.isFetching && "animate-spin")}
-            />
-          </Button>
+            onRefresh={refreshPane}
+            refreshing={dirQuery.isFetching}
+          />
           <Button
             type="button"
             size="icon-xs"

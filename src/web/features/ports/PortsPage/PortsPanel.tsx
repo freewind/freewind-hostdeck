@@ -1,6 +1,6 @@
 import { describeError, formatTimestamp } from "@shared/format"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
-import { Button } from "@web/components/ui/button"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Checkbox } from "@web/components/ui/checkbox"
 import {
   InputGroup,
@@ -14,7 +14,7 @@ import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
-import { RefreshCw, Search } from "lucide-react"
+import { Search } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 import { PortFilterBar } from "./PortFilterBar"
@@ -78,10 +78,13 @@ export const PortsPanel = () => {
             />
             自动刷新（{REFRESH_INTERVAL_SECONDS}s）
           </div>
-          <Button size="sm" variant="outline" onClick={model.refresh}>
-            <RefreshCw />
-            刷新
-          </Button>
+          <RefreshButton
+            onRefresh={model.refresh}
+            refreshing={model.isFetching && !model.isLoading}
+            autoRefreshIntervalMs={REFRESH_INTERVAL_SECONDS * 1000}
+            lastUpdatedAt={model.updatedAt}
+            paused={!model.autoRefresh}
+          />
         </div>
 
         {/* 一行紧凑摘要：四个关键数字，详细说明不再常驻顶部。 */}

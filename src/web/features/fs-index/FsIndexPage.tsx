@@ -13,6 +13,7 @@ import { fsIndexRebuildTaskTarget } from "@shared/task-targets"
 import { useQueryClient } from "@tanstack/react-query"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { PageHeader } from "@web/components/custom/PageHeader"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
@@ -336,17 +337,12 @@ export const FsIndexPage = () => {
                   </Badge>
                 ) : null}
               </div>
-              <Button
+              <RefreshButton
                 variant="ghost"
-                size="sm"
-                onClick={() => void statusQuery.refetch()}
+                onRefresh={() => void statusQuery.refetch()}
+                refreshing={statusQuery.isFetching}
                 disabled={statusQuery.isFetching}
-              >
-                <RefreshCw
-                  className={`size-3.5 ${statusQuery.isFetching ? "animate-spin" : ""}`}
-                />
-                刷新
-              </Button>
+              />
             </div>
             {status ? (
               <CardDescription className="flex flex-wrap gap-x-4 gap-y-1 text-xs">

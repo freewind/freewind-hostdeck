@@ -62,6 +62,7 @@ export type DockerPageModel = {
   error: string | null
   /** 数据时间：历史快照必须标明时间 */
   sampledAt: string | null
+  updatedAt: number
   refresh: () => void
 }
 
@@ -80,6 +81,7 @@ export const useDocker = (): DockerPageModel => {
     isRefreshing: query.isFetching && !query.isPending,
     error: query.isError ? describeError(query.error) : null,
     sampledAt: overview ? formatTimestamp(overview.checkedAt / 1000) : null,
+    updatedAt: query.dataUpdatedAt,
     refresh: () => {
       void query.refetch()
     },

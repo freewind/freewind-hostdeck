@@ -5,8 +5,8 @@ import type {
 import { formatBytes } from "@shared/format"
 import { useQuery } from "@tanstack/react-query"
 import { PageHeader } from "@web/components/custom/PageHeader"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import { Button } from "@web/components/ui/button"
 import {
   Card,
   CardContent,
@@ -22,7 +22,10 @@ import { ColimaCard } from "@web/features/docker/ColimaCard"
 import { ContainerList } from "@web/features/docker/ContainerList"
 import { ImageList } from "@web/features/docker/ImageList"
 import { NetworkList } from "@web/features/docker/NetworkList"
-import { dockerKeys } from "@web/features/docker/queries"
+import {
+  DOCKER_OVERVIEW_INTERVAL_MS,
+  dockerKeys,
+} from "@web/features/docker/queries"
 import { useDocker } from "@web/features/docker/useDocker"
 import {
   DOCKER_TABS,
@@ -30,7 +33,7 @@ import {
   useDockerTab,
 } from "@web/features/docker/useDockerTab"
 import { VolumeList } from "@web/features/docker/VolumeList"
-import { AlertTriangle, Container, RefreshCw } from "lucide-react"
+import { AlertTriangle, Container } from "lucide-react"
 
 /** 概览一屏：Colima 状态与容器/镜像/卷/网络的真实计数。 */
 export const DockerPage = () => {
@@ -115,15 +118,14 @@ export const DockerPage = () => {
           {/* 手机上也够大的触控目标，图标与文字都在按钮里 */}
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <AiAssistantButton context={assistantContext} />
-            <Button
-              variant="outline"
+            <RefreshButton
               className="shrink-0 px-3"
-              onClick={model.refresh}
+              onRefresh={model.refresh}
+              refreshing={model.isRefreshing}
               disabled={model.isRefreshing}
-            >
-              <RefreshCw aria-hidden="true" />
-              刷新
-            </Button>
+              autoRefreshIntervalMs={DOCKER_OVERVIEW_INTERVAL_MS}
+              lastUpdatedAt={model.updatedAt}
+            />
           </div>
         </div>
         <DockerTabNav tab={tab} selectTab={selectTab} />

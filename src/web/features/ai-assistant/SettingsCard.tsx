@@ -3,6 +3,7 @@ import type { AiAssistantSettingsMutationSchema } from "@shared/api-contract/sch
 import { AI_ASSISTANT_THINKING_LEVELS } from "@shared/api-contract/schemas/ai-assistant"
 import { saveAiAssistantSettings } from "@shared/client-api"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Button } from "@web/components/ui/button"
 import {
   Card,
@@ -26,7 +27,7 @@ import {
   getSharedIdeaEditorPlugins,
   useEditorKeymapStore,
 } from "@web/hooks/use-editor-keymap"
-import { RefreshCw, RotateCcw } from "lucide-react"
+import { RotateCcw } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 import type { z } from "zod"
@@ -240,15 +241,13 @@ export const SettingsCard = () => {
             }}
           >
             <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => void models.refetch()}
+              <RefreshButton
+                size="default"
+                label={models.isFetching ? "正在读取…" : "刷新模型列表"}
+                onRefresh={() => void models.refetch()}
+                refreshing={models.isFetching}
                 disabled={models.isFetching}
-              >
-                <RefreshCw aria-hidden="true" />
-                {models.isFetching ? "正在读取…" : "刷新模型列表"}
-              </Button>
+              />
               <p className="text-xs text-muted-foreground">
                 读取 Pi 已配置的模型目录，不做网络自动发现。
                 {models.data ? `（${providers.length} 个 Provider）` : ""}
@@ -407,15 +406,13 @@ export const SettingsCard = () => {
               >
                 {save.isPending ? "正在保存…" : "保存设置"}
               </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => void rereadSettings()}
+              <RefreshButton
+                size="default"
+                label={settings.isFetching ? "正在读取…" : "重新读取设置"}
+                onRefresh={() => void rereadSettings()}
+                refreshing={settings.isFetching}
                 disabled={settings.isFetching}
-              >
-                <RefreshCw aria-hidden="true" />
-                {settings.isFetching ? "正在读取…" : "重新读取设置"}
-              </Button>
+              />
               {!selectionValid ? (
                 <p className="text-xs text-muted-foreground">
                   {directoryReady

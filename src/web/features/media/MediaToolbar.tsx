@@ -7,6 +7,7 @@ import {
 } from "@shared/media"
 import { ActionButton } from "@web/components/custom/ActionButton"
 import { RecycleActionButton } from "@web/components/custom/RecycleActionButton"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Button } from "@web/components/ui/button"
 import {
   DropdownMenu,
@@ -416,20 +417,14 @@ export const MediaToolbar = ({
               </Button>
 
               <div className="inline-flex items-center">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
+                <RefreshButton
                   className="rounded-r-none border-r-0"
+                  label={scanning ? "更新中…" : "刷新"}
+                  onRefresh={onRefresh}
+                  refreshing={refreshing || scanning}
                   disabled={folders.length === 0 || refreshing || scanning}
-                  onClick={onRefresh}
                   title="从文件索引重新读取当前目录"
-                >
-                  <RefreshCw
-                    className={`size-3.5 ${refreshing || scanning ? "animate-spin" : ""}`}
-                  />
-                  {scanning ? "更新中…" : "刷新"}
-                </Button>
+                />
                 <DropdownMenu>
                   <DropdownMenuTrigger
                     render={
@@ -491,19 +486,12 @@ export const MediaToolbar = ({
               </ActionButton>
             </>
           ) : (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
+            <RefreshButton
+              onRefresh={onRefresh}
+              refreshing={refreshing}
               disabled={refreshing}
-              onClick={onRefresh}
               title="从文件索引重新读取回收站"
-            >
-              <RefreshCw
-                className={`size-3.5 ${refreshing ? "animate-spin" : ""}`}
-              />
-              刷新
-            </Button>
+            />
           )}
         </div>
       </div>

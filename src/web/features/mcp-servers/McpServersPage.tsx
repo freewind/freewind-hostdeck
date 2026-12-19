@@ -1,6 +1,7 @@
 import type { McpServer, McpServerInput } from "@shared/api-contract"
 import { describeError } from "@shared/format"
 import { PageHeader } from "@web/components/custom/PageHeader"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Button } from "@web/components/ui/button"
 import {
   Empty,
@@ -11,7 +12,7 @@ import {
 } from "@web/components/ui/empty"
 import { Skeleton } from "@web/components/ui/skeleton"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
-import { Blocks, Plus, RefreshCw } from "lucide-react"
+import { Blocks, Plus } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 import {
@@ -149,16 +150,12 @@ export const McpServersPage = () => {
           </span>
         ) : null}
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
+          <RefreshButton
             className="px-3"
+            onRefresh={() => void query.refetch()}
+            refreshing={query.isFetching}
             disabled={query.isFetching}
-            onClick={() => void query.refetch()}
-          >
-            <RefreshCw aria-hidden="true" />
-            刷新
-          </Button>
+          />
           <Button size="sm" className="px-3" onClick={openCreate}>
             <Plus aria-hidden="true" />
             添加服务器
@@ -190,14 +187,13 @@ export const McpServersPage = () => {
                 "没有拿到数据，因此不显示服务器与调用记录。"}
             </AlertDescription>
           </Alert>
-          <Button
-            variant="outline"
+          <RefreshButton
+            size="default"
             className="mt-3 px-3"
-            onClick={() => void query.refetch()}
-          >
-            <RefreshCw aria-hidden="true" />
-            重新读取
-          </Button>
+            label="重新读取"
+            onRefresh={() => void query.refetch()}
+            refreshing={query.isFetching}
+          />
         </div>
       ) : isDesktop ? (
         <div className="grid min-h-0 min-w-0 flex-1 grid-cols-[20rem_1fr] overflow-hidden">

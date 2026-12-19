@@ -5,6 +5,7 @@ import {
 } from "@shared/api-contract"
 import { describeError } from "@shared/format"
 import { PageHeader } from "@web/components/custom/PageHeader"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Button } from "@web/components/ui/button"
 import {
   Card,
@@ -46,7 +47,6 @@ import {
   KeyRound,
   Pencil,
   Plus,
-  RefreshCw,
   Sparkles,
   Trash2,
   Wrench,
@@ -304,15 +304,11 @@ export const McpBridgePage = () => {
               ? `独立服务运行中 :${data.config.port}`
               : `未检测到端口 :${data.config.port}`}
           </Badge>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => void stateQuery.refetch()}
+          <RefreshButton
+            onRefresh={() => void stateQuery.refetch()}
+            refreshing={stateQuery.isFetching}
             disabled={stateQuery.isFetching}
-          >
-            <RefreshCw className="size-3.5" />
-            刷新
-          </Button>
+          />
         </div>
       </PageHeader>
 
@@ -677,15 +673,11 @@ export const McpBridgePage = () => {
                   </CardDescription>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => void perfQuery.refetch()}
+                  <RefreshButton
+                    onRefresh={() => void perfQuery.refetch()}
+                    refreshing={perfQuery.isFetching}
                     disabled={perfQuery.isFetching}
-                  >
-                    <RefreshCw className="size-3.5" />
-                    刷新
-                  </Button>
+                  />
                   <Button
                     size="sm"
                     variant="outline"

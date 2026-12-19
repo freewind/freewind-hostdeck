@@ -2,6 +2,7 @@ import type { CaddyRule, CaddyRuleInput } from "@shared/api-contract"
 import { ActionButton } from "@web/components/custom/ActionButton"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { PageHeader } from "@web/components/custom/PageHeader"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Button } from "@web/components/ui/button"
 import { Skeleton } from "@web/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
@@ -12,15 +13,7 @@ import {
   useCaddyTab,
 } from "@web/features/caddy/useCaddyTab"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
-import {
-  Check,
-  Play,
-  Plus,
-  RefreshCw,
-  RotateCcw,
-  ShieldCheck,
-  Square,
-} from "lucide-react"
+import { Check, Play, Plus, RotateCcw, ShieldCheck, Square } from "lucide-react"
 import { useState } from "react"
 import {
   Alert,
@@ -84,14 +77,13 @@ export const CaddyPage = () => {
             {model.error ?? "没有拿到配置文件数据，因此不显示规则与证书信息。"}
           </AlertDescription>
         </Alert>
-        <Button
-          variant="outline"
+        <RefreshButton
+          size="default"
           className="mt-3 px-3"
-          onClick={() => void model.refresh()}
-        >
-          <RefreshCw aria-hidden="true" />
-          重新读取
-        </Button>
+          label="重新读取"
+          onRefresh={() => void model.refresh()}
+          refreshing={model.isFetching}
+        />
       </div>
     )
   }
@@ -172,15 +164,14 @@ export const CaddyPage = () => {
                 启动 Caddy
               </ActionButton>
             )}
-            <Button
-              variant="outline"
+            <RefreshButton
+              size="default"
               className="shrink-0 px-3"
+              label="重新读取"
+              onRefresh={() => void model.refresh()}
+              refreshing={model.isFetching}
               disabled={model.isFetching}
-              onClick={() => void model.refresh()}
-            >
-              <RefreshCw aria-hidden="true" />
-              重新读取
-            </Button>
+            />
           </div>
         </div>
         <CaddyTabNav tab={tab} selectTab={selectTab} />

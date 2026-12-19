@@ -3,6 +3,7 @@ import { addMediaFolder, scanMediaLibrary } from "@shared/client-api"
 import { describeError, formatBytes, formatTimestamp } from "@shared/format"
 import { useQueryClient } from "@tanstack/react-query"
 import { ActionButton } from "@web/components/custom/ActionButton"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
@@ -31,7 +32,6 @@ import {
   Folder,
   FolderOpen,
   FolderSearch,
-  RefreshCw,
 } from "lucide-react"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
@@ -250,18 +250,12 @@ export const MediaIndexDiscoveryDialog = ({
             placeholder="筛选目录路径…"
             className="flex-1"
           />
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => void query.refetch()}
+          <RefreshButton
+            label="重新查找"
+            onRefresh={() => void query.refetch()}
+            refreshing={query.isFetching}
             disabled={query.isFetching}
-          >
-            <RefreshCw
-              className={`size-3.5 ${query.isFetching ? "animate-spin" : ""}`}
-            />
-            重新查找
-          </Button>
+          />
         </div>
 
         {query.data ? (

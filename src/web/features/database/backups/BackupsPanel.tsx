@@ -1,5 +1,6 @@
 import type { DatabaseBackup } from "@shared/api-contract"
 import { formatBytes, formatTimestamp } from "@shared/format"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
@@ -25,7 +26,6 @@ import {
   DatabaseBackup as DatabaseBackupIcon,
   Download,
   Plus,
-  RefreshCw,
   Trash,
   Upload,
 } from "lucide-react"
@@ -302,14 +302,12 @@ export const BackupsPanel = () => {
             ))}
           </ToggleGroup>
 
-          <Button
-            variant="outline"
-            onClick={() => void model.refresh()}
+          <RefreshButton
+            size="default"
+            onRefresh={() => void model.refresh()}
+            refreshing={model.listLoading}
             disabled={model.listLoading}
-          >
-            <RefreshCw aria-hidden="true" />
-            刷新
-          </Button>
+          />
 
           <span className="text-muted-foreground ml-auto text-xs">
             共 {model.total} 份 · 占用 {formatBytes(model.totalBytes)}

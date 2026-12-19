@@ -173,6 +173,7 @@ export const useTraffic = () => {
 
   return {
     data,
+    dataUpdatedAt: liveQuery.dataUpdatedAt,
     apps,
     targets,
     isLoading: liveQuery.isPending,

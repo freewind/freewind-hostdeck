@@ -2,6 +2,7 @@ import type { DiskActionBody, ManagedDiskVolume } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { PageHeader } from "@web/components/custom/PageHeader"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
@@ -21,7 +22,6 @@ import { Skeleton } from "@web/components/ui/skeleton"
 import {
   Eject,
   HardDrive,
-  RefreshCw,
   RotateCcw,
   Sparkles,
   TriangleAlert,
@@ -127,17 +127,11 @@ export const DisksPage = ({
                 空间清理
               </Button>
             ) : null}
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={refresh}
+            <RefreshButton
+              onRefresh={refresh}
+              refreshing={query.isFetching}
               disabled={query.isFetching}
-            >
-              <RefreshCw
-                className={query.isFetching ? "animate-spin" : undefined}
-              />
-              刷新
-            </Button>
+            />
           </div>
         </div>
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">

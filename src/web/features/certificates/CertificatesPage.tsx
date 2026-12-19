@@ -2,6 +2,7 @@ import type { MachineCertificate } from "@shared/api-contract"
 import { buildCertificateDownloadUrl } from "@shared/client-api"
 import { describeError } from "@shared/format"
 import { PageHeader } from "@web/components/custom/PageHeader"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
 import { Button, buttonVariants } from "@web/components/ui/button"
@@ -28,7 +29,6 @@ import {
   Download,
   KeyRound,
   Plus,
-  RefreshCw,
   Search,
   ShieldAlert,
   Upload,
@@ -179,18 +179,11 @@ export const CertificatesPage = () => {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <PageHeader title="本机证书" titleClassName="text-base">
               <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => void query.refetch()}
+                <RefreshButton
+                  onRefresh={() => void query.refetch()}
+                  refreshing={query.isFetching}
                   disabled={query.isFetching}
-                >
-                  <RefreshCw
-                    className={`size-3.5 ${query.isFetching ? "animate-spin" : ""}`}
-                    aria-hidden="true"
-                  />
-                  刷新
-                </Button>
+                />
                 <Button
                   variant="outline"
                   size="sm"

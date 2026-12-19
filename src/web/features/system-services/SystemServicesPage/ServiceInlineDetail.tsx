@@ -1,5 +1,6 @@
 import type { ServiceLogStream, SystemService } from "@shared/api-contract"
 import { describeError, formatBytes, formatTimestamp } from "@shared/format"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Button } from "@web/components/ui/button"
 import {
@@ -32,7 +33,7 @@ import {
   policyBadges,
 } from "@web/features/system-services/service-presentation"
 import type { InspectorTab } from "@web/features/system-services/store"
-import { ChevronUp, Copy, FolderOpen, RefreshCw, X } from "lucide-react"
+import { ChevronUp, Copy, FolderOpen, X } from "lucide-react"
 import { useMemo, useState } from "react"
 import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import { CodeBlock } from "@/registry-reui/bases/base/reui/code-block/code-block"
@@ -140,15 +141,11 @@ const ServiceLogsPane = (props: {
         </ToggleGroup>
 
         <div className="ml-auto flex items-center gap-1.5">
-          <Button
-            size="sm"
-            variant="outline"
+          <RefreshButton
+            onRefresh={() => void query.refetch()}
+            refreshing={query.isFetching}
             disabled={query.isFetching}
-            onClick={() => void query.refetch()}
-          >
-            <RefreshCw aria-hidden="true" className="size-3.5" />
-            刷新
-          </Button>
+          />
           <Button
             size="sm"
             variant="outline"

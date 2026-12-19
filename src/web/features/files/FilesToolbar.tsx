@@ -1,4 +1,5 @@
 import type { FsIndexBrowseKind, FsIndexBrowseMode } from "@shared/api-contract"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
@@ -49,7 +50,6 @@ import {
   PanelLeft,
   PanelRight,
   Plus,
-  RefreshCw,
   Rows2,
   Search,
   Server,
@@ -481,16 +481,14 @@ export const FilesToolbar = ({
             )}
           </Button>
 
-          <Button
-            type="button"
+          <RefreshButton
             variant="ghost"
             size="icon-sm"
-            onClick={onRefresh}
+            onRefresh={onRefresh}
+            refreshing={refreshing}
             aria-label="刷新"
             title="刷新当前视图"
-          >
-            <RefreshCw className={cn("size-4", refreshing && "animate-spin")} />
-          </Button>
+          />
 
           {onAddHostPane && hostOptions.length > 0 ? (
             <DropdownMenu>

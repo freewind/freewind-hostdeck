@@ -2,6 +2,7 @@ import type { DiskVolume } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
 import { useNavigate } from "@tanstack/react-router"
 import { PageHeader } from "@web/components/custom/PageHeader"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Button } from "@web/components/ui/button"
 import {
   Card,
@@ -47,7 +48,6 @@ import {
   type LucideIcon,
   MemoryStick,
   Network,
-  RefreshCw,
 } from "lucide-react"
 import type { ReactNode } from "react"
 import {
@@ -156,10 +156,13 @@ export const DashboardPage = () => {
           <Button size="sm" variant="outline" onClick={model.togglePaused}>
             {model.paused ? "继续刷新" : "暂停刷新"}
           </Button>
-          <Button size="sm" variant="outline" onClick={model.refresh}>
-            <RefreshCw />
-            刷新
-          </Button>
+          <RefreshButton
+            onRefresh={model.refresh}
+            refreshing={model.isFetching && !model.loading}
+            autoRefreshIntervalMs={model.refreshIntervalMs}
+            lastUpdatedAt={model.updatedAt}
+            paused={model.paused}
+          />
         </div>
       </header>
       <Separator />

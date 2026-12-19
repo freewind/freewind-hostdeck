@@ -1,4 +1,5 @@
 import { PageHeader } from "@web/components/custom/PageHeader"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Button } from "@web/components/ui/button"
 import {
   Card,
@@ -26,7 +27,7 @@ import { Sheet, SheetContent, SheetTitle } from "@web/components/ui/sheet"
 import { SettingsCard } from "@web/features/ai-assistant/SettingsCard"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
-import { Bot, Plus, RefreshCw } from "lucide-react"
+import { Bot, Plus } from "lucide-react"
 import { useState } from "react"
 import { BenchmarkHistoryTab } from "./BenchmarkHistoryTab"
 import { buildLatestBenchmarkIndex } from "./benchmark-status"
@@ -232,15 +233,11 @@ export const PiPage = () => {
         )}
         {activeTab === "models" ? (
           <div className="ml-auto flex gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void query.refetch()}
+            <RefreshButton
+              onRefresh={() => void query.refetch()}
+              refreshing={query.isFetching}
               disabled={query.isFetching}
-            >
-              <RefreshCw />
-              刷新
-            </Button>
+            />
           </div>
         ) : null}
       </header>

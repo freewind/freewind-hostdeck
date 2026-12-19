@@ -19,6 +19,7 @@ import { describeError, formatBytes, formatTimestamp } from "@shared/format"
 import { cleanupTaskTarget } from "@shared/task-targets"
 import { useQueryClient } from "@tanstack/react-query"
 import { PageHeader } from "@web/components/custom/PageHeader"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { WideDialogContent } from "@web/components/custom/WideDialog"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
@@ -76,7 +77,6 @@ import {
   HardDrive,
   LoaderCircle,
   Package,
-  RefreshCw,
   Search,
   Sparkles,
   Square,
@@ -737,17 +737,12 @@ export const CleanupPage = () => {
             </Button>
           ) : (
             <>
-              <Button
-                size="sm"
-                variant="outline"
+              <RefreshButton
+                label="刷新索引"
+                onRefresh={() => void refreshIndexOnly()}
+                refreshing={scanQuery.isFetching}
                 disabled={scanQuery.isFetching || isDeleting}
-                onClick={() => void refreshIndexOnly()}
-              >
-                <RefreshCw
-                  className={scanQuery.isFetching ? "animate-spin" : undefined}
-                />
-                刷新索引
-              </Button>
+              />
               <Button
                 size="sm"
                 disabled={scanQuery.isLoading || isDeleting}

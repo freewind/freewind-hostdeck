@@ -52,6 +52,12 @@ export const useDashboard = () => {
   return {
     overview,
     loading: overviewQuery.isPending,
+    isFetching:
+      overviewQuery.isFetching ||
+      processesQuery.isFetching ||
+      portsQuery.isFetching,
+    updatedAt: overviewQuery.dataUpdatedAt,
+    refreshIntervalMs: (overview?.refreshIntervalSeconds ?? 3) * 1000,
     processes,
     ports: portsQuery.data?.ports ?? [],
     pressure: overview ? describeMemoryPressure(overview.memory) : null,

@@ -1,7 +1,7 @@
 import type { DockerContainer } from "@shared/api-contract"
 import { formatTimestamp } from "@shared/format"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import { Button } from "@web/components/ui/button"
 import {
   Sheet,
   SheetContent,
@@ -20,7 +20,6 @@ import {
   useDockerContainerLogsQuery,
 } from "@web/features/docker/queries"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
-import { RefreshCw } from "lucide-react"
 import { CodeBlock } from "@/registry-reui/bases/base/reui/code-block/code-block"
 
 type ContainerLogsSheetProps = {
@@ -67,15 +66,14 @@ export const ContainerLogsSheet = (props: ContainerLogsSheetProps) => {
             末尾 {DOCKER_LOG_TAIL_DEFAULT} 行；日志会持续增长，这里只按需读取。
           </SheetDescription>
           <div className="flex flex-wrap items-center gap-2 pt-1">
-            <Button
-              variant="outline"
+            <RefreshButton
+              size="default"
               className="px-3"
-              onClick={() => void logs.refetch()}
+              label={logs.isFetching ? "正在重新读取…" : "重新读取"}
+              onRefresh={() => void logs.refetch()}
+              refreshing={logs.isFetching}
               disabled={logs.isFetching}
-            >
-              <RefreshCw aria-hidden="true" />
-              {logs.isFetching ? "正在重新读取…" : "重新读取"}
-            </Button>
+            />
             <p className="text-xs text-muted-foreground">
               {logs.data
                 ? `数据时间 ${formatTimestamp(logs.data.fetchedAt / 1000)} · ${logs.data.lines.length} 行`

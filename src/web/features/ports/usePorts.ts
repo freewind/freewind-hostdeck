@@ -161,6 +161,7 @@ export const usePorts = () => {
     totals,
     viewCounts,
     isLoading: bindingsQuery.isLoading,
+    isFetching: bindingsQuery.isFetching,
     error: bindingsQuery.error,
     updatedAt: bindingsQuery.dataUpdatedAt,
 

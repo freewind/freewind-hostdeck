@@ -1,6 +1,7 @@
 import type { SystemService } from "@shared/api-contract"
 import { ConfirmMenu, ConfirmSubmenu } from "@web/components/custom/ConfirmMenu"
 import { PageHeader } from "@web/components/custom/PageHeader"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
@@ -320,16 +321,12 @@ export const SystemServicesPage = () => {
           <span className="text-xs text-muted-foreground">
             {`显示 ${model.filtered.length} / ${model.stats.total} 个 launchd 服务`}
           </span>
-          <Button
-            size="sm"
-            variant="outline"
+          <RefreshButton
             className="ml-auto"
+            onRefresh={model.refresh}
+            refreshing={model.isFetching}
             disabled={model.isFetching}
-            onClick={model.refresh}
-          >
-            <RefreshCw aria-hidden="true" />
-            刷新
-          </Button>
+          />
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
