@@ -58,44 +58,6 @@ describe("MediaThumbLoader", () => {
     tAbort.cancel()
     expect(await tAbort.promise).toBeNull()
     expect(abortedUrl).toBe("/t/abort-running")
-
-    // suspend 期间暂停发起新请求，resume 后立刻恢复执行
-    loader.suspend()
-    const tSuspended = loader.load("/t/after-resume")
-    expect(started).not.toContain("/t/after-resume")
-    loader.resume()
-    expect(await tSuspended.promise).toBe("blob:/t/after-resume")
-    expect(started).toContain("/t/after-resume")
-
-    // suspend 会立即中止正在进行中的缩略图请求，并在 resume 后自动重试
-    let preemptAttempts = 0
-    let preemptAborted = false
-    const preemptLoader = new MediaThumbLoader({
-      concurrency: 1,
-      maxCacheSize: 10,
-      fetcher: async (url, signal) => {
-        preemptAttempts += 1
-        if (preemptAttempts === 1) {
-          return await new Promise<string | null>((resolve) => {
-            signal.addEventListener("abort", () => {
-              preemptAborted = true
-              resolve(null)
-            })
-          })
-        }
-        return `blob:${url}-retry`
-      },
-    })
-
-    const tPreempted = preemptLoader.load("/t/in-flight")
-    expect(preemptAttempts).toBe(1)
-    preemptLoader.suspend()
-    expect(preemptAborted).toBe(true)
-    await Promise.resolve()
-    expect(preemptAttempts).toBe(1)
-    preemptLoader.resume()
-    expect(await tPreempted.promise).toBe("blob:/t/in-flight-retry")
-    expect(preemptAttempts).toBe(2)
   })
 
   it("取消进行中的请求后立刻重拉同 URL 时，不复用已 abort 的旧任务", async () => {

@@ -122,7 +122,7 @@ type MediaPhotoPreviewImageProps = {
 /**
  * 大图渐进预览：
  * 1. 点开瞬间先显示缩略图（命中前端内存缓存时零白屏）；
- * 2. 原图下载期间立即中止并暂缓在飞的缩略图请求，把连接和带宽让给当前大图；
+ * 2. 后台并发拉取原图并无缝切换；
  * 3. 快速切换上一张/下一张或关闭弹窗时立刻 abort 上一张未下完的原图，避免占满带宽。
  */
 export const MediaPhotoPreviewImage = ({
@@ -131,6 +131,8 @@ export const MediaPhotoPreviewImage = ({
   alt,
   zoomed,
 }: MediaPhotoPreviewImageProps) => {
+  const thumbSrc = useMediaThumbSrc(thumbUrl, { paused: false })
+
   const subscribeOriginal = useCallback(
     (onStoreChange: () => void) =>
       mediaOriginalLoader.subscribe(originalUrl, onStoreChange),
@@ -146,16 +148,6 @@ export const MediaPhotoPreviewImage = ({
     () => null
   )
 
-  // 原图下载期间立即暂停并中止在飞的缩略图请求，把浏览器连接与后端资源全部让给当前大图。
-  useEffect(() => {
-    if (originalSrc) return
-    mediaThumbLoader.suspend()
-    return () => {
-      mediaThumbLoader.resume()
-    }
-  }, [originalSrc])
-
-  // 在 suspend 之后再发起原图请求，避免与尚未中止的缩略图抢占 HTTP/1.1 连接槽位。
   useEffect(() => {
     if (originalSrc) return
     const task = mediaOriginalLoader.load(originalUrl)
@@ -163,9 +155,6 @@ export const MediaPhotoPreviewImage = ({
       task.cancel()
     }
   }, [originalSrc, originalUrl])
-
-  // 缩略图已命中内存缓存时会同步返回零白屏垫底；未命中且原图仍在加载时不额外抢占连接。
-  const thumbSrc = useMediaThumbSrc(thumbUrl, { paused: !originalSrc })
 
   const displaySrc = originalSrc ?? thumbSrc
   const loadingOriginal = !originalSrc

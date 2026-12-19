@@ -19,12 +19,7 @@ import { afterEach, describe, expect, it } from "vitest"
 import { resolveMediaFolderPath } from "./handlers"
 import { MediaStore } from "./store"
 import { LifoAbortableQueue } from "./thumb-queue"
-import {
-  DEFAULT_THUMB_MAX_EDGE,
-  isThumbQueueBusy,
-  resolveThumbConcurrency,
-  waitThumbQueueIdle,
-} from "./transfer"
+import { DEFAULT_THUMB_MAX_EDGE, resolveThumbConcurrency } from "./transfer"
 
 const tempDirs: string[] = []
 const servers: http.Server[] = []
@@ -899,105 +894,6 @@ describe("media library endpoints", () => {
     ctrlB.abort()
     await expect(runB).rejects.toThrow("缩略图生成已取消")
     expect(activeAborted).toBe(true)
-
-    // suspend 期间暂停派发新任务并保持 isBusy，resume 后立即恢复派发与空闲通知
-    queue.suspend()
-    expect(queue.isSuspended).toBe(true)
-    expect(queue.isBusy).toBe(true)
-    let suspendedStarted = false
-    const pSuspended = queue.enqueue("after-suspend", async () => {
-      suspendedStarted = true
-      return "ok"
-    })
-    let idleResolved = false
-    const idlePromise = queue.waitUntilIdle().then(() => {
-      idleResolved = true
-    })
-    await Promise.resolve()
-    expect(suspendedStarted).toBe(false)
-    expect(idleResolved).toBe(false)
-
-    queue.resume()
-    expect(await pSuspended).toBe("ok")
-    await idlePromise
-    expect(queue.isSuspended).toBe(false)
-    expect(queue.isBusy).toBe(false)
-    expect(idleResolved).toBe(true)
-  })
-
-  it("原图流式传输期间暂停缩略图队列，流结束或客户端断开后恢复", async () => {
-    const dbDir = createTempDir("cm-media-stream-db-")
-    const mediaDir = realpathSync(createTempDir("cm-media-stream-files-"))
-    // 足够大以在客户端不读取响应体时触发背压，让流式响应保持活跃
-    writeFileSync(
-      path.join(mediaDir, "big.mp4"),
-      Buffer.alloc(32 * 1024 * 1024, 1)
-    )
-
-    const store = new MediaStore(
-      path.join(dbDir, "settings.sqlite3"),
-      path.join(dbDir, "cache.sqlite3")
-    )
-    const fsIndex = new FreewindFsIndexClient({
-      dataDir: createTempDir("cm-media-stream-fsidx-"),
-    })
-    await fsIndex.updateConfig({
-      roots: [mediaDir],
-      exclude: "",
-      respect_gitignore: false,
-      workers: 2,
-      default_search_limit: 50,
-    })
-    await fsIndex.update({ full: true })
-
-    const app = createApp({ initializeBusiness: false, media: store, fsIndex })
-    const port = await listenApp(app)
-    const base = `http://127.0.0.1:${port}`
-    const headers = { "Content-Type": "application/json" }
-    const addFolderRes = await fetch(`${base}/api/media/folders`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ path: mediaDir, label: "流式测试" }),
-    })
-    expect(addFolderRes.status).toBe(201)
-    const scanRes = await fetch(`${base}/api/media/scan`, {
-      method: "POST",
-      headers,
-    })
-    expect(scanRes.status).toBe(200)
-    const scanBody = (await scanRes.json()) as {
-      items: { id: string; name: string }[]
-    }
-    const bigItem = scanBody.items.find((item) => item.name === "big.mp4")
-    expect(bigItem).toBeDefined()
-    const streamUrl = `${base}/api/media/stream/${encodeURIComponent(bigItem?.id ?? "")}`
-
-    await waitThumbQueueIdle(AbortSignal.timeout(5000))
-    expect(isThumbQueueBusy()).toBe(false)
-
-    // 响应体尚未消费期间队列保持暂停，后台缩略图预热会礼让等待
-    const activeRes = await fetch(streamUrl)
-    expect(activeRes.status).toBe(200)
-    expect(activeRes.headers.get("cache-control")).toBe(
-      "private, max-age=86400"
-    )
-    expect(isThumbQueueBusy()).toBe(true)
-
-    // 客户端断开时通过 cleanup 精确恢复队列
-    await activeRes.body?.cancel()
-    await waitThumbQueueIdle(AbortSignal.timeout(5000))
-    expect(isThumbQueueBusy()).toBe(false)
-
-    // Range 流正常读完后也恢复队列
-    const rangeRes = await fetch(streamUrl, {
-      headers: { Range: "bytes=0-1023" },
-    })
-    expect(rangeRes.status).toBe(206)
-    expect((await rangeRes.arrayBuffer()).byteLength).toBe(1024)
-    await waitThumbQueueIdle(AbortSignal.timeout(5000))
-    expect(isThumbQueueBusy()).toBe(false)
-
-    store.close()
   })
 
   it("支持通过「回收」标记查看媒体回收站、取消标记恢复并永久删除文件", async () => {

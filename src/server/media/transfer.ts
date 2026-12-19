@@ -686,9 +686,7 @@ const streamFileWithRange = (
       return new Response(null, { status: 206, headers })
     }
     const stream = createReadStream(filePath, { start, end })
-    thumbQueue.suspend()
     return streamToWebResponse(stream, 206, headers, () => {
-      thumbQueue.resume()
       emitStreamLog(206, rangeBytes)
     })
   }
@@ -698,9 +696,7 @@ const streamFileWithRange = (
     return new Response(null, { status: 200, headers })
   }
   const stream = createReadStream(filePath)
-  thumbQueue.suspend()
   return streamToWebResponse(stream, 200, headers, () => {
-    thumbQueue.resume()
     emitStreamLog(200, total)
   })
 }
@@ -767,7 +763,6 @@ export const registerMediaTransferEndpoints = (
       hasThumbCacheFile(item.kind, item.path, item.mtimeMs, maxEdge)
     const queueActive = thumbQueue.activeCount
     const queuePending = thumbQueue.pendingCount
-    const queueSuspended = thumbQueue.isSuspended
     let thumbPath: string | null
     try {
       thumbPath = await generateThumbFile(item.kind, item.path, item.mtimeMs, {
@@ -792,7 +787,6 @@ export const registerMediaTransferEndpoints = (
           cached: cachedBefore,
           queue_active: queueActive,
           queue_pending: queuePending,
-          queue_suspended: queueSuspended,
           budget_ms: THUMB_SLOW_WARN_MS,
         },
       })

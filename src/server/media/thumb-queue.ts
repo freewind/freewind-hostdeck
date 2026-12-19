@@ -32,7 +32,6 @@ type QueueEntry<T> = {
 export class LifoAbortableQueue<T> {
   private readonly concurrency: number
   private runningCount = 0
-  private suspendCount = 0
   private readonly pending: QueueEntry<T>[] = []
   private readonly entriesByKey = new Map<string, QueueEntry<T>>()
   private readonly idleWaiters = new Set<() => void>()
@@ -49,28 +48,8 @@ export class LifoAbortableQueue<T> {
     return this.pending.length
   }
 
-  get isSuspended(): boolean {
-    return this.suspendCount > 0
-  }
-
   get isBusy(): boolean {
-    return (
-      this.runningCount > 0 || this.pending.length > 0 || this.suspendCount > 0
-    )
-  }
-
-  /** 暂停派发新的缩略图任务（例如有高优先级原图流正在传输时主动让路）。 */
-  suspend(): void {
-    this.suspendCount += 1
-  }
-
-  resume(): void {
-    if (this.suspendCount <= 0) return
-    this.suspendCount -= 1
-    if (this.suspendCount === 0) {
-      this.drain()
-      this.notifyIdleIfNeeded()
-    }
+    return this.runningCount > 0 || this.pending.length > 0
   }
 
   waitUntilIdle(signal?: AbortSignal): Promise<void> {
@@ -165,7 +144,6 @@ export class LifoAbortableQueue<T> {
   }
 
   private drain(): void {
-    if (this.suspendCount > 0) return
     while (this.runningCount < this.concurrency && this.pending.length > 0) {
       const entry = this.pending.pop()
       if (!entry) break
