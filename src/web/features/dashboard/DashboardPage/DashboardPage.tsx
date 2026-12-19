@@ -225,7 +225,10 @@ export const DashboardPage = () => {
               description={
                 <Badge
                   variant={
-                    model.pressure?.level === "ok" ? "secondary" : "destructive"
+                    model.pressure?.level === "high" ||
+                    model.pressure?.level === "warn"
+                      ? "destructive"
+                      : "secondary"
                   }
                 >
                   内存压力{model.pressure?.label ?? "未知"}
@@ -260,10 +263,13 @@ export const DashboardPage = () => {
                     <span
                       className={cn(
                         "tabular-nums",
-                        swapTight(
-                          overview.memory.swapUsed,
-                          overview.memory.swapTotal
-                        ) && "text-destructive"
+                        (model.pressure?.level === "high" ||
+                          model.pressure?.level === "warn") &&
+                          swapTight(
+                            overview.memory.swapUsed,
+                            overview.memory.swapTotal
+                          ) &&
+                          "text-destructive"
                       )}
                     >
                       {formatBytes(overview.memory.swapUsed)} /{" "}

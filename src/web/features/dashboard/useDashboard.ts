@@ -1,4 +1,8 @@
-import type { MemoryInfo, ProcessInfo } from "@shared/api-contract"
+import type {
+  MemoryInfo,
+  MemoryPressureLevel,
+  ProcessInfo,
+} from "@shared/api-contract"
 import { useQueryClient } from "@tanstack/react-query"
 import {
   dashboardKeys,
@@ -14,7 +18,7 @@ import { useMemo } from "react"
 
 export type MemoryPressure = {
   label: string
-  level: "ok" | "warn" | "high"
+  level: MemoryPressureLevel
 }
 
 /**
@@ -79,10 +83,9 @@ const sortProcesses = (
   })
 }
 
-const describeMemoryPressure = (memory: MemoryInfo): MemoryPressure => {
-  const usage = (memory.used + memory.wired + memory.compressed) / memory.total
-  const swap = memory.swapTotal > 0 ? memory.swapUsed / memory.swapTotal : 0
-  if (usage > 0.85 || swap > 0.85) return { label: "紧张", level: "high" }
-  if (usage > 0.7 || swap > 0.6) return { label: "偏高", level: "warn" }
-  return { label: "正常", level: "ok" }
+const describeMemoryPressure = (memory: MemoryInfo): MemoryPressure | null => {
+  if (memory.pressureLevel === "high") return { label: "紧张", level: "high" }
+  if (memory.pressureLevel === "warn") return { label: "偏高", level: "warn" }
+  if (memory.pressureLevel === "ok") return { label: "正常", level: "ok" }
+  return null
 }

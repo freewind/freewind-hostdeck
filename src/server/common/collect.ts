@@ -8,6 +8,7 @@ import type {
   DiskVolume,
   MachineOverview,
   MemoryInfo,
+  MemoryPressureLevel,
   NetworkInfo,
   PortInfo,
   ProcessInfo,
@@ -192,8 +193,69 @@ const collectCpu = async (): Promise<CpuInfo> => {
   }
 }
 
+const PRESSURE_RANK: Record<MemoryPressureLevel, number> = {
+  ok: 0,
+  warn: 1,
+  high: 2,
+}
+
+const maxPressureLevel = (
+  left: MemoryPressureLevel | null,
+  right: MemoryPressureLevel
+): MemoryPressureLevel =>
+  left !== null && PRESSURE_RANK[left] > PRESSURE_RANK[right] ? left : right
+
+/**
+ * 解析 macOS 内核 `kern.memorystatus_vm_pressure_level`：
+ * 1 = 正常，2 = 警告，4 = 危急；不直接用动态扩容的 Swap 占比误判压力。
+ */
+export const parseMacMemoryPressureLevel = (
+  raw: string
+): MemoryPressureLevel | null => {
+  const text = raw.trim()
+  if (text === "1") return "ok"
+  if (text === "2") return "warn"
+  if (text === "4") return "high"
+  return null
+}
+
+/**
+ * 解析 Linux 内存压力：综合 PSI（`/proc/pressure/memory`）与可用物理内存占比。
+ * PSI 捕获回收/换页停顿，物理占比捕获静态高占用；两者取较严重的一档。
+ * 不单独使用 Swap 占比判定，避免冷页换出导致物理内存充裕时误报紧张。
+ */
+export const parseLinuxMemoryPressureLevel = (
+  psiRaw: string,
+  total: number,
+  available: number
+): MemoryPressureLevel => {
+  const parseAvg60 = (kind: "some" | "full"): number | null => {
+    const match = new RegExp(`^${kind}\\s+.*\\bavg60=([\\d.]+)`, "m").exec(
+      psiRaw
+    )
+    if (!match?.[1]) return null
+    const value = Number(match[1])
+    return Number.isFinite(value) ? value : null
+  }
+  const someAvg60 = parseAvg60("some")
+  const fullAvg60 = parseAvg60("full")
+  let psiLevel: MemoryPressureLevel | null = null
+  if (someAvg60 !== null || fullAvg60 !== null) {
+    if ((fullAvg60 ?? 0) >= 5 || (someAvg60 ?? 0) >= 25) psiLevel = "high"
+    else if ((fullAvg60 ?? 0) >= 1 || (someAvg60 ?? 0) >= 10) psiLevel = "warn"
+    else psiLevel = "ok"
+  }
+  const usage = total > 0 ? Math.max(0, total - available) / total : 0
+  const usageLevel: MemoryPressureLevel =
+    usage > 0.85 ? "high" : usage > 0.7 ? "warn" : "ok"
+  return maxPressureLevel(psiLevel, usageLevel)
+}
+
 const collectLinuxMemory = async (): Promise<MemoryInfo> => {
-  const raw = await readFile("/proc/meminfo", "utf8")
+  const [raw, psiRaw] = await Promise.all([
+    readFile("/proc/meminfo", "utf8"),
+    readTextQuiet("/proc/pressure/memory"),
+  ])
   const values = new Map<string, number>()
   for (const line of raw.split("\n")) {
     const match = /^([^:]+):\s+(\d+)\s*kB/i.exec(line)
@@ -217,15 +279,20 @@ const collectLinuxMemory = async (): Promise<MemoryInfo> => {
     free: available,
     swapTotal,
     swapUsed: Math.max(0, swapTotal - swapFree),
+    pressureLevel: parseLinuxMemoryPressureLevel(psiRaw, total, available),
   }
 }
 
 const collectMemory = async (): Promise<MemoryInfo> => {
   if (IS_LINUX) return collectLinuxMemory()
-  const [memSize, vmStat, swap] = await Promise.all([
+  const [memSize, vmStat, swap, pressureRaw] = await Promise.all([
     runCommand("/usr/sbin/sysctl", ["-n", "hw.memsize"]),
     runCommand("/usr/bin/vm_stat", []),
     runCommand("/usr/sbin/sysctl", ["-n", "vm.swapusage"]),
+    runCommand("/usr/sbin/sysctl", [
+      "-n",
+      "kern.memorystatus_vm_pressure_level",
+    ]),
   ])
   const pageSize = num(/page size of (\d+) bytes/.exec(vmStat)?.[1])
   const pages = (label: string): number =>
@@ -245,6 +312,7 @@ const collectMemory = async (): Promise<MemoryInfo> => {
     free: free + inactive + speculative,
     swapTotal: num(/total = ([\d.]+)M/.exec(swap)?.[1]) * 1024 ** 2,
     swapUsed: num(/used = ([\d.]+)M/.exec(swap)?.[1]) * 1024 ** 2,
+    pressureLevel: parseMacMemoryPressureLevel(pressureRaw),
   }
 }
 

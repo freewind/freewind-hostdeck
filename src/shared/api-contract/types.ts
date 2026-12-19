@@ -276,6 +276,7 @@ import type {
   DiskVolumeSchema,
   MachineOverviewSchema,
   MemoryInfoSchema,
+  MemoryPressureLevelSchema,
   NetworkInfoSchema,
   PortInfoSchema,
   PortsResponseSchema,
@@ -286,6 +287,7 @@ import type {
 
 export type SystemInfo = z.infer<typeof SystemInfoSchema>
 export type CpuInfo = z.infer<typeof CpuInfoSchema>
+export type MemoryPressureLevel = z.infer<typeof MemoryPressureLevelSchema>
 export type MemoryInfo = z.infer<typeof MemoryInfoSchema>
 export type DiskVolume = z.infer<typeof DiskVolumeSchema>
 export type NetworkInfo = z.infer<typeof NetworkInfoSchema>

@@ -15,6 +15,8 @@ export const CpuInfoSchema = z.object({
   coreUsage: z.array(z.number()),
 })
 
+export const MemoryPressureLevelSchema = z.enum(["ok", "warn", "high"])
+
 export const MemoryInfoSchema = z.object({
   total: z.number(),
   used: z.number(),
@@ -23,6 +25,8 @@ export const MemoryInfoSchema = z.object({
   free: z.number(),
   swapTotal: z.number(),
   swapUsed: z.number(),
+  /** 服务端按平台指标判定的内存压力等级；系统返回未知值时为 null。 */
+  pressureLevel: MemoryPressureLevelSchema.nullable(),
 })
 
 export const DiskVolumeSchema = z.object({
