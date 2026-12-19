@@ -1,6 +1,8 @@
 import type {
+  ActionResponse,
   CleanupExecuteBody,
   CleanupExecuteResult,
+  CleanupRevealBody,
   CleanupScanMode,
   CleanupScanResponse,
   CleanupSizesBody,
@@ -40,4 +42,11 @@ export const executeCleanup = (
       header: taskRequestHeaders(requestId),
       json: body,
     })
+  )
+
+export const revealCleanupEntry = async (
+  body: CleanupRevealBody
+): Promise<ActionResponse> =>
+  unwrapResponse<ActionResponse>(
+    await cleanupApi.api.cleanup.reveal.$post({ json: body })
   )

@@ -333,6 +333,7 @@ export const ApiPath = {
   cleanupScan: `${API_BASE}/cleanup/scan`,
   cleanupSizes: `${API_BASE}/cleanup/sizes`,
   cleanupExecute: `${API_BASE}/cleanup/execute`,
+  cleanupReveal: `${API_BASE}/cleanup/reveal`,
   /** 网络管理：网卡、地址、路由、DNS 与网络服务配置。 */
   networkOverview: `${API_BASE}/network/overview`,
   networkDns: `${API_BASE}/network/dns`,

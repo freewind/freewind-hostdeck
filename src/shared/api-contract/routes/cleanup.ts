@@ -9,12 +9,14 @@ import {
 import {
   CleanupExecuteBodySchema,
   CleanupExecuteResultSchema,
+  CleanupRevealBodySchema,
   CleanupScanQuerySchema,
   CleanupScanResponseSchema,
   CleanupSizesBodySchema,
   CleanupSizesResponseSchema,
 } from "../schemas/cleanup"
 import {
+  ActionResponseSchema,
   TaskAcceptedSchema,
   TaskRequestIdHeadersSchema,
 } from "../schemas/common"
@@ -53,6 +55,16 @@ export const cleanupRoutes = {
     responses: {
       200: jsonContent(CleanupExecuteResultSchema, "清理任务已完成"),
       202: jsonContent(TaskAcceptedSchema, "清理任务已在后台启动"),
+      ...errorResponses(404, 409),
+      ...commonErrorResponses,
+    },
+  }),
+  reveal: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.cleanupReveal),
+    request: { body: jsonBody(CleanupRevealBodySchema) },
+    responses: {
+      200: jsonContent(ActionResponseSchema, "已在访达中定位目标"),
       ...errorResponses(404, 409),
       ...commonErrorResponses,
     },

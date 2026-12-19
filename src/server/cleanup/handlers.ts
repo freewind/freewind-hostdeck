@@ -1,8 +1,11 @@
+import os from "node:os"
+import { revealInFinder } from "@server/common/file-actions"
 import {
   createDomainApp,
   respondPublicError,
   respondTaskOutcome,
 } from "@server/common/hono"
+import { PublicOperationError } from "@server/common/public-error"
 import type { FreewindFsIndexClient } from "@server/fs-index/client"
 import type { TaskRuntime } from "@server/tasks/runtime"
 import {
@@ -12,6 +15,7 @@ import {
 import { cleanupRoutes } from "@shared/api-contract/routes/cleanup"
 import { CleanupExecuteResultSchema } from "@shared/api-contract/schemas/cleanup"
 import { cleanupTaskTarget } from "@shared/task-targets"
+import { isAllowedCleanupTarget } from "./rules"
 import { measureCleanupSizes, scanCleanup } from "./service"
 import { CLEANUP_EXECUTE_KIND } from "./task"
 
@@ -64,6 +68,19 @@ export const createCleanupApp = (
           },
         })
         return respondTaskOutcome(c, outcome, 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(cleanupRoutes.reveal, async (c) => {
+      const body = c.req.valid("json")
+      try {
+        const check = isAllowedCleanupTarget(body.path, os.homedir())
+        if (!check.allowed) {
+          throw new PublicOperationError(403, check.reason)
+        }
+        const message = await revealInFinder(check.normalized)
+        return c.json({ message }, 200)
       } catch (error) {
         return respondPublicError(c, error)
       }

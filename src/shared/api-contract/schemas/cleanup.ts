@@ -156,3 +156,9 @@ export const CleanupExecuteResultSchema = z.object({
 })
 
 export type CleanupExecuteResult = z.infer<typeof CleanupExecuteResultSchema>
+
+export const CleanupRevealBodySchema = z.object({
+  path: z.string().min(1),
+})
+
+export type CleanupRevealBody = z.infer<typeof CleanupRevealBodySchema>

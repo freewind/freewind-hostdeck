@@ -13,6 +13,7 @@ import {
   executeCleanup,
   fetchCleanupScan,
   fetchCleanupSizes,
+  revealCleanupEntry,
 } from "@shared/client-api"
 import { describeError, formatBytes, formatTimestamp } from "@shared/format"
 import { cleanupTaskTarget } from "@shared/task-targets"
@@ -71,6 +72,7 @@ import {
   Coffee,
   FileText,
   FolderArchive,
+  FolderOpen,
   HardDrive,
   LoaderCircle,
   Package,
@@ -461,6 +463,14 @@ export const CleanupPage = () => {
     }
   }, [runningCleanupTask, stoppingDelete])
 
+  const handleRevealInFinder = useCallback(async (targetPath: string) => {
+    try {
+      await revealCleanupEntry({ path: targetPath })
+    } catch (error) {
+      toast.error(`在 Finder 中打开失败：${describeError(error)}`)
+    }
+  }, [])
+
   // 分类汇总统计
   const categoryStats = useMemo(() => {
     const map = new Map<
@@ -632,6 +642,7 @@ export const CleanupPage = () => {
   }
 
   const homeDir = scanData?.homeDir ?? ""
+  const isMac = scanData?.platform === "darwin"
   const disk = scanData?.disk ?? null
   const isMeasuring = measuring !== null
   const measurePercent =
@@ -1115,6 +1126,19 @@ export const CleanupPage = () => {
                             <span className="font-mono text-sm font-semibold">
                               {renderSizeCell(item)}
                             </span>
+                            {isMac ? (
+                              <Button
+                                size="icon-sm"
+                                variant="ghost"
+                                aria-label={`在 Finder 中打开 ${item.path}`}
+                                title="在 Finder 中打开"
+                                onClick={() =>
+                                  void handleRevealInFinder(item.path)
+                                }
+                              >
+                                <FolderOpen className="size-3.5" />
+                              </Button>
+                            ) : null}
                             <Button
                               size="icon-sm"
                               variant="ghost"
@@ -1368,6 +1392,19 @@ export const CleanupPage = () => {
                                 <div className="text-right font-mono text-sm">
                                   {renderSizeCell(item)}
                                 </div>
+                                {isMac ? (
+                                  <Button
+                                    size="icon-sm"
+                                    variant="ghost"
+                                    aria-label={`在 Finder 中打开 ${item.path}`}
+                                    title="在 Finder 中打开"
+                                    onClick={() =>
+                                      void handleRevealInFinder(item.path)
+                                    }
+                                  >
+                                    <FolderOpen className="size-3.5" />
+                                  </Button>
+                                ) : null}
                                 <Button
                                   size="icon-sm"
                                   variant="ghost"
