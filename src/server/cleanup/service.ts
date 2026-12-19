@@ -15,6 +15,7 @@ import type {
   CleanupDiskSpace,
   CleanupExecuteResult,
   CleanupItem,
+  CleanupScanMode,
   CleanupScanResponse,
   CleanupSizeEntry,
   CleanupSizeStatus,
@@ -296,9 +297,11 @@ const projectLabelFor = (projectDir: string, homeDir: string): string => {
 }
 
 export const scanCleanup = async (options?: {
+  mode?: CleanupScanMode
   fsIndex?: FreewindFsIndexClient
   homeDir?: string
 }): Promise<CleanupScanResponse> => {
+  const mode: CleanupScanMode = options?.mode ?? "index"
   const homeDir = path.resolve(options?.homeDir ?? os.homedir())
   const client = options?.fsIndex ?? getFsIndexClient()
   const notes: string[] = []
@@ -452,122 +455,124 @@ export const scanCleanup = async (options?: {
     }
   }
 
-  // 3. 已知固定缓存/工具链/日志目录（只检查确定路径，不递归扫盘）
-  for (const spec of FIXED_CACHE_SPECS) {
-    const candidate = path.resolve(homeDir, spec.relPath)
-    if (itemsByPath.has(candidate) || !existsSync(candidate)) continue
-    try {
-      const st = await lstat(candidate)
-      if (!st.isDirectory()) continue
-      const catSpec = CLEANUP_CATEGORY_MAP.get(spec.category)
-      if (!catSpec) continue
-      const cached = sizeCache.get(candidate)
-      itemsByPath.set(candidate, {
-        path: candidate,
-        name: spec.label,
-        category: spec.category,
-        kind: "dir",
-        groupLabel: spec.relPath,
-        reason: spec.reason,
-        hint: spec.hint,
-        riskLevel: catSpec.riskLevel,
-        source: "cache-root",
-        sizeBytes:
-          cached && Date.now() - cached.cachedAt < SIZE_CACHE_TTL_MS
-            ? cached.entry.sizeBytes
-            : null,
-        mtimeMs: st.mtimeMs,
-        recommended: spec.recommended,
-      })
-    } catch {
-      // 跳过无权限目录
-    }
-  }
-
-  // 4. 直列 ~/Library/Caches 一级子目录（不递归）
-  const cachesRoot = path.resolve(homeDir, "Library/Caches")
-  if (existsSync(cachesRoot)) {
-    try {
-      const entries = await readdir(cachesRoot, { withFileTypes: true })
-      for (const entry of entries) {
-        if (!entry.isDirectory()) continue
-        if (SKIP_LIBRARY_CACHE_NAMES.has(entry.name)) continue
-        const fullPath = path.resolve(cachesRoot, entry.name)
-        if (itemsByPath.has(fullPath)) continue
-        const mtimeMs = await safeMtimeMs(fullPath)
-        const cached = sizeCache.get(fullPath)
-        let category: CleanupCategory = "app-caches"
-        let reason = "~/Library/Caches 应用缓存"
-        let hint = "清理后应用可能需重新生成缓存或索引"
-        let recommended = false
-        if (LIBRARY_CACHE_PACKAGE_NAMES.has(entry.name)) {
-          category = "package-caches"
-          reason = "包管理器 / 开发工具全局缓存"
-          hint = "下次安装或构建时会自动按需重建"
-          recommended = true
-        } else if (isUpdaterCacheName(entry.name)) {
-          category = "updaters"
-          reason = "应用升级器 / 迁移残留目录"
-          hint = "通常是旧版本更新包残留，安全可删"
-          recommended = true
-        }
-        const catSpec = CLEANUP_CATEGORY_MAP.get(category)
+  // 3-5. 仅在 full 模式下扫描已知缓存根与 ~/Library/Caches 一级目录（默认被 fs-index 排除）
+  if (mode === "full") {
+    for (const spec of FIXED_CACHE_SPECS) {
+      const candidate = path.resolve(homeDir, spec.relPath)
+      if (itemsByPath.has(candidate) || !existsSync(candidate)) continue
+      try {
+        const st = await lstat(candidate)
+        if (!st.isDirectory()) continue
+        const catSpec = CLEANUP_CATEGORY_MAP.get(spec.category)
         if (!catSpec) continue
-        itemsByPath.set(fullPath, {
-          path: fullPath,
-          name: entry.name,
-          category,
+        const cached = sizeCache.get(candidate)
+        itemsByPath.set(candidate, {
+          path: candidate,
+          name: spec.label,
+          category: spec.category,
           kind: "dir",
-          groupLabel: `Library/Caches/${entry.name}`,
-          reason,
-          hint,
+          groupLabel: spec.relPath,
+          reason: spec.reason,
+          hint: spec.hint,
           riskLevel: catSpec.riskLevel,
           source: "cache-root",
           sizeBytes:
             cached && Date.now() - cached.cachedAt < SIZE_CACHE_TTL_MS
               ? cached.entry.sizeBytes
               : null,
-          mtimeMs,
-          recommended,
+          mtimeMs: st.mtimeMs,
+          recommended: spec.recommended,
         })
+      } catch {
+        // 跳过无权限目录
       }
-    } catch (error) {
-      notes.push(
-        `读取 ~/Library/Caches 失败：${error instanceof Error ? error.message : String(error)}`
-      )
     }
-  }
 
-  // 5. ~/Library/pnpm 下的孤立 _tmp_* 临时目录
-  const pnpmRoot = path.resolve(homeDir, "Library/pnpm")
-  if (existsSync(pnpmRoot)) {
-    try {
-      const entries = await readdir(pnpmRoot, { withFileTypes: true })
-      for (const entry of entries) {
-        if (!entry.isDirectory() || !entry.name.startsWith("_tmp_")) continue
-        const fullPath = path.resolve(pnpmRoot, entry.name)
-        const mtimeMs = await safeMtimeMs(fullPath)
-        const cached = sizeCache.get(fullPath)
-        itemsByPath.set(fullPath, {
-          path: fullPath,
-          name: entry.name,
-          category: "updaters",
-          kind: "dir",
-          groupLabel: "Library/pnpm",
-          reason: "pnpm 安装中断残留临时目录",
-          hint: "安全可删",
-          riskLevel: "low",
-          source: "cache-root",
-          sizeBytes:
-            cached && Date.now() - cached.cachedAt < SIZE_CACHE_TTL_MS
-              ? cached.entry.sizeBytes
-              : null,
-          mtimeMs,
-          recommended: true,
-        })
+    // 直列 ~/Library/Caches 一级子目录（不递归）
+    const cachesRoot = path.resolve(homeDir, "Library/Caches")
+    if (existsSync(cachesRoot)) {
+      try {
+        const entries = await readdir(cachesRoot, { withFileTypes: true })
+        for (const entry of entries) {
+          if (!entry.isDirectory()) continue
+          if (SKIP_LIBRARY_CACHE_NAMES.has(entry.name)) continue
+          const fullPath = path.resolve(cachesRoot, entry.name)
+          if (itemsByPath.has(fullPath)) continue
+          const mtimeMs = await safeMtimeMs(fullPath)
+          const cached = sizeCache.get(fullPath)
+          let category: CleanupCategory = "app-caches"
+          let reason = "~/Library/Caches 应用缓存"
+          let hint = "清理后应用可能需重新生成缓存或索引"
+          let recommended = false
+          if (LIBRARY_CACHE_PACKAGE_NAMES.has(entry.name)) {
+            category = "package-caches"
+            reason = "包管理器 / 开发工具全局缓存"
+            hint = "下次安装或构建时会自动按需重建"
+            recommended = true
+          } else if (isUpdaterCacheName(entry.name)) {
+            category = "updaters"
+            reason = "应用升级器 / 迁移残留目录"
+            hint = "通常是旧版本更新包残留，安全可删"
+            recommended = true
+          }
+          const catSpec = CLEANUP_CATEGORY_MAP.get(category)
+          if (!catSpec) continue
+          itemsByPath.set(fullPath, {
+            path: fullPath,
+            name: entry.name,
+            category,
+            kind: "dir",
+            groupLabel: `Library/Caches/${entry.name}`,
+            reason,
+            hint,
+            riskLevel: catSpec.riskLevel,
+            source: "cache-root",
+            sizeBytes:
+              cached && Date.now() - cached.cachedAt < SIZE_CACHE_TTL_MS
+                ? cached.entry.sizeBytes
+                : null,
+            mtimeMs,
+            recommended,
+          })
+        }
+      } catch (error) {
+        notes.push(
+          `读取 ~/Library/Caches 失败：${error instanceof Error ? error.message : String(error)}`
+        )
       }
-    } catch {
-      // ignore
+    }
+
+    // ~/Library/pnpm 下的孤立 _tmp_* 临时目录
+    const pnpmRoot = path.resolve(homeDir, "Library/pnpm")
+    if (existsSync(pnpmRoot)) {
+      try {
+        const entries = await readdir(pnpmRoot, { withFileTypes: true })
+        for (const entry of entries) {
+          if (!entry.isDirectory() || !entry.name.startsWith("_tmp_")) continue
+          const fullPath = path.resolve(pnpmRoot, entry.name)
+          const mtimeMs = await safeMtimeMs(fullPath)
+          const cached = sizeCache.get(fullPath)
+          itemsByPath.set(fullPath, {
+            path: fullPath,
+            name: entry.name,
+            category: "updaters",
+            kind: "dir",
+            groupLabel: "Library/pnpm",
+            reason: "pnpm 安装中断残留临时目录",
+            hint: "安全可删",
+            riskLevel: "low",
+            source: "cache-root",
+            sizeBytes:
+              cached && Date.now() - cached.cachedAt < SIZE_CACHE_TTL_MS
+                ? cached.entry.sizeBytes
+                : null,
+            mtimeMs,
+            recommended: true,
+          })
+        }
+      } catch {
+        // ignore
+      }
     }
   }
 
@@ -596,17 +601,30 @@ export const scanCleanup = async (options?: {
       (countByCategory.get(item.category) ?? 0) + 1
     )
   }
+  const CACHE_ROOT_CATEGORIES = new Set<CleanupCategory>([
+    "apple",
+    "package-caches",
+    "updaters",
+    "app-caches",
+    "logs-temp",
+  ])
   const categories: CleanupCategoryMeta[] = CLEANUP_CATEGORY_SPECS.map(
-    (spec) => ({
-      id: spec.id,
-      label: spec.label,
-      description: spec.description,
-      riskLevel: spec.riskLevel,
-      itemCount: countByCategory.get(spec.id) ?? 0,
-    })
+    (spec) => {
+      const includesCacheRoots = CACHE_ROOT_CATEGORIES.has(spec.id)
+      return {
+        id: spec.id,
+        label: spec.label,
+        description: spec.description,
+        riskLevel: spec.riskLevel,
+        itemCount: countByCategory.get(spec.id) ?? 0,
+        includesCacheRoots,
+        discovered: mode === "full" || !includesCacheRoots,
+      }
+    }
   )
 
   return {
+    mode,
     scannedAt: Date.now(),
     platform: process.platform,
     homeDir,

@@ -1,6 +1,7 @@
 import type {
   CleanupExecuteBody,
   CleanupExecuteResult,
+  CleanupScanMode,
   CleanupScanResponse,
   CleanupSizesBody,
   CleanupSizesResponse,
@@ -14,8 +15,14 @@ import { type Execution, runExecution } from "./execution"
 
 const cleanupApi = createDomainClient<"cleanup">()
 
-export const fetchCleanupScan = async (): Promise<CleanupScanResponse> =>
-  unwrapResponse<CleanupScanResponse>(await cleanupApi.api.cleanup.scan.$get())
+export const fetchCleanupScan = async (
+  mode: CleanupScanMode = "index"
+): Promise<CleanupScanResponse> =>
+  unwrapResponse<CleanupScanResponse>(
+    await cleanupApi.api.cleanup.scan.$get({
+      query: { mode },
+    })
+  )
 
 export const fetchCleanupSizes = async (
   body: CleanupSizesBody

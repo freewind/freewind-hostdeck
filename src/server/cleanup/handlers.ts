@@ -21,8 +21,12 @@ export const createCleanupApp = (
 ) =>
   createDomainApp()
     .openapi(cleanupRoutes.scan, async (c) => {
+      const query = c.req.valid("query")
       try {
-        const result = await scanCleanup({ fsIndex: injectedFsIndex })
+        const result = await scanCleanup({
+          mode: query.mode,
+          fsIndex: injectedFsIndex,
+        })
         return c.json(result, 200)
       } catch (error) {
         return respondPublicError(c, error)

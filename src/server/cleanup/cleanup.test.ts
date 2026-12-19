@@ -139,8 +139,32 @@ describe("cleanup rules & service", () => {
       "package.json": [path.join(nodeProj, "package.json")],
     })
 
-    const res = await scanCleanup({ fsIndex: fakeFsIndex, homeDir })
+    // 默认 index 模式：只返回 fs-index 找到的项目产物，不扫描 Library/Caches
+    const indexOnly = await scanCleanup({ fsIndex: fakeFsIndex, homeDir })
+    const indexByPath = new Map(
+      indexOnly.items.map((item) => [item.path, item])
+    )
+    expect(indexOnly.mode).toBe("index")
+    expect(indexByPath.get(path.join(rustProj, "target"))?.category).toBe(
+      "rust"
+    )
+    expect(indexByPath.has(path.join(cachesRoot, "pnpm"))).toBe(false)
+    expect(indexByPath.has(path.join(cachesRoot, "JetBrains"))).toBe(false)
+    expect(
+      indexOnly.categories.find((c) => c.id === "app-caches")?.discovered
+    ).toBe(false)
+    expect(indexOnly.categories.find((c) => c.id === "rust")?.discovered).toBe(
+      true
+    )
+
+    // full 模式：在 fs-index 基础上补充扫描 Library/Caches 一级目录
+    const res = await scanCleanup({
+      mode: "full",
+      fsIndex: fakeFsIndex,
+      homeDir,
+    })
     const byPath = new Map(res.items.map((item) => [item.path, item]))
+    expect(res.mode).toBe("full")
 
     expect(byPath.get(path.join(rustProj, "target"))?.category).toBe("rust")
     expect(byPath.get(path.join(mvnProj, "target"))?.category).toBe("jvm")

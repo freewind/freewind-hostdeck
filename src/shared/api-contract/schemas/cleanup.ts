@@ -25,6 +25,16 @@ export const CLEANUP_SOURCES = ["fs-index", "cache-root"] as const
 export type CleanupSource = (typeof CLEANUP_SOURCES)[number]
 export const CleanupSourceSchema = z.enum(CLEANUP_SOURCES)
 
+export const CLEANUP_SCAN_MODES = ["index", "full"] as const
+export type CleanupScanMode = (typeof CLEANUP_SCAN_MODES)[number]
+export const CleanupScanModeSchema = z.enum(CLEANUP_SCAN_MODES)
+
+export const CleanupScanQuerySchema = z.object({
+  mode: CleanupScanModeSchema.default("index"),
+})
+
+export type CleanupScanQuery = z.infer<typeof CleanupScanQuerySchema>
+
 export const CLEANUP_DELETE_MODES = ["permanent", "trash"] as const
 export type CleanupDeleteMode = (typeof CLEANUP_DELETE_MODES)[number]
 export const CleanupDeleteModeSchema = z.enum(CLEANUP_DELETE_MODES)
@@ -35,6 +45,10 @@ export const CleanupCategoryMetaSchema = z.object({
   description: z.string(),
   riskLevel: CleanupRiskLevelSchema,
   itemCount: z.number().int().min(0),
+  /** 是否依赖额外扫描已知缓存目录（这些目录默认被 fs-index 排除）。 */
+  includesCacheRoots: z.boolean(),
+  /** 当前扫描模式下是否已列出该分类的全部候选（false 表示需主动点击扫描该类）。 */
+  discovered: z.boolean(),
 })
 
 export type CleanupCategoryMeta = z.infer<typeof CleanupCategoryMetaSchema>
@@ -74,6 +88,7 @@ export const CleanupDiskSpaceSchema = z.object({
 export type CleanupDiskSpace = z.infer<typeof CleanupDiskSpaceSchema>
 
 export const CleanupScanResponseSchema = z.object({
+  mode: CleanupScanModeSchema,
   scannedAt: z.number(),
   platform: z.string(),
   homeDir: z.string(),

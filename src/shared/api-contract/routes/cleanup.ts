@@ -9,6 +9,7 @@ import {
 import {
   CleanupExecuteBodySchema,
   CleanupExecuteResultSchema,
+  CleanupScanQuerySchema,
   CleanupScanResponseSchema,
   CleanupSizesBodySchema,
   CleanupSizesResponseSchema,
@@ -22,10 +23,11 @@ export const cleanupRoutes = {
   scan: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.cleanupScan),
+    request: { query: CleanupScanQuerySchema },
     responses: {
       200: jsonContent(
         CleanupScanResponseSchema,
-        "通过 fs-index 与已知缓存目录生成的空间清理清单"
+        "通过 fs-index 与（可选）已知缓存目录生成的空间清理清单"
       ),
       ...errorResponses(404, 409),
       ...commonErrorResponses,
