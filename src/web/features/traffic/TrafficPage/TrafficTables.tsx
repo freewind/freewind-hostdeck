@@ -60,26 +60,34 @@ type SortButtonProps = {
   label: React.ReactNode
   active: boolean
   descending: boolean
+  align?: "left" | "right"
   onClick: () => void
 }
 
-const SortButton = (props: SortButtonProps) => (
-  <Button
-    size="xs"
-    variant={props.active ? "secondary" : "ghost"}
-    className="-ml-2"
-    onClick={props.onClick}
-  >
-    {props.label}
-    {props.active ? (
-      props.descending ? (
-        <ArrowDown className="size-3" aria-hidden="true" />
-      ) : (
-        <ArrowUp className="size-3" aria-hidden="true" />
-      )
-    ) : null}
-  </Button>
-)
+const SortButton = (props: SortButtonProps) => {
+  const button = (
+    <Button
+      size="xs"
+      variant={props.active ? "secondary" : "ghost"}
+      className={props.align === "right" ? "-mr-2" : "-ml-2"}
+      onClick={props.onClick}
+    >
+      {props.label}
+      {props.active ? (
+        props.descending ? (
+          <ArrowDown className="size-3" aria-hidden="true" />
+        ) : (
+          <ArrowUp className="size-3" aria-hidden="true" />
+        )
+      ) : null}
+    </Button>
+  )
+  return props.align === "right" ? (
+    <div className="flex justify-end">{button}</div>
+  ) : (
+    button
+  )
+}
 
 const SourceTag = (props: { source: "proxy" | "socket" }) => (
   <Badge variant={props.source === "proxy" ? "secondary" : "outline"}>
@@ -331,6 +339,7 @@ export const AppsView = (props: AppsViewProps) => {
           <TableHead className="text-right whitespace-nowrap">
             <SortButton
               label="下载速度"
+              align="right"
               active={props.sortKey === "downloadRate"}
               descending={props.descending}
               onClick={() => props.onSort("downloadRate")}
@@ -339,6 +348,7 @@ export const AppsView = (props: AppsViewProps) => {
           <TableHead className="text-right whitespace-nowrap">
             <SortButton
               label="上传速度"
+              align="right"
               active={props.sortKey === "uploadRate"}
               descending={props.descending}
               onClick={() => props.onSort("uploadRate")}
@@ -347,6 +357,7 @@ export const AppsView = (props: AppsViewProps) => {
           <TableHead className="text-right whitespace-nowrap">
             <SortButton
               label="下载"
+              align="right"
               active={props.sortKey === "downloadBytes"}
               descending={props.descending}
               onClick={() => props.onSort("downloadBytes")}
@@ -355,12 +366,15 @@ export const AppsView = (props: AppsViewProps) => {
           <TableHead className="text-right whitespace-nowrap">
             <SortButton
               label="上传"
+              align="right"
               active={props.sortKey === "uploadBytes"}
               descending={props.descending}
               onClick={() => props.onSort("uploadBytes")}
             />
           </TableHead>
-          <TableHead className="text-right whitespace-nowrap">连接</TableHead>
+          <TableHead className="whitespace-nowrap">
+            <div className="flex justify-end">连接</div>
+          </TableHead>
           <TableHead className="w-[1%] whitespace-nowrap" />
         </TableRow>
       </TableHeader>
@@ -601,6 +615,7 @@ export const TargetsView = (props: TargetsViewProps) => {
           <TableHead className="text-right whitespace-nowrap">
             <SortButton
               label="下载速度"
+              align="right"
               active={props.sortKey === "downloadRate"}
               descending={props.descending}
               onClick={() => props.onSort("downloadRate")}
@@ -609,6 +624,7 @@ export const TargetsView = (props: TargetsViewProps) => {
           <TableHead className="text-right whitespace-nowrap">
             <SortButton
               label="上传速度"
+              align="right"
               active={props.sortKey === "uploadRate"}
               descending={props.descending}
               onClick={() => props.onSort("uploadRate")}
@@ -617,6 +633,7 @@ export const TargetsView = (props: TargetsViewProps) => {
           <TableHead className="text-right whitespace-nowrap">
             <SortButton
               label="下载"
+              align="right"
               active={props.sortKey === "downloadBytes"}
               descending={props.descending}
               onClick={() => props.onSort("downloadBytes")}
@@ -625,12 +642,15 @@ export const TargetsView = (props: TargetsViewProps) => {
           <TableHead className="text-right whitespace-nowrap">
             <SortButton
               label="上传"
+              align="right"
               active={props.sortKey === "uploadBytes"}
               descending={props.descending}
               onClick={() => props.onSort("uploadBytes")}
             />
           </TableHead>
-          <TableHead className="text-right whitespace-nowrap">连接</TableHead>
+          <TableHead className="whitespace-nowrap">
+            <div className="flex justify-end">连接</div>
+          </TableHead>
           <TableHead className="w-[1%] whitespace-nowrap" />
         </TableRow>
       </TableHeader>
