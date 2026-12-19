@@ -44,7 +44,11 @@ import {
   LifoAbortableQueue,
   ThumbTaskAbortError,
 } from "./thumb-queue"
-import { resolveSampleFilePath, sampleFileMimeType } from "./video-samples"
+import {
+  computeSampleTimestamps,
+  resolveSampleFilePath,
+  sampleFileMimeType,
+} from "./video-samples"
 
 type SharpFn = typeof SharpModule
 
@@ -691,10 +695,254 @@ const serveThumbBuffer = (
   return new Response(new Uint8Array(buf), { status: 200, headers })
 }
 
+const DEFAULT_LIVE_SAMPLE_COUNT = 12
+const MAX_LIVE_SAMPLE_COUNT = 48
+const durationProbeInFlight = new Map<string, Promise<number | null>>()
+
+const probeVideoDurationCached = async (
+  store: MediaStore,
+  filePath: string,
+  size: number,
+  mtimeMs: number
+): Promise<number | null> => {
+  const flooredMtime = Math.floor(mtimeMs)
+  const cached = store.getMeta(filePath, size, flooredMtime)
+  if (cached?.durationSec && cached.durationSec > 0) {
+    return cached.durationSec
+  }
+  const inflightKey = `${filePath}:${size}:${flooredMtime}`
+  const existing = durationProbeInFlight.get(inflightKey)
+  if (existing) return existing
+
+  const promise = (async (): Promise<number | null> => {
+    try {
+      const { stdout } = await execFileAsync(
+        resolveCliBin("ffprobe"),
+        [
+          "-v",
+          "error",
+          "-show_entries",
+          "format=duration:stream=width,height,codec_type",
+          "-of",
+          "json",
+          filePath,
+        ],
+        { timeout: 10_000 }
+      )
+      const parsed = JSON.parse(stdout) as {
+        format?: { duration?: string }
+        streams?: {
+          width?: number
+          height?: number
+          codec_type?: string
+        }[]
+      }
+      const rawDuration = Number(parsed.format?.duration)
+      const durationSec =
+        Number.isFinite(rawDuration) && rawDuration > 0
+          ? Math.round(rawDuration)
+          : null
+      const videoStream = parsed.streams?.find((s) => s.codec_type === "video")
+      const width =
+        typeof videoStream?.width === "number" && videoStream.width > 0
+          ? videoStream.width
+          : null
+      const height =
+        typeof videoStream?.height === "number" && videoStream.height > 0
+          ? videoStream.height
+          : null
+      if (durationSec && durationSec > 0) {
+        store.upsertMetaBatch([
+          {
+            path: filePath,
+            size,
+            mtimeMs: flooredMtime,
+            width,
+            height,
+            durationSec,
+            detailProbed: false,
+          },
+        ])
+      }
+      return durationSec
+    } catch {
+      return null
+    } finally {
+      durationProbeInFlight.delete(inflightKey)
+    }
+  })()
+
+  durationProbeInFlight.set(inflightKey, promise)
+  return promise
+}
+
+const isJpegBuffer = (buf: Buffer | null): buf is Buffer =>
+  buf !== null && buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xd8
+
+/** 实时抽取视频指定时间点的样图帧（内存 JPEG，走 LIFO 可取消并发队列）。 */
+const extractVideoSampleFrameBuffer = async (
+  filePath: string,
+  mtimeMs: number,
+  timeSec: number,
+  options: { maxEdge: number; full: boolean; signal: AbortSignal }
+): Promise<Buffer | null> => {
+  const modeTag = options.full ? "full" : `e${options.maxEdge}`
+  const queueKey = `sample:${filePath}:${Math.floor(mtimeMs)}:t${timeSec.toFixed(2)}:${modeTag}`
+  const ffmpegBin = resolveCliBin("ffmpeg")
+  const seek = timeSec.toFixed(3)
+  const outputArgs = options.full
+    ? ["-q:v", "3"]
+    : [
+        "-vf",
+        `scale='min(${options.maxEdge},iw)':'min(${options.maxEdge},ih)':force_original_aspect_ratio=decrease:flags=fast_bilinear`,
+        "-q:v",
+        "5",
+      ]
+
+  return thumbQueue.enqueue(
+    queueKey,
+    async (taskSignal) => {
+      if (taskSignal.aborted) throw new ThumbTaskAbortError()
+      const fast = await execFileBuffer(
+        ffmpegBin,
+        [
+          "-hide_banner",
+          "-loglevel",
+          "error",
+          "-skip_frame",
+          "nokey",
+          "-ss",
+          seek,
+          "-i",
+          filePath,
+          "-map",
+          "0:v:0",
+          "-frames:v",
+          "1",
+          "-an",
+          "-sn",
+          "-dn",
+          ...outputArgs,
+          "-f",
+          "image2pipe",
+          "-vcodec",
+          "mjpeg",
+          "pipe:1",
+        ],
+        12_000,
+        taskSignal
+      )
+      if (isJpegBuffer(fast)) return fast
+
+      const normal = await execFileBuffer(
+        ffmpegBin,
+        [
+          "-hide_banner",
+          "-loglevel",
+          "error",
+          "-ss",
+          seek,
+          "-i",
+          filePath,
+          "-map",
+          "0:v:0",
+          "-frames:v",
+          "1",
+          "-an",
+          "-sn",
+          "-dn",
+          ...outputArgs,
+          "-f",
+          "image2pipe",
+          "-vcodec",
+          "mjpeg",
+          "pipe:1",
+        ],
+        12_000,
+        taskSignal
+      )
+      return isJpegBuffer(normal) ? normal : null
+    },
+    options.signal
+  )
+}
+
 export const registerMediaTransferEndpoints = (
   app: AppHono,
   store: MediaStore
 ): void => {
+  app.get(`${API_BASE}/media/samples/live/:itemId/:index`, async (c) => {
+    const itemId = c.req.param("itemId") ?? ""
+    const item = resolveMediaItemById(store, itemId)
+    if (!item || item.kind !== "videos") {
+      return c.json({ message: "视频文件不存在" }, 404)
+    }
+    const rawCount = c.req.query("count")
+    const parsedCount = rawCount !== undefined ? Number(rawCount) : Number.NaN
+    const count =
+      Number.isInteger(parsedCount) && parsedCount >= 1
+        ? Math.min(MAX_LIVE_SAMPLE_COUNT, parsedCount)
+        : DEFAULT_LIVE_SAMPLE_COUNT
+    const index = Number(c.req.param("index") ?? "")
+    if (!Number.isInteger(index) || index < 1 || index > count) {
+      return c.json({ message: "样图序号无效" }, 400)
+    }
+    const full = c.req.query("full") === "1"
+    const maxEdge = parseRequestedThumbSize(c.req.query("s"))
+    const stat = statSync(item.path)
+    const modeTag = full ? "full" : `e${maxEdge}`
+    const etag = `"live-${stat.size}-${Math.floor(stat.mtimeMs)}-n${count}-i${index}-${modeTag}"`
+    if (matchesIfNoneMatch(c.req.header("if-none-match"), etag)) {
+      return new Response(null, {
+        status: 304,
+        headers: {
+          "Cache-Control": THUMB_CACHE_CONTROL,
+          ETag: etag,
+          "Last-Modified": stat.mtime.toUTCString(),
+        },
+      })
+    }
+    const durationSec = await probeVideoDurationCached(
+      store,
+      item.path,
+      stat.size,
+      stat.mtimeMs
+    )
+    if (!durationSec || durationSec <= 0) {
+      return c.json({ message: "无法获取视频时长" }, 404)
+    }
+    const timestamps = computeSampleTimestamps(durationSec, count)
+    const targetSec = timestamps[index - 1] ?? 0
+    let frameBuf: Buffer | null
+    try {
+      frameBuf = await extractVideoSampleFrameBuffer(
+        item.path,
+        Math.floor(stat.mtimeMs),
+        targetSec,
+        {
+          maxEdge,
+          full,
+          signal: c.req.raw.signal,
+        }
+      )
+    } catch (error) {
+      if (isAbortError(error) || c.req.raw.signal.aborted) {
+        return new Response(null, { status: 499 })
+      }
+      throw error
+    }
+    if (!frameBuf) {
+      return c.json({ message: "无法截取视频样图帧" }, 404)
+    }
+    return serveThumbBuffer(
+      c,
+      frameBuf,
+      "image/jpeg",
+      etag,
+      stat.mtime.toUTCString()
+    )
+  })
+
   app.get(
     `${API_BASE}/media/samples/thumb/:fingerprint/:fileName`,
     async (c) => {

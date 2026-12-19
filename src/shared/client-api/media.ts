@@ -645,6 +645,31 @@ export const mediaSampleFileUrl = (
       .replace(":fileName", encodeURIComponent(fileName))
   )
 
+export const mediaSampleLiveFrameUrl = (
+  itemId: string,
+  index: number,
+  options?: { count?: number; size?: number; full?: boolean }
+): string => {
+  const base = ApiPath.mediaSampleLiveFrame
+    .replace(":itemId", encodeURIComponent(itemId))
+    .replace(":index", String(index))
+  const params = new URLSearchParams()
+  if (options?.count !== undefined && options.count > 0) {
+    params.set("count", String(Math.round(options.count)))
+  }
+  if (options?.full) {
+    params.set("full", "1")
+  } else if (
+    typeof options?.size === "number" &&
+    Number.isFinite(options.size) &&
+    options.size > 0
+  ) {
+    params.set("s", String(Math.round(options.size)))
+  }
+  const qs = params.toString()
+  return resolveTargetApiPath(qs ? `${base}?${qs}` : base)
+}
+
 export const mediaThumbUrl = (
   itemId: string,
   timeSec?: number,

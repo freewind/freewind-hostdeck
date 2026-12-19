@@ -1,6 +1,6 @@
-import type { MediaItem, MediaSamplesMapItem } from "@shared/api-contract"
+import type { MediaItem } from "@shared/api-contract"
 import {
-  mediaSampleThumbUrl,
+  mediaSampleLiveFrameUrl,
   mediaStreamUrl,
   mediaThumbUrl,
 } from "@shared/client-api"
@@ -34,6 +34,12 @@ import {
 import { MediaThumbImage } from "./MediaThumbImage"
 import type { MediaDirectoryGroup } from "./VirtualMediaView"
 
+const LIVE_SAMPLE_COUNT = 12
+const LIVE_SAMPLE_INDICES = Array.from(
+  { length: LIVE_SAMPLE_COUNT },
+  (_, i) => i + 1
+)
+
 type SampleViewRow =
   | {
       kind: "dir-header"
@@ -44,7 +50,6 @@ type SampleViewRow =
       kind: "video-sample"
       key: string
       item: MediaItem
-      sample: MediaSamplesMapItem
     }
   | {
       kind: "media-row"
@@ -56,7 +61,6 @@ type MediaSampleGroupsViewProps = {
   items: MediaItem[]
   directoryGroups?: MediaDirectoryGroup<MediaItem>[]
   groupByDirectory?: boolean
-  sampleMap: Map<string, MediaSamplesMapItem>
   selectedSet: Set<string>
   columns: number
   showFileName?: boolean
@@ -87,7 +91,6 @@ type MediaSampleGroupsViewProps = {
 const pushSectionRows = (
   result: SampleViewRow[],
   sectionItems: readonly MediaItem[],
-  sampleMap: Map<string, MediaSamplesMapItem>,
   clampedCols: number,
   keyPrefix: string
 ) => {
@@ -110,15 +113,13 @@ const pushSectionRows = (
   }
 
   for (const item of sectionItems) {
-    const sample = item.kind === "videos" ? sampleMap.get(item.path) : undefined
-    // 只有带样图的视频才拆成「视频 + 样图」独立块；无样图视频、图片、音乐保持原样网格
-    if (sample && sample.files.length > 0) {
+    // 样图模式下每个视频实时抽取 12 帧作为独立块；图片与音乐保持原样网格
+    if (item.kind === "videos") {
       flushBuffer()
       result.push({
         kind: "video-sample",
         key: `${keyPrefix}video:${item.id}`,
         item,
-        sample,
       })
     } else {
       buffer.push(item)
@@ -131,7 +132,6 @@ export const MediaSampleGroupsView = ({
   items,
   directoryGroups,
   groupByDirectory = false,
-  sampleMap,
   selectedSet,
   columns,
   showFileName = false,
@@ -171,16 +171,15 @@ export const MediaSampleGroupsView = ({
         pushSectionRows(
           result,
           group.items,
-          sampleMap,
           clampedCols,
           `dir:${group.dirPath}:`
         )
       }
     } else {
-      pushSectionRows(result, items, sampleMap, clampedCols, "")
+      pushSectionRows(result, items, clampedCols, "")
     }
     return result
-  }, [groupByDirectory, directoryGroups, items, sampleMap, clampedCols])
+  }, [groupByDirectory, directoryGroups, items, clampedCols])
 
   const virtualizer = useVirtualizer({
     count: rows.length,
@@ -345,8 +344,6 @@ export const MediaSampleGroupsView = ({
             }
 
             const item = resolveItem ? resolveItem(row.item) : row.item
-            const { sample } = row
-            const sampleFiles = sample.files
             const selected = selectedSet.has(item.id)
             return (
               <div
@@ -392,7 +389,7 @@ export const MediaSampleGroupsView = ({
                           {item.name}
                         </span>
                         <Badge variant="secondary" className="text-[10px]">
-                          {sampleFiles.length} 张样图
+                          {LIVE_SAMPLE_COUNT} 帧实时样图
                         </Badge>
                       </div>
                     </button>
@@ -427,32 +424,35 @@ export const MediaSampleGroupsView = ({
                       </span>
                     </button>
 
-                    {sampleFiles.map((fileName, idx) => (
+                    {LIVE_SAMPLE_INDICES.map((frameNum, idx) => (
                       <button
-                        key={fileName}
+                        key={frameNum}
                         type="button"
-                        aria-label={`预览 ${item.name} 样图 ${idx + 1}`}
+                        aria-label={`预览 ${item.name} 样图 ${frameNum}`}
                         onClick={() =>
                           setPreviewState({
                             title: item.name,
                             subtitle: item.path,
-                            fingerprint: sample.fingerprint,
-                            files: sampleFiles,
+                            source: {
+                              kind: "live",
+                              itemId: item.id,
+                              count: LIVE_SAMPLE_COUNT,
+                            },
                             index: idx,
                           })
                         }
                         className="group relative aspect-video cursor-pointer overflow-hidden rounded border bg-muted/30 transition hover:ring-2 hover:ring-primary"
                       >
                         <MediaThumbImage
-                          url={mediaSampleThumbUrl(
-                            sample.fingerprint,
-                            fileName
-                          )}
-                          alt={`${item.name} 样图 ${idx + 1}`}
+                          url={mediaSampleLiveFrameUrl(item.id, frameNum, {
+                            count: LIVE_SAMPLE_COUNT,
+                            size: 320,
+                          })}
+                          alt={`${item.name} 样图 ${frameNum}`}
                           className="size-full object-cover transition duration-200 group-hover:scale-[1.03]"
                         />
                         <span className="pointer-events-none absolute right-1 bottom-1 rounded bg-black/60 px-1 font-mono text-[10px] text-white tabular-nums">
-                          {idx + 1}
+                          {frameNum}
                         </span>
                       </button>
                     ))}

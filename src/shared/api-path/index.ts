@@ -172,6 +172,7 @@ export const ApiPath = {
   mediaSample: `${API_BASE}/media/samples/:fingerprint`,
   mediaSampleThumbFile: `${API_BASE}/media/samples/thumb/:fingerprint/:fileName`,
   mediaSampleRawFile: `${API_BASE}/media/samples/file/:fingerprint/:fileName`,
+  mediaSampleLiveFrame: `${API_BASE}/media/samples/live/:itemId/:index`,
   mediaThumb: `${API_BASE}/media/thumb/:itemId`,
   mediaStream: `${API_BASE}/media/stream/:itemId`,
   mediaDownload: `${API_BASE}/media/download`,

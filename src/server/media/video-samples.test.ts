@@ -398,4 +398,78 @@ describe("media video samples helpers", () => {
     expect(extracted?.equals(fakeThumb)).toBe(true)
     expect(extractJpegExifThumbnail(noExifPath)).toBeNull()
   })
+
+  it("实时视频样图接口校验序号并支持缩略图与原分辨率 JPEG 输出及 304", async () => {
+    const { execFileSync } = await import("node:child_process")
+    const { default: sharp } = await import("sharp")
+    const dbDir = createTempDir("cm-live-sample-db-")
+    const mediaDir = realpathSync(createTempDir("cm-live-sample-media-"))
+    const videoPath = path.join(mediaDir, "tiny.mp4")
+    execFileSync("ffmpeg", [
+      "-hide_banner",
+      "-loglevel",
+      "error",
+      "-f",
+      "lavfi",
+      "-i",
+      "testsrc=size=640x360:rate=10",
+      "-t",
+      "3",
+      "-c:v",
+      "libx264",
+      "-pix_fmt",
+      "yuv420p",
+      "-y",
+      videoPath,
+    ])
+
+    const store = new MediaStore(
+      path.join(dbDir, "settings.sqlite3"),
+      path.join(dbDir, "cache.sqlite3")
+    )
+    store.addFolder(mediaDir, "测试视频")
+    const app = createApp({ initializeBusiness: false, media: store })
+    const itemId = Buffer.from(videoPath).toString("base64url")
+
+    const badIdx = await app.request(
+      `http://127.0.0.1/api/media/samples/live/${encodeURIComponent(itemId)}/99?count=12`
+    )
+    expect(badIdx.status).toBe(400)
+
+    const thumbRes = await app.request(
+      `http://127.0.0.1/api/media/samples/live/${encodeURIComponent(itemId)}/3?count=6&s=200`
+    )
+    expect(thumbRes.status).toBe(200)
+    expect(thumbRes.headers.get("content-type")).toBe("image/jpeg")
+    const etag = thumbRes.headers.get("etag")
+    expect(etag).toBeTruthy()
+    const thumbMeta = await sharp(
+      Buffer.from(await thumbRes.arrayBuffer())
+    ).metadata()
+    expect(thumbMeta.width).toBe(200)
+
+    const res304 = await app.request(
+      `http://127.0.0.1/api/media/samples/live/${encodeURIComponent(itemId)}/3?count=6&s=200`,
+      { headers: { "If-None-Match": etag ?? "" } }
+    )
+    expect(res304.status).toBe(304)
+
+    const fullRes = await app.request(
+      `http://127.0.0.1/api/media/samples/live/${encodeURIComponent(itemId)}/3?count=6&full=1`
+    )
+    expect(fullRes.status).toBe(200)
+    const fullMeta = await sharp(
+      Buffer.from(await fullRes.arrayBuffer())
+    ).metadata()
+    expect(fullMeta.width).toBe(640)
+    expect(fullMeta.height).toBe(360)
+
+    // 探测得到的时长应回写缓存表，后续请求无需再 ffprobe
+    const st = statSync(videoPath)
+    expect(
+      store.getMeta(videoPath, st.size, Math.floor(st.mtimeMs))?.durationSec
+    ).toBeGreaterThan(0)
+
+    store.close()
+  })
 })

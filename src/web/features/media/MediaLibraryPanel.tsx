@@ -58,7 +58,6 @@ import {
   useDeleteMediaDirectory,
   useDeleteMediaItems,
   useMediaLibraryQuery,
-  useMediaSamplesMapQuery,
   useMediaTrashQuery,
   useMediaUpload,
   useScanMediaLibrary,
@@ -293,18 +292,6 @@ export const MediaLibraryPanel = ({
   const queryClient = useQueryClient()
   const libraryQuery = useMediaLibraryQuery(!isTrash)
   const trashQuery = useMediaTrashQuery(isTrash)
-  const isSamplesView = storedViewMode === "samples"
-  const samplesMapQuery = useMediaSamplesMapQuery(isSamplesView)
-  const sampleMap = useMemo(() => {
-    const map = new Map<
-      string,
-      NonNullable<typeof samplesMapQuery.data>["items"][number]
-    >()
-    for (const entry of samplesMapQuery.data?.items ?? []) {
-      map.set(entry.videoPath, entry)
-    }
-    return map
-  }, [samplesMapQuery.data])
   const query = isTrash ? trashQuery : libraryQuery
   const scanMutation = useScanMediaLibrary()
   const favoriteMutation = useSetMediaFavorites()
@@ -1190,7 +1177,6 @@ export const MediaLibraryPanel = ({
             items={items}
             directoryGroups={directoryGroups}
             groupByDirectory={effectiveGroupByDirectory}
-            sampleMap={sampleMap}
             selectedSet={selection.selectedSet}
             columns={columns}
             showFileName={showFileName}

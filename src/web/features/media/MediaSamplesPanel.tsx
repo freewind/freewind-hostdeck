@@ -272,8 +272,11 @@ export const MediaSamplesPanel = () => {
                             setPreviewState({
                               title: group.videoName,
                               subtitle: group.videoPath,
-                              fingerprint: group.fingerprint,
-                              files: group.files,
+                              source: {
+                                kind: "stored",
+                                fingerprint: group.fingerprint,
+                                files: group.files,
+                              },
                               index: idx,
                             })
                           }
