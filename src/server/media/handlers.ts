@@ -5,16 +5,23 @@ import {
   type AppHono,
   createDomainApp,
   respondPublicError,
+  respondTaskOutcome,
 } from "@server/common/hono"
 import { PublicOperationError } from "@server/common/public-error"
 import type { FreewindFsIndexClient } from "@server/fs-index/client"
 import type { TaskRuntime } from "@server/tasks/runtime"
+import {
+  type MediaVideoSamplesResult,
+  TASK_REQUEST_ID_HEADER,
+} from "@shared/api-contract"
 import { mediaRoutes } from "@shared/api-contract/routes/media"
 import {
   MediaItemsBasicBodySchema,
   MediaScanBodySchema,
+  MediaVideoSamplesResultSchema,
 } from "@shared/api-contract/schemas/media"
 import { API_BASE, ApiPath } from "@shared/api-path"
+import { mediaVideoSamplesTaskTarget } from "@shared/task-targets"
 import { stream, streamSSE } from "hono/streaming"
 import {
   discoverMediaDirectoriesAsync,
@@ -34,7 +41,29 @@ import {
   streamMediaItemsBasic,
 } from "./scanner"
 import type { MediaStore } from "./store"
-import { deleteMediaDirectorySafe, deleteMediaItemsSafe } from "./transfer"
+import {
+  getThumbPrewarmStatus,
+  startThumbPrewarm,
+  stopThumbPrewarm,
+} from "./thumb-prewarm"
+import {
+  clearMediaThumbCache,
+  deleteMediaDirectorySafe,
+  deleteMediaItemsSafe,
+  deleteMediaThumbCacheFile,
+  getMediaThumbCacheStats,
+  listMediaThumbCacheItems,
+} from "./transfer"
+import {
+  cleanupOrphanMediaSamples,
+  clearAllMediaSamples,
+  deleteMediaSampleGroup,
+  getMediaSamplesMap,
+  listMediaSamplesSummary,
+  MEDIA_VIDEO_SAMPLES_KIND,
+  relinkMediaSamples,
+  resolveMediaVideoSamplesDir,
+} from "./video-samples"
 
 /** 展开开头的 ~ 为当前用户主目录并规范化为绝对路径。 */
 export const resolveMediaFolderPath = (
@@ -51,7 +80,7 @@ export const resolveMediaFolderPath = (
 
 export const createMediaApp = (
   store: MediaStore,
-  _runtime: TaskRuntime,
+  runtime: TaskRuntime,
   fsIndex?: FreewindFsIndexClient
 ) =>
   createDomainApp()
@@ -85,6 +114,122 @@ export const createMediaApp = (
       try {
         const result = await getMediaCapabilities(store, { fsIndex })
         return c.json(result, 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(mediaRoutes.getMediaSettings, (c) => {
+      try {
+        return c.json(
+          {
+            thumbSize: store.getThumbSize(),
+            thumbCacheEnabled: store.getThumbCacheEnabled(),
+            sampleCacheEnabled: store.getSampleCacheEnabled(),
+            thumbCache: getMediaThumbCacheStats(),
+          },
+          200
+        )
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(mediaRoutes.updateMediaSettings, (c) => {
+      const body = c.req.valid("json")
+      try {
+        const thumbSize =
+          body.thumbSize !== undefined
+            ? store.setThumbSize(body.thumbSize)
+            : store.getThumbSize()
+        const thumbCacheEnabled =
+          body.thumbCacheEnabled !== undefined
+            ? store.setThumbCacheEnabled(body.thumbCacheEnabled)
+            : store.getThumbCacheEnabled()
+        const sampleCacheEnabled =
+          body.sampleCacheEnabled !== undefined
+            ? store.setSampleCacheEnabled(body.sampleCacheEnabled)
+            : store.getSampleCacheEnabled()
+        if (!thumbCacheEnabled) {
+          stopThumbPrewarm(store)
+        } else if (
+          body.thumbCacheEnabled === true ||
+          body.thumbSize !== undefined
+        ) {
+          startThumbPrewarm(store, fsIndex)
+        }
+        return c.json(
+          {
+            thumbSize,
+            thumbCacheEnabled,
+            sampleCacheEnabled,
+            thumbCache: getMediaThumbCacheStats(),
+          },
+          200
+        )
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(mediaRoutes.listMediaThumbs, (c) => {
+      try {
+        return c.json(
+          {
+            ...listMediaThumbCacheItems(),
+            prewarm: getThumbPrewarmStatus(store),
+          },
+          200
+        )
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(mediaRoutes.clearMediaThumbs, (c) => {
+      try {
+        stopThumbPrewarm(store)
+        const { deletedCount, freedBytes } = clearMediaThumbCache()
+        return c.json(
+          {
+            deletedCount,
+            freedBytes,
+            message:
+              deletedCount > 0
+                ? `已清空 ${deletedCount} 个缩略图文件`
+                : "缩略图缓存已是空的",
+          },
+          200
+        )
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(mediaRoutes.deleteMediaThumbFile, (c) => {
+      const { fileName } = c.req.valid("param")
+      try {
+        const { deletedCount, freedBytes } = deleteMediaThumbCacheFile(fileName)
+        return c.json(
+          {
+            deletedCount,
+            freedBytes,
+            message: `已删除缩略图 ${fileName}`,
+          },
+          200
+        )
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(mediaRoutes.startMediaThumbsPrewarm, (c) => {
+      try {
+        if (!store.getThumbCacheEnabled()) {
+          throw new PublicOperationError(409, "请先开启缩略图预生成开关")
+        }
+        return c.json(startThumbPrewarm(store, fsIndex), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(mediaRoutes.stopMediaThumbsPrewarm, (c) => {
+      try {
+        return c.json(stopThumbPrewarm(store), 200)
       } catch (error) {
         return respondPublicError(c, error)
       }
@@ -251,6 +396,88 @@ export const createMediaApp = (
         return respondPublicError(c, error)
       }
     })
+    .openapi(mediaRoutes.generateMediaVideoSamples, async (c) => {
+      const headers = c.req.valid("header")
+      const body = c.req.valid("json")
+      try {
+        if (!store.getSampleCacheEnabled()) {
+          throw new PublicOperationError(409, "请先开启视频样图预生成开关")
+        }
+        const realDir = body.dirPath
+          ? resolveMediaVideoSamplesDir(store, body.dirPath)
+          : undefined
+        const outcome = await runtime.runner.submit<MediaVideoSamplesResult>({
+          kind: MEDIA_VIDEO_SAMPLES_KIND,
+          target: mediaVideoSamplesTaskTarget(realDir ?? "__all__"),
+          payload: {
+            ...(realDir ? { dirPath: realDir } : {}),
+            count: body.count,
+            maxWidth: body.maxWidth ?? null,
+            jobs: body.jobs,
+            overwrite: body.overwrite,
+          },
+          requestId: headers[TASK_REQUEST_ID_HEADER],
+          toCompletedResponse: (result) => {
+            const parsed = MediaVideoSamplesResultSchema.safeParse(
+              result.result
+            )
+            if (!parsed.success) {
+              throw new Error(
+                "视频样图生成结果不符合契约，无法作为完成结果返回"
+              )
+            }
+            return { status: 200, body: parsed.data }
+          },
+        })
+        return respondTaskOutcome(c, outcome, 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(mediaRoutes.listMediaSamples, (c) => {
+      try {
+        return c.json(listMediaSamplesSummary(store), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(mediaRoutes.getMediaSamplesMap, (c) => {
+      try {
+        return c.json(getMediaSamplesMap(store), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(mediaRoutes.relinkMediaSamples, async (c) => {
+      try {
+        const result = await relinkMediaSamples(store, { fsIndex })
+        return c.json(result, 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(mediaRoutes.cleanupOrphanMediaSamples, (c) => {
+      try {
+        return c.json(cleanupOrphanMediaSamples(store), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(mediaRoutes.clearMediaSamples, (c) => {
+      try {
+        return c.json(clearAllMediaSamples(store), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(mediaRoutes.deleteMediaSampleGroup, (c) => {
+      const { fingerprint } = c.req.valid("param")
+      try {
+        return c.json(deleteMediaSampleGroup(store, fingerprint), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
 
 export const registerMediaDiscoverStreamEndpoint = (
   app: AppHono,
@@ -291,6 +518,9 @@ export const registerMediaDiscoverStreamEndpoint = (
           },
         })
         if (!controller.signal.aborted) {
+          if (store.getThumbCacheEnabled()) {
+            startThumbPrewarm(store, fsIndex)
+          }
           await stream.writeSSE({
             event: "result",
             data: JSON.stringify(result),
@@ -423,6 +653,9 @@ export const registerMediaScanStreamEndpoint = (
         })
         await writeChain
         if (!controller.signal.aborted) {
+          if (store.getThumbCacheEnabled()) {
+            startThumbPrewarm(store, fsIndex)
+          }
           await stream.writeSSE({
             event: "result",
             data: JSON.stringify({

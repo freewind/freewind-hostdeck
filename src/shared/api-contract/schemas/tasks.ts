@@ -5,6 +5,7 @@ import { ActionResponseSchema } from "./common"
 import { DatabaseBackupCreatedSchema } from "./database-backups"
 import { FileBatchResultSchema } from "./files"
 import { FsIndexRebuildResultSchema } from "./fs-index"
+import { MediaVideoSamplesResultSchema } from "./media"
 import { PiBenchmarkResultSchema } from "./pi"
 import { PiLabResultSchema } from "./pi-lab"
 
@@ -63,6 +64,8 @@ export const TASK_KINDS = {
   caddyServiceAction: "caddy_service_action",
   // 数据库备份：读整库、耗时远超响应阈值，靠任务中心查询进度
   databaseBackupCreate: "database_backup_create",
+  // 媒体库目录视频样图生成：按目录递归整理并调用 ffmpeg 截帧
+  mediaVideoSamples: "media_video_samples",
   // 空间清理：后台批量永久删除或移到废纸篓
   cleanupExecute: "cleanup_execute",
 } as const
@@ -209,6 +212,13 @@ export const DatabaseBackupCreateTaskSchema = z.object({
   result: DatabaseBackupCreatedSchema.nullable(),
 })
 
+/** 媒体库视频样图生成：递归整理多视频目录并按等分时间点生成 JPEG 样图。 */
+export const MediaVideoSamplesTaskSchema = z.object({
+  ...taskBase,
+  kind: z.literal(TASK_KINDS.mediaVideoSamples),
+  result: MediaVideoSamplesResultSchema.nullable(),
+})
+
 /** 空间清理任务：返回实际释放空间、完成项、失败项与跳过项。 */
 export const CleanupExecuteTaskSchema = z.object({
   ...taskBase,
@@ -237,6 +247,7 @@ export const TaskRecordSchema = z.discriminatedUnion("kind", [
   CaddyConfigApplyTaskSchema,
   CaddyServiceActionTaskSchema,
   DatabaseBackupCreateTaskSchema,
+  MediaVideoSamplesTaskSchema,
   CleanupExecuteTaskSchema,
 ])
 

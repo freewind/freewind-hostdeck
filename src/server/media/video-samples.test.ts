@@ -164,13 +164,27 @@ describe("media live video samples", () => {
       store.getMeta(videoPath, st.size, Math.floor(st.mtimeMs))?.durationSec
     ).toBeGreaterThan(0)
 
-    // 旧磁盘样图路由均已移除
+    // 关闭预生成开关时触发批量任务应返回 409 提示先开启
+    const offRes = await app.request(
+      "http://127.0.0.1/api/media/directories/video-samples",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-task-request-id": "req-sample-off-0001",
+        },
+        body: JSON.stringify({}),
+      }
+    )
+    expect(offRes.status).toBe(409)
+
+    // 样图管理接口仍可用
     expect(
       (await app.request("http://127.0.0.1/api/media/samples")).status
-    ).toBe(404)
+    ).toBe(200)
     expect(
       (await app.request("http://127.0.0.1/api/media/samples/map")).status
-    ).toBe(404)
+    ).toBe(200)
 
     store.close()
   })

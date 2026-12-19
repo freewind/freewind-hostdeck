@@ -85,5 +85,8 @@ export const dockerColimaTaskTarget = (): string => "docker:colima"
 export const databaseBackupTaskTarget = (): string => "database:backup"
 
 /** 媒体库视频样图生成按规范化目录加锁：同目录互斥，不同目录可并行。 */
+export const mediaVideoSamplesTaskTarget = (dirPath: string): string =>
+  `media:video-samples:${encodeURIComponent(dirPath)}`
+
 /** 空间清理共用一把域级锁：防止同时触发两次批量删除导致统计和结果失真。 */
 export const cleanupTaskTarget = (): string => "cleanup:execute"

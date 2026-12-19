@@ -1,6 +1,7 @@
 import type {
   ActionResponse,
   AddMediaFolderBody,
+  ClearMediaThumbsResponse,
   DeleteMediaDirectoryResponse,
   DeleteMediaItemsResponse,
   MediaBasicItem,
@@ -17,8 +18,18 @@ import type {
   MediaItemsBatchBody,
   MediaItemsBatchResponse,
   MediaLibraryResponse,
+  MediaSamplesDeleteResponse,
+  MediaSamplesListResponse,
+  MediaSamplesMapResponse,
+  MediaSamplesRelinkResponse,
   MediaScanResponse,
+  MediaSettingsResponse,
+  MediaThumbCacheListResponse,
+  MediaThumbPrewarmStatus,
   MediaTrashResponse,
+  MediaVideoSamplesBody,
+  MediaVideoSamplesResult,
+  UpdateMediaSettingsBody,
 } from "@shared/api-contract"
 import { MediaItemSchema } from "@shared/api-contract/schemas/media"
 import { ApiPath } from "@shared/api-path"
@@ -26,8 +37,10 @@ import {
   ApiRequestError,
   assertWriteOnline,
   createDomainClient,
+  taskRequestHeaders,
   unwrapResponse,
 } from "./client"
+import { type Execution, runExecution } from "./execution"
 import { resolveTargetApiPath } from "./host-target"
 import { beginWrite } from "./write-activity"
 
@@ -555,6 +568,142 @@ export const deleteMediaDirectory = async (
     await mediaApi.api.media.directories.delete.$post({
       json: { dirPath, permanent: options?.permanent ?? false },
     })
+  )
+
+export const generateMediaVideoSamples = async (
+  requestId: string,
+  body: MediaVideoSamplesBody
+): Promise<Execution<MediaVideoSamplesResult>> =>
+  runExecution<MediaVideoSamplesResult>(() =>
+    mediaApi.api.media.directories["video-samples"].$post({
+      json: body,
+      header: taskRequestHeaders(requestId),
+    })
+  )
+
+export const fetchMediaSamples = async (): Promise<MediaSamplesListResponse> =>
+  unwrapResponse<MediaSamplesListResponse>(
+    await mediaApi.api.media.samples.$get()
+  )
+
+export const fetchMediaSamplesMap =
+  async (): Promise<MediaSamplesMapResponse> =>
+    unwrapResponse<MediaSamplesMapResponse>(
+      await mediaApi.api.media.samples.map.$get()
+    )
+
+export const relinkMediaSamples =
+  async (): Promise<MediaSamplesRelinkResponse> => {
+    assertWriteOnline()
+    return unwrapResponse<MediaSamplesRelinkResponse>(
+      await mediaApi.api.media.samples.relink.$post()
+    )
+  }
+
+export const cleanupOrphanMediaSamples =
+  async (): Promise<MediaSamplesDeleteResponse> => {
+    assertWriteOnline()
+    return unwrapResponse<MediaSamplesDeleteResponse>(
+      await mediaApi.api.media.samples["cleanup-orphans"].$post()
+    )
+  }
+
+export const clearMediaSamples =
+  async (): Promise<MediaSamplesDeleteResponse> => {
+    assertWriteOnline()
+    return unwrapResponse<MediaSamplesDeleteResponse>(
+      await mediaApi.api.media.samples.$delete()
+    )
+  }
+
+export const deleteMediaSampleGroup = async (
+  fingerprint: string
+): Promise<MediaSamplesDeleteResponse> => {
+  assertWriteOnline()
+  return unwrapResponse<MediaSamplesDeleteResponse>(
+    await mediaApi.api.media.samples[":fingerprint"].$delete({
+      param: { fingerprint },
+    })
+  )
+}
+
+export const mediaSampleThumbUrl = (
+  fingerprint: string,
+  fileName: string
+): string =>
+  resolveTargetApiPath(
+    ApiPath.mediaSampleThumbFile
+      .replace(":fingerprint", encodeURIComponent(fingerprint))
+      .replace(":fileName", encodeURIComponent(fileName))
+  )
+
+export const mediaSampleFileUrl = (
+  fingerprint: string,
+  fileName: string
+): string =>
+  resolveTargetApiPath(
+    ApiPath.mediaSampleRawFile
+      .replace(":fingerprint", encodeURIComponent(fingerprint))
+      .replace(":fileName", encodeURIComponent(fileName))
+  )
+
+export const fetchMediaSettings = async (): Promise<MediaSettingsResponse> =>
+  unwrapResponse<MediaSettingsResponse>(
+    await mediaApi.api.media.settings.$get()
+  )
+
+export const updateMediaSettings = async (
+  body: UpdateMediaSettingsBody
+): Promise<MediaSettingsResponse> => {
+  assertWriteOnline()
+  return unwrapResponse<MediaSettingsResponse>(
+    await mediaApi.api.media.settings.$patch({ json: body })
+  )
+}
+
+export const fetchMediaThumbs =
+  async (): Promise<MediaThumbCacheListResponse> =>
+    unwrapResponse<MediaThumbCacheListResponse>(
+      await mediaApi.api.media.thumbs.$get()
+    )
+
+export const clearMediaThumbs = async (): Promise<ClearMediaThumbsResponse> => {
+  assertWriteOnline()
+  return unwrapResponse<ClearMediaThumbsResponse>(
+    await mediaApi.api.media.thumbs.$delete()
+  )
+}
+
+export const deleteMediaThumbFile = async (
+  fileName: string
+): Promise<ClearMediaThumbsResponse> => {
+  assertWriteOnline()
+  return unwrapResponse<ClearMediaThumbsResponse>(
+    await mediaApi.api.media.thumbs[":fileName"].$delete({
+      param: { fileName },
+    })
+  )
+}
+
+export const startMediaThumbsPrewarm =
+  async (): Promise<MediaThumbPrewarmStatus> => {
+    assertWriteOnline()
+    return unwrapResponse<MediaThumbPrewarmStatus>(
+      await mediaApi.api.media.thumbs.prewarm.$post()
+    )
+  }
+
+export const stopMediaThumbsPrewarm =
+  async (): Promise<MediaThumbPrewarmStatus> => {
+    assertWriteOnline()
+    return unwrapResponse<MediaThumbPrewarmStatus>(
+      await mediaApi.api.media.thumbs.prewarm.stop.$post()
+    )
+  }
+
+export const mediaThumbCacheFileUrl = (fileName: string): string =>
+  resolveTargetApiPath(
+    ApiPath.mediaThumbRawFile.replace(":fileName", encodeURIComponent(fileName))
   )
 
 export const mediaSampleLiveFrameUrl = (

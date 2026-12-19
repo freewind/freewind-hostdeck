@@ -869,6 +869,7 @@ export type ClearOutdatedPermissionsResponse = z.infer<
 
 import type {
   AddMediaFolderBodySchema,
+  ClearMediaThumbsResponseSchema,
   DeleteMediaDirectoryBodySchema,
   DeleteMediaDirectoryResponseSchema,
   DeleteMediaItemsBodySchema,
@@ -896,8 +897,23 @@ import type {
   MediaItemsSortOrderSchema,
   MediaLibraryResponseSchema,
   MediaProbeInfoSchema,
+  MediaSampleGroupSchema,
+  MediaSamplesDeleteResponseSchema,
+  MediaSamplesListResponseSchema,
+  MediaSamplesMapItemSchema,
+  MediaSamplesMapResponseSchema,
+  MediaSamplesRelinkResponseSchema,
   MediaScanResponseSchema,
+  MediaSettingsResponseSchema,
+  MediaThumbCacheItemSchema,
+  MediaThumbCacheListResponseSchema,
+  MediaThumbCacheStatsSchema,
+  MediaThumbPrewarmStatusSchema,
   MediaTrashResponseSchema,
+  MediaVideoSamplesBodySchema,
+  MediaVideoSamplesErrorItemSchema,
+  MediaVideoSamplesResultSchema,
+  UpdateMediaSettingsBodySchema,
 } from "./schemas/media"
 
 export type MediaFolder = z.infer<typeof MediaFolderSchema>
@@ -949,6 +965,42 @@ export type DeleteMediaDirectoryBody = z.infer<
 >
 export type DeleteMediaDirectoryResponse = z.infer<
   typeof DeleteMediaDirectoryResponseSchema
+>
+export type MediaVideoSamplesBody = z.input<typeof MediaVideoSamplesBodySchema>
+export type MediaVideoSamplesErrorItem = z.infer<
+  typeof MediaVideoSamplesErrorItemSchema
+>
+export type MediaVideoSamplesResult = z.infer<
+  typeof MediaVideoSamplesResultSchema
+>
+export type MediaSampleGroup = z.infer<typeof MediaSampleGroupSchema>
+export type MediaSamplesListResponse = z.infer<
+  typeof MediaSamplesListResponseSchema
+>
+export type MediaSamplesMapItem = z.infer<typeof MediaSamplesMapItemSchema>
+export type MediaSamplesMapResponse = z.infer<
+  typeof MediaSamplesMapResponseSchema
+>
+export type MediaSamplesRelinkResponse = z.infer<
+  typeof MediaSamplesRelinkResponseSchema
+>
+export type MediaSamplesDeleteResponse = z.infer<
+  typeof MediaSamplesDeleteResponseSchema
+>
+export type MediaThumbCacheStats = z.infer<typeof MediaThumbCacheStatsSchema>
+export type MediaSettingsResponse = z.infer<typeof MediaSettingsResponseSchema>
+export type UpdateMediaSettingsBody = z.infer<
+  typeof UpdateMediaSettingsBodySchema
+>
+export type ClearMediaThumbsResponse = z.infer<
+  typeof ClearMediaThumbsResponseSchema
+>
+export type MediaThumbCacheItem = z.infer<typeof MediaThumbCacheItemSchema>
+export type MediaThumbCacheListResponse = z.infer<
+  typeof MediaThumbCacheListResponseSchema
+>
+export type MediaThumbPrewarmStatus = z.infer<
+  typeof MediaThumbPrewarmStatusSchema
 >
 
 import type {

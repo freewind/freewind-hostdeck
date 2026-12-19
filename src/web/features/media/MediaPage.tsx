@@ -6,13 +6,17 @@ import {
   FileText,
   Film,
   Heart,
+  Image,
   Images,
+  LayoutGrid,
   type LucideIcon,
   Music,
   Trash2,
 } from "lucide-react"
 import { useState } from "react"
 import { MediaLibraryPanel } from "./MediaLibraryPanel"
+import { MediaSamplesPanel } from "./MediaSamplesPanel"
+import { MediaThumbsPanel } from "./MediaThumbsPanel"
 import {
   MEDIA_FILTER_OPTIONS,
   type MediaSection,
@@ -107,78 +111,116 @@ export const MediaPageView = ({
               <Trash2 className="size-3.5" aria-hidden="true" />
               <span>回收站</span>
             </Button>
+            <Button
+              type="button"
+              variant={section === "thumbs" ? "secondary" : "ghost"}
+              size="xs"
+              aria-pressed={section === "thumbs"}
+              onClick={() => onChangeSection("thumbs")}
+              className={
+                section === "thumbs"
+                  ? "bg-background text-foreground shadow-xs hover:bg-background"
+                  : "text-muted-foreground hover:text-foreground"
+              }
+            >
+              <Image className="size-3.5" aria-hidden="true" />
+              <span>缩略图</span>
+            </Button>
+            <Button
+              type="button"
+              variant={section === "samples" ? "secondary" : "ghost"}
+              size="xs"
+              aria-pressed={section === "samples"}
+              onClick={() => onChangeSection("samples")}
+              className={
+                section === "samples"
+                  ? "bg-background text-foreground shadow-xs hover:bg-background"
+                  : "text-muted-foreground hover:text-foreground"
+              }
+            >
+              <LayoutGrid className="size-3.5" aria-hidden="true" />
+              <span>样图</span>
+            </Button>
           </fieldset>
         ) : null}
       </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <fieldset
-          aria-label="筛选显示的媒体类型"
-          className="m-0 flex flex-wrap items-center gap-3 border-0 p-0"
-        >
-          {MEDIA_FILTER_OPTIONS.map((item) => {
-            const Icon = KIND_ICONS[item.key]
-            const checked = kinds.includes(item.key)
-            const id = `media-kind-switch-${item.key}`
-            return (
+      {section === "thumbs" || section === "samples" ? null : (
+        <div className="flex flex-wrap items-center gap-3">
+          <fieldset
+            aria-label="筛选显示的媒体类型"
+            className="m-0 flex flex-wrap items-center gap-3 border-0 p-0"
+          >
+            {MEDIA_FILTER_OPTIONS.map((item) => {
+              const Icon = KIND_ICONS[item.key]
+              const checked = kinds.includes(item.key)
+              const id = `media-kind-switch-${item.key}`
+              return (
+                <label
+                  key={item.key}
+                  htmlFor={id}
+                  className="flex cursor-pointer items-center gap-1.5 text-xs font-medium select-none"
+                >
+                  <Switch
+                    id={id}
+                    size="sm"
+                    aria-label={item.label}
+                    checked={checked}
+                    onCheckedChange={(nextChecked) => {
+                      const next = nextChecked
+                        ? [...kinds, item.key]
+                        : kinds.filter((k) => k !== item.key)
+                      if (next.length > 0) {
+                        onChangeKinds(next)
+                      }
+                    }}
+                  />
+                  <Icon
+                    className="size-3.5 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <span>{item.label}</span>
+                </label>
+              )
+            })}
+          </fieldset>
+          {onChangeShowFileName ? (
+            <>
+              <span className="h-4 w-px bg-border" aria-hidden="true" />
               <label
-                key={item.key}
-                htmlFor={id}
+                htmlFor="media-show-filename-switch"
                 className="flex cursor-pointer items-center gap-1.5 text-xs font-medium select-none"
               >
                 <Switch
-                  id={id}
+                  id="media-show-filename-switch"
                   size="sm"
-                  aria-label={item.label}
-                  checked={checked}
-                  onCheckedChange={(nextChecked) => {
-                    const next = nextChecked
-                      ? [...kinds, item.key]
-                      : kinds.filter((k) => k !== item.key)
-                    if (next.length > 0) {
-                      onChangeKinds(next)
-                    }
-                  }}
+                  aria-label="显示文件名"
+                  checked={showFileName}
+                  onCheckedChange={(checked) => onChangeShowFileName(checked)}
                 />
-                <Icon
+                <FileText
                   className="size-3.5 text-muted-foreground"
                   aria-hidden="true"
                 />
-                <span>{item.label}</span>
+                <span>显示文件名</span>
               </label>
-            )
-          })}
-        </fieldset>
-        {onChangeShowFileName ? (
-          <>
-            <span className="h-4 w-px bg-border" aria-hidden="true" />
-            <label
-              htmlFor="media-show-filename-switch"
-              className="flex cursor-pointer items-center gap-1.5 text-xs font-medium select-none"
-            >
-              <Switch
-                id="media-show-filename-switch"
-                size="sm"
-                aria-label="显示文件名"
-                checked={showFileName}
-                onCheckedChange={(checked) => onChangeShowFileName(checked)}
-              />
-              <FileText
-                className="size-3.5 text-muted-foreground"
-                aria-hidden="true"
-              />
-              <span>显示文件名</span>
-            </label>
-          </>
-        ) : null}
-      </div>
+            </>
+          ) : null}
+        </div>
+      )}
     </header>
 
     <div className="min-h-0 flex-1 overflow-hidden">
-      <MediaLibraryPanel
-        visibleKinds={kinds}
-        showFileName={showFileName}
-        mode={section}
-      />
+      {section === "thumbs" ? (
+        <MediaThumbsPanel />
+      ) : section === "samples" ? (
+        <MediaSamplesPanel />
+      ) : (
+        <MediaLibraryPanel
+          visibleKinds={kinds}
+          showFileName={showFileName}
+          mode={section}
+        />
+      )}
     </div>
   </div>
 )

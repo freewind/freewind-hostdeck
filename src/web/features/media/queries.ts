@@ -1,25 +1,43 @@
-import type { MediaItem, MediaLibraryResponse } from "@shared/api-contract"
+import type {
+  MediaItem,
+  MediaLibraryResponse,
+  UpdateMediaSettingsBody,
+} from "@shared/api-contract"
 import {
   addMediaFolder,
+  cleanupOrphanMediaSamples,
+  clearMediaSamples,
+  clearMediaThumbs,
   deleteMediaDirectory,
   deleteMediaFolder,
   deleteMediaItems,
+  deleteMediaSampleGroup,
+  deleteMediaThumbFile,
   discoverMediaFoldersStream,
   fetchMediaFolders,
+  fetchMediaSamples,
+  fetchMediaSamplesMap,
+  fetchMediaSettings,
+  fetchMediaThumbs,
   fetchMediaTrash,
   type MediaDiscoverProgress,
   type MediaLibraryLoadProgress,
   type MediaScanProgress,
   queryMediaItemsBasicStream,
+  relinkMediaSamples,
   scanMediaLibraryStream,
   setMediaFavorites,
   setMediaTrashed,
+  startMediaThumbsPrewarm,
+  stopMediaThumbsPrewarm,
+  updateMediaSettings,
   uploadMediaFile,
 } from "@shared/client-api"
-import { describeError } from "@shared/format"
+import { describeError, formatBytes } from "@shared/format"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { fsIndexKeys } from "@web/features/fs-index/queries"
 import { isMediaItemInDir } from "@web/features/media/MediaDirectoryTreePicker"
+import { mediaThumbLoader } from "@web/features/media/thumbLoader"
 import { useState } from "react"
 import { toast } from "sonner"
 
@@ -28,6 +46,202 @@ export const mediaKeys = {
   library: () => ["media", "library"] as const,
   trash: () => ["media", "trash"] as const,
   discover: () => ["media", "discover"] as const,
+  settings: () => ["media", "settings"] as const,
+  thumbs: () => ["media", "thumbs"] as const,
+  samples: () => ["media", "samples"] as const,
+  samplesMap: () => ["media", "samples", "map"] as const,
+}
+
+export const useMediaSettingsQuery = (enabled = true) =>
+  useQuery({
+    queryKey: mediaKeys.settings(),
+    queryFn: () => fetchMediaSettings(),
+    enabled,
+  })
+
+export const useMediaThumbsQuery = (enabled = true) =>
+  useQuery({
+    queryKey: mediaKeys.thumbs(),
+    queryFn: () => fetchMediaThumbs(),
+    enabled,
+    refetchInterval: (query) =>
+      query.state.data?.prewarm.running ? 2_000 : false,
+  })
+
+export const useStartMediaThumbsPrewarm = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => startMediaThumbsPrewarm(),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: mediaKeys.thumbs() })
+      toast.success("已开始后台自动生成缩略图")
+    },
+    onError: (error) => {
+      toast.error(describeError(error))
+    },
+  })
+}
+
+export const useStopMediaThumbsPrewarm = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => stopMediaThumbsPrewarm(),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: mediaKeys.thumbs() })
+      toast.success("已停止后台预热")
+    },
+    onError: (error) => {
+      toast.error(describeError(error))
+    },
+  })
+}
+
+export const useUpdateMediaSettings = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: UpdateMediaSettingsBody) => updateMediaSettings(body),
+    onSuccess: (data, variables) => {
+      queryClient.setQueryData(mediaKeys.settings(), data)
+      void queryClient.invalidateQueries({ queryKey: mediaKeys.thumbs() })
+      if (variables.thumbSize !== undefined) {
+        mediaThumbLoader.clearCache()
+        toast.success(`缩略图预设边长已更新为 ${data.thumbSize}px`)
+      } else if (variables.thumbCacheEnabled !== undefined) {
+        toast.success(
+          data.thumbCacheEnabled
+            ? "已开启缩略图预生成与磁盘缓存"
+            : "已切换为缩略图实时内存生成"
+        )
+      } else if (variables.sampleCacheEnabled !== undefined) {
+        toast.success(
+          data.sampleCacheEnabled
+            ? "已开启视频样图预生成与磁盘缓存"
+            : "已切换为视频样图实时内存截帧"
+        )
+      }
+    },
+    onError: (error) => {
+      toast.error(describeError(error))
+    },
+  })
+}
+
+export const useClearMediaThumbs = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => clearMediaThumbs(),
+    onSuccess: (result) => {
+      mediaThumbLoader.clearCache()
+      void queryClient.invalidateQueries({ queryKey: mediaKeys.settings() })
+      void queryClient.invalidateQueries({ queryKey: mediaKeys.thumbs() })
+      toast.success(
+        result.deletedCount > 0
+          ? `已清空 ${result.deletedCount} 个缩略图（释放 ${formatBytes(result.freedBytes)}）`
+          : result.message
+      )
+    },
+    onError: (error) => {
+      toast.error(describeError(error))
+    },
+  })
+}
+
+export const useDeleteMediaThumbFile = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (fileName: string) => deleteMediaThumbFile(fileName),
+    onSuccess: (result) => {
+      mediaThumbLoader.clearCache()
+      void queryClient.invalidateQueries({ queryKey: mediaKeys.settings() })
+      void queryClient.invalidateQueries({ queryKey: mediaKeys.thumbs() })
+      toast.success(
+        `${result.message}（释放 ${formatBytes(result.freedBytes)}）`
+      )
+    },
+    onError: (error) => {
+      toast.error(describeError(error))
+    },
+  })
+}
+
+export const useMediaSamplesQuery = (enabled = true) =>
+  useQuery({
+    queryKey: mediaKeys.samples(),
+    queryFn: () => fetchMediaSamples(),
+    enabled,
+  })
+
+export const useMediaSamplesMapQuery = (enabled = true) =>
+  useQuery({
+    queryKey: mediaKeys.samplesMap(),
+    queryFn: () => fetchMediaSamplesMap(),
+    enabled,
+  })
+
+export const useRelinkMediaSamples = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => relinkMediaSamples(),
+    onSuccess: (result) => {
+      void queryClient.invalidateQueries({ queryKey: mediaKeys.samples() })
+      toast.success(result.message)
+    },
+    onError: (error) => {
+      toast.error(describeError(error))
+    },
+  })
+}
+
+export const useCleanupOrphanMediaSamples = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => cleanupOrphanMediaSamples(),
+    onSuccess: (result) => {
+      void queryClient.invalidateQueries({ queryKey: mediaKeys.samples() })
+      toast.success(
+        result.deletedGroups > 0
+          ? `${result.message}（释放 ${formatBytes(result.freedBytes)}）`
+          : result.message
+      )
+    },
+    onError: (error) => {
+      toast.error(describeError(error))
+    },
+  })
+}
+
+export const useClearMediaSamples = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => clearMediaSamples(),
+    onSuccess: (result) => {
+      void queryClient.invalidateQueries({ queryKey: mediaKeys.samples() })
+      toast.success(
+        result.deletedFiles > 0
+          ? `${result.message}（释放 ${formatBytes(result.freedBytes)}）`
+          : result.message
+      )
+    },
+    onError: (error) => {
+      toast.error(describeError(error))
+    },
+  })
+}
+
+export const useDeleteMediaSampleGroup = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (fingerprint: string) => deleteMediaSampleGroup(fingerprint),
+    onSuccess: (result) => {
+      void queryClient.invalidateQueries({ queryKey: mediaKeys.samples() })
+      toast.success(
+        `${result.message}（释放 ${formatBytes(result.freedBytes)}）`
+      )
+    },
+    onError: (error) => {
+      toast.error(describeError(error))
+    },
+  })
 }
 
 export const useMediaLibraryQuery = (enabled = true) => {

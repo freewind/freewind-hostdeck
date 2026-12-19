@@ -24,6 +24,7 @@ import { resolveThumbConcurrency } from "./transfer"
 const tempDirs: string[] = []
 const servers: http.Server[] = []
 const originalTrashDir = process.env.HOSTDECK_TRASH_DIR
+const originalThumbCacheDir = process.env.HOSTDECK_THUMB_CACHE_DIR
 
 const createTempDir = (prefix: string): string => {
   const dir = mkdtempSync(path.join(os.tmpdir(), prefix))
@@ -46,6 +47,11 @@ afterEach(async () => {
     delete process.env.HOSTDECK_TRASH_DIR
   } else {
     process.env.HOSTDECK_TRASH_DIR = originalTrashDir
+  }
+  if (originalThumbCacheDir === undefined) {
+    delete process.env.HOSTDECK_THUMB_CACHE_DIR
+  } else {
+    process.env.HOSTDECK_THUMB_CACHE_DIR = originalThumbCacheDir
   }
   await Promise.all(
     servers.splice(0).map(
@@ -711,7 +717,19 @@ describe("media library endpoints", () => {
     )
     expect(thumb304.status).toBe(304)
 
-    // 9. 实时内存缩略图固定按服务端预设 320px 最大边长生成，忽略客户端 ?s= 参数
+    // 9. 默认实时内存生成，固定按服务端预设 320px 输出，开启开关后落盘并可管理缓存
+    process.env.HOSTDECK_THUMB_CACHE_DIR = createTempDir("cm-media-thumbs-")
+    const settingsInitRes = await fetch(`${base}/api/media/settings`)
+    expect(settingsInitRes.status).toBe(200)
+    const settingsInit = (await settingsInitRes.json()) as {
+      thumbSize: number
+      thumbCacheEnabled: boolean
+      sampleCacheEnabled: boolean
+    }
+    expect(settingsInit.thumbSize).toBe(320)
+    expect(settingsInit.thumbCacheEnabled).toBe(false)
+    expect(settingsInit.sampleCacheEnabled).toBe(false)
+
     const widePngPath = path.join(photosDir, "wide-sample.png")
     await sharp({
       create: {
@@ -729,8 +747,9 @@ describe("media library endpoints", () => {
     )
     expect(wideThumbRes.status).toBe(200)
     expect(wideThumbRes.headers.get("content-type")).toBe("image/jpeg")
-    const wideThumbBuf = Buffer.from(await wideThumbRes.arrayBuffer())
-    const wideMeta = await sharp(wideThumbBuf).metadata()
+    const wideMeta = await sharp(
+      Buffer.from(await wideThumbRes.arrayBuffer())
+    ).metadata()
     expect(wideMeta.width).toBe(320)
     expect(wideMeta.height).toBe(160)
 
@@ -745,9 +764,30 @@ describe("media library endpoints", () => {
     expect(ignoredSizeMeta.width).toBe(320)
     expect(ignoredSizeMeta.height).toBe(160)
 
-    // 旧的设置与缓存管理端点已移除
-    expect((await fetch(`${base}/api/media/settings`)).status).toBe(404)
-    expect((await fetch(`${base}/api/media/thumbs`)).status).toBe(404)
+    // 开启预生成缓存后，请求缩略图会落盘到 media-thumbs 并可通过管理接口列出和清空
+    const enableRes = await fetch(`${base}/api/media/settings`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ thumbCacheEnabled: true }),
+    })
+    expect(enableRes.status).toBe(200)
+    const cachedThumbRes = await fetch(
+      `${base}/api/media/thumb/${encodeURIComponent(wideItemId)}`
+    )
+    expect(cachedThumbRes.status).toBe(200)
+    const listRes = await fetch(`${base}/api/media/thumbs`)
+    expect(listRes.status).toBe(200)
+    const thumbList = (await listRes.json()) as {
+      fileCount: number
+      items: Array<{ name: string }>
+    }
+    expect(thumbList.fileCount).toBe(1)
+    const clearRes = await fetch(`${base}/api/media/thumbs`, {
+      method: "DELETE",
+    })
+    expect(clearRes.status).toBe(200)
+    const cleared = (await clearRes.json()) as { deletedCount: number }
+    expect(cleared.deletedCount).toBe(1)
 
     store.close()
   })

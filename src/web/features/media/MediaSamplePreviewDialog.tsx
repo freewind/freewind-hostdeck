@@ -1,4 +1,8 @@
-import { mediaSampleLiveFrameUrl } from "@shared/client-api"
+import {
+  mediaSampleFileUrl,
+  mediaSampleLiveFrameUrl,
+  mediaSampleThumbUrl,
+} from "@shared/client-api"
 import { Button } from "@web/components/ui/button"
 import {
   Dialog,
@@ -17,11 +21,22 @@ import { useEffect, useState } from "react"
 import { MediaPhotoPreviewImage } from "./MediaPhotoPreviewImage"
 import { MediaThumbImage } from "./MediaThumbImage"
 
+export type MediaSamplePreviewSource =
+  | {
+      kind: "stored"
+      fingerprint: string
+      files: string[]
+    }
+  | {
+      kind: "live"
+      itemId: string
+      count: number
+    }
+
 export type MediaSamplePreviewState = {
   title: string
   subtitle?: string
-  itemId: string
-  count: number
+  source: MediaSamplePreviewSource
   index: number
 }
 
@@ -30,15 +45,61 @@ type MediaSamplePreviewDialogProps = {
   onChange: (next: MediaSamplePreviewState | null) => void
 }
 
+type SampleFrameEntry = {
+  key: string
+  label: string
+  downloadName: string
+  thumbUrl: string
+  originalUrl: string
+}
+
+const buildFrameEntry = (
+  source: MediaSamplePreviewSource,
+  index: number,
+  title: string
+): SampleFrameEntry | null => {
+  if (source.kind === "stored") {
+    const fileName = source.files[index]
+    if (!fileName) return null
+    return {
+      key: `${source.fingerprint}/${fileName}`,
+      label: fileName,
+      downloadName: `${title}-${fileName}`,
+      thumbUrl: mediaSampleThumbUrl(source.fingerprint, fileName),
+      originalUrl: mediaSampleFileUrl(source.fingerprint, fileName),
+    }
+  }
+  const frameNumber = index + 1
+  if (frameNumber < 1 || frameNumber > source.count) return null
+  return {
+    key: `live:${source.itemId}:${source.count}:${frameNumber}`,
+    label: `第 ${frameNumber} 帧`,
+    downloadName: `${title}-sample-${String(frameNumber).padStart(2, "0")}.jpg`,
+    thumbUrl: mediaSampleLiveFrameUrl(source.itemId, frameNumber, {
+      count: source.count,
+    }),
+    originalUrl: mediaSampleLiveFrameUrl(source.itemId, frameNumber, {
+      count: source.count,
+      full: true,
+    }),
+  }
+}
+
 export const MediaSamplePreviewDialog = ({
   state,
   onChange,
 }: MediaSamplePreviewDialogProps) => {
   const [zoomedKey, setZoomedKey] = useState<string | null>(null)
-  const total = state?.count ?? 0
+  const total = state
+    ? state.source.kind === "stored"
+      ? state.source.files.length
+      : state.source.count
+    : 0
   const index = state ? Math.min(Math.max(0, state.index), total - 1) : 0
-  const frameNumber = index + 1
-  const currentKey = state ? `${state.itemId}:${total}:${frameNumber}` : null
+  const current = state
+    ? buildFrameEntry(state.source, index, state.title)
+    : null
+  const currentKey = current?.key ?? null
   const zoomed = currentKey !== null && zoomedKey === currentKey
 
   const toggleZoom = () => {
@@ -67,15 +128,12 @@ export const MediaSamplePreviewDialog = ({
     onChange({ ...state, index: (index + delta + total) % total })
   }
 
-  const thumbUrl = state
-    ? mediaSampleLiveFrameUrl(state.itemId, frameNumber, { count: total })
-    : ""
-  const originalUrl = state
-    ? mediaSampleLiveFrameUrl(state.itemId, frameNumber, {
-        count: total,
-        full: true,
-      })
-    : ""
+  const stripEntries =
+    state && total > 1
+      ? Array.from({ length: total }, (_, i) =>
+          buildFrameEntry(state.source, i, state.title)
+        ).filter((entry): entry is SampleFrameEntry => entry !== null)
+      : []
 
   return (
     <Dialog
@@ -91,7 +149,7 @@ export const MediaSamplePreviewDialog = ({
         className="overflow-hidden p-3 sm:p-4"
         style={{ width: "min(94vw, 1024px)", maxWidth: "calc(100vw - 2rem)" }}
       >
-        {state ? (
+        {state && current ? (
           <div className="flex min-w-0 flex-col gap-3">
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 pr-8">
               <div className="min-w-0 flex-1">
@@ -99,7 +157,7 @@ export const MediaSamplePreviewDialog = ({
                   {state.title}
                 </DialogTitle>
                 <DialogDescription className="truncate text-xs">
-                  {`${frameNumber} / ${total} · 第 ${frameNumber} 帧${state.subtitle ? ` · ${state.subtitle}` : ""}`}
+                  {`${index + 1} / ${total} · ${current.label}${state.subtitle ? ` · ${state.subtitle}` : ""}`}
                 </DialogDescription>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
@@ -122,8 +180,8 @@ export const MediaSamplePreviewDialog = ({
                   size="sm"
                   render={
                     <a
-                      href={originalUrl}
-                      download={`${state.title}-sample-${String(frameNumber).padStart(2, "0")}.jpg`}
+                      href={current.originalUrl}
+                      download={current.downloadName}
                     />
                   }
                 >
@@ -145,9 +203,9 @@ export const MediaSamplePreviewDialog = ({
                 }
               >
                 <MediaPhotoPreviewImage
-                  thumbUrl={thumbUrl}
-                  originalUrl={originalUrl}
-                  alt={`${state.title} 样图 ${frameNumber}`}
+                  thumbUrl={current.thumbUrl}
+                  originalUrl={current.originalUrl}
+                  alt={`${state.title} 样图 ${index + 1}`}
                   zoomed={zoomed}
                 />
               </button>
@@ -177,36 +235,32 @@ export const MediaSamplePreviewDialog = ({
               ) : null}
             </div>
 
-            {total > 1 ? (
+            {stripEntries.length > 1 ? (
               <div className="flex w-full min-w-0 gap-1.5 overflow-x-auto pb-1">
-                {Array.from({ length: total }, (_, i) => i + 1).map(
-                  (num, i) => (
-                    <button
-                      key={num}
-                      type="button"
-                      aria-label={`切换到第 ${num} 张样图`}
-                      aria-current={i === index}
-                      onClick={() => {
-                        setZoomedKey(null)
-                        onChange({ ...state, index: i })
-                      }}
-                      className={`h-14 w-20 shrink-0 cursor-pointer overflow-hidden rounded border bg-muted/30 transition ${
-                        i === index
-                          ? "ring-2 ring-primary ring-offset-1"
-                          : "opacity-70 hover:opacity-100"
-                      }`}
-                    >
-                      <MediaThumbImage
-                        url={mediaSampleLiveFrameUrl(state.itemId, num, {
-                          count: total,
-                        })}
-                        alt={`第 ${num} 帧`}
-                        ignoreScrollPause
-                        className="size-full object-cover"
-                      />
-                    </button>
-                  )
-                )}
+                {stripEntries.map((entry, i) => (
+                  <button
+                    key={entry.key}
+                    type="button"
+                    aria-label={`切换到第 ${i + 1} 张样图`}
+                    aria-current={i === index}
+                    onClick={() => {
+                      setZoomedKey(null)
+                      onChange({ ...state, index: i })
+                    }}
+                    className={`h-14 w-20 shrink-0 cursor-pointer overflow-hidden rounded border bg-muted/30 transition ${
+                      i === index
+                        ? "ring-2 ring-primary ring-offset-1"
+                        : "opacity-70 hover:opacity-100"
+                    }`}
+                  >
+                    <MediaThumbImage
+                      url={entry.thumbUrl}
+                      alt={entry.label}
+                      ignoreScrollPause
+                      className="size-full object-cover"
+                    />
+                  </button>
+                ))}
               </div>
             ) : null}
           </div>

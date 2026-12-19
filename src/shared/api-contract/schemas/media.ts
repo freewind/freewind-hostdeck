@@ -6,6 +6,74 @@ export const DEFAULT_MEDIA_THUMB_SIZE = 320
 export const MIN_MEDIA_THUMB_SIZE = 64
 export const MAX_MEDIA_THUMB_SIZE = 1600
 
+export const MediaThumbCacheStatsSchema = z.object({
+  dir: z.string(),
+  fileCount: z.number().int().min(0),
+  totalBytes: z.number().int().min(0),
+})
+
+export const MediaSettingsResponseSchema = z.object({
+  thumbSize: z
+    .number()
+    .int()
+    .min(MIN_MEDIA_THUMB_SIZE)
+    .max(MAX_MEDIA_THUMB_SIZE),
+  thumbCacheEnabled: z.boolean(),
+  sampleCacheEnabled: z.boolean(),
+  thumbCache: MediaThumbCacheStatsSchema,
+})
+
+export const UpdateMediaSettingsBodySchema = z.object({
+  thumbSize: z
+    .number()
+    .int()
+    .min(MIN_MEDIA_THUMB_SIZE)
+    .max(MAX_MEDIA_THUMB_SIZE)
+    .optional(),
+  thumbCacheEnabled: z.boolean().optional(),
+  sampleCacheEnabled: z.boolean().optional(),
+})
+
+export const ClearMediaThumbsResponseSchema = z.object({
+  deletedCount: z.number().int().min(0),
+  freedBytes: z.number().int().min(0),
+  message: z.string(),
+})
+
+export const MediaThumbFileNameParamsSchema = z.object({
+  fileName: z.string().trim().min(1),
+})
+
+export const MediaThumbCacheItemSchema = z.object({
+  name: z.string(),
+  kind: z.enum(["photos", "videos", "other"]),
+  edge: z.number().int().nullable(),
+  size: z.number().int().min(0),
+  mtimeMs: z.number(),
+})
+
+export const MediaThumbPrewarmStatusSchema = z.object({
+  running: z.boolean(),
+  thumbSize: z
+    .number()
+    .int()
+    .min(MIN_MEDIA_THUMB_SIZE)
+    .max(MAX_MEDIA_THUMB_SIZE),
+  total: z.number().int().min(0),
+  done: z.number().int().min(0),
+  generated: z.number().int().min(0),
+  skipped: z.number().int().min(0),
+  failed: z.number().int().min(0),
+})
+
+export const MediaThumbCacheListResponseSchema = z.object({
+  dir: z.string(),
+  fileCount: z.number().int().min(0),
+  totalBytes: z.number().int().min(0),
+  items: z.array(MediaThumbCacheItemSchema),
+  prewarm: MediaThumbPrewarmStatusSchema,
+})
+
 export const MediaKindSchema = z.enum(MEDIA_KINDS)
 
 export const MediaFolderPathParamsSchema = z.object({
@@ -285,4 +353,85 @@ export const MediaDiscoverResponseSchema = z.object({
   truncated: z.boolean(),
   indexedAt: z.number().nullable(),
   dirs: z.array(MediaDiscoverDirSchema),
+})
+
+export const MediaVideoSamplesBodySchema = z.object({
+  /** 可选目录路径；省略时递归处理全部已配置媒体库目录。 */
+  dirPath: z.string().trim().min(1, "缺少目录路径").optional(),
+  /** 每个视频生成的等分点样图张数（1~100，默认 12）。 */
+  count: z.number().int().min(1).max(100).default(12),
+  /** 可选最大宽度（像素，不放大；留空保持原视频显示分辨率）。 */
+  maxWidth: z.number().int().min(64).max(7680).nullable().optional(),
+  /** 单个视频截帧并发数（1~16，默认 4）。 */
+  jobs: z.number().int().min(1).max(16).default(4),
+  /** 目标样图已存在时是否覆盖（默认跳过已有非空图片）。 */
+  overwrite: z.boolean().default(false),
+})
+
+export const MediaVideoSamplesErrorItemSchema = z.object({
+  videoPath: z.string(),
+  message: z.string(),
+})
+
+export const MediaVideoSamplesResultSchema = z.object({
+  dirPath: z.string(),
+  totalVideos: z.number().int().min(0),
+  okVideos: z.number().int().min(0),
+  failVideos: z.number().int().min(0),
+  createdImages: z.number().int().min(0),
+  skippedImages: z.number().int().min(0),
+  failedImages: z.number().int().min(0),
+  errors: z.array(MediaVideoSamplesErrorItemSchema),
+  message: z.string(),
+})
+
+export const MediaSampleFingerprintParamsSchema = z.object({
+  fingerprint: z.string().regex(/^[0-9a-f]{24}$/, "非法视频指纹"),
+})
+
+export const MediaSampleGroupSchema = z.object({
+  fingerprint: z.string(),
+  videoPath: z.string(),
+  videoName: z.string(),
+  size: z.number().int().min(0),
+  mtimeMs: z.number(),
+  count: z.number().int().min(0),
+  totalBytes: z.number().int().min(0),
+  files: z.array(z.string()),
+  updatedAt: z.number(),
+  orphan: z.boolean(),
+})
+
+export const MediaSamplesListResponseSchema = z.object({
+  dir: z.string(),
+  groupCount: z.number().int().min(0),
+  orphanCount: z.number().int().min(0),
+  fileCount: z.number().int().min(0),
+  totalBytes: z.number().int().min(0),
+  items: z.array(MediaSampleGroupSchema),
+})
+
+export const MediaSamplesMapItemSchema = z.object({
+  videoPath: z.string(),
+  fingerprint: z.string(),
+  files: z.array(z.string()),
+})
+
+export const MediaSamplesMapResponseSchema = z.object({
+  items: z.array(MediaSamplesMapItemSchema),
+})
+
+export const MediaSamplesRelinkResponseSchema = z.object({
+  checkedOrphans: z.number().int().min(0),
+  candidateVideos: z.number().int().min(0),
+  relinkedCount: z.number().int().min(0),
+  remainingOrphans: z.number().int().min(0),
+  message: z.string(),
+})
+
+export const MediaSamplesDeleteResponseSchema = z.object({
+  deletedGroups: z.number().int().min(0),
+  deletedFiles: z.number().int().min(0),
+  freedBytes: z.number().int().min(0),
+  message: z.string(),
 })

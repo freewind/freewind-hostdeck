@@ -425,8 +425,11 @@ export const MediaSampleGroupsView = ({
                           setPreviewState({
                             title: item.name,
                             subtitle: item.path,
-                            itemId: item.id,
-                            count: LIVE_SAMPLE_COUNT,
+                            source: {
+                              kind: "live",
+                              itemId: item.id,
+                              count: LIVE_SAMPLE_COUNT,
+                            },
                             index: idx,
                           })
                         }

@@ -3,9 +3,18 @@ import { mkdirSync } from "node:fs"
 import path from "node:path"
 import { DatabaseSync } from "node:sqlite"
 import { CACHE_DATABASE_FILE, SETTINGS_DATABASE_FILE } from "@server/env"
-import type { MediaFolder, MediaProbeInfo } from "@shared/api-contract"
+import {
+  DEFAULT_MEDIA_THUMB_SIZE,
+  MAX_MEDIA_THUMB_SIZE,
+  type MediaFolder,
+  type MediaProbeInfo,
+  MIN_MEDIA_THUMB_SIZE,
+} from "@shared/api-contract"
 
 const UNIFIED_FOLDER_KIND = "all"
+const THUMB_SIZE_SETTING_KEY = "thumb_size"
+const THUMB_CACHE_ENABLED_SETTING_KEY = "thumb_cache_enabled"
+const SAMPLE_CACHE_ENABLED_SETTING_KEY = "sample_cache_enabled"
 
 const SETTINGS_SCHEMA = `
   CREATE TABLE IF NOT EXISTS media_folder (
@@ -30,6 +39,20 @@ const SETTINGS_SCHEMA = `
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS media_sample (
+    fingerprint TEXT PRIMARY KEY,
+    video_path TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    mtime_ms INTEGER NOT NULL,
+    count INTEGER NOT NULL,
+    total_bytes INTEGER NOT NULL,
+    files_json TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_media_sample_path
+    ON media_sample (video_path);
+  CREATE INDEX IF NOT EXISTS idx_media_sample_size
+    ON media_sample (size);
 `
 
 const CACHE_SCHEMA = `
@@ -514,6 +537,182 @@ export class MediaStore {
     this.settingsDb
       .prepare("DELETE FROM media_trash WHERE path = ? OR path LIKE ?")
       .run(normalized, `${normalized}/%`)
+  }
+
+  getThumbSize(): number {
+    const row = this.settingsDb
+      .prepare("SELECT value FROM media_setting WHERE key = ?")
+      .get(THUMB_SIZE_SETTING_KEY) as { value: string } | undefined
+    const parsed = row ? Number(row.value) : Number.NaN
+    if (!Number.isInteger(parsed)) return DEFAULT_MEDIA_THUMB_SIZE
+    return Math.min(
+      MAX_MEDIA_THUMB_SIZE,
+      Math.max(MIN_MEDIA_THUMB_SIZE, parsed)
+    )
+  }
+
+  setThumbSize(size: number): number {
+    const clamped = Math.min(
+      MAX_MEDIA_THUMB_SIZE,
+      Math.max(MIN_MEDIA_THUMB_SIZE, Math.round(size))
+    )
+    this.settingsDb
+      .prepare(
+        "INSERT INTO media_setting (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+      )
+      .run(THUMB_SIZE_SETTING_KEY, String(clamped))
+    return clamped
+  }
+
+  getThumbCacheEnabled(): boolean {
+    const row = this.settingsDb
+      .prepare("SELECT value FROM media_setting WHERE key = ?")
+      .get(THUMB_CACHE_ENABLED_SETTING_KEY) as { value: string } | undefined
+    return row?.value === "1"
+  }
+
+  setThumbCacheEnabled(enabled: boolean): boolean {
+    this.settingsDb
+      .prepare(
+        "INSERT INTO media_setting (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+      )
+      .run(THUMB_CACHE_ENABLED_SETTING_KEY, enabled ? "1" : "0")
+    return enabled
+  }
+
+  getSampleCacheEnabled(): boolean {
+    const row = this.settingsDb
+      .prepare("SELECT value FROM media_setting WHERE key = ?")
+      .get(SAMPLE_CACHE_ENABLED_SETTING_KEY) as { value: string } | undefined
+    return row?.value === "1"
+  }
+
+  setSampleCacheEnabled(enabled: boolean): boolean {
+    this.settingsDb
+      .prepare(
+        "INSERT INTO media_setting (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+      )
+      .run(SAMPLE_CACHE_ENABLED_SETTING_KEY, enabled ? "1" : "0")
+    return enabled
+  }
+
+  upsertMediaSample(input: MediaSampleRecord): void {
+    this.settingsDb
+      .prepare(
+        `INSERT INTO media_sample (
+          fingerprint, video_path, size, mtime_ms, count, total_bytes, files_json, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(fingerprint) DO UPDATE SET
+          video_path = excluded.video_path,
+          size = excluded.size,
+          mtime_ms = excluded.mtime_ms,
+          count = excluded.count,
+          total_bytes = excluded.total_bytes,
+          files_json = excluded.files_json,
+          updated_at = excluded.updated_at`
+      )
+      .run(
+        input.fingerprint,
+        input.videoPath,
+        input.size,
+        Math.floor(input.mtimeMs),
+        input.count,
+        input.totalBytes,
+        JSON.stringify(input.files),
+        input.updatedAt
+      )
+  }
+
+  getMediaSample(fingerprint: string): MediaSampleRecord | null {
+    const row = this.settingsDb
+      .prepare("SELECT * FROM media_sample WHERE fingerprint = ?")
+      .get(fingerprint) as MediaSampleRow | undefined
+    return row ? toSampleRecord(row) : null
+  }
+
+  getMediaSampleByPath(videoPath: string): MediaSampleRecord | null {
+    const row = this.settingsDb
+      .prepare(
+        "SELECT * FROM media_sample WHERE video_path = ? ORDER BY updated_at DESC LIMIT 1"
+      )
+      .get(videoPath) as MediaSampleRow | undefined
+    return row ? toSampleRecord(row) : null
+  }
+
+  listMediaSamples(): MediaSampleRecord[] {
+    const rows = this.settingsDb
+      .prepare(
+        "SELECT * FROM media_sample ORDER BY updated_at DESC, video_path ASC"
+      )
+      .all() as MediaSampleRow[]
+    return rows.map(toSampleRecord)
+  }
+
+  updateMediaSampleLocation(
+    fingerprint: string,
+    videoPath: string,
+    mtimeMs: number,
+    updatedAt: number
+  ): void {
+    this.settingsDb
+      .prepare(
+        "UPDATE media_sample SET video_path = ?, mtime_ms = ?, updated_at = ? WHERE fingerprint = ?"
+      )
+      .run(videoPath, Math.floor(mtimeMs), updatedAt, fingerprint)
+  }
+
+  deleteMediaSample(fingerprint: string): void {
+    this.settingsDb
+      .prepare("DELETE FROM media_sample WHERE fingerprint = ?")
+      .run(fingerprint)
+  }
+
+  deleteAllMediaSamples(): void {
+    this.settingsDb.prepare("DELETE FROM media_sample").run()
+  }
+}
+
+export type MediaSampleRecord = {
+  fingerprint: string
+  videoPath: string
+  size: number
+  mtimeMs: number
+  count: number
+  totalBytes: number
+  files: string[]
+  updatedAt: number
+}
+
+type MediaSampleRow = {
+  fingerprint: string
+  video_path: string
+  size: number
+  mtime_ms: number
+  count: number
+  total_bytes: number
+  files_json: string
+  updated_at: number
+}
+
+const toSampleRecord = (row: MediaSampleRow): MediaSampleRecord => {
+  let files: string[] = []
+  try {
+    const parsed = JSON.parse(row.files_json) as unknown
+    if (Array.isArray(parsed)) {
+      files = parsed.filter((x): x is string => typeof x === "string")
+    }
+  } catch {
+    files = []
+  }
+  return {
+    fingerprint: row.fingerprint,
+    videoPath: row.video_path,
+    size: row.size,
+    mtimeMs: row.mtime_ms,
+    count: row.count,
+    totalBytes: row.total_bytes,
+    files,
+    updatedAt: row.updated_at,
   }
 }
 

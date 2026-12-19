@@ -168,9 +168,13 @@ export const summarizeOpenApiRoutes = (): SelfInspectOverview["routes"] => {
 export const collectSelfInspectOverview =
   async (): Promise<SelfInspectOverview> => {
     const memory = process.memoryUsage()
+    const thumbsDir =
+      process.env.HOSTDECK_THUMB_CACHE_DIR ??
+      path.join(DATA_DIR, "media-thumbs")
     const backupsDir = path.join(DATA_DIR, "backups")
 
     const directories = await Promise.all([
+      measureDirectory("media-thumbs", "缩略图缓存", thumbsDir),
       measureDirectory("logduck-queue", "LogDuck 待发队列", LOGDUCK_QUEUE_DIR),
       measureDirectory("backups", "数据库备份", backupsDir),
       measureDirectory("models", "本地模型", MODELS_DIR),

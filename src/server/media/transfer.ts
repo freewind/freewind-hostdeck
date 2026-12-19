@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process"
+import { createHash } from "node:crypto"
 import {
   createReadStream,
   createWriteStream,
@@ -13,6 +14,7 @@ import {
   statSync,
   unlinkSync,
   utimesSync,
+  writeFileSync,
 } from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -27,7 +29,13 @@ import {
 } from "@server/common/hono"
 import { logduck } from "@server/common/logduck/client"
 import { PublicOperationError } from "@server/common/public-error"
-import { DEFAULT_MEDIA_THUMB_SIZE } from "@shared/api-contract"
+import { DATA_DIR } from "@server/env"
+import {
+  DEFAULT_MEDIA_THUMB_SIZE,
+  type MediaThumbCacheItem,
+  type MediaThumbCacheListResponse,
+  type MediaThumbCacheStats,
+} from "@shared/api-contract"
 import { API_BASE } from "@shared/api-path"
 import { detectMediaKind, type MediaKind } from "@shared/media"
 import type { Context } from "hono"
@@ -40,19 +48,13 @@ import {
   LifoAbortableQueue,
   ThumbTaskAbortError,
 } from "./thumb-queue"
+import {
+  computeSampleTimestamps,
+  resolveSampleFilePath,
+  sampleFileMimeType,
+} from "./video-samples"
 
-/** 等分计算视频样图的时间戳列表。 */
-export const computeSampleTimestamps = (
-  duration: number,
-  count: number
-): number[] => {
-  const result: number[] = []
-  for (let i = 1; i <= count; i += 1) {
-    const t = (duration * i) / (count + 1)
-    result.push(Math.min(Math.max(0, t), Math.max(0, duration - 0.05)))
-  }
-  return result
-}
+export { computeSampleTimestamps }
 
 type SharpFn = typeof SharpModule
 
@@ -73,10 +75,216 @@ const loadSharp = (): Promise<SharpFn | null> => {
 }
 
 const execFileAsync = promisify(execFile)
+const resolveThumbCacheDir = (): string =>
+  path.resolve(
+    process.env.HOSTDECK_THUMB_CACHE_DIR ?? path.join(DATA_DIR, "media-thumbs")
+  )
 const THUMB_CACHE_CONTROL = "private, max-age=86400"
 const STREAM_CACHE_CONTROL = "private, max-age=86400"
 const STREAM_BUDGET_MS = 1000
 const THUMB_SLOW_WARN_MS = 500
+
+export const getMediaThumbCacheStats = (): MediaThumbCacheStats => {
+  const thumbCacheDir = resolveThumbCacheDir()
+  if (!existsSync(thumbCacheDir)) {
+    return { dir: thumbCacheDir, fileCount: 0, totalBytes: 0 }
+  }
+  let fileCount = 0
+  let totalBytes = 0
+  try {
+    const entries = readdirSync(thumbCacheDir, { withFileTypes: true })
+    for (const entry of entries) {
+      if (!entry.isFile()) continue
+      try {
+        const stat = statSync(path.join(thumbCacheDir, entry.name))
+        fileCount += 1
+        totalBytes += stat.size
+      } catch {
+        // 忽略并发删除中的文件
+      }
+    }
+  } catch {
+    // 忽略目录不可读
+  }
+  return { dir: thumbCacheDir, fileCount, totalBytes }
+}
+
+const isSafeThumbFileName = (fileName: string): boolean =>
+  fileName.length > 0 &&
+  !fileName.includes("/") &&
+  !fileName.includes("\\") &&
+  !fileName.includes("..") &&
+  path.basename(fileName) === fileName
+
+const parseThumbFileMeta = (
+  name: string
+): Pick<MediaThumbCacheItem, "kind" | "edge"> => {
+  const kind: MediaThumbCacheItem["kind"] = name.startsWith("photos-")
+    ? "photos"
+    : name.startsWith("videos-")
+      ? "videos"
+      : "other"
+  const edgeMatch = /-(?:e|w)(\d+)(?:-t\d+)?\.jpg$/i.exec(name)
+  const edge = edgeMatch?.[1] ? Number(edgeMatch[1]) : null
+  return {
+    kind,
+    edge: edge !== null && Number.isInteger(edge) ? edge : null,
+  }
+}
+
+export const listMediaThumbCacheItems = (): Omit<
+  MediaThumbCacheListResponse,
+  "prewarm"
+> => {
+  const thumbCacheDir = resolveThumbCacheDir()
+  if (!existsSync(thumbCacheDir)) {
+    return { dir: thumbCacheDir, fileCount: 0, totalBytes: 0, items: [] }
+  }
+  const items: MediaThumbCacheItem[] = []
+  let totalBytes = 0
+  try {
+    const entries = readdirSync(thumbCacheDir, { withFileTypes: true })
+    for (const entry of entries) {
+      if (!entry.isFile() || entry.name.endsWith(".tmp.jpg")) continue
+      try {
+        const stat = statSync(path.join(thumbCacheDir, entry.name))
+        const { kind, edge } = parseThumbFileMeta(entry.name)
+        items.push({
+          name: entry.name,
+          kind,
+          edge,
+          size: stat.size,
+          mtimeMs: Math.floor(stat.mtimeMs),
+        })
+        totalBytes += stat.size
+      } catch {
+        // 忽略并发删除中的文件
+      }
+    }
+  } catch {
+    // 忽略目录不可读
+  }
+  items.sort((a, b) => b.mtimeMs - a.mtimeMs || a.name.localeCompare(b.name))
+  return {
+    dir: thumbCacheDir,
+    fileCount: items.length,
+    totalBytes,
+    items,
+  }
+}
+
+export const deleteMediaThumbCacheFile = (
+  fileName: string
+): { deletedCount: number; freedBytes: number } => {
+  if (!isSafeThumbFileName(fileName)) {
+    throw new PublicOperationError(400, "非法缩略图文件名")
+  }
+  const thumbCacheDir = resolveThumbCacheDir()
+  const fullPath = path.join(thumbCacheDir, fileName)
+  if (!existsSync(fullPath)) {
+    throw new PublicOperationError(404, "缩略图文件不存在")
+  }
+  const stat = lstatSync(fullPath)
+  if (stat.isSymbolicLink() || !stat.isFile()) {
+    throw new PublicOperationError(400, "目标不是普通缩略图文件")
+  }
+  unlinkSync(fullPath)
+  return { deletedCount: 1, freedBytes: stat.size }
+}
+
+export const clearMediaThumbCache = (): {
+  deletedCount: number
+  freedBytes: number
+} => {
+  const thumbCacheDir = resolveThumbCacheDir()
+  if (!existsSync(thumbCacheDir)) {
+    return { deletedCount: 0, freedBytes: 0 }
+  }
+  let deletedCount = 0
+  let freedBytes = 0
+  const entries = readdirSync(thumbCacheDir, { withFileTypes: true })
+  for (const entry of entries) {
+    if (!entry.isFile()) continue
+    const fullPath = path.join(thumbCacheDir, entry.name)
+    try {
+      const stat = statSync(fullPath)
+      unlinkSync(fullPath)
+      deletedCount += 1
+      freedBytes += stat.size
+    } catch {
+      // 忽略并发已删文件
+    }
+  }
+  return { deletedCount, freedBytes }
+}
+
+export const hasThumbCacheFile = (
+  kind: MediaKind,
+  filePath: string,
+  mtimeMs: number,
+  maxEdge: number
+): boolean => {
+  const thumbKey = createHash("sha256")
+    .update(filePath)
+    .digest("hex")
+    .slice(0, 24)
+  const thumbPath = path.join(
+    resolveThumbCacheDir(),
+    `${kind}-${thumbKey}-${Math.floor(mtimeMs)}-e${maxEdge}.jpg`
+  )
+  return existsSync(thumbPath)
+}
+
+export const isThumbQueueBusy = (): boolean => thumbQueue.isBusy
+
+export const waitThumbQueueIdle = (signal?: AbortSignal): Promise<void> =>
+  thumbQueue.waitUntilIdle(signal)
+
+export const generateThumbFile = async (
+  kind: MediaKind,
+  filePath: string,
+  mtimeMs: number,
+  options?: {
+    maxEdge?: number
+    timeSec?: number
+    signal?: AbortSignal
+  }
+): Promise<string | null> => {
+  const thumbCacheDir = resolveThumbCacheDir()
+  mkdirSync(thumbCacheDir, { recursive: true })
+  const maxEdge = options?.maxEdge ?? DEFAULT_MEDIA_THUMB_SIZE
+  const hasSeekTime =
+    kind === "videos" &&
+    typeof options?.timeSec === "number" &&
+    Number.isFinite(options.timeSec) &&
+    options.timeSec >= 0
+  const seekBucket = hasSeekTime
+    ? Math.max(0, Math.round(options?.timeSec ?? 0))
+    : null
+  const thumbKey = createHash("sha256")
+    .update(filePath)
+    .digest("hex")
+    .slice(0, 24)
+  const thumbPath = path.join(
+    thumbCacheDir,
+    seekBucket !== null
+      ? `${kind}-${thumbKey}-${Math.floor(mtimeMs)}-e${maxEdge}-t${seekBucket}.jpg`
+      : `${kind}-${thumbKey}-${Math.floor(mtimeMs)}-e${maxEdge}.jpg`
+  )
+  if (existsSync(thumbPath)) return thumbPath
+
+  const buf = await generateThumbBuffer(kind, filePath, mtimeMs, options)
+  if (!buf) return null
+  const tmpPath = `${thumbPath}.${process.pid}.${Date.now()}.tmp.jpg`
+  try {
+    writeFileSync(tmpPath, buf)
+    renameSync(tmpPath, thumbPath)
+    return thumbPath
+  } catch {
+    rmSync(tmpPath, { force: true })
+    return existsSync(thumbPath) ? thumbPath : null
+  }
+}
 
 /** 按本机可用核数动态计算缩略图并发（取一半并限制在 1~6），兼顾多核速度与防打爆 CPU。 */
 export const resolveThumbConcurrency = (
@@ -862,6 +1070,102 @@ export const registerMediaTransferEndpoints = (
   app: AppHono,
   store: MediaStore
 ): void => {
+  app.get(`${API_BASE}/media/thumbs/file/:fileName`, (c) => {
+    const fileName = c.req.param("fileName") ?? ""
+    if (!isSafeThumbFileName(fileName)) {
+      return c.json({ message: "非法缩略图文件名" }, 400)
+    }
+    const fullPath = path.join(resolveThumbCacheDir(), fileName)
+    if (!existsSync(fullPath)) {
+      return c.json({ message: "缩略图文件不存在" }, 404)
+    }
+    const lst = lstatSync(fullPath)
+    if (lst.isSymbolicLink() || !lst.isFile()) {
+      return c.json({ message: "目标不是普通文件" }, 400)
+    }
+    return serveThumbFile(c, fullPath, "image/jpeg")
+  })
+
+  app.get(
+    `${API_BASE}/media/samples/thumb/:fingerprint/:fileName`,
+    async (c) => {
+      const fingerprint = c.req.param("fingerprint") ?? ""
+      const fileName = c.req.param("fileName") ?? ""
+      const fullPath = resolveSampleFilePath(fingerprint, fileName)
+      if (!fullPath) {
+        return c.json({ message: "样图文件不存在" }, 404)
+      }
+      const stat = statSync(fullPath)
+      const maxEdge = store.getThumbSize()
+      if (store.getThumbCacheEnabled()) {
+        let thumbPath: string | null
+        try {
+          thumbPath = await generateThumbFile(
+            "photos",
+            fullPath,
+            Math.floor(stat.mtimeMs),
+            { maxEdge, signal: c.req.raw.signal }
+          )
+        } catch (error) {
+          if (isAbortError(error) || c.req.raw.signal.aborted) {
+            return new Response(null, { status: 499 })
+          }
+          throw error
+        }
+        return serveThumbFile(
+          c,
+          thumbPath ?? fullPath,
+          thumbPath ? "image/jpeg" : sampleFileMimeType(fileName)
+        )
+      }
+      const etag = `"${stat.size}-${Math.floor(stat.mtimeMs)}-e${maxEdge}"`
+      if (matchesIfNoneMatch(c.req.header("if-none-match"), etag)) {
+        return new Response(null, {
+          status: 304,
+          headers: {
+            "Cache-Control": THUMB_CACHE_CONTROL,
+            ETag: etag,
+            "Last-Modified": stat.mtime.toUTCString(),
+          },
+        })
+      }
+      let thumbBuf: Buffer | null
+      try {
+        thumbBuf = await generateThumbBuffer(
+          "photos",
+          fullPath,
+          Math.floor(stat.mtimeMs),
+          { maxEdge, signal: c.req.raw.signal }
+        )
+      } catch (error) {
+        if (isAbortError(error) || c.req.raw.signal.aborted) {
+          return new Response(null, { status: 499 })
+        }
+        throw error
+      }
+      if (!thumbBuf) {
+        return serveThumbFile(c, fullPath, sampleFileMimeType(fileName))
+      }
+      return serveThumbBuffer(
+        c,
+        thumbBuf,
+        "image/jpeg",
+        etag,
+        stat.mtime.toUTCString()
+      )
+    }
+  )
+
+  app.get(`${API_BASE}/media/samples/file/:fingerprint/:fileName`, (c) => {
+    const fingerprint = c.req.param("fingerprint") ?? ""
+    const fileName = c.req.param("fileName") ?? ""
+    const fullPath = resolveSampleFilePath(fingerprint, fileName)
+    if (!fullPath) {
+      return c.json({ message: "样图文件不存在" }, 404)
+    }
+    return serveThumbFile(c, fullPath, sampleFileMimeType(fileName))
+  })
+
   app.get(`${API_BASE}/media/samples/live/:itemId/:index`, async (c) => {
     const itemId = c.req.param("itemId") ?? ""
     const item = resolveMediaItemById(store, itemId)
@@ -879,8 +1183,89 @@ export const registerMediaTransferEndpoints = (
       return c.json({ message: "样图序号无效" }, 400)
     }
     const full = c.req.query("full") === "1"
-    const maxEdge = DEFAULT_MEDIA_THUMB_SIZE
+    const maxEdge = store.getThumbSize()
     const stat = statSync(item.path)
+
+    // 开启样图预生成时，优先读取已落盘的样图文件（zero ffmpeg）
+    if (store.getSampleCacheEnabled()) {
+      const stored = store.getMediaSampleByPath(item.path)
+      const storedFileName = stored?.files[index - 1]
+      if (stored && storedFileName) {
+        const storedPath = resolveSampleFilePath(
+          stored.fingerprint,
+          storedFileName
+        )
+        if (storedPath) {
+          if (full) {
+            return serveThumbFile(
+              c,
+              storedPath,
+              sampleFileMimeType(storedFileName)
+            )
+          }
+          const storedStat = statSync(storedPath)
+          if (store.getThumbCacheEnabled()) {
+            try {
+              const thumbPath = await generateThumbFile(
+                "photos",
+                storedPath,
+                Math.floor(storedStat.mtimeMs),
+                { maxEdge, signal: c.req.raw.signal }
+              )
+              return serveThumbFile(
+                c,
+                thumbPath ?? storedPath,
+                thumbPath ? "image/jpeg" : sampleFileMimeType(storedFileName)
+              )
+            } catch (error) {
+              if (isAbortError(error) || c.req.raw.signal.aborted) {
+                return new Response(null, { status: 499 })
+              }
+              throw error
+            }
+          }
+          const etag = `"${storedStat.size}-${Math.floor(storedStat.mtimeMs)}-e${maxEdge}"`
+          if (matchesIfNoneMatch(c.req.header("if-none-match"), etag)) {
+            return new Response(null, {
+              status: 304,
+              headers: {
+                "Cache-Control": THUMB_CACHE_CONTROL,
+                ETag: etag,
+                "Last-Modified": storedStat.mtime.toUTCString(),
+              },
+            })
+          }
+          try {
+            const thumbBuf = await generateThumbBuffer(
+              "photos",
+              storedPath,
+              Math.floor(storedStat.mtimeMs),
+              { maxEdge, signal: c.req.raw.signal }
+            )
+            if (thumbBuf) {
+              return serveThumbBuffer(
+                c,
+                thumbBuf,
+                "image/jpeg",
+                etag,
+                storedStat.mtime.toUTCString()
+              )
+            }
+          } catch (error) {
+            if (isAbortError(error) || c.req.raw.signal.aborted) {
+              return new Response(null, { status: 499 })
+            }
+            throw error
+          }
+          return serveThumbFile(
+            c,
+            storedPath,
+            sampleFileMimeType(storedFileName)
+          )
+        }
+      }
+    }
+
     const modeTag = full ? "full" : `e${maxEdge}`
     const etag = `"live-${stat.size}-${Math.floor(stat.mtimeMs)}-n${count}-i${index}-${modeTag}"`
     if (matchesIfNoneMatch(c.req.header("if-none-match"), etag)) {
@@ -944,7 +1329,7 @@ export const registerMediaTransferEndpoints = (
     if (item.kind === "photos" && item.ext === "svg") {
       return serveThumbFile(c, item.path, "image/svg+xml")
     }
-    const maxEdge = DEFAULT_MEDIA_THUMB_SIZE
+    const maxEdge = store.getThumbSize()
     const rawTime = c.req.query("t")
     const parsedTime = rawTime !== undefined ? Number(rawTime) : Number.NaN
     const timeSec =
@@ -966,13 +1351,33 @@ export const registerMediaTransferEndpoints = (
     }
     const queueActive = thumbQueue.activeCount
     const queuePending = thumbQueue.pendingCount
-    let thumbBuf: Buffer | null
+    const useDiskCache = store.getThumbCacheEnabled()
+    let thumbPath: string | null = null
+    let thumbBuf: Buffer | null = null
     try {
-      thumbBuf = await generateThumbBuffer(item.kind, item.path, item.mtimeMs, {
-        maxEdge,
-        timeSec,
-        signal: c.req.raw.signal,
-      })
+      if (useDiskCache) {
+        thumbPath = await generateThumbFile(
+          item.kind,
+          item.path,
+          item.mtimeMs,
+          {
+            maxEdge,
+            timeSec,
+            signal: c.req.raw.signal,
+          }
+        )
+      } else {
+        thumbBuf = await generateThumbBuffer(
+          item.kind,
+          item.path,
+          item.mtimeMs,
+          {
+            maxEdge,
+            timeSec,
+            signal: c.req.raw.signal,
+          }
+        )
+      }
     } catch (error) {
       if (isAbortError(error) || c.req.raw.signal.aborted) {
         return new Response(null, { status: 499 })
@@ -987,12 +1392,15 @@ export const registerMediaTransferEndpoints = (
         extra: {
           kind: item.kind,
           ext: item.ext,
-          live: true,
+          live: !useDiskCache,
           queue_active: queueActive,
           queue_pending: queuePending,
           budget_ms: THUMB_SLOW_WARN_MS,
         },
       })
+    }
+    if (thumbPath) {
+      return serveThumbFile(c, thumbPath, "image/jpeg")
     }
     if (thumbBuf) {
       return serveThumbBuffer(
