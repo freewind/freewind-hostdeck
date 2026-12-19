@@ -66,6 +66,8 @@ import {
   ArrowRight,
   Boxes,
   CheckSquare,
+  ChevronDown,
+  ChevronRight,
   Coffee,
   FileText,
   FolderArchive,
@@ -180,6 +182,9 @@ export const CleanupPage = () => {
   const [sortMode, setSortMode] = useState<SortMode>("size")
   const [sizeFilter, setSizeFilter] = useState<SizeFilter>("all")
   const [ageFilter, setAgeFilter] = useState<AgeFilter>("all")
+  const [expandedPaths, setExpandedPaths] = useState<Set<string>>(
+    () => new Set()
+  )
   const [deleteMode, setDeleteMode] = useState<CleanupDeleteMode>("permanent")
   // 确认弹窗的待删除目标（整类或单项），不走先勾选再删除
   const [pendingDelete, setPendingDelete] = useState<{
@@ -609,11 +614,21 @@ export const CleanupPage = () => {
     void cleanupAction.run({ paths, mode: deleteMode })
   }
 
+  const toggleExpanded = (targetPath: string) => {
+    setExpandedPaths((prev) => {
+      const next = new Set(prev)
+      if (next.has(targetPath)) next.delete(targetPath)
+      else next.add(targetPath)
+      return next
+    })
+  }
+
   const openCategoryDetail = (catId: CleanupCategory) => {
     setActiveCategory(catId)
     setSearchText("")
     setSizeFilter("all")
     setAgeFilter("all")
+    setExpandedPaths(new Set())
   }
 
   const homeDir = scanData?.homeDir ?? ""
@@ -1310,78 +1325,95 @@ export const CleanupPage = () => {
                 </Empty>
               ) : (
                 <div className="min-h-0 flex-1 divide-y overflow-y-auto rounded-md border">
-                  {detailItems.map((item) => (
-                    <div
-                      key={item.path}
-                      className="flex items-start gap-3 px-4 py-2.5 hover:bg-muted/30"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="truncate text-sm font-medium">
-                            {item.groupLabel ?? item.name}
-                          </span>
-                          {item.groupLabel && item.groupLabel !== item.name ? (
-                            <Badge
-                              variant="outline"
-                              className="font-mono text-[11px]"
+                  {detailItems.map((item) => {
+                    const expanded = expandedPaths.has(item.path)
+                    return (
+                      <div key={item.path} className="hover:bg-muted/30">
+                        <div className="flex items-center gap-2 px-3 py-2">
+                          <button
+                            type="button"
+                            aria-expanded={expanded}
+                            className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                            onClick={() => toggleExpanded(item.path)}
+                          >
+                            {expanded ? (
+                              <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
+                            ) : (
+                              <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
+                            )}
+                            <span
+                              className="truncate text-sm font-medium"
+                              title={item.path}
                             >
-                              {item.name}
-                            </Badge>
-                          ) : null}
-                          <Badge variant="outline" className="text-[11px]">
-                            {item.source === "fs-index"
-                              ? "fs-index"
-                              : "缓存目录"}
-                          </Badge>
-                          {item.recommended ? (
-                            <Badge variant="secondary">推荐</Badge>
-                          ) : null}
+                              {item.groupLabel ?? item.name}
+                            </span>
+                            {item.groupLabel &&
+                            item.groupLabel !== item.name ? (
+                              <Badge
+                                variant="outline"
+                                className="shrink-0 font-mono text-[11px]"
+                              >
+                                {item.name}
+                              </Badge>
+                            ) : null}
+                          </button>
+                          <div className="flex shrink-0 items-center gap-2">
+                            {deleteTarget === item.path ? (
+                              <span className="flex items-center gap-1 text-xs text-destructive">
+                                <LoaderCircle className="size-3.5 animate-spin" />
+                                删除中
+                              </span>
+                            ) : (
+                              <>
+                                <div className="text-right font-mono text-sm">
+                                  {renderSizeCell(item)}
+                                </div>
+                                <Button
+                                  size="icon-sm"
+                                  variant="ghost"
+                                  className="text-destructive hover:text-destructive"
+                                  disabled={isDeleting}
+                                  aria-label={`删除 ${item.path}`}
+                                  title="删除此项"
+                                  onClick={() =>
+                                    setPendingDelete({
+                                      title: `确认删除「${item.groupLabel ?? item.name}」？`,
+                                      category: item.category,
+                                      items: [item],
+                                    })
+                                  }
+                                >
+                                  <Trash2 className="size-3.5" />
+                                </Button>
+                              </>
+                            )}
+                          </div>
                         </div>
-                        <div
-                          className="mt-0.5 break-all font-mono text-xs text-muted-foreground"
-                          title={item.path}
-                        >
-                          {shortPath(item.path, homeDir)}
-                        </div>
-                        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-                          <span>{item.reason}</span>
-                          <span>{item.hint}</span>
-                          <span>最近修改：{formatAgeDays(item.mtimeMs)}</span>
-                        </div>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-2">
-                        {deleteTarget === item.path ? (
-                          <span className="flex items-center gap-1 text-xs text-destructive">
-                            <LoaderCircle className="size-3.5 animate-spin" />
-                            删除中
-                          </span>
-                        ) : (
-                          <>
-                            <div className="text-right font-mono text-sm">
-                              {renderSizeCell(item)}
+                        {expanded ? (
+                          <div className="flex flex-col gap-1 border-t bg-muted/20 px-9 py-2 text-xs text-muted-foreground">
+                            <div className="break-all font-mono">
+                              {shortPath(item.path, homeDir)}
                             </div>
-                            <Button
-                              size="icon-sm"
-                              variant="ghost"
-                              className="text-destructive hover:text-destructive"
-                              disabled={isDeleting}
-                              aria-label={`删除 ${item.path}`}
-                              title="删除此项"
-                              onClick={() =>
-                                setPendingDelete({
-                                  title: `确认删除「${item.groupLabel ?? item.name}」？`,
-                                  category: item.category,
-                                  items: [item],
-                                })
-                              }
-                            >
-                              <Trash2 className="size-3.5" />
-                            </Button>
-                          </>
-                        )}
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                              <Badge variant="outline" className="text-[11px]">
+                                {item.source === "fs-index"
+                                  ? "fs-index"
+                                  : "缓存目录"}
+                              </Badge>
+                              {item.recommended ? (
+                                <Badge variant="secondary">推荐</Badge>
+                              ) : null}
+                              <span>{item.reason}</span>
+                              <span>{item.hint}</span>
+                              <span>
+                                最近修改：{formatAgeDays(item.mtimeMs)}
+                              </span>
+                            </div>
+                          </div>
+                        ) : null}
                       </div>
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
               )}
             </>
