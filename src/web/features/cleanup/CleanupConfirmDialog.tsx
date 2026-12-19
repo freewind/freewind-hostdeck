@@ -10,12 +10,21 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@web/components/ui/alert-dialog"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@web/components/ui/select"
 
 type CleanupConfirmDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
+  title?: string
   items: CleanupItem[]
   mode: CleanupDeleteMode
+  onModeChange: (mode: CleanupDeleteMode) => void
   estimatedBytes: number
   unknownSizeCount: number
   hasMediumRisk: boolean
@@ -28,8 +37,10 @@ const PREVIEW_LIMIT = 8
 export const CleanupConfirmDialog = ({
   open,
   onOpenChange,
+  title,
   items,
   mode,
+  onModeChange,
   estimatedBytes,
   unknownSizeCount,
   hasMediumRisk,
@@ -39,17 +50,29 @@ export const CleanupConfirmDialog = ({
   const isPermanent = mode === "permanent"
   const previewItems = items.slice(0, PREVIEW_LIMIT)
   const remaining = Math.max(0, items.length - previewItems.length)
+  const isSingle = items.length === 1
+  const resolvedTitle =
+    title ??
+    (isSingle
+      ? isPermanent
+        ? "确认永久删除此项？"
+        : "确认移到废纸篓？"
+      : isPermanent
+        ? `确认永久删除这 ${items.length} 项？`
+        : `确认将这 ${items.length} 项移到废纸篓？`)
   const actionLabel = isPermanent
-    ? `永久删除 ${items.length} 项`
-    : `移到废纸篓 ${items.length} 项`
+    ? isSingle
+      ? "永久删除"
+      : `永久删除 ${items.length} 项`
+    : isSingle
+      ? "移到废纸篓"
+      : `移到废纸篓 ${items.length} 项`
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>
-            {isPermanent ? "确认永久删除所选垃圾？" : "确认移到废纸篓？"}
-          </AlertDialogTitle>
+          <AlertDialogTitle>{resolvedTitle}</AlertDialogTitle>
           <AlertDialogDescription>
             即将{isPermanent ? "永久删除" : "移到废纸篓"}{" "}
             <strong className="text-foreground">{items.length}</strong> 项，
@@ -64,7 +87,7 @@ export const CleanupConfirmDialog = ({
                   : ""}
               </>
             ) : (
-              "当前已选项尚未测出体积"
+              "当前目标尚未测出体积"
             )}
             。
             {isPermanent
@@ -103,18 +126,32 @@ export const CleanupConfirmDialog = ({
           </div>
         </div>
 
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={busy}>取消</AlertDialogCancel>
-          <AlertDialogAction
-            disabled={busy || items.length === 0}
-            variant={isPermanent ? "destructive" : "default"}
-            onClick={(event) => {
-              event.preventDefault()
-              onConfirm()
-            }}
+        <AlertDialogFooter className="sm:items-center sm:justify-between">
+          <Select
+            value={mode}
+            onValueChange={(value) => onModeChange(value as CleanupDeleteMode)}
           >
-            {busy ? "正在提交…" : actionLabel}
-          </AlertDialogAction>
+            <SelectTrigger className="w-32 text-xs" aria-label="删除方式">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="permanent">永久删除</SelectItem>
+              <SelectItem value="trash">移到废纸篓</SelectItem>
+            </SelectContent>
+          </Select>
+          <div className="flex items-center justify-end gap-2">
+            <AlertDialogCancel disabled={busy}>取消</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={busy || items.length === 0}
+              variant={isPermanent ? "destructive" : "default"}
+              onClick={(event) => {
+                event.preventDefault()
+                onConfirm()
+              }}
+            >
+              {busy ? "正在提交…" : actionLabel}
+            </AlertDialogAction>
+          </div>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

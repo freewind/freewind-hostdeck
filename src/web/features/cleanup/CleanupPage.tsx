@@ -27,7 +27,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@web/components/ui/card"
-import { Checkbox } from "@web/components/ui/checkbox"
 import {
   Empty,
   EmptyDescription,
@@ -112,6 +111,7 @@ type MeasuringState = {
   label: string
   done: number
   total: number
+  byCategory: Partial<Record<CleanupCategory, { done: number; total: number }>>
 }
 
 const formatAgeDays = (mtimeMs: number | null): string => {
@@ -147,16 +147,17 @@ export const CleanupPage = () => {
   const [measuring, setMeasuring] = useState<MeasuringState | null>(null)
   const measureRunRef = useRef(0)
 
-  // 明细页筛选、排序与选中状态
+  // 明细页筛选与排序状态
   const [searchText, setSearchText] = useState("")
   const [sortMode, setSortMode] = useState<SortMode>("size")
   const [sizeFilter, setSizeFilter] = useState<SizeFilter>("all")
   const [ageFilter, setAgeFilter] = useState<AgeFilter>("all")
-  const [selectedPaths, setSelectedPaths] = useState<Set<string>>(
-    () => new Set()
-  )
   const [deleteMode, setDeleteMode] = useState<CleanupDeleteMode>("permanent")
-  const [confirmOpen, setConfirmOpen] = useState(false)
+  // 确认弹窗的待删除目标（整类或单项），不走先勾选再删除
+  const [pendingDelete, setPendingDelete] = useState<{
+    title?: string
+    items: CleanupItem[]
+  } | null>(null)
 
   // 组件卸载时取消进行中的后续批次写入
   useEffect(() => {
@@ -221,6 +222,7 @@ export const CleanupPage = () => {
         label: `正在准备「${options.label}」…`,
         done: 0,
         total: 0,
+        byCategory: {},
       })
 
       try {
@@ -266,15 +268,27 @@ export const CleanupPage = () => {
           jvm: 7,
           python: 8,
         }
-        const orderedPaths = [...candidates]
-          .sort((a, b) => priority[a.category] - priority[b.category])
-          .map((item) => item.path)
+        const orderedCandidates = [...candidates].sort(
+          (a, b) => priority[a.category] - priority[b.category]
+        )
+        const orderedPaths = orderedCandidates.map((item) => item.path)
+        const pathToCategory = new Map<string, CleanupCategory>(
+          orderedCandidates.map((item) => [item.path, item.category])
+        )
+        const byCategory: Partial<
+          Record<CleanupCategory, { done: number; total: number }>
+        > = {}
+        for (const item of orderedCandidates) {
+          const prev = byCategory[item.category] ?? { done: 0, total: 0 }
+          byCategory[item.category] = { done: prev.done, total: prev.total + 1 }
+        }
 
         setMeasuring({
           activeCategories: catSet,
           label: options.label,
           done: 0,
           total: orderedPaths.length,
+          byCategory: { ...byCategory },
         })
 
         let done = 0
@@ -299,11 +313,18 @@ export const CleanupPage = () => {
             toast.error(`部分目录测量失败：${describeError(error)}`)
           }
           done += batch.length
+          for (const p of batch) {
+            const cat = pathToCategory.get(p)
+            if (!cat) continue
+            const prev = byCategory[cat] ?? { done: 0, total: 0 }
+            byCategory[cat] = { done: prev.done + 1, total: prev.total }
+          }
           setMeasuring({
             activeCategories: catSet,
             label: options.label,
             done,
             total: orderedPaths.length,
+            byCategory: { ...byCategory },
           })
         }
 
@@ -343,8 +364,7 @@ export const CleanupPage = () => {
     target: cleanupTaskTarget(),
     run: (requestId, payload) => executeCleanup(requestId, payload),
     onCompleted: (result) => {
-      setConfirmOpen(false)
-      setSelectedPaths(new Set())
+      setPendingDelete(null)
       const actionText = result.mode === "trash" ? "已移到废纸篓" : "已永久删除"
       const reclaimedText =
         result.reclaimedBytes > 0
@@ -500,61 +520,24 @@ export const CleanupPage = () => {
     return sorted
   }, [activeCategory, mergedItems, searchText, sizeFilter, ageFilter, sortMode])
 
-  const selectedItems = useMemo(
-    () => mergedItems.filter((item) => selectedPaths.has(item.path)),
-    [mergedItems, selectedPaths]
+  const confirmItems = pendingDelete?.items ?? []
+  const confirmBytes = useMemo(
+    () => confirmItems.reduce((sum, it) => sum + (it.sizeBytes ?? 0), 0),
+    [confirmItems]
   )
-  const selectedBytes = useMemo(
-    () => selectedItems.reduce((sum, it) => sum + (it.sizeBytes ?? 0), 0),
-    [selectedItems]
+  const confirmUnknownCount = useMemo(
+    () => confirmItems.filter((it) => it.sizeBytes === null).length,
+    [confirmItems]
   )
-  const selectedUnknownCount = useMemo(
-    () => selectedItems.filter((it) => it.sizeBytes === null).length,
-    [selectedItems]
+  const confirmHasMediumRisk = useMemo(
+    () => confirmItems.some((it) => it.riskLevel === "medium"),
+    [confirmItems]
   )
-  const selectedHasMediumRisk = useMemo(
-    () => selectedItems.some((it) => it.riskLevel === "medium"),
-    [selectedItems]
-  )
-
-  const toggleItem = (targetPath: string, checked: boolean) => {
-    setSelectedPaths((prev) => {
-      const next = new Set(prev)
-      if (checked) next.add(targetPath)
-      else next.delete(targetPath)
-      return next
-    })
-  }
-
-  const toggleBatch = (items: CleanupItem[]) => {
-    const allChecked =
-      items.length > 0 && items.every((item) => selectedPaths.has(item.path))
-    setSelectedPaths((prev) => {
-      const next = new Set(prev)
-      for (const item of items) {
-        if (allChecked) next.delete(item.path)
-        else next.add(item.path)
-      }
-      return next
-    })
-  }
-
-  const selectRecommendedInList = (items: CleanupItem[]) => {
-    setSelectedPaths((prev) => {
-      const next = new Set(prev)
-      for (const item of items) {
-        if (item.recommended && item.riskLevel === "low") {
-          next.add(item.path)
-        }
-      }
-      return next
-    })
-  }
 
   const handleExecuteConfirm = () => {
-    if (selectedItems.length === 0) return
-    const paths = selectedItems.map((it) => it.path)
-    setConfirmOpen(false)
+    if (confirmItems.length === 0) return
+    const paths = confirmItems.map((it) => it.path)
+    setPendingDelete(null)
     void cleanupAction.run({ paths, mode: deleteMode })
   }
 
@@ -620,6 +603,14 @@ export const CleanupPage = () => {
     return <span className="text-xs text-muted-foreground">未扫描</span>
   }
 
+  const detailCategoryItems = useMemo(
+    () =>
+      activeCategory
+        ? mergedItems.filter((item) => item.category === activeCategory)
+        : [],
+    [activeCategory, mergedItems]
+  )
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {/* 顶栏 */}
@@ -681,6 +672,23 @@ export const CleanupPage = () => {
                 <Sparkles />
                 {detailMeta ? "扫描本类体积" : "扫描全部"}
               </Button>
+              {detailMeta && detailCategoryItems.length > 0 ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="text-destructive hover:text-destructive"
+                  disabled={cleanupAction.busy}
+                  onClick={() =>
+                    setPendingDelete({
+                      title: `确认删除「${detailMeta.label}」全部 ${detailCategoryItems.length} 项？`,
+                      items: detailCategoryItems,
+                    })
+                  }
+                >
+                  <Trash2 className="size-3.5" />
+                  删除本类
+                </Button>
+              ) : null}
             </>
           )}
         </div>
@@ -689,8 +697,8 @@ export const CleanupPage = () => {
       <div
         className={
           activeCategory
-            ? "flex min-h-0 flex-1 flex-col gap-4 p-4 max-md:overflow-y-auto max-md:pb-28 md:overflow-hidden"
-            : "flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 pb-28"
+            ? "flex min-h-0 flex-1 flex-col gap-4 p-4 max-md:overflow-y-auto md:overflow-hidden"
+            : "flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4"
         }
       >
         {scanQuery.isLoading ? (
@@ -750,8 +758,8 @@ export const CleanupPage = () => {
               </div>
             ) : null}
 
-            {/* 顶部 3 张核心状态卡 */}
-            <div className="grid shrink-0 gap-3 md:grid-cols-3">
+            {/* 顶部 2 张核心状态卡 */}
+            <div className="grid shrink-0 gap-3 md:grid-cols-2">
               <Card>
                 <CardContent className="flex flex-col gap-1.5 p-3">
                   <div className="flex items-center justify-between text-xs text-muted-foreground">
@@ -792,24 +800,6 @@ export const CleanupPage = () => {
                   </div>
                 </CardContent>
               </Card>
-
-              <Card>
-                <CardContent className="flex flex-col gap-1 p-3">
-                  <div className="text-xs text-muted-foreground">
-                    已选待清理
-                  </div>
-                  <div className="font-mono text-lg font-semibold text-primary">
-                    {selectedItems.length > 0
-                      ? formatBytes(selectedBytes)
-                      : "0 B"}
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    {selectedItems.length > 0
-                      ? `已选 ${selectedItems.length} 项${selectedUnknownCount > 0 ? `（${selectedUnknownCount} 项未测）` : ""}`
-                      : "在分类里勾选后可底部统一清理"}
-                  </div>
-                </CardContent>
-              </Card>
             </div>
 
             {/* 第一层：分类总览 */}
@@ -819,9 +809,8 @@ export const CleanupPage = () => {
                   <span className="text-muted-foreground">
                     ① 先点卡片上的{" "}
                     <strong className="text-foreground">扫描</strong>{" "}
-                    按需统计体积（不会进门就扫全盘）；② 再点{" "}
-                    <strong className="text-foreground">查看明细</strong>{" "}
-                    勾选清理。
+                    按需统计体积；② 确认后直接点分类或单项右侧的{" "}
+                    <strong className="text-foreground">删除</strong> 按钮。
                   </span>
                   <Button
                     size="sm"
@@ -854,9 +843,6 @@ export const CleanupPage = () => {
                     const catItems = mergedItems.filter(
                       (item) => item.category === cat.id
                     )
-                    const allChecked =
-                      catItems.length > 0 &&
-                      catItems.every((item) => selectedPaths.has(item.path))
                     const hasData = stat.count > 0 || cat.includesCacheRoots
 
                     return (
@@ -888,10 +874,44 @@ export const CleanupPage = () => {
                         <CardContent className="flex flex-col gap-3 pt-0">
                           <div className="rounded-md bg-muted/40 px-3 py-2">
                             {catScanning ? (
-                              <div className="flex items-center gap-2 text-xs">
-                                <LoaderCircle className="size-3.5 animate-spin" />
-                                <span>正在扫描体积…</span>
-                              </div>
+                              (() => {
+                                const catProg = measuring?.byCategory[cat.id]
+                                const catPct =
+                                  catProg && catProg.total > 0
+                                    ? Math.min(
+                                        100,
+                                        Math.round(
+                                          (catProg.done / catProg.total) * 100
+                                        )
+                                      )
+                                    : 0
+                                return (
+                                  <div className="flex flex-col gap-1.5 text-xs">
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className="flex items-center gap-1.5">
+                                        <LoaderCircle className="size-3.5 animate-spin" />
+                                        {catProg && catProg.total > 0
+                                          ? `扫描中 ${catProg.done}/${catProg.total}`
+                                          : "正在准备扫描…"}
+                                      </span>
+                                      <span className="flex items-center gap-2 font-mono text-muted-foreground">
+                                        {stat.knownBytes > 0
+                                          ? formatBytes(stat.knownBytes)
+                                          : null}
+                                        {catProg && catProg.total > 0
+                                          ? `${catPct}%`
+                                          : null}
+                                      </span>
+                                    </div>
+                                    {catProg && catProg.total > 0 ? (
+                                      <Progress
+                                        value={catPct}
+                                        className="h-1.5"
+                                      />
+                                    ) : null}
+                                  </div>
+                                )
+                              })()
                             ) : stat.measuredCount > 0 ? (
                               <div className="flex items-baseline justify-between gap-2">
                                 <span
@@ -966,14 +986,22 @@ export const CleanupPage = () => {
                               查看明细
                               <ArrowRight className="size-3.5" />
                             </Button>
-                            {stat.measuredCount > 0 && catItems.length > 0 ? (
+                            {catItems.length > 0 ? (
                               <Button
                                 size="sm"
-                                variant="ghost"
-                                className="ml-auto text-xs"
-                                onClick={() => toggleBatch(catItems)}
+                                variant="outline"
+                                className="ml-auto text-destructive hover:text-destructive"
+                                disabled={cleanupAction.busy}
+                                aria-label={`删除${cat.label}全部 ${catItems.length} 项`}
+                                onClick={() =>
+                                  setPendingDelete({
+                                    title: `确认删除「${cat.label}」全部 ${catItems.length} 项？`,
+                                    items: catItems,
+                                  })
+                                }
                               >
-                                {allChecked ? "取消全选" : "全选"}
+                                <Trash2 className="size-3.5" />
+                                删除
                               </Button>
                             ) : null}
                           </div>
@@ -991,7 +1019,7 @@ export const CleanupPage = () => {
                         最大占用 Top {topMeasuredItems.length}
                       </CardTitle>
                       <CardDescription className="text-xs">
-                        直接勾选大头即可释放大量空间
+                        直接点击右侧垃圾桶按钮确认清理单项
                       </CardDescription>
                     </CardHeader>
                     <CardContent className="divide-y p-0">
@@ -1000,13 +1028,6 @@ export const CleanupPage = () => {
                           key={item.path}
                           className="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/30"
                         >
-                          <Checkbox
-                            aria-label={`选择 ${item.path}`}
-                            checked={selectedPaths.has(item.path)}
-                            onCheckedChange={(val) =>
-                              toggleItem(item.path, Boolean(val))
-                            }
-                          />
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span className="truncate text-sm font-medium">
@@ -1026,9 +1047,27 @@ export const CleanupPage = () => {
                               {shortPath(item.path, homeDir)}
                             </div>
                           </div>
-                          <span className="shrink-0 font-mono text-sm font-semibold">
-                            {renderSizeCell(item)}
-                          </span>
+                          <div className="flex shrink-0 items-center gap-2">
+                            <span className="font-mono text-sm font-semibold">
+                              {renderSizeCell(item)}
+                            </span>
+                            <Button
+                              size="icon-sm"
+                              variant="ghost"
+                              className="text-destructive hover:text-destructive"
+                              disabled={cleanupAction.busy}
+                              aria-label={`删除 ${item.path}`}
+                              title="删除此项"
+                              onClick={() =>
+                                setPendingDelete({
+                                  title: `确认删除「${item.groupLabel ?? item.name}」？`,
+                                  items: [item],
+                                })
+                              }
+                            >
+                              <Trash2 className="size-3.5" />
+                            </Button>
+                          </div>
                         </div>
                       ))}
                     </CardContent>
@@ -1098,26 +1137,6 @@ export const CleanupPage = () => {
                       <SelectItem value="90d">90 天未改</SelectItem>
                     </SelectContent>
                   </Select>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={detailItems.length === 0}
-                    onClick={() => selectRecommendedInList(detailItems)}
-                  >
-                    <CheckSquare />
-                    选推荐项
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={detailItems.length === 0}
-                    onClick={() => toggleBatch(detailItems)}
-                  >
-                    {detailItems.length > 0 &&
-                    detailItems.every((item) => selectedPaths.has(item.path))
-                      ? "取消全选"
-                      : "全选本类"}
-                  </Button>
                 </div>
 
                 {detailItems.length === 0 ? (
@@ -1140,14 +1159,6 @@ export const CleanupPage = () => {
                           key={item.path}
                           className="flex items-start gap-3 px-4 py-2.5 hover:bg-muted/30"
                         >
-                          <Checkbox
-                            aria-label={`选择 ${item.path}`}
-                            checked={selectedPaths.has(item.path)}
-                            onCheckedChange={(val) =>
-                              toggleItem(item.path, Boolean(val))
-                            }
-                            className="mt-1"
-                          />
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span className="truncate text-sm font-medium">
@@ -1185,8 +1196,26 @@ export const CleanupPage = () => {
                               </span>
                             </div>
                           </div>
-                          <div className="shrink-0 text-right font-mono text-sm">
-                            {renderSizeCell(item)}
+                          <div className="flex shrink-0 items-center gap-2">
+                            <div className="text-right font-mono text-sm">
+                              {renderSizeCell(item)}
+                            </div>
+                            <Button
+                              size="icon-sm"
+                              variant="ghost"
+                              className="text-destructive hover:text-destructive"
+                              disabled={cleanupAction.busy}
+                              aria-label={`删除 ${item.path}`}
+                              title="删除此项"
+                              onClick={() =>
+                                setPendingDelete({
+                                  title: `确认删除「${item.groupLabel ?? item.name}」？`,
+                                  items: [item],
+                                })
+                              }
+                            >
+                              <Trash2 className="size-3.5" />
+                            </Button>
                           </div>
                         </div>
                       ))}
@@ -1207,61 +1236,18 @@ export const CleanupPage = () => {
         )}
       </div>
 
-      {/* 底部固定清理操作栏 */}
-      {selectedItems.length > 0 ? (
-        <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 border-t bg-background/95 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
-          <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
-            <span className="font-medium">已选 {selectedItems.length} 项</span>
-            <span className="font-mono text-muted-foreground">
-              {selectedBytes > 0
-                ? `预计释放 ${formatBytes(selectedBytes)}`
-                : "体积未测"}
-            </span>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => setSelectedPaths(new Set())}
-            >
-              清空
-            </Button>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Select
-              value={deleteMode}
-              onValueChange={(v) => setDeleteMode(v as CleanupDeleteMode)}
-            >
-              <SelectTrigger className="w-32 text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="permanent">永久删除</SelectItem>
-                <SelectItem value="trash">移到废纸篓</SelectItem>
-              </SelectContent>
-            </Select>
-            <Button
-              variant={deleteMode === "permanent" ? "destructive" : "default"}
-              disabled={cleanupAction.busy}
-              onClick={() => setConfirmOpen(true)}
-            >
-              {cleanupAction.busy ? (
-                <LoaderCircle className="animate-spin" />
-              ) : (
-                <Trash2 />
-              )}
-              {deleteMode === "permanent" ? "永久删除所选" : "移到废纸篓"}
-            </Button>
-          </div>
-        </div>
-      ) : null}
-
       <CleanupConfirmDialog
-        open={confirmOpen}
-        onOpenChange={setConfirmOpen}
-        items={selectedItems}
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null)
+        }}
+        title={pendingDelete?.title}
+        items={confirmItems}
         mode={deleteMode}
-        estimatedBytes={selectedBytes}
-        unknownSizeCount={selectedUnknownCount}
-        hasMediumRisk={selectedHasMediumRisk}
+        onModeChange={setDeleteMode}
+        estimatedBytes={confirmBytes}
+        unknownSizeCount={confirmUnknownCount}
+        hasMediumRisk={confirmHasMediumRisk}
         busy={cleanupAction.busy}
         onConfirm={handleExecuteConfirm}
       />
