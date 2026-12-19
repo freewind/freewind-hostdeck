@@ -29,6 +29,13 @@ import {
   CardTitle,
 } from "@web/components/ui/card"
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@web/components/ui/dialog"
+import {
   Empty,
   EmptyDescription,
   EmptyHeader,
@@ -52,10 +59,10 @@ import {
 import { Skeleton } from "@web/components/ui/skeleton"
 import { registerTaskCompletion } from "@web/features/tasks/completion"
 import { useActiveTasks } from "@web/features/tasks/queries"
+import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { useTaskAction } from "@web/hooks/use-task-action"
 import {
   AppWindow,
-  ArrowLeft,
   ArrowRight,
   Boxes,
   CheckSquare,
@@ -139,10 +146,11 @@ export const CleanupPage = () => {
   const scanQuery = useCleanupScanQuery(scanMode)
   const scanData = scanQuery.data
 
-  // 当前正在查看的分类；null 表示处在「分类总览」首页
+  // 明细弹窗当前查看的分类（null 表示未打开弹窗）
   const [activeCategory, setActiveCategory] = useState<CleanupCategory | null>(
     null
   )
+  useHistoryOverlay(activeCategory !== null, () => setActiveCategory(null))
 
   // 仅由用户点击扫描后填充的真实体积表
   const [sizeMap, setSizeMap] = useState<Record<string, CleanupSizeEntry>>({})
@@ -657,22 +665,8 @@ export const CleanupPage = () => {
     <div className="flex min-h-0 flex-1 flex-col">
       {/* 顶栏 */}
       <header className="flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-3">
-        {activeCategory ? (
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => setActiveCategory(null)}
-          >
-            <ArrowLeft />
-            分类总览
-          </Button>
-        ) : (
-          <Sparkles className="size-4" />
-        )}
-        <PageHeader
-          title={detailMeta ? detailMeta.label : "空间清理"}
-          loading={scanQuery.isLoading}
-        />
+        <Sparkles className="size-4" />
+        <PageHeader title="空间清理" loading={scanQuery.isLoading} />
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {scanData?.indexReady ? (
             <Badge variant="outline" className="text-xs">
@@ -715,45 +709,21 @@ export const CleanupPage = () => {
                 disabled={scanQuery.isLoading || isDeleting}
                 onClick={() =>
                   void runCategoryScan({
-                    categories: activeCategory ? [activeCategory] : "all",
-                    label: detailMeta ? detailMeta.label : "全部",
+                    categories: "all",
+                    label: "全部",
                     force: false,
                   })
                 }
               >
                 <Sparkles />
-                {detailMeta ? "扫描本类体积" : "扫描全部"}
+                扫描全部
               </Button>
-              {detailMeta && detailCategoryItems.length > 0 ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="text-destructive hover:text-destructive"
-                  disabled={isDeleting}
-                  onClick={() =>
-                    setPendingDelete({
-                      title: `确认删除「${detailMeta.label}」全部 ${detailCategoryItems.length} 项？`,
-                      category: detailMeta.id,
-                      items: detailCategoryItems,
-                    })
-                  }
-                >
-                  <Trash2 className="size-3.5" />
-                  删除本类
-                </Button>
-              ) : null}
             </>
           )}
         </div>
       </header>
 
-      <div
-        className={
-          activeCategory
-            ? "flex min-h-0 flex-1 flex-col gap-4 p-4 max-md:overflow-y-auto md:overflow-hidden"
-            : "flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4"
-        }
-      >
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
         {scanQuery.isLoading ? (
           <div className="grid gap-3 md:grid-cols-3">
             {["c1", "c2", "c3", "c4", "c5", "c6"].map((k) => (
@@ -903,488 +873,312 @@ export const CleanupPage = () => {
               </Card>
             </div>
 
-            {/* 第一层：分类总览 */}
-            {!activeCategory ? (
-              <>
-                <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-md border border-dashed bg-muted/20 px-3 py-2.5 text-xs">
-                  <span className="text-muted-foreground">
-                    ① 先点卡片上的{" "}
-                    <strong className="text-foreground">扫描</strong>{" "}
-                    按需统计体积；② 确认后直接点分类或单项右侧的{" "}
-                    <strong className="text-foreground">删除</strong> 按钮。
-                  </span>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={isMeasuring || isDeleting}
-                    onClick={() =>
-                      void runCategoryScan({
-                        categories: RECOMMENDED_SCAN_CATEGORIES,
-                        label: "推荐类别",
-                      })
-                    }
-                  >
-                    <CheckSquare />
-                    扫描推荐项
-                  </Button>
-                </div>
+            {/* 分类总览（始终保留在主页面，明细通过 Dialog 弹出） */}
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-md border border-dashed bg-muted/20 px-3 py-2.5 text-xs">
+              <span className="text-muted-foreground">
+                ① 先点卡片上的 <strong className="text-foreground">扫描</strong>{" "}
+                按需统计体积；② 确认后直接点分类或单项右侧的{" "}
+                <strong className="text-foreground">删除</strong> 按钮。
+              </span>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={isMeasuring || isDeleting}
+                onClick={() =>
+                  void runCategoryScan({
+                    categories: RECOMMENDED_SCAN_CATEGORIES,
+                    label: "推荐类别",
+                  })
+                }
+              >
+                <CheckSquare />
+                扫描推荐项
+              </Button>
+            </div>
 
-                <div className="grid shrink-0 gap-3 md:grid-cols-2 lg:grid-cols-3">
-                  {orderedCategories.map((cat) => {
-                    const Icon = CATEGORY_ICONS[cat.id]
-                    const stat = categoryStats.get(cat.id) ?? {
-                      count: 0,
-                      measuredCount: 0,
-                      knownBytes: 0,
-                      issueCount: 0,
-                    }
-                    const catScanning = Boolean(
-                      measuring?.activeCategories.has(cat.id)
-                    )
-                    const catDeleting = deletingCategory === cat.id
-                    const catItems = mergedItems.filter(
-                      (item) => item.category === cat.id
-                    )
-                    const hasData = stat.count > 0 || cat.includesCacheRoots
+            <div className="grid shrink-0 gap-3 md:grid-cols-2 lg:grid-cols-3">
+              {orderedCategories.map((cat) => {
+                const Icon = CATEGORY_ICONS[cat.id]
+                const stat = categoryStats.get(cat.id) ?? {
+                  count: 0,
+                  measuredCount: 0,
+                  knownBytes: 0,
+                  issueCount: 0,
+                }
+                const catScanning = Boolean(
+                  measuring?.activeCategories.has(cat.id)
+                )
+                const catDeleting = deletingCategory === cat.id
+                const catItems = mergedItems.filter(
+                  (item) => item.category === cat.id
+                )
+                const hasData = stat.count > 0 || cat.includesCacheRoots
 
-                    return (
-                      <Card
-                        key={cat.id}
-                        className="flex flex-col justify-between"
-                      >
-                        <CardHeader className="pb-2">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="flex min-w-0 items-center gap-2">
-                              <Icon className="size-4 shrink-0 text-muted-foreground" />
-                              <CardTitle className="truncate text-sm">
-                                {cat.label}
-                              </CardTitle>
+                return (
+                  <Card key={cat.id} className="flex flex-col justify-between">
+                    <CardHeader className="pb-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <Icon className="size-4 shrink-0 text-muted-foreground" />
+                          <CardTitle className="truncate text-sm">
+                            {cat.label}
+                          </CardTitle>
+                        </div>
+                        <div className="flex shrink-0 gap-1">
+                          {cat.riskLevel === "medium" ? (
+                            <Badge variant="outline">中风险</Badge>
+                          ) : (
+                            <Badge variant="secondary">低风险</Badge>
+                          )}
+                        </div>
+                      </div>
+                      <CardDescription className="text-xs">
+                        {cat.description}
+                      </CardDescription>
+                    </CardHeader>
+
+                    <CardContent className="flex flex-col gap-3 pt-0">
+                      <div className="rounded-md bg-muted/40 px-3 py-2">
+                        {catDeleting ? (
+                          <div className="flex flex-col gap-1.5 text-xs">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="flex items-center gap-1.5 font-medium text-destructive">
+                                <LoaderCircle className="size-3.5 animate-spin" />
+                                {deleteProgress?.stage ?? "删除中…"}
+                              </span>
+                              <span className="font-mono text-muted-foreground">
+                                {deleteProgress?.total
+                                  ? `${deleteProgress.done}/${deleteProgress.total}`
+                                  : ""}
+                                {deletePercent !== null
+                                  ? ` · ${deletePercent}%`
+                                  : ""}
+                              </span>
                             </div>
-                            <div className="flex shrink-0 gap-1">
-                              {cat.riskLevel === "medium" ? (
-                                <Badge variant="outline">中风险</Badge>
-                              ) : (
-                                <Badge variant="secondary">低风险</Badge>
-                              )}
-                            </div>
+                            <Progress value={deletePercent} className="h-1.5" />
+                            {deleteTarget ? (
+                              <div
+                                className="truncate font-mono text-[11px] text-muted-foreground"
+                                title={deleteTarget}
+                              >
+                                {shortPath(deleteTarget, homeDir)}
+                              </div>
+                            ) : null}
                           </div>
-                          <CardDescription className="text-xs">
-                            {cat.description}
-                          </CardDescription>
-                        </CardHeader>
-
-                        <CardContent className="flex flex-col gap-3 pt-0">
-                          <div className="rounded-md bg-muted/40 px-3 py-2">
-                            {catDeleting ? (
+                        ) : catScanning ? (
+                          (() => {
+                            const catProg = measuring?.byCategory[cat.id]
+                            const catPct =
+                              catProg && catProg.total > 0
+                                ? Math.min(
+                                    100,
+                                    Math.round(
+                                      (catProg.done / catProg.total) * 100
+                                    )
+                                  )
+                                : 0
+                            return (
                               <div className="flex flex-col gap-1.5 text-xs">
                                 <div className="flex items-center justify-between gap-2">
-                                  <span className="flex items-center gap-1.5 font-medium text-destructive">
+                                  <span className="flex items-center gap-1.5">
                                     <LoaderCircle className="size-3.5 animate-spin" />
-                                    {deleteProgress?.stage ?? "删除中…"}
+                                    {catProg && catProg.total > 0
+                                      ? `扫描中 ${catProg.done}/${catProg.total}`
+                                      : "正在准备扫描…"}
                                   </span>
-                                  <span className="font-mono text-muted-foreground">
-                                    {deleteProgress?.total
-                                      ? `${deleteProgress.done}/${deleteProgress.total}`
-                                      : ""}
-                                    {deletePercent !== null
-                                      ? ` · ${deletePercent}%`
-                                      : ""}
+                                  <span className="flex items-center gap-2 font-mono text-muted-foreground">
+                                    {stat.knownBytes > 0
+                                      ? formatBytes(stat.knownBytes)
+                                      : null}
+                                    {catProg && catProg.total > 0
+                                      ? `${catPct}%`
+                                      : null}
                                   </span>
                                 </div>
-                                <Progress
-                                  value={deletePercent}
-                                  className="h-1.5"
-                                />
-                                {deleteTarget ? (
-                                  <div
-                                    className="truncate font-mono text-[11px] text-muted-foreground"
-                                    title={deleteTarget}
-                                  >
-                                    {shortPath(deleteTarget, homeDir)}
-                                  </div>
+                                {catProg && catProg.total > 0 ? (
+                                  <Progress value={catPct} className="h-1.5" />
                                 ) : null}
                               </div>
-                            ) : catScanning ? (
-                              (() => {
-                                const catProg = measuring?.byCategory[cat.id]
-                                const catPct =
-                                  catProg && catProg.total > 0
-                                    ? Math.min(
-                                        100,
-                                        Math.round(
-                                          (catProg.done / catProg.total) * 100
-                                        )
-                                      )
-                                    : 0
-                                return (
-                                  <div className="flex flex-col gap-1.5 text-xs">
-                                    <div className="flex items-center justify-between gap-2">
-                                      <span className="flex items-center gap-1.5">
-                                        <LoaderCircle className="size-3.5 animate-spin" />
-                                        {catProg && catProg.total > 0
-                                          ? `扫描中 ${catProg.done}/${catProg.total}`
-                                          : "正在准备扫描…"}
-                                      </span>
-                                      <span className="flex items-center gap-2 font-mono text-muted-foreground">
-                                        {stat.knownBytes > 0
-                                          ? formatBytes(stat.knownBytes)
-                                          : null}
-                                        {catProg && catProg.total > 0
-                                          ? `${catPct}%`
-                                          : null}
-                                      </span>
-                                    </div>
-                                    {catProg && catProg.total > 0 ? (
-                                      <Progress
-                                        value={catPct}
-                                        className="h-1.5"
-                                      />
-                                    ) : null}
-                                  </div>
-                                )
-                              })()
-                            ) : stat.measuredCount > 0 ? (
-                              <div className="flex items-baseline justify-between gap-2">
-                                <span
-                                  className={`font-mono text-base font-semibold ${
-                                    stat.knownBytes >= 5 * 1024 * 1024 * 1024
-                                      ? "text-destructive"
-                                      : ""
-                                  }`}
-                                >
-                                  {formatBytes(stat.knownBytes)}
-                                </span>
-                                <span className="text-xs text-muted-foreground">
-                                  已测 {stat.measuredCount}/{stat.count} 项
-                                  {stat.issueCount > 0
-                                    ? ` · ${stat.issueCount} 项异常`
-                                    : ""}
-                                </span>
-                              </div>
-                            ) : !cat.discovered ? (
-                              <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                                <span>
-                                  {stat.count > 0
-                                    ? `索引已找到 ${stat.count} 项（另含缓存）`
-                                    : "被 fs-index 排除"}
-                                </span>
-                                <Badge
-                                  variant="outline"
-                                  className="text-[11px]"
-                                >
-                                  需扫描
-                                </Badge>
-                              </div>
-                            ) : stat.count > 0 ? (
-                              <div className="flex items-center justify-between gap-2 text-xs">
-                                <span>已定位 {stat.count} 项</span>
-                                <span className="text-muted-foreground">
-                                  未统计体积
-                                </span>
-                              </div>
-                            ) : (
-                              <div className="text-xs text-muted-foreground">
-                                未发现匹配项目
-                              </div>
-                            )}
+                            )
+                          })()
+                        ) : stat.measuredCount > 0 ? (
+                          <div className="flex items-baseline justify-between gap-2">
+                            <span
+                              className={`font-mono text-base font-semibold ${
+                                stat.knownBytes >= 5 * 1024 * 1024 * 1024
+                                  ? "text-destructive"
+                                  : ""
+                              }`}
+                            >
+                              {formatBytes(stat.knownBytes)}
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                              已测 {stat.measuredCount}/{stat.count} 项
+                              {stat.issueCount > 0
+                                ? ` · ${stat.issueCount} 项异常`
+                                : ""}
+                            </span>
                           </div>
+                        ) : !cat.discovered ? (
+                          <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                            <span>
+                              {stat.count > 0
+                                ? `索引已找到 ${stat.count} 项（另含缓存）`
+                                : "被 fs-index 排除"}
+                            </span>
+                            <Badge variant="outline" className="text-[11px]">
+                              需扫描
+                            </Badge>
+                          </div>
+                        ) : stat.count > 0 ? (
+                          <div className="flex items-center justify-between gap-2 text-xs">
+                            <span>已定位 {stat.count} 项</span>
+                            <span className="text-muted-foreground">
+                              未统计体积
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="text-xs text-muted-foreground">
+                            未发现匹配项目
+                          </div>
+                        )}
+                      </div>
 
-                          <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                          size="sm"
+                          variant={
+                            stat.measuredCount > 0 ? "outline" : "default"
+                          }
+                          disabled={isMeasuring || isDeleting || !hasData}
+                          onClick={() =>
+                            void runCategoryScan({
+                              categories: [cat.id],
+                              label: cat.label,
+                              force: stat.measuredCount > 0,
+                            })
+                          }
+                        >
+                          {stat.measuredCount > 0 ? "重新扫描" : "扫描"}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={stat.count === 0}
+                          onClick={() => openCategoryDetail(cat.id)}
+                        >
+                          查看明细
+                          <ArrowRight className="size-3.5" />
+                        </Button>
+                        {catDeleting && runningCleanupTask ? (
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            className="ml-auto"
+                            disabled={stoppingDelete}
+                            onClick={() => void handleStopDelete()}
+                          >
+                            <Square className="size-3.5" />
+                            {stoppingDelete ? "停止中…" : "停止"}
+                          </Button>
+                        ) : catItems.length > 0 ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="ml-auto text-destructive hover:text-destructive"
+                            disabled={isDeleting}
+                            aria-label={`删除${cat.label}全部 ${catItems.length} 项`}
+                            onClick={() =>
+                              setPendingDelete({
+                                title: `确认删除「${cat.label}」全部 ${catItems.length} 项？`,
+                                category: cat.id,
+                                items: catItems,
+                              })
+                            }
+                          >
+                            <Trash2 className="size-3.5" />
+                            删除
+                          </Button>
+                        ) : null}
+                      </div>
+                    </CardContent>
+                  </Card>
+                )
+              })}
+            </div>
+
+            {/* 已测大项 Top 排行 */}
+            {topMeasuredItems.length > 0 ? (
+              <Card className="shrink-0">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm">
+                    最大占用 Top {topMeasuredItems.length}
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    直接点击右侧垃圾桶按钮确认清理单项
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="divide-y p-0">
+                  {topMeasuredItems.map((item) => (
+                    <div
+                      key={item.path}
+                      className="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/30"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="truncate text-sm font-medium">
+                            {item.groupLabel ?? item.name}
+                          </span>
+                          <Badge
+                            variant="outline"
+                            className="font-mono text-[11px]"
+                          >
+                            {item.name}
+                          </Badge>
+                        </div>
+                        <div
+                          className="truncate font-mono text-xs text-muted-foreground"
+                          title={item.path}
+                        >
+                          {shortPath(item.path, homeDir)}
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        {deleteTarget === item.path ? (
+                          <span className="flex items-center gap-1 text-xs text-destructive">
+                            <LoaderCircle className="size-3.5 animate-spin" />
+                            删除中
+                          </span>
+                        ) : (
+                          <>
+                            <span className="font-mono text-sm font-semibold">
+                              {renderSizeCell(item)}
+                            </span>
                             <Button
-                              size="sm"
-                              variant={
-                                stat.measuredCount > 0 ? "outline" : "default"
-                              }
-                              disabled={isMeasuring || isDeleting || !hasData}
+                              size="icon-sm"
+                              variant="ghost"
+                              className="text-destructive hover:text-destructive"
+                              disabled={isDeleting}
+                              aria-label={`删除 ${item.path}`}
+                              title="删除此项"
                               onClick={() =>
-                                void runCategoryScan({
-                                  categories: [cat.id],
-                                  label: cat.label,
-                                  force: stat.measuredCount > 0,
+                                setPendingDelete({
+                                  title: `确认删除「${item.groupLabel ?? item.name}」？`,
+                                  category: item.category,
+                                  items: [item],
                                 })
                               }
                             >
-                              {stat.measuredCount > 0 ? "重新扫描" : "扫描"}
+                              <Trash2 className="size-3.5" />
                             </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              disabled={stat.count === 0}
-                              onClick={() => openCategoryDetail(cat.id)}
-                            >
-                              查看明细
-                              <ArrowRight className="size-3.5" />
-                            </Button>
-                            {catDeleting && runningCleanupTask ? (
-                              <Button
-                                size="sm"
-                                variant="destructive"
-                                className="ml-auto"
-                                disabled={stoppingDelete}
-                                onClick={() => void handleStopDelete()}
-                              >
-                                <Square className="size-3.5" />
-                                {stoppingDelete ? "停止中…" : "停止"}
-                              </Button>
-                            ) : catItems.length > 0 ? (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="ml-auto text-destructive hover:text-destructive"
-                                disabled={isDeleting}
-                                aria-label={`删除${cat.label}全部 ${catItems.length} 项`}
-                                onClick={() =>
-                                  setPendingDelete({
-                                    title: `确认删除「${cat.label}」全部 ${catItems.length} 项？`,
-                                    category: cat.id,
-                                    items: catItems,
-                                  })
-                                }
-                              >
-                                <Trash2 className="size-3.5" />
-                                删除
-                              </Button>
-                            ) : null}
-                          </div>
-                        </CardContent>
-                      </Card>
-                    )
-                  })}
-                </div>
-
-                {/* 已测大项 Top 排行 */}
-                {topMeasuredItems.length > 0 ? (
-                  <Card className="shrink-0">
-                    <CardHeader className="pb-2">
-                      <CardTitle className="text-sm">
-                        最大占用 Top {topMeasuredItems.length}
-                      </CardTitle>
-                      <CardDescription className="text-xs">
-                        直接点击右侧垃圾桶按钮确认清理单项
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent className="divide-y p-0">
-                      {topMeasuredItems.map((item) => (
-                        <div
-                          key={item.path}
-                          className="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/30"
-                        >
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="truncate text-sm font-medium">
-                                {item.groupLabel ?? item.name}
-                              </span>
-                              <Badge
-                                variant="outline"
-                                className="font-mono text-[11px]"
-                              >
-                                {item.name}
-                              </Badge>
-                            </div>
-                            <div
-                              className="truncate font-mono text-xs text-muted-foreground"
-                              title={item.path}
-                            >
-                              {shortPath(item.path, homeDir)}
-                            </div>
-                          </div>
-                          <div className="flex shrink-0 items-center gap-2">
-                            {deleteTarget === item.path ? (
-                              <span className="flex items-center gap-1 text-xs text-destructive">
-                                <LoaderCircle className="size-3.5 animate-spin" />
-                                删除中
-                              </span>
-                            ) : (
-                              <>
-                                <span className="font-mono text-sm font-semibold">
-                                  {renderSizeCell(item)}
-                                </span>
-                                <Button
-                                  size="icon-sm"
-                                  variant="ghost"
-                                  className="text-destructive hover:text-destructive"
-                                  disabled={isDeleting}
-                                  aria-label={`删除 ${item.path}`}
-                                  title="删除此项"
-                                  onClick={() =>
-                                    setPendingDelete({
-                                      title: `确认删除「${item.groupLabel ?? item.name}」？`,
-                                      category: item.category,
-                                      items: [item],
-                                    })
-                                  }
-                                >
-                                  <Trash2 className="size-3.5" />
-                                </Button>
-                              </>
-                            )}
-                          </div>
-                        </div>
-                      ))}
-                    </CardContent>
-                  </Card>
-                ) : null}
-              </>
-            ) : (
-              /* 第二层：分类明细视图 */
-              <>
-                <div className="flex shrink-0 flex-wrap items-center gap-2">
-                  <InputGroup className="min-w-48 flex-1">
-                    <InputGroupAddon>
-                      <Search />
-                    </InputGroupAddon>
-                    <InputGroupInput
-                      value={searchText}
-                      onChange={(e) => setSearchText(e.target.value)}
-                      placeholder="搜索项目名、路径或说明…"
-                    />
-                    {searchText ? (
-                      <InputGroupAddon align="inline-end">
-                        <InputGroupButton
-                          aria-label="清空搜索"
-                          onClick={() => setSearchText("")}
-                        >
-                          <X />
-                        </InputGroupButton>
-                      </InputGroupAddon>
-                    ) : null}
-                  </InputGroup>
-                  <Select
-                    value={sortMode}
-                    onValueChange={(v) => setSortMode(v as SortMode)}
-                  >
-                    <SelectTrigger className="w-28 text-xs">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="size">按体积</SelectItem>
-                      <SelectItem value="age">按最久未改</SelectItem>
-                      <SelectItem value="name">按名称</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <Select
-                    value={sizeFilter}
-                    onValueChange={(v) => setSizeFilter(v as SizeFilter)}
-                  >
-                    <SelectTrigger className="w-28 text-xs">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">全部体积</SelectItem>
-                      <SelectItem value="100m">&gt; 100 MB</SelectItem>
-                      <SelectItem value="1g">&gt; 1 GB</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <Select
-                    value={ageFilter}
-                    onValueChange={(v) => setAgeFilter(v as AgeFilter)}
-                  >
-                    <SelectTrigger className="w-28 text-xs">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">全部时间</SelectItem>
-                      <SelectItem value="30d">30 天未改</SelectItem>
-                      <SelectItem value="90d">90 天未改</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                {detailItems.length === 0 ? (
-                  <Empty className="shrink-0 border">
-                    <EmptyHeader>
-                      <EmptyMedia variant="icon">
-                        <Sparkles />
-                      </EmptyMedia>
-                      <EmptyTitle>当前筛选下没有项目</EmptyTitle>
-                      <EmptyDescription>
-                        可放宽筛选条件，或点击右上角「扫描本类体积」补充扫描缓存目录。
-                      </EmptyDescription>
-                    </EmptyHeader>
-                  </Empty>
-                ) : (
-                  <Card className="flex flex-col max-md:shrink-0 md:min-h-0 md:flex-1">
-                    <CardContent className="divide-y p-0 md:min-h-0 md:flex-1 md:overflow-y-auto">
-                      {detailItems.map((item) => (
-                        <div
-                          key={item.path}
-                          className="flex items-start gap-3 px-4 py-2.5 hover:bg-muted/30"
-                        >
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="truncate text-sm font-medium">
-                                {item.groupLabel ?? item.name}
-                              </span>
-                              {item.groupLabel &&
-                              item.groupLabel !== item.name ? (
-                                <Badge
-                                  variant="outline"
-                                  className="font-mono text-[11px]"
-                                >
-                                  {item.name}
-                                </Badge>
-                              ) : null}
-                              <Badge variant="outline" className="text-[11px]">
-                                {item.source === "fs-index"
-                                  ? "fs-index"
-                                  : "缓存目录"}
-                              </Badge>
-                              {item.recommended ? (
-                                <Badge variant="secondary">推荐</Badge>
-                              ) : null}
-                            </div>
-                            <div
-                              className="mt-0.5 break-all font-mono text-xs text-muted-foreground"
-                              title={item.path}
-                            >
-                              {shortPath(item.path, homeDir)}
-                            </div>
-                            <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-                              <span>{item.reason}</span>
-                              <span>{item.hint}</span>
-                              <span>
-                                最近修改：{formatAgeDays(item.mtimeMs)}
-                              </span>
-                            </div>
-                          </div>
-                          <div className="flex shrink-0 items-center gap-2">
-                            {deleteTarget === item.path ? (
-                              <span className="flex items-center gap-1 text-xs text-destructive">
-                                <LoaderCircle className="size-3.5 animate-spin" />
-                                删除中
-                              </span>
-                            ) : (
-                              <>
-                                <div className="text-right font-mono text-sm">
-                                  {renderSizeCell(item)}
-                                </div>
-                                <Button
-                                  size="icon-sm"
-                                  variant="ghost"
-                                  className="text-destructive hover:text-destructive"
-                                  disabled={isDeleting}
-                                  aria-label={`删除 ${item.path}`}
-                                  title="删除此项"
-                                  onClick={() =>
-                                    setPendingDelete({
-                                      title: `确认删除「${item.groupLabel ?? item.name}」？`,
-                                      category: item.category,
-                                      items: [item],
-                                    })
-                                  }
-                                >
-                                  <Trash2 className="size-3.5" />
-                                </Button>
-                              </>
-                            )}
-                          </div>
-                        </div>
-                      ))}
-                    </CardContent>
-                  </Card>
-                )}
-              </>
-            )}
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            ) : null}
 
             {scanData && scanData.notes.length > 0 ? (
               <div className="shrink-0 text-xs text-muted-foreground">
@@ -1396,6 +1190,258 @@ export const CleanupPage = () => {
           </>
         )}
       </div>
+
+      {/* 分类明细弹窗：不切换主页面，列表在弹窗内独立滚动 */}
+      <Dialog
+        open={activeCategory !== null}
+        onOpenChange={(open) => {
+          if (!open) setActiveCategory(null)
+        }}
+      >
+        <DialogContent className="flex max-h-[85svh] w-[calc(100vw-1.5rem)] max-w-4xl flex-col gap-3 overflow-hidden sm:max-w-4xl">
+          {detailMeta ? (
+            <>
+              <DialogHeader className="shrink-0 pr-6">
+                <div className="flex flex-wrap items-center gap-2">
+                  <DialogTitle>{detailMeta.label}</DialogTitle>
+                  <Badge
+                    variant={
+                      detailMeta.riskLevel === "medium"
+                        ? "outline"
+                        : "secondary"
+                    }
+                  >
+                    {detailMeta.riskLevel === "medium" ? "中风险" : "低风险"}
+                  </Badge>
+                  <Badge variant="outline" className="font-mono">
+                    {detailItems.length}/{detailCategoryItems.length} 项
+                  </Badge>
+                  {(() => {
+                    const stat = categoryStats.get(detailMeta.id)
+                    return stat && stat.knownBytes > 0 ? (
+                      <span className="font-mono text-sm font-semibold">
+                        {formatBytes(stat.knownBytes)}
+                      </span>
+                    ) : null
+                  })()}
+                </div>
+                <DialogDescription>{detailMeta.description}</DialogDescription>
+              </DialogHeader>
+
+              {/* 弹窗内快捷操作与进度 */}
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                <InputGroup className="min-w-48 flex-1">
+                  <InputGroupAddon>
+                    <Search />
+                  </InputGroupAddon>
+                  <InputGroupInput
+                    value={searchText}
+                    onChange={(e) => setSearchText(e.target.value)}
+                    placeholder="搜索项目名、路径或说明…"
+                  />
+                  {searchText ? (
+                    <InputGroupAddon align="inline-end">
+                      <InputGroupButton
+                        aria-label="清空搜索"
+                        onClick={() => setSearchText("")}
+                      >
+                        <X />
+                      </InputGroupButton>
+                    </InputGroupAddon>
+                  ) : null}
+                </InputGroup>
+                <Select
+                  value={sortMode}
+                  onValueChange={(v) => setSortMode(v as SortMode)}
+                >
+                  <SelectTrigger className="w-28 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="size">按体积</SelectItem>
+                    <SelectItem value="age">按最久未改</SelectItem>
+                    <SelectItem value="name">按名称</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Select
+                  value={sizeFilter}
+                  onValueChange={(v) => setSizeFilter(v as SizeFilter)}
+                >
+                  <SelectTrigger className="w-28 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">全部体积</SelectItem>
+                    <SelectItem value="100m">&gt; 100 MB</SelectItem>
+                    <SelectItem value="1g">&gt; 1 GB</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Select
+                  value={ageFilter}
+                  onValueChange={(v) => setAgeFilter(v as AgeFilter)}
+                >
+                  <SelectTrigger className="w-28 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">全部时间</SelectItem>
+                    <SelectItem value="30d">30 天未改</SelectItem>
+                    <SelectItem value="90d">90 天未改</SelectItem>
+                  </SelectContent>
+                </Select>
+                {isDeleting &&
+                deletingCategory === detailMeta.id &&
+                runningCleanupTask ? (
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    disabled={stoppingDelete}
+                    onClick={() => void handleStopDelete()}
+                  >
+                    <Square className="size-3.5" />
+                    {stoppingDelete ? "停止中…" : "停止删除"}
+                  </Button>
+                ) : measuring?.activeCategories.has(detailMeta.id) ? (
+                  <Button size="sm" variant="outline" onClick={stopMeasuring}>
+                    <Square className="size-3.5" />
+                    停止扫描
+                  </Button>
+                ) : (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={isMeasuring || isDeleting}
+                      onClick={() =>
+                        void runCategoryScan({
+                          categories: [detailMeta.id],
+                          label: detailMeta.label,
+                          force:
+                            (categoryStats.get(detailMeta.id)?.measuredCount ??
+                              0) > 0,
+                        })
+                      }
+                    >
+                      <Sparkles className="size-3.5" />
+                      {(categoryStats.get(detailMeta.id)?.measuredCount ?? 0) >
+                      0
+                        ? "重新扫描"
+                        : "扫描体积"}
+                    </Button>
+                    {detailCategoryItems.length > 0 ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="text-destructive hover:text-destructive"
+                        disabled={isDeleting}
+                        onClick={() =>
+                          setPendingDelete({
+                            title: `确认删除「${detailMeta.label}」全部 ${detailCategoryItems.length} 项？`,
+                            category: detailMeta.id,
+                            items: detailCategoryItems,
+                          })
+                        }
+                      >
+                        <Trash2 className="size-3.5" />
+                        删除本类
+                      </Button>
+                    ) : null}
+                  </>
+                )}
+              </div>
+
+              {detailItems.length === 0 ? (
+                <Empty className="shrink-0 border">
+                  <EmptyHeader>
+                    <EmptyMedia variant="icon">
+                      <Sparkles />
+                    </EmptyMedia>
+                    <EmptyTitle>当前筛选下没有项目</EmptyTitle>
+                    <EmptyDescription>
+                      可放宽筛选条件，或点击「扫描体积」补充扫描缓存目录。
+                    </EmptyDescription>
+                  </EmptyHeader>
+                </Empty>
+              ) : (
+                <div className="min-h-0 flex-1 divide-y overflow-y-auto rounded-md border">
+                  {detailItems.map((item) => (
+                    <div
+                      key={item.path}
+                      className="flex items-start gap-3 px-4 py-2.5 hover:bg-muted/30"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="truncate text-sm font-medium">
+                            {item.groupLabel ?? item.name}
+                          </span>
+                          {item.groupLabel && item.groupLabel !== item.name ? (
+                            <Badge
+                              variant="outline"
+                              className="font-mono text-[11px]"
+                            >
+                              {item.name}
+                            </Badge>
+                          ) : null}
+                          <Badge variant="outline" className="text-[11px]">
+                            {item.source === "fs-index"
+                              ? "fs-index"
+                              : "缓存目录"}
+                          </Badge>
+                          {item.recommended ? (
+                            <Badge variant="secondary">推荐</Badge>
+                          ) : null}
+                        </div>
+                        <div
+                          className="mt-0.5 break-all font-mono text-xs text-muted-foreground"
+                          title={item.path}
+                        >
+                          {shortPath(item.path, homeDir)}
+                        </div>
+                        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                          <span>{item.reason}</span>
+                          <span>{item.hint}</span>
+                          <span>最近修改：{formatAgeDays(item.mtimeMs)}</span>
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        {deleteTarget === item.path ? (
+                          <span className="flex items-center gap-1 text-xs text-destructive">
+                            <LoaderCircle className="size-3.5 animate-spin" />
+                            删除中
+                          </span>
+                        ) : (
+                          <>
+                            <div className="text-right font-mono text-sm">
+                              {renderSizeCell(item)}
+                            </div>
+                            <Button
+                              size="icon-sm"
+                              variant="ghost"
+                              className="text-destructive hover:text-destructive"
+                              disabled={isDeleting}
+                              aria-label={`删除 ${item.path}`}
+                              title="删除此项"
+                              onClick={() =>
+                                setPendingDelete({
+                                  title: `确认删除「${item.groupLabel ?? item.name}」？`,
+                                  category: item.category,
+                                  items: [item],
+                                })
+                              }
+                            >
+                              <Trash2 className="size-3.5" />
+                            </Button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
 
       <CleanupConfirmDialog
         open={pendingDelete !== null}
