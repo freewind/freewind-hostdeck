@@ -1395,14 +1395,6 @@ export const CleanupPage = () => {
                               {shortPath(item.path, homeDir)}
                             </div>
                             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                              <Badge variant="outline" className="text-[11px]">
-                                {item.source === "fs-index"
-                                  ? "fs-index"
-                                  : "缓存目录"}
-                              </Badge>
-                              {item.recommended ? (
-                                <Badge variant="secondary">推荐</Badge>
-                              ) : null}
                               <span>{item.reason}</span>
                               <span>{item.hint}</span>
                               <span>
