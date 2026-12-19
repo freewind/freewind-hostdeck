@@ -45,11 +45,11 @@ const getServerNow = (): number => 0
 export type RefreshCountdown = {
   remainingMs: number
   remainingSeconds: number
-  /** 剩余比例，范围 [0, 1]：1 表示刚刷新完，0 表示即将触发下次刷新。 */
+  /** 已过周期比例，范围 [0, 1]：0 表示刚刷新完，1 表示即将触发下次刷新。 */
   progress: number
 }
 
-/** 计算距离下次自动刷新的倒计时与进度比例。 */
+/** 计算距离下次自动刷新的倒计时与填充进度比例。 */
 export const computeRefreshCountdown = (
   nowMs: number,
   anchorMs: number,
@@ -60,7 +60,7 @@ export const computeRefreshCountdown = (
   }
   const elapsed = Math.max(0, nowMs - anchorMs)
   const remainingMs = Math.max(0, intervalMs - elapsed)
-  const progress = Math.max(0, Math.min(1, remainingMs / intervalMs))
+  const progress = Math.max(0, Math.min(1, elapsed / intervalMs))
   const remainingSeconds = remainingMs <= 0 ? 0 : Math.ceil(remainingMs / 1000)
   return { remainingMs, remainingSeconds, progress }
 }
@@ -99,7 +99,7 @@ const CountdownRing = (props: { progress: number }) => {
       width={RING_SIZE}
       height={RING_SIZE}
       viewBox={`0 0 ${RING_SIZE} ${RING_SIZE}`}
-      className="shrink-0 -rotate-90"
+      className="shrink-0 -rotate-90 text-primary"
       aria-hidden="true"
     >
       <circle
@@ -108,7 +108,7 @@ const CountdownRing = (props: { progress: number }) => {
         r={RING_RADIUS}
         fill="none"
         stroke="currentColor"
-        strokeOpacity={0.22}
+        strokeOpacity={0.2}
         strokeWidth={RING_STROKE}
       />
       <circle
@@ -129,14 +129,15 @@ const CountdownRing = (props: { progress: number }) => {
 /**
  * 统一刷新按钮：
  * - 纯手动模式：显示刷新图标与文案，刷新中旋转。
- * - 自动模式：传入 `autoRefreshIntervalMs`（未暂停）后，每次刷新完成会显示倒计时进度圈和剩余秒数。
+ * - 自动模式：传入 `autoRefreshIntervalMs`（未暂停）后，在每次完成刷新后于右侧用分隔线
+ *   展示顺时针填满的进度圈和 `Ns后` 读秒；未完成首次加载或已到点等待下次请求时隐藏，不卡在 `0s`。
  */
 export const RefreshButton = ({
   onRefresh,
   refreshing = false,
   label = "刷新",
   autoRefreshIntervalMs = null,
-  lastUpdatedAt = null,
+  lastUpdatedAt,
   paused = false,
   size = "sm",
   variant = "outline",
@@ -168,16 +169,22 @@ export const RefreshButton = ({
   }
   wasRefreshingRef.current = refreshing
 
-  const hasExternalAnchor =
-    typeof lastUpdatedAt === "number" &&
-    Number.isFinite(lastUpdatedAt) &&
-    lastUpdatedAt > 0
-  const anchorMs = hasExternalAnchor ? lastUpdatedAt : fallbackAnchorRef.current
+  // 显式传入 lastUpdatedAt（如 TanStack Query 的 dataUpdatedAt）但尚未大于 0 时，说明还没完成过首次刷新，不展示假倒计时。
+  const anchorMs =
+    lastUpdatedAt === undefined
+      ? fallbackAnchorRef.current
+      : typeof lastUpdatedAt === "number" &&
+          Number.isFinite(lastUpdatedAt) &&
+          lastUpdatedAt > 0
+        ? lastUpdatedAt
+        : null
 
-  const countdown =
-    autoActive && intervalMs !== null
+  const rawCountdown =
+    autoActive && intervalMs !== null && anchorMs !== null
       ? computeRefreshCountdown(nowMs, anchorMs, intervalMs)
       : null
+  const countdown =
+    rawCountdown !== null && rawCountdown.remainingMs > 0 ? rawCountdown : null
 
   const iconOnly = isIconOnlySize(size) || label === null
   const computedTitle =
@@ -190,7 +197,7 @@ export const RefreshButton = ({
   const computedAriaLabel =
     ariaLabel ??
     (countdown !== null
-      ? `刷新（${countdown.remainingSeconds} 秒后自动刷新）`
+      ? `${typeof label === "string" ? label : "刷新"}（${countdown.remainingSeconds} 秒后自动刷新）`
       : iconOnly
         ? "刷新"
         : undefined)
@@ -208,7 +215,7 @@ export const RefreshButton = ({
       className={cn(className)}
       onClick={onRefresh}
     >
-      {countdown !== null ? (
+      {iconOnly && countdown !== null ? (
         <CountdownRing progress={countdown.progress} />
       ) : (
         <RefreshCw
@@ -222,9 +229,12 @@ export const RefreshButton = ({
           {countdown !== null ? (
             <span
               data-slot="refresh-countdown"
-              className="min-w-[2.2ch] text-left text-[0.6875rem] font-normal text-muted-foreground tabular-nums"
+              className="ml-0.5 inline-flex items-center gap-1 border-l border-border pl-1.5 text-[0.6875rem] font-normal text-muted-foreground tabular-nums"
             >
-              {countdown.remainingSeconds}s
+              <CountdownRing progress={countdown.progress} />
+              <span className="min-w-[3.2ch] text-left">
+                {countdown.remainingSeconds}s后
+              </span>
             </span>
           ) : null}
         </>
