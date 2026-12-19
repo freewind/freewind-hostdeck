@@ -171,3 +171,25 @@
     @apply font-sans;
     }
 }
+
+@keyframes refresh-ring-draw {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-refresh-ring {
+  animation-name: refresh-ring-draw;
+  animation-timing-function: linear;
+  animation-iteration-count: 1;
+  animation-fill-mode: forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-refresh-ring {
+    animation: none;
+  }
+}

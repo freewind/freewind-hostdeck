@@ -13,18 +13,21 @@ afterEach(() => {
 })
 
 describe("computeRefreshCountdown", () => {
-  it("正确计算剩余毫秒、向上取整秒数与填充进度比例", () => {
+  it("正确计算已过毫秒、剩余毫秒、向上取整秒数与填充进度比例", () => {
     expect(computeRefreshCountdown(1000, 1000, 5000)).toEqual({
+      elapsedMs: 0,
       remainingMs: 5000,
       remainingSeconds: 5,
       progress: 0,
     })
     expect(computeRefreshCountdown(3500, 1000, 5000)).toEqual({
+      elapsedMs: 2500,
       remainingMs: 2500,
       remainingSeconds: 3,
       progress: 0.5,
     })
     expect(computeRefreshCountdown(8000, 1000, 5000)).toEqual({
+      elapsedMs: 7000,
       remainingMs: 0,
       remainingSeconds: 0,
       progress: 1,
@@ -81,18 +84,18 @@ describe("deriveRefreshPhase", () => {
 })
 
 describe("RefreshButton", () => {
-  it("手动模式下不显示状态槽，点击触发 onRefresh", () => {
+  it("手动模式下保持简洁文案，点击触发 onRefresh", () => {
     const onRefresh = vi.fn()
     render(<RefreshButton onRefresh={onRefresh} />)
 
     const button = screen.getByRole("button", { name: "刷新" })
-    expect(document.querySelector('[data-slot="refresh-status"]')).toBeNull()
+    expect(button.getAttribute("data-phase")).toBe("manual")
 
     fireEvent.click(button)
     expect(onRefresh).toHaveBeenCalledTimes(1)
   })
 
-  it("自动模式下完整展示等待表盘 → 刷新中 → 已更新 → 回到等待 → 待刷新", () => {
+  it("自动模式下单文案平滑切换：等待倒计时 → 刷新中 → 已更新 → 回到等待 → 待刷新", () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date("2026-12-19T12:00:00.000Z"))
     const start = Date.now()
@@ -106,16 +109,17 @@ describe("RefreshButton", () => {
       />
     )
 
-    // 初始加载已有时间时直接进入等待表盘（不误闪「已更新」）
-    expect(screen.getByText("5s后")).toBeTruthy()
+    // 已有时间戳直接进入等待态（不误闪「已更新」）
+    expect(screen.getByText("5s 后")).toBeTruthy()
+    expect(document.querySelector(".animate-refresh-ring")).toBeTruthy()
     expect(document.querySelector("svg.lucide-refresh-cw")).toBeTruthy()
 
     act(() => {
       vi.advanceTimersByTime(2200)
     })
-    expect(screen.getByText("3s后")).toBeTruthy()
+    expect(screen.getByText("3s 后")).toBeTruthy()
 
-    // 进入刷新中
+    // 进入刷新中（单一清晰状态，不与「立即刷新」并列）
     rerender(
       <RefreshButton
         label="立即刷新"
@@ -126,6 +130,7 @@ describe("RefreshButton", () => {
       />
     )
     expect(screen.getByText("刷新中")).toBeTruthy()
+    expect(screen.queryByText("立即刷新")).toBeNull()
 
     // 刷新成功，lastUpdatedAt 前进 → 短暂显示「已更新」
     const updated = Date.now()
@@ -145,37 +150,38 @@ describe("RefreshButton", () => {
     act(() => {
       vi.advanceTimersByTime(900)
     })
-    expect(screen.getByText("5s后")).toBeTruthy()
+    expect(screen.getByText("5s 后")).toBeTruthy()
 
     // 走完周期但新请求还没发出 → 显示「待刷新」，不卡在 0s
     act(() => {
       vi.advanceTimersByTime(4500)
     })
     expect(screen.getByText("待刷新")).toBeTruthy()
-    expect(screen.queryByText("0s后")).toBeNull()
   })
 
-  it("首次加载完成前（lastUpdatedAt=0）或暂停时不显示状态槽", () => {
+  it("首次加载完成前（lastUpdatedAt=0）或暂停时回到普通按钮文案", () => {
     vi.useFakeTimers()
     const now = Date.now()
 
     const { rerender } = render(
       <RefreshButton
+        label="立即刷新"
         onRefresh={() => {}}
         autoRefreshIntervalMs={5000}
         lastUpdatedAt={0}
       />
     )
-    expect(document.querySelector('[data-slot="refresh-status"]')).toBeNull()
+    expect(screen.getByText("立即刷新")).toBeTruthy()
 
     rerender(
       <RefreshButton
+        label="立即刷新"
         onRefresh={() => {}}
         autoRefreshIntervalMs={5000}
         lastUpdatedAt={now}
         paused
       />
     )
-    expect(document.querySelector('[data-slot="refresh-status"]')).toBeNull()
+    expect(screen.getByText("立即刷新")).toBeTruthy()
   })
 })
