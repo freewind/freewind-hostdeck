@@ -5,6 +5,12 @@ import { Alert, AlertDescription } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
 import {
+  Card,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@web/components/ui/card"
+import {
   Empty,
   EmptyDescription,
   EmptyHeader,
@@ -21,10 +27,12 @@ import {
 } from "@web/features/traffic/useTraffic"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import {
+  Activity,
   ArrowDown,
   ArrowUp,
   Gauge,
   type LucideIcon,
+  Network,
   Pause,
   Play,
 } from "lucide-react"
@@ -155,37 +163,41 @@ export const TrafficPage = () => {
         </div>
 
         {data?.supported ? (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            <Metric
+          <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+            <TrafficMetricCard
               icon={ArrowDown}
-              label="下载速度"
+              iconClassName="text-emerald-600 dark:text-emerald-400"
+              title="下载速度"
               value={
                 data.rateReady
                   ? formatRate(data.totals.downloadRate)
                   : "计算中…"
               }
+              description="当前入站实时速率"
             />
-            <Metric
+            <TrafficMetricCard
               icon={ArrowUp}
-              label="上传速度"
+              iconClassName="text-sky-600 dark:text-sky-400"
+              title="上传速度"
               value={
                 data.rateReady ? formatRate(data.totals.uploadRate) : "计算中…"
               }
+              description="当前出站实时速率"
             />
-            <span className="tabular-nums">
-              活跃累计：下载{" "}
-              <span className="font-medium text-foreground">
-                {formatBytes(data.totals.downloadBytes)}
-              </span>
-              {" · "}上传{" "}
-              <span className="font-medium text-foreground">
-                {formatBytes(data.totals.uploadBytes)}
-              </span>
-            </span>
-            <span className="ml-auto tabular-nums">
-              {data.totals.appCount} 个应用 · {data.totals.targetCount} 个目标 ·{" "}
-              {data.totals.connectionCount} 条连接
-            </span>
+            <TrafficMetricCard
+              icon={Activity}
+              title="活跃累计"
+              value={formatBytes(
+                data.totals.downloadBytes + data.totals.uploadBytes
+              )}
+              description={`↓ ${formatBytes(data.totals.downloadBytes)} · ↑ ${formatBytes(data.totals.uploadBytes)}`}
+            />
+            <TrafficMetricCard
+              icon={Network}
+              title="活跃连接"
+              value={`${data.totals.connectionCount} 条`}
+              description={`${data.totals.appCount} 个应用 · ${data.totals.targetCount} 个目标`}
+            />
           </div>
         ) : null}
 
@@ -290,18 +302,35 @@ export const TrafficPage = () => {
   )
 }
 
-type MetricProps = {
+type TrafficMetricCardProps = {
   icon: LucideIcon
-  label: string
+  iconClassName?: string
+  title: string
   value: string
+  description: string
 }
 
-const Metric = (props: MetricProps) => (
-  <span className="flex items-center gap-1">
-    <props.icon className="size-3" aria-hidden="true" />
-    {props.label}
-    <span className="font-medium text-foreground tabular-nums">
-      {props.value}
-    </span>
-  </span>
-)
+const TrafficMetricCard = (props: TrafficMetricCardProps) => {
+  const Icon = props.icon
+  return (
+    <Card className="gap-1 py-3">
+      <CardHeader className="gap-1 px-3.5">
+        <CardDescription className="flex items-center gap-1.5 text-xs">
+          <Icon
+            className={
+              props.iconClassName
+                ? `size-3.5 ${props.iconClassName}`
+                : "size-3.5"
+            }
+            aria-hidden="true"
+          />
+          {props.title}
+        </CardDescription>
+        <CardTitle className="text-lg tabular-nums">{props.value}</CardTitle>
+        <div className="truncate text-[0.6875rem] text-muted-foreground tabular-nums">
+          {props.description}
+        </div>
+      </CardHeader>
+    </Card>
+  )
+}
