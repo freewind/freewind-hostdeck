@@ -286,34 +286,38 @@ export const AppsView = (props: AppsViewProps) => {
               ) : null}
 
               {expanded ? (
-                <div className="flex flex-col gap-1.5 border-t pt-2">
-                  {app.targets.map((item) => (
-                    <div
-                      key={`${item.source}:${item.target}`}
-                      className="flex flex-col gap-0.5 text-xs"
-                    >
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <SourceTag source={item.source} />
-                        <span className="truncate font-mono text-[0.6875rem]">
-                          {item.target}
-                        </span>
+                <div className="border-t pt-2">
+                  <div className="ml-1.5 flex flex-col gap-1.5 border-l-2 border-border pl-2.5">
+                    {app.targets.map((item) => (
+                      <div
+                        key={`${item.source}:${item.target}`}
+                        className="flex flex-col gap-0.5 text-xs"
+                      >
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <SourceTag source={item.source} />
+                          <span className="truncate font-mono text-[0.6875rem]">
+                            {item.target}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-3 text-[0.6875rem] text-muted-foreground tabular-nums">
+                          <span>
+                            ↓{" "}
+                            {props.rateReady
+                              ? formatRate(item.downloadRate)
+                              : "—"}
+                          </span>
+                          <span>
+                            ↑{" "}
+                            {props.rateReady
+                              ? formatRate(item.uploadRate)
+                              : "—"}
+                          </span>
+                          <span>下载 {formatBytes(item.downloadBytes)}</span>
+                          <span>上传 {formatBytes(item.uploadBytes)}</span>
+                        </div>
                       </div>
-                      <div className="flex flex-wrap items-center gap-x-3 text-[0.6875rem] text-muted-foreground tabular-nums">
-                        <span>
-                          ↓{" "}
-                          {props.rateReady
-                            ? formatRate(item.downloadRate)
-                            : "—"}
-                        </span>
-                        <span>
-                          ↑{" "}
-                          {props.rateReady ? formatRate(item.uploadRate) : "—"}
-                        </span>
-                        <span>下载 {formatBytes(item.downloadBytes)}</span>
-                        <span>上传 {formatBytes(item.uploadBytes)}</span>
-                      </div>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
               ) : null}
             </div>
@@ -389,7 +393,7 @@ export const AppsView = (props: AppsViewProps) => {
           )
           return (
             <Fragment key={app.name}>
-              <TableRow>
+              <TableRow className={expanded ? "bg-muted/40" : undefined}>
                 <TableCell className="max-w-0">
                   <button
                     type="button"
@@ -450,7 +454,8 @@ export const AppsView = (props: AppsViewProps) => {
               </TableRow>
 
               {expanded
-                ? app.targets.map((item) => {
+                ? app.targets.map((item, index) => {
+                    const isLast = index === app.targets.length - 1
                     const itemPercent = sharePercent(
                       item.downloadRate + item.uploadRate,
                       app.downloadRate + app.uploadRate,
@@ -460,10 +465,12 @@ export const AppsView = (props: AppsViewProps) => {
                     return (
                       <TableRow
                         key={`${app.name}:${item.source}:${item.target}`}
-                        className="bg-muted/25"
+                        className={
+                          isLast ? "bg-muted/20" : "border-b-0 bg-muted/20"
+                        }
                       >
-                        <TableCell className="max-w-0 pl-8">
-                          <div className="flex min-w-0 items-center gap-1.5">
+                        <TableCell className="max-w-0">
+                          <div className="ml-1.5 flex min-w-0 items-center gap-1.5 border-l-2 border-border pl-3.5">
                             <SourceTag source={item.source} />
                             <span className="truncate font-mono text-xs">
                               {item.target}
