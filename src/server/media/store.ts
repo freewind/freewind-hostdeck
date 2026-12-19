@@ -469,11 +469,16 @@ export class MediaStore {
   }
 
   /** 回收标记以真实路径为主键，与索引、缓存解耦：打标记时不移动原文件。 */
+  listTrashEntries(): { path: string; createdAt: number }[] {
+    return this.settingsDb
+      .prepare(
+        "SELECT path, created_at AS createdAt FROM media_trash ORDER BY created_at DESC, path ASC"
+      )
+      .all() as { path: string; createdAt: number }[]
+  }
+
   listTrashPaths(): Set<string> {
-    const rows = this.settingsDb
-      .prepare("SELECT path FROM media_trash")
-      .all() as { path: string }[]
-    return new Set(rows.map((row) => row.path))
+    return new Set(this.listTrashEntries().map((row) => row.path))
   }
 
   isTrashed(filePath: string): boolean {

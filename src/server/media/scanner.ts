@@ -376,8 +376,8 @@ export const listMediaTrashItems = async (
     signal?: AbortSignal
   }
 ): Promise<MediaTrashResponse> => {
-  const trashPaths = store.listTrashPaths()
-  if (trashPaths.size === 0) {
+  const trashEntries = store.listTrashEntries()
+  if (trashEntries.length === 0) {
     return { items: [], lastScannedAt: Date.now() }
   }
 
@@ -391,11 +391,12 @@ export const listMediaTrashItems = async (
     name: string
     size: number
     mtimeMs: number
+    trashedAt: number
   }[] = []
 
-  for (const rawPath of trashPaths) {
+  for (const trashEntry of trashEntries) {
     if (options?.signal?.aborted) break
-    const normalizedPath = normalizeMediaPath(rawPath)
+    const normalizedPath = normalizeMediaPath(trashEntry.path)
     const matchedFolder = folders.find((folder) =>
       isPathInsideRoot(normalizedPath, folder.path)
     )
@@ -418,6 +419,7 @@ export const listMediaTrashItems = async (
       name,
       size: stat.size,
       mtimeMs: Math.floor(stat.mtimeMs),
+      trashedAt: trashEntry.createdAt,
     })
   }
 
@@ -439,12 +441,6 @@ export const listMediaTrashItems = async (
       trashed: true,
     })
   })
-
-  items.sort((a, b) =>
-    b.mtimeMs !== a.mtimeMs
-      ? b.mtimeMs - a.mtimeMs
-      : a.name.localeCompare(b.name)
-  )
 
   return {
     items,
