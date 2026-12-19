@@ -77,10 +77,6 @@ type MediaSampleGroupsViewProps = {
   onRefreshDirectory?: () => void
   onUpdateDirectoryData?: (group: MediaDirectoryGroup<MediaItem>) => void
   updatingDirPath?: string | null
-  onGenerateDirectoryVideoSamples?: (
-    group: MediaDirectoryGroup<MediaItem>
-  ) => void
-  generatingSamplesDirPath?: string | null
   onDeleteDirectory?: (
     group: MediaDirectoryGroup<MediaItem>,
     permanent: boolean
@@ -148,8 +144,6 @@ export const MediaSampleGroupsView = ({
   onRefreshDirectory,
   onUpdateDirectoryData,
   updatingDirPath = null,
-  onGenerateDirectoryVideoSamples,
-  generatingSamplesDirPath = null,
   onDeleteDirectory,
   canDeleteDirectory,
 }: MediaSampleGroupsViewProps) => {
@@ -214,7 +208,6 @@ export const MediaSampleGroupsView = ({
             if (row.kind === "dir-header") {
               const { group } = row
               const isUpdating = updatingDirPath === group.dirPath
-              const isGenerating = generatingSamplesDirPath === group.dirPath
               const canDelete = canDeleteDirectory
                 ? canDeleteDirectory(group)
                 : false
@@ -248,7 +241,6 @@ export const MediaSampleGroupsView = ({
                     </Badge>
                     {onRefreshDirectory ||
                     onUpdateDirectoryData ||
-                    onGenerateDirectoryVideoSamples ||
                     onDeleteDirectory ? (
                       <DropdownMenu>
                         <DropdownMenuTrigger
@@ -272,12 +264,6 @@ export const MediaSampleGroupsView = ({
                                 : undefined
                             }
                             updating={isUpdating}
-                            onGenerateVideoSamples={
-                              onGenerateDirectoryVideoSamples
-                                ? () => onGenerateDirectoryVideoSamples(group)
-                                : undefined
-                            }
-                            generatingSamples={isGenerating}
                             deleteDisabled={!canDelete}
                             onRecycle={
                               onDeleteDirectory
@@ -433,11 +419,8 @@ export const MediaSampleGroupsView = ({
                           setPreviewState({
                             title: item.name,
                             subtitle: item.path,
-                            source: {
-                              kind: "live",
-                              itemId: item.id,
-                              count: LIVE_SAMPLE_COUNT,
-                            },
+                            itemId: item.id,
+                            count: LIVE_SAMPLE_COUNT,
                             index: idx,
                           })
                         }
@@ -446,7 +429,6 @@ export const MediaSampleGroupsView = ({
                         <MediaThumbImage
                           url={mediaSampleLiveFrameUrl(item.id, frameNum, {
                             count: LIVE_SAMPLE_COUNT,
-                            size: 320,
                           })}
                           alt={`${item.name} 样图 ${frameNum}`}
                           className="size-full object-cover transition duration-200 group-hover:scale-[1.03]"

@@ -237,8 +237,6 @@ const DirectoryGroupHeader = ({
   onRefresh,
   onUpdateData,
   updating = false,
-  onGenerateVideoSamples,
-  generatingSamples = false,
   onRecycle,
   onPermanentDelete,
   deleteDisabled = false,
@@ -249,16 +247,12 @@ const DirectoryGroupHeader = ({
   onRefresh?: () => void
   onUpdateData?: () => void
   updating?: boolean
-  onGenerateVideoSamples?: () => void
-  generatingSamples?: boolean
   onRecycle?: () => void
   onPermanentDelete?: () => void
   deleteDisabled?: boolean
 }) => {
   const hasDeleteActions = Boolean(onRecycle || onPermanentDelete)
-  const hasMenu = Boolean(
-    onRefresh || onUpdateData || onGenerateVideoSamples || hasDeleteActions
-  )
+  const hasMenu = Boolean(onRefresh || onUpdateData || hasDeleteActions)
   const headerRow = (
     <div
       title={subtitle}
@@ -296,8 +290,6 @@ const DirectoryGroupHeader = ({
                 onRefresh={onRefresh}
                 onUpdateData={onUpdateData}
                 updating={updating}
-                onGenerateVideoSamples={onGenerateVideoSamples}
-                generatingSamples={generatingSamples}
                 onRecycle={onRecycle}
                 onPermanentDelete={onPermanentDelete}
                 deleteDisabled={deleteDisabled}
@@ -319,8 +311,6 @@ const DirectoryGroupHeader = ({
           onRefresh={onRefresh}
           onUpdateData={onUpdateData}
           updating={updating}
-          onGenerateVideoSamples={onGenerateVideoSamples}
-          generatingSamples={generatingSamples}
           onRecycle={onRecycle}
           onPermanentDelete={onPermanentDelete}
           deleteDisabled={deleteDisabled}
@@ -340,8 +330,6 @@ type VirtualMediaDirectoryGridProps<T> = {
   onRefreshDirectory?: (group: MediaDirectoryGroup<T>) => void
   onUpdateDirectoryData?: (group: MediaDirectoryGroup<T>) => void
   updatingDirPath?: string | null
-  onGenerateDirectoryVideoSamples?: (group: MediaDirectoryGroup<T>) => void
-  generatingSamplesDirPath?: string | null
   onDeleteDirectory?: (
     group: MediaDirectoryGroup<T>,
     permanent: boolean
@@ -364,8 +352,6 @@ export const VirtualMediaDirectoryGrid = <T,>({
   onRefreshDirectory,
   onUpdateDirectoryData,
   updatingDirPath,
-  onGenerateDirectoryVideoSamples,
-  generatingSamplesDirPath,
   onDeleteDirectory,
   canDeleteDirectory,
   overscan = 4,
@@ -518,15 +504,6 @@ export const VirtualMediaDirectoryGrid = <T,>({
                     }
                     updating={Boolean(
                       updatingDirPath && updatingDirPath === entry.group.dirPath
-                    )}
-                    onGenerateVideoSamples={
-                      onGenerateDirectoryVideoSamples
-                        ? () => onGenerateDirectoryVideoSamples(entry.group)
-                        : undefined
-                    }
-                    generatingSamples={Boolean(
-                      generatingSamplesDirPath &&
-                        generatingSamplesDirPath === entry.group.dirPath
                     )}
                     onRecycle={
                       onDeleteDirectory
@@ -695,8 +672,6 @@ type VirtualMediaDirectoryListProps<T> = {
   onRefreshDirectory?: (group: MediaDirectoryGroup<T>) => void
   onUpdateDirectoryData?: (group: MediaDirectoryGroup<T>) => void
   updatingDirPath?: string | null
-  onGenerateDirectoryVideoSamples?: (group: MediaDirectoryGroup<T>) => void
-  generatingSamplesDirPath?: string | null
   onDeleteDirectory?: (
     group: MediaDirectoryGroup<T>,
     permanent: boolean
@@ -715,8 +690,6 @@ export const VirtualMediaDirectoryList = <T,>({
   onRefreshDirectory,
   onUpdateDirectoryData,
   updatingDirPath,
-  onGenerateDirectoryVideoSamples,
-  generatingSamplesDirPath,
   onDeleteDirectory,
   canDeleteDirectory,
   overscan = 8,
@@ -855,15 +828,6 @@ export const VirtualMediaDirectoryList = <T,>({
                     }
                     updating={Boolean(
                       updatingDirPath && updatingDirPath === entry.group.dirPath
-                    )}
-                    onGenerateVideoSamples={
-                      onGenerateDirectoryVideoSamples
-                        ? () => onGenerateDirectoryVideoSamples(entry.group)
-                        : undefined
-                    }
-                    generatingSamples={Boolean(
-                      generatingSamplesDirPath &&
-                        generatingSamplesDirPath === entry.group.dirPath
                     )}
                     onRecycle={
                       onDeleteDirectory

@@ -30,20 +30,6 @@ const SETTINGS_SCHEMA = `
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
   );
-  CREATE TABLE IF NOT EXISTS media_sample (
-    fingerprint TEXT PRIMARY KEY,
-    video_path TEXT NOT NULL,
-    size INTEGER NOT NULL,
-    mtime_ms INTEGER NOT NULL,
-    count INTEGER NOT NULL,
-    total_bytes INTEGER NOT NULL,
-    files_json TEXT NOT NULL,
-    updated_at INTEGER NOT NULL
-  );
-  CREATE INDEX IF NOT EXISTS idx_media_sample_path
-    ON media_sample (video_path);
-  CREATE INDEX IF NOT EXISTS idx_media_sample_size
-    ON media_sample (size);
 `
 
 const CACHE_SCHEMA = `
@@ -111,50 +97,6 @@ export type MediaMetaUpsertInput = {
   durationSec: number | null
   detailProbed?: boolean
   probe?: MediaProbeInfo | null
-}
-
-export type MediaSampleRecord = {
-  fingerprint: string
-  videoPath: string
-  size: number
-  mtimeMs: number
-  count: number
-  totalBytes: number
-  files: string[]
-  updatedAt: number
-}
-
-type MediaSampleRow = {
-  fingerprint: string
-  video_path: string
-  size: number
-  mtime_ms: number
-  count: number
-  total_bytes: number
-  files_json: string
-  updated_at: number
-}
-
-const toSampleRecord = (row: MediaSampleRow): MediaSampleRecord => {
-  let files: string[] = []
-  try {
-    const parsed = JSON.parse(row.files_json) as unknown
-    if (Array.isArray(parsed)) {
-      files = parsed.filter((x): x is string => typeof x === "string")
-    }
-  } catch {
-    files = []
-  }
-  return {
-    fingerprint: row.fingerprint,
-    videoPath: row.video_path,
-    size: row.size,
-    mtimeMs: row.mtime_ms,
-    count: row.count,
-    totalBytes: row.total_bytes,
-    files,
-    updatedAt: row.updated_at,
-  }
 }
 
 const toFolder = (row: FolderRow): MediaFolder => ({
@@ -572,72 +514,6 @@ export class MediaStore {
     this.settingsDb
       .prepare("DELETE FROM media_trash WHERE path = ? OR path LIKE ?")
       .run(normalized, `${normalized}/%`)
-  }
-
-  upsertMediaSample(input: MediaSampleRecord): void {
-    this.settingsDb
-      .prepare(
-        `INSERT INTO media_sample (
-          fingerprint, video_path, size, mtime_ms, count, total_bytes, files_json, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(fingerprint) DO UPDATE SET
-          video_path = excluded.video_path,
-          size = excluded.size,
-          mtime_ms = excluded.mtime_ms,
-          count = excluded.count,
-          total_bytes = excluded.total_bytes,
-          files_json = excluded.files_json,
-          updated_at = excluded.updated_at`
-      )
-      .run(
-        input.fingerprint,
-        input.videoPath,
-        input.size,
-        Math.floor(input.mtimeMs),
-        input.count,
-        input.totalBytes,
-        JSON.stringify(input.files),
-        input.updatedAt
-      )
-  }
-
-  getMediaSample(fingerprint: string): MediaSampleRecord | null {
-    const row = this.settingsDb
-      .prepare("SELECT * FROM media_sample WHERE fingerprint = ?")
-      .get(fingerprint) as MediaSampleRow | undefined
-    return row ? toSampleRecord(row) : null
-  }
-
-  listMediaSamples(): MediaSampleRecord[] {
-    const rows = this.settingsDb
-      .prepare(
-        "SELECT * FROM media_sample ORDER BY updated_at DESC, video_path ASC"
-      )
-      .all() as MediaSampleRow[]
-    return rows.map(toSampleRecord)
-  }
-
-  updateMediaSampleLocation(
-    fingerprint: string,
-    videoPath: string,
-    mtimeMs: number,
-    updatedAt: number
-  ): void {
-    this.settingsDb
-      .prepare(
-        "UPDATE media_sample SET video_path = ?, mtime_ms = ?, updated_at = ? WHERE fingerprint = ?"
-      )
-      .run(videoPath, Math.floor(mtimeMs), updatedAt, fingerprint)
-  }
-
-  deleteMediaSample(fingerprint: string): void {
-    this.settingsDb
-      .prepare("DELETE FROM media_sample WHERE fingerprint = ?")
-      .run(fingerprint)
-  }
-
-  deleteAllMediaSamples(): void {
-    this.settingsDb.prepare("DELETE FROM media_sample").run()
   }
 }
 

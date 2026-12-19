@@ -19,7 +19,7 @@ import { afterEach, describe, expect, it } from "vitest"
 import { resolveMediaFolderPath } from "./handlers"
 import { MediaStore } from "./store"
 import { LifoAbortableQueue } from "./thumb-queue"
-import { parseRequestedThumbSize, resolveThumbConcurrency } from "./transfer"
+import { resolveThumbConcurrency } from "./transfer"
 
 const tempDirs: string[] = []
 const servers: http.Server[] = []
@@ -711,13 +711,7 @@ describe("media library endpoints", () => {
     )
     expect(thumb304.status).toBe(304)
 
-    // 9. 实时内存缩略图默认按 320px 最大边长生成，且支持客户端通过 ?s= 直接指定边长并钳制范围
-    expect(parseRequestedThumbSize(undefined)).toBe(320)
-    expect(parseRequestedThumbSize("bad")).toBe(320)
-    expect(parseRequestedThumbSize("16")).toBe(64)
-    expect(parseRequestedThumbSize("5000")).toBe(1600)
-    expect(parseRequestedThumbSize("200")).toBe(200)
-
+    // 9. 实时内存缩略图固定按服务端预设 320px 最大边长生成，忽略客户端 ?s= 参数
     const widePngPath = path.join(photosDir, "wide-sample.png")
     await sharp({
       create: {
@@ -740,16 +734,16 @@ describe("media library endpoints", () => {
     expect(wideMeta.width).toBe(320)
     expect(wideMeta.height).toBe(160)
 
-    // 客户端直接通过 ?s=200 指定目标最大边长
-    const resizedThumbRes = await fetch(
+    // 传入 ?s=200 仍应按服务端预设 320px 返回
+    const ignoredSizeRes = await fetch(
       `${base}/api/media/thumb/${encodeURIComponent(wideItemId)}?s=200`
     )
-    expect(resizedThumbRes.status).toBe(200)
-    const resizedMeta = await sharp(
-      Buffer.from(await resizedThumbRes.arrayBuffer())
+    expect(ignoredSizeRes.status).toBe(200)
+    const ignoredSizeMeta = await sharp(
+      Buffer.from(await ignoredSizeRes.arrayBuffer())
     ).metadata()
-    expect(resizedMeta.width).toBe(200)
-    expect(resizedMeta.height).toBe(100)
+    expect(ignoredSizeMeta.width).toBe(320)
+    expect(ignoredSizeMeta.height).toBe(160)
 
     // 旧的设置与缓存管理端点已移除
     expect((await fetch(`${base}/api/media/settings`)).status).toBe(404)

@@ -5,11 +5,7 @@ import {
   jsonContent,
   publicErrorResponses,
 } from "../openapi"
-import {
-  ActionResponseSchema,
-  TaskAcceptedSchema,
-  TaskRequestIdHeadersSchema,
-} from "../schemas/common"
+import { ActionResponseSchema } from "../schemas/common"
 import {
   AddMediaFolderBodySchema,
   DeleteMediaDirectoryBodySchema,
@@ -31,15 +27,8 @@ import {
   MediaItemsBatchBodySchema,
   MediaItemsBatchResponseSchema,
   MediaLibraryResponseSchema,
-  MediaSampleFingerprintParamsSchema,
-  MediaSamplesDeleteResponseSchema,
-  MediaSamplesListResponseSchema,
-  MediaSamplesMapResponseSchema,
-  MediaSamplesRelinkResponseSchema,
   MediaScanResponseSchema,
   MediaTrashResponseSchema,
-  MediaVideoSamplesBodySchema,
-  MediaVideoSamplesResultSchema,
   SetMediaFavoritesBodySchema,
   SetMediaFavoritesResponseSchema,
   SetMediaTrashedBodySchema,
@@ -213,74 +202,6 @@ export const mediaRoutes = {
       200: jsonContent(
         DeleteMediaDirectoryResponseSchema,
         "媒体子目录删除结果"
-      ),
-      ...publicErrorResponses,
-    },
-  }),
-  generateMediaVideoSamples: createRoute({
-    method: "post",
-    path: toOpenApiPath(ApiPath.mediaVideoSamples),
-    request: {
-      headers: TaskRequestIdHeadersSchema,
-      body: jsonBody(MediaVideoSamplesBodySchema),
-    },
-    responses: {
-      200: jsonContent(MediaVideoSamplesResultSchema, "视频样图生成完成"),
-      202: jsonContent(TaskAcceptedSchema, "已受理后台视频样图生成任务"),
-      ...publicErrorResponses,
-    },
-  }),
-  listMediaSamples: createRoute({
-    method: "get",
-    path: toOpenApiPath(ApiPath.mediaSamples),
-    responses: {
-      200: jsonContent(MediaSamplesListResponseSchema, "托管视频样图列表"),
-      ...publicErrorResponses,
-    },
-  }),
-  getMediaSamplesMap: createRoute({
-    method: "get",
-    path: toOpenApiPath(ApiPath.mediaSamplesMap),
-    responses: {
-      200: jsonContent(MediaSamplesMapResponseSchema, "视频路径与样图映射表"),
-      ...publicErrorResponses,
-    },
-  }),
-  relinkMediaSamples: createRoute({
-    method: "post",
-    path: toOpenApiPath(ApiPath.mediaSamplesRelink),
-    responses: {
-      200: jsonContent(
-        MediaSamplesRelinkResponseSchema,
-        "重新关联移动或重命名后的视频样图"
-      ),
-      ...publicErrorResponses,
-    },
-  }),
-  cleanupOrphanMediaSamples: createRoute({
-    method: "post",
-    path: toOpenApiPath(ApiPath.mediaSamplesCleanupOrphans),
-    responses: {
-      200: jsonContent(MediaSamplesDeleteResponseSchema, "已清理孤儿视频样图"),
-      ...publicErrorResponses,
-    },
-  }),
-  clearMediaSamples: createRoute({
-    method: "delete",
-    path: toOpenApiPath(ApiPath.mediaSamples),
-    responses: {
-      200: jsonContent(MediaSamplesDeleteResponseSchema, "已清空全部视频样图"),
-      ...publicErrorResponses,
-    },
-  }),
-  deleteMediaSampleGroup: createRoute({
-    method: "delete",
-    path: toOpenApiPath(ApiPath.mediaSample),
-    request: { params: MediaSampleFingerprintParamsSchema },
-    responses: {
-      200: jsonContent(
-        MediaSamplesDeleteResponseSchema,
-        "已删除单个视频的样图组"
       ),
       ...publicErrorResponses,
     },

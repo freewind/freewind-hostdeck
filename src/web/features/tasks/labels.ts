@@ -25,7 +25,6 @@ const KIND_LABELS = {
   [TASK_KINDS.caddyConfigApply]: "应用 Caddy 配置",
   [TASK_KINDS.caddyServiceAction]: "控制 Caddy 服务",
   [TASK_KINDS.databaseBackupCreate]: "创建数据库备份",
-  [TASK_KINDS.mediaVideoSamples]: "生成视频样图",
   [TASK_KINDS.cleanupExecute]: "空间清理",
 } satisfies Record<TaskRecord["kind"], string>
 

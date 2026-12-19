@@ -10,17 +10,13 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "@web/components/ui/dropdown-menu"
-import { Clapperboard, DatabaseZap, RefreshCw } from "lucide-react"
+import { DatabaseZap, RefreshCw } from "lucide-react"
 
 export type MediaDirectoryMenuItemsProps = {
   onRefresh?: () => void
   refreshing?: boolean
   onUpdateData?: () => void
   updating?: boolean
-  onGenerateVideoSamples?: () => void
-  generatingSamples?: boolean
-  videoSamplesDisabled?: boolean
-  videoSamplesLabel?: string
   onRecycle?: () => void
   onPermanentDelete?: () => void
   deleteDisabled?: boolean
@@ -33,19 +29,13 @@ export const MediaDirectoryDropdownMenuItems = ({
   refreshing = false,
   onUpdateData,
   updating = false,
-  onGenerateVideoSamples,
-  generatingSamples = false,
-  videoSamplesDisabled = false,
-  videoSamplesLabel,
   onRecycle,
   onPermanentDelete,
   deleteDisabled = false,
   recycleLabel,
   permanentLabel,
 }: MediaDirectoryMenuItemsProps) => {
-  const hasTopActions = Boolean(
-    onRefresh || onUpdateData || onGenerateVideoSamples
-  )
+  const hasTopActions = Boolean(onRefresh || onUpdateData)
   const hasDeleteActions = Boolean(onRecycle || onPermanentDelete)
 
   return (
@@ -60,17 +50,6 @@ export const MediaDirectoryDropdownMenuItems = ({
         <DropdownMenuItem disabled={updating} onClick={onUpdateData}>
           <DatabaseZap />
           {updating ? "更新数据中…" : "更新数据"}
-        </DropdownMenuItem>
-      ) : null}
-      {onGenerateVideoSamples ? (
-        <DropdownMenuItem
-          disabled={generatingSamples || videoSamplesDisabled}
-          onClick={onGenerateVideoSamples}
-        >
-          <Clapperboard />
-          {generatingSamples
-            ? "生成样图中…"
-            : (videoSamplesLabel ?? "生成视频样图")}
         </DropdownMenuItem>
       ) : null}
       {hasTopActions && hasDeleteActions ? <DropdownMenuSeparator /> : null}
@@ -96,19 +75,13 @@ export const MediaDirectoryContextMenuItems = ({
   refreshing = false,
   onUpdateData,
   updating = false,
-  onGenerateVideoSamples,
-  generatingSamples = false,
-  videoSamplesDisabled = false,
-  videoSamplesLabel,
   onRecycle,
   onPermanentDelete,
   deleteDisabled = false,
   recycleLabel,
   permanentLabel,
 }: MediaDirectoryMenuItemsProps) => {
-  const hasTopActions = Boolean(
-    onRefresh || onUpdateData || onGenerateVideoSamples
-  )
+  const hasTopActions = Boolean(onRefresh || onUpdateData)
   const hasDeleteActions = Boolean(onRecycle || onPermanentDelete)
 
   return (
@@ -123,17 +96,6 @@ export const MediaDirectoryContextMenuItems = ({
         <ContextMenuItem disabled={updating} onClick={onUpdateData}>
           <DatabaseZap />
           {updating ? "更新数据中…" : "更新数据"}
-        </ContextMenuItem>
-      ) : null}
-      {onGenerateVideoSamples ? (
-        <ContextMenuItem
-          disabled={generatingSamples || videoSamplesDisabled}
-          onClick={onGenerateVideoSamples}
-        >
-          <Clapperboard />
-          {generatingSamples
-            ? "生成样图中…"
-            : (videoSamplesLabel ?? "生成视频样图")}
         </ContextMenuItem>
       ) : null}
       {hasTopActions && hasDeleteActions ? <ContextMenuSeparator /> : null}

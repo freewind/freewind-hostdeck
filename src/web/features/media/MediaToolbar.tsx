@@ -110,8 +110,6 @@ type MediaToolbarProps = {
   onRefresh: () => void
   scanning: boolean
   onUpdateData: () => void
-  generatingSamples?: boolean
-  onGenerateCurrentDirVideoSamples?: () => void
   onRecycleCurrentDir?: () => void
   onPermanentDeleteCurrentDir?: () => void
   canDeleteCurrentDir?: boolean
@@ -150,8 +148,6 @@ export const MediaToolbar = ({
   onRefresh,
   scanning,
   onUpdateData,
-  generatingSamples = false,
-  onGenerateCurrentDirVideoSamples,
   onRecycleCurrentDir,
   onPermanentDeleteCurrentDir,
   canDeleteCurrentDir = false,
@@ -252,11 +248,6 @@ export const MediaToolbar = ({
                   refreshing={refreshing}
                   onUpdateData={onUpdateData}
                   updating={scanning}
-                  onGenerateVideoSamples={onGenerateCurrentDirVideoSamples}
-                  generatingSamples={generatingSamples}
-                  videoSamplesLabel={
-                    selectedDirPath ? "生成视频样图" : "生成全部视频样图"
-                  }
                   onRecycle={onRecycleCurrentDir}
                   onPermanentDelete={onPermanentDeleteCurrentDir}
                   deleteDisabled={!selectedDirPath || !canDeleteCurrentDir}

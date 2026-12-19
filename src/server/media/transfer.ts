@@ -27,11 +27,7 @@ import {
 } from "@server/common/hono"
 import { logduck } from "@server/common/logduck/client"
 import { PublicOperationError } from "@server/common/public-error"
-import {
-  DEFAULT_MEDIA_THUMB_SIZE,
-  MAX_MEDIA_THUMB_SIZE,
-  MIN_MEDIA_THUMB_SIZE,
-} from "@shared/api-contract"
+import { DEFAULT_MEDIA_THUMB_SIZE } from "@shared/api-contract"
 import { API_BASE } from "@shared/api-path"
 import { detectMediaKind, type MediaKind } from "@shared/media"
 import type { Context } from "hono"
@@ -44,11 +40,19 @@ import {
   LifoAbortableQueue,
   ThumbTaskAbortError,
 } from "./thumb-queue"
-import {
-  computeSampleTimestamps,
-  resolveSampleFilePath,
-  sampleFileMimeType,
-} from "./video-samples"
+
+/** 等分计算视频样图的时间戳列表。 */
+export const computeSampleTimestamps = (
+  duration: number,
+  count: number
+): number[] => {
+  const result: number[] = []
+  for (let i = 1; i <= count; i += 1) {
+    const t = (duration * i) / (count + 1)
+    result.push(Math.min(Math.max(0, t), Math.max(0, duration - 0.05)))
+  }
+  return result
+}
 
 type SharpFn = typeof SharpModule
 
@@ -73,19 +77,6 @@ const THUMB_CACHE_CONTROL = "private, max-age=86400"
 const STREAM_CACHE_CONTROL = "private, max-age=86400"
 const STREAM_BUDGET_MS = 1000
 const THUMB_SLOW_WARN_MS = 500
-
-/** 解析客户端请求的目标缩略图最大边长（?s=），缺省或非法时使用默认值，范围限制在 MIN..MAX。 */
-export const parseRequestedThumbSize = (raw: string | undefined): number => {
-  if (!raw) return DEFAULT_MEDIA_THUMB_SIZE
-  const parsed = Number(raw)
-  if (!Number.isFinite(parsed) || parsed <= 0) {
-    return DEFAULT_MEDIA_THUMB_SIZE
-  }
-  return Math.min(
-    MAX_MEDIA_THUMB_SIZE,
-    Math.max(MIN_MEDIA_THUMB_SIZE, Math.round(parsed))
-  )
-}
 
 /** 按本机可用核数动态计算缩略图并发（取一半并限制在 1~6），兼顾多核速度与防打爆 CPU。 */
 export const resolveThumbConcurrency = (
@@ -874,7 +865,7 @@ export const registerMediaTransferEndpoints = (
   app.get(`${API_BASE}/media/samples/live/:itemId/:index`, async (c) => {
     const itemId = c.req.param("itemId") ?? ""
     const item = resolveMediaItemById(store, itemId)
-    if (!item || item.kind !== "videos") {
+    if (item?.kind !== "videos") {
       return c.json({ message: "视频文件不存在" }, 404)
     }
     const rawCount = c.req.query("count")
@@ -888,7 +879,7 @@ export const registerMediaTransferEndpoints = (
       return c.json({ message: "样图序号无效" }, 400)
     }
     const full = c.req.query("full") === "1"
-    const maxEdge = parseRequestedThumbSize(c.req.query("s"))
+    const maxEdge = DEFAULT_MEDIA_THUMB_SIZE
     const stat = statSync(item.path)
     const modeTag = full ? "full" : `e${maxEdge}`
     const etag = `"live-${stat.size}-${Math.floor(stat.mtimeMs)}-n${count}-i${index}-${modeTag}"`
@@ -943,68 +934,6 @@ export const registerMediaTransferEndpoints = (
     )
   })
 
-  app.get(
-    `${API_BASE}/media/samples/thumb/:fingerprint/:fileName`,
-    async (c) => {
-      const fingerprint = c.req.param("fingerprint") ?? ""
-      const fileName = c.req.param("fileName") ?? ""
-      const fullPath = resolveSampleFilePath(fingerprint, fileName)
-      if (!fullPath) {
-        return c.json({ message: "样图文件不存在" }, 404)
-      }
-      const stat = statSync(fullPath)
-      const maxEdge = parseRequestedThumbSize(c.req.query("s"))
-      const etag = `"${stat.size}-${Math.floor(stat.mtimeMs)}-e${maxEdge}"`
-      if (matchesIfNoneMatch(c.req.header("if-none-match"), etag)) {
-        return new Response(null, {
-          status: 304,
-          headers: {
-            "Cache-Control": THUMB_CACHE_CONTROL,
-            ETag: etag,
-            "Last-Modified": stat.mtime.toUTCString(),
-          },
-        })
-      }
-      let thumbBuf: Buffer | null
-      try {
-        thumbBuf = await generateThumbBuffer(
-          "photos",
-          fullPath,
-          Math.floor(stat.mtimeMs),
-          {
-            maxEdge,
-            signal: c.req.raw.signal,
-          }
-        )
-      } catch (error) {
-        if (isAbortError(error) || c.req.raw.signal.aborted) {
-          return new Response(null, { status: 499 })
-        }
-        throw error
-      }
-      if (!thumbBuf) {
-        return serveThumbFile(c, fullPath, sampleFileMimeType(fileName))
-      }
-      return serveThumbBuffer(
-        c,
-        thumbBuf,
-        "image/jpeg",
-        etag,
-        stat.mtime.toUTCString()
-      )
-    }
-  )
-
-  app.get(`${API_BASE}/media/samples/file/:fingerprint/:fileName`, (c) => {
-    const fingerprint = c.req.param("fingerprint") ?? ""
-    const fileName = c.req.param("fileName") ?? ""
-    const fullPath = resolveSampleFilePath(fingerprint, fileName)
-    if (!fullPath) {
-      return c.json({ message: "样图文件不存在" }, 404)
-    }
-    return serveThumbFile(c, fullPath, sampleFileMimeType(fileName))
-  })
-
   app.get(`${API_BASE}/media/thumb/:itemId`, async (c) => {
     const startedAt = performance.now()
     const itemId = c.req.param("itemId") ?? ""
@@ -1015,7 +944,7 @@ export const registerMediaTransferEndpoints = (
     if (item.kind === "photos" && item.ext === "svg") {
       return serveThumbFile(c, item.path, "image/svg+xml")
     }
-    const maxEdge = parseRequestedThumbSize(c.req.query("s"))
+    const maxEdge = DEFAULT_MEDIA_THUMB_SIZE
     const rawTime = c.req.query("t")
     const parsedTime = rawTime !== undefined ? Number(rawTime) : Number.NaN
     const timeSec =

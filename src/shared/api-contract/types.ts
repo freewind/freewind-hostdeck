@@ -896,17 +896,8 @@ import type {
   MediaItemsSortOrderSchema,
   MediaLibraryResponseSchema,
   MediaProbeInfoSchema,
-  MediaSampleGroupSchema,
-  MediaSamplesDeleteResponseSchema,
-  MediaSamplesListResponseSchema,
-  MediaSamplesMapItemSchema,
-  MediaSamplesMapResponseSchema,
-  MediaSamplesRelinkResponseSchema,
   MediaScanResponseSchema,
   MediaTrashResponseSchema,
-  MediaVideoSamplesBodySchema,
-  MediaVideoSamplesErrorItemSchema,
-  MediaVideoSamplesResultSchema,
 } from "./schemas/media"
 
 export type MediaFolder = z.infer<typeof MediaFolderSchema>
@@ -958,27 +949,6 @@ export type DeleteMediaDirectoryBody = z.infer<
 >
 export type DeleteMediaDirectoryResponse = z.infer<
   typeof DeleteMediaDirectoryResponseSchema
->
-export type MediaVideoSamplesBody = z.input<typeof MediaVideoSamplesBodySchema>
-export type MediaVideoSamplesErrorItem = z.infer<
-  typeof MediaVideoSamplesErrorItemSchema
->
-export type MediaVideoSamplesResult = z.infer<
-  typeof MediaVideoSamplesResultSchema
->
-export type MediaSampleGroup = z.infer<typeof MediaSampleGroupSchema>
-export type MediaSamplesListResponse = z.infer<
-  typeof MediaSamplesListResponseSchema
->
-export type MediaSamplesMapItem = z.infer<typeof MediaSamplesMapItemSchema>
-export type MediaSamplesMapResponse = z.infer<
-  typeof MediaSamplesMapResponseSchema
->
-export type MediaSamplesRelinkResponse = z.infer<
-  typeof MediaSamplesRelinkResponseSchema
->
-export type MediaSamplesDeleteResponse = z.infer<
-  typeof MediaSamplesDeleteResponseSchema
 >
 
 import type {

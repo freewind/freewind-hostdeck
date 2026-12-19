@@ -17,14 +17,8 @@ import type {
   MediaItemsBatchBody,
   MediaItemsBatchResponse,
   MediaLibraryResponse,
-  MediaSamplesDeleteResponse,
-  MediaSamplesListResponse,
-  MediaSamplesMapResponse,
-  MediaSamplesRelinkResponse,
   MediaScanResponse,
   MediaTrashResponse,
-  MediaVideoSamplesBody,
-  MediaVideoSamplesResult,
 } from "@shared/api-contract"
 import { MediaItemSchema } from "@shared/api-contract/schemas/media"
 import { ApiPath } from "@shared/api-path"
@@ -32,10 +26,8 @@ import {
   ApiRequestError,
   assertWriteOnline,
   createDomainClient,
-  taskRequestHeaders,
   unwrapResponse,
 } from "./client"
-import { type Execution, runExecution } from "./execution"
 import { resolveTargetApiPath } from "./host-target"
 import { beginWrite } from "./write-activity"
 
@@ -565,90 +557,10 @@ export const deleteMediaDirectory = async (
     })
   )
 
-/** 递归为指定目录内的视频原地截帧并写入媒体库托管样图目录（不移动原视频）。 */
-export const generateMediaVideoSamples = async (
-  requestId: string,
-  body: MediaVideoSamplesBody
-): Promise<Execution<MediaVideoSamplesResult>> =>
-  runExecution<MediaVideoSamplesResult>(() =>
-    mediaApi.api.media.directories["video-samples"].$post({
-      json: body,
-      header: taskRequestHeaders(requestId),
-    })
-  )
-
-export const fetchMediaSamples = async (): Promise<MediaSamplesListResponse> =>
-  unwrapResponse<MediaSamplesListResponse>(
-    await mediaApi.api.media.samples.$get()
-  )
-
-export const fetchMediaSamplesMap =
-  async (): Promise<MediaSamplesMapResponse> =>
-    unwrapResponse<MediaSamplesMapResponse>(
-      await mediaApi.api.media.samples.map.$get()
-    )
-
-export const relinkMediaSamples =
-  async (): Promise<MediaSamplesRelinkResponse> => {
-    assertWriteOnline()
-    return unwrapResponse<MediaSamplesRelinkResponse>(
-      await mediaApi.api.media.samples.relink.$post()
-    )
-  }
-
-export const cleanupOrphanMediaSamples =
-  async (): Promise<MediaSamplesDeleteResponse> => {
-    assertWriteOnline()
-    return unwrapResponse<MediaSamplesDeleteResponse>(
-      await mediaApi.api.media.samples["cleanup-orphans"].$post()
-    )
-  }
-
-export const clearMediaSamples =
-  async (): Promise<MediaSamplesDeleteResponse> => {
-    assertWriteOnline()
-    return unwrapResponse<MediaSamplesDeleteResponse>(
-      await mediaApi.api.media.samples.$delete()
-    )
-  }
-
-export const deleteMediaSampleGroup = async (
-  fingerprint: string
-): Promise<MediaSamplesDeleteResponse> => {
-  assertWriteOnline()
-  return unwrapResponse<MediaSamplesDeleteResponse>(
-    await mediaApi.api.media.samples[":fingerprint"].$delete({
-      param: { fingerprint },
-    })
-  )
-}
-
-export const mediaSampleThumbUrl = (
-  fingerprint: string,
-  fileName: string,
-  size?: number
-): string => {
-  const base = ApiPath.mediaSampleThumbFile
-    .replace(":fingerprint", encodeURIComponent(fingerprint))
-    .replace(":fileName", encodeURIComponent(fileName))
-  const hasSize = typeof size === "number" && Number.isFinite(size) && size > 0
-  return resolveTargetApiPath(hasSize ? `${base}?s=${Math.round(size)}` : base)
-}
-
-export const mediaSampleFileUrl = (
-  fingerprint: string,
-  fileName: string
-): string =>
-  resolveTargetApiPath(
-    ApiPath.mediaSampleRawFile
-      .replace(":fingerprint", encodeURIComponent(fingerprint))
-      .replace(":fileName", encodeURIComponent(fileName))
-  )
-
 export const mediaSampleLiveFrameUrl = (
   itemId: string,
   index: number,
-  options?: { count?: number; size?: number; full?: boolean }
+  options?: { count?: number; full?: boolean }
 ): string => {
   const base = ApiPath.mediaSampleLiveFrame
     .replace(":itemId", encodeURIComponent(itemId))
@@ -659,32 +571,17 @@ export const mediaSampleLiveFrameUrl = (
   }
   if (options?.full) {
     params.set("full", "1")
-  } else if (
-    typeof options?.size === "number" &&
-    Number.isFinite(options.size) &&
-    options.size > 0
-  ) {
-    params.set("s", String(Math.round(options.size)))
   }
   const qs = params.toString()
   return resolveTargetApiPath(qs ? `${base}?${qs}` : base)
 }
 
-export const mediaThumbUrl = (
-  itemId: string,
-  timeSec?: number,
-  size?: number
-): string => {
+export const mediaThumbUrl = (itemId: string, timeSec?: number): string => {
   const base = ApiPath.mediaThumb.replace(":itemId", encodeURIComponent(itemId))
-  const params = new URLSearchParams()
   if (typeof timeSec === "number" && Number.isFinite(timeSec) && timeSec >= 0) {
-    params.set("t", String(Math.round(timeSec)))
+    return resolveTargetApiPath(`${base}?t=${Math.round(timeSec)}`)
   }
-  if (typeof size === "number" && Number.isFinite(size) && size > 0) {
-    params.set("s", String(Math.round(size)))
-  }
-  const qs = params.toString()
-  return resolveTargetApiPath(qs ? `${base}?${qs}` : base)
+  return resolveTargetApiPath(base)
 }
 
 export const mediaStreamUrl = (itemId: string, download = false): string => {
