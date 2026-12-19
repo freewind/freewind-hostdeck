@@ -17,6 +17,7 @@ import { createExecutorRegistry, taskExecutors } from "@server/tasks/executors"
 import { createTaskRuntime } from "@server/tasks/runtime"
 import { TASK_REQUEST_ID_HEADER } from "@shared/api-contract"
 import { afterEach, describe, expect, it } from "vitest"
+import { extractJpegExifThumbnail } from "./fast-thumb"
 import { MediaStore } from "./store"
 import {
   buildVideoSampleFilter,
@@ -170,10 +171,10 @@ describe("media video samples helpers", () => {
     expect(existsSync(path.join(singleDir, "Sample-1.png"))).toBe(false)
     expect(existsSync(path.join(multiDir, "a"))).toBe(false)
 
-    // 托管目录中按指纹存放样图和 meta.json
+    // 托管目录中按指纹存放 JPEG 样图和 meta.json
     const soloFp = computeVideoFingerprint(soloPath)
-    expect(existsSync(path.join(samplesDir, soloFp, "01.png"))).toBe(true)
-    expect(existsSync(path.join(samplesDir, soloFp, "03.png"))).toBe(true)
+    expect(existsSync(path.join(samplesDir, soloFp, "01.jpg"))).toBe(true)
+    expect(existsSync(path.join(samplesDir, soloFp, "03.jpg"))).toBe(true)
     expect(existsSync(path.join(samplesDir, soloFp, "meta.json"))).toBe(true)
 
     const summary = listMediaSamplesSummary(store, samplesDir)
@@ -187,9 +188,9 @@ describe("media video samples helpers", () => {
     )
 
     // 安全路径校验
-    expect(resolveSampleFilePath(soloFp, "01.png", samplesDir)).not.toBeNull()
-    expect(resolveSampleFilePath(soloFp, "../01.png", samplesDir)).toBeNull()
-    expect(resolveSampleFilePath("invalid", "01.png", samplesDir)).toBeNull()
+    expect(resolveSampleFilePath(soloFp, "01.jpg", samplesDir)).not.toBeNull()
+    expect(resolveSampleFilePath(soloFp, "../01.jpg", samplesDir)).toBeNull()
+    expect(resolveSampleFilePath("invalid", "01.jpg", samplesDir)).toBeNull()
 
     // 手动移动视频后标记为孤儿，并可通过 relink 自动找回
     const movedDir = path.join(root, "moved")
@@ -335,5 +336,66 @@ describe("media video samples helpers", () => {
     expect(listRes.status).toBe(200)
     const listBody = (await listRes.json()) as { groupCount: number }
     expect(listBody.groupCount).toBe(0)
+  })
+
+  it("extractJpegExifThumbnail 能直接读取 APP1 Exif 内嵌 JPEG 缩略图", () => {
+    const dir = createTempDir("cm-vs-exif-")
+    const jpegPath = path.join(dir, "photo.jpg")
+    const noExifPath = path.join(dir, "plain.jpg")
+
+    // 构造一个最小的合法 JPEG 内嵌缩略图（>= 100 字节）
+    const fakeThumb = Buffer.alloc(120, 0xaa)
+    fakeThumb[0] = 0xff
+    fakeThumb[1] = 0xd8
+    fakeThumb[fakeThumb.length - 2] = 0xff
+    fakeThumb[fakeThumb.length - 1] = 0xd9
+
+    // 构造 little-endian TIFF（IFD0 -> IFD1 包含 compression=6 / offset / length）
+    const ifd0Offset = 8
+    const ifd0Len = 2 + 12 + 4
+    const ifd1Offset = ifd0Offset + ifd0Len
+    const ifd1Len = 2 + 3 * 12 + 4
+    const thumbOffset = ifd1Offset + ifd1Len
+    const tiff = Buffer.alloc(thumbOffset + fakeThumb.length)
+    tiff.write("II", 0, "ascii")
+    tiff.writeUInt16LE(42, 2)
+    tiff.writeUInt32LE(ifd0Offset, 4)
+    tiff.writeUInt16LE(1, ifd0Offset)
+    tiff.writeUInt32LE(ifd1Offset, ifd0Offset + 2 + 12)
+    tiff.writeUInt16LE(3, ifd1Offset)
+    const e0 = ifd1Offset + 2
+    tiff.writeUInt16LE(0x0103, e0)
+    tiff.writeUInt16LE(3, e0 + 2)
+    tiff.writeUInt32LE(1, e0 + 4)
+    tiff.writeUInt16LE(6, e0 + 8)
+    const e1 = e0 + 12
+    tiff.writeUInt16LE(0x0201, e1)
+    tiff.writeUInt16LE(4, e1 + 2)
+    tiff.writeUInt32LE(1, e1 + 4)
+    tiff.writeUInt32LE(thumbOffset, e1 + 8)
+    const e2 = e1 + 12
+    tiff.writeUInt16LE(0x0202, e2)
+    tiff.writeUInt16LE(4, e2 + 2)
+    tiff.writeUInt32LE(1, e2 + 4)
+    tiff.writeUInt32LE(fakeThumb.length, e2 + 8)
+    fakeThumb.copy(tiff, thumbOffset)
+
+    const exifHeader = Buffer.from("Exif\0\0", "ascii")
+    const app1Payload = Buffer.concat([exifHeader, tiff])
+    const app1Len = Buffer.alloc(2)
+    app1Len.writeUInt16BE(app1Payload.length + 2, 0)
+    const fullJpeg = Buffer.concat([
+      Buffer.from([0xff, 0xd8, 0xff, 0xe1]),
+      app1Len,
+      app1Payload,
+      Buffer.from([0xff, 0xd9]),
+    ])
+    writeFileSync(jpegPath, fullJpeg)
+    writeFileSync(noExifPath, Buffer.from([0xff, 0xd8, 0xff, 0xd9]))
+
+    const extracted = extractJpegExifThumbnail(jpegPath)
+    expect(extracted).not.toBeNull()
+    expect(extracted?.equals(fakeThumb)).toBe(true)
+    expect(extractJpegExifThumbnail(noExifPath)).toBeNull()
   })
 })

@@ -7,12 +7,14 @@ import {
   lstatSync,
   mkdirSync,
   readdirSync,
+  readFileSync,
   realpathSync,
   renameSync,
   rmSync,
   statSync,
   unlinkSync,
   utimesSync,
+  writeFileSync,
 } from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -38,6 +40,7 @@ import { API_BASE } from "@shared/api-path"
 import { detectMediaKind, type MediaKind } from "@shared/media"
 import type { Context } from "hono"
 import type SharpModule from "sharp"
+import { extractJpegExifThumbnail } from "./fast-thumb"
 import { buildMediaItem, decodeMediaItemPath, mediaItemIdFor } from "./scanner"
 import type { MediaStore } from "./store"
 import {
@@ -222,7 +225,7 @@ export const resolveThumbConcurrency = (
 ): number => Math.max(1, Math.min(6, Math.floor(cpuCount / 2)))
 
 /** 后端有界 LIFO 并发队列：同时运行数按本机核数动态受控。 */
-const thumbQueue = new LifoAbortableQueue<string | null>(
+const thumbQueue = new LifoAbortableQueue<Buffer | null>(
   resolveThumbConcurrency()
 )
 
@@ -351,154 +354,270 @@ const countMediaFilesRecursive = (dirPath: string): number => {
   return total
 }
 
-const generateThumbFileUncached = async (
+const ATTACHED_PIC_EXTS = new Set([".mp4", ".m4v", ".mov", ".mkv"])
+
+const execFileBuffer = (
+  bin: string,
+  args: string[],
+  timeoutMs: number,
+  signal: AbortSignal
+): Promise<Buffer | null> =>
+  new Promise((resolve, reject) => {
+    execFile(
+      bin,
+      args,
+      {
+        encoding: "buffer",
+        maxBuffer: 16 * 1024 * 1024,
+        timeout: timeoutMs,
+        signal,
+      },
+      (error, stdout) => {
+        if (signal.aborted) {
+          reject(new ThumbTaskAbortError())
+          return
+        }
+        if (error || !stdout || stdout.length === 0) {
+          resolve(null)
+          return
+        }
+        resolve(stdout)
+      }
+    )
+  })
+
+const generateThumbBufferUncached = async (
   kind: MediaKind,
   filePath: string,
-  thumbPath: string,
   maxEdge: number,
   seekBucket: number | null,
   signal: AbortSignal
-): Promise<string | null> => {
+): Promise<Buffer | null> => {
   if (signal.aborted) {
     throw new ThumbTaskAbortError()
   }
-  const tmpPath = `${thumbPath}.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2)}.tmp.jpg`
-  const commitTmp = (): string | null => {
-    if (signal.aborted) {
-      rmSync(tmpPath, { force: true })
-      throw new ThumbTaskAbortError()
+
+  const ffmpegScaleFastExpr = `scale='min(${maxEdge},iw)':'min(${maxEdge},ih)':force_original_aspect_ratio=decrease:flags=fast_bilinear`
+  const ext = path.extname(filePath).toLowerCase()
+
+  if (kind === "photos") {
+    // 1. JPEG 优先直接读 EXIF 内嵌缩略图（零解码，< 1ms）
+    if (ext === ".jpg" || ext === ".jpeg") {
+      const exifThumb = extractJpegExifThumbnail(filePath)
+      if (exifThumb) return exifThumb
     }
-    if (!existsSync(tmpPath)) return null
-    try {
-      renameSync(tmpPath, thumbPath)
-      return thumbPath
-    } catch {
-      rmSync(tmpPath, { force: true })
-      return existsSync(thumbPath) ? thumbPath : null
-    }
-  }
 
-  const ffmpegScaleExpr = `scale='min(${maxEdge},iw)':'min(${maxEdge},ih)':force_original_aspect_ratio=decrease`
-
-  try {
-    if (kind === "photos") {
-      const sharpFn = await loadSharp()
-      if (sharpFn) {
-        try {
-          await sharpFn(filePath, { failOn: "none", limitInputPixels: false })
-            .rotate()
-            .resize({
-              width: maxEdge,
-              height: maxEdge,
-              fit: "inside",
-              withoutEnlargement: true,
-            })
-            .jpeg({ quality: 75 })
-            .toFile(tmpPath)
-          const committed = commitTmp()
-          if (committed) return committed
-        } catch (error) {
-          rmSync(tmpPath, { force: true })
-          if (signal.aborted || isAbortError(error)) {
-            throw new ThumbTaskAbortError()
-          }
-          // HEIC/特殊格式回落 sips / ffmpeg
-        }
-      }
-
-      if (process.platform === "darwin") {
-        try {
-          await execFileAsync(
-            "/usr/bin/sips",
-            [
-              "-s",
-              "format",
-              "jpeg",
-              "-Z",
-              String(maxEdge),
-              filePath,
-              "--out",
-              tmpPath,
-            ],
-            { timeout: 8_000, signal }
-          )
-          const committed = commitTmp()
-          if (committed) return committed
-        } catch (error) {
-          rmSync(tmpPath, { force: true })
-          if (signal.aborted || isAbortError(error)) {
-            throw new ThumbTaskAbortError()
-          }
-          // 回落 ffmpeg
-        }
-      }
+    // 2. sharp（libvips）直接输出内存 JPEG Buffer，不写磁盘
+    const sharpFn = await loadSharp()
+    if (sharpFn) {
       try {
-        await execFileAsync(
-          resolveCliBin("ffmpeg"),
-          [
-            "-y",
-            "-threads",
-            "1",
-            "-i",
-            filePath,
-            "-vf",
-            ffmpegScaleExpr,
-            "-frames:v",
-            "1",
-            tmpPath,
-          ],
-          { timeout: 10_000, signal }
-        )
-        return commitTmp()
+        return await sharpFn(filePath, {
+          failOn: "none",
+          limitInputPixels: false,
+        })
+          .rotate()
+          .resize({
+            width: maxEdge,
+            height: maxEdge,
+            fit: "inside",
+            withoutEnlargement: true,
+          })
+          .jpeg({ quality: 75 })
+          .toBuffer()
       } catch (error) {
-        rmSync(tmpPath, { force: true })
         if (signal.aborted || isAbortError(error)) {
           throw new ThumbTaskAbortError()
         }
-        return null
+        // HEIC/特殊格式回落 sips / ffmpeg
       }
     }
 
-    if (kind === "videos") {
-      const seekPoints = seekBucket !== null ? [String(seekBucket)] : ["1", "0"]
-      for (const seek of seekPoints) {
-        if (signal.aborted) {
+    // 3. macOS 回落 sips（临时文件读完即删）
+    if (process.platform === "darwin") {
+      const tmpPath = path.join(
+        os.tmpdir(),
+        `hostdeck-thumb-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}.jpg`
+      )
+      try {
+        await execFileAsync(
+          "/usr/bin/sips",
+          [
+            "-s",
+            "format",
+            "jpeg",
+            "-Z",
+            String(maxEdge),
+            filePath,
+            "--out",
+            tmpPath,
+          ],
+          { timeout: 8_000, signal }
+        )
+        if (signal.aborted) throw new ThumbTaskAbortError()
+        if (existsSync(tmpPath)) {
+          const buf = readFileSync(tmpPath)
+          if (buf.length > 0) return buf
+        }
+      } catch (error) {
+        if (signal.aborted || isAbortError(error)) {
           throw new ThumbTaskAbortError()
         }
-        try {
-          await execFileAsync(
-            resolveCliBin("ffmpeg"),
-            [
-              "-y",
-              "-threads",
-              "1",
-              "-ss",
-              seek,
-              "-i",
-              filePath,
-              "-frames:v",
-              "1",
-              "-vf",
-              ffmpegScaleExpr,
-              tmpPath,
-            ],
-            { timeout: 12_000, signal }
-          )
-          const committed = commitTmp()
-          if (committed) return committed
-        } catch (error) {
-          rmSync(tmpPath, { force: true })
-          if (signal.aborted || isAbortError(error)) {
-            throw new ThumbTaskAbortError()
-          }
-          // 尝试下一时间点
-        }
+      } finally {
+        rmSync(tmpPath, { force: true })
       }
     }
-    return null
-  } finally {
-    rmSync(tmpPath, { force: true })
+
+    // 4. ffmpeg 管道直出内存 JPEG
+    return execFileBuffer(
+      resolveCliBin("ffmpeg"),
+      [
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-threads",
+        "1",
+        "-i",
+        filePath,
+        "-vf",
+        ffmpegScaleFastExpr,
+        "-frames:v",
+        "1",
+        "-q:v",
+        "5",
+        "-f",
+        "image2pipe",
+        "-vcodec",
+        "mjpeg",
+        "pipe:1",
+      ],
+      10_000,
+      signal
+    )
   }
+
+  if (kind === "videos") {
+    const ffmpegBin = resolveCliBin("ffmpeg")
+
+    // 1. 默认封面优先尝试读取容器内嵌封面流（attached_pic）
+    if (seekBucket === null && ATTACHED_PIC_EXTS.has(ext)) {
+      const cover = await execFileBuffer(
+        ffmpegBin,
+        [
+          "-hide_banner",
+          "-loglevel",
+          "error",
+          "-i",
+          filePath,
+          "-map",
+          "0:v:m:attached_pic",
+          "-frames:v",
+          "1",
+          "-vf",
+          ffmpegScaleFastExpr,
+          "-q:v",
+          "5",
+          "-f",
+          "image2pipe",
+          "-vcodec",
+          "mjpeg",
+          "pipe:1",
+        ],
+        5_000,
+        signal
+      )
+      if (
+        cover &&
+        cover.length >= 2 &&
+        cover[0] === 0xff &&
+        cover[1] === 0xd8
+      ) {
+        return cover
+      }
+    }
+
+    // 2. 优先只解关键帧 + 跳过音字幕数据流 + fast_bilinear 管道直出
+    const seekPoints = seekBucket !== null ? [String(seekBucket)] : ["1", "0"]
+    for (const seek of seekPoints) {
+      if (signal.aborted) throw new ThumbTaskAbortError()
+      const fast = await execFileBuffer(
+        ffmpegBin,
+        [
+          "-hide_banner",
+          "-loglevel",
+          "error",
+          "-skip_frame",
+          "nokey",
+          "-ss",
+          seek,
+          "-i",
+          filePath,
+          "-map",
+          "0:v:0",
+          "-frames:v",
+          "1",
+          "-an",
+          "-sn",
+          "-dn",
+          "-vf",
+          ffmpegScaleFastExpr,
+          "-q:v",
+          "5",
+          "-f",
+          "image2pipe",
+          "-vcodec",
+          "mjpeg",
+          "pipe:1",
+        ],
+        12_000,
+        signal
+      )
+      if (fast && fast.length >= 2 && fast[0] === 0xff && fast[1] === 0xd8) {
+        return fast
+      }
+
+      // 关键帧跳过未命中时（如部分老 AVI），回落常规解码
+      const normal = await execFileBuffer(
+        ffmpegBin,
+        [
+          "-hide_banner",
+          "-loglevel",
+          "error",
+          "-ss",
+          seek,
+          "-i",
+          filePath,
+          "-map",
+          "0:v:0",
+          "-frames:v",
+          "1",
+          "-an",
+          "-sn",
+          "-dn",
+          "-vf",
+          ffmpegScaleFastExpr,
+          "-q:v",
+          "5",
+          "-f",
+          "image2pipe",
+          "-vcodec",
+          "mjpeg",
+          "pipe:1",
+        ],
+        12_000,
+        signal
+      )
+      if (
+        normal &&
+        normal.length >= 2 &&
+        normal[0] === 0xff &&
+        normal[1] === 0xd8
+      ) {
+        return normal
+      }
+    }
+  }
+
+  return null
 }
 
 export const hasThumbCacheFile = (
@@ -522,6 +641,44 @@ export const isThumbQueueBusy = (): boolean => thumbQueue.isBusy
 
 export const waitThumbQueueIdle = (signal?: AbortSignal): Promise<void> =>
   thumbQueue.waitUntilIdle(signal)
+
+export const generateThumbBuffer = async (
+  kind: MediaKind,
+  filePath: string,
+  mtimeMs: number,
+  options?: {
+    maxEdge?: number
+    timeSec?: number
+    signal?: AbortSignal
+  }
+): Promise<Buffer | null> => {
+  const maxEdge = options?.maxEdge ?? DEFAULT_THUMB_MAX_EDGE
+  const hasSeekTime =
+    kind === "videos" &&
+    typeof options?.timeSec === "number" &&
+    Number.isFinite(options.timeSec) &&
+    options.timeSec >= 0
+  const seekBucket = hasSeekTime
+    ? Math.max(0, Math.round(options?.timeSec ?? 0))
+    : null
+  const queueKey =
+    seekBucket !== null
+      ? `${kind}:${filePath}:${Math.floor(mtimeMs)}:e${maxEdge}:t${seekBucket}`
+      : `${kind}:${filePath}:${Math.floor(mtimeMs)}:e${maxEdge}`
+
+  return thumbQueue.enqueue(
+    queueKey,
+    (taskSignal) =>
+      generateThumbBufferUncached(
+        kind,
+        filePath,
+        maxEdge,
+        seekBucket,
+        taskSignal
+      ),
+    options?.signal
+  )
+}
 
 export const generateThumbFile = async (
   kind: MediaKind,
@@ -556,21 +713,17 @@ export const generateThumbFile = async (
   )
   if (existsSync(thumbPath)) return thumbPath
 
-  return thumbQueue.enqueue(
-    thumbPath,
-    (taskSignal) => {
-      if (existsSync(thumbPath)) return Promise.resolve(thumbPath)
-      return generateThumbFileUncached(
-        kind,
-        filePath,
-        thumbPath,
-        maxEdge,
-        seekBucket,
-        taskSignal
-      )
-    },
-    options?.signal
-  )
+  const buf = await generateThumbBuffer(kind, filePath, mtimeMs, options)
+  if (!buf) return null
+  const tmpPath = `${thumbPath}.${process.pid}.${Date.now()}.tmp.jpg`
+  try {
+    writeFileSync(tmpPath, buf)
+    renameSync(tmpPath, thumbPath)
+    return thumbPath
+  } catch {
+    rmSync(tmpPath, { force: true })
+    return existsSync(thumbPath) ? thumbPath : null
+  }
 }
 
 const streamFileWithRange = (
@@ -722,6 +875,26 @@ const serveThumbFile = (
   return streamToWebResponse(createReadStream(filePath), 200, headers)
 }
 
+const serveThumbBuffer = (
+  c: Context<AppEnv>,
+  buf: Buffer,
+  contentType: string,
+  etag: string,
+  lastModified: string
+): Response => {
+  const headers = new Headers({
+    "Content-Type": contentType,
+    "Content-Length": String(buf.length),
+    "Cache-Control": THUMB_CACHE_CONTROL,
+    ETag: etag,
+    "Last-Modified": lastModified,
+  })
+  if (matchesIfNoneMatch(c.req.header("if-none-match"), etag)) {
+    return new Response(null, { status: 304, headers })
+  }
+  return new Response(new Uint8Array(buf), { status: 200, headers })
+}
+
 export const registerMediaTransferEndpoints = (
   app: AppHono,
   store: MediaStore
@@ -753,9 +926,20 @@ export const registerMediaTransferEndpoints = (
       }
       const stat = statSync(fullPath)
       const maxEdge = store.getThumbSize()
-      let thumbPath: string | null
+      const etag = `"${stat.size}-${Math.floor(stat.mtimeMs)}-e${maxEdge}"`
+      if (matchesIfNoneMatch(c.req.header("if-none-match"), etag)) {
+        return new Response(null, {
+          status: 304,
+          headers: {
+            "Cache-Control": THUMB_CACHE_CONTROL,
+            ETag: etag,
+            "Last-Modified": stat.mtime.toUTCString(),
+          },
+        })
+      }
+      let thumbBuf: Buffer | null
       try {
-        thumbPath = await generateThumbFile(
+        thumbBuf = await generateThumbBuffer(
           "photos",
           fullPath,
           Math.floor(stat.mtimeMs),
@@ -770,10 +954,16 @@ export const registerMediaTransferEndpoints = (
         }
         throw error
       }
-      if (!thumbPath) {
+      if (!thumbBuf) {
         return serveThumbFile(c, fullPath, sampleFileMimeType(fileName))
       }
-      return serveThumbFile(c, thumbPath, "image/jpeg")
+      return serveThumbBuffer(
+        c,
+        thumbBuf,
+        "image/jpeg",
+        etag,
+        stat.mtime.toUTCString()
+      )
     }
   )
 
@@ -804,14 +994,24 @@ export const registerMediaTransferEndpoints = (
       item.kind === "videos" && Number.isFinite(parsedTime) && parsedTime >= 0
         ? parsedTime
         : undefined
-    const cachedBefore =
-      timeSec === undefined &&
-      hasThumbCacheFile(item.kind, item.path, item.mtimeMs, maxEdge)
+    const fileStat = statSync(item.path)
+    const seekTag = timeSec !== undefined ? `-t${Math.round(timeSec)}` : ""
+    const etag = `"${fileStat.size}-${Math.floor(fileStat.mtimeMs)}-e${maxEdge}${seekTag}"`
+    if (matchesIfNoneMatch(c.req.header("if-none-match"), etag)) {
+      return new Response(null, {
+        status: 304,
+        headers: {
+          "Cache-Control": THUMB_CACHE_CONTROL,
+          ETag: etag,
+          "Last-Modified": fileStat.mtime.toUTCString(),
+        },
+      })
+    }
     const queueActive = thumbQueue.activeCount
     const queuePending = thumbQueue.pendingCount
-    let thumbPath: string | null
+    let thumbBuf: Buffer | null
     try {
-      thumbPath = await generateThumbFile(item.kind, item.path, item.mtimeMs, {
+      thumbBuf = await generateThumbBuffer(item.kind, item.path, item.mtimeMs, {
         maxEdge,
         timeSec,
         signal: c.req.raw.signal,
@@ -824,21 +1024,27 @@ export const registerMediaTransferEndpoints = (
     }
     const durationMs = Math.round(performance.now() - startedAt)
     if (durationMs >= THUMB_SLOW_WARN_MS) {
-      logduck.warn("缩略图生成或读取过慢", {
+      logduck.warn("缩略图生成过慢", {
         tag: "media-thumb",
         durationMs,
         extra: {
           kind: item.kind,
           ext: item.ext,
-          cached: cachedBefore,
+          live: true,
           queue_active: queueActive,
           queue_pending: queuePending,
           budget_ms: THUMB_SLOW_WARN_MS,
         },
       })
     }
-    if (thumbPath) {
-      return serveThumbFile(c, thumbPath, "image/jpeg")
+    if (thumbBuf) {
+      return serveThumbBuffer(
+        c,
+        thumbBuf,
+        "image/jpeg",
+        etag,
+        fileStat.mtime.toUTCString()
+      )
     }
     if (item.kind === "photos") {
       const mime =

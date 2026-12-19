@@ -167,7 +167,27 @@ export const computeVideoFingerprint = (
 
 export const formatSampleFileName = (index: number, count: number): string => {
   const width = Math.max(2, String(count).length)
-  return `${String(index).padStart(width, "0")}.png`
+  return `${String(index).padStart(width, "0")}.jpg`
+}
+
+const findExistingSamplePath = (
+  sampleDir: string,
+  index: number,
+  count: number
+): string | null => {
+  const width = Math.max(2, String(count).length)
+  const stem = String(index).padStart(width, "0")
+  for (const ext of [".jpg", ".jpeg", ".png", ".webp"]) {
+    const candidate = path.join(sampleDir, `${stem}${ext}`)
+    try {
+      if (existsSync(candidate) && statSync(candidate).size > 0) {
+        return candidate
+      }
+    } catch {
+      // 忽略异常条目
+    }
+  }
+  return null
 }
 
 export const writeSampleMetaFile = (
@@ -374,18 +394,18 @@ const captureSampleFrame = async (
   ffmpeg: string,
   src: string,
   timestamp: number,
-  outPng: string,
+  outJpg: string,
   vfilter: string | null,
   runExec: VideoSamplesExecFn
 ): Promise<{ ok: boolean; err?: string }> => {
-  const tmpPng = `${outPng}.part.png`
+  const tmpJpg = `${outJpg}.part.jpg`
   const vfArgs = vfilter ? ["-vf", vfilter] : []
 
   const tryCapture = async (
     ss: number,
     fastSeek: boolean
   ): Promise<{ ok: boolean; err?: string }> => {
-    rmSync(tmpPng, { force: true })
+    rmSync(tmpJpg, { force: true })
     const args = fastSeek
       ? [
           "-hide_banner",
@@ -404,11 +424,9 @@ const captureSampleFrame = async (
           "-sn",
           "-dn",
           ...vfArgs,
-          "-f",
-          "image2",
-          "-vcodec",
-          "png",
-          tmpPng,
+          "-q:v",
+          "3",
+          tmpJpg,
         ]
       : [
           "-hide_banner",
@@ -428,18 +446,16 @@ const captureSampleFrame = async (
           "-sn",
           "-dn",
           ...vfArgs,
-          "-f",
-          "image2",
-          "-vcodec",
-          "png",
-          tmpPng,
+          "-q:v",
+          "3",
+          tmpJpg,
         ]
     const res = await runExec(ffmpeg, args, 60_000)
-    if (res.ok && existsSync(tmpPng) && statSync(tmpPng).size > 0) {
-      renameSync(tmpPng, outPng)
+    if (res.ok && existsSync(tmpJpg) && statSync(tmpJpg).size > 0) {
+      renameSync(tmpJpg, outJpg)
       return { ok: true }
     }
-    rmSync(tmpPng, { force: true })
+    rmSync(tmpJpg, { force: true })
     return { ok: false, err: res.stderr.trim() || "未输出有效帧" }
   }
 
@@ -664,7 +680,7 @@ export const runMediaVideoSamplesTask = async (options: {
     const pending = overwrite
       ? targets
       : targets.filter(
-          (t) => !(existsSync(t.outPath) && statSync(t.outPath).size > 0)
+          (t) => findExistingSamplePath(sampleDir, t.index, count) === null
         )
     const already = targets.length - pending.length
 
