@@ -18,6 +18,7 @@ import { describeError, formatBytes, formatTimestamp } from "@shared/format"
 import { cleanupTaskTarget } from "@shared/task-targets"
 import { useQueryClient } from "@tanstack/react-query"
 import { PageHeader } from "@web/components/custom/PageHeader"
+import { WideDialogContent } from "@web/components/custom/WideDialog"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
@@ -30,7 +31,6 @@ import {
 } from "@web/components/ui/card"
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
@@ -114,6 +114,24 @@ const CATEGORY_ICONS = {
 type SortMode = "size" | "age" | "name"
 type SizeFilter = "all" | "100m" | "1g"
 type AgeFilter = "all" | "30d" | "90d"
+
+const SORT_LABELS: Record<SortMode, string> = {
+  size: "按体积",
+  age: "按最久未改",
+  name: "按名称",
+}
+
+const SIZE_FILTER_LABELS: Record<SizeFilter, string> = {
+  all: "全部体积",
+  "100m": "> 100 MB",
+  "1g": "> 1 GB",
+}
+
+const AGE_FILTER_LABELS: Record<AgeFilter, string> = {
+  all: "全部时间",
+  "30d": "30 天未改",
+  "90d": "90 天未改",
+}
 
 type MeasuringState = {
   activeCategories: Set<CleanupCategory>
@@ -1126,7 +1144,7 @@ export const CleanupPage = () => {
           if (!open) setActiveCategory(null)
         }}
       >
-        <DialogContent className="flex max-h-[85svh] w-[calc(100vw-1.5rem)] max-w-4xl flex-col gap-3 overflow-hidden sm:max-w-4xl">
+        <WideDialogContent size="wide" layout="flex">
           {detailMeta ? (
             <>
               <DialogHeader className="shrink-0 pr-6">
@@ -1183,7 +1201,7 @@ export const CleanupPage = () => {
                   onValueChange={(v) => setSortMode(v as SortMode)}
                 >
                   <SelectTrigger className="w-28 text-xs">
-                    <SelectValue />
+                    <SelectValue>{SORT_LABELS[sortMode]}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="size">按体积</SelectItem>
@@ -1196,7 +1214,7 @@ export const CleanupPage = () => {
                   onValueChange={(v) => setSizeFilter(v as SizeFilter)}
                 >
                   <SelectTrigger className="w-28 text-xs">
-                    <SelectValue />
+                    <SelectValue>{SIZE_FILTER_LABELS[sizeFilter]}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">全部体积</SelectItem>
@@ -1209,7 +1227,7 @@ export const CleanupPage = () => {
                   onValueChange={(v) => setAgeFilter(v as AgeFilter)}
                 >
                   <SelectTrigger className="w-28 text-xs">
-                    <SelectValue />
+                    <SelectValue>{AGE_FILTER_LABELS[ageFilter]}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">全部时间</SelectItem>
@@ -1368,7 +1386,7 @@ export const CleanupPage = () => {
               )}
             </>
           ) : null}
-        </DialogContent>
+        </WideDialogContent>
       </Dialog>
 
       {/* 顶部中间进度浮层：不占文档流高度，彻底避免页面跳动 */}

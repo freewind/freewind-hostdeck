@@ -132,7 +132,9 @@ export const CleanupConfirmDialog = ({
             onValueChange={(value) => onModeChange(value as CleanupDeleteMode)}
           >
             <SelectTrigger className="w-32 text-xs" aria-label="删除方式">
-              <SelectValue />
+              <SelectValue>
+                {isPermanent ? "永久删除" : "移到废纸篓"}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="permanent">永久删除</SelectItem>
