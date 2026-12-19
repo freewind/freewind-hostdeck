@@ -1183,7 +1183,11 @@ export const MediaLibraryPanel = ({
             sampleMap={sampleMap}
             selectedSet={selection.selectedSet}
             columns={columns}
+            showFileName={showFileName}
+            currentMusicId={currentMusicId}
+            playing={playing}
             isTrash={isTrash}
+            resolveItem={resolveItemWithDetails}
             onOpenItem={(rawItem, event) => {
               const item = resolveItemWithDetails(rawItem)
               if (
