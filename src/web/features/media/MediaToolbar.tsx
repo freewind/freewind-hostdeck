@@ -38,6 +38,7 @@ import {
   FolderCog,
   FolderSearch,
   FolderTree,
+  Images,
   LayoutGrid,
   List,
   type LucideIcon,
@@ -59,7 +60,7 @@ import {
 } from "./MediaDirectoryTreePicker"
 import { MediaIndexDiscoveryDialog } from "./MediaIndexDiscoveryDialog"
 
-export type MediaViewMode = "grid" | "list"
+export type MediaViewMode = "grid" | "list" | "samples"
 export type MediaSortBy =
   | "mtime-desc"
   | "mtime-asc"
@@ -86,6 +87,7 @@ const VIEW_MODE_OPTIONS: readonly {
 }[] = [
   { key: "grid", label: "多格", icon: LayoutGrid },
   { key: "list", label: "列表", icon: List },
+  { key: "samples", label: "样图", icon: Images },
 ]
 
 type MediaToolbarProps = {
@@ -334,7 +336,7 @@ export const MediaToolbar = ({
           </fieldset>
         ) : null}
 
-        {!trashMode && onGroupByDirectoryChange ? (
+        {!trashMode && onGroupByDirectoryChange && viewMode !== "samples" ? (
           <label
             htmlFor="media-group-by-directory-switch"
             className="flex cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium select-none"

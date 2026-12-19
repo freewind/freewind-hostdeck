@@ -63,6 +63,7 @@ import {
   useMediaUpload,
   useScanMediaLibrary,
   useSetMediaFavorites,
+  useSetMediaTrashed,
 } from "@web/features/media/queries"
 import { useMediaSelection } from "@web/features/media/useMediaSelection"
 import {
@@ -169,7 +170,7 @@ const readStoredSortBy = (): MediaSortBy => {
 const readStoredViewMode = (): MediaViewMode | null => {
   try {
     const raw = window.localStorage.getItem(VIEW_MODE_STORAGE_KEY)
-    if (raw === "grid" || raw === "list") {
+    if (raw === "grid" || raw === "list" || raw === "samples") {
       return raw
     }
     if (raw === "folders") {
@@ -214,14 +215,12 @@ const PLAY_MODE_LABEL: Record<MediaPlayMode, string> = {
 type MediaLibraryPanelProps = {
   visibleKinds: readonly MediaKind[]
   showFileName?: boolean
-  showSamples?: boolean
   mode?: "library" | "favorites" | "trash"
 }
 
 export const MediaLibraryPanel = ({
   visibleKinds,
   showFileName = false,
-  showSamples = false,
   mode = "library",
 }: MediaLibraryPanelProps) => {
   const isTrash = mode === "trash"
@@ -240,7 +239,8 @@ export const MediaLibraryPanel = ({
   const [deleteDialog, setDeleteDialog] = useState<{
     open: boolean
     permanent: boolean
-  }>({ open: false, permanent: false })
+    singleItemId?: string | null
+  }>({ open: false, permanent: false, singleItemId: null })
   const [pendingDeleteDir, setPendingDeleteDir] = useState<{
     group: MediaDirectoryGroup<MediaItem>
     permanent: boolean
@@ -293,7 +293,8 @@ export const MediaLibraryPanel = ({
   const queryClient = useQueryClient()
   const libraryQuery = useMediaLibraryQuery(!isTrash)
   const trashQuery = useMediaTrashQuery(isTrash)
-  const samplesMapQuery = useMediaSamplesMapQuery(showSamples)
+  const isSamplesView = storedViewMode === "samples"
+  const samplesMapQuery = useMediaSamplesMapQuery(isSamplesView)
   const sampleMap = useMemo(() => {
     const map = new Map<
       string,
@@ -307,6 +308,7 @@ export const MediaLibraryPanel = ({
   const query = isTrash ? trashQuery : libraryQuery
   const scanMutation = useScanMediaLibrary()
   const favoriteMutation = useSetMediaFavorites()
+  const trashMutation = useSetMediaTrashed()
   const deleteMutation = useDeleteMediaItems()
   const deleteDirMutation = useDeleteMediaDirectory()
   const { uploading, uploadFiles } = useMediaUpload()
@@ -1175,11 +1177,13 @@ export const MediaLibraryPanel = ({
               </>
             )}
           </div>
-        ) : showSamples ? (
+        ) : viewMode === "samples" ? (
           <MediaSampleGroupsView
             items={items}
             sampleMap={sampleMap}
             selectedSet={selection.selectedSet}
+            columns={columns}
+            isTrash={isTrash}
             onOpenItem={(rawItem, event) => {
               const item = resolveItemWithDetails(rawItem)
               if (
@@ -1218,6 +1222,28 @@ export const MediaLibraryPanel = ({
                       ids: [item.id],
                       favorite: !item.favorite,
                     })
+            }
+            onTrashItem={
+              isTrash
+                ? undefined
+                : (item) =>
+                    trashMutation.mutate({ ids: [item.id], trashed: true })
+            }
+            onRestoreItem={
+              isTrash
+                ? (item) =>
+                    trashMutation.mutate({ ids: [item.id], trashed: false })
+                : undefined
+            }
+            onPermanentDeleteItem={
+              isTrash
+                ? (item) =>
+                    setDeleteDialog({
+                      open: true,
+                      permanent: true,
+                      singleItemId: item.id,
+                    })
+                : undefined
             }
           />
         ) : viewMode === "list" && effectiveGroupByDirectory ? (
@@ -2309,15 +2335,30 @@ export const MediaLibraryPanel = ({
       <MediaDeleteDialog
         open={deleteDialog.open}
         permanent={deleteDialog.permanent}
-        onOpenChange={(open) => setDeleteDialog((prev) => ({ ...prev, open }))}
+        onOpenChange={(open) =>
+          setDeleteDialog((prev) => ({
+            ...prev,
+            open,
+            ...(open ? {} : { singleItemId: null }),
+          }))
+        }
         busy={deleteMutation.isPending}
         onConfirm={async () => {
+          const ids = deleteDialog.singleItemId
+            ? [deleteDialog.singleItemId]
+            : selectedItems.map((i) => i.id)
           await deleteMutation.mutateAsync({
-            ids: selectedItems.map((i) => i.id),
+            ids,
             permanent: deleteDialog.permanent,
           })
-          selection.clearSelection()
-          setDeleteDialog((prev) => ({ ...prev, open: false }))
+          if (!deleteDialog.singleItemId) {
+            selection.clearSelection()
+          }
+          setDeleteDialog((prev) => ({
+            ...prev,
+            open: false,
+            singleItemId: null,
+          }))
         }}
       />
 
