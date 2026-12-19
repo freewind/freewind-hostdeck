@@ -351,7 +351,8 @@ export const MediaDiscoverResponseSchema = z.object({
 })
 
 export const MediaVideoSamplesBodySchema = z.object({
-  dirPath: z.string().trim().min(1, "缺少目录路径"),
+  /** 可选目录路径；省略时递归处理全部已配置媒体库目录。 */
+  dirPath: z.string().trim().min(1, "缺少目录路径").optional(),
   /** 每个视频生成的等分点样图张数（1~100，默认 12）。 */
   count: z.number().int().min(1).max(100).default(12),
   /** 可选最大宽度（像素，不放大；留空保持原视频显示分辨率）。 */

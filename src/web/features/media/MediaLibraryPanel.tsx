@@ -64,6 +64,7 @@ import {
   useScanMediaLibrary,
   useSetMediaFavorites,
   useSetMediaTrashed,
+  useStartMediaThumbsPrewarm,
 } from "@web/features/media/queries"
 import { useMediaSelection } from "@web/features/media/useMediaSelection"
 import {
@@ -309,6 +310,7 @@ export const MediaLibraryPanel = ({
   const scanMutation = useScanMediaLibrary()
   const favoriteMutation = useSetMediaFavorites()
   const trashMutation = useSetMediaTrashed()
+  const prewarmThumbsMutation = useStartMediaThumbsPrewarm()
   const deleteMutation = useDeleteMediaItems()
   const deleteDirMutation = useDeleteMediaDirectory()
   const { uploading, uploadFiles } = useMediaUpload()
@@ -332,7 +334,8 @@ export const MediaLibraryPanel = ({
     MediaVideoSamplesBody
   >({
     kind: TASK_KINDS.mediaVideoSamples,
-    target: (payload) => mediaVideoSamplesTaskTarget(payload.dirPath),
+    target: (payload) =>
+      mediaVideoSamplesTaskTarget(payload.dirPath ?? "__all__"),
     run: (requestId, payload) => generateMediaVideoSamples(requestId, payload),
     onCompleted: (result) => {
       setActiveSamplesDirPath(null)
@@ -967,18 +970,27 @@ export const MediaLibraryPanel = ({
               })
             }
             generatingSamples={Boolean(
-              selectedDirPath &&
-                generatingSamplesDirPath &&
-                normalizeMediaDirPath(generatingSamplesDirPath) ===
-                  normalizeMediaDirPath(selectedDirPath)
+              generatingSamplesDirPath &&
+                (selectedDirPath
+                  ? normalizeMediaDirPath(generatingSamplesDirPath) ===
+                    normalizeMediaDirPath(selectedDirPath)
+                  : generatingSamplesDirPath === "__all__")
             )}
             onGenerateCurrentDirVideoSamples={() => {
-              if (!currentSelectedDirGroup) return
-              setPendingVideoSamplesDir({
-                title: currentSelectedDirGroup.title,
-                dirPath: currentSelectedDirGroup.dirPath,
-              })
+              if (currentSelectedDirGroup) {
+                setPendingVideoSamplesDir({
+                  title: currentSelectedDirGroup.title,
+                  dirPath: currentSelectedDirGroup.dirPath,
+                })
+              } else {
+                setPendingVideoSamplesDir({
+                  title: "全部目录",
+                  dirPath: "",
+                })
+              }
             }}
+            prewarmingThumbs={prewarmThumbsMutation.isPending}
+            onPrewarmThumbs={() => prewarmThumbsMutation.mutate()}
             onRecycleCurrentDir={() => {
               if (!currentSelectedDirGroup) return
               const deletedPath = currentSelectedDirGroup.dirPath
@@ -2427,9 +2439,9 @@ export const MediaLibraryPanel = ({
         onConfirm={async (values) => {
           if (!pendingVideoSamplesDir) return
           const targetDirPath = pendingVideoSamplesDir.dirPath
-          setActiveSamplesDirPath(targetDirPath)
+          setActiveSamplesDirPath(targetDirPath || "__all__")
           const acceptedOrDone = await videoSamplesAction.run({
-            dirPath: targetDirPath,
+            ...(targetDirPath ? { dirPath: targetDirPath } : {}),
             count: values.count,
             maxWidth: values.maxWidth,
             overwrite: values.overwrite,

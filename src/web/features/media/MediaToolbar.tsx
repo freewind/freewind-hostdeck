@@ -112,6 +112,8 @@ type MediaToolbarProps = {
   onUpdateData: () => void
   generatingSamples?: boolean
   onGenerateCurrentDirVideoSamples?: () => void
+  prewarmingThumbs?: boolean
+  onPrewarmThumbs?: () => void
   onRecycleCurrentDir?: () => void
   onPermanentDeleteCurrentDir?: () => void
   canDeleteCurrentDir?: boolean
@@ -152,6 +154,8 @@ export const MediaToolbar = ({
   onUpdateData,
   generatingSamples = false,
   onGenerateCurrentDirVideoSamples,
+  prewarmingThumbs = false,
+  onPrewarmThumbs,
   onRecycleCurrentDir,
   onPermanentDeleteCurrentDir,
   canDeleteCurrentDir = false,
@@ -254,11 +258,13 @@ export const MediaToolbar = ({
                   updating={scanning}
                   onGenerateVideoSamples={onGenerateCurrentDirVideoSamples}
                   generatingSamples={generatingSamples}
-                  videoSamplesDisabled={!selectedDirPath}
                   videoSamplesLabel={
-                    selectedDirPath
-                      ? "生成视频样图"
-                      : "生成视频样图（请先选择目录）"
+                    selectedDirPath ? "生成视频样图" : "生成全部视频样图"
+                  }
+                  onPrewarmThumbs={onPrewarmThumbs}
+                  prewarmingThumbs={prewarmingThumbs}
+                  prewarmThumbsLabel={
+                    selectedDirPath ? "生成全部缩略图" : "生成缩略图"
                   }
                   onRecycle={onRecycleCurrentDir}
                   onPermanentDelete={onPermanentDeleteCurrentDir}

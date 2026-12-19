@@ -375,12 +375,14 @@ export const createMediaApp = (
       const headers = c.req.valid("header")
       const body = c.req.valid("json")
       try {
-        const realDir = resolveMediaVideoSamplesDir(store, body.dirPath)
+        const realDir = body.dirPath
+          ? resolveMediaVideoSamplesDir(store, body.dirPath)
+          : undefined
         const outcome = await runtime.runner.submit<MediaVideoSamplesResult>({
           kind: MEDIA_VIDEO_SAMPLES_KIND,
-          target: mediaVideoSamplesTaskTarget(realDir),
+          target: mediaVideoSamplesTaskTarget(realDir ?? "__all__"),
           payload: {
-            dirPath: realDir,
+            ...(realDir ? { dirPath: realDir } : {}),
             count: body.count,
             maxWidth: body.maxWidth ?? null,
             jobs: body.jobs,

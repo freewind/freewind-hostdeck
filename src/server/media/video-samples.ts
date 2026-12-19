@@ -520,7 +520,7 @@ export type MediaVideoSamplesOutcome = {
 }
 
 export const runMediaVideoSamplesTask = async (options: {
-  dirPath: string
+  dirPath?: string | null
   count?: number
   maxWidth?: number | null
   jobs?: number
@@ -544,7 +544,8 @@ export const runMediaVideoSamplesTask = async (options: {
   const store = options.store ?? getMediaStore()
   const samplesRoot = options.samplesDir ?? resolveVideoSamplesDir()
   const runExec = options.runExec ?? defaultRunExec
-  const dirPath = options.dirPath
+  const dirPath = options.dirPath?.trim() || ""
+  const displayTarget = dirPath || "全部目录"
   const count = options.count ?? 12
   const maxWidth = options.maxWidth ?? null
   const jobs = options.jobs ?? 4
@@ -556,19 +557,38 @@ export const runMediaVideoSamplesTask = async (options: {
     bytesDone: null,
     bytesTotal: null,
     stage: "扫描视频文件",
-    currentTarget: dirPath,
+    currentTarget: displayTarget,
   })
 
-  if (!existsSync(dirPath) || !statSync(dirPath).isDirectory()) {
-    throw new PublicOperationError(404, `目录不存在：${dirPath}`)
+  let videoPaths: string[]
+  if (dirPath) {
+    if (!existsSync(dirPath) || !statSync(dirPath).isDirectory()) {
+      throw new PublicOperationError(404, `目录不存在：${dirPath}`)
+    }
+    videoPaths = collectVideoSampleInputs(dirPath)
+  } else {
+    const folders = store.listFolders()
+    const seen = new Set<string>()
+    videoPaths = []
+    for (const folder of folders) {
+      if (!existsSync(folder.path) || !statSync(folder.path).isDirectory()) {
+        continue
+      }
+      for (const found of collectVideoSampleInputs(folder.path)) {
+        if (!seen.has(found)) {
+          seen.add(found)
+          videoPaths.push(found)
+        }
+      }
+    }
   }
-
-  const videoPaths = collectVideoSampleInputs(dirPath)
   if (videoPaths.length === 0) {
-    const message = "该目录下未找到可处理的视频文件"
+    const message = dirPath
+      ? "该目录下未找到可处理的视频文件"
+      : "已配置媒体库下未找到可处理的视频文件"
     return {
       result: {
-        dirPath,
+        dirPath: displayTarget,
         totalVideos: 0,
         okVideos: 0,
         failVideos: 0,
@@ -595,7 +615,8 @@ export const runMediaVideoSamplesTask = async (options: {
   for (let idx = 0; idx < videoPaths.length; idx += 1) {
     const src = videoPaths[idx]
     if (!src) continue
-    const label = path.relative(dirPath, src) || path.basename(src)
+    const label =
+      (dirPath ? path.relative(dirPath, src) : src) || path.basename(src)
 
     options.report({
       done: idx,
@@ -714,7 +735,7 @@ export const runMediaVideoSamplesTask = async (options: {
     bytesDone: null,
     bytesTotal: null,
     stage: "完成",
-    currentTarget: dirPath,
+    currentTarget: displayTarget,
   })
 
   const parts = [
@@ -727,7 +748,7 @@ export const runMediaVideoSamplesTask = async (options: {
 
   return {
     result: {
-      dirPath,
+      dirPath: displayTarget,
       totalVideos: videoPaths.length,
       okVideos,
       failVideos,
