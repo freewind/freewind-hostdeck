@@ -133,6 +133,7 @@ export const queryMediaItemsBasicStream = async (
   options?: {
     signal?: AbortSignal
     onProgress?: (progress: MediaLibraryLoadProgress) => void
+    onBatch?: (batch: MediaBasicItem[], received: number) => void
   }
 ): Promise<MediaItemsBasicResponse> => {
   const startedAt = Date.now()
@@ -203,6 +204,7 @@ export const queryMediaItemsBasicStream = async (
         counts[item.kind] += 1
       }
       received = payload.received
+      options?.onBatch?.(payload.items, received)
       emitProgress(false)
     } else if (payload.type === "done") {
       finished = true

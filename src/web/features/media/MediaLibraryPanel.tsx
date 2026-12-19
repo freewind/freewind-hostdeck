@@ -279,12 +279,15 @@ export const MediaLibraryPanel = ({
   const { uploading, uploadFiles } = useMediaUpload()
 
   const folders = useMemo(
-    () => (isTrash ? [] : (libraryQuery.data?.folders ?? [])),
-    [isTrash, libraryQuery.data?.folders]
+    () =>
+      isTrash
+        ? []
+        : (libraryQuery.data?.folders ?? libraryQuery.streamingFolders ?? []),
+    [isTrash, libraryQuery.data?.folders, libraryQuery.streamingFolders]
   )
   const allItems = isTrash
     ? (trashQuery.data?.items ?? [])
-    : (libraryQuery.data?.items ?? [])
+    : (libraryQuery.data?.items ?? libraryQuery.streamingItems ?? [])
   const effectiveSelectedDirPath = isTrash ? "" : selectedDirPath
   const effectiveGroupByDirectory = isTrash ? false : groupByDirectory
 
@@ -846,20 +849,25 @@ export const MediaLibraryPanel = ({
   return (
     <div className="flex h-full flex-col overflow-hidden">
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden p-3 sm:p-4">
-        <div className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-          <span className="tabular-nums">{summaryText}</span>
-          {!query.isLoading && loadProgressInlineText ? (
-            <span className="tabular-nums">
-              · 正在刷新… {loadProgressInlineText}
-            </span>
-          ) : null}
-          {scanProgressText ? <span>· {scanProgressText}</span> : null}
-          {query.isFetching || scanMutation.isPending ? (
-            <Spinner
-              aria-label={
-                scanMutation.isPending ? "媒体库 扫描中" : "媒体库 加载中"
-              }
-            />
+        <div className="flex shrink-0 flex-col gap-1">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <span className="tabular-nums">{summaryText}</span>
+            {!query.isLoading && loadProgressInlineText ? (
+              <span className="tabular-nums">
+                · 正在刷新… {loadProgressInlineText}
+              </span>
+            ) : null}
+            {scanProgressText ? <span>· {scanProgressText}</span> : null}
+            {query.isFetching || scanMutation.isPending ? (
+              <Spinner
+                aria-label={
+                  scanMutation.isPending ? "媒体库 扫描中" : "媒体库 加载中"
+                }
+              />
+            ) : null}
+          </div>
+          {!isTrash && query.isFetching && loadProgress ? (
+            <Progress value={loadPercent ?? 0} className="h-1 w-full" />
           ) : null}
         </div>
 
@@ -960,74 +968,13 @@ export const MediaLibraryPanel = ({
               disabled={query.isFetching}
             />
           </div>
-        ) : query.isLoading ? (
+        ) : query.isLoading && isTrash ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-4 rounded-lg border border-dashed p-6 text-center">
-            {isTrash ? (
-              <>
-                <Spinner className="size-8 text-muted-foreground" />
-                <p className="text-sm text-muted-foreground">正在加载回收站…</p>
-              </>
-            ) : (
-              <div className="w-full max-w-md space-y-3 text-left">
-                <div className="flex items-center justify-between gap-2 text-sm">
-                  <span className="flex items-center gap-2 font-medium">
-                    <Spinner className="size-4 text-muted-foreground" />
-                    正在流式加载媒体库…
-                  </span>
-                  <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                    {loadPercent !== null ? `${loadPercent}%` : "读取索引中…"}
-                  </span>
-                </div>
-                <Progress value={loadPercent ?? 0} className="h-2 w-full" />
-                <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-md border bg-muted/30 p-3 text-xs">
-                  <div className="flex items-center justify-between gap-2">
-                    <dt className="text-muted-foreground">总条目</dt>
-                    <dd className="font-mono tabular-nums">
-                      {loadProgress && loadProgress.total !== null
-                        ? `${loadProgress.total.toLocaleString()} 项`
-                        : "—"}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <dt className="text-muted-foreground">已获取</dt>
-                    <dd className="font-mono tabular-nums">
-                      {(loadProgress?.received ?? 0).toLocaleString()} 项
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <dt className="text-muted-foreground">已传输</dt>
-                    <dd className="font-mono tabular-nums">
-                      {formatBytes(loadProgress?.bytesReceived ?? 0)}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <dt className="text-muted-foreground">下载速度</dt>
-                    <dd className="font-mono tabular-nums">
-                      {loadProgress && loadProgress.bytesPerSec > 0
-                        ? `${formatBytes(loadProgress.bytesPerSec)}/s`
-                        : "—"}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <dt className="text-muted-foreground">已耗时</dt>
-                    <dd className="font-mono tabular-nums">
-                      {loadProgress && loadProgress.elapsedMs > 0
-                        ? `${(loadProgress.elapsedMs / 1000).toFixed(1)} s`
-                        : "—"}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <dt className="text-muted-foreground">分类</dt>
-                    <dd className="font-mono tabular-nums">
-                      图 {(loadProgress?.counts.photos ?? 0).toLocaleString()} ·
-                      视 {(loadProgress?.counts.videos ?? 0).toLocaleString()} ·
-                      音 {(loadProgress?.counts.music ?? 0).toLocaleString()}
-                    </dd>
-                  </div>
-                </dl>
-              </div>
-            )}
+            <Spinner className="size-8 text-muted-foreground" />
+            <p className="text-sm text-muted-foreground">正在加载回收站…</p>
           </div>
+        ) : query.isLoading && allItems.length === 0 ? (
+          <div className="flex-1" />
         ) : !isTrash && folders.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-lg border border-dashed p-8 text-center">
             <Images className="size-10 text-muted-foreground" />

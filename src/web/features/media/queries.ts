@@ -247,9 +247,19 @@ export const useDeleteMediaSampleGroup = () => {
 export const useMediaLibraryQuery = (enabled = true) => {
   const [loadProgress, setLoadProgress] =
     useState<MediaLibraryLoadProgress | null>(null)
+  const [streamingFolders, setStreamingFolders] = useState<
+    MediaLibraryResponse["folders"] | null
+  >(null)
+  const [streamingItems, setStreamingItems] = useState<
+    MediaLibraryResponse["items"] | null
+  >(null)
   const query = useQuery({
     queryKey: mediaKeys.library(),
     queryFn: async ({ signal }): Promise<MediaLibraryResponse> => {
+      const streamed: MediaLibraryResponse["items"] = []
+      let lastFlushAt = 0
+      setStreamingFolders(null)
+      setStreamingItems(null)
       setLoadProgress({
         total: null,
         received: 0,
@@ -259,13 +269,38 @@ export const useMediaLibraryQuery = (enabled = true) => {
         counts: { photos: 0, videos: 0, music: 0 },
       })
       try {
+        const foldersPromise = fetchMediaFolders({ signal }).then((res) => {
+          const mapped = res.folders.map((folder) => ({
+            id: folder.id,
+            path: folder.path,
+            label: folder.label,
+            createdAt: folder.createdAt,
+          }))
+          setStreamingFolders(mapped)
+          return res
+        })
         const [foldersRes, basicRes] = await Promise.all([
-          fetchMediaFolders({ signal }),
+          foldersPromise,
           queryMediaItemsBasicStream(
             {},
             {
               signal,
               onProgress: setLoadProgress,
+              onBatch: (batch) => {
+                for (const item of batch) {
+                  streamed.push({
+                    ...item,
+                    width: null,
+                    height: null,
+                    durationSec: null,
+                  })
+                }
+                const now = Date.now()
+                if (lastFlushAt === 0 || now - lastFlushAt >= 300) {
+                  lastFlushAt = now
+                  setStreamingItems([...streamed])
+                }
+              },
             }
           ),
         ])
@@ -286,12 +321,14 @@ export const useMediaLibraryQuery = (enabled = true) => {
         }
       } finally {
         setLoadProgress(null)
+        setStreamingFolders(null)
+        setStreamingItems(null)
       }
     },
     enabled,
     retry: false,
   })
-  return { ...query, loadProgress }
+  return { ...query, loadProgress, streamingFolders, streamingItems }
 }
 
 export const useMediaTrashQuery = (enabled = true) =>

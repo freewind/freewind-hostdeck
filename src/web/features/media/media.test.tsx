@@ -1097,11 +1097,10 @@ describe("media feature pages", () => {
 
     renderWithQuery(<MediaLibraryPanel visibleKinds={["photos"]} />)
 
-    expect(await screen.findByText("正在流式加载媒体库…")).toBeTruthy()
-    expect(screen.getByText("59,695 项")).toBeTruthy()
-    expect(screen.getByText("12,000 项")).toBeTruthy()
-    expect(screen.getByText("20%")).toBeTruthy()
-    expect(screen.getByText("3.0 s")).toBeTruthy()
+    expect(
+      await screen.findByText(/正在加载媒体库….*12,000 \/ 59,695 项（20%）/)
+    ).toBeTruthy()
+    expect(screen.getByRole("progressbar")).toBeTruthy()
     expect(screen.queryByText(/共 0 项/)).toBeNull()
 
     deferred.reject?.(new Error("后端返回 500"))
