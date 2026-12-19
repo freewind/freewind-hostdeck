@@ -1180,6 +1180,8 @@ export const MediaLibraryPanel = ({
         ) : viewMode === "samples" ? (
           <MediaSampleGroupsView
             items={items}
+            directoryGroups={directoryGroups}
+            groupByDirectory={effectiveGroupByDirectory}
             sampleMap={sampleMap}
             selectedSet={selection.selectedSet}
             columns={columns}
@@ -1188,6 +1190,29 @@ export const MediaLibraryPanel = ({
             playing={playing}
             isTrash={isTrash}
             resolveItem={resolveItemWithDetails}
+            onRefreshDirectory={() => void query.refetch()}
+            onUpdateDirectoryData={(group) =>
+              scanMutation.mutate({
+                dirPath: group.dirPath,
+                forceProbe: true,
+              })
+            }
+            updatingDirPath={
+              scanMutation.isPending
+                ? (scanMutation.variables?.dirPath ?? null)
+                : null
+            }
+            onGenerateDirectoryVideoSamples={(group) =>
+              setPendingVideoSamplesDir({
+                title: group.title,
+                dirPath: group.dirPath,
+              })
+            }
+            generatingSamplesDirPath={generatingSamplesDirPath}
+            onDeleteDirectory={(group, permanent) =>
+              setPendingDeleteDir({ group, permanent })
+            }
+            canDeleteDirectory={canDeleteDirectory}
             onOpenItem={(rawItem, event) => {
               const item = resolveItemWithDetails(rawItem)
               if (

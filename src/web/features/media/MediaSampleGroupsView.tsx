@@ -8,21 +8,43 @@ import { formatBytes } from "@shared/format"
 import { formatDurationSec } from "@shared/media"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { Button } from "@web/components/ui/button"
-import { Check, Download, Heart, Play, RotateCcw, Trash2 } from "lucide-react"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@web/components/ui/dropdown-menu"
+import {
+  Check,
+  Download,
+  Folder,
+  Heart,
+  MoreHorizontal,
+  Play,
+  RotateCcw,
+  Trash2,
+} from "lucide-react"
 import { type MouseEvent, useMemo, useRef, useState } from "react"
 import { Badge } from "@/registry-reui/bases/base/reui/badge"
+import { MediaDirectoryDropdownMenuItems } from "./MediaDirectoryMenuItems"
 import { MediaGridCard } from "./MediaGridCard"
 import {
   MediaSamplePreviewDialog,
   type MediaSamplePreviewState,
 } from "./MediaSamplePreviewDialog"
 import { MediaThumbImage } from "./MediaThumbImage"
+import type { MediaDirectoryGroup } from "./VirtualMediaView"
 
 type SampleViewRow =
   | {
-      kind: "video"
+      kind: "dir-header"
+      key: string
+      group: MediaDirectoryGroup<MediaItem>
+    }
+  | {
+      kind: "video-sample"
       key: string
       item: MediaItem
+      sample: MediaSamplesMapItem
     }
   | {
       kind: "media-row"
@@ -32,6 +54,8 @@ type SampleViewRow =
 
 type MediaSampleGroupsViewProps = {
   items: MediaItem[]
+  directoryGroups?: MediaDirectoryGroup<MediaItem>[]
+  groupByDirectory?: boolean
   sampleMap: Map<string, MediaSamplesMapItem>
   selectedSet: Set<string>
   columns: number
@@ -46,10 +70,67 @@ type MediaSampleGroupsViewProps = {
   onTrashItem?: (item: MediaItem) => void
   onRestoreItem?: (item: MediaItem) => void
   onPermanentDeleteItem?: (item: MediaItem) => void
+  onRefreshDirectory?: () => void
+  onUpdateDirectoryData?: (group: MediaDirectoryGroup<MediaItem>) => void
+  updatingDirPath?: string | null
+  onGenerateDirectoryVideoSamples?: (
+    group: MediaDirectoryGroup<MediaItem>
+  ) => void
+  generatingSamplesDirPath?: string | null
+  onDeleteDirectory?: (
+    group: MediaDirectoryGroup<MediaItem>,
+    permanent: boolean
+  ) => void
+  canDeleteDirectory?: (group: MediaDirectoryGroup<MediaItem>) => boolean
+}
+
+const pushSectionRows = (
+  result: SampleViewRow[],
+  sectionItems: readonly MediaItem[],
+  sampleMap: Map<string, MediaSamplesMapItem>,
+  clampedCols: number,
+  keyPrefix: string
+) => {
+  let buffer: MediaItem[] = []
+  let rowIndex = 0
+  const flushBuffer = () => {
+    for (let i = 0; i < buffer.length; i += clampedCols) {
+      const chunk = buffer.slice(i, i + clampedCols)
+      const first = chunk[0]
+      if (first) {
+        result.push({
+          kind: "media-row",
+          key: `${keyPrefix}row:${rowIndex}:${first.id}`,
+          items: chunk,
+        })
+        rowIndex += 1
+      }
+    }
+    buffer = []
+  }
+
+  for (const item of sectionItems) {
+    const sample = item.kind === "videos" ? sampleMap.get(item.path) : undefined
+    // 只有带样图的视频才拆成「视频 + 样图」独立块；无样图视频、图片、音乐保持原样网格
+    if (sample && sample.files.length > 0) {
+      flushBuffer()
+      result.push({
+        kind: "video-sample",
+        key: `${keyPrefix}video:${item.id}`,
+        item,
+        sample,
+      })
+    } else {
+      buffer.push(item)
+    }
+  }
+  flushBuffer()
 }
 
 export const MediaSampleGroupsView = ({
   items,
+  directoryGroups,
+  groupByDirectory = false,
   sampleMap,
   selectedSet,
   columns,
@@ -64,6 +145,13 @@ export const MediaSampleGroupsView = ({
   onTrashItem,
   onRestoreItem,
   onPermanentDeleteItem,
+  onRefreshDirectory,
+  onUpdateDirectoryData,
+  updatingDirPath = null,
+  onGenerateDirectoryVideoSamples,
+  generatingSamplesDirPath = null,
+  onDeleteDirectory,
+  canDeleteDirectory,
 }: MediaSampleGroupsViewProps) => {
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const [previewState, setPreviewState] =
@@ -71,40 +159,38 @@ export const MediaSampleGroupsView = ({
 
   const clampedCols = Math.max(2, Math.min(8, columns))
 
-  // 视频独立成「视频 + 样图」块；连续的非视频（图片、音乐）按原有网格行原样显示
   const rows = useMemo<SampleViewRow[]>(() => {
     const result: SampleViewRow[] = []
-    let buffer: MediaItem[] = []
-    const flushBuffer = () => {
-      for (let i = 0; i < buffer.length; i += clampedCols) {
-        const chunk = buffer.slice(i, i + clampedCols)
-        const first = chunk[0]
-        if (first) {
-          result.push({
-            kind: "media-row",
-            key: `row:${first.id}`,
-            items: chunk,
-          })
-        }
+    if (groupByDirectory && directoryGroups) {
+      for (const group of directoryGroups) {
+        result.push({
+          kind: "dir-header",
+          key: `dir:${group.dirPath}`,
+          group,
+        })
+        pushSectionRows(
+          result,
+          group.items,
+          sampleMap,
+          clampedCols,
+          `dir:${group.dirPath}:`
+        )
       }
-      buffer = []
+    } else {
+      pushSectionRows(result, items, sampleMap, clampedCols, "")
     }
-    for (const item of items) {
-      if (item.kind === "videos") {
-        flushBuffer()
-        result.push({ kind: "video", key: `video:${item.id}`, item })
-      } else {
-        buffer.push(item)
-      }
-    }
-    flushBuffer()
     return result
-  }, [items, clampedCols])
+  }, [groupByDirectory, directoryGroups, items, sampleMap, clampedCols])
 
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: (index) => (rows[index]?.kind === "video" ? 280 : 180),
+    estimateSize: (index) => {
+      const row = rows[index]
+      if (row?.kind === "dir-header") return 44
+      if (row?.kind === "video-sample") return 280
+      return 180
+    },
     overscan: 6,
   })
 
@@ -125,6 +211,93 @@ export const MediaSampleGroupsView = ({
           {virtualizer.getVirtualItems().map((virtualRow) => {
             const row = rows[virtualRow.index]
             if (!row) return null
+
+            if (row.kind === "dir-header") {
+              const { group } = row
+              const isUpdating = updatingDirPath === group.dirPath
+              const isGenerating = generatingSamplesDirPath === group.dirPath
+              const canDelete = canDeleteDirectory
+                ? canDeleteDirectory(group)
+                : false
+              return (
+                <div
+                  key={row.key}
+                  data-index={virtualRow.index}
+                  ref={virtualizer.measureElement}
+                  style={{
+                    position: "absolute",
+                    top: 0,
+                    left: 0,
+                    width: "100%",
+                    transform: `translateY(${virtualRow.start}px)`,
+                  }}
+                  className="pt-2 pb-1.5"
+                >
+                  <div className="flex items-center gap-2 rounded-md border bg-muted/50 px-2.5 py-1.5">
+                    <Folder
+                      className="size-4 shrink-0 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                    <span
+                      title={group.dirPath}
+                      className="min-w-0 flex-1 truncate text-sm font-medium"
+                    >
+                      {group.title}
+                    </span>
+                    <Badge variant="outline" className="text-[10px]">
+                      {group.items.length} 项
+                    </Badge>
+                    {onRefreshDirectory ||
+                    onUpdateDirectoryData ||
+                    onGenerateDirectoryVideoSamples ||
+                    onDeleteDirectory ? (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger
+                          render={
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-xs"
+                              aria-label={`更多操作：${group.title}`}
+                            />
+                          }
+                        >
+                          <MoreHorizontal className="size-3.5" />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <MediaDirectoryDropdownMenuItems
+                            onRefresh={onRefreshDirectory}
+                            onUpdateData={
+                              onUpdateDirectoryData
+                                ? () => onUpdateDirectoryData(group)
+                                : undefined
+                            }
+                            updating={isUpdating}
+                            onGenerateVideoSamples={
+                              onGenerateDirectoryVideoSamples
+                                ? () => onGenerateDirectoryVideoSamples(group)
+                                : undefined
+                            }
+                            generatingSamples={isGenerating}
+                            deleteDisabled={!canDelete}
+                            onRecycle={
+                              onDeleteDirectory
+                                ? () => onDeleteDirectory(group, false)
+                                : undefined
+                            }
+                            onPermanentDelete={
+                              onDeleteDirectory
+                                ? () => onDeleteDirectory(group, true)
+                                : undefined
+                            }
+                          />
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    ) : null}
+                  </div>
+                </div>
+              )
+            }
 
             if (row.kind === "media-row") {
               return (
@@ -172,9 +345,9 @@ export const MediaSampleGroupsView = ({
             }
 
             const item = resolveItem ? resolveItem(row.item) : row.item
+            const { sample } = row
+            const sampleFiles = sample.files
             const selected = selectedSet.has(item.id)
-            const sample = sampleMap.get(item.path)
-            const sampleFiles = sample?.files ?? []
             return (
               <div
                 key={row.key}
@@ -218,15 +391,9 @@ export const MediaSampleGroupsView = ({
                         <span className="truncate text-sm font-medium">
                           {item.name}
                         </span>
-                        {sample ? (
-                          <Badge variant="secondary" className="text-[10px]">
-                            {sampleFiles.length} 张样图
-                          </Badge>
-                        ) : (
-                          <Badge variant="outline" className="text-[10px]">
-                            暂无样图
-                          </Badge>
-                        )}
+                        <Badge variant="secondary" className="text-[10px]">
+                          {sampleFiles.length} 张样图
+                        </Badge>
                       </div>
                     </button>
                     <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
@@ -260,38 +427,33 @@ export const MediaSampleGroupsView = ({
                       </span>
                     </button>
 
-                    {sample
-                      ? sampleFiles.map((fileName, idx) => (
-                          <button
-                            key={fileName}
-                            type="button"
-                            aria-label={`预览 ${item.name} 样图 ${idx + 1}`}
-                            onClick={() =>
-                              setPreviewState({
-                                title: item.name,
-                                subtitle: item.path,
-                                fingerprint: sample.fingerprint,
-                                files: sampleFiles,
-                                index: idx,
-                              })
-                            }
-                            className="group relative aspect-video cursor-pointer overflow-hidden rounded border bg-muted/30 transition hover:ring-2 hover:ring-primary"
-                          >
-                            <img
-                              src={mediaSampleFileUrl(
-                                sample.fingerprint,
-                                fileName
-                              )}
-                              alt={`${item.name} 样图 ${idx + 1}`}
-                              loading="lazy"
-                              className="size-full object-cover transition duration-200 group-hover:scale-[1.03]"
-                            />
-                            <span className="pointer-events-none absolute right-1 bottom-1 rounded bg-black/60 px-1 font-mono text-[10px] text-white tabular-nums">
-                              {idx + 1}
-                            </span>
-                          </button>
-                        ))
-                      : null}
+                    {sampleFiles.map((fileName, idx) => (
+                      <button
+                        key={fileName}
+                        type="button"
+                        aria-label={`预览 ${item.name} 样图 ${idx + 1}`}
+                        onClick={() =>
+                          setPreviewState({
+                            title: item.name,
+                            subtitle: item.path,
+                            fingerprint: sample.fingerprint,
+                            files: sampleFiles,
+                            index: idx,
+                          })
+                        }
+                        className="group relative aspect-video cursor-pointer overflow-hidden rounded border bg-muted/30 transition hover:ring-2 hover:ring-primary"
+                      >
+                        <img
+                          src={mediaSampleFileUrl(sample.fingerprint, fileName)}
+                          alt={`${item.name} 样图 ${idx + 1}`}
+                          loading="lazy"
+                          className="size-full object-cover transition duration-200 group-hover:scale-[1.03]"
+                        />
+                        <span className="pointer-events-none absolute right-1 bottom-1 rounded bg-black/60 px-1 font-mono text-[10px] text-white tabular-nums">
+                          {idx + 1}
+                        </span>
+                      </button>
+                    ))}
                   </div>
 
                   {/* 组尾操作栏：只针对视频文件本身 */}

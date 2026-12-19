@@ -336,7 +336,7 @@ export const MediaToolbar = ({
           </fieldset>
         ) : null}
 
-        {!trashMode && onGroupByDirectoryChange && viewMode !== "samples" ? (
+        {!trashMode && onGroupByDirectoryChange ? (
           <label
             htmlFor="media-group-by-directory-switch"
             className="flex cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium select-none"
