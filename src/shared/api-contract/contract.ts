@@ -31,6 +31,7 @@ import { piRoutes } from "./routes/pi"
 import { piDaemonRoutes } from "./routes/pi-daemon"
 import { portsRoutes } from "./routes/ports"
 import { processesRoutes } from "./routes/processes"
+import { selfInspectRoutes } from "./routes/self-inspect"
 import { serverConfigRoutes } from "./routes/server-config"
 import { systemServicesRoutes } from "./routes/system-services"
 import { tasksRoutes } from "./routes/tasks"
@@ -75,4 +76,5 @@ export const openApiRoutes = {
   ...appsRoutes,
   ...firewallRoutes,
   ...logduckRoutes,
+  ...selfInspectRoutes,
 } as const

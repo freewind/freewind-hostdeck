@@ -350,6 +350,8 @@ export const ApiPath = {
    * 服务端按 LOGDUCK_URL 转发，页面与业务代码不接触真实地址。
    */
   logduckLogs: `${API_BASE}/logduck/logs`,
+  selfInspectOverview: `${API_BASE}/self-inspect/overview`,
+  selfInspectLogduck: `${API_BASE}/self-inspect/logduck`,
 } as const
 
 export type ApiPathKey = keyof typeof ApiPath

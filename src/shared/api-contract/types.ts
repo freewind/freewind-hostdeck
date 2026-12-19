@@ -220,6 +220,40 @@ export type FlClashProfileApplyResponse = z.infer<
 export type KillProcessesBody = z.infer<typeof KillProcessesBodySchema>
 export type KillProcessesResponse = z.infer<typeof KillProcessesResponseSchema>
 
+import type {
+  SelfInspectDatabaseSchema,
+  SelfInspectDatabaseTableSchema,
+  SelfInspectDirectorySchema,
+  SelfInspectLogduckEntrySchema,
+  SelfInspectLogduckInstanceSchema,
+  SelfInspectLogduckQuerySchema,
+  SelfInspectLogduckSchema,
+  SelfInspectLogduckStatSchema,
+  SelfInspectOverviewSchema,
+  SelfInspectRuntimeSchema,
+} from "./schemas/self-inspect"
+
+export type SelfInspectDatabaseTable = z.infer<
+  typeof SelfInspectDatabaseTableSchema
+>
+export type SelfInspectDatabase = z.infer<typeof SelfInspectDatabaseSchema>
+export type SelfInspectDirectory = z.infer<typeof SelfInspectDirectorySchema>
+export type SelfInspectRuntime = z.infer<typeof SelfInspectRuntimeSchema>
+export type SelfInspectOverview = z.infer<typeof SelfInspectOverviewSchema>
+export type SelfInspectLogduckQuery = z.input<
+  typeof SelfInspectLogduckQuerySchema
+>
+export type SelfInspectLogduckInstance = z.infer<
+  typeof SelfInspectLogduckInstanceSchema
+>
+export type SelfInspectLogduckEntry = z.infer<
+  typeof SelfInspectLogduckEntrySchema
+>
+export type SelfInspectLogduckStat = z.infer<
+  typeof SelfInspectLogduckStatSchema
+>
+export type SelfInspectLogduck = z.infer<typeof SelfInspectLogduckSchema>
+
 export type ApiError = z.infer<typeof ApiErrorSchema>
 export type ActionResponse = z.infer<typeof ActionResponseSchema>
 export type TaskAccepted = z.infer<typeof TaskAcceptedSchema>

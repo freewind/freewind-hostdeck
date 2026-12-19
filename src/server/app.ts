@@ -94,6 +94,7 @@ import { registerPiDaemonEventEndpoint } from "./pi-daemon/events"
 import { createPiDaemonApp } from "./pi-daemon/handlers"
 import { createPortsApp } from "./ports/handlers"
 import { createProcessesApp } from "./processes/handlers"
+import { createSelfInspectApp } from "./self-inspect/handlers"
 import { createServerConfigApp } from "./server-config/handlers"
 import {
   getServerConfigStore,
@@ -197,6 +198,7 @@ export const createApp = (injected?: {
     createDatabaseApp(injected?.database ?? createDatabaseService()),
     createCollaborationApp(injected?.collaboration ?? new CollaborationStore()),
     createLogduckApp(),
+    createSelfInspectApp(),
   ]
   for (const subApp of domainApps) {
     apiApp.route("/", subApp)
@@ -274,4 +276,5 @@ export type ServerDomainApps = {
   tasks: ReturnType<typeof createTasksApp>
   database: ReturnType<typeof createDatabaseApp>
   collaboration: ReturnType<typeof createCollaborationApp>
+  selfInspect: ReturnType<typeof createSelfInspectApp>
 }

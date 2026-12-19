@@ -28,6 +28,7 @@ export const FEATURE_KEYS = [
   "permissions",
   "certificates",
   "hosts",
+  "self-inspect",
 ] as const
 
 export type FeatureKey = (typeof FEATURE_KEYS)[number]
@@ -61,6 +62,7 @@ export const FEATURE_LABELS: Record<FeatureKey, string> = {
   permissions: "权限矩阵",
   certificates: "本机证书",
   hosts: "主机设置",
+  "self-inspect": "项目分析",
 }
 
 /** 核心入口不允许在能力配置中被禁用，避免切主机后找不到回退页或设置入口。 */

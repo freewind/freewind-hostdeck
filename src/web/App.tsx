@@ -62,6 +62,7 @@ import { PermissionsPage } from "@web/features/permissions/PermissionsPage"
 import { PiPage } from "@web/features/pi/PiPage"
 import { PiDaemonPage } from "@web/features/pi-daemon"
 import { ProcessesPage } from "@web/features/processes/ProcessesPage"
+import { SelfInspectPage } from "@web/features/self-inspect/SelfInspectPage"
 import { SystemServicesPage } from "@web/features/system-services/SystemServicesPage"
 import { TaskCenter } from "@web/features/tasks/TaskCenter"
 import { TrafficPage } from "@web/features/traffic/TrafficPage"
@@ -207,6 +208,7 @@ const useFeatureNavigation = () => {
         piTab: undefined,
         mediaTab: undefined,
         networkTab: undefined,
+        selfInspectTab: undefined,
       }),
     })
   }
@@ -560,6 +562,9 @@ export const App = () => {
                         <CertificatesPage />
                       ) : null}
                       {effectiveFeature === "media" ? <MediaPage /> : null}
+                      {effectiveFeature === "self-inspect" ? (
+                        <SelfInspectPage />
+                      ) : null}
                     </div>
                   </HostFeatureErrorBoundary>
                 </QueryClientProvider>

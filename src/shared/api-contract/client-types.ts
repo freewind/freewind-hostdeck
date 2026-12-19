@@ -33,6 +33,7 @@ import type { piRoutes } from "./routes/pi"
 import type { piDaemonRoutes } from "./routes/pi-daemon"
 import type { portsRoutes } from "./routes/ports"
 import type { processesRoutes } from "./routes/processes"
+import type { selfInspectRoutes } from "./routes/self-inspect"
 import type { serverConfigRoutes } from "./routes/server-config"
 import type { systemServicesRoutes } from "./routes/system-services"
 import type { tasksRoutes } from "./routes/tasks"
@@ -109,4 +110,5 @@ export type ContractDomainApps = {
   apps: ContractApp<typeof appsRoutes>
   firewall: ContractApp<typeof firewallRoutes>
   logduck: ContractApp<typeof logduckRoutes>
+  selfInspect: ContractApp<typeof selfInspectRoutes>
 }
