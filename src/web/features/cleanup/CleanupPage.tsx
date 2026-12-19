@@ -604,7 +604,7 @@ export const CleanupPage = () => {
   const measurePercent =
     measuring && measuring.total > 0
       ? Math.min(100, Math.round((measuring.done / measuring.total) * 100))
-      : 0
+      : null
 
   const renderSizeCell = (item: CleanupItem) => {
     const entry = sizeMap[item.path]
@@ -755,78 +755,6 @@ export const CleanupPage = () => {
                 <AlertTitle>索引提示</AlertTitle>
                 <AlertDescription>{scanData.indexWarning}</AlertDescription>
               </Alert>
-            ) : null}
-
-            {/* 删除任务进度条（刷新/切回后仍可见，支持直接停止） */}
-            {isDeleting ? (
-              <div className="flex shrink-0 flex-col gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2.5 text-xs">
-                <div className="flex flex-wrap items-center gap-2">
-                  <LoaderCircle className="size-3.5 shrink-0 animate-spin text-destructive" />
-                  <span className="font-medium text-destructive">
-                    {deleteProgress?.stage ?? "正在执行清理任务…"}
-                  </span>
-                  {deleteProgress?.total ? (
-                    <span className="font-mono text-muted-foreground">
-                      {deleteProgress.done} / {deleteProgress.total}
-                    </span>
-                  ) : null}
-                  {deletePercent !== null ? (
-                    <span className="font-mono text-muted-foreground">
-                      {deletePercent}%
-                    </span>
-                  ) : null}
-                  {deleteProgress?.bytesDone && deleteProgress.bytesDone > 0 ? (
-                    <span className="font-mono text-muted-foreground">
-                      已释放 {formatBytes(deleteProgress.bytesDone)}
-                    </span>
-                  ) : null}
-                  {runningCleanupTask ? (
-                    <Button
-                      size="xs"
-                      variant="outline"
-                      className="ml-auto text-destructive hover:text-destructive"
-                      disabled={stoppingDelete}
-                      onClick={() => void handleStopDelete()}
-                    >
-                      <Square className="size-3" />
-                      {stoppingDelete ? "停止中…" : "停止"}
-                    </Button>
-                  ) : null}
-                </div>
-                <Progress value={deletePercent} className="h-1.5" />
-                {deleteTarget ? (
-                  <div
-                    className="truncate font-mono text-[11px] text-muted-foreground"
-                    title={deleteTarget}
-                  >
-                    正在处理：{shortPath(deleteTarget, homeDir)}
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
-
-            {/* 扫描进度条 */}
-            {measuring ? (
-              <div className="flex shrink-0 flex-wrap items-center gap-3 rounded-md border bg-muted/40 px-3 py-2 text-xs">
-                <LoaderCircle className="size-3.5 shrink-0 animate-spin" />
-                <span className="shrink-0 font-medium">{measuring.label}</span>
-                {measuring.total > 0 ? (
-                  <>
-                    <span className="shrink-0 text-muted-foreground">
-                      {measuring.done} / {measuring.total}
-                    </span>
-                    <Progress
-                      value={measurePercent}
-                      className="h-1.5 min-w-24 flex-1"
-                    />
-                    <span className="shrink-0 font-mono">
-                      {measurePercent}%
-                    </span>
-                  </>
-                ) : (
-                  <span className="text-muted-foreground">正在列出目录…</span>
-                )}
-              </div>
             ) : null}
 
             {/* 顶部 2 张核心状态卡 */}
@@ -1442,6 +1370,94 @@ export const CleanupPage = () => {
           ) : null}
         </DialogContent>
       </Dialog>
+
+      {/* 右下角进度浮层：不占文档流高度，彻底避免页面跳动 */}
+      {isDeleting || measuring ? (
+        <div className="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] left-4 z-40 flex flex-col gap-2 md:left-auto md:w-96">
+          {isDeleting ? (
+            <div className="flex flex-col gap-2 rounded-lg border border-destructive/40 bg-background/95 p-3 text-xs shadow-lg backdrop-blur">
+              <div className="flex items-center gap-2">
+                <LoaderCircle className="size-3.5 shrink-0 animate-spin text-destructive" />
+                <span className="truncate font-medium text-destructive">
+                  {deleteProgress?.stage ?? "正在执行清理任务…"}
+                </span>
+                {deleteProgress?.total ? (
+                  <span className="shrink-0 font-mono text-muted-foreground">
+                    {deleteProgress.done}/{deleteProgress.total}
+                  </span>
+                ) : null}
+                {deletePercent !== null ? (
+                  <span className="shrink-0 font-mono text-muted-foreground">
+                    {deletePercent}%
+                  </span>
+                ) : null}
+                {runningCleanupTask ? (
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    className="ml-auto shrink-0 text-destructive hover:text-destructive"
+                    disabled={stoppingDelete}
+                    onClick={() => void handleStopDelete()}
+                  >
+                    <Square className="size-3" />
+                    {stoppingDelete ? "停止中…" : "停止"}
+                  </Button>
+                ) : null}
+              </div>
+              <Progress value={deletePercent} className="h-1.5" />
+              <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                <span
+                  className="min-w-0 truncate font-mono"
+                  title={deleteTarget ?? undefined}
+                >
+                  {deleteTarget
+                    ? shortPath(deleteTarget, homeDir)
+                    : "等待任务上报…"}
+                </span>
+                {deleteProgress?.bytesDone && deleteProgress.bytesDone > 0 ? (
+                  <span className="shrink-0 font-mono">
+                    已释放 {formatBytes(deleteProgress.bytesDone)}
+                  </span>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+
+          {measuring ? (
+            <div className="flex flex-col gap-2 rounded-lg border bg-background/95 p-3 text-xs shadow-lg backdrop-blur">
+              <div className="flex items-center gap-2">
+                <LoaderCircle className="size-3.5 shrink-0 animate-spin" />
+                <span className="truncate font-medium">{measuring.label}</span>
+                {measuring.total > 0 ? (
+                  <span className="shrink-0 font-mono text-muted-foreground">
+                    {measuring.done}/{measuring.total}
+                  </span>
+                ) : null}
+                {measurePercent !== null ? (
+                  <span className="shrink-0 font-mono text-muted-foreground">
+                    {measurePercent}%
+                  </span>
+                ) : null}
+                <Button
+                  size="xs"
+                  variant="outline"
+                  className="ml-auto shrink-0"
+                  onClick={stopMeasuring}
+                >
+                  <Square className="size-3" />
+                  停止
+                </Button>
+              </div>
+              <Progress value={measurePercent} className="h-1.5" />
+              {measuring.total === 0 ? (
+                <div className="text-[11px] text-muted-foreground">
+                  正在列出目录…
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
       <CleanupConfirmDialog
         open={pendingDelete !== null}
