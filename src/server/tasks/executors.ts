@@ -4,6 +4,10 @@ import {
   runCaddyApplyTask,
   runCaddyServiceTask,
 } from "@server/caddy/task"
+import {
+  CLEANUP_EXECUTE_KIND,
+  runCleanupExecuteTask,
+} from "@server/cleanup/task"
 import { PublicOperationError } from "@server/common/public-error"
 import {
   DATABASE_BACKUP_CREATE_KIND,
@@ -456,6 +460,20 @@ export const taskExecutors: TaskExecutor[] = [
         maxWidth: parsed.data.maxWidth ?? null,
         jobs: parsed.data.jobs,
         overwrite: parsed.data.overwrite,
+        report: context.report,
+      })
+      return {
+        result: outcome.result,
+        message: outcome.message,
+        status: outcome.partial ? "partial" : "done",
+      }
+    },
+  },
+  {
+    kind: CLEANUP_EXECUTE_KIND,
+    run: async (payload, context) => {
+      const outcome = await runCleanupExecuteTask({
+        payload,
         report: context.report,
       })
       return {

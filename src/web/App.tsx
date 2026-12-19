@@ -31,6 +31,7 @@ import { AiTopicsPage } from "@web/features/ai-topics/AiTopicsPage"
 import { AppsPage } from "@web/features/apps/AppsPage"
 import { CaddyPage } from "@web/features/caddy/CaddyPage"
 import { CertificatesPage } from "@web/features/certificates/CertificatesPage"
+import { CleanupPage } from "@web/features/cleanup/CleanupPage"
 import { DashboardPage } from "@web/features/dashboard/DashboardPage"
 import { DatabasePage } from "@web/features/database/DatabasePage"
 import { DisksPage } from "@web/features/disks/DisksPage"
@@ -526,7 +527,12 @@ export const App = () => {
                       {effectiveFeature === "hardware" ? (
                         <HardwarePage />
                       ) : null}
-                      {effectiveFeature === "disks" ? <DisksPage /> : null}
+                      {effectiveFeature === "disks" ? (
+                        <DisksPage
+                          onOpenCleanup={() => selectFeature("cleanup")}
+                        />
+                      ) : null}
+                      {effectiveFeature === "cleanup" ? <CleanupPage /> : null}
                       {effectiveFeature === "network" ? (
                         <NetworkPage
                           initialTab={networkTab}

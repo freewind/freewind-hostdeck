@@ -5,6 +5,25 @@ import { formatBytes } from "@shared/format"
 export const TaskResult = ({ task }: { task: TaskRecord }) => {
   const result = task.result
   if (!result) return null
+  if ("reclaimedBytes" in result) {
+    return (
+      <section className="flex flex-col gap-1 break-all" aria-label="清理结果">
+        <p>
+          {result.mode === "trash" ? "已移到废纸篓" : "已永久删除"}{" "}
+          {result.completed.length} 项，跳过 {result.skipped.length} 项，失败{" "}
+          {result.failed.length} 项
+          {result.reclaimedBytes > 0
+            ? `，释放 ${formatBytes(result.reclaimedBytes)}`
+            : ""}
+        </p>
+        {result.failed.map((item) => (
+          <p key={`cleanup-failed:${item.path}`} className="text-destructive">
+            失败：{item.path}，{item.message}
+          </p>
+        ))}
+      </section>
+    )
+  }
   if ("completed" in result) {
     return (
       <section className="flex flex-col gap-1 break-all" aria-label="操作结果">

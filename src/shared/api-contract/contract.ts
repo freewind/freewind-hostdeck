@@ -4,6 +4,7 @@ import { aiTopicRoutes } from "./routes/ai-topic"
 import { appsRoutes } from "./routes/apps"
 import { caddyRoutes } from "./routes/caddy"
 import { certificatesRoutes } from "./routes/certificates"
+import { cleanupRoutes } from "./routes/cleanup"
 import { collaborationRoutes } from "./routes/collaboration"
 import { dashboardRoutes } from "./routes/dashboard"
 import { databaseRoutes } from "./routes/database"
@@ -69,6 +70,7 @@ export const openApiRoutes = {
   ...mediaRoutes,
   ...mihomoTrafficRoutes,
   ...disksRoutes,
+  ...cleanupRoutes,
   ...networkRoutes,
   ...appsRoutes,
   ...firewallRoutes,

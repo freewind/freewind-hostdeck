@@ -28,13 +28,16 @@ const progressText = (task: TaskRecord): string | null => {
   }
   if (progress.bytesDone !== null && progress.bytesDone > 0) {
     const verb =
-      task.kind === TASK_KINDS.fileDelete || progress.stage === "删除中"
-        ? "已删除"
-        : task.kind === TASK_KINDS.fileCopy || task.kind === TASK_KINDS.fileMove
-          ? "已复制到临时副本"
-          : task.kind === TASK_KINDS.fileCrossHostTransfer
-            ? "已传输"
-            : "已写入"
+      task.kind === TASK_KINDS.cleanupExecute
+        ? "已释放"
+        : task.kind === TASK_KINDS.fileDelete || progress.stage === "删除中"
+          ? "已删除"
+          : task.kind === TASK_KINDS.fileCopy ||
+              task.kind === TASK_KINDS.fileMove
+            ? "已复制到临时副本"
+            : task.kind === TASK_KINDS.fileCrossHostTransfer
+              ? "已传输"
+              : "已写入"
     parts.push(
       progress.bytesTotal === null
         ? `${verb} ${formatBytes(progress.bytesDone)}`

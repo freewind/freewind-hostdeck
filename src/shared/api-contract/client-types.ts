@@ -6,6 +6,7 @@ import type { aiTopicRoutes } from "./routes/ai-topic"
 import type { appsRoutes } from "./routes/apps"
 import type { caddyRoutes } from "./routes/caddy"
 import type { certificatesRoutes } from "./routes/certificates"
+import type { cleanupRoutes } from "./routes/cleanup"
 import type { collaborationRoutes } from "./routes/collaboration"
 import type { dashboardRoutes } from "./routes/dashboard"
 import type { databaseRoutes } from "./routes/database"
@@ -103,6 +104,7 @@ export type ContractDomainApps = {
   database: ContractApp<typeof databaseRoutes>
   collaboration: ContractApp<typeof collaborationRoutes>
   disks: ContractApp<typeof disksRoutes>
+  cleanup: ContractApp<typeof cleanupRoutes>
   network: ContractApp<typeof networkRoutes>
   apps: ContractApp<typeof appsRoutes>
   firewall: ContractApp<typeof firewallRoutes>

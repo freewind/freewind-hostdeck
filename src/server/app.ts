@@ -18,6 +18,7 @@ import {
   registerCertificateDownloadEndpoint,
 } from "./certificates/handlers"
 import type { CertificatesService } from "./certificates/service"
+import { createCleanupApp } from "./cleanup/handlers"
 import { registerCollaborationEventEndpoint } from "./collaboration/events"
 import { createCollaborationApp } from "./collaboration/handlers"
 import { CollaborationStore } from "./collaboration/store"
@@ -167,6 +168,7 @@ export const createApp = (injected?: {
     ),
     createHardwareApp(),
     createDisksApp(),
+    createCleanupApp(taskRuntime, injected?.fsIndex),
     createNetworkApp(),
     createAppsApp(),
     createFirewallApp(),
@@ -247,6 +249,7 @@ export type ServerDomainApps = {
   mcpServers: ReturnType<typeof createMcpServersApp>
   hardware: ReturnType<typeof createHardwareApp>
   disks: ReturnType<typeof createDisksApp>
+  cleanup: ReturnType<typeof createCleanupApp>
   network: ReturnType<typeof createNetworkApp>
   apps: ReturnType<typeof createAppsApp>
   firewall: ReturnType<typeof createFirewallApp>

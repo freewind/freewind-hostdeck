@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { CaddyApplyResultSchema } from "./caddy"
+import { CleanupExecuteResultSchema } from "./cleanup"
 import { ActionResponseSchema } from "./common"
 import { DatabaseBackupCreatedSchema } from "./database-backups"
 import { FileBatchResultSchema } from "./files"
@@ -72,6 +73,8 @@ export const TASK_KINDS = {
   databaseBackupCreate: "database_backup_create",
   // 媒体库目录视频样图生成：按目录递归整理并调用 ffmpeg 截帧
   mediaVideoSamples: "media_video_samples",
+  // 空间清理：后台批量永久删除或移到废纸篓
+  cleanupExecute: "cleanup_execute",
 } as const
 
 const taskBase = {
@@ -241,6 +244,13 @@ export const MediaVideoSamplesTaskSchema = z.object({
   result: MediaVideoSamplesResultSchema.nullable(),
 })
 
+/** 空间清理任务：返回实际释放空间、完成项、失败项与跳过项。 */
+export const CleanupExecuteTaskSchema = z.object({
+  ...taskBase,
+  kind: z.literal(TASK_KINDS.cleanupExecute),
+  result: CleanupExecuteResultSchema.nullable(),
+})
+
 /** 每种任务的结果结构由 discriminated union 固定，禁止用任意 JSON 承载结果。 */
 export const TaskRecordSchema = z.discriminatedUnion("kind", [
   FsIndexRebuildTaskSchema,
@@ -266,6 +276,7 @@ export const TaskRecordSchema = z.discriminatedUnion("kind", [
   CaddyServiceActionTaskSchema,
   DatabaseBackupCreateTaskSchema,
   MediaVideoSamplesTaskSchema,
+  CleanupExecuteTaskSchema,
 ])
 
 export type TaskRecord = z.infer<typeof TaskRecordSchema>

@@ -23,6 +23,7 @@ import {
   HardDrive,
   RefreshCw,
   RotateCcw,
+  Sparkles,
   TriangleAlert,
   Unplug,
 } from "lucide-react"
@@ -75,7 +76,11 @@ const CapacityBar = ({ volume }: { volume: ManagedDiskVolume }) => {
   )
 }
 
-export const DisksPage = () => {
+export const DisksPage = ({
+  onOpenCleanup,
+}: {
+  onOpenCleanup?: () => void
+}) => {
   const { query, action, refresh } = useDisks()
   const [pending, setPending] = useState<{
     action: DiskActionBody["action"]
@@ -115,6 +120,12 @@ export const DisksPage = () => {
                     ? "Linux"
                     : data.platform}
               </Badge>
+            ) : null}
+            {onOpenCleanup ? (
+              <Button size="sm" variant="outline" onClick={onOpenCleanup}>
+                <Sparkles />
+                空间清理
+              </Button>
             ) : null}
             <Button
               size="sm"

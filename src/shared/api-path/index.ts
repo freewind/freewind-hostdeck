@@ -329,6 +329,10 @@ export const ApiPath = {
   /** 磁盘管理：卷、块设备及挂载/卸载/推出操作。 */
   disksOverview: `${API_BASE}/disks/overview`,
   disksAction: `${API_BASE}/disks/action`,
+  /** 空间清理：通过 fs-index 定位项目产物并结合已知缓存目录提供分类扫描、异步测大小与后台删除。 */
+  cleanupScan: `${API_BASE}/cleanup/scan`,
+  cleanupSizes: `${API_BASE}/cleanup/sizes`,
+  cleanupExecute: `${API_BASE}/cleanup/execute`,
   /** 网络管理：网卡、地址、路由、DNS 与网络服务配置。 */
   networkOverview: `${API_BASE}/network/overview`,
   networkDns: `${API_BASE}/network/dns`,
