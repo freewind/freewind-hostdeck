@@ -1371,9 +1371,9 @@ export const CleanupPage = () => {
         </DialogContent>
       </Dialog>
 
-      {/* 右下角进度浮层：不占文档流高度，彻底避免页面跳动 */}
+      {/* 顶部中间进度浮层：不占文档流高度，彻底避免页面跳动 */}
       {isDeleting || measuring ? (
-        <div className="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] left-4 z-40 flex flex-col gap-2 md:left-auto md:w-96">
+        <div className="fixed top-3 left-1/2 z-40 flex w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 flex-col gap-2">
           {isDeleting ? (
             <div className="flex flex-col gap-2 rounded-lg border border-destructive/40 bg-background/95 p-3 text-xs shadow-lg backdrop-blur">
               <div className="flex items-center gap-2">
