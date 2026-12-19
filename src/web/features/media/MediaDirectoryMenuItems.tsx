@@ -10,7 +10,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "@web/components/ui/dropdown-menu"
-import { Clapperboard, DatabaseZap, Image, RefreshCw } from "lucide-react"
+import { Clapperboard, DatabaseZap, RefreshCw } from "lucide-react"
 
 export type MediaDirectoryMenuItemsProps = {
   onRefresh?: () => void
@@ -21,9 +21,6 @@ export type MediaDirectoryMenuItemsProps = {
   generatingSamples?: boolean
   videoSamplesDisabled?: boolean
   videoSamplesLabel?: string
-  onPrewarmThumbs?: () => void
-  prewarmingThumbs?: boolean
-  prewarmThumbsLabel?: string
   onRecycle?: () => void
   onPermanentDelete?: () => void
   deleteDisabled?: boolean
@@ -40,9 +37,6 @@ export const MediaDirectoryDropdownMenuItems = ({
   generatingSamples = false,
   videoSamplesDisabled = false,
   videoSamplesLabel,
-  onPrewarmThumbs,
-  prewarmingThumbs = false,
-  prewarmThumbsLabel,
   onRecycle,
   onPermanentDelete,
   deleteDisabled = false,
@@ -50,7 +44,7 @@ export const MediaDirectoryDropdownMenuItems = ({
   permanentLabel,
 }: MediaDirectoryMenuItemsProps) => {
   const hasTopActions = Boolean(
-    onRefresh || onUpdateData || onGenerateVideoSamples || onPrewarmThumbs
+    onRefresh || onUpdateData || onGenerateVideoSamples
   )
   const hasDeleteActions = Boolean(onRecycle || onPermanentDelete)
 
@@ -77,14 +71,6 @@ export const MediaDirectoryDropdownMenuItems = ({
           {generatingSamples
             ? "生成样图中…"
             : (videoSamplesLabel ?? "生成视频样图")}
-        </DropdownMenuItem>
-      ) : null}
-      {onPrewarmThumbs ? (
-        <DropdownMenuItem disabled={prewarmingThumbs} onClick={onPrewarmThumbs}>
-          <Image />
-          {prewarmingThumbs
-            ? "启动缩略图中…"
-            : (prewarmThumbsLabel ?? "生成缩略图")}
         </DropdownMenuItem>
       ) : null}
       {hasTopActions && hasDeleteActions ? <DropdownMenuSeparator /> : null}

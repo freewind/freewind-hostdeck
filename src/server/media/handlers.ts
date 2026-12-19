@@ -41,19 +41,7 @@ import {
   streamMediaItemsBasic,
 } from "./scanner"
 import type { MediaStore } from "./store"
-import {
-  getThumbPrewarmStatus,
-  startThumbPrewarm,
-  stopThumbPrewarm,
-} from "./thumb-prewarm"
-import {
-  clearMediaThumbCache,
-  deleteMediaDirectorySafe,
-  deleteMediaItemsSafe,
-  deleteMediaThumbCacheFile,
-  getMediaThumbCacheStats,
-  listMediaThumbCacheItems,
-} from "./transfer"
+import { deleteMediaDirectorySafe, deleteMediaItemsSafe } from "./transfer"
 import {
   cleanupOrphanMediaSamples,
   clearAllMediaSamples,
@@ -114,97 +102,6 @@ export const createMediaApp = (
       try {
         const result = await getMediaCapabilities(store, { fsIndex })
         return c.json(result, 200)
-      } catch (error) {
-        return respondPublicError(c, error)
-      }
-    })
-    .openapi(mediaRoutes.getMediaSettings, (c) => {
-      try {
-        return c.json(
-          {
-            thumbSize: store.getThumbSize(),
-            thumbCache: getMediaThumbCacheStats(),
-          },
-          200
-        )
-      } catch (error) {
-        return respondPublicError(c, error)
-      }
-    })
-    .openapi(mediaRoutes.updateMediaSettings, (c) => {
-      const body = c.req.valid("json")
-      try {
-        const thumbSize = store.setThumbSize(body.thumbSize)
-        startThumbPrewarm(store, fsIndex)
-        return c.json(
-          {
-            thumbSize,
-            thumbCache: getMediaThumbCacheStats(),
-          },
-          200
-        )
-      } catch (error) {
-        return respondPublicError(c, error)
-      }
-    })
-    .openapi(mediaRoutes.listMediaThumbs, (c) => {
-      try {
-        return c.json(
-          {
-            ...listMediaThumbCacheItems(),
-            prewarm: getThumbPrewarmStatus(store),
-          },
-          200
-        )
-      } catch (error) {
-        return respondPublicError(c, error)
-      }
-    })
-    .openapi(mediaRoutes.clearMediaThumbs, (c) => {
-      try {
-        stopThumbPrewarm(store)
-        const { deletedCount, freedBytes } = clearMediaThumbCache()
-        return c.json(
-          {
-            deletedCount,
-            freedBytes,
-            message:
-              deletedCount > 0
-                ? `已清空 ${deletedCount} 个缩略图文件`
-                : "缩略图缓存已是空的",
-          },
-          200
-        )
-      } catch (error) {
-        return respondPublicError(c, error)
-      }
-    })
-    .openapi(mediaRoutes.deleteMediaThumbFile, (c) => {
-      const { fileName } = c.req.valid("param")
-      try {
-        const { deletedCount, freedBytes } = deleteMediaThumbCacheFile(fileName)
-        return c.json(
-          {
-            deletedCount,
-            freedBytes,
-            message: `已删除缩略图 ${fileName}`,
-          },
-          200
-        )
-      } catch (error) {
-        return respondPublicError(c, error)
-      }
-    })
-    .openapi(mediaRoutes.startMediaThumbsPrewarm, (c) => {
-      try {
-        return c.json(startThumbPrewarm(store, fsIndex), 200)
-      } catch (error) {
-        return respondPublicError(c, error)
-      }
-    })
-    .openapi(mediaRoutes.stopMediaThumbsPrewarm, (c) => {
-      try {
-        return c.json(stopThumbPrewarm(store), 200)
       } catch (error) {
         return respondPublicError(c, error)
       }
@@ -490,7 +387,6 @@ export const registerMediaDiscoverStreamEndpoint = (
           },
         })
         if (!controller.signal.aborted) {
-          startThumbPrewarm(store, fsIndex)
           await stream.writeSSE({
             event: "result",
             data: JSON.stringify(result),
@@ -623,7 +519,6 @@ export const registerMediaScanStreamEndpoint = (
         })
         await writeChain
         if (!controller.signal.aborted) {
-          startThumbPrewarm(store, fsIndex)
           await stream.writeSSE({
             event: "result",
             data: JSON.stringify({

@@ -6,7 +6,6 @@ import {
   FileText,
   Film,
   Heart,
-  Image,
   Images,
   LayoutGrid,
   type LucideIcon,
@@ -16,7 +15,6 @@ import {
 import { useState } from "react"
 import { MediaLibraryPanel } from "./MediaLibraryPanel"
 import { MediaSamplesPanel } from "./MediaSamplesPanel"
-import { MediaThumbsPanel } from "./MediaThumbsPanel"
 import {
   MEDIA_FILTER_OPTIONS,
   type MediaSection,
@@ -113,21 +111,6 @@ export const MediaPageView = ({
             </Button>
             <Button
               type="button"
-              variant={section === "thumbs" ? "secondary" : "ghost"}
-              size="xs"
-              aria-pressed={section === "thumbs"}
-              onClick={() => onChangeSection("thumbs")}
-              className={
-                section === "thumbs"
-                  ? "bg-background text-foreground shadow-xs hover:bg-background"
-                  : "text-muted-foreground hover:text-foreground"
-              }
-            >
-              <Image className="size-3.5" aria-hidden="true" />
-              <span>缩略图</span>
-            </Button>
-            <Button
-              type="button"
               variant={section === "samples" ? "secondary" : "ghost"}
               size="xs"
               aria-pressed={section === "samples"}
@@ -144,7 +127,7 @@ export const MediaPageView = ({
           </fieldset>
         ) : null}
       </div>
-      {section === "thumbs" || section === "samples" ? null : (
+      {section === "samples" ? null : (
         <div className="flex flex-wrap items-center gap-3">
           <fieldset
             aria-label="筛选显示的媒体类型"
@@ -210,9 +193,7 @@ export const MediaPageView = ({
     </header>
 
     <div className="min-h-0 flex-1 overflow-hidden">
-      {section === "thumbs" ? (
-        <MediaThumbsPanel />
-      ) : section === "samples" ? (
+      {section === "samples" ? (
         <MediaSamplesPanel />
       ) : (
         <MediaLibraryPanel

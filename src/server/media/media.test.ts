@@ -19,12 +19,11 @@ import { afterEach, describe, expect, it } from "vitest"
 import { resolveMediaFolderPath } from "./handlers"
 import { MediaStore } from "./store"
 import { LifoAbortableQueue } from "./thumb-queue"
-import { DEFAULT_THUMB_MAX_EDGE, resolveThumbConcurrency } from "./transfer"
+import { parseRequestedThumbSize, resolveThumbConcurrency } from "./transfer"
 
 const tempDirs: string[] = []
 const servers: http.Server[] = []
 const originalTrashDir = process.env.HOSTDECK_TRASH_DIR
-const originalThumbCacheDir = process.env.HOSTDECK_THUMB_CACHE_DIR
 
 const createTempDir = (prefix: string): string => {
   const dir = mkdtempSync(path.join(os.tmpdir(), prefix))
@@ -47,11 +46,6 @@ afterEach(async () => {
     delete process.env.HOSTDECK_TRASH_DIR
   } else {
     process.env.HOSTDECK_TRASH_DIR = originalTrashDir
-  }
-  if (originalThumbCacheDir === undefined) {
-    delete process.env.HOSTDECK_THUMB_CACHE_DIR
-  } else {
-    process.env.HOSTDECK_THUMB_CACHE_DIR = originalThumbCacheDir
   }
   await Promise.all(
     servers.splice(0).map(
@@ -717,15 +711,12 @@ describe("media library endpoints", () => {
     )
     expect(thumb304.status).toBe(304)
 
-    // 9. sharp 默认按 320px 最大边长生成保持比例的 JPEG 缩略图，且支持配置修改与缓存清理
-    process.env.HOSTDECK_THUMB_CACHE_DIR = createTempDir("cm-media-thumbs-")
-    const settingsInitRes = await fetch(`${base}/api/media/settings`)
-    expect(settingsInitRes.status).toBe(200)
-    const settingsInit = (await settingsInitRes.json()) as {
-      thumbSize: number
-      thumbCache: { dir: string; fileCount: number; totalBytes: number }
-    }
-    expect(settingsInit.thumbSize).toBe(DEFAULT_THUMB_MAX_EDGE)
+    // 9. 实时内存缩略图默认按 320px 最大边长生成，且支持客户端通过 ?s= 直接指定边长并钳制范围
+    expect(parseRequestedThumbSize(undefined)).toBe(320)
+    expect(parseRequestedThumbSize("bad")).toBe(320)
+    expect(parseRequestedThumbSize("16")).toBe(64)
+    expect(parseRequestedThumbSize("5000")).toBe(1600)
+    expect(parseRequestedThumbSize("200")).toBe(200)
 
     const widePngPath = path.join(photosDir, "wide-sample.png")
     await sharp({
@@ -749,22 +740,9 @@ describe("media library endpoints", () => {
     expect(wideMeta.width).toBe(320)
     expect(wideMeta.height).toBe(160)
 
-    // 修改缩略图边长为 200 后按新尺寸生成
-    const patchRes = await fetch(`${base}/api/media/settings`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ thumbSize: 200 }),
-    })
-    expect(patchRes.status).toBe(200)
-    const patched = (await patchRes.json()) as {
-      thumbSize: number
-      thumbCache: { fileCount: number; totalBytes: number }
-    }
-    expect(patched.thumbSize).toBe(200)
-    expect(patched.thumbCache.fileCount).toBeGreaterThanOrEqual(1)
-
+    // 客户端直接通过 ?s=200 指定目标最大边长
     const resizedThumbRes = await fetch(
-      `${base}/api/media/thumb/${encodeURIComponent(wideItemId)}`
+      `${base}/api/media/thumb/${encodeURIComponent(wideItemId)}?s=200`
     )
     expect(resizedThumbRes.status).toBe(200)
     const resizedMeta = await sharp(
@@ -773,51 +751,9 @@ describe("media library endpoints", () => {
     expect(resizedMeta.width).toBe(200)
     expect(resizedMeta.height).toBe(100)
 
-    // 查看缩略图缓存列表、直接读取单张缓存文件并删除单张
-    const listThumbsRes = await fetch(`${base}/api/media/thumbs`)
-    expect(listThumbsRes.status).toBe(200)
-    const thumbList = (await listThumbsRes.json()) as {
-      fileCount: number
-      totalBytes: number
-      items: Array<{
-        name: string
-        kind: string
-        edge: number | null
-        size: number
-      }>
-    }
-    expect(thumbList.fileCount).toBe(2)
-    expect(
-      thumbList.items
-        .map((item) => item.edge)
-        .sort((a, b) => (a ?? 0) - (b ?? 0))
-    ).toEqual([200, 320])
-    const firstThumbName = thumbList.items[0]?.name ?? ""
-    const rawThumbRes = await fetch(
-      `${base}/api/media/thumbs/file/${encodeURIComponent(firstThumbName)}`
-    )
-    expect(rawThumbRes.status).toBe(200)
-    expect(rawThumbRes.headers.get("content-type")).toBe("image/jpeg")
-
-    const delOneRes = await fetch(
-      `${base}/api/media/thumbs/${encodeURIComponent(firstThumbName)}`,
-      { method: "DELETE" }
-    )
-    expect(delOneRes.status).toBe(200)
-    const delOne = (await delOneRes.json()) as { deletedCount: number }
-    expect(delOne.deletedCount).toBe(1)
-
-    // 清空剩余缩略图缓存
-    const clearRes = await fetch(`${base}/api/media/thumbs`, {
-      method: "DELETE",
-    })
-    expect(clearRes.status).toBe(200)
-    const cleared = (await clearRes.json()) as {
-      deletedCount: number
-      freedBytes: number
-    }
-    expect(cleared.deletedCount).toBe(1)
-    expect(cleared.freedBytes).toBeGreaterThan(0)
+    // 旧的设置与缓存管理端点已移除
+    expect((await fetch(`${base}/api/media/settings`)).status).toBe(404)
+    expect((await fetch(`${base}/api/media/thumbs`)).status).toBe(404)
 
     store.close()
   })

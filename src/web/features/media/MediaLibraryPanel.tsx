@@ -64,7 +64,6 @@ import {
   useScanMediaLibrary,
   useSetMediaFavorites,
   useSetMediaTrashed,
-  useStartMediaThumbsPrewarm,
 } from "@web/features/media/queries"
 import { useMediaSelection } from "@web/features/media/useMediaSelection"
 import {
@@ -310,7 +309,6 @@ export const MediaLibraryPanel = ({
   const scanMutation = useScanMediaLibrary()
   const favoriteMutation = useSetMediaFavorites()
   const trashMutation = useSetMediaTrashed()
-  const prewarmThumbsMutation = useStartMediaThumbsPrewarm()
   const deleteMutation = useDeleteMediaItems()
   const deleteDirMutation = useDeleteMediaDirectory()
   const { uploading, uploadFiles } = useMediaUpload()
@@ -989,8 +987,6 @@ export const MediaLibraryPanel = ({
                 })
               }
             }}
-            prewarmingThumbs={prewarmThumbsMutation.isPending}
-            onPrewarmThumbs={() => prewarmThumbsMutation.mutate()}
             onRecycleCurrentDir={() => {
               if (!currentSelectedDirGroup) return
               const deletedPath = currentSelectedDirGroup.dirPath

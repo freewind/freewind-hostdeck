@@ -1,7 +1,6 @@
 import type {
   ActionResponse,
   AddMediaFolderBody,
-  ClearMediaThumbsResponse,
   DeleteMediaDirectoryResponse,
   DeleteMediaItemsResponse,
   MediaBasicItem,
@@ -23,13 +22,9 @@ import type {
   MediaSamplesMapResponse,
   MediaSamplesRelinkResponse,
   MediaScanResponse,
-  MediaSettingsResponse,
-  MediaThumbCacheListResponse,
-  MediaThumbPrewarmStatus,
   MediaTrashResponse,
   MediaVideoSamplesBody,
   MediaVideoSamplesResult,
-  UpdateMediaSettingsBody,
 } from "@shared/api-contract"
 import { MediaItemSchema } from "@shared/api-contract/schemas/media"
 import { ApiPath } from "@shared/api-path"
@@ -630,13 +625,15 @@ export const deleteMediaSampleGroup = async (
 
 export const mediaSampleThumbUrl = (
   fingerprint: string,
-  fileName: string
-): string =>
-  resolveTargetApiPath(
-    ApiPath.mediaSampleThumbFile
-      .replace(":fingerprint", encodeURIComponent(fingerprint))
-      .replace(":fileName", encodeURIComponent(fileName))
-  )
+  fileName: string,
+  size?: number
+): string => {
+  const base = ApiPath.mediaSampleThumbFile
+    .replace(":fingerprint", encodeURIComponent(fingerprint))
+    .replace(":fileName", encodeURIComponent(fileName))
+  const hasSize = typeof size === "number" && Number.isFinite(size) && size > 0
+  return resolveTargetApiPath(hasSize ? `${base}?s=${Math.round(size)}` : base)
+}
 
 export const mediaSampleFileUrl = (
   fingerprint: string,
@@ -648,71 +645,21 @@ export const mediaSampleFileUrl = (
       .replace(":fileName", encodeURIComponent(fileName))
   )
 
-export const fetchMediaSettings = async (): Promise<MediaSettingsResponse> =>
-  unwrapResponse<MediaSettingsResponse>(
-    await mediaApi.api.media.settings.$get()
-  )
-
-export const updateMediaSettings = async (
-  body: UpdateMediaSettingsBody
-): Promise<MediaSettingsResponse> => {
-  assertWriteOnline()
-  return unwrapResponse<MediaSettingsResponse>(
-    await mediaApi.api.media.settings.$patch({ json: body })
-  )
-}
-
-export const fetchMediaThumbs =
-  async (): Promise<MediaThumbCacheListResponse> =>
-    unwrapResponse<MediaThumbCacheListResponse>(
-      await mediaApi.api.media.thumbs.$get()
-    )
-
-export const clearMediaThumbs = async (): Promise<ClearMediaThumbsResponse> => {
-  assertWriteOnline()
-  return unwrapResponse<ClearMediaThumbsResponse>(
-    await mediaApi.api.media.thumbs.$delete()
-  )
-}
-
-export const deleteMediaThumbFile = async (
-  fileName: string
-): Promise<ClearMediaThumbsResponse> => {
-  assertWriteOnline()
-  return unwrapResponse<ClearMediaThumbsResponse>(
-    await mediaApi.api.media.thumbs[":fileName"].$delete({
-      param: { fileName },
-    })
-  )
-}
-
-export const startMediaThumbsPrewarm =
-  async (): Promise<MediaThumbPrewarmStatus> => {
-    assertWriteOnline()
-    return unwrapResponse<MediaThumbPrewarmStatus>(
-      await mediaApi.api.media.thumbs.prewarm.$post()
-    )
-  }
-
-export const stopMediaThumbsPrewarm =
-  async (): Promise<MediaThumbPrewarmStatus> => {
-    assertWriteOnline()
-    return unwrapResponse<MediaThumbPrewarmStatus>(
-      await mediaApi.api.media.thumbs.prewarm.stop.$post()
-    )
-  }
-
-export const mediaThumbCacheFileUrl = (fileName: string): string =>
-  resolveTargetApiPath(
-    ApiPath.mediaThumbRawFile.replace(":fileName", encodeURIComponent(fileName))
-  )
-
-export const mediaThumbUrl = (itemId: string, timeSec?: number): string => {
+export const mediaThumbUrl = (
+  itemId: string,
+  timeSec?: number,
+  size?: number
+): string => {
   const base = ApiPath.mediaThumb.replace(":itemId", encodeURIComponent(itemId))
+  const params = new URLSearchParams()
   if (typeof timeSec === "number" && Number.isFinite(timeSec) && timeSec >= 0) {
-    return resolveTargetApiPath(`${base}?t=${Math.round(timeSec)}`)
+    params.set("t", String(Math.round(timeSec)))
   }
-  return resolveTargetApiPath(base)
+  if (typeof size === "number" && Number.isFinite(size) && size > 0) {
+    params.set("s", String(Math.round(size)))
+  }
+  const qs = params.toString()
+  return resolveTargetApiPath(qs ? `${base}?${qs}` : base)
 }
 
 export const mediaStreamUrl = (itemId: string, download = false): string => {

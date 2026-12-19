@@ -19,32 +19,6 @@ const mockClientApi = vi.hoisted(() => ({
   queryMediaItemsBasicStream: vi.fn(),
   queryMediaItemsBatch: vi.fn().mockResolvedValue({ items: [] }),
   fetchMediaTrash: vi.fn(),
-  fetchMediaSettings: vi.fn().mockResolvedValue({
-    thumbSize: 320,
-    thumbCache: { dir: "/tmp/media-thumbs", fileCount: 0, totalBytes: 0 },
-  }),
-  fetchMediaThumbs: vi.fn().mockResolvedValue({
-    dir: "/tmp/media-thumbs",
-    fileCount: 0,
-    totalBytes: 0,
-    items: [],
-    prewarm: {
-      running: false,
-      thumbSize: 320,
-      total: 0,
-      done: 0,
-      generated: 0,
-      skipped: 0,
-      failed: 0,
-    },
-  }),
-  startMediaThumbsPrewarm: vi.fn(),
-  stopMediaThumbsPrewarm: vi.fn(),
-  updateMediaSettings: vi.fn(),
-  clearMediaThumbs: vi.fn(),
-  deleteMediaThumbFile: vi.fn(),
-  mediaThumbCacheFileUrl: (name: string) =>
-    `/api/media/thumbs/file/${encodeURIComponent(name)}`,
   addMediaFolder: vi.fn(),
   deleteMediaFolder: vi.fn(),
   scanMediaLibrary: vi.fn(),
@@ -54,10 +28,13 @@ const mockClientApi = vi.hoisted(() => ({
   generateMediaVideoSamples: vi.fn(),
   uploadMediaFile: vi.fn(),
   rebuildFsIndex: vi.fn(),
-  mediaThumbUrl: (id: string, t?: number) =>
-    typeof t === "number"
-      ? `/api/media/thumb/${id}?t=${t}`
-      : `/api/media/thumb/${id}`,
+  mediaThumbUrl: (id: string, t?: number, s?: number) => {
+    const params = new URLSearchParams()
+    if (typeof t === "number") params.set("t", String(t))
+    if (typeof s === "number") params.set("s", String(s))
+    const qs = params.toString()
+    return qs ? `/api/media/thumb/${id}?${qs}` : `/api/media/thumb/${id}`
+  },
   mediaStreamUrl: (id: string, download = false) =>
     `/api/media/stream/${id}${download ? "?download=1" : ""}`,
   mediaBatchDownloadUrl: (ids: string[]) =>

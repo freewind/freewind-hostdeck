@@ -6,69 +6,6 @@ export const DEFAULT_MEDIA_THUMB_SIZE = 320
 export const MIN_MEDIA_THUMB_SIZE = 64
 export const MAX_MEDIA_THUMB_SIZE = 1600
 
-export const MediaThumbCacheStatsSchema = z.object({
-  dir: z.string(),
-  fileCount: z.number().int().min(0),
-  totalBytes: z.number().int().min(0),
-})
-
-export const MediaSettingsResponseSchema = z.object({
-  thumbSize: z
-    .number()
-    .int()
-    .min(MIN_MEDIA_THUMB_SIZE)
-    .max(MAX_MEDIA_THUMB_SIZE),
-  thumbCache: MediaThumbCacheStatsSchema,
-})
-
-export const UpdateMediaSettingsBodySchema = z.object({
-  thumbSize: z
-    .number()
-    .int()
-    .min(MIN_MEDIA_THUMB_SIZE)
-    .max(MAX_MEDIA_THUMB_SIZE),
-})
-
-export const ClearMediaThumbsResponseSchema = z.object({
-  deletedCount: z.number().int().min(0),
-  freedBytes: z.number().int().min(0),
-  message: z.string(),
-})
-
-export const MediaThumbFileNameParamsSchema = z.object({
-  fileName: z.string().trim().min(1),
-})
-
-export const MediaThumbCacheItemSchema = z.object({
-  name: z.string(),
-  kind: z.enum(["photos", "videos", "other"]),
-  edge: z.number().int().nullable(),
-  size: z.number().int().min(0),
-  mtimeMs: z.number(),
-})
-
-export const MediaThumbPrewarmStatusSchema = z.object({
-  running: z.boolean(),
-  thumbSize: z
-    .number()
-    .int()
-    .min(MIN_MEDIA_THUMB_SIZE)
-    .max(MAX_MEDIA_THUMB_SIZE),
-  total: z.number().int().min(0),
-  done: z.number().int().min(0),
-  generated: z.number().int().min(0),
-  skipped: z.number().int().min(0),
-  failed: z.number().int().min(0),
-})
-
-export const MediaThumbCacheListResponseSchema = z.object({
-  dir: z.string(),
-  fileCount: z.number().int().min(0),
-  totalBytes: z.number().int().min(0),
-  items: z.array(MediaThumbCacheItemSchema),
-  prewarm: MediaThumbPrewarmStatusSchema,
-})
-
 export const MediaKindSchema = z.enum(MEDIA_KINDS)
 
 export const MediaFolderPathParamsSchema = z.object({

@@ -1,5 +1,4 @@
 import { execFile } from "node:child_process"
-import { createHash } from "node:crypto"
 import {
   createReadStream,
   createWriteStream,
@@ -14,7 +13,6 @@ import {
   statSync,
   unlinkSync,
   utimesSync,
-  writeFileSync,
 } from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -29,12 +27,10 @@ import {
 } from "@server/common/hono"
 import { logduck } from "@server/common/logduck/client"
 import { PublicOperationError } from "@server/common/public-error"
-import { DATA_DIR } from "@server/env"
 import {
   DEFAULT_MEDIA_THUMB_SIZE,
-  type MediaThumbCacheItem,
-  type MediaThumbCacheListResponse,
-  type MediaThumbCacheStats,
+  MAX_MEDIA_THUMB_SIZE,
+  MIN_MEDIA_THUMB_SIZE,
 } from "@shared/api-contract"
 import { API_BASE } from "@shared/api-path"
 import { detectMediaKind, type MediaKind } from "@shared/media"
@@ -69,154 +65,22 @@ const loadSharp = (): Promise<SharpFn | null> => {
 }
 
 const execFileAsync = promisify(execFile)
-const resolveThumbCacheDir = (): string =>
-  path.resolve(
-    process.env.HOSTDECK_THUMB_CACHE_DIR ?? path.join(DATA_DIR, "media-thumbs")
-  )
 const THUMB_CACHE_CONTROL = "private, max-age=86400"
 const STREAM_CACHE_CONTROL = "private, max-age=86400"
 const STREAM_BUDGET_MS = 1000
 const THUMB_SLOW_WARN_MS = 500
 
-/** 缩略图默认最大边长（实际生成时优先读取 MediaStore 中的用户配置）。 */
-export const DEFAULT_THUMB_MAX_EDGE = DEFAULT_MEDIA_THUMB_SIZE
-
-/** 统计缩略图缓存目录的文件数与总占用字节数。 */
-export const getMediaThumbCacheStats = (): MediaThumbCacheStats => {
-  const thumbCacheDir = resolveThumbCacheDir()
-  if (!existsSync(thumbCacheDir)) {
-    return { dir: thumbCacheDir, fileCount: 0, totalBytes: 0 }
+/** 解析客户端请求的目标缩略图最大边长（?s=），缺省或非法时使用默认值，范围限制在 MIN..MAX。 */
+export const parseRequestedThumbSize = (raw: string | undefined): number => {
+  if (!raw) return DEFAULT_MEDIA_THUMB_SIZE
+  const parsed = Number(raw)
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return DEFAULT_MEDIA_THUMB_SIZE
   }
-  let fileCount = 0
-  let totalBytes = 0
-  try {
-    const entries = readdirSync(thumbCacheDir, { withFileTypes: true })
-    for (const entry of entries) {
-      if (!entry.isFile()) continue
-      try {
-        const stat = statSync(path.join(thumbCacheDir, entry.name))
-        fileCount += 1
-        totalBytes += stat.size
-      } catch {
-        // 忽略并发删除中的文件
-      }
-    }
-  } catch {
-    // 忽略目录不可读
-  }
-  return { dir: thumbCacheDir, fileCount, totalBytes }
-}
-
-const isSafeThumbFileName = (fileName: string): boolean =>
-  fileName.length > 0 &&
-  !fileName.includes("/") &&
-  !fileName.includes("\\") &&
-  !fileName.includes("..") &&
-  path.basename(fileName) === fileName
-
-const parseThumbFileMeta = (
-  name: string
-): Pick<MediaThumbCacheItem, "kind" | "edge"> => {
-  const kind: MediaThumbCacheItem["kind"] = name.startsWith("photos-")
-    ? "photos"
-    : name.startsWith("videos-")
-      ? "videos"
-      : "other"
-  const edgeMatch = /-(?:e|w)(\d+)(?:-t\d+)?\.jpg$/i.exec(name)
-  const edge = edgeMatch?.[1] ? Number(edgeMatch[1]) : null
-  return {
-    kind,
-    edge: edge !== null && Number.isInteger(edge) ? edge : null,
-  }
-}
-
-/** 列出磁盘上已生成的缩略图缓存文件（按最新修改时间倒序）。 */
-export const listMediaThumbCacheItems = (): Omit<
-  MediaThumbCacheListResponse,
-  "prewarm"
-> => {
-  const thumbCacheDir = resolveThumbCacheDir()
-  if (!existsSync(thumbCacheDir)) {
-    return { dir: thumbCacheDir, fileCount: 0, totalBytes: 0, items: [] }
-  }
-  const items: MediaThumbCacheItem[] = []
-  let totalBytes = 0
-  try {
-    const entries = readdirSync(thumbCacheDir, { withFileTypes: true })
-    for (const entry of entries) {
-      if (!entry.isFile() || entry.name.endsWith(".tmp.jpg")) continue
-      try {
-        const stat = statSync(path.join(thumbCacheDir, entry.name))
-        const { kind, edge } = parseThumbFileMeta(entry.name)
-        items.push({
-          name: entry.name,
-          kind,
-          edge,
-          size: stat.size,
-          mtimeMs: Math.floor(stat.mtimeMs),
-        })
-        totalBytes += stat.size
-      } catch {
-        // 忽略并发删除中的文件
-      }
-    }
-  } catch {
-    // 忽略目录不可读
-  }
-  items.sort((a, b) => b.mtimeMs - a.mtimeMs || a.name.localeCompare(b.name))
-  return {
-    dir: thumbCacheDir,
-    fileCount: items.length,
-    totalBytes,
-    items,
-  }
-}
-
-/** 删除单个缩略图缓存文件。 */
-export const deleteMediaThumbCacheFile = (
-  fileName: string
-): { deletedCount: number; freedBytes: number } => {
-  if (!isSafeThumbFileName(fileName)) {
-    throw new PublicOperationError(400, "非法缩略图文件名")
-  }
-  const thumbCacheDir = resolveThumbCacheDir()
-  const fullPath = path.join(thumbCacheDir, fileName)
-  if (!existsSync(fullPath)) {
-    throw new PublicOperationError(404, "缩略图文件不存在")
-  }
-  const stat = lstatSync(fullPath)
-  if (stat.isSymbolicLink() || !stat.isFile()) {
-    throw new PublicOperationError(400, "目标不是普通缩略图文件")
-  }
-  unlinkSync(fullPath)
-  return { deletedCount: 1, freedBytes: stat.size }
-}
-
-/** 清空磁盘上的全部缩略图缓存文件，并返回删除数量与释放字节数。 */
-export const clearMediaThumbCache = (): {
-  deletedCount: number
-  freedBytes: number
-} => {
-  const thumbCacheDir = resolveThumbCacheDir()
-  if (!existsSync(thumbCacheDir)) {
-    return { deletedCount: 0, freedBytes: 0 }
-  }
-  let deletedCount = 0
-  let freedBytes = 0
-  const entries = readdirSync(thumbCacheDir, { withFileTypes: true })
-  for (const entry of entries) {
-    if (!entry.isFile()) continue
-    const fullPath = path.join(thumbCacheDir, entry.name)
-    try {
-      const stat = statSync(fullPath)
-      unlinkSync(fullPath)
-      deletedCount += 1
-      freedBytes += stat.size
-    } catch {
-      // 忽略并发已删文件
-    }
-  }
-  return { deletedCount, freedBytes }
+  return Math.min(
+    MAX_MEDIA_THUMB_SIZE,
+    Math.max(MIN_MEDIA_THUMB_SIZE, Math.round(parsed))
+  )
 }
 
 /** 按本机可用核数动态计算缩略图并发（取一半并限制在 1~6），兼顾多核速度与防打爆 CPU。 */
@@ -620,28 +484,6 @@ const generateThumbBufferUncached = async (
   return null
 }
 
-export const hasThumbCacheFile = (
-  kind: MediaKind,
-  filePath: string,
-  mtimeMs: number,
-  maxEdge: number
-): boolean => {
-  const thumbKey = createHash("sha256")
-    .update(filePath)
-    .digest("hex")
-    .slice(0, 24)
-  const thumbPath = path.join(
-    resolveThumbCacheDir(),
-    `${kind}-${thumbKey}-${Math.floor(mtimeMs)}-e${maxEdge}.jpg`
-  )
-  return existsSync(thumbPath)
-}
-
-export const isThumbQueueBusy = (): boolean => thumbQueue.isBusy
-
-export const waitThumbQueueIdle = (signal?: AbortSignal): Promise<void> =>
-  thumbQueue.waitUntilIdle(signal)
-
 export const generateThumbBuffer = async (
   kind: MediaKind,
   filePath: string,
@@ -652,7 +494,7 @@ export const generateThumbBuffer = async (
     signal?: AbortSignal
   }
 ): Promise<Buffer | null> => {
-  const maxEdge = options?.maxEdge ?? DEFAULT_THUMB_MAX_EDGE
+  const maxEdge = options?.maxEdge ?? DEFAULT_MEDIA_THUMB_SIZE
   const hasSeekTime =
     kind === "videos" &&
     typeof options?.timeSec === "number" &&
@@ -678,52 +520,6 @@ export const generateThumbBuffer = async (
       ),
     options?.signal
   )
-}
-
-export const generateThumbFile = async (
-  kind: MediaKind,
-  filePath: string,
-  mtimeMs: number,
-  options?: {
-    maxEdge?: number
-    timeSec?: number
-    signal?: AbortSignal
-  }
-): Promise<string | null> => {
-  const thumbCacheDir = resolveThumbCacheDir()
-  mkdirSync(thumbCacheDir, { recursive: true })
-  const maxEdge = options?.maxEdge ?? DEFAULT_THUMB_MAX_EDGE
-  const hasSeekTime =
-    kind === "videos" &&
-    typeof options?.timeSec === "number" &&
-    Number.isFinite(options.timeSec) &&
-    options.timeSec >= 0
-  const seekBucket = hasSeekTime
-    ? Math.max(0, Math.round(options?.timeSec ?? 0))
-    : null
-  const thumbKey = createHash("sha256")
-    .update(filePath)
-    .digest("hex")
-    .slice(0, 24)
-  const thumbPath = path.join(
-    thumbCacheDir,
-    seekBucket !== null
-      ? `${kind}-${thumbKey}-${Math.floor(mtimeMs)}-e${maxEdge}-t${seekBucket}.jpg`
-      : `${kind}-${thumbKey}-${Math.floor(mtimeMs)}-e${maxEdge}.jpg`
-  )
-  if (existsSync(thumbPath)) return thumbPath
-
-  const buf = await generateThumbBuffer(kind, filePath, mtimeMs, options)
-  if (!buf) return null
-  const tmpPath = `${thumbPath}.${process.pid}.${Date.now()}.tmp.jpg`
-  try {
-    writeFileSync(tmpPath, buf)
-    renameSync(tmpPath, thumbPath)
-    return thumbPath
-  } catch {
-    rmSync(tmpPath, { force: true })
-    return existsSync(thumbPath) ? thumbPath : null
-  }
 }
 
 const streamFileWithRange = (
@@ -899,22 +695,6 @@ export const registerMediaTransferEndpoints = (
   app: AppHono,
   store: MediaStore
 ): void => {
-  app.get(`${API_BASE}/media/thumbs/file/:fileName`, (c) => {
-    const fileName = c.req.param("fileName") ?? ""
-    if (!isSafeThumbFileName(fileName)) {
-      return c.json({ message: "非法缩略图文件名" }, 400)
-    }
-    const fullPath = path.join(resolveThumbCacheDir(), fileName)
-    if (!existsSync(fullPath)) {
-      return c.json({ message: "缩略图文件不存在" }, 404)
-    }
-    const lst = lstatSync(fullPath)
-    if (lst.isSymbolicLink() || !lst.isFile()) {
-      return c.json({ message: "目标不是普通文件" }, 400)
-    }
-    return serveThumbFile(c, fullPath, "image/jpeg")
-  })
-
   app.get(
     `${API_BASE}/media/samples/thumb/:fingerprint/:fileName`,
     async (c) => {
@@ -925,7 +705,7 @@ export const registerMediaTransferEndpoints = (
         return c.json({ message: "样图文件不存在" }, 404)
       }
       const stat = statSync(fullPath)
-      const maxEdge = store.getThumbSize()
+      const maxEdge = parseRequestedThumbSize(c.req.query("s"))
       const etag = `"${stat.size}-${Math.floor(stat.mtimeMs)}-e${maxEdge}"`
       if (matchesIfNoneMatch(c.req.header("if-none-match"), etag)) {
         return new Response(null, {
@@ -987,7 +767,7 @@ export const registerMediaTransferEndpoints = (
     if (item.kind === "photos" && item.ext === "svg") {
       return serveThumbFile(c, item.path, "image/svg+xml")
     }
-    const maxEdge = store.getThumbSize()
+    const maxEdge = parseRequestedThumbSize(c.req.query("s"))
     const rawTime = c.req.query("t")
     const parsedTime = rawTime !== undefined ? Number(rawTime) : Number.NaN
     const timeSec =

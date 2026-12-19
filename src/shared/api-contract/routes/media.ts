@@ -12,7 +12,6 @@ import {
 } from "../schemas/common"
 import {
   AddMediaFolderBodySchema,
-  ClearMediaThumbsResponseSchema,
   DeleteMediaDirectoryBodySchema,
   DeleteMediaDirectoryResponseSchema,
   DeleteMediaItemsBodySchema,
@@ -38,10 +37,6 @@ import {
   MediaSamplesMapResponseSchema,
   MediaSamplesRelinkResponseSchema,
   MediaScanResponseSchema,
-  MediaSettingsResponseSchema,
-  MediaThumbCacheListResponseSchema,
-  MediaThumbFileNameParamsSchema,
-  MediaThumbPrewarmStatusSchema,
   MediaTrashResponseSchema,
   MediaVideoSamplesBodySchema,
   MediaVideoSamplesResultSchema,
@@ -49,7 +44,6 @@ import {
   SetMediaFavoritesResponseSchema,
   SetMediaTrashedBodySchema,
   SetMediaTrashedResponseSchema,
-  UpdateMediaSettingsBodySchema,
 } from "../schemas/media"
 
 export const mediaRoutes = {
@@ -74,69 +68,6 @@ export const mediaRoutes = {
     path: toOpenApiPath(ApiPath.mediaCapabilities),
     responses: {
       200: jsonContent(MediaCapabilitiesResponseSchema, "媒体服务能力与状态"),
-      ...publicErrorResponses,
-    },
-  }),
-  getMediaSettings: createRoute({
-    method: "get",
-    path: toOpenApiPath(ApiPath.mediaSettings),
-    responses: {
-      200: jsonContent(
-        MediaSettingsResponseSchema,
-        "媒体库设置与缩略图缓存统计"
-      ),
-      ...publicErrorResponses,
-    },
-  }),
-  updateMediaSettings: createRoute({
-    method: "patch",
-    path: toOpenApiPath(ApiPath.mediaSettings),
-    request: {
-      body: jsonBody(UpdateMediaSettingsBodySchema),
-    },
-    responses: {
-      200: jsonContent(MediaSettingsResponseSchema, "已更新媒体库设置"),
-      ...publicErrorResponses,
-    },
-  }),
-  listMediaThumbs: createRoute({
-    method: "get",
-    path: toOpenApiPath(ApiPath.mediaThumbs),
-    responses: {
-      200: jsonContent(MediaThumbCacheListResponseSchema, "缩略图缓存文件列表"),
-      ...publicErrorResponses,
-    },
-  }),
-  clearMediaThumbs: createRoute({
-    method: "delete",
-    path: toOpenApiPath(ApiPath.mediaThumbs),
-    responses: {
-      200: jsonContent(ClearMediaThumbsResponseSchema, "已清理缩略图缓存"),
-      ...publicErrorResponses,
-    },
-  }),
-  deleteMediaThumbFile: createRoute({
-    method: "delete",
-    path: toOpenApiPath(ApiPath.mediaThumbFile),
-    request: { params: MediaThumbFileNameParamsSchema },
-    responses: {
-      200: jsonContent(ClearMediaThumbsResponseSchema, "已删除单个缩略图缓存"),
-      ...publicErrorResponses,
-    },
-  }),
-  startMediaThumbsPrewarm: createRoute({
-    method: "post",
-    path: toOpenApiPath(ApiPath.mediaThumbsPrewarm),
-    responses: {
-      200: jsonContent(MediaThumbPrewarmStatusSchema, "已启动后台缩略图预热"),
-      ...publicErrorResponses,
-    },
-  }),
-  stopMediaThumbsPrewarm: createRoute({
-    method: "post",
-    path: toOpenApiPath(ApiPath.mediaThumbsPrewarmStop),
-    responses: {
-      200: jsonContent(MediaThumbPrewarmStatusSchema, "已停止后台缩略图预热"),
       ...publicErrorResponses,
     },
   }),
