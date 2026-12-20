@@ -28,6 +28,7 @@ export const fsIndexRoutes = {
   getStatus: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.fsIndexStatus),
+    summary: "获取文件索引状态与统计",
     responses: {
       200: jsonContent(FsIndexStatusSchema, "文件索引状态与统计"),
       ...conflictError,
@@ -37,6 +38,7 @@ export const fsIndexRoutes = {
   browse: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.fsIndexBrowse),
+    summary: "浏览文件索引",
     request: {
       query: FsIndexBrowseQuerySchema,
     },
@@ -52,6 +54,7 @@ export const fsIndexRoutes = {
   getSettings: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.fsIndexSettings),
+    summary: "获取文件索引配置",
     responses: {
       200: jsonContent(FsIndexSettingsSchema, "获取 freewind-fs-index 配置"),
       ...conflictError,
@@ -61,6 +64,7 @@ export const fsIndexRoutes = {
   updateSettings: createRoute({
     method: "put",
     path: toOpenApiPath(ApiPath.fsIndexSettings),
+    summary: "更新文件索引配置",
     request: {
       body: jsonBody(FsIndexSettingsSchema),
     },
@@ -73,6 +77,7 @@ export const fsIndexRoutes = {
   rebuild: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.fsIndexRebuild),
+    summary: "重建文件索引",
     request: {
       headers: TaskRequestIdHeadersSchema,
       body: jsonBody(FsIndexRebuildBodySchema),
@@ -87,6 +92,7 @@ export const fsIndexRoutes = {
   clean: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.fsIndexClean),
+    summary: "清空索引文件",
     responses: {
       200: jsonContent(FsIndexCleanResultSchema, "清空索引文件"),
       ...conflictError,
@@ -96,6 +102,7 @@ export const fsIndexRoutes = {
   search: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.fsIndexSearch),
+    summary: "结构化检索文件索引",
     request: {
       body: jsonBody(FsIndexSearchBodySchema),
     },

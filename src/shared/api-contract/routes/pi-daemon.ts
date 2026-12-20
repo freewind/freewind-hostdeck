@@ -25,6 +25,7 @@ export const piDaemonRoutes = {
   getPiDaemonStatus: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.piDaemonStatus),
+    summary: "获取 Pi Daemon 状态",
     responses: {
       200: jsonContent(
         PiDaemonStatusSchema,
@@ -36,6 +37,7 @@ export const piDaemonRoutes = {
   listPiDaemonProcesses: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.piDaemonProcesses),
+    summary: "获取托管进程列表",
     responses: {
       200: jsonContent(PiDaemonProcessListSchema, "pi-daemon 托管的进程列表"),
       ...commonErrorResponses,
@@ -44,6 +46,7 @@ export const piDaemonRoutes = {
   getPiDaemonProcess: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.piDaemonProcess),
+    summary: "获取托管进程详情",
     request: { params: PiDaemonProcessParamsSchema },
     responses: {
       200: jsonContent(PiDaemonProcessDetailSchema, "托管进程详情与最近事件"),
@@ -53,6 +56,7 @@ export const piDaemonRoutes = {
   rpcPiDaemonProcess: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.piDaemonProcessRpc),
+    summary: "调用托管进程 RPC",
     request: {
       params: PiDaemonProcessParamsSchema,
       body: jsonBody(PiDaemonRpcBodySchema),
@@ -68,6 +72,7 @@ export const piDaemonRoutes = {
   abortPiDaemonProcess: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.piDaemonProcessAbort),
+    summary: "中止托管进程",
     request: { params: PiDaemonProcessParamsSchema },
     responses: {
       200: jsonContent(ActionResponseSchema, "已向进程发送中止请求"),
@@ -77,6 +82,7 @@ export const piDaemonRoutes = {
   stopPiDaemonProcess: createRoute({
     method: "delete",
     path: toOpenApiPath(ApiPath.piDaemonProcess),
+    summary: "停止托管进程",
     request: { params: PiDaemonProcessParamsSchema },
     responses: {
       200: jsonContent(ActionResponseSchema, "进程已停止或已不在托管列表"),
@@ -86,6 +92,7 @@ export const piDaemonRoutes = {
   controlPiDaemonService: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.piDaemonService),
+    summary: "控制 Pi Daemon 服务",
     request: {
       headers: TaskRequestIdHeadersSchema,
       body: jsonBody(PiDaemonServiceActionSchema),

@@ -23,6 +23,7 @@ export const hostsRoutes = {
   listHosts: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.hosts),
+    summary: "获取主机概览",
     responses: {
       200: jsonContent(HostsOverviewResponseSchema, "主机概览"),
       ...internalError,
@@ -31,6 +32,7 @@ export const hostsRoutes = {
   updateLocalHost: createRoute({
     method: "patch",
     path: toOpenApiPath(ApiPath.hostsLocal),
+    summary: "更新本机信息",
     request: { body: jsonBody(UpdateLocalHostBodySchema) },
     responses: {
       200: jsonContent(LocalHostInfoSchema, "本机信息"),
@@ -40,6 +42,7 @@ export const hostsRoutes = {
   discoverHosts: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.hostsDiscover),
+    summary: "扫描局域网主机",
     responses: {
       200: jsonContent(HostsDiscoverResponseSchema, "局域网扫描结果"),
       ...internalError,
@@ -48,6 +51,7 @@ export const hostsRoutes = {
   getHostBeacon: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.hostsBeacon),
+    summary: "获取免鉴权信标",
     responses: {
       200: jsonContent(HostBeaconResponseSchema, "免鉴权信标"),
       ...internalError,
@@ -56,6 +60,7 @@ export const hostsRoutes = {
   getHostSelf: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.hostsSelf),
+    summary: "获取本机身份",
     responses: {
       200: jsonContent(HostIdentityResponseSchema, "本机身份"),
       ...internalError,
@@ -64,6 +69,7 @@ export const hostsRoutes = {
   createHost: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.hosts),
+    summary: "创建远程主机",
     request: { body: jsonBody(CreateHostBodySchema) },
     responses: {
       201: jsonContent(RemoteHostSummarySchema, "已创建远程主机"),
@@ -73,6 +79,7 @@ export const hostsRoutes = {
   updateHost: createRoute({
     method: "patch",
     path: toOpenApiPath(ApiPath.host),
+    summary: "更新远程主机",
     request: {
       params: HostIdPathParamsSchema,
       body: jsonBody(UpdateHostBodySchema),
@@ -85,6 +92,7 @@ export const hostsRoutes = {
   deleteHost: createRoute({
     method: "delete",
     path: toOpenApiPath(ApiPath.host),
+    summary: "删除远程主机",
     request: { params: HostIdPathParamsSchema },
     responses: {
       200: jsonContent(ActionResponseSchema, "已删除远程主机"),
@@ -94,6 +102,7 @@ export const hostsRoutes = {
   testHostConnection: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.hostsTest),
+    summary: "探测主机连通性",
     request: { body: jsonBody(TestHostBodySchema) },
     responses: {
       200: jsonContent(HostTestResultSchema, "连通性探测结果"),

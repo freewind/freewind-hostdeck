@@ -15,6 +15,7 @@ export const tasksRoutes = {
   listTasks: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.tasks),
+    summary: "获取任务列表",
     request: { query: TaskListQuerySchema },
     responses: {
       200: jsonContent(TaskListResponseSchema, "任务列表"),
@@ -24,6 +25,7 @@ export const tasksRoutes = {
   getTask: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.task),
+    summary: "获取任务详情",
     request: { params: TaskIdPathParamsSchema },
     responses: {
       200: jsonContent(TaskRecordSchema, "任务详情"),
@@ -34,6 +36,7 @@ export const tasksRoutes = {
   cancelTask: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.taskCancel),
+    summary: "取消任务",
     request: { params: TaskIdPathParamsSchema },
     responses: {
       200: jsonContent(ActionResponseSchema, "已请求停止任务"),

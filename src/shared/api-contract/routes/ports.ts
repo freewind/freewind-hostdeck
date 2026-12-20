@@ -12,6 +12,7 @@ export const portsRoutes = {
   listPortBindings: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.portsBindings),
+    summary: "获取端口绑定列表",
     responses: {
       200: jsonContent(PortBindingsResponseSchema, "端口绑定列表"),
       ...readErrors,
@@ -20,6 +21,7 @@ export const portsRoutes = {
   killPortProcesses: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.portsProcessesKill),
+    summary: "结束端口进程",
     request: { body: jsonBody(KillPortProcessesBodySchema) },
     responses: {
       200: jsonContent(KillPortProcessesResponseSchema, "结束端口进程结果"),

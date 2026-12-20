@@ -27,6 +27,7 @@ export const caddyRoutes = {
   getCaddyStatus: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.caddyStatus),
+    summary: "获取 Caddy 状态",
     responses: {
       200: jsonContent(CaddyStatusSchema, "Caddy 状态"),
       ...commonErrorResponses,
@@ -35,6 +36,7 @@ export const caddyRoutes = {
   getCaddyRules: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.caddyRules),
+    summary: "获取 Caddy 配置与证书信息",
     responses: {
       200: jsonContent(CaddyRulesResponseSchema, "Caddy 配置与证书信息"),
       ...commonErrorResponses,
@@ -43,6 +45,7 @@ export const caddyRoutes = {
   validateCaddyConfig: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.caddyValidate),
+    summary: "预检 Caddy 配置",
     request: { body: jsonBody(CaddyValidateInputSchema) },
     responses: {
       200: jsonContent(CaddyValidateResultSchema, "Caddy 预检结果"),
@@ -53,6 +56,7 @@ export const caddyRoutes = {
   applyCaddyConfig: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.caddyApply),
+    summary: "应用 Caddy 配置",
     request: {
       headers: TaskRequestIdHeadersSchema,
       body: jsonBody(CaddyApplyInputSchema),
@@ -67,6 +71,7 @@ export const caddyRoutes = {
   controlCaddyService: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.caddyService),
+    summary: "控制 Caddy 服务",
     request: {
       headers: TaskRequestIdHeadersSchema,
       body: jsonBody(CaddyServiceActionSchema),

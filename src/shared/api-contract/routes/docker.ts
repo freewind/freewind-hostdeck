@@ -42,6 +42,7 @@ export const dockerRoutes = {
   getDockerOverview: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.dockerOverview),
+    summary: "获取 Docker 概览",
     responses: {
       200: jsonContent(DockerOverviewSchema, "Docker 概览"),
       ...commonErrorResponses,
@@ -50,6 +51,7 @@ export const dockerRoutes = {
   listDockerContainers: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.dockerContainers),
+    summary: "获取容器列表",
     responses: {
       200: jsonContent(DockerContainersResponseSchema, "容器列表"),
       ...commonErrorResponses,
@@ -58,6 +60,7 @@ export const dockerRoutes = {
   getDockerContainerLogs: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.dockerContainersLogs),
+    summary: "获取容器日志",
     request: { query: DockerContainerLogsQuerySchema },
     responses: {
       200: jsonContent(DockerContainerLogsResponseSchema, "容器日志"),
@@ -67,6 +70,7 @@ export const dockerRoutes = {
   listDockerImages: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.dockerImages),
+    summary: "获取镜像列表",
     responses: {
       200: jsonContent(DockerImagesResponseSchema, "镜像列表"),
       ...commonErrorResponses,
@@ -75,6 +79,7 @@ export const dockerRoutes = {
   listDockerVolumes: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.dockerVolumes),
+    summary: "获取卷列表",
     responses: {
       200: jsonContent(DockerVolumesResponseSchema, "卷列表"),
       ...commonErrorResponses,
@@ -83,6 +88,7 @@ export const dockerRoutes = {
   listDockerNetworks: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.dockerNetworks),
+    summary: "获取网络列表",
     responses: {
       200: jsonContent(DockerNetworksResponseSchema, "网络列表"),
       ...commonErrorResponses,
@@ -91,6 +97,7 @@ export const dockerRoutes = {
   getDockerColimaStatus: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.dockerColima),
+    summary: "获取 Colima 状态",
     responses: {
       200: jsonContent(DockerColimaStatusSchema, "Colima 状态"),
       ...commonErrorResponses,
@@ -99,6 +106,7 @@ export const dockerRoutes = {
   createDockerContainer: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.dockerContainers),
+    summary: "创建容器",
     request: {
       headers: TaskRequestIdHeadersSchema,
       body: jsonBody(DockerContainerCreateBodySchema),
@@ -113,6 +121,7 @@ export const dockerRoutes = {
   actOnDockerContainer: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.dockerContainersAction),
+    summary: "操作容器",
     request: {
       headers: TaskRequestIdHeadersSchema,
       body: jsonBody(DockerContainerActionBodySchema),
@@ -122,6 +131,7 @@ export const dockerRoutes = {
   removeDockerContainer: createRoute({
     method: "delete",
     path: toOpenApiPath(ApiPath.dockerContainer),
+    summary: "删除容器",
     request: {
       headers: TaskRequestIdHeadersSchema,
       body: jsonBody(DockerContainerDeleteBodySchema),
@@ -131,6 +141,7 @@ export const dockerRoutes = {
   pullDockerImage: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.dockerImagesPull),
+    summary: "拉取镜像",
     request: {
       headers: TaskRequestIdHeadersSchema,
       body: jsonBody(DockerImagePullBodySchema),
@@ -140,6 +151,7 @@ export const dockerRoutes = {
   removeDockerImage: createRoute({
     method: "delete",
     path: toOpenApiPath(ApiPath.dockerImage),
+    summary: "删除镜像",
     request: {
       headers: TaskRequestIdHeadersSchema,
       body: jsonBody(DockerImageDeleteBodySchema),
@@ -149,6 +161,7 @@ export const dockerRoutes = {
   removeDockerVolume: createRoute({
     method: "delete",
     path: toOpenApiPath(ApiPath.dockerVolume),
+    summary: "删除卷",
     request: {
       headers: TaskRequestIdHeadersSchema,
       body: jsonBody(DockerVolumeDeleteBodySchema),
@@ -158,6 +171,7 @@ export const dockerRoutes = {
   removeDockerNetwork: createRoute({
     method: "delete",
     path: toOpenApiPath(ApiPath.dockerNetwork),
+    summary: "删除网络",
     request: {
       headers: TaskRequestIdHeadersSchema,
       body: jsonBody(DockerNetworkDeleteBodySchema),
@@ -167,6 +181,7 @@ export const dockerRoutes = {
   actOnDockerColima: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.dockerColimaAction),
+    summary: "操作 Colima",
     request: {
       headers: TaskRequestIdHeadersSchema,
       body: jsonBody(DockerColimaActionBodySchema),

@@ -24,6 +24,7 @@ export const databaseRoutes = {
   listDatabaseTables: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.databaseTables),
+    summary: "获取表与视图列表",
     request: { query: DatabaseScopeQuerySchema },
     responses: {
       200: jsonContent(DatabaseTablesResponseSchema, "表与视图列表"),
@@ -33,6 +34,7 @@ export const databaseRoutes = {
   getDatabaseTable: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.databaseTable),
+    summary: "获取表结构详情",
     request: {
       params: DatabaseTablePathParamsSchema,
       query: DatabaseScopeQuerySchema,
@@ -45,6 +47,7 @@ export const databaseRoutes = {
   listDatabaseRecords: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.databaseRecords),
+    summary: "获取分页记录列表",
     request: {
       params: DatabaseTablePathParamsSchema,
       query: DatabaseRecordsQuerySchema,
@@ -57,6 +60,7 @@ export const databaseRoutes = {
   getDatabaseRecord: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.databaseRecord),
+    summary: "获取单条记录详情",
     request: {
       params: DatabaseTablePathParamsSchema,
       query: DatabaseRecordQuerySchema,
@@ -69,6 +73,7 @@ export const databaseRoutes = {
   createDatabaseRecord: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.databaseRecords),
+    summary: "创建记录",
     request: {
       params: DatabaseTablePathParamsSchema,
       body: jsonBody(DatabaseInsertBodySchema),
@@ -81,6 +86,7 @@ export const databaseRoutes = {
   updateDatabaseRecord: createRoute({
     method: "patch",
     path: toOpenApiPath(ApiPath.databaseRecords),
+    summary: "更新记录",
     request: {
       params: DatabaseTablePathParamsSchema,
       body: jsonBody(DatabaseUpdateBodySchema),
@@ -93,6 +99,7 @@ export const databaseRoutes = {
   deleteDatabaseRecords: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.databaseRecordDelete),
+    summary: "批量删除记录",
     request: {
       params: DatabaseTablePathParamsSchema,
       body: jsonBody(DatabaseDeleteBodySchema),

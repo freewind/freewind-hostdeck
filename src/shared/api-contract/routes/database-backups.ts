@@ -33,6 +33,7 @@ export const databaseBackupRoutes = {
   listDatabaseBackups: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.databaseBackups),
+    summary: "获取数据库备份列表",
     request: { query: DatabaseBackupsQuerySchema },
     responses: {
       200: jsonContent(DatabaseBackupsResponseSchema, "备份列表"),
@@ -42,6 +43,7 @@ export const databaseBackupRoutes = {
   getDatabaseBackup: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.databaseBackup),
+    summary: "获取备份详情",
     request: { params: DatabaseBackupIdPathParamsSchema },
     responses: {
       200: jsonContent(DatabaseBackupSchema, "备份详情"),
@@ -51,6 +53,7 @@ export const databaseBackupRoutes = {
   createDatabaseBackup: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.databaseBackups),
+    summary: "创建数据库备份",
     request: { headers: TaskRequestIdHeadersSchema },
     responses: {
       201: jsonContent(DatabaseBackupCreatedSchema, "备份已创建"),
@@ -65,6 +68,7 @@ export const databaseBackupRoutes = {
   deleteDatabaseBackups: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.databaseBackupsDelete),
+    summary: "删除数据库备份",
     request: { body: jsonBody(DatabaseBackupDeleteBodySchema) },
     responses: {
       200: jsonContent(DatabaseBackupDeleteResultSchema, "备份删除结果"),
@@ -74,6 +78,7 @@ export const databaseBackupRoutes = {
   planDatabaseRestore: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.databaseBackupRestore),
+    summary: "提交数据库恢复计划",
     request: { body: jsonBody(DatabaseRestorePlanBodySchema) },
     responses: {
       201: jsonContent(DatabaseRestorePlanSchema, "已提交恢复计划"),
@@ -83,6 +88,7 @@ export const databaseBackupRoutes = {
   getDatabaseRestoreState: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.databaseBackupRestore),
+    summary: "获取数据库恢复状态",
     responses: {
       200: jsonContent(DatabaseRestoreStateSchema, "恢复状态"),
       ...backupErrors,
@@ -91,6 +97,7 @@ export const databaseBackupRoutes = {
   cancelDatabaseRestore: createRoute({
     method: "delete",
     path: toOpenApiPath(ApiPath.databaseBackupRestore),
+    summary: "取消数据库恢复计划",
     responses: {
       200: jsonContent(DatabaseRestorePlanSchema, "已取消恢复计划"),
       ...backupErrors,

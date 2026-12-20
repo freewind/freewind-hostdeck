@@ -35,6 +35,7 @@ export const collaborationRoutes = {
   listCollaborationTopics: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.collaborationTopics),
+    summary: "获取协作话题列表",
     responses: {
       200: jsonContent(CollaborationTopicListSchema, "协作话题列表"),
       ...collaborationErrors,
@@ -43,6 +44,7 @@ export const collaborationRoutes = {
   createCollaborationTopic: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.collaborationTopics),
+    summary: "创建协作话题",
     request: { body: jsonBody(CollaborationCreateTopicSchema) },
     responses: {
       201: jsonContent(CollaborationTopicDetailSchema, "已创建话题"),
@@ -52,6 +54,7 @@ export const collaborationRoutes = {
   reorderCollaborationTopics: createRoute({
     method: "patch",
     path: toOpenApiPath(ApiPath.collaborationTopics),
+    summary: "重排协作话题",
     request: { body: jsonBody(CollaborationReorderSchema) },
     responses: {
       200: jsonContent(CollaborationTopicListSchema, "已重排话题"),
@@ -61,6 +64,7 @@ export const collaborationRoutes = {
   getCollaborationTopic: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.collaborationTopic),
+    summary: "获取协作话题详情",
     request: { params: CollaborationTopicPathSchema },
     responses: {
       200: jsonContent(CollaborationTopicDetailSchema, "话题详情"),
@@ -70,6 +74,7 @@ export const collaborationRoutes = {
   updateCollaborationTopic: createRoute({
     method: "patch",
     path: toOpenApiPath(ApiPath.collaborationTopic),
+    summary: "更新协作话题",
     request: {
       params: CollaborationTopicPathSchema,
       body: jsonBody(CollaborationUpdateTopicSchema),
@@ -82,6 +87,7 @@ export const collaborationRoutes = {
   deleteCollaborationTopic: createRoute({
     method: "delete",
     path: toOpenApiPath(ApiPath.collaborationTopic),
+    summary: "删除协作话题",
     request: { params: CollaborationTopicPathSchema },
     responses: {
       204: noContent("已删除话题"),
@@ -91,6 +97,7 @@ export const collaborationRoutes = {
   listCollaborationThreads: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.collaborationThreads),
+    summary: "获取线程列表",
     request: { params: CollaborationTopicPathSchema },
     responses: {
       200: jsonContent(CollaborationThreadListSchema, "线程列表"),
@@ -100,6 +107,7 @@ export const collaborationRoutes = {
   createCollaborationThread: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.collaborationThreads),
+    summary: "创建线程",
     request: {
       params: CollaborationTopicPathSchema,
       body: jsonBody(CollaborationCreateThreadSchema),
@@ -112,6 +120,7 @@ export const collaborationRoutes = {
   reorderCollaborationThreads: createRoute({
     method: "patch",
     path: toOpenApiPath(ApiPath.collaborationThreads),
+    summary: "重排线程",
     request: {
       params: CollaborationTopicPathSchema,
       body: jsonBody(CollaborationReorderSchema),
@@ -124,6 +133,7 @@ export const collaborationRoutes = {
   getCollaborationThread: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.collaborationThread),
+    summary: "获取线程详情",
     request: { params: CollaborationThreadPathSchema },
     responses: {
       200: jsonContent(CollaborationThreadDetailSchema, "线程详情"),
@@ -133,6 +143,7 @@ export const collaborationRoutes = {
   updateCollaborationThread: createRoute({
     method: "patch",
     path: toOpenApiPath(ApiPath.collaborationThread),
+    summary: "更新线程",
     request: {
       params: CollaborationThreadPathSchema,
       body: jsonBody(CollaborationUpdateThreadSchema),
@@ -145,6 +156,7 @@ export const collaborationRoutes = {
   deleteCollaborationThread: createRoute({
     method: "delete",
     path: toOpenApiPath(ApiPath.collaborationThread),
+    summary: "删除线程",
     request: { params: CollaborationThreadPathSchema },
     responses: {
       204: noContent("已删除线程"),
@@ -154,6 +166,7 @@ export const collaborationRoutes = {
   listCollaborationComments: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.collaborationComments),
+    summary: "获取评论列表",
     request: { params: CollaborationThreadPathSchema },
     responses: {
       200: jsonContent(CollaborationCommentListSchema, "评论列表"),
@@ -163,6 +176,7 @@ export const collaborationRoutes = {
   sendCollaborationComment: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.collaborationComments),
+    summary: "发送评论",
     request: {
       params: CollaborationThreadPathSchema,
       headers: TaskRequestIdHeadersSchema,
@@ -177,6 +191,7 @@ export const collaborationRoutes = {
   updateCollaborationComment: createRoute({
     method: "put",
     path: toOpenApiPath(ApiPath.collaborationComment),
+    summary: "编辑评论",
     request: {
       params: CollaborationCommentPathSchema,
       body: jsonBody(CollaborationEditCommentSchema),
@@ -189,6 +204,7 @@ export const collaborationRoutes = {
   deleteCollaborationComment: createRoute({
     method: "delete",
     path: toOpenApiPath(ApiPath.collaborationComment),
+    summary: "删除评论",
     request: { params: CollaborationCommentPathSchema },
     responses: {
       204: noContent("已删除消息"),
@@ -198,6 +214,7 @@ export const collaborationRoutes = {
   searchCollaboration: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.collaborationSearch),
+    summary: "搜索协作内容",
     request: { query: CollaborationSearchQuerySchema },
     responses: {
       200: jsonContent(CollaborationSearchResultSchema, "协作搜索结果"),

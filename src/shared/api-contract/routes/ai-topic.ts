@@ -29,6 +29,7 @@ export const aiTopicRoutes = {
   getAiTopicSettings: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.aiTopicSettings),
+    summary: "获取话题设置",
     responses: {
       200: jsonContent(AiTopicSettingsResponseSchema, "话题设置"),
       ...topicErrors,
@@ -37,6 +38,7 @@ export const aiTopicRoutes = {
   saveAiTopicSettings: createRoute({
     method: "put",
     path: toOpenApiPath(ApiPath.aiTopicSettings),
+    summary: "保存话题设置",
     request: { body: jsonBody(AiTopicSettingsMutationSchema) },
     responses: {
       200: jsonContent(AiTopicSettingsResponseSchema, "已保存话题设置"),
@@ -46,6 +48,7 @@ export const aiTopicRoutes = {
   listAiTopics: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.aiTopics),
+    summary: "获取话题列表",
     responses: {
       200: jsonContent(AiTopicListSchema, "话题列表"),
       ...topicErrors,
@@ -54,6 +57,7 @@ export const aiTopicRoutes = {
   createAiTopic: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.aiTopics),
+    summary: "创建话题",
     request: { body: jsonBody(AiTopicCreateSchema) },
     responses: {
       201: jsonContent(AiTopicDetailSchema, "已创建话题"),
@@ -63,6 +67,7 @@ export const aiTopicRoutes = {
   getAiTopic: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.aiTopic),
+    summary: "获取话题详情",
     request: { params: AiTopicPathSchema },
     responses: {
       200: jsonContent(AiTopicDetailSchema, "话题详情"),
@@ -72,6 +77,7 @@ export const aiTopicRoutes = {
   updateAiTopic: createRoute({
     method: "patch",
     path: toOpenApiPath(ApiPath.aiTopic),
+    summary: "更新话题",
     request: {
       params: AiTopicPathSchema,
       body: jsonBody(AiTopicUpdateSchema),
@@ -84,6 +90,7 @@ export const aiTopicRoutes = {
   deleteAiTopic: createRoute({
     method: "delete",
     path: toOpenApiPath(ApiPath.aiTopic),
+    summary: "删除话题",
     request: { params: AiTopicPathSchema },
     responses: {
       204: noContent("已删除话题"),
@@ -93,6 +100,7 @@ export const aiTopicRoutes = {
   createAiTopicThread: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.aiTopicThreads),
+    summary: "创建线程",
     request: {
       params: AiTopicPathSchema,
       body: jsonBody(AiTopicThreadCreateSchema),
@@ -105,6 +113,7 @@ export const aiTopicRoutes = {
   updateAiTopicThread: createRoute({
     method: "patch",
     path: toOpenApiPath(ApiPath.aiTopicThread),
+    summary: "更新线程",
     request: {
       params: AiTopicThreadPathSchema,
       body: jsonBody(AiTopicThreadUpdateSchema),
@@ -117,6 +126,7 @@ export const aiTopicRoutes = {
   deleteAiTopicThread: createRoute({
     method: "delete",
     path: toOpenApiPath(ApiPath.aiTopicThread),
+    summary: "删除线程",
     request: { params: AiTopicThreadPathSchema },
     responses: {
       204: noContent("已删除线程"),
@@ -126,6 +136,7 @@ export const aiTopicRoutes = {
   listAiTopicThreadMessages: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.aiTopicThreadMessages),
+    summary: "获取线程消息列表",
     request: {
       params: AiTopicThreadPathSchema,
       query: AiTopicThreadMessagesQuerySchema,
@@ -138,6 +149,7 @@ export const aiTopicRoutes = {
   stopAiTopicExecution: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.aiTopicExecutionStop),
+    summary: "停止话题执行",
     request: { params: AiTopicPathSchema },
     responses: {
       200: jsonContent(AiTopicExecutionSchema, "已停止执行"),

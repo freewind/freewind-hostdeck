@@ -36,6 +36,7 @@ export const filesRoutes = {
   listDirectory: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.filesDirectory),
+    summary: "获取目录列表",
     request: { query: PathQuerySchema },
     responses: {
       200: jsonContent(DirectoryResponseSchema, "目录列表"),
@@ -45,6 +46,7 @@ export const filesRoutes = {
   createDirectory: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.filesDirectories),
+    summary: "创建目录",
     request: {
       headers: TaskRequestIdHeadersSchema,
       body: jsonBody(CreateEntryBodySchema),
@@ -59,6 +61,7 @@ export const filesRoutes = {
   createFile: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.filesEntries),
+    summary: "创建文件",
     request: {
       headers: TaskRequestIdHeadersSchema,
       body: jsonBody(CreateEntryBodySchema),
@@ -73,6 +76,7 @@ export const filesRoutes = {
   renameEntry: createRoute({
     method: "put",
     path: toOpenApiPath(ApiPath.filesEntryName),
+    summary: "重命名文件或目录",
     request: {
       headers: TaskRequestIdHeadersSchema,
       body: jsonBody(RenameEntryBodySchema),
@@ -87,6 +91,7 @@ export const filesRoutes = {
   deleteEntries: createRoute({
     method: "delete",
     path: toOpenApiPath(ApiPath.filesEntries),
+    summary: "批量删除文件或目录",
     request: {
       headers: TaskRequestIdHeadersSchema,
       query: PathsQuerySchema,
@@ -101,6 +106,7 @@ export const filesRoutes = {
   copyEntries: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.filesEntriesCopy),
+    summary: "批量复制文件或目录",
     request: {
       headers: TaskRequestIdHeadersSchema,
       body: jsonBody(TransferEntriesBodySchema),
@@ -115,6 +121,7 @@ export const filesRoutes = {
   moveEntries: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.filesEntriesMove),
+    summary: "批量移动文件或目录",
     request: {
       headers: TaskRequestIdHeadersSchema,
       body: jsonBody(TransferEntriesBodySchema),
@@ -129,6 +136,7 @@ export const filesRoutes = {
   restoreEntries: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.filesEntriesRestore),
+    summary: "批量恢复文件或目录",
     request: {
       body: jsonBody(RestoreEntriesBodySchema),
     },
@@ -140,6 +148,7 @@ export const filesRoutes = {
   crossHostTransfer: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.filesCrossHostTransfer),
+    summary: "跨主机文件传输",
     request: {
       headers: TaskRequestIdHeadersSchema,
       body: jsonBody(CrossHostTransferBodySchema),
@@ -154,6 +163,7 @@ export const filesRoutes = {
   transferManifest: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.filesTransferManifest),
+    summary: "获取跨主机传输文件清单",
     request: {
       body: jsonBody(TransferManifestBodySchema),
     },
@@ -165,6 +175,7 @@ export const filesRoutes = {
   readFileContent: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.filesContent),
+    summary: "读取文件内容",
     request: { query: PathQuerySchema },
     responses: {
       200: jsonContent(FileContentResponseSchema, "文件内容"),
@@ -175,6 +186,7 @@ export const filesRoutes = {
   searchFiles: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.filesSearch),
+    summary: "搜索文件",
     request: { query: FileSearchQuerySchema },
     responses: {
       200: jsonContent(FileSearchResponseSchema, "搜索结果"),
@@ -185,6 +197,7 @@ export const filesRoutes = {
   writeFileContent: createRoute({
     method: "put",
     path: toOpenApiPath(ApiPath.filesContent),
+    summary: "保存文件内容",
     request: {
       headers: TaskRequestIdHeadersSchema,
       body: jsonBody(SaveFileContentBodySchema),
@@ -199,6 +212,7 @@ export const filesRoutes = {
   downloadFile: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.filesDownload),
+    summary: "下载文件",
     request: { query: PathQuerySchema },
     responses: {
       200: {
@@ -215,6 +229,7 @@ export const filesRoutes = {
   previewFile: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.filesPreview),
+    summary: "预览文件",
     request: { query: PathQuerySchema },
     responses: {
       200: {

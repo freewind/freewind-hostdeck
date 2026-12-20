@@ -37,6 +37,7 @@ export const piRoutes = {
   startPiLab: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.piLabRuns),
+    summary: "启动实验室探测",
     request: {
       headers: TaskRequestIdHeadersSchema,
       body: jsonBody(PiLabRequestSchema),
@@ -50,6 +51,7 @@ export const piRoutes = {
   listPiLab: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.piLabRuns),
+    summary: "获取实验室记录列表",
     responses: {
       200: jsonContent(PiLabListSchema, "实验室记录列表"),
       ...publicErrorResponses,
@@ -58,6 +60,7 @@ export const piRoutes = {
   readPiLab: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.piLabRun),
+    summary: "获取实验室记录详情",
     request: { params: PiLabPathSchema },
     responses: {
       200: jsonContent(PiLabResultSchema, "实验室记录详情"),
@@ -67,6 +70,7 @@ export const piRoutes = {
   cancelPiLab: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.piLabCancel),
+    summary: "取消实验室探测",
     request: {
       params: PiLabPathSchema,
       body: jsonBody(PiLabPathSchema),
@@ -79,6 +83,7 @@ export const piRoutes = {
   clearPiLab: createRoute({
     method: "delete",
     path: toOpenApiPath(ApiPath.piLabSession),
+    summary: "清空实验室会话",
     request: { body: jsonBody(PiLabClearSchema) },
     responses: {
       204: noContent("已清理实验室会话"),
@@ -88,6 +93,7 @@ export const piRoutes = {
   listPiModels: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.piModels),
+    summary: "获取模型与供应商列表",
     responses: {
       200: jsonContent(PiModelsResponseSchema, "模型与供应商列表"),
       ...publicErrorResponses,
@@ -96,6 +102,7 @@ export const piRoutes = {
   addPiProvider: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.piModels),
+    summary: "添加供应商",
     request: { body: jsonBody(PiProviderMutationSchema) },
     responses: {
       201: jsonContent(PiProviderWriteResultSchema, "已添加供应商"),
@@ -105,6 +112,7 @@ export const piRoutes = {
   updatePiProvider: createRoute({
     method: "put",
     path: toOpenApiPath(ApiPath.piProvider),
+    summary: "更新供应商",
     request: {
       params: PiProviderIdSchema,
       body: jsonBody(PiProviderMutationSchema),
@@ -117,6 +125,7 @@ export const piRoutes = {
   readPiProviderApiKey: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.piProviderApiKey),
+    summary: "读取供应商 API Key",
     request: { params: PiProviderIdSchema },
     responses: {
       200: jsonContent(PiProviderApiKeySchema, "供应商 API Key"),
@@ -126,6 +135,7 @@ export const piRoutes = {
   getPiSettings: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.piSettings),
+    summary: "获取 Pi 设置",
     responses: {
       200: jsonContent(PiSettingsResponseSchema, "Pi 设置"),
       ...publicErrorResponses,
@@ -134,6 +144,7 @@ export const piRoutes = {
   savePiSettings: createRoute({
     method: "put",
     path: toOpenApiPath(ApiPath.piSettings),
+    summary: "保存 Pi 设置",
     request: { body: jsonBody(PiSettingsMutationSchema) },
     responses: {
       200: jsonContent(PiSettingsResponseSchema, "已保存 Pi 设置"),
@@ -143,6 +154,7 @@ export const piRoutes = {
   startPiBenchmark: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.piBenchmarks),
+    summary: "启动模型测速",
     request: {
       headers: TaskRequestIdHeadersSchema,
       body: jsonBody(PiBenchmarkRequestSchema),
@@ -160,6 +172,7 @@ export const piRoutes = {
   listPiBenchmarks: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.piBenchmarks),
+    summary: "获取测速历史",
     responses: {
       200: jsonContent(PiBenchmarkListSchema, "测速历史"),
       ...publicErrorResponses,
@@ -168,6 +181,7 @@ export const piRoutes = {
   deletePiBenchmarks: createRoute({
     method: "delete",
     path: toOpenApiPath(ApiPath.piBenchmarks),
+    summary: "删除测速记录",
     request: { body: jsonBody(PiBenchmarkDeleteSchema) },
     responses: {
       204: noContent("已删除测速记录"),
@@ -177,6 +191,7 @@ export const piRoutes = {
   deletePiProvider: createRoute({
     method: "delete",
     path: toOpenApiPath(ApiPath.piProvider),
+    summary: "删除供应商",
     request: {
       params: PiProviderIdSchema,
       body: jsonBody(PiProviderDeleteBodySchema),

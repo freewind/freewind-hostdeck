@@ -2,6 +2,7 @@ import { describeError, formatBytes } from "@shared/format"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Badge } from "@web/components/ui/badge"
+import { Button } from "@web/components/ui/button"
 import {
   Card,
   CardDescription,
@@ -25,6 +26,7 @@ import {
   Activity,
   Cpu,
   Database,
+  ExternalLink,
   type LucideIcon,
   ScanSearch,
   Server,
@@ -177,6 +179,14 @@ export const SelfInspectPage = () => {
           <Badge variant="outline">只读观测</Badge>
 
           <div className="ml-auto flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              render={<a href="/api-docs" target="_blank" rel="noreferrer" />}
+            >
+              <ExternalLink className="size-3.5" aria-hidden="true" />
+              API 调试器
+            </Button>
             <AiAssistantButton context={assistantContext} />
             <RefreshButton
               onRefresh={handleRefresh}

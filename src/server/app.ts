@@ -95,6 +95,7 @@ import { createPiDaemonApp } from "./pi-daemon/handlers"
 import { createPortsApp } from "./ports/handlers"
 import { createProcessesApp } from "./processes/handlers"
 import { createSelfInspectApp } from "./self-inspect/handlers"
+import { registerOpenApiDocsEndpoint } from "./self-inspect/openapi-docs"
 import { createServerConfigApp } from "./server-config/handlers"
 import {
   getServerConfigStore,
@@ -220,6 +221,7 @@ export const createApp = (injected?: {
   registerMediaBasicItemsStreamEndpoint(apiApp, mediaStore, injected?.fsIndex)
   registerCollaborationEventEndpoint(apiApp)
   registerPiDaemonEventEndpoint(apiApp)
+  registerOpenApiDocsEndpoint(apiApp)
 
   if (injected?.initializeBusiness !== false) {
     reconcileDatabaseBackupsAtStartup()

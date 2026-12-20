@@ -6,7 +6,6 @@ import { defineConfig } from "vite"
 import { devApiPlugin } from "./api-middleware.ts"
 import pkg from "./package.json" with { type: "json" }
 import { resolveServerPort } from "./src/server/env.ts"
-import { openApiDocsPlugin } from "./vite-openapi-docs-plugin.ts"
 
 const root = fileURLToPath(new URL(".", import.meta.url))
 
@@ -26,7 +25,7 @@ const appVersion = `${pkg.version}+${gitSha}`
 
 export default defineConfig(({ command }) => ({
   define: { __HOSTDECK_VERSION__: JSON.stringify(appVersion) },
-  plugins: [openApiDocsPlugin(), devApiPlugin(), react(), tailwindcss()],
+  plugins: [devApiPlugin(), react(), tailwindcss()],
   resolve: {
     alias: {
       "@/registry/bases/base/ui": `${root}src/web/components/vendor/shadcn/_template`,

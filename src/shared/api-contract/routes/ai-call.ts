@@ -28,6 +28,7 @@ export const aiCallRoutes = {
   transcribeAiCallAudio: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.aiCallTranscribe),
+    summary: "语音识别转写",
     request: { body: jsonBody(AiCallTranscribeRequestSchema) },
     responses: {
       200: jsonContent(AiCallTranscribeResponseSchema, "语音识别文本"),
@@ -37,6 +38,7 @@ export const aiCallRoutes = {
   listAiCallPersonas: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.aiCallPersonas),
+    summary: "获取通话角色列表",
     responses: {
       200: jsonContent(AiCallPersonaListSchema, "通话角色列表"),
       ...callErrors,
@@ -45,6 +47,7 @@ export const aiCallRoutes = {
   createAiCallPersona: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.aiCallPersonas),
+    summary: "创建通话角色",
     request: { body: jsonBody(AiCallPersonaCreateSchema) },
     responses: {
       201: jsonContent(AiCallPersonaSchema, "已创建通话角色"),
@@ -54,6 +57,7 @@ export const aiCallRoutes = {
   updateAiCallPersona: createRoute({
     method: "put",
     path: toOpenApiPath(ApiPath.aiCallPersona),
+    summary: "更新通话角色",
     request: {
       params: AiCallPersonaPathSchema,
       body: jsonBody(AiCallPersonaUpdateSchema),
@@ -66,6 +70,7 @@ export const aiCallRoutes = {
   deleteAiCallPersona: createRoute({
     method: "delete",
     path: toOpenApiPath(ApiPath.aiCallPersona),
+    summary: "删除通话角色",
     request: { params: AiCallPersonaPathSchema },
     responses: {
       204: noContent("已删除通话角色"),
@@ -75,6 +80,7 @@ export const aiCallRoutes = {
   listAiCallSessions: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.aiCallSessions),
+    summary: "获取通话会话列表",
     responses: {
       200: jsonContent(AiCallSessionListSchema, "通话会话列表"),
       ...callErrors,
@@ -83,6 +89,7 @@ export const aiCallRoutes = {
   createAiCallSession: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.aiCallSessions),
+    summary: "创建通话会话",
     request: { body: jsonBody(AiCallSessionCreateSchema) },
     responses: {
       201: jsonContent(AiCallSessionDetailSchema, "已创建通话会话"),
@@ -92,6 +99,7 @@ export const aiCallRoutes = {
   getAiCallSession: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.aiCallSession),
+    summary: "获取通话会话详情",
     request: { params: AiCallSessionPathSchema },
     responses: {
       200: jsonContent(AiCallSessionDetailSchema, "通话会话详情"),
@@ -101,6 +109,7 @@ export const aiCallRoutes = {
   updateAiCallSession: createRoute({
     method: "patch",
     path: toOpenApiPath(ApiPath.aiCallSession),
+    summary: "更新通话会话",
     request: {
       params: AiCallSessionPathSchema,
       body: jsonBody(AiCallSessionUpdateSchema),
@@ -113,6 +122,7 @@ export const aiCallRoutes = {
   deleteAiCallSession: createRoute({
     method: "delete",
     path: toOpenApiPath(ApiPath.aiCallSession),
+    summary: "删除通话会话",
     request: { params: AiCallSessionPathSchema },
     responses: {
       204: noContent("已删除通话会话"),
@@ -122,6 +132,7 @@ export const aiCallRoutes = {
   getAiCallExecution: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.aiCallExecution),
+    summary: "获取通话执行状态",
     request: { params: AiCallSessionPathSchema },
     responses: {
       200: jsonContent(AiCallExecutionSchema, "通话执行状态"),
@@ -131,6 +142,7 @@ export const aiCallRoutes = {
   finishAiCallSession: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.aiCallFinish),
+    summary: "挂断通话",
     request: { params: AiCallSessionPathSchema },
     responses: {
       200: jsonContent(AiCallSessionDetailSchema, "已挂断通话"),
@@ -140,6 +152,7 @@ export const aiCallRoutes = {
   stopAiCallExecution: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.aiCallExecutionStop),
+    summary: "停止通话执行",
     request: { params: AiCallSessionPathSchema },
     responses: {
       200: jsonContent(AiCallExecutionSchema, "已停止执行"),

@@ -12,6 +12,7 @@ export const serverConfigRoutes = {
   getServerConfig: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.serverConfig),
+    summary: "获取当前主机能力与配置",
     responses: {
       200: jsonContent(ServerConfigResponseSchema, "当前主机能力与配置"),
       ...internalError,
@@ -20,6 +21,7 @@ export const serverConfigRoutes = {
   updateServerConfig: createRoute({
     method: "put",
     path: toOpenApiPath(ApiPath.serverConfig),
+    summary: "更新当前主机能力与配置",
     request: { body: jsonBody(UpdateServerConfigBodySchema) },
     responses: {
       200: jsonContent(ServerConfigResponseSchema, "更新后的主机能力与配置"),

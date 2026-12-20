@@ -12,6 +12,7 @@ export const processesRoutes = {
   listProcesses: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.processes),
+    summary: "获取进程列表",
     responses: {
       200: jsonContent(ProcessListResponseSchema, "进程列表"),
       ...readErrors,
@@ -21,6 +22,7 @@ export const processesRoutes = {
   killProcesses: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.processesKill),
+    summary: "结束进程",
     request: { body: jsonBody(KillProcessesBodySchema) },
     responses: {
       200: jsonContent(KillProcessesResponseSchema, "结束进程结果"),

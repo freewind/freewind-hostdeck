@@ -24,6 +24,7 @@ export const frpRoutes = {
   getFrpConfig: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.frpConfig),
+    summary: "获取 FRP 配置与运行态",
     responses: {
       200: jsonContent(FrpConfigSchema, "FRP 配置与运行态"),
       ...commonErrorResponses,
@@ -33,6 +34,7 @@ export const frpRoutes = {
   saveFrpConfig: createRoute({
     method: "put",
     path: toOpenApiPath(ApiPath.frpConfig),
+    summary: "保存 FRP 配置",
     request: {
       headers: TaskRequestIdHeadersSchema,
       body: jsonBody(FrpConfigInputSchema),
@@ -48,6 +50,7 @@ export const frpRoutes = {
   probeFrpProxy: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.frpProbe),
+    summary: "探测 FRP 代理",
     request: { body: jsonBody(FrpProbeBodySchema) },
     responses: {
       200: jsonContent(FrpProbeSchema, "FRP 探测结果"),
@@ -58,6 +61,7 @@ export const frpRoutes = {
   controlFrpService: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.frpService),
+    summary: "控制 FRP 服务",
     request: {
       headers: TaskRequestIdHeadersSchema,
       body: jsonBody(FrpServiceActionSchema),

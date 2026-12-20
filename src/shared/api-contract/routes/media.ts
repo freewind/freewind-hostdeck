@@ -56,6 +56,7 @@ export const mediaRoutes = {
   getMediaLibrary: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.mediaLibrary),
+    summary: "获取媒体库内容",
     responses: {
       200: jsonContent(MediaLibraryResponseSchema, "媒体库内容"),
       ...publicErrorResponses,
@@ -64,6 +65,7 @@ export const mediaRoutes = {
   getMediaTrash: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.mediaTrash),
+    summary: "获取媒体回收站内容",
     responses: {
       200: jsonContent(MediaTrashResponseSchema, "媒体回收站内容"),
       ...publicErrorResponses,
@@ -72,6 +74,7 @@ export const mediaRoutes = {
   getMediaCapabilities: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.mediaCapabilities),
+    summary: "获取媒体服务能力与状态",
     responses: {
       200: jsonContent(MediaCapabilitiesResponseSchema, "媒体服务能力与状态"),
       ...publicErrorResponses,
@@ -80,6 +83,7 @@ export const mediaRoutes = {
   listMediaFolders: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.mediaFolders),
+    summary: "获取已授权媒体根目录",
     responses: {
       200: jsonContent(MediaFoldersResponseSchema, "已授权媒体根目录列表"),
       ...publicErrorResponses,
@@ -88,6 +92,7 @@ export const mediaRoutes = {
   addMediaFolder: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.mediaFolders),
+    summary: "添加媒体目录",
     request: {
       body: jsonBody(AddMediaFolderBodySchema),
     },
@@ -99,6 +104,7 @@ export const mediaRoutes = {
   deleteMediaFolder: createRoute({
     method: "delete",
     path: toOpenApiPath(ApiPath.mediaFolder),
+    summary: "移除媒体目录",
     request: { params: MediaFolderPathParamsSchema },
     responses: {
       200: jsonContent(ActionResponseSchema, "已移除媒体目录"),
@@ -108,6 +114,7 @@ export const mediaRoutes = {
   listMediaDirectories: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.mediaDirectories),
+    summary: "获取媒体目录列表",
     request: { query: MediaDirectoriesQuerySchema },
     responses: {
       200: jsonContent(
@@ -120,6 +127,7 @@ export const mediaRoutes = {
   queryMediaItemsBasic: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.mediaItemsBasic),
+    summary: "查询轻量媒体条目",
     request: {
       body: jsonBody(MediaItemsBasicBodySchema),
     },
@@ -131,6 +139,7 @@ export const mediaRoutes = {
   queryMediaItemsBatch: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.mediaItemsBatch),
+    summary: "批量查询媒体条目详情",
     request: {
       body: jsonBody(MediaItemsBatchBodySchema),
     },
@@ -142,6 +151,7 @@ export const mediaRoutes = {
   getMediaItem: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.mediaItem),
+    summary: "获取单条媒体详情",
     request: {
       params: MediaItemPathParamsSchema,
       query: MediaItemDetailQuerySchema,
@@ -154,6 +164,7 @@ export const mediaRoutes = {
   scanMediaLibrary: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.mediaScan),
+    summary: "扫描媒体库",
     responses: {
       200: jsonContent(MediaScanResponseSchema, "媒体库扫描结果"),
       ...publicErrorResponses,
@@ -162,6 +173,7 @@ export const mediaRoutes = {
   discoverMediaFolders: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.mediaDiscover),
+    summary: "发现媒体目录",
     responses: {
       200: jsonContent(
         MediaDiscoverResponseSchema,
@@ -173,6 +185,7 @@ export const mediaRoutes = {
   setMediaFavorites: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.mediaFavoriteItems),
+    summary: "设置媒体收藏状态",
     request: {
       body: jsonBody(SetMediaFavoritesBodySchema),
     },
@@ -187,6 +200,7 @@ export const mediaRoutes = {
   setMediaTrashed: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.mediaTrashItems),
+    summary: "移入或移出媒体回收站",
     request: {
       body: jsonBody(SetMediaTrashedBodySchema),
     },
@@ -201,6 +215,7 @@ export const mediaRoutes = {
   deleteMediaItems: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.mediaDeleteItems),
+    summary: "删除媒体条目",
     request: {
       body: jsonBody(DeleteMediaItemsBodySchema),
     },
@@ -212,6 +227,7 @@ export const mediaRoutes = {
   deleteMediaDirectory: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.mediaDeleteDirectory),
+    summary: "删除媒体目录",
     request: {
       body: jsonBody(DeleteMediaDirectoryBodySchema),
     },
@@ -226,6 +242,7 @@ export const mediaRoutes = {
   getMediaSettings: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.mediaSettings),
+    summary: "获取媒体库设置",
     responses: {
       200: jsonContent(MediaSettingsResponseSchema, "媒体库缩略图与样图设置"),
       ...publicErrorResponses,
@@ -234,6 +251,7 @@ export const mediaRoutes = {
   updateMediaSettings: createRoute({
     method: "patch",
     path: toOpenApiPath(ApiPath.mediaSettings),
+    summary: "更新媒体库设置",
     request: { body: jsonBody(UpdateMediaSettingsBodySchema) },
     responses: {
       200: jsonContent(MediaSettingsResponseSchema, "媒体库设置已更新"),
@@ -243,6 +261,7 @@ export const mediaRoutes = {
   listMediaThumbs: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.mediaThumbs),
+    summary: "获取缩略图缓存列表",
     responses: {
       200: jsonContent(MediaThumbCacheListResponseSchema, "缩略图缓存文件列表"),
       ...publicErrorResponses,
@@ -251,6 +270,7 @@ export const mediaRoutes = {
   clearMediaThumbs: createRoute({
     method: "delete",
     path: toOpenApiPath(ApiPath.mediaThumbs),
+    summary: "清空全部缩略图缓存",
     responses: {
       200: jsonContent(ClearMediaThumbsResponseSchema, "已清空全部缩略图缓存"),
       ...publicErrorResponses,
@@ -259,6 +279,7 @@ export const mediaRoutes = {
   deleteMediaThumbFile: createRoute({
     method: "delete",
     path: toOpenApiPath(ApiPath.mediaThumbFile),
+    summary: "删除单个缩略图缓存",
     request: { params: MediaThumbFileNameParamsSchema },
     responses: {
       200: jsonContent(ClearMediaThumbsResponseSchema, "已删除单个缩略图缓存"),
@@ -268,6 +289,7 @@ export const mediaRoutes = {
   startMediaThumbsPrewarm: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.mediaThumbsPrewarm),
+    summary: "启动缩略图预热",
     responses: {
       200: jsonContent(MediaThumbPrewarmStatusSchema, "已启动后台缩略图预热"),
       ...publicErrorResponses,
@@ -276,6 +298,7 @@ export const mediaRoutes = {
   stopMediaThumbsPrewarm: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.mediaThumbsPrewarmStop),
+    summary: "停止缩略图预热",
     responses: {
       200: jsonContent(MediaThumbPrewarmStatusSchema, "已停止后台缩略图预热"),
       ...publicErrorResponses,
@@ -284,6 +307,7 @@ export const mediaRoutes = {
   generateMediaVideoSamples: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.mediaVideoSamples),
+    summary: "生成视频样图",
     request: {
       headers: TaskRequestIdHeadersSchema,
       body: jsonBody(MediaVideoSamplesBodySchema),
@@ -297,6 +321,7 @@ export const mediaRoutes = {
   listMediaSamples: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.mediaSamples),
+    summary: "获取视频样图列表",
     responses: {
       200: jsonContent(MediaSamplesListResponseSchema, "托管视频样图列表"),
       ...publicErrorResponses,
@@ -305,6 +330,7 @@ export const mediaRoutes = {
   getMediaSamplesMap: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.mediaSamplesMap),
+    summary: "获取视频样图映射表",
     responses: {
       200: jsonContent(MediaSamplesMapResponseSchema, "视频路径与样图映射表"),
       ...publicErrorResponses,
@@ -313,6 +339,7 @@ export const mediaRoutes = {
   relinkMediaSamples: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.mediaSamplesRelink),
+    summary: "重新关联视频样图",
     responses: {
       200: jsonContent(
         MediaSamplesRelinkResponseSchema,
@@ -324,6 +351,7 @@ export const mediaRoutes = {
   cleanupOrphanMediaSamples: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.mediaSamplesCleanupOrphans),
+    summary: "清理孤儿视频样图",
     responses: {
       200: jsonContent(MediaSamplesDeleteResponseSchema, "已清理孤儿视频样图"),
       ...publicErrorResponses,
@@ -332,6 +360,7 @@ export const mediaRoutes = {
   clearMediaSamples: createRoute({
     method: "delete",
     path: toOpenApiPath(ApiPath.mediaSamples),
+    summary: "清空全部视频样图",
     responses: {
       200: jsonContent(MediaSamplesDeleteResponseSchema, "已清空全部视频样图"),
       ...publicErrorResponses,
@@ -340,6 +369,7 @@ export const mediaRoutes = {
   deleteMediaSampleGroup: createRoute({
     method: "delete",
     path: toOpenApiPath(ApiPath.mediaSample),
+    summary: "删除视频样图分组",
     request: { params: MediaSampleFingerprintParamsSchema },
     responses: {
       200: jsonContent(

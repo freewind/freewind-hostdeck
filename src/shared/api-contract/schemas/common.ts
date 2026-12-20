@@ -1,4 +1,4 @@
-import { z } from "zod"
+import { z } from "@hono/zod-openapi"
 
 export const ApiErrorSchema = z.object({
   message: z.string(),
@@ -36,6 +36,10 @@ export const TaskRequestIdSchema = z
   .min(16)
   .max(64)
   .regex(/^[A-Za-z0-9_-]+$/, "请求标识只能包含字母、数字、下划线和连字符")
+  .openapi({
+    description: "幂等请求 ID（16-64 位 URL 安全字符），防止弱网重复执行",
+    example: "req_01j9x8k2m4n6p8q0",
+  })
 
 export const TaskRequestIdHeadersSchema = z.object({
   [TASK_REQUEST_ID_HEADER]: TaskRequestIdSchema,
