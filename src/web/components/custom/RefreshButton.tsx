@@ -95,7 +95,7 @@ const isIconOnlySize = (size: ComponentProps<typeof Button>["size"]): boolean =>
 
 /**
  * 紧凑型进度环：外圈用纯 CSS `@keyframes` 连续绘制（零 rAF / 零逐帧重渲染），
- * 内圈居中放小号刷新图标，与主流监控面板（Datadog / SaaS 仪表盘）一致。
+ * 环内不再叠加小号刷新图标，避免双图形叠在一起显得杂乱。
  */
 const ProgressRingIcon = (props: {
   anchorMs: number | null
@@ -141,10 +141,6 @@ const ProgressRingIcon = (props: {
         />
       ) : null}
     </svg>
-    <RefreshCw
-      aria-hidden="true"
-      className="absolute size-2.5 text-muted-foreground"
-    />
   </span>
 )
 

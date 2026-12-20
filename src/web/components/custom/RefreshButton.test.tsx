@@ -112,7 +112,7 @@ describe("RefreshButton", () => {
     // 已有时间戳直接进入等待态（不误闪「已更新」）
     expect(screen.getByText("5s 后")).toBeTruthy()
     expect(document.querySelector(".animate-refresh-ring")).toBeTruthy()
-    expect(document.querySelector("svg.lucide-refresh-cw")).toBeTruthy()
+    expect(document.querySelector("svg.lucide-refresh-cw")).toBeNull()
 
     act(() => {
       vi.advanceTimersByTime(2200)
