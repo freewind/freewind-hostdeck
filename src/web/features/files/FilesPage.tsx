@@ -52,9 +52,13 @@ import {
   useSyncExternalStore,
 } from "react"
 import { toast } from "sonner"
+import { DisksPanel } from "./DisksPanel"
+import { useDisks } from "./disksQueries"
 import {
   buildBreadcrumbs,
+  describeVolumeUsage,
   dirnameOf,
+  findMountVolume,
   getSmartFolderMeta,
   groupFinderItemsByDirectory,
   isDescendantPath,
@@ -142,7 +146,11 @@ const buildDeleteStateForItems = (
   }
 }
 
-export const FilesPage = () => {
+export const FilesPage = ({
+  onOpenCleanup,
+}: {
+  onOpenCleanup?: () => void
+}) => {
   const queryClient = useQueryClient()
   const isDesktop = useIsDesktop()
   const searchInputRef = useRef<HTMLInputElement | null>(null)
@@ -277,6 +285,17 @@ export const FilesPage = () => {
     search.query.trim().length > 0 ||
     search.ext.trim().length > 0 ||
     search.minSizeMb > 0
+
+  // 磁盘与卷视图与目录/智能分类共用标签页与前进后退历史，搜索优先切回文件结果。
+  const isDisksView = location.type === "disks" && !hasActiveSearch
+  const disksQuery = useDisks()
+  const mountedVolume = useMemo(
+    () =>
+      location.type === "directory"
+        ? findMountVolume(location.path, disksQuery.query.data?.volumes ?? [])
+        : null,
+    [location, disksQuery.query.data?.volumes]
+  )
 
   const [searchExpanded, setSearchExpanded] = useState(false)
   const locationKey = JSON.stringify(location)
@@ -1282,13 +1301,18 @@ export const FilesPage = () => {
         canGoForward={canGoForward}
         canGoParent={canGoParent}
         isDirectory={location.type === "directory" && !hasActiveSearch}
+        isDisksView={isDisksView}
         isCurrentDirFavorite={isCurrentDirFavorite}
         includeSubdirs={includeSubdirs}
         groupByDirectory={groupByDirectory}
         search={search}
         searchExpanded={searchExpanded}
         searchInputRef={searchInputRef}
-        refreshing={Boolean(activeQuery?.isFetching) || uploading}
+        refreshing={
+          isDisksView
+            ? disksQuery.query.isFetching
+            : Boolean(activeQuery?.isFetching) || uploading
+        }
         onToggleSidebar={() =>
           isDesktop ? toggleSidebar() : setMobileSidebarOpen((v) => !v)
         }
@@ -1312,7 +1336,9 @@ export const FilesPage = () => {
         onCreateFile={() => setCreateKind("file")}
         onUploadClick={() => uploadInputRef.current?.click()}
         onOpenGoToFolder={() => setGoToOpen(true)}
-        onRefresh={() => void invalidateFiles()}
+        onRefresh={() =>
+          isDisksView ? disksQuery.refresh() : void invalidateFiles()
+        }
         onSearchChange={updateSearch}
         onClearSearch={clearSearch}
         onToggleSearchExpanded={() => setSearchExpanded((v) => !v)}
@@ -1475,7 +1501,14 @@ export const FilesPage = () => {
               }
             }}
           >
-            {activeQuery?.isError ? (
+            {isDisksView ? (
+              <DisksPanel
+                onOpenDirectory={(path) =>
+                  navigate({ type: "directory", path })
+                }
+                onOpenCleanup={onOpenCleanup}
+              />
+            ) : activeQuery?.isError ? (
               <div className="p-4">
                 <Alert variant="destructive">
                   <AlertTriangle className="size-4" />
@@ -1578,7 +1611,10 @@ export const FilesPage = () => {
             )}
           </main>
 
-          {isDesktop && showInspector && extraPanes.length === 0 ? (
+          {isDesktop &&
+          showInspector &&
+          extraPanes.length === 0 &&
+          !isDisksView ? (
             <aside className="min-h-0 w-72 shrink-0 overflow-hidden border-l bg-muted/10">
               {inspectorNode}
             </aside>
@@ -1641,34 +1677,49 @@ export const FilesPage = () => {
         </div>
       ) : null}
 
-      {/* 底部状态栏 */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/30 px-3 py-1 text-[11px] text-muted-foreground select-none">
-        <div className="flex flex-wrap items-center gap-2">
-          <span>
-            {visibleStats.dirCount > 0 && visibleStats.fileCount > 0
-              ? `${visibleStats.dirCount.toLocaleString()} 个目录 · ${visibleStats.fileCount.toLocaleString()} 个文件`
-              : visibleStats.dirCount > 0
-                ? `${visibleStats.dirCount.toLocaleString()} 个目录`
-                : `${visibleStats.fileCount.toLocaleString()} 个文件`}
-            {visibleStats.fileTotalSize > 0
-              ? ` · ${formatBytes(visibleStats.fileTotalSize)}`
-              : ""}
-          </span>
-          {selectedItems.length > 0 ? (
+      {/* 底部状态栏（磁盘视图不展示文件统计） */}
+      {isDisksView ? null : (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/30 px-3 py-1 text-[11px] text-muted-foreground select-none">
+          <div className="flex flex-wrap items-center gap-2">
             <span>
-              · 已选 {selectedItems.length} 项（{formatBytes(selectedTotalSize)}
-              ）
+              {visibleStats.dirCount > 0 && visibleStats.fileCount > 0
+                ? `${visibleStats.dirCount.toLocaleString()} 个目录 · ${visibleStats.fileCount.toLocaleString()} 个文件`
+                : visibleStats.dirCount > 0
+                  ? `${visibleStats.dirCount.toLocaleString()} 个目录`
+                  : `${visibleStats.fileCount.toLocaleString()} 个文件`}
+              {visibleStats.fileTotalSize > 0
+                ? ` · ${formatBytes(visibleStats.fileTotalSize)}`
+                : ""}
             </span>
-          ) : null}
-          {clipboard ? (
-            <Badge variant="outline" className="h-4 px-1.5 text-[10px]">
-              剪贴板：{clipboard.mode === "copy" ? "拷贝" : "剪切"}{" "}
-              {clipboard.paths.length} 项
-              {clipboard.hostName ? `（${clipboard.hostName}）` : ""}
-            </Badge>
-          ) : null}
+            {selectedItems.length > 0 ? (
+              <span>
+                · 已选 {selectedItems.length} 项（
+                {formatBytes(selectedTotalSize)}）
+              </span>
+            ) : null}
+            {clipboard ? (
+              <Badge variant="outline" className="h-4 px-1.5 text-[10px]">
+                剪贴板：{clipboard.mode === "copy" ? "拷贝" : "剪切"}{" "}
+                {clipboard.paths.length} 项
+                {clipboard.hostName ? `（${clipboard.hostName}）` : ""}
+              </Badge>
+            ) : null}
+            {mountedVolume ? (
+              <button
+                type="button"
+                onClick={() => navigate({ type: "disks" })}
+                title="查看磁盘与卷"
+                className="flex cursor-pointer items-center gap-1 rounded border bg-background/70 px-1.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <HardDrive className="size-3" />
+                <span>
+                  {mountedVolume.name} · {describeVolumeUsage(mountedVolume)}
+                </span>
+              </button>
+            ) : null}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* 移动端侧边栏抽屉 */}
       <Sheet open={mobileSidebarOpen} onOpenChange={setMobileSidebarOpen}>

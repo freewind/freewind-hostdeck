@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+
+import { FEATURE_KEYS } from "@shared/features"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import {
   AppSidebar,
@@ -71,6 +73,24 @@ describe("AppSidebar", () => {
     expect(screen.getByText("文件管理")).toBeTruthy()
     expect(screen.getByText("网络与服务")).toBeTruthy()
     expect(screen.getByRole("button", { name: "关闭侧边栏" })).toBeTruthy()
+  })
+
+  it("不再提供独立的磁盘管理入口，搜索「磁盘」命中文件管理", () => {
+    expect(FEATURE_KEYS).not.toContain("disks")
+    const onSelect = vi.fn()
+
+    render(
+      <SidebarProvider>
+        <AppSidebar active="overview" onSelect={onSelect} />
+      </SidebarProvider>
+    )
+
+    const searchInput = screen.getByPlaceholderText("搜索功能…")
+    fireEvent.change(searchInput, { target: { value: "磁盘" } })
+
+    expect(screen.queryByText("磁盘管理")).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "文件管理" }))
+    expect(onSelect).toHaveBeenCalledWith("files")
   })
 
   it("按 enabledFeatures 过滤未启用功能并隐藏空分组", () => {

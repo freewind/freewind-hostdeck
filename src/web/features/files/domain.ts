@@ -2,7 +2,9 @@ import type {
   FileEntry,
   FsIndexBrowseNode,
   FsIndexSearchBody,
+  ManagedDiskVolume,
 } from "@shared/api-contract"
+import { formatBytes } from "@shared/format"
 import type {
   FinderFileCategory,
   FinderItem,
@@ -571,6 +573,7 @@ export const sortFinderItems = (
 }
 
 export const getLocationTitle = (location: FinderLocation): string => {
+  if (location.type === "disks") return "磁盘与卷"
   if (location.type === "smart")
     return getSmartFolderMeta(location.smartId).label
   const base = basenameOf(location.path)
@@ -586,12 +589,47 @@ export const isSameLocation = (
     return normalizePath(a.path) === normalizePath(b.path)
   }
   if (a.type === "smart" && b.type === "smart") return a.smartId === b.smartId
+  if (a.type === "disks" && b.type === "disks") return true
   return false
+}
+
+/** 卷容量的紧凑描述，侧栏与状态栏共用；容量未知时明确说明而不是报 0。 */
+export const describeVolumeUsage = (volume: ManagedDiskVolume): string => {
+  const available =
+    volume.availableBytes === null
+      ? null
+      : `可用 ${formatBytes(volume.availableBytes)}`
+  const total =
+    volume.totalBytes === null ? null : formatBytes(volume.totalBytes)
+  if (available && total) return `${available} / ${total}`
+  if (available) return available
+  if (total) return `总容量 ${total}`
+  return "容量未知"
+}
+
+/** 按最长挂载点前缀匹配路径所属的已挂载卷。 */
+export const findMountVolume = (
+  targetPath: string,
+  volumes: readonly ManagedDiskVolume[]
+): ManagedDiskVolume | null => {
+  let matched: ManagedDiskVolume | null = null
+  let matchedLength = -1
+  for (const volume of volumes) {
+    if (!volume.mountPoint) continue
+    const mountPoint = normalizePath(volume.mountPoint)
+    if (!isDescendantPath(mountPoint, targetPath)) continue
+    if (mountPoint.length > matchedLength) {
+      matched = volume
+      matchedLength = mountPoint.length
+    }
+  }
+  return matched
 }
 
 /** 根据默认 home 路径推导常见的 macOS 个人常用位置。 */
 export const buildDefaultMacPlaces = (
-  homePath: string
+  homePath: string,
+  options?: { includeRoot?: boolean }
 ): {
   path: string
   label: string
@@ -624,7 +662,9 @@ export const buildDefaultMacPlaces = (
       }
     )
   }
-  items.push({ path: SEP, label: "Macintosh HD", icon: "disk" })
+  if (options?.includeRoot ?? true) {
+    items.push({ path: SEP, label: "Macintosh HD", icon: "disk" })
+  }
   return items
 }
 

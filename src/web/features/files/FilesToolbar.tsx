@@ -82,6 +82,8 @@ type Props = {
   canGoForward: boolean
   canGoParent: boolean
   isDirectory: boolean
+  /** 当前为磁盘与卷视图：隐藏仅适用于文件列表的控件。 */
+  isDisksView: boolean
   isCurrentDirFavorite: boolean
   includeSubdirs: boolean
   groupByDirectory: boolean
@@ -152,6 +154,7 @@ export const FilesToolbar = ({
   canGoForward,
   canGoParent,
   isDirectory,
+  isDisksView,
   isCurrentDirFavorite,
   includeSubdirs,
   groupByDirectory,
@@ -234,19 +237,21 @@ export const FilesToolbar = ({
           >
             <ChevronRight className="size-3.5" />
           </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            disabled={!canGoParent}
-            onClick={onGoParent}
-            aria-label="向上"
-            title="向上一级 (⌘↑)"
-            className="gap-1 px-1.5"
-          >
-            <ArrowUp className="size-3.5" />
-            <span>向上</span>
-          </Button>
+          {isDisksView ? null : (
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              disabled={!canGoParent}
+              onClick={onGoParent}
+              aria-label="向上"
+              title="向上一级 (⌘↑)"
+              className="gap-1 px-1.5"
+            >
+              <ArrowUp className="size-3.5" />
+              <span>向上</span>
+            </Button>
+          )}
         </div>
 
         {/* 当前目录标题（点击可前往文件夹） + 收藏当前目录 */}
@@ -291,45 +296,47 @@ export const FilesToolbar = ({
         </div>
 
         {/* 展示模式切换（全局统一：列表 / 相册 / 树形） */}
-        <fieldset
-          aria-label="展示模式"
-          className="m-0 inline-flex items-center rounded-md border bg-muted/40 p-0.5"
-        >
-          {VIEW_MODE_ITEMS.map(({ mode, label, shortcut, icon: Icon }) => {
-            const active = viewMode === mode
-            return (
-              <Tooltip key={mode}>
-                <TooltipTrigger
-                  render={
-                    <Button
-                      type="button"
-                      variant={active ? "secondary" : "ghost"}
-                      size="xs"
-                      aria-label={`${label}视图`}
-                      aria-pressed={active}
-                      onClick={() => onViewModeChange(mode)}
-                      className={cn(
-                        "gap-1 px-2",
-                        active
-                          ? "bg-background text-foreground shadow-xs hover:bg-background"
-                          : "text-muted-foreground hover:text-foreground"
-                      )}
-                    >
-                      <Icon className="size-3.5" aria-hidden="true" />
-                      <span className="hidden sm:inline">{label}</span>
-                    </Button>
-                  }
-                />
-                <TooltipContent>
-                  {label}视图 ({shortcut})
-                </TooltipContent>
-              </Tooltip>
-            )
-          })}
-        </fieldset>
+        {isDisksView ? null : (
+          <fieldset
+            aria-label="展示模式"
+            className="m-0 inline-flex items-center rounded-md border bg-muted/40 p-0.5"
+          >
+            {VIEW_MODE_ITEMS.map(({ mode, label, shortcut, icon: Icon }) => {
+              const active = viewMode === mode
+              return (
+                <Tooltip key={mode}>
+                  <TooltipTrigger
+                    render={
+                      <Button
+                        type="button"
+                        variant={active ? "secondary" : "ghost"}
+                        size="xs"
+                        aria-label={`${label}视图`}
+                        aria-pressed={active}
+                        onClick={() => onViewModeChange(mode)}
+                        className={cn(
+                          "gap-1 px-2",
+                          active
+                            ? "bg-background text-foreground shadow-xs hover:bg-background"
+                            : "text-muted-foreground hover:text-foreground"
+                        )}
+                      >
+                        <Icon className="size-3.5" aria-hidden="true" />
+                        <span className="hidden sm:inline">{label}</span>
+                      </Button>
+                    }
+                  />
+                  <TooltipContent>
+                    {label}视图 ({shortcut})
+                  </TooltipContent>
+                </Tooltip>
+              )
+            })}
+          </fieldset>
+        )}
 
         {/* 排序菜单（树形视图自带独立排序条，列表与相册视图显示这里） */}
-        {viewMode !== "tree" ? (
+        {viewMode !== "tree" && !isDisksView ? (
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
@@ -397,7 +404,7 @@ export const FilesToolbar = ({
           </label>
         ) : null}
 
-        {viewMode !== "tree" ? (
+        {viewMode !== "tree" && !isDisksView ? (
           <label
             htmlFor="files-group-by-directory-switch"
             className="flex cursor-pointer items-center gap-1.5 rounded-md border bg-background/80 px-2 py-1 text-xs font-medium select-none"
@@ -466,20 +473,22 @@ export const FilesToolbar = ({
             <Compass className="size-4" />
           </Button>
 
-          <Button
-            type="button"
-            variant={showHidden ? "secondary" : "ghost"}
-            size="icon-sm"
-            onClick={onToggleShowHidden}
-            aria-label={showHidden ? "隐藏隐藏文件" : "显示隐藏文件"}
-            title="显示/隐藏隐藏文件 (⌘⇧.)"
-          >
-            {showHidden ? (
-              <Eye className="size-4" />
-            ) : (
-              <EyeOff className="size-4" />
-            )}
-          </Button>
+          {isDisksView ? null : (
+            <Button
+              type="button"
+              variant={showHidden ? "secondary" : "ghost"}
+              size="icon-sm"
+              onClick={onToggleShowHidden}
+              aria-label={showHidden ? "隐藏隐藏文件" : "显示隐藏文件"}
+              title="显示/隐藏隐藏文件 (⌘⇧.)"
+            >
+              {showHidden ? (
+                <Eye className="size-4" />
+              ) : (
+                <EyeOff className="size-4" />
+              )}
+            </Button>
+          )}
 
           <RefreshButton
             variant="ghost"
@@ -490,7 +499,7 @@ export const FilesToolbar = ({
             title="刷新当前视图"
           />
 
-          {onAddHostPane && hostOptions.length > 0 ? (
+          {!isDisksView && onAddHostPane && hostOptions.length > 0 ? (
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
@@ -591,16 +600,18 @@ export const FilesToolbar = ({
             </InputGroupAddon>
           </InputGroup>
 
-          <Button
-            type="button"
-            variant={showInspector ? "secondary" : "ghost"}
-            size="icon-sm"
-            onClick={onToggleInspector}
-            aria-label="切换预览检验器"
-            title="显示/隐藏预览检验器 (⌘I)"
-          >
-            <PanelRight className="size-4" />
-          </Button>
+          {isDisksView ? null : (
+            <Button
+              type="button"
+              variant={showInspector ? "secondary" : "ghost"}
+              size="icon-sm"
+              onClick={onToggleInspector}
+              aria-label="切换预览检验器"
+              title="显示/隐藏预览检验器 (⌘I)"
+            >
+              <PanelRight className="size-4" />
+            </Button>
+          )}
         </div>
       </div>
 

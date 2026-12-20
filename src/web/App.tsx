@@ -34,7 +34,6 @@ import { CertificatesPage } from "@web/features/certificates/CertificatesPage"
 import { CleanupPage } from "@web/features/cleanup/CleanupPage"
 import { DashboardPage } from "@web/features/dashboard/DashboardPage"
 import { DatabasePage } from "@web/features/database/DatabasePage"
-import { DisksPage } from "@web/features/disks/DisksPage"
 import { DockerPage } from "@web/features/docker/DockerPage"
 import { FilesPage } from "@web/features/files"
 import { FirewallPage } from "@web/features/firewall/FirewallPage"
@@ -505,7 +504,11 @@ export const App = () => {
                       {effectiveFeature === "overview" ? (
                         <DashboardPage />
                       ) : null}
-                      {effectiveFeature === "files" ? <FilesPage /> : null}
+                      {effectiveFeature === "files" ? (
+                        <FilesPage
+                          onOpenCleanup={() => selectFeature("cleanup")}
+                        />
+                      ) : null}
                       {effectiveFeature === "fs-index" ? <FsIndexPage /> : null}
                       {effectiveFeature === "processes" ? (
                         <ProcessesPage />
@@ -528,11 +531,6 @@ export const App = () => {
                       ) : null}
                       {effectiveFeature === "hardware" ? (
                         <HardwarePage />
-                      ) : null}
-                      {effectiveFeature === "disks" ? (
-                        <DisksPage
-                          onOpenCleanup={() => selectFeature("cleanup")}
-                        />
                       ) : null}
                       {effectiveFeature === "cleanup" ? <CleanupPage /> : null}
                       {effectiveFeature === "network" ? (

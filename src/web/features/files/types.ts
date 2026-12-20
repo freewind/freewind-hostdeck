@@ -19,6 +19,7 @@ export type SmartFolderId =
 export type FinderLocation =
   | { type: "directory"; path: string }
   | { type: "smart"; smartId: SmartFolderId }
+  | { type: "disks" }
 
 export type FinderPreviewKind =
   | "image"

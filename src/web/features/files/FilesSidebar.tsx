@@ -1,3 +1,5 @@
+import type { DiskActionBody, ManagedDiskVolume } from "@shared/api-contract"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { Badge } from "@web/components/ui/badge"
 import { ScrollArea } from "@web/components/ui/scroll-area"
 import { cn } from "@web/lib/utils"
@@ -5,6 +7,7 @@ import {
   Clock,
   Code2,
   Download,
+  Eject,
   FileArchive,
   FileText,
   Film,
@@ -16,13 +19,17 @@ import {
   Monitor,
   Music,
   PinOff,
+  RotateCcw,
   Scale,
   Sparkles,
   Trash2,
+  Unplug,
 } from "lucide-react"
 import { useState } from "react"
+import { useDisks } from "./disksQueries"
 import {
   buildDefaultMacPlaces,
+  describeVolumeUsage,
   isSameLocation,
   joinPath,
   normalizePath,
@@ -64,6 +71,25 @@ type Props = {
 
 const DRAG_MIME = "application/x-hostdeck-finder-paths"
 
+const DISK_ACTION_LABEL: Record<DiskActionBody["action"], string> = {
+  mount: "挂载",
+  unmount: "卸载",
+  eject: "推出",
+}
+
+/** 已挂载卷优先，其次未挂载卷；同为已挂载时系统根卷排最后。 */
+const sortVolumes = (
+  volumes: readonly ManagedDiskVolume[]
+): ManagedDiskVolume[] =>
+  [...volumes].sort((a, b) => {
+    const aMounted = a.mountPoint !== null
+    const bMounted = b.mountPoint !== null
+    if (aMounted !== bMounted) return aMounted ? -1 : 1
+    if (a.mountPoint === "/" && b.mountPoint !== "/") return 1
+    if (b.mountPoint === "/" && a.mountPoint !== "/") return -1
+    return a.name.localeCompare(b.name, "zh-CN")
+  })
+
 const parseDraggedPaths = (dt: DataTransfer): string[] => {
   const raw = dt.getData(DRAG_MIME)
   if (!raw) return []
@@ -89,7 +115,21 @@ export const FinderSidebar = ({
   onDropToPath,
 }: Props) => {
   const [dropTarget, setDropTarget] = useState<string | null>(null)
-  const defaultPlaces = buildDefaultMacPlaces(homePath)
+  const { query: disksQuery, action: diskAction } = useDisks()
+  const [pendingDisk, setPendingDisk] = useState<{
+    action: DiskActionBody["action"]
+    volume: ManagedDiskVolume
+  } | null>(null)
+  const diskVolumes = disksQuery.data?.volumes ?? []
+  // 磁盘区已列出挂载于 / 的真实卷时，个人收藏不再重复渲染根目录入口。
+  const hasRootVolume = diskVolumes.some(
+    (volume) =>
+      volume.mountPoint !== null && normalizePath(volume.mountPoint) === "/"
+  )
+  const defaultPlaces = buildDefaultMacPlaces(homePath, {
+    includeRoot: !hasRootVolume,
+  })
+  const sortedVolumes = sortVolumes(diskVolumes)
   const normalizedHome = normalizePath(homePath)
   const resolvedTrashPath =
     trashPath && trashPath.trim().length > 0
@@ -169,6 +209,161 @@ export const FinderSidebar = ({
     )
   }
 
+  const renderVolumeRow = (volume: ManagedDiskVolume) => {
+    const mountPoint = volume.mountPoint
+      ? normalizePath(volume.mountPoint)
+      : null
+    const loc: FinderLocation = mountPoint
+      ? { type: "directory", path: mountPoint }
+      : { type: "disks" }
+    const active = isSameLocation(activeLocation, loc)
+    const percent = volume.capacityPercent ?? 0
+    return (
+      <fieldset
+        key={volume.id}
+        aria-label={volume.name}
+        className={cn(
+          "m-0 flex min-w-0 flex-1 flex-col gap-1 rounded-md border-0 px-2 py-1.5 text-xs transition-colors",
+          active
+            ? "bg-primary/12 font-medium text-primary"
+            : "text-foreground/85 hover:bg-muted/70",
+          mountPoint !== null &&
+            dropTarget === mountPoint &&
+            "bg-primary/15 ring-2 ring-primary"
+        )}
+        onDragOver={
+          mountPoint
+            ? (event) => {
+                event.preventDefault()
+                event.dataTransfer.dropEffect = event.altKey ? "copy" : "move"
+                setDropTarget(mountPoint)
+              }
+            : undefined
+        }
+        onDragLeave={
+          mountPoint
+            ? () => {
+                if (dropTarget === mountPoint) setDropTarget(null)
+              }
+            : undefined
+        }
+        onDrop={
+          mountPoint
+            ? (event) => {
+                event.preventDefault()
+                setDropTarget(null)
+                const paths = parseDraggedPaths(event.dataTransfer)
+                if (paths.length > 0) {
+                  onDropToPath(mountPoint, paths, event.altKey)
+                }
+              }
+            : undefined
+        }
+      >
+        <div className="flex min-w-0 items-center gap-1.5">
+          <button
+            type="button"
+            className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left"
+            onClick={() => onSelect(loc)}
+            onAuxClick={(event) => {
+              if (event.button === 1) {
+                event.preventDefault()
+                onOpenInNewTab(loc)
+              }
+            }}
+            title={mountPoint ?? "查看磁盘与卷"}
+          >
+            <HardDrive
+              className={cn(
+                "size-3.5 shrink-0",
+                active ? "text-primary" : "text-sky-500"
+              )}
+            />
+            <span className="truncate">{volume.name}</span>
+          </button>
+          {volume.canMount ? (
+            <button
+              type="button"
+              aria-label={`挂载 ${volume.name}`}
+              title={`挂载 ${volume.name}`}
+              disabled={diskAction.isPending}
+              className="shrink-0 cursor-pointer rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-default disabled:opacity-50"
+              onClick={() => setPendingDisk({ action: "mount", volume })}
+            >
+              <RotateCcw className="size-3" />
+            </button>
+          ) : null}
+          {volume.canUnmount ? (
+            <button
+              type="button"
+              aria-label={`卸载 ${volume.name}`}
+              title={`卸载 ${volume.name}`}
+              disabled={diskAction.isPending}
+              className="shrink-0 cursor-pointer rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-default disabled:opacity-50"
+              onClick={() => setPendingDisk({ action: "unmount", volume })}
+            >
+              <Unplug className="size-3" />
+            </button>
+          ) : null}
+          {volume.canEject ? (
+            <button
+              type="button"
+              aria-label={`推出 ${volume.name}`}
+              title={`推出 ${volume.name}`}
+              disabled={diskAction.isPending}
+              className="shrink-0 cursor-pointer rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-default disabled:opacity-50"
+              onClick={() => setPendingDisk({ action: "eject", volume })}
+            >
+              <Eject className="size-3" />
+            </button>
+          ) : null}
+        </div>
+        {mountPoint ? (
+          <div className="flex flex-col gap-0.5">
+            <div className="h-1 w-full overflow-hidden rounded-full bg-muted">
+              <div
+                className={cn(
+                  "h-full rounded-full",
+                  percent >= 90
+                    ? "bg-red-500"
+                    : percent >= 75
+                      ? "bg-amber-500"
+                      : "bg-emerald-500"
+                )}
+                style={{ width: `${Math.min(100, Math.max(0, percent))}%` }}
+              />
+            </div>
+            <span className="truncate text-[10px] text-muted-foreground">
+              {describeVolumeUsage(volume)}
+            </span>
+          </div>
+        ) : (
+          <span className="pl-5.5 text-[10px] text-muted-foreground">
+            未挂载
+          </span>
+        )}
+        {pendingDisk?.volume.id === volume.id ? (
+          <ConfirmMenu
+            open
+            onOpenChange={(open) => {
+              if (!open) setPendingDisk(null)
+            }}
+            actionText={DISK_ACTION_LABEL[pendingDisk.action]}
+            variant={pendingDisk.action === "mount" ? "default" : "destructive"}
+            busy={diskAction.isPending}
+            onConfirm={() => {
+              diskAction.mutate({
+                action: pendingDisk.action,
+                id: pendingDisk.volume.id,
+              })
+              setPendingDisk(null)
+            }}
+          />
+        ) : null}
+      </fieldset>
+    )
+  }
+
   return (
     <ScrollArea className="h-full">
       <div className="flex flex-col gap-4 p-2.5 select-none">
@@ -185,6 +380,49 @@ export const FinderSidebar = ({
               renderDropRow(fav.path, fav.label, FolderHeart, true)
             )}
           </div>
+        </div>
+
+        {/* 磁盘与卷（挂载卷直达目录，未挂载卷径至管理视图） */}
+        <div>
+          <div className="mb-1 flex items-center justify-between px-2">
+            <span className="text-[11px] font-semibold tracking-wide text-muted-foreground">
+              磁盘与卷
+            </span>
+            <button
+              type="button"
+              aria-label="管理磁盘与卷"
+              title="管理磁盘与卷"
+              className={cn(
+                "cursor-pointer rounded px-1 text-[11px] transition-colors hover:text-foreground",
+                isSameLocation(activeLocation, { type: "disks" })
+                  ? "font-medium text-primary"
+                  : "text-muted-foreground"
+              )}
+              onClick={() => onSelect({ type: "disks" })}
+            >
+              管理
+            </button>
+          </div>
+          {disksQuery.isError ? (
+            <div className="flex items-center gap-1.5 px-2 text-[11px] text-muted-foreground">
+              <span>读取磁盘失败</span>
+              <button
+                type="button"
+                className="cursor-pointer underline hover:text-foreground"
+                onClick={() => void disksQuery.refetch()}
+              >
+                重试
+              </button>
+            </div>
+          ) : sortedVolumes.length === 0 ? (
+            <div className="px-2 text-[11px] text-muted-foreground">
+              {disksQuery.isLoading ? "正在读取磁盘…" : "未读取到磁盘卷"}
+            </div>
+          ) : (
+            <div className="flex flex-col gap-0.5">
+              {sortedVolumes.map(renderVolumeRow)}
+            </div>
+          )}
         </div>
 
         {/* 回收站（系统废纸篓） */}

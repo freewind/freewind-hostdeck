@@ -1,7 +1,6 @@
 import type { DiskActionBody, ManagedDiskVolume } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
@@ -21,14 +20,14 @@ import {
 import { Skeleton } from "@web/components/ui/skeleton"
 import {
   Eject,
-  HardDrive,
+  FolderOpen,
   RotateCcw,
   Sparkles,
   TriangleAlert,
   Unplug,
 } from "lucide-react"
 import { useState } from "react"
-import { useDisks } from "./queries"
+import { useDisks } from "./disksQueries"
 
 const ACTION_META: Record<
   DiskActionBody["action"],
@@ -76,11 +75,13 @@ const CapacityBar = ({ volume }: { volume: ManagedDiskVolume }) => {
   )
 }
 
-export const DisksPage = ({
-  onOpenCleanup,
-}: {
+type Props = {
+  /** 从卷卡片跳回该挂载点的目录浏览。 */
+  onOpenDirectory: (path: string) => void
   onOpenCleanup?: () => void
-}) => {
+}
+
+export const DisksPanel = ({ onOpenDirectory, onOpenCleanup }: Props) => {
   const { query, action, refresh } = useDisks()
   const [pending, setPending] = useState<{
     action: DiskActionBody["action"]
@@ -106,21 +107,24 @@ export const DisksPage = ({
   const pendingMeta = pending ? ACTION_META[pending.action] : null
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex flex-col gap-2 border-b px-4 py-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <HardDrive className="size-4" />
-          <PageHeader title="磁盘管理" loading={query.isLoading} />
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <div className="flex flex-col gap-1.5 border-b px-4 py-2">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          {data ? (
+            <Badge variant="secondary">
+              {data.platform === "darwin"
+                ? "macOS"
+                : data.platform === "linux"
+                  ? "Linux"
+                  : data.platform}
+            </Badge>
+          ) : null}
+          <span>卷 {volumes.length} 个</span>
+          <span>块设备 {devices.length} 个</span>
+          <span>
+            未挂载卷 {volumes.filter((item) => !item.mountPoint).length} 个
+          </span>
           <div className="ml-auto flex items-center gap-2">
-            {data ? (
-              <Badge variant="secondary">
-                {data.platform === "darwin"
-                  ? "macOS"
-                  : data.platform === "linux"
-                    ? "Linux"
-                    : data.platform}
-              </Badge>
-            ) : null}
             {onOpenCleanup ? (
               <Button size="sm" variant="outline" onClick={onOpenCleanup}>
                 <Sparkles />
@@ -134,16 +138,9 @@ export const DisksPage = ({
             />
           </div>
         </div>
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-          <span>卷 {volumes.length} 个</span>
-          <span>块设备 {devices.length} 个</span>
-          <span>
-            未挂载卷 {volumes.filter((item) => !item.mountPoint).length} 个
-          </span>
-        </div>
-      </header>
+      </div>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
         {query.isLoading ? (
           <div className="grid gap-3 md:grid-cols-2">
             {Array.from({ length: 4 }, (_, index) => `skeleton-${index}`).map(
@@ -236,6 +233,19 @@ export const DisksPage = ({
                           <CapacityBar volume={volume} />
                         ) : null}
                         <div className="flex flex-wrap gap-2">
+                          {volume.mountPoint ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() =>
+                                onOpenDirectory(volume.mountPoint ?? "/")
+                              }
+                              aria-label={`浏览 ${volume.name}`}
+                            >
+                              <FolderOpen />
+                              浏览
+                            </Button>
+                          ) : null}
                           {volume.canMount ? (
                             <Button
                               size="sm"

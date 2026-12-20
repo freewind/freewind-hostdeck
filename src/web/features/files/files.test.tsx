@@ -1,5 +1,9 @@
 // @vitest-environment jsdom
-import type { FileEntry, FsIndexBrowseNode } from "@shared/api-contract"
+import type {
+  FileEntry,
+  FsIndexBrowseNode,
+  ManagedDiskVolume,
+} from "@shared/api-contract"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import {
   cleanup,
@@ -14,9 +18,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
   buildBreadcrumbs,
   getFileCategory,
+  getLocationTitle,
   getPreviewKind,
   getSmartFolderMeta,
   groupFinderItemsByDirectory,
+  isSameLocation,
   mergeDirectoryItems,
   sortFinderItems,
   summarizeFinderItems,
@@ -31,6 +37,8 @@ const mockBrowseFsIndex = vi.fn()
 const mockSearchFsIndex = vi.fn()
 const mockFetchFsIndexStatus = vi.fn()
 const mockDeleteEntries = vi.fn()
+const mockFetchDisksOverview = vi.fn()
+const mockRunDiskAction = vi.fn()
 
 vi.mock("@shared/client-api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@shared/client-api")>()
@@ -41,6 +49,8 @@ vi.mock("@shared/client-api", async (importOriginal) => {
     searchFsIndex: (...args: unknown[]) => mockSearchFsIndex(...args),
     fetchFsIndexStatus: (...args: unknown[]) => mockFetchFsIndexStatus(...args),
     deleteEntries: (...args: unknown[]) => mockDeleteEntries(...args),
+    fetchDisksOverview: (...args: unknown[]) => mockFetchDisksOverview(...args),
+    runDiskAction: (...args: unknown[]) => mockRunDiskAction(...args),
   }
 })
 
@@ -60,6 +70,26 @@ const makeFile = (
   fileCount: null,
   dirCount: null,
   indexed: true,
+})
+
+const GB = 1024 ** 3
+
+const makeVolume = (
+  overrides: Partial<ManagedDiskVolume> & Pick<ManagedDiskVolume, "id" | "name">
+): ManagedDiskVolume => ({
+  device: `/dev/${overrides.id}`,
+  mountPoint: "/",
+  fileSystem: "apfs",
+  totalBytes: 500 * GB,
+  usedBytes: 380 * GB,
+  availableBytes: 120 * GB,
+  capacityPercent: 76,
+  removable: false,
+  internal: true,
+  canMount: false,
+  canUnmount: false,
+  canEject: false,
+  ...overrides,
 })
 
 describe("files domain & resultTree", () => {
@@ -183,6 +213,14 @@ describe("files domain & resultTree", () => {
     ])
   })
 
+  it("磁盘视图的位置标题与位置同一性判断", () => {
+    expect(getLocationTitle({ type: "disks" })).toBe("磁盘与卷")
+    expect(isSameLocation({ type: "disks" }, { type: "disks" })).toBe(true)
+    expect(
+      isSameLocation({ type: "disks" }, { type: "directory", path: "/" })
+    ).toBe(false)
+  })
+
   it("buildResultTree 正确构建剪枝目录树、折叠单子链并按总大小排序", () => {
     const items = [
       makeFile("/Users/tester/Movies/trip/a.mp4", 100),
@@ -238,6 +276,15 @@ describe("FilesPage", () => {
   beforeEach(() => {
     window.localStorage.clear()
     useFilesLocalStore.setState({
+      tabs: [
+        {
+          id: "test-tab",
+          location: { type: "directory", path: "/" },
+          history: [{ type: "directory", path: "/" }],
+          historyIndex: 0,
+        },
+      ],
+      activeTabId: "test-tab",
       viewMode: "list",
       treeSortBy: "size",
       treeCompact: true,
@@ -249,6 +296,14 @@ describe("FilesPage", () => {
       initializedRoot: false,
       favorites: [],
       clipboard: null,
+      search: {
+        query: "",
+        scope: "global",
+        mode: "fuzzy",
+        kind: "all",
+        ext: "",
+        minSizeMb: 0,
+      },
     })
 
     Element.prototype.getAnimations = () => []
@@ -384,6 +439,57 @@ describe("FilesPage", () => {
         partial: [],
       },
     })
+    mockFetchDisksOverview.mockResolvedValue({
+      platform: "darwin",
+      sampledAt: 1700000000,
+      note: null,
+      volumes: [
+        makeVolume({ id: "/", name: "Macintosh HD" }),
+        makeVolume({
+          id: "/Volumes/Data",
+          name: "Data",
+          mountPoint: "/Volumes/Data",
+          fileSystem: "exfat",
+          totalBytes: 200 * GB,
+          usedBytes: 80 * GB,
+          availableBytes: 120 * GB,
+          capacityPercent: 40,
+          removable: true,
+          internal: false,
+          canUnmount: true,
+          canEject: true,
+        }),
+        makeVolume({
+          id: "disk3",
+          name: "USB Drive",
+          mountPoint: null,
+          totalBytes: 64 * GB,
+          usedBytes: null,
+          availableBytes: null,
+          capacityPercent: null,
+          removable: true,
+          internal: false,
+          canMount: true,
+        }),
+      ],
+      devices: [
+        {
+          id: "dev-1",
+          device: "/dev/disk1",
+          name: "APPLE SSD",
+          model: "AP1024",
+          serial: null,
+          sizeBytes: 500 * GB,
+          type: "disk",
+          fileSystem: null,
+          label: null,
+          mountPoints: ["/"],
+          removable: false,
+          internal: true,
+        },
+      ],
+    })
+    mockRunDiskAction.mockResolvedValue({ message: "操作完成" })
   })
 
   afterEach(() => {
@@ -391,14 +497,14 @@ describe("FilesPage", () => {
     vi.clearAllMocks()
   })
 
-  const renderPage = () => {
+  const renderPage = (props: { onOpenCleanup?: () => void } = {}) => {
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     })
     return render(
       <QueryClientProvider client={client}>
         <TooltipProvider>
-          <FilesPage />
+          <FilesPage {...props} />
         </TooltipProvider>
       </QueryClientProvider>
     )
@@ -564,5 +670,120 @@ describe("FilesPage", () => {
         })
       )
     })
+  })
+
+  it("侧栏磁盘与卷分区展示卷与容量，根目录入口不重复", async () => {
+    renderPage()
+    expect(await screen.findByText("Projects")).toBeTruthy()
+
+    expect(await screen.findByText("Data")).toBeTruthy()
+    expect(screen.getByText("可用 120 GB / 200 GB")).toBeTruthy()
+    expect(screen.getByText("USB Drive")).toBeTruthy()
+    expect(screen.getByText("未挂载")).toBeTruthy()
+
+    // 磁盘区已列出挂载于 / 的真实卷，个人收藏不再重复渲染 Macintosh HD
+    expect(screen.getAllByRole("group", { name: "Macintosh HD" })).toHaveLength(
+      1
+    )
+  })
+
+  it("点击已挂载卷直接导航到挂载点目录", async () => {
+    renderPage()
+    await screen.findByText("Data")
+
+    fireEvent.click(screen.getByRole("button", { name: "Data" }))
+
+    await waitFor(() => {
+      expect(mockFetchDirectory).toHaveBeenCalledWith(
+        "/Volumes/Data",
+        undefined
+      )
+    })
+  })
+
+  it("点击管理磁盘与卷进入磁盘视图，块设备完整且可点浏览回到目录", async () => {
+    renderPage()
+    expect(await screen.findByText("Projects")).toBeTruthy()
+
+    fireEvent.click(screen.getByRole("button", { name: "管理磁盘与卷" }))
+
+    expect(await screen.findByRole("button", { name: "磁盘与卷" })).toBeTruthy()
+    expect(screen.getByText("块设备")).toBeTruthy()
+    expect(screen.getByText("/dev/disk1")).toBeTruthy()
+    // 磁盘视图隐藏仅适用于文件列表的控件
+    expect(screen.queryByRole("button", { name: "列表视图" })).toBeNull()
+    expect(screen.queryByRole("switch", { name: "按目录分组" })).toBeNull()
+    expect(
+      screen.queryByRole("button", { name: "将当前目录添加到个人收藏" })
+    ).toBeNull()
+
+    // 从卷卡片点「浏览」直接回到挂载目录
+    fireEvent.click(await screen.findByRole("button", { name: "浏览 Data" }))
+    await waitFor(() => {
+      expect(mockFetchDirectory).toHaveBeenCalledWith(
+        "/Volumes/Data",
+        undefined
+      )
+    })
+  })
+
+  it("卸载/推出/挂载先弹二次确认，确认后才调用 runDiskAction", async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText("Data")
+
+    await user.click(screen.getByRole("button", { name: "卸载 Data" }))
+    expect(mockRunDiskAction).not.toHaveBeenCalled()
+    await user.click(await screen.findByRole("menuitem", { name: "卸载" }))
+    await waitFor(() => {
+      expect(mockRunDiskAction).toHaveBeenCalledWith(
+        { action: "unmount", id: "/Volumes/Data" },
+        expect.anything()
+      )
+    })
+
+    mockRunDiskAction.mockClear()
+    await user.click(screen.getByRole("button", { name: "推出 Data" }))
+    expect(mockRunDiskAction).not.toHaveBeenCalled()
+    await user.click(await screen.findByRole("menuitem", { name: "推出" }))
+    await waitFor(() => {
+      expect(mockRunDiskAction).toHaveBeenCalledWith(
+        { action: "eject", id: "/Volumes/Data" },
+        expect.anything()
+      )
+    })
+
+    mockRunDiskAction.mockClear()
+    await user.click(screen.getByRole("button", { name: "挂载 USB Drive" }))
+    expect(mockRunDiskAction).not.toHaveBeenCalled()
+    await user.click(await screen.findByRole("menuitem", { name: "挂载" }))
+    await waitFor(() => {
+      expect(mockRunDiskAction).toHaveBeenCalledWith(
+        { action: "mount", id: "disk3" },
+        expect.anything()
+      )
+    })
+  })
+
+  it("浏览目录时底部状态栏显示所属卷可用空间，点击跳到磁盘视图", async () => {
+    renderPage()
+    expect(await screen.findByText("Projects")).toBeTruthy()
+
+    const usage = await screen.findByRole("button", {
+      name: "Macintosh HD · 可用 120 GB / 500 GB",
+    })
+    fireEvent.click(usage)
+
+    expect(await screen.findByRole("button", { name: "磁盘与卷" })).toBeTruthy()
+    expect(screen.getByText("块设备")).toBeTruthy()
+  })
+
+  it("磁盘视图的「空间清理」按钮触发 onOpenCleanup", async () => {
+    const onOpenCleanup = vi.fn()
+    useFilesLocalStore.getState().navigate({ type: "disks" })
+    renderPage({ onOpenCleanup })
+
+    fireEvent.click(await screen.findByRole("button", { name: "空间清理" }))
+    expect(onOpenCleanup).toHaveBeenCalled()
   })
 })
