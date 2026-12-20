@@ -34,6 +34,7 @@ import {
   importFlClashBuilderRuntime,
   importFlClashRuleSet,
   previewFlClashProfile,
+  restartFlClash,
   selectFlClashProxy,
   setFlClashMode,
   testFlClashProxyDelay,
@@ -421,6 +422,17 @@ export const usePreviewFlClashProfile = () =>
     mutationFn: (id: string) => previewFlClashProfile(id),
     retry: false,
   })
+
+export const useRestartFlClash = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => restartFlClash(),
+    retry: false,
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: flclashKeys.all })
+    },
+  })
+}
 
 export const useApplyFlClashProfile = () => {
   const queryClient = useQueryClient()

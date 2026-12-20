@@ -29,6 +29,7 @@ import {
   updateFlClashLanSubscription,
 } from "./lan-subscription"
 import { FlClashRuleSetStore } from "./rule-sets-store"
+import { restartFlClashService } from "./service"
 
 const tempDirs: string[] = []
 
@@ -743,5 +744,80 @@ describe("FlClash proxy delay routing", () => {
       if (prevSecret === undefined) delete process.env.FLCLASH_SECRET
       else process.env.FLCLASH_SECRET = prevSecret
     }
+  })
+})
+
+describe("restartFlClashService", () => {
+  it("拒绝非 Linux 或 FlClash 托管宿主", async () => {
+    await expect(
+      restartFlClashService({ platform: "darwin", clientKind: "mihomo" })
+    ).rejects.toMatchObject({ status: 409 })
+
+    await expect(
+      restartFlClashService({ platform: "linux", clientKind: "flclash" })
+    ).rejects.toMatchObject({ status: 409 })
+  })
+
+  it("在 Linux 独立 Mihomo 宿主调用免密 sudo systemctl restart", async () => {
+    const calls: Array<{ file: string; args: string[] }> = []
+    const message = await restartFlClashService({
+      platform: "linux",
+      clientKind: "mihomo",
+      sudoBin: "/usr/bin/sudo",
+      systemctlBin: "/usr/bin/systemctl",
+      run: async (file, args) => {
+        calls.push({ file, args })
+      },
+    })
+
+    expect(calls).toEqual([
+      {
+        file: "/usr/bin/sudo",
+        args: ["-n", "/usr/bin/systemctl", "restart", "mihomo.service"],
+      },
+    ])
+    expect(message).toBe("已重启 Mihomo 服务（mihomo.service）")
+  })
+
+  it("将 sudo 无权限、服务缺失与超时分别映射为 403 / 404 / 未知结果 500", async () => {
+    await expect(
+      restartFlClashService({
+        platform: "linux",
+        clientKind: "mihomo",
+        run: async () => {
+          throw Object.assign(new Error("sudo failed"), {
+            stderr: "sudo: a password is required",
+          })
+        },
+      })
+    ).rejects.toMatchObject({ status: 403 })
+
+    await expect(
+      restartFlClashService({
+        platform: "linux",
+        clientKind: "mihomo",
+        run: async () => {
+          throw Object.assign(new Error("systemctl failed"), {
+            stderr: "Unit mihomo.service could not be found.",
+          })
+        },
+      })
+    ).rejects.toMatchObject({ status: 404 })
+
+    await expect(
+      restartFlClashService({
+        platform: "linux",
+        clientKind: "mihomo",
+        run: async () => {
+          throw Object.assign(new Error("timeout"), {
+            killed: true,
+            code: "ETIMEDOUT",
+          })
+        },
+      })
+    ).rejects.toMatchObject({
+      status: 500,
+      message: "重启 Mihomo 超时，结果未知，请重新读取状态核实",
+    })
   })
 })

@@ -1,4 +1,10 @@
-import { PublicOperationError } from "@server/common/public-error"
+import { execFile } from "node:child_process"
+import { existsSync } from "node:fs"
+import { promisify } from "node:util"
+import {
+  describeDetailedError,
+  PublicOperationError,
+} from "@server/common/public-error"
 import type {
   FlClashAvailability,
   FlClashConnection,
@@ -45,6 +51,7 @@ import {
   testControllerDelay,
   updateControllerProvider,
 } from "./controller"
+import { resetControllerTarget } from "./discovery"
 import {
   loadGeositeCategories,
   readFlClashAsn,
@@ -761,6 +768,102 @@ export const updateFlClashProviders = async (
     failedCount,
     results,
   }
+}
+
+const execFileAsync = promisify(execFile)
+
+const MIHOMO_SYSTEMD_UNIT = "mihomo.service"
+const MIHOMO_RESTART_TIMEOUT_MS = 20_000
+const MIHOMO_RESTART_MAX_BUFFER = 256 * 1024
+
+type RestartCommandRunner = (
+  file: string,
+  args: string[],
+  options: { timeout: number; maxBuffer: number }
+) => Promise<unknown>
+
+const defaultRestartRunner: RestartCommandRunner = (file, args, options) =>
+  execFileAsync(file, args, options)
+
+const isSudoPermissionError = (detail: string): boolean =>
+  /password is required|a terminal is required|not allowed|permission denied|access denied|interactive authentication required/i.test(
+    detail
+  )
+
+const isUnitNotFoundError = (detail: string): boolean =>
+  /unit .* not found|could not be found|no such file or directory/i.test(detail)
+
+/**
+ * 通过免密 sudo 重启 Linux systemd 上的独立 Mihomo 服务，
+ * 用于重建代理组内存状态（例如清理 url-test 的悬空节点指针）。
+ */
+export const restartFlClashService = async (deps?: {
+  platform?: NodeJS.Platform
+  clientKind?: FlClashStatus["clientKind"]
+  systemctlBin?: string
+  sudoBin?: string
+  run?: RestartCommandRunner
+}): Promise<string> => {
+  const platform = deps?.platform ?? process.platform
+  if (platform !== "linux") {
+    throw new PublicOperationError(
+      409,
+      "仅支持在 Linux systemd 宿主机上重启 Mihomo 服务"
+    )
+  }
+  const clientKind = deps?.clientKind ?? detectProxyClientKind()
+  if (clientKind !== "mihomo") {
+    throw new PublicOperationError(
+      409,
+      "当前宿主为 FlClash 托管模式，不支持重启独立 Mihomo 服务"
+    )
+  }
+
+  const systemctlBin =
+    deps?.systemctlBin ??
+    (existsSync("/usr/bin/systemctl") ? "/usr/bin/systemctl" : "systemctl")
+  const sudoBin =
+    deps?.sudoBin ?? (existsSync("/usr/bin/sudo") ? "/usr/bin/sudo" : "sudo")
+  const run = deps?.run ?? defaultRestartRunner
+
+  try {
+    await run(sudoBin, ["-n", systemctlBin, "restart", MIHOMO_SYSTEMD_UNIT], {
+      timeout: MIHOMO_RESTART_TIMEOUT_MS,
+      maxBuffer: MIHOMO_RESTART_MAX_BUFFER,
+    })
+  } catch (error) {
+    const timedOut =
+      typeof error === "object" &&
+      error !== null &&
+      (("killed" in error && error.killed === true) ||
+        ("code" in error && error.code === "ETIMEDOUT"))
+    if (timedOut) {
+      throw new PublicOperationError(
+        500,
+        "重启 Mihomo 超时，结果未知，请重新读取状态核实"
+      )
+    }
+    const detail = describeDetailedError(error)
+    if (isSudoPermissionError(detail)) {
+      throw new PublicOperationError(
+        403,
+        "当前用户无权免密重启 mihomo.service，请检查 sudoers 或 polkit 配置"
+      )
+    }
+    if (isUnitNotFoundError(detail)) {
+      throw new PublicOperationError(
+        404,
+        `未找到 ${MIHOMO_SYSTEMD_UNIT} 系统服务`
+      )
+    }
+    throw new PublicOperationError(
+      500,
+      detail ? `重启 Mihomo 失败：${detail}` : "重启 Mihomo 失败"
+    )
+  }
+
+  resetControllerTarget()
+  return `已重启 Mihomo 服务（${MIHOMO_SYSTEMD_UNIT}）`
 }
 
 export const readFlClashRuleSetYaml = (slug: string): string => {

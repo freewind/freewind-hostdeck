@@ -2,8 +2,11 @@ import type {
   FlClashAvailability,
   FlClashClientKind,
 } from "@shared/api-contract"
+import { describeError } from "@shared/format"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
+import { Button } from "@web/components/ui/button"
 import {
   Tabs,
   TabsContent,
@@ -12,6 +15,9 @@ import {
 } from "@web/components/ui/tabs"
 import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
 import { TrafficAnalysisPanel } from "@web/features/mihomo-traffic/TrafficAnalysisPanel"
+import { RotateCcw } from "lucide-react"
+import { useState } from "react"
+import { toast } from "sonner"
 import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import { BuilderPanel } from "./BuilderPanel"
 import { ConnectionsList } from "./ConnectionsList"
@@ -21,6 +27,7 @@ import { LanSubscriptionCard } from "./LanSubscriptionCard"
 import { ProvidersPanel } from "./ProvidersPanel"
 import { ProxyGroups } from "./ProxyGroups"
 import { ProxyGroupsPanel } from "./ProxyGroupsPanel"
+import { useRestartFlClash } from "./queries"
 import { ResourcesPanel } from "./ResourcesPanel"
 import { RuleSetsPanel } from "./RuleSetsPanel"
 import { StatusCards } from "./StatusCards"
@@ -51,8 +58,23 @@ const sectionNotice = (
 export const FlClashPage = () => {
   const model = useFlClash()
   const { tab, selectTab } = useFlClashTab()
+  const restartMihomo = useRestartFlClash()
+  const [confirmRestart, setConfirmRestart] = useState(false)
   const clientKind = model.status?.clientKind ?? model.providers?.clientKind
   const controllerAvailable = model.status?.availability.state === "available"
+
+  const runRestart = async () => {
+    if (restartMihomo.isPending) return false
+    try {
+      const result = await restartMihomo.mutateAsync()
+      toast.success(result.message)
+      setConfirmRestart(false)
+      return true
+    } catch (error) {
+      toast.error(describeError(error))
+      return false
+    }
+  }
 
   const notices = [
     sectionNotice("状态", model.status?.availability, clientKind),
@@ -82,14 +104,32 @@ export const FlClashPage = () => {
               {notices.join("；")}
             </span>
           ) : null}
-          <RefreshButton
-            className="ml-auto min-w-11"
-            onRefresh={model.refresh}
-            refreshing={model.isFetching && !model.isLoading}
-            disabled={model.isFetching}
-            autoRefreshIntervalMs={5000}
-            lastUpdatedAt={model.updatedAt}
-          />
+          <div className="ml-auto flex items-center gap-2">
+            {clientKind === "mihomo" ? (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={restartMihomo.isPending}
+                onClick={() => setConfirmRestart(true)}
+              >
+                <RotateCcw
+                  className={
+                    restartMihomo.isPending ? "animate-spin" : undefined
+                  }
+                  aria-hidden="true"
+                />
+                重启 Mihomo
+              </Button>
+            ) : null}
+            <RefreshButton
+              className="min-w-11"
+              onRefresh={model.refresh}
+              refreshing={model.isFetching && !model.isLoading}
+              disabled={model.isFetching}
+              autoRefreshIntervalMs={5000}
+              lastUpdatedAt={model.updatedAt}
+            />
+          </div>
         </div>
         <FlClashTabNav tab={tab} selectTab={selectTab} />
       </header>
@@ -161,6 +201,17 @@ export const FlClashPage = () => {
         ) : null}
         {tab === "traffic" ? <TrafficAnalysisPanel /> : null}
       </div>
+      <ConfirmMenu
+        open={confirmRestart}
+        onOpenChange={(open) => {
+          if (!open && !restartMihomo.isPending) setConfirmRestart(false)
+        }}
+        title="重启 Mihomo 服务（mihomo.service）？会短暂中断经由路由器的外网连接，并重建全部代理组内存状态。"
+        actionText="重启 Mihomo"
+        variant="destructive"
+        busy={restartMihomo.isPending}
+        onConfirm={() => void runRestart()}
+      />
     </div>
   )
 }

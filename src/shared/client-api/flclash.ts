@@ -47,6 +47,9 @@ export const fetchFlClashStatus = async (options?: {
     )
   )
 
+export const restartFlClash = async (): Promise<ActionResponse> =>
+  unwrapResponse<ActionResponse>(await flclashApi.api.flclash.restart.$post())
+
 export const setFlClashMode = async (
   mode: FlClashMode
 ): Promise<ActionResponse> =>

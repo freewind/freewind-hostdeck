@@ -63,6 +63,15 @@ export const flclashRoutes = {
       ...readErrors,
     },
   }),
+  restartFlClash: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.flclashRestart),
+    summary: "重启 Mihomo 服务",
+    responses: {
+      200: jsonContent(ActionResponseSchema, "已重启 Mihomo 服务"),
+      ...fullErrorResponses,
+    },
+  }),
   setFlClashMode: createRoute({
     method: "patch",
     path: toOpenApiPath(ApiPath.flclashMode),

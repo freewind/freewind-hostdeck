@@ -15,6 +15,8 @@ export const ApiPath = {
   /** 当前选中主机的系统能力、启用的页面清单与每台 Server 独立配置（走远程主机代理）。 */
   serverConfig: `${API_BASE}/server-config`,
   flclashStatus: `${API_BASE}/flclash/status`,
+  /** 重启独立 Mihomo 系统服务（Linux systemd + 免密 sudo）。 */
+  flclashRestart: `${API_BASE}/flclash/restart`,
   /** 热切换运行模式（rule / global / direct）。 */
   flclashMode: `${API_BASE}/flclash/mode`,
   flclashProxies: `${API_BASE}/flclash/proxies`,

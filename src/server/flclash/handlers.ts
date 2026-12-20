@@ -38,6 +38,7 @@ import {
   readFlClashRouting,
   readFlClashRuleSetYaml,
   readFlClashRuntimeConfig,
+  restartFlClashService,
   selectFlClashProxy,
   setFlClashMode,
   testFlClashProxyDelay,
@@ -88,6 +89,13 @@ export const createFlClashApp = () =>
         return c.json(await getFlClashStatus(), 200)
       } catch (error) {
         return c.json(publicSystemError(error).body, 500)
+      }
+    })
+    .openapi(flclashRoutes.restartFlClash, async (c) => {
+      try {
+        return c.json({ message: await restartFlClashService() }, 200)
+      } catch (error) {
+        return respondMutationError(c, error)
       }
     })
     .openapi(flclashRoutes.setFlClashMode, async (c) => {
