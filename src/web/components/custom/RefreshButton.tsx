@@ -1,6 +1,7 @@
 import { Button } from "@web/components/ui/button"
+import { ButtonGroup } from "@web/components/ui/button-group"
 import { cn } from "@web/lib/utils"
-import { Check, RefreshCw } from "lucide-react"
+import { Check, Pause, Play, RefreshCw } from "lucide-react"
 import {
   type ComponentProps,
   type ReactNode,
@@ -93,6 +94,27 @@ const isIconOnlySize = (size: ComponentProps<typeof Button>["size"]): boolean =>
   size === "icon-sm" ||
   size === "icon-lg"
 
+/** 副动作按钮用同高度的 icon 尺寸，保证两段在 ButtonGroup 里对齐。 */
+const pairedIconSize = (
+  size: ComponentProps<typeof Button>["size"]
+): ComponentProps<typeof Button>["size"] => {
+  switch (size) {
+    case "xs":
+      return "icon-xs"
+    case "sm":
+      return "icon-sm"
+    case "lg":
+      return "icon-lg"
+    case "icon-xs":
+    case "icon-sm":
+    case "icon-lg":
+    case "icon":
+      return size
+    default:
+      return "icon"
+  }
+}
+
 /**
  * 紧凑型进度环：外圈用纯 CSS `@keyframes` 连续绘制（零 rAF / 零逐帧重渲染），
  * 环内不再叠加小号刷新图标，避免双图形叠在一起显得杂乱。
@@ -163,6 +185,11 @@ export type RefreshButtonProps = Omit<
   lastUpdatedAt?: number | null
   /** 是否暂停自动刷新。 */
   paused?: boolean
+  /**
+   * 自动刷新的暂停/继续开关回调。
+   * 传入且启用了自动刷新周期时，与主刷新按钮合并为左右双段合体按钮。
+   */
+  onTogglePaused?: () => void
 }
 
 /**
@@ -178,6 +205,7 @@ export const RefreshButton = ({
   autoRefreshIntervalMs = null,
   lastUpdatedAt,
   paused = false,
+  onTogglePaused,
   size = "sm",
   variant = "outline",
   disabled,
@@ -326,7 +354,7 @@ export const RefreshButton = ({
               ? "刷新"
               : undefined)
 
-  return (
+  const mainButton = (
     <Button
       {...props}
       type={props.type ?? "button"}
@@ -344,7 +372,11 @@ export const RefreshButton = ({
           "min-w-[5rem] tabular-nums",
         className
       )}
-      onClick={onRefresh}
+      onClick={() => {
+        // 刷新请求还在进行时忽略重复点击，避免叠发请求。
+        if (phase === "refreshing") return
+        onRefresh()
+      }}
     >
       {phase === "waiting" || phase === "due" ? (
         <ProgressRingIcon
@@ -378,5 +410,29 @@ export const RefreshButton = ({
         </span>
       )}
     </Button>
+  )
+
+  if (intervalMs === null || onTogglePaused === undefined) {
+    return mainButton
+  }
+
+  const pauseLabel = paused ? "继续自动刷新" : "暂停自动刷新"
+
+  return (
+    <ButtonGroup>
+      {mainButton}
+      <Button
+        type="button"
+        variant={variant}
+        size={pairedIconSize(size)}
+        aria-label={pauseLabel}
+        title={pauseLabel}
+        aria-pressed={paused}
+        className={cn(paused && "bg-muted text-amber-600 dark:text-amber-400")}
+        onClick={onTogglePaused}
+      >
+        {paused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
+      </Button>
+    </ButtonGroup>
   )
 }

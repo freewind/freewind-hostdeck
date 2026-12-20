@@ -185,3 +185,94 @@ describe("RefreshButton", () => {
     expect(screen.getByText("立即刷新")).toBeTruthy()
   })
 })
+
+describe("RefreshButton 合体模式", () => {
+  it("运行中：点左刷新、点右暂停互不干扰", () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date("2026-12-19T12:00:00.000Z"))
+    const start = Date.now()
+    const onRefresh = vi.fn()
+    const onTogglePaused = vi.fn()
+
+    const { rerender } = render(
+      <RefreshButton
+        onRefresh={onRefresh}
+        autoRefreshIntervalMs={5000}
+        lastUpdatedAt={start}
+        onTogglePaused={onTogglePaused}
+      />
+    )
+
+    const refreshButton = screen.getByRole("button", {
+      name: "立即刷新（5 秒后自动刷新）",
+    })
+    const pauseButton = screen.getByRole("button", { name: "暂停自动刷新" })
+    expect(refreshButton.getAttribute("data-phase")).toBe("waiting")
+    expect(pauseButton.getAttribute("aria-pressed")).toBe("false")
+    expect(document.querySelector("svg.lucide-pause")).toBeTruthy()
+
+    fireEvent.click(refreshButton)
+    expect(onRefresh).toHaveBeenCalledTimes(1)
+    expect(onTogglePaused).not.toHaveBeenCalled()
+
+    fireEvent.click(pauseButton)
+    expect(onTogglePaused).toHaveBeenCalledTimes(1)
+    expect(onRefresh).toHaveBeenCalledTimes(1)
+
+    // 刷新中重复点左不会叠发请求
+    rerender(
+      <RefreshButton
+        onRefresh={onRefresh}
+        autoRefreshIntervalMs={5000}
+        lastUpdatedAt={start}
+        paused={false}
+        refreshing
+        onTogglePaused={onTogglePaused}
+      />
+    )
+    expect(screen.getByText("刷新中")).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "刷新中" }))
+    expect(onRefresh).toHaveBeenCalledTimes(1)
+  })
+
+  it("已暂停：显示刷新 + Play，仍可手刷并能继续自动刷新", () => {
+    const onRefresh = vi.fn()
+    const onTogglePaused = vi.fn()
+    render(
+      <RefreshButton
+        onRefresh={onRefresh}
+        autoRefreshIntervalMs={5000}
+        paused
+        onTogglePaused={onTogglePaused}
+      />
+    )
+
+    const refreshButton = screen.getByRole("button", { name: "刷新" })
+    const resumeButton = screen.getByRole("button", { name: "继续自动刷新" })
+    expect(refreshButton.getAttribute("data-phase")).toBe("manual")
+    expect(resumeButton.getAttribute("aria-pressed")).toBe("true")
+    expect(document.querySelector("svg.lucide-play")).toBeTruthy()
+    expect(document.querySelector("svg.lucide-pause")).toBeNull()
+
+    fireEvent.click(refreshButton)
+    expect(onRefresh).toHaveBeenCalledTimes(1)
+    fireEvent.click(resumeButton)
+    expect(onTogglePaused).toHaveBeenCalledTimes(1)
+    expect(onRefresh).toHaveBeenCalledTimes(1)
+  })
+
+  it("未传 onTogglePaused 时保持单按钮", () => {
+    render(
+      <RefreshButton
+        onRefresh={() => {}}
+        autoRefreshIntervalMs={5000}
+        lastUpdatedAt={Date.now()}
+      />
+    )
+
+    expect(document.querySelector('[data-slot="button-group"]')).toBeNull()
+    expect(screen.getAllByRole("button")).toHaveLength(1)
+    expect(screen.queryByRole("button", { name: "暂停自动刷新" })).toBeNull()
+    expect(screen.queryByRole("button", { name: "继续自动刷新" })).toBeNull()
+  })
+})

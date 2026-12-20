@@ -153,15 +153,13 @@ export const DashboardPage = () => {
                 : "正在读取状态"}
           </span>
           <AiAssistantButton context={assistantContext} />
-          <Button size="sm" variant="outline" onClick={model.togglePaused}>
-            {model.paused ? "继续刷新" : "暂停刷新"}
-          </Button>
           <RefreshButton
             onRefresh={model.refresh}
             refreshing={model.isFetching && !model.loading}
             autoRefreshIntervalMs={model.refreshIntervalMs}
             lastUpdatedAt={model.updatedAt}
             paused={model.paused}
+            onTogglePaused={model.togglePaused}
           />
         </div>
       </header>

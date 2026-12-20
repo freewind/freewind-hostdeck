@@ -1,7 +1,6 @@
 import { describeError, formatTimestamp } from "@shared/format"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { Checkbox } from "@web/components/ui/checkbox"
 import {
   InputGroup,
   InputGroupAddon,
@@ -70,20 +69,13 @@ export const PortsPanel = () => {
               placeholder="搜索端口 / 进程 / 命令 / 项目"
             />
           </InputGroup>
-          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Checkbox
-              aria-label="自动刷新"
-              checked={model.autoRefresh}
-              onCheckedChange={(checked) => model.setAutoRefresh(checked)}
-            />
-            自动刷新（{REFRESH_INTERVAL_SECONDS}s）
-          </div>
           <RefreshButton
             onRefresh={model.refresh}
             refreshing={model.isFetching && !model.isLoading}
             autoRefreshIntervalMs={REFRESH_INTERVAL_SECONDS * 1000}
             lastUpdatedAt={model.updatedAt}
             paused={!model.autoRefresh}
+            onTogglePaused={() => model.setAutoRefresh(!model.autoRefresh)}
           />
         </div>
 

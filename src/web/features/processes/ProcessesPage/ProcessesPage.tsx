@@ -15,7 +15,6 @@ import {
   InputGroupInput,
 } from "@web/components/ui/input-group"
 import { Skeleton } from "@web/components/ui/skeleton"
-import { Toggle } from "@web/components/ui/toggle"
 import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
 import { AiAssistantButton } from "@web/features/ai-assistant/AiAssistantButton"
 import { buildAiAssistantContext } from "@web/features/ai-assistant/context"
@@ -36,7 +35,7 @@ import {
 import { useProcesses } from "@web/features/processes/useProcesses"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
-import { ArrowDown, ArrowUp, Pause, Play, Search } from "lucide-react"
+import { ArrowDown, ArrowUp, Search } from "lucide-react"
 import { useState } from "react"
 
 /** 页面级瞬时状态：确认弹窗的目标。
@@ -141,23 +140,14 @@ export const ProcessesPage = () => {
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
-          <Toggle
-            pressed={model.autoRefresh}
-            onPressedChange={model.setAutoRefresh}
-            variant="outline"
-            size="sm"
-          >
-            {model.autoRefresh ? <Pause /> : <Play />}
-            {model.autoRefresh ? "自动刷新" : "已暂停"}
-          </Toggle>
           <AiAssistantButton context={assistantContext} />
           <RefreshButton
-            label="立即刷新"
             onRefresh={model.refresh}
             refreshing={model.isFetching && !model.isLoading}
             autoRefreshIntervalMs={REFRESH_INTERVAL_SECONDS * 1000}
             lastUpdatedAt={model.updatedAt}
             paused={!model.autoRefresh}
+            onTogglePaused={() => model.setAutoRefresh(!model.autoRefresh)}
           />
         </div>
 
