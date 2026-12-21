@@ -1,19 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
-  <defs>
-    <linearGradient id="hd-bg" x1="24" y1="16" x2="168" y2="176" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#26262a"/>
-      <stop offset="100%" stop-color="#141417"/>
-    </linearGradient>
-    <linearGradient id="hd-accent" x1="48" y1="48" x2="144" y2="144" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#38bdf8"/>
-      <stop offset="100%" stop-color="#10b981"/>
-    </linearGradient>
-  </defs>
-  <rect width="192" height="192" rx="44" fill="url(#hd-bg)"/>
-  <rect x="42" y="48" width="108" height="42" rx="11" fill="#2c2c32" stroke="#3f3f46" stroke-width="2"/>
-  <circle cx="62" cy="69" r="6" fill="url(#hd-accent)"/>
-  <rect x="78" y="65" width="54" height="8" rx="4" fill="#e4e4e7"/>
-  <rect x="42" y="102" width="108" height="42" rx="11" fill="#232328" stroke="#3f3f46" stroke-width="2"/>
-  <circle cx="62" cy="123" r="6" fill="#71717a"/>
-  <rect x="78" y="119" width="38" height="8" rx="4" fill="#a1a1aa"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect x="1" y="1" width="62" height="62" rx="15" fill="#fafafa" stroke="#e4e4e7" stroke-width="2"/>
+  <rect x="13" y="15" width="38" height="14" rx="4.5" fill="#ffffff" stroke="#18181b" stroke-width="2.6"/>
+  <circle cx="21.5" cy="22" r="2.6" fill="#10b981"/>
+  <rect x="28" y="20.4" width="16" height="3.2" rx="1.6" fill="#18181b"/>
+  <rect x="13" y="35" width="38" height="14" rx="4.5" fill="#ffffff" stroke="#71717a" stroke-width="2.6"/>
+  <circle cx="21.5" cy="42" r="2.6" fill="#a1a1aa"/>
+  <rect x="28" y="40.4" width="12" height="3.2" rx="1.6" fill="#71717a"/>
 </svg>
