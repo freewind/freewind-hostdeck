@@ -186,15 +186,19 @@ export const MountsTab = ({ enabled }: MountsTabProps) => {
     }
   }
 
-  const mounts = mountsQuery.data?.mounts ?? []
+  const mounts = [...(mountsQuery.data?.mounts ?? [])].sort((a, b) => {
+    const byPath = (a.path || a.id).localeCompare(b.path || b.id)
+    if (byPath !== 0) return byPath
+    return a.id.localeCompare(b.id)
+  })
   const visibleSelectedIds = new Set(
     mounts.filter((m) => selectedIds.has(m.id)).map((m) => m.id)
   )
   const selectedCount = visibleSelectedIds.size
   const allSelected = mounts.length > 0 && selectedCount === mounts.length
-  const pendingMounts = mounts.filter((m) => m.decision === "pending")
-  const allowedMounts = mounts.filter((m) => m.decision === "allow")
-  const deniedMounts = mounts.filter((m) => m.decision === "deny")
+  const pendingCount = mounts.filter((m) => m.decision === "pending").length
+  const allowedCount = mounts.filter((m) => m.decision === "allow").length
+  const deniedCount = mounts.filter((m) => m.decision === "deny").length
 
   const handleBatchDecision = async (decision: FsIndexMountDecision) => {
     const targets = mounts.filter((m) => visibleSelectedIds.has(m.id))
@@ -242,175 +246,139 @@ export const MountsTab = ({ enabled }: MountsTabProps) => {
     }
   }
 
-  const renderSection = (
-    title: string,
-    description: string,
-    items: FsIndexMountInfo[]
-  ) => {
-    if (items.length === 0) return null
-    const sectionSelected = items.filter((m) =>
-      visibleSelectedIds.has(m.id)
-    ).length
-    const sectionAll = sectionSelected === items.length
-    const sectionIndeterminate = sectionSelected > 0 && !sectionAll
-    return (
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Checkbox
-              checked={sectionAll}
-              indeterminate={sectionIndeterminate}
-              disabled={isBatchBusy}
-              aria-label={`全选${title}挂载点`}
-              onCheckedChange={() => toggleSection(items)}
-            />
-            <h3 className="text-sm font-medium">
-              {title}（{items.length}）
-            </h3>
-            {sectionSelected > 0 ? (
-              <span className="text-xs text-muted-foreground">
-                已选 {sectionSelected}
-              </span>
-            ) : null}
-          </div>
-          <span className="text-xs text-muted-foreground">{description}</span>
-        </div>
-        <div className="flex flex-col gap-2">
-          {items.map((mount) => {
-            const isRowBusy = busyKey === mount.id
-            const isChecked = visibleSelectedIds.has(mount.id)
-            return (
-              <div
-                key={mount.id}
-                className="flex flex-col gap-2 rounded-md border p-3 md:flex-row md:items-center md:justify-between"
-              >
-                <div className="flex min-w-0 flex-1 items-start gap-3">
-                  <Checkbox
-                    className="mt-0.5 shrink-0"
-                    checked={isChecked}
-                    disabled={isBatchBusy || isRowBusy}
-                    aria-label={`选择挂载点 ${mount.path || mount.id}`}
-                    onCheckedChange={() => toggleMount(mount.id)}
-                  />
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {decisionBadge(mount.decision)}
-                      <Badge variant="outline" className="text-[11px]">
-                        {categoryLabel(mount.category)}
-                      </Badge>
-                      {mount.fstype ? (
-                        <Badge
-                          variant="secondary"
-                          className="font-mono text-[11px]"
-                        >
-                          {mount.fstype}
-                        </Badge>
-                      ) : null}
-                      {mount.indexed ? (
-                        <Badge variant="outline" className="text-[11px]">
-                          索引中含子项
-                        </Badge>
-                      ) : null}
-                      {!mount.mounted ? (
-                        <Badge variant="secondary" className="text-[11px]">
-                          未挂载
-                        </Badge>
-                      ) : null}
-                    </div>
-                    <div className="break-all font-mono text-xs font-medium">
-                      {mount.path || mount.id}
-                    </div>
-                    <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
-                      {mount.source ? <span>来源：{mount.source}</span> : null}
-                      <span className="break-all font-mono">
-                        ID：{mount.id}
-                      </span>
-                    </div>
-                  </div>
+  const renderMountList = (items: FsIndexMountInfo[]) => (
+    <div className="flex flex-col gap-2">
+      {items.map((mount) => {
+        const isRowBusy = busyKey === mount.id
+        const isChecked = visibleSelectedIds.has(mount.id)
+        return (
+          <div
+            key={mount.id}
+            className="flex flex-col gap-2 rounded-md border p-3 md:flex-row md:items-center md:justify-between"
+          >
+            <div className="flex min-w-0 flex-1 items-start gap-3">
+              <Checkbox
+                className="mt-0.5 shrink-0"
+                checked={isChecked}
+                disabled={isBatchBusy || isRowBusy}
+                aria-label={`选择挂载点 ${mount.path || mount.id}`}
+                onCheckedChange={() => toggleMount(mount.id)}
+              />
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {decisionBadge(mount.decision)}
+                  <Badge variant="outline" className="text-[11px]">
+                    {categoryLabel(mount.category)}
+                  </Badge>
+                  {mount.fstype ? (
+                    <Badge
+                      variant="secondary"
+                      className="font-mono text-[11px]"
+                    >
+                      {mount.fstype}
+                    </Badge>
+                  ) : null}
+                  {mount.indexed ? (
+                    <Badge variant="outline" className="text-[11px]">
+                      索引中含子项
+                    </Badge>
+                  ) : null}
+                  {!mount.mounted ? (
+                    <Badge variant="secondary" className="text-[11px]">
+                      未挂载
+                    </Badge>
+                  ) : null}
                 </div>
-                <div className="flex shrink-0 flex-wrap items-center gap-1.5 pl-7 md:pl-0">
-                  {mount.mounted && mount.path ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={isRowBusy || isBatchBusy}
-                      onClick={() =>
-                        setPreviewTarget({
-                          mountPath: mount.path,
-                        })
-                      }
-                    >
-                      <Eye className="size-3.5" />
-                      查看文件
-                    </Button>
-                  ) : null}
-                  {mount.decision !== "allow" ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={isRowBusy || isBatchBusy}
-                      onClick={() =>
-                        setPendingAction({
-                          kind: "single",
-                          mount,
-                          decision: "allow",
-                        })
-                      }
-                    >
-                      {isRowBusy ? (
-                        <LoaderCircle className="size-3.5 animate-spin" />
-                      ) : (
-                        <Check className="size-3.5" />
-                      )}
-                      允许索引
-                    </Button>
-                  ) : null}
-                  {mount.decision !== "deny" ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={isRowBusy || isBatchBusy}
-                      onClick={() =>
-                        setPendingAction({
-                          kind: "single",
-                          mount,
-                          decision: "deny",
-                        })
-                      }
-                    >
-                      {isRowBusy ? (
-                        <LoaderCircle className="size-3.5 animate-spin" />
-                      ) : (
-                        <Ban className="size-3.5" />
-                      )}
-                      禁止
-                    </Button>
-                  ) : null}
-                  {mount.decision !== "pending" ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={isRowBusy || isBatchBusy}
-                      onClick={() =>
-                        setPendingAction({
-                          kind: "single",
-                          mount,
-                          decision: "pending",
-                        })
-                      }
-                    >
-                      <RotateCcw className="size-3.5" />
-                      重置
-                    </Button>
-                  ) : null}
+                <div className="break-all font-mono text-xs font-medium">
+                  {mount.path || mount.id}
+                </div>
+                <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
+                  {mount.source ? <span>来源：{mount.source}</span> : null}
+                  <span className="break-all font-mono">ID：{mount.id}</span>
                 </div>
               </div>
-            )
-          })}
-        </div>
-      </div>
-    )
-  }
+            </div>
+            <div className="flex shrink-0 flex-wrap items-center gap-1.5 pl-7 md:pl-0">
+              {mount.mounted && mount.path ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={isRowBusy || isBatchBusy}
+                  onClick={() =>
+                    setPreviewTarget({
+                      mountPath: mount.path,
+                    })
+                  }
+                >
+                  <Eye className="size-3.5" />
+                  查看文件
+                </Button>
+              ) : null}
+              {mount.decision !== "allow" ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={isRowBusy || isBatchBusy}
+                  onClick={() =>
+                    setPendingAction({
+                      kind: "single",
+                      mount,
+                      decision: "allow",
+                    })
+                  }
+                >
+                  {isRowBusy ? (
+                    <LoaderCircle className="size-3.5 animate-spin" />
+                  ) : (
+                    <Check className="size-3.5" />
+                  )}
+                  允许索引
+                </Button>
+              ) : null}
+              {mount.decision !== "deny" ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={isRowBusy || isBatchBusy}
+                  onClick={() =>
+                    setPendingAction({
+                      kind: "single",
+                      mount,
+                      decision: "deny",
+                    })
+                  }
+                >
+                  {isRowBusy ? (
+                    <LoaderCircle className="size-3.5 animate-spin" />
+                  ) : (
+                    <Ban className="size-3.5" />
+                  )}
+                  禁止
+                </Button>
+              ) : null}
+              {mount.decision !== "pending" ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={isRowBusy || isBatchBusy}
+                  onClick={() =>
+                    setPendingAction({
+                      kind: "single",
+                      mount,
+                      decision: "pending",
+                    })
+                  }
+                >
+                  <RotateCcw className="size-3.5" />
+                  重置
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
 
   return (
     <>
@@ -482,7 +450,7 @@ export const MountsTab = ({ enabled }: MountsTabProps) => {
                       ? `正在批量处理 ${batchProgress.done}/${batchProgress.total}…`
                       : selectedCount > 0
                         ? `已选 ${selectedCount} / ${mounts.length} 个挂载点`
-                        : `共 ${mounts.length} 个挂载点，勾选后可批量操作`}
+                        : `共 ${mounts.length} 个挂载点（待确认 ${pendingCount} · 已允许 ${allowedCount} · 已禁止 ${deniedCount}）`}
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -557,21 +525,7 @@ export const MountsTab = ({ enabled }: MountsTabProps) => {
                   ) : null}
                 </div>
               </div>
-              {renderSection(
-                "待确认",
-                "默认不索引，决定后不再重复提示",
-                pendingMounts
-              )}
-              {renderSection(
-                "已允许",
-                "开启时仅局部扫描该挂载点",
-                allowedMounts
-              )}
-              {renderSection(
-                "已禁止",
-                "永不索引，也不再提示确认",
-                deniedMounts
-              )}
+              {renderMountList(mounts)}
             </div>
           )}
         </CardContent>

@@ -136,10 +136,9 @@ const joinOrDash = (items: string[]): string =>
 
 const sortMounts = (items: FsIndexMountInfo[]): FsIndexMountInfo[] =>
   [...items].sort((a, b) => {
-    const aPending = a.decision === "pending"
-    const bPending = b.decision === "pending"
-    if (aPending !== bPending) return aPending ? -1 : 1
-    return (a.path || a.id).localeCompare(b.path || b.id)
+    const byPath = (a.path || a.id).localeCompare(b.path || b.id)
+    if (byPath !== 0) return byPath
+    return a.id.localeCompare(b.id)
   })
 
 const hostMountsSignature = (items: FsIndexMountInfo[]): string => {
