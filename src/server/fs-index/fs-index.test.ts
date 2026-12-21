@@ -209,6 +209,17 @@ describe("FreewindFsIndexClient (real CLI with temp --data-dir)", () => {
     const afterDeleteDocs = await client.browse({ path: rootDir })
     expect(afterDeleteDocs.items.map((i) => i.name)).not.toContain("docs")
 
+    // 8.6 mounts / prune / cancel 新接口可用
+    const mountsRes = await client.listMounts()
+    expect(Array.isArray(mountsRes.mounts)).toBe(true)
+    expect(typeof mountsRes.pending_count).toBe("number")
+
+    const pruneRes = await client.prune()
+    expect(typeof pruneRes.changed).toBe("boolean")
+
+    const cancelRes = await client.cancel()
+    expect(typeof cancelRes.cancelled).toBe("boolean")
+
     // 9. clean 清空索引后，searchFiles 不再回退 live 扫盘，而是返回 409 提示初始化索引
     const cleanRes = await client.clean()
     expect(cleanRes.removed).toBe(true)

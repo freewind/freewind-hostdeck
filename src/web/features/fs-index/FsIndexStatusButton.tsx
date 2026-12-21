@@ -107,6 +107,10 @@ export const FsIndexStatusButton = ({ onOpen }: FsIndexStatusButtonProps) => {
           ? "自动监听未运行"
           : "未安装自动监听"
       : null,
+    status?.pendingMountsCount
+      ? `待确认挂载：${status.pendingMountsCount} 个（默认不索引）`
+      : null,
+    status?.configExcludeChanged ? "排除规则已变更，待裁剪" : null,
     status?.staleReason ? `原因：${status.staleReason}` : null,
     query.isError ? `读取失败：${query.error.message}` : null,
     "点击打开文件索引",
@@ -132,6 +136,11 @@ export const FsIndexStatusButton = ({ onOpen }: FsIndexStatusButtonProps) => {
         />
       )}
       <span className="text-xs font-medium">{label}</span>
+      {status?.pendingMountsCount ? (
+        <span className="rounded bg-amber-500/15 px-1 font-mono text-[10px] font-medium text-amber-700 dark:text-amber-400">
+          {status.pendingMountsCount} 挂载待确认
+        </span>
+      ) : null}
       {secondary ? (
         <span className="hidden max-w-40 truncate text-xs font-normal text-muted-foreground md:inline">
           {secondary}

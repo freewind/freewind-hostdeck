@@ -49,6 +49,9 @@ export type CliStatusResponse = {
   watch_running?: boolean
   watch_pid?: number | null
   sync_progress?: CliUpdateProgress | null
+  config_exclude_changed?: boolean
+  pending_mounts_count?: number
+  blocked_mounts_count?: number
 }
 
 export type CliUpdateProgress = {
@@ -134,6 +137,80 @@ export type CliConfig = {
   respect_gitignore: boolean
   workers: number
   default_search_limit: number
+  allow_mounts?: string[]
+  deny_mounts?: string[]
+}
+
+export type CliMountDecision = "pending" | "allow" | "deny"
+
+export type CliMountInfo = {
+  id: string
+  path: string
+  source: string
+  fstype: string
+  is_local: boolean
+  uuid?: string | null
+  dev?: number | null
+  category: string
+  decision: CliMountDecision
+  mounted: boolean
+  indexed: boolean
+  reason: string
+}
+
+export type CliMountsResponse = {
+  mounts: CliMountInfo[]
+  pending_count: number
+  allowed_count: number
+  denied_count: number
+}
+
+export type CliPruneResponse = {
+  removed_entries: number
+  removed_skipped: number
+  changed: boolean
+  dir_count: number
+  file_count: number
+  total_size: number
+  total_allocated_size: number
+  skipped_count: number
+  index_size_bytes: number
+  elapsed_ms: number
+}
+
+export type CliCancelResponse = {
+  cancelled: boolean
+  method: string
+  message: string
+  pid?: number | null
+}
+
+export type CliMountDecisionResponse = {
+  key: string
+  decision: CliMountDecision
+  allow_mounts: string[]
+  deny_mounts: string[]
+  action?: string | null
+  pruned?: CliPruneResponse | null
+  updated?: CliUpdateResponse | null
+}
+
+export type CliMountPreviewItem = {
+  name: string
+  path: string
+  kind: "file" | "dir" | "symlink" | "other"
+  size: number
+  mtime_ms: number
+  hidden: boolean
+}
+
+export type CliMountPreviewResponse = {
+  mount_path: string
+  path: string
+  items: CliMountPreviewItem[]
+  total_count: number
+  truncated: boolean
+  elapsed_ms: number
 }
 
 export type CliCleanResponse = {
@@ -814,6 +891,20 @@ export class FreewindFsIndexClient {
       respect_gitignore: Boolean(cfg.respect_gitignore),
       workers: Math.max(0, Math.floor(cfg.workers)),
       default_search_limit: Math.max(1, Math.floor(cfg.default_search_limit)),
+      allow_mounts: Array.from(
+        new Set(
+          (cfg.allow_mounts ?? [])
+            .map((s) => s.trim())
+            .filter((s) => s.length > 0)
+        )
+      ),
+      deny_mounts: Array.from(
+        new Set(
+          (cfg.deny_mounts ?? [])
+            .map((s) => s.trim())
+            .filter((s) => s.length > 0)
+        )
+      ),
     }
 
     if (this.httpBaseUrl) {
@@ -865,6 +956,107 @@ export class FreewindFsIndexClient {
       return this.httpJson<CliCleanResponse>("POST", "/api/clean", {}, signal)
     }
     return this.execJson<CliCleanResponse>(["clean", "--json"], signal)
+  }
+
+  listMounts(signal?: AbortSignal): Promise<CliMountsResponse> {
+    if (this.httpBaseUrl) {
+      return this.httpJson<CliMountsResponse>(
+        "GET",
+        "/api/mounts",
+        undefined,
+        signal
+      )
+    }
+    return this.execJson<CliMountsResponse>(
+      ["mounts", "list", "--json"],
+      signal
+    )
+  }
+
+  setMountDecision(
+    params: {
+      id?: string
+      path?: string
+      decision: CliMountDecision
+      apply?: boolean
+    },
+    signal?: AbortSignal
+  ): Promise<CliMountDecisionResponse> {
+    const apply = params.apply ?? true
+    if (this.httpBaseUrl) {
+      return this.httpJson<CliMountDecisionResponse>(
+        "POST",
+        "/api/mounts/decision",
+        {
+          ...(params.id ? { id: params.id } : {}),
+          ...(params.path ? { path: params.path } : {}),
+          decision: params.decision,
+          apply,
+        },
+        signal
+      )
+    }
+    const key = params.id ?? params.path ?? ""
+    const sub =
+      params.decision === "allow"
+        ? "allow"
+        : params.decision === "deny"
+          ? "deny"
+          : "reset"
+    const args = ["mounts", sub, "--json"]
+    if (!apply) args.push("--no-apply")
+    args.push("--", key)
+    return this.execJson<CliMountDecisionResponse>(args, signal)
+  }
+
+  previewMount(
+    targetPath: string,
+    limit = 100,
+    signal?: AbortSignal
+  ): Promise<CliMountPreviewResponse> {
+    if (this.httpBaseUrl) {
+      const qs = new URLSearchParams({
+        path: targetPath,
+        limit: String(limit),
+      })
+      return this.httpJson<CliMountPreviewResponse>(
+        "GET",
+        `/api/mounts/preview?${qs.toString()}`,
+        undefined,
+        signal
+      )
+    }
+    return this.execJson<CliMountPreviewResponse>(
+      [
+        "mounts",
+        "preview",
+        "--json",
+        "--limit",
+        String(limit),
+        "--",
+        targetPath,
+      ],
+      signal
+    )
+  }
+
+  prune(signal?: AbortSignal): Promise<CliPruneResponse> {
+    if (this.httpBaseUrl) {
+      return this.httpJson<CliPruneResponse>("POST", "/api/prune", {}, signal)
+    }
+    return this.execJson<CliPruneResponse>(["prune", "--json"], signal)
+  }
+
+  cancel(signal?: AbortSignal): Promise<CliCancelResponse> {
+    if (this.httpBaseUrl) {
+      return this.httpJson<CliCancelResponse>(
+        "POST",
+        "/api/update/cancel",
+        {},
+        signal
+      )
+    }
+    return this.execJson<CliCancelResponse>(["cancel", "--json"], signal)
   }
 
   /**

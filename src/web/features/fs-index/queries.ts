@@ -1,9 +1,18 @@
-import type { FsIndexBrowseQuery, FsIndexSettings } from "@shared/api-contract"
+import type {
+  FsIndexBrowseQuery,
+  FsIndexMountDecisionBody,
+  FsIndexSettings,
+} from "@shared/api-contract"
 import {
   browseFsIndex,
+  cancelFsIndex,
   cleanFsIndex,
+  fetchFsIndexMounts,
   fetchFsIndexSettings,
   fetchFsIndexStatus,
+  previewFsIndexMount,
+  pruneFsIndex,
+  setFsIndexMountDecision,
   updateFsIndexSettings,
 } from "@shared/client-api"
 import {
@@ -19,6 +28,9 @@ export const fsIndexKeys = {
   browse: (query: Partial<FsIndexBrowseQuery>) =>
     ["fs-index", "browse", query] as const,
   settings: () => ["fs-index", "settings"] as const,
+  mounts: () => ["fs-index", "mounts"] as const,
+  mountPreview: (path: string, limit: number) =>
+    ["fs-index", "mount-preview", path, limit] as const,
 }
 
 export const useFsIndexStatusQuery = () =>
@@ -53,6 +65,26 @@ export const useFsIndexSettingsQuery = () =>
     staleTime: 10_000,
   })
 
+export const useFsIndexMountsQuery = (enabled = true) =>
+  useQuery({
+    queryKey: fsIndexKeys.mounts(),
+    queryFn: () => fetchFsIndexMounts(),
+    enabled,
+    staleTime: 5_000,
+  })
+
+export const useFsIndexMountPreviewQuery = (
+  targetPath: string | null,
+  limit = 100
+) =>
+  useQuery({
+    queryKey: fsIndexKeys.mountPreview(targetPath ?? "", limit),
+    queryFn: () => previewFsIndexMount({ path: targetPath ?? "", limit }),
+    enabled: Boolean(targetPath),
+    staleTime: 10_000,
+    retry: false,
+  })
+
 const invalidateAllIndexConsumers = (queryClient: QueryClient) => {
   void queryClient.invalidateQueries({ queryKey: fsIndexKeys.all })
   void queryClient.invalidateQueries({ queryKey: ["files"] })
@@ -72,6 +104,34 @@ export const useUpdateFsIndexSettingsMutation = () => {
     mutationFn: (body: FsIndexSettings) => updateFsIndexSettings(body),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: fsIndexKeys.settings() })
+      void queryClient.invalidateQueries({ queryKey: fsIndexKeys.status() })
+      void queryClient.invalidateQueries({ queryKey: fsIndexKeys.mounts() })
+    },
+  })
+}
+
+export const useSetFsIndexMountDecisionMutation = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: FsIndexMountDecisionBody) =>
+      setFsIndexMountDecision(body),
+    onSuccess: () => invalidateAllIndexConsumers(queryClient),
+  })
+}
+
+export const usePruneFsIndexMutation = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => pruneFsIndex(),
+    onSuccess: () => invalidateAllIndexConsumers(queryClient),
+  })
+}
+
+export const useCancelFsIndexMutation = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => cancelFsIndex(),
+    onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: fsIndexKeys.status() })
     },
   })

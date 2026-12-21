@@ -14,6 +14,8 @@ export const syncPhaseLabel = (phase: string, mode: string): string => {
       return "写入索引文件"
     case "requires_full_scan":
       return "需要全量重扫"
+    case "cancelled":
+      return "已取消"
     case "done":
       return "完成"
     default:

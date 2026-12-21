@@ -1,7 +1,14 @@
 import type {
   FsIndexBrowseQuery,
   FsIndexBrowseResponse,
+  FsIndexCancelResult,
   FsIndexCleanResult,
+  FsIndexMountDecisionBody,
+  FsIndexMountDecisionResult,
+  FsIndexMountPreviewQuery,
+  FsIndexMountPreviewResponse,
+  FsIndexMountsResponse,
+  FsIndexPruneResult,
   FsIndexRebuildBody,
   FsIndexRebuildResult,
   FsIndexSearchBody,
@@ -83,4 +90,48 @@ export const searchFsIndex = async (
 ): Promise<FsIndexSearchResult> =>
   unwrapResponse<FsIndexSearchResult>(
     await fsIndexApiFor(hostId).api["fs-index"].search.$post({ json: body })
+  )
+
+export const fetchFsIndexMounts = async (
+  hostId?: string
+): Promise<FsIndexMountsResponse> =>
+  unwrapResponse<FsIndexMountsResponse>(
+    await fsIndexApiFor(hostId).api["fs-index"].mounts.$get()
+  )
+
+export const setFsIndexMountDecision = async (
+  body: FsIndexMountDecisionBody,
+  hostId?: string
+): Promise<FsIndexMountDecisionResult> =>
+  unwrapResponse<FsIndexMountDecisionResult>(
+    await fsIndexApiFor(hostId).api["fs-index"].mounts.decision.$post({
+      json: body,
+    })
+  )
+
+export const previewFsIndexMount = async (
+  query: FsIndexMountPreviewQuery,
+  hostId?: string
+): Promise<FsIndexMountPreviewResponse> =>
+  unwrapResponse<FsIndexMountPreviewResponse>(
+    await fsIndexApiFor(hostId).api["fs-index"].mounts.preview.$get({
+      query: {
+        path: query.path,
+        ...(query.limit !== undefined ? { limit: String(query.limit) } : {}),
+      },
+    })
+  )
+
+export const pruneFsIndex = async (
+  hostId?: string
+): Promise<FsIndexPruneResult> =>
+  unwrapResponse<FsIndexPruneResult>(
+    await fsIndexApiFor(hostId).api["fs-index"].prune.$post()
+  )
+
+export const cancelFsIndex = async (
+  hostId?: string
+): Promise<FsIndexCancelResult> =>
+  unwrapResponse<FsIndexCancelResult>(
+    await fsIndexApiFor(hostId).api["fs-index"].cancel.$post()
   )

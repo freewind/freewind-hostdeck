@@ -13,7 +13,14 @@ import {
 import {
   FsIndexBrowseQuerySchema,
   FsIndexBrowseResponseSchema,
+  FsIndexCancelResultSchema,
   FsIndexCleanResultSchema,
+  FsIndexMountDecisionBodySchema,
+  FsIndexMountDecisionResultSchema,
+  FsIndexMountPreviewQuerySchema,
+  FsIndexMountPreviewResponseSchema,
+  FsIndexMountsResponseSchema,
+  FsIndexPruneResultSchema,
   FsIndexRebuildBodySchema,
   FsIndexRebuildResultSchema,
   FsIndexSearchBodySchema,
@@ -108,6 +115,63 @@ export const fsIndexRoutes = {
     },
     responses: {
       200: jsonContent(FsIndexSearchResultSchema, "结构化索引检索结果"),
+      ...conflictError,
+      ...commonErrorResponses,
+    },
+  }),
+  listMounts: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.fsIndexMounts),
+    summary: "获取非根挂载点列表与决策状态",
+    responses: {
+      200: jsonContent(FsIndexMountsResponseSchema, "挂载点列表"),
+      ...conflictError,
+      ...commonErrorResponses,
+    },
+  }),
+  setMountDecision: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.fsIndexMountDecision),
+    summary: "设置挂载点三态决策（允许/禁止/待确认）",
+    request: {
+      body: jsonBody(FsIndexMountDecisionBodySchema),
+    },
+    responses: {
+      200: jsonContent(FsIndexMountDecisionResultSchema, "决策更新结果"),
+      ...conflictError,
+      ...commonErrorResponses,
+    },
+  }),
+  previewMount: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.fsIndexMountPreview),
+    summary: "按需预览活跃挂载点下的直接子项",
+    request: {
+      query: FsIndexMountPreviewQuerySchema,
+    },
+    responses: {
+      200: jsonContent(FsIndexMountPreviewResponseSchema, "挂载点预览目录"),
+      ...conflictError,
+      ...errorResponses(403),
+      ...commonErrorResponses,
+    },
+  }),
+  prune: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.fsIndexPrune),
+    summary: "零扫盘按最新规则裁剪索引与跳过记录",
+    responses: {
+      200: jsonContent(FsIndexPruneResultSchema, "裁剪结果"),
+      ...conflictError,
+      ...commonErrorResponses,
+    },
+  }),
+  cancel: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.fsIndexCancel),
+    summary: "取消正在进行的索引扫描",
+    responses: {
+      200: jsonContent(FsIndexCancelResultSchema, "取消结果"),
       ...conflictError,
       ...commonErrorResponses,
     },

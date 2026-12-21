@@ -23,7 +23,17 @@ import type {
   FsIndexBrowseNodeSchema,
   FsIndexBrowseQuerySchema,
   FsIndexBrowseResponseSchema,
+  FsIndexCancelResultSchema,
   FsIndexCleanResultSchema,
+  FsIndexMountDecisionBodySchema,
+  FsIndexMountDecisionResultSchema,
+  FsIndexMountDecisionSchema,
+  FsIndexMountInfoSchema,
+  FsIndexMountPreviewItemSchema,
+  FsIndexMountPreviewQuerySchema,
+  FsIndexMountPreviewResponseSchema,
+  FsIndexMountsResponseSchema,
+  FsIndexPruneResultSchema,
   FsIndexRebuildBodySchema,
   FsIndexRebuildResultSchema,
   FsIndexRebuildScopeSchema,
@@ -291,6 +301,26 @@ export type FsIndexSettings = z.infer<typeof FsIndexSettingsSchema>
 export type FsIndexSearchBody = z.input<typeof FsIndexSearchBodySchema>
 export type FsIndexSearchItem = z.infer<typeof FsIndexSearchItemSchema>
 export type FsIndexSearchResult = z.infer<typeof FsIndexSearchResultSchema>
+export type FsIndexMountDecision = z.infer<typeof FsIndexMountDecisionSchema>
+export type FsIndexMountInfo = z.infer<typeof FsIndexMountInfoSchema>
+export type FsIndexMountsResponse = z.infer<typeof FsIndexMountsResponseSchema>
+export type FsIndexMountDecisionBody = z.input<
+  typeof FsIndexMountDecisionBodySchema
+>
+export type FsIndexMountDecisionResult = z.infer<
+  typeof FsIndexMountDecisionResultSchema
+>
+export type FsIndexMountPreviewQuery = z.input<
+  typeof FsIndexMountPreviewQuerySchema
+>
+export type FsIndexMountPreviewItem = z.infer<
+  typeof FsIndexMountPreviewItemSchema
+>
+export type FsIndexMountPreviewResponse = z.infer<
+  typeof FsIndexMountPreviewResponseSchema
+>
+export type FsIndexPruneResult = z.infer<typeof FsIndexPruneResultSchema>
+export type FsIndexCancelResult = z.infer<typeof FsIndexCancelResultSchema>
 
 import type {
   CpuInfoSchema,

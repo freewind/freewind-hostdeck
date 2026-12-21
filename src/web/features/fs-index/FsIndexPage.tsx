@@ -69,20 +69,26 @@ import {
   File,
   Folder,
   FolderSync,
+  HardDrive,
   LoaderCircle,
   RefreshCw,
+  Scissors,
   Search,
   Settings,
+  Square,
   Trash2,
 } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
+import { MountsTab } from "./MountsTab"
 import {
   fsIndexKeys,
+  useCancelFsIndexMutation,
   useCleanFsIndexMutation,
   useFsIndexBrowseQuery,
   useFsIndexSettingsQuery,
   useFsIndexStatusQuery,
+  usePruneFsIndexMutation,
   useUpdateFsIndexSettingsMutation,
 } from "./queries"
 import { formatAge, syncPhaseLabel } from "./status"
@@ -93,6 +99,8 @@ const DEFAULT_SETTINGS_FALLBACK: FsIndexSettings = {
   respectGitignore: true,
   workers: 0,
   defaultSearchLimit: 50,
+  allowMounts: [],
+  denyMounts: [],
 }
 
 const formatElapsed = (ms: number): string => {
@@ -130,9 +138,13 @@ export const FsIndexPage = () => {
   const statusQuery = useFsIndexStatusQuery()
   const settingsQuery = useFsIndexSettingsQuery()
   const cleanMutation = useCleanFsIndexMutation()
+  const pruneMutation = usePruneFsIndexMutation()
+  const cancelMutation = useCancelFsIndexMutation()
   const updateSettingsMutation = useUpdateFsIndexSettingsMutation()
 
-  const [activeTab, setActiveTab] = useState<"browse" | "settings">("browse")
+  const [activeTab, setActiveTab] = useState<"browse" | "mounts" | "settings">(
+    "browse"
+  )
   const [dirUpdatePath, setDirUpdatePath] = useState("")
   const [cleanDialogOpen, setCleanDialogOpen] = useState(false)
   const [fullConfirmDialog, setFullConfirmDialog] = useState<{
@@ -267,6 +279,8 @@ export const FsIndexPage = () => {
         respectGitignore,
         workers,
         defaultSearchLimit,
+        allowMounts: serverSettings.allowMounts,
+        denyMounts: serverSettings.denyMounts,
       })
       setSettingsDraft(null)
       toast.success("已保存 freewind-fs-index 配置并通过校验")
@@ -285,8 +299,42 @@ export const FsIndexPage = () => {
     }
   }
 
+  const handlePrune = async () => {
+    try {
+      const res = await pruneMutation.mutateAsync()
+      if (!res.changed) {
+        toast.info("索引已与最新排除规则及挂载策略一致，无需裁剪")
+        return
+      }
+      toast.success(
+        `零扫盘裁剪完成：移除 ${res.removedEntries} 项索引、${res.removedSkipped} 条跳过记录（耗时 ${res.elapsedMs} ms）`
+      )
+    } catch (error) {
+      toast.error(describeError(error))
+    }
+  }
+
+  const handleCancel = async () => {
+    try {
+      const res = await cancelMutation.mutateAsync()
+      if (res.cancelled) {
+        toast.success(`已发送停止信号：${res.message}`)
+      } else {
+        toast.info(res.message)
+      }
+    } catch (error) {
+      toast.error(describeError(error))
+    }
+  }
+
   const activeTask = rebuildAction.task
-  const isBusy = rebuildAction.busy || cleanMutation.isPending
+  const isSyncing = Boolean(
+    (activeTask && activeTask.status === "running") ||
+      status?.updating ||
+      status?.freshness === "syncing"
+  )
+  const isBusy =
+    rebuildAction.busy || cleanMutation.isPending || pruneMutation.isPending
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-auto">
@@ -410,15 +458,43 @@ export const FsIndexPage = () => {
               </div>
             ) : null}
 
-            {status?.ready && (status.stale || status.configRootsChanged) ? (
+            {status?.ready &&
+            (status.stale ||
+              status.configRootsChanged ||
+              status.configExcludeChanged) ? (
               <Alert variant="destructive">
                 <AlertTriangle className="size-4" />
                 <AlertTitle>索引状态需要关注</AlertTitle>
                 <AlertDescription className="text-xs">
-                  {status.staleReason ?? "当前索引可能已过期，建议执行重建。"}
+                  {status.staleReason ??
+                    (status.configExcludeChanged
+                      ? "排除规则已变更，建议点击「裁剪索引」即时生效（无需重扫）。"
+                      : "当前索引可能已过期，建议执行重建。")}
                   {status.configRootsChanged
                     ? `（配置根目录：${status.configRoots.join(", ")}）`
                     : ""}
+                </AlertDescription>
+              </Alert>
+            ) : null}
+
+            {status && status.pendingMountsCount > 0 ? (
+              <Alert>
+                <HardDrive className="size-4" />
+                <AlertTitle className="flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    检测到 {status.pendingMountsCount}{" "}
+                    个待确认挂载点（默认不索引）
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setActiveTab("mounts")}
+                  >
+                    去处理
+                  </Button>
+                </AlertTitle>
+                <AlertDescription className="text-xs">
+                  可在「挂载管理」中预览其直接子项后决定允许或禁止，决策后不再重复提示。
                 </AlertDescription>
               </Alert>
             ) : null}
@@ -518,6 +594,34 @@ export const FsIndexPage = () => {
               </div>
               <Button
                 size="sm"
+                variant="outline"
+                disabled={isBusy || !isReady}
+                onClick={() => void handlePrune()}
+              >
+                {pruneMutation.isPending ? (
+                  <LoaderCircle className="size-3.5 animate-spin" />
+                ) : (
+                  <Scissors className="size-3.5" />
+                )}
+                裁剪索引
+              </Button>
+              {isSyncing ? (
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  disabled={cancelMutation.isPending}
+                  onClick={() => void handleCancel()}
+                >
+                  {cancelMutation.isPending ? (
+                    <LoaderCircle className="size-3.5 animate-spin" />
+                  ) : (
+                    <Square className="size-3.5" />
+                  )}
+                  停止扫描
+                </Button>
+              ) : null}
+              <Button
+                size="sm"
                 variant="destructive"
                 className="ml-auto"
                 disabled={isBusy || !isReady}
@@ -587,11 +691,26 @@ export const FsIndexPage = () => {
                       <LoaderCircle className="animate-spin" />
                       <AlertTitle className="flex flex-wrap items-center justify-between gap-2">
                         <span>{stage}</span>
-                        {percent !== null ? (
-                          <span className="font-mono text-xs text-muted-foreground">
-                            {percent}%
-                          </span>
-                        ) : null}
+                        <span className="flex items-center gap-2">
+                          {percent !== null ? (
+                            <span className="font-mono text-xs text-muted-foreground">
+                              {percent}%
+                            </span>
+                          ) : null}
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            disabled={cancelMutation.isPending}
+                            onClick={() => void handleCancel()}
+                          >
+                            {cancelMutation.isPending ? (
+                              <LoaderCircle className="size-3.5 animate-spin" />
+                            ) : (
+                              <Square className="size-3.5" />
+                            )}
+                            停止
+                          </Button>
+                        </span>
                       </AlertTitle>
                       {hasDetail ? (
                         <AlertDescription className="flex flex-col gap-2 text-xs">
@@ -636,15 +755,29 @@ export const FsIndexPage = () => {
           </CardContent>
         </Card>
 
-        {/* 内容浏览与配置 Tabs */}
+        {/* 内容浏览、挂载管理与配置 Tabs */}
         <Tabs
           value={activeTab}
-          onValueChange={(v) => setActiveTab(v as "browse" | "settings")}
+          onValueChange={(v) =>
+            setActiveTab(v as "browse" | "mounts" | "settings")
+          }
         >
           <TabsList>
             <TabsTrigger value="browse" className="gap-1.5">
               <Search className="size-3.5" />
               索引内容
+            </TabsTrigger>
+            <TabsTrigger value="mounts" className="gap-1.5">
+              <HardDrive className="size-3.5" />
+              挂载管理
+              {status && status.pendingMountsCount > 0 ? (
+                <Badge
+                  variant="outline"
+                  className="ml-0.5 border-amber-500/40 px-1 text-[10px] text-amber-700 dark:text-amber-400"
+                >
+                  {status.pendingMountsCount}
+                </Badge>
+              ) : null}
             </TabsTrigger>
             <TabsTrigger value="settings" className="gap-1.5">
               <Settings className="size-3.5" />
@@ -885,6 +1018,10 @@ export const FsIndexPage = () => {
                 </CardContent>
               </Card>
             )}
+          </TabsContent>
+
+          <TabsContent value="mounts" className="mt-3">
+            <MountsTab enabled={activeTab === "mounts"} />
           </TabsContent>
 
           <TabsContent value="settings" className="mt-3">

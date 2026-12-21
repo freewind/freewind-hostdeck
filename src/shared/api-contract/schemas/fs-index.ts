@@ -66,6 +66,12 @@ export const FsIndexStatusSchema = z.object({
   watchPid: z.number().nullable(),
   /** 后台同步/重建进行中的实时进度快照。 */
   syncProgress: FsIndexSyncProgressSchema.nullable(),
+  /** config.toml 的 exclude / respect_gitignore 是否与索引记录的指纹不一致。 */
+  configExcludeChanged: z.boolean(),
+  /** 当前挂载中尚未决定允许/禁止的非根挂载点数量。 */
+  pendingMountsCount: z.number(),
+  /** 当前被拦截（pending 或 deny）的活跃非根挂载点数量。 */
+  blockedMountsCount: z.number(),
 })
 
 export const FsIndexRebuildScopeSchema = z.enum([
@@ -171,6 +177,10 @@ export const FsIndexSettingsSchema = z.object({
   workers: z.number().int().min(0).max(256),
   /** 默认搜索结果条数上限。 */
   defaultSearchLimit: z.number().int().min(1).max(10000),
+  /** 明确允许索引的非根挂载点（按稳定 id 或路径）。 */
+  allowMounts: z.array(z.string()).default([]),
+  /** 明确禁止索引的非根挂载点（不再出现在待确认列表）。 */
+  denyMounts: z.array(z.string()).default([]),
 })
 
 export const FsIndexSearchBodySchema = z.object({
@@ -213,4 +223,88 @@ export const FsIndexSearchResultSchema = z.object({
   indexedAt: z.number().nullable(),
   elapsedMs: z.number(),
   debug: z.record(z.string(), z.unknown()).optional(),
+})
+
+export const FsIndexMountDecisionSchema = z.enum(["pending", "allow", "deny"])
+
+export const FsIndexMountInfoSchema = z.object({
+  id: z.string(),
+  path: z.string(),
+  source: z.string(),
+  fstype: z.string(),
+  isLocal: z.boolean(),
+  uuid: z.string().nullable(),
+  dev: z.number().nullable(),
+  category: z.string(),
+  decision: FsIndexMountDecisionSchema,
+  mounted: z.boolean(),
+  indexed: z.boolean(),
+  reason: z.string(),
+})
+
+export const FsIndexMountsResponseSchema = z.object({
+  mounts: z.array(FsIndexMountInfoSchema),
+  pendingCount: z.number(),
+  allowedCount: z.number(),
+  deniedCount: z.number(),
+})
+
+export const FsIndexPruneResultSchema = z.object({
+  removedEntries: z.number(),
+  removedSkipped: z.number(),
+  changed: z.boolean(),
+  dirCount: z.number(),
+  fileCount: z.number(),
+  totalSize: z.number(),
+  totalAllocatedSize: z.number(),
+  skippedCount: z.number(),
+  indexSizeBytes: z.number(),
+  elapsedMs: z.number(),
+})
+
+export const FsIndexCancelResultSchema = z.object({
+  cancelled: z.boolean(),
+  method: z.string(),
+  message: z.string(),
+  pid: z.number().nullable(),
+})
+
+export const FsIndexMountDecisionBodySchema = z.object({
+  id: z.string().min(1).optional(),
+  path: z.string().min(1).optional(),
+  decision: FsIndexMountDecisionSchema,
+  apply: z.boolean().default(true),
+})
+
+export const FsIndexMountDecisionResultSchema = z.object({
+  key: z.string(),
+  decision: FsIndexMountDecisionSchema,
+  allowMounts: z.array(z.string()),
+  denyMounts: z.array(z.string()),
+  action: z.string().nullable(),
+  pruned: FsIndexPruneResultSchema.nullable(),
+  updated: FsIndexRebuildResultSchema.nullable(),
+})
+
+export const FsIndexMountPreviewQuerySchema = z.object({
+  path: z.string().min(1),
+  limit: z.coerce.number().int().min(1).max(500).default(100),
+})
+
+export const FsIndexMountPreviewItemSchema = z.object({
+  name: z.string(),
+  path: z.string(),
+  kind: z.enum(["file", "dir", "symlink", "other"]),
+  size: z.number(),
+  mtime: z.number(),
+  hidden: z.boolean(),
+})
+
+export const FsIndexMountPreviewResponseSchema = z.object({
+  mountPath: z.string(),
+  path: z.string(),
+  items: z.array(FsIndexMountPreviewItemSchema),
+  totalCount: z.number(),
+  truncated: z.boolean(),
+  elapsedMs: z.number(),
 })

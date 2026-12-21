@@ -19,7 +19,10 @@ import { fsIndexRebuildTaskTarget } from "@shared/task-targets"
 import {
   type CliConfig,
   type CliEntryItem,
+  type CliMountInfo,
+  type CliPruneResponse,
   type CliStatusResponse,
+  type CliUpdateResponse,
   type FreewindFsIndexClient,
   FreewindFsIndexError,
   getFsIndexClient,
@@ -72,6 +75,9 @@ const toFsIndexStatus = (raw: CliStatusResponse): FsIndexStatus => ({
         elapsedMs: raw.sync_progress.elapsed_ms,
       }
     : null,
+  configExcludeChanged: raw.config_exclude_changed ?? false,
+  pendingMountsCount: raw.pending_mounts_count ?? 0,
+  blockedMountsCount: raw.blocked_mounts_count ?? 0,
 })
 
 const toFsIndexSettings = (raw: CliConfig): FsIndexSettings => ({
@@ -80,6 +86,57 @@ const toFsIndexSettings = (raw: CliConfig): FsIndexSettings => ({
   respectGitignore: raw.respect_gitignore ?? true,
   workers: raw.workers,
   defaultSearchLimit: raw.default_search_limit,
+  allowMounts: raw.allow_mounts ?? [],
+  denyMounts: raw.deny_mounts ?? [],
+})
+
+const toMountInfo = (raw: CliMountInfo) => ({
+  id: raw.id,
+  path: raw.path,
+  source: raw.source,
+  fstype: raw.fstype,
+  isLocal: raw.is_local,
+  uuid: raw.uuid ?? null,
+  dev: raw.dev ?? null,
+  category: raw.category,
+  decision: raw.decision,
+  mounted: raw.mounted,
+  indexed: raw.indexed,
+  reason: raw.reason,
+})
+
+const toPruneResult = (raw: CliPruneResponse) => ({
+  removedEntries: raw.removed_entries,
+  removedSkipped: raw.removed_skipped,
+  changed: raw.changed,
+  dirCount: raw.dir_count,
+  fileCount: raw.file_count,
+  totalSize: raw.total_size,
+  totalAllocatedSize: raw.total_allocated_size,
+  skippedCount: raw.skipped_count,
+  indexSizeBytes: raw.index_size_bytes,
+  elapsedMs: raw.elapsed_ms,
+})
+
+const toRebuildResult = (raw: CliUpdateResponse): FsIndexRebuildResult => ({
+  scope:
+    raw.mode === "full"
+      ? "full"
+      : raw.mode === "directory"
+        ? "directory"
+        : "incremental",
+  mode: raw.mode,
+  roots: raw.roots,
+  changedDirs: raw.changed_dirs,
+  fallbackReason: raw.fallback_reason,
+  dirCount: raw.dir_count,
+  fileCount: raw.file_count,
+  totalSize: raw.total_size,
+  totalAllocatedSize: raw.total_allocated_size,
+  indexSizeBytes: raw.index_size_bytes,
+  skippedCount: raw.skipped_count,
+  updatedAt: Math.floor(raw.updated_at_ms / 1000),
+  elapsedMs: raw.elapsed_ms,
 })
 
 const toBrowseNode = (item: CliEntryItem): FsIndexBrowseNode => ({
@@ -96,13 +153,37 @@ const toBrowseNode = (item: CliEntryItem): FsIndexBrowseNode => ({
 })
 
 const mapCliError = (error: unknown): unknown => {
-  if (error instanceof FreewindFsIndexError && error.isNotReady) {
-    return new PublicOperationError(
-      409,
-      "尚未建立文件索引，请先执行全量重建或增量更新"
-    )
+  if (error instanceof FreewindFsIndexError) {
+    if (error.isNotReady) {
+      return new PublicOperationError(
+        409,
+        "尚未建立文件索引，请先执行全量重建或增量更新"
+      )
+    }
+    if (error.isLockConflict) {
+      return new PublicOperationError(
+        409,
+        "当前已有索引更新任务正在执行，请稍后再试或先取消当前扫描"
+      )
+    }
   }
   return error
+}
+
+const mapPreviewError = (error: unknown): unknown => {
+  if (error instanceof FreewindFsIndexError) {
+    const msg = error.stderr || error.message
+    if (error.exitCode === 504 || /timed out/i.test(msg)) {
+      return new PublicOperationError(
+        500,
+        "预览挂载目录超时（3 秒），该挂载可能已断开或响应过慢"
+      )
+    }
+    if (error.exitCode === 403 || /not inside any active mount/i.test(msg)) {
+      return new PublicOperationError(403, "只能预览当前活跃挂载点内的目录")
+    }
+  }
+  return mapCliError(error)
 }
 
 export const createFsIndexApp = (
@@ -195,6 +276,8 @@ export const createFsIndexApp = (
           respect_gitignore: body.respectGitignore,
           workers: body.workers,
           default_search_limit: body.defaultSearchLimit,
+          allow_mounts: body.allowMounts,
+          deny_mounts: body.denyMounts,
         })
         return c.json(toFsIndexSettings(updated), 200)
       } catch (error) {
@@ -305,6 +388,102 @@ export const createFsIndexApp = (
                 : null,
             elapsedMs: res.elapsed_ms,
             debug: res.debug,
+          },
+          200
+        )
+      } catch (error) {
+        return respondPublicError(c, mapCliError(error))
+      }
+    })
+    .openapi(fsIndexRoutes.listMounts, async (c) => {
+      try {
+        const res = await client.listMounts()
+        return c.json(
+          {
+            mounts: res.mounts.map(toMountInfo),
+            pendingCount: res.pending_count,
+            allowedCount: res.allowed_count,
+            deniedCount: res.denied_count,
+          },
+          200
+        )
+      } catch (error) {
+        return respondPublicError(c, mapCliError(error))
+      }
+    })
+    .openapi(fsIndexRoutes.setMountDecision, async (c) => {
+      const body = c.req.valid("json")
+      if (!body.id && !body.path) {
+        return respondPublicError(
+          c,
+          new PublicOperationError(400, "必须提供挂载点 id 或 path")
+        )
+      }
+      try {
+        const res = await client.setMountDecision({
+          id: body.id,
+          path: body.path,
+          decision: body.decision,
+          apply: body.apply,
+        })
+        return c.json(
+          {
+            key: res.key,
+            decision: res.decision,
+            allowMounts: res.allow_mounts,
+            denyMounts: res.deny_mounts,
+            action: res.action ?? null,
+            pruned: res.pruned ? toPruneResult(res.pruned) : null,
+            updated: res.updated ? toRebuildResult(res.updated) : null,
+          },
+          200
+        )
+      } catch (error) {
+        return respondPublicError(c, mapCliError(error))
+      }
+    })
+    .openapi(fsIndexRoutes.previewMount, async (c) => {
+      const query = c.req.valid("query")
+      try {
+        const res = await client.previewMount(query.path, query.limit)
+        return c.json(
+          {
+            mountPath: res.mount_path,
+            path: res.path,
+            items: res.items.map((item) => ({
+              name: item.name,
+              path: item.path,
+              kind: item.kind,
+              size: item.size,
+              mtime: Math.floor(item.mtime_ms / 1000),
+              hidden: item.hidden,
+            })),
+            totalCount: res.total_count,
+            truncated: res.truncated,
+            elapsedMs: res.elapsed_ms,
+          },
+          200
+        )
+      } catch (error) {
+        return respondPublicError(c, mapPreviewError(error))
+      }
+    })
+    .openapi(fsIndexRoutes.prune, async (c) => {
+      try {
+        return c.json(toPruneResult(await client.prune()), 200)
+      } catch (error) {
+        return respondPublicError(c, mapCliError(error))
+      }
+    })
+    .openapi(fsIndexRoutes.cancel, async (c) => {
+      try {
+        const res = await client.cancel()
+        return c.json(
+          {
+            cancelled: res.cancelled,
+            method: res.method,
+            message: res.message,
+            pid: res.pid ?? null,
           },
           200
         )
