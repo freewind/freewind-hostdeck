@@ -1,4 +1,6 @@
 import type {
+  MihomoErrorOverview,
+  MihomoErrorRecentResponse,
   MihomoTrafficFiltersResponse,
   MihomoTrafficHealth,
   MihomoTrafficOverview,
@@ -128,5 +130,33 @@ export const purgeMihomoTraffic = async (
   unwrapResponse<PurgeMihomoTrafficResponse>(
     await mihomoTrafficApi.api["mihomo-traffic"].purge.$post({
       json: body,
+    })
+  )
+
+export type MihomoErrorQueryParams = {
+  from?: string
+  to?: string
+  chain?: string
+  target?: string
+  kind?: string
+  limit?: string
+  offset?: string
+}
+
+export const fetchMihomoErrorsOverview = async (
+  params: MihomoErrorQueryParams
+): Promise<MihomoErrorOverview> =>
+  unwrapResponse<MihomoErrorOverview>(
+    await mihomoTrafficApi.api["mihomo-traffic"].errors.overview.$get({
+      query: params,
+    })
+  )
+
+export const fetchMihomoErrorsRecent = async (
+  params: MihomoErrorQueryParams
+): Promise<MihomoErrorRecentResponse> =>
+  unwrapResponse<MihomoErrorRecentResponse>(
+    await mihomoTrafficApi.api["mihomo-traffic"].errors.recent.$get({
+      query: params,
     })
   )

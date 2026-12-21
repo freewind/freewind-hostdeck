@@ -187,3 +187,50 @@ export const PurgeMihomoTrafficResponseSchema = z.object({
   deletedRows: z.number().int().min(0),
   dbSizeBytes: z.number().int().min(0),
 })
+
+export const MihomoErrorQuerySchema = z.object({
+  from: z.string().optional(),
+  to: z.string().optional(),
+  chain: z.string().optional(),
+  target: z.string().optional(),
+  kind: z.string().optional(),
+  limit: z.string().optional(),
+  offset: z.string().optional(),
+})
+
+export const MihomoErrorSeriesPointSchema = z.object({
+  ts: z.number().int(),
+  errorCount: z.number().int().min(0),
+})
+
+export const MihomoErrorBreakdownItemSchema = z.object({
+  name: z.string(),
+  errorCount: z.number().int().min(0),
+  lastSeenAt: z.number().int().min(0),
+})
+
+export const MihomoErrorOverviewSchema = z.object({
+  from: z.number().int(),
+  to: z.number().int(),
+  bucketSeconds: z.number().int().positive(),
+  totalErrors: z.number().int().min(0),
+  series: z.array(MihomoErrorSeriesPointSchema),
+  topChains: z.array(MihomoErrorBreakdownItemSchema),
+  topTargets: z.array(MihomoErrorBreakdownItemSchema),
+  byKind: z.array(MihomoErrorBreakdownItemSchema),
+})
+
+export const MihomoErrorRecentRecordSchema = z.object({
+  id: z.number().int(),
+  ts: z.number().int(),
+  level: z.string(),
+  target: z.string(),
+  chain: z.string(),
+  errorKind: z.string(),
+  message: z.string(),
+})
+
+export const MihomoErrorRecentResponseSchema = z.object({
+  total: z.number().int().min(0),
+  records: z.array(MihomoErrorRecentRecordSchema),
+})

@@ -7,6 +7,9 @@ import {
   jsonContent,
 } from "../openapi"
 import {
+  MihomoErrorOverviewSchema,
+  MihomoErrorQuerySchema,
+  MihomoErrorRecentResponseSchema,
   MihomoTrafficFiltersQuerySchema,
   MihomoTrafficFiltersResponseSchema,
   MihomoTrafficHealthSchema,
@@ -93,6 +96,26 @@ export const mihomoTrafficRoutes = {
     request: { query: MihomoTrafficFiltersQuerySchema },
     responses: {
       200: jsonContent(MihomoTrafficFiltersResponseSchema, "可用筛选选项"),
+      ...readErrors,
+    },
+  }),
+  getMihomoErrorsOverview: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.mihomoTrafficErrorsOverview),
+    summary: "获取连接异常与超时汇总",
+    request: { query: MihomoErrorQuerySchema },
+    responses: {
+      200: jsonContent(MihomoErrorOverviewSchema, "连接异常与超时汇总"),
+      ...readErrors,
+    },
+  }),
+  getMihomoErrorsRecent: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.mihomoTrafficErrorsRecent),
+    summary: "获取最近原始错误日志",
+    request: { query: MihomoErrorQuerySchema },
+    responses: {
+      200: jsonContent(MihomoErrorRecentResponseSchema, "最近原始错误日志"),
       ...readErrors,
     },
   }),

@@ -87,6 +87,8 @@ export const ApiPath = {
   mihomoTrafficTargetDetail: `${API_BASE}/mihomo-traffic/target-detail`,
   mihomoTrafficRecords: `${API_BASE}/mihomo-traffic/records`,
   mihomoTrafficFilters: `${API_BASE}/mihomo-traffic/filters`,
+  mihomoTrafficErrorsOverview: `${API_BASE}/mihomo-traffic/errors/overview`,
+  mihomoTrafficErrorsRecent: `${API_BASE}/mihomo-traffic/errors/recent`,
   mihomoTrafficSettings: `${API_BASE}/mihomo-traffic/settings`,
   mihomoTrafficFlush: `${API_BASE}/mihomo-traffic/flush`,
   mihomoTrafficPurge: `${API_BASE}/mihomo-traffic/purge`,

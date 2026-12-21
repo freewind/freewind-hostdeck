@@ -36,10 +36,13 @@ import {
   AlertDescription,
   AlertTitle,
 } from "@/registry-reui/bases/base/reui/alert"
+import { ErrorsTab } from "./ErrorsTab"
 import { ManagementTab } from "./ManagementTab"
 import { OverviewTab } from "./OverviewTab"
 import {
   mihomoTrafficKeys,
+  useMihomoErrorsOverview,
+  useMihomoErrorsRecent,
   useMihomoTrafficFilters,
   useMihomoTrafficOverview,
   useMihomoTrafficRecords,
@@ -55,6 +58,7 @@ const TRAFFIC_TABS = [
   { key: "overview", label: "概览与趋势" },
   { key: "targets", label: "按地址统计" },
   { key: "records", label: "明细记录" },
+  { key: "errors", label: "异常与超时" },
   { key: "manage", label: "采集与管理" },
 ] as const
 
@@ -198,6 +202,10 @@ export const TrafficAnalysisPanel = () => {
   const [sortBy, setSortBy] = useState("total")
   const [targetsPage, setTargetsPage] = useState(0)
   const [recordsPage, setRecordsPage] = useState(0)
+  const [errorsPage, setErrorsPage] = useState(0)
+  const [errorKind, setErrorKind] = useState("")
+  const [errorChain, setErrorChain] = useState("")
+  const [errorTarget, setErrorTarget] = useState("")
   const [selectedTarget, setSelectedTarget] = useState<string | null>(null)
   const [quickUrlDraft, setQuickUrlDraft] = useState<string | null>(null)
 
@@ -245,6 +253,26 @@ export const TrafficAnalysisPanel = () => {
       offset: String(recordsPage * PAGE_SIZE),
     },
     reachable && tab === "records"
+  )
+  const errorsOverviewQuery = useMihomoErrorsOverview(
+    {
+      from: fromStr,
+      to: toStr,
+      chain: errorChain || undefined,
+      target: errorTarget || undefined,
+      kind: errorKind || undefined,
+    },
+    reachable && tab === "errors"
+  )
+  const errorsRecentQuery = useMihomoErrorsRecent(
+    {
+      chain: errorChain || undefined,
+      target: errorTarget || undefined,
+      kind: errorKind || undefined,
+      limit: String(PAGE_SIZE),
+      offset: String(errorsPage * PAGE_SIZE),
+    },
+    reachable && tab === "errors"
   )
 
   const handleRefresh = () => {
@@ -568,6 +596,33 @@ export const TrafficAnalysisPanel = () => {
             pageSize={PAGE_SIZE}
             onPageChange={setRecordsPage}
             onSelectTarget={(target) => setSelectedTarget(target)}
+          />
+        ) : null}
+
+        {tab === "errors" && reachable ? (
+          <ErrorsTab
+            overview={errorsOverviewQuery.data}
+            recent={errorsRecentQuery.data}
+            isPending={
+              errorsOverviewQuery.isPending || errorsRecentQuery.isPending
+            }
+            isError={errorsOverviewQuery.isError || errorsRecentQuery.isError}
+            error={errorsOverviewQuery.error ?? errorsRecentQuery.error}
+            page={errorsPage}
+            pageSize={PAGE_SIZE}
+            onPageChange={setErrorsPage}
+            onFilterChain={(ch) => {
+              setErrorChain((prev) => (prev === ch ? "" : ch))
+              setErrorsPage(0)
+            }}
+            onFilterTarget={(t) => {
+              setErrorTarget((prev) => (prev === t ? "" : t))
+              setErrorsPage(0)
+            }}
+            onFilterKind={(k) => {
+              setErrorKind((prev) => (prev === k ? "" : k))
+              setErrorsPage(0)
+            }}
           />
         ) : null}
 

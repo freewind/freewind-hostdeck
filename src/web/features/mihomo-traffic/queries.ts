@@ -1,4 +1,6 @@
 import type {
+  MihomoErrorOverview,
+  MihomoErrorRecentResponse,
   MihomoTrafficFiltersResponse,
   MihomoTrafficHealth,
   MihomoTrafficOverview,
@@ -12,6 +14,8 @@ import type {
   UpdateMihomoTrafficSettingsBody,
 } from "@shared/api-contract"
 import {
+  fetchMihomoErrorsOverview,
+  fetchMihomoErrorsRecent,
   fetchMihomoTrafficFilters,
   fetchMihomoTrafficOverview,
   fetchMihomoTrafficRecords,
@@ -19,6 +23,7 @@ import {
   fetchMihomoTrafficTargetDetail,
   fetchMihomoTrafficTargets,
   flushMihomoTraffic,
+  type MihomoErrorQueryParams,
   type MihomoTrafficQueryParams,
   purgeMihomoTraffic,
   updateMihomoTrafficServiceUrl,
@@ -40,6 +45,10 @@ export const mihomoTrafficKeys = {
     ["mihomo-traffic", "records", params] as const,
   filters: (params: { from?: string; to?: string }) =>
     ["mihomo-traffic", "filters", params] as const,
+  errorsOverview: (params: MihomoErrorQueryParams) =>
+    ["mihomo-traffic", "errors", "overview", params] as const,
+  errorsRecent: (params: MihomoErrorQueryParams) =>
+    ["mihomo-traffic", "errors", "recent", params] as const,
 }
 
 export const useMihomoTrafficStatus = () =>
@@ -102,6 +111,26 @@ export const useMihomoTrafficFilters = (
   useQuery<MihomoTrafficFiltersResponse>({
     queryKey: mihomoTrafficKeys.filters(params),
     queryFn: () => fetchMihomoTrafficFilters(params),
+    enabled,
+  })
+
+export const useMihomoErrorsOverview = (
+  params: MihomoErrorQueryParams,
+  enabled: boolean
+) =>
+  useQuery<MihomoErrorOverview>({
+    queryKey: mihomoTrafficKeys.errorsOverview(params),
+    queryFn: () => fetchMihomoErrorsOverview(params),
+    enabled,
+  })
+
+export const useMihomoErrorsRecent = (
+  params: MihomoErrorQueryParams,
+  enabled: boolean
+) =>
+  useQuery<MihomoErrorRecentResponse>({
+    queryKey: mihomoTrafficKeys.errorsRecent(params),
+    queryFn: () => fetchMihomoErrorsRecent(params),
     enabled,
   })
 

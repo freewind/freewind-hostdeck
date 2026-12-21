@@ -302,6 +302,12 @@ export const createMihomoTrafficApp = (deps: MihomoTrafficDeps = {}) => {
     .openapi(mihomoTrafficRoutes.getMihomoTrafficFilters, (c) =>
       proxyRead(c, "/api/filters")
     )
+    .openapi(mihomoTrafficRoutes.getMihomoErrorsOverview, (c) =>
+      proxyRead(c, "/api/errors/overview")
+    )
+    .openapi(mihomoTrafficRoutes.getMihomoErrorsRecent, (c) =>
+      proxyRead(c, "/api/errors/recent")
+    )
     .openapi(mihomoTrafficRoutes.updateMihomoTrafficSettings, async (c) => {
       const body = c.req.valid("json")
       const outcome = await service.proxyJson({

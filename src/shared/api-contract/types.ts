@@ -1190,6 +1190,11 @@ export type McpBridgePerfLogResponse = z.infer<
 >
 
 import type {
+  MihomoErrorBreakdownItemSchema,
+  MihomoErrorOverviewSchema,
+  MihomoErrorRecentRecordSchema,
+  MihomoErrorRecentResponseSchema,
+  MihomoErrorSeriesPointSchema,
   MihomoTrafficBreakdownItemSchema,
   MihomoTrafficFiltersResponseSchema,
   MihomoTrafficHealthSchema,
@@ -1208,6 +1213,19 @@ import type {
   UpdateMihomoTrafficSettingsBodySchema,
 } from "./schemas/mihomo-traffic"
 
+export type MihomoErrorSeriesPoint = z.infer<
+  typeof MihomoErrorSeriesPointSchema
+>
+export type MihomoErrorBreakdownItem = z.infer<
+  typeof MihomoErrorBreakdownItemSchema
+>
+export type MihomoErrorOverview = z.infer<typeof MihomoErrorOverviewSchema>
+export type MihomoErrorRecentRecord = z.infer<
+  typeof MihomoErrorRecentRecordSchema
+>
+export type MihomoErrorRecentResponse = z.infer<
+  typeof MihomoErrorRecentResponseSchema
+>
 export type MihomoTrafficHealth = z.infer<typeof MihomoTrafficHealthSchema>
 export type MihomoTrafficStatus = z.infer<typeof MihomoTrafficStatusSchema>
 export type UpdateMihomoTrafficServiceUrlBody = z.infer<
