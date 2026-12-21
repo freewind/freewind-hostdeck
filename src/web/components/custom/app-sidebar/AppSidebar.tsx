@@ -35,6 +35,7 @@ import {
   Blocks,
   Bot,
   Cable,
+  CalendarClock,
   ChartLine,
   ChevronRight,
   CircuitBoard,
@@ -338,6 +339,22 @@ const FEATURES: readonly FeatureItem[] = [
     keywords: ["launchd", "service", "fw"],
   },
 
+  {
+    key: "schedules",
+    label: FEATURE_LABELS.schedules,
+    icon: CalendarClock,
+    group: "system",
+    keywords: [
+      "cron",
+      "crontab",
+      "schedule",
+      "timer",
+      "launchd",
+      "dsrw",
+      "dingshi",
+      "定时",
+    ],
+  },
   {
     key: "docker",
     label: "Docker",

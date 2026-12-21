@@ -21,6 +21,7 @@ import {
   resolveServerPort,
   WEB_DIST_DIR,
 } from "./env"
+import { createSchedulesRuntime } from "./schedules/handlers"
 import { createTaskRuntime } from "./tasks/runtime"
 
 export type StartServerOptions = {
@@ -45,8 +46,9 @@ export const startServer = async (
   const databaseUser = registerDatabaseUser("server")
 
   const tasks = createTaskRuntime()
+  const schedules = createSchedulesRuntime()
 
-  const app = createApp({ tasks })
+  const app = createApp({ tasks, schedules })
   if (options.embeddedAssets) {
     app.use("*", createEmbeddedStaticMiddleware(options.embeddedAssets))
   } else {
@@ -86,6 +88,7 @@ export const startServer = async (
         active_conns: activeConnections,
       }),
     })
+    schedules.scheduler.start()
     // 禁止后台定时主动触发全盘索引扫描，仅保留手动触发入口。
   })
   server.on("connection", (socket) => {
@@ -110,6 +113,9 @@ export const startServer = async (
     logduck.info(`收到 ${signal}，正在停止服务`, { tag: "lifecycle" })
     stopHeartbeat?.()
     server.close()
+    schedules.scheduler.stop()
+    schedules.runner.shutdown()
+    schedules.store.close()
     tasks.runner.shutdown()
     tasks.store.close()
     databaseUser.unregister()

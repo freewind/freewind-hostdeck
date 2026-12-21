@@ -94,6 +94,11 @@ import { registerPiDaemonEventEndpoint } from "./pi-daemon/events"
 import { createPiDaemonApp } from "./pi-daemon/handlers"
 import { createPortsApp } from "./ports/handlers"
 import { createProcessesApp } from "./processes/handlers"
+import {
+  createSchedulesApp,
+  createSchedulesRuntime,
+  type SchedulesRuntime,
+} from "./schedules/handlers"
 import { createSelfInspectApp } from "./self-inspect/handlers"
 import { registerOpenApiDocsEndpoint } from "./self-inspect/openapi-docs"
 import { createServerConfigApp } from "./server-config/handlers"
@@ -136,8 +141,11 @@ export const createApp = (injected?: {
   serverConfig?: ServerConfigStore
   /** 仅测试使用：替换统一文件系统索引存储。 */
   fsIndex?: FreewindFsIndexClient
+  /** 注入定时任务运行时；常驻进程启动调度器，测试可传临时库替身。 */
+  schedules?: SchedulesRuntime
 }) => {
   const taskRuntime = injected?.tasks ?? createTaskRuntime()
+  const schedulesRuntime = injected?.schedules ?? createSchedulesRuntime()
   const hostStore = injected?.hosts ?? getHostStore()
   const mediaStore = injected?.media ?? getMediaStore()
 
@@ -191,6 +199,7 @@ export const createApp = (injected?: {
     createAiCallApp(),
     createProcessesApp(),
     createSystemServicesApp(taskRuntime),
+    createSchedulesApp(schedulesRuntime),
     createPermissionsApp(injected?.permissions),
     createCertificatesApp(injected?.certificates),
     createMediaApp(mediaStore, taskRuntime, injected?.fsIndex),
@@ -273,6 +282,7 @@ export type ServerDomainApps = {
   aiCall: ReturnType<typeof createAiCallApp>
   processes: ReturnType<typeof createProcessesApp>
   systemServices: ReturnType<typeof createSystemServicesApp>
+  schedules: ReturnType<typeof createSchedulesApp>
   permissions: ReturnType<typeof createPermissionsApp>
   certificates: ReturnType<typeof createCertificatesApp>
   media: ReturnType<typeof createMediaApp>

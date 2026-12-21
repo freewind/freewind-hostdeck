@@ -38,5 +38,6 @@ export {
   MIN_MEDIA_THUMB_SIZE,
 } from "./schemas/media"
 export * from "./schemas/network"
+export * from "./schemas/schedules"
 export * from "./schemas/tasks"
 export * from "./types"

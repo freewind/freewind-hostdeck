@@ -61,6 +61,7 @@ import { PermissionsPage } from "@web/features/permissions/PermissionsPage"
 import { PiPage } from "@web/features/pi/PiPage"
 import { PiDaemonPage } from "@web/features/pi-daemon"
 import { ProcessesPage } from "@web/features/processes/ProcessesPage"
+import { SchedulesPage } from "@web/features/schedules/SchedulesPage"
 import { SelfInspectPage } from "@web/features/self-inspect/SelfInspectPage"
 import { SystemServicesPage } from "@web/features/system-services/SystemServicesPage"
 import { TaskCenter } from "@web/features/tasks/TaskCenter"
@@ -207,6 +208,7 @@ const useFeatureNavigation = () => {
         piTab: undefined,
         mediaTab: undefined,
         networkTab: undefined,
+        scheduleTab: undefined,
         selfInspectTab: undefined,
       }),
     })
@@ -518,6 +520,9 @@ export const App = () => {
                       {effectiveFeature === "caddy" ? <CaddyPage /> : null}
                       {effectiveFeature === "system-services" ? (
                         <SystemServicesPage />
+                      ) : null}
+                      {effectiveFeature === "schedules" ? (
+                        <SchedulesPage />
                       ) : null}
                       {effectiveFeature === "pi" ? <PiPage /> : null}
                       {effectiveFeature === "pi-daemon" ? (

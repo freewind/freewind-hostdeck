@@ -31,6 +31,7 @@ import { piRoutes } from "./routes/pi"
 import { piDaemonRoutes } from "./routes/pi-daemon"
 import { portsRoutes } from "./routes/ports"
 import { processesRoutes } from "./routes/processes"
+import { schedulesRoutes } from "./routes/schedules"
 import { selfInspectRoutes } from "./routes/self-inspect"
 import { serverConfigRoutes } from "./routes/server-config"
 import { systemServicesRoutes } from "./routes/system-services"
@@ -58,6 +59,7 @@ export const openApiRoutes = {
   ...fsIndexRoutes,
   ...processesRoutes,
   ...systemServicesRoutes,
+  ...schedulesRoutes,
   ...frpRoutes,
   ...caddyRoutes,
   ...tasksRoutes,
