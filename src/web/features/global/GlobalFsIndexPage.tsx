@@ -5,6 +5,7 @@ import type {
 } from "@shared/api-contract"
 import type { FeatureKey } from "@shared/features"
 import { describeError, formatBytes, formatTimestamp } from "@shared/format"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import {
   MountPreviewDialog,
   type MountPreviewTarget,
@@ -108,7 +109,14 @@ const freshnessBadge = (host: GlobalFsIndexHost) => {
 const decisionBadge = (decision: FsIndexMountDecision) => {
   switch (decision) {
     case "allow":
-      return <Badge variant="default">已允许</Badge>
+      return (
+        <Badge
+          variant="outline"
+          className="border-emerald-500/40 text-emerald-700 dark:text-emerald-400"
+        >
+          已允许
+        </Badge>
+      )
     case "deny":
       return <Badge variant="secondary">已禁止</Badge>
     case "pending":
@@ -315,6 +323,11 @@ export const GlobalFsIndexPage = ({
   const [onlyDiff, setOnlyDiff] = useState(false)
   const [mountFilter, setMountFilter] = useState<MountDecisionFilter>("all")
   const [busyMountKey, setBusyMountKey] = useState<string | null>(null)
+  const [pendingDecision, setPendingDecision] = useState<{
+    host: GlobalFsIndexHost
+    mount: FsIndexMountInfo
+    decision: FsIndexMountDecision
+  } | null>(null)
   const [previewTarget, setPreviewTarget] = useState<MountPreviewTarget | null>(
     null
   )
@@ -617,7 +630,10 @@ export const GlobalFsIndexPage = ({
                                   ) : (
                                     <Badge variant="outline">待确认 0</Badge>
                                   )}
-                                  <Badge variant="default">
+                                  <Badge
+                                    variant="outline"
+                                    className="border-emerald-500/40 text-emerald-700 dark:text-emerald-400"
+                                  >
                                     已允许 {host.mounts.allowedCount}
                                   </Badge>
                                   <Badge variant="secondary">
@@ -755,11 +771,11 @@ export const GlobalFsIndexPage = ({
                                               variant="outline"
                                               disabled={isMountBusy}
                                               onClick={() =>
-                                                void handleMountDecision(
+                                                setPendingDecision({
                                                   host,
                                                   mount,
-                                                  "allow"
-                                                )
+                                                  decision: "allow",
+                                                })
                                               }
                                             >
                                               {isMountBusy ? (
@@ -777,11 +793,11 @@ export const GlobalFsIndexPage = ({
                                               variant="outline"
                                               disabled={isMountBusy}
                                               onClick={() =>
-                                                void handleMountDecision(
+                                                setPendingDecision({
                                                   host,
                                                   mount,
-                                                  "deny"
-                                                )
+                                                  decision: "deny",
+                                                })
                                               }
                                             >
                                               {isMountBusy ? (
@@ -796,14 +812,14 @@ export const GlobalFsIndexPage = ({
                                             <Button
                                               type="button"
                                               size="xs"
-                                              variant="ghost"
+                                              variant="outline"
                                               disabled={isMountBusy}
                                               onClick={() =>
-                                                void handleMountDecision(
+                                                setPendingDecision({
                                                   host,
                                                   mount,
-                                                  "pending"
-                                                )
+                                                  decision: "pending",
+                                                })
                                               }
                                             >
                                               <RotateCcw className="size-3" />
@@ -913,6 +929,36 @@ export const GlobalFsIndexPage = ({
       <MountPreviewDialog
         target={previewTarget}
         onClose={() => setPreviewTarget(null)}
+      />
+
+      <ConfirmMenu
+        open={pendingDecision !== null}
+        onOpenChange={(open) => {
+          if (!open && busyMountKey === null) setPendingDecision(null)
+        }}
+        title={
+          pendingDecision
+            ? pendingDecision.decision === "allow"
+              ? `确认允许索引「${pendingDecision.host.name} · ${pendingDecision.mount.path || pendingDecision.mount.id}」？`
+              : pendingDecision.decision === "deny"
+                ? `确认禁止索引「${pendingDecision.host.name} · ${pendingDecision.mount.path || pendingDecision.mount.id}」？${pendingDecision.mount.indexed ? "（将清理已有索引）" : ""}`
+                : `确认将「${pendingDecision.host.name} · ${pendingDecision.mount.path || pendingDecision.mount.id}」重置为待确认？`
+            : undefined
+        }
+        actionText={
+          pendingDecision?.decision === "allow"
+            ? "允许索引"
+            : pendingDecision?.decision === "deny"
+              ? "禁止索引"
+              : "重置"
+        }
+        busy={busyMountKey !== null}
+        onConfirm={async () => {
+          if (!pendingDecision) return
+          const { host, mount, decision } = pendingDecision
+          await handleMountDecision(host, mount, decision)
+          setPendingDecision(null)
+        }}
       />
     </div>
   )

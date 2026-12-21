@@ -3,6 +3,7 @@ import type {
   FsIndexMountInfo,
 } from "@shared/api-contract"
 import { describeError } from "@shared/format"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import {
   MountPreviewDialog,
   type MountPreviewTarget,
@@ -65,7 +66,14 @@ const categoryLabel = (category: string): string => {
 const decisionBadge = (decision: FsIndexMountDecision) => {
   switch (decision) {
     case "allow":
-      return <Badge variant="default">已允许</Badge>
+      return (
+        <Badge
+          variant="outline"
+          className="border-emerald-500/40 text-emerald-700 dark:text-emerald-400"
+        >
+          已允许
+        </Badge>
+      )
     case "deny":
       return <Badge variant="secondary">已禁止</Badge>
     case "pending":
@@ -97,6 +105,19 @@ export const MountsTab = ({ enabled }: MountsTabProps) => {
   const [previewTarget, setPreviewTarget] = useState<MountPreviewTarget | null>(
     null
   )
+  const [pendingAction, setPendingAction] = useState<
+    | {
+        kind: "single"
+        mount: FsIndexMountInfo
+        decision: FsIndexMountDecision
+      }
+    | {
+        kind: "batch"
+        decision: FsIndexMountDecision
+        count: number
+      }
+    | null
+  >(null)
 
   const isBatchBusy = batchProgress !== null
 
@@ -328,7 +349,13 @@ export const MountsTab = ({ enabled }: MountsTabProps) => {
                       size="sm"
                       variant="outline"
                       disabled={isRowBusy || isBatchBusy}
-                      onClick={() => void handleDecision(mount, "allow")}
+                      onClick={() =>
+                        setPendingAction({
+                          kind: "single",
+                          mount,
+                          decision: "allow",
+                        })
+                      }
                     >
                       {isRowBusy ? (
                         <LoaderCircle className="size-3.5 animate-spin" />
@@ -343,7 +370,13 @@ export const MountsTab = ({ enabled }: MountsTabProps) => {
                       size="sm"
                       variant="outline"
                       disabled={isRowBusy || isBatchBusy}
-                      onClick={() => void handleDecision(mount, "deny")}
+                      onClick={() =>
+                        setPendingAction({
+                          kind: "single",
+                          mount,
+                          decision: "deny",
+                        })
+                      }
                     >
                       {isRowBusy ? (
                         <LoaderCircle className="size-3.5 animate-spin" />
@@ -356,9 +389,15 @@ export const MountsTab = ({ enabled }: MountsTabProps) => {
                   {mount.decision !== "pending" ? (
                     <Button
                       size="sm"
-                      variant="ghost"
+                      variant="outline"
                       disabled={isRowBusy || isBatchBusy}
-                      onClick={() => void handleDecision(mount, "pending")}
+                      onClick={() =>
+                        setPendingAction({
+                          kind: "single",
+                          mount,
+                          decision: "pending",
+                        })
+                      }
                     >
                       <RotateCcw className="size-3.5" />
                       重置
@@ -453,7 +492,13 @@ export const MountsTab = ({ enabled }: MountsTabProps) => {
                         size="sm"
                         variant="outline"
                         disabled={isBatchBusy}
-                        onClick={() => void handleBatchDecision("allow")}
+                        onClick={() =>
+                          setPendingAction({
+                            kind: "batch",
+                            decision: "allow",
+                            count: selectedCount,
+                          })
+                        }
                       >
                         {batchProgress?.decision === "allow" ? (
                           <LoaderCircle className="size-3.5 animate-spin" />
@@ -466,7 +511,13 @@ export const MountsTab = ({ enabled }: MountsTabProps) => {
                         size="sm"
                         variant="outline"
                         disabled={isBatchBusy}
-                        onClick={() => void handleBatchDecision("deny")}
+                        onClick={() =>
+                          setPendingAction({
+                            kind: "batch",
+                            decision: "deny",
+                            count: selectedCount,
+                          })
+                        }
                       >
                         {batchProgress?.decision === "deny" ? (
                           <LoaderCircle className="size-3.5 animate-spin" />
@@ -479,7 +530,13 @@ export const MountsTab = ({ enabled }: MountsTabProps) => {
                         size="sm"
                         variant="outline"
                         disabled={isBatchBusy}
-                        onClick={() => void handleBatchDecision("pending")}
+                        onClick={() =>
+                          setPendingAction({
+                            kind: "batch",
+                            decision: "pending",
+                            count: selectedCount,
+                          })
+                        }
                       >
                         {batchProgress?.decision === "pending" ? (
                           <LoaderCircle className="size-3.5 animate-spin" />
@@ -523,6 +580,45 @@ export const MountsTab = ({ enabled }: MountsTabProps) => {
       <MountPreviewDialog
         target={previewTarget}
         onClose={() => setPreviewTarget(null)}
+      />
+
+      <ConfirmMenu
+        open={pendingAction !== null}
+        onOpenChange={(open) => {
+          if (!open && busyKey === null && !isBatchBusy) setPendingAction(null)
+        }}
+        title={
+          pendingAction
+            ? pendingAction.kind === "batch"
+              ? pendingAction.decision === "allow"
+                ? `确认批量允许索引 ${pendingAction.count} 个挂载点？`
+                : pendingAction.decision === "deny"
+                  ? `确认批量禁止索引 ${pendingAction.count} 个挂载点？`
+                  : `确认将 ${pendingAction.count} 个挂载点重置为待确认？`
+              : pendingAction.decision === "allow"
+                ? `确认允许索引「${pendingAction.mount.path || pendingAction.mount.id}」？`
+                : pendingAction.decision === "deny"
+                  ? `确认禁止索引「${pendingAction.mount.path || pendingAction.mount.id}」？${pendingAction.mount.indexed ? "（将清理已有索引）" : ""}`
+                  : `确认将「${pendingAction.mount.path || pendingAction.mount.id}」重置为待确认？`
+            : undefined
+        }
+        actionText={
+          pendingAction?.decision === "allow"
+            ? "允许索引"
+            : pendingAction?.decision === "deny"
+              ? "禁止索引"
+              : "重置"
+        }
+        busy={busyKey !== null || isBatchBusy}
+        onConfirm={async () => {
+          if (!pendingAction) return
+          if (pendingAction.kind === "batch") {
+            await handleBatchDecision(pendingAction.decision)
+          } else {
+            await handleDecision(pendingAction.mount, pendingAction.decision)
+          }
+          setPendingAction(null)
+        }}
       />
     </>
   )
