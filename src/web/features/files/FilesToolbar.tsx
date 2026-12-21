@@ -500,62 +500,94 @@ export const FilesToolbar = ({
           />
 
           {!isDisksView && onAddHostPane && hostOptions.length > 0 ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button
-                    type="button"
-                    variant={extraPaneCount > 0 ? "secondary" : "ghost"}
-                    size="sm"
-                    className="h-7 gap-1 px-2 text-xs"
-                    aria-label="添加分屏主机"
-                    title="添加分屏窗格，可同时打开多个主机目录进行复制、移动与拖拽"
-                  />
-                }
+            hostOptions.length === 1 && extraPaneCount === 0 ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-7 gap-1 px-2 text-xs"
+                aria-label="添加分屏窗格"
+                title="对当前主机分屏，可同时打开多个目录进行复制、移动与拖拽"
+                onClick={() => onAddHostPane(hostOptions[0].id)}
               >
                 <Columns2 className="size-3.5" />
-                <span className="hidden sm:inline">
-                  {extraPaneCount > 0 ? `分屏(${extraPaneCount + 1})` : "分屏"}
-                </span>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-56">
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel>添加主机窗格</DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  {hostOptions.map((item) => (
+                <span className="hidden sm:inline">分屏</span>
+              </Button>
+            ) : (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      type="button"
+                      variant={extraPaneCount > 0 ? "secondary" : "ghost"}
+                      size="sm"
+                      className="h-7 gap-1 px-2 text-xs"
+                      aria-label={
+                        hostOptions.length === 1 ? "分屏操作" : "添加分屏主机"
+                      }
+                      title={
+                        hostOptions.length === 1
+                          ? "添加当前主机分屏窗格或切换排列方向"
+                          : "添加分屏窗格，可同时打开多个主机目录进行复制、移动与拖拽"
+                      }
+                    />
+                  }
+                >
+                  <Columns2 className="size-3.5" />
+                  <span className="hidden sm:inline">
+                    {extraPaneCount > 0
+                      ? `分屏(${extraPaneCount + 1})`
+                      : "分屏"}
+                  </span>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="w-56">
+                  {hostOptions.length === 1 ? (
                     <DropdownMenuItem
-                      key={item.id}
-                      onClick={() => onAddHostPane(item.id)}
+                      onClick={() => onAddHostPane(hostOptions[0].id)}
                     >
-                      {item.isLocal ? (
-                        <Laptop className="size-3.5 text-muted-foreground" />
-                      ) : (
-                        <Server className="size-3.5 text-muted-foreground" />
-                      )}
-                      <span className="truncate">{item.name}</span>
+                      <Columns2 className="size-3.5 text-muted-foreground" />
+                      <span>新增当前主机窗格</span>
                     </DropdownMenuItem>
-                  ))}
-                </DropdownMenuGroup>
-                {extraPaneCount > 0 && onToggleSplitDirection ? (
-                  <>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={onToggleSplitDirection}>
-                      {splitDirection === "horizontal" ? (
-                        <>
-                          <Rows2 className="size-3.5 text-muted-foreground" />
-                          <span>切换为上下排列</span>
-                        </>
-                      ) : (
-                        <>
-                          <Columns2 className="size-3.5 text-muted-foreground" />
-                          <span>切换为左右排列</span>
-                        </>
-                      )}
-                    </DropdownMenuItem>
-                  </>
-                ) : null}
-              </DropdownMenuContent>
-            </DropdownMenu>
+                  ) : (
+                    <DropdownMenuGroup>
+                      <DropdownMenuLabel>添加主机窗格</DropdownMenuLabel>
+                      <DropdownMenuSeparator />
+                      {hostOptions.map((item) => (
+                        <DropdownMenuItem
+                          key={item.id}
+                          onClick={() => onAddHostPane(item.id)}
+                        >
+                          {item.isLocal ? (
+                            <Laptop className="size-3.5 text-muted-foreground" />
+                          ) : (
+                            <Server className="size-3.5 text-muted-foreground" />
+                          )}
+                          <span className="truncate">{item.name}</span>
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuGroup>
+                  )}
+                  {extraPaneCount > 0 && onToggleSplitDirection ? (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onClick={onToggleSplitDirection}>
+                        {splitDirection === "horizontal" ? (
+                          <>
+                            <Rows2 className="size-3.5 text-muted-foreground" />
+                            <span>切换为上下排列</span>
+                          </>
+                        ) : (
+                          <>
+                            <Columns2 className="size-3.5 text-muted-foreground" />
+                            <span>切换为左右排列</span>
+                          </>
+                        )}
+                      </DropdownMenuItem>
+                    </>
+                  ) : null}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )
           ) : null}
         </div>
 

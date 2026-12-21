@@ -459,47 +459,58 @@ export const FileHostPane = ({
     >
       {/* 窗格顶部：主机选择 + 导航 + 常用操作 */}
       <div className="flex flex-wrap items-center gap-1.5 border-b bg-muted/30 px-2 py-1.5">
-        <div className="w-40 min-w-0">
-          <Select
-            value={pane.hostId}
-            onValueChange={(value) => {
-              if (typeof value === "string" && value) {
-                setSelectedPaths(new Set())
-                onChangeHost(pane.id, value)
-              }
-            }}
-          >
-            <SelectTrigger
-              aria-label="选择窗格主机"
-              className="h-7 w-full text-xs"
+        {hostOptions.length <= 1 ? (
+          <div className="flex min-w-0 items-center gap-1.5 px-1.5 text-xs font-medium">
+            {hostMeta.isLocal ? (
+              <Laptop className="size-3 shrink-0 text-muted-foreground" />
+            ) : (
+              <Server className="size-3 shrink-0 text-muted-foreground" />
+            )}
+            <span className="truncate">{hostMeta.name}</span>
+          </div>
+        ) : (
+          <div className="w-40 min-w-0">
+            <Select
+              value={pane.hostId}
+              onValueChange={(value) => {
+                if (typeof value === "string" && value) {
+                  setSelectedPaths(new Set())
+                  onChangeHost(pane.id, value)
+                }
+              }}
             >
-              <SelectValue>
-                <span className="flex min-w-0 items-center gap-1.5">
-                  {hostMeta.isLocal ? (
-                    <Laptop className="size-3 shrink-0" />
-                  ) : (
-                    <Server className="size-3 shrink-0" />
-                  )}
-                  <span className="truncate">{hostMeta.name}</span>
-                </span>
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {hostOptions.map((item) => (
-                <SelectItem key={item.id} value={item.id}>
-                  <span className="flex items-center gap-1.5">
-                    {item.isLocal ? (
+              <SelectTrigger
+                aria-label="选择窗格主机"
+                className="h-7 w-full text-xs"
+              >
+                <SelectValue>
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    {hostMeta.isLocal ? (
                       <Laptop className="size-3 shrink-0" />
                     ) : (
                       <Server className="size-3 shrink-0" />
                     )}
-                    <span className="truncate">{item.name}</span>
+                    <span className="truncate">{hostMeta.name}</span>
                   </span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {hostOptions.map((item) => (
+                  <SelectItem key={item.id} value={item.id}>
+                    <span className="flex items-center gap-1.5">
+                      {item.isLocal ? (
+                        <Laptop className="size-3 shrink-0" />
+                      ) : (
+                        <Server className="size-3 shrink-0" />
+                      )}
+                      <span className="truncate">{item.name}</span>
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
 
         <div className="flex items-center gap-0.5">
           <Button
@@ -641,8 +652,24 @@ export const FileHostPane = ({
             {describeError(dirQuery.error)}
           </div>
         ) : items.length === 0 ? (
-          <div className="flex h-32 items-center justify-center text-xs text-muted-foreground">
-            目录为空（可将文件拖放到此处）
+          <div className="flex h-full flex-col">
+            {canGoParent ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedPaths(new Set())
+                  onNavigate(pane.id, dirnameOf(pane.path))
+                }}
+                className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-left text-xs text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
+                title="返回上一级目录"
+              >
+                <ArrowUp className="size-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate font-medium">..（上一级）</span>
+              </button>
+            ) : null}
+            <div className="flex flex-1 items-center justify-center py-8 text-xs text-muted-foreground">
+              目录为空（可将文件拖放到此处）
+            </div>
           </div>
         ) : (
           <div className="flex flex-col gap-0.5">

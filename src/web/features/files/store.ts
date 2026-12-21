@@ -217,6 +217,9 @@ export const useFilesLocalStore = create<FilesLocalState>()(
               initializedRoot: existing.initializedRoot,
               includeSubdirs: false,
               search: { ...DEFAULT_SEARCH_FILTERS, scope: state.search.scope },
+              extraPanes: state.extraPanes.filter(
+                (p) => p.hostId === normalizedHost
+              ),
             }
           }
           const rememberedPath = state.lastPathByHost[normalizedHost]
@@ -232,6 +235,9 @@ export const useFilesLocalStore = create<FilesLocalState>()(
             initializedRoot: Boolean(rememberedPath),
             includeSubdirs: false,
             search: { ...DEFAULT_SEARCH_FILTERS, scope: state.search.scope },
+            extraPanes: state.extraPanes.filter(
+              (p) => p.hostId === normalizedHost
+            ),
           }
         })
       },

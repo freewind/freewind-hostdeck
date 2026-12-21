@@ -28,6 +28,7 @@ import {
 import { useState } from "react"
 import { useDisks } from "./disksQueries"
 import {
+  basenameOf,
   buildDefaultMacPlaces,
   describeVolumeUsage,
   isSameLocation,
@@ -128,9 +129,10 @@ export const FinderSidebar = ({
   )
   const defaultPlaces = buildDefaultMacPlaces(homePath, {
     includeRoot: !hasRootVolume,
-  })
+  }).filter((place) => place.icon !== "home")
   const sortedVolumes = sortVolumes(diskVolumes)
   const normalizedHome = normalizePath(homePath)
+  const homeLabel = normalizedHome === "/" ? "/" : basenameOf(normalizedHome)
   const resolvedTrashPath =
     trashPath && trashPath.trim().length > 0
       ? normalizePath(trashPath)
@@ -365,131 +367,141 @@ export const FinderSidebar = ({
   }
 
   return (
-    <ScrollArea className="h-full">
-      <div className="flex flex-col gap-4 p-2.5 select-none">
-        {/* 个人收藏 */}
-        <div>
-          <div className="mb-1 px-2 text-[11px] font-semibold tracking-wide text-muted-foreground">
-            个人收藏
-          </div>
-          <div className="flex flex-col gap-0.5">
-            {defaultPlaces.map((place) =>
-              renderDropRow(place.path, place.label, PLACE_ICON[place.icon])
-            )}
-            {favorites.map((fav) =>
-              renderDropRow(fav.path, fav.label, FolderHeart, true)
-            )}
-          </div>
+    <div className="flex h-full min-h-0 flex-col select-none">
+      {/* 固定在侧栏顶部的用户目录，不随下方列表滚动 */}
+      <div className="shrink-0 border-b px-2.5 py-2">
+        <div className="mb-1 px-2 text-[11px] font-semibold tracking-wide text-muted-foreground">
+          用户目录
         </div>
+        {renderDropRow(normalizedHome, homeLabel, Home)}
+      </div>
 
-        {/* 磁盘与卷（挂载卷直达目录，未挂载卷径至管理视图） */}
-        <div>
-          <div className="mb-1 flex items-center justify-between px-2">
-            <span className="text-[11px] font-semibold tracking-wide text-muted-foreground">
-              磁盘与卷
-            </span>
-            <button
-              type="button"
-              aria-label="管理磁盘与卷"
-              title="管理磁盘与卷"
-              className={cn(
-                "cursor-pointer rounded px-1 text-[11px] transition-colors hover:text-foreground",
-                isSameLocation(activeLocation, { type: "disks" })
-                  ? "font-medium text-primary"
-                  : "text-muted-foreground"
-              )}
-              onClick={() => onSelect({ type: "disks" })}
-            >
-              管理
-            </button>
-          </div>
-          {disksQuery.isError ? (
-            <div className="flex items-center gap-1.5 px-2 text-[11px] text-muted-foreground">
-              <span>读取磁盘失败</span>
-              <button
-                type="button"
-                className="cursor-pointer underline hover:text-foreground"
-                onClick={() => void disksQuery.refetch()}
-              >
-                重试
-              </button>
-            </div>
-          ) : sortedVolumes.length === 0 ? (
-            <div className="px-2 text-[11px] text-muted-foreground">
-              {disksQuery.isLoading ? "正在读取磁盘…" : "未读取到磁盘卷"}
-            </div>
-          ) : (
-            <div className="flex flex-col gap-0.5">
-              {sortedVolumes.map(renderVolumeRow)}
-            </div>
-          )}
-        </div>
-
-        {/* 回收站（系统废纸篓） */}
-        {resolvedTrashPath ? (
+      <ScrollArea className="min-h-0 flex-1">
+        <div className="flex flex-col gap-4 p-2.5">
+          {/* 个人收藏 */}
           <div>
             <div className="mb-1 px-2 text-[11px] font-semibold tracking-wide text-muted-foreground">
-              回收站
+              个人收藏
             </div>
             <div className="flex flex-col gap-0.5">
-              {renderDropRow(resolvedTrashPath, "回收站", Trash2)}
+              {defaultPlaces.map((place) =>
+                renderDropRow(place.path, place.label, PLACE_ICON[place.icon])
+              )}
+              {favorites.map((fav) =>
+                renderDropRow(fav.path, fav.label, FolderHeart, true)
+              )}
             </div>
           </div>
-        ) : null}
 
-        {/* 智能文件夹（fs-index 毫秒级聚合） */}
-        <div>
-          <div className="mb-1 flex items-center justify-between px-2">
-            <span className="text-[11px] font-semibold tracking-wide text-muted-foreground">
-              智能文件夹
-            </span>
-            {indexReady ? (
-              <Badge
-                variant="secondary"
-                className="h-4 gap-0.5 px-1 text-[10px] font-normal"
+          {/* 磁盘与卷（挂载卷直达目录，未挂载卷径至管理视图） */}
+          <div>
+            <div className="mb-1 flex items-center justify-between px-2">
+              <span className="text-[11px] font-semibold tracking-wide text-muted-foreground">
+                磁盘与卷
+              </span>
+              <button
+                type="button"
+                aria-label="管理磁盘与卷"
+                title="管理磁盘与卷"
+                className={cn(
+                  "cursor-pointer rounded px-1 text-[11px] transition-colors hover:text-foreground",
+                  isSameLocation(activeLocation, { type: "disks" })
+                    ? "font-medium text-primary"
+                    : "text-muted-foreground"
+                )}
+                onClick={() => onSelect({ type: "disks" })}
               >
-                <Sparkles className="size-2.5 text-amber-500" />
-                索引
-              </Badge>
-            ) : null}
-          </div>
-          <div className="flex flex-col gap-0.5">
-            {SMART_FOLDERS.map((smart) => {
-              const Icon = SMART_ICON[smart.id]
-              const loc: FinderLocation = { type: "smart", smartId: smart.id }
-              const active = isSameLocation(activeLocation, loc)
-              return (
+                管理
+              </button>
+            </div>
+            {disksQuery.isError ? (
+              <div className="flex items-center gap-1.5 px-2 text-[11px] text-muted-foreground">
+                <span>读取磁盘失败</span>
                 <button
-                  key={smart.id}
                   type="button"
-                  className={cn(
-                    "flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors",
-                    active
-                      ? "bg-primary/12 font-medium text-primary"
-                      : "text-foreground/85 hover:bg-muted/70"
-                  )}
-                  onClick={() => onSelect(loc)}
-                  onAuxClick={(event) => {
-                    if (event.button === 1) {
-                      event.preventDefault()
-                      onOpenInNewTab(loc)
-                    }
-                  }}
-                  title={smart.description}
+                  className="cursor-pointer underline hover:text-foreground"
+                  onClick={() => void disksQuery.refetch()}
                 >
-                  <Icon
-                    className={cn(
-                      "size-3.5 shrink-0",
-                      active ? "text-primary" : "text-violet-500"
-                    )}
-                  />
-                  <span className="truncate">{smart.label}</span>
+                  重试
                 </button>
-              )
-            })}
+              </div>
+            ) : sortedVolumes.length === 0 ? (
+              <div className="px-2 text-[11px] text-muted-foreground">
+                {disksQuery.isLoading ? "正在读取磁盘…" : "未读取到磁盘卷"}
+              </div>
+            ) : (
+              <div className="flex flex-col gap-0.5">
+                {sortedVolumes.map(renderVolumeRow)}
+              </div>
+            )}
+          </div>
+
+          {/* 回收站（系统废纸篓） */}
+          {resolvedTrashPath ? (
+            <div>
+              <div className="mb-1 px-2 text-[11px] font-semibold tracking-wide text-muted-foreground">
+                回收站
+              </div>
+              <div className="flex flex-col gap-0.5">
+                {renderDropRow(resolvedTrashPath, "回收站", Trash2)}
+              </div>
+            </div>
+          ) : null}
+
+          {/* 智能文件夹（fs-index 毫秒级聚合） */}
+          <div>
+            <div className="mb-1 flex items-center justify-between px-2">
+              <span className="text-[11px] font-semibold tracking-wide text-muted-foreground">
+                智能文件夹
+              </span>
+              {indexReady ? (
+                <Badge
+                  variant="secondary"
+                  className="h-4 gap-0.5 px-1 text-[10px] font-normal"
+                >
+                  <Sparkles className="size-2.5 text-amber-500" />
+                  索引
+                </Badge>
+              ) : null}
+            </div>
+            <div className="flex flex-col gap-0.5">
+              {SMART_FOLDERS.map((smart) => {
+                const Icon = SMART_ICON[smart.id]
+                const loc: FinderLocation = { type: "smart", smartId: smart.id }
+                const active = isSameLocation(activeLocation, loc)
+                return (
+                  <button
+                    key={smart.id}
+                    type="button"
+                    className={cn(
+                      "flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors",
+                      active
+                        ? "bg-primary/12 font-medium text-primary"
+                        : "text-foreground/85 hover:bg-muted/70"
+                    )}
+                    onClick={() => onSelect(loc)}
+                    onAuxClick={(event) => {
+                      if (event.button === 1) {
+                        event.preventDefault()
+                        onOpenInNewTab(loc)
+                      }
+                    }}
+                    title={smart.description}
+                  >
+                    <Icon
+                      className={cn(
+                        "size-3.5 shrink-0",
+                        active ? "text-primary" : "text-violet-500"
+                      )}
+                    />
+                    <span className="truncate">{smart.label}</span>
+                  </button>
+                )
+              })}
+            </div>
           </div>
         </div>
-      </div>
-    </ScrollArea>
+      </ScrollArea>
+    </div>
   )
 }

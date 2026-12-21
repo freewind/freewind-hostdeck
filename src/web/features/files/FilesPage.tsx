@@ -35,6 +35,7 @@ import { useTaskAction } from "@web/hooks/use-task-action"
 import { cn } from "@web/lib/utils"
 import {
   AlertTriangle,
+  ArrowUp,
   ChevronRight,
   Folder,
   HardDrive,
@@ -268,6 +269,24 @@ export const FilesPage = ({
     [hostOptions]
   )
   const primaryHostName = getHostName(primaryHostId)
+  const currentHostOption = useMemo<HostOptionItem>(
+    () =>
+      hostOptions.find((item) => item.id === primaryHostId) ?? {
+        id: primaryHostId,
+        name: primaryHostName,
+        subtitle: primaryHostId === LOCAL_HOST_ID ? "本机" : primaryHostId,
+        isLocal: primaryHostId === LOCAL_HOST_ID,
+      },
+    [hostOptions, primaryHostId, primaryHostName]
+  )
+  const currentHostOptions = useMemo(
+    () => [currentHostOption],
+    [currentHostOption]
+  )
+  const currentHostExtraPanes = useMemo(
+    () => extraPanes.filter((pane) => pane.hostId === primaryHostId),
+    [extraPanes, primaryHostId]
+  )
 
   const [pendingDrop, setPendingDrop] = useState<PendingDropRequest | null>(
     null
@@ -1355,11 +1374,11 @@ export const FilesPage = ({
         onSearchChange={updateSearch}
         onClearSearch={clearSearch}
         onToggleSearchExpanded={() => setSearchExpanded((v) => !v)}
-        hostOptions={hostOptions}
-        extraPaneCount={extraPanes.length}
+        hostOptions={currentHostOptions}
+        extraPaneCount={currentHostExtraPanes.length}
         splitDirection={splitDirection}
-        onAddHostPane={(hostId) => {
-          addExtraPane(hostId)
+        onAddHostPane={() => {
+          addExtraPane(primaryHostId)
         }}
         onToggleSplitDirection={() =>
           setSplitDirection(
@@ -1462,7 +1481,7 @@ export const FilesPage = ({
       <div
         className={cn(
           "flex min-h-0 flex-1 overflow-hidden",
-          extraPanes.length > 0 &&
+          currentHostExtraPanes.length > 0 &&
             (isDesktop && splitDirection === "horizontal"
               ? "flex-row divide-x"
               : "flex-col divide-y")
@@ -1536,14 +1555,33 @@ export const FilesPage = ({
                 正在从本机索引加载…
               </div>
             ) : visibleItems.length === 0 ? (
-              <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center text-xs text-muted-foreground">
-                <Folder className="size-10 opacity-30" />
-                <div>
-                  {hasActiveSearch
-                    ? "没有匹配的索引结果"
-                    : location.type === "smart"
-                      ? "本机索引中暂无该分类的文件"
-                      : "此文件夹为空"}
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                {!hasActiveSearch && canGoParent ? (
+                  <button
+                    type="button"
+                    onClick={handleGoParent}
+                    className="grid w-full shrink-0 cursor-pointer grid-cols-[minmax(180px,1fr)_130px_110px_88px_32px] items-center gap-2 border-b border-border/40 px-3 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
+                    title="返回上一级目录"
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      <ArrowUp className="size-4 shrink-0" aria-hidden="true" />
+                      <span className="truncate font-medium">..（上一级）</span>
+                    </div>
+                    <div className="hidden sm:block">—</div>
+                    <div className="text-right">—</div>
+                    <div className="hidden md:block">上级目录</div>
+                    <div />
+                  </button>
+                ) : null}
+                <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center text-xs text-muted-foreground">
+                  <Folder className="size-10 opacity-30" />
+                  <div>
+                    {hasActiveSearch
+                      ? "没有匹配的索引结果"
+                      : location.type === "smart"
+                        ? "本机索引中暂无该分类的文件"
+                        : "此文件夹为空"}
+                  </div>
                 </div>
               </div>
             ) : viewMode === "tree" ? (
@@ -1626,7 +1664,7 @@ export const FilesPage = ({
 
           {isDesktop &&
           showInspector &&
-          extraPanes.length === 0 &&
+          currentHostExtraPanes.length === 0 &&
           !isDisksView ? (
             <aside className="min-h-0 w-72 shrink-0 overflow-hidden border-l bg-muted/10">
               {inspectorNode}
@@ -1634,14 +1672,14 @@ export const FilesPage = ({
           ) : null}
         </div>
 
-        {extraPanes.map((pane) => (
+        {currentHostExtraPanes.map((pane) => (
           <div
             key={pane.id}
             className="flex min-h-0 min-w-0 flex-1 overflow-hidden"
           >
             <FileHostPane
               pane={pane}
-              hostOptions={hostOptions}
+              hostOptions={currentHostOptions}
               showHidden={showHidden}
               clipboard={clipboard}
               onChangeHost={updateExtraPaneHost}

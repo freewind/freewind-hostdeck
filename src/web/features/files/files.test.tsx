@@ -786,4 +786,41 @@ describe("FilesPage", () => {
     fireEvent.click(await screen.findByRole("button", { name: "空间清理" }))
     expect(onOpenCleanup).toHaveBeenCalled()
   })
+
+  it("固定显示用户目录、分屏仅保留当前主机，且空目录仍显示 ..（上一级）", async () => {
+    mockFetchDirectory.mockResolvedValue({
+      path: "/Users/tester/Empty",
+      entries: [],
+    })
+    mockBrowseFsIndex.mockResolvedValue({
+      path: "/Users/tester/Empty",
+      query: "",
+      mode: "browse",
+      indexedAt: null,
+      totalCount: 0,
+      truncated: false,
+      items: [],
+    })
+    useFilesLocalStore
+      .getState()
+      .navigate({ type: "directory", path: "/Users/tester/Empty" })
+
+    renderPage()
+
+    // 1. 固定显示用户目录（标题 + 唯一入口）
+    expect(await screen.findByText("用户目录")).toBeTruthy()
+    expect(screen.getAllByRole("button", { name: "tester" })).toHaveLength(1)
+
+    // 2. 空目录仍然显示 ..（上一级）
+    expect(await screen.findByText("此文件夹为空")).toBeTruthy()
+    expect(screen.getByText("..（上一级）")).toBeTruthy()
+
+    // 3. 分屏直接打开当前主机窗格，不出现主机选择器下拉框
+    const splitBtn = screen.getByRole("button", { name: "添加分屏窗格" })
+    fireEvent.click(splitBtn)
+    expect(
+      await screen.findByRole("button", { name: "关闭分屏窗格" })
+    ).toBeTruthy()
+    expect(screen.queryByLabelText("选择窗格主机")).toBeNull()
+  })
 })
