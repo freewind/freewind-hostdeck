@@ -546,28 +546,47 @@ export const collectWireguardTopology = async (
   const localSettings = await buildLocalHostInfo(hostStore)
   const remoteHosts = hostStore.listRemoteHosts().filter((item) => item.enabled)
 
-  const [localOverview, remoteResults] = await Promise.all([
+  const [localResult, ...remoteResults] = await Promise.allSettled([
     collectWireguardOverview(),
-    Promise.allSettled(
-      remoteHosts.map(async (host) => ({
-        host,
-        overview: await fetchRemoteOverview(host.host, host.port),
-      }))
-    ),
+    ...remoteHosts.map(async (host) => ({
+      host,
+      overview: await fetchRemoteOverview(host.host, host.port),
+    })),
   ])
 
   const localAddress = localSettings.primaryIp
     ? `${localSettings.primaryIp}:${localSettings.port}`
     : null
 
-  const samples: TopologyHostSample[] = [
-    {
+  const formatReason = (reason: unknown): string => {
+    if (reason instanceof Error) {
+      if (reason.name === "AbortError" || reason.name === "TimeoutError") {
+        return "连接超时"
+      }
+      return reason.message
+    }
+    return "无法连接"
+  }
+
+  const samples: TopologyHostSample[] = []
+  const unreachableHosts: WireguardTopologyUnreachableHost[] = []
+
+  if (localResult.status === "fulfilled") {
+    samples.push({
       id: LOCAL_HOST_ID,
       name: localSettings.displayName,
       hostAddress: localAddress,
-      overview: localOverview,
-    },
-  ]
+      overview: localResult.value,
+    })
+  } else {
+    unreachableHosts.push({
+      id: LOCAL_HOST_ID,
+      name: localSettings.displayName,
+      hostAddress: localAddress ?? "本地控制端",
+      reason: formatReason(localResult.reason),
+    })
+  }
+
   const registeredHosts: TopologyRegisteredHost[] = []
   if (localSettings.primaryIp) {
     registeredHosts.push({
@@ -576,7 +595,6 @@ export const collectWireguardTopology = async (
       ip: localSettings.primaryIp,
     })
   }
-  const unreachableHosts: WireguardTopologyUnreachableHost[] = []
 
   for (const [index, result] of remoteResults.entries()) {
     const host = remoteHosts[index]
@@ -590,17 +608,11 @@ export const collectWireguardTopology = async (
         overview: result.value.overview,
       })
     } else {
-      const reason =
-        result.reason instanceof Error
-          ? result.reason.name === "AbortError"
-            ? "连接超时"
-            : result.reason.message
-          : "无法连接"
       unreachableHosts.push({
         id: host.id,
         name: host.name,
         hostAddress: `${host.host}:${host.port}`,
-        reason,
+        reason: formatReason(result.reason),
       })
     }
   }

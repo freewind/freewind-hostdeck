@@ -26,6 +26,7 @@ import {
   MATRIX_THEAD_CLASS,
   MATRIX_TR_CLASS,
   MatrixLines,
+  SkippedHostsAlert,
 } from "./components"
 import { useGlobalNetwork } from "./queries"
 
@@ -122,7 +123,7 @@ export const GlobalNetworkPage = ({
   const rows = NETWORK_ROWS.filter((row) => {
     if (!onlyDiff) return true
     const values = new Set(
-      hosts.filter((h) => h.reachable).map((h) => row.read(h))
+      hosts.filter((h) => h.reachable && !h.error).map((h) => row.read(h))
     )
     return values.size > 1
   })
@@ -167,6 +168,8 @@ export const GlobalNetworkPage = ({
             </AlertDescription>
           </Alert>
         ) : null}
+
+        <SkippedHostsAlert hosts={hosts} />
 
         {networkQuery.isLoading ? <Skeleton className="h-80 w-full" /> : null}
 

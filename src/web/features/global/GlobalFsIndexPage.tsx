@@ -32,6 +32,7 @@ import {
   MATRIX_THEAD_CLASS,
   MATRIX_TR_CLASS,
   MatrixLines,
+  SkippedHostsAlert,
 } from "./components"
 import { useGlobalFsIndex } from "./queries"
 
@@ -333,11 +334,6 @@ export const GlobalFsIndexPage = ({
   const data = fsIndexQuery.data
   const hosts = data?.hosts ?? []
 
-  const hostsWithWarnings = useMemo(
-    () => hosts.filter((h) => h.warnings.length > 0),
-    [hosts]
-  )
-
   const mountRows = useMemo<MountMatrixRow[]>(() => {
     const map = new Map<string, MountMatrixRow>()
     const hostsWithMounts = hosts.filter(
@@ -563,17 +559,7 @@ export const GlobalFsIndexPage = ({
           </Alert>
         ) : null}
 
-        {hostsWithWarnings.length > 0 ? (
-          <Alert>
-            <TriangleAlert className="size-4" />
-            <AlertTitle>部分主机索引信息未完全获取</AlertTitle>
-            <AlertDescription className="text-xs">
-              {hostsWithWarnings
-                .map((h) => `${h.name}：${h.warnings.join("；")}`)
-                .join(" | ")}
-            </AlertDescription>
-          </Alert>
-        ) : null}
+        <SkippedHostsAlert hosts={hosts} />
 
         {fsIndexQuery.isLoading ? <Skeleton className="h-96 w-full" /> : null}
 

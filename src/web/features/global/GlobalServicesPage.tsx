@@ -28,6 +28,7 @@ import {
   MATRIX_TABLE_CLASS,
   MATRIX_THEAD_CLASS,
   MATRIX_TR_CLASS,
+  SkippedHostsAlert,
 } from "./components"
 import { useGlobalServices } from "./queries"
 
@@ -194,6 +195,8 @@ export const GlobalServicesPage = ({
             </AlertDescription>
           </Alert>
         ) : null}
+
+        <SkippedHostsAlert hosts={hosts} />
 
         {servicesQuery.isLoading ? <Skeleton className="h-96 w-full" /> : null}
 

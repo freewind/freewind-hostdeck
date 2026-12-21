@@ -1,5 +1,7 @@
 import type { GlobalAlert, GlobalAlertAction } from "@shared/api-contract"
+import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Progress } from "@web/components/ui/progress"
+import { TriangleAlert } from "lucide-react"
 
 export const formatUptime = (seconds: number | null): string => {
   if (seconds === null) return "—"
@@ -80,6 +82,44 @@ export const DiskBar = ({
     </span>
   </div>
 )
+
+/** 在全局矩阵/汇总页统一注明采集失败被跳过的主机与部分缺失告警。 */
+export const SkippedHostsAlert = ({
+  hosts,
+}: {
+  hosts: readonly {
+    id: string
+    name: string
+    reachable: boolean
+    error: string | null
+    warnings?: readonly string[]
+  }[]
+}) => {
+  const notes: string[] = []
+  let skippedCount = 0
+  for (const host of hosts) {
+    if (!host.reachable || host.error !== null) {
+      skippedCount += 1
+      notes.push(`${host.name}：${host.error ?? "不可达"}（已跳过）`)
+    } else if (host.warnings && host.warnings.length > 0) {
+      notes.push(`${host.name}：${host.warnings.join("；")}`)
+    }
+  }
+  if (notes.length === 0) return null
+  return (
+    <Alert>
+      <TriangleAlert className="size-4" />
+      <AlertTitle>
+        {skippedCount > 0
+          ? `已跳过 ${skippedCount} 台异常主机${notes.length > skippedCount ? "，另有部分主机信息未完全获取" : ""}`
+          : "部分主机信息未完全获取"}
+      </AlertTitle>
+      <AlertDescription className="text-xs">
+        {notes.join(" | ")}
+      </AlertDescription>
+    </Alert>
+  )
+}
 
 /**
  * 全局对比大表（双向 sticky：顶部表头 + 左侧首列）统一容器与样式。

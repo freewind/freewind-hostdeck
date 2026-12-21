@@ -22,6 +22,7 @@ import {
   MATRIX_TABLE_CLASS,
   MATRIX_THEAD_CLASS,
   MATRIX_TR_CLASS,
+  SkippedHostsAlert,
 } from "./components"
 import { useGlobalOverview } from "./queries"
 
@@ -180,7 +181,7 @@ export const GlobalSecurityPage = ({
   const rows = SECURITY_ROWS.filter((row) => {
     if (!onlyDiff) return true
     const values = new Set(
-      hosts.filter((h) => h.reachable).map((h) => row.read(h).text)
+      hosts.filter((h) => h.reachable && !h.error).map((h) => row.read(h).text)
     )
     return values.size > 1
   })
@@ -225,6 +226,8 @@ export const GlobalSecurityPage = ({
             </AlertDescription>
           </Alert>
         ) : null}
+
+        <SkippedHostsAlert hosts={hosts} />
 
         {overviewQuery.isLoading ? <Skeleton className="h-72 w-full" /> : null}
 

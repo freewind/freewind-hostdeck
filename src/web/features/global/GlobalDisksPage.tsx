@@ -22,6 +22,7 @@ import {
   MATRIX_TABLE_CLASS,
   MATRIX_THEAD_CLASS,
   MATRIX_TR_CLASS,
+  SkippedHostsAlert,
 } from "./components"
 import { useGlobalOverview } from "./queries"
 
@@ -281,6 +282,8 @@ export const GlobalDisksPage = ({
             </AlertDescription>
           </Alert>
         ) : null}
+
+        {data ? <SkippedHostsAlert hosts={data.hosts} /> : null}
 
         {overviewQuery.isLoading ? <Skeleton className="h-96 w-full" /> : null}
 

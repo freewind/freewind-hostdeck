@@ -20,6 +20,7 @@ import {
   MATRIX_TABLE_CLASS,
   MATRIX_THEAD_CLASS,
   MATRIX_TR_CLASS,
+  SkippedHostsAlert,
 } from "./components"
 import { useGlobalPorts } from "./queries"
 
@@ -111,6 +112,8 @@ export const GlobalPortsPage = ({
             </AlertDescription>
           </Alert>
         ) : null}
+
+        <SkippedHostsAlert hosts={hosts} />
 
         {portsQuery.isLoading ? <Skeleton className="h-96 w-full" /> : null}
 

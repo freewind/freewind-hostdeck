@@ -29,6 +29,7 @@ import {
   MATRIX_THEAD_CLASS,
   MATRIX_TR_CLASS,
   MatrixLines,
+  SkippedHostsAlert,
 } from "./components"
 import { useGlobalHardware } from "./queries"
 
@@ -367,6 +368,8 @@ export const GlobalHardwarePage = ({
             </AlertDescription>
           </Alert>
         ) : null}
+
+        <SkippedHostsAlert hosts={hosts} />
 
         {hardwareQuery.isLoading ? <Skeleton className="h-96 w-full" /> : null}
 
