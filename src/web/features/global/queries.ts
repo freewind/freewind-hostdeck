@@ -1,6 +1,7 @@
 import type { GlobalAlertAction } from "@shared/api-contract"
 import {
   fetchGlobalFeatures,
+  fetchGlobalFsIndex,
   fetchGlobalHardware,
   fetchGlobalNetwork,
   fetchGlobalOverview,
@@ -22,6 +23,7 @@ export const globalKeys = {
   services: ["global", "services"] as const,
   network: ["global", "network"] as const,
   features: ["global", "features"] as const,
+  fsIndex: ["global", "fs-index"] as const,
   topology: ["global", "topology"] as const,
 }
 
@@ -176,4 +178,21 @@ export const useGlobalFeatures = () => {
   }
 
   return { featuresQuery, refresh }
+}
+
+export const useGlobalFsIndex = () => {
+  const queryClient = useQueryClient()
+
+  const fsIndexQuery = useQuery({
+    queryKey: globalKeys.fsIndex,
+    queryFn: fetchGlobalFsIndex,
+    staleTime: 15_000,
+    retry: 1,
+  })
+
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: globalKeys.fsIndex })
+  }
+
+  return { fsIndexQuery, refresh }
 }

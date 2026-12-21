@@ -1413,6 +1413,8 @@ import type {
   GlobalFeatureEntrySchema,
   GlobalFeaturesHostSchema,
   GlobalFeaturesResponseSchema,
+  GlobalFsIndexHostSchema,
+  GlobalFsIndexResponseSchema,
   GlobalHardwareHostSchema,
   GlobalHardwareResponseSchema,
   GlobalHostDiskSchema,
@@ -1466,6 +1468,8 @@ export type GlobalFeaturesHost = z.infer<typeof GlobalFeaturesHostSchema>
 export type GlobalFeaturesResponse = z.infer<
   typeof GlobalFeaturesResponseSchema
 >
+export type GlobalFsIndexHost = z.infer<typeof GlobalFsIndexHostSchema>
+export type GlobalFsIndexResponse = z.infer<typeof GlobalFsIndexResponseSchema>
 export type GlobalSpeedtestBody = z.infer<typeof GlobalSpeedtestBodySchema>
 export type SpeedtestTransfer = z.infer<typeof SpeedtestTransferSchema>
 export type GlobalSpeedtestResult = z.infer<typeof GlobalSpeedtestResultSchema>

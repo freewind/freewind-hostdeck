@@ -1,4 +1,9 @@
 import { z } from "zod"
+import {
+  FsIndexMountsResponseSchema,
+  FsIndexSettingsSchema,
+  FsIndexStatusSchema,
+} from "./fs-index"
 import { HardwareOverviewSchema } from "./hardware"
 
 export const GLOBAL_DISK_WARN_PERCENT = 80
@@ -260,6 +265,24 @@ export const GlobalFeaturesHostSchema = z.object({
 export const GlobalFeaturesResponseSchema = z.object({
   sampledAt: z.number().int(),
   hosts: z.array(GlobalFeaturesHostSchema),
+})
+
+export const GlobalFsIndexHostSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  isLocal: z.boolean(),
+  hostAddress: z.string().nullable(),
+  reachable: z.boolean(),
+  error: z.string().nullable(),
+  status: FsIndexStatusSchema.nullable(),
+  settings: FsIndexSettingsSchema.nullable(),
+  mounts: FsIndexMountsResponseSchema.nullable(),
+  warnings: z.array(z.string()),
+})
+
+export const GlobalFsIndexResponseSchema = z.object({
+  sampledAt: z.number().int(),
+  hosts: z.array(GlobalFsIndexHostSchema),
 })
 
 export const GlobalSpeedtestBodySchema = z.object({

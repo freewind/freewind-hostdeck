@@ -3,6 +3,7 @@ import { ApiPath, toOpenApiPath } from "@shared/api-path"
 import { ApiErrorSchema } from "../schemas/common"
 import {
   GlobalFeaturesResponseSchema,
+  GlobalFsIndexResponseSchema,
   GlobalHardwareResponseSchema,
   GlobalNetworkResponseSchema,
   GlobalOverviewSchema,
@@ -113,6 +114,24 @@ export const globalRoutes = {
         description: "成功",
         content: {
           "application/json": { schema: GlobalFeaturesResponseSchema },
+        },
+      },
+      500: {
+        description: "服务内部错误",
+        content: { "application/json": { schema: ApiErrorSchema } },
+      },
+    },
+  }),
+  fsIndex: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.globalFsIndex),
+    tags: ["global"],
+    summary: "跨主机文件索引状态、exclude 规则与挂载点（mounts）对比聚合",
+    responses: {
+      200: {
+        description: "成功",
+        content: {
+          "application/json": { schema: GlobalFsIndexResponseSchema },
         },
       },
       500: {

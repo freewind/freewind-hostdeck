@@ -1,5 +1,6 @@
 import type {
   GlobalFeaturesResponse,
+  GlobalFsIndexResponse,
   GlobalHardwareResponse,
   GlobalNetworkResponse,
   GlobalOverview,
@@ -36,6 +37,11 @@ export const fetchGlobalNetwork = async (): Promise<GlobalNetworkResponse> =>
 export const fetchGlobalFeatures = async (): Promise<GlobalFeaturesResponse> =>
   unwrapResponse<GlobalFeaturesResponse>(
     await globalApi.api.global.features.$get()
+  )
+
+export const fetchGlobalFsIndex = async (): Promise<GlobalFsIndexResponse> =>
+  unwrapResponse<GlobalFsIndexResponse>(
+    await globalApi.api.global["fs-index"].$get()
   )
 
 export const runGlobalSpeedtest = async (

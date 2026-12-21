@@ -3,6 +3,7 @@ import type { HostStore } from "@server/hosts/store"
 import { globalRoutes } from "@shared/api-contract/routes/global"
 import { describeError } from "@shared/format"
 import { collectGlobalFeatures } from "./features"
+import { collectGlobalFsIndex } from "./fs-index"
 import { collectGlobalHardware } from "./hardware"
 import { collectGlobalNetwork } from "./network"
 import { collectGlobalPorts } from "./ports"
@@ -55,6 +56,14 @@ export const createGlobalApp = (hostStore: HostStore) =>
     .openapi(globalRoutes.features, async (c) => {
       try {
         const result = await collectGlobalFeatures(hostStore)
+        return c.json(result, 200)
+      } catch (error) {
+        return c.json({ message: describeError(error) }, 500)
+      }
+    })
+    .openapi(globalRoutes.fsIndex, async (c) => {
+      try {
+        const result = await collectGlobalFsIndex(hostStore)
         return c.json(result, 200)
       } catch (error) {
         return c.json({ message: describeError(error) }, 500)

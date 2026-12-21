@@ -51,6 +51,7 @@ import { GeminiPage } from "@web/features/gemini/GeminiPage"
 import { GlobalAlertsPage } from "@web/features/global/GlobalAlertsPage"
 import { GlobalDisksPage } from "@web/features/global/GlobalDisksPage"
 import { GlobalFeaturesPage } from "@web/features/global/GlobalFeaturesPage"
+import { GlobalFsIndexPage } from "@web/features/global/GlobalFsIndexPage"
 import { GlobalHardwarePage } from "@web/features/global/GlobalHardwarePage"
 import { GlobalNetworkPage } from "@web/features/global/GlobalNetworkPage"
 import { GlobalOverviewPage } from "@web/features/global/GlobalOverviewPage"
@@ -667,6 +668,9 @@ export const App = () => {
                     <GlobalDisksPage onOpenHostFeature={openHostFeature} />
                   ) : null}
                   {globalPage === "files" ? <GlobalFilesPage /> : null}
+                  {globalPage === "fs-index" ? (
+                    <GlobalFsIndexPage onOpenHostFeature={openHostFeature} />
+                  ) : null}
                   {globalPage === "network" ? (
                     <GlobalNetworkPage onOpenHostFeature={openHostFeature} />
                   ) : null}

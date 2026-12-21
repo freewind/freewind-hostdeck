@@ -379,6 +379,7 @@ export const ApiPath = {
   globalServices: `${API_BASE}/global/services`,
   globalNetwork: `${API_BASE}/global/network`,
   globalFeatures: `${API_BASE}/global/features`,
+  globalFsIndex: `${API_BASE}/global/fs-index`,
   globalSpeedtest: `${API_BASE}/global/speedtest`,
   /** 节点间测速原语：下载流、上传吸收与代跑测速。 */
   speedtestDownload: `${API_BASE}/speedtest/download`,

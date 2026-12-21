@@ -29,7 +29,7 @@ import {
 } from "./client"
 import { FS_INDEX_REBUILD_KIND } from "./task"
 
-const toFsIndexStatus = (raw: CliStatusResponse): FsIndexStatus => ({
+export const toFsIndexStatus = (raw: CliStatusResponse): FsIndexStatus => ({
   ready: raw.ready,
   dataDir: raw.data_dir,
   indexPath: raw.index_path,
@@ -80,7 +80,7 @@ const toFsIndexStatus = (raw: CliStatusResponse): FsIndexStatus => ({
   blockedMountsCount: raw.blocked_mounts_count ?? 0,
 })
 
-const toFsIndexSettings = (raw: CliConfig): FsIndexSettings => ({
+export const toFsIndexSettings = (raw: CliConfig): FsIndexSettings => ({
   roots: raw.roots,
   exclude: raw.exclude,
   respectGitignore: raw.respect_gitignore ?? true,
@@ -90,7 +90,7 @@ const toFsIndexSettings = (raw: CliConfig): FsIndexSettings => ({
   denyMounts: raw.deny_mounts ?? [],
 })
 
-const toMountInfo = (raw: CliMountInfo) => ({
+export const toMountInfo = (raw: CliMountInfo) => ({
   id: raw.id,
   path: raw.path,
   source: raw.source,

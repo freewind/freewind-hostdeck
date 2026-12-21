@@ -4,6 +4,7 @@ export const GLOBAL_PAGE_KEYS = [
   "hardware",
   "disks",
   "files",
+  "fs-index",
   "network",
   "services",
   "ports",
@@ -22,6 +23,7 @@ export const GLOBAL_PAGE_LABELS: Record<GlobalPageKey, string> = {
   hardware: "硬件对比",
   disks: "硬盘空间",
   files: "文件管理",
+  "fs-index": "索引对比",
   network: "网络配置",
   services: "服务矩阵",
   ports: "端口矩阵",
@@ -41,6 +43,7 @@ export const resolveGlobalPageKey = (
     value === "hardware" ||
     value === "disks" ||
     value === "files" ||
+    value === "fs-index" ||
     value === "network" ||
     value === "services" ||
     value === "ports" ||
