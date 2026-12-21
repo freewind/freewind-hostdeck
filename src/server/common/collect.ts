@@ -316,7 +316,8 @@ const collectMemory = async (): Promise<MemoryInfo> => {
   }
 }
 
-const LINUX_PSEUDO_FS = new Set([
+const LINUX_IGNORED_FS = new Set([
+  // 系统伪文件系统
   "devtmpfs",
   "tmpfs",
   "squashfs",
@@ -328,7 +329,124 @@ const LINUX_PSEUDO_FS = new Set([
   "cgroup2",
   "debugfs",
   "tracefs",
+  // 网络共享与远程挂载
+  "cifs",
+  "smbfs",
+  "smb3",
+  "nfs",
+  "nfs4",
+  "davfs",
+  "davfs2",
+  "webdav",
+  "glusterfs",
+  "ceph",
+  "lustre",
+  "afs",
+  "ncpfs",
+  "fuse.sshfs",
+  "fuse.rclone",
+  "fuse.s3fs",
+  "fuse.davfs",
+  "fuse.davfs2",
+  "fuse.gvfsd-fuse",
+  "fuse.webdav",
+  "fuse.webdavfs",
+  "fuse.ossfs",
+  "fuse.cosfs",
+  "fuse.juicefs",
+  // 光盘与安装镜像
+  "iso9660",
+  "udf",
+  "cramfs",
+  "romfs",
+  "erofs",
 ])
+
+const isRemoteDeviceSource = (device: string): boolean =>
+  device.startsWith("//") || /^[^/:\s]+:\//.test(device)
+
+const MAC_NETWORK_FS = new Set([
+  "smbfs",
+  "afpfs",
+  "nfs",
+  "webdav",
+  "cifs",
+  "ftp",
+  "davfs",
+  "autofs",
+  "nullfs",
+])
+
+const MAC_IMAGE_FS = new Set(["cd9660", "udf"])
+
+type MacMountMeta = {
+  fsType: string
+  options: Set<string>
+}
+
+export const parseMacMountMeta = (
+  mountOutput: string
+): Map<string, MacMountMeta> => {
+  const byMount = new Map<string, MacMountMeta>()
+  for (const line of mountOutput.split("\n")) {
+    const match = /^(.+?) on (.+?) \(([^)]*)\)$/.exec(line.trim())
+    if (!match) continue
+    const mount = match[2].trim()
+    const parts = match[3]
+      .split(",")
+      .map((item) => item.trim().toLowerCase())
+      .filter(Boolean)
+    const fsType = parts[0] ?? ""
+    byMount.set(mount, {
+      fsType,
+      options: new Set(parts.slice(1)),
+    })
+  }
+  return byMount
+}
+
+export const parseHdiutilImageDevices = (
+  hdiutilOutput: string
+): Set<string> => {
+  const devices = new Set<string>()
+  for (const line of hdiutilOutput.split("\n")) {
+    const match = /^(\/dev\/disk\d+(?:s\d+)*)\b/.exec(line.trim())
+    if (match?.[1]) devices.add(match[1])
+  }
+  return devices
+}
+
+export const parseLinuxDiskVolumes = (dfOutput: string): DiskVolume[] => {
+  const others: DiskVolume[] = []
+  let rootVolume: DiskVolume | null = null
+  for (const line of dfOutput.split("\n").slice(1)) {
+    const match = /^(\S+)\s+(\S+)\s+(\d+)\s+(\d+)\s+(\d+)\s+\d+%\s+(.+)$/.exec(
+      line.trim()
+    )
+    if (!match) continue
+    const device = match[1] ?? ""
+    const fsType = (match[2] ?? "").toLowerCase()
+    const mount = (match[6] ?? "").trim()
+    if (LINUX_IGNORED_FS.has(fsType)) continue
+    if (device.startsWith("/dev/loop")) continue
+    if (isRemoteDeviceSource(device)) continue
+    if (mount.startsWith("/run/") || mount.startsWith("/dev")) continue
+    const volume: DiskVolume = {
+      name: mount === "/" ? "系统盘" : path.basename(mount) || mount,
+      mount,
+      total: num(match[3]) * 1024,
+      used: num(match[4]) * 1024,
+      free: num(match[5]) * 1024,
+    }
+    if (mount === "/") {
+      rootVolume = volume
+    } else {
+      others.push(volume)
+    }
+  }
+  others.sort((left, right) => right.total - left.total)
+  return rootVolume ? [rootVolume, ...others] : others
+}
 
 const collectLinuxDisk = (): Promise<DiskVolume[]> =>
   cached("disk", 10_000, async () => {
@@ -336,83 +454,74 @@ const collectLinuxDisk = (): Promise<DiskVolume[]> =>
       resolveBinary(["/bin/df", "/usr/bin/df"], "df"),
       ["-kPT"]
     )
-    const others: DiskVolume[] = []
-    let rootVolume: DiskVolume | null = null
-    for (const line of dfOutput.split("\n").slice(1)) {
-      const match =
-        /^(\S+)\s+(\S+)\s+(\d+)\s+(\d+)\s+(\d+)\s+\d+%\s+(.+)$/.exec(
-          line.trim()
-        )
-      if (!match) continue
-      const fsType = match[2] ?? ""
-      const mount = (match[6] ?? "").trim()
-      if (LINUX_PSEUDO_FS.has(fsType)) continue
-      if (mount.startsWith("/run/") || mount.startsWith("/dev")) continue
-      const volume: DiskVolume = {
-        name: mount === "/" ? "系统盘" : path.basename(mount) || mount,
-        mount,
-        total: num(match[3]) * 1024,
-        used: num(match[4]) * 1024,
-        free: num(match[5]) * 1024,
-      }
-      if (mount === "/") {
-        rootVolume = volume
-      } else {
-        others.push(volume)
-      }
-    }
-    others.sort((left, right) => right.total - left.total)
-    return rootVolume ? [rootVolume, ...others] : others
+    return parseLinuxDiskVolumes(dfOutput)
   })
 
 /**
+ * 过滤掉网络挂载盘（SMB/AFP/NFS/WebDAV 等）与安装镜像盘（DMG/ISO/只读卷）；
+ * `local` 与 `hdiutil info` 结合可同时覆盖可写镜像与网络盘，不误伤外接物理硬盘。
+ */
+export const parseMacDiskVolumes = (
+  dfOutput: string,
+  mountOutput: string,
+  hdiutilOutput = ""
+): DiskVolume[] => {
+  const mountMeta = parseMacMountMeta(mountOutput)
+  const imageDevices = parseHdiutilImageDevices(hdiutilOutput)
+
+  const others: DiskVolume[] = []
+  let dataVolume: DiskVolume | null = null
+  let rootVolume: DiskVolume | null = null
+  for (const line of dfOutput.split("\n").slice(1)) {
+    const match =
+      /^(\S+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)%\s+(\d+)\s+(\d+)\s+(\d+)%\s+(.+)$/.exec(
+        line.trim()
+      )
+    if (!match) continue
+    const device = match[1]
+    const mount = match[9].trim()
+    const volume: DiskVolume = {
+      name: mount === "/" ? "系统盘" : path.basename(mount),
+      mount,
+      total: num(match[2]) * 1024,
+      used: num(match[3]) * 1024,
+      free: num(match[4]) * 1024,
+    }
+    if (mount === "/System/Volumes/Data") {
+      dataVolume = { ...volume, name: "系统盘", mount: "/" }
+    } else if (mount === "/") {
+      rootVolume = volume
+    } else if (mount.startsWith("/Volumes/")) {
+      const meta = mountMeta.get(mount)
+      if (!meta?.options.has("local")) continue
+      if (MAC_NETWORK_FS.has(meta.fsType) || MAC_IMAGE_FS.has(meta.fsType)) {
+        continue
+      }
+      if (isRemoteDeviceSource(device)) continue
+      if (imageDevices.has(device)) continue
+      if (meta.options.has("read-only")) continue
+      others.push(volume)
+    }
+  }
+  // Data 卷存在时它就是系统盘，`/` 那份只读快照只是兜底
+  const primary = dataVolume ?? rootVolume
+  others.sort((left, right) => right.total - left.total)
+  return primary ? [primary, ...others] : others
+}
+
+/**
  * APFS 上 `/` 是只读系统快照，真正占地方的是同一容器的 Data 卷；
- * 外接只读卷（各类 dmg）只是挂载的安装镜像，不进仪表盘。
+ * 网络盘与磁盘镜像（dmg/iso）不进仪表盘。
  */
 const collectDisk = (): Promise<DiskVolume[]> => {
   if (IS_LINUX) return collectLinuxDisk()
   return cached("disk", 10_000, async () => {
-    const [dfOutput, mountOutput] = await Promise.all([
+    const [dfOutput, mountOutput, hdiutilOutput] = await Promise.all([
       runCommand("/bin/df", ["-k"]),
       runCommand("/sbin/mount", []),
+      runCommand("/usr/bin/hdiutil", ["info"]).catch(() => ""),
     ])
-    const readOnly = new Set<string>()
-    for (const line of mountOutput.split("\n")) {
-      const match = /^(\S+) on (.+?) \(([^)]*)\)$/.exec(line)
-      if (!match) continue
-      if (match[3].split(", ").includes("read-only")) readOnly.add(match[1])
-    }
-
-    const others: DiskVolume[] = []
-    let dataVolume: DiskVolume | null = null
-    let rootVolume: DiskVolume | null = null
-    for (const line of dfOutput.split("\n").slice(1)) {
-      const match =
-        /^(\S+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)%\s+(\d+)\s+(\d+)\s+(\d+)%\s+(.+)$/.exec(
-          line.trim()
-        )
-      if (!match) continue
-      const device = match[1]
-      const mount = match[9].trim()
-      const volume: DiskVolume = {
-        name: mount === "/" ? "系统盘" : path.basename(mount),
-        mount,
-        total: num(match[2]) * 1024,
-        used: num(match[3]) * 1024,
-        free: num(match[4]) * 1024,
-      }
-      if (mount === "/System/Volumes/Data") {
-        dataVolume = { ...volume, name: "系统盘", mount: "/" }
-      } else if (mount === "/") {
-        rootVolume = volume
-      } else if (mount.startsWith("/Volumes/") && !readOnly.has(device)) {
-        others.push(volume)
-      }
-    }
-    // Data 卷存在时它就是系统盘，`/` 那份只读快照只是兜底
-    const primary = dataVolume ?? rootVolume
-    others.sort((left, right) => right.total - left.total)
-    return primary ? [primary, ...others] : others
+    return parseMacDiskVolumes(dfOutput, mountOutput, hdiutilOutput)
   })
 }
 
