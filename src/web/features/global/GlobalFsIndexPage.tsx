@@ -21,12 +21,14 @@ import {
   Ban,
   Check,
   Database,
+  Eject,
   Eye,
   Laptop,
   LoaderCircle,
   RotateCcw,
   Server,
   TriangleAlert,
+  Unplug,
 } from "lucide-react"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
@@ -709,8 +711,32 @@ export const GlobalFsIndexPage = ({
                                             variant="outline"
                                             className="text-[10px]"
                                           >
-                                            {categoryLabel(mount.category)}
+                                            {mount.internal === true &&
+                                            mount.category === "external"
+                                              ? "本地分区"
+                                              : categoryLabel(mount.category)}
                                           </Badge>
+                                          {mount.canEject === true ? (
+                                            <Badge
+                                              variant="outline"
+                                              className="gap-1 text-[10px]"
+                                              title="外置磁盘/镜像，支持卸载和推出"
+                                            >
+                                              <Eject className="size-2.5" />
+                                              可推出
+                                            </Badge>
+                                          ) : mount.canUnmount === true ? (
+                                            <Badge
+                                              variant="outline"
+                                              className="gap-1 text-[10px]"
+                                              title="仅支持卸载，不支持推出"
+                                            >
+                                              <Unplug className="size-2.5" />
+                                              {mount.internal === true
+                                                ? "内置卷"
+                                                : "仅可卸载"}
+                                            </Badge>
+                                          ) : null}
                                           {mount.fstype ? (
                                             <Badge
                                               variant="secondary"

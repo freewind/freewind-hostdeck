@@ -32,10 +32,12 @@ import {
   AlertTriangle,
   Ban,
   Check,
+  Eject,
   Eye,
   HardDrive,
   LoaderCircle,
   RotateCcw,
+  Unplug,
 } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
@@ -268,8 +270,29 @@ export const MountsTab = ({ enabled }: MountsTabProps) => {
                 <div className="flex flex-wrap items-center gap-1.5">
                   {decisionBadge(mount.decision)}
                   <Badge variant="outline" className="text-[11px]">
-                    {categoryLabel(mount.category)}
+                    {mount.internal === true && mount.category === "external"
+                      ? "本地分区"
+                      : categoryLabel(mount.category)}
                   </Badge>
+                  {mount.canEject === true ? (
+                    <Badge
+                      variant="outline"
+                      className="gap-1 text-[11px]"
+                      title="外置磁盘/镜像，支持卸载和推出"
+                    >
+                      <Eject className="size-3" />
+                      可推出
+                    </Badge>
+                  ) : mount.canUnmount === true ? (
+                    <Badge
+                      variant="outline"
+                      className="gap-1 text-[11px]"
+                      title="仅支持卸载，不支持推出"
+                    >
+                      <Unplug className="size-3" />
+                      {mount.internal === true ? "内置卷" : "仅可卸载"}
+                    </Badge>
+                  ) : null}
                   {mount.fstype ? (
                     <Badge
                       variant="secondary"

@@ -16,6 +16,7 @@ import {
   HardDrive,
   Home,
   Image,
+  LoaderCircle,
   Monitor,
   Music,
   PinOff,
@@ -212,6 +213,13 @@ export const FinderSidebar = ({
   }
 
   const renderVolumeRow = (volume: ManagedDiskVolume) => {
+    const busyVars = diskAction.isPending ? diskAction.variables : undefined
+    const isBusyMount =
+      busyVars?.id === volume.id && busyVars.action === "mount"
+    const isBusyUnmount =
+      busyVars?.id === volume.id && busyVars.action === "unmount"
+    const isBusyEject =
+      busyVars?.id === volume.id && busyVars.action === "eject"
     const mountPoint = volume.mountPoint
       ? normalizePath(volume.mountPoint)
       : null
@@ -292,7 +300,10 @@ export const FinderSidebar = ({
               className="shrink-0 cursor-pointer rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-default disabled:opacity-50"
               onClick={() => setPendingDisk({ action: "mount", volume })}
             >
-              <RotateCcw className="size-3" />
+              <RotateCcw className={isBusyMount ? "hidden" : "size-3"} />
+              {isBusyMount ? (
+                <LoaderCircle className="size-3 animate-spin" />
+              ) : null}
             </button>
           ) : null}
           {volume.canUnmount ? (
@@ -304,7 +315,11 @@ export const FinderSidebar = ({
               className="shrink-0 cursor-pointer rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-default disabled:opacity-50"
               onClick={() => setPendingDisk({ action: "unmount", volume })}
             >
-              <Unplug className="size-3" />
+              {isBusyUnmount ? (
+                <LoaderCircle className="size-3 animate-spin" />
+              ) : (
+                <Unplug className="size-3" />
+              )}
             </button>
           ) : null}
           {volume.canEject ? (
@@ -316,7 +331,11 @@ export const FinderSidebar = ({
               className="shrink-0 cursor-pointer rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-default disabled:opacity-50"
               onClick={() => setPendingDisk({ action: "eject", volume })}
             >
-              <Eject className="size-3" />
+              {isBusyEject ? (
+                <LoaderCircle className="size-3 animate-spin" />
+              ) : (
+                <Eject className="size-3" />
+              )}
             </button>
           ) : null}
         </div>

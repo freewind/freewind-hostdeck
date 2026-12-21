@@ -4,6 +4,7 @@ import {
   respondTaskOutcome,
 } from "@server/common/hono"
 import { PublicOperationError } from "@server/common/public-error"
+import { collectDisks } from "@server/disks/service"
 import { resolveExistingDirectory } from "@server/files/service"
 import type { TaskRuntime } from "@server/tasks/runtime"
 import {
@@ -104,6 +105,41 @@ export const toMountInfo = (raw: CliMountInfo) => ({
   indexed: raw.indexed,
   reason: raw.reason,
 })
+
+const normalizeMountPath = (value: string): string =>
+  value.length > 1 ? value.replace(/\/+$/, "") : value
+
+/** 关联磁盘探测结果，补齐可推出/可卸载/内置等标记（与侧栏「磁盘与卷」一致）。 */
+export const enrichMountsWithDisks = async (
+  rawMounts: readonly CliMountInfo[]
+) => {
+  const mounts = rawMounts.map(toMountInfo)
+  let volumes: Awaited<ReturnType<typeof collectDisks>>["volumes"] = []
+  try {
+    volumes = (await collectDisks()).volumes
+  } catch {
+    return mounts
+  }
+  const byMountPoint = new Map<string, (typeof volumes)[number]>()
+  for (const volume of volumes) {
+    if (volume.mountPoint) {
+      byMountPoint.set(normalizeMountPath(volume.mountPoint), volume)
+    }
+  }
+  return mounts.map((mount) => {
+    const volume = mount.path
+      ? byMountPoint.get(normalizeMountPath(mount.path))
+      : undefined
+    if (!volume) return mount
+    return {
+      ...mount,
+      canUnmount: volume.canUnmount,
+      canEject: volume.canEject,
+      removable: volume.removable,
+      internal: volume.internal,
+    }
+  })
+}
 
 const toPruneResult = (raw: CliPruneResponse) => ({
   removedEntries: raw.removed_entries,
@@ -400,7 +436,7 @@ export const createFsIndexApp = (
         const res = await client.listMounts()
         return c.json(
           {
-            mounts: res.mounts.map(toMountInfo),
+            mounts: await enrichMountsWithDisks(res.mounts),
             pendingCount: res.pending_count,
             allowedCount: res.allowed_count,
             deniedCount: res.denied_count,

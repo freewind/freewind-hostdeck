@@ -1,8 +1,8 @@
 import { getFsIndexClient } from "@server/fs-index/client"
 import {
+  enrichMountsWithDisks,
   toFsIndexSettings,
   toFsIndexStatus,
-  toMountInfo,
 } from "@server/fs-index/handlers"
 import { fetchRemoteJsonWithRelay } from "@server/hosts/relay"
 import type { HostStore } from "@server/hosts/store"
@@ -72,7 +72,7 @@ const collectLocalFsIndex = async (
   const mounts: FsIndexMountsResponse | null =
     mountsRes.status === "fulfilled"
       ? {
-          mounts: mountsRes.value.mounts.map(toMountInfo),
+          mounts: await enrichMountsWithDisks(mountsRes.value.mounts),
           pendingCount: mountsRes.value.pending_count,
           allowedCount: mountsRes.value.allowed_count,
           deniedCount: mountsRes.value.denied_count,

@@ -1,7 +1,12 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
-import { runPrivileged, tryExecText } from "@server/common/system-exec"
+import {
+  CommandError,
+  execText,
+  runPrivileged,
+  tryExecText,
+} from "@server/common/system-exec"
 import type {
   DiskActionBody,
   DisksOverview,
@@ -456,6 +461,23 @@ const isSafeTarget = (value: string): boolean =>
   (value.startsWith("/dev/") || value.startsWith("/")) &&
   !value.includes("..")
 
+const isPermissionFailure = (error: unknown): boolean => {
+  if (!(error instanceof CommandError)) return false
+  return /requires root|must be run as root|permission denied|not privileged|operation not permitted|sudo/i.test(
+    `${error.stderr}\n${error.message}`
+  )
+}
+
+/** macOS 下用户挂载的 DMG/外置盘可直接执行 diskutil，仅在权限不足时再申请管理员授权，避免无谓弹出/阻塞在 osascript 密码框。 */
+const runDiskutil = async (args: string[]): Promise<void> => {
+  try {
+    await execText("diskutil", args, { timeoutMs: 30_000 })
+  } catch (error) {
+    if (!isPermissionFailure(error)) throw error
+    await runPrivileged("diskutil", args)
+  }
+}
+
 export const runDiskAction = async (
   input: DiskActionBody
 ): Promise<{ message: string }> => {
@@ -468,7 +490,7 @@ export const runDiskAction = async (
     if (!volume.canMount) throw new Error("该卷当前不需要或无法挂载")
     if (!isSafeTarget(volume.device)) throw new Error("卷设备路径不合法")
     if (process.platform === "darwin") {
-      await runPrivileged("diskutil", ["mount", volume.device])
+      await runDiskutil(["mount", volume.device])
     } else if (process.platform === "linux") {
       await runPrivileged("mount", ["--", volume.device])
     } else {
@@ -482,7 +504,7 @@ export const runDiskAction = async (
     }
     if (!isSafeTarget(volume.mountPoint)) throw new Error("挂载点路径不合法")
     if (process.platform === "darwin") {
-      await runPrivileged("diskutil", ["unmount", volume.mountPoint])
+      await runDiskutil(["unmount", volume.mountPoint])
     } else if (process.platform === "linux") {
       await runPrivileged("umount", ["--", volume.mountPoint])
     } else {
@@ -496,7 +518,7 @@ export const runDiskAction = async (
     if (process.platform !== "darwin") {
       throw new Error("当前平台不支持一键推出，请使用卸载")
     }
-    await runPrivileged("diskutil", ["eject", volume.device])
+    await runDiskutil(["eject", volume.device])
     return { message: `已推出 ${volume.name}（${volume.device}）` }
   }
   throw new Error("不支持的磁盘操作")

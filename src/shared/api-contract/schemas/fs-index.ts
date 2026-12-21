@@ -240,6 +240,11 @@ export const FsIndexMountInfoSchema = z.object({
   mounted: z.boolean(),
   indexed: z.boolean(),
   reason: z.string(),
+  /** 来自磁盘探测的能力标记，用于区分可推出外置/镜像卷与仅可卸载的内置卷。 */
+  canUnmount: z.boolean().optional(),
+  canEject: z.boolean().optional(),
+  removable: z.boolean().optional(),
+  internal: z.boolean().nullable().optional(),
 })
 
 export const FsIndexMountsResponseSchema = z.object({
