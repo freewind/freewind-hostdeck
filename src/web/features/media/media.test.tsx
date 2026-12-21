@@ -558,7 +558,9 @@ describe("media feature pages", () => {
     )
     expect(await screen.findByRole("menuitem", { name: "回收" })).toBeTruthy()
     await user.click(await screen.findByRole("menuitem", { name: "删除" }))
-    await user.click(await screen.findByRole("menuitem", { name: "删除目录" }))
+    await user.click(
+      await screen.findByRole("button", { name: "确认删除目录" })
+    )
     await waitFor(() => {
       expect(mockClientApi.deleteMediaDirectory).toHaveBeenCalledWith(
         "/tmp/media/sub/deep",
@@ -1046,7 +1048,7 @@ describe("media feature pages", () => {
     await user.click(screen.getByRole("button", { name: "多选" }))
     await user.click(screen.getByRole("button", { name: /全选/ }))
     await user.click(screen.getByRole("button", { name: "永久删除" }))
-    await user.click(await screen.findByRole("menuitem", { name: "删除" }))
+    await user.click(await screen.findByRole("button", { name: "确认删除" }))
 
     await waitFor(() => {
       expect(mockClientApi.deleteMediaItems).toHaveBeenCalledWith(

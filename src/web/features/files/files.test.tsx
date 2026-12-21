@@ -603,7 +603,7 @@ describe("FilesPage", () => {
     await user.click(screen.getByLabelText("文件 demo-2.mov 操作菜单"))
     await user.click(await screen.findByRole("menuitem", { name: "删除" }))
     await user.click(
-      await screen.findByRole("menuitem", { name: "永久删除此文件" })
+      await screen.findByRole("button", { name: "确认永久删除此文件" })
     )
 
     await waitFor(() => {
@@ -656,12 +656,14 @@ describe("FilesPage", () => {
 
     // 预计 1200 + 80 + 2 = 1282 >= 1000，点击开关后应弹出确认框，不立即发递归查询
     fireEvent.click(screen.getByRole("switch", { name: "含子目录" }))
-    const expandAllItem = await screen.findByText("展开全部")
-    expect(expandAllItem).toBeTruthy()
+    const expandAllButton = await screen.findByRole("button", {
+      name: "确认展开全部",
+    })
+    expect(screen.getByText("确认展开全部？")).toBeTruthy()
     expect(mockSearchFsIndex).not.toHaveBeenCalled()
 
-    // 点「展开全部」后才发起递归查询
-    fireEvent.click(expandAllItem)
+    // 点「确认展开全部」后才发起递归查询
+    fireEvent.click(expandAllButton)
     await waitFor(() => {
       expect(mockSearchFsIndex).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -725,6 +727,13 @@ describe("FilesPage", () => {
         undefined
       )
     })
+
+    // 磁盘卡片的二次确认气泡也写明具体卷名，取消不执行动作
+    fireEvent.click(screen.getByRole("button", { name: "管理磁盘与卷" }))
+    fireEvent.click(await screen.findByRole("button", { name: "卸载" }))
+    expect(await screen.findByText("卸载「Data」？")).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "取消" }))
+    expect(mockRunDiskAction).not.toHaveBeenCalled()
   })
 
   it("卸载/推出/挂载先弹二次确认，确认后才调用 runDiskAction", async () => {
@@ -734,7 +743,20 @@ describe("FilesPage", () => {
 
     await user.click(screen.getByRole("button", { name: "卸载 Data" }))
     expect(mockRunDiskAction).not.toHaveBeenCalled()
-    await user.click(await screen.findByRole("menuitem", { name: "卸载" }))
+
+    // 气泡改成带卷名的问句 + 双按钮，且不再出现误导性的勾号图标
+    expect(await screen.findByText("卸载「Data」？")).toBeTruthy()
+    expect(
+      document.querySelector('[data-slot="confirm-menu-content"] svg')
+    ).toBeNull()
+    await user.click(screen.getByRole("button", { name: "取消" }))
+    await waitFor(() => {
+      expect(screen.queryByText("卸载「Data」？")).toBeNull()
+    })
+    expect(mockRunDiskAction).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole("button", { name: "卸载 Data" }))
+    await user.click(await screen.findByRole("button", { name: "确认卸载" }))
     await waitFor(() => {
       expect(mockRunDiskAction).toHaveBeenCalledWith(
         { action: "unmount", id: "/Volumes/Data" },
@@ -745,7 +767,8 @@ describe("FilesPage", () => {
     mockRunDiskAction.mockClear()
     await user.click(screen.getByRole("button", { name: "推出 Data" }))
     expect(mockRunDiskAction).not.toHaveBeenCalled()
-    await user.click(await screen.findByRole("menuitem", { name: "推出" }))
+    expect(await screen.findByText("推出「Data」？")).toBeTruthy()
+    await user.click(await screen.findByRole("button", { name: "确认推出" }))
     await waitFor(() => {
       expect(mockRunDiskAction).toHaveBeenCalledWith(
         { action: "eject", id: "/Volumes/Data" },
@@ -756,7 +779,8 @@ describe("FilesPage", () => {
     mockRunDiskAction.mockClear()
     await user.click(screen.getByRole("button", { name: "挂载 USB Drive" }))
     expect(mockRunDiskAction).not.toHaveBeenCalled()
-    await user.click(await screen.findByRole("menuitem", { name: "挂载" }))
+    expect(await screen.findByText("挂载「USB Drive」？")).toBeTruthy()
+    await user.click(await screen.findByRole("button", { name: "确认挂载" }))
     await waitFor(() => {
       expect(mockRunDiskAction).toHaveBeenCalledWith(
         { action: "mount", id: "disk3" },

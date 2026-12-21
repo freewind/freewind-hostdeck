@@ -351,6 +351,7 @@ export const FinderSidebar = ({
               if (!open) setPendingDisk(null)
             }}
             actionText={DISK_ACTION_LABEL[pendingDisk.action]}
+            title={`${DISK_ACTION_LABEL[pendingDisk.action]}「${pendingDisk.volume.name}」？`}
             variant={pendingDisk.action === "mount" ? "default" : "destructive"}
             busy={diskAction.isPending}
             onConfirm={() => {

@@ -209,7 +209,7 @@ describe("CertificatesPage", () => {
     fireEvent.click(deleteBtn)
 
     expect(
-      await screen.findByRole("menuitem", { name: "删除证书" })
+      await screen.findByRole("button", { name: "确认删除证书" })
     ).toBeTruthy()
 
     const closeBtn = screen.getByRole("button", { name: "Close" })

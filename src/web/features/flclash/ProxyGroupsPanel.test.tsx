@@ -90,7 +90,7 @@ describe("ProxyGroupsPanel", () => {
       screen.getByRole("button", { name: "删除代理组 自动选择" })
     )
     await user.click(
-      await screen.findByRole("menuitem", { name: "删除代理组" })
+      await screen.findByRole("button", { name: "确认删除代理组" })
     )
 
     await waitFor(() => {

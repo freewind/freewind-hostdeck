@@ -162,7 +162,7 @@ describe("BuilderPanel", () => {
 
     await user.click(screen.getByRole("button", { name: "启用并热重载" }))
     await user.click(
-      await screen.findByRole("menuitem", { name: "写入并热重载" })
+      await screen.findByRole("button", { name: "确认写入并热重载" })
     )
 
     await waitFor(() => {
@@ -206,7 +206,9 @@ describe("BuilderPanel", () => {
 
     // 先触发 reimport（因为已有 1 个 profile，会弹二次确认）
     await user.click(screen.getByRole("button", { name: "从运行配置导入" }))
-    await user.click(await screen.findByRole("menuitem", { name: "重新导入" }))
+    await user.click(
+      await screen.findByRole("button", { name: "确认重新导入" })
+    )
     await waitFor(() => {
       expect(importFlClashBuilderRuntime).toHaveBeenCalledTimes(1)
     })

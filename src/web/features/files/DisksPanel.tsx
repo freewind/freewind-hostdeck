@@ -361,6 +361,11 @@ export const DisksPanel = ({ onOpenDirectory, onOpenCleanup }: Props) => {
         open={pending !== null}
         onOpenChange={(open) => !open && setPending(null)}
         actionText={pendingMeta?.action ?? "执行"}
+        title={
+          pending && pendingMeta
+            ? `${pendingMeta.action}「${pending.volume.name}」？`
+            : undefined
+        }
         variant={pending?.action === "mount" ? "default" : "destructive"}
         busy={action.isPending}
         onConfirm={confirmAction}

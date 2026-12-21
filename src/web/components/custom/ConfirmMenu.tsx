@@ -1,20 +1,17 @@
+import { Popover as PopoverPrimitive } from "@base-ui/react/popover"
+import { Button } from "@web/components/ui/button"
 import {
-  ContextMenuItem,
   ContextMenuSub,
   ContextMenuSubContent,
   ContextMenuSubTrigger,
 } from "@web/components/ui/context-menu"
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
 } from "@web/components/ui/dropdown-menu"
 import { cn } from "cn"
-import { Check, LoaderCircle } from "lucide-react"
+import { LoaderCircle } from "lucide-react"
 import { type ReactNode, useRef, useState } from "react"
 
 type AnchorRect = {
@@ -29,6 +26,20 @@ type PointerAnchor = {
   at: number
 }
 
+type EventDetails = { cancel: () => void }
+
+const DEFAULT_ANCHOR: AnchorRect = { left: 16, top: 56, width: 1, height: 1 }
+
+/**
+ * 气泡本体与各类菜单弹层的插槽：点击这些区域内的确认/取消按钮时，
+ * 不能再覆盖已捕获的锚点，否则气泡会跳位。
+ */
+const POPUP_SLOT_SELECTOR = [
+  '[data-slot="dropdown-menu-content"]',
+  '[data-slot="popover-content"]',
+  '[data-slot="confirm-menu-content"]',
+].join(",")
+
 let pointerAnchor: PointerAnchor | null = null
 let pointerListenerInstalled = false
 
@@ -39,7 +50,7 @@ const installPointerAnchor = () => {
     "pointerdown",
     (event) => {
       const target = event.target instanceof Element ? event.target : null
-      if (!target || target.closest('[data-slot="dropdown-menu-content"]')) {
+      if (!target || target.closest(POPUP_SLOT_SELECTOR)) {
         return
       }
       const interactive = target.closest(
@@ -69,7 +80,7 @@ const captureAnchor = (): AnchorRect => {
     if (
       active instanceof HTMLElement &&
       active !== document.body &&
-      !active.closest('[data-slot="dropdown-menu-content"]')
+      !active.closest(POPUP_SLOT_SELECTOR)
     ) {
       const rect = active.getBoundingClientRect()
       if (rect.width > 0 || rect.height > 0) {
@@ -82,64 +93,31 @@ const captureAnchor = (): AnchorRect => {
       }
     }
   }
-  return { left: 16, top: 56, width: 1, height: 1 }
+  return DEFAULT_ANCHOR
 }
 
-const confirmItemClass = (variant: "default" | "destructive") =>
-  cn(
-    "cursor-pointer justify-center gap-1.5 rounded-md px-2.5 py-1.5 font-semibold whitespace-nowrap [&_svg]:!text-current",
-    variant === "destructive"
-      ? "bg-destructive text-white hover:bg-destructive/90 focus:bg-destructive/90 focus:text-white data-highlighted:bg-destructive/90 data-highlighted:text-white"
-      : "bg-foreground text-background hover:bg-foreground/90 focus:bg-foreground/90 focus:text-background data-highlighted:bg-foreground/90 data-highlighted:text-background"
-  )
+/** 已带「确认」前缀的动作文案不再重复拼接，避免出现「确认确认删除」。 */
+const confirmButtonLabel = (actionText: string) =>
+  actionText.startsWith("确认") ? actionText : `确认${actionText}`
 
-export type ConfirmMenuProps = {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  /** 按钮上展示真实动作动词，例如“删除”“卸载”“结束进程”。 */
-  actionText: string
-  variant?: "default" | "destructive"
-  busy?: boolean
-  disabled?: boolean
-  onConfirm: () => unknown
-}
+/** 尖角与弹层同底色，只保留朝外两侧描边，靠 data-side 自适应翻转。 */
+const arrowClass = cn(
+  "absolute size-2.5 rotate-45 border-border bg-popover",
+  "data-[side=bottom]:-top-[5px] data-[side=bottom]:border-t data-[side=bottom]:border-l",
+  "data-[side=top]:-bottom-[5px] data-[side=top]:border-r data-[side=top]:border-b",
+  "data-[side=left]:-right-[5px] data-[side=left]:border-t data-[side=left]:border-r",
+  "data-[side=right]:-left-[5px] data-[side=right]:border-b data-[side=right]:border-l"
+)
 
-/**
- * 独立操作二次确认：锚定在触发控件附近自适应弹出紧凑气泡（PopConfirm 风格）。
- * 仅保留单个高对比度反色动作按钮与后置确认勾图标，点击外部或 Esc 关闭。
- */
-export const ConfirmMenu = ({
-  open,
-  onOpenChange,
-  actionText,
-  variant = "default",
+const useConfirmAction = ({
   busy = false,
   disabled = false,
   onConfirm,
-}: ConfirmMenuProps) => {
-  installPointerAnchor()
+}: Pick<ConfirmMenuProps, "busy" | "disabled" | "onConfirm">) => {
   const [pending, setPending] = useState(false)
-  const anchorRef = useRef<AnchorRect>({
-    left: 16,
-    top: 56,
-    width: 1,
-    height: 1,
-  })
-  const wasOpenRef = useRef(false)
-
-  if (open && !wasOpenRef.current) {
-    anchorRef.current = captureAnchor()
-  }
-  wasOpenRef.current = open
-
   const locked = busy || pending || disabled
 
-  const handleOpenChange = (nextOpen: boolean) => {
-    if (!nextOpen && locked) return
-    onOpenChange(nextOpen)
-  }
-
-  const handleConfirm = async () => {
+  const confirm = async () => {
     if (locked) return
     const result = onConfirm()
     if (result && typeof (result as Promise<unknown>).then === "function") {
@@ -147,18 +125,119 @@ export const ConfirmMenu = ({
       try {
         await result
       } catch {
-        // 失败时保持菜单打开，交给调用方展示失败原因。
+        // 失败时保持确认界面打开，交给调用方展示原因。
       } finally {
         setPending(false)
       }
     }
   }
 
+  return { pending, locked, confirm }
+}
+
+type ConfirmPromptProps = {
+  question: string
+  actionText: string
+  variant: "default" | "destructive"
+  pending: boolean
+  locked: boolean
+  onCancel: () => void
+  onConfirm: () => void
+}
+
+const ConfirmPrompt = ({
+  question,
+  actionText,
+  variant,
+  pending,
+  locked,
+  onCancel,
+  onConfirm,
+}: ConfirmPromptProps) => (
+  <>
+    <p className="max-w-56 text-sm leading-snug font-medium break-all">
+      {question}
+    </p>
+    <div className="flex justify-end gap-1.5">
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={locked}
+        onClick={onCancel}
+      >
+        取消
+      </Button>
+      <Button
+        type="button"
+        variant={variant === "destructive" ? "destructive" : "default"}
+        size="sm"
+        disabled={locked}
+        onClick={onConfirm}
+      >
+        {pending ? (
+          <LoaderCircle className="animate-spin" aria-hidden="true" />
+        ) : null}
+        {confirmButtonLabel(actionText)}
+      </Button>
+    </div>
+  </>
+)
+
+export type ConfirmMenuProps = {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  /** 按钮上展示真实动作动词，例如“删除”“卸载”“结束进程”。 */
+  actionText: string
+  /** 覆盖默认问句标题，用于写明本次操作的具体对象。 */
+  title?: string
+  variant?: "default" | "destructive"
+  busy?: boolean
+  disabled?: boolean
+  onConfirm: () => unknown
+}
+
+/**
+ * 独立操作二次确认：锚定在触发控件附近、带描边尖角的气泡，第一行问句标题，
+ * 第二行取消与确认动作双按钮。点击外部或 Esc 关闭，提交中锁定全部操作。
+ */
+export const ConfirmMenu = ({
+  open,
+  onOpenChange,
+  actionText,
+  title,
+  variant = "default",
+  busy = false,
+  disabled = false,
+  onConfirm,
+}: ConfirmMenuProps) => {
+  installPointerAnchor()
+  const { pending, locked, confirm } = useConfirmAction({
+    busy,
+    disabled,
+    onConfirm,
+  })
+  const anchorRef = useRef<AnchorRect>(DEFAULT_ANCHOR)
+  const wasOpenRef = useRef(false)
+
+  if (open && !wasOpenRef.current) {
+    anchorRef.current = captureAnchor()
+  }
+  wasOpenRef.current = open
+
+  const handleOpenChange = (nextOpen: boolean, details: EventDetails) => {
+    if (!nextOpen && locked) {
+      details.cancel()
+      return
+    }
+    onOpenChange(nextOpen)
+  }
+
   const rect = anchorRef.current
 
   return (
-    <DropdownMenu open={open} onOpenChange={handleOpenChange}>
-      <DropdownMenuTrigger
+    <PopoverPrimitive.Root open={open} onOpenChange={handleOpenChange}>
+      <PopoverPrimitive.Trigger
         render={
           <button
             type="button"
@@ -178,26 +257,32 @@ export const ConfirmMenu = ({
           />
         }
       />
-      <DropdownMenuContent
-        side="top"
-        sideOffset={6}
-        className="w-auto min-w-0 p-1.5"
-      >
-        <DropdownMenuItem
-          disabled={locked}
-          closeOnClick={false}
-          className={confirmItemClass(variant)}
-          onClick={() => void handleConfirm()}
+      <PopoverPrimitive.Portal>
+        <PopoverPrimitive.Positioner
+          className="isolate z-50"
+          side="top"
+          sideOffset={8}
+          collisionPadding={8}
+          arrowPadding={8}
         >
-          {actionText}
-          {pending ? (
-            <LoaderCircle className="animate-spin" />
-          ) : (
-            <Check aria-hidden="true" />
-          )}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+          <PopoverPrimitive.Popup
+            data-slot="confirm-menu-content"
+            className="flex w-auto max-w-[min(18rem,calc(100vw-1rem))] flex-col gap-2 rounded-lg border border-border bg-popover p-2.5 text-popover-foreground shadow-md outline-hidden"
+          >
+            <ConfirmPrompt
+              question={title ?? `确认${actionText}？`}
+              actionText={actionText}
+              variant={variant}
+              pending={Boolean(busy) || pending}
+              locked={locked}
+              onCancel={() => onOpenChange(false)}
+              onConfirm={() => void confirm()}
+            />
+            <PopoverPrimitive.Arrow className={arrowClass} />
+          </PopoverPrimitive.Popup>
+        </PopoverPrimitive.Positioner>
+      </PopoverPrimitive.Portal>
+    </PopoverPrimitive.Root>
   )
 }
 
@@ -209,37 +294,33 @@ export type ConfirmSubmenuProps = Omit<
   children: ReactNode
 }
 
-/**
- * 已在 DropdownMenu 中的待确认动作：二级菜单内仅弹出单个高对比度反色确认按钮。
- */
+/** DropdownMenu 内的待确认动作：问句标题 + 取消与确认双按钮。 */
 export const ConfirmSubmenu = ({
   actionText,
+  title,
   variant = "default",
   busy = false,
   disabled = false,
   onConfirm,
   children,
 }: ConfirmSubmenuProps) => {
-  const [pending, setPending] = useState(false)
-  const locked = busy || pending || disabled
+  const { pending, locked, confirm } = useConfirmAction({
+    busy,
+    disabled,
+    onConfirm,
+  })
+  const [open, setOpen] = useState(false)
 
-  const handleConfirm = async () => {
-    if (locked) return
-    const result = onConfirm()
-    if (result && typeof (result as Promise<unknown>).then === "function") {
-      setPending(true)
-      try {
-        await result
-      } catch {
-        // 失败处理由调用方负责。
-      } finally {
-        setPending(false)
-      }
+  const handleOpenChange = (nextOpen: boolean, details: EventDetails) => {
+    if (!nextOpen && locked) {
+      details.cancel()
+      return
     }
+    setOpen(nextOpen)
   }
 
   return (
-    <DropdownMenuSub>
+    <DropdownMenuSub open={open} onOpenChange={handleOpenChange}>
       <DropdownMenuSubTrigger
         disabled={disabled}
         className={
@@ -251,18 +332,20 @@ export const ConfirmSubmenu = ({
         {children}
       </DropdownMenuSubTrigger>
       <DropdownMenuSubContent className="w-auto min-w-0 p-1.5">
-        <DropdownMenuItem
-          disabled={locked}
-          className={confirmItemClass(variant)}
-          onClick={() => void handleConfirm()}
-        >
-          {actionText}
-          {pending ? (
-            <LoaderCircle className="animate-spin" />
-          ) : (
-            <Check aria-hidden="true" />
-          )}
-        </DropdownMenuItem>
+        <div className="flex flex-col gap-2 p-1">
+          <ConfirmPrompt
+            question={title ?? `确认${actionText}？`}
+            actionText={actionText}
+            variant={variant}
+            pending={Boolean(busy) || pending}
+            locked={locked}
+            onCancel={() => setOpen(false)}
+            onConfirm={() => {
+              setOpen(false)
+              void confirm()
+            }}
+          />
+        </div>
       </DropdownMenuSubContent>
     </DropdownMenuSub>
   )
@@ -275,35 +358,33 @@ export type ConfirmContextSubmenuProps = Omit<
   children: ReactNode
 }
 
-/** ContextMenu（右键菜单）中的待确认动作：二级菜单内仅弹出单个高对比度反色确认按钮。 */
+/** ContextMenu（右键菜单）中的待确认动作：问句标题 + 取消与确认双按钮。 */
 export const ConfirmContextSubmenu = ({
   actionText,
+  title,
   variant = "default",
   busy = false,
   disabled = false,
   onConfirm,
   children,
 }: ConfirmContextSubmenuProps) => {
-  const [pending, setPending] = useState(false)
-  const locked = busy || pending || disabled
+  const { pending, locked, confirm } = useConfirmAction({
+    busy,
+    disabled,
+    onConfirm,
+  })
+  const [open, setOpen] = useState(false)
 
-  const handleConfirm = async () => {
-    if (locked) return
-    const result = onConfirm()
-    if (result && typeof (result as Promise<unknown>).then === "function") {
-      setPending(true)
-      try {
-        await result
-      } catch {
-        // 失败处理由调用方负责。
-      } finally {
-        setPending(false)
-      }
+  const handleOpenChange = (nextOpen: boolean, details: EventDetails) => {
+    if (!nextOpen && locked) {
+      details.cancel()
+      return
     }
+    setOpen(nextOpen)
   }
 
   return (
-    <ContextMenuSub>
+    <ContextMenuSub open={open} onOpenChange={handleOpenChange}>
       <ContextMenuSubTrigger
         disabled={disabled}
         className={
@@ -315,18 +396,20 @@ export const ConfirmContextSubmenu = ({
         {children}
       </ContextMenuSubTrigger>
       <ContextMenuSubContent className="w-auto min-w-0 p-1.5">
-        <ContextMenuItem
-          disabled={locked}
-          className={confirmItemClass(variant)}
-          onClick={() => void handleConfirm()}
-        >
-          {actionText}
-          {pending ? (
-            <LoaderCircle className="animate-spin" />
-          ) : (
-            <Check aria-hidden="true" />
-          )}
-        </ContextMenuItem>
+        <div className="flex flex-col gap-2 p-1">
+          <ConfirmPrompt
+            question={title ?? `确认${actionText}？`}
+            actionText={actionText}
+            variant={variant}
+            pending={Boolean(busy) || pending}
+            locked={locked}
+            onCancel={() => setOpen(false)}
+            onConfirm={() => {
+              setOpen(false)
+              void confirm()
+            }}
+          />
+        </div>
       </ContextMenuSubContent>
     </ContextMenuSub>
   )
