@@ -14,6 +14,7 @@ import {
   Activity,
   Blocks,
   CircuitBoard,
+  FolderSync,
   Gauge,
   Globe,
   HardDrive,
@@ -23,6 +24,7 @@ import {
   Plug,
   ShieldAlert,
   ShieldCheck,
+  SlidersHorizontal,
   Waypoints,
 } from "lucide-react"
 import type { ReactNode } from "react"
@@ -34,8 +36,10 @@ const GLOBAL_ITEMS: readonly {
   icon: LucideIcon
 }[] = [
   { key: "overview", label: GLOBAL_PAGE_LABELS.overview, icon: LayoutGrid },
+  { key: "hosts", label: GLOBAL_PAGE_LABELS.hosts, icon: SlidersHorizontal },
   { key: "hardware", label: GLOBAL_PAGE_LABELS.hardware, icon: CircuitBoard },
   { key: "disks", label: GLOBAL_PAGE_LABELS.disks, icon: HardDrive },
+  { key: "files", label: GLOBAL_PAGE_LABELS.files, icon: FolderSync },
   { key: "network", label: GLOBAL_PAGE_LABELS.network, icon: Globe },
   { key: "services", label: GLOBAL_PAGE_LABELS.services, icon: Activity },
   { key: "ports", label: GLOBAL_PAGE_LABELS.ports, icon: Plug },

@@ -4,7 +4,9 @@ import {
   publicSystemError,
 } from "@server/common/public-error"
 import { hostsRoutes } from "@shared/api-contract/routes/hosts"
+import { ApiPath } from "@shared/api-path"
 import {
+  buildProxyTargetUrl,
   HOST_BEACON_APP,
   HOST_LIMITS,
   validateHostAddress,
@@ -53,6 +55,7 @@ export const createHostsApp = (options: {
           {
             local,
             hosts: store.listRemoteHosts().map(toRemoteHostSummary),
+            hostOrder: store.getHostOrder(),
             discovered: overview.discovered,
             scannedSubnets: overview.scannedSubnets,
             lastScannedAt: overview.lastScannedAt,
@@ -76,6 +79,61 @@ export const createHostsApp = (options: {
           await buildLocalHostInfo(store, lanScanner.getPort()),
           200
         )
+      } catch (error) {
+        return respondHostError(c, error)
+      }
+    })
+    .openapi(hostsRoutes.updateHostOrder, async (c) => {
+      const body = c.req.valid("json")
+      try {
+        const order = store.applyHostOrder(body.order)
+        const syncedHosts: string[] = []
+        const failedHosts: { name: string; reason: string }[] = []
+
+        if (!body.fromSync) {
+          const remotes = store.listRemoteHosts().filter((item) => item.enabled)
+          const settled = await Promise.allSettled(
+            remotes.map(async (remote) => {
+              const url = buildProxyTargetUrl(
+                remote.host,
+                remote.port,
+                ApiPath.hostsOrder
+              )
+              const res = await fetch(url, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ order, fromSync: true }),
+                signal: AbortSignal.timeout(4_000),
+              })
+              if (!res.ok) {
+                throw new Error(
+                  res.status === 404
+                    ? "版本较旧，不支持排序同步"
+                    : `HTTP ${res.status}`
+                )
+              }
+              return remote.name
+            })
+          )
+          for (const [index, result] of settled.entries()) {
+            const remote = remotes[index]
+            if (!remote) continue
+            if (result.status === "fulfilled") {
+              syncedHosts.push(remote.name)
+            } else {
+              const reason =
+                result.reason instanceof Error
+                  ? result.reason.name === "TimeoutError" ||
+                    result.reason.name === "AbortError"
+                    ? "连接超时"
+                    : result.reason.message
+                  : "同步失败"
+              failedHosts.push({ name: remote.name, reason })
+            }
+          }
+        }
+
+        return c.json({ order, syncedHosts, failedHosts }, 200)
       } catch (error) {
         return respondHostError(c, error)
       }

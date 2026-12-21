@@ -70,6 +70,8 @@ export const DiscoveredHostItemSchema = z.object({
 export const HostsOverviewResponseSchema = z.object({
   local: LocalHostInfoSchema,
   hosts: z.array(RemoteHostSummarySchema),
+  /** 全局统一主机顺序键（含本机 instanceId 与远程 host 稳定键）。 */
+  hostOrder: z.array(z.string()).default([]),
   discovered: z.array(DiscoveredHostItemSchema),
   scannedSubnets: z.array(z.string()),
   lastScannedAt: z.number().nullable(),
@@ -170,4 +172,22 @@ export const HostIdentityResponseSchema = z.object({
   platform: z.string(),
   port: z.number().int(),
   lanIp: z.string().nullable(),
+})
+
+export const UpdateHostOrderBodySchema = z.object({
+  /** 全局统一顺序键（优先 instanceId，缺失时回退 host:port）。 */
+  order: z.array(z.string().min(1)).max(HOST_LIMITS.maxRemoteHosts + 8),
+  /** 由其他节点同步写入时为 true，避免广播死循环。 */
+  fromSync: z.boolean().optional(),
+})
+
+export const UpdateHostOrderResponseSchema = z.object({
+  order: z.array(z.string()),
+  syncedHosts: z.array(z.string()),
+  failedHosts: z.array(
+    z.object({
+      name: z.string(),
+      reason: z.string(),
+    })
+  ),
 })

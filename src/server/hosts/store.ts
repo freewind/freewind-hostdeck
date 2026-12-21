@@ -10,6 +10,7 @@ import {
   type HostIconColorKey,
   type HostIconKey,
   LOCAL_HOST_ID,
+  sortByHostOrder,
 } from "@shared/hosts"
 
 export type HostLocalSettingsRecord = {
@@ -45,6 +46,7 @@ type LocalRow = {
   expires_at: number | null
   icon: string | null
   icon_color: string | null
+  host_order_json: string | null
   updated_at: number
 }
 
@@ -72,6 +74,7 @@ const SCHEMA = `
     expires_at INTEGER,
     icon TEXT,
     icon_color TEXT,
+    host_order_json TEXT,
     updated_at INTEGER NOT NULL
   );
   CREATE TABLE IF NOT EXISTS host_remote (
@@ -176,10 +179,11 @@ export class HostStore {
           expires_at INTEGER,
           icon TEXT,
           icon_color TEXT,
+          host_order_json TEXT,
           updated_at INTEGER NOT NULL
         );
-        INSERT INTO host_local_settings_migrated (id, instance_id, display_name, expires_at, icon, icon_color, updated_at)
-          SELECT id, instance_id, display_name, NULL, NULL, NULL, updated_at FROM host_local_settings;
+        INSERT INTO host_local_settings_migrated (id, instance_id, display_name, expires_at, icon, icon_color, host_order_json, updated_at)
+          SELECT id, instance_id, display_name, NULL, NULL, NULL, NULL, updated_at FROM host_local_settings;
         DROP TABLE host_local_settings;
         ALTER TABLE host_local_settings_migrated RENAME TO host_local_settings;
         COMMIT;
@@ -196,6 +200,11 @@ export class HostStore {
       if (!localCols.includes("icon_color")) {
         this.db.exec(
           "ALTER TABLE host_local_settings ADD COLUMN icon_color TEXT;"
+        )
+      }
+      if (!localCols.includes("host_order_json")) {
+        this.db.exec(
+          "ALTER TABLE host_local_settings ADD COLUMN host_order_json TEXT;"
         )
       }
     }
@@ -465,6 +474,95 @@ export class HostStore {
       .prepare("DELETE FROM host_remote WHERE id = ?")
       .run(id)
     return Number(result.changes) > 0
+  }
+
+  getHostOrder(): string[] {
+    const row = this.db
+      .prepare("SELECT host_order_json FROM host_local_settings WHERE id = ?")
+      .get(LOCAL_HOST_ID) as { host_order_json: string | null } | undefined
+    if (!row?.host_order_json) return []
+    try {
+      const parsed: unknown = JSON.parse(row.host_order_json)
+      return Array.isArray(parsed)
+        ? parsed.filter((v): v is string => typeof v === "string")
+        : []
+    } catch {
+      return []
+    }
+  }
+
+  /** 按本机持久化 hostOrder 对「本机 + 远程主机」混合数组排序。 */
+  sortWithLocal<T extends { id: string }>(
+    items: readonly T[],
+    local: HostLocalSettingsRecord,
+    remotes: readonly HostRemoteRecord[]
+  ): T[] {
+    const order = this.getHostOrder()
+    if (order.length === 0) return [...items]
+    const remoteById = new Map(remotes.map((r) => [r.id, r]))
+    return sortByHostOrder(
+      items.map((item) => {
+        const isLocal = item.id === LOCAL_HOST_ID
+        const remote = isLocal ? undefined : remoteById.get(item.id)
+        return {
+          id: item.id,
+          instanceId: isLocal ? local.instanceId : (remote?.instanceId ?? null),
+          host: remote?.host,
+          port: remote?.port,
+          item,
+        }
+      }),
+      order
+    ).map((wrapped) => wrapped.item)
+  }
+
+  /** 按跨主机稳定顺序键（instanceId 或 host:port）保存本机顺序并同步重排 host_remote.position。 */
+  applyHostOrder(order: readonly string[]): string[] {
+    const normalized = [...new Set(order.map((s) => s.trim()).filter(Boolean))]
+    const rank = new Map<string, number>()
+    for (const [idx, key] of normalized.entries()) {
+      rank.set(key, idx)
+    }
+
+    const remotes = this.listRemoteHosts()
+    const scored = remotes.map((host, originalIndex) => {
+      const byInstance = host.instanceId ? rank.get(host.instanceId) : undefined
+      const byAddr = rank.get(`${host.host}:${host.port}`)
+      const orderRank =
+        byInstance !== undefined
+          ? byInstance
+          : byAddr !== undefined
+            ? byAddr
+            : normalized.length + originalIndex
+      return { host, orderRank }
+    })
+    scored.sort((a, b) => a.orderRank - b.orderRank)
+
+    const now = Date.now()
+    this.db.exec("BEGIN;")
+    try {
+      this.getLocalSettings()
+      this.db
+        .prepare(
+          `UPDATE host_local_settings
+           SET host_order_json = ?, updated_at = ?
+           WHERE id = ?`
+        )
+        .run(JSON.stringify(normalized), now, LOCAL_HOST_ID)
+      const stmt = this.db.prepare(
+        "UPDATE host_remote SET position = ?, updated_at = ? WHERE id = ?"
+      )
+      for (const [idx, item] of scored.entries()) {
+        if (item.host.position !== idx) {
+          stmt.run(idx, now, item.host.id)
+        }
+      }
+      this.db.exec("COMMIT;")
+    } catch (error) {
+      this.db.exec("ROLLBACK;")
+      throw error
+    }
+    return normalized
   }
 }
 

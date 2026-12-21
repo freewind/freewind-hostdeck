@@ -461,12 +461,6 @@ export const buildGlobalOverview = (
     })
   }
 
-  hosts.sort((a, b) => {
-    if (a.isLocal !== b.isLocal) return a.isLocal ? -1 : 1
-    if (a.reachable !== b.reachable) return a.reachable ? -1 : 1
-    return a.name.localeCompare(b.name)
-  })
-
   disks.sort((a, b) => {
     if (b.usedPercent !== a.usedPercent) return b.usedPercent - a.usedPercent
     return a.hostName.localeCompare(b.hostName)
@@ -726,5 +720,7 @@ export const collectGlobalOverview = async (
     }
   }
 
-  return buildGlobalOverview(probes)
+  return buildGlobalOverview(
+    hostStore.sortWithLocal(probes, localSettings, remoteHosts)
+  )
 }

@@ -5,6 +5,7 @@ export const ApiPath = {
   /** 多主机管理：本机局域网地址、/24 局域网扫描、远程主机配置与同源代理入口。 */
   hosts: `${API_BASE}/hosts`,
   hostsLocal: `${API_BASE}/hosts/local`,
+  hostsOrder: `${API_BASE}/hosts/order`,
   hostsDiscover: `${API_BASE}/hosts/discover`,
   hostsBeacon: `${API_BASE}/hosts/beacon`,
   hostsTest: `${API_BASE}/hosts/test`,

@@ -6,6 +6,63 @@
 
 export const LOCAL_HOST_ID = "local" as const
 export const GLOBAL_HOST_ID = "global" as const
+
+export type HostOrderCandidate = {
+  id: string
+  instanceId?: string | null
+  host?: string
+  port?: number
+}
+
+/** 稳定排序键：优先 instanceId，缺失时回退 host:port，再回退 id。 */
+export const getHostOrderKey = (entry: HostOrderCandidate): string => {
+  if (entry.instanceId) return entry.instanceId
+  if (entry.host && entry.port !== undefined) {
+    return `${entry.host}:${entry.port}`
+  }
+  return entry.id
+}
+
+/**
+ * 按跨主机统一顺序键（order）排序任意主机列表（含本机与远程主机）。
+ * 未出现在 order 中的项保持原有相对顺序排在末尾。
+ */
+export const sortByHostOrder = <T extends HostOrderCandidate>(
+  entries: readonly T[],
+  order: readonly string[]
+): T[] => {
+  if (order.length === 0) return [...entries]
+  const rank = new Map<string, number>()
+  for (const [idx, key] of order.entries()) {
+    if (!rank.has(key)) rank.set(key, idx)
+  }
+  return entries
+    .map((entry, originalIndex) => {
+      const byInstance = entry.instanceId
+        ? rank.get(entry.instanceId)
+        : undefined
+      const byAddr =
+        entry.host && entry.port !== undefined
+          ? rank.get(`${entry.host}:${entry.port}`)
+          : undefined
+      const byId = rank.get(entry.id)
+      const orderRank =
+        byInstance !== undefined
+          ? byInstance
+          : byAddr !== undefined
+            ? byAddr
+            : byId !== undefined
+              ? byId
+              : order.length + originalIndex
+      return { entry, orderRank, originalIndex }
+    })
+    .sort((a, b) =>
+      a.orderRank !== b.orderRank
+        ? a.orderRank - b.orderRank
+        : a.originalIndex - b.originalIndex
+    )
+    .map((item) => item.entry)
+}
 export const HOST_URL_PARAM = "host" as const
 export const HOST_BIND_HOST = "0.0.0.0" as const
 export const HOST_BEACON_APP = "freewind-hostdeck" as const

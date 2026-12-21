@@ -41,7 +41,7 @@ import { CleanupPage } from "@web/features/cleanup/CleanupPage"
 import { DashboardPage } from "@web/features/dashboard/DashboardPage"
 import { DatabasePage } from "@web/features/database/DatabasePage"
 import { DockerPage } from "@web/features/docker/DockerPage"
-import { FilesPage } from "@web/features/files"
+import { FilesPage, GlobalFilesPage } from "@web/features/files"
 import { FirewallPage } from "@web/features/firewall/FirewallPage"
 import { FlClashPage } from "@web/features/flclash/FlClashPage"
 import { FrpPage } from "@web/features/frp/FrpPage"
@@ -65,6 +65,7 @@ import {
   resolveGlobalPageKey,
 } from "@web/features/global/pages"
 import { HardwarePage } from "@web/features/hardware/HardwarePage"
+import { GlobalHostsPage } from "@web/features/hosts/GlobalHostsPage"
 import { HostFeatureErrorBoundary } from "@web/features/hosts/HostFeatureErrorBoundary"
 import { HostSettingsPage } from "@web/features/hosts/HostSettingsPage"
 import { HostTabsBar } from "@web/features/hosts/HostTabsBar"
@@ -658,12 +659,14 @@ export const App = () => {
                       onSelectGlobalPage={selectGlobalPage}
                     />
                   ) : null}
+                  {globalPage === "hosts" ? <GlobalHostsPage /> : null}
                   {globalPage === "hardware" ? (
                     <GlobalHardwarePage onOpenHostFeature={openHostFeature} />
                   ) : null}
                   {globalPage === "disks" ? (
                     <GlobalDisksPage onOpenHostFeature={openHostFeature} />
                   ) : null}
+                  {globalPage === "files" ? <GlobalFilesPage /> : null}
                   {globalPage === "network" ? (
                     <GlobalNetworkPage onOpenHostFeature={openHostFeature} />
                   ) : null}

@@ -57,6 +57,7 @@ const sampleOverview: HostsOverviewResponse = {
       iconColor: null,
     },
   ],
+  hostOrder: [],
   discovered: [],
   scannedSubnets: [],
   lastScannedAt: null,
@@ -123,6 +124,30 @@ describe("Hosts UI components", () => {
 
     await user.click(screen.getByRole("button", { name: /主机/ }))
     expect(onOpenHostSettings).toHaveBeenCalled()
+  })
+
+  it("HostTabsBar 下拉列表遵循 hostOrder（含本机位置）", async () => {
+    const user = userEvent.setup()
+    const reordered: HostsOverviewResponse = {
+      ...sampleOverview,
+      hostOrder: ["192.168.1.80:51510", "inst-local"],
+    }
+    render(
+      <HostTabsBar
+        overview={reordered}
+        activeHostId="local"
+        inHostSettings={false}
+        onSelectHost={vi.fn()}
+        onOpenHostSettings={vi.fn()}
+      />
+    )
+    await user.click(screen.getByRole("combobox", { name: "切换主机" }))
+    const options = await screen.findAllByRole("option")
+    expect(options.map((el) => el.textContent?.trim())).toEqual([
+      "全局",
+      "客厅 Mac mini",
+      "MacBook-Pro（本机）",
+    ])
   })
 
   it("HostFeatureErrorBoundary 捕获远程功能页面异常并允许重试与跳转主机设置", () => {

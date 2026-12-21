@@ -1,7 +1,9 @@
 export const GLOBAL_PAGE_KEYS = [
   "overview",
+  "hosts",
   "hardware",
   "disks",
+  "files",
   "network",
   "services",
   "ports",
@@ -16,8 +18,10 @@ export type GlobalPageKey = (typeof GLOBAL_PAGE_KEYS)[number]
 
 export const GLOBAL_PAGE_LABELS: Record<GlobalPageKey, string> = {
   overview: "主机总览",
+  hosts: "主机管理",
   hardware: "硬件对比",
   disks: "硬盘空间",
+  files: "文件管理",
   network: "网络配置",
   services: "服务矩阵",
   ports: "端口矩阵",
@@ -33,8 +37,10 @@ export const resolveGlobalPageKey = (
 ): GlobalPageKey => {
   if (
     value === "overview" ||
+    value === "hosts" ||
     value === "hardware" ||
     value === "disks" ||
+    value === "files" ||
     value === "network" ||
     value === "services" ||
     value === "ports" ||

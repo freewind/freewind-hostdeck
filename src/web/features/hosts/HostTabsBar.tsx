@@ -1,5 +1,5 @@
 import type { HostsOverviewResponse } from "@shared/api-contract"
-import { GLOBAL_HOST_ID, LOCAL_HOST_ID } from "@shared/hosts"
+import { GLOBAL_HOST_ID, LOCAL_HOST_ID, sortByHostOrder } from "@shared/hosts"
 import { ExpiryBadge } from "@web/components/custom/ExpiryBadge"
 import { HostIcon } from "@web/components/custom/HostIcon"
 import { Button } from "@web/components/ui/button"
@@ -33,6 +33,36 @@ export const HostTabsBar = ({
     : "本机"
   const enabledRemotes = (overview?.hosts ?? []).filter((item) => item.enabled)
 
+  const machineOptions = sortByHostOrder(
+    [
+      {
+        id: LOCAL_HOST_ID,
+        instanceId: overview?.local.instanceId ?? null,
+        name: localLabel,
+        displayLabel: `${localLabel}（本机）`,
+        subtitle: localSubtitle,
+        kind: "local" as const,
+        expiresAt: overview?.local.expiresAt ?? null,
+        icon: overview?.local.icon ?? null,
+        iconColor: overview?.local.iconColor ?? null,
+      },
+      ...enabledRemotes.map((remote) => ({
+        id: remote.id,
+        instanceId: remote.instanceId,
+        host: remote.host,
+        port: remote.port,
+        name: remote.name,
+        displayLabel: remote.name,
+        subtitle: `${remote.host}:${remote.port}`,
+        kind: "remote" as const,
+        expiresAt: remote.expiresAt,
+        icon: remote.icon,
+        iconColor: remote.iconColor,
+      })),
+    ],
+    overview?.hostOrder ?? []
+  )
+
   const hostOptions = [
     {
       id: GLOBAL_HOST_ID,
@@ -44,30 +74,13 @@ export const HostTabsBar = ({
       icon: null as string | null,
       iconColor: null as string | null,
     },
-    {
-      id: LOCAL_HOST_ID,
-      name: localLabel,
-      displayLabel: `${localLabel}（本机）`,
-      subtitle: localSubtitle,
-      kind: "local" as const,
-      expiresAt: overview?.local.expiresAt ?? null,
-      icon: overview?.local.icon ?? null,
-      iconColor: overview?.local.iconColor ?? null,
-    },
-    ...enabledRemotes.map((remote) => ({
-      id: remote.id,
-      name: remote.name,
-      displayLabel: remote.name,
-      subtitle: `${remote.host}:${remote.port}`,
-      kind: "remote" as const,
-      expiresAt: remote.expiresAt,
-      icon: remote.icon,
-      iconColor: remote.iconColor,
-    })),
+    ...machineOptions,
   ]
 
   const currentOption =
-    hostOptions.find((item) => item.id === activeHostId) ?? hostOptions[1]
+    hostOptions.find((item) => item.id === activeHostId) ??
+    hostOptions.find((item) => item.id === LOCAL_HOST_ID) ??
+    hostOptions[0]
 
   const renderHostIcon = (item: (typeof hostOptions)[number]) => {
     if (item.kind === "global") {

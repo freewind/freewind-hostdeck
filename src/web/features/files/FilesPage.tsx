@@ -15,7 +15,7 @@ import {
   uploadFile,
 } from "@shared/client-api"
 import { describeError, formatBytes } from "@shared/format"
-import { LOCAL_HOST_ID } from "@shared/hosts"
+import { LOCAL_HOST_ID, sortByHostOrder } from "@shared/hosts"
 import { useQueryClient } from "@tanstack/react-query"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
@@ -232,20 +232,33 @@ export const FilesPage = ({
       ? `${overview.local.primaryIp}:${overview.local.port}`
       : "本机"
     const enabledRemotes = (overview?.hosts ?? []).filter((h) => h.enabled)
-    return [
-      {
-        id: LOCAL_HOST_ID,
-        name: localLabel,
-        subtitle: localSubtitle,
-        isLocal: true,
-      },
-      ...enabledRemotes.map((remote) => ({
-        id: remote.id,
-        name: remote.name,
-        subtitle: `${remote.host}:${remote.port}`,
-        isLocal: false,
-      })),
-    ]
+    const machineOptions = sortByHostOrder(
+      [
+        {
+          id: LOCAL_HOST_ID,
+          instanceId: overview?.local.instanceId ?? null,
+          name: localLabel,
+          subtitle: localSubtitle,
+          isLocal: true,
+        },
+        ...enabledRemotes.map((remote) => ({
+          id: remote.id,
+          instanceId: remote.instanceId,
+          host: remote.host,
+          port: remote.port,
+          name: remote.name,
+          subtitle: `${remote.host}:${remote.port}`,
+          isLocal: false,
+        })),
+      ],
+      overview?.hostOrder ?? []
+    )
+    return machineOptions.map(({ id, name, subtitle, isLocal }) => ({
+      id,
+      name,
+      subtitle,
+      isLocal,
+    }))
   }, [hostsQuery.data])
 
   const getHostName = useCallback(

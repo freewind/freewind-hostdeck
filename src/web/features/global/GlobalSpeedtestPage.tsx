@@ -1,7 +1,7 @@
 import type { GlobalSpeedtestResult } from "@shared/api-contract"
 import { runGlobalSpeedtest } from "@shared/client-api"
 import { describeError } from "@shared/format"
-import { LOCAL_HOST_ID } from "@shared/hosts"
+import { LOCAL_HOST_ID, sortByHostOrder } from "@shared/hosts"
 import { HostIcon } from "@web/components/custom/HostIcon"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { Badge } from "@web/components/ui/badge"
@@ -110,32 +110,48 @@ export const GlobalSpeedtestPage = () => {
   const local = hostsQuery.data?.local
   const remotes = (hostsQuery.data?.hosts ?? []).filter((h) => h.enabled)
 
+  const hostOrder = hostsQuery.data?.hostOrder ?? []
   const allHosts = useMemo<HostOption[]>(
-    () => [
-      ...(local
-        ? [
-            {
-              id: LOCAL_HOST_ID,
-              name: local.displayName,
-              address: local.primaryIp
-                ? `${local.primaryIp}:${local.port}`
-                : "本机",
-              icon: local.icon,
-              iconColor: local.iconColor,
-              isLocal: true,
-            },
-          ]
-        : []),
-      ...remotes.map((r) => ({
-        id: r.id,
-        name: r.name,
-        address: `${r.host}:${r.port}`,
-        icon: r.icon,
-        iconColor: r.iconColor,
-        isLocal: false,
+    () =>
+      sortByHostOrder(
+        [
+          ...(local
+            ? [
+                {
+                  id: LOCAL_HOST_ID,
+                  instanceId: local.instanceId,
+                  name: local.displayName,
+                  address: local.primaryIp
+                    ? `${local.primaryIp}:${local.port}`
+                    : "本机",
+                  icon: local.icon,
+                  iconColor: local.iconColor,
+                  isLocal: true,
+                },
+              ]
+            : []),
+          ...remotes.map((r) => ({
+            id: r.id,
+            instanceId: r.instanceId,
+            host: r.host,
+            port: r.port,
+            name: r.name,
+            address: `${r.host}:${r.port}`,
+            icon: r.icon,
+            iconColor: r.iconColor,
+            isLocal: false,
+          })),
+        ],
+        hostOrder
+      ).map(({ id, name, address, icon, iconColor, isLocal }) => ({
+        id,
+        name,
+        address,
+        icon,
+        iconColor,
+        isLocal,
       })),
-    ],
-    [local, remotes]
+    [local, remotes, hostOrder]
   )
 
   const [selectedIds, setSelectedIds] = useState<string[] | null>(null)

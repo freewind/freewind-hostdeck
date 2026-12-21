@@ -151,14 +151,8 @@ export const collectGlobalPorts = async (
     }
   }
 
-  hosts.sort((a, b) => {
-    if (a.isLocal !== b.isLocal) return a.isLocal ? -1 : 1
-    if (a.reachable !== b.reachable) return a.reachable ? -1 : 1
-    return a.name.localeCompare(b.name)
-  })
-
   return {
     sampledAt: Date.now(),
-    hosts,
+    hosts: hostStore.sortWithLocal(hosts, localSettings, remoteHosts),
   }
 }

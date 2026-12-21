@@ -13,6 +13,8 @@ import {
   RemoteHostSummarySchema,
   TestHostBodySchema,
   UpdateHostBodySchema,
+  UpdateHostOrderBodySchema,
+  UpdateHostOrderResponseSchema,
   UpdateLocalHostBodySchema,
 } from "../schemas/hosts"
 
@@ -36,6 +38,16 @@ export const hostsRoutes = {
     request: { body: jsonBody(UpdateLocalHostBodySchema) },
     responses: {
       200: jsonContent(LocalHostInfoSchema, "本机信息"),
+      ...hostErrors,
+    },
+  }),
+  updateHostOrder: createRoute({
+    method: "put",
+    path: toOpenApiPath(ApiPath.hostsOrder),
+    summary: "保存主机顺序并同步到各启用主机",
+    request: { body: jsonBody(UpdateHostOrderBodySchema) },
+    responses: {
+      200: jsonContent(UpdateHostOrderResponseSchema, "同步结果"),
       ...hostErrors,
     },
   }),

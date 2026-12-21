@@ -8,6 +8,8 @@ import type {
   RemoteHostSummary,
   TestHostBody,
   UpdateHostBody,
+  UpdateHostOrderBody,
+  UpdateHostOrderResponse,
   UpdateLocalHostBody,
 } from "@shared/api-contract"
 import { createDomainClient, unwrapResponse } from "./client"
@@ -66,4 +68,11 @@ export const testRemoteHostConnection = async (
 ): Promise<HostTestResult> =>
   unwrapResponse<HostTestResult>(
     await hostsApi.api.hosts.test.$post({ json: body })
+  )
+
+export const updateHostOrder = async (
+  body: UpdateHostOrderBody
+): Promise<UpdateHostOrderResponse> =>
+  unwrapResponse<UpdateHostOrderResponse>(
+    await hostsApi.api.hosts.order.$put({ json: body })
   )

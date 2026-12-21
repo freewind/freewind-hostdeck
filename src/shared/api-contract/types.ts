@@ -805,6 +805,8 @@ import type {
   RemoteHostSummarySchema,
   TestHostBodySchema,
   UpdateHostBodySchema,
+  UpdateHostOrderBodySchema,
+  UpdateHostOrderResponseSchema,
   UpdateLocalHostBodySchema,
 } from "./schemas/hosts"
 
@@ -818,6 +820,10 @@ export type HostsOverviewResponse = z.infer<typeof HostsOverviewResponseSchema>
 export type HostsDiscoverResponse = z.infer<typeof HostsDiscoverResponseSchema>
 export type CreateHostBody = z.input<typeof CreateHostBodySchema>
 export type UpdateHostBody = z.infer<typeof UpdateHostBodySchema>
+export type UpdateHostOrderBody = z.infer<typeof UpdateHostOrderBodySchema>
+export type UpdateHostOrderResponse = z.infer<
+  typeof UpdateHostOrderResponseSchema
+>
 export type TestHostBody = z.infer<typeof TestHostBodySchema>
 export type HostTestResult = z.infer<typeof HostTestResultSchema>
 export type HostIdentityResponse = z.infer<typeof HostIdentityResponseSchema>
