@@ -326,7 +326,7 @@ export const MountsTab = ({ enabled }: MountsTabProps) => {
                   {mount.decision !== "allow" ? (
                     <Button
                       size="sm"
-                      variant="default"
+                      variant="outline"
                       disabled={isRowBusy || isBatchBusy}
                       onClick={() => void handleDecision(mount, "allow")}
                     >
@@ -341,7 +341,7 @@ export const MountsTab = ({ enabled }: MountsTabProps) => {
                   {mount.decision !== "deny" ? (
                     <Button
                       size="sm"
-                      variant="secondary"
+                      variant="outline"
                       disabled={isRowBusy || isBatchBusy}
                       onClick={() => void handleDecision(mount, "deny")}
                     >
@@ -451,7 +451,7 @@ export const MountsTab = ({ enabled }: MountsTabProps) => {
                     <>
                       <Button
                         size="sm"
-                        variant="default"
+                        variant="outline"
                         disabled={isBatchBusy}
                         onClick={() => void handleBatchDecision("allow")}
                       >
@@ -464,7 +464,7 @@ export const MountsTab = ({ enabled }: MountsTabProps) => {
                       </Button>
                       <Button
                         size="sm"
-                        variant="secondary"
+                        variant="outline"
                         disabled={isBatchBusy}
                         onClick={() => void handleBatchDecision("deny")}
                       >

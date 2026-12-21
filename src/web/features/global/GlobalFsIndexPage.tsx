@@ -752,7 +752,7 @@ export const GlobalFsIndexPage = ({
                                             <Button
                                               type="button"
                                               size="xs"
-                                              variant="default"
+                                              variant="outline"
                                               disabled={isMountBusy}
                                               onClick={() =>
                                                 void handleMountDecision(
@@ -774,7 +774,7 @@ export const GlobalFsIndexPage = ({
                                             <Button
                                               type="button"
                                               size="xs"
-                                              variant="secondary"
+                                              variant="outline"
                                               disabled={isMountBusy}
                                               onClick={() =>
                                                 void handleMountDecision(
