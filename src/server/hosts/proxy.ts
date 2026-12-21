@@ -95,6 +95,7 @@ const forwardHttpRequest = async (
     markRelayError?: boolean
     relayVia?: string
     bufferedBody?: Buffer | null
+    skipHopHeader?: boolean
   }
 ): Promise<ForwardResult> => {
   const parsedTarget = new URL(targetUrl)
@@ -108,7 +109,9 @@ const forwardHttpRequest = async (
     outboundHeaders[key] = value
   })
   outboundHeaders.host = parsedTarget.host
-  outboundHeaders[PROXY_HOP_HEADER] = "1"
+  if (!options.skipHopHeader) {
+    outboundHeaders[PROXY_HOP_HEADER] = "1"
+  }
   if (options.extraRequestHeaders) {
     for (const [k, v] of Object.entries(options.extraRequestHeaders)) {
       outboundHeaders[k] = v
@@ -349,6 +352,7 @@ const handleProxy = async (
         responseWaitMs,
         extraRequestHeaders: { [PROXY_RELAY_TARGET_HEADER]: targetUrl },
         relayVia: cachedRelay,
+        skipHopHeader: true,
       }
     )
     if (
@@ -410,6 +414,7 @@ const handleProxy = async (
       responseWaitMs,
       extraRequestHeaders: { [PROXY_RELAY_TARGET_HEADER]: targetUrl },
       relayVia: discoveredRelay,
+      skipHopHeader: true,
     }
   )
   return relayed.response

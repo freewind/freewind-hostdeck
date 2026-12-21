@@ -1,7 +1,6 @@
 import { API_BASE, ApiPath } from "@shared/api-path"
 import {
   buildProxyTargetUrl,
-  PROXY_HOP_HEADER,
   PROXY_RELAY_ERROR_HEADER,
   PROXY_RELAY_TARGET_HEADER,
   PROXY_RELAY_VIA_HEADER,
@@ -138,7 +137,8 @@ const makeRelayHeaders = (
   const headers = new Headers(baseHeaders)
   headers.delete("host")
   headers.set(PROXY_RELAY_TARGET_HEADER, targetUrl)
-  headers.set(PROXY_HOP_HEADER, "1")
+  // 不在这里加 PROXY_HOP_HEADER：由中转节点 forwardHttpRequest 发往最终目标时统一加上 hop=1，
+  // 从而严格保证最多 1 跳并防止中转端点自拒。
   return headers
 }
 

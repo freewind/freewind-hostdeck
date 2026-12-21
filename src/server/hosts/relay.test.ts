@@ -80,7 +80,8 @@ describe("relay", () => {
         }
         if (url === "http://192.168.1.2:51510/api/hosts/relay") {
           const headers = new Headers(init?.headers)
-          expect(headers.get(PROXY_HOP_HEADER)).toBe("1")
+          // 发往中转节点本身不带 hop 头（由中转节点发往最终目标时加 hop=1）
+          expect(headers.get(PROXY_HOP_HEADER)).toBeNull()
           expect(headers.get(PROXY_RELAY_TARGET_HEADER)).toBe(
             "http://10.100.0.1:51510/api/health"
           )
