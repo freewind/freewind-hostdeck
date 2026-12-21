@@ -216,16 +216,26 @@ export const resolveEffectiveFrpSettings = (
   }
 }
 
+const isWithinDir = (root: string, candidate: string): boolean => {
+  const rel = path.relative(root, candidate)
+  return !rel.startsWith("..") && !path.isAbsolute(rel)
+}
+
 export const resolveEffectiveFilesSettings = (
   config: ServerConfigSettings = getServerConfigStore().getConfig()
-) => ({
-  rootPath: config.files.rootPath.trim()
+) => {
+  const rootPath = config.files.rootPath.trim()
     ? path.resolve(config.files.rootPath.trim())
-    : FILE_ROOT,
-  defaultPath: config.files.defaultPath.trim()
+    : FILE_ROOT
+  const configuredDefault = config.files.defaultPath.trim()
     ? path.resolve(config.files.defaultPath.trim())
-    : "",
-})
+    : ""
+  const homeDir = os.homedir()
+  const defaultPath =
+    configuredDefault ||
+    (homeDir && isWithinDir(rootPath, homeDir) ? homeDir : "")
+  return { rootPath, defaultPath }
+}
 
 export const resolveEffectivePiAgentDir = (
   config: ServerConfigSettings = getServerConfigStore().getConfig()
