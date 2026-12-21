@@ -1,3 +1,4 @@
+import { fetchHostWithRelay } from "@server/hosts/relay"
 import type { HostStore } from "@server/hosts/store"
 import { collectPortBindings } from "@server/ports/scanner"
 import type {
@@ -77,25 +78,20 @@ const formatError = (error: unknown): string => {
 }
 
 const fetchRemotePorts = async (
+  hostStore: HostStore,
   host: string,
   port: number
 ): Promise<PortBinding[]> => {
   const url = buildProxyTargetUrl(host, port, ApiPath.portsBindings)
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), REMOTE_PORTS_TIMEOUT_MS)
-  try {
-    const res = await fetch(url, {
-      method: "GET",
-      signal: controller.signal,
-    })
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`)
-    }
-    const body = (await res.json()) as { bindings?: PortBinding[] }
-    return Array.isArray(body.bindings) ? body.bindings : []
-  } finally {
-    clearTimeout(timer)
+  const { response: res } = await fetchHostWithRelay(hostStore, url, {
+    method: "GET",
+    timeoutMs: REMOTE_PORTS_TIMEOUT_MS,
+  })
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}`)
   }
+  const body = (await res.json()) as { bindings?: PortBinding[] }
+  return Array.isArray(body.bindings) ? body.bindings : []
 }
 
 export const collectGlobalPorts = async (
@@ -106,7 +102,9 @@ export const collectGlobalPorts = async (
 
   const [localRes, ...remoteResults] = await Promise.allSettled([
     collectPortBindings(),
-    ...remoteHosts.map((host) => fetchRemotePorts(host.host, host.port)),
+    ...remoteHosts.map((host) =>
+      fetchRemotePorts(hostStore, host.host, host.port)
+    ),
   ])
 
   const hosts: GlobalPortsHost[] = [

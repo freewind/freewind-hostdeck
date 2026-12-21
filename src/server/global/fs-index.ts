@@ -4,6 +4,7 @@ import {
   toFsIndexStatus,
   toMountInfo,
 } from "@server/fs-index/handlers"
+import { fetchRemoteJsonWithRelay } from "@server/hosts/relay"
 import type { HostStore } from "@server/hosts/store"
 import type {
   FsIndexMountsResponse,
@@ -39,23 +40,6 @@ const isNetworkFailure = (error: unknown): boolean => {
     error.name === "TimeoutError" ||
     error.name === "TypeError"
   )
-}
-
-const fetchJsonWithTimeout = async <T>(
-  url: string
-): Promise<{ status: number; data: T | null }> => {
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), REMOTE_TIMEOUT_MS)
-  try {
-    const res = await fetch(url, { method: "GET", signal: controller.signal })
-    if (!res.ok) {
-      return { status: res.status, data: null }
-    }
-    const data = (await res.json()) as T
-    return { status: res.status, data }
-  } finally {
-    clearTimeout(timer)
-  }
 }
 
 const collectLocalFsIndex = async (
@@ -110,12 +94,15 @@ const collectLocalFsIndex = async (
   }
 }
 
-const fetchRemoteFsIndex = async (host: {
-  id: string
-  name: string
-  host: string
-  port: number
-}): Promise<GlobalFsIndexHost> => {
+const fetchRemoteFsIndex = async (
+  hostStore: HostStore,
+  host: {
+    id: string
+    name: string
+    host: string
+    port: number
+  }
+): Promise<GlobalFsIndexHost> => {
   const base: HostBase = {
     id: host.id,
     name: host.name,
@@ -124,14 +111,20 @@ const fetchRemoteFsIndex = async (host: {
   }
 
   const [statusRes, settingsRes, mountsRes] = await Promise.allSettled([
-    fetchJsonWithTimeout<FsIndexStatus>(
-      buildProxyTargetUrl(host.host, host.port, ApiPath.fsIndexStatus)
+    fetchRemoteJsonWithRelay<FsIndexStatus>(
+      hostStore,
+      buildProxyTargetUrl(host.host, host.port, ApiPath.fsIndexStatus),
+      REMOTE_TIMEOUT_MS
     ),
-    fetchJsonWithTimeout<FsIndexSettings>(
-      buildProxyTargetUrl(host.host, host.port, ApiPath.fsIndexSettings)
+    fetchRemoteJsonWithRelay<FsIndexSettings>(
+      hostStore,
+      buildProxyTargetUrl(host.host, host.port, ApiPath.fsIndexSettings),
+      REMOTE_TIMEOUT_MS
     ),
-    fetchJsonWithTimeout<FsIndexMountsResponse>(
-      buildProxyTargetUrl(host.host, host.port, ApiPath.fsIndexMounts)
+    fetchRemoteJsonWithRelay<FsIndexMountsResponse>(
+      hostStore,
+      buildProxyTargetUrl(host.host, host.port, ApiPath.fsIndexMounts),
+      REMOTE_TIMEOUT_MS
     ),
   ])
 
@@ -195,7 +188,7 @@ export const collectGlobalFsIndex = async (
 
   const [localRes, ...remoteRes] = await Promise.allSettled([
     collectLocalFsIndex(localBase, injectedLocalClient),
-    ...remotes.map((host) => fetchRemoteFsIndex(host)),
+    ...remotes.map((host) => fetchRemoteFsIndex(hostStore, host)),
   ])
 
   const hosts: GlobalFsIndexHost[] = [

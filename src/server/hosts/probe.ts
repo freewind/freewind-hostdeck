@@ -2,6 +2,8 @@ import type { HostTestResult } from "@shared/api-contract"
 import { HostIdentityResponseSchema } from "@shared/api-contract/schemas/hosts"
 import { ApiPath } from "@shared/api-path"
 import { buildProxyTargetUrl, HOST_LIMITS } from "@shared/hosts"
+import { fetchHostWithRelay } from "./relay"
+import type { HostStore } from "./store"
 
 export type TestConnectionInput = {
   host: string
@@ -9,22 +11,33 @@ export type TestConnectionInput = {
 }
 
 export type HostProbeFn = (
-  input: TestConnectionInput
+  input: TestConnectionInput,
+  store?: HostStore
 ) => Promise<HostTestResult>
 
 /**
  * 探测目标主机连通性与身份信息：
- * 1. 先请求 /api/hosts/self，一次往返同时校验连通与身份信息；
+ * 1. 先请求 /api/hosts/self（直连失败时若提供 store 则自动尝试 1 跳中转）；
  * 2. 若目标版本较旧（404），回退请求 /api/health 确认服务可用。
  */
-export const probeRemoteHost: HostProbeFn = async ({ host, port }) => {
+export const probeRemoteHost: HostProbeFn = async ({ host, port }, store) => {
   const startedAt = Date.now()
   const selfUrl = buildProxyTargetUrl(host, port, ApiPath.hostsSelf)
-  try {
-    const response = await fetch(selfUrl, {
+  const doGet = async (url: string): Promise<Response> => {
+    if (store) {
+      const { response } = await fetchHostWithRelay(store, url, {
+        method: "GET",
+        timeoutMs: HOST_LIMITS.testTimeoutMs,
+      })
+      return response
+    }
+    return fetch(url, {
       method: "GET",
       signal: AbortSignal.timeout(HOST_LIMITS.testTimeoutMs),
     })
+  }
+  try {
+    const response = await doGet(selfUrl)
     const latencyMs = Date.now() - startedAt
     if (response.ok) {
       const raw = await response.json().catch(() => null)
@@ -43,10 +56,7 @@ export const probeRemoteHost: HostProbeFn = async ({ host, port }) => {
     }
     if (response.status === 404) {
       const healthUrl = buildProxyTargetUrl(host, port, ApiPath.health)
-      const healthRes = await fetch(healthUrl, {
-        method: "GET",
-        signal: AbortSignal.timeout(HOST_LIMITS.testTimeoutMs),
-      })
+      const healthRes = await doGet(healthUrl)
       if (healthRes.ok) {
         return {
           reachable: true,

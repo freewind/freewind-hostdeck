@@ -1,5 +1,6 @@
 import { collectMachineOverview } from "@server/common/collect"
 import { APP_BUILT_AT, APP_VERSION } from "@server/env"
+import { fetchRemoteJsonWithRelay } from "@server/hosts/relay"
 import type { HostStore } from "@server/hosts/store"
 import { collectWireguardOverview } from "@server/wireguard/service"
 import type {
@@ -502,47 +503,18 @@ export const buildGlobalOverview = (
   }
 }
 
-const fetchJsonWithTimeout = async <T>(
-  url: string
-): Promise<{ status: number; data: T | null; latencyMs: number }> => {
-  const startedAt = Date.now()
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), REMOTE_PROBE_TIMEOUT_MS)
-  try {
-    const res = await fetch(url, {
-      method: "GET",
-      signal: controller.signal,
-    })
-    const latencyMs = Date.now() - startedAt
-    if (!res.ok) {
-      return { status: res.status, data: null, latencyMs }
-    }
-    const data = (await res.json()) as T
-    return { status: res.status, data, latencyMs }
-  } finally {
-    clearTimeout(timer)
+const probeRemoteHostSnapshot = async (
+  hostStore: HostStore,
+  host: {
+    id: string
+    name: string
+    host: string
+    port: number
+    expiresAt: number | null
+    icon: string | null
+    iconColor: string | null
   }
-}
-
-const formatProbeError = (error: unknown): string => {
-  if (error instanceof Error) {
-    if (error.name === "AbortError" || error.name === "TimeoutError") {
-      return "连接超时"
-    }
-    return error.message
-  }
-  return "无法连接"
-}
-
-const probeRemoteHostSnapshot = async (host: {
-  id: string
-  name: string
-  host: string
-  port: number
-  expiresAt: number | null
-  icon: string | null
-  iconColor: string | null
-}): Promise<GlobalHostProbeInput> => {
+): Promise<GlobalHostProbeInput> => {
   const hostAddress = `${host.host}:${host.port}`
   const dashboardUrl = buildProxyTargetUrl(
     host.host,
@@ -557,13 +529,21 @@ const probeRemoteHostSnapshot = async (host: {
   const healthUrl = buildProxyTargetUrl(host.host, host.port, ApiPath.health)
 
   const [dashRes, wgRes, healthRes] = await Promise.allSettled([
-    fetchJsonWithTimeout<MachineOverview>(dashboardUrl),
-    fetchJsonWithTimeout<WireguardOverview>(wireguardUrl),
-    fetchJsonWithTimeout<{
+    fetchRemoteJsonWithRelay<MachineOverview>(
+      hostStore,
+      dashboardUrl,
+      REMOTE_PROBE_TIMEOUT_MS
+    ),
+    fetchRemoteJsonWithRelay<WireguardOverview>(
+      hostStore,
+      wireguardUrl,
+      REMOTE_PROBE_TIMEOUT_MS
+    ),
+    fetchRemoteJsonWithRelay<{
       ok: boolean
       version?: string
       builtAt?: number | null
-    }>(healthUrl),
+    }>(hostStore, healthUrl, REMOTE_PROBE_TIMEOUT_MS),
   ])
 
   const warnings: string[] = []
@@ -642,6 +622,16 @@ const probeRemoteHostSnapshot = async (host: {
   }
 }
 
+const formatProbeError = (error: unknown): string => {
+  if (error instanceof Error) {
+    if (error.name === "AbortError" || error.name === "TimeoutError") {
+      return "连接超时"
+    }
+    return error.message
+  }
+  return "无法连接"
+}
+
 export const collectGlobalOverview = async (
   hostStore: HostStore
 ): Promise<GlobalOverview> => {
@@ -652,7 +642,7 @@ export const collectGlobalOverview = async (
     await Promise.allSettled([
       collectMachineOverview(),
       collectWireguardOverview(),
-      ...remoteHosts.map((host) => probeRemoteHostSnapshot(host)),
+      ...remoteHosts.map((host) => probeRemoteHostSnapshot(hostStore, host)),
     ])
 
   const localWarnings: string[] = []

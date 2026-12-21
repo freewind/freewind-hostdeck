@@ -1,4 +1,5 @@
 import { collectHardwareOverview } from "@server/hardware/collect"
+import { fetchHostWithRelay } from "@server/hosts/relay"
 import type { HostStore } from "@server/hosts/store"
 import type {
   GlobalHardwareHost,
@@ -21,24 +22,19 @@ const formatError = (error: unknown): string => {
 }
 
 const fetchRemoteHardware = async (
+  hostStore: HostStore,
   host: string,
   port: number
 ): Promise<HardwareOverview> => {
   const url = buildProxyTargetUrl(host, port, ApiPath.hardwareOverview)
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), REMOTE_HARDWARE_TIMEOUT_MS)
-  try {
-    const res = await fetch(url, {
-      method: "GET",
-      signal: controller.signal,
-    })
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`)
-    }
-    return (await res.json()) as HardwareOverview
-  } finally {
-    clearTimeout(timer)
+  const { response: res } = await fetchHostWithRelay(hostStore, url, {
+    method: "GET",
+    timeoutMs: REMOTE_HARDWARE_TIMEOUT_MS,
+  })
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}`)
   }
+  return (await res.json()) as HardwareOverview
 }
 
 export const collectGlobalHardware = async (
@@ -49,7 +45,9 @@ export const collectGlobalHardware = async (
 
   const [localRes, ...remoteResults] = await Promise.allSettled([
     collectHardwareOverview(),
-    ...remoteHosts.map((host) => fetchRemoteHardware(host.host, host.port)),
+    ...remoteHosts.map((host) =>
+      fetchRemoteHardware(hostStore, host.host, host.port)
+    ),
   ])
 
   const hosts: GlobalHardwareHost[] = [

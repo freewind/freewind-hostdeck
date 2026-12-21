@@ -18,6 +18,7 @@ import {
   normalizeIpAddress,
   rankLanIpv4Candidates,
 } from "@shared/hosts"
+import { fetchHostWithRelay, setCachedRelayOrigin } from "./relay"
 import type { HostRemoteRecord, HostStore } from "./store"
 
 /** 进程级内存随机令牌：用于 /24 扫描时识别同机回环或端口转发命中自身，不持久化。 */
@@ -359,6 +360,102 @@ export class RealLanScanManager implements LanScanController {
           }
         }
       )
+    }
+
+    // 联动发现：向已发现的局域网主机询问它们登记的远端主机（如经 Router 可达的 WireGuard 节点）
+    if (found.length > 0) {
+      const localInstanceId = store.getLocalSettings().instanceId
+      const knownKeys = new Set(found.map((item) => `${item.ip}:${item.port}`))
+      const knownInstances = new Set(
+        found.map((item) => item.instanceId).concat(localInstanceId)
+      )
+      const neighborDiscovered = await Promise.allSettled(
+        found.map(async (neighbor) => {
+          const neighborOrigin = `http://${neighbor.ip}:${neighbor.port}`
+          const listRes = await fetch(`${neighborOrigin}${ApiPath.hosts}`, {
+            method: "GET",
+            signal: AbortSignal.timeout(2_000),
+          })
+          if (!listRes.ok) return [] as ScannedLanEntry[]
+          const overview = (await listRes.json()) as {
+            hosts?: Array<{
+              host?: string
+              port?: number
+              enabled?: boolean
+              name?: string
+              instanceId?: string | null
+            }>
+          }
+          const peers = (overview.hosts ?? []).flatMap((h) => {
+            if (
+              h.enabled === false ||
+              typeof h.host !== "string" ||
+              typeof h.port !== "number"
+            ) {
+              return []
+            }
+            if (knownKeys.has(`${h.host}:${h.port}`)) return []
+            return [{ host: h.host, port: h.port }]
+          })
+          const probed = await Promise.allSettled(
+            peers.map(async (peer) => {
+              const targetUrl = buildProxyTargetUrl(
+                peer.host,
+                peer.port,
+                ApiPath.hostsBeacon
+              )
+              const { response, relayOrigin } = await fetchHostWithRelay(
+                store,
+                targetUrl,
+                {
+                  method: "GET",
+                  timeoutMs: 2_500,
+                  forceRelayOrigin: neighborOrigin,
+                }
+              )
+              if (!response.ok) return null
+              const parsed = HostBeaconResponseSchema.safeParse(
+                await response.json().catch(() => null)
+              )
+              if (!parsed.success || parsed.data.app !== HOST_BEACON_APP) {
+                return null
+              }
+              if (parsed.data.runtimeToken === this.runtimeToken) return null
+              const targetOrigin = new URL(targetUrl).origin
+              if (relayOrigin) {
+                setCachedRelayOrigin(targetOrigin, relayOrigin)
+              }
+              return {
+                instanceId: parsed.data.instanceId,
+                name: parsed.data.displayName,
+                ip: peer.host,
+                port: peer.port,
+                platform: parsed.data.platform || null,
+                lastSeenAt: Date.now(),
+              } satisfies ScannedLanEntry
+            })
+          )
+          return probed
+            .filter(
+              (r): r is PromiseFulfilledResult<ScannedLanEntry | null> =>
+                r.status === "fulfilled"
+            )
+            .map((r) => r.value)
+            .filter((item): item is ScannedLanEntry => item !== null)
+        })
+      )
+      for (const settled of neighborDiscovered) {
+        if (settled.status !== "fulfilled") continue
+        for (const item of settled.value) {
+          const key = `${item.ip}:${item.port}`
+          if (knownKeys.has(key) || knownInstances.has(item.instanceId)) {
+            continue
+          }
+          knownKeys.add(key)
+          knownInstances.add(item.instanceId)
+          found.push(item)
+        }
+      }
     }
 
     found.sort((left, right) => {

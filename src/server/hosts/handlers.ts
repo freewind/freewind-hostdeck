@@ -17,6 +17,7 @@ import {
   type LanScanController,
 } from "./lan-scan"
 import { type HostProbeFn, probeRemoteHost } from "./probe"
+import { fetchHostWithRelay } from "./relay"
 import { type HostStore, toRemoteHostSummary } from "./store"
 
 const respondHostError = (
@@ -99,11 +100,11 @@ export const createHostsApp = (options: {
                 remote.port,
                 ApiPath.hostsOrder
               )
-              const res = await fetch(url, {
+              const { response: res } = await fetchHostWithRelay(store, url, {
                 method: "PUT",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ order, fromSync: true }),
-                signal: AbortSignal.timeout(4_000),
+                timeoutMs: 4_000,
               })
               if (!res.ok) {
                 throw new Error(
@@ -285,10 +286,13 @@ export const createHostsApp = (options: {
           if (!existing) {
             throw new PublicOperationError(404, "目标主机不存在")
           }
-          const result = await probe({
-            host: existing.host,
-            port: existing.port,
-          })
+          const result = await probe(
+            {
+              host: existing.host,
+              port: existing.port,
+            },
+            store
+          )
           return c.json(result, 200)
         }
 
@@ -296,10 +300,13 @@ export const createHostsApp = (options: {
         if (!addressCheck.ok) {
           throw new PublicOperationError(400, addressCheck.message)
         }
-        const result = await probe({
-          host: addressCheck.value,
-          port: body.port,
-        })
+        const result = await probe(
+          {
+            host: addressCheck.value,
+            port: body.port,
+          },
+          store
+        )
         return c.json(result, 200)
       } catch (error) {
         return respondHostError(c, error)

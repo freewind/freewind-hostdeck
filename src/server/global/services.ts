@@ -1,3 +1,4 @@
+import { fetchHostWithRelay } from "@server/hosts/relay"
 import type { HostStore } from "@server/hosts/store"
 import { listSystemServices } from "@server/system-services/service"
 import type {
@@ -55,18 +56,22 @@ const formatError = (error: unknown): string => {
   return "无法连接"
 }
 
-const fetchRemoteServices = async (host: {
-  id: string
-  name: string
-  host: string
-  port: number
-}): Promise<GlobalServicesHost> => {
+const fetchRemoteServices = async (
+  hostStore: HostStore,
+  host: {
+    id: string
+    name: string
+    host: string
+    port: number
+  }
+): Promise<GlobalServicesHost> => {
   const hostAddress = `${host.host}:${host.port}`
   const url = buildProxyTargetUrl(host.host, host.port, ApiPath.systemServices)
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), REMOTE_TIMEOUT_MS)
   try {
-    const res = await fetch(url, { method: "GET", signal: controller.signal })
+    const { response: res } = await fetchHostWithRelay(hostStore, url, {
+      method: "GET",
+      timeoutMs: REMOTE_TIMEOUT_MS,
+    })
     if (!res.ok) {
       return {
         id: host.id,
@@ -98,8 +103,6 @@ const fetchRemoteServices = async (host: {
       error: formatError(error),
       services: [],
     }
-  } finally {
-    clearTimeout(timer)
   }
 }
 
@@ -111,7 +114,7 @@ export const collectGlobalServices = async (
 
   const [localRes, ...remoteRes] = await Promise.allSettled([
     listSystemServices(),
-    ...remotes.map((host) => fetchRemoteServices(host)),
+    ...remotes.map((host) => fetchRemoteServices(hostStore, host)),
   ])
 
   const hosts: GlobalServicesHost[] = [

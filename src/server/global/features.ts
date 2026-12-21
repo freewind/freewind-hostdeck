@@ -1,3 +1,4 @@
+import { fetchHostWithRelay } from "@server/hosts/relay"
 import type { HostStore } from "@server/hosts/store"
 import { buildServerConfigResponse } from "@server/server-config/service"
 import type {
@@ -53,12 +54,15 @@ const formatError = (error: unknown): string => {
   return "无法连接"
 }
 
-const fetchRemoteFeatures = async (host: {
-  id: string
-  name: string
-  host: string
-  port: number
-}): Promise<GlobalFeaturesHost> => {
+const fetchRemoteFeatures = async (
+  hostStore: HostStore,
+  host: {
+    id: string
+    name: string
+    host: string
+    port: number
+  }
+): Promise<GlobalFeaturesHost> => {
   const base = {
     id: host.id,
     name: host.name,
@@ -66,17 +70,16 @@ const fetchRemoteFeatures = async (host: {
     hostAddress: `${host.host}:${host.port}`,
   }
   const url = buildProxyTargetUrl(host.host, host.port, ApiPath.serverConfig)
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), REMOTE_TIMEOUT_MS)
   try {
-    const res = await fetch(url, { method: "GET", signal: controller.signal })
+    const { response: res } = await fetchHostWithRelay(hostStore, url, {
+      method: "GET",
+      timeoutMs: REMOTE_TIMEOUT_MS,
+    })
     if (!res.ok) return emptyFeaturesHost(base, true, `HTTP ${res.status}`)
     const data = (await res.json()) as ServerConfigResponse
     return toHostResult(base, data)
   } catch (error) {
     return emptyFeaturesHost(base, false, formatError(error))
-  } finally {
-    clearTimeout(timer)
   }
 }
 
@@ -100,7 +103,7 @@ export const collectGlobalFeatures = async (
   }
 
   const remoteRes = await Promise.allSettled(
-    remotes.map((host) => fetchRemoteFeatures(host))
+    remotes.map((host) => fetchRemoteFeatures(hostStore, host))
   )
 
   const hosts: GlobalFeaturesHost[] = [localEntry]

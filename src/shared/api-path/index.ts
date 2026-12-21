@@ -13,6 +13,8 @@ export const ApiPath = {
   host: `${API_BASE}/hosts/:hostId`,
   /** 远程主机代理传输例外（JSON/SSE/上传/下载透传，不进 OpenAPI 契约）。 */
   hostsProxyPrefix: `${API_BASE}/hosts/:hostId/proxy`,
+  /** 自动 1 跳中转透传例外（防环路，不进 OpenAPI 契约）。 */
+  hostsRelay: `${API_BASE}/hosts/relay`,
   /** 当前选中主机的系统能力、启用的页面清单与每台 Server 独立配置（走远程主机代理）。 */
   serverConfig: `${API_BASE}/server-config`,
   flclashStatus: `${API_BASE}/flclash/status`,

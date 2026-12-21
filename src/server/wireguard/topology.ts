@@ -1,4 +1,5 @@
 import { buildLocalHostInfo } from "@server/hosts/lan-scan"
+import { fetchHostWithRelay } from "@server/hosts/relay"
 import type { HostStore } from "@server/hosts/store"
 import type {
   WireguardOverview,
@@ -520,24 +521,19 @@ export const buildWireguardTopology = (
 }
 
 const fetchRemoteOverview = async (
+  hostStore: HostStore,
   host: string,
   port: number
 ): Promise<WireguardOverview> => {
   const url = buildProxyTargetUrl(host, port, ApiPath.wireguardOverview)
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), REMOTE_PROBE_TIMEOUT_MS)
-  try {
-    const res = await fetch(url, {
-      method: "GET",
-      signal: controller.signal,
-    })
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`)
-    }
-    return (await res.json()) as WireguardOverview
-  } finally {
-    clearTimeout(timer)
+  const { response: res } = await fetchHostWithRelay(hostStore, url, {
+    method: "GET",
+    timeoutMs: REMOTE_PROBE_TIMEOUT_MS,
+  })
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}`)
   }
+  return (await res.json()) as WireguardOverview
 }
 
 export const collectWireguardTopology = async (
@@ -550,7 +546,7 @@ export const collectWireguardTopology = async (
     collectWireguardOverview(),
     ...remoteHosts.map(async (host) => ({
       host,
-      overview: await fetchRemoteOverview(host.host, host.port),
+      overview: await fetchRemoteOverview(hostStore, host.host, host.port),
     })),
   ])
 

@@ -69,6 +69,9 @@ export const HOST_BEACON_APP = "freewind-hostdeck" as const
 
 export const PROXY_UPSTREAM_HEADER = "x-host-proxy-upstream" as const
 export const PROXY_HOP_HEADER = "x-hostdeck-proxy-hop" as const
+export const PROXY_RELAY_TARGET_HEADER = "x-hostdeck-relay-target" as const
+export const PROXY_RELAY_ERROR_HEADER = "x-hostdeck-relay-error" as const
+export const PROXY_RELAY_VIA_HEADER = "x-hostdeck-relay-via" as const
 export const HOST_RUNTIME_TOKEN_HEADER = "x-hostdeck-runtime-token" as const
 
 export const HOST_LIMITS = {

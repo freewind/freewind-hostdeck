@@ -100,6 +100,9 @@ describe("collectWireguardTopology", () => {
       "fetch",
       vi.fn(async (input: string | URL | Request) => {
         const url = String(input)
+        if (url.includes("/api/hosts/relay")) {
+          return new Response("not found", { status: 404 })
+        }
         if (url.includes("10.0.0.3")) {
           const err = new Error("timed out")
           err.name = "TimeoutError"

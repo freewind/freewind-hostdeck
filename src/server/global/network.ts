@@ -1,3 +1,4 @@
+import { fetchHostWithRelay } from "@server/hosts/relay"
 import type { HostStore } from "@server/hosts/store"
 import { collectNetwork } from "@server/network/service"
 import type {
@@ -111,12 +112,15 @@ const formatError = (error: unknown): string => {
   return "无法连接"
 }
 
-const fetchRemoteNetwork = async (host: {
-  id: string
-  name: string
-  host: string
-  port: number
-}): Promise<GlobalNetworkHost> => {
+const fetchRemoteNetwork = async (
+  hostStore: HostStore,
+  host: {
+    id: string
+    name: string
+    host: string
+    port: number
+  }
+): Promise<GlobalNetworkHost> => {
   const base = {
     id: host.id,
     name: host.name,
@@ -124,17 +128,16 @@ const fetchRemoteNetwork = async (host: {
     hostAddress: `${host.host}:${host.port}`,
   }
   const url = buildProxyTargetUrl(host.host, host.port, ApiPath.networkOverview)
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), REMOTE_TIMEOUT_MS)
   try {
-    const res = await fetch(url, { method: "GET", signal: controller.signal })
+    const { response: res } = await fetchHostWithRelay(hostStore, url, {
+      method: "GET",
+      timeoutMs: REMOTE_TIMEOUT_MS,
+    })
     if (!res.ok) return emptyNetworkHost(base, true, `HTTP ${res.status}`)
     const data = (await res.json()) as NetworkOverview
     return summarizeNetwork(base, data)
   } catch (error) {
     return emptyNetworkHost(base, false, formatError(error))
-  } finally {
-    clearTimeout(timer)
   }
 }
 
@@ -152,7 +155,7 @@ export const collectGlobalNetwork = async (
 
   const [localRes, ...remoteRes] = await Promise.allSettled([
     collectNetwork(),
-    ...remotes.map((host) => fetchRemoteNetwork(host)),
+    ...remotes.map((host) => fetchRemoteNetwork(hostStore, host)),
   ])
 
   const hosts: GlobalNetworkHost[] = [
