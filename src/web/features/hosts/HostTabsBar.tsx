@@ -1,5 +1,5 @@
 import type { HostsOverviewResponse } from "@shared/api-contract"
-import { LOCAL_HOST_ID } from "@shared/hosts"
+import { GLOBAL_HOST_ID, LOCAL_HOST_ID } from "@shared/hosts"
 import { Button } from "@web/components/ui/button"
 import {
   Select,
@@ -8,7 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@web/components/ui/select"
-import { Laptop, Server, Settings2 } from "lucide-react"
+import { Globe, Laptop, Server, Settings2 } from "lucide-react"
 
 type HostTabsBarProps = {
   overview: HostsOverviewResponse | undefined
@@ -33,23 +33,40 @@ export const HostTabsBar = ({
 
   const hostOptions = [
     {
+      id: GLOBAL_HOST_ID,
+      name: "全局",
+      displayLabel: "全局",
+      subtitle: "跨主机总览、硬盘、告警与网络拓扑",
+      kind: "global" as const,
+    },
+    {
       id: LOCAL_HOST_ID,
       name: localLabel,
       displayLabel: `${localLabel}（本机）`,
       subtitle: localSubtitle,
-      isLocal: true,
+      kind: "local" as const,
     },
     ...enabledRemotes.map((remote) => ({
       id: remote.id,
       name: remote.name,
       displayLabel: remote.name,
       subtitle: `${remote.host}:${remote.port}`,
-      isLocal: false,
+      kind: "remote" as const,
     })),
   ]
 
   const currentOption =
-    hostOptions.find((item) => item.id === activeHostId) ?? hostOptions[0]
+    hostOptions.find((item) => item.id === activeHostId) ?? hostOptions[1]
+
+  const renderHostIcon = (kind: "global" | "local" | "remote") => {
+    if (kind === "global") {
+      return <Globe aria-hidden="true" className="size-3.5 shrink-0" />
+    }
+    if (kind === "local") {
+      return <Laptop aria-hidden="true" className="size-3.5 shrink-0" />
+    }
+    return <Server aria-hidden="true" className="size-3.5 shrink-0" />
+  }
 
   return (
     <div className="flex min-w-0 shrink-0 items-center gap-2">
@@ -69,11 +86,7 @@ export const HostTabsBar = ({
           >
             <SelectValue>
               <span className="flex min-w-0 items-center gap-1.5">
-                {currentOption.isLocal ? (
-                  <Laptop aria-hidden="true" className="size-3.5 shrink-0" />
-                ) : (
-                  <Server aria-hidden="true" className="size-3.5 shrink-0" />
-                )}
+                {renderHostIcon(currentOption.kind)}
                 <span className="truncate">{currentOption.displayLabel}</span>
               </span>
             </SelectValue>
@@ -86,11 +99,7 @@ export const HostTabsBar = ({
                 title={`${item.displayLabel}（${item.subtitle}）`}
               >
                 <span className="flex min-w-0 items-center gap-1.5">
-                  {item.isLocal ? (
-                    <Laptop aria-hidden="true" className="size-3.5 shrink-0" />
-                  ) : (
-                    <Server aria-hidden="true" className="size-3.5 shrink-0" />
-                  )}
+                  {renderHostIcon(item.kind)}
                   <span className="truncate">{item.displayLabel}</span>
                 </span>
               </SelectItem>

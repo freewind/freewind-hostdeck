@@ -366,6 +366,15 @@ export const ApiPath = {
   firewallRule: `${API_BASE}/firewall/rule`,
   firewallRulesDelete: `${API_BASE}/firewall/rules/delete`,
   firewallReload: `${API_BASE}/firewall/reload`,
+  /** 全局跨主机视图：由主控端并发聚合全部已启用主机的资源、磁盘、服务与安全摘要。 */
+  globalOverview: `${API_BASE}/global/overview`,
+  /** 组网与安全：WireGuard 隧道与 Peer、Xray 脱敏状态、fail2ban 封禁、SSH/防火墙安全体检与快捷运维。 */
+  wireguardOverview: `${API_BASE}/wireguard/overview`,
+  wireguardTopology: `${API_BASE}/wireguard/topology`,
+  wireguardPing: `${API_BASE}/wireguard/ping`,
+  wireguardInterfaceRestart: `${API_BASE}/wireguard/interface/restart`,
+  wireguardXrayRestart: `${API_BASE}/wireguard/xray/restart`,
+  wireguardFail2banUnban: `${API_BASE}/wireguard/fail2ban/unban`,
   /**
    * 浏览器日志上报的同源代理入口（传输例外，支持 sendBeacon）：
    * 服务端按 LOGDUCK_URL 转发，页面与业务代码不接触真实地址。

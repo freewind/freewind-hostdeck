@@ -17,6 +17,7 @@ import { flclashRoutes } from "./routes/flclash"
 import { frpRoutes } from "./routes/frp"
 import { fsIndexRoutes } from "./routes/fs-index"
 import { geminiRoutes } from "./routes/gemini"
+import { globalRoutes } from "./routes/global"
 import { hardwareRoutes } from "./routes/hardware"
 import { healthRoutes } from "./routes/health"
 import { hostsRoutes } from "./routes/hosts"
@@ -37,6 +38,7 @@ import { serverConfigRoutes } from "./routes/server-config"
 import { systemServicesRoutes } from "./routes/system-services"
 import { tasksRoutes } from "./routes/tasks"
 import { trafficRoutes } from "./routes/traffic"
+import { wireguardRoutes } from "./routes/wireguard"
 
 /** 按域拆到 routes/ 下，这里汇总为 OpenAPI 文档生成用的全量路由表。 */
 export const openApiRoutes = {
@@ -77,6 +79,8 @@ export const openApiRoutes = {
   ...networkRoutes,
   ...appsRoutes,
   ...firewallRoutes,
+  ...wireguardRoutes,
+  ...globalRoutes,
   ...logduckRoutes,
   ...selfInspectRoutes,
 } as const

@@ -19,6 +19,7 @@ import type { flclashRoutes } from "./routes/flclash"
 import type { frpRoutes } from "./routes/frp"
 import type { fsIndexRoutes } from "./routes/fs-index"
 import type { geminiRoutes } from "./routes/gemini"
+import type { globalRoutes } from "./routes/global"
 import type { hardwareRoutes } from "./routes/hardware"
 import type { healthRoutes } from "./routes/health"
 import type { hostsRoutes } from "./routes/hosts"
@@ -39,6 +40,7 @@ import type { serverConfigRoutes } from "./routes/server-config"
 import type { systemServicesRoutes } from "./routes/system-services"
 import type { tasksRoutes } from "./routes/tasks"
 import type { trafficRoutes } from "./routes/traffic"
+import type { wireguardRoutes } from "./routes/wireguard"
 
 type UnionToIntersection<U> = (
   U extends unknown
@@ -111,6 +113,8 @@ export type ContractDomainApps = {
   network: ContractApp<typeof networkRoutes>
   apps: ContractApp<typeof appsRoutes>
   firewall: ContractApp<typeof firewallRoutes>
+  wireguard: ContractApp<typeof wireguardRoutes>
+  global: ContractApp<typeof globalRoutes>
   logduck: ContractApp<typeof logduckRoutes>
   selfInspect: ContractApp<typeof selfInspectRoutes>
 }

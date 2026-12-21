@@ -53,6 +53,7 @@ import { createFrpApp } from "./frp/handlers"
 import type { FreewindFsIndexClient } from "./fs-index/client"
 import { createFsIndexApp } from "./fs-index/handlers"
 import { createGeminiApp } from "./gemini/handlers"
+import { createGlobalApp } from "./global/handlers"
 import { createHardwareApp } from "./hardware/handlers"
 import { createHealthApp } from "./health/handlers"
 import { createHostsApp } from "./hosts/handlers"
@@ -110,6 +111,7 @@ import { createSystemServicesApp } from "./system-services/handlers"
 import { createTasksApp } from "./tasks/handlers"
 import { createTaskRuntime, type TaskRuntime } from "./tasks/runtime"
 import { createTrafficApp } from "./traffic/handlers"
+import { createWireguardApp } from "./wireguard/handlers"
 
 /** dev 与生产共用的 Hono 应用（fetch 形态，不监听端口）。 */
 export const createApp = (injected?: {
@@ -181,6 +183,8 @@ export const createApp = (injected?: {
     createNetworkApp(),
     createAppsApp(),
     createFirewallApp(),
+    createWireguardApp(hostStore),
+    createGlobalApp(hostStore),
     createFlClashApp(),
     createMihomoTrafficApp(),
     createDashboardApp(),
@@ -265,6 +269,7 @@ export type ServerDomainApps = {
   network: ReturnType<typeof createNetworkApp>
   apps: ReturnType<typeof createAppsApp>
   firewall: ReturnType<typeof createFirewallApp>
+  wireguard: ReturnType<typeof createWireguardApp>
   flclash: ReturnType<typeof createFlClashApp>
   dashboard: ReturnType<typeof createDashboardApp>
   fsIndex: ReturnType<typeof createFsIndexApp>

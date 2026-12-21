@@ -1,6 +1,7 @@
 import { restartSelfSystemService, setActiveHostId } from "@shared/client-api"
 import { FEATURE_KEYS, FEATURE_LABELS, type FeatureKey } from "@shared/features"
 import {
+  GLOBAL_HOST_ID,
   HOST_URL_PARAM,
   LOCAL_HOST_ID,
   resolveActiveHostId,
@@ -42,6 +43,15 @@ import { FrpPage } from "@web/features/frp/FrpPage"
 import { FsIndexPage } from "@web/features/fs-index/FsIndexPage"
 import { FsIndexStatusButton } from "@web/features/fs-index/FsIndexStatusButton"
 import { GeminiPage } from "@web/features/gemini/GeminiPage"
+import { GlobalAlertsPage } from "@web/features/global/GlobalAlertsPage"
+import { GlobalDisksPage } from "@web/features/global/GlobalDisksPage"
+import { GlobalOverviewPage } from "@web/features/global/GlobalOverviewPage"
+import { GlobalSidebar } from "@web/features/global/GlobalSidebar"
+import { GlobalTopologyPage } from "@web/features/global/GlobalTopologyPage"
+import {
+  type GlobalPageKey,
+  resolveGlobalPageKey,
+} from "@web/features/global/pages"
 import { HardwarePage } from "@web/features/hardware/HardwarePage"
 import { HostFeatureErrorBoundary } from "@web/features/hosts/HostFeatureErrorBoundary"
 import { HostSettingsPage } from "@web/features/hosts/HostSettingsPage"
@@ -66,6 +76,10 @@ import { SelfInspectPage } from "@web/features/self-inspect/SelfInspectPage"
 import { SystemServicesPage } from "@web/features/system-services/SystemServicesPage"
 import { TaskCenter } from "@web/features/tasks/TaskCenter"
 import { TrafficPage } from "@web/features/traffic/TrafficPage"
+import { Fail2banPage } from "@web/features/wireguard/Fail2banPage"
+import { SshSecurityPage } from "@web/features/wireguard/SshSecurityPage"
+import { WireguardPage } from "@web/features/wireguard/WireguardPage"
+import { XrayPage } from "@web/features/wireguard/XrayPage"
 import { ArrowLeft, ArrowRight, MoreVertical } from "lucide-react"
 import {
   useCallback,
@@ -83,6 +97,7 @@ export type AppSearch = {
   feature?: FeatureKey
   host?: string
   networkTab?: NetworkTab
+  globalPage?: GlobalPageKey
 } & Record<string, string | undefined>
 
 /**
@@ -233,14 +248,30 @@ const useFeatureNavigation = () => {
     })
   }
 
+  const globalPage = resolveGlobalPageKey(search.globalPage)
+
+  const selectGlobalPage = (next: GlobalPageKey): void => {
+    void navigate({
+      to: ".",
+      search: (prev: AppSearch) => ({
+        ...prev,
+        host: GLOBAL_HOST_ID,
+        feature: undefined,
+        globalPage: next === "overview" ? undefined : next,
+      }),
+    })
+  }
+
   return {
     feature,
     hostParam: search.host,
     networkTab,
+    globalPage,
     canGoBack,
     canGoForward,
     selectFeature,
     selectNetworkTab,
+    selectGlobalPage,
   }
 }
 
@@ -251,10 +282,12 @@ export const App = () => {
     feature,
     hostParam,
     networkTab,
+    globalPage,
     canGoBack,
     canGoForward,
     selectFeature,
     selectNetworkTab,
+    selectGlobalPage,
   } = useFeatureNavigation()
   const hostsQuery = useHostsQuery(true)
 
@@ -304,9 +337,42 @@ export const App = () => {
       search: (prev: AppSearch) => ({
         ...prev,
         host: validTarget === LOCAL_HOST_ID ? undefined : validTarget,
-        // 若当前在「主机设置」里点选某台电脑标签，直接进入该电脑的概览页。
-        feature: prev.feature === "hosts" ? undefined : prev.feature,
+        // 切到「全局」时清掉单机页面参数；从「全局」或「主机设置」切回具体主机时回到该主机概览。
+        feature:
+          validTarget === GLOBAL_HOST_ID ||
+          prev.host === GLOBAL_HOST_ID ||
+          prev.feature === "hosts"
+            ? undefined
+            : prev.feature,
+        globalPage:
+          validTarget === GLOBAL_HOST_ID ? prev.globalPage : undefined,
         piTab: undefined,
+      }),
+    })
+  }
+
+  const openHostFeature = (
+    nextHostId: string,
+    nextFeature: FeatureKey
+  ): void => {
+    const validTarget = resolveActiveHostId(nextHostId, enabledRemoteIds)
+    if (validTarget !== syncedHostId) {
+      clearHostQueryData(validTarget, rootQueryClient)
+      setActiveHostId(validTarget)
+      setSyncedHostId(validTarget)
+    }
+    void navigate({
+      to: ".",
+      search: (prev: AppSearch) => ({
+        ...prev,
+        host: validTarget === LOCAL_HOST_ID ? undefined : validTarget,
+        feature: nextFeature === "overview" ? undefined : nextFeature,
+        globalPage: undefined,
+        piTab: undefined,
+        mediaTab: undefined,
+        networkTab: undefined,
+        scheduleTab: undefined,
+        selfInspectTab: undefined,
       }),
     })
   }
@@ -354,9 +420,19 @@ export const App = () => {
     }
   }
 
+  const isGlobalMode = syncedHostId === GLOBAL_HOST_ID
+  const showGlobalView = isGlobalMode && feature !== "hosts"
+  const effectiveScopedHostId = isGlobalMode ? LOCAL_HOST_ID : syncedHostId
+
   // 认证是无状态的：清掉密码 cookie 后整页刷新即可回到登录页。
-  const scopedQueryClient = getHostQueryClient(syncedHostId, rootQueryClient)
-  const serverConfigQuery = useServerConfigQuery(true, scopedQueryClient)
+  const scopedQueryClient = getHostQueryClient(
+    effectiveScopedHostId,
+    rootQueryClient
+  )
+  const serverConfigQuery = useServerConfigQuery(
+    !showGlobalView,
+    scopedQueryClient
+  )
   const enabledFeatures = useMemo(() => {
     const list = serverConfigQuery.data?.features
     if (!list) return undefined
@@ -370,6 +446,7 @@ export const App = () => {
 
   useEffect(() => {
     if (
+      !showGlobalView &&
       feature !== "hosts" &&
       enabledFeatures &&
       !enabledFeatures.has(feature)
@@ -384,33 +461,44 @@ export const App = () => {
         }),
       })
     }
-  }, [enabledFeatures, feature, navigate])
+  }, [enabledFeatures, feature, navigate, showGlobalView])
 
   const activeHostLabel =
-    syncedHostId === LOCAL_HOST_ID
+    effectiveScopedHostId === LOCAL_HOST_ID
       ? hostsQuery.data?.local.displayName || "本机"
-      : (hostsQuery.data?.hosts.find((item) => item.id === syncedHostId)
-          ?.name ?? syncedHostId)
+      : (hostsQuery.data?.hosts.find(
+          (item) => item.id === effectiveScopedHostId
+        )?.name ?? effectiveScopedHostId)
+
+  const hostTabsSlot = (
+    <HostTabsBar
+      overview={hostsQuery.data}
+      activeHostId={syncedHostId}
+      inHostSettings={effectiveFeature === "hosts"}
+      onSelectHost={selectHost}
+      onOpenHostSettings={() => selectFeature("hosts")}
+    />
+  )
 
   return (
     <DesktopResizableShell>
       <SidebarProvider className="h-svh overflow-hidden">
         <AppSidebarLayout
           sidebar={
-            <AppSidebar
-              active={effectiveFeature}
-              onSelect={selectFeature}
-              enabledFeatures={enabledFeatures}
-              hostSlot={
-                <HostTabsBar
-                  overview={hostsQuery.data}
-                  activeHostId={syncedHostId}
-                  inHostSettings={effectiveFeature === "hosts"}
-                  onSelectHost={selectHost}
-                  onOpenHostSettings={() => selectFeature("hosts")}
-                />
-              }
-            />
+            showGlobalView ? (
+              <GlobalSidebar
+                active={globalPage}
+                onSelect={selectGlobalPage}
+                hostSlot={hostTabsSlot}
+              />
+            ) : (
+              <AppSidebar
+                active={effectiveFeature}
+                onSelect={selectFeature}
+                enabledFeatures={enabledFeatures}
+                hostSlot={hostTabsSlot}
+              />
+            )
           }
         >
           <SidebarInset className="h-full min-h-0 min-w-0 overflow-hidden">
@@ -437,49 +525,67 @@ export const App = () => {
               >
                 <ArrowRight />
               </Button>
-              <div className="ml-auto flex items-center gap-2">
-                <AiAssistantButton />
-                <QueryClientProvider client={scopedQueryClient}>
-                  <TaskCenter key={syncedHostId} />
-                </QueryClientProvider>
-                {enabledFeatures === undefined ||
-                enabledFeatures.has("fs-index") ? (
+              {showGlobalView ? null : (
+                <div className="ml-auto flex items-center gap-2">
+                  <AiAssistantButton />
                   <QueryClientProvider client={scopedQueryClient}>
-                    <FsIndexStatusButton
-                      key={syncedHostId}
-                      onOpen={() => selectFeature("fs-index")}
-                    />
+                    <TaskCenter key={effectiveScopedHostId} />
                   </QueryClientProvider>
-                ) : null}
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    render={
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label="服务操作"
-                        title="服务操作"
-                        disabled={restartingSelfService}
+                  {enabledFeatures === undefined ||
+                  enabledFeatures.has("fs-index") ? (
+                    <QueryClientProvider client={scopedQueryClient}>
+                      <FsIndexStatusButton
+                        key={effectiveScopedHostId}
+                        onOpen={() => selectFeature("fs-index")}
                       />
-                    }
-                  >
-                    <MoreVertical className="size-4" aria-hidden="true" />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem
-                      disabled={restartingSelfService}
-                      onClick={() => void handleRestartSelfService()}
+                    </QueryClientProvider>
+                  ) : null}
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      render={
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label="服务操作"
+                          title="服务操作"
+                          disabled={restartingSelfService}
+                        />
+                      }
                     >
-                      重启当前服务
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
+                      <MoreVertical className="size-4" aria-hidden="true" />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem
+                        disabled={restartingSelfService}
+                        onClick={() => void handleRestartSelfService()}
+                      >
+                        重启当前服务
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              )}
             </div>
             {/* 内容区只给确定高度与兜底滚动：各页自己用 min-h-0 flex-1 的局部滚动区。 */}
             <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
-              {effectiveFeature === "hosts" ? (
+              {showGlobalView ? (
+                <>
+                  {globalPage === "overview" ? (
+                    <GlobalOverviewPage
+                      onOpenHostFeature={openHostFeature}
+                      onSelectGlobalPage={selectGlobalPage}
+                    />
+                  ) : null}
+                  {globalPage === "disks" ? (
+                    <GlobalDisksPage onOpenHostFeature={openHostFeature} />
+                  ) : null}
+                  {globalPage === "alerts" ? (
+                    <GlobalAlertsPage onOpenHostFeature={openHostFeature} />
+                  ) : null}
+                  {globalPage === "topology" ? <GlobalTopologyPage /> : null}
+                </>
+              ) : effectiveFeature === "hosts" ? (
                 <HostSettingsPage
                   onSelectHost={selectHost}
                   serverConfigSlot={
@@ -548,6 +654,16 @@ export const App = () => {
                       {effectiveFeature === "firewall" ? (
                         <FirewallPage />
                       ) : null}
+                      {effectiveFeature === "wireguard" ? (
+                        <WireguardPage />
+                      ) : null}
+                      {effectiveFeature === "xray" ? <XrayPage /> : null}
+                      {effectiveFeature === "fail2ban" ? (
+                        <Fail2banPage />
+                      ) : null}
+                      {effectiveFeature === "ssh-security" ? (
+                        <SshSecurityPage />
+                      ) : null}
                       {effectiveFeature === "mcp-servers" ? (
                         <McpServersPage />
                       ) : null}
@@ -575,12 +691,14 @@ export const App = () => {
             </div>
           </SidebarInset>
         </AppSidebarLayout>
-        <QueryClientProvider client={scopedQueryClient}>
-          <AiAssistantDialog
-            key={syncedHostId}
-            onOpenModelSettings={openAiAssistantSettings}
-          />
-        </QueryClientProvider>
+        {showGlobalView ? null : (
+          <QueryClientProvider client={scopedQueryClient}>
+            <AiAssistantDialog
+              key={effectiveScopedHostId}
+              onOpenModelSettings={openAiAssistantSettings}
+            />
+          </QueryClientProvider>
+        )}
       </SidebarProvider>
     </DesktopResizableShell>
   )

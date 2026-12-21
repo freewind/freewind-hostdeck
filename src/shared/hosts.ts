@@ -5,6 +5,7 @@
  */
 
 export const LOCAL_HOST_ID = "local" as const
+export const GLOBAL_HOST_ID = "global" as const
 export const HOST_URL_PARAM = "host" as const
 export const HOST_BIND_HOST = "0.0.0.0" as const
 export const HOST_BEACON_APP = "freewind-hostdeck" as const
@@ -282,6 +283,7 @@ export const resolveActiveHostId = (
   enabledRemoteHostIds: readonly string[]
 ): string => {
   if (!rawHostParam || rawHostParam === LOCAL_HOST_ID) return LOCAL_HOST_ID
+  if (rawHostParam === GLOBAL_HOST_ID) return GLOBAL_HOST_ID
   return enabledRemoteHostIds.includes(rawHostParam)
     ? rawHostParam
     : LOCAL_HOST_ID

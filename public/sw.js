@@ -37,9 +37,21 @@ self.addEventListener("fetch", (event) => {
     url.pathname.startsWith("/api/")
   )
     return
-  const shellUrl =
-    request.destination === "document" ? "/index.html" : url.pathname
+  const isDocument = request.destination === "document"
+  const shellUrl = isDocument ? "/index.html" : url.pathname
   if (!SHELL_URLS.includes(shellUrl)) return
+  if (isDocument) {
+    // 入口 HTML 走 Network First：在线刷新直取最新版本，离线或网络失败再回退缓存壳。
+    // 不回写旧版本 SHELL_CACHE，避免旧缓存里混入不同版本的 index.html 与 hashed 资源。
+    event.respondWith(
+      fetch(request, { cache: "no-store" }).catch(async () => {
+        const cache = await caches.open(SHELL_CACHE)
+        const cached = await cache.match(shellUrl)
+        return cached ?? Response.error()
+      })
+    )
+    return
+  }
   event.respondWith(
     caches
       .open(SHELL_CACHE)

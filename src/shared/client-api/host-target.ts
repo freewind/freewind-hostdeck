@@ -24,6 +24,9 @@ const isLocalOnlyApiPath = (path: string): boolean => {
     pathname === "/api/hosts" ||
     pathname.startsWith("/api/hosts/") ||
     pathname === "/api/files/cross-host-transfer" ||
+    // 拓扑与全局总览固定向主控端发起，由主控端探测已配置的全部主机。
+    pathname === "/api/wireguard/topology" ||
+    pathname === "/api/global/overview" ||
     // 日志上报固定发给当前同源服务，不随选中主机走远程代理。
     pathname.startsWith("/api/logduck/")
   )

@@ -1305,3 +1305,89 @@ export type PiDaemonRpcBody = z.infer<typeof PiDaemonRpcBodySchema>
 export type PiDaemonRpcResult = z.infer<typeof PiDaemonRpcResultSchema>
 export type PiDaemonServiceAction = z.infer<typeof PiDaemonServiceActionSchema>
 export type PiDaemonSseEvent = z.infer<typeof PiDaemonSseEventSchema>
+
+import type {
+  Fail2banJailSchema,
+  Fail2banStatusSchema,
+  NftablesSummarySchema,
+  SshHardeningSchema,
+  WireguardInterfaceSchema,
+  WireguardLanNeighborSchema,
+  WireguardOverviewSchema,
+  WireguardPeerSchema,
+  WireguardPingBodySchema,
+  WireguardPingResultSchema,
+  WireguardRestartInterfaceBodySchema,
+  WireguardTopologyEdgeSchema,
+  WireguardTopologyLanDeviceSchema,
+  WireguardTopologyLanSubnetSchema,
+  WireguardTopologyMemberSchema,
+  WireguardTopologyNodeInterfaceSchema,
+  WireguardTopologyNodeSchema,
+  WireguardTopologySchema,
+  WireguardTopologySubnetSchema,
+  WireguardTopologyUnreachableHostSchema,
+  WireguardUnbanBodySchema,
+  XrayInboundSummarySchema,
+  XrayStatusSchema,
+} from "./schemas/wireguard"
+
+export type WireguardPeer = z.infer<typeof WireguardPeerSchema>
+export type WireguardInterface = z.infer<typeof WireguardInterfaceSchema>
+export type XrayInboundSummary = z.infer<typeof XrayInboundSummarySchema>
+export type XrayStatus = z.infer<typeof XrayStatusSchema>
+export type Fail2banJail = z.infer<typeof Fail2banJailSchema>
+export type Fail2banStatus = z.infer<typeof Fail2banStatusSchema>
+export type SshHardening = z.infer<typeof SshHardeningSchema>
+export type NftablesSummary = z.infer<typeof NftablesSummarySchema>
+export type WireguardOverview = z.infer<typeof WireguardOverviewSchema>
+export type WireguardPingBody = z.infer<typeof WireguardPingBodySchema>
+export type WireguardPingResult = z.infer<typeof WireguardPingResultSchema>
+export type WireguardRestartInterfaceBody = z.infer<
+  typeof WireguardRestartInterfaceBodySchema
+>
+export type WireguardUnbanBody = z.infer<typeof WireguardUnbanBodySchema>
+export type WireguardTopologyNodeInterface = z.infer<
+  typeof WireguardTopologyNodeInterfaceSchema
+>
+export type WireguardTopologyNode = z.infer<typeof WireguardTopologyNodeSchema>
+export type WireguardTopologyMember = z.infer<
+  typeof WireguardTopologyMemberSchema
+>
+export type WireguardTopologySubnet = z.infer<
+  typeof WireguardTopologySubnetSchema
+>
+export type WireguardTopologyUnreachableHost = z.infer<
+  typeof WireguardTopologyUnreachableHostSchema
+>
+export type WireguardLanNeighbor = z.infer<typeof WireguardLanNeighborSchema>
+export type WireguardTopologyEdge = z.infer<typeof WireguardTopologyEdgeSchema>
+export type WireguardTopologyLanDevice = z.infer<
+  typeof WireguardTopologyLanDeviceSchema
+>
+export type WireguardTopologyLanSubnet = z.infer<
+  typeof WireguardTopologyLanSubnetSchema
+>
+export type WireguardTopology = z.infer<typeof WireguardTopologySchema>
+
+import type {
+  GlobalAlertActionSchema,
+  GlobalAlertSchema,
+  GlobalAlertSeveritySchema,
+  GlobalHostDiskSchema,
+  GlobalHostSecuritySummarySchema,
+  GlobalHostSnapshotSchema,
+  GlobalOverviewSchema,
+  GlobalOverviewSummarySchema,
+} from "./schemas/global"
+
+export type GlobalAlertSeverity = z.infer<typeof GlobalAlertSeveritySchema>
+export type GlobalAlertAction = z.infer<typeof GlobalAlertActionSchema>
+export type GlobalAlert = z.infer<typeof GlobalAlertSchema>
+export type GlobalHostDisk = z.infer<typeof GlobalHostDiskSchema>
+export type GlobalHostSecuritySummary = z.infer<
+  typeof GlobalHostSecuritySummarySchema
+>
+export type GlobalHostSnapshot = z.infer<typeof GlobalHostSnapshotSchema>
+export type GlobalOverviewSummary = z.infer<typeof GlobalOverviewSummarySchema>
+export type GlobalOverview = z.infer<typeof GlobalOverviewSchema>

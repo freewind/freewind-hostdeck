@@ -52,6 +52,20 @@ export const startServer = async (
   if (options.embeddedAssets) {
     app.use("*", createEmbeddedStaticMiddleware(options.embeddedAssets))
   } else {
+    // 与单文件内嵌中间件保持一致：入口 HTML / sw.js 强制协商缓存，带 hash 的 /assets/* 长缓存。
+    app.use("*", async (c, next) => {
+      await next()
+      if (c.req.method !== "GET" && c.req.method !== "HEAD") return
+      if (c.res.status !== 200 || c.res.headers.has("cache-control")) return
+      const pathname = new URL(c.req.url).pathname
+      if (pathname.startsWith("/api/")) return
+      c.res.headers.set(
+        "cache-control",
+        pathname.startsWith("/assets/")
+          ? "public, max-age=31536000, immutable"
+          : "no-cache"
+      )
+    })
     app.use("*", serveStatic({ root: WEB_DIST_DIR }))
   }
 

@@ -1,0 +1,111 @@
+import { Button } from "@web/components/ui/button"
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarGroup,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  useSidebar,
+} from "@web/components/ui/sidebar"
+import {
+  HardDrive,
+  LayoutGrid,
+  type LucideIcon,
+  PanelLeftClose,
+  ShieldAlert,
+  Waypoints,
+} from "lucide-react"
+import type { ReactNode } from "react"
+import { GLOBAL_PAGE_LABELS, type GlobalPageKey } from "./pages"
+
+const GLOBAL_ITEMS: readonly {
+  key: GlobalPageKey
+  label: string
+  icon: LucideIcon
+}[] = [
+  { key: "overview", label: GLOBAL_PAGE_LABELS.overview, icon: LayoutGrid },
+  { key: "disks", label: GLOBAL_PAGE_LABELS.disks, icon: HardDrive },
+  { key: "alerts", label: GLOBAL_PAGE_LABELS.alerts, icon: ShieldAlert },
+  { key: "topology", label: GLOBAL_PAGE_LABELS.topology, icon: Waypoints },
+]
+
+type GlobalSidebarProps = {
+  active: GlobalPageKey
+  onSelect: (page: GlobalPageKey) => void
+  hostSlot?: ReactNode
+}
+
+/**
+ * 全局模式下的独立干净侧栏：
+ * 只展示跨主机页面，不混入任何单主机功能入口。
+ */
+export const GlobalSidebar = ({
+  active,
+  onSelect,
+  hostSlot,
+}: GlobalSidebarProps) => {
+  const { isMobile, setOpen, setOpenMobile } = useSidebar()
+
+  const handleSelect = (page: GlobalPageKey): void => {
+    onSelect(page)
+    if (isMobile) setOpenMobile(false)
+  }
+
+  return (
+    <Sidebar
+      collapsible={isMobile ? "offcanvas" : "none"}
+      className={isMobile ? undefined : "w-full min-w-0"}
+    >
+      <SidebarHeader className="gap-2 border-b px-2.5 py-2">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <img
+              src="/hostdeck-icon.svg"
+              alt=""
+              className="size-5 shrink-0 rounded-[5px]"
+            />
+            <span className="truncate text-sm font-semibold tracking-tight">
+              HostDeck
+            </span>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-7 shrink-0"
+            aria-label="关闭侧边栏"
+            title="关闭侧边栏"
+            onClick={() => (isMobile ? setOpenMobile(false) : setOpen(false))}
+          >
+            <PanelLeftClose className="size-4" />
+          </Button>
+        </div>
+
+        {hostSlot}
+      </SidebarHeader>
+
+      <SidebarContent className="pb-4">
+        <SidebarGroup>
+          <SidebarGroupLabel>全局视角</SidebarGroupLabel>
+          <SidebarMenu>
+            {GLOBAL_ITEMS.map((item) => (
+              <SidebarMenuItem key={item.key}>
+                <SidebarMenuButton
+                  isActive={active === item.key}
+                  tooltip={item.label}
+                  onClick={() => handleSelect(item.key)}
+                >
+                  <item.icon />
+                  <span>{item.label}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            ))}
+          </SidebarMenu>
+        </SidebarGroup>
+      </SidebarContent>
+    </Sidebar>
+  )
+}
