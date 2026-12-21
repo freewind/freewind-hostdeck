@@ -4,7 +4,7 @@ import type {
   GlobalFsIndexHost,
 } from "@shared/api-contract"
 import type { FeatureKey } from "@shared/features"
-import { formatBytes, formatTimestamp } from "@shared/format"
+import { describeError, formatBytes, formatTimestamp } from "@shared/format"
 import {
   MountPreviewDialog,
   type MountPreviewTarget,
@@ -17,13 +17,18 @@ import { Button } from "@web/components/ui/button"
 import { Skeleton } from "@web/components/ui/skeleton"
 import {
   ArrowUpRight,
+  Ban,
+  Check,
   Database,
   Eye,
   Laptop,
+  LoaderCircle,
+  RotateCcw,
   Server,
   TriangleAlert,
 } from "lucide-react"
 import { useMemo, useState } from "react"
+import { toast } from "sonner"
 import {
   formatSampleTime,
   MATRIX_BODY_CLASS,
@@ -305,13 +310,53 @@ export const GlobalFsIndexPage = ({
 }: {
   onOpenHostFeature: (hostId: string, feature: FeatureKey) => void
 }) => {
-  const { fsIndexQuery, refresh } = useGlobalFsIndex()
+  const { fsIndexQuery, refresh, mountDecisionMutation } = useGlobalFsIndex()
   const [section, setSection] = useState<ViewSection>("all")
   const [onlyDiff, setOnlyDiff] = useState(false)
   const [mountFilter, setMountFilter] = useState<MountDecisionFilter>("all")
+  const [busyMountKey, setBusyMountKey] = useState<string | null>(null)
   const [previewTarget, setPreviewTarget] = useState<MountPreviewTarget | null>(
     null
   )
+
+  const handleMountDecision = async (
+    host: GlobalFsIndexHost,
+    mount: FsIndexMountInfo,
+    decision: FsIndexMountDecision
+  ) => {
+    const key = `${host.id}:${mount.id}`
+    const targetLabel = `${host.name} · ${mount.path || mount.id}`
+    setBusyMountKey(key)
+    try {
+      const res = await mountDecisionMutation.mutateAsync({
+        hostId: host.id,
+        body: {
+          id: mount.id,
+          path: mount.path || undefined,
+          decision,
+          apply: true,
+        },
+      })
+      if (decision === "allow") {
+        toast.success(
+          res.action === "scanned_mount"
+            ? `已允许并完成挂载目录扫描：${targetLabel}`
+            : `已允许挂载：${targetLabel}`
+        )
+      } else if (decision === "deny") {
+        const extra = res.pruned?.removedEntries
+          ? `（已清理 ${res.pruned.removedEntries} 项索引）`
+          : ""
+        toast.success(`已禁止索引：${targetLabel}${extra}`)
+      } else {
+        toast.success(`已重置为待确认：${targetLabel}`)
+      }
+    } catch (error) {
+      toast.error(`${targetLabel}：${describeError(error)}`)
+    } finally {
+      setBusyMountKey(null)
+    }
+  }
 
   const data = fsIndexQuery.data
   const hosts = data?.hosts ?? []
@@ -616,9 +661,11 @@ export const GlobalFsIndexPage = ({
                                 key={host.id}
                                 className={`${MATRIX_CELL_CLASS} max-w-72`}
                               >
-                                <div className="flex flex-col gap-2">
+                                <div className="flex flex-col gap-2.5">
                                   {items.map((mount) => {
                                     const displayPath = mount.path || mount.id
+                                    const isMountBusy =
+                                      busyMountKey === `${host.id}:${mount.id}`
                                     const metaParts: string[] = []
                                     if (mount.source)
                                       metaParts.push(mount.source)
@@ -629,7 +676,7 @@ export const GlobalFsIndexPage = ({
                                     return (
                                       <div
                                         key={mount.id}
-                                        className="flex flex-col gap-1"
+                                        className="flex flex-col gap-1 border-b pb-2.5 last:border-b-0 last:pb-0"
                                       >
                                         <div
                                           className="overflow-x-auto whitespace-nowrap font-mono text-xs [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
@@ -673,11 +720,22 @@ export const GlobalFsIndexPage = ({
                                               未挂载
                                             </Badge>
                                           ) : null}
+                                        </div>
+                                        {meta ? (
+                                          <div
+                                            className="overflow-x-auto whitespace-nowrap font-mono text-[11px] text-muted-foreground [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                                            title={meta}
+                                          >
+                                            {meta}
+                                          </div>
+                                        ) : null}
+                                        <div className="flex flex-wrap items-center gap-1 pt-0.5">
                                           {mount.mounted && mount.path ? (
                                             <Button
                                               type="button"
                                               size="xs"
                                               variant="outline"
+                                              disabled={isMountBusy}
                                               onClick={() =>
                                                 setPreviewTarget({
                                                   hostId: host.id,
@@ -690,15 +748,69 @@ export const GlobalFsIndexPage = ({
                                               查看文件
                                             </Button>
                                           ) : null}
+                                          {mount.decision !== "allow" ? (
+                                            <Button
+                                              type="button"
+                                              size="xs"
+                                              variant="default"
+                                              disabled={isMountBusy}
+                                              onClick={() =>
+                                                void handleMountDecision(
+                                                  host,
+                                                  mount,
+                                                  "allow"
+                                                )
+                                              }
+                                            >
+                                              {isMountBusy ? (
+                                                <LoaderCircle className="size-3 animate-spin" />
+                                              ) : (
+                                                <Check className="size-3" />
+                                              )}
+                                              允许索引
+                                            </Button>
+                                          ) : null}
+                                          {mount.decision !== "deny" ? (
+                                            <Button
+                                              type="button"
+                                              size="xs"
+                                              variant="secondary"
+                                              disabled={isMountBusy}
+                                              onClick={() =>
+                                                void handleMountDecision(
+                                                  host,
+                                                  mount,
+                                                  "deny"
+                                                )
+                                              }
+                                            >
+                                              {isMountBusy ? (
+                                                <LoaderCircle className="size-3 animate-spin" />
+                                              ) : (
+                                                <Ban className="size-3" />
+                                              )}
+                                              禁止
+                                            </Button>
+                                          ) : null}
+                                          {mount.decision !== "pending" ? (
+                                            <Button
+                                              type="button"
+                                              size="xs"
+                                              variant="ghost"
+                                              disabled={isMountBusy}
+                                              onClick={() =>
+                                                void handleMountDecision(
+                                                  host,
+                                                  mount,
+                                                  "pending"
+                                                )
+                                              }
+                                            >
+                                              <RotateCcw className="size-3" />
+                                              重置
+                                            </Button>
+                                          ) : null}
                                         </div>
-                                        {meta ? (
-                                          <div
-                                            className="overflow-x-auto whitespace-nowrap font-mono text-[11px] text-muted-foreground [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-                                            title={meta}
-                                          >
-                                            {meta}
-                                          </div>
-                                        ) : null}
                                       </div>
                                     )
                                   })}

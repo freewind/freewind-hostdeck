@@ -1,4 +1,7 @@
-import type { GlobalAlertAction } from "@shared/api-contract"
+import type {
+  FsIndexMountDecisionBody,
+  GlobalAlertAction,
+} from "@shared/api-contract"
 import {
   fetchGlobalFeatures,
   fetchGlobalFsIndex,
@@ -10,6 +13,7 @@ import {
   fetchWireguardTopology,
   restartWireguardInterfaceOnHost,
   restartXrayServiceOnHost,
+  setFsIndexMountDecision,
   unbanFail2banIpOnHost,
 } from "@shared/client-api"
 import { describeError } from "@shared/format"
@@ -194,5 +198,20 @@ export const useGlobalFsIndex = () => {
     void queryClient.invalidateQueries({ queryKey: globalKeys.fsIndex })
   }
 
-  return { fsIndexQuery, refresh }
+  const mountDecisionMutation = useMutation({
+    mutationFn: ({
+      hostId,
+      body,
+    }: {
+      hostId: string
+      body: FsIndexMountDecisionBody
+    }) => setFsIndexMountDecision(body, hostId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: globalKeys.fsIndex })
+      void queryClient.invalidateQueries({ queryKey: ["fs-index"] })
+      void queryClient.invalidateQueries({ queryKey: ["files"] })
+    },
+  })
+
+  return { fsIndexQuery, refresh, mountDecisionMutation }
 }
