@@ -10,7 +10,6 @@ import {
   fetchFsIndexMounts,
   fetchFsIndexSettings,
   fetchFsIndexStatus,
-  previewFsIndexMount,
   pruneFsIndex,
   setFsIndexMountDecision,
   updateFsIndexSettings,
@@ -29,8 +28,6 @@ export const fsIndexKeys = {
     ["fs-index", "browse", query] as const,
   settings: () => ["fs-index", "settings"] as const,
   mounts: () => ["fs-index", "mounts"] as const,
-  mountPreview: (path: string, limit: number) =>
-    ["fs-index", "mount-preview", path, limit] as const,
 }
 
 export const useFsIndexStatusQuery = () =>
@@ -71,18 +68,6 @@ export const useFsIndexMountsQuery = (enabled = true) =>
     queryFn: () => fetchFsIndexMounts(),
     enabled,
     staleTime: 5_000,
-  })
-
-export const useFsIndexMountPreviewQuery = (
-  targetPath: string | null,
-  limit = 100
-) =>
-  useQuery({
-    queryKey: fsIndexKeys.mountPreview(targetPath ?? "", limit),
-    queryFn: () => previewFsIndexMount({ path: targetPath ?? "", limit }),
-    enabled: Boolean(targetPath),
-    staleTime: 10_000,
-    retry: false,
   })
 
 const invalidateAllIndexConsumers = (queryClient: QueryClient) => {

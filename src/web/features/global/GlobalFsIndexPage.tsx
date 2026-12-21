@@ -5,6 +5,10 @@ import type {
 } from "@shared/api-contract"
 import type { FeatureKey } from "@shared/features"
 import { formatBytes, formatTimestamp } from "@shared/format"
+import {
+  MountPreviewDialog,
+  type MountPreviewTarget,
+} from "@web/components/custom/MountPreviewDialog"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
@@ -14,6 +18,7 @@ import { Skeleton } from "@web/components/ui/skeleton"
 import {
   ArrowUpRight,
   Database,
+  Eye,
   Laptop,
   Server,
   TriangleAlert,
@@ -38,20 +43,6 @@ import { useGlobalFsIndex } from "./queries"
 
 type ViewSection = "all" | "mounts" | "rules" | "status"
 type MountDecisionFilter = "all" | FsIndexMountDecision
-
-type MountMatrixRow = {
-  key: string
-  displayPath: string
-  byHost: Map<string, FsIndexMountInfo[]>
-  hasPending: boolean
-  hasDecisionConflict: boolean
-  hasAnyDiff: boolean
-}
-
-type ExcludeRuleRow = {
-  rule: string
-  presentHosts: Set<string>
-}
 
 const categoryLabel = (category: string): string => {
   switch (category) {
@@ -130,35 +121,23 @@ const decisionBadge = (decision: FsIndexMountDecision) => {
 const joinOrDash = (items: string[]): string =>
   items.length > 0 ? items.join("\n") : "—"
 
-const parseExcludeRules = (exclude: string): string[] => {
-  const seen = new Set<string>()
-  const result: string[] = []
-  for (const raw of exclude.split(/\r?\n/)) {
-    const line = raw.trim()
-    if (!line || line.startsWith("#")) continue
-    if (!seen.has(line)) {
-      seen.add(line)
-      result.push(line)
-    }
-  }
-  return result
-}
+const sortMounts = (items: FsIndexMountInfo[]): FsIndexMountInfo[] =>
+  [...items].sort((a, b) => {
+    const aPending = a.decision === "pending"
+    const bPending = b.decision === "pending"
+    if (aPending !== bPending) return aPending ? -1 : 1
+    return (a.path || a.id).localeCompare(b.path || b.id)
+  })
 
-const mountSignature = (items: FsIndexMountInfo[] | undefined): string => {
-  if (!items || items.length === 0) return "absent"
+const hostMountsSignature = (items: FsIndexMountInfo[]): string => {
+  if (items.length === 0) return "absent"
   return items
     .map(
-      (m) => `${m.decision}:${m.mounted ? "m" : "u"}:${m.indexed ? "i" : "n"}`
+      (m) =>
+        `${m.path || m.id}:${m.decision}:${m.mounted ? "m" : "u"}:${m.indexed ? "i" : "n"}`
     )
     .sort()
     .join("|")
-}
-
-const mountDecisionSignature = (
-  items: FsIndexMountInfo[] | undefined
-): string => {
-  if (!items || items.length === 0) return "absent"
-  return [...new Set(items.map((m) => m.decision))].sort().join("|")
 }
 
 const sectionRowClass =
@@ -230,8 +209,8 @@ const RULE_ROWS: readonly RuleRowSpec[] = [
     readText: (h) => (h.settings ? joinOrDash(h.settings.denyMounts) : "—"),
   },
   {
-    id: "exclude-raw",
-    label: "exclude 规则原文",
+    id: "exclude",
+    label: "exclude",
     mono: true,
     readText: (h) => {
       if (!h.settings) return "—"
@@ -330,105 +309,60 @@ export const GlobalFsIndexPage = ({
   const [section, setSection] = useState<ViewSection>("all")
   const [onlyDiff, setOnlyDiff] = useState(false)
   const [mountFilter, setMountFilter] = useState<MountDecisionFilter>("all")
+  const [previewTarget, setPreviewTarget] = useState<MountPreviewTarget | null>(
+    null
+  )
 
   const data = fsIndexQuery.data
   const hosts = data?.hosts ?? []
 
-  const mountRows = useMemo<MountMatrixRow[]>(() => {
-    const map = new Map<string, MountMatrixRow>()
+  const mountData = useMemo(() => {
+    const byHost = new Map<string, FsIndexMountInfo[]>()
+    const uniqueKeys = new Set<string>()
     const hostsWithMounts = hosts.filter(
       (h) => h.reachable && h.mounts !== null
     )
 
-    for (const host of hosts) {
-      if (!host.mounts) continue
-      for (const mount of host.mounts.mounts) {
-        const key = mount.path || mount.id
-        let row = map.get(key)
-        if (!row) {
-          row = {
-            key,
-            displayPath: mount.path || mount.id,
-            byHost: new Map(),
-            hasPending: false,
-            hasDecisionConflict: false,
-            hasAnyDiff: false,
-          }
-          map.set(key, row)
-        }
-        const list = row.byHost.get(host.id) ?? []
-        list.push(mount)
-        row.byHost.set(host.id, list)
-        if (mount.decision === "pending") {
-          row.hasPending = true
-        }
+    for (const host of hostsWithMounts) {
+      const filtered = (host.mounts?.mounts ?? []).filter(
+        (m) => mountFilter === "all" || m.decision === mountFilter
+      )
+      const sorted = sortMounts(filtered)
+      byHost.set(host.id, sorted)
+      for (const mount of sorted) {
+        uniqueKeys.add(mount.path || mount.id)
       }
     }
 
-    for (const row of map.values()) {
-      if (hostsWithMounts.length > 1) {
-        const statusSigs = new Set(
-          hostsWithMounts.map((h) => mountSignature(row.byHost.get(h.id)))
-        )
-        const decisionSigs = new Set(
-          hostsWithMounts.map((h) =>
-            mountDecisionSignature(row.byHost.get(h.id))
-          )
-        )
-        row.hasAnyDiff = statusSigs.size > 1
-        row.hasDecisionConflict = decisionSigs.size > 1
-      }
+    const hasDiff =
+      hostsWithMounts.length > 1 &&
+      new Set(
+        hostsWithMounts.map((h) => hostMountsSignature(byHost.get(h.id) ?? []))
+      ).size > 1
+
+    return {
+      byHost,
+      uniqueCount: uniqueKeys.size,
+      hasDiff,
     }
+  }, [hosts, mountFilter])
 
-    return [...map.values()]
-      .filter((row) => {
-        if (onlyDiff && !row.hasAnyDiff) return false
-        if (mountFilter === "all") return true
-        for (const list of row.byHost.values()) {
-          if (list.some((m) => m.decision === mountFilter)) return true
-        }
-        return false
-      })
-      .sort((a, b) => {
-        if (a.hasPending !== b.hasPending) return a.hasPending ? -1 : 1
-        if (a.hasDecisionConflict !== b.hasDecisionConflict) {
-          return a.hasDecisionConflict ? -1 : 1
-        }
-        return a.displayPath.localeCompare(b.displayPath)
-      })
-  }, [hosts, onlyDiff, mountFilter])
+  const showMountSummaryRow = useMemo(
+    () =>
+      !onlyDiff ||
+      hasRowDiff(
+        hosts,
+        (h) =>
+          h.mounts
+            ? `${h.mounts.pendingCount}:${h.mounts.allowedCount}:${h.mounts.deniedCount}`
+            : "—",
+        (h) => h.reachable && h.mounts !== null
+      ),
+    [hosts, onlyDiff]
+  )
 
-  const excludeRuleRows = useMemo<ExcludeRuleRow[]>(() => {
-    const map = new Map<string, Set<string>>()
-    const hostsWithSettings = hosts.filter(
-      (h) => h.reachable && h.settings !== null
-    )
-    for (const host of hostsWithSettings) {
-      const rules = parseExcludeRules(host.settings?.exclude ?? "")
-      for (const rule of rules) {
-        let set = map.get(rule)
-        if (!set) {
-          set = new Set()
-          map.set(rule, set)
-        }
-        set.add(host.id)
-      }
-    }
-
-    return [...map.entries()]
-      .map(([rule, presentHosts]) => ({ rule, presentHosts }))
-      .filter((row) => {
-        if (!onlyDiff) return true
-        if (hostsWithSettings.length <= 1) return false
-        return row.presentHosts.size < hostsWithSettings.length
-      })
-      .sort((a, b) => {
-        const diffA = hostsWithSettings.length - a.presentHosts.size
-        const diffB = hostsWithSettings.length - b.presentHosts.size
-        if (diffA !== diffB) return diffB - diffA
-        return a.rule.localeCompare(b.rule)
-      })
-  }, [hosts, onlyDiff])
+  const showMountRow =
+    mountData.uniqueCount > 0 && (!onlyDiff || mountData.hasDiff)
 
   const visibleRuleRows = useMemo(
     () =>
@@ -616,97 +550,97 @@ export const GlobalFsIndexPage = ({
                       {renderSectionBanner(
                         "挂载点 (mounts)",
                         <Badge variant="outline" className="text-[10px]">
-                          {mountRows.length} 项
+                          {mountData.uniqueCount} 项
                         </Badge>
                       )}
-                      <tr className={MATRIX_TR_CLASS}>
-                        <td className={MATRIX_ROW_TD_CLASS}>挂载点决策汇总</td>
-                        {hosts.map((host) => (
-                          <td key={host.id} className={MATRIX_CELL_CLASS}>
-                            {host.mounts ? (
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                {host.mounts.pendingCount > 0 ? (
-                                  <Badge
-                                    variant="outline"
-                                    className="border-amber-500/40 text-amber-700 dark:text-amber-400"
-                                  >
-                                    待确认 {host.mounts.pendingCount}
-                                  </Badge>
-                                ) : (
-                                  <Badge variant="outline">待确认 0</Badge>
-                                )}
-                                <Badge variant="default">
-                                  已允许 {host.mounts.allowedCount}
-                                </Badge>
-                                <Badge variant="secondary">
-                                  已禁止 {host.mounts.deniedCount}
-                                </Badge>
-                              </div>
-                            ) : (
-                              <span className="text-muted-foreground">—</span>
-                            )}
-                          </td>
-                        ))}
-                      </tr>
-                      {mountRows.length === 0 ? (
+                      {showMountSummaryRow ? (
                         <tr className={MATRIX_TR_CLASS}>
-                          <td
-                            colSpan={colSpan}
-                            className="px-3 py-4 text-center text-xs text-muted-foreground"
-                          >
-                            {onlyDiff
-                              ? "各主机挂载点状态一致（或无符合筛选的挂载点）"
-                              : "当前筛选下无非根挂载点"}
+                          <td className={MATRIX_ROW_TD_CLASS}>
+                            挂载点决策汇总
                           </td>
-                        </tr>
-                      ) : (
-                        mountRows.map((row) => (
-                          <tr key={row.key} className={MATRIX_TR_CLASS}>
-                            <td
-                              className={`${MATRIX_ROW_TD_CLASS} max-w-64`}
-                              title={row.displayPath}
-                            >
-                              <div className="flex flex-col gap-0.5">
-                                <span className="truncate font-mono text-xs">
-                                  {row.displayPath}
-                                </span>
-                                {row.hasDecisionConflict ? (
-                                  <span className="text-[10px] font-normal text-amber-700 dark:text-amber-400">
-                                    各主机决策/存在状态不一致
-                                  </span>
-                                ) : null}
-                              </div>
+                          {hosts.map((host) => (
+                            <td key={host.id} className={MATRIX_CELL_CLASS}>
+                              {host.mounts ? (
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  {host.mounts.pendingCount > 0 ? (
+                                    <Badge
+                                      variant="outline"
+                                      className="border-amber-500/40 text-amber-700 dark:text-amber-400"
+                                    >
+                                      待确认 {host.mounts.pendingCount}
+                                    </Badge>
+                                  ) : (
+                                    <Badge variant="outline">待确认 0</Badge>
+                                  )}
+                                  <Badge variant="default">
+                                    已允许 {host.mounts.allowedCount}
+                                  </Badge>
+                                  <Badge variant="secondary">
+                                    已禁止 {host.mounts.deniedCount}
+                                  </Badge>
+                                </div>
+                              ) : (
+                                <span className="text-muted-foreground">—</span>
+                              )}
                             </td>
-                            {hosts.map((host) => {
-                              if (!host.reachable || !host.mounts) {
-                                return (
-                                  <td
-                                    key={host.id}
-                                    className={`${MATRIX_CELL_CLASS} text-muted-foreground`}
-                                  >
-                                    —
-                                  </td>
-                                )
-                              }
-                              const items = row.byHost.get(host.id)
-                              if (!items || items.length === 0) {
-                                return (
-                                  <td
-                                    key={host.id}
-                                    className={`${MATRIX_CELL_CLASS} text-muted-foreground/50`}
-                                  >
-                                    —
-                                  </td>
-                                )
-                              }
+                          ))}
+                        </tr>
+                      ) : null}
+                      {showMountRow ? (
+                        <tr className={MATRIX_TR_CLASS}>
+                          <td className={MATRIX_ROW_TD_CLASS}>挂载点</td>
+                          {hosts.map((host) => {
+                            if (!host.reachable || !host.mounts) {
                               return (
-                                <td key={host.id} className={MATRIX_CELL_CLASS}>
-                                  <div className="flex flex-col gap-2">
-                                    {items.map((mount) => (
+                                <td
+                                  key={host.id}
+                                  className={`${MATRIX_CELL_CLASS} text-muted-foreground`}
+                                >
+                                  —
+                                </td>
+                              )
+                            }
+                            const items = mountData.byHost.get(host.id) ?? []
+                            if (items.length === 0) {
+                              return (
+                                <td
+                                  key={host.id}
+                                  className={`${MATRIX_CELL_CLASS} text-muted-foreground/50`}
+                                >
+                                  —
+                                </td>
+                              )
+                            }
+                            return (
+                              <td
+                                key={host.id}
+                                className={`${MATRIX_CELL_CLASS} max-w-72`}
+                              >
+                                <div className="flex flex-col gap-2">
+                                  {items.map((mount) => {
+                                    const displayPath = mount.path || mount.id
+                                    const metaParts: string[] = []
+                                    if (mount.source)
+                                      metaParts.push(mount.source)
+                                    if (mount.id && mount.id !== displayPath) {
+                                      metaParts.push(mount.id)
+                                    }
+                                    const meta = metaParts.join(" · ")
+                                    return (
                                       <div
                                         key={mount.id}
                                         className="flex flex-col gap-1"
                                       >
+                                        <div
+                                          className="overflow-x-auto whitespace-nowrap font-mono text-xs [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                                          title={
+                                            meta
+                                              ? `${displayPath} (${meta})`
+                                              : displayPath
+                                          }
+                                        >
+                                          {displayPath}
+                                        </div>
                                         <div className="flex flex-wrap items-center gap-1">
                                           {decisionBadge(mount.decision)}
                                           <Badge
@@ -739,89 +673,57 @@ export const GlobalFsIndexPage = ({
                                               未挂载
                                             </Badge>
                                           ) : null}
+                                          {mount.mounted && mount.path ? (
+                                            <Button
+                                              type="button"
+                                              size="xs"
+                                              variant="outline"
+                                              onClick={() =>
+                                                setPreviewTarget({
+                                                  hostId: host.id,
+                                                  hostName: host.name,
+                                                  mountPath: mount.path,
+                                                })
+                                              }
+                                            >
+                                              <Eye className="size-3" />
+                                              查看文件
+                                            </Button>
+                                          ) : null}
                                         </div>
-                                        <div
-                                          className="truncate font-mono text-[11px] text-muted-foreground"
-                                          title={`${mount.source ? `${mount.source} · ` : ""}ID: ${mount.id}`}
-                                        >
-                                          {mount.source
-                                            ? `${mount.source} · `
-                                            : ""}
-                                          {mount.id}
-                                        </div>
+                                        {meta ? (
+                                          <div
+                                            className="overflow-x-auto whitespace-nowrap font-mono text-[11px] text-muted-foreground [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                                            title={meta}
+                                          >
+                                            {meta}
+                                          </div>
+                                        ) : null}
                                       </div>
-                                    ))}
-                                  </div>
-                                </td>
-                              )
-                            })}
-                          </tr>
-                        ))
-                      )}
-                    </>
-                  ) : null}
-
-                  {showRules ? (
-                    <>
-                      {renderSectionBanner(
-                        "exclude 规则逐条对比",
-                        <Badge variant="outline" className="text-[10px]">
-                          {excludeRuleRows.length} 条
-                        </Badge>
-                      )}
-                      {excludeRuleRows.length === 0 ? (
+                                    )
+                                  })}
+                                </div>
+                              </td>
+                            )
+                          })}
+                        </tr>
+                      ) : (
                         <tr className={MATRIX_TR_CLASS}>
                           <td
                             colSpan={colSpan}
                             className="px-3 py-4 text-center text-xs text-muted-foreground"
                           >
                             {onlyDiff
-                              ? "各主机 exclude 规则完全一致"
-                              : "未配置自定义 exclude 规则"}
+                              ? "各主机挂载点状态一致（或无符合筛选的挂载点）"
+                              : "当前筛选下无非根挂载点"}
                           </td>
                         </tr>
-                      ) : (
-                        excludeRuleRows.map((row) => (
-                          <tr key={row.rule} className={MATRIX_TR_CLASS}>
-                            <td
-                              className={`${MATRIX_ROW_TD_CLASS} max-w-64 font-mono`}
-                              title={row.rule}
-                            >
-                              <div className="truncate">{row.rule}</div>
-                            </td>
-                            {hosts.map((host) => {
-                              if (!host.reachable || !host.settings) {
-                                return (
-                                  <td
-                                    key={host.id}
-                                    className={`${MATRIX_CELL_CLASS} text-muted-foreground`}
-                                  >
-                                    —
-                                  </td>
-                                )
-                              }
-                              const present = row.presentHosts.has(host.id)
-                              return (
-                                <td key={host.id} className={MATRIX_CELL_CLASS}>
-                                  {present ? (
-                                    <Badge
-                                      variant="outline"
-                                      className="border-emerald-500/40 text-emerald-700 dark:text-emerald-400"
-                                    >
-                                      已配置
-                                    </Badge>
-                                  ) : (
-                                    <span className="text-muted-foreground">
-                                      缺失
-                                    </span>
-                                  )}
-                                </td>
-                              )
-                            })}
-                          </tr>
-                        ))
                       )}
+                    </>
+                  ) : null}
 
+                  {showRules ? (
+                    <>
                       {renderSectionBanner("索引规则与配置")}
                       {visibleRuleRows.length === 0 ? (
                         <tr className={MATRIX_TR_CLASS}>
@@ -895,6 +797,11 @@ export const GlobalFsIndexPage = ({
           </div>
         ) : null}
       </div>
+
+      <MountPreviewDialog
+        target={previewTarget}
+        onClose={() => setPreviewTarget(null)}
+      />
     </div>
   )
 }

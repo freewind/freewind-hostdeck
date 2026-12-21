@@ -2,9 +2,12 @@ import type {
   FsIndexMountDecision,
   FsIndexMountInfo,
 } from "@shared/api-contract"
-import { describeError, formatBytes, formatTimestamp } from "@shared/format"
+import { describeError } from "@shared/format"
+import {
+  MountPreviewDialog,
+  type MountPreviewTarget,
+} from "@web/components/custom/MountPreviewDialog"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { WideDialogContent } from "@web/components/custom/WideDialog"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
@@ -17,12 +20,6 @@ import {
 } from "@web/components/ui/card"
 import { Checkbox } from "@web/components/ui/checkbox"
 import {
-  Dialog,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@web/components/ui/dialog"
-import {
   Empty,
   EmptyDescription,
   EmptyHeader,
@@ -31,21 +28,10 @@ import {
 } from "@web/components/ui/empty"
 import { Skeleton } from "@web/components/ui/skeleton"
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@web/components/ui/table"
-import {
   AlertTriangle,
   Ban,
   Check,
-  ChevronRight,
   Eye,
-  File,
-  Folder,
   HardDrive,
   LoaderCircle,
   RotateCcw,
@@ -53,7 +39,6 @@ import {
 import { useState } from "react"
 import { toast } from "sonner"
 import {
-  useFsIndexMountPreviewQuery,
   useFsIndexMountsQuery,
   useSetFsIndexMountDecisionMutation,
 } from "./queries"
@@ -95,25 +80,6 @@ const decisionBadge = (decision: FsIndexMountDecision) => {
   }
 }
 
-const buildPreviewCrumbs = (
-  mountPath: string,
-  currentPath: string
-): { label: string; path: string }[] => {
-  const base = mountPath.replace(/\/+$/, "") || "/"
-  const cur = currentPath.replace(/\/+$/, "") || "/"
-  const crumbs: { label: string; path: string }[] = [
-    { label: base, path: base },
-  ]
-  if (cur === base || !cur.startsWith(base)) return crumbs
-  const rest = cur.slice(base.length).split("/").filter(Boolean)
-  let acc = base
-  for (const part of rest) {
-    acc = `${acc === "/" ? "" : acc}/${part}`
-    crumbs.push({ label: part, path: acc })
-  }
-  return crumbs
-}
-
 type MountsTabProps = {
   enabled: boolean
 }
@@ -128,14 +94,8 @@ export const MountsTab = ({ enabled }: MountsTabProps) => {
     done: number
     total: number
   } | null>(null)
-  const [previewState, setPreviewState] = useState<{
-    mountPath: string
-    path: string
-  } | null>(null)
-
-  const previewQuery = useFsIndexMountPreviewQuery(
-    previewState?.path ?? null,
-    100
+  const [previewTarget, setPreviewTarget] = useState<MountPreviewTarget | null>(
+    null
   )
 
   const isBatchBusy = batchProgress !== null
@@ -354,9 +314,8 @@ export const MountsTab = ({ enabled }: MountsTabProps) => {
                       variant="outline"
                       disabled={isRowBusy || isBatchBusy}
                       onClick={() =>
-                        setPreviewState({
+                        setPreviewTarget({
                           mountPath: mount.path,
-                          path: mount.path,
                         })
                       }
                     >
@@ -561,139 +520,10 @@ export const MountsTab = ({ enabled }: MountsTabProps) => {
         </CardContent>
       </Card>
 
-      <Dialog
-        open={previewState !== null}
-        onOpenChange={(open) => {
-          if (!open) setPreviewState(null)
-        }}
-      >
-        <WideDialogContent size="lg" layout="flex">
-          <DialogHeader>
-            <DialogTitle className="text-base">预览挂载目录</DialogTitle>
-            <DialogDescription className="text-xs">
-              仅单层实时列目录（最多 100 项，3 秒超时保护，不会写入索引）。
-            </DialogDescription>
-          </DialogHeader>
-
-          {previewState ? (
-            <div className="flex flex-wrap items-center gap-1 text-xs">
-              {buildPreviewCrumbs(
-                previewState.mountPath,
-                previewState.path
-              ).map((crumb, idx) => (
-                <span key={crumb.path} className="flex items-center gap-1">
-                  {idx > 0 ? (
-                    <ChevronRight className="size-3 text-muted-foreground" />
-                  ) : null}
-                  <button
-                    type="button"
-                    className="rounded px-1.5 py-0.5 font-mono hover:bg-muted"
-                    onClick={() =>
-                      setPreviewState({
-                        mountPath: previewState.mountPath,
-                        path: crumb.path,
-                      })
-                    }
-                  >
-                    {crumb.label}
-                  </button>
-                </span>
-              ))}
-            </div>
-          ) : null}
-
-          <div className="min-h-0 flex-1 overflow-auto rounded-md border">
-            {previewQuery.isLoading ? (
-              <div className="space-y-2 p-4">
-                <Skeleton className="h-6 w-full" />
-                <Skeleton className="h-6 w-full" />
-                <Skeleton className="h-6 w-3/4" />
-              </div>
-            ) : previewQuery.error ? (
-              <div className="p-4">
-                <Alert variant="destructive">
-                  <AlertTriangle className="size-4" />
-                  <AlertTitle>预览失败</AlertTitle>
-                  <AlertDescription className="text-xs">
-                    {describeError(previewQuery.error)}
-                  </AlertDescription>
-                </Alert>
-              </div>
-            ) : previewQuery.data ? (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>名称</TableHead>
-                    <TableHead className="w-24 text-right">大小</TableHead>
-                    <TableHead className="hidden w-40 text-right sm:table-cell">
-                      修改时间
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {previewQuery.data.items.length === 0 ? (
-                    <TableRow>
-                      <TableCell
-                        colSpan={3}
-                        className="py-8 text-center text-xs text-muted-foreground"
-                      >
-                        空目录
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    previewQuery.data.items.map((item) => (
-                      <TableRow key={item.path}>
-                        <TableCell className="max-w-xs">
-                          <div className="flex items-center gap-2">
-                            {item.kind === "dir" ? (
-                              <Folder className="size-4 shrink-0 text-amber-500" />
-                            ) : (
-                              <File className="size-4 shrink-0 text-muted-foreground" />
-                            )}
-                            {item.kind === "dir" && previewState ? (
-                              <button
-                                type="button"
-                                className="truncate text-left font-medium hover:underline"
-                                onClick={() =>
-                                  setPreviewState({
-                                    mountPath: previewState.mountPath,
-                                    path: item.path,
-                                  })
-                                }
-                              >
-                                {item.name}
-                              </button>
-                            ) : (
-                              <span className="truncate">{item.name}</span>
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-right font-mono text-xs">
-                          {item.kind === "dir" ? "-" : formatBytes(item.size)}
-                        </TableCell>
-                        <TableCell className="hidden text-right font-mono text-xs text-muted-foreground sm:table-cell">
-                          {item.mtime > 0 ? formatTimestamp(item.mtime) : "-"}
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            ) : null}
-          </div>
-          {previewQuery.data ? (
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>
-                共 {previewQuery.data.totalCount} 项
-                {previewQuery.data.truncated
-                  ? `（仅显示前 ${previewQuery.data.items.length} 项）`
-                  : ""}
-              </span>
-              <span>耗时 {previewQuery.data.elapsedMs} ms</span>
-            </div>
-          ) : null}
-        </WideDialogContent>
-      </Dialog>
+      <MountPreviewDialog
+        target={previewTarget}
+        onClose={() => setPreviewTarget(null)}
+      />
     </>
   )
 }

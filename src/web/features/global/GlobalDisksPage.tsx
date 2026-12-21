@@ -126,19 +126,12 @@ const getHostTotals = (host: GlobalHostSnapshot) => {
   return { totalBytes, usedBytes, freeBytes, usedPercent, alertCount }
 }
 
-const buildSortedMounts = (hosts: readonly GlobalHostSnapshot[]): string[] => {
-  const mounts = new Set<string>()
-  for (const host of hosts) {
-    for (const disk of host.disks) {
-      mounts.add(disk.mount)
-    }
-  }
-  return [...mounts].sort((a, b) => {
-    if (a === "/") return -1
-    if (b === "/") return 1
-    return a.localeCompare(b)
+const sortDisks = (disks: readonly GlobalHostDisk[]): GlobalHostDisk[] =>
+  [...disks].sort((a, b) => {
+    if (a.mount === "/") return -1
+    if (b.mount === "/") return 1
+    return a.mount.localeCompare(b.mount)
   })
-}
 
 export const GlobalDisksPage = ({
   onOpenHostFeature,
@@ -152,10 +145,11 @@ export const GlobalDisksPage = ({
   const computed = useMemo(() => {
     if (!data) return null
     const hostTotals = new Map<string, ReturnType<typeof getHostTotals>>()
-    const diskLookup = new Map<string, GlobalHostDisk>()
+    const disksByHost = new Map<string, GlobalHostDisk[]>()
     let maxHostTotalBytes = 0
     let maxSingleDiskBytes = 0
     let alertDiskCount = 0
+    let hasAnyDisk = false
 
     for (const host of data.hosts) {
       const totals = getHostTotals(host)
@@ -163,8 +157,10 @@ export const GlobalDisksPage = ({
       if (totals.totalBytes > maxHostTotalBytes) {
         maxHostTotalBytes = totals.totalBytes
       }
-      for (const disk of host.disks) {
-        diskLookup.set(`${host.id}::${disk.mount}`, disk)
+      const sorted = sortDisks(host.disks)
+      disksByHost.set(host.id, sorted)
+      if (sorted.length > 0) hasAnyDisk = true
+      for (const disk of sorted) {
         if (disk.totalBytes > maxSingleDiskBytes) {
           maxSingleDiskBytes = disk.totalBytes
         }
@@ -175,9 +171,9 @@ export const GlobalDisksPage = ({
     }
 
     return {
-      mounts: buildSortedMounts(data.hosts),
+      hasAnyDisk,
       hostTotals,
-      diskLookup,
+      disksByHost,
       maxHostTotalBytes,
       maxSingleDiskBytes,
       alertDiskCount,
@@ -425,64 +421,74 @@ export const GlobalDisksPage = ({
                     })}
                   </tr>
 
-                  {computed.mounts.length > 0 ? (
-                    <tr className="border-b bg-muted/40">
-                      <td
-                        colSpan={data.hosts.length + 1}
-                        className="sticky left-0 z-10 px-3 py-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground"
-                      >
-                        各挂载点
-                      </td>
-                    </tr>
-                  ) : null}
-
-                  {computed.mounts.map((mount) => (
-                    <tr key={mount} className={MATRIX_TR_CLASS}>
-                      <td className={`${MATRIX_ROW_TD_CLASS} font-mono`}>
-                        {mount}
-                      </td>
-                      {data.hosts.map((host) => {
-                        const disk = computed.diskLookup.get(
-                          `${host.id}::${mount}`
-                        )
-                        if (!disk) {
+                  {computed.hasAnyDisk ? (
+                    <>
+                      <tr className="border-b bg-muted/40">
+                        <td
+                          colSpan={data.hosts.length + 1}
+                          className="sticky left-0 z-10 px-3 py-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground"
+                        >
+                          各挂载点
+                        </td>
+                      </tr>
+                      <tr className={MATRIX_TR_CLASS}>
+                        <td className={MATRIX_ROW_TD_CLASS}>挂载点</td>
+                        {data.hosts.map((host) => {
+                          const disks = computed.disksByHost.get(host.id) ?? []
+                          if (!host.reachable || disks.length === 0) {
+                            return (
+                              <td
+                                key={host.id}
+                                className={`${MATRIX_CELL_CLASS} text-muted-foreground`}
+                              >
+                                —
+                              </td>
+                            )
+                          }
                           return (
                             <td
                               key={host.id}
-                              className={`${MATRIX_CELL_CLASS} text-muted-foreground`}
+                              className={`${MATRIX_CELL_CLASS} max-w-72`}
                             >
-                              —
+                              <div className="flex flex-col gap-3">
+                                {disks.map((disk) => (
+                                  <div
+                                    key={disk.mount}
+                                    className={
+                                      disk.usedPercent >= ALERT_PERCENT
+                                        ? "space-y-1 rounded bg-destructive/5 p-1.5"
+                                        : "space-y-1"
+                                    }
+                                  >
+                                    <div
+                                      className="overflow-x-auto whitespace-nowrap font-mono text-xs font-medium [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                                      title={disk.mount}
+                                    >
+                                      {disk.mount}
+                                    </div>
+                                    <CapacityBar
+                                      totalBytes={disk.totalBytes}
+                                      usedBytes={disk.usedBytes}
+                                      freeBytes={disk.freeBytes}
+                                      usedPercent={disk.usedPercent}
+                                      maxBytes={computed.maxSingleDiskBytes}
+                                      scaleMode={scaleMode}
+                                      subtitle={
+                                        disk.name && disk.name !== disk.mount
+                                          ? disk.name
+                                          : null
+                                      }
+                                      ariaLabel={`${host.name} ${disk.mount} 容量 ${formatBytes(disk.totalBytes)}，使用率 ${disk.usedPercent.toFixed(1)}%`}
+                                    />
+                                  </div>
+                                ))}
+                              </div>
                             </td>
                           )
-                        }
-                        return (
-                          <td
-                            key={host.id}
-                            className={
-                              disk.usedPercent >= ALERT_PERCENT
-                                ? `${MATRIX_CELL_CLASS} bg-destructive/5`
-                                : MATRIX_CELL_CLASS
-                            }
-                          >
-                            <CapacityBar
-                              totalBytes={disk.totalBytes}
-                              usedBytes={disk.usedBytes}
-                              freeBytes={disk.freeBytes}
-                              usedPercent={disk.usedPercent}
-                              maxBytes={computed.maxSingleDiskBytes}
-                              scaleMode={scaleMode}
-                              subtitle={
-                                disk.name && disk.name !== disk.mount
-                                  ? disk.name
-                                  : null
-                              }
-                              ariaLabel={`${host.name} ${disk.mount} 容量 ${formatBytes(disk.totalBytes)}，使用率 ${disk.usedPercent.toFixed(1)}%`}
-                            />
-                          </td>
-                        )
-                      })}
-                    </tr>
-                  ))}
+                        })}
+                      </tr>
+                    </>
+                  ) : null}
                 </tbody>
               </table>
             </div>
