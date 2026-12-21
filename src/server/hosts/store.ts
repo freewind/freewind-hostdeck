@@ -5,12 +5,20 @@ import path from "node:path"
 import { DatabaseSync } from "node:sqlite"
 import { SETTINGS_DATABASE_FILE } from "@server/env"
 import type { HostSource, RemoteHostSummary } from "@shared/api-contract"
-import { HOST_LIMITS, LOCAL_HOST_ID } from "@shared/hosts"
+import {
+  HOST_LIMITS,
+  type HostIconColorKey,
+  type HostIconKey,
+  LOCAL_HOST_ID,
+} from "@shared/hosts"
 
 export type HostLocalSettingsRecord = {
   id: typeof LOCAL_HOST_ID
   instanceId: string
   displayName: string
+  expiresAt: number | null
+  icon: HostIconKey | null
+  iconColor: HostIconColorKey | null
   updatedAt: number
 }
 
@@ -23,6 +31,9 @@ export type HostRemoteRecord = {
   instanceId: string | null
   enabled: boolean
   position: number
+  expiresAt: number | null
+  icon: HostIconKey | null
+  iconColor: HostIconColorKey | null
   createdAt: number
   updatedAt: number
 }
@@ -31,6 +42,9 @@ type LocalRow = {
   id: string
   instance_id: string
   display_name: string
+  expires_at: number | null
+  icon: string | null
+  icon_color: string | null
   updated_at: number
 }
 
@@ -43,6 +57,9 @@ type RemoteRow = {
   instance_id: string | null
   enabled: number
   position: number
+  expires_at: number | null
+  icon: string | null
+  icon_color: string | null
   created_at: number
   updated_at: number
 }
@@ -52,6 +69,9 @@ const SCHEMA = `
     id TEXT PRIMARY KEY,
     instance_id TEXT NOT NULL,
     display_name TEXT NOT NULL,
+    expires_at INTEGER,
+    icon TEXT,
+    icon_color TEXT,
     updated_at INTEGER NOT NULL
   );
   CREATE TABLE IF NOT EXISTS host_remote (
@@ -63,6 +83,9 @@ const SCHEMA = `
     instance_id TEXT,
     enabled INTEGER NOT NULL,
     position INTEGER NOT NULL,
+    expires_at INTEGER,
+    icon TEXT,
+    icon_color TEXT,
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
   );
@@ -71,12 +94,15 @@ const SCHEMA = `
 `
 
 const REMOTE_COLUMNS = `id, name, host, port, source, instance_id,
-  enabled, position, created_at, updated_at`
+  enabled, position, expires_at, icon, icon_color, created_at, updated_at`
 
 const toLocalRecord = (row: LocalRow): HostLocalSettingsRecord => ({
   id: LOCAL_HOST_ID,
   instanceId: row.instance_id,
   displayName: row.display_name,
+  expiresAt: row.expires_at ?? null,
+  icon: (row.icon as HostIconKey | null) ?? null,
+  iconColor: (row.icon_color as HostIconColorKey | null) ?? null,
   updatedAt: row.updated_at,
 })
 
@@ -92,6 +118,9 @@ const toRemoteRecord = (row: RemoteRow): HostRemoteRecord => ({
   instanceId: row.instance_id,
   enabled: row.enabled !== 0,
   position: row.position,
+  expiresAt: row.expires_at ?? null,
+  icon: (row.icon as HostIconKey | null) ?? null,
+  iconColor: (row.icon_color as HostIconColorKey | null) ?? null,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
 })
@@ -107,6 +136,9 @@ export const toRemoteHostSummary = (
   instanceId: record.instanceId,
   enabled: record.enabled,
   position: record.position,
+  expiresAt: record.expiresAt,
+  icon: record.icon,
+  iconColor: record.iconColor,
   createdAt: record.createdAt,
   updatedAt: record.updatedAt,
 })
@@ -141,14 +173,31 @@ export class HostStore {
           id TEXT PRIMARY KEY,
           instance_id TEXT NOT NULL,
           display_name TEXT NOT NULL,
+          expires_at INTEGER,
+          icon TEXT,
+          icon_color TEXT,
           updated_at INTEGER NOT NULL
         );
-        INSERT INTO host_local_settings_migrated (id, instance_id, display_name, updated_at)
-          SELECT id, instance_id, display_name, updated_at FROM host_local_settings;
+        INSERT INTO host_local_settings_migrated (id, instance_id, display_name, expires_at, icon, icon_color, updated_at)
+          SELECT id, instance_id, display_name, NULL, NULL, NULL, updated_at FROM host_local_settings;
         DROP TABLE host_local_settings;
         ALTER TABLE host_local_settings_migrated RENAME TO host_local_settings;
         COMMIT;
       `)
+    } else {
+      if (!localCols.includes("expires_at")) {
+        this.db.exec(
+          "ALTER TABLE host_local_settings ADD COLUMN expires_at INTEGER;"
+        )
+      }
+      if (!localCols.includes("icon")) {
+        this.db.exec("ALTER TABLE host_local_settings ADD COLUMN icon TEXT;")
+      }
+      if (!localCols.includes("icon_color")) {
+        this.db.exec(
+          "ALTER TABLE host_local_settings ADD COLUMN icon_color TEXT;"
+        )
+      }
     }
 
     const remoteCols = (
@@ -171,6 +220,15 @@ export class HostStore {
     if (remoteCols.includes("password")) {
       this.db.exec("ALTER TABLE host_remote DROP COLUMN password;")
     }
+    if (!remoteCols.includes("expires_at")) {
+      this.db.exec("ALTER TABLE host_remote ADD COLUMN expires_at INTEGER;")
+    }
+    if (!remoteCols.includes("icon")) {
+      this.db.exec("ALTER TABLE host_remote ADD COLUMN icon TEXT;")
+    }
+    if (!remoteCols.includes("icon_color")) {
+      this.db.exec("ALTER TABLE host_remote ADD COLUMN icon_color TEXT;")
+    }
   }
 
   close(): void {
@@ -180,7 +238,7 @@ export class HostStore {
   getLocalSettings(): HostLocalSettingsRecord {
     const existing = this.db
       .prepare(
-        `SELECT id, instance_id, display_name, updated_at
+        `SELECT id, instance_id, display_name, expires_at, icon, icon_color, updated_at
          FROM host_local_settings WHERE id = ?`
       )
       .get(LOCAL_HOST_ID) as LocalRow | undefined
@@ -191,18 +249,24 @@ export class HostStore {
       id: LOCAL_HOST_ID,
       instanceId: randomUUID(),
       displayName: os.hostname() || "本机",
+      expiresAt: null,
+      icon: null,
+      iconColor: null,
       updatedAt: now,
     }
     this.db
       .prepare(
         `INSERT INTO host_local_settings (
-          id, instance_id, display_name, updated_at
-        ) VALUES (?, ?, ?, ?)`
+          id, instance_id, display_name, expires_at, icon, icon_color, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         created.id,
         created.instanceId,
         created.displayName,
+        created.expiresAt,
+        created.icon,
+        created.iconColor,
         created.updatedAt
       )
     return created
@@ -210,6 +274,9 @@ export class HostStore {
 
   updateLocalSettings(patch: {
     displayName?: string
+    expiresAt?: number | null
+    icon?: HostIconKey | null
+    iconColor?: HostIconColorKey | null
   }): HostLocalSettingsRecord {
     const current = this.getLocalSettings()
     const next: HostLocalSettingsRecord = {
@@ -218,15 +285,27 @@ export class HostStore {
         patch.displayName !== undefined
           ? patch.displayName.trim()
           : current.displayName,
+      expiresAt:
+        patch.expiresAt !== undefined ? patch.expiresAt : current.expiresAt,
+      icon: patch.icon !== undefined ? patch.icon : current.icon,
+      iconColor:
+        patch.iconColor !== undefined ? patch.iconColor : current.iconColor,
       updatedAt: Date.now(),
     }
     this.db
       .prepare(
         `UPDATE host_local_settings
-         SET display_name = ?, updated_at = ?
+         SET display_name = ?, expires_at = ?, icon = ?, icon_color = ?, updated_at = ?
          WHERE id = ?`
       )
-      .run(next.displayName, next.updatedAt, LOCAL_HOST_ID)
+      .run(
+        next.displayName,
+        next.expiresAt,
+        next.icon,
+        next.iconColor,
+        next.updatedAt,
+        LOCAL_HOST_ID
+      )
     return next
   }
 
@@ -279,6 +358,9 @@ export class HostStore {
     source: HostSource
     instanceId: string | null
     enabled: boolean
+    expiresAt?: number | null
+    icon?: HostIconKey | null
+    iconColor?: HostIconColorKey | null
   }): HostRemoteRecord {
     const currentCount = this.countRemoteHosts()
     if (currentCount >= HOST_LIMITS.maxRemoteHosts) {
@@ -297,14 +379,17 @@ export class HostStore {
       instanceId: input.instanceId,
       enabled: input.enabled,
       position: (maxRow?.max_pos ?? -1) + 1,
+      expiresAt: input.expiresAt ?? null,
+      icon: input.icon ?? null,
+      iconColor: input.iconColor ?? null,
       createdAt: now,
       updatedAt: now,
     }
     this.db
       .prepare(
         `INSERT INTO host_remote (
-          id, name, host, port, source, instance_id, enabled, position, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          id, name, host, port, source, instance_id, enabled, position, expires_at, icon, icon_color, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         record.id,
@@ -315,6 +400,9 @@ export class HostStore {
         record.instanceId,
         record.enabled ? 1 : 0,
         record.position,
+        record.expiresAt,
+        record.icon,
+        record.iconColor,
         record.createdAt,
         record.updatedAt
       )
@@ -329,6 +417,9 @@ export class HostStore {
       port?: number
       enabled?: boolean
       position?: number
+      expiresAt?: number | null
+      icon?: HostIconKey | null
+      iconColor?: HostIconColorKey | null
     }
   ): HostRemoteRecord | null {
     const current = this.getRemoteHostById(id)
@@ -341,12 +432,17 @@ export class HostStore {
       enabled: patch.enabled !== undefined ? patch.enabled : current.enabled,
       position:
         patch.position !== undefined ? patch.position : current.position,
+      expiresAt:
+        patch.expiresAt !== undefined ? patch.expiresAt : current.expiresAt,
+      icon: patch.icon !== undefined ? patch.icon : current.icon,
+      iconColor:
+        patch.iconColor !== undefined ? patch.iconColor : current.iconColor,
       updatedAt: Date.now(),
     }
     this.db
       .prepare(
         `UPDATE host_remote
-         SET name = ?, host = ?, port = ?, enabled = ?, position = ?, updated_at = ?
+         SET name = ?, host = ?, port = ?, enabled = ?, position = ?, expires_at = ?, icon = ?, icon_color = ?, updated_at = ?
          WHERE id = ?`
       )
       .run(
@@ -355,6 +451,9 @@ export class HostStore {
         next.port,
         next.enabled ? 1 : 0,
         next.position,
+        next.expiresAt,
+        next.icon,
+        next.iconColor,
         next.updatedAt,
         id
       )

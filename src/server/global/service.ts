@@ -1,4 +1,5 @@
 import { collectMachineOverview } from "@server/common/collect"
+import { APP_BUILT_AT, APP_VERSION } from "@server/env"
 import type { HostStore } from "@server/hosts/store"
 import { collectWireguardOverview } from "@server/wireguard/service"
 import type {
@@ -15,7 +16,11 @@ import {
   GLOBAL_DISK_WARN_PERCENT,
 } from "@shared/api-contract/schemas/global"
 import { ApiPath } from "@shared/api-path"
-import { buildProxyTargetUrl, LOCAL_HOST_ID } from "@shared/hosts"
+import {
+  buildProxyTargetUrl,
+  computeExpiryCountdown,
+  LOCAL_HOST_ID,
+} from "@shared/hosts"
 
 const REMOTE_PROBE_TIMEOUT_MS = 8_000
 
@@ -30,9 +35,42 @@ export type GlobalHostProbeInput = {
   platform: string | null
   machine: MachineOverview | null
   wireguard: WireguardOverview | null
-  /** true 支持 /api/wireguard/overview，false 明确 404（旧版），null 未知/超时。 */
+  /** true 支持 /api/wireguard/overview，false 明确 404，null 未知/超时。 */
   wireguardSupported: boolean | null
+  /** 来自 /api/health 的版本号；null 表示旧版未上报。 */
+  version: string | null
+  /** 来自 /api/health 的构建时间戳（毫秒）；null 表示旧版未上报。 */
+  builtAt: number | null
+  /** 主机到期时间戳（毫秒）；null 表示无到期。 */
+  expiresAt: number | null
+  icon?: string | null
+  iconColor?: string | null
   warnings: string[]
+}
+
+const formatBuildTime = (ms: number): string =>
+  new Date(ms).toLocaleString("zh-CN", {
+    hour12: false,
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  })
+
+/** 比较远端与控制端版本：相同 commit 视为 match；不同 commit 再按 builtAt 区分较旧/较新。 */
+export const compareHostVersion = (
+  remoteVersion: string | null,
+  remoteBuiltAt: number | null,
+  localVersion: string,
+  localBuiltAt: number | null
+): "match" | "outdated" | "newer" | "mismatch" => {
+  if (!remoteVersion) return "outdated"
+  if (remoteVersion === localVersion) return "match"
+  if (remoteBuiltAt !== null && localBuiltAt !== null) {
+    if (remoteBuiltAt < localBuiltAt) return "outdated"
+    if (remoteBuiltAt > localBuiltAt) return "newer"
+  }
+  return "mismatch"
 }
 
 const calcPercent = (used: number, total: number): number => {
@@ -96,7 +134,11 @@ const severityRank: Record<GlobalAlert["severity"], number> = {
 /** 纯函数：基于各主机实时探测结果汇总资源、磁盘与安全告警，不含任何硬编码主机名或 IP。 */
 export const buildGlobalOverview = (
   probes: GlobalHostProbeInput[],
-  sampledAt = Date.now()
+  sampledAt = Date.now(),
+  localVersionInfo: { version: string; builtAt: number | null } = {
+    version: APP_VERSION,
+    builtAt: APP_BUILT_AT,
+  }
 ): GlobalOverview => {
   const hosts: GlobalHostSnapshot[] = []
   const disks: GlobalHostDisk[] = []
@@ -105,15 +147,28 @@ export const buildGlobalOverview = (
   let onlineHosts = 0
   let offlineHosts = 0
   let outdatedHosts = 0
+  let expiringSoonHosts = 0
   let totalDiskBytes = 0
   let usedDiskBytes = 0
   let freeDiskBytes = 0
   let totalBannedIps = 0
 
   for (const probe of probes) {
+    const versionStatus =
+      probe.reachable && !probe.isLocal
+        ? compareHostVersion(
+            probe.version,
+            probe.builtAt,
+            localVersionInfo.version,
+            localVersionInfo.builtAt
+          )
+        : probe.reachable
+          ? "match"
+          : null
+
     if (probe.reachable) {
       onlineHosts += 1
-      if (probe.wireguardSupported === false) {
+      if (versionStatus === "outdated") {
         outdatedHosts += 1
       }
     } else {
@@ -181,6 +236,22 @@ export const buildGlobalOverview = (
       totalBannedIps += security.fail2banBannedCount
     }
 
+    const expiry = computeExpiryCountdown(probe.expiresAt, sampledAt)
+    if (expiry && expiry.daysRemaining <= 30) {
+      expiringSoonHosts += 1
+      alerts.push({
+        id: `${probe.id}:expiry`,
+        hostId: probe.id,
+        hostName: probe.name,
+        severity: expiry.daysRemaining <= 7 ? "critical" : "warning",
+        category: "expiry",
+        title: `主机${expiry.label}`,
+        detail: `到期日期 ${expiry.dateText}，请及时续费或处理。`,
+        targetFeature: "hosts",
+        action: null,
+      })
+    }
+
     if (!probe.reachable) {
       alerts.push({
         id: `${probe.id}:offline`,
@@ -193,7 +264,10 @@ export const buildGlobalOverview = (
         targetFeature: "hosts",
         action: null,
       })
-    } else if (probe.wireguardSupported === false) {
+    } else if (versionStatus === "outdated") {
+      const detail = !probe.version
+        ? `未上报版本号（控制端为 ${localVersionInfo.version}），资源与磁盘数据仍正常展示。`
+        : `远端 ${probe.version}${probe.builtAt ? `（${formatBuildTime(probe.builtAt)}）` : ""} 早于控制端 ${localVersionInfo.version}${localVersionInfo.builtAt ? `（${formatBuildTime(localVersionInfo.builtAt)}）` : ""}。`
       alerts.push({
         id: `${probe.id}:outdated`,
         hostId: probe.id,
@@ -201,7 +275,31 @@ export const buildGlobalOverview = (
         severity: "info",
         category: "version",
         title: "HostDeck 版本较旧",
-        detail: "缺少 /api/wireguard/overview 接口，资源与磁盘数据仍正常展示。",
+        detail,
+        targetFeature: "hosts",
+        action: null,
+      })
+    } else if (versionStatus === "newer") {
+      alerts.push({
+        id: `${probe.id}:newer`,
+        hostId: probe.id,
+        hostName: probe.name,
+        severity: "info",
+        category: "version",
+        title: "HostDeck 版本新于控制端",
+        detail: `远端 ${probe.version ?? "未知"}${probe.builtAt ? `（${formatBuildTime(probe.builtAt)}）` : ""} 新于控制端 ${localVersionInfo.version}${localVersionInfo.builtAt ? `（${formatBuildTime(localVersionInfo.builtAt)}）` : ""}。`,
+        targetFeature: "hosts",
+        action: null,
+      })
+    } else if (versionStatus === "mismatch") {
+      alerts.push({
+        id: `${probe.id}:mismatch`,
+        hostId: probe.id,
+        hostName: probe.name,
+        severity: "info",
+        category: "version",
+        title: "HostDeck 版本不一致",
+        detail: `远端 ${probe.version ?? "未知"}，控制端 ${localVersionInfo.version}（缺少构建时间，无法判定先后）。`,
         targetFeature: "hosts",
         action: null,
       })
@@ -253,7 +351,7 @@ export const buildGlobalOverview = (
           category: "service",
           title: "fail2ban 服务异常",
           detail: `服务状态为 ${probe.wireguard.fail2ban.serviceState}`,
-          targetFeature: "fail2ban",
+          targetFeature: "ssh-security",
           action: null,
         })
       }
@@ -285,7 +383,7 @@ export const buildGlobalOverview = (
             category: "fail2ban",
             title: `已封禁 IP：${ip}`,
             detail: `jail：${jail.name}（累计封禁 ${jail.totalBanned} 次）`,
-            targetFeature: "fail2ban",
+            targetFeature: "ssh-security",
             action: { kind: "unban_fail2ban", jail: jail.name, ip },
           })
         }
@@ -352,8 +450,14 @@ export const buildGlobalOverview = (
       disks: hostDisks,
       maxDiskUsedPercent,
       wireguardSupported: probe.wireguardSupported,
+      version: probe.version,
+      builtAt: probe.builtAt,
+      versionStatus,
       security,
       warnings: probe.warnings,
+      expiresAt: probe.expiresAt,
+      icon: probe.icon ?? null,
+      iconColor: probe.iconColor ?? null,
     })
   }
 
@@ -388,6 +492,7 @@ export const buildGlobalOverview = (
       onlineHosts,
       offlineHosts,
       outdatedHosts,
+      expiringSoonHosts,
       totalDiskBytes,
       usedDiskBytes,
       freeDiskBytes,
@@ -440,6 +545,9 @@ const probeRemoteHostSnapshot = async (host: {
   name: string
   host: string
   port: number
+  expiresAt: number | null
+  icon: string | null
+  iconColor: string | null
 }): Promise<GlobalHostProbeInput> => {
   const hostAddress = `${host.host}:${host.port}`
   const dashboardUrl = buildProxyTargetUrl(
@@ -454,9 +562,14 @@ const probeRemoteHostSnapshot = async (host: {
   )
   const healthUrl = buildProxyTargetUrl(host.host, host.port, ApiPath.health)
 
-  const [dashRes, wgRes] = await Promise.allSettled([
+  const [dashRes, wgRes, healthRes] = await Promise.allSettled([
     fetchJsonWithTimeout<MachineOverview>(dashboardUrl),
     fetchJsonWithTimeout<WireguardOverview>(wireguardUrl),
+    fetchJsonWithTimeout<{
+      ok: boolean
+      version?: string
+      builtAt?: number | null
+    }>(healthUrl),
   ])
 
   const warnings: string[] = []
@@ -464,26 +577,31 @@ const probeRemoteHostSnapshot = async (host: {
   let latencyMs: number | null = null
   let error: string | null = null
   let machine: MachineOverview | null = null
+  let version: string | null = null
+  let builtAt: number | null = null
+
+  if (healthRes.status === "fulfilled" && healthRes.value.data) {
+    reachable = true
+    latencyMs = healthRes.value.latencyMs
+    version =
+      typeof healthRes.value.data.version === "string"
+        ? healthRes.value.data.version
+        : null
+    builtAt =
+      typeof healthRes.value.data.builtAt === "number"
+        ? healthRes.value.data.builtAt
+        : null
+  }
 
   if (dashRes.status === "fulfilled") {
-    latencyMs = dashRes.value.latencyMs
+    latencyMs = latencyMs ?? dashRes.value.latencyMs
     if (dashRes.value.data) {
       reachable = true
       machine = dashRes.value.data
-    } else if (dashRes.value.status === 404) {
-      // 老版本若无 dashboard/overview，尝试 /api/health 确认服务是否在线
-      try {
-        const health = await fetchJsonWithTimeout<unknown>(healthUrl)
-        reachable = health.status >= 200 && health.status < 300
-        latencyMs = health.latencyMs
-        if (!reachable) error = `HTTP ${dashRes.value.status}`
-      } catch (healthErr) {
-        error = formatProbeError(healthErr)
-      }
-    } else {
+    } else if (!reachable) {
       error = `HTTP ${dashRes.value.status}`
     }
-  } else {
+  } else if (!reachable) {
     error = formatProbeError(dashRes.reason)
   }
 
@@ -521,6 +639,11 @@ const probeRemoteHostSnapshot = async (host: {
     machine,
     wireguard,
     wireguardSupported,
+    version,
+    builtAt,
+    expiresAt: host.expiresAt,
+    icon: host.icon,
+    iconColor: host.iconColor,
     warnings,
   }
 }
@@ -566,6 +689,11 @@ export const collectGlobalOverview = async (
       machine: localMachine,
       wireguard: localWg,
       wireguardSupported: localWg !== null,
+      version: APP_VERSION,
+      builtAt: APP_BUILT_AT,
+      expiresAt: localSettings.expiresAt,
+      icon: localSettings.icon,
+      iconColor: localSettings.iconColor,
       warnings: localWarnings,
     },
   ]
@@ -588,6 +716,11 @@ export const collectGlobalOverview = async (
         machine: null,
         wireguard: null,
         wireguardSupported: null,
+        version: null,
+        builtAt: null,
+        expiresAt: host.expiresAt,
+        icon: host.icon,
+        iconColor: host.iconColor,
         warnings: [],
       })
     }

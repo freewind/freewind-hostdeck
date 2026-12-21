@@ -28,10 +28,6 @@ export const GlobalTopologyPage = () => {
             />
           </div>
         </div>
-        <p className="text-xs text-muted-foreground">
-          跨主机自动探测当前网络结构，按公钥与 AllowedIPs
-          实时生成中心节点、成员与桥接网段关系（不依赖任何静态配置）。
-        </p>
       </header>
 
       <div className="space-y-4 overflow-y-auto p-4">

@@ -1,6 +1,11 @@
 import type { GlobalAlertAction } from "@shared/api-contract"
 import {
+  fetchGlobalFeatures,
+  fetchGlobalHardware,
+  fetchGlobalNetwork,
   fetchGlobalOverview,
+  fetchGlobalPorts,
+  fetchGlobalServices,
   fetchWireguardTopology,
   restartWireguardInterfaceOnHost,
   restartXrayServiceOnHost,
@@ -12,6 +17,11 @@ import { toast } from "sonner"
 
 export const globalKeys = {
   overview: ["global", "overview"] as const,
+  hardware: ["global", "hardware"] as const,
+  ports: ["global", "ports"] as const,
+  services: ["global", "services"] as const,
+  network: ["global", "network"] as const,
+  features: ["global", "features"] as const,
   topology: ["global", "topology"] as const,
 }
 
@@ -81,4 +91,89 @@ export const useGlobalTopology = () => {
   }
 
   return { topologyQuery, refresh }
+}
+
+export const useGlobalHardware = () => {
+  const queryClient = useQueryClient()
+
+  const hardwareQuery = useQuery({
+    queryKey: globalKeys.hardware,
+    queryFn: fetchGlobalHardware,
+    staleTime: 60_000,
+    retry: 1,
+  })
+
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: globalKeys.hardware })
+  }
+
+  return { hardwareQuery, refresh }
+}
+
+export const useGlobalPorts = () => {
+  const queryClient = useQueryClient()
+
+  const portsQuery = useQuery({
+    queryKey: globalKeys.ports,
+    queryFn: fetchGlobalPorts,
+    staleTime: 15_000,
+    retry: 1,
+  })
+
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: globalKeys.ports })
+  }
+
+  return { portsQuery, refresh }
+}
+
+export const useGlobalServices = () => {
+  const queryClient = useQueryClient()
+
+  const servicesQuery = useQuery({
+    queryKey: globalKeys.services,
+    queryFn: fetchGlobalServices,
+    staleTime: 15_000,
+    retry: 1,
+  })
+
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: globalKeys.services })
+  }
+
+  return { servicesQuery, refresh }
+}
+
+export const useGlobalNetwork = () => {
+  const queryClient = useQueryClient()
+
+  const networkQuery = useQuery({
+    queryKey: globalKeys.network,
+    queryFn: fetchGlobalNetwork,
+    staleTime: 30_000,
+    retry: 1,
+  })
+
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: globalKeys.network })
+  }
+
+  return { networkQuery, refresh }
+}
+
+export const useGlobalFeatures = () => {
+  const queryClient = useQueryClient()
+
+  const featuresQuery = useQuery({
+    queryKey: globalKeys.features,
+    queryFn: fetchGlobalFeatures,
+    staleTime: 30_000,
+    retry: 1,
+  })
+
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: globalKeys.features })
+  }
+
+  return { featuresQuery, refresh }
 }

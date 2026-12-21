@@ -1,6 +1,9 @@
 import type { GlobalHostDisk, GlobalHostSnapshot } from "@shared/api-contract"
 import type { FeatureKey } from "@shared/features"
 import { formatBytes } from "@shared/format"
+import { computeExpiryCountdown } from "@shared/hosts"
+import { ExpiryBadge } from "@web/components/custom/ExpiryBadge"
+import { HostIcon } from "@web/components/custom/HostIcon"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
@@ -26,10 +29,9 @@ import {
   Activity,
   ArrowUpRight,
   Ban,
+  CalendarClock,
   HardDrive,
-  Laptop,
   LayoutGrid,
-  Server,
   ShieldAlert,
   TriangleAlert,
 } from "lucide-react"
@@ -53,17 +55,31 @@ const HostSecurityBadges = ({
   if (!host.reachable) {
     return <span className="text-xs text-muted-foreground">—</span>
   }
-  if (host.wireguardSupported === false) {
-    return (
+  const versionBadge =
+    host.versionStatus === "outdated" ? (
       <Badge variant="outline" className="text-xs">
-        旧版本
+        {host.version ? `旧版本 ${host.version}` : "未上报版本"}
       </Badge>
+    ) : host.versionStatus === "newer" ? (
+      <Badge variant="secondary" className="text-xs">
+        新于控制端 {host.version}
+      </Badge>
+    ) : host.versionStatus === "mismatch" ? (
+      <Badge variant="outline" className="text-xs">
+        版本不同 {host.version}
+      </Badge>
+    ) : null
+  const sec = host.security
+  if (!sec) {
+    return (
+      versionBadge ?? (
+        <span className="text-xs text-muted-foreground">未采集</span>
+      )
     )
   }
-  const sec = host.security
-  if (!sec) return <span className="text-xs text-muted-foreground">未采集</span>
   return (
     <div className="flex flex-wrap gap-1">
+      {versionBadge}
       {sec.wireguardInterfaces > 0 ? (
         <Badge
           variant={
@@ -96,7 +112,7 @@ const HostSecurityBadges = ({
         <Badge
           variant="destructive"
           className="cursor-pointer text-xs"
-          onClick={() => onOpenHostFeature(host.id, "fail2ban")}
+          onClick={() => onOpenHostFeature(host.id, "ssh-security")}
         >
           <Ban className="mr-1 size-3" />
           封禁 {sec.fail2banBannedCount}
@@ -105,7 +121,7 @@ const HostSecurityBadges = ({
         <Badge
           variant="outline"
           className="cursor-pointer text-xs"
-          onClick={() => onOpenHostFeature(host.id, "fail2ban")}
+          onClick={() => onOpenHostFeature(host.id, "ssh-security")}
         >
           f2b 正常
         </Badge>
@@ -148,13 +164,14 @@ const HostMobileCard = ({
               }
               aria-label={host.reachable ? "在线" : "不可达"}
             />
-            {host.isLocal ? (
-              <Laptop className="size-3.5 shrink-0 text-muted-foreground" />
-            ) : (
-              <Server className="size-3.5 shrink-0 text-muted-foreground" />
-            )}
+            <HostIcon
+              icon={host.icon}
+              iconColor={host.iconColor}
+              isLocal={host.isLocal}
+            />
             <span className="truncate text-sm font-medium">{host.name}</span>
             {host.isLocal ? <Badge variant="secondary">本机</Badge> : null}
+            <ExpiryBadge expiresAt={host.expiresAt} short />
           </div>
           <div className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
             {host.hostAddress ? (
@@ -249,6 +266,21 @@ export const GlobalOverviewPage = ({
     return true
   })
 
+  const soonestExpiring = (data?.hosts ?? [])
+    .map((host) => ({
+      host,
+      expiry: computeExpiryCountdown(host.expiresAt),
+    }))
+    .filter(
+      (
+        item
+      ): item is {
+        host: GlobalHostSnapshot
+        expiry: NonNullable<ReturnType<typeof computeExpiryCountdown>>
+      } => item.expiry !== null
+    )
+    .sort((a, b) => a.expiry.daysRemaining - b.expiry.daysRemaining)[0]
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="flex flex-col gap-2 border-b px-4 py-3">
@@ -268,9 +300,6 @@ export const GlobalOverviewPage = ({
             />
           </div>
         </div>
-        <p className="text-xs text-muted-foreground">
-          聚合控制端与全部已启用主机的在线状态、CPU、内存、网络速率及安全快览；点击任意主机即可切入对应单机控制台。
-        </p>
       </header>
 
       <div className="space-y-4 overflow-y-auto p-4">
@@ -288,7 +317,8 @@ export const GlobalOverviewPage = ({
 
         {overviewQuery.isLoading ? (
           <div className="space-y-3">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              <Skeleton className="h-24 w-full" />
               <Skeleton className="h-24 w-full" />
               <Skeleton className="h-24 w-full" />
               <Skeleton className="h-24 w-full" />
@@ -300,7 +330,7 @@ export const GlobalOverviewPage = ({
 
         {data ? (
           <>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               <Card>
                 <CardHeader className="pb-2">
                   <CardDescription className="flex items-center gap-1.5">
@@ -390,6 +420,33 @@ export const GlobalOverviewPage = ({
                     : "暂无活跃封禁 IP"}
                 </CardContent>
               </Card>
+
+              <Card
+                className="cursor-pointer transition-colors hover:bg-muted/30"
+                onClick={() =>
+                  soonestExpiring
+                    ? onOpenHostFeature(soonestExpiring.host.id, "hosts")
+                    : onSelectGlobalPage("alerts")
+                }
+              >
+                <CardHeader className="pb-2">
+                  <CardDescription className="flex items-center justify-between">
+                    <span className="flex items-center gap-1.5">
+                      <CalendarClock className="size-3.5" />
+                      主机到期
+                    </span>
+                    <ArrowUpRight className="size-3.5" />
+                  </CardDescription>
+                  <CardTitle className="text-2xl font-semibold tabular-nums">
+                    {data.summary.expiringSoonHosts}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="truncate text-xs text-muted-foreground">
+                  {soonestExpiring
+                    ? `最近：${soonestExpiring.host.name}（${soonestExpiring.expiry.label}）`
+                    : "未设置到期日期"}
+                </CardContent>
+              </Card>
             </div>
 
             <Card>
@@ -397,9 +454,6 @@ export const GlobalOverviewPage = ({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="space-y-1">
                     <CardTitle className="text-base">主机状态矩阵</CardTitle>
-                    <CardDescription>
-                      点击「进入」或安全标签即可切到该主机的独立控制台。
-                    </CardDescription>
                   </div>
                   <div className="flex flex-wrap items-center gap-1">
                     {(
@@ -446,6 +500,7 @@ export const GlobalOverviewPage = ({
                     <TableHeader>
                       <TableRow>
                         <TableHead>主机 / 延迟</TableHead>
+                        <TableHead>到期</TableHead>
                         <TableHead>系统 / 运行时间</TableHead>
                         <TableHead>CPU 负载</TableHead>
                         <TableHead>内存</TableHead>
@@ -480,6 +535,11 @@ export const GlobalOverviewPage = ({
                                       host.reachable ? "在线" : "不可达"
                                     }
                                   />
+                                  <HostIcon
+                                    icon={host.icon}
+                                    iconColor={host.iconColor}
+                                    isLocal={host.isLocal}
+                                  />
                                   <span className="font-medium">
                                     {host.name}
                                   </span>
@@ -494,6 +554,18 @@ export const GlobalOverviewPage = ({
                                     : ""}
                                 </span>
                               </div>
+                            </TableCell>
+                            <TableCell className="text-xs whitespace-nowrap">
+                              {host.expiresAt !== null ? (
+                                <ExpiryBadge
+                                  expiresAt={host.expiresAt}
+                                  showDate
+                                />
+                              ) : (
+                                <span className="text-muted-foreground">
+                                  无到期
+                                </span>
+                              )}
                             </TableCell>
                             <TableCell className="text-xs">
                               {host.reachable ? (

@@ -1,0 +1,310 @@
+import type { GlobalHostSnapshot } from "@shared/api-contract"
+import type { FeatureKey } from "@shared/features"
+import { computeExpiryCountdown } from "@shared/hosts"
+import { HostIcon } from "@web/components/custom/HostIcon"
+import { PageHeader } from "@web/components/custom/PageHeader"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
+import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
+import { Badge } from "@web/components/ui/badge"
+import { Button } from "@web/components/ui/button"
+import { Skeleton } from "@web/components/ui/skeleton"
+import { ArrowUpRight, ShieldCheck, TriangleAlert } from "lucide-react"
+import { useState } from "react"
+import {
+  formatSampleTime,
+  MATRIX_BODY_CLASS,
+  MATRIX_CARD_CLASS,
+  MATRIX_CELL_CLASS,
+  MATRIX_COL_TH_CLASS,
+  MATRIX_CORNER_TH_CLASS,
+  MATRIX_ROW_TD_CLASS,
+  MATRIX_SCROLL_CLASS,
+  MATRIX_TABLE_CLASS,
+  MATRIX_THEAD_CLASS,
+  MATRIX_TR_CLASS,
+} from "./components"
+import { useGlobalOverview } from "./queries"
+
+type SecurityRowSpec = {
+  id: string
+  label: string
+  targetFeature: FeatureKey
+  read: (host: GlobalHostSnapshot) => {
+    text: string
+    tone?: "ok" | "warn" | "muted"
+  }
+}
+
+const SECURITY_ROWS: readonly SecurityRowSpec[] = [
+  {
+    id: "expiry",
+    label: "到期日期",
+    targetFeature: "hosts",
+    read: (h) => {
+      const info = computeExpiryCountdown(h.expiresAt)
+      if (!info) return { text: "无到期", tone: "muted" }
+      return {
+        text: `${info.dateText}（${info.label}）`,
+        tone: info.tone === "expired" || info.tone === "urgent" ? "warn" : "ok",
+      }
+    },
+  },
+  {
+    id: "version",
+    label: "HostDeck 版本",
+    targetFeature: "hosts",
+    read: (h) => {
+      if (!h.reachable) return { text: "离线", tone: "muted" }
+      if (!h.version) return { text: "未上报版本", tone: "warn" }
+      if (h.versionStatus === "match") return { text: h.version, tone: "ok" }
+      return {
+        text: `${h.version}${h.versionStatus === "outdated" ? "（较旧）" : h.versionStatus === "newer" ? "（较新）" : "（不同）"}`,
+        tone: "warn",
+      }
+    },
+  },
+  {
+    id: "platform",
+    label: "系统平台",
+    targetFeature: "overview",
+    read: (h) => ({ text: h.platform ?? "—", tone: "muted" }),
+  },
+  {
+    id: "ip-forward",
+    label: "IP 转发 (ip_forward)",
+    targetFeature: "wireguard",
+    read: (h) => {
+      const val = h.security?.ipForwardEnabled
+      if (val === null || val === undefined) return { text: "—", tone: "muted" }
+      return { text: val ? "已开启" : "未开启", tone: "muted" }
+    },
+  },
+  {
+    id: "wireguard",
+    label: "WireGuard",
+    targetFeature: "wireguard",
+    read: (h) => {
+      const s = h.security
+      if (!s)
+        return {
+          text: h.wireguardSupported === false ? "未支持" : "—",
+          tone: "muted",
+        }
+      if (s.wireguardInterfaces === 0) return { text: "无接口", tone: "muted" }
+      const ok = s.wireguardActive === s.wireguardInterfaces
+      return {
+        text: `${s.wireguardActive}/${s.wireguardInterfaces} 接口 · ${s.wireguardPeersOnline}/${s.wireguardPeersTotal} 在线`,
+        tone: ok ? "ok" : "warn",
+      }
+    },
+  },
+  {
+    id: "xray",
+    label: "Xray 服务",
+    targetFeature: "xray",
+    read: (h) => {
+      const state = h.security?.xrayServiceState
+      if (!state) return { text: "未安装", tone: "muted" }
+      return {
+        text: state === "active" ? "运行中" : state,
+        tone: state === "active" ? "ok" : "warn",
+      }
+    },
+  },
+  {
+    id: "fail2ban",
+    label: "fail2ban 防爆破",
+    targetFeature: "ssh-security",
+    read: (h) => {
+      const s = h.security
+      if (!s?.fail2banServiceState) return { text: "未安装", tone: "muted" }
+      if (s.fail2banServiceState !== "active") {
+        return { text: s.fail2banServiceState, tone: "warn" }
+      }
+      return {
+        text:
+          s.fail2banBannedCount > 0
+            ? `运行中（封禁 ${s.fail2banBannedCount}）`
+            : "运行中（0 封禁）",
+        tone: s.fail2banBannedCount > 0 ? "warn" : "ok",
+      }
+    },
+  },
+  {
+    id: "ssh-password",
+    label: "SSH 密码登录",
+    targetFeature: "ssh-security",
+    read: (h) => {
+      const val = h.security?.sshPasswordAuth
+      if (!val) return { text: "—", tone: "muted" }
+      if (val === "no") return { text: "已禁用", tone: "ok" }
+      return { text: val === "yes" ? "允许" : val, tone: "warn" }
+    },
+  },
+  {
+    id: "ssh-root",
+    label: "SSH Root 登录",
+    targetFeature: "ssh-security",
+    read: (h) => {
+      const val = h.security?.sshPermitRootLogin
+      if (!val) return { text: "—", tone: "muted" }
+      if (val === "no") return { text: "已禁用", tone: "ok" }
+      return { text: val, tone: val === "yes" ? "warn" : "muted" }
+    },
+  },
+  {
+    id: "nftables",
+    label: "nftables 防火墙",
+    targetFeature: "firewall",
+    read: (h) => {
+      const state = h.security?.nftablesServiceState
+      if (!state) return { text: "未安装", tone: "muted" }
+      return {
+        text: state === "active" ? "运行中" : state,
+        tone: state === "active" ? "ok" : "warn",
+      }
+    },
+  },
+]
+
+export const GlobalSecurityPage = ({
+  onOpenHostFeature,
+}: {
+  onOpenHostFeature: (hostId: string, feature: FeatureKey) => void
+}) => {
+  const { overviewQuery, refresh } = useGlobalOverview()
+  const [onlyDiff, setOnlyDiff] = useState(false)
+  const data = overviewQuery.data
+  const hosts = data?.hosts ?? []
+
+  const rows = SECURITY_ROWS.filter((row) => {
+    if (!onlyDiff) return true
+    const values = new Set(
+      hosts.filter((h) => h.reachable).map((h) => row.read(h).text)
+    )
+    return values.size > 1
+  })
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <header className="flex flex-col gap-2 border-b px-4 py-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <ShieldCheck className="size-4" />
+          <PageHeader title="安全基线" loading={overviewQuery.isLoading} />
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <Button
+              variant={onlyDiff ? "default" : "outline"}
+              size="sm"
+              onClick={() => setOnlyDiff((prev) => !prev)}
+            >
+              {onlyDiff ? "显示全部项" : "仅看差异项"}
+            </Button>
+            {data ? (
+              <span className="text-xs text-muted-foreground">
+                采样于 {formatSampleTime(data.sampledAt)}
+              </span>
+            ) : null}
+            <RefreshButton
+              onRefresh={refresh}
+              refreshing={overviewQuery.isFetching}
+              disabled={overviewQuery.isFetching}
+            />
+          </div>
+        </div>
+      </header>
+
+      <div className={MATRIX_BODY_CLASS}>
+        {overviewQuery.isError ? (
+          <Alert variant="destructive">
+            <TriangleAlert className="size-4" />
+            <AlertTitle>加载安全基线失败</AlertTitle>
+            <AlertDescription>
+              {overviewQuery.error instanceof Error
+                ? overviewQuery.error.message
+                : "请检查控制端服务状态后重试"}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
+        {overviewQuery.isLoading ? <Skeleton className="h-72 w-full" /> : null}
+
+        {data ? (
+          <div className={MATRIX_CARD_CLASS}>
+            <div className={MATRIX_SCROLL_CLASS}>
+              <table className={MATRIX_TABLE_CLASS}>
+                <thead className={MATRIX_THEAD_CLASS}>
+                  <tr>
+                    <th className={`${MATRIX_CORNER_TH_CLASS} min-w-36`}>
+                      基线项
+                    </th>
+                    {hosts.map((host) => (
+                      <th
+                        key={host.id}
+                        className={`${MATRIX_COL_TH_CLASS} min-w-40`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onOpenHostFeature(host.id, "ssh-security")
+                          }
+                          className="flex w-full cursor-pointer flex-col items-start gap-1 text-left hover:text-primary"
+                        >
+                          <span className="flex items-center gap-1.5 font-semibold">
+                            <span
+                              role="img"
+                              className={
+                                host.reachable
+                                  ? "inline-block size-2 shrink-0 rounded-full bg-emerald-500"
+                                  : "inline-block size-2 shrink-0 rounded-full bg-destructive"
+                              }
+                              aria-label={host.reachable ? "在线" : "不可达"}
+                            />
+                            <HostIcon
+                              icon={host.icon}
+                              iconColor={host.iconColor}
+                              isLocal={host.isLocal}
+                            />
+                            <span className="truncate">{host.name}</span>
+                            <ArrowUpRight className="size-3 shrink-0 text-muted-foreground" />
+                          </span>
+                          <span className="font-mono text-[11px] font-normal text-muted-foreground">
+                            {host.reachable
+                              ? (host.hostAddress ?? "本地控制端")
+                              : (host.error ?? "不可达")}
+                          </span>
+                        </button>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row) => (
+                    <tr key={row.id} className={MATRIX_TR_CLASS}>
+                      <td className={MATRIX_ROW_TD_CLASS}>{row.label}</td>
+                      {hosts.map((host) => {
+                        const cell = row.read(host)
+                        return (
+                          <td key={host.id} className={MATRIX_CELL_CLASS}>
+                            {cell.tone === "warn" ? (
+                              <Badge variant="destructive">{cell.text}</Badge>
+                            ) : cell.tone === "ok" ? (
+                              <Badge variant="outline">{cell.text}</Badge>
+                            ) : (
+                              <span className="text-muted-foreground">
+                                {cell.text}
+                              </span>
+                            )}
+                          </td>
+                        )
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  )
+}

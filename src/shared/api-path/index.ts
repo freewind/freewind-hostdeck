@@ -368,6 +368,16 @@ export const ApiPath = {
   firewallReload: `${API_BASE}/firewall/reload`,
   /** 全局跨主机视图：由主控端并发聚合全部已启用主机的资源、磁盘、服务与安全摘要。 */
   globalOverview: `${API_BASE}/global/overview`,
+  globalHardware: `${API_BASE}/global/hardware`,
+  globalPorts: `${API_BASE}/global/ports`,
+  globalServices: `${API_BASE}/global/services`,
+  globalNetwork: `${API_BASE}/global/network`,
+  globalFeatures: `${API_BASE}/global/features`,
+  globalSpeedtest: `${API_BASE}/global/speedtest`,
+  /** 节点间测速原语：下载流、上传吸收与代跑测速。 */
+  speedtestDownload: `${API_BASE}/speedtest/download`,
+  speedtestUpload: `${API_BASE}/speedtest/upload`,
+  speedtestRun: `${API_BASE}/speedtest/run`,
   /** 组网与安全：WireGuard 隧道与 Peer、Xray 脱敏状态、fail2ban 封禁、SSH/防火墙安全体检与快捷运维。 */
   wireguardOverview: `${API_BASE}/wireguard/overview`,
   wireguardTopology: `${API_BASE}/wireguard/topology`,

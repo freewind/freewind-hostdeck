@@ -1,8 +1,11 @@
 import { restartSelfSystemService, setActiveHostId } from "@shared/client-api"
 import { FEATURE_KEYS, FEATURE_LABELS, type FeatureKey } from "@shared/features"
+import { describeError } from "@shared/format"
 import {
   GLOBAL_HOST_ID,
   HOST_URL_PARAM,
+  type HostIconColorKey,
+  type HostIconKey,
   LOCAL_HOST_ID,
   resolveActiveHostId,
 } from "@shared/hosts"
@@ -13,6 +16,8 @@ import {
   AppSidebarLayout,
 } from "@web/components/custom/app-sidebar"
 import { DesktopResizableShell } from "@web/components/custom/DesktopResizableShell"
+import { ExpiryDatePicker } from "@web/components/custom/ExpiryDatePicker"
+import { HostIconPicker } from "@web/components/custom/HostIconPicker"
 import { Button } from "@web/components/ui/button"
 import {
   DropdownMenu,
@@ -45,8 +50,15 @@ import { FsIndexStatusButton } from "@web/features/fs-index/FsIndexStatusButton"
 import { GeminiPage } from "@web/features/gemini/GeminiPage"
 import { GlobalAlertsPage } from "@web/features/global/GlobalAlertsPage"
 import { GlobalDisksPage } from "@web/features/global/GlobalDisksPage"
+import { GlobalFeaturesPage } from "@web/features/global/GlobalFeaturesPage"
+import { GlobalHardwarePage } from "@web/features/global/GlobalHardwarePage"
+import { GlobalNetworkPage } from "@web/features/global/GlobalNetworkPage"
 import { GlobalOverviewPage } from "@web/features/global/GlobalOverviewPage"
+import { GlobalPortsPage } from "@web/features/global/GlobalPortsPage"
+import { GlobalSecurityPage } from "@web/features/global/GlobalSecurityPage"
+import { GlobalServicesPage } from "@web/features/global/GlobalServicesPage"
 import { GlobalSidebar } from "@web/features/global/GlobalSidebar"
+import { GlobalSpeedtestPage } from "@web/features/global/GlobalSpeedtestPage"
 import { GlobalTopologyPage } from "@web/features/global/GlobalTopologyPage"
 import {
   type GlobalPageKey,
@@ -60,7 +72,11 @@ import {
   clearHostQueryData,
   getHostQueryClient,
 } from "@web/features/hosts/host-query-client"
-import { useHostsQuery } from "@web/features/hosts/queries"
+import {
+  useHostsQuery,
+  useUpdateLocalHostSettings,
+  useUpdateRemoteHost,
+} from "@web/features/hosts/queries"
 import { ServerConfigCard } from "@web/features/hosts/ServerConfigCard"
 import { useServerConfigQuery } from "@web/features/hosts/server-config-queries"
 import { McpBridgePage } from "@web/features/mcp-bridge/McpBridgePage"
@@ -76,7 +92,6 @@ import { SelfInspectPage } from "@web/features/self-inspect/SelfInspectPage"
 import { SystemServicesPage } from "@web/features/system-services/SystemServicesPage"
 import { TaskCenter } from "@web/features/tasks/TaskCenter"
 import { TrafficPage } from "@web/features/traffic/TrafficPage"
-import { Fail2banPage } from "@web/features/wireguard/Fail2banPage"
 import { SshSecurityPage } from "@web/features/wireguard/SshSecurityPage"
 import { WireguardPage } from "@web/features/wireguard/WireguardPage"
 import { XrayPage } from "@web/features/wireguard/XrayPage"
@@ -290,6 +305,8 @@ export const App = () => {
     selectGlobalPage,
   } = useFeatureNavigation()
   const hostsQuery = useHostsQuery(true)
+  const updateLocalHost = useUpdateLocalHostSettings()
+  const updateRemoteHost = useUpdateRemoteHost()
 
   const enabledRemoteIds = (hostsQuery.data?.hosts ?? [])
     .filter((item) => item.enabled)
@@ -480,6 +497,70 @@ export const App = () => {
     />
   )
 
+  const activeHostExpiresAt =
+    syncedHostId === LOCAL_HOST_ID
+      ? (hostsQuery.data?.local.expiresAt ?? null)
+      : (hostsQuery.data?.hosts.find((item) => item.id === syncedHostId)
+          ?.expiresAt ?? null)
+  const activeHostIcon =
+    syncedHostId === LOCAL_HOST_ID
+      ? (hostsQuery.data?.local.icon ?? null)
+      : (hostsQuery.data?.hosts.find((item) => item.id === syncedHostId)
+          ?.icon ?? null)
+  const activeHostIconColor =
+    syncedHostId === LOCAL_HOST_ID
+      ? (hostsQuery.data?.local.iconColor ?? null)
+      : (hostsQuery.data?.hosts.find((item) => item.id === syncedHostId)
+          ?.iconColor ?? null)
+
+  const handleActiveHostIconChange = async (next: {
+    icon: HostIconKey | null
+    iconColor: HostIconColorKey | null
+  }): Promise<void> => {
+    try {
+      if (syncedHostId === LOCAL_HOST_ID) {
+        await updateLocalHost.mutateAsync({
+          displayName: activeHostLabel,
+          icon: next.icon,
+          iconColor: next.iconColor,
+        })
+      } else {
+        await updateRemoteHost.mutateAsync({
+          hostId: syncedHostId,
+          body: { icon: next.icon, iconColor: next.iconColor },
+        })
+      }
+      toast.success(`已更新「${activeHostLabel}」的图标`)
+    } catch (error) {
+      toast.error(describeError(error))
+    }
+  }
+
+  const handleActiveHostExpiryChange = async (
+    next: number | null
+  ): Promise<void> => {
+    try {
+      if (syncedHostId === LOCAL_HOST_ID) {
+        await updateLocalHost.mutateAsync({
+          displayName: activeHostLabel,
+          expiresAt: next,
+        })
+      } else {
+        await updateRemoteHost.mutateAsync({
+          hostId: syncedHostId,
+          body: { expiresAt: next },
+        })
+      }
+      toast.success(
+        next === null
+          ? `已清除「${activeHostLabel}」的到期日期`
+          : `已更新「${activeHostLabel}」的到期日期`
+      )
+    } catch (error) {
+      toast.error(describeError(error))
+    }
+  }
+
   return (
     <DesktopResizableShell>
       <SidebarProvider className="h-svh overflow-hidden">
@@ -577,16 +658,36 @@ export const App = () => {
                       onSelectGlobalPage={selectGlobalPage}
                     />
                   ) : null}
+                  {globalPage === "hardware" ? (
+                    <GlobalHardwarePage onOpenHostFeature={openHostFeature} />
+                  ) : null}
                   {globalPage === "disks" ? (
                     <GlobalDisksPage onOpenHostFeature={openHostFeature} />
+                  ) : null}
+                  {globalPage === "network" ? (
+                    <GlobalNetworkPage onOpenHostFeature={openHostFeature} />
+                  ) : null}
+                  {globalPage === "services" ? (
+                    <GlobalServicesPage onOpenHostFeature={openHostFeature} />
+                  ) : null}
+                  {globalPage === "ports" ? (
+                    <GlobalPortsPage onOpenHostFeature={openHostFeature} />
+                  ) : null}
+                  {globalPage === "security" ? (
+                    <GlobalSecurityPage onOpenHostFeature={openHostFeature} />
+                  ) : null}
+                  {globalPage === "features" ? (
+                    <GlobalFeaturesPage onOpenHostFeature={openHostFeature} />
                   ) : null}
                   {globalPage === "alerts" ? (
                     <GlobalAlertsPage onOpenHostFeature={openHostFeature} />
                   ) : null}
+                  {globalPage === "speedtest" ? <GlobalSpeedtestPage /> : null}
                   {globalPage === "topology" ? <GlobalTopologyPage /> : null}
                 </>
               ) : effectiveFeature === "hosts" ? (
                 <HostSettingsPage
+                  activeHostId={syncedHostId}
                   onSelectHost={selectHost}
                   serverConfigSlot={
                     <QueryClientProvider client={scopedQueryClient}>
@@ -610,7 +711,41 @@ export const App = () => {
                       className="flex min-h-0 min-w-0 flex-1 flex-col"
                     >
                       {effectiveFeature === "overview" ? (
-                        <DashboardPage />
+                        <DashboardPage
+                          expirySlot={
+                            <div className="flex flex-wrap items-center gap-2">
+                              <HostIconPicker
+                                id="dashboard-host-icon"
+                                icon={activeHostIcon}
+                                iconColor={activeHostIconColor}
+                                isLocal={syncedHostId === LOCAL_HOST_ID}
+                                compact
+                                disabled={
+                                  updateLocalHost.isPending ||
+                                  updateRemoteHost.isPending
+                                }
+                                onChange={(next) =>
+                                  void handleActiveHostIconChange(next)
+                                }
+                              />
+                              <span className="text-muted-foreground">
+                                到期
+                              </span>
+                              <ExpiryDatePicker
+                                id="dashboard-host-expires"
+                                value={activeHostExpiresAt}
+                                compact
+                                disabled={
+                                  updateLocalHost.isPending ||
+                                  updateRemoteHost.isPending
+                                }
+                                onChange={(next) =>
+                                  void handleActiveHostExpiryChange(next)
+                                }
+                              />
+                            </div>
+                          }
+                        />
                       ) : null}
                       {effectiveFeature === "files" ? (
                         <FilesPage
@@ -658,9 +793,6 @@ export const App = () => {
                         <WireguardPage />
                       ) : null}
                       {effectiveFeature === "xray" ? <XrayPage /> : null}
-                      {effectiveFeature === "fail2ban" ? (
-                        <Fail2banPage />
-                      ) : null}
                       {effectiveFeature === "ssh-security" ? (
                         <SshSecurityPage />
                       ) : null}

@@ -76,10 +76,17 @@ export const LOGDUCK_QUEUE_DIR = path.resolve(
  * 未经 Vite（如 tsx 直接跑脚本、单测）时退回带 dev 后缀的版本，避免伪造 sha。
  */
 declare const __HOSTDECK_VERSION__: string | undefined
+declare const __HOSTDECK_BUILT_AT__: number | undefined
 export const APP_VERSION =
   typeof __HOSTDECK_VERSION__ !== "undefined" && __HOSTDECK_VERSION__
     ? __HOSTDECK_VERSION__
     : `${pkg.version}+dev`
+/** 构建期注入的毫秒时间戳；未经 Vite 构建（如直跑 tsx/单测）时为 null。 */
+export const APP_BUILT_AT: number | null =
+  typeof __HOSTDECK_BUILT_AT__ === "number" &&
+  Number.isFinite(__HOSTDECK_BUILT_AT__)
+    ? __HOSTDECK_BUILT_AT__
+    : null
 
 export const env = {
   get FLCLASH_CONTROLLER_URL() {

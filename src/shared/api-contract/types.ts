@@ -1374,11 +1374,28 @@ import type {
   GlobalAlertActionSchema,
   GlobalAlertSchema,
   GlobalAlertSeveritySchema,
+  GlobalFeatureEntrySchema,
+  GlobalFeaturesHostSchema,
+  GlobalFeaturesResponseSchema,
+  GlobalHardwareHostSchema,
+  GlobalHardwareResponseSchema,
   GlobalHostDiskSchema,
   GlobalHostSecuritySummarySchema,
   GlobalHostSnapshotSchema,
+  GlobalNetworkHostSchema,
+  GlobalNetworkInterfaceSummarySchema,
+  GlobalNetworkResponseSchema,
   GlobalOverviewSchema,
   GlobalOverviewSummarySchema,
+  GlobalPortEntrySchema,
+  GlobalPortsHostSchema,
+  GlobalPortsResponseSchema,
+  GlobalServiceEntrySchema,
+  GlobalServicesHostSchema,
+  GlobalServicesResponseSchema,
+  GlobalSpeedtestBodySchema,
+  GlobalSpeedtestResultSchema,
+  SpeedtestTransferSchema,
 } from "./schemas/global"
 
 export type GlobalAlertSeverity = z.infer<typeof GlobalAlertSeveritySchema>
@@ -1391,3 +1408,28 @@ export type GlobalHostSecuritySummary = z.infer<
 export type GlobalHostSnapshot = z.infer<typeof GlobalHostSnapshotSchema>
 export type GlobalOverviewSummary = z.infer<typeof GlobalOverviewSummarySchema>
 export type GlobalOverview = z.infer<typeof GlobalOverviewSchema>
+export type GlobalHardwareHost = z.infer<typeof GlobalHardwareHostSchema>
+export type GlobalHardwareResponse = z.infer<
+  typeof GlobalHardwareResponseSchema
+>
+export type GlobalPortEntry = z.infer<typeof GlobalPortEntrySchema>
+export type GlobalPortsHost = z.infer<typeof GlobalPortsHostSchema>
+export type GlobalPortsResponse = z.infer<typeof GlobalPortsResponseSchema>
+export type GlobalServiceEntry = z.infer<typeof GlobalServiceEntrySchema>
+export type GlobalServicesHost = z.infer<typeof GlobalServicesHostSchema>
+export type GlobalServicesResponse = z.infer<
+  typeof GlobalServicesResponseSchema
+>
+export type GlobalNetworkInterfaceSummary = z.infer<
+  typeof GlobalNetworkInterfaceSummarySchema
+>
+export type GlobalNetworkHost = z.infer<typeof GlobalNetworkHostSchema>
+export type GlobalNetworkResponse = z.infer<typeof GlobalNetworkResponseSchema>
+export type GlobalFeatureEntry = z.infer<typeof GlobalFeatureEntrySchema>
+export type GlobalFeaturesHost = z.infer<typeof GlobalFeaturesHostSchema>
+export type GlobalFeaturesResponse = z.infer<
+  typeof GlobalFeaturesResponseSchema
+>
+export type GlobalSpeedtestBody = z.infer<typeof GlobalSpeedtestBodySchema>
+export type SpeedtestTransfer = z.infer<typeof SpeedtestTransferSchema>
+export type GlobalSpeedtestResult = z.infer<typeof GlobalSpeedtestResultSchema>

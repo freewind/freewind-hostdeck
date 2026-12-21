@@ -11,11 +11,18 @@ import {
   useSidebar,
 } from "@web/components/ui/sidebar"
 import {
+  Activity,
+  Blocks,
+  CircuitBoard,
+  Gauge,
+  Globe,
   HardDrive,
   LayoutGrid,
   type LucideIcon,
   PanelLeftClose,
+  Plug,
   ShieldAlert,
+  ShieldCheck,
   Waypoints,
 } from "lucide-react"
 import type { ReactNode } from "react"
@@ -27,7 +34,14 @@ const GLOBAL_ITEMS: readonly {
   icon: LucideIcon
 }[] = [
   { key: "overview", label: GLOBAL_PAGE_LABELS.overview, icon: LayoutGrid },
+  { key: "hardware", label: GLOBAL_PAGE_LABELS.hardware, icon: CircuitBoard },
   { key: "disks", label: GLOBAL_PAGE_LABELS.disks, icon: HardDrive },
+  { key: "network", label: GLOBAL_PAGE_LABELS.network, icon: Globe },
+  { key: "services", label: GLOBAL_PAGE_LABELS.services, icon: Activity },
+  { key: "ports", label: GLOBAL_PAGE_LABELS.ports, icon: Plug },
+  { key: "security", label: GLOBAL_PAGE_LABELS.security, icon: ShieldCheck },
+  { key: "features", label: GLOBAL_PAGE_LABELS.features, icon: Blocks },
+  { key: "speedtest", label: GLOBAL_PAGE_LABELS.speedtest, icon: Gauge },
   { key: "alerts", label: GLOBAL_PAGE_LABELS.alerts, icon: ShieldAlert },
   { key: "topology", label: GLOBAL_PAGE_LABELS.topology, icon: Waypoints },
 ]

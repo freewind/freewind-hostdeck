@@ -4,7 +4,12 @@ import type {
   RemoteHostSummary,
 } from "@shared/api-contract"
 import { describeError } from "@shared/format"
+import type { HostIconColorKey, HostIconKey } from "@shared/hosts"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
+import { ExpiryBadge } from "@web/components/custom/ExpiryBadge"
+import { ExpiryDatePicker } from "@web/components/custom/ExpiryDatePicker"
+import { HostIcon } from "@web/components/custom/HostIcon"
+import { HostIconPicker } from "@web/components/custom/HostIconPicker"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { Button } from "@web/components/ui/button"
 import {
@@ -28,7 +33,6 @@ import { Spinner } from "@web/components/ui/spinner"
 import { useEditorKeymapStore } from "@web/hooks/use-editor-keymap"
 import {
   ArrowRight,
-  Laptop,
   Pencil,
   PlugZap,
   Plus,
@@ -71,12 +75,15 @@ const ALL_EDITOR_CAPABILITIES = new Set([
 ] as const)
 
 type HostSettingsPageProps = {
+  /** 当前顶部下拉选中的主机 ID（local 或远程主机 ID）。 */
+  activeHostId?: string
   onSelectHost: (hostId: string) => void
   /** 当前选中主机的每机功能与路径配置卡片（由外部传入以绑定对应主机 QueryClient）。 */
   serverConfigSlot?: ReactNode
 }
 
 export const HostSettingsPage = ({
+  activeHostId = "local",
   onSelectHost,
   serverConfigSlot,
 }: HostSettingsPageProps) => {
@@ -95,8 +102,15 @@ export const HostSettingsPage = ({
   const discovered = query.data?.discovered ?? []
   const scannedSubnets = query.data?.scannedSubnets ?? []
   const lastScannedAt = query.data?.lastScannedAt ?? null
+  const selectedRemote =
+    activeHostId !== "local"
+      ? (remoteHosts.find((item) => item.id === activeHostId) ?? null)
+      : null
 
   const [displayNameDraft, setDisplayNameDraft] = useState<string | null>(null)
+  const [localExpiresDraft, setLocalExpiresDraft] = useState<
+    number | null | undefined
+  >(undefined)
   const [formInitial, setFormInitial] = useState<HostFormInitialValue | null>(
     null
   )
@@ -110,6 +124,10 @@ export const HostSettingsPage = ({
   >({})
 
   const currentDisplayName = displayNameDraft ?? local?.displayName ?? ""
+  const currentLocalExpiresAt =
+    localExpiresDraft !== undefined
+      ? localExpiresDraft
+      : (local?.expiresAt ?? null)
 
   const handleSaveLocal = async (): Promise<void> => {
     const trimmed = currentDisplayName.trim()
@@ -120,9 +138,11 @@ export const HostSettingsPage = ({
     try {
       await updateLocal.mutateAsync({
         displayName: trimmed,
+        expiresAt: currentLocalExpiresAt,
       })
       setDisplayNameDraft(null)
-      toast.success("已更新本机名称")
+      setLocalExpiresDraft(undefined)
+      toast.success("已更新本机设置")
     } catch (error) {
       toast.error(describeError(error))
     }
@@ -153,6 +173,9 @@ export const HostSettingsPage = ({
       source: "manual",
       instanceId: null,
       enabled: true,
+      expiresAt: null,
+      icon: null,
+      iconColor: null,
     })
   }
 
@@ -166,6 +189,9 @@ export const HostSettingsPage = ({
       source: "lan",
       instanceId: item.instanceId,
       enabled: true,
+      expiresAt: null,
+      icon: null,
+      iconColor: null,
     })
   }
 
@@ -179,6 +205,9 @@ export const HostSettingsPage = ({
       source: item.source,
       instanceId: item.instanceId,
       enabled: item.enabled,
+      expiresAt: item.expiresAt,
+      icon: item.icon,
+      iconColor: item.iconColor,
     })
   }
 
@@ -196,6 +225,9 @@ export const HostSettingsPage = ({
             host: payload.host,
             port: payload.port,
             enabled: payload.enabled,
+            expiresAt: payload.expiresAt,
+            icon: payload.icon,
+            iconColor: payload.iconColor,
           },
         })
         toast.success(`已更新主机「${payload.name}」`)
@@ -207,6 +239,9 @@ export const HostSettingsPage = ({
           source: payload.source,
           instanceId: payload.instanceId,
           enabled: payload.enabled,
+          expiresAt: payload.expiresAt,
+          icon: payload.icon,
+          iconColor: payload.iconColor,
         })
         toast.success(`已添加主机「${created.name}」`)
       }
@@ -244,6 +279,133 @@ export const HostSettingsPage = ({
       toast.error(describeError(error))
     }
   }
+
+  const handleUpdateRemoteExpiry = async (
+    host: RemoteHostSummary,
+    expiresAt: number | null
+  ): Promise<void> => {
+    try {
+      await updateHost.mutateAsync({
+        hostId: host.id,
+        body: { expiresAt },
+      })
+      toast.success(
+        expiresAt === null
+          ? `已清除「${host.name}」的到期日期`
+          : `已更新「${host.name}」的到期日期`
+      )
+    } catch (error) {
+      toast.error(describeError(error))
+    }
+  }
+
+  const handleUpdateRemoteIcon = async (
+    host: RemoteHostSummary,
+    next: { icon: HostIconKey | null; iconColor: HostIconColorKey | null }
+  ): Promise<void> => {
+    try {
+      await updateHost.mutateAsync({
+        hostId: host.id,
+        body: next,
+      })
+      toast.success(`已更新「${host.name}」的图标`)
+    } catch (error) {
+      toast.error(describeError(error))
+    }
+  }
+
+  const localHostCard = local ? (
+    <Card>
+      <CardHeader>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="space-y-1">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <HostIcon
+                icon={local.icon}
+                iconColor={local.iconColor}
+                isLocal
+                className="size-4 shrink-0"
+              />
+              {selectedRemote ? "控制端" : "本机"}监听与局域网地址（
+              {local.displayName}）
+            </CardTitle>
+            <CardDescription>
+              后端启动即监听 {local.listenHost}:{local.port}
+              ，自动过滤回环、隧道（utun/wg）、FakeIP（198.18/15）与
+              CGNAT（100.64/10）后确定控制端局域网 IPv4。
+            </CardDescription>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <ExpiryBadge expiresAt={local.expiresAt} showDate />
+            <Badge variant={local.primaryIp ? "secondary" : "outline"}>
+              {local.primaryIp
+                ? `局域网 IP：${local.primaryIp}:${local.port}`
+                : "无可用局域网 IPv4"}
+            </Badge>
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+          <div className="flex-1 space-y-2">
+            <Label htmlFor="local-host-name">
+              {selectedRemote ? "控制端显示名称" : "本机显示名称"}
+            </Label>
+            <Input
+              id="local-host-name"
+              value={currentDisplayName}
+              disabled={updateLocal.isPending}
+              onChange={(event) => setDisplayNameDraft(event.target.value)}
+            />
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={updateLocal.isPending}
+            onClick={() => void handleSaveLocal()}
+          >
+            {updateLocal.isPending ? "保存中…" : "保存本机设置"}
+          </Button>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="local-host-expires">
+            {selectedRemote ? "控制端到期日期（可选）" : "本机到期日期（可选）"}
+          </Label>
+          <ExpiryDatePicker
+            id="local-host-expires"
+            value={currentLocalExpiresAt}
+            disabled={updateLocal.isPending}
+            onChange={setLocalExpiresDraft}
+          />
+        </div>
+
+        {local.interfaces.length > 0 ? (
+          <div className="space-y-1.5">
+            <p className="text-xs text-muted-foreground">
+              可用局域网网卡（按优先级排序）：
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {local.interfaces.map((item) => (
+                <Badge
+                  key={`${item.interfaceName}:${item.address}`}
+                  variant={item.recommended ? "secondary" : "outline"}
+                  className="font-mono text-xs"
+                >
+                  {item.interfaceName} · {item.address}
+                  {item.recommended ? "（主选）" : ""}
+                </Badge>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            当前未识别到可用局域网 IPv4（请检查 Wi-Fi / 以太网连接或路由表）。
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  ) : null
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4 sm:p-6">
@@ -285,76 +447,108 @@ export const HostSettingsPage = ({
         </div>
       ) : null}
 
-      {local ? (
+      {selectedRemote ? (
         <Card>
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="space-y-1">
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <Laptop aria-hidden="true" className="size-4" />
-                  本机监听与局域网地址
+                  <HostIcon
+                    icon={selectedRemote.icon}
+                    iconColor={selectedRemote.iconColor}
+                    className="size-4 shrink-0"
+                  />
+                  当前选中主机：{selectedRemote.name}
+                  <Badge variant="secondary">远程</Badge>
                 </CardTitle>
-                <CardDescription>
-                  后端启动即监听 {local.listenHost}:{local.port}
-                  ，自动过滤回环、隧道（utun/wg）、FakeIP（198.18/15）与
-                  CGNAT（100.64/10）后确定本机局域网 IPv4。
+                <CardDescription className="font-mono text-xs">
+                  连接地址：{selectedRemote.host}:{selectedRemote.port}
+                  {selectedRemote.source === "lan"
+                    ? " · 来源：局域网扫描"
+                    : " · 来源：手动添加"}
                 </CardDescription>
               </div>
-              <Badge variant={local.primaryIp ? "secondary" : "outline"}>
-                {local.primaryIp
-                  ? `局域网 IP：${local.primaryIp}:${local.port}`
-                  : "无可用局域网 IPv4"}
-              </Badge>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={testingHostId === selectedRemote.id}
+                  onClick={() => void handleTestSaved(selectedRemote)}
+                >
+                  {testingHostId === selectedRemote.id ? (
+                    <Spinner aria-hidden="true" />
+                  ) : (
+                    <PlugZap aria-hidden="true" />
+                  )}
+                  测试连接
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => openEdit(selectedRemote)}
+                >
+                  <Pencil aria-hidden="true" />
+                  编辑主机
+                </Button>
+              </div>
             </div>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-              <div className="flex-1 space-y-2">
-                <Label htmlFor="local-host-name">本机显示名称</Label>
-                <Input
-                  id="local-host-name"
-                  value={currentDisplayName}
-                  disabled={updateLocal.isPending}
-                  onChange={(event) => setDisplayNameDraft(event.target.value)}
+          <CardContent className="space-y-3">
+            <div className="flex flex-wrap items-end gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="active-remote-icon">图标与颜色</Label>
+                <HostIconPicker
+                  id="active-remote-icon"
+                  icon={selectedRemote.icon}
+                  iconColor={selectedRemote.iconColor}
+                  disabled={updateHost.isPending}
+                  onChange={(next) =>
+                    void handleUpdateRemoteIcon(selectedRemote, next)
+                  }
                 />
               </div>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={updateLocal.isPending}
-                onClick={() => void handleSaveLocal()}
-              >
-                {updateLocal.isPending ? "保存中…" : "保存本机名称"}
-              </Button>
-            </div>
-
-            {local.interfaces.length > 0 ? (
-              <div className="space-y-1.5">
-                <p className="text-xs text-muted-foreground">
-                  可用局域网网卡（按优先级排序）：
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {local.interfaces.map((item) => (
-                    <Badge
-                      key={`${item.interfaceName}:${item.address}`}
-                      variant={item.recommended ? "secondary" : "outline"}
-                      className="font-mono text-xs"
-                    >
-                      {item.interfaceName} · {item.address}
-                      {item.recommended ? "（主选）" : ""}
-                    </Badge>
-                  ))}
-                </div>
+              <div className="space-y-2">
+                <Label htmlFor="active-remote-expires">
+                  「{selectedRemote.name}」到期日期（可选）
+                </Label>
+                <ExpiryDatePicker
+                  id="active-remote-expires"
+                  value={selectedRemote.expiresAt}
+                  disabled={updateHost.isPending}
+                  onChange={(next) =>
+                    void handleUpdateRemoteExpiry(selectedRemote, next)
+                  }
+                />
               </div>
-            ) : (
-              <p className="text-xs text-muted-foreground">
-                当前未识别到可用局域网 IPv4（请检查 Wi-Fi /
-                以太网连接或路由表）。
+            </div>
+            {testResults[selectedRemote.id] ? (
+              <p
+                className={
+                  testResults[selectedRemote.id].reachable
+                    ? "text-xs text-emerald-600 dark:text-emerald-400"
+                    : "text-xs text-destructive"
+                }
+              >
+                {testResults[selectedRemote.id].message}
               </p>
-            )}
+            ) : null}
           </CardContent>
         </Card>
+      ) : (
+        localHostCard
+      )}
+
+      {selectedRemote ? serverConfigSlot : null}
+
+      {selectedRemote && local ? (
+        <div className="pt-2 text-xs font-medium text-muted-foreground">
+          控制端（{local.displayName}）与全部主机管理
+        </div>
       ) : null}
+
+      {selectedRemote ? localHostCard : null}
 
       <Card>
         <CardHeader>
@@ -488,17 +682,30 @@ export const HostSettingsPage = ({
                 return (
                   <div
                     key={item.id}
-                    className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between"
+                    className={
+                      selectedRemote?.id === item.id
+                        ? "flex flex-col gap-3 bg-muted/40 p-3 sm:flex-row sm:items-center sm:justify-between"
+                        : "flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between"
+                    }
                   >
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
+                        <HostIcon
+                          icon={item.icon}
+                          iconColor={item.iconColor}
+                          className="size-4 shrink-0"
+                        />
                         <span className="font-medium">{item.name}</span>
+                        {selectedRemote?.id === item.id ? (
+                          <Badge variant="secondary">当前选中</Badge>
+                        ) : null}
                         <Badge variant="outline">
                           {item.source === "lan" ? "局域网扫描" : "手动"}
                         </Badge>
                         {!item.enabled ? (
                           <Badge variant="outline">已隐藏标签</Badge>
                         ) : null}
+                        <ExpiryBadge expiresAt={item.expiresAt} showDate />
                       </div>
                       <p className="font-mono text-xs text-muted-foreground">
                         {item.host}:{item.port}
@@ -569,7 +776,7 @@ export const HostSettingsPage = ({
         </CardContent>
       </Card>
 
-      {serverConfigSlot}
+      {selectedRemote ? null : serverConfigSlot}
 
       <Card>
         <CardHeader>

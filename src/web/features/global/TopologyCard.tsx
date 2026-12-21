@@ -80,7 +80,7 @@ type PositionedNode = {
 
 const NODE_W = 190
 const NODE_H = 68
-const COL_GAP = 92
+const COL_GAP = 128
 const ROW_GAP = 36
 const PAD_X = 28
 const PAD_Y = 48
@@ -113,44 +113,26 @@ const computeGraphLayout = (topology: WireguardTopology): GraphLayout => {
 
   const colSpecs: { title: string; items: PositionedNode[] }[] = []
 
-  if (peers.length > 0) {
+  // 局域网在左，外网在右
+  if (topology.lanSubnets.length > 0) {
     colSpecs.push({
-      title: "外部客户端",
-      items: peers.map((n) => ({
-        id: n.id,
-        label: n.name,
-        sublabel: nodePrimaryIp(n),
-        badge: n.reachable ? "在线" : "离线",
-        role: "peer",
-        online: n.reachable,
-        x: 0,
-        y: 0,
-        w: NODE_W,
-        h: NODE_H,
-      })),
-    })
-  }
-
-  if (relays.length > 0) {
-    colSpecs.push({
-      title: "公网 / 中枢节点",
-      items: relays.map((n) => ({
-        id: n.id,
-        label: n.name,
-        sublabel:
-          n.interfaces
-            .map((i) => i.address?.split("/")[0])
-            .filter(Boolean)
-            .filter((v, idx, arr) => arr.indexOf(v) === idx)
-            .join(", ") || nodePrimaryIp(n),
-        badge: n.interfaces.map((i) => i.name).join(" / "),
-        role: "relay",
-        online: n.reachable,
-        x: 0,
-        y: 0,
-        w: NODE_W,
-        h: NODE_H,
-      })),
+      title: "局域网段",
+      items: topology.lanSubnets.map((lan) => {
+        const hostCount = lan.devices.filter((d) => d.hasHostDeck).length
+        const otherCount = lan.devices.filter((d) => !d.hasHostDeck).length
+        return {
+          id: `lan-net:${lan.cidr}`,
+          label: lan.cidr,
+          sublabel: `${hostCount} 台主控主机 · ${otherCount} 台其他设备`,
+          badge: "LAN",
+          role: "lan_bus",
+          online: true,
+          x: 0,
+          y: 0,
+          w: NODE_W + 16,
+          h: NODE_H,
+        }
+      }),
     })
   }
 
@@ -183,25 +165,44 @@ const computeGraphLayout = (topology: WireguardTopology): GraphLayout => {
     })
   }
 
-  if (topology.lanSubnets.length > 0) {
+  if (relays.length > 0) {
     colSpecs.push({
-      title: "局域网段",
-      items: topology.lanSubnets.map((lan) => {
-        const hostCount = lan.devices.filter((d) => d.hasHostDeck).length
-        const otherCount = lan.devices.filter((d) => !d.hasHostDeck).length
-        return {
-          id: `lan-net:${lan.cidr}`,
-          label: lan.cidr,
-          sublabel: `${hostCount} 台主控主机 · ${otherCount} 台其他设备`,
-          badge: "LAN",
-          role: "lan_bus",
-          online: true,
-          x: 0,
-          y: 0,
-          w: NODE_W + 16,
-          h: NODE_H,
-        }
-      }),
+      title: "公网 / 中枢节点",
+      items: relays.map((n) => ({
+        id: n.id,
+        label: n.name,
+        sublabel:
+          n.interfaces
+            .map((i) => i.address?.split("/")[0])
+            .filter(Boolean)
+            .filter((v, idx, arr) => arr.indexOf(v) === idx)
+            .join(", ") || nodePrimaryIp(n),
+        badge: n.interfaces.map((i) => i.name).join(" / "),
+        role: "relay",
+        online: n.reachable,
+        x: 0,
+        y: 0,
+        w: NODE_W,
+        h: NODE_H,
+      })),
+    })
+  }
+
+  if (peers.length > 0) {
+    colSpecs.push({
+      title: "外部客户端",
+      items: peers.map((n) => ({
+        id: n.id,
+        label: n.name,
+        sublabel: nodePrimaryIp(n),
+        badge: n.reachable ? "在线" : "离线",
+        role: "peer",
+        online: n.reachable,
+        x: 0,
+        y: 0,
+        w: NODE_W,
+        h: NODE_H,
+      })),
     })
   }
 

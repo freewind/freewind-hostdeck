@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { HardwareOverviewSchema } from "./hardware"
 
 export const GLOBAL_DISK_WARN_PERCENT = 80
 export const GLOBAL_DISK_CRITICAL_PERCENT = 90
@@ -32,6 +33,7 @@ export const GlobalAlertSchema = z.object({
     "fail2ban",
     "ssh",
     "version",
+    "expiry",
   ]),
   title: z.string(),
   detail: z.string(),
@@ -95,11 +97,22 @@ export const GlobalHostSnapshotSchema = z.object({
   disks: z.array(GlobalHostDiskSchema),
   /** 最紧张的那块挂载盘使用率；无磁盘数据时为 null。 */
   maxDiskUsedPercent: z.number().min(0).max(100).nullable(),
-  /** 远端是否支持较新的 /api/wireguard/overview 接口；false 表示版本较旧。 */
+  /** 远端是否支持较新的 /api/wireguard/overview 接口；false 表示能力缺失。 */
   wireguardSupported: z.boolean().nullable(),
+  /** 远端 /api/health 上报的版本号；null 表示旧版未上报。 */
+  version: z.string().nullable(),
+  /** 远端 /api/health 上报的构建时间（毫秒）；null 表示旧版未上报。 */
+  builtAt: z.number().int().nullable(),
+  /** 与控制端本机版本的对比结论。 */
+  versionStatus: z.enum(["match", "outdated", "newer", "mismatch"]).nullable(),
   security: GlobalHostSecuritySummarySchema.nullable(),
   /** 仅针对该主机单次探测的非致命警告。 */
   warnings: z.array(z.string()),
+  /** 主机到期时间戳（毫秒）；null 表示无到期。 */
+  expiresAt: z.number().int().nullable(),
+  /** 自定义图标标识与颜色标识。 */
+  icon: z.string().nullable(),
+  iconColor: z.string().nullable(),
 })
 
 export const GlobalOverviewSummarySchema = z.object({
@@ -107,6 +120,7 @@ export const GlobalOverviewSummarySchema = z.object({
   onlineHosts: z.number().int().nonnegative(),
   offlineHosts: z.number().int().nonnegative(),
   outdatedHosts: z.number().int().nonnegative(),
+  expiringSoonHosts: z.number().int().nonnegative(),
   totalDiskBytes: z.number().nonnegative(),
   usedDiskBytes: z.number().nonnegative(),
   freeDiskBytes: z.number().nonnegative(),
@@ -125,4 +139,166 @@ export const GlobalOverviewSchema = z.object({
   hosts: z.array(GlobalHostSnapshotSchema),
   disks: z.array(GlobalHostDiskSchema),
   alerts: z.array(GlobalAlertSchema),
+})
+
+export const GlobalHardwareHostSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  isLocal: z.boolean(),
+  hostAddress: z.string().nullable(),
+  reachable: z.boolean(),
+  error: z.string().nullable(),
+  hardware: HardwareOverviewSchema.nullable(),
+})
+
+export const GlobalHardwareResponseSchema = z.object({
+  sampledAt: z.number().int(),
+  hosts: z.array(GlobalHardwareHostSchema),
+})
+
+export const GlobalPortEntrySchema = z.object({
+  port: z.number().int().positive(),
+  protocol: z.enum(["TCP", "UDP"]),
+  processName: z.string(),
+  address: z.string(),
+  /** true 表示监听全网卡（* / 0.0.0.0 / ::），false 表示仅本机或指定 IP。 */
+  exposed: z.boolean(),
+})
+
+export const GlobalPortsHostSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  isLocal: z.boolean(),
+  hostAddress: z.string().nullable(),
+  reachable: z.boolean(),
+  error: z.string().nullable(),
+  ports: z.array(GlobalPortEntrySchema),
+})
+
+export const GlobalPortsResponseSchema = z.object({
+  sampledAt: z.number().int(),
+  hosts: z.array(GlobalPortsHostSchema),
+})
+
+export const GlobalServiceEntrySchema = z.object({
+  /** 归一化后的简名（如去掉 .service 后缀），方便跨机同排对比。 */
+  key: z.string(),
+  label: z.string(),
+  domain: z.enum(["user", "global", "system"]),
+  state: z.enum(["running", "stopped", "failed", "disabled"]),
+  loaded: z.boolean(),
+  listeningPorts: z.array(z.number().int().positive()),
+})
+
+export const GlobalServicesHostSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  isLocal: z.boolean(),
+  hostAddress: z.string().nullable(),
+  reachable: z.boolean(),
+  error: z.string().nullable(),
+  services: z.array(GlobalServiceEntrySchema),
+})
+
+export const GlobalServicesResponseSchema = z.object({
+  sampledAt: z.number().int(),
+  hosts: z.array(GlobalServicesHostSchema),
+})
+
+export const GlobalNetworkInterfaceSummarySchema = z.object({
+  name: z.string(),
+  mac: z.string().nullable(),
+  state: z.string().nullable(),
+  mtu: z.number().nullable(),
+  ipv4: z.array(z.string()),
+  ipv6: z.array(z.string()),
+})
+
+export const GlobalNetworkHostSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  isLocal: z.boolean(),
+  hostAddress: z.string().nullable(),
+  reachable: z.boolean(),
+  error: z.string().nullable(),
+  platform: z.string().nullable(),
+  backend: z.string().nullable(),
+  hostname: z.string().nullable(),
+  defaultGateways: z.array(z.string()),
+  dnsServers: z.array(z.string()),
+  dnsSearch: z.array(z.string()),
+  tunnelInterfaces: z.array(z.string()),
+  interfaces: z.array(GlobalNetworkInterfaceSummarySchema),
+})
+
+export const GlobalNetworkResponseSchema = z.object({
+  sampledAt: z.number().int(),
+  hosts: z.array(GlobalNetworkHostSchema),
+})
+
+export const GlobalFeatureEntrySchema = z.object({
+  key: z.string(),
+  label: z.string(),
+  available: z.boolean(),
+  enabled: z.boolean(),
+  reason: z.string().nullable(),
+})
+
+export const GlobalFeaturesHostSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  isLocal: z.boolean(),
+  hostAddress: z.string().nullable(),
+  reachable: z.boolean(),
+  error: z.string().nullable(),
+  osLabel: z.string().nullable(),
+  platform: z.string().nullable(),
+  homeDir: z.string().nullable(),
+  features: z.array(GlobalFeatureEntrySchema),
+})
+
+export const GlobalFeaturesResponseSchema = z.object({
+  sampledAt: z.number().int(),
+  hosts: z.array(GlobalFeaturesHostSchema),
+})
+
+export const GlobalSpeedtestBodySchema = z.object({
+  /** 发起测速的源主机 ID（默认 local）。 */
+  sourceHostId: z.string().min(1).default("local"),
+  /** 目标主机 ID。 */
+  targetHostId: z.string().min(1),
+  /** 单向传输字节数（默认 100 MiB）。 */
+  bytes: z
+    .number()
+    .int()
+    .min(1024 * 1024)
+    .max(512 * 1024 * 1024)
+    .default(100 * 1024 * 1024),
+  /** HTTP Ping 采样次数。 */
+  pingCount: z.number().int().min(1).max(20).default(5),
+  /** true 时仅执行 Ping，跳过上传/下载传输。 */
+  pingOnly: z.boolean().default(false),
+})
+
+export const SpeedtestTransferSchema = z.object({
+  bytes: z.number().int().nonnegative(),
+  durationMs: z.number().nonnegative(),
+  mbps: z.number().nonnegative(),
+  mBytesPerSec: z.number().nonnegative(),
+})
+
+export const GlobalSpeedtestResultSchema = z.object({
+  testedAt: z.number().int(),
+  sourceHostId: z.string(),
+  sourceName: z.string(),
+  targetHostId: z.string(),
+  targetName: z.string(),
+  targetAddress: z.string(),
+  pingSamplesMs: z.array(z.number().nonnegative()),
+  pingMinMs: z.number().nonnegative().nullable(),
+  pingAvgMs: z.number().nonnegative().nullable(),
+  pingMaxMs: z.number().nonnegative().nullable(),
+  download: SpeedtestTransferSchema.nullable(),
+  upload: SpeedtestTransferSchema.nullable(),
+  error: z.string().nullable(),
 })

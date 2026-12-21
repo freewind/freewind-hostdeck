@@ -22,9 +22,17 @@ const gitSha = (() => {
   }
 })()
 const appVersion = `${pkg.version}+${gitSha}`
+const builtAtRaw = Number(process.env.HOSTDECK_BUILT_AT)
+const appBuiltAt =
+  Number.isFinite(builtAtRaw) && builtAtRaw > 0
+    ? Math.floor(builtAtRaw)
+    : Date.now()
 
 export default defineConfig(({ command }) => ({
-  define: { __HOSTDECK_VERSION__: JSON.stringify(appVersion) },
+  define: {
+    __HOSTDECK_VERSION__: JSON.stringify(appVersion),
+    __HOSTDECK_BUILT_AT__: JSON.stringify(appBuiltAt),
+  },
   plugins: [devApiPlugin(), react(), tailwindcss()],
   resolve: {
     alias: {

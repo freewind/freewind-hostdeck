@@ -1,6 +1,12 @@
 import type { HostSource, HostTestResult } from "@shared/api-contract"
 import { describeError } from "@shared/format"
-import { validateHostAddress } from "@shared/hosts"
+import {
+  type HostIconColorKey,
+  type HostIconKey,
+  validateHostAddress,
+} from "@shared/hosts"
+import { ExpiryDatePicker } from "@web/components/custom/ExpiryDatePicker"
+import { HostIconPicker } from "@web/components/custom/HostIconPicker"
 import { Button } from "@web/components/ui/button"
 import { Checkbox } from "@web/components/ui/checkbox"
 import {
@@ -31,6 +37,9 @@ export type HostFormInitialValue = {
   source: HostSource
   instanceId: string | null
   enabled: boolean
+  expiresAt: number | null
+  icon: HostIconKey | null
+  iconColor: HostIconColorKey | null
 }
 
 export type HostFormSubmitPayload = {
@@ -40,6 +49,9 @@ export type HostFormSubmitPayload = {
   source: HostSource
   instanceId: string | null
   enabled: boolean
+  expiresAt: number | null
+  icon: HostIconKey | null
+  iconColor: HostIconColorKey | null
 }
 
 type HostFormDialogProps = {
@@ -64,6 +76,11 @@ export const HostFormDialog = ({
   const [host, setHost] = useState(initial.host)
   const [portText, setPortText] = useState(String(initial.port))
   const [enabled, setEnabled] = useState(initial.enabled)
+  const [expiresAt, setExpiresAt] = useState<number | null>(initial.expiresAt)
+  const [icon, setIcon] = useState<HostIconKey | null>(initial.icon)
+  const [iconColor, setIconColor] = useState<HostIconColorKey | null>(
+    initial.iconColor
+  )
   const [localError, setLocalError] = useState<string | null>(null)
   const [testResult, setTestResult] = useState<HostTestResult | null>(null)
 
@@ -129,6 +146,9 @@ export const HostFormDialog = ({
       source: initial.source,
       instanceId: initial.instanceId,
       enabled,
+      expiresAt,
+      icon,
+      iconColor,
     })
   }
 
@@ -184,6 +204,30 @@ export const HostFormDialog = ({
                 }}
               />
             </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="host-form-icon">图标与颜色</Label>
+            <HostIconPicker
+              id="host-form-icon"
+              icon={icon}
+              iconColor={iconColor}
+              disabled={submitting}
+              onChange={(next) => {
+                setIcon(next.icon)
+                setIconColor(next.iconColor)
+              }}
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="host-form-expires">到期日期（可选）</Label>
+            <ExpiryDatePicker
+              id="host-form-expires"
+              value={expiresAt}
+              disabled={submitting}
+              onChange={setExpiresAt}
+            />
           </div>
 
           <div className="flex items-center gap-2">

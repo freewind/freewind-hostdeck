@@ -166,6 +166,9 @@ export const buildLocalHostInfo = async (
     listenHost: HOST_BIND_HOST,
     port,
     primaryIp: interfaces[0]?.address ?? null,
+    expiresAt: local.expiresAt,
+    icon: local.icon,
+    iconColor: local.iconColor,
     interfaces: interfaces.map((item, index) => ({
       interfaceName: item.interfaceName,
       address: item.address,

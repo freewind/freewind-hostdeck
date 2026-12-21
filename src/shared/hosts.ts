@@ -288,3 +288,106 @@ export const resolveActiveHostId = (
     ? rawHostParam
     : LOCAL_HOST_ID
 }
+
+export type ExpiryTone = "expired" | "urgent" | "soon" | "normal"
+
+export type ExpiryCountdown = {
+  daysRemaining: number
+  label: string
+  shortLabel: string
+  dateText: string
+  tone: ExpiryTone
+}
+
+/** 按本地自然日计算到期日期的倒数天数；null 表示无到期。 */
+export const computeExpiryCountdown = (
+  expiresAt: number | null | undefined,
+  now: number = Date.now()
+): ExpiryCountdown | null => {
+  if (expiresAt === null || expiresAt === undefined) return null
+  const nowDate = new Date(now)
+  const todayStart = new Date(
+    nowDate.getFullYear(),
+    nowDate.getMonth(),
+    nowDate.getDate()
+  ).getTime()
+  const target = new Date(expiresAt)
+  const targetStart = new Date(
+    target.getFullYear(),
+    target.getMonth(),
+    target.getDate()
+  ).getTime()
+  const daysRemaining = Math.round((targetStart - todayStart) / 86_400_000)
+  const y = target.getFullYear()
+  const m = String(target.getMonth() + 1).padStart(2, "0")
+  const d = String(target.getDate()).padStart(2, "0")
+  const dateText = `${y}-${m}-${d}`
+  if (daysRemaining < 0) {
+    const overdue = Math.abs(daysRemaining)
+    return {
+      daysRemaining,
+      label: `已过期 ${overdue} 天`,
+      shortLabel: `过期 ${overdue} 天`,
+      dateText,
+      tone: "expired",
+    }
+  }
+  if (daysRemaining === 0) {
+    return {
+      daysRemaining,
+      label: "今天到期",
+      shortLabel: "今到期",
+      dateText,
+      tone: "urgent",
+    }
+  }
+  return {
+    daysRemaining,
+    label: `剩 ${daysRemaining} 天`,
+    shortLabel: `剩 ${daysRemaining} 天`,
+    dateText,
+    tone:
+      daysRemaining <= 7 ? "urgent" : daysRemaining <= 30 ? "soon" : "normal",
+  }
+}
+
+export const formatDateInputValue = (ts: number | null | undefined): string => {
+  if (ts === null || ts === undefined) return ""
+  const d = new Date(ts)
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, "0")
+  const day = String(d.getDate()).padStart(2, "0")
+  return `${y}-${m}-${day}`
+}
+
+export const HOST_ICON_KEYS = [
+  "server",
+  "laptop",
+  "desktop",
+  "cpu",
+  "router",
+  "hard-drive",
+  "cloud",
+  "globe",
+  "shield",
+  "terminal",
+  "database",
+  "home",
+] as const
+
+export type HostIconKey = (typeof HOST_ICON_KEYS)[number]
+
+export const HOST_ICON_COLOR_KEYS = [
+  "default",
+  "slate",
+  "blue",
+  "sky",
+  "cyan",
+  "emerald",
+  "amber",
+  "orange",
+  "rose",
+  "purple",
+] as const
+
+export type HostIconColorKey = (typeof HOST_ICON_COLOR_KEYS)[number]

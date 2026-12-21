@@ -1,6 +1,10 @@
 import type { MachineOverview, WireguardOverview } from "@shared/api-contract"
 import { describe, expect, it } from "vitest"
-import { buildGlobalOverview, type GlobalHostProbeInput } from "./service"
+import {
+  buildGlobalOverview,
+  compareHostVersion,
+  type GlobalHostProbeInput,
+} from "./service"
 
 const makeMachine = (
   hostname: string,
@@ -107,6 +111,9 @@ describe("buildGlobalOverview", () => {
         ]),
         wireguard: null,
         wireguardSupported: false,
+        version: "0.0.1+abc1234",
+        builtAt: 2000,
+        expiresAt: null,
         warnings: [],
       },
       {
@@ -123,6 +130,9 @@ describe("buildGlobalOverview", () => {
         ]),
         wireguard: makeWg(),
         wireguardSupported: true,
+        version: null,
+        builtAt: null,
+        expiresAt: 1_700_000_000_000 + 5 * 86_400_000,
         warnings: [],
       },
       {
@@ -137,15 +147,22 @@ describe("buildGlobalOverview", () => {
         machine: null,
         wireguard: null,
         wireguardSupported: null,
+        version: null,
+        builtAt: null,
+        expiresAt: null,
         warnings: [],
       },
     ]
 
-    const result = buildGlobalOverview(probes, 1_700_000_000_000)
+    const result = buildGlobalOverview(probes, 1_700_000_000_000, {
+      version: "0.0.1+abc1234",
+      builtAt: 2000,
+    })
 
     expect(result.summary).toMatchInlineSnapshot(`
       {
-        "criticalAlerts": 2,
+        "criticalAlerts": 3,
+        "expiringSoonHosts": 1,
         "freeDiskBytes": 260,
         "infoAlerts": 1,
         "maxDiskUsedPercent": 92,
@@ -164,6 +181,7 @@ describe("buildGlobalOverview", () => {
       "alpha:82",
     ])
     expect(result.alerts.map((a) => `${a.severity}:${a.category}`)).toEqual([
+      "critical:expiry",
       "critical:offline",
       "critical:disk",
       "warning:disk",
@@ -178,5 +196,21 @@ describe("buildGlobalOverview", () => {
       jail: "sshd",
       ip: "203.0.113.10",
     })
+  })
+
+  it("compareHostVersion 按版本号与构建时间区分一致、较旧、较新与不一致", () => {
+    expect(compareHostVersion(null, null, "0.0.1+new", 2000)).toBe("outdated")
+    expect(compareHostVersion("0.0.1+same", 1000, "0.0.1+same", 2000)).toBe(
+      "match"
+    )
+    expect(compareHostVersion("0.0.1+old", 1000, "0.0.1+new", 2000)).toBe(
+      "outdated"
+    )
+    expect(compareHostVersion("0.0.1+newer", 3000, "0.0.1+new", 2000)).toBe(
+      "newer"
+    )
+    expect(compareHostVersion("0.0.1+other", null, "0.0.1+new", 2000)).toBe(
+      "mismatch"
+    )
   })
 })

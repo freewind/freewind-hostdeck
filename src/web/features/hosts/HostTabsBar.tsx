@@ -1,5 +1,7 @@
 import type { HostsOverviewResponse } from "@shared/api-contract"
 import { GLOBAL_HOST_ID, LOCAL_HOST_ID } from "@shared/hosts"
+import { ExpiryBadge } from "@web/components/custom/ExpiryBadge"
+import { HostIcon } from "@web/components/custom/HostIcon"
 import { Button } from "@web/components/ui/button"
 import {
   Select,
@@ -8,7 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@web/components/ui/select"
-import { Globe, Laptop, Server, Settings2 } from "lucide-react"
+import { Globe, Settings2 } from "lucide-react"
 
 type HostTabsBarProps = {
   overview: HostsOverviewResponse | undefined
@@ -36,8 +38,11 @@ export const HostTabsBar = ({
       id: GLOBAL_HOST_ID,
       name: "全局",
       displayLabel: "全局",
-      subtitle: "跨主机总览、硬盘、告警与网络拓扑",
+      subtitle: "跨主机总览、硬盘、对比表与网络拓扑",
       kind: "global" as const,
+      expiresAt: null as number | null,
+      icon: null as string | null,
+      iconColor: null as string | null,
     },
     {
       id: LOCAL_HOST_ID,
@@ -45,6 +50,9 @@ export const HostTabsBar = ({
       displayLabel: `${localLabel}（本机）`,
       subtitle: localSubtitle,
       kind: "local" as const,
+      expiresAt: overview?.local.expiresAt ?? null,
+      icon: overview?.local.icon ?? null,
+      iconColor: overview?.local.iconColor ?? null,
     },
     ...enabledRemotes.map((remote) => ({
       id: remote.id,
@@ -52,20 +60,26 @@ export const HostTabsBar = ({
       displayLabel: remote.name,
       subtitle: `${remote.host}:${remote.port}`,
       kind: "remote" as const,
+      expiresAt: remote.expiresAt,
+      icon: remote.icon,
+      iconColor: remote.iconColor,
     })),
   ]
 
   const currentOption =
     hostOptions.find((item) => item.id === activeHostId) ?? hostOptions[1]
 
-  const renderHostIcon = (kind: "global" | "local" | "remote") => {
-    if (kind === "global") {
+  const renderHostIcon = (item: (typeof hostOptions)[number]) => {
+    if (item.kind === "global") {
       return <Globe aria-hidden="true" className="size-3.5 shrink-0" />
     }
-    if (kind === "local") {
-      return <Laptop aria-hidden="true" className="size-3.5 shrink-0" />
-    }
-    return <Server aria-hidden="true" className="size-3.5 shrink-0" />
+    return (
+      <HostIcon
+        icon={item.icon}
+        iconColor={item.iconColor}
+        isLocal={item.kind === "local"}
+      />
+    )
   }
 
   return (
@@ -86,8 +100,14 @@ export const HostTabsBar = ({
           >
             <SelectValue>
               <span className="flex min-w-0 items-center gap-1.5">
-                {renderHostIcon(currentOption.kind)}
+                {renderHostIcon(currentOption)}
                 <span className="truncate">{currentOption.displayLabel}</span>
+                <ExpiryBadge
+                  expiresAt={currentOption.expiresAt}
+                  short
+                  showIcon={false}
+                  className="ml-auto px-1.5 py-0 text-[10px]"
+                />
               </span>
             </SelectValue>
           </SelectTrigger>
@@ -98,9 +118,15 @@ export const HostTabsBar = ({
                 value={item.id}
                 title={`${item.displayLabel}（${item.subtitle}）`}
               >
-                <span className="flex min-w-0 items-center gap-1.5">
-                  {renderHostIcon(item.kind)}
+                <span className="flex w-full min-w-0 items-center gap-1.5">
+                  {renderHostIcon(item)}
                   <span className="truncate">{item.displayLabel}</span>
+                  <ExpiryBadge
+                    expiresAt={item.expiresAt}
+                    short
+                    showIcon={false}
+                    className="ml-auto px-1.5 py-0 text-[10px]"
+                  />
                 </span>
               </SelectItem>
             ))}

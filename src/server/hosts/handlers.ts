@@ -66,7 +66,12 @@ export const createHostsApp = (options: {
     .openapi(hostsRoutes.updateLocalHost, async (c) => {
       const body = c.req.valid("json")
       try {
-        store.updateLocalSettings({ displayName: body.displayName })
+        store.updateLocalSettings({
+          displayName: body.displayName,
+          expiresAt: body.expiresAt,
+          icon: body.icon,
+          iconColor: body.iconColor,
+        })
         return c.json(
           await buildLocalHostInfo(store, lanScanner.getPort()),
           200
@@ -147,6 +152,9 @@ export const createHostsApp = (options: {
           source: body.source ?? "manual",
           instanceId: body.instanceId ?? null,
           enabled: body.enabled ?? true,
+          expiresAt: body.expiresAt ?? null,
+          icon: body.icon ?? null,
+          iconColor: body.iconColor ?? null,
         })
         return c.json(toRemoteHostSummary(created), 201)
       } catch (error) {
@@ -187,6 +195,9 @@ export const createHostsApp = (options: {
           port: nextPort,
           enabled: body.enabled,
           position: body.position,
+          expiresAt: body.expiresAt,
+          icon: body.icon,
+          iconColor: body.iconColor,
         })
         if (!updated) {
           throw new PublicOperationError(404, "目标主机不存在")

@@ -35,6 +35,7 @@ export const useUpdateLocalHostSettings = () => {
     mutationFn: (body: UpdateLocalHostBody) => updateLocalHostSettings(body),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: hostsKeys.overview })
+      void queryClient.invalidateQueries({ queryKey: ["global", "overview"] })
     },
   })
 }
@@ -66,6 +67,7 @@ export const useCreateRemoteHost = () => {
     mutationFn: (body: CreateHostBody) => createRemoteHost(body),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: hostsKeys.overview })
+      void queryClient.invalidateQueries({ queryKey: ["global", "overview"] })
     },
   })
 }
@@ -78,6 +80,7 @@ export const useUpdateRemoteHost = () => {
     onSuccess: (_, variables) => {
       removeHostQueryClient(variables.hostId)
       void queryClient.invalidateQueries({ queryKey: hostsKeys.overview })
+      void queryClient.invalidateQueries({ queryKey: ["global", "overview"] })
     },
   })
 }
@@ -89,6 +92,7 @@ export const useDeleteRemoteHost = () => {
     onSuccess: (_, hostId) => {
       removeHostQueryClient(hostId)
       void queryClient.invalidateQueries({ queryKey: hostsKeys.overview })
+      void queryClient.invalidateQueries({ queryKey: ["global", "overview"] })
     },
   })
 }

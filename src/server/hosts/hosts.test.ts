@@ -328,6 +328,9 @@ describe("hosts domain, beacon & HTTP proxy", () => {
       id: "local",
       instanceId: "inst-old",
       displayName: "Old-Mac",
+      expiresAt: null,
+      icon: null,
+      iconColor: null,
       updatedAt: 1000,
     })
     const remotes = store.listRemoteHosts()
@@ -478,7 +481,7 @@ describe("hosts domain, beacon & HTTP proxy", () => {
     )
     expect(healthRes.status).toBe(200)
     expect(healthRes.headers.get("x-host-proxy-upstream")).toBe("1")
-    expect(await healthRes.json()).toEqual({ ok: true })
+    expect(await healthRes.json()).toMatchObject({ ok: true })
 
     const testRes = await fetch(`http://127.0.0.1:${hubPort}/api/hosts/test`, {
       method: "POST",

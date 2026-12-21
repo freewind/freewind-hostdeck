@@ -54,6 +54,7 @@ import type { FreewindFsIndexClient } from "./fs-index/client"
 import { createFsIndexApp } from "./fs-index/handlers"
 import { createGeminiApp } from "./gemini/handlers"
 import { createGlobalApp } from "./global/handlers"
+import { createSpeedtestApp } from "./global/speedtest"
 import { createHardwareApp } from "./hardware/handlers"
 import { createHealthApp } from "./health/handlers"
 import { createHostsApp } from "./hosts/handlers"
@@ -185,6 +186,7 @@ export const createApp = (injected?: {
     createFirewallApp(),
     createWireguardApp(hostStore),
     createGlobalApp(hostStore),
+    createSpeedtestApp(),
     createFlClashApp(),
     createMihomoTrafficApp(),
     createDashboardApp(),

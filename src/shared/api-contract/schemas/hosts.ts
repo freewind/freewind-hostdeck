@@ -1,5 +1,13 @@
-import { HOST_BEACON_APP, HOST_LIMITS } from "@shared/hosts"
+import {
+  HOST_BEACON_APP,
+  HOST_ICON_COLOR_KEYS,
+  HOST_ICON_KEYS,
+  HOST_LIMITS,
+} from "@shared/hosts"
 import { z } from "zod"
+
+export const HostIconKeySchema = z.enum(HOST_ICON_KEYS)
+export const HostIconColorSchema = z.enum(HOST_ICON_COLOR_KEYS)
 
 export const HostSourceSchema = z.enum(["manual", "lan"])
 
@@ -17,6 +25,9 @@ export const LocalHostInfoSchema = z.object({
   port: z.number().int(),
   primaryIp: z.string().nullable(),
   interfaces: z.array(HostInterfaceOptionSchema),
+  expiresAt: z.number().int().nullable(),
+  icon: HostIconKeySchema.nullable(),
+  iconColor: HostIconColorSchema.nullable(),
 })
 
 export const UpdateLocalHostBodySchema = z.object({
@@ -25,6 +36,9 @@ export const UpdateLocalHostBodySchema = z.object({
     .trim()
     .min(1, "主机名称不能为空")
     .max(HOST_LIMITS.maxNameLength),
+  expiresAt: z.number().int().nullable().optional(),
+  icon: HostIconKeySchema.nullable().optional(),
+  iconColor: HostIconColorSchema.nullable().optional(),
 })
 
 export const RemoteHostSummarySchema = z.object({
@@ -38,6 +52,9 @@ export const RemoteHostSummarySchema = z.object({
   position: z.number().int(),
   createdAt: z.number(),
   updatedAt: z.number(),
+  expiresAt: z.number().int().nullable(),
+  icon: HostIconKeySchema.nullable(),
+  iconColor: HostIconColorSchema.nullable(),
 })
 
 export const DiscoveredHostItemSchema = z.object({
@@ -87,6 +104,9 @@ export const CreateHostBodySchema = z.object({
   source: HostSourceSchema.default("manual"),
   instanceId: z.string().nullable().optional(),
   enabled: z.boolean().default(true),
+  expiresAt: z.number().int().nullable().optional(),
+  icon: HostIconKeySchema.nullable().optional(),
+  iconColor: HostIconColorSchema.nullable().optional(),
 })
 
 export const UpdateHostBodySchema = z.object({
@@ -111,6 +131,9 @@ export const UpdateHostBodySchema = z.object({
   /** 传 undefined 保留原密码；传空串可清空密码；传非空串则更新密码。 */
   enabled: z.boolean().optional(),
   position: z.number().int().min(0).optional(),
+  expiresAt: z.number().int().nullable().optional(),
+  icon: HostIconKeySchema.nullable().optional(),
+  iconColor: HostIconColorSchema.nullable().optional(),
 })
 
 export const HostIdPathParamsSchema = z.object({

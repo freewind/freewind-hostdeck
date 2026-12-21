@@ -71,10 +71,6 @@ export const GlobalAlertsPage = ({
             />
           </div>
         </div>
-        <p className="text-xs text-muted-foreground">
-          汇总各主机的离线、磁盘水位告警、服务异常、fail2ban 封禁、SSH
-          待加固项与版本差异；必要时可对单台主机定向执行确认操作。
-        </p>
       </header>
 
       <div className="space-y-4 overflow-y-auto p-4">

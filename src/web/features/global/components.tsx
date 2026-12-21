@@ -80,3 +80,62 @@ export const DiskBar = ({
     </span>
   </div>
 )
+
+/**
+ * 全局对比大表（双向 sticky：顶部表头 + 左侧首列）统一容器与样式。
+ * 直接使用原生 table，绕开 shadcn Table 内置 overflow-x-auto 包装层对 sticky top-0 的裁切。
+ */
+export const MATRIX_BODY_CLASS =
+  "flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden p-4"
+export const MATRIX_CARD_CLASS =
+  "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card"
+export const MATRIX_SCROLL_CLASS = "min-h-0 min-w-0 flex-1 overflow-auto"
+export const MATRIX_TABLE_CLASS = "w-max min-w-full border-collapse text-xs"
+export const MATRIX_THEAD_CLASS =
+  "sticky top-0 z-20 bg-background shadow-[0_1px_0_0_var(--color-border)]"
+export const MATRIX_CORNER_TH_CLASS =
+  "sticky left-0 top-0 z-30 bg-background px-3 py-2 text-left font-medium text-muted-foreground shadow-[1px_0_0_0_var(--color-border)] whitespace-nowrap"
+export const MATRIX_COL_TH_CLASS =
+  "bg-background px-3 py-2 text-left align-top font-medium"
+export const MATRIX_ROW_TD_CLASS =
+  "sticky left-0 z-10 bg-background px-3 py-2 font-medium shadow-[1px_0_0_0_var(--color-border)] whitespace-nowrap"
+export const MATRIX_CELL_CLASS = "px-3 py-2 align-top text-xs"
+export const MATRIX_TR_CLASS =
+  "border-b transition-colors last:border-b-0 hover:bg-muted/40"
+
+/** 多条目单元格：每行一项，隐藏滚动条但可向右拖选/横划看全文（hover 亦可看完整值）。 */
+export const MatrixLines = ({
+  text,
+  mono,
+}: {
+  text: string
+  mono?: boolean
+}) => {
+  if (text === "—") {
+    return <span className="text-muted-foreground">—</span>
+  }
+  const lines = text.split("\n").filter((line) => line.length > 0)
+  const seen = new Map<string, number>()
+  const keyed = lines.map((line) => {
+    const count = (seen.get(line) ?? 0) + 1
+    seen.set(line, count)
+    return { key: count === 1 ? line : `${line}#${count}`, line }
+  })
+  return (
+    <div
+      className={
+        mono ? "flex flex-col gap-0.5 font-mono" : "flex flex-col gap-0.5"
+      }
+    >
+      {keyed.map(({ key, line }) => (
+        <div
+          key={key}
+          className="overflow-x-auto whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          title={line}
+        >
+          {line}
+        </div>
+      ))}
+    </div>
+  )
+}

@@ -60,7 +60,7 @@ import { Badge } from "@/registry-reui/bases/base/reui/badge"
 /** 端口卡只做摘要：完整列表在「网络管理 → 端口管理」，卡片里不再自己滚。 */
 const PORT_SUMMARY_LIMIT = 6
 
-export const DashboardPage = () => {
+export const DashboardPage = ({ expirySlot }: { expirySlot?: ReactNode }) => {
   const model = useDashboard()
   const navigate = useNavigate()
 
@@ -191,6 +191,9 @@ export const DashboardPage = () => {
           ) : (
             <Skeleton className="h-4 w-64" />
           )}
+          {expirySlot ? (
+            <div className="ml-auto flex items-center gap-2">{expirySlot}</div>
+          ) : null}
         </div>
 
         {overview ? (
