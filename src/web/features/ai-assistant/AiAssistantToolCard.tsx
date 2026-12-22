@@ -1,7 +1,7 @@
+import { CodeBlock } from "@freewind-ui/components/code-block"
 import { Badge } from "@freewind-ui/primitives/badge"
 import type { CustomToolRendererProps } from "@web/components/vendor/agent-elements/types"
 import { Link2 } from "lucide-react"
-import { CodeBlock } from "@/registry-reui/bases/base/reui/code-block/code-block"
 
 /** 后端工具结果是 pi 的 `{ content: [{ type, text }], details }` 形状。 */
 const unwrapToolOutput = (output: unknown): unknown => {
@@ -77,7 +77,7 @@ export const AiAssistantToolCard = (props: CustomToolRendererProps) => {
         <Badge variant={badgeVariant}>{badgeLabel}</Badge>
       </div>
       {body !== undefined && body !== null && props.status !== "pending" ? (
-        <CodeBlock code={summarize(body)} language="text" wrap />
+        <CodeBlock code={summarize(body)} lang="text" wrap />
       ) : null}
     </div>
   )

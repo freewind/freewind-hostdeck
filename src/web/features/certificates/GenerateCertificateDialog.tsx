@@ -1,3 +1,4 @@
+import { CodeBlock } from "@freewind-ui/components/code-block"
 import {
   Alert,
   AlertDescription,
@@ -28,7 +29,6 @@ import { ActionButton } from "@web/components/custom/ActionButton"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { useState } from "react"
 import { toast } from "sonner"
-import { CodeBlock } from "@/registry-reui/bases/base/reui/code-block/code-block"
 import { GENERATE_PURPOSE_LABELS } from "./format"
 import { useGenerateCertificate } from "./queries"
 
@@ -152,7 +152,7 @@ export const GenerateCertificateDialog = (
                 {partialResult.manualTrustCommand ? (
                   <CodeBlock
                     code={partialResult.manualTrustCommand}
-                    language="bash"
+                    lang="bash"
                     wrap
                   />
                 ) : null}

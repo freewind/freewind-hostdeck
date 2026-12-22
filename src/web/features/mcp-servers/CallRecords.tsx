@@ -1,3 +1,4 @@
+import { CodeBlock } from "@freewind-ui/components/code-block"
 import { Badge } from "@freewind-ui/primitives/badge"
 import {
   Empty,
@@ -11,7 +12,6 @@ import type { McpCallRecord } from "@shared/api-contract"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { History } from "lucide-react"
 import { useState } from "react"
-import { CodeBlock } from "@/registry-reui/bases/base/reui/code-block/code-block"
 import {
   CALL_STATUS_LABELS,
   CALL_STATUS_VARIANTS,
@@ -131,7 +131,7 @@ export const CallRecords = (props: { serverId: string | null }) => {
                     <span className="text-xs font-medium">入参</span>
                     <CodeBlock
                       code={prettyJson(record.request)}
-                      language="json"
+                      lang="json"
                       wrap
                     />
                   </div>

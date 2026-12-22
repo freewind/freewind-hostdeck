@@ -1,10 +1,10 @@
-import { CodeBlock } from "@/registry-reui/bases/base/reui/code-block/code-block"
+import { CodeBlock } from "@freewind-ui/components/code-block"
 
 export const PlainYaml = (props: { content: string }) => (
-  <CodeBlock code={props.content} language="yaml" highlight={false} wrap />
+  <CodeBlock code={props.content} lang="yaml" highlight={false} wrap />
 )
 
 export const YamlHighlight = (props: { content: string; fileName: string }) => {
   void props.fileName
-  return <CodeBlock code={props.content} language="yaml" showLineNumbers wrap />
+  return <CodeBlock code={props.content} lang="yaml" showLineNumbers wrap />
 }

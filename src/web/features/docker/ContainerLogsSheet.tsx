@@ -1,3 +1,4 @@
+import { CodeBlock } from "@freewind-ui/components/code-block"
 import {
   Alert,
   AlertDescription,
@@ -24,7 +25,6 @@ import {
   useDockerContainerLogsQuery,
 } from "@web/features/docker/queries"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
-import { CodeBlock } from "@/registry-reui/bases/base/reui/code-block/code-block"
 
 type ContainerLogsSheetProps = {
   container: DockerContainer | null
@@ -113,11 +113,7 @@ export const ContainerLogsSheet = (props: ContainerLogsSheetProps) => {
                 </p>
               ) : null}
               {/* 窄屏在抽屉内局部滚动：长行折行而不是把页面撑宽 */}
-              <CodeBlock
-                code={logs.data.lines.join("\n")}
-                language="text"
-                wrap
-              />
+              <CodeBlock code={logs.data.lines.join("\n")} lang="text" wrap />
             </>
           ) : (
             <p className="text-sm text-muted-foreground">

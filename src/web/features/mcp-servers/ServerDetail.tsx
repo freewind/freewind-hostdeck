@@ -1,3 +1,4 @@
+import { CodeBlock } from "@freewind-ui/components/code-block"
 import {
   Alert,
   AlertDescription,
@@ -15,7 +16,6 @@ import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { ArrowLeft, Copy, Pencil, Plug, PlugZap, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
-import { CodeBlock } from "@/registry-reui/bases/base/reui/code-block/code-block"
 import { CallRecords } from "./CallRecords"
 import {
   CONNECTION_LABELS,
@@ -98,11 +98,11 @@ const ConfigSummary = (props: { server: McpServer }) => {
       {config.transport === "stdio" ? (
         <CodeBlock
           code={`${[config.command, ...config.args].join(" ")}${config.cwd ? `\n\n工作目录：${config.cwd}` : ""}`}
-          language="bash"
+          lang="bash"
           wrap
         />
       ) : (
-        <CodeBlock code={config.url} language="text" wrap />
+        <CodeBlock code={config.url} lang="text" wrap />
       )}
       {config.transport === "stdio" && config.env.length > 0 ? (
         <div className="flex min-w-0 flex-col gap-1">

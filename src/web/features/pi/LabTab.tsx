@@ -1,3 +1,4 @@
+import { CodeBlock } from "@freewind-ui/components/code-block"
 import { IdeaEditor } from "@freewind-ui/components/idea-editor"
 import { Button } from "@freewind-ui/primitives/button"
 import {
@@ -35,7 +36,6 @@ import {
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
-import { CodeBlock } from "@/registry-reui/bases/base/reui/code-block/code-block"
 import { usePiModels } from "./queries"
 
 /**
@@ -476,12 +476,12 @@ export const LabTab = ({
           <p role="status">
             {run.data.status}：{run.data.message}
           </p>
-          <CodeBlock code={run.data.text} language="text" wrap />
+          <CodeBlock code={run.data.text} lang="text" wrap />
           <details>
             <summary>Thinking 输出</summary>
             <CodeBlock
               code={run.data.thinking || "没有可见思考内容，不代表不支持思考"}
-              language="text"
+              lang="text"
               wrap
             />
           </details>
@@ -489,7 +489,7 @@ export const LabTab = ({
             <summary>输入及实际发送的脱敏 payload</summary>
             <CodeBlock
               code={`${run.data.input}\n${run.data.payload}`}
-              language="text"
+              lang="text"
               wrap
             />
           </details>
@@ -502,11 +502,7 @@ export const LabTab = ({
                 {sample.requestedThinking} / 请求 {sample.requestedMaxTokens}{" "}
                 tokens：{sample.status}；停止原因 {sample.stopReason ?? "未知"}
               </p>
-              <CodeBlock
-                code={sample.sentParameters ?? ""}
-                language="text"
-                wrap
-              />
+              <CodeBlock code={sample.sentParameters ?? ""} lang="text" wrap />
             </div>
           ))}
         </article>

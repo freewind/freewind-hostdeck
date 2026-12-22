@@ -1,3 +1,4 @@
+import { CodeBlock } from "@freewind-ui/components/code-block"
 import {
   Alert,
   AlertDescription,
@@ -8,7 +9,6 @@ import { Button } from "@freewind-ui/primitives/button"
 import type { McpCallRecord, McpContentBlock } from "@shared/api-contract"
 import { Copy } from "lucide-react"
 import { toast } from "sonner"
-import { CodeBlock } from "@/registry-reui/bases/base/reui/code-block/code-block"
 import {
   CALL_STATUS_LABELS,
   CALL_STATUS_VARIANTS,
@@ -45,11 +45,11 @@ const ContentBlock = (props: { block: McpContentBlock }) => {
   const { block } = props
 
   if (block.type === "text") {
-    return <CodeBlock code={block.text} language="text" wrap />
+    return <CodeBlock code={block.text} lang="text" wrap />
   }
 
   if (block.type === "json") {
-    return <CodeBlock code={prettyJson(block.value)} language="json" wrap />
+    return <CodeBlock code={prettyJson(block.value)} lang="json" wrap />
   }
 
   if (block.type === "image") {
@@ -74,7 +74,7 @@ const ContentBlock = (props: { block: McpContentBlock }) => {
         <span className="min-w-0 truncate font-mono text-xs">{block.uri}</span>
         <span className="text-xs text-muted-foreground">{block.mimeType}</span>
       </div>
-      <CodeBlock code={block.text} language="text" wrap />
+      <CodeBlock code={block.text} lang="text" wrap />
     </div>
   )
 }

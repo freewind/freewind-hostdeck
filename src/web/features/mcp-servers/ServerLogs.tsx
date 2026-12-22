@@ -1,3 +1,4 @@
+import { CodeBlock } from "@freewind-ui/components/code-block"
 import {
   Alert,
   AlertDescription,
@@ -5,7 +6,6 @@ import {
 } from "@freewind-ui/primitives/alert"
 import type { McpServer } from "@shared/api-contract"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { CodeBlock } from "@/registry-reui/bases/base/reui/code-block/code-block"
 import { useMcpLogsQuery } from "./queries"
 
 /**
@@ -55,7 +55,7 @@ export const ServerLogs = (props: { server: McpServer }) => {
               日志较长，只保留并显示最近一段。
             </span>
           ) : null}
-          <CodeBlock code={lines.join("\n")} language="text" wrap />
+          <CodeBlock code={lines.join("\n")} lang="text" wrap />
         </div>
       )}
     </section>

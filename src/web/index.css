@@ -3,12 +3,9 @@
  * Tailwind 工具类（如 ButtonGroup 的 *:data-slot:rounded-r-none / border-l-0）在 utilities 层，
  * 否则未分层的 .style-mira .cn-button 会按其 border-radius 与 border-width 压过这些拼接样式。
  */
-@layer theme, base, components, cn-styles, utilities;
-
 @import "tailwindcss";
 @import "../../../freewind-ui-library/src/ui/tokens.css";
 @source "../../../freewind-ui-library/src/ui";
-@import "./components/vendor/reui/styles/style-mira.css" layer(cn-styles);
 @import "@fontsource-variable/inter";
 @import "./components/vendor/agent-elements/agent-ui.css";
 

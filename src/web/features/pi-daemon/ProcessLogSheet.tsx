@@ -1,3 +1,4 @@
+import { CodeBlock } from "@freewind-ui/components/code-block"
 import {
   Alert,
   AlertDescription,
@@ -20,7 +21,6 @@ import { usePiDaemonLogsQuery } from "@web/features/pi-daemon/queries"
 import { Copy } from "lucide-react"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
-import { CodeBlock } from "@/registry-reui/bases/base/reui/code-block/code-block"
 
 type ProcessLogSheetProps = {
   open: boolean
@@ -142,7 +142,7 @@ export const ProcessLogSheet = (props: ProcessLogSheetProps) => {
                   {keyword ? "没有匹配关键词的日志行" : "日志文件当前为空"}
                 </p>
               ) : (
-                <CodeBlock code={displayedContent} language="text" wrap />
+                <CodeBlock code={displayedContent} lang="text" wrap />
               )}
             </>
           ) : null}

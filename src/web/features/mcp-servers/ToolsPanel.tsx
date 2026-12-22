@@ -1,3 +1,4 @@
+import { CodeBlock } from "@freewind-ui/components/code-block"
 import {
   Alert,
   AlertDescription,
@@ -26,7 +27,6 @@ import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { ChevronRight, Play, Search, Wrench } from "lucide-react"
 import { useState } from "react"
-import { CodeBlock } from "@/registry-reui/bases/base/reui/code-block/code-block"
 import { draftToArgs, emptyDraft, type McpFormDraft } from "./form"
 import { prettyJson, toolRisk } from "./format"
 import { useCallMcpTool } from "./queries"
@@ -139,7 +139,7 @@ const ToolTrial = (props: {
               <span className="text-xs font-medium">将发送的参数</span>
               <CodeBlock
                 code={prettyJson(converted.ok ? converted.args : draft)}
-                language="json"
+                lang="json"
                 wrap
               />
             </div>

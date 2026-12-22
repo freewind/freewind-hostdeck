@@ -1,3 +1,4 @@
+import { CodeBlock } from "@freewind-ui/components/code-block"
 import {
   Alert,
   AlertDescription,
@@ -57,7 +58,6 @@ import {
 } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
-import { CodeBlock } from "@/registry-reui/bases/base/reui/code-block/code-block"
 import { ProxyFormDialog } from "./ProxyFormDialog"
 import { ProxyTable } from "./ProxyTable"
 
@@ -445,7 +445,7 @@ export const FrpPage = () => {
                   aria-label="frpc 配置预览"
                   className="max-h-72 min-w-0 overflow-auto"
                 >
-                  <CodeBlock code={model.toml} language="toml" />
+                  <CodeBlock code={model.toml} lang="toml" />
                 </section>
               </CollapsibleContent>
             </Card>

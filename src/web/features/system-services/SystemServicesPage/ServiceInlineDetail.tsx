@@ -1,3 +1,4 @@
+import { CodeBlock } from "@freewind-ui/components/code-block"
 import {
   Alert,
   AlertDescription,
@@ -35,7 +36,6 @@ import {
 import type { InspectorTab } from "@web/features/system-services/store"
 import { ChevronUp, Copy, FolderOpen } from "lucide-react"
 import { useMemo, useState } from "react"
-import { CodeBlock } from "@/registry-reui/bases/base/reui/code-block/code-block"
 
 type Props = {
   service: SystemService
@@ -189,7 +189,7 @@ const ServiceLogsPane = (props: {
               {keyword ? "没有匹配关键词的日志行" : "日志文件当前为空"}
             </p>
           ) : (
-            <CodeBlock code={displayedContent} language="text" wrap />
+            <CodeBlock code={displayedContent} lang="text" wrap />
           )}
         </>
       ) : null}
@@ -403,7 +403,7 @@ export const ServiceInlineDetail = ({
                 </Button>
               </div>
             </div>
-            <CodeBlock code={service.plist} language="xml" wrap />
+            <CodeBlock code={service.plist} lang="xml" wrap />
           </TabsContent>
         </Tabs>
       </div>
