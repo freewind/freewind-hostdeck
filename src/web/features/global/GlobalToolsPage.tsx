@@ -334,7 +334,7 @@ export const GlobalToolsPage = ({
               <table className={MATRIX_TABLE_CLASS}>
                 <thead className={MATRIX_THEAD_CLASS}>
                   <tr>
-                    <th className={`${MATRIX_CORNER_TH_CLASS} min-w-48`}>
+                    <th className={`${MATRIX_CORNER_TH_CLASS} min-w-64`}>
                       工具 / 命令（{rows.length}）
                     </th>
                     {hosts.map((host) => {
@@ -401,7 +401,7 @@ export const GlobalToolsPage = ({
                     rows.map((row) => (
                       <tr key={row.id} className={MATRIX_TR_CLASS}>
                         <td className={MATRIX_ROW_TD_CLASS}>
-                          <div className="flex flex-col gap-0.5">
+                          <div className="flex max-w-80 flex-col gap-0.5">
                             <div className="flex items-center gap-1.5">
                               <span className="font-mono font-semibold">
                                 {row.name}
@@ -415,7 +415,13 @@ export const GlobalToolsPage = ({
                                 </Badge>
                               ) : null}
                             </div>
-                            <span className="text-[11px] font-normal text-muted-foreground">
+                            <span
+                              className="truncate text-[11px] font-normal text-muted-foreground"
+                              title={row.description}
+                            >
+                              {row.description}
+                            </span>
+                            <span className="truncate text-[10px] font-normal text-muted-foreground/80">
                               {TOOL_CATEGORY_LABELS[row.category]}
                               {row.usedBy.length > 0
                                 ? ` · ${row.usedBy.join("、")}`
