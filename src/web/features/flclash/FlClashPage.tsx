@@ -6,7 +6,6 @@ import {
   TabsList,
   TabsTrigger,
 } from "@freewind-ui/primitives/tabs"
-import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import type {
   FlClashAvailability,
   FlClashClientKind,
@@ -220,18 +219,18 @@ const FlClashTabNav = (props: {
   tab: FlClashTab
   selectTab: (tab: FlClashTab) => void
 }) => (
-  <ToggleGroup
-    className="flex-wrap"
-    value={[props.tab]}
-    onValueChange={(values) => {
-      const next = values[0]
-      if (next) props.selectTab(next as FlClashTab)
+  <Tabs
+    value={props.tab}
+    onValueChange={(next) => {
+      if (typeof next === "string") props.selectTab(next as FlClashTab)
     }}
   >
-    {FLCLASH_TABS.map((item) => (
-      <ToggleGroupItem key={item.key} value={item.key} className="px-3">
-        {item.label}
-      </ToggleGroupItem>
-    ))}
-  </ToggleGroup>
+    <TabsList className="flex-wrap">
+      {FLCLASH_TABS.map((item) => (
+        <TabsTrigger key={item.key} value={item.key}>
+          {item.label}
+        </TabsTrigger>
+      ))}
+    </TabsList>
+  </Tabs>
 )

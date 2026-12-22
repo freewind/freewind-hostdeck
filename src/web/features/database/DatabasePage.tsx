@@ -38,6 +38,7 @@ import {
 } from "@freewind-ui/primitives/empty"
 import { Label } from "@freewind-ui/primitives/label"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import { Tabs, TabsList, TabsTrigger } from "@freewind-ui/primitives/tabs"
 import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import type { DatabaseScope, DatabaseTable } from "@shared/api-contract"
 import { describeError } from "@shared/format"
@@ -538,18 +539,18 @@ const DatabaseTabNav = (props: {
   tab: DatabaseTab
   selectTab: (tab: DatabaseTab) => void
 }) => (
-  <ToggleGroup
-    className="flex-wrap"
-    value={[props.tab]}
-    onValueChange={(values) => {
-      const next = values[0]
-      if (next) props.selectTab(next as DatabaseTab)
+  <Tabs
+    value={props.tab}
+    onValueChange={(next) => {
+      if (typeof next === "string") props.selectTab(next as DatabaseTab)
     }}
   >
-    {DATABASE_TABS.map((item) => (
-      <ToggleGroupItem key={item.key} value={item.key} className="px-3">
-        {item.label}
-      </ToggleGroupItem>
-    ))}
-  </ToggleGroup>
+    <TabsList className="flex-wrap">
+      {DATABASE_TABS.map((item) => (
+        <TabsTrigger key={item.key} value={item.key}>
+          {item.label}
+        </TabsTrigger>
+      ))}
+    </TabsList>
+  </Tabs>
 )

@@ -7,7 +7,7 @@ import {
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import { Separator } from "@freewind-ui/primitives/separator"
-import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
+import { Tabs, TabsList, TabsTrigger } from "@freewind-ui/primitives/tabs"
 import type { McpServer } from "@shared/api-contract"
 import { ActionButton } from "@web/components/custom/ActionButton"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
@@ -275,23 +275,23 @@ export const ServerDetail = (props: ServerDetailProps) => {
           </p>
         ) : null}
 
-        <ToggleGroup
-          className="flex-wrap"
-          value={[props.tab]}
-          onValueChange={(values) => {
-            const next = values[0]
-            if (next) props.onSelectTab(next as McpTab)
+        <Tabs
+          value={props.tab}
+          onValueChange={(next) => {
+            if (typeof next === "string") props.onSelectTab(next as McpTab)
           }}
         >
-          {MCP_TABS.map((item) => (
-            <ToggleGroupItem key={item.key} value={item.key} className="px-3">
-              {item.label}
-              {item.key === "tools" && counts.tools > 0
-                ? ` ${counts.tools}`
-                : ""}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+          <TabsList className="flex-wrap">
+            {MCP_TABS.map((item) => (
+              <TabsTrigger key={item.key} value={item.key}>
+                {item.label}
+                {item.key === "tools" && counts.tools > 0
+                  ? ` ${counts.tools}`
+                  : ""}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
       </header>
 
       <div className="min-h-0 min-w-0 flex-1 overflow-auto p-4">

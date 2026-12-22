@@ -5,7 +5,7 @@ import {
 } from "@freewind-ui/primitives/alert"
 import { Button } from "@freewind-ui/primitives/button"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
-import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
+import { Tabs, TabsList, TabsTrigger } from "@freewind-ui/primitives/tabs"
 import type { CaddyRule, CaddyRuleInput } from "@shared/api-contract"
 import { ActionButton } from "@web/components/custom/ActionButton"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
@@ -341,18 +341,18 @@ const CaddyTabNav = (props: {
   tab: CaddyTab
   selectTab: (tab: CaddyTab) => void
 }) => (
-  <ToggleGroup
-    className="flex-wrap"
-    value={[props.tab]}
-    onValueChange={(values) => {
-      const next = values[0]
-      if (next) props.selectTab(next as CaddyTab)
+  <Tabs
+    value={props.tab}
+    onValueChange={(next) => {
+      if (typeof next === "string") props.selectTab(next as CaddyTab)
     }}
   >
-    {CADDY_TABS.map((item) => (
-      <ToggleGroupItem key={item.key} value={item.key} className="px-3">
-        {item.label}
-      </ToggleGroupItem>
-    ))}
-  </ToggleGroup>
+    <TabsList className="flex-wrap">
+      {CADDY_TABS.map((item) => (
+        <TabsTrigger key={item.key} value={item.key}>
+          {item.label}
+        </TabsTrigger>
+      ))}
+    </TabsList>
+  </Tabs>
 )

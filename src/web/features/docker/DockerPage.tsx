@@ -5,7 +5,7 @@ import {
   AlertTitle,
 } from "@freewind-ui/primitives/alert"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
-import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
+import { Tabs, TabsList, TabsTrigger } from "@freewind-ui/primitives/tabs"
 import type {
   DockerContainersResponse,
   DockerOverview,
@@ -249,18 +249,18 @@ const DockerTabNav = (props: {
   tab: DockerTab
   selectTab: (tab: DockerTab) => void
 }) => (
-  <ToggleGroup
-    className="flex-wrap"
-    value={[props.tab]}
-    onValueChange={(values) => {
-      const next = values[0]
-      if (next) props.selectTab(next as DockerTab)
+  <Tabs
+    value={props.tab}
+    onValueChange={(next) => {
+      if (typeof next === "string") props.selectTab(next as DockerTab)
     }}
   >
-    {DOCKER_TABS.map((item) => (
-      <ToggleGroupItem key={item.key} value={item.key} className="px-3">
-        {item.label}
-      </ToggleGroupItem>
-    ))}
-  </ToggleGroup>
+    <TabsList className="flex-wrap">
+      {DOCKER_TABS.map((item) => (
+        <TabsTrigger key={item.key} value={item.key}>
+          {item.label}
+        </TabsTrigger>
+      ))}
+    </TabsList>
+  </Tabs>
 )
