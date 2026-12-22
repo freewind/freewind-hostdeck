@@ -20,7 +20,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "generate:openapi": "tsx scripts/generate-openapi.ts",
-    "prepare": "husky"
+    "prepare": "husky",
+    "version:check": "node ~/.agents/skills/semantic-version/scripts/bump-version.mjs . --dry-run",
+    "release": "node ~/.agents/skills/semantic-version/scripts/bump-version.mjs . --commit --tag"
   },
   "lint-staged": {
     "**/*.{js,ts,tsx,json}": "biome check --no-errors-on-unmatched"
