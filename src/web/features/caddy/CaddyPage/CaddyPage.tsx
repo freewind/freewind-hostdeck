@@ -342,7 +342,6 @@ const CaddyTabNav = (props: {
   selectTab: (tab: CaddyTab) => void
 }) => (
   <ToggleGroup
-    variant="outline"
     className="flex-wrap"
     value={[props.tab]}
     onValueChange={(values) => {

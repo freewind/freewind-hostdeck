@@ -77,7 +77,6 @@ export const ProcessLogSheet = (props: ProcessLogSheetProps) => {
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-5">
           <div className="flex flex-wrap items-center gap-2">
             <ToggleGroup
-              variant="outline"
               size="sm"
               value={[stream]}
               onValueChange={(values) => {

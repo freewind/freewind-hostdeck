@@ -276,7 +276,6 @@ export const ServerDetail = (props: ServerDetailProps) => {
         ) : null}
 
         <ToggleGroup
-          variant="outline"
           className="flex-wrap"
           value={[props.tab]}
           onValueChange={(values) => {

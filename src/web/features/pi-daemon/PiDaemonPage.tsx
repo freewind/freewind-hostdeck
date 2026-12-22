@@ -124,7 +124,6 @@ export const PiDaemonPage = () => {
                 setStatusFilter(next as ProcessStatusFilter)
               }
             }}
-            variant="outline"
             size="sm"
           >
             {PROCESS_STATUS_FILTERS.map((item) => (

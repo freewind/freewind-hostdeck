@@ -272,7 +272,6 @@ export const DatabasePage = () => {
               <div className="flex flex-col gap-1">
                 <Label>库</Label>
                 <ToggleGroup
-                  variant="outline"
                   value={[model.database]}
                   disabled={dirty}
                   onValueChange={(values) => {
@@ -540,7 +539,6 @@ const DatabaseTabNav = (props: {
   selectTab: (tab: DatabaseTab) => void
 }) => (
   <ToggleGroup
-    variant="outline"
     className="flex-wrap"
     value={[props.tab]}
     onValueChange={(values) => {

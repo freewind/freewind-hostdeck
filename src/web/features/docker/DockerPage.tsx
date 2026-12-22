@@ -250,7 +250,6 @@ const DockerTabNav = (props: {
   selectTab: (tab: DockerTab) => void
 }) => (
   <ToggleGroup
-    variant="outline"
     className="flex-wrap"
     value={[props.tab]}
     onValueChange={(values) => {

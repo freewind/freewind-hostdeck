@@ -186,7 +186,6 @@ export const ExportReuseDialog = (props: {
                   复用方式
                 </span>
                 <ToggleGroup
-                  variant="outline"
                   size="sm"
                   value={[effectiveFormat]}
                   onValueChange={(values) => {
@@ -209,7 +208,6 @@ export const ExportReuseDialog = (props: {
                 规则集来源
               </span>
               <ToggleGroup
-                variant="outline"
                 size="sm"
                 value={[source]}
                 onValueChange={(values) => {

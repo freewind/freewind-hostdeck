@@ -200,7 +200,6 @@ export const JobFormDialog = ({
                     setTriggerType(picked)
                   }
                 }}
-                variant="outline"
                 size="sm"
               >
                 <ToggleGroupItem value="cron">Cron 表达式</ToggleGroupItem>

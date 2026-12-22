@@ -287,7 +287,6 @@ export const BackupsPanel = () => {
           ) : null}
 
           <ToggleGroup
-            variant="outline"
             className="flex-wrap"
             value={[model.source]}
             onValueChange={(values) => {

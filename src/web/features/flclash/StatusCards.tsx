@@ -162,7 +162,6 @@ export const StatusCards = ({
         </CardHeader>
         <CardContent>
           <ToggleGroup
-            variant="outline"
             size="sm"
             value={currentMode ? [currentMode] : []}
             onValueChange={(values) => void handleModeChange(values)}

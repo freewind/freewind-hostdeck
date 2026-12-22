@@ -329,7 +329,6 @@ export const SystemServicesPage = () => {
 
         <div className="flex flex-wrap items-center gap-2">
           <ToggleGroup
-            variant="outline"
             size="sm"
             className="flex-wrap"
             value={[model.stateFilter]}
@@ -354,7 +353,6 @@ export const SystemServicesPage = () => {
           </ToggleGroup>
 
           <ToggleGroup
-            variant="outline"
             size="sm"
             className="flex-wrap"
             value={[model.scopeFilter]}

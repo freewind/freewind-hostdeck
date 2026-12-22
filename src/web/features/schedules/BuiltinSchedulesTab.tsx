@@ -263,7 +263,6 @@ export const BuiltinSchedulesTab = () => {
             const picked = next[0] as StatusFilter | undefined
             if (picked) setFilter(picked)
           }}
-          variant="outline"
           size="sm"
         >
           <ToggleGroupItem value="all">全部</ToggleGroupItem>

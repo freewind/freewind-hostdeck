@@ -124,7 +124,6 @@ export const ProcessesPage = () => {
               const next = values[0]
               if (next !== undefined) model.setScope(next as ProcessScope)
             }}
-            variant="outline"
             size="sm"
           >
             {PROCESS_SCOPES.map((item) => (
