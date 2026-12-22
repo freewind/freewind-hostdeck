@@ -92,11 +92,7 @@ export const DesktopResizableShell = ({
         >
           {children}
         </ResizablePanel>
-        <ResizableHandle
-          withHandle
-          aria-label="调整主界面宽度"
-          className="transition-colors after:w-2 hover:bg-foreground/30 data-[separator=active]:bg-primary"
-        />
+        <ResizableHandle withHandle aria-label="调整主界面宽度" />
         <ResizablePanel
           id={SPACER_PANEL_ID}
           defaultSize={spacerDefaultSize}

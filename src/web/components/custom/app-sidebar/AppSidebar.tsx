@@ -4,19 +4,15 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@freewind-ui/primitives/collapsible"
+import { Input } from "@freewind-ui/primitives/input"
 import {
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
 } from "@freewind-ui/primitives/resizable"
+import { ScrollArea } from "@freewind-ui/primitives/scroll-area"
 import { FEATURE_LABELS, type FeatureKey } from "@shared/features"
 import { HighlightText } from "@web/components/custom/HighlightText"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@web/components/ui/input-group"
 import {
   Sidebar,
   SidebarContent,
@@ -63,7 +59,6 @@ import {
   Sparkles,
   Wifi,
   Wrench,
-  X,
 } from "lucide-react"
 import { type ReactNode, useEffect, useRef, useState } from "react"
 import type {
@@ -594,118 +589,112 @@ export const AppSidebar = ({
       </SidebarHeader>
 
       <div className="border-b px-2.5 py-2">
-        <InputGroup className="h-8">
-          <InputGroupAddon>
-            <Search aria-hidden="true" />
-          </InputGroupAddon>
-          <InputGroupInput
-            ref={searchInputRef}
-            aria-label="搜索功能"
-            placeholder="搜索功能…"
-            value={searchQuery}
-            onChange={(event) => setSearchQuery(event.target.value)}
-            className="text-xs"
-          />
-          {searchQuery ? (
-            <InputGroupAddon align="inline-end">
-              <InputGroupButton
-                size="icon-xs"
-                aria-label="清空搜索"
-                onClick={() => setSearchQuery("")}
-              >
-                <X aria-hidden="true" />
-              </InputGroupButton>
-            </InputGroupAddon>
-          ) : null}
-        </InputGroup>
+        <Input
+          ref={searchInputRef}
+          size="sm"
+          aria-label="搜索功能"
+          placeholder="搜索功能…"
+          value={searchQuery}
+          onChange={(event) => setSearchQuery(event.target.value)}
+          onClear={() => setSearchQuery("")}
+          clearLabel="清空搜索"
+          startAddon={<Search aria-hidden="true" />}
+          clearable
+        />
       </div>
 
-      <SidebarContent className="pb-4">
-        {searching && filteredItems.length === 0 ? (
-          <div className="px-4 py-6 text-center text-xs text-muted-foreground">
-            未找到匹配「{searchQuery.trim()}」的功能
-          </div>
-        ) : null}
+      <SidebarContent className="overflow-hidden p-0">
+        <ScrollArea className="min-h-0 flex-1">
+          <div className="flex flex-col pb-4">
+            {searching && filteredItems.length === 0 ? (
+              <div className="px-4 py-6 text-center text-xs text-muted-foreground">
+                未找到匹配「{searchQuery.trim()}」的功能
+              </div>
+            ) : null}
 
-        {GROUPS.map((group) => {
-          const items = filteredItems.filter((item) => item.group === group.id)
-          if (items.length === 0) return null
+            {GROUPS.map((group) => {
+              const items = filteredItems.filter(
+                (item) => item.group === group.id
+              )
+              if (items.length === 0) return null
 
-          const activeInGroup = items.some((item) => item.key === active)
-          const expanded =
-            searching ||
-            !group.collapsible ||
-            activeInGroup ||
-            !collapsedGroups.includes(group.id)
+              const activeInGroup = items.some((item) => item.key === active)
+              const expanded =
+                searching ||
+                !group.collapsible ||
+                activeInGroup ||
+                !collapsedGroups.includes(group.id)
 
-          if (!group.collapsible) {
-            return (
-              <SidebarGroup key={group.id}>
-                <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
-                <SidebarMenu>
-                  {items.map((feature) => (
-                    <SidebarMenuItem key={feature.key}>
-                      <SidebarMenuButton
-                        isActive={active === feature.key}
-                        tooltip={feature.label}
-                        onClick={() => handleSelectFeature(feature.key)}
-                      >
-                        <feature.icon />
-                        <HighlightText
-                          text={feature.label}
-                          keyword={searchQuery}
-                        />
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  ))}
-                </SidebarMenu>
-              </SidebarGroup>
-            )
-          }
+              if (!group.collapsible) {
+                return (
+                  <SidebarGroup key={group.id}>
+                    <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+                    <SidebarMenu>
+                      {items.map((feature) => (
+                        <SidebarMenuItem key={feature.key}>
+                          <SidebarMenuButton
+                            isActive={active === feature.key}
+                            tooltip={feature.label}
+                            onClick={() => handleSelectFeature(feature.key)}
+                          >
+                            <feature.icon />
+                            <HighlightText
+                              text={feature.label}
+                              keyword={searchQuery}
+                            />
+                          </SidebarMenuButton>
+                        </SidebarMenuItem>
+                      ))}
+                    </SidebarMenu>
+                  </SidebarGroup>
+                )
+              }
 
-          return (
-            <Collapsible
-              key={group.id}
-              open={expanded}
-              onOpenChange={() => {
-                if (!searching) toggleGroup(group.id)
-              }}
-            >
-              <SidebarGroup>
-                <SidebarGroupLabel
-                  render={
-                    <CollapsibleTrigger className="flex w-full cursor-pointer items-center justify-between pr-1 hover:text-foreground">
-                      <span>{group.label}</span>
-                      <ChevronRight
-                        aria-hidden="true"
-                        className={`size-3.5 transition-transform ${expanded ? "rotate-90" : ""}`}
-                      />
-                    </CollapsibleTrigger>
-                  }
-                />
-                <CollapsibleContent>
-                  <SidebarMenu>
-                    {items.map((feature) => (
-                      <SidebarMenuItem key={feature.key}>
-                        <SidebarMenuButton
-                          isActive={active === feature.key}
-                          tooltip={feature.label}
-                          onClick={() => handleSelectFeature(feature.key)}
-                        >
-                          <feature.icon />
-                          <HighlightText
-                            text={feature.label}
-                            keyword={searchQuery}
+              return (
+                <Collapsible
+                  key={group.id}
+                  open={expanded}
+                  onOpenChange={() => {
+                    if (!searching) toggleGroup(group.id)
+                  }}
+                >
+                  <SidebarGroup>
+                    <SidebarGroupLabel
+                      render={
+                        <CollapsibleTrigger className="flex w-full cursor-pointer items-center justify-between pr-1 hover:text-foreground">
+                          <span>{group.label}</span>
+                          <ChevronRight
+                            aria-hidden="true"
+                            className={`size-3.5 transition-transform ${expanded ? "rotate-90" : ""}`}
                           />
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    ))}
-                  </SidebarMenu>
-                </CollapsibleContent>
-              </SidebarGroup>
-            </Collapsible>
-          )
-        })}
+                        </CollapsibleTrigger>
+                      }
+                    />
+                    <CollapsibleContent>
+                      <SidebarMenu>
+                        {items.map((feature) => (
+                          <SidebarMenuItem key={feature.key}>
+                            <SidebarMenuButton
+                              isActive={active === feature.key}
+                              tooltip={feature.label}
+                              onClick={() => handleSelectFeature(feature.key)}
+                            >
+                              <feature.icon />
+                              <HighlightText
+                                text={feature.label}
+                                keyword={searchQuery}
+                              />
+                            </SidebarMenuButton>
+                          </SidebarMenuItem>
+                        ))}
+                      </SidebarMenu>
+                    </CollapsibleContent>
+                  </SidebarGroup>
+                </Collapsible>
+              )
+            })}
+          </div>
+        </ScrollArea>
       </SidebarContent>
     </Sidebar>
   )
@@ -790,10 +779,7 @@ export const AppSidebarLayout = ({
       >
         {sidebar}
       </ResizablePanel>
-      <ResizableHandle
-        aria-label="调整侧边栏宽度"
-        className="transition-colors after:w-2 hover:bg-primary/30 data-[separator=active]:bg-primary"
-      />
+      <ResizableHandle aria-label="调整侧边栏宽度" />
       <ResizablePanel
         id="content"
         minSize={0}

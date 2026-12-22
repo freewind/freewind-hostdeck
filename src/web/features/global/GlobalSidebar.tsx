@@ -1,4 +1,5 @@
 import { Button } from "@freewind-ui/primitives/button"
+import { ScrollArea } from "@freewind-ui/primitives/scroll-area"
 import {
   Sidebar,
   SidebarContent,
@@ -109,24 +110,28 @@ export const GlobalSidebar = ({
         {hostSlot}
       </SidebarHeader>
 
-      <SidebarContent className="pb-4">
-        <SidebarGroup>
-          <SidebarGroupLabel>全局视角</SidebarGroupLabel>
-          <SidebarMenu>
-            {GLOBAL_ITEMS.map((item) => (
-              <SidebarMenuItem key={item.key}>
-                <SidebarMenuButton
-                  isActive={active === item.key}
-                  tooltip={item.label}
-                  onClick={() => handleSelect(item.key)}
-                >
-                  <item.icon />
-                  <span>{item.label}</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            ))}
-          </SidebarMenu>
-        </SidebarGroup>
+      <SidebarContent className="overflow-hidden p-0">
+        <ScrollArea className="min-h-0 flex-1">
+          <div className="flex flex-col pb-4">
+            <SidebarGroup>
+              <SidebarGroupLabel>全局视角</SidebarGroupLabel>
+              <SidebarMenu>
+                {GLOBAL_ITEMS.map((item) => (
+                  <SidebarMenuItem key={item.key}>
+                    <SidebarMenuButton
+                      isActive={active === item.key}
+                      tooltip={item.label}
+                      onClick={() => handleSelect(item.key)}
+                    >
+                      <item.icon />
+                      <span>{item.label}</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroup>
+          </div>
+        </ScrollArea>
       </SidebarContent>
     </Sidebar>
   )
