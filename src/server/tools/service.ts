@@ -133,16 +133,19 @@ export const extractVersionLine = (
     const revMatch = revLine ? /revision:\s*(\S+)/i.exec(revLine) : null
     if (revMatch?.[1]) return revMatch[1].slice(0, 48)
   }
-  // ffmpeg nightly 版本形如 N-122320-g38e89fe502-https://...
-  const nightlyMatch = /version\s+(N-\d+-g[0-9a-f]+)/i.exec(first)
-  if (nightlyMatch?.[1]) return nightlyMatch[1].slice(0, 48)
-  // 截取常见版本号片段，保持单元格简洁可读
-  const verMatch =
-    /\b(?:v|version\s+|ver\.?\s+)?(\d+\.\d+(?:\.\d+)?(?:[-+][\w.]+)?)\b/i.exec(
-      first
-    )
-  if (verMatch?.[1]) {
-    return verMatch[1].slice(0, 48)
+  // 扫描前几行以兼容 eza 等第一行是简介、第二行才是版本号的工具
+  for (const line of lines.slice(0, 6)) {
+    // ffmpeg nightly 版本形如 N-122320-g38e89fe502-https://...
+    const nightlyMatch = /version\s+(N-\d+-g[0-9a-f]+)/i.exec(line)
+    if (nightlyMatch?.[1]) return nightlyMatch[1].slice(0, 48)
+    // 截取常见版本号片段（支持 tmux 3.7a 等带字母后缀的版本）
+    const verMatch =
+      /\b(?:v|version\s+|ver\.?\s+)?(\d+\.\d+(?:\.\d+)?[a-z]?(?:[-+][\w.]+)?)\b/i.exec(
+        line
+      )
+    if (verMatch?.[1]) {
+      return verMatch[1].slice(0, 48)
+    }
   }
   return first.slice(0, 48)
 }

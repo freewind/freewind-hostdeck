@@ -77,6 +77,13 @@ describe("tools catalog & helpers", () => {
     expect(
       extractVersionLine("", "lsof version information:\n    revision: 4.91")
     ).toBe("4.91")
+    expect(
+      extractVersionLine(
+        "eza - A modern, maintained replacement for ls\nv0.23.4 [+git]\nhttps://github.com/eza-community/eza",
+        ""
+      )
+    ).toBe("0.23.4")
+    expect(extractVersionLine("tmux 3.7a", "")).toBe("3.7a")
     expect(extractVersionLine("", "OpenSSH_9.9p1, OpenSSL 3.3.2")).toBe("3.3.2")
     expect(extractVersionLine("", "")).toBeNull()
   })
