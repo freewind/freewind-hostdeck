@@ -18,28 +18,12 @@
     "allowArbitraryExtensions": true,
     "noEmit": true,
     "paths": {
-      "@/registry/bases/base/ui/*": [
-        "./src/web/components/vendor/shadcn/_template/*"
-      ],
-      "@/registry/bases/base/hooks/*": ["./src/web/hooks/*"],
-      "@/app/(create)/components/*": [
-        "./src/web/components/vendor/shadcn/_local/*"
-      ],
-      "@/registry-reui/bases/base/reui/*": [
-        "./src/web/components/vendor/reui/_template/*"
-      ],
-      "@/registry-reui/bases/base/hooks/*": [
-        "./src/web/components/vendor/reui/hooks/*"
-      ],
       "@/components/freewind/*": [
         "./src/web/components/vendor/freewind/_template/*"
       ],
       "@freewind-ui/*": ["../freewind-ui-library/src/ui/*"],
       "@/hooks/*": ["./src/web/hooks/*"],
       "@/lib/*": ["./src/web/lib/*"],
-      "@web/components/ui/*": [
-        "./src/web/components/vendor/shadcn/_template/*"
-      ],
       "@web/*": ["./src/web/*"],
       "@shared/*": ["./src/shared/*"],
       "next/dynamic": ["./src/web/lib/next-dynamic.tsx"],
@@ -54,9 +38,5 @@
     "api-middleware.ts",
     "vite-openapi-docs-plugin.ts"
   ],
-  "exclude": [
-    "src/web/components/vendor/shadcn",
-    "src/web/components/vendor/reui",
-    "src/web/components/vendor/freewind"
-  ]
+  "exclude": ["src/web/components/vendor/freewind"]
 }
