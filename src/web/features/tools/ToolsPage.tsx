@@ -1,0 +1,549 @@
+import type { ToolCategory, ToolStatusItem } from "@shared/api-contract"
+import { ApiRequestError } from "@shared/client-api"
+import { describeError } from "@shared/format"
+import {
+  TOOL_CATEGORY_LABELS,
+  TOOL_CATEGORY_ORDER,
+  TOOL_PACKAGE_MANAGER_LABELS,
+} from "@shared/tools"
+import { PageHeader } from "@web/components/custom/PageHeader"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
+import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
+import { Badge } from "@web/components/ui/badge"
+import { Button } from "@web/components/ui/button"
+import { Card, CardContent } from "@web/components/ui/card"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@web/components/ui/empty"
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@web/components/ui/input-group"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@web/components/ui/select"
+import { Skeleton } from "@web/components/ui/skeleton"
+import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
+import {
+  CheckCircle2,
+  Copy,
+  Download,
+  Loader2,
+  Search,
+  TriangleAlert,
+  Wrench,
+  X,
+  XCircle,
+} from "lucide-react"
+import { useMemo, useState } from "react"
+import { toast } from "sonner"
+import { useToolsOverview } from "./queries"
+
+type StatusFilter = "all" | "missing" | "installed" | "project"
+
+const STATUS_FILTER_OPTIONS: readonly {
+  key: StatusFilter
+  label: string
+}[] = [
+  { key: "all", label: "全部" },
+  { key: "project", label: "项目依赖" },
+  { key: "missing", label: "未安装" },
+  { key: "installed", label: "已安装" },
+]
+
+const isUnknownOutcomeError = (error: unknown): boolean => {
+  if (error instanceof ApiRequestError) return false
+  if (error instanceof Error) {
+    if (error.name === "AbortError" || error.name === "TimeoutError") {
+      return true
+    }
+    return /fetch|network|timeout|abort|econnreset/i.test(error.message)
+  }
+  return false
+}
+
+const copyText = async (text: string, label: string): Promise<void> => {
+  try {
+    await navigator.clipboard.writeText(text)
+    toast.success(`已复制${label}`)
+  } catch {
+    toast.error("复制失败，请手动选中命令复制")
+  }
+}
+
+export const ToolsPage = () => {
+  const autoFocusSearch = usePageSearchAutoFocus()
+  const { overviewQuery, refresh, installMutation } = useToolsOverview()
+  const [keyword, setKeyword] = useState("")
+  const [category, setCategory] = useState<"all" | ToolCategory>("all")
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all")
+  const [hideNotApplicable, setHideNotApplicable] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
+  const [installingIds, setInstallingIds] = useState<ReadonlySet<string>>(
+    () => new Set()
+  )
+  const [installError, setInstallError] = useState<string | null>(null)
+
+  const data = overviewQuery.data
+  const tools = data?.tools ?? []
+
+  const filteredTools = useMemo(() => {
+    const needle = keyword.trim().toLowerCase()
+    return tools.filter((item) => {
+      if (hideNotApplicable && !item.applicable) return false
+      if (category !== "all" && item.category !== category) return false
+      if (statusFilter === "project" && !item.usedByProject) return false
+      if (statusFilter === "missing" && (!item.applicable || item.installed)) {
+        return false
+      }
+      if (statusFilter === "installed" && !item.installed) return false
+      if (!needle) return true
+      return [
+        item.name,
+        item.bin,
+        item.id,
+        item.description,
+        item.usedBy.join(" "),
+        item.path ?? "",
+        item.installCommand ?? "",
+        TOOL_CATEGORY_LABELS[item.category],
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(needle)
+    })
+  }, [tools, keyword, category, statusFilter, hideNotApplicable])
+
+  const groupedTools = useMemo(() => {
+    const map = new Map<ToolCategory, ToolStatusItem[]>()
+    for (const item of filteredTools) {
+      const list = map.get(item.category) ?? []
+      list.push(item)
+      map.set(item.category, list)
+    }
+    return TOOL_CATEGORY_ORDER.filter((key) => map.has(key)).map((key) => ({
+      category: key,
+      label: TOOL_CATEGORY_LABELS[key],
+      items: map.get(key) ?? [],
+    }))
+  }, [filteredTools])
+
+  const handleRefresh = async () => {
+    if (refreshing) return
+    setRefreshing(true)
+    try {
+      await refresh()
+    } catch (error) {
+      toast.error(`刷新工具状态失败：${describeError(error)}`)
+    } finally {
+      setRefreshing(false)
+    }
+  }
+
+  const handleInstall = async (tool: ToolStatusItem) => {
+    if (installingIds.has(tool.id)) return
+    setInstallError(null)
+    setInstallingIds((prev) => new Set(prev).add(tool.id))
+    try {
+      const result = await installMutation.mutateAsync(tool.id)
+      if (result.installed) {
+        toast.success(result.message)
+      } else {
+        toast.message(result.message)
+      }
+    } catch (error) {
+      if (isUnknownOutcomeError(error)) {
+        const msg = `安装「${tool.name}」的连接中断或超时，结果未知，请稍后刷新核实状态`
+        setInstallError(msg)
+        toast.message(msg)
+      } else {
+        const msg = `安装「${tool.name}」失败：${describeError(error)}`
+        setInstallError(msg)
+        toast.error(msg)
+      }
+    } finally {
+      setInstallingIds((prev) => {
+        const next = new Set(prev)
+        next.delete(tool.id)
+        return next
+      })
+    }
+  }
+
+  const summary = data?.summary
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <header className="flex flex-col gap-2 border-b px-4 py-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Wrench className="size-4" />
+          <PageHeader title="常用工具" loading={overviewQuery.isLoading} />
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            {data ? (
+              <>
+                <Badge variant="outline">{data.osLabel}</Badge>
+                <Badge variant="secondary">
+                  {TOOL_PACKAGE_MANAGER_LABELS[data.packageManager]}
+                </Badge>
+              </>
+            ) : null}
+            <RefreshButton
+              onRefresh={() => void handleRefresh()}
+              refreshing={refreshing || overviewQuery.isFetching}
+              disabled={refreshing || overviewQuery.isFetching}
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <InputGroup className="h-8 w-full sm:w-64">
+            <InputGroupAddon>
+              <Search aria-hidden="true" />
+            </InputGroupAddon>
+            <InputGroupInput
+              aria-label="搜索工具"
+              autoFocus={autoFocusSearch}
+              value={keyword}
+              onChange={(event) => setKeyword(event.target.value)}
+              placeholder="搜索 fd / rg / ffmpeg / 功能…"
+              className="text-xs"
+            />
+            {keyword ? (
+              <InputGroupAddon align="inline-end">
+                <InputGroupButton
+                  size="icon-xs"
+                  aria-label="清空搜索"
+                  onClick={() => setKeyword("")}
+                >
+                  <X aria-hidden="true" />
+                </InputGroupButton>
+              </InputGroupAddon>
+            ) : null}
+          </InputGroup>
+
+          <Select
+            value={category}
+            onValueChange={(value) => {
+              if (value) setCategory(value as "all" | ToolCategory)
+            }}
+          >
+            <SelectTrigger className="h-8 w-36 text-xs">
+              <SelectValue>
+                {category === "all"
+                  ? "全部分类"
+                  : TOOL_CATEGORY_LABELS[category]}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">全部分类</SelectItem>
+              {TOOL_CATEGORY_ORDER.map((key) => (
+                <SelectItem key={key} value={key}>
+                  {TOOL_CATEGORY_LABELS[key]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <div className="flex flex-wrap items-center gap-1">
+            {STATUS_FILTER_OPTIONS.map((opt) => (
+              <Button
+                key={opt.key}
+                type="button"
+                variant={statusFilter === opt.key ? "default" : "outline"}
+                size="sm"
+                onClick={() => setStatusFilter(opt.key)}
+              >
+                {opt.label}
+              </Button>
+            ))}
+            <Button
+              type="button"
+              variant={hideNotApplicable ? "secondary" : "outline"}
+              size="sm"
+              onClick={() => setHideNotApplicable((prev) => !prev)}
+            >
+              {hideNotApplicable ? "隐藏不适用" : "显示不适用"}
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+        {overviewQuery.isError ? (
+          <Alert variant="destructive">
+            <TriangleAlert className="size-4" />
+            <AlertTitle>加载工具清单失败</AlertTitle>
+            <AlertDescription>
+              {describeError(overviewQuery.error)}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
+        {installError ? (
+          <Alert variant="destructive">
+            <TriangleAlert className="size-4" />
+            <AlertTitle>安装操作提示</AlertTitle>
+            <AlertDescription className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="break-all">{installError}</span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setInstallError(null)}
+              >
+                关闭
+              </Button>
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
+        {summary ? (
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <Card size="sm">
+              <CardContent className="flex flex-col gap-0.5 py-2.5">
+                <span className="text-xs text-muted-foreground">
+                  适用工具总数
+                </span>
+                <span className="font-mono text-lg font-semibold">
+                  {summary.total}
+                </span>
+              </CardContent>
+            </Card>
+            <Card size="sm">
+              <CardContent className="flex flex-col gap-0.5 py-2.5">
+                <span className="text-xs text-muted-foreground">已安装</span>
+                <span className="font-mono text-lg font-semibold text-emerald-600 dark:text-emerald-400">
+                  {summary.installed}
+                </span>
+              </CardContent>
+            </Card>
+            <Card size="sm">
+              <CardContent className="flex flex-col gap-0.5 py-2.5">
+                <span className="text-xs text-muted-foreground">未安装</span>
+                <span
+                  className={
+                    summary.missing > 0
+                      ? "font-mono text-lg font-semibold text-amber-600 dark:text-amber-400"
+                      : "font-mono text-lg font-semibold"
+                  }
+                >
+                  {summary.missing}
+                </span>
+              </CardContent>
+            </Card>
+            <Card size="sm">
+              <CardContent className="flex flex-col gap-0.5 py-2.5">
+                <span className="text-xs text-muted-foreground">项目依赖</span>
+                <span className="font-mono text-lg font-semibold">
+                  {summary.projectInstalled}/{summary.projectTotal}
+                </span>
+              </CardContent>
+            </Card>
+          </div>
+        ) : null}
+
+        {overviewQuery.isLoading ? (
+          <div className="flex flex-col gap-2">
+            <Skeleton className="h-24 w-full" />
+            <Skeleton className="h-24 w-full" />
+            <Skeleton className="h-24 w-full" />
+          </div>
+        ) : null}
+
+        {data && groupedTools.length === 0 ? (
+          <Empty>
+            <EmptyHeader>
+              <EmptyTitle>没有匹配的工具</EmptyTitle>
+              <EmptyDescription>
+                尝试清空搜索词或调整分类、状态筛选条件。
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        ) : null}
+
+        {groupedTools.map((group) => (
+          <section key={group.category} className="flex flex-col gap-2">
+            <div className="flex items-center gap-2">
+              <h2 className="text-xs font-semibold text-muted-foreground">
+                {group.label}
+              </h2>
+              <Badge variant="secondary" className="font-mono">
+                {group.items.filter((item) => item.installed).length}/
+                {group.items.filter((item) => item.applicable).length}
+              </Badge>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
+              {group.items.map((tool) => {
+                const installing = installingIds.has(tool.id)
+                return (
+                  <Card key={tool.id} size="sm" className="min-w-0">
+                    <CardContent className="flex flex-col gap-2 py-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-mono text-sm font-semibold">
+                              {tool.name}
+                            </span>
+                            {tool.name !== tool.bin ? (
+                              <span className="font-mono text-xs text-muted-foreground">
+                                {tool.bin}
+                              </span>
+                            ) : null}
+                            {tool.usedByProject ? (
+                              <Badge variant="secondary">项目依赖</Badge>
+                            ) : null}
+                          </div>
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            {tool.description}
+                          </p>
+                        </div>
+
+                        <div className="shrink-0">
+                          {!tool.applicable ? (
+                            <Badge variant="outline">不适用</Badge>
+                          ) : tool.installed ? (
+                            <Badge variant="outline" className="gap-1">
+                              <CheckCircle2
+                                className="size-3 text-emerald-600 dark:text-emerald-400"
+                                aria-hidden="true"
+                              />
+                              已安装
+                            </Badge>
+                          ) : (
+                            <Badge variant="secondary" className="gap-1">
+                              <XCircle
+                                className="size-3 text-amber-600 dark:text-amber-400"
+                                aria-hidden="true"
+                              />
+                              未安装
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+
+                      {tool.usedBy.length > 0 ? (
+                        <div className="flex flex-wrap items-center gap-1">
+                          <span className="text-[11px] text-muted-foreground">
+                            用于：
+                          </span>
+                          {tool.usedBy.map((feature) => (
+                            <Badge
+                              key={feature}
+                              variant="outline"
+                              className="text-[11px]"
+                            >
+                              {feature}
+                            </Badge>
+                          ))}
+                        </div>
+                      ) : null}
+
+                      {tool.installed ? (
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-muted-foreground">
+                          {tool.version ? (
+                            <span>版本：{tool.version}</span>
+                          ) : null}
+                          {tool.path ? (
+                            <span className="truncate" title={tool.path}>
+                              {tool.path}
+                            </span>
+                          ) : null}
+                        </div>
+                      ) : tool.applicable ? (
+                        <div className="flex flex-col gap-1.5 pt-0.5">
+                          {tool.installNote && !tool.installable ? (
+                            <p className="text-[11px] text-muted-foreground">
+                              {tool.installNote}
+                            </p>
+                          ) : null}
+                          <div className="flex flex-wrap items-center gap-2">
+                            {tool.installCommand ? (
+                              <div className="flex min-w-0 flex-1 items-center gap-1 rounded border bg-muted/40 px-2 py-1">
+                                <code className="min-w-0 flex-1 truncate font-mono text-[11px]">
+                                  {tool.installCommand}
+                                </code>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon-xs"
+                                  aria-label={`复制 ${tool.name} 安装命令`}
+                                  title="复制安装命令"
+                                  onClick={() =>
+                                    void copyText(
+                                      tool.installCommand ?? "",
+                                      `「${tool.name}」安装命令`
+                                    )
+                                  }
+                                >
+                                  <Copy className="size-3" />
+                                </Button>
+                              </div>
+                            ) : null}
+
+                            {tool.installable ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                disabled={installing}
+                                title={tool.installCommand ?? undefined}
+                                onClick={() => void handleInstall(tool)}
+                              >
+                                {installing ? (
+                                  <>
+                                    <Loader2
+                                      className="size-3.5 animate-spin"
+                                      aria-hidden="true"
+                                    />
+                                    安装中…
+                                  </>
+                                ) : (
+                                  <>
+                                    <Download
+                                      className="size-3.5"
+                                      aria-hidden="true"
+                                    />
+                                    安装
+                                  </>
+                                )}
+                              </Button>
+                            ) : (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                disabled
+                              >
+                                手动安装
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="text-[11px] text-muted-foreground">
+                          仅适用于{" "}
+                          {tool.platforms
+                            ?.map((p) => (p === "darwin" ? "macOS" : "Linux"))
+                            .join(" / ")}
+                        </p>
+                      )}
+                    </CardContent>
+                  </Card>
+                )
+              })}
+            </div>
+          </section>
+        ))}
+      </div>
+    </div>
+  )
+}

@@ -11,6 +11,7 @@ import {
   GlobalServicesResponseSchema,
   GlobalSpeedtestBodySchema,
   GlobalSpeedtestResultSchema,
+  GlobalToolsResponseSchema,
 } from "../schemas/global"
 
 export const globalRoutes = {
@@ -132,6 +133,24 @@ export const globalRoutes = {
         description: "成功",
         content: {
           "application/json": { schema: GlobalFsIndexResponseSchema },
+        },
+      },
+      500: {
+        description: "服务内部错误",
+        content: { "application/json": { schema: ApiErrorSchema } },
+      },
+    },
+  }),
+  tools: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.globalTools),
+    tags: ["global"],
+    summary: "跨主机常用命令行工具与项目依赖 CLI 安装状态对比聚合",
+    responses: {
+      200: {
+        description: "成功",
+        content: {
+          "application/json": { schema: GlobalToolsResponseSchema },
         },
       },
       500: {

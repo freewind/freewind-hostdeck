@@ -30,6 +30,7 @@ export const FEATURE_KEYS = [
   "ssh-security",
   "permissions",
   "certificates",
+  "tools",
   "hosts",
   "self-inspect",
 ] as const
@@ -67,6 +68,7 @@ export const FEATURE_LABELS: Record<FeatureKey, string> = {
   "ssh-security": "SSH 安全",
   permissions: "权限矩阵",
   certificates: "本机证书",
+  tools: "常用工具",
   hosts: "主机设置",
   "self-inspect": "项目分析",
 }

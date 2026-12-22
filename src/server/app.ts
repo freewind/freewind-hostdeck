@@ -111,6 +111,7 @@ import {
 import { createSystemServicesApp } from "./system-services/handlers"
 import { createTasksApp } from "./tasks/handlers"
 import { createTaskRuntime, type TaskRuntime } from "./tasks/runtime"
+import { createToolsApp } from "./tools/handlers"
 import { createTrafficApp } from "./traffic/handlers"
 import { createWireguardApp } from "./wireguard/handlers"
 
@@ -211,6 +212,7 @@ export const createApp = (injected?: {
     createMediaApp(mediaStore, taskRuntime, injected?.fsIndex),
     createTrafficApp(),
     createTasksApp(taskRuntime),
+    createToolsApp(),
     createDatabaseApp(injected?.database ?? createDatabaseService()),
     createCollaborationApp(injected?.collaboration ?? new CollaborationStore()),
     createLogduckApp(),
@@ -295,6 +297,7 @@ export type ServerDomainApps = {
   media: ReturnType<typeof createMediaApp>
   traffic: ReturnType<typeof createTrafficApp>
   tasks: ReturnType<typeof createTasksApp>
+  tools: ReturnType<typeof createToolsApp>
   database: ReturnType<typeof createDatabaseApp>
   collaboration: ReturnType<typeof createCollaborationApp>
   selfInspect: ReturnType<typeof createSelfInspectApp>

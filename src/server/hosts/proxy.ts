@@ -69,7 +69,8 @@ const isStreamingOrLongUpload = (
       targetPath.startsWith(`${API_BASE}/database/backups/upload`) ||
       targetPath.startsWith(`${API_BASE}/ai-assistant/`) ||
       targetPath.startsWith(`${API_BASE}/ai-topics/`) ||
-      targetPath.startsWith(`${API_BASE}/ai-call/`))
+      targetPath.startsWith(`${API_BASE}/ai-call/`) ||
+      targetPath.startsWith(`${API_BASE}/tools/install`))
   ) {
     return true
   }

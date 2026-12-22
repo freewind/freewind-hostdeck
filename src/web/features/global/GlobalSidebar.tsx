@@ -27,6 +27,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Waypoints,
+  Wrench,
 } from "lucide-react"
 import type { ReactNode } from "react"
 import { GLOBAL_PAGE_LABELS, type GlobalPageKey } from "./pages"
@@ -47,6 +48,7 @@ const GLOBAL_ITEMS: readonly {
   { key: "ports", label: GLOBAL_PAGE_LABELS.ports, icon: Plug },
   { key: "security", label: GLOBAL_PAGE_LABELS.security, icon: ShieldCheck },
   { key: "features", label: GLOBAL_PAGE_LABELS.features, icon: Blocks },
+  { key: "tools", label: GLOBAL_PAGE_LABELS.tools, icon: Wrench },
   { key: "speedtest", label: GLOBAL_PAGE_LABELS.speedtest, icon: Gauge },
   { key: "alerts", label: GLOBAL_PAGE_LABELS.alerts, icon: ShieldAlert },
   { key: "topology", label: GLOBAL_PAGE_LABELS.topology, icon: Waypoints },

@@ -60,6 +60,7 @@ import { GlobalSecurityPage } from "@web/features/global/GlobalSecurityPage"
 import { GlobalServicesPage } from "@web/features/global/GlobalServicesPage"
 import { GlobalSidebar } from "@web/features/global/GlobalSidebar"
 import { GlobalSpeedtestPage } from "@web/features/global/GlobalSpeedtestPage"
+import { GlobalToolsPage } from "@web/features/global/GlobalToolsPage"
 import { GlobalTopologyPage } from "@web/features/global/GlobalTopologyPage"
 import {
   type GlobalPageKey,
@@ -93,6 +94,7 @@ import { SchedulesPage } from "@web/features/schedules/SchedulesPage"
 import { SelfInspectPage } from "@web/features/self-inspect/SelfInspectPage"
 import { SystemServicesPage } from "@web/features/system-services/SystemServicesPage"
 import { TaskCenter } from "@web/features/tasks/TaskCenter"
+import { ToolsPage } from "@web/features/tools/ToolsPage"
 import { TrafficPage } from "@web/features/traffic/TrafficPage"
 import { SshSecurityPage } from "@web/features/wireguard/SshSecurityPage"
 import { WireguardPage } from "@web/features/wireguard/WireguardPage"
@@ -686,6 +688,9 @@ export const App = () => {
                   {globalPage === "features" ? (
                     <GlobalFeaturesPage onOpenHostFeature={openHostFeature} />
                   ) : null}
+                  {globalPage === "tools" ? (
+                    <GlobalToolsPage onOpenHostFeature={openHostFeature} />
+                  ) : null}
                   {globalPage === "alerts" ? (
                     <GlobalAlertsPage onOpenHostFeature={openHostFeature} />
                   ) : null}
@@ -819,6 +824,7 @@ export const App = () => {
                       {effectiveFeature === "certificates" ? (
                         <CertificatesPage />
                       ) : null}
+                      {effectiveFeature === "tools" ? <ToolsPage /> : null}
                       {effectiveFeature === "media" ? <MediaPage /> : null}
                       {effectiveFeature === "self-inspect" ? (
                         <SelfInspectPage />

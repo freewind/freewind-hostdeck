@@ -10,6 +10,7 @@ import { collectGlobalPorts } from "./ports"
 import { collectGlobalOverview } from "./service"
 import { collectGlobalServices } from "./services"
 import { executeGlobalSpeedtest } from "./speedtest"
+import { collectGlobalTools } from "./tools"
 
 export const createGlobalApp = (hostStore: HostStore) =>
   createDomainApp()
@@ -64,6 +65,14 @@ export const createGlobalApp = (hostStore: HostStore) =>
     .openapi(globalRoutes.fsIndex, async (c) => {
       try {
         const result = await collectGlobalFsIndex(hostStore)
+        return c.json(result, 200)
+      } catch (error) {
+        return c.json({ message: describeError(error) }, 500)
+      }
+    })
+    .openapi(globalRoutes.tools, async (c) => {
+      try {
+        const result = await collectGlobalTools(hostStore)
         return c.json(result, 200)
       } catch (error) {
         return c.json({ message: describeError(error) }, 500)

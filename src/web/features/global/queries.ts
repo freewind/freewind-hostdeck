@@ -10,6 +10,7 @@ import {
   fetchGlobalOverview,
   fetchGlobalPorts,
   fetchGlobalServices,
+  fetchGlobalTools,
   fetchWireguardTopology,
   restartWireguardInterfaceOnHost,
   restartXrayServiceOnHost,
@@ -28,6 +29,7 @@ export const globalKeys = {
   network: ["global", "network"] as const,
   features: ["global", "features"] as const,
   fsIndex: ["global", "fs-index"] as const,
+  tools: ["global", "tools"] as const,
   topology: ["global", "topology"] as const,
 }
 
@@ -214,4 +216,21 @@ export const useGlobalFsIndex = () => {
   })
 
   return { fsIndexQuery, refresh, mountDecisionMutation }
+}
+
+export const useGlobalTools = () => {
+  const queryClient = useQueryClient()
+
+  const toolsQuery = useQuery({
+    queryKey: globalKeys.tools,
+    queryFn: fetchGlobalTools,
+    staleTime: 15_000,
+    retry: 1,
+  })
+
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: globalKeys.tools })
+  }
+
+  return { toolsQuery, refresh }
 }

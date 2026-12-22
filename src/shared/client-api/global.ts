@@ -8,6 +8,7 @@ import type {
   GlobalServicesResponse,
   GlobalSpeedtestBody,
   GlobalSpeedtestResult,
+  GlobalToolsResponse,
 } from "@shared/api-contract"
 import { createDomainClient, unwrapResponse } from "./client"
 
@@ -43,6 +44,9 @@ export const fetchGlobalFsIndex = async (): Promise<GlobalFsIndexResponse> =>
   unwrapResponse<GlobalFsIndexResponse>(
     await globalApi.api.global["fs-index"].$get()
   )
+
+export const fetchGlobalTools = async (): Promise<GlobalToolsResponse> =>
+  unwrapResponse<GlobalToolsResponse>(await globalApi.api.global.tools.$get())
 
 export const runGlobalSpeedtest = async (
   body: GlobalSpeedtestBody

@@ -1451,6 +1451,8 @@ import type {
   GlobalServicesResponseSchema,
   GlobalSpeedtestBodySchema,
   GlobalSpeedtestResultSchema,
+  GlobalToolsHostSchema,
+  GlobalToolsResponseSchema,
   SpeedtestTransferSchema,
 } from "./schemas/global"
 
@@ -1488,6 +1490,28 @@ export type GlobalFeaturesResponse = z.infer<
 >
 export type GlobalFsIndexHost = z.infer<typeof GlobalFsIndexHostSchema>
 export type GlobalFsIndexResponse = z.infer<typeof GlobalFsIndexResponseSchema>
+export type GlobalToolsHost = z.infer<typeof GlobalToolsHostSchema>
+export type GlobalToolsResponse = z.infer<typeof GlobalToolsResponseSchema>
 export type GlobalSpeedtestBody = z.infer<typeof GlobalSpeedtestBodySchema>
 export type SpeedtestTransfer = z.infer<typeof SpeedtestTransferSchema>
 export type GlobalSpeedtestResult = z.infer<typeof GlobalSpeedtestResultSchema>
+
+import type {
+  InstallToolBodySchema,
+  InstallToolResultSchema,
+  ToolCategorySchema,
+  ToolPackageManagerSchema,
+  ToolPlatformSchema,
+  ToolStatusItemSchema,
+  ToolsOverviewSchema,
+  ToolsSummarySchema,
+} from "./schemas/tools"
+
+export type ToolCategory = z.infer<typeof ToolCategorySchema>
+export type ToolPackageManager = z.infer<typeof ToolPackageManagerSchema>
+export type ToolPlatform = z.infer<typeof ToolPlatformSchema>
+export type ToolStatusItem = z.infer<typeof ToolStatusItemSchema>
+export type ToolsSummary = z.infer<typeof ToolsSummarySchema>
+export type ToolsOverview = z.infer<typeof ToolsOverviewSchema>
+export type InstallToolBody = z.infer<typeof InstallToolBodySchema>
+export type InstallToolResult = z.infer<typeof InstallToolResultSchema>

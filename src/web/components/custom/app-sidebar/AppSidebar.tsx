@@ -62,6 +62,7 @@ import {
   ShieldCheck,
   Sparkles,
   Wifi,
+  Wrench,
   X,
 } from "lucide-react"
 import { type ReactNode, useEffect, useRef, useState } from "react"
@@ -436,6 +437,27 @@ const FEATURES: readonly FeatureItem[] = [
     icon: AppWindow,
     group: "system",
     keywords: ["app", "application", "uninstall", "package", "yj"],
+  },
+  {
+    key: "tools",
+    label: FEATURE_LABELS.tools,
+    icon: Wrench,
+    group: "system",
+    keywords: [
+      "tools",
+      "cli",
+      "cmd",
+      "fd",
+      "rg",
+      "ripgrep",
+      "ffmpeg",
+      "brew",
+      "apt",
+      "工具",
+      "命令",
+      "安装",
+      "gj",
+    ],
   },
   {
     key: "permissions",

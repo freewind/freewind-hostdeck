@@ -5,6 +5,7 @@ import {
   FsIndexStatusSchema,
 } from "./fs-index"
 import { HardwareOverviewSchema } from "./hardware"
+import { ToolsOverviewSchema } from "./tools"
 
 export const GLOBAL_DISK_WARN_PERCENT = 80
 export const GLOBAL_DISK_CRITICAL_PERCENT = 90
@@ -283,6 +284,21 @@ export const GlobalFsIndexHostSchema = z.object({
 export const GlobalFsIndexResponseSchema = z.object({
   sampledAt: z.number().int(),
   hosts: z.array(GlobalFsIndexHostSchema),
+})
+
+export const GlobalToolsHostSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  isLocal: z.boolean(),
+  hostAddress: z.string().nullable(),
+  reachable: z.boolean(),
+  error: z.string().nullable(),
+  overview: ToolsOverviewSchema.nullable(),
+})
+
+export const GlobalToolsResponseSchema = z.object({
+  sampledAt: z.number().int(),
+  hosts: z.array(GlobalToolsHostSchema),
 })
 
 export const GlobalSpeedtestBodySchema = z.object({

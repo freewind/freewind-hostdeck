@@ -37,6 +37,7 @@ import { selfInspectRoutes } from "./routes/self-inspect"
 import { serverConfigRoutes } from "./routes/server-config"
 import { systemServicesRoutes } from "./routes/system-services"
 import { tasksRoutes } from "./routes/tasks"
+import { toolsRoutes } from "./routes/tools"
 import { trafficRoutes } from "./routes/traffic"
 import { wireguardRoutes } from "./routes/wireguard"
 
@@ -65,6 +66,7 @@ export const openApiRoutes = {
   ...frpRoutes,
   ...caddyRoutes,
   ...tasksRoutes,
+  ...toolsRoutes,
   ...databaseRoutes,
   ...databaseBackupRoutes,
   ...collaborationRoutes,

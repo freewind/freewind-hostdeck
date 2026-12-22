@@ -39,6 +39,7 @@ import type { selfInspectRoutes } from "./routes/self-inspect"
 import type { serverConfigRoutes } from "./routes/server-config"
 import type { systemServicesRoutes } from "./routes/system-services"
 import type { tasksRoutes } from "./routes/tasks"
+import type { toolsRoutes } from "./routes/tools"
 import type { trafficRoutes } from "./routes/traffic"
 import type { wireguardRoutes } from "./routes/wireguard"
 
@@ -106,6 +107,7 @@ export type ContractDomainApps = {
   mihomoTraffic: ContractApp<typeof mihomoTrafficRoutes>
   traffic: ContractApp<typeof trafficRoutes>
   tasks: ContractApp<typeof tasksRoutes>
+  tools: ContractApp<typeof toolsRoutes>
   database: ContractApp<typeof databaseRoutes>
   collaboration: ContractApp<typeof collaborationRoutes>
   disks: ContractApp<typeof disksRoutes>

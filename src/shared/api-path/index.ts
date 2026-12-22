@@ -384,7 +384,11 @@ export const ApiPath = {
   globalNetwork: `${API_BASE}/global/network`,
   globalFeatures: `${API_BASE}/global/features`,
   globalFsIndex: `${API_BASE}/global/fs-index`,
+  globalTools: `${API_BASE}/global/tools`,
   globalSpeedtest: `${API_BASE}/global/speedtest`,
+  /** 常用命令行工具：检测安装状态、版本与一键安装。 */
+  toolsOverview: `${API_BASE}/tools/overview`,
+  toolsInstall: `${API_BASE}/tools/install`,
   /** 节点间测速原语：下载流、上传吸收与代跑测速。 */
   speedtestDownload: `${API_BASE}/speedtest/download`,
   speedtestUpload: `${API_BASE}/speedtest/upload`,
