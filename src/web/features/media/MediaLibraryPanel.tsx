@@ -960,7 +960,7 @@ export const MediaLibraryPanel = ({
         </div>
 
         {query.isError ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-destructive/10 p-4 text-sm text-destructive">
             <span>
               {isTrash ? "加载媒体回收站失败" : "加载媒体库失败"}：
               {query.error.message}

@@ -277,7 +277,7 @@ export const ManagementTab = ({ status }: ManagementTabProps) => {
             </Button>
           </div>
 
-          <div className="space-y-2 rounded-lg border border-destructive/30 p-3">
+          <div className="space-y-2 rounded-lg border border-border p-3">
             <div className="flex items-center gap-2 text-sm font-medium">
               <Database
                 className="size-4 text-destructive"

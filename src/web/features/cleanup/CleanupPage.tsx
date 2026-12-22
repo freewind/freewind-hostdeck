@@ -1434,7 +1434,7 @@ export const CleanupPage = () => {
       {isDeleting || measuring ? (
         <div className="fixed top-3 left-1/2 z-40 flex w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 flex-col gap-2">
           {isDeleting ? (
-            <div className="flex flex-col gap-2 rounded-lg border border-destructive/40 bg-background/95 p-3 text-xs shadow-lg backdrop-blur">
+            <div className="flex flex-col gap-2 rounded-lg border border-border bg-background/95 p-3 text-xs shadow-lg backdrop-blur">
               <div className="flex items-center gap-2">
                 <Spinner
                   decorative

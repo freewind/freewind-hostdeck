@@ -258,7 +258,7 @@ export const MediaSamplesPanel = () => {
       </div>
 
       {samplesQuery.isError ? (
-        <div className="rounded-md border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive">
+        <div className="rounded-md bg-destructive/10 p-4 text-sm text-destructive">
           读取视频样图失败：
           {samplesQuery.error instanceof Error
             ? samplesQuery.error.message

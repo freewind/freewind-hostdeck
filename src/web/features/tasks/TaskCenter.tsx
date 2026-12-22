@@ -70,7 +70,7 @@ export const TaskCenter = () => {
             </p>
           ) : null}
           {recovery.unresolved > 0 ? (
-            <div className="rounded-md border border-destructive/40 p-2 text-destructive">
+            <div className="rounded-md bg-destructive/10 p-2 text-destructive">
               {recovery.unresolved}{" "}
               次操作的结果无法确认，请重新读取目标后再决定是否重试。
               <button
