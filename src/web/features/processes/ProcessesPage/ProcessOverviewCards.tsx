@@ -1,3 +1,4 @@
+import { Badge } from "@freewind-ui/primitives/badge"
 import {
   Card,
   CardContent,
@@ -7,7 +8,6 @@ import {
 import { Progress } from "@freewind-ui/primitives/progress"
 import type { MachineOverview } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
-import { Badge } from "@web/components/ui/badge"
 import {
   averageCoreUsage,
   formatRate,

@@ -1,3 +1,8 @@
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
 import { Button } from "@freewind-ui/primitives/button"
 import { Checkbox } from "@freewind-ui/primitives/checkbox"
 import {
@@ -22,11 +27,6 @@ import { ExpiryDatePicker } from "@web/components/custom/ExpiryDatePicker"
 import { HostIconPicker } from "@web/components/custom/HostIconPicker"
 import { CheckCircle2, PlugZap, TriangleAlert } from "lucide-react"
 import { type FormEvent, useState } from "react"
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/registry-reui/bases/base/reui/alert"
 import { useTestRemoteHost } from "./queries"
 
 export type HostFormInitialValue = {

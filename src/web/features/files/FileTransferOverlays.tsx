@@ -7,6 +7,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@freewind-ui/primitives/alert-dialog"
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import { Progress } from "@freewind-ui/primitives/progress"
 import {
@@ -18,7 +19,6 @@ import { cancelTask, fetchTasks } from "@shared/client-api"
 import { describeError, formatBytes } from "@shared/format"
 import { LOCAL_HOST_ID } from "@shared/hosts"
 import { useQuery } from "@tanstack/react-query"
-import { Badge } from "@web/components/ui/badge"
 import { taskKindLabel } from "@web/features/tasks/labels"
 import { ArrowRight, Copy, FolderInput, Loader2, Square, X } from "lucide-react"
 import { useEffect, useRef, useState } from "react"

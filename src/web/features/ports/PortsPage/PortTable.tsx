@@ -1,3 +1,4 @@
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   DropdownMenu,
@@ -6,6 +7,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@freewind-ui/primitives/dropdown-menu"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@freewind-ui/primitives/empty"
 import { ScrollArea } from "@freewind-ui/primitives/scroll-area"
 import {
   Table,
@@ -22,13 +29,6 @@ import {
 } from "@freewind-ui/primitives/tooltip"
 import type { PortBinding } from "@shared/api-contract"
 import { formatTimestamp } from "@shared/format"
-import { Badge } from "@web/components/ui/badge"
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from "@web/components/ui/empty"
 import {
   Item,
   ItemActions,

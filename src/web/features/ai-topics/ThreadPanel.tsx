@@ -18,17 +18,17 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@freewind-ui/primitives/dropdown-menu"
-import { Input } from "@freewind-ui/primitives/input"
-import { Label } from "@freewind-ui/primitives/label"
-import type { AiTopicThread } from "@shared/api-contract"
-import { describeError } from "@shared/format"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
-} from "@web/components/ui/empty"
+} from "@freewind-ui/primitives/empty"
+import { Input } from "@freewind-ui/primitives/input"
+import { Label } from "@freewind-ui/primitives/label"
+import type { AiTopicThread } from "@shared/api-contract"
+import { describeError } from "@shared/format"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { cn } from "cn"
 import {

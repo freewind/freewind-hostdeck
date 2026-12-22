@@ -1,4 +1,9 @@
 import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -8,8 +13,16 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@freewind-ui/primitives/alert-dialog"
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import { Card, CardContent } from "@freewind-ui/primitives/card"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@freewind-ui/primitives/empty"
 import { Switch } from "@freewind-ui/primitives/switch"
 import {
   Table,
@@ -19,18 +32,10 @@ import {
   TableHeader,
   TableRow,
 } from "@freewind-ui/primitives/table"
+import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import type { CreateScheduleJobBody, ScheduleJob } from "@shared/client-api"
 import { formatRelativeUntil } from "@shared/schedule"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import { Badge } from "@web/components/ui/badge"
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@web/components/ui/empty"
 import {
   InputGroup,
   InputGroupAddon,
@@ -44,7 +49,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@web/components/ui/sheet"
-import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import {
   AlertCircle,

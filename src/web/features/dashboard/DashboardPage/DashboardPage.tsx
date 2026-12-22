@@ -1,3 +1,9 @@
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
@@ -7,6 +13,13 @@ import {
   CardHeader,
   CardTitle,
 } from "@freewind-ui/primitives/card"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@freewind-ui/primitives/empty"
 import { Progress } from "@freewind-ui/primitives/progress"
 import { Separator } from "@freewind-ui/primitives/separator"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
@@ -28,13 +41,6 @@ import { formatBytes } from "@shared/format"
 import { useNavigate } from "@tanstack/react-router"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@web/components/ui/empty"
 import { AiAssistantButton } from "@web/features/ai-assistant/AiAssistantButton"
 import { buildAiAssistantContext } from "@web/features/ai-assistant/context"
 import { useDashboard } from "@web/features/dashboard/useDashboard"
@@ -50,12 +56,6 @@ import {
   Network,
 } from "lucide-react"
 import type { ReactNode } from "react"
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/registry-reui/bases/base/reui/alert"
-import { Badge } from "@/registry-reui/bases/base/reui/badge"
 
 /** 端口卡只做摘要：完整列表在「网络管理 → 端口管理」，卡片里不再自己滚。 */
 const PORT_SUMMARY_LIMIT = 6

@@ -1,10 +1,10 @@
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Input } from "@freewind-ui/primitives/input"
 import type { McpServer } from "@shared/api-contract"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import { cn } from "cn"
 import { Search } from "lucide-react"
 import { useState } from "react"
-import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import {
   CONNECTION_LABELS,
   CONNECTION_VARIANTS,

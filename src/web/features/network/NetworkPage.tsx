@@ -1,3 +1,9 @@
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
@@ -5,6 +11,12 @@ import {
   CardHeader,
   CardTitle,
 } from "@freewind-ui/primitives/card"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@freewind-ui/primitives/empty"
 import { Input } from "@freewind-ui/primitives/input"
 import { Label } from "@freewind-ui/primitives/label"
 import {
@@ -26,14 +38,6 @@ import { fetchPortBindings } from "@shared/client-api"
 import { useQuery } from "@tanstack/react-query"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import { Badge } from "@web/components/ui/badge"
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from "@web/components/ui/empty"
 import { PortsPanel } from "@web/features/ports/PortsPage"
 import {
   Cable,

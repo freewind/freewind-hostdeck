@@ -1,3 +1,9 @@
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
@@ -33,12 +39,6 @@ import {
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import { ChevronRight, X } from "lucide-react"
 import { useMemo, useState } from "react"
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/registry-reui/bases/base/reui/alert"
-import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import { useFlClashRoutingQuery } from "./queries"
 
 export const EffectiveRoutingPanel = () => {

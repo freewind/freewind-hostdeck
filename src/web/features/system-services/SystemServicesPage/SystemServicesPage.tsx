@@ -1,3 +1,9 @@
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   DropdownMenu,
@@ -21,19 +27,17 @@ import {
   TableHeader,
   TableRow,
 } from "@freewind-ui/primitives/table"
+import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import type { SystemService } from "@shared/api-contract"
 import { ConfirmMenu, ConfirmSubmenu } from "@web/components/custom/ConfirmMenu"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import { Badge } from "@web/components/ui/badge"
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
 } from "@web/components/ui/input-group"
-import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
 import type { ServiceAction } from "@web/features/system-services/actions"
 import {
   commandSummary,

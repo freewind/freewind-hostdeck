@@ -1,3 +1,9 @@
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
@@ -11,17 +17,16 @@ import {
   TabsList,
   TabsTrigger,
 } from "@freewind-ui/primitives/tabs"
+import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import type { ServiceLogStream, SystemService } from "@shared/api-contract"
 import { describeError, formatBytes, formatTimestamp } from "@shared/format"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
 } from "@web/components/ui/input-group"
-import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
 import { useServiceLogsQuery } from "@web/features/system-services/queries"
 import {
   domainShortLabel,
@@ -35,7 +40,6 @@ import {
 import type { InspectorTab } from "@web/features/system-services/store"
 import { ChevronUp, Copy, FolderOpen, X } from "lucide-react"
 import { useMemo, useState } from "react"
-import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import { CodeBlock } from "@/registry-reui/bases/base/reui/code-block/code-block"
 
 type Props = {

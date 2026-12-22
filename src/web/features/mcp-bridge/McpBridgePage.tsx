@@ -1,4 +1,5 @@
 import { IdeaEditor } from "@freewind-ui/components/idea-editor"
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
@@ -54,7 +55,6 @@ import {
 } from "lucide-react"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
-import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import {
   useClearMcpBridgePerfLog,
   useMcpBridgePerfLogQuery,
@@ -299,7 +299,7 @@ export const McpBridgePage = () => {
     <div className="flex h-full flex-col overflow-hidden">
       <PageHeader title="MCP Bridge" loading={stateQuery.isFetching}>
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant={data.running ? "success-light" : "warning-light"}>
+          <Badge variant={data.running ? "success" : "warning"}>
             {data.running
               ? `独立服务运行中 :${data.config.port}`
               : `未检测到端口 :${data.config.port}`}

@@ -1,10 +1,10 @@
-import type { McpServer } from "@shared/api-contract"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import {
   Alert,
   AlertDescription,
   AlertTitle,
-} from "@/registry-reui/bases/base/reui/alert"
+} from "@freewind-ui/primitives/alert"
+import type { McpServer } from "@shared/api-contract"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { CodeBlock } from "@/registry-reui/bases/base/reui/code-block/code-block"
 import { useMcpLogsQuery } from "./queries"
 

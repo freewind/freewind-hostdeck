@@ -1,3 +1,4 @@
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   Dialog,
@@ -9,7 +10,6 @@ import { Textarea } from "@freewind-ui/primitives/textarea"
 import { downloadFileUrl, previewFileUrl } from "@shared/client-api"
 import { formatBytes, formatTimestamp } from "@shared/format"
 import { RecycleActionButton } from "@web/components/custom/RecycleActionButton"
-import { Badge } from "@web/components/ui/badge"
 import {
   ChevronLeft,
   ChevronRight,

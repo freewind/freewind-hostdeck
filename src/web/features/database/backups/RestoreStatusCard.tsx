@@ -1,16 +1,16 @@
+import {
+  Alert,
+  AlertAction,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import type {
   DatabaseRestoreState,
   DatabaseRestoreStatus,
 } from "@shared/api-contract"
 import { formatTimestamp } from "@shared/format"
-import {
-  Alert,
-  AlertAction,
-  AlertDescription,
-  AlertTitle,
-} from "@web/components/ui/alert"
-import { Badge } from "@web/components/ui/badge"
 import type { ReactNode } from "react"
 
 export type RestoreTone = "ok" | "pending" | "danger" | "muted"

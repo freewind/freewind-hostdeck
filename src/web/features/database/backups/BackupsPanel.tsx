@@ -1,5 +1,17 @@
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import { Checkbox } from "@freewind-ui/primitives/checkbox"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@freewind-ui/primitives/empty"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { Spinner } from "@freewind-ui/primitives/spinner"
 import {
@@ -10,18 +22,10 @@ import {
   TableHeader,
   TableRow,
 } from "@freewind-ui/primitives/table"
+import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import type { DatabaseBackup } from "@shared/api-contract"
 import { formatBytes, formatTimestamp } from "@shared/format"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import { Badge } from "@web/components/ui/badge"
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from "@web/components/ui/empty"
-import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
 import {
   DatabaseBackup as DatabaseBackupIcon,
   Download,

@@ -1,4 +1,9 @@
 import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
+import {
   Table,
   TableBody,
   TableCell,
@@ -27,11 +32,6 @@ import {
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import { X } from "lucide-react"
 import { type ReactNode, useState } from "react"
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/registry-reui/bases/base/reui/alert"
 import { bytesText, GeoIntro, HeaderHelp } from "./geo-shared"
 import {
   useFlClashAsnQuery,

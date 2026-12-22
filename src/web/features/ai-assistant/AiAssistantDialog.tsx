@@ -1,3 +1,8 @@
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
 import { Button } from "@freewind-ui/primitives/button"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import {
@@ -15,11 +20,6 @@ import {
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { ArrowRight, Plus } from "lucide-react"
 import { useEffect } from "react"
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/registry-reui/bases/base/reui/alert"
 import { AiAssistantToolCard } from "./AiAssistantToolCard"
 import { useAiAssistantSettings } from "./queries"
 import { useAiAssistantLocalStore } from "./store"

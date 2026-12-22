@@ -1,3 +1,5 @@
+import { Alert, AlertDescription } from "@freewind-ui/primitives/alert"
+import { Badge } from "@freewind-ui/primitives/badge"
 import {
   Card,
   CardContent,
@@ -16,7 +18,6 @@ import {
   formatRelativeAge,
   formatTimestamp,
 } from "@shared/format"
-import { Badge } from "@web/components/ui/badge"
 import {
   Area,
   AreaChart,
@@ -26,7 +27,6 @@ import {
   XAxis,
   YAxis,
 } from "recharts"
-import { Alert, AlertDescription } from "@/registry-reui/bases/base/reui/alert"
 
 type OverviewTabProps = {
   overview: MihomoTrafficOverview | undefined

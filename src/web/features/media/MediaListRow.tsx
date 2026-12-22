@@ -1,3 +1,4 @@
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import type { MediaItem } from "@shared/api-contract"
 import { mediaStreamUrl, mediaThumbUrl } from "@shared/client-api"
@@ -5,7 +6,6 @@ import { formatBytes } from "@shared/format"
 import { formatDurationSec, MEDIA_KIND_LABELS } from "@shared/media"
 import { Check, Download, Heart, Pause, Play } from "lucide-react"
 import type { MouseEvent } from "react"
-import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import { MediaThumbImage } from "./MediaThumbImage"
 
 type MediaListRowProps = {

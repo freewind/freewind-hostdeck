@@ -1,20 +1,20 @@
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import { Separator } from "@freewind-ui/primitives/separator"
+import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import type { McpServer } from "@shared/api-contract"
 import { ActionButton } from "@web/components/custom/ActionButton"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
-import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { ArrowLeft, Copy, Pencil, Plug, PlugZap, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/registry-reui/bases/base/reui/alert"
-import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import { CodeBlock } from "@/registry-reui/bases/base/reui/code-block/code-block"
 import { CallRecords } from "./CallRecords"
 import {

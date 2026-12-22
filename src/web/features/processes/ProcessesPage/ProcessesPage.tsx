@@ -5,6 +5,7 @@ import {
   CollapsibleTrigger,
 } from "@freewind-ui/primitives/collapsible"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import type { MachineOverview, ProcessEntry } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
@@ -15,7 +16,6 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from "@web/components/ui/input-group"
-import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
 import { AiAssistantButton } from "@web/features/ai-assistant/AiAssistantButton"
 import { buildAiAssistantContext } from "@web/features/ai-assistant/context"
 import {

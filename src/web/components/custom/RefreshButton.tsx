@@ -1,5 +1,4 @@
-import { Button } from "@freewind-ui/primitives/button"
-import { ButtonGroup } from "@web/components/ui/button-group"
+import { Button, ButtonGroup } from "@freewind-ui/primitives/button"
 import { cn } from "@web/lib/utils"
 import { Check, Pause, Play, RefreshCw } from "lucide-react"
 import {

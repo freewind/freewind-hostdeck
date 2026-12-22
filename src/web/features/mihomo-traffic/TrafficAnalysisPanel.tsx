@@ -1,3 +1,9 @@
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import { Checkbox } from "@freewind-ui/primitives/checkbox"
 import { Input } from "@freewind-ui/primitives/input"
@@ -15,27 +21,21 @@ import {
   SelectValue,
 } from "@freewind-ui/primitives/select"
 import { Tabs, TabsList, TabsTrigger } from "@freewind-ui/primitives/tabs"
+import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import { describeError, formatBytes } from "@shared/format"
 import { useQueryClient } from "@tanstack/react-query"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { Badge } from "@web/components/ui/badge"
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
 } from "@web/components/ui/input-group"
-import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import { useUrlTab } from "@web/hooks/use-url-tab"
 import { ChevronDown, Save, X } from "lucide-react"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/registry-reui/bases/base/reui/alert"
 import { ErrorsTab } from "./ErrorsTab"
 import { ManagementTab } from "./ManagementTab"
 import { OverviewTab } from "./OverviewTab"

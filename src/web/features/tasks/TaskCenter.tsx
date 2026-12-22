@@ -1,12 +1,13 @@
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
-import { Skeleton } from "@freewind-ui/primitives/skeleton"
-import { describeError } from "@shared/format"
 import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
-} from "@web/components/ui/empty"
+} from "@freewind-ui/primitives/empty"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import { describeError } from "@shared/format"
 import {
   Sheet,
   SheetContent,
@@ -19,7 +20,6 @@ import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { usePwaStatus } from "@web/hooks/use-pwa-status"
 import { Clock } from "lucide-react"
 import { useState } from "react"
-import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import { useActiveTasks, useRecentTasks } from "./queries"
 import { TaskCard } from "./TaskCard"
 import { useTaskRecovery } from "./useTaskRecovery"

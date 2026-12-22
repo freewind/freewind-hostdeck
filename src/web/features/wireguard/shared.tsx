@@ -1,5 +1,5 @@
+import { Badge } from "@freewind-ui/primitives/badge"
 import type { XrayInboundSummary } from "@shared/api-contract"
-import { Badge } from "@web/components/ui/badge"
 import { CheckCircle2, Shield, ShieldAlert } from "lucide-react"
 
 export const formatAge = (seconds: number | null): string => {

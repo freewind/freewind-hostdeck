@@ -1,3 +1,4 @@
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
@@ -5,19 +6,18 @@ import {
   CardHeader,
   CardTitle,
 } from "@freewind-ui/primitives/card"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@freewind-ui/primitives/empty"
 import { Progress } from "@freewind-ui/primitives/progress"
 import { ScrollArea } from "@freewind-ui/primitives/scroll-area"
 import { Tabs, TabsList, TabsTrigger } from "@freewind-ui/primitives/tabs"
 import { describeError, formatBytes } from "@shared/format"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { Badge } from "@web/components/ui/badge"
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from "@web/components/ui/empty"
 import { AiAssistantButton } from "@web/features/ai-assistant/AiAssistantButton"
 import { buildAiAssistantContext } from "@web/features/ai-assistant/context"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"

@@ -1,5 +1,17 @@
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import { Checkbox } from "@freewind-ui/primitives/checkbox"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@freewind-ui/primitives/empty"
 import { Input } from "@freewind-ui/primitives/input"
 import { Label } from "@freewind-ui/primitives/label"
 import {
@@ -29,8 +41,6 @@ import type {
   SqliteValue,
 } from "@shared/api-contract"
 import { describeError } from "@shared/format"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import { Badge } from "@web/components/ui/badge"
 import {
   Combobox,
   ComboboxContent,
@@ -39,12 +49,6 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "@web/components/ui/combobox"
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from "@web/components/ui/empty"
 import {
   Item,
   ItemActions,

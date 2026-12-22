@@ -1,25 +1,25 @@
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
 import { Button } from "@freewind-ui/primitives/button"
-import { Skeleton } from "@freewind-ui/primitives/skeleton"
-import type { McpServer, McpServerInput } from "@shared/api-contract"
-import { describeError } from "@shared/format"
-import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from "@web/components/ui/empty"
+} from "@freewind-ui/primitives/empty"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import type { McpServer, McpServerInput } from "@shared/api-contract"
+import { describeError } from "@shared/format"
+import { PageHeader } from "@web/components/custom/PageHeader"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import { Blocks, Plus } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/registry-reui/bases/base/reui/alert"
 import {
   useConnectMcpServer,
   useCreateMcpServer,

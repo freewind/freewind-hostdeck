@@ -1,3 +1,4 @@
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
@@ -12,7 +13,6 @@ import { Switch } from "@freewind-ui/primitives/switch"
 import type { MihomoTrafficStatus } from "@shared/api-contract"
 import { describeError, formatBytes, formatTimestamp } from "@shared/format"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
-import { Badge } from "@web/components/ui/badge"
 import {
   Database,
   HardDriveDownload,

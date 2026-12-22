@@ -1,3 +1,9 @@
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
@@ -10,25 +16,19 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@freewind-ui/primitives/collapsible"
-import { Separator } from "@freewind-ui/primitives/separator"
-import { Skeleton } from "@freewind-ui/primitives/skeleton"
-import type { HardwareOverview } from "@shared/api-contract"
-import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
-} from "@web/components/ui/empty"
+} from "@freewind-ui/primitives/empty"
+import { Separator } from "@freewind-ui/primitives/separator"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import type { HardwareOverview } from "@shared/api-contract"
+import { PageHeader } from "@web/components/custom/PageHeader"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { CircuitBoard, Copy, Download } from "lucide-react"
 import type { ReactNode } from "react"
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/registry-reui/bases/base/reui/alert"
-import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import {
   formatHardwareBytes,
   formatHardwareValue,

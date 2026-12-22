@@ -1,14 +1,14 @@
 import { Button } from "@freewind-ui/primitives/button"
-import { Skeleton } from "@freewind-ui/primitives/skeleton"
-import type { AiCallSession } from "@shared/api-contract"
-import { useQueryClient } from "@tanstack/react-query"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
-} from "@web/components/ui/empty"
+} from "@freewind-ui/primitives/empty"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import type { AiCallSession } from "@shared/api-contract"
+import { useQueryClient } from "@tanstack/react-query"
+import { PageHeader } from "@web/components/custom/PageHeader"
 import {
   Sheet,
   SheetContent,

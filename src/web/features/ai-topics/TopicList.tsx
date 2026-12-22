@@ -6,17 +6,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@freewind-ui/primitives/dialog"
-import { Input } from "@freewind-ui/primitives/input"
-import { Label } from "@freewind-ui/primitives/label"
-import { Skeleton } from "@freewind-ui/primitives/skeleton"
-import { Spinner } from "@freewind-ui/primitives/spinner"
-import type { AiTopic } from "@shared/api-contract"
 import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
-} from "@web/components/ui/empty"
+} from "@freewind-ui/primitives/empty"
+import { Input } from "@freewind-ui/primitives/input"
+import { Label } from "@freewind-ui/primitives/label"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import { Spinner } from "@freewind-ui/primitives/spinner"
+import type { AiTopic } from "@shared/api-contract"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { cn } from "cn"
 import { MessageSquarePlus, Plus } from "lucide-react"

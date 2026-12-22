@@ -1,3 +1,5 @@
+import { Alert, AlertDescription } from "@freewind-ui/primitives/alert"
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   Dialog,
@@ -11,6 +13,7 @@ import { Input } from "@freewind-ui/primitives/input"
 import { Label } from "@freewind-ui/primitives/label"
 import { Switch } from "@freewind-ui/primitives/switch"
 import { Textarea } from "@freewind-ui/primitives/textarea"
+import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import type { CreateScheduleJobBody, ScheduleJob } from "@shared/client-api"
 import {
   CRON_PRESETS,
@@ -19,9 +22,6 @@ import {
   INTERVAL_PRESETS,
   parseCronExpression,
 } from "@shared/schedule"
-import { Alert, AlertDescription } from "@web/components/ui/alert"
-import { Badge } from "@web/components/ui/badge"
-import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
 import { AlertCircle, CalendarClock } from "lucide-react"
 import { type FormEvent, useMemo, useState } from "react"
 

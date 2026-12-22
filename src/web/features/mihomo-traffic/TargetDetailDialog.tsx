@@ -1,3 +1,5 @@
+import { Alert, AlertDescription } from "@freewind-ui/primitives/alert"
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   Dialog,
@@ -15,7 +17,6 @@ import {
   formatTimestamp,
 } from "@shared/format"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
-import { Badge } from "@web/components/ui/badge"
 import { Trash2 } from "lucide-react"
 import { useState } from "react"
 import {
@@ -28,7 +29,6 @@ import {
   YAxis,
 } from "recharts"
 import { toast } from "sonner"
-import { Alert, AlertDescription } from "@/registry-reui/bases/base/reui/alert"
 import { useMihomoTrafficTargetDetail, usePurgeMihomoTraffic } from "./queries"
 
 type TargetDetailDialogProps = {

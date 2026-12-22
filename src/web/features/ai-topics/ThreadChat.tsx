@@ -1,3 +1,8 @@
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { Spinner } from "@freewind-ui/primitives/spinner"
 import type { AiTopicMessage, AiTopicThread } from "@shared/api-contract"
@@ -11,11 +16,6 @@ import type { ChatStatus, UIMessage } from "ai"
 import { cn } from "cn"
 import { Archive } from "lucide-react"
 import { useEffect } from "react"
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/registry-reui/bases/base/reui/alert"
 import { useMarkAiTopicThreadRead } from "./queries"
 import { useTopicChat } from "./use-topic-chat"
 

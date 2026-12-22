@@ -1,3 +1,9 @@
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
@@ -12,6 +18,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@freewind-ui/primitives/dialog"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@freewind-ui/primitives/empty"
 import { Progress } from "@freewind-ui/primitives/progress"
 import {
   Select,
@@ -44,15 +57,6 @@ import { useQueryClient } from "@tanstack/react-query"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { WideDialogContent } from "@web/components/custom/WideDialog"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import { Badge } from "@web/components/ui/badge"
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@web/components/ui/empty"
 import {
   InputGroup,
   InputGroupAddon,

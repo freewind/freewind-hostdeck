@@ -1,3 +1,4 @@
+import { Badge } from "@freewind-ui/primitives/badge"
 import {
   Table,
   TableBody,
@@ -7,7 +8,6 @@ import {
   TableRow,
 } from "@freewind-ui/primitives/table"
 import type { PiDaemonProcessInfo } from "@shared/api-contract"
-import { Badge } from "@web/components/ui/badge"
 import { formatStartedAt, formatUptime } from "@web/features/pi-daemon/display"
 
 type ProcessTableProps = {

@@ -1,3 +1,4 @@
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   DropdownMenu,
@@ -6,6 +7,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@freewind-ui/primitives/dropdown-menu"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@freewind-ui/primitives/empty"
 import { Spinner } from "@freewind-ui/primitives/spinner"
 import {
   Table,
@@ -23,14 +31,6 @@ import {
 import type { FrpProxy } from "@shared/api-contract"
 import { formatTimestamp } from "@shared/format"
 import { ConfirmSubmenu } from "@web/components/custom/ConfirmMenu"
-import { Badge } from "@web/components/ui/badge"
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@web/components/ui/empty"
 import type { FrpPageModel } from "@web/features/frp/useFrp"
 import { cn } from "@web/lib/utils"
 import { MoreHorizontal, Pencil, Radar, Trash2 } from "lucide-react"

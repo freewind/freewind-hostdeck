@@ -1,3 +1,4 @@
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import { Checkbox } from "@freewind-ui/primitives/checkbox"
 import {
@@ -22,6 +23,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@freewind-ui/primitives/tabs"
+import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import type {
   FlClashRoutingResponse,
   FlClashRuleSet,
@@ -38,11 +40,9 @@ import {
 import { describeError } from "@shared/format"
 import { useQuery } from "@tanstack/react-query"
 import { ActionButton } from "@web/components/custom/ActionButton"
-import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
 import { Copy } from "lucide-react"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
-import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import { useImportFlClashRuleSet } from "./queries"
 import { PlainYaml } from "./yaml-highlight"
 

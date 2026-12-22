@@ -1,13 +1,18 @@
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
 import { Button } from "@freewind-ui/primitives/button"
-import { Skeleton } from "@freewind-ui/primitives/skeleton"
-import { useQueryClient } from "@tanstack/react-query"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
-} from "@web/components/ui/empty"
+} from "@freewind-ui/primitives/empty"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import { useQueryClient } from "@tanstack/react-query"
+import { PageHeader } from "@web/components/custom/PageHeader"
 import {
   Sheet,
   SheetContent,
@@ -18,11 +23,6 @@ import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import { Bot, ChevronDown, MessagesSquare, Settings2 } from "lucide-react"
 import { useCallback, useState } from "react"
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/registry-reui/bases/base/reui/alert"
 import {
   aiTopicKeys,
   useAiTopicMessagesQuery,

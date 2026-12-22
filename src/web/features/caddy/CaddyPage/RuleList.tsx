@@ -1,9 +1,22 @@
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@freewind-ui/primitives/collapsible"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@freewind-ui/primitives/empty"
 import { Input } from "@freewind-ui/primitives/input"
 import {
   Table,
@@ -20,25 +33,12 @@ import {
 } from "@freewind-ui/primitives/tooltip"
 import type { CaddyExternalRule, CaddyRule } from "@shared/api-contract"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@web/components/ui/empty"
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import { Pause, Pencil, Play, Search, Trash2 } from "lucide-react"
 import { useState } from "react"
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/registry-reui/bases/base/reui/alert"
-import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import { matchConditionOf, matchKindLabel } from "../format"
 
 type RuleListProps = {

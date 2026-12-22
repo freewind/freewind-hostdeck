@@ -1,3 +1,9 @@
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import { Checkbox } from "@freewind-ui/primitives/checkbox"
 import {
@@ -8,6 +14,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@freewind-ui/primitives/dialog"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@freewind-ui/primitives/empty"
 import { Input } from "@freewind-ui/primitives/input"
 import { Progress } from "@freewind-ui/primitives/progress"
 import type { MediaDiscoverDir } from "@shared/api-contract"
@@ -16,15 +29,6 @@ import { describeError, formatBytes, formatTimestamp } from "@shared/format"
 import { useQueryClient } from "@tanstack/react-query"
 import { ActionButton } from "@web/components/custom/ActionButton"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import { Badge } from "@web/components/ui/badge"
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@web/components/ui/empty"
 import {
   AlertTriangle,
   ChevronDown,

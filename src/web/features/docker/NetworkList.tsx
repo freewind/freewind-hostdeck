@@ -1,4 +1,16 @@
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
 import { Button } from "@freewind-ui/primitives/button"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@freewind-ui/primitives/empty"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import {
   Table,
@@ -15,14 +27,6 @@ import {
 } from "@freewind-ui/primitives/tooltip"
 import type { DockerNetwork } from "@shared/api-contract"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@web/components/ui/empty"
 import { useDockerNetworks } from "@web/features/docker/useDocker"
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"

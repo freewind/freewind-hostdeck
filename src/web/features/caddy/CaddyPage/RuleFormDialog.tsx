@@ -1,4 +1,9 @@
 import { IdeaEditor } from "@freewind-ui/components/idea-editor"
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
 import { Button } from "@freewind-ui/primitives/button"
 import { Checkbox } from "@freewind-ui/primitives/checkbox"
 import {
@@ -39,11 +44,6 @@ import {
 } from "@web/hooks/use-editor-keymap"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { useState } from "react"
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/registry-reui/bases/base/reui/alert"
 import { matchKindLabel } from "../format"
 
 type FormState = {

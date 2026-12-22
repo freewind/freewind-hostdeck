@@ -1,31 +1,31 @@
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@freewind-ui/primitives/collapsible"
-import { Input } from "@freewind-ui/primitives/input"
-import type { McpCallRecord, McpServer, McpTool } from "@shared/api-contract"
-import { describeError } from "@shared/format"
-import { ActionButton } from "@web/components/custom/ActionButton"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from "@web/components/ui/empty"
+} from "@freewind-ui/primitives/empty"
+import { Input } from "@freewind-ui/primitives/input"
+import type { McpCallRecord, McpServer, McpTool } from "@shared/api-contract"
+import { describeError } from "@shared/format"
+import { ActionButton } from "@web/components/custom/ActionButton"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { ChevronRight, Play, Search, Wrench } from "lucide-react"
 import { useState } from "react"
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/registry-reui/bases/base/reui/alert"
-import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import { CodeBlock } from "@/registry-reui/bases/base/reui/code-block/code-block"
 import { draftToArgs, emptyDraft, type McpFormDraft } from "./form"
 import { prettyJson, toolRisk } from "./format"

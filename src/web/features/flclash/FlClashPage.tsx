@@ -1,3 +1,4 @@
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   Tabs,
@@ -5,6 +6,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@freewind-ui/primitives/tabs"
+import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import type {
   FlClashAvailability,
   FlClashClientKind,
@@ -13,12 +15,10 @@ import { describeError } from "@shared/format"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
 import { TrafficAnalysisPanel } from "@web/features/mihomo-traffic/TrafficAnalysisPanel"
 import { RotateCcw } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
-import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import { BuilderPanel } from "./BuilderPanel"
 import { ConnectionsList } from "./ConnectionsList"
 import { EffectiveRoutingPanel } from "./EffectiveRoutingPanel"

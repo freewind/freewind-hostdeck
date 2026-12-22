@@ -3,17 +3,17 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@freewind-ui/primitives/collapsible"
-import { Input } from "@freewind-ui/primitives/input"
-import type { McpCallRecord, McpPrompt, McpServer } from "@shared/api-contract"
-import { describeError } from "@shared/format"
-import { ActionButton } from "@web/components/custom/ActionButton"
 import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from "@web/components/ui/empty"
+} from "@freewind-ui/primitives/empty"
+import { Input } from "@freewind-ui/primitives/input"
+import type { McpCallRecord, McpPrompt, McpServer } from "@shared/api-contract"
+import { describeError } from "@shared/format"
+import { ActionButton } from "@web/components/custom/ActionButton"
 import {
   Field,
   FieldDescription,

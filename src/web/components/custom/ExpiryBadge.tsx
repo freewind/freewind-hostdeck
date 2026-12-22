@@ -1,5 +1,5 @@
+import { Badge } from "@freewind-ui/primitives/badge"
 import { computeExpiryCountdown } from "@shared/hosts"
-import { Badge } from "@web/components/ui/badge"
 import { CalendarClock } from "lucide-react"
 
 /** 统一的主机到期倒数天数徽章：过期/7天内红色、30天内琥珀色、其余常规。 */

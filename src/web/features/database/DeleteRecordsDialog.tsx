@@ -1,4 +1,9 @@
 import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -13,7 +18,6 @@ import type {
   DatabaseRecordLocatorKey,
   DatabaseTable,
 } from "@shared/api-contract"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { formatRecordKey } from "./format"
 
 export type DeleteTarget = {

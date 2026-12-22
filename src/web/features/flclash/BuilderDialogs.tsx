@@ -1,3 +1,8 @@
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
 import { Button } from "@freewind-ui/primitives/button"
 import { Checkbox } from "@freewind-ui/primitives/checkbox"
 import {
@@ -32,11 +37,6 @@ import { ActionButton } from "@web/components/custom/ActionButton"
 import { ArrowDown, ArrowUp, Copy } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/registry-reui/bases/base/reui/alert"
 import {
   useUpsertFlClashProfile,
   useUpsertFlClashProxyGroup,

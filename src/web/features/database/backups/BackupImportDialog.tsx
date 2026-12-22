@@ -1,3 +1,8 @@
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   Dialog,
@@ -12,7 +17,6 @@ import { Label } from "@freewind-ui/primitives/label"
 import { Progress } from "@freewind-ui/primitives/progress"
 import { Spinner } from "@freewind-ui/primitives/spinner"
 import { formatBytes } from "@shared/format"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Upload } from "lucide-react"
 import { useState } from "react"
 import { formatProgress, progressPercent } from "./labels"

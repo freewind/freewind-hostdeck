@@ -1,6 +1,6 @@
+import { Badge } from "@freewind-ui/primitives/badge"
 import type { CustomToolRendererProps } from "@web/components/vendor/agent-elements/types"
 import { Link2 } from "lucide-react"
-import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import { CodeBlock } from "@/registry-reui/bases/base/reui/code-block/code-block"
 
 /** 后端工具结果是 pi 的 `{ content: [{ type, text }], details }` 形状。 */

@@ -1,3 +1,11 @@
+import { Badge } from "@freewind-ui/primitives/badge"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@freewind-ui/primitives/empty"
 import { Input } from "@freewind-ui/primitives/input"
 import type {
   McpCallRecord,
@@ -7,18 +15,10 @@ import type {
 } from "@shared/api-contract"
 import { describeError } from "@shared/format"
 import { ActionButton } from "@web/components/custom/ActionButton"
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@web/components/ui/empty"
 import { Field, FieldGroup, FieldLabel } from "@web/components/ui/field"
 import { ChevronRight, FileText, Play } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
-import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import { useReadMcpResource } from "./queries"
 import { ResultView } from "./ResultView"
 

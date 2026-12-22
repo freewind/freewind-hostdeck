@@ -1,3 +1,8 @@
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import {
   Tooltip,
@@ -7,7 +12,6 @@ import {
 import type { DockerContainer } from "@shared/api-contract"
 import { formatTimestamp } from "@shared/format"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import {
   Sheet,
   SheetContent,

@@ -1,3 +1,4 @@
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   Dialog,
@@ -23,7 +24,6 @@ import {
   Terminal,
 } from "lucide-react"
 import { useState } from "react"
-import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import { PermissionCellIcon, permissionStateLabel } from "./PermissionCellIcon"
 
 export const AppIconThumb = ({

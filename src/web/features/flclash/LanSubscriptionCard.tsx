@@ -1,3 +1,5 @@
+import { Alert, AlertDescription } from "@freewind-ui/primitives/alert"
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
@@ -18,8 +20,6 @@ import { useQuery } from "@tanstack/react-query"
 import { ChevronRight, Copy, Link2, Power, RefreshCw } from "lucide-react"
 import { useMemo } from "react"
 import { toast } from "sonner"
-import { Alert, AlertDescription } from "@/registry-reui/bases/base/reui/alert"
-import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import {
   useFlClashLanSubscriptionQuery,
   useUpdateFlClashLanSubscription,

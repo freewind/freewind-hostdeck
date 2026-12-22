@@ -1,3 +1,4 @@
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import { Checkbox } from "@freewind-ui/primitives/checkbox"
 import {
@@ -7,6 +8,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@freewind-ui/primitives/dropdown-menu"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@freewind-ui/primitives/empty"
 import {
   Popover,
   PopoverContent,
@@ -29,14 +37,6 @@ import {
 import type { ProcessEntry } from "@shared/api-contract"
 import { describeError, formatBytes } from "@shared/format"
 import { ConfirmSubmenu } from "@web/components/custom/ConfirmMenu"
-import { Badge } from "@web/components/ui/badge"
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@web/components/ui/empty"
 import {
   formatDuration,
   PROCESS_KIND_LABEL,
@@ -282,7 +282,7 @@ const ProcessRow = (props: ProcessRowProps) => {
             </Badge>
           ) : null}
           {item.kind === "helper" ? (
-            <Badge variant="ghost" className="shrink-0">
+            <Badge variant="muted" className="shrink-0">
               {PROCESS_KIND_LABEL[item.kind]}
             </Badge>
           ) : null}

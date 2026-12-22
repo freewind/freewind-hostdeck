@@ -1,4 +1,9 @@
 import { IdeaEditor } from "@freewind-ui/components/idea-editor"
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
@@ -32,11 +37,6 @@ import { RotateCcw } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 import type { z } from "zod"
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/registry-reui/bases/base/reui/alert"
 import {
   aiAssistantKeys,
   useAiAssistantSettings,

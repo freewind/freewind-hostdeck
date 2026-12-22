@@ -1,10 +1,22 @@
 import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
+import { Badge } from "@freewind-ui/primitives/badge"
+import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
 } from "@freewind-ui/primitives/card"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@freewind-ui/primitives/empty"
 import { Progress } from "@freewind-ui/primitives/progress"
 import { Spinner } from "@freewind-ui/primitives/spinner"
 import {
@@ -25,14 +37,6 @@ import type {
   SelfInspectOverview,
 } from "@shared/api-contract"
 import { describeError, formatBytes } from "@shared/format"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import { Badge } from "@web/components/ui/badge"
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from "@web/components/ui/empty"
 import type { SelfInspectHours, SelfInspectLevel } from "./queries"
 
 export const formatDurationSeconds = (seconds: number | null): string => {

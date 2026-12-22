@@ -1,3 +1,9 @@
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import { type FileConflictPolicy, TASK_KINDS } from "@shared/api-contract"
 import {
@@ -19,8 +25,6 @@ import { describeError, formatBytes } from "@shared/format"
 import { LOCAL_HOST_ID, sortByHostOrder } from "@shared/hosts"
 import { useQueryClient } from "@tanstack/react-query"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import { Badge } from "@web/components/ui/badge"
 import {
   Sheet,
   SheetContent,

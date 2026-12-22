@@ -1,3 +1,4 @@
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   DropdownMenu,
@@ -6,6 +7,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@freewind-ui/primitives/dropdown-menu"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@freewind-ui/primitives/empty"
 import { Progress } from "@freewind-ui/primitives/progress"
 import {
   Table,
@@ -18,13 +25,6 @@ import {
 import type { TrafficApp, TrafficTarget } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
 import { ConfirmSubmenu } from "@web/components/custom/ConfirmMenu"
-import { Badge } from "@web/components/ui/badge"
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from "@web/components/ui/empty"
 import type { TrafficSortKey } from "@web/features/traffic/useTraffic"
 import {
   ArrowDown,

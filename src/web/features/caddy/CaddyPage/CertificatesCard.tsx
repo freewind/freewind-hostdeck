@@ -1,4 +1,10 @@
 import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
+import { Badge } from "@freewind-ui/primitives/badge"
+import {
   Card,
   CardContent,
   CardHeader,
@@ -6,12 +12,6 @@ import {
 } from "@freewind-ui/primitives/card"
 import type { CaddyCertificate } from "@shared/api-contract"
 import { ShieldCheck } from "lucide-react"
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/registry-reui/bases/base/reui/alert"
-import { Badge } from "@/registry-reui/bases/base/reui/badge"
 
 type CertificatesCardProps = {
   certificates: CaddyCertificate[]

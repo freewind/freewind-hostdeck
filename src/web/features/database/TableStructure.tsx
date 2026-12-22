@@ -1,3 +1,4 @@
+import { Badge } from "@freewind-ui/primitives/badge"
 import {
   Card,
   CardContent,
@@ -13,7 +14,6 @@ import {
   TableRow,
 } from "@freewind-ui/primitives/table"
 import type { DatabaseColumn, DatabaseTable } from "@shared/api-contract"
-import { Badge } from "@web/components/ui/badge"
 import {
   Item,
   ItemContent,

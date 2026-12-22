@@ -1,4 +1,9 @@
 import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -11,7 +16,6 @@ import {
 import { Button } from "@freewind-ui/primitives/button"
 import type { DatabaseBackup } from "@shared/api-contract"
 import { formatBytes, formatTimestamp } from "@shared/format"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { SOURCE_LABELS } from "./labels"
 
 /** 最多逐条列出多少个目标；更多的只报数量，避免确认框被撑爆。 */

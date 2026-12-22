@@ -1,3 +1,4 @@
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import { Checkbox } from "@freewind-ui/primitives/checkbox"
 import {
@@ -20,7 +21,6 @@ import { ScrollArea } from "@freewind-ui/primitives/scroll-area"
 import { downloadFileUrl } from "@shared/client-api"
 import { formatBytes, formatTimestamp } from "@shared/format"
 import { RecycleActionButton } from "@web/components/custom/RecycleActionButton"
-import { Badge } from "@web/components/ui/badge"
 import {
   InputGroup,
   InputGroupAddon,

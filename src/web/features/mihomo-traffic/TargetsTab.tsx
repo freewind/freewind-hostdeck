@@ -1,3 +1,5 @@
+import { Alert, AlertDescription } from "@freewind-ui/primitives/alert"
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
@@ -29,8 +31,6 @@ import {
   formatRelativeAge,
   formatTimestamp,
 } from "@shared/format"
-import { Badge } from "@web/components/ui/badge"
-import { Alert, AlertDescription } from "@/registry-reui/bases/base/reui/alert"
 
 type TargetsTabProps = {
   data: MihomoTrafficTargetsResponse | undefined

@@ -1,3 +1,9 @@
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import {
@@ -7,8 +13,6 @@ import {
 } from "@freewind-ui/primitives/tooltip"
 import type { DatabaseRecord, DatabaseTable } from "@shared/api-contract"
 import { describeError } from "@shared/format"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import { Badge } from "@web/components/ui/badge"
 import { Pencil, Trash2 } from "lucide-react"
 import { formatRecordKey, sqliteValueTypeLabel } from "./format"
 import { SqliteValueView } from "./RecordList"

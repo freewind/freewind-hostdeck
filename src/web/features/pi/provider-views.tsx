@@ -1,3 +1,4 @@
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
@@ -38,7 +39,6 @@ import {
 } from "lucide-react"
 import { Fragment, useState } from "react"
 import { toast } from "sonner"
-import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import { benchmarkStatusText } from "./benchmark-status"
 import type { PlaygroundTarget } from "./PlaygroundTab"
 import type { ModelDraft } from "./provider-drafts"

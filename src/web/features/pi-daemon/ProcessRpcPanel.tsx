@@ -1,3 +1,8 @@
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
 import { Input } from "@freewind-ui/primitives/input"
 import {
   Select,
@@ -12,7 +17,6 @@ import type {
 } from "@shared/api-contract"
 import { describeError } from "@shared/format"
 import { ActionButton } from "@web/components/custom/ActionButton"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { ConfirmActionDialog } from "@web/features/pi-daemon/ConfirmActionDialog"
 import { JsonBlock } from "@web/features/pi-daemon/JsonBlock"
 import {

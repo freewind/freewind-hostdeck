@@ -1,3 +1,5 @@
+import { Alert, AlertDescription } from "@freewind-ui/primitives/alert"
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
@@ -27,8 +29,6 @@ import { describeError } from "@shared/format"
 import { Save, SlidersHorizontal } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
-import { Alert, AlertDescription } from "@/registry-reui/bases/base/reui/alert"
-import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import {
   useServerConfigQuery,
   useUpdateServerConfig,

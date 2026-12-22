@@ -1,10 +1,10 @@
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import { ScrollArea } from "@freewind-ui/primitives/scroll-area"
 import { Separator } from "@freewind-ui/primitives/separator"
 import { downloadFileUrl, previewFileUrl } from "@shared/client-api"
 import { formatBytes, formatTimestamp } from "@shared/format"
 import { RecycleActionButton } from "@web/components/custom/RecycleActionButton"
-import { Badge } from "@web/components/ui/badge"
 import {
   Check,
   Copy,

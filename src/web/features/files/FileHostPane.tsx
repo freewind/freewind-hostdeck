@@ -1,3 +1,4 @@
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   ContextMenu,
@@ -38,7 +39,6 @@ import {
   RecycleDropdownMenuItems,
 } from "@web/components/custom/RecycleActionButton"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { Badge } from "@web/components/ui/badge"
 import { cn } from "@web/lib/utils"
 import {
   ArrowUp,

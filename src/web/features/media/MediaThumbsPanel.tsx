@@ -8,6 +8,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@freewind-ui/primitives/alert-dialog"
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   Dialog,
@@ -40,7 +41,6 @@ import {
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import { Play, Save, Square, Trash2 } from "lucide-react"
 import { type FormEvent, useMemo, useState } from "react"
-import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import { MediaThumbImage } from "./MediaThumbImage"
 import { VirtualMediaGrid } from "./VirtualMediaView"
 

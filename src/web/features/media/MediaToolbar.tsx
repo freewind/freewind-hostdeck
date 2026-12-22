@@ -1,3 +1,4 @@
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   DropdownMenu,
@@ -52,7 +53,6 @@ import {
   X,
 } from "lucide-react"
 import { useRef, useState } from "react"
-import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import { MediaDirectoryDropdownMenuItems } from "./MediaDirectoryMenuItems"
 import {
   isMediaItemInDir,

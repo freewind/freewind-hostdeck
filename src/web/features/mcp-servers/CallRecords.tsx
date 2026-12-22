@@ -1,16 +1,16 @@
-import { Skeleton } from "@freewind-ui/primitives/skeleton"
-import type { McpCallRecord } from "@shared/api-contract"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
+import { Badge } from "@freewind-ui/primitives/badge"
 import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from "@web/components/ui/empty"
+} from "@freewind-ui/primitives/empty"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import type { McpCallRecord } from "@shared/api-contract"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { History } from "lucide-react"
 import { useState } from "react"
-import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import { CodeBlock } from "@/registry-reui/bases/base/reui/code-block/code-block"
 import {
   CALL_STATUS_LABELS,

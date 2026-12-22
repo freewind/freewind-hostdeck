@@ -1,5 +1,11 @@
 import { EDITOR_COMMANDS } from "@freewind-ui/components/idea-editor"
 import { EditorKeymapPanel } from "@freewind-ui/components/idea-editor-bars"
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
@@ -8,6 +14,13 @@ import {
   CardHeader,
   CardTitle,
 } from "@freewind-ui/primitives/card"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@freewind-ui/primitives/empty"
 import { Input } from "@freewind-ui/primitives/input"
 import { Label } from "@freewind-ui/primitives/label"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
@@ -25,13 +38,6 @@ import { ExpiryDatePicker } from "@web/components/custom/ExpiryDatePicker"
 import { HostIcon } from "@web/components/custom/HostIcon"
 import { HostIconPicker } from "@web/components/custom/HostIconPicker"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@web/components/ui/empty"
 import { useEditorKeymapStore } from "@web/hooks/use-editor-keymap"
 import {
   ArrowRight,
@@ -45,12 +51,6 @@ import {
 } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import { toast } from "sonner"
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/registry-reui/bases/base/reui/alert"
-import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import {
   HostFormDialog,
   type HostFormInitialValue,

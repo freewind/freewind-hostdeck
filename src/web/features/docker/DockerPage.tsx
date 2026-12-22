@@ -1,4 +1,9 @@
 import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
+import {
   Card,
   CardContent,
   CardDescription,
@@ -6,6 +11,7 @@ import {
   CardTitle,
 } from "@freewind-ui/primitives/card"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import type {
   DockerContainersResponse,
   DockerOverview,
@@ -14,8 +20,6 @@ import { formatBytes } from "@shared/format"
 import { useQuery } from "@tanstack/react-query"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
 import { AiAssistantButton } from "@web/features/ai-assistant/AiAssistantButton"
 import { buildAiAssistantContext } from "@web/features/ai-assistant/context"
 import { ColimaCard } from "@web/features/docker/ColimaCard"

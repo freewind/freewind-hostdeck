@@ -1,4 +1,9 @@
 import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -13,7 +18,6 @@ import { Checkbox } from "@freewind-ui/primitives/checkbox"
 import { Label } from "@freewind-ui/primitives/label"
 import type { DatabaseBackup } from "@shared/api-contract"
 import { formatBytes, formatTimestamp } from "@shared/format"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Copy } from "lucide-react"
 import { toast } from "sonner"
 import { SOURCE_LABELS, shortSignature } from "./labels"

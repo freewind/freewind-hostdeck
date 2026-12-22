@@ -1,7 +1,7 @@
+import { Badge } from "@freewind-ui/primitives/badge"
 import { ScrollArea } from "@freewind-ui/primitives/scroll-area"
 import type { DiskActionBody, ManagedDiskVolume } from "@shared/api-contract"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
-import { Badge } from "@web/components/ui/badge"
 import { cn } from "@web/lib/utils"
 import {
   Clock,

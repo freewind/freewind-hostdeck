@@ -1,3 +1,4 @@
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   DropdownMenu,
@@ -20,7 +21,6 @@ import {
 } from "@freewind-ui/primitives/tooltip"
 import type { FsIndexBrowseKind, FsIndexBrowseMode } from "@shared/api-contract"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { Badge } from "@web/components/ui/badge"
 import {
   InputGroup,
   InputGroupAddon,

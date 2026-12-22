@@ -1,8 +1,13 @@
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
 import { Button } from "@freewind-ui/primitives/button"
+import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import type { ServiceLogStream } from "@shared/api-contract"
 import { describeError, formatBytes, formatTimestamp } from "@shared/format"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import {
   InputGroup,
   InputGroupAddon,
@@ -16,7 +21,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@web/components/ui/sheet"
-import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
 import { usePiDaemonLogsQuery } from "@web/features/pi-daemon/queries"
 import { Copy, X } from "lucide-react"
 import { useMemo, useState } from "react"

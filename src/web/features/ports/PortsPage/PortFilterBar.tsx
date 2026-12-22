@@ -4,7 +4,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@freewind-ui/primitives/collapsible"
-import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
+import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import type {
   PortExposureFilter,
   PortProtocolFilter,

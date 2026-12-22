@@ -1,3 +1,5 @@
+import { Alert, AlertDescription } from "@freewind-ui/primitives/alert"
+import { Badge } from "@freewind-ui/primitives/badge"
 import {
   Dialog,
   DialogContent,
@@ -7,8 +9,6 @@ import {
 } from "@freewind-ui/primitives/dialog"
 import { ScrollArea } from "@freewind-ui/primitives/scroll-area"
 import { Spinner } from "@freewind-ui/primitives/spinner"
-import { Alert, AlertDescription } from "@web/components/ui/alert"
-import { Badge } from "@web/components/ui/badge"
 import { AlertCircle } from "lucide-react"
 import { useScheduleRunDetailQuery } from "./queries"
 

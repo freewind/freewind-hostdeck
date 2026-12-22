@@ -8,6 +8,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@freewind-ui/primitives/alert-dialog"
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import { Input } from "@freewind-ui/primitives/input"
 import { Switch } from "@freewind-ui/primitives/switch"
@@ -41,7 +42,6 @@ import { useTaskAction } from "@web/hooks/use-task-action"
 import { Clapperboard, Link2, Search, Sparkles, Trash2 } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
-import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import {
   MediaSamplePreviewDialog,
   type MediaSamplePreviewState,

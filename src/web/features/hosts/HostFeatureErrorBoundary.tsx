@@ -1,12 +1,12 @@
-import { Button } from "@freewind-ui/primitives/button"
-import { reportErrorBoundary } from "@web/lib/logduck"
-import { AlertTriangle, RefreshCw, Server } from "lucide-react"
-import { Component, type ErrorInfo, type ReactNode } from "react"
 import {
   Alert,
   AlertDescription,
   AlertTitle,
-} from "@/registry-reui/bases/base/reui/alert"
+} from "@freewind-ui/primitives/alert"
+import { Button } from "@freewind-ui/primitives/button"
+import { reportErrorBoundary } from "@web/lib/logduck"
+import { AlertTriangle, RefreshCw, Server } from "lucide-react"
+import { Component, type ErrorInfo, type ReactNode } from "react"
 
 type Props = {
   hostLabel: string

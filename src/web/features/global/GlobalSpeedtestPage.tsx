@@ -1,3 +1,4 @@
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
@@ -22,7 +23,6 @@ import { describeError } from "@shared/format"
 import { LOCAL_HOST_ID, sortByHostOrder } from "@shared/hosts"
 import { HostIcon } from "@web/components/custom/HostIcon"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { Badge } from "@web/components/ui/badge"
 import { useHostsQuery } from "@web/features/hosts/queries"
 import { Activity, ArrowLeftRight, Gauge, Square, Trash2 } from "lucide-react"
 import { useMemo, useRef, useState } from "react"

@@ -1,11 +1,16 @@
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
 import { Button } from "@freewind-ui/primitives/button"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import type { CaddyRule, CaddyRuleInput } from "@shared/api-contract"
 import { ActionButton } from "@web/components/custom/ActionButton"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
 import { useCaddy } from "@web/features/caddy/useCaddy"
 import {
   CADDY_TABS,
@@ -15,11 +20,6 @@ import {
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { Check, Play, Plus, RotateCcw, ShieldCheck, Square } from "lucide-react"
 import { useState } from "react"
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/registry-reui/bases/base/reui/alert"
 import { CertificatesCard } from "./CertificatesCard"
 import { ConfigEditorPanel } from "./ConfigEditorPanel"
 import { RuleFormDialog } from "./RuleFormDialog"

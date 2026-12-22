@@ -1,4 +1,9 @@
 import { IdeaEditor } from "@freewind-ui/components/idea-editor"
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
 import { Button, buttonVariants } from "@freewind-ui/primitives/button"
 import {
   Dialog,
@@ -30,11 +35,6 @@ import { cn } from "cn"
 import { Upload } from "lucide-react"
 import { type ChangeEvent, useState } from "react"
 import { toast } from "sonner"
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/registry-reui/bases/base/reui/alert"
 import { CodeBlock } from "@/registry-reui/bases/base/reui/code-block/code-block"
 import { useImportCertificate } from "./queries"
 
