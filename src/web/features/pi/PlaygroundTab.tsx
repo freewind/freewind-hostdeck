@@ -1,4 +1,12 @@
 import { Button } from "@freewind-ui/primitives/button"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@freewind-ui/primitives/table"
 import { fetchPiLabRuns } from "@shared/client-api"
 import { useQuery } from "@tanstack/react-query"
 import { MessageSquare } from "lucide-react"
@@ -45,33 +53,33 @@ export const PlaygroundTab = ({
         ) : null}
         {runs.length > 0 ? (
           <div className="overflow-x-auto rounded-lg border">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="border-b text-left whitespace-nowrap text-muted-foreground">
-                  <th className="px-3 py-2 font-medium">Provider</th>
-                  <th className="px-3 py-2 font-medium">模型</th>{" "}
-                  <th className="px-3 py-2 font-medium">状态</th>
-                  <th className="px-3 py-2 font-medium">时间</th>
+            <Table className="text-xs">
+              <TableHeader>
+                <TableRow className="whitespace-nowrap hover:bg-transparent">
+                  <TableHead>Provider</TableHead>
+                  <TableHead>模型</TableHead>
+                  <TableHead>状态</TableHead>
+                  <TableHead>时间</TableHead>
                   {/* 最后一列吃掉剩余宽度，前面几列按内容自适应 */}
-                  <th className="w-full px-3 py-2 font-medium">操作</th>
-                </tr>
-              </thead>
-              <tbody>
+                  <TableHead className="w-full">操作</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {runs.map((item) => (
-                  <tr key={item.id} className="border-b last:border-b-0">
-                    <td className="px-3 py-2 whitespace-nowrap">
+                  <TableRow key={item.id}>
+                    <TableCell className="whitespace-nowrap">
                       {item.providerId}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-muted-foreground">
                       {item.modelId}
-                    </td>{" "}
-                    <td className="px-3 py-2 text-muted-foreground">
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
                       {item.status}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-muted-foreground">
                       {new Date(item.updatedAt).toLocaleString()}
-                    </td>
-                    <td className="w-full px-3 py-2">
+                    </TableCell>
+                    <TableCell className="w-full">
                       <Button
                         size="sm"
                         variant="outline"
@@ -87,11 +95,11 @@ export const PlaygroundTab = ({
                         <MessageSquare />
                         打开
                       </Button>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         ) : null}
       </div>

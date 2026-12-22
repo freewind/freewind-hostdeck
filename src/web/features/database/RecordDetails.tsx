@@ -5,6 +5,7 @@ import {
 } from "@freewind-ui/primitives/alert"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
+import { DetailItem, DetailList } from "@freewind-ui/primitives/detail-list"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import {
   Tooltip,
@@ -134,26 +135,32 @@ export const RecordDetails = (props: RecordDetailsProps) => {
         key={props.resetKey ?? "none"}
         className="min-h-0 flex-1 overflow-auto p-4"
       >
-        <dl className="space-y-4">
+        <DetailList className="gap-y-4">
           {props.table.columns.map((column) => {
             const value = props.record?.values[column.name]
             return (
-              <div key={column.name} className="space-y-1">
-                <dt className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium">{column.name}</span>
-                  <Badge variant="outline">
-                    {value === undefined
-                      ? "无取值"
-                      : sqliteValueTypeLabel(value)}
-                  </Badge>
-                  {column.primaryKeyPosition > 0 ? (
-                    <Badge variant="secondary">主键</Badge>
-                  ) : null}
-                  {column.generated ? (
-                    <Badge variant="secondary">生成列</Badge>
-                  ) : null}
-                </dt>
-                <dd className="break-all">
+              <DetailItem
+                key={column.name}
+                label={
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium text-foreground">
+                      {column.name}
+                    </span>
+                    <Badge variant="outline">
+                      {value === undefined
+                        ? "无取值"
+                        : sqliteValueTypeLabel(value)}
+                    </Badge>
+                    {column.primaryKeyPosition > 0 ? (
+                      <Badge variant="secondary">主键</Badge>
+                    ) : null}
+                    {column.generated ? (
+                      <Badge variant="secondary">生成列</Badge>
+                    ) : null}
+                  </span>
+                }
+              >
+                <span className="break-all">
                   {value === undefined ? (
                     <span className="text-muted-foreground">
                       记录里没有这一列
@@ -161,11 +168,11 @@ export const RecordDetails = (props: RecordDetailsProps) => {
                   ) : (
                     <SqliteValueView value={value} />
                   )}
-                </dd>
-              </div>
+                </span>
+              </DetailItem>
             )
           })}
-        </dl>
+        </DetailList>
       </div>
     </div>
   )
