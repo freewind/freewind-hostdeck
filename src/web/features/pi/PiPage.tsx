@@ -271,7 +271,7 @@ export const PiPage = () => {
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <h2 className="text-sm font-medium">Provider 列表</h2>
             <Input
-              className="h-8 w-56"
+              className="w-56"
               autoFocus={autoFocusSearch}
               placeholder="搜索 Provider / URL / 模型"
               aria-label="搜索 Provider、URL 或模型"

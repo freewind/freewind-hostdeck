@@ -20,14 +20,14 @@ type CertificatesCardProps = {
 /** 展示 Caddyfile 中各监听站点绑定的 TLS 证书详情（含域名/IP SAN、颁发者、有效期与指纹）。 */
 export const CertificatesCard = (props: CertificatesCardProps) => {
   return (
-    <Card className="gap-3 py-4">
-      <CardHeader className="px-4">
+    <Card>
+      <CardHeader>
         <CardTitle className="flex items-center gap-2 text-sm">
           <ShieldCheck className="size-4" aria-hidden="true" />
           绑定证书信息
         </CardTitle>
       </CardHeader>
-      <CardContent className="flex min-w-0 flex-col gap-3 px-4">
+      <CardContent className="flex min-w-0 flex-col gap-3">
         {props.certificates.length === 0 ? (
           <p className="text-xs text-muted-foreground">
             当前 Caddyfile 中未配置显式 TLS 证书文件（或仅使用 Caddy

@@ -40,14 +40,14 @@ export const ProcessOverviewCards = (props: ProcessOverviewCardsProps) => {
 
   return (
     <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4 min-w-0">
-      <Card size="sm" className="gap-2 py-3 min-w-0">
-        <CardHeader className="px-3">
+      <Card size="sm" className="min-w-0">
+        <CardHeader>
           <CardTitle className="flex items-center gap-1.5 text-xs">
             <Cpu className="size-3.5 text-muted-foreground" />
             CPU
           </CardTitle>
         </CardHeader>
-        <CardContent className="flex flex-col gap-2 px-3">
+        <CardContent className="flex flex-col gap-2">
           <div className="flex items-end justify-between gap-2">
             <span className="text-lg font-medium tabular-nums">
               {cpuTotal.toFixed(1)}%
@@ -66,14 +66,14 @@ export const ProcessOverviewCards = (props: ProcessOverviewCardsProps) => {
         </CardContent>
       </Card>
 
-      <Card size="sm" className="gap-2 py-3 min-w-0">
-        <CardHeader className="px-3">
+      <Card size="sm" className="min-w-0">
+        <CardHeader>
           <CardTitle className="flex items-center gap-1.5 text-xs">
             <MemoryStick className="size-3.5 text-muted-foreground" />
             内存
           </CardTitle>
         </CardHeader>
-        <CardContent className="flex flex-col gap-2 px-3">
+        <CardContent className="flex flex-col gap-2">
           <div className="flex items-end justify-between gap-2">
             <span className="text-lg font-medium tabular-nums">
               {formatBytes(memory.used)}
@@ -96,14 +96,14 @@ export const ProcessOverviewCards = (props: ProcessOverviewCardsProps) => {
         </CardContent>
       </Card>
 
-      <Card size="sm" className="gap-2 py-3 min-w-0">
-        <CardHeader className="px-3">
+      <Card size="sm" className="min-w-0">
+        <CardHeader>
           <CardTitle className="flex items-center gap-1.5 text-xs">
             <HardDrive className="size-3.5 text-muted-foreground" />
             磁盘
           </CardTitle>
         </CardHeader>
-        <CardContent className="flex flex-col gap-2 px-3">
+        <CardContent className="flex flex-col gap-2">
           {primaryDisk === null ? (
             <span className="text-[0.625rem] text-muted-foreground">
               读不到卷信息
@@ -139,14 +139,14 @@ export const ProcessOverviewCards = (props: ProcessOverviewCardsProps) => {
         </CardContent>
       </Card>
 
-      <Card size="sm" className="gap-2 py-3 min-w-0">
-        <CardHeader className="px-3">
+      <Card size="sm" className="min-w-0">
+        <CardHeader>
           <CardTitle className="flex items-center gap-1.5 text-xs">
             <Wifi className="size-3.5 text-muted-foreground" />
             网络
           </CardTitle>
         </CardHeader>
-        <CardContent className="flex flex-col gap-2 px-3">
+        <CardContent className="flex flex-col gap-2">
           <div className="flex items-end justify-between gap-2">
             <span className="flex items-center gap-1.5 text-lg font-medium tabular-nums">
               <ArrowDown className="size-4 text-emerald-500" />

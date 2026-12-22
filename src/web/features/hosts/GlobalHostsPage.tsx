@@ -108,7 +108,7 @@ const InlineNameInput = ({
       aria-label={ariaLabel}
       value={value}
       disabled={disabled}
-      className="h-8 min-w-32 max-w-52 text-sm font-medium"
+      className="min-w-32 max-w-52 font-medium"
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}
       onKeyDown={(e) => {

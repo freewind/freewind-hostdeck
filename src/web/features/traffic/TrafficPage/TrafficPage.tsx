@@ -313,8 +313,8 @@ type TrafficMetricCardProps = {
 const TrafficMetricCard = (props: TrafficMetricCardProps) => {
   const Icon = props.icon
   return (
-    <Card className="gap-1 py-3">
-      <CardHeader className="gap-1 px-3.5">
+    <Card size="sm">
+      <CardHeader>
         <CardDescription className="flex items-center gap-1.5 text-xs">
           <Icon
             className={

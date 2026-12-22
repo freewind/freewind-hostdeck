@@ -7,6 +7,7 @@ import { Button } from "@freewind-ui/primitives/button"
 import { Checkbox } from "@freewind-ui/primitives/checkbox"
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -150,7 +151,7 @@ const SubscriptionFormInner = (props: {
           独立维护机场 HTTP 订阅，可被多个自定义代理组与组装方案按需引用。
         </DialogDescription>
       </DialogHeader>
-      <div className="max-h-[70vh] space-y-3 overflow-y-auto pr-1">
+      <DialogBody className="space-y-3">
         <div className="space-y-1.5">
           <Label htmlFor="builder-sub-id">订阅名称（Config Key）</Label>
           <Input
@@ -247,7 +248,7 @@ const SubscriptionFormInner = (props: {
             onChange={(event) => setFilePath(event.target.value)}
           />
         </div>
-      </div>
+      </DialogBody>
       <DialogFooter>
         <Button variant="outline" onClick={props.onClose}>
           取消
@@ -390,7 +391,7 @@ const ProxyGroupFormInner = (props: {
           按订阅源（use）与正则筛选节点，供规则集作为分流出口目标使用。
         </DialogDescription>
       </DialogHeader>
-      <div className="max-h-[70vh] space-y-3 overflow-y-auto pr-1">
+      <DialogBody className="space-y-3">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="builder-group-name">代理组名称</Label>
@@ -547,7 +548,7 @@ const ProxyGroupFormInner = (props: {
             </div>
           </div>
         ) : null}
-      </div>
+      </DialogBody>
       <DialogFooter>
         <Button variant="outline" onClick={props.onClose}>
           取消
@@ -693,7 +694,7 @@ const ProfileFormInner = (props: {
           勾选要包含的订阅、代理组和规则集，决定路由器最终生成的 config.yaml。
         </DialogDescription>
       </DialogHeader>
-      <div className="max-h-[70vh] space-y-4 overflow-y-auto pr-1">
+      <DialogBody className="space-y-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="builder-profile-name">方案名称</Label>
@@ -978,7 +979,7 @@ const ProfileFormInner = (props: {
             </SelectContent>
           </Select>
         </div>
-      </div>
+      </DialogBody>
       <DialogFooter>
         <Button variant="outline" onClick={props.onClose}>
           取消
@@ -1030,7 +1031,7 @@ export const ProfilePreviewDialog = (props: {
           </DialogDescription>
         </DialogHeader>
         {props.preview ? (
-          <div className="min-w-0 space-y-3">
+          <DialogBody className="min-w-0 space-y-3">
             {props.preview.warnings.length > 0 ? (
               <Alert>
                 <AlertTitle>组装提示</AlertTitle>
@@ -1050,7 +1051,7 @@ export const ProfilePreviewDialog = (props: {
               </Button>
             </div>
             <PlainYaml content={props.preview.previewYaml} />
-          </div>
+          </DialogBody>
         ) : null}
       </DialogContent>
     </Dialog>

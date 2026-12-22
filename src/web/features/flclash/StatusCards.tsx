@@ -137,14 +137,14 @@ export const StatusCards = ({
       aria-label="Mihomo/FLClash 状态"
       className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
     >
-      <Card className="min-w-0 gap-1 py-3">
-        <CardHeader className="px-4">
+      <Card size="sm" className="min-w-0">
+        <CardHeader>
           <CardDescription>内核版本</CardDescription>
           <CardTitle className="break-words text-base tabular-nums">
             {status?.core.version ?? "—"}
           </CardTitle>
         </CardHeader>
-        <CardContent className="px-4 text-xs text-muted-foreground">
+        <CardContent className="text-xs text-muted-foreground">
           {status?.controllerTarget
             ? `控制接口 ${status.controllerTarget}${status.config.mixedPort ? ` · 混合端口 ${status.config.mixedPort}${lanState}` : ""}`
             : status?.clientKind === "mihomo"
@@ -153,14 +153,14 @@ export const StatusCards = ({
         </CardContent>
       </Card>
 
-      <Card className="min-w-0 gap-2 py-3">
-        <CardHeader className="px-4">
+      <Card size="sm" className="min-w-0">
+        <CardHeader>
           <CardDescription>运行模式（热切换）</CardDescription>
           <CardTitle className="break-words text-base">
             {status?.config.mode ?? "—"}
           </CardTitle>
         </CardHeader>
-        <CardContent className="px-4">
+        <CardContent>
           <ToggleGroup
             variant="outline"
             size="sm"
@@ -181,8 +181,8 @@ export const StatusCards = ({
         </CardContent>
       </Card>
 
-      <Card className="min-w-0 gap-1 py-3">
-        <CardHeader className="px-4">
+      <Card size="sm" className="min-w-0">
+        <CardHeader>
           <CardDescription>TUN 配置</CardDescription>
           <CardTitle className="break-words text-base tabular-nums">
             {status?.config.tunEnabled === null ||
@@ -195,8 +195,8 @@ export const StatusCards = ({
         </CardHeader>
       </Card>
 
-      <Card className="min-w-0 gap-1.5 py-3">
-        <CardHeader className="px-4">
+      <Card size="sm" className="min-w-0">
+        <CardHeader>
           <CardDescription>
             {activeNodes.length > 1
               ? `使用中节点（${activeNodes.length}）`
@@ -209,7 +209,7 @@ export const StatusCards = ({
           ) : null}
         </CardHeader>
         {activeNodes.length > 1 ? (
-          <CardContent className="flex flex-col gap-1.5 px-4">
+          <CardContent className="flex flex-col gap-1.5">
             {activeNodes.map((node) => (
               <div
                 key={node.name}
@@ -227,7 +227,7 @@ export const StatusCards = ({
           </CardContent>
         ) : currentMode !== "direct" &&
           (activeNodes[0]?.chainText.includes(" → ") || exitChainSummary) ? (
-          <CardContent className="px-4 text-xs text-muted-foreground break-words">
+          <CardContent className="text-xs text-muted-foreground break-words">
             {activeNodes[0]?.chainText.includes(" → ")
               ? activeNodes[0].chainText
               : exitChainSummary}
@@ -235,8 +235,8 @@ export const StatusCards = ({
         ) : null}
       </Card>
 
-      <Card className="min-w-0 gap-1 py-3">
-        <CardHeader className="px-4">
+      <Card size="sm" className="min-w-0">
+        <CardHeader>
           <CardDescription>实时速率</CardDescription>
           <CardTitle className="break-words text-base tabular-nums">
             {status === undefined ||
@@ -248,8 +248,8 @@ export const StatusCards = ({
         </CardHeader>
       </Card>
 
-      <Card className="min-w-0 gap-1 py-3">
-        <CardHeader className="px-4">
+      <Card size="sm" className="min-w-0">
+        <CardHeader>
           <CardDescription>累计流量</CardDescription>
           <CardTitle className="break-words text-base tabular-nums">
             {status?.traffic.downloadTotal === null || status === undefined

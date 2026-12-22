@@ -442,7 +442,7 @@ export const ImportRulesDialog = (props: {
           }
         >
           {showLegacyTab ? (
-            <TabsList className="w-full">
+            <TabsList fullWidth>
               <TabsTrigger value="runtimeConfig">
                 从当前 config.yaml 抽离
               </TabsTrigger>

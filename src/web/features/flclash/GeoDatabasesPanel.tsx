@@ -492,7 +492,7 @@ export const GeoDatabasesPanel = (props: {
         setFile(next as "geosite" | "geoip" | "geoipDb" | "asn")
       }
     >
-      <TabsList className="w-full">
+      <TabsList fullWidth>
         <TabsTrigger value="geosite">GeoSite.dat</TabsTrigger>
         <TabsTrigger value="geoip">GeoIP.dat</TabsTrigger>
         <TabsTrigger value="geoipDb">GEOIP.metadb</TabsTrigger>
