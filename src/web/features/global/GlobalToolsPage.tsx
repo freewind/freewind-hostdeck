@@ -13,6 +13,7 @@ import {
   SelectValue,
 } from "@freewind-ui/primitives/select"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import { StatusDot } from "@freewind-ui/primitives/status-dot"
 import type {
   GlobalToolsHost,
   ToolCategory,
@@ -354,12 +355,12 @@ export const GlobalToolsPage = ({
                             className="flex w-full cursor-pointer flex-col items-start gap-1 text-left hover:text-primary"
                           >
                             <span className="flex items-center gap-1.5 font-semibold">
-                              <span
+                              <StatusDot
                                 role="img"
-                                className={
+                                tone={
                                   host.reachable && !host.error
-                                    ? "inline-block size-2 shrink-0 rounded-full bg-emerald-500"
-                                    : "inline-block size-2 shrink-0 rounded-full bg-destructive"
+                                    ? "success"
+                                    : "destructive"
                                 }
                                 aria-label={host.reachable ? "在线" : "不可达"}
                               />

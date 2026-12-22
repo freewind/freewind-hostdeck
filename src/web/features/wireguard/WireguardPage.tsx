@@ -31,6 +31,7 @@ import {
 } from "@freewind-ui/primitives/empty"
 import { Input } from "@freewind-ui/primitives/input"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import { StatusDot } from "@freewind-ui/primitives/status-dot"
 import {
   Table,
   TableBody,
@@ -200,13 +201,9 @@ const WireguardInterfaceCard = ({
                   <TableCell>
                     <div className="flex flex-col gap-1">
                       <div className="flex items-center gap-2">
-                        <span
+                        <StatusDot
                           role="img"
-                          className={
-                            peer.online
-                              ? "inline-block size-2 rounded-full bg-emerald-500"
-                              : "inline-block size-2 rounded-full bg-muted-foreground/40"
-                          }
+                          tone={peer.online ? "success" : "neutral"}
                           aria-label={peer.online ? "在线" : "离线或未握手"}
                         />
                         <span className="font-medium">

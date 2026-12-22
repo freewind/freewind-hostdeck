@@ -5,6 +5,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@freewind-ui/primitives/card"
+import { DetailItem, DetailList } from "@freewind-ui/primitives/detail-list"
 import {
   Table,
   TableBody,
@@ -77,30 +78,24 @@ export const TableStructure = (props: { table: DatabaseTable }) => {
         <CardTitle className="text-base">表结构</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4 text-sm">
-        <dl className="grid gap-2 sm:grid-cols-2">
-          <div className="flex gap-2">
-            <dt className="text-muted-foreground">对象类型</dt>
-            <dd>{table.kind === "view" ? "视图" : "表"}</dd>
-          </div>
-          <div className="flex gap-2">
-            <dt className="text-muted-foreground">主键</dt>
-            <dd>
-              {table.constraints.primaryKey.length === 0
-                ? "没有主键"
-                : table.constraints.primaryKey.join("，")}
-            </dd>
-          </div>
-          <div className="flex gap-2">
-            <dt className="text-muted-foreground">存储</dt>
-            <dd>{table.withoutRowId ? "WITHOUT ROWID" : "普通 rowid 表"}</dd>
-          </div>
-          <div className="flex gap-2">
-            <dt className="text-muted-foreground">结构签名</dt>
-            <dd className="truncate font-mono text-xs" title={table.signature}>
+        <DetailList columns={2}>
+          <DetailItem label="对象类型" inline>
+            {table.kind === "view" ? "视图" : "表"}
+          </DetailItem>
+          <DetailItem label="主键" inline>
+            {table.constraints.primaryKey.length === 0
+              ? "没有主键"
+              : table.constraints.primaryKey.join("，")}
+          </DetailItem>
+          <DetailItem label="存储" inline>
+            {table.withoutRowId ? "WITHOUT ROWID" : "普通 rowid 表"}
+          </DetailItem>
+          <DetailItem label="结构签名" inline mono>
+            <span className="truncate text-xs" title={table.signature}>
               {table.signature}
-            </dd>
-          </div>
-        </dl>
+            </span>
+          </DetailItem>
+        </DetailList>
 
         <div className="space-y-1">
           <p className="text-muted-foreground">操作能力</p>
@@ -199,52 +194,38 @@ export const TableStructure = (props: { table: DatabaseTable }) => {
           )}
         </div>
 
-        <dl className="grid gap-2 sm:grid-cols-2">
-          {/* 短值：标签与值并排，不白占一行 */}
-          <div className="flex gap-2">
-            <dt className="text-muted-foreground">唯一约束</dt>
-            <dd>
-              {table.constraints.unique.length === 0
-                ? "无"
-                : table.constraints.unique
-                    .map((item) => `${item.name}（${item.columns.join("，")}）`)
-                    .join("；")}
-            </dd>
-          </div>
-          {/* 值是长 SQL 片段（含 ON DELETE/ON UPDATE），保持标签在上、值换行 */}
-          <div className="space-y-1">
-            <dt className="text-muted-foreground">外键</dt>
-            <dd>
-              {table.constraints.foreignKeys.length === 0
-                ? "无"
-                : table.constraints.foreignKeys
-                    .map(
-                      (item) =>
-                        `${item.columns.join("，")} → ${item.referencedTable}(${item.referencedColumns.join("，")}) ON DELETE ${item.onDelete} / ON UPDATE ${item.onUpdate}`
-                    )
-                    .join("；")}
-            </dd>
-          </div>
-          <div className="space-y-1">
-            <dt className="text-muted-foreground">被引用（级联影响）</dt>
-            <dd>
-              {table.referencedBy.length === 0
-                ? "无"
-                : table.referencedBy
-                    .map(
-                      (item) =>
-                        `${item.table}(${item.columns.join("，")}) ON DELETE ${item.onDelete}`
-                    )
-                    .join("；")}
-            </dd>
-          </div>
-          <div className="flex gap-2">
-            <dt className="text-muted-foreground">触发器</dt>
-            <dd>
-              {table.triggers.length === 0 ? "无" : table.triggers.join("，")}
-            </dd>
-          </div>
-        </dl>
+        <DetailList columns={2}>
+          <DetailItem label="唯一约束" inline>
+            {table.constraints.unique.length === 0
+              ? "无"
+              : table.constraints.unique
+                  .map((item) => `${item.name}（${item.columns.join("，")}）`)
+                  .join("；")}
+          </DetailItem>
+          <DetailItem label="外键">
+            {table.constraints.foreignKeys.length === 0
+              ? "无"
+              : table.constraints.foreignKeys
+                  .map(
+                    (item) =>
+                      `${item.columns.join("，")} → ${item.referencedTable}(${item.referencedColumns.join("，")}) ON DELETE ${item.onDelete} / ON UPDATE ${item.onUpdate}`
+                  )
+                  .join("；")}
+          </DetailItem>
+          <DetailItem label="被引用（级联影响）">
+            {table.referencedBy.length === 0
+              ? "无"
+              : table.referencedBy
+                  .map(
+                    (item) =>
+                      `${item.table}(${item.columns.join("，")}) ON DELETE ${item.onDelete}`
+                  )
+                  .join("；")}
+          </DetailItem>
+          <DetailItem label="触发器" inline>
+            {table.triggers.length === 0 ? "无" : table.triggers.join("，")}
+          </DetailItem>
+        </DetailList>
       </CardContent>
     </Card>
   )

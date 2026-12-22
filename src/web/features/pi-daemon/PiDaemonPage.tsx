@@ -19,6 +19,7 @@ import {
   EmptyTitle,
 } from "@freewind-ui/primitives/empty"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import { StatusDot } from "@freewind-ui/primitives/status-dot"
 import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import { ActionButton } from "@web/components/custom/ActionButton"
 import { PageHeader } from "@web/components/custom/PageHeader"
@@ -371,12 +372,10 @@ const ServiceOverview = (props: {
           </Badge>
           {daemonOnline ? (
             <Badge variant="outline" className="gap-1.5">
-              <span
-                aria-hidden="true"
-                className={
-                  props.realtimeState === "connected"
-                    ? "size-1.5 rounded-full bg-emerald-500"
-                    : "size-1.5 rounded-full bg-amber-500"
+              <StatusDot
+                size="sm"
+                tone={
+                  props.realtimeState === "connected" ? "success" : "warning"
                 }
               />
               {props.realtimeState === "connected" ? "实时" : "重连中"}

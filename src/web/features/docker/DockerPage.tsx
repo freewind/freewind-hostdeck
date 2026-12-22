@@ -1,15 +1,9 @@
+import { StatCard } from "@freewind-ui/components/stat-card"
 import {
   Alert,
   AlertDescription,
   AlertTitle,
 } from "@freewind-ui/primitives/alert"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@freewind-ui/primitives/card"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import type {
@@ -192,65 +186,58 @@ const DockerOverviewCards = ({ overview }: { overview: DockerOverview }) => (
       />
       <StatCard
         title="容器"
-        description="来自 docker ps -a"
-        total={overview.containers.total}
-        unit="容器"
-        emptyText="暂无容器"
-        detail={`运行 ${overview.containers.running} · 暂停 ${overview.containers.paused} · 停止 ${overview.containers.stopped}`}
-      />
+        value={overview.containers.total}
+        description={
+          overview.containers.total === 0
+            ? "暂无容器 · 来自 docker ps -a"
+            : `共 ${overview.containers.total} 个容器 · 来自 docker ps -a`
+        }
+      >
+        <p className="text-xs text-muted-foreground">
+          {`运行 ${overview.containers.running} · 暂停 ${overview.containers.paused} · 停止 ${overview.containers.stopped}`}
+        </p>
+      </StatCard>
       <StatCard
         title="镜像"
-        description="来自 docker images 与 system df"
-        total={overview.images.total}
-        unit="镜像"
-        emptyText="暂无镜像"
-        detail={`占用 ${formatBytes(overview.images.sizeBytes)}`}
-      />
+        value={overview.images.total}
+        description={
+          overview.images.total === 0
+            ? "暂无镜像 · 来自 docker images 与 system df"
+            : `共 ${overview.images.total} 个镜像 · 来自 docker images 与 system df`
+        }
+      >
+        <p className="text-xs text-muted-foreground">
+          {`占用 ${formatBytes(overview.images.sizeBytes)}`}
+        </p>
+      </StatCard>
       <StatCard
         title="卷"
-        description="来自 docker volume ls"
-        total={overview.volumes.total}
-        unit="卷"
-        emptyText="暂无卷"
-        detail={overview.volumes.total === 0 ? "" : "本地卷"}
-      />
+        value={overview.volumes.total}
+        description={
+          overview.volumes.total === 0
+            ? "暂无卷 · 来自 docker volume ls"
+            : `共 ${overview.volumes.total} 个卷 · 来自 docker volume ls`
+        }
+      >
+        {overview.volumes.total === 0 ? null : (
+          <p className="text-xs text-muted-foreground">本地卷</p>
+        )}
+      </StatCard>
       <StatCard
         title="网络"
-        description="来自 docker network ls"
-        total={overview.networks.total}
-        unit="网络"
-        emptyText="暂无网络"
-        detail={overview.networks.total === 0 ? "" : "含内置网络"}
-      />
+        value={overview.networks.total}
+        description={
+          overview.networks.total === 0
+            ? "暂无网络 · 来自 docker network ls"
+            : `共 ${overview.networks.total} 个网络 · 来自 docker network ls`
+        }
+      >
+        {overview.networks.total === 0 ? null : (
+          <p className="text-xs text-muted-foreground">含内置网络</p>
+        )}
+      </StatCard>
     </div>
   </div>
-)
-
-const StatCard = (props: {
-  title: string
-  description: string
-  total: number
-  unit: string
-  emptyText: string
-  detail: string
-}) => (
-  <Card className="min-w-0">
-    <CardHeader>
-      <CardTitle>{props.title}</CardTitle>
-      <CardDescription>{props.description}</CardDescription>
-    </CardHeader>
-    <CardContent className="flex flex-col gap-1">
-      <p className="text-2xl font-medium">{props.total}</p>
-      <p className="text-xs text-muted-foreground">
-        {props.total === 0
-          ? props.emptyText
-          : `共 ${props.total} 个${props.unit}`}
-      </p>
-      {props.detail ? (
-        <p className="text-xs text-muted-foreground">{props.detail}</p>
-      ) : null}
-    </CardContent>
-  </Card>
 )
 
 /**

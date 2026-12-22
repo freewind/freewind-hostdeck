@@ -5,6 +5,7 @@ import {
 } from "@freewind-ui/primitives/alert"
 import { Button } from "@freewind-ui/primitives/button"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import { StatusDot } from "@freewind-ui/primitives/status-dot"
 import type { GlobalNetworkHost } from "@shared/api-contract"
 import type { FeatureKey } from "@shared/features"
 import { PageHeader } from "@web/components/custom/PageHeader"
@@ -197,12 +198,12 @@ export const GlobalNetworkPage = ({
                           className="flex w-full cursor-pointer flex-col items-start gap-1 text-left hover:text-primary"
                         >
                           <span className="flex items-center gap-1.5 font-semibold">
-                            <span
+                            <StatusDot
                               role="img"
-                              className={
+                              tone={
                                 host.reachable && !host.error
-                                  ? "inline-block size-2 shrink-0 rounded-full bg-emerald-500"
-                                  : "inline-block size-2 shrink-0 rounded-full bg-destructive"
+                                  ? "success"
+                                  : "destructive"
                               }
                               aria-label={host.reachable ? "在线" : "不可达"}
                             />

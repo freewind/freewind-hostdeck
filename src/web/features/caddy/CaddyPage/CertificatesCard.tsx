@@ -10,6 +10,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@freewind-ui/primitives/card"
+import { DetailItem, DetailList } from "@freewind-ui/primitives/detail-list"
 import type { CaddyCertificate } from "@shared/api-contract"
 import { ShieldCheck } from "lucide-react"
 
@@ -62,26 +63,23 @@ export const CertificatesCard = (props: CertificatesCardProps) => {
                   </AlertDescription>
                 </Alert>
               ) : (
-                <dl className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
-                  <div className="flex flex-col gap-0.5">
-                    <dt className="text-muted-foreground">
-                      颁发对象（Subject）
-                    </dt>
-                    <dd className="font-mono break-all">
-                      {cert.subject ?? "—"}
-                    </dd>
-                  </div>
-                  <div className="flex flex-col gap-0.5">
-                    <dt className="text-muted-foreground">颁发者（Issuer）</dt>
-                    <dd className="font-mono break-all">
-                      {cert.issuer ?? "—"}
-                    </dd>
-                  </div>
-                  <div className="flex flex-col gap-0.5 sm:col-span-2">
-                    <dt className="text-muted-foreground">
-                      覆盖域名与 IP（SAN）
-                    </dt>
-                    <dd className="flex flex-wrap gap-1 pt-0.5">
+                <DetailList columns={2} className="text-xs">
+                  <DetailItem
+                    label="颁发对象（Subject）"
+                    mono
+                    className="break-all"
+                  >
+                    {cert.subject ?? "—"}
+                  </DetailItem>
+                  <DetailItem
+                    label="颁发者（Issuer）"
+                    mono
+                    className="break-all"
+                  >
+                    {cert.issuer ?? "—"}
+                  </DetailItem>
+                  <DetailItem label="覆盖域名与 IP（SAN）" fullWidth>
+                    <div className="flex flex-wrap gap-1 pt-0.5">
                       {cert.subjectAltNames.length > 0 ? (
                         cert.subjectAltNames.map((san) => (
                           <Badge
@@ -97,32 +95,28 @@ export const CertificatesCard = (props: CertificatesCardProps) => {
                           无 SAN 扩展
                         </span>
                       )}
-                    </dd>
-                  </div>
-                  <div className="flex flex-col gap-0.5">
-                    <dt className="text-muted-foreground">生效时间</dt>
-                    <dd className="font-mono">{cert.validFrom ?? "—"}</dd>
-                  </div>
-                  <div className="flex flex-col gap-0.5">
-                    <dt className="text-muted-foreground">到期时间</dt>
-                    <dd className="font-mono">{cert.validTo ?? "—"}</dd>
-                  </div>
-                  <div className="flex flex-col gap-0.5 sm:col-span-2">
-                    <dt className="text-muted-foreground">证书与私钥路径</dt>
-                    <dd className="font-mono break-all text-muted-foreground">
+                    </div>
+                  </DetailItem>
+                  <DetailItem label="生效时间" mono>
+                    {cert.validFrom ?? "—"}
+                  </DetailItem>
+                  <DetailItem label="到期时间" mono>
+                    {cert.validTo ?? "—"}
+                  </DetailItem>
+                  <DetailItem label="证书与私钥路径" mono fullWidth>
+                    <div className="break-all text-muted-foreground">
                       <div>crt: {cert.certFile}</div>
                       {cert.keyFile ? <div>key: {cert.keyFile}</div> : null}
-                    </dd>
-                  </div>
-                  {cert.fingerprint256 ? (
-                    <div className="flex flex-col gap-0.5 sm:col-span-2">
-                      <dt className="text-muted-foreground">SHA-256 指纹</dt>
-                      <dd className="font-mono break-all text-muted-foreground">
-                        {cert.fingerprint256}
-                      </dd>
                     </div>
+                  </DetailItem>
+                  {cert.fingerprint256 ? (
+                    <DetailItem label="SHA-256 指纹" mono fullWidth>
+                      <span className="break-all text-muted-foreground">
+                        {cert.fingerprint256}
+                      </span>
+                    </DetailItem>
                   ) : null}
-                </dl>
+                </DetailList>
               )}
             </div>
           ))

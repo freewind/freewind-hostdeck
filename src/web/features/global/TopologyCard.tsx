@@ -19,6 +19,7 @@ import {
   EmptyTitle,
 } from "@freewind-ui/primitives/empty"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import { StatusDot } from "@freewind-ui/primitives/status-dot"
 import {
   Table,
   TableBody,
@@ -316,13 +317,9 @@ const LanSubnetPanel = ({ lan }: { lan: WireguardTopologyLanSubnet }) => {
                 className="flex items-center justify-between gap-2 rounded-md border bg-card px-3 py-2 text-xs"
               >
                 <div className="flex min-w-0 items-center gap-2">
-                  <span
+                  <StatusDot
                     role="img"
-                    className={
-                      dev.reachable
-                        ? "inline-block size-2 shrink-0 rounded-full bg-emerald-500"
-                        : "inline-block size-2 shrink-0 rounded-full bg-muted-foreground/40"
-                    }
+                    tone={dev.reachable ? "success" : "neutral"}
                     aria-label={dev.reachable ? "在线" : "离线"}
                   />
                   {dev.kind === "gateway" ? (
@@ -641,14 +638,13 @@ export const TopologyCard = ({
                       }
                     >
                       <div className="flex min-w-0 items-center gap-1.5">
-                        <span
-                          aria-hidden="true"
-                          className={
+                        <StatusDot
+                          tone={
                             node.role === "lan_bus"
-                              ? "inline-block size-2 shrink-0 rounded-full bg-primary"
+                              ? "primary"
                               : node.online
-                                ? "inline-block size-2 shrink-0 rounded-full bg-emerald-500"
-                                : "inline-block size-2 shrink-0 rounded-full bg-muted-foreground/40"
+                                ? "success"
+                                : "neutral"
                           }
                         />
                         <span className="truncate text-xs font-semibold">

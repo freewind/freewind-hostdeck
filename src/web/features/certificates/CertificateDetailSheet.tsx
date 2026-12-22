@@ -5,6 +5,7 @@ import {
 } from "@freewind-ui/primitives/alert"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button, buttonVariants } from "@freewind-ui/primitives/button"
+import { DetailItem, DetailList } from "@freewind-ui/primitives/detail-list"
 import { Input } from "@freewind-ui/primitives/input"
 import { Label } from "@freewind-ui/primitives/label"
 import {
@@ -441,41 +442,30 @@ const CertificateDetailBody = ({
 
             <section className="flex flex-col gap-2 rounded-lg border p-3">
               <h3 className="text-xs font-medium">X.509 证书详情</h3>
-              <dl className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
-                <div>
-                  <dt className="text-muted-foreground">钥匙串标签</dt>
-                  <dd className="break-all">{cert.label}</dd>
-                </div>
-                <div>
-                  <dt className="text-muted-foreground">颁发者（CN）</dt>
-                  <dd className="break-all">
-                    {cert.issuerCommonName ?? (cert.issuer || "—")}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-muted-foreground">生效时间</dt>
-                  <dd>{formatCertDate(cert.validFrom)}</dd>
-                </div>
-                <div>
-                  <dt className="text-muted-foreground">过期时间</dt>
-                  <dd>{formatCertDate(cert.validTo)}</dd>
-                </div>
-                <div className="sm:col-span-2">
-                  <dt className="text-muted-foreground">Subject</dt>
-                  <dd className="whitespace-pre-wrap break-all font-mono text-[11px]">
+              <DetailList columns={2} className="text-xs">
+                <DetailItem label="钥匙串标签">{cert.label}</DetailItem>
+                <DetailItem label="颁发者（CN）">
+                  {cert.issuerCommonName ?? (cert.issuer || "—")}
+                </DetailItem>
+                <DetailItem label="生效时间">
+                  {formatCertDate(cert.validFrom)}
+                </DetailItem>
+                <DetailItem label="过期时间">
+                  {formatCertDate(cert.validTo)}
+                </DetailItem>
+                <DetailItem label="Subject" mono fullWidth>
+                  <span className="whitespace-pre-wrap break-all text-[11px]">
                     {cert.subject || "—"}
-                  </dd>
-                </div>
-                <div className="sm:col-span-2">
-                  <dt className="text-muted-foreground">Issuer</dt>
-                  <dd className="whitespace-pre-wrap break-all font-mono text-[11px]">
+                  </span>
+                </DetailItem>
+                <DetailItem label="Issuer" mono fullWidth>
+                  <span className="whitespace-pre-wrap break-all text-[11px]">
                     {cert.issuer || "—"}
-                  </dd>
-                </div>
+                  </span>
+                </DetailItem>
                 {cert.subjectAltNames.length > 0 ? (
-                  <div className="sm:col-span-2">
-                    <dt className="text-muted-foreground">SAN 覆盖域名 / IP</dt>
-                    <dd className="mt-1 flex flex-wrap gap-1">
+                  <DetailItem label="SAN 覆盖域名 / IP" fullWidth>
+                    <div className="mt-1 flex flex-wrap gap-1">
                       {cert.subjectAltNames.map((san) => (
                         <Badge
                           key={san}
@@ -485,44 +475,44 @@ const CertificateDetailBody = ({
                           {san}
                         </Badge>
                       ))}
-                    </dd>
-                  </div>
+                    </div>
+                  </DetailItem>
                 ) : null}
-                <div>
-                  <dt className="text-muted-foreground">序列号</dt>
-                  <dd className="break-all font-mono text-[11px]">
+                <DetailItem label="序列号" mono>
+                  <span className="break-all text-[11px]">
                     {cert.serialNumber || "—"}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-muted-foreground">密钥用途</dt>
-                  <dd className="break-all">
-                    {cert.keyUsage.length > 0 ? cert.keyUsage.join(", ") : "—"}
-                  </dd>
-                </div>
-                <div className="sm:col-span-2">
-                  <dt className="flex items-center justify-between text-muted-foreground">
-                    <span>SHA-256 指纹</span>
-                    <button
-                      type="button"
-                      className="inline-flex items-center gap-1 text-[11px] hover:text-foreground"
-                      onClick={() => void copyText("SHA-256", cert.sha256)}
-                    >
-                      <Copy className="size-3" aria-hidden="true" />
-                      复制
-                    </button>
-                  </dt>
-                  <dd className="break-all font-mono text-[11px]">
+                  </span>
+                </DetailItem>
+                <DetailItem label="密钥用途">
+                  {cert.keyUsage.length > 0 ? cert.keyUsage.join(", ") : "—"}
+                </DetailItem>
+                <DetailItem
+                  label={
+                    <span className="flex w-full items-center justify-between gap-2">
+                      <span>SHA-256 指纹</span>
+                      <button
+                        type="button"
+                        className="inline-flex cursor-pointer items-center gap-1 text-[11px] hover:text-foreground"
+                        onClick={() => void copyText("SHA-256", cert.sha256)}
+                      >
+                        <Copy className="size-3" aria-hidden="true" />
+                        复制
+                      </button>
+                    </span>
+                  }
+                  mono
+                  fullWidth
+                >
+                  <span className="break-all text-[11px]">
                     {cert.fingerprint256}
-                  </dd>
-                </div>
-                <div className="sm:col-span-2">
-                  <dt className="text-muted-foreground">钥匙串路径</dt>
-                  <dd className="break-all font-mono text-[11px]">
+                  </span>
+                </DetailItem>
+                <DetailItem label="钥匙串路径" mono fullWidth>
+                  <span className="break-all text-[11px]">
                     {cert.keychainPath}
-                  </dd>
-                </div>
-              </dl>
+                  </span>
+                </DetailItem>
+              </DetailList>
             </section>
           </div>
         </SheetContent>

@@ -13,6 +13,7 @@ import {
   CardTitle,
 } from "@freewind-ui/primitives/card"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import { StatusDot } from "@freewind-ui/primitives/status-dot"
 import {
   Table,
   TableBody,
@@ -159,13 +160,9 @@ const HostMobileCard = ({
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 space-y-0.5">
           <div className="flex items-center gap-2">
-            <span
+            <StatusDot
               role="img"
-              className={
-                host.reachable
-                  ? "inline-block size-2 shrink-0 rounded-full bg-emerald-500"
-                  : "inline-block size-2 shrink-0 rounded-full bg-destructive"
-              }
+              tone={host.reachable ? "success" : "destructive"}
               aria-label={host.reachable ? "在线" : "不可达"}
             />
             <HostIcon
@@ -528,12 +525,10 @@ export const GlobalOverviewPage = ({
                             <TableCell>
                               <div className="flex flex-col gap-0.5">
                                 <div className="flex items-center gap-2">
-                                  <span
+                                  <StatusDot
                                     role="img"
-                                    className={
-                                      host.reachable
-                                        ? "inline-block size-2 shrink-0 rounded-full bg-emerald-500"
-                                        : "inline-block size-2 shrink-0 rounded-full bg-destructive"
+                                    tone={
+                                      host.reachable ? "success" : "destructive"
                                     }
                                     aria-label={
                                       host.reachable ? "在线" : "不可达"

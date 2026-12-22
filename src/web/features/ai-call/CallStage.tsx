@@ -1,4 +1,5 @@
 import { Spinner } from "@freewind-ui/primitives/spinner"
+import { StatusDot } from "@freewind-ui/primitives/status-dot"
 import type { AiCallMessage } from "@shared/api-contract"
 import { transcribeAiCallAudio } from "@shared/client-api"
 import { Mic, TriangleAlert } from "lucide-react"
@@ -121,15 +122,15 @@ export const CallStage = (props: {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center gap-2 border-b px-3 py-2">
-        <span
-          className={
+        <StatusDot
+          tone={
             call.phase === "speaking"
-              ? "size-2 shrink-0 rounded-full bg-emerald-500"
+              ? "success"
               : call.phase === "thinking" || recognizing
-                ? "size-2 shrink-0 rounded-full bg-amber-500"
-                : "size-2 shrink-0 rounded-full bg-muted-foreground/50"
+                ? "warning"
+                : "neutral"
           }
-          aria-hidden
+          pulse={call.phase === "speaking" || call.phase === "thinking"}
         />
         <span className="text-sm" role="status">
           {statusLabel}

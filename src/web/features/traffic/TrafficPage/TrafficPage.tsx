@@ -1,12 +1,7 @@
+import { StatCard } from "@freewind-ui/components/stat-card"
 import { Alert, AlertDescription } from "@freewind-ui/primitives/alert"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
-import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@freewind-ui/primitives/card"
 import {
   Empty,
   EmptyDescription,
@@ -31,7 +26,6 @@ import {
   ArrowDown,
   ArrowUp,
   Gauge,
-  type LucideIcon,
   Network,
   Pause,
   Play,
@@ -164,9 +158,13 @@ export const TrafficPage = () => {
 
         {data?.supported ? (
           <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-            <TrafficMetricCard
-              icon={ArrowDown}
-              iconClassName="text-emerald-600 dark:text-emerald-400"
+            <StatCard
+              icon={
+                <ArrowDown
+                  className="text-emerald-600 dark:text-emerald-400"
+                  aria-hidden="true"
+                />
+              }
               title="下载速度"
               value={
                 data.rateReady
@@ -175,25 +173,29 @@ export const TrafficPage = () => {
               }
               description="当前入站实时速率"
             />
-            <TrafficMetricCard
-              icon={ArrowUp}
-              iconClassName="text-sky-600 dark:text-sky-400"
+            <StatCard
+              icon={
+                <ArrowUp
+                  className="text-sky-600 dark:text-sky-400"
+                  aria-hidden="true"
+                />
+              }
               title="上传速度"
               value={
                 data.rateReady ? formatRate(data.totals.uploadRate) : "计算中…"
               }
               description="当前出站实时速率"
             />
-            <TrafficMetricCard
-              icon={Activity}
+            <StatCard
+              icon={<Activity aria-hidden="true" />}
               title="活跃累计"
               value={formatBytes(
                 data.totals.downloadBytes + data.totals.uploadBytes
               )}
               description={`↓ ${formatBytes(data.totals.downloadBytes)} · ↑ ${formatBytes(data.totals.uploadBytes)}`}
             />
-            <TrafficMetricCard
-              icon={Network}
+            <StatCard
+              icon={<Network aria-hidden="true" />}
               title="活跃连接"
               value={`${data.totals.connectionCount} 条`}
               description={`${data.totals.appCount} 个应用 · ${data.totals.targetCount} 个目标`}
@@ -299,38 +301,5 @@ export const TrafficPage = () => {
         )}
       </ScrollArea>
     </div>
-  )
-}
-
-type TrafficMetricCardProps = {
-  icon: LucideIcon
-  iconClassName?: string
-  title: string
-  value: string
-  description: string
-}
-
-const TrafficMetricCard = (props: TrafficMetricCardProps) => {
-  const Icon = props.icon
-  return (
-    <Card size="sm">
-      <CardHeader>
-        <CardDescription className="flex items-center gap-1.5 text-xs">
-          <Icon
-            className={
-              props.iconClassName
-                ? `size-3.5 ${props.iconClassName}`
-                : "size-3.5"
-            }
-            aria-hidden="true"
-          />
-          {props.title}
-        </CardDescription>
-        <CardTitle className="text-lg tabular-nums">{props.value}</CardTitle>
-        <div className="truncate text-[0.6875rem] text-muted-foreground tabular-nums">
-          {props.description}
-        </div>
-      </CardHeader>
-    </Card>
   )
 }

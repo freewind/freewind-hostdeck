@@ -1,19 +1,13 @@
 import { ComponentDocsView } from "@freewind-ui/components/component-docs-view"
+import { StatCard } from "@freewind-ui/components/stat-card"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
-import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@freewind-ui/primitives/card"
 import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
 } from "@freewind-ui/primitives/empty"
-import { Progress } from "@freewind-ui/primitives/progress"
 import { ScrollArea } from "@freewind-ui/primitives/scroll-area"
 import { Tabs, TabsList, TabsTrigger } from "@freewind-ui/primitives/tabs"
 import { describeError, formatBytes } from "@shared/format"
@@ -28,7 +22,6 @@ import {
   Cpu,
   Database,
   ExternalLink,
-  type LucideIcon,
   ScanSearch,
   Server,
 } from "lucide-react"
@@ -206,29 +199,29 @@ export const SelfInspectPage = () => {
 
         {overview ? (
           <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-            <MetricCard
-              icon={Server}
+            <StatCard
+              icon={<Server aria-hidden="true" />}
               title="版本与运行"
               value={formatDurationSeconds(
                 overview.runtime.processUptimeSeconds
               )}
               description={`PID ${overview.runtime.pid} · ${overview.runtime.nodeVersion} · ${overview.runtime.isRouterBundle ? "router-bundle" : overview.runtime.nodeEnv}`}
             />
-            <MetricCard
-              icon={Cpu}
+            <StatCard
+              icon={<Cpu aria-hidden="true" />}
               title="内存占用"
               value={formatBytes(overview.runtime.rssBytes)}
               description={`Heap ${formatBytes(overview.runtime.heapUsedBytes)} / ${formatBytes(overview.runtime.heapTotalBytes)} (${heapPercent}%)`}
               progress={heapPercent}
             />
-            <MetricCard
-              icon={Database}
+            <StatCard
+              icon={<Database aria-hidden="true" />}
               title="数据库与缓存"
               value={formatBytes(totalDbBytes + totalDirBytes)}
               description={`DB ${formatBytes(totalDbBytes)}（${totalTables} 表）· 目录 ${formatBytes(totalDirBytes)}`}
             />
-            <MetricCard
-              icon={Activity}
+            <StatCard
+              icon={<Activity aria-hidden="true" />}
               title="LogDuck 24h"
               value={logduckCardValue}
               description={logduckCardDescription}
@@ -308,43 +301,5 @@ export const SelfInspectPage = () => {
         </ScrollArea>
       )}
     </div>
-  )
-}
-
-type MetricCardProps = {
-  icon: LucideIcon
-  title: string
-  value: string
-  description: string
-  progress?: number
-}
-
-const MetricCard = (props: MetricCardProps) => {
-  const Icon = props.icon
-  return (
-    <Card size="sm">
-      <CardHeader>
-        <CardDescription className="flex items-center gap-1.5 text-xs">
-          <Icon className="size-3.5" aria-hidden="true" />
-          {props.title}
-        </CardDescription>
-        <CardTitle className="truncate text-lg tabular-nums">
-          {props.value}
-        </CardTitle>
-        {props.progress !== undefined ? (
-          <Progress
-            value={props.progress}
-            aria-label={`${props.title} 使用率`}
-            className="pt-0.5"
-          />
-        ) : null}
-        <div
-          className="truncate text-[0.6875rem] text-muted-foreground tabular-nums"
-          title={props.description}
-        >
-          {props.description}
-        </div>
-      </CardHeader>
-    </Card>
   )
 }

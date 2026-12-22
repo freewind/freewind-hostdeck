@@ -1,3 +1,4 @@
+import { StatCard } from "@freewind-ui/components/stat-card"
 import {
   Alert,
   AlertDescription,
@@ -51,7 +52,6 @@ import {
   Cpu,
   Gauge,
   HardDrive,
-  type LucideIcon,
   MemoryStick,
   Network,
 } from "lucide-react"
@@ -198,8 +198,8 @@ export const DashboardPage = ({ expirySlot }: { expirySlot?: ReactNode }) => {
 
         {overview ? (
           <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-4">
-            <MetricCard
-              icon={Cpu}
+            <StatCard
+              icon={<Cpu aria-hidden="true" />}
               title="CPU 负载"
               value={(overview.cpu.loadAverage[0] ?? 0).toFixed(2)}
               description={`${overview.cpu.coreCount} 核 · 1/5/15 分钟：${overview.cpu.loadAverage
@@ -220,10 +220,10 @@ export const DashboardPage = ({ expirySlot }: { expirySlot?: ReactNode }) => {
                   </div>
                 ))}
               </div>
-            </MetricCard>
+            </StatCard>
 
-            <MetricCard
-              icon={MemoryStick}
+            <StatCard
+              icon={<MemoryStick aria-hidden="true" />}
               title="内存"
               value={`${formatBytes(overview.memory.used)} / ${formatBytes(overview.memory.total)}`}
               description={
@@ -288,10 +288,10 @@ export const DashboardPage = ({ expirySlot }: { expirySlot?: ReactNode }) => {
                   />
                 </div>
               </div>
-            </MetricCard>
+            </StatCard>
 
-            <MetricCard
-              icon={HardDrive}
+            <StatCard
+              icon={<HardDrive aria-hidden="true" />}
               title="磁盘"
               value={formatBytes(overview.disk[0]?.used ?? 0)}
               description={`系统盘已用 ${formatPercent(
@@ -303,10 +303,10 @@ export const DashboardPage = ({ expirySlot }: { expirySlot?: ReactNode }) => {
                   <VolumeRow key={volume.mount} volume={volume} />
                 ))}
               </div>
-            </MetricCard>
+            </StatCard>
 
-            <MetricCard
-              icon={Network}
+            <StatCard
+              icon={<Network aria-hidden="true" />}
               title="网络"
               value={`${formatBytes(overview.network.downloadRate)}/s`}
               description={`${overview.network.interfaceName} · ${overview.network.address}`}
@@ -333,7 +333,7 @@ export const DashboardPage = ({ expirySlot }: { expirySlot?: ReactNode }) => {
                   </span>
                 </span>
               </div>
-            </MetricCard>
+            </StatCard>
           </div>
         ) : (
           <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-4">
@@ -519,32 +519,6 @@ export const DashboardPage = ({ expirySlot }: { expirySlot?: ReactNode }) => {
         </div>
       </div>
     </div>
-  )
-}
-
-type MetricCardProps = {
-  icon: LucideIcon
-  title: string
-  value: string
-  description: ReactNode
-  children: ReactNode
-}
-
-const MetricCard = (props: MetricCardProps) => {
-  const { icon, title, value, description, children } = props
-  const Icon = icon
-  return (
-    <Card>
-      <CardHeader>
-        <CardDescription className="flex items-center gap-1.5">
-          <Icon className="size-3.5" />
-          {title}
-        </CardDescription>
-        <CardTitle className="text-lg tabular-nums">{value}</CardTitle>
-        <div className="text-xs text-muted-foreground">{description}</div>
-      </CardHeader>
-      <CardContent>{children}</CardContent>
-    </Card>
   )
 }
 
