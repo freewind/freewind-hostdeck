@@ -10,8 +10,9 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from "@freewind-ui/primitives/dropdown-menu"
+import { Spinner } from "@freewind-ui/primitives/spinner"
 import { cn } from "cn"
-import { LoaderCircle } from "lucide-react"
+
 import { type ReactNode, useRef, useState } from "react"
 
 type AnchorRect = {
@@ -175,9 +176,7 @@ const ConfirmPrompt = ({
         disabled={locked}
         onClick={onConfirm}
       >
-        {pending ? (
-          <LoaderCircle className="animate-spin" aria-hidden="true" />
-        ) : null}
+        {pending ? <Spinner decorative aria-hidden="true" /> : null}
         {confirmButtonLabel(actionText)}
       </Button>
     </div>

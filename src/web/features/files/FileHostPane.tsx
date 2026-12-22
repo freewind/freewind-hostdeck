@@ -21,6 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@freewind-ui/primitives/select"
+import { Spinner } from "@freewind-ui/primitives/spinner"
 import {
   createDirectory,
   createFile,
@@ -51,7 +52,6 @@ import {
   FolderOpen,
   FolderPlus,
   Laptop,
-  Loader2,
   MoreHorizontal,
   Pencil,
   Scissors,
@@ -644,7 +644,7 @@ export const FileHostPane = ({
       >
         {dirQuery.isLoading ? (
           <div className="flex h-32 items-center justify-center gap-2 text-xs text-muted-foreground">
-            <Loader2 className="size-4 animate-spin" />
+            <Spinner decorative className="size-4" />
             正在读取 {hostMeta.name} 目录…
           </div>
         ) : dirQuery.isError ? (

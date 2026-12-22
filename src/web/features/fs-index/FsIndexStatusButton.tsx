@@ -1,7 +1,8 @@
 import { Button } from "@freewind-ui/primitives/button"
+import { Spinner } from "@freewind-ui/primitives/spinner"
 import type { FsIndexStatus } from "@shared/api-contract"
 import { formatTimestamp } from "@shared/format"
-import { Database, LoaderCircle } from "lucide-react"
+import { Database } from "lucide-react"
 import { useFsIndexStatusQuery } from "./queries"
 import { formatAge, syncPhaseLabel } from "./status"
 
@@ -128,7 +129,7 @@ export const FsIndexStatusButton = ({ onOpen }: FsIndexStatusButtonProps) => {
       <Database aria-hidden="true" />
       <span>索引</span>
       {kind === "loading" || kind === "syncing" ? (
-        <LoaderCircle aria-hidden="true" className="size-3 animate-spin" />
+        <Spinner decorative aria-hidden="true" className="size-3" />
       ) : (
         <span
           aria-hidden="true"

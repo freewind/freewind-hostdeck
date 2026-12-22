@@ -1,5 +1,6 @@
 import { Badge } from "@freewind-ui/primitives/badge"
 import { ScrollArea } from "@freewind-ui/primitives/scroll-area"
+import { Spinner } from "@freewind-ui/primitives/spinner"
 import type { DiskActionBody, ManagedDiskVolume } from "@shared/api-contract"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { cn } from "@web/lib/utils"
@@ -16,7 +17,6 @@ import {
   HardDrive,
   Home,
   Image,
-  LoaderCircle,
   Monitor,
   Music,
   PinOff,
@@ -301,9 +301,7 @@ export const FinderSidebar = ({
               onClick={() => setPendingDisk({ action: "mount", volume })}
             >
               <RotateCcw className={isBusyMount ? "hidden" : "size-3"} />
-              {isBusyMount ? (
-                <LoaderCircle className="size-3 animate-spin" />
-              ) : null}
+              {isBusyMount ? <Spinner decorative className="size-3" /> : null}
             </button>
           ) : null}
           {volume.canUnmount ? (
@@ -316,7 +314,7 @@ export const FinderSidebar = ({
               onClick={() => setPendingDisk({ action: "unmount", volume })}
             >
               {isBusyUnmount ? (
-                <LoaderCircle className="size-3 animate-spin" />
+                <Spinner decorative className="size-3" />
               ) : (
                 <Unplug className="size-3" />
               )}
@@ -332,7 +330,7 @@ export const FinderSidebar = ({
               onClick={() => setPendingDisk({ action: "eject", volume })}
             >
               {isBusyEject ? (
-                <LoaderCircle className="size-3 animate-spin" />
+                <Spinner decorative className="size-3" />
               ) : (
                 <Eject className="size-3" />
               )}

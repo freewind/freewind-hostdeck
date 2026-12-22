@@ -13,6 +13,7 @@ import {
   SelectValue,
 } from "@freewind-ui/primitives/select"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import { Spinner } from "@freewind-ui/primitives/spinner"
 import { StatusDot } from "@freewind-ui/primitives/status-dot"
 import type {
   GlobalToolsHost,
@@ -40,7 +41,6 @@ import {
   CheckCircle2,
   Download,
   Laptop,
-  Loader2,
   Search,
   Server,
   TriangleAlert,
@@ -496,8 +496,9 @@ export const GlobalToolsPage = ({
                                     }
                                   >
                                     {installing ? (
-                                      <Loader2
-                                        className="size-3 animate-spin"
+                                      <Spinner
+                                        decorative
+                                        className="size-3"
                                         aria-hidden="true"
                                       />
                                     ) : (

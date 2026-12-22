@@ -30,6 +30,7 @@ import {
   SelectValue,
 } from "@freewind-ui/primitives/select"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import { Spinner } from "@freewind-ui/primitives/spinner"
 import { Switch } from "@freewind-ui/primitives/switch"
 import {
   Table,
@@ -74,7 +75,6 @@ import {
   Folder,
   FolderSync,
   HardDrive,
-  LoaderCircle,
   RefreshCw,
   Scissors,
   Search,
@@ -358,7 +358,7 @@ export const FsIndexPage = () => {
                   <Skeleton className="h-5 w-16" />
                 ) : status?.freshness === "syncing" ? (
                   <Badge variant="secondary" className="gap-1">
-                    <LoaderCircle className="size-3 animate-spin" />
+                    <Spinner decorative className="size-3" />
                     同步中
                   </Badge>
                 ) : status?.freshness === "stale" ? (
@@ -567,7 +567,7 @@ export const FsIndexPage = () => {
                 }
               >
                 {rebuildAction.busy ? (
-                  <LoaderCircle className="size-3.5 animate-spin" />
+                  <Spinner decorative className="size-3.5" />
                 ) : (
                   <RefreshCw className="size-3.5" />
                 )}
@@ -603,7 +603,7 @@ export const FsIndexPage = () => {
                 onClick={() => void handlePrune()}
               >
                 {pruneMutation.isPending ? (
-                  <LoaderCircle className="size-3.5 animate-spin" />
+                  <Spinner decorative className="size-3.5" />
                 ) : (
                   <Scissors className="size-3.5" />
                 )}
@@ -617,7 +617,7 @@ export const FsIndexPage = () => {
                   onClick={() => void handleCancel()}
                 >
                   {cancelMutation.isPending ? (
-                    <LoaderCircle className="size-3.5 animate-spin" />
+                    <Spinner decorative className="size-3.5" />
                   ) : (
                     <Square className="size-3.5" />
                   )}
@@ -692,7 +692,7 @@ export const FsIndexPage = () => {
                           : "items-center [&>svg]:row-span-1 [&>svg]:translate-y-0"
                       }
                     >
-                      <LoaderCircle className="animate-spin" />
+                      <Spinner decorative />
                       <AlertTitle className="flex flex-wrap items-center justify-between gap-2">
                         <span>{stage}</span>
                         <span className="flex items-center gap-2">
@@ -708,7 +708,7 @@ export const FsIndexPage = () => {
                             onClick={() => void handleCancel()}
                           >
                             {cancelMutation.isPending ? (
-                              <LoaderCircle className="size-3.5 animate-spin" />
+                              <Spinner decorative className="size-3.5" />
                             ) : (
                               <Square className="size-3.5" />
                             )}
@@ -1139,7 +1139,7 @@ export const FsIndexPage = () => {
                         onClick={() => void handleSaveSettings()}
                       >
                         {updateSettingsMutation.isPending ? (
-                          <LoaderCircle className="size-3.5 animate-spin" />
+                          <Spinner decorative className="size-3.5" />
                         ) : null}
                         保存并校验配置
                       </Button>

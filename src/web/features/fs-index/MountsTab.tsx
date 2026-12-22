@@ -21,6 +21,7 @@ import {
   EmptyTitle,
 } from "@freewind-ui/primitives/empty"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import { Spinner } from "@freewind-ui/primitives/spinner"
 import type {
   FsIndexMountDecision,
   FsIndexMountInfo,
@@ -39,7 +40,6 @@ import {
   Eject,
   Eye,
   HardDrive,
-  LoaderCircle,
   RotateCcw,
   Unplug,
 } from "lucide-react"
@@ -355,7 +355,7 @@ export const MountsTab = ({ enabled }: MountsTabProps) => {
                   }
                 >
                   {isRowBusy ? (
-                    <LoaderCircle className="size-3.5 animate-spin" />
+                    <Spinner decorative className="size-3.5" />
                   ) : (
                     <Check className="size-3.5" />
                   )}
@@ -376,7 +376,7 @@ export const MountsTab = ({ enabled }: MountsTabProps) => {
                   }
                 >
                   {isRowBusy ? (
-                    <LoaderCircle className="size-3.5 animate-spin" />
+                    <Spinner decorative className="size-3.5" />
                   ) : (
                     <Ban className="size-3.5" />
                   )}
@@ -496,7 +496,7 @@ export const MountsTab = ({ enabled }: MountsTabProps) => {
                         }
                       >
                         {batchProgress?.decision === "allow" ? (
-                          <LoaderCircle className="size-3.5 animate-spin" />
+                          <Spinner decorative className="size-3.5" />
                         ) : (
                           <Check className="size-3.5" />
                         )}
@@ -515,7 +515,7 @@ export const MountsTab = ({ enabled }: MountsTabProps) => {
                         }
                       >
                         {batchProgress?.decision === "deny" ? (
-                          <LoaderCircle className="size-3.5 animate-spin" />
+                          <Spinner decorative className="size-3.5" />
                         ) : (
                           <Ban className="size-3.5" />
                         )}
@@ -534,7 +534,7 @@ export const MountsTab = ({ enabled }: MountsTabProps) => {
                         }
                       >
                         {batchProgress?.decision === "pending" ? (
-                          <LoaderCircle className="size-3.5 animate-spin" />
+                          <Spinner decorative className="size-3.5" />
                         ) : (
                           <RotateCcw className="size-3.5" />
                         )}

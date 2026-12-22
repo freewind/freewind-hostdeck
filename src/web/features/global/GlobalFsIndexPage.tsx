@@ -6,6 +6,7 @@ import {
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import { Spinner } from "@freewind-ui/primitives/spinner"
 import { StatusDot } from "@freewind-ui/primitives/status-dot"
 import type {
   FsIndexMountDecision,
@@ -29,7 +30,6 @@ import {
   Eject,
   Eye,
   Laptop,
-  LoaderCircle,
   RotateCcw,
   Server,
   TriangleAlert,
@@ -809,7 +809,10 @@ export const GlobalFsIndexPage = ({
                                               }
                                             >
                                               {isMountBusy ? (
-                                                <LoaderCircle className="size-3 animate-spin" />
+                                                <Spinner
+                                                  decorative
+                                                  className="size-3"
+                                                />
                                               ) : (
                                                 <Check className="size-3" />
                                               )}
@@ -831,7 +834,10 @@ export const GlobalFsIndexPage = ({
                                               }
                                             >
                                               {isMountBusy ? (
-                                                <LoaderCircle className="size-3 animate-spin" />
+                                                <Spinner
+                                                  decorative
+                                                  className="size-3"
+                                                />
                                               ) : (
                                                 <Ban className="size-3" />
                                               )}

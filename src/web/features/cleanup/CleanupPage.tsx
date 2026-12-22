@@ -34,6 +34,7 @@ import {
   SelectValue,
 } from "@freewind-ui/primitives/select"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import { Spinner } from "@freewind-ui/primitives/spinner"
 import {
   type CleanupCategory,
   type CleanupDeleteMode,
@@ -79,7 +80,6 @@ import {
   FolderArchive,
   FolderOpen,
   HardDrive,
-  LoaderCircle,
   Package,
   Search,
   Sparkles,
@@ -914,7 +914,7 @@ export const CleanupPage = () => {
                           <div className="flex flex-col gap-1.5 text-xs">
                             <div className="flex items-center justify-between gap-2">
                               <span className="flex items-center gap-1.5 font-medium text-destructive">
-                                <LoaderCircle className="size-3.5 animate-spin" />
+                                <Spinner decorative className="size-3.5" />
                                 {deleteProgress?.stage ?? "删除中…"}
                               </span>
                               <span className="font-mono text-muted-foreground">
@@ -952,7 +952,7 @@ export const CleanupPage = () => {
                               <div className="flex flex-col gap-1.5 text-xs">
                                 <div className="flex items-center justify-between gap-2">
                                   <span className="flex items-center gap-1.5">
-                                    <LoaderCircle className="size-3.5 animate-spin" />
+                                    <Spinner decorative className="size-3.5" />
                                     {catProg && catProg.total > 0
                                       ? `扫描中 ${catProg.done}/${catProg.total}`
                                       : "正在准备扫描…"}
@@ -1117,7 +1117,7 @@ export const CleanupPage = () => {
                       <div className="flex shrink-0 items-center gap-2">
                         {deleteTarget === item.path ? (
                           <span className="flex items-center gap-1 text-xs text-destructive">
-                            <LoaderCircle className="size-3.5 animate-spin" />
+                            <Spinner decorative className="size-3.5" />
                             删除中
                           </span>
                         ) : (
@@ -1383,7 +1383,7 @@ export const CleanupPage = () => {
                           <div className="flex shrink-0 items-center gap-2">
                             {deleteTarget === item.path ? (
                               <span className="flex items-center gap-1 text-xs text-destructive">
-                                <LoaderCircle className="size-3.5 animate-spin" />
+                                <Spinner decorative className="size-3.5" />
                                 删除中
                               </span>
                             ) : (
@@ -1455,7 +1455,10 @@ export const CleanupPage = () => {
           {isDeleting ? (
             <div className="flex flex-col gap-2 rounded-lg border border-destructive/40 bg-background/95 p-3 text-xs shadow-lg backdrop-blur">
               <div className="flex items-center gap-2">
-                <LoaderCircle className="size-3.5 shrink-0 animate-spin text-destructive" />
+                <Spinner
+                  decorative
+                  className="size-3.5 shrink-0 text-destructive"
+                />
                 <span className="truncate font-medium text-destructive">
                   {deleteProgress?.stage ?? "正在执行清理任务…"}
                 </span>
@@ -1504,7 +1507,7 @@ export const CleanupPage = () => {
           {measuring ? (
             <div className="flex flex-col gap-2 rounded-lg border bg-background/95 p-3 text-xs shadow-lg backdrop-blur">
               <div className="flex items-center gap-2">
-                <LoaderCircle className="size-3.5 shrink-0 animate-spin" />
+                <Spinner decorative className="size-3.5 shrink-0" />
                 <span className="truncate font-medium">{measuring.label}</span>
                 {measuring.total > 0 ? (
                   <span className="shrink-0 font-mono text-muted-foreground">

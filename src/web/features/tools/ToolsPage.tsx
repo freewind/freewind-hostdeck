@@ -20,6 +20,7 @@ import {
   SelectValue,
 } from "@freewind-ui/primitives/select"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import { Spinner } from "@freewind-ui/primitives/spinner"
 import type { ToolCategory, ToolStatusItem } from "@shared/api-contract"
 import { ApiRequestError } from "@shared/client-api"
 import { describeError } from "@shared/format"
@@ -41,7 +42,6 @@ import {
   CheckCircle2,
   Copy,
   Download,
-  Loader2,
   Search,
   TriangleAlert,
   Wrench,
@@ -527,8 +527,9 @@ export const ToolsPage = () => {
                                 >
                                   {installing ? (
                                     <>
-                                      <Loader2
-                                        className="size-3 animate-spin"
+                                      <Spinner
+                                        decorative
+                                        className="size-3"
                                         aria-hidden="true"
                                       />
                                       安装中…

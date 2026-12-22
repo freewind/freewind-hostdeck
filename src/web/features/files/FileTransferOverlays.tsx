@@ -10,6 +10,7 @@ import {
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import { Progress } from "@freewind-ui/primitives/progress"
+import { Spinner } from "@freewind-ui/primitives/spinner"
 import {
   type FileConflictPolicy,
   TASK_KINDS,
@@ -20,7 +21,7 @@ import { describeError, formatBytes } from "@shared/format"
 import { LOCAL_HOST_ID } from "@shared/hosts"
 import { useQuery } from "@tanstack/react-query"
 import { taskKindLabel } from "@web/features/tasks/labels"
-import { ArrowRight, Copy, FolderInput, Loader2, Square, X } from "lucide-react"
+import { ArrowRight, Copy, FolderInput, Square, X } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 
@@ -316,7 +317,10 @@ export const FileTransferTasksBar = ({
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">
-                <Loader2 className="size-3.5 shrink-0 animate-spin text-primary" />
+                <Spinner
+                  decorative
+                  className="size-3.5 shrink-0 text-primary"
+                />
                 <span className="font-medium">{taskKindLabel(task.kind)}</span>
                 {p?.stage ? (
                   <Badge variant="secondary" className="text-[10px]">
