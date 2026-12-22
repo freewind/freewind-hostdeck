@@ -11,6 +11,7 @@ import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
+import { Card, CardContent } from "@web/components/ui/card"
 import {
   Empty,
   EmptyDescription,
@@ -188,26 +189,6 @@ export const ToolsPage = () => {
         <div className="flex flex-wrap items-center gap-2">
           <Wrench className="size-4" />
           <PageHeader title="常用工具" loading={overviewQuery.isLoading} />
-          {summary ? (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-muted-foreground">
-              <span>适用 {summary.total}</span>
-              <span className="text-emerald-600 dark:text-emerald-400">
-                已装 {summary.installed}
-              </span>
-              <span
-                className={
-                  summary.missing > 0
-                    ? "text-amber-600 dark:text-amber-400"
-                    : undefined
-                }
-              >
-                缺失 {summary.missing}
-              </span>
-              <span>
-                项目 {summary.projectInstalled}/{summary.projectTotal}
-              </span>
-            </div>
-          ) : null}
           <div className="ml-auto flex flex-wrap items-center gap-2">
             {data ? (
               <>
@@ -328,6 +309,51 @@ export const ToolsPage = () => {
         ) : null}
 
         {overviewQuery.isLoading ? <Skeleton className="h-96 w-full" /> : null}
+
+        {summary ? (
+          <div className="grid shrink-0 grid-cols-2 gap-2 sm:grid-cols-4">
+            <Card size="sm">
+              <CardContent className="flex flex-col gap-0.5 py-2.5">
+                <span className="text-xs text-muted-foreground">
+                  适用工具总数
+                </span>
+                <span className="font-mono text-lg font-semibold">
+                  {summary.total}
+                </span>
+              </CardContent>
+            </Card>
+            <Card size="sm">
+              <CardContent className="flex flex-col gap-0.5 py-2.5">
+                <span className="text-xs text-muted-foreground">已安装</span>
+                <span className="font-mono text-lg font-semibold text-emerald-600 dark:text-emerald-400">
+                  {summary.installed}
+                </span>
+              </CardContent>
+            </Card>
+            <Card size="sm">
+              <CardContent className="flex flex-col gap-0.5 py-2.5">
+                <span className="text-xs text-muted-foreground">未安装</span>
+                <span
+                  className={
+                    summary.missing > 0
+                      ? "font-mono text-lg font-semibold text-amber-600 dark:text-amber-400"
+                      : "font-mono text-lg font-semibold"
+                  }
+                >
+                  {summary.missing}
+                </span>
+              </CardContent>
+            </Card>
+            <Card size="sm">
+              <CardContent className="flex flex-col gap-0.5 py-2.5">
+                <span className="text-xs text-muted-foreground">项目依赖</span>
+                <span className="font-mono text-lg font-semibold">
+                  {summary.projectInstalled}/{summary.projectTotal}
+                </span>
+              </CardContent>
+            </Card>
+          </div>
+        ) : null}
 
         {data && filteredTools.length === 0 ? (
           <Empty>
