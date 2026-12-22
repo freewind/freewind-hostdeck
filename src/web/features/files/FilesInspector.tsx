@@ -1,5 +1,6 @@
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
+import { DetailItem, DetailList } from "@freewind-ui/primitives/detail-list"
 import { ScrollArea } from "@freewind-ui/primitives/scroll-area"
 import { Separator } from "@freewind-ui/primitives/separator"
 import { downloadFileUrl, previewFileUrl } from "@shared/client-api"
@@ -239,67 +240,62 @@ export const FilesInspector = ({
         <Separator />
 
         {/* 元数据详情 */}
-        <dl className="space-y-1.5">
-          <div className="flex justify-between gap-2">
-            <dt className="text-muted-foreground">大小</dt>
-            <dd className="font-mono">
-              {item.size > 0 || item.kind === "file"
-                ? formatBytes(item.size)
-                : "—"}
-            </dd>
-          </div>
+        <DetailList className="gap-y-1.5 text-xs">
+          <DetailItem label="大小" inline mono>
+            {item.size > 0 || item.kind === "file"
+              ? formatBytes(item.size)
+              : "—"}
+          </DetailItem>
           {item.allocatedSize !== null ? (
-            <div className="flex justify-between gap-2">
-              <dt className="text-muted-foreground">磁盘占用</dt>
-              <dd className="font-mono">{formatBytes(item.allocatedSize)}</dd>
-            </div>
+            <DetailItem label="磁盘占用" inline mono>
+              {formatBytes(item.allocatedSize)}
+            </DetailItem>
           ) : null}
           {item.kind === "dir" &&
           (item.fileCount !== null || item.dirCount !== null) ? (
-            <div className="flex justify-between gap-2">
-              <dt className="text-muted-foreground">包含</dt>
-              <dd>
-                {(item.fileCount ?? 0).toLocaleString()} 文件 ·{" "}
-                {(item.dirCount ?? 0).toLocaleString()} 目录
-              </dd>
-            </div>
+            <DetailItem label="包含" inline>
+              {(item.fileCount ?? 0).toLocaleString()} 文件 ·{" "}
+              {(item.dirCount ?? 0).toLocaleString()} 目录
+            </DetailItem>
           ) : null}
-          <div className="flex justify-between gap-2">
-            <dt className="text-muted-foreground">修改日期</dt>
-            <dd className="font-mono">
-              {item.modified > 0 ? formatTimestamp(item.modified) : "—"}
-            </dd>
-          </div>
-          <div className="flex flex-col gap-1 pt-1">
-            <div className="flex items-center justify-between">
-              <dt className="text-muted-foreground">位置</dt>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => onRevealParent(item)}
-                  className="cursor-pointer text-[11px] text-primary hover:underline"
-                >
-                  所在目录
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void copyPath()}
-                  className="cursor-pointer rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-                  title="复制完整路径"
-                >
-                  {copied ? (
-                    <Check className="size-3 text-emerald-500" />
-                  ) : (
-                    <Copy className="size-3" />
-                  )}
-                </button>
-              </div>
-            </div>
-            <dd className="break-all rounded bg-muted/50 px-2 py-1 font-mono text-[10px] text-muted-foreground">
+          <DetailItem label="修改日期" inline mono>
+            {item.modified > 0 ? formatTimestamp(item.modified) : "—"}
+          </DetailItem>
+          <DetailItem
+            label={
+              <span className="flex w-full items-center justify-between gap-2">
+                <span>位置</span>
+                <span className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => onRevealParent(item)}
+                    className="cursor-pointer text-[11px] text-primary hover:underline"
+                  >
+                    所在目录
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void copyPath()}
+                    className="cursor-pointer rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                    title="复制完整路径"
+                  >
+                    {copied ? (
+                      <Check className="size-3 text-emerald-500" />
+                    ) : (
+                      <Copy className="size-3" />
+                    )}
+                  </button>
+                </span>
+              </span>
+            }
+            mono
+            className="pt-1"
+          >
+            <span className="block break-all rounded bg-muted/50 px-2 py-1 text-[10px] text-muted-foreground">
               {item.path}
-            </dd>
-          </div>
-        </dl>
+            </span>
+          </DetailItem>
+        </DetailList>
 
         {/* 目录 Top 子项空间分布（来自 freewind-fs-index） */}
         {item.kind === "dir" && (dirTopQuery.data?.length ?? 0) > 0 ? (

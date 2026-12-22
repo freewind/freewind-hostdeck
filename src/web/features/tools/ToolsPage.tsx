@@ -22,6 +22,7 @@ import {
 } from "@freewind-ui/primitives/select"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { Spinner } from "@freewind-ui/primitives/spinner"
+import { Table, TableBody, TableHeader } from "@freewind-ui/primitives/table"
 import type { ToolCategory, ToolStatusItem } from "@shared/api-contract"
 import { ApiRequestError } from "@shared/client-api"
 import { describeError } from "@shared/format"
@@ -353,8 +354,8 @@ export const ToolsPage = () => {
         {data && filteredTools.length > 0 ? (
           <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border bg-background">
             <div className="min-h-0 min-w-0 flex-1 overflow-auto">
-              <table className="w-full min-w-[760px] border-collapse text-xs">
-                <thead className="sticky top-0 z-10 bg-background shadow-[0_1px_0_0_var(--color-border)]">
+              <Table className="w-full min-w-[760px] border-collapse text-xs">
+                <TableHeader className="sticky top-0 z-10 bg-background shadow-[0_1px_0_0_var(--color-border)]">
                   <tr className="text-left text-muted-foreground">
                     <th className="whitespace-nowrap px-3 py-2 font-medium">
                       工具 / 命令（{filteredTools.length}）
@@ -373,8 +374,8 @@ export const ToolsPage = () => {
                       安装 / 操作
                     </th>
                   </tr>
-                </thead>
-                <tbody>
+                </TableHeader>
+                <TableBody>
                   {filteredTools.map((tool) => {
                     const installing = installingIds.has(tool.id)
                     return (
@@ -538,8 +539,8 @@ export const ToolsPage = () => {
                       </tr>
                     )
                   })}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </div>
         ) : null}

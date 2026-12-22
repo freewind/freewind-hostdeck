@@ -16,6 +16,7 @@ import {
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { Spinner } from "@freewind-ui/primitives/spinner"
 import { StatusDot } from "@freewind-ui/primitives/status-dot"
+import { Table, TableBody, TableHeader } from "@freewind-ui/primitives/table"
 import type {
   GlobalToolsHost,
   ToolCategory,
@@ -316,8 +317,8 @@ export const GlobalToolsPage = ({
         {data ? (
           <div className={MATRIX_CARD_CLASS}>
             <div className={MATRIX_SCROLL_CLASS}>
-              <table className={MATRIX_TABLE_CLASS}>
-                <thead className={MATRIX_THEAD_CLASS}>
+              <Table className={MATRIX_TABLE_CLASS}>
+                <TableHeader className={MATRIX_THEAD_CLASS}>
                   <tr>
                     <th className={`${MATRIX_CORNER_TH_CLASS} min-w-64`}>
                       工具 / 命令（{rows.length}）
@@ -371,8 +372,8 @@ export const GlobalToolsPage = ({
                       )
                     })}
                   </tr>
-                </thead>
-                <tbody>
+                </TableHeader>
+                <TableBody>
                   {rows.length === 0 ? (
                     <tr>
                       <td
@@ -504,8 +505,8 @@ export const GlobalToolsPage = ({
                       </tr>
                     ))
                   )}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </div>
         ) : null}

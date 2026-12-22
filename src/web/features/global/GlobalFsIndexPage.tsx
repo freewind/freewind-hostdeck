@@ -8,6 +8,7 @@ import { Button } from "@freewind-ui/primitives/button"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { Spinner } from "@freewind-ui/primitives/spinner"
 import { StatusDot } from "@freewind-ui/primitives/status-dot"
+import { Table, TableBody, TableHeader } from "@freewind-ui/primitives/table"
 import type {
   FsIndexMountDecision,
   FsIndexMountInfo,
@@ -564,8 +565,8 @@ export const GlobalFsIndexPage = ({
         {data ? (
           <div className={MATRIX_CARD_CLASS}>
             <div className={MATRIX_SCROLL_CLASS}>
-              <table className={MATRIX_TABLE_CLASS}>
-                <thead className={MATRIX_THEAD_CLASS}>
+              <Table className={MATRIX_TABLE_CLASS}>
+                <TableHeader className={MATRIX_THEAD_CLASS}>
                   <tr>
                     <th className={`${MATRIX_CORNER_TH_CLASS} min-w-44`}>
                       对比项
@@ -607,8 +608,8 @@ export const GlobalFsIndexPage = ({
                       </th>
                     ))}
                   </tr>
-                </thead>
-                <tbody>
+                </TableHeader>
+                <TableBody>
                   {showMounts ? (
                     <>
                       {renderSectionBanner(
@@ -955,8 +956,8 @@ export const GlobalFsIndexPage = ({
                       )}
                     </>
                   ) : null}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </div>
         ) : null}

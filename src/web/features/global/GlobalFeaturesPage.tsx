@@ -7,6 +7,7 @@ import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { StatusDot } from "@freewind-ui/primitives/status-dot"
+import { Table, TableBody, TableHeader } from "@freewind-ui/primitives/table"
 import type { GlobalFeatureEntry } from "@shared/api-contract"
 import { FEATURE_KEYS, type FeatureKey } from "@shared/features"
 import { PageHeader } from "@web/components/custom/PageHeader"
@@ -135,8 +136,8 @@ export const GlobalFeaturesPage = ({
         {data ? (
           <div className={MATRIX_CARD_CLASS}>
             <div className={MATRIX_SCROLL_CLASS}>
-              <table className={MATRIX_TABLE_CLASS}>
-                <thead className={MATRIX_THEAD_CLASS}>
+              <Table className={MATRIX_TABLE_CLASS}>
+                <TableHeader className={MATRIX_THEAD_CLASS}>
                   <tr>
                     <th className={`${MATRIX_CORNER_TH_CLASS} min-w-40`}>
                       功能模块
@@ -178,8 +179,8 @@ export const GlobalFeaturesPage = ({
                       </th>
                     ))}
                   </tr>
-                </thead>
-                <tbody>
+                </TableHeader>
+                <TableBody>
                   {rows.map((row) => (
                     <tr key={row.key} className={MATRIX_TR_CLASS}>
                       <td className={MATRIX_ROW_TD_CLASS}>{row.label}</td>
@@ -236,8 +237,8 @@ export const GlobalFeaturesPage = ({
                       })}
                     </tr>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </div>
         ) : null}

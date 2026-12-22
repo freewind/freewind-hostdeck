@@ -6,6 +6,7 @@ import {
 import { Button } from "@freewind-ui/primitives/button"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { StatusDot } from "@freewind-ui/primitives/status-dot"
+import { Table, TableBody, TableHeader } from "@freewind-ui/primitives/table"
 import type { GlobalNetworkHost } from "@shared/api-contract"
 import type { FeatureKey } from "@shared/features"
 import { PageHeader } from "@web/components/custom/PageHeader"
@@ -181,8 +182,8 @@ export const GlobalNetworkPage = ({
         {data ? (
           <div className={MATRIX_CARD_CLASS}>
             <div className={MATRIX_SCROLL_CLASS}>
-              <table className={MATRIX_TABLE_CLASS}>
-                <thead className={MATRIX_THEAD_CLASS}>
+              <Table className={MATRIX_TABLE_CLASS}>
+                <TableHeader className={MATRIX_THEAD_CLASS}>
                   <tr>
                     <th className={`${MATRIX_CORNER_TH_CLASS} min-w-40`}>
                       配置项
@@ -224,8 +225,8 @@ export const GlobalNetworkPage = ({
                       </th>
                     ))}
                   </tr>
-                </thead>
-                <tbody>
+                </TableHeader>
+                <TableBody>
                   {rows.map((row) => (
                     <tr key={row.id} className={MATRIX_TR_CLASS}>
                       <td className={MATRIX_ROW_TD_CLASS}>{row.label}</td>
@@ -239,8 +240,8 @@ export const GlobalNetworkPage = ({
                       ))}
                     </tr>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </div>
         ) : null}

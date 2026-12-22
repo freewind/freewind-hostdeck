@@ -7,6 +7,7 @@ import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { StatusDot } from "@freewind-ui/primitives/status-dot"
+import { Table, TableBody, TableHeader } from "@freewind-ui/primitives/table"
 import type { GlobalHostDisk, GlobalHostSnapshot } from "@shared/api-contract"
 import type { FeatureKey } from "@shared/features"
 import { formatBytes } from "@shared/format"
@@ -291,8 +292,8 @@ export const GlobalDisksPage = ({
         {data && computed ? (
           <div className={MATRIX_CARD_CLASS}>
             <div className={MATRIX_SCROLL_CLASS}>
-              <table className={MATRIX_TABLE_CLASS}>
-                <thead className={MATRIX_THEAD_CLASS}>
+              <Table className={MATRIX_TABLE_CLASS}>
+                <TableHeader className={MATRIX_THEAD_CLASS}>
                   <tr className="border-b">
                     <th className={MATRIX_CORNER_TH_CLASS}>挂载点 / 汇总</th>
                     {data.hosts.map((host) => (
@@ -342,9 +343,9 @@ export const GlobalDisksPage = ({
                       </th>
                     ))}
                   </tr>
-                </thead>
+                </TableHeader>
 
-                <tbody>
+                <TableBody>
                   <tr className="border-b bg-muted/40">
                     <td
                       colSpan={data.hosts.length + 1}
@@ -490,8 +491,8 @@ export const GlobalDisksPage = ({
                       </tr>
                     </>
                   ) : null}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </div>
         ) : null}

@@ -14,6 +14,7 @@ import {
 } from "@freewind-ui/primitives/dropdown-menu"
 import { Input } from "@freewind-ui/primitives/input"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import { Table, TableBody, TableHeader } from "@freewind-ui/primitives/table"
 import type {
   ClearOutdatedTarget,
   PermissionAppRow,
@@ -329,8 +330,8 @@ export const PermissionsPage = () => {
         </div>
       ) : (
         <div className="min-h-0 min-w-0 flex-1 overflow-auto">
-          <table className="w-max min-w-full border-collapse text-xs">
-            <thead className="sticky top-0 z-20 bg-background shadow-[0_1px_0_0_var(--color-border)]">
+          <Table className="w-max min-w-full border-collapse text-xs">
+            <TableHeader className="sticky top-0 z-20 bg-background shadow-[0_1px_0_0_var(--color-border)]">
               <tr>
                 <th className="sticky left-0 z-30 min-w-48 max-w-64 bg-background px-3 py-2 text-left font-medium shadow-[1px_0_0_0_var(--color-border)] sm:min-w-64">
                   应用
@@ -350,8 +351,8 @@ export const PermissionsPage = () => {
                   </th>
                 ))}
               </tr>
-            </thead>
-            <tbody className="divide-y">
+            </TableHeader>
+            <TableBody className="divide-y">
               {visibleRows.map((row) => (
                 <tr key={row.id} className="group hover:bg-muted/30">
                   <td className="sticky left-0 z-10 min-w-48 max-w-64 bg-background px-3 py-1.5 shadow-[1px_0_0_0_var(--color-border)] group-hover:bg-muted/30 sm:min-w-64">
@@ -497,8 +498,8 @@ export const PermissionsPage = () => {
                   })}
                 </tr>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
 

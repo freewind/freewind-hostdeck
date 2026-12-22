@@ -18,6 +18,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@freewind-ui/primitives/popover"
+import { Table, TableBody, TableHeader } from "@freewind-ui/primitives/table"
 import {
   Tooltip,
   TooltipContent,
@@ -378,8 +379,8 @@ export const ProviderTableView = (props: {
   actions: ProviderViewActions
 }) => (
   <div className="overflow-x-auto rounded-lg border">
-    <table className="w-full text-xs">
-      <thead>
+    <Table className="text-xs">
+      <TableHeader>
         <tr className="border-b text-left text-muted-foreground">
           <th className="px-3 py-2 font-medium">Provider</th>
           <th className="px-3 py-2 font-medium">URL</th>
@@ -388,8 +389,8 @@ export const ProviderTableView = (props: {
           <th className="px-3 py-2 font-medium">模型</th>
           <th className="px-3 py-2 font-medium">操作</th>
         </tr>
-      </thead>
-      <tbody>
+      </TableHeader>
+      <TableBody>
         {props.providers.map((entry) => {
           const models = entry.provider.models
           const rows: (ModelOf | null)[] = models.length > 0 ? models : [null]
@@ -523,8 +524,8 @@ export const ProviderTableView = (props: {
             </Fragment>
           )
         })}
-      </tbody>
-    </table>
+      </TableBody>
+    </Table>
   </div>
 )
 
