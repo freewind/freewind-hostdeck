@@ -560,7 +560,7 @@ export const App = () => {
           }
         >
           <SidebarInset className="h-full min-h-0 min-w-0 overflow-hidden">
-            <div className="flex shrink-0 items-center gap-2 border-b px-2 py-2">
+            <div className="flex shrink-0 flex-wrap items-center gap-2 border-b px-2 py-2">
               <SidebarTrigger />
               {canGoBack ? (
                 <Button
@@ -584,7 +584,7 @@ export const App = () => {
                 <ArrowRight />
               </Button>
               {showGlobalView ? null : (
-                <div className="ml-auto flex items-center gap-2">
+                <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
                   <AiAssistantButton />
                   <QueryClientProvider client={scopedQueryClient}>
                     <TaskCenter key={effectiveScopedHostId} />
