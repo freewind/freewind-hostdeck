@@ -1,3 +1,4 @@
+import { ComponentDocsView } from "@freewind-ui/components/component-docs-view"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
@@ -52,6 +53,7 @@ const SELF_INSPECT_TABS = [
   "storage",
   "logduck",
   "architecture",
+  "components",
 ] as const
 
 type SelfInspectTab = (typeof SELF_INSPECT_TABS)[number]
@@ -180,6 +182,13 @@ export const SelfInspectPage = () => {
 
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <Button
+              variant={tab === "components" ? "default" : "outline"}
+              size="sm"
+              onClick={() => selectTab("components")}
+            >
+              组件文档
+            </Button>
+            <Button
               variant="outline"
               size="sm"
               render={<a href="/api-docs" target="_blank" rel="noreferrer" />}
@@ -236,56 +245,68 @@ export const SelfInspectPage = () => {
             <TabsTrigger value="storage">存储与数据表</TabsTrigger>
             <TabsTrigger value="logduck">LogDuck 观测</TabsTrigger>
             <TabsTrigger value="architecture">接口与功能</TabsTrigger>
+            <TabsTrigger value="components">组件</TabsTrigger>
           </TabsList>
         </Tabs>
       </header>
 
-      <ScrollArea className="min-h-0 flex-1">
-        <div className="p-4">
-          {overviewQuery.error ? (
-            <Empty>
-              <EmptyHeader>
-                <EmptyTitle>读取项目分析数据失败</EmptyTitle>
-                <EmptyDescription>
-                  {describeError(overviewQuery.error)}
-                </EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-          ) : !overview ? (
-            <Empty>
-              <EmptyHeader>
-                <EmptyTitle>正在采集项目运行态…</EmptyTitle>
-                <EmptyDescription>
-                  正在只读检查数据库、缓存目录与路由契约。
-                </EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-          ) : tab === "overview" ? (
-            <OverviewSection
-              overview={overview}
-              logduck={logduck}
-              logduckLoading={logduckQuery.isLoading}
-              isDesktop={isDesktop}
-            />
-          ) : tab === "storage" ? (
-            <StorageSection overview={overview} />
-          ) : tab === "logduck" ? (
-            <LogduckSection
-              data={logduck}
-              isLoading={logduckQuery.isLoading}
-              isFetching={logduckQuery.isFetching}
-              error={logduckQuery.error}
-              hours={hours}
-              level={level}
-              onHoursChange={setHours}
-              onLevelChange={setLevel}
-              isDesktop={isDesktop}
-            />
-          ) : (
-            <ArchitectureSection overview={overview} />
-          )}
-        </div>
-      </ScrollArea>
+      {tab === "components" ? (
+        <ComponentDocsView
+          jsonUrl="/api-docs/components.json"
+          openApiHref="/api-docs"
+          defaultMode="table"
+          embedded
+          hideHeader
+          className="flex-1"
+        />
+      ) : (
+        <ScrollArea className="min-h-0 flex-1">
+          <div className="p-4">
+            {overviewQuery.error ? (
+              <Empty>
+                <EmptyHeader>
+                  <EmptyTitle>读取项目分析数据失败</EmptyTitle>
+                  <EmptyDescription>
+                    {describeError(overviewQuery.error)}
+                  </EmptyDescription>
+                </EmptyHeader>
+              </Empty>
+            ) : !overview ? (
+              <Empty>
+                <EmptyHeader>
+                  <EmptyTitle>正在采集项目运行态…</EmptyTitle>
+                  <EmptyDescription>
+                    正在只读检查数据库、缓存目录与路由契约。
+                  </EmptyDescription>
+                </EmptyHeader>
+              </Empty>
+            ) : tab === "overview" ? (
+              <OverviewSection
+                overview={overview}
+                logduck={logduck}
+                logduckLoading={logduckQuery.isLoading}
+                isDesktop={isDesktop}
+              />
+            ) : tab === "storage" ? (
+              <StorageSection overview={overview} />
+            ) : tab === "logduck" ? (
+              <LogduckSection
+                data={logduck}
+                isLoading={logduckQuery.isLoading}
+                isFetching={logduckQuery.isFetching}
+                error={logduckQuery.error}
+                hours={hours}
+                level={level}
+                onHoursChange={setHours}
+                onLevelChange={setLevel}
+                isDesktop={isDesktop}
+              />
+            ) : (
+              <ArchitectureSection overview={overview} />
+            )}
+          </div>
+        </ScrollArea>
+      )}
     </div>
   )
 }

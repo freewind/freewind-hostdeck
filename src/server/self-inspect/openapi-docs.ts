@@ -4,6 +4,7 @@ import type { AppHono } from "../common/hono"
 import { PROJECT_ROOT } from "../env"
 
 const OPENAPI_PATH = resolve(PROJECT_ROOT, "generated", "openapi.yaml")
+const COMPONENT_DOCS_PATH = resolve(PROJECT_ROOT, "dist", "component-docs.json")
 
 const INDEX_HTML = `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -44,6 +45,22 @@ export const registerOpenApiDocsEndpoint = (app: AppHono): void => {
     const content = readFileSync(OPENAPI_PATH, "utf8")
     return c.body(content, 200, {
       "Content-Type": "application/yaml; charset=utf-8",
+    })
+  })
+
+  app.get("/api-docs/components.json", (c) => {
+    if (!existsSync(COMPONENT_DOCS_PATH)) {
+      return c.json(
+        {
+          error:
+            "dist/component-docs.json 不存在，请先运行 pnpm generate:components",
+        },
+        404
+      )
+    }
+    const content = readFileSync(COMPONENT_DOCS_PATH, "utf8")
+    return c.body(content, 200, {
+      "Content-Type": "application/json; charset=utf-8",
     })
   })
 
