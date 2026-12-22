@@ -1,12 +1,3 @@
-import type {
-  WireguardInterface,
-  WireguardPeer,
-  WireguardPingResult,
-} from "@shared/api-contract"
-import { formatBytes } from "@shared/format"
-import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,24 +8,17 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from "@web/components/ui/alert-dialog"
-import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
+} from "@freewind-ui/primitives/alert-dialog"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@web/components/ui/card"
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from "@web/components/ui/empty"
-import { Input } from "@web/components/ui/input"
-import { Skeleton } from "@web/components/ui/skeleton"
+} from "@freewind-ui/primitives/card"
+import { Input } from "@freewind-ui/primitives/input"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import {
   Table,
   TableBody,
@@ -42,7 +26,23 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@web/components/ui/table"
+} from "@freewind-ui/primitives/table"
+import type {
+  WireguardInterface,
+  WireguardPeer,
+  WireguardPingResult,
+} from "@shared/api-contract"
+import { formatBytes } from "@shared/format"
+import { PageHeader } from "@web/components/custom/PageHeader"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
+import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
+import { Badge } from "@web/components/ui/badge"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@web/components/ui/empty"
 import { Activity, Network, RotateCw, TriangleAlert } from "lucide-react"
 import { useState } from "react"
 import { useWireguard } from "./queries"

@@ -1,5 +1,16 @@
+import { IdeaEditor } from "@freewind-ui/components/idea-editor"
+import { Button } from "@freewind-ui/primitives/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@freewind-ui/primitives/dialog"
+import { Label } from "@freewind-ui/primitives/label"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { AI_ASSISTANT_THINKING_LEVELS } from "@shared/api-contract/schemas/ai-assistant"
-import { Button } from "@web/components/ui/button"
 import {
   Combobox,
   ComboboxContent,
@@ -8,16 +19,6 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "@web/components/ui/combobox"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@web/components/ui/dialog"
-import { Label } from "@web/components/ui/label"
-import { Skeleton } from "@web/components/ui/skeleton"
 import { usePiModelDirectory } from "@web/features/ai-assistant/queries"
 import {
   BARE_IDEA_EDITOR_FEATURES,
@@ -28,7 +29,6 @@ import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { RotateCcw } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
-import { IdeaEditor } from "@/components/freewind/idea-editor"
 import { useAiTopicSettings, useSaveAiTopicSettings } from "./queries"
 
 /** 跟随 Pi 默认：不写 thinkingLevel，交给 Pi 自己决定。 */

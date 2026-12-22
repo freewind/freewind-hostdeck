@@ -1,3 +1,12 @@
+import { Button } from "@freewind-ui/primitives/button"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@freewind-ui/primitives/select"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import type {
   GlobalToolsHost,
   ToolCategory,
@@ -15,21 +24,12 @@ import { PageHeader } from "@web/components/custom/PageHeader"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
 } from "@web/components/ui/input-group"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@web/components/ui/select"
-import { Skeleton } from "@web/components/ui/skeleton"
 import {
   ArrowUpRight,
   CheckCircle2,
@@ -483,7 +483,7 @@ export const GlobalToolsPage = ({
                                   <Button
                                     type="button"
                                     variant="outline"
-                                    size="xs"
+                                    size="sm"
                                     disabled={installing}
                                     title={item.installCommand ?? undefined}
                                     onClick={() =>

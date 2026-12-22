@@ -1,10 +1,10 @@
-import type { CaddyCertificate } from "@shared/api-contract"
 import {
   Card,
   CardContent,
   CardHeader,
   CardTitle,
-} from "@web/components/ui/card"
+} from "@freewind-ui/primitives/card"
+import type { CaddyCertificate } from "@shared/api-contract"
 import { ShieldCheck } from "lucide-react"
 import {
   Alert,

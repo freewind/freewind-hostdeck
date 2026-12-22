@@ -1,15 +1,15 @@
-import { downloadFileUrl, previewFileUrl } from "@shared/client-api"
-import { formatBytes, formatTimestamp } from "@shared/format"
-import { RecycleActionButton } from "@web/components/custom/RecycleActionButton"
-import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-} from "@web/components/ui/dialog"
-import { Textarea } from "@web/components/ui/textarea"
+} from "@freewind-ui/primitives/dialog"
+import { Textarea } from "@freewind-ui/primitives/textarea"
+import { downloadFileUrl, previewFileUrl } from "@shared/client-api"
+import { formatBytes, formatTimestamp } from "@shared/format"
+import { RecycleActionButton } from "@web/components/custom/RecycleActionButton"
+import { Badge } from "@web/components/ui/badge"
 import {
   ChevronLeft,
   ChevronRight,
@@ -112,7 +112,7 @@ export const QuickLookDialog = ({
             <Button
               type="button"
               variant="outline"
-              size="icon-xs"
+              size="icon-sm"
               disabled={!hasPrev}
               onClick={onPrev}
               aria-label="上一项"
@@ -122,7 +122,7 @@ export const QuickLookDialog = ({
             <Button
               type="button"
               variant="outline"
-              size="icon-xs"
+              size="icon-sm"
               disabled={!hasNext}
               onClick={onNext}
               aria-label="下一项"
@@ -133,7 +133,7 @@ export const QuickLookDialog = ({
               editing ? (
                 <Button
                   type="button"
-                  size="xs"
+                  size="sm"
                   disabled={saving}
                   onClick={async () => {
                     await onSaveText(item.path, draft)
@@ -148,7 +148,7 @@ export const QuickLookDialog = ({
                 <Button
                   type="button"
                   variant="outline"
-                  size="xs"
+                  size="sm"
                   onClick={() => {
                     setDraft(textQuery.data?.content ?? "")
                     setEditingPath(item.path)
@@ -164,7 +164,7 @@ export const QuickLookDialog = ({
               <Button
                 type="button"
                 variant="outline"
-                size="xs"
+                size="sm"
                 onClick={() => {
                   onOpenDirectory(item.path)
                   onClose()
@@ -179,7 +179,7 @@ export const QuickLookDialog = ({
                 <Button
                   type="button"
                   variant="outline"
-                  size="xs"
+                  size="sm"
                   render={
                     <a
                       href={previewFileUrl(item.path)}
@@ -194,7 +194,7 @@ export const QuickLookDialog = ({
                 <Button
                   type="button"
                   variant="outline"
-                  size="xs"
+                  size="sm"
                   render={
                     <a href={downloadFileUrl(item.path)} download={item.name}>
                       <Download className="size-3" />
@@ -206,7 +206,7 @@ export const QuickLookDialog = ({
             )}
             {onDelete ? (
               <RecycleActionButton
-                size="xs"
+                size="sm"
                 variant="outline"
                 onRecycle={() => onDelete(item, false)}
                 onPermanentDelete={() => onDelete(item, true)}

@@ -1,22 +1,12 @@
-import type { TrafficApp, TrafficTarget } from "@shared/api-contract"
-import { formatBytes } from "@shared/format"
-import { ConfirmSubmenu } from "@web/components/custom/ConfirmMenu"
-import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@web/components/ui/dropdown-menu"
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from "@web/components/ui/empty"
-import { Progress } from "@web/components/ui/progress"
+} from "@freewind-ui/primitives/dropdown-menu"
+import { Progress } from "@freewind-ui/primitives/progress"
 import {
   Table,
   TableBody,
@@ -24,7 +14,17 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@web/components/ui/table"
+} from "@freewind-ui/primitives/table"
+import type { TrafficApp, TrafficTarget } from "@shared/api-contract"
+import { formatBytes } from "@shared/format"
+import { ConfirmSubmenu } from "@web/components/custom/ConfirmMenu"
+import { Badge } from "@web/components/ui/badge"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@web/components/ui/empty"
 import type { TrafficSortKey } from "@web/features/traffic/useTraffic"
 import {
   ArrowDown,
@@ -67,7 +67,7 @@ type SortButtonProps = {
 const SortButton = (props: SortButtonProps) => {
   const button = (
     <Button
-      size="xs"
+      size="sm"
       variant={props.active ? "secondary" : "ghost"}
       className={props.align === "right" ? "-mr-2" : "-ml-2"}
       onClick={props.onClick}

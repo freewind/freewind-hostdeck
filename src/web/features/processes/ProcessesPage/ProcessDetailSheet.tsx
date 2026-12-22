@@ -1,7 +1,10 @@
+import { Button } from "@freewind-ui/primitives/button"
+import { Progress } from "@freewind-ui/primitives/progress"
+import { ScrollArea } from "@freewind-ui/primitives/scroll-area"
+import { Separator } from "@freewind-ui/primitives/separator"
 import type { ProcessEntry } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
 import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
 import {
   Item,
   ItemActions,
@@ -9,9 +12,6 @@ import {
   ItemDescription,
   ItemTitle,
 } from "@web/components/ui/item"
-import { Progress } from "@web/components/ui/progress"
-import { ScrollArea } from "@web/components/ui/scroll-area"
-import { Separator } from "@web/components/ui/separator"
 import {
   Sheet,
   SheetContent,
@@ -144,7 +144,7 @@ export const ProcessDetailSheet = (props: ProcessDetailSheetProps) => {
                     ) : (
                       <Button
                         variant="link"
-                        size="xs"
+                        size="sm"
                         className="h-4 px-0"
                         onClick={() => model.selectProcess(parent.pid)}
                       >

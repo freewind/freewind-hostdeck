@@ -1,18 +1,18 @@
-import type { MihomoTrafficStatus } from "@shared/api-contract"
-import { describeError, formatBytes, formatTimestamp } from "@shared/format"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
-import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@web/components/ui/card"
-import { Input } from "@web/components/ui/input"
-import { Label } from "@web/components/ui/label"
-import { Switch } from "@web/components/ui/switch"
+} from "@freewind-ui/primitives/card"
+import { Input } from "@freewind-ui/primitives/input"
+import { Label } from "@freewind-ui/primitives/label"
+import { Switch } from "@freewind-ui/primitives/switch"
+import type { MihomoTrafficStatus } from "@shared/api-contract"
+import { describeError, formatBytes, formatTimestamp } from "@shared/format"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
+import { Badge } from "@web/components/ui/badge"
 import {
   Database,
   HardDriveDownload,

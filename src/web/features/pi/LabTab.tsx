@@ -1,3 +1,12 @@
+import { IdeaEditor } from "@freewind-ui/components/idea-editor"
+import { Button } from "@freewind-ui/primitives/button"
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@freewind-ui/primitives/collapsible"
+import { Input } from "@freewind-ui/primitives/input"
+import { Label } from "@freewind-ui/primitives/label"
 import type { PiLabInput } from "@shared/api-contract/schemas/pi-lab"
 import {
   ApiRequestError,
@@ -10,12 +19,6 @@ import {
 } from "@shared/client-api"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { HighlightText } from "@web/components/custom/HighlightText"
-import { Button } from "@web/components/ui/button"
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@web/components/ui/collapsible"
 import {
   Combobox,
   ComboboxContent,
@@ -24,8 +27,6 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "@web/components/ui/combobox"
-import { Input } from "@web/components/ui/input"
-import { Label } from "@web/components/ui/label"
 import {
   BARE_IDEA_EDITOR_FEATURES,
   getSharedIdeaEditorPlugins,
@@ -34,7 +35,6 @@ import {
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
-import { IdeaEditor } from "@/components/freewind/idea-editor"
 import { CodeBlock } from "@/registry-reui/bases/base/reui/code-block/code-block"
 import { usePiModels } from "./queries"
 

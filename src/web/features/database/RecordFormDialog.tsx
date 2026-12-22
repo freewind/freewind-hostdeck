@@ -1,3 +1,22 @@
+import { Button } from "@freewind-ui/primitives/button"
+import { Checkbox } from "@freewind-ui/primitives/checkbox"
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@freewind-ui/primitives/dialog"
+import { Input } from "@freewind-ui/primitives/input"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@freewind-ui/primitives/select"
 import type {
   DatabaseColumn,
   DatabaseRecord,
@@ -7,17 +26,6 @@ import type {
 import { ActionButton } from "@web/components/custom/ActionButton"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
-import { Checkbox } from "@web/components/ui/checkbox"
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@web/components/ui/dialog"
 import {
   Field,
   FieldDescription,
@@ -25,14 +33,6 @@ import {
   FieldGroup,
   FieldLabel,
 } from "@web/components/ui/field"
-import { Input } from "@web/components/ui/input"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@web/components/ui/select"
 import { Pencil, Plus } from "lucide-react"
 import { useState } from "react"
 import {

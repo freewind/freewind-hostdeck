@@ -1,27 +1,16 @@
-import { describeError, formatTimestamp } from "@shared/format"
-import {
-  TABLE_PAGE_SIZE,
-  TablePagination,
-} from "@web/components/custom/TablePagination"
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@web/components/ui/card"
+} from "@freewind-ui/primitives/card"
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "@web/components/ui/collapsible"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@web/components/ui/input-group"
+} from "@freewind-ui/primitives/collapsible"
 import {
   Table,
   TableBody,
@@ -29,7 +18,18 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@web/components/ui/table"
+} from "@freewind-ui/primitives/table"
+import { describeError, formatTimestamp } from "@shared/format"
+import {
+  TABLE_PAGE_SIZE,
+  TablePagination,
+} from "@web/components/custom/TablePagination"
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@web/components/ui/input-group"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import { ChevronRight, X } from "lucide-react"
 import { useMemo, useState } from "react"

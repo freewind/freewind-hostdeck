@@ -1,6 +1,6 @@
+import { Button } from "@freewind-ui/primitives/button"
 import { activeWriteCount, subscribeWrites } from "@shared/client-api"
 import { useIsMutating } from "@tanstack/react-query"
-import { Button } from "@web/components/ui/button"
 import { usePendingRequests } from "@web/features/tasks/pending-requests"
 import { useActiveTasks } from "@web/features/tasks/queries"
 import { useHasProtectedEdits } from "@web/hooks/use-edit-protection"

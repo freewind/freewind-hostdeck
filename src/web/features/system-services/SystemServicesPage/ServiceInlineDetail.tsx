@@ -1,26 +1,26 @@
-import type { ServiceLogStream, SystemService } from "@shared/api-contract"
-import { describeError, formatBytes, formatTimestamp } from "@shared/format"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
   CardContent,
   CardHeader,
   CardTitle,
-} from "@web/components/ui/card"
+} from "@freewind-ui/primitives/card"
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@freewind-ui/primitives/tabs"
+import type { ServiceLogStream, SystemService } from "@shared/api-contract"
+import { describeError, formatBytes, formatTimestamp } from "@shared/format"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
+import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
 } from "@web/components/ui/input-group"
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@web/components/ui/tabs"
 import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
 import { useServiceLogsQuery } from "@web/features/system-services/queries"
 import {

@@ -1,10 +1,10 @@
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Alert,
   AlertAction,
   AlertDescription,
   AlertTitle,
 } from "@web/components/ui/alert"
-import { Button } from "@web/components/ui/button"
 import type { BackupDeleteOutcome } from "./useBackupActions"
 
 /**

@@ -1,6 +1,4 @@
-import type { FlClashProxiesResponse, FlClashProxy } from "@shared/api-contract"
-import { describeError } from "@shared/format"
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
   CardAction,
@@ -8,7 +6,9 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@web/components/ui/card"
+} from "@freewind-ui/primitives/card"
+import type { FlClashProxiesResponse, FlClashProxy } from "@shared/api-contract"
+import { describeError } from "@shared/format"
 import { useTableSort } from "@web/hooks/use-table-sort"
 import { ArrowDown, ArrowUp, ArrowUpDown, Gauge, Pin } from "lucide-react"
 import { useMemo, useState } from "react"

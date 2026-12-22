@@ -1,3 +1,10 @@
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@freewind-ui/primitives/card"
 import type {
   FlClashConnection,
   FlClashMode,
@@ -7,13 +14,6 @@ import type {
 } from "@shared/api-contract"
 import { resolveExitChain } from "@shared/flclash-rules"
 import { describeError, formatBytes } from "@shared/format"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@web/components/ui/card"
 import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
 import { toast } from "sonner"
 import { useSetFlClashMode } from "./queries"

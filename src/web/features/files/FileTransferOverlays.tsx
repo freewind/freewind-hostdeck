@@ -1,4 +1,15 @@
 import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@freewind-ui/primitives/alert-dialog"
+import { Button } from "@freewind-ui/primitives/button"
+import { Progress } from "@freewind-ui/primitives/progress"
+import {
   type FileConflictPolicy,
   TASK_KINDS,
   type TaskRecord,
@@ -7,18 +18,7 @@ import { cancelTask, fetchTasks } from "@shared/client-api"
 import { describeError, formatBytes } from "@shared/format"
 import { LOCAL_HOST_ID } from "@shared/hosts"
 import { useQuery } from "@tanstack/react-query"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@web/components/ui/alert-dialog"
 import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
-import { Progress } from "@web/components/ui/progress"
 import { taskKindLabel } from "@web/features/tasks/labels"
 import { ArrowRight, Copy, FolderInput, Loader2, Square, X } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
@@ -339,7 +339,7 @@ export const FileTransferTasksBar = ({
 
               <Button
                 type="button"
-                size="xs"
+                size="sm"
                 variant="outline"
                 disabled={isStopping}
                 onClick={() => void handleStop(task.id)}

@@ -1,13 +1,14 @@
-import type { McpCallRecord, McpServer, McpTool } from "@shared/api-contract"
-import { describeError } from "@shared/format"
-import { ActionButton } from "@web/components/custom/ActionButton"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "@web/components/ui/collapsible"
+} from "@freewind-ui/primitives/collapsible"
+import { Input } from "@freewind-ui/primitives/input"
+import type { McpCallRecord, McpServer, McpTool } from "@shared/api-contract"
+import { describeError } from "@shared/format"
+import { ActionButton } from "@web/components/custom/ActionButton"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import {
   Empty,
   EmptyDescription,
@@ -15,7 +16,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@web/components/ui/empty"
-import { Input } from "@web/components/ui/input"
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { ChevronRight, Play, Search, Wrench } from "lucide-react"

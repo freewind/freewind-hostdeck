@@ -1,3 +1,4 @@
+import { Input } from "@freewind-ui/primitives/input"
 import type {
   McpCallRecord,
   McpResource,
@@ -14,7 +15,6 @@ import {
   EmptyTitle,
 } from "@web/components/ui/empty"
 import { Field, FieldGroup, FieldLabel } from "@web/components/ui/field"
-import { Input } from "@web/components/ui/input"
 import { ChevronRight, FileText, Play } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"

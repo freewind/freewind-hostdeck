@@ -1,26 +1,26 @@
-import type { HardwareOverview } from "@shared/api-contract"
-import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
   CardContent,
   CardHeader,
   CardTitle,
-} from "@web/components/ui/card"
+} from "@freewind-ui/primitives/card"
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "@web/components/ui/collapsible"
+} from "@freewind-ui/primitives/collapsible"
+import { Separator } from "@freewind-ui/primitives/separator"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import type { HardwareOverview } from "@shared/api-contract"
+import { PageHeader } from "@web/components/custom/PageHeader"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
 } from "@web/components/ui/empty"
-import { Separator } from "@web/components/ui/separator"
-import { Skeleton } from "@web/components/ui/skeleton"
 import { CircuitBoard, Copy, Download } from "lucide-react"
 import type { ReactNode } from "react"
 import {

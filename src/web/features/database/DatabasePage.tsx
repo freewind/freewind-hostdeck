@@ -1,20 +1,22 @@
-import type { DatabaseScope, DatabaseTable } from "@shared/api-contract"
-import { describeError } from "@shared/format"
-import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
   CardContent,
   CardHeader,
   CardTitle,
-} from "@web/components/ui/card"
+} from "@freewind-ui/primitives/card"
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "@web/components/ui/collapsible"
+} from "@freewind-ui/primitives/collapsible"
+import { Label } from "@freewind-ui/primitives/label"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import type { DatabaseScope, DatabaseTable } from "@shared/api-contract"
+import { describeError } from "@shared/format"
+import { PageHeader } from "@web/components/custom/PageHeader"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
+import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import {
   Combobox,
   ComboboxContent,
@@ -29,7 +31,6 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@web/components/ui/empty"
-import { Label } from "@web/components/ui/label"
 import {
   Sheet,
   SheetContent,
@@ -37,7 +38,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@web/components/ui/sheet"
-import { Skeleton } from "@web/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
 import { useEditProtection } from "@web/hooks/use-edit-protection"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
@@ -316,7 +316,7 @@ export const DatabasePage = () => {
                 </Combobox>
               </div>
               <RefreshButton
-                size="default"
+                size="md"
                 onRefresh={editing.refreshAll}
                 refreshing={model.tablesPending}
                 disabled={model.tablesPending}

@@ -1,5 +1,5 @@
+import { Button } from "@freewind-ui/primitives/button"
 import type { McpCallRecord, McpContentBlock } from "@shared/api-contract"
-import { Button } from "@web/components/ui/button"
 import { Copy } from "lucide-react"
 import { toast } from "sonner"
 import {

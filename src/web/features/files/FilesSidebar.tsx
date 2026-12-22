@@ -1,7 +1,7 @@
+import { ScrollArea } from "@freewind-ui/primitives/scroll-area"
 import type { DiskActionBody, ManagedDiskVolume } from "@shared/api-contract"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { Badge } from "@web/components/ui/badge"
-import { ScrollArea } from "@web/components/ui/scroll-area"
 import { cn } from "@web/lib/utils"
 import {
   Clock,

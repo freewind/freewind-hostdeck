@@ -115,7 +115,6 @@ describe("Hosts UI components", () => {
     await user.click(trigger)
     const listbox = await screen.findByRole("listbox")
     const popup = listbox.closest("[data-slot='select-content']")
-    expect(popup?.getAttribute("data-align-trigger")).toBe("false")
     expect(popup?.getAttribute("data-side")).toBe("bottom")
     const option = await screen.findByRole("option", { name: /客厅 Mac mini/ })
     expect(option.textContent).not.toContain("（本机）")

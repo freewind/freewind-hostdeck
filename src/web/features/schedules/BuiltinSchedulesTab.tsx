@@ -1,7 +1,3 @@
-import type { CreateScheduleJobBody, ScheduleJob } from "@shared/client-api"
-import { formatRelativeUntil } from "@shared/schedule"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -11,10 +7,23 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@web/components/ui/alert-dialog"
+} from "@freewind-ui/primitives/alert-dialog"
+import { Button } from "@freewind-ui/primitives/button"
+import { Card, CardContent } from "@freewind-ui/primitives/card"
+import { Switch } from "@freewind-ui/primitives/switch"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@freewind-ui/primitives/table"
+import type { CreateScheduleJobBody, ScheduleJob } from "@shared/client-api"
+import { formatRelativeUntil } from "@shared/schedule"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
+import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
-import { Card, CardContent } from "@web/components/ui/card"
 import {
   Empty,
   EmptyDescription,
@@ -35,15 +44,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@web/components/ui/sheet"
-import { Switch } from "@web/components/ui/switch"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@web/components/ui/table"
 import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import {
@@ -520,7 +520,7 @@ export const BuiltinSchedulesTab = () => {
                     <div className="flex items-center gap-1">
                       <Button
                         variant="outline"
-                        size="xs"
+                        size="sm"
                         onClick={() => void handleRunNow(job)}
                       >
                         <Play className="size-3.5" aria-hidden="true" />
@@ -528,7 +528,7 @@ export const BuiltinSchedulesTab = () => {
                       </Button>
                       <Button
                         variant="outline"
-                        size="xs"
+                        size="sm"
                         onClick={() => setHistoryJob(job)}
                       >
                         <History className="size-3.5" aria-hidden="true" />
@@ -536,7 +536,7 @@ export const BuiltinSchedulesTab = () => {
                       </Button>
                       <Button
                         variant="outline"
-                        size="icon-xs"
+                        size="icon-sm"
                         aria-label={`编辑 ${job.name}`}
                         onClick={() => openEdit(job)}
                       >
@@ -544,7 +544,7 @@ export const BuiltinSchedulesTab = () => {
                       </Button>
                       <Button
                         variant="outline"
-                        size="icon-xs"
+                        size="icon-sm"
                         aria-label={`删除 ${job.name}`}
                         onClick={() => setDeletingJob(job)}
                       >

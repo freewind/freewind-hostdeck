@@ -1,18 +1,9 @@
-import type { DatabaseColumn, DatabaseTable } from "@shared/api-contract"
-import { Badge } from "@web/components/ui/badge"
 import {
   Card,
   CardContent,
   CardHeader,
   CardTitle,
-} from "@web/components/ui/card"
-import {
-  Item,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemTitle,
-} from "@web/components/ui/item"
+} from "@freewind-ui/primitives/card"
 import {
   Table,
   TableBody,
@@ -20,7 +11,16 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@web/components/ui/table"
+} from "@freewind-ui/primitives/table"
+import type { DatabaseColumn, DatabaseTable } from "@shared/api-contract"
+import { Badge } from "@web/components/ui/badge"
+import {
+  Item,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemTitle,
+} from "@web/components/ui/item"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import { COLUMN_AFFINITY_LABELS, formatColumnDefault } from "./format"
 

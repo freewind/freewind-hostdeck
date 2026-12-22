@@ -1,3 +1,4 @@
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { describeError, formatTimestamp } from "@shared/format"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
@@ -6,7 +7,6 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from "@web/components/ui/input-group"
-import { Skeleton } from "@web/components/ui/skeleton"
 import { PORT_VIEWS, REFRESH_INTERVAL_SECONDS } from "@web/features/ports/store"
 import { usePorts } from "@web/features/ports/usePorts"
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"

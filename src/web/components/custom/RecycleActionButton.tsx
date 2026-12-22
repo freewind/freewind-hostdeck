@@ -1,15 +1,15 @@
-import {
-  ConfirmContextSubmenu,
-  ConfirmSubmenu,
-} from "@web/components/custom/ConfirmMenu"
-import { Button } from "@web/components/ui/button"
-import { ContextMenuItem } from "@web/components/ui/context-menu"
+import { Button } from "@freewind-ui/primitives/button"
+import { ContextMenuItem } from "@freewind-ui/primitives/context-menu"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@web/components/ui/dropdown-menu"
+} from "@freewind-ui/primitives/dropdown-menu"
+import {
+  ConfirmContextSubmenu,
+  ConfirmSubmenu,
+} from "@web/components/custom/ConfirmMenu"
 import { cn } from "@web/lib/utils"
 import { ChevronDown, Trash2 } from "lucide-react"
 import type { ReactNode } from "react"
@@ -124,7 +124,7 @@ type RecycleActionButtonProps = {
   permanentLabel?: string
   /** 下拉触发按钮的可访问名称。 */
   menuAriaLabel?: string
-  size?: "xs" | "sm"
+  size?: "sm" | "md"
   variant?: "outline" | "destructive"
   disabled?: boolean
   className?: string
@@ -147,7 +147,7 @@ export const RecycleActionButton = ({
   onRecycle,
   onPermanentDelete,
 }: RecycleActionButtonProps) => {
-  const iconClass = size === "xs" ? "size-3" : "size-3.5"
+  const iconClass = "size-3.5"
   const outlineDangerClass =
     variant === "outline" ? "text-destructive hover:text-destructive" : ""
 

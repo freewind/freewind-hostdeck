@@ -1,7 +1,5 @@
-import type { ImportCertificateResponse } from "@shared/api-contract"
-import { describeError } from "@shared/format"
-import { ActionButton } from "@web/components/custom/ActionButton"
-import { Button, buttonVariants } from "@web/components/ui/button"
+import { IdeaEditor } from "@freewind-ui/components/idea-editor"
+import { Button, buttonVariants } from "@freewind-ui/primitives/button"
 import {
   Dialog,
   DialogContent,
@@ -9,16 +7,19 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@web/components/ui/dialog"
-import { Input } from "@web/components/ui/input"
-import { Label } from "@web/components/ui/label"
+} from "@freewind-ui/primitives/dialog"
+import { Input } from "@freewind-ui/primitives/input"
+import { Label } from "@freewind-ui/primitives/label"
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@web/components/ui/select"
+} from "@freewind-ui/primitives/select"
+import type { ImportCertificateResponse } from "@shared/api-contract"
+import { describeError } from "@shared/format"
+import { ActionButton } from "@web/components/custom/ActionButton"
 import {
   BARE_IDEA_EDITOR_FEATURES,
   getSharedIdeaEditorPlugins,
@@ -29,7 +30,6 @@ import { cn } from "cn"
 import { Upload } from "lucide-react"
 import { type ChangeEvent, useState } from "react"
 import { toast } from "sonner"
-import { IdeaEditor } from "@/components/freewind/idea-editor"
 import {
   Alert,
   AlertDescription,

@@ -1,3 +1,9 @@
+import { Button } from "@freewind-ui/primitives/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@freewind-ui/primitives/dropdown-menu"
 import type { MediaItem } from "@shared/api-contract"
 import {
   mediaSampleLiveFrameUrl,
@@ -7,12 +13,6 @@ import {
 import { formatBytes } from "@shared/format"
 import { formatDurationSec } from "@shared/media"
 import { useVirtualizer } from "@tanstack/react-virtual"
-import { Button } from "@web/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from "@web/components/ui/dropdown-menu"
 import {
   Check,
   Download,
@@ -248,7 +248,7 @@ export const MediaSampleGroupsView = ({
                             <Button
                               type="button"
                               variant="ghost"
-                              size="icon-xs"
+                              size="icon-sm"
                               aria-label={`更多操作：${group.title}`}
                             />
                           }
@@ -456,7 +456,7 @@ export const MediaSampleGroupsView = ({
                         <Button
                           type="button"
                           variant="ghost"
-                          size="xs"
+                          size="sm"
                           onClick={() => onRestoreItem?.(item)}
                         >
                           <RotateCcw className="size-3.5" aria-hidden="true" />
@@ -465,7 +465,7 @@ export const MediaSampleGroupsView = ({
                         <Button
                           nativeButton={false}
                           variant="ghost"
-                          size="xs"
+                          size="sm"
                           aria-label={`下载 ${item.name}`}
                           render={
                             <a
@@ -480,7 +480,7 @@ export const MediaSampleGroupsView = ({
                         <Button
                           type="button"
                           variant="ghost"
-                          size="xs"
+                          size="sm"
                           className="text-destructive hover:text-destructive"
                           onClick={() => onPermanentDeleteItem?.(item)}
                         >
@@ -493,7 +493,7 @@ export const MediaSampleGroupsView = ({
                         <Button
                           type="button"
                           variant="ghost"
-                          size="xs"
+                          size="sm"
                           aria-pressed={item.favorite}
                           onClick={() => onToggleFavorite?.(item)}
                         >
@@ -508,7 +508,7 @@ export const MediaSampleGroupsView = ({
                         <Button
                           nativeButton={false}
                           variant="ghost"
-                          size="xs"
+                          size="sm"
                           aria-label={`下载 ${item.name}`}
                           render={
                             <a
@@ -523,7 +523,7 @@ export const MediaSampleGroupsView = ({
                         <Button
                           type="button"
                           variant="ghost"
-                          size="xs"
+                          size="sm"
                           onClick={() => onTrashItem?.(item)}
                         >
                           <Trash2 className="size-3.5" aria-hidden="true" />

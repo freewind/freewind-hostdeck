@@ -1,3 +1,13 @@
+import { Button } from "@freewind-ui/primitives/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@freewind-ui/primitives/dropdown-menu"
+import { Input } from "@freewind-ui/primitives/input"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import type {
   ClearOutdatedTarget,
   PermissionAppRow,
@@ -14,16 +24,6 @@ import {
 import { ConfirmMenu, ConfirmSubmenu } from "@web/components/custom/ConfirmMenu"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { Button } from "@web/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@web/components/ui/dropdown-menu"
-import { Input } from "@web/components/ui/input"
-import { Skeleton } from "@web/components/ui/skeleton"
 import { cn } from "cn"
 import {
   AlertTriangle,
@@ -398,7 +398,7 @@ export const PermissionsPage = () => {
                             <Button
                               type="button"
                               variant="ghost"
-                              size="icon"
+                              size="icon-md"
                               aria-label={`${row.name} 操作`}
                               className="size-7 shrink-0"
                             >

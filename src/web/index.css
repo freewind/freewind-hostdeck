@@ -6,6 +6,8 @@
 @layer theme, base, components, cn-styles, utilities;
 
 @import "tailwindcss";
+@import "../../../freewind-ui-library/src/ui/tokens.css";
+@source "../../../freewind-ui-library/src/ui";
 @import "tw-animate-css";
 @import "./components/vendor/shadcn/_template/styles/style-mira.css" layer(cn-styles);
 @import "./components/vendor/reui/styles/style-mira.css" layer(cn-styles);

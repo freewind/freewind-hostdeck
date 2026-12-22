@@ -1,3 +1,20 @@
+import { Button } from "@freewind-ui/primitives/button"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@freewind-ui/primitives/card"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@freewind-ui/primitives/table"
 import type {
   MihomoErrorBreakdownItem,
   MihomoErrorOverview,
@@ -9,23 +26,6 @@ import {
   formatTimestamp,
 } from "@shared/format"
 import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@web/components/ui/card"
-import { Skeleton } from "@web/components/ui/skeleton"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@web/components/ui/table"
 import {
   Area,
   AreaChart,

@@ -1,7 +1,7 @@
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import { Spinner } from "@freewind-ui/primitives/spinner"
 import type { AiTopicMessage, AiTopicThread } from "@shared/api-contract"
 import { formatTimestamp } from "@shared/format"
-import { Skeleton } from "@web/components/ui/skeleton"
-import { Spinner } from "@web/components/ui/spinner"
 import { AgentChat } from "@web/components/vendor/agent-elements/agent-chat"
 import {
   InputBar,

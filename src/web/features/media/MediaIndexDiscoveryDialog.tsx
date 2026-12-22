@@ -1,3 +1,15 @@
+import { Button } from "@freewind-ui/primitives/button"
+import { Checkbox } from "@freewind-ui/primitives/checkbox"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@freewind-ui/primitives/dialog"
+import { Input } from "@freewind-ui/primitives/input"
+import { Progress } from "@freewind-ui/primitives/progress"
 import type { MediaDiscoverDir } from "@shared/api-contract"
 import { addMediaFolder, scanMediaLibrary } from "@shared/client-api"
 import { describeError, formatBytes, formatTimestamp } from "@shared/format"
@@ -6,16 +18,6 @@ import { ActionButton } from "@web/components/custom/ActionButton"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
-import { Checkbox } from "@web/components/ui/checkbox"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@web/components/ui/dialog"
 import {
   Empty,
   EmptyDescription,
@@ -23,8 +25,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@web/components/ui/empty"
-import { Input } from "@web/components/ui/input"
-import { Progress } from "@web/components/ui/progress"
 import {
   AlertTriangle,
   ChevronDown,

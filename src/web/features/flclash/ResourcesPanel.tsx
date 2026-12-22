@@ -1,12 +1,12 @@
-import type { FlClashClientKind } from "@shared/api-contract"
-import { describeError, formatTimestamp } from "@shared/format"
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
-} from "@web/components/ui/tabs"
+} from "@freewind-ui/primitives/tabs"
+import type { FlClashClientKind } from "@shared/api-contract"
+import { describeError, formatTimestamp } from "@shared/format"
 import { Copy } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"

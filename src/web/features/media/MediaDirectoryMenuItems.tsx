@@ -1,15 +1,15 @@
 import {
-  RecycleContextMenuItems,
-  RecycleDropdownMenuItems,
-} from "@web/components/custom/RecycleActionButton"
-import {
   ContextMenuItem,
   ContextMenuSeparator,
-} from "@web/components/ui/context-menu"
+} from "@freewind-ui/primitives/context-menu"
 import {
   DropdownMenuItem,
   DropdownMenuSeparator,
-} from "@web/components/ui/dropdown-menu"
+} from "@freewind-ui/primitives/dropdown-menu"
+import {
+  RecycleContextMenuItems,
+  RecycleDropdownMenuItems,
+} from "@web/components/custom/RecycleActionButton"
 import { DatabaseZap, RefreshCw } from "lucide-react"
 
 export type MediaDirectoryMenuItemsProps = {

@@ -1,22 +1,22 @@
-import type { AiTopic } from "@shared/api-contract"
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@web/components/ui/dialog"
+} from "@freewind-ui/primitives/dialog"
+import { Input } from "@freewind-ui/primitives/input"
+import { Label } from "@freewind-ui/primitives/label"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import { Spinner } from "@freewind-ui/primitives/spinner"
+import type { AiTopic } from "@shared/api-contract"
 import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
 } from "@web/components/ui/empty"
-import { Input } from "@web/components/ui/input"
-import { Label } from "@web/components/ui/label"
-import { Skeleton } from "@web/components/ui/skeleton"
-import { Spinner } from "@web/components/ui/spinner"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { cn } from "cn"
 import { MessageSquarePlus, Plus } from "lucide-react"

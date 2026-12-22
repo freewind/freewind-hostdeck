@@ -1,7 +1,4 @@
-import type { FsIndexBrowseKind, FsIndexBrowseMode } from "@shared/api-contract"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -13,20 +10,23 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@web/components/ui/dropdown-menu"
-import { Input } from "@web/components/ui/input"
+} from "@freewind-ui/primitives/dropdown-menu"
+import { Input } from "@freewind-ui/primitives/input"
+import { Switch } from "@freewind-ui/primitives/switch"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@freewind-ui/primitives/tooltip"
+import type { FsIndexBrowseKind, FsIndexBrowseMode } from "@shared/api-contract"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
+import { Badge } from "@web/components/ui/badge"
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
 } from "@web/components/ui/input-group"
-import { Switch } from "@web/components/ui/switch"
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@web/components/ui/tooltip"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import { cn } from "@web/lib/utils"
 import {
@@ -218,7 +218,7 @@ export const FilesToolbar = ({
           <Button
             type="button"
             variant="ghost"
-            size="icon-xs"
+            size="icon-sm"
             disabled={!canGoBack}
             onClick={onGoBack}
             aria-label="后退"
@@ -229,7 +229,7 @@ export const FilesToolbar = ({
           <Button
             type="button"
             variant="ghost"
-            size="icon-xs"
+            size="icon-sm"
             disabled={!canGoForward}
             onClick={onGoForward}
             aria-label="前进"
@@ -241,7 +241,7 @@ export const FilesToolbar = ({
             <Button
               type="button"
               variant="ghost"
-              size="xs"
+              size="sm"
               disabled={!canGoParent}
               onClick={onGoParent}
               aria-label="向上"
@@ -268,7 +268,7 @@ export const FilesToolbar = ({
             <Button
               type="button"
               variant={isCurrentDirFavorite ? "secondary" : "ghost"}
-              size="xs"
+              size="sm"
               onClick={onToggleCurrentFavorite}
               aria-label={
                 isCurrentDirFavorite
@@ -310,7 +310,7 @@ export const FilesToolbar = ({
                       <Button
                         type="button"
                         variant={active ? "secondary" : "ghost"}
-                        size="xs"
+                        size="sm"
                         aria-label={`${label}视图`}
                         aria-pressed={active}
                         onClick={() => onViewModeChange(mode)}
@@ -391,7 +391,6 @@ export const FilesToolbar = ({
           >
             <Switch
               id="files-include-subdirs-switch"
-              size="sm"
               aria-label="含子目录"
               checked={includeSubdirs}
               onCheckedChange={() => onToggleIncludeSubdirs()}
@@ -412,7 +411,6 @@ export const FilesToolbar = ({
           >
             <Switch
               id="files-group-by-directory-switch"
-              size="sm"
               aria-label="按目录分组"
               checked={groupByDirectory}
               onCheckedChange={() => onToggleGroupByDirectory()}
@@ -681,7 +679,7 @@ export const FilesToolbar = ({
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
-                <Button variant="outline" size="xs" className="h-6 text-xs">
+                <Button variant="outline" size="sm" className="h-6 text-xs">
                   模式:{" "}
                   {search.mode === "fuzzy"
                     ? "模糊"
@@ -715,7 +713,7 @@ export const FilesToolbar = ({
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
-                <Button variant="outline" size="xs" className="h-6 text-xs">
+                <Button variant="outline" size="sm" className="h-6 text-xs">
                   类型:{" "}
                   {search.kind === "all"
                     ? "全部"
@@ -811,7 +809,7 @@ export const FilesToolbar = ({
         <Button
           type="button"
           variant="ghost"
-          size="icon-xs"
+          size="icon-sm"
           className="size-6 shrink-0"
           onClick={onNewTab}
           aria-label="新建标签页"

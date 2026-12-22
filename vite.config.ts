@@ -42,6 +42,7 @@ export default defineConfig(({ command }) => ({
       "@/registry-reui/bases/base/reui": `${root}src/web/components/vendor/reui/_template`,
       "@/registry-reui/bases/base/hooks": `${root}src/web/components/vendor/reui/hooks`,
       "@/components/freewind": `${root}src/web/components/vendor/freewind/_template`,
+      "@freewind-ui": `${root}../freewind-ui-library/src/ui`,
       "@/hooks": `${root}src/web/hooks`,
       "@/lib": `${root}src/web/lib`,
       "@web/components/ui": `${root}src/web/components/vendor/shadcn/_template`,
@@ -51,13 +52,29 @@ export default defineConfig(({ command }) => ({
       // 官方 agent-elements 里用到 next/dynamic；本项目是 Vite，用本地等价实现替掉。
       "next/dynamic": `${root}src/web/lib/next-dynamic.tsx`,
     },
+    dedupe: [
+      "react",
+      "react-dom",
+      "lucide-react",
+      "@base-ui/react",
+      "sonner",
+      "cn",
+      "class-variance-authority",
+      "react-resizable-panels",
+      "@tanstack/react-virtual",
+    ],
   },
   // 端口取 package.json 的 ports.dev 且 strict：被占用时直接启动失败，不自动换端口。
   // host 用 0.0.0.0：手机在同一局域网可直接访问；安全边界靠访问密码，不靠回环绑定。
   server:
     command === "serve"
-      ? { port: resolveServerPort("dev"), strictPort: true, host: "0.0.0.0" }
-      : undefined,
+      ? {
+          port: resolveServerPort("dev"),
+          strictPort: true,
+          host: "0.0.0.0",
+          fs: { allow: [root, `${root}../freewind-ui-library`] },
+        }
+      : { fs: { allow: [root, `${root}../freewind-ui-library`] } },
   build: {
     outDir: "dist",
     // 服务端要产出两个入口（主进程与任务执行子进程），第二次构建不能清空第一次的产物。

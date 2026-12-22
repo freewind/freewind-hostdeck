@@ -1,8 +1,8 @@
+import { Button } from "@freewind-ui/primitives/button"
+import { Separator } from "@freewind-ui/primitives/separator"
 import type { McpServer } from "@shared/api-contract"
 import { ActionButton } from "@web/components/custom/ActionButton"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
-import { Button } from "@web/components/ui/button"
-import { Separator } from "@web/components/ui/separator"
 import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
@@ -196,7 +196,7 @@ export const ServerDetail = (props: ServerDetailProps) => {
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Button
             variant="ghost"
-            size="icon"
+            size="icon-md"
             aria-label="返回服务器列表"
             title="返回列表"
             className="md:hidden"

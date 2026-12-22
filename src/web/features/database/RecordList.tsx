@@ -1,3 +1,23 @@
+import { Button } from "@freewind-ui/primitives/button"
+import { Checkbox } from "@freewind-ui/primitives/checkbox"
+import { Input } from "@freewind-ui/primitives/input"
+import { Label } from "@freewind-ui/primitives/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@freewind-ui/primitives/select"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@freewind-ui/primitives/table"
 import type {
   DatabaseColumn,
   DatabaseFilter,
@@ -11,8 +31,6 @@ import type {
 import { describeError } from "@shared/format"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
-import { Checkbox } from "@web/components/ui/checkbox"
 import {
   Combobox,
   ComboboxContent,
@@ -27,7 +45,6 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@web/components/ui/empty"
-import { Input } from "@web/components/ui/input"
 import {
   Item,
   ItemActions,
@@ -36,23 +53,6 @@ import {
   ItemGroup,
   ItemTitle,
 } from "@web/components/ui/item"
-import { Label } from "@web/components/ui/label"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@web/components/ui/select"
-import { Skeleton } from "@web/components/ui/skeleton"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@web/components/ui/table"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import { Plus, X } from "lucide-react"
 import { useState } from "react"

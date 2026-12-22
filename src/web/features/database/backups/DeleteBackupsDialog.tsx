@@ -1,6 +1,3 @@
-import type { DatabaseBackup } from "@shared/api-contract"
-import { formatBytes, formatTimestamp } from "@shared/format"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -10,8 +7,11 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@web/components/ui/alert-dialog"
-import { Button } from "@web/components/ui/button"
+} from "@freewind-ui/primitives/alert-dialog"
+import { Button } from "@freewind-ui/primitives/button"
+import type { DatabaseBackup } from "@shared/api-contract"
+import { formatBytes, formatTimestamp } from "@shared/format"
+import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { SOURCE_LABELS } from "./labels"
 
 /** 最多逐条列出多少个目标；更多的只报数量，避免确认框被撑爆。 */

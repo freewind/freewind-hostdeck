@@ -1,5 +1,5 @@
+import { Input } from "@freewind-ui/primitives/input"
 import type { McpServer } from "@shared/api-contract"
-import { Input } from "@web/components/ui/input"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import { cn } from "cn"
 import { Search } from "lucide-react"

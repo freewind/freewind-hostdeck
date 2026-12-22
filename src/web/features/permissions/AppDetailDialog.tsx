@@ -1,3 +1,11 @@
+import { Button } from "@freewind-ui/primitives/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@freewind-ui/primitives/dialog"
 import type { PermissionAppRow } from "@shared/api-contract"
 import { permissionIconUrl } from "@shared/client-api"
 import {
@@ -6,14 +14,6 @@ import {
   type PermId,
   type PermissionAuthState,
 } from "@shared/permissions"
-import { Button } from "@web/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@web/components/ui/dialog"
 import {
   AppWindow,
   Copy,

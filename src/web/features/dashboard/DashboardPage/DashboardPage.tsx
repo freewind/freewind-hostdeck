@@ -1,9 +1,4 @@
-import type { DiskVolume } from "@shared/api-contract"
-import { formatBytes } from "@shared/format"
-import { useNavigate } from "@tanstack/react-router"
-import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
   CardAction,
@@ -11,17 +6,10 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@web/components/ui/card"
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@web/components/ui/empty"
-import { Progress } from "@web/components/ui/progress"
-import { Separator } from "@web/components/ui/separator"
-import { Skeleton } from "@web/components/ui/skeleton"
+} from "@freewind-ui/primitives/card"
+import { Progress } from "@freewind-ui/primitives/progress"
+import { Separator } from "@freewind-ui/primitives/separator"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import {
   Table,
   TableBody,
@@ -29,12 +17,24 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@web/components/ui/table"
+} from "@freewind-ui/primitives/table"
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@web/components/ui/tooltip"
+} from "@freewind-ui/primitives/tooltip"
+import type { DiskVolume } from "@shared/api-contract"
+import { formatBytes } from "@shared/format"
+import { useNavigate } from "@tanstack/react-router"
+import { PageHeader } from "@web/components/custom/PageHeader"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@web/components/ui/empty"
 import { AiAssistantButton } from "@web/features/ai-assistant/AiAssistantButton"
 import { buildAiAssistantContext } from "@web/features/ai-assistant/context"
 import { useDashboard } from "@web/features/dashboard/useDashboard"
@@ -352,7 +352,7 @@ export const DashboardPage = ({ expirySlot }: { expirySlot?: ReactNode }) => {
               </CardDescription>
               <CardAction>
                 <Button
-                  size="xs"
+                  size="sm"
                   variant="outline"
                   onClick={() => openFeature("processes")}
                 >
@@ -458,7 +458,7 @@ export const DashboardPage = ({ expirySlot }: { expirySlot?: ReactNode }) => {
               </CardDescription>
               <CardAction>
                 <Button
-                  size="xs"
+                  size="sm"
                   variant="outline"
                   onClick={() => openFeature("network")}
                 >
@@ -589,7 +589,7 @@ const SortButton = (props: SortButtonProps) => {
   const { label, active, descending, onClick } = props
   return (
     <Button
-      size="xs"
+      size="sm"
       variant={active ? "secondary" : "ghost"}
       className="-ml-2"
       onClick={onClick}

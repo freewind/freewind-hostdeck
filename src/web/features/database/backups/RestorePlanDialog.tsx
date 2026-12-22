@@ -1,6 +1,3 @@
-import type { DatabaseBackup } from "@shared/api-contract"
-import { formatBytes, formatTimestamp } from "@shared/format"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -10,10 +7,13 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@web/components/ui/alert-dialog"
-import { Button } from "@web/components/ui/button"
-import { Checkbox } from "@web/components/ui/checkbox"
-import { Label } from "@web/components/ui/label"
+} from "@freewind-ui/primitives/alert-dialog"
+import { Button } from "@freewind-ui/primitives/button"
+import { Checkbox } from "@freewind-ui/primitives/checkbox"
+import { Label } from "@freewind-ui/primitives/label"
+import type { DatabaseBackup } from "@shared/api-contract"
+import { formatBytes, formatTimestamp } from "@shared/format"
+import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Copy } from "lucide-react"
 import { toast } from "sonner"
 import { SOURCE_LABELS, shortSignature } from "./labels"

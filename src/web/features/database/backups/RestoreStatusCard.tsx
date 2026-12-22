@@ -1,3 +1,4 @@
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import type {
   DatabaseRestoreState,
   DatabaseRestoreStatus,
@@ -10,7 +11,6 @@ import {
   AlertTitle,
 } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
-import { Skeleton } from "@web/components/ui/skeleton"
 import type { ReactNode } from "react"
 
 export type RestoreTone = "ok" | "pending" | "danger" | "muted"

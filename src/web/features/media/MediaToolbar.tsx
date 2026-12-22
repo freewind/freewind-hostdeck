@@ -1,3 +1,18 @@
+import { Button } from "@freewind-ui/primitives/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@freewind-ui/primitives/dropdown-menu"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@freewind-ui/primitives/select"
+import { Switch } from "@freewind-ui/primitives/switch"
 import type { MediaFolder, MediaItem } from "@shared/api-contract"
 import { mediaBatchDownloadUrl, mediaStreamUrl } from "@shared/client-api"
 import {
@@ -8,27 +23,12 @@ import {
 import { ActionButton } from "@web/components/custom/ActionButton"
 import { RecycleActionButton } from "@web/components/custom/RecycleActionButton"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { Button } from "@web/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@web/components/ui/dropdown-menu"
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
 } from "@web/components/ui/input-group"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@web/components/ui/select"
-import { Switch } from "@web/components/ui/switch"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import {
   CheckSquare,
@@ -307,7 +307,7 @@ export const MediaToolbar = ({
                   key={option.key}
                   type="button"
                   variant={active ? "secondary" : "ghost"}
-                  size="xs"
+                  size="sm"
                   aria-pressed={active}
                   onClick={() => onViewModeChange(option.key)}
                   className={
@@ -331,7 +331,6 @@ export const MediaToolbar = ({
           >
             <Switch
               id="media-group-by-directory-switch"
-              size="sm"
               aria-label="按目录分组"
               checked={groupByDirectory}
               onCheckedChange={(checked) => onGroupByDirectoryChange(checked)}
@@ -350,7 +349,7 @@ export const MediaToolbar = ({
             <Button
               type="button"
               variant="ghost"
-              size="icon-xs"
+              size="icon-sm"
               aria-label="减少每行数量"
               disabled={columns <= MEDIA_GRID_LIMITS.minCols}
               onClick={() => onColumnsChange(clampGridColumns(columns - 1))}
@@ -363,7 +362,7 @@ export const MediaToolbar = ({
             <Button
               type="button"
               variant="ghost"
-              size="icon-xs"
+              size="icon-sm"
               aria-label="增加每行数量"
               disabled={columns >= MEDIA_GRID_LIMITS.maxCols}
               onClick={() => onColumnsChange(clampGridColumns(columns + 1))}

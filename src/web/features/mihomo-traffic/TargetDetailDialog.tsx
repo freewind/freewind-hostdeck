@@ -1,3 +1,12 @@
+import { Button } from "@freewind-ui/primitives/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@freewind-ui/primitives/dialog"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import type { MihomoTrafficBreakdownItem } from "@shared/api-contract"
 import {
   describeError,
@@ -7,15 +16,6 @@ import {
 } from "@shared/format"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@web/components/ui/dialog"
-import { Skeleton } from "@web/components/ui/skeleton"
 import { Trash2 } from "lucide-react"
 import { useState } from "react"
 import {

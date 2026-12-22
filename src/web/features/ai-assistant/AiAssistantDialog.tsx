@@ -1,4 +1,5 @@
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import {
   Sheet,
   SheetContent,
@@ -6,7 +7,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@web/components/ui/sheet"
-import { Skeleton } from "@web/components/ui/skeleton"
 import { AgentChat } from "@web/components/vendor/agent-elements/agent-chat"
 import {
   InputBar,

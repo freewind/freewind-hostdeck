@@ -1,3 +1,4 @@
+import { Button } from "@freewind-ui/primitives/button"
 import type { FileConflictPolicy } from "@shared/api-contract"
 import {
   copyEntries,
@@ -9,7 +10,6 @@ import { LOCAL_HOST_ID, sortByHostOrder } from "@shared/hosts"
 import { useQueryClient } from "@tanstack/react-query"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
 import { useHostsQuery } from "@web/features/hosts/queries"
 import { useTaskAction } from "@web/hooks/use-task-action"
 import {

@@ -1,23 +1,23 @@
+import { Button } from "@freewind-ui/primitives/button"
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@freewind-ui/primitives/card"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import type { DiskActionBody, ManagedDiskVolume } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@web/components/ui/card"
 import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
 } from "@web/components/ui/empty"
-import { Skeleton } from "@web/components/ui/skeleton"
 import {
   Eject,
   FolderOpen,

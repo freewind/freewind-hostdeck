@@ -1,8 +1,4 @@
-import type { GenerateCertificateResponse } from "@shared/api-contract"
-import type { CertificateGeneratePurpose } from "@shared/certificates"
-import { describeError } from "@shared/format"
-import { ActionButton } from "@web/components/custom/ActionButton"
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Dialog,
   DialogContent,
@@ -10,16 +6,20 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@web/components/ui/dialog"
-import { Input } from "@web/components/ui/input"
-import { Label } from "@web/components/ui/label"
+} from "@freewind-ui/primitives/dialog"
+import { Input } from "@freewind-ui/primitives/input"
+import { Label } from "@freewind-ui/primitives/label"
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@web/components/ui/select"
+} from "@freewind-ui/primitives/select"
+import type { GenerateCertificateResponse } from "@shared/api-contract"
+import type { CertificateGeneratePurpose } from "@shared/certificates"
+import { describeError } from "@shared/format"
+import { ActionButton } from "@web/components/custom/ActionButton"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { useState } from "react"
 import { toast } from "sonner"

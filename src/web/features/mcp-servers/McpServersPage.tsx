@@ -1,8 +1,9 @@
+import { Button } from "@freewind-ui/primitives/button"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import type { McpServer, McpServerInput } from "@shared/api-contract"
 import { describeError } from "@shared/format"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { Button } from "@web/components/ui/button"
 import {
   Empty,
   EmptyDescription,
@@ -10,7 +11,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@web/components/ui/empty"
-import { Skeleton } from "@web/components/ui/skeleton"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import { Blocks, Plus } from "lucide-react"
 import { useState } from "react"
@@ -188,7 +188,7 @@ export const McpServersPage = () => {
             </AlertDescription>
           </Alert>
           <RefreshButton
-            size="default"
+            size="md"
             className="mt-3 px-3"
             label="重新读取"
             onRefresh={() => void query.refetch()}

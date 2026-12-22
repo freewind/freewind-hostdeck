@@ -1,3 +1,13 @@
+import { Button } from "@freewind-ui/primitives/button"
+import { Card, CardContent } from "@freewind-ui/primitives/card"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@freewind-ui/primitives/select"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import type { ToolCategory, ToolStatusItem } from "@shared/api-contract"
 import { ApiRequestError } from "@shared/client-api"
 import { describeError } from "@shared/format"
@@ -10,8 +20,6 @@ import { PageHeader } from "@web/components/custom/PageHeader"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
-import { Card, CardContent } from "@web/components/ui/card"
 import {
   Empty,
   EmptyDescription,
@@ -24,14 +32,6 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@web/components/ui/input-group"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@web/components/ui/select"
-import { Skeleton } from "@web/components/ui/skeleton"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import {
   CheckCircle2,
@@ -499,7 +499,7 @@ export const ToolsPage = () => {
                                   <Button
                                     type="button"
                                     variant="ghost"
-                                    size="icon-xs"
+                                    size="icon-sm"
                                     aria-label={`复制 ${tool.name} 安装命令`}
                                     title="复制安装命令"
                                     onClick={() =>
@@ -516,7 +516,7 @@ export const ToolsPage = () => {
                               {tool.installable ? (
                                 <Button
                                   type="button"
-                                  size="xs"
+                                  size="sm"
                                   disabled={installing}
                                   title={tool.installCommand ?? undefined}
                                   onClick={() => void handleInstall(tool)}

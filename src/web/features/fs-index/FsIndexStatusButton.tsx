@@ -1,6 +1,6 @@
+import { Button } from "@freewind-ui/primitives/button"
 import type { FsIndexStatus } from "@shared/api-contract"
 import { formatTimestamp } from "@shared/format"
-import { Button } from "@web/components/ui/button"
 import { Database, LoaderCircle } from "lucide-react"
 import { useFsIndexStatusQuery } from "./queries"
 import { formatAge, syncPhaseLabel } from "./status"

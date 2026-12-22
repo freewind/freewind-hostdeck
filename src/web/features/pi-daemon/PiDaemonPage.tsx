@@ -1,15 +1,16 @@
-import { ActionButton } from "@web/components/custom/ActionButton"
-import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import { Badge } from "@web/components/ui/badge"
 import {
   Card,
   CardAction,
   CardContent,
   CardHeader,
   CardTitle,
-} from "@web/components/ui/card"
+} from "@freewind-ui/primitives/card"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import { ActionButton } from "@web/components/custom/ActionButton"
+import { PageHeader } from "@web/components/custom/PageHeader"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
+import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
+import { Badge } from "@web/components/ui/badge"
 import {
   Empty,
   EmptyDescription,
@@ -22,7 +23,6 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from "@web/components/ui/input-group"
-import { Skeleton } from "@web/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
 import { ConfirmActionDialog } from "@web/features/pi-daemon/ConfirmActionDialog"
 import {

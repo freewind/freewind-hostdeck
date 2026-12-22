@@ -1,14 +1,16 @@
-import type { PiSettingsInput } from "@shared/api-contract"
-import { fetchPiSettings, savePiSettings } from "@shared/client-api"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@web/components/ui/card"
+} from "@freewind-ui/primitives/card"
+import { Input } from "@freewind-ui/primitives/input"
+import { Label } from "@freewind-ui/primitives/label"
+import type { PiSettingsInput } from "@shared/api-contract"
+import { fetchPiSettings, savePiSettings } from "@shared/client-api"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   Combobox,
   ComboboxContent,
@@ -17,8 +19,6 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "@web/components/ui/combobox"
-import { Input } from "@web/components/ui/input"
-import { Label } from "@web/components/ui/label"
 import { useState } from "react"
 import { toast } from "sonner"
 import { piKeys, usePiModels } from "./queries"

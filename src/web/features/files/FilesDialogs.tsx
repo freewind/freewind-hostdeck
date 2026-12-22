@@ -1,5 +1,4 @@
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Dialog,
   DialogContent,
@@ -7,9 +6,10 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@web/components/ui/dialog"
-import { Input } from "@web/components/ui/input"
-import { Label } from "@web/components/ui/label"
+} from "@freewind-ui/primitives/dialog"
+import { Input } from "@freewind-ui/primitives/input"
+import { Label } from "@freewind-ui/primitives/label"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { useState } from "react"
 
 type NameDialogProps = {
@@ -283,7 +283,7 @@ const GoToFolderForm = ({
             key={p}
             type="button"
             variant="secondary"
-            size="xs"
+            size="sm"
             className="font-mono text-[11px]"
             onClick={() => {
               onNavigate(p)

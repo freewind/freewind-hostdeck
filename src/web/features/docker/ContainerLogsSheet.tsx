@@ -1,3 +1,9 @@
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@freewind-ui/primitives/tooltip"
 import type { DockerContainer } from "@shared/api-contract"
 import { formatTimestamp } from "@shared/format"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
@@ -9,12 +15,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@web/components/ui/sheet"
-import { Skeleton } from "@web/components/ui/skeleton"
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@web/components/ui/tooltip"
 import {
   DOCKER_LOG_TAIL_DEFAULT,
   useDockerContainerLogsQuery,
@@ -67,7 +67,7 @@ export const ContainerLogsSheet = (props: ContainerLogsSheetProps) => {
           </SheetDescription>
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <RefreshButton
-              size="default"
+              size="md"
               className="px-3"
               label={logs.isFetching ? "正在重新读取…" : "重新读取"}
               onRefresh={() => void logs.refetch()}

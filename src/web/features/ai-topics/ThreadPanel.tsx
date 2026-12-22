@@ -1,34 +1,34 @@
-import type { AiTopicThread } from "@shared/api-contract"
-import { describeError } from "@shared/format"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "@web/components/ui/collapsible"
+} from "@freewind-ui/primitives/collapsible"
 import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@web/components/ui/dialog"
+} from "@freewind-ui/primitives/dialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@web/components/ui/dropdown-menu"
+} from "@freewind-ui/primitives/dropdown-menu"
+import { Input } from "@freewind-ui/primitives/input"
+import { Label } from "@freewind-ui/primitives/label"
+import type { AiTopicThread } from "@shared/api-contract"
+import { describeError } from "@shared/format"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
 } from "@web/components/ui/empty"
-import { Input } from "@web/components/ui/input"
-import { Label } from "@web/components/ui/label"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { cn } from "cn"
 import {

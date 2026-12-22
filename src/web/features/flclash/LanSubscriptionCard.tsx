@@ -1,20 +1,20 @@
-import { fetchHosts, getActiveHostId } from "@shared/client-api"
-import { describeError } from "@shared/format"
-import { useQuery } from "@tanstack/react-query"
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@web/components/ui/card"
+} from "@freewind-ui/primitives/card"
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "@web/components/ui/collapsible"
-import { Input } from "@web/components/ui/input"
+} from "@freewind-ui/primitives/collapsible"
+import { Input } from "@freewind-ui/primitives/input"
+import { fetchHosts, getActiveHostId } from "@shared/client-api"
+import { describeError } from "@shared/format"
+import { useQuery } from "@tanstack/react-query"
 import { ChevronRight, Copy, Link2, Power, RefreshCw } from "lucide-react"
 import { useMemo } from "react"
 import { toast } from "sonner"

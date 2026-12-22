@@ -1,7 +1,8 @@
+import { IdeaEditor } from "@freewind-ui/components/idea-editor"
+import { Button } from "@freewind-ui/primitives/button"
 import type { CaddyValidateResult } from "@shared/api-contract"
 import { ActionButton } from "@web/components/custom/ActionButton"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
-import { Button } from "@web/components/ui/button"
 import {
   BARE_IDEA_EDITOR_FEATURES,
   getSharedIdeaEditorPlugins,
@@ -10,7 +11,6 @@ import {
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { Check, ShieldCheck } from "lucide-react"
 import { useState } from "react"
-import { IdeaEditor } from "@/components/freewind/idea-editor"
 import {
   Alert,
   AlertDescription,

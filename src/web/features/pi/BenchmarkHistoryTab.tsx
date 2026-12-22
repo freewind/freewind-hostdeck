@@ -1,13 +1,13 @@
-import { deletePiBenchmarks } from "@shared/client-api"
-import { formatToSeconds } from "@shared/format"
-import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
   CardContent,
   CardHeader,
   CardTitle,
-} from "@web/components/ui/card"
+} from "@freewind-ui/primitives/card"
+import { deletePiBenchmarks } from "@shared/client-api"
+import { formatToSeconds } from "@shared/format"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { piKeys, usePiBenchmarks } from "./queries"
 

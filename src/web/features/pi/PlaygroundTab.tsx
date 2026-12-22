@@ -1,6 +1,6 @@
+import { Button } from "@freewind-ui/primitives/button"
 import { fetchPiLabRuns } from "@shared/client-api"
 import { useQuery } from "@tanstack/react-query"
-import { Button } from "@web/components/ui/button"
 import { MessageSquare } from "lucide-react"
 
 /** 抽屉目标：provider 与 model 都为空表示新开一次对话，带 runId 表示回看历史。 */

@@ -1,15 +1,10 @@
-import { previewFsIndexMount } from "@shared/client-api"
-import { describeError, formatBytes, formatTimestamp } from "@shared/format"
-import { useQuery } from "@tanstack/react-query"
-import { WideDialogContent } from "@web/components/custom/WideDialog"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import {
   Dialog,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@web/components/ui/dialog"
-import { Skeleton } from "@web/components/ui/skeleton"
+} from "@freewind-ui/primitives/dialog"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import {
   Table,
   TableBody,
@@ -17,7 +12,12 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@web/components/ui/table"
+} from "@freewind-ui/primitives/table"
+import { previewFsIndexMount } from "@shared/client-api"
+import { describeError, formatBytes, formatTimestamp } from "@shared/format"
+import { useQuery } from "@tanstack/react-query"
+import { WideDialogContent } from "@web/components/custom/WideDialog"
+import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { AlertTriangle, ChevronRight, File, Folder } from "lucide-react"
 import { useState } from "react"
 

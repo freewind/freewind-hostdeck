@@ -1,4 +1,4 @@
-import { Label } from "@web/components/ui/label"
+import { Label } from "@freewind-ui/primitives/label"
 import type { ReactNode } from "react"
 
 /** Pi 页弹窗表单的统一字段排版：小号标签在上，控件在下。 */

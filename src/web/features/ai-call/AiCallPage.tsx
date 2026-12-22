@@ -1,7 +1,8 @@
+import { Button } from "@freewind-ui/primitives/button"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import type { AiCallSession } from "@shared/api-contract"
 import { useQueryClient } from "@tanstack/react-query"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { Button } from "@web/components/ui/button"
 import {
   Empty,
   EmptyDescription,
@@ -15,7 +16,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@web/components/ui/sheet"
-import { Skeleton } from "@web/components/ui/skeleton"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { cn } from "cn"
 import { History, Phone, Settings } from "lucide-react"

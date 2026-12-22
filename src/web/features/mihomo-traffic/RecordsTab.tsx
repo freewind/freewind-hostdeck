@@ -1,15 +1,12 @@
-import type { MihomoTrafficRecordsResponse } from "@shared/api-contract"
-import { describeError, formatBytes, formatTimestamp } from "@shared/format"
-import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@web/components/ui/card"
-import { Skeleton } from "@web/components/ui/skeleton"
+} from "@freewind-ui/primitives/card"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import {
   Table,
   TableBody,
@@ -17,7 +14,10 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@web/components/ui/table"
+} from "@freewind-ui/primitives/table"
+import type { MihomoTrafficRecordsResponse } from "@shared/api-contract"
+import { describeError, formatBytes, formatTimestamp } from "@shared/format"
+import { Badge } from "@web/components/ui/badge"
 import { Alert, AlertDescription } from "@/registry-reui/bases/base/reui/alert"
 
 type RecordsTabProps = {

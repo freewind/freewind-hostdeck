@@ -1,3 +1,17 @@
+import { Button } from "@freewind-ui/primitives/button"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@freewind-ui/primitives/card"
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@freewind-ui/primitives/tabs"
 import type {
   FlClashProfile,
   FlClashProfilePreview,
@@ -6,20 +20,6 @@ import type {
 import { describeError, formatTimestamp } from "@shared/format"
 import { ActionButton } from "@web/components/custom/ActionButton"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
-import { Button } from "@web/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@web/components/ui/card"
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@web/components/ui/tabs"
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
 import {
   CheckCircle2,

@@ -1,3 +1,30 @@
+import { IdeaEditor } from "@freewind-ui/components/idea-editor"
+import { Button } from "@freewind-ui/primitives/button"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@freewind-ui/primitives/card"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@freewind-ui/primitives/dialog"
+import { Input } from "@freewind-ui/primitives/input"
+import { Label } from "@freewind-ui/primitives/label"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import { Switch } from "@freewind-ui/primitives/switch"
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@freewind-ui/primitives/tabs"
 import {
   MCP_BRIDGE_BUILTIN_TOOLS,
   type McpBridgeBuiltinToolName,
@@ -6,32 +33,6 @@ import {
 import { describeError } from "@shared/format"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { Button } from "@web/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@web/components/ui/card"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@web/components/ui/dialog"
-import { Input } from "@web/components/ui/input"
-import { Label } from "@web/components/ui/label"
-import { Skeleton } from "@web/components/ui/skeleton"
-import { Switch } from "@web/components/ui/switch"
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@web/components/ui/tabs"
 import {
   BARE_IDEA_EDITOR_FEATURES,
   getSharedIdeaEditorPlugins,
@@ -53,7 +54,6 @@ import {
 } from "lucide-react"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
-import { IdeaEditor } from "@/components/freewind/idea-editor"
 import { Badge } from "@/registry-reui/bases/base/reui/badge"
 import {
   useClearMcpBridgePerfLog,
@@ -354,7 +354,7 @@ export const McpBridgePage = () => {
                         className="font-mono text-xs"
                       />
                       <Button
-                        size="icon"
+                        size="icon-md"
                         variant="outline"
                         onClick={() => void copyText(endpointUrl, "端点地址")}
                         aria-label="复制端点地址"
@@ -373,7 +373,7 @@ export const McpBridgePage = () => {
                         className="font-mono text-xs"
                       />
                       <Button
-                        size="icon"
+                        size="icon-md"
                         variant="outline"
                         onClick={() => setShowToken((v) => !v)}
                         aria-label={showToken ? "隐藏 Token" : "显示 Token"}
@@ -385,7 +385,7 @@ export const McpBridgePage = () => {
                         )}
                       </Button>
                       <Button
-                        size="icon"
+                        size="icon-md"
                         variant="outline"
                         onClick={() =>
                           void copyText(data.config.token, "Bearer Token")
@@ -633,7 +633,7 @@ export const McpBridgePage = () => {
                               disabled={updateConfig.isPending}
                             />
                             <Button
-                              size="icon"
+                              size="icon-md"
                               variant="ghost"
                               onClick={() => {
                                 setEditingUpstream({ name, config: cfg })
@@ -644,7 +644,7 @@ export const McpBridgePage = () => {
                               <Pencil className="size-4" />
                             </Button>
                             <Button
-                              size="icon"
+                              size="icon-md"
                               variant="ghost"
                               onClick={() => setDeletingUpstreamName(name)}
                               aria-label={`删除 ${name}`}

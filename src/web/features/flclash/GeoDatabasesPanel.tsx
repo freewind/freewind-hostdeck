@@ -1,3 +1,17 @@
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@freewind-ui/primitives/table"
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@freewind-ui/primitives/tabs"
 import type { FlClashClientKind } from "@shared/api-contract"
 import { describeError, formatTimestamp } from "@shared/format"
 import {
@@ -10,20 +24,6 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@web/components/ui/input-group"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@web/components/ui/table"
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@web/components/ui/tabs"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import { X } from "lucide-react"
 import { type ReactNode, useState } from "react"

@@ -1,19 +1,19 @@
-import type { PiDaemonProcessDetail } from "@shared/api-contract"
-import { ApiRequestError } from "@shared/client-api"
-import { describeError } from "@shared/format"
-import { ActionButton } from "@web/components/custom/ActionButton"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@web/components/ui/dialog"
-import { Separator } from "@web/components/ui/separator"
-import { Skeleton } from "@web/components/ui/skeleton"
+} from "@freewind-ui/primitives/dialog"
+import { Separator } from "@freewind-ui/primitives/separator"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import type { PiDaemonProcessDetail } from "@shared/api-contract"
+import { ApiRequestError } from "@shared/client-api"
+import { describeError } from "@shared/format"
+import { ActionButton } from "@web/components/custom/ActionButton"
+import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
+import { Badge } from "@web/components/ui/badge"
 import { ConfirmActionDialog } from "@web/features/pi-daemon/ConfirmActionDialog"
 import {
   EVENT_DISPLAY_LIMIT,

@@ -1,3 +1,16 @@
+import { Button } from "@freewind-ui/primitives/button"
+import { Checkbox } from "@freewind-ui/primitives/checkbox"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@freewind-ui/primitives/dialog"
+import { Input } from "@freewind-ui/primitives/input"
+import { Label } from "@freewind-ui/primitives/label"
+import { Spinner } from "@freewind-ui/primitives/spinner"
 import type { HostSource, HostTestResult } from "@shared/api-contract"
 import { describeError } from "@shared/format"
 import {
@@ -7,19 +20,6 @@ import {
 } from "@shared/hosts"
 import { ExpiryDatePicker } from "@web/components/custom/ExpiryDatePicker"
 import { HostIconPicker } from "@web/components/custom/HostIconPicker"
-import { Button } from "@web/components/ui/button"
-import { Checkbox } from "@web/components/ui/checkbox"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@web/components/ui/dialog"
-import { Input } from "@web/components/ui/input"
-import { Label } from "@web/components/ui/label"
-import { Spinner } from "@web/components/ui/spinner"
 import { CheckCircle2, PlugZap, TriangleAlert } from "lucide-react"
 import { type FormEvent, useState } from "react"
 import {

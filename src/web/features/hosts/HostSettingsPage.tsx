@@ -1,3 +1,17 @@
+import { EDITOR_COMMANDS } from "@freewind-ui/components/idea-editor"
+import { EditorKeymapPanel } from "@freewind-ui/components/idea-editor-bars"
+import { Button } from "@freewind-ui/primitives/button"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@freewind-ui/primitives/card"
+import { Input } from "@freewind-ui/primitives/input"
+import { Label } from "@freewind-ui/primitives/label"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import { Spinner } from "@freewind-ui/primitives/spinner"
 import type {
   DiscoveredHostItem,
   HostTestResult,
@@ -11,14 +25,6 @@ import { ExpiryDatePicker } from "@web/components/custom/ExpiryDatePicker"
 import { HostIcon } from "@web/components/custom/HostIcon"
 import { HostIconPicker } from "@web/components/custom/HostIconPicker"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { Button } from "@web/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@web/components/ui/card"
 import {
   Empty,
   EmptyDescription,
@@ -26,10 +32,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@web/components/ui/empty"
-import { Input } from "@web/components/ui/input"
-import { Label } from "@web/components/ui/label"
-import { Skeleton } from "@web/components/ui/skeleton"
-import { Spinner } from "@web/components/ui/spinner"
 import { useEditorKeymapStore } from "@web/hooks/use-editor-keymap"
 import {
   ArrowRight,
@@ -43,8 +45,6 @@ import {
 } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import { toast } from "sonner"
-import { EDITOR_COMMANDS } from "@/components/freewind/idea-editor"
-import { EditorKeymapPanel } from "@/components/freewind/idea-editor-bars"
 import {
   Alert,
   AlertDescription,

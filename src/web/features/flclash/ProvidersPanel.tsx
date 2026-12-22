@@ -1,3 +1,23 @@
+import { Button } from "@freewind-ui/primitives/button"
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@freewind-ui/primitives/collapsible"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@freewind-ui/primitives/dialog"
+import { Progress } from "@freewind-ui/primitives/progress"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableRow,
+} from "@freewind-ui/primitives/table"
 import type {
   FlClashClientKind,
   FlClashProvider,
@@ -9,21 +29,6 @@ import {
   formatDate,
   formatTimestamp,
 } from "@shared/format"
-import { Button } from "@web/components/ui/button"
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@web/components/ui/collapsible"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@web/components/ui/dialog"
-import { Progress } from "@web/components/ui/progress"
-import { Table, TableBody, TableCell, TableRow } from "@web/components/ui/table"
 import {
   ChevronRight,
   CircleCheck,

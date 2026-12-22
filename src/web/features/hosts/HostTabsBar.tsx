@@ -1,15 +1,15 @@
-import type { HostsOverviewResponse } from "@shared/api-contract"
-import { GLOBAL_HOST_ID, LOCAL_HOST_ID, sortByHostOrder } from "@shared/hosts"
-import { ExpiryBadge } from "@web/components/custom/ExpiryBadge"
-import { HostIcon } from "@web/components/custom/HostIcon"
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@web/components/ui/select"
+} from "@freewind-ui/primitives/select"
+import type { HostsOverviewResponse } from "@shared/api-contract"
+import { GLOBAL_HOST_ID, LOCAL_HOST_ID, sortByHostOrder } from "@shared/hosts"
+import { ExpiryBadge } from "@web/components/custom/ExpiryBadge"
+import { HostIcon } from "@web/components/custom/HostIcon"
 import { Globe, Settings2 } from "lucide-react"
 
 type HostTabsBarProps = {
@@ -124,7 +124,7 @@ export const HostTabsBar = ({
               </span>
             </SelectValue>
           </SelectTrigger>
-          <SelectContent align="start" alignItemWithTrigger={false}>
+          <SelectContent align="start">
             {hostOptions.map((item) => (
               <SelectItem
                 key={item.id}
@@ -149,7 +149,7 @@ export const HostTabsBar = ({
 
       <Button
         type="button"
-        size="icon"
+        size="icon-md"
         variant={inHostSettings ? "secondary" : "ghost"}
         className="shrink-0"
         aria-label="主机设置"

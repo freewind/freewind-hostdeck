@@ -1,16 +1,16 @@
-import { create } from "zustand"
-import { persist } from "zustand/middleware"
 import {
   createDefaultKeymapConfig,
   createPlainTextPlugin,
   type EditorPluginOptions,
   type IdeaEditorFeatures,
   type KeymapConfig,
-} from "@/components/freewind/idea-editor"
+} from "@freewind-ui/components/idea-editor"
 import {
   createPrettierFormatterPlugin,
   createTreeSitterLanguagePlugins,
-} from "@/components/freewind/idea-editor-treesitter"
+} from "@freewind-ui/components/idea-editor-treesitter"
+import { create } from "zustand"
+import { persist } from "zustand/middleware"
 
 type EditorKeymapState = {
   keymap: KeymapConfig

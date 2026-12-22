@@ -1,8 +1,8 @@
+import { Button } from "@freewind-ui/primitives/button"
 import type { ServiceLogStream } from "@shared/api-contract"
 import { describeError, formatBytes, formatTimestamp } from "@shared/format"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import { Button } from "@web/components/ui/button"
 import {
   InputGroup,
   InputGroupAddon,

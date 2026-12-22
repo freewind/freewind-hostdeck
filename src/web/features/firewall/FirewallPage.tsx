@@ -1,33 +1,33 @@
-import type { FirewallRule, FirewallToggle } from "@shared/api-contract"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
-import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
   CardContent,
   CardHeader,
   CardTitle,
-} from "@web/components/ui/card"
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from "@web/components/ui/empty"
-import { Input } from "@web/components/ui/input"
-import { Label } from "@web/components/ui/label"
+} from "@freewind-ui/primitives/card"
+import { Input } from "@freewind-ui/primitives/input"
+import { Label } from "@freewind-ui/primitives/label"
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@web/components/ui/select"
-import { Skeleton } from "@web/components/ui/skeleton"
-import { Switch } from "@web/components/ui/switch"
+} from "@freewind-ui/primitives/select"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import { Switch } from "@freewind-ui/primitives/switch"
+import type { FirewallRule, FirewallToggle } from "@shared/api-contract"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
+import { PageHeader } from "@web/components/custom/PageHeader"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
+import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
+import { Badge } from "@web/components/ui/badge"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@web/components/ui/empty"
 import {
   Flame,
   Plus,

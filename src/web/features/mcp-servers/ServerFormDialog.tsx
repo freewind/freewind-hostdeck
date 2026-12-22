@@ -1,12 +1,6 @@
-import type {
-  McpKeyValue,
-  McpServer,
-  McpServerInput,
-  McpTransport,
-} from "@shared/api-contract"
-import { ActionButton } from "@web/components/custom/ActionButton"
-import { Button } from "@web/components/ui/button"
-import { Checkbox } from "@web/components/ui/checkbox"
+import { IdeaEditor } from "@freewind-ui/components/idea-editor"
+import { Button } from "@freewind-ui/primitives/button"
+import { Checkbox } from "@freewind-ui/primitives/checkbox"
 import {
   Dialog,
   DialogContent,
@@ -14,7 +8,22 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@web/components/ui/dialog"
+} from "@freewind-ui/primitives/dialog"
+import { Input } from "@freewind-ui/primitives/input"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@freewind-ui/primitives/select"
+import type {
+  McpKeyValue,
+  McpServer,
+  McpServerInput,
+  McpTransport,
+} from "@shared/api-contract"
+import { ActionButton } from "@web/components/custom/ActionButton"
 import {
   Field,
   FieldDescription,
@@ -22,14 +31,6 @@ import {
   FieldGroup,
   FieldLabel,
 } from "@web/components/ui/field"
-import { Input } from "@web/components/ui/input"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@web/components/ui/select"
 import {
   BARE_IDEA_EDITOR_FEATURES,
   getSharedIdeaEditorPlugins,
@@ -38,7 +39,6 @@ import {
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { Plus, Trash2 } from "lucide-react"
 import { useState } from "react"
-import { IdeaEditor } from "@/components/freewind/idea-editor"
 import {
   Alert,
   AlertDescription,
@@ -187,7 +187,7 @@ const KeyValueEditor = (props: {
           />
           <Button
             variant="outline"
-            size="icon"
+            size="icon-md"
             className="size-9 shrink-0 text-destructive"
             aria-label={`删除${props.label}第 ${index + 1} 项`}
             disabled={props.disabled}

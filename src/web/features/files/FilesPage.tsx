@@ -1,3 +1,4 @@
+import { Button } from "@freewind-ui/primitives/button"
 import { type FileConflictPolicy, TASK_KINDS } from "@shared/api-contract"
 import {
   copyEntries,
@@ -20,7 +21,6 @@ import { useQueryClient } from "@tanstack/react-query"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
 import {
   Sheet,
   SheetContent,
@@ -1422,7 +1422,7 @@ export const FilesPage = ({
                 : ""}
             </span>
           </span>
-          <Button type="button" variant="ghost" size="xs" onClick={clearSearch}>
+          <Button type="button" variant="ghost" size="sm" onClick={clearSearch}>
             退出搜索
           </Button>
         </div>
@@ -1468,7 +1468,7 @@ export const FilesPage = ({
             <Button
               type="button"
               variant="ghost"
-              size="xs"
+              size="sm"
               onClick={toggleIncludeSubdirs}
             >
               仅看当前层

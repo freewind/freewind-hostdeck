@@ -1,3 +1,18 @@
+import { Button } from "@freewind-ui/primitives/button"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@freewind-ui/primitives/card"
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@freewind-ui/primitives/tabs"
+import { Textarea } from "@freewind-ui/primitives/textarea"
 import type {
   GeminiConfigFileEntry,
   GeminiExportFormat,
@@ -8,26 +23,11 @@ import { describeError, formatBytes } from "@shared/format"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@web/components/ui/card"
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
 } from "@web/components/ui/input-group"
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@web/components/ui/tabs"
-import { Textarea } from "@web/components/ui/textarea"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import {
@@ -195,7 +195,7 @@ const ConfigTabPanel = ({
                       {isDirty ? (
                         <Button
                           type="button"
-                          size="xs"
+                          size="sm"
                           variant="ghost"
                           disabled={saveMutation.isPending}
                           onClick={() => setDraftContent(null)}
@@ -206,7 +206,7 @@ const ConfigTabPanel = ({
                       ) : null}
                       <Button
                         type="button"
-                        size="xs"
+                        size="sm"
                         disabled={
                           !loadedFile?.editable ||
                           !isDirty ||
@@ -294,7 +294,7 @@ const SessionsTabPanel = ({
             {!exists ? <Badge variant="outline">未发现数据库</Badge> : null}
           </div>
           <RefreshButton
-            size="xs"
+            size="sm"
             onRefresh={() => void sessionsQuery.refetch()}
             refreshing={sessionsQuery.isFetching}
             disabled={sessionsQuery.isFetching}
@@ -395,7 +395,7 @@ const SessionsTabPanel = ({
                   <div className="flex shrink-0 items-center gap-1.5">
                     <Button
                       type="button"
-                      size="xs"
+                      size="sm"
                       variant="outline"
                       disabled={Boolean(exportingKey)}
                       onClick={() =>
@@ -407,7 +407,7 @@ const SessionsTabPanel = ({
                     </Button>
                     <Button
                       type="button"
-                      size="xs"
+                      size="sm"
                       variant="outline"
                       disabled={Boolean(exportingKey)}
                       onClick={() =>

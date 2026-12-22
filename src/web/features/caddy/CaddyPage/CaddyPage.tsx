@@ -1,10 +1,10 @@
+import { Button } from "@freewind-ui/primitives/button"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import type { CaddyRule, CaddyRuleInput } from "@shared/api-contract"
 import { ActionButton } from "@web/components/custom/ActionButton"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { Button } from "@web/components/ui/button"
-import { Skeleton } from "@web/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
 import { useCaddy } from "@web/features/caddy/useCaddy"
 import {
@@ -78,7 +78,7 @@ export const CaddyPage = () => {
           </AlertDescription>
         </Alert>
         <RefreshButton
-          size="default"
+          size="md"
           className="mt-3 px-3"
           label="重新读取"
           onRefresh={() => void model.refresh()}
@@ -165,7 +165,7 @@ export const CaddyPage = () => {
               </ActionButton>
             )}
             <RefreshButton
-              size="default"
+              size="md"
               className="shrink-0 px-3"
               label="重新读取"
               onRefresh={() => void model.refresh()}

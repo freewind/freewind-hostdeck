@@ -1,4 +1,4 @@
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Sidebar,
   SidebarContent,
@@ -96,7 +96,7 @@ export const GlobalSidebar = ({
           <Button
             type="button"
             variant="ghost"
-            size="icon"
+            size="icon-md"
             className="size-7 shrink-0"
             aria-label="关闭侧边栏"
             title="关闭侧边栏"

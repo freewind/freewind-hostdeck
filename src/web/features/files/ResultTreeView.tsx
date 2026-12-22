@@ -1,16 +1,12 @@
-import { downloadFileUrl } from "@shared/client-api"
-import { formatBytes, formatTimestamp } from "@shared/format"
-import { RecycleActionButton } from "@web/components/custom/RecycleActionButton"
-import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
-import { Checkbox } from "@web/components/ui/checkbox"
+import { Button } from "@freewind-ui/primitives/button"
+import { Checkbox } from "@freewind-ui/primitives/checkbox"
 import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuSeparator,
   ContextMenuTrigger,
-} from "@web/components/ui/context-menu"
+} from "@freewind-ui/primitives/context-menu"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,14 +15,18 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@web/components/ui/dropdown-menu"
+} from "@freewind-ui/primitives/dropdown-menu"
+import { ScrollArea } from "@freewind-ui/primitives/scroll-area"
+import { downloadFileUrl } from "@shared/client-api"
+import { formatBytes, formatTimestamp } from "@shared/format"
+import { RecycleActionButton } from "@web/components/custom/RecycleActionButton"
+import { Badge } from "@web/components/ui/badge"
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
 } from "@web/components/ui/input-group"
-import { ScrollArea } from "@web/components/ui/scroll-area"
 import { cn } from "@web/lib/utils"
 import {
   ArrowDownWideNarrow,
@@ -348,7 +348,7 @@ const TreeDirBranch = ({
               <Button
                 type="button"
                 variant="ghost"
-                size="icon-xs"
+                size="icon-sm"
                 aria-label={`进入目录 ${node.leafName}`}
                 title="进入此真实目录"
                 onClick={() => onOpenDirectory(node.path)}
@@ -362,7 +362,7 @@ const TreeDirBranch = ({
                     <Button
                       type="button"
                       variant="ghost"
-                      size="icon-xs"
+                      size="icon-sm"
                       aria-label={`目录 ${node.leafName} 操作菜单`}
                       title="更多操作"
                     >
@@ -536,7 +536,7 @@ const TreeDirBranch = ({
                     <Button
                       type="button"
                       variant="ghost"
-                      size="icon-xs"
+                      size="icon-sm"
                       aria-label={`预览 ${file.name}`}
                       title="预览"
                       onClick={() => onQuickLook(file)}
@@ -549,7 +549,7 @@ const TreeDirBranch = ({
                           <Button
                             type="button"
                             variant="ghost"
-                            size="icon-xs"
+                            size="icon-sm"
                             aria-label={`文件 ${file.name} 操作菜单`}
                             title="更多操作"
                           >
@@ -718,7 +718,7 @@ export const ResultTreeView = ({
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
-                <Button variant="outline" size="xs" className="h-7 gap-1">
+                <Button variant="outline" size="sm" className="h-7 gap-1">
                   <ArrowDownWideNarrow className="size-3.5" />
                   <span>{TREE_SORT_LABELS[sortBy]}</span>
                 </Button>
@@ -743,7 +743,7 @@ export const ResultTreeView = ({
           <Button
             type="button"
             variant={compact ? "secondary" : "outline"}
-            size="xs"
+            size="sm"
             className="h-7 gap-1"
             onClick={onToggleCompact}
             title="折叠中间仅有一个子目录的空路径链"
@@ -755,7 +755,7 @@ export const ResultTreeView = ({
           <Button
             type="button"
             variant="ghost"
-            size="icon-xs"
+            size="icon-sm"
             onClick={handleExpandAll}
             aria-label="全部展开"
             title="全部展开"
@@ -765,7 +765,7 @@ export const ResultTreeView = ({
           <Button
             type="button"
             variant="ghost"
-            size="icon-xs"
+            size="icon-sm"
             onClick={handleCollapseAll}
             aria-label="全部收起"
             title="全部收起"
@@ -784,14 +784,14 @@ export const ResultTreeView = ({
           <div className="flex items-center gap-1.5">
             <Button
               type="button"
-              size="xs"
+              size="sm"
               variant="ghost"
               onClick={() => setCheckedMap(new Map())}
             >
               取消勾选
             </Button>
             <RecycleActionButton
-              size="xs"
+              size="sm"
               variant="destructive"
               label={`回收选中 (${checkedMap.size})`}
               permanentLabel={`删除选中 (${checkedMap.size})`}

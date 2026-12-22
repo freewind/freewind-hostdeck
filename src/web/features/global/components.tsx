@@ -1,6 +1,6 @@
+import { Progress } from "@freewind-ui/primitives/progress"
 import type { GlobalAlert, GlobalAlertAction } from "@shared/api-contract"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import { Progress } from "@web/components/ui/progress"
 import { TriangleAlert } from "lucide-react"
 
 export const formatUptime = (seconds: number | null): string => {

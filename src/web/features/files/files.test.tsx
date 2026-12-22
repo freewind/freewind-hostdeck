@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+
+import { TooltipProvider } from "@freewind-ui/primitives/tooltip"
 import type {
   FileEntry,
   FsIndexBrowseNode,
@@ -13,7 +15,6 @@ import {
   waitFor,
 } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { TooltipProvider } from "@web/components/ui/tooltip"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
   buildBreadcrumbs,

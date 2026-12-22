@@ -1,16 +1,16 @@
-import type { MediaFolder } from "@shared/api-contract"
-import { formatTimestamp } from "@shared/format"
-import { ActionButton } from "@web/components/custom/ActionButton"
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@web/components/ui/dialog"
+} from "@freewind-ui/primitives/dialog"
+import { Input } from "@freewind-ui/primitives/input"
+import type { MediaFolder } from "@shared/api-contract"
+import { formatTimestamp } from "@shared/format"
+import { ActionButton } from "@web/components/custom/ActionButton"
 import { Field, FieldGroup, FieldLabel } from "@web/components/ui/field"
-import { Input } from "@web/components/ui/input"
 import {
   useAddMediaFolder,
   useDeleteMediaFolder,
@@ -152,7 +152,7 @@ export const MediaFolderManagerDialog = ({
                     <Button
                       type="button"
                       variant="ghost"
-                      size="icon"
+                      size="icon-md"
                       aria-label={`移除 ${folder.label}`}
                       disabled={deleteMutation.isPending}
                       onClick={() => deleteMutation.mutate(folder.id)}

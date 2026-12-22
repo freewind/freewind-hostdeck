@@ -1,3 +1,19 @@
+import { Button } from "@freewind-ui/primitives/button"
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@freewind-ui/primitives/context-menu"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@freewind-ui/primitives/dropdown-menu"
+import { Slider } from "@freewind-ui/primitives/slider"
 import { downloadFileUrl, previewFileUrl } from "@shared/client-api"
 import { formatBytes, formatTimestamp } from "@shared/format"
 import { LOCAL_HOST_ID } from "@shared/hosts"
@@ -7,22 +23,6 @@ import {
   RecycleDropdownMenuItems,
 } from "@web/components/custom/RecycleActionButton"
 import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuSeparator,
-  ContextMenuTrigger,
-} from "@web/components/ui/context-menu"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@web/components/ui/dropdown-menu"
-import { Slider } from "@web/components/ui/slider"
 import { cn } from "@web/lib/utils"
 import {
   ArrowDown,
@@ -245,7 +245,7 @@ const ItemRowActionMenu = ({
           <Button
             type="button"
             variant="ghost"
-            size="icon-xs"
+            size="icon-sm"
             aria-label={`${item.kind === "dir" ? "目录" : "文件"} ${item.name} 操作菜单`}
             title="更多操作"
             onClick={(e) => e.stopPropagation()}
@@ -422,7 +422,7 @@ const FinderDirectoryGroupHeader = ({
               <Button
                 type="button"
                 variant="ghost"
-                size="icon-xs"
+                size="icon-sm"
                 aria-label={`目录 ${group.title} 更多操作`}
               />
             }
@@ -1151,7 +1151,7 @@ export const FinderIconsView = ({
           <Button
             type="button"
             variant="ghost"
-            size="xs"
+            size="sm"
             onClick={onGoParent}
             className="gap-1 text-muted-foreground"
           >

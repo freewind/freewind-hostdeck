@@ -1,10 +1,20 @@
+import { IdeaEditor } from "@freewind-ui/components/idea-editor"
+import { Button } from "@freewind-ui/primitives/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@freewind-ui/primitives/dialog"
+import { Input } from "@freewind-ui/primitives/input"
 import type {
   DockerContainerCreateBody,
   DockerImage,
 } from "@shared/api-contract"
 import { ActionButton } from "@web/components/custom/ActionButton"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import { Button } from "@web/components/ui/button"
 import {
   Combobox,
   ComboboxContent,
@@ -14,21 +24,12 @@ import {
   ComboboxList,
 } from "@web/components/ui/combobox"
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@web/components/ui/dialog"
-import {
   Field,
   FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
 } from "@web/components/ui/field"
-import { Input } from "@web/components/ui/input"
 import {
   buildCreateBody,
   type CreateFormState,
@@ -42,7 +43,6 @@ import {
 } from "@web/hooks/use-editor-keymap"
 import { Plus, Trash2 } from "lucide-react"
 import { useState } from "react"
-import { IdeaEditor } from "@/components/freewind/idea-editor"
 
 type CreateContainerDialogProps = {
   open: boolean
@@ -174,7 +174,7 @@ export const CreateContainerDialog = (props: CreateContainerDialogProps) => {
                   />
                   <Button
                     variant="ghost"
-                    size="icon"
+                    size="icon-md"
                     className="size-11 shrink-0"
                     aria-label={`删除第 ${index + 1} 行端口映射`}
                     disabled={props.busy}
@@ -245,7 +245,7 @@ export const CreateContainerDialog = (props: CreateContainerDialogProps) => {
                   />
                   <Button
                     variant="ghost"
-                    size="icon"
+                    size="icon-md"
                     className="size-11 shrink-0"
                     aria-label={`删除第 ${index + 1} 行卷挂载`}
                     disabled={props.busy}
@@ -312,7 +312,7 @@ export const CreateContainerDialog = (props: CreateContainerDialogProps) => {
                   />
                   <Button
                     variant="ghost"
-                    size="icon"
+                    size="icon-md"
                     className="size-11 shrink-0"
                     aria-label={`删除第 ${index + 1} 行环境变量`}
                     disabled={props.busy}

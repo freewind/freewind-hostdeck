@@ -1,3 +1,4 @@
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import type { McpCallRecord } from "@shared/api-contract"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
 import {
@@ -7,7 +8,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@web/components/ui/empty"
-import { Skeleton } from "@web/components/ui/skeleton"
 import { History } from "lucide-react"
 import { useState } from "react"
 import { Badge } from "@/registry-reui/bases/base/reui/badge"

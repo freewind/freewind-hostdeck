@@ -1,15 +1,15 @@
-import {
-  mediaSampleFileUrl,
-  mediaSampleLiveFrameUrl,
-  mediaSampleThumbUrl,
-} from "@shared/client-api"
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogTitle,
-} from "@web/components/ui/dialog"
+} from "@freewind-ui/primitives/dialog"
+import {
+  mediaSampleFileUrl,
+  mediaSampleLiveFrameUrl,
+  mediaSampleThumbUrl,
+} from "@shared/client-api"
 import {
   ChevronLeft,
   ChevronRight,
@@ -214,7 +214,7 @@ export const MediaSamplePreviewDialog = ({
                   <Button
                     type="button"
                     variant="secondary"
-                    size="icon"
+                    size="icon-md"
                     aria-label="上一张样图"
                     className="absolute top-1/2 left-2 -translate-y-1/2 opacity-85"
                     onClick={() => step(-1)}
@@ -224,7 +224,7 @@ export const MediaSamplePreviewDialog = ({
                   <Button
                     type="button"
                     variant="secondary"
-                    size="icon"
+                    size="icon-md"
                     aria-label="下一张样图"
                     className="absolute top-1/2 right-2 -translate-y-1/2 opacity-85"
                     onClick={() => step(1)}

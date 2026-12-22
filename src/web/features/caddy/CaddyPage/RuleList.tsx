@@ -1,19 +1,10 @@
-import type { CaddyExternalRule, CaddyRule } from "@shared/api-contract"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "@web/components/ui/collapsible"
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@web/components/ui/empty"
-import { Input } from "@web/components/ui/input"
+} from "@freewind-ui/primitives/collapsible"
+import { Input } from "@freewind-ui/primitives/input"
 import {
   Table,
   TableBody,
@@ -21,12 +12,21 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@web/components/ui/table"
+} from "@freewind-ui/primitives/table"
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@web/components/ui/tooltip"
+} from "@freewind-ui/primitives/tooltip"
+import type { CaddyExternalRule, CaddyRule } from "@shared/api-contract"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@web/components/ui/empty"
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
@@ -69,7 +69,7 @@ const RuleActions = (props: {
     <div className="flex flex-wrap items-center gap-1.5">
       <Button
         variant="outline"
-        size="icon"
+        size="icon-md"
         className="size-11"
         aria-label={`编辑规则「${props.rule.name}」`}
         title="编辑"
@@ -80,7 +80,7 @@ const RuleActions = (props: {
       </Button>
       <Button
         variant="outline"
-        size="icon"
+        size="icon-md"
         className="size-11"
         aria-label={
           props.rule.enabled
@@ -99,7 +99,7 @@ const RuleActions = (props: {
       </Button>
       <Button
         variant="outline"
-        size="icon"
+        size="icon-md"
         className="size-11 text-destructive"
         aria-label={`删除规则「${props.rule.name}」`}
         title="删除"

@@ -1,3 +1,38 @@
+import { Button } from "@freewind-ui/primitives/button"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@freewind-ui/primitives/card"
+import { Input } from "@freewind-ui/primitives/input"
+import { Label } from "@freewind-ui/primitives/label"
+import { Progress } from "@freewind-ui/primitives/progress"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@freewind-ui/primitives/select"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import { Switch } from "@freewind-ui/primitives/switch"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@freewind-ui/primitives/table"
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@freewind-ui/primitives/tabs"
+import { Textarea } from "@freewind-ui/primitives/textarea"
 import {
   type FsIndexBrowseKind,
   type FsIndexBrowseMode,
@@ -16,14 +51,6 @@ import { PageHeader } from "@web/components/custom/PageHeader"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@web/components/ui/card"
 import {
   Empty,
   EmptyDescription,
@@ -31,33 +58,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@web/components/ui/empty"
-import { Input } from "@web/components/ui/input"
-import { Label } from "@web/components/ui/label"
-import { Progress } from "@web/components/ui/progress"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@web/components/ui/select"
-import { Skeleton } from "@web/components/ui/skeleton"
-import { Switch } from "@web/components/ui/switch"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@web/components/ui/table"
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@web/components/ui/tabs"
-import { Textarea } from "@web/components/ui/textarea"
 import { registerTaskCompletion } from "@web/features/tasks/completion"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import { useTaskAction } from "@web/hooks/use-task-action"

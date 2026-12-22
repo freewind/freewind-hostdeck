@@ -27,6 +27,7 @@ export default defineConfig({
       "@/registry-reui/bases/base/reui": `${root}src/web/components/vendor/reui/_template`,
       "@/registry-reui/bases/base/hooks": `${root}src/web/components/vendor/reui/hooks`,
       "@/components/freewind": `${root}src/web/components/vendor/freewind/_template`,
+      "@freewind-ui": `${root}../freewind-ui-library/src/ui`,
       "@/hooks": `${root}src/web/hooks`,
       "@/lib": `${root}src/web/lib`,
       "@web/components/ui": `${root}src/web/components/vendor/shadcn/_template`,
@@ -35,6 +36,22 @@ export default defineConfig({
       "@shared": `${root}src/shared`,
       // 与 vite.config.ts 保持一致：官方组件里的 next/dynamic 指向本地等价实现。
       "next/dynamic": `${root}src/web/lib/next-dynamic.tsx`,
+    },
+    dedupe: [
+      "react",
+      "react-dom",
+      "lucide-react",
+      "@base-ui/react",
+      "sonner",
+      "cn",
+      "class-variance-authority",
+      "react-resizable-panels",
+      "@tanstack/react-virtual",
+    ],
+  },
+  server: {
+    fs: {
+      allow: [root, `${root}../freewind-ui-library`],
     },
   },
   test: {

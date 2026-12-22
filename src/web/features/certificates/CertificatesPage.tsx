@@ -1,3 +1,7 @@
+import { Button, buttonVariants } from "@freewind-ui/primitives/button"
+import { Checkbox } from "@freewind-ui/primitives/checkbox"
+import { Label } from "@freewind-ui/primitives/label"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import type { MachineCertificate } from "@shared/api-contract"
 import { buildCertificateDownloadUrl } from "@shared/client-api"
 import { describeError } from "@shared/format"
@@ -5,8 +9,6 @@ import { PageHeader } from "@web/components/custom/PageHeader"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
-import { Button, buttonVariants } from "@web/components/ui/button"
-import { Checkbox } from "@web/components/ui/checkbox"
 import {
   Empty,
   EmptyDescription,
@@ -19,8 +21,6 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from "@web/components/ui/input-group"
-import { Label } from "@web/components/ui/label"
-import { Skeleton } from "@web/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import { usePwaStatus } from "@web/hooks/use-pwa-status"

@@ -1,10 +1,10 @@
+import { Button } from "@freewind-ui/primitives/button"
+import { ScrollArea } from "@freewind-ui/primitives/scroll-area"
+import { Separator } from "@freewind-ui/primitives/separator"
 import { downloadFileUrl, previewFileUrl } from "@shared/client-api"
 import { formatBytes, formatTimestamp } from "@shared/format"
 import { RecycleActionButton } from "@web/components/custom/RecycleActionButton"
 import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
-import { ScrollArea } from "@web/components/ui/scroll-area"
-import { Separator } from "@web/components/ui/separator"
 import {
   Check,
   Copy,
@@ -163,7 +163,7 @@ export const FilesInspector = ({
         <div className="flex flex-wrap gap-1.5">
           <Button
             type="button"
-            size="xs"
+            size="sm"
             variant="secondary"
             className="gap-1"
             onClick={() => onQuickLook(item)}
@@ -174,7 +174,7 @@ export const FilesInspector = ({
           {item.kind === "dir" ? (
             <Button
               type="button"
-              size="xs"
+              size="sm"
               variant="outline"
               className="gap-1"
               onClick={() => onOpen(item)}
@@ -185,7 +185,7 @@ export const FilesInspector = ({
           ) : (
             <Button
               type="button"
-              size="xs"
+              size="sm"
               variant="outline"
               className="gap-1"
               render={
@@ -198,7 +198,7 @@ export const FilesInspector = ({
           )}
           <Button
             type="button"
-            size="xs"
+            size="sm"
             variant="outline"
             className="gap-1"
             onClick={() => onRename(item)}
@@ -208,7 +208,7 @@ export const FilesInspector = ({
           </Button>
           <Button
             type="button"
-            size="xs"
+            size="sm"
             variant="outline"
             className="gap-1"
             onClick={() => onMove(item)}
@@ -219,7 +219,7 @@ export const FilesInspector = ({
           {item.kind === "dir" ? (
             <Button
               type="button"
-              size="xs"
+              size="sm"
               variant={isFavorite ? "secondary" : "outline"}
               className="gap-1"
               onClick={() => onToggleFavorite(item)}
@@ -229,7 +229,7 @@ export const FilesInspector = ({
             </Button>
           ) : null}
           <RecycleActionButton
-            size="xs"
+            size="sm"
             variant="outline"
             onRecycle={() => onDelete(item, false)}
             onPermanentDelete={() => onDelete(item, true)}

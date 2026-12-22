@@ -1,5 +1,3 @@
-import type { CleanupDeleteMode, CleanupItem } from "@shared/api-contract"
-import { formatBytes } from "@shared/format"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -9,14 +7,16 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@web/components/ui/alert-dialog"
+} from "@freewind-ui/primitives/alert-dialog"
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@web/components/ui/select"
+} from "@freewind-ui/primitives/select"
+import type { CleanupDeleteMode, CleanupItem } from "@shared/api-contract"
+import { formatBytes } from "@shared/format"
 
 type CleanupConfirmDialogProps = {
   open: boolean

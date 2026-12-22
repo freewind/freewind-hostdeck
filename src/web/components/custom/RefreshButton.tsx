@@ -1,4 +1,4 @@
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import { ButtonGroup } from "@web/components/ui/button-group"
 import { cn } from "@web/lib/utils"
 import { Check, Pause, Play, RefreshCw } from "lucide-react"
@@ -89,29 +89,23 @@ export const deriveRefreshPhase = (input: {
 }
 
 const isIconOnlySize = (size: ComponentProps<typeof Button>["size"]): boolean =>
-  size === "icon" ||
-  size === "icon-xs" ||
-  size === "icon-sm" ||
-  size === "icon-lg"
+  size === "icon-sm" || size === "icon-md" || size === "icon-lg"
 
 /** 副动作按钮用同高度的 icon 尺寸，保证两段在 ButtonGroup 里对齐。 */
 const pairedIconSize = (
   size: ComponentProps<typeof Button>["size"]
 ): ComponentProps<typeof Button>["size"] => {
   switch (size) {
-    case "xs":
-      return "icon-xs"
     case "sm":
       return "icon-sm"
     case "lg":
       return "icon-lg"
-    case "icon-xs":
     case "icon-sm":
+    case "icon-md":
     case "icon-lg":
-    case "icon":
       return size
     default:
-      return "icon"
+      return "icon-md"
   }
 }
 

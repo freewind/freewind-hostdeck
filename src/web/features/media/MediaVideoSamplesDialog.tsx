@@ -1,5 +1,4 @@
-import { ActionButton } from "@web/components/custom/ActionButton"
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Dialog,
   DialogContent,
@@ -7,10 +6,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@web/components/ui/dialog"
-import { Input } from "@web/components/ui/input"
-import { Label } from "@web/components/ui/label"
-import { Switch } from "@web/components/ui/switch"
+} from "@freewind-ui/primitives/dialog"
+import { Input } from "@freewind-ui/primitives/input"
+import { Label } from "@freewind-ui/primitives/label"
+import { Switch } from "@freewind-ui/primitives/switch"
+import { ActionButton } from "@web/components/custom/ActionButton"
 import { useState } from "react"
 
 export type MediaVideoSamplesFormValues = {

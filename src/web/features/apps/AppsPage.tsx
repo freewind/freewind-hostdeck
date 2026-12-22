@@ -1,3 +1,13 @@
+import { Button } from "@freewind-ui/primitives/button"
+import { Card, CardContent } from "@freewind-ui/primitives/card"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@freewind-ui/primitives/select"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import type { AppEntry } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
@@ -5,8 +15,6 @@ import { PageHeader } from "@web/components/custom/PageHeader"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
-import { Card, CardContent } from "@web/components/ui/card"
 import {
   Empty,
   EmptyDescription,
@@ -18,14 +26,6 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from "@web/components/ui/input-group"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@web/components/ui/select"
-import { Skeleton } from "@web/components/ui/skeleton"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import {
   AppWindow,

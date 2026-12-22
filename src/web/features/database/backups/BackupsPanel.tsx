@@ -1,18 +1,7 @@
-import type { DatabaseBackup } from "@shared/api-contract"
-import { formatBytes, formatTimestamp } from "@shared/format"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
-import { Checkbox } from "@web/components/ui/checkbox"
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from "@web/components/ui/empty"
-import { Skeleton } from "@web/components/ui/skeleton"
-import { Spinner } from "@web/components/ui/spinner"
+import { Button } from "@freewind-ui/primitives/button"
+import { Checkbox } from "@freewind-ui/primitives/checkbox"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import { Spinner } from "@freewind-ui/primitives/spinner"
 import {
   Table,
   TableBody,
@@ -20,7 +9,18 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@web/components/ui/table"
+} from "@freewind-ui/primitives/table"
+import type { DatabaseBackup } from "@shared/api-contract"
+import { formatBytes, formatTimestamp } from "@shared/format"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
+import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
+import { Badge } from "@web/components/ui/badge"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@web/components/ui/empty"
 import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
 import {
   DatabaseBackup as DatabaseBackupIcon,
@@ -303,7 +303,7 @@ export const BackupsPanel = () => {
           </ToggleGroup>
 
           <RefreshButton
-            size="default"
+            size="md"
             onRefresh={() => void model.refresh()}
             refreshing={model.listLoading}
             disabled={model.listLoading}

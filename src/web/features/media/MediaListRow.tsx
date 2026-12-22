@@ -1,8 +1,8 @@
+import { Button } from "@freewind-ui/primitives/button"
 import type { MediaItem } from "@shared/api-contract"
 import { mediaStreamUrl, mediaThumbUrl } from "@shared/client-api"
 import { formatBytes } from "@shared/format"
 import { formatDurationSec, MEDIA_KIND_LABELS } from "@shared/media"
-import { Button } from "@web/components/ui/button"
 import { Check, Download, Heart, Pause, Play } from "lucide-react"
 import type { MouseEvent } from "react"
 import { Badge } from "@/registry-reui/bases/base/reui/badge"
@@ -60,7 +60,7 @@ export const MediaListRow = ({
       <Button
         type="button"
         variant={isCurrentMusic ? "default" : "ghost"}
-        size="icon-xs"
+        size="icon-sm"
         aria-label={
           isCurrentMusic && playing ? `暂停 ${item.name}` : `播放 ${item.name}`
         }
@@ -145,7 +145,7 @@ export const MediaListRow = ({
       <Button
         type="button"
         variant="ghost"
-        size="icon-xs"
+        size="icon-sm"
         aria-label={
           item.favorite ? `取消收藏 ${item.name}` : `收藏 ${item.name}`
         }
@@ -164,7 +164,7 @@ export const MediaListRow = ({
     <Button
       nativeButton={false}
       variant="ghost"
-      size="icon-xs"
+      size="icon-sm"
       aria-label={`下载 ${item.name}`}
       render={<a href={mediaStreamUrl(item.id, true)} download={item.name} />}
     >

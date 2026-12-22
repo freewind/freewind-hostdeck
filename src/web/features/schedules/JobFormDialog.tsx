@@ -1,3 +1,16 @@
+import { Button } from "@freewind-ui/primitives/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@freewind-ui/primitives/dialog"
+import { Input } from "@freewind-ui/primitives/input"
+import { Label } from "@freewind-ui/primitives/label"
+import { Switch } from "@freewind-ui/primitives/switch"
+import { Textarea } from "@freewind-ui/primitives/textarea"
 import type { CreateScheduleJobBody, ScheduleJob } from "@shared/client-api"
 import {
   CRON_PRESETS,
@@ -8,19 +21,6 @@ import {
 } from "@shared/schedule"
 import { Alert, AlertDescription } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@web/components/ui/dialog"
-import { Input } from "@web/components/ui/input"
-import { Label } from "@web/components/ui/label"
-import { Switch } from "@web/components/ui/switch"
-import { Textarea } from "@web/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
 import { AlertCircle, CalendarClock } from "lucide-react"
 import { type FormEvent, useMemo, useState } from "react"
@@ -222,7 +222,7 @@ export const JobFormDialog = ({
                     <Button
                       key={preset.id}
                       type="button"
-                      size="xs"
+                      size="sm"
                       variant={
                         cronExpr.trim() === preset.cronExpr
                           ? "default"
@@ -256,7 +256,7 @@ export const JobFormDialog = ({
                     <Button
                       key={preset.id}
                       type="button"
-                      size="xs"
+                      size="sm"
                       variant={
                         Number(intervalSeconds) === preset.intervalSeconds
                           ? "default"

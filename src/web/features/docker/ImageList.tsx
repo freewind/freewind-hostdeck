@@ -1,7 +1,3 @@
-import type { DockerImage } from "@shared/api-contract"
-import { formatBytes, formatTimestamp } from "@shared/format"
-import { ActionButton } from "@web/components/custom/ActionButton"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -10,8 +6,8 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@web/components/ui/alert-dialog"
-import { Button } from "@web/components/ui/button"
+} from "@freewind-ui/primitives/alert-dialog"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Dialog,
   DialogContent,
@@ -19,7 +15,26 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@web/components/ui/dialog"
+} from "@freewind-ui/primitives/dialog"
+import { Input } from "@freewind-ui/primitives/input"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@freewind-ui/primitives/table"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@freewind-ui/primitives/tooltip"
+import type { DockerImage } from "@shared/api-contract"
+import { formatBytes, formatTimestamp } from "@shared/format"
+import { ActionButton } from "@web/components/custom/ActionButton"
+import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import {
   Empty,
   EmptyDescription,
@@ -34,21 +49,6 @@ import {
   FieldGroup,
   FieldLabel,
 } from "@web/components/ui/field"
-import { Input } from "@web/components/ui/input"
-import { Skeleton } from "@web/components/ui/skeleton"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@web/components/ui/table"
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@web/components/ui/tooltip"
 import { useDockerImages } from "@web/features/docker/useDocker"
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
@@ -322,7 +322,7 @@ const ImageCards = (props: {
         <div className="flex justify-end">
           <Button
             variant="ghost"
-            size="icon"
+            size="icon-md"
             className="size-11 text-destructive"
             aria-label={`删除镜像 ${imageLabelOf(image)}`}
             disabled={props.busy}
@@ -387,7 +387,7 @@ const ImageTable = (props: {
               <div className="flex justify-end">
                 <Button
                   variant="ghost"
-                  size="icon"
+                  size="icon-md"
                   className="size-11 text-destructive"
                   aria-label={`删除镜像 ${imageLabelOf(image)}`}
                   disabled={props.busy}

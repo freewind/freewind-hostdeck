@@ -1,3 +1,11 @@
+import { Button } from "@freewind-ui/primitives/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+} from "@freewind-ui/primitives/dialog"
+import { Progress } from "@freewind-ui/primitives/progress"
+import { Spinner } from "@freewind-ui/primitives/spinner"
 import type { MediaItem, MediaItemDetails } from "@shared/api-contract"
 import {
   mediaStreamUrl,
@@ -15,10 +23,6 @@ import {
   nextPlayIndex,
 } from "@shared/media"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { Button } from "@web/components/ui/button"
-import { Dialog, DialogContent, DialogTitle } from "@web/components/ui/dialog"
-import { Progress } from "@web/components/ui/progress"
-import { Spinner } from "@web/components/ui/spinner"
 import {
   MediaDeleteDialog,
   MediaDeleteDirectoryDialog,
@@ -1549,7 +1553,7 @@ export const MediaLibraryPanel = ({
               <Button
                 type="button"
                 variant="ghost"
-                size="icon-xs"
+                size="icon-sm"
                 aria-label={muted ? "取消静音" : "静音"}
                 onClick={() => setMuted((prev) => !prev)}
               >
@@ -1674,7 +1678,7 @@ export const MediaLibraryPanel = ({
                     <Button
                       type="button"
                       variant="secondary"
-                      size="icon"
+                      size="icon-md"
                       aria-label="上一张"
                       className="absolute top-1/2 left-2 -translate-y-1/2 opacity-85"
                       onClick={() => stepPhotoPreview(-1)}
@@ -1684,7 +1688,7 @@ export const MediaLibraryPanel = ({
                     <Button
                       type="button"
                       variant="secondary"
-                      size="icon"
+                      size="icon-md"
                       aria-label="下一张"
                       className="absolute top-1/2 right-2 -translate-y-1/2 opacity-85"
                       onClick={() => stepPhotoPreview(1)}
@@ -1963,7 +1967,7 @@ export const MediaLibraryPanel = ({
                   <Button
                     type="button"
                     variant="ghost"
-                    size="icon-xs"
+                    size="icon-sm"
                     className="shrink-0 text-zinc-100 hover:bg-white/15 hover:text-white"
                     aria-label={videoPlaying ? "暂停视频" : "播放视频"}
                     onClick={() => {
@@ -2104,7 +2108,7 @@ export const MediaLibraryPanel = ({
                   <Button
                     type="button"
                     variant="ghost"
-                    size="icon-xs"
+                    size="icon-sm"
                     className="shrink-0 text-zinc-100 hover:bg-white/15 hover:text-white"
                     aria-label={videoMuted ? "取消静音视频" : "静音视频"}
                     onClick={() => setVideoMuted((prev) => !prev)}
@@ -2137,7 +2141,7 @@ export const MediaLibraryPanel = ({
                   <Button
                     type="button"
                     variant="ghost"
-                    size="icon-xs"
+                    size="icon-sm"
                     className="shrink-0 text-zinc-100 hover:bg-white/15 hover:text-white"
                     aria-label="全屏播放"
                     onClick={() => {

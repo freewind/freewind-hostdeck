@@ -1,12 +1,12 @@
-import { computeExpiryCountdown } from "@shared/hosts"
-import { ExpiryBadge } from "@web/components/custom/ExpiryBadge"
-import { Button } from "@web/components/ui/button"
-import { Calendar } from "@web/components/ui/calendar"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@web/components/ui/popover"
+} from "@freewind-ui/primitives/popover"
+import { computeExpiryCountdown } from "@shared/hosts"
+import { ExpiryBadge } from "@web/components/custom/ExpiryBadge"
+import { Calendar } from "@web/components/ui/calendar"
 import { zhCN } from "date-fns/locale"
 import { CalendarDays, X } from "lucide-react"
 import { useState } from "react"
@@ -42,7 +42,7 @@ export const ExpiryDatePicker = ({
               id={id}
               type="button"
               variant="outline"
-              size={compact ? "sm" : "default"}
+              size={compact ? "sm" : "md"}
               disabled={disabled}
               className={
                 compact
@@ -99,7 +99,7 @@ export const ExpiryDatePicker = ({
           <Button
             type="button"
             variant="ghost"
-            size="icon"
+            size="icon-md"
             className={compact ? "size-7" : undefined}
             disabled={disabled}
             aria-label="清除到期日期"

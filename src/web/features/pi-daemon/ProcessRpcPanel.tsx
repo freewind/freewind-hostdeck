@@ -1,3 +1,11 @@
+import { Input } from "@freewind-ui/primitives/input"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@freewind-ui/primitives/select"
 import type {
   PiDaemonProcessInfo,
   PiDaemonRpcResult,
@@ -5,14 +13,6 @@ import type {
 import { describeError } from "@shared/format"
 import { ActionButton } from "@web/components/custom/ActionButton"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import { Input } from "@web/components/ui/input"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@web/components/ui/select"
 import { ConfirmActionDialog } from "@web/features/pi-daemon/ConfirmActionDialog"
 import { JsonBlock } from "@web/features/pi-daemon/JsonBlock"
 import {

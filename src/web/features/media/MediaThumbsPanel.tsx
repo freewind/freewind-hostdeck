@@ -1,4 +1,24 @@
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@freewind-ui/primitives/alert-dialog"
+import { Button } from "@freewind-ui/primitives/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@freewind-ui/primitives/dialog"
+import { Input } from "@freewind-ui/primitives/input"
+import { Switch } from "@freewind-ui/primitives/switch"
+import {
   DEFAULT_MEDIA_THUMB_SIZE,
   MAX_MEDIA_THUMB_SIZE,
   type MediaThumbCacheItem,
@@ -8,26 +28,6 @@ import { mediaThumbCacheFileUrl } from "@shared/client-api"
 import { formatBytes, formatTimestamp } from "@shared/format"
 import { ActionButton } from "@web/components/custom/ActionButton"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@web/components/ui/alert-dialog"
-import { Button } from "@web/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@web/components/ui/dialog"
-import { Input } from "@web/components/ui/input"
-import { Switch } from "@web/components/ui/switch"
 import {
   useClearMediaThumbs,
   useDeleteMediaThumbFile,
@@ -142,7 +142,6 @@ export const MediaThumbsPanel = () => {
             >
               <Switch
                 id="media-thumb-cache-enabled-switch"
-                size="sm"
                 aria-label="开启缩略图预生成"
                 checked={thumbCacheEnabled}
                 disabled={updateSettingsMutation.isPending}
@@ -244,7 +243,7 @@ export const MediaThumbsPanel = () => {
             <span className="text-muted-foreground">按边长筛选：</span>
             <Button
               type="button"
-              size="xs"
+              size="sm"
               variant={edgeFilter === EDGE_FILTER_ALL ? "secondary" : "ghost"}
               onClick={() => setEdgeFilter(EDGE_FILTER_ALL)}
             >
@@ -254,7 +253,7 @@ export const MediaThumbsPanel = () => {
               <Button
                 key={key}
                 type="button"
-                size="xs"
+                size="sm"
                 variant={edgeFilter === key ? "secondary" : "ghost"}
                 onClick={() => setEdgeFilter(key)}
               >
@@ -310,7 +309,7 @@ export const MediaThumbsPanel = () => {
                 <Button
                   type="button"
                   variant="destructive"
-                  size="icon-xs"
+                  size="icon-sm"
                   aria-label={`删除缩略图 ${item.name}`}
                   disabled={deleteThumbMutation.isPending}
                   onClick={() => deleteThumbMutation.mutate(item.name)}

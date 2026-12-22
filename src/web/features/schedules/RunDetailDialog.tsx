@@ -1,14 +1,14 @@
-import { Alert, AlertDescription } from "@web/components/ui/alert"
-import { Badge } from "@web/components/ui/badge"
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@web/components/ui/dialog"
-import { ScrollArea } from "@web/components/ui/scroll-area"
-import { Spinner } from "@web/components/ui/spinner"
+} from "@freewind-ui/primitives/dialog"
+import { ScrollArea } from "@freewind-ui/primitives/scroll-area"
+import { Spinner } from "@freewind-ui/primitives/spinner"
+import { Alert, AlertDescription } from "@web/components/ui/alert"
+import { Badge } from "@web/components/ui/badge"
 import { AlertCircle } from "lucide-react"
 import { useScheduleRunDetailQuery } from "./queries"
 

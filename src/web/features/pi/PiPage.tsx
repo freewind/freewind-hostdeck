@@ -1,13 +1,11 @@
-import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@web/components/ui/card"
+} from "@freewind-ui/primitives/card"
 import {
   Dialog,
   DialogContent,
@@ -15,14 +13,16 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@web/components/ui/dialog"
+} from "@freewind-ui/primitives/dialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@web/components/ui/dropdown-menu"
-import { Input } from "@web/components/ui/input"
+} from "@freewind-ui/primitives/dropdown-menu"
+import { Input } from "@freewind-ui/primitives/input"
+import { PageHeader } from "@web/components/custom/PageHeader"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Sheet, SheetContent, SheetTitle } from "@web/components/ui/sheet"
 import { SettingsCard } from "@web/features/ai-assistant/SettingsCard"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"

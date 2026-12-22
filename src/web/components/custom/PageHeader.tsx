@@ -1,6 +1,6 @@
-import { Spinner } from "@web/components/ui/spinner"
+import { Flex } from "@freewind-ui/primitives/flex"
+import { Spinner } from "@freewind-ui/primitives/spinner"
 import type { ReactNode } from "react"
-import { Flex } from "@/components/freewind/flex"
 
 type PageHeaderProps = {
   /** 页面标题文本。 */
@@ -15,9 +15,6 @@ type PageHeaderProps = {
 
 /**
  * 页面顶部标题区。
- *
- * 首屏主查询读取期间在标题旁显示加载指示，让用户先看到页面已经在读数据；局部刷新
- * 与轮询不要传 loading，避免标题反复闪动。
  */
 export const PageHeader = ({
   title,
@@ -26,7 +23,7 @@ export const PageHeader = ({
   children,
 }: PageHeaderProps) => (
   <>
-    <Flex align="center" gap={8}>
+    <Flex align="center" gap="sm" inline>
       <h1
         className={
           titleClassName

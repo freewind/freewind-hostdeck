@@ -1,4 +1,5 @@
-import { Button } from "@web/components/ui/button"
+import { IdeaEditor } from "@freewind-ui/components/idea-editor"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Dialog,
   DialogContent,
@@ -6,14 +7,13 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@web/components/ui/dialog"
-import { Input } from "@web/components/ui/input"
+} from "@freewind-ui/primitives/dialog"
+import { Input } from "@freewind-ui/primitives/input"
 import {
   BARE_IDEA_EDITOR_FEATURES,
   getSharedIdeaEditorPlugins,
   useEditorKeymapStore,
 } from "@web/hooks/use-editor-keymap"
-import { IdeaEditor } from "@/components/freewind/idea-editor"
 import { Field } from "./fields"
 import type { ModelDraft } from "./provider-drafts"
 

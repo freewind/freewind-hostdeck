@@ -1,5 +1,5 @@
-import { Button } from "@web/components/ui/button"
-import { TableHead } from "@web/components/ui/table"
+import { Button } from "@freewind-ui/primitives/button"
+import { TableHead } from "@freewind-ui/primitives/table"
 import type { TableSortState } from "@web/hooks/use-table-sort"
 import { cn } from "cn"
 import { ArrowDown, ArrowUp } from "lucide-react"

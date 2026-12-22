@@ -1,14 +1,14 @@
-import type { DockerColimaStatus } from "@shared/api-contract"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@web/components/ui/card"
+} from "@freewind-ui/primitives/card"
+import type { DockerColimaStatus } from "@shared/api-contract"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
+import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { colimaStateOf, useDockerColima } from "@web/features/docker/useDocker"
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
 

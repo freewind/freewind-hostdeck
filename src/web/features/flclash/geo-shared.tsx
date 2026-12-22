@@ -1,9 +1,9 @@
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@web/components/ui/popover"
+} from "@freewind-ui/primitives/popover"
 import { CircleHelp } from "lucide-react"
 import type { ReactNode } from "react"
 
@@ -26,7 +26,7 @@ export const HeaderHelp = (props: { label: string; children: ReactNode }) => (
         render={
           <Button
             variant="ghost"
-            size="icon-xs"
+            size="icon-sm"
             aria-label={`说明：${props.label}`}
           >
             <CircleHelp aria-hidden="true" />

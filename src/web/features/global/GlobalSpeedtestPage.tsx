@@ -1,20 +1,13 @@
-import type { GlobalSpeedtestResult } from "@shared/api-contract"
-import { runGlobalSpeedtest } from "@shared/client-api"
-import { describeError } from "@shared/format"
-import { LOCAL_HOST_ID, sortByHostOrder } from "@shared/hosts"
-import { HostIcon } from "@web/components/custom/HostIcon"
-import { PageHeader } from "@web/components/custom/PageHeader"
-import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
   CardContent,
   CardHeader,
   CardTitle,
-} from "@web/components/ui/card"
-import { Checkbox } from "@web/components/ui/checkbox"
-import { Progress } from "@web/components/ui/progress"
-import { Spinner } from "@web/components/ui/spinner"
+} from "@freewind-ui/primitives/card"
+import { Checkbox } from "@freewind-ui/primitives/checkbox"
+import { Progress } from "@freewind-ui/primitives/progress"
+import { Spinner } from "@freewind-ui/primitives/spinner"
 import {
   Table,
   TableBody,
@@ -22,7 +15,14 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@web/components/ui/table"
+} from "@freewind-ui/primitives/table"
+import type { GlobalSpeedtestResult } from "@shared/api-contract"
+import { runGlobalSpeedtest } from "@shared/client-api"
+import { describeError } from "@shared/format"
+import { LOCAL_HOST_ID, sortByHostOrder } from "@shared/hosts"
+import { HostIcon } from "@web/components/custom/HostIcon"
+import { PageHeader } from "@web/components/custom/PageHeader"
+import { Badge } from "@web/components/ui/badge"
 import { useHostsQuery } from "@web/features/hosts/queries"
 import { Activity, ArrowLeftRight, Gauge, Square, Trash2 } from "lucide-react"
 import { useMemo, useRef, useState } from "react"

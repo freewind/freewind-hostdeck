@@ -1,4 +1,17 @@
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@freewind-ui/primitives/alert-dialog"
+import { Button } from "@freewind-ui/primitives/button"
+import { Input } from "@freewind-ui/primitives/input"
+import { Switch } from "@freewind-ui/primitives/switch"
+import {
   type MediaSampleGroup,
   type MediaVideoSamplesBody,
   TASK_KINDS,
@@ -13,19 +26,6 @@ import { useQueryClient } from "@tanstack/react-query"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { ActionButton } from "@web/components/custom/ActionButton"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@web/components/ui/alert-dialog"
-import { Button } from "@web/components/ui/button"
-import { Input } from "@web/components/ui/input"
-import { Switch } from "@web/components/ui/switch"
 import {
   mediaKeys,
   useCleanupOrphanMediaSamples,
@@ -158,7 +158,6 @@ export const MediaSamplesPanel = () => {
             >
               <Switch
                 id="media-sample-cache-enabled-switch"
-                size="sm"
                 aria-label="开启视频样图预生成"
                 checked={sampleCacheEnabled}
                 disabled={updateSettingsMutation.isPending}
@@ -238,7 +237,7 @@ export const MediaSamplesPanel = () => {
           <div className="inline-flex items-center rounded-md border bg-muted/40 p-0.5">
             <Button
               type="button"
-              size="xs"
+              size="sm"
               variant={filterMode === "all" ? "secondary" : "ghost"}
               aria-pressed={filterMode === "all"}
               onClick={() => setFilterMode("all")}
@@ -247,7 +246,7 @@ export const MediaSamplesPanel = () => {
             </Button>
             <Button
               type="button"
-              size="xs"
+              size="sm"
               variant={filterMode === "orphan" ? "secondary" : "ghost"}
               aria-pressed={filterMode === "orphan"}
               onClick={() => setFilterMode("orphan")}
@@ -335,7 +334,7 @@ export const MediaSamplesPanel = () => {
                       <Button
                         type="button"
                         variant="ghost"
-                        size="icon-xs"
+                        size="icon-sm"
                         aria-label={`删除 ${group.videoName} 的样图`}
                         onClick={() => setPendingDeleteGroup(group)}
                       >

@@ -1,4 +1,4 @@
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import { Brain } from "lucide-react"
 import { useAiAssistantLocalStore } from "./store"
 

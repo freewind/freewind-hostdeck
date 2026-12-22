@@ -1,6 +1,6 @@
+import { Spinner } from "@freewind-ui/primitives/spinner"
 import type { AiCallMessage } from "@shared/api-contract"
 import { transcribeAiCallAudio } from "@shared/client-api"
-import { Spinner } from "@web/components/ui/spinner"
 import { Mic, TriangleAlert } from "lucide-react"
 import { useCallback, useRef, useState } from "react"
 import { TranscriptList } from "./TranscriptList"

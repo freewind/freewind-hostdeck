@@ -658,7 +658,7 @@ describe("media feature pages", () => {
       await screen.findByRole("heading", { name: "cover.jpg" })
     ).toBeTruthy()
 
-    const closeButtons = screen.getAllByRole("button", { name: "Close" })
+    const closeButtons = screen.getAllByRole("button", { name: "关闭" })
     const topClose = closeButtons.at(-1)
     if (topClose) fireEvent.click(topClose)
 

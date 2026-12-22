@@ -1,3 +1,13 @@
+import { Button } from "@freewind-ui/primitives/button"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@freewind-ui/primitives/card"
+import { Checkbox } from "@freewind-ui/primitives/checkbox"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import type {
   FsIndexMountDecision,
   FsIndexMountInfo,
@@ -11,15 +21,6 @@ import {
 import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@web/components/ui/card"
-import { Checkbox } from "@web/components/ui/checkbox"
 import {
   Empty,
   EmptyDescription,
@@ -27,7 +28,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@web/components/ui/empty"
-import { Skeleton } from "@web/components/ui/skeleton"
 import {
   AlertTriangle,
   Ban,

@@ -1,3 +1,11 @@
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@freewind-ui/primitives/card"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import type {
   MihomoTrafficBreakdownItem,
   MihomoTrafficOverview,
@@ -9,14 +17,6 @@ import {
   formatTimestamp,
 } from "@shared/format"
 import { Badge } from "@web/components/ui/badge"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@web/components/ui/card"
-import { Skeleton } from "@web/components/ui/skeleton"
 import {
   Area,
   AreaChart,

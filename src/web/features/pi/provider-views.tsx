@@ -1,29 +1,29 @@
-import type { PiBenchmarkResult } from "@shared/api-contract"
-import { HighlightText } from "@web/components/custom/HighlightText"
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@web/components/ui/card"
+} from "@freewind-ui/primitives/card"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@web/components/ui/dropdown-menu"
+} from "@freewind-ui/primitives/dropdown-menu"
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@web/components/ui/popover"
+} from "@freewind-ui/primitives/popover"
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@web/components/ui/tooltip"
+} from "@freewind-ui/primitives/tooltip"
+import type { PiBenchmarkResult } from "@shared/api-contract"
+import { HighlightText } from "@web/components/custom/HighlightText"
 import {
   ChevronDown,
   Copy,

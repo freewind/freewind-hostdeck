@@ -1,5 +1,5 @@
-import type { McpBridgeUpstreamConfig } from "@shared/api-contract"
-import { Button } from "@web/components/ui/button"
+import { IdeaEditor } from "@freewind-ui/components/idea-editor"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Dialog,
   DialogContent,
@@ -7,17 +7,17 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@web/components/ui/dialog"
-import { Input } from "@web/components/ui/input"
-import { Label } from "@web/components/ui/label"
-import { Switch } from "@web/components/ui/switch"
+} from "@freewind-ui/primitives/dialog"
+import { Input } from "@freewind-ui/primitives/input"
+import { Label } from "@freewind-ui/primitives/label"
+import { Switch } from "@freewind-ui/primitives/switch"
+import type { McpBridgeUpstreamConfig } from "@shared/api-contract"
 import {
   BARE_IDEA_EDITOR_FEATURES,
   getSharedIdeaEditorPlugins,
   useEditorKeymapStore,
 } from "@web/hooks/use-editor-keymap"
 import { useState } from "react"
-import { IdeaEditor } from "@/components/freewind/idea-editor"
 
 export type UpstreamServerDialogProps = {
   open: boolean

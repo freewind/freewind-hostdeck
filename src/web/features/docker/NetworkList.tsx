@@ -1,15 +1,5 @@
-import type { DockerNetwork } from "@shared/api-contract"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import { Button } from "@web/components/ui/button"
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@web/components/ui/empty"
-import { Skeleton } from "@web/components/ui/skeleton"
+import { Button } from "@freewind-ui/primitives/button"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import {
   Table,
   TableBody,
@@ -17,12 +7,22 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@web/components/ui/table"
+} from "@freewind-ui/primitives/table"
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@web/components/ui/tooltip"
+} from "@freewind-ui/primitives/tooltip"
+import type { DockerNetwork } from "@shared/api-contract"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
+import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@web/components/ui/empty"
 import { useDockerNetworks } from "@web/features/docker/useDocker"
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
@@ -131,7 +131,7 @@ const RemoveNetworkButton = (props: {
 }) => (
   <Button
     variant="ghost"
-    size="icon"
+    size="icon-md"
     className="size-11 text-destructive"
     aria-label={`删除网络 ${props.network.name}`}
     disabled={props.busy || props.network.builtin}

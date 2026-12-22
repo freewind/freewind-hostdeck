@@ -1,23 +1,12 @@
-import type { FrpProxy } from "@shared/api-contract"
-import { formatTimestamp } from "@shared/format"
-import { ConfirmSubmenu } from "@web/components/custom/ConfirmMenu"
-import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@web/components/ui/dropdown-menu"
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@web/components/ui/empty"
-import { Spinner } from "@web/components/ui/spinner"
+} from "@freewind-ui/primitives/dropdown-menu"
+import { Spinner } from "@freewind-ui/primitives/spinner"
 import {
   Table,
   TableBody,
@@ -25,12 +14,23 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@web/components/ui/table"
+} from "@freewind-ui/primitives/table"
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@web/components/ui/tooltip"
+} from "@freewind-ui/primitives/tooltip"
+import type { FrpProxy } from "@shared/api-contract"
+import { formatTimestamp } from "@shared/format"
+import { ConfirmSubmenu } from "@web/components/custom/ConfirmMenu"
+import { Badge } from "@web/components/ui/badge"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@web/components/ui/empty"
 import type { FrpPageModel } from "@web/features/frp/useFrp"
 import { cn } from "@web/lib/utils"
 import { MoreHorizontal, Pencil, Radar, Trash2 } from "lucide-react"

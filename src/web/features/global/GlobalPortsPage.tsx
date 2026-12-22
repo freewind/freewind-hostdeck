@@ -1,11 +1,11 @@
+import { Button } from "@freewind-ui/primitives/button"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import type { GlobalPortEntry } from "@shared/api-contract"
 import type { FeatureKey } from "@shared/features"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
-import { Skeleton } from "@web/components/ui/skeleton"
 import { ArrowUpRight, Laptop, Plug, Server, TriangleAlert } from "lucide-react"
 import { useMemo, useState } from "react"
 import {

@@ -1,13 +1,13 @@
-import type { MachineOverview } from "@shared/api-contract"
-import { formatBytes } from "@shared/format"
-import { Badge } from "@web/components/ui/badge"
 import {
   Card,
   CardContent,
   CardHeader,
   CardTitle,
-} from "@web/components/ui/card"
-import { Progress } from "@web/components/ui/progress"
+} from "@freewind-ui/primitives/card"
+import { Progress } from "@freewind-ui/primitives/progress"
+import type { MachineOverview } from "@shared/api-contract"
+import { formatBytes } from "@shared/format"
+import { Badge } from "@web/components/ui/badge"
 import {
   averageCoreUsage,
   formatRate,

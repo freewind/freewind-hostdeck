@@ -1,3 +1,15 @@
+import { IdeaEditor } from "@freewind-ui/components/idea-editor"
+import { Button } from "@freewind-ui/primitives/button"
+import { Checkbox } from "@freewind-ui/primitives/checkbox"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@freewind-ui/primitives/dialog"
+import { Input } from "@freewind-ui/primitives/input"
 import {
   CADDY_MATCH_KINDS,
   type CaddyMatchKind,
@@ -5,8 +17,6 @@ import {
   type CaddyRuleInput,
 } from "@shared/api-contract"
 import { ActionButton } from "@web/components/custom/ActionButton"
-import { Button } from "@web/components/ui/button"
-import { Checkbox } from "@web/components/ui/checkbox"
 import {
   Combobox,
   ComboboxContent,
@@ -16,21 +26,12 @@ import {
   ComboboxList,
 } from "@web/components/ui/combobox"
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@web/components/ui/dialog"
-import {
   Field,
   FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
 } from "@web/components/ui/field"
-import { Input } from "@web/components/ui/input"
 import {
   BARE_IDEA_EDITOR_FEATURES,
   getSharedIdeaEditorPlugins,
@@ -38,7 +39,6 @@ import {
 } from "@web/hooks/use-editor-keymap"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { useState } from "react"
-import { IdeaEditor } from "@/components/freewind/idea-editor"
 import {
   Alert,
   AlertDescription,

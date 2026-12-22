@@ -1,22 +1,22 @@
-import { FEATURE_LABELS, type FeatureKey } from "@shared/features"
-import { HighlightText } from "@web/components/custom/HighlightText"
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "@web/components/ui/collapsible"
+} from "@freewind-ui/primitives/collapsible"
+import {
+  ResizableHandle,
+  ResizablePanel,
+  ResizablePanelGroup,
+} from "@freewind-ui/primitives/resizable"
+import { FEATURE_LABELS, type FeatureKey } from "@shared/features"
+import { HighlightText } from "@web/components/custom/HighlightText"
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
 } from "@web/components/ui/input-group"
-import {
-  ResizableHandle,
-  ResizablePanel,
-  ResizablePanelGroup,
-} from "@web/components/ui/resizable"
 import {
   Sidebar,
   SidebarContent,
@@ -580,7 +580,7 @@ export const AppSidebar = ({
           <Button
             type="button"
             variant="ghost"
-            size="icon"
+            size="icon-md"
             className="size-7 shrink-0"
             aria-label="关闭侧边栏"
             title="关闭侧边栏"

@@ -1,8 +1,22 @@
+import { Button } from "@freewind-ui/primitives/button"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@freewind-ui/primitives/table"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@freewind-ui/primitives/tooltip"
 import type { DockerContainer } from "@shared/api-contract"
 import { ActionButton } from "@web/components/custom/ActionButton"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
 import {
   Empty,
   EmptyDescription,
@@ -17,20 +31,6 @@ import {
   ItemGroup,
   ItemTitle,
 } from "@web/components/ui/item"
-import { Skeleton } from "@web/components/ui/skeleton"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@web/components/ui/table"
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@web/components/ui/tooltip"
 import { ContainerLogsSheet } from "@web/features/docker/ContainerLogsSheet"
 import { CreateContainerDialog } from "@web/features/docker/CreateContainerDialog"
 import {
@@ -249,7 +249,7 @@ const ContainerActions = (props: {
     ) : null}
     <Button
       variant="ghost"
-      size="icon"
+      size="icon-md"
       className="size-11"
       aria-label={`查看容器 ${props.container.name} 的日志`}
       disabled={props.busy}
@@ -259,7 +259,7 @@ const ContainerActions = (props: {
     </Button>
     <Button
       variant="ghost"
-      size="icon"
+      size="icon-md"
       className="size-11 text-destructive"
       aria-label={`删除容器 ${props.container.name}`}
       disabled={props.busy}

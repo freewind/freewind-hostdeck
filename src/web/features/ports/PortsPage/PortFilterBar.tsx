@@ -1,9 +1,9 @@
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "@web/components/ui/collapsible"
+} from "@freewind-ui/primitives/collapsible"
 import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
 import type {
   PortExposureFilter,

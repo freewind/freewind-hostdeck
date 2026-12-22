@@ -1,5 +1,6 @@
+import { Button } from "@freewind-ui/primitives/button"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { describeError } from "@shared/format"
-import { Button } from "@web/components/ui/button"
 import {
   Empty,
   EmptyDescription,
@@ -14,7 +15,6 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@web/components/ui/sheet"
-import { Skeleton } from "@web/components/ui/skeleton"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { usePwaStatus } from "@web/hooks/use-pwa-status"
 import { Clock } from "lucide-react"

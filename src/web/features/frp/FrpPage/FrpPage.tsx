@@ -1,11 +1,4 @@
-import type { FrpProxy, FrpProxyType } from "@shared/api-contract"
-import { formatTimestamp } from "@shared/format"
-import { ActionButton } from "@web/components/custom/ActionButton"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
-import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
   CardAction,
@@ -13,31 +6,38 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@web/components/ui/card"
+} from "@freewind-ui/primitives/card"
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "@web/components/ui/collapsible"
+} from "@freewind-ui/primitives/collapsible"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@web/components/ui/dropdown-menu"
+} from "@freewind-ui/primitives/dropdown-menu"
+import { Separator } from "@freewind-ui/primitives/separator"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@freewind-ui/primitives/tooltip"
+import type { FrpProxy, FrpProxyType } from "@shared/api-contract"
+import { formatTimestamp } from "@shared/format"
+import { ActionButton } from "@web/components/custom/ActionButton"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
+import { PageHeader } from "@web/components/custom/PageHeader"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
+import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Field, FieldContent, FieldLabel } from "@web/components/ui/field"
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
 } from "@web/components/ui/input-group"
-import { Separator } from "@web/components/ui/separator"
 import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@web/components/ui/tooltip"
 import { useFrp } from "@web/features/frp/useFrp"
 import { useEditProtection } from "@web/hooks/use-edit-protection"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
@@ -350,7 +350,7 @@ export const FrpPage = () => {
                         aria-label="复制 frpc 启动命令"
                         className="shrink-0"
                         onClick={() => void copyLaunchCommand()}
-                        size="icon-xs"
+                        size="icon-sm"
                         variant="ghost"
                       >
                         <Copy />
@@ -429,7 +429,7 @@ export const FrpPage = () => {
                   保存时写入 {server?.configPath ?? "配置文件"}
                 </CardDescription>
                 <CardAction className="flex items-center gap-1.5">
-                  <Button variant="outline" size="xs" onClick={copyToml}>
+                  <Button variant="outline" size="sm" onClick={copyToml}>
                     <Copy />
                     复制
                   </Button>

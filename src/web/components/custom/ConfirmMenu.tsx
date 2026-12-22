@@ -1,15 +1,15 @@
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover"
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   ContextMenuSub,
   ContextMenuSubContent,
   ContextMenuSubTrigger,
-} from "@web/components/ui/context-menu"
+} from "@freewind-ui/primitives/context-menu"
 import {
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
-} from "@web/components/ui/dropdown-menu"
+} from "@freewind-ui/primitives/dropdown-menu"
 import { cn } from "cn"
 import { LoaderCircle } from "lucide-react"
 import { type ReactNode, useRef, useState } from "react"

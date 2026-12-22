@@ -1,3 +1,10 @@
+import { Button } from "@freewind-ui/primitives/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@freewind-ui/primitives/dropdown-menu"
 import { restartSelfSystemService, setActiveHostId } from "@shared/client-api"
 import { FEATURE_KEYS, FEATURE_LABELS, type FeatureKey } from "@shared/features"
 import { describeError } from "@shared/format"
@@ -18,13 +25,6 @@ import {
 import { DesktopResizableShell } from "@web/components/custom/DesktopResizableShell"
 import { ExpiryDatePicker } from "@web/components/custom/ExpiryDatePicker"
 import { HostIconPicker } from "@web/components/custom/HostIconPicker"
-import { Button } from "@web/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@web/components/ui/dropdown-menu"
 import {
   SidebarInset,
   SidebarProvider,
@@ -592,7 +592,7 @@ export const App = () => {
               {canGoBack ? (
                 <Button
                   variant="ghost"
-                  size="icon"
+                  size="icon-md"
                   aria-label="返回"
                   title="返回"
                   onClick={goBack}
@@ -602,7 +602,7 @@ export const App = () => {
               ) : null}
               <Button
                 variant="ghost"
-                size="icon"
+                size="icon-md"
                 aria-label="向前"
                 title="向前"
                 disabled={!canGoForward}

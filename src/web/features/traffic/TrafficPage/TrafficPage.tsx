@@ -1,24 +1,24 @@
-import { describeError, formatBytes } from "@shared/format"
-import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { Alert, AlertDescription } from "@web/components/ui/alert"
-import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@web/components/ui/card"
+} from "@freewind-ui/primitives/card"
+import { Input } from "@freewind-ui/primitives/input"
+import { ScrollArea } from "@freewind-ui/primitives/scroll-area"
+import { Tabs, TabsList, TabsTrigger } from "@freewind-ui/primitives/tabs"
+import { describeError, formatBytes } from "@shared/format"
+import { PageHeader } from "@web/components/custom/PageHeader"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
+import { Alert, AlertDescription } from "@web/components/ui/alert"
+import { Badge } from "@web/components/ui/badge"
 import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
 } from "@web/components/ui/empty"
-import { Input } from "@web/components/ui/input"
-import { ScrollArea } from "@web/components/ui/scroll-area"
-import { Tabs, TabsList, TabsTrigger } from "@web/components/ui/tabs"
 import { AiAssistantButton } from "@web/features/ai-assistant/AiAssistantButton"
 import { buildAiAssistantContext } from "@web/features/ai-assistant/context"
 import {

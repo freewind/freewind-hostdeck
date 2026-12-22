@@ -34,6 +34,7 @@
       "@/components/freewind/*": [
         "./src/web/components/vendor/freewind/_template/*"
       ],
+      "@freewind-ui/*": ["../freewind-ui-library/src/ui/*"],
       "@/hooks/*": ["./src/web/hooks/*"],
       "@/lib/*": ["./src/web/lib/*"],
       "@web/components/ui/*": [

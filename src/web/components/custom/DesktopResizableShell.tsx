@@ -2,7 +2,7 @@ import {
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
-} from "@web/components/ui/resizable"
+} from "@freewind-ui/primitives/resizable"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import { type ReactNode, useState } from "react"
 import type { GroupProps } from "react-resizable-panels"

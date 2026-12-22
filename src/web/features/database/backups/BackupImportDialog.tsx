@@ -1,6 +1,4 @@
-import { formatBytes } from "@shared/format"
-import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Dialog,
   DialogContent,
@@ -8,11 +6,13 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@web/components/ui/dialog"
-import { Input } from "@web/components/ui/input"
-import { Label } from "@web/components/ui/label"
-import { Progress } from "@web/components/ui/progress"
-import { Spinner } from "@web/components/ui/spinner"
+} from "@freewind-ui/primitives/dialog"
+import { Input } from "@freewind-ui/primitives/input"
+import { Label } from "@freewind-ui/primitives/label"
+import { Progress } from "@freewind-ui/primitives/progress"
+import { Spinner } from "@freewind-ui/primitives/spinner"
+import { formatBytes } from "@shared/format"
+import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Upload } from "lucide-react"
 import { useState } from "react"
 import { formatProgress, progressPercent } from "./labels"

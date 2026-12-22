@@ -1,15 +1,15 @@
+import { Button } from "@freewind-ui/primitives/button"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@freewind-ui/primitives/popover"
 import {
   HOST_ICON_COLOR_KEYS,
   HOST_ICON_KEYS,
   type HostIconColorKey,
   type HostIconKey,
 } from "@shared/hosts"
-import { Button } from "@web/components/ui/button"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@web/components/ui/popover"
 import { Check } from "lucide-react"
 import { useState } from "react"
 import {
@@ -54,7 +54,7 @@ export const HostIconPicker = ({
             id={id}
             type="button"
             variant="outline"
-            size={compact ? "sm" : "default"}
+            size={compact ? "sm" : "md"}
             disabled={disabled}
             aria-label="选择主机图标与颜色"
             title="选择主机图标与颜色"
@@ -87,7 +87,7 @@ export const HostIconPicker = ({
                   key={key}
                   type="button"
                   variant={active ? "secondary" : "ghost"}
-                  size="icon"
+                  size="icon-md"
                   className={active ? "size-8 ring-1 ring-primary" : "size-8"}
                   title={HOST_ICON_LABELS[key]}
                   aria-label={HOST_ICON_LABELS[key]}

@@ -1,6 +1,18 @@
+import { IdeaEditor } from "@freewind-ui/components/idea-editor"
+import { Button } from "@freewind-ui/primitives/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@freewind-ui/primitives/dialog"
+import { Input } from "@freewind-ui/primitives/input"
+import { Label } from "@freewind-ui/primitives/label"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import type { AiCallPersona } from "@shared/api-contract"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
-import { Button } from "@web/components/ui/button"
 import {
   Combobox,
   ComboboxContent,
@@ -9,17 +21,6 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "@web/components/ui/combobox"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@web/components/ui/dialog"
-import { Input } from "@web/components/ui/input"
-import { Label } from "@web/components/ui/label"
-import { Skeleton } from "@web/components/ui/skeleton"
 import { usePiModelDirectory } from "@web/features/ai-assistant/queries"
 import {
   BARE_IDEA_EDITOR_FEATURES,
@@ -30,7 +31,6 @@ import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { Plus, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
-import { IdeaEditor } from "@/components/freewind/idea-editor"
 import {
   useAiCallPersonasQuery,
   useCreateAiCallPersona,

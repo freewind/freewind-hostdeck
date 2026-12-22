@@ -1,3 +1,25 @@
+import { Button } from "@freewind-ui/primitives/button"
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@freewind-ui/primitives/context-menu"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@freewind-ui/primitives/dropdown-menu"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@freewind-ui/primitives/select"
 import {
   createDirectory,
   createFile,
@@ -17,28 +39,6 @@ import {
 } from "@web/components/custom/RecycleActionButton"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuSeparator,
-  ContextMenuTrigger,
-} from "@web/components/ui/context-menu"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@web/components/ui/dropdown-menu"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@web/components/ui/select"
 import { cn } from "@web/lib/utils"
 import {
   ArrowUp,
@@ -515,7 +515,7 @@ export const FileHostPane = ({
         <div className="flex items-center gap-0.5">
           <Button
             type="button"
-            size="icon-xs"
+            size="icon-sm"
             variant="ghost"
             disabled={!canGoBack}
             aria-label="后退"
@@ -525,7 +525,7 @@ export const FileHostPane = ({
           </Button>
           <Button
             type="button"
-            size="icon-xs"
+            size="icon-sm"
             variant="ghost"
             disabled={!canGoForward}
             aria-label="前进"
@@ -535,7 +535,7 @@ export const FileHostPane = ({
           </Button>
           <Button
             type="button"
-            size="icon-xs"
+            size="icon-sm"
             variant="ghost"
             disabled={!canGoParent}
             aria-label="上级目录"
@@ -549,7 +549,7 @@ export const FileHostPane = ({
           {clipboard ? (
             <Button
               type="button"
-              size="xs"
+              size="sm"
               variant="secondary"
               disabled={busy}
               onClick={() => onPasteIntoPane(pane.hostId, pane.path)}
@@ -561,7 +561,7 @@ export const FileHostPane = ({
           ) : null}
           <Button
             type="button"
-            size="icon-xs"
+            size="icon-sm"
             variant="ghost"
             aria-label="新建文件夹"
             title="新建文件夹"
@@ -571,7 +571,7 @@ export const FileHostPane = ({
           </Button>
           <Button
             type="button"
-            size="icon-xs"
+            size="icon-sm"
             variant="ghost"
             aria-label="新建文件"
             title="新建文件"
@@ -581,7 +581,7 @@ export const FileHostPane = ({
           </Button>
           <Button
             type="button"
-            size="icon-xs"
+            size="icon-sm"
             variant="ghost"
             aria-label="上传文件"
             title="上传文件"
@@ -590,7 +590,7 @@ export const FileHostPane = ({
             <Upload className="size-3.5" />
           </Button>
           <RefreshButton
-            size="icon-xs"
+            size="icon-sm"
             variant="ghost"
             aria-label="刷新窗格"
             title="刷新"
@@ -599,7 +599,7 @@ export const FileHostPane = ({
           />
           <Button
             type="button"
-            size="icon-xs"
+            size="icon-sm"
             variant="ghost"
             aria-label="关闭分屏窗格"
             title="关闭窗格"
@@ -758,7 +758,7 @@ export const FileHostPane = ({
                         render={
                           <Button
                             type="button"
-                            size="icon-xs"
+                            size="icon-sm"
                             variant="ghost"
                             className="opacity-0 group-hover:opacity-100 data-[state=open]:opacity-100"
                             aria-label={`更多操作：${item.name}`}

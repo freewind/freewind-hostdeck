@@ -1,9 +1,9 @@
+import { Button } from "@freewind-ui/primitives/button"
+import { Progress } from "@freewind-ui/primitives/progress"
 import { TASK_KINDS, type TaskRecord } from "@shared/api-contract"
 import { cancelTask } from "@shared/client-api"
 import { describeError, formatBytes, formatTimestamp } from "@shared/format"
 import { TASK_ELAPSED_PREFIX } from "@shared/task-policy"
-import { Button } from "@web/components/ui/button"
-import { Progress } from "@web/components/ui/progress"
 import { Square } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
@@ -114,7 +114,7 @@ export const TaskCard = ({
         {running ? (
           <Button
             type="button"
-            size="xs"
+            size="sm"
             variant="outline"
             disabled={stopping}
             onClick={() => void handleStop()}

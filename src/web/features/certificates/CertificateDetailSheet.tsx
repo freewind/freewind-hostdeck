@@ -1,3 +1,13 @@
+import { Button, buttonVariants } from "@freewind-ui/primitives/button"
+import { Input } from "@freewind-ui/primitives/input"
+import { Label } from "@freewind-ui/primitives/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@freewind-ui/primitives/select"
 import type {
   MachineCertificate,
   VerifyCertificateResponse,
@@ -12,16 +22,6 @@ import { ActionButton } from "@web/components/custom/ActionButton"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
-import { Button, buttonVariants } from "@web/components/ui/button"
-import { Input } from "@web/components/ui/input"
-import { Label } from "@web/components/ui/label"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@web/components/ui/select"
 import {
   Sheet,
   SheetContent,

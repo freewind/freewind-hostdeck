@@ -1,4 +1,4 @@
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import { reportErrorBoundary } from "@web/lib/logduck"
 import { AlertTriangle, RefreshCw, Server } from "lucide-react"
 import { Component, type ErrorInfo, type ReactNode } from "react"

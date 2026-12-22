@@ -1,3 +1,5 @@
+import { Button } from "@freewind-ui/primitives/button"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import type {
   FsIndexMountDecision,
   FsIndexMountInfo,
@@ -14,8 +16,6 @@ import { PageHeader } from "@web/components/custom/PageHeader"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
-import { Skeleton } from "@web/components/ui/skeleton"
 import {
   ArrowUpRight,
   Ban,
@@ -774,7 +774,7 @@ export const GlobalFsIndexPage = ({
                                           {mount.mounted && mount.path ? (
                                             <Button
                                               type="button"
-                                              size="xs"
+                                              size="sm"
                                               variant="outline"
                                               disabled={isMountBusy}
                                               onClick={() =>
@@ -792,7 +792,7 @@ export const GlobalFsIndexPage = ({
                                           {mount.decision !== "allow" ? (
                                             <Button
                                               type="button"
-                                              size="xs"
+                                              size="sm"
                                               variant="outline"
                                               disabled={isMountBusy}
                                               onClick={() =>
@@ -814,7 +814,7 @@ export const GlobalFsIndexPage = ({
                                           {mount.decision !== "deny" ? (
                                             <Button
                                               type="button"
-                                              size="xs"
+                                              size="sm"
                                               variant="outline"
                                               disabled={isMountBusy}
                                               onClick={() =>
@@ -836,7 +836,7 @@ export const GlobalFsIndexPage = ({
                                           {mount.decision !== "pending" ? (
                                             <Button
                                               type="button"
-                                              size="xs"
+                                              size="sm"
                                               variant="outline"
                                               disabled={isMountBusy}
                                               onClick={() =>

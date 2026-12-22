@@ -1,15 +1,15 @@
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@freewind-ui/primitives/card"
 import type {
   FlClashProvidersResponse,
   FlClashProxiesResponse,
   FlClashRoutingResponse,
 } from "@shared/api-contract"
 import { resolveExitChain } from "@shared/flclash-rules"
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@web/components/ui/card"
 import { Fragment } from "react"
 
 const BUILTIN_PROXIES = new Set(["DIRECT", "REJECT", "PASS", "COMPATIBLE"])

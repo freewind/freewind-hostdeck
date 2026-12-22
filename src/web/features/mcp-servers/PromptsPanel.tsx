@@ -1,11 +1,12 @@
-import type { McpCallRecord, McpPrompt, McpServer } from "@shared/api-contract"
-import { describeError } from "@shared/format"
-import { ActionButton } from "@web/components/custom/ActionButton"
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "@web/components/ui/collapsible"
+} from "@freewind-ui/primitives/collapsible"
+import { Input } from "@freewind-ui/primitives/input"
+import type { McpCallRecord, McpPrompt, McpServer } from "@shared/api-contract"
+import { describeError } from "@shared/format"
+import { ActionButton } from "@web/components/custom/ActionButton"
 import {
   Empty,
   EmptyDescription,
@@ -19,7 +20,6 @@ import {
   FieldGroup,
   FieldLabel,
 } from "@web/components/ui/field"
-import { Input } from "@web/components/ui/input"
 import { ChevronRight, MessageSquareText, Play } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"

@@ -1,17 +1,20 @@
-import type { AiAssistantSettingsInput } from "@shared/api-contract"
-import type { AiAssistantSettingsMutationSchema } from "@shared/api-contract/schemas/ai-assistant"
-import { AI_ASSISTANT_THINKING_LEVELS } from "@shared/api-contract/schemas/ai-assistant"
-import { saveAiAssistantSettings } from "@shared/client-api"
-import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { Button } from "@web/components/ui/button"
+import { IdeaEditor } from "@freewind-ui/components/idea-editor"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@web/components/ui/card"
+} from "@freewind-ui/primitives/card"
+import { Label } from "@freewind-ui/primitives/label"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import type { AiAssistantSettingsInput } from "@shared/api-contract"
+import type { AiAssistantSettingsMutationSchema } from "@shared/api-contract/schemas/ai-assistant"
+import { AI_ASSISTANT_THINKING_LEVELS } from "@shared/api-contract/schemas/ai-assistant"
+import { saveAiAssistantSettings } from "@shared/client-api"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
 import {
   Combobox,
   ComboboxContent,
@@ -20,8 +23,6 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "@web/components/ui/combobox"
-import { Label } from "@web/components/ui/label"
-import { Skeleton } from "@web/components/ui/skeleton"
 import {
   BARE_IDEA_EDITOR_FEATURES,
   getSharedIdeaEditorPlugins,
@@ -31,7 +32,6 @@ import { RotateCcw } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 import type { z } from "zod"
-import { IdeaEditor } from "@/components/freewind/idea-editor"
 import {
   Alert,
   AlertDescription,
@@ -242,7 +242,7 @@ export const SettingsCard = () => {
           >
             <div className="flex flex-wrap items-center gap-2">
               <RefreshButton
-                size="default"
+                size="md"
                 label={models.isFetching ? "正在读取…" : "刷新模型列表"}
                 onRefresh={() => void models.refetch()}
                 refreshing={models.isFetching}
@@ -407,7 +407,7 @@ export const SettingsCard = () => {
                 {save.isPending ? "正在保存…" : "保存设置"}
               </Button>
               <RefreshButton
-                size="default"
+                size="md"
                 label={settings.isFetching ? "正在读取…" : "重新读取设置"}
                 onRefresh={() => void rereadSettings()}
                 refreshing={settings.isFetching}

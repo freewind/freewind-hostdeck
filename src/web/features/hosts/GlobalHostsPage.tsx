@@ -1,3 +1,14 @@
+import { Button } from "@freewind-ui/primitives/button"
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@freewind-ui/primitives/card"
+import { Input } from "@freewind-ui/primitives/input"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import { Spinner } from "@freewind-ui/primitives/spinner"
+import { Switch } from "@freewind-ui/primitives/switch"
 import type {
   HostTestResult,
   LocalHostInfo,
@@ -19,17 +30,6 @@ import { HostIconPicker } from "@web/components/custom/HostIconPicker"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@web/components/ui/card"
-import { Input } from "@web/components/ui/input"
-import { Skeleton } from "@web/components/ui/skeleton"
-import { Spinner } from "@web/components/ui/spinner"
-import { Switch } from "@web/components/ui/switch"
 import {
   GripVertical,
   Pencil,

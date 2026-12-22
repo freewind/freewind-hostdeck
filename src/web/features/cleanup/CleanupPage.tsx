@@ -1,3 +1,26 @@
+import { Button } from "@freewind-ui/primitives/button"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@freewind-ui/primitives/card"
+import {
+  Dialog,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@freewind-ui/primitives/dialog"
+import { Progress } from "@freewind-ui/primitives/progress"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@freewind-ui/primitives/select"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import {
   type CleanupCategory,
   type CleanupDeleteMode,
@@ -23,20 +46,6 @@ import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { WideDialogContent } from "@web/components/custom/WideDialog"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@web/components/ui/card"
-import {
-  Dialog,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@web/components/ui/dialog"
 import {
   Empty,
   EmptyDescription,
@@ -50,15 +59,6 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@web/components/ui/input-group"
-import { Progress } from "@web/components/ui/progress"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@web/components/ui/select"
-import { Skeleton } from "@web/components/ui/skeleton"
 import { registerTaskCompletion } from "@web/features/tasks/completion"
 import { useActiveTasks } from "@web/features/tasks/queries"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
@@ -1467,7 +1467,7 @@ export const CleanupPage = () => {
                 ) : null}
                 {runningCleanupTask ? (
                   <Button
-                    size="xs"
+                    size="sm"
                     variant="outline"
                     className="ml-auto shrink-0 text-destructive hover:text-destructive"
                     disabled={stoppingDelete}
@@ -1513,7 +1513,7 @@ export const CleanupPage = () => {
                   </span>
                 ) : null}
                 <Button
-                  size="xs"
+                  size="sm"
                   variant="outline"
                   className="ml-auto shrink-0"
                   onClick={stopMeasuring}

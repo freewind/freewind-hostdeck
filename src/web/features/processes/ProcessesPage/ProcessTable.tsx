@@ -1,29 +1,18 @@
-import type { ProcessEntry } from "@shared/api-contract"
-import { describeError, formatBytes } from "@shared/format"
-import { ConfirmSubmenu } from "@web/components/custom/ConfirmMenu"
-import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
-import { Checkbox } from "@web/components/ui/checkbox"
+import { Button } from "@freewind-ui/primitives/button"
+import { Checkbox } from "@freewind-ui/primitives/checkbox"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@web/components/ui/dropdown-menu"
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@web/components/ui/empty"
+} from "@freewind-ui/primitives/dropdown-menu"
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@web/components/ui/popover"
-import { Progress } from "@web/components/ui/progress"
+} from "@freewind-ui/primitives/popover"
+import { Progress } from "@freewind-ui/primitives/progress"
 import {
   Table,
   TableBody,
@@ -31,12 +20,23 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@web/components/ui/table"
+} from "@freewind-ui/primitives/table"
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@web/components/ui/tooltip"
+} from "@freewind-ui/primitives/tooltip"
+import type { ProcessEntry } from "@shared/api-contract"
+import { describeError, formatBytes } from "@shared/format"
+import { ConfirmSubmenu } from "@web/components/custom/ConfirmMenu"
+import { Badge } from "@web/components/ui/badge"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@web/components/ui/empty"
 import {
   formatDuration,
   PROCESS_KIND_LABEL,
@@ -343,7 +343,7 @@ const ProcessRow = (props: ProcessRowProps) => {
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
-              <Button variant="ghost" size="icon-xs" aria-label="更多操作">
+              <Button variant="ghost" size="icon-sm" aria-label="更多操作">
                 <MoreHorizontal />
               </Button>
             }
@@ -409,7 +409,7 @@ const PortBadges = (props: PortBadgesProps) => {
             render={
               <Button
                 variant="ghost"
-                size="xs"
+                size="sm"
                 className="px-1.5 md:min-h-6"
                 aria-label={`查看全部 ${ports.length} 个端口`}
               >
@@ -449,7 +449,7 @@ const SortableHead = (props: SortableHeadProps) => {
     <TableHead className={className}>
       <Button
         variant="ghost"
-        size="xs"
+        size="sm"
         onClick={onClick}
         className={cn(
           "-ml-2",

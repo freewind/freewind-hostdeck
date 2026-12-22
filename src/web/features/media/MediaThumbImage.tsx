@@ -1,4 +1,4 @@
-import { Spinner } from "@web/components/ui/spinner"
+import { Spinner } from "@freewind-ui/primitives/spinner"
 import { useMediaThumbPaused, useMediaThumbState } from "./thumbLoader"
 
 type MediaThumbImageProps = {

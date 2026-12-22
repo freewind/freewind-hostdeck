@@ -1,3 +1,22 @@
+import { Button } from "@freewind-ui/primitives/button"
+import { Checkbox } from "@freewind-ui/primitives/checkbox"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@freewind-ui/primitives/dialog"
+import { Input } from "@freewind-ui/primitives/input"
+import { Label } from "@freewind-ui/primitives/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@freewind-ui/primitives/select"
 import type {
   FlClashProfile,
   FlClashProfilePreview,
@@ -10,25 +29,6 @@ import type {
 import { normalizeRuleSetSlug } from "@shared/flclash-rules"
 import { describeError } from "@shared/format"
 import { ActionButton } from "@web/components/custom/ActionButton"
-import { Button } from "@web/components/ui/button"
-import { Checkbox } from "@web/components/ui/checkbox"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@web/components/ui/dialog"
-import { Input } from "@web/components/ui/input"
-import { Label } from "@web/components/ui/label"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@web/components/ui/select"
 import { ArrowDown, ArrowUp, Copy } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
@@ -791,7 +791,7 @@ const ProfileFormInner = (props: {
                     <div className="flex shrink-0 items-center gap-1">
                       <Button
                         variant="ghost"
-                        size="icon-xs"
+                        size="icon-sm"
                         aria-label={`上移代理组 ${gName}`}
                         disabled={index === 0}
                         onClick={() =>
@@ -802,7 +802,7 @@ const ProfileFormInner = (props: {
                       </Button>
                       <Button
                         variant="ghost"
-                        size="icon-xs"
+                        size="icon-sm"
                         aria-label={`下移代理组 ${gName}`}
                         disabled={index === selectedGroups.length - 1}
                         onClick={() =>
@@ -825,7 +825,7 @@ const ProfileFormInner = (props: {
                   <Button
                     key={g.name}
                     variant="outline"
-                    size="xs"
+                    size="sm"
                     onClick={() => toggleGroup(g.name, true)}
                   >
                     + {g.name}
@@ -910,7 +910,7 @@ const ProfileFormInner = (props: {
                       </Select>
                       <Button
                         variant="ghost"
-                        size="icon-xs"
+                        size="icon-sm"
                         aria-label={`上移规则集 ${binding.slug}`}
                         disabled={index === 0}
                         onClick={() =>
@@ -921,7 +921,7 @@ const ProfileFormInner = (props: {
                       </Button>
                       <Button
                         variant="ghost"
-                        size="icon-xs"
+                        size="icon-sm"
                         aria-label={`下移规则集 ${binding.slug}`}
                         disabled={index === ruleBindings.length - 1}
                         onClick={() =>
@@ -946,7 +946,7 @@ const ProfileFormInner = (props: {
                 <Button
                   key={rs.slug}
                   variant="outline"
-                  size="xs"
+                  size="sm"
                   onClick={() => toggleRuleSet(rs.slug, true)}
                 >
                   {`+ ${rs.name}（${rs.rules.length}）`}

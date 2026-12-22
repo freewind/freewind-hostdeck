@@ -1,15 +1,15 @@
-import { useVirtualizer, type Virtualizer } from "@tanstack/react-virtual"
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuTrigger,
-} from "@web/components/ui/context-menu"
+} from "@freewind-ui/primitives/context-menu"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuTrigger,
-} from "@web/components/ui/dropdown-menu"
+} from "@freewind-ui/primitives/dropdown-menu"
+import { useVirtualizer, type Virtualizer } from "@tanstack/react-virtual"
 import { Folder, MoreHorizontal } from "lucide-react"
 import {
   Fragment,
@@ -278,7 +278,7 @@ const DirectoryGroupHeader = ({
                 <Button
                   type="button"
                   variant="ghost"
-                  size="icon-xs"
+                  size="icon-sm"
                   aria-label={`目录 ${title} 更多操作`}
                 />
               }

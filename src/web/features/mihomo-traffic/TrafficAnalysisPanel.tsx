@@ -1,30 +1,30 @@
-import { describeError, formatBytes } from "@shared/format"
-import { useQueryClient } from "@tanstack/react-query"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
-import { Checkbox } from "@web/components/ui/checkbox"
-import { Input } from "@web/components/ui/input"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@web/components/ui/input-group"
-import { Label } from "@web/components/ui/label"
+import { Button } from "@freewind-ui/primitives/button"
+import { Checkbox } from "@freewind-ui/primitives/checkbox"
+import { Input } from "@freewind-ui/primitives/input"
+import { Label } from "@freewind-ui/primitives/label"
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@web/components/ui/popover"
+} from "@freewind-ui/primitives/popover"
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@web/components/ui/select"
-import { Tabs, TabsList, TabsTrigger } from "@web/components/ui/tabs"
+} from "@freewind-ui/primitives/select"
+import { Tabs, TabsList, TabsTrigger } from "@freewind-ui/primitives/tabs"
+import { describeError, formatBytes } from "@shared/format"
+import { useQueryClient } from "@tanstack/react-query"
+import { RefreshButton } from "@web/components/custom/RefreshButton"
+import { Badge } from "@web/components/ui/badge"
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@web/components/ui/input-group"
 import { ToggleGroup, ToggleGroupItem } from "@web/components/ui/toggle-group"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import { useUrlTab } from "@web/hooks/use-url-tab"

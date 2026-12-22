@@ -1,3 +1,21 @@
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@freewind-ui/primitives/card"
+import { Progress } from "@freewind-ui/primitives/progress"
+import { Spinner } from "@freewind-ui/primitives/spinner"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@freewind-ui/primitives/table"
+import { Tabs, TabsList, TabsTrigger } from "@freewind-ui/primitives/tabs"
 import type {
   SelfInspectDatabase,
   SelfInspectLogduck,
@@ -10,29 +28,11 @@ import { describeError, formatBytes } from "@shared/format"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@web/components/ui/card"
-import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
 } from "@web/components/ui/empty"
-import { Progress } from "@web/components/ui/progress"
-import { Spinner } from "@web/components/ui/spinner"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@web/components/ui/table"
-import { Tabs, TabsList, TabsTrigger } from "@web/components/ui/tabs"
 import type { SelfInspectHours, SelfInspectLevel } from "./queries"
 
 export const formatDurationSeconds = (seconds: number | null): string => {

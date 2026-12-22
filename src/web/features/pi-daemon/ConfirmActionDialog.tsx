@@ -7,8 +7,8 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@web/components/ui/alert-dialog"
-import { Spinner } from "@web/components/ui/spinner"
+} from "@freewind-ui/primitives/alert-dialog"
+import { Spinner } from "@freewind-ui/primitives/spinner"
 import type { ReactNode } from "react"
 
 type ConfirmActionDialogProps = {

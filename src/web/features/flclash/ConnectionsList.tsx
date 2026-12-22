@@ -1,19 +1,19 @@
-import type { FlClashConnection } from "@shared/api-contract"
-import { describeError, formatBytes } from "@shared/format"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@web/components/ui/card"
+} from "@freewind-ui/primitives/card"
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "@web/components/ui/collapsible"
+} from "@freewind-ui/primitives/collapsible"
+import type { FlClashConnection } from "@shared/api-contract"
+import { describeError, formatBytes } from "@shared/format"
+import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import {
   InputGroup,
   InputGroupAddon,

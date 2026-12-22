@@ -1,7 +1,7 @@
+import { Button } from "@freewind-ui/primitives/button"
+import { Switch } from "@freewind-ui/primitives/switch"
 import type { MediaKind } from "@shared/media"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { Button } from "@web/components/ui/button"
-import { Switch } from "@web/components/ui/switch"
 import {
   FileText,
   Film,
@@ -69,7 +69,7 @@ export const MediaPageView = ({
             <Button
               type="button"
               variant={section === "library" ? "secondary" : "ghost"}
-              size="xs"
+              size="sm"
               aria-pressed={section === "library"}
               onClick={() => onChangeSection("library")}
               className={
@@ -84,7 +84,7 @@ export const MediaPageView = ({
             <Button
               type="button"
               variant={section === "favorites" ? "secondary" : "ghost"}
-              size="xs"
+              size="sm"
               aria-pressed={section === "favorites"}
               onClick={() => onChangeSection("favorites")}
               className={
@@ -99,7 +99,7 @@ export const MediaPageView = ({
             <Button
               type="button"
               variant={section === "trash" ? "secondary" : "ghost"}
-              size="xs"
+              size="sm"
               aria-pressed={section === "trash"}
               onClick={() => onChangeSection("trash")}
               className={
@@ -114,7 +114,7 @@ export const MediaPageView = ({
             <Button
               type="button"
               variant={section === "thumbs" ? "secondary" : "ghost"}
-              size="xs"
+              size="sm"
               aria-pressed={section === "thumbs"}
               onClick={() => onChangeSection("thumbs")}
               className={
@@ -129,7 +129,7 @@ export const MediaPageView = ({
             <Button
               type="button"
               variant={section === "samples" ? "secondary" : "ghost"}
-              size="xs"
+              size="sm"
               aria-pressed={section === "samples"}
               onClick={() => onChangeSection("samples")}
               className={
@@ -162,7 +162,6 @@ export const MediaPageView = ({
                 >
                   <Switch
                     id={id}
-                    size="sm"
                     aria-label={item.label}
                     checked={checked}
                     onCheckedChange={(nextChecked) => {
@@ -192,7 +191,6 @@ export const MediaPageView = ({
               >
                 <Switch
                   id="media-show-filename-switch"
-                  size="sm"
                   aria-label="显示文件名"
                   checked={showFileName}
                   onCheckedChange={(checked) => onChangeShowFileName(checked)}

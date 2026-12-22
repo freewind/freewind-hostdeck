@@ -1,14 +1,28 @@
-import type { PortBinding } from "@shared/api-contract"
-import { formatTimestamp } from "@shared/format"
-import { Badge } from "@web/components/ui/badge"
-import { Button } from "@web/components/ui/button"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@web/components/ui/dropdown-menu"
+} from "@freewind-ui/primitives/dropdown-menu"
+import { ScrollArea } from "@freewind-ui/primitives/scroll-area"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@freewind-ui/primitives/table"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@freewind-ui/primitives/tooltip"
+import type { PortBinding } from "@shared/api-contract"
+import { formatTimestamp } from "@shared/format"
+import { Badge } from "@web/components/ui/badge"
 import {
   Empty,
   EmptyDescription,
@@ -23,20 +37,6 @@ import {
   ItemGroup,
   ItemTitle,
 } from "@web/components/ui/item"
-import { ScrollArea } from "@web/components/ui/scroll-area"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@web/components/ui/table"
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@web/components/ui/tooltip"
 import type { PortGroup } from "@web/features/ports/domain"
 import type { usePorts } from "@web/features/ports/usePorts"
 import { cn } from "@web/lib/utils"
@@ -374,7 +374,7 @@ const RowActions = (props: RowActionsProps) => (
     <DropdownMenuTrigger
       render={
         <Button
-          size="icon"
+          size="icon-md"
           variant="ghost"
           className="size-11"
           aria-label={`端口 ${props.port} 的操作`}
@@ -461,7 +461,7 @@ type SortButtonProps = {
 
 const SortButton = (props: SortButtonProps) => (
   <Button
-    size="xs"
+    size="sm"
     variant={props.active ? "secondary" : "ghost"}
     className="-ml-2"
     onClick={props.onClick}
