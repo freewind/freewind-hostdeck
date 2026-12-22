@@ -15,6 +15,7 @@ import {
   SelectValue,
 } from "@freewind-ui/primitives/select"
 import { Switch } from "@freewind-ui/primitives/switch"
+import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import type { MediaFolder, MediaItem } from "@shared/api-contract"
 import { mediaBatchDownloadUrl, mediaStreamUrl } from "@shared/client-api"
 import {
@@ -275,33 +276,25 @@ export const MediaToolbar = ({
         ) : null}
 
         {onViewModeChange ? (
-          <fieldset
+          <ToggleGroup
+            size="sm"
             aria-label="显示方式"
-            className="m-0 inline-flex items-center rounded-md border bg-muted/40 p-0.5"
+            value={[viewMode]}
+            onValueChange={(values) => {
+              const next = values[0]
+              if (next) onViewModeChange(next as typeof viewMode)
+            }}
           >
             {VIEW_MODE_OPTIONS.map((option) => {
               const Icon = option.icon
-              const active = viewMode === option.key
               return (
-                <Button
-                  key={option.key}
-                  type="button"
-                  variant={active ? "secondary" : "ghost"}
-                  size="sm"
-                  aria-pressed={active}
-                  onClick={() => onViewModeChange(option.key)}
-                  className={
-                    active
-                      ? "bg-background text-foreground shadow-xs hover:bg-background"
-                      : "text-muted-foreground hover:text-foreground"
-                  }
-                >
-                  <Icon className="size-3.5" aria-hidden="true" />
+                <ToggleGroupItem key={option.key} value={option.key}>
+                  <Icon aria-hidden="true" />
                   <span>{option.label}</span>
-                </Button>
+                </ToggleGroupItem>
               )
             })}
-          </fieldset>
+          </ToggleGroup>
         ) : null}
 
         {!trashMode && onGroupByDirectoryChange ? (

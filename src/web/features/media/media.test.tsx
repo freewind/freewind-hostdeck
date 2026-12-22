@@ -1041,7 +1041,7 @@ describe("media feature pages", () => {
 
     expect(await screen.findByText("old-pic.jpg")).toBeTruthy()
     expect(
-      screen.getByRole("button", { name: "回收站", pressed: true })
+      screen.getByRole("tab", { name: "回收站", selected: true })
     ).toBeTruthy()
 
     // 进入多选并选择后，仅显示「永久删除」按钮
@@ -1058,7 +1058,7 @@ describe("media feature pages", () => {
     })
 
     // 点击切回媒体库
-    await user.click(screen.getByRole("button", { name: "媒体库" }))
+    await user.click(screen.getByRole("tab", { name: "媒体库" }))
     expect(onChangeSection).toHaveBeenCalledWith("library")
   })
 

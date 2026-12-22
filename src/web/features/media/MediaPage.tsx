@@ -1,5 +1,5 @@
-import { Button } from "@freewind-ui/primitives/button"
 import { Switch } from "@freewind-ui/primitives/switch"
+import { Tabs, TabsList, TabsTrigger } from "@freewind-ui/primitives/tabs"
 import type { MediaKind } from "@shared/media"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import {
@@ -62,86 +62,36 @@ export const MediaPageView = ({
       <div className="flex flex-wrap items-center gap-2.5">
         <PageHeader title="媒体库" />
         {onChangeSection ? (
-          <fieldset
-            aria-label="切换媒体库视图"
-            className="m-0 inline-flex items-center rounded-md border bg-muted/40 p-0.5"
+          <Tabs
+            value={section}
+            onValueChange={(next) => {
+              if (typeof next === "string")
+                onChangeSection(next as MediaSection)
+            }}
           >
-            <Button
-              type="button"
-              variant={section === "library" ? "secondary" : "ghost"}
-              size="sm"
-              aria-pressed={section === "library"}
-              onClick={() => onChangeSection("library")}
-              className={
-                section === "library"
-                  ? "bg-background text-foreground shadow-xs hover:bg-background"
-                  : "text-muted-foreground hover:text-foreground"
-              }
-            >
-              <Images className="size-3.5" aria-hidden="true" />
-              <span>媒体库</span>
-            </Button>
-            <Button
-              type="button"
-              variant={section === "favorites" ? "secondary" : "ghost"}
-              size="sm"
-              aria-pressed={section === "favorites"}
-              onClick={() => onChangeSection("favorites")}
-              className={
-                section === "favorites"
-                  ? "bg-background text-foreground shadow-xs hover:bg-background"
-                  : "text-muted-foreground hover:text-foreground"
-              }
-            >
-              <Heart className="size-3.5" aria-hidden="true" />
-              <span>收藏</span>
-            </Button>
-            <Button
-              type="button"
-              variant={section === "trash" ? "secondary" : "ghost"}
-              size="sm"
-              aria-pressed={section === "trash"}
-              onClick={() => onChangeSection("trash")}
-              className={
-                section === "trash"
-                  ? "bg-background text-foreground shadow-xs hover:bg-background"
-                  : "text-muted-foreground hover:text-foreground"
-              }
-            >
-              <Trash2 className="size-3.5" aria-hidden="true" />
-              <span>回收站</span>
-            </Button>
-            <Button
-              type="button"
-              variant={section === "thumbs" ? "secondary" : "ghost"}
-              size="sm"
-              aria-pressed={section === "thumbs"}
-              onClick={() => onChangeSection("thumbs")}
-              className={
-                section === "thumbs"
-                  ? "bg-background text-foreground shadow-xs hover:bg-background"
-                  : "text-muted-foreground hover:text-foreground"
-              }
-            >
-              <Image className="size-3.5" aria-hidden="true" />
-              <span>缩略图</span>
-            </Button>
-            <Button
-              type="button"
-              variant={section === "samples" ? "secondary" : "ghost"}
-              size="sm"
-              aria-pressed={section === "samples"}
-              onClick={() => onChangeSection("samples")}
-              className={
-                section === "samples"
-                  ? "bg-background text-foreground shadow-xs hover:bg-background"
-                  : "text-muted-foreground hover:text-foreground"
-              }
-            >
-              <LayoutGrid className="size-3.5" aria-hidden="true" />
-              <span>样图</span>
-            </Button>
-          </fieldset>
+            <TabsList aria-label="切换媒体库视图" className="flex-wrap">
+              <TabsTrigger value="library">
+                <Images aria-hidden="true" />
+                媒体库
+              </TabsTrigger>
+              <TabsTrigger value="favorites">
+                <Heart aria-hidden="true" />
+                收藏
+              </TabsTrigger>
+              <TabsTrigger value="trash">
+                <Trash2 aria-hidden="true" />
+                回收站
+              </TabsTrigger>
+              <TabsTrigger value="thumbs">
+                <Image aria-hidden="true" />
+                缩略图
+              </TabsTrigger>
+              <TabsTrigger value="samples">
+                <LayoutGrid aria-hidden="true" />
+                样图
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
         ) : null}
       </div>
       {section === "thumbs" || section === "samples" ? null : (

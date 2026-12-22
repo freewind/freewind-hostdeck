@@ -12,6 +12,7 @@ import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import { Input } from "@freewind-ui/primitives/input"
 import { Switch } from "@freewind-ui/primitives/switch"
+import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import {
   type MediaSampleGroup,
   type MediaVideoSamplesBody,
@@ -234,26 +235,21 @@ export const MediaSamplesPanel = () => {
               className="pl-8"
             />
           </div>
-          <div className="inline-flex items-center rounded-md border bg-muted/40 p-0.5">
-            <Button
-              type="button"
-              size="sm"
-              variant={filterMode === "all" ? "secondary" : "ghost"}
-              aria-pressed={filterMode === "all"}
-              onClick={() => setFilterMode("all")}
-            >
+          <ToggleGroup
+            size="sm"
+            value={[filterMode]}
+            onValueChange={(values) => {
+              const next = values[0]
+              if (next === "all" || next === "orphan") setFilterMode(next)
+            }}
+          >
+            <ToggleGroupItem value="all">
               全部 ({allItems.length})
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={filterMode === "orphan" ? "secondary" : "ghost"}
-              aria-pressed={filterMode === "orphan"}
-              onClick={() => setFilterMode("orphan")}
-            >
+            </ToggleGroupItem>
+            <ToggleGroupItem value="orphan">
               仅失联 ({data?.orphanCount ?? 0})
-            </Button>
-          </div>
+            </ToggleGroupItem>
+          </ToggleGroup>
         </div>
       </div>
 

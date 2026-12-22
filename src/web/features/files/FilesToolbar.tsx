@@ -14,6 +14,8 @@ import {
 } from "@freewind-ui/primitives/dropdown-menu"
 import { Input } from "@freewind-ui/primitives/input"
 import { Switch } from "@freewind-ui/primitives/switch"
+import { Tabs, TabsList, TabsTrigger } from "@freewind-ui/primitives/tabs"
+import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import {
   Tooltip,
   TooltipContent,
@@ -291,42 +293,31 @@ export const FilesToolbar = ({
 
         {/* 展示模式切换（全局统一：列表 / 相册 / 树形） */}
         {isDisksView ? null : (
-          <fieldset
+          <ToggleGroup
+            size="sm"
             aria-label="展示模式"
-            className="m-0 inline-flex items-center rounded-md border bg-muted/40 p-0.5"
+            value={[viewMode]}
+            onValueChange={(values) => {
+              const next = values[0]
+              if (next) onViewModeChange(next as FinderViewMode)
+            }}
           >
-            {VIEW_MODE_ITEMS.map(({ mode, label, shortcut, icon: Icon }) => {
-              const active = viewMode === mode
-              return (
-                <Tooltip key={mode}>
-                  <TooltipTrigger
-                    render={
-                      <Button
-                        type="button"
-                        variant={active ? "secondary" : "ghost"}
-                        size="sm"
-                        aria-label={`${label}视图`}
-                        aria-pressed={active}
-                        onClick={() => onViewModeChange(mode)}
-                        className={cn(
-                          "gap-1 px-2",
-                          active
-                            ? "bg-background text-foreground shadow-xs hover:bg-background"
-                            : "text-muted-foreground hover:text-foreground"
-                        )}
-                      >
-                        <Icon className="size-3.5" aria-hidden="true" />
-                        <span className="hidden sm:inline">{label}</span>
-                      </Button>
-                    }
-                  />
-                  <TooltipContent>
-                    {label}视图 ({shortcut})
-                  </TooltipContent>
-                </Tooltip>
-              )
-            })}
-          </fieldset>
+            {VIEW_MODE_ITEMS.map(({ mode, label, shortcut, icon: Icon }) => (
+              <Tooltip key={mode}>
+                <TooltipTrigger
+                  render={
+                    <ToggleGroupItem value={mode} aria-label={`${label}视图`}>
+                      <Icon aria-hidden="true" />
+                      <span className="hidden sm:inline">{label}</span>
+                    </ToggleGroupItem>
+                  }
+                />
+                <TooltipContent>
+                  {label}视图 ({shortcut})
+                </TooltipContent>
+              </Tooltip>
+            ))}
+          </ToggleGroup>
         )}
 
         {/* 排序菜单（树形视图自带独立排序条，列表与相册视图显示这里） */}
@@ -635,32 +626,20 @@ export const FilesToolbar = ({
       {searchExpanded || hasSearchFilter ? (
         <div className="flex flex-wrap items-center gap-2 border-t bg-background/70 px-3 py-1.5 text-xs">
           <span className="font-medium text-muted-foreground">范围:</span>
-          <div className="flex items-center rounded border bg-muted/40 p-0.5">
-            <button
-              type="button"
-              className={cn(
-                "cursor-pointer rounded px-2 py-0.5 transition",
-                search.scope === "global"
-                  ? "bg-background font-medium shadow-2xs"
-                  : "text-muted-foreground"
-              )}
-              onClick={() => onSearchChange({ scope: "global" })}
-            >
-              整个磁盘
-            </button>
-            <button
-              type="button"
-              className={cn(
-                "cursor-pointer rounded px-2 py-0.5 transition",
-                search.scope === "current"
-                  ? "bg-background font-medium shadow-2xs"
-                  : "text-muted-foreground"
-              )}
-              onClick={() => onSearchChange({ scope: "current" })}
-            >
-              当前目录
-            </button>
-          </div>
+          <ToggleGroup
+            size="sm"
+            aria-label="搜索范围"
+            value={[search.scope]}
+            onValueChange={(values) => {
+              const next = values[0]
+              if (next === "global" || next === "current") {
+                onSearchChange({ scope: next })
+              }
+            }}
+          >
+            <ToggleGroupItem value="global">整个磁盘</ToggleGroupItem>
+            <ToggleGroupItem value="current">当前目录</ToggleGroupItem>
+          </ToggleGroup>
 
           <DropdownMenu>
             <DropdownMenuTrigger
@@ -756,42 +735,46 @@ export const FilesToolbar = ({
       ) : null}
 
       {/* 多标签页栏 */}
-      <div className="flex items-center gap-1 overflow-x-auto border-t bg-muted/35 px-2 py-1">
-        {tabs.map((tab) => {
-          const active = tab.id === activeTab.id
-          const tabTitle = getLocationTitle(tab.location)
-          return (
-            <div
-              key={tab.id}
-              className={cn(
-                "group flex max-w-44 shrink-0 items-center gap-1 rounded-md border px-2.5 py-0.5 text-xs transition",
-                active
-                  ? "border-border bg-background font-medium shadow-2xs"
-                  : "border-transparent text-muted-foreground hover:bg-background/60"
-              )}
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={active}
-                className="min-w-0 flex-1 cursor-pointer truncate text-left"
-                onClick={() => onSwitchTab(tab.id)}
-              >
-                {tabTitle}
-              </button>
-              {tabs.length > 1 ? (
-                <button
-                  type="button"
-                  aria-label={`关闭标签页 ${tabTitle}`}
-                  className="rounded p-0.5 opacity-60 hover:bg-muted hover:opacity-100"
-                  onClick={() => onCloseTab(tab.id)}
+      <div className="flex items-center gap-1.5 overflow-x-auto border-t px-2 py-1">
+        <Tabs
+          value={activeTab.id}
+          onValueChange={(next) => {
+            if (typeof next === "string") onSwitchTab(next)
+          }}
+          className="min-w-0"
+        >
+          <TabsList className="max-w-full overflow-x-auto">
+            {tabs.map((tab) => {
+              const tabTitle = getLocationTitle(tab.location)
+              return (
+                <div
+                  key={tab.id}
+                  className={cn(
+                    "group inline-flex max-w-44 shrink-0 items-center rounded-[var(--radius-sm)] transition-colors hover:bg-accent has-[[data-active]]:bg-selected",
+                    tabs.length > 1 && "pr-1"
+                  )}
                 >
-                  <X className="size-3" />
-                </button>
-              ) : null}
-            </div>
-          )
-        })}
+                  <TabsTrigger
+                    value={tab.id}
+                    className="min-w-0 flex-1 justify-start bg-transparent hover:bg-transparent data-[active]:bg-transparent data-[active]:hover:bg-transparent"
+                  >
+                    <span className="truncate">{tabTitle}</span>
+                  </TabsTrigger>
+                  {tabs.length > 1 ? (
+                    <button
+                      type="button"
+                      aria-label={`关闭标签页 ${tabTitle}`}
+                      className="shrink-0 rounded p-0.5 text-muted-foreground opacity-60 hover:bg-background/60 hover:text-foreground hover:opacity-100"
+                      onClick={() => onCloseTab(tab.id)}
+                    >
+                      <X className="size-3" />
+                    </button>
+                  ) : null}
+                </div>
+              )
+            })}
+          </TabsList>
+        </Tabs>
         <Button
           type="button"
           variant="ghost"
