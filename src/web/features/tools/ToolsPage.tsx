@@ -11,7 +11,6 @@ import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Alert, AlertDescription, AlertTitle } from "@web/components/ui/alert"
 import { Badge } from "@web/components/ui/badge"
 import { Button } from "@web/components/ui/button"
-import { Card, CardContent } from "@web/components/ui/card"
 import {
   Empty,
   EmptyDescription,
@@ -98,44 +97,46 @@ export const ToolsPage = () => {
 
   const filteredTools = useMemo(() => {
     const needle = keyword.trim().toLowerCase()
-    return tools.filter((item) => {
-      if (hideNotApplicable && !item.applicable) return false
-      if (category !== "all" && item.category !== category) return false
-      if (statusFilter === "project" && !item.usedByProject) return false
-      if (statusFilter === "missing" && (!item.applicable || item.installed)) {
-        return false
-      }
-      if (statusFilter === "installed" && !item.installed) return false
-      if (!needle) return true
-      return [
-        item.name,
-        item.bin,
-        item.id,
-        item.description,
-        item.usedBy.join(" "),
-        item.path ?? "",
-        item.installCommand ?? "",
-        TOOL_CATEGORY_LABELS[item.category],
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(needle)
-    })
+    const categoryOrder = new Map<ToolCategory, number>(
+      TOOL_CATEGORY_ORDER.map((c, idx) => [c, idx])
+    )
+    return tools
+      .filter((item) => {
+        if (hideNotApplicable && !item.applicable) return false
+        if (category !== "all" && item.category !== category) return false
+        if (statusFilter === "project" && !item.usedByProject) return false
+        if (
+          statusFilter === "missing" &&
+          (!item.applicable || item.installed)
+        ) {
+          return false
+        }
+        if (statusFilter === "installed" && !item.installed) return false
+        if (!needle) return true
+        return [
+          item.name,
+          item.bin,
+          item.id,
+          item.description,
+          item.usedBy.join(" "),
+          item.path ?? "",
+          item.installCommand ?? "",
+          TOOL_CATEGORY_LABELS[item.category],
+        ]
+          .join(" ")
+          .toLowerCase()
+          .includes(needle)
+      })
+      .sort((a, b) => {
+        const ca = categoryOrder.get(a.category) ?? 99
+        const cb = categoryOrder.get(b.category) ?? 99
+        if (ca !== cb) return ca - cb
+        if (a.usedByProject !== b.usedByProject) {
+          return a.usedByProject ? -1 : 1
+        }
+        return a.name.localeCompare(b.name)
+      })
   }, [tools, keyword, category, statusFilter, hideNotApplicable])
-
-  const groupedTools = useMemo(() => {
-    const map = new Map<ToolCategory, ToolStatusItem[]>()
-    for (const item of filteredTools) {
-      const list = map.get(item.category) ?? []
-      list.push(item)
-      map.set(item.category, list)
-    }
-    return TOOL_CATEGORY_ORDER.filter((key) => map.has(key)).map((key) => ({
-      category: key,
-      label: TOOL_CATEGORY_LABELS[key],
-      items: map.get(key) ?? [],
-    }))
-  }, [filteredTools])
 
   const handleRefresh = async () => {
     if (refreshing) return
@@ -187,6 +188,26 @@ export const ToolsPage = () => {
         <div className="flex flex-wrap items-center gap-2">
           <Wrench className="size-4" />
           <PageHeader title="常用工具" loading={overviewQuery.isLoading} />
+          {summary ? (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-muted-foreground">
+              <span>适用 {summary.total}</span>
+              <span className="text-emerald-600 dark:text-emerald-400">
+                已装 {summary.installed}
+              </span>
+              <span
+                className={
+                  summary.missing > 0
+                    ? "text-amber-600 dark:text-amber-400"
+                    : undefined
+                }
+              >
+                缺失 {summary.missing}
+              </span>
+              <span>
+                项目 {summary.projectInstalled}/{summary.projectTotal}
+              </span>
+            </div>
+          ) : null}
           <div className="ml-auto flex flex-wrap items-center gap-2">
             {data ? (
               <>
@@ -277,7 +298,7 @@ export const ToolsPage = () => {
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden p-4">
         {overviewQuery.isError ? (
           <Alert variant="destructive">
             <TriangleAlert className="size-4" />
@@ -306,60 +327,9 @@ export const ToolsPage = () => {
           </Alert>
         ) : null}
 
-        {summary ? (
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <Card size="sm">
-              <CardContent className="flex flex-col gap-0.5 py-2.5">
-                <span className="text-xs text-muted-foreground">
-                  适用工具总数
-                </span>
-                <span className="font-mono text-lg font-semibold">
-                  {summary.total}
-                </span>
-              </CardContent>
-            </Card>
-            <Card size="sm">
-              <CardContent className="flex flex-col gap-0.5 py-2.5">
-                <span className="text-xs text-muted-foreground">已安装</span>
-                <span className="font-mono text-lg font-semibold text-emerald-600 dark:text-emerald-400">
-                  {summary.installed}
-                </span>
-              </CardContent>
-            </Card>
-            <Card size="sm">
-              <CardContent className="flex flex-col gap-0.5 py-2.5">
-                <span className="text-xs text-muted-foreground">未安装</span>
-                <span
-                  className={
-                    summary.missing > 0
-                      ? "font-mono text-lg font-semibold text-amber-600 dark:text-amber-400"
-                      : "font-mono text-lg font-semibold"
-                  }
-                >
-                  {summary.missing}
-                </span>
-              </CardContent>
-            </Card>
-            <Card size="sm">
-              <CardContent className="flex flex-col gap-0.5 py-2.5">
-                <span className="text-xs text-muted-foreground">项目依赖</span>
-                <span className="font-mono text-lg font-semibold">
-                  {summary.projectInstalled}/{summary.projectTotal}
-                </span>
-              </CardContent>
-            </Card>
-          </div>
-        ) : null}
+        {overviewQuery.isLoading ? <Skeleton className="h-96 w-full" /> : null}
 
-        {overviewQuery.isLoading ? (
-          <div className="flex flex-col gap-2">
-            <Skeleton className="h-24 w-full" />
-            <Skeleton className="h-24 w-full" />
-            <Skeleton className="h-24 w-full" />
-          </div>
-        ) : null}
-
-        {data && groupedTools.length === 0 ? (
+        {data && filteredTools.length === 0 ? (
           <Empty>
             <EmptyHeader>
               <EmptyTitle>没有匹配的工具</EmptyTitle>
@@ -370,45 +340,75 @@ export const ToolsPage = () => {
           </Empty>
         ) : null}
 
-        {groupedTools.map((group) => (
-          <section key={group.category} className="flex flex-col gap-2">
-            <div className="flex items-center gap-2">
-              <h2 className="text-xs font-semibold text-muted-foreground">
-                {group.label}
-              </h2>
-              <Badge variant="secondary" className="font-mono">
-                {group.items.filter((item) => item.installed).length}/
-                {group.items.filter((item) => item.applicable).length}
-              </Badge>
-            </div>
-
-            <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
-              {group.items.map((tool) => {
-                const installing = installingIds.has(tool.id)
-                return (
-                  <Card key={tool.id} size="sm" className="min-w-0">
-                    <CardContent className="flex flex-col gap-2 py-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-mono text-sm font-semibold">
+        {data && filteredTools.length > 0 ? (
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border bg-background">
+            <div className="min-h-0 min-w-0 flex-1 overflow-auto">
+              <table className="w-full min-w-[760px] border-collapse text-xs">
+                <thead className="sticky top-0 z-10 bg-background shadow-[0_1px_0_0_var(--color-border)]">
+                  <tr className="text-left text-muted-foreground">
+                    <th className="whitespace-nowrap px-3 py-2 font-medium">
+                      工具 / 命令（{filteredTools.length}）
+                    </th>
+                    <th className="whitespace-nowrap px-3 py-2 font-medium">
+                      分类
+                    </th>
+                    <th className="px-3 py-2 font-medium">简介</th>
+                    <th className="whitespace-nowrap px-3 py-2 font-medium">
+                      状态
+                    </th>
+                    <th className="whitespace-nowrap px-3 py-2 font-medium">
+                      版本 / 路径
+                    </th>
+                    <th className="whitespace-nowrap px-3 py-2 text-right font-medium">
+                      安装 / 操作
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredTools.map((tool) => {
+                    const installing = installingIds.has(tool.id)
+                    return (
+                      <tr
+                        key={tool.id}
+                        className="border-b transition-colors last:border-b-0 hover:bg-muted/40"
+                      >
+                        <td className="whitespace-nowrap px-3 py-2 align-middle">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-mono font-semibold">
                               {tool.name}
                             </span>
                             {tool.name !== tool.bin ? (
-                              <span className="font-mono text-xs text-muted-foreground">
+                              <span className="font-mono text-[11px] text-muted-foreground">
                                 {tool.bin}
                               </span>
                             ) : null}
                             {tool.usedByProject ? (
-                              <Badge variant="secondary">项目依赖</Badge>
+                              <Badge
+                                variant="secondary"
+                                className="text-[10px]"
+                              >
+                                项目依赖
+                              </Badge>
                             ) : null}
                           </div>
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            {tool.description}
-                          </p>
-                        </div>
+                        </td>
 
-                        <div className="shrink-0">
+                        <td className="whitespace-nowrap px-3 py-2 align-middle text-muted-foreground">
+                          {TOOL_CATEGORY_LABELS[tool.category]}
+                        </td>
+
+                        <td className="max-w-sm px-3 py-2 align-middle">
+                          <div className="text-foreground">
+                            {tool.description}
+                          </div>
+                          {tool.usedBy.length > 0 ? (
+                            <div className="mt-0.5 text-[11px] text-muted-foreground">
+                              用于：{tool.usedBy.join("、")}
+                            </div>
+                          ) : null}
+                        </td>
+
+                        <td className="whitespace-nowrap px-3 py-2 align-middle">
                           {!tool.applicable ? (
                             <Badge variant="outline">不适用</Badge>
                           ) : tool.installed ? (
@@ -428,121 +428,110 @@ export const ToolsPage = () => {
                               未安装
                             </Badge>
                           )}
-                        </div>
-                      </div>
+                        </td>
 
-                      {tool.usedBy.length > 0 ? (
-                        <div className="flex flex-wrap items-center gap-1">
-                          <span className="text-[11px] text-muted-foreground">
-                            用于：
-                          </span>
-                          {tool.usedBy.map((feature) => (
-                            <Badge
-                              key={feature}
-                              variant="outline"
-                              className="text-[11px]"
-                            >
-                              {feature}
-                            </Badge>
-                          ))}
-                        </div>
-                      ) : null}
-
-                      {tool.installed ? (
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-muted-foreground">
-                          {tool.version ? (
-                            <span>版本：{tool.version}</span>
-                          ) : null}
-                          {tool.path ? (
-                            <span className="truncate" title={tool.path}>
-                              {tool.path}
+                        <td className="max-w-60 px-3 py-2 align-middle font-mono text-[11px] text-muted-foreground">
+                          {tool.installed ? (
+                            <div className="flex flex-col gap-0.5">
+                              {tool.version ? (
+                                <span className="text-foreground">
+                                  {tool.version}
+                                </span>
+                              ) : null}
+                              {tool.path ? (
+                                <span className="truncate" title={tool.path}>
+                                  {tool.path}
+                                </span>
+                              ) : (
+                                <span>—</span>
+                              )}
+                            </div>
+                          ) : tool.applicable ? (
+                            <span>—</span>
+                          ) : (
+                            <span>
+                              仅限{" "}
+                              {tool.platforms
+                                ?.map((p) =>
+                                  p === "darwin" ? "macOS" : "Linux"
+                                )
+                                .join(" / ")}
                             </span>
-                          ) : null}
-                        </div>
-                      ) : tool.applicable ? (
-                        <div className="flex flex-col gap-1.5 pt-0.5">
-                          {tool.installNote && !tool.installable ? (
-                            <p className="text-[11px] text-muted-foreground">
-                              {tool.installNote}
-                            </p>
-                          ) : null}
-                          <div className="flex flex-wrap items-center gap-2">
-                            {tool.installCommand ? (
-                              <div className="flex min-w-0 flex-1 items-center gap-1 rounded border bg-muted/40 px-2 py-1">
-                                <code className="min-w-0 flex-1 truncate font-mono text-[11px]">
-                                  {tool.installCommand}
-                                </code>
+                          )}
+                        </td>
+
+                        <td className="whitespace-nowrap px-3 py-2 text-right align-middle">
+                          {tool.installed || !tool.applicable ? (
+                            <span className="text-muted-foreground">—</span>
+                          ) : (
+                            <div className="flex items-center justify-end gap-1.5">
+                              {tool.installCommand ? (
+                                <div className="flex items-center gap-1 rounded border bg-muted/40 px-2 py-0.5">
+                                  <code className="max-w-44 truncate font-mono text-[11px]">
+                                    {tool.installCommand}
+                                  </code>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-xs"
+                                    aria-label={`复制 ${tool.name} 安装命令`}
+                                    title="复制安装命令"
+                                    onClick={() =>
+                                      void copyText(
+                                        tool.installCommand ?? "",
+                                        `「${tool.name}」安装命令`
+                                      )
+                                    }
+                                  >
+                                    <Copy className="size-3" />
+                                  </Button>
+                                </div>
+                              ) : null}
+                              {tool.installable ? (
                                 <Button
                                   type="button"
-                                  variant="ghost"
-                                  size="icon-xs"
-                                  aria-label={`复制 ${tool.name} 安装命令`}
-                                  title="复制安装命令"
-                                  onClick={() =>
-                                    void copyText(
-                                      tool.installCommand ?? "",
-                                      `「${tool.name}」安装命令`
-                                    )
-                                  }
+                                  size="xs"
+                                  disabled={installing}
+                                  title={tool.installCommand ?? undefined}
+                                  onClick={() => void handleInstall(tool)}
                                 >
-                                  <Copy className="size-3" />
+                                  {installing ? (
+                                    <>
+                                      <Loader2
+                                        className="size-3 animate-spin"
+                                        aria-hidden="true"
+                                      />
+                                      安装中…
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Download
+                                        className="size-3"
+                                        aria-hidden="true"
+                                      />
+                                      安装
+                                    </>
+                                  )}
                                 </Button>
-                              </div>
-                            ) : null}
-
-                            {tool.installable ? (
-                              <Button
-                                type="button"
-                                size="sm"
-                                disabled={installing}
-                                title={tool.installCommand ?? undefined}
-                                onClick={() => void handleInstall(tool)}
-                              >
-                                {installing ? (
-                                  <>
-                                    <Loader2
-                                      className="size-3.5 animate-spin"
-                                      aria-hidden="true"
-                                    />
-                                    安装中…
-                                  </>
-                                ) : (
-                                  <>
-                                    <Download
-                                      className="size-3.5"
-                                      aria-hidden="true"
-                                    />
-                                    安装
-                                  </>
-                                )}
-                              </Button>
-                            ) : (
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                disabled
-                              >
-                                手动安装
-                              </Button>
-                            )}
-                          </div>
-                        </div>
-                      ) : (
-                        <p className="text-[11px] text-muted-foreground">
-                          仅适用于{" "}
-                          {tool.platforms
-                            ?.map((p) => (p === "darwin" ? "macOS" : "Linux"))
-                            .join(" / ")}
-                        </p>
-                      )}
-                    </CardContent>
-                  </Card>
-                )
-              })}
+                              ) : (
+                                <span
+                                  className="text-[11px] text-muted-foreground"
+                                  title={tool.installNote ?? undefined}
+                                >
+                                  手动安装
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
             </div>
-          </section>
-        ))}
+          </div>
+        ) : null}
       </div>
     </div>
   )
