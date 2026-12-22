@@ -3,6 +3,7 @@ import {
   AlertDescription,
   AlertTitle,
 } from "@freewind-ui/primitives/alert"
+import { Input } from "@freewind-ui/primitives/input"
 import {
   Table,
   TableBody,
@@ -23,14 +24,7 @@ import {
   TABLE_PAGE_SIZE,
   TablePagination,
 } from "@web/components/custom/TablePagination"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@web/components/ui/input-group"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
-import { X } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import { bytesText, GeoIntro, HeaderHelp } from "./geo-shared"
 import {
@@ -96,32 +90,22 @@ const GeoSiteView = (props: { clientKind?: FlClashClientKind }) => {
           <p className="text-xs break-all text-muted-foreground">
             {`${data.path} · ${bytesText(data.size)} · 更新于 ${formatTimestamp(data.modified)} · 共 ${data.totalCategories} 个分类、${data.totalDomains} 条域名`}
           </p>
-          <InputGroup className="max-w-sm">
-            <InputGroupInput
-              autoFocus={autoFocusSearch}
-              value={keyword}
-              onChange={(event) => {
-                setKeyword(event.target.value)
-                setPage(1)
-              }}
-              placeholder="按分类名过滤，如 cn、openai、google"
-              aria-label="按分类名过滤"
-            />
-            {keyword === "" ? null : (
-              <InputGroupAddon align="inline-end">
-                <InputGroupButton
-                  size="icon-xs"
-                  aria-label="清除搜索"
-                  onClick={() => {
-                    setKeyword("")
-                    setPage(1)
-                  }}
-                >
-                  <X aria-hidden="true" />
-                </InputGroupButton>
-              </InputGroupAddon>
-            )}
-          </InputGroup>
+          <Input
+            className="max-w-sm"
+            autoFocus={autoFocusSearch}
+            value={keyword}
+            onChange={(event) => {
+              setKeyword(event.target.value)
+              setPage(1)
+            }}
+            placeholder="按分类名过滤，如 cn、openai、google"
+            aria-label="按分类名过滤"
+            clearLabel="清除搜索"
+            onClear={() => {
+              setKeyword("")
+              setPage(1)
+            }}
+          />
           <div className="max-h-[65vh] overflow-auto">
             <Table>
               <TableHeader>
@@ -233,32 +217,22 @@ const GeoIpDatView = () => {
           <p className="text-xs break-all text-muted-foreground">
             {`${data.path} · ${bytesText(data.size)} · 更新于 ${formatTimestamp(data.modified)} · 共 ${data.totalCategories} 个分类、${data.totalCidrs} 条网段`}
           </p>
-          <InputGroup className="max-w-sm">
-            <InputGroupInput
-              autoFocus={autoFocusSearch}
-              value={keyword}
-              onChange={(event) => {
-                setKeyword(event.target.value)
-                setPage(1)
-              }}
-              placeholder="按国家码过滤，如 cn、us、jp"
-              aria-label="按国家码过滤"
-            />
-            {keyword === "" ? null : (
-              <InputGroupAddon align="inline-end">
-                <InputGroupButton
-                  size="icon-xs"
-                  aria-label="清除搜索"
-                  onClick={() => {
-                    setKeyword("")
-                    setPage(1)
-                  }}
-                >
-                  <X aria-hidden="true" />
-                </InputGroupButton>
-              </InputGroupAddon>
-            )}
-          </InputGroup>
+          <Input
+            className="max-w-sm"
+            autoFocus={autoFocusSearch}
+            value={keyword}
+            onChange={(event) => {
+              setKeyword(event.target.value)
+              setPage(1)
+            }}
+            placeholder="按国家码过滤，如 cn、us、jp"
+            aria-label="按国家码过滤"
+            clearLabel="清除搜索"
+            onClear={() => {
+              setKeyword("")
+              setPage(1)
+            }}
+          />
           <div className="max-h-[65vh] overflow-auto">
             <Table>
               <TableHeader>
@@ -375,32 +349,22 @@ const MmdbView = (props: {
           <p className="text-xs break-all text-muted-foreground">
             {`${data.path} · ${bytesText(data.size)} · 更新于 ${formatTimestamp(data.modified)} · ${data.meta.databaseType} · 共 ${data.totalNetworks} 条网段、${data.totalGroups} 个分组（展示前 ${data.groups.length} 个）`}
           </p>
-          <InputGroup className="max-w-sm">
-            <InputGroupInput
-              autoFocus={autoFocusSearch}
-              value={keyword}
-              onChange={(event) => {
-                setKeyword(event.target.value)
-                setPage(1)
-              }}
-              placeholder={`按${keyLabel}或${subLabel}过滤`}
-              aria-label={`按${keyLabel}或${subLabel}过滤`}
-            />
-            {keyword === "" ? null : (
-              <InputGroupAddon align="inline-end">
-                <InputGroupButton
-                  size="icon-xs"
-                  aria-label="清除搜索"
-                  onClick={() => {
-                    setKeyword("")
-                    setPage(1)
-                  }}
-                >
-                  <X aria-hidden="true" />
-                </InputGroupButton>
-              </InputGroupAddon>
-            )}
-          </InputGroup>
+          <Input
+            className="max-w-sm"
+            autoFocus={autoFocusSearch}
+            value={keyword}
+            onChange={(event) => {
+              setKeyword(event.target.value)
+              setPage(1)
+            }}
+            placeholder={`按${keyLabel}或${subLabel}过滤`}
+            aria-label={`按${keyLabel}或${subLabel}过滤`}
+            clearLabel="清除搜索"
+            onClear={() => {
+              setKeyword("")
+              setPage(1)
+            }}
+          />
           <div className="max-h-[65vh] overflow-auto">
             <Table>
               <TableHeader>

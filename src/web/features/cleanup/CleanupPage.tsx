@@ -25,6 +25,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@freewind-ui/primitives/empty"
+import { Input } from "@freewind-ui/primitives/input"
 import { Progress } from "@freewind-ui/primitives/progress"
 import {
   Select,
@@ -58,12 +59,6 @@ import { useQueryClient } from "@tanstack/react-query"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { WideDialogContent } from "@web/components/custom/WideDialog"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@web/components/ui/input-group"
 import { registerTaskCompletion } from "@web/features/tasks/completion"
 import { useActiveTasks } from "@web/features/tasks/queries"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
@@ -88,7 +83,6 @@ import {
   Trash2,
   TriangleAlert,
   Wrench,
-  X,
 } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
@@ -1214,26 +1208,13 @@ export const CleanupPage = () => {
 
               {/* 弹窗内快捷操作与进度 */}
               <div className="flex shrink-0 flex-wrap items-center gap-2">
-                <InputGroup className="min-w-48 flex-1">
-                  <InputGroupAddon>
-                    <Search />
-                  </InputGroupAddon>
-                  <InputGroupInput
-                    value={searchText}
-                    onChange={(e) => setSearchText(e.target.value)}
-                    placeholder="搜索项目名、路径或说明…"
-                  />
-                  {searchText ? (
-                    <InputGroupAddon align="inline-end">
-                      <InputGroupButton
-                        aria-label="清空搜索"
-                        onClick={() => setSearchText("")}
-                      >
-                        <X />
-                      </InputGroupButton>
-                    </InputGroupAddon>
-                  ) : null}
-                </InputGroup>
+                <Input
+                  startAddon={<Search aria-hidden="true" />}
+                  className="min-w-48 flex-1"
+                  value={searchText}
+                  onChange={(e) => setSearchText(e.target.value)}
+                  placeholder="搜索项目名、路径或说明…"
+                />
                 <Select
                   value={sortMode}
                   onValueChange={(v) => setSortMode(v as SortMode)}

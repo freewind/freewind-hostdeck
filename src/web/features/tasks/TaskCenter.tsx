@@ -1,6 +1,14 @@
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@freewind-ui/primitives/dialog"
+import {
   Empty,
   EmptyDescription,
   EmptyHeader,
@@ -8,14 +16,6 @@ import {
 } from "@freewind-ui/primitives/empty"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { describeError } from "@shared/format"
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@web/components/ui/sheet"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { usePwaStatus } from "@web/hooks/use-pwa-status"
 import { Clock } from "lucide-react"
@@ -42,8 +42,8 @@ export const TaskCenter = () => {
   const recovery = useTaskRecovery(online)
 
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger
         render={
           <Button
             variant="outline"
@@ -56,13 +56,13 @@ export const TaskCenter = () => {
           </Button>
         }
       />
-      <SheetContent side="right">
-        <SheetHeader>
-          <SheetTitle>任务</SheetTitle>
-          <SheetDescription>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>任务</DialogTitle>
+          <DialogDescription>
             耗时操作在后台执行，这里显示真实的处理进度。
-          </SheetDescription>
-        </SheetHeader>
+          </DialogDescription>
+        </DialogHeader>
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 pb-4">
           {!online ? (
             <p className="text-muted-foreground">
@@ -108,7 +108,7 @@ export const TaskCenter = () => {
             <TaskCard key={task.id} task={task} />
           ))}
         </div>
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   )
 }

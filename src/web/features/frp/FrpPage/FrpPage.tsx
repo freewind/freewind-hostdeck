@@ -25,6 +25,7 @@ import {
   DropdownMenuTrigger,
 } from "@freewind-ui/primitives/dropdown-menu"
 import { Field, FieldContent, FieldLabel } from "@freewind-ui/primitives/field"
+import { Input } from "@freewind-ui/primitives/input"
 import { Separator } from "@freewind-ui/primitives/separator"
 import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import {
@@ -38,11 +39,6 @@ import { ActionButton } from "@web/components/custom/ActionButton"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@web/components/ui/input-group"
 import { useFrp } from "@web/features/frp/useFrp"
 import { useEditProtection } from "@web/hooks/use-edit-protection"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
@@ -243,17 +239,14 @@ export const FrpPage = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <InputGroup className="w-full md:w-80">
-            <InputGroupAddon>
-              <Search aria-hidden="true" />
-            </InputGroupAddon>
-            <InputGroupInput
-              autoFocus={autoFocusSearch}
-              value={model.search}
-              onChange={(event) => model.setSearch(event.target.value)}
-              placeholder="搜索隧道名、本地或远程端口"
-            />
-          </InputGroup>
+          <Input
+            startAddon={<Search aria-hidden="true" />}
+            className="w-full md:w-80"
+            autoFocus={autoFocusSearch}
+            value={model.search}
+            onChange={(event) => model.setSearch(event.target.value)}
+            placeholder="搜索隧道名、本地或远程端口"
+          />
           {isDesktop ? (
             <ToggleGroup
               value={[model.typeFilter]}

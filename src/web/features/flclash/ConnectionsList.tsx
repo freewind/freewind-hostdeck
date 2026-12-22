@@ -11,18 +11,13 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@freewind-ui/primitives/collapsible"
+import { Input } from "@freewind-ui/primitives/input"
 import type { FlClashConnection } from "@shared/api-contract"
 import { describeError, formatBytes } from "@shared/format"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@web/components/ui/input-group"
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
-import { Trash2, X } from "lucide-react"
+import { Trash2 } from "lucide-react"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
 import {
@@ -121,26 +116,14 @@ export const ConnectionsList = ({
         </Button>
       </CardHeader>
       <CardContent className="space-y-3">
-        <InputGroup className="max-w-sm">
-          <InputGroupInput
-            autoFocus={autoFocusSearch}
-            value={search}
-            placeholder="过滤目标域名、进程、规则或出口链"
-            aria-label="过滤活动连接"
-            onChange={(event) => setSearch(event.target.value)}
-          />
-          {search === "" ? null : (
-            <InputGroupAddon align="inline-end">
-              <InputGroupButton
-                size="icon-xs"
-                aria-label="清除搜索"
-                onClick={() => setSearch("")}
-              >
-                <X aria-hidden="true" />
-              </InputGroupButton>
-            </InputGroupAddon>
-          )}
-        </InputGroup>
+        <Input
+          className="max-w-sm"
+          autoFocus={autoFocusSearch}
+          value={search}
+          placeholder="过滤目标域名、进程、规则或出口链"
+          aria-label="过滤活动连接"
+          onChange={(event) => setSearch(event.target.value)}
+        />
 
         {filtered.length === 0 ? (
           <p className="text-sm text-muted-foreground">

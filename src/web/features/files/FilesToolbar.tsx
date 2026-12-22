@@ -21,12 +21,6 @@ import {
 } from "@freewind-ui/primitives/tooltip"
 import type { FsIndexBrowseKind, FsIndexBrowseMode } from "@shared/api-contract"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@web/components/ui/input-group"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import { cn } from "@web/lib/utils"
 import {
@@ -591,44 +585,36 @@ export const FilesToolbar = ({
 
         {/* 右侧：本机索引搜索框 + 检验器按钮 */}
         <div className="ml-auto flex min-w-0 items-center gap-1.5">
-          <InputGroup className="h-7 w-44 sm:w-64">
-            <InputGroupAddon>
-              <Search aria-hidden="true" />
-            </InputGroupAddon>
-            <InputGroupInput
-              autoFocus={autoFocusSearch}
-              ref={searchInputRef}
-              value={search.query}
-              onChange={(event) =>
-                onSearchChange({ query: event.target.value })
-              }
-              placeholder="索引搜索 (⌘F)"
-              className="text-xs"
-              aria-label="本机索引搜索"
-            />
-            <InputGroupAddon align="inline-end">
-              {hasSearchFilter ? (
-                <InputGroupButton
-                  size="icon-xs"
-                  onClick={onClearSearch}
-                  aria-label="清空搜索"
-                >
-                  <X aria-hidden="true" />
-                </InputGroupButton>
-              ) : null}
-              <InputGroupButton
-                size="icon-xs"
+          <Input
+            startAddon={<Search aria-hidden="true" />}
+            clearable={hasSearchFilter}
+            onClear={hasSearchFilter ? onClearSearch : undefined}
+            clearLabel="清空搜索"
+            endAddon={
+              <Button
+                type="button"
+                size="icon-sm"
                 variant={
                   searchExpanded || hasSearchFilter ? "secondary" : "ghost"
                 }
                 onClick={onToggleSearchExpanded}
                 aria-label="高级筛选"
                 title="展开索引高级筛选"
+                className="size-5 p-0"
               >
-                <SlidersHorizontal aria-hidden="true" />
-              </InputGroupButton>
-            </InputGroupAddon>
-          </InputGroup>
+                <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+              </Button>
+            }
+            className="h-7 w-44 sm:w-64"
+            size="sm"
+            autoFocus={autoFocusSearch}
+            ref={searchInputRef}
+            value={search.query}
+            onChange={(event) => onSearchChange({ query: event.target.value })}
+            placeholder="索引搜索 (⌘F)"
+            inputClassName="text-xs"
+            aria-label="本机索引搜索"
+          />
 
           {isDisksView ? null : (
             <Button

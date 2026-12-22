@@ -1,5 +1,10 @@
 import { RestartButton } from "@freewind-ui/components/restart-button"
 import { Button } from "@freewind-ui/primitives/button"
+import {
+  SidebarInset,
+  SidebarProvider,
+  SidebarTrigger,
+} from "@freewind-ui/primitives/sidebar"
 import { restartSelfSystemService, setActiveHostId } from "@shared/client-api"
 import { FEATURE_KEYS, FEATURE_LABELS, type FeatureKey } from "@shared/features"
 import { describeError } from "@shared/format"
@@ -20,11 +25,6 @@ import {
 import { DesktopResizableShell } from "@web/components/custom/DesktopResizableShell"
 import { ExpiryDatePicker } from "@web/components/custom/ExpiryDatePicker"
 import { HostIconPicker } from "@web/components/custom/HostIconPicker"
-import {
-  SidebarInset,
-  SidebarProvider,
-  SidebarTrigger,
-} from "@web/components/ui/sidebar"
 import { AiAssistantButton } from "@web/features/ai-assistant/AiAssistantButton"
 import { AiAssistantDialog } from "@web/features/ai-assistant/AiAssistantDialog"
 import { AiCallPage } from "@web/features/ai-call/AiCallPage"

@@ -63,23 +63,9 @@ import {
   TABLE_PAGE_SIZE,
   TablePagination,
 } from "@web/components/custom/TablePagination"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@web/components/ui/input-group"
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
-import {
-  Copy,
-  Download,
-  FileCode2,
-  Plus,
-  Trash2,
-  Upload,
-  X,
-} from "lucide-react"
+import { Copy, Download, FileCode2, Plus, Trash2, Upload } from "lucide-react"
 import { memo, useCallback, useMemo, useState } from "react"
 import { toast } from "sonner"
 import {
@@ -429,32 +415,22 @@ const RuleSetEditor = (props: {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <InputGroup className="w-full max-w-sm">
-            <InputGroupInput
-              autoFocus={autoFocusSearch}
-              value={search}
-              placeholder="搜索域名、关键词、IP 或类型"
-              aria-label="搜索规则条目"
-              onChange={(event) => {
-                setSearch(event.target.value)
-                setPage(1)
-              }}
-            />
-            {search === "" ? null : (
-              <InputGroupAddon align="inline-end">
-                <InputGroupButton
-                  size="icon-xs"
-                  aria-label="清除搜索"
-                  onClick={() => {
-                    setSearch("")
-                    setPage(1)
-                  }}
-                >
-                  <X aria-hidden="true" />
-                </InputGroupButton>
-              </InputGroupAddon>
-            )}
-          </InputGroup>
+          <Input
+            className="w-full max-w-sm"
+            autoFocus={autoFocusSearch}
+            value={search}
+            placeholder="搜索域名、关键词、IP 或类型"
+            aria-label="搜索规则条目"
+            clearLabel="清除搜索"
+            onClear={() => {
+              setSearch("")
+              setPage(1)
+            }}
+            onChange={(event) => {
+              setSearch(event.target.value)
+              setPage(1)
+            }}
+          />
           <Button variant="outline" size="sm" onClick={addRow}>
             <Plus aria-hidden="true" />
             添加规则

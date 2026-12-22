@@ -12,6 +12,7 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@freewind-ui/primitives/empty"
+import { Input } from "@freewind-ui/primitives/input"
 import {
   Select,
   SelectContent,
@@ -25,11 +26,6 @@ import { formatBytes } from "@shared/format"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@web/components/ui/input-group"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import {
   AppWindow,
@@ -114,18 +110,15 @@ export const AppsPage = () => {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <InputGroup className="h-8 w-full sm:w-72">
-            <InputGroupAddon>
-              <Search aria-hidden="true" />
-            </InputGroupAddon>
-            <InputGroupInput
-              aria-label="搜索应用"
-              autoFocus={autoFocusSearch}
-              value={keyword}
-              onChange={(event) => setKeyword(event.target.value)}
-              placeholder="搜索名称 / 标识 / 路径 / 描述"
-            />
-          </InputGroup>
+          <Input
+            startAddon={<Search aria-hidden="true" />}
+            className="h-8 w-full sm:w-72"
+            aria-label="搜索应用"
+            autoFocus={autoFocusSearch}
+            value={keyword}
+            onChange={(event) => setKeyword(event.target.value)}
+            placeholder="搜索名称 / 标识 / 路径 / 描述"
+          />
           <Select
             value={sourceFilter}
             onValueChange={(value) => setSourceFilter(value as SourceFilter)}

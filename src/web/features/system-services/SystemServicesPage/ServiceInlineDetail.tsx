@@ -11,6 +11,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@freewind-ui/primitives/card"
+import { Input } from "@freewind-ui/primitives/input"
 import {
   Tabs,
   TabsContent,
@@ -21,12 +22,6 @@ import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import type { ServiceLogStream, SystemService } from "@shared/api-contract"
 import { describeError, formatBytes, formatTimestamp } from "@shared/format"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@web/components/ui/input-group"
 import { useServiceLogsQuery } from "@web/features/system-services/queries"
 import {
   domainShortLabel,
@@ -38,7 +33,7 @@ import {
   policyBadges,
 } from "@web/features/system-services/service-presentation"
 import type { InspectorTab } from "@web/features/system-services/store"
-import { ChevronUp, Copy, FolderOpen, X } from "lucide-react"
+import { ChevronUp, Copy, FolderOpen } from "lucide-react"
 import { useMemo, useState } from "react"
 import { CodeBlock } from "@/registry-reui/bases/base/reui/code-block/code-block"
 
@@ -183,25 +178,12 @@ const ServiceLogsPane = (props: {
           <p className="min-w-0 text-xs break-all text-muted-foreground">
             {`${data.path} · ${formatBytes(data.size)}${data.modified ? ` · 更新于 ${formatTimestamp(data.modified)}` : ""}${data.truncated ? " · 仅展示末尾 300 行" : ""}`}
           </p>
-          <InputGroup>
-            <InputGroupInput
-              value={filter}
-              placeholder="在当前日志中过滤关键词（如 error、timeout、EADDRINUSE）"
-              aria-label="过滤日志关键词"
-              onChange={(event) => setFilter(event.target.value)}
-            />
-            {filter === "" ? null : (
-              <InputGroupAddon align="inline-end">
-                <InputGroupButton
-                  size="icon-xs"
-                  aria-label="清除日志过滤"
-                  onClick={() => setFilter("")}
-                >
-                  <X aria-hidden="true" />
-                </InputGroupButton>
-              </InputGroupAddon>
-            )}
-          </InputGroup>
+          <Input
+            value={filter}
+            placeholder="在当前日志中过滤关键词（如 error、timeout、EADDRINUSE）"
+            aria-label="过滤日志关键词"
+            onChange={(event) => setFilter(event.target.value)}
+          />
           {displayedContent.trim() === "" ? (
             <p className="rounded-md border bg-background/60 p-4 text-xs text-muted-foreground">
               {keyword ? "没有匹配关键词的日志行" : "日志文件当前为空"}

@@ -5,6 +5,12 @@ import {
 } from "@freewind-ui/primitives/alert"
 import { Button } from "@freewind-ui/primitives/button"
 import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@freewind-ui/primitives/dialog"
+import {
   Empty,
   EmptyDescription,
   EmptyHeader,
@@ -13,12 +19,6 @@ import {
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { useQueryClient } from "@tanstack/react-query"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-} from "@web/components/ui/sheet"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import { Bot, ChevronDown, MessagesSquare, Settings2 } from "lucide-react"
@@ -270,27 +270,27 @@ export const AiTopicsPage = () => {
 
       <TopicSettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
 
-      <Sheet open={topicSheet} onOpenChange={setTopicSheet}>
-        <SheetContent side="left" className="w-72 gap-0 p-0">
-          <SheetHeader className="border-b px-4 py-3">
-            <SheetTitle>话题</SheetTitle>
-          </SheetHeader>
+      <Dialog open={topicSheet} onOpenChange={setTopicSheet}>
+        <DialogContent className="gap-0 p-0">
+          <DialogHeader className="border-b px-4 py-3">
+            <DialogTitle>话题</DialogTitle>
+          </DialogHeader>
           <div className="flex min-h-0 flex-1 flex-col">
             {renderTopicList()}
           </div>
-        </SheetContent>
-      </Sheet>
+        </DialogContent>
+      </Dialog>
 
-      <Sheet open={threadSheet} onOpenChange={setThreadSheet}>
-        <SheetContent side="right" className="w-72 gap-0 p-0">
-          <SheetHeader className="border-b px-4 py-3">
-            <SheetTitle>线程</SheetTitle>
-          </SheetHeader>
+      <Dialog open={threadSheet} onOpenChange={setThreadSheet}>
+        <DialogContent className="gap-0 p-0">
+          <DialogHeader className="border-b px-4 py-3">
+            <DialogTitle>线程</DialogTitle>
+          </DialogHeader>
           <div className="flex min-h-0 flex-1 flex-col">
             {renderThreadPanel()}
           </div>
-        </SheetContent>
-      </Sheet>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

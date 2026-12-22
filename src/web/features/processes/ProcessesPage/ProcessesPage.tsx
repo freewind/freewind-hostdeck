@@ -4,6 +4,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@freewind-ui/primitives/collapsible"
+import { Input } from "@freewind-ui/primitives/input"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import type { MachineOverview, ProcessEntry } from "@shared/api-contract"
@@ -11,11 +12,6 @@ import { formatBytes } from "@shared/format"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@web/components/ui/input-group"
 import { AiAssistantButton } from "@web/features/ai-assistant/AiAssistantButton"
 import { buildAiAssistantContext } from "@web/features/ai-assistant/context"
 import {
@@ -114,17 +110,14 @@ export const ProcessesPage = () => {
       <header className="flex flex-col gap-2 border-b px-4 py-2">
         <div className="flex flex-wrap items-center gap-2">
           <PageHeader title="进程管理" loading={model.isLoading} />
-          <InputGroup className="w-full md:ml-auto md:w-64">
-            <InputGroupInput
-              autoFocus={autoFocusSearch}
-              value={model.search}
-              onChange={(event) => model.setSearch(event.target.value)}
-              placeholder="搜索进程名、PID、用户、端口"
-            />
-            <InputGroupAddon>
-              <Search />
-            </InputGroupAddon>
-          </InputGroup>
+          <Input
+            startAddon={<Search aria-hidden="true" />}
+            className="w-full md:ml-auto md:w-64"
+            autoFocus={autoFocusSearch}
+            value={model.search}
+            onChange={(event) => model.setSearch(event.target.value)}
+            placeholder="搜索进程名、PID、用户、端口"
+          />
           <ToggleGroup
             value={[model.scope]}
             onValueChange={(values: string[]) => {

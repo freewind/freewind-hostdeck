@@ -7,6 +7,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@freewind-ui/primitives/card"
+import { Input } from "@freewind-ui/primitives/input"
 import {
   Tabs,
   TabsContent,
@@ -23,11 +24,6 @@ import type {
 import { describeError, formatBytes } from "@shared/format"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@web/components/ui/input-group"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import {
@@ -310,17 +306,14 @@ const SessionsTabPanel = ({
             setSearchQuery(searchInput)
           }}
         >
-          <InputGroup className="min-w-0 flex-1">
-            <InputGroupAddon>
-              <Search aria-hidden="true" />
-            </InputGroupAddon>
-            <InputGroupInput
-              autoFocus={autoFocusSearch}
-              value={searchInput}
-              onChange={(event) => setSearchInput(event.target.value)}
-              placeholder="搜索标题、摘要或工作区路径…"
-            />
-          </InputGroup>
+          <Input
+            startAddon={<Search aria-hidden="true" />}
+            className="min-w-0 flex-1"
+            autoFocus={autoFocusSearch}
+            value={searchInput}
+            onChange={(event) => setSearchInput(event.target.value)}
+            placeholder="搜索标题、摘要或工作区路径…"
+          />
           <Button type="submit" size="sm" variant="secondary">
             筛选
           </Button>

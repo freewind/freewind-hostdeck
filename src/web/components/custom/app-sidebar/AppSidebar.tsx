@@ -11,8 +11,6 @@ import {
   ResizablePanelGroup,
 } from "@freewind-ui/primitives/resizable"
 import { ScrollArea } from "@freewind-ui/primitives/scroll-area"
-import { FEATURE_LABELS, type FeatureKey } from "@shared/features"
-import { HighlightText } from "@web/components/custom/HighlightText"
 import {
   Sidebar,
   SidebarContent,
@@ -23,7 +21,9 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
-} from "@web/components/ui/sidebar"
+} from "@freewind-ui/primitives/sidebar"
+import { FEATURE_LABELS, type FeatureKey } from "@shared/features"
+import { HighlightText } from "@web/components/custom/HighlightText"
 import {
   Activity,
   AppWindow,

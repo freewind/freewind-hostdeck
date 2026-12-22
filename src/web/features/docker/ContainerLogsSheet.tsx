@@ -3,6 +3,13 @@ import {
   AlertDescription,
   AlertTitle,
 } from "@freewind-ui/primitives/alert"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@freewind-ui/primitives/dialog"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import {
   Tooltip,
@@ -12,13 +19,6 @@ import {
 import type { DockerContainer } from "@shared/api-contract"
 import { formatTimestamp } from "@shared/format"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@web/components/ui/sheet"
 import {
   DOCKER_LOG_TAIL_DEFAULT,
   useDockerContainerLogsQuery,
@@ -42,15 +42,15 @@ export const ContainerLogsSheet = (props: ContainerLogsSheetProps) => {
   useHistoryOverlay(props.container !== null, props.onClose)
 
   return (
-    <Sheet
+    <Dialog
       open={props.container !== null}
       onOpenChange={(open) => {
         if (!open) props.onClose()
       }}
     >
-      <SheetContent side="right" className="gap-0 p-0 sm:max-w-2xl">
-        <SheetHeader className="gap-1 border-b p-4">
-          <SheetTitle className="flex min-w-0 items-center gap-1">
+      <DialogContent size="lg" className="gap-0 p-0 ">
+        <DialogHeader className="gap-1 border-b p-4">
+          <DialogTitle className="flex min-w-0 items-center gap-1">
             <span className="shrink-0">日志</span>
             {/* 容器名可能很长：标题里也不截断文本，完整值在悬停/聚焦时给出。 */}
             <Tooltip>
@@ -65,10 +65,10 @@ export const ContainerLogsSheet = (props: ContainerLogsSheetProps) => {
                 {props.container?.name ?? ""}
               </TooltipContent>
             </Tooltip>
-          </SheetTitle>
-          <SheetDescription>
+          </DialogTitle>
+          <DialogDescription>
             末尾 {DOCKER_LOG_TAIL_DEFAULT} 行；日志会持续增长，这里只按需读取。
-          </SheetDescription>
+          </DialogDescription>
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <RefreshButton
               size="md"
@@ -84,7 +84,7 @@ export const ContainerLogsSheet = (props: ContainerLogsSheetProps) => {
                 : "正在读取日志…"}
             </p>
           </div>
-        </SheetHeader>
+        </DialogHeader>
 
         {logs.isError ? (
           <div className="p-4">
@@ -125,7 +125,7 @@ export const ContainerLogsSheet = (props: ContainerLogsSheetProps) => {
             </p>
           )}
         </div>
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   )
 }

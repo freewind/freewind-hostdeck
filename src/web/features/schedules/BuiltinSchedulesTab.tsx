@@ -17,12 +17,20 @@ import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import { Card, CardContent } from "@freewind-ui/primitives/card"
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@freewind-ui/primitives/dialog"
+import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
 } from "@freewind-ui/primitives/empty"
+import { Input } from "@freewind-ui/primitives/input"
 import { Switch } from "@freewind-ui/primitives/switch"
 import {
   Table,
@@ -36,19 +44,6 @@ import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import type { CreateScheduleJobBody, ScheduleJob } from "@shared/client-api"
 import { formatRelativeUntil } from "@shared/schedule"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@web/components/ui/input-group"
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@web/components/ui/sheet"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import {
   AlertCircle,
@@ -60,7 +55,6 @@ import {
   Plus,
   Search,
   Trash2,
-  X,
 } from "lucide-react"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
@@ -254,28 +248,14 @@ export const BuiltinSchedulesTab = () => {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <InputGroup className="min-w-[180px] flex-1 sm:max-w-xs">
-          <InputGroupAddon>
-            <Search aria-hidden="true" />
-          </InputGroupAddon>
-          <InputGroupInput
-            aria-label="搜索内置定时任务"
-            placeholder="搜索名称、命令、规则…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {search ? (
-            <InputGroupAddon align="inline-end">
-              <InputGroupButton
-                size="icon-xs"
-                aria-label="清空搜索"
-                onClick={() => setSearch("")}
-              >
-                <X aria-hidden="true" />
-              </InputGroupButton>
-            </InputGroupAddon>
-          ) : null}
-        </InputGroup>
+        <Input
+          startAddon={<Search aria-hidden="true" />}
+          className="min-w-[180px] flex-1 sm:max-w-xs"
+          aria-label="搜索内置定时任务"
+          placeholder="搜索名称、命令、规则…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
 
         <ToggleGroup
           value={[filter]}
@@ -663,19 +643,19 @@ export const BuiltinSchedulesTab = () => {
         </AlertDialogContent>
       </AlertDialog>
 
-      <Sheet
+      <Dialog
         open={Boolean(historyJob)}
         onOpenChange={(open) => {
           if (!open) setHistoryJob(null)
         }}
       >
-        <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
-          <SheetHeader>
-            <SheetTitle>{historyJob?.name} — 运行历史</SheetTitle>
-            <SheetDescription>
+        <DialogContent className="w-full overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{historyJob?.name} — 运行历史</DialogTitle>
+            <DialogDescription>
               点击任意记录查看完整标准输出与错误日志。
-            </SheetDescription>
-          </SheetHeader>
+            </DialogDescription>
+          </DialogHeader>
           <div className="mt-4 space-y-2">
             {(jobRunsQuery.data?.runs ?? []).length === 0 ? (
               <div className="py-8 text-center text-sm text-muted-foreground">
@@ -723,8 +703,8 @@ export const BuiltinSchedulesTab = () => {
               })
             )}
           </div>
-        </SheetContent>
-      </Sheet>
+        </DialogContent>
+      </Dialog>
 
       <RunDetailDialog
         runId={detailRunId}

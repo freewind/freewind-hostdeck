@@ -23,7 +23,6 @@ import {
 import { Input } from "@freewind-ui/primitives/input"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { Sheet, SheetContent, SheetTitle } from "@web/components/ui/sheet"
 import { SettingsCard } from "@web/features/ai-assistant/SettingsCard"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
@@ -418,21 +417,21 @@ export const PiPage = () => {
       </Dialog>
 
       {/* Playground 抽屉：就地试模型，不离开模型列表 */}
-      <Sheet
+      <Dialog
         open={playgroundTarget !== null}
         onOpenChange={(open) => {
           if (!open) setPlaygroundTarget(null)
         }}
       >
-        <SheetContent
-          side="right"
-          className="data-[side=right]:w-full data-[side=right]:sm:max-w-2xl"
+        <DialogContent
+          size="lg"
+          className="data-[side=right]:w-full data-[side=right]:"
         >
-          <SheetTitle className="sr-only">
+          <DialogTitle className="sr-only">
             {playgroundTarget?.provider
               ? `Playground：${playgroundTarget.provider}/${playgroundTarget.model}`
               : "Playground"}
-          </SheetTitle>
+          </DialogTitle>
           {playgroundTarget ? (
             <LabTab
               key={`${playgroundTarget.provider}/${playgroundTarget.model}/${playgroundTarget.runId ?? ""}`}
@@ -444,8 +443,8 @@ export const PiPage = () => {
               layout="stack"
             />
           ) : null}
-        </SheetContent>
-      </Sheet>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

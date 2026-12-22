@@ -24,6 +24,13 @@ import {
   ComboboxList,
 } from "@freewind-ui/primitives/combobox"
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@freewind-ui/primitives/dialog"
+import {
   Empty,
   EmptyDescription,
   EmptyHeader,
@@ -36,13 +43,6 @@ import type { DatabaseScope, DatabaseTable } from "@shared/api-contract"
 import { describeError } from "@shared/format"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@web/components/ui/sheet"
 import { useEditProtection } from "@web/hooks/use-edit-protection"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
@@ -421,27 +421,27 @@ export const DatabasePage = () => {
             /* 手机：列表占满剩余高度，详情走 Sheet，不上下堆叠 */
             <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 px-4 pb-3">
               {sections(tableDetail)}
-              <Sheet
+              <Dialog
                 open={detailsOpen}
                 onOpenChange={(open) => {
                   if (!open) model.selectRecord(null)
                 }}
               >
-                <SheetContent side="right" className="gap-0 p-0 sm:max-w-md">
-                  <SheetHeader className="gap-1 border-b p-4">
-                    <SheetTitle>记录详情</SheetTitle>
-                    <SheetDescription className="break-all font-mono text-xs">
+                <DialogContent size="sm" className="gap-0 p-0 ">
+                  <DialogHeader className="gap-1 border-b p-4">
+                    <DialogTitle>记录详情</DialogTitle>
+                    <DialogDescription className="break-all font-mono text-xs">
                       {model.table ?? ""}
                       {model.selectedKey === null
                         ? ""
                         : ` ${formatRecordKey(model.selectedKey)}`}
-                    </SheetDescription>
-                  </SheetHeader>
+                    </DialogDescription>
+                  </DialogHeader>
                   <div className="flex min-h-0 flex-1 flex-col">
                     {detailsFor(tableDetail)}
                   </div>
-                </SheetContent>
-              </Sheet>
+                </DialogContent>
+              </Dialog>
             </div>
           )}
         </>

@@ -18,17 +18,13 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@freewind-ui/primitives/empty"
+import { Input } from "@freewind-ui/primitives/input"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { StatusDot } from "@freewind-ui/primitives/status-dot"
 import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import { ActionButton } from "@web/components/custom/ActionButton"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@web/components/ui/input-group"
 import { ConfirmActionDialog } from "@web/features/pi-daemon/ConfirmActionDialog"
 import {
   filterProcesses,
@@ -111,18 +107,15 @@ export const PiDaemonPage = () => {
       <header className="flex flex-col gap-2 border-b px-4 py-3">
         <div className="flex flex-wrap items-center gap-2">
           <PageHeader title="Pi Daemon" loading={model.statusLoading} />
-          <InputGroup className="w-full md:ml-auto md:w-64">
-            <InputGroupInput
-              autoFocus={autoFocusSearch}
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              aria-label="搜索托管进程"
-              placeholder="搜索 cwd、sessionId 或 id"
-            />
-            <InputGroupAddon>
-              <Search />
-            </InputGroupAddon>
-          </InputGroup>
+          <Input
+            startAddon={<Search aria-hidden="true" />}
+            className="w-full md:ml-auto md:w-64"
+            autoFocus={autoFocusSearch}
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            aria-label="搜索托管进程"
+            placeholder="搜索 cwd、sessionId 或 id"
+          />
           <ToggleGroup
             value={[statusFilter]}
             onValueChange={(values: string[]) => {

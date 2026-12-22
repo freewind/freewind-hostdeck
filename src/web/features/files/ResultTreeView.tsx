@@ -17,16 +17,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@freewind-ui/primitives/dropdown-menu"
+import { Input } from "@freewind-ui/primitives/input"
 import { ScrollArea } from "@freewind-ui/primitives/scroll-area"
 import { downloadFileUrl } from "@shared/client-api"
 import { formatBytes, formatTimestamp } from "@shared/format"
 import { RecycleActionButton } from "@web/components/custom/RecycleActionButton"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@web/components/ui/input-group"
 import { cn } from "@web/lib/utils"
 import {
   ArrowDownWideNarrow,
@@ -49,7 +44,6 @@ import {
   Scissors,
   Search,
   Trash2,
-  X,
 } from "lucide-react"
 import { useMemo, useState } from "react"
 import { FileKindIcon } from "./FileKindIcon"
@@ -691,29 +685,16 @@ export const ResultTreeView = ({
         </span>
 
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
-          <InputGroup className="h-7 w-40 sm:w-52">
-            <InputGroupAddon>
-              <Search aria-hidden="true" />
-            </InputGroupAddon>
-            <InputGroupInput
-              value={filterText}
-              onChange={(event) => setFilterText(event.target.value)}
-              placeholder="筛选路径或文件名…"
-              className="text-xs"
-              aria-label="在结果树中筛选"
-            />
-            {filterText ? (
-              <InputGroupAddon align="inline-end">
-                <InputGroupButton
-                  size="icon-xs"
-                  onClick={() => setFilterText("")}
-                  aria-label="清空树内筛选"
-                >
-                  <X aria-hidden="true" />
-                </InputGroupButton>
-              </InputGroupAddon>
-            ) : null}
-          </InputGroup>
+          <Input
+            startAddon={<Search aria-hidden="true" />}
+            className="h-7 w-40 sm:w-52"
+            size="sm"
+            value={filterText}
+            onChange={(event) => setFilterText(event.target.value)}
+            placeholder="筛选路径或文件名…"
+            inputClassName="text-xs"
+            aria-label="在结果树中筛选"
+          />
 
           <DropdownMenu>
             <DropdownMenuTrigger

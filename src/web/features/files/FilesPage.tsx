@@ -5,6 +5,12 @@ import {
 } from "@freewind-ui/primitives/alert"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@freewind-ui/primitives/dialog"
 import { type FileConflictPolicy, TASK_KINDS } from "@shared/api-contract"
 import {
   copyEntries,
@@ -25,12 +31,6 @@ import { describeError, formatBytes } from "@shared/format"
 import { LOCAL_HOST_ID, sortByHostOrder } from "@shared/hosts"
 import { useQueryClient } from "@tanstack/react-query"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-} from "@web/components/ui/sheet"
 import { useHostsQuery } from "@web/features/hosts/queries"
 import { registerTaskCompletion } from "@web/features/tasks/completion"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
@@ -1777,24 +1777,24 @@ export const FilesPage = ({
       )}
 
       {/* 移动端侧边栏抽屉 */}
-      <Sheet open={mobileSidebarOpen} onOpenChange={setMobileSidebarOpen}>
-        <SheetContent side="left" className="w-64 p-0">
-          <SheetHeader className="border-b px-3 py-2.5">
-            <SheetTitle className="text-sm">文件导航</SheetTitle>
-          </SheetHeader>
+      <Dialog open={mobileSidebarOpen} onOpenChange={setMobileSidebarOpen}>
+        <DialogContent className="p-0">
+          <DialogHeader className="border-b px-3 py-2.5">
+            <DialogTitle className="text-sm">文件导航</DialogTitle>
+          </DialogHeader>
           <div className="h-[calc(100%-3rem)]">{sidebarNode}</div>
-        </SheetContent>
-      </Sheet>
+        </DialogContent>
+      </Dialog>
 
       {/* 移动端检验器抽屉 */}
-      <Sheet open={mobileInspectorOpen} onOpenChange={setMobileInspectorOpen}>
-        <SheetContent side="right" className="w-80 p-0">
-          <SheetHeader className="border-b px-3 py-2.5">
-            <SheetTitle className="text-sm">简介与预览</SheetTitle>
-          </SheetHeader>
+      <Dialog open={mobileInspectorOpen} onOpenChange={setMobileInspectorOpen}>
+        <DialogContent className="p-0">
+          <DialogHeader className="border-b px-3 py-2.5">
+            <DialogTitle className="text-sm">简介与预览</DialogTitle>
+          </DialogHeader>
           <div className="h-[calc(100%-3rem)]">{inspectorNode}</div>
-        </SheetContent>
-      </Sheet>
+        </DialogContent>
+      </Dialog>
 
       {/* 快速预览弹窗 */}
       <QuickLookDialog

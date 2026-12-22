@@ -1,6 +1,13 @@
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@freewind-ui/primitives/dialog"
+import {
   Item,
   ItemActions,
   ItemContent,
@@ -12,13 +19,6 @@ import { ScrollArea } from "@freewind-ui/primitives/scroll-area"
 import { Separator } from "@freewind-ui/primitives/separator"
 import type { ProcessEntry } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@web/components/ui/sheet"
 import {
   formatDuration,
   PROCESS_KIND_LABEL,
@@ -57,16 +57,16 @@ export const ProcessDetailSheet = (props: ProcessDetailSheetProps) => {
   useHistoryOverlay(selected !== null, () => model.selectProcess(null))
 
   return (
-    <Sheet
+    <Dialog
       open={selected !== null}
       onOpenChange={(open) => {
         if (!open) model.selectProcess(null)
       }}
     >
-      <SheetContent className="gap-0 p-0 sm:max-w-md">
+      <DialogContent size="sm" className="gap-0 p-0 ">
         {selected !== null ? (
           <>
-            <SheetHeader className="gap-2 border-b p-5">
+            <DialogHeader className="gap-2 border-b p-5">
               <div className="flex min-w-0 items-center gap-2.5">
                 <ProcessAvatar
                   name={selected.name}
@@ -75,14 +75,16 @@ export const ProcessDetailSheet = (props: ProcessDetailSheetProps) => {
                 />
                 <div className="flex min-w-0 flex-col gap-1">
                   {/* 详情标题是手机上唯一能看到进程名的地方，换行显示而不是截断。 */}
-                  <SheetTitle className="break-all">{selected.name}</SheetTitle>
-                  <SheetDescription className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                  <DialogTitle className="break-all">
+                    {selected.name}
+                  </DialogTitle>
+                  <DialogDescription className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                     <span>PID {selected.pid}</span>
                     <span>·</span>
                     <span>{PROCESS_KIND_LABEL[selected.kind]}</span>
                     <span>·</span>
                     <span>{selected.user}</span>
-                  </SheetDescription>
+                  </DialogDescription>
                 </div>
                 <Badge
                   variant={PROCESS_STATE_VARIANT[selected.state]}
@@ -94,7 +96,7 @@ export const ProcessDetailSheet = (props: ProcessDetailSheetProps) => {
               <code className="mt-1 block max-h-40 overflow-y-auto rounded-md bg-muted/60 px-2 py-1.5 text-[0.6875rem] break-all text-muted-foreground">
                 {selected.command}
               </code>
-            </SheetHeader>
+            </DialogHeader>
 
             <ScrollArea className="min-h-0 flex-1">
               <div className="flex flex-col gap-4 p-5">
@@ -244,8 +246,8 @@ export const ProcessDetailSheet = (props: ProcessDetailSheetProps) => {
             </div>
           </>
         ) : null}
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   )
 }
 

@@ -12,6 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@freewind-ui/primitives/dropdown-menu"
+import { Input } from "@freewind-ui/primitives/input"
 import {
   Select,
   SelectContent,
@@ -32,12 +33,6 @@ import type { SystemService } from "@shared/api-contract"
 import { ConfirmMenu, ConfirmSubmenu } from "@web/components/custom/ConfirmMenu"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@web/components/ui/input-group"
 import type { ServiceAction } from "@web/features/system-services/actions"
 import {
   commandSummary,
@@ -68,7 +63,6 @@ import {
   Shield,
   Square,
   Trash2,
-  X,
 } from "lucide-react"
 import { Fragment } from "react"
 import { ServiceInlineDetail } from "./ServiceInlineDetail"
@@ -378,26 +372,14 @@ export const SystemServicesPage = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <InputGroup className="min-w-[200px] flex-1 sm:max-w-sm">
-            <InputGroupInput
-              autoFocus={autoFocusSearch}
-              value={model.keyword}
-              placeholder="搜索服务名、命令、端口或路径…"
-              aria-label="搜索系统服务"
-              onChange={(event) => model.setKeyword(event.target.value)}
-            />
-            {model.keyword === "" ? null : (
-              <InputGroupAddon align="inline-end">
-                <InputGroupButton
-                  size="icon-xs"
-                  aria-label="清除搜索"
-                  onClick={() => model.setKeyword("")}
-                >
-                  <X aria-hidden="true" />
-                </InputGroupButton>
-              </InputGroupAddon>
-            )}
-          </InputGroup>
+          <Input
+            className="min-w-[200px] flex-1 sm:max-w-sm"
+            autoFocus={autoFocusSearch}
+            value={model.keyword}
+            placeholder="搜索服务名、命令、端口或路径…"
+            aria-label="搜索系统服务"
+            onChange={(event) => model.setKeyword(event.target.value)}
+          />
 
           <Select
             value={model.sortBy}

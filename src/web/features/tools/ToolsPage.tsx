@@ -12,6 +12,7 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@freewind-ui/primitives/empty"
+import { Input } from "@freewind-ui/primitives/input"
 import {
   Select,
   SelectContent,
@@ -31,12 +32,6 @@ import {
 } from "@shared/tools"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@web/components/ui/input-group"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import {
   CheckCircle2,
@@ -45,7 +40,6 @@ import {
   Search,
   TriangleAlert,
   Wrench,
-  X,
   XCircle,
 } from "lucide-react"
 import { useMemo, useState } from "react"
@@ -211,30 +205,16 @@ export const ToolsPage = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <InputGroup className="h-8 w-full sm:w-64">
-            <InputGroupAddon>
-              <Search aria-hidden="true" />
-            </InputGroupAddon>
-            <InputGroupInput
-              aria-label="搜索工具"
-              autoFocus={autoFocusSearch}
-              value={keyword}
-              onChange={(event) => setKeyword(event.target.value)}
-              placeholder="搜索 fd / rg / ffmpeg / 功能…"
-              className="text-xs"
-            />
-            {keyword ? (
-              <InputGroupAddon align="inline-end">
-                <InputGroupButton
-                  size="icon-xs"
-                  aria-label="清空搜索"
-                  onClick={() => setKeyword("")}
-                >
-                  <X aria-hidden="true" />
-                </InputGroupButton>
-              </InputGroupAddon>
-            ) : null}
-          </InputGroup>
+          <Input
+            startAddon={<Search aria-hidden="true" />}
+            className="h-8 w-full sm:w-64"
+            aria-label="搜索工具"
+            autoFocus={autoFocusSearch}
+            value={keyword}
+            onChange={(event) => setKeyword(event.target.value)}
+            placeholder="搜索 fd / rg / ffmpeg / 功能…"
+            inputClassName="text-xs"
+          />
 
           <Select
             value={category}

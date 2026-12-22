@@ -8,9 +8,7 @@
 @import "tailwindcss";
 @import "../../../freewind-ui-library/src/ui/tokens.css";
 @source "../../../freewind-ui-library/src/ui";
-@import "./components/vendor/shadcn/_template/styles/style-mira.css" layer(cn-styles);
 @import "./components/vendor/reui/styles/style-mira.css" layer(cn-styles);
-@import "shadcn/tailwind.css";
 @import "@fontsource-variable/inter";
 @import "./components/vendor/agent-elements/agent-ui.css";
 

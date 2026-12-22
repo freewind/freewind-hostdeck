@@ -6,6 +6,13 @@ import {
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button, buttonVariants } from "@freewind-ui/primitives/button"
 import { DetailItem, DetailList } from "@freewind-ui/primitives/detail-list"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@freewind-ui/primitives/dialog"
 import { Input } from "@freewind-ui/primitives/input"
 import { Label } from "@freewind-ui/primitives/label"
 import {
@@ -27,13 +34,6 @@ import { buildCertificateDownloadUrl } from "@shared/client-api"
 import { describeError } from "@shared/format"
 import { ActionButton } from "@web/components/custom/ActionButton"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@web/components/ui/sheet"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { usePwaStatus } from "@web/hooks/use-pwa-status"
 import {
@@ -179,16 +179,13 @@ const CertificateDetailBody = ({
 
   return (
     <>
-      <Sheet open={true} onOpenChange={(next) => !next && onClose()}>
-        <SheetContent
-          side="right"
-          className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-xl"
-        >
-          <SheetHeader className="border-b px-4 py-3 pr-12">
-            <SheetTitle className="break-words text-sm">
+      <Dialog open={true} onOpenChange={(next) => !next && onClose()}>
+        <DialogContent className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-xl">
+          <DialogHeader className="border-b px-4 py-3 pr-12">
+            <DialogTitle className="break-words text-sm">
               {cert.commonName}
-            </SheetTitle>
-            <SheetDescription className="flex flex-wrap items-center gap-1.5 text-xs">
+            </DialogTitle>
+            <DialogDescription className="flex flex-wrap items-center gap-1.5 text-xs">
               <Badge variant="secondary">{cert.keychainLabel}</Badge>
               {cert.isCa ? (
                 <Badge variant="outline">CA 根/中间证书</Badge>
@@ -213,8 +210,8 @@ const CertificateDetailBody = ({
               >
                 {formatExpiryText(cert)}
               </Badge>
-            </SheetDescription>
-          </SheetHeader>
+            </DialogDescription>
+          </DialogHeader>
 
           <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4">
             {cert.identityIssues.length > 0 ? (
@@ -515,8 +512,8 @@ const CertificateDetailBody = ({
               </DetailList>
             </section>
           </div>
-        </SheetContent>
-      </Sheet>
+        </DialogContent>
+      </Dialog>
 
       <ConfirmMenu
         open={deleteOpen}

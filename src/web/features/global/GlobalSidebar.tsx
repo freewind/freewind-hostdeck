@@ -10,7 +10,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
-} from "@web/components/ui/sidebar"
+} from "@freewind-ui/primitives/sidebar"
 import {
   Activity,
   Blocks,

@@ -1,12 +1,8 @@
+import { Input } from "@freewind-ui/primitives/input"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { describeError, formatTimestamp } from "@shared/format"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@web/components/ui/input-group"
 import { PORT_VIEWS, REFRESH_INTERVAL_SECONDS } from "@web/features/ports/store"
 import { usePorts } from "@web/features/ports/usePorts"
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
@@ -57,18 +53,16 @@ export const PortsPanel = () => {
       <header className="flex flex-col gap-2 border-b px-4 py-2">
         <div className="flex flex-wrap items-center gap-2">
           {isDesktop ? null : <PortViewSelect model={model} />}
-          <InputGroup className="h-7 w-full md:w-64">
-            <InputGroupAddon>
-              <Search aria-hidden="true" />
-            </InputGroupAddon>
-            <InputGroupInput
-              autoFocus={autoFocusSearch}
-              aria-label="搜索端口"
-              value={model.search}
-              onChange={(event) => model.setSearch(event.target.value)}
-              placeholder="搜索端口 / 进程 / 命令 / 项目"
-            />
-          </InputGroup>
+          <Input
+            startAddon={<Search aria-hidden="true" />}
+            className="h-7 w-full md:w-64"
+            size="sm"
+            autoFocus={autoFocusSearch}
+            aria-label="搜索端口"
+            value={model.search}
+            onChange={(event) => model.setSearch(event.target.value)}
+            placeholder="搜索端口 / 进程 / 命令 / 项目"
+          />
           <RefreshButton
             onRefresh={model.refresh}
             refreshing={model.isFetching && !model.isLoading}

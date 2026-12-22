@@ -4,25 +4,20 @@ import {
   AlertTitle,
 } from "@freewind-ui/primitives/alert"
 import { Button } from "@freewind-ui/primitives/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@freewind-ui/primitives/dialog"
+import { Input } from "@freewind-ui/primitives/input"
 import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import type { ServiceLogStream } from "@shared/api-contract"
 import { describeError, formatBytes, formatTimestamp } from "@shared/format"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@web/components/ui/input-group"
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@web/components/ui/sheet"
 import { usePiDaemonLogsQuery } from "@web/features/pi-daemon/queries"
-import { Copy, X } from "lucide-react"
+import { Copy } from "lucide-react"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
 import { CodeBlock } from "@/registry-reui/bases/base/reui/code-block/code-block"
@@ -65,19 +60,19 @@ export const ProcessLogSheet = (props: ProcessLogSheetProps) => {
   }
 
   return (
-    <Sheet
+    <Dialog
       open={props.open}
       onOpenChange={(open) => {
         if (!open) props.onClose()
       }}
     >
-      <SheetContent className="gap-0 p-0 sm:max-w-2xl">
-        <SheetHeader className="gap-1 border-b p-5">
-          <SheetTitle>pi-daemon 日志</SheetTitle>
-          <SheetDescription className="font-mono text-[0.6875rem] break-all">
+      <DialogContent size="lg" className="gap-0 p-0 ">
+        <DialogHeader className="gap-1 border-b p-5">
+          <DialogTitle>pi-daemon 日志</DialogTitle>
+          <DialogDescription className="font-mono text-[0.6875rem] break-all">
             {props.label}
-          </SheetDescription>
-        </SheetHeader>
+          </DialogDescription>
+        </DialogHeader>
 
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-5">
           <div className="flex flex-wrap items-center gap-2">
@@ -136,25 +131,12 @@ export const ProcessLogSheet = (props: ProcessLogSheetProps) => {
               <p className="min-w-0 text-xs break-all text-muted-foreground">
                 {`${data.path} · ${formatBytes(data.size)}${data.modified ? ` · 更新于 ${formatTimestamp(data.modified)}` : ""}${data.truncated ? " · 仅展示末尾 300 行" : ""}`}
               </p>
-              <InputGroup>
-                <InputGroupInput
-                  value={filter}
-                  aria-label="过滤日志关键词"
-                  placeholder="过滤日志关键词（如 error、timeout、EADDRINUSE）"
-                  onChange={(event) => setFilter(event.target.value)}
-                />
-                {filter === "" ? null : (
-                  <InputGroupAddon align="inline-end">
-                    <InputGroupButton
-                      size="icon-xs"
-                      aria-label="清除日志过滤"
-                      onClick={() => setFilter("")}
-                    >
-                      <X aria-hidden="true" />
-                    </InputGroupButton>
-                  </InputGroupAddon>
-                )}
-              </InputGroup>
+              <Input
+                value={filter}
+                aria-label="过滤日志关键词"
+                placeholder="过滤日志关键词（如 error、timeout、EADDRINUSE）"
+                onChange={(event) => setFilter(event.target.value)}
+              />
               {displayedContent.trim() === "" ? (
                 <p className="rounded-md border bg-background/60 p-4 text-xs text-muted-foreground">
                   {keyword ? "没有匹配关键词的日志行" : "日志文件当前为空"}
@@ -165,7 +147,7 @@ export const ProcessLogSheet = (props: ProcessLogSheetProps) => {
             </>
           ) : null}
         </div>
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   )
 }

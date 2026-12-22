@@ -17,6 +17,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@freewind-ui/primitives/collapsible"
+import { Input } from "@freewind-ui/primitives/input"
 import {
   Table,
   TableBody,
@@ -30,14 +31,8 @@ import {
   TABLE_PAGE_SIZE,
   TablePagination,
 } from "@web/components/custom/TablePagination"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@web/components/ui/input-group"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
-import { ChevronRight, X } from "lucide-react"
+import { ChevronRight } from "lucide-react"
 import { useMemo, useState } from "react"
 import { useFlClashRoutingQuery } from "./queries"
 
@@ -294,32 +289,22 @@ export const EffectiveRoutingPanel = () => {
                 ))}
               </div>
 
-              <InputGroup className="max-w-sm">
-                <InputGroupInput
-                  autoFocus={autoFocusSearch}
-                  value={search}
-                  placeholder="搜索域名、IP、规则类型或出口"
-                  aria-label="搜索生效规则"
-                  onChange={(event) => {
-                    setSearch(event.target.value)
-                    setPage(1)
-                  }}
-                />
-                {search === "" ? null : (
-                  <InputGroupAddon align="inline-end">
-                    <InputGroupButton
-                      size="icon-xs"
-                      aria-label="清除搜索"
-                      onClick={() => {
-                        setSearch("")
-                        setPage(1)
-                      }}
-                    >
-                      <X aria-hidden="true" />
-                    </InputGroupButton>
-                  </InputGroupAddon>
-                )}
-              </InputGroup>
+              <Input
+                className="max-w-sm"
+                autoFocus={autoFocusSearch}
+                value={search}
+                placeholder="搜索域名、IP、规则类型或出口"
+                aria-label="搜索生效规则"
+                clearLabel="清除搜索"
+                onClear={() => {
+                  setSearch("")
+                  setPage(1)
+                }}
+                onChange={(event) => {
+                  setSearch(event.target.value)
+                  setPage(1)
+                }}
+              />
 
               <Table>
                 <TableHeader>

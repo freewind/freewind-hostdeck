@@ -6,6 +6,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@freewind-ui/primitives/dropdown-menu"
+import { Input } from "@freewind-ui/primitives/input"
 import {
   Select,
   SelectContent,
@@ -24,12 +25,6 @@ import {
 import { ActionButton } from "@web/components/custom/ActionButton"
 import { RecycleActionButton } from "@web/components/custom/RecycleActionButton"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@web/components/ui/input-group"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import {
   CheckSquare,
@@ -50,7 +45,6 @@ import {
   Search,
   Trash2,
   Upload,
-  X,
 } from "lucide-react"
 import { useRef, useState } from "react"
 import { MediaDirectoryDropdownMenuItems } from "./MediaDirectoryMenuItems"
@@ -191,29 +185,15 @@ export const MediaToolbar = ({
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
-        <InputGroup className="min-w-44 flex-1 sm:max-w-72">
-          <InputGroupAddon>
-            <Search aria-hidden="true" />
-          </InputGroupAddon>
-          <InputGroupInput
-            autoFocus={autoFocusSearch}
-            value={searchQuery}
-            onChange={(e) => onSearchQueryChange(e.target.value)}
-            placeholder="搜索文件名或路径…"
-            aria-label="搜索媒体文件"
-          />
-          {searchQuery ? (
-            <InputGroupAddon align="inline-end">
-              <InputGroupButton
-                size="icon-xs"
-                aria-label="清空搜索"
-                onClick={() => onSearchQueryChange("")}
-              >
-                <X aria-hidden="true" />
-              </InputGroupButton>
-            </InputGroupAddon>
-          ) : null}
-        </InputGroup>
+        <Input
+          startAddon={<Search aria-hidden="true" />}
+          className="min-w-44 flex-1 sm:max-w-72"
+          autoFocus={autoFocusSearch}
+          value={searchQuery}
+          onChange={(e) => onSearchQueryChange(e.target.value)}
+          placeholder="搜索文件名或路径…"
+          aria-label="搜索媒体文件"
+        />
 
         {!trashMode ? (
           <div className="inline-flex items-center gap-1">

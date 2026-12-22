@@ -25,15 +25,9 @@ import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import { describeError, formatBytes } from "@shared/format"
 import { useQueryClient } from "@tanstack/react-query"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@web/components/ui/input-group"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import { useUrlTab } from "@web/hooks/use-url-tab"
-import { ChevronDown, Save, X } from "lucide-react"
+import { ChevronDown, Save } from "lucide-react"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
 import { ErrorsTab } from "./ErrorsTab"
@@ -447,30 +441,18 @@ export const TrafficAnalysisPanel = () => {
               ))}
             </ToggleGroup>
 
-            <InputGroup className="w-full sm:w-56">
-              <InputGroupInput
-                autoFocus={autoFocusSearch}
-                placeholder="搜索目标域名或 IP"
-                aria-label="搜索目标域名或 IP"
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value)
-                  setTargetsPage(0)
-                  setRecordsPage(0)
-                }}
-              />
-              {search ? (
-                <InputGroupAddon align="inline-end">
-                  <InputGroupButton
-                    size="icon-xs"
-                    aria-label="清除搜索"
-                    onClick={() => setSearch("")}
-                  >
-                    <X aria-hidden="true" />
-                  </InputGroupButton>
-                </InputGroupAddon>
-              ) : null}
-            </InputGroup>
+            <Input
+              className="w-full sm:w-56"
+              autoFocus={autoFocusSearch}
+              placeholder="搜索目标域名或 IP"
+              aria-label="搜索目标域名或 IP"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value)
+                setTargetsPage(0)
+                setRecordsPage(0)
+              }}
+            />
 
             <Select
               value={sourceIp || "__all__"}

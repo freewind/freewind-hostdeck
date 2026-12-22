@@ -13,6 +13,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@freewind-ui/primitives/empty"
+import { Input } from "@freewind-ui/primitives/input"
 import { Label } from "@freewind-ui/primitives/label"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
@@ -21,11 +22,6 @@ import { buildCertificateDownloadUrl } from "@shared/client-api"
 import { describeError } from "@shared/format"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@web/components/ui/input-group"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import { usePwaStatus } from "@web/hooks/use-pwa-status"
 import {
@@ -262,18 +258,15 @@ export const CertificatesPage = () => {
 
         <div className="flex flex-col gap-2.5">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <InputGroup className="flex-1">
-              <InputGroupAddon>
-                <Search aria-hidden="true" />
-              </InputGroupAddon>
-              <InputGroupInput
-                autoFocus={autoFocusSearch}
-                value={searchText}
-                onChange={(e) => setSearchText(e.target.value)}
-                placeholder="搜索名称、SAN 域名/IP、颁发者或 SHA-256 指纹…"
-                aria-label="搜索证书"
-              />
-            </InputGroup>
+            <Input
+              startAddon={<Search aria-hidden="true" />}
+              className="flex-1"
+              autoFocus={autoFocusSearch}
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              placeholder="搜索名称、SAN 域名/IP、颁发者或 SHA-256 指纹…"
+              aria-label="搜索证书"
+            />
 
             <div className="flex items-center gap-2">
               <Checkbox

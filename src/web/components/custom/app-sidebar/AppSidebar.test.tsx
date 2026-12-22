@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { SidebarInset, SidebarProvider } from "@freewind-ui/primitives/sidebar"
 import { FEATURE_KEYS } from "@shared/features"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import {
@@ -9,7 +10,6 @@ import {
   readStoredSidebarWidth,
   saveStoredSidebarWidth,
 } from "@web/components/custom/app-sidebar/AppSidebar"
-import { SidebarInset, SidebarProvider } from "@web/components/ui/sidebar"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 describe("AppSidebar", () => {

@@ -1,5 +1,12 @@
 import { Button } from "@freewind-ui/primitives/button"
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@freewind-ui/primitives/dialog"
+import {
   Empty,
   EmptyDescription,
   EmptyHeader,
@@ -9,13 +16,6 @@ import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import type { AiCallSession } from "@shared/api-contract"
 import { useQueryClient } from "@tanstack/react-query"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@web/components/ui/sheet"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { cn } from "cn"
 import { History, Phone, Settings } from "lucide-react"
@@ -212,17 +212,17 @@ export const AiCallPage = () => {
         messages={detailQuery.data?.messages ?? []}
         onRefresh={refresh}
       />
-      <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
-        <SheetContent className="w-80">
-          <SheetHeader>
-            <SheetTitle>历史通话</SheetTitle>
-            <SheetDescription>共 {sessions.length} 次</SheetDescription>
-          </SheetHeader>
+      <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>历史通话</DialogTitle>
+            <DialogDescription>共 {sessions.length} 次</DialogDescription>
+          </DialogHeader>
           <div className="flex flex-col gap-1 overflow-y-auto px-4 pb-4">
             {sessions.map(renderSessionRow)}
           </div>
-        </SheetContent>
-      </Sheet>
+        </DialogContent>
+      </Dialog>
       <CallPersonaDialog open={personasOpen} onOpenChange={setPersonasOpen} />
     </div>
   )

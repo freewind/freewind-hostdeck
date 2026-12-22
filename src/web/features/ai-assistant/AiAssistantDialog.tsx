@@ -4,14 +4,14 @@ import {
   AlertTitle,
 } from "@freewind-ui/primitives/alert"
 import { Button } from "@freewind-ui/primitives/button"
-import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@web/components/ui/sheet"
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@freewind-ui/primitives/dialog"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { AgentChat } from "@web/components/vendor/agent-elements/agent-chat"
 import {
   InputBar,
@@ -74,21 +74,18 @@ export const AiAssistantDialog = (props: AiAssistantDialogProps) => {
   )
 
   return (
-    <Sheet
+    <Dialog
       open={open}
       onOpenChange={(next) => {
         if (!next) close()
       }}
     >
-      <SheetContent
-        side="right"
-        className="w-full gap-0 p-0 pb-[env(safe-area-inset-bottom)] sm:max-w-xl"
-      >
-        <SheetHeader className="gap-1 border-b p-4">
-          <SheetTitle>AI 助手</SheetTitle>
-          <SheetDescription>
+      <DialogContent className="w-full gap-0 p-0 pb-[env(safe-area-inset-bottom)] sm:max-w-xl">
+        <DialogHeader className="gap-1 border-b p-4">
+          <DialogTitle>AI 助手</DialogTitle>
+          <DialogDescription>
             助手可以查看和操作本机功能。危险动作会先说明目标与影响。
-          </SheetDescription>
+          </DialogDescription>
           {/* 业务操作放在标题区下方的动作行，不动官方 Sheet 源码。 */}
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <Button
@@ -106,7 +103,7 @@ export const AiAssistantDialog = (props: AiAssistantDialogProps) => {
               </span>
             ) : null}
           </div>
-        </SheetHeader>
+        </DialogHeader>
 
         <div className="flex min-h-0 flex-1 flex-col">
           {settings.isError ? (
@@ -171,7 +168,7 @@ export const AiAssistantDialog = (props: AiAssistantDialogProps) => {
             </>
           )}
         </div>
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   )
 }

@@ -1,16 +1,11 @@
 import { Button } from "@freewind-ui/primitives/button"
+import { Input } from "@freewind-ui/primitives/input"
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@freewind-ui/primitives/popover"
 import type { MediaFolder, MediaItem } from "@shared/api-contract"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@web/components/ui/input-group"
 import { cn } from "@web/lib/utils"
 import {
   Check,
@@ -19,7 +14,6 @@ import {
   Folder,
   FolderOpen,
   Search,
-  X,
 } from "lucide-react"
 import { useMemo, useState } from "react"
 
@@ -337,29 +331,16 @@ export const MediaDirectoryTreePicker = ({
       <PopoverContent align="start" className="w-80 p-2">
         {totalNodes > 6 ? (
           <div className="mb-2">
-            <InputGroup className="h-7">
-              <InputGroupAddon>
-                <Search className="size-3.5" aria-hidden="true" />
-              </InputGroupAddon>
-              <InputGroupInput
-                value={filterText}
-                onChange={(e) => setFilterText(e.target.value)}
-                placeholder="筛选目录…"
-                aria-label="筛选目录树"
-                className="text-xs"
-              />
-              {filterText ? (
-                <InputGroupAddon align="inline-end">
-                  <InputGroupButton
-                    size="icon-xs"
-                    aria-label="清空目录筛选"
-                    onClick={() => setFilterText("")}
-                  >
-                    <X className="size-3" />
-                  </InputGroupButton>
-                </InputGroupAddon>
-              ) : null}
-            </InputGroup>
+            <Input
+              startAddon={<Search aria-hidden="true" />}
+              className="h-7"
+              size="sm"
+              value={filterText}
+              onChange={(e) => setFilterText(e.target.value)}
+              placeholder="筛选目录…"
+              aria-label="筛选目录树"
+              inputClassName="text-xs"
+            />
           </div>
         ) : null}
         <div className="max-h-72 space-y-0.5 overflow-y-auto">
