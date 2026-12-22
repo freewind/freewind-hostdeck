@@ -5,6 +5,14 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@freewind-ui/primitives/collapsible"
+import {
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from "@freewind-ui/primitives/combobox"
 import { Input } from "@freewind-ui/primitives/input"
 import { Label } from "@freewind-ui/primitives/label"
 import type { PiLabInput } from "@shared/api-contract/schemas/pi-lab"
@@ -19,14 +27,6 @@ import {
 } from "@shared/client-api"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { HighlightText } from "@web/components/custom/HighlightText"
-import {
-  Combobox,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-} from "@web/components/ui/combobox"
 import {
   BARE_IDEA_EDITOR_FEATURES,
   getSharedIdeaEditorPlugins,

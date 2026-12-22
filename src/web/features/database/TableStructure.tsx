@@ -7,6 +7,13 @@ import {
 } from "@freewind-ui/primitives/card"
 import { DetailItem, DetailList } from "@freewind-ui/primitives/detail-list"
 import {
+  Item,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemTitle,
+} from "@freewind-ui/primitives/item"
+import {
   Table,
   TableBody,
   TableCell,
@@ -15,13 +22,6 @@ import {
   TableRow,
 } from "@freewind-ui/primitives/table"
 import type { DatabaseColumn, DatabaseTable } from "@shared/api-contract"
-import {
-  Item,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemTitle,
-} from "@web/components/ui/item"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import { COLUMN_AFFINITY_LABELS, formatColumnDefault } from "./format"
 

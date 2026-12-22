@@ -1,17 +1,17 @@
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
-import { Progress } from "@freewind-ui/primitives/progress"
-import { ScrollArea } from "@freewind-ui/primitives/scroll-area"
-import { Separator } from "@freewind-ui/primitives/separator"
-import type { ProcessEntry } from "@shared/api-contract"
-import { formatBytes } from "@shared/format"
 import {
   Item,
   ItemActions,
   ItemContent,
   ItemDescription,
   ItemTitle,
-} from "@web/components/ui/item"
+} from "@freewind-ui/primitives/item"
+import { Progress } from "@freewind-ui/primitives/progress"
+import { ScrollArea } from "@freewind-ui/primitives/scroll-area"
+import { Separator } from "@freewind-ui/primitives/separator"
+import type { ProcessEntry } from "@shared/api-contract"
+import { formatBytes } from "@shared/format"
 import {
   Sheet,
   SheetContent,

@@ -6,6 +6,14 @@ import {
 } from "@freewind-ui/primitives/alert"
 import { Button } from "@freewind-ui/primitives/button"
 import {
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from "@freewind-ui/primitives/combobox"
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -13,27 +21,19 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@freewind-ui/primitives/dialog"
-import { Input } from "@freewind-ui/primitives/input"
-import type {
-  DockerContainerCreateBody,
-  DockerImage,
-} from "@shared/api-contract"
-import { ActionButton } from "@web/components/custom/ActionButton"
-import {
-  Combobox,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-} from "@web/components/ui/combobox"
 import {
   Field,
   FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
-} from "@web/components/ui/field"
+} from "@freewind-ui/primitives/field"
+import { Input } from "@freewind-ui/primitives/input"
+import type {
+  DockerContainerCreateBody,
+  DockerImage,
+} from "@shared/api-contract"
+import { ActionButton } from "@web/components/custom/ActionButton"
 import {
   buildCreateBody,
   type CreateFormState,

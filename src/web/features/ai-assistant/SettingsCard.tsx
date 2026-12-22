@@ -12,6 +12,14 @@ import {
   CardHeader,
   CardTitle,
 } from "@freewind-ui/primitives/card"
+import {
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from "@freewind-ui/primitives/combobox"
 import { Label } from "@freewind-ui/primitives/label"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import type { AiAssistantSettingsInput } from "@shared/api-contract"
@@ -20,14 +28,6 @@ import { AI_ASSISTANT_THINKING_LEVELS } from "@shared/api-contract/schemas/ai-as
 import { saveAiAssistantSettings } from "@shared/client-api"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import {
-  Combobox,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-} from "@web/components/ui/combobox"
 import {
   BARE_IDEA_EDITOR_FEATURES,
   getSharedIdeaEditorPlugins,

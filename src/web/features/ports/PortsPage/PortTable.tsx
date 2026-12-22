@@ -13,6 +13,14 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@freewind-ui/primitives/empty"
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemTitle,
+} from "@freewind-ui/primitives/item"
 import { ScrollArea } from "@freewind-ui/primitives/scroll-area"
 import {
   Table,
@@ -29,14 +37,6 @@ import {
 } from "@freewind-ui/primitives/tooltip"
 import type { PortBinding } from "@shared/api-contract"
 import { formatTimestamp } from "@shared/format"
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemTitle,
-} from "@web/components/ui/item"
 import type { PortGroup } from "@web/features/ports/domain"
 import type { usePorts } from "@web/features/ports/usePorts"
 import { cn } from "@web/lib/utils"

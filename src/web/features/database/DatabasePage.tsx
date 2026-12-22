@@ -16,6 +16,14 @@ import {
   CollapsibleTrigger,
 } from "@freewind-ui/primitives/collapsible"
 import {
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from "@freewind-ui/primitives/combobox"
+import {
   Empty,
   EmptyDescription,
   EmptyHeader,
@@ -28,14 +36,6 @@ import type { DatabaseScope, DatabaseTable } from "@shared/api-contract"
 import { describeError } from "@shared/format"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import {
-  Combobox,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-} from "@web/components/ui/combobox"
 import {
   Sheet,
   SheetContent,

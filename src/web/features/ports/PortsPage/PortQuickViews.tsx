@@ -1,3 +1,10 @@
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemGroup,
+  ItemTitle,
+} from "@freewind-ui/primitives/item"
 import { ScrollArea } from "@freewind-ui/primitives/scroll-area"
 import {
   Select,
@@ -6,13 +13,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@freewind-ui/primitives/select"
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemGroup,
-  ItemTitle,
-} from "@web/components/ui/item"
 import { PORT_VIEWS, type PortView } from "@web/features/ports/store"
 import type { usePorts } from "@web/features/ports/usePorts"
 

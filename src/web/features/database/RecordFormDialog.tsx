@@ -15,6 +15,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@freewind-ui/primitives/dialog"
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@freewind-ui/primitives/field"
 import { Input } from "@freewind-ui/primitives/input"
 import {
   Select,
@@ -30,13 +37,6 @@ import type {
   SqliteWritableValue,
 } from "@shared/api-contract"
 import { ActionButton } from "@web/components/custom/ActionButton"
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from "@web/components/ui/field"
 import { Pencil, Plus } from "lucide-react"
 import { useState } from "react"
 import {

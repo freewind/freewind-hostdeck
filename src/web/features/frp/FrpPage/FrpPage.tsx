@@ -24,6 +24,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@freewind-ui/primitives/dropdown-menu"
+import { Field, FieldContent, FieldLabel } from "@freewind-ui/primitives/field"
 import { Separator } from "@freewind-ui/primitives/separator"
 import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import {
@@ -37,7 +38,6 @@ import { ActionButton } from "@web/components/custom/ActionButton"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import { Field, FieldContent, FieldLabel } from "@web/components/ui/field"
 import {
   InputGroup,
   InputGroupAddon,

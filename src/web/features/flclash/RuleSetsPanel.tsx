@@ -14,6 +14,14 @@ import {
 } from "@freewind-ui/primitives/card"
 import { Checkbox } from "@freewind-ui/primitives/checkbox"
 import {
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from "@freewind-ui/primitives/combobox"
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -55,14 +63,6 @@ import {
   TABLE_PAGE_SIZE,
   TablePagination,
 } from "@web/components/custom/TablePagination"
-import {
-  Combobox,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-} from "@web/components/ui/combobox"
 import {
   InputGroup,
   InputGroupAddon,

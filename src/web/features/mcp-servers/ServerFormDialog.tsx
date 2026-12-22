@@ -14,6 +14,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@freewind-ui/primitives/dialog"
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@freewind-ui/primitives/field"
 import { Input } from "@freewind-ui/primitives/input"
 import {
   Select,
@@ -29,13 +36,6 @@ import type {
   McpTransport,
 } from "@shared/api-contract"
 import { ActionButton } from "@web/components/custom/ActionButton"
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from "@web/components/ui/field"
 import {
   BARE_IDEA_EDITOR_FEATURES,
   getSharedIdeaEditorPlugins,

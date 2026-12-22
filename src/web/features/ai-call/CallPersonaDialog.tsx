@@ -1,6 +1,14 @@
 import { IdeaEditor } from "@freewind-ui/components/idea-editor"
 import { Button } from "@freewind-ui/primitives/button"
 import {
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from "@freewind-ui/primitives/combobox"
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -13,14 +21,6 @@ import { Label } from "@freewind-ui/primitives/label"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import type { AiCallPersona } from "@shared/api-contract"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
-import {
-  Combobox,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-} from "@web/components/ui/combobox"
 import { usePiModelDirectory } from "@web/features/ai-assistant/queries"
 import {
   BARE_IDEA_EDITOR_FEATURES,

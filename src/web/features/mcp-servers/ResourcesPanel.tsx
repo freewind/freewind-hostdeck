@@ -6,6 +6,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@freewind-ui/primitives/empty"
+import { Field, FieldGroup, FieldLabel } from "@freewind-ui/primitives/field"
 import { Input } from "@freewind-ui/primitives/input"
 import type {
   McpCallRecord,
@@ -15,7 +16,6 @@ import type {
 } from "@shared/api-contract"
 import { describeError } from "@shared/format"
 import { ActionButton } from "@web/components/custom/ActionButton"
-import { Field, FieldGroup, FieldLabel } from "@web/components/ui/field"
 import { ChevronRight, FileText, Play } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"

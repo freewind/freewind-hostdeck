@@ -7,12 +7,28 @@ import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import { Checkbox } from "@freewind-ui/primitives/checkbox"
 import {
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from "@freewind-ui/primitives/combobox"
+import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
 } from "@freewind-ui/primitives/empty"
 import { Input } from "@freewind-ui/primitives/input"
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemTitle,
+} from "@freewind-ui/primitives/item"
 import { Label } from "@freewind-ui/primitives/label"
 import {
   Select,
@@ -41,22 +57,6 @@ import type {
   SqliteValue,
 } from "@shared/api-contract"
 import { describeError } from "@shared/format"
-import {
-  Combobox,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-} from "@web/components/ui/combobox"
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemTitle,
-} from "@web/components/ui/item"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import { Plus, X } from "lucide-react"
 import { useState } from "react"

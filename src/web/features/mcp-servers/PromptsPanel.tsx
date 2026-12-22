@@ -10,16 +10,16 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@freewind-ui/primitives/empty"
-import { Input } from "@freewind-ui/primitives/input"
-import type { McpCallRecord, McpPrompt, McpServer } from "@shared/api-contract"
-import { describeError } from "@shared/format"
-import { ActionButton } from "@web/components/custom/ActionButton"
 import {
   Field,
   FieldDescription,
   FieldGroup,
   FieldLabel,
-} from "@web/components/ui/field"
+} from "@freewind-ui/primitives/field"
+import { Input } from "@freewind-ui/primitives/input"
+import type { McpCallRecord, McpPrompt, McpServer } from "@shared/api-contract"
+import { describeError } from "@shared/format"
+import { ActionButton } from "@web/components/custom/ActionButton"
 import { ChevronRight, MessageSquareText, Play } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"

@@ -1,5 +1,12 @@
 import { IdeaEditor } from "@freewind-ui/components/idea-editor"
 import { Checkbox } from "@freewind-ui/primitives/checkbox"
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@freewind-ui/primitives/field"
 import { Input } from "@freewind-ui/primitives/input"
 import {
   Select,
@@ -9,13 +16,6 @@ import {
   SelectValue,
 } from "@freewind-ui/primitives/select"
 import type { McpJsonSchema, McpJsonSchemaProperty } from "@shared/api-contract"
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from "@web/components/ui/field"
 import {
   BARE_IDEA_EDITOR_FEATURES,
   getSharedIdeaEditorPlugins,

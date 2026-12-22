@@ -1,5 +1,13 @@
 import { Button } from "@freewind-ui/primitives/button"
 import {
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from "@freewind-ui/primitives/combobox"
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -7,27 +15,19 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@freewind-ui/primitives/dialog"
-import { Input } from "@freewind-ui/primitives/input"
-import {
-  FRP_PROXY_TYPES,
-  type FrpProxy,
-  type FrpProxyType,
-} from "@shared/api-contract"
-import {
-  Combobox,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-} from "@web/components/ui/combobox"
 import {
   Field,
   FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
-} from "@web/components/ui/field"
+} from "@freewind-ui/primitives/field"
+import { Input } from "@freewind-ui/primitives/input"
+import {
+  FRP_PROXY_TYPES,
+  type FrpProxy,
+  type FrpProxyType,
+} from "@shared/api-contract"
 import { useState } from "react"
 
 type ProxyFormDialogProps = {

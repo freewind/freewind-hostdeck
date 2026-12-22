@@ -7,6 +7,13 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@freewind-ui/primitives/empty"
+import {
+  Item,
+  ItemActions,
+  ItemDescription,
+  ItemGroup,
+  ItemTitle,
+} from "@freewind-ui/primitives/item"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import {
   Table,
@@ -24,13 +31,6 @@ import {
 import type { DockerContainer } from "@shared/api-contract"
 import { ActionButton } from "@web/components/custom/ActionButton"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
-import {
-  Item,
-  ItemActions,
-  ItemDescription,
-  ItemGroup,
-  ItemTitle,
-} from "@web/components/ui/item"
 import { ContainerLogsSheet } from "@web/features/docker/ContainerLogsSheet"
 import { CreateContainerDialog } from "@web/features/docker/CreateContainerDialog"
 import {

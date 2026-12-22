@@ -6,11 +6,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@freewind-ui/primitives/dialog"
+import { Field, FieldGroup, FieldLabel } from "@freewind-ui/primitives/field"
 import { Input } from "@freewind-ui/primitives/input"
 import type { MediaFolder } from "@shared/api-contract"
 import { formatTimestamp } from "@shared/format"
 import { ActionButton } from "@web/components/custom/ActionButton"
-import { Field, FieldGroup, FieldLabel } from "@web/components/ui/field"
 import {
   useAddMediaFolder,
   useDeleteMediaFolder,
