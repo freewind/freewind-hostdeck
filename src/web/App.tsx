@@ -1,10 +1,5 @@
+import { RestartButton } from "@freewind-ui/components/restart-button"
 import { Button } from "@freewind-ui/primitives/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@freewind-ui/primitives/dropdown-menu"
 import { restartSelfSystemService, setActiveHostId } from "@shared/client-api"
 import { FEATURE_KEYS, FEATURE_LABELS, type FeatureKey } from "@shared/features"
 import { describeError } from "@shared/format"
@@ -99,7 +94,7 @@ import { TrafficPage } from "@web/features/traffic/TrafficPage"
 import { SshSecurityPage } from "@web/features/wireguard/SshSecurityPage"
 import { WireguardPage } from "@web/features/wireguard/WireguardPage"
 import { XrayPage } from "@web/features/wireguard/XrayPage"
-import { ArrowLeft, ArrowRight, MoreVertical } from "lucide-react"
+import { ArrowLeft, ArrowRight } from "lucide-react"
 import {
   useCallback,
   useEffect,
@@ -419,28 +414,6 @@ export const App = () => {
     })
   }
 
-  const [restartingSelfService, setRestartingSelfService] = useState(false)
-
-  const handleRestartSelfService = async (): Promise<void> => {
-    if (restartingSelfService) return
-    setRestartingSelfService(true)
-    try {
-      const res = await restartSelfSystemService()
-      toast.success(res.message || "已触发重启 com.freewind.hostdeck")
-    } catch (error) {
-      // 重启当前服务可能导致连接提前中断，按“结果未知/正在重启”提示而不误报失败。
-      toast.message(
-        error instanceof Error && error.message.trim()
-          ? `正在重启服务（${error.message}）`
-          : "正在重启服务，请稍后刷新"
-      )
-    } finally {
-      window.setTimeout(() => {
-        setRestartingSelfService(false)
-      }, 1500)
-    }
-  }
-
   const isGlobalMode = syncedHostId === GLOBAL_HOST_ID
   const showGlobalView = isGlobalMode && feature !== "hosts"
   const effectiveScopedHostId = isGlobalMode ? LOCAL_HOST_ID : syncedHostId
@@ -625,30 +598,22 @@ export const App = () => {
                       />
                     </QueryClientProvider>
                   ) : null}
-                  <DropdownMenu>
-                    <DropdownMenuTrigger
-                      render={
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label="服务操作"
-                          title="服务操作"
-                          disabled={restartingSelfService}
-                        />
-                      }
-                    >
-                      <MoreVertical className="size-4" aria-hidden="true" />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem
-                        disabled={restartingSelfService}
-                        onClick={() => void handleRestartSelfService()}
-                      >
-                        重启当前服务
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                  <RestartButton
+                    variant="ghost"
+                    size="icon-sm"
+                    popoverSide="bottom"
+                    label="重启当前服务"
+                    confirmTitle="确认重启当前服务？"
+                    confirmActionLabel="重启"
+                    probeUrl="/api/health"
+                    initialDelayMs={5000}
+                    afterRecover="reload"
+                    aria-label="重启当前服务"
+                    title="重启当前服务"
+                    onRestart={async () => {
+                      await restartSelfSystemService()
+                    }}
+                  />
                 </div>
               )}
             </div>
