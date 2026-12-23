@@ -1,8 +1,9 @@
 import { mkdtempSync, rmSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { afterEach, describe, expect, it } from "vitest"
-import { setMediaFavorites } from "./scanner"
+import { createApp } from "@server/app"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { setMediaFavorites, setMediaTrashed } from "./scanner"
 import { MediaStore } from "./store"
 
 const tempDirs: string[] = []
@@ -24,6 +25,57 @@ const encodeId = (filePath: string): string =>
   Buffer.from(filePath, "utf8").toString("base64url")
 
 describe("媒体库收藏", () => {
+  it.each(["favorite", "trash"] as const)(
+    "%s 接口一次批量处理大量条目，重复与越界 ID 不计入成功数",
+    async (flag) => {
+      const dir = createTempDir()
+      const root = path.join(dir, "media")
+      const store = new MediaStore(
+        path.join(dir, "settings.sqlite3"),
+        path.join(dir, "cache.sqlite3")
+      )
+      try {
+        store.addFolder(root, "测试目录")
+        const ids = Array.from({ length: 1200 }, (_, i) =>
+          encodeId(path.join(root, `${i}.jpg`))
+        )
+        const app = createApp({ initializeBusiness: false, media: store })
+        const write = vi.spyOn(
+          store,
+          flag === "favorite" ? "setFavorites" : "setTrashed"
+        )
+        const response = await app.request(`/api/media/items/${flag}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ids: [...ids, ids[0], encodeId(path.join(dir, "outside.jpg"))],
+            [flag === "favorite" ? "favorite" : "trashed"]: true,
+          }),
+        })
+        expect(response.status).toBe(200)
+        expect(await response.json()).toEqual({
+          updatedIds: ids,
+          [flag === "favorite" ? "favorite" : "trashed"]: true,
+        })
+        expect(write).toHaveBeenCalledTimes(1)
+        expect(
+          flag === "favorite"
+            ? store.listFavoritePaths().size
+            : store.listTrashPaths().size
+        ).toBe(1200)
+        const clear = flag === "favorite" ? setMediaFavorites : setMediaTrashed
+        expect(clear(store, ids, false).updatedIds).toEqual(ids)
+        expect(
+          flag === "favorite"
+            ? store.listFavoritePaths().size
+            : store.listTrashPaths().size
+        ).toBe(0)
+      } finally {
+        store.close()
+      }
+    }
+  )
+
   it("仅接受媒体目录内的条目，并支持收藏与取消收藏", () => {
     const dir = createTempDir()
     const mediaRoot = path.join(dir, "media")

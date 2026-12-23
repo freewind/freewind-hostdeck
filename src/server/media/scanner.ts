@@ -1433,18 +1433,14 @@ export const queryMediaItemsBatch = (
   return { items }
 }
 
-/**
- * 设置收藏状态：只接受落在已配置媒体目录内的条目，
- * 越界或不存在的编码路径直接跳过，不因单条脏数据整体失败。
- */
-export const setMediaFavorites = (
+const resolveMediaFlagTargets = (
   store: MediaStore,
-  ids: readonly string[],
-  favorite: boolean
-): { updatedIds: string[]; favorite: boolean } => {
+  ids: readonly string[]
+): { paths: string[]; updatedIds: string[] } => {
   const folders = store.listFolders()
   const paths: string[] = []
   const updatedIds: string[] = []
+  const seen = new Set<string>()
   for (const rawId of ids) {
     const id = rawId.trim()
     if (!id) continue
@@ -1454,10 +1450,20 @@ export const setMediaFavorites = (
     const inside = folders.some((folder) =>
       isPathInsideRoot(normalized, folder.path)
     )
-    if (!inside) continue
+    if (!inside || seen.has(normalized)) continue
+    seen.add(normalized)
     paths.push(normalized)
     updatedIds.push(id)
   }
+  return { paths, updatedIds }
+}
+
+export const setMediaFavorites = (
+  store: MediaStore,
+  ids: readonly string[],
+  favorite: boolean
+): { updatedIds: string[]; favorite: boolean } => {
+  const { paths, updatedIds } = resolveMediaFlagTargets(store, ids)
   store.setFavorites(paths, favorite)
   return { updatedIds, favorite }
 }
@@ -1470,22 +1476,7 @@ export const setMediaTrashed = (
   ids: readonly string[],
   trashed: boolean
 ): { updatedIds: string[]; trashed: boolean } => {
-  const folders = store.listFolders()
-  const paths: string[] = []
-  const updatedIds: string[] = []
-  for (const rawId of ids) {
-    const id = rawId.trim()
-    if (!id) continue
-    const decoded = decodeMediaItemPath(id)
-    if (!decoded) continue
-    const normalized = normalizeMediaPath(decoded)
-    const inside = folders.some((folder) =>
-      isPathInsideRoot(normalized, folder.path)
-    )
-    if (!inside) continue
-    paths.push(normalized)
-    updatedIds.push(id)
-  }
+  const { paths, updatedIds } = resolveMediaFlagTargets(store, ids)
   store.setTrashed(paths, trashed)
   return { updatedIds, trashed }
 }
