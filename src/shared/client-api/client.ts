@@ -98,6 +98,20 @@ export const newRequestId = (): string => {
   return `req_${hex}`
 }
 
+/**
+ * 统一通过 crypto.getRandomValues 生成符合 RFC 4122 v4 规范的 UUID，
+ * 避免浏览器在局域网 HTTP 等非安全上下文中因缺少 crypto.randomUUID 而报错。
+ */
+export const newUuid = (): string => {
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40
+  bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80
+  const hex = Array.from(bytes, (byte) =>
+    byte.toString(16).padStart(2, "0")
+  ).join("")
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}
+
 /** 写操作的请求标识头；键取自契约里的常量，保证与服务端校验一致。 */
 export const taskRequestHeaders = (
   requestId: string

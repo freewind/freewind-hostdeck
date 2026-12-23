@@ -14,6 +14,7 @@ export {
   createDomainClient,
   isWriteMethod,
   newRequestId,
+  newUuid,
   readApiResult,
   taskRequestHeaders,
   unwrap,

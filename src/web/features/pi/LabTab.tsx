@@ -24,6 +24,7 @@ import {
   fetchPiLab,
   fetchPiLabRuns,
   newRequestId,
+  newUuid,
   startPiLab,
 } from "@shared/client-api"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -92,7 +93,7 @@ export const LabTab = ({
   /** 输入框文本：null 表示跟随选中值；展开时清空才能搜索，收起回到 null。 */
   const [providerInput, setProviderInput] = useState<string | null>(null)
   const [modelInput, setModelInput] = useState<string | null>(null)
-  const [sessionId, setSession] = useState<string>(() => crypto.randomUUID())
+  const [sessionId, setSession] = useState<string>(() => newUuid())
   const [prompt, setPrompt] = useState("请简短回答：1 + 1 等于多少？")
   const keymap = useEditorKeymapStore((s) => s.keymap)
   const setKeymap = useEditorKeymapStore((s) => s.setKeymap)
@@ -215,7 +216,7 @@ export const LabTab = ({
   const clear = useMutation({
     mutationFn: () => clearPiLab(sessionId),
     onSuccess: async () => {
-      setSession(crypto.randomUUID())
+      setSession(newUuid())
       setId(null)
       const url = new URL(window.location.href)
       url.searchParams.delete("piRun")
@@ -246,13 +247,13 @@ export const LabTab = ({
     setProvider(value)
     setModel("")
     setModelInput(null)
-    setSession(crypto.randomUUID())
+    setSession(newUuid())
   }
   /** 模型变化同样换新会话，避免把上一个模型的上下文带进来。 */
   const selectModel = (value: string): void => {
     if (value === modelId) return
     setModel(value)
-    setSession(crypto.randomUUID())
+    setSession(newUuid())
   }
   /** 输入框与选中值分开：输入时只把文本同步给值，不反过来改输入框。 */
   const changeProviderInput = (value: string): void => {

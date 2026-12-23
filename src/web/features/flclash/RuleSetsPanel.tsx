@@ -51,6 +51,7 @@ import type {
   FlClashRuleSet,
   FlClashRuleType,
 } from "@shared/api-contract"
+import { newUuid } from "@shared/client-api"
 import {
   FLCLASH_RULE_TYPES,
   isValidRuleSetSlug,
@@ -290,7 +291,7 @@ const RuleSetEditor = (props: {
 
   const addRow = () => {
     setRows((current) => [
-      { id: crypto.randomUUID(), type: "DOMAIN-SUFFIX", value: "" },
+      { id: newUuid(), type: "DOMAIN-SUFFIX", value: "" },
       ...current,
     ])
     setSearch("")
