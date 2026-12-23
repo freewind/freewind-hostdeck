@@ -1,3 +1,4 @@
+import { EdgeSwipe } from "@freewind-ui/components/edge-swipe"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   Collapsible,
@@ -714,7 +715,7 @@ export const AppSidebarLayout = ({
   sidebar,
   children,
 }: AppSidebarLayoutProps) => {
-  const { isMobile, open, setOpen } = useSidebar()
+  const { isMobile, open, openMobile, setOpen, setOpenMobile } = useSidebar()
   const [defaultWidthPx] = useState(readStoredSidebarWidth)
   const sidebarPanelRef = useRef<PanelImperativeHandle | null>(null)
   const lastValidWidthRef = useRef(defaultWidthPx)
@@ -733,6 +734,11 @@ export const AppSidebarLayout = ({
   if (isMobile) {
     return (
       <>
+        <EdgeSwipe
+          edge="left"
+          enabled={!openMobile}
+          onSwipe={() => setOpenMobile(true)}
+        />
         {sidebar}
         {children}
       </>
