@@ -1,3 +1,4 @@
+import { InputModeToggle } from "@freewind-ui/components/input-mode-toggle"
 import { RestartButton } from "@freewind-ui/components/restart-button"
 import { Button } from "@freewind-ui/primitives/button"
 import {
@@ -583,39 +584,42 @@ export const App = () => {
               >
                 <ArrowRight />
               </Button>
-              {showGlobalView ? null : (
-                <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
-                  <AiAssistantButton />
-                  <QueryClientProvider client={scopedQueryClient}>
-                    <TaskCenter key={effectiveScopedHostId} />
-                  </QueryClientProvider>
-                  {enabledFeatures === undefined ||
-                  enabledFeatures.has("fs-index") ? (
+              <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
+                {showGlobalView ? null : (
+                  <>
+                    <AiAssistantButton />
                     <QueryClientProvider client={scopedQueryClient}>
-                      <FsIndexStatusButton
-                        key={effectiveScopedHostId}
-                        onOpen={() => selectFeature("fs-index")}
-                      />
+                      <TaskCenter key={effectiveScopedHostId} />
                     </QueryClientProvider>
-                  ) : null}
-                  <RestartButton
-                    variant="ghost"
-                    size="icon-sm"
-                    popoverSide="bottom"
-                    label="重启当前服务"
-                    confirmTitle="确认重启当前服务？"
-                    confirmActionLabel="重启"
-                    probeUrl="/api/health"
-                    initialDelayMs={5000}
-                    afterRecover="reload"
-                    aria-label="重启当前服务"
-                    title="重启当前服务"
-                    onRestart={async () => {
-                      await restartSelfSystemService()
-                    }}
-                  />
-                </div>
-              )}
+                    {enabledFeatures === undefined ||
+                    enabledFeatures.has("fs-index") ? (
+                      <QueryClientProvider client={scopedQueryClient}>
+                        <FsIndexStatusButton
+                          key={effectiveScopedHostId}
+                          onOpen={() => selectFeature("fs-index")}
+                        />
+                      </QueryClientProvider>
+                    ) : null}
+                    <RestartButton
+                      variant="ghost"
+                      size="icon-sm"
+                      popoverSide="bottom"
+                      label="重启当前服务"
+                      confirmTitle="确认重启当前服务？"
+                      confirmActionLabel="重启"
+                      probeUrl="/api/health"
+                      initialDelayMs={5000}
+                      afterRecover="reload"
+                      aria-label="重启当前服务"
+                      title="重启当前服务"
+                      onRestart={async () => {
+                        await restartSelfSystemService()
+                      }}
+                    />
+                  </>
+                )}
+                <InputModeToggle size="sm" className="shrink-0" />
+              </div>
             </div>
             {/* 内容区只给确定高度与兜底滚动：各页自己用 min-h-0 flex-1 的局部滚动区。 */}
             <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
