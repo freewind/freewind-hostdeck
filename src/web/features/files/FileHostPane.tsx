@@ -1,3 +1,11 @@
+import {
+  ActionRow,
+  ActionRowAction,
+  ActionRowActions,
+  ActionRowContent,
+  ActionRowGroup,
+  ActionRowTrailing,
+} from "@freewind-ui/components/action-row"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
@@ -672,7 +680,7 @@ export const FileHostPane = ({
             </div>
           </div>
         ) : (
-          <div className="flex flex-col gap-0.5">
+          <ActionRowGroup className="gap-0.5">
             {items.map((item) => {
               const selected = selectedPaths.has(item.path)
               const isDropFolder =
@@ -681,7 +689,10 @@ export const FileHostPane = ({
                 <ContextMenu key={item.path}>
                   <ContextMenuTrigger
                     render={
-                      <div
+                      <ActionRow
+                        rowId={item.path}
+                        surface="background"
+                        selected={selected}
                         role="option"
                         aria-selected={selected}
                         tabIndex={0}
@@ -726,7 +737,6 @@ export const FileHostPane = ({
                             ? (e) => handleFolderDrop(e, item.path)
                             : undefined
                         }
-                        onClick={(e) => handleSelectItem(item, e)}
                         onDoubleClick={() => {
                           if (item.kind === "dir") {
                             setSelectedPaths(new Set())
@@ -734,134 +744,138 @@ export const FileHostPane = ({
                           }
                         }}
                         className={cn(
-                          "group flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-xs select-none",
-                          selected
-                            ? "bg-primary/15 text-foreground"
-                            : "hover:bg-muted/60",
+                          "cursor-pointer text-xs select-none",
                           isDropFolder && "bg-primary/20 ring-1 ring-primary"
                         )}
                       />
                     }
                   >
-                    <FileKindIcon item={item} className="size-4 shrink-0" />
-                    <span className="min-w-0 flex-1 truncate">{item.name}</span>
-                    <span className="hidden shrink-0 text-[11px] text-muted-foreground tabular-nums sm:inline">
-                      {item.size > 0 || item.kind === "file"
-                        ? formatBytes(item.size)
-                        : "—"}
-                    </span>
-                    <span className="hidden shrink-0 text-[11px] text-muted-foreground tabular-nums lg:inline">
-                      {formatTimestamp(item.modified)}
-                    </span>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger
-                        render={
-                          <Button
-                            type="button"
-                            size="icon-sm"
-                            variant="ghost"
-                            className="opacity-0 group-hover:opacity-100 data-[state=open]:opacity-100"
-                            aria-label={`更多操作：${item.name}`}
-                            onClick={(e) => e.stopPropagation()}
-                          />
-                        }
-                      >
-                        <MoreHorizontal className="size-3.5" />
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        {item.kind === "dir" ? (
-                          <DropdownMenuItem
-                            onClick={() => onNavigate(pane.id, item.path)}
-                          >
-                            <FolderOpen className="size-3.5" />
-                            打开目录
-                          </DropdownMenuItem>
-                        ) : (
-                          <DropdownMenuItem
-                            onClick={() =>
-                              window.open(
-                                downloadFileUrl(item.path, pane.hostId),
-                                "_blank"
-                              )
-                            }
-                          >
-                            <Download className="size-3.5" />
-                            下载
-                          </DropdownMenuItem>
-                        )}
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                          onClick={() => {
-                            const targets = targetItemsFor(item)
-                            onCopyToClipboard({
-                              mode: "copy",
-                              hostId: pane.hostId,
-                              hostName: hostMeta.name,
-                              paths: targets.map((t) => t.path),
-                            })
-                            toast.info(
-                              `已拷贝 ${targets.length} 项（${hostMeta.name}）`
-                            )
-                          }}
-                        >
-                          <Copy className="size-3.5" />
-                          复制
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onClick={() => {
-                            const targets = targetItemsFor(item)
-                            onCopyToClipboard({
-                              mode: "cut",
-                              hostId: pane.hostId,
-                              hostName: hostMeta.name,
-                              paths: targets.map((t) => t.path),
-                            })
-                            toast.info(
-                              `已剪切 ${targets.length} 项（${hostMeta.name}）`
-                            )
-                          }}
-                        >
-                          <Scissors className="size-3.5" />
-                          剪切
-                        </DropdownMenuItem>
-                        {clipboard ? (
-                          <DropdownMenuItem
-                            onClick={() =>
-                              onPasteIntoPane(
-                                pane.hostId,
-                                item.kind === "dir" ? item.path : pane.path
-                              )
-                            }
-                          >
-                            <ClipboardPaste className="size-3.5" />
-                            粘贴到此{item.kind === "dir" ? "文件夹" : "目录"}
-                          </DropdownMenuItem>
-                        ) : null}
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                          onClick={() =>
-                            setNameDialog({ mode: "rename", item })
+                    <ActionRowContent
+                      className="gap-2 px-2 py-1"
+                      onClick={(e) => handleSelectItem(item, e)}
+                    >
+                      <FileKindIcon item={item} className="size-4 shrink-0" />
+                      <span className="min-w-0 flex-1 truncate">
+                        {item.name}
+                      </span>
+                      <ActionRowTrailing className="gap-2">
+                        <span className="hidden shrink-0 text-[11px] text-muted-foreground tabular-nums sm:inline">
+                          {item.size > 0 || item.kind === "file"
+                            ? formatBytes(item.size)
+                            : "—"}
+                        </span>
+                        <span className="hidden shrink-0 text-[11px] text-muted-foreground tabular-nums lg:inline">
+                          {formatTimestamp(item.modified)}
+                        </span>
+                      </ActionRowTrailing>
+                    </ActionRowContent>
+                    <ActionRowActions onClick={(e) => e.stopPropagation()}>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger
+                          render={
+                            <ActionRowAction
+                              icon={<MoreHorizontal />}
+                              label="更多"
+                              aria-label={`更多操作：${item.name}`}
+                              onClick={(e) => e.stopPropagation()}
+                            />
                           }
-                        >
-                          <Pencil className="size-3.5" />
-                          重命名
-                        </DropdownMenuItem>
-                        <RecycleDropdownMenuItems
-                          disabled={busy}
-                          onRecycle={() =>
-                            openDeleteFor(targetItemsFor(item), false)
-                          }
-                          onPermanentDelete={() =>
-                            void deletePermanentNow(targetItemsFor(item))
-                          }
-                          permanentConfirm={{
-                            title: `永久删除所选的 ${targetItemsFor(item).length} 项？`,
-                            description:
-                              "此操作将从目标主机磁盘永久删除以下项目，无法撤销。",
-                          }}
                         />
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                        <DropdownMenuContent align="end">
+                          {item.kind === "dir" ? (
+                            <DropdownMenuItem
+                              onClick={() => onNavigate(pane.id, item.path)}
+                            >
+                              <FolderOpen className="size-3.5" />
+                              打开目录
+                            </DropdownMenuItem>
+                          ) : (
+                            <DropdownMenuItem
+                              onClick={() =>
+                                window.open(
+                                  downloadFileUrl(item.path, pane.hostId),
+                                  "_blank"
+                                )
+                              }
+                            >
+                              <Download className="size-3.5" />
+                              下载
+                            </DropdownMenuItem>
+                          )}
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            onClick={() => {
+                              const targets = targetItemsFor(item)
+                              onCopyToClipboard({
+                                mode: "copy",
+                                hostId: pane.hostId,
+                                hostName: hostMeta.name,
+                                paths: targets.map((t) => t.path),
+                              })
+                              toast.info(
+                                `已拷贝 ${targets.length} 项（${hostMeta.name}）`
+                              )
+                            }}
+                          >
+                            <Copy className="size-3.5" />
+                            复制
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={() => {
+                              const targets = targetItemsFor(item)
+                              onCopyToClipboard({
+                                mode: "cut",
+                                hostId: pane.hostId,
+                                hostName: hostMeta.name,
+                                paths: targets.map((t) => t.path),
+                              })
+                              toast.info(
+                                `已剪切 ${targets.length} 项（${hostMeta.name}）`
+                              )
+                            }}
+                          >
+                            <Scissors className="size-3.5" />
+                            剪切
+                          </DropdownMenuItem>
+                          {clipboard ? (
+                            <DropdownMenuItem
+                              onClick={() =>
+                                onPasteIntoPane(
+                                  pane.hostId,
+                                  item.kind === "dir" ? item.path : pane.path
+                                )
+                              }
+                            >
+                              <ClipboardPaste className="size-3.5" />
+                              粘贴到此{item.kind === "dir" ? "文件夹" : "目录"}
+                            </DropdownMenuItem>
+                          ) : null}
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            onClick={() =>
+                              setNameDialog({ mode: "rename", item })
+                            }
+                          >
+                            <Pencil className="size-3.5" />
+                            重命名
+                          </DropdownMenuItem>
+                          <RecycleDropdownMenuItems
+                            disabled={busy}
+                            onRecycle={() =>
+                              openDeleteFor(targetItemsFor(item), false)
+                            }
+                            onPermanentDelete={() =>
+                              void deletePermanentNow(targetItemsFor(item))
+                            }
+                            permanentConfirm={{
+                              title: `永久删除所选的 ${targetItemsFor(item).length} 项？`,
+                              description:
+                                "此操作将从目标主机磁盘永久删除以下项目，无法撤销。",
+                            }}
+                          />
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </ActionRowActions>
                   </ContextMenuTrigger>
 
                   <ContextMenuContent>
@@ -958,7 +972,7 @@ export const FileHostPane = ({
                 </ContextMenu>
               )
             })}
-          </div>
+          </ActionRowGroup>
         )}
       </div>
 

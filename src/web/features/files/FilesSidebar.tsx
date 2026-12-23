@@ -1,3 +1,10 @@
+import {
+  ActionRow,
+  ActionRowAction,
+  ActionRowActions,
+  ActionRowContent,
+  ActionRowGroup,
+} from "@freewind-ui/components/action-row"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { ScrollArea } from "@freewind-ui/primitives/scroll-area"
 import { Spinner } from "@freewind-ui/primitives/spinner"
@@ -150,14 +157,15 @@ export const FinderSidebar = ({
     const loc: FinderLocation = { type: "directory", path }
     const active = isSameLocation(activeLocation, loc)
     return (
-      <fieldset
+      <ActionRow
         key={path}
+        rowId={`place:${path}`}
+        surface="sidebar"
+        selected={active}
         aria-label={label}
         className={cn(
-          "group m-0 flex items-center gap-2 rounded-md border-0 px-2 py-1.5 text-xs transition-colors",
-          active
-            ? "bg-primary/12 font-medium text-primary"
-            : "text-foreground/85 hover:bg-muted/70",
+          "m-0 text-xs",
+          active ? "font-medium text-primary" : "text-foreground/85",
           dropTarget === path && "bg-primary/15 ring-2 ring-primary"
         )}
         onDragOver={(event) => {
@@ -177,38 +185,41 @@ export const FinderSidebar = ({
           }
         }}
       >
-        <button
-          type="button"
-          className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left"
-          onClick={() => onSelect(loc)}
-          onAuxClick={(event) => {
-            if (event.button === 1) {
-              event.preventDefault()
-              onOpenInNewTab(loc)
-            }
-          }}
-          title={path}
-        >
-          <Icon
-            className={cn(
-              "size-3.5 shrink-0",
-              active ? "text-primary" : "text-sky-500"
-            )}
-          />
-          <span className="truncate">{label}</span>
-        </button>
-        {removable ? (
+        <ActionRowContent className="px-2 py-1.5">
           <button
             type="button"
-            aria-label={`取消收藏 ${label}`}
-            className="opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100"
-            onClick={() => onRemoveFavorite(path)}
-            title="移出个人收藏"
+            className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left"
+            onClick={() => onSelect(loc)}
+            onAuxClick={(event) => {
+              if (event.button === 1) {
+                event.preventDefault()
+                onOpenInNewTab(loc)
+              }
+            }}
+            title={path}
           >
-            <PinOff className="size-3" />
+            <Icon
+              className={cn(
+                "size-3.5 shrink-0",
+                active ? "text-primary" : "text-sky-500"
+              )}
+            />
+            <span className="truncate">{label}</span>
           </button>
+        </ActionRowContent>
+        {removable ? (
+          <ActionRowActions>
+            <ActionRowAction
+              icon={<PinOff />}
+              label="取消收藏"
+              tone="destructive"
+              aria-label={`取消收藏 ${label}`}
+              title="移出个人收藏"
+              onClick={() => onRemoveFavorite(path)}
+            />
+          </ActionRowActions>
         ) : null}
-      </fieldset>
+      </ActionRow>
     )
   }
 
@@ -401,14 +412,14 @@ export const FinderSidebar = ({
             <div className="mb-1 px-2 text-[11px] font-semibold tracking-wide text-muted-foreground">
               个人收藏
             </div>
-            <div className="flex flex-col gap-0.5">
+            <ActionRowGroup className="gap-0.5">
               {defaultPlaces.map((place) =>
                 renderDropRow(place.path, place.label, PLACE_ICON[place.icon])
               )}
               {favorites.map((fav) =>
                 renderDropRow(fav.path, fav.label, FolderHeart, true)
               )}
-            </div>
+            </ActionRowGroup>
           </div>
 
           {/* 磁盘与卷（挂载卷直达目录，未挂载卷径至管理视图） */}
