@@ -48,6 +48,11 @@ import {
   RecycleDropdownMenuItems,
 } from "@web/components/custom/RecycleActionButton"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
+import {
+  createBatchUploadTracker,
+  UploadProgressBar,
+  type UploadProgressState,
+} from "@web/components/custom/UploadProgressBar"
 import { cn } from "@web/lib/utils"
 import {
   ArrowUp,
@@ -189,6 +194,8 @@ export const FileHostPane = ({
 }: FileHostPaneProps) => {
   const queryClient = useQueryClient()
   const uploadInputRef = useRef<HTMLInputElement | null>(null)
+  const [uploadProgress, setUploadProgress] =
+    useState<UploadProgressState | null>(null)
   const [selectedPaths, setSelectedPaths] = useState<Set<string>>(new Set())
   const [dropTargetPath, setDropTargetPath] = useState<string | null>(null)
   const [dropContainerActive, setDropContainerActive] = useState(false)
@@ -369,10 +376,18 @@ export const FileHostPane = ({
     if (!fileList || fileList.length === 0) return
     const files = Array.from(fileList)
     setBusy(true)
+    const tracker = createBatchUploadTracker(files, setUploadProgress, {
+      label: hostMeta.name,
+    })
     let uploaded = 0
     try {
-      for (const file of files) {
-        await uploadFile(pane.path, file, { hostId: pane.hostId })
+      for (const [index, file] of files.entries()) {
+        const entry = tracker.startFile(file, index)
+        await uploadFile(pane.path, file, {
+          hostId: pane.hostId,
+          onProgress: entry.onProgress,
+        })
+        entry.finishFile()
         uploaded += 1
       }
       toast.success(`已上传 ${uploaded} 个文件到 ${hostMeta.name}`)
@@ -381,6 +396,7 @@ export const FileHostPane = ({
       toast.error(describeError(error))
     } finally {
       setBusy(false)
+      setUploadProgress(null)
       if (uploadInputRef.current) uploadInputRef.current.value = ""
     }
   }
@@ -627,6 +643,8 @@ export const FileHostPane = ({
           {items.length} 项
         </Badge>
       </div>
+
+      {uploadProgress ? <UploadProgressBar progress={uploadProgress} /> : null}
 
       {/* 文件列表（支持拖入当前目录或任意子文件夹） */}
       <div

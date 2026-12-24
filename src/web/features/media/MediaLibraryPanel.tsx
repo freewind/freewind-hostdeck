@@ -23,6 +23,7 @@ import {
   nextPlayIndex,
 } from "@shared/media"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
+import { UploadProgressBar } from "@web/components/custom/UploadProgressBar"
 import {
   MediaDeleteDialog,
   MediaDeleteDirectoryDialog,
@@ -280,7 +281,7 @@ export const MediaLibraryPanel = ({
   const trashMutation = useSetMediaTrashed()
   const deleteMutation = useDeleteMediaItems()
   const deleteDirMutation = useDeleteMediaDirectory()
-  const { uploading, uploadFiles } = useMediaUpload()
+  const { uploading, uploadProgress, uploadFiles } = useMediaUpload()
 
   const folders = useMemo(
     () =>
@@ -958,6 +959,13 @@ export const MediaLibraryPanel = ({
             }
           />
         </div>
+
+        {uploadProgress ? (
+          <UploadProgressBar
+            progress={uploadProgress}
+            className="rounded-md border"
+          />
+        ) : null}
 
         {query.isError ? (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-destructive/10 p-4 text-sm text-destructive">

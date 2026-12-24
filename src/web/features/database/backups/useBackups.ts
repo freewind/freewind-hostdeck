@@ -12,6 +12,7 @@ import {
 } from "@shared/client-api"
 import { describeError } from "@shared/format"
 import { databaseBackupTaskTarget } from "@shared/task-targets"
+import { createSpeedMeter } from "@shared/transfer-speed"
 import { useQueryClient } from "@tanstack/react-query"
 import { useTaskAction } from "@web/hooks/use-task-action"
 import { useRef, useState } from "react"
@@ -27,23 +28,45 @@ import {
 export type BackupSourceFilter = DatabaseBackupSource | "all"
 
 /** 传输进度：total 缺失时界面只说已传字节数。 */
-export type TransferProgress = { loaded: number; total?: number }
+export type TransferProgress = {
+  loaded: number
+  total?: number
+  bytesPerSecond?: number | null
+}
 
 /**
- * 进度每 1MiB 才更新一次界面：GB 级文件会读几万个 chunk，每个都 setState
- * 会把界面拖垮；完成那一下（loaded 追平 total）照旧更新。
+ * 进度按 1MiB 或 250ms 节流更新界面：GB 级文件避免高频 setState 拖垮渲染，
+ * 较慢网络下也能持续刷新实时速度；完成那一下照旧立即更新。
  */
 const PROGRESS_STEP_BYTES = 1024 * 1024
+const PROGRESS_STEP_MS = 250
 
 const progressReporter = (
   report: (progress: TransferProgress) => void
 ): TransferProgressHandler => {
+  const speedMeter = createSpeedMeter()
   let lastReported = 0
+  let lastReportedAt = 0
+  let lastSpeed: number | null = null
   return (loadedBytes, totalBytes) => {
+    const now = Date.now()
+    const measured = speedMeter.record(loadedBytes, now)
+    if (measured !== null) lastSpeed = measured
     const finished = totalBytes !== undefined && loadedBytes >= totalBytes
-    if (!finished && loadedBytes - lastReported < PROGRESS_STEP_BYTES) return
+    if (
+      !finished &&
+      loadedBytes - lastReported < PROGRESS_STEP_BYTES &&
+      now - lastReportedAt < PROGRESS_STEP_MS
+    ) {
+      return
+    }
     lastReported = loadedBytes
-    report({ loaded: loadedBytes, total: totalBytes })
+    lastReportedAt = now
+    report({
+      loaded: loadedBytes,
+      total: totalBytes,
+      bytesPerSecond: lastSpeed,
+    })
   }
 }
 

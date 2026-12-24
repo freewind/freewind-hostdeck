@@ -1,5 +1,6 @@
 import type { DatabaseBackupSource } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
+import { formatTransferSpeed } from "@shared/transfer-speed"
 
 /** 备份来源的中文说法：列表、删除确认与恢复确认共用一份。 */
 export const SOURCE_LABELS: Record<DatabaseBackupSource, string> = {
@@ -16,12 +17,17 @@ export const shortSignature = (signature: string): string =>
 export const formatProgress = (progress: {
   loaded: number
   total?: number | undefined
+  bytesPerSecond?: number | null | undefined
 }): string => {
   const loaded = formatBytes(progress.loaded)
   const total = progress.total
-  if (total === undefined || total <= 0) return `已传 ${loaded}`
+  const speedSuffix =
+    progress.bytesPerSecond !== null && progress.bytesPerSecond !== undefined
+      ? ` · ${formatTransferSpeed(progress.bytesPerSecond)}`
+      : ""
+  if (total === undefined || total <= 0) return `已传 ${loaded}${speedSuffix}`
   const percent = Math.min(100, Math.floor((progress.loaded / total) * 100))
-  return `已传 ${loaded} / 共 ${formatBytes(total)}（${percent}%）`
+  return `已传 ${loaded} / 共 ${formatBytes(total)}（${percent}%）${speedSuffix}`
 }
 
 /** 有总量时才给进度条的值，否则只靠文字，不画一根假进度条。 */

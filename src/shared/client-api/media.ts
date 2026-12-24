@@ -41,6 +41,7 @@ import {
   unwrapResponse,
 } from "./client"
 import { type Execution, runExecution } from "./execution"
+import type { UploadProgress } from "./files"
 import { resolveTargetApiPath } from "./host-target"
 import { beginWrite } from "./write-activity"
 
@@ -751,7 +752,7 @@ export const mediaBatchDownloadUrl = (ids: readonly string[]): string => {
 export const uploadMediaFile = (
   folderId: string,
   file: File,
-  options?: { onProgress?: (percent: number) => void }
+  options?: { onProgress?: (progress: UploadProgress) => void }
 ): Promise<MediaItem> =>
   new Promise((resolve, reject) => {
     assertWriteOnline()
@@ -768,7 +769,7 @@ export const uploadMediaFile = (
 
     request.upload.addEventListener("progress", (event) => {
       if (event.lengthComputable && event.total > 0) {
-        options?.onProgress?.(Math.round((event.loaded / event.total) * 100))
+        options?.onProgress?.({ loaded: event.loaded, total: event.total })
       }
     })
     request.addEventListener("load", () => {

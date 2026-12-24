@@ -15,6 +15,7 @@ import type {
 import { ApiPath } from "@shared/api-path"
 import { describeError } from "@shared/format"
 import { LOCAL_HOST_ID, PROXY_HOP_HEADER } from "@shared/hosts"
+import { createSpeedMeter } from "@shared/transfer-speed"
 import {
   buildTransferManifest,
   buildUniqueEntryName,
@@ -428,6 +429,9 @@ export const runCrossHostTransferTask = async (options: {
     const totalBytes = manifest.totalBytes
     let doneFiles = 0
     let bytesDone = 0
+    let transferredBytes = 0
+    const speedMeter = createSpeedMeter()
+    let lastSpeed: number | null = null
 
     const completed: string[] = []
     const failed: { path: string; message: string }[] = []
@@ -435,18 +439,31 @@ export const runCrossHostTransferTask = async (options: {
       []
     const skipped: string[] = []
 
-    const emitProgress = (stage: string, currentTarget: string | null) => {
+    const emitProgress = (
+      stage: string,
+      currentTarget: string | null,
+      bytesPerSecond: number | null = lastSpeed
+    ) => {
       report({
         done: doneFiles,
         total: totalFiles,
         bytesDone,
         bytesTotal: totalBytes,
+        bytesPerSecond,
         stage,
         currentTarget,
       })
     }
 
-    emitProgress(`${verb}中`, null)
+    const recordTransferred = (bytes: number, currentTarget: string) => {
+      bytesDone += bytes
+      transferredBytes += bytes
+      const measured = speedMeter.record(transferredBytes)
+      if (measured !== null) lastSpeed = measured
+      emitProgress(`${verb}中`, currentTarget, lastSpeed)
+    }
+
+    emitProgress(`${verb}中`, null, null)
 
     const policy: FileConflictPolicy = payload.conflictPolicy
 
@@ -503,8 +520,7 @@ export const runCrossHostTransferTask = async (options: {
             overwrite: allowOverwrite,
             signal,
             onChunk: (n) => {
-              bytesDone += n
-              emitProgress(`${verb}中`, file.sourcePath)
+              recordTransferred(n, file.sourcePath)
             },
           })
           doneFiles += 1
@@ -591,8 +607,7 @@ export const runCrossHostTransferTask = async (options: {
             overwrite: allowOverwrite,
             signal,
             onChunk: (n) => {
-              bytesDone += n
-              emitProgress(`${verb}中`, file.sourcePath)
+              recordTransferred(n, file.sourcePath)
             },
           })
           doneFiles += 1
@@ -672,7 +687,7 @@ export const runCrossHostTransferTask = async (options: {
       }
     }
 
-    emitProgress("完成", null)
+    emitProgress("完成", null, null)
 
     const hasIssues = failed.length > 0 || partial.length > 0
     const result: FileBatchResult = {

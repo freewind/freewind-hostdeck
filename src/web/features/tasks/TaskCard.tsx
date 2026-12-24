@@ -4,6 +4,7 @@ import { TASK_KINDS, type TaskRecord } from "@shared/api-contract"
 import { cancelTask } from "@shared/client-api"
 import { describeError, formatBytes, formatTimestamp } from "@shared/format"
 import { TASK_ELAPSED_PREFIX } from "@shared/task-policy"
+import { resolveTaskSpeedText } from "@shared/transfer-speed"
 import { Square } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
@@ -84,6 +85,15 @@ export const TaskCard = ({
   const elapsedSeconds = Math.max(0, Math.round(finishedAt - task.startedAt))
   const ratio = progressRatio(task)
   const detail = progressText(task)
+  const speedText = task.progress
+    ? resolveTaskSpeedText({
+        status: task.status,
+        stage: task.progress.stage,
+        bytesPerSecond: task.progress.bytesPerSecond,
+        updatedAtSeconds: task.updatedAt,
+        nowSeconds: now,
+      })
+    : null
   const updatedAt = task.updatedAt
 
   const handleStop = async () => {
@@ -135,6 +145,11 @@ export const TaskCard = ({
         )
       ) : null}
       <div className="flex flex-wrap gap-x-3 text-muted-foreground">
+        {speedText ? (
+          <span className="font-medium text-primary tabular-nums">
+            {speedText}
+          </span>
+        ) : null}
         <span>
           {TASK_ELAPSED_PREFIX} {elapsedSeconds} 秒
         </span>

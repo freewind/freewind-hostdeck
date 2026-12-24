@@ -18,6 +18,8 @@ export const TaskProgressSchema = z.object({
   total: z.number().int().min(0).nullable(),
   bytesDone: z.number().min(0).nullable(),
   bytesTotal: z.number().min(0).nullable(),
+  /** 实时传输速率（B/s）；不适用或样本不足时为空。 */
+  bytesPerSecond: z.number().min(0).nullable().optional(),
   /** 当前阶段的简短描述，例如「统计文件」「复制中」。 */
   stage: z.string(),
   /** 最后处理的目标路径或进程；可空。 */

@@ -35,6 +35,10 @@ import {
 } from "@shared/client-api"
 import { describeError, formatBytes } from "@shared/format"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import {
+  createBatchUploadTracker,
+  type UploadProgressState,
+} from "@web/components/custom/UploadProgressBar"
 import { fsIndexKeys } from "@web/features/fs-index/queries"
 import { isMediaItemInDir } from "@web/features/media/MediaDirectoryTreePicker"
 import { mediaThumbLoader } from "@web/features/media/thumbLoader"
@@ -622,14 +626,21 @@ export const useDeleteMediaDirectory = () => {
 export const useMediaUpload = () => {
   const queryClient = useQueryClient()
   const [uploading, setUploading] = useState(false)
+  const [uploadProgress, setUploadProgress] =
+    useState<UploadProgressState | null>(null)
 
   const uploadFiles = async (folderId: string, files: File[]) => {
     if (files.length === 0) return
     setUploading(true)
+    const tracker = createBatchUploadTracker(files, setUploadProgress)
     let uploaded = 0
     try {
-      for (const file of files) {
-        await uploadMediaFile(folderId, file)
+      for (const [index, file] of files.entries()) {
+        const entry = tracker.startFile(file, index)
+        await uploadMediaFile(folderId, file, {
+          onProgress: entry.onProgress,
+        })
+        entry.finishFile()
         uploaded += 1
       }
       void queryClient.invalidateQueries({ queryKey: mediaKeys.all })
@@ -641,8 +652,9 @@ export const useMediaUpload = () => {
       toast.error(`上传中断（已成功 ${uploaded} 个）：${describeError(error)}`)
     } finally {
       setUploading(false)
+      setUploadProgress(null)
     }
   }
 
-  return { uploading, uploadFiles }
+  return { uploading, uploadProgress, uploadFiles }
 }

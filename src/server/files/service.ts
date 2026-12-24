@@ -37,6 +37,7 @@ import type {
   TransferManifestResponse,
 } from "@shared/api-contract"
 import { describeError } from "@shared/format"
+import { createSpeedMeter, type SpeedMeter } from "@shared/transfer-speed"
 
 /** 上传中的临时后缀；带此后缀的文件不出现在目录列表里。 */
 const UPLOAD_PART_SUFFIX = ".uploading.part"
@@ -59,6 +60,7 @@ export type FileOperationProgress = {
   done: number
   total: number | null
   bytesDone: number
+  bytesPerSecond?: number | null
   stage: string
   currentTarget: string | null
 }
@@ -98,7 +100,12 @@ type TransferContext = {
   error: unknown
 }
 
-type TransferCounter = { done: number; bytes: number }
+type TransferCounter = {
+  done: number
+  bytes: number
+  speedMeter?: SpeedMeter
+  lastSpeed?: number | null
+}
 type DeleteCounter = TransferCounter & { removed: number }
 
 const noop = (): void => undefined
@@ -571,10 +578,15 @@ const copyRegularFile = async (
 ): Promise<void> => {
   const reportWritten = (bytes: number) => {
     counter.bytes += bytes
+    if (counter.speedMeter) {
+      const measured = counter.speedMeter.record(counter.bytes)
+      if (measured !== null) counter.lastSpeed = measured
+    }
     report({
       done: counter.done,
       total: null,
       bytesDone: counter.bytes,
+      bytesPerSecond: counter.lastSpeed ?? null,
       stage: "复制中",
       currentTarget: source,
     })
@@ -619,6 +631,7 @@ const copyRegularFile = async (
     done: counter.done,
     total: null,
     bytesDone: counter.bytes,
+    bytesPerSecond: counter.lastSpeed ?? null,
     stage: "复制中",
     currentTarget: source,
   })
@@ -910,7 +923,12 @@ export const copyEntries = async (
   const failed: { path: string; message: string }[] = []
   const partial: { path: string; destination?: string; message: string }[] = []
   const skipped: string[] = []
-  const counter = { done: 0, bytes: 0 }
+  const counter: TransferCounter = {
+    done: 0,
+    bytes: 0,
+    speedMeter: createSpeedMeter(),
+    lastSpeed: null,
+  }
 
   for (const item of paths) {
     try {
@@ -969,7 +987,12 @@ export const moveEntries = async (
   const failed: { path: string; message: string }[] = []
   const partial: { path: string; destination?: string; message: string }[] = []
   const skipped: string[] = []
-  const progress = { done: 0, bytes: 0 }
+  const progress: TransferCounter = {
+    done: 0,
+    bytes: 0,
+    speedMeter: createSpeedMeter(),
+    lastSpeed: null,
+  }
   let writtenBytes = 0
 
   for (const item of paths) {
@@ -1003,6 +1026,8 @@ export const moveEntries = async (
         if ((error as NodeJS.ErrnoException).code !== "EXDEV") throw error
 
         const bytesBeforeCopy = progress.bytes
+        progress.speedMeter?.reset()
+        progress.lastSpeed = null
         await copyToDestination(source, target, progress, report, options)
         writtenBytes += progress.bytes - bytesBeforeCopy
 

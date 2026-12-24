@@ -19,6 +19,7 @@ import {
 import { cancelTask, fetchTasks } from "@shared/client-api"
 import { describeError, formatBytes } from "@shared/format"
 import { LOCAL_HOST_ID } from "@shared/hosts"
+import { resolveTaskSpeedText } from "@shared/transfer-speed"
 import { useQuery } from "@tanstack/react-query"
 import { taskKindLabel } from "@web/features/tasks/labels"
 import { ArrowRight, Copy, FolderInput, Square, X } from "lucide-react"
@@ -310,6 +311,14 @@ export const FileTransferTasksBar = ({
         const p = task.progress
         const ratio = calcRatio(task)
         const isStopping = stoppingIds.has(task.id)
+        const speedText = p
+          ? resolveTaskSpeedText({
+              status: task.status,
+              stage: p.stage,
+              bytesPerSecond: p.bytesPerSecond,
+              updatedAtSeconds: task.updatedAt,
+            })
+          : null
         return (
           <div
             key={task.id}
@@ -337,6 +346,11 @@ export const FileTransferTasksBar = ({
                         ? ` · ${formatBytes(p.bytesDone)} / ${formatBytes(p.bytesTotal)}`
                         : ` · ${formatBytes(p.bytesDone)}`
                       : ""}
+                  </span>
+                ) : null}
+                {speedText ? (
+                  <span className="shrink-0 font-medium text-primary tabular-nums">
+                    {speedText}
                   </span>
                 ) : null}
               </div>

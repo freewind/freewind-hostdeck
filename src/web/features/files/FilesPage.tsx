@@ -31,6 +31,11 @@ import { describeError, formatBytes } from "@shared/format"
 import { LOCAL_HOST_ID, sortByHostOrder } from "@shared/hosts"
 import { useQueryClient } from "@tanstack/react-query"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
+import {
+  createBatchUploadTracker,
+  UploadProgressBar,
+  type UploadProgressState,
+} from "@web/components/custom/UploadProgressBar"
 import { useHostsQuery } from "@web/features/hosts/queries"
 import { registerTaskCompletion } from "@web/features/tasks/completion"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
@@ -413,6 +418,8 @@ export const FilesPage = ({
   )
   const [goToOpen, setGoToOpen] = useState(false)
   const [uploading, setUploading] = useState(false)
+  const [uploadProgress, setUploadProgress] =
+    useState<UploadProgressState | null>(null)
   const [includeSubdirsConfirm, setIncludeSubdirsConfirm] = useState<{
     open: boolean
     count: number
@@ -1017,11 +1024,17 @@ export const FilesPage = ({
 
   const handleUploadFiles = async (files: FileList | null) => {
     if (!files || files.length === 0 || location.type !== "directory") return
+    const list = Array.from(files)
     setUploading(true)
+    const tracker = createBatchUploadTracker(list, setUploadProgress)
     let success = 0
     try {
-      for (const file of Array.from(files)) {
-        await uploadFile(location.path, file)
+      for (const [index, file] of list.entries()) {
+        const entry = tracker.startFile(file, index)
+        await uploadFile(location.path, file, {
+          onProgress: entry.onProgress,
+        })
+        entry.finishFile()
         success += 1
       }
       toast.success(`已上传 ${success} 个文件`)
@@ -1030,6 +1043,7 @@ export const FilesPage = ({
       toast.error(`上传失败：${describeError(error)}`)
     } finally {
       setUploading(false)
+      setUploadProgress(null)
       if (uploadInputRef.current) uploadInputRef.current.value = ""
     }
   }
@@ -1393,6 +1407,7 @@ export const FilesPage = ({
 
       {/* 后台文件传输进度条（支持实时进度与一键停止） */}
       <FileTransferTasksBar onTaskSettled={() => void invalidateFiles()} />
+      {uploadProgress ? <UploadProgressBar progress={uploadProgress} /> : null}
 
       {/* 智能分类 / 索引检索 / 含子目录 状态横幅 */}
       {hasActiveSearch ? (

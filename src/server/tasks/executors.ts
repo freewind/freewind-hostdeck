@@ -101,6 +101,7 @@ const toTaskProgressOf = (progress: {
   done: number
   total: number | null
   bytesDone: number
+  bytesPerSecond?: number | null
   stage: string
   currentTarget: string | null
 }): TaskProgress => ({
@@ -108,6 +109,7 @@ const toTaskProgressOf = (progress: {
   total: progress.total,
   bytesDone: progress.bytesDone,
   bytesTotal: null,
+  bytesPerSecond: progress.bytesPerSecond ?? null,
   stage: progress.stage,
   currentTarget: progress.currentTarget,
 })
