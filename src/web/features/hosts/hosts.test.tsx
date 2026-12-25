@@ -191,7 +191,8 @@ describe("Hosts UI components", () => {
     expect(
       await screen.findByText("局域网 IP：192.168.1.59:51510")
     ).toBeTruthy()
-    expect(screen.getByText("尚未扫描局域网")).toBeTruthy()
+    fireEvent.click(screen.getByRole("tab", { name: "局域网" }))
+    expect(await screen.findByText("尚未扫描局域网")).toBeTruthy()
     expect(discoverLanHosts).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByRole("button", { name: /扫描局域网/ }))
