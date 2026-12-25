@@ -1,4 +1,3 @@
-import { InputModeToggle } from "@freewind-ui/components/input-mode-toggle"
 import { RestartButton } from "@freewind-ui/components/restart-button"
 import { Button } from "@freewind-ui/primitives/button"
 import {
@@ -618,7 +617,6 @@ export const App = () => {
                     />
                   </>
                 )}
-                <InputModeToggle size="sm" className="shrink-0" />
               </div>
             </div>
             {/* 内容区只给确定高度与兜底滚动：各页自己用 min-h-0 flex-1 的局部滚动区。 */}

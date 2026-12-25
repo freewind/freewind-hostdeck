@@ -1,4 +1,5 @@
 import { EdgeSwipe } from "@freewind-ui/components/edge-swipe"
+import { InputModeToggle } from "@freewind-ui/components/input-mode-toggle"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   Collapsible,
@@ -573,17 +574,20 @@ export const AppSidebar = ({
               HostDeck
             </span>
           </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-md"
-            className="size-7 shrink-0"
-            aria-label="关闭侧边栏"
-            title="关闭侧边栏"
-            onClick={() => (isMobile ? setOpenMobile(false) : setOpen(false))}
-          >
-            <PanelLeftClose className="size-4" />
-          </Button>
+          <div className="flex shrink-0 items-center gap-1">
+            <InputModeToggle size="sm" className="shrink-0" />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-md"
+              className="size-7 shrink-0"
+              aria-label="关闭侧边栏"
+              title="关闭侧边栏"
+              onClick={() => (isMobile ? setOpenMobile(false) : setOpen(false))}
+            >
+              <PanelLeftClose className="size-4" />
+            </Button>
+          </div>
         </div>
 
         {hostSlot}
