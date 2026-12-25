@@ -3,7 +3,6 @@ import {
   type ComponentOverlayClassification,
   type ComponentOverlayMeta,
 } from "@freewind-ui/components/component-overlay"
-import { RestartButton } from "@freewind-ui/components/restart-button"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   SidebarInset,
@@ -30,6 +29,7 @@ import {
 import { DesktopResizableShell } from "@web/components/custom/DesktopResizableShell"
 import { ExpiryDatePicker } from "@web/components/custom/ExpiryDatePicker"
 import { HostIconPicker } from "@web/components/custom/HostIconPicker"
+import { SidebarSettingsToolbar } from "@web/components/custom/SidebarSettingsToolbar"
 import { AiAssistantButton } from "@web/features/ai-assistant/AiAssistantButton"
 import { AiAssistantDialog } from "@web/features/ai-assistant/AiAssistantDialog"
 import { AiCallPage } from "@web/features/ai-call/AiCallPage"
@@ -101,7 +101,7 @@ import { TrafficPage } from "@web/features/traffic/TrafficPage"
 import { SshSecurityPage } from "@web/features/wireguard/SshSecurityPage"
 import { WireguardPage } from "@web/features/wireguard/WireguardPage"
 import { XrayPage } from "@web/features/wireguard/XrayPage"
-import { ArrowLeft, ArrowRight, SquareDashed } from "lucide-react"
+import { ArrowLeft, ArrowRight } from "lucide-react"
 import {
   useCallback,
   useEffect,
@@ -135,10 +135,20 @@ const classifyHostdeckComponent = (
   meta: ComponentOverlayMeta
 ): ComponentOverlayClassification => {
   if (meta.source.startsWith("freewind-ui-library/src/ui/")) {
-    return { tone: "success", label: `UI库 · ${meta.name}`, priority: 1 }
+    return {
+      tone: "success",
+      label: `UI库 · ${meta.name}`,
+      priority: 1,
+      opaque: true,
+    }
   }
   if (meta.source.startsWith("src/web/components/vendor/")) {
-    return { tone: "success", label: `第三方 · ${meta.name}`, priority: 1 }
+    return {
+      tone: "success",
+      label: `第三方 · ${meta.name}`,
+      priority: 1,
+      opaque: true,
+    }
   }
   return { tone: "destructive", priority: 2 }
 }
@@ -572,20 +582,27 @@ export const App = () => {
   const [componentOverlayOpen, setComponentOverlayOpen] = useState(
     readComponentOverlayOpen
   )
-  const toggleComponentOverlay = () => {
-    setComponentOverlayOpen((prev) => {
-      const next = !prev
-      try {
-        window.localStorage.setItem(
-          COMPONENT_OVERLAY_STORAGE_KEY,
-          next ? "1" : "0"
-        )
-      } catch {
-        // 忽略本地存储写入失败
-      }
-      return next
-    })
+  const handleComponentOverlayChange = (next: boolean) => {
+    setComponentOverlayOpen(next)
+    try {
+      window.localStorage.setItem(
+        COMPONENT_OVERLAY_STORAGE_KEY,
+        next ? "1" : "0"
+      )
+    } catch {
+      // 忽略本地存储写入失败
+    }
   }
+
+  const sidebarFooterSlot = (
+    <SidebarSettingsToolbar
+      componentOverlayOpen={componentOverlayOpen}
+      onComponentOverlayChange={handleComponentOverlayChange}
+      onRestartService={async () => {
+        await restartSelfSystemService()
+      }}
+    />
+  )
 
   return (
     <DesktopResizableShell>
@@ -597,6 +614,7 @@ export const App = () => {
                 active={globalPage}
                 onSelect={selectGlobalPage}
                 hostSlot={hostTabsSlot}
+                footerSlot={sidebarFooterSlot}
               />
             ) : (
               <AppSidebar
@@ -604,6 +622,7 @@ export const App = () => {
                 onSelect={selectFeature}
                 enabledFeatures={enabledFeatures}
                 hostSlot={hostTabsSlot}
+                footerSlot={sidebarFooterSlot}
               />
             )
           }
@@ -633,25 +652,6 @@ export const App = () => {
                 <ArrowRight />
               </Button>
               <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
-                <Button
-                  type="button"
-                  variant={componentOverlayOpen ? "destructive" : "ghost"}
-                  size="icon-sm"
-                  aria-label={
-                    componentOverlayOpen
-                      ? "关闭组件标注（红：自建 / 绿：UI库与第三方）"
-                      : "开启组件标注（红：自建 / 绿：UI库与第三方）"
-                  }
-                  aria-pressed={componentOverlayOpen}
-                  title={
-                    componentOverlayOpen
-                      ? "组件标注已开启（红：自建 / 绿：UI库与第三方，点击关闭）"
-                      : "开启组件标注（红：自建 / 绿：UI库与第三方）"
-                  }
-                  onClick={toggleComponentOverlay}
-                >
-                  <SquareDashed />
-                </Button>
                 {showGlobalView ? null : (
                   <>
                     <AiAssistantButton />
@@ -667,22 +667,6 @@ export const App = () => {
                         />
                       </QueryClientProvider>
                     ) : null}
-                    <RestartButton
-                      variant="ghost"
-                      size="icon-sm"
-                      popoverSide="bottom"
-                      label="重启当前服务"
-                      confirmTitle="确认重启当前服务？"
-                      confirmActionLabel="重启"
-                      probeUrl="/api/health"
-                      initialDelayMs={5000}
-                      afterRecover="reload"
-                      aria-label="重启当前服务"
-                      title="重启当前服务"
-                      onRestart={async () => {
-                        await restartSelfSystemService()
-                      }}
-                    />
                   </>
                 )}
               </div>

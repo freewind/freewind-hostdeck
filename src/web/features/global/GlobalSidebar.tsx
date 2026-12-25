@@ -1,4 +1,3 @@
-import { InputModeToggle } from "@freewind-ui/components/input-mode-toggle"
 import { Button } from "@freewind-ui/primitives/button"
 import { Input } from "@freewind-ui/primitives/input"
 import { ScrollArea } from "@freewind-ui/primitives/scroll-area"
@@ -139,6 +138,7 @@ type GlobalSidebarProps = {
   active: GlobalPageKey
   onSelect: (page: GlobalPageKey) => void
   hostSlot?: ReactNode
+  footerSlot?: ReactNode
 }
 
 /**
@@ -149,6 +149,7 @@ export const GlobalSidebar = ({
   active,
   onSelect,
   hostSlot,
+  footerSlot,
 }: GlobalSidebarProps) => {
   const { isMobile, setOpen, setOpenMobile } = useSidebar()
   const [searchQuery, setSearchQuery] = useState("")
@@ -194,7 +195,6 @@ export const GlobalSidebar = ({
             </span>
           </div>
           <div className="flex shrink-0 items-center gap-1">
-            <InputModeToggle size="sm" className="shrink-0" />
             <Button
               type="button"
               variant="ghost"
@@ -259,6 +259,7 @@ export const GlobalSidebar = ({
           </div>
         </ScrollArea>
       </SidebarContent>
+      {footerSlot}
     </Sidebar>
   )
 }

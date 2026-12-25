@@ -1,5 +1,4 @@
 import { EdgeSwipe } from "@freewind-ui/components/edge-swipe"
-import { InputModeToggle } from "@freewind-ui/components/input-mode-toggle"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   Collapsible,
@@ -541,6 +540,8 @@ type AppSidebarProps = {
   enabledFeatures?: ReadonlySet<FeatureKey>
   /** 主机切换区，显示在 logo 下方 */
   hostSlot?: ReactNode
+  /** 侧边栏底部工具条插槽 */
+  footerSlot?: ReactNode
 }
 
 export const AppSidebar = ({
@@ -548,6 +549,7 @@ export const AppSidebar = ({
   onSelect,
   enabledFeatures,
   hostSlot,
+  footerSlot,
 }: AppSidebarProps) => {
   const { isMobile, setOpen, setOpenMobile } = useSidebar()
   const [searchQuery, setSearchQuery] = useState("")
@@ -611,7 +613,6 @@ export const AppSidebar = ({
             </span>
           </div>
           <div className="flex shrink-0 items-center gap-1">
-            <InputModeToggle size="sm" className="shrink-0" />
             <Button
               type="button"
               variant="ghost"
@@ -737,6 +738,7 @@ export const AppSidebar = ({
           </div>
         </ScrollArea>
       </SidebarContent>
+      {footerSlot}
     </Sidebar>
   )
 }
