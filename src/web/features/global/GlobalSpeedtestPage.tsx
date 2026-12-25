@@ -58,7 +58,8 @@ const pingToneClass = (ms: number | null): string => {
   return "text-amber-600 dark:text-amber-400"
 }
 
-const pairKey = (a: string, b: string): string => `${a}->${b}`
+const pairKey = (a: string, b: string): string =>
+  a < b ? `${a}<->${b}` : `${b}<->${a}`
 
 const buildPairs = (hosts: HostOption[]): TestPair[] => {
   const pairs: TestPair[] = []
@@ -154,7 +155,9 @@ export const GlobalSpeedtestPage = () => {
     [local, remotes, hostOrder]
   )
 
-  const [selectedIds, setSelectedIds] = useState<string[] | null>(null)
+  const [selectedPairKeys, setSelectedPairKeys] = useState<string[] | null>(
+    null
+  )
   const [sizeBytes, setSizeBytes] = useState<number>(100 * 1024 * 1024)
   const [running, setRunning] = useState(false)
   const [modeLabel, setModeLabel] = useState<"full" | "ping">("full")
@@ -165,39 +168,74 @@ export const GlobalSpeedtestPage = () => {
   const [sortBy, setSortBy] = useState<SortKey>("order")
   const cancelRef = useRef(false)
 
-  const effectiveSelectedIds = useMemo(() => {
-    const valid = new Set(allHosts.map((h) => h.id))
-    if (selectedIds === null) return allHosts.map((h) => h.id)
-    return selectedIds.filter((id) => valid.has(id))
-  }, [allHosts, selectedIds])
+  const allPairs = useMemo(() => buildPairs(allHosts), [allHosts])
 
-  const selectedSet = useMemo(
-    () => new Set(effectiveSelectedIds),
-    [effectiveSelectedIds]
+  const effectiveSelectedPairKeys = useMemo(() => {
+    const valid = new Set(allPairs.map((p) => p.key))
+    if (selectedPairKeys === null) return allPairs.map((p) => p.key)
+    return selectedPairKeys.filter((key) => valid.has(key))
+  }, [allPairs, selectedPairKeys])
+
+  const selectedPairSet = useMemo(
+    () => new Set(effectiveSelectedPairKeys),
+    [effectiveSelectedPairKeys]
   )
 
-  const selectedHosts = useMemo(
-    () => allHosts.filter((h) => selectedSet.has(h.id)),
-    [allHosts, selectedSet]
+  const plannedPairs = useMemo(
+    () => allPairs.filter((p) => selectedPairSet.has(p.key)),
+    [allPairs, selectedPairSet]
   )
-
-  const plannedPairs = useMemo(() => buildPairs(selectedHosts), [selectedHosts])
 
   const hostById = useMemo(
     () => new Map(allHosts.map((h) => [h.id, h])),
     [allHosts]
   )
 
-  const toggleHost = (id: string, checked: boolean): void => {
-    const base = new Set(effectiveSelectedIds)
-    if (checked) base.add(id)
-    else base.delete(id)
-    setSelectedIds(allHosts.map((h) => h.id).filter((hid) => base.has(hid)))
+  const getHostPairKeys = (hostId: string): string[] =>
+    allPairs
+      .filter((p) => p.source.id === hostId || p.target.id === hostId)
+      .map((p) => p.key)
+
+  const getHostCheckState = (
+    hostId: string
+  ): { checked: boolean; indeterminate: boolean } => {
+    const keys = getHostPairKeys(hostId)
+    if (keys.length === 0) return { checked: false, indeterminate: false }
+    let count = 0
+    for (const key of keys) {
+      if (selectedPairSet.has(key)) count += 1
+    }
+    return {
+      checked: count === keys.length,
+      indeterminate: count > 0 && count < keys.length,
+    }
+  }
+
+  const allPairsChecked =
+    allPairs.length > 0 && plannedPairs.length === allPairs.length
+  const allPairsIndeterminate =
+    plannedPairs.length > 0 && plannedPairs.length < allPairs.length
+
+  const togglePair = (a: string, b: string, checked: boolean): void => {
+    const key = pairKey(a, b)
+    const next = new Set(effectiveSelectedPairKeys)
+    if (checked) next.add(key)
+    else next.delete(key)
+    setSelectedPairKeys(allPairs.map((p) => p.key).filter((k) => next.has(k)))
+  }
+
+  const toggleHostPairs = (hostId: string, checked: boolean): void => {
+    const next = new Set(effectiveSelectedPairKeys)
+    for (const key of getHostPairKeys(hostId)) {
+      if (checked) next.add(key)
+      else next.delete(key)
+    }
+    setSelectedPairKeys(allPairs.map((p) => p.key).filter((k) => next.has(k)))
   }
 
   const handleRun = async (pingOnly: boolean): Promise<void> => {
     if (plannedPairs.length === 0) {
-      toast.error("至少选择 2 台主机才能互测")
+      toast.error("至少选择 1 组互测组合")
       return
     }
     cancelRef.current = false
@@ -352,16 +390,21 @@ export const GlobalSpeedtestPage = () => {
       <div className="space-y-4 overflow-y-auto p-4">
         <Card>
           <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 pb-2">
-            <CardTitle className="text-sm font-medium">
-              选择主机（{selectedHosts.length}/{allHosts.length}）
-            </CardTitle>
+            <div className="flex flex-wrap items-baseline gap-2">
+              <CardTitle className="text-sm font-medium">
+                选择互测组合（{plannedPairs.length}/{allPairs.length}）
+              </CardTitle>
+              <span className="text-xs text-muted-foreground">
+                勾选两台主机相连的单元格即可互测（上下对称同步）
+              </span>
+            </div>
             <div className="flex items-center gap-1.5">
               <Button
                 type="button"
                 size="sm"
                 variant="ghost"
                 disabled={running}
-                onClick={() => setSelectedIds(allHosts.map((h) => h.id))}
+                onClick={() => setSelectedPairKeys(allPairs.map((p) => p.key))}
               >
                 全选
               </Button>
@@ -370,56 +413,158 @@ export const GlobalSpeedtestPage = () => {
                 size="sm"
                 variant="ghost"
                 disabled={running}
-                onClick={() => setSelectedIds([])}
+                onClick={() => setSelectedPairKeys([])}
               >
                 清空
               </Button>
             </div>
           </CardHeader>
-          <CardContent className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {allHosts.map((host) => {
-              const checked = selectedSet.has(host.id)
-              const checkboxId = `speedtest-host-${host.id}`
-              return (
-                <label
-                  key={host.id}
-                  htmlFor={checkboxId}
-                  className={
-                    checked
-                      ? "flex cursor-pointer items-center gap-2.5 rounded-md border border-primary/50 bg-primary/5 px-3 py-2 text-xs transition-colors"
-                      : "flex cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2 text-xs transition-colors hover:bg-muted/40"
-                  }
-                >
-                  <Checkbox
-                    id={checkboxId}
-                    checked={checked}
-                    disabled={running}
-                    onCheckedChange={(next) =>
-                      toggleHost(host.id, next === true)
-                    }
-                  />
-                  <HostIcon
-                    icon={host.icon}
-                    iconColor={host.iconColor}
-                    isLocal={host.isLocal}
-                    className="size-4 shrink-0"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate font-medium">
-                      {host.name}
-                      {host.isLocal ? (
-                        <span className="ml-1 text-[10px] font-normal text-muted-foreground">
-                          本机
-                        </span>
-                      ) : null}
-                    </div>
-                    <div className="truncate font-mono text-[11px] text-muted-foreground">
-                      {host.address}
-                    </div>
-                  </div>
-                </label>
-              )
-            })}
+          <CardContent className="p-0">
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="sticky left-0 z-10 min-w-44 bg-card">
+                      <div className="flex items-center gap-2">
+                        <Checkbox
+                          checked={allPairsChecked}
+                          indeterminate={allPairsIndeterminate}
+                          disabled={running || allPairs.length === 0}
+                          aria-label="全选或清空全部互测组合"
+                          onCheckedChange={(next) =>
+                            setSelectedPairKeys(
+                              next === true ? allPairs.map((p) => p.key) : []
+                            )
+                          }
+                        />
+                        <span>主机</span>
+                      </div>
+                    </TableHead>
+                    {allHosts.map((colHost) => {
+                      const colState = getHostCheckState(colHost.id)
+                      return (
+                        <TableHead
+                          key={colHost.id}
+                          className="min-w-24 text-center"
+                        >
+                          <div className="flex flex-col items-center gap-1 py-0.5">
+                            <div className="flex items-center gap-1">
+                              <HostIcon
+                                icon={colHost.icon}
+                                iconColor={colHost.iconColor}
+                                isLocal={colHost.isLocal}
+                                className="size-3.5 shrink-0"
+                              />
+                              <span
+                                className="max-w-20 truncate text-xs font-medium"
+                                title={`${colHost.name}（${colHost.address}）`}
+                              >
+                                {colHost.name}
+                              </span>
+                            </div>
+                            <Checkbox
+                              checked={colState.checked}
+                              indeterminate={colState.indeterminate}
+                              disabled={running || allHosts.length < 2}
+                              aria-label={`切换与 ${colHost.name} 相关的全部组合`}
+                              onCheckedChange={(next) =>
+                                toggleHostPairs(colHost.id, next === true)
+                              }
+                            />
+                          </div>
+                        </TableHead>
+                      )
+                    })}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {allHosts.map((rowHost) => {
+                    const rowState = getHostCheckState(rowHost.id)
+                    return (
+                      <TableRow key={rowHost.id}>
+                        <TableCell className="sticky left-0 z-10 bg-card">
+                          <div className="flex items-center gap-2">
+                            <Checkbox
+                              checked={rowState.checked}
+                              indeterminate={rowState.indeterminate}
+                              disabled={running || allHosts.length < 2}
+                              aria-label={`切换主机 ${rowHost.name} 的全部组合`}
+                              onCheckedChange={(next) =>
+                                toggleHostPairs(rowHost.id, next === true)
+                              }
+                            />
+                            <HostIcon
+                              icon={rowHost.icon}
+                              iconColor={rowHost.iconColor}
+                              isLocal={rowHost.isLocal}
+                              className="size-4 shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <div className="truncate text-xs font-medium">
+                                {rowHost.name}
+                                {rowHost.isLocal ? (
+                                  <span className="ml-1 text-[10px] font-normal text-muted-foreground">
+                                    本机
+                                  </span>
+                                ) : null}
+                              </div>
+                              <div className="truncate font-mono text-[11px] text-muted-foreground">
+                                {rowHost.address}
+                              </div>
+                            </div>
+                          </div>
+                        </TableCell>
+                        {allHosts.map((colHost) => {
+                          if (rowHost.id === colHost.id) {
+                            return (
+                              <TableCell
+                                key={colHost.id}
+                                className="bg-muted/40 text-center text-xs text-muted-foreground"
+                              >
+                                —
+                              </TableCell>
+                            )
+                          }
+                          const key = pairKey(rowHost.id, colHost.id)
+                          const checked = selectedPairSet.has(key)
+                          const cellId = `speedtest-pair-${rowHost.id}-${colHost.id}`
+                          return (
+                            <TableCell
+                              key={colHost.id}
+                              className={
+                                checked
+                                  ? "bg-primary/5 p-0 text-center transition-colors"
+                                  : "p-0 text-center transition-colors hover:bg-muted/40"
+                              }
+                            >
+                              <label
+                                htmlFor={cellId}
+                                className="flex h-11 w-full cursor-pointer items-center justify-center"
+                                title={`${rowHost.name} ↔ ${colHost.name}`}
+                              >
+                                <Checkbox
+                                  id={cellId}
+                                  checked={checked}
+                                  disabled={running}
+                                  aria-label={`互测 ${rowHost.name} 与 ${colHost.name}`}
+                                  onCheckedChange={(next) =>
+                                    togglePair(
+                                      rowHost.id,
+                                      colHost.id,
+                                      next === true
+                                    )
+                                  }
+                                />
+                              </label>
+                            </TableCell>
+                          )
+                        })}
+                      </TableRow>
+                    )
+                  })}
+                </TableBody>
+              </Table>
+            </div>
           </CardContent>
         </Card>
 
