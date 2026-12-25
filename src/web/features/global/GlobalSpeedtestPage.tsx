@@ -392,7 +392,7 @@ export const GlobalSpeedtestPage = () => {
                 选择互测组合（{plannedPairs.length}/{allPairs.length}）
               </CardTitle>
               <span className="text-xs text-muted-foreground">
-                勾选两台主机相连的单元格即可互测（上下对称同步）
+                仅显示上三角不重复组合，勾选即可互测
               </span>
             </div>
             <div className="flex items-center gap-1.5">
@@ -475,7 +475,7 @@ export const GlobalSpeedtestPage = () => {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {allHosts.map((rowHost) => {
+                  {allHosts.map((rowHost, rowIndex) => {
                     const rowState = getHostCheckState(rowHost.id)
                     return (
                       <TableRow key={rowHost.id}>
@@ -511,8 +511,8 @@ export const GlobalSpeedtestPage = () => {
                             </div>
                           </div>
                         </TableCell>
-                        {allHosts.map((colHost) => {
-                          if (rowHost.id === colHost.id) {
+                        {allHosts.map((colHost, colIndex) => {
+                          if (colIndex === rowIndex) {
                             return (
                               <TableCell
                                 key={colHost.id}
@@ -520,6 +520,14 @@ export const GlobalSpeedtestPage = () => {
                               >
                                 —
                               </TableCell>
+                            )
+                          }
+                          if (colIndex < rowIndex) {
+                            return (
+                              <TableCell
+                                key={colHost.id}
+                                className="bg-muted/20"
+                              />
                             )
                           }
                           const key = pairKey(rowHost.id, colHost.id)
