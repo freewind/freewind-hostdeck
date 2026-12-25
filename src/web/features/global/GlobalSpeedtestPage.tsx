@@ -167,6 +167,9 @@ export const GlobalSpeedtestPage = () => {
   const cancelRef = useRef(false)
 
   const allPairs = useMemo(() => buildPairs(allHosts), [allHosts])
+  // 方案 3：上三角矩阵去掉无有效交点的首列与末行，从 N×N 压缩为 (N-1)×(N-1)。
+  const rowHosts = useMemo(() => allHosts.slice(0, -1), [allHosts])
+  const colHosts = useMemo(() => allHosts.slice(1), [allHosts])
 
   const effectiveSelectedPairKeys = useMemo(() => {
     const valid = new Set(allPairs.map((p) => p.key))
@@ -417,159 +420,166 @@ export const GlobalSpeedtestPage = () => {
             </div>
           </CardHeader>
           <CardContent className="p-0">
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="sticky left-0 z-10 min-w-44 bg-card">
-                      <div className="flex items-center gap-2">
-                        <Checkbox
-                          checked={allPairsChecked}
-                          indeterminate={allPairsIndeterminate}
-                          disabled={running || allPairs.length === 0}
-                          aria-label="全选或清空全部互测组合"
-                          onCheckedChange={(next) =>
-                            setSelectedPairKeys(
-                              next === true ? allPairs.map((p) => p.key) : []
-                            )
-                          }
-                        />
-                        <span>主机</span>
-                      </div>
-                    </TableHead>
-                    {allHosts.map((colHost) => {
-                      const colState = getHostCheckState(colHost.id)
-                      return (
-                        <TableHead
-                          key={colHost.id}
-                          className="min-w-24 text-center"
-                        >
-                          <div className="flex flex-col items-center gap-1 py-0.5">
-                            <div className="flex items-center gap-1">
-                              <HostIcon
-                                icon={colHost.icon}
-                                iconColor={colHost.iconColor}
-                                isLocal={colHost.isLocal}
-                                className="size-3.5 shrink-0"
+            {allHosts.length < 2 ? (
+              <div className="px-4 py-6 text-center text-xs text-muted-foreground">
+                至少需要 2 台启用中的主机才能互测
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="sticky left-0 z-10 min-w-44 bg-card">
+                        <div className="flex items-center gap-2">
+                          <Checkbox
+                            checked={allPairsChecked}
+                            indeterminate={allPairsIndeterminate}
+                            disabled={running || allPairs.length === 0}
+                            aria-label="全选或清空全部互测组合"
+                            onCheckedChange={(next) =>
+                              setSelectedPairKeys(
+                                next === true ? allPairs.map((p) => p.key) : []
+                              )
+                            }
+                          />
+                          <span>主机</span>
+                        </div>
+                      </TableHead>
+                      {colHosts.map((colHost) => {
+                        const colState = getHostCheckState(colHost.id)
+                        return (
+                          <TableHead
+                            key={colHost.id}
+                            className="min-w-24 text-center"
+                          >
+                            <div className="flex flex-col items-center gap-1 py-0.5">
+                              <div className="flex items-center gap-1">
+                                <HostIcon
+                                  icon={colHost.icon}
+                                  iconColor={colHost.iconColor}
+                                  isLocal={colHost.isLocal}
+                                  className="size-3.5 shrink-0"
+                                />
+                                <span
+                                  className="max-w-20 truncate text-xs font-medium"
+                                  title={`${colHost.name}（${colHost.address}）`}
+                                >
+                                  {colHost.name}
+                                </span>
+                              </div>
+                              <Checkbox
+                                checked={colState.checked}
+                                indeterminate={colState.indeterminate}
+                                disabled={running}
+                                aria-label={`切换与 ${colHost.name} 相关的全部组合`}
+                                onCheckedChange={(next) =>
+                                  toggleHostPairs(colHost.id, next === true)
+                                }
                               />
-                              <span
-                                className="max-w-20 truncate text-xs font-medium"
-                                title={`${colHost.name}（${colHost.address}）`}
-                              >
-                                {colHost.name}
-                              </span>
                             </div>
-                            <Checkbox
-                              checked={colState.checked}
-                              indeterminate={colState.indeterminate}
-                              disabled={running || allHosts.length < 2}
-                              aria-label={`切换与 ${colHost.name} 相关的全部组合`}
-                              onCheckedChange={(next) =>
-                                toggleHostPairs(colHost.id, next === true)
-                              }
-                            />
-                          </div>
-                        </TableHead>
-                      )
-                    })}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {allHosts.map((rowHost, rowIndex) => {
-                    const rowState = getHostCheckState(rowHost.id)
-                    return (
-                      <TableRow key={rowHost.id}>
-                        <TableCell className="sticky left-0 z-10 bg-card">
-                          <div className="flex items-center gap-2">
-                            <Checkbox
-                              checked={rowState.checked}
-                              indeterminate={rowState.indeterminate}
-                              disabled={running || allHosts.length < 2}
-                              aria-label={`切换主机 ${rowHost.name} 的全部组合`}
-                              onCheckedChange={(next) =>
-                                toggleHostPairs(rowHost.id, next === true)
-                              }
-                            />
-                            <HostIcon
-                              icon={rowHost.icon}
-                              iconColor={rowHost.iconColor}
-                              isLocal={rowHost.isLocal}
-                              className="size-4 shrink-0"
-                            />
-                            <div className="min-w-0">
-                              <div className="truncate text-xs font-medium">
-                                {rowHost.name}
-                                {rowHost.isLocal ? (
-                                  <span className="ml-1 text-[10px] font-normal text-muted-foreground">
-                                    本机
-                                  </span>
-                                ) : null}
-                              </div>
-                              <div className="truncate font-mono text-[11px] text-muted-foreground">
-                                {rowHost.address}
+                          </TableHead>
+                        )
+                      })}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {rowHosts.map((rowHost, rowIndex) => {
+                      const rowState = getHostCheckState(rowHost.id)
+                      return (
+                        <TableRow key={rowHost.id}>
+                          <TableCell className="sticky left-0 z-10 bg-card">
+                            <div className="flex items-center gap-2">
+                              <Checkbox
+                                checked={rowState.checked}
+                                indeterminate={rowState.indeterminate}
+                                disabled={running}
+                                aria-label={`切换主机 ${rowHost.name} 的全部组合`}
+                                onCheckedChange={(next) =>
+                                  toggleHostPairs(rowHost.id, next === true)
+                                }
+                              />
+                              <HostIcon
+                                icon={rowHost.icon}
+                                iconColor={rowHost.iconColor}
+                                isLocal={rowHost.isLocal}
+                                className="size-4 shrink-0"
+                              />
+                              <div className="min-w-0">
+                                <div className="truncate text-xs font-medium">
+                                  {rowHost.name}
+                                  {rowHost.isLocal ? (
+                                    <span className="ml-1 text-[10px] font-normal text-muted-foreground">
+                                      本机
+                                    </span>
+                                  ) : null}
+                                </div>
+                                <div className="truncate font-mono text-[11px] text-muted-foreground">
+                                  {rowHost.address}
+                                </div>
                               </div>
                             </div>
-                          </div>
-                        </TableCell>
-                        {allHosts.map((colHost, colIndex) => {
-                          if (colIndex === rowIndex) {
+                          </TableCell>
+                          {colHosts.map((colHost, colOffset) => {
+                            const colIndex = colOffset + 1
+                            if (colIndex === rowIndex) {
+                              return (
+                                <TableCell
+                                  key={colHost.id}
+                                  className="bg-muted/40 text-center text-xs text-muted-foreground"
+                                >
+                                  —
+                                </TableCell>
+                              )
+                            }
+                            if (colIndex < rowIndex) {
+                              return (
+                                <TableCell
+                                  key={colHost.id}
+                                  className="bg-muted/20"
+                                />
+                              )
+                            }
+                            const key = pairKey(rowHost.id, colHost.id)
+                            const checked = selectedPairSet.has(key)
+                            const cellId = `speedtest-pair-${rowHost.id}-${colHost.id}`
                             return (
                               <TableCell
                                 key={colHost.id}
-                                className="bg-muted/40 text-center text-xs text-muted-foreground"
+                                className={
+                                  checked
+                                    ? "bg-primary/5 p-0 text-center transition-colors"
+                                    : "p-0 text-center transition-colors hover:bg-muted/40"
+                                }
                               >
-                                —
+                                <label
+                                  htmlFor={cellId}
+                                  className="flex h-11 w-full cursor-pointer items-center justify-center"
+                                  title={`${rowHost.name} ↔ ${colHost.name}`}
+                                >
+                                  <Checkbox
+                                    id={cellId}
+                                    checked={checked}
+                                    disabled={running}
+                                    aria-label={`互测 ${rowHost.name} 与 ${colHost.name}`}
+                                    onCheckedChange={(next) =>
+                                      togglePair(
+                                        rowHost.id,
+                                        colHost.id,
+                                        next === true
+                                      )
+                                    }
+                                  />
+                                </label>
                               </TableCell>
                             )
-                          }
-                          if (colIndex < rowIndex) {
-                            return (
-                              <TableCell
-                                key={colHost.id}
-                                className="bg-muted/20"
-                              />
-                            )
-                          }
-                          const key = pairKey(rowHost.id, colHost.id)
-                          const checked = selectedPairSet.has(key)
-                          const cellId = `speedtest-pair-${rowHost.id}-${colHost.id}`
-                          return (
-                            <TableCell
-                              key={colHost.id}
-                              className={
-                                checked
-                                  ? "bg-primary/5 p-0 text-center transition-colors"
-                                  : "p-0 text-center transition-colors hover:bg-muted/40"
-                              }
-                            >
-                              <label
-                                htmlFor={cellId}
-                                className="flex h-11 w-full cursor-pointer items-center justify-center"
-                                title={`${rowHost.name} ↔ ${colHost.name}`}
-                              >
-                                <Checkbox
-                                  id={cellId}
-                                  checked={checked}
-                                  disabled={running}
-                                  aria-label={`互测 ${rowHost.name} 与 ${colHost.name}`}
-                                  onCheckedChange={(next) =>
-                                    togglePair(
-                                      rowHost.id,
-                                      colHost.id,
-                                      next === true
-                                    )
-                                  }
-                                />
-                              </label>
-                            </TableCell>
-                          )
-                        })}
-                      </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
-            </div>
+                          })}
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
           </CardContent>
         </Card>
 
