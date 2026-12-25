@@ -1,4 +1,9 @@
 import {
+  SortableList,
+  SortableListHandle,
+  SortableListItem,
+} from "@freewind-ui/components/sortable-list"
+import {
   Alert,
   AlertDescription,
   AlertTitle,
@@ -35,7 +40,6 @@ import { ExpiryDatePicker } from "@web/components/custom/ExpiryDatePicker"
 import { HostIconPicker } from "@web/components/custom/HostIconPicker"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import {
-  GripVertical,
   Pencil,
   PlugZap,
   Plus,
@@ -43,7 +47,7 @@ import {
   SlidersHorizontal,
   Trash2,
 } from "lucide-react"
-import { type DragEvent, useState } from "react"
+import { useState } from "react"
 import { toast } from "sonner"
 import {
   HostFormDialog,
@@ -147,8 +151,6 @@ export const GlobalHostsPage = () => {
   const [testResults, setTestResults] = useState<
     Record<string, HostTestResult>
   >({})
-  const [draggingId, setDraggingId] = useState<string | null>(null)
-  const [dragOverId, setDragOverId] = useState<string | null>(null)
   const [reordering, setReordering] = useState(false)
   const [optimisticOrderIds, setOptimisticOrderIds] = useState<string[] | null>(
     null
@@ -215,19 +217,12 @@ export const GlobalHostsPage = () => {
     }
   }
 
-  const handleDropOn = (event: DragEvent, targetId: string): void => {
-    event.preventDefault()
-    const sourceId = draggingId
-    setDraggingId(null)
-    setDragOverId(null)
-    if (!sourceId || sourceId === targetId) return
-    const fromIdx = orderedHosts.findIndex((h) => h.id === sourceId)
-    const toIdx = orderedHosts.findIndex((h) => h.id === targetId)
-    if (fromIdx < 0 || toIdx < 0) return
-    const next = [...orderedHosts]
-    const [moved] = next.splice(fromIdx, 1)
-    if (!moved) return
-    next.splice(toIdx, 0, moved)
+  const handleReorder = (nextIds: string[]): void => {
+    const byId = new Map(orderedHosts.map((item) => [item.id, item]))
+    const next = nextIds
+      .map((id) => byId.get(id))
+      .filter((item): item is SortableHostItem => Boolean(item))
+    if (next.length !== orderedHosts.length) return
     void persistOrder(next)
   }
 
@@ -438,46 +433,30 @@ export const GlobalHostsPage = () => {
             </div>
           </CardHeader>
           <CardContent className="p-0">
-            <ul className="divide-y">
+            <SortableList
+              orientation="vertical"
+              value={orderedHosts.map((item) => item.id)}
+              onValueChange={handleReorder}
+              disabled={reordering}
+              render={<ul />}
+              className="gap-0 divide-y"
+            >
               {orderedHosts.map((item) => {
-                const isDragOver =
-                  dragOverId === item.id && draggingId !== item.id
                 const isRemote = item.kind === "remote"
                 const probe = isRemote ? testResults[item.id] : undefined
                 return (
-                  <li
+                  <SortableListItem
                     key={item.id}
-                    draggable={!reordering}
-                    onDragStart={() => setDraggingId(item.id)}
-                    onDragEnd={() => {
-                      setDraggingId(null)
-                      setDragOverId(null)
-                    }}
-                    onDragOver={(e) => {
-                      if (draggingId && draggingId !== item.id) {
-                        e.preventDefault()
-                        setDragOverId(item.id)
-                      }
-                    }}
-                    onDragLeave={() => {
-                      setDragOverId((prev) => (prev === item.id ? null : prev))
-                    }}
-                    onDrop={(e) => handleDropOn(e, item.id)}
+                    value={item.id}
+                    render={<li />}
                     className={[
-                      "flex flex-wrap items-center gap-2.5 px-4 py-3 transition-colors",
-                      draggingId === item.id ? "opacity-50" : "",
-                      isDragOver
-                        ? "bg-primary/10 ring-1 ring-primary/40 ring-inset"
-                        : "",
+                      "flex-wrap gap-2.5 rounded-none border-0 bg-transparent px-4 py-3 transition-colors",
                       isRemote && !item.data.enabled ? "bg-muted/30" : "",
                     ]
                       .filter(Boolean)
                       .join(" ")}
                   >
-                    <GripVertical
-                      aria-hidden="true"
-                      className="size-4 shrink-0 cursor-grab text-muted-foreground active:cursor-grabbing"
-                    />
+                    <SortableListHandle />
 
                     {item.kind === "local" ? (
                       <>
@@ -616,10 +595,10 @@ export const GlobalHostsPage = () => {
                         ) : null}
                       </>
                     )}
-                  </li>
+                  </SortableListItem>
                 )
               })}
-            </ul>
+            </SortableList>
           </CardContent>
         </Card>
       </div>

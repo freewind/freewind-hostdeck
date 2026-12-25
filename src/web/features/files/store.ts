@@ -88,7 +88,7 @@ export type FilesLocalState = {
   openNewTab: (location?: FinderLocation) => void
   switchTab: (tabId: string) => void
   closeTab: (tabId: string) => void
-  reorderTabs: (activeId: string, overId: string) => void
+  reorderTabs: (nextIds: string[]) => void
   setViewMode: (mode: FinderViewMode) => void
   setTreeSortBy: (sortBy: ResultTreeSortBy) => void
   toggleTreeCompact: () => void
@@ -365,15 +365,13 @@ export const useFilesLocalStore = create<FilesLocalState>()(
         })
       },
 
-      reorderTabs: (activeId, overId) => {
+      reorderTabs: (nextIds) => {
         set((state) => {
-          if (activeId === overId) return state
-          const oldIndex = state.tabs.findIndex((t) => t.id === activeId)
-          const newIndex = state.tabs.findIndex((t) => t.id === overId)
-          if (oldIndex < 0 || newIndex < 0) return state
-          const nextTabs = [...state.tabs]
-          const [moved] = nextTabs.splice(oldIndex, 1)
-          nextTabs.splice(newIndex, 0, moved)
+          const byId = new Map(state.tabs.map((tab) => [tab.id, tab]))
+          const nextTabs = nextIds
+            .map((id) => byId.get(id))
+            .filter((tab): tab is FinderTab => tab !== undefined)
+          if (nextTabs.length !== state.tabs.length) return state
           return { tabs: nextTabs }
         })
       },

@@ -1,21 +1,7 @@
 import {
-  closestCenter,
-  DndContext,
-  type DragEndEvent,
-  MouseSensor,
-  TouchSensor,
-  useSensor,
-  useSensors,
-} from "@dnd-kit/core"
-import {
-  restrictToHorizontalAxis,
-  restrictToParentElement,
-} from "@dnd-kit/modifiers"
-import {
-  horizontalListSortingStrategy,
-  SortableContext,
-  useSortable,
-} from "@dnd-kit/sortable"
+  SortableList,
+  SortableListItem,
+} from "@freewind-ui/components/sortable-list"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
@@ -71,7 +57,7 @@ import {
   Upload,
   X,
 } from "lucide-react"
-import type { CSSProperties, RefObject } from "react"
+import type { RefObject } from "react"
 import { getLocationTitle } from "./domain"
 import type { HostOptionItem } from "./FileHostPane"
 import type {
@@ -112,7 +98,7 @@ type Props = {
   onToggleCurrentFavorite: () => void
   onSwitchTab: (tabId: string) => void
   onCloseTab: (tabId: string) => void
-  onReorderTabs: (activeId: string, overId: string) => void
+  onReorderTabs: (nextIds: string[]) => void
   onNewTab: () => void
   onViewModeChange: (mode: FinderViewMode) => void
   onSortChange: (sortBy: FinderSortBy) => void
@@ -156,66 +142,9 @@ const SORT_LABELS: Record<FinderSortBy, string> = {
   kind: "种类",
 }
 
-type SortableTabItemProps = {
-  tab: FinderTab
-  closable: boolean
-  onClose: (tabId: string) => void
-}
-
-/** 可水平拖动排序的单个标签页项。 */
-const SortableTabItem = ({ tab, closable, onClose }: SortableTabItemProps) => {
-  const tabTitle = getLocationTitle(tab.location)
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id: tab.id, disabled: !closable })
-  const style: CSSProperties = {
-    transform: transform
-      ? `translate3d(${Math.round(transform.x)}px, ${Math.round(transform.y)}px, 0)`
-      : undefined,
-    transition,
-  }
-  const dragAttributes = {
-    "aria-disabled": attributes["aria-disabled"],
-    "aria-roledescription": attributes["aria-roledescription"],
-    "aria-describedby": attributes["aria-describedby"],
-  }
-  return (
-    <div
-      ref={setNodeRef}
-      style={style}
-      {...dragAttributes}
-      {...listeners}
-      className={cn(
-        "group inline-flex max-w-44 shrink-0 items-center rounded-[var(--radius-sm)] transition-colors hover:bg-accent has-[[data-active]]:bg-selected",
-        closable && "pr-1",
-        isDragging && "z-10 opacity-85 shadow-sm"
-      )}
-    >
-      <TabsTrigger
-        value={tab.id}
-        className="min-w-0 flex-1 justify-start bg-transparent hover:bg-transparent data-[active]:bg-transparent data-[active]:hover:bg-transparent"
-      >
-        <span className="truncate">{tabTitle}</span>
-      </TabsTrigger>
-      {closable ? (
-        <button
-          type="button"
-          aria-label={`关闭标签页 ${tabTitle}`}
-          className="shrink-0 rounded p-0.5 text-muted-foreground opacity-60 hover:bg-background/60 hover:text-foreground hover:opacity-100"
-          onPointerDown={(event) => event.stopPropagation()}
-          onClick={() => onClose(tab.id)}
-        >
-          <X className="size-3" />
-        </button>
-      ) : null}
-    </div>
-  )
-}
+/** 允许在标签页按钮上启动拖拽，仍屏蔽关闭按钮等其他内部控件。 */
+const TAB_INTERACTIVE_SELECTOR =
+  'button:not([role="tab"]), a, input, textarea, select, [contenteditable]:not([contenteditable="false"])'
 
 export const FilesToolbar = ({
   tabs,
@@ -274,19 +203,6 @@ export const FilesToolbar = ({
     search.query.trim().length > 0 ||
     search.ext.trim().length > 0 ||
     search.minSizeMb > 0
-  // 桌面移动 6px 触发拖动以保留单击切换；触控长按 200ms 触发以保留横向滚动。
-  const tabSensors = useSensors(
-    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(TouchSensor, {
-      activationConstraint: { delay: 200, tolerance: 6 },
-    })
-  )
-  const handleTabDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event
-    if (over && active.id !== over.id) {
-      onReorderTabs(String(active.id), String(over.id))
-    }
-  }
 
   return (
     <div className="flex flex-col border-b bg-muted/25">
@@ -837,28 +753,51 @@ export const FilesToolbar = ({
           }}
           className="min-w-0"
         >
-          <DndContext
-            sensors={tabSensors}
-            collisionDetection={closestCenter}
-            modifiers={[restrictToHorizontalAxis, restrictToParentElement]}
-            onDragEnd={handleTabDragEnd}
+          <SortableList
+            orientation="horizontal"
+            role="tablist"
+            value={tabs.map((tab) => tab.id)}
+            onValueChange={onReorderTabs}
+            disabled={tabs.length <= 1}
+            activationDistance={6}
+            interactiveSelector={TAB_INTERACTIVE_SELECTOR}
+            render={<TabsList className="max-w-full overflow-x-auto" />}
+            className="flex-nowrap gap-0"
           >
-            <SortableContext
-              items={tabs.map((tab) => tab.id)}
-              strategy={horizontalListSortingStrategy}
-            >
-              <TabsList className="max-w-full overflow-x-auto">
-                {tabs.map((tab) => (
-                  <SortableTabItem
-                    key={tab.id}
-                    tab={tab}
-                    closable={tabs.length > 1}
-                    onClose={onCloseTab}
-                  />
-                ))}
-              </TabsList>
-            </SortableContext>
-          </DndContext>
+            {tabs.map((tab) => {
+              const tabTitle = getLocationTitle(tab.location)
+              const closable = tabs.length > 1
+              return (
+                <SortableListItem
+                  key={tab.id}
+                  value={tab.id}
+                  role="presentation"
+                  tabIndex={-1}
+                  className={cn(
+                    "group inline-flex max-w-44 shrink-0 gap-0 rounded-[var(--radius-sm)] border-0 bg-transparent p-0 transition-colors hover:bg-accent has-[[data-active]]:bg-selected",
+                    closable && "pr-1"
+                  )}
+                >
+                  <TabsTrigger
+                    value={tab.id}
+                    className="min-w-0 flex-1 justify-start bg-transparent hover:bg-transparent data-[active]:bg-transparent data-[active]:hover:bg-transparent"
+                  >
+                    <span className="truncate">{tabTitle}</span>
+                  </TabsTrigger>
+                  {closable ? (
+                    <button
+                      type="button"
+                      aria-label={`关闭标签页 ${tabTitle}`}
+                      className="shrink-0 rounded p-0.5 text-muted-foreground opacity-60 hover:bg-background/60 hover:text-foreground hover:opacity-100"
+                      onClick={() => onCloseTab(tab.id)}
+                    >
+                      <X className="size-3" />
+                    </button>
+                  ) : null}
+                </SortableListItem>
+              )
+            })}
+          </SortableList>
         </Tabs>
         <Button
           type="button"
