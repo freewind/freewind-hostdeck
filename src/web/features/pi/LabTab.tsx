@@ -14,6 +14,7 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "@freewind-ui/primitives/combobox"
+import { Highlight } from "@freewind-ui/primitives/highlight"
 import { Input } from "@freewind-ui/primitives/input"
 import { Label } from "@freewind-ui/primitives/label"
 import type { PiLabInput } from "@shared/api-contract/schemas/pi-lab"
@@ -28,7 +29,6 @@ import {
   startPiLab,
 } from "@shared/client-api"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { HighlightText } from "@web/components/custom/HighlightText"
 import {
   BARE_IDEA_EDITOR_FEATURES,
   getSharedIdeaEditorPlugins,
@@ -292,7 +292,9 @@ export const LabTab = ({
               <ComboboxList>
                 {(item) => (
                   <ComboboxItem key={item} value={item}>
-                    <HighlightText text={item} keyword={providerInput ?? ""} />
+                    <Highlight query={providerInput ?? ""} inheritColor>
+                      {item}
+                    </Highlight>
                   </ComboboxItem>
                 )}
               </ComboboxList>
@@ -325,7 +327,9 @@ export const LabTab = ({
               <ComboboxList>
                 {(item) => (
                   <ComboboxItem key={item} value={item}>
-                    <HighlightText text={item} keyword={modelInput ?? ""} />
+                    <Highlight query={modelInput ?? ""} inheritColor>
+                      {item}
+                    </Highlight>
                   </ComboboxItem>
                 )}
               </ComboboxList>

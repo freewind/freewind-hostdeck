@@ -1,4 +1,5 @@
 import { Button } from "@freewind-ui/primitives/button"
+import { Highlight } from "@freewind-ui/primitives/highlight"
 import { Input } from "@freewind-ui/primitives/input"
 import { ScrollArea } from "@freewind-ui/primitives/scroll-area"
 import {
@@ -12,7 +13,6 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@freewind-ui/primitives/sidebar"
-import { HighlightText } from "@web/components/custom/HighlightText"
 import {
   Activity,
   Blocks,
@@ -246,10 +246,9 @@ export const GlobalSidebar = ({
                         onClick={() => handleSelect(item.key)}
                       >
                         <item.icon />
-                        <HighlightText
-                          text={item.label}
-                          keyword={searchQuery}
-                        />
+                        <Highlight query={searchQuery} inheritColor>
+                          {item.label}
+                        </Highlight>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   ))}

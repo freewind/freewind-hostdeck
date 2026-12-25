@@ -5,6 +5,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@freewind-ui/primitives/collapsible"
+import { Highlight } from "@freewind-ui/primitives/highlight"
 import { Input } from "@freewind-ui/primitives/input"
 import {
   ResizableHandle,
@@ -24,7 +25,6 @@ import {
   useSidebar,
 } from "@freewind-ui/primitives/sidebar"
 import { FEATURE_LABELS, type FeatureKey } from "@shared/features"
-import { HighlightText } from "@web/components/custom/HighlightText"
 import {
   Activity,
   AppWindow,
@@ -680,10 +680,9 @@ export const AppSidebar = ({
                             onClick={() => handleSelectFeature(feature.key)}
                           >
                             <feature.icon />
-                            <HighlightText
-                              text={feature.label}
-                              keyword={searchQuery}
-                            />
+                            <Highlight query={searchQuery} inheritColor>
+                              {feature.label}
+                            </Highlight>
                           </SidebarMenuButton>
                         </SidebarMenuItem>
                       ))}
@@ -722,10 +721,9 @@ export const AppSidebar = ({
                               onClick={() => handleSelectFeature(feature.key)}
                             >
                               <feature.icon />
-                              <HighlightText
-                                text={feature.label}
-                                keyword={searchQuery}
-                              />
+                              <Highlight query={searchQuery} inheritColor>
+                                {feature.label}
+                              </Highlight>
                             </SidebarMenuButton>
                           </SidebarMenuItem>
                         ))}

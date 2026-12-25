@@ -13,6 +13,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@freewind-ui/primitives/dropdown-menu"
+import { Highlight } from "@freewind-ui/primitives/highlight"
 import {
   Popover,
   PopoverContent,
@@ -25,7 +26,6 @@ import {
   TooltipTrigger,
 } from "@freewind-ui/primitives/tooltip"
 import type { PiBenchmarkResult } from "@shared/api-contract"
-import { HighlightText } from "@web/components/custom/HighlightText"
 import {
   ChevronDown,
   Copy,
@@ -280,10 +280,9 @@ const ModelRow = (props: {
   <div className="flex flex-wrap items-center gap-2">
     <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1 break-all">
       <Badge variant="outline" className="h-6 px-2 text-xs">
-        <HighlightText
-          text={props.model.name ?? props.model.id}
-          keyword={props.keyword}
-        />
+        <Highlight query={props.keyword} inheritColor>
+          {props.model.name ?? props.model.id}
+        </Highlight>
       </Badge>
       <span>
         {props.model.contextWindow ?? "-"} context /{" "}
@@ -313,13 +312,14 @@ export const ProviderCardView = (props: {
           <div className="flex items-start gap-2">
             <div className="min-w-0 flex-1">
               <CardTitle className="break-all">
-                <HighlightText text={entry.id} keyword={props.keyword} />
+                <Highlight query={props.keyword} inheritColor>
+                  {entry.id}
+                </Highlight>
               </CardTitle>
               <CardDescription className="mt-1 break-all">
-                <HighlightText
-                  text={entry.provider.baseUrl}
-                  keyword={props.keyword}
-                />
+                <Highlight query={props.keyword} inheritColor>
+                  {entry.provider.baseUrl}
+                </Highlight>
               </CardDescription>
             </div>
             <div className="flex shrink-0 items-center gap-1">
@@ -408,10 +408,9 @@ export const ProviderTableView = (props: {
                         className="px-3 py-2 align-top"
                       >
                         <div className="font-medium break-all">
-                          <HighlightText
-                            text={entry.id}
-                            keyword={props.keyword}
-                          />
+                          <Highlight query={props.keyword} inheritColor>
+                            {entry.id}
+                          </Highlight>
                         </div>
                         {entry.provider.name ? (
                           <div className="text-muted-foreground break-all">
@@ -442,10 +441,9 @@ export const ProviderTableView = (props: {
                         className="px-3 py-2 align-top text-muted-foreground"
                       >
                         <span className="break-all">
-                          <HighlightText
-                            text={entry.provider.baseUrl}
-                            keyword={props.keyword}
-                          />
+                          <Highlight query={props.keyword} inheritColor>
+                            {entry.provider.baseUrl}
+                          </Highlight>
                         </span>
                       </td>
                       <td
@@ -482,10 +480,9 @@ export const ProviderTableView = (props: {
                     {model ? (
                       <div className="flex flex-wrap items-center gap-2">
                         <Badge variant="outline" className="h-6 px-2 text-xs">
-                          <HighlightText
-                            text={model.name ?? model.id}
-                            keyword={props.keyword}
-                          />
+                          <Highlight query={props.keyword} inheritColor>
+                            {model.name ?? model.id}
+                          </Highlight>
                         </Badge>
                         <span className="text-muted-foreground">
                           {model.contextWindow ?? "-"} context /{" "}
