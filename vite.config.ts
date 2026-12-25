@@ -1,13 +1,16 @@
 import { execFileSync } from "node:child_process"
+import path from "node:path"
 import { fileURLToPath } from "node:url"
 import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
 import { defineConfig } from "vite"
 import { devApiPlugin } from "./api-middleware.ts"
 import pkg from "./package.json" with { type: "json" }
+import { componentSourcePlugin } from "./scripts/component-source-plugin.ts"
 import { resolveServerPort } from "./src/server/env.ts"
 
 const root = fileURLToPath(new URL(".", import.meta.url))
+const workspaceRoot = path.resolve(root, "..")
 
 /** 版本号 = package.json 版本 + git short sha；构建时注入，日志与心跳据此区分版本基线。 */
 const gitSha = (() => {
@@ -33,7 +36,30 @@ export default defineConfig(({ command }) => ({
     __HOSTDECK_VERSION__: JSON.stringify(appVersion),
     __HOSTDECK_BUILT_AT__: JSON.stringify(appBuiltAt),
   },
-  plugins: [devApiPlugin(), react(), tailwindcss()],
+  plugins: [
+    devApiPlugin(),
+    react(),
+    tailwindcss(),
+    componentSourcePlugin({
+      include: [
+        path.join(root, "src/web"),
+        path.join(workspaceRoot, "freewind-ui-library/src/ui"),
+      ],
+      normalizeSource: (absPath) => {
+        const uiMarker = "/freewind-ui-library/src/ui/"
+        const uiIdx = absPath.indexOf(uiMarker)
+        if (uiIdx >= 0) {
+          return `freewind-ui-library/src/ui/${absPath.slice(uiIdx + uiMarker.length)}`
+        }
+        const appMarker = "/src/web/"
+        const appIdx = absPath.indexOf(appMarker)
+        if (appIdx >= 0) {
+          return `src/web/${absPath.slice(appIdx + appMarker.length)}`
+        }
+        return null
+      },
+    }),
+  ],
   resolve: {
     alias: {
       "@/components/freewind": `${root}src/web/components/vendor/freewind/_template`,

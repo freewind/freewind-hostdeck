@@ -1,3 +1,8 @@
+import {
+  ComponentOverlay,
+  type ComponentOverlayClassification,
+  type ComponentOverlayMeta,
+} from "@freewind-ui/components/component-overlay"
 import { RestartButton } from "@freewind-ui/components/restart-button"
 import { Button } from "@freewind-ui/primitives/button"
 import {
@@ -96,7 +101,7 @@ import { TrafficPage } from "@web/features/traffic/TrafficPage"
 import { SshSecurityPage } from "@web/features/wireguard/SshSecurityPage"
 import { WireguardPage } from "@web/features/wireguard/WireguardPage"
 import { XrayPage } from "@web/features/wireguard/XrayPage"
-import { ArrowLeft, ArrowRight } from "lucide-react"
+import { ArrowLeft, ArrowRight, SquareDashed } from "lucide-react"
 import {
   useCallback,
   useEffect,
@@ -115,6 +120,28 @@ export type AppSearch = {
   networkTab?: NetworkTab
   globalPage?: GlobalPageKey
 } & Record<string, string | undefined>
+
+const COMPONENT_OVERLAY_STORAGE_KEY = "hostdeck:component-overlay"
+
+const readComponentOverlayOpen = (): boolean => {
+  try {
+    return window.localStorage.getItem(COMPONENT_OVERLAY_STORAGE_KEY) === "1"
+  } catch {
+    return false
+  }
+}
+
+const classifyHostdeckComponent = (
+  meta: ComponentOverlayMeta
+): ComponentOverlayClassification => {
+  if (meta.source.startsWith("freewind-ui-library/src/ui/")) {
+    return { tone: "success", label: `UI库 · ${meta.name}`, priority: 1 }
+  }
+  if (meta.source.startsWith("src/web/components/vendor/")) {
+    return { tone: "success", label: `第三方 · ${meta.name}`, priority: 1 }
+  }
+  return { tone: "destructive", priority: 2 }
+}
 
 /**
  * 规范化 ?feature= 与 ?host=：合法值原样保留；缺失或非法时删除该参数（渲染时回落默认），
@@ -542,6 +569,24 @@ export const App = () => {
     }
   }
 
+  const [componentOverlayOpen, setComponentOverlayOpen] = useState(
+    readComponentOverlayOpen
+  )
+  const toggleComponentOverlay = () => {
+    setComponentOverlayOpen((prev) => {
+      const next = !prev
+      try {
+        window.localStorage.setItem(
+          COMPONENT_OVERLAY_STORAGE_KEY,
+          next ? "1" : "0"
+        )
+      } catch {
+        // 忽略本地存储写入失败
+      }
+      return next
+    })
+  }
+
   return (
     <DesktopResizableShell>
       <SidebarProvider className="h-svh overflow-hidden">
@@ -588,6 +633,25 @@ export const App = () => {
                 <ArrowRight />
               </Button>
               <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
+                <Button
+                  type="button"
+                  variant={componentOverlayOpen ? "destructive" : "ghost"}
+                  size="icon-sm"
+                  aria-label={
+                    componentOverlayOpen
+                      ? "关闭组件标注（红：自建 / 绿：UI库与第三方）"
+                      : "开启组件标注（红：自建 / 绿：UI库与第三方）"
+                  }
+                  aria-pressed={componentOverlayOpen}
+                  title={
+                    componentOverlayOpen
+                      ? "组件标注已开启（红：自建 / 绿：UI库与第三方，点击关闭）"
+                      : "开启组件标注（红：自建 / 绿：UI库与第三方）"
+                  }
+                  onClick={toggleComponentOverlay}
+                >
+                  <SquareDashed />
+                </Button>
                 {showGlobalView ? null : (
                   <>
                     <AiAssistantButton />
@@ -820,6 +884,10 @@ export const App = () => {
           </QueryClientProvider>
         )}
       </SidebarProvider>
+      <ComponentOverlay
+        open={componentOverlayOpen}
+        classify={classifyHostdeckComponent}
+      />
     </DesktopResizableShell>
   )
 }
