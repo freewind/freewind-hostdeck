@@ -98,6 +98,7 @@ export const GlobalFilesPage = () => {
   const [nextPaneSeq, setNextPaneSeq] = useState(3)
   const [showHidden, setShowHidden] = useState(false)
   const [clipboard, setClipboard] = useState<FinderClipboard | null>(null)
+  const [refreshSeq, setRefreshSeq] = useState(0)
   const [pendingDrop, setPendingDrop] = useState<PendingDropRequest | null>(
     null
   )
@@ -123,6 +124,7 @@ export const GlobalFilesPage = () => {
   }, [panes, remotes, rightInitialized])
 
   const invalidateAllFiles = useCallback(async () => {
+    setRefreshSeq((n) => n + 1)
     await queryClient.invalidateQueries({ queryKey: ["files"] })
     for (const host of hostOptions) {
       await queryClient.invalidateQueries({
@@ -581,6 +583,7 @@ export const GlobalFilesPage = () => {
               hostOptions={hostOptions}
               showHidden={showHidden}
               clipboard={clipboard}
+              refreshToken={refreshSeq}
               onChangeHost={handleChangeHost}
               onInitHome={handleInitHome}
               onNavigate={handleNavigate}

@@ -1,27 +1,9 @@
 import {
-  ActionRow,
-  ActionRowAction,
-  ActionRowActions,
-  ActionRowContent,
-  ActionRowGroup,
-  ActionRowTrailing,
-} from "@freewind-ui/components/action-row"
-import { Badge } from "@freewind-ui/primitives/badge"
+  type DirectoryEntry,
+  FileBrowser,
+  type FileBrowserAction,
+} from "@freewind-ui/components/file-browser"
 import { Button } from "@freewind-ui/primitives/button"
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuSeparator,
-  ContextMenuTrigger,
-} from "@freewind-ui/primitives/context-menu"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@freewind-ui/primitives/dropdown-menu"
 import {
   Select,
   SelectContent,
@@ -35,64 +17,49 @@ import {
   createFile,
   deleteEntries,
   downloadFileUrl,
+  fetchDirectory,
   newRequestId,
   renameEntry,
   restoreEntries,
   uploadFile,
 } from "@shared/client-api"
-import { describeError, formatBytes, formatTimestamp } from "@shared/format"
+import { describeError, formatBytes } from "@shared/format"
 import { LOCAL_HOST_ID } from "@shared/hosts"
 import { useQueryClient } from "@tanstack/react-query"
-import {
-  RecycleContextMenuItems,
-  RecycleDropdownMenuItems,
-} from "@web/components/custom/RecycleActionButton"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import {
   createBatchUploadTracker,
   UploadProgressBar,
   type UploadProgressState,
 } from "@web/components/custom/UploadProgressBar"
-import { cn } from "@web/lib/utils"
 import {
-  ArrowUp,
-  ChevronLeft,
-  ChevronRight,
   ClipboardPaste,
   Copy,
   Download,
-  FilePlus,
   FolderOpen,
-  FolderPlus,
   Laptop,
-  MoreHorizontal,
   Pencil,
   Scissors,
   Server,
-  Upload,
+  Trash2,
   X,
 } from "lucide-react"
 import {
   type DragEvent,
   type MouseEvent,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
 } from "react"
 import { toast } from "sonner"
-import { dirnameOf, normalizePath, sortFinderItems } from "./domain"
-import { FileKindIcon } from "./FileKindIcon"
+import { mergeDirectoryItems, normalizePath } from "./domain"
 import {
   type DeleteDialogState,
   FilesDeleteDialog,
   FilesNameDialog,
 } from "./FilesDialogs"
-import {
-  filesKeys,
-  useFinderDirectoryQuery,
-  useFinderHomeQuery,
-} from "./queries"
+import { filesKeys, useFinderHomeQuery } from "./queries"
 import type {
   FinderClipboard,
   FinderDragPayload,
@@ -156,11 +123,12 @@ type FileHostPaneProps = {
   hostOptions: HostOptionItem[]
   showHidden: boolean
   clipboard: FinderClipboard | null
+  refreshToken?: number
   onChangeHost: (paneId: string, hostId: string) => void
   onInitHome: (paneId: string, homePath: string) => void
   onNavigate: (paneId: string, path: string) => void
-  onGoBack: (paneId: string) => void
-  onGoForward: (paneId: string) => void
+  onGoBack?: (paneId: string) => void
+  onGoForward?: (paneId: string) => void
   onClose: (paneId: string) => void
   onCopyToClipboard: (clipboard: FinderClipboard) => void
   onPasteIntoPane: (destHostId: string, destPath: string) => void
@@ -173,8 +141,35 @@ type FileHostPaneProps = {
   ) => void
 }
 
+const toDirectoryEntry = (item: FinderItem): DirectoryEntry => ({
+  name: item.name,
+  path: item.path,
+  type: item.kind === "dir" ? "directory" : "file",
+  size: item.size > 0 || item.kind === "file" ? item.size : undefined,
+  modifiedAt: item.modified > 0 ? item.modified * 1000 : undefined,
+  meta:
+    item.size > 0 || item.kind === "file" ? formatBytes(item.size) : undefined,
+})
+
+const toFinderItem = (entry: DirectoryEntry): FinderItem => ({
+  name: entry.name,
+  path: entry.path,
+  kind: entry.type === "directory" ? "dir" : "file",
+  size: entry.size ?? 0,
+  allocatedSize: 0,
+  modified:
+    typeof entry.modifiedAt === "number"
+      ? Math.floor(entry.modifiedAt / 1000)
+      : 0,
+  hidden: entry.name.startsWith("."),
+  folded: false,
+  fileCount: 0,
+  dirCount: 0,
+  indexed: false,
+})
+
 /**
- * 独立多主机文件窗格：可在文件管理页内同时打开多个不同 Host 的目录，
+ * 独立多主机文件窗格：基于 `@freewind-ui/components/file-browser` 的 `FileBrowser`，
  * 支持浏览、新建、重命名、删除、上传、下载、复制/剪切/粘贴与跨主机拖拽。
  */
 export const FileHostPane = ({
@@ -182,11 +177,10 @@ export const FileHostPane = ({
   hostOptions,
   showHidden,
   clipboard,
+  refreshToken = 0,
   onChangeHost,
   onInitHome,
   onNavigate,
-  onGoBack,
-  onGoForward,
   onClose,
   onCopyToClipboard,
   onPasteIntoPane,
@@ -194,16 +188,19 @@ export const FileHostPane = ({
 }: FileHostPaneProps) => {
   const queryClient = useQueryClient()
   const uploadInputRef = useRef<HTMLInputElement | null>(null)
+  const uploadDirRef = useRef(pane.path)
+  const itemsByPathRef = useRef<Map<string, FinderItem>>(new Map())
   const [uploadProgress, setUploadProgress] =
     useState<UploadProgressState | null>(null)
-  const [selectedPaths, setSelectedPaths] = useState<Set<string>>(new Set())
+  const [selectedPaths, setSelectedPaths] = useState<string[]>([])
   const [dropTargetPath, setDropTargetPath] = useState<string | null>(null)
   const [dropContainerActive, setDropContainerActive] = useState(false)
+  const [localRefreshSeq, setLocalRefreshSeq] = useState(0)
   const [busy, setBusy] = useState(false)
 
   const [nameDialog, setNameDialog] = useState<
-    | { mode: "create-dir" }
-    | { mode: "create-file" }
+    | { mode: "create-dir"; dirPath: string }
+    | { mode: "create-file"; dirPath: string }
     | { mode: "rename"; item: FinderItem }
     | null
   >(null)
@@ -227,85 +224,164 @@ export const FileHostPane = ({
     }
   }, [pane.id, pane.initialized, homeQuery.data, onInitHome])
 
-  const dirQuery = useFinderDirectoryQuery(pane.path, true, pane.hostId)
-
-  const items = useMemo(() => {
-    const raw = dirQuery.data?.items ?? []
-    const visible = showHidden ? raw : raw.filter((item) => !item.hidden)
-    return sortFinderItems(visible, "name", "asc", true)
-  }, [dirQuery.data?.items, showHidden])
-
-  const refreshPane = () => {
+  const refreshPane = useCallback(() => {
+    setLocalRefreshSeq((n) => n + 1)
     void queryClient.invalidateQueries({
       queryKey: filesKeys.hostAll(pane.hostId),
     })
-  }
+  }, [pane.hostId, queryClient])
 
-  const handleSelectItem = (item: FinderItem, event: MouseEvent) => {
-    if (event.metaKey || event.ctrlKey) {
-      setSelectedPaths((prev) => {
-        const next = new Set(prev)
-        if (next.has(item.path)) next.delete(item.path)
-        else next.add(item.path)
-        return next
+  const loadEntries = useCallback(
+    async (dirPath: string): Promise<DirectoryEntry[]> => {
+      const normalized = normalizePath(dirPath)
+      const live = await fetchDirectory(normalized, pane.hostId)
+      const merged = mergeDirectoryItems(live.entries, null)
+      const visible = showHidden
+        ? merged
+        : merged.filter((item) => !item.hidden)
+      const map = new Map<string, FinderItem>()
+      for (const item of visible) map.set(item.path, item)
+      itemsByPathRef.current = map
+      return visible.map(toDirectoryEntry)
+    },
+    [pane.hostId, showHidden]
+  )
+
+  const handleSelectEntry = useCallback(
+    (entry: DirectoryEntry, event?: MouseEvent<HTMLElement>) => {
+      if (event && (event.metaKey || event.ctrlKey)) {
+        setSelectedPaths((prev) =>
+          prev.includes(entry.path)
+            ? prev.filter((p) => p !== entry.path)
+            : [...prev, entry.path]
+        )
+      } else {
+        setSelectedPaths([entry.path])
+      }
+    },
+    []
+  )
+
+  const targetItemsFor = useCallback(
+    (entry: DirectoryEntry): FinderItem[] => {
+      if (selectedPaths.includes(entry.path) && selectedPaths.length > 1) {
+        return selectedPaths
+          .map((p) => itemsByPathRef.current.get(p))
+          .filter((item): item is FinderItem => Boolean(item))
+      }
+      return [itemsByPathRef.current.get(entry.path) ?? toFinderItem(entry)]
+    },
+    [selectedPaths]
+  )
+
+  const startDrag = useCallback(
+    (event: DragEvent<HTMLElement>, entry: DirectoryEntry) => {
+      const paths = selectedPaths.includes(entry.path)
+        ? selectedPaths
+        : [entry.path]
+      const payload: FinderDragPayload = {
+        sourceHostId: pane.hostId,
+        sourceHostName: hostMeta.name,
+        paths,
+      }
+      event.dataTransfer.setData(FINDER_DRAG_MIME, JSON.stringify(payload))
+      event.dataTransfer.effectAllowed = "copyMove"
+    },
+    [hostMeta.name, pane.hostId, selectedPaths]
+  )
+
+  const handleFolderDrop = useCallback(
+    (event: DragEvent<HTMLElement>, folderPath: string) => {
+      event.preventDefault()
+      event.stopPropagation()
+      setDropTargetPath(null)
+      setDropContainerActive(false)
+      const payload = parseFinderDragPayload(
+        event.dataTransfer,
+        pane.hostId,
+        hostMeta.name
+      )
+      if (!payload) return
+      onDropRequest(payload, pane.hostId, hostMeta.name, folderPath, {
+        x: event.clientX,
+        y: event.clientY,
       })
-    } else {
-      setSelectedPaths(new Set([item.path]))
-    }
-  }
+    },
+    [hostMeta.name, onDropRequest, pane.hostId]
+  )
 
-  const targetItemsFor = (item: FinderItem): FinderItem[] => {
-    if (selectedPaths.has(item.path) && selectedPaths.size > 1) {
-      return items.filter((entry) => selectedPaths.has(entry.path))
-    }
-    return [item]
-  }
+  const handleContainerDrop = useCallback(
+    (event: DragEvent<HTMLElement>) => {
+      event.preventDefault()
+      setDropTargetPath(null)
+      setDropContainerActive(false)
+      const payload = parseFinderDragPayload(
+        event.dataTransfer,
+        pane.hostId,
+        hostMeta.name
+      )
+      if (!payload) return
+      onDropRequest(payload, pane.hostId, hostMeta.name, pane.path, {
+        x: event.clientX,
+        y: event.clientY,
+      })
+    },
+    [hostMeta.name, onDropRequest, pane.hostId, pane.path]
+  )
 
-  const startDrag = (event: DragEvent, item: FinderItem) => {
-    const paths = selectedPaths.has(item.path)
-      ? Array.from(selectedPaths)
-      : [item.path]
-    const payload: FinderDragPayload = {
-      sourceHostId: pane.hostId,
-      sourceHostName: hostMeta.name,
-      paths,
-    }
-    event.dataTransfer.setData(FINDER_DRAG_MIME, JSON.stringify(payload))
-    event.dataTransfer.effectAllowed = "copyMove"
-  }
+  const getEntryDragProps = useCallback(
+    (entry: DirectoryEntry) => {
+      const isDir = entry.type === "directory"
+      const isDropFolder = isDir && dropTargetPath === entry.path
+      return {
+        draggable: true,
+        onDragStart: (e: DragEvent<HTMLElement>) => startDrag(e, entry),
+        onDragOver: isDir
+          ? (e: DragEvent<HTMLElement>) => {
+              if (e.dataTransfer.types.includes(FINDER_DRAG_MIME)) {
+                e.preventDefault()
+                e.stopPropagation()
+                setDropTargetPath(entry.path)
+                setDropContainerActive(false)
+              }
+            }
+          : undefined,
+        onDragLeave: isDir
+          ? () => {
+              setDropTargetPath((prev) => (prev === entry.path ? null : prev))
+            }
+          : undefined,
+        onDrop: isDir
+          ? (e: DragEvent<HTMLElement>) => handleFolderDrop(e, entry.path)
+          : undefined,
+        className: isDropFolder
+          ? "bg-primary/20 ring-1 ring-primary"
+          : undefined,
+      }
+    },
+    [dropTargetPath, handleFolderDrop, startDrag]
+  )
 
-  const handleFolderDrop = (event: DragEvent, folderPath: string) => {
-    event.preventDefault()
-    event.stopPropagation()
-    setDropTargetPath(null)
-    setDropContainerActive(false)
-    const payload = parseFinderDragPayload(
-      event.dataTransfer,
-      pane.hostId,
-      hostMeta.name
-    )
-    if (!payload) return
-    onDropRequest(payload, pane.hostId, hostMeta.name, folderPath, {
-      x: event.clientX,
-      y: event.clientY,
-    })
-  }
-
-  const handleContainerDrop = (event: DragEvent) => {
-    event.preventDefault()
-    setDropTargetPath(null)
-    setDropContainerActive(false)
-    const payload = parseFinderDragPayload(
-      event.dataTransfer,
-      pane.hostId,
-      hostMeta.name
-    )
-    if (!payload) return
-    onDropRequest(payload, pane.hostId, hostMeta.name, pane.path, {
-      x: event.clientX,
-      y: event.clientY,
-    })
-  }
+  const containerDragProps = useMemo(
+    () => ({
+      onDragOver: (e: DragEvent<HTMLElement>) => {
+        if (e.dataTransfer.types.includes(FINDER_DRAG_MIME)) {
+          e.preventDefault()
+          setDropContainerActive(true)
+        }
+      },
+      onDragLeave: (e: DragEvent<HTMLElement>) => {
+        if (e.currentTarget === e.target) {
+          setDropContainerActive(false)
+        }
+      },
+      onDrop: handleContainerDrop,
+      className: dropContainerActive
+        ? "bg-primary/5 ring-1 ring-primary/40 ring-inset"
+        : undefined,
+    }),
+    [dropContainerActive, handleContainerDrop]
+  )
 
   const handleConfirmName = async (value: string) => {
     if (!nameDialog) return
@@ -313,10 +389,10 @@ export const FileHostPane = ({
     try {
       const reqId = newRequestId()
       if (nameDialog.mode === "create-dir") {
-        await createDirectory(reqId, pane.path, value, pane.hostId)
+        await createDirectory(reqId, nameDialog.dirPath, value, pane.hostId)
         toast.success(`已在 ${hostMeta.name} 创建文件夹「${value}」`)
       } else if (nameDialog.mode === "create-file") {
-        await createFile(reqId, pane.path, value, pane.hostId)
+        await createFile(reqId, nameDialog.dirPath, value, pane.hostId)
         toast.success(`已在 ${hostMeta.name} 创建文件「${value}」`)
       } else {
         await renameEntry(reqId, nameDialog.item.path, value, pane.hostId)
@@ -344,7 +420,7 @@ export const FileHostPane = ({
         `${deleteDialog.permanent ? "已永久删除" : "已移入废纸篓"} ${deleteDialog.paths.length} 项`
       )
       setDeleteDialog(null)
-      setSelectedPaths(new Set())
+      setSelectedPaths([])
       refreshPane()
     } catch (error) {
       toast.error(describeError(error))
@@ -353,24 +429,77 @@ export const FileHostPane = ({
     }
   }
 
-  const deletePermanentNow = async (targets: FinderItem[]) => {
-    setBusy(true)
-    try {
-      const reqId = newRequestId()
-      await deleteEntries(
-        reqId,
-        targets.map((t) => t.path),
-        { permanent: true, hostId: pane.hostId }
-      )
-      toast.success(`已永久删除 ${targets.length} 项`)
-      setSelectedPaths(new Set())
-      refreshPane()
-    } catch (error) {
-      toast.error(describeError(error))
-    } finally {
-      setBusy(false)
-    }
-  }
+  const moveToTrash = useCallback(
+    async (targets: FinderItem[]) => {
+      setBusy(true)
+      try {
+        const reqId = newRequestId()
+        const exec = await deleteEntries(
+          reqId,
+          targets.map((t) => t.path),
+          {
+            permanent: false,
+            hostId: pane.hostId,
+          }
+        )
+        const trashedEntries =
+          exec.kind === "completed" ? (exec.body.trashed ?? []) : []
+        const undoAction =
+          trashedEntries.length > 0
+            ? {
+                label: "撤销",
+                onClick: () => {
+                  void (async () => {
+                    try {
+                      const restored = await restoreEntries(
+                        trashedEntries,
+                        pane.hostId
+                      )
+                      if (restored.failed.length > 0) {
+                        toast.warning(
+                          `已恢复 ${restored.completed.length} 项，失败 ${restored.failed.length} 项`
+                        )
+                      } else {
+                        toast.success(`已恢复 ${restored.completed.length} 项`)
+                      }
+                      refreshPane()
+                    } catch (error) {
+                      toast.error(`恢复失败：${describeError(error)}`)
+                    }
+                  })()
+                },
+              }
+            : undefined
+        toast.success(`已移入废纸篓 ${targets.length} 项`, {
+          ...(undoAction ? { action: undoAction, duration: 8000 } : {}),
+        })
+        setSelectedPaths([])
+        refreshPane()
+      } catch (error) {
+        toast.error(describeError(error))
+      } finally {
+        setBusy(false)
+      }
+    },
+    [pane.hostId, refreshPane]
+  )
+
+  const openPermanentDelete = useCallback(
+    (targets: FinderItem[]) => {
+      setDeleteDialog({
+        title: `在「${hostMeta.name}」永久删除 ${targets.length} 项？`,
+        description: "此操作将从目标主机磁盘永久删除以下项目，无法撤销：",
+        confirmLabel:
+          targets.length === 1
+            ? `永久删除「${targets[0].name}」`
+            : `永久删除这 ${targets.length} 项`,
+        permanent: true,
+        paths: targets.map((t) => t.path),
+        displayItems: targets.map((t) => ({ path: t.path, kind: t.kind })),
+      })
+    },
+    [hostMeta.name]
+  )
 
   const handleUploadFiles = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return
@@ -383,7 +512,7 @@ export const FileHostPane = ({
     try {
       for (const [index, file] of files.entries()) {
         const entry = tracker.startFile(file, index)
-        await uploadFile(pane.path, file, {
+        await uploadFile(uploadDirRef.current, file, {
           hostId: pane.hostId,
           onProgress: entry.onProgress,
         })
@@ -401,598 +530,253 @@ export const FileHostPane = ({
     }
   }
 
-  const openDeleteFor = (targets: FinderItem[], permanent: boolean) => {
-    if (!permanent) {
-      void (async () => {
-        setBusy(true)
-        try {
-          const reqId = newRequestId()
-          const exec = await deleteEntries(
-            reqId,
-            targets.map((t) => t.path),
-            {
-              permanent: false,
+  const getEntryActions = useCallback(
+    (entry: DirectoryEntry): FileBrowserAction[] => {
+      const actions: FileBrowserAction[] = []
+      if (entry.type === "directory") {
+        actions.push({
+          key: "open",
+          label: "打开目录",
+          icon: <FolderOpen className="size-3.5" />,
+          onSelect: (target) => {
+            setSelectedPaths([])
+            onNavigate(pane.id, target.path)
+          },
+        })
+      } else {
+        actions.push({
+          key: "download",
+          label: "下载",
+          icon: <Download className="size-3.5" />,
+          onSelect: (target) => {
+            window.open(downloadFileUrl(target.path, pane.hostId), "_blank")
+          },
+        })
+      }
+      actions.push(
+        {
+          key: "copy",
+          label: "复制",
+          icon: <Copy className="size-3.5" />,
+          separatorBefore: true,
+          onSelect: (target) => {
+            const targets = targetItemsFor(target)
+            onCopyToClipboard({
+              mode: "copy",
               hostId: pane.hostId,
-            }
-          )
-          const trashedEntries =
-            exec.kind === "completed" ? (exec.body.trashed ?? []) : []
-          const undoAction =
-            trashedEntries.length > 0
-              ? {
-                  label: "撤销",
-                  onClick: () => {
-                    void (async () => {
-                      try {
-                        const restored = await restoreEntries(
-                          trashedEntries,
-                          pane.hostId
-                        )
-                        if (restored.failed.length > 0) {
-                          toast.warning(
-                            `已恢复 ${restored.completed.length} 项，失败 ${restored.failed.length} 项`
-                          )
-                        } else {
-                          toast.success(
-                            `已恢复 ${restored.completed.length} 项`
-                          )
-                        }
-                        refreshPane()
-                      } catch (error) {
-                        toast.error(`恢复失败：${describeError(error)}`)
-                      }
-                    })()
-                  },
-                }
-              : undefined
-          toast.success(`已移入废纸篓 ${targets.length} 项`, {
-            ...(undoAction ? { action: undoAction, duration: 8000 } : {}),
-          })
-          setSelectedPaths(new Set())
-          refreshPane()
-        } catch (error) {
-          toast.error(describeError(error))
-        } finally {
-          setBusy(false)
+              hostName: hostMeta.name,
+              paths: targets.map((t) => t.path),
+            })
+            toast.info(`已拷贝 ${targets.length} 项（${hostMeta.name}）`)
+          },
+        },
+        {
+          key: "cut",
+          label: "剪切",
+          icon: <Scissors className="size-3.5" />,
+          onSelect: (target) => {
+            const targets = targetItemsFor(target)
+            onCopyToClipboard({
+              mode: "cut",
+              hostId: pane.hostId,
+              hostName: hostMeta.name,
+              paths: targets.map((t) => t.path),
+            })
+            toast.info(`已剪切 ${targets.length} 项（${hostMeta.name}）`)
+          },
         }
-      })()
-      return
-    }
-    const verb = "永久删除"
-    setDeleteDialog({
-      title: `在「${hostMeta.name}」${verb} ${targets.length} 项？`,
-      description: "此操作将从目标主机磁盘永久删除以下项目，无法撤销：",
-      confirmLabel:
-        targets.length === 1
-          ? `${verb}「${targets[0].name}」`
-          : `${verb}这 ${targets.length} 项`,
-      permanent: true,
-      paths: targets.map((t) => t.path),
-      displayItems: targets.map((t) => ({ path: t.path, kind: t.kind })),
-    })
-  }
+      )
+      if (clipboard) {
+        actions.push({
+          key: "paste",
+          label: `粘贴到此${entry.type === "directory" ? "文件夹" : "目录"}`,
+          icon: <ClipboardPaste className="size-3.5" />,
+          onSelect: (target) => {
+            onPasteIntoPane(
+              pane.hostId,
+              target.type === "directory" ? target.path : pane.path
+            )
+          },
+        })
+      }
+      actions.push(
+        {
+          key: "rename",
+          label: "重命名",
+          icon: <Pencil className="size-3.5" />,
+          separatorBefore: true,
+          onSelect: (target) => {
+            setNameDialog({
+              mode: "rename",
+              item:
+                itemsByPathRef.current.get(target.path) ?? toFinderItem(target),
+            })
+          },
+        },
+        {
+          key: "trash",
+          label: "移入废纸篓",
+          icon: <Trash2 className="size-3.5" />,
+          disabled: busy,
+          onSelect: (target) => void moveToTrash(targetItemsFor(target)),
+        },
+        {
+          key: "delete-permanent",
+          label: "永久删除",
+          icon: <Trash2 className="size-3.5" />,
+          variant: "destructive",
+          disabled: busy,
+          onSelect: (target) => openPermanentDelete(targetItemsFor(target)),
+        }
+      )
+      return actions
+    },
+    [
+      busy,
+      clipboard,
+      hostMeta.name,
+      moveToTrash,
+      onCopyToClipboard,
+      onNavigate,
+      onPasteIntoPane,
+      openPermanentDelete,
+      pane.hostId,
+      pane.id,
+      pane.path,
+      targetItemsFor,
+    ]
+  )
 
-  const canGoBack = pane.historyIndex > 0
-  const canGoForward = pane.historyIndex < pane.history.length - 1
-  const canGoParent = normalizePath(pane.path) !== "/"
+  const hostSelector =
+    hostOptions.length <= 1 ? (
+      <div className="flex min-w-0 items-center gap-1.5 px-1.5 text-xs font-medium">
+        {hostMeta.isLocal ? (
+          <Laptop className="size-3 shrink-0 text-muted-foreground" />
+        ) : (
+          <Server className="size-3 shrink-0 text-muted-foreground" />
+        )}
+        <span className="truncate">{hostMeta.name}</span>
+      </div>
+    ) : (
+      <div className="w-36 min-w-0">
+        <Select
+          value={pane.hostId}
+          onValueChange={(value) => {
+            if (typeof value === "string" && value) {
+              setSelectedPaths([])
+              onChangeHost(pane.id, value)
+            }
+          }}
+        >
+          <SelectTrigger aria-label="选择窗格主机" className="w-full text-xs">
+            <SelectValue>
+              <span className="flex min-w-0 items-center gap-1.5">
+                {hostMeta.isLocal ? (
+                  <Laptop className="size-3 shrink-0" />
+                ) : (
+                  <Server className="size-3 shrink-0" />
+                )}
+                <span className="truncate">{hostMeta.name}</span>
+              </span>
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            {hostOptions.map((item) => (
+              <SelectItem key={item.id} value={item.id}>
+                <span className="flex items-center gap-1.5">
+                  {item.isLocal ? (
+                    <Laptop className="size-3 shrink-0" />
+                  ) : (
+                    <Server className="size-3 shrink-0" />
+                  )}
+                  <span className="truncate">{item.name}</span>
+                </span>
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+    )
+
+  const toolbarActions = (
+    <>
+      {clipboard ? (
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          disabled={busy}
+          onClick={() => onPasteIntoPane(pane.hostId, pane.path)}
+          title={`从 ${clipboard.hostName ?? "当前主机"} 粘贴 ${clipboard.paths.length} 项`}
+        >
+          <ClipboardPaste className="size-3" />
+          粘贴({clipboard.paths.length})
+        </Button>
+      ) : null}
+      <Button
+        type="button"
+        size="icon-sm"
+        variant="ghost"
+        aria-label="关闭分屏窗格"
+        title="关闭窗格"
+        onClick={() => onClose(pane.id)}
+      >
+        <X className="size-3.5" />
+      </Button>
+    </>
+  )
+
+  const ready = pane.initialized || !homeQuery.isLoading
 
   return (
     <div
       data-slot="file-host-pane"
       className="flex h-full min-h-0 min-w-0 flex-col bg-background"
     >
-      {/* 窗格顶部：主机选择 + 导航 + 常用操作 */}
-      <div className="flex flex-wrap items-center gap-1.5 border-b bg-muted/30 px-2 py-1.5">
-        {hostOptions.length <= 1 ? (
-          <div className="flex min-w-0 items-center gap-1.5 px-1.5 text-xs font-medium">
-            {hostMeta.isLocal ? (
-              <Laptop className="size-3 shrink-0 text-muted-foreground" />
-            ) : (
-              <Server className="size-3 shrink-0 text-muted-foreground" />
-            )}
-            <span className="truncate">{hostMeta.name}</span>
-          </div>
-        ) : (
-          <div className="w-40 min-w-0">
-            <Select
-              value={pane.hostId}
-              onValueChange={(value) => {
-                if (typeof value === "string" && value) {
-                  setSelectedPaths(new Set())
-                  onChangeHost(pane.id, value)
-                }
-              }}
-            >
-              <SelectTrigger
-                aria-label="选择窗格主机"
-                className="h-7 w-full text-xs"
-              >
-                <SelectValue>
-                  <span className="flex min-w-0 items-center gap-1.5">
-                    {hostMeta.isLocal ? (
-                      <Laptop className="size-3 shrink-0" />
-                    ) : (
-                      <Server className="size-3 shrink-0" />
-                    )}
-                    <span className="truncate">{hostMeta.name}</span>
-                  </span>
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {hostOptions.map((item) => (
-                  <SelectItem key={item.id} value={item.id}>
-                    <span className="flex items-center gap-1.5">
-                      {item.isLocal ? (
-                        <Laptop className="size-3 shrink-0" />
-                      ) : (
-                        <Server className="size-3 shrink-0" />
-                      )}
-                      <span className="truncate">{item.name}</span>
-                    </span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        )}
-
-        <div className="flex items-center gap-0.5">
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="ghost"
-            disabled={!canGoBack}
-            aria-label="后退"
-            onClick={() => onGoBack(pane.id)}
-          >
-            <ChevronLeft className="size-3.5" />
-          </Button>
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="ghost"
-            disabled={!canGoForward}
-            aria-label="前进"
-            onClick={() => onGoForward(pane.id)}
-          >
-            <ChevronRight className="size-3.5" />
-          </Button>
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="ghost"
-            disabled={!canGoParent}
-            aria-label="上级目录"
-            onClick={() => onNavigate(pane.id, dirnameOf(pane.path))}
-          >
-            <ArrowUp className="size-3.5" />
-          </Button>
-        </div>
-
-        <div className="ml-auto flex items-center gap-1">
-          {clipboard ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              disabled={busy}
-              onClick={() => onPasteIntoPane(pane.hostId, pane.path)}
-              title={`从 ${clipboard.hostName ?? "当前主机"} 粘贴 ${clipboard.paths.length} 项`}
-            >
-              <ClipboardPaste className="size-3" />
-              粘贴({clipboard.paths.length})
-            </Button>
-          ) : null}
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="ghost"
-            aria-label="新建文件夹"
-            title="新建文件夹"
-            onClick={() => setNameDialog({ mode: "create-dir" })}
-          >
-            <FolderPlus className="size-3.5" />
-          </Button>
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="ghost"
-            aria-label="新建文件"
-            title="新建文件"
-            onClick={() => setNameDialog({ mode: "create-file" })}
-          >
-            <FilePlus className="size-3.5" />
-          </Button>
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="ghost"
-            aria-label="上传文件"
-            title="上传文件"
-            onClick={() => uploadInputRef.current?.click()}
-          >
-            <Upload className="size-3.5" />
-          </Button>
-          <RefreshButton
-            size="icon-sm"
-            variant="ghost"
-            aria-label="刷新窗格"
-            title="刷新"
-            onRefresh={refreshPane}
-            refreshing={dirQuery.isFetching}
-          />
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="ghost"
-            aria-label="关闭分屏窗格"
-            title="关闭窗格"
-            onClick={() => onClose(pane.id)}
-          >
-            <X className="size-3.5" />
-          </Button>
-        </div>
-      </div>
-
-      {/* 路径栏 */}
-      <div className="flex items-center justify-between gap-2 border-b bg-muted/15 px-2.5 py-1 text-[11px] text-muted-foreground">
-        <span className="truncate font-mono" title={pane.path}>
-          {pane.path}
-        </span>
-        <Badge variant="outline" className="shrink-0 text-[10px]">
-          {items.length} 项
-        </Badge>
-      </div>
-
       {uploadProgress ? <UploadProgressBar progress={uploadProgress} /> : null}
 
-      {/* 文件列表（支持拖入当前目录或任意子文件夹） */}
-      <div
-        role="listbox"
-        aria-label={`${hostMeta.name} 文件列表`}
-        className={cn(
-          "min-h-0 flex-1 overflow-auto p-1.5 transition-colors",
-          dropContainerActive &&
-            "bg-primary/5 ring-1 ring-primary/40 ring-inset"
-        )}
-        onDragOver={(e) => {
-          if (e.dataTransfer.types.includes(FINDER_DRAG_MIME)) {
-            e.preventDefault()
-            setDropContainerActive(true)
+      {ready ? (
+        <FileBrowser
+          key={`${pane.hostId}:${pane.initialized ? "ready" : "fallback"}`}
+          rootPath="/"
+          initialPath={pane.path}
+          loadEntries={loadEntries}
+          fileTypeIcons
+          maxHeight="100%"
+          className="min-h-0 flex-1"
+          folderClickBehavior="select"
+          showBuiltInActions={false}
+          toolbarStart={hostSelector}
+          toolbarActions={toolbarActions}
+          selectedPaths={selectedPaths}
+          refreshKey={`${refreshToken}:${localRefreshSeq}`}
+          onSelect={handleSelectEntry}
+          onPathChange={(nextPath) => {
+            setSelectedPaths([])
+            uploadDirRef.current = nextPath
+            onNavigate(pane.id, nextPath)
+          }}
+          onCreateFolder={(dirPath) =>
+            setNameDialog({ mode: "create-dir", dirPath })
           }
-        }}
-        onDragLeave={(e) => {
-          if (e.currentTarget === e.target) {
-            setDropContainerActive(false)
+          onCreateFile={(dirPath) =>
+            setNameDialog({ mode: "create-file", dirPath })
           }
-        }}
-        onDrop={handleContainerDrop}
-      >
-        {dirQuery.isLoading ? (
-          <div className="flex h-32 items-center justify-center gap-2 text-xs text-muted-foreground">
-            <Spinner decorative className="size-4" />
-            正在读取 {hostMeta.name} 目录…
-          </div>
-        ) : dirQuery.isError ? (
-          <div className="p-3 text-xs text-destructive">
-            {describeError(dirQuery.error)}
-          </div>
-        ) : items.length === 0 ? (
-          <div className="flex h-full flex-col">
-            {canGoParent ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedPaths(new Set())
-                  onNavigate(pane.id, dirnameOf(pane.path))
-                }}
-                className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-left text-xs text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
-                title="返回上一级目录"
-              >
-                <ArrowUp className="size-3.5 shrink-0" aria-hidden="true" />
-                <span className="truncate font-medium">..（上一级）</span>
-              </button>
-            ) : null}
-            <div className="flex flex-1 items-center justify-center py-8 text-xs text-muted-foreground">
-              目录为空（可将文件拖放到此处）
-            </div>
-          </div>
-        ) : (
-          <ActionRowGroup className="gap-0.5">
-            {items.map((item) => {
-              const selected = selectedPaths.has(item.path)
-              const isDropFolder =
-                item.kind === "dir" && dropTargetPath === item.path
-              return (
-                <ContextMenu key={item.path}>
-                  <ContextMenuTrigger
-                    render={
-                      <ActionRow
-                        rowId={item.path}
-                        surface="background"
-                        selected={selected}
-                        role="option"
-                        aria-selected={selected}
-                        tabIndex={0}
-                        draggable
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" && item.kind === "dir") {
-                            setSelectedPaths(new Set())
-                            onNavigate(pane.id, item.path)
-                          } else if (e.key === " ") {
-                            e.preventDefault()
-                            setSelectedPaths(new Set([item.path]))
-                          }
-                        }}
-                        onDragStart={(e) => startDrag(e, item)}
-                        onDragOver={
-                          item.kind === "dir"
-                            ? (e) => {
-                                if (
-                                  e.dataTransfer.types.includes(
-                                    FINDER_DRAG_MIME
-                                  )
-                                ) {
-                                  e.preventDefault()
-                                  e.stopPropagation()
-                                  setDropTargetPath(item.path)
-                                  setDropContainerActive(false)
-                                }
-                              }
-                            : undefined
-                        }
-                        onDragLeave={
-                          item.kind === "dir"
-                            ? () => {
-                                setDropTargetPath((prev) =>
-                                  prev === item.path ? null : prev
-                                )
-                              }
-                            : undefined
-                        }
-                        onDrop={
-                          item.kind === "dir"
-                            ? (e) => handleFolderDrop(e, item.path)
-                            : undefined
-                        }
-                        onDoubleClick={() => {
-                          if (item.kind === "dir") {
-                            setSelectedPaths(new Set())
-                            onNavigate(pane.id, item.path)
-                          }
-                        }}
-                        className={cn(
-                          "cursor-pointer text-xs select-none",
-                          isDropFolder && "bg-primary/20 ring-1 ring-primary"
-                        )}
-                      />
-                    }
-                  >
-                    <ActionRowContent
-                      className="gap-2 px-2 py-1"
-                      onClick={(e) => handleSelectItem(item, e)}
-                    >
-                      <FileKindIcon item={item} className="size-4 shrink-0" />
-                      <span className="min-w-0 flex-1 truncate">
-                        {item.name}
-                      </span>
-                      <ActionRowTrailing className="gap-2">
-                        <span className="hidden shrink-0 text-[11px] text-muted-foreground tabular-nums sm:inline">
-                          {item.size > 0 || item.kind === "file"
-                            ? formatBytes(item.size)
-                            : "—"}
-                        </span>
-                        <span className="hidden shrink-0 text-[11px] text-muted-foreground tabular-nums lg:inline">
-                          {formatTimestamp(item.modified)}
-                        </span>
-                      </ActionRowTrailing>
-                    </ActionRowContent>
-                    <ActionRowActions onClick={(e) => e.stopPropagation()}>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger
-                          render={
-                            <ActionRowAction
-                              icon={<MoreHorizontal />}
-                              label="更多"
-                              aria-label={`更多操作：${item.name}`}
-                              onClick={(e) => e.stopPropagation()}
-                            />
-                          }
-                        />
-                        <DropdownMenuContent align="end">
-                          {item.kind === "dir" ? (
-                            <DropdownMenuItem
-                              onClick={() => onNavigate(pane.id, item.path)}
-                            >
-                              <FolderOpen className="size-3.5" />
-                              打开目录
-                            </DropdownMenuItem>
-                          ) : (
-                            <DropdownMenuItem
-                              onClick={() =>
-                                window.open(
-                                  downloadFileUrl(item.path, pane.hostId),
-                                  "_blank"
-                                )
-                              }
-                            >
-                              <Download className="size-3.5" />
-                              下载
-                            </DropdownMenuItem>
-                          )}
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem
-                            onClick={() => {
-                              const targets = targetItemsFor(item)
-                              onCopyToClipboard({
-                                mode: "copy",
-                                hostId: pane.hostId,
-                                hostName: hostMeta.name,
-                                paths: targets.map((t) => t.path),
-                              })
-                              toast.info(
-                                `已拷贝 ${targets.length} 项（${hostMeta.name}）`
-                              )
-                            }}
-                          >
-                            <Copy className="size-3.5" />
-                            复制
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() => {
-                              const targets = targetItemsFor(item)
-                              onCopyToClipboard({
-                                mode: "cut",
-                                hostId: pane.hostId,
-                                hostName: hostMeta.name,
-                                paths: targets.map((t) => t.path),
-                              })
-                              toast.info(
-                                `已剪切 ${targets.length} 项（${hostMeta.name}）`
-                              )
-                            }}
-                          >
-                            <Scissors className="size-3.5" />
-                            剪切
-                          </DropdownMenuItem>
-                          {clipboard ? (
-                            <DropdownMenuItem
-                              onClick={() =>
-                                onPasteIntoPane(
-                                  pane.hostId,
-                                  item.kind === "dir" ? item.path : pane.path
-                                )
-                              }
-                            >
-                              <ClipboardPaste className="size-3.5" />
-                              粘贴到此{item.kind === "dir" ? "文件夹" : "目录"}
-                            </DropdownMenuItem>
-                          ) : null}
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem
-                            onClick={() =>
-                              setNameDialog({ mode: "rename", item })
-                            }
-                          >
-                            <Pencil className="size-3.5" />
-                            重命名
-                          </DropdownMenuItem>
-                          <RecycleDropdownMenuItems
-                            disabled={busy}
-                            onRecycle={() =>
-                              openDeleteFor(targetItemsFor(item), false)
-                            }
-                            onPermanentDelete={() =>
-                              void deletePermanentNow(targetItemsFor(item))
-                            }
-                            permanentConfirm={{
-                              title: `永久删除所选的 ${targetItemsFor(item).length} 项？`,
-                              description:
-                                "此操作将从目标主机磁盘永久删除以下项目，无法撤销。",
-                            }}
-                          />
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </ActionRowActions>
-                  </ContextMenuTrigger>
-
-                  <ContextMenuContent>
-                    {item.kind === "dir" ? (
-                      <ContextMenuItem
-                        onClick={() => onNavigate(pane.id, item.path)}
-                      >
-                        <FolderOpen className="size-3.5" />
-                        打开目录
-                      </ContextMenuItem>
-                    ) : (
-                      <ContextMenuItem
-                        onClick={() =>
-                          window.open(
-                            downloadFileUrl(item.path, pane.hostId),
-                            "_blank"
-                          )
-                        }
-                      >
-                        <Download className="size-3.5" />
-                        下载
-                      </ContextMenuItem>
-                    )}
-                    <ContextMenuSeparator />
-                    <ContextMenuItem
-                      onClick={() => {
-                        const targets = targetItemsFor(item)
-                        onCopyToClipboard({
-                          mode: "copy",
-                          hostId: pane.hostId,
-                          hostName: hostMeta.name,
-                          paths: targets.map((t) => t.path),
-                        })
-                        toast.info(
-                          `已拷贝 ${targets.length} 项（${hostMeta.name}）`
-                        )
-                      }}
-                    >
-                      <Copy className="size-3.5" />
-                      复制
-                    </ContextMenuItem>
-                    <ContextMenuItem
-                      onClick={() => {
-                        const targets = targetItemsFor(item)
-                        onCopyToClipboard({
-                          mode: "cut",
-                          hostId: pane.hostId,
-                          hostName: hostMeta.name,
-                          paths: targets.map((t) => t.path),
-                        })
-                        toast.info(
-                          `已剪切 ${targets.length} 项（${hostMeta.name}）`
-                        )
-                      }}
-                    >
-                      <Scissors className="size-3.5" />
-                      剪切
-                    </ContextMenuItem>
-                    {clipboard ? (
-                      <ContextMenuItem
-                        onClick={() =>
-                          onPasteIntoPane(
-                            pane.hostId,
-                            item.kind === "dir" ? item.path : pane.path
-                          )
-                        }
-                      >
-                        <ClipboardPaste className="size-3.5" />
-                        粘贴到此{item.kind === "dir" ? "文件夹" : "目录"}
-                      </ContextMenuItem>
-                    ) : null}
-                    <ContextMenuSeparator />
-                    <ContextMenuItem
-                      onClick={() => setNameDialog({ mode: "rename", item })}
-                    >
-                      <Pencil className="size-3.5" />
-                      重命名
-                    </ContextMenuItem>
-                    <RecycleContextMenuItems
-                      disabled={busy}
-                      onRecycle={() =>
-                        openDeleteFor(targetItemsFor(item), false)
-                      }
-                      onPermanentDelete={() =>
-                        void deletePermanentNow(targetItemsFor(item))
-                      }
-                      permanentConfirm={{
-                        title: `永久删除所选的 ${targetItemsFor(item).length} 项？`,
-                        description:
-                          "此操作将从目标主机磁盘永久删除以下项目，无法撤销。",
-                      }}
-                    />
-                  </ContextMenuContent>
-                </ContextMenu>
-              )
-            })}
-          </ActionRowGroup>
-        )}
-      </div>
+          onUpload={(dirPath) => {
+            uploadDirRef.current = dirPath
+            uploadInputRef.current?.click()
+          }}
+          getEntryActions={getEntryActions}
+          getEntryDragProps={getEntryDragProps}
+          containerDragProps={containerDragProps}
+          emptyText="目录为空（可将文件拖放到此处）"
+        />
+      ) : (
+        <div className="flex flex-1 items-center justify-center gap-2 text-xs text-muted-foreground">
+          <Spinner decorative className="size-4" />
+          正在读取 {hostMeta.name} 目录…
+        </div>
+      )}
 
       <input
         ref={uploadInputRef}
@@ -1014,7 +798,7 @@ export const FileHostPane = ({
         description={
           nameDialog?.mode === "rename"
             ? `输入「${nameDialog.item.name}」的新名称`
-            : `目标目录：${pane.path}`
+            : `目标目录：${nameDialog?.dirPath ?? pane.path}`
         }
         initialValue={nameDialog?.mode === "rename" ? nameDialog.item.name : ""}
         confirmLabel={nameDialog?.mode === "rename" ? "重命名" : "创建"}
