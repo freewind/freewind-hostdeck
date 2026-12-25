@@ -431,14 +431,15 @@ export const SystemServicesPage = () => {
           <>
             {/* 桌面端：全宽信息表格；每个 plist 单独占一行，点击行直接在正下方展开详情 */}
             <div className="hidden rounded-lg border md:block">
-              <Table className="min-w-[860px] table-fixed">
+              <Table className="min-w-[920px] table-fixed">
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-[34%]">服务 / plist 文件</TableHead>
+                    <TableHead className="w-[28%]">服务 / plist 文件</TableHead>
+                    <TableHead className="w-[9%]">端口</TableHead>
                     <TableHead className="w-[13%]">状态</TableHead>
-                    <TableHead className="w-[13%]">运行方式</TableHead>
+                    <TableHead className="w-[12%]">运行方式</TableHead>
                     <TableHead className="w-[16%]">执行内容</TableHead>
-                    <TableHead className="w-[10%]">端口 / 日志</TableHead>
+                    <TableHead className="w-[8%]">日志</TableHead>
                     <TableHead className="w-[14%] text-right">操作</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -531,6 +532,26 @@ export const SystemServicesPage = () => {
                           </TableCell>
 
                           <TableCell className="align-top">
+                            {service.listeningPorts.length > 0 ? (
+                              <div className="flex flex-wrap items-center gap-1">
+                                {service.listeningPorts.map((port) => (
+                                  <Badge
+                                    key={port}
+                                    variant="outline"
+                                    className="font-mono text-[11px] tabular-nums"
+                                  >
+                                    {`:${port}`}
+                                  </Badge>
+                                ))}
+                              </div>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">
+                                —
+                              </span>
+                            )}
+                          </TableCell>
+
+                          <TableCell className="align-top">
                             <div className="space-y-0.5">
                               <span
                                 className={`inline-flex items-center gap-1.5 text-xs font-medium ${state.text}`}
@@ -578,39 +599,28 @@ export const SystemServicesPage = () => {
                           </TableCell>
 
                           <TableCell className="align-top">
-                            <div className="flex flex-wrap items-center gap-1">
-                              {service.listeningPorts.map((port) => (
-                                <Badge
-                                  key={port}
-                                  variant="outline"
-                                  className="font-mono text-[11px] tabular-nums"
-                                >
-                                  {`:${port}`}
-                                </Badge>
-                              ))}
-                              {hasLogs ? (
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  className="h-6 px-1.5 text-xs"
-                                  aria-label={`查看 ${service.label} 日志`}
-                                  onClick={(event) => {
-                                    event.stopPropagation()
-                                    model.openInspector(target, "logs")
-                                  }}
-                                >
-                                  <FileText
-                                    aria-hidden="true"
-                                    className="size-3"
-                                  />
-                                  日志
-                                </Button>
-                              ) : service.listeningPorts.length === 0 ? (
-                                <span className="text-xs text-muted-foreground">
-                                  —
-                                </span>
-                              ) : null}
-                            </div>
+                            {hasLogs ? (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-6 px-1.5 text-xs"
+                                aria-label={`查看 ${service.label} 日志`}
+                                onClick={(event) => {
+                                  event.stopPropagation()
+                                  model.openInspector(target, "logs")
+                                }}
+                              >
+                                <FileText
+                                  aria-hidden="true"
+                                  className="size-3"
+                                />
+                                日志
+                              </Button>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">
+                                —
+                              </span>
+                            )}
                           </TableCell>
 
                           <TableCell className="align-top text-right">
@@ -630,7 +640,7 @@ export const SystemServicesPage = () => {
                         {expanded ? (
                           <TableRow className="bg-transparent hover:bg-transparent">
                             <TableCell
-                              colSpan={6}
+                              colSpan={7}
                               className="p-0 whitespace-normal"
                             >
                               <ServiceInlineDetail

@@ -92,27 +92,77 @@ export const parsePsEtimeSeconds = (raw: string): number | null => {
   )
 }
 
-/** 批量采样运行中进程的启动时间戳（毫秒），单次调用失败则安静降级。 */
-const collectProcessStartTimes = async (
+/** 批量解析 `ps -Ao pid=,ppid=,etime=` 输出为进程启动时间与父子进程树。 */
+export const parseProcessSnapshot = (
+  output: string,
   nowMs = Date.now()
-): Promise<Map<number, number>> => {
-  const result = new Map<number, number>()
-  try {
-    const psBin = existsSync("/bin/ps") ? "/bin/ps" : "/usr/bin/ps"
-    const output = await runCommand(psBin, ["-Ao", "pid=,etime="])
-    for (const line of output.split("\n")) {
-      const match = /^\s*(\d+)\s+(\S+)\s*$/.exec(line)
-      if (!match) continue
-      const pid = Number(match[1])
-      const elapsedSec = parsePsEtimeSeconds(match[2] ?? "")
-      if (Number.isInteger(pid) && pid > 0 && elapsedSec !== null) {
-        result.set(pid, nowMs - elapsedSec * 1000)
+): {
+  startTimes: Map<number, number>
+  childrenByPid: Map<number, number[]>
+} => {
+  const startTimes = new Map<number, number>()
+  const childrenByPid = new Map<number, number[]>()
+  for (const line of output.split("\n")) {
+    const match = /^\s*(\d+)\s+(\d+)\s+(\S+)\s*$/.exec(line)
+    if (!match) continue
+    const pid = Number(match[1])
+    const ppid = Number(match[2])
+    const elapsedSec = parsePsEtimeSeconds(match[3] ?? "")
+    if (!Number.isInteger(pid) || pid <= 0) continue
+    if (elapsedSec !== null) {
+      startTimes.set(pid, nowMs - elapsedSec * 1000)
+    }
+    if (Number.isInteger(ppid) && ppid > 0 && ppid !== pid) {
+      const children = childrenByPid.get(ppid) ?? []
+      children.push(pid)
+      childrenByPid.set(ppid, children)
+    }
+  }
+  return { startTimes, childrenByPid }
+}
+
+/** 递归收集指定进程及其全部子孙进程的监听端口（去重升序，防环）。 */
+export const collectSubtreeListeningPorts = (
+  rootPid: number,
+  childrenByPid: Map<number, number[]>,
+  portsByPid: Map<number, number[]>
+): number[] => {
+  const visited = new Set<number>()
+  const stack: number[] = [rootPid]
+  const ports = new Set<number>()
+  while (stack.length > 0) {
+    const pid = stack.pop()
+    if (pid === undefined || visited.has(pid)) continue
+    visited.add(pid)
+    const ownPorts = portsByPid.get(pid)
+    if (ownPorts) {
+      for (const port of ownPorts) ports.add(port)
+    }
+    const children = childrenByPid.get(pid)
+    if (children) {
+      for (const childPid of children) {
+        if (!visited.has(childPid)) stack.push(childPid)
       }
     }
+  }
+  return [...ports].sort((a, b) => a - b)
+}
+
+/** 批量采样运行中进程的启动时间与父子关系，单次调用失败则安静降级。 */
+const collectProcessSnapshot = async (
+  nowMs = Date.now()
+): Promise<{
+  startTimes: Map<number, number>
+  childrenByPid: Map<number, number[]>
+}> => {
+  try {
+    const psBin = existsSync("/bin/ps") ? "/bin/ps" : "/usr/bin/ps"
+    const output = await runCommand(psBin, ["-Ao", "pid=,ppid=,etime="])
+    return parseProcessSnapshot(output, nowMs)
   } catch {
     // ps 不可用时降级为空，不影响列表返回
+    return { startTimes: new Map(), childrenByPid: new Map() }
   }
-  return result
 }
 
 /** 解析 `lsof -nP -iTCP -sTCP:LISTEN -Fpn` 输出，映射 pid -> 去重升序监听端口列表。 */
@@ -256,15 +306,16 @@ export const runtimeForPlist = (
 export const listSystemServices = async (): Promise<ServicesResponse> => {
   if (IS_LINUX) {
     return listSystemdServices({
-      collectStartTimes: () => collectProcessStartTimes(),
+      collectProcessSnapshot: () => collectProcessSnapshot(),
       collectPortsByPid: collectListeningPorts,
+      collectSubtreePorts: collectSubtreeListeningPorts,
     })
   }
   const services: SystemService[] = []
   const skipped: { path: string; reason: string }[] = []
 
-  const [startTimes, portsByPid] = await Promise.all([
-    collectProcessStartTimes(),
+  const [{ startTimes, childrenByPid }, portsByPid] = await Promise.all([
+    collectProcessSnapshot(),
     collectListeningPorts(),
   ])
 
@@ -327,7 +378,10 @@ export const listSystemServices = async (): Promise<ServicesResponse> => {
           processType: fields.processType,
           throttleInterval: fields.throttleInterval,
           requiresRoot: entry.requiresRoot,
-          listeningPorts: pid !== null ? (portsByPid.get(pid) ?? []) : [],
+          listeningPorts:
+            pid !== null
+              ? collectSubtreeListeningPorts(pid, childrenByPid, portsByPid)
+              : [],
           plist,
         })
       } catch (error) {

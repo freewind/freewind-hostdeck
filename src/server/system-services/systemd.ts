@@ -163,15 +163,24 @@ const readUnitFileQuiet = async (filePath: string): Promise<string> => {
 }
 
 export const listSystemdServices = async (helpers: {
-  collectStartTimes: () => Promise<Map<number, number>>
+  collectProcessSnapshot: () => Promise<{
+    startTimes: Map<number, number>
+    childrenByPid: Map<number, number[]>
+  }>
   collectPortsByPid: () => Promise<Map<number, number[]>>
+  collectSubtreePorts: (
+    rootPid: number,
+    childrenByPid: Map<number, number[]>,
+    portsByPid: Map<number, number[]>
+  ) => number[]
 }): Promise<ServicesResponse> => {
-  const [startTimes, portsByPid, systemUnits, userUnits] = await Promise.all([
-    helpers.collectStartTimes(),
-    helpers.collectPortsByPid(),
-    collectUnitNames("system"),
-    collectUnitNames("user"),
-  ])
+  const [{ startTimes, childrenByPid }, portsByPid, systemUnits, userUnits] =
+    await Promise.all([
+      helpers.collectProcessSnapshot(),
+      helpers.collectPortsByPid(),
+      collectUnitNames("system"),
+      collectUnitNames("user"),
+    ])
 
   const services: SystemService[] = []
   const skipped: { path: string; reason: string }[] = []
@@ -263,7 +272,10 @@ export const listSystemdServices = async (helpers: {
           processType: block.get("Type") || null,
           throttleInterval: null,
           requiresRoot: domain === "system" && !isRootUser(),
-          listeningPorts: pid !== null ? (portsByPid.get(pid) ?? []) : [],
+          listeningPorts:
+            pid !== null
+              ? helpers.collectSubtreePorts(pid, childrenByPid, portsByPid)
+              : [],
           plist: unitTexts[idx] ?? "",
         })
       }

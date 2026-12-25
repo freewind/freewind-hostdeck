@@ -3,8 +3,10 @@ import os from "node:os"
 import path from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 import {
+  collectSubtreeListeningPorts,
   isValidPlistFileName,
   parseListeningPortsByPid,
+  parseProcessSnapshot,
   parsePsEtimeSeconds,
   readFileTailLines,
 } from "./service"
@@ -40,6 +42,38 @@ describe("system-services runtime parsers & log tail", () => {
     const map = parseListeningPortsByPid(output)
     expect(map.get(20996)).toEqual([8080, 51510])
     expect(map.get(3034)).toEqual([21116])
+  })
+
+  it("解析 ps 进程快照并递归汇总子孙进程监听端口（含防环）", () => {
+    const nowMs = 1_700_000_000_000
+    const psOutput = [
+      "  529     1 05:00",
+      " 2889   529 04:55",
+      " 2897  2889 04:50",
+      " 2898  2897 04:49",
+      " 9001  9002 01:00",
+      " 9002  9001 01:00",
+    ].join("\n")
+
+    const { startTimes, childrenByPid } = parseProcessSnapshot(psOutput, nowMs)
+    expect(startTimes.get(529)).toBe(nowMs - 300_000)
+    expect(childrenByPid.get(529)).toEqual([2889])
+    expect(childrenByPid.get(2897)).toEqual([2898])
+
+    const portsByPid = new Map<number, number[]>([
+      [529, [56441]],
+      [2898, [56440, 56441]],
+      [9002, [8080]],
+    ])
+    expect(
+      collectSubtreeListeningPorts(529, childrenByPid, portsByPid)
+    ).toEqual([56440, 56441])
+    expect(
+      collectSubtreeListeningPorts(9001, childrenByPid, portsByPid)
+    ).toEqual([8080])
+    expect(
+      collectSubtreeListeningPorts(777, childrenByPid, portsByPid)
+    ).toEqual([])
   })
 
   it("按行数与字节上限截取大日志文件尾部", async () => {
