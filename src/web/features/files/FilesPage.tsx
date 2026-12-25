@@ -196,6 +196,7 @@ export const FilesPage = ({
     openNewTab,
     switchTab,
     closeTab,
+    reorderTabs,
     setViewMode,
     setTreeSortBy,
     toggleTreeCompact,
@@ -1376,6 +1377,7 @@ export const FilesPage = ({
         onToggleCurrentFavorite={handleToggleCurrentFavorite}
         onSwitchTab={switchTab}
         onCloseTab={closeTab}
+        onReorderTabs={reorderTabs}
         onNewTab={() => openNewTab()}
         onViewModeChange={setViewMode}
         onSortChange={setSort}
