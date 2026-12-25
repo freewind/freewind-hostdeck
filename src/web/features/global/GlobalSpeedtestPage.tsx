@@ -155,9 +155,7 @@ export const GlobalSpeedtestPage = () => {
     [local, remotes, hostOrder]
   )
 
-  const [selectedPairKeys, setSelectedPairKeys] = useState<string[] | null>(
-    null
-  )
+  const [selectedPairKeys, setSelectedPairKeys] = useState<string[]>([])
   const [sizeBytes, setSizeBytes] = useState<number>(100 * 1024 * 1024)
   const [running, setRunning] = useState(false)
   const [modeLabel, setModeLabel] = useState<"full" | "ping">("full")
@@ -172,7 +170,6 @@ export const GlobalSpeedtestPage = () => {
 
   const effectiveSelectedPairKeys = useMemo(() => {
     const valid = new Set(allPairs.map((p) => p.key))
-    if (selectedPairKeys === null) return allPairs.map((p) => p.key)
     return selectedPairKeys.filter((key) => valid.has(key))
   }, [allPairs, selectedPairKeys])
 
