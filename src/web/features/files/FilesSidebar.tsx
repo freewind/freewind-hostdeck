@@ -6,14 +6,25 @@ import {
   ActionRowGroup,
 } from "@freewind-ui/components/action-row"
 import { Badge } from "@freewind-ui/primitives/badge"
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@freewind-ui/primitives/context-menu"
 import { ScrollArea } from "@freewind-ui/primitives/scroll-area"
 import { Spinner } from "@freewind-ui/primitives/spinner"
 import type { DiskActionBody, ManagedDiskVolume } from "@shared/api-contract"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
+import {
+  ConfirmContextSubmenu,
+  ConfirmMenu,
+} from "@web/components/custom/ConfirmMenu"
 import { cn } from "@web/lib/utils"
 import {
   Clock,
   Code2,
+  Copy,
   Download,
   Eject,
   FileArchive,
@@ -21,12 +32,15 @@ import {
   Film,
   FolderHeart,
   FolderKanban,
+  FolderOpen,
+  FolderPlus,
   HardDrive,
   Home,
   Image,
   Monitor,
   Music,
   PinOff,
+  RefreshCw,
   RotateCcw,
   Scale,
   Sparkles,
@@ -34,6 +48,7 @@ import {
   Unplug,
 } from "lucide-react"
 import { useState } from "react"
+import { toast } from "sonner"
 import { useDisks } from "./disksQueries"
 import {
   basenameOf,
@@ -74,6 +89,7 @@ type Props = {
   indexReady: boolean
   onSelect: (location: FinderLocation) => void
   onOpenInNewTab: (location: FinderLocation) => void
+  onAddFavorite: (favorite: FinderFavorite) => void
   onRemoveFavorite: (path: string) => void
   onDropToPath: (destDir: string, paths: string[], copy: boolean) => void
 }
@@ -112,6 +128,13 @@ const parseDraggedPaths = (dt: DataTransfer): string[] => {
   }
 }
 
+const copyText = (text: string, label: string) => {
+  void navigator.clipboard
+    .writeText(text)
+    .then(() => toast.success(`已复制${label}`))
+    .catch(() => toast.error(`复制${label}失败`))
+}
+
 export const FinderSidebar = ({
   homePath,
   trashPath,
@@ -120,11 +143,16 @@ export const FinderSidebar = ({
   indexReady,
   onSelect,
   onOpenInNewTab,
+  onAddFavorite,
   onRemoveFavorite,
   onDropToPath,
 }: Props) => {
   const [dropTarget, setDropTarget] = useState<string | null>(null)
-  const { query: disksQuery, action: diskAction } = useDisks()
+  const {
+    query: disksQuery,
+    action: diskAction,
+    refresh: refreshDisks,
+  } = useDisks()
   const [pendingDisk, setPendingDisk] = useState<{
     action: DiskActionBody["action"]
     volume: ManagedDiskVolume
@@ -251,170 +279,304 @@ export const FinderSidebar = ({
           : actionCount === 1
             ? "pr-5.5"
             : undefined
+    const isFavorite =
+      mountPoint !== null &&
+      favorites.some((fav) => normalizePath(fav.path) === mountPoint)
+    const hasDiskActions =
+      volume.canMount || volume.canUnmount || volume.canEject
     return (
-      <fieldset
-        key={volume.id}
-        aria-label={volume.name}
-        className={cn(
-          "relative m-0 flex min-w-0 flex-1 rounded-md border-0 p-0 text-xs transition-colors",
-          active
-            ? "bg-primary/12 font-medium text-primary"
-            : "text-foreground/85 hover:bg-muted/70",
-          mountPoint !== null &&
-            dropTarget === mountPoint &&
-            "bg-primary/15 ring-2 ring-primary"
-        )}
-        onDragOver={
-          mountPoint
-            ? (event) => {
-                event.preventDefault()
-                event.dataTransfer.dropEffect = event.altKey ? "copy" : "move"
-                setDropTarget(mountPoint)
-              }
-            : undefined
-        }
-        onDragLeave={
-          mountPoint
-            ? () => {
-                if (dropTarget === mountPoint) setDropTarget(null)
-              }
-            : undefined
-        }
-        onDrop={
-          mountPoint
-            ? (event) => {
-                event.preventDefault()
-                setDropTarget(null)
-                const paths = parseDraggedPaths(event.dataTransfer)
-                if (paths.length > 0) {
-                  onDropToPath(mountPoint, paths, event.altKey)
-                }
-              }
-            : undefined
-        }
-      >
-        {/* 整张卷卡片作为单个导航按钮，操作按钮独立绝对定位避免嵌套按钮 */}
-        <button
-          type="button"
-          aria-label={volume.name}
-          className="flex min-w-0 flex-1 cursor-pointer flex-col gap-1 rounded-md px-2 py-1.5 text-left"
-          onClick={() => onSelect(loc)}
-          onAuxClick={(event) => {
-            if (event.button === 1) {
-              event.preventDefault()
-              onOpenInNewTab(loc)
-            }
-          }}
-          title={mountPoint ?? "查看磁盘与卷"}
-        >
-          <div
-            className={cn(
-              "flex w-full min-w-0 items-center gap-2",
-              actionPaddingClass
-            )}
-          >
-            <HardDrive
+      <ContextMenu key={volume.id}>
+        <ContextMenuTrigger
+          render={
+            <fieldset
+              aria-label={volume.name}
               className={cn(
-                "size-3.5 shrink-0",
-                active ? "text-primary" : "text-sky-500"
+                "relative m-0 flex min-w-0 flex-1 rounded-md border-0 p-0 text-xs transition-colors",
+                active
+                  ? "bg-primary/12 font-medium text-primary"
+                  : "text-foreground/85 hover:bg-muted/70",
+                mountPoint !== null &&
+                  dropTarget === mountPoint &&
+                  "bg-primary/15 ring-2 ring-primary"
               )}
-            />
-            <span className="truncate">{volume.name}</span>
-          </div>
-          {mountPoint ? (
-            <div className="flex w-full flex-col gap-0.5">
-              <div className="h-1 w-full overflow-hidden rounded-full bg-muted">
+              onDragOver={
+                mountPoint
+                  ? (event) => {
+                      event.preventDefault()
+                      event.dataTransfer.dropEffect = event.altKey
+                        ? "copy"
+                        : "move"
+                      setDropTarget(mountPoint)
+                    }
+                  : undefined
+              }
+              onDragLeave={
+                mountPoint
+                  ? () => {
+                      if (dropTarget === mountPoint) setDropTarget(null)
+                    }
+                  : undefined
+              }
+              onDrop={
+                mountPoint
+                  ? (event) => {
+                      event.preventDefault()
+                      setDropTarget(null)
+                      const paths = parseDraggedPaths(event.dataTransfer)
+                      if (paths.length > 0) {
+                        onDropToPath(mountPoint, paths, event.altKey)
+                      }
+                    }
+                  : undefined
+              }
+            >
+              {/* 整张卷卡片作为单个导航按钮，操作按钮独立绝对定位避免嵌套按钮 */}
+              <button
+                type="button"
+                aria-label={volume.name}
+                className="flex min-w-0 flex-1 cursor-pointer flex-col gap-1 rounded-md px-2 py-1.5 text-left"
+                onClick={() => onSelect(loc)}
+                onAuxClick={(event) => {
+                  if (event.button === 1) {
+                    event.preventDefault()
+                    onOpenInNewTab(loc)
+                  }
+                }}
+                title={mountPoint ?? "查看磁盘与卷"}
+              >
                 <div
                   className={cn(
-                    "h-full rounded-full",
-                    percent >= 90
-                      ? "bg-red-500"
-                      : percent >= 75
-                        ? "bg-amber-500"
-                        : "bg-emerald-500"
+                    "flex w-full min-w-0 items-center gap-2",
+                    actionPaddingClass
                   )}
-                  style={{ width: `${Math.min(100, Math.max(0, percent))}%` }}
+                >
+                  <HardDrive
+                    className={cn(
+                      "size-3.5 shrink-0",
+                      active ? "text-primary" : "text-sky-500"
+                    )}
+                  />
+                  <span className="truncate">{volume.name}</span>
+                </div>
+                {mountPoint ? (
+                  <div className="flex w-full flex-col gap-0.5">
+                    <div className="h-1 w-full overflow-hidden rounded-full bg-muted">
+                      <div
+                        className={cn(
+                          "h-full rounded-full",
+                          percent >= 90
+                            ? "bg-red-500"
+                            : percent >= 75
+                              ? "bg-amber-500"
+                              : "bg-emerald-500"
+                        )}
+                        style={{
+                          width: `${Math.min(100, Math.max(0, percent))}%`,
+                        }}
+                      />
+                    </div>
+                    <span className="truncate text-[10px] text-muted-foreground">
+                      {describeVolumeUsage(volume)}
+                    </span>
+                  </div>
+                ) : (
+                  <span className="pl-5.5 text-[10px] text-muted-foreground">
+                    未挂载
+                  </span>
+                )}
+              </button>
+              {actionCount > 0 ? (
+                <div className="absolute top-1.5 right-2 flex items-center gap-1.5">
+                  {volume.canMount ? (
+                    <button
+                      type="button"
+                      aria-label={`挂载 ${volume.name}`}
+                      title={`挂载 ${volume.name}`}
+                      disabled={diskAction.isPending}
+                      className="shrink-0 cursor-pointer rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-default disabled:opacity-50"
+                      onClick={() =>
+                        setPendingDisk({ action: "mount", volume })
+                      }
+                    >
+                      <RotateCcw
+                        className={isBusyMount ? "hidden" : "size-3"}
+                      />
+                      {isBusyMount ? (
+                        <Spinner decorative className="size-3" />
+                      ) : null}
+                    </button>
+                  ) : null}
+                  {volume.canUnmount ? (
+                    <button
+                      type="button"
+                      aria-label={`卸载 ${volume.name}`}
+                      title={`卸载 ${volume.name}`}
+                      disabled={diskAction.isPending}
+                      className="shrink-0 cursor-pointer rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-default disabled:opacity-50"
+                      onClick={() =>
+                        setPendingDisk({ action: "unmount", volume })
+                      }
+                    >
+                      {isBusyUnmount ? (
+                        <Spinner decorative className="size-3" />
+                      ) : (
+                        <Unplug className="size-3" />
+                      )}
+                    </button>
+                  ) : null}
+                  {volume.canEject ? (
+                    <button
+                      type="button"
+                      aria-label={`推出 ${volume.name}`}
+                      title={`推出 ${volume.name}`}
+                      disabled={diskAction.isPending}
+                      className="shrink-0 cursor-pointer rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-default disabled:opacity-50"
+                      onClick={() =>
+                        setPendingDisk({ action: "eject", volume })
+                      }
+                    >
+                      {isBusyEject ? (
+                        <Spinner decorative className="size-3" />
+                      ) : (
+                        <Eject className="size-3" />
+                      )}
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+              {pendingDisk?.volume.id === volume.id ? (
+                <ConfirmMenu
+                  open
+                  onOpenChange={(open) => {
+                    if (!open) setPendingDisk(null)
+                  }}
+                  actionText={DISK_ACTION_LABEL[pendingDisk.action]}
+                  title={`${DISK_ACTION_LABEL[pendingDisk.action]}「${pendingDisk.volume.name}」？`}
+                  variant={
+                    pendingDisk.action === "mount" ? "default" : "destructive"
+                  }
+                  busy={diskAction.isPending}
+                  onConfirm={() => {
+                    diskAction.mutate({
+                      action: pendingDisk.action,
+                      id: pendingDisk.volume.id,
+                    })
+                    setPendingDisk(null)
+                  }}
                 />
-              </div>
-              <span className="truncate text-[10px] text-muted-foreground">
-                {describeVolumeUsage(volume)}
-              </span>
-            </div>
+              ) : null}
+            </fieldset>
+          }
+        />
+        <ContextMenuContent className="w-48">
+          {mountPoint ? (
+            <>
+              <ContextMenuItem onClick={() => onSelect(loc)}>
+                <FolderOpen />
+                打开
+              </ContextMenuItem>
+              <ContextMenuItem onClick={() => onOpenInNewTab(loc)}>
+                <FolderPlus />
+                在新标签页中打开
+              </ContextMenuItem>
+              <ContextMenuSeparator />
+              <ContextMenuItem onClick={() => copyText(mountPoint, "挂载路径")}>
+                <Copy />
+                复制挂载路径
+              </ContextMenuItem>
+              <ContextMenuItem
+                onClick={() => copyText(volume.device, "设备路径")}
+              >
+                <Copy />
+                复制设备路径
+              </ContextMenuItem>
+              {isFavorite ? (
+                <ContextMenuItem onClick={() => onRemoveFavorite(mountPoint)}>
+                  <PinOff />
+                  移出个人收藏
+                </ContextMenuItem>
+              ) : (
+                <ContextMenuItem
+                  onClick={() =>
+                    onAddFavorite({ path: mountPoint, label: volume.name })
+                  }
+                >
+                  <FolderHeart />
+                  添加到个人收藏
+                </ContextMenuItem>
+              )}
+              <ContextMenuSeparator />
+            </>
           ) : (
-            <span className="pl-5.5 text-[10px] text-muted-foreground">
-              未挂载
-            </span>
+            <>
+              <ContextMenuItem
+                onClick={() => copyText(volume.device, "设备路径")}
+              >
+                <Copy />
+                复制设备路径
+              </ContextMenuItem>
+              <ContextMenuSeparator />
+            </>
           )}
-        </button>
-        {actionCount > 0 ? (
-          <div className="absolute top-1.5 right-2 flex items-center gap-1.5">
-            {volume.canMount ? (
-              <button
-                type="button"
-                aria-label={`挂载 ${volume.name}`}
-                title={`挂载 ${volume.name}`}
-                disabled={diskAction.isPending}
-                className="shrink-0 cursor-pointer rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-default disabled:opacity-50"
-                onClick={() => setPendingDisk({ action: "mount", volume })}
-              >
-                <RotateCcw className={isBusyMount ? "hidden" : "size-3"} />
-                {isBusyMount ? <Spinner decorative className="size-3" /> : null}
-              </button>
-            ) : null}
-            {volume.canUnmount ? (
-              <button
-                type="button"
-                aria-label={`卸载 ${volume.name}`}
-                title={`卸载 ${volume.name}`}
-                disabled={diskAction.isPending}
-                className="shrink-0 cursor-pointer rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-default disabled:opacity-50"
-                onClick={() => setPendingDisk({ action: "unmount", volume })}
-              >
-                {isBusyUnmount ? (
-                  <Spinner decorative className="size-3" />
-                ) : (
-                  <Unplug className="size-3" />
-                )}
-              </button>
-            ) : null}
-            {volume.canEject ? (
-              <button
-                type="button"
-                aria-label={`推出 ${volume.name}`}
-                title={`推出 ${volume.name}`}
-                disabled={diskAction.isPending}
-                className="shrink-0 cursor-pointer rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-default disabled:opacity-50"
-                onClick={() => setPendingDisk({ action: "eject", volume })}
-              >
-                {isBusyEject ? (
-                  <Spinner decorative className="size-3" />
-                ) : (
-                  <Eject className="size-3" />
-                )}
-              </button>
-            ) : null}
-          </div>
-        ) : null}
-        {pendingDisk?.volume.id === volume.id ? (
-          <ConfirmMenu
-            open
-            onOpenChange={(open) => {
-              if (!open) setPendingDisk(null)
-            }}
-            actionText={DISK_ACTION_LABEL[pendingDisk.action]}
-            title={`${DISK_ACTION_LABEL[pendingDisk.action]}「${pendingDisk.volume.name}」？`}
-            variant={pendingDisk.action === "mount" ? "default" : "destructive"}
-            busy={diskAction.isPending}
-            onConfirm={() => {
-              diskAction.mutate({
-                action: pendingDisk.action,
-                id: pendingDisk.volume.id,
-              })
-              setPendingDisk(null)
-            }}
-          />
-        ) : null}
-      </fieldset>
+          <ContextMenuItem onClick={() => onSelect({ type: "disks" })}>
+            <HardDrive />
+            管理磁盘与卷
+          </ContextMenuItem>
+          <ContextMenuItem onClick={refreshDisks}>
+            <RefreshCw />
+            刷新磁盘列表
+          </ContextMenuItem>
+          {hasDiskActions ? (
+            <>
+              <ContextMenuSeparator />
+              {volume.canMount ? (
+                <ConfirmContextSubmenu
+                  actionText="挂载"
+                  title={`挂载「${volume.name}」？`}
+                  busy={diskAction.isPending}
+                  disabled={diskAction.isPending}
+                  onConfirm={() => {
+                    diskAction.mutate({ action: "mount", id: volume.id })
+                  }}
+                >
+                  <RotateCcw />
+                  挂载
+                </ConfirmContextSubmenu>
+              ) : null}
+              {volume.canUnmount ? (
+                <ConfirmContextSubmenu
+                  actionText="卸载"
+                  title={`卸载「${volume.name}」？`}
+                  variant="destructive"
+                  busy={diskAction.isPending}
+                  disabled={diskAction.isPending}
+                  onConfirm={() => {
+                    diskAction.mutate({ action: "unmount", id: volume.id })
+                  }}
+                >
+                  <Unplug />
+                  卸载
+                </ConfirmContextSubmenu>
+              ) : null}
+              {volume.canEject ? (
+                <ConfirmContextSubmenu
+                  actionText="推出"
+                  title={`推出「${volume.name}」？`}
+                  variant="destructive"
+                  busy={diskAction.isPending}
+                  disabled={diskAction.isPending}
+                  onConfirm={() => {
+                    diskAction.mutate({ action: "eject", id: volume.id })
+                  }}
+                >
+                  <Eject />
+                  推出
+                </ConfirmContextSubmenu>
+              ) : null}
+            </>
+          ) : null}
+        </ContextMenuContent>
+      </ContextMenu>
     )
   }
 

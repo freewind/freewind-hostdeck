@@ -1274,6 +1274,10 @@ export const FilesPage = ({
         setMobileSidebarOpen(false)
       }}
       onOpenInNewTab={(loc: FinderLocation) => openNewTab(loc)}
+      onAddFavorite={(favorite) => {
+        addFavorite(favorite)
+        toast.success(`已将「${favorite.label}」添加到个人收藏`)
+      }}
       onRemoveFavorite={removeFavorite}
       onDropToPath={(dest, paths, copy) =>
         void requestTransfer({
