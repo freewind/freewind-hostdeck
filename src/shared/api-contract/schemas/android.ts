@@ -163,6 +163,8 @@ export const AndroidOverviewSchema = z.object({
     total: z.number().int(),
     running: z.number().int(),
     totalRssBytes: z.number().int(),
+    apiLevels: z.array(z.string()),
+    ramRangeMb: z.string().nullable(),
   }),
   redroidSummary: z.object({
     vmExists: z.boolean(),
@@ -173,6 +175,9 @@ export const AndroidOverviewSchema = z.object({
     runningContainers: z.number().int(),
     memoryUsedBytes: z.number().int().nullable(),
     memoryTotalBytes: z.number().int().nullable(),
+    imageName: z.string(),
+    imageInstalled: z.boolean(),
+    cpus: z.number().int().nullable(),
   }),
 })
 

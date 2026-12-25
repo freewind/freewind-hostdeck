@@ -19,10 +19,11 @@ export const HackintoshCheckItemSchema = z.object({
 export const HackintoshKextItemSchema = z.object({
   id: z.string(),
   label: z.string(),
-  role: z.string(),
-  loaded: z.boolean(),
-  version: z.string().nullable(),
-  required: z.boolean(),
+  version: z.string(),
+  index: z.number().int(),
+  refs: z.number().int(),
+  sizeBytes: z.number().int(),
+  isAppleCompat: z.boolean(),
 })
 
 export const HackintoshCrashReportSchema = z.object({
@@ -102,6 +103,7 @@ export const HackintoshOverviewSchema = z.object({
     safariVersion: z.string().nullable(),
     safariBuild: z.string().nullable(),
     hostsUpdateBlockCount: z.number().int(),
+    hostsBlockedDomains: z.array(z.string()),
   }),
   checks: z.array(HackintoshCheckItemSchema),
   kexts: z.array(HackintoshKextItemSchema),

@@ -17,6 +17,7 @@ import type {
   HackintoshCheckStatus,
   HackintoshOverview,
 } from "@shared/api-contract"
+import { formatBytes } from "@shared/format"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
 import {
@@ -62,7 +63,7 @@ const formatReportText = (data: HackintoshOverview): string => {
     `引导来源: ${data.boot.bootSource} ${data.boot.bootEspUuid ? `(${data.boot.bootEspUuid})` : ""}`,
     `SIP: ${data.boot.sipEnabled === true ? "enabled" : data.boot.sipEnabled === false ? "disabled" : "unknown"}`,
     `boot-args: ${data.boot.bootArgs ?? "—"}`,
-    `Safari: ${data.security.safariVersion ?? "?"} (${data.security.safariBuild ?? "?"}) / hosts 拦截行数: ${data.security.hostsUpdateBlockCount}`,
+    `Safari: ${data.security.safariVersion ?? "?"} (${data.security.safariBuild ?? "?"}) / hosts 屏蔽域名(${data.security.hostsBlockedDomains.length}): ${data.security.hostsBlockedDomains.join(", ") || "无"}`,
     "",
     "=== 体检项 ===",
     ...data.checks.map(
@@ -70,10 +71,10 @@ const formatReportText = (data: HackintoshOverview): string => {
         `[${c.status.toUpperCase()}] ${c.label}: ${c.value}${c.detail ? ` (${c.detail})` : ""}`
     ),
     "",
-    "=== 关键 Kexts ===",
+    "=== 已加载 Kexts（实时枚举自 kmutil）===",
     ...data.kexts.map(
       (k) =>
-        `[${k.loaded ? "OK" : k.required ? "MISS" : "OFF"}] ${k.label}${k.version ? ` (${k.version})` : ""} - ${k.role}`
+        `[${k.isAppleCompat ? "COMPAT" : "3RD"}] ${k.id} (${k.version}) idx=${k.index} refs=${k.refs} size=${formatBytes(k.sizeBytes)}`
     ),
   ]
   return lines.join("\n")
@@ -215,15 +216,20 @@ export const HackintoshPage = () => {
                   </div>
                   <div>
                     <span className="text-muted-foreground">
-                      Safari / hosts 更新屏蔽：
+                      Safari / hosts Apple 域名屏蔽：
                     </span>
                     <span className="font-medium">
                       {data.security.safariVersion ?? "?"} (
                       {data.security.safariBuild ?? "?"}) ·{" "}
-                      {data.security.hostsUpdateBlockCount > 0
-                        ? `已屏蔽 (${data.security.hostsUpdateBlockCount} 行)`
+                      {data.security.hostsBlockedDomains.length > 0
+                        ? `已屏蔽 ${data.security.hostsBlockedDomains.length} 个域名`
                         : "未屏蔽"}
                     </span>
+                    {data.security.hostsBlockedDomains.length > 0 ? (
+                      <p className="mt-1 break-all font-mono text-muted-foreground">
+                        {data.security.hostsBlockedDomains.join(", ")}
+                      </p>
+                    ) : null}
                   </div>
                 </CardContent>
               </Card>
@@ -279,38 +285,52 @@ export const HackintoshPage = () => {
 
             <Card className="min-w-0">
               <CardHeader className="pb-2">
-                <CardTitle className="text-base">
-                  关键内核扩展（Kexts）加载矩阵
+                <CardTitle className="flex flex-wrap items-center justify-between gap-2 text-base">
+                  <span>已加载内核扩展（Kexts · 实时）</span>
+                  <span className="text-xs font-normal text-muted-foreground">
+                    共 {data.kexts.length} 项（来源：kmutil showloaded）
+                  </span>
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                  {data.kexts.map((kext) => (
-                    <div
-                      key={kext.id}
-                      className="flex items-start justify-between gap-2 rounded-md border p-2 text-xs"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate font-medium">{kext.label}</p>
-                        <p className="truncate text-muted-foreground">
-                          {kext.role}
-                        </p>
-                      </div>
-                      <Badge
-                        variant={
-                          kext.loaded
-                            ? "default"
-                            : kext.required
-                              ? "destructive"
-                              : "outline"
-                        }
-                        className="shrink-0"
+                {data.kexts.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    未检测到第三方或兼容栈内核扩展。
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
+                    {data.kexts.map((kext) => (
+                      <div
+                        key={kext.id}
+                        className="flex min-w-0 items-start justify-between gap-2 overflow-hidden rounded-md border p-2.5 text-xs"
                       >
-                        {kext.loaded ? (kext.version ?? "已加载") : "未加载"}
-                      </Badge>
-                    </div>
-                  ))}
-                </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <p className="truncate font-medium">{kext.label}</p>
+                            {kext.isAppleCompat ? (
+                              <Badge
+                                variant="secondary"
+                                className="shrink-0 text-[10px]"
+                              >
+                                兼容栈
+                              </Badge>
+                            ) : null}
+                          </div>
+                          <p className="truncate font-mono text-muted-foreground">
+                            {kext.id}
+                          </p>
+                          <p className="mt-0.5 text-muted-foreground">
+                            Idx {kext.index} · Refs {kext.refs} ·{" "}
+                            {formatBytes(kext.sizeBytes)}
+                          </p>
+                        </div>
+                        <Badge variant="default" className="shrink-0 font-mono">
+                          {kext.version}
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </CardContent>
             </Card>
 

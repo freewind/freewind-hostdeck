@@ -196,9 +196,7 @@ export const RedroidTab = () => {
             </div>
           ) : null}
           <p className="text-muted-foreground">
-            说明：多个 Redroid 容器共享同一 Linux 内核内存池，空载约 630
-            MB/台；不用时点击「停止 VM（归还内存）」可将峰值内存完整释放回
-            macOS。
+            不用时点击「停止 VM（归还内存）」可将 VM 占用的内存释放回 macOS。
           </p>
         </CardContent>
       </Card>

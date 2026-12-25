@@ -164,10 +164,20 @@ export const AndroidPage = () => {
                       </div>
                     </CardHeader>
                     <CardContent className="flex flex-col gap-3 text-sm">
-                      <p className="text-xs text-muted-foreground">
-                        Android 15 · Google Play · 宿主机 GPU 加速 · 独立虚拟机
-                        （约 1.5 GiB/台，适合 3D / 视频 / Play 商店）。
-                      </p>
+                      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                        <span>
+                          API 版本：
+                          {data.avdSummary.apiLevels.length > 0
+                            ? data.avdSummary.apiLevels.join(", ")
+                            : "—"}
+                        </span>
+                        <span>
+                          配置内存：{data.avdSummary.ramRangeMb ?? "—"}
+                        </span>
+                        <span>
+                          加速：{data.accelAvailable ? "可用" : "不可用"}
+                        </span>
+                      </div>
                       <div className="text-xs">
                         当前 RSS 合计：
                         <span className="font-medium">
@@ -216,10 +226,15 @@ export const AndroidPage = () => {
                       </div>
                     </CardHeader>
                     <CardContent className="flex flex-col gap-3 text-sm">
-                      <p className="text-xs text-muted-foreground">
-                        Android 12 · 共享内核无固定内存 · 启动 ~4s · 空载 ~630
-                        MB/台 · scrcpy 投屏（适合轻量多开 / 自动化）。
-                      </p>
+                      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                        <span className="font-mono">
+                          镜像：
+                          {data.redroidSummary.imageInstalled
+                            ? data.redroidSummary.imageName
+                            : `${data.redroidSummary.imageName}（未拉取）`}
+                        </span>
+                        <span>VM：{data.redroidSummary.cpus ?? "—"} 核</span>
+                      </div>
                       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
                         <span>
                           binderfs：

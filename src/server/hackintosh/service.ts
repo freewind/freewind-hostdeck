@@ -10,109 +10,10 @@ import type {
   HackintoshOverview,
 } from "@shared/api-contract"
 
-const TRACKED_KEXTS: readonly {
-  id: string
-  label: string
-  role: string
-  required: boolean
-}[] = [
-  {
-    id: "as.vit9696.Lilu",
-    label: "Lilu",
-    role: "核心补丁框架",
-    required: true,
-  },
-  {
-    id: "as.vit9696.VirtualSMC",
-    label: "VirtualSMC",
-    role: "SMC 模拟",
-    required: true,
-  },
-  {
-    id: "as.vit9696.WhateverGreen",
-    label: "WhateverGreen",
-    role: "显卡 / HDMI 音频",
-    required: true,
-  },
-  {
-    id: "as.vit9696.AppleALC",
-    label: "AppleALC",
-    role: "板载声卡 (ALC897)",
-    required: true,
-  },
-  {
-    id: "as.vit9696.RestrictEvents",
-    label: "RestrictEvents",
-    role: "CPU 名称与系统更新补丁",
-    required: true,
-  },
-  {
-    id: "org.ChefKiss.ForgedInvariant",
-    label: "ForgedInvariant",
-    role: "AMD TSC 同步",
-    required: true,
-  },
-  {
-    id: "com.github.whatdahopper.IntelMKLFixup",
-    label: "IntelMKLFixup",
-    role: "AMD MKL 兼容",
-    required: true,
-  },
-  {
-    id: "com.dhinakg.USBToolBox.kext",
-    label: "USBToolBox",
-    role: "USB 端口映射",
-    required: true,
-  },
-  {
-    id: "com.insanelymac.LucyRTL8125Ethernet",
-    label: "LucyRTL8125Ethernet",
-    role: "2.5G 有线网卡 (RTL8125B)",
-    required: true,
-  },
-  {
-    id: "com.liamhnam.AMDVirt",
-    label: "AMDVirt",
-    role: "AMD SVM 硬件虚拟化",
-    required: false,
-  },
-  {
-    id: "com.apple.iokit.IOSkywalkFamily",
-    label: "IOSkywalkFamily",
-    role: "Wi-Fi 兼容栈 (OCLP)",
-    required: false,
-  },
-  {
-    id: "com.apple.iokit.IO80211FamilyLegacy",
-    label: "IO80211FamilyLegacy",
-    role: "旧版 Wi-Fi 栈 (OCLP)",
-    required: false,
-  },
-  {
-    id: "com.dhinakg.AMFIPass",
-    label: "AMFIPass",
-    role: "AMFI 兼容补丁",
-    required: false,
-  },
-  {
-    id: "com.realtek.RealtekBluetoothFirmware",
-    label: "RealtekBluetoothFirmware",
-    role: "Realtek 蓝牙固件",
-    required: false,
-  },
-  {
-    id: "as.acidanthera.BlueToolFixup",
-    label: "BlueToolFixup",
-    role: "Sequoia 蓝牙修复",
-    required: false,
-  },
-  {
-    id: "com.realtek.RealtekBTPatcher",
-    label: "RealtekBTPatcher",
-    role: "蓝牙 0x0C63 补丁",
-    required: false,
-  },
-]
+const APPLE_COMPAT_KEXTS = new Set([
+  "com.apple.iokit.IOSkywalkFamily",
+  "com.apple.iokit.IO80211FamilyLegacy",
+])
 
 const parseNvramValue = (raw: string | null): string | null => {
   if (!raw) return null
@@ -120,16 +21,51 @@ const parseNvramValue = (raw: string | null): string | null => {
   return (parts.length > 1 ? parts.slice(1).join(" ") : raw).trim() || null
 }
 
-const parseLoadedKexts = (raw: string | null): Map<string, string> => {
-  const map = new Map<string, string>()
-  if (!raw) return map
+const parseDynamicKexts = (
+  raw: string | null
+): { loadedMap: Map<string, string>; items: HackintoshKextItem[] } => {
+  const loadedMap = new Map<string, string>()
+  const items: HackintoshKextItem[] = []
+  if (!raw) return { loadedMap, items }
+
   for (const line of raw.split(/\r?\n/)) {
-    const match = /\s+([A-Za-z0-9._-]+)\s+\(([^)]+)\)/.exec(line)
-    if (match?.[1] && match[2]) {
-      map.set(match[1], match[2])
-    }
+    const match =
+      /^\s*(\d+)\s+(\d+)\s+0x[0-9a-fA-F]+\s+0x([0-9a-fA-F]+)\s+0x[0-9a-fA-F]+\s+([A-Za-z0-9._-]+)\s+\(([^)]+)\)/.exec(
+        line
+      )
+    if (!match) continue
+    const index = Number.parseInt(match[1] ?? "0", 10)
+    const refs = Number.parseInt(match[2] ?? "0", 10)
+    const sizeBytes = Number.parseInt(match[3] ?? "0", 16)
+    const id = match[4] ?? ""
+    const version = match[5] ?? ""
+    if (!id) continue
+    loadedMap.set(id, version)
+
+    const isThirdParty = !id.startsWith("com.apple.")
+    const isAppleCompat = APPLE_COMPAT_KEXTS.has(id)
+    if (!isThirdParty && !isAppleCompat) continue
+
+    const segments = id.split(".")
+    const label = segments[segments.length - 1] || id
+    items.push({
+      id,
+      label,
+      version,
+      index,
+      refs,
+      sizeBytes: Number.isFinite(sizeBytes) ? sizeBytes : 0,
+      isAppleCompat,
+    })
   }
-  return map
+
+  items.sort((a, b) => {
+    if (a.isAppleCompat !== b.isAppleCompat) {
+      return a.isAppleCompat ? 1 : -1
+    }
+    return a.id.localeCompare(b.id)
+  })
+  return { loadedMap, items }
 }
 
 const parseBootSource = (
@@ -269,14 +205,26 @@ const readRecentReports = (): HackintoshCrashReport[] => {
   return reports.sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt))
 }
 
-const countHostsUpdateBlock = (): number => {
+const readHostsBlockedAppleDomains = (): string[] => {
   try {
     const raw = readFileSync("/etc/hosts", "utf8")
-    return raw
-      .split(/\r?\n/)
-      .filter((l) => l.includes("codex-apple-update-block")).length
+    const domains: string[] = []
+    for (const line of raw.split(/\r?\n/)) {
+      const trimmed = line.trim()
+      if (!trimmed || trimmed.startsWith("#")) continue
+      const parts = trimmed.split(/\s+/)
+      const ip = parts[0]
+      if (ip !== "127.0.0.1" && ip !== "0.0.0.0" && ip !== "::1") continue
+      for (const host of parts.slice(1)) {
+        if (host.startsWith("#")) break
+        if (/(apple\.com|cdn-apple\.com)$/i.test(host)) {
+          domains.push(host)
+        }
+      }
+    }
+    return [...new Set(domains)]
   } catch {
-    return 0
+    return []
   }
 }
 
@@ -342,6 +290,7 @@ export const collectHackintoshOverview =
           safariVersion: null,
           safariBuild: null,
           hostsUpdateBlockCount: 0,
+          hostsBlockedDomains: [],
         },
         checks: [
           {
@@ -350,7 +299,7 @@ export const collectHackintoshOverview =
             label: "运行平台",
             status: "info",
             value: process.platform,
-            detail: "黑苹果体检仅适用于 macOS OpenCore 主机",
+            detail: "黑苹果体检仅适用于 macOS 主机",
           },
         ],
         kexts: [],
@@ -434,13 +383,13 @@ export const collectHackintoshOverview =
     const btInfo = parseNvramValue(btInfoRaw)
     const { source: bootSource, uuid: bootEspUuid } = parseBootSource(bootPath)
     const sipEnabled = sipRaw ? /enabled/i.test(sipRaw) : null
-    const loadedKexts = parseLoadedKexts(kmutilRaw)
+    const { loadedMap, items: kexts } = parseDynamicKexts(kmutilRaw)
     const hvSupport = hvRaw?.trim() === "1"
-    const amdVirtVersion = loadedKexts.get("com.liamhnam.AMDVirt") ?? null
+    const amdVirtVersion = loadedMap.get("com.liamhnam.AMDVirt") ?? null
     const wifi = parseWifi(wifiRaw)
     const bluetooth = parseBluetooth(btRaw)
     const audio = parseAudio(audioRaw)
-    const hostsUpdateBlockCount = countHostsUpdateBlock()
+    const hostsBlockedDomains = readHostsBlockedAppleDomains()
     const recentReports = readRecentReports()
 
     const svmFeatures: string[] = []
@@ -454,14 +403,8 @@ export const collectHackintoshOverview =
       }
     }
 
-    const kexts: HackintoshKextItem[] = TRACKED_KEXTS.map((def) => {
-      const version = loadedKexts.get(def.id) ?? null
-      return {
-        ...def,
-        loaded: version !== null,
-        version,
-      }
-    })
+    const thirdPartyCount = kexts.filter((k) => !k.isAppleCompat).length
+    const compatCount = kexts.filter((k) => k.isAppleCompat).length
 
     const checks: HackintoshCheckItem[] = []
     checks.push({
@@ -472,7 +415,7 @@ export const collectHackintoshOverview =
       value: openCoreVersion ?? "未检测到",
       detail: openCoreVersion
         ? `macOS ${osVersion ?? "?"} (${buildVersion ?? "?"}) · Darwin ${kernelVersion ?? "?"}`
-        : "当前可能为原生 Mac 或非 OpenCore 引导",
+        : null,
     })
 
     checks.push({
@@ -487,7 +430,7 @@ export const collectHackintoshOverview =
             : "info",
       value:
         bootSource === "internal-nvme"
-          ? "内置盘独立引导"
+          ? "内置盘引导"
           : bootSource === "external-usb"
             ? "外置 USB 盘引导"
             : "未知",
@@ -497,7 +440,7 @@ export const collectHackintoshOverview =
     checks.push({
       id: "sip",
       category: "安全",
-      label: "SIP 系统完整性保护",
+      label: "SIP 状态",
       status:
         sipEnabled === true ? "pass" : sipEnabled === false ? "warn" : "info",
       value:
@@ -514,22 +457,20 @@ export const collectHackintoshOverview =
     checks.push({
       id: "amdvirt",
       category: "虚拟化",
-      label: "AMDVirt 硬件虚拟化",
+      label: "硬件虚拟化",
       status:
         hvSupport && amdVirtVersion ? "pass" : hvSupport ? "info" : "warn",
       value: hvSupport
-        ? `kern.hv_support = 1${amdVirtVersion ? ` (v${amdVirtVersion})` : ""}`
-        : "未激活 (kern.hv_support = 0)",
-      detail:
-        svmSummary ??
-        (amdVirtVersion ? "kext 已加载，SVM 探测工具未安装" : null),
+        ? `kern.hv_support = 1${amdVirtVersion ? ` (AMDVirt ${amdVirtVersion})` : ""}`
+        : "kern.hv_support = 0",
+      detail: svmSummary,
     })
 
     const wifiOff = wifi.status?.toLowerCase() === "off"
     checks.push({
       id: "wifi",
       category: "无线",
-      label: "Wi-Fi (RTL8852CE)",
+      label: "Wi-Fi",
       status: wifi.firmware
         ? wifiOff
           ? "info"
@@ -553,7 +494,7 @@ export const collectHackintoshOverview =
     checks.push({
       id: "bluetooth",
       category: "无线",
-      label: "蓝牙控制器",
+      label: "蓝牙",
       status: bluetooth.firmware
         ? btOff
           ? "info"
@@ -563,35 +504,34 @@ export const collectHackintoshOverview =
         : "info",
       value: bluetooth.state ?? "未知",
       detail: bluetooth.firmware
-        ? `固件 ${bluetooth.firmware} · DongleFailed=${btFailed ?? "未设置"}`
+        ? `${bluetooth.firmware}${btFailed ? ` · DongleFailed=${btFailed}` : ""}`
         : null,
     })
 
     checks.push({
       id: "audio",
       category: "音频",
-      label: "音频输出 (ALC897 / HDMI)",
+      label: "音频输出",
       status:
         audio.hasBuiltInOutput && audio.hasHdmiOutput
           ? "pass"
           : audio.hasBuiltInOutput || audio.hasHdmiOutput
             ? "warn"
             : "fail",
-      value: `板载 ${audio.hasBuiltInOutput ? "正常" : "缺失"} · HDMI ${audio.hasHdmiOutput ? "正常" : "缺失"}`,
+      value: `${audio.devices.length} 个设备（板载${audio.hasBuiltInOutput ? "✓" : "×"} · HDMI${audio.hasHdmiOutput ? "✓" : "×"}）`,
       detail: audio.defaultOutput ? `默认输出：${audio.defaultOutput}` : null,
     })
 
-    const missingRequired = kexts.filter((k) => k.required && !k.loaded)
     checks.push({
       id: "kexts",
       category: "驱动",
-      label: "核心内核扩展 (Kexts)",
-      status: missingRequired.length === 0 ? "pass" : "warn",
-      value: `${kexts.filter((k) => k.loaded).length} / ${kexts.length} 已加载`,
+      label: "已加载扩展 (Kexts)",
+      status: thirdPartyCount > 0 ? "pass" : "info",
+      value: `${thirdPartyCount} 个第三方 kext`,
       detail:
-        missingRequired.length > 0
-          ? `未加载必选：${missingRequired.map((k) => k.label).join(", ")}`
-          : "所有必选驱动均已加载",
+        compatCount > 0
+          ? `另含 ${compatCount} 个兼容栈扩展`
+          : "实时枚举自 kmutil",
     })
 
     const uptimeSeconds = parseUptimeSeconds(boottimeRaw)
@@ -681,7 +621,8 @@ export const collectHackintoshOverview =
       security: {
         safariVersion: safariVer,
         safariBuild,
-        hostsUpdateBlockCount,
+        hostsUpdateBlockCount: hostsBlockedDomains.length,
+        hostsBlockedDomains,
       },
       checks,
       kexts,

@@ -895,6 +895,23 @@ export const readAndroidOverview = async (): Promise<AndroidOverview> => {
     readAvdsList(),
     readRedroidStatus(),
   ])
+  const apiLevels = [
+    ...new Set(
+      avds.avds
+        .map((item) => item.apiLevel)
+        .filter((item): item is string => Boolean(item))
+    ),
+  ].sort()
+  const ramValues = avds.avds
+    .map((item) => item.ramMb)
+    .filter((item): item is number => item !== null)
+    .sort((a, b) => a - b)
+  const ramRangeMb =
+    ramValues.length === 0
+      ? null
+      : ramValues[0] === ramValues[ramValues.length - 1]
+        ? `${ramValues[0]} MB`
+        : `${ramValues[0]}–${ramValues[ramValues.length - 1]} MB`
   return {
     sampledAt: Date.now(),
     platform: process.platform,
@@ -915,6 +932,8 @@ export const readAndroidOverview = async (): Promise<AndroidOverview> => {
         (sum, item) => sum + (item.rssBytes ?? 0),
         0
       ),
+      apiLevels,
+      ramRangeMb,
     },
     redroidSummary: {
       vmExists: redroid.vm.exists,
@@ -926,6 +945,9 @@ export const readAndroidOverview = async (): Promise<AndroidOverview> => {
         .length,
       memoryUsedBytes: redroid.vm.memoryUsedBytes,
       memoryTotalBytes: redroid.vm.memoryTotalBytes,
+      imageName: redroid.vm.imageName,
+      imageInstalled: redroid.vm.imageInstalled,
+      cpus: redroid.vm.cpus,
     },
   }
 }
