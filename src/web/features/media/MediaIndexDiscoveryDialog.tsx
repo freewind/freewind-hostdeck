@@ -1,11 +1,14 @@
 import {
+  type DirectoryEntry,
+  FileBrowser,
+} from "@freewind-ui/components/file-browser"
+import {
   Alert,
   AlertDescription,
   AlertTitle,
 } from "@freewind-ui/primitives/alert"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
-import { Checkbox } from "@freewind-ui/primitives/checkbox"
 import {
   Dialog,
   DialogContent,
@@ -29,15 +32,8 @@ import { describeError, formatBytes, formatTimestamp } from "@shared/format"
 import { useQueryClient } from "@tanstack/react-query"
 import { ActionButton } from "@web/components/custom/ActionButton"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
-import {
-  AlertTriangle,
-  ChevronDown,
-  ChevronRight,
-  Folder,
-  FolderOpen,
-  FolderSearch,
-} from "lucide-react"
-import { useMemo, useState } from "react"
+import { AlertTriangle, FolderSearch } from "lucide-react"
+import { useCallback, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { mediaKeys, useDiscoverMediaFoldersQuery } from "./queries"
 
@@ -54,15 +50,18 @@ export const MediaIndexDiscoveryDialog = ({
   const query = useDiscoverMediaFoldersQuery(open)
   const [filterText, setFilterText] = useState("")
   const [selectedPaths, setSelectedPaths] = useState<string[]>([])
-  const [toggledExpanded, setToggledExpanded] = useState<
-    Record<string, boolean>
-  >({})
   const [submitting, setSubmitting] = useState(false)
 
   const dirs = query.data?.dirs ?? []
   const filter = filterText.trim().toLowerCase()
 
-  const { childrenByParent, visibleSet, dirByPath } = useMemo(() => {
+  const {
+    childrenByParent,
+    visibleSet,
+    dirByPath,
+    topEntries,
+    defaultExpandedPaths,
+  } = useMemo(() => {
     const map = new Map<string, MediaDiscoverDir>()
     const children = new Map<string | null, MediaDiscoverDir[]>()
     for (const dir of dirs) {
@@ -71,43 +70,79 @@ export const MediaIndexDiscoveryDialog = ({
       list.push(dir)
       children.set(dir.parentPath, list)
     }
-    if (!filter) {
-      return { childrenByParent: children, visibleSet: null, dirByPath: map }
-    }
-    const visible = new Set<string>()
-    for (const dir of dirs) {
-      if (dir.path.toLowerCase().includes(filter)) {
-        let cursor: string | null = dir.path
-        while (cursor !== null) {
-          visible.add(cursor)
-          cursor = map.get(cursor)?.parentPath ?? null
+
+    let visible: Set<string> | null = null
+    if (filter) {
+      visible = new Set<string>()
+      for (const dir of dirs) {
+        if (dir.path.toLowerCase().includes(filter)) {
+          let cursor: string | null = dir.path
+          while (cursor !== null) {
+            visible.add(cursor)
+            cursor = map.get(cursor)?.parentPath ?? null
+          }
         }
       }
     }
-    return { childrenByParent: children, visibleSet: visible, dirByPath: map }
+
+    const filterList = (list: MediaDiscoverDir[]) =>
+      visible ? list.filter((d) => visible.has(d.path)) : list
+
+    const rootNodes = children.get(null) ?? []
+    // 跳过合成的根 "/" 节点（总数已在上方摘要行展示），直接从第一层目录开始展示。
+    const top =
+      rootNodes.length === 1 && rootNodes[0]?.path === "/"
+        ? filterList(children.get("/") ?? [])
+        : filterList(rootNodes)
+
+    const expanded: string[] = []
+    if (visible) {
+      for (const path of visible) {
+        if (path === "/") continue
+        if (filterList(children.get(path) ?? []).length > 0) {
+          expanded.push(path)
+        }
+      }
+    } else {
+      for (const node of top) {
+        if ((children.get(node.path)?.length ?? 0) > 0) {
+          expanded.push(node.path)
+        }
+      }
+    }
+
+    return {
+      childrenByParent: children,
+      visibleSet: visible,
+      dirByPath: map,
+      topEntries: top,
+      defaultExpandedPaths: expanded,
+    }
   }, [dirs, filter])
 
-  const selectedSet = useMemo(() => new Set(selectedPaths), [selectedPaths])
-
-  const isExpanded = (dirPath: string, depth: number): boolean => {
-    if (filter) return true
-    const explicit = toggledExpanded[dirPath]
-    if (explicit !== undefined) return explicit
-    return depth < 2
-  }
-
-  const toggleExpand = (dirPath: string, depth: number): void => {
-    const current = isExpanded(dirPath, depth)
-    setToggledExpanded((prev) => ({ ...prev, [dirPath]: !current }))
-  }
-
-  const toggleSelect = (dirPath: string): void => {
-    setSelectedPaths((prev) =>
-      prev.includes(dirPath)
-        ? prev.filter((p) => p !== dirPath)
-        : [...prev, dirPath]
-    )
-  }
+  const loadDiscoveryEntries = useCallback(
+    (dirPath: string): DirectoryEntry[] => {
+      const filterList = (list: MediaDiscoverDir[]) =>
+        visibleSet ? list.filter((d) => visibleSet.has(d.path)) : list
+      const raw =
+        dirPath === "/"
+          ? topEntries
+          : filterList(childrenByParent.get(dirPath) ?? [])
+      return raw.map((dir) => ({
+        name: dir.name,
+        path: dir.path,
+        type: "directory",
+        size: dir.totalSize,
+        itemCount: dir.totalCount,
+        meta: formatBytes(dir.totalSize),
+        hasChildren:
+          filterList(childrenByParent.get(dir.path) ?? []).length > 0,
+        disabled: dir.alreadyAdded || dir.path === "/",
+        checked: dir.alreadyAdded ? true : undefined,
+      }))
+    },
+    [childrenByParent, topEntries, visibleSet]
+  )
 
   const handleAddSelected = async (scanAfterAdd: boolean) => {
     const targets = selectedPaths.filter((p) => !dirByPath.get(p)?.alreadyAdded)
@@ -139,90 +174,6 @@ export const MediaIndexDiscoveryDialog = ({
       setSubmitting(false)
     }
   }
-
-  const renderBranch = (
-    node: MediaDiscoverDir,
-    depth: number
-  ): React.ReactNode => {
-    if (visibleSet && !visibleSet.has(node.path)) return null
-    const rawChildren = childrenByParent.get(node.path) ?? []
-    const children = visibleSet
-      ? rawChildren.filter((c) => visibleSet.has(c.path))
-      : rawChildren
-    const hasChildren = children.length > 0
-    const expanded = hasChildren && isExpanded(node.path, depth)
-    const checked = node.alreadyAdded || selectedSet.has(node.path)
-
-    return (
-      <div key={node.path}>
-        <div
-          className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent/50"
-          style={{ paddingLeft: `${depth * 18 + 8}px` }}
-        >
-          {hasChildren ? (
-            <button
-              type="button"
-              aria-label={expanded ? `折叠 ${node.name}` : `展开 ${node.name}`}
-              className="flex size-5 shrink-0 items-center justify-center rounded hover:bg-accent"
-              onClick={() => toggleExpand(node.path, depth)}
-            >
-              {expanded ? (
-                <ChevronDown className="size-3.5 text-muted-foreground" />
-              ) : (
-                <ChevronRight className="size-3.5 text-muted-foreground" />
-              )}
-            </button>
-          ) : (
-            <span className="size-5 shrink-0" />
-          )}
-
-          <Checkbox
-            checked={checked}
-            disabled={node.alreadyAdded || node.path === "/"}
-            aria-label={`选择目录 ${node.path}`}
-            onCheckedChange={() => toggleSelect(node.path)}
-          />
-
-          {expanded ? (
-            <FolderOpen className="size-4 shrink-0 text-muted-foreground" />
-          ) : (
-            <Folder className="size-4 shrink-0 text-muted-foreground" />
-          )}
-
-          <button
-            type="button"
-            className="min-w-0 flex-1 truncate text-left font-mono text-xs"
-            onClick={() => {
-              if (hasChildren) toggleExpand(node.path, depth)
-            }}
-            title={node.path}
-          >
-            {node.name}
-          </button>
-
-          <div className="flex shrink-0 items-center gap-1.5 text-xs">
-            {node.alreadyAdded ? (
-              <Badge variant="secondary">已添加</Badge>
-            ) : null}
-            <Badge variant="outline" className="font-mono tabular-nums">
-              {node.directCount > 0 && node.directCount !== node.totalCount
-                ? `${node.directCount} / ${node.totalCount}`
-                : node.totalCount}{" "}
-              项
-            </Badge>
-            <span className="hidden w-16 text-right font-mono text-muted-foreground tabular-nums sm:inline">
-              {formatBytes(node.totalSize)}
-            </span>
-          </div>
-        </div>
-        {expanded
-          ? children.map((child) => renderBranch(child, depth + 1))
-          : null}
-      </div>
-    )
-  }
-
-  const rootNodes = childrenByParent.get(null) ?? []
 
   return (
     <Dialog
@@ -291,7 +242,7 @@ export const MediaIndexDiscoveryDialog = ({
           </div>
         ) : null}
 
-        <div className="min-h-60 flex-1 overflow-y-auto rounded-md border p-2">
+        <div className="flex min-h-60 flex-1 flex-col overflow-hidden rounded-md border">
           {query.isLoading ? (
             <div className="flex h-full min-h-52 flex-col items-center justify-center gap-3 px-6">
               <div className="flex w-full max-w-md items-center justify-between text-xs">
@@ -320,20 +271,48 @@ export const MediaIndexDiscoveryDialog = ({
               <AlertTitle>无法从全盘索引查找</AlertTitle>
               <AlertDescription>{describeError(query.error)}</AlertDescription>
             </Alert>
-          ) : rootNodes.length === 0 ? (
+          ) : topEntries.length === 0 ? (
             <Empty>
               <EmptyHeader>
                 <EmptyMedia variant="icon">
                   <FolderSearch />
                 </EmptyMedia>
-                <EmptyTitle>索引中未找到媒体文件</EmptyTitle>
+                <EmptyTitle>
+                  {filter ? "未找到匹配的目录" : "索引中未找到媒体文件"}
+                </EmptyTitle>
                 <EmptyDescription>
-                  请确认全盘索引已重建，或媒体文件不在索引排除路径内。
+                  {filter
+                    ? "请尝试更换筛选关键词。"
+                    : "请确认全盘索引已重建，或媒体文件不在索引排除路径内。"}
                 </EmptyDescription>
               </EmptyHeader>
             </Empty>
           ) : (
-            rootNodes.map((root) => renderBranch(root, 0))
+            <FileBrowser
+              key={filter ? `f:${filter}` : `r:${query.dataUpdatedAt}`}
+              rootPath="/"
+              loadEntries={loadDiscoveryEntries}
+              directoriesOnly
+              mode="tree"
+              checkable
+              checkStrictly
+              selectedPaths={selectedPaths}
+              onSelectionChange={setSelectedPaths}
+              defaultExpandedPaths={defaultExpandedPaths}
+              showPathBar={false}
+              showNavigation={false}
+              showCount={false}
+              showSearch={false}
+              showParentEntry={false}
+              showBuiltInActions={false}
+              maxHeight="100%"
+              renderActions={(entry) =>
+                dirByPath.get(entry.path)?.alreadyAdded ? (
+                  <Badge variant="secondary">已添加</Badge>
+                ) : null
+              }
+              className="flex-1 bg-transparent p-1.5"
+            />
           )}
         </div>
 
