@@ -1,39 +1,75 @@
+import {
+  type InputModePreference,
+  InputModeToggle,
+} from "@freewind-ui/components/input-mode-toggle"
 import { RestartButton } from "@freewind-ui/components/restart-button"
-import { useUiConfig } from "@freewind-ui/input-mode"
+import {
+  type ThemePreference,
+  ThemeToggle,
+} from "@freewind-ui/components/theme-toggle"
 import { Button } from "@freewind-ui/primitives/button"
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@freewind-ui/primitives/dropdown-menu"
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@freewind-ui/primitives/popover"
 import { Separator } from "@freewind-ui/primitives/separator"
-import { Switch } from "@freewind-ui/primitives/switch"
-import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
-import {
-  Monitor,
-  Moon,
-  Settings,
-  Smartphone,
-  SquareDashed,
-  Sun,
-} from "lucide-react"
+import { Settings, SquareDashed } from "lucide-react"
+import { useState } from "react"
+
+export type ComponentOverlayKind = "self" | "ui" | "vendor"
+
+export const COMPONENT_OVERLAY_OPTIONS: readonly {
+  kind: ComponentOverlayKind
+  label: string
+  dotClassName: string
+}[] = [
+  { kind: "self", label: "自建组件", dotClassName: "bg-destructive" },
+  { kind: "ui", label: "UI库组件", dotClassName: "bg-success" },
+  { kind: "vendor", label: "第三方组件", dotClassName: "bg-info" },
+]
 
 type SidebarSettingsToolbarProps = {
-  componentOverlayOpen: boolean
-  onComponentOverlayChange: (open: boolean) => void
+  overlayKinds: ComponentOverlayKind[]
+  onOverlayKindsChange: (kinds: ComponentOverlayKind[]) => void
   onRestartService: () => Promise<void>
 }
 
 /**
- * 左侧栏底部设置工具条：统一收纳主题（浅色/深色）、交互模式（桌面/移动）、
- * 组件标注开关与重启服务按钮。
+ * 左侧栏底部设置工具条：点击齿轮弹出精简菜单，直接复用 UI Library 的
+ * ThemeToggle / InputModeToggle / RestartButton 与多选组件标注菜单。
  */
 export const SidebarSettingsToolbar = ({
-  componentOverlayOpen,
-  onComponentOverlayChange,
+  overlayKinds,
+  onOverlayKindsChange,
   onRestartService,
 }: SidebarSettingsToolbarProps) => {
-  const { theme, setTheme, inputMode, setInputMode } = useUiConfig()
+  const [themePref, setThemePref] = useState<ThemePreference>("system")
+  const [inputModePref, setInputModePref] =
+    useState<InputModePreference>("system")
+
+  const toggleKind = (kind: ComponentOverlayKind, checked: boolean) => {
+    if (checked) {
+      if (overlayKinds.includes(kind)) return
+      onOverlayKindsChange([...overlayKinds, kind])
+      return
+    }
+    onOverlayKindsChange(overlayKinds.filter((item) => item !== kind))
+  }
+
+  const allSelected = overlayKinds.length === COMPONENT_OVERLAY_OPTIONS.length
+  const overlaySummary =
+    overlayKinds.length === 0
+      ? "组件标注"
+      : `组件标注 (${overlayKinds.length}/${COMPONENT_OVERLAY_OPTIONS.length})`
 
   return (
     <div className="shrink-0 border-t px-2.5 py-2">
@@ -43,7 +79,7 @@ export const SidebarSettingsToolbar = ({
             render={
               <Button
                 type="button"
-                variant={componentOverlayOpen ? "secondary" : "ghost"}
+                variant={overlayKinds.length > 0 ? "secondary" : "ghost"}
                 size="icon-sm"
                 aria-label="设置"
                 title="设置"
@@ -55,84 +91,94 @@ export const SidebarSettingsToolbar = ({
           <PopoverContent
             side="top"
             align="start"
-            className="w-64 space-y-3 p-3"
+            className="flex w-44 flex-col gap-0.5 p-1"
           >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-foreground">主题</span>
-              <ToggleGroup
-                size="sm"
-                value={[theme]}
-                onValueChange={(values) => {
-                  const next = values[0]
-                  if (next === "light" || next === "dark") {
-                    setTheme(next)
-                  }
-                }}
-              >
-                <ToggleGroupItem value="light" aria-label="浅色主题">
-                  <Sun className="size-3.5" aria-hidden="true" />
-                  浅色
-                </ToggleGroupItem>
-                <ToggleGroupItem value="dark" aria-label="深色主题">
-                  <Moon className="size-3.5" aria-hidden="true" />
-                  深色
-                </ToggleGroupItem>
-              </ToggleGroup>
-            </div>
+            <ThemeToggle
+              showLabel
+              size="sm"
+              variant="ghost"
+              menuSide="right"
+              menuAlign="end"
+              value={themePref}
+              onValueChange={setThemePref}
+              className="w-full justify-start"
+            />
 
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-foreground">交互</span>
-              <ToggleGroup
-                size="sm"
-                value={[inputMode]}
-                onValueChange={(values) => {
-                  const next = values[0]
-                  if (next === "pointer" || next === "touch") {
-                    setInputMode(next)
-                  }
-                }}
-              >
-                <ToggleGroupItem value="pointer" aria-label="桌面端模式">
-                  <Monitor className="size-3.5" aria-hidden="true" />
-                  桌面
-                </ToggleGroupItem>
-                <ToggleGroupItem value="touch" aria-label="移动端模式">
-                  <Smartphone className="size-3.5" aria-hidden="true" />
-                  移动
-                </ToggleGroupItem>
-              </ToggleGroup>
-            </div>
+            <InputModeToggle
+              showLabel
+              size="sm"
+              variant="ghost"
+              menuSide="right"
+              menuAlign="end"
+              value={inputModePref}
+              onValueChange={setInputModePref}
+              className="w-full justify-start"
+            />
 
-            <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-xs font-medium text-foreground">
-                <SquareDashed
-                  className="size-3.5 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                组件标注
-              </span>
-              <Switch
-                aria-label="组件标注（红：自建 / 绿：UI库与第三方）"
-                checked={componentOverlayOpen}
-                onCheckedChange={(checked) => onComponentOverlayChange(checked)}
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={overlayKinds.length > 0 ? "secondary" : "ghost"}
+                    className="w-full justify-start"
+                  >
+                    <SquareDashed aria-hidden="true" />
+                    <span>{overlaySummary}</span>
+                  </Button>
+                }
               />
-            </div>
+              <DropdownMenuContent
+                side="right"
+                align="end"
+                className="min-w-40"
+              >
+                {COMPONENT_OVERLAY_OPTIONS.map((opt) => (
+                  <DropdownMenuCheckboxItem
+                    key={opt.kind}
+                    checked={overlayKinds.includes(opt.kind)}
+                    onCheckedChange={(checked) =>
+                      toggleKind(opt.kind, Boolean(checked))
+                    }
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`size-2 shrink-0 rounded-full ${opt.dotClassName}`}
+                    />
+                    <span>{opt.label}</span>
+                  </DropdownMenuCheckboxItem>
+                ))}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={() =>
+                    onOverlayKindsChange(
+                      allSelected
+                        ? []
+                        : COMPONENT_OVERLAY_OPTIONS.map((opt) => opt.kind)
+                    )
+                  }
+                >
+                  {allSelected ? "全部关闭" : "全部显示"}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
 
-            <Separator />
+            <Separator className="my-0.5" />
 
             <RestartButton
-              variant="outline"
+              variant="ghost"
               size="sm"
-              className="w-full justify-center"
-              popoverSide="top"
-              label="重启当前服务"
+              className="w-full justify-start"
+              popoverSide="right"
+              label="重启服务"
               confirmTitle="确认重启当前服务？"
               confirmActionLabel="重启"
               probeUrl="/api/health"
               initialDelayMs={5000}
               afterRecover="reload"
-              aria-label="重启当前服务"
-              title="重启当前服务"
+              aria-label="重启服务"
+              title="重启服务"
               onRestart={onRestartService}
             />
           </PopoverContent>

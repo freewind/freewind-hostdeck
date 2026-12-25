@@ -29,7 +29,10 @@ import {
 import { DesktopResizableShell } from "@web/components/custom/DesktopResizableShell"
 import { ExpiryDatePicker } from "@web/components/custom/ExpiryDatePicker"
 import { HostIconPicker } from "@web/components/custom/HostIconPicker"
-import { SidebarSettingsToolbar } from "@web/components/custom/SidebarSettingsToolbar"
+import {
+  type ComponentOverlayKind,
+  SidebarSettingsToolbar,
+} from "@web/components/custom/SidebarSettingsToolbar"
 import { AiAssistantButton } from "@web/features/ai-assistant/AiAssistantButton"
 import { AiAssistantDialog } from "@web/features/ai-assistant/AiAssistantDialog"
 import { AiCallPage } from "@web/features/ai-call/AiCallPage"
@@ -121,36 +124,36 @@ export type AppSearch = {
   globalPage?: GlobalPageKey
 } & Record<string, string | undefined>
 
-const COMPONENT_OVERLAY_STORAGE_KEY = "hostdeck:component-overlay"
+const COMPONENT_OVERLAY_STORAGE_KEY = "hostdeck:component-overlay-kinds"
 
-const readComponentOverlayOpen = (): boolean => {
+const VALID_OVERLAY_KINDS = new Set<ComponentOverlayKind>([
+  "self",
+  "ui",
+  "vendor",
+])
+
+const readComponentOverlayKinds = (): ComponentOverlayKind[] => {
   try {
-    return window.localStorage.getItem(COMPONENT_OVERLAY_STORAGE_KEY) === "1"
+    const raw = window.localStorage.getItem(COMPONENT_OVERLAY_STORAGE_KEY)
+    if (!raw) return []
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter(
+      (item): item is ComponentOverlayKind =>
+        typeof item === "string" &&
+        VALID_OVERLAY_KINDS.has(item as ComponentOverlayKind)
+    )
   } catch {
-    return false
+    return []
   }
 }
 
-const classifyHostdeckComponent = (
+const getComponentOverlayKind = (
   meta: ComponentOverlayMeta
-): ComponentOverlayClassification => {
-  if (meta.source.startsWith("freewind-ui-library/src/ui/")) {
-    return {
-      tone: "success",
-      label: `UI库 · ${meta.name}`,
-      priority: 1,
-      opaque: true,
-    }
-  }
-  if (meta.source.startsWith("src/web/components/vendor/")) {
-    return {
-      tone: "success",
-      label: `第三方 · ${meta.name}`,
-      priority: 1,
-      opaque: true,
-    }
-  }
-  return { tone: "destructive", priority: 2 }
+): ComponentOverlayKind => {
+  if (meta.source.startsWith("freewind-ui-library/src/ui/")) return "ui"
+  if (meta.source.startsWith("src/web/components/vendor/")) return "vendor"
+  return "self"
 }
 
 /**
@@ -579,25 +582,41 @@ export const App = () => {
     }
   }
 
-  const [componentOverlayOpen, setComponentOverlayOpen] = useState(
-    readComponentOverlayOpen
-  )
-  const handleComponentOverlayChange = (next: boolean) => {
-    setComponentOverlayOpen(next)
+  const [componentOverlayKinds, setComponentOverlayKinds] = useState<
+    ComponentOverlayKind[]
+  >(readComponentOverlayKinds)
+
+  const handleComponentOverlayKindsChange = (next: ComponentOverlayKind[]) => {
+    setComponentOverlayKinds(next)
     try {
       window.localStorage.setItem(
         COMPONENT_OVERLAY_STORAGE_KEY,
-        next ? "1" : "0"
+        JSON.stringify(next)
       )
     } catch {
       // 忽略本地存储写入失败
     }
   }
 
+  const classifyComponentOverlay = useCallback(
+    (meta: ComponentOverlayMeta): ComponentOverlayClassification | null => {
+      const kind = getComponentOverlayKind(meta)
+      if (!componentOverlayKinds.includes(kind)) return null
+      if (kind === "ui") {
+        return { tone: "success", label: `UI库 · ${meta.name}`, priority: 1 }
+      }
+      if (kind === "vendor") {
+        return { tone: "info", label: `第三方 · ${meta.name}`, priority: 1 }
+      }
+      return { tone: "destructive", priority: 2 }
+    },
+    [componentOverlayKinds]
+  )
+
   const sidebarFooterSlot = (
     <SidebarSettingsToolbar
-      componentOverlayOpen={componentOverlayOpen}
-      onComponentOverlayChange={handleComponentOverlayChange}
+      overlayKinds={componentOverlayKinds}
+      onOverlayKindsChange={handleComponentOverlayKindsChange}
       onRestartService={async () => {
         await restartSelfSystemService()
       }}
@@ -869,8 +888,8 @@ export const App = () => {
         )}
       </SidebarProvider>
       <ComponentOverlay
-        open={componentOverlayOpen}
-        classify={classifyHostdeckComponent}
+        open={componentOverlayKinds.length > 0}
+        classify={classifyComponentOverlay}
       />
     </DesktopResizableShell>
   )
