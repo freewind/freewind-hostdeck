@@ -2,6 +2,8 @@ import {
   type DirectoryEntry,
   FileBrowser,
   type FileBrowserAction,
+  type FileBrowserDragDrop,
+  type FileBrowserHandle,
 } from "@freewind-ui/components/file-browser"
 import { Button } from "@freewind-ui/primitives/button"
 import {
@@ -43,15 +45,7 @@ import {
   Trash2,
   X,
 } from "lucide-react"
-import {
-  type DragEvent,
-  type MouseEvent,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import { mergeDirectoryItems, normalizePath } from "./domain"
 import {
@@ -170,14 +164,14 @@ const toFinderItem = (entry: DirectoryEntry): FinderItem => ({
 
 /**
  * 独立多主机文件窗格：基于 `@freewind-ui/components/file-browser` 的 `FileBrowser`，
- * 支持浏览、新建、重命名、删除、上传、下载、复制/剪切/粘贴与跨主机拖拽。
+ * 选择态（多选/Shift 连选）与拖放高亮均由底层组件托管，这里只挂载主机业务操作。
  */
 export const FileHostPane = ({
   pane,
   hostOptions,
   showHidden,
   clipboard,
-  refreshToken = 0,
+  refreshToken,
   onChangeHost,
   onInitHome,
   onNavigate,
@@ -187,15 +181,14 @@ export const FileHostPane = ({
   onDropRequest,
 }: FileHostPaneProps) => {
   const queryClient = useQueryClient()
+  const browserRef = useRef<FileBrowserHandle>(null)
   const uploadInputRef = useRef<HTMLInputElement | null>(null)
   const uploadDirRef = useRef(pane.path)
   const itemsByPathRef = useRef<Map<string, FinderItem>>(new Map())
+  const prevRefreshTokenRef = useRef(refreshToken)
   const [uploadProgress, setUploadProgress] =
     useState<UploadProgressState | null>(null)
   const [selectedPaths, setSelectedPaths] = useState<string[]>([])
-  const [dropTargetPath, setDropTargetPath] = useState<string | null>(null)
-  const [dropContainerActive, setDropContainerActive] = useState(false)
-  const [localRefreshSeq, setLocalRefreshSeq] = useState(0)
   const [busy, setBusy] = useState(false)
 
   const [nameDialog, setNameDialog] = useState<
@@ -224,8 +217,14 @@ export const FileHostPane = ({
     }
   }, [pane.id, pane.initialized, homeQuery.data, onInitHome])
 
+  useEffect(() => {
+    if (prevRefreshTokenRef.current === refreshToken) return
+    prevRefreshTokenRef.current = refreshToken
+    browserRef.current?.refresh()
+  }, [refreshToken])
+
   const refreshPane = useCallback(() => {
-    setLocalRefreshSeq((n) => n + 1)
+    browserRef.current?.refresh()
     void queryClient.invalidateQueries({
       queryKey: filesKeys.hostAll(pane.hostId),
     })
@@ -247,21 +246,6 @@ export const FileHostPane = ({
     [pane.hostId, showHidden]
   )
 
-  const handleSelectEntry = useCallback(
-    (entry: DirectoryEntry, event?: MouseEvent<HTMLElement>) => {
-      if (event && (event.metaKey || event.ctrlKey)) {
-        setSelectedPaths((prev) =>
-          prev.includes(entry.path)
-            ? prev.filter((p) => p !== entry.path)
-            : [...prev, entry.path]
-        )
-      } else {
-        setSelectedPaths([entry.path])
-      }
-    },
-    []
-  )
-
   const targetItemsFor = useCallback(
     (entry: DirectoryEntry): FinderItem[] => {
       if (selectedPaths.includes(entry.path) && selectedPaths.length > 1) {
@@ -274,113 +258,30 @@ export const FileHostPane = ({
     [selectedPaths]
   )
 
-  const startDrag = useCallback(
-    (event: DragEvent<HTMLElement>, entry: DirectoryEntry) => {
-      const paths = selectedPaths.includes(entry.path)
-        ? selectedPaths
-        : [entry.path]
-      const payload: FinderDragPayload = {
-        sourceHostId: pane.hostId,
-        sourceHostName: hostMeta.name,
-        paths,
-      }
-      event.dataTransfer.setData(FINDER_DRAG_MIME, JSON.stringify(payload))
-      event.dataTransfer.effectAllowed = "copyMove"
-    },
-    [hostMeta.name, pane.hostId, selectedPaths]
-  )
-
-  const handleFolderDrop = useCallback(
-    (event: DragEvent<HTMLElement>, folderPath: string) => {
-      event.preventDefault()
-      event.stopPropagation()
-      setDropTargetPath(null)
-      setDropContainerActive(false)
-      const payload = parseFinderDragPayload(
-        event.dataTransfer,
-        pane.hostId,
-        hostMeta.name
-      )
-      if (!payload) return
-      onDropRequest(payload, pane.hostId, hostMeta.name, folderPath, {
-        x: event.clientX,
-        y: event.clientY,
-      })
-    },
-    [hostMeta.name, onDropRequest, pane.hostId]
-  )
-
-  const handleContainerDrop = useCallback(
-    (event: DragEvent<HTMLElement>) => {
-      event.preventDefault()
-      setDropTargetPath(null)
-      setDropContainerActive(false)
-      const payload = parseFinderDragPayload(
-        event.dataTransfer,
-        pane.hostId,
-        hostMeta.name
-      )
-      if (!payload) return
-      onDropRequest(payload, pane.hostId, hostMeta.name, pane.path, {
-        x: event.clientX,
-        y: event.clientY,
-      })
-    },
-    [hostMeta.name, onDropRequest, pane.hostId, pane.path]
-  )
-
-  const getEntryDragProps = useCallback(
-    (entry: DirectoryEntry) => {
-      const isDir = entry.type === "directory"
-      const isDropFolder = isDir && dropTargetPath === entry.path
-      return {
-        draggable: true,
-        onDragStart: (e: DragEvent<HTMLElement>) => startDrag(e, entry),
-        onDragOver: isDir
-          ? (e: DragEvent<HTMLElement>) => {
-              if (e.dataTransfer.types.includes(FINDER_DRAG_MIME)) {
-                e.preventDefault()
-                e.stopPropagation()
-                setDropTargetPath(entry.path)
-                setDropContainerActive(false)
-              }
-            }
-          : undefined,
-        onDragLeave: isDir
-          ? () => {
-              setDropTargetPath((prev) => (prev === entry.path ? null : prev))
-            }
-          : undefined,
-        onDrop: isDir
-          ? (e: DragEvent<HTMLElement>) => handleFolderDrop(e, entry.path)
-          : undefined,
-        className: isDropFolder
-          ? "bg-primary/20 ring-1 ring-primary"
-          : undefined,
-      }
-    },
-    [dropTargetPath, handleFolderDrop, startDrag]
-  )
-
-  const containerDragProps = useMemo(
+  const dragDrop = useMemo<FileBrowserDragDrop>(
     () => ({
-      onDragOver: (e: DragEvent<HTMLElement>) => {
-        if (e.dataTransfer.types.includes(FINDER_DRAG_MIME)) {
-          e.preventDefault()
-          setDropContainerActive(true)
+      getDragData: (dragEntries, dataTransfer) => {
+        const payload: FinderDragPayload = {
+          sourceHostId: pane.hostId,
+          sourceHostName: hostMeta.name,
+          paths: dragEntries.map((entry) => entry.path),
         }
+        dataTransfer.setData(FINDER_DRAG_MIME, JSON.stringify(payload))
+        dataTransfer.effectAllowed = "copyMove"
       },
-      onDragLeave: (e: DragEvent<HTMLElement>) => {
-        if (e.currentTarget === e.target) {
-          setDropContainerActive(false)
-        }
+      canDrop: (_targetDir, dataTransfer) =>
+        dataTransfer.types.includes(FINDER_DRAG_MIME),
+      onDrop: (targetDirPath, dataTransfer, pos) => {
+        const payload = parseFinderDragPayload(
+          dataTransfer,
+          pane.hostId,
+          hostMeta.name
+        )
+        if (!payload) return
+        onDropRequest(payload, pane.hostId, hostMeta.name, targetDirPath, pos)
       },
-      onDrop: handleContainerDrop,
-      className: dropContainerActive
-        ? "bg-primary/5 ring-1 ring-primary/40 ring-inset"
-        : undefined,
     }),
-    [dropContainerActive, handleContainerDrop]
+    [hostMeta.name, onDropRequest, pane.hostId]
   )
 
   const handleConfirmName = async (value: string) => {
@@ -420,7 +321,7 @@ export const FileHostPane = ({
         `${deleteDialog.permanent ? "已永久删除" : "已移入废纸篓"} ${deleteDialog.paths.length} 项`
       )
       setDeleteDialog(null)
-      setSelectedPaths([])
+      browserRef.current?.clearSelection()
       refreshPane()
     } catch (error) {
       toast.error(describeError(error))
@@ -473,7 +374,7 @@ export const FileHostPane = ({
         toast.success(`已移入废纸篓 ${targets.length} 项`, {
           ...(undoAction ? { action: undoAction, duration: 8000 } : {}),
         })
-        setSelectedPaths([])
+        browserRef.current?.clearSelection()
         refreshPane()
       } catch (error) {
         toast.error(describeError(error))
@@ -538,10 +439,7 @@ export const FileHostPane = ({
           key: "open",
           label: "打开目录",
           icon: <FolderOpen className="size-3.5" />,
-          onSelect: (target) => {
-            setSelectedPaths([])
-            onNavigate(pane.id, target.path)
-          },
+          onSelect: (target) => browserRef.current?.navigate(target.path),
         })
       } else {
         actions.push({
@@ -637,11 +535,9 @@ export const FileHostPane = ({
       hostMeta.name,
       moveToTrash,
       onCopyToClipboard,
-      onNavigate,
       onPasteIntoPane,
       openPermanentDelete,
       pane.hostId,
-      pane.id,
       pane.path,
       targetItemsFor,
     ]
@@ -663,7 +559,7 @@ export const FileHostPane = ({
           value={pane.hostId}
           onValueChange={(value) => {
             if (typeof value === "string" && value) {
-              setSelectedPaths([])
+              browserRef.current?.clearSelection()
               onChangeHost(pane.id, value)
             }
           }}
@@ -737,22 +633,22 @@ export const FileHostPane = ({
 
       {ready ? (
         <FileBrowser
+          ref={browserRef}
           key={`${pane.hostId}:${pane.initialized ? "ready" : "fallback"}`}
           rootPath="/"
           initialPath={pane.path}
           loadEntries={loadEntries}
+          mode="browser"
+          selectionMode="multiple"
+          selectedPaths={selectedPaths}
+          onSelectionChange={setSelectedPaths}
           fileTypeIcons
           maxHeight="100%"
           className="min-h-0 flex-1"
-          folderClickBehavior="select"
           showBuiltInActions={false}
           toolbarStart={hostSelector}
           toolbarActions={toolbarActions}
-          selectedPaths={selectedPaths}
-          refreshKey={`${refreshToken}:${localRefreshSeq}`}
-          onSelect={handleSelectEntry}
           onPathChange={(nextPath) => {
-            setSelectedPaths([])
             uploadDirRef.current = nextPath
             onNavigate(pane.id, nextPath)
           }}
@@ -767,8 +663,7 @@ export const FileHostPane = ({
             uploadInputRef.current?.click()
           }}
           getEntryActions={getEntryActions}
-          getEntryDragProps={getEntryDragProps}
-          containerDragProps={containerDragProps}
+          dragDrop={dragDrop}
           emptyText="目录为空（可将文件拖放到此处）"
         />
       ) : (
