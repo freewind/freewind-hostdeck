@@ -46,7 +46,15 @@ const parseDynamicKexts = (
     const isAppleCompat = APPLE_COMPAT_KEXTS.has(id)
     if (!isThirdParty && !isAppleCompat) continue
 
-    const segments = id.split(".")
+    const segments = id.split(".").filter(Boolean)
+    while (segments.length > 1) {
+      const tail = segments[segments.length - 1] ?? ""
+      if (tail.toLowerCase() === "kext" || /^\d+$/.test(tail)) {
+        segments.pop()
+        continue
+      }
+      break
+    }
     const label = segments[segments.length - 1] || id
     items.push({
       id,

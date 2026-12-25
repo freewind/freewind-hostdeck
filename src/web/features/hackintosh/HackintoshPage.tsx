@@ -29,6 +29,7 @@ import {
   XCircle,
 } from "lucide-react"
 import { toast } from "sonner"
+import { formatKextLabel, lookupKextDescription } from "./kext-catalog"
 import { useHackintoshOverview } from "./queries"
 
 const STATUS_META: Record<
@@ -299,36 +300,48 @@ export const HackintoshPage = () => {
                   </p>
                 ) : (
                   <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
-                    {data.kexts.map((kext) => (
-                      <div
-                        key={kext.id}
-                        className="flex min-w-0 items-start justify-between gap-2 overflow-hidden rounded-md border p-2.5 text-xs"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5">
-                            <p className="truncate font-medium">{kext.label}</p>
-                            {kext.isAppleCompat ? (
-                              <Badge
-                                variant="secondary"
-                                className="shrink-0 text-[10px]"
-                              >
-                                兼容栈
-                              </Badge>
+                    {data.kexts.map((kext) => {
+                      const desc = lookupKextDescription(kext.id)
+                      const label = formatKextLabel(kext.id, kext.label)
+                      return (
+                        <div
+                          key={kext.id}
+                          className="flex min-w-0 items-start justify-between gap-2 overflow-hidden rounded-md border p-2.5 text-xs"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <p className="truncate font-medium">{label}</p>
+                              {kext.isAppleCompat ? (
+                                <Badge
+                                  variant="secondary"
+                                  className="shrink-0 text-[10px]"
+                                >
+                                  兼容栈
+                                </Badge>
+                              ) : null}
+                            </div>
+                            {desc ? (
+                              <p className="mt-0.5 truncate text-foreground/80">
+                                {desc}
+                              </p>
                             ) : null}
+                            <p className="truncate font-mono text-muted-foreground">
+                              {kext.id}
+                            </p>
+                            <p className="mt-0.5 text-muted-foreground">
+                              Idx {kext.index} · Refs {kext.refs} ·{" "}
+                              {formatBytes(kext.sizeBytes)}
+                            </p>
                           </div>
-                          <p className="truncate font-mono text-muted-foreground">
-                            {kext.id}
-                          </p>
-                          <p className="mt-0.5 text-muted-foreground">
-                            Idx {kext.index} · Refs {kext.refs} ·{" "}
-                            {formatBytes(kext.sizeBytes)}
-                          </p>
+                          <Badge
+                            variant="default"
+                            className="shrink-0 font-mono"
+                          >
+                            {kext.version}
+                          </Badge>
                         </div>
-                        <Badge variant="default" className="shrink-0 font-mono">
-                          {kext.version}
-                        </Badge>
-                      </div>
-                    ))}
+                      )
+                    })}
                   </div>
                 )}
               </CardContent>
