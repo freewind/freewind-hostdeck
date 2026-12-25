@@ -28,7 +28,7 @@ import { Input } from "@freewind-ui/primitives/input"
 import { Label } from "@freewind-ui/primitives/label"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { formatBytes } from "@shared/format"
-import { FileText, Layers, Play, Plus, Square, Terminal } from "lucide-react"
+import { FileText, Play, Plus, Square, Terminal } from "lucide-react"
 import { useState } from "react"
 import {
   useAndroidAvdAction,
@@ -100,15 +100,6 @@ export const AvdTab = () => {
             </span>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={busy}
-              onClick={() => actionMutation.mutate({ action: "dual" })}
-            >
-              <Layers />
-              双开 Light_1 + Light_2
-            </Button>
             <Button
               size="sm"
               variant="outline"

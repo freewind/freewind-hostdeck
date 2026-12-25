@@ -15,6 +15,7 @@ import {
   fetchAndroidRedroid,
   fetchAndroidRedroidLogs,
   startAndroidRedroidContainer,
+  viewAndroidRedroidContainer,
 } from "@shared/client-api"
 import { describeError } from "@shared/format"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -129,3 +130,12 @@ export const useAndroidRedroidAction = () => {
     onError: (err) => toast.error(describeError(err)),
   })
 }
+
+export const useViewRedroidContainer = () =>
+  useMutation({
+    mutationFn: (id: number) => viewAndroidRedroidContainer({ id }),
+    onSuccess: (res) => {
+      toast.success(res.message)
+    },
+    onError: (err) => toast.error(describeError(err)),
+  })

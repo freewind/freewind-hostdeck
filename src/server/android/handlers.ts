@@ -8,6 +8,7 @@ import { androidRoutes } from "@shared/api-contract/routes/android"
 import type { Context } from "hono"
 import {
   createAvd,
+  launchRedroidScrcpy,
   performAvdAction,
   performRedroidContainerAction,
   performRedroidVmAction,
@@ -101,6 +102,14 @@ export const createAndroidApp = () =>
       const body = c.req.valid("json")
       try {
         return c.json(await performRedroidContainerAction(body), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(androidRoutes.viewAndroidRedroidContainer, async (c) => {
+      const body = c.req.valid("json")
+      try {
+        return c.json(await launchRedroidScrcpy(body.id), 200)
       } catch (error) {
         return respondPublicError(c, error)
       }

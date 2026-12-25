@@ -1,3 +1,4 @@
+import { SplitButton } from "@freewind-ui/components/split-button"
 import {
   Alert,
   AlertDescription,
@@ -28,6 +29,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@freewind-ui/primitives/dialog"
+import { DropdownMenuItem } from "@freewind-ui/primitives/dropdown-menu"
 import {
   Empty,
   EmptyDescription,
@@ -47,6 +49,7 @@ import {
   useAndroidRedroidLogs,
   useAndroidRedroidVmAction,
   useStartRedroidContainer,
+  useViewRedroidContainer,
 } from "./queries"
 
 const copyText = async (text: string, label: string) => {
@@ -63,6 +66,7 @@ export const RedroidTab = () => {
   const vmMutation = useAndroidRedroidVmAction()
   const startMutation = useStartRedroidContainer()
   const actionMutation = useAndroidRedroidAction()
+  const viewMutation = useViewRedroidContainer()
 
   const [createOpen, setCreateOpen] = useState(false)
   const [removeId, setRemoveId] = useState<number | null>(null)
@@ -278,26 +282,42 @@ export const RedroidTab = () => {
                 <div className="flex flex-wrap gap-2">
                   {item.running ? (
                     <>
-                      <Button
-                        size="sm"
+                      <SplitButton
                         variant="outline"
-                        onClick={() =>
-                          void copyText(item.scrcpyCommand, " scrcpy 投屏命令")
+                        size="sm"
+                        disabled={
+                          !data.scrcpyInstalled || viewMutation.isPending
+                        }
+                        menuDisabled={false}
+                        menuAriaLabel={`更多 ${item.name} 投屏与连接操作`}
+                        onClick={() => viewMutation.mutate(item.id)}
+                        menu={
+                          <>
+                            <DropdownMenuItem
+                              onClick={() =>
+                                void copyText(
+                                  item.scrcpyCommand,
+                                  " scrcpy 投屏命令"
+                                )
+                              }
+                            >
+                              <Copy />
+                              复制 scrcpy 命令
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() =>
+                                void copyText(item.adbCommand, " ADB 连接命令")
+                              }
+                            >
+                              <Copy />
+                              复制 adb 命令
+                            </DropdownMenuItem>
+                          </>
                         }
                       >
-                        <Copy />
-                        复制 scrcpy 命令
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() =>
-                          void copyText(item.adbCommand, " ADB 连接命令")
-                        }
-                      >
-                        <Copy />
-                        复制 adb
-                      </Button>
+                        <Play />
+                        启动投屏
+                      </SplitButton>
                       <Button
                         size="sm"
                         variant="destructive"

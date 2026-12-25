@@ -17,6 +17,7 @@ import {
   AndroidRedroidLogsQuerySchema,
   AndroidRedroidResponseSchema,
   AndroidRedroidStartBodySchema,
+  AndroidRedroidViewBodySchema,
   AndroidRedroidVmActionBodySchema,
 } from "../schemas/android"
 import { ActionResponseSchema } from "../schemas/common"
@@ -110,6 +111,17 @@ export const androidRoutes = {
     request: { body: jsonBody(AndroidRedroidActionBodySchema) },
     responses: {
       200: jsonContent(ActionResponseSchema, "操作已完成"),
+      ...errorResponses(409),
+      ...commonErrorResponses,
+    },
+  }),
+  viewAndroidRedroidContainer: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.androidRedroidView),
+    summary: "在宿主机启动 scrcpy 投屏指定 Redroid 容器",
+    request: { body: jsonBody(AndroidRedroidViewBodySchema) },
+    responses: {
+      200: jsonContent(ActionResponseSchema, "scrcpy 已启动"),
       ...errorResponses(409),
       ...commonErrorResponses,
     },

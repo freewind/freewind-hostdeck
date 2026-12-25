@@ -8,6 +8,7 @@ import type {
   AndroidRedroidActionBody,
   AndroidRedroidResponse,
   AndroidRedroidStartBody,
+  AndroidRedroidViewBody,
   AndroidRedroidVmActionBody,
 } from "@shared/api-contract"
 import { createDomainClient, unwrapResponse } from "./client"
@@ -68,6 +69,13 @@ export const actOnAndroidRedroidContainer = async (
 ): Promise<ActionResponse> =>
   unwrapResponse<ActionResponse>(
     await androidApi.api.android.redroid.containers.action.$post({ json: body })
+  )
+
+export const viewAndroidRedroidContainer = async (
+  body: AndroidRedroidViewBody
+): Promise<ActionResponse> =>
+  unwrapResponse<ActionResponse>(
+    await androidApi.api.android.redroid.containers.view.$post({ json: body })
   )
 
 export const fetchAndroidRedroidLogs = async (

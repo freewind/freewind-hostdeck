@@ -58,10 +58,6 @@ export const AndroidAvdActionBodySchema = z.discriminatedUnion("action", [
     name: AndroidAvdNameSchema,
   }),
   z.object({
-    action: z.literal("dual"),
-    headless: z.boolean().optional(),
-  }),
-  z.object({
     action: z.literal("stop-all"),
   }),
 ])
@@ -142,6 +138,10 @@ export const AndroidRedroidActionBodySchema = z.object({
   id: AndroidRedroidIdSchema,
 })
 
+export const AndroidRedroidViewBodySchema = z.object({
+  id: AndroidRedroidIdSchema,
+})
+
 export const AndroidRedroidLogsQuerySchema = AndroidLogsQuerySchema.extend({
   id: AndroidRedroidIdSchema,
 })
@@ -203,5 +203,8 @@ export type AndroidRedroidStartBody = z.infer<
 >
 export type AndroidRedroidActionBody = z.infer<
   typeof AndroidRedroidActionBodySchema
+>
+export type AndroidRedroidViewBody = z.infer<
+  typeof AndroidRedroidViewBodySchema
 >
 export type AndroidOverview = z.infer<typeof AndroidOverviewSchema>

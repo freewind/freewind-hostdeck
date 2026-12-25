@@ -417,6 +417,7 @@ export const ApiPath = {
   androidRedroidVm: `${API_BASE}/android/redroid/vm`,
   androidRedroidStart: `${API_BASE}/android/redroid/containers/start`,
   androidRedroidAction: `${API_BASE}/android/redroid/containers/action`,
+  androidRedroidView: `${API_BASE}/android/redroid/containers/view`,
   androidRedroidLogs: `${API_BASE}/android/redroid/containers/logs`,
   /** 黑苹果引导、内核扩展、硬件子系统与稳定性体检（纯只读）。 */
   hackintoshOverview: `${API_BASE}/hackintosh/overview`,

@@ -27,7 +27,6 @@ import { useUrlTab } from "@web/hooks/use-url-tab"
 import {
   CheckCircle2,
   Cpu,
-  Layers,
   Play,
   Power,
   Smartphone,
@@ -36,7 +35,6 @@ import {
 import { AvdTab } from "./AvdTab"
 import {
   androidKeys,
-  useAndroidAvdAction,
   useAndroidOverview,
   useAndroidRedroidVmAction,
   useStartRedroidContainer,
@@ -65,7 +63,6 @@ export const AndroidPage = () => {
   )
   const qc = useQueryClient()
   const overview = useAndroidOverview()
-  const avdAction = useAndroidAvdAction()
   const vmAction = useAndroidRedroidVmAction()
   const startRedroid = useStartRedroidContainer()
 
@@ -187,14 +184,6 @@ export const AndroidPage = () => {
                         </span>
                       </div>
                       <div className="flex flex-wrap gap-2">
-                        <Button
-                          size="sm"
-                          disabled={avdAction.isPending}
-                          onClick={() => avdAction.mutate({ action: "dual" })}
-                        >
-                          <Layers />
-                          一键双开
-                        </Button>
                         <Button
                           size="sm"
                           variant="outline"

@@ -440,28 +440,6 @@ export const performAvdAction = async (
     }
   }
 
-  if (body.action === "dual") {
-    if (!emulatorBin) {
-      throw new PublicOperationError(500, "未找到 emulator 命令")
-    }
-    const procs = await listRunningEmulatorProcs()
-    const launched: string[] = []
-    for (const [name, port] of [
-      ["Light_1", 5554],
-      ["Light_2", 5556],
-    ] as const) {
-      const cfgPath = path.join(avdRoot(), `${name}.avd`, "config.ini")
-      if (!existsSync(cfgPath)) continue
-      if (procs.some((item) => item.avdName === name)) continue
-      launchAvdProcess(emulatorBin, name, port, body.headless === true)
-      launched.push(`${name}(${port})`)
-    }
-    if (launched.length === 0) {
-      return { message: "Light_1 与 Light_2 均已在运行或尚未创建" }
-    }
-    return { message: `已启动：${launched.join("、")}` }
-  }
-
   if (!adbBin) {
     throw new PublicOperationError(500, "未找到 adb 命令")
   }
@@ -856,6 +834,35 @@ export const performRedroidContainerAction = async (
   return {
     message: `已删除容器 ${name}（数据目录保留于 VM /var/lib/redroid/data-${body.id}）`,
   }
+}
+
+export const launchRedroidScrcpy = async (
+  id: number
+): Promise<{ message: string }> => {
+  const scrcpyBin = findScrcpyBin()
+  if (!scrcpyBin) {
+    throw new PublicOperationError(500, "未找到 scrcpy 命令")
+  }
+  const port = 5554 + id
+  const addr = `127.0.0.1:${port}`
+  const adbBin = findAdbBin()
+  if (adbBin) {
+    await tryExecText(adbBin, ["connect", addr], { timeoutMs: 6_000 })
+  }
+  mkdirSync(avdLogsDir(), { recursive: true })
+  const logFile = path.join(avdLogsDir(), `scrcpy-redroid-${id}.log`)
+  const fd = openSync(logFile, "a")
+  const child = spawn(scrcpyBin, ["-s", addr, "--no-audio"], {
+    detached: true,
+    stdio: ["ignore", fd, fd],
+    env: {
+      ...process.env,
+      ...(adbBin ? { ADB: adbBin } : {}),
+      ANDROID_HOME: sdkRoot(),
+    },
+  })
+  child.unref()
+  return { message: `已在宿主机启动 redroid-${id} 的 scrcpy 投屏（${addr}）` }
 }
 
 export const readRedroidLogs = async (
