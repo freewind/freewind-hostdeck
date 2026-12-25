@@ -31,12 +31,17 @@ import type {
   RemoteHostSummary,
 } from "@shared/api-contract"
 import { describeError } from "@shared/format"
-import type { HostIconColorKey, HostIconKey } from "@shared/hosts"
+import type {
+  HostIconColorKey,
+  HostIconKey,
+  HostNetworkKind,
+} from "@shared/hosts"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { ExpiryBadge } from "@web/components/custom/ExpiryBadge"
 import { ExpiryDatePicker } from "@web/components/custom/ExpiryDatePicker"
 import { HostIcon } from "@web/components/custom/HostIcon"
 import { HostIconPicker } from "@web/components/custom/HostIconPicker"
+import { HostNetworkKindPicker } from "@web/components/custom/HostNetworkKindPicker"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { useEditorKeymapStore } from "@web/hooks/use-editor-keymap"
 import {
@@ -111,6 +116,9 @@ export const HostSettingsPage = ({
   const [localExpiresDraft, setLocalExpiresDraft] = useState<
     number | null | undefined
   >(undefined)
+  const [localNetworkKindDraft, setLocalNetworkKindDraft] = useState<
+    HostNetworkKind | null | undefined
+  >(undefined)
   const [formInitial, setFormInitial] = useState<HostFormInitialValue | null>(
     null
   )
@@ -128,6 +136,10 @@ export const HostSettingsPage = ({
     localExpiresDraft !== undefined
       ? localExpiresDraft
       : (local?.expiresAt ?? null)
+  const currentLocalNetworkKind =
+    localNetworkKindDraft !== undefined
+      ? localNetworkKindDraft
+      : (local?.networkKind ?? null)
 
   const handleSaveLocal = async (): Promise<void> => {
     const trimmed = currentDisplayName.trim()
@@ -139,9 +151,11 @@ export const HostSettingsPage = ({
       await updateLocal.mutateAsync({
         displayName: trimmed,
         expiresAt: currentLocalExpiresAt,
+        networkKind: currentLocalNetworkKind,
       })
       setDisplayNameDraft(null)
       setLocalExpiresDraft(undefined)
+      setLocalNetworkKindDraft(undefined)
       toast.success("已更新本机设置")
     } catch (error) {
       toast.error(describeError(error))
@@ -176,6 +190,7 @@ export const HostSettingsPage = ({
       expiresAt: null,
       icon: null,
       iconColor: null,
+      networkKind: null,
     })
   }
 
@@ -192,6 +207,7 @@ export const HostSettingsPage = ({
       expiresAt: null,
       icon: null,
       iconColor: null,
+      networkKind: "lan",
     })
   }
 
@@ -208,6 +224,7 @@ export const HostSettingsPage = ({
       expiresAt: item.expiresAt,
       icon: item.icon,
       iconColor: item.iconColor,
+      networkKind: item.networkKind,
     })
   }
 
@@ -228,6 +245,7 @@ export const HostSettingsPage = ({
             expiresAt: payload.expiresAt,
             icon: payload.icon,
             iconColor: payload.iconColor,
+            networkKind: payload.networkKind,
           },
         })
         toast.success(`已更新主机「${payload.name}」`)
@@ -242,6 +260,7 @@ export const HostSettingsPage = ({
           expiresAt: payload.expiresAt,
           icon: payload.icon,
           iconColor: payload.iconColor,
+          networkKind: payload.networkKind,
         })
         toast.success(`已添加主机「${created.name}」`)
       }
@@ -377,6 +396,18 @@ export const HostSettingsPage = ({
             value={currentLocalExpiresAt}
             disabled={updateLocal.isPending}
             onChange={setLocalExpiresDraft}
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="local-host-network-kind">
+            {selectedRemote ? "控制端网络类型（可选）" : "本机网络类型（可选）"}
+          </Label>
+          <HostNetworkKindPicker
+            id="local-host-network-kind"
+            value={currentLocalNetworkKind}
+            disabled={updateLocal.isPending}
+            onChange={setLocalNetworkKindDraft}
           />
         </div>
 

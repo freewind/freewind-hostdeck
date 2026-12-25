@@ -21,10 +21,12 @@ import { describeError } from "@shared/format"
 import {
   type HostIconColorKey,
   type HostIconKey,
+  type HostNetworkKind,
   validateHostAddress,
 } from "@shared/hosts"
 import { ExpiryDatePicker } from "@web/components/custom/ExpiryDatePicker"
 import { HostIconPicker } from "@web/components/custom/HostIconPicker"
+import { HostNetworkKindPicker } from "@web/components/custom/HostNetworkKindPicker"
 import { CheckCircle2, PlugZap, TriangleAlert } from "lucide-react"
 import { type FormEvent, useState } from "react"
 import { useTestRemoteHost } from "./queries"
@@ -40,6 +42,7 @@ export type HostFormInitialValue = {
   expiresAt: number | null
   icon: HostIconKey | null
   iconColor: HostIconColorKey | null
+  networkKind: HostNetworkKind | null
 }
 
 export type HostFormSubmitPayload = {
@@ -52,6 +55,7 @@ export type HostFormSubmitPayload = {
   expiresAt: number | null
   icon: HostIconKey | null
   iconColor: HostIconColorKey | null
+  networkKind: HostNetworkKind | null
 }
 
 type HostFormDialogProps = {
@@ -80,6 +84,9 @@ export const HostFormDialog = ({
   const [icon, setIcon] = useState<HostIconKey | null>(initial.icon)
   const [iconColor, setIconColor] = useState<HostIconColorKey | null>(
     initial.iconColor
+  )
+  const [networkKind, setNetworkKind] = useState<HostNetworkKind | null>(
+    initial.networkKind
   )
   const [localError, setLocalError] = useState<string | null>(null)
   const [testResult, setTestResult] = useState<HostTestResult | null>(null)
@@ -149,6 +156,7 @@ export const HostFormDialog = ({
       expiresAt,
       icon,
       iconColor,
+      networkKind,
     })
   }
 
@@ -217,6 +225,16 @@ export const HostFormDialog = ({
                 setIcon(next.icon)
                 setIconColor(next.iconColor)
               }}
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="host-form-network-kind">网络类型（可选）</Label>
+            <HostNetworkKindPicker
+              id="host-form-network-kind"
+              value={networkKind}
+              disabled={submitting}
+              onChange={setNetworkKind}
             />
           </div>
 

@@ -75,6 +75,7 @@ export const createHostsApp = (options: {
           expiresAt: body.expiresAt,
           icon: body.icon,
           iconColor: body.iconColor,
+          networkKind: body.networkKind,
         })
         return c.json(
           await buildLocalHostInfo(store, lanScanner.getPort()),
@@ -214,6 +215,7 @@ export const createHostsApp = (options: {
           expiresAt: body.expiresAt ?? null,
           icon: body.icon ?? null,
           iconColor: body.iconColor ?? null,
+          networkKind: body.networkKind ?? null,
         })
         return c.json(toRemoteHostSummary(created), 201)
       } catch (error) {
@@ -257,6 +259,7 @@ export const createHostsApp = (options: {
           expiresAt: body.expiresAt,
           icon: body.icon,
           iconColor: body.iconColor,
+          networkKind: body.networkKind,
         })
         if (!updated) {
           throw new PublicOperationError(404, "目标主机不存在")

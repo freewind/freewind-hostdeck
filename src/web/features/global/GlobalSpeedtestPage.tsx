@@ -20,7 +20,12 @@ import {
 import type { GlobalSpeedtestResult } from "@shared/api-contract"
 import { runGlobalSpeedtest } from "@shared/client-api"
 import { describeError } from "@shared/format"
-import { LOCAL_HOST_ID, sortByHostOrder } from "@shared/hosts"
+import {
+  HOST_NETWORK_KIND_LABELS,
+  type HostNetworkKind,
+  LOCAL_HOST_ID,
+  sortByHostOrder,
+} from "@shared/hosts"
 import { HostIcon } from "@web/components/custom/HostIcon"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { useHostsQuery } from "@web/features/hosts/queries"
@@ -34,6 +39,7 @@ type HostOption = {
   address: string
   icon: string | null
   iconColor: string | null
+  networkKind: HostNetworkKind | null
   isLocal: boolean
 }
 
@@ -127,6 +133,7 @@ export const GlobalSpeedtestPage = () => {
                     : "本机",
                   icon: local.icon,
                   iconColor: local.iconColor,
+                  networkKind: local.networkKind,
                   isLocal: true,
                 },
               ]
@@ -140,16 +147,18 @@ export const GlobalSpeedtestPage = () => {
             address: `${r.host}:${r.port}`,
             icon: r.icon,
             iconColor: r.iconColor,
+            networkKind: r.networkKind,
             isLocal: false,
           })),
         ],
         hostOrder
-      ).map(({ id, name, address, icon, iconColor, isLocal }) => ({
+      ).map(({ id, name, address, icon, iconColor, networkKind, isLocal }) => ({
         id,
         name,
         address,
         icon,
         iconColor,
+        networkKind,
         isLocal,
       })),
     [local, remotes, hostOrder]
@@ -170,6 +179,39 @@ export const GlobalSpeedtestPage = () => {
   // 方案 3：上三角矩阵去掉无有效交点的首列与末行，从 N×N 压缩为 (N-1)×(N-1)。
   const rowHosts = useMemo(() => allHosts.slice(0, -1), [allHosts])
   const colHosts = useMemo(() => allHosts.slice(1), [allHosts])
+  const lanPairKeys = useMemo(
+    () =>
+      allPairs
+        .filter(
+          (p) =>
+            p.source.networkKind === "lan" && p.target.networkKind === "lan"
+        )
+        .map((p) => p.key),
+    [allPairs]
+  )
+  const vpsPairKeys = useMemo(
+    () =>
+      allPairs
+        .filter(
+          (p) =>
+            p.source.networkKind === "vps" && p.target.networkKind === "vps"
+        )
+        .map((p) => p.key),
+    [allPairs]
+  )
+  const crossPairKeys = useMemo(
+    () =>
+      allPairs
+        .filter(
+          (p) =>
+            (p.source.networkKind === "lan" &&
+              p.target.networkKind === "vps") ||
+            (p.source.networkKind === "vps" && p.target.networkKind === "lan")
+        )
+        .map((p) => p.key),
+    [allPairs]
+  )
+  const hasNetworkKinds = allHosts.some((h) => h.networkKind !== null)
 
   const effectiveSelectedPairKeys = useMemo(() => {
     const valid = new Set(allPairs.map((p) => p.key))
@@ -398,7 +440,38 @@ export const GlobalSpeedtestPage = () => {
                 仅显示上三角不重复组合，勾选即可互测
               </span>
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {hasNetworkKinds ? (
+                <>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={running || lanPairKeys.length === 0}
+                    onClick={() => setSelectedPairKeys(lanPairKeys)}
+                  >
+                    局域网内部（{lanPairKeys.length}）
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={running || vpsPairKeys.length === 0}
+                    onClick={() => setSelectedPairKeys(vpsPairKeys)}
+                  >
+                    VPS 内部（{vpsPairKeys.length}）
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={running || crossPairKeys.length === 0}
+                    onClick={() => setSelectedPairKeys(crossPairKeys)}
+                  >
+                    局域网 ↔ VPS（{crossPairKeys.length}）
+                  </Button>
+                </>
+              ) : null}
               <Button
                 type="button"
                 size="sm"
@@ -461,8 +534,8 @@ export const GlobalSpeedtestPage = () => {
                                   className="size-3.5 shrink-0"
                                 />
                                 <span
-                                  className="max-w-20 truncate text-xs font-medium"
-                                  title={`${colHost.name}（${colHost.address}）`}
+                                  className="text-xs font-medium whitespace-nowrap"
+                                  title={colHost.address}
                                 >
                                   {colHost.name}
                                 </span>
@@ -505,12 +578,24 @@ export const GlobalSpeedtestPage = () => {
                                 className="size-4 shrink-0"
                               />
                               <div className="min-w-0">
-                                <div className="truncate text-xs font-medium">
-                                  {rowHost.name}
+                                <div className="flex items-center gap-1 text-xs font-medium whitespace-nowrap">
+                                  <span>{rowHost.name}</span>
                                   {rowHost.isLocal ? (
-                                    <span className="ml-1 text-[10px] font-normal text-muted-foreground">
+                                    <span className="text-[10px] font-normal text-muted-foreground">
                                       本机
                                     </span>
+                                  ) : null}
+                                  {rowHost.networkKind ? (
+                                    <Badge
+                                      variant="outline"
+                                      className="h-4 px-1 text-[10px] font-normal"
+                                    >
+                                      {
+                                        HOST_NETWORK_KIND_LABELS[
+                                          rowHost.networkKind
+                                        ]
+                                      }
+                                    </Badge>
                                   ) : null}
                                 </div>
                                 <div className="truncate font-mono text-[11px] text-muted-foreground">

@@ -170,6 +170,7 @@ export const buildLocalHostInfo = async (
     expiresAt: local.expiresAt,
     icon: local.icon,
     iconColor: local.iconColor,
+    networkKind: local.networkKind,
     interfaces: interfaces.map((item, index) => ({
       interfaceName: item.interfaceName,
       address: item.address,

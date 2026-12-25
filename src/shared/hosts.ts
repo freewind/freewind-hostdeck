@@ -451,3 +451,12 @@ export const HOST_ICON_COLOR_KEYS = [
 ] as const
 
 export type HostIconColorKey = (typeof HOST_ICON_COLOR_KEYS)[number]
+
+export const HOST_NETWORK_KINDS = ["lan", "vps"] as const
+
+export type HostNetworkKind = (typeof HOST_NETWORK_KINDS)[number]
+
+export const HOST_NETWORK_KIND_LABELS: Record<HostNetworkKind, string> = {
+  lan: "局域网",
+  vps: "VPS",
+}

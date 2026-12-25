@@ -3,11 +3,13 @@ import {
   HOST_ICON_COLOR_KEYS,
   HOST_ICON_KEYS,
   HOST_LIMITS,
+  HOST_NETWORK_KINDS,
 } from "@shared/hosts"
 import { z } from "zod"
 
 export const HostIconKeySchema = z.enum(HOST_ICON_KEYS)
 export const HostIconColorSchema = z.enum(HOST_ICON_COLOR_KEYS)
+export const HostNetworkKindSchema = z.enum(HOST_NETWORK_KINDS)
 
 export const HostSourceSchema = z.enum(["manual", "lan"])
 
@@ -28,6 +30,7 @@ export const LocalHostInfoSchema = z.object({
   expiresAt: z.number().int().nullable(),
   icon: HostIconKeySchema.nullable(),
   iconColor: HostIconColorSchema.nullable(),
+  networkKind: HostNetworkKindSchema.nullable(),
 })
 
 export const UpdateLocalHostBodySchema = z.object({
@@ -39,6 +42,7 @@ export const UpdateLocalHostBodySchema = z.object({
   expiresAt: z.number().int().nullable().optional(),
   icon: HostIconKeySchema.nullable().optional(),
   iconColor: HostIconColorSchema.nullable().optional(),
+  networkKind: HostNetworkKindSchema.nullable().optional(),
 })
 
 export const RemoteHostSummarySchema = z.object({
@@ -55,6 +59,7 @@ export const RemoteHostSummarySchema = z.object({
   expiresAt: z.number().int().nullable(),
   icon: HostIconKeySchema.nullable(),
   iconColor: HostIconColorSchema.nullable(),
+  networkKind: HostNetworkKindSchema.nullable(),
 })
 
 export const DiscoveredHostItemSchema = z.object({
@@ -109,6 +114,7 @@ export const CreateHostBodySchema = z.object({
   expiresAt: z.number().int().nullable().optional(),
   icon: HostIconKeySchema.nullable().optional(),
   iconColor: HostIconColorSchema.nullable().optional(),
+  networkKind: HostNetworkKindSchema.nullable().optional(),
 })
 
 export const UpdateHostBodySchema = z.object({
@@ -136,6 +142,7 @@ export const UpdateHostBodySchema = z.object({
   expiresAt: z.number().int().nullable().optional(),
   icon: HostIconKeySchema.nullable().optional(),
   iconColor: HostIconColorSchema.nullable().optional(),
+  networkKind: HostNetworkKindSchema.nullable().optional(),
 })
 
 export const HostIdPathParamsSchema = z.object({

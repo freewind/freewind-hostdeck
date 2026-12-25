@@ -331,6 +331,7 @@ describe("hosts domain, beacon & HTTP proxy", () => {
       expiresAt: null,
       icon: null,
       iconColor: null,
+      networkKind: null,
       updatedAt: 1000,
     })
     const remotes = store.listRemoteHosts()

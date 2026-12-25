@@ -31,6 +31,7 @@ import {
   getHostOrderKey,
   type HostIconColorKey,
   type HostIconKey,
+  type HostNetworkKind,
   LOCAL_HOST_ID,
   sortByHostOrder,
 } from "@shared/hosts"
@@ -38,6 +39,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { ExpiryDatePicker } from "@web/components/custom/ExpiryDatePicker"
 import { HostIconPicker } from "@web/components/custom/HostIconPicker"
+import { HostNetworkKindPicker } from "@web/components/custom/HostNetworkKindPicker"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import {
   Pencil,
@@ -231,6 +233,7 @@ export const GlobalHostsPage = () => {
     expiresAt?: number | null
     icon?: HostIconKey | null
     iconColor?: HostIconColorKey | null
+    networkKind?: HostNetworkKind | null
   }): Promise<void> => {
     if (!local) return
     try {
@@ -239,6 +242,7 @@ export const GlobalHostsPage = () => {
         expiresAt: patch.expiresAt,
         icon: patch.icon,
         iconColor: patch.iconColor,
+        networkKind: patch.networkKind,
       })
       invalidateAll()
       toast.success("已更新本机配置")
@@ -255,6 +259,7 @@ export const GlobalHostsPage = () => {
       expiresAt?: number | null
       icon?: HostIconKey | null
       iconColor?: HostIconColorKey | null
+      networkKind?: HostNetworkKind | null
     }
   ): Promise<void> => {
     try {
@@ -295,6 +300,7 @@ export const GlobalHostsPage = () => {
       expiresAt: null,
       icon: null,
       iconColor: null,
+      networkKind: null,
     })
   }
 
@@ -311,6 +317,7 @@ export const GlobalHostsPage = () => {
       expiresAt: item.expiresAt,
       icon: item.icon,
       iconColor: item.iconColor,
+      networkKind: item.networkKind,
     })
   }
 
@@ -331,6 +338,7 @@ export const GlobalHostsPage = () => {
             expiresAt: payload.expiresAt,
             icon: payload.icon,
             iconColor: payload.iconColor,
+            networkKind: payload.networkKind,
           },
         })
         toast.success(`已更新主机「${payload.name}」`)
@@ -345,6 +353,7 @@ export const GlobalHostsPage = () => {
           expiresAt: payload.expiresAt,
           icon: payload.icon,
           iconColor: payload.iconColor,
+          networkKind: payload.networkKind,
         })
         toast.success(`已添加主机「${created.name}」`)
       }
@@ -487,6 +496,14 @@ export const GlobalHostsPage = () => {
                           }
                         />
 
+                        <HostNetworkKindPicker
+                          value={item.data.networkKind}
+                          disabled={updateLocal.isPending}
+                          onChange={(networkKind) =>
+                            void handleSaveLocalPatch({ networkKind })
+                          }
+                        />
+
                         <span className="font-mono text-xs text-muted-foreground">
                           {item.data.primaryIp
                             ? `${item.data.primaryIp}:${item.data.port}`
@@ -524,6 +541,16 @@ export const GlobalHostsPage = () => {
                           disabled={updateHost.isPending}
                           onChange={(expiresAt) =>
                             void handleSaveRemotePatch(item.data, { expiresAt })
+                          }
+                        />
+
+                        <HostNetworkKindPicker
+                          value={item.data.networkKind}
+                          disabled={updateHost.isPending}
+                          onChange={(networkKind) =>
+                            void handleSaveRemotePatch(item.data, {
+                              networkKind,
+                            })
                           }
                         />
 

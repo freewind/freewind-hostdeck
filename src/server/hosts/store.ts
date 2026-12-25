@@ -9,6 +9,7 @@ import {
   HOST_LIMITS,
   type HostIconColorKey,
   type HostIconKey,
+  type HostNetworkKind,
   LOCAL_HOST_ID,
   sortByHostOrder,
 } from "@shared/hosts"
@@ -20,6 +21,7 @@ export type HostLocalSettingsRecord = {
   expiresAt: number | null
   icon: HostIconKey | null
   iconColor: HostIconColorKey | null
+  networkKind: HostNetworkKind | null
   updatedAt: number
 }
 
@@ -35,6 +37,7 @@ export type HostRemoteRecord = {
   expiresAt: number | null
   icon: HostIconKey | null
   iconColor: HostIconColorKey | null
+  networkKind: HostNetworkKind | null
   createdAt: number
   updatedAt: number
 }
@@ -46,6 +49,7 @@ type LocalRow = {
   expires_at: number | null
   icon: string | null
   icon_color: string | null
+  network_kind: string | null
   host_order_json: string | null
   updated_at: number
 }
@@ -62,6 +66,7 @@ type RemoteRow = {
   expires_at: number | null
   icon: string | null
   icon_color: string | null
+  network_kind: string | null
   created_at: number
   updated_at: number
 }
@@ -74,6 +79,7 @@ const SCHEMA = `
     expires_at INTEGER,
     icon TEXT,
     icon_color TEXT,
+    network_kind TEXT,
     host_order_json TEXT,
     updated_at INTEGER NOT NULL
   );
@@ -89,6 +95,7 @@ const SCHEMA = `
     expires_at INTEGER,
     icon TEXT,
     icon_color TEXT,
+    network_kind TEXT,
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
   );
@@ -97,7 +104,10 @@ const SCHEMA = `
 `
 
 const REMOTE_COLUMNS = `id, name, host, port, source, instance_id,
-  enabled, position, expires_at, icon, icon_color, created_at, updated_at`
+  enabled, position, expires_at, icon, icon_color, network_kind, created_at, updated_at`
+
+const normalizeNetworkKind = (value: string | null): HostNetworkKind | null =>
+  value === "lan" || value === "vps" ? value : null
 
 const toLocalRecord = (row: LocalRow): HostLocalSettingsRecord => ({
   id: LOCAL_HOST_ID,
@@ -106,6 +116,7 @@ const toLocalRecord = (row: LocalRow): HostLocalSettingsRecord => ({
   expiresAt: row.expires_at ?? null,
   icon: (row.icon as HostIconKey | null) ?? null,
   iconColor: (row.icon_color as HostIconColorKey | null) ?? null,
+  networkKind: normalizeNetworkKind(row.network_kind),
   updatedAt: row.updated_at,
 })
 
@@ -124,6 +135,7 @@ const toRemoteRecord = (row: RemoteRow): HostRemoteRecord => ({
   expiresAt: row.expires_at ?? null,
   icon: (row.icon as HostIconKey | null) ?? null,
   iconColor: (row.icon_color as HostIconColorKey | null) ?? null,
+  networkKind: normalizeNetworkKind(row.network_kind),
   createdAt: row.created_at,
   updatedAt: row.updated_at,
 })
@@ -142,6 +154,7 @@ export const toRemoteHostSummary = (
   expiresAt: record.expiresAt,
   icon: record.icon,
   iconColor: record.iconColor,
+  networkKind: record.networkKind,
   createdAt: record.createdAt,
   updatedAt: record.updatedAt,
 })
@@ -179,11 +192,12 @@ export class HostStore {
           expires_at INTEGER,
           icon TEXT,
           icon_color TEXT,
+          network_kind TEXT,
           host_order_json TEXT,
           updated_at INTEGER NOT NULL
         );
-        INSERT INTO host_local_settings_migrated (id, instance_id, display_name, expires_at, icon, icon_color, host_order_json, updated_at)
-          SELECT id, instance_id, display_name, NULL, NULL, NULL, NULL, updated_at FROM host_local_settings;
+        INSERT INTO host_local_settings_migrated (id, instance_id, display_name, expires_at, icon, icon_color, network_kind, host_order_json, updated_at)
+          SELECT id, instance_id, display_name, NULL, NULL, NULL, NULL, NULL, updated_at FROM host_local_settings;
         DROP TABLE host_local_settings;
         ALTER TABLE host_local_settings_migrated RENAME TO host_local_settings;
         COMMIT;
@@ -200,6 +214,11 @@ export class HostStore {
       if (!localCols.includes("icon_color")) {
         this.db.exec(
           "ALTER TABLE host_local_settings ADD COLUMN icon_color TEXT;"
+        )
+      }
+      if (!localCols.includes("network_kind")) {
+        this.db.exec(
+          "ALTER TABLE host_local_settings ADD COLUMN network_kind TEXT;"
         )
       }
       if (!localCols.includes("host_order_json")) {
@@ -238,6 +257,9 @@ export class HostStore {
     if (!remoteCols.includes("icon_color")) {
       this.db.exec("ALTER TABLE host_remote ADD COLUMN icon_color TEXT;")
     }
+    if (!remoteCols.includes("network_kind")) {
+      this.db.exec("ALTER TABLE host_remote ADD COLUMN network_kind TEXT;")
+    }
   }
 
   close(): void {
@@ -247,7 +269,7 @@ export class HostStore {
   getLocalSettings(): HostLocalSettingsRecord {
     const existing = this.db
       .prepare(
-        `SELECT id, instance_id, display_name, expires_at, icon, icon_color, updated_at
+        `SELECT id, instance_id, display_name, expires_at, icon, icon_color, network_kind, updated_at
          FROM host_local_settings WHERE id = ?`
       )
       .get(LOCAL_HOST_ID) as LocalRow | undefined
@@ -261,13 +283,14 @@ export class HostStore {
       expiresAt: null,
       icon: null,
       iconColor: null,
+      networkKind: null,
       updatedAt: now,
     }
     this.db
       .prepare(
         `INSERT INTO host_local_settings (
-          id, instance_id, display_name, expires_at, icon, icon_color, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?)`
+          id, instance_id, display_name, expires_at, icon, icon_color, network_kind, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         created.id,
@@ -276,6 +299,7 @@ export class HostStore {
         created.expiresAt,
         created.icon,
         created.iconColor,
+        created.networkKind,
         created.updatedAt
       )
     return created
@@ -286,6 +310,7 @@ export class HostStore {
     expiresAt?: number | null
     icon?: HostIconKey | null
     iconColor?: HostIconColorKey | null
+    networkKind?: HostNetworkKind | null
   }): HostLocalSettingsRecord {
     const current = this.getLocalSettings()
     const next: HostLocalSettingsRecord = {
@@ -299,12 +324,16 @@ export class HostStore {
       icon: patch.icon !== undefined ? patch.icon : current.icon,
       iconColor:
         patch.iconColor !== undefined ? patch.iconColor : current.iconColor,
+      networkKind:
+        patch.networkKind !== undefined
+          ? patch.networkKind
+          : current.networkKind,
       updatedAt: Date.now(),
     }
     this.db
       .prepare(
         `UPDATE host_local_settings
-         SET display_name = ?, expires_at = ?, icon = ?, icon_color = ?, updated_at = ?
+         SET display_name = ?, expires_at = ?, icon = ?, icon_color = ?, network_kind = ?, updated_at = ?
          WHERE id = ?`
       )
       .run(
@@ -312,6 +341,7 @@ export class HostStore {
         next.expiresAt,
         next.icon,
         next.iconColor,
+        next.networkKind,
         next.updatedAt,
         LOCAL_HOST_ID
       )
@@ -370,6 +400,7 @@ export class HostStore {
     expiresAt?: number | null
     icon?: HostIconKey | null
     iconColor?: HostIconColorKey | null
+    networkKind?: HostNetworkKind | null
   }): HostRemoteRecord {
     const currentCount = this.countRemoteHosts()
     if (currentCount >= HOST_LIMITS.maxRemoteHosts) {
@@ -391,14 +422,15 @@ export class HostStore {
       expiresAt: input.expiresAt ?? null,
       icon: input.icon ?? null,
       iconColor: input.iconColor ?? null,
+      networkKind: input.networkKind ?? null,
       createdAt: now,
       updatedAt: now,
     }
     this.db
       .prepare(
         `INSERT INTO host_remote (
-          id, name, host, port, source, instance_id, enabled, position, expires_at, icon, icon_color, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          id, name, host, port, source, instance_id, enabled, position, expires_at, icon, icon_color, network_kind, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         record.id,
@@ -412,6 +444,7 @@ export class HostStore {
         record.expiresAt,
         record.icon,
         record.iconColor,
+        record.networkKind,
         record.createdAt,
         record.updatedAt
       )
@@ -429,6 +462,7 @@ export class HostStore {
       expiresAt?: number | null
       icon?: HostIconKey | null
       iconColor?: HostIconColorKey | null
+      networkKind?: HostNetworkKind | null
     }
   ): HostRemoteRecord | null {
     const current = this.getRemoteHostById(id)
@@ -446,12 +480,16 @@ export class HostStore {
       icon: patch.icon !== undefined ? patch.icon : current.icon,
       iconColor:
         patch.iconColor !== undefined ? patch.iconColor : current.iconColor,
+      networkKind:
+        patch.networkKind !== undefined
+          ? patch.networkKind
+          : current.networkKind,
       updatedAt: Date.now(),
     }
     this.db
       .prepare(
         `UPDATE host_remote
-         SET name = ?, host = ?, port = ?, enabled = ?, position = ?, expires_at = ?, icon = ?, icon_color = ?, updated_at = ?
+         SET name = ?, host = ?, port = ?, enabled = ?, position = ?, expires_at = ?, icon = ?, icon_color = ?, network_kind = ?, updated_at = ?
          WHERE id = ?`
       )
       .run(
@@ -463,6 +501,7 @@ export class HostStore {
         next.expiresAt,
         next.icon,
         next.iconColor,
+        next.networkKind,
         next.updatedAt,
         id
       )

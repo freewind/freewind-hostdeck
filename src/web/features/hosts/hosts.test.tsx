@@ -20,6 +20,7 @@ const sampleOverview: HostsOverviewResponse = {
     expiresAt: null,
     icon: null,
     iconColor: null,
+    networkKind: null,
     interfaces: [
       { interfaceName: "en1", address: "192.168.1.59", recommended: true },
       { interfaceName: "en0", address: "10.0.0.12", recommended: false },
@@ -40,6 +41,7 @@ const sampleOverview: HostsOverviewResponse = {
       expiresAt: null,
       icon: null,
       iconColor: null,
+      networkKind: null,
     },
     {
       id: "host-hidden",
@@ -55,6 +57,7 @@ const sampleOverview: HostsOverviewResponse = {
       expiresAt: null,
       icon: null,
       iconColor: null,
+      networkKind: null,
     },
   ],
   hostOrder: [],
