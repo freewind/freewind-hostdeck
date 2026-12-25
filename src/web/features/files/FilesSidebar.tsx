@@ -239,12 +239,24 @@ export const FinderSidebar = ({
       : { type: "disks" }
     const active = isSameLocation(activeLocation, loc)
     const percent = volume.capacityPercent ?? 0
+    const actionCount =
+      (volume.canMount ? 1 : 0) +
+      (volume.canUnmount ? 1 : 0) +
+      (volume.canEject ? 1 : 0)
+    const actionPaddingClass =
+      actionCount >= 3
+        ? "pr-17"
+        : actionCount === 2
+          ? "pr-11"
+          : actionCount === 1
+            ? "pr-5.5"
+            : undefined
     return (
       <fieldset
         key={volume.id}
         aria-label={volume.name}
         className={cn(
-          "m-0 flex min-w-0 flex-1 flex-col gap-1 rounded-md border-0 px-2 py-1.5 text-xs transition-colors",
+          "relative m-0 flex min-w-0 flex-1 rounded-md border-0 p-0 text-xs transition-colors",
           active
             ? "bg-primary/12 font-medium text-primary"
             : "text-foreground/85 hover:bg-muted/70",
@@ -281,18 +293,25 @@ export const FinderSidebar = ({
             : undefined
         }
       >
-        <div className="flex min-w-0 items-center gap-1.5">
-          <button
-            type="button"
-            className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left"
-            onClick={() => onSelect(loc)}
-            onAuxClick={(event) => {
-              if (event.button === 1) {
-                event.preventDefault()
-                onOpenInNewTab(loc)
-              }
-            }}
-            title={mountPoint ?? "查看磁盘与卷"}
+        {/* 整张卷卡片作为单个导航按钮，操作按钮独立绝对定位避免嵌套按钮 */}
+        <button
+          type="button"
+          aria-label={volume.name}
+          className="flex min-w-0 flex-1 cursor-pointer flex-col gap-1 rounded-md px-2 py-1.5 text-left"
+          onClick={() => onSelect(loc)}
+          onAuxClick={(event) => {
+            if (event.button === 1) {
+              event.preventDefault()
+              onOpenInNewTab(loc)
+            }
+          }}
+          title={mountPoint ?? "查看磁盘与卷"}
+        >
+          <div
+            className={cn(
+              "flex w-full min-w-0 items-center gap-2",
+              actionPaddingClass
+            )}
           >
             <HardDrive
               className={cn(
@@ -301,77 +320,81 @@ export const FinderSidebar = ({
               )}
             />
             <span className="truncate">{volume.name}</span>
-          </button>
-          {volume.canMount ? (
-            <button
-              type="button"
-              aria-label={`挂载 ${volume.name}`}
-              title={`挂载 ${volume.name}`}
-              disabled={diskAction.isPending}
-              className="shrink-0 cursor-pointer rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-default disabled:opacity-50"
-              onClick={() => setPendingDisk({ action: "mount", volume })}
-            >
-              <RotateCcw className={isBusyMount ? "hidden" : "size-3"} />
-              {isBusyMount ? <Spinner decorative className="size-3" /> : null}
-            </button>
-          ) : null}
-          {volume.canUnmount ? (
-            <button
-              type="button"
-              aria-label={`卸载 ${volume.name}`}
-              title={`卸载 ${volume.name}`}
-              disabled={diskAction.isPending}
-              className="shrink-0 cursor-pointer rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-default disabled:opacity-50"
-              onClick={() => setPendingDisk({ action: "unmount", volume })}
-            >
-              {isBusyUnmount ? (
-                <Spinner decorative className="size-3" />
-              ) : (
-                <Unplug className="size-3" />
-              )}
-            </button>
-          ) : null}
-          {volume.canEject ? (
-            <button
-              type="button"
-              aria-label={`推出 ${volume.name}`}
-              title={`推出 ${volume.name}`}
-              disabled={diskAction.isPending}
-              className="shrink-0 cursor-pointer rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-default disabled:opacity-50"
-              onClick={() => setPendingDisk({ action: "eject", volume })}
-            >
-              {isBusyEject ? (
-                <Spinner decorative className="size-3" />
-              ) : (
-                <Eject className="size-3" />
-              )}
-            </button>
-          ) : null}
-        </div>
-        {mountPoint ? (
-          <div className="flex flex-col gap-0.5">
-            <div className="h-1 w-full overflow-hidden rounded-full bg-muted">
-              <div
-                className={cn(
-                  "h-full rounded-full",
-                  percent >= 90
-                    ? "bg-red-500"
-                    : percent >= 75
-                      ? "bg-amber-500"
-                      : "bg-emerald-500"
-                )}
-                style={{ width: `${Math.min(100, Math.max(0, percent))}%` }}
-              />
-            </div>
-            <span className="truncate text-[10px] text-muted-foreground">
-              {describeVolumeUsage(volume)}
-            </span>
           </div>
-        ) : (
-          <span className="pl-5.5 text-[10px] text-muted-foreground">
-            未挂载
-          </span>
-        )}
+          {mountPoint ? (
+            <div className="flex w-full flex-col gap-0.5">
+              <div className="h-1 w-full overflow-hidden rounded-full bg-muted">
+                <div
+                  className={cn(
+                    "h-full rounded-full",
+                    percent >= 90
+                      ? "bg-red-500"
+                      : percent >= 75
+                        ? "bg-amber-500"
+                        : "bg-emerald-500"
+                  )}
+                  style={{ width: `${Math.min(100, Math.max(0, percent))}%` }}
+                />
+              </div>
+              <span className="truncate text-[10px] text-muted-foreground">
+                {describeVolumeUsage(volume)}
+              </span>
+            </div>
+          ) : (
+            <span className="pl-5.5 text-[10px] text-muted-foreground">
+              未挂载
+            </span>
+          )}
+        </button>
+        {actionCount > 0 ? (
+          <div className="absolute top-1.5 right-2 flex items-center gap-1.5">
+            {volume.canMount ? (
+              <button
+                type="button"
+                aria-label={`挂载 ${volume.name}`}
+                title={`挂载 ${volume.name}`}
+                disabled={diskAction.isPending}
+                className="shrink-0 cursor-pointer rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-default disabled:opacity-50"
+                onClick={() => setPendingDisk({ action: "mount", volume })}
+              >
+                <RotateCcw className={isBusyMount ? "hidden" : "size-3"} />
+                {isBusyMount ? <Spinner decorative className="size-3" /> : null}
+              </button>
+            ) : null}
+            {volume.canUnmount ? (
+              <button
+                type="button"
+                aria-label={`卸载 ${volume.name}`}
+                title={`卸载 ${volume.name}`}
+                disabled={diskAction.isPending}
+                className="shrink-0 cursor-pointer rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-default disabled:opacity-50"
+                onClick={() => setPendingDisk({ action: "unmount", volume })}
+              >
+                {isBusyUnmount ? (
+                  <Spinner decorative className="size-3" />
+                ) : (
+                  <Unplug className="size-3" />
+                )}
+              </button>
+            ) : null}
+            {volume.canEject ? (
+              <button
+                type="button"
+                aria-label={`推出 ${volume.name}`}
+                title={`推出 ${volume.name}`}
+                disabled={diskAction.isPending}
+                className="shrink-0 cursor-pointer rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-default disabled:opacity-50"
+                onClick={() => setPendingDisk({ action: "eject", volume })}
+              >
+                {isBusyEject ? (
+                  <Spinner decorative className="size-3" />
+                ) : (
+                  <Eject className="size-3" />
+                )}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
         {pendingDisk?.volume.id === volume.id ? (
           <ConfirmMenu
             open

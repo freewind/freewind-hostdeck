@@ -704,6 +704,23 @@ describe("FilesPage", () => {
     })
   })
 
+  it("点击卷卡片下方的容量文字或未挂载文字也能切换", async () => {
+    renderPage()
+    await screen.findByText("Data")
+
+    fireEvent.click(screen.getByText("可用 120 GB / 200 GB"))
+
+    await waitFor(() => {
+      expect(mockFetchDirectory).toHaveBeenCalledWith(
+        "/Volumes/Data",
+        undefined
+      )
+    })
+
+    fireEvent.click(screen.getByText("未挂载"))
+    expect(await screen.findByRole("button", { name: "磁盘与卷" })).toBeTruthy()
+  })
+
   it("点击管理磁盘与卷进入磁盘视图，块设备完整且可点浏览回到目录", async () => {
     renderPage()
     expect(await screen.findByText("Projects")).toBeTruthy()
