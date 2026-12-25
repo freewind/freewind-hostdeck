@@ -23,7 +23,7 @@ export const GLOBAL_PAGE_LABELS: Record<GlobalPageKey, string> = {
   hosts: "主机管理",
   hardware: "硬件对比",
   disks: "硬盘空间",
-  files: "文件管理",
+  files: "文件复制",
   "fs-index": "索引对比",
   tools: "工具对比",
   network: "网络配置",

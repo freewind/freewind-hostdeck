@@ -507,7 +507,7 @@ export const GlobalFilesPage = () => {
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
         <FolderSync className="size-4" />
-        <PageHeader title="文件管理" loading={hostsQuery.isLoading} />
+        <PageHeader title="文件复制" loading={hostsQuery.isLoading} />
 
         {clipboard ? (
           <Badge variant="secondary" className="gap-1.5 text-xs font-normal">
