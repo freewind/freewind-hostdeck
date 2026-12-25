@@ -1,10 +1,4 @@
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@freewind-ui/primitives/card"
+import { StatCard } from "@freewind-ui/components/stat-card"
 import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import type {
   FlClashConnection,
@@ -137,78 +131,61 @@ export const StatusCards = ({
       aria-label="Mihomo/FLClash 状态"
       className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
     >
-      <Card size="sm" className="min-w-0">
-        <CardHeader>
-          <CardDescription>内核版本</CardDescription>
-          <CardTitle className="break-words text-base tabular-nums">
-            {status?.core.version ?? "—"}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="text-xs text-muted-foreground">
+      <StatCard title="内核版本" value={status?.core.version ?? "—"}>
+        <div className="text-xs text-muted-foreground">
           {status?.controllerTarget
             ? `控制接口 ${status.controllerTarget}${status.config.mixedPort ? ` · 混合端口 ${status.config.mixedPort}${lanState}` : ""}`
             : status?.clientKind === "mihomo"
               ? "Mihomo 独立核心"
               : "FlClash 内嵌 Mihomo 核心"}
-        </CardContent>
-      </Card>
+        </div>
+      </StatCard>
 
-      <Card size="sm" className="min-w-0">
-        <CardHeader>
-          <CardDescription>运行模式（热切换）</CardDescription>
-          <CardTitle className="break-words text-base">
-            {status?.config.mode ?? "—"}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ToggleGroup
-            size="sm"
-            value={currentMode ? [currentMode] : []}
-            onValueChange={(values) => void handleModeChange(values)}
-          >
-            {MODES.map((item) => (
-              <ToggleGroupItem
-                key={item.value}
-                value={item.value}
-                disabled={!controllerAvailable || setMode.isPending}
-                aria-label={`切换到${item.label}模式`}
-              >
-                {item.label}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-        </CardContent>
-      </Card>
+      <StatCard title="运行模式（热切换）" value={status?.config.mode ?? "—"}>
+        <ToggleGroup
+          size="sm"
+          value={currentMode ? [currentMode] : []}
+          onValueChange={(values) => void handleModeChange(values)}
+        >
+          {MODES.map((item) => (
+            <ToggleGroupItem
+              key={item.value}
+              value={item.value}
+              disabled={!controllerAvailable || setMode.isPending}
+              aria-label={`切换到${item.label}模式`}
+            >
+              {item.label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      </StatCard>
 
-      <Card size="sm" className="min-w-0">
-        <CardHeader>
-          <CardDescription>TUN 配置</CardDescription>
-          <CardTitle className="break-words text-base tabular-nums">
-            {status?.config.tunEnabled === null ||
-            status?.config.tunEnabled === undefined
-              ? "—"
-              : status.config.tunEnabled
-                ? "已启用"
-                : "未启用"}
-          </CardTitle>
-        </CardHeader>
-      </Card>
+      <StatCard
+        title="TUN 配置"
+        value={
+          status?.config.tunEnabled === null ||
+          status?.config.tunEnabled === undefined
+            ? "—"
+            : status.config.tunEnabled
+              ? "已启用"
+              : "未启用"
+        }
+      />
 
-      <Card size="sm" className="min-w-0">
-        <CardHeader>
-          <CardDescription>
-            {activeNodes.length > 1
-              ? `使用中节点（${activeNodes.length}）`
-              : "当前节点"}
-          </CardDescription>
-          {activeNodes.length <= 1 ? (
-            <CardTitle className="break-words text-base">
-              {activeNodes[0]?.name ?? "—"}
-            </CardTitle>
-          ) : null}
-        </CardHeader>
+      <StatCard
+        title={
+          activeNodes.length > 1
+            ? `使用中节点（${activeNodes.length}）`
+            : "当前节点"
+        }
+        value={
+          activeNodes.length > 1
+            ? `${activeNodes.length} 个出口`
+            : (activeNodes[0]?.name ?? "—")
+        }
+      >
         {activeNodes.length > 1 ? (
-          <CardContent className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-1.5">
             {activeNodes.map((node) => (
               <div
                 key={node.name}
@@ -223,40 +200,36 @@ export const StatusCards = ({
                 </span>
               </div>
             ))}
-          </CardContent>
+          </div>
         ) : currentMode !== "direct" &&
           (activeNodes[0]?.chainText.includes(" → ") || exitChainSummary) ? (
-          <CardContent className="text-xs text-muted-foreground break-words">
+          <div className="text-xs text-muted-foreground break-words">
             {activeNodes[0]?.chainText.includes(" → ")
               ? activeNodes[0].chainText
               : exitChainSummary}
-          </CardContent>
+          </div>
         ) : null}
-      </Card>
+      </StatCard>
 
-      <Card size="sm" className="min-w-0">
-        <CardHeader>
-          <CardDescription>实时速率</CardDescription>
-          <CardTitle className="break-words text-base tabular-nums">
-            {status === undefined ||
-            (status.traffic.downloadRate === null &&
-              status.traffic.uploadRate === null)
-              ? "—"
-              : `下载 ${status.traffic.downloadRate === null ? "—" : `${formatBytes(status.traffic.downloadRate)}/s`} · 上传 ${status.traffic.uploadRate === null ? "—" : `${formatBytes(status.traffic.uploadRate)}/s`}`}
-          </CardTitle>
-        </CardHeader>
-      </Card>
+      <StatCard
+        title="实时速率"
+        value={
+          status === undefined ||
+          (status.traffic.downloadRate === null &&
+            status.traffic.uploadRate === null)
+            ? "—"
+            : `下载 ${status.traffic.downloadRate === null ? "—" : `${formatBytes(status.traffic.downloadRate)}/s`} · 上传 ${status.traffic.uploadRate === null ? "—" : `${formatBytes(status.traffic.uploadRate)}/s`}`
+        }
+      />
 
-      <Card size="sm" className="min-w-0">
-        <CardHeader>
-          <CardDescription>累计流量</CardDescription>
-          <CardTitle className="break-words text-base tabular-nums">
-            {status?.traffic.downloadTotal === null || status === undefined
-              ? "—"
-              : `下载 ${formatBytes(status.traffic.downloadTotal)} · 上传 ${formatBytes(status.traffic.uploadTotal ?? 0)}`}
-          </CardTitle>
-        </CardHeader>
-      </Card>
+      <StatCard
+        title="累计流量"
+        value={
+          status?.traffic.downloadTotal === null || status === undefined
+            ? "—"
+            : `下载 ${formatBytes(status.traffic.downloadTotal)} · 上传 ${formatBytes(status.traffic.uploadTotal ?? 0)}`
+        }
+      />
     </section>
   )
 }

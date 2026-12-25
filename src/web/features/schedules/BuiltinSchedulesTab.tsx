@@ -1,3 +1,4 @@
+import { StatCard } from "@freewind-ui/components/stat-card"
 import {
   Alert,
   AlertDescription,
@@ -213,38 +214,27 @@ export const BuiltinSchedulesTab = () => {
       ) : null}
 
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        <Card>
-          <CardContent className="p-3">
-            <div className="text-xs text-muted-foreground">总任务</div>
-            <div className="mt-1 text-xl font-semibold tabular-nums">
-              {stats.total}
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-3">
-            <div className="text-xs text-muted-foreground">已启用</div>
-            <div className="mt-1 text-xl font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
+        <StatCard title="总任务" value={stats.total} />
+        <StatCard
+          title="已启用"
+          value={
+            <span className="text-emerald-700 dark:text-emerald-400">
               {stats.enabledCount}
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-3">
-            <div className="text-xs text-muted-foreground">运行中</div>
-            <div className="mt-1 text-xl font-semibold tabular-nums text-blue-700 dark:text-blue-400">
+            </span>
+          }
+        />
+        <StatCard
+          title="运行中"
+          value={
+            <span className="text-blue-700 dark:text-blue-400">
               {stats.runningCount}
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-3">
-            <div className="text-xs text-muted-foreground">最近异常</div>
-            <div className="mt-1 text-xl font-semibold tabular-nums text-destructive">
-              {stats.failedCount}
-            </div>
-          </CardContent>
-        </Card>
+            </span>
+          }
+        />
+        <StatCard
+          title="最近异常"
+          value={<span className="text-destructive">{stats.failedCount}</span>}
+        />
       </div>
 
       <div className="flex flex-wrap items-center gap-2">

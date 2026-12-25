@@ -1,3 +1,4 @@
+import { StatCard } from "@freewind-ui/components/stat-card"
 import {
   Alert,
   AlertDescription,
@@ -796,46 +797,44 @@ export const CleanupPage = () => {
 
             {/* 顶部 2 张核心状态卡 */}
             <div className="grid shrink-0 gap-3 md:grid-cols-2">
-              <Card>
-                <CardContent className="flex flex-col gap-1.5 p-3">
-                  <div className="flex items-center justify-between text-xs text-muted-foreground">
-                    <span className="flex items-center gap-1.5">
-                      <HardDrive className="size-3.5" />
-                      当前可用空间
+              <StatCard
+                icon={<HardDrive aria-hidden="true" />}
+                title="当前可用空间"
+                action={
+                  disk ? (
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                      已用 {disk.capacityPercent}%
                     </span>
-                    {disk ? <span>已用 {disk.capacityPercent}%</span> : null}
-                  </div>
-                  <div className="font-mono text-lg font-semibold">
-                    {disk ? formatBytes(disk.availableBytes) : "未知"}
-                    {disk ? (
+                  ) : undefined
+                }
+                value={
+                  disk ? (
+                    <>
+                      {formatBytes(disk.availableBytes)}
                       <span className="ml-1.5 text-xs font-normal text-muted-foreground">
                         / {formatBytes(disk.totalBytes)}
                       </span>
-                    ) : null}
-                  </div>
-                  {disk ? (
-                    <Progress value={disk.capacityPercent} className="h-1.5" />
-                  ) : null}
-                </CardContent>
-              </Card>
+                    </>
+                  ) : (
+                    "未知"
+                  )
+                }
+                progress={disk?.capacityPercent}
+              />
 
-              <Card>
-                <CardContent className="flex flex-col gap-1 p-3">
-                  <div className="text-xs text-muted-foreground">
-                    已扫描可清理体积
-                  </div>
-                  <div className="font-mono text-lg font-semibold">
-                    {totalMeasuredCount > 0
-                      ? formatBytes(totalKnownBytes)
-                      : "未扫描体积"}
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    {totalMeasuredCount > 0
-                      ? `已测 ${totalMeasuredCount} / ${mergedItems.length} 项`
-                      : `fs-index 已定位 ${mergedItems.length} 项候选`}
-                  </div>
-                </CardContent>
-              </Card>
+              <StatCard
+                title="已扫描可清理体积"
+                value={
+                  totalMeasuredCount > 0
+                    ? formatBytes(totalKnownBytes)
+                    : "未扫描体积"
+                }
+                description={
+                  totalMeasuredCount > 0
+                    ? `已测 ${totalMeasuredCount} / ${mergedItems.length} 项`
+                    : `fs-index 已定位 ${mergedItems.length} 项候选`
+                }
+              />
             </div>
 
             {/* 分类总览（始终保留在主页面，明细通过 Dialog 弹出） */}

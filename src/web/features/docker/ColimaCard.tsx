@@ -1,16 +1,10 @@
+import { StatCard } from "@freewind-ui/components/stat-card"
 import {
   Alert,
   AlertDescription,
   AlertTitle,
 } from "@freewind-ui/primitives/alert"
 import { Button } from "@freewind-ui/primitives/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@freewind-ui/primitives/card"
 import type { DockerColimaStatus } from "@shared/api-contract"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { colimaStateOf, useDockerColima } from "@web/features/docker/useDocker"
@@ -56,65 +50,66 @@ export const ColimaCard = (props: ColimaCardProps) => {
   )
 
   return (
-    <Card className="min-w-0">
-      <CardHeader>
-        <CardTitle>Colima</CardTitle>
-        <CardDescription>{colima.status}</CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-2">
-        <p className={`text-2xl font-medium ${COLIMA_TONE[state]}`}>
-          {STATE_LABELS[state]}
-        </p>
-        <p className="text-xs text-muted-foreground">
-          {state === "missing"
-            ? "未安装 colima，Docker 能力不可用"
-            : `runtime ${colima.runtime ?? "—"} · 架构 ${colima.arch ?? "—"}`}
-        </p>
-
-        {model.failure ? (
-          <Alert variant="destructive" role="alert">
-            <AlertTitle>Colima 操作没有完成</AlertTitle>
-            <AlertDescription>{model.failure}</AlertDescription>
-          </Alert>
-        ) : null}
-
-        {state === "missing" ? (
+    <>
+      <StatCard
+        title="Colima"
+        value={
+          <span className={COLIMA_TONE[state]}>{STATE_LABELS[state]}</span>
+        }
+        description={colima.status}
+      >
+        <div className="flex flex-col gap-2">
           <p className="text-xs text-muted-foreground">
-            未安装时不提供启动/停止操作，请先在系统里安装 Colima。
+            {state === "missing"
+              ? "未安装 colima，Docker 能力不可用"
+              : `runtime ${colima.runtime ?? "—"} · 架构 ${colima.arch ?? "—"}`}
           </p>
-        ) : state === "running" ? (
-          <div className="flex flex-wrap gap-1.5">
+
+          {model.failure ? (
+            <Alert variant="destructive" role="alert">
+              <AlertTitle>Colima 操作没有完成</AlertTitle>
+              <AlertDescription>{model.failure}</AlertDescription>
+            </Alert>
+          ) : null}
+
+          {state === "missing" ? (
+            <p className="text-xs text-muted-foreground">
+              未安装时不提供启动/停止操作，请先在系统里安装 Colima。
+            </p>
+          ) : state === "running" ? (
+            <div className="flex flex-wrap gap-1.5">
+              <Button
+                variant="outline"
+                className="px-3"
+                disabled={busy}
+                onClick={() => model.requestAction("stop")}
+              >
+                停止
+              </Button>
+              <Button
+                variant="outline"
+                className="px-3"
+                disabled={busy}
+                onClick={() => model.requestAction("restart")}
+              >
+                重启
+              </Button>
+            </div>
+          ) : (
             <Button
               variant="outline"
-              className="px-3"
+              className="self-start px-3"
               disabled={busy}
-              onClick={() => model.requestAction("stop")}
+              onClick={() => {
+                // 启动不影响现有容器，不需要二次确认
+                void model.action.run({ action: "start" })
+              }}
             >
-              停止
+              启动
             </Button>
-            <Button
-              variant="outline"
-              className="px-3"
-              disabled={busy}
-              onClick={() => model.requestAction("restart")}
-            >
-              重启
-            </Button>
-          </div>
-        ) : (
-          <Button
-            variant="outline"
-            className="self-start px-3"
-            disabled={busy}
-            onClick={() => {
-              // 启动不影响现有容器，不需要二次确认
-              void model.action.run({ action: "start" })
-            }}
-          >
-            启动
-          </Button>
-        )}
-      </CardContent>
+          )}
+        </div>
+      </StatCard>
 
       <ConfirmMenu
         open={pending !== null}
@@ -135,6 +130,6 @@ export const ColimaCard = (props: ColimaCardProps) => {
           )
         }}
       />
-    </Card>
+    </>
   )
 }

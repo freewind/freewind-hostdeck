@@ -1,3 +1,4 @@
+import { StatCard } from "@freewind-ui/components/stat-card"
 import {
   Alert,
   AlertDescription,
@@ -214,46 +215,30 @@ export const CertificatesPage = () => {
         </div>
 
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <div className="rounded-lg border p-2.5">
-            <div className="text-[11px] text-muted-foreground">
-              当前显示总数
-            </div>
-            <div className="mt-0.5 text-lg font-semibold tabular-nums">
-              {data.summary.total}
-            </div>
-          </div>
-          <div className="rounded-lg border p-2.5">
-            <div className="text-[11px] text-muted-foreground">含私钥身份</div>
-            <div className="mt-0.5 text-lg font-semibold tabular-nums">
-              {data.summary.withPrivateKeyCount}
-            </div>
-          </div>
-          <div className="rounded-lg border p-2.5">
-            <div className="text-[11px] text-muted-foreground">
-              已设自定义信任
-            </div>
-            <div className="mt-0.5 text-lg font-semibold tabular-nums">
-              {data.summary.trustedCount}
-            </div>
-          </div>
-          <div className="rounded-lg border p-2.5">
-            <div className="text-[11px] text-muted-foreground">
-              已过期 / 30 天内到期
-            </div>
-            <div className="mt-0.5 text-lg font-semibold tabular-nums">
-              <span
-                className={
-                  data.summary.expiredCount > 0 ? "text-destructive" : ""
-                }
-              >
-                {data.summary.expiredCount}
-              </span>
-              <span className="text-muted-foreground">
-                {" "}
-                / {data.summary.expiringSoonCount}
-              </span>
-            </div>
-          </div>
+          <StatCard title="当前显示总数" value={data.summary.total} />
+          <StatCard
+            title="含私钥身份"
+            value={data.summary.withPrivateKeyCount}
+          />
+          <StatCard title="已设自定义信任" value={data.summary.trustedCount} />
+          <StatCard
+            title="已过期 / 30 天内到期"
+            value={
+              <>
+                <span
+                  className={
+                    data.summary.expiredCount > 0 ? "text-destructive" : ""
+                  }
+                >
+                  {data.summary.expiredCount}
+                </span>
+                <span className="text-muted-foreground">
+                  {" "}
+                  / {data.summary.expiringSoonCount}
+                </span>
+              </>
+            }
+          />
         </div>
 
         <div className="flex flex-col gap-2.5">

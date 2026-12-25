@@ -1,3 +1,4 @@
+import { StatCard } from "@freewind-ui/components/stat-card"
 import {
   Alert,
   AlertDescription,
@@ -427,23 +428,27 @@ const ServiceOverview = (props: {
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Metric
-            label="daemon PID"
+          <StatCard
+            title="daemon PID"
             value={status.health ? String(status.health.pid) : "—"}
           />
-          <Metric
-            label="托管进程数"
+          <StatCard
+            title="托管进程数"
             value={status.health ? String(status.health.processCount) : "—"}
           />
-          <Metric
-            label="监听端口"
+          <StatCard
+            title="监听端口"
             value={status.port > 0 ? String(status.port) : "—"}
-            hint={status.baseUrl}
+            description={<span className="font-mono">{status.baseUrl}</span>}
           />
-          <Metric
-            label="launchd 服务"
+          <StatCard
+            title="launchd 服务"
             value={serviceValue}
-            hint={service.pid ? `PID ${service.pid}` : service.label}
+            description={
+              <span className="font-mono">
+                {service.pid ? `PID ${service.pid}` : service.label}
+              </span>
+            }
           />
         </div>
 
@@ -477,19 +482,3 @@ const ServiceOverview = (props: {
     </Card>
   )
 }
-
-const Metric = (props: { label: string; value: string; hint?: string }) => (
-  <div className="flex min-w-0 flex-col gap-0.5 rounded-md border px-3 py-2">
-    <span className="text-[0.6875rem] text-muted-foreground">
-      {props.label}
-    </span>
-    <span className="truncate text-sm font-medium tabular-nums">
-      {props.value}
-    </span>
-    {props.hint ? (
-      <span className="truncate font-mono text-[0.6875rem] text-muted-foreground">
-        {props.hint}
-      </span>
-    ) : null}
-  </div>
-)

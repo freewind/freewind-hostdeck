@@ -2,7 +2,14 @@ import {
   RichTable,
   type RichTableColumn,
 } from "@freewind-ui/components/rich-table"
-import { StatCard } from "@freewind-ui/components/stat-card"
+import {
+  StatCard,
+  StatCardItem,
+  StatCardList,
+  StatCardMeter,
+  StatCardMeterGrid,
+  StatCardProgress,
+} from "@freewind-ui/components/stat-card"
 import {
   Alert,
   AlertDescription,
@@ -25,7 +32,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@freewind-ui/primitives/empty"
-import { Progress } from "@freewind-ui/primitives/progress"
 import { Separator } from "@freewind-ui/primitives/separator"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import {
@@ -41,7 +47,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@freewind-ui/primitives/tooltip"
-import type { DiskVolume, ProcessInfo } from "@shared/api-contract"
+import type { ProcessInfo } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
 import { useNavigate } from "@tanstack/react-router"
 import { PageHeader } from "@web/components/custom/PageHeader"
@@ -294,27 +300,23 @@ export const DashboardPage = ({ expirySlot }: { expirySlot?: ReactNode }) => {
                 .map((value) => value.toFixed(2))
                 .join(" / ")}`}
             >
-              <div className="grid grid-cols-4 gap-2">
+              <StatCardMeterGrid columns={4}>
                 {overview.cpu.coreUsage.map((usage, coreIndex) => (
-                  <div
+                  <StatCardMeter
                     // biome-ignore lint/suspicious/noArrayIndexKey: CPU core positions are stable.
                     key={`core-${coreIndex + 1}`}
-                    className="flex flex-col gap-1"
-                  >
-                    <Progress value={usage} />
-                    <span className="text-[0.625rem] text-muted-foreground tabular-nums">
-                      核 {coreIndex + 1} · {usage.toFixed(0)}%
-                    </span>
-                  </div>
+                    value={usage}
+                    label={`核 ${coreIndex + 1} · ${usage.toFixed(0)}%`}
+                  />
                 ))}
-              </div>
+              </StatCardMeterGrid>
             </StatCard>
 
             <StatCard
               icon={<MemoryStick aria-hidden="true" />}
               title="内存"
               value={`${formatBytes(overview.memory.used)} / ${formatBytes(overview.memory.total)}`}
-              description={
+              badge={
                 <Badge
                   variant={
                     model.pressure?.level === "high" ||
@@ -326,56 +328,49 @@ export const DashboardPage = ({ expirySlot }: { expirySlot?: ReactNode }) => {
                   内存压力{model.pressure?.label ?? "未知"}
                 </Badge>
               }
+              progress={ratio(overview.memory.used, overview.memory.total)}
             >
-              <div className="flex flex-col gap-2">
-                <Progress
-                  value={ratio(overview.memory.used, overview.memory.total)}
+              <StatCardList columns={2}>
+                <StatCardItem
+                  label="应用"
+                  value={formatBytes(overview.memory.used)}
                 />
-                <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[0.6875rem] text-muted-foreground">
-                  <StatRow
-                    label="应用"
-                    value={formatBytes(overview.memory.used)}
-                  />
-                  <StatRow
-                    label="联动"
-                    value={formatBytes(overview.memory.wired)}
-                  />
-                  <StatRow
-                    label="压缩"
-                    value={formatBytes(overview.memory.compressed)}
-                  />
-                  <StatRow
-                    label="可用"
-                    value={formatBytes(overview.memory.free)}
-                  />
-                </div>
-                <div className="flex flex-col gap-1">
-                  <span className="flex items-center justify-between text-[0.6875rem] text-muted-foreground">
-                    <span>Swap</span>
-                    <span
-                      className={cn(
-                        "tabular-nums",
-                        (model.pressure?.level === "high" ||
-                          model.pressure?.level === "warn") &&
-                          swapTight(
-                            overview.memory.swapUsed,
-                            overview.memory.swapTotal
-                          ) &&
-                          "text-destructive"
-                      )}
-                    >
-                      {formatBytes(overview.memory.swapUsed)} /{" "}
-                      {formatBytes(overview.memory.swapTotal)}
-                    </span>
-                  </span>
-                  <Progress
-                    value={ratio(
-                      overview.memory.swapUsed,
-                      overview.memory.swapTotal
+                <StatCardItem
+                  label="联动"
+                  value={formatBytes(overview.memory.wired)}
+                />
+                <StatCardItem
+                  label="压缩"
+                  value={formatBytes(overview.memory.compressed)}
+                />
+                <StatCardItem
+                  label="可用"
+                  value={formatBytes(overview.memory.free)}
+                />
+              </StatCardList>
+              <StatCardProgress
+                label="Swap"
+                meta={
+                  <span
+                    className={cn(
+                      (model.pressure?.level === "high" ||
+                        model.pressure?.level === "warn") &&
+                        swapTight(
+                          overview.memory.swapUsed,
+                          overview.memory.swapTotal
+                        ) &&
+                        "text-destructive"
                     )}
-                  />
-                </div>
-              </div>
+                  >
+                    {formatBytes(overview.memory.swapUsed)} /{" "}
+                    {formatBytes(overview.memory.swapTotal)}
+                  </span>
+                }
+                value={ratio(
+                  overview.memory.swapUsed,
+                  overview.memory.swapTotal
+                )}
+              />
             </StatCard>
 
             <StatCard
@@ -388,7 +383,25 @@ export const DashboardPage = ({ expirySlot }: { expirySlot?: ReactNode }) => {
             >
               <div className="flex flex-col gap-2">
                 {overview.disk.map((volume) => (
-                  <VolumeRow key={volume.mount} volume={volume} />
+                  <StatCardProgress
+                    key={volume.mount}
+                    value={ratio(volume.used, volume.total)}
+                    label={
+                      <Tooltip>
+                        <TooltipTrigger
+                          render={
+                            <span className="block truncate">
+                              {volume.name}
+                            </span>
+                          }
+                        />
+                        <TooltipContent className="max-w-lg break-all">
+                          {volume.name}
+                        </TooltipContent>
+                      </Tooltip>
+                    }
+                    meta={`${formatBytes(volume.used)} / ${formatBytes(volume.total)}`}
+                  />
                 ))}
               </div>
             </StatCard>
@@ -399,28 +412,20 @@ export const DashboardPage = ({ expirySlot }: { expirySlot?: ReactNode }) => {
               value={`${formatBytes(overview.network.downloadRate)}/s`}
               description={`${overview.network.interfaceName} · ${overview.network.address}`}
             >
-              <div className="flex flex-col gap-2 text-[0.6875rem]">
-                <span className="flex items-center gap-1 text-muted-foreground">
-                  <ArrowDown className="size-3" />
-                  下载
-                  <span className="text-foreground tabular-nums">
-                    {formatBytes(overview.network.downloadRate)}/s
-                  </span>
-                  <span className="ml-auto tabular-nums">
-                    累计 {formatBytes(overview.network.totalDown)}
-                  </span>
-                </span>
-                <span className="flex items-center gap-1 text-muted-foreground">
-                  <ArrowUp className="size-3" />
-                  上传
-                  <span className="text-foreground tabular-nums">
-                    {formatBytes(overview.network.uploadRate)}/s
-                  </span>
-                  <span className="ml-auto tabular-nums">
-                    累计 {formatBytes(overview.network.totalUp)}
-                  </span>
-                </span>
-              </div>
+              <StatCardList>
+                <StatCardItem
+                  icon={<ArrowDown aria-hidden="true" />}
+                  label="下载"
+                  value={`${formatBytes(overview.network.downloadRate)}/s`}
+                  meta={`累计 ${formatBytes(overview.network.totalDown)}`}
+                />
+                <StatCardItem
+                  icon={<ArrowUp aria-hidden="true" />}
+                  label="上传"
+                  value={`${formatBytes(overview.network.uploadRate)}/s`}
+                  meta={`累计 ${formatBytes(overview.network.totalUp)}`}
+                />
+              </StatCardList>
             </StatCard>
           </div>
         ) : (
@@ -559,36 +564,6 @@ export const DashboardPage = ({ expirySlot }: { expirySlot?: ReactNode }) => {
           </Card>
         </div>
       </div>
-    </div>
-  )
-}
-
-const StatRow = (props: { label: string; value: string }) => (
-  <span className="flex justify-between">
-    <span>{props.label}</span>
-    <span className="text-foreground tabular-nums">{props.value}</span>
-  </span>
-)
-
-const VolumeRow = (props: { volume: DiskVolume }) => {
-  const { volume } = props
-  const usage = ratio(volume.used, volume.total)
-  return (
-    <div className="flex flex-col gap-1">
-      <span className="flex items-center justify-between gap-2 text-[0.6875rem] text-muted-foreground">
-        <Tooltip>
-          <TooltipTrigger
-            render={<span className="min-w-0 truncate">{volume.name}</span>}
-          />
-          <TooltipContent className="max-w-lg break-all">
-            {volume.name}
-          </TooltipContent>
-        </Tooltip>
-        <span className="tabular-nums">
-          {formatBytes(volume.used)} / {formatBytes(volume.total)}
-        </span>
-      </span>
-      <Progress value={usage} />
     </div>
   )
 }

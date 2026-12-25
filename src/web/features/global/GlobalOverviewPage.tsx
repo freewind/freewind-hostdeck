@@ -1,3 +1,4 @@
+import { StatCard } from "@freewind-ui/components/stat-card"
 import {
   Alert,
   AlertDescription,
@@ -8,7 +9,6 @@ import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@freewind-ui/primitives/card"
@@ -332,122 +332,118 @@ export const GlobalOverviewPage = ({
         {data ? (
           <>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardDescription className="flex items-center gap-1.5">
-                    <Activity className="size-3.5" />
-                    主机在线状态
-                  </CardDescription>
-                  <CardTitle className="text-2xl font-semibold tabular-nums">
-                    {data.summary.onlineHosts} / {data.summary.totalHosts}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="text-xs text-muted-foreground">
-                  {data.summary.offlineHosts > 0
+              <StatCard
+                icon={<Activity aria-hidden="true" />}
+                title="主机在线状态"
+                value={`${data.summary.onlineHosts} / ${data.summary.totalHosts}`}
+                description={`${
+                  data.summary.offlineHosts > 0
                     ? `${data.summary.offlineHosts} 台不可达`
-                    : "全部主机在线"}
-                  {data.summary.outdatedHosts > 0
+                    : "全部主机在线"
+                }${
+                  data.summary.outdatedHosts > 0
                     ? ` · ${data.summary.outdatedHosts} 台版本较旧`
-                    : ""}
-                </CardContent>
-              </Card>
+                    : ""
+                }`}
+              />
 
-              <Card
-                className="cursor-pointer transition-colors hover:bg-muted/30"
+              <button
+                type="button"
+                className="block w-full min-w-0 cursor-pointer text-left"
                 onClick={() => onSelectGlobalPage("disks")}
               >
-                <CardHeader className="pb-2">
-                  <CardDescription className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5">
-                      <HardDrive className="size-3.5" />
-                      总磁盘使用量
-                    </span>
-                    <ArrowUpRight className="size-3.5" />
-                  </CardDescription>
-                  <CardTitle className="text-2xl font-semibold tabular-nums">
-                    {formatBytes(data.summary.usedDiskBytes)}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="text-xs text-muted-foreground">
-                  共 {formatBytes(data.summary.totalDiskBytes)} · 剩余{" "}
-                  {formatBytes(data.summary.freeDiskBytes)}
-                  {data.summary.maxDiskUsedPercent !== null
-                    ? ` · 最高 ${data.summary.maxDiskUsedPercent.toFixed(0)}%`
-                    : ""}
-                </CardContent>
-              </Card>
+                <StatCard
+                  className="h-full transition-colors hover:bg-muted/30"
+                  icon={<HardDrive aria-hidden="true" />}
+                  title="总磁盘使用量"
+                  action={
+                    <ArrowUpRight
+                      className="size-3.5 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                  }
+                  value={formatBytes(data.summary.usedDiskBytes)}
+                  description={`共 ${formatBytes(data.summary.totalDiskBytes)} · 剩余 ${formatBytes(data.summary.freeDiskBytes)}${
+                    data.summary.maxDiskUsedPercent !== null
+                      ? ` · 最高 ${data.summary.maxDiskUsedPercent.toFixed(0)}%`
+                      : ""
+                  }`}
+                />
+              </button>
 
-              <Card
-                className="cursor-pointer transition-colors hover:bg-muted/30"
+              <button
+                type="button"
+                className="block w-full min-w-0 cursor-pointer text-left"
                 onClick={() => onSelectGlobalPage("alerts")}
               >
-                <CardHeader className="pb-2">
-                  <CardDescription className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5">
-                      <ShieldAlert className="size-3.5" />
-                      待关注告警
-                    </span>
-                    <ArrowUpRight className="size-3.5" />
-                  </CardDescription>
-                  <CardTitle className="text-2xl font-semibold tabular-nums">
-                    {data.summary.criticalAlerts + data.summary.warningAlerts}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="text-xs text-muted-foreground">
-                  严重 {data.summary.criticalAlerts} · 警告{" "}
-                  {data.summary.warningAlerts} · 提示 {data.summary.infoAlerts}
-                </CardContent>
-              </Card>
+                <StatCard
+                  className="h-full transition-colors hover:bg-muted/30"
+                  icon={<ShieldAlert aria-hidden="true" />}
+                  title="待关注告警"
+                  action={
+                    <ArrowUpRight
+                      className="size-3.5 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                  }
+                  value={
+                    data.summary.criticalAlerts + data.summary.warningAlerts
+                  }
+                  description={`严重 ${data.summary.criticalAlerts} · 警告 ${data.summary.warningAlerts} · 提示 ${data.summary.infoAlerts}`}
+                />
+              </button>
 
-              <Card
-                className="cursor-pointer transition-colors hover:bg-muted/30"
+              <button
+                type="button"
+                className="block w-full min-w-0 cursor-pointer text-left"
                 onClick={() => onSelectGlobalPage("alerts")}
               >
-                <CardHeader className="pb-2">
-                  <CardDescription className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5">
-                      <Ban className="size-3.5" />
-                      fail2ban 当前封禁
-                    </span>
-                    <ArrowUpRight className="size-3.5" />
-                  </CardDescription>
-                  <CardTitle className="text-2xl font-semibold tabular-nums">
-                    {data.summary.totalBannedIps}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="text-xs text-muted-foreground">
-                  {data.summary.totalBannedIps > 0
-                    ? "点击进入异常告警定向解封"
-                    : "暂无活跃封禁 IP"}
-                </CardContent>
-              </Card>
+                <StatCard
+                  className="h-full transition-colors hover:bg-muted/30"
+                  icon={<Ban aria-hidden="true" />}
+                  title="fail2ban 当前封禁"
+                  action={
+                    <ArrowUpRight
+                      className="size-3.5 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                  }
+                  value={data.summary.totalBannedIps}
+                  description={
+                    data.summary.totalBannedIps > 0
+                      ? "点击进入异常告警定向解封"
+                      : "暂无活跃封禁 IP"
+                  }
+                />
+              </button>
 
-              <Card
-                className="cursor-pointer transition-colors hover:bg-muted/30"
+              <button
+                type="button"
+                className="block w-full min-w-0 cursor-pointer text-left"
                 onClick={() =>
                   soonestExpiring
                     ? onOpenHostFeature(soonestExpiring.host.id, "hosts")
                     : onSelectGlobalPage("alerts")
                 }
               >
-                <CardHeader className="pb-2">
-                  <CardDescription className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5">
-                      <CalendarClock className="size-3.5" />
-                      主机到期
-                    </span>
-                    <ArrowUpRight className="size-3.5" />
-                  </CardDescription>
-                  <CardTitle className="text-2xl font-semibold tabular-nums">
-                    {data.summary.expiringSoonHosts}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="truncate text-xs text-muted-foreground">
-                  {soonestExpiring
-                    ? `最近：${soonestExpiring.host.name}（${soonestExpiring.expiry.label}）`
-                    : "未设置到期日期"}
-                </CardContent>
-              </Card>
+                <StatCard
+                  className="h-full transition-colors hover:bg-muted/30"
+                  icon={<CalendarClock aria-hidden="true" />}
+                  title="主机到期"
+                  action={
+                    <ArrowUpRight
+                      className="size-3.5 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                  }
+                  value={data.summary.expiringSoonHosts}
+                  description={
+                    soonestExpiring
+                      ? `最近：${soonestExpiring.host.name}（${soonestExpiring.expiry.label}）`
+                      : "未设置到期日期"
+                  }
+                />
+              </button>
             </div>
 
             <Card>

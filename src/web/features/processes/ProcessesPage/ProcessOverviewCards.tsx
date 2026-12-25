@@ -1,11 +1,5 @@
+import { StatCard, StatCardProgress } from "@freewind-ui/components/stat-card"
 import { Badge } from "@freewind-ui/primitives/badge"
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@freewind-ui/primitives/card"
-import { Progress } from "@freewind-ui/primitives/progress"
 import type { MachineOverview } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
 import {
@@ -40,135 +34,117 @@ export const ProcessOverviewCards = (props: ProcessOverviewCardsProps) => {
 
   return (
     <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4 min-w-0">
-      <Card size="sm" className="min-w-0">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-1.5 text-xs">
-            <Cpu className="size-3.5 text-muted-foreground" />
-            CPU
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-2">
-          <div className="flex items-end justify-between gap-2">
-            <span className="text-lg font-medium tabular-nums">
-              {cpuTotal.toFixed(1)}%
-            </span>
-            <span className="text-[0.625rem] text-muted-foreground">
-              {cpu.coreCount} 核
-            </span>
-          </div>
-          <Progress value={toPercent(cpuTotal / 100)} />
+      <StatCard
+        icon={<Cpu aria-hidden="true" />}
+        title="CPU"
+        value={`${cpuTotal.toFixed(1)}%`}
+        action={
           <span className="text-[0.625rem] text-muted-foreground">
+            {cpu.coreCount} 核
+          </span>
+        }
+        progress={toPercent(cpuTotal / 100)}
+      >
+        <div className="flex flex-col gap-1 text-[0.625rem] text-muted-foreground">
+          <span>
             负载 {cpu.loadAverage.map((value) => value.toFixed(2)).join(" / ")}
           </span>
-          <span className="truncate text-[0.625rem] text-muted-foreground">
-            {system.chip}
-          </span>
-        </CardContent>
-      </Card>
+          <span className="truncate">{system.chip}</span>
+        </div>
+      </StatCard>
 
-      <Card size="sm" className="min-w-0">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-1.5 text-xs">
-            <MemoryStick className="size-3.5 text-muted-foreground" />
-            内存
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-2">
-          <div className="flex items-end justify-between gap-2">
-            <span className="text-lg font-medium tabular-nums">
-              {formatBytes(memory.used)}
-            </span>
-            <Badge
-              variant={memoryUsedRatio >= 0.85 ? "destructive" : "secondary"}
-            >
-              共 {formatBytes(memory.total)}
-            </Badge>
-          </div>
-          <Progress value={toPercent(memoryUsedRatio)} />
-          <span className="text-[0.625rem] text-muted-foreground">
+      <StatCard
+        icon={<MemoryStick aria-hidden="true" />}
+        title="内存"
+        value={formatBytes(memory.used)}
+        action={
+          <Badge
+            variant={memoryUsedRatio >= 0.85 ? "destructive" : "secondary"}
+          >
+            共 {formatBytes(memory.total)}
+          </Badge>
+        }
+        progress={toPercent(memoryUsedRatio)}
+      >
+        <div className="flex flex-col gap-1 text-[0.625rem] text-muted-foreground">
+          <span>
             联动 {formatBytes(memory.wired)} · 压缩{" "}
             {formatBytes(memory.compressed)}
           </span>
-          <span className="text-[0.625rem] text-muted-foreground">
+          <span>
             可用 {formatBytes(memory.free)} · 交换{" "}
             {formatBytes(memory.swapUsed)} / {formatBytes(memory.swapTotal)}
           </span>
-        </CardContent>
-      </Card>
+        </div>
+      </StatCard>
 
-      <Card size="sm" className="min-w-0">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-1.5 text-xs">
-            <HardDrive className="size-3.5 text-muted-foreground" />
-            磁盘
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-2">
-          {primaryDisk === null ? (
+      <StatCard
+        icon={<HardDrive aria-hidden="true" />}
+        title="磁盘"
+        value={primaryDisk ? formatBytes(primaryDisk.used) : "—"}
+        action={
+          primaryDisk ? (
             <span className="text-[0.625rem] text-muted-foreground">
-              读不到卷信息
+              {primaryDisk.name}
             </span>
+          ) : undefined
+        }
+        progress={
+          primaryDisk
+            ? toPercent(
+                primaryDisk.total === 0
+                  ? 0
+                  : primaryDisk.used / primaryDisk.total
+              )
+            : undefined
+        }
+      >
+        <div className="flex flex-col gap-1 text-[0.625rem] text-muted-foreground">
+          {primaryDisk === null ? (
+            <span>读不到卷信息</span>
           ) : (
-            <>
-              <div className="flex items-end justify-between gap-2">
-                <span className="text-lg font-medium tabular-nums">
-                  {formatBytes(primaryDisk.used)}
-                </span>
-                <span className="text-[0.625rem] text-muted-foreground">
-                  {primaryDisk.name}
-                </span>
-              </div>
-              <Progress
-                value={toPercent(
-                  primaryDisk.total === 0
-                    ? 0
-                    : primaryDisk.used / primaryDisk.total
-                )}
-              />
-              <span className="text-[0.625rem] text-muted-foreground">
-                共 {formatBytes(primaryDisk.total)} · 剩余{" "}
-                {formatBytes(primaryDisk.free)}
-              </span>
-            </>
+            <span>
+              共 {formatBytes(primaryDisk.total)} · 剩余{" "}
+              {formatBytes(primaryDisk.free)}
+            </span>
           )}
-          <span className="truncate text-[0.625rem] text-muted-foreground">
+          <span className="truncate">
             {disk.length > 1
               ? `另有 ${disk.length - 1} 个卷`
               : `挂载于 ${primaryDisk?.mount ?? "—"}`}
           </span>
-        </CardContent>
-      </Card>
+        </div>
+      </StatCard>
 
-      <Card size="sm" className="min-w-0">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-1.5 text-xs">
-            <Wifi className="size-3.5 text-muted-foreground" />
-            网络
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-2">
-          <div className="flex items-end justify-between gap-2">
-            <span className="flex items-center gap-1.5 text-lg font-medium tabular-nums">
-              <ArrowDown className="size-4 text-emerald-500" />
-              {formatRate(network.downloadRate)}
-            </span>
-            <span className="flex items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
-              <ArrowUp className="size-3.5 text-sky-500" />
-              {formatRate(network.uploadRate)}
-            </span>
-          </div>
-          <Progress
+      <StatCard
+        icon={<Wifi aria-hidden="true" />}
+        title="网络"
+        value={
+          <span className="flex items-center gap-1.5">
+            <ArrowDown className="size-4 text-emerald-500" />
+            {formatRate(network.downloadRate)}
+          </span>
+        }
+        action={
+          <span className="flex items-center gap-1 text-xs tabular-nums text-muted-foreground">
+            <ArrowUp className="size-3.5 text-sky-500" />
+            {formatRate(network.uploadRate)}
+          </span>
+        }
+      >
+        <div className="flex flex-col gap-2">
+          <StatCardProgress
             value={toPercent(network.downloadRate / NETWORK_FULL_SCALE)}
           />
-          <Progress
+          <StatCardProgress
             value={toPercent(network.uploadRate / NETWORK_FULL_SCALE)}
           />
           <span className="flex items-center gap-1 truncate text-[0.625rem] text-muted-foreground">
-            <Server className="size-3" />
+            <Server className="size-3 shrink-0" />
             {network.interfaceName} · {network.address}
           </span>
-        </CardContent>
-      </Card>
+        </div>
+      </StatCard>
     </div>
   )
 }

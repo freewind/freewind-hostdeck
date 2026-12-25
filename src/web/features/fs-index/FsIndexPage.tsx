@@ -1,3 +1,4 @@
+import { StatCard } from "@freewind-ui/components/stat-card"
 import {
   Alert,
   AlertDescription,
@@ -427,38 +428,26 @@ export const FsIndexPage = () => {
               </div>
             ) : status ? (
               <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-                <div className="rounded-md border p-2.5">
-                  <div className="text-xs text-muted-foreground">目录数</div>
-                  <div className="mt-1 font-mono text-base font-semibold">
-                    {status.dirCount.toLocaleString()}
-                  </div>
-                </div>
-                <div className="rounded-md border p-2.5">
-                  <div className="text-xs text-muted-foreground">文件数</div>
-                  <div className="mt-1 font-mono text-base font-semibold">
-                    {status.fileCount.toLocaleString()}
-                  </div>
-                </div>
-                <div className="rounded-md border p-2.5">
-                  <div className="text-xs text-muted-foreground">
-                    逻辑总大小
-                  </div>
-                  <div className="mt-1 font-mono text-base font-semibold">
-                    {formatBytes(status.totalSize)}
-                  </div>
-                </div>
-                <div className="rounded-md border p-2.5">
-                  <div className="text-xs text-muted-foreground">占盘大小</div>
-                  <div className="mt-1 font-mono text-base font-semibold">
-                    {formatBytes(status.totalAllocatedSize)}
-                  </div>
-                </div>
-                <div className="rounded-md border p-2.5">
-                  <div className="text-xs text-muted-foreground">索引体积</div>
-                  <div className="mt-1 font-mono text-base font-semibold">
-                    {formatBytes(status.indexSizeBytes)}
-                  </div>
-                </div>
+                <StatCard
+                  title="目录数"
+                  value={status.dirCount.toLocaleString()}
+                />
+                <StatCard
+                  title="文件数"
+                  value={status.fileCount.toLocaleString()}
+                />
+                <StatCard
+                  title="逻辑总大小"
+                  value={formatBytes(status.totalSize)}
+                />
+                <StatCard
+                  title="占盘大小"
+                  value={formatBytes(status.totalAllocatedSize)}
+                />
+                <StatCard
+                  title="索引体积"
+                  value={formatBytes(status.indexSizeBytes)}
+                />
               </div>
             ) : null}
 

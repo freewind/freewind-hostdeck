@@ -1,3 +1,4 @@
+import { StatCard } from "@freewind-ui/components/stat-card"
 import { Alert, AlertDescription } from "@freewind-ui/primitives/alert"
 import { Badge } from "@freewind-ui/primitives/badge"
 import {
@@ -204,62 +205,42 @@ export const OverviewTab = ({
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Card size="sm">
-          <CardHeader>
-            <CardDescription>区间总流量（筛选后）</CardDescription>
-            <CardTitle className="text-xl tabular-nums">
-              {formatBytes(overview.totalBytes)}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-wrap gap-1.5 text-xs text-muted-foreground">
-            <Badge variant="outline">
-              下载 {formatBytes(overview.downloadBytes)}
-            </Badge>
-            <Badge variant="outline">
-              上传 {formatBytes(overview.uploadBytes)}
-            </Badge>
-          </CardContent>
-        </Card>
+        <StatCard
+          title="区间总流量（筛选后）"
+          value={formatBytes(overview.totalBytes)}
+          badge={
+            <>
+              <Badge variant="outline">
+                下载 {formatBytes(overview.downloadBytes)}
+              </Badge>
+              <Badge variant="outline">
+                上传 {formatBytes(overview.uploadBytes)}
+              </Badge>
+            </>
+          }
+        />
 
-        <Card size="sm">
-          <CardHeader>
-            <CardDescription>目标地址与终端</CardDescription>
-            <CardTitle className="text-xl tabular-nums">
-              {overview.uniqueTargets} 个地址
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-xs text-muted-foreground">
-            {overview.uniqueSources} 台来源设备 · 捕获 {overview.connCount}{" "}
-            次新建连接
-          </CardContent>
-        </Card>
+        <StatCard
+          title="目标地址与终端"
+          value={`${overview.uniqueTargets} 个地址`}
+          description={`${overview.uniqueSources} 台来源设备 · 捕获 ${overview.connCount} 次新建连接`}
+        />
 
-        <Card size="sm">
-          <CardHeader>
-            <CardDescription>Mihomo 全局流量</CardDescription>
-            <CardTitle className="text-xl tabular-nums">
-              {formatBytes(globalTotal)}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-xs text-muted-foreground">
-            ↓{formatBytes(overview.globalDownloadBytes)} ↑
-            {formatBytes(overview.globalUploadBytes)}
-          </CardContent>
-        </Card>
+        <StatCard
+          title="Mihomo 全局流量"
+          value={formatBytes(globalTotal)}
+          description={`↓${formatBytes(overview.globalDownloadBytes)} ↑${formatBytes(overview.globalUploadBytes)}`}
+        />
 
-        <Card size="sm">
-          <CardHeader>
-            <CardDescription>快照捕获覆盖率</CardDescription>
-            <CardTitle className="text-xl tabular-nums">
-              {coveragePct === null ? "—" : `${coveragePct.toFixed(1)}%`}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-xs text-muted-foreground">
-            {coveragePct === null
+        <StatCard
+          title="快照捕获覆盖率"
+          value={coveragePct === null ? "—" : `${coveragePct.toFixed(1)}%`}
+          description={
+            coveragePct === null
               ? "尚无流量基线"
-              : "已记录明细 / Mihomo 全局总量"}
-          </CardContent>
-        </Card>
+              : "已记录明细 / Mihomo 全局总量"
+          }
+        />
       </div>
 
       <Card size="sm">

@@ -1,3 +1,4 @@
+import { StatCard } from "@freewind-ui/components/stat-card"
 import {
   Alert,
   AlertDescription,
@@ -5,7 +6,6 @@ import {
 } from "@freewind-ui/primitives/alert"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
-import { Card, CardContent } from "@freewind-ui/primitives/card"
 import {
   Empty,
   EmptyDescription,
@@ -297,46 +297,33 @@ export const ToolsPage = () => {
 
         {summary ? (
           <div className="grid shrink-0 grid-cols-2 gap-2 sm:grid-cols-4">
-            <Card size="sm">
-              <CardContent className="flex flex-col gap-0.5 py-2.5">
-                <span className="text-xs text-muted-foreground">
-                  适用工具总数
-                </span>
-                <span className="font-mono text-lg font-semibold">
-                  {summary.total}
-                </span>
-              </CardContent>
-            </Card>
-            <Card size="sm">
-              <CardContent className="flex flex-col gap-0.5 py-2.5">
-                <span className="text-xs text-muted-foreground">已安装</span>
-                <span className="font-mono text-lg font-semibold text-emerald-600 dark:text-emerald-400">
+            <StatCard title="适用工具总数" value={summary.total} />
+            <StatCard
+              title="已安装"
+              value={
+                <span className="text-emerald-600 dark:text-emerald-400">
                   {summary.installed}
                 </span>
-              </CardContent>
-            </Card>
-            <Card size="sm">
-              <CardContent className="flex flex-col gap-0.5 py-2.5">
-                <span className="text-xs text-muted-foreground">未安装</span>
+              }
+            />
+            <StatCard
+              title="未安装"
+              value={
                 <span
                   className={
                     summary.missing > 0
-                      ? "font-mono text-lg font-semibold text-amber-600 dark:text-amber-400"
-                      : "font-mono text-lg font-semibold"
+                      ? "text-amber-600 dark:text-amber-400"
+                      : undefined
                   }
                 >
                   {summary.missing}
                 </span>
-              </CardContent>
-            </Card>
-            <Card size="sm">
-              <CardContent className="flex flex-col gap-0.5 py-2.5">
-                <span className="text-xs text-muted-foreground">项目依赖</span>
-                <span className="font-mono text-lg font-semibold">
-                  {summary.projectInstalled}/{summary.projectTotal}
-                </span>
-              </CardContent>
-            </Card>
+              }
+            />
+            <StatCard
+              title="项目依赖"
+              value={`${summary.projectInstalled}/${summary.projectTotal}`}
+            />
           </div>
         ) : null}
 
