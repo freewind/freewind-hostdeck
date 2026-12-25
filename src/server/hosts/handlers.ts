@@ -19,6 +19,11 @@ import {
 import { type HostProbeFn, probeRemoteHost } from "./probe"
 import { fetchHostWithRelay } from "./relay"
 import { type HostStore, toRemoteHostSummary } from "./store"
+import {
+  applyIncomingSyncSnapshot,
+  buildLocalSyncSnapshot,
+  pushSyncSnapshot,
+} from "./sync"
 
 const respondHostError = (
   c: Parameters<typeof respondPublicError>[0],
@@ -77,6 +82,8 @@ export const createHostsApp = (options: {
           iconColor: body.iconColor,
           networkKind: body.networkKind,
         })
+        store.bumpSyncVersion()
+        void pushSyncSnapshot(store, lanScanner.getPort())
         return c.json(
           await buildLocalHostInfo(store, lanScanner.getPort()),
           200
@@ -93,6 +100,8 @@ export const createHostsApp = (options: {
         const failedHosts: { name: string; reason: string }[] = []
 
         if (!body.fromSync) {
+          store.bumpSyncVersion()
+          void pushSyncSnapshot(store, lanScanner.getPort())
           const remotes = store.listRemoteHosts().filter((item) => item.enabled)
           const settled = await Promise.allSettled(
             remotes.map(async (remote) => {
@@ -136,6 +145,29 @@ export const createHostsApp = (options: {
         }
 
         return c.json({ order, syncedHosts, failedHosts }, 200)
+      } catch (error) {
+        return respondHostError(c, error)
+      }
+    })
+    .openapi(hostsRoutes.getHostSync, async (c) => {
+      try {
+        return c.json(
+          await buildLocalSyncSnapshot(store, lanScanner.getPort()),
+          200
+        )
+      } catch (error) {
+        return c.json(publicSystemError(error).body, 500)
+      }
+    })
+    .openapi(hostsRoutes.putHostSync, async (c) => {
+      const body = c.req.valid("json")
+      try {
+        const result = await applyIncomingSyncSnapshot(
+          store,
+          lanScanner.getPort(),
+          body
+        )
+        return c.json(result, 200)
       } catch (error) {
         return respondHostError(c, error)
       }
@@ -217,6 +249,8 @@ export const createHostsApp = (options: {
           iconColor: body.iconColor ?? null,
           networkKind: body.networkKind ?? null,
         })
+        store.bumpSyncVersion()
+        void pushSyncSnapshot(store, lanScanner.getPort())
         return c.json(toRemoteHostSummary(created), 201)
       } catch (error) {
         return respondHostError(c, error)
@@ -264,6 +298,8 @@ export const createHostsApp = (options: {
         if (!updated) {
           throw new PublicOperationError(404, "目标主机不存在")
         }
+        store.bumpSyncVersion()
+        void pushSyncSnapshot(store, lanScanner.getPort())
         return c.json(toRemoteHostSummary(updated), 200)
       } catch (error) {
         return respondHostError(c, error)
@@ -276,6 +312,8 @@ export const createHostsApp = (options: {
         if (!removed) {
           throw new PublicOperationError(404, "目标主机不存在")
         }
+        store.bumpSyncVersion()
+        void pushSyncSnapshot(store, lanScanner.getPort())
         return c.json({ message: "已删除远程主机" }, 200)
       } catch (error) {
         return respondHostError(c, error)

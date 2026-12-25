@@ -6,10 +6,12 @@ import {
   HostBeaconResponseSchema,
   HostIdentityResponseSchema,
   HostIdPathParamsSchema,
+  HostSyncSnapshotSchema,
   HostsDiscoverResponseSchema,
   HostsOverviewResponseSchema,
   HostTestResultSchema,
   LocalHostInfoSchema,
+  PutHostSyncResponseSchema,
   RemoteHostSummarySchema,
   TestHostBodySchema,
   UpdateHostBodySchema,
@@ -48,6 +50,25 @@ export const hostsRoutes = {
     request: { body: jsonBody(UpdateHostOrderBodySchema) },
     responses: {
       200: jsonContent(UpdateHostOrderResponseSchema, "同步结果"),
+      ...hostErrors,
+    },
+  }),
+  getHostSync: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.hostsSync),
+    summary: "获取主机配置同步快照",
+    responses: {
+      200: jsonContent(HostSyncSnapshotSchema, "同步快照"),
+      ...internalError,
+    },
+  }),
+  putHostSync: createRoute({
+    method: "put",
+    path: toOpenApiPath(ApiPath.hostsSync),
+    summary: "接收并按版本号应用主机配置同步快照",
+    request: { body: jsonBody(HostSyncSnapshotSchema) },
+    responses: {
+      200: jsonContent(PutHostSyncResponseSchema, "同步应用结果"),
       ...hostErrors,
     },
   }),

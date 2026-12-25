@@ -6,6 +6,7 @@ export const ApiPath = {
   hosts: `${API_BASE}/hosts`,
   hostsLocal: `${API_BASE}/hosts/local`,
   hostsOrder: `${API_BASE}/hosts/order`,
+  hostsSync: `${API_BASE}/hosts/sync`,
   hostsDiscover: `${API_BASE}/hosts/discover`,
   hostsBeacon: `${API_BASE}/hosts/beacon`,
   hostsTest: `${API_BASE}/hosts/test`,

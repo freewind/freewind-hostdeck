@@ -198,3 +198,28 @@ export const UpdateHostOrderResponseSchema = z.object({
     })
   ),
 })
+
+export const HostSyncItemSchema = z.object({
+  host: z.string().min(1).max(HOST_LIMITS.maxHostLength),
+  port: z.number().int().min(HOST_LIMITS.minPort).max(HOST_LIMITS.maxPort),
+  name: z.string().trim().min(1).max(HOST_LIMITS.maxNameLength),
+  source: HostSourceSchema,
+  enabled: z.boolean(),
+  position: z.number().int().min(0),
+  expiresAt: z.number().int().nullable(),
+  icon: HostIconKeySchema.nullable(),
+  iconColor: HostIconColorSchema.nullable(),
+  networkKind: HostNetworkKindSchema.nullable(),
+})
+
+export const HostSyncSnapshotSchema = z.object({
+  version: z.number().int().min(0),
+  hosts: z.array(HostSyncItemSchema),
+  /** 按 host:port 存储的统一主机顺序。 */
+  hostOrder: z.array(z.string().min(1)).max(HOST_LIMITS.maxRemoteHosts + 8),
+})
+
+export const PutHostSyncResponseSchema = z.object({
+  applied: z.boolean(),
+  version: z.number().int().min(0),
+})

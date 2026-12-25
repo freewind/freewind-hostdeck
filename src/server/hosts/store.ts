@@ -4,7 +4,12 @@ import os from "node:os"
 import path from "node:path"
 import { DatabaseSync } from "node:sqlite"
 import { SETTINGS_DATABASE_FILE } from "@server/env"
-import type { HostSource, RemoteHostSummary } from "@shared/api-contract"
+import type {
+  HostSource,
+  HostSyncItem,
+  HostSyncSnapshot,
+  RemoteHostSummary,
+} from "@shared/api-contract"
 import {
   HOST_LIMITS,
   type HostIconColorKey,
@@ -81,6 +86,7 @@ const SCHEMA = `
     icon_color TEXT,
     network_kind TEXT,
     host_order_json TEXT,
+    sync_version INTEGER NOT NULL DEFAULT 0,
     updated_at INTEGER NOT NULL
   );
   CREATE TABLE IF NOT EXISTS host_remote (
@@ -194,10 +200,11 @@ export class HostStore {
           icon_color TEXT,
           network_kind TEXT,
           host_order_json TEXT,
+          sync_version INTEGER NOT NULL DEFAULT 0,
           updated_at INTEGER NOT NULL
         );
-        INSERT INTO host_local_settings_migrated (id, instance_id, display_name, expires_at, icon, icon_color, network_kind, host_order_json, updated_at)
-          SELECT id, instance_id, display_name, NULL, NULL, NULL, NULL, NULL, updated_at FROM host_local_settings;
+        INSERT INTO host_local_settings_migrated (id, instance_id, display_name, expires_at, icon, icon_color, network_kind, host_order_json, sync_version, updated_at)
+          SELECT id, instance_id, display_name, NULL, NULL, NULL, NULL, NULL, 0, updated_at FROM host_local_settings;
         DROP TABLE host_local_settings;
         ALTER TABLE host_local_settings_migrated RENAME TO host_local_settings;
         COMMIT;
@@ -224,6 +231,11 @@ export class HostStore {
       if (!localCols.includes("host_order_json")) {
         this.db.exec(
           "ALTER TABLE host_local_settings ADD COLUMN host_order_json TEXT;"
+        )
+      }
+      if (!localCols.includes("sync_version")) {
+        this.db.exec(
+          "ALTER TABLE host_local_settings ADD COLUMN sync_version INTEGER NOT NULL DEFAULT 0;"
         )
       }
     }
@@ -602,6 +614,199 @@ export class HostStore {
       throw error
     }
     return normalized
+  }
+
+  getSyncVersion(): number {
+    this.getLocalSettings()
+    const row = this.db
+      .prepare("SELECT sync_version FROM host_local_settings WHERE id = ?")
+      .get(LOCAL_HOST_ID) as { sync_version: number } | undefined
+    return row?.sync_version ?? 0
+  }
+
+  /** 本地配置变更时递增单调版本号，不依赖跨机系统时间一致。 */
+  bumpSyncVersion(): number {
+    const next = this.getSyncVersion() + 1
+    this.db
+      .prepare(
+        "UPDATE host_local_settings SET sync_version = ?, updated_at = ? WHERE id = ?"
+      )
+      .run(next, Date.now(), LOCAL_HOST_ID)
+    return next
+  }
+
+  /** 构建按 host:port 对齐的整份配置快照（包含本机与全部远程主机）。 */
+  buildSyncSnapshot(
+    localAddress: { host: string; port: number } | null
+  ): HostSyncSnapshot {
+    const local = this.getLocalSettings()
+    const version = this.getSyncVersion()
+    const remotes = this.listRemoteHosts()
+    const keyToAddr = new Map<string, string>()
+
+    const hosts: HostSyncItem[] = []
+    if (localAddress) {
+      const addr = `${localAddress.host}:${localAddress.port}`
+      keyToAddr.set(local.instanceId, addr)
+      keyToAddr.set(LOCAL_HOST_ID, addr)
+      keyToAddr.set(addr, addr)
+      hosts.push({
+        host: localAddress.host,
+        port: localAddress.port,
+        name: local.displayName,
+        source: "manual",
+        enabled: true,
+        position: 0,
+        expiresAt: local.expiresAt,
+        icon: local.icon,
+        iconColor: local.iconColor,
+        networkKind: local.networkKind,
+      })
+    }
+
+    for (const remote of remotes) {
+      const addr = `${remote.host}:${remote.port}`
+      if (
+        localAddress &&
+        addr === `${localAddress.host}:${localAddress.port}`
+      ) {
+        continue
+      }
+      if (remote.instanceId) keyToAddr.set(remote.instanceId, addr)
+      keyToAddr.set(remote.id, addr)
+      keyToAddr.set(addr, addr)
+      hosts.push({
+        host: remote.host,
+        port: remote.port,
+        name: remote.name,
+        source: remote.source,
+        enabled: remote.enabled,
+        position: remote.position,
+        expiresAt: remote.expiresAt,
+        icon: remote.icon,
+        iconColor: remote.iconColor,
+        networkKind: remote.networkKind,
+      })
+    }
+
+    const hostOrder = [
+      ...new Set(this.getHostOrder().map((key) => keyToAddr.get(key) ?? key)),
+    ]
+    return { version, hosts, hostOrder }
+  }
+
+  /** 按版本号整份覆盖本地配置：incoming.version > local.version 时生效。 */
+  applySyncSnapshot(
+    snapshot: HostSyncSnapshot,
+    localAddresses: ReadonlySet<string>
+  ): { applied: boolean; version: number } {
+    const currentVersion = this.getSyncVersion()
+    if (snapshot.version <= currentVersion) {
+      return { applied: false, version: currentVersion }
+    }
+
+    const now = Date.now()
+    const existingRemotes = this.listRemoteHosts()
+    const existingByAddr = new Map(
+      existingRemotes.map((item) => [`${item.host}:${item.port}`, item])
+    )
+    const incomingRemoteAddrs = new Set<string>()
+
+    this.db.exec("BEGIN;")
+    try {
+      const insertStmt = this.db.prepare(
+        `INSERT INTO host_remote (
+          id, name, host, port, source, instance_id, enabled, position, expires_at, icon, icon_color, network_kind, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      const updateStmt = this.db.prepare(
+        `UPDATE host_remote
+         SET name = ?, source = ?, enabled = ?, position = ?, expires_at = ?, icon = ?, icon_color = ?, network_kind = ?, updated_at = ?
+         WHERE id = ?`
+      )
+
+      for (const item of snapshot.hosts) {
+        const addr = `${item.host}:${item.port}`
+        if (localAddresses.has(addr)) {
+          this.db
+            .prepare(
+              `UPDATE host_local_settings
+               SET display_name = ?, expires_at = ?, icon = ?, icon_color = ?, network_kind = ?, updated_at = ?
+               WHERE id = ?`
+            )
+            .run(
+              item.name,
+              item.expiresAt,
+              item.icon,
+              item.iconColor,
+              item.networkKind,
+              now,
+              LOCAL_HOST_ID
+            )
+          continue
+        }
+        incomingRemoteAddrs.add(addr)
+        const existing = existingByAddr.get(addr)
+        if (existing) {
+          updateStmt.run(
+            item.name,
+            item.source,
+            item.enabled ? 1 : 0,
+            item.position,
+            item.expiresAt,
+            item.icon,
+            item.iconColor,
+            item.networkKind,
+            now,
+            existing.id
+          )
+        } else {
+          insertStmt.run(
+            randomUUID(),
+            item.name,
+            item.host,
+            item.port,
+            item.source,
+            null,
+            item.enabled ? 1 : 0,
+            item.position,
+            item.expiresAt,
+            item.icon,
+            item.iconColor,
+            item.networkKind,
+            now,
+            now
+          )
+        }
+      }
+
+      const deleteStmt = this.db.prepare("DELETE FROM host_remote WHERE id = ?")
+      for (const existing of existingRemotes) {
+        const addr = `${existing.host}:${existing.port}`
+        if (!incomingRemoteAddrs.has(addr)) {
+          deleteStmt.run(existing.id)
+        }
+      }
+
+      this.db
+        .prepare(
+          `UPDATE host_local_settings
+           SET host_order_json = ?, sync_version = ?, updated_at = ?
+           WHERE id = ?`
+        )
+        .run(
+          JSON.stringify(snapshot.hostOrder),
+          snapshot.version,
+          now,
+          LOCAL_HOST_ID
+        )
+      this.db.exec("COMMIT;")
+    } catch (error) {
+      this.db.exec("ROLLBACK;")
+      throw error
+    }
+
+    return { applied: true, version: snapshot.version }
   }
 }
 

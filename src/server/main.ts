@@ -21,6 +21,8 @@ import {
   resolveServerPort,
   WEB_DIST_DIR,
 } from "./env"
+import { getHostStore } from "./hosts/store"
+import { reconcileSyncWithPeers } from "./hosts/sync"
 import { createSchedulesRuntime } from "./schedules/handlers"
 import { createTaskRuntime } from "./tasks/runtime"
 
@@ -103,6 +105,11 @@ export const startServer = async (
       }),
     })
     schedules.scheduler.start()
+    // 启动后延迟 5s 等网卡/WireGuard 就绪，向其他启用主机拉取最新配置并回推落后节点。
+    const syncTimer = setTimeout(() => {
+      void reconcileSyncWithPeers(getHostStore(), port)
+    }, 5_000)
+    syncTimer.unref()
     // 禁止后台定时主动触发全盘索引扫描，仅保留手动触发入口。
   })
   server.on("connection", (socket) => {
