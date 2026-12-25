@@ -1,5 +1,6 @@
 import { InputModeToggle } from "@freewind-ui/components/input-mode-toggle"
 import { Button } from "@freewind-ui/primitives/button"
+import { Input } from "@freewind-ui/primitives/input"
 import { ScrollArea } from "@freewind-ui/primitives/scroll-area"
 import {
   Sidebar,
@@ -12,6 +13,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@freewind-ui/primitives/sidebar"
+import { HighlightText } from "@web/components/custom/HighlightText"
 import {
   Activity,
   Blocks,
@@ -25,35 +27,112 @@ import {
   type LucideIcon,
   PanelLeftClose,
   Plug,
+  Search,
   ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
   Waypoints,
   Wrench,
 } from "lucide-react"
-import type { ReactNode } from "react"
+import { type ReactNode, useEffect, useRef, useState } from "react"
 import { GLOBAL_PAGE_LABELS, type GlobalPageKey } from "./pages"
 
 const GLOBAL_ITEMS: readonly {
   key: GlobalPageKey
   label: string
   icon: LucideIcon
+  keywords: readonly string[]
 }[] = [
-  { key: "overview", label: GLOBAL_PAGE_LABELS.overview, icon: LayoutGrid },
-  { key: "hosts", label: GLOBAL_PAGE_LABELS.hosts, icon: SlidersHorizontal },
-  { key: "hardware", label: GLOBAL_PAGE_LABELS.hardware, icon: CircuitBoard },
-  { key: "disks", label: GLOBAL_PAGE_LABELS.disks, icon: HardDrive },
-  { key: "files", label: GLOBAL_PAGE_LABELS.files, icon: FolderSync },
-  { key: "fs-index", label: GLOBAL_PAGE_LABELS["fs-index"], icon: Database },
-  { key: "network", label: GLOBAL_PAGE_LABELS.network, icon: Globe },
-  { key: "services", label: GLOBAL_PAGE_LABELS.services, icon: Activity },
-  { key: "ports", label: GLOBAL_PAGE_LABELS.ports, icon: Plug },
-  { key: "security", label: GLOBAL_PAGE_LABELS.security, icon: ShieldCheck },
-  { key: "features", label: GLOBAL_PAGE_LABELS.features, icon: Blocks },
-  { key: "tools", label: GLOBAL_PAGE_LABELS.tools, icon: Wrench },
-  { key: "speedtest", label: GLOBAL_PAGE_LABELS.speedtest, icon: Gauge },
-  { key: "alerts", label: GLOBAL_PAGE_LABELS.alerts, icon: ShieldAlert },
-  { key: "topology", label: GLOBAL_PAGE_LABELS.topology, icon: Waypoints },
+  {
+    key: "overview",
+    label: GLOBAL_PAGE_LABELS.overview,
+    icon: LayoutGrid,
+    keywords: ["overview", "zonglan", "zl", "dashboard"],
+  },
+  {
+    key: "hosts",
+    label: GLOBAL_PAGE_LABELS.hosts,
+    icon: SlidersHorizontal,
+    keywords: ["hosts", "zhuji", "zj", "guanli", "gl"],
+  },
+  {
+    key: "hardware",
+    label: GLOBAL_PAGE_LABELS.hardware,
+    icon: CircuitBoard,
+    keywords: ["hardware", "yingjian", "yj", "cpu", "mem"],
+  },
+  {
+    key: "disks",
+    label: GLOBAL_PAGE_LABELS.disks,
+    icon: HardDrive,
+    keywords: ["disks", "disk", "yingpan", "yp", "kongjian", "storage", "df"],
+  },
+  {
+    key: "files",
+    label: GLOBAL_PAGE_LABELS.files,
+    icon: FolderSync,
+    keywords: ["files", "wenjian", "wj", "sync"],
+  },
+  {
+    key: "fs-index",
+    label: GLOBAL_PAGE_LABELS["fs-index"],
+    icon: Database,
+    keywords: ["index", "fsidx", "suoyin", "sy", "search"],
+  },
+  {
+    key: "network",
+    label: GLOBAL_PAGE_LABELS.network,
+    icon: Globe,
+    keywords: ["network", "net", "wangluo", "wl", "dns", "ip"],
+  },
+  {
+    key: "services",
+    label: GLOBAL_PAGE_LABELS.services,
+    icon: Activity,
+    keywords: ["services", "fuwu", "fw", "juzhen"],
+  },
+  {
+    key: "ports",
+    label: GLOBAL_PAGE_LABELS.ports,
+    icon: Plug,
+    keywords: ["ports", "port", "duankou", "dk", "juzhen"],
+  },
+  {
+    key: "security",
+    label: GLOBAL_PAGE_LABELS.security,
+    icon: ShieldCheck,
+    keywords: ["security", "anquan", "aq", "jixian"],
+  },
+  {
+    key: "features",
+    label: GLOBAL_PAGE_LABELS.features,
+    icon: Blocks,
+    keywords: ["features", "gongneng", "gn", "juzhen"],
+  },
+  {
+    key: "tools",
+    label: GLOBAL_PAGE_LABELS.tools,
+    icon: Wrench,
+    keywords: ["tools", "gongju", "gj", "cli"],
+  },
+  {
+    key: "speedtest",
+    label: GLOBAL_PAGE_LABELS.speedtest,
+    icon: Gauge,
+    keywords: ["speedtest", "speed", "cesu", "cs"],
+  },
+  {
+    key: "alerts",
+    label: GLOBAL_PAGE_LABELS.alerts,
+    icon: ShieldAlert,
+    keywords: ["alerts", "alert", "gaojing", "gj", "yichang"],
+  },
+  {
+    key: "topology",
+    label: GLOBAL_PAGE_LABELS.topology,
+    icon: Waypoints,
+    keywords: ["topology", "topo", "tuopu", "tp", "wangluo"],
+  },
 ]
 
 type GlobalSidebarProps = {
@@ -72,6 +151,25 @@ export const GlobalSidebar = ({
   hostSlot,
 }: GlobalSidebarProps) => {
   const { isMobile, setOpen, setOpenMobile } = useSidebar()
+  const [searchQuery, setSearchQuery] = useState("")
+  const searchInputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    const input = searchInputRef.current
+    if (!input || input.getClientRects().length === 0) return
+    input.focus()
+  }, [])
+
+  const trimmedQuery = searchQuery.trim().toLowerCase()
+  const searching = trimmedQuery.length > 0
+  const filteredItems = searching
+    ? GLOBAL_ITEMS.filter(
+        (item) =>
+          item.label.toLowerCase().includes(trimmedQuery) ||
+          item.key.toLowerCase().includes(trimmedQuery) ||
+          item.keywords.some((kw) => kw.toLowerCase().includes(trimmedQuery))
+      )
+    : GLOBAL_ITEMS
 
   const handleSelect = (page: GlobalPageKey): void => {
     onSelect(page)
@@ -114,26 +212,50 @@ export const GlobalSidebar = ({
         {hostSlot}
       </SidebarHeader>
 
+      <div className="border-b px-2.5 py-2">
+        <Input
+          ref={searchInputRef}
+          size="sm"
+          aria-label="搜索页面"
+          placeholder="搜索页面…"
+          value={searchQuery}
+          onChange={(event) => setSearchQuery(event.target.value)}
+          onClear={() => setSearchQuery("")}
+          clearLabel="清空搜索"
+          startAddon={<Search aria-hidden="true" />}
+          clearable
+        />
+      </div>
+
       <SidebarContent className="overflow-hidden p-0">
         <ScrollArea className="min-h-0 flex-1">
           <div className="flex flex-col pb-4">
-            <SidebarGroup>
-              <SidebarGroupLabel>全局视角</SidebarGroupLabel>
-              <SidebarMenu>
-                {GLOBAL_ITEMS.map((item) => (
-                  <SidebarMenuItem key={item.key}>
-                    <SidebarMenuButton
-                      isActive={active === item.key}
-                      tooltip={item.label}
-                      onClick={() => handleSelect(item.key)}
-                    >
-                      <item.icon />
-                      <span>{item.label}</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
-            </SidebarGroup>
+            {searching && filteredItems.length === 0 ? (
+              <div className="px-4 py-6 text-center text-xs text-muted-foreground">
+                未找到匹配「{searchQuery.trim()}」的页面
+              </div>
+            ) : (
+              <SidebarGroup>
+                <SidebarGroupLabel>全局视角</SidebarGroupLabel>
+                <SidebarMenu>
+                  {filteredItems.map((item) => (
+                    <SidebarMenuItem key={item.key}>
+                      <SidebarMenuButton
+                        isActive={active === item.key}
+                        tooltip={item.label}
+                        onClick={() => handleSelect(item.key)}
+                      >
+                        <item.icon />
+                        <HighlightText
+                          text={item.label}
+                          keyword={searchQuery}
+                        />
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ))}
+                </SidebarMenu>
+              </SidebarGroup>
+            )}
           </div>
         </ScrollArea>
       </SidebarContent>
