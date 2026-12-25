@@ -1,3 +1,7 @@
+import {
+  RichTable,
+  type RichTableColumn,
+} from "@freewind-ui/components/rich-table"
 import { StatCard } from "@freewind-ui/components/stat-card"
 import {
   Alert,
@@ -37,13 +41,14 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@freewind-ui/primitives/tooltip"
-import type { DiskVolume } from "@shared/api-contract"
+import type { DiskVolume, ProcessInfo } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
 import { useNavigate } from "@tanstack/react-router"
 import { PageHeader } from "@web/components/custom/PageHeader"
 import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { AiAssistantButton } from "@web/features/ai-assistant/AiAssistantButton"
 import { buildAiAssistantContext } from "@web/features/ai-assistant/context"
+import type { ProcessSortKey } from "@web/features/dashboard/store"
 import { useDashboard } from "@web/features/dashboard/useDashboard"
 import { cn } from "@web/lib/utils"
 import {
@@ -58,6 +63,89 @@ import {
 import type { ReactNode } from "react"
 
 /** 端口卡只做摘要：完整列表在「网络管理 → 端口管理」，卡片里不再自己滚。 */
+const PROCESS_COLUMNS: RichTableColumn<ProcessInfo>[] = [
+  {
+    key: "name",
+    header: "进程",
+    width: 140,
+    minWidth: 96,
+    sortable: true,
+    hideable: false,
+    sortValue: (item) => item.name,
+    cell: (item) => (
+      <span className="block truncate font-medium">{item.name}</span>
+    ),
+  },
+  {
+    key: "pid",
+    header: "PID",
+    width: 72,
+    minWidth: 60,
+    align: "right",
+    cell: (item) => (
+      <span className="whitespace-nowrap text-muted-foreground tabular-nums">
+        {item.pid}
+      </span>
+    ),
+  },
+  {
+    key: "user",
+    header: "用户",
+    width: 96,
+    minWidth: 72,
+    cell: (item) => (
+      <span className="block truncate text-muted-foreground">{item.user}</span>
+    ),
+  },
+  {
+    key: "cpu",
+    header: "CPU",
+    width: 78,
+    minWidth: 68,
+    align: "right",
+    sortable: true,
+    sortValue: (item) => item.cpu,
+    cell: (item) => (
+      <span className="whitespace-nowrap tabular-nums">
+        {item.cpu.toFixed(1)}%
+      </span>
+    ),
+  },
+  {
+    key: "memory",
+    header: "内存",
+    width: 92,
+    minWidth: 80,
+    align: "right",
+    sortable: true,
+    sortValue: (item) => item.memory,
+    cell: (item) => (
+      <span className="whitespace-nowrap tabular-nums">
+        {formatBytes(item.memory)}
+      </span>
+    ),
+  },
+  {
+    key: "command",
+    header: "命令",
+    minWidth: 160,
+    resizable: false,
+    cell: (item) => (
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <span className="block truncate text-xs text-muted-foreground">
+              {item.command}
+            </span>
+          }
+        />
+        <TooltipContent className="max-w-lg break-all">
+          {item.command}
+        </TooltipContent>
+      </Tooltip>
+    ),
+  },
+]
 const PORT_SUMMARY_LIMIT = 6
 
 export const DashboardPage = ({ expirySlot }: { expirySlot?: ReactNode }) => {
@@ -362,89 +450,42 @@ export const DashboardPage = ({ expirySlot }: { expirySlot?: ReactNode }) => {
             </CardHeader>
             <Separator />
             <CardContent className="p-0">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-[1%] whitespace-nowrap">
-                      <SortButton
-                        label="进程"
-                        active={model.processSortKey === "name"}
-                        descending={model.processDescending}
-                        onClick={() => model.setProcessSort("name")}
-                      />
-                    </TableHead>
-                    <TableHead className="w-[1%] whitespace-nowrap">
-                      PID
-                    </TableHead>
-                    <TableHead className="w-[1%] whitespace-nowrap">
-                      用户
-                    </TableHead>
-                    <TableHead className="w-[1%] text-right whitespace-nowrap">
-                      <SortButton
-                        label="CPU"
-                        active={model.processSortKey === "cpu"}
-                        descending={model.processDescending}
-                        onClick={() => model.setProcessSort("cpu")}
-                      />
-                    </TableHead>
-                    <TableHead className="w-[1%] text-right whitespace-nowrap">
-                      <SortButton
-                        label="内存"
-                        active={model.processSortKey === "memory"}
-                        descending={model.processDescending}
-                        onClick={() => model.setProcessSort("memory")}
-                      />
-                    </TableHead>
-                    <TableHead className="w-full">命令</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {model.processes.map((item) => (
-                    <TableRow key={item.pid}>
-                      <TableCell className="font-medium">{item.name}</TableCell>
-                      <TableCell className="text-muted-foreground tabular-nums">
-                        {item.pid}
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">
-                        {item.user}
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {item.cpu.toFixed(1)}%
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {formatBytes(item.memory)}
-                      </TableCell>
-                      <TableCell className="max-w-0 truncate text-xs text-muted-foreground">
-                        <Tooltip>
-                          <TooltipTrigger
-                            render={
-                              <span className="block truncate">
-                                {item.command}
-                              </span>
-                            }
-                          />
-                          <TooltipContent className="max-w-lg break-all">
-                            {item.command}
-                          </TooltipContent>
-                        </Tooltip>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-              {model.processes.length === 0 ? (
-                <Empty>
-                  <EmptyHeader>
-                    <EmptyMedia variant="icon">
-                      <Cpu />
-                    </EmptyMedia>
-                    <EmptyTitle>暂无进程数据</EmptyTitle>
-                    <EmptyDescription>
-                      等一次采样完成，这里会列出占用最高的进程。
-                    </EmptyDescription>
-                  </EmptyHeader>
-                </Empty>
-              ) : null}
+              <RichTable
+                rows={model.processes}
+                columns={PROCESS_COLUMNS}
+                getRowKey={(item) => String(item.pid)}
+                stickyHeader={false}
+                sort={{
+                  key: model.processSortKey,
+                  direction: model.processDescending ? "desc" : "asc",
+                }}
+                onSortChange={(next) => {
+                  if (!next) return
+                  if (
+                    next.key === "name" ||
+                    next.key === "cpu" ||
+                    next.key === "memory"
+                  ) {
+                    model.setProcessSort(
+                      next.key as ProcessSortKey,
+                      next.direction === "desc"
+                    )
+                  }
+                }}
+                emptyText={
+                  <Empty>
+                    <EmptyHeader>
+                      <EmptyMedia variant="icon">
+                        <Cpu />
+                      </EmptyMedia>
+                      <EmptyTitle>暂无进程数据</EmptyTitle>
+                      <EmptyDescription>
+                        等一次采样完成，这里会列出占用最高的进程。
+                      </EmptyDescription>
+                    </EmptyHeader>
+                  </Empty>
+                }
+              />
             </CardContent>
           </Card>
 
@@ -549,30 +590,6 @@ const VolumeRow = (props: { volume: DiskVolume }) => {
       </span>
       <Progress value={usage} />
     </div>
-  )
-}
-
-type SortButtonProps = {
-  label: string
-  active: boolean
-  descending: boolean
-  onClick: () => void
-}
-
-const SortButton = (props: SortButtonProps) => {
-  const { label, active, descending, onClick } = props
-  return (
-    <Button
-      size="sm"
-      variant={active ? "secondary" : "ghost"}
-      className="-ml-2"
-      onClick={onClick}
-    >
-      {label}
-      {active ? (
-        <span className="text-[0.625rem]">{descending ? "▼" : "▲"}</span>
-      ) : null}
-    </Button>
   )
 }
 

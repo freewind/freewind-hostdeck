@@ -16,7 +16,7 @@ type DashboardLocalState = {
 
   setPaused: (paused: boolean) => void
   togglePaused: () => void
-  setProcessSort: (key: ProcessSortKey) => void
+  setProcessSort: (key: ProcessSortKey, descending?: boolean) => void
 }
 
 export const useDashboardLocalStore = create<DashboardLocalState>((set) => ({
@@ -26,10 +26,12 @@ export const useDashboardLocalStore = create<DashboardLocalState>((set) => ({
 
   setPaused: (paused) => set({ paused }),
   togglePaused: () => set((state) => ({ paused: !state.paused })),
-  setProcessSort: (key) =>
+  setProcessSort: (key, descending) =>
     set((state) =>
-      state.processSortKey === key
-        ? { processDescending: !state.processDescending }
-        : { processSortKey: key, processDescending: true }
+      descending !== undefined
+        ? { processSortKey: key, processDescending: descending }
+        : state.processSortKey === key
+          ? { processDescending: !state.processDescending }
+          : { processSortKey: key, processDescending: true }
     ),
 }))
