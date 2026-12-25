@@ -3,6 +3,7 @@ import type { Env, Hono, Schema } from "hono"
 import type { aiAssistantRoutes } from "./routes/ai-assistant"
 import type { aiCallRoutes } from "./routes/ai-call"
 import type { aiTopicRoutes } from "./routes/ai-topic"
+import type { androidRoutes } from "./routes/android"
 import type { appsRoutes } from "./routes/apps"
 import type { caddyRoutes } from "./routes/caddy"
 import type { certificatesRoutes } from "./routes/certificates"
@@ -20,6 +21,7 @@ import type { frpRoutes } from "./routes/frp"
 import type { fsIndexRoutes } from "./routes/fs-index"
 import type { geminiRoutes } from "./routes/gemini"
 import type { globalRoutes } from "./routes/global"
+import type { hackintoshRoutes } from "./routes/hackintosh"
 import type { hardwareRoutes } from "./routes/hardware"
 import type { healthRoutes } from "./routes/health"
 import type { hostsRoutes } from "./routes/hosts"
@@ -83,12 +85,14 @@ export type ContractDomainApps = {
   mcpBridge: ContractApp<typeof mcpBridgeRoutes>
   mcpServers: ContractApp<typeof mcpServersRoutes>
   hardware: ContractApp<typeof hardwareRoutes>
+  hackintosh: ContractApp<typeof hackintoshRoutes>
   flclash: ContractApp<typeof flclashRoutes>
   dashboard: ContractApp<typeof dashboardRoutes>
   fsIndex: ContractApp<typeof fsIndexRoutes>
   files: ContractApp<typeof filesRoutes>
   databaseBackups: ContractApp<typeof databaseBackupRoutes>
   docker: ContractApp<typeof dockerRoutes>
+  android: ContractApp<typeof androidRoutes>
   frp: ContractApp<typeof frpRoutes>
   caddy: ContractApp<typeof caddyRoutes>
   ports: ContractApp<typeof portsRoutes>

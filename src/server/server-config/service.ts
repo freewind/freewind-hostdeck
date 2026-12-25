@@ -297,6 +297,26 @@ const probeFeature = (
         ? { available: true, reason: null }
         : { available: false, reason: "当前主机未检测到 docker 命令" }
     }
+    case "android": {
+      const emulatorBin = findExecutable(
+        [path.join(os.homedir(), "Library/Android/sdk/emulator/emulator")],
+        "emulator"
+      )
+      const limaBin = findExecutable(
+        ["/usr/local/bin/limactl", "/opt/homebrew/bin/limactl"],
+        "limactl"
+      )
+      return emulatorBin || limaBin
+        ? { available: true, reason: null }
+        : {
+            available: false,
+            reason: "当前主机未检测到 Android Emulator 或 Lima",
+          }
+    }
+    case "hackintosh":
+      return platform === "darwin"
+        ? { available: true, reason: null }
+        : { available: false, reason: "仅支持 macOS 主机" }
     case "flclash": {
       const effective = resolveEffectiveFlClashSettings(config)
       const hasConfig = existsSync(path.join(effective.dataDir, "config.yaml"))

@@ -1,0 +1,468 @@
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@freewind-ui/primitives/alert-dialog"
+import { Badge } from "@freewind-ui/primitives/badge"
+import { Button } from "@freewind-ui/primitives/button"
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@freewind-ui/primitives/card"
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@freewind-ui/primitives/dialog"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@freewind-ui/primitives/empty"
+import { Input } from "@freewind-ui/primitives/input"
+import { Label } from "@freewind-ui/primitives/label"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import { formatBytes } from "@shared/format"
+import { Copy, FileText, Play, Plus, Power, Square, Trash2 } from "lucide-react"
+import { useState } from "react"
+import { toast } from "sonner"
+import {
+  useAndroidRedroid,
+  useAndroidRedroidAction,
+  useAndroidRedroidLogs,
+  useAndroidRedroidVmAction,
+  useStartRedroidContainer,
+} from "./queries"
+
+const copyText = async (text: string, label: string) => {
+  try {
+    await navigator.clipboard.writeText(text)
+    toast.success(`已复制${label}`)
+  } catch {
+    toast.error("复制失败，请检查剪贴板权限")
+  }
+}
+
+export const RedroidTab = () => {
+  const query = useAndroidRedroid()
+  const vmMutation = useAndroidRedroidVmAction()
+  const startMutation = useStartRedroidContainer()
+  const actionMutation = useAndroidRedroidAction()
+
+  const [createOpen, setCreateOpen] = useState(false)
+  const [removeId, setRemoveId] = useState<number | null>(null)
+  const [logId, setLogId] = useState<number | null>(null)
+  const logsQuery = useAndroidRedroidLogs(logId)
+
+  const [newId, setNewId] = useState("1")
+  const [width, setWidth] = useState("720")
+  const [height, setHeight] = useState("1280")
+  const [dpi, setDpi] = useState("320")
+
+  const busy =
+    vmMutation.isPending || startMutation.isPending || actionMutation.isPending
+
+  const handleStartCustom = async () => {
+    await startMutation.mutateAsync({
+      id: Number.parseInt(newId, 10) || 1,
+      width: Number.parseInt(width, 10) || 720,
+      height: Number.parseInt(height, 10) || 1280,
+      dpi: Number.parseInt(dpi, 10) || 320,
+    })
+    setCreateOpen(false)
+  }
+
+  if (query.error) {
+    return (
+      <Alert variant="destructive">
+        <AlertTitle>读取 Redroid 状态失败</AlertTitle>
+        <AlertDescription>{query.error.message}</AlertDescription>
+      </Alert>
+    )
+  }
+
+  if (query.isPending) {
+    return (
+      <div className="flex flex-col gap-3">
+        <Skeleton className="h-28" />
+        <Skeleton className="h-36" />
+      </div>
+    )
+  }
+
+  const data = query.data
+  if (!data) return null
+  const { vm } = data
+  const memPct =
+    vm.memoryUsedBytes !== null && vm.memoryTotalBytes
+      ? Math.min(
+          100,
+          Math.round((vm.memoryUsedBytes / vm.memoryTotalBytes) * 100)
+        )
+      : null
+
+  return (
+    <div className="flex flex-col gap-3">
+      <Card>
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <CardTitle className="text-base">Lima VM：{vm.vmName}</CardTitle>
+            <Badge variant={vm.running ? "default" : "secondary"}>
+              {vm.status}
+            </Badge>
+            {vm.vmType ? <Badge variant="outline">{vm.vmType}</Badge> : null}
+            <Badge variant={vm.dockerReady ? "default" : "outline"}>
+              Docker {vm.dockerReady ? "就绪" : "未就绪"}
+            </Badge>
+            <Badge variant={vm.binderReady ? "default" : "outline"}>
+              binderfs {vm.binderReady ? "就绪" : "未就绪"}
+            </Badge>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {vm.running ? (
+              <>
+                <Button
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => {
+                    const nextId =
+                      Math.max(0, ...data.containers.map((c) => c.id)) + 1
+                    setNewId(String(Math.min(10, nextId)))
+                    setCreateOpen(true)
+                  }}
+                >
+                  <Plus />
+                  新建 / 启动容器
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => vmMutation.mutate("stop")}
+                >
+                  <Power />
+                  停止 VM（归还内存）
+                </Button>
+              </>
+            ) : vm.exists ? (
+              <Button
+                size="sm"
+                disabled={busy}
+                onClick={() => vmMutation.mutate("start")}
+              >
+                <Play />
+                启动 VM
+              </Button>
+            ) : null}
+          </div>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-2 text-xs">
+          <div className="flex flex-wrap gap-x-6 gap-y-1 text-muted-foreground">
+            <span>CPU：{vm.cpus ?? "—"} 核</span>
+            <span>
+              内存：
+              {vm.memoryUsedBytes !== null && vm.memoryTotalBytes
+                ? `${formatBytes(vm.memoryUsedBytes)} / ${formatBytes(vm.memoryTotalBytes)} (${memPct}%)`
+                : vm.memoryTotalBytes
+                  ? formatBytes(vm.memoryTotalBytes)
+                  : "—"}
+            </span>
+            <span>镜像：{vm.imageInstalled ? vm.imageName : "尚未拉取"}</span>
+            <span>
+              本机 scrcpy：{data.scrcpyInstalled ? "已安装" : "未安装"}
+            </span>
+          </div>
+          {memPct !== null ? (
+            <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+              <div
+                className="h-full bg-primary transition-all"
+                style={{ width: `${memPct}%` }}
+              />
+            </div>
+          ) : null}
+          <p className="text-muted-foreground">
+            说明：多个 Redroid 容器共享同一 Linux 内核内存池，空载约 630
+            MB/台；不用时点击「停止 VM（归还内存）」可将峰值内存完整释放回
+            macOS。
+          </p>
+        </CardContent>
+      </Card>
+
+      {!vm.running ? (
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>
+              {vm.exists ? "Lima redroid VM 当前已停止" : "尚未创建 redroid VM"}
+            </EmptyTitle>
+            <EmptyDescription>
+              {vm.exists
+                ? "点击上方「启动 VM」后即可管理 Redroid 容器（启动约 10 秒）。"
+                : "请先在终端按方案创建 Lima redroid 虚拟机。"}
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      ) : data.containers.length === 0 ? (
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>暂无 Redroid 容器</EmptyTitle>
+            <EmptyDescription>
+              点击上方「新建 / 启动容器」创建第 1 台安卓容器（约 4 秒就绪）。
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      ) : (
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+          {data.containers.map((item) => (
+            <Card key={item.name} className="min-w-0">
+              <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <CardTitle className="truncate text-base">
+                    {item.name}
+                  </CardTitle>
+                  <Badge variant={item.running ? "default" : "secondary"}>
+                    {item.running
+                      ? item.bootCompleted
+                        ? "已就绪"
+                        : "启动中"
+                      : "已停止"}
+                  </Badge>
+                  {item.running ? (
+                    <Badge
+                      variant={item.adbConnected ? "outline" : "destructive"}
+                    >
+                      ADB {item.adbConnected ? "已连接" : "未连"}
+                    </Badge>
+                  ) : null}
+                </div>
+                <Badge variant="outline">:{item.port}</Badge>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-3">
+                <div className="grid grid-cols-1 gap-y-1 text-xs sm:grid-cols-2">
+                  <div>
+                    <span className="text-muted-foreground">状态：</span>
+                    <span className="font-medium">{item.status}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">地址：</span>
+                    <span className="font-mono">{item.adbAddress}</span>
+                  </div>
+                  {item.memoryUsageText ? (
+                    <div>
+                      <span className="text-muted-foreground">内存：</span>
+                      <span className="font-medium">
+                        {item.memoryUsageText}
+                      </span>
+                    </div>
+                  ) : null}
+                  {item.cpuPercent ? (
+                    <div>
+                      <span className="text-muted-foreground">CPU：</span>
+                      <span className="font-medium">{item.cpuPercent}</span>
+                    </div>
+                  ) : null}
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {item.running ? (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          void copyText(item.scrcpyCommand, " scrcpy 投屏命令")
+                        }
+                      >
+                        <Copy />
+                        复制 scrcpy 命令
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          void copyText(item.adbCommand, " ADB 连接命令")
+                        }
+                      >
+                        <Copy />
+                        复制 adb
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        disabled={busy}
+                        onClick={() =>
+                          actionMutation.mutate({
+                            action: "stop",
+                            id: item.id,
+                          })
+                        }
+                      >
+                        <Square />
+                        停止
+                      </Button>
+                    </>
+                  ) : (
+                    <Button
+                      size="sm"
+                      disabled={busy}
+                      onClick={() =>
+                        startMutation.mutate({
+                          id: item.id,
+                          width: 720,
+                          height: 1280,
+                          dpi: 320,
+                        })
+                      }
+                    >
+                      <Play />
+                      启动
+                    </Button>
+                  )}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setLogId(item.id)}
+                  >
+                    <FileText />
+                    日志
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => setRemoveId(item.id)}
+                    aria-label={`删除 ${item.name}`}
+                  >
+                    <Trash2 />
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>新建 / 启动 Redroid 容器</DialogTitle>
+          </DialogHeader>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="flex flex-col gap-1.5 sm:col-span-2">
+              <Label htmlFor="redroid-id">
+                容器编号（1–10，端口 5554+编号）
+              </Label>
+              <Input
+                id="redroid-id"
+                type="number"
+                min={1}
+                max={10}
+                value={newId}
+                onChange={(e) => setNewId(e.target.value)}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="redroid-width">宽度</Label>
+              <Input
+                id="redroid-width"
+                type="number"
+                value={width}
+                onChange={(e) => setWidth(e.target.value)}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="redroid-height">高度</Label>
+              <Input
+                id="redroid-height"
+                type="number"
+                value={height}
+                onChange={(e) => setHeight(e.target.value)}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5 sm:col-span-2">
+              <Label htmlFor="redroid-dpi">DPI</Label>
+              <Input
+                id="redroid-dpi"
+                type="number"
+                value={dpi}
+                onChange={(e) => setDpi(e.target.value)}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCreateOpen(false)}>
+              取消
+            </Button>
+            <Button disabled={busy} onClick={() => void handleStartCustom()}>
+              创建并启动
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog
+        open={removeId !== null}
+        onOpenChange={(open) => {
+          if (!open) setRemoveId(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>删除容器 redroid-{removeId}？</AlertDialogTitle>
+            <AlertDialogDescription>
+              将强制停止并移除该 Docker 容器，但会保留 VM 内的用户数据目录
+              （/var/lib/redroid/data-{removeId}）。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (removeId !== null) {
+                  actionMutation.mutate({ action: "remove", id: removeId })
+                  setRemoveId(null)
+                }
+              }}
+            >
+              删除容器
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <Dialog
+        open={logId !== null}
+        onOpenChange={(open) => {
+          if (!open) setLogId(null)
+        }}
+      >
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>容器日志：redroid-{logId}</DialogTitle>
+          </DialogHeader>
+          {logsQuery.isPending ? (
+            <Skeleton className="h-64" />
+          ) : (
+            <pre className="max-h-96 overflow-auto rounded-md border bg-muted/40 p-3 font-mono text-xs whitespace-pre-wrap">
+              {logsQuery.data?.text ?? logsQuery.error?.message ?? "暂无日志"}
+            </pre>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}

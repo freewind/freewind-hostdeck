@@ -11,6 +11,7 @@ import {
   createAiCallApp,
   registerAiCallStreamEndpoint,
 } from "./ai-call/handlers"
+import { createAndroidApp } from "./android/handlers"
 import { createAppsApp } from "./apps/handlers"
 import { createCaddyApp } from "./caddy/handlers"
 import {
@@ -55,6 +56,7 @@ import { createFsIndexApp } from "./fs-index/handlers"
 import { createGeminiApp } from "./gemini/handlers"
 import { createGlobalApp } from "./global/handlers"
 import { createSpeedtestApp } from "./global/speedtest"
+import { createHackintoshApp } from "./hackintosh/handlers"
 import { createHardwareApp } from "./hardware/handlers"
 import { createHealthApp } from "./health/handlers"
 import { createHostsApp } from "./hosts/handlers"
@@ -180,6 +182,7 @@ export const createApp = (injected?: {
         })
     ),
     createHardwareApp(),
+    createHackintoshApp(),
     createDisksApp(),
     createCleanupApp(taskRuntime, injected?.fsIndex),
     createNetworkApp(),
@@ -195,6 +198,7 @@ export const createApp = (injected?: {
     createFilesApp(taskRuntime),
     createDatabaseBackupsApp(taskRuntime),
     createDockerApp(createDockerService(injected?.dockerCli), taskRuntime),
+    createAndroidApp(),
     createFrpApp(taskRuntime),
     createCaddyApp(taskRuntime),
     createPortsApp(),
@@ -268,6 +272,7 @@ export type ServerDomainApps = {
   mcpBridge: ReturnType<typeof createMcpBridgeApp>
   mcpServers: ReturnType<typeof createMcpServersApp>
   hardware: ReturnType<typeof createHardwareApp>
+  hackintosh: ReturnType<typeof createHackintoshApp>
   disks: ReturnType<typeof createDisksApp>
   cleanup: ReturnType<typeof createCleanupApp>
   network: ReturnType<typeof createNetworkApp>
@@ -280,6 +285,7 @@ export type ServerDomainApps = {
   files: ReturnType<typeof createFilesApp>
   databaseBackups: ReturnType<typeof createDatabaseBackupsApp>
   docker: ReturnType<typeof createDockerApp>
+  android: ReturnType<typeof createAndroidApp>
   frp: ReturnType<typeof createFrpApp>
   caddy: ReturnType<typeof createCaddyApp>
   ports: ReturnType<typeof createPortsApp>

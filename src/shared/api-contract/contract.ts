@@ -1,6 +1,7 @@
 import { aiAssistantRoutes } from "./routes/ai-assistant"
 import { aiCallRoutes } from "./routes/ai-call"
 import { aiTopicRoutes } from "./routes/ai-topic"
+import { androidRoutes } from "./routes/android"
 import { appsRoutes } from "./routes/apps"
 import { caddyRoutes } from "./routes/caddy"
 import { certificatesRoutes } from "./routes/certificates"
@@ -18,6 +19,7 @@ import { frpRoutes } from "./routes/frp"
 import { fsIndexRoutes } from "./routes/fs-index"
 import { geminiRoutes } from "./routes/gemini"
 import { globalRoutes } from "./routes/global"
+import { hackintoshRoutes } from "./routes/hackintosh"
 import { hardwareRoutes } from "./routes/hardware"
 import { healthRoutes } from "./routes/health"
 import { hostsRoutes } from "./routes/hosts"
@@ -47,8 +49,10 @@ export const openApiRoutes = {
   ...hostsRoutes,
   ...serverConfigRoutes,
   ...hardwareRoutes,
+  ...hackintoshRoutes,
   ...flclashRoutes,
   ...dockerRoutes,
+  ...androidRoutes,
   ...trafficRoutes,
   ...dashboardRoutes,
   ...portsRoutes,

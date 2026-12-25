@@ -29,6 +29,7 @@ import { AiAssistantButton } from "@web/features/ai-assistant/AiAssistantButton"
 import { AiAssistantDialog } from "@web/features/ai-assistant/AiAssistantDialog"
 import { AiCallPage } from "@web/features/ai-call/AiCallPage"
 import { AiTopicsPage } from "@web/features/ai-topics/AiTopicsPage"
+import { AndroidPage } from "@web/features/android/AndroidPage"
 import { AppsPage } from "@web/features/apps/AppsPage"
 import { CaddyPage } from "@web/features/caddy/CaddyPage"
 import { CertificatesPage } from "@web/features/certificates/CertificatesPage"
@@ -61,6 +62,7 @@ import {
   type GlobalPageKey,
   resolveGlobalPageKey,
 } from "@web/features/global/pages"
+import { HackintoshPage } from "@web/features/hackintosh/HackintoshPage"
 import { HardwarePage } from "@web/features/hardware/HardwarePage"
 import { GlobalHostsPage } from "@web/features/hosts/GlobalHostsPage"
 import { HostFeatureErrorBoundary } from "@web/features/hosts/HostFeatureErrorBoundary"
@@ -239,6 +241,7 @@ const useFeatureNavigation = () => {
         networkTab: undefined,
         scheduleTab: undefined,
         selfInspectTab: undefined,
+        androidTab: undefined,
       }),
     })
   }
@@ -389,6 +392,7 @@ export const App = () => {
         networkTab: undefined,
         scheduleTab: undefined,
         selfInspectTab: undefined,
+        androidTab: undefined,
       }),
     })
   }
@@ -751,11 +755,15 @@ export const App = () => {
                       {effectiveFeature === "gemini" ? <GeminiPage /> : null}
                       {effectiveFeature === "flclash" ? <FlClashPage /> : null}
                       {effectiveFeature === "docker" ? <DockerPage /> : null}
+                      {effectiveFeature === "android" ? <AndroidPage /> : null}
                       {effectiveFeature === "database" ? (
                         <DatabasePage />
                       ) : null}
                       {effectiveFeature === "hardware" ? (
                         <HardwarePage />
+                      ) : null}
+                      {effectiveFeature === "hackintosh" ? (
+                        <HackintoshPage />
                       ) : null}
                       {effectiveFeature === "cleanup" ? <CleanupPage /> : null}
                       {effectiveFeature === "network" ? (

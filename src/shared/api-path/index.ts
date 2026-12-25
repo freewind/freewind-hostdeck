@@ -408,6 +408,18 @@ export const ApiPath = {
   logduckLogs: `${API_BASE}/logduck/logs`,
   selfInspectOverview: `${API_BASE}/self-inspect/overview`,
   selfInspectLogduck: `${API_BASE}/self-inspect/logduck`,
+  /** Android 虚拟化管理：AVD 模拟器与 Lima + Redroid 容器双方案。 */
+  androidOverview: `${API_BASE}/android/overview`,
+  androidAvds: `${API_BASE}/android/avds`,
+  androidAvdAction: `${API_BASE}/android/avds/action`,
+  androidAvdLogs: `${API_BASE}/android/avds/logs`,
+  androidRedroid: `${API_BASE}/android/redroid`,
+  androidRedroidVm: `${API_BASE}/android/redroid/vm`,
+  androidRedroidStart: `${API_BASE}/android/redroid/containers/start`,
+  androidRedroidAction: `${API_BASE}/android/redroid/containers/action`,
+  androidRedroidLogs: `${API_BASE}/android/redroid/containers/logs`,
+  /** 黑苹果引导、内核扩展、硬件子系统与稳定性体检（纯只读）。 */
+  hackintoshOverview: `${API_BASE}/hackintosh/overview`,
 } as const
 
 export type ApiPathKey = keyof typeof ApiPath
