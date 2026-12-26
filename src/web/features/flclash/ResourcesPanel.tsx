@@ -1,3 +1,4 @@
+import { CopyButton } from "@freewind-ui/components/copy-button"
 import {
   Alert,
   AlertDescription,
@@ -12,7 +13,6 @@ import {
 } from "@freewind-ui/primitives/tabs"
 import type { FlClashClientKind } from "@shared/api-contract"
 import { describeError, formatTimestamp } from "@shared/format"
-import { Copy } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 import { SAMPLE_FLCLASH_CONFIG } from "./flclash-config-sample"
@@ -24,15 +24,6 @@ import { PlainYaml, YamlHighlight } from "./yaml-highlight"
 const RuntimeConfigView = () => {
   const query = useFlClashRuntimeConfigQuery()
   const [highlight, setHighlight] = useState(false)
-
-  const copyConfig = async (content: string) => {
-    try {
-      await navigator.clipboard.writeText(content)
-      toast.success("已复制脱敏后的运行时 config.yaml")
-    } catch {
-      toast.error("复制失败：浏览器拒绝了剪贴板访问")
-    }
-  }
 
   return (
     <section className="space-y-3 pt-3" aria-label="当前运行时配置">
@@ -65,14 +56,19 @@ const RuntimeConfigView = () => {
                   添加高亮
                 </Button>
               ) : null}
-              <Button
+              <CopyButton
+                value={query.data.content}
                 size="sm"
                 variant="outline"
-                onClick={() => void copyConfig(query.data.content)}
-              >
-                <Copy aria-hidden="true" />
-                复制
-              </Button>
+                copyLabel="复制"
+                onCopy={(_value, ok) => {
+                  if (ok) {
+                    toast.success("已复制脱敏后的运行时 config.yaml")
+                  } else {
+                    toast.error("复制失败：浏览器拒绝了剪贴板访问")
+                  }
+                }}
+              />
             </div>
           </div>
           {highlight ? (

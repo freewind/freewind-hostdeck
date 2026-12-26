@@ -1,3 +1,4 @@
+import { CopyButton } from "@freewind-ui/components/copy-button"
 import { IdeaEditor } from "@freewind-ui/components/idea-editor"
 import { PageHeader } from "@freewind-ui/components/page-header"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
@@ -41,7 +42,6 @@ import {
 } from "@web/hooks/use-editor-keymap"
 import {
   Cable,
-  Copy,
   Eye,
   EyeOff,
   FileText,
@@ -132,15 +132,6 @@ export const McpBridgePage = () => {
     () => Object.entries(data?.config.mcpServers ?? {}),
     [data?.config.mcpServers]
   )
-
-  const copyText = async (text: string, label: string) => {
-    try {
-      await navigator.clipboard.writeText(text)
-      toast.success(`已复制${label}`)
-    } catch {
-      toast.error(`复制${label}失败`)
-    }
-  }
 
   const handleSaveBasic = async () => {
     const parsedPort = Number(portText.trim())
@@ -358,14 +349,17 @@ export const McpBridgePage = () => {
                         value={endpointUrl}
                         className="font-mono text-xs"
                       />
-                      <Button
+                      <CopyButton
+                        value={endpointUrl}
                         size="icon-md"
                         variant="outline"
-                        onClick={() => void copyText(endpointUrl, "端点地址")}
                         aria-label="复制端点地址"
-                      >
-                        <Copy className="size-4" />
-                      </Button>
+                        onCopy={(_val, ok) =>
+                          ok
+                            ? toast.success("已复制端点地址")
+                            : toast.error("复制端点地址失败")
+                        }
+                      />
                     </div>
                   </div>
                   <div className="space-y-1.5">
@@ -389,16 +383,17 @@ export const McpBridgePage = () => {
                           <Eye className="size-4" />
                         )}
                       </Button>
-                      <Button
+                      <CopyButton
+                        value={data.config.token}
                         size="icon-md"
                         variant="outline"
-                        onClick={() =>
-                          void copyText(data.config.token, "Bearer Token")
-                        }
                         aria-label="复制 Token"
-                      >
-                        <Copy className="size-4" />
-                      </Button>
+                        onCopy={(_val, ok) =>
+                          ok
+                            ? toast.success("已复制Bearer Token")
+                            : toast.error("复制Bearer Token失败")
+                        }
+                      />
                       <Button
                         size="sm"
                         variant="outline"

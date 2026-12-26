@@ -1,3 +1,4 @@
+import { CopyButton } from "@freewind-ui/components/copy-button"
 import { ConfirmMenu } from "@freewind-ui/components/pop-confirm"
 import {
   Alert,
@@ -66,7 +67,7 @@ const TABLE_PAGE_SIZE = 10
 
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
-import { Copy, Download, FileCode2, Plus, Trash2, Upload } from "lucide-react"
+import { Download, FileCode2, Plus, Trash2, Upload } from "lucide-react"
 import { memo, useCallback, useMemo, useState } from "react"
 import { toast } from "sonner"
 import {
@@ -339,15 +340,6 @@ const RuleSetEditor = (props: {
     }
   }
 
-  const copyPath = async () => {
-    try {
-      await navigator.clipboard.writeText(props.ruleSet.localFilePath)
-      toast.success("已复制本地 YAML 路径")
-    } catch {
-      toast.error("复制失败：浏览器拒绝了剪贴板访问")
-    }
-  }
-
   return (
     <Card size="sm" className="min-w-0">
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2">
@@ -363,10 +355,19 @@ const RuleSetEditor = (props: {
           </CardDescription>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <Button size="sm" variant="outline" onClick={() => void copyPath()}>
-            <Copy aria-hidden="true" />
-            复制路径
-          </Button>
+          <CopyButton
+            value={props.ruleSet.localFilePath}
+            size="sm"
+            variant="outline"
+            copyLabel="复制路径"
+            onCopy={(_value, ok) => {
+              if (ok) {
+                toast.success("已复制本地 YAML 路径")
+              } else {
+                toast.error("复制失败：浏览器拒绝了剪贴板访问")
+              }
+            }}
+          />
           <Button size="sm" variant="outline" onClick={props.onOpenExport}>
             <FileCode2 aria-hidden="true" />
             生成脚本 / YAML

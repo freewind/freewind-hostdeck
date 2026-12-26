@@ -5,6 +5,7 @@ import {
 } from "@freewind-ui/primitives/alert"
 import {
   Dialog,
+  DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
@@ -21,7 +22,6 @@ import {
 import { previewFsIndexMount } from "@shared/client-api"
 import { describeError, formatBytes, formatTimestamp } from "@shared/format"
 import { useQuery } from "@tanstack/react-query"
-import { WideDialogContent } from "@web/components/custom/WideDialog"
 import { AlertTriangle, ChevronRight, File, Folder } from "lucide-react"
 import { useState } from "react"
 
@@ -208,13 +208,16 @@ export const MountPreviewDialog = ({
       if (!open) onClose()
     }}
   >
-    <WideDialogContent size="lg" layout="flex">
+    <DialogContent
+      size="md"
+      className="flex max-h-[88svh] w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] flex-col gap-3 overflow-hidden sm:max-w-3xl"
+    >
       {target ? (
         <MountPreviewDialogBody
           key={`${target.hostId ?? "active"}:${target.mountPath}`}
           target={target}
         />
       ) : null}
-    </WideDialogContent>
+    </DialogContent>
   </Dialog>
 )

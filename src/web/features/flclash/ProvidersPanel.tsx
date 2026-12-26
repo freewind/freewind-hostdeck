@@ -1,3 +1,4 @@
+import { CopyButton } from "@freewind-ui/components/copy-button"
 import {
   Alert,
   AlertDescription,
@@ -35,13 +36,7 @@ import {
   formatDate,
   formatTimestamp,
 } from "@shared/format"
-import {
-  ChevronRight,
-  CircleCheck,
-  Copy,
-  FileCode,
-  RefreshCw,
-} from "lucide-react"
+import { ChevronRight, CircleCheck, FileCode, RefreshCw } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 import {
@@ -201,15 +196,6 @@ export const ProvidersPanel = (props: {
   )
   const controllerUnavailable = props.controllerAvailable === false
   const isBusy = updateProviders.isPending
-
-  const copyUrl = async (url: string, name: string) => {
-    try {
-      await navigator.clipboard.writeText(url)
-      toast.success(`已复制订阅链接：${name}`)
-    } catch {
-      toast.error("复制失败：浏览器拒绝了剪贴板访问")
-    }
-  }
 
   const handleUpdateOne = async (provider: FlClashProvider) => {
     if (isBusy || controllerUnavailable || !provider.updatable) return
@@ -377,17 +363,20 @@ export const ProvidersPanel = (props: {
                     ) : null}
 
                     {provider.url ? (
-                      <Button
+                      <CopyButton
+                        value={provider.url ?? ""}
                         size="sm"
                         variant="outline"
+                        copyLabel="复制链接"
                         aria-label={`复制订阅链接：${provider.name}`}
-                        onClick={() =>
-                          void copyUrl(provider.url ?? "", provider.name)
-                        }
-                      >
-                        <Copy aria-hidden="true" />
-                        复制链接
-                      </Button>
+                        onCopy={(_value, ok) => {
+                          if (ok) {
+                            toast.success(`已复制订阅链接：${provider.name}`)
+                          } else {
+                            toast.error("复制失败：浏览器拒绝了剪贴板访问")
+                          }
+                        }}
+                      />
                     ) : null}
 
                     <Button

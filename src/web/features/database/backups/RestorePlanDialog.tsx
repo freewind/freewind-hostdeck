@@ -1,3 +1,4 @@
+import { CopyButton } from "@freewind-ui/components/copy-button"
 import {
   Alert,
   AlertDescription,
@@ -18,18 +19,8 @@ import { Checkbox } from "@freewind-ui/primitives/checkbox"
 import { Label } from "@freewind-ui/primitives/label"
 import type { DatabaseBackup } from "@shared/api-contract"
 import { formatBytes, formatTimestamp } from "@shared/format"
-import { Copy } from "lucide-react"
 import { toast } from "sonner"
 import { SOURCE_LABELS, shortSignature } from "./labels"
-
-const copySignature = async (signature: string): Promise<void> => {
-  try {
-    await navigator.clipboard.writeText(signature)
-    toast.success("已复制完整内容签名")
-  } catch {
-    toast.error("复制失败，请检查浏览器剪贴板权限")
-  }
-}
 
 export type RestorePlanDialogProps = {
   open: boolean
@@ -91,14 +82,19 @@ export const RestorePlanDialog = (props: RestorePlanDialogProps) => {
             <span className="font-mono">
               {shortSignature(backup.contentSignature)}
             </span>
-            <Button
+            <CopyButton
+              value={backup.contentSignature}
               variant="ghost"
               size="sm"
-              onClick={() => void copySignature(backup.contentSignature)}
-            >
-              <Copy aria-hidden="true" />
-              复制完整签名
-            </Button>
+              copyLabel="复制完整签名"
+              onCopy={(_value, ok) => {
+                if (ok) {
+                  toast.success("已复制完整内容签名")
+                } else {
+                  toast.error("复制失败，请检查浏览器剪贴板权限")
+                }
+              }}
+            />
           </div>
         </div>
 

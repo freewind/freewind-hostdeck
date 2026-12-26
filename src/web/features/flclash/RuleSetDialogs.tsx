@@ -1,3 +1,4 @@
+import { CopyButton } from "@freewind-ui/components/copy-button"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import { Checkbox } from "@freewind-ui/primitives/checkbox"
@@ -39,7 +40,6 @@ import {
 } from "@shared/flclash-rules"
 import { describeError } from "@shared/format"
 import { useQuery } from "@tanstack/react-query"
-import { Copy } from "lucide-react"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
 import { useImportFlClashRuleSet } from "./queries"
@@ -134,19 +134,6 @@ export const ExportReuseDialog = (props: {
         ? [...base.filter((item) => item !== slug), slug]
         : base.filter((item) => item !== slug)
     )
-  }
-
-  const copyOutput = async () => {
-    try {
-      await navigator.clipboard.writeText(output)
-      toast.success(
-        effectiveFormat === "script"
-          ? "已复制 FlClash 覆写脚本：贴入 FlClash「脚本」页即可挂到任意订阅"
-          : "已复制 rule-providers YAML 片段"
-      )
-    } catch {
-      toast.error("复制失败：浏览器拒绝了剪贴板访问")
-    }
   }
 
   const presetTargets = [
@@ -326,14 +313,23 @@ export const ExportReuseDialog = (props: {
                   ? "复制到 FlClash →「脚本」新建并启用，即可对任意订阅注入上述规则集"
                   : "复制到 Mihomo config.yaml 或手机/路由器配置的对应位置"}
               </span>
-              <Button
+              <CopyButton
+                value={output}
                 size="sm"
                 variant="outline"
-                onClick={() => void copyOutput()}
-              >
-                <Copy aria-hidden="true" />
-                复制内容
-              </Button>
+                copyLabel="复制内容"
+                onCopy={(_value, ok) => {
+                  if (ok) {
+                    toast.success(
+                      effectiveFormat === "script"
+                        ? "已复制 FlClash 覆写脚本：贴入 FlClash「脚本」页即可挂到任意订阅"
+                        : "已复制 rule-providers YAML 片段"
+                    )
+                  } else {
+                    toast.error("复制失败：浏览器拒绝了剪贴板访问")
+                  }
+                }}
+              />
             </div>
             <PlainYaml content={output || "# 请至少勾选一个规则集"} />
           </div>

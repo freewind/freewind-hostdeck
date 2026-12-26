@@ -1,3 +1,4 @@
+import { CopyButton } from "@freewind-ui/components/copy-button"
 import { PageHeader } from "@freewind-ui/components/page-header"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
@@ -6,7 +7,6 @@ import {
   AlertTitle,
 } from "@freewind-ui/primitives/alert"
 import { Badge } from "@freewind-ui/primitives/badge"
-import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
   CardContent,
@@ -23,7 +23,6 @@ import { formatBytes } from "@shared/format"
 import {
   AlertTriangle,
   CheckCircle2,
-  Copy,
   Info,
   MonitorCheck,
   XCircle,
@@ -85,16 +84,6 @@ export const HackintoshPage = () => {
   const query = useHackintoshOverview()
   const data = query.data
 
-  const handleCopy = async () => {
-    if (!data) return
-    try {
-      await navigator.clipboard.writeText(formatReportText(data))
-      toast.success("已复制黑苹果体检报告")
-    } catch {
-      toast.error("复制失败，请检查浏览器剪贴板权限")
-    }
-  }
-
   return (
     <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <header className="flex flex-wrap items-center gap-2 px-4 py-3">
@@ -102,15 +91,19 @@ export const HackintoshPage = () => {
         <PageHeader title="黑苹果体检" loading={query.isPending} />
         <Badge variant="outline">纯只读</Badge>
         <div className="ml-auto flex flex-wrap gap-2">
-          <Button
+          <CopyButton
+            value={data ? formatReportText(data) : ""}
             size="sm"
             variant="outline"
+            copyLabel="复制报告"
+            showLabel
             disabled={!data}
-            onClick={() => void handleCopy()}
-          >
-            <Copy />
-            复制报告
-          </Button>
+            onCopy={(_val, ok) =>
+              ok
+                ? toast.success("已复制黑苹果体检报告")
+                : toast.error("复制失败，请检查浏览器剪贴板权限")
+            }
+          />
           <RefreshButton
             onRefresh={() => void query.refetch()}
             loading={query.isFetching}

@@ -1,3 +1,4 @@
+import { CopyButton } from "@freewind-ui/components/copy-button"
 import { ConfirmMenu } from "@freewind-ui/components/pop-confirm"
 import {
   Alert,
@@ -36,8 +37,6 @@ import { describeError } from "@shared/format"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { usePwaStatus } from "@web/hooks/use-pwa-status"
 import {
-  Check,
-  Copy,
   Download,
   KeyRound,
   ShieldAlert,
@@ -101,20 +100,8 @@ const CertificateDetailBody = ({
   )
   const [actionError, setActionError] = useState<string | null>(null)
   const [deleteOpen, setDeleteOpen] = useState(false)
-  const [copiedKey, setCopiedKey] = useState<string | null>(null)
 
   useHistoryOverlay(deleteOpen, () => setDeleteOpen(false))
-
-  const copyText = async (label: string, text: string): Promise<void> => {
-    try {
-      await navigator.clipboard.writeText(text)
-      setCopiedKey(label)
-      toast.success(`已复制${label}`)
-      setTimeout(() => setCopiedKey(null), 1500)
-    } catch {
-      toast.error("复制失败，请手动选中复制")
-    }
-  }
 
   const handleVerify = async (): Promise<void> => {
     setActionError(null)
@@ -244,18 +231,18 @@ const CertificateDetailBody = ({
                 <Download className="size-3.5" aria-hidden="true" />
                 下载 .crt
               </a>
-              <Button
+              <CopyButton
+                value={cert.pem}
                 variant="outline"
                 size="sm"
-                onClick={() => void copyText("PEM 证书", cert.pem)}
-              >
-                {copiedKey === "PEM 证书" ? (
-                  <Check className="size-3.5" aria-hidden="true" />
-                ) : (
-                  <Copy className="size-3.5" aria-hidden="true" />
-                )}
-                复制 PEM
-              </Button>
+                copyLabel="复制 PEM"
+                showLabel
+                onCopy={(_val, ok) =>
+                  ok
+                    ? toast.success("已复制PEM 证书")
+                    : toast.error("复制失败，请手动选中复制")
+                }
+              />
               {cert.writable ? (
                 <Button
                   variant="destructive"
@@ -486,14 +473,17 @@ const CertificateDetailBody = ({
                   label={
                     <span className="flex w-full items-center justify-between gap-2">
                       <span>SHA-256 指纹</span>
-                      <button
-                        type="button"
-                        className="inline-flex cursor-pointer items-center gap-1 text-[11px] hover:text-foreground"
-                        onClick={() => void copyText("SHA-256", cert.sha256)}
-                      >
-                        <Copy className="size-3" aria-hidden="true" />
-                        复制
-                      </button>
+                      <CopyButton
+                        value={cert.sha256}
+                        variant="ghost"
+                        size="sm"
+                        showLabel
+                        onCopy={(_val, ok) =>
+                          ok
+                            ? toast.success("已复制SHA-256")
+                            : toast.error("复制失败，请手动选中复制")
+                        }
+                      />
                     </span>
                   }
                   mono

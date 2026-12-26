@@ -1,4 +1,5 @@
 import { CodeBlock } from "@freewind-ui/components/code-block"
+import { CopyButton } from "@freewind-ui/components/copy-button"
 import { ConfirmMenu } from "@freewind-ui/components/pop-confirm"
 import {
   Alert,
@@ -12,7 +13,7 @@ import { Tabs, TabsList, TabsTrigger } from "@freewind-ui/primitives/tabs"
 import type { McpServer } from "@shared/api-contract"
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
-import { ArrowLeft, Copy, Pencil, Plug, PlugZap, Trash2 } from "lucide-react"
+import { ArrowLeft, Pencil, Plug, PlugZap, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 import { CallRecords } from "./CallRecords"
@@ -65,15 +66,6 @@ const configJson = (server: McpServer): string => {
   return prettyJson({ mcpServers: { [server.config.name]: spec } })
 }
 
-const copyText = async (text: string): Promise<void> => {
-  try {
-    await navigator.clipboard.writeText(text)
-    toast.success("已复制配置 JSON")
-  } catch {
-    toast.error("复制失败：当前环境不允许访问剪贴板")
-  }
-}
-
 /** 本机命令与远程地址的只读摘要：连接前要能看清「即将执行什么」。 */
 const ConfigSummary = (props: { server: McpServer }) => {
   const { config } = props.server
@@ -84,15 +76,20 @@ const ConfigSummary = (props: { server: McpServer }) => {
         <span className="text-xs text-muted-foreground">
           {transportLabel(config.transport)}
         </span>
-        <Button
+        <CopyButton
+          value={configJson(props.server)}
           variant="outline"
           size="sm"
+          copyLabel="复制 JSON"
           className="ml-auto shrink-0 px-3"
-          onClick={() => void copyText(configJson(props.server))}
-        >
-          <Copy aria-hidden="true" />
-          复制 JSON
-        </Button>
+          onCopy={(_value, ok) => {
+            if (ok) {
+              toast.success("已复制配置 JSON")
+            } else {
+              toast.error("复制失败：当前环境不允许访问剪贴板")
+            }
+          }}
+        />
       </div>
       {config.transport === "stdio" ? (
         <CodeBlock

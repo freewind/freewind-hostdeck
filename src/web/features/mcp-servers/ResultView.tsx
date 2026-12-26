@@ -1,13 +1,12 @@
 import { CodeBlock } from "@freewind-ui/components/code-block"
+import { CopyButton } from "@freewind-ui/components/copy-button"
 import {
   Alert,
   AlertDescription,
   AlertTitle,
 } from "@freewind-ui/primitives/alert"
 import { Badge } from "@freewind-ui/primitives/badge"
-import { Button } from "@freewind-ui/primitives/button"
 import type { McpCallRecord, McpContentBlock } from "@shared/api-contract"
-import { Copy } from "lucide-react"
 import { toast } from "sonner"
 import {
   CALL_STATUS_LABELS,
@@ -79,16 +78,6 @@ const ContentBlock = (props: { block: McpContentBlock }) => {
   )
 }
 
-/** 复制一段文本；剪贴板不可用时明确报错，不假装复制成功。 */
-const copyText = async (text: string): Promise<void> => {
-  try {
-    await navigator.clipboard.writeText(text)
-    toast.success("已复制到剪贴板")
-  } catch {
-    toast.error("复制失败：当前环境不允许访问剪贴板")
-  }
-}
-
 const resultTextOf = (record: McpCallRecord): string =>
   record.content
     .map((block) => {
@@ -120,15 +109,19 @@ export const ResultView = (props: { record: McpCallRecord }) => {
           {formatDuration(record.durationMs)}
         </span>
         {record.content.length > 0 ? (
-          <Button
+          <CopyButton
+            value={resultTextOf(record)}
             variant="outline"
             size="sm"
+            copyLabel="复制结果"
+            showLabel
             className="ml-auto px-3"
-            onClick={() => void copyText(resultTextOf(record))}
-          >
-            <Copy aria-hidden="true" />
-            复制结果
-          </Button>
+            onCopy={(_val, ok) =>
+              ok
+                ? toast.success("已复制到剪贴板")
+                : toast.error("复制失败：当前环境不允许访问剪贴板")
+            }
+          />
         ) : null}
       </div>
 

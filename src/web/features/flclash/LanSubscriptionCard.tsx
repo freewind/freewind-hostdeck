@@ -1,3 +1,4 @@
+import { CopyButton } from "@freewind-ui/components/copy-button"
 import { Alert, AlertDescription } from "@freewind-ui/primitives/alert"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
@@ -17,7 +18,7 @@ import { Input } from "@freewind-ui/primitives/input"
 import { fetchHosts, getActiveHostId } from "@shared/client-api"
 import { describeError } from "@shared/format"
 import { useQuery } from "@tanstack/react-query"
-import { ChevronRight, Copy, Link2, Power, RefreshCw } from "lucide-react"
+import { ChevronRight, Link2, Power, RefreshCw } from "lucide-react"
 import { useMemo } from "react"
 import { toast } from "sonner"
 import {
@@ -68,16 +69,6 @@ export const LanSubscriptionCard = () => {
       )
     } catch (error) {
       toast.error(describeError(error))
-    }
-  }
-
-  const copyUrl = async () => {
-    if (!fullUrl) return
-    try {
-      await navigator.clipboard.writeText(fullUrl)
-      toast.success("已复制订阅链接：可直接贴入其他设备 FlClash「从 URL 导入」")
-    } catch {
-      toast.error("复制失败：浏览器拒绝了剪贴板访问")
     }
   }
 
@@ -170,10 +161,21 @@ export const LanSubscriptionCard = () => {
                 aria-label="局域网统一出口订阅 URL"
                 className="min-w-0 flex-1 font-mono text-xs"
               />
-              <Button size="sm" onClick={() => void copyUrl()}>
-                <Copy aria-hidden="true" />
-                复制链接
-              </Button>
+              <CopyButton
+                value={fullUrl}
+                size="sm"
+                variant="default"
+                copyLabel="复制链接"
+                onCopy={(_value, ok) => {
+                  if (ok) {
+                    toast.success(
+                      "已复制订阅链接：可直接贴入其他设备 FlClash「从 URL 导入」"
+                    )
+                  } else {
+                    toast.error("复制失败：浏览器拒绝了剪贴板访问")
+                  }
+                }}
+              />
             </div>
             <p className="text-xs text-muted-foreground">
               {`出口节点「${data.nodeName}」（${data.proxyType} 端口 ${data.proxyPort}），导入后无需再更新订阅，规则与节点切换均在本页实时完成。`}

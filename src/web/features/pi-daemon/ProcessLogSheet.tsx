@@ -1,11 +1,11 @@
 import { CodeBlock } from "@freewind-ui/components/code-block"
+import { CopyButton } from "@freewind-ui/components/copy-button"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
   AlertDescription,
   AlertTitle,
 } from "@freewind-ui/primitives/alert"
-import { Button } from "@freewind-ui/primitives/button"
 import {
   Dialog,
   DialogContent,
@@ -18,7 +18,6 @@ import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import type { ServiceLogStream } from "@shared/api-contract"
 import { describeError, formatBytes, formatTimestamp } from "@shared/format"
 import { usePiDaemonLogsQuery } from "@web/features/pi-daemon/queries"
-import { Copy } from "lucide-react"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
 
@@ -48,16 +47,6 @@ export const ProcessLogSheet = (props: ProcessLogSheetProps) => {
       .filter((line) => line.toLowerCase().includes(keyword))
       .join("\n")
   }, [data?.content, keyword])
-
-  const copyContent = async (): Promise<void> => {
-    if (!displayedContent) return
-    try {
-      await navigator.clipboard.writeText(displayedContent)
-      toast.success("已复制日志内容")
-    } catch {
-      toast.error("复制失败：浏览器拒绝了剪贴板访问")
-    }
-  }
 
   return (
     <Dialog
@@ -97,15 +86,20 @@ export const ProcessLogSheet = (props: ProcessLogSheetProps) => {
                 loading={query.isFetching}
                 disabled={query.isFetching}
               />
-              <Button
+              <CopyButton
+                value={displayedContent}
                 size="sm"
                 variant="outline"
+                copyLabel="复制"
                 disabled={!displayedContent}
-                onClick={() => void copyContent()}
-              >
-                <Copy aria-hidden="true" className="size-3.5" />
-                复制
-              </Button>
+                onCopy={(_value, ok) => {
+                  if (ok) {
+                    toast.success("已复制日志内容")
+                  } else {
+                    toast.error("复制失败：浏览器拒绝了剪贴板访问")
+                  }
+                }}
+              />
             </div>
           </div>
 

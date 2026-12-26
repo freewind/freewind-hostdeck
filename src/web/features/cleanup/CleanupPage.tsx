@@ -17,6 +17,7 @@ import {
 } from "@freewind-ui/primitives/card"
 import {
   Dialog,
+  DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
@@ -59,7 +60,6 @@ import {
 import { describeError, formatBytes, formatTimestamp } from "@shared/format"
 import { cleanupTaskTarget } from "@shared/task-targets"
 import { useQueryClient } from "@tanstack/react-query"
-import { WideDialogContent } from "@web/components/custom/WideDialog"
 import { registerTaskCompletion } from "@web/features/tasks/completion"
 import { useActiveTasks } from "@web/features/tasks/queries"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
@@ -1175,7 +1175,10 @@ export const CleanupPage = () => {
           if (!open) setActiveCategory(null)
         }}
       >
-        <WideDialogContent size="wide" layout="flex">
+        <DialogContent
+          size="lg"
+          className="flex max-h-[88svh] w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] flex-col gap-3 overflow-hidden sm:max-w-5xl"
+        >
           {detailMeta ? (
             <>
               <DialogHeader className="shrink-0 pr-6">
@@ -1426,7 +1429,7 @@ export const CleanupPage = () => {
               )}
             </>
           ) : null}
-        </WideDialogContent>
+        </DialogContent>
       </Dialog>
 
       {/* 顶部中间进度浮层：不占文档流高度，彻底避免页面跳动 */}

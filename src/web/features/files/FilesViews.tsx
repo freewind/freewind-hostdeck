@@ -1,3 +1,9 @@
+import {
+  type DirectoryEntry,
+  FileBrowser,
+  type FileBrowserAction,
+  type FileBrowserSortKey,
+} from "@freewind-ui/components/file-browser"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
@@ -25,7 +31,6 @@ import {
 } from "@web/components/custom/RecycleActionButton"
 import { cn } from "@web/lib/utils"
 import {
-  ArrowDown,
   ArrowUp,
   ClipboardCopy,
   ClipboardPaste,
@@ -40,7 +45,9 @@ import {
   MoreHorizontal,
   Pencil,
   Play,
+  RotateCcw,
   Scissors,
+  Trash2,
 } from "lucide-react"
 import {
   Fragment,
@@ -223,119 +230,6 @@ const ItemContextMenu = ({
   )
 }
 
-const ItemRowActionMenu = ({
-  item,
-  selectedItems,
-  canPaste,
-  actions,
-}: {
-  item: FinderItem
-  selectedItems: FinderItem[]
-  canPaste: boolean
-  actions: FinderItemActions
-}) => {
-  const targets = selectedItems.some((s) => s.path === item.path)
-    ? selectedItems
-    : [item]
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={`${item.kind === "dir" ? "目录" : "文件"} ${item.name} 操作菜单`}
-            title="更多操作"
-            onClick={(e) => e.stopPropagation()}
-          />
-        }
-      >
-        <MoreHorizontal className="size-3.5" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-48">
-        <DropdownMenuItem onClick={() => actions.onOpenItem(item)}>
-          <FolderOpen />
-          {item.kind === "dir" ? "打开文件夹" : "打开 / 预览"}
-        </DropdownMenuItem>
-        {item.kind === "dir" ? (
-          <DropdownMenuItem onClick={() => actions.onOpenInNewTab(item)}>
-            <FolderPlus />
-            在新标签页中打开
-          </DropdownMenuItem>
-        ) : null}
-        <DropdownMenuItem onClick={() => actions.onQuickLook(item)}>
-          <Eye />
-          快速查看
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => actions.onRevealParent(item)}>
-          <FolderInput />
-          在所在目录中显示
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => actions.onCopyClipboard(targets)}>
-          <ClipboardCopy />
-          拷贝 {targets.length > 1 ? `(${targets.length} 项)` : ""}
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => actions.onCutClipboard(targets)}>
-          <Scissors />
-          剪切 {targets.length > 1 ? `(${targets.length} 项)` : ""}
-        </DropdownMenuItem>
-        {canPaste ? (
-          <DropdownMenuItem onClick={actions.onPasteHere}>
-            <ClipboardPaste />
-            粘贴到当前位置
-          </DropdownMenuItem>
-        ) : null}
-        <DropdownMenuItem onClick={() => actions.onCopyTo(targets)}>
-          <Copy />
-          复制到…
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => actions.onMoveTo(targets)}>
-          <FolderInput />
-          移动到…
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => actions.onRename(item)}>
-          <Pencil />
-          重命名
-        </DropdownMenuItem>
-        {item.kind === "file" ? (
-          <DropdownMenuItem
-            onClick={() => {
-              window.open(downloadFileUrl(item.path), "_blank")
-            }}
-          >
-            <Download />
-            下载
-          </DropdownMenuItem>
-        ) : (
-          <DropdownMenuItem onClick={() => actions.onAddFavorite(item)}>
-            <FolderHeart />
-            添加到个人收藏
-          </DropdownMenuItem>
-        )}
-        <DropdownMenuItem onClick={() => actions.onCopyPath(item)}>
-          <Copy />
-          复制路径
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <RecycleDropdownMenuItems
-          recycleLabel={`回收${targets.length > 1 ? ` (${targets.length} 项)` : ""}`}
-          permanentLabel={`删除${targets.length > 1 ? ` (${targets.length} 项)` : ""}`}
-          onRecycle={() => actions.onDelete(targets, false)}
-          onPermanentDelete={() => actions.onDeleteNow(targets, true)}
-          permanentConfirm={{
-            title: `永久删除所选的 ${targets.length} 项？`,
-            description: "将从磁盘永久删除以下项目，此操作无法撤销。",
-          }}
-        />
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
-
 const startDrag = (
   event: React.DragEvent,
   item: FinderItem,
@@ -485,7 +379,7 @@ const FinderDirectoryGroupHeader = ({
   )
 }
 
-/* ===================== 1. 列表视图（虚拟滚动 + 可选按目录分块） ===================== */
+/* ===================== 1. 列表视图（复用 UI Library FileBrowser） ===================== */
 
 type ListViewProps = {
   items: FinderItem[]
@@ -497,29 +391,36 @@ type ListViewProps = {
   groupByDirectory?: boolean
   basePath?: string
   canPaste: boolean
+  currentPath?: string
+  isDirectory?: boolean
+  canGoBack?: boolean
+  canGoForward?: boolean
+  loading?: boolean
+  error?: string | null
+  emptyText?: string
+  onBack?: () => void
+  onForward?: () => void
+  onRefresh?: () => void
+  onCreateFolder?: () => void
+  onCreateFile?: () => void
+  onUpload?: () => void
+  onSelectionPathsChange?: (paths: string[]) => void
   onGoParent?: () => void
   onOpenDirectory?: (dirPath: string) => void
   onSortChange: (sortBy: FinderSortBy) => void
   actions: FinderItemActions
 }
 
-type VirtualListEntry =
-  | { type: "parent"; key: string }
-  | {
-      type: "header"
-      key: string
-      group: FinderDirectoryGroup
-      isFirst: boolean
-    }
-  | {
-      type: "item"
-      key: string
-      item: FinderItem
-      hideParentPath: boolean
-      grouped: boolean
-      isFirstInGroup: boolean
-      isLastInGroup: boolean
-    }
+const toBrowserSortKey = (sortBy: FinderSortBy): FileBrowserSortKey => {
+  if (sortBy === "modified") return "modifiedAt"
+  if (sortBy === "allocated") return "size"
+  return sortBy
+}
+
+const fromBrowserSortKey = (key: FileBrowserSortKey): FinderSortBy => {
+  if (key === "modifiedAt") return "modified"
+  return key
+}
 
 export const FinderListView = ({
   items,
@@ -531,6 +432,20 @@ export const FinderListView = ({
   groupByDirectory = false,
   basePath,
   canPaste,
+  currentPath = "/",
+  isDirectory = true,
+  canGoBack,
+  canGoForward,
+  loading = false,
+  error = null,
+  emptyText,
+  onBack,
+  onForward,
+  onRefresh,
+  onCreateFolder,
+  onCreateFile,
+  onUpload,
+  onSelectionPathsChange,
   onGoParent,
   onOpenDirectory,
   onSortChange,
@@ -538,352 +453,312 @@ export const FinderListView = ({
   hostName = "本机",
   actions,
 }: ListViewProps & { hostId?: string; hostName?: string }) => {
-  const scrollRef = useRef<HTMLDivElement | null>(null)
-  const [dropDir, setDropDir] = useState<string | null>(null)
-  const maxSize = useMemo(
-    () => Math.max(1, ...items.map((item) => item.size)),
-    [items]
+  const itemByPath = useMemo(() => {
+    const map = new Map<string, FinderItem>()
+    for (const item of items) map.set(item.path, item)
+    return map
+  }, [items])
+
+  const groups = useMemo(
+    () =>
+      groupByDirectory ? groupFinderItemsByDirectory(items, basePath) : null,
+    [basePath, groupByDirectory, items]
   )
 
-  const entries = useMemo<VirtualListEntry[]>(() => {
-    const list: VirtualListEntry[] = []
-    if (onGoParent) {
-      list.push({ type: "parent", key: "__parent__" })
-    }
-    if (groupByDirectory) {
-      const groups = groupFinderItemsByDirectory(items, basePath)
-      groups.forEach((group, groupIdx) => {
-        if (group.items.length === 0) return
-        list.push({
-          type: "header",
-          key: `header:${group.dirPath}`,
-          group,
-          isFirst: groupIdx === 0 && !onGoParent,
-        })
-        group.items.forEach((item, idx) => {
-          list.push({
-            type: "item",
-            key: item.path,
-            item,
-            hideParentPath: true,
-            grouped: true,
-            isFirstInGroup: idx === 0,
-            isLastInGroup: idx === group.items.length - 1,
-          })
-        })
-      })
-    } else {
-      for (const item of items) {
-        list.push({
-          type: "item",
-          key: item.path,
-          item,
-          hideParentPath: false,
-          grouped: false,
-          isFirstInGroup: false,
-          isLastInGroup: false,
-        })
-      }
-    }
-    return list
-  }, [items, groupByDirectory, basePath, onGoParent])
-
-  const estimateRowHeight = showParentPath && !groupByDirectory ? 46 : 36
-
-  const virtualizer = useVirtualizer({
-    count: entries.length,
-    getScrollElement: () => scrollRef.current,
-    estimateSize: (index) => {
-      const entry = entries[index]
-      if (entry?.type === "header") {
-        return entry.isFirst ? 44 : 56
-      }
-      if (entry?.type === "parent") return 34
-      return estimateRowHeight
-    },
-    overscan: 10,
-    initialRect: FALLBACK_VIEWPORT,
-    observeElementRect: observeScrollElementRect,
-    measureElement: (element) => {
-      const index = Number(element.getAttribute("data-index"))
-      const entry = entries[index]
-      const height = element.getBoundingClientRect().height
-      if (height > 0) return height
-      if (entry?.type === "header") return entry.isFirst ? 44 : 56
-      return estimateRowHeight
-    },
-  })
-
-  useEffect(() => {
-    void entries.length
-    void groupByDirectory
-    virtualizer.measure()
-  }, [entries.length, groupByDirectory, virtualizer])
-
-  const renderSortHead = (
-    field: FinderSortBy,
-    label: string,
-    align: "left" | "right" = "left"
-  ) => (
-    <button
-      type="button"
-      onClick={() => onSortChange(field)}
-      className={cn(
-        "inline-flex cursor-pointer items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground",
-        align === "right" && "ml-auto"
-      )}
-    >
-      <span>{label}</span>
-      {sortBy === field ? (
-        sortOrder === "asc" ? (
-          <ArrowUp className="size-3" />
-        ) : (
-          <ArrowDown className="size-3" />
-        )
-      ) : null}
-    </button>
+  const orderedItems = useMemo(
+    () => (groups ? groups.flatMap((group) => group.items) : items),
+    [groups, items]
   )
 
-  const renderRow = (item: FinderItem, hideParentPath: boolean) => {
-    const selected = selectedPaths.has(item.path)
-    const sizeRatio =
-      item.size > 0 ? Math.max(3, Math.round((item.size / maxSize) * 100)) : 0
-    return (
-      <ItemContextMenu
-        item={item}
-        selectedItems={selectedItems}
-        canPaste={canPaste}
-        actions={actions}
-      >
-        <div
-          role="option"
-          aria-selected={selected}
-          tabIndex={0}
-          draggable
-          onDragStart={(e) =>
-            startDrag(e, item, selectedPaths, hostId, hostName)
-          }
-          onDragOver={(e) => {
-            if (item.kind !== "dir") return
-            e.preventDefault()
-            e.stopPropagation()
-            e.dataTransfer.dropEffect = e.altKey ? "copy" : "move"
-            setDropDir(item.path)
-          }}
-          onDragLeave={() => {
-            if (dropDir === item.path) setDropDir(null)
-          }}
-          onDrop={(e) => {
-            if (item.kind !== "dir") return
-            e.preventDefault()
-            e.stopPropagation()
-            setDropDir(null)
-            const payload = parseFinderDragPayload(
-              e.dataTransfer,
-              hostId,
-              hostName
-            )
-            if (payload) {
-              actions.onDropToDir(item.path, payload, {
-                x: e.clientX,
-                y: e.clientY,
-              })
+  const entries = useMemo<DirectoryEntry[]>(
+    () =>
+      orderedItems.map((item) => ({
+        name: item.name,
+        path: item.path,
+        type: item.kind === "dir" ? "directory" : "file",
+        size: item.size > 0 || item.kind === "file" ? item.size : undefined,
+        modifiedAt: item.modified > 0 ? item.modified * 1000 : undefined,
+        itemCount:
+          item.kind === "dir" && item.fileCount !== null
+            ? item.fileCount
+            : undefined,
+        kindLabel: getKindLabel(item),
+      })),
+    [orderedItems]
+  )
+
+  const selectedPathArray = useMemo(
+    () => Array.from(selectedPaths),
+    [selectedPaths]
+  )
+
+  const groupMetaByDir = useMemo(() => {
+    if (!groups) return null
+    const map = new Map<string, FinderDirectoryGroup>()
+    for (const group of groups) {
+      map.set(group.dirPath, group)
+    }
+    return map
+  }, [groups])
+
+  const getEntryActions = useCallback(
+    (entry: DirectoryEntry): FileBrowserAction[] => {
+      const item = itemByPath.get(entry.path)
+      if (!item) return []
+      const targets = selectedItems.some((s) => s.path === item.path)
+        ? selectedItems
+        : [item]
+      const suffix = targets.length > 1 ? ` (${targets.length} 项)` : ""
+      const list: FileBrowserAction[] = [
+        {
+          key: "open",
+          label: item.kind === "dir" ? "打开文件夹" : "打开 / 预览",
+          icon: <FolderOpen aria-hidden="true" />,
+          onSelect: () => actions.onOpenItem(item),
+        },
+        ...(item.kind === "dir"
+          ? [
+              {
+                key: "open-tab",
+                label: "在新标签页中打开",
+                icon: <FolderPlus aria-hidden="true" />,
+                onSelect: () => actions.onOpenInNewTab(item),
+              },
+            ]
+          : []),
+        {
+          key: "quicklook",
+          label: "快速查看 (Space)",
+          icon: <Eye aria-hidden="true" />,
+          onSelect: () => actions.onQuickLook(item),
+        },
+        {
+          key: "reveal",
+          label: "在所在目录中显示",
+          icon: <FolderInput aria-hidden="true" />,
+          onSelect: () => actions.onRevealParent(item),
+        },
+        {
+          key: "copy",
+          label: `拷贝${suffix}`,
+          icon: <ClipboardCopy aria-hidden="true" />,
+          separatorBefore: true,
+          onSelect: () => actions.onCopyClipboard(targets),
+        },
+        {
+          key: "cut",
+          label: `剪切${suffix}`,
+          icon: <Scissors aria-hidden="true" />,
+          onSelect: () => actions.onCutClipboard(targets),
+        },
+        ...(canPaste
+          ? [
+              {
+                key: "paste",
+                label: "粘贴到当前位置",
+                icon: <ClipboardPaste aria-hidden="true" />,
+                onSelect: () => actions.onPasteHere(),
+              },
+            ]
+          : []),
+        {
+          key: "copy-to",
+          label: "复制到…",
+          icon: <Copy aria-hidden="true" />,
+          onSelect: () => actions.onCopyTo(targets),
+        },
+        {
+          key: "move-to",
+          label: "移动到…",
+          icon: <FolderInput aria-hidden="true" />,
+          onSelect: () => actions.onMoveTo(targets),
+        },
+        {
+          key: "rename",
+          label: "重命名",
+          icon: <Pencil aria-hidden="true" />,
+          separatorBefore: true,
+          onSelect: () => actions.onRename(item),
+        },
+        ...(item.kind === "file"
+          ? [
+              {
+                key: "download",
+                label: "下载",
+                icon: <Download aria-hidden="true" />,
+                onSelect: () => {
+                  window.open(downloadFileUrl(item.path), "_blank")
+                },
+              },
+            ]
+          : [
+              {
+                key: "favorite",
+                label: "添加到个人收藏",
+                icon: <FolderHeart aria-hidden="true" />,
+                onSelect: () => actions.onAddFavorite(item),
+              },
+            ]),
+        {
+          key: "recycle",
+          label: `回收${suffix}`,
+          icon: <RotateCcw aria-hidden="true" />,
+          separatorBefore: true,
+          onSelect: () => actions.onDelete(targets, false),
+        },
+        {
+          key: "delete",
+          label: `删除${suffix}`,
+          icon: <Trash2 aria-hidden="true" />,
+          variant: "destructive",
+          onSelect: () => actions.onDelete(targets, true),
+        },
+      ]
+      return list
+    },
+    [actions, canPaste, itemByPath, selectedItems]
+  )
+
+  return (
+    <FileBrowser
+      rootPath="/"
+      path={currentPath}
+      entries={entries}
+      loading={loading}
+      error={error}
+      onRefresh={onRefresh}
+      canGoBack={canGoBack}
+      canGoForward={canGoForward}
+      onBack={onBack}
+      onForward={onForward}
+      onNavigate={(dirPath) => onOpenDirectory?.(dirPath)}
+      showPathBar={isDirectory}
+      showNavigation
+      showCount
+      showSearch
+      showParentEntry={Boolean(onGoParent)}
+      showColumns
+      fileTypeIcons
+      virtualize
+      manualSort
+      mode="browser"
+      selectionMode="multiple"
+      maxHeight="100%"
+      className="min-h-0 flex-1 p-0"
+      emptyText={emptyText}
+      sortBy={toBrowserSortKey(sortBy)}
+      sortDirection={sortOrder}
+      onSortChange={(key) => onSortChange(fromBrowserSortKey(key))}
+      selectedPaths={selectedPathArray}
+      onSelectionChange={(paths) => onSelectionPathsChange?.(paths)}
+      onOpen={(entry) => {
+        const item = itemByPath.get(entry.path)
+        if (item) actions.onOpenItem(item)
+      }}
+      onCreateFolder={
+        isDirectory && onCreateFolder ? () => onCreateFolder() : undefined
+      }
+      onCreateFile={
+        isDirectory && onCreateFile ? () => onCreateFile() : undefined
+      }
+      onUpload={isDirectory && onUpload ? () => onUpload() : undefined}
+      groupBy={groupByDirectory ? (entry) => dirnameOf(entry.path) : undefined}
+      renderGroupHeader={
+        groupByDirectory
+          ? ({ key, entries: groupEntries }) => {
+              const matched = groupMetaByDir?.get(key)
+              const group: FinderDirectoryGroup = matched ?? {
+                dirPath: key,
+                title: key,
+                subtitle: key,
+                dirCount: groupEntries.filter((e) => e.type === "directory")
+                  .length,
+                fileCount: groupEntries.filter((e) => e.type === "file").length,
+                totalSize: groupEntries.reduce(
+                  (sum, e) => sum + (e.size ?? 0),
+                  0
+                ),
+                items: [],
+              }
+              return (
+                <FinderDirectoryGroupHeader
+                  group={group}
+                  onOpenDirectory={onOpenDirectory}
+                  actions={actions}
+                />
+              )
             }
-          }}
-          onClick={(e) => actions.onSelectItem(item, e)}
-          onDoubleClick={() => actions.onOpenItem(item)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") actions.onOpenItem(item)
-          }}
-          className={cn(
-            "grid cursor-default grid-cols-[minmax(180px,1fr)_130px_110px_88px_32px] items-center gap-2 px-3 py-1.5 text-xs transition-colors",
-            selected ? "bg-primary/14 text-foreground" : "hover:bg-muted/50",
-            item.hidden && "opacity-65",
-            dropDir === item.path && "bg-primary/15 ring-2 ring-primary"
-          )}
-        >
-          <div className="flex min-w-0 items-center gap-2">
-            <FileKindIcon item={item} className="size-4" />
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5">
-                <span className="truncate font-medium">{item.name}</span>
-                {item.kind === "dir" && item.fileCount !== null ? (
-                  <span className="hidden shrink-0 rounded bg-muted px-1 text-[10px] text-muted-foreground lg:inline">
-                    {item.fileCount.toLocaleString()} 项
-                  </span>
-                ) : null}
-              </div>
-              {showParentPath && !hideParentPath ? (
-                <div className="truncate font-mono text-[10px] text-muted-foreground">
+          : undefined
+      }
+      renderCell={(entry, context) => {
+        const item = itemByPath.get(entry.path)
+        if (!item) return context.defaultContent
+        if (context.column === "name") {
+          return (
+            <div className={cn("min-w-0", item.hidden && "opacity-65")}>
+              {context.defaultContent}
+              {showParentPath && !groupByDirectory ? (
+                <div className="truncate pl-5 font-mono text-[10px] text-muted-foreground">
                   {dirnameOf(item.path)}
                 </div>
               ) : null}
             </div>
-          </div>
-
-          <div className="hidden font-mono text-[11px] text-muted-foreground sm:block">
-            {item.modified > 0 ? formatTimestamp(item.modified) : "—"}
-          </div>
-
-          <div className="flex flex-col items-end gap-0.5">
-            <span className="font-mono text-[11px] tabular-nums">
-              {item.size > 0 || item.kind === "file"
-                ? formatBytes(item.size)
-                : "—"}
-            </span>
-            {sizeRatio > 0 ? (
-              <div className="h-1 w-16 overflow-hidden rounded-full bg-muted">
-                <div
-                  className={cn(
-                    "h-full rounded-full",
-                    item.kind === "dir" ? "bg-sky-500/70" : "bg-violet-500/60"
-                  )}
-                  style={{ width: `${sizeRatio}%` }}
-                />
-              </div>
-            ) : null}
-          </div>
-
-          <div className="hidden truncate text-[11px] text-muted-foreground md:block">
-            {getKindLabel(item)}
-          </div>
-
-          <div className="flex justify-end">
-            <ItemRowActionMenu
-              item={item}
-              selectedItems={selectedItems}
-              canPaste={canPaste}
-              actions={actions}
-            />
-          </div>
-        </div>
-      </ItemContextMenu>
-    )
-  }
-
-  const virtualItems = virtualizer.getVirtualItems()
-
-  return (
-    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="grid shrink-0 grid-cols-[minmax(180px,1fr)_130px_110px_88px_32px] items-center gap-2 border-b bg-muted/30 px-3 py-1.5 select-none">
-        <div>{renderSortHead("name", "名称")}</div>
-        <div className="hidden sm:block">
-          {renderSortHead("modified", "修改日期")}
-        </div>
-        <div className="text-right">
-          {renderSortHead("size", "大小", "right")}
-        </div>
-        <div className="hidden md:block">{renderSortHead("kind", "种类")}</div>
-        <div />
-      </div>
-
-      <div
-        ref={scrollRef}
-        data-virtual-scroll={groupByDirectory ? "list-folders" : "list"}
-        className={cn(
-          "min-h-0 flex-1 overflow-y-auto select-none",
-          groupByDirectory && "px-2 py-2"
-        )}
-      >
-        <div
-          className="relative w-full"
-          style={{ height: `${virtualizer.getTotalSize()}px` }}
-        >
-          {virtualItems.map((virtualItem) => {
-            const entry = entries[virtualItem.index]
-            if (!entry) return null
-
-            if (entry.type === "parent") {
-              return (
-                <div
-                  key={entry.key}
-                  data-index={virtualItem.index}
-                  ref={virtualizer.measureElement}
-                  className={cn(
-                    groupByDirectory
-                      ? "mb-1 rounded-md border"
-                      : "border-b border-border/40"
-                  )}
-                  style={{
-                    position: "absolute",
-                    top: 0,
-                    left: 0,
-                    width: "100%",
-                    transform: `translateY(${virtualItem.start}px)`,
-                  }}
-                >
-                  <button
-                    type="button"
-                    onClick={onGoParent}
-                    className="grid w-full cursor-pointer grid-cols-[minmax(180px,1fr)_130px_110px_88px_32px] items-center gap-2 px-3 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
-                    title="返回上一级目录"
-                  >
-                    <div className="flex min-w-0 items-center gap-2">
-                      <ArrowUp className="size-4 shrink-0" aria-hidden="true" />
-                      <span className="truncate font-medium">..（上一级）</span>
-                    </div>
-                    <div className="hidden sm:block">—</div>
-                    <div className="text-right">—</div>
-                    <div className="hidden md:block">上级目录</div>
-                    <div />
-                  </button>
-                </div>
-              )
-            }
-
-            if (entry.type === "header") {
-              return (
-                <div
-                  key={entry.key}
-                  data-index={virtualItem.index}
-                  ref={virtualizer.measureElement}
-                  className={entry.isFirst ? "pb-1.5" : "pt-3.5 pb-1.5"}
-                  style={{
-                    position: "absolute",
-                    top: 0,
-                    left: 0,
-                    width: "100%",
-                    transform: `translateY(${virtualItem.start}px)`,
-                  }}
-                >
-                  <FinderDirectoryGroupHeader
-                    group={entry.group}
-                    onOpenDirectory={onOpenDirectory}
-                    actions={actions}
+          )
+        }
+        if (context.column === "size") {
+          const sizeRatio =
+            item.size > 0 && context.maxSize > 0
+              ? Math.max(3, Math.round((item.size / context.maxSize) * 100))
+              : 0
+          return (
+            <div className="flex flex-col items-end gap-0.5">
+              <span className="font-mono text-[11px] tabular-nums">
+                {item.size > 0 || item.kind === "file"
+                  ? formatBytes(item.size)
+                  : "—"}
+              </span>
+              {sizeRatio > 0 ? (
+                <div className="h-1 w-16 overflow-hidden rounded-full bg-muted">
+                  <div
+                    className={cn(
+                      "h-full rounded-full",
+                      item.kind === "dir" ? "bg-sky-500/70" : "bg-violet-500/60"
+                    )}
+                    style={{ width: `${sizeRatio}%` }}
                   />
                 </div>
-              )
-            }
-
-            const borderClasses = entry.grouped
-              ? cn(
-                  "border-x border-border/70",
-                  entry.isFirstInGroup && "rounded-t-md border-t",
-                  entry.isLastInGroup ? "rounded-b-md border-b" : "border-b"
-                )
-              : "border-b border-border/40"
-
-            return (
-              <div
-                key={entry.key}
-                data-index={virtualItem.index}
-                ref={virtualizer.measureElement}
-                className={borderClasses}
-                style={{
-                  position: "absolute",
-                  top: 0,
-                  left: 0,
-                  width: "100%",
-                  transform: `translateY(${virtualItem.start}px)`,
-                }}
-              >
-                {renderRow(entry.item, entry.hideParentPath)}
-              </div>
-            )
-          })}
-        </div>
-      </div>
-    </div>
+              ) : null}
+            </div>
+          )
+        }
+        if (context.column === "modifiedAt") {
+          return (
+            <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+              {item.modified > 0 ? formatTimestamp(item.modified) : "—"}
+            </span>
+          )
+        }
+        return context.defaultContent
+      }}
+      getEntryActions={getEntryActions}
+      dragDrop={{
+        getDragData: (dragEntries, dataTransfer) => {
+          const payload: FinderDragPayload = {
+            sourceHostId: hostId,
+            sourceHostName: hostName,
+            paths: dragEntries.map((e) => e.path),
+          }
+          dataTransfer.setData(DRAG_MIME, JSON.stringify(payload))
+          dataTransfer.effectAllowed = "copyMove"
+        },
+        canDrop: (_targetDir, dataTransfer) =>
+          dataTransfer.types.includes(DRAG_MIME),
+        onDrop: (targetDir, dataTransfer, pos) => {
+          const payload = parseFinderDragPayload(dataTransfer, hostId, hostName)
+          if (payload) actions.onDropToDir(targetDir, payload, pos)
+        },
+      }}
+    />
   )
 }
 

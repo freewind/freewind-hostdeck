@@ -1,3 +1,4 @@
+import { CopyButton } from "@freewind-ui/components/copy-button"
 import {
   Alert,
   AlertDescription,
@@ -34,7 +35,7 @@ import type {
 } from "@shared/api-contract"
 import { normalizeRuleSetSlug } from "@shared/flclash-rules"
 import { describeError } from "@shared/format"
-import { ArrowDown, ArrowUp, Copy } from "lucide-react"
+import { ArrowDown, ArrowUp } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 import {
@@ -999,16 +1000,6 @@ export const ProfilePreviewDialog = (props: {
   preview: FlClashProfilePreview | null
   onClose: () => void
 }) => {
-  const copyYaml = async () => {
-    if (!props.preview) return
-    try {
-      await navigator.clipboard.writeText(props.preview.previewYaml)
-      toast.success("已复制组装后的 YAML 预览（secret 已脱敏）")
-    } catch {
-      toast.error("复制失败：浏览器拒绝了剪贴板访问")
-    }
-  }
-
   return (
     <Dialog
       open={props.preview !== null}
@@ -1044,10 +1035,19 @@ export const ProfilePreviewDialog = (props: {
               </Alert>
             ) : null}
             <div className="flex items-center justify-end">
-              <Button variant="outline" size="sm" onClick={copyYaml}>
-                <Copy aria-hidden="true" />
-                复制 YAML
-              </Button>
+              <CopyButton
+                value={props.preview.previewYaml}
+                variant="outline"
+                size="sm"
+                copyLabel="复制 YAML"
+                onCopy={(_value, ok) => {
+                  if (ok) {
+                    toast.success("已复制组装后的 YAML 预览（secret 已脱敏）")
+                  } else {
+                    toast.error("复制失败：浏览器拒绝了剪贴板访问")
+                  }
+                }}
+              />
             </div>
             <PlainYaml content={props.preview.previewYaml} />
           </DialogBody>

@@ -1,3 +1,4 @@
+import { CopyButton } from "@freewind-ui/components/copy-button"
 import { PageHeader } from "@freewind-ui/components/page-header"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import { StatCard } from "@freewind-ui/components/stat-card"
@@ -36,7 +37,6 @@ import {
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import {
   CheckCircle2,
-  Copy,
   Download,
   Search,
   TriangleAlert,
@@ -68,15 +68,6 @@ const isUnknownOutcomeError = (error: unknown): boolean => {
     return /fetch|network|timeout|abort|econnreset/i.test(error.message)
   }
   return false
-}
-
-const copyText = async (text: string, label: string): Promise<void> => {
-  try {
-    await navigator.clipboard.writeText(text)
-    toast.success(`已复制${label}`)
-  } catch {
-    toast.error("复制失败，请手动选中命令复制")
-  }
 }
 
 export const ToolsPage = () => {
@@ -468,21 +459,24 @@ export const ToolsPage = () => {
                                   <code className="max-w-44 truncate font-mono text-[11px]">
                                     {tool.installCommand}
                                   </code>
-                                  <Button
-                                    type="button"
+                                  <CopyButton
+                                    value={tool.installCommand}
                                     variant="ghost"
                                     size="icon-sm"
                                     aria-label={`复制 ${tool.name} 安装命令`}
                                     title="复制安装命令"
-                                    onClick={() =>
-                                      void copyText(
-                                        tool.installCommand ?? "",
-                                        `「${tool.name}」安装命令`
-                                      )
-                                    }
-                                  >
-                                    <Copy className="size-3" />
-                                  </Button>
+                                    onCopy={(_value, ok) => {
+                                      if (ok) {
+                                        toast.success(
+                                          `已复制「${tool.name}」安装命令`
+                                        )
+                                      } else {
+                                        toast.error(
+                                          "复制失败，请手动选中命令复制"
+                                        )
+                                      }
+                                    }}
+                                  />
                                 </div>
                               ) : null}
                               {tool.installable ? (

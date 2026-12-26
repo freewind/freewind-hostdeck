@@ -1357,6 +1357,7 @@ export const FilesPage = ({
         canGoParent={canGoParent}
         isDirectory={location.type === "directory" && !hasActiveSearch}
         isDisksView={isDisksView}
+        hideBrowserControls={viewMode === "list" && !isDisksView}
         isCurrentDirFavorite={isCurrentDirFavorite}
         includeSubdirs={includeSubdirs}
         groupByDirectory={groupByDirectory}
@@ -1565,6 +1566,63 @@ export const FilesPage = ({
                 }
                 onOpenCleanup={onOpenCleanup}
               />
+            ) : viewMode === "list" ? (
+              <FinderListView
+                items={visibleItems}
+                selectedPaths={selectedPaths}
+                selectedItems={selectedItems}
+                sortBy={sortBy}
+                sortOrder={sortOrder}
+                showParentPath={
+                  hasActiveSearch ||
+                  isRecursiveDir ||
+                  location.type !== "directory"
+                }
+                groupByDirectory={groupByDirectory}
+                basePath={
+                  location.type === "directory" ? location.path : undefined
+                }
+                canPaste={Boolean(clipboard && location.type === "directory")}
+                currentPath={
+                  location.type === "directory" ? location.path : "/"
+                }
+                isDirectory={location.type === "directory" && !hasActiveSearch}
+                canGoBack={canGoBack}
+                canGoForward={canGoForward}
+                loading={Boolean(activeQuery?.isLoading)}
+                error={
+                  activeQuery?.isError ? describeError(activeQuery.error) : null
+                }
+                emptyText={
+                  hasActiveSearch
+                    ? "没有匹配的索引结果"
+                    : location.type === "smart"
+                      ? "本机索引中暂无该分类的文件"
+                      : "此文件夹为空"
+                }
+                onBack={goBack}
+                onForward={goForward}
+                onRefresh={() => void invalidateFiles()}
+                onCreateFolder={() => setCreateKind("dir")}
+                onCreateFile={() => setCreateKind("file")}
+                onUpload={() => uploadInputRef.current?.click()}
+                onSelectionPathsChange={(paths) => {
+                  setSelectedPaths(new Set(paths))
+                  if (paths.length > 0) {
+                    setLastSelectedPath(paths[paths.length - 1] ?? null)
+                  }
+                }}
+                onGoParent={
+                  !hasActiveSearch && canGoParent ? handleGoParent : undefined
+                }
+                onOpenDirectory={(dirPath) =>
+                  navigate({ type: "directory", path: dirPath })
+                }
+                onSortChange={setSort}
+                hostId={primaryHostId}
+                hostName={primaryHostName}
+                actions={itemActions}
+              />
             ) : activeQuery?.isError ? (
               <div className="p-4">
                 <Alert variant="destructive">
@@ -1633,34 +1691,6 @@ export const FilesPage = ({
                     permanent: false,
                   })
                 }}
-              />
-            ) : viewMode === "list" ? (
-              <FinderListView
-                items={visibleItems}
-                selectedPaths={selectedPaths}
-                selectedItems={selectedItems}
-                sortBy={sortBy}
-                sortOrder={sortOrder}
-                showParentPath={
-                  hasActiveSearch ||
-                  isRecursiveDir ||
-                  location.type !== "directory"
-                }
-                groupByDirectory={groupByDirectory}
-                basePath={
-                  location.type === "directory" ? location.path : undefined
-                }
-                canPaste={Boolean(clipboard && location.type === "directory")}
-                onGoParent={
-                  !hasActiveSearch && canGoParent ? handleGoParent : undefined
-                }
-                onOpenDirectory={(dirPath) =>
-                  navigate({ type: "directory", path: dirPath })
-                }
-                onSortChange={setSort}
-                hostId={primaryHostId}
-                hostName={primaryHostName}
-                actions={itemActions}
               />
             ) : (
               <FinderIconsView

@@ -85,6 +85,8 @@ type Props = {
   isDirectory: boolean
   /** 当前为磁盘与卷视图：隐藏仅适用于文件列表的控件。 */
   isDisksView: boolean
+  /** 列表视图已渲染 `FileBrowser` 自带工具条时，隐藏重复的导航/新建/上传/刷新控件。 */
+  hideBrowserControls?: boolean
   isCurrentDirFavorite: boolean
   includeSubdirs: boolean
   groupByDirectory: boolean
@@ -161,6 +163,7 @@ export const FilesToolbar = ({
   canGoParent,
   isDirectory,
   isDisksView,
+  hideBrowserControls = false,
   isCurrentDirFavorite,
   includeSubdirs,
   groupByDirectory,
@@ -221,45 +224,47 @@ export const FilesToolbar = ({
         </Button>
 
         {/* 前进 / 后退 / 上一级 */}
-        <div className="flex items-center rounded-md border bg-background/80 p-0.5">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            disabled={!canGoBack}
-            onClick={onGoBack}
-            aria-label="后退"
-            title="后退 (⌘[)"
-          >
-            <ChevronLeft className="size-3.5" />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            disabled={!canGoForward}
-            onClick={onGoForward}
-            aria-label="前进"
-            title="前进 (⌘])"
-          >
-            <ChevronRight className="size-3.5" />
-          </Button>
-          {isDisksView ? null : (
+        {hideBrowserControls ? null : (
+          <div className="flex items-center rounded-md border bg-background/80 p-0.5">
             <Button
               type="button"
               variant="ghost"
-              size="sm"
-              disabled={!canGoParent}
-              onClick={onGoParent}
-              aria-label="向上"
-              title="向上一级 (⌘↑)"
-              className="gap-1 px-1.5"
+              size="icon-sm"
+              disabled={!canGoBack}
+              onClick={onGoBack}
+              aria-label="后退"
+              title="后退 (⌘[)"
             >
-              <ArrowUp className="size-3.5" />
-              <span>向上</span>
+              <ChevronLeft className="size-3.5" />
             </Button>
-          )}
-        </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              disabled={!canGoForward}
+              onClick={onGoForward}
+              aria-label="前进"
+              title="前进 (⌘])"
+            >
+              <ChevronRight className="size-3.5" />
+            </Button>
+            {isDisksView ? null : (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={!canGoParent}
+                onClick={onGoParent}
+                aria-label="向上"
+                title="向上一级 (⌘↑)"
+                className="gap-1 px-1.5"
+              >
+                <ArrowUp className="size-3.5" />
+                <span>向上</span>
+              </Button>
+            )}
+          </div>
+        )}
 
         {/* 当前目录标题（点击可前往文件夹） + 收藏当前目录 */}
         <div className="flex items-center gap-0.5">
@@ -421,7 +426,7 @@ export const FilesToolbar = ({
 
         {/* 操作按钮 */}
         <div className="flex items-center gap-1">
-          {isDirectory ? (
+          {isDirectory && !hideBrowserControls ? (
             <>
               <Button
                 type="button"
@@ -484,21 +489,23 @@ export const FilesToolbar = ({
             </Button>
           )}
 
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            disabled={refreshing}
-            aria-label="刷新"
-            title="刷新当前视图"
-            onClick={onRefresh}
-          >
-            {refreshing ? (
-              <Spinner decorative />
-            ) : (
-              <RefreshCw aria-hidden="true" />
-            )}
-          </Button>
+          {hideBrowserControls ? null : (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              disabled={refreshing}
+              aria-label="刷新"
+              title="刷新当前视图"
+              onClick={onRefresh}
+            >
+              {refreshing ? (
+                <Spinner decorative />
+              ) : (
+                <RefreshCw aria-hidden="true" />
+              )}
+            </Button>
+          )}
 
           {!isDisksView && onAddHostPane && hostOptions.length > 0 ? (
             hostOptions.length === 1 && extraPaneCount === 0 ? (

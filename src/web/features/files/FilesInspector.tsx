@@ -1,3 +1,4 @@
+import { CopyButton } from "@freewind-ui/components/copy-button"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import { DetailItem, DetailList } from "@freewind-ui/primitives/detail-list"
@@ -7,8 +8,6 @@ import { downloadFileUrl, previewFileUrl } from "@shared/client-api"
 import { formatBytes, formatTimestamp } from "@shared/format"
 import { RecycleActionButton } from "@web/components/custom/RecycleActionButton"
 import {
-  Check,
-  Copy,
   Download,
   Eye,
   FolderHeart,
@@ -16,7 +15,6 @@ import {
   FolderOpen,
   Pencil,
 } from "lucide-react"
-import { useState } from "react"
 import { toast } from "sonner"
 import { getKindLabel, getPreviewKind } from "./domain"
 import { FileKindIcon } from "./FileKindIcon"
@@ -53,7 +51,6 @@ export const FilesInspector = ({
   onMove,
   onToggleFavorite,
 }: Props) => {
-  const [copied, setCopied] = useState(false)
   const previewKind = item ? getPreviewKind(item) : "other"
 
   const textQuery = useFinderTextContentQuery(
@@ -80,17 +77,6 @@ export const FilesInspector = ({
         )}
       </div>
     )
-  }
-
-  const copyPath = async () => {
-    try {
-      await navigator.clipboard.writeText(item.path)
-      setCopied(true)
-      toast.success("已复制路径")
-      setTimeout(() => setCopied(false), 1500)
-    } catch {
-      toast.error("复制路径失败")
-    }
   }
 
   const maxChildSize = Math.max(
@@ -273,18 +259,19 @@ export const FilesInspector = ({
                   >
                     所在目录
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => void copyPath()}
-                    className="cursor-pointer rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-                    title="复制完整路径"
-                  >
-                    {copied ? (
-                      <Check className="size-3 text-emerald-500" />
-                    ) : (
-                      <Copy className="size-3" />
-                    )}
-                  </button>
+                  <CopyButton
+                    value={item.path}
+                    size="icon-sm"
+                    variant="ghost"
+                    copyLabel="复制完整路径"
+                    onCopy={(_value, ok) => {
+                      if (ok) {
+                        toast.success("已复制路径")
+                      } else {
+                        toast.error("复制路径失败")
+                      }
+                    }}
+                  />
                 </span>
               </span>
             }

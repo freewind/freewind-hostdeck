@@ -1,4 +1,6 @@
 import { CodeBlock } from "@freewind-ui/components/code-block"
+import { CollapsibleCard } from "@freewind-ui/components/collapsible-card"
+import { CopyButton } from "@freewind-ui/components/copy-button"
 import { PageHeader } from "@freewind-ui/components/page-header"
 import { PopConfirm } from "@freewind-ui/components/pop-confirm"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
@@ -11,17 +13,10 @@ import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
-  CardAction,
-  CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
 } from "@freewind-ui/primitives/card"
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@freewind-ui/primitives/collapsible"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -46,7 +41,6 @@ import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import {
   CloudCheck,
-  Copy,
   Link,
   Play,
   Plus,
@@ -120,25 +114,6 @@ export const FrpPage = () => {
     if (model.saving) return
     setEditing(proxy)
     setFormOpen(true)
-  }
-
-  const copyToml = async () => {
-    try {
-      await navigator.clipboard.writeText(model.toml)
-      toast.success("已复制 frpc 配置内容")
-    } catch {
-      toast.error("复制失败：浏览器拒绝了剪贴板访问")
-    }
-  }
-
-  /** 启动命令是服务级的（所有隧道共用一份 frpc 配置），复制入口只有这一处。 */
-  const copyLaunchCommand = async () => {
-    try {
-      await navigator.clipboard.writeText(launchCommand)
-      toast.success("已复制 frpc 启动命令")
-    } catch {
-      toast.error("复制失败：浏览器拒绝了剪贴板访问")
-    }
   }
 
   return (
@@ -311,91 +286,83 @@ export const FrpPage = () => {
             </Alert>
           ) : null}
           {server ? (
-            <Collapsible open={serverOpen} onOpenChange={setServerOpen}>
-              <Card className="gap-0 py-0">
-                <CardHeader className="px-4 py-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <CardTitle className="text-sm">服务端</CardTitle>
-                    <span className="font-mono text-xs">
-                      {server.serverAddr}:{server.serverPort}
-                    </span>
-                    <Badge
-                      variant={
-                        server.state === "running" ? "secondary" : "destructive"
-                      }
-                    >
-                      {server.state === "running" ? <Play /> : <Square />}
-                      {server.state === "running" ? "运行中" : "已停止"}
-                    </Badge>
-                    {/* 启动命令常驻折叠首行：收起后也能一眼看到并复制 */}
-                    <span className="flex min-w-0 items-center gap-1">
-                      <Tooltip>
-                        <TooltipTrigger
-                          render={
-                            <span className="min-w-0 truncate font-mono text-xs">
-                              {launchCommand}
-                            </span>
-                          }
-                        />
-                        <TooltipContent className="max-w-lg break-all">
-                          {launchCommand}
-                        </TooltipContent>
-                      </Tooltip>
-                      <Button
-                        aria-label="复制 frpc 启动命令"
-                        className="shrink-0"
-                        onClick={() => void copyLaunchCommand()}
-                        size="icon-sm"
-                        variant="ghost"
-                      >
-                        <Copy />
-                      </Button>
-                    </span>
-                    <CollapsibleTrigger
+            <CollapsibleCard
+              open={serverOpen}
+              onOpenChange={setServerOpen}
+              size="sm"
+              title={
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-semibold">服务端</span>
+                  <span className="font-mono text-xs font-normal">
+                    {server.serverAddr}:{server.serverPort}
+                  </span>
+                  <Badge
+                    variant={
+                      server.state === "running" ? "secondary" : "destructive"
+                    }
+                  >
+                    {server.state === "running" ? <Play /> : <Square />}
+                    {server.state === "running" ? "运行中" : "已停止"}
+                  </Badge>
+                  <Tooltip>
+                    <TooltipTrigger
                       render={
-                        <Button variant="outline" size="sm" className="ml-auto">
-                          {serverOpen ? "收起服务端详情" : "展开服务端详情"}
-                        </Button>
+                        <span className="min-w-0 truncate font-mono text-xs font-normal">
+                          {launchCommand}
+                        </span>
                       }
                     />
-                  </div>
-                </CardHeader>
-                <CollapsibleContent>
-                  <CardContent className="grid grid-cols-1 gap-x-6 gap-y-3 border-t px-4 py-3 lg:grid-cols-2">
-                    <InfoField label="服务地址">
-                      <span className="font-mono">
-                        {server.serverAddr}:{server.serverPort}
-                      </span>
-                    </InfoField>
-                    <InfoField label="鉴权方式">
-                      {server.authMethod} /{" "}
-                      <span className="font-mono">******</span>
-                    </InfoField>
-                    <InfoField label="配置文件">
-                      <span className="font-mono">{server.configPath}</span>
-                    </InfoField>
-                    <InfoField label="frpc 路径">
-                      <span className="font-mono">{server.binaryPath}</span>
-                    </InfoField>
-                    <InfoField label="launchd">
-                      <span className="font-mono">{server.launchdLabel}</span>
-                    </InfoField>
-                    <InfoField label="PID">
-                      {server.pid === null ? "—" : server.pid}
-                    </InfoField>
-                    <InfoField label="启动时间">
-                      {server.startedAt === null
-                        ? "—"
-                        : formatTimestamp(server.startedAt)}
-                    </InfoField>
-                    <InfoField label="探测结果">
-                      可达 {model.summary.reachable} · 不可达{" "}
-                      {model.summary.unreachable}
-                    </InfoField>
-                  </CardContent>
-                </CollapsibleContent>
-              </Card>
-            </Collapsible>
+                    <TooltipContent className="max-w-lg break-all">
+                      {launchCommand}
+                    </TooltipContent>
+                  </Tooltip>
+                </span>
+              }
+              actions={
+                <CopyButton
+                  value={launchCommand}
+                  aria-label="复制 frpc 启动命令"
+                  onCopy={(_val, ok) =>
+                    ok
+                      ? toast.success("已复制 frpc 启动命令")
+                      : toast.error("复制失败：浏览器拒绝了剪贴板访问")
+                  }
+                />
+              }
+            >
+              <div className="grid grid-cols-1 gap-x-6 gap-y-3 py-1 lg:grid-cols-2">
+                <InfoField label="服务地址">
+                  <span className="font-mono">
+                    {server.serverAddr}:{server.serverPort}
+                  </span>
+                </InfoField>
+                <InfoField label="鉴权方式">
+                  {server.authMethod} /{" "}
+                  <span className="font-mono">******</span>
+                </InfoField>
+                <InfoField label="配置文件">
+                  <span className="font-mono">{server.configPath}</span>
+                </InfoField>
+                <InfoField label="frpc 路径">
+                  <span className="font-mono">{server.binaryPath}</span>
+                </InfoField>
+                <InfoField label="launchd">
+                  <span className="font-mono">{server.launchdLabel}</span>
+                </InfoField>
+                <InfoField label="PID">
+                  {server.pid === null ? "—" : server.pid}
+                </InfoField>
+                <InfoField label="启动时间">
+                  {server.startedAt === null
+                    ? "—"
+                    : formatTimestamp(server.startedAt)}
+                </InfoField>
+                <InfoField label="探测结果">
+                  可达 {model.summary.reachable} · 不可达{" "}
+                  {model.summary.unreachable}
+                </InfoField>
+              </div>
+            </CollapsibleCard>
           ) : null}
 
           <Card className="gap-0 overflow-hidden py-0">
@@ -416,38 +383,39 @@ export const FrpPage = () => {
             />
           </Card>
 
-          <Collapsible open={previewOpen} onOpenChange={setPreviewOpen}>
-            <Card className="gap-0 overflow-hidden py-0">
-              <CardHeader className="px-4 py-3">
-                <CardTitle className="text-sm">frpc 配置预览</CardTitle>
-                <CardDescription>
+          <CollapsibleCard
+            open={previewOpen}
+            onOpenChange={setPreviewOpen}
+            size="sm"
+            title={
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-semibold">frpc 配置预览</span>
+                <span className="text-xs font-normal text-muted-foreground">
                   保存时写入 {server?.configPath ?? "配置文件"}
-                </CardDescription>
-                <CardAction className="flex items-center gap-1.5">
-                  <Button variant="outline" size="sm" onClick={copyToml}>
-                    <Copy />
-                    复制
-                  </Button>
-                  <CollapsibleTrigger
-                    render={
-                      <Button variant="outline" size="sm">
-                        {previewOpen ? "收起预览" : "打开预览"}
-                      </Button>
-                    }
-                  />
-                </CardAction>
-              </CardHeader>
-              <CollapsibleContent>
-                <Separator />
-                <section
-                  aria-label="frpc 配置预览"
-                  className="max-h-72 min-w-0 overflow-auto"
-                >
-                  <CodeBlock code={model.toml} lang="toml" />
-                </section>
-              </CollapsibleContent>
-            </Card>
-          </Collapsible>
+                </span>
+              </span>
+            }
+            actions={
+              <CopyButton
+                value={model.toml}
+                variant="outline"
+                size="sm"
+                showLabel
+                onCopy={(_val, ok) =>
+                  ok
+                    ? toast.success("已复制 frpc 配置内容")
+                    : toast.error("复制失败：浏览器拒绝了剪贴板访问")
+                }
+              />
+            }
+          >
+            <section
+              aria-label="frpc 配置预览"
+              className="max-h-72 min-w-0 overflow-auto"
+            >
+              <CodeBlock code={model.toml} lang="toml" />
+            </section>
+          </CollapsibleCard>
         </div>
       </div>
 
