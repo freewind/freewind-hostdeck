@@ -1,5 +1,4 @@
 import { EdgeSwipe } from "@freewind-ui/components/edge-swipe"
-import { Button } from "@freewind-ui/primitives/button"
 import {
   Collapsible,
   CollapsibleContent,
@@ -7,12 +6,6 @@ import {
 } from "@freewind-ui/primitives/collapsible"
 import { Highlight } from "@freewind-ui/primitives/highlight"
 import { Input } from "@freewind-ui/primitives/input"
-import {
-  ResizableHandle,
-  ResizablePanel,
-  ResizablePanelGroup,
-} from "@freewind-ui/primitives/resizable"
-import { ScrollArea } from "@freewind-ui/primitives/scroll-area"
 import {
   Sidebar,
   SidebarContent,
@@ -22,6 +15,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarTrigger,
   useSidebar,
 } from "@freewind-ui/primitives/sidebar"
 import { FEATURE_LABELS, type FeatureKey } from "@shared/features"
@@ -49,7 +43,6 @@ import {
   MessagesSquare,
   MonitorCheck,
   Network,
-  PanelLeftClose,
   Phone,
   Radio,
   Router,
@@ -64,11 +57,6 @@ import {
   Wrench,
 } from "lucide-react"
 import { type ReactNode, useEffect, useRef, useState } from "react"
-import type {
-  GroupProps,
-  PanelImperativeHandle,
-  PanelSize,
-} from "react-resizable-panels"
 
 /** 功能菜单的唯一清单引用自 @shared/features。 */
 export type { FeatureKey }
@@ -90,41 +78,7 @@ type GroupMeta = {
   defaultOpen: boolean
 }
 
-const SIDEBAR_WIDTH_STORAGE_KEY = "hostdeck.sidebar-width"
 const SIDEBAR_GROUPS_STORAGE_KEY = "hostdeck.sidebar-groups"
-const DEFAULT_SIDEBAR_WIDTH_PX = 256
-const MIN_SIDEBAR_WIDTH_PX = 200
-const MAX_SIDEBAR_WIDTH_PX = 480
-
-export const clampSidebarWidthPx = (widthPx: number): number => {
-  if (!Number.isFinite(widthPx)) return DEFAULT_SIDEBAR_WIDTH_PX
-  return Math.round(
-    Math.min(MAX_SIDEBAR_WIDTH_PX, Math.max(MIN_SIDEBAR_WIDTH_PX, widthPx))
-  )
-}
-
-export const readStoredSidebarWidth = (): number => {
-  if (typeof window === "undefined") return DEFAULT_SIDEBAR_WIDTH_PX
-  try {
-    const raw = window.localStorage.getItem(SIDEBAR_WIDTH_STORAGE_KEY)
-    if (!raw) return DEFAULT_SIDEBAR_WIDTH_PX
-    return clampSidebarWidthPx(Number(raw))
-  } catch {
-    return DEFAULT_SIDEBAR_WIDTH_PX
-  }
-}
-
-export const saveStoredSidebarWidth = (widthPx: number): void => {
-  if (typeof window === "undefined") return
-  try {
-    window.localStorage.setItem(
-      SIDEBAR_WIDTH_STORAGE_KEY,
-      String(clampSidebarWidthPx(widthPx))
-    )
-  } catch {
-    // 禁用存储时忽略持久化
-  }
-}
 
 const readStoredCollapsedGroups = (): SidebarGroupId[] => {
   const defaults = GROUPS.filter((g) => !g.defaultOpen).map((g) => g.id)
@@ -551,7 +505,7 @@ export const AppSidebar = ({
   hostSlot,
   footerSlot,
 }: AppSidebarProps) => {
-  const { isMobile, setOpen, setOpenMobile } = useSidebar()
+  const { isMobile, openMobile, setOpenMobile } = useSidebar()
   const [searchQuery, setSearchQuery] = useState("")
   const [collapsedGroups, setCollapsedGroups] = useState<SidebarGroupId[]>(
     readStoredCollapsedGroups
@@ -596,81 +550,115 @@ export const AppSidebar = ({
   }
 
   return (
-    <Sidebar
-      collapsible={isMobile ? "offcanvas" : "none"}
-      className={isMobile ? undefined : "w-full min-w-0"}
-    >
-      <SidebarHeader className="gap-2 border-b px-2.5 py-2">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <img
-              src="/hostdeck-icon.svg"
-              alt=""
-              className="size-5 shrink-0 rounded-[5px]"
-            />
-            <span className="truncate text-sm font-semibold tracking-tight">
-              HostDeck
-            </span>
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-md"
-              className="size-7 shrink-0"
+    <>
+      {isMobile ? (
+        <EdgeSwipe
+          edge="left"
+          enabled={!openMobile}
+          onSwipe={() => setOpenMobile(true)}
+        />
+      ) : null}
+      <Sidebar resizable className="border-r border-sidebar-border">
+        <SidebarHeader className="border-b border-sidebar-border">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <img
+                src="/hostdeck-icon.svg"
+                alt=""
+                className="size-5 shrink-0 rounded-[5px]"
+              />
+              <span className="truncate text-sm font-semibold tracking-tight">
+                HostDeck
+              </span>
+            </div>
+            <SidebarTrigger
               aria-label="关闭侧边栏"
               title="关闭侧边栏"
-              onClick={() => (isMobile ? setOpenMobile(false) : setOpen(false))}
-            >
-              <PanelLeftClose className="size-4" />
-            </Button>
+              className="shrink-0"
+            />
           </div>
-        </div>
 
-        {hostSlot}
-      </SidebarHeader>
+          {hostSlot}
 
-      <div className="border-b px-2.5 py-2">
-        <Input
-          ref={searchInputRef}
-          size="sm"
-          aria-label="搜索功能"
-          placeholder="搜索功能…"
-          value={searchQuery}
-          onChange={(event) => setSearchQuery(event.target.value)}
-          onClear={() => setSearchQuery("")}
-          clearLabel="清空搜索"
-          startAddon={<Search aria-hidden="true" />}
-          clearable
-        />
-      </div>
+          <Input
+            ref={searchInputRef}
+            size="sm"
+            aria-label="搜索功能"
+            placeholder="搜索功能…"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            onClear={() => setSearchQuery("")}
+            clearLabel="清空搜索"
+            startAddon={<Search aria-hidden="true" />}
+            clearable
+          />
+        </SidebarHeader>
 
-      <SidebarContent className="overflow-hidden p-0">
-        <ScrollArea className="min-h-0 flex-1">
-          <div className="flex flex-col pb-4">
-            {searching && filteredItems.length === 0 ? (
-              <div className="px-4 py-6 text-center text-xs text-muted-foreground">
-                未找到匹配「{searchQuery.trim()}」的功能
-              </div>
-            ) : null}
+        <SidebarContent>
+          {searching && filteredItems.length === 0 ? (
+            <div className="px-4 py-6 text-center text-xs text-muted-foreground">
+              未找到匹配「{searchQuery.trim()}」的功能
+            </div>
+          ) : null}
 
-            {GROUPS.map((group) => {
-              const items = filteredItems.filter(
-                (item) => item.group === group.id
+          {GROUPS.map((group) => {
+            const items = filteredItems.filter(
+              (item) => item.group === group.id
+            )
+            if (items.length === 0) return null
+
+            const activeInGroup = items.some((item) => item.key === active)
+            const expanded =
+              searching ||
+              !group.collapsible ||
+              activeInGroup ||
+              !collapsedGroups.includes(group.id)
+
+            if (!group.collapsible) {
+              return (
+                <SidebarGroup key={group.id}>
+                  <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+                  <SidebarMenu>
+                    {items.map((feature) => (
+                      <SidebarMenuItem key={feature.key}>
+                        <SidebarMenuButton
+                          isActive={active === feature.key}
+                          tooltip={feature.label}
+                          onClick={() => handleSelectFeature(feature.key)}
+                        >
+                          <feature.icon />
+                          <Highlight query={searchQuery} inheritColor>
+                            {feature.label}
+                          </Highlight>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    ))}
+                  </SidebarMenu>
+                </SidebarGroup>
               )
-              if (items.length === 0) return null
+            }
 
-              const activeInGroup = items.some((item) => item.key === active)
-              const expanded =
-                searching ||
-                !group.collapsible ||
-                activeInGroup ||
-                !collapsedGroups.includes(group.id)
-
-              if (!group.collapsible) {
-                return (
-                  <SidebarGroup key={group.id}>
-                    <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+            return (
+              <Collapsible
+                key={group.id}
+                open={expanded}
+                onOpenChange={() => {
+                  if (!searching) toggleGroup(group.id)
+                }}
+              >
+                <SidebarGroup>
+                  <SidebarGroupLabel
+                    render={
+                      <CollapsibleTrigger className="flex w-full cursor-pointer items-center justify-between pr-1 hover:text-foreground">
+                        <span>{group.label}</span>
+                        <ChevronRight
+                          aria-hidden="true"
+                          className={`size-3.5 transition-transform ${expanded ? "rotate-90" : ""}`}
+                        />
+                      </CollapsibleTrigger>
+                    }
+                  />
+                  <CollapsibleContent>
                     <SidebarMenu>
                       {items.map((feature) => (
                         <SidebarMenuItem key={feature.key}>
@@ -687,152 +675,14 @@ export const AppSidebar = ({
                         </SidebarMenuItem>
                       ))}
                     </SidebarMenu>
-                  </SidebarGroup>
-                )
-              }
-
-              return (
-                <Collapsible
-                  key={group.id}
-                  open={expanded}
-                  onOpenChange={() => {
-                    if (!searching) toggleGroup(group.id)
-                  }}
-                >
-                  <SidebarGroup>
-                    <SidebarGroupLabel
-                      render={
-                        <CollapsibleTrigger className="flex w-full cursor-pointer items-center justify-between pr-1 hover:text-foreground">
-                          <span>{group.label}</span>
-                          <ChevronRight
-                            aria-hidden="true"
-                            className={`size-3.5 transition-transform ${expanded ? "rotate-90" : ""}`}
-                          />
-                        </CollapsibleTrigger>
-                      }
-                    />
-                    <CollapsibleContent>
-                      <SidebarMenu>
-                        {items.map((feature) => (
-                          <SidebarMenuItem key={feature.key}>
-                            <SidebarMenuButton
-                              isActive={active === feature.key}
-                              tooltip={feature.label}
-                              onClick={() => handleSelectFeature(feature.key)}
-                            >
-                              <feature.icon />
-                              <Highlight query={searchQuery} inheritColor>
-                                {feature.label}
-                              </Highlight>
-                            </SidebarMenuButton>
-                          </SidebarMenuItem>
-                        ))}
-                      </SidebarMenu>
-                    </CollapsibleContent>
-                  </SidebarGroup>
-                </Collapsible>
-              )
-            })}
-          </div>
-        </ScrollArea>
-      </SidebarContent>
-      {footerSlot}
-    </Sidebar>
-  )
-}
-
-type AppSidebarLayoutProps = {
-  sidebar: ReactNode
-  children: ReactNode
-}
-
-/**
- * 侧边栏与主内容区的分栏布局：
- * - 移动端沿用 Sidebar 的 Sheet 抽屉，直接并排渲染。
- * - 桌面端使用 shadcn Resizable 组件实现平滑拖拽调宽与拖至极窄自动收起，并与 SidebarProvider 的 open 状态双向同步。
- */
-export const AppSidebarLayout = ({
-  sidebar,
-  children,
-}: AppSidebarLayoutProps) => {
-  const { isMobile, open, openMobile, setOpen, setOpenMobile } = useSidebar()
-  const [defaultWidthPx] = useState(readStoredSidebarWidth)
-  const sidebarPanelRef = useRef<PanelImperativeHandle | null>(null)
-  const lastValidWidthRef = useRef(defaultWidthPx)
-
-  useEffect(() => {
-    if (isMobile) return
-    const panel = sidebarPanelRef.current
-    if (!panel) return
-    if (open && panel.isCollapsed()) {
-      panel.expand()
-    } else if (!open && !panel.isCollapsed()) {
-      panel.collapse()
-    }
-  }, [isMobile, open])
-
-  if (isMobile) {
-    return (
-      <>
-        <EdgeSwipe
-          edge="left"
-          enabled={!openMobile}
-          onSwipe={() => setOpenMobile(true)}
-        />
-        {sidebar}
-        {children}
-      </>
-    )
-  }
-
-  const handleSidebarResize = (panelSize: PanelSize): void => {
-    const nextWidth = Math.round(panelSize.inPixels)
-    if (nextWidth <= 0) {
-      if (open) setOpen(false)
-      return
-    }
-    if (!open) setOpen(true)
-    lastValidWidthRef.current = clampSidebarWidthPx(nextWidth)
-  }
-
-  const handleLayoutChanged: NonNullable<GroupProps["onLayoutChanged"]> = (
-    layout,
-    meta
-  ) => {
-    if (!meta.isUserInteraction) return
-    const sidebarPercent = layout.sidebar
-    if (typeof sidebarPercent === "number" && sidebarPercent > 0) {
-      saveStoredSidebarWidth(lastValidWidthRef.current)
-    }
-  }
-
-  return (
-    <ResizablePanelGroup
-      orientation="horizontal"
-      onLayoutChanged={handleLayoutChanged}
-      className="h-full w-full"
-    >
-      <ResizablePanel
-        id="sidebar"
-        panelRef={sidebarPanelRef}
-        defaultSize={defaultWidthPx}
-        minSize={MIN_SIDEBAR_WIDTH_PX}
-        maxSize={MAX_SIDEBAR_WIDTH_PX}
-        collapsible
-        collapsedSize={0}
-        onResize={handleSidebarResize}
-        className="min-h-0 min-w-0 overflow-hidden"
-      >
-        {sidebar}
-      </ResizablePanel>
-      <ResizableHandle aria-label="调整侧边栏宽度" />
-      <ResizablePanel
-        id="content"
-        minSize={0}
-        className="min-h-0 min-w-0 overflow-hidden"
-      >
-        {children}
-      </ResizablePanel>
-    </ResizablePanelGroup>
+                  </CollapsibleContent>
+                </SidebarGroup>
+              </Collapsible>
+            )
+          })}
+        </SidebarContent>
+        {footerSlot}
+      </Sidebar>
+    </>
   )
 }

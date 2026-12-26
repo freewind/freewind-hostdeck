@@ -1,7 +1,6 @@
-import { Button } from "@freewind-ui/primitives/button"
+import { EdgeSwipe } from "@freewind-ui/components/edge-swipe"
 import { Highlight } from "@freewind-ui/primitives/highlight"
 import { Input } from "@freewind-ui/primitives/input"
-import { ScrollArea } from "@freewind-ui/primitives/scroll-area"
 import {
   Sidebar,
   SidebarContent,
@@ -11,6 +10,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarTrigger,
   useSidebar,
 } from "@freewind-ui/primitives/sidebar"
 import {
@@ -24,7 +24,6 @@ import {
   HardDrive,
   LayoutGrid,
   type LucideIcon,
-  PanelLeftClose,
   Plug,
   Search,
   ShieldAlert,
@@ -151,7 +150,7 @@ export const GlobalSidebar = ({
   hostSlot,
   footerSlot,
 }: GlobalSidebarProps) => {
-  const { isMobile, setOpen, setOpenMobile } = useSidebar()
+  const { isMobile, openMobile, setOpenMobile } = useSidebar()
   const [searchQuery, setSearchQuery] = useState("")
   const searchInputRef = useRef<HTMLInputElement>(null)
 
@@ -178,87 +177,79 @@ export const GlobalSidebar = ({
   }
 
   return (
-    <Sidebar
-      collapsible={isMobile ? "offcanvas" : "none"}
-      className={isMobile ? undefined : "w-full min-w-0"}
-    >
-      <SidebarHeader className="gap-2 border-b px-2.5 py-2">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <img
-              src="/hostdeck-icon.svg"
-              alt=""
-              className="size-5 shrink-0 rounded-[5px]"
-            />
-            <span className="truncate text-sm font-semibold tracking-tight">
-              HostDeck
-            </span>
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-md"
-              className="size-7 shrink-0"
+    <>
+      {isMobile ? (
+        <EdgeSwipe
+          edge="left"
+          enabled={!openMobile}
+          onSwipe={() => setOpenMobile(true)}
+        />
+      ) : null}
+      <Sidebar resizable className="border-r border-sidebar-border">
+        <SidebarHeader className="border-b border-sidebar-border">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <img
+                src="/hostdeck-icon.svg"
+                alt=""
+                className="size-5 shrink-0 rounded-[5px]"
+              />
+              <span className="truncate text-sm font-semibold tracking-tight">
+                HostDeck
+              </span>
+            </div>
+            <SidebarTrigger
               aria-label="关闭侧边栏"
               title="关闭侧边栏"
-              onClick={() => (isMobile ? setOpenMobile(false) : setOpen(false))}
-            >
-              <PanelLeftClose className="size-4" />
-            </Button>
+              className="shrink-0"
+            />
           </div>
-        </div>
 
-        {hostSlot}
-      </SidebarHeader>
+          {hostSlot}
 
-      <div className="border-b px-2.5 py-2">
-        <Input
-          ref={searchInputRef}
-          size="sm"
-          aria-label="搜索页面"
-          placeholder="搜索页面…"
-          value={searchQuery}
-          onChange={(event) => setSearchQuery(event.target.value)}
-          onClear={() => setSearchQuery("")}
-          clearLabel="清空搜索"
-          startAddon={<Search aria-hidden="true" />}
-          clearable
-        />
-      </div>
+          <Input
+            ref={searchInputRef}
+            size="sm"
+            aria-label="搜索页面"
+            placeholder="搜索页面…"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            onClear={() => setSearchQuery("")}
+            clearLabel="清空搜索"
+            startAddon={<Search aria-hidden="true" />}
+            clearable
+          />
+        </SidebarHeader>
 
-      <SidebarContent className="overflow-hidden p-0">
-        <ScrollArea className="min-h-0 flex-1">
-          <div className="flex flex-col pb-4">
-            {searching && filteredItems.length === 0 ? (
-              <div className="px-4 py-6 text-center text-xs text-muted-foreground">
-                未找到匹配「{searchQuery.trim()}」的页面
-              </div>
-            ) : (
-              <SidebarGroup>
-                <SidebarGroupLabel>全局视角</SidebarGroupLabel>
-                <SidebarMenu>
-                  {filteredItems.map((item) => (
-                    <SidebarMenuItem key={item.key}>
-                      <SidebarMenuButton
-                        isActive={active === item.key}
-                        tooltip={item.label}
-                        onClick={() => handleSelect(item.key)}
-                      >
-                        <item.icon />
-                        <Highlight query={searchQuery} inheritColor>
-                          {item.label}
-                        </Highlight>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  ))}
-                </SidebarMenu>
-              </SidebarGroup>
-            )}
-          </div>
-        </ScrollArea>
-      </SidebarContent>
-      {footerSlot}
-    </Sidebar>
+        <SidebarContent>
+          {searching && filteredItems.length === 0 ? (
+            <div className="px-4 py-6 text-center text-xs text-muted-foreground">
+              未找到匹配「{searchQuery.trim()}」的页面
+            </div>
+          ) : (
+            <SidebarGroup>
+              <SidebarGroupLabel>全局视角</SidebarGroupLabel>
+              <SidebarMenu>
+                {filteredItems.map((item) => (
+                  <SidebarMenuItem key={item.key}>
+                    <SidebarMenuButton
+                      isActive={active === item.key}
+                      tooltip={item.label}
+                      onClick={() => handleSelect(item.key)}
+                    >
+                      <item.icon />
+                      <Highlight query={searchQuery} inheritColor>
+                        {item.label}
+                      </Highlight>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroup>
+          )}
+        </SidebarContent>
+        {footerSlot}
+      </Sidebar>
+    </>
   )
 }

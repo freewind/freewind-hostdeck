@@ -1,6 +1,1 @@
-export {
-  AppSidebar,
-  AppSidebarLayout,
-  type FeatureKey,
-  readStoredSidebarWidth,
-} from "./AppSidebar"
+export { AppSidebar, type FeatureKey } from "./AppSidebar"

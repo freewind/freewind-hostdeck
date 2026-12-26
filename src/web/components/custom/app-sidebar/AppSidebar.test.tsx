@@ -3,13 +3,7 @@
 import { SidebarInset, SidebarProvider } from "@freewind-ui/primitives/sidebar"
 import { FEATURE_KEYS } from "@shared/features"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
-import {
-  AppSidebar,
-  AppSidebarLayout,
-  clampSidebarWidthPx,
-  readStoredSidebarWidth,
-  saveStoredSidebarWidth,
-} from "@web/components/custom/app-sidebar/AppSidebar"
+import { AppSidebar } from "@web/components/custom/app-sidebar/AppSidebar"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 describe("AppSidebar", () => {
@@ -118,38 +112,24 @@ describe("AppSidebar", () => {
     expect(screen.queryByText("媒体库")).toBeNull()
     expect(screen.queryByText("AI 与模型")).toBeNull()
   })
-  it("桌面端使用 Resizable 分栏渲染拖拽手柄且不再挂载 SidebarRail", () => {
+  it("直接使用 UI Library 原生 Sidebar 与 SidebarInset，并支持 ResizeHandle 调宽", () => {
     render(
       <SidebarProvider defaultOpen>
-        <AppSidebarLayout
-          sidebar={<AppSidebar active="overview" onSelect={vi.fn()} />}
-        >
-          <SidebarInset>
-            <div>主内容</div>
-          </SidebarInset>
-        </AppSidebarLayout>
+        <AppSidebar active="overview" onSelect={vi.fn()} />
+        <SidebarInset>
+          <div>主内容</div>
+        </SidebarInset>
       </SidebarProvider>
     )
 
-    expect(
-      document.querySelector('[data-slot="resizable-panel-group"]')
-    ).toBeTruthy()
-    expect(
-      document.querySelectorAll('[data-slot="resizable-panel"]')
-    ).toHaveLength(2)
+    expect(document.querySelector('[data-slot="sidebar"]')).toBeTruthy()
+    expect(document.querySelector('[data-slot="sidebar-inset"]')).toBeTruthy()
     expect(
       screen.getByRole("separator", { name: "调整侧边栏宽度" })
     ).toBeTruthy()
-    expect(document.querySelector('[data-sidebar="rail"]')).toBeNull()
-    expect(document.querySelector('[data-slot="sidebar-container"]')).toBeNull()
+    expect(
+      document.querySelector('[data-slot="resizable-panel-group"]')
+    ).toBeNull()
     expect(screen.getByText("主内容")).toBeTruthy()
-  })
-
-  it("侧边栏宽度读取与保存会自动约束在 200-480px 之间", () => {
-    expect(readStoredSidebarWidth()).toBe(256)
-    expect(clampSidebarWidthPx(100)).toBe(200)
-    expect(clampSidebarWidthPx(600)).toBe(480)
-    saveStoredSidebarWidth(320)
-    expect(readStoredSidebarWidth()).toBe(320)
   })
 })
