@@ -1,6 +1,5 @@
-@import "tailwindcss";
-@import "../../../freewind-ui-library/src/ui/tokens.css";
-@source "../../../freewind-ui-library/src/ui";
+@import "freewind-ui-library/tokens.css";
+@source "../../node_modules/freewind-ui-library/src/ui";
 @import "@fontsource-variable/inter";
 @import "./components/vendor/agent-elements/agent-ui.css";
 

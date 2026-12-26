@@ -246,6 +246,9 @@ importers:
       date-fns:
         specifier: ^4.4.0
         version: 4.4.0
+      freewind-ui-library:
+        specifier: link:../freewind-ui-library
+        version: link:../freewind-ui-library
       hono:
         specifier: 5.0.0
         version: 5.0.0
