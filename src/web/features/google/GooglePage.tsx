@@ -404,7 +404,7 @@ export const GooglePage = () => {
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
         <Globe className="size-4" />
-        <PageHeader title="Google 导航" />
+        <PageHeader title="Google 管理" />
         {chromeAccountCount > 0 ? (
           <Badge variant="secondary">{chromeAccountCount} 个 Chrome 账号</Badge>
         ) : null}

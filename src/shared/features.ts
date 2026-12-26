@@ -50,7 +50,7 @@ export const FEATURE_LABELS: Record<FeatureKey, string> = {
   pi: "Pi Agent",
   "pi-daemon": "Pi Daemon",
   gemini: "Gemini",
-  google: "Google 导航",
+  google: "Google 管理",
   "ai-topics": "AI 话题",
   "ai-call": "AI 通话",
   "mcp-servers": "MCP Servers",
