@@ -67,6 +67,15 @@ const pingToneClass = (ms: number | null): string => {
 const pairKey = (a: string, b: string): string =>
   a < b ? `${a}<->${b}` : `${b}<->${a}`
 
+const cellKey = (sourceId: string, targetId: string): string =>
+  `${sourceId}->${targetId}`
+
+const parseCellKey = (key: string): [string, string] | null => {
+  const idx = key.indexOf("->")
+  if (idx <= 0 || idx + 2 >= key.length) return null
+  return [key.slice(0, idx), key.slice(idx + 2)]
+}
+
 const buildPairs = (hosts: HostOption[]): TestPair[] => {
   const pairs: TestPair[] = []
   for (let i = 0; i < hosts.length; i += 1) {
@@ -75,7 +84,7 @@ const buildPairs = (hosts: HostOption[]): TestPair[] => {
       const target = hosts[j]
       if (!source || !target) continue
       pairs.push({
-        key: pairKey(source.id, target.id),
+        key: cellKey(source.id, target.id),
         source,
         target,
       })
@@ -177,9 +186,10 @@ export const GlobalSpeedtestPage = () => {
   const abortControllerRef = useRef<AbortController | null>(null)
 
   const allPairs = useMemo(() => buildPairs(allHosts), [allHosts])
-  // 方案 3：上三角矩阵去掉无有效交点的首列与末行，从 N×N 压缩为 (N-1)×(N-1)。
-  const rowHosts = useMemo(() => allHosts.slice(0, -1), [allHosts])
-  const colHosts = useMemo(() => allHosts.slice(1), [allHosts])
+  const hostById = useMemo(
+    () => new Map(allHosts.map((h) => [h.id, h])),
+    [allHosts]
+  )
   const lanPairKeys = useMemo(
     () =>
       allPairs
@@ -215,29 +225,54 @@ export const GlobalSpeedtestPage = () => {
   const hasNetworkKinds = allHosts.some((h) => h.networkKind !== null)
 
   const effectiveSelectedPairKeys = useMemo(() => {
-    const valid = new Set(allPairs.map((p) => p.key))
-    return selectedPairKeys.filter((key) => valid.has(key))
-  }, [allPairs, selectedPairKeys])
+    const seenPairs = new Set<string>()
+    const valid: string[] = []
+    for (const key of selectedPairKeys) {
+      const parsed = parseCellKey(key)
+      if (!parsed) continue
+      const [srcId, dstId] = parsed
+      if (srcId === dstId || !hostById.has(srcId) || !hostById.has(dstId)) {
+        continue
+      }
+      const undirected = pairKey(srcId, dstId)
+      if (seenPairs.has(undirected)) continue
+      seenPairs.add(undirected)
+      valid.push(key)
+    }
+    return valid
+  }, [selectedPairKeys, hostById])
 
-  const selectedPairSet = useMemo(
+  const selectedCellSet = useMemo(
     () => new Set(effectiveSelectedPairKeys),
     [effectiveSelectedPairKeys]
   )
 
-  const plannedPairs = useMemo(
-    () => allPairs.filter((p) => selectedPairSet.has(p.key)),
-    [allPairs, selectedPairSet]
-  )
+  const selectedUndirectedSet = useMemo(() => {
+    const set = new Set<string>()
+    for (const key of effectiveSelectedPairKeys) {
+      const parsed = parseCellKey(key)
+      if (parsed) set.add(pairKey(parsed[0], parsed[1]))
+    }
+    return set
+  }, [effectiveSelectedPairKeys])
 
-  const hostById = useMemo(
-    () => new Map(allHosts.map((h) => [h.id, h])),
-    [allHosts]
-  )
+  const plannedPairs = useMemo<TestPair[]>(() => {
+    const list: TestPair[] = []
+    for (const key of effectiveSelectedPairKeys) {
+      const parsed = parseCellKey(key)
+      if (!parsed) continue
+      const source = hostById.get(parsed[0])
+      const target = hostById.get(parsed[1])
+      if (!source || !target) continue
+      list.push({ key, source, target })
+    }
+    return list
+  }, [effectiveSelectedPairKeys, hostById])
 
   const getHostPairKeys = (hostId: string): string[] =>
     allPairs
       .filter((p) => p.source.id === hostId || p.target.id === hostId)
-      .map((p) => p.key)
+      .map((p) => pairKey(p.source.id, p.target.id))
 
   const getHostCheckState = (
     hostId: string
@@ -246,7 +281,7 @@ export const GlobalSpeedtestPage = () => {
     if (keys.length === 0) return { checked: false, indeterminate: false }
     let count = 0
     for (const key of keys) {
-      if (selectedPairSet.has(key)) count += 1
+      if (selectedUndirectedSet.has(key)) count += 1
     }
     return {
       checked: count === keys.length,
@@ -259,21 +294,46 @@ export const GlobalSpeedtestPage = () => {
   const allPairsIndeterminate =
     plannedPairs.length > 0 && plannedPairs.length < allPairs.length
 
-  const togglePair = (a: string, b: string, checked: boolean): void => {
-    const key = pairKey(a, b)
-    const next = new Set(effectiveSelectedPairKeys)
-    if (checked) next.add(key)
-    else next.delete(key)
-    setSelectedPairKeys(allPairs.map((p) => p.key).filter((k) => next.has(k)))
+  const togglePair = (
+    sourceId: string,
+    targetId: string,
+    checked: boolean
+  ): void => {
+    const forward = cellKey(sourceId, targetId)
+    const reverse = cellKey(targetId, sourceId)
+    const filtered = effectiveSelectedPairKeys.filter(
+      (k) => k !== forward && k !== reverse
+    )
+    setSelectedPairKeys(checked ? [...filtered, forward] : filtered)
   }
 
-  const toggleHostPairs = (hostId: string, checked: boolean): void => {
-    const next = new Set(effectiveSelectedPairKeys)
-    for (const key of getHostPairKeys(hostId)) {
-      if (checked) next.add(key)
-      else next.delete(key)
+  const toggleHostPairs = (
+    hostId: string,
+    checked: boolean,
+    axis: "row" | "col"
+  ): void => {
+    if (!checked) {
+      setSelectedPairKeys(
+        effectiveSelectedPairKeys.filter((key) => {
+          const parsed = parseCellKey(key)
+          if (!parsed) return false
+          return parsed[0] !== hostId && parsed[1] !== hostId
+        })
+      )
+      return
     }
-    setSelectedPairKeys(allPairs.map((p) => p.key).filter((k) => next.has(k)))
+    const next = [...effectiveSelectedPairKeys]
+    const seen = new Set(selectedUndirectedSet)
+    for (const other of allHosts) {
+      if (other.id === hostId) continue
+      const undirected = pairKey(hostId, other.id)
+      if (seen.has(undirected)) continue
+      seen.add(undirected)
+      next.push(
+        axis === "row" ? cellKey(hostId, other.id) : cellKey(other.id, hostId)
+      )
+    }
+    setSelectedPairKeys(next)
   }
 
   const handleRun = async (pingOnly: boolean): Promise<void> => {
@@ -447,7 +507,7 @@ export const GlobalSpeedtestPage = () => {
                 选择互测组合（{plannedPairs.length}/{allPairs.length}）
               </CardTitle>
               <span className="text-xs text-muted-foreground">
-                仅显示上三角不重复组合，勾选即可互测
+                任意单元格可选，选中后对称位置显示 — 表示不可重复选
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -528,7 +588,7 @@ export const GlobalSpeedtestPage = () => {
                           <span>主机</span>
                         </div>
                       </TableHead>
-                      {colHosts.map((colHost) => {
+                      {allHosts.map((colHost) => {
                         const colState = getHostCheckState(colHost.id)
                         return (
                           <TableHead
@@ -556,7 +616,11 @@ export const GlobalSpeedtestPage = () => {
                                 disabled={running}
                                 aria-label={`切换与 ${colHost.name} 相关的全部组合`}
                                 onCheckedChange={(next) =>
-                                  toggleHostPairs(colHost.id, next === true)
+                                  toggleHostPairs(
+                                    colHost.id,
+                                    next === true,
+                                    "col"
+                                  )
                                 }
                               />
                             </div>
@@ -566,7 +630,7 @@ export const GlobalSpeedtestPage = () => {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {rowHosts.map((rowHost, rowIndex) => {
+                    {allHosts.map((rowHost) => {
                       const rowState = getHostCheckState(rowHost.id)
                       return (
                         <TableRow key={rowHost.id}>
@@ -578,7 +642,11 @@ export const GlobalSpeedtestPage = () => {
                                 disabled={running}
                                 aria-label={`切换主机 ${rowHost.name} 的全部组合`}
                                 onCheckedChange={(next) =>
-                                  toggleHostPairs(rowHost.id, next === true)
+                                  toggleHostPairs(
+                                    rowHost.id,
+                                    next === true,
+                                    "row"
+                                  )
                                 }
                               />
                               <HostIcon
@@ -614,9 +682,8 @@ export const GlobalSpeedtestPage = () => {
                               </div>
                             </div>
                           </TableCell>
-                          {colHosts.map((colHost, colOffset) => {
-                            const colIndex = colOffset + 1
-                            if (colIndex === rowIndex) {
+                          {allHosts.map((colHost) => {
+                            if (colHost.id === rowHost.id) {
                               return (
                                 <TableCell
                                   key={colHost.id}
@@ -626,16 +693,22 @@ export const GlobalSpeedtestPage = () => {
                                 </TableCell>
                               )
                             }
-                            if (colIndex < rowIndex) {
+                            const forward = cellKey(rowHost.id, colHost.id)
+                            const reverse = cellKey(colHost.id, rowHost.id)
+                            const checked = selectedCellSet.has(forward)
+                            const blockedByReverse =
+                              !checked && selectedCellSet.has(reverse)
+                            if (blockedByReverse) {
                               return (
                                 <TableCell
                                   key={colHost.id}
-                                  className="bg-muted/20"
-                                />
+                                  className="bg-muted/40 text-center text-xs text-muted-foreground"
+                                  title={`已选择 ${colHost.name} ↔ ${rowHost.name}，取消后可选`}
+                                >
+                                  —
+                                </TableCell>
                               )
                             }
-                            const key = pairKey(rowHost.id, colHost.id)
-                            const checked = selectedPairSet.has(key)
                             const cellId = `speedtest-pair-${rowHost.id}-${colHost.id}`
                             return (
                               <TableCell
