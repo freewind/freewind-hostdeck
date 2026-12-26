@@ -50,6 +50,7 @@ import { FsIndexPage } from "@web/features/fs-index/FsIndexPage"
 import { FsIndexStatusButton } from "@web/features/fs-index/FsIndexStatusButton"
 import { GeminiPage } from "@web/features/gemini/GeminiPage"
 import { GlobalAlertsPage } from "@web/features/global/GlobalAlertsPage"
+import { GlobalDeployPage } from "@web/features/global/GlobalDeployPage"
 import { GlobalDisksPage } from "@web/features/global/GlobalDisksPage"
 import { GlobalFeaturesPage } from "@web/features/global/GlobalFeaturesPage"
 import { GlobalFsIndexPage } from "@web/features/global/GlobalFsIndexPage"
@@ -752,6 +753,7 @@ export const App = () => {
                   ) : null}
                   {globalPage === "speedtest" ? <GlobalSpeedtestPage /> : null}
                   {globalPage === "topology" ? <GlobalTopologyPage /> : null}
+                  {globalPage === "deploy" ? <GlobalDeployPage /> : null}
                 </>
               ) : effectiveFeature === "hosts" ? (
                 <HostSettingsPage

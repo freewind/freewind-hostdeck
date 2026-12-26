@@ -1,4 +1,5 @@
 import { createDomainApp } from "@server/common/hono"
+import { publicSystemError } from "@server/common/public-error"
 import type { HostStore } from "@server/hosts/store"
 import { globalRoutes } from "@shared/api-contract/routes/global"
 import { describeError } from "@shared/format"
@@ -7,6 +8,14 @@ import { collectGlobalFsIndex } from "./fs-index"
 import { collectGlobalHardware } from "./hardware"
 import { collectGlobalNetwork } from "./network"
 import { collectGlobalPorts } from "./ports"
+import {
+  buildLocalSelfDeployBundle,
+  collectGlobalSelfDeploy,
+  getLatestSelfDeployJob,
+  getSelfDeployJob,
+  readSelfDeployNodeInfo,
+  startSelfDeploySyncJob,
+} from "./self-deploy"
 import { collectGlobalOverview } from "./service"
 import { collectGlobalServices } from "./services"
 import { executeGlobalSpeedtest } from "./speedtest"
@@ -93,4 +102,60 @@ export const createGlobalApp = (hostStore: HostStore) =>
       } catch (error) {
         return c.json({ message: describeError(error) }, 500)
       }
+    })
+    .openapi(globalRoutes.selfDeployInfo, async (c) => {
+      try {
+        const info = await readSelfDeployNodeInfo()
+        return c.json(info, 200)
+      } catch (error) {
+        return c.json({ message: describeError(error) }, 500)
+      }
+    })
+    .openapi(globalRoutes.selfDeployBuild, async (c) => {
+      try {
+        const info = await buildLocalSelfDeployBundle()
+        return c.json(info, 200)
+      } catch (error) {
+        const mapped = publicSystemError(error)
+        if (mapped.status === 409) return c.json(mapped.body, 409)
+        return c.json(mapped.body, 500)
+      }
+    })
+    .openapi(globalRoutes.selfDeploy, async (c) => {
+      try {
+        const result = await collectGlobalSelfDeploy(hostStore)
+        return c.json(result, 200)
+      } catch (error) {
+        return c.json({ message: describeError(error) }, 500)
+      }
+    })
+    .openapi(globalRoutes.selfDeploySync, async (c) => {
+      try {
+        const body = c.req.valid("json")
+        const job = startSelfDeploySyncJob(hostStore, body)
+        return c.json(job, 202)
+      } catch (error) {
+        const mapped = publicSystemError(error)
+        switch (mapped.status) {
+          case 400:
+            return c.json(mapped.body, 400)
+          case 404:
+            return c.json(mapped.body, 404)
+          case 409:
+            return c.json(mapped.body, 409)
+          default:
+            return c.json(mapped.body, 500)
+        }
+      }
+    })
+    .openapi(globalRoutes.selfDeployLatestJob, (c) => {
+      return c.json({ job: getLatestSelfDeployJob() }, 200)
+    })
+    .openapi(globalRoutes.selfDeployJob, (c) => {
+      const { jobId } = c.req.valid("param")
+      const job = getSelfDeployJob(jobId)
+      if (!job) {
+        return c.json({ message: "未找到对应的同步任务" }, 404)
+      }
+      return c.json(job, 200)
     })

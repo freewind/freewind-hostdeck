@@ -5,10 +5,15 @@ import type {
   GlobalNetworkResponse,
   GlobalOverview,
   GlobalPortsResponse,
+  GlobalSelfDeployResponse,
+  GlobalSelfDeploySyncBody,
   GlobalServicesResponse,
   GlobalSpeedtestBody,
   GlobalSpeedtestResult,
   GlobalToolsResponse,
+  SelfDeployJob,
+  SelfDeployJobNullable,
+  SelfDeployNodeInfo,
 } from "@shared/api-contract"
 import { createDomainClient, unwrapResponse } from "./client"
 
@@ -58,3 +63,40 @@ export const runGlobalSpeedtest = async (
       signal ? { init: { signal } } : undefined
     )
   )
+
+export const fetchGlobalSelfDeploy =
+  async (): Promise<GlobalSelfDeployResponse> =>
+    unwrapResponse<GlobalSelfDeployResponse>(
+      await globalApi.api.global["self-deploy"].$get()
+    )
+
+export const startGlobalSelfDeploySync = async (
+  body: GlobalSelfDeploySyncBody
+): Promise<SelfDeployJob> =>
+  unwrapResponse<SelfDeployJob>(
+    await globalApi.api.global["self-deploy"].sync.$post({ json: body })
+  )
+
+export const fetchLatestSelfDeployJob =
+  async (): Promise<SelfDeployJobNullable> =>
+    unwrapResponse<SelfDeployJobNullable>(
+      await globalApi.api.global["self-deploy"].jobs.latest.$get()
+    )
+
+export const fetchSelfDeployJob = async (
+  jobId: string
+): Promise<SelfDeployJob> =>
+  unwrapResponse<SelfDeployJob>(
+    await globalApi.api.global["self-deploy"].jobs[":jobId"].$get({
+      param: { jobId },
+    })
+  )
+
+export const buildSelfDeployBundleOnHost = async (
+  hostId: string
+): Promise<SelfDeployNodeInfo> => {
+  const targetApi = createDomainClient<"global">(hostId)
+  return unwrapResponse<SelfDeployNodeInfo>(
+    await targetApi.api["self-deploy"].build.$post()
+  )
+}

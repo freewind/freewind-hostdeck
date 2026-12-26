@@ -14,6 +14,7 @@ export const GLOBAL_PAGE_KEYS = [
   "speedtest",
   "alerts",
   "topology",
+  "deploy",
 ] as const
 
 export type GlobalPageKey = (typeof GLOBAL_PAGE_KEYS)[number]
@@ -34,6 +35,7 @@ export const GLOBAL_PAGE_LABELS: Record<GlobalPageKey, string> = {
   speedtest: "主机测速",
   alerts: "异常告警",
   topology: "网络拓扑",
+  deploy: "程序部署",
 }
 
 export const resolveGlobalPageKey = (
@@ -54,7 +56,8 @@ export const resolveGlobalPageKey = (
     value === "features" ||
     value === "speedtest" ||
     value === "alerts" ||
-    value === "topology"
+    value === "topology" ||
+    value === "deploy"
   ) {
     return value
   }

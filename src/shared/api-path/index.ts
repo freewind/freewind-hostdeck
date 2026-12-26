@@ -398,6 +398,15 @@ export const ApiPath = {
   globalFsIndex: `${API_BASE}/global/fs-index`,
   globalTools: `${API_BASE}/global/tools`,
   globalSpeedtest: `${API_BASE}/global/speedtest`,
+  /** 程序自部署：跨主机查看版本、构建单文件包、同步 hostdeck.mjs 并触发重启。 */
+  globalSelfDeploy: `${API_BASE}/global/self-deploy`,
+  globalSelfDeploySync: `${API_BASE}/global/self-deploy/sync`,
+  globalSelfDeployLatestJob: `${API_BASE}/global/self-deploy/jobs/latest`,
+  globalSelfDeployJob: `${API_BASE}/global/self-deploy/jobs/:jobId`,
+  /** 单机自部署原语（bundle 上传/下载为流式传输例外，不进 OpenAPI 契约）。 */
+  selfDeployInfo: `${API_BASE}/self-deploy/info`,
+  selfDeployBuild: `${API_BASE}/self-deploy/build`,
+  selfDeployBundle: `${API_BASE}/self-deploy/bundle`,
   /** 常用命令行工具：检测安装状态、版本与一键安装。 */
   toolsOverview: `${API_BASE}/tools/overview`,
   toolsInstall: `${API_BASE}/tools/install`,

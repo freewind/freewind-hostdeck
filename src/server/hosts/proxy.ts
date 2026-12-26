@@ -62,8 +62,15 @@ const isStreamingOrLongUpload = (
   acceptHeader: string
 ): boolean => {
   if (acceptHeader.toLowerCase().includes("text/event-stream")) return true
+  const upperMethod = method.toUpperCase()
   if (
-    method.toUpperCase() === "POST" &&
+    (upperMethod === "GET" || upperMethod === "POST") &&
+    targetPath.startsWith(`${API_BASE}/self-deploy/bundle`)
+  ) {
+    return true
+  }
+  if (
+    upperMethod === "POST" &&
     (targetPath.startsWith(`${API_BASE}/files/uploads`) ||
       targetPath.startsWith(`${API_BASE}/files/transfer-receive`) ||
       targetPath.startsWith(`${API_BASE}/database/backups/upload`) ||

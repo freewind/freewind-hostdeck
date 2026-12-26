@@ -1,11 +1,25 @@
 import { execFileSync } from "node:child_process"
+import { createHash } from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
 import { gzipSync } from "node:zlib"
+import pkg from "../package.json" with { type: "json" }
 
 const root = path.resolve(import.meta.dirname, "..")
 const distDir = path.join(root, "dist")
 const generatedDir = path.join(root, "generated", "router-bundle")
+
+const gitSha = (() => {
+  try {
+    return execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: root })
+      .toString()
+      .trim()
+  } catch {
+    return "nogit"
+  }
+})()
+const version = `${pkg.version}+${gitSha}`
+const builtAt = Date.now()
 
 if (!fs.existsSync(path.join(distDir, "index.html"))) {
   throw new Error("缺少前端构建产物 dist/index.html，请先执行 pnpm build")
@@ -70,9 +84,31 @@ execFileSync(
     "--ssr",
     "generated/router-bundle/entry.ts",
   ],
-  { cwd: root, stdio: "inherit" }
+  {
+    cwd: root,
+    stdio: "inherit",
+    env: { ...process.env, HOSTDECK_BUILT_AT: String(builtAt) },
+  }
 )
 
 const bundleFile = path.join(root, "dist-router", "hostdeck.mjs")
-const sizeMb = (fs.statSync(bundleFile).size / 1024 / 1024).toFixed(1)
-console.log(`已生成 ${path.relative(root, bundleFile)}（${sizeMb} MB）`)
+const bundleBytes = fs.readFileSync(bundleFile)
+const sha256 = createHash("sha256").update(bundleBytes).digest("hex")
+const metaFile = path.join(root, "dist-router", "hostdeck.meta.json")
+fs.writeFileSync(
+  metaFile,
+  `${JSON.stringify(
+    {
+      version,
+      builtAt,
+      size: bundleBytes.byteLength,
+      sha256,
+    },
+    null,
+    2
+  )}\n`
+)
+const sizeMb = (bundleBytes.byteLength / 1024 / 1024).toFixed(1)
+console.log(
+  `已生成 ${path.relative(root, bundleFile)}（${sizeMb} MB，${version}，sha256:${sha256.slice(0, 8)}）`
+)

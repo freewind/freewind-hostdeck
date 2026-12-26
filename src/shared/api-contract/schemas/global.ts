@@ -341,3 +341,128 @@ export const GlobalSpeedtestResultSchema = z.object({
   upload: SpeedtestTransferSchema.nullable(),
   error: z.string().nullable(),
 })
+
+export const SelfDeployRuntimeModeSchema = z.enum(["bundle", "source"])
+
+export const SelfDeployRestartMethodSchema = z.enum([
+  "launchd",
+  "systemd-exit",
+  "process-exit",
+  "none",
+])
+
+export const SelfDeployNodeInfoSchema = z.object({
+  /** 进程当前运行的版本号。 */
+  version: z.string(),
+  /** 进程当前运行版本的构建时间戳（毫秒）；未注入时为 null。 */
+  builtAt: z.number().int().nullable(),
+  platform: z.string(),
+  runtimeMode: SelfDeployRuntimeModeSchema,
+  /** 单文件包路径（bundle 模式为自身 js 文件，source 模式为 dist-router/hostdeck.mjs）。 */
+  bundlePath: z.string(),
+  bundleAvailable: z.boolean(),
+  bundleSize: z.number().int().nonnegative().nullable(),
+  bundleMtimeMs: z.number().nonnegative().nullable(),
+  bundleSha256: z.string().nullable(),
+  /** 单文件包自身记录的版本号（bundle 模式下等于 version；source 模式下读 sidecar meta）。 */
+  bundleVersion: z.string().nullable(),
+  /** 单文件包自身记录的构建时间（毫秒）。 */
+  bundleBuiltAt: z.number().int().nullable(),
+  /** 是否可在该主机执行单文件打包（仅源码仓库主机）。 */
+  canBuildBundle: z.boolean(),
+  /** 是否接受在线覆盖并重启（仅 bundle 运行主机且文件可写）。 */
+  canReceiveBundle: z.boolean(),
+  /** 重启机制说明。 */
+  restartMethod: SelfDeployRestartMethodSchema,
+  /** 是否已检测到 systemd 托管环境（INVOCATION_ID）。 */
+  managedBySupervisor: z.boolean(),
+})
+
+export const GlobalSelfDeployHostSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  isLocal: z.boolean(),
+  hostAddress: z.string().nullable(),
+  reachable: z.boolean(),
+  /** 是否支持自部署接口（旧版本无 /api/self-deploy/info 时为 false）。 */
+  supported: z.boolean(),
+  error: z.string().nullable(),
+  /** 即使不支持自部署，若 /api/health 可达也会填上运行版本与构建时间。 */
+  version: z.string().nullable(),
+  builtAt: z.number().int().nullable(),
+  info: SelfDeployNodeInfoSchema.nullable(),
+  /** 该节点单文件信息通过哪台中转节点获取（null 表示直连）。 */
+  relayOrigin: z.string().nullable(),
+  /** 自定义图标标识与颜色标识。 */
+  icon: z.string().nullable(),
+  iconColor: z.string().nullable(),
+})
+
+export const GlobalSelfDeployResponseSchema = z.object({
+  sampledAt: z.number().int(),
+  hosts: z.array(GlobalSelfDeployHostSchema),
+})
+
+export const GlobalSelfDeploySyncBodySchema = z.object({
+  /** 源主机 ID（local 或远程主机 ID）。 */
+  sourceHostId: z.string().min(1),
+  /** 目标主机 ID 列表，不能包含源主机。 */
+  targetHostIds: z.array(z.string().min(1)).min(1),
+  /** 同步替换完成后是否触发目标主机重启（默认 true）。 */
+  restart: z.boolean().default(true),
+})
+
+export const SelfDeployTargetStatusSchema = z.enum([
+  "pending",
+  "downloading",
+  "uploading",
+  "restarting",
+  "verifying",
+  "succeeded",
+  "failed",
+  "unknown",
+])
+
+export const SelfDeployTargetProgressSchema = z.object({
+  hostId: z.string(),
+  hostName: z.string(),
+  isLocal: z.boolean(),
+  status: SelfDeployTargetStatusSchema,
+  bytesSent: z.number().int().nonnegative(),
+  totalBytes: z.number().int().nonnegative().nullable(),
+  message: z.string().nullable(),
+  error: z.string().nullable(),
+  verifiedVersion: z.string().nullable(),
+  verifiedBuiltAt: z.number().int().nullable(),
+  startedAt: z.number().int().nullable(),
+  finishedAt: z.number().int().nullable(),
+})
+
+export const SelfDeployJobStatusSchema = z.enum([
+  "running",
+  "succeeded",
+  "partial",
+  "failed",
+])
+
+export const SelfDeployJobSchema = z.object({
+  jobId: z.string(),
+  status: SelfDeployJobStatusSchema,
+  phase: z.enum(["staging", "deploying", "done"]),
+  sourceHostId: z.string(),
+  sourceHostName: z.string(),
+  sourceVersion: z.string().nullable(),
+  sourceBuiltAt: z.number().int().nullable(),
+  bundleSha256: z.string().nullable(),
+  bundleSize: z.number().int().nonnegative().nullable(),
+  restart: z.boolean(),
+  createdAt: z.number().int(),
+  updatedAt: z.number().int(),
+  finishedAt: z.number().int().nullable(),
+  error: z.string().nullable(),
+  targets: z.array(SelfDeployTargetProgressSchema),
+})
+
+export const SelfDeployJobNullableSchema = z.object({
+  job: SelfDeployJobSchema.nullable(),
+})

@@ -1,5 +1,6 @@
 import { createRoute } from "@hono/zod-openapi"
 import { ApiPath, toOpenApiPath } from "@shared/api-path"
+import { z } from "zod"
 import { ApiErrorSchema } from "../schemas/common"
 import {
   GlobalFeaturesResponseSchema,
@@ -8,10 +9,15 @@ import {
   GlobalNetworkResponseSchema,
   GlobalOverviewSchema,
   GlobalPortsResponseSchema,
+  GlobalSelfDeployResponseSchema,
+  GlobalSelfDeploySyncBodySchema,
   GlobalServicesResponseSchema,
   GlobalSpeedtestBodySchema,
   GlobalSpeedtestResultSchema,
   GlobalToolsResponseSchema,
+  SelfDeployJobNullableSchema,
+  SelfDeployJobSchema,
+  SelfDeployNodeInfoSchema,
 } from "../schemas/global"
 
 export const globalRoutes = {
@@ -188,6 +194,130 @@ export const globalRoutes = {
       },
       500: {
         description: "服务内部错误",
+        content: { "application/json": { schema: ApiErrorSchema } },
+      },
+    },
+  }),
+  selfDeployInfo: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.selfDeployInfo),
+    tags: ["global"],
+    summary: "获取当前主机的 HostDeck 版本、运行形态与单文件包信息",
+    responses: {
+      200: {
+        description: "成功",
+        content: { "application/json": { schema: SelfDeployNodeInfoSchema } },
+      },
+      500: {
+        description: "服务内部错误",
+        content: { "application/json": { schema: ApiErrorSchema } },
+      },
+    },
+  }),
+  selfDeployBuild: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.selfDeployBuild),
+    tags: ["global"],
+    summary: "在源码仓库主机上构建 dist-router/hostdeck.mjs 单文件包",
+    responses: {
+      200: {
+        description: "构建完成，返回最新节点信息",
+        content: { "application/json": { schema: SelfDeployNodeInfoSchema } },
+      },
+      409: {
+        description: "当前主机不支持构建或已有构建进行中",
+        content: { "application/json": { schema: ApiErrorSchema } },
+      },
+      500: {
+        description: "构建失败",
+        content: { "application/json": { schema: ApiErrorSchema } },
+      },
+    },
+  }),
+  selfDeploy: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.globalSelfDeploy),
+    tags: ["global"],
+    summary: "跨主机汇总各 HostDeck 节点的版本、单文件状态与可部署能力",
+    responses: {
+      200: {
+        description: "成功",
+        content: {
+          "application/json": { schema: GlobalSelfDeployResponseSchema },
+        },
+      },
+      500: {
+        description: "服务内部错误",
+        content: { "application/json": { schema: ApiErrorSchema } },
+      },
+    },
+  }),
+  selfDeploySync: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.globalSelfDeploySync),
+    tags: ["global"],
+    summary: "选择源主机的 hostdeck.mjs 同步到指定目标主机并可选重启",
+    request: {
+      body: {
+        content: {
+          "application/json": { schema: GlobalSelfDeploySyncBodySchema },
+        },
+      },
+    },
+    responses: {
+      202: {
+        description: "已接受同步任务，可通过 jobId 轮询进度",
+        content: { "application/json": { schema: SelfDeployJobSchema } },
+      },
+      400: {
+        description: "参数错误",
+        content: { "application/json": { schema: ApiErrorSchema } },
+      },
+      404: {
+        description: "源或目标主机不存在",
+        content: { "application/json": { schema: ApiErrorSchema } },
+      },
+      409: {
+        description: "已有同步任务进行中或目标主机不支持在线替换",
+        content: { "application/json": { schema: ApiErrorSchema } },
+      },
+      500: {
+        description: "服务内部错误",
+        content: { "application/json": { schema: ApiErrorSchema } },
+      },
+    },
+  }),
+  selfDeployLatestJob: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.globalSelfDeployLatestJob),
+    tags: ["global"],
+    summary: "查询最近一次程序同步任务的状态与各主机进度",
+    responses: {
+      200: {
+        description: "成功",
+        content: {
+          "application/json": { schema: SelfDeployJobNullableSchema },
+        },
+      },
+    },
+  }),
+  selfDeployJob: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.globalSelfDeployJob),
+    tags: ["global"],
+    summary: "按任务 ID 查询程序同步任务进度",
+    request: {
+      params: z.object({
+        jobId: z.string().min(1),
+      }),
+    },
+    responses: {
+      200: {
+        description: "成功",
+        content: { "application/json": { schema: SelfDeployJobSchema } },
+      },
+      404: {
+        description: "任务不存在",
         content: { "application/json": { schema: ApiErrorSchema } },
       },
     },

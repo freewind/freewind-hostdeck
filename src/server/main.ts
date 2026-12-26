@@ -21,6 +21,7 @@ import {
   resolveServerPort,
   WEB_DIST_DIR,
 } from "./env"
+import { registerSelfRestartHandler } from "./global/self-deploy"
 import { getHostStore } from "./hosts/store"
 import { reconcileSyncWithPeers } from "./hosts/sync"
 import { createSchedulesRuntime } from "./schedules/handlers"
@@ -130,7 +131,7 @@ export const startServer = async (
   /**
    * 关闭时先停止接收新请求，再中止执行中的任务，最后限时把日志队列发出去。
    */
-  const shutdown = async (signal: string): Promise<void> => {
+  const shutdown = async (signal: string, exitCode = 0): Promise<void> => {
     logduck.info(`收到 ${signal}，正在停止服务`, { tag: "lifecycle" })
     stopHeartbeat?.()
     server.close()
@@ -141,8 +142,12 @@ export const startServer = async (
     tasks.store.close()
     databaseUser.unregister()
     await logduck.shutdown(1500)
-    process.exit(0)
+    process.exit(exitCode)
   }
+
+  registerSelfRestartHandler((exitCode) => {
+    void shutdown("SELF_DEPLOY", exitCode)
+  })
 
   process.on("SIGINT", () => {
     void shutdown("SIGINT")

@@ -1470,6 +1470,9 @@ import type {
   GlobalPortEntrySchema,
   GlobalPortsHostSchema,
   GlobalPortsResponseSchema,
+  GlobalSelfDeployHostSchema,
+  GlobalSelfDeployResponseSchema,
+  GlobalSelfDeploySyncBodySchema,
   GlobalServiceEntrySchema,
   GlobalServicesHostSchema,
   GlobalServicesResponseSchema,
@@ -1477,6 +1480,14 @@ import type {
   GlobalSpeedtestResultSchema,
   GlobalToolsHostSchema,
   GlobalToolsResponseSchema,
+  SelfDeployJobNullableSchema,
+  SelfDeployJobSchema,
+  SelfDeployJobStatusSchema,
+  SelfDeployNodeInfoSchema,
+  SelfDeployRestartMethodSchema,
+  SelfDeployRuntimeModeSchema,
+  SelfDeployTargetProgressSchema,
+  SelfDeployTargetStatusSchema,
   SpeedtestTransferSchema,
 } from "./schemas/global"
 
@@ -1519,6 +1530,27 @@ export type GlobalToolsResponse = z.infer<typeof GlobalToolsResponseSchema>
 export type GlobalSpeedtestBody = z.infer<typeof GlobalSpeedtestBodySchema>
 export type SpeedtestTransfer = z.infer<typeof SpeedtestTransferSchema>
 export type GlobalSpeedtestResult = z.infer<typeof GlobalSpeedtestResultSchema>
+export type SelfDeployRuntimeMode = z.infer<typeof SelfDeployRuntimeModeSchema>
+export type SelfDeployRestartMethod = z.infer<
+  typeof SelfDeployRestartMethodSchema
+>
+export type SelfDeployNodeInfo = z.infer<typeof SelfDeployNodeInfoSchema>
+export type GlobalSelfDeployHost = z.infer<typeof GlobalSelfDeployHostSchema>
+export type GlobalSelfDeployResponse = z.infer<
+  typeof GlobalSelfDeployResponseSchema
+>
+export type GlobalSelfDeploySyncBody = z.input<
+  typeof GlobalSelfDeploySyncBodySchema
+>
+export type SelfDeployTargetStatus = z.infer<
+  typeof SelfDeployTargetStatusSchema
+>
+export type SelfDeployTargetProgress = z.infer<
+  typeof SelfDeployTargetProgressSchema
+>
+export type SelfDeployJobStatus = z.infer<typeof SelfDeployJobStatusSchema>
+export type SelfDeployJob = z.infer<typeof SelfDeployJobSchema>
+export type SelfDeployJobNullable = z.infer<typeof SelfDeployJobNullableSchema>
 
 import type {
   InstallToolBodySchema,

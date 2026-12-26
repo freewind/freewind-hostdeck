@@ -1,24 +1,30 @@
 import type {
   FsIndexMountDecisionBody,
   GlobalAlertAction,
+  GlobalSelfDeploySyncBody,
 } from "@shared/api-contract"
 import {
+  buildSelfDeployBundleOnHost,
   fetchGlobalFeatures,
   fetchGlobalFsIndex,
   fetchGlobalHardware,
   fetchGlobalNetwork,
   fetchGlobalOverview,
   fetchGlobalPorts,
+  fetchGlobalSelfDeploy,
   fetchGlobalServices,
   fetchGlobalTools,
+  fetchLatestSelfDeployJob,
   fetchWireguardTopology,
   restartWireguardInterfaceOnHost,
   restartXrayServiceOnHost,
   setFsIndexMountDecision,
+  startGlobalSelfDeploySync,
   unbanFail2banIpOnHost,
 } from "@shared/client-api"
 import { describeError } from "@shared/format"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useEffect, useRef } from "react"
 import { toast } from "sonner"
 
 export const globalKeys = {
@@ -31,6 +37,8 @@ export const globalKeys = {
   fsIndex: ["global", "fs-index"] as const,
   tools: ["global", "tools"] as const,
   topology: ["global", "topology"] as const,
+  selfDeploy: ["global", "self-deploy"] as const,
+  selfDeployLatestJob: ["global", "self-deploy", "latest-job"] as const,
 }
 
 export const useGlobalOverview = () => {
@@ -233,4 +241,82 @@ export const useGlobalTools = () => {
   }
 
   return { toolsQuery, refresh }
+}
+
+export const useGlobalSelfDeploy = () => {
+  const queryClient = useQueryClient()
+  const prevJobStatusRef = useRef<string | null>(null)
+
+  const selfDeployQuery = useQuery({
+    queryKey: globalKeys.selfDeploy,
+    queryFn: fetchGlobalSelfDeploy,
+    staleTime: 10_000,
+    retry: 1,
+  })
+
+  const latestJobQuery = useQuery({
+    queryKey: globalKeys.selfDeployLatestJob,
+    queryFn: fetchLatestSelfDeployJob,
+    retry: 1,
+    refetchInterval: (query) => {
+      const job = query.state.data?.job
+      if (job?.status === "running") return 1_000
+      return false
+    },
+  })
+
+  const jobStatus = latestJobQuery.data?.job?.status ?? null
+  const isJobRunning = jobStatus === "running"
+
+  useEffect(() => {
+    const prev = prevJobStatusRef.current
+    prevJobStatusRef.current = jobStatus
+    if (prev === "running" && jobStatus && jobStatus !== "running") {
+      void queryClient.invalidateQueries({ queryKey: globalKeys.selfDeploy })
+      void queryClient.invalidateQueries({ queryKey: globalKeys.overview })
+    }
+  }, [jobStatus, queryClient])
+
+  const buildMutation = useMutation({
+    mutationFn: (hostId: string) => buildSelfDeployBundleOnHost(hostId),
+    onSuccess: (info) => {
+      toast.success(
+        `已构建单文件包${info.bundleVersion ? `（${info.bundleVersion}）` : ""}`
+      )
+      void queryClient.invalidateQueries({ queryKey: globalKeys.selfDeploy })
+    },
+    onError: (error) => {
+      toast.error(describeError(error))
+    },
+  })
+
+  const syncMutation = useMutation({
+    mutationFn: (body: GlobalSelfDeploySyncBody) =>
+      startGlobalSelfDeploySync(body),
+    onSuccess: (job) => {
+      toast.success(
+        `已启动同步任务，正在向 ${job.targets.length} 台主机分发 hostdeck.mjs`
+      )
+      queryClient.setQueryData(globalKeys.selfDeployLatestJob, { job })
+    },
+    onError: (error) => {
+      toast.error(describeError(error))
+    },
+  })
+
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: globalKeys.selfDeploy })
+    void queryClient.invalidateQueries({
+      queryKey: globalKeys.selfDeployLatestJob,
+    })
+  }
+
+  return {
+    selfDeployQuery,
+    latestJobQuery,
+    buildMutation,
+    syncMutation,
+    refresh,
+    isJobRunning,
+  }
 }

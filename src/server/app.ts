@@ -55,6 +55,7 @@ import type { FreewindFsIndexClient } from "./fs-index/client"
 import { createFsIndexApp } from "./fs-index/handlers"
 import { createGeminiApp } from "./gemini/handlers"
 import { createGlobalApp } from "./global/handlers"
+import { registerSelfDeployEndpoints } from "./global/self-deploy"
 import { createSpeedtestApp } from "./global/speedtest"
 import { createGoogleApp } from "./google/handlers"
 import { createHackintoshApp } from "./hackintosh/handlers"
@@ -237,6 +238,7 @@ export const createApp = (injected?: {
 
   // 传输例外端点（SSE、流式上传/下载、YAML、图标、远程主机透传）
   registerHostProxyEndpoint(apiApp, hostStore)
+  registerSelfDeployEndpoints(apiApp)
   registerFlClashRuleSetYamlEndpoint(apiApp)
   registerUploadEndpoint(apiApp)
   registerDatabaseBackupTransferEndpoints(apiApp)

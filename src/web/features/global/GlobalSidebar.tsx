@@ -24,6 +24,7 @@ import {
   LayoutGrid,
   type LucideIcon,
   Plug,
+  Rocket,
   Search,
   ShieldAlert,
   ShieldCheck,
@@ -129,6 +130,24 @@ const GLOBAL_ITEMS: readonly {
     label: GLOBAL_PAGE_LABELS.topology,
     icon: Waypoints,
     keywords: ["topology", "topo", "tuopu", "tp", "wangluo"],
+  },
+  {
+    key: "deploy",
+    label: GLOBAL_PAGE_LABELS.deploy,
+    icon: Rocket,
+    keywords: [
+      "deploy",
+      "sync",
+      "update",
+      "version",
+      "hostdeck",
+      "bushu",
+      "bs",
+      "banben",
+      "bb",
+      "tongbu",
+      "tb",
+    ],
   },
 ]
 
