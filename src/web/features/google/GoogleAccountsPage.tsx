@@ -1002,8 +1002,8 @@ export const GoogleAccountsPage = ({
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <Badge variant="outline">
             {rows.length} / {allRows.length} 条记录
@@ -1023,14 +1023,14 @@ export const GoogleAccountsPage = ({
       </div>
 
       {isError && !overview ? (
-        <Alert variant="destructive" className="shrink-0">
+        <Alert variant="destructive">
           <AlertCircle className="size-4" />
           <AlertTitle>读取本机凭据失败</AlertTitle>
           <AlertDescription>{describeError(error)}</AlertDescription>
         </Alert>
       ) : null}
 
-      <section className="flex min-h-0 flex-[3] flex-col gap-2">
+      <section className="space-y-2">
         <SectionLabel count={chromeRows.length}>Chrome 浏览器账号</SectionLabel>
         <RichTable
           rows={chromeRows}
@@ -1040,14 +1040,13 @@ export const GoogleAccountsPage = ({
           renderExpandedRow={renderExpandedRow}
           onRowClick={(row) => toggleExpand(row.key)}
           striped
-          className="min-h-0 flex-1"
           emptyText={
             isLoading ? "正在读取本机 Chrome 账号…" : "没有匹配的 Chrome 账号。"
           }
         />
       </section>
 
-      <section className="flex min-h-0 flex-[2] flex-col gap-2">
+      <section className="space-y-2">
         <SectionLabel count={oauthRows.length}>
           OAuth 凭据（钥匙串 / Gemini CLI / Antigravity Tools）
         </SectionLabel>
@@ -1059,7 +1058,6 @@ export const GoogleAccountsPage = ({
           renderExpandedRow={renderExpandedRow}
           onRowClick={(row) => toggleExpand(row.key)}
           striped
-          className="min-h-0 flex-1"
           emptyText={
             isLoading ? "正在读取本机 OAuth 凭据…" : "没有匹配的 OAuth 凭据。"
           }

@@ -409,7 +409,7 @@ export const GooglePage = () => {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-3">
+      <header className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
         <Globe className="size-4" />
         <PageHeader title="Google 管理" />
         {chromeAccountCount > 0 ? (
@@ -433,13 +433,13 @@ export const GooglePage = () => {
         />
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden p-4">
+      <div className="min-h-0 flex-1 overflow-auto p-4">
         <Tabs
           value={activeTab}
           onValueChange={(next) => setActiveTab(next as GoogleTab)}
-          className="flex min-h-0 flex-1 flex-col gap-4"
+          className="space-y-4"
         >
-          <TabsList className="shrink-0">
+          <TabsList>
             <TabsTrigger value="accounts" className="gap-1.5">
               <KeyRound className="size-3.5" />
               账号与 Token
@@ -462,10 +462,7 @@ export const GooglePage = () => {
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent
-            value="accounts"
-            className="flex min-h-0 min-w-0 flex-1 flex-col"
-          >
+          <TabsContent value="accounts" className="min-w-0">
             <GoogleAccountsPage
               overview={credentialsQuery.data}
               isLoading={credentialsQuery.isLoading}
@@ -477,26 +474,19 @@ export const GooglePage = () => {
             />
           </TabsContent>
 
-          <TabsContent
-            value="live"
-            className="flex min-h-0 min-w-0 flex-1 flex-col"
-          >
+          <TabsContent value="live" className="min-w-0">
             <GoogleLivePage
               overview={credentialsQuery.data}
               keyword={keyword}
             />
           </TabsContent>
 
-          <TabsContent
-            value="links"
-            className="flex min-h-0 min-w-0 flex-1 flex-col"
-          >
+          <TabsContent value="links" className="min-w-0">
             <RichTable
               rows={rows}
               columns={columns}
               getRowKey={(row) => row.url}
               striped
-              className="min-h-0 flex-1"
               emptyText="没有匹配的链接。"
             />
           </TabsContent>
