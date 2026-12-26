@@ -1,3 +1,4 @@
+import { PageHeader } from "@freewind-ui/components/page-header"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   RichTable,
@@ -15,6 +16,7 @@ import {
   DetailList,
   SectionLabel,
 } from "@freewind-ui/primitives/detail-list"
+import { Input } from "@freewind-ui/primitives/input"
 import {
   Progress,
   ProgressLabel,
@@ -33,7 +35,9 @@ import type {
   GoogleLiveItemResponse,
 } from "@shared/api-contract"
 import { describeError } from "@shared/format"
+import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import {
+  Activity,
   AlertCircle,
   AppWindow,
   CheckCircle2,
@@ -47,12 +51,17 @@ import {
   Mail,
   MapPin,
   RefreshCw,
+  Search,
   UserRound,
   Wallet,
 } from "lucide-react"
 import { type ComponentType, useMemo, useState } from "react"
 import { toast } from "sonner"
-import { useCachedGoogleLiveItems, useFetchGoogleLiveItem } from "./queries"
+import {
+  useCachedGoogleLiveItems,
+  useFetchGoogleLiveItem,
+  useGoogleCredentials,
+} from "./queries"
 
 type AccountOption = {
   email: string
@@ -896,20 +905,15 @@ const renderExpandedDetails = (row: LiveTableRow) => {
   )
 }
 
-export const GoogleLiveTab = ({
-  overview,
-  keyword,
-  selectedEmail,
-  onSelectEmail,
-}: {
-  overview: GoogleCredentialsOverview | undefined
-  keyword: string
-  selectedEmail: string
-  onSelectEmail: (email: string) => void
-}) => {
+export const GoogleLivePage = () => {
+  const autoFocusSearch = usePageSearchAutoFocus()
+  const credentialsQuery = useGoogleCredentials()
+  const [selectedEmail, setSelectedEmail] = useState("")
+  const [keyword, setKeyword] = useState("")
+
   const accountOptions = useMemo(
-    () => collectAccountOptions(overview),
-    [overview]
+    () => collectAccountOptions(credentialsQuery.data),
+    [credentialsQuery.data]
   )
   const effectiveEmail =
     selectedEmail &&
@@ -1082,75 +1086,94 @@ export const GoogleLiveTab = ({
   ]
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <Select
-          value={effectiveEmail || null}
-          onValueChange={(next) => {
-            if (typeof next === "string") {
-              onSelectEmail(next)
-              setExpandedKeys(new Set())
-            }
-          }}
-          disabled={accountOptions.length === 0}
-        >
-          <SelectTrigger
-            aria-label="选择 Google 账号"
-            className="w-full sm:w-80"
-          >
-            <SelectValue placeholder="先选择一个账号">
-              {() =>
-                selectedOption ? (
-                  <span className="truncate font-mono text-xs">
-                    {selectedOption.email}
-                  </span>
-                ) : (
-                  "先选择一个账号"
-                )
-              }
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            {accountOptions.map((option) => (
-              <SelectItem key={option.email} value={option.email}>
-                <div className="flex min-w-0 items-center justify-between gap-2">
-                  <span className="truncate font-mono text-xs">
-                    {option.email}
-                  </span>
-                  <span className="shrink-0 text-[11px] text-muted-foreground">
-                    {option.sources.length} 个来源
-                  </span>
-                </div>
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        <RefreshButton
-          label="刷新全部"
-          loading={anyLoading}
-          disabled={!effectiveEmail || anyLoading}
-          variant="default"
-          onRefresh={() => void runRefreshAll()}
-        />
-
-        {selectedOption ? (
-          <span className="text-xs text-muted-foreground">
-            {selectedOption.sources.join(" · ")}
-          </span>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <header className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
+        <Activity className="size-4" />
+        <PageHeader title="Google 在线数据" />
+        {accountOptions.length > 0 ? (
+          <Badge variant="secondary">{accountOptions.length} 个账号</Badge>
         ) : null}
-      </div>
-
-      <div className="overflow-hidden rounded-lg border">
-        <RichTable
-          rows={rows}
-          columns={columns}
-          getRowKey={(row) => row.def.key}
-          expandedRowKeys={expandedKeys}
-          renderExpandedRow={renderExpandedDetails}
-          onRowClick={(row) => toggleExpand(row.def.key)}
-          emptyText="没有匹配的数据项。"
+        <Input
+          startAddon={<Search aria-hidden="true" />}
+          className="ml-auto w-full sm:w-64"
+          autoFocus={autoFocusSearch}
+          placeholder="搜索数据项或来源"
+          aria-label="搜索 Google 在线数据项"
+          value={keyword}
+          onChange={(event) => setKeyword(event.target.value)}
         />
+      </header>
+
+      <div className="min-h-0 flex-1 space-y-3 overflow-auto p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <Select
+            value={effectiveEmail || null}
+            onValueChange={(next) => {
+              if (typeof next === "string") {
+                setSelectedEmail(next)
+                setExpandedKeys(new Set())
+              }
+            }}
+            disabled={accountOptions.length === 0}
+          >
+            <SelectTrigger
+              aria-label="选择 Google 账号"
+              className="w-full sm:w-80"
+            >
+              <SelectValue placeholder="先选择一个账号">
+                {() =>
+                  selectedOption ? (
+                    <span className="truncate font-mono text-xs">
+                      {selectedOption.email}
+                    </span>
+                  ) : (
+                    "先选择一个账号"
+                  )
+                }
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {accountOptions.map((option) => (
+                <SelectItem key={option.email} value={option.email}>
+                  <div className="flex min-w-0 items-center justify-between gap-2">
+                    <span className="truncate font-mono text-xs">
+                      {option.email}
+                    </span>
+                    <span className="shrink-0 text-[11px] text-muted-foreground">
+                      {option.sources.length} 个来源
+                    </span>
+                  </div>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <RefreshButton
+            label="刷新全部"
+            loading={anyLoading}
+            disabled={!effectiveEmail || anyLoading}
+            variant="default"
+            onRefresh={() => void runRefreshAll()}
+          />
+
+          {selectedOption ? (
+            <span className="text-xs text-muted-foreground">
+              {selectedOption.sources.join(" · ")}
+            </span>
+          ) : null}
+        </div>
+
+        <div className="overflow-hidden rounded-lg border">
+          <RichTable
+            rows={rows}
+            columns={columns}
+            getRowKey={(row) => row.def.key}
+            expandedRowKeys={expandedKeys}
+            renderExpandedRow={renderExpandedDetails}
+            onRowClick={(row) => toggleExpand(row.def.key)}
+            emptyText="没有匹配的数据项。"
+          />
+        </div>
       </div>
     </div>
   )

@@ -1,26 +1,13 @@
 import { PageHeader } from "@freewind-ui/components/page-header"
-import { RefreshButton } from "@freewind-ui/components/refresh-button"
+import {
+  RichTable,
+  type RichTableColumn,
+} from "@freewind-ui/components/rich-table"
 import { Badge } from "@freewind-ui/primitives/badge"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@freewind-ui/primitives/card"
 import { Input } from "@freewind-ui/primitives/input"
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@freewind-ui/primitives/tabs"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
-import { Activity, ExternalLink, Globe, KeyRound } from "lucide-react"
-import { useState } from "react"
-import { GoogleAccountsPanel } from "./GoogleAccountsPanel"
-import { GoogleLiveTab } from "./GoogleLiveTab"
-import { useGoogleCredentials } from "./queries"
+import { ExternalLink, Globe, Search } from "lucide-react"
+import { useMemo, useState } from "react"
 
 type GoogleLinkItem = {
   title: string
@@ -34,6 +21,12 @@ type GoogleLinkGroup = {
   title: string
   description: string
   items: GoogleLinkItem[]
+}
+
+type GoogleLinkRow = GoogleLinkItem & {
+  category: string
+  categoryDescription: string
+  host: string
 }
 
 const GOOGLE_LINK_GROUPS: GoogleLinkGroup[] = [
@@ -295,182 +288,132 @@ const hostOf = (url: string): string => {
   }
 }
 
-type GoogleTab = "accounts" | "live" | "links"
+const ALL_LINK_ROWS: GoogleLinkRow[] = GOOGLE_LINK_GROUPS.flatMap((group) =>
+  group.items.map((item) => ({
+    ...item,
+    category: group.title,
+    categoryDescription: group.description,
+    host: hostOf(item.url),
+  }))
+)
 
 export const GooglePage = () => {
   const autoFocusSearch = usePageSearchAutoFocus()
-  const [activeTab, setActiveTab] = useState<GoogleTab>("accounts")
-  const [selectedLiveEmail, setSelectedLiveEmail] = useState("")
   const [keyword, setKeyword] = useState("")
-  const credentialsQuery = useGoogleCredentials()
   const normalized = keyword.trim().toLowerCase()
 
-  const visibleGroups = GOOGLE_LINK_GROUPS.map((group) => {
-    if (!normalized) return group
-    const groupMatched =
-      group.title.toLowerCase().includes(normalized) ||
-      group.description.toLowerCase().includes(normalized)
-    if (groupMatched) return group
-    return {
-      ...group,
-      items: group.items.filter((item) =>
-        [item.title, item.description, item.url, item.tag ?? ""]
-          .join("\n")
-          .toLowerCase()
-          .includes(normalized)
-      ),
-    }
-  }).filter((group) => group.items.length > 0)
+  const rows = useMemo(() => {
+    if (!normalized) return ALL_LINK_ROWS
+    return ALL_LINK_ROWS.filter((row) =>
+      [
+        row.title,
+        row.category,
+        row.categoryDescription,
+        row.description,
+        row.url,
+        row.host,
+        row.tag ?? "",
+      ]
+        .join("\n")
+        .toLowerCase()
+        .includes(normalized)
+    )
+  }, [normalized])
 
-  const totalLinks = GOOGLE_LINK_GROUPS.reduce(
-    (sum, group) => sum + group.items.length,
-    0
-  )
-  const chromeAccountCount =
-    credentialsQuery.data?.chrome.uniqueAccountCount ?? 0
-  const toolAccountCount =
-    credentialsQuery.data?.antigravityTools.accounts.length ?? 0
+  const columns: RichTableColumn<GoogleLinkRow>[] = [
+    {
+      key: "title",
+      header: "名称",
+      minWidth: 190,
+      sortable: true,
+      sortValue: (row) => row.title,
+      cell: (row) => (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <a
+            href={row.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-xs font-medium text-foreground hover:text-primary hover:underline"
+          >
+            {row.title}
+          </a>
+          {row.tag ? (
+            <Badge variant="outline" className="text-[10px]">
+              {row.tag}
+            </Badge>
+          ) : null}
+        </div>
+      ),
+    },
+    {
+      key: "category",
+      header: "分类",
+      width: 160,
+      sortable: true,
+      sortValue: (row) => row.category,
+      cell: (row) => (
+        <Badge variant="secondary" className="text-[10px]">
+          {row.category}
+        </Badge>
+      ),
+    },
+    {
+      key: "description",
+      header: "说明",
+      minWidth: 260,
+      cell: (row) => (
+        <span className="text-xs text-muted-foreground">{row.description}</span>
+      ),
+    },
+    {
+      key: "host",
+      header: "域名",
+      width: 190,
+      sortable: true,
+      sortValue: (row) => row.host,
+      cell: (row) => (
+        <a
+          href={row.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex max-w-full items-center gap-1 font-mono text-[11px] text-muted-foreground hover:text-foreground"
+        >
+          <span className="truncate">{row.host}</span>
+          <ExternalLink className="size-3 shrink-0" />
+        </a>
+      ),
+    },
+  ]
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
         <Globe className="size-4" />
         <PageHeader title="Google 导航" />
-        <Badge variant="outline">{totalLinks} 个链接</Badge>
-        {chromeAccountCount > 0 ? (
-          <Badge variant="secondary">{chromeAccountCount} 个 Chrome 账号</Badge>
-        ) : toolAccountCount > 0 ? (
-          <Badge variant="secondary">{toolAccountCount} 个本地账号</Badge>
-        ) : null}
-        <div className="ml-auto flex w-full items-center gap-2 sm:w-auto">
-          <Input
-            className="min-w-0 flex-1 sm:w-64"
-            autoFocus={autoFocusSearch}
-            placeholder={
-              activeTab === "links"
-                ? "搜索功能、文档或域名"
-                : "搜索邮箱、Profile 或 scope"
-            }
-            aria-label={
-              activeTab === "links"
-                ? "搜索 Google 常用链接"
-                : "搜索 Google 账号与在线数据"
-            }
-            value={keyword}
-            onChange={(event) => setKeyword(event.target.value)}
-          />
-          {activeTab === "accounts" ? (
-            <RefreshButton
-              onRefresh={() => void credentialsQuery.refetch()}
-              loading={credentialsQuery.isFetching}
-              disabled={credentialsQuery.isFetching}
-            />
-          ) : null}
-        </div>
+        <Badge variant="outline">
+          {rows.length} / {ALL_LINK_ROWS.length} 个链接
+        </Badge>
+        <Input
+          startAddon={<Search aria-hidden="true" />}
+          className="ml-auto w-full sm:w-72"
+          autoFocus={autoFocusSearch}
+          placeholder="全局搜索名称、分类、说明、标签或域名"
+          aria-label="全局搜索 Google 常用链接"
+          value={keyword}
+          onChange={(event) => setKeyword(event.target.value)}
+        />
       </header>
 
       <div className="min-h-0 flex-1 overflow-auto p-4">
-        <Tabs
-          value={activeTab}
-          onValueChange={(next) => setActiveTab(next as GoogleTab)}
-          className="space-y-4"
-        >
-          <TabsList>
-            <TabsTrigger value="accounts" className="gap-1.5">
-              <KeyRound className="size-3.5" />
-              账号与 Token
-              {chromeAccountCount > 0 ? (
-                <Badge variant="secondary" className="text-[10px]">
-                  {chromeAccountCount}
-                </Badge>
-              ) : null}
-            </TabsTrigger>
-            <TabsTrigger value="live" className="gap-1.5">
-              <Activity className="size-3.5" />
-              在线数据
-            </TabsTrigger>
-            <TabsTrigger value="links" className="gap-1.5">
-              <Globe className="size-3.5" />
-              常用导航
-              <Badge variant="secondary" className="text-[10px]">
-                {totalLinks}
-              </Badge>
-            </TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="accounts" className="min-w-0">
-            <GoogleAccountsPanel
-              overview={credentialsQuery.data}
-              isLoading={credentialsQuery.isLoading}
-              isError={credentialsQuery.isError}
-              error={credentialsQuery.error}
-              keyword={keyword}
-            />
-          </TabsContent>
-
-          <TabsContent value="live" className="min-w-0">
-            <GoogleLiveTab
-              overview={credentialsQuery.data}
-              keyword={keyword}
-              selectedEmail={selectedLiveEmail}
-              onSelectEmail={setSelectedLiveEmail}
-            />
-          </TabsContent>
-
-          <TabsContent value="links" className="min-w-0">
-            {visibleGroups.length === 0 ? (
-              <p className="text-sm text-muted-foreground">没有匹配的链接。</p>
-            ) : (
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {visibleGroups.map((group) => (
-                  <Card key={group.id} className="flex flex-col">
-                    <CardHeader>
-                      <div className="flex items-center justify-between gap-2">
-                        <CardTitle className="text-sm">{group.title}</CardTitle>
-                        <Badge variant="secondary">{group.items.length}</Badge>
-                      </div>
-                      <CardDescription>{group.description}</CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-1.5">
-                      {group.items.map((item) => (
-                        <a
-                          key={item.url}
-                          href={item.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="group flex items-start justify-between gap-2 rounded-md border border-transparent px-2.5 py-2 transition-colors hover:border-border hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="text-sm font-medium">
-                                {item.title}
-                              </span>
-                              {item.tag ? (
-                                <Badge
-                                  variant="outline"
-                                  className="text-[11px]"
-                                >
-                                  {item.tag}
-                                </Badge>
-                              ) : null}
-                            </div>
-                            <p className="mt-0.5 text-xs text-muted-foreground">
-                              {item.description}
-                            </p>
-                            <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground/80">
-                              {hostOf(item.url)}
-                            </p>
-                          </div>
-                          <ExternalLink className="mt-0.5 size-3.5 shrink-0 text-muted-foreground group-hover:text-foreground" />
-                        </a>
-                      ))}
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            )}
-          </TabsContent>
-        </Tabs>
+        <div className="overflow-hidden rounded-lg border">
+          <RichTable
+            rows={rows}
+            columns={columns}
+            getRowKey={(row) => row.url}
+            striped
+            emptyText="没有匹配的链接。"
+          />
+        </div>
       </div>
     </div>
   )
