@@ -17,6 +17,8 @@ import type {
   GoogleGeminiCliCredential,
   GoogleIdTokenClaims,
   GoogleKeychainCredential,
+  GoogleLiveOAuthResult,
+  GoogleLiveSnapshotResponse,
   GoogleModelQuota,
   GoogleQuotaBucket,
   GoogleQuotaGroup,
@@ -31,7 +33,9 @@ import type {
 import {
   type ChromeSafeStorageOutcome,
   getChromeOverview,
+  getOptionalChromeAesKey,
   inspectChromeProfile,
+  inspectChromeProfileWithGmail,
   readChromeSecret,
 } from "./chrome"
 
@@ -1026,5 +1030,156 @@ export const inspectGoogleCredential = async (
     checkedAt: new Date(now).toISOString(),
     userInfo,
     tokenInfo,
+  }
+}
+
+/** 一次并发拉取本机全部可访问的在线 Google 数据（Chrome ListAccounts + Gmail 未读 + OAuth userinfo/tokeninfo）。 */
+export const fetchGoogleLiveSnapshot = async (
+  deps: GoogleServiceDeps = {}
+): Promise<GoogleLiveSnapshotResponse> => {
+  const homeDir = deps.homeDir ?? os.homedir()
+  const fetchFn = deps.fetchFn ?? fetch
+  const nowFn = deps.nowMs ?? Date.now
+  const startedAt = nowFn()
+
+  const chromeDeps = {
+    homeDir,
+    readChromeSafeStorage: deps.readChromeSafeStorage,
+    fetchFn,
+    nowMs: nowFn,
+  }
+  const [overview, chromeAesKey] = await Promise.all([
+    getGoogleCredentialsOverview(deps),
+    getOptionalChromeAesKey(chromeDeps),
+  ])
+
+  const oauthTargets: Array<{
+    key: string
+    label: string
+    source: GoogleCredentialSource
+    accountId: string | null
+    localEmail: string | null
+    subscriptionTier: string | null
+    rawTier: string | null
+    quotaSummary: GoogleLiveOAuthResult["quotaSummary"]
+  }> = []
+
+  if (overview.keychain.available && overview.keychain.accessToken.present) {
+    oauthTargets.push({
+      key: "keychain",
+      label: "Antigravity IDE（钥匙串）",
+      source: "keychain",
+      accountId: null,
+      localEmail: overview.keychain.email,
+      subscriptionTier: null,
+      rawTier: null,
+      quotaSummary: [],
+    })
+  }
+  if (overview.geminiCli.available && overview.geminiCli.accessToken.present) {
+    oauthTargets.push({
+      key: "gemini-cli",
+      label: "Gemini CLI（~/.gemini）",
+      source: "gemini-cli",
+      accountId: null,
+      localEmail:
+        overview.geminiCli.activeAccount ??
+        overview.geminiCli.idTokenClaims?.email ??
+        null,
+      subscriptionTier: null,
+      rawTier: null,
+      quotaSummary: [],
+    })
+  }
+  for (const acct of overview.antigravityTools.accounts) {
+    if (!acct.accessToken.present) continue
+    oauthTargets.push({
+      key: `antigravity-tools:${acct.id}`,
+      label: `Antigravity Tools（${acct.email}）`,
+      source: "antigravity-tools",
+      accountId: acct.id,
+      localEmail: acct.email,
+      subscriptionTier: acct.subscriptionTier,
+      rawTier: acct.rawTier,
+      quotaSummary: acct.quotaGroups.flatMap((group) =>
+        group.buckets.map((bucket) => ({
+          group: group.displayName,
+          window: bucket.window || bucket.displayName || bucket.bucketId,
+          remainingPercent: Math.round(
+            Math.max(0, Math.min(100, bucket.remainingFraction * 100))
+          ),
+          resetTime: bucket.resetTime,
+        }))
+      ),
+    })
+  }
+
+  const [chromeProfiles, oauthResults] = await Promise.all([
+    Promise.all(
+      overview.chrome.profiles.map((profile) =>
+        inspectChromeProfileWithGmail(profile, chromeAesKey, chromeDeps)
+      )
+    ),
+    Promise.all(
+      oauthTargets.map(async (target): Promise<GoogleLiveOAuthResult> => {
+        try {
+          const result = await inspectGoogleCredential(
+            {
+              source: target.source,
+              ...(target.accountId ? { accountId: target.accountId } : {}),
+            },
+            deps
+          )
+          return {
+            ...target,
+            userInfo: result.userInfo,
+            tokenInfo: result.tokenInfo,
+          }
+        } catch (error) {
+          const message =
+            error instanceof Error ? error.message : "读取凭据失败"
+          return {
+            ...target,
+            userInfo: emptyUserInfo(null, message),
+            tokenInfo: emptyTokenInfo(null, message),
+          }
+        }
+      })
+    ),
+  ])
+
+  let chromeAccountsValid = 0
+  let chromeAccountsInvalid = 0
+  let totalUnreadGmail = 0
+  for (const profile of chromeProfiles) {
+    for (const acct of profile.accounts) {
+      if (acct.isAuthValid) chromeAccountsValid += 1
+      else chromeAccountsInvalid += 1
+      if (acct.gmail?.ok && acct.gmail.unreadCount !== null) {
+        totalUnreadGmail += acct.gmail.unreadCount
+      }
+    }
+  }
+
+  const oauthOk = oauthResults.filter(
+    (item) => item.userInfo.ok && item.tokenInfo.ok
+  ).length
+
+  const finishedAt = nowFn()
+  return {
+    checkedAt: new Date(finishedAt).toISOString(),
+    durationMs: Math.max(0, Math.round(finishedAt - startedAt)),
+    summary: {
+      chromeProfilesChecked: chromeProfiles.length,
+      chromeProfilesOk: chromeProfiles.filter((item) => item.ok).length,
+      chromeAccountsValid,
+      chromeAccountsInvalid,
+      totalUnreadGmail,
+      oauthChecked: oauthResults.length,
+      oauthOk,
+      oauthFailed: oauthResults.length - oauthOk,
+    },
+    chromeProfiles,
+    oauthResults,
   }
 }

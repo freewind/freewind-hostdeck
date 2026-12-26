@@ -8,9 +8,11 @@ import {
   deriveChromeAesKey,
   getChromeOverview,
   inspectChromeProfile,
+  parseGmailAtomFeed,
   parseListAccountsPayload,
   readChromeSecret,
 } from "./chrome"
+import { fetchGoogleLiveSnapshot } from "./service"
 
 const tempDirs: string[] = []
 
@@ -264,5 +266,171 @@ describe("chrome google accounts reader", () => {
   it("parseListAccountsPayload 安全处理异常结构", () => {
     expect(parseListAccountsPayload(null)).toEqual([])
     expect(parseListAccountsPayload(["x", "not-array"])).toEqual([])
+  })
+
+  it("parseGmailAtomFeed 解析未读数、标题与更新时间", () => {
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<feed version="0.3" xmlns="http://purl.org/atom/ns#">
+  <title>Gmail - Inbox for a@example.com</title>
+  <fullcount>42</fullcount>
+  <modified>2026-12-26T12:00:00Z</modified>
+</feed>`
+    expect(parseGmailAtomFeed(xml)).toEqual({
+      unreadCount: 42,
+      feedTitle: "Gmail - Inbox for a@example.com",
+      modified: "2026-12-26T12:00:00Z",
+    })
+  })
+
+  it("fetchGoogleLiveSnapshot 并发汇总 Chrome ListAccounts、Gmail 未读与 OAuth 状态", async () => {
+    const homeDir = await createTempHome()
+    const chromeDir = resolveTestChromeDir(homeDir)
+    const defaultDir = path.join(chromeDir, "Default")
+    const geminiDir = path.join(homeDir, ".gemini")
+    await fsp.mkdir(defaultDir, { recursive: true })
+    await fsp.mkdir(geminiDir, { recursive: true })
+
+    const fakePassword = "fake-chrome-live-pw"
+    const aesKey = deriveChromeAesKey(fakePassword)
+    await fsp.writeFile(
+      path.join(chromeDir, "Local State"),
+      JSON.stringify({
+        profile: {
+          last_used: "Default",
+          last_active_profiles: ["Default"],
+          info_cache: {
+            Default: {
+              name: "Main",
+              user_name: "a@example.com",
+              gaia_id: "1001",
+            },
+          },
+        },
+      })
+    )
+    const ck = new DatabaseSync(path.join(defaultDir, "Cookies"))
+    ck.exec(
+      "CREATE TABLE cookies (host_key TEXT, name TEXT, value TEXT, encrypted_value BLOB, expires_utc INTEGER, last_access_utc INTEGER)"
+    )
+    ck.prepare(
+      "INSERT INTO cookies (host_key, name, value, encrypted_value, expires_utc, last_access_utc) VALUES (?, ?, ?, ?, ?, ?)"
+    ).run(
+      ".google.com",
+      "SID",
+      "",
+      encryptV10("fake-sid", aesKey, ".google.com"),
+      13442944725943657n,
+      13442944725943657n
+    )
+    ck.close()
+
+    await fsp.writeFile(
+      path.join(geminiDir, "oauth_creds.json"),
+      JSON.stringify({ access_token: "fake-cli-at" })
+    )
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.includes("ListAccounts")) {
+        return new Response(
+          JSON.stringify([
+            "gaia.l.a.r",
+            [
+              [
+                "gaia.l.a",
+                1,
+                "User A",
+                "a@example.com",
+                "https://example.com/a.png",
+                1,
+                1,
+                0,
+                null,
+                1,
+                "1001",
+                null,
+                null,
+                null,
+                null,
+                1,
+                "A",
+              ],
+              [
+                "gaia.l.a",
+                1,
+                "User B",
+                "b@example.com",
+                "https://example.com/b.png",
+                0,
+                0,
+                1,
+                null,
+                0,
+                "1002",
+                null,
+                null,
+                null,
+                null,
+                1,
+                "B",
+              ],
+            ],
+          ]),
+          { status: 200, headers: { "content-type": "application/json" } }
+        )
+      }
+      if (url.includes("/feed/atom")) {
+        return new Response(
+          "<feed><title>Inbox</title><fullcount>17</fullcount><modified>2026-12-26T12:00:00Z</modified></feed>",
+          { status: 200, headers: { "content-type": "application/xml" } }
+        )
+      }
+      if (url.includes("userinfo")) {
+        return new Response(
+          JSON.stringify({
+            sub: "1001",
+            email: "a@example.com",
+            email_verified: true,
+            name: "User A",
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        )
+      }
+      return new Response(
+        JSON.stringify({
+          expires_in: "1800",
+          scope: "openid email",
+        }),
+        { status: 200, headers: { "content-type": "application/json" } }
+      )
+    })
+
+    const snap = await fetchGoogleLiveSnapshot({
+      homeDir,
+      readKeychain: async () => ({
+        ok: false,
+        status: "missing",
+        error: "none",
+      }),
+      readChromeSafeStorage: async () => ({ ok: true, password: fakePassword }),
+      fetchFn: fetchMock as unknown as typeof fetch,
+      nowMs: () => 1798290000000,
+    })
+
+    expect(snap.summary).toEqual({
+      chromeProfilesChecked: 1,
+      chromeProfilesOk: 1,
+      chromeAccountsValid: 1,
+      chromeAccountsInvalid: 1,
+      totalUnreadGmail: 17,
+      oauthChecked: 1,
+      oauthOk: 1,
+      oauthFailed: 0,
+    })
+    expect(snap.chromeProfiles[0]?.accounts[0]?.gmail?.unreadCount).toBe(17)
+    expect(snap.chromeProfiles[0]?.accounts[1]?.gmail).toBeNull()
+    expect(snap.oauthResults[0]?.tokenInfo.expiresIn).toBe(1800)
+    expect(JSON.stringify(snap)).not.toContain("fake-sid")
+    expect(JSON.stringify(snap)).not.toContain("fake-cli-at")
   })
 })

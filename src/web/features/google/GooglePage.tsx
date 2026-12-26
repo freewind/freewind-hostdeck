@@ -16,10 +16,11 @@ import {
   TabsTrigger,
 } from "@freewind-ui/primitives/tabs"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
-import { ExternalLink, Globe, KeyRound } from "lucide-react"
+import { Activity, ExternalLink, Globe, KeyRound } from "lucide-react"
 import { useState } from "react"
 import { GoogleAccountsPanel } from "./GoogleAccountsPanel"
-import { useGoogleCredentials } from "./queries"
+import { GoogleLiveTab } from "./GoogleLiveTab"
+import { useGoogleCredentials, useGoogleLiveSnapshot } from "./queries"
 
 type GoogleLinkItem = {
   title: string
@@ -294,13 +295,14 @@ const hostOf = (url: string): string => {
   }
 }
 
-type GoogleTab = "accounts" | "links"
+type GoogleTab = "accounts" | "live" | "links"
 
 export const GooglePage = () => {
   const autoFocusSearch = usePageSearchAutoFocus()
   const [activeTab, setActiveTab] = useState<GoogleTab>("accounts")
   const [keyword, setKeyword] = useState("")
   const credentialsQuery = useGoogleCredentials()
+  const liveSnapshot = useGoogleLiveSnapshot()
   const normalized = keyword.trim().toLowerCase()
 
   const visibleGroups = GOOGLE_LINK_GROUPS.map((group) => {
@@ -345,14 +347,14 @@ export const GooglePage = () => {
             className="min-w-0 flex-1 sm:w-64"
             autoFocus={autoFocusSearch}
             placeholder={
-              activeTab === "accounts"
-                ? "搜索邮箱、项目或 SHA256"
-                : "搜索功能、文档或域名"
+              activeTab === "links"
+                ? "搜索功能、文档或域名"
+                : "搜索邮箱、Profile 或 scope"
             }
             aria-label={
-              activeTab === "accounts"
-                ? "搜索本机 Google 账号与 Token"
-                : "搜索 Google 常用链接"
+              activeTab === "links"
+                ? "搜索 Google 常用链接"
+                : "搜索 Google 账号与在线数据"
             }
             value={keyword}
             onChange={(event) => setKeyword(event.target.value)}
@@ -383,6 +385,15 @@ export const GooglePage = () => {
                 </Badge>
               ) : null}
             </TabsTrigger>
+            <TabsTrigger value="live" className="gap-1.5">
+              <Activity className="size-3.5" />
+              在线数据
+              {liveSnapshot.data ? (
+                <Badge variant="secondary" className="text-[10px]">
+                  {liveSnapshot.data.summary.chromeAccountsValid}
+                </Badge>
+              ) : null}
+            </TabsTrigger>
             <TabsTrigger value="links" className="gap-1.5">
               <Globe className="size-3.5" />
               常用导航
@@ -399,6 +410,17 @@ export const GooglePage = () => {
               isError={credentialsQuery.isError}
               error={credentialsQuery.error}
               keyword={keyword}
+            />
+          </TabsContent>
+
+          <TabsContent value="live" className="min-w-0">
+            <GoogleLiveTab
+              snapshot={liveSnapshot.data}
+              isPending={liveSnapshot.isPending}
+              isError={liveSnapshot.isError}
+              error={liveSnapshot.error}
+              keyword={keyword}
+              onRefresh={liveSnapshot.refresh}
             />
           </TabsContent>
 

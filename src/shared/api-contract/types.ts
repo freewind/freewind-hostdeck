@@ -1558,8 +1558,13 @@ import type {
   GoogleCredentialsOverviewSchema,
   GoogleCredentialTargetBodySchema,
   GoogleGeminiCliCredentialSchema,
+  GoogleGmailUnreadSchema,
   GoogleIdTokenClaimsSchema,
   GoogleKeychainCredentialSchema,
+  GoogleLiveChromeAccountSchema,
+  GoogleLiveChromeProfileSchema,
+  GoogleLiveOAuthResultSchema,
+  GoogleLiveSnapshotResponseSchema,
   GoogleModelQuotaSchema,
   GoogleQuotaBucketSchema,
   GoogleQuotaGroupSchema,
@@ -1628,4 +1633,15 @@ export type GoogleRemoteUserInfo = z.infer<typeof GoogleRemoteUserInfoSchema>
 export type GoogleRemoteTokenInfo = z.infer<typeof GoogleRemoteTokenInfoSchema>
 export type GoogleCredentialInspectResponse = z.infer<
   typeof GoogleCredentialInspectResponseSchema
+>
+export type GoogleGmailUnread = z.infer<typeof GoogleGmailUnreadSchema>
+export type GoogleLiveChromeAccount = z.infer<
+  typeof GoogleLiveChromeAccountSchema
+>
+export type GoogleLiveChromeProfile = z.infer<
+  typeof GoogleLiveChromeProfileSchema
+>
+export type GoogleLiveOAuthResult = z.infer<typeof GoogleLiveOAuthResultSchema>
+export type GoogleLiveSnapshotResponse = z.infer<
+  typeof GoogleLiveSnapshotResponseSchema
 >

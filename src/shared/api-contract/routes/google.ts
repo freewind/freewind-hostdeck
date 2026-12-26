@@ -15,6 +15,7 @@ import {
   GoogleCredentialSecretResponseSchema,
   GoogleCredentialsOverviewSchema,
   GoogleCredentialTargetBodySchema,
+  GoogleLiveSnapshotResponseSchema,
 } from "../schemas/google"
 
 export const googleRoutes = {
@@ -79,6 +80,19 @@ export const googleRoutes = {
       200: jsonContent(
         GoogleChromeInspectResponseSchema,
         "Chrome Profile 在线 Google 账号登录态"
+      ),
+      ...publicErrorResponses,
+    },
+  }),
+  fetchGoogleLiveSnapshot: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.googleLiveSnapshot),
+    summary:
+      "按需一次并发拉取全部 Chrome 在线登录态、Gmail 未读数及本机 OAuth Token 状态",
+    responses: {
+      200: jsonContent(
+        GoogleLiveSnapshotResponseSchema,
+        "一次拉取的全部在线 Google 数据快照"
       ),
       ...publicErrorResponses,
     },

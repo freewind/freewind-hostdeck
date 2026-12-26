@@ -302,3 +302,66 @@ export const GoogleCredentialInspectResponseSchema = z.object({
   userInfo: GoogleRemoteUserInfoSchema,
   tokenInfo: GoogleRemoteTokenInfoSchema,
 })
+
+export const GoogleGmailUnreadSchema = z.object({
+  ok: z.boolean(),
+  status: z.number().int().nullable(),
+  error: z.string().nullable(),
+  unreadCount: z.number().int().nonnegative().nullable(),
+  feedTitle: z.string().nullable(),
+  modified: z.string().nullable(),
+})
+
+export const GoogleLiveChromeAccountSchema =
+  GoogleChromeLiveAccountSchema.extend({
+    gmail: GoogleGmailUnreadSchema.nullable(),
+  })
+
+export const GoogleLiveChromeProfileSchema = z.object({
+  dirName: z.string(),
+  displayName: z.string(),
+  isLastUsed: z.boolean(),
+  isLastActive: z.boolean(),
+  hasSession: z.boolean(),
+  ok: z.boolean(),
+  status: z.number().int().nullable(),
+  error: z.string().nullable(),
+  accounts: z.array(GoogleLiveChromeAccountSchema),
+})
+
+export const GoogleLiveOAuthResultSchema = z.object({
+  key: z.string(),
+  label: z.string(),
+  source: GoogleCredentialSourceSchema,
+  accountId: z.string().nullable(),
+  localEmail: z.string().nullable(),
+  subscriptionTier: z.string().nullable(),
+  rawTier: z.string().nullable(),
+  quotaSummary: z.array(
+    z.object({
+      group: z.string(),
+      window: z.string(),
+      remainingPercent: z.number(),
+      resetTime: z.string().nullable(),
+    })
+  ),
+  userInfo: GoogleRemoteUserInfoSchema,
+  tokenInfo: GoogleRemoteTokenInfoSchema,
+})
+
+export const GoogleLiveSnapshotResponseSchema = z.object({
+  checkedAt: z.string(),
+  durationMs: z.number().int().nonnegative(),
+  summary: z.object({
+    chromeProfilesChecked: z.number().int().nonnegative(),
+    chromeProfilesOk: z.number().int().nonnegative(),
+    chromeAccountsValid: z.number().int().nonnegative(),
+    chromeAccountsInvalid: z.number().int().nonnegative(),
+    totalUnreadGmail: z.number().int().nonnegative(),
+    oauthChecked: z.number().int().nonnegative(),
+    oauthOk: z.number().int().nonnegative(),
+    oauthFailed: z.number().int().nonnegative(),
+  }),
+  chromeProfiles: z.array(GoogleLiveChromeProfileSchema),
+  oauthResults: z.array(GoogleLiveOAuthResultSchema),
+})

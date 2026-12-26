@@ -1,6 +1,7 @@
 import { createDomainApp, respondPublicError } from "@server/common/hono"
 import { googleRoutes } from "@shared/api-contract/routes/google"
 import {
+  fetchGoogleLiveSnapshot,
   type GoogleServiceDeps,
   getGoogleCredentialsOverview,
   inspectGoogleChromeProfile,
@@ -49,6 +50,13 @@ export const createGoogleApp = (deps?: GoogleServiceDeps) =>
           await inspectGoogleChromeProfile(body.profileDir, deps),
           200
         )
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(googleRoutes.fetchGoogleLiveSnapshot, async (c) => {
+      try {
+        return c.json(await fetchGoogleLiveSnapshot(deps), 200)
       } catch (error) {
         return respondPublicError(c, error)
       }
