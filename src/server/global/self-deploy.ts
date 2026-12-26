@@ -9,7 +9,7 @@ import { pipeline } from "node:stream/promises"
 import { promisify } from "node:util"
 import type { AppHono } from "@server/common/hono"
 import { streamToWebResponse, webBodyToReadable } from "@server/common/hono"
-import { kickstartRestart } from "@server/common/launchd"
+import { kickstartRestart, readRuntime } from "@server/common/launchd"
 import { logduck } from "@server/common/logduck/client"
 import { PublicOperationError } from "@server/common/public-error"
 import {
@@ -168,21 +168,35 @@ const readMetaSidecar = async (
   }
 }
 
-const detectRestartCapability = (): {
+const HOSTDECK_LAUNCHD_LABEL = "com.freewind.hostdeck"
+
+const detectRestartCapability = async (): Promise<{
   restartMethod: SelfDeployRestartMethod
   managedBySupervisor: boolean
-} => {
-  const hasSystemdInvocation = Boolean(process.env.INVOCATION_ID)
-  if (!IS_ROUTER_BUNDLE && process.platform === "darwin") {
-    return { restartMethod: "launchd", managedBySupervisor: true }
+}> => {
+  if (process.platform === "darwin") {
+    const runtime = await readRuntime("user", HOSTDECK_LAUNCHD_LABEL)
+    if (runtime.loaded) {
+      return { restartMethod: "launchd", managedBySupervisor: true }
+    }
+    return {
+      restartMethod: IS_ROUTER_BUNDLE ? "process-exit" : "none",
+      managedBySupervisor: false,
+    }
   }
-  if (IS_ROUTER_BUNDLE && hasSystemdInvocation) {
-    return { restartMethod: "systemd-exit", managedBySupervisor: true }
+  if (process.platform === "linux") {
+    if (IS_ROUTER_BUNDLE && process.env.INVOCATION_ID) {
+      return { restartMethod: "systemd-exit", managedBySupervisor: true }
+    }
+    return {
+      restartMethod: IS_ROUTER_BUNDLE ? "process-exit" : "none",
+      managedBySupervisor: false,
+    }
   }
-  if (IS_ROUTER_BUNDLE) {
-    return { restartMethod: "process-exit", managedBySupervisor: false }
+  return {
+    restartMethod: IS_ROUTER_BUNDLE ? "process-exit" : "none",
+    managedBySupervisor: false,
   }
-  return { restartMethod: "none", managedBySupervisor: false }
 }
 
 export const readSelfDeployNodeInfo = async (): Promise<SelfDeployNodeInfo> => {
@@ -228,7 +242,7 @@ export const readSelfDeployNodeInfo = async (): Promise<SelfDeployNodeInfo> => {
     (await isWritable(path.dirname(bundlePath))) &&
     (!bundleAvailable || (await isWritable(bundlePath)))
 
-  const { restartMethod, managedBySupervisor } = detectRestartCapability()
+  const { restartMethod, managedBySupervisor } = await detectRestartCapability()
 
   return {
     version: APP_VERSION,
@@ -301,7 +315,7 @@ export const buildLocalSelfDeployBundle =
 const scheduleSelfRestart = (restartMethod: SelfDeployRestartMethod): void => {
   const timer = setTimeout(() => {
     if (restartMethod === "launchd") {
-      void kickstartRestart("user", "com.freewind.hostdeck").catch((error) => {
+      void kickstartRestart("user", HOSTDECK_LAUNCHD_LABEL).catch((error) => {
         logduck.error(`自部署重启 launchd 失败：${describeError(error)}`, {
           tag: "self-deploy",
         })
@@ -433,7 +447,7 @@ export const applyLocalBundleFromFile = async (
       contentLength: stat.size,
     }
   )
-  const { restartMethod } = detectRestartCapability()
+  const { restartMethod } = await detectRestartCapability()
   const restarting = options.restart && restartMethod !== "none"
   if (restarting) {
     scheduleSelfRestart(restartMethod)
@@ -495,7 +509,7 @@ export const registerSelfDeployEndpoints = (app: AppHono): void => {
         expectedSha256,
         contentLength,
       })
-      const { restartMethod } = detectRestartCapability()
+      const { restartMethod } = await detectRestartCapability()
       const restarting = restart && restartMethod !== "none"
       logduck.info("已通过自部署接口替换 hostdeck.mjs", {
         tag: "self-deploy",

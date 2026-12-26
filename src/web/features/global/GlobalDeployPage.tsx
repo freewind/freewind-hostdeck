@@ -105,13 +105,20 @@ const restartMethodLabel = (host: GlobalSelfDeployHost): string => {
   switch (host.info?.restartMethod) {
     case "systemd-exit":
       return "systemd 自动拉起"
+    case "launchd":
+      return "launchd kickstart"
     case "process-exit":
       return "进程退出重启"
-    case "launchd":
-      return "launchd"
     default:
       return "不支持"
   }
+}
+
+const missingSupervisorHint = (host: GlobalSelfDeployHost): string => {
+  const platform = host.info?.platform
+  if (platform === "darwin") return "未检测到 launchd"
+  if (platform === "linux") return "未检测到 systemd"
+  return "未检测到进程守护"
 }
 
 const targetStatusMeta = (
@@ -899,7 +906,7 @@ export const GlobalDeployPage = () => {
                             {info.runtimeMode === "bundle" &&
                             !info.managedBySupervisor ? (
                               <span className="text-muted-foreground">
-                                未检测到 systemd
+                                {missingSupervisorHint(host)}
                               </span>
                             ) : null}
                           </div>
