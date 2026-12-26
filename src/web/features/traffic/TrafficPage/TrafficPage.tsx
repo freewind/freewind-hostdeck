@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import { StatCard } from "@freewind-ui/components/stat-card"
 import { Alert, AlertDescription } from "@freewind-ui/primitives/alert"
 import { Badge } from "@freewind-ui/primitives/badge"
@@ -13,7 +14,6 @@ import { ScrollArea } from "@freewind-ui/primitives/scroll-area"
 import { Tabs, TabsList, TabsTrigger } from "@freewind-ui/primitives/tabs"
 import { describeError, formatBytes } from "@shared/format"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { AiAssistantButton } from "@web/features/ai-assistant/AiAssistantButton"
 import { buildAiAssistantContext } from "@web/features/ai-assistant/context"
 import {
@@ -140,18 +140,7 @@ export const TrafficPage = () => {
             </Button>
             <RefreshButton
               onRefresh={model.refresh}
-              refreshing={model.isFetching && !model.isLoading}
-              autoRefreshIntervalMs={
-                data === null
-                  ? null
-                  : !data.supported
-                    ? null
-                    : !data.rateReady
-                      ? 1_200
-                      : data.refreshIntervalMs
-              }
-              lastUpdatedAt={model.dataUpdatedAt}
-              paused={model.paused}
+              loading={model.isFetching && !model.isLoading}
             />
           </div>
         </div>

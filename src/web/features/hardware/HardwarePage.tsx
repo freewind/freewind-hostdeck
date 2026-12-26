@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
   AlertDescription,
@@ -26,7 +27,6 @@ import { Separator } from "@freewind-ui/primitives/separator"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import type { HardwareOverview } from "@shared/api-contract"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { CircuitBoard, Copy, Download } from "lucide-react"
 import type { ReactNode } from "react"
 import {
@@ -500,7 +500,7 @@ export const HardwarePage = () => {
           </Button>
           <RefreshButton
             onRefresh={() => void model.refresh()}
-            refreshing={model.isFetching}
+            loading={model.isFetching}
             disabled={model.isFetching}
           />
         </div>

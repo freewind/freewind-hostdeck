@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
   AlertDescription,
@@ -30,7 +31,6 @@ import {
 } from "@shared/permissions"
 import { ConfirmMenu, ConfirmSubmenu } from "@web/components/custom/ConfirmMenu"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { cn } from "cn"
 import {
   AlertTriangle,
@@ -248,7 +248,7 @@ export const PermissionsPage = () => {
           <RefreshButton
             label="重新扫描"
             onRefresh={() => void handleRescan()}
-            refreshing={query.isFetching}
+            loading={query.isFetching}
             disabled={query.isFetching}
           />
         </div>
@@ -323,7 +323,7 @@ export const PermissionsPage = () => {
               <RefreshButton
                 label="重试"
                 onRefresh={() => void query.refetch()}
-                refreshing={query.isFetching}
+                loading={query.isFetching}
               />
             </AlertDescription>
           </Alert>

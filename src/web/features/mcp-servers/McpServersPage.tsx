@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
   AlertDescription,
@@ -15,7 +16,6 @@ import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import type { McpServer, McpServerInput } from "@shared/api-contract"
 import { describeError } from "@shared/format"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import { Blocks, Plus } from "lucide-react"
 import { useState } from "react"
@@ -153,7 +153,7 @@ export const McpServersPage = () => {
           <RefreshButton
             className="px-3"
             onRefresh={() => void query.refetch()}
-            refreshing={query.isFetching}
+            loading={query.isFetching}
             disabled={query.isFetching}
           />
           <Button size="sm" className="px-3" onClick={openCreate}>
@@ -192,7 +192,7 @@ export const McpServersPage = () => {
             className="mt-3 px-3"
             label="重新读取"
             onRefresh={() => void query.refetch()}
-            refreshing={query.isFetching}
+            loading={query.isFetching}
           />
         </div>
       ) : isDesktop ? (

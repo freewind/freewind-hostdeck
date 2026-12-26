@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import { StatCard } from "@freewind-ui/components/stat-card"
 import {
   Alert,
@@ -32,7 +33,6 @@ import {
   TOOL_PACKAGE_MANAGER_LABELS,
 } from "@shared/tools"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import {
   CheckCircle2,
@@ -199,7 +199,7 @@ export const ToolsPage = () => {
             ) : null}
             <RefreshButton
               onRefresh={() => void handleRefresh()}
-              refreshing={refreshing || overviewQuery.isFetching}
+              loading={refreshing || overviewQuery.isFetching}
               disabled={refreshing || overviewQuery.isFetching}
             />
           </div>

@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import { StatCard } from "@freewind-ui/components/stat-card"
 import {
   Alert,
@@ -63,7 +64,6 @@ import { fsIndexRebuildTaskTarget } from "@shared/task-targets"
 import { useQueryClient } from "@tanstack/react-query"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { registerTaskCompletion } from "@web/features/tasks/completion"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import { useTaskAction } from "@web/hooks/use-task-action"
@@ -393,7 +393,7 @@ export const FsIndexPage = () => {
               <RefreshButton
                 variant="ghost"
                 onRefresh={() => void statusQuery.refetch()}
-                refreshing={statusQuery.isFetching}
+                loading={statusQuery.isFetching}
                 disabled={statusQuery.isFetching}
               />
             </div>

@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
   AlertDescription,
@@ -24,7 +25,6 @@ import { Tabs, TabsList, TabsTrigger } from "@freewind-ui/primitives/tabs"
 import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import { describeError, formatBytes } from "@shared/format"
 import { useQueryClient } from "@tanstack/react-query"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import { useUrlTab } from "@web/hooks/use-url-tab"
 import { ChevronDown, Save } from "lucide-react"
@@ -373,9 +373,7 @@ export const TrafficAnalysisPanel = () => {
           <RefreshButton
             className="min-w-11"
             onRefresh={handleRefresh}
-            refreshing={statusQuery.isFetching && !statusQuery.isPending}
-            autoRefreshIntervalMs={15_000}
-            lastUpdatedAt={statusQuery.dataUpdatedAt}
+            loading={statusQuery.isFetching && !statusQuery.isPending}
           />
         </div>
       </div>

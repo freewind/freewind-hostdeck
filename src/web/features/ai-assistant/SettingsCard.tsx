@@ -1,4 +1,5 @@
 import { IdeaEditor } from "@freewind-ui/components/idea-editor"
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
   AlertDescription,
@@ -27,7 +28,6 @@ import type { AiAssistantSettingsMutationSchema } from "@shared/api-contract/sch
 import { AI_ASSISTANT_THINKING_LEVELS } from "@shared/api-contract/schemas/ai-assistant"
 import { saveAiAssistantSettings } from "@shared/client-api"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import {
   BARE_IDEA_EDITOR_FEATURES,
   getSharedIdeaEditorPlugins,
@@ -245,7 +245,7 @@ export const SettingsCard = () => {
                 size="md"
                 label={models.isFetching ? "正在读取…" : "刷新模型列表"}
                 onRefresh={() => void models.refetch()}
-                refreshing={models.isFetching}
+                loading={models.isFetching}
                 disabled={models.isFetching}
               />
               <p className="text-xs text-muted-foreground">
@@ -410,7 +410,7 @@ export const SettingsCard = () => {
                 size="md"
                 label={settings.isFetching ? "正在读取…" : "重新读取设置"}
                 onRefresh={() => void rereadSettings()}
-                refreshing={settings.isFetching}
+                loading={settings.isFetching}
                 disabled={settings.isFetching}
               />
               {!selectionValid ? (

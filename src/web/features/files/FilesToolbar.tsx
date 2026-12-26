@@ -17,6 +17,7 @@ import {
   DropdownMenuTrigger,
 } from "@freewind-ui/primitives/dropdown-menu"
 import { Input } from "@freewind-ui/primitives/input"
+import { Spinner } from "@freewind-ui/primitives/spinner"
 import { Switch } from "@freewind-ui/primitives/switch"
 import { Tabs, TabsList, TabsTrigger } from "@freewind-ui/primitives/tabs"
 import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
@@ -26,7 +27,6 @@ import {
   TooltipTrigger,
 } from "@freewind-ui/primitives/tooltip"
 import type { FsIndexBrowseKind, FsIndexBrowseMode } from "@shared/api-contract"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import { cn } from "@web/lib/utils"
 import {
@@ -50,6 +50,7 @@ import {
   PanelLeft,
   PanelRight,
   Plus,
+  RefreshCw,
   Rows2,
   Search,
   Server,
@@ -483,14 +484,21 @@ export const FilesToolbar = ({
             </Button>
           )}
 
-          <RefreshButton
+          <Button
+            type="button"
             variant="ghost"
             size="icon-sm"
-            onRefresh={onRefresh}
-            refreshing={refreshing}
+            disabled={refreshing}
             aria-label="刷新"
             title="刷新当前视图"
-          />
+            onClick={onRefresh}
+          >
+            {refreshing ? (
+              <Spinner decorative />
+            ) : (
+              <RefreshCw aria-hidden="true" />
+            )}
+          </Button>
 
           {!isDisksView && onAddHostPane && hostOptions.length > 0 ? (
             hostOptions.length === 1 && extraPaneCount === 0 ? (

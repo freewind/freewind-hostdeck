@@ -1,4 +1,5 @@
 import { IdeaEditor } from "@freewind-ui/components/idea-editor"
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
@@ -33,7 +34,6 @@ import {
 } from "@shared/api-contract"
 import { describeError } from "@shared/format"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import {
   BARE_IDEA_EDITOR_FEATURES,
   getSharedIdeaEditorPlugins,
@@ -306,7 +306,7 @@ export const McpBridgePage = () => {
           </Badge>
           <RefreshButton
             onRefresh={() => void stateQuery.refetch()}
-            refreshing={stateQuery.isFetching}
+            loading={stateQuery.isFetching}
             disabled={stateQuery.isFetching}
           />
         </div>
@@ -675,7 +675,7 @@ export const McpBridgePage = () => {
                 <div className="flex items-center gap-2">
                   <RefreshButton
                     onRefresh={() => void perfQuery.refetch()}
-                    refreshing={perfQuery.isFetching}
+                    loading={perfQuery.isFetching}
                     disabled={perfQuery.isFetching}
                   />
                   <Button

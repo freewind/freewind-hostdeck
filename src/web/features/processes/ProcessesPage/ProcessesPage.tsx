@@ -1,4 +1,5 @@
-import { Button } from "@freewind-ui/primitives/button"
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
+import { Button, ButtonGroup } from "@freewind-ui/primitives/button"
 import {
   Collapsible,
   CollapsibleContent,
@@ -11,7 +12,6 @@ import type { MachineOverview, ProcessEntry } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { AiAssistantButton } from "@web/features/ai-assistant/AiAssistantButton"
 import { buildAiAssistantContext } from "@web/features/ai-assistant/context"
 import {
@@ -26,12 +26,11 @@ import { ProcessTable } from "@web/features/processes/ProcessesPage/ProcessTable
 import {
   PROCESS_SCOPES,
   type ProcessScope,
-  REFRESH_INTERVAL_SECONDS,
 } from "@web/features/processes/store"
 import { useProcesses } from "@web/features/processes/useProcesses"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
-import { ArrowDown, ArrowUp, Search } from "lucide-react"
+import { ArrowDown, ArrowUp, Pause, Play, Search } from "lucide-react"
 import { useState } from "react"
 
 /** 页面级瞬时状态：确认弹窗的目标。
@@ -133,14 +132,27 @@ export const ProcessesPage = () => {
             ))}
           </ToggleGroup>
           <AiAssistantButton context={assistantContext} />
-          <RefreshButton
-            onRefresh={model.refresh}
-            refreshing={model.isFetching && !model.isLoading}
-            autoRefreshIntervalMs={REFRESH_INTERVAL_SECONDS * 1000}
-            lastUpdatedAt={model.updatedAt}
-            paused={!model.autoRefresh}
-            onTogglePaused={() => model.setAutoRefresh(!model.autoRefresh)}
-          />
+          <ButtonGroup>
+            <RefreshButton
+              onRefresh={model.refresh}
+              loading={model.isFetching && !model.isLoading}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-sm"
+              aria-label={model.autoRefresh ? "暂停自动刷新" : "继续自动刷新"}
+              title={model.autoRefresh ? "暂停自动刷新" : "继续自动刷新"}
+              aria-pressed={!model.autoRefresh}
+              onClick={() => model.setAutoRefresh(!model.autoRefresh)}
+            >
+              {model.autoRefresh ? (
+                <Pause aria-hidden="true" />
+              ) : (
+                <Play aria-hidden="true" />
+              )}
+            </Button>
+          </ButtonGroup>
         </div>
 
         {/* 一行薄摘要：资源占用与采样状态；完整卡片放到列表区里按需展开。 */}

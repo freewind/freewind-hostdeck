@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
@@ -25,7 +26,6 @@ import {
 } from "@shared/media"
 import { ActionButton } from "@web/components/custom/ActionButton"
 import { RecycleActionButton } from "@web/components/custom/RecycleActionButton"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import {
   CheckSquare,
@@ -383,7 +383,7 @@ export const MediaToolbar = ({
                   className="rounded-r-none border-r-0"
                   label={scanning ? "更新中…" : "刷新"}
                   onRefresh={onRefresh}
-                  refreshing={refreshing || scanning}
+                  loading={refreshing || scanning}
                   disabled={folders.length === 0 || refreshing || scanning}
                   title="从文件索引重新读取当前目录"
                 />
@@ -450,7 +450,7 @@ export const MediaToolbar = ({
           ) : (
             <RefreshButton
               onRefresh={onRefresh}
-              refreshing={refreshing}
+              loading={refreshing}
               disabled={refreshing}
               title="从文件索引重新读取回收站"
             />

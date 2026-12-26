@@ -1,4 +1,5 @@
 import { ComponentDocsView } from "@freewind-ui/components/component-docs-view"
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import { StatCard } from "@freewind-ui/components/stat-card"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
@@ -12,7 +13,6 @@ import { ScrollArea } from "@freewind-ui/primitives/scroll-area"
 import { Tabs, TabsList, TabsTrigger } from "@freewind-ui/primitives/tabs"
 import { describeError, formatBytes } from "@shared/format"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { AiAssistantButton } from "@web/features/ai-assistant/AiAssistantButton"
 import { buildAiAssistantContext } from "@web/features/ai-assistant/context"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
@@ -192,7 +192,7 @@ export const SelfInspectPage = () => {
             <AiAssistantButton context={assistantContext} />
             <RefreshButton
               onRefresh={handleRefresh}
-              refreshing={refreshing && !overviewQuery.isLoading}
+              loading={refreshing && !overviewQuery.isLoading}
             />
           </div>
         </div>

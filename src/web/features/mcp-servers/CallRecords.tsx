@@ -1,4 +1,5 @@
 import { CodeBlock } from "@freewind-ui/components/code-block"
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import { Badge } from "@freewind-ui/primitives/badge"
 import {
   Empty,
@@ -9,7 +10,6 @@ import {
 } from "@freewind-ui/primitives/empty"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import type { McpCallRecord } from "@shared/api-contract"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { History } from "lucide-react"
 import { useState } from "react"
 import {
@@ -58,7 +58,7 @@ export const CallRecords = (props: { serverId: string | null }) => {
           className="px-3"
           label="重新读取"
           onRefresh={() => void query.refetch()}
-          refreshing={query.isFetching}
+          loading={query.isFetching}
         />
       </div>
     )
@@ -92,7 +92,7 @@ export const CallRecords = (props: { serverId: string | null }) => {
         <RefreshButton
           className="ml-auto shrink-0 px-3"
           onRefresh={() => void query.refetch()}
-          refreshing={query.isFetching}
+          loading={query.isFetching}
           disabled={query.isFetching}
         />
       </div>

@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
   AlertDescription,
@@ -32,7 +33,6 @@ import {
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { FEATURE_LABELS, type FeatureKey } from "@shared/features"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import {
   ArrowUpRight,
   CheckCircle2,
@@ -70,7 +70,7 @@ export const GlobalAlertsPage = ({
             ) : null}
             <RefreshButton
               onRefresh={refresh}
-              refreshing={overviewQuery.isFetching}
+              loading={overviewQuery.isFetching}
               disabled={overviewQuery.isFetching}
             />
           </div>

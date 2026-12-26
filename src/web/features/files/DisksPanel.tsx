@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
   AlertDescription,
@@ -21,7 +22,6 @@ import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import type { DiskActionBody, ManagedDiskVolume } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import {
   Eject,
   FolderOpen,
@@ -137,7 +137,7 @@ export const DisksPanel = ({ onOpenDirectory, onOpenCleanup }: Props) => {
             ) : null}
             <RefreshButton
               onRefresh={refresh}
-              refreshing={query.isFetching}
+              loading={query.isFetching}
               disabled={query.isFetching}
             />
           </div>

@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,7 +28,6 @@ import { mediaVideoSamplesTaskTarget } from "@shared/task-targets"
 import { useQueryClient } from "@tanstack/react-query"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { ActionButton } from "@web/components/custom/ActionButton"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import {
   mediaKeys,
   useCleanupOrphanMediaSamples,
@@ -179,7 +179,7 @@ export const MediaSamplesPanel = () => {
               {videoSamplesAction.busy ? "生成中…" : "生成全部样图"}
             </Button>
             <RefreshButton
-              refreshing={samplesQuery.isFetching}
+              loading={samplesQuery.isFetching}
               onRefresh={() => void samplesQuery.refetch()}
             />
             <ActionButton

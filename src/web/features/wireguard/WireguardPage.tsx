@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
   AlertDescription,
@@ -47,7 +48,6 @@ import type {
 } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Activity, Network, RotateCw, TriangleAlert } from "lucide-react"
 import { useState } from "react"
 import { useWireguard } from "./queries"
@@ -277,7 +277,7 @@ export const WireguardPage = () => {
             {data ? <Badge variant="secondary">{data.hostname}</Badge> : null}
             <RefreshButton
               onRefresh={refresh}
-              refreshing={overviewQuery.isFetching}
+              loading={overviewQuery.isFetching}
               disabled={overviewQuery.isFetching}
             />
           </div>

@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import { StatCard } from "@freewind-ui/components/stat-card"
 import {
   Alert,
@@ -25,7 +26,6 @@ import { StatusDot } from "@freewind-ui/primitives/status-dot"
 import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import { ActionButton } from "@web/components/custom/ActionButton"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { ConfirmActionDialog } from "@web/features/pi-daemon/ConfirmActionDialog"
 import {
   filterProcesses,
@@ -135,10 +135,8 @@ export const PiDaemonPage = () => {
           </ToggleGroup>
           <RefreshButton
             onRefresh={model.refresh}
-            refreshing={model.refreshing}
+            loading={model.refreshing}
             disabled={model.refreshing}
-            autoRefreshIntervalMs={model.refreshIntervalMs}
-            lastUpdatedAt={model.updatedAt}
           />
         </div>
       </header>
@@ -204,7 +202,7 @@ export const PiDaemonPage = () => {
                 className="self-start"
                 label="重新读取"
                 onRefresh={model.refresh}
-                refreshing={model.refreshing}
+                loading={model.refreshing}
               />
             </div>
           ) : null}

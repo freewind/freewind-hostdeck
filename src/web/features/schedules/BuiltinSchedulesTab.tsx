@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import { StatCard } from "@freewind-ui/components/stat-card"
 import {
   Alert,
@@ -44,7 +45,6 @@ import {
 import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import type { CreateScheduleJobBody, ScheduleJob } from "@shared/client-api"
 import { formatRelativeUntil } from "@shared/schedule"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import {
   AlertCircle,
@@ -267,7 +267,7 @@ export const BuiltinSchedulesTab = () => {
               void jobsQuery.refetch()
               void recentRunsQuery.refetch()
             }}
-            refreshing={jobsQuery.isFetching || recentRunsQuery.isFetching}
+            loading={jobsQuery.isFetching || recentRunsQuery.isFetching}
           />
           <Button size="sm" onClick={openCreate}>
             <Plus className="size-4" aria-hidden="true" />

@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
   AlertDescription,
@@ -25,7 +26,6 @@ import {
 import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import type { DatabaseBackup } from "@shared/api-contract"
 import { formatBytes, formatTimestamp } from "@shared/format"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import {
   DatabaseBackup as DatabaseBackupIcon,
   Download,
@@ -308,7 +308,7 @@ export const BackupsPanel = () => {
           <RefreshButton
             size="md"
             onRefresh={() => void model.refresh()}
-            refreshing={model.listLoading}
+            loading={model.listLoading}
             disabled={model.listLoading}
           />
 

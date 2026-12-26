@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
   AlertDescription,
@@ -31,7 +32,6 @@ import {
 } from "@freewind-ui/primitives/empty"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Radio, RotateCw, TriangleAlert } from "lucide-react"
 import { useWireguard } from "./queries"
 import {
@@ -58,7 +58,7 @@ export const XrayPage = () => {
             ) : null}
             <RefreshButton
               onRefresh={refresh}
-              refreshing={overviewQuery.isFetching}
+              loading={overviewQuery.isFetching}
               disabled={overviewQuery.isFetching}
             />
           </div>

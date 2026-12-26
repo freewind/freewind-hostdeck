@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,7 +29,6 @@ import {
 import { mediaThumbCacheFileUrl } from "@shared/client-api"
 import { formatBytes, formatTimestamp } from "@shared/format"
 import { ActionButton } from "@web/components/custom/ActionButton"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import {
   useClearMediaThumbs,
   useDeleteMediaThumbFile,
@@ -214,7 +214,7 @@ export const MediaThumbsPanel = () => {
                 void thumbsQuery.refetch()
                 void settingsQuery.refetch()
               }}
-              refreshing={thumbsQuery.isFetching || settingsQuery.isFetching}
+              loading={thumbsQuery.isFetching || settingsQuery.isFetching}
               disabled={thumbsQuery.isFetching}
             />
 

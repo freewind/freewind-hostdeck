@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
@@ -22,7 +23,6 @@ import {
 } from "@freewind-ui/primitives/dropdown-menu"
 import { Input } from "@freewind-ui/primitives/input"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { SettingsCard } from "@web/features/ai-assistant/SettingsCard"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
@@ -234,7 +234,7 @@ export const PiPage = () => {
           <div className="ml-auto flex gap-2">
             <RefreshButton
               onRefresh={() => void query.refetch()}
-              refreshing={query.isFetching}
+              loading={query.isFetching}
               disabled={query.isFetching}
             />
           </div>

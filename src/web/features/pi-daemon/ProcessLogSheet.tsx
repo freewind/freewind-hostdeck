@@ -1,4 +1,5 @@
 import { CodeBlock } from "@freewind-ui/components/code-block"
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
   AlertDescription,
@@ -16,7 +17,6 @@ import { Input } from "@freewind-ui/primitives/input"
 import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import type { ServiceLogStream } from "@shared/api-contract"
 import { describeError, formatBytes, formatTimestamp } from "@shared/format"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { usePiDaemonLogsQuery } from "@web/features/pi-daemon/queries"
 import { Copy } from "lucide-react"
 import { useMemo, useState } from "react"
@@ -94,7 +94,7 @@ export const ProcessLogSheet = (props: ProcessLogSheetProps) => {
             <div className="ml-auto flex items-center gap-1.5">
               <RefreshButton
                 onRefresh={() => void query.refetch()}
-                refreshing={query.isFetching}
+                loading={query.isFetching}
                 disabled={query.isFetching}
               />
               <Button

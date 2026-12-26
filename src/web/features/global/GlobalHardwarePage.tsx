@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
   AlertDescription,
@@ -12,7 +13,6 @@ import type { GlobalHardwareHost } from "@shared/api-contract"
 import type { FeatureKey } from "@shared/features"
 import { formatBytes } from "@shared/format"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import {
   ArrowUpRight,
   CircuitBoard,
@@ -355,7 +355,7 @@ export const GlobalHardwarePage = ({
             ) : null}
             <RefreshButton
               onRefresh={refresh}
-              refreshing={hardwareQuery.isFetching}
+              loading={hardwareQuery.isFetching}
               disabled={hardwareQuery.isFetching}
             />
           </div>

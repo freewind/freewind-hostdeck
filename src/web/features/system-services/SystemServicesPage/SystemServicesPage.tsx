@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
   AlertDescription,
@@ -32,7 +33,6 @@ import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import type { SystemService } from "@shared/api-contract"
 import { ConfirmMenu, ConfirmSubmenu } from "@web/components/custom/ConfirmMenu"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import type { ServiceAction } from "@web/features/system-services/actions"
 import {
   commandSummary,
@@ -322,7 +322,7 @@ export const SystemServicesPage = () => {
           <RefreshButton
             className="ml-auto"
             onRefresh={model.refresh}
-            refreshing={model.isFetching}
+            loading={model.isFetching}
             disabled={model.isFetching}
           />
         </div>

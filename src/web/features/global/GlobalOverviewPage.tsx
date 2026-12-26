@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import { StatCard } from "@freewind-ui/components/stat-card"
 import {
   Alert,
@@ -29,7 +30,6 @@ import { computeExpiryCountdown } from "@shared/hosts"
 import { ExpiryBadge } from "@web/components/custom/ExpiryBadge"
 import { HostIcon } from "@web/components/custom/HostIcon"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import {
   Activity,
   ArrowUpRight,
@@ -296,7 +296,7 @@ export const GlobalOverviewPage = ({
             ) : null}
             <RefreshButton
               onRefresh={refresh}
-              refreshing={overviewQuery.isFetching}
+              loading={overviewQuery.isFetching}
               disabled={overviewQuery.isFetching}
             />
           </div>

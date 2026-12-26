@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
@@ -13,7 +14,6 @@ import type {
 import { describeError } from "@shared/format"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { TrafficAnalysisPanel } from "@web/features/mihomo-traffic/TrafficAnalysisPanel"
 import { RotateCcw } from "lucide-react"
 import { useState } from "react"
@@ -123,10 +123,8 @@ export const FlClashPage = () => {
             <RefreshButton
               className="min-w-11"
               onRefresh={model.refresh}
-              refreshing={model.isFetching && !model.isLoading}
+              loading={model.isFetching && !model.isLoading}
               disabled={model.isFetching}
-              autoRefreshIntervalMs={5000}
-              lastUpdatedAt={model.updatedAt}
             />
           </div>
         </div>

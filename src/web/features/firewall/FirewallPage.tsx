@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
   AlertDescription,
@@ -31,7 +32,6 @@ import { Switch } from "@freewind-ui/primitives/switch"
 import type { FirewallRule, FirewallToggle } from "@shared/api-contract"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import {
   Flame,
   Plus,
@@ -125,7 +125,7 @@ export const FirewallPage = () => {
             ) : null}
             <RefreshButton
               onRefresh={refresh}
-              refreshing={query.isFetching}
+              loading={query.isFetching}
               disabled={query.isFetching}
             />
           </div>

@@ -1,4 +1,5 @@
 import { CodeBlock } from "@freewind-ui/components/code-block"
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
   AlertDescription,
@@ -22,7 +23,6 @@ import {
 import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import type { ServiceLogStream, SystemService } from "@shared/api-contract"
 import { describeError, formatBytes, formatTimestamp } from "@shared/format"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { useServiceLogsQuery } from "@web/features/system-services/queries"
 import {
   domainShortLabel,
@@ -141,7 +141,7 @@ const ServiceLogsPane = (props: {
         <div className="ml-auto flex items-center gap-1.5">
           <RefreshButton
             onRefresh={() => void query.refetch()}
-            refreshing={query.isFetching}
+            loading={query.isFetching}
             disabled={query.isFetching}
           />
           <Button

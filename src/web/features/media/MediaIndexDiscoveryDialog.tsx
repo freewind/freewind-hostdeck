@@ -2,6 +2,7 @@ import {
   type DirectoryEntry,
   FileBrowser,
 } from "@freewind-ui/components/file-browser"
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
   AlertDescription,
@@ -31,7 +32,6 @@ import { addMediaFolder, scanMediaLibrary } from "@shared/client-api"
 import { describeError, formatBytes, formatTimestamp } from "@shared/format"
 import { useQueryClient } from "@tanstack/react-query"
 import { ActionButton } from "@web/components/custom/ActionButton"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { AlertTriangle, FolderSearch } from "lucide-react"
 import { useCallback, useMemo, useState } from "react"
 import { toast } from "sonner"
@@ -208,7 +208,7 @@ export const MediaIndexDiscoveryDialog = ({
           <RefreshButton
             label="重新查找"
             onRefresh={() => void query.refetch()}
-            refreshing={query.isFetching}
+            loading={query.isFetching}
             disabled={query.isFetching}
           />
         </div>

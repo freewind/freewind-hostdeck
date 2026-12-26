@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
   AlertDescription,
@@ -37,7 +38,6 @@ import type { NetworkOverview, NetworkService } from "@shared/api-contract"
 import { fetchPortBindings } from "@shared/client-api"
 import { useQuery } from "@tanstack/react-query"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { PortsPanel } from "@web/features/ports/PortsPage"
 import {
   Cable,
@@ -183,7 +183,7 @@ export const NetworkPage = ({
                 refresh()
                 void portsQuery.refetch()
               }}
-              refreshing={query.isFetching || portsQuery.isFetching}
+              loading={query.isFetching || portsQuery.isFetching}
               disabled={query.isFetching}
             />
           </div>

@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Card,
   CardContent,
@@ -6,7 +7,6 @@ import {
   CardTitle,
 } from "@freewind-ui/primitives/card"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { Waypoints } from "lucide-react"
 import { useGlobalTopology } from "./queries"
 import { TopologyCard } from "./TopologyCard"
@@ -23,7 +23,7 @@ export const GlobalTopologyPage = () => {
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <RefreshButton
               onRefresh={refresh}
-              refreshing={topologyQuery.isFetching}
+              loading={topologyQuery.isFetching}
               disabled={topologyQuery.isFetching}
             />
           </div>

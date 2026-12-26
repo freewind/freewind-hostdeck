@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
   AlertDescription,
@@ -11,7 +12,6 @@ import { Table, TableBody, TableHeader } from "@freewind-ui/primitives/table"
 import type { GlobalPortEntry } from "@shared/api-contract"
 import type { FeatureKey } from "@shared/features"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { ArrowUpRight, Laptop, Plug, Server, TriangleAlert } from "lucide-react"
 import { useMemo, useState } from "react"
 import {
@@ -99,7 +99,7 @@ export const GlobalPortsPage = ({
             ) : null}
             <RefreshButton
               onRefresh={refresh}
-              refreshing={portsQuery.isFetching}
+              loading={portsQuery.isFetching}
               disabled={portsQuery.isFetching}
             />
           </div>

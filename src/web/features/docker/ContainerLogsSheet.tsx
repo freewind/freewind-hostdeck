@@ -1,4 +1,5 @@
 import { CodeBlock } from "@freewind-ui/components/code-block"
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
   AlertDescription,
@@ -19,7 +20,6 @@ import {
 } from "@freewind-ui/primitives/tooltip"
 import type { DockerContainer } from "@shared/api-contract"
 import { formatTimestamp } from "@shared/format"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import {
   DOCKER_LOG_TAIL_DEFAULT,
   useDockerContainerLogsQuery,
@@ -75,7 +75,7 @@ export const ContainerLogsSheet = (props: ContainerLogsSheetProps) => {
               className="px-3"
               label={logs.isFetching ? "正在重新读取…" : "重新读取"}
               onRefresh={() => void logs.refetch()}
-              refreshing={logs.isFetching}
+              loading={logs.isFetching}
               disabled={logs.isFetching}
             />
             <p className="text-xs text-muted-foreground">

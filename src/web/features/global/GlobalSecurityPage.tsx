@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
   AlertDescription,
@@ -13,7 +14,6 @@ import type { FeatureKey } from "@shared/features"
 import { computeExpiryCountdown } from "@shared/hosts"
 import { HostIcon } from "@web/components/custom/HostIcon"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { ArrowUpRight, ShieldCheck, TriangleAlert } from "lucide-react"
 import { useState } from "react"
 import {
@@ -213,7 +213,7 @@ export const GlobalSecurityPage = ({
             ) : null}
             <RefreshButton
               onRefresh={refresh}
-              refreshing={overviewQuery.isFetching}
+              loading={overviewQuery.isFetching}
               disabled={overviewQuery.isFetching}
             />
           </div>

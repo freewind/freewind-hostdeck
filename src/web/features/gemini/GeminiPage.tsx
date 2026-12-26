@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
@@ -23,7 +24,6 @@ import type {
 } from "@shared/api-contract"
 import { describeError, formatBytes } from "@shared/format"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import {
@@ -292,7 +292,7 @@ const SessionsTabPanel = ({
           <RefreshButton
             size="sm"
             onRefresh={() => void sessionsQuery.refetch()}
-            refreshing={sessionsQuery.isFetching}
+            loading={sessionsQuery.isFetching}
             disabled={sessionsQuery.isFetching}
           />
         </div>
@@ -463,7 +463,7 @@ export const GeminiPage = () => {
             ) : null}
             <RefreshButton
               onRefresh={() => void overviewQuery.refetch()}
-              refreshing={overviewQuery.isFetching}
+              loading={overviewQuery.isFetching}
               disabled={overviewQuery.isFetching}
             />
           </div>

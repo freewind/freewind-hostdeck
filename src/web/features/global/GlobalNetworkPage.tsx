@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
   AlertDescription,
@@ -10,7 +11,6 @@ import { Table, TableBody, TableHeader } from "@freewind-ui/primitives/table"
 import type { GlobalNetworkHost } from "@shared/api-contract"
 import type { FeatureKey } from "@shared/features"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import {
   ArrowUpRight,
   Globe,
@@ -155,7 +155,7 @@ export const GlobalNetworkPage = ({
             ) : null}
             <RefreshButton
               onRefresh={refresh}
-              refreshing={networkQuery.isFetching}
+              loading={networkQuery.isFetching}
               disabled={networkQuery.isFetching}
             />
           </div>

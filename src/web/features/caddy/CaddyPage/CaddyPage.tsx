@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
   AlertDescription,
@@ -10,7 +11,6 @@ import type { CaddyRule, CaddyRuleInput } from "@shared/api-contract"
 import { ActionButton } from "@web/components/custom/ActionButton"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { useCaddy } from "@web/features/caddy/useCaddy"
 import {
   CADDY_TABS,
@@ -82,7 +82,7 @@ export const CaddyPage = () => {
           className="mt-3 px-3"
           label="重新读取"
           onRefresh={() => void model.refresh()}
-          refreshing={model.isFetching}
+          loading={model.isFetching}
         />
       </div>
     )
@@ -169,7 +169,7 @@ export const CaddyPage = () => {
               className="shrink-0 px-3"
               label="重新读取"
               onRefresh={() => void model.refresh()}
-              refreshing={model.isFetching}
+              loading={model.isFetching}
               disabled={model.isFetching}
             />
           </div>

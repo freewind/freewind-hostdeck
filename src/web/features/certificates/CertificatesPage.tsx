@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import { StatCard } from "@freewind-ui/components/stat-card"
 import {
   Alert,
@@ -22,7 +23,6 @@ import type { MachineCertificate } from "@shared/api-contract"
 import { buildCertificateDownloadUrl } from "@shared/client-api"
 import { describeError } from "@shared/format"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import { usePwaStatus } from "@web/hooks/use-pwa-status"
 import {
@@ -182,7 +182,7 @@ export const CertificatesPage = () => {
               <div className="flex flex-wrap items-center gap-2">
                 <RefreshButton
                   onRefresh={() => void query.refetch()}
-                  refreshing={query.isFetching}
+                  loading={query.isFetching}
                   disabled={query.isFetching}
                 />
                 <Button

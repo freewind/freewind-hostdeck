@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
   AlertDescription,
@@ -22,7 +23,6 @@ import {
 import { formatBytes } from "@shared/format"
 import { useQueryClient } from "@tanstack/react-query"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { useUrlTab } from "@web/hooks/use-url-tab"
 import {
   CheckCircle2,
@@ -80,7 +80,7 @@ export const AndroidPage = () => {
         <div className="ml-auto flex flex-wrap gap-2">
           <RefreshButton
             onRefresh={() => void refreshAll()}
-            refreshing={overview.isFetching}
+            loading={overview.isFetching}
             disabled={overview.isFetching}
           />
         </div>

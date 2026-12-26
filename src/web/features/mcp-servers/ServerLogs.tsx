@@ -1,11 +1,11 @@
 import { CodeBlock } from "@freewind-ui/components/code-block"
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
   AlertDescription,
   AlertTitle,
 } from "@freewind-ui/primitives/alert"
 import type { McpServer } from "@shared/api-contract"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { useMcpLogsQuery } from "./queries"
 
 /**
@@ -29,7 +29,7 @@ export const ServerLogs = (props: { server: McpServer }) => {
           className="ml-auto shrink-0 px-3"
           label="刷新日志"
           onRefresh={() => void query.refetch()}
-          refreshing={query.isFetching}
+          loading={query.isFetching}
           disabled={query.isFetching}
         />
       </div>

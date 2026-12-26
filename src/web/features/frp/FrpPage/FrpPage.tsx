@@ -1,4 +1,5 @@
 import { CodeBlock } from "@freewind-ui/components/code-block"
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
   AlertDescription,
@@ -39,7 +40,6 @@ import { formatTimestamp } from "@shared/format"
 import { ActionButton } from "@web/components/custom/ActionButton"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { useFrp } from "@web/features/frp/useFrp"
 import { useEditProtection } from "@web/hooks/use-edit-protection"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
@@ -232,7 +232,7 @@ export const FrpPage = () => {
             <RefreshButton
               label={model.isFetching ? "读取中…" : "重新读取"}
               onRefresh={model.refresh}
-              refreshing={model.isFetching}
+              loading={model.isFetching}
               disabled={model.isFetching || model.saving}
             />
           </div>

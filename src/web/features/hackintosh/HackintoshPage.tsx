@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
   AlertDescription,
@@ -19,7 +20,6 @@ import type {
 } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import {
   AlertTriangle,
   CheckCircle2,
@@ -113,7 +113,7 @@ export const HackintoshPage = () => {
           </Button>
           <RefreshButton
             onRefresh={() => void query.refetch()}
-            refreshing={query.isFetching}
+            loading={query.isFetching}
             disabled={query.isFetching}
           />
         </div>

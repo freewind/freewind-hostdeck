@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   RichTable,
   type RichTableColumn,
@@ -16,7 +17,7 @@ import {
   AlertTitle,
 } from "@freewind-ui/primitives/alert"
 import { Badge } from "@freewind-ui/primitives/badge"
-import { Button } from "@freewind-ui/primitives/button"
+import { Button, ButtonGroup } from "@freewind-ui/primitives/button"
 import {
   Card,
   CardAction,
@@ -51,7 +52,6 @@ import type { ProcessInfo } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
 import { useNavigate } from "@tanstack/react-router"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { AiAssistantButton } from "@web/features/ai-assistant/AiAssistantButton"
 import { buildAiAssistantContext } from "@web/features/ai-assistant/context"
 import type { ProcessSortKey } from "@web/features/dashboard/store"
@@ -65,6 +65,8 @@ import {
   HardDrive,
   MemoryStick,
   Network,
+  Pause,
+  Play,
 } from "lucide-react"
 import type { ReactNode } from "react"
 
@@ -247,14 +249,27 @@ export const DashboardPage = ({ expirySlot }: { expirySlot?: ReactNode }) => {
                 : "正在读取状态"}
           </span>
           <AiAssistantButton context={assistantContext} />
-          <RefreshButton
-            onRefresh={model.refresh}
-            refreshing={model.isFetching && !model.loading}
-            autoRefreshIntervalMs={model.refreshIntervalMs}
-            lastUpdatedAt={model.updatedAt}
-            paused={model.paused}
-            onTogglePaused={model.togglePaused}
-          />
+          <ButtonGroup>
+            <RefreshButton
+              onRefresh={model.refresh}
+              loading={model.isFetching && !model.loading}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-sm"
+              aria-label={model.paused ? "继续自动刷新" : "暂停自动刷新"}
+              title={model.paused ? "继续自动刷新" : "暂停自动刷新"}
+              aria-pressed={model.paused}
+              onClick={model.togglePaused}
+            >
+              {model.paused ? (
+                <Play aria-hidden="true" />
+              ) : (
+                <Pause aria-hidden="true" />
+              )}
+            </Button>
+          </ButtonGroup>
         </div>
       </header>
       <Separator />

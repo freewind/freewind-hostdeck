@@ -1,15 +1,16 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
+import { Button, ButtonGroup } from "@freewind-ui/primitives/button"
 import { Input } from "@freewind-ui/primitives/input"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { describeError, formatTimestamp } from "@shared/format"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { PORT_VIEWS, REFRESH_INTERVAL_SECONDS } from "@web/features/ports/store"
 import { usePorts } from "@web/features/ports/usePorts"
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
-import { Search } from "lucide-react"
+import { Pause, Play, Search } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 import { PortFilterBar } from "./PortFilterBar"
@@ -63,14 +64,27 @@ export const PortsPanel = () => {
             onChange={(event) => model.setSearch(event.target.value)}
             placeholder="搜索端口 / 进程 / 命令 / 项目"
           />
-          <RefreshButton
-            onRefresh={model.refresh}
-            refreshing={model.isFetching && !model.isLoading}
-            autoRefreshIntervalMs={REFRESH_INTERVAL_SECONDS * 1000}
-            lastUpdatedAt={model.updatedAt}
-            paused={!model.autoRefresh}
-            onTogglePaused={() => model.setAutoRefresh(!model.autoRefresh)}
-          />
+          <ButtonGroup>
+            <RefreshButton
+              onRefresh={model.refresh}
+              loading={model.isFetching && !model.isLoading}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-sm"
+              aria-label={model.autoRefresh ? "暂停自动刷新" : "继续自动刷新"}
+              title={model.autoRefresh ? "暂停自动刷新" : "继续自动刷新"}
+              aria-pressed={!model.autoRefresh}
+              onClick={() => model.setAutoRefresh(!model.autoRefresh)}
+            >
+              {model.autoRefresh ? (
+                <Pause aria-hidden="true" />
+              ) : (
+                <Play aria-hidden="true" />
+              )}
+            </Button>
+          </ButtonGroup>
         </div>
 
         {/* 一行紧凑摘要：四个关键数字，详细说明不再常驻顶部。 */}

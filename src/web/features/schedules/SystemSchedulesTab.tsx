@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
   AlertDescription,
@@ -47,7 +48,6 @@ import {
   setSystemServiceEnabled,
   startSystemService,
 } from "@shared/client-api"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import {
   AlertCircle,
   FileText,
@@ -275,7 +275,7 @@ export const SystemSchedulesTab = () => {
         </p>
         <RefreshButton
           onRefresh={() => void query.refetch()}
-          refreshing={query.isFetching}
+          loading={query.isFetching}
         />
       </div>
 

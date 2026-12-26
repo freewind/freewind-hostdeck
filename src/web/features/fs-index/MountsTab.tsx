@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
   AlertDescription,
@@ -32,7 +33,6 @@ import {
   MountPreviewDialog,
   type MountPreviewTarget,
 } from "@web/components/custom/MountPreviewDialog"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import {
   AlertTriangle,
   Ban,
@@ -427,7 +427,7 @@ export const MountsTab = ({ enabled }: MountsTabProps) => {
             <RefreshButton
               variant="ghost"
               onRefresh={() => void mountsQuery.refetch()}
-              refreshing={mountsQuery.isFetching}
+              loading={mountsQuery.isFetching}
               disabled={mountsQuery.isFetching}
             />
           </div>

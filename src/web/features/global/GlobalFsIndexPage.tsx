@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
   AlertDescription,
@@ -22,7 +23,6 @@ import {
   type MountPreviewTarget,
 } from "@web/components/custom/MountPreviewDialog"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import {
   ArrowUpRight,
   Ban,
@@ -493,7 +493,7 @@ export const GlobalFsIndexPage = ({
             ) : null}
             <RefreshButton
               onRefresh={refresh}
-              refreshing={fsIndexQuery.isFetching}
+              loading={fsIndexQuery.isFetching}
               disabled={fsIndexQuery.isFetching}
             />
           </div>

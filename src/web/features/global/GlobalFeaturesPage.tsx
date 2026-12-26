@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
   AlertDescription,
@@ -11,7 +12,6 @@ import { Table, TableBody, TableHeader } from "@freewind-ui/primitives/table"
 import type { GlobalFeatureEntry } from "@shared/api-contract"
 import { FEATURE_KEYS, type FeatureKey } from "@shared/features"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import {
   ArrowUpRight,
   Blocks,
@@ -109,7 +109,7 @@ export const GlobalFeaturesPage = ({
             ) : null}
             <RefreshButton
               onRefresh={refresh}
-              refreshing={featuresQuery.isFetching}
+              loading={featuresQuery.isFetching}
               disabled={featuresQuery.isFetching}
             />
           </div>

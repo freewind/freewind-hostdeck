@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   Dialog,
@@ -22,7 +23,6 @@ import {
   type MediaPlayMode,
   nextPlayIndex,
 } from "@shared/media"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { UploadProgressBar } from "@web/components/custom/UploadProgressBar"
 import {
   MediaDeleteDialog,
@@ -976,7 +976,7 @@ export const MediaLibraryPanel = ({
             <RefreshButton
               label="重试"
               onRefresh={() => void query.refetch()}
-              refreshing={query.isFetching}
+              loading={query.isFetching}
               disabled={query.isFetching}
             />
           </div>

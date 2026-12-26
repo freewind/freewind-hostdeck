@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import { StatCard } from "@freewind-ui/components/stat-card"
 import {
   Alert,
@@ -13,17 +14,13 @@ import type {
 import { formatBytes } from "@shared/format"
 import { useQuery } from "@tanstack/react-query"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { AiAssistantButton } from "@web/features/ai-assistant/AiAssistantButton"
 import { buildAiAssistantContext } from "@web/features/ai-assistant/context"
 import { ColimaCard } from "@web/features/docker/ColimaCard"
 import { ContainerList } from "@web/features/docker/ContainerList"
 import { ImageList } from "@web/features/docker/ImageList"
 import { NetworkList } from "@web/features/docker/NetworkList"
-import {
-  DOCKER_OVERVIEW_INTERVAL_MS,
-  dockerKeys,
-} from "@web/features/docker/queries"
+import { dockerKeys } from "@web/features/docker/queries"
 import { useDocker } from "@web/features/docker/useDocker"
 import {
   DOCKER_TABS,
@@ -119,10 +116,8 @@ export const DockerPage = () => {
             <RefreshButton
               className="shrink-0 px-3"
               onRefresh={model.refresh}
-              refreshing={model.isRefreshing}
+              loading={model.isRefreshing}
               disabled={model.isRefreshing}
-              autoRefreshIntervalMs={DOCKER_OVERVIEW_INTERVAL_MS}
-              lastUpdatedAt={model.updatedAt}
             />
           </div>
         </div>

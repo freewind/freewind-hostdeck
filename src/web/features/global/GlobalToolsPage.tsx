@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
   AlertDescription,
@@ -31,7 +32,6 @@ import {
   TOOL_PACKAGE_MANAGER_LABELS,
 } from "@shared/tools"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import {
   ArrowUpRight,
   CheckCircle2,
@@ -230,7 +230,7 @@ export const GlobalToolsPage = ({
             ) : null}
             <RefreshButton
               onRefresh={refresh}
-              refreshing={toolsQuery.isFetching}
+              loading={toolsQuery.isFetching}
               disabled={toolsQuery.isFetching}
             />
           </div>

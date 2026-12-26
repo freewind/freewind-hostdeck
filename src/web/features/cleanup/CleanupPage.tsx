@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import { StatCard } from "@freewind-ui/components/stat-card"
 import {
   Alert,
@@ -58,7 +59,6 @@ import { describeError, formatBytes, formatTimestamp } from "@shared/format"
 import { cleanupTaskTarget } from "@shared/task-targets"
 import { useQueryClient } from "@tanstack/react-query"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { WideDialogContent } from "@web/components/custom/WideDialog"
 import { registerTaskCompletion } from "@web/features/tasks/completion"
 import { useActiveTasks } from "@web/features/tasks/queries"
@@ -739,7 +739,7 @@ export const CleanupPage = () => {
               <RefreshButton
                 label="刷新索引"
                 onRefresh={() => void refreshIndexOnly()}
-                refreshing={scanQuery.isFetching}
+                loading={scanQuery.isFetching}
                 disabled={scanQuery.isFetching || isDeleting}
               />
               <Button

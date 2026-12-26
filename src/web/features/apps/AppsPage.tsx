@@ -1,3 +1,4 @@
+import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
   AlertDescription,
@@ -25,7 +26,6 @@ import type { AppEntry } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
 import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { PageHeader } from "@web/components/custom/PageHeader"
-import { RefreshButton } from "@web/components/custom/RefreshButton"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import {
   AppWindow,
@@ -104,7 +104,7 @@ export const AppsPage = () => {
             {data ? <Badge variant="secondary">{data.backend}</Badge> : null}
             <RefreshButton
               onRefresh={refresh}
-              refreshing={query.isFetching}
+              loading={query.isFetching}
               disabled={query.isFetching}
             />
           </div>
