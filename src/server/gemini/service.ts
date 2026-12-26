@@ -377,6 +377,107 @@ const sanitizeFilePart = (value: string): string =>
     .replace(/^-+|-+$/g, "")
     .slice(0, 48) || "session"
 
+type TranscriptMedia = {
+  mime_type?: unknown
+  uri?: unknown
+}
+
+type TranscriptEntry = {
+  step_index?: unknown
+  source?: unknown
+  type?: unknown
+  status?: unknown
+  created_at?: unknown
+  content?: unknown
+  error?: unknown
+  media?: unknown
+  [key: string]: unknown
+}
+
+const extractUserRequestText = (content: string): string => {
+  const startTag = "<USER_REQUEST>"
+  const endTag = "</USER_REQUEST>"
+  const startIndex = content.indexOf(startTag)
+  const endIndex = content.lastIndexOf(endTag)
+  if (startIndex === -1 || endIndex <= startIndex) {
+    return content.trim()
+  }
+  return content.slice(startIndex + startTag.length, endIndex).trim()
+}
+
+const readTranscriptEntries = (
+  transcriptPath: string
+): TranscriptEntry[] | null => {
+  if (!fs.existsSync(transcriptPath)) return null
+  const raw = fs.readFileSync(transcriptPath, "utf8")
+  const entries: TranscriptEntry[] = []
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim()
+    if (!trimmed) continue
+    const parsed: unknown = JSON.parse(trimmed)
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      entries.push(parsed as TranscriptEntry)
+    }
+  }
+  return entries
+}
+
+const formatSectionHeading = (label: string, createdAt: unknown): string =>
+  typeof createdAt === "string" && createdAt.trim()
+    ? `## ${label} · ${createdAt.trim()}`
+    : `## ${label}`
+
+const formatTranscriptMarkdown = (entries: TranscriptEntry[]): string[] => {
+  const lines: string[] = []
+  for (const entry of entries) {
+    const type = typeof entry.type === "string" ? entry.type : ""
+    if (type === "USER_INPUT") {
+      const rawContent = typeof entry.content === "string" ? entry.content : ""
+      const text = extractUserRequestText(rawContent)
+      const mediaItems = Array.isArray(entry.media)
+        ? (entry.media as TranscriptMedia[])
+            .map((item) => (typeof item?.uri === "string" ? item.uri : ""))
+            .filter(Boolean)
+        : []
+      if (!text && mediaItems.length === 0) continue
+      lines.push(formatSectionHeading("User", entry.created_at), "")
+      if (text) lines.push(text, "")
+      if (mediaItems.length > 0) {
+        for (const uri of mediaItems) {
+          lines.push(`- 附件: \`${uri}\``)
+        }
+        lines.push("")
+      }
+      continue
+    }
+
+    if (type === "PLANNER_RESPONSE") {
+      const text = typeof entry.content === "string" ? entry.content.trim() : ""
+      const err = typeof entry.error === "string" ? entry.error.trim() : ""
+      if (text) {
+        lines.push(formatSectionHeading("Assistant", entry.created_at), "")
+        lines.push(text, "")
+      }
+      if (err) {
+        lines.push(
+          formatSectionHeading("Assistant Error", entry.created_at),
+          ""
+        )
+        lines.push(`> ${err}`, "")
+      }
+      continue
+    }
+
+    if (type === "ERROR_MESSAGE") {
+      const err = typeof entry.error === "string" ? entry.error.trim() : ""
+      if (!err) continue
+      lines.push(formatSectionHeading("Error", entry.created_at), "")
+      lines.push(`> ${err}`, "")
+    }
+  }
+  return lines
+}
+
 export const exportGeminiSession = (
   source: GeminiSessionSource,
   conversationId: string,
@@ -400,7 +501,6 @@ export const exportGeminiSession = (
   }
 
   let summaryRow: Record<string, unknown> | undefined
-  let ftsRows: Array<Record<string, unknown>> = []
   let db: DatabaseSync | null = null
   try {
     db = new DatabaseSync(summaryDbPath, { readOnly: true })
@@ -415,22 +515,19 @@ export const exportGeminiSession = (
     if (!summaryRow) {
       throw new PublicOperationError(404, "未找到指定会话")
     }
-
-    try {
-      ftsRows = db
-        .prepare(
-          `SELECT chunk_index, title, workspace, project, user_body, agent_body, last_step_created_at
-           FROM conversations_fts
-           WHERE conversation_id = ?
-           ORDER BY CAST(chunk_index AS INTEGER) ASC`
-        )
-        .all(conversationId) as Array<Record<string, unknown>>
-    } catch {
-      ftsRows = []
-    }
   } finally {
     db?.close()
   }
+
+  const transcriptPath = path.join(
+    sourceDir,
+    "brain",
+    conversationId,
+    ".system_generated",
+    "logs",
+    "transcript_full.jsonl"
+  )
+  const transcriptEntries = readTranscriptEntries(transcriptPath)
 
   const detailDbPath = path.join(
     sourceDir,
@@ -460,7 +557,11 @@ export const exportGeminiSession = (
   )
   const baseName = `${source}-${sanitizeFilePart(title)}-${conversationId.slice(0, 8)}`
   const note =
-    "当前版本基于 conversation_summaries 与全文索引文本导出；单会话 DB 中的 Protobuf 二进制步骤解码将在后续完善。"
+    transcriptEntries === null
+      ? "未找到完整会话日志文件（transcript_full.jsonl），当前仅导出索引元数据。"
+      : format === "markdown"
+        ? "已从 transcript_full.jsonl 导出完整对话（Markdown 仅含用户与助手正文及错误；JSON 包含全部工具调用与输出）。"
+        : "已从 transcript_full.jsonl 导出完整会话记录。"
 
   if (format === "json") {
     const payload = {
@@ -475,13 +576,12 @@ export const exportGeminiSession = (
       lastUserInputTime: String(summaryRow.last_user_input_time ?? ""),
       workspaceUris,
       status: String(summaryRow.status ?? ""),
-      chunks: ftsRows.map((row) => ({
-        chunkIndex: Number(row.chunk_index ?? 0),
-        workspace: String(row.workspace ?? ""),
-        userBody: String(row.user_body ?? ""),
-        agentBody: String(row.agent_body ?? ""),
-        lastStepCreatedAt: String(row.last_step_created_at ?? ""),
-      })),
+      transcript: {
+        exists: transcriptEntries !== null,
+        path: transcriptPath,
+        entryCount: transcriptEntries?.length ?? 0,
+        entries: transcriptEntries ?? [],
+      },
       detailDb: {
         exists: fs.existsSync(detailDbPath),
         path: detailDbPath,
@@ -509,24 +609,19 @@ export const exportGeminiSession = (
     "",
   ]
 
-  if (ftsRows.length > 0) {
-    for (const chunk of ftsRows) {
-      const userBody = String(chunk.user_body ?? "").trim()
-      const agentBody = String(chunk.agent_body ?? "").trim()
-      if (userBody) {
-        mdLines.push("## User", "", userBody, "")
-      }
-      if (agentBody) {
-        mdLines.push("## Assistant", "", agentBody, "")
-      }
+  if (transcriptEntries !== null) {
+    const dialogueLines = formatTranscriptMarkdown(transcriptEntries)
+    if (dialogueLines.length > 0) {
+      mdLines.push(...dialogueLines)
+    } else {
+      mdLines.push("_暂无可导出的对话文本_", "")
     }
   } else {
     const preview = String(summaryRow.preview ?? "").trim()
     if (preview) {
       mdLines.push("## 摘要预览", "", preview, "")
-    } else {
-      mdLines.push("_暂无可用文本内容_", "")
     }
+    mdLines.push(`_未找到会话日志文件：\`${transcriptPath}\`_`, "")
   }
 
   return {
