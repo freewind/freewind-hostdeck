@@ -6,6 +6,10 @@ import {
   publicErrorResponses,
 } from "../openapi"
 import {
+  GoogleChromeInspectBodySchema,
+  GoogleChromeInspectResponseSchema,
+  GoogleChromeSecretBodySchema,
+  GoogleChromeSecretResponseSchema,
   GoogleCredentialInspectResponseSchema,
   GoogleCredentialSecretBodySchema,
   GoogleCredentialSecretResponseSchema,
@@ -48,6 +52,33 @@ export const googleRoutes = {
       200: jsonContent(
         GoogleCredentialInspectResponseSchema,
         "Google 在线用户信息与 Token 校验信息"
+      ),
+      ...publicErrorResponses,
+    },
+  }),
+  readGoogleChromeSecret: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.googleChromeSecret),
+    summary: "按需读取指定 Chrome Profile 的 refresh_token 或 Google Cookie 头",
+    request: { body: jsonBody(GoogleChromeSecretBodySchema) },
+    responses: {
+      200: jsonContent(
+        GoogleChromeSecretResponseSchema,
+        "解密后的 Chrome 凭据明文与摘要"
+      ),
+      ...publicErrorResponses,
+    },
+  }),
+  inspectGoogleChromeProfile: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.googleChromeInspect),
+    summary:
+      "使用指定 Chrome Profile 的 Google Cookie 在线查询 ListAccounts 登录态",
+    request: { body: jsonBody(GoogleChromeInspectBodySchema) },
+    responses: {
+      200: jsonContent(
+        GoogleChromeInspectResponseSchema,
+        "Chrome Profile 在线 Google 账号登录态"
       ),
       ...publicErrorResponses,
     },

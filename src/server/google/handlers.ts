@@ -3,7 +3,9 @@ import { googleRoutes } from "@shared/api-contract/routes/google"
 import {
   type GoogleServiceDeps,
   getGoogleCredentialsOverview,
+  inspectGoogleChromeProfile,
   inspectGoogleCredential,
+  readGoogleChromeSecret,
   readGoogleCredentialSecret,
 } from "./service"
 
@@ -28,6 +30,25 @@ export const createGoogleApp = (deps?: GoogleServiceDeps) =>
       const body = c.req.valid("json")
       try {
         return c.json(await inspectGoogleCredential(body, deps), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(googleRoutes.readGoogleChromeSecret, async (c) => {
+      const body = c.req.valid("json")
+      try {
+        return c.json(await readGoogleChromeSecret(body, deps), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(googleRoutes.inspectGoogleChromeProfile, async (c) => {
+      const body = c.req.valid("json")
+      try {
+        return c.json(
+          await inspectGoogleChromeProfile(body.profileDir, deps),
+          200
+        )
       } catch (error) {
         return respondPublicError(c, error)
       }

@@ -7,6 +7,9 @@ import path from "node:path"
 import { promisify } from "node:util"
 import { PublicOperationError } from "@server/common/public-error"
 import type {
+  GoogleChromeInspectResponse,
+  GoogleChromeSecretKind,
+  GoogleChromeSecretResponse,
   GoogleCredentialInspectResponse,
   GoogleCredentialSecretResponse,
   GoogleCredentialSource,
@@ -25,6 +28,13 @@ import type {
   GoogleToolsPool,
 } from "@shared/api-contract"
 
+import {
+  type ChromeSafeStorageOutcome,
+  getChromeOverview,
+  inspectChromeProfile,
+  readChromeSecret,
+} from "./chrome"
+
 const execFileAsync = promisify(execFile)
 
 const KEYCHAIN_SERVICE = "gemini"
@@ -42,6 +52,7 @@ type KeychainReadOutcome =
 export type GoogleServiceDeps = {
   homeDir?: string
   readKeychain?: () => Promise<KeychainReadOutcome>
+  readChromeSafeStorage?: () => Promise<ChromeSafeStorageOutcome>
   fetchFn?: typeof fetch
   nowMs?: () => number
 }
@@ -744,7 +755,13 @@ export const getGoogleCredentialsOverview = async (
   const readKeychain = deps.readKeychain ?? defaultReadKeychain
   const now = (deps.nowMs ?? Date.now)()
 
-  const [keychainState, geminiCliState] = await Promise.all([
+  const [chrome, keychainState, geminiCliState] = await Promise.all([
+    getChromeOverview({
+      homeDir,
+      readChromeSafeStorage: deps.readChromeSafeStorage,
+      fetchFn: deps.fetchFn,
+      nowMs: deps.nowMs,
+    }),
     readKeychainState(readKeychain, now),
     readGeminiCliState(homeDir, now),
   ])
@@ -756,11 +773,38 @@ export const getGoogleCredentialsOverview = async (
 
   return {
     checkedAt: new Date(now).toISOString(),
+    chrome,
     keychain: keychainState.summary,
     geminiCli: geminiCliState.summary,
     antigravityTools: toolsState.summary,
   }
 }
+
+export const readGoogleChromeSecret = async (
+  input: {
+    profileDir: string
+    kind: GoogleChromeSecretKind
+    accountId?: string
+  },
+  deps: GoogleServiceDeps = {}
+): Promise<GoogleChromeSecretResponse> =>
+  readChromeSecret(input, {
+    homeDir: deps.homeDir ?? os.homedir(),
+    readChromeSafeStorage: deps.readChromeSafeStorage,
+    fetchFn: deps.fetchFn,
+    nowMs: deps.nowMs,
+  })
+
+export const inspectGoogleChromeProfile = async (
+  profileDir: string,
+  deps: GoogleServiceDeps = {}
+): Promise<GoogleChromeInspectResponse> =>
+  inspectChromeProfile(profileDir, {
+    homeDir: deps.homeDir ?? os.homedir(),
+    readChromeSafeStorage: deps.readChromeSafeStorage,
+    fetchFn: deps.fetchFn,
+    nowMs: deps.nowMs,
+  })
 
 export const readGoogleCredentialSecret = async (
   input: {

@@ -1541,6 +1541,16 @@ export type InstallToolBody = z.infer<typeof InstallToolBodySchema>
 export type InstallToolResult = z.infer<typeof InstallToolResultSchema>
 
 import type {
+  GoogleChromeAccountSchema,
+  GoogleChromeCookieSummarySchema,
+  GoogleChromeInspectBodySchema,
+  GoogleChromeInspectResponseSchema,
+  GoogleChromeLiveAccountSchema,
+  GoogleChromeOverviewSchema,
+  GoogleChromeProfileSchema,
+  GoogleChromeSecretBodySchema,
+  GoogleChromeSecretKindSchema,
+  GoogleChromeSecretResponseSchema,
   GoogleCredentialInspectResponseSchema,
   GoogleCredentialSecretBodySchema,
   GoogleCredentialSecretResponseSchema,
@@ -1561,6 +1571,30 @@ import type {
   GoogleToolsPoolSchema,
 } from "./schemas/google"
 
+export type GoogleChromeAccount = z.infer<typeof GoogleChromeAccountSchema>
+export type GoogleChromeCookieSummary = z.infer<
+  typeof GoogleChromeCookieSummarySchema
+>
+export type GoogleChromeProfile = z.infer<typeof GoogleChromeProfileSchema>
+export type GoogleChromeOverview = z.infer<typeof GoogleChromeOverviewSchema>
+export type GoogleChromeSecretKind = z.infer<
+  typeof GoogleChromeSecretKindSchema
+>
+export type GoogleChromeSecretBody = z.infer<
+  typeof GoogleChromeSecretBodySchema
+>
+export type GoogleChromeSecretResponse = z.infer<
+  typeof GoogleChromeSecretResponseSchema
+>
+export type GoogleChromeInspectBody = z.infer<
+  typeof GoogleChromeInspectBodySchema
+>
+export type GoogleChromeLiveAccount = z.infer<
+  typeof GoogleChromeLiveAccountSchema
+>
+export type GoogleChromeInspectResponse = z.infer<
+  typeof GoogleChromeInspectResponseSchema
+>
 export type GoogleCredentialSource = z.infer<
   typeof GoogleCredentialSourceSchema
 >

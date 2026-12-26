@@ -1,10 +1,14 @@
 import type {
+  GoogleChromeInspectBody,
+  GoogleChromeSecretBody,
   GoogleCredentialSecretBody,
   GoogleCredentialTargetBody,
 } from "@shared/api-contract"
 import {
+  fetchGoogleChromeSecret,
   fetchGoogleCredentialSecret,
   fetchGoogleCredentials,
+  inspectGoogleChromeProfile,
   inspectGoogleCredential,
 } from "@shared/client-api"
 import { useMutation, useQuery } from "@tanstack/react-query"
@@ -30,4 +34,15 @@ export const useInspectGoogleCredential = () =>
   useMutation({
     mutationFn: (body: GoogleCredentialTargetBody) =>
       inspectGoogleCredential(body),
+  })
+
+export const useReadGoogleChromeSecret = () =>
+  useMutation({
+    mutationFn: (body: GoogleChromeSecretBody) => fetchGoogleChromeSecret(body),
+  })
+
+export const useInspectGoogleChromeProfile = () =>
+  useMutation({
+    mutationFn: (body: GoogleChromeInspectBody) =>
+      inspectGoogleChromeProfile(body),
   })

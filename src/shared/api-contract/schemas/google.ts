@@ -141,11 +141,109 @@ export const GoogleToolsPoolSchema = z.object({
   accounts: z.array(GoogleToolAccountSchema),
 })
 
+export const GoogleChromeAccountSchema = z.object({
+  accountId: z.string(),
+  email: z.string(),
+  fullName: z.string().nullable(),
+  givenName: z.string().nullable(),
+  hostedDomain: z.string().nullable(),
+  pictureUrl: z.string().nullable(),
+  isPrimary: z.boolean(),
+  hasTokenService: z.boolean(),
+  refreshToken: GoogleTokenDigestSchema,
+})
+
+export const GoogleChromeCookieSummarySchema = z.object({
+  available: z.boolean(),
+  dbPath: z.string(),
+  totalGoogleCookies: z.number().int().nonnegative(),
+  authCookieNames: z.array(z.string()),
+  hasSession: z.boolean(),
+  lastAccessMs: z.number().nullable(),
+  latestExpiryMs: z.number().nullable(),
+  error: z.string().nullable(),
+})
+
+export const GoogleChromeProfileSchema = z.object({
+  dirName: z.string(),
+  displayName: z.string(),
+  userName: z.string().nullable(),
+  gaiaName: z.string().nullable(),
+  gaiaId: z.string().nullable(),
+  hostedDomain: z.string().nullable(),
+  isLastUsed: z.boolean(),
+  isLastActive: z.boolean(),
+  activeTimeMs: z.number().nullable(),
+  hasLocalAvatar: z.boolean(),
+  cookieSummary: GoogleChromeCookieSummarySchema,
+  accounts: z.array(GoogleChromeAccountSchema),
+})
+
+export const GoogleChromeOverviewSchema = z.object({
+  available: z.boolean(),
+  status: z.enum(["ok", "missing", "locked", "error"]),
+  error: z.string().nullable(),
+  userDataDir: z.string(),
+  safeStorageReadable: z.boolean(),
+  safeStorageError: z.string().nullable(),
+  lastUsedProfile: z.string().nullable(),
+  lastActiveProfiles: z.array(z.string()),
+  uniqueAccountCount: z.number().int().nonnegative(),
+  profiles: z.array(GoogleChromeProfileSchema),
+})
+
 export const GoogleCredentialsOverviewSchema = z.object({
   checkedAt: z.string(),
+  chrome: GoogleChromeOverviewSchema,
   keychain: GoogleKeychainCredentialSchema,
   geminiCli: GoogleGeminiCliCredentialSchema,
   antigravityTools: GoogleToolsPoolSchema,
+})
+
+export const GoogleChromeSecretKindSchema = z.enum([
+  "refresh_token",
+  "cookie_header",
+])
+
+export const GoogleChromeSecretBodySchema = z.object({
+  profileDir: z.string().trim().min(1).max(128),
+  kind: GoogleChromeSecretKindSchema,
+  accountId: z.string().trim().min(1).max(128).optional(),
+})
+
+export const GoogleChromeSecretResponseSchema = z.object({
+  profileDir: z.string(),
+  kind: GoogleChromeSecretKindSchema,
+  accountId: z.string().nullable(),
+  value: z.string(),
+  length: z.number().int().nonnegative(),
+  sha256Prefix: z.string(),
+  cookieCount: z.number().int().nonnegative().nullable(),
+})
+
+export const GoogleChromeInspectBodySchema = z.object({
+  profileDir: z.string().trim().min(1).max(128),
+})
+
+export const GoogleChromeLiveAccountSchema = z.object({
+  sessionIndex: z.number().int().nullable(),
+  gaiaId: z.string().nullable(),
+  email: z.string().nullable(),
+  displayName: z.string().nullable(),
+  givenName: z.string().nullable(),
+  pictureUrl: z.string().nullable(),
+  isDefault: z.boolean(),
+  isSignedIn: z.boolean(),
+  isAuthValid: z.boolean(),
+})
+
+export const GoogleChromeInspectResponseSchema = z.object({
+  profileDir: z.string(),
+  checkedAt: z.string(),
+  ok: z.boolean(),
+  status: z.number().int().nullable(),
+  error: z.string().nullable(),
+  accounts: z.array(GoogleChromeLiveAccountSchema),
 })
 
 export const GoogleCredentialTargetBodySchema = z.object({

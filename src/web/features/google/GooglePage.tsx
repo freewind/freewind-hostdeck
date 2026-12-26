@@ -324,7 +324,9 @@ export const GooglePage = () => {
     (sum, group) => sum + group.items.length,
     0
   )
-  const accountCount =
+  const chromeAccountCount =
+    credentialsQuery.data?.chrome.uniqueAccountCount ?? 0
+  const toolAccountCount =
     credentialsQuery.data?.antigravityTools.accounts.length ?? 0
 
   return (
@@ -333,8 +335,10 @@ export const GooglePage = () => {
         <Globe className="size-4" />
         <PageHeader title="Google 导航" />
         <Badge variant="outline">{totalLinks} 个链接</Badge>
-        {accountCount > 0 ? (
-          <Badge variant="secondary">{accountCount} 个本地账号</Badge>
+        {chromeAccountCount > 0 ? (
+          <Badge variant="secondary">{chromeAccountCount} 个 Chrome 账号</Badge>
+        ) : toolAccountCount > 0 ? (
+          <Badge variant="secondary">{toolAccountCount} 个本地账号</Badge>
         ) : null}
         <div className="ml-auto flex w-full items-center gap-2 sm:w-auto">
           <Input
@@ -373,9 +377,9 @@ export const GooglePage = () => {
             <TabsTrigger value="accounts" className="gap-1.5">
               <KeyRound className="size-3.5" />
               账号与 Token
-              {accountCount > 0 ? (
+              {chromeAccountCount > 0 ? (
                 <Badge variant="secondary" className="text-[10px]">
-                  {accountCount}
+                  {chromeAccountCount}
                 </Badge>
               ) : null}
             </TabsTrigger>

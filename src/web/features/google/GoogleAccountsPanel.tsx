@@ -53,6 +53,7 @@ import {
 } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
+import { GoogleChromeSection } from "./GoogleChromeSection"
 import {
   useInspectGoogleCredential,
   useReadGoogleCredentialSecret,
@@ -703,6 +704,10 @@ export const GoogleAccountsPanel = ({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        <Badge variant={overview.chrome.available ? "secondary" : "outline"}>
+          Chrome：{overview.chrome.profiles.length} 个 Profile /{" "}
+          {overview.chrome.uniqueAccountCount} 个账号
+        </Badge>
         <Badge variant={overview.keychain.available ? "secondary" : "outline"}>
           钥匙串：
           {overview.keychain.available ? "已读取" : overview.keychain.status}
@@ -728,11 +733,12 @@ export const GoogleAccountsPanel = ({
         <AlertTitle>默认脱敏展示，按需读取明文与在线信息</AlertTitle>
         <AlertDescription>
           列表默认仅显示 Token 预览、长度与 SHA256 前 16
-          位。点击「显示」或「复制」才会向服务端读取对应字段明文；点击「读取在线信息」会用当前
-          access_token 直接查询 Google userinfo 与
-          tokeninfo，不会修改本地凭据文件。
+          位。点击「显示」或「复制」才会向服务端读取对应字段明文；点击「读取在线登录态」或「读取在线信息」会直接向
+          Google 查询最新账号状态，不会修改本地凭据文件。
         </AlertDescription>
       </Alert>
+
+      <GoogleChromeSection chrome={overview.chrome} keyword={keyword} />
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         {showKeychain ? (

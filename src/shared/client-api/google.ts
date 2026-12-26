@@ -1,4 +1,8 @@
 import type {
+  GoogleChromeInspectBody,
+  GoogleChromeInspectResponse,
+  GoogleChromeSecretBody,
+  GoogleChromeSecretResponse,
   GoogleCredentialInspectResponse,
   GoogleCredentialSecretBody,
   GoogleCredentialSecretResponse,
@@ -27,4 +31,18 @@ export const inspectGoogleCredential = async (
 ): Promise<GoogleCredentialInspectResponse> =>
   unwrapResponse<GoogleCredentialInspectResponse>(
     await googleApi.api.google.credentials.inspect.$post({ json: body })
+  )
+
+export const fetchGoogleChromeSecret = async (
+  body: GoogleChromeSecretBody
+): Promise<GoogleChromeSecretResponse> =>
+  unwrapResponse<GoogleChromeSecretResponse>(
+    await googleApi.api.google.chrome.secret.$post({ json: body })
+  )
+
+export const inspectGoogleChromeProfile = async (
+  body: GoogleChromeInspectBody
+): Promise<GoogleChromeInspectResponse> =>
+  unwrapResponse<GoogleChromeInspectResponse>(
+    await googleApi.api.google.chrome.inspect.$post({ json: body })
   )
