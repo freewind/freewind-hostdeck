@@ -348,7 +348,16 @@ const launchAvdProcess = (
   mkdirSync(avdLogsDir(), { recursive: true })
   const logFile = path.join(avdLogsDir(), `${name}.log`)
   const fd = openSync(logFile, "a")
-  const args = ["-avd", name, "-port", String(port), "-no-boot-anim"]
+  // 本机 AMDVirt 下加载 Quick Boot 快照可能卡死在 BIOS（VMX exit 13 / INVD），
+  // 且无头/带窗口切换复用快照会触发 renderer 不一致，默认冷启动跳过快照加载。
+  const args = [
+    "-avd",
+    name,
+    "-port",
+    String(port),
+    "-no-boot-anim",
+    "-no-snapshot-load",
+  ]
   if (headless) args.push("-no-window", "-no-audio")
   const child = spawn(emulatorBin, args, {
     detached: true,

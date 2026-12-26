@@ -30,6 +30,7 @@ import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { formatBytes } from "@shared/format"
 import {
   FileText,
+  Info,
   MonitorSmartphone,
   Play,
   Plus,
@@ -132,6 +133,34 @@ export const AvdTab = ({ onOpenAdb, onOpenScrcpy }: AvdTabProps) => {
           </div>
         </CardContent>
       </Card>
+
+      <Alert>
+        <Info className="size-4" />
+        <AlertTitle>本机 AMDVirt 兼容与排查提示</AlertTitle>
+        <AlertDescription className="flex flex-col gap-1 text-xs">
+          <span>
+            已默认附加 <code className="font-mono">-no-snapshot-load</code>
+            ，规避 Quick Boot 快照恢复卡死（VMX exit 13 /{" "}
+            <code className="font-mono">INVD</code>）及无头/带窗口切换导致的
+            renderer 冲突。
+          </span>
+          <span>
+            优先使用「启动」（带窗口，实测 11–16 秒就绪）；「无头启动」偶发{" "}
+            <code className="font-mono">QEMU2 CPU0</code> 卡在{" "}
+            <code className="font-mono">hv_vmx_vcpu_run</code> 超过 15 秒触发{" "}
+            <code className="font-mono">HangDetector</code> 强杀（exit 139 /{" "}
+            <code className="font-mono">SIGSEGV</code>），重试即可。
+          </span>
+          <span>
+            当前 <code className="font-mono">AMDVirt 0.1.0</code>（
+            <code className="font-mono">84c6a491</code>
+            ）已含 PKU/OSPKE 隐藏补丁，可跑 Android 15；深挖内核卡死可在
+            OpenCore <code className="font-mono">boot-args</code> 试{" "}
+            <code className="font-mono">amdvirt_lazypin=0</code> 或{" "}
+            <code className="font-mono">amdvirt_loglevel=5</code>。
+          </span>
+        </AlertDescription>
+      </Alert>
 
       {data.avds.length === 0 ? (
         <Empty>

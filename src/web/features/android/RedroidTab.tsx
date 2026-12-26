@@ -217,6 +217,13 @@ export const RedroidTab = ({ onOpenAdb, onOpenScrcpy }: RedroidTabProps) => {
           <p className="text-muted-foreground">
             不用时点击「停止 VM（归还内存）」可将 VM 占用的内存释放回 macOS。
           </p>
+          <p className="text-muted-foreground">
+            兼容提示：常规 EGL/GLES 应用正常渲染；CPUI（
+            <code className="font-mono">cpui-render</code>）应用因 Redroid 12 的{" "}
+            <code className="font-mono">gralloc.redroid.so</code> 与{" "}
+            <code className="font-mono">ANativeWindow::lock</code>{" "}
+            不兼容会黑屏，请改用 AVD 或真机测试。
+          </p>
         </CardContent>
       </Card>
 
