@@ -21,6 +21,7 @@ import type { frpRoutes } from "./routes/frp"
 import type { fsIndexRoutes } from "./routes/fs-index"
 import type { geminiRoutes } from "./routes/gemini"
 import type { globalRoutes } from "./routes/global"
+import type { googleRoutes } from "./routes/google"
 import type { hackintoshRoutes } from "./routes/hackintosh"
 import type { hardwareRoutes } from "./routes/hardware"
 import type { healthRoutes } from "./routes/health"
@@ -99,6 +100,7 @@ export type ContractDomainApps = {
   pi: ContractApp<typeof piRoutes>
   piDaemon: ContractApp<typeof piDaemonRoutes>
   gemini: ContractApp<typeof geminiRoutes>
+  google: ContractApp<typeof googleRoutes>
   aiAssistant: ContractApp<typeof aiAssistantRoutes>
   aiTopic: ContractApp<typeof aiTopicRoutes>
   aiCall: ContractApp<typeof aiCallRoutes>

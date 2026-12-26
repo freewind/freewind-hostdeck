@@ -19,6 +19,7 @@ import { frpRoutes } from "./routes/frp"
 import { fsIndexRoutes } from "./routes/fs-index"
 import { geminiRoutes } from "./routes/gemini"
 import { globalRoutes } from "./routes/global"
+import { googleRoutes } from "./routes/google"
 import { hackintoshRoutes } from "./routes/hackintosh"
 import { hardwareRoutes } from "./routes/hardware"
 import { healthRoutes } from "./routes/health"
@@ -59,6 +60,7 @@ export const openApiRoutes = {
   ...piRoutes,
   ...piDaemonRoutes,
   ...geminiRoutes,
+  ...googleRoutes,
   ...aiAssistantRoutes,
   ...aiTopicRoutes,
   ...aiCallRoutes,

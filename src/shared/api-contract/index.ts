@@ -22,6 +22,7 @@ export type {
 } from "./schemas/files"
 export * from "./schemas/firewall"
 export { FRP_PROXY_TYPES } from "./schemas/frp"
+export * from "./schemas/google"
 export * from "./schemas/hackintosh"
 export { HostSourceSchema } from "./schemas/hosts"
 export * from "./schemas/logduck"

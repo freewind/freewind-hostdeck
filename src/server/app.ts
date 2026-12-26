@@ -56,6 +56,7 @@ import { createFsIndexApp } from "./fs-index/handlers"
 import { createGeminiApp } from "./gemini/handlers"
 import { createGlobalApp } from "./global/handlers"
 import { createSpeedtestApp } from "./global/speedtest"
+import { createGoogleApp } from "./google/handlers"
 import { createHackintoshApp } from "./hackintosh/handlers"
 import { createHardwareApp } from "./hardware/handlers"
 import { createHealthApp } from "./health/handlers"
@@ -205,6 +206,7 @@ export const createApp = (injected?: {
     createPiApp(taskRuntime),
     createPiDaemonApp(taskRuntime),
     createGeminiApp(),
+    createGoogleApp(),
     createAiAssistantApp(),
     createAiTopicApp(),
     createAiCallApp(),
@@ -292,6 +294,7 @@ export type ServerDomainApps = {
   pi: ReturnType<typeof createPiApp>
   piDaemon: ReturnType<typeof createPiDaemonApp>
   gemini: ReturnType<typeof createGeminiApp>
+  google: ReturnType<typeof createGoogleApp>
   aiAssistant: ReturnType<typeof createAiAssistantApp>
   aiTopic: ReturnType<typeof createAiTopicApp>
   aiCall: ReturnType<typeof createAiCallApp>

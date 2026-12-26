@@ -1,0 +1,206 @@
+import { z } from "zod"
+
+export const GoogleCredentialSourceSchema = z.enum([
+  "keychain",
+  "gemini-cli",
+  "antigravity-tools",
+])
+
+export const GoogleTokenFieldSchema = z.enum([
+  "access_token",
+  "refresh_token",
+  "id_token",
+])
+
+export const GoogleTokenDigestSchema = z.object({
+  present: z.boolean(),
+  preview: z.string(),
+  length: z.number().int().nonnegative(),
+  sha256Prefix: z.string(),
+})
+
+export const GoogleIdTokenClaimsSchema = z.object({
+  email: z.string().nullable(),
+  emailVerified: z.boolean().nullable(),
+  name: z.string().nullable(),
+  hd: z.string().nullable(),
+  iss: z.string().nullable(),
+  aud: z.string().nullable(),
+  sub: z.string().nullable(),
+  iat: z.number().nullable(),
+  exp: z.number().nullable(),
+})
+
+export const GoogleKeychainCredentialSchema = z.object({
+  available: z.boolean(),
+  status: z.enum(["ok", "missing", "locked", "error"]),
+  error: z.string().nullable(),
+  service: z.string(),
+  account: z.string(),
+  authMethod: z.string().nullable(),
+  email: z.string().nullable(),
+  writerId: z.string().nullable(),
+  tokenType: z.string().nullable(),
+  expiry: z.string().nullable(),
+  expiryMs: z.number().nullable(),
+  expired: z.boolean().nullable(),
+  accessToken: GoogleTokenDigestSchema,
+  refreshToken: GoogleTokenDigestSchema,
+})
+
+export const GoogleGeminiCliCredentialSchema = z.object({
+  available: z.boolean(),
+  status: z.enum(["ok", "missing", "error"]),
+  error: z.string().nullable(),
+  oauthCredsPath: z.string(),
+  googleAccountsPath: z.string(),
+  activeAccount: z.string().nullable(),
+  oldAccounts: z.array(z.string()),
+  tokenType: z.string().nullable(),
+  scopes: z.array(z.string()),
+  expiryDateMs: z.number().nullable(),
+  expired: z.boolean().nullable(),
+  idTokenClaims: GoogleIdTokenClaimsSchema.nullable(),
+  accessToken: GoogleTokenDigestSchema,
+  refreshToken: GoogleTokenDigestSchema,
+  idToken: GoogleTokenDigestSchema,
+})
+
+export const GoogleQuotaBucketSchema = z.object({
+  bucketId: z.string(),
+  window: z.string(),
+  remainingFraction: z.number(),
+  resetTime: z.string().nullable(),
+  observedAt: z.number().nullable(),
+  displayName: z.string().nullable(),
+  description: z.string().nullable(),
+})
+
+export const GoogleQuotaGroupSchema = z.object({
+  displayName: z.string(),
+  description: z.string().nullable(),
+  buckets: z.array(GoogleQuotaBucketSchema),
+})
+
+export const GoogleModelQuotaSchema = z.object({
+  name: z.string(),
+  displayName: z.string().nullable(),
+  percentage: z.number().nullable(),
+  resetTime: z.string().nullable(),
+  maxTokens: z.number().nullable(),
+  maxOutputTokens: z.number().nullable(),
+  supportsThinking: z.boolean().nullable(),
+  supportsImages: z.boolean().nullable(),
+  recommended: z.boolean().nullable(),
+})
+
+export const GoogleToolAccountSchema = z.object({
+  id: z.string(),
+  email: z.string(),
+  name: z.string().nullable(),
+  priority: z.number().nullable(),
+  isCurrent: z.boolean(),
+  isClassicCurrent: z.boolean(),
+  disabled: z.boolean(),
+  proxyDisabled: z.boolean(),
+  manualProxyDisabled: z.boolean(),
+  validationBlocked: z.boolean(),
+  banned: z.boolean(),
+  createdAt: z.number().nullable(),
+  lastUsed: z.number().nullable(),
+  projectId: z.string().nullable(),
+  oauthClientKey: z.string().nullable(),
+  isGcpTos: z.boolean().nullable(),
+  tokenType: z.string().nullable(),
+  expiryTimestampMs: z.number().nullable(),
+  expired: z.boolean().nullable(),
+  matchesKeychain: z.boolean(),
+  accessToken: GoogleTokenDigestSchema,
+  refreshToken: GoogleTokenDigestSchema,
+  idToken: GoogleTokenDigestSchema,
+  idTokenClaims: GoogleIdTokenClaimsSchema.nullable(),
+  subscriptionTier: z.string().nullable(),
+  rawTier: z.string().nullable(),
+  isForbidden: z.boolean(),
+  forbiddenReason: z.string().nullable(),
+  quotaLastUpdated: z.number().nullable(),
+  quotaGroups: z.array(GoogleQuotaGroupSchema),
+  models: z.array(GoogleModelQuotaSchema),
+  modelForwardingRules: z.record(z.string(), z.string()),
+  deviceProfile: z.record(z.string(), z.string()).nullable(),
+})
+
+export const GoogleToolsPoolSchema = z.object({
+  available: z.boolean(),
+  status: z.enum(["ok", "missing", "error"]),
+  error: z.string().nullable(),
+  accountsIndexPath: z.string(),
+  currentAccountId: z.string().nullable(),
+  currentClassicAccountId: z.string().nullable(),
+  currentTargetIde: z.string().nullable(),
+  accounts: z.array(GoogleToolAccountSchema),
+})
+
+export const GoogleCredentialsOverviewSchema = z.object({
+  checkedAt: z.string(),
+  keychain: GoogleKeychainCredentialSchema,
+  geminiCli: GoogleGeminiCliCredentialSchema,
+  antigravityTools: GoogleToolsPoolSchema,
+})
+
+export const GoogleCredentialTargetBodySchema = z.object({
+  source: GoogleCredentialSourceSchema,
+  accountId: z.string().trim().min(1).max(128).optional(),
+})
+
+export const GoogleCredentialSecretBodySchema =
+  GoogleCredentialTargetBodySchema.extend({
+    field: GoogleTokenFieldSchema,
+  })
+
+export const GoogleCredentialSecretResponseSchema = z.object({
+  source: GoogleCredentialSourceSchema,
+  accountId: z.string().nullable(),
+  field: GoogleTokenFieldSchema,
+  value: z.string(),
+  length: z.number().int().nonnegative(),
+  sha256Prefix: z.string(),
+})
+
+export const GoogleRemoteUserInfoSchema = z.object({
+  ok: z.boolean(),
+  status: z.number().int().nullable(),
+  error: z.string().nullable(),
+  sub: z.string().nullable(),
+  email: z.string().nullable(),
+  emailVerified: z.boolean().nullable(),
+  name: z.string().nullable(),
+  givenName: z.string().nullable(),
+  familyName: z.string().nullable(),
+  picture: z.string().nullable(),
+  hd: z.string().nullable(),
+  locale: z.string().nullable(),
+})
+
+export const GoogleRemoteTokenInfoSchema = z.object({
+  ok: z.boolean(),
+  status: z.number().int().nullable(),
+  error: z.string().nullable(),
+  aud: z.string().nullable(),
+  azp: z.string().nullable(),
+  sub: z.string().nullable(),
+  email: z.string().nullable(),
+  emailVerified: z.boolean().nullable(),
+  accessType: z.string().nullable(),
+  expiresIn: z.number().nullable(),
+  exp: z.number().nullable(),
+  scopes: z.array(z.string()),
+})
+
+export const GoogleCredentialInspectResponseSchema = z.object({
+  source: GoogleCredentialSourceSchema,
+  accountId: z.string().nullable(),
+  checkedAt: z.string(),
+  userInfo: GoogleRemoteUserInfoSchema,
+  tokenInfo: GoogleRemoteTokenInfoSchema,
+})

@@ -1539,3 +1539,59 @@ export type ToolsSummary = z.infer<typeof ToolsSummarySchema>
 export type ToolsOverview = z.infer<typeof ToolsOverviewSchema>
 export type InstallToolBody = z.infer<typeof InstallToolBodySchema>
 export type InstallToolResult = z.infer<typeof InstallToolResultSchema>
+
+import type {
+  GoogleCredentialInspectResponseSchema,
+  GoogleCredentialSecretBodySchema,
+  GoogleCredentialSecretResponseSchema,
+  GoogleCredentialSourceSchema,
+  GoogleCredentialsOverviewSchema,
+  GoogleCredentialTargetBodySchema,
+  GoogleGeminiCliCredentialSchema,
+  GoogleIdTokenClaimsSchema,
+  GoogleKeychainCredentialSchema,
+  GoogleModelQuotaSchema,
+  GoogleQuotaBucketSchema,
+  GoogleQuotaGroupSchema,
+  GoogleRemoteTokenInfoSchema,
+  GoogleRemoteUserInfoSchema,
+  GoogleTokenDigestSchema,
+  GoogleTokenFieldSchema,
+  GoogleToolAccountSchema,
+  GoogleToolsPoolSchema,
+} from "./schemas/google"
+
+export type GoogleCredentialSource = z.infer<
+  typeof GoogleCredentialSourceSchema
+>
+export type GoogleTokenField = z.infer<typeof GoogleTokenFieldSchema>
+export type GoogleTokenDigest = z.infer<typeof GoogleTokenDigestSchema>
+export type GoogleIdTokenClaims = z.infer<typeof GoogleIdTokenClaimsSchema>
+export type GoogleKeychainCredential = z.infer<
+  typeof GoogleKeychainCredentialSchema
+>
+export type GoogleGeminiCliCredential = z.infer<
+  typeof GoogleGeminiCliCredentialSchema
+>
+export type GoogleQuotaBucket = z.infer<typeof GoogleQuotaBucketSchema>
+export type GoogleQuotaGroup = z.infer<typeof GoogleQuotaGroupSchema>
+export type GoogleModelQuota = z.infer<typeof GoogleModelQuotaSchema>
+export type GoogleToolAccount = z.infer<typeof GoogleToolAccountSchema>
+export type GoogleToolsPool = z.infer<typeof GoogleToolsPoolSchema>
+export type GoogleCredentialsOverview = z.infer<
+  typeof GoogleCredentialsOverviewSchema
+>
+export type GoogleCredentialTargetBody = z.infer<
+  typeof GoogleCredentialTargetBodySchema
+>
+export type GoogleCredentialSecretBody = z.infer<
+  typeof GoogleCredentialSecretBodySchema
+>
+export type GoogleCredentialSecretResponse = z.infer<
+  typeof GoogleCredentialSecretResponseSchema
+>
+export type GoogleRemoteUserInfo = z.infer<typeof GoogleRemoteUserInfoSchema>
+export type GoogleRemoteTokenInfo = z.infer<typeof GoogleRemoteTokenInfoSchema>
+export type GoogleCredentialInspectResponse = z.infer<
+  typeof GoogleCredentialInspectResponseSchema
+>

@@ -242,6 +242,10 @@ export const ApiPath = {
   geminiFile: `${API_BASE}/gemini/file`,
   geminiSessions: `${API_BASE}/gemini/sessions`,
   geminiSessionExport: `${API_BASE}/gemini/sessions/:source/:id/export`,
+  /** 本机 Google 登录凭据（钥匙串 / Gemini CLI / Antigravity Tools）、按需读取明文与在线核验。 */
+  googleCredentials: `${API_BASE}/google/credentials`,
+  googleCredentialSecret: `${API_BASE}/google/credentials/secret`,
+  googleCredentialInspect: `${API_BASE}/google/credentials/inspect`,
   aiAssistantSettings: `${API_BASE}/ai-assistant/settings`,
   aiAssistantSessions: `${API_BASE}/ai-assistant/sessions`,
   aiAssistantSession: `${API_BASE}/ai-assistant/sessions/:sessionId`,
