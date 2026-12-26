@@ -466,7 +466,16 @@ export const GoogleAccountsPage = ({
     })
   }
 
-  const columns: RichTableColumn<AccountRow>[] = [
+  const chromeRows = useMemo(
+    () => rows.filter((row) => row.kind === "chrome"),
+    [rows]
+  )
+  const oauthRows = useMemo(
+    () => rows.filter((row) => row.kind !== "chrome"),
+    [rows]
+  )
+
+  const chromeColumns: RichTableColumn<AccountRow>[] = [
     {
       key: "email",
       header: "账号",
@@ -501,23 +510,6 @@ export const GoogleAccountsPage = ({
                     主
                   </Badge>
                 ) : null}
-                {row.kind === "antigravity-tools" && row.tool.isCurrent ? (
-                  <Badge variant="default" className="text-[10px]">
-                    当前
-                  </Badge>
-                ) : null}
-                {row.kind === "antigravity-tools" &&
-                row.tool.matchesKeychain ? (
-                  <Badge variant="secondary" className="text-[10px]">
-                    钥匙串
-                  </Badge>
-                ) : null}
-                {row.kind === "antigravity-tools" &&
-                row.tool.subscriptionTier ? (
-                  <Badge variant="outline" className="text-[10px]">
-                    {row.tool.subscriptionTier}
-                  </Badge>
-                ) : null}
               </div>
               {row.displayName ? (
                 <div className="truncate text-[11px] text-muted-foreground">
@@ -530,11 +522,11 @@ export const GoogleAccountsPage = ({
       },
     },
     {
-      key: "source",
-      header: "来源",
+      key: "profile",
+      header: "Profile",
       width: 170,
       sortable: true,
-      sortValue: (row) => `${row.kind}-${row.sourceLabel}`,
+      sortValue: (row) => row.sourceSub,
       cell: (row) => (
         <div className="min-w-0">
           <div className="truncate text-xs font-medium">{row.sourceLabel}</div>
@@ -562,50 +554,16 @@ export const GoogleAccountsPage = ({
       header: "Refresh Token",
       width: 150,
       cell: (row) => {
-        const digest =
-          row.kind === "chrome"
-            ? row.account.refreshToken
-            : row.kind === "keychain"
-              ? row.keychain.refreshToken
-              : row.kind === "gemini-cli"
-                ? row.geminiCli.refreshToken
-                : row.tool.refreshToken
+        if (row.kind !== "chrome") return null
         const secretKey = secretKeyFor(row.key, "refresh_token")
         return (
           <TokenCell
-            digest={digest}
+            digest={row.account.refreshToken}
             secretKey={secretKey}
             revealed={revealedSecrets[secretKey] !== undefined}
             loading={loadingKey === secretKey}
             onToggleReveal={() => void handleToggleReveal(row, "refresh_token")}
             onCopy={() => void handleCopy(row, "refresh_token")}
-          />
-        )
-      },
-    },
-    {
-      key: "access_token",
-      header: "Access Token",
-      width: 150,
-      cell: (row) => {
-        if (row.kind === "chrome") {
-          return <span className="text-xs text-muted-foreground">—</span>
-        }
-        const digest =
-          row.kind === "keychain"
-            ? row.keychain.accessToken
-            : row.kind === "gemini-cli"
-              ? row.geminiCli.accessToken
-              : row.tool.accessToken
-        const secretKey = secretKeyFor(row.key, "access_token")
-        return (
-          <TokenCell
-            digest={digest}
-            secretKey={secretKey}
-            revealed={revealedSecrets[secretKey] !== undefined}
-            loading={loadingKey === secretKey}
-            onToggleReveal={() => void handleToggleReveal(row, "access_token")}
-            onCopy={() => void handleCopy(row, "access_token")}
           />
         )
       },
@@ -674,7 +632,149 @@ export const GoogleAccountsPage = ({
     },
     {
       key: "time",
-      header: "过期 / 活跃",
+      header: "最近活跃",
+      width: 140,
+      align: "right",
+      sortable: true,
+      sortValue: (row) => row.timeMs ?? 0,
+      cell: (row) => (
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {row.timeLabel}
+        </span>
+      ),
+    },
+  ]
+
+  const oauthColumns: RichTableColumn<AccountRow>[] = [
+    {
+      key: "email",
+      header: "账号",
+      minWidth: 230,
+      sortable: true,
+      sortValue: (row) => row.email,
+      cell: (row) => {
+        const expanded = expandedKeys.has(row.key)
+        return (
+          <div className="flex min-w-0 items-center gap-2">
+            {expanded ? (
+              <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
+            ) : (
+              <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
+            )}
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="truncate font-mono text-xs font-medium">
+                  {row.email}
+                </span>
+                {row.kind === "antigravity-tools" && row.tool.isCurrent ? (
+                  <Badge variant="default" className="text-[10px]">
+                    当前
+                  </Badge>
+                ) : null}
+                {row.kind === "antigravity-tools" &&
+                row.tool.matchesKeychain ? (
+                  <Badge variant="secondary" className="text-[10px]">
+                    钥匙串
+                  </Badge>
+                ) : null}
+                {row.kind === "antigravity-tools" &&
+                row.tool.subscriptionTier ? (
+                  <Badge variant="outline" className="text-[10px]">
+                    {row.tool.subscriptionTier}
+                  </Badge>
+                ) : null}
+              </div>
+              {row.displayName ? (
+                <div className="truncate text-[11px] text-muted-foreground">
+                  {row.displayName}
+                </div>
+              ) : null}
+            </div>
+          </div>
+        )
+      },
+    },
+    {
+      key: "source",
+      header: "来源",
+      width: 170,
+      sortable: true,
+      sortValue: (row) => `${row.kind}-${row.sourceLabel}`,
+      cell: (row) => (
+        <div className="min-w-0">
+          <div className="truncate text-xs font-medium">{row.sourceLabel}</div>
+          <div className="truncate font-mono text-[11px] text-muted-foreground">
+            {row.sourceSub}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "status",
+      header: "状态",
+      width: 96,
+      sortable: true,
+      sortValue: (row) => (row.ok ? 0 : 1),
+      cell: (row) => (
+        <Badge variant={row.statusVariant} className="gap-1">
+          {row.ok ? <CheckCircle2 className="size-3" /> : null}
+          {row.statusLabel}
+        </Badge>
+      ),
+    },
+    {
+      key: "refresh_token",
+      header: "Refresh Token",
+      width: 150,
+      cell: (row) => {
+        if (row.kind === "chrome") return null
+        const digest =
+          row.kind === "keychain"
+            ? row.keychain.refreshToken
+            : row.kind === "gemini-cli"
+              ? row.geminiCli.refreshToken
+              : row.tool.refreshToken
+        const secretKey = secretKeyFor(row.key, "refresh_token")
+        return (
+          <TokenCell
+            digest={digest}
+            secretKey={secretKey}
+            revealed={revealedSecrets[secretKey] !== undefined}
+            loading={loadingKey === secretKey}
+            onToggleReveal={() => void handleToggleReveal(row, "refresh_token")}
+            onCopy={() => void handleCopy(row, "refresh_token")}
+          />
+        )
+      },
+    },
+    {
+      key: "access_token",
+      header: "Access Token",
+      width: 150,
+      cell: (row) => {
+        if (row.kind === "chrome") return null
+        const digest =
+          row.kind === "keychain"
+            ? row.keychain.accessToken
+            : row.kind === "gemini-cli"
+              ? row.geminiCli.accessToken
+              : row.tool.accessToken
+        const secretKey = secretKeyFor(row.key, "access_token")
+        return (
+          <TokenCell
+            digest={digest}
+            secretKey={secretKey}
+            revealed={revealedSecrets[secretKey] !== undefined}
+            loading={loadingKey === secretKey}
+            onToggleReveal={() => void handleToggleReveal(row, "access_token")}
+            onCopy={() => void handleCopy(row, "access_token")}
+          />
+        )
+      },
+    },
+    {
+      key: "time",
+      header: "过期时间",
       width: 140,
       align: "right",
       sortable: true,
@@ -930,22 +1030,45 @@ export const GoogleAccountsPage = ({
         </Alert>
       ) : null}
 
-      <div className="overflow-hidden rounded-lg border">
-        <RichTable
-          rows={rows}
-          columns={columns}
-          getRowKey={(row) => row.key}
-          expandedRowKeys={expandedKeys}
-          renderExpandedRow={renderExpandedRow}
-          onRowClick={(row) => toggleExpand(row.key)}
-          striped
-          emptyText={
-            isLoading
-              ? "正在读取本机 Google 账号与 Token…"
-              : "没有匹配的账号记录。"
-          }
-        />
-      </div>
+      <section className="space-y-2">
+        <SectionLabel count={chromeRows.length}>Chrome 浏览器账号</SectionLabel>
+        <div className="overflow-hidden rounded-lg border">
+          <RichTable
+            rows={chromeRows}
+            columns={chromeColumns}
+            getRowKey={(row) => row.key}
+            expandedRowKeys={expandedKeys}
+            renderExpandedRow={renderExpandedRow}
+            onRowClick={(row) => toggleExpand(row.key)}
+            striped
+            emptyText={
+              isLoading
+                ? "正在读取本机 Chrome 账号…"
+                : "没有匹配的 Chrome 账号。"
+            }
+          />
+        </div>
+      </section>
+
+      <section className="space-y-2">
+        <SectionLabel count={oauthRows.length}>
+          OAuth 凭据（钥匙串 / Gemini CLI / Antigravity Tools）
+        </SectionLabel>
+        <div className="overflow-hidden rounded-lg border">
+          <RichTable
+            rows={oauthRows}
+            columns={oauthColumns}
+            getRowKey={(row) => row.key}
+            expandedRowKeys={expandedKeys}
+            renderExpandedRow={renderExpandedRow}
+            onRowClick={(row) => toggleExpand(row.key)}
+            striped
+            emptyText={
+              isLoading ? "正在读取本机 OAuth 凭据…" : "没有匹配的 OAuth 凭据。"
+            }
+          />
+        </div>
+      </section>
 
       <Dialog
         open={detailAccount !== null}
