@@ -5,9 +5,18 @@ import {
 } from "@freewind-ui/components/rich-table"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Input } from "@freewind-ui/primitives/input"
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@freewind-ui/primitives/tabs"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
-import { ExternalLink, Globe, Search } from "lucide-react"
+import { Activity, ExternalLink, Globe, KeyRound, Search } from "lucide-react"
 import { useMemo, useState } from "react"
+import { GoogleAccountsPage } from "./GoogleAccountsPage"
+import { GoogleLivePage } from "./GoogleLivePage"
+import { useGoogleCredentials } from "./queries"
 
 type GoogleLinkItem = {
   title: string
@@ -297,10 +306,16 @@ const ALL_LINK_ROWS: GoogleLinkRow[] = GOOGLE_LINK_GROUPS.flatMap((group) =>
   }))
 )
 
+type GoogleTab = "accounts" | "live" | "links"
+
 export const GooglePage = () => {
   const autoFocusSearch = usePageSearchAutoFocus()
+  const [activeTab, setActiveTab] = useState<GoogleTab>("accounts")
   const [keyword, setKeyword] = useState("")
+  const credentialsQuery = useGoogleCredentials()
   const normalized = keyword.trim().toLowerCase()
+  const chromeAccountCount =
+    credentialsQuery.data?.chrome.uniqueAccountCount ?? 0
 
   const rows = useMemo(() => {
     if (!normalized) return ALL_LINK_ROWS
@@ -390,30 +405,87 @@ export const GooglePage = () => {
       <header className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
         <Globe className="size-4" />
         <PageHeader title="Google 导航" />
-        <Badge variant="outline">
-          {rows.length} / {ALL_LINK_ROWS.length} 个链接
-        </Badge>
+        {chromeAccountCount > 0 ? (
+          <Badge variant="secondary">{chromeAccountCount} 个 Chrome 账号</Badge>
+        ) : null}
+        <Badge variant="outline">{ALL_LINK_ROWS.length} 个链接</Badge>
         <Input
           startAddon={<Search aria-hidden="true" />}
           className="ml-auto w-full sm:w-72"
           autoFocus={autoFocusSearch}
-          placeholder="全局搜索名称、分类、说明、标签或域名"
-          aria-label="全局搜索 Google 常用链接"
+          placeholder={
+            activeTab === "links"
+              ? "全局搜索名称、分类、说明、标签或域名"
+              : activeTab === "live"
+                ? "搜索数据项或来源"
+                : "搜索邮箱、来源、项目或 SHA256"
+          }
+          aria-label="搜索 Google 页面内容"
           value={keyword}
           onChange={(event) => setKeyword(event.target.value)}
         />
       </header>
 
       <div className="min-h-0 flex-1 overflow-auto p-4">
-        <div className="overflow-hidden rounded-lg border">
-          <RichTable
-            rows={rows}
-            columns={columns}
-            getRowKey={(row) => row.url}
-            striped
-            emptyText="没有匹配的链接。"
-          />
-        </div>
+        <Tabs
+          value={activeTab}
+          onValueChange={(next) => setActiveTab(next as GoogleTab)}
+          className="space-y-4"
+        >
+          <TabsList>
+            <TabsTrigger value="accounts" className="gap-1.5">
+              <KeyRound className="size-3.5" />
+              账号与 Token
+              {chromeAccountCount > 0 ? (
+                <Badge variant="secondary" className="text-[10px]">
+                  {chromeAccountCount}
+                </Badge>
+              ) : null}
+            </TabsTrigger>
+            <TabsTrigger value="live" className="gap-1.5">
+              <Activity className="size-3.5" />
+              在线数据
+            </TabsTrigger>
+            <TabsTrigger value="links" className="gap-1.5">
+              <Globe className="size-3.5" />
+              常用导航
+              <Badge variant="secondary" className="text-[10px]">
+                {ALL_LINK_ROWS.length}
+              </Badge>
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="accounts" className="min-w-0">
+            <GoogleAccountsPage
+              overview={credentialsQuery.data}
+              isLoading={credentialsQuery.isLoading}
+              isFetching={credentialsQuery.isFetching}
+              isError={credentialsQuery.isError}
+              error={credentialsQuery.error}
+              keyword={keyword}
+              onRefresh={() => void credentialsQuery.refetch()}
+            />
+          </TabsContent>
+
+          <TabsContent value="live" className="min-w-0">
+            <GoogleLivePage
+              overview={credentialsQuery.data}
+              keyword={keyword}
+            />
+          </TabsContent>
+
+          <TabsContent value="links" className="min-w-0">
+            <div className="overflow-hidden rounded-lg border">
+              <RichTable
+                rows={rows}
+                columns={columns}
+                getRowKey={(row) => row.url}
+                striped
+                emptyText="没有匹配的链接。"
+              />
+            </div>
+          </TabsContent>
+        </Tabs>
       </div>
     </div>
   )

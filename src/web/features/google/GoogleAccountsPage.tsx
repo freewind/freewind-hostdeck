@@ -1,4 +1,3 @@
-import { PageHeader } from "@freewind-ui/components/page-header"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   RichTable,
@@ -23,7 +22,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@freewind-ui/primitives/dialog"
-import { Input } from "@freewind-ui/primitives/input"
 import {
   Progress,
   ProgressLabel,
@@ -41,7 +39,6 @@ import type {
   GoogleToolAccount,
 } from "@shared/api-contract"
 import { describeError } from "@shared/format"
-import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import {
   AlertCircle,
   CheckCircle2,
@@ -50,14 +47,11 @@ import {
   Copy,
   Eye,
   EyeOff,
-  KeyRound,
-  Search,
   Sparkles,
 } from "lucide-react"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
 import {
-  useGoogleCredentials,
   useReadGoogleChromeSecret,
   useReadGoogleCredentialSecret,
 } from "./queries"
@@ -308,10 +302,23 @@ const TokenCell = ({
   )
 }
 
-export const GoogleAccountsPage = () => {
-  const autoFocusSearch = usePageSearchAutoFocus()
-  const [keyword, setKeyword] = useState("")
-  const credentialsQuery = useGoogleCredentials()
+export const GoogleAccountsPage = ({
+  overview,
+  isLoading,
+  isFetching,
+  isError,
+  error,
+  keyword,
+  onRefresh,
+}: {
+  overview: GoogleCredentialsOverview | undefined
+  isLoading: boolean
+  isFetching: boolean
+  isError: boolean
+  error: unknown
+  keyword: string
+  onRefresh: () => void
+}) => {
   const oauthSecretMutation = useReadGoogleCredentialSecret()
   const chromeSecretMutation = useReadGoogleChromeSecret()
 
@@ -324,7 +331,6 @@ export const GoogleAccountsPage = () => {
     null
   )
 
-  const overview = credentialsQuery.data
   const allRows = useMemo(() => buildAccountRows(overview), [overview])
   const normalized = keyword.trim().toLowerCase()
 
@@ -896,63 +902,49 @@ export const GoogleAccountsPage = () => {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
-        <KeyRound className="size-4" />
-        <PageHeader title="Google 账号" />
-        <Badge variant="outline">
-          {rows.length} / {allRows.length} 条记录
-        </Badge>
-        {overview ? (
-          <Badge variant="secondary">
-            Chrome {overview.chrome.uniqueAccountCount} 账号
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <Badge variant="outline">
+            {rows.length} / {allRows.length} 条记录
           </Badge>
-        ) : null}
-        <div className="ml-auto flex w-full items-center gap-2 sm:w-auto">
-          <Input
-            startAddon={<Search aria-hidden="true" />}
-            className="min-w-0 flex-1 sm:w-64"
-            autoFocus={autoFocusSearch}
-            placeholder="搜索邮箱、来源、项目或 SHA256"
-            aria-label="搜索 Google 账号与 Token"
-            value={keyword}
-            onChange={(event) => setKeyword(event.target.value)}
-          />
-          <RefreshButton
-            onRefresh={() => void credentialsQuery.refetch()}
-            loading={credentialsQuery.isFetching}
-            disabled={credentialsQuery.isFetching}
-          />
+          {overview ? (
+            <Badge variant="secondary">
+              Chrome {overview.chrome.profiles.length} 个 Profile /{" "}
+              {overview.chrome.uniqueAccountCount} 个账号
+            </Badge>
+          ) : null}
         </div>
-      </header>
+        <RefreshButton
+          onRefresh={onRefresh}
+          loading={isFetching}
+          disabled={isFetching}
+        />
+      </div>
 
-      <div className="min-h-0 flex-1 space-y-3 overflow-auto p-4">
-        {credentialsQuery.isError && !overview ? (
-          <Alert variant="destructive">
-            <AlertCircle className="size-4" />
-            <AlertTitle>读取本机凭据失败</AlertTitle>
-            <AlertDescription>
-              {describeError(credentialsQuery.error)}
-            </AlertDescription>
-          </Alert>
-        ) : null}
+      {isError && !overview ? (
+        <Alert variant="destructive">
+          <AlertCircle className="size-4" />
+          <AlertTitle>读取本机凭据失败</AlertTitle>
+          <AlertDescription>{describeError(error)}</AlertDescription>
+        </Alert>
+      ) : null}
 
-        <div className="overflow-hidden rounded-lg border">
-          <RichTable
-            rows={rows}
-            columns={columns}
-            getRowKey={(row) => row.key}
-            expandedRowKeys={expandedKeys}
-            renderExpandedRow={renderExpandedRow}
-            onRowClick={(row) => toggleExpand(row.key)}
-            striped
-            emptyText={
-              credentialsQuery.isLoading
-                ? "正在读取本机 Google 账号与 Token…"
-                : "没有匹配的账号记录。"
-            }
-          />
-        </div>
+      <div className="overflow-hidden rounded-lg border">
+        <RichTable
+          rows={rows}
+          columns={columns}
+          getRowKey={(row) => row.key}
+          expandedRowKeys={expandedKeys}
+          renderExpandedRow={renderExpandedRow}
+          onRowClick={(row) => toggleExpand(row.key)}
+          striped
+          emptyText={
+            isLoading
+              ? "正在读取本机 Google 账号与 Token…"
+              : "没有匹配的账号记录。"
+          }
+        />
       </div>
 
       <Dialog

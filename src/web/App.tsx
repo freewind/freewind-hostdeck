@@ -67,8 +67,6 @@ import {
   type GlobalPageKey,
   resolveGlobalPageKey,
 } from "@web/features/global/pages"
-import { GoogleAccountsPage } from "@web/features/google/GoogleAccountsPage"
-import { GoogleLivePage } from "@web/features/google/GoogleLivePage"
 import { GooglePage } from "@web/features/google/GooglePage"
 import { HackintoshPage } from "@web/features/hackintosh/HackintoshPage"
 import { HardwarePage } from "@web/features/hardware/HardwarePage"
@@ -282,6 +280,7 @@ const useFeatureNavigation = () => {
         scheduleTab: undefined,
         selfInspectTab: undefined,
         androidTab: undefined,
+        androidSerial: undefined,
       }),
     })
   }
@@ -433,6 +432,7 @@ export const App = () => {
         scheduleTab: undefined,
         selfInspectTab: undefined,
         androidTab: undefined,
+        androidSerial: undefined,
       }),
     })
   }
@@ -838,12 +838,6 @@ export const App = () => {
                         <PiDaemonPage />
                       ) : null}
                       {effectiveFeature === "gemini" ? <GeminiPage /> : null}
-                      {effectiveFeature === "google-accounts" ? (
-                        <GoogleAccountsPage />
-                      ) : null}
-                      {effectiveFeature === "google-live" ? (
-                        <GoogleLivePage />
-                      ) : null}
                       {effectiveFeature === "google" ? <GooglePage /> : null}
                       {effectiveFeature === "flclash" ? <FlClashPage /> : null}
                       {effectiveFeature === "docker" ? <DockerPage /> : null}
