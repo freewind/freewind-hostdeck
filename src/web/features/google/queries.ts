@@ -18,7 +18,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 export const googleKeys = {
   all: ["google"] as const,
   credentials: () => [...googleKeys.all, "credentials"] as const,
-  live: () => [...googleKeys.all, "live"] as const,
+  live: (email: string) =>
+    [...googleKeys.all, "live", email.trim().toLowerCase()] as const,
 }
 
 export const useGoogleCredentials = () =>
@@ -50,11 +51,12 @@ export const useInspectGoogleChromeProfile = () =>
       inspectGoogleChromeProfile(body),
   })
 
-/** 按需触发一次在线全量拉取，不自动发起请求；结果写入 query cache 以便切换 Tab 保留。 */
-export const useGoogleLiveSnapshot = () => {
+/** 按账号按需触发一次在线拉取，不自动发起请求；结果按邮箱缓存以便切换账号与 Tab 保留。 */
+export const useGoogleLiveSnapshot = (email: string) => {
   const queryClient = useQueryClient()
+  const normalized = email.trim().toLowerCase()
   const cached = useQuery<GoogleLiveSnapshotResponse>({
-    queryKey: googleKeys.live(),
+    queryKey: googleKeys.live(normalized),
     queryFn: () => {
       throw new Error("请点击刷新按钮按需获取在线数据")
     },
@@ -62,16 +64,19 @@ export const useGoogleLiveSnapshot = () => {
     staleTime: Number.POSITIVE_INFINITY,
   })
   const mutation = useMutation({
-    mutationFn: fetchGoogleLiveSnapshot,
+    mutationFn: (targetEmail: string) =>
+      fetchGoogleLiveSnapshot({ email: targetEmail }),
     onSuccess: (snapshot) => {
-      queryClient.setQueryData(googleKeys.live(), snapshot)
+      queryClient.setQueryData(googleKeys.live(snapshot.email), snapshot)
     },
   })
   return {
-    data: cached.data,
+    data: normalized ? cached.data : undefined,
     isPending: mutation.isPending,
-    isError: mutation.isError,
+    isError:
+      mutation.isError &&
+      mutation.variables?.trim().toLowerCase() === normalized,
     error: mutation.error,
-    refresh: () => mutation.mutateAsync(),
+    refresh: () => mutation.mutateAsync(email),
   }
 }

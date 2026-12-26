@@ -325,6 +325,10 @@ describe("chrome google accounts reader", () => {
     ck.close()
 
     await fsp.writeFile(
+      path.join(geminiDir, "google_accounts.json"),
+      JSON.stringify({ active: "a@example.com", old: [] })
+    )
+    await fsp.writeFile(
       path.join(geminiDir, "oauth_creds.json"),
       JSON.stringify({ access_token: "fake-cli-at" })
     )
@@ -405,7 +409,7 @@ describe("chrome google accounts reader", () => {
       )
     })
 
-    const snap = await fetchGoogleLiveSnapshot({
+    const snap = await fetchGoogleLiveSnapshot("a@example.com", {
       homeDir,
       readKeychain: async () => ({
         ok: false,
@@ -417,18 +421,20 @@ describe("chrome google accounts reader", () => {
       nowMs: () => 1798290000000,
     })
 
+    expect(snap.email).toBe("a@example.com")
     expect(snap.summary).toEqual({
       chromeProfilesChecked: 1,
       chromeProfilesOk: 1,
       chromeAccountsValid: 1,
-      chromeAccountsInvalid: 1,
+      chromeAccountsInvalid: 0,
       totalUnreadGmail: 17,
       oauthChecked: 1,
       oauthOk: 1,
       oauthFailed: 0,
     })
+    expect(snap.chromeProfiles[0]?.accounts).toHaveLength(1)
+    expect(snap.chromeProfiles[0]?.accounts[0]?.email).toBe("a@example.com")
     expect(snap.chromeProfiles[0]?.accounts[0]?.gmail?.unreadCount).toBe(17)
-    expect(snap.chromeProfiles[0]?.accounts[1]?.gmail).toBeNull()
     expect(snap.oauthResults[0]?.tokenInfo.expiresIn).toBe(1800)
     expect(JSON.stringify(snap)).not.toContain("fake-sid")
     expect(JSON.stringify(snap)).not.toContain("fake-cli-at")

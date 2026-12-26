@@ -951,10 +951,11 @@ const joinCookiesForHosts = (
   return pairs.join("; ")
 }
 
-/** 一次查询指定 Chrome Profile 的 ListAccounts 在线登录态，并并发拉取各有效账号的 Gmail 未读数。 */
+/** 查询指定 Chrome Profile 的 ListAccounts 在线登录态，仅保留并拉取目标邮箱的 Gmail 未读数。 */
 export const inspectChromeProfileWithGmail = async (
   profile: GoogleChromeProfile,
   aesKey: Buffer | null,
+  targetEmail: string,
   deps: ChromeReaderDeps
 ): Promise<GoogleLiveChromeProfile> => {
   if (!profile.cookieSummary.hasSession) {
@@ -1049,9 +1050,13 @@ export const inspectChromeProfileWithGmail = async (
     }
   }
 
+  const normalizedEmail = targetEmail.trim().toLowerCase()
+  const matchedAccounts = liveAccounts.filter(
+    (acct) => acct.email?.trim().toLowerCase() === normalizedEmail
+  )
   const gmailCookie = joinCookiesForHosts(byHost, GMAIL_COOKIE_HOSTS)
   const accountsWithGmail: GoogleLiveChromeAccount[] = await Promise.all(
-    liveAccounts.map(async (acct) => {
+    matchedAccounts.map(async (acct) => {
       if (!acct.isAuthValid || acct.sessionIndex === null || !gmailCookie) {
         return { ...acct, gmail: null }
       }

@@ -20,7 +20,7 @@ import { Activity, ExternalLink, Globe, KeyRound } from "lucide-react"
 import { useState } from "react"
 import { GoogleAccountsPanel } from "./GoogleAccountsPanel"
 import { GoogleLiveTab } from "./GoogleLiveTab"
-import { useGoogleCredentials, useGoogleLiveSnapshot } from "./queries"
+import { useGoogleCredentials } from "./queries"
 
 type GoogleLinkItem = {
   title: string
@@ -300,9 +300,9 @@ type GoogleTab = "accounts" | "live" | "links"
 export const GooglePage = () => {
   const autoFocusSearch = usePageSearchAutoFocus()
   const [activeTab, setActiveTab] = useState<GoogleTab>("accounts")
+  const [selectedLiveEmail, setSelectedLiveEmail] = useState("")
   const [keyword, setKeyword] = useState("")
   const credentialsQuery = useGoogleCredentials()
-  const liveSnapshot = useGoogleLiveSnapshot()
   const normalized = keyword.trim().toLowerCase()
 
   const visibleGroups = GOOGLE_LINK_GROUPS.map((group) => {
@@ -388,11 +388,6 @@ export const GooglePage = () => {
             <TabsTrigger value="live" className="gap-1.5">
               <Activity className="size-3.5" />
               在线数据
-              {liveSnapshot.data ? (
-                <Badge variant="secondary" className="text-[10px]">
-                  {liveSnapshot.data.summary.chromeAccountsValid}
-                </Badge>
-              ) : null}
             </TabsTrigger>
             <TabsTrigger value="links" className="gap-1.5">
               <Globe className="size-3.5" />
@@ -415,12 +410,10 @@ export const GooglePage = () => {
 
           <TabsContent value="live" className="min-w-0">
             <GoogleLiveTab
-              snapshot={liveSnapshot.data}
-              isPending={liveSnapshot.isPending}
-              isError={liveSnapshot.isError}
-              error={liveSnapshot.error}
+              overview={credentialsQuery.data}
               keyword={keyword}
-              onRefresh={liveSnapshot.refresh}
+              selectedEmail={selectedLiveEmail}
+              onSelectEmail={setSelectedLiveEmail}
             />
           </TabsContent>
 

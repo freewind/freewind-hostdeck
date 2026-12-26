@@ -1033,10 +1033,12 @@ export const inspectGoogleCredential = async (
   }
 }
 
-/** 一次并发拉取本机全部可访问的在线 Google 数据（Chrome ListAccounts + Gmail 未读 + OAuth userinfo/tokeninfo）。 */
+/** 按指定邮箱一次并发拉取该账号在 Chrome 与本机 OAuth 来源的在线数据。 */
 export const fetchGoogleLiveSnapshot = async (
+  email: string,
   deps: GoogleServiceDeps = {}
 ): Promise<GoogleLiveSnapshotResponse> => {
+  const normalizedEmail = email.trim().toLowerCase()
   const homeDir = deps.homeDir ?? os.homedir()
   const fetchFn = deps.fetchFn ?? fetch
   const nowFn = deps.nowMs ?? Date.now
@@ -1053,6 +1055,13 @@ export const fetchGoogleLiveSnapshot = async (
     getOptionalChromeAesKey(chromeDeps),
   ])
 
+  const matchesEmail = (candidate: string | null | undefined): boolean =>
+    candidate?.trim().toLowerCase() === normalizedEmail
+
+  const matchingChromeProfiles = overview.chrome.profiles.filter((profile) =>
+    profile.accounts.some((acct) => matchesEmail(acct.email))
+  )
+
   const oauthTargets: Array<{
     key: string
     label: string
@@ -1064,7 +1073,11 @@ export const fetchGoogleLiveSnapshot = async (
     quotaSummary: GoogleLiveOAuthResult["quotaSummary"]
   }> = []
 
-  if (overview.keychain.available && overview.keychain.accessToken.present) {
+  if (
+    overview.keychain.available &&
+    overview.keychain.accessToken.present &&
+    matchesEmail(overview.keychain.email)
+  ) {
     oauthTargets.push({
       key: "keychain",
       label: "Antigravity IDE（钥匙串）",
@@ -1076,23 +1089,28 @@ export const fetchGoogleLiveSnapshot = async (
       quotaSummary: [],
     })
   }
-  if (overview.geminiCli.available && overview.geminiCli.accessToken.present) {
+  const geminiCliEmail =
+    overview.geminiCli.activeAccount ??
+    overview.geminiCli.idTokenClaims?.email ??
+    null
+  if (
+    overview.geminiCli.available &&
+    overview.geminiCli.accessToken.present &&
+    matchesEmail(geminiCliEmail)
+  ) {
     oauthTargets.push({
       key: "gemini-cli",
       label: "Gemini CLI（~/.gemini）",
       source: "gemini-cli",
       accountId: null,
-      localEmail:
-        overview.geminiCli.activeAccount ??
-        overview.geminiCli.idTokenClaims?.email ??
-        null,
+      localEmail: geminiCliEmail,
       subscriptionTier: null,
       rawTier: null,
       quotaSummary: [],
     })
   }
   for (const acct of overview.antigravityTools.accounts) {
-    if (!acct.accessToken.present) continue
+    if (!acct.accessToken.present || !matchesEmail(acct.email)) continue
     oauthTargets.push({
       key: `antigravity-tools:${acct.id}`,
       label: `Antigravity Tools（${acct.email}）`,
@@ -1116,8 +1134,13 @@ export const fetchGoogleLiveSnapshot = async (
 
   const [chromeProfiles, oauthResults] = await Promise.all([
     Promise.all(
-      overview.chrome.profiles.map((profile) =>
-        inspectChromeProfileWithGmail(profile, chromeAesKey, chromeDeps)
+      matchingChromeProfiles.map((profile) =>
+        inspectChromeProfileWithGmail(
+          profile,
+          chromeAesKey,
+          normalizedEmail,
+          chromeDeps
+        )
       )
     ),
     Promise.all(
@@ -1167,6 +1190,7 @@ export const fetchGoogleLiveSnapshot = async (
 
   const finishedAt = nowFn()
   return {
+    email: email.trim(),
     checkedAt: new Date(finishedAt).toISOString(),
     durationMs: Math.max(0, Math.round(finishedAt - startedAt)),
     summary: {

@@ -55,8 +55,9 @@ export const createGoogleApp = (deps?: GoogleServiceDeps) =>
       }
     })
     .openapi(googleRoutes.fetchGoogleLiveSnapshot, async (c) => {
+      const body = c.req.valid("json")
       try {
-        return c.json(await fetchGoogleLiveSnapshot(deps), 200)
+        return c.json(await fetchGoogleLiveSnapshot(body.email, deps), 200)
       } catch (error) {
         return respondPublicError(c, error)
       }

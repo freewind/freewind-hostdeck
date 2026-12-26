@@ -1564,6 +1564,7 @@ import type {
   GoogleLiveChromeAccountSchema,
   GoogleLiveChromeProfileSchema,
   GoogleLiveOAuthResultSchema,
+  GoogleLiveSnapshotBodySchema,
   GoogleLiveSnapshotResponseSchema,
   GoogleModelQuotaSchema,
   GoogleQuotaBucketSchema,
@@ -1642,6 +1643,9 @@ export type GoogleLiveChromeProfile = z.infer<
   typeof GoogleLiveChromeProfileSchema
 >
 export type GoogleLiveOAuthResult = z.infer<typeof GoogleLiveOAuthResultSchema>
+export type GoogleLiveSnapshotBody = z.infer<
+  typeof GoogleLiveSnapshotBodySchema
+>
 export type GoogleLiveSnapshotResponse = z.infer<
   typeof GoogleLiveSnapshotResponseSchema
 >

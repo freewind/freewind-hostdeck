@@ -349,7 +349,12 @@ export const GoogleLiveOAuthResultSchema = z.object({
   tokenInfo: GoogleRemoteTokenInfoSchema,
 })
 
+export const GoogleLiveSnapshotBodySchema = z.object({
+  email: z.string().trim().min(1).max(320),
+})
+
 export const GoogleLiveSnapshotResponseSchema = z.object({
+  email: z.string(),
   checkedAt: z.string(),
   durationMs: z.number().int().nonnegative(),
   summary: z.object({
