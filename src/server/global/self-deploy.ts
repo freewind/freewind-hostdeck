@@ -1258,6 +1258,66 @@ const deployToSingleTarget = async (
   }
 }
 
+type RemoteEndpoint = Extract<ResolvedEndpoint, { isLocal: false }>
+
+const remoteOriginOf = (target: RemoteEndpoint): string =>
+  new URL(buildProxyTargetUrl(target.host, target.port, "/")).origin
+
+/**
+ * 按 1 跳中转依赖将远程目标拆成两批：
+ * - 第一批：非中转节点（含依赖中转的远端节点与普通直连节点）；
+ * - 第二批：正为第一批中至少一个节点担任 relayOrigin 的中转节点。
+ * 这样可避免中转节点先完成并重启，掐断正在经它传输的其它目标连接。
+ */
+export const partitionRemoteTargetsByRelay = (
+  remoteTargets: readonly RemoteEndpoint[],
+  relayOriginByTargetId: ReadonlyMap<string, string | null>
+): { regularTargets: RemoteEndpoint[]; relayTargets: RemoteEndpoint[] } => {
+  const activeRelayOrigins = new Set<string>()
+  for (const target of remoteTargets) {
+    const relayOrigin = relayOriginByTargetId.get(target.id)
+    if (relayOrigin && relayOrigin !== remoteOriginOf(target)) {
+      activeRelayOrigins.add(relayOrigin)
+    }
+  }
+  const regularTargets: RemoteEndpoint[] = []
+  const relayTargets: RemoteEndpoint[] = []
+  for (const target of remoteTargets) {
+    if (activeRelayOrigins.has(remoteOriginOf(target))) {
+      relayTargets.push(target)
+    } else {
+      regularTargets.push(target)
+    }
+  }
+  // 极端情况下若所有目标互为中转（regularTargets 为空），全部放回第一批并发执行避免死锁语义混淆。
+  if (regularTargets.length === 0 && relayTargets.length > 0) {
+    return { regularTargets: relayTargets, relayTargets: [] }
+  }
+  return { regularTargets, relayTargets }
+}
+
+const resolveRelayOriginsForTargets = async (
+  hostStore: HostStore,
+  remoteTargets: readonly RemoteEndpoint[]
+): Promise<Map<string, string | null>> => {
+  const map = new Map<string, string | null>()
+  if (remoteTargets.length <= 1) return map
+
+  await Promise.allSettled(
+    remoteTargets.map(async (target) => {
+      const origin = remoteOriginOf(target)
+      const cached = getCachedRelayOrigin(origin)
+      if (cached) {
+        map.set(target.id, cached)
+        return
+      }
+      const health = await probeRemoteHealth(hostStore, target)
+      map.set(target.id, health.relayOrigin)
+    })
+  )
+  return map
+}
+
 export const startSelfDeploySyncJob = (
   hostStore: HostStore,
   body: GlobalSelfDeploySyncBody
@@ -1332,17 +1392,47 @@ export const startSelfDeploySyncJob = (
       job.phase = "deploying"
       job.updatedAt = Date.now()
 
-      const remoteTargets = targets.filter((t) => !t.isLocal)
+      const remoteTargets = targets.filter(
+        (t): t is RemoteEndpoint => !t.isLocal
+      )
       const localTarget = targets.find((t) => t.isLocal) ?? null
 
-      // 先并发同步所有远程主机；若包含本机，最后再替换重启本机，避免中断远程投递。
+      // 部署顺序：1) 被中转节点与普通远程节点 2) 担任中转的远程节点 3) 本机。
+      // 避免中转节点先重启切断正在经它投递的其它主机连接。
       if (remoteTargets.length > 0) {
         const currentStaged = staged
-        await Promise.allSettled(
-          remoteTargets.map((target) =>
-            deployToSingleTarget(hostStore, job, target, currentStaged)
-          )
+        const relayOriginMap = await resolveRelayOriginsForTargets(
+          hostStore,
+          remoteTargets
         )
+        const { regularTargets, relayTargets } = partitionRemoteTargetsByRelay(
+          remoteTargets,
+          relayOriginMap
+        )
+
+        if (relayTargets.length > 0 && regularTargets.length > 0) {
+          for (const relay of relayTargets) {
+            updateTarget(job, relay.id, {
+              message: "等待经本机中转的目标节点完成后再更新重启…",
+            })
+          }
+        }
+
+        if (regularTargets.length > 0) {
+          await Promise.allSettled(
+            regularTargets.map((target) =>
+              deployToSingleTarget(hostStore, job, target, currentStaged)
+            )
+          )
+        }
+
+        if (relayTargets.length > 0) {
+          await Promise.allSettled(
+            relayTargets.map((target) =>
+              deployToSingleTarget(hostStore, job, target, currentStaged)
+            )
+          )
+        }
       }
       if (localTarget) {
         await deployToSingleTarget(hostStore, job, localTarget, staged)

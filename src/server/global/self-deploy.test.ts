@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it } from "vitest"
 import {
   collectGlobalSelfDeploy,
   getSelfDeployJob,
+  partitionRemoteTargetsByRelay,
   readSelfDeployNodeInfo,
   registerSelfDeployEndpoints,
   startSelfDeploySyncJob,
@@ -262,5 +263,54 @@ describe("self-deploy", () => {
     expect(finalJob?.targets[0]?.status).toBe("succeeded")
     expect(finalJob?.targets[0]?.verifiedVersion).toBe("0.0.1+newsha")
     store.close()
+  })
+
+  it("partitionRemoteTargetsByRelay 将担任中转的节点排在第二批，避免提前重启断连", () => {
+    const router = {
+      id: "router",
+      name: "Router",
+      isLocal: false as const,
+      host: "192.168.1.2",
+      port: 51510,
+    }
+    const ali = {
+      id: "ali",
+      name: "ali-server",
+      isLocal: false as const,
+      host: "10.100.0.5",
+      port: 51510,
+    }
+    const dedione = {
+      id: "dedione",
+      name: "dedione",
+      isLocal: false as const,
+      host: "10.100.0.1",
+      port: 51510,
+    }
+    const debian = {
+      id: "debian",
+      name: "debian-e3",
+      isLocal: false as const,
+      host: "192.168.1.82",
+      port: 51510,
+    }
+
+    const relayMap = new Map<string, string | null>([
+      ["router", null],
+      ["ali", "http://192.168.1.2:51510"],
+      ["dedione", "http://192.168.1.2:51510"],
+      ["debian", null],
+    ])
+
+    const { regularTargets, relayTargets } = partitionRemoteTargetsByRelay(
+      [router, ali, dedione, debian],
+      relayMap
+    )
+    expect(regularTargets.map((t) => t.id)).toEqual([
+      "ali",
+      "dedione",
+      "debian",
+    ])
+    expect(relayTargets.map((t) => t.id)).toEqual(["router"])
   })
 })
