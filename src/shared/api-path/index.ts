@@ -225,6 +225,10 @@ export const ApiPath = {
   piLabSession: `${API_BASE}/pi/lab/session`,
   piProvider: `${API_BASE}/pi/providers/:providerId`,
   piProviderApiKey: `${API_BASE}/pi/providers/:providerId/api-key`,
+  /** Pi 的 gemini-decisions 扩展配置、密钥读取与在线判定测试。 */
+  piDecisions: `${API_BASE}/pi/decisions`,
+  piDecisionsApiKey: `${API_BASE}/pi/decisions/api-key`,
+  piDecisionsTest: `${API_BASE}/pi/decisions/test`,
   /** freewind-pi-harness 的 pi-daemon 本地服务与它托管的 Pi 进程。 */
   piDaemonStatus: `${API_BASE}/pi-daemon/status`,
   piDaemonProcesses: `${API_BASE}/pi-daemon/processes`,

@@ -16,6 +16,11 @@ import {
   PiBenchmarkListSchema,
   PiBenchmarkRequestSchema,
   PiBenchmarkResultSchema,
+  PiDecisionsApiKeySchema,
+  PiDecisionsConfigMutationSchema,
+  PiDecisionsConfigResponseSchema,
+  PiDecisionsTestRequestSchema,
+  PiDecisionsTestResponseSchema,
   PiModelsResponseSchema,
   PiProviderApiKeySchema,
   PiProviderDeleteBodySchema,
@@ -198,6 +203,50 @@ export const piRoutes = {
     },
     responses: {
       204: noContent("已删除供应商"),
+      ...publicErrorResponses,
+    },
+  }),
+  getPiDecisions: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.piDecisions),
+    summary: "获取 Gemini Decisions 扩展配置与状态",
+    responses: {
+      200: jsonContent(
+        PiDecisionsConfigResponseSchema,
+        "Gemini Decisions 配置与状态"
+      ),
+      ...publicErrorResponses,
+    },
+  }),
+  savePiDecisions: createRoute({
+    method: "put",
+    path: toOpenApiPath(ApiPath.piDecisions),
+    summary: "保存 Gemini Decisions 扩展配置",
+    request: { body: jsonBody(PiDecisionsConfigMutationSchema) },
+    responses: {
+      200: jsonContent(
+        PiDecisionsConfigResponseSchema,
+        "已保存 Gemini Decisions 配置"
+      ),
+      ...publicErrorResponses,
+    },
+  }),
+  readPiDecisionsApiKey: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.piDecisionsApiKey),
+    summary: "读取 Gemini Decisions API Key",
+    responses: {
+      200: jsonContent(PiDecisionsApiKeySchema, "Gemini Decisions API Key"),
+      ...publicErrorResponses,
+    },
+  }),
+  testPiDecisions: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.piDecisionsTest),
+    summary: "测试 Gemini Decisions 在线判定",
+    request: { body: jsonBody(PiDecisionsTestRequestSchema) },
+    responses: {
+      200: jsonContent(PiDecisionsTestResponseSchema, "判定结果与耗时"),
       ...publicErrorResponses,
     },
   }),

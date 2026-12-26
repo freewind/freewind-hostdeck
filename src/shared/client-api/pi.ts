@@ -2,6 +2,10 @@ import type {
   PiBenchmarkList,
   PiBenchmarkRequest,
   PiBenchmarkResult,
+  PiDecisionsConfigMutation,
+  PiDecisionsConfigResponse,
+  PiDecisionsTestRequest,
+  PiDecisionsTestResponse,
   PiModelsResponse,
   PiProviderInput,
   PiSettingsInput,
@@ -152,4 +156,28 @@ export const deletePiProvider = async (input: {
       param: { providerId: input.providerId },
       json: input,
     })
+  )
+
+export const fetchPiDecisions = async (): Promise<PiDecisionsConfigResponse> =>
+  unwrapResponse<PiDecisionsConfigResponse>(await piApi.api.pi.decisions.$get())
+
+export const savePiDecisions = async (
+  input: PiDecisionsConfigMutation
+): Promise<PiDecisionsConfigResponse> =>
+  unwrapResponse<PiDecisionsConfigResponse>(
+    await piApi.api.pi.decisions.$put({ json: input })
+  )
+
+export const fetchPiDecisionsApiKey = async (): Promise<{
+  apiKey: string | null
+}> =>
+  unwrapResponse<{ apiKey: string | null }>(
+    await piApi.api.pi.decisions["api-key"].$get()
+  )
+
+export const testPiDecisions = async (
+  input: PiDecisionsTestRequest
+): Promise<PiDecisionsTestResponse> =>
+  unwrapResponse<PiDecisionsTestResponse>(
+    await piApi.api.pi.decisions.test.$post({ json: input })
   )

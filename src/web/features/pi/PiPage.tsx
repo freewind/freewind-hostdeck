@@ -30,6 +30,7 @@ import { Bot, Plus } from "lucide-react"
 import { useState } from "react"
 import { BenchmarkHistoryTab } from "./BenchmarkHistoryTab"
 import { buildLatestBenchmarkIndex } from "./benchmark-status"
+import { DecisionsTab } from "./DecisionsTab"
 import { LabTab } from "./LabTab"
 import { ModelDraftDialog } from "./ModelDraftDialog"
 import { PlaygroundTab, type PlaygroundTarget } from "./PlaygroundTab"
@@ -59,6 +60,7 @@ const PI_TAB_LABELS: Record<PiTab, string> = {
   models: "模型",
   history: "测速历史",
   settings: "设置",
+  decisions: "决策模型",
   probe: "能力探测",
   chat: "Playground",
   assistant: "AI助手",
@@ -246,6 +248,8 @@ export const PiPage = () => {
         <SettingsCard />
       ) : activeTab === "settings" ? (
         <SettingsTab />
+      ) : activeTab === "decisions" ? (
+        <DecisionsTab />
       ) : activeTab === "probe" ? (
         <LabTab key={activeTab} mode={activeTab} />
       ) : activeTab === "chat" ? (

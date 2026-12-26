@@ -388,6 +388,11 @@ import type {
   PiBenchmarkResultSchema,
   PiBenchmarkStartSchema,
   PiBenchmarkTaskPayloadSchema,
+  PiDecisionsConfigMutationSchema,
+  PiDecisionsConfigResponseSchema,
+  PiDecisionsQuestionSchema,
+  PiDecisionsTestRequestSchema,
+  PiDecisionsTestResponseSchema,
   PiModelSchema,
   PiModelsResponseSchema,
   PiProviderInputSchema,
@@ -419,6 +424,19 @@ export type PiModelsResponse = z.infer<typeof PiModelsResponseSchema>
 export type PiSettingsResponse = z.infer<typeof PiSettingsResponseSchema>
 export type PiSettingsDocument = z.infer<typeof PiSettingsDocumentSchema>
 export type PiSettingsInput = z.input<typeof PiSettingsMutationSchema>
+export type PiDecisionsQuestion = z.infer<typeof PiDecisionsQuestionSchema>
+export type PiDecisionsConfigResponse = z.infer<
+  typeof PiDecisionsConfigResponseSchema
+>
+export type PiDecisionsConfigMutation = z.input<
+  typeof PiDecisionsConfigMutationSchema
+>
+export type PiDecisionsTestRequest = z.input<
+  typeof PiDecisionsTestRequestSchema
+>
+export type PiDecisionsTestResponse = z.infer<
+  typeof PiDecisionsTestResponseSchema
+>
 export type AiAssistantSettingsResponse = z.infer<
   typeof AiAssistantSettingsResponseSchema
 >

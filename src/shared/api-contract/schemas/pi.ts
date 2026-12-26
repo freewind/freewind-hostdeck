@@ -253,3 +253,63 @@ export const PiSettingsMutationSchema = z
       .default([]),
   })
   .catchall(JsonValueSchema)
+
+export const PiDecisionsQuestionSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("noul"),
+    instructions: z.string().min(1).max(4096),
+    criteria: z
+      .object({
+        true_description: z.string().max(1024).optional(),
+        false_description: z.string().max(1024).optional(),
+      })
+      .optional(),
+  }),
+  z.object({
+    type: z.literal("choice"),
+    instructions: z.string().min(1).max(4096),
+    criteria: z.record(z.string(), z.string()),
+  }),
+  z.object({
+    type: z.literal("score"),
+    instructions: z.string().min(1).max(4096),
+    criteria: z.array(z.string().min(1)).min(2).max(255),
+  }),
+])
+
+export const PiDecisionsConfigResponseSchema = z.object({
+  installed: z.boolean(),
+  configured: z.boolean(),
+  extensionDir: z.string(),
+  configPath: z.string(),
+  endpoint: z.string(),
+  model: z.string(),
+  hasApiKey: z.boolean(),
+  apiKeyPreview: z.string().optional(),
+  signature: z.string().nullable(),
+  updatedAt: z.number(),
+})
+
+export const PiDecisionsConfigMutationSchema = z.object({
+  endpoint: z.string().url().max(2048),
+  model: z.string().min(1).max(256),
+  apiKey: z.string().max(8192).optional(),
+  clearApiKey: z.boolean().optional(),
+  signature: z.string().length(64).nullable().optional(),
+})
+
+export const PiDecisionsApiKeySchema = z.object({
+  apiKey: z.string().nullable(),
+})
+
+export const PiDecisionsTestRequestSchema = z.object({
+  input: z.string().min(1).max(65_536),
+  questions: z.record(z.string(), PiDecisionsQuestionSchema),
+})
+
+export const PiDecisionsTestResponseSchema = z.object({
+  model: z.string(),
+  elapsedMs: z.number().nonnegative(),
+  answers: z.record(z.string(), JsonValueSchema),
+  usage: z.record(z.string(), JsonValueSchema).optional(),
+})

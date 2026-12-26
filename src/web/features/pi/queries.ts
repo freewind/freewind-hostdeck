@@ -6,6 +6,7 @@ export const piKeys = {
   all: ["pi"] as const,
   models: () => [...piKeys.all, "models"] as const,
   benchmarks: () => [...piKeys.all, "benchmarks"] as const,
+  decisions: () => [...piKeys.all, "decisions"] as const,
 }
 
 /** 单次测速的服务端上限 60 秒加 5 秒结算宽限，与 server/pi/benchmark.ts 一致。 */

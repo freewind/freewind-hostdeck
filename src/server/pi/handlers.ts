@@ -29,6 +29,12 @@ import {
   updatePiProvider,
 } from "./config"
 import {
+  getPiDecisionsConfig,
+  readPiDecisionsApiKey,
+  savePiDecisionsConfig,
+  testPiDecisionsConfig,
+} from "./decisions"
+import {
   cancelLabRun,
   clearLabSession,
   labTarget,
@@ -237,6 +243,36 @@ export const createPiApp = (runtime: TaskRuntime) =>
       try {
         deletePiBenchmarks(body)
         return c.body(null, 204)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(piRoutes.getPiDecisions, async (c) => {
+      try {
+        return c.json(await getPiDecisionsConfig(), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(piRoutes.savePiDecisions, async (c) => {
+      const body = c.req.valid("json")
+      try {
+        return c.json(await savePiDecisionsConfig(body), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(piRoutes.readPiDecisionsApiKey, async (c) => {
+      try {
+        return c.json(await readPiDecisionsApiKey(), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(piRoutes.testPiDecisions, async (c) => {
+      const body = c.req.valid("json")
+      try {
+        return c.json(await testPiDecisionsConfig(body), 200)
       } catch (error) {
         return respondPublicError(c, error)
       }

@@ -5,6 +5,7 @@ export const PI_TABS = [
   "models",
   "history",
   "settings",
+  "decisions",
   "probe",
   "chat",
   "assistant",
