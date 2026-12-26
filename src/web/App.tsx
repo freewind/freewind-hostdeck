@@ -67,6 +67,7 @@ import {
   type GlobalPageKey,
   resolveGlobalPageKey,
 } from "@web/features/global/pages"
+import { GooglePage } from "@web/features/google/GooglePage"
 import { HackintoshPage } from "@web/features/hackintosh/HackintoshPage"
 import { HardwarePage } from "@web/features/hardware/HardwarePage"
 import { GlobalHostsPage } from "@web/features/hosts/GlobalHostsPage"
@@ -835,6 +836,7 @@ export const App = () => {
                         <PiDaemonPage />
                       ) : null}
                       {effectiveFeature === "gemini" ? <GeminiPage /> : null}
+                      {effectiveFeature === "google" ? <GooglePage /> : null}
                       {effectiveFeature === "flclash" ? <FlClashPage /> : null}
                       {effectiveFeature === "docker" ? <DockerPage /> : null}
                       {effectiveFeature === "android" ? <AndroidPage /> : null}
