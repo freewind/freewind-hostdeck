@@ -190,7 +190,7 @@ export const createApp = (injected?: {
     createFirewallApp(),
     createWireguardApp(hostStore),
     createGlobalApp(hostStore),
-    createSpeedtestApp(),
+    createSpeedtestApp(hostStore),
     createFlClashApp(),
     createMihomoTrafficApp(),
     createDashboardApp(),

@@ -1,4 +1,9 @@
 import { createDomainApp } from "@server/common/hono"
+import {
+  type FetchHostWithRelayOptions,
+  fetchHostWithRelay,
+  getCachedRelayOrigin,
+} from "@server/hosts/relay"
 import type { HostStore } from "@server/hosts/store"
 import type {
   GlobalSpeedtestBody,
@@ -63,119 +68,137 @@ const formatError = (error: unknown): string => {
 }
 
 const measureHttpPing = async (
+  hostStore: HostStore,
   targetHost: string,
   targetPort: number,
   pingCount: number
-): Promise<number[]> => {
+): Promise<{ samples: number[]; relayOrigin: string | null }> => {
   const url = buildProxyTargetUrl(targetHost, targetPort, ApiPath.health)
+  const hadCachedRelay = getCachedRelayOrigin(new URL(url).origin) !== null
   const samples: number[] = []
-  for (let i = 0; i < pingCount; i += 1) {
-    const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), PING_TIMEOUT_MS)
+  let relayOrigin: string | null = null
+  let remaining = pingCount
+  let usedProbe = false
+
+  while (remaining > 0) {
     const started = performance.now()
     try {
-      const res = await fetch(url, { method: "GET", signal: controller.signal })
-      await res.arrayBuffer()
-      if (res.ok) {
-        samples.push(Math.round((performance.now() - started) * 10) / 10)
+      const result = await fetchHostWithRelay(hostStore, url, {
+        method: "GET",
+        timeoutMs: PING_TIMEOUT_MS,
+        ...(relayOrigin ? { forceRelayOrigin: relayOrigin } : {}),
+      })
+      await result.response.arrayBuffer()
+      if (!result.response.ok) {
+        remaining -= 1
+        continue
       }
+      if (!usedProbe && !hadCachedRelay && result.relayOrigin) {
+        // 首次直连失败回退中转时包含了探测超时，丢弃该样本并用已发现中转重测真实延迟
+        usedProbe = true
+        relayOrigin = result.relayOrigin
+        continue
+      }
+      usedProbe = true
+      relayOrigin = result.relayOrigin
+      samples.push(Math.round((performance.now() - started) * 10) / 10)
     } catch {
       // 单次丢包/超时忽略，全部失败时返回空数组
-    } finally {
-      clearTimeout(timer)
     }
+    remaining -= 1
   }
-  return samples
+  return { samples, relayOrigin }
 }
 
 const measureDownload = async (
+  hostStore: HostStore,
   targetHost: string,
   targetPort: number,
-  bytes: number
+  bytes: number,
+  relayOrigin: string | null
 ): Promise<SpeedtestTransfer> => {
   const url = buildProxyTargetUrl(
     targetHost,
     targetPort,
     `${ApiPath.speedtestDownload}?bytes=${bytes}`
   )
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), TRANSFER_TIMEOUT_MS)
   const started = performance.now()
-  try {
-    const res = await fetch(url, { method: "GET", signal: controller.signal })
-    if (res.status === 404) {
-      throw new Error("目标主机版本较旧，不支持下载测速接口")
-    }
-    if (!res.ok || !res.body) {
-      throw new Error(`下载测速接口返回 HTTP ${res.status}`)
-    }
-    const reader = res.body.getReader()
-    let received = 0
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
-      received += value.byteLength
-    }
-    return calcTransfer(received, performance.now() - started)
-  } finally {
-    clearTimeout(timer)
+  const { response: res } = await fetchHostWithRelay(hostStore, url, {
+    method: "GET",
+    timeoutMs: TRANSFER_TIMEOUT_MS,
+    ...(relayOrigin ? { forceRelayOrigin: relayOrigin } : {}),
+  })
+  if (res.status === 404) {
+    throw new Error("目标主机版本较旧，不支持下载测速接口")
   }
+  if (!res.ok || !res.body) {
+    throw new Error(`下载测速接口返回 HTTP ${res.status}`)
+  }
+  const reader = res.body.getReader()
+  let received = 0
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+    received += value.byteLength
+  }
+  return calcTransfer(received, performance.now() - started)
 }
 
 const measureUpload = async (
+  hostStore: HostStore,
   targetHost: string,
   targetPort: number,
-  bytes: number
+  bytes: number,
+  relayOrigin: string | null
 ): Promise<SpeedtestTransfer> => {
   const url = buildProxyTargetUrl(
     targetHost,
     targetPort,
     ApiPath.speedtestUpload
   )
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), TRANSFER_TIMEOUT_MS)
   const started = performance.now()
-  try {
-    const init: RequestInit & { duplex: "half" } = {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/octet-stream",
-        "Content-Length": String(bytes),
-      },
-      body: createPayloadStream(bytes),
-      duplex: "half",
-      signal: controller.signal,
-    }
-    const res = await fetch(url, init)
-    if (res.status === 404) {
-      throw new Error("目标主机版本较旧，不支持上传测速接口")
-    }
-    if (!res.ok) {
-      throw new Error(`上传测速接口返回 HTTP ${res.status}`)
-    }
-    const data = (await res.json()) as { bytes?: number }
-    const confirmedBytes =
-      typeof data.bytes === "number" && data.bytes > 0 ? data.bytes : bytes
-    return calcTransfer(confirmedBytes, performance.now() - started)
-  } finally {
-    clearTimeout(timer)
+  const init: FetchHostWithRelayOptions & { duplex: "half" } = {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/octet-stream",
+      "Content-Length": String(bytes),
+    },
+    body: createPayloadStream(bytes),
+    duplex: "half",
+    timeoutMs: TRANSFER_TIMEOUT_MS,
+    ...(relayOrigin ? { forceRelayOrigin: relayOrigin } : {}),
   }
+  const { response: res } = await fetchHostWithRelay(hostStore, url, init)
+  if (res.status === 404) {
+    throw new Error("目标主机版本较旧，不支持上传测速接口")
+  }
+  if (!res.ok) {
+    throw new Error(`上传测速接口返回 HTTP ${res.status}`)
+  }
+  const data = (await res.json()) as { bytes?: number }
+  const confirmedBytes =
+    typeof data.bytes === "number" && data.bytes > 0 ? data.bytes : bytes
+  return calcTransfer(confirmedBytes, performance.now() - started)
 }
 
-const runDirectSpeedtest = async (params: {
-  sourceHostId: string
-  sourceName: string
-  targetHostId: string
-  targetName: string
-  targetHost: string
-  targetPort: number
-  bytes: number
-  pingCount: number
-  pingOnly: boolean
-}): Promise<GlobalSpeedtestResult> => {
+const runDirectSpeedtest = async (
+  hostStore: HostStore,
+  params: {
+    sourceHostId: string
+    sourceName: string
+    targetHostId: string
+    targetName: string
+    targetHost: string
+    targetPort: number
+    bytes: number
+    pingCount: number
+    pingOnly: boolean
+  }
+): Promise<GlobalSpeedtestResult> => {
   const testedAt = Date.now()
   const targetAddress = `${params.targetHost}:${params.targetPort}`
-  const pingSamplesMs = await measureHttpPing(
+  const { samples: pingSamplesMs, relayOrigin } = await measureHttpPing(
+    hostStore,
     params.targetHost,
     params.targetPort,
     params.pingCount
@@ -231,9 +254,11 @@ const runDirectSpeedtest = async (params: {
 
   try {
     download = await measureDownload(
+      hostStore,
       params.targetHost,
       params.targetPort,
-      params.bytes
+      params.bytes,
+      relayOrigin
     )
   } catch (error) {
     errors.push(`下载失败：${formatError(error)}`)
@@ -241,9 +266,11 @@ const runDirectSpeedtest = async (params: {
 
   try {
     upload = await measureUpload(
+      hostStore,
       params.targetHost,
       params.targetPort,
-      params.bytes
+      params.bytes,
+      relayOrigin
     )
   } catch (error) {
     errors.push(`上传失败：${formatError(error)}`)
@@ -267,7 +294,7 @@ const runDirectSpeedtest = async (params: {
 }
 
 /** 挂在每个 HostDeck 节点上的流式测速端点（无磁盘 IO、不占用大块内存）。 */
-export const createSpeedtestApp = () => {
+export const createSpeedtestApp = (hostStore: HostStore) => {
   const app = createDomainApp()
 
   app.get(ApiPath.speedtestDownload, (c) => {
@@ -316,7 +343,7 @@ export const createSpeedtestApp = () => {
       if (!payload.targetHost || !Number.isInteger(payload.targetPort)) {
         return c.json({ message: "缺少目标主机地址或端口" }, 400)
       }
-      const result = await runDirectSpeedtest({
+      const result = await runDirectSpeedtest(hostStore, {
         sourceHostId: payload.sourceHostId ?? LOCAL_HOST_ID,
         sourceName: payload.sourceName ?? "remote",
         targetHostId: payload.targetHostId ?? "target",
@@ -355,7 +382,7 @@ export const executeGlobalSpeedtest = async (
   }
 
   if (body.sourceHostId === LOCAL_HOST_ID) {
-    const data = await runDirectSpeedtest({
+    const data = await runDirectSpeedtest(hostStore, {
       sourceHostId: LOCAL_HOST_ID,
       sourceName: local.displayName,
       targetHostId: target.id,
@@ -379,10 +406,26 @@ export const executeGlobalSpeedtest = async (
     source.port,
     ApiPath.speedtestRun
   )
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), REMOTE_RUN_TIMEOUT_MS)
+  const sourceOrigin = new URL(url).origin
+  let forceRelayOrigin = getCachedRelayOrigin(sourceOrigin) ?? undefined
+  if (!forceRelayOrigin) {
+    // 无缓存时先用幂等 /api/health 探测是否需走 1 跳中转，避免 POST 直连超时后不能安全重试
+    try {
+      const probe = await fetchHostWithRelay(
+        hostStore,
+        buildProxyTargetUrl(source.host, source.port, ApiPath.health),
+        { method: "GET", timeoutMs: PING_TIMEOUT_MS }
+      )
+      void probe.response.body?.cancel().catch(() => {})
+      if (probe.relayOrigin) {
+        forceRelayOrigin = probe.relayOrigin
+      }
+    } catch {
+      // 探测失败仍按原路径请求，由下方错误分支返回原因
+    }
+  }
   try {
-    const res = await fetch(url, {
+    const { response: res } = await fetchHostWithRelay(hostStore, url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -396,7 +439,8 @@ export const executeGlobalSpeedtest = async (
         pingCount: body.pingCount,
         pingOnly: body.pingOnly,
       }),
-      signal: controller.signal,
+      timeoutMs: REMOTE_RUN_TIMEOUT_MS,
+      ...(forceRelayOrigin ? { forceRelayOrigin } : {}),
     })
     if (res.status === 404) {
       return {
@@ -460,7 +504,5 @@ export const executeGlobalSpeedtest = async (
         error: `无法联系源主机：${formatError(error)}`,
       },
     }
-  } finally {
-    clearTimeout(timer)
   }
 }
