@@ -1080,8 +1080,8 @@ export const GoogleLivePage = ({
   ]
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
         <Select
           value={effectiveEmail || null}
           onValueChange={(next) => {
@@ -1139,17 +1139,16 @@ export const GoogleLivePage = ({
         ) : null}
       </div>
 
-      <div className="overflow-hidden rounded-lg border">
-        <RichTable
-          rows={rows}
-          columns={columns}
-          getRowKey={(row) => row.def.key}
-          expandedRowKeys={expandedKeys}
-          renderExpandedRow={renderExpandedDetails}
-          onRowClick={(row) => toggleExpand(row.def.key)}
-          emptyText="没有匹配的数据项。"
-        />
-      </div>
+      <RichTable
+        rows={rows}
+        columns={columns}
+        getRowKey={(row) => row.def.key}
+        expandedRowKeys={expandedKeys}
+        renderExpandedRow={renderExpandedDetails}
+        onRowClick={(row) => toggleExpand(row.def.key)}
+        className="min-h-0 flex-1"
+        emptyText="没有匹配的数据项。"
+      />
     </div>
   )
 }
