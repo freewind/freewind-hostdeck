@@ -52,7 +52,6 @@ import {
 } from "@freewind-ui/primitives/tooltip"
 import type { DockerImage } from "@shared/api-contract"
 import { formatBytes, formatTimestamp } from "@shared/format"
-import { ActionButton } from "@web/components/custom/ActionButton"
 import { useDockerImages } from "@web/features/docker/useDocker"
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
@@ -193,23 +192,23 @@ export const ImageList = () => {
             <AlertDialogCancel disabled={submission.busy}>
               取消
             </AlertDialogCancel>
-            <ActionButton
+            <Button
               variant="destructive"
-              busy={submission.busy}
-              busyLabel="正在删除…"
+              loading={submission.busy}
+              loadingLabel="正在删除…"
               onClick={() => confirmRemove()}
             >
               删除镜像 {pending ? imageLabelOf(pending) : ""}
-            </ActionButton>
+            </Button>
             {pending && pending.containers > 0 ? (
-              <ActionButton
+              <Button
                 variant="destructive"
-                busy={submission.busy}
-                busyLabel="正在强制删除…"
+                loading={submission.busy}
+                loadingLabel="正在强制删除…"
                 onClick={() => confirmRemove(true)}
               >
                 强制删除镜像 {imageLabelOf(pending)}
-              </ActionButton>
+              </Button>
             ) : null}
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -275,9 +274,9 @@ const PullImageDialog = (props: {
           >
             取消
           </Button>
-          <ActionButton
-            busy={props.busy}
-            busyLabel="正在提交…"
+          <Button
+            loading={props.busy}
+            loadingLabel="正在提交…"
             disabled={props.busy}
             onClick={() => {
               setTouched(true)
@@ -286,7 +285,7 @@ const PullImageDialog = (props: {
             }}
           >
             开始拉取
-          </ActionButton>
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

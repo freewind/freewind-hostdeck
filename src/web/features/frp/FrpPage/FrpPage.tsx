@@ -1,4 +1,6 @@
 import { CodeBlock } from "@freewind-ui/components/code-block"
+import { PageHeader } from "@freewind-ui/components/page-header"
+import { PopConfirm } from "@freewind-ui/components/pop-confirm"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
@@ -37,9 +39,6 @@ import {
 } from "@freewind-ui/primitives/tooltip"
 import type { FrpProxy, FrpProxyType } from "@shared/api-contract"
 import { formatTimestamp } from "@shared/format"
-import { ActionButton } from "@web/components/custom/ActionButton"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import { useFrp } from "@web/features/frp/useFrp"
 import { useEditProtection } from "@web/hooks/use-edit-protection"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
@@ -97,28 +96,19 @@ export const FrpPage = () => {
   const model = useFrp()
   const isDesktop = useIsDesktop()
   const [formOpen, setFormOpen] = useState(false)
-  const [discardOpen, setDiscardOpen] = useState(false)
-  const [stopConfirmOpen, setStopConfirmOpen] = useState(false)
   const [editing, setEditing] = useState<FrpProxy | null>(null)
   // 服务端详情与配置预览默认收起：首屏留给隧道列表
   const [serverOpen, setServerOpen] = useState(false)
   const [previewOpen, setPreviewOpen] = useState(false)
   useEditProtection(model.dirty || formOpen)
 
-  useHistoryOverlay(formOpen || discardOpen || stopConfirmOpen, () => {
-    setDiscardOpen(false)
-    setStopConfirmOpen(false)
+  useHistoryOverlay(formOpen, () => {
     setFormOpen(false)
     setEditing(null)
   })
 
   const server = model.server
   const launchCommand = server ? launchCommandOf(server) : ""
-
-  const confirmStopService = async (): Promise<void> => {
-    const ok = await model.controlService("stop")
-    if (ok) setStopConfirmOpen(false)
-  }
 
   const openCreate = () => {
     if (model.saving) return
@@ -178,55 +168,63 @@ export const FrpPage = () => {
               <Plus />
               新增隧道
             </Button>
-            <ActionButton
+            <Button
               variant="outline"
               size="sm"
-              busy={model.probing}
-              busyLabel="探测中…"
+              loading={model.probing}
+              loadingLabel="探测中…"
               onClick={() => void model.probeAll()}
             >
               <Radar />
               探测全部
-            </ActionButton>
+            </Button>
             {server ? (
               server.state === "running" ? (
                 <>
-                  <ActionButton
+                  <Button
                     variant="outline"
                     size="sm"
-                    busy={model.serviceBusy}
-                    busyLabel="处理中…"
+                    loading={model.serviceBusy}
+                    loadingLabel="处理中…"
                     disabled={model.saving}
                     onClick={() => void model.controlService("restart")}
                   >
                     <RotateCcw />
                     重启服务
-                  </ActionButton>
-                  <ActionButton
-                    variant="outline"
-                    size="sm"
-                    className="text-destructive"
-                    busy={model.serviceBusy}
-                    busyLabel="停止中…"
-                    disabled={model.saving}
-                    onClick={() => setStopConfirmOpen(true)}
+                  </Button>
+                  <PopConfirm
+                    title="停止 frpc 服务？"
+                    actionLabel="停止服务"
+                    variant="destructive"
+                    onConfirm={async () => {
+                      await model.controlService("stop")
+                    }}
                   >
-                    <Square />
-                    停止服务
-                  </ActionButton>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="text-destructive"
+                      loading={model.serviceBusy}
+                      loadingLabel="停止中…"
+                      disabled={model.saving}
+                    >
+                      <Square />
+                      停止服务
+                    </Button>
+                  </PopConfirm>
                 </>
               ) : (
-                <ActionButton
+                <Button
                   variant="outline"
                   size="sm"
-                  busy={model.serviceBusy}
-                  busyLabel="启动中…"
+                  loading={model.serviceBusy}
+                  loadingLabel="启动中…"
                   disabled={model.saving}
                   onClick={() => void model.controlService("start")}
                 >
                   <Play />
                   启动服务
-                </ActionButton>
+                </Button>
               )
             ) : null}
             <RefreshButton
@@ -463,25 +461,27 @@ export const FrpPage = () => {
           <Badge variant="outline">已保存</Badge>
         )}
         {model.dirty ? (
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={model.saving}
-            onClick={() => setDiscardOpen(true)}
+          <PopConfirm
+            title="放弃未保存的改动并重新读取？"
+            actionLabel="放弃并重新读取"
+            variant="destructive"
+            onConfirm={model.discardDraft}
           >
-            放弃草稿
-          </Button>
+            <Button variant="outline" size="sm" disabled={model.saving}>
+              放弃草稿
+            </Button>
+          </PopConfirm>
         ) : null}
-        <ActionButton
+        <Button
           className="ml-auto"
-          busy={model.saving}
-          busyLabel="保存中…"
+          loading={model.saving}
+          loadingLabel="保存中…"
           disabled={!model.dirty || formOpen}
           onClick={model.save}
         >
           <CloudCheck />
           保存
-        </ActionButton>
+        </Button>
       </div>
 
       {formOpen ? (
@@ -499,25 +499,6 @@ export const FrpPage = () => {
           }}
         />
       ) : null}
-
-      <ConfirmMenu
-        open={discardOpen}
-        onOpenChange={setDiscardOpen}
-        actionText="放弃并重新读取"
-        variant="destructive"
-        onConfirm={() => {
-          setDiscardOpen(false)
-          void model.discardDraft()
-        }}
-      />
-      <ConfirmMenu
-        open={stopConfirmOpen}
-        onOpenChange={setStopConfirmOpen}
-        actionText="停止服务"
-        variant="destructive"
-        busy={model.serviceBusy}
-        onConfirm={() => void confirmStopService()}
-      />
     </div>
   )
 }

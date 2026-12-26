@@ -1,4 +1,5 @@
 import { IdeaEditor } from "@freewind-ui/components/idea-editor"
+import { PopConfirm } from "@freewind-ui/components/pop-confirm"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   Combobox,
@@ -20,7 +21,6 @@ import { Input } from "@freewind-ui/primitives/input"
 import { Label } from "@freewind-ui/primitives/label"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import type { AiCallPersona } from "@shared/api-contract"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { usePiModelDirectory } from "@web/features/ai-assistant/queries"
 import {
   BARE_IDEA_EDITOR_FEATURES,
@@ -83,7 +83,6 @@ export const CallPersonaDialog = (props: {
   const keymap = useEditorKeymapStore((s) => s.keymap)
   const setKeymap = useEditorKeymapStore((s) => s.setKeymap)
   const [draft, setDraft] = useState<Draft | null>(null)
-  const [pendingDelete, setPendingDelete] = useState<AiCallPersona | null>(null)
 
   const providers = models.data?.providers ?? []
   const options: ModelOption[] = providers.flatMap((entry) =>
@@ -132,157 +131,158 @@ export const CallPersonaDialog = (props: {
   const list = personas.data?.personas ?? []
 
   return (
-    <>
-      <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>通话角色</DialogTitle>
-            <DialogDescription>
-              每个角色有自己的提示词与模型。开始通话时选一个。
-            </DialogDescription>
-          </DialogHeader>
+    <Dialog open={props.open} onOpenChange={props.onOpenChange}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>通话角色</DialogTitle>
+          <DialogDescription>
+            每个角色有自己的提示词与模型。开始通话时选一个。
+          </DialogDescription>
+        </DialogHeader>
 
-          {personas.isPending ? (
-            <Skeleton className="h-24 w-full" />
-          ) : (
-            <div className="flex max-h-64 flex-col gap-2 overflow-y-auto">
-              {list.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  还没有角色。新建一个才能开始通话。
-                </p>
-              ) : (
-                list.map((persona) => (
-                  <div
-                    key={persona.id}
-                    className="flex items-center gap-2 rounded-lg border px-3 py-2"
+        {personas.isPending ? (
+          <Skeleton className="h-24 w-full" />
+        ) : (
+          <div className="flex max-h-64 flex-col gap-2 overflow-y-auto">
+            {list.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                还没有角色。新建一个才能开始通话。
+              </p>
+            ) : (
+              list.map((persona) => (
+                <div
+                  key={persona.id}
+                  className="flex items-center gap-2 rounded-lg border px-3 py-2"
+                >
+                  <button
+                    type="button"
+                    className="flex min-w-0 flex-1 flex-col text-left"
+                    onClick={() => setDraft(draftOf(persona))}
                   >
-                    <button
-                      type="button"
-                      className="flex min-w-0 flex-1 flex-col text-left"
-                      onClick={() => setDraft(draftOf(persona))}
-                    >
-                      <span className="truncate text-sm font-medium">
-                        {persona.name}
-                      </span>
-                      <span className="truncate text-xs text-muted-foreground">
-                        {persona.modelId ?? "未设置模型"}
-                      </span>
-                    </button>
+                    <span className="truncate text-sm font-medium">
+                      {persona.name}
+                    </span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {persona.modelId ?? "未设置模型"}
+                    </span>
+                  </button>
+                  <PopConfirm
+                    title={`删除角色「${persona.name}」？`}
+                    actionLabel="删除"
+                    variant="destructive"
+                    onConfirm={() =>
+                      new Promise<void>((resolve, reject) => {
+                        remove.mutate(persona.id, {
+                          onSuccess: () => {
+                            toast.success("角色已删除")
+                            resolve()
+                          },
+                          onError: (error) => {
+                            toast.error(
+                              error instanceof Error
+                                ? error.message
+                                : "删除失败"
+                            )
+                            reject(error)
+                          },
+                        })
+                      })
+                    }
+                  >
                     <Button
                       size="sm"
                       variant="ghost"
                       aria-label={`删除 ${persona.name}`}
-                      onClick={() => setPendingDelete(persona)}
                     >
                       <Trash2 aria-hidden />
                     </Button>
-                  </div>
-                ))
-              )}
-            </div>
-          )}
+                  </PopConfirm>
+                </div>
+              ))
+            )}
+          </div>
+        )}
 
-          {form ? (
-            <div className="flex flex-col gap-3 border-t pt-3">
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="persona-name">名称</Label>
-                <Input
-                  id="persona-name"
-                  value={form.name}
-                  onChange={(event) =>
-                    setDraft({ ...form, name: event.target.value })
-                  }
-                  placeholder="比如：闲聊、英语练习、代码顾问"
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label>模型</Label>
-                <Combobox
-                  value={selected?.label ?? ""}
-                  onValueChange={(label) => {
-                    const option = options.find((item) => item.label === label)
-                    if (!option) return
-                    setDraft({
-                      ...form,
-                      providerId: option.providerId,
-                      modelId: option.modelId,
-                    })
-                  }}
-                >
-                  <ComboboxInput placeholder="选择模型" />
-                  <ComboboxContent>
-                    <ComboboxList>
-                      {options.map((option) => (
-                        <ComboboxItem key={option.label} value={option.label}>
-                          {option.label}
-                        </ComboboxItem>
-                      ))}
-                    </ComboboxList>
-                    <ComboboxEmpty>没有可用模型</ComboboxEmpty>
-                  </ComboboxContent>
-                </Combobox>
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="persona-prompt">提示词</Label>
-                <IdeaEditor
-                  id="persona-prompt"
-                  value={form.systemPrompt}
-                  defaultLanguage="markdown"
-                  plugins={getSharedIdeaEditorPlugins()}
-                  features={BARE_IDEA_EDITOR_FEATURES}
-                  keymapLayout="none"
-                  keymap={keymap}
-                  onKeymapChange={setKeymap}
-                  height={160}
-                  onValueChange={(value) =>
-                    setDraft({ ...form, systemPrompt: value })
-                  }
-                  placeholder="这个角色是谁、用什么语气、擅长聊什么"
-                />
-              </div>
+        {form ? (
+          <div className="flex flex-col gap-3 border-t pt-3">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="persona-name">名称</Label>
+              <Input
+                id="persona-name"
+                value={form.name}
+                onChange={(event) =>
+                  setDraft({ ...form, name: event.target.value })
+                }
+                placeholder="比如：闲聊、英语练习、代码顾问"
+              />
             </div>
-          ) : null}
-
-          <DialogFooter>
-            {form ? (
-              <Button
-                variant="ghost"
-                onClick={() => setDraft(null)}
-                className="mr-auto"
+            <div className="flex flex-col gap-1.5">
+              <Label>模型</Label>
+              <Combobox
+                value={selected?.label ?? ""}
+                onValueChange={(label) => {
+                  const option = options.find((item) => item.label === label)
+                  if (!option) return
+                  setDraft({
+                    ...form,
+                    providerId: option.providerId,
+                    modelId: option.modelId,
+                  })
+                }}
               >
-                取消编辑
-              </Button>
-            ) : null}
-            <Button variant="outline" onClick={() => setDraft(emptyDraft())}>
-              <Plus aria-hidden />
-              新角色
-            </Button>
-            <Button onClick={submit} disabled={!canSave || create.isPending}>
-              保存
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+                <ComboboxInput placeholder="选择模型" />
+                <ComboboxContent>
+                  <ComboboxList>
+                    {options.map((option) => (
+                      <ComboboxItem key={option.label} value={option.label}>
+                        {option.label}
+                      </ComboboxItem>
+                    ))}
+                  </ComboboxList>
+                  <ComboboxEmpty>没有可用模型</ComboboxEmpty>
+                </ComboboxContent>
+              </Combobox>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="persona-prompt">提示词</Label>
+              <IdeaEditor
+                id="persona-prompt"
+                value={form.systemPrompt}
+                defaultLanguage="markdown"
+                plugins={getSharedIdeaEditorPlugins()}
+                features={BARE_IDEA_EDITOR_FEATURES}
+                keymapLayout="none"
+                keymap={keymap}
+                onKeymapChange={setKeymap}
+                height={160}
+                onValueChange={(value) =>
+                  setDraft({ ...form, systemPrompt: value })
+                }
+                placeholder="这个角色是谁、用什么语气、擅长聊什么"
+              />
+            </div>
+          </div>
+        ) : null}
 
-      <ConfirmMenu
-        open={pendingDelete !== null}
-        onOpenChange={(open) => {
-          if (!open) setPendingDelete(null)
-        }}
-        actionText="删除"
-        variant="destructive"
-        busy={remove.isPending}
-        onConfirm={() => {
-          const target = pendingDelete
-          setPendingDelete(null)
-          if (!target) return
-          remove.mutate(target.id, {
-            onSuccess: () => toast.success("角色已删除"),
-            onError: (error) =>
-              toast.error(error instanceof Error ? error.message : "删除失败"),
-          })
-        }}
-      />
-    </>
+        <DialogFooter>
+          {form ? (
+            <Button
+              variant="ghost"
+              onClick={() => setDraft(null)}
+              className="mr-auto"
+            >
+              取消编辑
+            </Button>
+          ) : null}
+          <Button variant="outline" onClick={() => setDraft(emptyDraft())}>
+            <Plus aria-hidden />
+            新角色
+          </Button>
+          <Button onClick={submit} disabled={!canSave || create.isPending}>
+            保存
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }

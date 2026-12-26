@@ -1,3 +1,5 @@
+import { PageHeader } from "@freewind-ui/components/page-header"
+import { PopConfirm } from "@freewind-ui/components/pop-confirm"
 import {
   SortableList,
   SortableListHandle,
@@ -36,11 +38,9 @@ import {
   sortByHostOrder,
 } from "@shared/hosts"
 import { useQueryClient } from "@tanstack/react-query"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { ExpiryDatePicker } from "@web/components/custom/ExpiryDatePicker"
 import { HostIconPicker } from "@web/components/custom/HostIconPicker"
 import { HostNetworkKindPicker } from "@web/components/custom/HostNetworkKindPicker"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import {
   Pencil,
   PlugZap,
@@ -146,9 +146,6 @@ export const GlobalHostsPage = () => {
     null
   )
   const [formError, setFormError] = useState<string | null>(null)
-  const [deletingHost, setDeletingHost] = useState<RemoteHostSummary | null>(
-    null
-  )
   const [testingHostId, setTestingHostId] = useState<string | null>(null)
   const [testResults, setTestResults] = useState<
     Record<string, HostTestResult>
@@ -378,13 +375,13 @@ export const GlobalHostsPage = () => {
     }
   }
 
-  const handleConfirmDelete = async (): Promise<void> => {
-    if (!deletingHost) return
+  const handleConfirmDelete = async (
+    target: RemoteHostSummary
+  ): Promise<void> => {
     try {
-      await deleteHost.mutateAsync(deletingHost.id)
+      await deleteHost.mutateAsync(target.id)
       invalidateAll()
-      toast.success(`已删除主机「${deletingHost.name}」`)
-      setDeletingHost(null)
+      toast.success(`已删除主机「${target.name}」`)
     } catch (error) {
       toast.error(describeError(error))
     }
@@ -597,16 +594,22 @@ export const GlobalHostsPage = () => {
                           >
                             <Pencil className="size-3.5" />
                           </Button>
-                          <Button
-                            type="button"
-                            size="icon-sm"
-                            variant="ghost"
-                            aria-label={`删除 ${item.data.name}`}
-                            title="删除主机"
-                            onClick={() => setDeletingHost(item.data)}
+                          <PopConfirm
+                            title={`删除主机「${item.data.name}」？`}
+                            actionLabel="删除主机"
+                            variant="destructive"
+                            onConfirm={() => handleConfirmDelete(item.data)}
                           >
-                            <Trash2 className="size-3.5" />
-                          </Button>
+                            <Button
+                              type="button"
+                              size="icon-sm"
+                              variant="ghost"
+                              aria-label={`删除 ${item.data.name}`}
+                              title="删除主机"
+                            >
+                              <Trash2 className="size-3.5" />
+                            </Button>
+                          </PopConfirm>
                         </div>
 
                         {probe ? (
@@ -645,17 +648,6 @@ export const GlobalHostsPage = () => {
           onSubmit={handleSubmitForm}
         />
       ) : null}
-
-      <ConfirmMenu
-        open={deletingHost !== null}
-        onOpenChange={(open) => {
-          if (!open && !deleteHost.isPending) setDeletingHost(null)
-        }}
-        actionText="删除主机"
-        variant="destructive"
-        busy={deleteHost.isPending}
-        onConfirm={() => void handleConfirmDelete()}
-      />
     </div>
   )
 }

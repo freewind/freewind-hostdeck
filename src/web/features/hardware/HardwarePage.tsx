@@ -1,3 +1,4 @@
+import { PageHeader } from "@freewind-ui/components/page-header"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
@@ -26,7 +27,6 @@ import {
 import { Separator } from "@freewind-ui/primitives/separator"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import type { HardwareOverview } from "@shared/api-contract"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import { CircuitBoard, Copy, Download } from "lucide-react"
 import type { ReactNode } from "react"
 import {

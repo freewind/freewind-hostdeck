@@ -33,7 +33,6 @@ import type {
   DockerContainerCreateBody,
   DockerImage,
 } from "@shared/api-contract"
-import { ActionButton } from "@web/components/custom/ActionButton"
 import {
   buildCreateBody,
   type CreateFormState,
@@ -425,13 +424,13 @@ export const CreateContainerDialog = (props: CreateContainerDialogProps) => {
           >
             取消
           </Button>
-          <ActionButton
-            busy={props.busy}
-            busyLabel="正在提交…"
+          <Button
+            loading={props.busy}
+            loadingLabel="正在提交…"
             onClick={submit}
           >
             创建并启动
-          </ActionButton>
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -1,3 +1,5 @@
+import { PageHeader } from "@freewind-ui/components/page-header"
+import { ConfirmMenu } from "@freewind-ui/components/pop-confirm"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
@@ -24,8 +26,6 @@ import {
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import type { AppEntry } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import {
   AppWindow,
@@ -281,7 +281,7 @@ export const AppsPage = () => {
       <ConfirmMenu
         open={pending !== null}
         onOpenChange={(open) => !open && setPending(null)}
-        actionText={pending?.kind === "macos-app" ? "移到废纸篓" : "卸载"}
+        actionLabel={pending?.kind === "macos-app" ? "移到废纸篓" : "卸载"}
         variant="destructive"
         busy={uninstallMutation.isPending}
         onConfirm={confirmUninstall}

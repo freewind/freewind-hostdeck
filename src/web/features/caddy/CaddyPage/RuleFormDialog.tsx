@@ -36,7 +36,6 @@ import {
   type CaddyRule,
   type CaddyRuleInput,
 } from "@shared/api-contract"
-import { ActionButton } from "@web/components/custom/ActionButton"
 import {
   BARE_IDEA_EDITOR_FEATURES,
   getSharedIdeaEditorPlugins,
@@ -346,13 +345,13 @@ export const RuleFormDialog = (props: RuleFormDialogProps) => {
           >
             取消
           </Button>
-          <ActionButton
-            busy={props.busy}
-            busyLabel="保存中"
+          <Button
+            loading={props.busy}
+            loadingLabel="保存中"
             onClick={() => void submit()}
           >
             {props.rule === null ? "新增规则" : "保存修改"}
-          </ActionButton>
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

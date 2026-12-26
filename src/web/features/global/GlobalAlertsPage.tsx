@@ -1,3 +1,4 @@
+import { PageHeader } from "@freewind-ui/components/page-header"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
@@ -32,7 +33,6 @@ import {
 } from "@freewind-ui/primitives/empty"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { FEATURE_LABELS, type FeatureKey } from "@shared/features"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import {
   ArrowUpRight,
   CheckCircle2,

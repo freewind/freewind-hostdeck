@@ -1,3 +1,4 @@
+import { ConfirmMenu } from "@freewind-ui/components/pop-confirm"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
@@ -12,7 +13,6 @@ import { Label } from "@freewind-ui/primitives/label"
 import { Switch } from "@freewind-ui/primitives/switch"
 import type { MihomoTrafficStatus } from "@shared/api-contract"
 import { describeError, formatBytes, formatTimestamp } from "@shared/format"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import {
   Database,
   HardDriveDownload,
@@ -330,7 +330,7 @@ export const ManagementTab = ({ status }: ManagementTabProps) => {
         onOpenChange={(open) => {
           if (!open && !purgeMutation.isPending) setPendingPurge(null)
         }}
-        actionText={pendingPurge?.kind === "all" ? "清空全部" : "清理"}
+        actionLabel={pendingPurge?.kind === "all" ? "清空全部" : "清理"}
         variant="destructive"
         busy={purgeMutation.isPending}
         onConfirm={() => void executePurge()}

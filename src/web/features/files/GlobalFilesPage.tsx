@@ -1,3 +1,4 @@
+import { PageHeader } from "@freewind-ui/components/page-header"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import type { FileConflictPolicy } from "@shared/api-contract"
@@ -9,7 +10,6 @@ import {
 } from "@shared/client-api"
 import { LOCAL_HOST_ID, sortByHostOrder } from "@shared/hosts"
 import { useQueryClient } from "@tanstack/react-query"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import { useHostsQuery } from "@web/features/hosts/queries"
 import { useTaskAction } from "@web/hooks/use-task-action"
 import {

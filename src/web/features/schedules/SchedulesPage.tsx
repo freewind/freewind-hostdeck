@@ -1,10 +1,10 @@
+import { PageHeader } from "@freewind-ui/components/page-header"
 import {
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
 } from "@freewind-ui/primitives/tabs"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import { useUrlTab } from "@web/hooks/use-url-tab"
 import { BuiltinSchedulesTab } from "./BuiltinSchedulesTab"
 import { SystemSchedulesTab } from "./SystemSchedulesTab"

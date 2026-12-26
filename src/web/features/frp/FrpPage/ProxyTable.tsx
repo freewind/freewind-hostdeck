@@ -1,3 +1,4 @@
+import { ConfirmSubmenu } from "@freewind-ui/components/pop-confirm"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
@@ -30,7 +31,6 @@ import {
 } from "@freewind-ui/primitives/tooltip"
 import type { FrpProxy } from "@shared/api-contract"
 import { formatTimestamp } from "@shared/format"
-import { ConfirmSubmenu } from "@web/components/custom/ConfirmMenu"
 import type { FrpPageModel } from "@web/features/frp/useFrp"
 import { cn } from "@web/lib/utils"
 import { MoreHorizontal, Pencil, Radar, Trash2 } from "lucide-react"
@@ -169,9 +169,9 @@ export const ProxyTable = (props: ProxyTableProps) => {
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <ConfirmSubmenu
-                      actionText="删除"
+                      actionLabel="删除"
                       variant="destructive"
-                      busy={model.saving}
+                      disabled={model.saving}
                       onConfirm={() => onDelete(proxy)}
                     >
                       <Trash2 />

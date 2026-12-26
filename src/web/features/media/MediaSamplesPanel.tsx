@@ -27,7 +27,6 @@ import { formatBytes, formatTimestamp } from "@shared/format"
 import { mediaVideoSamplesTaskTarget } from "@shared/task-targets"
 import { useQueryClient } from "@tanstack/react-query"
 import { useVirtualizer } from "@tanstack/react-virtual"
-import { ActionButton } from "@web/components/custom/ActionButton"
 import {
   mediaKeys,
   useCleanupOrphanMediaSamples,
@@ -182,18 +181,18 @@ export const MediaSamplesPanel = () => {
               loading={samplesQuery.isFetching}
               onRefresh={() => void samplesQuery.refetch()}
             />
-            <ActionButton
+            <Button
               type="button"
               variant="outline"
               size="sm"
-              busy={relinkMutation.isPending}
-              busyLabel="关联中…"
+              loading={relinkMutation.isPending}
+              loadingLabel="关联中…"
               disabled={!data || data.orphanCount === 0}
               onClick={() => relinkMutation.mutate()}
             >
               <Link2 className="size-3.5" aria-hidden="true" />
               重新关联
-            </ActionButton>
+            </Button>
             <Button
               type="button"
               variant="outline"

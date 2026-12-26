@@ -1,3 +1,5 @@
+import { PageHeader } from "@freewind-ui/components/page-header"
+import { ConfirmMenu } from "@freewind-ui/components/pop-confirm"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
@@ -30,8 +32,6 @@ import {
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { Switch } from "@freewind-ui/primitives/switch"
 import type { FirewallRule, FirewallToggle } from "@shared/api-contract"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import {
   Flame,
   Plus,
@@ -384,7 +384,7 @@ export const FirewallPage = () => {
       <ConfirmMenu
         open={pendingToggle !== null}
         onOpenChange={(open) => !open && setPendingToggle(null)}
-        actionText={pendingToggle?.nextValue ? "开启" : "关闭"}
+        actionLabel={pendingToggle?.nextValue ? "开启" : "关闭"}
         variant={pendingToggle?.nextValue ? "default" : "destructive"}
         busy={toggleMutation.isPending}
         onConfirm={() => {
@@ -400,7 +400,7 @@ export const FirewallPage = () => {
       <ConfirmMenu
         open={pendingDelete !== null}
         onOpenChange={(open) => !open && setPendingDelete(null)}
-        actionText="删除"
+        actionLabel="删除"
         variant="destructive"
         busy={deleteRuleMutation.isPending}
         onConfirm={() => {

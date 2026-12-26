@@ -1,3 +1,8 @@
+import { PageHeader } from "@freewind-ui/components/page-header"
+import {
+  ConfirmMenu,
+  ConfirmSubmenu,
+} from "@freewind-ui/components/pop-confirm"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
@@ -31,8 +36,6 @@ import {
 } from "@freewind-ui/primitives/table"
 import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import type { SystemService } from "@shared/api-contract"
-import { ConfirmMenu, ConfirmSubmenu } from "@web/components/custom/ConfirmMenu"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import type { ServiceAction } from "@web/features/system-services/actions"
 import {
   commandSummary,
@@ -248,9 +251,9 @@ const ServiceRowActions = (props: {
                 </DropdownMenuItem>
               ) : (
                 <ConfirmSubmenu
-                  actionText="禁用"
+                  actionLabel="禁用"
                   variant="destructive"
-                  busy={busy}
+                  disabled={busy}
                   onConfirm={() => onRunAction("disable", service)}
                 >
                   <Power aria-hidden="true" className="size-3.5" />
@@ -265,18 +268,18 @@ const ServiceRowActions = (props: {
               ) : null}
               <DropdownMenuSeparator />
               <ConfirmSubmenu
-                actionText="卸载"
+                actionLabel="卸载"
                 variant="destructive"
-                busy={busy}
+                disabled={busy}
                 onConfirm={() => onRunAction("unload", service)}
               >
                 <Trash2 aria-hidden="true" className="size-3.5" />
                 卸载
               </ConfirmSubmenu>
               <ConfirmSubmenu
-                actionText="移入回收站"
+                actionLabel="移入回收站"
                 variant="destructive"
-                busy={busy}
+                disabled={busy}
                 onConfirm={() => onRunAction("trash", service)}
               >
                 <Trash2 aria-hidden="true" className="size-3.5" />
@@ -830,7 +833,7 @@ export const SystemServicesPage = () => {
         onOpenChange={(open) => {
           if (!open && !confirm.busy) model.cancelPending()
         }}
-        actionText={pendingCopy?.confirmLabel.replace(/^确认/, "") ?? "执行"}
+        actionLabel={pendingCopy?.confirmLabel.replace(/^确认/, "") ?? "执行"}
         variant={pendingCopy?.danger ? "destructive" : "default"}
         busy={confirm.busy}
         onConfirm={() => confirm.submit(model.confirmPending)}

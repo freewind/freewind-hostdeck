@@ -1,3 +1,4 @@
+import { PageHeader } from "@freewind-ui/components/page-header"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
@@ -23,7 +24,6 @@ import type {
   GeminiSessionSource,
 } from "@shared/api-contract"
 import { describeError, formatBytes } from "@shared/format"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import {
@@ -449,9 +449,12 @@ export const GeminiPage = () => {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
-        <PageHeader title="Gemini" loading={overviewQuery.isLoading}>
-          <div className="flex items-center gap-2">
+      <PageHeader
+        className="shrink-0 items-center border-b px-4 py-3"
+        title="Gemini"
+        loading={overviewQuery.isLoading}
+        actions={
+          <>
             {overview?.configDir ? (
               <Badge
                 variant="outline"
@@ -466,9 +469,9 @@ export const GeminiPage = () => {
               loading={overviewQuery.isFetching}
               disabled={overviewQuery.isFetching}
             />
-          </div>
-        </PageHeader>
-      </header>
+          </>
+        }
+      />
 
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
         <Tabs

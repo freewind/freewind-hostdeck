@@ -25,7 +25,6 @@ import {
 } from "@freewind-ui/primitives/select"
 import type { ImportCertificateResponse } from "@shared/api-contract"
 import { describeError } from "@shared/format"
-import { ActionButton } from "@web/components/custom/ActionButton"
 import {
   BARE_IDEA_EDITOR_FEATURES,
   getSharedIdeaEditorPlugins,
@@ -338,12 +337,12 @@ export const ImportCertificateDialog = (
             {partialResult ? "完成" : "取消"}
           </Button>
           {!partialResult ? (
-            <ActionButton
-              busy={importMutation.isPending}
+            <Button
+              loading={importMutation.isPending}
               onClick={() => void handleSubmit()}
             >
               导入证书
-            </ActionButton>
+            </Button>
           ) : null}
         </DialogFooter>
       </DialogContent>

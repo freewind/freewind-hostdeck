@@ -1,3 +1,4 @@
+import { PageHeader } from "@freewind-ui/components/page-header"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import { StatCard } from "@freewind-ui/components/stat-card"
 import {
@@ -29,7 +30,6 @@ import { formatBytes } from "@shared/format"
 import { computeExpiryCountdown } from "@shared/hosts"
 import { ExpiryBadge } from "@web/components/custom/ExpiryBadge"
 import { HostIcon } from "@web/components/custom/HostIcon"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import {
   Activity,
   ArrowUpRight,

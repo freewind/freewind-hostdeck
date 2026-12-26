@@ -1,3 +1,4 @@
+import { ConfirmMenu } from "@freewind-ui/components/pop-confirm"
 import {
   Alert,
   AlertDescription,
@@ -27,7 +28,6 @@ import {
 } from "@freewind-ui/primitives/tooltip"
 import type { DockerVolume } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { useDockerVolumes } from "@web/features/docker/useDocker"
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
@@ -105,7 +105,7 @@ export const VolumeList = () => {
         onOpenChange={(open) => {
           if (!open && !submission.busy) model.cancelRemove()
         }}
-        actionText="删除卷"
+        actionLabel="删除卷"
         variant="destructive"
         busy={submission.busy}
         onConfirm={() => {

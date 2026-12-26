@@ -1,3 +1,4 @@
+import { PageHeader } from "@freewind-ui/components/page-header"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import { StatCard } from "@freewind-ui/components/stat-card"
 import {
@@ -13,7 +14,6 @@ import type {
 } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
 import { useQuery } from "@tanstack/react-query"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import { AiAssistantButton } from "@web/features/ai-assistant/AiAssistantButton"
 import { buildAiAssistantContext } from "@web/features/ai-assistant/context"
 import { ColimaCard } from "@web/features/docker/ColimaCard"

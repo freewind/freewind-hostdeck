@@ -1,3 +1,4 @@
+import { ConfirmMenu } from "@freewind-ui/components/pop-confirm"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   Collapsible,
@@ -28,7 +29,6 @@ import { Input } from "@freewind-ui/primitives/input"
 import { Label } from "@freewind-ui/primitives/label"
 import type { AiTopicThread } from "@shared/api-contract"
 import { describeError } from "@shared/format"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { cn } from "cn"
 import {
@@ -330,7 +330,7 @@ export const ThreadPanel = (props: ThreadPanelProps) => {
         onOpenChange={(open) => {
           if (!open) setPendingDelete(null)
         }}
-        actionText="删除线程"
+        actionLabel="删除线程"
         variant="destructive"
         busy={deleteThread.isPending}
         onConfirm={() => {

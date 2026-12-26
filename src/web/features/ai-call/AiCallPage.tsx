@@ -1,3 +1,4 @@
+import { PageHeader } from "@freewind-ui/components/page-header"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   Dialog,
@@ -15,7 +16,6 @@ import {
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import type { AiCallSession } from "@shared/api-contract"
 import { useQueryClient } from "@tanstack/react-query"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { cn } from "cn"
 import { History, Phone, Settings } from "lucide-react"
@@ -135,9 +135,12 @@ export const AiCallPage = () => {
     ) : null
 
   const header = (
-    <div className="flex shrink-0 items-center gap-2 border-b px-3 py-2">
-      <PageHeader title="AI 通话" loading={sessionsQuery.isPending}>
-        <div className="ml-auto flex items-center gap-2">
+    <PageHeader
+      className="shrink-0 items-center border-b px-3 py-2"
+      title="AI 通话"
+      loading={sessionsQuery.isPending}
+      actions={
+        <>
           <Button
             size="sm"
             variant="ghost"
@@ -163,9 +166,9 @@ export const AiCallPage = () => {
             <Phone aria-hidden />
             新通话
           </Button>
-        </div>
-      </PageHeader>
-    </div>
+        </>
+      }
+    />
   )
 
   if (sessionsQuery.isPending) {

@@ -10,7 +10,6 @@ import { Field, FieldGroup, FieldLabel } from "@freewind-ui/primitives/field"
 import { Input } from "@freewind-ui/primitives/input"
 import type { MediaFolder } from "@shared/api-contract"
 import { formatTimestamp } from "@shared/format"
-import { ActionButton } from "@web/components/custom/ActionButton"
 import {
   useAddMediaFolder,
   useDeleteMediaFolder,
@@ -93,14 +92,14 @@ export const MediaFolderManagerDialog = ({
             </Field>
           </FieldGroup>
           <div className="flex justify-end">
-            <ActionButton
+            <Button
               type="submit"
-              busy={addMutation.isPending}
-              busyLabel="添加中…"
+              loading={addMutation.isPending}
+              loadingLabel="添加中…"
             >
               <FolderPlus className="size-4" />
               添加目录
-            </ActionButton>
+            </Button>
           </div>
         </form>
 

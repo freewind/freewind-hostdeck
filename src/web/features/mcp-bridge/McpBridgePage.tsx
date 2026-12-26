@@ -1,4 +1,5 @@
 import { IdeaEditor } from "@freewind-ui/components/idea-editor"
+import { PageHeader } from "@freewind-ui/components/page-header"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
@@ -33,7 +34,6 @@ import {
   type McpBridgeUpstreamConfig,
 } from "@shared/api-contract"
 import { describeError } from "@shared/format"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import {
   BARE_IDEA_EDITOR_FEATURES,
   getSharedIdeaEditorPlugins,
@@ -297,20 +297,25 @@ export const McpBridgePage = () => {
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      <PageHeader title="MCP Bridge" loading={stateQuery.isFetching}>
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant={data.running ? "success" : "warning"}>
-            {data.running
-              ? `独立服务运行中 :${data.config.port}`
-              : `未检测到端口 :${data.config.port}`}
-          </Badge>
-          <RefreshButton
-            onRefresh={() => void stateQuery.refetch()}
-            loading={stateQuery.isFetching}
-            disabled={stateQuery.isFetching}
-          />
-        </div>
-      </PageHeader>
+      <PageHeader
+        className="w-full items-center border-b px-4 py-3"
+        title="MCP Bridge"
+        loading={stateQuery.isFetching}
+        actions={
+          <>
+            <Badge variant={data.running ? "success" : "warning"}>
+              {data.running
+                ? `独立服务运行中 :${data.config.port}`
+                : `未检测到端口 :${data.config.port}`}
+            </Badge>
+            <RefreshButton
+              onRefresh={() => void stateQuery.refetch()}
+              loading={stateQuery.isFetching}
+              disabled={stateQuery.isFetching}
+            />
+          </>
+        }
+      />
 
       <div className="flex-1 overflow-y-auto p-4 md:p-6">
         <p className="mb-4 text-xs text-muted-foreground">

@@ -1,3 +1,4 @@
+import { ConfirmMenu } from "@freewind-ui/components/pop-confirm"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import { Button } from "@freewind-ui/primitives/button"
 import {
@@ -24,10 +25,6 @@ import {
   nextPlayIndex,
 } from "@shared/media"
 import { UploadProgressBar } from "@web/components/custom/UploadProgressBar"
-import {
-  MediaDeleteDialog,
-  MediaDeleteDirectoryDialog,
-} from "@web/features/media/MediaDeleteDialog"
 import {
   isMediaItemInDir,
   normalizeMediaDirPath,
@@ -2210,9 +2207,8 @@ export const MediaLibraryPanel = ({
         lastScannedAt={query.data?.lastScannedAt ?? null}
       />
 
-      <MediaDeleteDialog
+      <ConfirmMenu
         open={deleteDialog.open}
-        permanent={deleteDialog.permanent}
         onOpenChange={(open) =>
           setDeleteDialog((prev) => ({
             ...prev,
@@ -2220,6 +2216,8 @@ export const MediaLibraryPanel = ({
             ...(open ? {} : { singleItemId: null }),
           }))
         }
+        actionLabel={deleteDialog.permanent ? "删除" : "回收"}
+        variant="destructive"
         busy={deleteMutation.isPending}
         onConfirm={async () => {
           const ids = deleteDialog.singleItemId
@@ -2240,12 +2238,13 @@ export const MediaLibraryPanel = ({
         }}
       />
 
-      <MediaDeleteDirectoryDialog
+      <ConfirmMenu
         open={pendingDeleteDir !== null}
-        permanent={pendingDeleteDir?.permanent ?? false}
         onOpenChange={(open) => {
           if (!open) setPendingDeleteDir(null)
         }}
+        actionLabel={pendingDeleteDir?.permanent ? "删除目录" : "回收目录"}
+        variant="destructive"
         busy={deleteDirMutation.isPending}
         onConfirm={async () => {
           if (!pendingDeleteDir) return

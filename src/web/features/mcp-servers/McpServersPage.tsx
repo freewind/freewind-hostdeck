@@ -1,3 +1,4 @@
+import { PageHeader } from "@freewind-ui/components/page-header"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
@@ -15,7 +16,6 @@ import {
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import type { McpServer, McpServerInput } from "@shared/api-contract"
 import { describeError } from "@shared/format"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import { Blocks, Plus } from "lucide-react"
 import { useState } from "react"

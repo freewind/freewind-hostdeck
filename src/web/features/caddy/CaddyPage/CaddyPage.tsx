@@ -1,3 +1,5 @@
+import { PageHeader } from "@freewind-ui/components/page-header"
+import { ConfirmMenu } from "@freewind-ui/components/pop-confirm"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
@@ -8,9 +10,6 @@ import { Button } from "@freewind-ui/primitives/button"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { Tabs, TabsList, TabsTrigger } from "@freewind-ui/primitives/tabs"
 import type { CaddyRule, CaddyRuleInput } from "@shared/api-contract"
-import { ActionButton } from "@web/components/custom/ActionButton"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import { useCaddy } from "@web/features/caddy/useCaddy"
 import {
   CADDY_TABS,
@@ -60,7 +59,7 @@ export const CaddyPage = () => {
   if (model.isLoading) {
     return (
       <div className="flex flex-col gap-2 p-4">
-        <PageHeader title="Caddy 网关" titleClassName="text-base" loading />
+        <PageHeader title="Caddy 网关" loading />
         <p className="text-sm text-muted-foreground">正在读取 Caddy 配置…</p>
         <Skeleton className="h-28 w-full" />
         <Skeleton className="h-28 w-full" />
@@ -117,52 +116,48 @@ export const CaddyPage = () => {
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <header className="flex flex-col gap-2 border-b px-4 py-3">
         <div className="flex flex-wrap items-center gap-2">
-          <PageHeader
-            title="Caddy 网关"
-            titleClassName="text-base"
-            loading={model.isLoading}
-          />
+          <PageHeader title="Caddy 网关" loading={model.isLoading} />
           <p className="truncate text-xs text-muted-foreground">
             {statusSummary}
           </p>
           <div className="ml-auto flex flex-wrap items-center gap-2">
             {data.status.processRunning ? (
               <>
-                <ActionButton
+                <Button
                   variant="outline"
                   className="px-3"
-                  busy={model.serviceBusy}
-                  busyLabel="处理中"
+                  loading={model.serviceBusy}
+                  loadingLabel="处理中"
                   disabled={writeDisabledReason !== null || model.applyBusy}
                   onClick={() => void model.controlService("restart")}
                 >
                   <RotateCcw aria-hidden="true" />
                   重启服务
-                </ActionButton>
-                <ActionButton
+                </Button>
+                <Button
                   variant="outline"
                   className="px-3 text-destructive"
-                  busy={model.serviceBusy}
-                  busyLabel="停止中"
+                  loading={model.serviceBusy}
+                  loadingLabel="停止中"
                   disabled={writeDisabledReason !== null || model.applyBusy}
                   onClick={() => setStopConfirmOpen(true)}
                 >
                   <Square aria-hidden="true" />
                   停止 Caddy
-                </ActionButton>
+                </Button>
               </>
             ) : (
-              <ActionButton
+              <Button
                 variant="outline"
                 className="px-3"
-                busy={model.serviceBusy}
-                busyLabel="启动中"
+                loading={model.serviceBusy}
+                loadingLabel="启动中"
                 disabled={writeDisabledReason !== null || model.applyBusy}
                 onClick={() => void model.controlService("start")}
               >
                 <Play aria-hidden="true" />
                 启动 Caddy
-              </ActionButton>
+              </Button>
             )}
             <RefreshButton
               size="md"
@@ -223,27 +218,27 @@ export const CaddyPage = () => {
                   <Plus aria-hidden="true" />
                   新增规则
                 </Button>
-                <ActionButton
+                <Button
                   variant="outline"
                   className="shrink-0 px-3"
-                  busy={model.checking}
-                  busyLabel="检查中"
+                  loading={model.checking}
+                  loadingLabel="检查中"
                   disabled={editBusy || writeDisabledReason !== null}
                   onClick={() => void model.check()}
                 >
                   <ShieldCheck aria-hidden="true" />
                   检查
-                </ActionButton>
-                <ActionButton
+                </Button>
+                <Button
                   className="shrink-0 px-4"
-                  busy={model.applyBusy}
-                  busyLabel="应用中"
+                  loading={model.applyBusy}
+                  loadingLabel="应用中"
                   disabled={applyBlocked || editBusy}
                   onClick={() => setApplyConfirmOpen(true)}
                 >
                   <Check aria-hidden="true" />
                   应用
-                </ActionButton>
+                </Button>
               </div>
             </div>
 
@@ -320,7 +315,7 @@ export const CaddyPage = () => {
       <ConfirmMenu
         open={applyConfirmOpen}
         onOpenChange={setApplyConfirmOpen}
-        actionText="应用"
+        actionLabel="应用"
         busy={model.applyBusy}
         onConfirm={() => void confirmApply()}
       />
@@ -328,7 +323,7 @@ export const CaddyPage = () => {
       <ConfirmMenu
         open={stopConfirmOpen}
         onOpenChange={setStopConfirmOpen}
-        actionText="停止 Caddy"
+        actionLabel="停止 Caddy"
         variant="destructive"
         busy={model.serviceBusy}
         onConfirm={() => void confirmStopService()}

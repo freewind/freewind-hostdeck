@@ -1,3 +1,4 @@
+import { ConfirmMenu } from "@freewind-ui/components/pop-confirm"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
@@ -29,8 +30,6 @@ import {
   TooltipTrigger,
 } from "@freewind-ui/primitives/tooltip"
 import type { DockerContainer } from "@shared/api-contract"
-import { ActionButton } from "@web/components/custom/ActionButton"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { ContainerLogsSheet } from "@web/features/docker/ContainerLogsSheet"
 import { CreateContainerDialog } from "@web/features/docker/CreateContainerDialog"
 import {
@@ -198,7 +197,7 @@ export const ContainerList = () => {
         onOpenChange={(open) => {
           if (!open && !submission.busy) model.cancelDanger()
         }}
-        actionText={
+        actionLabel={
           pending?.action === "kill"
             ? "立即终止"
             : pending?.container.state === "running"
@@ -226,16 +225,16 @@ const ContainerActions = (props: {
 }) => (
   <div className="flex flex-wrap items-center gap-1.5">
     {quickActionsFor(props.container).map((action) => (
-      <ActionButton
+      <Button
         key={action}
         variant="outline"
         className="px-3"
-        busy={props.busy}
-        busyLabel={containerActionBusyLabels[action]}
+        loading={props.busy}
+        loadingLabel={containerActionBusyLabels[action]}
         onClick={() => props.onAction(props.container, action)}
       >
         {containerActionLabels[action]}
-      </ActionButton>
+      </Button>
     ))}
     {props.container.state === "running" ? (
       <Button

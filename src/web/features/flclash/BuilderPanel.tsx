@@ -1,3 +1,4 @@
+import { ConfirmMenu } from "@freewind-ui/components/pop-confirm"
 import {
   Alert,
   AlertDescription,
@@ -24,8 +25,6 @@ import type {
   FlClashSubscription,
 } from "@shared/api-contract"
 import { describeError, formatTimestamp } from "@shared/format"
-import { ActionButton } from "@web/components/custom/ActionButton"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
 import {
   CheckCircle2,
@@ -197,16 +196,16 @@ export const BuilderPanel = (props: { onOpenRuleSets: () => void }) => {
             <Button variant="outline" size="sm" onClick={props.onOpenRuleSets}>
               管理规则集（{data.ruleSets.length}）
             </Button>
-            <ActionButton
+            <Button
               variant={isEmpty ? "default" : "outline"}
               size="sm"
-              busy={importRuntime.isPending}
-              busyLabel="导入中…"
+              loading={importRuntime.isPending}
+              loadingLabel="导入中…"
               onClick={handleImportClick}
             >
               <Download aria-hidden="true" />
               从运行配置导入
-            </ActionButton>
+            </Button>
           </div>
         </CardHeader>
         {data.lastAppliedAt || data.lastBackupPath ? (
@@ -473,7 +472,7 @@ export const BuilderPanel = (props: { onOpenRuleSets: () => void }) => {
         onOpenChange={(open) => {
           if (!open && !applySubmit.busy) setConfirmApply(null)
         }}
-        actionText="写入并热重载"
+        actionLabel="写入并热重载"
         busy={applySubmit.busy}
         onConfirm={() => void runApply()}
       />
@@ -483,7 +482,7 @@ export const BuilderPanel = (props: { onOpenRuleSets: () => void }) => {
         onOpenChange={(open) => {
           if (!open && !deleteSubSubmit.busy) setConfirmDeleteSub(null)
         }}
-        actionText="删除订阅"
+        actionLabel="删除订阅"
         variant="destructive"
         busy={deleteSubSubmit.busy}
         onConfirm={() =>
@@ -501,7 +500,7 @@ export const BuilderPanel = (props: { onOpenRuleSets: () => void }) => {
         onOpenChange={(open) => {
           if (!open && !deleteProfileSubmit.busy) setConfirmDeleteProfile(null)
         }}
-        actionText="删除方案"
+        actionLabel="删除方案"
         variant="destructive"
         busy={deleteProfileSubmit.busy}
         onConfirm={() =>
@@ -519,7 +518,7 @@ export const BuilderPanel = (props: { onOpenRuleSets: () => void }) => {
         onOpenChange={(open) => {
           if (!open && !reimportSubmit.busy) setConfirmReimport(false)
         }}
-        actionText="重新导入"
+        actionLabel="重新导入"
         busy={reimportSubmit.busy}
         onConfirm={() =>
           void reimportSubmit.submit(async () => {

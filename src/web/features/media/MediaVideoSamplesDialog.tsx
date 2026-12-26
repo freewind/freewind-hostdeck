@@ -10,7 +10,6 @@ import {
 import { Input } from "@freewind-ui/primitives/input"
 import { Label } from "@freewind-ui/primitives/label"
 import { Switch } from "@freewind-ui/primitives/switch"
-import { ActionButton } from "@web/components/custom/ActionButton"
 import { useState } from "react"
 
 export type MediaVideoSamplesFormValues = {
@@ -154,14 +153,14 @@ export const MediaVideoSamplesDialog = ({
           >
             取消
           </Button>
-          <ActionButton
+          <Button
             type="button"
-            busy={busy}
-            busyLabel="提交中…"
+            loading={busy}
+            loadingLabel="提交中…"
             onClick={() => void handleSubmit()}
           >
             开始生成
-          </ActionButton>
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

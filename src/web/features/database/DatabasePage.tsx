@@ -1,3 +1,4 @@
+import { PageHeader } from "@freewind-ui/components/page-header"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
@@ -43,7 +44,6 @@ import { Tabs, TabsList, TabsTrigger } from "@freewind-ui/primitives/tabs"
 import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import type { DatabaseScope, DatabaseTable } from "@shared/api-contract"
 import { describeError } from "@shared/format"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import { useEditProtection } from "@web/hooks/use-edit-protection"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"

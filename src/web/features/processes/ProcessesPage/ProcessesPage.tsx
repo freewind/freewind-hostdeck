@@ -1,3 +1,5 @@
+import { PageHeader } from "@freewind-ui/components/page-header"
+import { ConfirmMenu } from "@freewind-ui/components/pop-confirm"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import { Button, ButtonGroup } from "@freewind-ui/primitives/button"
 import {
@@ -10,8 +12,6 @@ import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import type { MachineOverview, ProcessEntry } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import { AiAssistantButton } from "@web/features/ai-assistant/AiAssistantButton"
 import { buildAiAssistantContext } from "@web/features/ai-assistant/context"
 import {
@@ -253,7 +253,7 @@ export const ProcessesPage = () => {
         onOpenChange={(open) => {
           if (!open) setPending(null)
         }}
-        actionText={pending?.force ? "强制结束" : "结束进程"}
+        actionLabel={pending?.force ? "强制结束" : "结束进程"}
         variant="destructive"
         busy={model.killBusy}
         onConfirm={() => {

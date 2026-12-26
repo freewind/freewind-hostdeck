@@ -1,3 +1,4 @@
+import { ConfirmMenu } from "@freewind-ui/components/pop-confirm"
 import {
   Alert,
   AlertDescription,
@@ -32,7 +33,6 @@ import {
   TooltipTrigger,
 } from "@freewind-ui/primitives/tooltip"
 import type { CaddyExternalRule, CaddyRule } from "@shared/api-contract"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
@@ -335,7 +335,7 @@ export const RuleList = (props: RuleListProps) => {
         onOpenChange={(open) => {
           if (!open) setPendingDelete(null)
         }}
-        actionText="删除规则"
+        actionLabel="删除规则"
         variant="destructive"
         busy={deleting.busy}
         onConfirm={() => confirmDelete()}

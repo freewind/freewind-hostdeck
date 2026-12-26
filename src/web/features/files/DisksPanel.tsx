@@ -1,3 +1,4 @@
+import { ConfirmMenu } from "@freewind-ui/components/pop-confirm"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
@@ -21,7 +22,6 @@ import {
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import type { DiskActionBody, ManagedDiskVolume } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import {
   Eject,
   FolderOpen,
@@ -364,7 +364,7 @@ export const DisksPanel = ({ onOpenDirectory, onOpenCleanup }: Props) => {
       <ConfirmMenu
         open={pending !== null}
         onOpenChange={(open) => !open && setPending(null)}
-        actionText={pendingMeta?.action ?? "执行"}
+        actionLabel={pendingMeta?.action ?? "执行"}
         title={
           pending && pendingMeta
             ? `${pendingMeta.action}「${pending.volume.name}」？`

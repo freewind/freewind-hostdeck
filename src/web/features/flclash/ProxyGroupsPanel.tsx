@@ -1,3 +1,4 @@
+import { ConfirmMenu } from "@freewind-ui/components/pop-confirm"
 import {
   Alert,
   AlertDescription,
@@ -8,7 +9,6 @@ import { Button } from "@freewind-ui/primitives/button"
 import { Card, CardContent } from "@freewind-ui/primitives/card"
 import type { FlClashProxyGroup } from "@shared/api-contract"
 import { describeError } from "@shared/format"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
 import { Pencil, Plus, Trash2 } from "lucide-react"
 import { useState } from "react"
@@ -147,7 +147,7 @@ export const ProxyGroupsPanel = () => {
         onOpenChange={(open) => {
           if (!open && !deleteGroupSubmit.busy) setConfirmDeleteGroup(null)
         }}
-        actionText="删除代理组"
+        actionLabel="删除代理组"
         variant="destructive"
         busy={deleteGroupSubmit.busy}
         onConfirm={() =>

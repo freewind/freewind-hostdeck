@@ -34,7 +34,6 @@ import type {
 } from "@shared/api-contract"
 import { normalizeRuleSetSlug } from "@shared/flclash-rules"
 import { describeError } from "@shared/format"
-import { ActionButton } from "@web/components/custom/ActionButton"
 import { ArrowDown, ArrowUp, Copy } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
@@ -253,13 +252,13 @@ const SubscriptionFormInner = (props: {
         <Button variant="outline" onClick={props.onClose}>
           取消
         </Button>
-        <ActionButton
-          busy={upsert.isPending}
-          busyLabel="保存中…"
+        <Button
+          loading={upsert.isPending}
+          loadingLabel="保存中…"
           onClick={submit}
         >
           保存订阅
-        </ActionButton>
+        </Button>
       </DialogFooter>
     </>
   )
@@ -553,13 +552,13 @@ const ProxyGroupFormInner = (props: {
         <Button variant="outline" onClick={props.onClose}>
           取消
         </Button>
-        <ActionButton
-          busy={upsert.isPending}
-          busyLabel="保存中…"
+        <Button
+          loading={upsert.isPending}
+          loadingLabel="保存中…"
           onClick={submit}
         >
           保存代理组
-        </ActionButton>
+        </Button>
       </DialogFooter>
     </>
   )
@@ -984,13 +983,13 @@ const ProfileFormInner = (props: {
         <Button variant="outline" onClick={props.onClose}>
           取消
         </Button>
-        <ActionButton
-          busy={upsert.isPending}
-          busyLabel="保存中…"
+        <Button
+          loading={upsert.isPending}
+          loadingLabel="保存中…"
           onClick={submit}
         >
           保存方案
-        </ActionButton>
+        </Button>
       </DialogFooter>
     </>
   )

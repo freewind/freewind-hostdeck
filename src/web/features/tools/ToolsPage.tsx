@@ -1,3 +1,4 @@
+import { PageHeader } from "@freewind-ui/components/page-header"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import { StatCard } from "@freewind-ui/components/stat-card"
 import {
@@ -32,7 +33,6 @@ import {
   TOOL_CATEGORY_ORDER,
   TOOL_PACKAGE_MANAGER_LABELS,
 } from "@shared/tools"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import {
   CheckCircle2,

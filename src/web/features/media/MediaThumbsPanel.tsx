@@ -28,7 +28,6 @@ import {
 } from "@shared/api-contract"
 import { mediaThumbCacheFileUrl } from "@shared/client-api"
 import { formatBytes, formatTimestamp } from "@shared/format"
-import { ActionButton } from "@web/components/custom/ActionButton"
 import {
   useClearMediaThumbs,
   useDeleteMediaThumbFile,
@@ -194,19 +193,19 @@ export const MediaThumbsPanel = () => {
                 onChange={(e) => setDraftThumbSize(e.target.value)}
                 className="w-24"
               />
-              <ActionButton
+              <Button
                 type="submit"
                 size="sm"
                 variant="outline"
                 disabled={
                   !isThumbSizeValid || parsedThumbSize === currentThumbSize
                 }
-                busy={updateSettingsMutation.isPending}
-                busyLabel="保存中…"
+                loading={updateSettingsMutation.isPending}
+                loadingLabel="保存中…"
               >
                 <Save className="size-3.5" />
                 保存
-              </ActionButton>
+              </Button>
             </form>
 
             <RefreshButton

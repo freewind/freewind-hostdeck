@@ -1,3 +1,5 @@
+import { PageHeader } from "@freewind-ui/components/page-header"
+import { ConfirmMenu } from "@freewind-ui/components/pop-confirm"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
@@ -12,8 +14,6 @@ import type {
   FlClashClientKind,
 } from "@shared/api-contract"
 import { describeError } from "@shared/format"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import { TrafficAnalysisPanel } from "@web/features/mihomo-traffic/TrafficAnalysisPanel"
 import { RotateCcw } from "lucide-react"
 import { useState } from "react"
@@ -204,7 +204,7 @@ export const FlClashPage = () => {
           if (!open && !restartMihomo.isPending) setConfirmRestart(false)
         }}
         title="重启 Mihomo 服务（mihomo.service）？会短暂中断经由路由器的外网连接，并重建全部代理组内存状态。"
-        actionText="重启 Mihomo"
+        actionLabel="重启 Mihomo"
         variant="destructive"
         busy={restartMihomo.isPending}
         onConfirm={() => void runRestart()}

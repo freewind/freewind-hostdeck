@@ -1,3 +1,4 @@
+import { PageHeader } from "@freewind-ui/components/page-header"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
@@ -37,7 +38,6 @@ import {
 import type { NetworkOverview, NetworkService } from "@shared/api-contract"
 import { fetchPortBindings } from "@shared/client-api"
 import { useQuery } from "@tanstack/react-query"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import { PortsPanel } from "@web/features/ports/PortsPage"
 import {
   Cable,

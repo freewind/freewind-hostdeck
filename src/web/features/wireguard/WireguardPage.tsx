@@ -1,3 +1,4 @@
+import { PageHeader } from "@freewind-ui/components/page-header"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
@@ -47,7 +48,6 @@ import type {
   WireguardPingResult,
 } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import { Activity, Network, RotateCw, TriangleAlert } from "lucide-react"
 import { useState } from "react"
 import { useWireguard } from "./queries"

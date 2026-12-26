@@ -1,3 +1,5 @@
+import { PageHeader } from "@freewind-ui/components/page-header"
+import { ConfirmMenu } from "@freewind-ui/components/pop-confirm"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import { StatCard } from "@freewind-ui/components/stat-card"
 import {
@@ -62,8 +64,6 @@ import { rebuildFsIndex as rebuildFsIndexApi } from "@shared/client-api"
 import { describeError, formatBytes, formatTimestamp } from "@shared/format"
 import { fsIndexRebuildTaskTarget } from "@shared/task-targets"
 import { useQueryClient } from "@tanstack/react-query"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import { registerTaskCompletion } from "@web/features/tasks/completion"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import { useTaskAction } from "@web/hooks/use-task-action"
@@ -1155,7 +1155,7 @@ export const FsIndexPage = () => {
         onOpenChange={(open) =>
           setFullConfirmDialog((prev) => ({ ...prev, open }))
         }
-        actionText="全量重扫"
+        actionLabel="全量重扫"
         busy={isBusy}
         onConfirm={() => {
           setFullConfirmDialog({ open: false, reason: null })
@@ -1167,7 +1167,7 @@ export const FsIndexPage = () => {
       <ConfirmMenu
         open={cleanDialogOpen}
         onOpenChange={setCleanDialogOpen}
-        actionText="清空索引"
+        actionLabel="清空索引"
         variant="destructive"
         busy={cleanMutation.isPending}
         onConfirm={() => void handleClean()}

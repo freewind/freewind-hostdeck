@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 
-/** 表头排序的当前状态，直接交给 SortableTableHead 使用。 */
+/** 表头排序的当前状态。 */
 export type TableSortState<Key extends string> = {
   key: Key
   descending: boolean

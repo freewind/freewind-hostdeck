@@ -1,3 +1,4 @@
+import { PageHeader } from "@freewind-ui/components/page-header"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   RichTable,
@@ -51,7 +52,6 @@ import {
 import type { ProcessInfo } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
 import { useNavigate } from "@tanstack/react-router"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import { AiAssistantButton } from "@web/features/ai-assistant/AiAssistantButton"
 import { buildAiAssistantContext } from "@web/features/ai-assistant/context"
 import type { ProcessSortKey } from "@web/features/dashboard/store"

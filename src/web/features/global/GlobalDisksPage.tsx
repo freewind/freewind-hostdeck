@@ -1,3 +1,4 @@
+import { PageHeader } from "@freewind-ui/components/page-header"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
@@ -13,7 +14,6 @@ import type { GlobalHostDisk, GlobalHostSnapshot } from "@shared/api-contract"
 import type { FeatureKey } from "@shared/features"
 import { formatBytes } from "@shared/format"
 import { HostIcon } from "@web/components/custom/HostIcon"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import { ArrowUpRight, HardDrive, TriangleAlert } from "lucide-react"
 import { useMemo, useState } from "react"
 import {

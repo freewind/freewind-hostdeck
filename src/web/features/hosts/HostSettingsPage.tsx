@@ -1,5 +1,7 @@
 import { EDITOR_COMMANDS } from "@freewind-ui/components/idea-editor"
 import { EditorKeymapPanel } from "@freewind-ui/components/idea-editor-bars"
+import { PageHeader } from "@freewind-ui/components/page-header"
+import { PopConfirm } from "@freewind-ui/components/pop-confirm"
 import {
   Alert,
   AlertDescription,
@@ -42,13 +44,11 @@ import type {
   HostIconKey,
   HostNetworkKind,
 } from "@shared/hosts"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { ExpiryBadge } from "@web/components/custom/ExpiryBadge"
 import { ExpiryDatePicker } from "@web/components/custom/ExpiryDatePicker"
 import { HostIcon } from "@web/components/custom/HostIcon"
 import { HostIconPicker } from "@web/components/custom/HostIconPicker"
 import { HostNetworkKindPicker } from "@web/components/custom/HostNetworkKindPicker"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import { useEditorKeymapStore } from "@web/hooks/use-editor-keymap"
 import {
   ArrowRight,
@@ -129,9 +129,6 @@ export const HostSettingsPage = ({
     null
   )
   const [formError, setFormError] = useState<string | null>(null)
-  const [deletingHost, setDeletingHost] = useState<RemoteHostSummary | null>(
-    null
-  )
   const [testingHostId, setTestingHostId] = useState<string | null>(null)
   const [testResults, setTestResults] = useState<
     Record<string, HostTestResult>
@@ -295,12 +292,11 @@ export const HostSettingsPage = ({
     }
   }
 
-  const handleConfirmDelete = async (): Promise<void> => {
-    if (!deletingHost) return
-    const target = deletingHost
+  const handleConfirmDelete = async (
+    target: RemoteHostSummary
+  ): Promise<void> => {
     try {
       await deleteHost.mutateAsync(target.id)
-      setDeletingHost(null)
       toast.success(`已删除主机「${target.name}」`)
     } catch (error) {
       toast.error(describeError(error))
@@ -448,9 +444,12 @@ export const HostSettingsPage = ({
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <PageHeader title="主机设置" loading={query.isLoading}>
-          <div className="flex flex-wrap items-center gap-2">
+      <PageHeader
+        className="w-full items-center"
+        title="主机设置"
+        loading={query.isLoading}
+        actions={
+          <>
             <Button
               type="button"
               variant="outline"
@@ -468,9 +467,9 @@ export const HostSettingsPage = ({
               <Plus aria-hidden="true" />
               手动添加主机
             </Button>
-          </div>
-        </PageHeader>
-      </div>
+          </>
+        }
+      />
 
       {query.isError ? (
         <Alert variant="destructive">
@@ -832,16 +831,22 @@ export const HostSettingsPage = ({
                             <Pencil aria-hidden="true" />
                             编辑
                           </Button>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            aria-label={`删除 ${item.name}`}
-                            onClick={() => setDeletingHost(item)}
+                          <PopConfirm
+                            title={`删除主机「${item.name}」？`}
+                            actionLabel="删除主机"
+                            variant="destructive"
+                            onConfirm={() => handleConfirmDelete(item)}
                           >
-                            <Trash2 aria-hidden="true" />
-                            删除
-                          </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              aria-label={`删除 ${item.name}`}
+                            >
+                              <Trash2 aria-hidden="true" />
+                              删除
+                            </Button>
+                          </PopConfirm>
                         </div>
                       </div>
                     )
@@ -868,17 +873,6 @@ export const HostSettingsPage = ({
           onSubmit={handleSubmitForm}
         />
       ) : null}
-
-      <ConfirmMenu
-        open={deletingHost !== null}
-        onOpenChange={(open) => {
-          if (!open && !deleteHost.isPending) setDeletingHost(null)
-        }}
-        actionText="删除主机"
-        variant="destructive"
-        busy={deleteHost.isPending}
-        onConfirm={() => void handleConfirmDelete()}
-      />
     </div>
   )
 }

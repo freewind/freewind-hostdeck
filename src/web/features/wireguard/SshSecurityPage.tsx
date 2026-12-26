@@ -1,3 +1,4 @@
+import { PageHeader } from "@freewind-ui/components/page-header"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
@@ -37,7 +38,6 @@ import {
   TabsList,
   TabsTrigger,
 } from "@freewind-ui/primitives/tabs"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import { Ban, Lock, TriangleAlert } from "lucide-react"
 import { useState } from "react"
 import { useWireguard } from "./queries"

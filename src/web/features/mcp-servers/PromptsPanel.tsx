@@ -1,3 +1,4 @@
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Collapsible,
   CollapsibleContent,
@@ -19,7 +20,6 @@ import {
 import { Input } from "@freewind-ui/primitives/input"
 import type { McpCallRecord, McpPrompt, McpServer } from "@shared/api-contract"
 import { describeError } from "@shared/format"
-import { ActionButton } from "@web/components/custom/ActionButton"
 import { ChevronRight, MessageSquareText, Play } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
@@ -147,17 +147,17 @@ const PromptItem = (props: {
               </FieldGroup>
             )}
 
-            <ActionButton
+            <Button
               size="sm"
               className="self-start px-3"
-              busy={busy}
-              busyLabel="获取中"
+              loading={busy}
+              loadingLabel="获取中"
               disabled={disabled}
               onClick={() => void submit()}
             >
               <Play aria-hidden="true" />
               获取提示词
-            </ActionButton>
+            </Button>
 
             {record ? (
               <div className="flex min-w-0 flex-col gap-2 rounded-lg border bg-muted/20 p-3">

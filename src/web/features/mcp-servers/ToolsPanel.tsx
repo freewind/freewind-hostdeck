@@ -1,4 +1,5 @@
 import { CodeBlock } from "@freewind-ui/components/code-block"
+import { ConfirmMenu } from "@freewind-ui/components/pop-confirm"
 import {
   Alert,
   AlertDescription,
@@ -21,8 +22,6 @@ import {
 import { Input } from "@freewind-ui/primitives/input"
 import type { McpCallRecord, McpServer, McpTool } from "@shared/api-contract"
 import { describeError } from "@shared/format"
-import { ActionButton } from "@web/components/custom/ActionButton"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { ChevronRight, Play, Search, Wrench } from "lucide-react"
@@ -151,17 +150,17 @@ const ToolTrial = (props: {
             ) : null}
 
             <div className="flex flex-wrap items-center gap-2">
-              <ActionButton
+              <Button
                 size="sm"
                 className="px-3"
-                busy={props.busy}
-                busyLabel="等待返回中"
+                loading={props.busy}
+                loadingLabel="等待返回中"
                 disabled={disabled}
                 onClick={submit}
               >
                 <Play aria-hidden="true" />
                 调用工具
-              </ActionButton>
+              </Button>
               {props.busy ? (
                 <span className="text-xs text-muted-foreground">
                   正在等待服务端返回；超过等待上限会标记为「结果未知」，不会自动重试。
@@ -338,7 +337,7 @@ export const ToolsPanel = (props: ToolsPanelProps) => {
         onOpenChange={(open) => {
           if (!open && !confirming.busy) setPending(null)
         }}
-        actionText="调用工具"
+        actionLabel="调用工具"
         variant="destructive"
         busy={confirming.busy}
         onConfirm={() => {

@@ -31,7 +31,6 @@ import type { MediaDiscoverDir } from "@shared/api-contract"
 import { addMediaFolder, scanMediaLibrary } from "@shared/client-api"
 import { describeError, formatBytes, formatTimestamp } from "@shared/format"
 import { useQueryClient } from "@tanstack/react-query"
-import { ActionButton } from "@web/components/custom/ActionButton"
 import { AlertTriangle, FolderSearch } from "lucide-react"
 import { useCallback, useMemo, useState } from "react"
 import { toast } from "sonner"
@@ -328,23 +327,23 @@ export const MediaIndexDiscoveryDialog = ({
             >
               取消
             </Button>
-            <ActionButton
+            <Button
               type="button"
               variant="outline"
-              busy={submitting}
+              loading={submitting}
               disabled={selectedPaths.length === 0}
               onClick={() => void handleAddSelected(false)}
             >
               添加选中目录
-            </ActionButton>
-            <ActionButton
+            </Button>
+            <Button
               type="button"
-              busy={submitting}
+              loading={submitting}
               disabled={selectedPaths.length === 0}
               onClick={() => void handleAddSelected(true)}
             >
               添加并扫描
-            </ActionButton>
+            </Button>
           </div>
         </DialogFooter>
       </DialogContent>

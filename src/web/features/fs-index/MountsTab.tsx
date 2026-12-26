@@ -1,3 +1,4 @@
+import { ConfirmMenu } from "@freewind-ui/components/pop-confirm"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
@@ -28,7 +29,6 @@ import type {
   FsIndexMountInfo,
 } from "@shared/api-contract"
 import { describeError } from "@shared/format"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import {
   MountPreviewDialog,
   type MountPreviewTarget,
@@ -583,7 +583,7 @@ export const MountsTab = ({ enabled }: MountsTabProps) => {
                   : `确认将「${pendingAction.mount.path || pendingAction.mount.id}」重置为待确认？`
             : undefined
         }
-        actionText={
+        actionLabel={
           pendingAction?.decision === "allow"
             ? "允许索引"
             : pendingAction?.decision === "deny"

@@ -1,4 +1,5 @@
 import { CodeBlock } from "@freewind-ui/components/code-block"
+import { ConfirmMenu } from "@freewind-ui/components/pop-confirm"
 import {
   Alert,
   AlertDescription,
@@ -9,8 +10,6 @@ import { Button } from "@freewind-ui/primitives/button"
 import { Separator } from "@freewind-ui/primitives/separator"
 import { Tabs, TabsList, TabsTrigger } from "@freewind-ui/primitives/tabs"
 import type { McpServer } from "@shared/api-contract"
-import { ActionButton } from "@web/components/custom/ActionButton"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { ArrowLeft, Copy, Pencil, Plug, PlugZap, Trash2 } from "lucide-react"
@@ -222,29 +221,29 @@ export const ServerDetail = (props: ServerDetailProps) => {
 
           <div className="ml-auto flex flex-wrap items-center gap-2">
             {connected ? (
-              <ActionButton
+              <Button
                 variant="outline"
                 size="sm"
                 className="px-3"
-                busy={props.busy}
-                busyLabel="断开中"
+                loading={props.busy}
+                loadingLabel="断开中"
                 onClick={props.onDisconnect}
               >
                 <Plug aria-hidden="true" />
                 断开
-              </ActionButton>
+              </Button>
             ) : (
-              <ActionButton
+              <Button
                 variant="outline"
                 size="sm"
                 className="px-3"
-                busy={props.busy || connecting}
-                busyLabel="连接中"
+                loading={props.busy || connecting}
+                loadingLabel="连接中"
                 onClick={props.onConnect}
               >
                 <PlugZap aria-hidden="true" />
                 连接
-              </ActionButton>
+              </Button>
             )}
             <Button
               variant="outline"
@@ -357,7 +356,7 @@ export const ServerDetail = (props: ServerDetailProps) => {
       <ConfirmMenu
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
-        actionText="删除"
+        actionLabel="删除"
         variant="destructive"
         busy={deleting.busy}
         onConfirm={() => void deleting.submit(() => props.onDelete())}

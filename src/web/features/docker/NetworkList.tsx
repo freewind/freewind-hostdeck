@@ -1,3 +1,4 @@
+import { ConfirmMenu } from "@freewind-ui/components/pop-confirm"
 import {
   Alert,
   AlertDescription,
@@ -26,7 +27,6 @@ import {
   TooltipTrigger,
 } from "@freewind-ui/primitives/tooltip"
 import type { DockerNetwork } from "@shared/api-contract"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { useDockerNetworks } from "@web/features/docker/useDocker"
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
@@ -103,7 +103,7 @@ export const NetworkList = () => {
         onOpenChange={(open) => {
           if (!open && !submission.busy) model.cancelRemove()
         }}
-        actionText="删除网络"
+        actionLabel="删除网络"
         variant="destructive"
         busy={submission.busy}
         onConfirm={() => {

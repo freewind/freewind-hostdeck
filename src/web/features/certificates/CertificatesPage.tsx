@@ -1,3 +1,4 @@
+import { PageHeader } from "@freewind-ui/components/page-header"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import { StatCard } from "@freewind-ui/components/stat-card"
 import {
@@ -22,7 +23,6 @@ import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
 import type { MachineCertificate } from "@shared/api-contract"
 import { buildCertificateDownloadUrl } from "@shared/client-api"
 import { describeError } from "@shared/format"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import { usePwaStatus } from "@web/hooks/use-pwa-status"
 import {
@@ -125,7 +125,7 @@ export const CertificatesPage = () => {
   if (query.isLoading) {
     return (
       <div className="flex flex-col gap-3 p-4">
-        <PageHeader title="本机证书" titleClassName="text-base" loading />
+        <PageHeader title="本机证书" loading />
         <Skeleton className="h-16 w-full" />
         <Skeleton className="h-24 w-full" />
         <Skeleton className="h-24 w-full" />
@@ -156,7 +156,7 @@ export const CertificatesPage = () => {
   if (!data.supported) {
     return (
       <div className="flex flex-col gap-3 p-4">
-        <PageHeader title="本机证书" titleClassName="text-base" />
+        <PageHeader title="本机证书" />
         <Alert>
           <AlertTitle>当前主机不支持本机钥匙串证书管理</AlertTitle>
           <AlertDescription className="text-xs">
@@ -177,9 +177,11 @@ export const CertificatesPage = () => {
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4">
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
         <div className="flex flex-col gap-1">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <PageHeader title="本机证书" titleClassName="text-base">
-              <div className="flex flex-wrap items-center gap-2">
+          <PageHeader
+            className="w-full items-center"
+            title="本机证书"
+            actions={
+              <>
                 <RefreshButton
                   onRefresh={() => void query.refetch()}
                   loading={query.isFetching}
@@ -202,9 +204,9 @@ export const CertificatesPage = () => {
                   <Plus className="size-3.5" aria-hidden="true" />
                   生成证书
                 </Button>
-              </div>
-            </PageHeader>
-          </div>
+              </>
+            }
+          />
           <p className="text-xs text-muted-foreground">
             登录 {data.summary.loginCount} · 系统 {data.summary.systemCount}
             {data.includeSystemRoots

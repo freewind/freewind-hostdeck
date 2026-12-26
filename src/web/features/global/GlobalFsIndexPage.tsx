@@ -1,3 +1,5 @@
+import { PageHeader } from "@freewind-ui/components/page-header"
+import { ConfirmMenu } from "@freewind-ui/components/pop-confirm"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
@@ -17,12 +19,10 @@ import type {
 } from "@shared/api-contract"
 import type { FeatureKey } from "@shared/features"
 import { describeError, formatBytes, formatTimestamp } from "@shared/format"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import {
   MountPreviewDialog,
   type MountPreviewTarget,
 } from "@web/components/custom/MountPreviewDialog"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import {
   ArrowUpRight,
   Ban,
@@ -982,7 +982,7 @@ export const GlobalFsIndexPage = ({
                 : `确认将「${pendingDecision.host.name} · ${pendingDecision.mount.path || pendingDecision.mount.id}」重置为待确认？`
             : undefined
         }
-        actionText={
+        actionLabel={
           pendingDecision?.decision === "allow"
             ? "允许索引"
             : pendingDecision?.decision === "deny"

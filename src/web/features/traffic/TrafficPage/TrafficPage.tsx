@@ -1,3 +1,4 @@
+import { PageHeader } from "@freewind-ui/components/page-header"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import { StatCard } from "@freewind-ui/components/stat-card"
 import { Alert, AlertDescription } from "@freewind-ui/primitives/alert"
@@ -13,7 +14,6 @@ import { Input } from "@freewind-ui/primitives/input"
 import { ScrollArea } from "@freewind-ui/primitives/scroll-area"
 import { Tabs, TabsList, TabsTrigger } from "@freewind-ui/primitives/tabs"
 import { describeError, formatBytes } from "@shared/format"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import { AiAssistantButton } from "@web/features/ai-assistant/AiAssistantButton"
 import { buildAiAssistantContext } from "@web/features/ai-assistant/context"
 import {

@@ -1,3 +1,4 @@
+import { PageHeader } from "@freewind-ui/components/page-header"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import { StatCard } from "@freewind-ui/components/stat-card"
 import {
@@ -6,6 +7,7 @@ import {
   AlertTitle,
 } from "@freewind-ui/primitives/alert"
 import { Badge } from "@freewind-ui/primitives/badge"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
   CardAction,
@@ -24,8 +26,6 @@ import { Input } from "@freewind-ui/primitives/input"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { StatusDot } from "@freewind-ui/primitives/status-dot"
 import { ToggleGroup, ToggleGroupItem } from "@freewind-ui/primitives/toggle"
-import { ActionButton } from "@web/components/custom/ActionButton"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import { ConfirmActionDialog } from "@web/features/pi-daemon/ConfirmActionDialog"
 import {
   filterProcesses,
@@ -378,48 +378,48 @@ const ServiceOverview = (props: {
         </div>
         <CardAction>
           <div className="flex flex-wrap items-center gap-2">
-            <ActionButton variant="outline" size="sm" onClick={props.onOpenLog}>
+            <Button variant="outline" size="sm" onClick={props.onOpenLog}>
               <FileText aria-hidden="true" />
               查看日志
-            </ActionButton>
+            </Button>
             {service.running ? (
               <>
-                <ActionButton
+                <Button
                   variant="outline"
                   size="sm"
-                  busy={model.serviceBusy}
-                  busyLabel="重启中…"
+                  loading={model.serviceBusy}
+                  loadingLabel="重启中…"
                   disabled={serviceDisabled}
                   onClick={() => props.onRequest("restart")}
                 >
                   <RotateCcw aria-hidden="true" />
                   重启服务
-                </ActionButton>
-                <ActionButton
+                </Button>
+                <Button
                   variant="outline"
                   size="sm"
                   className="text-destructive"
-                  busy={model.serviceBusy}
-                  busyLabel="停止中…"
+                  loading={model.serviceBusy}
+                  loadingLabel="停止中…"
                   disabled={serviceDisabled}
                   onClick={() => props.onRequest("stop")}
                 >
                   <Square aria-hidden="true" />
                   停止服务
-                </ActionButton>
+                </Button>
               </>
             ) : (
-              <ActionButton
+              <Button
                 variant="outline"
                 size="sm"
-                busy={model.serviceBusy}
-                busyLabel="启动中…"
+                loading={model.serviceBusy}
+                loadingLabel="启动中…"
                 disabled={serviceDisabled}
                 onClick={() => void model.controlService("start")}
               >
                 <Play aria-hidden="true" />
                 启动服务
-              </ActionButton>
+              </Button>
             )}
           </div>
         </CardAction>

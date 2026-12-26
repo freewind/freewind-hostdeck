@@ -1,3 +1,4 @@
+import { ConfirmSubmenu } from "@freewind-ui/components/pop-confirm"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import { Checkbox } from "@freewind-ui/primitives/checkbox"
@@ -36,7 +37,6 @@ import {
 } from "@freewind-ui/primitives/tooltip"
 import type { ProcessEntry } from "@shared/api-contract"
 import { describeError, formatBytes } from "@shared/format"
-import { ConfirmSubmenu } from "@web/components/custom/ConfirmMenu"
 import {
   formatDuration,
   PROCESS_KIND_LABEL,
@@ -359,18 +359,18 @@ const ProcessRow = (props: ProcessRowProps) => {
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <ConfirmSubmenu
-              actionText="结束进程"
+              actionLabel="结束进程"
               variant="destructive"
-              busy={killBusy}
+              disabled={killBusy}
               onConfirm={() => onTerminate([item], false)}
             >
               <X />
               结束进程
             </ConfirmSubmenu>
             <ConfirmSubmenu
-              actionText="强制结束"
+              actionLabel="强制结束"
               variant="destructive"
-              busy={killBusy}
+              disabled={killBusy}
               onConfirm={() => onTerminate([item], true)}
             >
               <Trash2 />

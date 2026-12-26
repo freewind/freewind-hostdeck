@@ -1,3 +1,4 @@
+import { ConfirmMenu } from "@freewind-ui/components/pop-confirm"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   Dialog,
@@ -9,7 +10,6 @@ import {
 } from "@freewind-ui/primitives/dialog"
 import { Input } from "@freewind-ui/primitives/input"
 import { Label } from "@freewind-ui/primitives/label"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { useState } from "react"
 
 type NameDialogProps = {
@@ -215,7 +215,7 @@ export const FilesDeleteDialog = ({
   <ConfirmMenu
     open={state !== null}
     onOpenChange={(next) => !next && onClose()}
-    actionText={(
+    actionLabel={(
       state?.confirmLabel ?? (state?.permanent ? "永久删除" : "回收")
     ).replace(/^确认/, "")}
     variant="destructive"

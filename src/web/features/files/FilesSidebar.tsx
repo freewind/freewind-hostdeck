@@ -5,6 +5,10 @@ import {
   ActionRowContent,
   ActionRowGroup,
 } from "@freewind-ui/components/action-row"
+import {
+  ConfirmContextSubmenu,
+  ConfirmMenu,
+} from "@freewind-ui/components/pop-confirm"
 import { Badge } from "@freewind-ui/primitives/badge"
 import {
   ContextMenu,
@@ -16,10 +20,6 @@ import {
 import { ScrollArea } from "@freewind-ui/primitives/scroll-area"
 import { Spinner } from "@freewind-ui/primitives/spinner"
 import type { DiskActionBody, ManagedDiskVolume } from "@shared/api-contract"
-import {
-  ConfirmContextSubmenu,
-  ConfirmMenu,
-} from "@web/components/custom/ConfirmMenu"
 import { cn } from "@web/lib/utils"
 import {
   Clock,
@@ -450,7 +450,7 @@ export const FinderSidebar = ({
                   onOpenChange={(open) => {
                     if (!open) setPendingDisk(null)
                   }}
-                  actionText={DISK_ACTION_LABEL[pendingDisk.action]}
+                  actionLabel={DISK_ACTION_LABEL[pendingDisk.action]}
                   title={`${DISK_ACTION_LABEL[pendingDisk.action]}「${pendingDisk.volume.name}」？`}
                   variant={
                     pendingDisk.action === "mount" ? "default" : "destructive"
@@ -531,9 +531,8 @@ export const FinderSidebar = ({
               <ContextMenuSeparator />
               {volume.canMount ? (
                 <ConfirmContextSubmenu
-                  actionText="挂载"
+                  actionLabel="挂载"
                   title={`挂载「${volume.name}」？`}
-                  busy={diskAction.isPending}
                   disabled={diskAction.isPending}
                   onConfirm={() => {
                     diskAction.mutate({ action: "mount", id: volume.id })
@@ -545,10 +544,9 @@ export const FinderSidebar = ({
               ) : null}
               {volume.canUnmount ? (
                 <ConfirmContextSubmenu
-                  actionText="卸载"
+                  actionLabel="卸载"
                   title={`卸载「${volume.name}」？`}
                   variant="destructive"
-                  busy={diskAction.isPending}
                   disabled={diskAction.isPending}
                   onConfirm={() => {
                     diskAction.mutate({ action: "unmount", id: volume.id })
@@ -560,10 +558,9 @@ export const FinderSidebar = ({
               ) : null}
               {volume.canEject ? (
                 <ConfirmContextSubmenu
-                  actionText="推出"
+                  actionLabel="推出"
                   title={`推出「${volume.name}」？`}
                   variant="destructive"
-                  busy={diskAction.isPending}
                   disabled={diskAction.isPending}
                   onConfirm={() => {
                     diskAction.mutate({ action: "eject", id: volume.id })

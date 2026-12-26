@@ -1,4 +1,5 @@
 import { Badge } from "@freewind-ui/primitives/badge"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   Empty,
   EmptyDescription,
@@ -15,7 +16,6 @@ import type {
   McpServer,
 } from "@shared/api-contract"
 import { describeError } from "@shared/format"
-import { ActionButton } from "@web/components/custom/ActionButton"
 import { ChevronRight, FileText, Play } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
@@ -47,17 +47,17 @@ const ReadButton = (props: {
   disabled: boolean
   onClick: () => void
 }) => (
-  <ActionButton
+  <Button
     size="sm"
     className="shrink-0 px-3"
-    busy={props.busy}
-    busyLabel="读取中"
+    loading={props.busy}
+    loadingLabel="读取中"
     disabled={props.disabled}
     onClick={props.onClick}
   >
     <Play aria-hidden="true" />
     {props.label}
-  </ActionButton>
+  </Button>
 )
 
 const ResultBlock = (props: { record: McpCallRecord | null }) =>

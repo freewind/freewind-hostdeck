@@ -1,3 +1,4 @@
+import { PageHeader } from "@freewind-ui/components/page-header"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
@@ -31,7 +32,6 @@ import {
   EmptyTitle,
 } from "@freewind-ui/primitives/empty"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import { Radio, RotateCw, TriangleAlert } from "lucide-react"
 import { useWireguard } from "./queries"
 import {

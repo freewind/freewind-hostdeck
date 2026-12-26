@@ -1,3 +1,4 @@
+import { ConfirmMenu } from "@freewind-ui/components/pop-confirm"
 import {
   Alert,
   AlertDescription,
@@ -30,6 +31,7 @@ import {
   DialogTitle,
 } from "@freewind-ui/primitives/dialog"
 import { Input } from "@freewind-ui/primitives/input"
+import { Pagination } from "@freewind-ui/primitives/pagination"
 import {
   Select,
   SelectContent,
@@ -58,12 +60,10 @@ import {
   normalizeRuleSetSlug,
 } from "@shared/flclash-rules"
 import { describeError, formatTimestamp } from "@shared/format"
-import { ActionButton } from "@web/components/custom/ActionButton"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
-import {
-  TABLE_PAGE_SIZE,
-  TablePagination,
-} from "@web/components/custom/TablePagination"
+
+const TABLE_PAGE_SIZES = [10, 50, 100, 500] as const
+const TABLE_PAGE_SIZE = 10
+
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import { Copy, Download, FileCode2, Plus, Trash2, Upload } from "lucide-react"
@@ -474,9 +474,10 @@ const RuleSetEditor = (props: {
             <span className="text-xs text-muted-foreground">
               {`共 ${filtered.length} 条（总计 ${rows.length} 条）`}
             </span>
-            <TablePagination
+            <Pagination
               page={currentPage}
-              pageCount={pageCount}
+              totalPages={Math.max(1, pageCount)}
+              pageSizeOptions={TABLE_PAGE_SIZES}
               pageSize={pageSize}
               onPageChange={setPage}
               onPageSizeChange={(next) => {
@@ -488,14 +489,14 @@ const RuleSetEditor = (props: {
         )}
 
         <div className="flex flex-wrap items-center gap-2 border-t pt-3">
-          <ActionButton
+          <Button
             variant={dirty ? "default" : "outline"}
-            busy={upsert.isPending}
-            busyLabel="保存中…"
+            loading={upsert.isPending}
+            loadingLabel="保存中…"
             onClick={() => void save()}
           >
             {dirty ? "保存规则集（有改动）" : "保存规则集"}
-          </ActionButton>
+          </Button>
           <span className="text-xs text-muted-foreground">
             保存时自动去重，并原子更新本机 YAML 文件与局域网 HTTP 规则集接口
           </span>
@@ -507,7 +508,7 @@ const RuleSetEditor = (props: {
         onOpenChange={(open) => {
           if (!open && !deleteConfirm.busy) setConfirmDelete(false)
         }}
-        actionText="删除"
+        actionLabel="删除"
         variant="destructive"
         busy={deleteConfirm.busy}
         onConfirm={() => void deleteConfirm.submit(executeDelete)}
@@ -626,13 +627,13 @@ const CreateRuleSetDialog = (props: {
           >
             取消
           </Button>
-          <ActionButton
-            busy={upsert.isPending}
-            busyLabel="创建中…"
+          <Button
+            loading={upsert.isPending}
+            loadingLabel="创建中…"
             onClick={() => void create()}
           >
             创建规则集
-          </ActionButton>
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

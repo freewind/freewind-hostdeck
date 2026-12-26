@@ -1,6 +1,7 @@
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
+  AlertAction,
   AlertDescription,
   AlertTitle,
 } from "@freewind-ui/primitives/alert"
@@ -36,7 +37,6 @@ import {
 import { useState } from "react"
 import { BackupImportDialog } from "./BackupImportDialog"
 import { DeleteBackupsDialog } from "./DeleteBackupsDialog"
-import { DeleteResultAlert } from "./DeleteResultAlert"
 import { formatProgress, SOURCE_LABELS } from "./labels"
 import { RestorePlanDialog } from "./RestorePlanDialog"
 import { RestoreStatusCard } from "./RestoreStatusCard"
@@ -247,10 +247,48 @@ export const BackupsPanel = () => {
         )}
 
         {actions.deleteOutcome === null ? null : (
-          <DeleteResultAlert
-            outcome={actions.deleteOutcome}
-            onDismiss={actions.dismissDeleteOutcome}
-          />
+          <Alert
+            variant={
+              actions.deleteOutcome.failed.length === 0
+                ? "default"
+                : "destructive"
+            }
+          >
+            <AlertTitle>
+              {actions.deleteOutcome.deleted.length === 0
+                ? "没有删除任何备份"
+                : actions.deleteOutcome.failed.length === 0
+                  ? `已删除 ${actions.deleteOutcome.deleted.length} 份备份`
+                  : `删除了 ${actions.deleteOutcome.deleted.length} 份，另有 ${actions.deleteOutcome.failed.length} 份没有删除`}
+            </AlertTitle>
+            <AlertDescription className="space-y-1">
+              {actions.deleteOutcome.failed.length === 0 ? null : (
+                <>
+                  <span className="block">
+                    下面这些备份仍在列表里（失败条目保持选中，可以看清后重新处理）：
+                  </span>
+                  {actions.deleteOutcome.failed.map((item) => (
+                    <span key={item.id} className="block">
+                      <span className="font-mono break-all">
+                        {item.fileName}
+                      </span>
+                      {`：${item.message}`}
+                    </span>
+                  ))}
+                </>
+              )}
+              <span className="block">列表已经重新读取，以服务端为准。</span>
+            </AlertDescription>
+            <AlertAction>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={actions.dismissDeleteOutcome}
+              >
+                知道了
+              </Button>
+            </AlertAction>
+          </Alert>
         )}
 
         <div className="flex flex-wrap items-center gap-2">

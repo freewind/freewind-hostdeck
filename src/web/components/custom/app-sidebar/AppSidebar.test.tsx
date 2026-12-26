@@ -62,11 +62,10 @@ describe("AppSidebar", () => {
     fireEvent.click(screen.getByRole("button", { name: /媒体库/ }))
     expect(onSelect).toHaveBeenCalledWith("media")
 
-    // 清空搜索恢复展示（常用与分组标题可见），关闭按钮可点击
+    // 清空搜索恢复展示（常用与分组标题可见）
     fireEvent.click(screen.getByRole("button", { name: "清空搜索" }))
     expect(screen.getByText("文件管理")).toBeTruthy()
     expect(screen.getByText("网络与服务")).toBeTruthy()
-    expect(screen.getByRole("button", { name: "关闭侧边栏" })).toBeTruthy()
   })
 
   it("不再提供独立的磁盘管理入口，搜索「磁盘」命中文件管理", () => {

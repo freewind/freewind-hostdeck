@@ -1,3 +1,4 @@
+import { PopConfirm } from "@freewind-ui/components/pop-confirm"
 import { Alert, AlertDescription } from "@freewind-ui/primitives/alert"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
@@ -16,9 +17,7 @@ import {
   formatRelativeAge,
   formatTimestamp,
 } from "@shared/format"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { Trash2 } from "lucide-react"
-import { useState } from "react"
 import {
   Area,
   AreaChart,
@@ -82,7 +81,6 @@ export const TargetDetailDialog = ({
   to,
   onClose,
 }: TargetDetailDialogProps) => {
-  const [confirmDelete, setConfirmDelete] = useState(false)
   const detailQuery = useMihomoTrafficTargetDetail(
     target ? { target, from, to } : null
   )
@@ -93,7 +91,6 @@ export const TargetDetailDialog = ({
     try {
       const res = await purgeMutation.mutateAsync({ target })
       toast.success(`已删除「${target}」的 ${res.deletedRows} 条历史记录`)
-      setConfirmDelete(false)
       onClose()
     } catch (error) {
       toast.error(describeError(error))
@@ -103,142 +100,137 @@ export const TargetDetailDialog = ({
   const detail = detailQuery.data
 
   return (
-    <>
-      <Dialog
-        open={Boolean(target)}
-        onOpenChange={(open) => {
-          if (!open) onClose()
-        }}
+    <Dialog
+      open={Boolean(target)}
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+    >
+      <DialogContent
+        className="max-h-[88dvh] w-[min(96vw,1040px)] overflow-y-auto"
+        style={{ maxWidth: "min(96vw, 1040px)" }}
       >
-        <DialogContent
-          className="max-h-[88dvh] w-[min(96vw,1040px)] overflow-y-auto"
-          style={{ maxWidth: "min(96vw, 1040px)" }}
-        >
-          <DialogHeader>
-            <DialogTitle className="break-all font-mono text-base">
-              {target ?? ""}
-            </DialogTitle>
-            <DialogDescription>
-              该目标地址在所选时间范围内的流量趋势与访问分布
-            </DialogDescription>
-          </DialogHeader>
+        <DialogHeader>
+          <DialogTitle className="break-all font-mono text-base">
+            {target ?? ""}
+          </DialogTitle>
+          <DialogDescription>
+            该目标地址在所选时间范围内的流量趋势与访问分布
+          </DialogDescription>
+        </DialogHeader>
 
-          {detailQuery.isPending ? (
-            <div className="space-y-3">
-              <Skeleton className="h-16 w-full" />
-              <Skeleton className="h-52 w-full" />
-            </div>
-          ) : detailQuery.isError ? (
-            <Alert variant="destructive">
-              <AlertDescription>
-                读取目标明细失败：{describeError(detailQuery.error)}
-              </AlertDescription>
-            </Alert>
-          ) : detail ? (
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap gap-2">
-                  <Badge variant="secondary">
-                    总流量 {formatBytes(detail.totalBytes)}
+        {detailQuery.isPending ? (
+          <div className="space-y-3">
+            <Skeleton className="h-16 w-full" />
+            <Skeleton className="h-52 w-full" />
+          </div>
+        ) : detailQuery.isError ? (
+          <Alert variant="destructive">
+            <AlertDescription>
+              读取目标明细失败：{describeError(detailQuery.error)}
+            </AlertDescription>
+          </Alert>
+        ) : detail ? (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap gap-2">
+                <Badge variant="secondary">
+                  总流量 {formatBytes(detail.totalBytes)}
+                </Badge>
+                <Badge variant="outline">
+                  下载 {formatBytes(detail.downloadBytes)}
+                </Badge>
+                <Badge variant="outline">
+                  上传 {formatBytes(detail.uploadBytes)}
+                </Badge>
+                <Badge variant="outline">{detail.connCount} 次连接</Badge>
+                {detail.lastSeenAt > 0 ? (
+                  <Badge
+                    variant="outline"
+                    title={formatTimestamp(detail.lastSeenAt)}
+                  >
+                    最近 {formatRelativeAge(detail.lastSeenAt)}
                   </Badge>
-                  <Badge variant="outline">
-                    下载 {formatBytes(detail.downloadBytes)}
-                  </Badge>
-                  <Badge variant="outline">
-                    上传 {formatBytes(detail.uploadBytes)}
-                  </Badge>
-                  <Badge variant="outline">{detail.connCount} 次连接</Badge>
-                  {detail.lastSeenAt > 0 ? (
-                    <Badge
-                      variant="outline"
-                      title={formatTimestamp(detail.lastSeenAt)}
-                    >
-                      最近 {formatRelativeAge(detail.lastSeenAt)}
-                    </Badge>
-                  ) : null}
-                </div>
+                ) : null}
+              </div>
+              <PopConfirm
+                title={`清除「${target}」的历史记录？`}
+                actionLabel="清除记录"
+                variant="destructive"
+                onConfirm={handleDeleteTarget}
+              >
                 <Button
                   size="sm"
                   variant="destructive"
                   disabled={purgeMutation.isPending}
-                  onClick={() => setConfirmDelete(true)}
                 >
                   <Trash2 aria-hidden="true" />
                   清除此地址记录
                 </Button>
-              </div>
-
-              {detail.series.length > 0 ? (
-                <div className="h-56 w-full rounded-lg border p-3">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart
-                      data={detail.series}
-                      margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
-                    >
-                      <CartesianGrid strokeDasharray="3 3" opacity={0.25} />
-                      <XAxis
-                        dataKey="ts"
-                        tickFormatter={(v) =>
-                          formatAxisTime(Number(v), detail.bucketSeconds)
-                        }
-                        tick={{ fontSize: 11 }}
-                        minTickGap={24}
-                      />
-                      <YAxis
-                        tickFormatter={(v) => formatBytes(Number(v))}
-                        tick={{ fontSize: 11 }}
-                        width={64}
-                      />
-                      <Tooltip
-                        labelFormatter={(v) =>
-                          formatAxisTime(Number(v), detail.bucketSeconds)
-                        }
-                        formatter={(value, name) => [
-                          formatBytes(Number(value ?? 0)),
-                          name === "downloadBytes" ? "下载" : "上传",
-                        ]}
-                      />
-                      <Area
-                        type="monotone"
-                        dataKey="downloadBytes"
-                        stackId="1"
-                        stroke="#2563eb"
-                        fill="#3b82f6"
-                        fillOpacity={0.25}
-                      />
-                      <Area
-                        type="monotone"
-                        dataKey="uploadBytes"
-                        stackId="1"
-                        stroke="#16a34a"
-                        fill="#22c55e"
-                        fillOpacity={0.25}
-                      />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                </div>
-              ) : null}
-
-              <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-                <BreakdownSection title="所属订阅" items={detail.providers} />
-                <BreakdownSection title="出站节点" items={detail.chains} />
-                <BreakdownSection title="来源设备" items={detail.sources} />
-                <BreakdownSection title="命中规则" items={detail.rules} />
-                <BreakdownSection title="协议与端口" items={detail.ports} />
-              </div>
+              </PopConfirm>
             </div>
-          ) : null}
-        </DialogContent>
-      </Dialog>
 
-      <ConfirmMenu
-        open={confirmDelete}
-        onOpenChange={setConfirmDelete}
-        actionText="清除记录"
-        variant="destructive"
-        busy={purgeMutation.isPending}
-        onConfirm={() => void handleDeleteTarget()}
-      />
-    </>
+            {detail.series.length > 0 ? (
+              <div className="h-56 w-full rounded-lg border p-3">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart
+                    data={detail.series}
+                    margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" opacity={0.25} />
+                    <XAxis
+                      dataKey="ts"
+                      tickFormatter={(v) =>
+                        formatAxisTime(Number(v), detail.bucketSeconds)
+                      }
+                      tick={{ fontSize: 11 }}
+                      minTickGap={24}
+                    />
+                    <YAxis
+                      tickFormatter={(v) => formatBytes(Number(v))}
+                      tick={{ fontSize: 11 }}
+                      width={64}
+                    />
+                    <Tooltip
+                      labelFormatter={(v) =>
+                        formatAxisTime(Number(v), detail.bucketSeconds)
+                      }
+                      formatter={(value, name) => [
+                        formatBytes(Number(value ?? 0)),
+                        name === "downloadBytes" ? "下载" : "上传",
+                      ]}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="downloadBytes"
+                      stackId="1"
+                      stroke="#2563eb"
+                      fill="#3b82f6"
+                      fillOpacity={0.25}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="uploadBytes"
+                      stackId="1"
+                      stroke="#16a34a"
+                      fill="#22c55e"
+                      fillOpacity={0.25}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            ) : null}
+
+            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+              <BreakdownSection title="所属订阅" items={detail.providers} />
+              <BreakdownSection title="出站节点" items={detail.chains} />
+              <BreakdownSection title="来源设备" items={detail.sources} />
+              <BreakdownSection title="命中规则" items={detail.rules} />
+              <BreakdownSection title="协议与端口" items={detail.ports} />
+            </div>
+          </div>
+        ) : null}
+      </DialogContent>
+    </Dialog>
   )
 }

@@ -1,3 +1,4 @@
+import { ConfirmMenu } from "@freewind-ui/components/pop-confirm"
 import {
   Alert,
   AlertDescription,
@@ -30,7 +31,6 @@ import {
 import { describeError, formatBytes } from "@shared/format"
 import { LOCAL_HOST_ID, sortByHostOrder } from "@shared/hosts"
 import { useQueryClient } from "@tanstack/react-query"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import {
   createBatchUploadTracker,
   UploadProgressBar,
@@ -1940,7 +1940,7 @@ export const FilesPage = ({
         onOpenChange={(open) =>
           setIncludeSubdirsConfirm((prev) => ({ ...prev, open }))
         }
-        actionText="展开全部"
+        actionLabel="展开全部"
         onConfirm={() => {
           setIncludeSubdirsConfirm((prev) => ({ ...prev, open: false }))
           toggleIncludeSubdirs()

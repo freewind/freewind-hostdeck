@@ -1,3 +1,4 @@
+import { PageHeader } from "@freewind-ui/components/page-header"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
@@ -11,7 +12,6 @@ import { StatusDot } from "@freewind-ui/primitives/status-dot"
 import { Table, TableBody, TableHeader } from "@freewind-ui/primitives/table"
 import type { GlobalFeatureEntry } from "@shared/api-contract"
 import { FEATURE_KEYS, type FeatureKey } from "@shared/features"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import {
   ArrowUpRight,
   Blocks,

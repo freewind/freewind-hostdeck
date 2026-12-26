@@ -36,7 +36,6 @@ import type {
   DatabaseTable,
   SqliteWritableValue,
 } from "@shared/api-contract"
-import { ActionButton } from "@web/components/custom/ActionButton"
 import { Pencil, Plus } from "lucide-react"
 import { useState } from "react"
 import {
@@ -301,9 +300,9 @@ export const RecordFormDialog = (props: RecordFormDialogProps) => {
 
         <DialogFooter>
           <DialogClose render={<Button variant="outline" />}>取消</DialogClose>
-          <ActionButton
-            busy={props.busy}
-            busyLabel={isInsert ? "正在新增…" : "正在保存…"}
+          <Button
+            loading={props.busy}
+            loadingLabel={isInsert ? "正在新增…" : "正在保存…"}
             disabled={blockedByUnknown}
             onClick={submit}
           >
@@ -313,7 +312,7 @@ export const RecordFormDialog = (props: RecordFormDialogProps) => {
               <Pencil aria-hidden="true" />
             )}
             {isInsert ? "新增记录" : "保存修改"}
-          </ActionButton>
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

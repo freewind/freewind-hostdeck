@@ -1,8 +1,10 @@
+import { CodeBlock } from "@freewind-ui/components/code-block"
 import {
   Alert,
   AlertDescription,
   AlertTitle,
 } from "@freewind-ui/primitives/alert"
+import { Button } from "@freewind-ui/primitives/button"
 import { Input } from "@freewind-ui/primitives/input"
 import {
   Select,
@@ -16,9 +18,8 @@ import type {
   PiDaemonRpcResult,
 } from "@shared/api-contract"
 import { describeError } from "@shared/format"
-import { ActionButton } from "@web/components/custom/ActionButton"
 import { ConfirmActionDialog } from "@web/features/pi-daemon/ConfirmActionDialog"
-import { JsonBlock } from "@web/features/pi-daemon/JsonBlock"
+import { prettyJson } from "@web/features/pi-daemon/display"
 import {
   usePiDaemonModelOptionsMutation,
   usePiDaemonRpcMutation,
@@ -345,12 +346,12 @@ export const ProcessRpcPanel = ({ process }: ProcessRpcPanelProps) => {
         <h3 className="text-sm font-medium">会话 RPC</h3>
         <div className="flex flex-wrap items-center gap-2">
           {READ_ACTIONS.map((item) => (
-            <ActionButton
+            <Button
               key={item.method}
               variant="outline"
               size="sm"
-              busy={busyFor(item.method)}
-              busyLabel="读取中…"
+              loading={busyFor(item.method)}
+              loadingLabel="读取中…"
               disabled={!process.alive || rpcMutation.isPending}
               onClick={() => requestRead(item.method)}
             >
@@ -358,7 +359,7 @@ export const ProcessRpcPanel = ({ process }: ProcessRpcPanelProps) => {
               <span className="font-mono text-[0.6875rem] text-muted-foreground">
                 {item.method}
               </span>
-            </ActionButton>
+            </Button>
           ))}
         </div>
         {READ_ACTIONS.map((item) => {
@@ -378,7 +379,15 @@ export const ProcessRpcPanel = ({ process }: ProcessRpcPanelProps) => {
               ) : item.method === "getCommands" ? (
                 <CommandList commands={parseCommands(result?.data)} />
               ) : (
-                <JsonBlock value={result?.data ?? null} />
+                <CodeBlock
+                  lang="json"
+                  code={
+                    typeof (result?.data ?? null) === "string"
+                      ? String(result?.data)
+                      : prettyJson(result?.data ?? null)
+                  }
+                  className="max-h-56 overflow-auto"
+                />
               )}
             </div>
           )
@@ -406,37 +415,45 @@ export const ProcessRpcPanel = ({ process }: ProcessRpcPanelProps) => {
               className="min-w-0 flex-1 basis-48"
               disabled={!process.alive || actionBusy}
             />
-            <ActionButton
+            <Button
               variant="outline"
               size="sm"
-              busy={busyFor("setSessionName")}
-              busyLabel="保存中…"
+              loading={busyFor("setSessionName")}
+              loadingLabel="保存中…"
               disabled={!process.alive || actionBusy || nameDraft.trim() === ""}
               onClick={renameSession}
             >
               保存名称
-            </ActionButton>
+            </Button>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <ActionButton
+          <Button
             variant="outline"
             size="sm"
-            busy={compactPending}
-            busyLabel="压缩中…"
+            loading={compactPending}
+            loadingLabel="压缩中…"
             disabled={!process.alive || actionBusy}
             onClick={() => setCompactConfirmOpen(true)}
           >
             压缩上下文
-          </ActionButton>
+          </Button>
         </div>
         {compactResult ? (
           <div className="flex flex-col gap-1.5">
             <span className="font-mono text-[0.6875rem] text-muted-foreground">
               compact
             </span>
-            <JsonBlock value={compactResult.data} />
+            <CodeBlock
+              lang="json"
+              code={
+                typeof compactResult.data === "string"
+                  ? compactResult.data
+                  : prettyJson(compactResult.data)
+              }
+              className="max-h-56 overflow-auto"
+            />
           </div>
         ) : null}
 
@@ -445,17 +462,17 @@ export const ProcessRpcPanel = ({ process }: ProcessRpcPanelProps) => {
             <span className="text-xs text-muted-foreground">
               模型与思考档位
             </span>
-            <ActionButton
+            <Button
               variant="outline"
               size="sm"
               className="ml-auto"
-              busy={modelOptionsMutation.isPending}
-              busyLabel="读取中…"
+              loading={modelOptionsMutation.isPending}
+              loadingLabel="读取中…"
               disabled={!process.alive || actionBusy}
               onClick={loadModelOptions}
             >
               {modelsLoaded ? "重新读取" : "读取模型与档位"}
-            </ActionButton>
+            </Button>
           </div>
 
           {modelsLoaded && sessionState ? (
@@ -513,12 +530,12 @@ export const ProcessRpcPanel = ({ process }: ProcessRpcPanelProps) => {
                       ))}
                     </SelectContent>
                   </Select>
-                  <ActionButton
+                  <Button
                     variant="outline"
                     size="sm"
                     className="self-start"
-                    busy={busyFor("setModel")}
-                    busyLabel="切换中…"
+                    loading={busyFor("setModel")}
+                    loadingLabel="切换中…"
                     disabled={
                       !process.alive ||
                       actionBusy ||
@@ -527,7 +544,7 @@ export const ProcessRpcPanel = ({ process }: ProcessRpcPanelProps) => {
                     onClick={applyModel}
                   >
                     切换模型
-                  </ActionButton>
+                  </Button>
                 </div>
               ) : (
                 <p className="text-xs text-muted-foreground">没有可用模型</p>
@@ -557,19 +574,19 @@ export const ProcessRpcPanel = ({ process }: ProcessRpcPanelProps) => {
                       ))}
                     </SelectContent>
                   </Select>
-                  <ActionButton
+                  <Button
                     variant="outline"
                     size="sm"
                     className="self-start"
-                    busy={busyFor("setThinkingLevel")}
-                    busyLabel="应用中…"
+                    loading={busyFor("setThinkingLevel")}
+                    loadingLabel="应用中…"
                     disabled={
                       !process.alive || actionBusy || selectedLevel === ""
                     }
                     onClick={applyThinkingLevel}
                   >
                     应用档位
-                  </ActionButton>
+                  </Button>
                 </div>
               ) : (
                 <p className="text-xs text-muted-foreground">

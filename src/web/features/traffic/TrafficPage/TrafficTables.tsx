@@ -1,3 +1,4 @@
+import { ConfirmSubmenu } from "@freewind-ui/components/pop-confirm"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
@@ -24,7 +25,6 @@ import {
 } from "@freewind-ui/primitives/table"
 import type { TrafficApp, TrafficTarget } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
-import { ConfirmSubmenu } from "@web/components/custom/ConfirmMenu"
 import type { TrafficSortKey } from "@web/features/traffic/useTraffic"
 import {
   ArrowDown,
@@ -156,9 +156,9 @@ const AppRowActions = (props: AppRowActionsProps) => {
           <>
             <DropdownMenuSeparator />
             <ConfirmSubmenu
-              actionText="结束进程"
+              actionLabel="结束进程"
               variant="destructive"
-              busy={props.busy}
+              disabled={props.busy}
               onConfirm={props.onKill}
             >
               <Trash2 aria-hidden="true" />

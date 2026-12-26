@@ -1,3 +1,8 @@
+import { PageHeader } from "@freewind-ui/components/page-header"
+import {
+  ConfirmMenu,
+  ConfirmSubmenu,
+} from "@freewind-ui/components/pop-confirm"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
@@ -29,8 +34,6 @@ import {
   type PermId,
   type PermissionAuthState,
 } from "@shared/permissions"
-import { ConfirmMenu, ConfirmSubmenu } from "@web/components/custom/ConfirmMenu"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import { cn } from "cn"
 import {
   AlertTriangle,
@@ -438,9 +441,9 @@ export const PermissionsPage = () => {
                             <>
                               <DropdownMenuSeparator />
                               <ConfirmSubmenu
-                                actionText="重置全部"
+                                actionLabel="重置全部"
                                 variant="destructive"
-                                busy={resetAllMutation.isPending}
+                                disabled={resetAllMutation.isPending}
                                 onConfirm={() => resetAllNow(row)}
                               >
                                 重置该应用全部权限…
@@ -547,7 +550,7 @@ export const PermissionsPage = () => {
             setPendingResetSingle(null)
           }
         }}
-        actionText="清除"
+        actionLabel="清除"
         busy={resetSingleMutation.isPending}
         onConfirm={() => void confirmResetSingle()}
       />
@@ -557,7 +560,7 @@ export const PermissionsPage = () => {
         onOpenChange={(open) => {
           if (!open && !resetAllMutation.isPending) setPendingResetAll(null)
         }}
-        actionText="重置全部"
+        actionLabel="重置全部"
         variant="destructive"
         busy={resetAllMutation.isPending}
         onConfirm={() => void confirmResetAll()}
@@ -570,7 +573,7 @@ export const PermissionsPage = () => {
             setBatchTargetsConfirm(null)
           }
         }}
-        actionText="全部清除"
+        actionLabel="全部清除"
         variant="destructive"
         busy={clearOutdatedMutation.isPending}
         onConfirm={() => void confirmBatchOutdated()}

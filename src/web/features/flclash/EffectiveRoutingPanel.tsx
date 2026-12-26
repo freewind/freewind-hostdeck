@@ -18,6 +18,7 @@ import {
   CollapsibleTrigger,
 } from "@freewind-ui/primitives/collapsible"
 import { Input } from "@freewind-ui/primitives/input"
+import { Pagination } from "@freewind-ui/primitives/pagination"
 import {
   Table,
   TableBody,
@@ -27,10 +28,10 @@ import {
   TableRow,
 } from "@freewind-ui/primitives/table"
 import { describeError, formatTimestamp } from "@shared/format"
-import {
-  TABLE_PAGE_SIZE,
-  TablePagination,
-} from "@web/components/custom/TablePagination"
+
+const TABLE_PAGE_SIZES = [10, 50, 100, 500] as const
+const TABLE_PAGE_SIZE = 10
+
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import { ChevronRight } from "lucide-react"
 import { useMemo, useState } from "react"
@@ -349,9 +350,10 @@ export const EffectiveRoutingPanel = () => {
                   <span className="text-xs text-muted-foreground">
                     {`共 ${filteredRules.length} 条`}
                   </span>
-                  <TablePagination
+                  <Pagination
                     page={currentPage}
-                    pageCount={pageCount}
+                    totalPages={Math.max(1, pageCount)}
+                    pageSizeOptions={TABLE_PAGE_SIZES}
                     pageSize={pageSize}
                     onPageChange={setPage}
                     onPageSizeChange={(next) => {

@@ -1,3 +1,4 @@
+import { CodeBlock } from "@freewind-ui/components/code-block"
 import {
   Alert,
   AlertDescription,
@@ -17,7 +18,6 @@ import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import type { PiDaemonProcessDetail } from "@shared/api-contract"
 import { ApiRequestError } from "@shared/client-api"
 import { describeError } from "@shared/format"
-import { ActionButton } from "@web/components/custom/ActionButton"
 import { ConfirmActionDialog } from "@web/features/pi-daemon/ConfirmActionDialog"
 import {
   EVENT_DISPLAY_LIMIT,
@@ -25,7 +25,6 @@ import {
   formatUptime,
   prettyJson,
 } from "@web/features/pi-daemon/display"
-import { JsonBlock } from "@web/features/pi-daemon/JsonBlock"
 import { ProcessRpcPanel } from "@web/features/pi-daemon/ProcessRpcPanel"
 import {
   useAbortPiDaemonProcessMutation,
@@ -171,28 +170,28 @@ const ProcessDetailContent = (props: {
       {detail && process ? (
         <div className="flex flex-col gap-4">
           <section className="flex flex-wrap items-center gap-2">
-            <ActionButton
+            <Button
               variant="outline"
               size="sm"
-              busy={abortMutation.isPending}
-              busyLabel="中止中…"
+              loading={abortMutation.isPending}
+              loadingLabel="中止中…"
               disabled={!process.alive || stopMutation.isPending}
               onClick={() => setPendingAction("abort")}
             >
               <OctagonX aria-hidden="true" />
               中止当前回合
-            </ActionButton>
-            <ActionButton
+            </Button>
+            <Button
               variant="destructive"
               size="sm"
-              busy={stopMutation.isPending}
-              busyLabel="停止中…"
+              loading={stopMutation.isPending}
+              loadingLabel="停止中…"
               disabled={!process.alive || abortMutation.isPending}
               onClick={() => setPendingAction("stop")}
             >
               <Square aria-hidden="true" />
               停止进程
-            </ActionButton>
+            </Button>
             <Button
               variant="ghost"
               size="sm"
@@ -274,7 +273,16 @@ const ProcessDetailContent = (props: {
                     status.statusKey !== ""
                       ? status.statusKey
                       : prettyJson(status)
-                  return <JsonBlock key={key} value={status} />
+                  return (
+                    <CodeBlock
+                      key={key}
+                      lang="json"
+                      code={
+                        typeof status === "string" ? status : prettyJson(status)
+                      }
+                      className="max-h-56 overflow-auto"
+                    />
+                  )
                 })}
               </div>
             )}
@@ -346,7 +354,15 @@ const TurnEvents = (props: { detail: PiDaemonProcessDetail }) => {
             <span className="font-mono text-[0.6875rem] text-muted-foreground">
               seq {item.seq} · {type}
             </span>
-            <JsonBlock value={item.event} />
+            <CodeBlock
+              lang="json"
+              code={
+                typeof item.event === "string"
+                  ? item.event
+                  : prettyJson(item.event)
+              }
+              className="max-h-56 overflow-auto"
+            />
           </div>
         )
       })}

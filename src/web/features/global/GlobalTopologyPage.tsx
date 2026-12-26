@@ -1,3 +1,4 @@
+import { PageHeader } from "@freewind-ui/components/page-header"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Card,
@@ -6,7 +7,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@freewind-ui/primitives/card"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import { Waypoints } from "lucide-react"
 import { useGlobalTopology } from "./queries"
 import { TopologyCard } from "./TopologyCard"

@@ -1,9 +1,9 @@
+import { ConfirmMenu } from "@freewind-ui/components/pop-confirm"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import { Button, ButtonGroup } from "@freewind-ui/primitives/button"
 import { Input } from "@freewind-ui/primitives/input"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { describeError, formatTimestamp } from "@shared/format"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { PORT_VIEWS, REFRESH_INTERVAL_SECONDS } from "@web/features/ports/store"
 import { usePorts } from "@web/features/ports/usePorts"
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
@@ -149,7 +149,7 @@ export const PortsPanel = () => {
         onOpenChange={(open) => {
           if (!open) setPendingConfirm(null)
         }}
-        actionText={pendingConfirm?.confirmText ?? "结束进程"}
+        actionLabel={pendingConfirm?.confirmText ?? "结束进程"}
         variant="destructive"
         busy={submission.busy}
         onConfirm={() => {

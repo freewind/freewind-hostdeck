@@ -10,7 +10,6 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarTrigger,
   useSidebar,
 } from "@freewind-ui/primitives/sidebar"
 import {
@@ -187,22 +186,15 @@ export const GlobalSidebar = ({
       ) : null}
       <Sidebar resizable className="border-r border-sidebar-border">
         <SidebarHeader className="border-b border-sidebar-border">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2">
-              <img
-                src="/hostdeck-icon.svg"
-                alt=""
-                className="size-5 shrink-0 rounded-[5px]"
-              />
-              <span className="truncate text-sm font-semibold tracking-tight">
-                HostDeck
-              </span>
-            </div>
-            <SidebarTrigger
-              aria-label="关闭侧边栏"
-              title="关闭侧边栏"
-              className="shrink-0"
+          <div className="flex min-w-0 items-center gap-2">
+            <img
+              src="/hostdeck-icon.svg"
+              alt=""
+              className="size-5 shrink-0 rounded-[5px]"
             />
+            <span className="truncate text-sm font-semibold tracking-tight">
+              HostDeck
+            </span>
           </div>
 
           {hostSlot}

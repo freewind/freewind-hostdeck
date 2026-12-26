@@ -1,4 +1,5 @@
 import { IdeaEditor } from "@freewind-ui/components/idea-editor"
+import { ConfirmMenu } from "@freewind-ui/components/pop-confirm"
 import {
   Alert,
   AlertDescription,
@@ -6,8 +7,6 @@ import {
 } from "@freewind-ui/primitives/alert"
 import { Button } from "@freewind-ui/primitives/button"
 import type { CaddyValidateResult } from "@shared/api-contract"
-import { ActionButton } from "@web/components/custom/ActionButton"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import {
   BARE_IDEA_EDITOR_FEATURES,
   getSharedIdeaEditorPlugins,
@@ -66,27 +65,27 @@ export const ConfigEditorPanel = (props: ConfigEditorPanelProps) => {
               放弃改动
             </Button>
           ) : null}
-          <ActionButton
+          <Button
             variant="outline"
             className="shrink-0 px-3"
-            busy={props.checking}
-            busyLabel="检查中"
+            loading={props.checking}
+            loadingLabel="检查中"
             disabled={props.busy || props.disabledReason !== null}
             onClick={() => void props.onCheck()}
           >
             <ShieldCheck aria-hidden="true" />
             检查
-          </ActionButton>
-          <ActionButton
+          </Button>
+          <Button
             className="shrink-0 px-4"
-            busy={props.busy}
-            busyLabel="应用中"
+            loading={props.busy}
+            loadingLabel="应用中"
             disabled={applyDisabled}
             onClick={() => setConfirmOpen(true)}
           >
             <Check aria-hidden="true" />
             应用
-          </ActionButton>
+          </Button>
         </div>
       </div>
 
@@ -125,7 +124,7 @@ export const ConfigEditorPanel = (props: ConfigEditorPanelProps) => {
       <ConfirmMenu
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
-        actionText="应用"
+        actionLabel="应用"
         busy={props.busy}
         onConfirm={() => void confirmApply()}
       />

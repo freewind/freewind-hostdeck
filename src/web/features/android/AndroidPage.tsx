@@ -1,3 +1,4 @@
+import { PageHeader } from "@freewind-ui/components/page-header"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import {
   Alert,
@@ -22,7 +23,6 @@ import {
 } from "@freewind-ui/primitives/tabs"
 import { formatBytes } from "@shared/format"
 import { useQueryClient } from "@tanstack/react-query"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import { useUrlTab } from "@web/hooks/use-url-tab"
 import {
   CheckCircle2,

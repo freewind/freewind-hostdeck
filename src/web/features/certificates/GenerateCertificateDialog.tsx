@@ -25,7 +25,6 @@ import {
 import type { GenerateCertificateResponse } from "@shared/api-contract"
 import type { CertificateGeneratePurpose } from "@shared/certificates"
 import { describeError } from "@shared/format"
-import { ActionButton } from "@web/components/custom/ActionButton"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { useState } from "react"
 import { toast } from "sonner"
@@ -296,12 +295,12 @@ export const GenerateCertificateDialog = (
             {partialResult ? "完成" : "取消"}
           </Button>
           {!partialResult ? (
-            <ActionButton
-              busy={generateMutation.isPending}
+            <Button
+              loading={generateMutation.isPending}
               onClick={() => void handleSubmit()}
             >
               生成并导入
-            </ActionButton>
+            </Button>
           ) : null}
         </DialogFooter>
       </DialogContent>

@@ -1,3 +1,7 @@
+import {
+  ConfirmContextSubmenu,
+  ConfirmSubmenu,
+} from "@freewind-ui/components/pop-confirm"
 import { Button } from "@freewind-ui/primitives/button"
 import { ContextMenuItem } from "@freewind-ui/primitives/context-menu"
 import {
@@ -6,10 +10,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@freewind-ui/primitives/dropdown-menu"
-import {
-  ConfirmContextSubmenu,
-  ConfirmSubmenu,
-} from "@web/components/custom/ConfirmMenu"
 import { cn } from "@web/lib/utils"
 import { ChevronDown, Trash2 } from "lucide-react"
 import type { ReactNode } from "react"
@@ -52,7 +52,7 @@ export const RecycleDropdownMenuItems = ({
     {onPermanentDelete ? (
       permanentConfirm ? (
         <ConfirmSubmenu
-          actionText={permanentLabel.replace(/^确认/, "")}
+          actionLabel={permanentLabel.replace(/^确认/, "")}
           variant="destructive"
           disabled={disabled}
           onConfirm={onPermanentDelete}
@@ -95,7 +95,7 @@ export const RecycleContextMenuItems = ({
     {onPermanentDelete ? (
       permanentConfirm ? (
         <ConfirmContextSubmenu
-          actionText={permanentLabel.replace(/^确认/, "")}
+          actionLabel={permanentLabel.replace(/^确认/, "")}
           variant="destructive"
           disabled={disabled}
           onConfirm={onPermanentDelete}

@@ -24,7 +24,6 @@ import {
   clampGridColumns,
   MEDIA_GRID_LIMITS,
 } from "@shared/media"
-import { ActionButton } from "@web/components/custom/ActionButton"
 import { RecycleActionButton } from "@web/components/custom/RecycleActionButton"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import {
@@ -435,17 +434,17 @@ export const MediaToolbar = ({
                   }
                 }}
               />
-              <ActionButton
+              <Button
                 type="button"
                 size="sm"
-                busy={uploading}
-                busyLabel="上传中…"
+                loading={uploading}
+                loadingLabel="上传中…"
                 disabled={!uploadTargetFolderId}
                 onClick={() => fileInputRef.current?.click()}
               >
                 <Upload className="size-3.5" />
                 上传
-              </ActionButton>
+              </Button>
             </>
           ) : (
             <RefreshButton

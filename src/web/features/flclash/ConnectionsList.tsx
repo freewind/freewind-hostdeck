@@ -1,3 +1,4 @@
+import { ConfirmMenu } from "@freewind-ui/components/pop-confirm"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
@@ -14,7 +15,6 @@ import {
 import { Input } from "@freewind-ui/primitives/input"
 import type { FlClashConnection } from "@shared/api-contract"
 import { describeError, formatBytes } from "@shared/format"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import { Trash2 } from "lucide-react"
@@ -201,7 +201,7 @@ export const ConnectionsList = ({
         onOpenChange={(open) => {
           if (!open && !confirm.busy) setPending(null)
         }}
-        actionText={pending?.kind === "all" ? "断开全部" : "断开"}
+        actionLabel={pending?.kind === "all" ? "断开全部" : "断开"}
         variant="destructive"
         busy={confirm.busy}
         onConfirm={() => void confirm.submit(executeClose)}

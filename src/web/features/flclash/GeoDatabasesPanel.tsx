@@ -4,6 +4,7 @@ import {
   AlertTitle,
 } from "@freewind-ui/primitives/alert"
 import { Input } from "@freewind-ui/primitives/input"
+import { Pagination } from "@freewind-ui/primitives/pagination"
 import {
   Table,
   TableBody,
@@ -20,10 +21,10 @@ import {
 } from "@freewind-ui/primitives/tabs"
 import type { FlClashClientKind } from "@shared/api-contract"
 import { describeError, formatTimestamp } from "@shared/format"
-import {
-  TABLE_PAGE_SIZE,
-  TablePagination,
-} from "@web/components/custom/TablePagination"
+
+const TABLE_PAGE_SIZES = [10, 50, 100, 500] as const
+const TABLE_PAGE_SIZE = 10
+
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import { type ReactNode, useState } from "react"
 import { bytesText, GeoIntro, HeaderHelp } from "./geo-shared"
@@ -155,9 +156,10 @@ const GeoSiteView = (props: { clientKind?: FlClashClientKind }) => {
             <span className="text-xs text-muted-foreground">
               {`共 ${sorted.length} 个分类`}
             </span>
-            <TablePagination
+            <Pagination
               page={currentPage}
-              pageCount={totalPages}
+              totalPages={Math.max(1, totalPages)}
+              pageSizeOptions={TABLE_PAGE_SIZES}
               pageSize={pageSize}
               onPageChange={setPage}
               onPageSizeChange={(next) => {
@@ -279,9 +281,10 @@ const GeoIpDatView = () => {
             <span className="text-xs text-muted-foreground">
               {`共 ${sorted.length} 个分类`}
             </span>
-            <TablePagination
+            <Pagination
               page={currentPage}
-              pageCount={totalPages}
+              totalPages={Math.max(1, totalPages)}
+              pageSizeOptions={TABLE_PAGE_SIZES}
               pageSize={pageSize}
               onPageChange={setPage}
               onPageSizeChange={(next) => {
@@ -423,9 +426,10 @@ const MmdbView = (props: {
             <span className="text-xs text-muted-foreground">
               {`共 ${filtered.length} 个分组`}
             </span>
-            <TablePagination
+            <Pagination
               page={currentPage}
-              pageCount={totalPages}
+              totalPages={Math.max(1, totalPages)}
+              pageSizeOptions={TABLE_PAGE_SIZES}
               pageSize={pageSize}
               onPageChange={setPage}
               onPageSizeChange={(next) => {

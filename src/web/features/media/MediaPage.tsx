@@ -1,7 +1,7 @@
+import { PageHeader } from "@freewind-ui/components/page-header"
 import { Switch } from "@freewind-ui/primitives/switch"
 import { Tabs, TabsList, TabsTrigger } from "@freewind-ui/primitives/tabs"
 import type { MediaKind } from "@shared/media"
-import { PageHeader } from "@web/components/custom/PageHeader"
 import {
   FileText,
   Film,

@@ -1,3 +1,4 @@
+import { ConfirmMenu } from "@freewind-ui/components/pop-confirm"
 import {
   Alert,
   AlertDescription,
@@ -32,8 +33,6 @@ import type {
 } from "@shared/certificates"
 import { buildCertificateDownloadUrl } from "@shared/client-api"
 import { describeError } from "@shared/format"
-import { ActionButton } from "@web/components/custom/ActionButton"
-import { ConfirmMenu } from "@web/components/custom/ConfirmMenu"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 import { usePwaStatus } from "@web/hooks/use-pwa-status"
 import {
@@ -321,51 +320,51 @@ const CertificateDetailBody = ({
                 </div>
 
                 <div className="flex flex-wrap gap-1.5">
-                  <ActionButton
+                  <Button
                     size="sm"
                     variant="outline"
                     disabled={offline || busy}
-                    busy={trustMutation.isPending}
+                    loading={trustMutation.isPending}
                     onClick={() => void handleTrust("trust_all")}
                   >
                     始终信任（全部）
-                  </ActionButton>
-                  <ActionButton
+                  </Button>
+                  <Button
                     size="sm"
                     variant="outline"
                     disabled={offline || busy}
-                    busy={trustMutation.isPending}
+                    loading={trustMutation.isPending}
                     onClick={() => void handleTrust("trust_ssl")}
                   >
                     仅信任 SSL
-                  </ActionButton>
-                  <ActionButton
+                  </Button>
+                  <Button
                     size="sm"
                     variant="outline"
                     disabled={offline || busy}
-                    busy={trustMutation.isPending}
+                    loading={trustMutation.isPending}
                     onClick={() => void handleTrust("trust_codesign")}
                   >
                     仅信任代码签名
-                  </ActionButton>
-                  <ActionButton
+                  </Button>
+                  <Button
                     size="sm"
                     variant="outline"
                     disabled={offline || busy}
-                    busy={trustMutation.isPending}
+                    loading={trustMutation.isPending}
                     onClick={() => void handleTrust("deny")}
                   >
                     永不信任
-                  </ActionButton>
-                  <ActionButton
+                  </Button>
+                  <Button
                     size="sm"
                     variant="ghost"
                     disabled={offline || busy}
-                    busy={trustMutation.isPending}
+                    loading={trustMutation.isPending}
                     onClick={() => void handleTrust("reset")}
                   >
                     清除自定义信任
-                  </ActionButton>
+                  </Button>
                 </div>
                 <p className="text-[11px] text-muted-foreground">
                   修改系统信任设置时，Mac 桌面会弹出密码 / Touch ID 授权框。
@@ -415,13 +414,13 @@ const CertificateDetailBody = ({
                   className="flex-1"
                   aria-label="待校验域名"
                 />
-                <ActionButton
+                <Button
                   size="sm"
-                  busy={verifyMutation.isPending}
+                  loading={verifyMutation.isPending}
                   onClick={() => void handleVerify()}
                 >
                   运行验证
-                </ActionButton>
+                </Button>
               </div>
 
               {verifyResult ? (
@@ -518,7 +517,7 @@ const CertificateDetailBody = ({
       <ConfirmMenu
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
-        actionText="删除证书"
+        actionLabel="删除证书"
         variant="destructive"
         busy={deleteMutation.isPending}
         onConfirm={() => void handleDelete()}

@@ -39,7 +39,6 @@ import {
 } from "@shared/flclash-rules"
 import { describeError } from "@shared/format"
 import { useQuery } from "@tanstack/react-query"
-import { ActionButton } from "@web/components/custom/ActionButton"
 import { Copy } from "lucide-react"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
@@ -551,9 +550,9 @@ export const ImportRulesDialog = (props: {
           >
             取消
           </Button>
-          <ActionButton
-            busy={importMutation.isPending}
-            busyLabel="导入中…"
+          <Button
+            loading={importMutation.isPending}
+            loadingLabel="导入中…"
             disabled={
               source === "runtimeConfig"
                 ? targets.length === 0
@@ -562,7 +561,7 @@ export const ImportRulesDialog = (props: {
             onClick={() => void runImport()}
           >
             确认导入
-          </ActionButton>
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
