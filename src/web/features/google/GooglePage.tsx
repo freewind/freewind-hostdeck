@@ -1,3 +1,4 @@
+import { Ellipsis } from "@freewind-ui/components/ellipsis"
 import { PageHeader } from "@freewind-ui/components/page-header"
 import {
   RichTable,
@@ -361,6 +362,30 @@ export const GooglePage = () => {
       ),
     },
     {
+      key: "url",
+      header: "URL",
+      width: 280,
+      maxWidth: 360,
+      sortable: true,
+      sortValue: (row) => row.url,
+      cell: (row) => (
+        <a
+          href={row.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex min-w-0 max-w-full items-center gap-1 font-mono text-[11px] text-muted-foreground hover:text-foreground"
+        >
+          <Ellipsis
+            align="end"
+            className="font-mono text-[11px] text-muted-foreground"
+          >
+            {row.url}
+          </Ellipsis>
+          <ExternalLink className="size-3 shrink-0" />
+        </a>
+      ),
+    },
+    {
       key: "category",
       header: "分类",
       width: 160,
@@ -378,24 +403,6 @@ export const GooglePage = () => {
       minWidth: 260,
       cell: (row) => (
         <span className="text-xs text-muted-foreground">{row.description}</span>
-      ),
-    },
-    {
-      key: "host",
-      header: "域名",
-      width: 190,
-      sortable: true,
-      sortValue: (row) => row.host,
-      cell: (row) => (
-        <a
-          href={row.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex max-w-full items-center gap-1 font-mono text-[11px] text-muted-foreground hover:text-foreground"
-        >
-          <span className="truncate">{row.host}</span>
-          <ExternalLink className="size-3 shrink-0" />
-        </a>
       ),
     },
   ]
