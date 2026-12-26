@@ -45,7 +45,10 @@ import {
   HardDrive,
   KeyRound,
   Mail,
+  MapPin,
   RefreshCw,
+  UserRound,
+  Wallet,
 } from "lucide-react"
 import { type ComponentType, useMemo, useState } from "react"
 import { toast } from "sonner"
@@ -70,6 +73,24 @@ const LIVE_ITEM_DEFS: readonly LiveItemDef[] = [
     title: "Chrome 登录态",
     description: "ListAccounts 校验各 Profile 下的 /u/i 会话",
     icon: Globe,
+  },
+  {
+    key: "personal_info",
+    title: "个人资料",
+    description: "姓名、性别、邮箱、电话、生日、地址与密码更新时间",
+    icon: UserRound,
+  },
+  {
+    key: "location",
+    title: "地区与语言",
+    description: "账号关联国家/地区、当前检测地区与语言列表",
+    icon: MapPin,
+  },
+  {
+    key: "payments",
+    title: "钱包与支付",
+    description: "Google 钱包支付方式尾号、Google Play 余额等",
+    icon: Wallet,
   },
   {
     key: "gmail",
@@ -231,6 +252,68 @@ const renderRowSummary = (row: LiveTableRow) => {
               </Badge>
             ))
           )}
+        </div>
+      )
+    }
+    case "personal_info": {
+      const fields = res.personalInfo ?? []
+      const nameField = fields.find((f) => f.route === "profile/name")
+      const phoneField = fields.find((f) => f.route === "phone")
+      return (
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <Badge variant="secondary" className="text-[10px] tabular-nums">
+            {fields.length} 项资料
+          </Badge>
+          {nameField ? (
+            <span className="font-medium">{nameField.value}</span>
+          ) : null}
+          {phoneField ? (
+            <span className="text-muted-foreground">已绑定电话</span>
+          ) : null}
+        </div>
+      )
+    }
+    case "location": {
+      const loc = res.location
+      if (!loc) return <span className="text-xs text-muted-foreground">—</span>
+      return (
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          {loc.associatedCountry ? (
+            <Badge variant="secondary" className="font-mono text-[10px]">
+              关联地区 {loc.associatedCountry}
+            </Badge>
+          ) : null}
+          {loc.detectedCountry ? (
+            <Badge variant="outline" className="font-mono text-[10px]">
+              当前检测 {loc.detectedCountry}
+            </Badge>
+          ) : null}
+          {loc.languages.length > 0 ? (
+            <span className="truncate text-muted-foreground">
+              {loc.languages.map((l) => l.name).join("、")}
+            </span>
+          ) : null}
+        </div>
+      )
+    }
+    case "payments": {
+      const pay = res.payments
+      if (!pay) return <span className="text-xs text-muted-foreground">—</span>
+      return (
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <Badge variant="secondary" className="text-[10px] tabular-nums">
+            {pay.paymentMethods.length} 种支付方式
+          </Badge>
+          {pay.playBalance ? (
+            <Badge variant="outline" className="text-[10px] tabular-nums">
+              余额 {pay.playBalance}
+            </Badge>
+          ) : null}
+          {pay.paymentMethods[0] ? (
+            <span className="truncate text-muted-foreground">
+              {pay.paymentMethods[0]}
+            </span>
+          ) : null}
         </div>
       )
     }
@@ -434,6 +517,107 @@ const renderExpandedDetails = (row: LiveTableRow) => {
               ))}
             </div>
           ))}
+        </div>
+      ) : null}
+
+      {row.def.key === "personal_info" && res.personalInfo ? (
+        res.personalInfo.length === 0 ? (
+          <p className="text-muted-foreground">未提取到个人资料字段。</p>
+        ) : (
+          <DetailList columns={3}>
+            {res.personalInfo.map((field) => (
+              <DetailItem
+                key={`${field.route ?? field.label}:${field.label}`}
+                label={field.label}
+              >
+                {field.value}
+              </DetailItem>
+            ))}
+          </DetailList>
+        )
+      ) : null}
+
+      {row.def.key === "location" && res.location ? (
+        <div className="space-y-2">
+          <DetailList columns={3}>
+            <DetailItem label="账号关联国家/地区" mono>
+              {res.location.associatedCountry ?? "—"}
+            </DetailItem>
+            <DetailItem label="当前检测地区" mono>
+              {res.location.detectedCountry ?? "—"}
+            </DetailItem>
+            <DetailItem label="语言设置">
+              {res.location.languages.length > 0
+                ? res.location.languages
+                    .map((l) => (l.code ? `${l.name} (${l.code})` : l.name))
+                    .join("、")
+                : "—"}
+            </DetailItem>
+          </DetailList>
+          {res.location.errorNote ? (
+            <p className="text-[11px] text-amber-600 dark:text-amber-400">
+              部分子项读取异常：{res.location.errorNote}
+            </p>
+          ) : null}
+          {res.location.languageSourceUrl ? (
+            <a
+              href={res.location.languageSourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(event) => event.stopPropagation()}
+              className="inline-flex items-center gap-1 font-mono text-[11px] text-primary hover:underline"
+            >
+              打开语言设置页
+              <ExternalLink className="size-3" />
+            </a>
+          ) : null}
+        </div>
+      ) : null}
+
+      {row.def.key === "payments" && res.payments ? (
+        <div className="space-y-3">
+          <DetailList columns={2}>
+            <DetailItem label="支付方式">
+              {res.payments.paymentMethods.length > 0
+                ? res.payments.paymentMethods.join(" · ")
+                : "未绑定"}
+            </DetailItem>
+            <DetailItem label="Google Play 余额">
+              {res.payments.playBalance ?? "—"}
+            </DetailItem>
+          </DetailList>
+          {res.payments.groups.length > 0 ? (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {res.payments.groups.map((group) => (
+                <div
+                  key={group.title}
+                  className="space-y-1 rounded-md border bg-background p-2.5"
+                >
+                  <p className="font-medium">{group.title}</p>
+                  <ul className="space-y-0.5 text-[11px] text-muted-foreground">
+                    {group.items.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          ) : null}
+          {res.payments.manageUrl ? (
+            <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+              <span>完整卡详情需在 Google 页面完成二次验证。</span>
+              <a
+                href={res.payments.manageUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(event) => event.stopPropagation()}
+                className="inline-flex items-center gap-1 font-mono text-primary hover:underline"
+              >
+                前往管理付款方式
+                <ExternalLink className="size-3" />
+              </a>
+            </div>
+          ) : null}
         </div>
       ) : null}
 

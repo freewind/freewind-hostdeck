@@ -1569,8 +1569,12 @@ import type {
   GoogleLiveItemKeySchema,
   GoogleLiveItemResponseSchema,
   GoogleLiveOAuthResultSchema,
+  GoogleLocationLanguageDataSchema,
   GoogleModelQuotaSchema,
   GoogleOneStorageDataSchema,
+  GooglePaymentsCardGroupSchema,
+  GooglePaymentsDataSchema,
+  GoogleProfileFieldItemSchema,
   GoogleQuotaBucketSchema,
   GoogleQuotaGroupSchema,
   GoogleRemoteTokenInfoSchema,
@@ -1660,6 +1664,16 @@ export type GoogleSubscriptionItem = z.infer<
 export type GoogleConnectedAppItem = z.infer<
   typeof GoogleConnectedAppItemSchema
 >
+export type GoogleProfileFieldItem = z.infer<
+  typeof GoogleProfileFieldItemSchema
+>
+export type GoogleLocationLanguageData = z.infer<
+  typeof GoogleLocationLanguageDataSchema
+>
+export type GooglePaymentsCardGroup = z.infer<
+  typeof GooglePaymentsCardGroupSchema
+>
+export type GooglePaymentsData = z.infer<typeof GooglePaymentsDataSchema>
 export type GoogleLiveItemKey = z.infer<typeof GoogleLiveItemKeySchema>
 export type GoogleLiveItemBody = z.infer<typeof GoogleLiveItemBodySchema>
 export type GoogleLiveItemResponse = z.infer<

@@ -397,8 +397,44 @@ export const GoogleConnectedAppItemSchema = z.object({
   iconUrl: z.string().nullable(),
 })
 
+export const GoogleProfileFieldItemSchema = z.object({
+  label: z.string(),
+  value: z.string(),
+  route: z.string().nullable(),
+})
+
+export const GoogleLocationLanguageDataSchema = z.object({
+  associatedCountry: z.string().nullable(),
+  detectedCountry: z.string().nullable(),
+  countrySourceUrl: z.string().nullable(),
+  languageSourceUrl: z.string().nullable(),
+  languages: z.array(
+    z.object({
+      name: z.string(),
+      code: z.string().nullable(),
+      region: z.string().nullable(),
+    })
+  ),
+  errorNote: z.string().nullable(),
+})
+
+export const GooglePaymentsCardGroupSchema = z.object({
+  title: z.string(),
+  items: z.array(z.string()),
+})
+
+export const GooglePaymentsDataSchema = z.object({
+  paymentMethods: z.array(z.string()),
+  playBalance: z.string().nullable(),
+  groups: z.array(GooglePaymentsCardGroupSchema),
+  manageUrl: z.string().nullable(),
+})
+
 export const GoogleLiveItemKeySchema = z.enum([
   "chrome_sessions",
+  "personal_info",
+  "location",
+  "payments",
   "gmail",
   "google_one_storage",
   "subscriptions",
@@ -422,6 +458,9 @@ export const GoogleLiveItemResponseSchema = z.object({
   sourceLabel: z.string().nullable(),
   sourceUrl: z.string().nullable(),
   chromeProfiles: z.array(GoogleLiveChromeProfileSchema).nullable(),
+  personalInfo: z.array(GoogleProfileFieldItemSchema).nullable(),
+  location: GoogleLocationLanguageDataSchema.nullable(),
+  payments: GooglePaymentsDataSchema.nullable(),
   gmail: GoogleGmailUnreadSchema.nullable(),
   storage: GoogleOneStorageDataSchema.nullable(),
   subscriptions: z.array(GoogleSubscriptionItemSchema).nullable(),

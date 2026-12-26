@@ -69,6 +69,11 @@ export const MYACCOUNT_COOKIE_HOSTS = [
   "myaccount.google.com",
   "accounts.google.com",
 ] as const
+export const POLICIES_COOKIE_HOSTS = [
+  ".google.com",
+  ".policies.google.com",
+  "policies.google.com",
+] as const
 const ALL_INSPECT_COOKIE_HOSTS = [
   ".google.com",
   "accounts.google.com",
@@ -76,6 +81,8 @@ const ALL_INSPECT_COOKIE_HOSTS = [
   ".one.google.com",
   "one.google.com",
   "myaccount.google.com",
+  ".policies.google.com",
+  "policies.google.com",
 ] as const
 
 export type ChromeSafeStorageOutcome =

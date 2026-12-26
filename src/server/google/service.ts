@@ -42,12 +42,16 @@ import {
   joinCookiesForHosts,
   MYACCOUNT_COOKIE_HOSTS,
   ONE_COOKIE_HOSTS,
+  POLICIES_COOKIE_HOSTS,
   readChromeSecret,
   resolveBestChromeSessionForEmail,
 } from "./chrome"
 import {
   fetchGoogleConnections,
+  fetchGoogleLocationLanguage,
   fetchGoogleOneStorage,
+  fetchGooglePayments,
+  fetchGooglePersonalInfo,
   fetchGoogleSubscriptions,
 } from "./web-data"
 
@@ -1064,6 +1068,9 @@ const emptyLiveItemResponse = (
     sourceLabel: null,
     sourceUrl: null,
     chromeProfiles: null,
+    personalInfo: null,
+    location: null,
+    payments: null,
     gmail: null,
     storage: null,
     subscriptions: null,
@@ -1272,6 +1279,71 @@ export const fetchGoogleLiveItem = async (
   }
 
   const sourceLabel = `Chrome ${session.profile.dirName} · /u/${session.sessionIndex}`
+
+  if (input.item === "personal_info") {
+    const cookie = joinCookiesForHosts(
+      session.cookieMap,
+      MYACCOUNT_COOKIE_HOSTS
+    )
+    const result = await fetchGooglePersonalInfo(
+      fetchFn,
+      session.sessionIndex,
+      cookie
+    )
+    return emptyLiveItemResponse(email, input.item, startedAt, nowFn, {
+      ok: result.ok,
+      status: result.status,
+      error: result.error,
+      sourceLabel,
+      sourceUrl: result.url,
+      personalInfo: result.data,
+    })
+  }
+
+  if (input.item === "location") {
+    const policiesCookie = joinCookiesForHosts(
+      session.cookieMap,
+      POLICIES_COOKIE_HOSTS
+    )
+    const myAccountCookie = joinCookiesForHosts(
+      session.cookieMap,
+      MYACCOUNT_COOKIE_HOSTS
+    )
+    const result = await fetchGoogleLocationLanguage(
+      fetchFn,
+      session.sessionIndex,
+      policiesCookie,
+      myAccountCookie
+    )
+    return emptyLiveItemResponse(email, input.item, startedAt, nowFn, {
+      ok: result.ok,
+      status: result.status,
+      error: result.error,
+      sourceLabel,
+      sourceUrl: result.url,
+      location: result.data,
+    })
+  }
+
+  if (input.item === "payments") {
+    const cookie = joinCookiesForHosts(
+      session.cookieMap,
+      MYACCOUNT_COOKIE_HOSTS
+    )
+    const result = await fetchGooglePayments(
+      fetchFn,
+      session.sessionIndex,
+      cookie
+    )
+    return emptyLiveItemResponse(email, input.item, startedAt, nowFn, {
+      ok: result.ok,
+      status: result.status,
+      error: result.error,
+      sourceLabel,
+      sourceUrl: result.url,
+      payments: result.data,
+    })
+  }
 
   if (input.item === "gmail") {
     const gmailCookie = joinCookiesForHosts(
