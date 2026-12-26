@@ -175,4 +175,41 @@ describe("executeGlobalSpeedtest", () => {
       "http://10.100.0.5:51510/api/speedtest/run",
     ])
   })
+
+  it("传入 AbortSignal 取消时立即停止，不再继续后续测速或回退中转", async () => {
+    const store = createStore([
+      { id: "router", host: "192.168.1.2", port: 51510 },
+      { id: "ali-server", host: "10.100.0.5", port: 51510 },
+    ])
+
+    const controller = new AbortController()
+    const calls: string[] = []
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request) => {
+        calls.push(String(input))
+        controller.abort()
+        throw new DOMException("aborted", "AbortError")
+      })
+    )
+
+    const outcome = await executeGlobalSpeedtest(
+      store,
+      {
+        sourceHostId: LOCAL_HOST_ID,
+        targetHostId: "ali-server",
+        bytes: 1024 * 1024,
+        pingCount: 5,
+        pingOnly: false,
+      },
+      controller.signal
+    )
+
+    expect(outcome.status).toBe(200)
+    if (outcome.status !== 200) return
+    expect(outcome.data.error).toBe("测速已取消")
+    expect(outcome.data.download).toBeNull()
+    expect(outcome.data.upload).toBeNull()
+    expect(calls).toEqual(["http://10.100.0.5:51510/api/health"])
+  })
 })

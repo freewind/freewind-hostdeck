@@ -149,10 +149,13 @@ const fetchViaSingleRelay = async (
   timeoutMs: number
 ): Promise<Response> => {
   const relayUrl = `${relayOrigin}${ApiPath.hostsRelay}`
+  const signal = init.signal
+    ? AbortSignal.any([init.signal, AbortSignal.timeout(timeoutMs)])
+    : AbortSignal.timeout(timeoutMs)
   const res = await fetch(relayUrl, {
     ...init,
     headers: makeRelayHeaders(targetUrl, init.headers),
-    signal: AbortSignal.timeout(timeoutMs),
+    signal,
   })
   if (!isUsableRelayResponse(res)) {
     // 释放无用响应体，避免连接泄漏
@@ -265,9 +268,12 @@ export const fetchHostWithRelay = async (
 
   let directError: unknown
   try {
+    const signal = init.signal
+      ? AbortSignal.any([init.signal, AbortSignal.timeout(directTimeout)])
+      : AbortSignal.timeout(directTimeout)
     const response = await fetch(targetUrl, {
       ...init,
-      signal: init.signal ?? AbortSignal.timeout(directTimeout),
+      signal,
     })
     return {
       response,
@@ -276,6 +282,11 @@ export const fetchHostWithRelay = async (
     }
   } catch (error) {
     directError = error
+  }
+
+  // 调用方主动取消时不再发起中转回退
+  if (init.signal?.aborted) {
+    throw directError
   }
 
   // 非幂等写操作：仅在连接根本未建立时才回退中转，禁止发出超时后盲重试

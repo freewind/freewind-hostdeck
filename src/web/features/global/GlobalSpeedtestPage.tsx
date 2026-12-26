@@ -174,6 +174,7 @@ export const GlobalSpeedtestPage = () => {
   const [results, setResults] = useState<GlobalSpeedtestResult[]>([])
   const [sortBy, setSortBy] = useState<SortKey>("order")
   const cancelRef = useRef(false)
+  const abortControllerRef = useRef<AbortController | null>(null)
 
   const allPairs = useMemo(() => buildPairs(allHosts), [allHosts])
   // 方案 3：上三角矩阵去掉无有效交点的首列与末行，从 N×N 压缩为 (N-1)×(N-1)。
@@ -290,17 +291,24 @@ export const GlobalSpeedtestPage = () => {
     let finished = 0
     for (const pair of plannedPairs) {
       if (cancelRef.current) break
+      const controller = new AbortController()
+      abortControllerRef.current = controller
       setCurrentPairKey(pair.key)
       try {
-        const res = await runGlobalSpeedtest({
-          sourceHostId: pair.source.id,
-          targetHostId: pair.target.id,
-          bytes: sizeBytes,
-          pingCount: 5,
-          pingOnly,
-        })
+        const res = await runGlobalSpeedtest(
+          {
+            sourceHostId: pair.source.id,
+            targetHostId: pair.target.id,
+            bytes: sizeBytes,
+            pingCount: 5,
+            pingOnly,
+          },
+          controller.signal
+        )
+        if (cancelRef.current) break
         setResults((prev) => [...prev, res])
       } catch (error) {
+        if (cancelRef.current || controller.signal.aborted) break
         setResults((prev) => [
           ...prev,
           {
@@ -324,6 +332,7 @@ export const GlobalSpeedtestPage = () => {
       setDoneCount(finished)
     }
 
+    abortControllerRef.current = null
     setCurrentPairKey(null)
     setRunning(false)
     if (cancelRef.current) {
@@ -398,6 +407,7 @@ export const GlobalSpeedtestPage = () => {
               variant="destructive"
               onClick={() => {
                 cancelRef.current = true
+                abortControllerRef.current?.abort()
               }}
             >
               <Square className="size-3.5" />

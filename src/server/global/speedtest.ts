@@ -71,7 +71,8 @@ const measureHttpPing = async (
   hostStore: HostStore,
   targetHost: string,
   targetPort: number,
-  pingCount: number
+  pingCount: number,
+  signal?: AbortSignal
 ): Promise<{ samples: number[]; relayOrigin: string | null }> => {
   const url = buildProxyTargetUrl(targetHost, targetPort, ApiPath.health)
   const hadCachedRelay = getCachedRelayOrigin(new URL(url).origin) !== null
@@ -81,11 +82,13 @@ const measureHttpPing = async (
   let usedProbe = false
 
   while (remaining > 0) {
+    if (signal?.aborted) break
     const started = performance.now()
     try {
       const result = await fetchHostWithRelay(hostStore, url, {
         method: "GET",
         timeoutMs: PING_TIMEOUT_MS,
+        signal,
         ...(relayOrigin ? { forceRelayOrigin: relayOrigin } : {}),
       })
       await result.response.arrayBuffer()
@@ -103,6 +106,7 @@ const measureHttpPing = async (
       relayOrigin = result.relayOrigin
       samples.push(Math.round((performance.now() - started) * 10) / 10)
     } catch {
+      if (signal?.aborted) break
       // 单次丢包/超时忽略，全部失败时返回空数组
     }
     remaining -= 1
@@ -115,7 +119,8 @@ const measureDownload = async (
   targetHost: string,
   targetPort: number,
   bytes: number,
-  relayOrigin: string | null
+  relayOrigin: string | null,
+  signal?: AbortSignal
 ): Promise<SpeedtestTransfer> => {
   const url = buildProxyTargetUrl(
     targetHost,
@@ -126,6 +131,7 @@ const measureDownload = async (
   const { response: res } = await fetchHostWithRelay(hostStore, url, {
     method: "GET",
     timeoutMs: TRANSFER_TIMEOUT_MS,
+    signal,
     ...(relayOrigin ? { forceRelayOrigin: relayOrigin } : {}),
   })
   if (res.status === 404) {
@@ -137,6 +143,10 @@ const measureDownload = async (
   const reader = res.body.getReader()
   let received = 0
   while (true) {
+    if (signal?.aborted) {
+      void reader.cancel().catch(() => {})
+      throw new DOMException("测速已取消", "AbortError")
+    }
     const { done, value } = await reader.read()
     if (done) break
     received += value.byteLength
@@ -149,7 +159,8 @@ const measureUpload = async (
   targetHost: string,
   targetPort: number,
   bytes: number,
-  relayOrigin: string | null
+  relayOrigin: string | null,
+  signal?: AbortSignal
 ): Promise<SpeedtestTransfer> => {
   const url = buildProxyTargetUrl(
     targetHost,
@@ -166,6 +177,7 @@ const measureUpload = async (
     body: createPayloadStream(bytes),
     duplex: "half",
     timeoutMs: TRANSFER_TIMEOUT_MS,
+    signal,
     ...(relayOrigin ? { forceRelayOrigin: relayOrigin } : {}),
   }
   const { response: res } = await fetchHostWithRelay(hostStore, url, init)
@@ -193,6 +205,7 @@ const runDirectSpeedtest = async (
     bytes: number
     pingCount: number
     pingOnly: boolean
+    signal?: AbortSignal
   }
 ): Promise<GlobalSpeedtestResult> => {
   const testedAt = Date.now()
@@ -201,7 +214,8 @@ const runDirectSpeedtest = async (
     hostStore,
     params.targetHost,
     params.targetPort,
-    params.pingCount
+    params.pingCount,
+    params.signal
   )
   const pingMinMs = pingSamplesMs.length > 0 ? Math.min(...pingSamplesMs) : null
   const pingMaxMs = pingSamplesMs.length > 0 ? Math.max(...pingSamplesMs) : null
@@ -211,6 +225,24 @@ const runDirectSpeedtest = async (
           (pingSamplesMs.reduce((a, b) => a + b, 0) / pingSamplesMs.length) * 10
         ) / 10
       : null
+
+  if (params.signal?.aborted) {
+    return {
+      testedAt,
+      sourceHostId: params.sourceHostId,
+      sourceName: params.sourceName,
+      targetHostId: params.targetHostId,
+      targetName: params.targetName,
+      targetAddress,
+      pingSamplesMs,
+      pingMinMs,
+      pingAvgMs,
+      pingMaxMs,
+      download: null,
+      upload: null,
+      error: "测速已取消",
+    }
+  }
 
   if (pingSamplesMs.length === 0) {
     return {
@@ -258,22 +290,34 @@ const runDirectSpeedtest = async (
       params.targetHost,
       params.targetPort,
       params.bytes,
-      relayOrigin
+      relayOrigin,
+      params.signal
     )
   } catch (error) {
-    errors.push(`下载失败：${formatError(error)}`)
+    if (params.signal?.aborted) {
+      errors.push("测速已取消")
+    } else {
+      errors.push(`下载失败：${formatError(error)}`)
+    }
   }
 
-  try {
-    upload = await measureUpload(
-      hostStore,
-      params.targetHost,
-      params.targetPort,
-      params.bytes,
-      relayOrigin
-    )
-  } catch (error) {
-    errors.push(`上传失败：${formatError(error)}`)
+  if (!params.signal?.aborted) {
+    try {
+      upload = await measureUpload(
+        hostStore,
+        params.targetHost,
+        params.targetPort,
+        params.bytes,
+        relayOrigin,
+        params.signal
+      )
+    } catch (error) {
+      if (params.signal?.aborted) {
+        errors.push("测速已取消")
+      } else {
+        errors.push(`上传失败：${formatError(error)}`)
+      }
+    }
   }
 
   return {
@@ -353,6 +397,7 @@ export const createSpeedtestApp = (hostStore: HostStore) => {
         bytes: clampBytes(payload.bytes),
         pingCount: Math.max(1, Math.min(20, payload.pingCount ?? 5)),
         pingOnly: payload.pingOnly === true,
+        signal: c.req.raw.signal,
       })
       return c.json(result, 200)
     } catch (error) {
@@ -365,7 +410,8 @@ export const createSpeedtestApp = (hostStore: HostStore) => {
 
 export const executeGlobalSpeedtest = async (
   hostStore: HostStore,
-  body: GlobalSpeedtestBody
+  body: GlobalSpeedtestBody,
+  signal?: AbortSignal
 ): Promise<
   | { status: 200; data: GlobalSpeedtestResult }
   | { status: 400 | 404; message: string }
@@ -392,6 +438,7 @@ export const executeGlobalSpeedtest = async (
       bytes: body.bytes,
       pingCount: body.pingCount,
       pingOnly: body.pingOnly,
+      signal,
     })
     return { status: 200, data }
   }
@@ -414,13 +461,33 @@ export const executeGlobalSpeedtest = async (
       const probe = await fetchHostWithRelay(
         hostStore,
         buildProxyTargetUrl(source.host, source.port, ApiPath.health),
-        { method: "GET", timeoutMs: PING_TIMEOUT_MS }
+        { method: "GET", timeoutMs: PING_TIMEOUT_MS, signal }
       )
       void probe.response.body?.cancel().catch(() => {})
       if (probe.relayOrigin) {
         forceRelayOrigin = probe.relayOrigin
       }
     } catch {
+      if (signal?.aborted) {
+        return {
+          status: 200,
+          data: {
+            testedAt: Date.now(),
+            sourceHostId: source.id,
+            sourceName: source.name,
+            targetHostId: target.id,
+            targetName: target.name,
+            targetAddress: `${target.host}:${target.port}`,
+            pingSamplesMs: [],
+            pingMinMs: null,
+            pingAvgMs: null,
+            pingMaxMs: null,
+            download: null,
+            upload: null,
+            error: "测速已取消",
+          },
+        }
+      }
       // 探测失败仍按原路径请求，由下方错误分支返回原因
     }
   }
@@ -440,6 +507,7 @@ export const executeGlobalSpeedtest = async (
         pingOnly: body.pingOnly,
       }),
       timeoutMs: REMOTE_RUN_TIMEOUT_MS,
+      signal,
       ...(forceRelayOrigin ? { forceRelayOrigin } : {}),
     })
     if (res.status === 404) {

@@ -81,7 +81,11 @@ export const createGlobalApp = (hostStore: HostStore) =>
     .openapi(globalRoutes.speedtest, async (c) => {
       try {
         const body = c.req.valid("json")
-        const outcome = await executeGlobalSpeedtest(hostStore, body)
+        const outcome = await executeGlobalSpeedtest(
+          hostStore,
+          body,
+          c.req.raw.signal
+        )
         if (outcome.status === 200) {
           return c.json(outcome.data, 200)
         }

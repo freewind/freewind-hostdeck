@@ -49,8 +49,12 @@ export const fetchGlobalTools = async (): Promise<GlobalToolsResponse> =>
   unwrapResponse<GlobalToolsResponse>(await globalApi.api.global.tools.$get())
 
 export const runGlobalSpeedtest = async (
-  body: GlobalSpeedtestBody
+  body: GlobalSpeedtestBody,
+  signal?: AbortSignal
 ): Promise<GlobalSpeedtestResult> =>
   unwrapResponse<GlobalSpeedtestResult>(
-    await globalApi.api.global.speedtest.$post({ json: body })
+    await globalApi.api.global.speedtest.$post(
+      { json: body },
+      signal ? { init: { signal } } : undefined
+    )
   )
