@@ -1,4 +1,5 @@
 import { ComponentDocsView } from "@freewind-ui/components/component-docs-view"
+import { OpenApiViewer } from "@freewind-ui/components/open-api-viewer"
 import { PageHeader } from "@freewind-ui/components/page-header"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import { StatCard } from "@freewind-ui/components/stat-card"
@@ -47,6 +48,7 @@ const SELF_INSPECT_TABS = [
   "logduck",
   "architecture",
   "components",
+  "api",
 ] as const
 
 type SelfInspectTab = (typeof SELF_INSPECT_TABS)[number]
@@ -182,12 +184,19 @@ export const SelfInspectPage = () => {
               组件文档
             </Button>
             <Button
+              variant={tab === "api" ? "default" : "outline"}
+              size="sm"
+              onClick={() => selectTab("api")}
+            >
+              API 文档
+            </Button>
+            <Button
               variant="outline"
               size="sm"
               render={<a href="/api-docs" target="_blank" rel="noreferrer" />}
             >
               <ExternalLink className="size-3.5" aria-hidden="true" />
-              API 调试器
+              新窗口打开
             </Button>
             <AiAssistantButton context={assistantContext} />
             <RefreshButton
@@ -239,6 +248,7 @@ export const SelfInspectPage = () => {
             <TabsTrigger value="logduck">LogDuck 观测</TabsTrigger>
             <TabsTrigger value="architecture">接口与功能</TabsTrigger>
             <TabsTrigger value="components">组件</TabsTrigger>
+            <TabsTrigger value="api">API 文档</TabsTrigger>
           </TabsList>
         </Tabs>
       </header>
@@ -246,11 +256,17 @@ export const SelfInspectPage = () => {
       {tab === "components" ? (
         <ComponentDocsView
           jsonUrl="/api-docs/components.json"
-          openApiHref="/api-docs"
+          onOpenOpenApi={() => selectTab("api")}
           defaultMode="table"
           embedded
           hideHeader
           className="flex-1"
+        />
+      ) : tab === "api" ? (
+        <OpenApiViewer
+          url="/api-docs/openapi.yaml"
+          defaultClient="fetch"
+          className="min-h-0 flex-1"
         />
       ) : (
         <ScrollArea className="min-h-0 flex-1">
