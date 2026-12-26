@@ -298,6 +298,14 @@ const probeFeature = (
         : { available: false, reason: "当前主机未检测到 docker 命令" }
     }
     case "android": {
+      const adbBin = findExecutable(
+        [path.join(os.homedir(), "Library/Android/sdk/platform-tools/adb")],
+        "adb"
+      )
+      const scrcpyBin = findExecutable(
+        [path.join(os.homedir(), ".local/bin/scrcpy")],
+        "scrcpy"
+      )
       const emulatorBin = findExecutable(
         [path.join(os.homedir(), "Library/Android/sdk/emulator/emulator")],
         "emulator"
@@ -306,11 +314,11 @@ const probeFeature = (
         ["/usr/local/bin/limactl", "/opt/homebrew/bin/limactl"],
         "limactl"
       )
-      return emulatorBin || limaBin
+      return adbBin || scrcpyBin || emulatorBin || limaBin
         ? { available: true, reason: null }
         : {
             available: false,
-            reason: "当前主机未检测到 Android Emulator 或 Lima",
+            reason: "当前主机未检测到 adb、scrcpy、Android Emulator 或 Lima",
           }
     }
     case "hackintosh":

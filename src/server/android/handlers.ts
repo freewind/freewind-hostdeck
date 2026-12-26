@@ -7,6 +7,25 @@ import { publicSystemError } from "@server/common/public-error"
 import { androidRoutes } from "@shared/api-contract/routes/android"
 import type { Context } from "hono"
 import {
+  captureAdbScreenshot,
+  executeAdbShell,
+  installAdbApk,
+  listAdbPackages,
+  performAdbConnection,
+  performAdbControl,
+  performAdbPackageAction,
+  readAdbDeviceInfo,
+  readAdbDevices,
+  readAdbLogcat,
+  transferAdbFile,
+} from "./adb-service"
+import {
+  launchScrcpySession,
+  readScrcpyLogs,
+  readScrcpyStatus,
+  stopScrcpySessions,
+} from "./scrcpy-service"
+import {
   createAvd,
   launchRedroidScrcpy,
   performAvdAction,
@@ -40,6 +59,124 @@ export const createAndroidApp = () =>
     .openapi(androidRoutes.getAndroidOverview, async (c) => {
       try {
         return c.json(await readAndroidOverview(), 200)
+      } catch (error) {
+        return failRead(c, error)
+      }
+    })
+    .openapi(androidRoutes.listAndroidAdbDevices, async (c) => {
+      try {
+        return c.json(await readAdbDevices(), 200)
+      } catch (error) {
+        return failRead(c, error)
+      }
+    })
+    .openapi(androidRoutes.getAndroidAdbDeviceInfo, async (c) => {
+      const { serial } = c.req.valid("query")
+      try {
+        return c.json(await readAdbDeviceInfo(serial), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(androidRoutes.actOnAndroidAdbConnection, async (c) => {
+      const body = c.req.valid("json")
+      try {
+        return c.json(await performAdbConnection(body), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(androidRoutes.runAndroidAdbShell, async (c) => {
+      const body = c.req.valid("json")
+      try {
+        return c.json(await executeAdbShell(body), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(androidRoutes.controlAndroidAdbDevice, async (c) => {
+      const body = c.req.valid("json")
+      try {
+        return c.json(await performAdbControl(body), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(androidRoutes.captureAndroidAdbScreenshot, async (c) => {
+      const { serial } = c.req.valid("query")
+      try {
+        return c.json(await captureAdbScreenshot(serial), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(androidRoutes.listAndroidAdbPackages, async (c) => {
+      const query = c.req.valid("query")
+      try {
+        return c.json(await listAdbPackages(query), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(androidRoutes.actOnAndroidAdbPackage, async (c) => {
+      const body = c.req.valid("json")
+      try {
+        return c.json(await performAdbPackageAction(body), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(androidRoutes.installAndroidAdbApk, async (c) => {
+      const body = c.req.valid("json")
+      try {
+        return c.json(await installAdbApk(body), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(androidRoutes.readAndroidAdbLogcat, async (c) => {
+      const query = c.req.valid("query")
+      try {
+        return c.json(await readAdbLogcat(query), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(androidRoutes.transferAndroidAdbFile, async (c) => {
+      const body = c.req.valid("json")
+      try {
+        return c.json(await transferAdbFile(body), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(androidRoutes.getAndroidScrcpyStatus, async (c) => {
+      try {
+        return c.json(await readScrcpyStatus(), 200)
+      } catch (error) {
+        return failRead(c, error)
+      }
+    })
+    .openapi(androidRoutes.startAndroidScrcpy, async (c) => {
+      const body = c.req.valid("json")
+      try {
+        return c.json(await launchScrcpySession(body), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(androidRoutes.stopAndroidScrcpy, async (c) => {
+      const body = c.req.valid("json")
+      try {
+        return c.json(await stopScrcpySessions(body), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(androidRoutes.getAndroidScrcpyLogs, async (c) => {
+      const { target, lines } = c.req.valid("query")
+      try {
+        return c.json(readScrcpyLogs(target, lines), 200)
       } catch (error) {
         return failRead(c, error)
       }

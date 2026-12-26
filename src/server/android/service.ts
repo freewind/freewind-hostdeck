@@ -7,9 +7,7 @@ import {
   readFileSync,
   writeFileSync,
 } from "node:fs"
-import os from "node:os"
 import path from "node:path"
-import { findCliBin } from "@server/common/cli"
 import { PublicOperationError } from "@server/common/public-error"
 import { execText, tryExecText } from "@server/common/system-exec"
 import type {
@@ -25,52 +23,32 @@ import type {
   AndroidRedroidStartBody,
   AndroidRedroidVmStatus,
 } from "@shared/api-contract"
+import {
+  launchScrcpySession,
+  listRunningScrcpySessions,
+  readScrcpyVersion,
+} from "./scrcpy-service"
+import {
+  avdLogsDir,
+  avdRoot,
+  findAdbBin,
+  findAvdManagerBin,
+  findEmulatorBin,
+  findLimactlBin,
+  findScrcpyBin,
+  isAdbBootCompleted,
+  javaHome,
+  listAdbDeviceDetails,
+  listAdbDevices,
+  parseIntOrNull,
+  sdkRoot,
+  tailLines,
+} from "./shared"
 
 const REDROID_VM_NAME = "redroid"
 const REDROID_IMAGE = "redroid/redroid:12.0.0-latest"
 const DEFAULT_SYSTEM_IMAGE =
   "system-images;android-35;google_apis_playstore;x86_64"
-
-const homeDir = () => os.homedir()
-const sdkRoot = () =>
-  process.env.ANDROID_HOME || path.join(homeDir(), "Library/Android/sdk")
-const avdRoot = () => path.join(homeDir(), ".android/avd")
-const avdLogsDir = () => path.join(homeDir(), ".android/logs")
-
-const javaHome = () => {
-  const candidates = [
-    process.env.JAVA_HOME ?? "",
-    "/usr/local/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home",
-    "/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home",
-    path.join(homeDir(), "Library/Java/openjdk.jdk/Contents/Home"),
-  ]
-  return candidates.find((item) => item && existsSync(item)) ?? ""
-}
-
-const findEmulatorBin = () =>
-  findCliBin("emulator", {
-    candidates: [path.join(sdkRoot(), "emulator/emulator")],
-  })
-
-const findAdbBin = () =>
-  findCliBin("adb", {
-    candidates: [path.join(sdkRoot(), "platform-tools/adb")],
-  })
-
-const findAvdManagerBin = () =>
-  findCliBin("avdmanager", {
-    candidates: [
-      path.join(sdkRoot(), "cmdline-tools/latest/bin/avdmanager"),
-      path.join(sdkRoot(), "cmdline-tools/latest-2/bin/avdmanager"),
-    ],
-  })
-
-const findScrcpyBin = () =>
-  findCliBin("scrcpy", {
-    candidates: [path.join(homeDir(), ".local/bin/scrcpy")],
-  })
-
-const findLimactlBin = () => findCliBin("limactl")
 
 const portForAvd = (name: string): number => {
   switch (name) {
@@ -120,12 +98,6 @@ const writeOverridesToIni = (
   }
   const output = `${order.map((k) => `${k}=${kv.get(k) ?? ""}`).join("\n")}\n`
   writeFileSync(filePath, output, "utf8")
-}
-
-const parseIntOrNull = (val: string | undefined): number | null => {
-  if (!val) return null
-  const num = Number.parseInt(val, 10)
-  return Number.isFinite(num) ? num : null
 }
 
 const listInstalledSystemImages = (): string[] => {
@@ -213,32 +185,6 @@ const listRunningEmulatorProcs = async (): Promise<RunningEmulatorProc[]> => {
     })
   }
   return procs
-}
-
-const listAdbDevices = async (): Promise<Map<string, string>> => {
-  const adb = findAdbBin()
-  const map = new Map<string, string>()
-  if (!adb) return map
-  const out = await tryExecText(adb, ["devices"], { timeoutMs: 5_000 })
-  if (!out) return map
-  for (const line of out.split(/\r?\n/)) {
-    const match = /^(\S+)\s+(device|offline|unauthorized)/.exec(line.trim())
-    if (match) {
-      map.set(match[1] ?? "", match[2] ?? "")
-    }
-  }
-  return map
-}
-
-const isAdbBootCompleted = async (serial: string): Promise<boolean> => {
-  const adb = findAdbBin()
-  if (!adb) return false
-  const out = await tryExecText(
-    adb,
-    ["-s", serial, "shell", "getprop", "sys.boot_completed"],
-    { timeoutMs: 4_000 }
-  )
-  return out?.trim() === "1"
 }
 
 export const readAvdsList = async (): Promise<AndroidAvdsResponse> => {
@@ -475,18 +421,6 @@ export const performAvdAction = async (
     timeoutMs: 10_000,
   })
   return { message: `已停止 ${body.name}（emulator-${target.port}）` }
-}
-
-const tailLines = (
-  raw: string,
-  lines: number
-): { text: string; truncated: boolean } => {
-  const all = raw.split(/\r?\n/)
-  const truncated = all.length > lines
-  return {
-    text: all.slice(-lines).join("\n").trim(),
-    truncated,
-  }
 }
 
 export const readAvdLogs = (
@@ -839,30 +773,27 @@ export const performRedroidContainerAction = async (
 export const launchRedroidScrcpy = async (
   id: number
 ): Promise<{ message: string }> => {
-  const scrcpyBin = findScrcpyBin()
-  if (!scrcpyBin) {
-    throw new PublicOperationError(500, "未找到 scrcpy 命令")
-  }
   const port = 5554 + id
   const addr = `127.0.0.1:${port}`
-  const adbBin = findAdbBin()
-  if (adbBin) {
-    await tryExecText(adbBin, ["connect", addr], { timeoutMs: 6_000 })
-  }
-  mkdirSync(avdLogsDir(), { recursive: true })
-  const logFile = path.join(avdLogsDir(), `scrcpy-redroid-${id}.log`)
-  const fd = openSync(logFile, "a")
-  const child = spawn(scrcpyBin, ["-s", addr, "--no-audio"], {
-    detached: true,
-    stdio: ["ignore", fd, fd],
-    env: {
-      ...process.env,
-      ...(adbBin ? { ADB: adbBin } : {}),
-      ANDROID_HOME: sdkRoot(),
-    },
+  const res = await launchScrcpySession({
+    serial: addr,
+    stayAwake: true,
+    turnScreenOff: false,
+    noAudio: true,
+    powerOffOnClose: false,
+    alwaysOnTop: false,
+    windowBorderless: false,
+    maxSize: null,
+    maxFps: null,
+    videoBitRate: null,
+    videoCodec: null,
+    keyboard: null,
+    windowTitle: `redroid-${id}`,
+    extraArgs: "",
   })
-  child.unref()
-  return { message: `已在宿主机启动 redroid-${id} 的 scrcpy 投屏（${addr}）` }
+  return {
+    message: `已在宿主机启动 redroid-${id} 的 scrcpy 投屏（${addr}，PID ${res.pid}）`,
+  }
 }
 
 export const readRedroidLogs = async (
@@ -897,11 +828,16 @@ export const readRedroidLogs = async (
 }
 
 export const readAndroidOverview = async (): Promise<AndroidOverview> => {
-  const [hvSupport, avds, redroid] = await Promise.all([
-    checkHvSupport(),
-    readAvdsList(),
-    readRedroidStatus(),
-  ])
+  const scrcpyBin = findScrcpyBin()
+  const [hvSupport, avds, redroid, adbDevices, scrcpySessions, scrcpyVersion] =
+    await Promise.all([
+      checkHvSupport(),
+      readAvdsList(),
+      readRedroidStatus(),
+      listAdbDeviceDetails(),
+      listRunningScrcpySessions(),
+      readScrcpyVersion(scrcpyBin),
+    ])
   const apiLevels = [
     ...new Set(
       avds.avds
@@ -927,11 +863,26 @@ export const readAndroidOverview = async (): Promise<AndroidOverview> => {
       emulator: findEmulatorBin() !== null,
       adb: findAdbBin() !== null,
       avdmanager: findAvdManagerBin() !== null,
-      scrcpy: findScrcpyBin() !== null,
+      scrcpy: scrcpyBin !== null,
       limactl: findLimactlBin() !== null,
     },
     accelAvailable: avds.accelAvailable,
     accelDetail: avds.accelDetail,
+    adbSummary: {
+      total: adbDevices.length,
+      online: adbDevices.filter((item) => item.state === "device").length,
+      unauthorized: adbDevices.filter((item) => item.state === "unauthorized")
+        .length,
+      offline: adbDevices.filter((item) => item.state === "offline").length,
+      usb: adbDevices.filter((item) => item.transport === "usb").length,
+      tcp: adbDevices.filter((item) => item.transport === "tcp").length,
+      emulator: adbDevices.filter((item) => item.transport === "emulator")
+        .length,
+    },
+    scrcpySummary: {
+      activeSessions: scrcpySessions.length,
+      version: scrcpyVersion,
+    },
     avdSummary: {
       total: avds.avds.length,
       running: avds.avds.filter((item) => item.running).length,

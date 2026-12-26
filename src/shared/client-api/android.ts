@@ -1,5 +1,19 @@
 import type {
   ActionResponse,
+  AndroidAdbConnectionBody,
+  AndroidAdbControlBody,
+  AndroidAdbDeviceInfo,
+  AndroidAdbDevicesResponse,
+  AndroidAdbInstallBody,
+  AndroidAdbLogcatQuery,
+  AndroidAdbLogcatResponse,
+  AndroidAdbPackageActionBody,
+  AndroidAdbPackagesQuery,
+  AndroidAdbPackagesResponse,
+  AndroidAdbScreenshotResponse,
+  AndroidAdbShellBody,
+  AndroidAdbShellResponse,
+  AndroidAdbTransferBody,
   AndroidAvdActionBody,
   AndroidAvdCreateBody,
   AndroidAvdsResponse,
@@ -10,6 +24,10 @@ import type {
   AndroidRedroidStartBody,
   AndroidRedroidViewBody,
   AndroidRedroidVmActionBody,
+  AndroidScrcpyStartBody,
+  AndroidScrcpyStartResponse,
+  AndroidScrcpyStatus,
+  AndroidScrcpyStopBody,
 } from "@shared/api-contract"
 import { createDomainClient, unwrapResponse } from "./client"
 
@@ -17,6 +35,129 @@ const androidApi = createDomainClient<"android">()
 
 export const fetchAndroidOverview = async (): Promise<AndroidOverview> =>
   unwrapResponse<AndroidOverview>(await androidApi.api.android.overview.$get())
+
+export const fetchAndroidAdbDevices =
+  async (): Promise<AndroidAdbDevicesResponse> =>
+    unwrapResponse<AndroidAdbDevicesResponse>(
+      await androidApi.api.android.adb.devices.$get()
+    )
+
+export const fetchAndroidAdbDeviceInfo = async (
+  serial: string
+): Promise<AndroidAdbDeviceInfo> =>
+  unwrapResponse<AndroidAdbDeviceInfo>(
+    await androidApi.api.android.adb["device-info"].$get({
+      query: { serial },
+    })
+  )
+
+export const actOnAndroidAdbConnection = async (
+  body: AndroidAdbConnectionBody
+): Promise<ActionResponse> =>
+  unwrapResponse<ActionResponse>(
+    await androidApi.api.android.adb.connection.$post({ json: body })
+  )
+
+export const runAndroidAdbShell = async (
+  body: AndroidAdbShellBody
+): Promise<AndroidAdbShellResponse> =>
+  unwrapResponse<AndroidAdbShellResponse>(
+    await androidApi.api.android.adb.shell.$post({ json: body })
+  )
+
+export const controlAndroidAdbDevice = async (
+  body: AndroidAdbControlBody
+): Promise<ActionResponse> =>
+  unwrapResponse<ActionResponse>(
+    await androidApi.api.android.adb.control.$post({ json: body })
+  )
+
+export const captureAndroidAdbScreenshot = async (
+  serial: string
+): Promise<AndroidAdbScreenshotResponse> =>
+  unwrapResponse<AndroidAdbScreenshotResponse>(
+    await androidApi.api.android.adb.screenshot.$get({
+      query: { serial },
+    })
+  )
+
+export const fetchAndroidAdbPackages = async (
+  query: AndroidAdbPackagesQuery
+): Promise<AndroidAdbPackagesResponse> =>
+  unwrapResponse<AndroidAdbPackagesResponse>(
+    await androidApi.api.android.adb.packages.$get({
+      query: {
+        serial: query.serial,
+        scope: query.scope,
+        ...(query.query ? { query: query.query } : {}),
+      },
+    })
+  )
+
+export const actOnAndroidAdbPackage = async (
+  body: AndroidAdbPackageActionBody
+): Promise<ActionResponse> =>
+  unwrapResponse<ActionResponse>(
+    await androidApi.api.android.adb.packages.action.$post({ json: body })
+  )
+
+export const installAndroidAdbApk = async (
+  body: AndroidAdbInstallBody
+): Promise<ActionResponse> =>
+  unwrapResponse<ActionResponse>(
+    await androidApi.api.android.adb.install.$post({ json: body })
+  )
+
+export const fetchAndroidAdbLogcat = async (
+  query: AndroidAdbLogcatQuery
+): Promise<AndroidAdbLogcatResponse> =>
+  unwrapResponse<AndroidAdbLogcatResponse>(
+    await androidApi.api.android.adb.logcat.$get({
+      query: {
+        serial: query.serial,
+        lines: String(query.lines),
+        level: query.level,
+        ...(query.filter ? { filter: query.filter } : {}),
+      },
+    })
+  )
+
+export const transferAndroidAdbFile = async (
+  body: AndroidAdbTransferBody
+): Promise<ActionResponse> =>
+  unwrapResponse<ActionResponse>(
+    await androidApi.api.android.adb.transfer.$post({ json: body })
+  )
+
+export const fetchAndroidScrcpyStatus =
+  async (): Promise<AndroidScrcpyStatus> =>
+    unwrapResponse<AndroidScrcpyStatus>(
+      await androidApi.api.android.scrcpy.$get()
+    )
+
+export const startAndroidScrcpy = async (
+  body: AndroidScrcpyStartBody
+): Promise<AndroidScrcpyStartResponse> =>
+  unwrapResponse<AndroidScrcpyStartResponse>(
+    await androidApi.api.android.scrcpy.start.$post({ json: body })
+  )
+
+export const stopAndroidScrcpy = async (
+  body: AndroidScrcpyStopBody
+): Promise<ActionResponse> =>
+  unwrapResponse<ActionResponse>(
+    await androidApi.api.android.scrcpy.stop.$post({ json: body })
+  )
+
+export const fetchAndroidScrcpyLogs = async (
+  target: string,
+  lines = 160
+): Promise<AndroidLogsResponse> =>
+  unwrapResponse<AndroidLogsResponse>(
+    await androidApi.api.android.scrcpy.logs.$get({
+      query: { target, lines: String(lines) },
+    })
+  )
 
 export const fetchAndroidAvds = async (): Promise<AndroidAvdsResponse> =>
   unwrapResponse<AndroidAvdsResponse>(await androidApi.api.android.avds.$get())

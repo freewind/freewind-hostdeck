@@ -40,7 +40,17 @@ import { Input } from "@freewind-ui/primitives/input"
 import { Label } from "@freewind-ui/primitives/label"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { formatBytes } from "@shared/format"
-import { Copy, FileText, Play, Plus, Power, Square, Trash2 } from "lucide-react"
+import {
+  Copy,
+  FileText,
+  MonitorSmartphone,
+  Play,
+  Plus,
+  Power,
+  Square,
+  Terminal,
+  Trash2,
+} from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 import {
@@ -61,7 +71,12 @@ const copyText = async (text: string, label: string) => {
   }
 }
 
-export const RedroidTab = () => {
+type RedroidTabProps = {
+  onOpenAdb: (serial: string) => void
+  onOpenScrcpy: (serial: string) => void
+}
+
+export const RedroidTab = ({ onOpenAdb, onOpenScrcpy }: RedroidTabProps) => {
   const query = useAndroidRedroid()
   const vmMutation = useAndroidRedroidVmAction()
   const startMutation = useStartRedroidContainer()
@@ -293,6 +308,16 @@ export const RedroidTab = () => {
                         onClick={() => viewMutation.mutate(item.id)}
                         menu={
                           <>
+                            <DropdownMenuItem
+                              onClick={() => onOpenScrcpy(item.adbAddress)}
+                            >
+                              <MonitorSmartphone />在 scrcpy 标签配置投屏
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() => onOpenAdb(item.adbAddress)}
+                            >
+                              <Terminal />在 ADB 标签操作
+                            </DropdownMenuItem>
                             <DropdownMenuItem
                               onClick={() =>
                                 void copyText(

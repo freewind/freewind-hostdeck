@@ -1,20 +1,45 @@
 import type {
+  AndroidAdbConnectionBody,
+  AndroidAdbControlBody,
+  AndroidAdbInstallBody,
+  AndroidAdbLogcatQuery,
+  AndroidAdbPackageActionBody,
+  AndroidAdbPackagesQuery,
+  AndroidAdbShellBody,
+  AndroidAdbTransferBody,
   AndroidAvdActionBody,
   AndroidAvdCreateBody,
   AndroidRedroidActionBody,
   AndroidRedroidStartBody,
+  AndroidScrcpyStartBody,
+  AndroidScrcpyStopBody,
 } from "@shared/api-contract"
 import {
+  actOnAndroidAdbConnection,
+  actOnAndroidAdbPackage,
   actOnAndroidAvd,
   actOnAndroidRedroidContainer,
   actOnAndroidRedroidVm,
+  captureAndroidAdbScreenshot,
+  controlAndroidAdbDevice,
   createAndroidAvd,
+  fetchAndroidAdbDeviceInfo,
+  fetchAndroidAdbDevices,
+  fetchAndroidAdbLogcat,
+  fetchAndroidAdbPackages,
   fetchAndroidAvdLogs,
   fetchAndroidAvds,
   fetchAndroidOverview,
   fetchAndroidRedroid,
   fetchAndroidRedroidLogs,
+  fetchAndroidScrcpyLogs,
+  fetchAndroidScrcpyStatus,
+  installAndroidAdbApk,
+  runAndroidAdbShell,
   startAndroidRedroidContainer,
+  startAndroidScrcpy,
+  stopAndroidScrcpy,
+  transferAndroidAdbFile,
   viewAndroidRedroidContainer,
 } from "@shared/client-api"
 import { describeError } from "@shared/format"
@@ -24,6 +49,16 @@ import { toast } from "sonner"
 export const androidKeys = {
   all: ["android"] as const,
   overview: ["android", "overview"] as const,
+  adbDevices: ["android", "adb", "devices"] as const,
+  adbDeviceInfo: (serial: string) =>
+    ["android", "adb", "device-info", serial] as const,
+  adbPackages: (serial: string, scope: string, query: string) =>
+    ["android", "adb", "packages", serial, scope, query] as const,
+  adbLogcat: (serial: string, lines: number, level: string, filter: string) =>
+    ["android", "adb", "logcat", serial, lines, level, filter] as const,
+  scrcpy: ["android", "scrcpy"] as const,
+  scrcpyLogs: (target: string) =>
+    ["android", "scrcpy", "logs", target] as const,
   avds: ["android", "avds"] as const,
   avdLogs: (name: string) => ["android", "avds", "logs", name] as const,
   redroid: ["android", "redroid"] as const,
@@ -36,6 +71,173 @@ export const useAndroidOverview = () =>
     queryFn: fetchAndroidOverview,
     staleTime: 10_000,
   })
+
+export const useAndroidAdbDevices = (enabled = true) =>
+  useQuery({
+    queryKey: androidKeys.adbDevices,
+    queryFn: fetchAndroidAdbDevices,
+    enabled,
+    staleTime: 4_000,
+  })
+
+export const useAndroidAdbDeviceInfo = (serial: string | null) =>
+  useQuery({
+    queryKey: androidKeys.adbDeviceInfo(serial ?? ""),
+    queryFn: () => fetchAndroidAdbDeviceInfo(serial ?? ""),
+    enabled: Boolean(serial),
+    staleTime: 10_000,
+  })
+
+export const useAndroidAdbPackages = (
+  query: AndroidAdbPackagesQuery,
+  enabled = true
+) =>
+  useQuery({
+    queryKey: androidKeys.adbPackages(
+      query.serial,
+      query.scope,
+      query.query ?? ""
+    ),
+    queryFn: () => fetchAndroidAdbPackages(query),
+    enabled: enabled && Boolean(query.serial),
+    staleTime: 10_000,
+  })
+
+export const useAndroidAdbLogcat = (
+  query: AndroidAdbLogcatQuery,
+  enabled = false
+) =>
+  useQuery({
+    queryKey: androidKeys.adbLogcat(
+      query.serial,
+      query.lines,
+      query.level,
+      query.filter ?? ""
+    ),
+    queryFn: () => fetchAndroidAdbLogcat(query),
+    enabled: enabled && Boolean(query.serial),
+    staleTime: 0,
+  })
+
+export const useAndroidAdbConnection = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: AndroidAdbConnectionBody) =>
+      actOnAndroidAdbConnection(body),
+    onSuccess: (res) => {
+      toast.success(res.message)
+      void qc.invalidateQueries({ queryKey: androidKeys.all })
+    },
+    onError: (err) => toast.error(describeError(err)),
+  })
+}
+
+export const useAndroidAdbShell = () =>
+  useMutation({
+    mutationFn: (body: AndroidAdbShellBody) => runAndroidAdbShell(body),
+    onError: (err) => toast.error(describeError(err)),
+  })
+
+export const useAndroidAdbControl = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: AndroidAdbControlBody) => controlAndroidAdbDevice(body),
+    onSuccess: (res, vars) => {
+      toast.success(res.message)
+      if (vars.action === "reboot") {
+        void qc.invalidateQueries({ queryKey: androidKeys.adbDevices })
+        void qc.invalidateQueries({ queryKey: androidKeys.overview })
+      }
+    },
+    onError: (err) => toast.error(describeError(err)),
+  })
+}
+
+export const useAndroidAdbScreenshot = () =>
+  useMutation({
+    mutationFn: (serial: string) => captureAndroidAdbScreenshot(serial),
+    onError: (err) => toast.error(describeError(err)),
+  })
+
+export const useAndroidAdbPackageAction = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: AndroidAdbPackageActionBody) =>
+      actOnAndroidAdbPackage(body),
+    onSuccess: (res, vars) => {
+      toast.success(res.message)
+      if (vars.action === "uninstall") {
+        void qc.invalidateQueries({
+          queryKey: ["android", "adb", "packages", vars.serial],
+        })
+      }
+    },
+    onError: (err) => toast.error(describeError(err)),
+  })
+}
+
+export const useAndroidAdbInstall = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: AndroidAdbInstallBody) => installAndroidAdbApk(body),
+    onSuccess: (res, vars) => {
+      toast.success(res.message)
+      void qc.invalidateQueries({
+        queryKey: ["android", "adb", "packages", vars.serial],
+      })
+    },
+    onError: (err) => toast.error(describeError(err)),
+  })
+}
+
+export const useAndroidAdbTransfer = () =>
+  useMutation({
+    mutationFn: (body: AndroidAdbTransferBody) => transferAndroidAdbFile(body),
+    onSuccess: (res) => toast.success(res.message),
+    onError: (err) => toast.error(describeError(err)),
+  })
+
+export const useAndroidScrcpyStatus = (enabled = true) =>
+  useQuery({
+    queryKey: androidKeys.scrcpy,
+    queryFn: fetchAndroidScrcpyStatus,
+    enabled,
+    staleTime: 3_000,
+  })
+
+export const useAndroidScrcpyLogs = (target: string | null) =>
+  useQuery({
+    queryKey: androidKeys.scrcpyLogs(target ?? ""),
+    queryFn: () => fetchAndroidScrcpyLogs(target ?? "", 160),
+    enabled: Boolean(target),
+    staleTime: 0,
+  })
+
+export const useStartAndroidScrcpy = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: AndroidScrcpyStartBody) => startAndroidScrcpy(body),
+    onSuccess: (res) => {
+      toast.success(res.message)
+      void qc.invalidateQueries({ queryKey: androidKeys.scrcpy })
+      void qc.invalidateQueries({ queryKey: androidKeys.overview })
+    },
+    onError: (err) => toast.error(describeError(err)),
+  })
+}
+
+export const useStopAndroidScrcpy = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: AndroidScrcpyStopBody) => stopAndroidScrcpy(body),
+    onSuccess: (res) => {
+      toast.success(res.message)
+      void qc.invalidateQueries({ queryKey: androidKeys.scrcpy })
+      void qc.invalidateQueries({ queryKey: androidKeys.overview })
+    },
+    onError: (err) => toast.error(describeError(err)),
+  })
+}
 
 export const useAndroidAvds = (enabled = true) =>
   useQuery({
@@ -131,11 +333,15 @@ export const useAndroidRedroidAction = () => {
   })
 }
 
-export const useViewRedroidContainer = () =>
-  useMutation({
+export const useViewRedroidContainer = () => {
+  const qc = useQueryClient()
+  return useMutation({
     mutationFn: (id: number) => viewAndroidRedroidContainer({ id }),
     onSuccess: (res) => {
       toast.success(res.message)
+      void qc.invalidateQueries({ queryKey: androidKeys.scrcpy })
+      void qc.invalidateQueries({ queryKey: androidKeys.overview })
     },
     onError: (err) => toast.error(describeError(err)),
   })
+}

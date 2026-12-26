@@ -28,7 +28,14 @@ import { Input } from "@freewind-ui/primitives/input"
 import { Label } from "@freewind-ui/primitives/label"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { formatBytes } from "@shared/format"
-import { FileText, Play, Plus, Square, Terminal } from "lucide-react"
+import {
+  FileText,
+  MonitorSmartphone,
+  Play,
+  Plus,
+  Square,
+  Terminal,
+} from "lucide-react"
 import { useState } from "react"
 import {
   useAndroidAvdAction,
@@ -37,7 +44,12 @@ import {
   useCreateAndroidAvd,
 } from "./queries"
 
-export const AvdTab = () => {
+type AvdTabProps = {
+  onOpenAdb: (serial: string) => void
+  onOpenScrcpy: (serial: string) => void
+}
+
+export const AvdTab = ({ onOpenAdb, onOpenScrcpy }: AvdTabProps) => {
   const query = useAndroidAvds()
   const actionMutation = useAndroidAvdAction()
   const createMutation = useCreateAndroidAvd()
@@ -203,20 +215,42 @@ export const AvdTab = () => {
 
                 <div className="flex flex-wrap gap-2">
                   {avd.running ? (
-                    <Button
-                      size="sm"
-                      variant="destructive"
-                      disabled={busy}
-                      onClick={() =>
-                        actionMutation.mutate({
-                          action: "stop",
-                          name: avd.name,
-                        })
-                      }
-                    >
-                      <Square />
-                      停止
-                    </Button>
+                    <>
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        disabled={busy}
+                        onClick={() =>
+                          actionMutation.mutate({
+                            action: "stop",
+                            name: avd.name,
+                          })
+                        }
+                      >
+                        <Square />
+                        停止
+                      </Button>
+                      {avd.serial ? (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => onOpenAdb(avd.serial ?? "")}
+                          >
+                            <Terminal />
+                            ADB
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => onOpenScrcpy(avd.serial ?? "")}
+                          >
+                            <MonitorSmartphone />
+                            投屏
+                          </Button>
+                        </>
+                      ) : null}
+                    </>
                   ) : (
                     <>
                       <Button
