@@ -90,6 +90,10 @@ import { registerMediaTransferEndpoints } from "./media/transfer"
 import { createMihomoTrafficApp } from "./mihomo-traffic/handlers"
 import { createNetworkApp } from "./network/handlers"
 import {
+  createPasswordVaultApp,
+  registerPasswordVaultEndpoints,
+} from "./password-vault/handlers"
+import {
   createPermissionsApp,
   type PermissionsService,
   registerPermissionIconEndpoint,
@@ -150,6 +154,8 @@ export const createApp = (injected?: {
   fsIndex?: FreewindFsIndexClient
   /** 注入定时任务运行时；常驻进程启动调度器，测试可传临时库替身。 */
   schedules?: SchedulesRuntime
+  /** 仅测试使用：替换密码库密文文件路径。 */
+  passwordVaultFile?: string
 }) => {
   const taskRuntime = injected?.tasks ?? createTaskRuntime()
   const schedulesRuntime = injected?.schedules ?? createSchedulesRuntime()
@@ -223,6 +229,7 @@ export const createApp = (injected?: {
     createCollaborationApp(injected?.collaboration ?? new CollaborationStore()),
     createLogduckApp(),
     createSelfInspectApp(),
+    createPasswordVaultApp(injected?.passwordVaultFile),
   ]
   for (const subApp of domainApps) {
     apiApp.route("/", subApp)
@@ -245,6 +252,7 @@ export const createApp = (injected?: {
   registerCollaborationEventEndpoint(apiApp)
   registerPiDaemonEventEndpoint(apiApp)
   registerOpenApiDocsEndpoint(apiApp)
+  registerPasswordVaultEndpoints(apiApp, injected?.passwordVaultFile)
 
   if (injected?.initializeBusiness !== false) {
     reconcileDatabaseBackupsAtStartup()

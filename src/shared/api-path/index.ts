@@ -447,6 +447,10 @@ export const ApiPath = {
   androidRedroidLogs: `${API_BASE}/android/redroid/containers/logs`,
   /** 黑苹果引导、内核扩展、硬件子系统与稳定性体检（纯只读）。 */
   hackintoshOverview: `${API_BASE}/hackintosh/overview`,
+  /** 密码库密文同步（data/freewind-password-vault.enc）：只存端到端加密文件，不碰明文密钥。 */
+  passwordVaultMeta: `${API_BASE}/password-vault/meta`,
+  /** 密文文件读取/覆盖传输例外（支持 ETag / If-Match 乐观锁）。 */
+  passwordVault: `${API_BASE}/password-vault`,
 } as const
 
 export type ApiPathKey = keyof typeof ApiPath

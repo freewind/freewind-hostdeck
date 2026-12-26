@@ -30,6 +30,7 @@ import { mcpServersRoutes } from "./routes/mcp-servers"
 import { mediaRoutes } from "./routes/media"
 import { mihomoTrafficRoutes } from "./routes/mihomo-traffic"
 import { networkRoutes } from "./routes/network"
+import { passwordVaultRoutes } from "./routes/password-vault"
 import { permissionsRoutes } from "./routes/permissions"
 import { piRoutes } from "./routes/pi"
 import { piDaemonRoutes } from "./routes/pi-daemon"
@@ -91,4 +92,5 @@ export const openApiRoutes = {
   ...globalRoutes,
   ...logduckRoutes,
   ...selfInspectRoutes,
+  ...passwordVaultRoutes,
 } as const
