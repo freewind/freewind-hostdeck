@@ -1551,6 +1551,7 @@ import type {
   GoogleChromeSecretBodySchema,
   GoogleChromeSecretKindSchema,
   GoogleChromeSecretResponseSchema,
+  GoogleConnectedAppItemSchema,
   GoogleCredentialInspectResponseSchema,
   GoogleCredentialSecretBodySchema,
   GoogleCredentialSecretResponseSchema,
@@ -1558,19 +1559,24 @@ import type {
   GoogleCredentialsOverviewSchema,
   GoogleCredentialTargetBodySchema,
   GoogleGeminiCliCredentialSchema,
+  GoogleGmailMessageSchema,
   GoogleGmailUnreadSchema,
   GoogleIdTokenClaimsSchema,
   GoogleKeychainCredentialSchema,
   GoogleLiveChromeAccountSchema,
   GoogleLiveChromeProfileSchema,
+  GoogleLiveItemBodySchema,
+  GoogleLiveItemKeySchema,
+  GoogleLiveItemResponseSchema,
   GoogleLiveOAuthResultSchema,
-  GoogleLiveSnapshotBodySchema,
-  GoogleLiveSnapshotResponseSchema,
   GoogleModelQuotaSchema,
+  GoogleOneStorageDataSchema,
   GoogleQuotaBucketSchema,
   GoogleQuotaGroupSchema,
   GoogleRemoteTokenInfoSchema,
   GoogleRemoteUserInfoSchema,
+  GoogleStorageBreakdownItemSchema,
+  GoogleSubscriptionItemSchema,
   GoogleTokenDigestSchema,
   GoogleTokenFieldSchema,
   GoogleToolAccountSchema,
@@ -1635,6 +1641,7 @@ export type GoogleRemoteTokenInfo = z.infer<typeof GoogleRemoteTokenInfoSchema>
 export type GoogleCredentialInspectResponse = z.infer<
   typeof GoogleCredentialInspectResponseSchema
 >
+export type GoogleGmailMessage = z.infer<typeof GoogleGmailMessageSchema>
 export type GoogleGmailUnread = z.infer<typeof GoogleGmailUnreadSchema>
 export type GoogleLiveChromeAccount = z.infer<
   typeof GoogleLiveChromeAccountSchema
@@ -1643,9 +1650,18 @@ export type GoogleLiveChromeProfile = z.infer<
   typeof GoogleLiveChromeProfileSchema
 >
 export type GoogleLiveOAuthResult = z.infer<typeof GoogleLiveOAuthResultSchema>
-export type GoogleLiveSnapshotBody = z.infer<
-  typeof GoogleLiveSnapshotBodySchema
+export type GoogleStorageBreakdownItem = z.infer<
+  typeof GoogleStorageBreakdownItemSchema
 >
-export type GoogleLiveSnapshotResponse = z.infer<
-  typeof GoogleLiveSnapshotResponseSchema
+export type GoogleOneStorageData = z.infer<typeof GoogleOneStorageDataSchema>
+export type GoogleSubscriptionItem = z.infer<
+  typeof GoogleSubscriptionItemSchema
+>
+export type GoogleConnectedAppItem = z.infer<
+  typeof GoogleConnectedAppItemSchema
+>
+export type GoogleLiveItemKey = z.infer<typeof GoogleLiveItemKeySchema>
+export type GoogleLiveItemBody = z.infer<typeof GoogleLiveItemBodySchema>
+export type GoogleLiveItemResponse = z.infer<
+  typeof GoogleLiveItemResponseSchema
 >

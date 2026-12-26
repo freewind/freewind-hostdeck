@@ -12,7 +12,7 @@ import {
   parseListAccountsPayload,
   readChromeSecret,
 } from "./chrome"
-import { fetchGoogleLiveSnapshot } from "./service"
+import { fetchGoogleLiveItem } from "./service"
 
 const tempDirs: string[] = []
 
@@ -268,21 +268,38 @@ describe("chrome google accounts reader", () => {
     expect(parseListAccountsPayload(["x", "not-array"])).toEqual([])
   })
 
-  it("parseGmailAtomFeed 解析未读数、标题与更新时间", () => {
+  it("parseGmailAtomFeed 解析未读数、标题、更新时间与最新邮件摘要", () => {
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <feed version="0.3" xmlns="http://purl.org/atom/ns#">
   <title>Gmail - Inbox for a@example.com</title>
   <fullcount>42</fullcount>
   <modified>2026-12-26T12:00:00Z</modified>
+  <entry>
+    <title>Test Subject &amp; Note</title>
+    <summary>Hello world</summary>
+    <issued>2026-12-26T11:55:00Z</issued>
+    <id>tag:gmail.google.com,2004:123</id>
+    <author><name>Alice</name><email>alice@example.com</email></author>
+  </entry>
 </feed>`
     expect(parseGmailAtomFeed(xml)).toEqual({
       unreadCount: 42,
       feedTitle: "Gmail - Inbox for a@example.com",
       modified: "2026-12-26T12:00:00Z",
+      recentMessages: [
+        {
+          id: "tag:gmail.google.com,2004:123",
+          title: "Test Subject & Note",
+          summary: "Hello world",
+          authorName: "Alice",
+          authorEmail: "alice@example.com",
+          issued: "2026-12-26T11:55:00Z",
+        },
+      ],
     })
   })
 
-  it("fetchGoogleLiveSnapshot 并发汇总 Chrome ListAccounts、Gmail 未读与 OAuth 状态", async () => {
+  it("fetchGoogleLiveItem 支持按单项独立拉取 Gmail 与 OAuth 且不泄露凭据", async () => {
     const homeDir = await createTempHome()
     const chromeDir = resolveTestChromeDir(homeDir)
     const defaultDir = path.join(chromeDir, "Default")
@@ -359,25 +376,6 @@ describe("chrome google accounts reader", () => {
                 1,
                 "A",
               ],
-              [
-                "gaia.l.a",
-                1,
-                "User B",
-                "b@example.com",
-                "https://example.com/b.png",
-                0,
-                0,
-                1,
-                null,
-                0,
-                "1002",
-                null,
-                null,
-                null,
-                null,
-                1,
-                "B",
-              ],
             ],
           ]),
           { status: 200, headers: { "content-type": "application/json" } }
@@ -409,34 +407,38 @@ describe("chrome google accounts reader", () => {
       )
     })
 
-    const snap = await fetchGoogleLiveSnapshot("a@example.com", {
+    const deps = {
       homeDir,
       readKeychain: async () => ({
-        ok: false,
-        status: "missing",
+        ok: false as const,
+        status: "missing" as const,
         error: "none",
       }),
-      readChromeSafeStorage: async () => ({ ok: true, password: fakePassword }),
+      readChromeSafeStorage: async () => ({
+        ok: true as const,
+        password: fakePassword,
+      }),
       fetchFn: fetchMock as unknown as typeof fetch,
       nowMs: () => 1798290000000,
-    })
+    }
 
-    expect(snap.email).toBe("a@example.com")
-    expect(snap.summary).toEqual({
-      chromeProfilesChecked: 1,
-      chromeProfilesOk: 1,
-      chromeAccountsValid: 1,
-      chromeAccountsInvalid: 0,
-      totalUnreadGmail: 17,
-      oauthChecked: 1,
-      oauthOk: 1,
-      oauthFailed: 0,
-    })
-    expect(snap.chromeProfiles[0]?.accounts).toHaveLength(1)
-    expect(snap.chromeProfiles[0]?.accounts[0]?.email).toBe("a@example.com")
-    expect(snap.chromeProfiles[0]?.accounts[0]?.gmail?.unreadCount).toBe(17)
-    expect(snap.oauthResults[0]?.tokenInfo.expiresIn).toBe(1800)
-    expect(JSON.stringify(snap)).not.toContain("fake-sid")
-    expect(JSON.stringify(snap)).not.toContain("fake-cli-at")
+    const gmailRes = await fetchGoogleLiveItem(
+      { email: "a@example.com", item: "gmail" },
+      deps
+    )
+    expect(gmailRes.ok).toBe(true)
+    expect(gmailRes.gmail?.unreadCount).toBe(17)
+    expect(gmailRes.sourceUrl).toBe(
+      "https://mail.google.com/mail/u/0/feed/atom"
+    )
+    expect(JSON.stringify(gmailRes)).not.toContain("fake-sid")
+
+    const oauthRes = await fetchGoogleLiveItem(
+      { email: "a@example.com", item: "oauth" },
+      deps
+    )
+    expect(oauthRes.ok).toBe(true)
+    expect(oauthRes.oauthResults?.[0]?.tokenInfo.expiresIn).toBe(1800)
+    expect(JSON.stringify(oauthRes)).not.toContain("fake-cli-at")
   })
 })

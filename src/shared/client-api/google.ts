@@ -8,8 +8,8 @@ import type {
   GoogleCredentialSecretResponse,
   GoogleCredentialsOverview,
   GoogleCredentialTargetBody,
-  GoogleLiveSnapshotBody,
-  GoogleLiveSnapshotResponse,
+  GoogleLiveItemBody,
+  GoogleLiveItemResponse,
 } from "@shared/api-contract"
 import { createDomainClient, unwrapResponse } from "./client"
 
@@ -49,9 +49,9 @@ export const inspectGoogleChromeProfile = async (
     await googleApi.api.google.chrome.inspect.$post({ json: body })
   )
 
-export const fetchGoogleLiveSnapshot = async (
-  body: GoogleLiveSnapshotBody
-): Promise<GoogleLiveSnapshotResponse> =>
-  unwrapResponse<GoogleLiveSnapshotResponse>(
-    await googleApi.api.google.live.$post({ json: body })
+export const fetchGoogleLiveItem = async (
+  body: GoogleLiveItemBody
+): Promise<GoogleLiveItemResponse> =>
+  unwrapResponse<GoogleLiveItemResponse>(
+    await googleApi.api.google.live.item.$post({ json: body })
   )

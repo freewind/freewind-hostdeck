@@ -3,13 +3,14 @@ import type {
   GoogleChromeSecretBody,
   GoogleCredentialSecretBody,
   GoogleCredentialTargetBody,
-  GoogleLiveSnapshotResponse,
+  GoogleLiveItemKey,
+  GoogleLiveItemResponse,
 } from "@shared/api-contract"
 import {
   fetchGoogleChromeSecret,
   fetchGoogleCredentialSecret,
   fetchGoogleCredentials,
-  fetchGoogleLiveSnapshot,
+  fetchGoogleLiveItem,
   inspectGoogleChromeProfile,
   inspectGoogleCredential,
 } from "@shared/client-api"
@@ -18,8 +19,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 export const googleKeys = {
   all: ["google"] as const,
   credentials: () => [...googleKeys.all, "credentials"] as const,
-  live: (email: string) =>
-    [...googleKeys.all, "live", email.trim().toLowerCase()] as const,
+  liveItem: (email: string, item: GoogleLiveItemKey) =>
+    [...googleKeys.all, "live", email.trim().toLowerCase(), item] as const,
 }
 
 export const useGoogleCredentials = () =>
@@ -51,32 +52,34 @@ export const useInspectGoogleChromeProfile = () =>
       inspectGoogleChromeProfile(body),
   })
 
-/** 按账号按需触发一次在线拉取，不自动发起请求；结果按邮箱缓存以便切换账号与 Tab 保留。 */
-export const useGoogleLiveSnapshot = (email: string) => {
+/** 按需单独刷新指定账号的某一项在线数据，并按邮箱 + 项 key 独立缓存。 */
+export const useFetchGoogleLiveItem = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { email: string; item: GoogleLiveItemKey }) =>
+      fetchGoogleLiveItem(input),
+    onSuccess: (result) => {
+      queryClient.setQueryData(
+        googleKeys.liveItem(result.email, result.item),
+        result
+      )
+    },
+  })
+}
+
+export const useCachedGoogleLiveItems = (
+  email: string,
+  items: readonly GoogleLiveItemKey[]
+): Partial<Record<GoogleLiveItemKey, GoogleLiveItemResponse>> => {
   const queryClient = useQueryClient()
   const normalized = email.trim().toLowerCase()
-  const cached = useQuery<GoogleLiveSnapshotResponse>({
-    queryKey: googleKeys.live(normalized),
-    queryFn: () => {
-      throw new Error("请点击刷新按钮按需获取在线数据")
-    },
-    enabled: false,
-    staleTime: Number.POSITIVE_INFINITY,
-  })
-  const mutation = useMutation({
-    mutationFn: (targetEmail: string) =>
-      fetchGoogleLiveSnapshot({ email: targetEmail }),
-    onSuccess: (snapshot) => {
-      queryClient.setQueryData(googleKeys.live(snapshot.email), snapshot)
-    },
-  })
-  return {
-    data: normalized ? cached.data : undefined,
-    isPending: mutation.isPending,
-    isError:
-      mutation.isError &&
-      mutation.variables?.trim().toLowerCase() === normalized,
-    error: mutation.error,
-    refresh: () => mutation.mutateAsync(email),
+  const map: Partial<Record<GoogleLiveItemKey, GoogleLiveItemResponse>> = {}
+  if (!normalized) return map
+  for (const item of items) {
+    const cached = queryClient.getQueryData<GoogleLiveItemResponse>(
+      googleKeys.liveItem(normalized, item)
+    )
+    if (cached) map[item] = cached
   }
+  return map
 }

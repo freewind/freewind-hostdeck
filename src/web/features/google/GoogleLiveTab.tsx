@@ -9,6 +9,7 @@ import {
   AlertTitle,
 } from "@freewind-ui/primitives/alert"
 import { Badge } from "@freewind-ui/primitives/badge"
+import { Button } from "@freewind-ui/primitives/button"
 import {
   DetailItem,
   DetailList,
@@ -28,22 +29,27 @@ import {
 } from "@freewind-ui/primitives/select"
 import type {
   GoogleCredentialsOverview,
-  GoogleLiveChromeAccount,
-  GoogleLiveChromeProfile,
-  GoogleLiveOAuthResult,
-  GoogleLiveSnapshotResponse,
+  GoogleLiveItemKey,
+  GoogleLiveItemResponse,
 } from "@shared/api-contract"
 import { describeError } from "@shared/format"
 import {
   AlertCircle,
+  AppWindow,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  CreditCard,
+  ExternalLink,
+  Globe,
+  HardDrive,
+  KeyRound,
   Mail,
+  RefreshCw,
 } from "lucide-react"
-import { useMemo, useState } from "react"
+import { type ComponentType, useMemo, useState } from "react"
 import { toast } from "sonner"
-import { useGoogleLiveSnapshot } from "./queries"
+import { useCachedGoogleLiveItems, useFetchGoogleLiveItem } from "./queries"
 
 type AccountOption = {
   email: string
@@ -51,34 +57,60 @@ type AccountOption = {
   sources: string[]
 }
 
-type LiveRow =
-  | {
-      key: string
-      kind: "chrome"
-      sourceLabel: string
-      sourceSub: string
-      statusLabel: string
-      statusVariant: "secondary" | "destructive" | "outline"
-      ok: boolean
-      summaryText: string
-      timeLabel: string
-      sortTime: number
-      profile: GoogleLiveChromeProfile
-      account: GoogleLiveChromeAccount | null
-    }
-  | {
-      key: string
-      kind: "oauth"
-      sourceLabel: string
-      sourceSub: string
-      statusLabel: string
-      statusVariant: "secondary" | "destructive" | "outline"
-      ok: boolean
-      summaryText: string
-      timeLabel: string
-      sortTime: number
-      oauth: GoogleLiveOAuthResult
-    }
+type LiveItemDef = {
+  key: GoogleLiveItemKey
+  title: string
+  description: string
+  icon: ComponentType<{ className?: string }>
+}
+
+const LIVE_ITEM_DEFS: readonly LiveItemDef[] = [
+  {
+    key: "chrome_sessions",
+    title: "Chrome 登录态",
+    description: "ListAccounts 校验各 Profile 下的 /u/i 会话",
+    icon: Globe,
+  },
+  {
+    key: "gmail",
+    title: "Gmail 未读与最新邮件",
+    description: "Atom feed 未读总数与最近 20 封主题摘要",
+    icon: Mail,
+  },
+  {
+    key: "google_one_storage",
+    title: "Google One 存储空间",
+    description: "one.google.com/storage 总配额与各服务占用",
+    icon: HardDrive,
+  },
+  {
+    key: "subscriptions",
+    title: "Google 订阅",
+    description: "myaccount.google.com/subscriptions 有效与历史订阅",
+    icon: CreditCard,
+  },
+  {
+    key: "connections",
+    title: "第三方关联应用",
+    description: "myaccount.google.com/connections 已授权应用列表",
+    icon: AppWindow,
+  },
+  {
+    key: "oauth",
+    title: "OAuth Token 核验",
+    description: "userinfo / tokeninfo 在线校验与本地配额快照",
+    icon: KeyRound,
+  },
+]
+
+const LIVE_ITEM_KEYS = LIVE_ITEM_DEFS.map((item) => item.key)
+
+type LiveTableRow = {
+  def: LiveItemDef
+  result: GoogleLiveItemResponse | undefined
+  loading: boolean
+  errorText: string | null
+}
 
 const formatTimestamp = (ms: number | string | null | undefined): string => {
   if (ms === null || ms === undefined || ms === "") return "—"
@@ -162,112 +194,521 @@ const collectAccountOptions = (
   }))
 }
 
-const buildLiveRows = (
-  snapshot: GoogleLiveSnapshotResponse | undefined,
-  keyword: string
-): LiveRow[] => {
-  if (!snapshot) return []
-  const rows: LiveRow[] = []
-
-  for (const profile of snapshot.chromeProfiles) {
-    if (!profile.ok || profile.accounts.length === 0) {
-      rows.push({
-        key: `chrome:${profile.dirName}`,
-        kind: "chrome",
-        sourceLabel: `Chrome · ${profile.displayName}`,
-        sourceSub: profile.dirName,
-        statusLabel: profile.ok ? "未登录" : "查询失败",
-        statusVariant: profile.ok ? "outline" : "destructive",
-        ok: false,
-        summaryText:
-          profile.error ??
-          (profile.ok ? "ListAccounts 中未返回该账号" : "无法获取登录态"),
-        timeLabel: "—",
-        sortTime: 0,
-        profile,
-        account: null,
-      })
-      continue
-    }
-
-    for (const acct of profile.accounts) {
-      const gmail = acct.gmail
-      const modifiedMs = gmail?.modified ? Date.parse(gmail.modified) : 0
-      const parts = [
-        `/u/${acct.sessionIndex ?? "?"}`,
-        acct.isDefault ? "默认" : null,
-        acct.displayName,
-        gmail?.ok && gmail.unreadCount !== null
-          ? `Gmail ${gmail.unreadCount.toLocaleString("zh-CN")} 未读`
-          : gmail && !gmail.ok
-            ? `Gmail 不可用`
-            : null,
-      ].filter(Boolean)
-
-      rows.push({
-        key: `chrome:${profile.dirName}:${acct.gaiaId ?? acct.email ?? String(acct.sessionIndex)}`,
-        kind: "chrome",
-        sourceLabel: `Chrome · ${profile.displayName}`,
-        sourceSub: profile.dirName,
-        statusLabel: acct.isAuthValid ? "会话有效" : "需重新登录",
-        statusVariant: acct.isAuthValid ? "secondary" : "destructive",
-        ok: acct.isAuthValid,
-        summaryText: parts.join(" · "),
-        timeLabel: gmail?.modified ? formatTimestamp(gmail.modified) : "—",
-        sortTime: Number.isFinite(modifiedMs) ? modifiedMs : 0,
-        profile,
-        account: acct,
-      })
-    }
+const renderRowSummary = (row: LiveTableRow) => {
+  if (row.loading) {
+    return <span className="text-xs text-muted-foreground">正在读取…</span>
+  }
+  if (row.errorText && !row.result) {
+    return <span className="text-xs text-destructive">{row.errorText}</span>
+  }
+  const res = row.result
+  if (!res) {
+    return (
+      <span className="text-xs text-muted-foreground">
+        点击右侧「刷新」按需获取
+      </span>
+    )
+  }
+  if (!res.ok && res.error) {
+    return <span className="text-xs text-destructive">{res.error}</span>
   }
 
-  for (const item of snapshot.oauthResults) {
-    const ok = item.userInfo.ok && item.tokenInfo.ok
-    const expMs = item.tokenInfo.exp ? item.tokenInfo.exp * 1000 : 0
-    const quotaText = item.quotaSummary
-      .map((q) => `${q.group} ${q.window} ${q.remainingPercent}%`)
-      .join(" · ")
-    const summaryText = ok
-      ? [
-          item.subscriptionTier,
-          `剩余 ${formatExpiresIn(item.tokenInfo.expiresIn)}`,
-          `${item.tokenInfo.scopes.length} 个 scope`,
-          quotaText || null,
-        ]
-          .filter(Boolean)
-          .join(" · ")
-      : (item.tokenInfo.error ?? item.userInfo.error ?? "已过期或验证失败")
+  switch (row.def.key) {
+    case "chrome_sessions": {
+      const profiles = res.chromeProfiles ?? []
+      return (
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          {profiles.flatMap((profile) =>
+            profile.accounts.map((acct) => (
+              <Badge
+                key={`${profile.dirName}:${acct.gaiaId ?? acct.sessionIndex}`}
+                variant={acct.isAuthValid ? "secondary" : "destructive"}
+                className="font-mono text-[10px]"
+              >
+                {profile.dirName} /u/{acct.sessionIndex ?? "?"}
+                {acct.isDefault ? " 默认" : ""}
+                {acct.isAuthValid ? "" : " 需重登"}
+              </Badge>
+            ))
+          )}
+        </div>
+      )
+    }
+    case "gmail": {
+      const gmail = res.gmail
+      if (!gmail)
+        return <span className="text-xs text-muted-foreground">—</span>
+      return (
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <Badge variant="outline" className="tabular-nums">
+            {(gmail.unreadCount ?? 0).toLocaleString("zh-CN")} 未读
+          </Badge>
+          {gmail.recentMessages.length > 0 ? (
+            <span className="truncate text-muted-foreground">
+              最新：{gmail.recentMessages[0]?.title}
+            </span>
+          ) : null}
+        </div>
+      )
+    }
+    case "google_one_storage": {
+      const s = res.storage
+      if (!s) return <span className="text-xs text-muted-foreground">—</span>
+      return (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="font-medium tabular-nums">
+            {s.usedLabel ?? "—"} / {s.totalLabel ?? "—"}
+          </span>
+          {s.usedPercent !== null ? (
+            <Badge
+              variant={s.usedPercent >= 90 ? "destructive" : "secondary"}
+              className="text-[10px] tabular-nums"
+            >
+              {s.usedPercent}%
+            </Badge>
+          ) : null}
+          {s.freeLabel ? (
+            <span className="text-muted-foreground">剩余 {s.freeLabel}</span>
+          ) : null}
+        </div>
+      )
+    }
+    case "subscriptions": {
+      const subs = res.subscriptions ?? []
+      const activeCount = subs.filter((s) => s.active).length
+      const inactiveCount = subs.length - activeCount
+      return (
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <Badge variant="secondary" className="text-[10px] tabular-nums">
+            {activeCount} 个生效中
+          </Badge>
+          {inactiveCount > 0 ? (
+            <Badge variant="outline" className="text-[10px] tabular-nums">
+              {inactiveCount} 个已过期
+            </Badge>
+          ) : null}
+          {subs.slice(0, 2).map((sub) => (
+            <span
+              key={`${sub.appName}:${sub.planName}`}
+              className="text-muted-foreground"
+            >
+              {sub.appName}
+            </span>
+          ))}
+        </div>
+      )
+    }
+    case "connections": {
+      const apps = res.connections ?? []
+      return (
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <Badge variant="secondary" className="text-[10px] tabular-nums">
+            {apps.length} 个应用
+          </Badge>
+          <span className="truncate text-muted-foreground">
+            {apps
+              .slice(0, 4)
+              .map((a) => a.name)
+              .join("、")}
+            {apps.length > 4 ? "…" : ""}
+          </span>
+        </div>
+      )
+    }
+    case "oauth": {
+      const list = res.oauthResults ?? []
+      if (list.length === 0) {
+        return (
+          <span className="text-xs text-muted-foreground">
+            本机无该账号的 OAuth Token
+          </span>
+        )
+      }
+      const okCount = list.filter(
+        (item) => item.userInfo.ok && item.tokenInfo.ok
+      ).length
+      return (
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <Badge
+            variant={okCount > 0 ? "secondary" : "destructive"}
+            className="text-[10px] tabular-nums"
+          >
+            {okCount} / {list.length} 有效
+          </Badge>
+          {list
+            .filter((item) => item.subscriptionTier)
+            .slice(0, 1)
+            .map((item) => (
+              <Badge key={item.key} variant="outline" className="text-[10px]">
+                {item.subscriptionTier}
+              </Badge>
+            ))}
+          {list.find((item) => item.tokenInfo.ok)?.tokenInfo.expiresIn !=
+          null ? (
+            <span className="text-muted-foreground">
+              剩余{" "}
+              {formatExpiresIn(
+                list.find((item) => item.tokenInfo.ok)?.tokenInfo.expiresIn ??
+                  null
+              )}
+            </span>
+          ) : null}
+        </div>
+      )
+    }
+  }
+}
 
-    rows.push({
-      key: `oauth:${item.key}`,
-      kind: "oauth",
-      sourceLabel: item.label,
-      sourceSub: item.source,
-      statusLabel: ok ? "有效" : "异常 / 已过期",
-      statusVariant: ok ? "secondary" : "destructive",
-      ok,
-      summaryText,
-      timeLabel: item.tokenInfo.ok
-        ? formatExpiresIn(item.tokenInfo.expiresIn)
-        : "—",
-      sortTime: expMs,
-      oauth: item,
-    })
+const renderExpandedDetails = (row: LiveTableRow) => {
+  const res = row.result
+  if (!res) {
+    return (
+      <p className="bg-muted/20 p-3 text-xs text-muted-foreground">
+        尚未拉取该项数据，点击右侧「刷新」即可获取。
+      </p>
+    )
   }
 
-  const normalized = keyword.trim().toLowerCase()
-  if (!normalized) return rows
-  return rows.filter((row) =>
-    [
-      row.sourceLabel,
-      row.sourceSub,
-      row.statusLabel,
-      row.summaryText,
-      row.kind === "oauth" ? row.oauth.tokenInfo.scopes.join(" ") : "",
-    ]
-      .join("\n")
-      .toLowerCase()
-      .includes(normalized)
+  return (
+    <div className="space-y-3 bg-muted/20 p-3 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-2">
+          {res.sourceLabel ? <span>来源：{res.sourceLabel}</span> : null}
+          {res.status !== null ? <span>HTTP {res.status}</span> : null}
+          <span>耗时 {(res.durationMs / 1000).toFixed(2)}s</span>
+        </div>
+        {res.sourceUrl ? (
+          <a
+            href={res.sourceUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(event) => event.stopPropagation()}
+            className="inline-flex items-center gap-1 font-mono text-primary hover:underline"
+          >
+            打开来源 URL
+            <ExternalLink className="size-3" />
+          </a>
+        ) : null}
+      </div>
+
+      {!res.ok && res.error ? (
+        <Alert variant="destructive">
+          <AlertCircle className="size-4" />
+          <AlertTitle>{row.def.title} 读取失败</AlertTitle>
+          <AlertDescription>{res.error}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      {row.def.key === "chrome_sessions" && res.chromeProfiles ? (
+        <div className="space-y-2">
+          {res.chromeProfiles.map((profile) => (
+            <div
+              key={profile.dirName}
+              className="rounded-md border bg-background p-2.5"
+            >
+              <div className="mb-1.5 flex flex-wrap items-center gap-2">
+                <span className="font-medium">{profile.displayName}</span>
+                <Badge variant="outline" className="font-mono text-[10px]">
+                  {profile.dirName}
+                </Badge>
+                {!profile.ok && profile.error ? (
+                  <span className="text-destructive">{profile.error}</span>
+                ) : null}
+              </div>
+              {profile.accounts.map((acct) => (
+                <DetailList
+                  key={acct.gaiaId ?? String(acct.sessionIndex)}
+                  columns={3}
+                >
+                  <DetailItem label="会话索引" mono>
+                    /u/{acct.sessionIndex ?? "?"}
+                    {acct.isDefault ? "（默认）" : ""}
+                  </DetailItem>
+                  <DetailItem label="显示名">
+                    {acct.displayName ?? "—"}
+                  </DetailItem>
+                  <DetailItem label="Gaia ID" mono>
+                    {acct.gaiaId ?? "—"}
+                  </DetailItem>
+                </DetailList>
+              ))}
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      {row.def.key === "gmail" && res.gmail ? (
+        <div className="space-y-2">
+          <DetailList columns={3}>
+            <DetailItem label="未读总数">
+              {(res.gmail.unreadCount ?? 0).toLocaleString("zh-CN")} 封
+            </DetailItem>
+            <DetailItem label="Feed 标题">
+              {res.gmail.feedTitle ?? "—"}
+            </DetailItem>
+            <DetailItem label="最近更新">
+              {formatTimestamp(res.gmail.modified)}
+            </DetailItem>
+          </DetailList>
+          {res.gmail.recentMessages.length > 0 ? (
+            <div className="space-y-1.5">
+              <SectionLabel count={res.gmail.recentMessages.length}>
+                最新未读邮件
+              </SectionLabel>
+              <div className="max-h-72 space-y-1.5 overflow-y-auto">
+                {res.gmail.recentMessages.map((msg, idx) => (
+                  <div
+                    key={msg.id ?? String(idx)}
+                    className="rounded-md border bg-background px-2.5 py-2"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-medium text-foreground">
+                        {msg.title}
+                      </span>
+                      <span className="text-[11px] text-muted-foreground tabular-nums">
+                        {formatTimestamp(msg.issued)}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      {msg.authorName ?? msg.authorEmail ?? "未知发件人"}
+                      {msg.authorName && msg.authorEmail
+                        ? ` <${msg.authorEmail}>`
+                        : ""}
+                    </p>
+                    {msg.summary ? (
+                      <p className="mt-0.5 line-clamp-2 text-[11px] text-muted-foreground/90">
+                        {msg.summary}
+                      </p>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {row.def.key === "google_one_storage" && res.storage ? (
+        <div className="space-y-3">
+          <div className="space-y-1.5 rounded-md border bg-background p-2.5">
+            <Progress value={res.storage.usedPercent ?? 0}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <ProgressLabel className="text-xs">
+                  {res.storage.summaryText ??
+                    `${res.storage.usedLabel ?? "—"} / ${res.storage.totalLabel ?? "—"}`}
+                </ProgressLabel>
+                <ProgressValue className="text-xs">
+                  {() =>
+                    res.storage?.usedPercent !== null &&
+                    res.storage?.usedPercent !== undefined
+                      ? `${res.storage.usedPercent}%`
+                      : "—"
+                  }
+                </ProgressValue>
+              </div>
+            </Progress>
+            <DetailList columns={3} className="pt-1">
+              <DetailItem label="当前方案" mono>
+                {res.storage.planLabel ?? res.storage.planSku ?? "—"}
+              </DetailItem>
+              <DetailItem label="已用空间">
+                {res.storage.usedLabel ?? "—"}
+              </DetailItem>
+              <DetailItem label="剩余空间">
+                {res.storage.freeLabel ?? "—"}
+              </DetailItem>
+            </DetailList>
+          </div>
+          {res.storage.breakdown.length > 0 ? (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              {res.storage.breakdown.map((item) => (
+                <div
+                  key={item.label}
+                  className="space-y-1 rounded-md border bg-background p-2.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex min-w-0 items-center gap-1.5 font-medium">
+                      {item.iconUrl ? (
+                        <img
+                          src={item.iconUrl}
+                          alt={item.label}
+                          className="size-4 shrink-0"
+                          referrerPolicy="no-referrer"
+                        />
+                      ) : null}
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    <span className="shrink-0 tabular-nums">
+                      {item.usedLabel ?? "—"}
+                    </span>
+                  </div>
+                  <Progress value={Math.min(100, item.percent ?? 0)} />
+                  <p className="text-[11px] text-muted-foreground tabular-nums">
+                    占比 {item.percent ?? 0}%
+                  </p>
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {row.def.key === "subscriptions" && res.subscriptions ? (
+        res.subscriptions.length === 0 ? (
+          <p className="text-muted-foreground">该账号暂无订阅记录。</p>
+        ) : (
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {res.subscriptions.map((sub) => (
+              <div
+                key={`${sub.appName}:${sub.planName ?? ""}:${sub.statusText ?? ""}:${String(sub.active)}`}
+                className="flex items-start gap-2.5 rounded-md border bg-background p-2.5"
+              >
+                {sub.iconUrl ? (
+                  <img
+                    src={sub.iconUrl}
+                    alt={sub.appName}
+                    className="size-8 shrink-0 rounded-md border object-cover"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : null}
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-medium">{sub.appName}</span>
+                    <Badge
+                      variant={sub.active ? "secondary" : "outline"}
+                      className="text-[10px]"
+                    >
+                      {sub.active ? "生效中" : "已过期"}
+                    </Badge>
+                  </div>
+                  {sub.planName ? <p>{sub.planName}</p> : null}
+                  {sub.statusText ? (
+                    <p className="text-[11px] text-muted-foreground">
+                      {sub.statusText}
+                    </p>
+                  ) : null}
+                </div>
+                {sub.manageUrl ? (
+                  <a
+                    href={sub.manageUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(event) => event.stopPropagation()}
+                    className="shrink-0 text-muted-foreground hover:text-foreground"
+                    aria-label={`管理 ${sub.appName} 订阅`}
+                  >
+                    <ExternalLink className="size-3.5" />
+                  </a>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        )
+      ) : null}
+
+      {row.def.key === "connections" && res.connections ? (
+        res.connections.length === 0 ? (
+          <p className="text-muted-foreground">该账号暂无第三方关联应用。</p>
+        ) : (
+          <div className="flex flex-wrap gap-1.5">
+            {res.connections.map((app) => (
+              <Badge
+                key={app.name}
+                variant="outline"
+                className="gap-1.5 bg-background py-1"
+              >
+                {app.iconUrl ? (
+                  <img
+                    src={app.iconUrl}
+                    alt={app.name}
+                    className="size-3.5 rounded-sm object-contain"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : null}
+                <span>{app.name}</span>
+              </Badge>
+            ))}
+          </div>
+        )
+      ) : null}
+
+      {row.def.key === "oauth" && res.oauthResults ? (
+        res.oauthResults.length === 0 ? (
+          <p className="text-muted-foreground">
+            本机钥匙串、Gemini CLI 和 Antigravity Tools 中均未找到该邮箱的 OAuth
+            Token。
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {res.oauthResults.map((item) => {
+              const ok = item.userInfo.ok && item.tokenInfo.ok
+              return (
+                <div
+                  key={item.key}
+                  className="space-y-2 rounded-md border bg-background p-2.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-medium">{item.label}</span>
+                    <Badge variant={ok ? "secondary" : "destructive"}>
+                      {ok ? "有效" : "异常 / 已过期"}
+                    </Badge>
+                  </div>
+                  <DetailList columns={3}>
+                    <DetailItem label="userinfo">
+                      {item.userInfo.ok
+                        ? `${item.userInfo.name ?? item.userInfo.email ?? "OK"}${item.userInfo.emailVerified ? "（已验证）" : ""}`
+                        : (item.userInfo.error ?? "失败")}
+                    </DetailItem>
+                    <DetailItem label="剩余有效期">
+                      {item.tokenInfo.ok
+                        ? formatExpiresIn(item.tokenInfo.expiresIn)
+                        : (item.tokenInfo.error ?? "失败")}
+                    </DetailItem>
+                    <DetailItem label="订阅层级" mono>
+                      {item.rawTier ?? item.subscriptionTier ?? "—"}
+                    </DetailItem>
+                  </DetailList>
+                  {item.quotaSummary.length > 0 ? (
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                      {item.quotaSummary.map((q) => (
+                        <div
+                          key={`${q.group}:${q.window}`}
+                          className="space-y-1"
+                        >
+                          <Progress value={q.remainingPercent}>
+                            <div className="flex items-center justify-between gap-2">
+                              <ProgressLabel className="truncate text-[11px]">
+                                {q.group} · {q.window}
+                              </ProgressLabel>
+                              <ProgressValue className="text-[11px]">
+                                {() => `${q.remainingPercent}%`}
+                              </ProgressValue>
+                            </div>
+                          </Progress>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                  {item.tokenInfo.scopes.length > 0 ? (
+                    <div className="flex flex-wrap gap-1">
+                      {item.tokenInfo.scopes.map((scope) => (
+                        <Badge
+                          key={scope}
+                          variant="outline"
+                          className="max-w-full break-all font-mono text-[10px]"
+                        >
+                          {scope}
+                        </Badge>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              )
+            })}
+          </div>
+        )
+      ) : null}
+    </div>
   )
 }
 
@@ -294,29 +735,66 @@ export const GoogleLiveTab = ({
       ? selectedEmail
       : (accountOptions[0]?.email ?? "")
 
-  const liveSnapshot = useGoogleLiveSnapshot(effectiveEmail)
+  const itemMutation = useFetchGoogleLiveItem()
+  const [, setVersion] = useState(0)
+  const [loadingItems, setLoadingItems] = useState<Record<string, boolean>>({})
+  const [errorMap, setErrorMap] = useState<Record<string, string>>({})
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(() => new Set())
 
+  const cachedMap = useCachedGoogleLiveItems(effectiveEmail, LIVE_ITEM_KEYS)
   const selectedOption = accountOptions.find(
     (item) => item.email.toLowerCase() === effectiveEmail.toLowerCase()
   )
-  const rows = useMemo(
-    () => buildLiveRows(liveSnapshot.data, keyword),
-    [liveSnapshot.data, keyword]
-  )
 
-  const handleRefresh = async (): Promise<void> => {
+  const stateKeyOf = (email: string, item: GoogleLiveItemKey): string =>
+    `${email.trim().toLowerCase()}:${item}`
+
+  const runItemFetch = async (item: GoogleLiveItemKey): Promise<void> => {
     if (!effectiveEmail) return
+    const key = stateKeyOf(effectiveEmail, item)
+    setLoadingItems((prev) => ({ ...prev, [key]: true }))
+    setErrorMap((prev) => {
+      const next = { ...prev }
+      delete next[key]
+      return next
+    })
     try {
-      const next = await liveSnapshot.refresh()
-      setExpandedKeys(new Set())
-      toast.success(
-        `${next.email} 已刷新：Chrome ${next.summary.chromeAccountsValid} 有效 / ${next.summary.chromeAccountsInvalid} 异常，OAuth ${next.summary.oauthOk}/${next.summary.oauthChecked}`
-      )
+      await itemMutation.mutateAsync({ email: effectiveEmail, item })
+      setVersion((v) => v + 1)
     } catch (err) {
-      toast.error(describeError(err))
+      const msg = describeError(err)
+      setErrorMap((prev) => ({ ...prev, [key]: msg }))
+      toast.error(msg)
+    } finally {
+      setLoadingItems((prev) => ({ ...prev, [key]: false }))
     }
   }
+
+  const runRefreshAll = async (): Promise<void> => {
+    if (!effectiveEmail) return
+    await Promise.allSettled(LIVE_ITEM_KEYS.map((item) => runItemFetch(item)))
+  }
+
+  const anyLoading = LIVE_ITEM_KEYS.some(
+    (item) => loadingItems[stateKeyOf(effectiveEmail, item)]
+  )
+
+  const normalized = keyword.trim().toLowerCase()
+  const rows: LiveTableRow[] = LIVE_ITEM_DEFS.map((def) => {
+    const key = stateKeyOf(effectiveEmail, def.key)
+    return {
+      def,
+      result: cachedMap[def.key],
+      loading: Boolean(loadingItems[key]),
+      errorText: errorMap[key] ?? null,
+    }
+  }).filter((row) => {
+    if (!normalized) return true
+    return [row.def.title, row.def.description, row.result?.sourceLabel ?? ""]
+      .join("\n")
+      .toLowerCase()
+      .includes(normalized)
+  })
 
   const toggleExpand = (key: string): void => {
     setExpandedKeys((prev) => {
@@ -327,15 +805,14 @@ export const GoogleLiveTab = ({
     })
   }
 
-  const columns: RichTableColumn<LiveRow>[] = [
+  const columns: RichTableColumn<LiveTableRow>[] = [
     {
-      key: "source",
-      header: "来源",
-      minWidth: 200,
-      sortable: true,
-      sortValue: (row) => `${row.kind}-${row.sourceLabel}`,
+      key: "item",
+      header: "数据项",
+      minWidth: 210,
       cell: (row) => {
-        const expanded = expandedKeys.has(row.key)
+        const Icon = row.def.icon
+        const expanded = expandedKeys.has(row.def.key)
         return (
           <div className="flex min-w-0 items-center gap-1.5">
             {expanded ? (
@@ -343,263 +820,82 @@ export const GoogleLiveTab = ({
             ) : (
               <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
             )}
+            <Icon className="size-3.5 shrink-0 text-muted-foreground" />
             <div className="min-w-0">
               <div className="truncate text-xs font-medium">
-                {row.sourceLabel}
+                {row.def.title}
               </div>
-              <div className="truncate font-mono text-[11px] text-muted-foreground">
-                {row.sourceSub}
+              <div className="truncate text-[11px] text-muted-foreground">
+                {row.def.description}
               </div>
             </div>
           </div>
         )
       },
-    },
-    {
-      key: "kind",
-      header: "类型",
-      width: 100,
-      sortable: true,
-      sortValue: (row) => row.kind,
-      cell: (row) => (
-        <Badge variant="outline" className="text-[10px]">
-          {row.kind === "chrome" ? "Chrome 会话" : "OAuth Token"}
-        </Badge>
-      ),
     },
     {
       key: "status",
       header: "状态",
-      width: 120,
-      sortable: true,
-      sortValue: (row) => (row.ok ? 0 : 1),
-      cell: (row) => (
-        <Badge variant={row.statusVariant} className="gap-1">
-          {row.ok ? <CheckCircle2 className="size-3" /> : null}
-          {row.statusLabel}
-        </Badge>
-      ),
-    },
-    {
-      key: "detail",
-      header: "数据摘要",
-      minWidth: 260,
+      width: 100,
       cell: (row) => {
-        if (row.kind === "chrome" && row.account) {
-          const gmail = row.account.gmail
+        if (row.loading) return <Badge variant="outline">拉取中…</Badge>
+        if (row.errorText && !row.result) {
+          return <Badge variant="destructive">请求失败</Badge>
+        }
+        if (!row.result) return <Badge variant="outline">未拉取</Badge>
+        if (row.result.ok) {
           return (
-            <div className="flex flex-wrap items-center gap-1.5 text-xs">
-              {row.account.pictureUrl ? (
-                <img
-                  src={row.account.pictureUrl}
-                  alt={row.account.displayName ?? row.account.email ?? "头像"}
-                  className="size-5 shrink-0 rounded-full border object-cover"
-                  referrerPolicy="no-referrer"
-                />
-              ) : null}
-              <Badge variant="outline" className="font-mono text-[10px]">
-                /u/{row.account.sessionIndex ?? "?"}
-              </Badge>
-              {row.account.isDefault ? (
-                <Badge variant="secondary" className="text-[10px]">
-                  默认
-                </Badge>
-              ) : null}
-              {gmail?.ok && gmail.unreadCount !== null ? (
-                <Badge variant="outline" className="gap-1 tabular-nums">
-                  <Mail className="size-3" />
-                  {gmail.unreadCount.toLocaleString("zh-CN")} 未读
-                </Badge>
-              ) : gmail && !gmail.ok ? (
-                <span className="text-muted-foreground">Gmail 不可用</span>
-              ) : null}
-              {row.account.displayName ? (
-                <span className="truncate text-muted-foreground">
-                  {row.account.displayName}
-                </span>
-              ) : null}
-            </div>
+            <Badge variant="secondary" className="gap-1">
+              <CheckCircle2 className="size-3" />
+              正常
+            </Badge>
           )
         }
-        if (row.kind === "oauth") {
-          const { oauth } = row
-          const ok = oauth.userInfo.ok && oauth.tokenInfo.ok
-          return (
-            <div className="flex flex-wrap items-center gap-1.5 text-xs">
-              {oauth.subscriptionTier ? (
-                <Badge variant="outline" className="text-[10px]">
-                  {oauth.subscriptionTier}
-                </Badge>
-              ) : null}
-              {ok ? (
-                <>
-                  <span className="text-muted-foreground">
-                    {oauth.tokenInfo.scopes.length} 个 scope
-                  </span>
-                  {oauth.quotaSummary.map((q) => (
-                    <Badge
-                      key={`${q.group}:${q.window}`}
-                      variant="secondary"
-                      className="text-[10px] tabular-nums"
-                    >
-                      {q.window} {q.remainingPercent}%
-                    </Badge>
-                  ))}
-                </>
-              ) : (
-                <span className="text-destructive">{row.summaryText}</span>
-              )}
-            </div>
-          )
-        }
-        return (
-          <span className="text-xs text-muted-foreground">
-            {row.summaryText}
-          </span>
-        )
+        return <Badge variant="destructive">异常</Badge>
       },
     },
     {
+      key: "summary",
+      header: "数据摘要",
+      minWidth: 240,
+      cell: (row) => renderRowSummary(row),
+    },
+    {
       key: "time",
-      header: "更新 / 剩余",
-      width: 150,
+      header: "更新时间",
+      width: 140,
       align: "right",
-      sortable: true,
-      sortValue: (row) => row.sortTime,
       cell: (row) => (
         <span className="text-xs text-muted-foreground tabular-nums">
-          {row.timeLabel}
+          {row.result ? formatTimestamp(row.result.checkedAt) : "—"}
         </span>
       ),
     },
+    {
+      key: "actions",
+      header: "操作",
+      width: 96,
+      align: "right",
+      cell: (row) => (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={!effectiveEmail || row.loading}
+          onClick={(event) => {
+            event.stopPropagation()
+            void runItemFetch(row.def.key)
+          }}
+        >
+          <RefreshCw
+            aria-hidden="true"
+            className={row.loading ? "animate-spin" : ""}
+          />
+          刷新
+        </Button>
+      ),
+    },
   ]
-
-  const renderExpandedRow = (row: LiveRow) => {
-    if (row.kind === "chrome") {
-      const { profile, account } = row
-      return (
-        <div className="space-y-2 bg-muted/20 p-3 text-xs">
-          {!profile.ok && profile.error ? (
-            <Alert variant="destructive">
-              <AlertCircle className="size-4" />
-              <AlertTitle>
-                ListAccounts 查询失败
-                {profile.status ? `（HTTP ${profile.status}）` : ""}
-              </AlertTitle>
-              <AlertDescription>{profile.error}</AlertDescription>
-            </Alert>
-          ) : null}
-          {account ? (
-            <DetailList columns={3}>
-              <DetailItem label="邮箱" mono>
-                {account.email ?? "—"}
-              </DetailItem>
-              <DetailItem label="显示名">
-                {account.displayName ?? "—"}
-              </DetailItem>
-              <DetailItem label="Gaia ID" mono>
-                {account.gaiaId ?? "—"}
-              </DetailItem>
-              <DetailItem label="Profile 目录" mono>
-                {profile.dirName}
-              </DetailItem>
-              <DetailItem label="Gmail 状态">
-                {account.gmail
-                  ? account.gmail.ok
-                    ? `${account.gmail.unreadCount ?? 0} 封未读`
-                    : (account.gmail.error ?? "失败")
-                  : "—"}
-              </DetailItem>
-              <DetailItem label="Gmail 更新">
-                {account.gmail?.modified
-                  ? formatTimestamp(account.gmail.modified)
-                  : "—"}
-              </DetailItem>
-            </DetailList>
-          ) : null}
-        </div>
-      )
-    }
-
-    const { oauth } = row
-    return (
-      <div className="space-y-3 bg-muted/20 p-3 text-xs">
-        <DetailList columns={3}>
-          <DetailItem label="userinfo">
-            {oauth.userInfo.ok
-              ? `HTTP ${oauth.userInfo.status ?? 200}${oauth.userInfo.emailVerified ? "（已验证）" : ""}`
-              : `${oauth.userInfo.error ?? "失败"}${oauth.userInfo.status ? ` (HTTP ${oauth.userInfo.status})` : ""}`}
-          </DetailItem>
-          <DetailItem label="剩余有效期">
-            {oauth.tokenInfo.ok
-              ? formatExpiresIn(oauth.tokenInfo.expiresIn)
-              : `${oauth.tokenInfo.error ?? "失败"}${oauth.tokenInfo.status ? ` (HTTP ${oauth.tokenInfo.status})` : ""}`}
-          </DetailItem>
-          <DetailItem label="订阅层级" mono>
-            {oauth.rawTier ?? oauth.subscriptionTier ?? "—"}
-          </DetailItem>
-          <DetailItem label="姓名">{oauth.userInfo.name ?? "—"}</DetailItem>
-          <DetailItem label="Sub" mono>
-            {oauth.userInfo.sub ?? "—"}
-          </DetailItem>
-          <DetailItem label="过期时间">
-            {oauth.tokenInfo.exp
-              ? formatTimestamp(oauth.tokenInfo.exp * 1000)
-              : "—"}
-          </DetailItem>
-        </DetailList>
-
-        {oauth.quotaSummary.length > 0 ? (
-          <div className="space-y-1.5">
-            <SectionLabel>配额快照</SectionLabel>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-              {oauth.quotaSummary.map((q) => (
-                <div
-                  key={`${q.group}:${q.window}`}
-                  className="space-y-1 rounded-md border bg-background p-2"
-                >
-                  <Progress value={q.remainingPercent}>
-                    <div className="flex items-center justify-between gap-2">
-                      <ProgressLabel className="truncate text-[11px]">
-                        {q.group} · {q.window}
-                      </ProgressLabel>
-                      <ProgressValue className="text-[11px]">
-                        {() => `${q.remainingPercent}%`}
-                      </ProgressValue>
-                    </div>
-                  </Progress>
-                  {q.resetTime ? (
-                    <p className="text-[10px] text-muted-foreground">
-                      重置：{formatTimestamp(q.resetTime)}
-                    </p>
-                  ) : null}
-                </div>
-              ))}
-            </div>
-          </div>
-        ) : null}
-
-        {oauth.tokenInfo.scopes.length > 0 ? (
-          <div className="space-y-1.5">
-            <SectionLabel count={oauth.tokenInfo.scopes.length}>
-              授权范围 (scope)
-            </SectionLabel>
-            <div className="flex flex-wrap gap-1">
-              {oauth.tokenInfo.scopes.map((scope) => (
-                <Badge
-                  key={scope}
-                  variant="outline"
-                  className="max-w-full break-all font-mono text-[10px]"
-                >
-                  {scope}
-                </Badge>
-              ))}
-            </div>
-          </div>
-        ) : null}
-      </div>
-    )
-  }
 
   return (
     <div className="space-y-3">
@@ -647,11 +943,11 @@ export const GoogleLiveTab = ({
         </Select>
 
         <RefreshButton
-          label={liveSnapshot.data ? "刷新" : "拉取数据"}
-          loading={liveSnapshot.isPending}
-          disabled={!effectiveEmail || liveSnapshot.isPending}
+          label="刷新全部"
+          loading={anyLoading}
+          disabled={!effectiveEmail || anyLoading}
           variant="default"
-          onRefresh={() => void handleRefresh()}
+          onRefresh={() => void runRefreshAll()}
         />
 
         {selectedOption ? (
@@ -659,42 +955,17 @@ export const GoogleLiveTab = ({
             {selectedOption.sources.join(" · ")}
           </span>
         ) : null}
-
-        {liveSnapshot.data ? (
-          <span className="ml-auto text-xs text-muted-foreground tabular-nums">
-            更新于 {formatTimestamp(liveSnapshot.data.checkedAt)} ·{" "}
-            {(liveSnapshot.data.durationMs / 1000).toFixed(2)}s
-          </span>
-        ) : null}
       </div>
-
-      {liveSnapshot.isError && !liveSnapshot.data ? (
-        <Alert variant="destructive">
-          <AlertCircle className="size-4" />
-          <AlertTitle>拉取在线数据失败</AlertTitle>
-          <AlertDescription>
-            {describeError(liveSnapshot.error)}
-          </AlertDescription>
-        </Alert>
-      ) : null}
 
       <div className="overflow-hidden rounded-lg border">
         <RichTable
           rows={rows}
           columns={columns}
-          getRowKey={(row) => row.key}
+          getRowKey={(row) => row.def.key}
           expandedRowKeys={expandedKeys}
-          renderExpandedRow={renderExpandedRow}
-          onRowClick={(row) => toggleExpand(row.key)}
-          emptyText={
-            accountOptions.length === 0
-              ? "第一个 Tab 暂未读取到任何账号。"
-              : !effectiveEmail
-                ? "请先在上方选择一个账号。"
-                : !liveSnapshot.data
-                  ? `已选择 ${effectiveEmail}，点击「拉取数据」按需获取该账号的在线状态与配额。`
-                  : "没有匹配的在线数据。"
-          }
+          renderExpandedRow={renderExpandedDetails}
+          onRowClick={(row) => toggleExpand(row.def.key)}
+          emptyText="没有匹配的数据项。"
         />
       </div>
     </div>

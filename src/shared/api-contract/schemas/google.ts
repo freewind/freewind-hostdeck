@@ -303,6 +303,15 @@ export const GoogleCredentialInspectResponseSchema = z.object({
   tokenInfo: GoogleRemoteTokenInfoSchema,
 })
 
+export const GoogleGmailMessageSchema = z.object({
+  id: z.string().nullable(),
+  title: z.string(),
+  summary: z.string().nullable(),
+  authorName: z.string().nullable(),
+  authorEmail: z.string().nullable(),
+  issued: z.string().nullable(),
+})
+
 export const GoogleGmailUnreadSchema = z.object({
   ok: z.boolean(),
   status: z.number().int().nullable(),
@@ -310,6 +319,7 @@ export const GoogleGmailUnreadSchema = z.object({
   unreadCount: z.number().int().nonnegative().nullable(),
   feedTitle: z.string().nullable(),
   modified: z.string().nullable(),
+  recentMessages: z.array(GoogleGmailMessageSchema),
 })
 
 export const GoogleLiveChromeAccountSchema =
@@ -349,24 +359,72 @@ export const GoogleLiveOAuthResultSchema = z.object({
   tokenInfo: GoogleRemoteTokenInfoSchema,
 })
 
-export const GoogleLiveSnapshotBodySchema = z.object({
-  email: z.string().trim().min(1).max(320),
+export const GoogleStorageBreakdownItemSchema = z.object({
+  label: z.string(),
+  description: z.string().nullable(),
+  usedBytes: z.number().nullable(),
+  usedLabel: z.string().nullable(),
+  percent: z.number().nullable(),
+  url: z.string().nullable(),
+  iconUrl: z.string().nullable(),
 })
 
-export const GoogleLiveSnapshotResponseSchema = z.object({
+export const GoogleOneStorageDataSchema = z.object({
+  planSku: z.string().nullable(),
+  planLabel: z.string().nullable(),
+  totalBytes: z.number().nullable(),
+  totalLabel: z.string().nullable(),
+  usedBytes: z.number().nullable(),
+  usedLabel: z.string().nullable(),
+  freeBytes: z.number().nullable(),
+  freeLabel: z.string().nullable(),
+  usedPercent: z.number().nullable(),
+  summaryText: z.string().nullable(),
+  breakdown: z.array(GoogleStorageBreakdownItemSchema),
+})
+
+export const GoogleSubscriptionItemSchema = z.object({
+  appName: z.string(),
+  planName: z.string().nullable(),
+  statusText: z.string().nullable(),
+  iconUrl: z.string().nullable(),
+  manageUrl: z.string().nullable(),
+  active: z.boolean(),
+})
+
+export const GoogleConnectedAppItemSchema = z.object({
+  name: z.string(),
+  iconUrl: z.string().nullable(),
+})
+
+export const GoogleLiveItemKeySchema = z.enum([
+  "chrome_sessions",
+  "gmail",
+  "google_one_storage",
+  "subscriptions",
+  "connections",
+  "oauth",
+])
+
+export const GoogleLiveItemBodySchema = z.object({
+  email: z.string().trim().min(1).max(320),
+  item: GoogleLiveItemKeySchema,
+})
+
+export const GoogleLiveItemResponseSchema = z.object({
   email: z.string(),
+  item: GoogleLiveItemKeySchema,
+  ok: z.boolean(),
+  status: z.number().int().nullable(),
+  error: z.string().nullable(),
   checkedAt: z.string(),
   durationMs: z.number().int().nonnegative(),
-  summary: z.object({
-    chromeProfilesChecked: z.number().int().nonnegative(),
-    chromeProfilesOk: z.number().int().nonnegative(),
-    chromeAccountsValid: z.number().int().nonnegative(),
-    chromeAccountsInvalid: z.number().int().nonnegative(),
-    totalUnreadGmail: z.number().int().nonnegative(),
-    oauthChecked: z.number().int().nonnegative(),
-    oauthOk: z.number().int().nonnegative(),
-    oauthFailed: z.number().int().nonnegative(),
-  }),
-  chromeProfiles: z.array(GoogleLiveChromeProfileSchema),
-  oauthResults: z.array(GoogleLiveOAuthResultSchema),
+  sourceLabel: z.string().nullable(),
+  sourceUrl: z.string().nullable(),
+  chromeProfiles: z.array(GoogleLiveChromeProfileSchema).nullable(),
+  gmail: GoogleGmailUnreadSchema.nullable(),
+  storage: GoogleOneStorageDataSchema.nullable(),
+  subscriptions: z.array(GoogleSubscriptionItemSchema).nullable(),
+  connections: z.array(GoogleConnectedAppItemSchema).nullable(),
+  oauthResults: z.array(GoogleLiveOAuthResultSchema).nullable(),
 })

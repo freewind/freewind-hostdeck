@@ -16,6 +16,7 @@ import type {
   GoogleChromeProfile,
   GoogleChromeSecretKind,
   GoogleChromeSecretResponse,
+  GoogleGmailMessage,
   GoogleGmailUnread,
   GoogleLiveChromeAccount,
   GoogleLiveChromeProfile,
@@ -53,12 +54,28 @@ const GOOGLE_COOKIE_HOSTS = [
   "mail.google.com",
 ] as const
 
-const LIST_ACCOUNTS_HOSTS = [".google.com", "accounts.google.com"] as const
-const GMAIL_COOKIE_HOSTS = [".google.com", "mail.google.com"] as const
+export const LIST_ACCOUNTS_HOSTS = [
+  ".google.com",
+  "accounts.google.com",
+] as const
+export const GMAIL_COOKIE_HOSTS = [".google.com", "mail.google.com"] as const
+export const ONE_COOKIE_HOSTS = [
+  ".google.com",
+  ".one.google.com",
+  "one.google.com",
+] as const
+export const MYACCOUNT_COOKIE_HOSTS = [
+  ".google.com",
+  "myaccount.google.com",
+  "accounts.google.com",
+] as const
 const ALL_INSPECT_COOKIE_HOSTS = [
   ".google.com",
   "accounts.google.com",
   "mail.google.com",
+  ".one.google.com",
+  "one.google.com",
+  "myaccount.google.com",
 ] as const
 
 export type ChromeSafeStorageOutcome =
@@ -826,20 +843,46 @@ const decodeXmlEntities = (raw: string): string =>
     .replaceAll("&quot;", '"')
     .replaceAll("&#39;", "'")
 
+const extractXmlTag = (block: string, tag: string): string | null => {
+  const match = block.match(
+    new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`, "i")
+  )
+  return match?.[1] ? decodeXmlEntities(match[1].trim()) : null
+}
+
 export const parseGmailAtomFeed = (
   xml: string
-): Pick<GoogleGmailUnread, "unreadCount" | "feedTitle" | "modified"> => {
+): Pick<
+  GoogleGmailUnread,
+  "unreadCount" | "feedTitle" | "modified" | "recentMessages"
+> => {
   const countMatch = xml.match(/<fullcount>(\d+)<\/fullcount>/i)
   const titleMatch = xml.match(/<title>([^<]+)<\/title>/i)
   const modifiedMatch = xml.match(/<modified>([^<]+)<\/modified>/i)
+  const entryBlocks = xml.match(/<entry>[\s\S]*?<\/entry>/gi) ?? []
+  const recentMessages: GoogleGmailMessage[] = entryBlocks
+    .slice(0, 20)
+    .map((block) => {
+      const authorBlock =
+        block.match(/<author>([\s\S]*?)<\/author>/i)?.[1] ?? ""
+      return {
+        id: extractXmlTag(block, "id"),
+        title: extractXmlTag(block, "title") ?? "(无主题)",
+        summary: extractXmlTag(block, "summary"),
+        authorName: extractXmlTag(authorBlock, "name"),
+        authorEmail: extractXmlTag(authorBlock, "email"),
+        issued: extractXmlTag(block, "issued"),
+      }
+    })
   return {
     unreadCount: countMatch?.[1] ? Number(countMatch[1]) : null,
     feedTitle: titleMatch?.[1] ? decodeXmlEntities(titleMatch[1].trim()) : null,
     modified: modifiedMatch?.[1]?.trim() ?? null,
+    recentMessages,
   }
 }
 
-const fetchGmailUnread = async (
+export const fetchGmailUnread = async (
   fetchFn: typeof fetch,
   cookieHeader: string,
   sessionIndex: number
@@ -860,6 +903,7 @@ const fetchGmailUnread = async (
         unreadCount: null,
         feedTitle: null,
         modified: null,
+        recentMessages: [],
       }
     }
     const xml = await response.text()
@@ -872,6 +916,7 @@ const fetchGmailUnread = async (
         unreadCount: null,
         feedTitle: parsed.feedTitle,
         modified: parsed.modified,
+        recentMessages: [],
       }
     }
     return {
@@ -891,6 +936,7 @@ const fetchGmailUnread = async (
       unreadCount: null,
       feedTitle: null,
       modified: null,
+      recentMessages: [],
     }
   }
 }
@@ -938,7 +984,17 @@ const readDecryptedCookiesByHost = async (
   return byHost
 }
 
-const joinCookiesForHosts = (
+export const readProfileCookieMap = async (
+  profileDir: string,
+  aesKey: Buffer,
+  deps: ChromeReaderDeps
+): Promise<Map<string, Array<{ name: string; value: string }>>> => {
+  const userDataDir = resolveChromeUserDataDir(deps.homeDir)
+  const profilePath = assertSafeProfileDir(userDataDir, profileDir)
+  return readDecryptedCookiesByHost(profilePath, aesKey)
+}
+
+export const joinCookiesForHosts = (
   byHost: Map<string, Array<{ name: string; value: string }>>,
   hosts: readonly string[]
 ): string => {
@@ -951,8 +1007,8 @@ const joinCookiesForHosts = (
   return pairs.join("; ")
 }
 
-/** 查询指定 Chrome Profile 的 ListAccounts 在线登录态，仅保留并拉取目标邮箱的 Gmail 未读数。 */
-export const inspectChromeProfileWithGmail = async (
+/** 查询指定 Chrome Profile 的 ListAccounts 在线登录态，并过滤出目标邮箱（不顺带拉 Gmail）。 */
+export const inspectChromeProfileAccountsOnly = async (
   profile: GoogleChromeProfile,
   aesKey: Buffer | null,
   targetEmail: string,
@@ -1004,8 +1060,6 @@ export const inspectChromeProfileWithGmail = async (
   }
 
   const fetchFn = deps.fetchFn ?? fetch
-  let liveAccounts: GoogleChromeLiveAccount[] = []
-  let status: number | null = null
   try {
     const response = await fetchFn(LIST_ACCOUNTS_URL, {
       method: "POST",
@@ -1017,7 +1071,6 @@ export const inspectChromeProfileWithGmail = async (
       body: " ",
       signal: AbortSignal.timeout(LIST_ACCOUNTS_TIMEOUT_MS),
     })
-    status = response.status
     if (!response.ok) {
       return {
         dirName: profile.dirName,
@@ -1026,13 +1079,30 @@ export const inspectChromeProfileWithGmail = async (
         isLastActive: profile.isLastActive,
         hasSession: true,
         ok: false,
-        status,
-        error: `Google ListAccounts 返回 HTTP ${status}`,
+        status: response.status,
+        error: `Google ListAccounts 返回 HTTP ${response.status}`,
         accounts: [],
       }
     }
     const parsed: unknown = await response.json()
-    liveAccounts = parseListAccountsPayload(parsed)
+    const normalizedEmail = targetEmail.trim().toLowerCase()
+    const matchedAccounts: GoogleLiveChromeAccount[] = parseListAccountsPayload(
+      parsed
+    )
+      .filter((acct) => acct.email?.trim().toLowerCase() === normalizedEmail)
+      .map((acct) => ({ ...acct, gmail: null }))
+
+    return {
+      dirName: profile.dirName,
+      displayName: profile.displayName,
+      isLastUsed: profile.isLastUsed,
+      isLastActive: profile.isLastActive,
+      hasSession: true,
+      ok: true,
+      status: response.status,
+      error: null,
+      accounts: matchedAccounts,
+    }
   } catch (error) {
     return {
       dirName: profile.dirName,
@@ -1041,7 +1111,7 @@ export const inspectChromeProfileWithGmail = async (
       isLastActive: profile.isLastActive,
       hasSession: true,
       ok: false,
-      status,
+      status: null,
       error:
         error instanceof Error && error.name === "TimeoutError"
           ? "请求 Google ListAccounts 超时"
@@ -1049,37 +1119,104 @@ export const inspectChromeProfileWithGmail = async (
       accounts: [],
     }
   }
+}
 
+/** 选出最适合查询目标邮箱网页数据的 Chrome Profile 与会话索引 /u/i。 */
+export const resolveBestChromeSessionForEmail = async (
+  profiles: GoogleChromeProfile[],
+  targetEmail: string,
+  aesKey: Buffer,
+  deps: ChromeReaderDeps
+): Promise<
+  | {
+      ok: true
+      profile: GoogleChromeProfile
+      sessionIndex: number
+      isAuthValid: boolean
+      cookieMap: Map<string, Array<{ name: string; value: string }>>
+    }
+  | { ok: false; status: number | null; error: string }
+> => {
   const normalizedEmail = targetEmail.trim().toLowerCase()
-  const matchedAccounts = liveAccounts.filter(
-    (acct) => acct.email?.trim().toLowerCase() === normalizedEmail
-  )
-  const gmailCookie = joinCookiesForHosts(byHost, GMAIL_COOKIE_HOSTS)
-  const accountsWithGmail: GoogleLiveChromeAccount[] = await Promise.all(
-    matchedAccounts.map(async (acct) => {
-      if (!acct.isAuthValid || acct.sessionIndex === null || !gmailCookie) {
-        return { ...acct, gmail: null }
-      }
-      const gmail = await fetchGmailUnread(
-        fetchFn,
-        gmailCookie,
-        acct.sessionIndex
+  const candidates = profiles
+    .filter(
+      (profile) =>
+        profile.cookieSummary.hasSession &&
+        profile.accounts.some(
+          (acct) => acct.email.trim().toLowerCase() === normalizedEmail
+        )
+    )
+    .sort((a, b) => {
+      const aPrimary = a.accounts.some(
+        (acct) =>
+          acct.isPrimary && acct.email.trim().toLowerCase() === normalizedEmail
       )
-      return { ...acct, gmail }
+      const bPrimary = b.accounts.some(
+        (acct) =>
+          acct.isPrimary && acct.email.trim().toLowerCase() === normalizedEmail
+      )
+      if (aPrimary !== bPrimary) return aPrimary ? -1 : 1
+      if (a.isLastUsed !== b.isLastUsed) return a.isLastUsed ? -1 : 1
+      return (b.activeTimeMs ?? 0) - (a.activeTimeMs ?? 0)
     })
-  )
 
-  return {
-    dirName: profile.dirName,
-    displayName: profile.displayName,
-    isLastUsed: profile.isLastUsed,
-    isLastActive: profile.isLastActive,
-    hasSession: true,
-    ok: true,
-    status,
-    error: null,
-    accounts: accountsWithGmail,
+  if (candidates.length === 0) {
+    return {
+      ok: false,
+      status: null,
+      error: "未在本机 Chrome Profile 中找到该账号的有效会话",
+    }
   }
+
+  let lastError = "无法解析该账号的在线会话索引"
+  let lastStatus: number | null = null
+  const fetchFn = deps.fetchFn ?? fetch
+
+  for (const profile of candidates) {
+    const cookieMap = await readProfileCookieMap(profile.dirName, aesKey, deps)
+    const listCookie = joinCookiesForHosts(cookieMap, LIST_ACCOUNTS_HOSTS)
+    if (!listCookie) continue
+    try {
+      const response = await fetchFn(LIST_ACCOUNTS_URL, {
+        method: "POST",
+        headers: {
+          Cookie: listCookie,
+          "Content-Type": "application/x-www-form-urlencoded",
+          Origin: "https://accounts.google.com",
+        },
+        body: " ",
+        signal: AbortSignal.timeout(LIST_ACCOUNTS_TIMEOUT_MS),
+      })
+      lastStatus = response.status
+      if (!response.ok) {
+        lastError = `ListAccounts 返回 HTTP ${response.status}`
+        continue
+      }
+      const parsed: unknown = await response.json()
+      const matched = parseListAccountsPayload(parsed).find(
+        (acct) => acct.email?.trim().toLowerCase() === normalizedEmail
+      )
+      if (!matched || matched.sessionIndex === null) {
+        lastError = `Chrome ${profile.dirName} 在线列表中未包含该账号`
+        continue
+      }
+      if (!matched.isAuthValid) {
+        lastError = `Chrome ${profile.dirName} 中该账号会话已失效，需重新登录`
+        continue
+      }
+      return {
+        ok: true,
+        profile,
+        sessionIndex: matched.sessionIndex,
+        isAuthValid: matched.isAuthValid,
+        cookieMap,
+      }
+    } catch {
+      lastError = `请求 Chrome ${profile.dirName} ListAccounts 失败`
+    }
+  }
+
+  return { ok: false, status: lastStatus, error: lastError }
 }
 
 export const getOptionalChromeAesKey = async (

@@ -248,7 +248,7 @@ export const ApiPath = {
   googleCredentialInspect: `${API_BASE}/google/credentials/inspect`,
   googleChromeSecret: `${API_BASE}/google/chrome/secret`,
   googleChromeInspect: `${API_BASE}/google/chrome/inspect`,
-  googleLiveSnapshot: `${API_BASE}/google/live`,
+  googleLiveItem: `${API_BASE}/google/live/item`,
   aiAssistantSettings: `${API_BASE}/ai-assistant/settings`,
   aiAssistantSessions: `${API_BASE}/ai-assistant/sessions`,
   aiAssistantSession: `${API_BASE}/ai-assistant/sessions/:sessionId`,

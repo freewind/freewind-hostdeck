@@ -17,8 +17,9 @@ import type {
   GoogleGeminiCliCredential,
   GoogleIdTokenClaims,
   GoogleKeychainCredential,
+  GoogleLiveItemKey,
+  GoogleLiveItemResponse,
   GoogleLiveOAuthResult,
-  GoogleLiveSnapshotResponse,
   GoogleModelQuota,
   GoogleQuotaBucket,
   GoogleQuotaGroup,
@@ -32,12 +33,23 @@ import type {
 
 import {
   type ChromeSafeStorageOutcome,
+  fetchGmailUnread,
+  GMAIL_COOKIE_HOSTS,
   getChromeOverview,
   getOptionalChromeAesKey,
   inspectChromeProfile,
-  inspectChromeProfileWithGmail,
+  inspectChromeProfileAccountsOnly,
+  joinCookiesForHosts,
+  MYACCOUNT_COOKIE_HOSTS,
+  ONE_COOKIE_HOSTS,
   readChromeSecret,
+  resolveBestChromeSessionForEmail,
 } from "./chrome"
+import {
+  fetchGoogleConnections,
+  fetchGoogleOneStorage,
+  fetchGoogleSubscriptions,
+} from "./web-data"
 
 const execFileAsync = promisify(execFile)
 
@@ -1033,12 +1045,41 @@ export const inspectGoogleCredential = async (
   }
 }
 
-/** 按指定邮箱一次并发拉取该账号在 Chrome 与本机 OAuth 来源的在线数据。 */
-export const fetchGoogleLiveSnapshot = async (
+const emptyLiveItemResponse = (
   email: string,
+  item: GoogleLiveItemKey,
+  startedAt: number,
+  nowFn: () => number,
+  extra: Partial<GoogleLiveItemResponse>
+): GoogleLiveItemResponse => {
+  const finishedAt = nowFn()
+  return {
+    email,
+    item,
+    ok: false,
+    status: null,
+    error: null,
+    checkedAt: new Date(finishedAt).toISOString(),
+    durationMs: Math.max(0, Math.round(finishedAt - startedAt)),
+    sourceLabel: null,
+    sourceUrl: null,
+    chromeProfiles: null,
+    gmail: null,
+    storage: null,
+    subscriptions: null,
+    connections: null,
+    oauthResults: null,
+    ...extra,
+  }
+}
+
+/** 按指定邮箱与单项 key 拉取对应在线 Google 数据，支持前端逐项独立刷新。 */
+export const fetchGoogleLiveItem = async (
+  input: { email: string; item: GoogleLiveItemKey },
   deps: GoogleServiceDeps = {}
-): Promise<GoogleLiveSnapshotResponse> => {
-  const normalizedEmail = email.trim().toLowerCase()
+): Promise<GoogleLiveItemResponse> => {
+  const email = input.email.trim()
+  const normalizedEmail = email.toLowerCase()
   const homeDir = deps.homeDir ?? os.homedir()
   const fetchFn = deps.fetchFn ?? fetch
   const nowFn = deps.nowMs ?? Date.now
@@ -1050,100 +1091,92 @@ export const fetchGoogleLiveSnapshot = async (
     fetchFn,
     nowMs: nowFn,
   }
-  const [overview, chromeAesKey] = await Promise.all([
-    getGoogleCredentialsOverview(deps),
-    getOptionalChromeAesKey(chromeDeps),
-  ])
 
+  const overview = await getGoogleCredentialsOverview(deps)
   const matchesEmail = (candidate: string | null | undefined): boolean =>
     candidate?.trim().toLowerCase() === normalizedEmail
 
-  const matchingChromeProfiles = overview.chrome.profiles.filter((profile) =>
-    profile.accounts.some((acct) => matchesEmail(acct.email))
-  )
+  if (input.item === "oauth") {
+    const oauthTargets: Array<{
+      key: string
+      label: string
+      source: GoogleCredentialSource
+      accountId: string | null
+      localEmail: string | null
+      subscriptionTier: string | null
+      rawTier: string | null
+      quotaSummary: GoogleLiveOAuthResult["quotaSummary"]
+    }> = []
 
-  const oauthTargets: Array<{
-    key: string
-    label: string
-    source: GoogleCredentialSource
-    accountId: string | null
-    localEmail: string | null
-    subscriptionTier: string | null
-    rawTier: string | null
-    quotaSummary: GoogleLiveOAuthResult["quotaSummary"]
-  }> = []
+    if (
+      overview.keychain.available &&
+      overview.keychain.accessToken.present &&
+      matchesEmail(overview.keychain.email)
+    ) {
+      oauthTargets.push({
+        key: "keychain",
+        label: "Antigravity IDE（钥匙串）",
+        source: "keychain",
+        accountId: null,
+        localEmail: overview.keychain.email,
+        subscriptionTier: null,
+        rawTier: null,
+        quotaSummary: [],
+      })
+    }
+    const geminiCliEmail =
+      overview.geminiCli.activeAccount ??
+      overview.geminiCli.idTokenClaims?.email ??
+      null
+    if (
+      overview.geminiCli.available &&
+      overview.geminiCli.accessToken.present &&
+      matchesEmail(geminiCliEmail)
+    ) {
+      oauthTargets.push({
+        key: "gemini-cli",
+        label: "Gemini CLI（~/.gemini）",
+        source: "gemini-cli",
+        accountId: null,
+        localEmail: geminiCliEmail,
+        subscriptionTier: null,
+        rawTier: null,
+        quotaSummary: [],
+      })
+    }
+    for (const acct of overview.antigravityTools.accounts) {
+      if (!acct.accessToken.present || !matchesEmail(acct.email)) continue
+      oauthTargets.push({
+        key: `antigravity-tools:${acct.id}`,
+        label: `Antigravity Tools（${acct.email}）`,
+        source: "antigravity-tools",
+        accountId: acct.id,
+        localEmail: acct.email,
+        subscriptionTier: acct.subscriptionTier,
+        rawTier: acct.rawTier,
+        quotaSummary: acct.quotaGroups.flatMap((group) =>
+          group.buckets.map((bucket) => ({
+            group: group.displayName,
+            window: bucket.window || bucket.displayName || bucket.bucketId,
+            remainingPercent: Math.round(
+              Math.max(0, Math.min(100, bucket.remainingFraction * 100))
+            ),
+            resetTime: bucket.resetTime,
+          }))
+        ),
+      })
+    }
 
-  if (
-    overview.keychain.available &&
-    overview.keychain.accessToken.present &&
-    matchesEmail(overview.keychain.email)
-  ) {
-    oauthTargets.push({
-      key: "keychain",
-      label: "Antigravity IDE（钥匙串）",
-      source: "keychain",
-      accountId: null,
-      localEmail: overview.keychain.email,
-      subscriptionTier: null,
-      rawTier: null,
-      quotaSummary: [],
-    })
-  }
-  const geminiCliEmail =
-    overview.geminiCli.activeAccount ??
-    overview.geminiCli.idTokenClaims?.email ??
-    null
-  if (
-    overview.geminiCli.available &&
-    overview.geminiCli.accessToken.present &&
-    matchesEmail(geminiCliEmail)
-  ) {
-    oauthTargets.push({
-      key: "gemini-cli",
-      label: "Gemini CLI（~/.gemini）",
-      source: "gemini-cli",
-      accountId: null,
-      localEmail: geminiCliEmail,
-      subscriptionTier: null,
-      rawTier: null,
-      quotaSummary: [],
-    })
-  }
-  for (const acct of overview.antigravityTools.accounts) {
-    if (!acct.accessToken.present || !matchesEmail(acct.email)) continue
-    oauthTargets.push({
-      key: `antigravity-tools:${acct.id}`,
-      label: `Antigravity Tools（${acct.email}）`,
-      source: "antigravity-tools",
-      accountId: acct.id,
-      localEmail: acct.email,
-      subscriptionTier: acct.subscriptionTier,
-      rawTier: acct.rawTier,
-      quotaSummary: acct.quotaGroups.flatMap((group) =>
-        group.buckets.map((bucket) => ({
-          group: group.displayName,
-          window: bucket.window || bucket.displayName || bucket.bucketId,
-          remainingPercent: Math.round(
-            Math.max(0, Math.min(100, bucket.remainingFraction * 100))
-          ),
-          resetTime: bucket.resetTime,
-        }))
-      ),
-    })
-  }
+    if (oauthTargets.length === 0) {
+      return emptyLiveItemResponse(email, input.item, startedAt, nowFn, {
+        ok: true,
+        error: null,
+        sourceLabel: "本机无匹配 OAuth 凭据",
+        oauthResults: [],
+      })
+    }
 
-  const [chromeProfiles, oauthResults] = await Promise.all([
-    Promise.all(
-      matchingChromeProfiles.map((profile) =>
-        inspectChromeProfileWithGmail(
-          profile,
-          chromeAesKey,
-          normalizedEmail,
-          chromeDeps
-        )
-      )
-    ),
-    Promise.all(
+    const oauthResults = await Promise.all(
       oauthTargets.map(async (target): Promise<GoogleLiveOAuthResult> => {
         try {
           const result = await inspectGoogleCredential(
@@ -1168,42 +1201,148 @@ export const fetchGoogleLiveSnapshot = async (
           }
         }
       })
-    ),
-  ])
-
-  let chromeAccountsValid = 0
-  let chromeAccountsInvalid = 0
-  let totalUnreadGmail = 0
-  for (const profile of chromeProfiles) {
-    for (const acct of profile.accounts) {
-      if (acct.isAuthValid) chromeAccountsValid += 1
-      else chromeAccountsInvalid += 1
-      if (acct.gmail?.ok && acct.gmail.unreadCount !== null) {
-        totalUnreadGmail += acct.gmail.unreadCount
-      }
-    }
+    )
+    const okCount = oauthResults.filter(
+      (item) => item.userInfo.ok && item.tokenInfo.ok
+    ).length
+    return emptyLiveItemResponse(email, input.item, startedAt, nowFn, {
+      ok: okCount > 0,
+      status: okCount > 0 ? 200 : null,
+      error: okCount > 0 ? null : "所有 OAuth 凭据均已过期或验证失败",
+      sourceLabel: `${oauthResults.length} 个 OAuth 来源`,
+      sourceUrl: "https://oauth2.googleapis.com/tokeninfo",
+      oauthResults,
+    })
   }
 
-  const oauthOk = oauthResults.filter(
-    (item) => item.userInfo.ok && item.tokenInfo.ok
-  ).length
+  const chromeAesKey = await getOptionalChromeAesKey(chromeDeps)
 
-  const finishedAt = nowFn()
-  return {
-    email: email.trim(),
-    checkedAt: new Date(finishedAt).toISOString(),
-    durationMs: Math.max(0, Math.round(finishedAt - startedAt)),
-    summary: {
-      chromeProfilesChecked: chromeProfiles.length,
-      chromeProfilesOk: chromeProfiles.filter((item) => item.ok).length,
-      chromeAccountsValid,
-      chromeAccountsInvalid,
-      totalUnreadGmail,
-      oauthChecked: oauthResults.length,
-      oauthOk,
-      oauthFailed: oauthResults.length - oauthOk,
-    },
-    chromeProfiles,
-    oauthResults,
+  if (input.item === "chrome_sessions") {
+    const matchingProfiles = overview.chrome.profiles.filter((profile) =>
+      profile.accounts.some((acct) => matchesEmail(acct.email))
+    )
+    const chromeProfiles = await Promise.all(
+      matchingProfiles.map((profile) =>
+        inspectChromeProfileAccountsOnly(
+          profile,
+          chromeAesKey,
+          normalizedEmail,
+          chromeDeps
+        )
+      )
+    )
+    const validCount = chromeProfiles.reduce(
+      (sum, p) => sum + p.accounts.filter((a) => a.isAuthValid).length,
+      0
+    )
+    return emptyLiveItemResponse(email, input.item, startedAt, nowFn, {
+      ok: chromeProfiles.some((p) => p.ok),
+      status: chromeProfiles.find((p) => p.status !== null)?.status ?? null,
+      error:
+        chromeProfiles.length === 0
+          ? "未在本地 Chrome Profile 中找到该账号"
+          : validCount === 0
+            ? "未检测到有效在线会话"
+            : null,
+      sourceLabel: `${chromeProfiles.length} 个 Chrome Profile`,
+      sourceUrl:
+        "https://accounts.google.com/ListAccounts?gpsia=1&source=ChromiumBrowser&json=standard",
+      chromeProfiles,
+    })
   }
+
+  // 以下四项（gmail / google_one_storage / subscriptions / connections）依赖单个 Chrome 会话 Cookie
+  if (!chromeAesKey) {
+    return emptyLiveItemResponse(email, input.item, startedAt, nowFn, {
+      error: "Chrome Safe Storage 不可用，无法解密 Cookie",
+    })
+  }
+
+  const session = await resolveBestChromeSessionForEmail(
+    overview.chrome.profiles,
+    normalizedEmail,
+    chromeAesKey,
+    chromeDeps
+  )
+  if (!session.ok) {
+    return emptyLiveItemResponse(email, input.item, startedAt, nowFn, {
+      status: session.status,
+      error: session.error,
+    })
+  }
+
+  const sourceLabel = `Chrome ${session.profile.dirName} · /u/${session.sessionIndex}`
+
+  if (input.item === "gmail") {
+    const gmailCookie = joinCookiesForHosts(
+      session.cookieMap,
+      GMAIL_COOKIE_HOSTS
+    )
+    const url = `https://mail.google.com/mail/u/${session.sessionIndex}/feed/atom`
+    const gmail = await fetchGmailUnread(
+      fetchFn,
+      gmailCookie,
+      session.sessionIndex
+    )
+    return emptyLiveItemResponse(email, input.item, startedAt, nowFn, {
+      ok: gmail.ok,
+      status: gmail.status,
+      error: gmail.error,
+      sourceLabel,
+      sourceUrl: url,
+      gmail,
+    })
+  }
+
+  if (input.item === "google_one_storage") {
+    const cookie = joinCookiesForHosts(session.cookieMap, ONE_COOKIE_HOSTS)
+    const result = await fetchGoogleOneStorage(
+      fetchFn,
+      session.sessionIndex,
+      cookie
+    )
+    return emptyLiveItemResponse(email, input.item, startedAt, nowFn, {
+      ok: result.ok,
+      status: result.status,
+      error: result.error,
+      sourceLabel,
+      sourceUrl: result.url,
+      storage: result.data,
+    })
+  }
+
+  if (input.item === "subscriptions") {
+    const cookie = joinCookiesForHosts(
+      session.cookieMap,
+      MYACCOUNT_COOKIE_HOSTS
+    )
+    const result = await fetchGoogleSubscriptions(
+      fetchFn,
+      session.sessionIndex,
+      cookie
+    )
+    return emptyLiveItemResponse(email, input.item, startedAt, nowFn, {
+      ok: result.ok,
+      status: result.status,
+      error: result.error,
+      sourceLabel,
+      sourceUrl: result.url,
+      subscriptions: result.data,
+    })
+  }
+
+  const cookie = joinCookiesForHosts(session.cookieMap, MYACCOUNT_COOKIE_HOSTS)
+  const result = await fetchGoogleConnections(
+    fetchFn,
+    session.sessionIndex,
+    cookie
+  )
+  return emptyLiveItemResponse(email, input.item, startedAt, nowFn, {
+    ok: result.ok,
+    status: result.status,
+    error: result.error,
+    sourceLabel,
+    sourceUrl: result.url,
+    connections: result.data,
+  })
 }
