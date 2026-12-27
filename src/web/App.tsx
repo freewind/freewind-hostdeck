@@ -103,6 +103,7 @@ import { SystemServicesPage } from "@web/features/system-services/SystemServices
 import { TaskCenter } from "@web/features/tasks/TaskCenter"
 import { ToolsPage } from "@web/features/tools/ToolsPage"
 import { TrafficPage } from "@web/features/traffic/TrafficPage"
+import { Hysteria2Page } from "@web/features/wireguard/Hysteria2Page"
 import { SshSecurityPage } from "@web/features/wireguard/SshSecurityPage"
 import { WireguardPage } from "@web/features/wireguard/WireguardPage"
 import { XrayPage } from "@web/features/wireguard/XrayPage"
@@ -875,6 +876,9 @@ export const App = () => {
                         <WireguardPage />
                       ) : null}
                       {effectiveFeature === "xray" ? <XrayPage /> : null}
+                      {effectiveFeature === "hysteria2" ? (
+                        <Hysteria2Page />
+                      ) : null}
                       {effectiveFeature === "ssh-security" ? (
                         <SshSecurityPage />
                       ) : null}

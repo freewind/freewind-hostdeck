@@ -1389,6 +1389,9 @@ export type PiDaemonSseEvent = z.infer<typeof PiDaemonSseEventSchema>
 import type {
   Fail2banJailSchema,
   Fail2banStatusSchema,
+  Hysteria2StatusSchema,
+  JournaldSummarySchema,
+  NetworkTuningSchema,
   NftablesSummarySchema,
   SshHardeningSchema,
   WireguardInterfaceSchema,
@@ -1416,6 +1419,9 @@ export type WireguardPeer = z.infer<typeof WireguardPeerSchema>
 export type WireguardInterface = z.infer<typeof WireguardInterfaceSchema>
 export type XrayInboundSummary = z.infer<typeof XrayInboundSummarySchema>
 export type XrayStatus = z.infer<typeof XrayStatusSchema>
+export type Hysteria2Status = z.infer<typeof Hysteria2StatusSchema>
+export type NetworkTuning = z.infer<typeof NetworkTuningSchema>
+export type JournaldSummary = z.infer<typeof JournaldSummarySchema>
 export type Fail2banJail = z.infer<typeof Fail2banJailSchema>
 export type Fail2banStatus = z.infer<typeof Fail2banStatusSchema>
 export type SshHardening = z.infer<typeof SshHardeningSchema>

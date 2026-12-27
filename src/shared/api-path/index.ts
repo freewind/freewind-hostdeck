@@ -423,6 +423,7 @@ export const ApiPath = {
   wireguardPing: `${API_BASE}/wireguard/ping`,
   wireguardInterfaceRestart: `${API_BASE}/wireguard/interface/restart`,
   wireguardXrayRestart: `${API_BASE}/wireguard/xray/restart`,
+  wireguardHysteria2Restart: `${API_BASE}/wireguard/hysteria2/restart`,
   wireguardFail2banUnban: `${API_BASE}/wireguard/fail2ban/unban`,
   /**
    * 浏览器日志上报的同源代理入口（传输例外，支持 sendBeacon）：

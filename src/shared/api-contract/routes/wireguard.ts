@@ -63,6 +63,15 @@ export const wireguardRoutes = {
       ...errors,
     },
   }),
+  restartHysteria2: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.wireguardHysteria2Restart),
+    summary: "重启 Hysteria2 节点服务",
+    responses: {
+      200: jsonContent(ActionResponseSchema, "重启结果"),
+      ...errors,
+    },
+  }),
   unbanIp: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.wireguardFail2banUnban),

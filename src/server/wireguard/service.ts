@@ -11,6 +11,9 @@ import {
 import type {
   ActionResponse,
   Fail2banStatus,
+  Hysteria2Status,
+  JournaldSummary,
+  NetworkTuning,
   NftablesSummary,
   SshHardening,
   WireguardInterface,
@@ -21,11 +24,17 @@ import type {
 import {
   parseFail2banJailList,
   parseFail2banJailStatus,
+  parseHysteria2ConfigSummary,
+  parseJournaldConfig,
+  parseJournaldUsage,
   parsePingSummary,
   parseSshdEffective,
+  parseTcpSnmpStats,
+  parseTcpTimeouts,
   parseWgConfigText,
   parseWgDump,
   parseXrayConfigSummary,
+  parseXrayLogSummary,
 } from "./parsers"
 
 const IFACE_PATTERN = /^wg[0-9]{1,2}$/
@@ -184,11 +193,171 @@ const collectXray = async (): Promise<XrayStatus> => {
     tryReadPrivileged("cat", ["/usr/local/etc/xray/config.json"]),
   ])
   const versionLine = versionOut?.split(/\r?\n/)[0]?.trim() ?? null
+  const logSummary = configRaw
+    ? parseXrayLogSummary(configRaw)
+    : { accessLog: null, logLevel: null }
   return {
     installed: true,
     serviceState,
     version: versionLine,
     inbounds: configRaw ? parseXrayConfigSummary(configRaw) : [],
+    accessLog: logSummary.accessLog,
+    logLevel: logSummary.logLevel,
+  }
+}
+
+const emptyHysteria2 = (): Hysteria2Status => ({
+  installed: false,
+  serviceState: "not_installed",
+  version: null,
+  listen: null,
+  tlsCertPath: null,
+  tlsFingerprint: null,
+  bandwidthUp: null,
+  bandwidthDown: null,
+  ignoreClientBandwidth: null,
+  masqueradeUrl: null,
+  quicInitStreamReceiveWindow: null,
+  quicMaxStreamReceiveWindow: null,
+  quicInitConnReceiveWindow: null,
+  quicMaxConnReceiveWindow: null,
+})
+
+const collectHysteria2 = async (): Promise<Hysteria2Status> => {
+  if (process.platform !== "linux") return emptyHysteria2()
+  const hasBinary = fs.existsSync("/usr/local/bin/hysteria")
+  if (!hasBinary && !commandExists("hysteria")) return emptyHysteria2()
+  const bin = hasBinary ? "/usr/local/bin/hysteria" : "hysteria"
+  const [serviceState, versionOut, configRaw] = await Promise.all([
+    getSystemdState("hysteria-server.service"),
+    tryExecText(bin, ["version"], { timeoutMs: 4_000 }),
+    tryReadPrivileged("cat", ["/etc/hysteria/config.yaml"]),
+  ])
+  const versionMatch = versionOut?.match(/Version:\s*(\S+)/i)
+  const version = versionMatch?.[1] ?? null
+  const parsed = configRaw ? parseHysteria2ConfigSummary(configRaw) : null
+  let tlsFingerprint: string | null = null
+  const certPath = parsed?.tlsCertPath ?? "/etc/hysteria/server.crt"
+  if (fs.existsSync(certPath) && commandExists("openssl")) {
+    const fpOut = await tryExecText(
+      "openssl",
+      ["x509", "-noout", "-fingerprint", "-sha256", "-in", certPath],
+      { timeoutMs: 4_000 }
+    )
+    const fpMatch = fpOut?.match(/Fingerprint=([0-9A-Fa-f:]+)/)
+    tlsFingerprint = fpMatch?.[1]?.toUpperCase() ?? null
+  }
+  return {
+    installed: true,
+    serviceState,
+    version,
+    listen: parsed?.listen ?? null,
+    tlsCertPath: parsed?.tlsCertPath ?? null,
+    tlsFingerprint,
+    bandwidthUp: parsed?.bandwidthUp ?? null,
+    bandwidthDown: parsed?.bandwidthDown ?? null,
+    ignoreClientBandwidth: parsed?.ignoreClientBandwidth ?? null,
+    masqueradeUrl: parsed?.masqueradeUrl ?? null,
+    quicInitStreamReceiveWindow: parsed?.quicInitStreamReceiveWindow ?? null,
+    quicMaxStreamReceiveWindow: parsed?.quicMaxStreamReceiveWindow ?? null,
+    quicInitConnReceiveWindow: parsed?.quicInitConnReceiveWindow ?? null,
+    quicMaxConnReceiveWindow: parsed?.quicMaxConnReceiveWindow ?? null,
+  }
+}
+
+const readProcFile = (filePath: string): string | null => {
+  try {
+    return fs.readFileSync(filePath, "utf8").trim()
+  } catch {
+    return null
+  }
+}
+
+const readProcInt = (filePath: string): number | null => {
+  const raw = readProcFile(filePath)
+  if (!raw) return null
+  const n = Number.parseInt(raw, 10)
+  return Number.isFinite(n) && n >= 0 ? n : null
+}
+
+const readProcLastInt = (filePath: string): number | null => {
+  const raw = readProcFile(filePath)
+  if (!raw) return null
+  const parts = raw.split(/\s+/)
+  const last = parts[parts.length - 1]
+  if (!last) return null
+  const n = Number.parseInt(last, 10)
+  return Number.isFinite(n) && n >= 0 ? n : null
+}
+
+const collectNetworkTuning = (): NetworkTuning | undefined => {
+  if (process.platform !== "linux") return undefined
+  const slowStartRaw = readProcInt(
+    "/proc/sys/net/ipv4/tcp_slow_start_after_idle"
+  )
+  const snmpRaw = readProcFile("/proc/net/snmp")
+  const netstatRaw = readProcFile("/proc/net/netstat")
+  const snmp = snmpRaw
+    ? parseTcpSnmpStats(snmpRaw)
+    : { tcpOutSegs: null, tcpRetransSegs: null, tcpRetransPercent: null }
+  return {
+    congestionControl: readProcFile(
+      "/proc/sys/net/ipv4/tcp_congestion_control"
+    ),
+    defaultQdisc: readProcFile("/proc/sys/net/core/default_qdisc"),
+    rmemMax: readProcInt("/proc/sys/net/core/rmem_max"),
+    wmemMax: readProcInt("/proc/sys/net/core/wmem_max"),
+    tcpRmemMax: readProcLastInt("/proc/sys/net/ipv4/tcp_rmem"),
+    tcpWmemMax: readProcLastInt("/proc/sys/net/ipv4/tcp_wmem"),
+    tcpSlowStartAfterIdle: slowStartRaw === null ? null : slowStartRaw === 1,
+    tcpMtuProbing: readProcInt("/proc/sys/net/ipv4/tcp_mtu_probing"),
+    tcpFastopen: readProcInt("/proc/sys/net/ipv4/tcp_fastopen"),
+    netdevMaxBacklog: readProcInt("/proc/sys/net/core/netdev_max_backlog"),
+    tcpOutSegs: snmp.tcpOutSegs,
+    tcpRetransSegs: snmp.tcpRetransSegs,
+    tcpRetransPercent: snmp.tcpRetransPercent,
+    tcpTimeouts: netstatRaw ? parseTcpTimeouts(netstatRaw) : null,
+  }
+}
+
+const collectJournald = async (): Promise<JournaldSummary | undefined> => {
+  if (process.platform !== "linux" || !commandExists("journalctl")) {
+    return undefined
+  }
+  // 普通用户只能统计到自己的 user journal，需优先用免密 sudo 读取系统级占用
+  const usageOut =
+    (await tryReadPrivileged("journalctl", ["--disk-usage"])) ??
+    (await tryExecText("journalctl", ["--disk-usage"], { timeoutMs: 4_000 }))
+  const usage = usageOut
+    ? parseJournaldUsage(usageOut)
+    : { diskUsageText: null, diskUsageBytes: null }
+
+  const confTexts: string[] = []
+  const mainConf = readProcFile("/etc/systemd/journald.conf")
+  if (mainConf) confTexts.push(mainConf)
+  try {
+    const dropDir = "/etc/systemd/journald.conf.d"
+    if (fs.existsSync(dropDir)) {
+      const files = fs
+        .readdirSync(dropDir)
+        .filter((name) => name.endsWith(".conf"))
+        .sort()
+      for (const name of files) {
+        const text = readProcFile(`${dropDir}/${name}`)
+        if (text) confTexts.push(text)
+      }
+    }
+  } catch {
+    // 目录不可读时忽略
+  }
+  const limits = parseJournaldConfig(confTexts)
+  return {
+    available: true,
+    diskUsageText: usage.diskUsageText,
+    diskUsageBytes: usage.diskUsageBytes,
+    systemMaxUse: limits.systemMaxUse,
+    runtimeMaxUse: limits.runtimeMaxUse,
+    maxRetentionSec: limits.maxRetentionSec,
   }
 }
 
@@ -406,14 +575,23 @@ export const collectWireguardOverview =
       wg.sudoReadAvailable ||
       (typeof process.getuid === "function" && process.getuid() === 0)
 
-    const [xray, fail2ban, ssh, nftables, unattendedUpgradesState] =
-      await Promise.all([
-        collectXray(),
-        collectFail2ban(canReadRoot),
-        collectSshHardening(),
-        collectNftables(),
-        getSystemdState("unattended-upgrades.service"),
-      ])
+    const [
+      xray,
+      hysteria2,
+      journald,
+      fail2ban,
+      ssh,
+      nftables,
+      unattendedUpgradesState,
+    ] = await Promise.all([
+      collectXray(),
+      collectHysteria2(),
+      collectJournald(),
+      collectFail2ban(canReadRoot),
+      collectSshHardening(),
+      collectNftables(),
+      getSystemdState("unattended-upgrades.service"),
+    ])
 
     return {
       sampledAt: Math.floor(Date.now() / 1000),
@@ -425,6 +603,9 @@ export const collectWireguardOverview =
       unattendedUpgradesState,
       interfaces: wg.interfaces,
       xray,
+      hysteria2,
+      networkTuning: collectNetworkTuning(),
+      journald,
       fail2ban,
       ssh,
       nftables,
@@ -482,6 +663,11 @@ export const restartWireguardIface = async (
 export const restartXrayDaemon = async (): Promise<ActionResponse> => {
   await runRootAction("systemctl", ["restart", "xray.service"])
   return { message: "已重启 Xray 节点服务" }
+}
+
+export const restartHysteria2Daemon = async (): Promise<ActionResponse> => {
+  await runRootAction("systemctl", ["restart", "hysteria-server.service"])
+  return { message: "已重启 Hysteria2 节点服务" }
 }
 
 export const unbanFail2banAddress = async (

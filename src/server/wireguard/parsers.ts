@@ -1,9 +1,11 @@
 import type {
   Fail2banJail,
+  Hysteria2Status,
   SshHardening,
   WireguardPingResult,
   XrayInboundSummary,
 } from "@shared/api-contract"
+import { parse as parseYaml } from "yaml"
 
 export type ParsedWgConfig = {
   address: string | null
@@ -238,6 +240,193 @@ export const parseXrayConfigSummary = (raw: string): XrayInboundSummary[] => {
     })
   }
   return results
+}
+
+/** 从 Xray config.json 提取脱敏的日志配置摘要（access / loglevel）。 */
+export const parseXrayLogSummary = (
+  raw: string
+): { accessLog: string | null; logLevel: string | null } => {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    return { accessLog: null, logLevel: null }
+  }
+  if (!isRecord(parsed) || !isRecord(parsed.log)) {
+    return { accessLog: null, logLevel: null }
+  }
+  const accessLog =
+    typeof parsed.log.access === "string" ? parsed.log.access : null
+  const logLevel =
+    typeof parsed.log.loglevel === "string" ? parsed.log.loglevel : null
+  return { accessLog, logLevel }
+}
+
+const parseOptionalInt = (value: unknown): number | null => {
+  if (typeof value === "number" && Number.isInteger(value) && value >= 0) {
+    return value
+  }
+  return null
+}
+
+/** 解析 Hysteria2 config.yaml，严格脱敏：绝不返回 password 或 tls.key。 */
+export const parseHysteria2ConfigSummary = (
+  raw: string
+): Pick<
+  Hysteria2Status,
+  | "listen"
+  | "tlsCertPath"
+  | "bandwidthUp"
+  | "bandwidthDown"
+  | "ignoreClientBandwidth"
+  | "masqueradeUrl"
+  | "quicInitStreamReceiveWindow"
+  | "quicMaxStreamReceiveWindow"
+  | "quicInitConnReceiveWindow"
+  | "quicMaxConnReceiveWindow"
+> => {
+  let parsed: unknown
+  try {
+    parsed = parseYaml(raw)
+  } catch {
+    return {
+      listen: null,
+      tlsCertPath: null,
+      bandwidthUp: null,
+      bandwidthDown: null,
+      ignoreClientBandwidth: null,
+      masqueradeUrl: null,
+      quicInitStreamReceiveWindow: null,
+      quicMaxStreamReceiveWindow: null,
+      quicInitConnReceiveWindow: null,
+      quicMaxConnReceiveWindow: null,
+    }
+  }
+  const root = isRecord(parsed) ? parsed : {}
+  const tls = isRecord(root.tls) ? root.tls : {}
+  const bandwidth = isRecord(root.bandwidth) ? root.bandwidth : {}
+  const quic = isRecord(root.quic) ? root.quic : {}
+  const masq = isRecord(root.masquerade) ? root.masquerade : {}
+  const masqProxy = isRecord(masq.proxy) ? masq.proxy : {}
+
+  return {
+    listen: typeof root.listen === "string" ? root.listen : null,
+    tlsCertPath: typeof tls.cert === "string" ? tls.cert : null,
+    bandwidthUp: typeof bandwidth.up === "string" ? bandwidth.up : null,
+    bandwidthDown: typeof bandwidth.down === "string" ? bandwidth.down : null,
+    ignoreClientBandwidth:
+      typeof root.ignoreClientBandwidth === "boolean"
+        ? root.ignoreClientBandwidth
+        : null,
+    masqueradeUrl: typeof masqProxy.url === "string" ? masqProxy.url : null,
+    quicInitStreamReceiveWindow: parseOptionalInt(quic.initStreamReceiveWindow),
+    quicMaxStreamReceiveWindow: parseOptionalInt(quic.maxStreamReceiveWindow),
+    quicInitConnReceiveWindow: parseOptionalInt(quic.initConnReceiveWindow),
+    quicMaxConnReceiveWindow: parseOptionalInt(quic.maxConnReceiveWindow),
+  }
+}
+
+/** 解析 /proc/net/snmp 中的 Tcp 行（OutSegs / RetransSegs / 重传率）。 */
+export const parseTcpSnmpStats = (
+  raw: string
+): {
+  tcpOutSegs: number | null
+  tcpRetransSegs: number | null
+  tcpRetransPercent: number | null
+} => {
+  const lines = raw.split(/\r?\n/).filter((line) => line.startsWith("Tcp:"))
+  if (lines.length < 2) {
+    return { tcpOutSegs: null, tcpRetransSegs: null, tcpRetransPercent: null }
+  }
+  const headers = lines[0]?.split(/\s+/).slice(1) ?? []
+  const values = lines[1]?.split(/\s+/).slice(1) ?? []
+  const getVal = (name: string): number | null => {
+    const idx = headers.indexOf(name)
+    if (idx === -1) return null
+    const n = Number(values[idx])
+    return Number.isFinite(n) && n >= 0 ? n : null
+  }
+  const tcpOutSegs = getVal("OutSegs")
+  const tcpRetransSegs = getVal("RetransSegs")
+  const tcpRetransPercent =
+    tcpOutSegs !== null && tcpOutSegs > 0 && tcpRetransSegs !== null
+      ? Math.min(100, Math.round((tcpRetransSegs / tcpOutSegs) * 10000) / 100)
+      : null
+  return { tcpOutSegs, tcpRetransSegs, tcpRetransPercent }
+}
+
+/** 解析 /proc/net/netstat 中的 TcpExt TCPTimeouts 计数。 */
+export const parseTcpTimeouts = (raw: string): number | null => {
+  const lines = raw.split(/\r?\n/).filter((line) => line.startsWith("TcpExt:"))
+  for (let i = 0; i + 1 < lines.length; i += 2) {
+    const headers = lines[i]?.split(/\s+/).slice(1) ?? []
+    const values = lines[i + 1]?.split(/\s+/).slice(1) ?? []
+    const idx = headers.indexOf("TCPTimeouts")
+    if (idx !== -1) {
+      const n = Number(values[idx])
+      return Number.isFinite(n) && n >= 0 ? n : null
+    }
+  }
+  return null
+}
+
+/** 合并解析 journald.conf 与 drop-in 文件中的限额设置（后写入覆盖前者）。 */
+export const parseJournaldConfig = (
+  texts: string[]
+): {
+  systemMaxUse: string | null
+  runtimeMaxUse: string | null
+  maxRetentionSec: string | null
+} => {
+  let systemMaxUse: string | null = null
+  let runtimeMaxUse: string | null = null
+  let maxRetentionSec: string | null = null
+  for (const raw of texts) {
+    let inJournal = false
+    for (const rawLine of raw.split(/\r?\n/)) {
+      const line = rawLine.trim()
+      if (!line || line.startsWith("#") || line.startsWith(";")) continue
+      if (line.startsWith("[") && line.endsWith("]")) {
+        inJournal = line.toLowerCase() === "[journal]"
+        continue
+      }
+      if (!inJournal) continue
+      const eqIdx = line.indexOf("=")
+      if (eqIdx === -1) continue
+      const key = line.slice(0, eqIdx).trim().toLowerCase()
+      const value = line.slice(eqIdx + 1).trim()
+      if (key === "systemmaxuse") systemMaxUse = value || null
+      else if (key === "runtimemaxuse") runtimeMaxUse = value || null
+      else if (key === "maxretentionsec") maxRetentionSec = value || null
+    }
+  }
+  return { systemMaxUse, runtimeMaxUse, maxRetentionSec }
+}
+
+/** 解析 `journalctl --disk-usage` 输出（如 `take up 96.0M in the file system.`）。 */
+export const parseJournaldUsage = (
+  raw: string
+): { diskUsageText: string | null; diskUsageBytes: number | null } => {
+  const match = raw.match(/take up\s+([0-9.]+)\s*([KMGTPE]?B?)/i)
+  if (!match?.[1]) return { diskUsageText: null, diskUsageBytes: null }
+  const num = Number.parseFloat(match[1])
+  if (!Number.isFinite(num) || num < 0) {
+    return { diskUsageText: null, diskUsageBytes: null }
+  }
+  const unitRaw = (match[2] ?? "").toUpperCase()
+  const unitChar = unitRaw[0] ?? ""
+  const mult: Record<string, number> = {
+    "": 1,
+    B: 1,
+    K: 1024,
+    M: 1024 ** 2,
+    G: 1024 ** 3,
+    T: 1024 ** 4,
+    P: 1024 ** 5,
+  }
+  const diskUsageText = `${match[1]}${unitRaw}`
+  const factor = mult[unitChar] ?? 1
+  return { diskUsageText, diskUsageBytes: Math.round(num * factor) }
 }
 
 export const parseFail2banJailStatus = (

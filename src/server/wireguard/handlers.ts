@@ -6,6 +6,7 @@ import { describeError } from "@shared/format"
 import {
   collectWireguardOverview,
   pingWireguardTarget,
+  restartHysteria2Daemon,
   restartWireguardIface,
   restartXrayDaemon,
   unbanFail2banAddress,
@@ -56,6 +57,13 @@ export const createWireguardApp = (hostStore: HostStore) =>
     .openapi(wireguardRoutes.restartXray, async (c) => {
       try {
         return c.json(await restartXrayDaemon(), 200)
+      } catch (error) {
+        return c.json({ message: describeError(error) }, mapErrorStatus(error))
+      }
+    })
+    .openapi(wireguardRoutes.restartHysteria2, async (c) => {
+      try {
+        return c.json(await restartHysteria2Daemon(), 200)
       } catch (error) {
         return c.json({ message: describeError(error) }, mapErrorStatus(error))
       }

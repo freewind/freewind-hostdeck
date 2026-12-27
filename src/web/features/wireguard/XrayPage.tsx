@@ -36,6 +36,7 @@ import { Radio, RotateCw, TriangleAlert } from "lucide-react"
 import { useWireguard } from "./queries"
 import {
   explainInbound,
+  HostTuningSection,
   serviceBadgeVariant,
   serviceStateLabel,
 } from "./shared"
@@ -112,6 +113,26 @@ export const XrayPage = () => {
                     <CardDescription>
                       {data.xray.version ?? "未检测到 Xray 二进制版本信息。"}
                     </CardDescription>
+                    {data.xray.accessLog || data.xray.logLevel ? (
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        {data.xray.logLevel ? (
+                          <Badge variant="outline">
+                            loglevel: {data.xray.logLevel}
+                          </Badge>
+                        ) : null}
+                        {data.xray.accessLog ? (
+                          <Badge
+                            variant={
+                              data.xray.accessLog === "none"
+                                ? "outline"
+                                : "secondary"
+                            }
+                          >
+                            access log: {data.xray.accessLog}
+                          </Badge>
+                        ) : null}
+                      </div>
+                    ) : null}
                   </div>
                   {data.xray.installed ? (
                     <AlertDialog>
@@ -212,6 +233,11 @@ export const XrayPage = () => {
                 )}
               </CardContent>
             </Card>
+
+            <HostTuningSection
+              tuning={data.networkTuning}
+              journald={data.journald}
+            />
 
             <Card>
               <CardHeader>

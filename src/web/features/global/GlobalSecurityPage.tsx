@@ -119,6 +119,80 @@ const SECURITY_ROWS: readonly SecurityRowSpec[] = [
     },
   },
   {
+    id: "hysteria2",
+    label: "Hysteria2 服务",
+    targetFeature: "hysteria2",
+    read: (h) => {
+      const state = h.security?.hysteria2ServiceState
+      if (state === undefined) return { text: "—", tone: "muted" }
+      if (!state) return { text: "未安装", tone: "muted" }
+      return {
+        text: state === "active" ? "运行中" : state,
+        tone: state === "active" ? "ok" : "warn",
+      }
+    },
+  },
+  {
+    id: "congestion-control",
+    label: "拥塞控制 / qdisc",
+    targetFeature: "hysteria2",
+    read: (h) => {
+      const cc = h.security?.congestionControl
+      const qdisc = h.security?.defaultQdisc
+      if (!cc) return { text: "—", tone: "muted" }
+      const ok = cc === "bbr" && qdisc === "fq"
+      return {
+        text: `${cc} / ${qdisc ?? "—"}`,
+        tone: ok ? "ok" : "warn",
+      }
+    },
+  },
+  {
+    id: "net-buffers",
+    label: "rmem_max / wmem_max",
+    targetFeature: "hysteria2",
+    read: (h) => {
+      const r = h.security?.rmemMaxBytes
+      const w = h.security?.wmemMaxBytes
+      if (!r || !w) return { text: "—", tone: "muted" }
+      const fmt = (n: number) =>
+        n >= 1024 ** 2
+          ? `${Math.round((n / 1024 ** 2) * 10) / 10}M`
+          : `${Math.round(n / 1024)}K`
+      return {
+        text: `${fmt(r)} / ${fmt(w)}`,
+        tone: r >= 8 * 1024 ** 2 ? "ok" : "warn",
+      }
+    },
+  },
+  {
+    id: "tcp-retrans",
+    label: "TCP 累计重传率",
+    targetFeature: "xray",
+    read: (h) => {
+      const pct = h.security?.tcpRetransPercent
+      if (pct === null || pct === undefined) return { text: "—", tone: "muted" }
+      return {
+        text: `${pct.toFixed(2)}%`,
+        tone: pct >= 3 ? "warn" : "ok",
+      }
+    },
+  },
+  {
+    id: "journald",
+    label: "journald 占用 / 上限",
+    targetFeature: "wireguard",
+    read: (h) => {
+      const usage = h.security?.journaldUsageText
+      const max = h.security?.journaldMaxUse
+      if (!usage && !max) return { text: "—", tone: "muted" }
+      return {
+        text: `${usage ?? "—"} / ${max ?? "默认"}`,
+        tone: max ? "ok" : "warn",
+      }
+    },
+  },
+  {
     id: "fail2ban",
     label: "fail2ban 防爆破",
     targetFeature: "ssh-security",

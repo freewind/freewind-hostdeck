@@ -112,6 +112,16 @@ const summarizeSecurity = (
     wireguardPeersOnline: peersOnline,
     wireguardPeersTotal: peersTotal,
     xrayServiceState: wg.xray.installed ? wg.xray.serviceState : null,
+    hysteria2ServiceState: wg.hysteria2?.installed
+      ? wg.hysteria2.serviceState
+      : null,
+    congestionControl: wg.networkTuning?.congestionControl ?? null,
+    defaultQdisc: wg.networkTuning?.defaultQdisc ?? null,
+    rmemMaxBytes: wg.networkTuning?.rmemMax ?? null,
+    wmemMaxBytes: wg.networkTuning?.wmemMax ?? null,
+    tcpRetransPercent: wg.networkTuning?.tcpRetransPercent ?? null,
+    journaldUsageText: wg.journald?.diskUsageText ?? null,
+    journaldMaxUse: wg.journald?.systemMaxUse ?? null,
     fail2banServiceState: wg.fail2ban.installed
       ? wg.fail2ban.serviceState
       : null,
@@ -337,6 +347,23 @@ export const buildGlobalOverview = (
           detail: `服务状态为 ${probe.wireguard.xray.serviceState}`,
           targetFeature: "xray",
           action: { kind: "restart_xray" },
+        })
+      }
+
+      if (
+        probe.wireguard.hysteria2?.installed &&
+        probe.wireguard.hysteria2.serviceState === "failed"
+      ) {
+        alerts.push({
+          id: `${probe.id}:hysteria2:failed`,
+          hostId: probe.id,
+          hostName: probe.name,
+          severity: "critical",
+          category: "service",
+          title: "Hysteria2 服务异常",
+          detail: `服务状态为 ${probe.wireguard.hysteria2.serviceState}`,
+          targetFeature: "hysteria2",
+          action: null,
         })
       }
 

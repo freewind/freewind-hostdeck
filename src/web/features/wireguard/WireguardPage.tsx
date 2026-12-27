@@ -51,7 +51,12 @@ import { formatBytes } from "@shared/format"
 import { Activity, Network, RotateCw, TriangleAlert } from "lucide-react"
 import { useState } from "react"
 import { useWireguard } from "./queries"
-import { formatAge, serviceBadgeVariant, serviceStateLabel } from "./shared"
+import {
+  formatAge,
+  HostTuningSection,
+  serviceBadgeVariant,
+  serviceStateLabel,
+} from "./shared"
 
 const guessPingIp = (allowedIps: string[]): string | null => {
   const first = allowedIps.find((cidr) => cidr.endsWith("/32"))
@@ -384,6 +389,11 @@ export const WireguardPage = () => {
                 />
               ))
             )}
+
+            <HostTuningSection
+              tuning={data.networkTuning}
+              journald={data.journald}
+            />
 
             <div className="grid gap-4 md:grid-cols-2">
               <Card>

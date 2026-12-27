@@ -2,11 +2,17 @@ import { describe, expect, it } from "vitest"
 import {
   parseFail2banJailList,
   parseFail2banJailStatus,
+  parseHysteria2ConfigSummary,
+  parseJournaldConfig,
+  parseJournaldUsage,
   parsePingSummary,
   parseSshdEffective,
+  parseTcpSnmpStats,
+  parseTcpTimeouts,
   parseWgConfigText,
   parseWgDump,
   parseXrayConfigSummary,
+  parseXrayLogSummary,
 } from "./parsers"
 import { buildWireguardTopology } from "./topology"
 
@@ -449,5 +455,92 @@ AllowedIPs = 10.100.0.4/32
     )
 
     expect(topology.subnets[0]?.hubDetected).toBe(false)
+  })
+
+  it("解析 Hysteria2 配置时严格脱敏 password 与 tls.key", () => {
+    const raw = `
+listen: "[2602:f873::1]:443"
+tls:
+  cert: /etc/hysteria/server.crt
+  key: /etc/hysteria/server.key
+auth:
+  type: password
+  password: "SUPER_SECRET_HY2_PASSWORD"
+bandwidth:
+  up: 200 mbps
+  down: 200 mbps
+ignoreClientBandwidth: false
+quic:
+  initStreamReceiveWindow: 8388608
+  maxStreamReceiveWindow: 8388608
+  initConnReceiveWindow: 20971520
+  maxConnReceiveWindow: 20971520
+masquerade:
+  type: proxy
+  proxy:
+    url: https://www.oracle.com
+    rewriteHost: true
+`
+    const parsed = parseHysteria2ConfigSummary(raw)
+    expect(JSON.stringify(parsed)).not.toContain("SUPER_SECRET_HY2_PASSWORD")
+    expect(JSON.stringify(parsed)).not.toContain("server.key")
+    expect(parsed).toMatchInlineSnapshot(`
+      {
+        "bandwidthDown": "200 mbps",
+        "bandwidthUp": "200 mbps",
+        "ignoreClientBandwidth": false,
+        "listen": "[2602:f873::1]:443",
+        "masqueradeUrl": "https://www.oracle.com",
+        "quicInitConnReceiveWindow": 20971520,
+        "quicInitStreamReceiveWindow": 8388608,
+        "quicMaxConnReceiveWindow": 20971520,
+        "quicMaxStreamReceiveWindow": 8388608,
+        "tlsCertPath": "/etc/hysteria/server.crt",
+      }
+    `)
+  })
+
+  it("解析 Xray 日志摘要、TCP 重传率、TCPTimeouts 与 journald 配置", () => {
+    expect(
+      parseXrayLogSummary(
+        JSON.stringify({ log: { access: "none", loglevel: "warning" } })
+      )
+    ).toEqual({ accessLog: "none", logLevel: "warning" })
+
+    const snmp = [
+      "Tcp: RtoAlgorithm RtoMin RtoMax MaxConn ActiveOpens PassiveOpens AttemptFails EstabResets CurrEstab InSegs OutSegs RetransSegs InErrs OutRsts InCsumErrors",
+      "Tcp: 1 200 120000 -1 10 20 1 2 3 1000 10000 762 0 0 0",
+    ].join("\n")
+    expect(parseTcpSnmpStats(snmp)).toEqual({
+      tcpOutSegs: 10000,
+      tcpRetransSegs: 762,
+      tcpRetransPercent: 7.62,
+    })
+
+    const netstat = [
+      "TcpExt: SyncookiesSent TCPTimeouts TCPLossProbes",
+      "TcpExt: 0 114090 137026",
+    ].join("\n")
+    expect(parseTcpTimeouts(netstat)).toBe(114090)
+
+    expect(
+      parseJournaldConfig([
+        "[Journal]\nSystemMaxUse=100M\nRuntimeMaxUse=50M\n",
+        "[Journal]\nSystemMaxUse=500M\nMaxRetentionSec=14day\n",
+      ])
+    ).toEqual({
+      systemMaxUse: "500M",
+      runtimeMaxUse: "50M",
+      maxRetentionSec: "14day",
+    })
+
+    expect(
+      parseJournaldUsage(
+        "Archived and active journals take up 96.0M in the file system."
+      )
+    ).toEqual({
+      diskUsageText: "96.0M",
+      diskUsageBytes: 100663296,
+    })
   })
 })

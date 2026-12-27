@@ -6,6 +6,7 @@ import type {
 import {
   fetchWireguardOverview,
   pingWireguardPeer,
+  restartHysteria2Service,
   restartWireguardInterface,
   restartXrayService,
   unbanFail2banIp,
@@ -73,6 +74,17 @@ export const useWireguard = () => {
     },
   })
 
+  const restartHysteria2Mutation = useMutation({
+    mutationFn: () => restartHysteria2Service(),
+    onSuccess: (res) => {
+      toast.success(res.message)
+      refresh()
+    },
+    onError: (error) => {
+      toast.error(describeError(error))
+    },
+  })
+
   const unbanMutation = useMutation({
     mutationFn: (body: WireguardUnbanBody) => unbanFail2banIp(body),
     onSuccess: (res) => {
@@ -90,6 +102,7 @@ export const useWireguard = () => {
     pingMutation,
     restartInterfaceMutation,
     restartXrayMutation,
+    restartHysteria2Mutation,
     unbanMutation,
   }
 }

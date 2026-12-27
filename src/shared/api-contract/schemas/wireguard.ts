@@ -41,6 +41,53 @@ export const XrayStatusSchema = z.object({
   version: z.string().nullable(),
   /** 仅含脱敏后的监听与协议摘要，绝不包含私钥、UUID 或 ShortId。 */
   inbounds: z.array(XrayInboundSummarySchema),
+  /** 日志配置摘要（旧版主机不返回）。 */
+  accessLog: z.string().nullable().optional(),
+  logLevel: z.string().nullable().optional(),
+})
+
+export const Hysteria2StatusSchema = z.object({
+  installed: z.boolean(),
+  serviceState: z.string(),
+  version: z.string().nullable(),
+  listen: z.string().nullable(),
+  tlsCertPath: z.string().nullable(),
+  /** 仅返回公开证书 SHA256 指纹，绝不返回密码或私钥。 */
+  tlsFingerprint: z.string().nullable(),
+  bandwidthUp: z.string().nullable(),
+  bandwidthDown: z.string().nullable(),
+  ignoreClientBandwidth: z.boolean().nullable(),
+  masqueradeUrl: z.string().nullable(),
+  quicInitStreamReceiveWindow: z.number().int().nullable(),
+  quicMaxStreamReceiveWindow: z.number().int().nullable(),
+  quicInitConnReceiveWindow: z.number().int().nullable(),
+  quicMaxConnReceiveWindow: z.number().int().nullable(),
+})
+
+export const NetworkTuningSchema = z.object({
+  congestionControl: z.string().nullable(),
+  defaultQdisc: z.string().nullable(),
+  rmemMax: z.number().int().nullable(),
+  wmemMax: z.number().int().nullable(),
+  tcpRmemMax: z.number().int().nullable(),
+  tcpWmemMax: z.number().int().nullable(),
+  tcpSlowStartAfterIdle: z.boolean().nullable(),
+  tcpMtuProbing: z.number().int().nullable(),
+  tcpFastopen: z.number().int().nullable(),
+  netdevMaxBacklog: z.number().int().nullable(),
+  tcpOutSegs: z.number().nonnegative().nullable(),
+  tcpRetransSegs: z.number().nonnegative().nullable(),
+  tcpRetransPercent: z.number().min(0).max(100).nullable(),
+  tcpTimeouts: z.number().nonnegative().nullable(),
+})
+
+export const JournaldSummarySchema = z.object({
+  available: z.boolean(),
+  diskUsageText: z.string().nullable(),
+  diskUsageBytes: z.number().nonnegative().nullable(),
+  systemMaxUse: z.string().nullable(),
+  runtimeMaxUse: z.string().nullable(),
+  maxRetentionSec: z.string().nullable(),
 })
 
 export const Fail2banJailSchema = z.object({
@@ -93,6 +140,9 @@ export const WireguardOverviewSchema = z.object({
   unattendedUpgradesState: z.string(),
   interfaces: z.array(WireguardInterfaceSchema),
   xray: XrayStatusSchema,
+  hysteria2: Hysteria2StatusSchema.optional(),
+  networkTuning: NetworkTuningSchema.optional(),
+  journald: JournaldSummarySchema.optional(),
   fail2ban: Fail2banStatusSchema,
   ssh: SshHardeningSchema,
   nftables: NftablesSummarySchema,

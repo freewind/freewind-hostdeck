@@ -60,6 +60,7 @@ import {
   Sparkles,
   Wifi,
   Wrench,
+  Zap,
 } from "lucide-react"
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react"
 
@@ -285,6 +286,12 @@ export const SIDEBAR_FEATURES: readonly FeatureItem[] = [
     label: FEATURE_LABELS.xray,
     icon: Radio,
     keywords: ["xray", "vless", "reality", "vps", "节点"],
+  },
+  {
+    key: "hysteria2",
+    label: FEATURE_LABELS.hysteria2,
+    icon: Zap,
+    keywords: ["hysteria", "hysteria2", "hy2", "quic", "udp", "vps", "节点"],
   },
   {
     key: "ssh-security",

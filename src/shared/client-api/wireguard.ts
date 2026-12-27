@@ -40,6 +40,11 @@ export const restartXrayService = async (): Promise<ActionResponse> =>
     await wireguardApi.api.wireguard.xray.restart.$post()
   )
 
+export const restartHysteria2Service = async (): Promise<ActionResponse> =>
+  unwrapResponse<ActionResponse>(
+    await wireguardApi.api.wireguard.hysteria2.restart.$post()
+  )
+
 export const unbanFail2banIp = async (
   input: WireguardUnbanBody
 ): Promise<ActionResponse> =>
@@ -67,6 +72,15 @@ export const restartXrayServiceOnHost = async (
     await createDomainClient<"wireguard">(
       hostId
     ).api.wireguard.xray.restart.$post()
+  )
+
+export const restartHysteria2ServiceOnHost = async (
+  hostId: string
+): Promise<ActionResponse> =>
+  unwrapResponse<ActionResponse>(
+    await createDomainClient<"wireguard">(
+      hostId
+    ).api.wireguard.hysteria2.restart.$post()
   )
 
 export const restartWireguardInterfaceOnHost = async (
