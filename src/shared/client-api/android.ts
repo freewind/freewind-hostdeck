@@ -4,6 +4,7 @@ import type {
   AndroidAdbControlBody,
   AndroidAdbDeviceInfo,
   AndroidAdbDevicesResponse,
+  AndroidAdbFingerprintResponse,
   AndroidAdbInstallBody,
   AndroidAdbLogcatQuery,
   AndroidAdbLogcatResponse,
@@ -47,6 +48,15 @@ export const fetchAndroidAdbDeviceInfo = async (
 ): Promise<AndroidAdbDeviceInfo> =>
   unwrapResponse<AndroidAdbDeviceInfo>(
     await androidApi.api.android.adb["device-info"].$get({
+      query: { serial },
+    })
+  )
+
+export const fetchAndroidAdbFingerprint = async (
+  serial: string
+): Promise<AndroidAdbFingerprintResponse> =>
+  unwrapResponse<AndroidAdbFingerprintResponse>(
+    await androidApi.api.android.adb.fingerprint.$get({
       query: { serial },
     })
   )

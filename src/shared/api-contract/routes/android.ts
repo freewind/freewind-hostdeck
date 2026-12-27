@@ -11,6 +11,7 @@ import {
   AndroidAdbControlBodySchema,
   AndroidAdbDeviceInfoSchema,
   AndroidAdbDevicesResponseSchema,
+  AndroidAdbFingerprintResponseSchema,
   AndroidAdbInstallBodySchema,
   AndroidAdbLogcatQuerySchema,
   AndroidAdbLogcatResponseSchema,
@@ -68,6 +69,17 @@ export const androidRoutes = {
     request: { query: AndroidAdbSerialQuerySchema },
     responses: {
       200: jsonContent(AndroidAdbDeviceInfoSchema, "设备详情"),
+      ...errorResponses(409),
+      ...commonErrorResponses,
+    },
+  }),
+  getAndroidAdbFingerprint: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.androidAdbFingerprint),
+    summary: "采集指定 ADB 设备的账号注册与风控相关指纹",
+    request: { query: AndroidAdbSerialQuerySchema },
+    responses: {
+      200: jsonContent(AndroidAdbFingerprintResponseSchema, "设备指纹信息"),
       ...errorResponses(409),
       ...commonErrorResponses,
     },

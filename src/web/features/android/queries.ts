@@ -25,6 +25,7 @@ import {
   createAndroidAvd,
   fetchAndroidAdbDeviceInfo,
   fetchAndroidAdbDevices,
+  fetchAndroidAdbFingerprint,
   fetchAndroidAdbLogcat,
   fetchAndroidAdbPackages,
   fetchAndroidAvdLogs,
@@ -52,6 +53,8 @@ export const androidKeys = {
   adbDevices: ["android", "adb", "devices"] as const,
   adbDeviceInfo: (serial: string) =>
     ["android", "adb", "device-info", serial] as const,
+  adbFingerprint: (serial: string) =>
+    ["android", "adb", "fingerprint", serial] as const,
   adbPackages: (serial: string, scope: string, query: string) =>
     ["android", "adb", "packages", serial, scope, query] as const,
   adbLogcat: (serial: string, lines: number, level: string, filter: string) =>
@@ -86,6 +89,17 @@ export const useAndroidAdbDeviceInfo = (serial: string | null) =>
     queryFn: () => fetchAndroidAdbDeviceInfo(serial ?? ""),
     enabled: Boolean(serial),
     staleTime: 10_000,
+  })
+
+export const useAndroidAdbFingerprint = (
+  serial: string | null,
+  enabled = false
+) =>
+  useQuery({
+    queryKey: androidKeys.adbFingerprint(serial ?? ""),
+    queryFn: () => fetchAndroidAdbFingerprint(serial ?? ""),
+    enabled: enabled && Boolean(serial),
+    staleTime: 30_000,
   })
 
 export const useAndroidAdbPackages = (

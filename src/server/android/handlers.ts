@@ -19,6 +19,7 @@ import {
   readAdbLogcat,
   transferAdbFile,
 } from "./adb-service"
+import { readAdbDeviceFingerprint } from "./fingerprint-service"
 import {
   launchScrcpySession,
   readScrcpyLogs,
@@ -74,6 +75,14 @@ export const createAndroidApp = () =>
       const { serial } = c.req.valid("query")
       try {
         return c.json(await readAdbDeviceInfo(serial), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(androidRoutes.getAndroidAdbFingerprint, async (c) => {
+      const { serial } = c.req.valid("query")
+      try {
+        return c.json(await readAdbDeviceFingerprint(serial), 200)
       } catch (error) {
         return respondPublicError(c, error)
       }

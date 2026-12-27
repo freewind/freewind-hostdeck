@@ -4,6 +4,7 @@ import {
   AndroidScrcpyStartBodySchema,
 } from "@shared/api-contract"
 import { describe, expect, it } from "vitest"
+import { parseAdbFingerprintOutput } from "./fingerprint-service"
 import {
   buildScrcpyArgs,
   formatScrcpyCommand,
@@ -157,5 +158,184 @@ describe("ADB 契约校验", () => {
         action: "launch",
       }).success
     ).toBe(true)
+  })
+})
+
+describe("parseAdbFingerprintOutput", () => {
+  it("识别模拟器、test-keys、Root、软件渲染、VPN 与权限受限项", () => {
+    const raw = [
+      "===FP_PROPS===",
+      "[ro.build.fingerprint]: [Android/redroid_x86_64/redroid_x86_64:12/SP1A.210812.016/eng.user:userdebug/test-keys]",
+      "[ro.build.tags]: [test-keys]",
+      "[ro.build.type]: [userdebug]",
+      "[ro.build.version.release]: [12]",
+      "[ro.build.version.sdk]: [31]",
+      "[ro.product.model]: [redroid12_x86_64]",
+      "[ro.hardware]: [redroid]",
+      "[ro.kernel.qemu]: [1]",
+      "[ro.debuggable]: [1]",
+      "[ro.adb.secure]: [0]",
+      "[ro.boot.verifiedbootstate]: [orange]",
+      "[ro.boot.flash.locked]: [0]",
+      "[persist.sys.timezone]: [Asia/Shanghai]",
+      "[persist.sys.locale]: [zh-CN]",
+      "[gsm.sim.state]: [ABSENT]",
+      "===FP_ANDROID_ID===",
+      "1234567890abcdef",
+      "===FP_HTTP_PROXY===",
+      "127.0.0.1:7890",
+      "===FP_DEV_ENABLED===",
+      "1",
+      "===FP_ADB_ENABLED===",
+      "1",
+      "===FP_MOCK_LOC===",
+      "1",
+      "===FP_SCREEN_SIZE===",
+      "Physical size: 720x1280",
+      "===FP_SCREEN_DENSITY===",
+      "Physical density: 320",
+      "===FP_IP===",
+      "2: eth0: <BROADCAST,MULTICAST,UP> mtu 1500",
+      "    inet 172.17.0.2/16 brd 172.17.255.255 scope global eth0",
+      "5: tun0: <POINTOPOINT,UP> mtu 1500",
+      "    inet 198.18.0.1/16 scope global tun0",
+      "===FP_MAC_WLAN===",
+      "cat: /sys/class/net/wlan0/address: Permission denied",
+      "===FP_MAC_ETH===",
+      "02:42:AC:11:00:02",
+      "===FP_SU===",
+      "/system/xbin/su",
+      "FOUND:/system/xbin/su",
+      "===FP_PKGS===",
+      "package:com.topjohnwu.magisk",
+      "package:com.github.kr328.clash",
+      "package:com.google.android.webview",
+      "===FP_PKG_com.google.android.webview===",
+      "    versionName=120.0.6099.144",
+      "===FP_GLES===",
+      "GLES: Google Inc. (Google), Android Emulator OpenGL ES Translator (SwiftShader)",
+      "===FP_DRM===",
+      "Widevine CDM securityLevel: L3",
+      "===FP_BATTERY===",
+      "  level: 100",
+      "  temperature: 0",
+      "  voltage: 5000",
+      "  AC powered: true",
+      "===FP_CPU===",
+      "processor\t: 0",
+      "processor\t: 1",
+      "Hardware\t: redroid",
+      "===FP_MEM===",
+      "MemTotal:        4096000 kB",
+      "MemAvailable:    2048000 kB",
+      "===FP_SENSORS===",
+      "Sensor List:",
+      "0x00000001) Goldfish 3-axis Accelerometer | The Android Open Source Project",
+      "===FP_FEATURES===",
+      "feature:android.hardware.wifi",
+    ].join("\n")
+
+    const result = parseAdbFingerprintOutput(
+      "127.0.0.1:5555",
+      raw,
+      1700000000000
+    )
+    expect(result.serial).toBe("127.0.0.1:5555")
+    expect(result.summary.highRiskCount).toBeGreaterThanOrEqual(8)
+    expect(result.summary.restrictedCount).toBe(1)
+
+    const riskIds = result.risks.map((r) => r.id)
+    expect(riskIds).toEqual(
+      expect.arrayContaining([
+        "build-test-keys",
+        "build-type-debug",
+        "emulator-prop",
+        "ro-debuggable",
+        "verified-boot",
+        "bootloader-unlocked",
+        "su-detected",
+        "root-hook-pkgs",
+        "proxy-pkgs",
+        "software-gpu",
+        "http-proxy",
+        "vpn-active",
+        "sim-absent",
+        "few-sensors",
+        "static-battery",
+        "missing-hardware-features",
+        "gms-missing",
+      ])
+    )
+
+    const netGroup = result.groups.find((g) => g.id === "network")
+    const wlanMac = netGroup?.items.find((i) => i.key === "net.mac.wlan0")
+    expect(wlanMac).toMatchObject({
+      status: "restricted",
+      value: null,
+    })
+    const ethMac = netGroup?.items.find((i) => i.key === "net.mac.eth0")
+    expect(ethMac).toMatchObject({
+      status: "ok",
+      value: "02:42:ac:11:00:02",
+    })
+    const idGroup = result.groups.find((g) => g.id === "identifiers")
+    expect(idGroup?.items.find((i) => i.key === "drm.widevine")?.value).toBe(
+      "Widevine · 安全级别 L3"
+    )
+    expect(
+      idGroup?.items.find((i) => i.key === "pkg.com.google.android.webview")
+        ?.value
+    ).toBe("已安装 (120.0.6099.144)")
+  })
+
+  it("正式量产真机不误报高风险，并标记区域与 SIM 国家差异", () => {
+    const raw = [
+      "===FP_PROPS===",
+      "[ro.build.fingerprint]: [google/husky/husky:15/AP3A.241005.015/12366759:user/release-keys]",
+      "[ro.build.tags]: [release-keys]",
+      "[ro.build.type]: [user]",
+      "[ro.debuggable]: [0]",
+      "[ro.secure]: [1]",
+      "[ro.adb.secure]: [1]",
+      "[ro.boot.verifiedbootstate]: [green]",
+      "[ro.boot.flash.locked]: [1]",
+      "[ro.hardware]: [husky]",
+      "[ro.product.model]: [Pixel 8 Pro]",
+      "[persist.sys.locale]: [zh-CN]",
+      "[gsm.sim.state]: [READY]",
+      "[gsm.sim.operator.iso-country]: [us]",
+      "===FP_ANDROID_ID===",
+      "abcdef1234567890",
+      "===FP_HTTP_PROXY===",
+      "null",
+      "===FP_ADB_ENABLED===",
+      "0",
+      "===FP_PKGS===",
+      "package:com.google.android.gms",
+      "package:com.android.vending",
+      "package:com.google.android.gsf",
+      "package:com.google.android.webview",
+      "===FP_GLES===",
+      "GLES: ARM, Mali-G715, OpenGL ES 3.2",
+      "===FP_BATTERY===",
+      "  level: 78",
+      "  temperature: 295",
+      "===FP_SENSORS===",
+      "Sensor List:",
+      "0x01) Accelerometer | Bosch",
+      "0x02) Gyroscope | Bosch",
+      "0x03) Magnetometer | AKM",
+      "0x04) Light | AMS",
+      "0x05) Proximity | AMS",
+      "===FP_FEATURES===",
+      "feature:android.hardware.telephony",
+      "feature:android.hardware.bluetooth",
+      "feature:android.hardware.camera",
+    ].join("\n")
+
+    const result = parseAdbFingerprintOutput("2df5e8b4", raw, 1700000000000)
+    expect(result.summary.highRiskCount).toBe(0)
+    expect(result.summary.warnCount).toBe(0)
+    expect(result.risks.map((r) => r.id)).toEqual(["locale-sim-mismatch"])
   })
 })

@@ -68,6 +68,58 @@ export const AndroidAdbDeviceInfoSchema = z.object({
   ipAddress: z.string().nullable(),
 })
 
+export const AndroidFingerprintRiskSeveritySchema = z.enum([
+  "high",
+  "warn",
+  "info",
+])
+
+export const AndroidFingerprintItemStatusSchema = z.enum([
+  "ok",
+  "restricted",
+  "unavailable",
+])
+
+export const AndroidFingerprintItemSchema = z.object({
+  key: z.string(),
+  label: z.string(),
+  value: z.string().nullable(),
+  source: z.string(),
+  status: AndroidFingerprintItemStatusSchema,
+  risk: AndroidFingerprintRiskSeveritySchema.nullable(),
+  note: z.string().nullable(),
+})
+
+export const AndroidFingerprintGroupSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  description: z.string(),
+  items: z.array(AndroidFingerprintItemSchema),
+})
+
+export const AndroidFingerprintRiskSchema = z.object({
+  id: z.string(),
+  severity: AndroidFingerprintRiskSeveritySchema,
+  title: z.string(),
+  detail: z.string(),
+})
+
+export const AndroidAdbFingerprintResponseSchema = z.object({
+  serial: z.string(),
+  sampledAt: z.number(),
+  summary: z.object({
+    highRiskCount: z.number().int(),
+    warnCount: z.number().int(),
+    infoCount: z.number().int(),
+    readableCount: z.number().int(),
+    unavailableCount: z.number().int(),
+    restrictedCount: z.number().int(),
+  }),
+  risks: z.array(AndroidFingerprintRiskSchema),
+  groups: z.array(AndroidFingerprintGroupSchema),
+  limitations: z.array(z.string()),
+})
+
 export const AndroidAdbConnectionBodySchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("connect"),
@@ -468,6 +520,24 @@ export type AndroidAdbDevicesResponse = z.infer<
   typeof AndroidAdbDevicesResponseSchema
 >
 export type AndroidAdbDeviceInfo = z.infer<typeof AndroidAdbDeviceInfoSchema>
+export type AndroidFingerprintRiskSeverity = z.infer<
+  typeof AndroidFingerprintRiskSeveritySchema
+>
+export type AndroidFingerprintItemStatus = z.infer<
+  typeof AndroidFingerprintItemStatusSchema
+>
+export type AndroidFingerprintItem = z.infer<
+  typeof AndroidFingerprintItemSchema
+>
+export type AndroidFingerprintGroup = z.infer<
+  typeof AndroidFingerprintGroupSchema
+>
+export type AndroidFingerprintRisk = z.infer<
+  typeof AndroidFingerprintRiskSchema
+>
+export type AndroidAdbFingerprintResponse = z.infer<
+  typeof AndroidAdbFingerprintResponseSchema
+>
 export type AndroidAdbConnectionBody = z.infer<
   typeof AndroidAdbConnectionBodySchema
 >

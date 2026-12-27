@@ -57,6 +57,7 @@ import {
   Copy,
   Download,
   Eraser,
+  Fingerprint,
   FolderSync,
   Home,
   Layers,
@@ -81,6 +82,7 @@ import {
 } from "lucide-react"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
+import { FingerprintTab } from "./FingerprintTab"
 import {
   useAndroidAdbConnection,
   useAndroidAdbControl,
@@ -567,6 +569,10 @@ export const AdbTab = ({
                     <Power className="size-3.5" />
                     控制与截屏
                   </TabsTrigger>
+                  <TabsTrigger value="fingerprint" className="gap-1.5">
+                    <Fingerprint className="size-3.5" />
+                    指纹
+                  </TabsTrigger>
                   <TabsTrigger value="apps" className="gap-1.5">
                     <Package className="size-3.5" />
                     应用管理
@@ -788,6 +794,13 @@ export const AdbTab = ({
                     />
                   </div>
                 ) : null}
+              </TabsContent>
+
+              <TabsContent value="fingerprint">
+                <FingerprintTab
+                  serial={activeSerial}
+                  active={toolTab === "fingerprint"}
+                />
               </TabsContent>
 
               <TabsContent value="apps" className="flex flex-col gap-3">
