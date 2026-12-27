@@ -1,5 +1,6 @@
 export { openApiRoutes } from "./contract"
 export { createRoute, z } from "./openapi"
+export * from "./schemas/accounts"
 export * from "./schemas/ai-call"
 export * from "./schemas/ai-topic"
 export * from "./schemas/android"

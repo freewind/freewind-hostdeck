@@ -349,6 +349,7 @@ export const useGlobalDataSync = () => {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: globalKeys.dataSync })
       void queryClient.invalidateQueries({ queryKey: ["password-vault"] })
+      void queryClient.invalidateQueries({ queryKey: ["accounts"] })
     },
   })
 

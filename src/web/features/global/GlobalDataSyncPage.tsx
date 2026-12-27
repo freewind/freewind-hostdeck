@@ -50,6 +50,7 @@ import {
   Info,
   Play,
   Server,
+  Users,
   XCircle,
 } from "lucide-react"
 import { useState } from "react"
@@ -313,6 +314,8 @@ export const GlobalDataSyncPage = () => {
                             <Server className="size-4 shrink-0" />
                           ) : item.key === "downloads-index" ? (
                             <DownloadCloud className="size-4 shrink-0" />
+                          ) : item.key === "accounts" ? (
+                            <Users className="size-4 shrink-0" />
                           ) : (
                             <FileLock2 className="size-4 shrink-0" />
                           )}
@@ -335,8 +338,10 @@ export const GlobalDataSyncPage = () => {
                         <AlertTitle>检测到多版本分叉</AlertTitle>
                         <AlertDescription>
                           {item.recommendedSourceHostId
-                            ? "不同主机的密文内容不一致。密文文件无法自动合并，已按最新更新时间预选推荐源主机；执行前请核对并确认覆盖范围。"
-                            : "不同主机存在同时间或无明确新旧顺序的分叉密文。请先手动选择要作为基准的源主机，再勾选目标主机同步。"}
+                            ? item.key === "accounts"
+                              ? "不同主机的账号资产快照内容不一致，已按最新更新时间预选推荐源主机；执行前请核对覆盖范围（目标主机本地 Chrome 目录配置会被保留）。"
+                              : "不同主机的同步内容不一致。无法自动合并，已按最新更新时间预选推荐源主机；执行前请核对并确认覆盖范围。"
+                            : "不同主机存在同时间或无明确新旧顺序的分叉版本。请先手动选择要作为基准的源主机，再勾选目标主机同步。"}
                         </AlertDescription>
                       </Alert>
                     ) : null}
@@ -344,10 +349,15 @@ export const GlobalDataSyncPage = () => {
                     {item.status === "empty" ? (
                       <Alert>
                         <Info className="size-4" />
-                        <AlertTitle>暂无可同步的密文文件</AlertTitle>
+                        <AlertTitle>
+                          {item.key === "accounts"
+                            ? "暂无可同步的账号资产数据"
+                            : "暂无可同步的数据"}
+                        </AlertTitle>
                         <AlertDescription>
-                          请先在任意一台主机的「密码库密文」页面或桌面/手机 App
-                          上传密文文件。
+                          {item.key === "accounts"
+                            ? "请先在任意一台主机的「账号管理」页面录入或同步账号。"
+                            : "请先在任意一台主机的对应功能页面创建或上传数据。"}
                         </AlertDescription>
                       </Alert>
                     ) : null}
@@ -477,7 +487,9 @@ export const GlobalDataSyncPage = () => {
                               </div>
                             ) : (
                               <p className="text-muted-foreground">
-                                尚未上传密文文件
+                                {item.key === "accounts"
+                                  ? "尚无账号资产记录"
+                                  : "尚未上传密文文件"}
                               </p>
                             )}
 
@@ -686,9 +698,11 @@ export const GlobalDataSyncPage = () => {
                         • <strong>{target.name}</strong>：
                         {confirmPayload.itemKey === "host-config"
                           ? `覆盖主机配置（校验摘要 ${formatShortEtag(target.etag)}）`
-                          : target.exists
-                            ? `覆盖旧版并保留 .bak（If-Match: ${formatShortEtag(target.etag)}）`
-                            : "首次写入（If-Match: none）"}
+                          : confirmPayload.itemKey === "accounts"
+                            ? `按 SHA-256 摘要乐观锁覆盖账号资产并保留目标主机本地 Chrome 目录（期望摘要 ${formatShortEtag(target.etag)}）`
+                            : target.exists
+                              ? `覆盖旧版并保留 .bak（If-Match: ${formatShortEtag(target.etag)}）`
+                              : "首次写入（If-Match: none）"}
                       </span>
                     ))}
                   </span>

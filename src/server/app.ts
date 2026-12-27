@@ -1,4 +1,6 @@
 import { API_BASE } from "@shared/api-path"
+import { createAccountsApp } from "./accounts/handlers"
+import type { AccountsStore } from "./accounts/store"
 import {
   createAiAssistantApp,
   registerAiAssistantStreamEndpoint,
@@ -164,6 +166,8 @@ export const createApp = (injected?: {
   schedules?: SchedulesRuntime
   /** 仅测试使用：替换密码库密文文件路径。 */
   passwordVaultFile?: string
+  /** 仅测试使用：替换账号资产存储。 */
+  accounts?: AccountsStore
 }) => {
   const taskRuntime = injected?.tasks ?? createTaskRuntime()
   const schedulesRuntime = injected?.schedules ?? createSchedulesRuntime()
@@ -207,6 +211,7 @@ export const createApp = (injected?: {
     createWireguardApp(hostStore),
     createGlobalApp(hostStore, {
       passwordVaultFileOverride: injected?.passwordVaultFile,
+      accountsStore: injected?.accounts,
       lanScanner: injected?.lanScanner,
       downloadsService,
     }),
@@ -244,6 +249,7 @@ export const createApp = (injected?: {
     createLogduckApp(),
     createSelfInspectApp(),
     createPasswordVaultApp(injected?.passwordVaultFile),
+    createAccountsApp(injected?.accounts),
   ]
   for (const subApp of domainApps) {
     apiApp.route("/", subApp)

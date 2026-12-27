@@ -479,6 +479,7 @@ export const GlobalDataSyncItemKeySchema = z.enum([
   "password-vault",
   "host-config",
   "downloads-index",
+  "accounts",
 ])
 
 export const GlobalDataSyncItemStatusSchema = z.enum([

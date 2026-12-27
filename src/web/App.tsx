@@ -30,6 +30,7 @@ import {
   type ComponentOverlayKind,
   SidebarSettingsToolbar,
 } from "@web/components/custom/SidebarSettingsToolbar"
+import { AccountsPage } from "@web/features/accounts/AccountsPage"
 import { AiAssistantButton } from "@web/features/ai-assistant/AiAssistantButton"
 import { AiAssistantDialog } from "@web/features/ai-assistant/AiAssistantDialog"
 import { AiCallPage } from "@web/features/ai-call/AiCallPage"
@@ -901,6 +902,9 @@ export const App = () => {
                       ) : null}
                       {effectiveFeature === "certificates" ? (
                         <CertificatesPage />
+                      ) : null}
+                      {effectiveFeature === "accounts" ? (
+                        <AccountsPage />
                       ) : null}
                       {effectiveFeature === "password-vault" ? (
                         <PasswordVaultPage />

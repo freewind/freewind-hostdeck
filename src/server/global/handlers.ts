@@ -1,3 +1,4 @@
+import type { AccountsStore } from "@server/accounts/store"
 import { createDomainApp } from "@server/common/hono"
 import { publicSystemError } from "@server/common/public-error"
 import type { DownloadsService } from "@server/downloads/service"
@@ -36,6 +37,7 @@ export const createGlobalApp = (
     lanScanner?: LanScanController
     menuLayoutStore?: GlobalMenuLayoutStore
     downloadsService?: DownloadsService
+    accountsStore?: AccountsStore
   }
 ) => {
   const scanner = options?.lanScanner ?? getLanScanner()
@@ -183,6 +185,7 @@ export const createGlobalApp = (
           port: scanner.getPort(),
           passwordVaultFileOverride: options?.passwordVaultFileOverride,
           downloadsService: options?.downloadsService,
+          accountsStore: options?.accountsStore,
         })
         return c.json(result, 200)
       } catch (error) {
@@ -196,6 +199,7 @@ export const createGlobalApp = (
           port: scanner.getPort(),
           passwordVaultFileOverride: options?.passwordVaultFileOverride,
           downloadsService: options?.downloadsService,
+          accountsStore: options?.accountsStore,
         })
         if (outcome.status === 200) {
           return c.json(outcome.data, 200)

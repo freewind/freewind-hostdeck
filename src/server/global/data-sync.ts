@@ -1,4 +1,9 @@
 import {
+  type AccountsStore,
+  computeAccountsSyncDigest,
+  getAccountsStore,
+} from "@server/accounts/store"
+import {
   computeDownloadsSyncDigest,
   type DownloadsService,
   getDownloadsService,
@@ -35,6 +40,11 @@ import type {
   PasswordVaultPutResponse,
   PutHostSyncResponse,
 } from "@shared/api-contract"
+import {
+  type AccountsSyncSnapshot,
+  AccountsSyncSnapshotSchema,
+  type PutAccountsSyncResponse,
+} from "@shared/api-contract/schemas/accounts"
 import {
   type DownloadsSyncSnapshot,
   DownloadsSyncSnapshotSchema,
@@ -554,12 +564,305 @@ const pushDownloadsIndexToTarget = async (params: {
   }
 }
 
+const formatAccountsSnapshotSummary = (
+  snapshot: AccountsSyncSnapshot
+): string => {
+  const total =
+    snapshot.googleAccounts.length +
+    snapshot.qqAccounts.length +
+    snapshot.platformAccounts.length
+  return `共 ${total} 个账号（Google ${snapshot.googleAccounts.length} / QQ ${snapshot.qqAccounts.length} / 其他 ${snapshot.platformAccounts.length}）`
+}
+
+const accountsSnapshotByteSize = (snapshot: AccountsSyncSnapshot): number =>
+  Buffer.byteLength(
+    JSON.stringify({
+      defaultKeepaliveDays: snapshot.defaultKeepaliveDays,
+      warnBeforeDays: snapshot.warnBeforeDays,
+      googleAccounts: snapshot.googleAccounts,
+      googleLogs: snapshot.googleLogs,
+      qqAccounts: snapshot.qqAccounts,
+      qqLogs: snapshot.qqLogs,
+      platformAccounts: snapshot.platformAccounts,
+      platformLogs: snapshot.platformLogs,
+    })
+  )
+
+const fetchRemoteAccountsSyncNode = async (
+  hostStore: HostStore,
+  host: {
+    id: string
+    name: string
+    host: string
+    port: number
+    icon: string | null
+    iconColor: string | null
+  }
+): Promise<GlobalDataSyncHostNode> => {
+  const base = {
+    id: host.id,
+    name: host.name,
+    isLocal: false,
+    hostAddress: `${host.host}:${host.port}`,
+    icon: host.icon,
+    iconColor: host.iconColor,
+  }
+  const url = buildProxyTargetUrl(host.host, host.port, ApiPath.accountsSync)
+  try {
+    const result = await fetchRemoteJsonWithRelay<unknown>(
+      hostStore,
+      url,
+      REMOTE_TIMEOUT_MS
+    )
+    if (result.data !== null) {
+      const parsed = AccountsSyncSnapshotSchema.safeParse(result.data)
+      if (!parsed.success) {
+        return {
+          ...base,
+          reachable: true,
+          supported: false,
+          error: "远端账号资产同步快照格式不兼容，请先升级该节点 HostDeck",
+          relayOrigin: result.relayOrigin,
+          exists: false,
+          fileName: null,
+          etag: null,
+          size: 0,
+          summary: null,
+          updatedAt: null,
+        }
+      }
+      const snapshot = parsed.data
+      const hasData =
+        snapshot.googleAccounts.length > 0 ||
+        snapshot.qqAccounts.length > 0 ||
+        snapshot.platformAccounts.length > 0
+      return {
+        ...base,
+        reachable: true,
+        supported: true,
+        error: null,
+        relayOrigin: result.relayOrigin,
+        exists: hasData,
+        fileName: "accounts-data.json",
+        etag: snapshot.digest,
+        size: accountsSnapshotByteSize(snapshot),
+        summary: formatAccountsSnapshotSummary(snapshot),
+        updatedAt:
+          snapshot.updatedAt > 0
+            ? new Date(snapshot.updatedAt).toISOString()
+            : null,
+      }
+    }
+    return {
+      ...base,
+      reachable: true,
+      supported: result.status !== 404,
+      error:
+        result.status === 404
+          ? "未支持账号资产同步接口（可能版本较旧）"
+          : `HTTP ${result.status}`,
+      relayOrigin: result.relayOrigin,
+      exists: false,
+      fileName: null,
+      etag: null,
+      size: 0,
+      summary: null,
+      updatedAt: null,
+    }
+  } catch (error) {
+    return {
+      ...base,
+      reachable: !isNetworkFailure(error),
+      supported: true,
+      error: formatError(error),
+      relayOrigin: null,
+      exists: false,
+      fileName: null,
+      etag: null,
+      size: 0,
+      summary: null,
+      updatedAt: null,
+    }
+  }
+}
+
+const emptyAccountsDigest = (): string =>
+  computeAccountsSyncDigest({
+    defaultKeepaliveDays: 30,
+    warnBeforeDays: 7,
+    googleAccounts: [],
+    googleLogs: [],
+    qqAccounts: [],
+    qqLogs: [],
+    platformAccounts: [],
+    platformLogs: [],
+  })
+
+const pushAccountsToTarget = async (params: {
+  hostStore: HostStore
+  accountsStore: AccountsStore
+  target: {
+    id: string
+    name: string
+    isLocal: boolean
+    host?: string
+    port?: number
+  }
+  snapshot: AccountsSyncSnapshot
+  expectedDigest: string | null | undefined
+}): Promise<GlobalDataSyncTargetResult> => {
+  const { target, snapshot, expectedDigest } = params
+  const base = {
+    hostId: target.id,
+    hostName: target.name,
+    isLocal: target.isLocal,
+  }
+
+  if (expectedDigest === undefined) {
+    return {
+      ...base,
+      outcome: "failed",
+      previousEtag: null,
+      verifiedEtag: null,
+      backedUp: false,
+      message: "缺少确认时的目标账号数据摘要基线，已拒绝写入",
+    }
+  }
+
+  const effectiveExpected =
+    expectedDigest === null ? emptyAccountsDigest() : expectedDigest
+
+  if (effectiveExpected === snapshot.digest) {
+    return {
+      ...base,
+      outcome: "skipped",
+      previousEtag: effectiveExpected,
+      verifiedEtag: effectiveExpected,
+      backedUp: false,
+      message: "账号数据摘要一致，跳过写入",
+    }
+  }
+
+  if (target.isLocal) {
+    const result = params.accountsStore.applySyncSnapshot(
+      snapshot,
+      effectiveExpected
+    )
+    if (!result.ok) {
+      return {
+        ...base,
+        outcome: result.status === 409 ? "conflict" : "failed",
+        previousEtag: result.digest,
+        verifiedEtag: result.digest,
+        backedUp: false,
+        message: result.message,
+      }
+    }
+    return {
+      ...base,
+      outcome: result.applied ? "succeeded" : "skipped",
+      previousEtag: result.previousDigest,
+      verifiedEtag: result.digest,
+      backedUp: false,
+      message: `已同步账号（Google ${result.googleCount} / QQ ${result.qqCount} / 其他 ${result.platformCount}，保留本机 Chrome 目录配置）`,
+    }
+  }
+
+  if (!target.host || !target.port) {
+    return {
+      ...base,
+      outcome: "failed",
+      previousEtag: effectiveExpected,
+      verifiedEtag: null,
+      backedUp: false,
+      message: "目标主机地址无效",
+    }
+  }
+
+  const url = buildProxyTargetUrl(
+    target.host,
+    target.port,
+    ApiPath.accountsSync
+  )
+  let response: Response
+  try {
+    const res = await fetchHostWithRelay(params.hostStore, url, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json; charset=utf-8" },
+      body: JSON.stringify({ snapshot, expectedDigest: effectiveExpected }),
+      timeoutMs: REMOTE_TIMEOUT_MS,
+    })
+    response = res.response
+  } catch (error) {
+    const message = formatError(error)
+    const isUnknown = !isNetworkFailure(error) || message === "连接超时"
+    return {
+      ...base,
+      outcome: isUnknown ? "unknown" : "failed",
+      previousEtag: effectiveExpected,
+      verifiedEtag: null,
+      backedUp: false,
+      message: isUnknown
+        ? `同步结果未知（${message}），请刷新核实目标摘要`
+        : `连接目标主机失败：${message}`,
+    }
+  }
+
+  if (response.status === 409) {
+    const body = await parseErrorBody(response)
+    return {
+      ...base,
+      outcome: "conflict",
+      previousEtag: body.digest ?? effectiveExpected,
+      verifiedEtag: body.digest,
+      backedUp: false,
+      message: body.message ?? "目标账号数据已被修改，已拒绝覆盖",
+    }
+  }
+
+  if (!response.ok) {
+    const body = await parseErrorBody(response)
+    return {
+      ...base,
+      outcome: "failed",
+      previousEtag: effectiveExpected,
+      verifiedEtag: null,
+      backedUp: false,
+      message: body.message ?? `HTTP ${response.status}`,
+    }
+  }
+
+  let putResult: PutAccountsSyncResponse
+  try {
+    putResult = (await response.json()) as PutAccountsSyncResponse
+  } catch {
+    return {
+      ...base,
+      outcome: "unknown",
+      previousEtag: effectiveExpected,
+      verifiedEtag: null,
+      backedUp: false,
+      message: "目标返回非 JSON 响应，请刷新核实摘要",
+    }
+  }
+
+  return {
+    ...base,
+    outcome: putResult.applied ? "succeeded" : "skipped",
+    previousEtag: putResult.previousDigest,
+    verifiedEtag: putResult.digest,
+    backedUp: false,
+    message: `已同步账号（Google ${putResult.googleCount} / QQ ${putResult.qqCount} / 其他 ${putResult.platformCount}，保留目标机 Chrome 目录配置）`,
+  }
+}
+
 export const collectGlobalDataSync = async (
   hostStore: HostStore,
   options?: {
     port?: number
     passwordVaultFileOverride?: string
     downloadsService?: DownloadsService
+    accountsStore?: AccountsStore
   }
 ): Promise<GlobalDataSyncResponse> => {
   const local = hostStore.getLocalSettings()
@@ -567,6 +870,7 @@ export const collectGlobalDataSync = async (
   const localFile = resolvePasswordVaultFile(options?.passwordVaultFileOverride)
   const localPort = options?.port ?? Number(process.env.PORT ?? 51510)
   const downloadsService = options?.downloadsService ?? getDownloadsService()
+  const accountsStore = options?.accountsStore ?? getAccountsStore()
 
   const localVaultMeta = readPasswordVaultMeta(localFile)
   const localVaultNode: GlobalDataSyncHostNode = {
@@ -634,16 +938,50 @@ export const collectGlobalDataSync = async (
     iconColor: local.iconColor,
   }
 
-  const [remoteVaultNodes, remoteHostConfigNodes, remoteDownloadsNodes] =
-    await Promise.all([
-      Promise.all(remotes.map((host) => fetchRemoteVaultMeta(hostStore, host))),
-      Promise.all(
-        remotes.map((host) => fetchRemoteHostConfigNode(hostStore, host))
-      ),
-      Promise.all(
-        remotes.map((host) => fetchRemoteDownloadsSyncNode(hostStore, host))
-      ),
-    ])
+  const localAccountsSnapshot = accountsStore.buildSyncSnapshot()
+  const localAccountsHasData =
+    localAccountsSnapshot.googleAccounts.length > 0 ||
+    localAccountsSnapshot.qqAccounts.length > 0 ||
+    localAccountsSnapshot.platformAccounts.length > 0
+  const localAccountsNode: GlobalDataSyncHostNode = {
+    id: LOCAL_HOST_ID,
+    name: local.displayName,
+    isLocal: true,
+    hostAddress: null,
+    reachable: true,
+    supported: true,
+    error: null,
+    relayOrigin: null,
+    exists: localAccountsHasData,
+    fileName: "accounts-data.json",
+    etag: localAccountsSnapshot.digest,
+    size: accountsSnapshotByteSize(localAccountsSnapshot),
+    summary: formatAccountsSnapshotSummary(localAccountsSnapshot),
+    updatedAt:
+      localAccountsSnapshot.updatedAt > 0
+        ? new Date(localAccountsSnapshot.updatedAt).toISOString()
+        : null,
+    icon: local.icon,
+    iconColor: local.iconColor,
+  }
+
+  const [
+    remoteVaultNodes,
+    remoteHostConfigNodes,
+    remoteDownloadsNodes,
+    remoteAccountsNodes,
+  ] = await Promise.all([
+    Promise.all(remotes.map((host) => fetchRemoteVaultMeta(hostStore, host))),
+    Promise.all(
+      remotes.map((host) => fetchRemoteHostConfigNode(hostStore, host))
+    ),
+    Promise.all(
+      remotes.map((host) => fetchRemoteDownloadsSyncNode(hostStore, host))
+    ),
+    Promise.all(
+      remotes.map((host) => fetchRemoteAccountsSyncNode(hostStore, host))
+    ),
+  ])
 
   const sortedVaultHosts = hostStore.sortWithLocal(
     [localVaultNode, ...remoteVaultNodes],
@@ -698,9 +1036,32 @@ export const collectGlobalDataSync = async (
     hosts: sortedDownloadsHosts,
   }
 
+  const sortedAccountsHosts = hostStore.sortWithLocal(
+    [localAccountsNode, ...remoteAccountsNodes],
+    local,
+    remotes
+  )
+  const accountsSummary = summarizeSyncStatus(sortedAccountsHosts)
+
+  const accountsItem: GlobalDataSyncItem = {
+    key: "accounts",
+    label: "账号资产管理",
+    description:
+      "同步 Google、QQ、微信、抖音、小红书、GitHub、Telegram、WhatsApp 全部账号资产、保活流水与默认保活周期（保留各主机本地 Chrome 用户目录配置）。写入前校验 SHA-256 摘要乐观锁。",
+    fileName: "accounts-data.json",
+    status: accountsSummary.status,
+    recommendedSourceHostId: accountsSummary.recommendedSourceHostId,
+    hosts: sortedAccountsHosts,
+  }
+
   return {
     sampledAt: Date.now(),
-    items: [passwordVaultItem, hostConfigItem, downloadsIndexItem],
+    items: [
+      passwordVaultItem,
+      hostConfigItem,
+      downloadsIndexItem,
+      accountsItem,
+    ],
   }
 }
 
@@ -1095,10 +1456,12 @@ export const executeGlobalDataSync = async (
     port?: number
     passwordVaultFileOverride?: string
     downloadsService?: DownloadsService
+    accountsStore?: AccountsStore
   }
 ): Promise<GlobalDataSyncOutcome> => {
   const startedAt = Date.now()
   const downloadsService = options?.downloadsService ?? getDownloadsService()
+  const accountsStore = options?.accountsStore ?? getAccountsStore()
   const uniqueTargets = [...new Set(body.targetHostIds)]
   if (uniqueTargets.length === 0) {
     return { status: 400, message: "请至少选择一台目标主机" }
@@ -1146,7 +1509,78 @@ export const executeGlobalDataSync = async (
   let sourceEtag: string
   let sourceSize: number
 
-  if (body.itemKey === "downloads-index") {
+  if (body.itemKey === "accounts") {
+    let sourceSnapshot: AccountsSyncSnapshot
+    if (source.isLocal) {
+      sourceSnapshot = accountsStore.buildSyncSnapshot()
+    } else if (source.host && source.port) {
+      const url = buildProxyTargetUrl(
+        source.host,
+        source.port,
+        ApiPath.accountsSync
+      )
+      try {
+        const { response } = await fetchHostWithRelay(hostStore, url, {
+          method: "GET",
+          timeoutMs: REMOTE_TIMEOUT_MS,
+        })
+        if (!response.ok) {
+          return {
+            status: 502,
+            message: `读取源主机账号资产快照失败（HTTP ${response.status}）`,
+          }
+        }
+        const parsed = AccountsSyncSnapshotSchema.safeParse(
+          await response.json()
+        )
+        if (!parsed.success) {
+          return {
+            status: 400,
+            message: "源主机账号资产快照格式不兼容，请先升级源节点 HostDeck",
+          }
+        }
+        sourceSnapshot = parsed.data
+      } catch (error) {
+        return {
+          status: 502,
+          message: `连接源主机读取账号资产失败：${formatError(error)}`,
+        }
+      }
+    } else {
+      return { status: 400, message: "源主机地址无效" }
+    }
+
+    const recomputedDigest = computeAccountsSyncDigest(sourceSnapshot)
+    if (recomputedDigest !== sourceSnapshot.digest) {
+      return {
+        status: 400,
+        message: "源主机账号资产快照摘要校验失败，已中止同步",
+      }
+    }
+    if (sourceSnapshot.digest !== body.expectedSourceEtag) {
+      return {
+        status: 409,
+        message:
+          "源主机账号资产在确认后已发生变化（摘要不匹配），已中止同步，请刷新重新确认",
+      }
+    }
+
+    sourceEtag = sourceSnapshot.digest
+    sourceSize = accountsSnapshotByteSize(sourceSnapshot)
+    targetResults = await Promise.all(
+      resolvedTargets.map((target) =>
+        pushAccountsToTarget({
+          hostStore,
+          accountsStore,
+          target,
+          snapshot: sourceSnapshot,
+          expectedDigest: Object.hasOwn(body.targetExpectedEtags, target.id)
+            ? body.targetExpectedEtags[target.id]
+            : undefined,
+        })
+      )
+    )
+  } else if (body.itemKey === "downloads-index") {
     let sourceSnapshot: DownloadsSyncSnapshot
     if (source.isLocal) {
       sourceSnapshot = downloadsService.buildSyncSnapshot()
