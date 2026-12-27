@@ -9,6 +9,8 @@ const urls = [
   "/index.html",
   "/manifest.webmanifest",
   "/hostdeck-icon.svg",
+  "/hostdeck-icon-192.png",
+  "/hostdeck-icon-512.png",
   ...assets.map((name) => `/assets/${name}`),
 ]
 const hash = createHash("sha256")
