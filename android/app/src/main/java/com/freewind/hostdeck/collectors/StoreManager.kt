@@ -170,12 +170,17 @@ class StoreManager(
             if (privilege.hasElevatedShell()) {
                 val isSelfUpdate = pkgName == context.packageName
                 val quotedPath = PersistentRootShell.shellQuote(apkFile.absolutePath)
+                val tmpApkPath = "/data/local/tmp/hostdeck-store-${UUID.randomUUID()}.apk"
+                val quotedTmp = PersistentRootShell.shellQuote(tmpApkPath)
+                // Android 15 的 system_server 禁止直接读取 sdcardfs 或其 fd，中转到 /data/local/tmp（shell_data_file）最稳。
+                // 注意：不能在持久 Root Shell 里直接执行 exit，否则会关闭整个 su 会话。
+                val installCmd = "cp $quotedPath $quotedTmp && chmod 644 $quotedTmp && { pm install -r $quotedTmp; _hd_rc=\$?; rm -f $quotedTmp; (exit \$_hd_rc); }"
                 if (isSelfUpdate) {
                     // 自更新时会触发进程重启，先后台短暂延迟执行以免切断当前 HTTP 响应
                     Thread {
                         runCatching {
                             Thread.sleep(400)
-                            privilege.exec("pm install -r $quotedPath", timeoutMs = 90_000, minTier = PrivilegeTier.SHIZUKU)
+                            privilege.exec(installCmd, timeoutMs = 90_000, minTier = PrivilegeTier.SHIZUKU)
                             apkFile.delete()
                         }
                     }.start()
@@ -187,7 +192,7 @@ class StoreManager(
                     }
                 }
                 val res = privilege.exec(
-                    "pm install -r $quotedPath",
+                    installCmd,
                     timeoutMs = 90_000,
                     minTier = PrivilegeTier.SHIZUKU,
                 )
