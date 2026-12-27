@@ -17,7 +17,12 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@freewind-ui/primitives/sidebar"
-import { FEATURE_LABELS, type FeatureKey } from "@shared/features"
+import type { FeatureCapability, GlobalMenuLayout } from "@shared/api-contract"
+import {
+  FEATURE_LABELS,
+  type FeatureKey,
+  normalizeMenuLayout,
+} from "@shared/features"
 import {
   Activity,
   AppWindow,
@@ -56,32 +61,25 @@ import {
   Wifi,
   Wrench,
 } from "lucide-react"
-import { type ReactNode, useEffect, useRef, useState } from "react"
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react"
 
 /** 功能菜单的唯一清单引用自 @shared/features。 */
 export type { FeatureKey }
 
-export type SidebarGroupId = "pinned" | "ai" | "network" | "system"
+/** 全局统一三组：常用（常驻不折叠）、不常用（默认折叠）、不可用（按当前主机探测自动归集）。 */
+export type SidebarGroupId = "pinned" | "other" | "unavailable"
 
-type FeatureItem = {
+export type FeatureItem = {
   key: FeatureKey
   label: string
   icon: LucideIcon
-  group: SidebarGroupId
   keywords: string[]
 }
 
-type GroupMeta = {
-  id: SidebarGroupId
-  label: string
-  collapsible: boolean
-  defaultOpen: boolean
-}
-
-const SIDEBAR_GROUPS_STORAGE_KEY = "hostdeck.sidebar-groups"
+const SIDEBAR_GROUPS_STORAGE_KEY = "hostdeck.sidebar-collapsed"
 
 const readStoredCollapsedGroups = (): SidebarGroupId[] => {
-  const defaults = GROUPS.filter((g) => !g.defaultOpen).map((g) => g.id)
+  const defaults: SidebarGroupId[] = ["other", "unavailable"]
   if (typeof window === "undefined") return defaults
   try {
     const raw = window.localStorage.getItem(SIDEBAR_GROUPS_STORAGE_KEY)
@@ -89,9 +87,7 @@ const readStoredCollapsedGroups = (): SidebarGroupId[] => {
     const parsed: unknown = JSON.parse(raw)
     if (!Array.isArray(parsed)) return defaults
     return parsed.filter(
-      (id): id is SidebarGroupId =>
-        typeof id === "string" &&
-        GROUPS.some((g) => g.id === id && g.collapsible)
+      (id): id is SidebarGroupId => id === "other" || id === "unavailable"
     )
   } catch {
     return defaults
@@ -110,33 +106,23 @@ const saveStoredCollapsedGroups = (groups: SidebarGroupId[]): void => {
   }
 }
 
-const GROUPS: readonly GroupMeta[] = [
-  { id: "pinned", label: "常用", collapsible: false, defaultOpen: true },
-  { id: "ai", label: "AI 与模型", collapsible: true, defaultOpen: true },
-  { id: "network", label: "网络与服务", collapsible: true, defaultOpen: false },
-  { id: "system", label: "系统与运维", collapsible: true, defaultOpen: false },
-]
-
-const FEATURES: readonly FeatureItem[] = [
+export const SIDEBAR_FEATURES: readonly FeatureItem[] = [
   {
     key: "overview",
     label: "概览",
     icon: Gauge,
-    group: "pinned",
     keywords: ["dashboard", "gailan", "gl"],
   },
   {
     key: "fs-index",
     label: "文件索引",
     icon: Database,
-    group: "pinned",
     keywords: ["index", "fsidx", "search", "suoyin", "sy"],
   },
   {
     key: "files",
     label: "文件管理",
     icon: FolderTree,
-    group: "pinned",
     keywords: [
       "files",
       "wj",
@@ -163,22 +149,18 @@ const FEATURES: readonly FeatureItem[] = [
     key: "processes",
     label: "进程管理",
     icon: Cpu,
-    group: "pinned",
     keywords: ["process", "pid", "jc"],
   },
   {
     key: "traffic",
     label: "流量监控",
     icon: ChartLine,
-    group: "pinned",
     keywords: ["traffic", "net", "ll"],
   },
-
   {
     key: "media",
     label: "媒体库",
     icon: Images,
-    group: "pinned",
     keywords: [
       "media",
       "photo",
@@ -200,33 +182,28 @@ const FEATURES: readonly FeatureItem[] = [
       "音乐",
     ],
   },
-
   {
     key: "pi",
     label: "Pi Agent",
     icon: Bot,
-    group: "ai",
     keywords: ["pi", "model", "provider"],
   },
   {
     key: "pi-daemon",
     label: FEATURE_LABELS["pi-daemon"],
     icon: ServerCog,
-    group: "ai",
     keywords: ["pi", "daemon", "harness", "process", "launchd", "守护进程"],
   },
   {
     key: "gemini",
     label: "Gemini",
     icon: Sparkles,
-    group: "ai",
     keywords: ["gemini", "antigravity", "session"],
   },
   {
     key: "google",
     label: FEATURE_LABELS.google,
     icon: Globe,
-    group: "ai",
     keywords: [
       "google",
       "ai studio",
@@ -247,85 +224,72 @@ const FEATURES: readonly FeatureItem[] = [
     key: "ai-topics",
     label: "AI 话题",
     icon: MessagesSquare,
-    group: "ai",
     keywords: ["topic", "chat", "ht"],
   },
   {
     key: "ai-call",
     label: "AI 通话",
     icon: Phone,
-    group: "ai",
     keywords: ["call", "voice", "th"],
   },
   {
     key: "mcp-servers",
     label: "MCP Servers",
     icon: Blocks,
-    group: "ai",
     keywords: ["mcp", "tool"],
   },
   {
     key: "mcp-bridge",
     label: "MCP Bridge",
     icon: Cable,
-    group: "ai",
     keywords: ["mcp", "bridge", "gemini", "extension", "tool"],
   },
-
   {
     key: "network",
     label: FEATURE_LABELS.network,
     icon: Network,
-    group: "network",
     keywords: ["network", "ip", "dns", "nic", "wifi", "wl", "wangluo"],
   },
   {
     key: "firewall",
     label: FEATURE_LABELS.firewall,
     icon: Flame,
-    group: "network",
     keywords: ["firewall", "ufw", "iptables", "nft", "pf", "fhq"],
   },
   {
     key: "frp",
     label: "FRP 内网穿透",
     icon: Globe,
-    group: "network",
     keywords: ["frp", "frpc", "tunnel"],
   },
   {
     key: "caddy",
     label: "Caddy 网关",
     icon: Router,
-    group: "network",
     keywords: ["caddy", "proxy", "gateway"],
   },
   {
     key: "flclash",
     label: FEATURE_LABELS.flclash,
     icon: Wifi,
-    group: "network",
     keywords: ["clash", "mihomo", "proxy", "vpn"],
   },
   {
     key: "wireguard",
     label: FEATURE_LABELS.wireguard,
     icon: Network,
-    group: "network",
     keywords: ["wireguard", "wg", "vpn", "mesh", "组网"],
   },
   {
     key: "xray",
     label: FEATURE_LABELS.xray,
     icon: Radio,
-    group: "network",
     keywords: ["xray", "vless", "reality", "vps", "节点"],
   },
   {
     key: "ssh-security",
     label: FEATURE_LABELS["ssh-security"],
     icon: Lock,
-    group: "network",
     keywords: [
       "ssh",
       "root",
@@ -343,15 +307,12 @@ const FEATURES: readonly FeatureItem[] = [
     key: "system-services",
     label: "系统服务",
     icon: Activity,
-    group: "network",
     keywords: ["launchd", "service", "fw"],
   },
-
   {
     key: "schedules",
     label: FEATURE_LABELS.schedules,
     icon: CalendarClock,
-    group: "system",
     keywords: [
       "cron",
       "crontab",
@@ -367,14 +328,12 @@ const FEATURES: readonly FeatureItem[] = [
     key: "docker",
     label: "Docker",
     icon: Container,
-    group: "system",
     keywords: ["docker", "colima", "container"],
   },
   {
     key: "android",
     label: FEATURE_LABELS.android,
     icon: Smartphone,
-    group: "system",
     keywords: [
       "android",
       "adb",
@@ -395,21 +354,18 @@ const FEATURES: readonly FeatureItem[] = [
     key: "database",
     label: "数据库",
     icon: Database,
-    group: "system",
     keywords: ["sqlite", "database", "db", "sjk"],
   },
   {
     key: "hardware",
     label: "硬件",
     icon: CircuitBoard,
-    group: "system",
     keywords: ["hardware", "cpu", "yj"],
   },
   {
     key: "hackintosh",
     label: FEATURE_LABELS.hackintosh,
     icon: MonitorCheck,
-    group: "system",
     keywords: [
       "hackintosh",
       "opencore",
@@ -427,7 +383,6 @@ const FEATURES: readonly FeatureItem[] = [
     key: "cleanup",
     label: FEATURE_LABELS.cleanup,
     icon: Sparkles,
-    group: "system",
     keywords: [
       "cleanup",
       "clean",
@@ -447,14 +402,12 @@ const FEATURES: readonly FeatureItem[] = [
     key: "apps",
     label: FEATURE_LABELS.apps,
     icon: AppWindow,
-    group: "system",
     keywords: ["app", "application", "uninstall", "package", "yj"],
   },
   {
     key: "tools",
     label: FEATURE_LABELS.tools,
     icon: Wrench,
-    group: "system",
     keywords: [
       "tools",
       "cli",
@@ -475,21 +428,18 @@ const FEATURES: readonly FeatureItem[] = [
     key: "permissions",
     label: "权限矩阵",
     icon: ShieldCheck,
-    group: "system",
     keywords: ["permission", "tcc", "qx"],
   },
   {
     key: "certificates",
     label: "本机证书",
     icon: BadgeCheck,
-    group: "system",
     keywords: ["cert", "certificate", "ssl", "tls", "ca", "keychain", "zs"],
   },
   {
     key: "password-vault",
     label: FEATURE_LABELS["password-vault"],
     icon: FileLock2,
-    group: "system",
     keywords: [
       "password",
       "vault",
@@ -508,7 +458,6 @@ const FEATURES: readonly FeatureItem[] = [
     key: "self-inspect",
     label: FEATURE_LABELS["self-inspect"],
     icon: ScanSearch,
-    group: "system",
     keywords: [
       "self",
       "inspect",
@@ -527,16 +476,23 @@ const FEATURES: readonly FeatureItem[] = [
     key: "hosts",
     label: "主机设置",
     icon: Server,
-    group: "system",
     keywords: ["host", "lan", "scan", "server", "zj"],
   },
 ]
 
+export const SIDEBAR_FEATURE_BY_KEY = new Map<FeatureKey, FeatureItem>(
+  SIDEBAR_FEATURES.map((item) => [item.key, item])
+)
+
 type AppSidebarProps = {
   active: FeatureKey
   onSelect: (key: FeatureKey) => void
-  /** 当前主机启用的功能集合；缺省时展示全部。 */
+  /** 当前主机启用的功能集合；缺省时视为全部可用。 */
   enabledFeatures?: ReadonlySet<FeatureKey>
+  /** 当前主机的完整功能能力列表（用于「不可用」组展示原因）。 */
+  featureCapabilities?: readonly FeatureCapability[]
+  /** 全局统一菜单分组与顺序（来自 /api/global/menu-layout）。 */
+  menuLayout?: GlobalMenuLayout
   /** 主机切换区，显示在 logo 下方 */
   hostSlot?: ReactNode
   /** 侧边栏底部工具条插槽 */
@@ -547,6 +503,8 @@ export const AppSidebar = ({
   active,
   onSelect,
   enabledFeatures,
+  featureCapabilities,
+  menuLayout,
   hostSlot,
   footerSlot,
 }: AppSidebarProps) => {
@@ -566,20 +524,66 @@ export const AppSidebar = ({
   const trimmedQuery = searchQuery.trim().toLowerCase()
   const searching = trimmedQuery.length > 0
 
-  const visibleFeatures = enabledFeatures
-    ? FEATURES.filter((item) => enabledFeatures.has(item.key))
-    : FEATURES
+  const capabilityMap = useMemo(() => {
+    const map = new Map<FeatureKey, FeatureCapability>()
+    for (const cap of featureCapabilities ?? []) {
+      map.set(cap.key, cap)
+    }
+    return map
+  }, [featureCapabilities])
 
-  const filteredItems = searching
-    ? visibleFeatures.filter(
-        (item) =>
-          item.label.toLowerCase().includes(trimmedQuery) ||
-          item.key.toLowerCase().includes(trimmedQuery) ||
-          item.keywords.some((kw) => kw.toLowerCase().includes(trimmedQuery))
-      )
-    : visibleFeatures
+  const normalizedLayout = useMemo(
+    () =>
+      normalizeMenuLayout(
+        menuLayout
+          ? {
+              pinned: menuLayout.pinned,
+              other: menuLayout.other,
+              updatedAt: menuLayout.updatedAt,
+            }
+          : undefined
+      ),
+    [menuLayout]
+  )
 
-  const toggleGroup = (groupId: SidebarGroupId): void => {
+  const { pinnedItems, otherItems, unavailableItems } = useMemo(() => {
+    const pinned: FeatureItem[] = []
+    const other: FeatureItem[] = []
+    const unavailable: FeatureItem[] = []
+
+    const pushItem = (key: FeatureKey, target: FeatureItem[]) => {
+      const item = SIDEBAR_FEATURE_BY_KEY.get(key)
+      if (!item) return
+      if (
+        trimmedQuery.length > 0 &&
+        !item.label.toLowerCase().includes(trimmedQuery) &&
+        !item.key.toLowerCase().includes(trimmedQuery) &&
+        !item.keywords.some((kw) => kw.toLowerCase().includes(trimmedQuery))
+      ) {
+        return
+      }
+      if (!enabledFeatures || enabledFeatures.has(key)) {
+        target.push(item)
+      } else {
+        unavailable.push(item)
+      }
+    }
+
+    for (const key of normalizedLayout.pinned) {
+      pushItem(key, pinned)
+    }
+    for (const key of normalizedLayout.other) {
+      pushItem(key, other)
+    }
+
+    return {
+      pinnedItems: pinned,
+      otherItems: other,
+      unavailableItems: unavailable,
+    }
+  }, [normalizedLayout, enabledFeatures, trimmedQuery])
+
+  const toggleGroup = (groupId: "other" | "unavailable"): void => {
     setCollapsedGroups((prev) => {
       const next = prev.includes(groupId)
         ? prev.filter((id) => id !== groupId)
@@ -593,6 +597,15 @@ export const AppSidebar = ({
     onSelect(key)
     if (isMobile) setOpenMobile(false)
   }
+
+  const activeInOther = otherItems.some((item) => item.key === active)
+  const otherExpanded =
+    searching || activeInOther || !collapsedGroups.includes("other")
+  const unavailableExpanded =
+    searching || !collapsedGroups.includes("unavailable")
+
+  const totalMatches =
+    pinnedItems.length + otherItems.length + unavailableItems.length
 
   return (
     <>
@@ -633,31 +646,58 @@ export const AppSidebar = ({
         </SidebarHeader>
 
         <SidebarContent>
-          {searching && filteredItems.length === 0 ? (
+          {searching && totalMatches === 0 ? (
             <div className="px-4 py-6 text-center text-xs text-muted-foreground">
               未找到匹配「{searchQuery.trim()}」的功能
             </div>
           ) : null}
 
-          {GROUPS.map((group) => {
-            const items = filteredItems.filter(
-              (item) => item.group === group.id
-            )
-            if (items.length === 0) return null
+          {/* 1. 常用组：常驻展开，不提供折叠功能 */}
+          {pinnedItems.length > 0 ? (
+            <SidebarGroup>
+              <SidebarGroupLabel>常用</SidebarGroupLabel>
+              <SidebarMenu>
+                {pinnedItems.map((feature) => (
+                  <SidebarMenuItem key={feature.key}>
+                    <SidebarMenuButton
+                      isActive={active === feature.key}
+                      tooltip={feature.label}
+                      onClick={() => handleSelectFeature(feature.key)}
+                    >
+                      <feature.icon />
+                      <Highlight query={searchQuery} inheritColor>
+                        {feature.label}
+                      </Highlight>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroup>
+          ) : null}
 
-            const activeInGroup = items.some((item) => item.key === active)
-            const expanded =
-              searching ||
-              !group.collapsible ||
-              activeInGroup ||
-              !collapsedGroups.includes(group.id)
-
-            if (!group.collapsible) {
-              return (
-                <SidebarGroup key={group.id}>
-                  <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+          {/* 2. 不常用组：默认折叠，可展开 */}
+          {otherItems.length > 0 ? (
+            <Collapsible
+              open={otherExpanded}
+              onOpenChange={() => {
+                if (!searching) toggleGroup("other")
+              }}
+            >
+              <SidebarGroup>
+                <SidebarGroupLabel
+                  render={
+                    <CollapsibleTrigger className="flex w-full cursor-pointer items-center justify-between pr-1 hover:text-foreground">
+                      <span>不常用（{otherItems.length}）</span>
+                      <ChevronRight
+                        aria-hidden="true"
+                        className={`size-3.5 transition-transform ${otherExpanded ? "rotate-90" : ""}`}
+                      />
+                    </CollapsibleTrigger>
+                  }
+                />
+                <CollapsibleContent>
                   <SidebarMenu>
-                    {items.map((feature) => (
+                    {otherItems.map((feature) => (
                       <SidebarMenuItem key={feature.key}>
                         <SidebarMenuButton
                           isActive={active === feature.key}
@@ -672,38 +712,45 @@ export const AppSidebar = ({
                       </SidebarMenuItem>
                     ))}
                   </SidebarMenu>
-                </SidebarGroup>
-              )
-            }
+                </CollapsibleContent>
+              </SidebarGroup>
+            </Collapsible>
+          ) : null}
 
-            return (
-              <Collapsible
-                key={group.id}
-                open={expanded}
-                onOpenChange={() => {
-                  if (!searching) toggleGroup(group.id)
-                }}
-              >
-                <SidebarGroup>
-                  <SidebarGroupLabel
-                    render={
-                      <CollapsibleTrigger className="flex w-full cursor-pointer items-center justify-between pr-1 hover:text-foreground">
-                        <span>{group.label}</span>
-                        <ChevronRight
-                          aria-hidden="true"
-                          className={`size-3.5 transition-transform ${expanded ? "rotate-90" : ""}`}
-                        />
-                      </CollapsibleTrigger>
-                    }
-                  />
-                  <CollapsibleContent>
-                    <SidebarMenu>
-                      {items.map((feature) => (
+          {/* 3. 不可用组：自动归集当前主机没有对应服务或不可用的功能，默认折叠 */}
+          {unavailableItems.length > 0 ? (
+            <Collapsible
+              open={unavailableExpanded}
+              onOpenChange={() => {
+                if (!searching) toggleGroup("unavailable")
+              }}
+            >
+              <SidebarGroup>
+                <SidebarGroupLabel
+                  render={
+                    <CollapsibleTrigger className="flex w-full cursor-pointer items-center justify-between pr-1 text-muted-foreground hover:text-foreground">
+                      <span>不可用（{unavailableItems.length}）</span>
+                      <ChevronRight
+                        aria-hidden="true"
+                        className={`size-3.5 transition-transform ${unavailableExpanded ? "rotate-90" : ""}`}
+                      />
+                    </CollapsibleTrigger>
+                  }
+                />
+                <CollapsibleContent>
+                  <SidebarMenu>
+                    {unavailableItems.map((feature) => {
+                      const reason =
+                        capabilityMap.get(feature.key)?.reason ??
+                        "当前主机暂未安装或未开启该服务"
+                      return (
                         <SidebarMenuItem key={feature.key}>
                           <SidebarMenuButton
-                            isActive={active === feature.key}
-                            tooltip={feature.label}
-                            onClick={() => handleSelectFeature(feature.key)}
+                            disabled
+                            aria-disabled="true"
+                            tooltip={`${feature.label}：${reason}`}
+                            title={`${feature.label}：${reason}`}
+                            className="cursor-not-allowed opacity-50"
                           >
                             <feature.icon />
                             <Highlight query={searchQuery} inheritColor>
@@ -711,13 +758,13 @@ export const AppSidebar = ({
                             </Highlight>
                           </SidebarMenuButton>
                         </SidebarMenuItem>
-                      ))}
-                    </SidebarMenu>
-                  </CollapsibleContent>
-                </SidebarGroup>
-              </Collapsible>
-            )
-          })}
+                      )
+                    })}
+                  </SidebarMenu>
+                </CollapsibleContent>
+              </SidebarGroup>
+            </Collapsible>
+          ) : null}
         </SidebarContent>
         {footerSlot}
       </Sidebar>

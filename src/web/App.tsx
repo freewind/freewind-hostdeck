@@ -69,6 +69,7 @@ import {
   type GlobalPageKey,
   resolveGlobalPageKey,
 } from "@web/features/global/pages"
+import { useGlobalMenuLayout } from "@web/features/global/queries"
 import { GooglePage } from "@web/features/google/GooglePage"
 import { HackintoshPage } from "@web/features/hackintosh/HackintoshPage"
 import { HardwarePage } from "@web/features/hardware/HardwarePage"
@@ -474,6 +475,7 @@ export const App = () => {
     !showGlobalView,
     scopedQueryClient
   )
+  const { menuLayoutQuery } = useGlobalMenuLayout()
   const enabledFeatures = useMemo(() => {
     const list = serverConfigQuery.data?.features
     if (!list) return undefined
@@ -663,6 +665,8 @@ export const App = () => {
               active={effectiveFeature}
               onSelect={selectFeature}
               enabledFeatures={enabledFeatures}
+              featureCapabilities={serverConfigQuery.data?.features}
+              menuLayout={menuLayoutQuery.data?.layout}
               hostSlot={hostTabsSlot}
               footerSlot={sidebarFooterSlot}
             />

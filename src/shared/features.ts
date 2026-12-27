@@ -86,3 +86,67 @@ export const ALWAYS_ENABLED_FEATURES: readonly FeatureKey[] = [
   "overview",
   "hosts",
 ]
+
+/** 全局菜单布局（仅存常用与不常用两组；不可用由各主机当前探测状态实时归入）。 */
+export type FeatureMenuLayout = {
+  pinned: FeatureKey[]
+  other: FeatureKey[]
+  updatedAt: number
+}
+
+export const DEFAULT_MENU_LAYOUT_PINNED: readonly FeatureKey[] = [
+  "overview",
+  "fs-index",
+  "files",
+  "processes",
+  "traffic",
+  "media",
+]
+
+export const DEFAULT_MENU_LAYOUT_OTHER: readonly FeatureKey[] =
+  FEATURE_KEYS.filter((key) => !DEFAULT_MENU_LAYOUT_PINNED.includes(key))
+
+const KNOWN_FEATURE_KEYS = new Set<string>(FEATURE_KEYS)
+
+/** 归一化菜单布局：去重、剔除未知键、把新增但未归类的功能自动补进不常用末尾。 */
+export const normalizeMenuLayout = (input?: {
+  pinned?: readonly string[]
+  other?: readonly string[]
+  updatedAt?: number
+}): FeatureMenuLayout => {
+  const seen = new Set<FeatureKey>()
+  const pinned: FeatureKey[] = []
+  const other: FeatureKey[] = []
+
+  for (const raw of input?.pinned ?? DEFAULT_MENU_LAYOUT_PINNED) {
+    if (!KNOWN_FEATURE_KEYS.has(raw)) continue
+    const key = raw as FeatureKey
+    if (seen.has(key)) continue
+    seen.add(key)
+    pinned.push(key)
+  }
+
+  for (const raw of input?.other ?? DEFAULT_MENU_LAYOUT_OTHER) {
+    if (!KNOWN_FEATURE_KEYS.has(raw)) continue
+    const key = raw as FeatureKey
+    if (seen.has(key)) continue
+    seen.add(key)
+    other.push(key)
+  }
+
+  for (const key of FEATURE_KEYS) {
+    if (!seen.has(key)) {
+      seen.add(key)
+      other.push(key)
+    }
+  }
+
+  return {
+    pinned,
+    other,
+    updatedAt:
+      typeof input?.updatedAt === "number" && Number.isFinite(input.updatedAt)
+        ? Math.floor(input.updatedAt)
+        : 0,
+  }
+}

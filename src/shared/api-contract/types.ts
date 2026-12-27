@@ -1473,6 +1473,9 @@ import type {
   GlobalHostDiskSchema,
   GlobalHostSecuritySummarySchema,
   GlobalHostSnapshotSchema,
+  GlobalMenuLayoutResponseSchema,
+  GlobalMenuLayoutSchema,
+  GlobalMenuLayoutSyncFailureSchema,
   GlobalNetworkHostSchema,
   GlobalNetworkInterfaceSummarySchema,
   GlobalNetworkResponseSchema,
@@ -1500,6 +1503,8 @@ import type {
   SelfDeployTargetProgressSchema,
   SelfDeployTargetStatusSchema,
   SpeedtestTransferSchema,
+  UpdateGlobalMenuLayoutBodySchema,
+  UpdateGlobalMenuLayoutResponseSchema,
 } from "./schemas/global"
 
 export type GlobalAlertSeverity = z.infer<typeof GlobalAlertSeveritySchema>
@@ -1584,6 +1589,19 @@ export type GlobalDataSyncTargetResult = z.infer<
 >
 export type GlobalDataSyncExecuteResult = z.infer<
   typeof GlobalDataSyncExecuteResultSchema
+>
+export type GlobalMenuLayout = z.infer<typeof GlobalMenuLayoutSchema>
+export type GlobalMenuLayoutResponse = z.infer<
+  typeof GlobalMenuLayoutResponseSchema
+>
+export type UpdateGlobalMenuLayoutBody = z.infer<
+  typeof UpdateGlobalMenuLayoutBodySchema
+>
+export type GlobalMenuLayoutSyncFailure = z.infer<
+  typeof GlobalMenuLayoutSyncFailureSchema
+>
+export type UpdateGlobalMenuLayoutResponse = z.infer<
+  typeof UpdateGlobalMenuLayoutResponseSchema
 >
 
 import type {

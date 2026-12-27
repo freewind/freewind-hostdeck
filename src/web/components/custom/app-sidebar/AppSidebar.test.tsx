@@ -33,7 +33,7 @@ describe("AppSidebar", () => {
     cleanup()
   })
 
-  it("支持分组展示、顶部搜索命中高亮与关闭按钮", () => {
+  it("按三组展示：常用常驻不可折叠、不常用默认折叠、支持搜索高亮", () => {
     const onSelect = vi.fn()
 
     render(
@@ -42,12 +42,16 @@ describe("AppSidebar", () => {
       </SidebarProvider>
     )
 
-    // 分组标题与合并后的媒体库入口存在，不再拆成三个独立页面
+    // 常用组常驻展开且没有折叠按钮
     expect(screen.getByText("常用")).toBeTruthy()
     expect(screen.getByText("媒体库")).toBeTruthy()
-    expect(screen.queryByText("图片相册")).toBeNull()
-    expect(screen.queryByText("视频库")).toBeNull()
-    expect(screen.queryByText("音乐播放器")).toBeNull()
+    expect(screen.queryByRole("button", { name: /^常用/ })).toBeNull()
+    // 原来细分的分组已移除
+    expect(screen.queryByText("AI 与模型")).toBeNull()
+    expect(screen.queryByText("网络与服务")).toBeNull()
+    expect(screen.queryByText("系统与运维")).toBeNull()
+    // 不常用组默认折叠
+    expect(screen.getByRole("button", { name: /^不常用（/ })).toBeTruthy()
 
     // 搜索过滤与命中高亮（<mark>）
     const searchInput = screen.getByPlaceholderText("搜索功能…")
@@ -58,14 +62,11 @@ describe("AppSidebar", () => {
     expect(marks[0]?.textContent).toBe("媒体")
     expect(screen.queryByText("FRP 内网穿透")).toBeNull()
 
-    // 点选命中项触发回调
     fireEvent.click(screen.getByRole("button", { name: /媒体库/ }))
     expect(onSelect).toHaveBeenCalledWith("media")
 
-    // 清空搜索恢复展示（常用与分组标题可见）
     fireEvent.click(screen.getByRole("button", { name: "清空搜索" }))
     expect(screen.getByText("文件管理")).toBeTruthy()
-    expect(screen.getByText("网络与服务")).toBeTruthy()
   })
 
   it("不再提供独立的磁盘管理入口，搜索「磁盘」命中文件管理", () => {
@@ -86,31 +87,39 @@ describe("AppSidebar", () => {
     expect(onSelect).toHaveBeenCalledWith("files")
   })
 
-  it("按 enabledFeatures 过滤未启用功能并隐藏空分组", () => {
+  it("按全局 menuLayout 排序，且不论常用还是不常用，未启用功能自动落入底部「不可用」组", () => {
     render(
       <SidebarProvider>
         <AppSidebar
           active="overview"
           onSelect={vi.fn()}
           enabledFeatures={new Set(["overview", "files", "flclash", "hosts"])}
+          menuLayout={{
+            pinned: ["overview", "media", "files"],
+            other: ["flclash", "hosts", "docker"],
+            updatedAt: 1000,
+          }}
         />
       </SidebarProvider>
     )
 
+    // 常用组仅留可用的概览与文件管理
     expect(screen.getByText("概览")).toBeTruthy()
     expect(screen.getByText("文件管理")).toBeTruthy()
-    expect(screen.getByText("网络与服务")).toBeTruthy()
-    fireEvent.click(screen.getByText("网络与服务"))
-    expect(screen.getByText("Mihomo/FLClash")).toBeTruthy()
-    expect(screen.getByText("系统与运维")).toBeTruthy()
-    fireEvent.click(screen.getByText("系统与运维"))
-    expect(screen.getByText("主机设置")).toBeTruthy()
-    expect(screen.queryByText("权限矩阵")).toBeNull()
-    expect(screen.queryByText("Docker")).toBeNull()
-    // 未启用的媒体库与全组被禁用的 AI 与模型不再展示
     expect(screen.queryByText("媒体库")).toBeNull()
-    expect(screen.queryByText("AI 与模型")).toBeNull()
+
+    // 展开不常用组
+    fireEvent.click(screen.getByRole("button", { name: /^不常用（2）/ }))
+    expect(screen.getByText("Mihomo/FLClash")).toBeTruthy()
+    expect(screen.getByText("主机设置")).toBeTruthy()
+
+    // 原先放在常用的媒体库与不常用的 Docker 都自动落到「不可用」组
+    const unavailableBtn = screen.getByRole("button", { name: /^不可用（/ })
+    fireEvent.click(unavailableBtn)
+    expect(screen.getByText("媒体库")).toBeTruthy()
+    expect(screen.getByText("Docker")).toBeTruthy()
   })
+
   it("直接使用 UI Library 原生 Sidebar 与 SidebarInset，并支持 ResizeHandle 调宽", () => {
     render(
       <SidebarProvider defaultOpen>

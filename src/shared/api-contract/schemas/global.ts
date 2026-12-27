@@ -554,3 +554,32 @@ export const GlobalDataSyncExecuteResultSchema = z.object({
   finishedAt: z.number().int(),
   targets: z.array(GlobalDataSyncTargetResultSchema),
 })
+
+export const GlobalMenuLayoutSchema = z.object({
+  pinned: z.array(z.string()),
+  other: z.array(z.string()),
+  updatedAt: z.number().int().nonnegative(),
+})
+
+export const GlobalMenuLayoutResponseSchema = z.object({
+  layout: GlobalMenuLayoutSchema,
+})
+
+export const UpdateGlobalMenuLayoutBodySchema = z.object({
+  pinned: z.array(z.string()),
+  other: z.array(z.string()),
+  /** 由其他节点同步写入时为 true，避免广播死循环。 */
+  fromSync: z.boolean().optional(),
+})
+
+export const GlobalMenuLayoutSyncFailureSchema = z.object({
+  hostId: z.string(),
+  name: z.string(),
+  reason: z.string(),
+})
+
+export const UpdateGlobalMenuLayoutResponseSchema = z.object({
+  layout: GlobalMenuLayoutSchema,
+  syncedHosts: z.array(z.string()),
+  failedHosts: z.array(GlobalMenuLayoutSyncFailureSchema),
+})

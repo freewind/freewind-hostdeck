@@ -8,6 +8,11 @@ import { collectGlobalDataSync, executeGlobalDataSync } from "./data-sync"
 import { collectGlobalFeatures } from "./features"
 import { collectGlobalFsIndex } from "./fs-index"
 import { collectGlobalHardware } from "./hardware"
+import {
+  type GlobalMenuLayoutStore,
+  getGlobalMenuLayoutStore,
+  syncMenuLayoutToRemotes,
+} from "./menu-layout"
 import { collectGlobalNetwork } from "./network"
 import { collectGlobalPorts } from "./ports"
 import {
@@ -28,9 +33,11 @@ export const createGlobalApp = (
   options?: {
     passwordVaultFileOverride?: string
     lanScanner?: LanScanController
+    menuLayoutStore?: GlobalMenuLayoutStore
   }
 ) => {
   const scanner = options?.lanScanner ?? getLanScanner()
+  const menuLayoutStore = options?.menuLayoutStore ?? getGlobalMenuLayoutStore()
   return createDomainApp()
     .openapi(globalRoutes.overview, async (c) => {
       try {
@@ -190,6 +197,32 @@ export const createGlobalApp = (
           return c.json(outcome.data, 200)
         }
         return c.json({ message: outcome.message }, outcome.status)
+      } catch (error) {
+        return c.json({ message: describeError(error) }, 500)
+      }
+    })
+    .openapi(globalRoutes.menuLayoutGet, (c) => {
+      try {
+        return c.json({ layout: menuLayoutStore.getLayout() }, 200)
+      } catch (error) {
+        return c.json({ message: describeError(error) }, 500)
+      }
+    })
+    .openapi(globalRoutes.menuLayoutUpdate, async (c) => {
+      const body = c.req.valid("json")
+      try {
+        const layout = menuLayoutStore.saveLayout({
+          pinned: body.pinned,
+          other: body.other,
+        })
+        if (body.fromSync) {
+          return c.json({ layout, syncedHosts: [], failedHosts: [] }, 200)
+        }
+        const { syncedHosts, failedHosts } = await syncMenuLayoutToRemotes(
+          hostStore,
+          layout
+        )
+        return c.json({ layout, syncedHosts, failedHosts }, 200)
       } catch (error) {
         return c.json({ message: describeError(error) }, 500)
       }

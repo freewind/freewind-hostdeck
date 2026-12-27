@@ -3,6 +3,7 @@ import type {
   GlobalAlertAction,
   GlobalDataSyncExecuteBody,
   GlobalSelfDeploySyncBody,
+  UpdateGlobalMenuLayoutBody,
 } from "@shared/api-contract"
 import {
   buildSelfDeployBundleOnHost,
@@ -11,6 +12,7 @@ import {
   fetchGlobalFeatures,
   fetchGlobalFsIndex,
   fetchGlobalHardware,
+  fetchGlobalMenuLayout,
   fetchGlobalNetwork,
   fetchGlobalOverview,
   fetchGlobalPorts,
@@ -24,6 +26,7 @@ import {
   setFsIndexMountDecision,
   startGlobalSelfDeploySync,
   unbanFail2banIpOnHost,
+  updateGlobalMenuLayout,
 } from "@shared/client-api"
 import { describeError } from "@shared/format"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -37,6 +40,7 @@ export const globalKeys = {
   services: ["global", "services"] as const,
   network: ["global", "network"] as const,
   features: ["global", "features"] as const,
+  menuLayout: ["global", "menu-layout"] as const,
   fsIndex: ["global", "fs-index"] as const,
   tools: ["global", "tools"] as const,
   topology: ["global", "topology"] as const,
@@ -357,4 +361,40 @@ export const useGlobalDataSync = () => {
     executeMutation,
     refresh,
   }
+}
+
+export const useGlobalMenuLayout = () => {
+  const queryClient = useQueryClient()
+
+  const menuLayoutQuery = useQuery({
+    queryKey: globalKeys.menuLayout,
+    queryFn: fetchGlobalMenuLayout,
+    staleTime: 60_000,
+    retry: 1,
+  })
+
+  const updateMutation = useMutation({
+    mutationFn: (body: UpdateGlobalMenuLayoutBody) =>
+      updateGlobalMenuLayout(body),
+    onSuccess: (res) => {
+      queryClient.setQueryData(globalKeys.menuLayout, { layout: res.layout })
+      if (res.failedHosts.length === 0) {
+        const synced = res.syncedHosts.length
+        toast.success(
+          synced > 0
+            ? `已保存全局菜单布局并同步到 ${synced} 台主机`
+            : "已保存全局菜单布局"
+        )
+      } else {
+        toast.warning(
+          `已保存（同步成功 ${res.syncedHosts.length} 台，失败/跳过 ${res.failedHosts.length} 台）`
+        )
+      }
+    },
+    onError: (error) => {
+      toast.error(describeError(error))
+    },
+  })
+
+  return { menuLayoutQuery, updateMutation }
 }

@@ -5,6 +5,7 @@ import type {
   GlobalFeaturesResponse,
   GlobalFsIndexResponse,
   GlobalHardwareResponse,
+  GlobalMenuLayoutResponse,
   GlobalNetworkResponse,
   GlobalOverview,
   GlobalPortsResponse,
@@ -17,6 +18,8 @@ import type {
   SelfDeployJob,
   SelfDeployJobNullable,
   SelfDeployNodeInfo,
+  UpdateGlobalMenuLayoutBody,
+  UpdateGlobalMenuLayoutResponse,
 } from "@shared/api-contract"
 import { createDomainClient, unwrapResponse } from "./client"
 
@@ -114,4 +117,17 @@ export const executeGlobalDataSync = async (
 ): Promise<GlobalDataSyncExecuteResult> =>
   unwrapResponse<GlobalDataSyncExecuteResult>(
     await globalApi.api.global["data-sync"].execute.$post({ json: body })
+  )
+
+export const fetchGlobalMenuLayout =
+  async (): Promise<GlobalMenuLayoutResponse> =>
+    unwrapResponse<GlobalMenuLayoutResponse>(
+      await globalApi.api.global["menu-layout"].$get()
+    )
+
+export const updateGlobalMenuLayout = async (
+  body: UpdateGlobalMenuLayoutBody
+): Promise<UpdateGlobalMenuLayoutResponse> =>
+  unwrapResponse<UpdateGlobalMenuLayoutResponse>(
+    await globalApi.api.global["menu-layout"].$put({ json: body })
   )

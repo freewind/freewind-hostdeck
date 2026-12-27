@@ -9,6 +9,7 @@ import {
   GlobalFeaturesResponseSchema,
   GlobalFsIndexResponseSchema,
   GlobalHardwareResponseSchema,
+  GlobalMenuLayoutResponseSchema,
   GlobalNetworkResponseSchema,
   GlobalOverviewSchema,
   GlobalPortsResponseSchema,
@@ -21,6 +22,8 @@ import {
   SelfDeployJobNullableSchema,
   SelfDeployJobSchema,
   SelfDeployNodeInfoSchema,
+  UpdateGlobalMenuLayoutBodySchema,
+  UpdateGlobalMenuLayoutResponseSchema,
 } from "../schemas/global"
 
 export const globalRoutes = {
@@ -376,6 +379,53 @@ export const globalRoutes = {
       },
       502: {
         description: "读取源主机失败",
+        content: { "application/json": { schema: ApiErrorSchema } },
+      },
+      500: {
+        description: "服务内部错误",
+        content: { "application/json": { schema: ApiErrorSchema } },
+      },
+    },
+  }),
+  menuLayoutGet: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.globalMenuLayout),
+    tags: ["global"],
+    summary: "获取全局统一菜单分组与顺序（常用 / 不常用）",
+    responses: {
+      200: {
+        description: "成功",
+        content: {
+          "application/json": { schema: GlobalMenuLayoutResponseSchema },
+        },
+      },
+      500: {
+        description: "服务内部错误",
+        content: { "application/json": { schema: ApiErrorSchema } },
+      },
+    },
+  }),
+  menuLayoutUpdate: createRoute({
+    method: "put",
+    path: toOpenApiPath(ApiPath.globalMenuLayout),
+    tags: ["global"],
+    summary: "保存全局统一菜单分组与顺序并同步到全部启用主机",
+    request: {
+      body: {
+        content: {
+          "application/json": { schema: UpdateGlobalMenuLayoutBodySchema },
+        },
+      },
+    },
+    responses: {
+      200: {
+        description: "已保存并完成跨主机同步汇总",
+        content: {
+          "application/json": { schema: UpdateGlobalMenuLayoutResponseSchema },
+        },
+      },
+      400: {
+        description: "参数错误",
         content: { "application/json": { schema: ApiErrorSchema } },
       },
       500: {
