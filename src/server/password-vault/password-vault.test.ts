@@ -89,6 +89,13 @@ describe("password-vault endpoints", () => {
     })
     expect(conflictNone.status).toBe(409)
 
+    // 已有文件时省略 If-Match 应 409 拒绝无条件覆盖
+    const conflictMissing = await app.request("/api/password-vault", {
+      method: "PUT",
+      body: sampleEncrypted("payload-v2"),
+    })
+    expect(conflictMissing.status).toBe(409)
+
     // 过期 ETag 应 409
     const conflictOld = await app.request("/api/password-vault", {
       method: "PUT",

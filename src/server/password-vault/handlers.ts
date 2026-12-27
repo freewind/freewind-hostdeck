@@ -139,12 +139,22 @@ export const writePasswordVaultWithIfMatch = (
     ? sha256Hex(fs.readFileSync(filePath))
     : null
 
+  if (currentExists && ifMatch === null) {
+    return {
+      ok: false,
+      status: 409,
+      message:
+        "远程已存在加密密码库文件，必须携带 If-Match ETag；日常多端同步请使用 Freewind Password App 的双向同步",
+      etag: currentEtag,
+    }
+  }
+
   if (ifMatch !== null) {
     if (ifMatch === "none" && currentExists) {
       return {
         ok: false,
         status: 409,
-        message: "远程已存在密码库文件，请先拉取合并",
+        message: "远程已存在密码库文件，请先读取最新 ETag 或执行双向同步",
         etag: currentEtag,
       }
     }
@@ -152,7 +162,7 @@ export const writePasswordVaultWithIfMatch = (
       return {
         ok: false,
         status: 409,
-        message: "远程密码库已更新，请先拉取合并",
+        message: "远程密码库已更新，请先拉取合并或执行双向同步",
         etag: currentEtag,
       }
     }

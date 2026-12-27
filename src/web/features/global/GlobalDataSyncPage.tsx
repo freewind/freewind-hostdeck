@@ -153,7 +153,10 @@ export const GlobalDataSyncPage = () => {
       .map((node) => node.id)
     const explicit = selectedTargetsByItem[item.key]
     if (explicit === undefined) {
-      return eligibleIds
+      // 默认只勾选缺失数据的目标主机，绝不默认勾选会被覆盖的已有数据主机
+      return item.hosts
+        .filter((node) => canBeTarget(node, source) && !node.exists)
+        .map((node) => node.id)
     }
     const eligibleSet = new Set(eligibleIds)
     return explicit.filter((id) => eligibleSet.has(id))
@@ -337,11 +340,11 @@ export const GlobalDataSyncPage = () => {
                         <AlertTriangle className="size-4" />
                         <AlertTitle>检测到多版本分叉</AlertTitle>
                         <AlertDescription>
-                          {item.recommendedSourceHostId
-                            ? item.key === "accounts"
-                              ? "不同主机的账号资产快照内容不一致，已按最新更新时间预选推荐源主机；执行前请核对覆盖范围（目标主机本地 Chrome 目录配置会被保留）。"
-                              : "不同主机的同步内容不一致。无法自动合并，已按最新更新时间预选推荐源主机；执行前请核对并确认覆盖范围。"
-                            : "不同主机存在同时间或无明确新旧顺序的分叉版本。请先手动选择要作为基准的源主机，再勾选目标主机同步。"}
+                          {item.key === "password-vault"
+                            ? "不同主机的密码库密文不一致且为端到端加密，HostDeck 无法解密合并。请先在 Freewind Password 桌面端和手机端分别点击「立即同步」完成条目级双向合并；在此处覆盖会丢失另一台主机未同步的记录。已取消自动推荐源主机与默认覆盖勾选。"
+                            : item.key === "accounts"
+                              ? "不同主机的账号资产快照内容不一致，无法自动合并，已取消自动推荐源主机与默认覆盖勾选。请先核对覆盖范围后再手动选择源主机与目标主机（目标主机本地 Chrome 目录配置会被保留）。"
+                              : "不同主机的同步内容不一致，无法自动合并，已取消自动推荐源主机与默认覆盖勾选。请先核对覆盖范围后再手动选择源主机与目标主机。"}
                         </AlertDescription>
                       </Alert>
                     ) : null}
@@ -706,6 +709,14 @@ export const GlobalDataSyncPage = () => {
                       </span>
                     ))}
                   </span>
+                  {confirmPayload.itemKey === "password-vault" &&
+                  overwriteCount > 0 ? (
+                    <span className="block font-medium text-destructive">
+                      提醒：密码库密文不会在 HostDeck
+                      自动合并。日常多端同步请先在 Freewind Password App
+                      内点「立即同步」，避免覆盖丢失另一台设备尚未同步的记录。
+                    </span>
+                  ) : null}
                   <span className="block">
                     服务端会再次核对源与每台目标的
                     ETag；确认后若任一主机文件发生变化，将拒绝覆盖该主机并返回冲突。

@@ -153,7 +153,8 @@ describe("global data-sync (password-vault)", () => {
     })
     const item = diverged.items[0]
     expect(item?.status).toBe("diverged")
-    expect(item?.recommendedSourceHostId).toBe("local")
+    // 分叉时不按修改时间自动推荐源主机
+    expect(item?.recommendedSourceHostId).toBeNull()
 
     // 源 ETag 不匹配时拒绝执行（409），目标文件不被触碰
     const staleSource = await executeGlobalDataSync(

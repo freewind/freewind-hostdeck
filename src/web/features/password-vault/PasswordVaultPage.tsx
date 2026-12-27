@@ -550,14 +550,21 @@ export const PasswordVaultPage = () => {
 
                   <div className="rounded-md border p-2.5 text-muted-foreground">
                     <p>
+                      日常多端同步请在 Freewind Password 桌面端 / 手机端点击
+                      <strong className="text-foreground">「立即同步」</strong>
+                      （按条目双向合并）。本页面的「上传 /
+                      覆盖密文」仅用于手动备份恢复或替换，直接覆盖不会合并未同步改动。
+                    </p>
+                    <p className="mt-1">
                       元信息端点：
                       <span className="break-all font-mono text-foreground">
                         GET {syncEndpoints.metaPath}
                       </span>
                     </p>
                     <p className="mt-1">
-                      上传支持 <span className="font-mono">If-Match</span>{" "}
-                      乐观锁；覆盖前服务端会自动保留旧版本为{" "}
+                      上传强制要求 <span className="font-mono">If-Match</span>{" "}
+                      乐观锁（覆盖已有文件未传时返回
+                      409）；覆盖前服务端会自动保留旧版本为{" "}
                       <span className="font-mono">.bak</span>。
                     </p>
                   </div>

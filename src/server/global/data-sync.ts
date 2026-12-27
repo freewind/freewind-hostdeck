@@ -90,26 +90,12 @@ const summarizeSyncStatus = (
   const distinctEtags = new Set(existing.map((node) => node.etag))
   const hasMissing = usable.some((node) => !node.exists)
 
-  // 按 updatedAt 降序找最新时间戳；若同时间出现不同摘要分叉，不替用户擅自推荐
-  const withTime = existing.map((node) => ({
-    node,
-    ms: node.updatedAt ? Date.parse(node.updatedAt) : Number.NaN,
-  }))
-  const maxMs = withTime.reduce(
-    (max, item) => (Number.isFinite(item.ms) && item.ms > max ? item.ms : max),
-    -1
-  )
-  const newest =
-    maxMs >= 0
-      ? withTime.filter((item) => item.ms === maxMs).map((item) => item.node)
-      : existing
-  const newestEtags = new Set(newest.map((node) => node.etag))
-  const recommendedSourceHostId =
-    newestEtags.size === 1 ? (newest[0]?.id ?? null) : null
-
+  // 分叉时绝不按文件修改时间自动推荐源主机，避免误覆盖另一台主机未合并的数据
   if (distinctEtags.size > 1) {
-    return { status: "diverged", recommendedSourceHostId }
+    return { status: "diverged", recommendedSourceHostId: null }
   }
+
+  const recommendedSourceHostId = existing[0]?.id ?? null
   if (hasMissing) {
     return { status: "partial", recommendedSourceHostId }
   }
