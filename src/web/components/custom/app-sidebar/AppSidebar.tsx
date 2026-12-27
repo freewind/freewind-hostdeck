@@ -823,11 +823,11 @@ export const AppSidebar = ({
                       return (
                         <SidebarMenuItem key={feature.key}>
                           <SidebarMenuButton
-                            disabled
-                            aria-disabled="true"
+                            isActive={active === feature.key}
                             tooltip={`${feature.label}：${reason}`}
                             title={`${feature.label}：${reason}`}
-                            className="cursor-not-allowed opacity-50"
+                            className="opacity-50"
+                            onClick={() => handleSelectFeature(feature.key)}
                           >
                             <feature.icon />
                             <Highlight query={searchQuery} inheritColor>

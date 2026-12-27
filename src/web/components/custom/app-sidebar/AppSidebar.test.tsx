@@ -87,12 +87,14 @@ describe("AppSidebar", () => {
     expect(onSelect).toHaveBeenCalledWith("files")
   })
 
-  it("按全局 menuLayout 排序，且不论常用还是不常用，未启用功能自动落入底部「不可用」组", () => {
+  it("按全局 menuLayout 排序，且不论常用还是不常用，未启用功能自动落入底部「不可用」组但仍可点击打开", () => {
+    const onSelect = vi.fn()
+
     render(
       <SidebarProvider>
         <AppSidebar
           active="overview"
-          onSelect={vi.fn()}
+          onSelect={onSelect}
           enabledFeatures={new Set(["overview", "files", "flclash", "hosts"])}
           menuLayout={{
             pinned: ["overview", "media", "files"],
@@ -113,11 +115,17 @@ describe("AppSidebar", () => {
     expect(screen.getByText("Mihomo/FLClash")).toBeTruthy()
     expect(screen.getByText("主机设置")).toBeTruthy()
 
-    // 原先放在常用的媒体库与不常用的 Docker 都自动落到「不可用」组
+    // 原先放在常用的媒体库与不常用的 Docker 都自动落到「不可用」组，且仍可点击打开
     const unavailableBtn = screen.getByRole("button", { name: /^不可用（/ })
     fireEvent.click(unavailableBtn)
-    expect(screen.getByText("媒体库")).toBeTruthy()
-    expect(screen.getByText("Docker")).toBeTruthy()
+    const mediaBtn = screen.getByRole("button", { name: "媒体库" })
+    const dockerBtn = screen.getByRole("button", { name: "Docker" })
+    expect(mediaBtn.hasAttribute("disabled")).toBe(false)
+    expect(dockerBtn.hasAttribute("disabled")).toBe(false)
+    fireEvent.click(mediaBtn)
+    fireEvent.click(dockerBtn)
+    expect(onSelect).toHaveBeenCalledWith("media")
+    expect(onSelect).toHaveBeenCalledWith("docker")
   })
 
   it("直接使用 UI Library 原生 Sidebar 与 SidebarInset，并支持 ResizeHandle 调宽", () => {

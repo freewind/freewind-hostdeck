@@ -113,7 +113,6 @@ import { XrayPage } from "@web/features/wireguard/XrayPage"
 import { ArrowLeft, ArrowRight } from "lucide-react"
 import {
   useCallback,
-  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -486,30 +485,6 @@ export const App = () => {
     return new Set(list.filter((item) => item.enabled).map((item) => item.key))
   }, [serverConfigQuery.data])
 
-  const effectiveFeature: FeatureKey =
-    feature !== "hosts" && enabledFeatures && !enabledFeatures.has(feature)
-      ? "overview"
-      : feature
-
-  useEffect(() => {
-    if (
-      !showGlobalView &&
-      feature !== "hosts" &&
-      enabledFeatures &&
-      !enabledFeatures.has(feature)
-    ) {
-      void navigate({
-        to: ".",
-        replace: true,
-        search: (prev: AppSearch) => ({
-          ...prev,
-          feature: undefined,
-          piTab: undefined,
-        }),
-      })
-    }
-  }, [enabledFeatures, feature, navigate, showGlobalView])
-
   const activeHostLabel =
     effectiveScopedHostId === LOCAL_HOST_ID
       ? hostsQuery.data?.local.displayName || "本机"
@@ -521,7 +496,7 @@ export const App = () => {
     <HostTabsBar
       overview={hostsQuery.data}
       activeHostId={syncedHostId}
-      inHostSettings={effectiveFeature === "hosts"}
+      inHostSettings={feature === "hosts"}
       onSelectHost={selectHost}
       onOpenHostSettings={() => selectFeature("hosts")}
     />
@@ -666,7 +641,7 @@ export const App = () => {
             />
           ) : (
             <AppSidebar
-              active={effectiveFeature}
+              active={feature}
               onSelect={selectFeature}
               enabledFeatures={enabledFeatures}
               featureCapabilities={serverConfigQuery.data?.features}
@@ -766,7 +741,7 @@ export const App = () => {
                   {globalPage === "data-sync" ? <GlobalDataSyncPage /> : null}
                   {globalPage === "deploy" ? <GlobalDeployPage /> : null}
                 </>
-              ) : effectiveFeature === "hosts" ? (
+              ) : feature === "hosts" ? (
                 <HostSettingsPage
                   activeHostId={syncedHostId}
                   onSelectHost={selectHost}
@@ -782,16 +757,16 @@ export const App = () => {
               ) : (
                 <QueryClientProvider client={scopedQueryClient}>
                   <HostFeatureErrorBoundary
-                    key={`${syncedHostId}:${effectiveFeature}`}
+                    key={`${syncedHostId}:${feature}`}
                     hostLabel={activeHostLabel}
-                    featureLabel={FEATURE_LABELS[effectiveFeature]}
+                    featureLabel={FEATURE_LABELS[feature]}
                     onOpenHostSettings={() => selectFeature("hosts")}
                   >
                     <div
                       key={syncedHostId}
                       className="flex min-h-0 min-w-0 flex-1 flex-col"
                     >
-                      {effectiveFeature === "overview" ? (
+                      {feature === "overview" ? (
                         <DashboardPage
                           expirySlot={
                             <div className="flex flex-wrap items-center gap-2">
@@ -828,94 +803,58 @@ export const App = () => {
                           }
                         />
                       ) : null}
-                      {effectiveFeature === "files" ? (
+                      {feature === "files" ? (
                         <FilesPage
                           onOpenCleanup={() => selectFeature("cleanup")}
                         />
                       ) : null}
-                      {effectiveFeature === "fs-index" ? <FsIndexPage /> : null}
-                      {effectiveFeature === "processes" ? (
-                        <ProcessesPage />
-                      ) : null}
-                      {effectiveFeature === "traffic" ? <TrafficPage /> : null}
-                      {effectiveFeature === "frp" ? <FrpPage /> : null}
-                      {effectiveFeature === "caddy" ? <CaddyPage /> : null}
-                      {effectiveFeature === "system-services" ? (
+                      {feature === "fs-index" ? <FsIndexPage /> : null}
+                      {feature === "processes" ? <ProcessesPage /> : null}
+                      {feature === "traffic" ? <TrafficPage /> : null}
+                      {feature === "frp" ? <FrpPage /> : null}
+                      {feature === "caddy" ? <CaddyPage /> : null}
+                      {feature === "system-services" ? (
                         <SystemServicesPage />
                       ) : null}
-                      {effectiveFeature === "schedules" ? (
-                        <SchedulesPage />
-                      ) : null}
-                      {effectiveFeature === "pi" ? <PiPage /> : null}
-                      {effectiveFeature === "pi-daemon" ? (
-                        <PiDaemonPage />
-                      ) : null}
-                      {effectiveFeature === "gemini" ? <GeminiPage /> : null}
-                      {effectiveFeature === "google" ? <GooglePage /> : null}
-                      {effectiveFeature === "flclash" ? <FlClashPage /> : null}
-                      {effectiveFeature === "docker" ? <DockerPage /> : null}
-                      {effectiveFeature === "downloads" ? (
-                        <DownloadsPage />
-                      ) : null}
-                      {effectiveFeature === "android" ? <AndroidPage /> : null}
-                      {effectiveFeature === "database" ? (
-                        <DatabasePage />
-                      ) : null}
-                      {effectiveFeature === "hardware" ? (
-                        <HardwarePage />
-                      ) : null}
-                      {effectiveFeature === "hackintosh" ? (
-                        <HackintoshPage />
-                      ) : null}
-                      {effectiveFeature === "cleanup" ? <CleanupPage /> : null}
-                      {effectiveFeature === "network" ? (
+                      {feature === "schedules" ? <SchedulesPage /> : null}
+                      {feature === "pi" ? <PiPage /> : null}
+                      {feature === "pi-daemon" ? <PiDaemonPage /> : null}
+                      {feature === "gemini" ? <GeminiPage /> : null}
+                      {feature === "google" ? <GooglePage /> : null}
+                      {feature === "flclash" ? <FlClashPage /> : null}
+                      {feature === "docker" ? <DockerPage /> : null}
+                      {feature === "downloads" ? <DownloadsPage /> : null}
+                      {feature === "android" ? <AndroidPage /> : null}
+                      {feature === "database" ? <DatabasePage /> : null}
+                      {feature === "hardware" ? <HardwarePage /> : null}
+                      {feature === "hackintosh" ? <HackintoshPage /> : null}
+                      {feature === "cleanup" ? <CleanupPage /> : null}
+                      {feature === "network" ? (
                         <NetworkPage
                           initialTab={networkTab}
                           onTabChange={selectNetworkTab}
                         />
                       ) : null}
-                      {effectiveFeature === "apps" ? <AppsPage /> : null}
-                      {effectiveFeature === "store" ? <StorePage /> : null}
-                      {effectiveFeature === "firewall" ? (
-                        <FirewallPage />
-                      ) : null}
-                      {effectiveFeature === "wireguard" ? (
-                        <WireguardPage />
-                      ) : null}
-                      {effectiveFeature === "xray" ? <XrayPage /> : null}
-                      {effectiveFeature === "hysteria2" ? (
-                        <Hysteria2Page />
-                      ) : null}
-                      {effectiveFeature === "ssh-security" ? (
-                        <SshSecurityPage />
-                      ) : null}
-                      {effectiveFeature === "mcp-servers" ? (
-                        <McpServersPage />
-                      ) : null}
-                      {effectiveFeature === "mcp-bridge" ? (
-                        <McpBridgePage />
-                      ) : null}
-                      {effectiveFeature === "ai-topics" ? (
-                        <AiTopicsPage />
-                      ) : null}
-                      {effectiveFeature === "ai-call" ? <AiCallPage /> : null}
-                      {effectiveFeature === "permissions" ? (
-                        <PermissionsPage />
-                      ) : null}
-                      {effectiveFeature === "certificates" ? (
-                        <CertificatesPage />
-                      ) : null}
-                      {effectiveFeature === "accounts" ? (
-                        <AccountsPage />
-                      ) : null}
-                      {effectiveFeature === "password-vault" ? (
+                      {feature === "apps" ? <AppsPage /> : null}
+                      {feature === "store" ? <StorePage /> : null}
+                      {feature === "firewall" ? <FirewallPage /> : null}
+                      {feature === "wireguard" ? <WireguardPage /> : null}
+                      {feature === "xray" ? <XrayPage /> : null}
+                      {feature === "hysteria2" ? <Hysteria2Page /> : null}
+                      {feature === "ssh-security" ? <SshSecurityPage /> : null}
+                      {feature === "mcp-servers" ? <McpServersPage /> : null}
+                      {feature === "mcp-bridge" ? <McpBridgePage /> : null}
+                      {feature === "ai-topics" ? <AiTopicsPage /> : null}
+                      {feature === "ai-call" ? <AiCallPage /> : null}
+                      {feature === "permissions" ? <PermissionsPage /> : null}
+                      {feature === "certificates" ? <CertificatesPage /> : null}
+                      {feature === "accounts" ? <AccountsPage /> : null}
+                      {feature === "password-vault" ? (
                         <PasswordVaultPage />
                       ) : null}
-                      {effectiveFeature === "tools" ? <ToolsPage /> : null}
-                      {effectiveFeature === "media" ? <MediaPage /> : null}
-                      {effectiveFeature === "self-inspect" ? (
-                        <SelfInspectPage />
-                      ) : null}
+                      {feature === "tools" ? <ToolsPage /> : null}
+                      {feature === "media" ? <MediaPage /> : null}
+                      {feature === "self-inspect" ? <SelfInspectPage /> : null}
                     </div>
                   </HostFeatureErrorBoundary>
                 </QueryClientProvider>
