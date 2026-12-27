@@ -6,7 +6,6 @@ import {
 } from "@freewind-ui/primitives/popover"
 import {
   HOST_ICON_COLOR_KEYS,
-  HOST_ICON_KEYS,
   type HostIconColorKey,
   type HostIconKey,
 } from "@shared/hosts"
@@ -15,6 +14,7 @@ import { useState } from "react"
 import {
   HOST_ICON_COLOR_LABELS,
   HOST_ICON_DOT_CLASSES,
+  HOST_ICON_GROUPS,
   HOST_ICON_LABELS,
   HOST_ICON_MAP,
   HostIcon,
@@ -76,28 +76,36 @@ export const HostIconPicker = ({
         )}
       </PopoverTrigger>
       <PopoverContent className="w-64 space-y-3 p-3" align="start">
-        <div className="space-y-1.5">
-          <div className="text-xs font-medium text-muted-foreground">图标</div>
-          <div className="grid grid-cols-6 gap-1">
-            {HOST_ICON_KEYS.map((key) => {
-              const Icon = HOST_ICON_MAP[key]
-              const active = effectiveIcon === key
-              return (
-                <Button
-                  key={key}
-                  type="button"
-                  variant={active ? "secondary" : "ghost"}
-                  size="icon-md"
-                  className={active ? "size-8 ring-1 ring-primary" : "size-8"}
-                  title={HOST_ICON_LABELS[key]}
-                  aria-label={HOST_ICON_LABELS[key]}
-                  onClick={() => onChange({ icon: key, iconColor })}
-                >
-                  <Icon className="size-4" />
-                </Button>
-              )
-            })}
-          </div>
+        <div className="max-h-64 space-y-2.5 overflow-y-auto pr-0.5">
+          {HOST_ICON_GROUPS.map((group) => (
+            <div key={group.label} className="space-y-1">
+              <div className="text-xs font-medium text-muted-foreground">
+                {group.label}
+              </div>
+              <div className="grid grid-cols-6 gap-1">
+                {group.keys.map((key) => {
+                  const Icon = HOST_ICON_MAP[key]
+                  const active = effectiveIcon === key
+                  return (
+                    <Button
+                      key={key}
+                      type="button"
+                      variant={active ? "secondary" : "ghost"}
+                      size="icon-md"
+                      className={
+                        active ? "size-8 ring-1 ring-primary" : "size-8"
+                      }
+                      title={HOST_ICON_LABELS[key]}
+                      aria-label={HOST_ICON_LABELS[key]}
+                      onClick={() => onChange({ icon: key, iconColor })}
+                    >
+                      <Icon className="size-4" />
+                    </Button>
+                  )
+                })}
+              </div>
+            </div>
+          ))}
         </div>
 
         <div className="space-y-1.5">

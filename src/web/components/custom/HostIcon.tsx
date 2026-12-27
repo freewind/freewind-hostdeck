@@ -1,49 +1,207 @@
 import type { HostIconColorKey, HostIconKey } from "@shared/hosts"
 import {
+  Apple,
+  Bot,
+  Camera,
+  Cast,
+  CircuitBoard,
   Cloud,
+  CloudCog,
+  CodeXml,
+  Container,
   Cpu,
   Database,
+  Gamepad2,
   Globe,
   HardDrive,
   Home,
   Laptop,
-  type LucideIcon,
+  Lock,
   Monitor,
+  MonitorSmartphone,
+  Network,
+  PcCase,
+  Printer,
+  RadioTower,
   Router,
   Server,
   Shield,
+  Smartphone,
+  Speaker,
+  Tablet,
   Terminal,
+  Tv,
+  TvMinimalPlay,
+  Usb,
+  Watch,
+  Wifi,
 } from "lucide-react"
+import type { ComponentType } from "react"
 
-export const HOST_ICON_MAP: Record<HostIconKey, LucideIcon> = {
+type HostIconComponent = ComponentType<{
+  className?: string
+  "aria-hidden"?: boolean | "true" | "false"
+}>
+
+// lucide-react 未收录 Android 品牌轮廓，这里按 Lucide 24x24 线性风格补齐。
+const AndroidIcon: HostIconComponent = ({
+  className,
+  "aria-hidden": hidden,
+}) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={2}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+    aria-hidden={hidden}
+  >
+    <title>Android</title>
+    <path d="M5 16v-1a7 7 0 0 1 14 0v1a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2Z" />
+    <path d="m7.5 6.5 1.5 2" />
+    <path d="m16.5 6.5-1.5 2" />
+    <path d="M9.5 13h.01" />
+    <path d="M14.5 13h.01" />
+    <path d="M5 14h14" />
+  </svg>
+)
+
+export const HOST_ICON_MAP: Record<HostIconKey, HostIconComponent> = {
   server: Server,
   laptop: Laptop,
   desktop: Monitor,
+  "pc-case": PcCase,
   cpu: Cpu,
-  router: Router,
-  "hard-drive": HardDrive,
-  cloud: Cloud,
-  globe: Globe,
-  shield: Shield,
+  "circuit-board": CircuitBoard,
   terminal: Terminal,
+  code: CodeXml,
+  container: Container,
   database: Database,
+  bot: Bot,
   home: Home,
+  android: AndroidIcon,
+  ios: Apple,
+  smartphone: Smartphone,
+  tablet: Tablet,
+  "tv-box": TvMinimalPlay,
+  tv: Tv,
+  emulator: MonitorSmartphone,
+  watch: Watch,
+  gamepad: Gamepad2,
+  camera: Camera,
+  speaker: Speaker,
+  printer: Printer,
+  router: Router,
+  wifi: Wifi,
+  network: Network,
+  cast: Cast,
+  "radio-tower": RadioTower,
+  globe: Globe,
+  cloud: Cloud,
+  "cloud-cog": CloudCog,
+  shield: Shield,
+  lock: Lock,
+  "hard-drive": HardDrive,
+  usb: Usb,
 }
 
 export const HOST_ICON_LABELS: Record<HostIconKey, string> = {
   server: "服务器",
   laptop: "笔记本",
   desktop: "台式机",
+  "pc-case": "工作站 / 机箱",
   cpu: "主机 / 芯片",
-  router: "路由器",
-  "hard-drive": "NAS / 存储",
-  cloud: "云主机",
-  globe: "公网节点",
-  shield: "安全 / 网关",
+  "circuit-board": "开发板 / 树莓派",
   terminal: "终端",
+  code: "开发机",
+  container: "容器 / Docker",
   database: "数据库",
+  bot: "AI / 机器人",
   home: "家庭设备",
+  android: "Android",
+  ios: "iOS / Apple",
+  smartphone: "手机",
+  tablet: "平板",
+  "tv-box": "电视盒子",
+  tv: "电视 / 大屏",
+  emulator: "模拟器 / 多端",
+  watch: "手表 / 穿戴",
+  gamepad: "游戏机",
+  camera: "摄像头 / 监控",
+  speaker: "音箱 / 音频",
+  printer: "打印机",
+  router: "路由器",
+  wifi: "无线 / AP",
+  network: "交换机 / 组网",
+  cast: "投屏 / 串流",
+  "radio-tower": "代理 / 基站",
+  globe: "公网节点",
+  cloud: "云主机",
+  "cloud-cog": "云服务",
+  shield: "安全 / 网关",
+  lock: "加密 / VPN",
+  "hard-drive": "NAS / 存储",
+  usb: "外置盘 / USB",
 }
+
+export const HOST_ICON_GROUPS: ReadonlyArray<{
+  label: string
+  keys: readonly HostIconKey[]
+}> = [
+  {
+    label: "电脑与服务器",
+    keys: [
+      "server",
+      "laptop",
+      "desktop",
+      "pc-case",
+      "cpu",
+      "circuit-board",
+      "terminal",
+      "code",
+      "container",
+      "database",
+      "bot",
+      "home",
+    ],
+  },
+  {
+    label: "移动与影音",
+    keys: [
+      "android",
+      "ios",
+      "smartphone",
+      "tablet",
+      "tv-box",
+      "tv",
+      "emulator",
+      "watch",
+      "gamepad",
+      "camera",
+      "speaker",
+      "printer",
+    ],
+  },
+  {
+    label: "网络与存储",
+    keys: [
+      "router",
+      "wifi",
+      "network",
+      "cast",
+      "radio-tower",
+      "globe",
+      "cloud",
+      "cloud-cog",
+      "shield",
+      "lock",
+      "hard-drive",
+      "usb",
+    ],
+  },
+]
 
 export const HOST_ICON_COLOR_CLASSES: Record<HostIconColorKey, string> = {
   default: "text-muted-foreground",
