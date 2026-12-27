@@ -14,6 +14,7 @@ import type {
   GlobalServicesResponse,
   GlobalSpeedtestBody,
   GlobalSpeedtestResult,
+  GlobalStoreResponse,
   GlobalToolsResponse,
   SelfDeployJob,
   SelfDeployJobNullable,
@@ -58,6 +59,9 @@ export const fetchGlobalFsIndex = async (): Promise<GlobalFsIndexResponse> =>
 
 export const fetchGlobalTools = async (): Promise<GlobalToolsResponse> =>
   unwrapResponse<GlobalToolsResponse>(await globalApi.api.global.tools.$get())
+
+export const fetchGlobalStore = async (): Promise<GlobalStoreResponse> =>
+  unwrapResponse<GlobalStoreResponse>(await globalApi.api.global.store.$get())
 
 export const runGlobalSpeedtest = async (
   body: GlobalSpeedtestBody,

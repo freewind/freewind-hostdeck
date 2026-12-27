@@ -4,6 +4,7 @@ import { publicSystemError } from "@server/common/public-error"
 import type { DownloadsService } from "@server/downloads/service"
 import { getLanScanner, type LanScanController } from "@server/hosts/lan-scan"
 import type { HostStore } from "@server/hosts/store"
+import type { StoreRepository } from "@server/store/store"
 import { globalRoutes } from "@shared/api-contract/routes/global"
 import { describeError } from "@shared/format"
 import { collectGlobalDataSync, executeGlobalDataSync } from "./data-sync"
@@ -28,6 +29,7 @@ import {
 import { collectGlobalOverview } from "./service"
 import { collectGlobalServices } from "./services"
 import { executeGlobalSpeedtest } from "./speedtest"
+import { collectGlobalStore } from "./store"
 import { collectGlobalTools } from "./tools"
 
 export const createGlobalApp = (
@@ -38,6 +40,7 @@ export const createGlobalApp = (
     menuLayoutStore?: GlobalMenuLayoutStore
     downloadsService?: DownloadsService
     accountsStore?: AccountsStore
+    storeRepo?: StoreRepository
   }
 ) => {
   const scanner = options?.lanScanner ?? getLanScanner()
@@ -102,6 +105,14 @@ export const createGlobalApp = (
     .openapi(globalRoutes.tools, async (c) => {
       try {
         const result = await collectGlobalTools(hostStore)
+        return c.json(result, 200)
+      } catch (error) {
+        return c.json({ message: describeError(error) }, 500)
+      }
+    })
+    .openapi(globalRoutes.store, async (c) => {
+      try {
+        const result = await collectGlobalStore(hostStore, options?.storeRepo)
         return c.json(result, 200)
       } catch (error) {
         return c.json({ message: describeError(error) }, 500)

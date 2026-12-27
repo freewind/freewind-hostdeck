@@ -13,6 +13,8 @@ import type {
 import { createDomainClient, unwrapResponse } from "./client"
 
 const storeApi = createDomainClient<"store">()
+const storeApiFor = (hostId?: string) =>
+  hostId ? createDomainClient<"store">(hostId) : storeApi
 
 export type StoreConfigPayload = {
   config: StoreConfig
@@ -23,10 +25,11 @@ export const fetchStoreConfig = async (): Promise<StoreConfigPayload> =>
   unwrapResponse<StoreConfigPayload>(await storeApi.api.store.config.$get())
 
 export const updateStoreConfig = async (
-  input: UpdateStoreConfigBody
+  input: UpdateStoreConfigBody,
+  hostId?: string
 ): Promise<StoreConfigPayload> =>
   unwrapResponse<StoreConfigPayload>(
-    await storeApi.api.store.config.$put({ json: input })
+    await storeApiFor(hostId).api.store.config.$put({ json: input })
   )
 
 export const fetchStoreCatalog = async (): Promise<StoreCatalogResponse> =>
@@ -66,8 +69,9 @@ export const fetchStoreLocalStatus =
     )
 
 export const installStoreRelease = async (
-  input: StoreInstallBody
+  input: StoreInstallBody,
+  hostId?: string
 ): Promise<StoreInstallResponse> =>
   unwrapResponse<StoreInstallResponse>(
-    await storeApi.api.store["local-install"].$post({ json: input })
+    await storeApiFor(hostId).api.store["local-install"].$post({ json: input })
   )

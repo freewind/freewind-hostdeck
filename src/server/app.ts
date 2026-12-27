@@ -223,6 +223,7 @@ export const createApp = (injected?: {
       accountsStore: injected?.accounts,
       lanScanner: injected?.lanScanner,
       downloadsService,
+      storeRepo,
     }),
     createSpeedtestApp(hostStore),
     createFlClashApp(),

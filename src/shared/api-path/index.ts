@@ -400,6 +400,7 @@ export const ApiPath = {
   globalMenuLayout: `${API_BASE}/global/menu-layout`,
   globalFsIndex: `${API_BASE}/global/fs-index`,
   globalTools: `${API_BASE}/global/tools`,
+  globalStore: `${API_BASE}/global/store`,
   globalSpeedtest: `${API_BASE}/global/speedtest`,
   /** 程序自部署：跨主机查看版本、构建单文件包、同步 hostdeck.mjs 并触发重启。 */
   globalSelfDeploy: `${API_BASE}/global/self-deploy`,

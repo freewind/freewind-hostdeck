@@ -18,6 +18,7 @@ import {
   GlobalServicesResponseSchema,
   GlobalSpeedtestBodySchema,
   GlobalSpeedtestResultSchema,
+  GlobalStoreResponseSchema,
   GlobalToolsResponseSchema,
   SelfDeployJobNullableSchema,
   SelfDeployJobSchema,
@@ -163,6 +164,24 @@ export const globalRoutes = {
         description: "成功",
         content: {
           "application/json": { schema: GlobalToolsResponseSchema },
+        },
+      },
+      500: {
+        description: "服务内部错误",
+        content: { "application/json": { schema: ApiErrorSchema } },
+      },
+    },
+  }),
+  store: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.globalStore),
+    tags: ["global"],
+    summary: "跨主机自建应用商店源站配置、目录与安装版本对比聚合",
+    responses: {
+      200: {
+        description: "成功",
+        content: {
+          "application/json": { schema: GlobalStoreResponseSchema },
         },
       },
       500: {

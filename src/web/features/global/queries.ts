@@ -18,6 +18,7 @@ import {
   fetchGlobalPorts,
   fetchGlobalSelfDeploy,
   fetchGlobalServices,
+  fetchGlobalStore,
   fetchGlobalTools,
   fetchLatestSelfDeployJob,
   fetchWireguardTopology,
@@ -42,6 +43,7 @@ export const globalKeys = {
   features: ["global", "features"] as const,
   menuLayout: ["global", "menu-layout"] as const,
   fsIndex: ["global", "fs-index"] as const,
+  store: ["global", "store"] as const,
   tools: ["global", "tools"] as const,
   topology: ["global", "topology"] as const,
   selfDeploy: ["global", "self-deploy"] as const,
@@ -249,6 +251,24 @@ export const useGlobalTools = () => {
   }
 
   return { toolsQuery, refresh }
+}
+
+export const useGlobalStore = () => {
+  const queryClient = useQueryClient()
+
+  const storeQuery = useQuery({
+    queryKey: globalKeys.store,
+    queryFn: fetchGlobalStore,
+    staleTime: 15_000,
+    retry: 1,
+  })
+
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: globalKeys.store })
+    void queryClient.invalidateQueries({ queryKey: ["store"] })
+  }
+
+  return { storeQuery, refresh }
 }
 
 export const useGlobalSelfDeploy = () => {

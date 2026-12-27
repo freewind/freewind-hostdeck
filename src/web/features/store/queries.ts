@@ -40,7 +40,8 @@ export const useStore = () => {
   }
 
   const updateConfigMutation = useMutation({
-    mutationFn: updateStoreConfig,
+    mutationFn: (input: Parameters<typeof updateStoreConfig>[0]) =>
+      updateStoreConfig(input),
     onSuccess: () => {
       toast.success("已保存应用商店配置")
       refreshAll()
@@ -77,7 +78,8 @@ export const useStore = () => {
   })
 
   const installMutation = useMutation({
-    mutationFn: installStoreRelease,
+    mutationFn: (input: Parameters<typeof installStoreRelease>[0]) =>
+      installStoreRelease(input),
     onSuccess: (res) => {
       toast.success(res.message)
       refreshAll()

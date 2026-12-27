@@ -65,6 +65,7 @@ import { GlobalSecurityPage } from "@web/features/global/GlobalSecurityPage"
 import { GlobalServicesPage } from "@web/features/global/GlobalServicesPage"
 import { GlobalSidebar } from "@web/features/global/GlobalSidebar"
 import { GlobalSpeedtestPage } from "@web/features/global/GlobalSpeedtestPage"
+import { GlobalStorePage } from "@web/features/global/GlobalStorePage"
 import { GlobalToolsPage } from "@web/features/global/GlobalToolsPage"
 import { GlobalTopologyPage } from "@web/features/global/GlobalTopologyPage"
 import {
@@ -729,6 +730,9 @@ export const App = () => {
                   ) : null}
                   {globalPage === "features" ? (
                     <GlobalFeaturesPage onOpenHostFeature={openHostFeature} />
+                  ) : null}
+                  {globalPage === "store" ? (
+                    <GlobalStorePage onOpenHostFeature={openHostFeature} />
                   ) : null}
                   {globalPage === "tools" ? (
                     <GlobalToolsPage onOpenHostFeature={openHostFeature} />

@@ -1498,6 +1498,8 @@ import type {
   GlobalServicesResponseSchema,
   GlobalSpeedtestBodySchema,
   GlobalSpeedtestResultSchema,
+  GlobalStoreHostSchema,
+  GlobalStoreResponseSchema,
   GlobalToolsHostSchema,
   GlobalToolsResponseSchema,
   SelfDeployJobNullableSchema,
@@ -1547,6 +1549,8 @@ export type GlobalFeaturesResponse = z.infer<
 >
 export type GlobalFsIndexHost = z.infer<typeof GlobalFsIndexHostSchema>
 export type GlobalFsIndexResponse = z.infer<typeof GlobalFsIndexResponseSchema>
+export type GlobalStoreHost = z.infer<typeof GlobalStoreHostSchema>
+export type GlobalStoreResponse = z.infer<typeof GlobalStoreResponseSchema>
 export type GlobalToolsHost = z.infer<typeof GlobalToolsHostSchema>
 export type GlobalToolsResponse = z.infer<typeof GlobalToolsResponseSchema>
 export type GlobalSpeedtestBody = z.infer<typeof GlobalSpeedtestBodySchema>

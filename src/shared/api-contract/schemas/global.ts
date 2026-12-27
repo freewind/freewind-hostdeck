@@ -5,6 +5,12 @@ import {
   FsIndexStatusSchema,
 } from "./fs-index"
 import { HardwareOverviewSchema } from "./hardware"
+import {
+  StoreAppSchema,
+  StoreConfigSchema,
+  StoreLocalStatusResponseSchema,
+  StoreStorageStatusSchema,
+} from "./store"
 import { ToolsOverviewSchema } from "./tools"
 
 export const GLOBAL_DISK_WARN_PERCENT = 80
@@ -307,6 +313,30 @@ export const GlobalToolsHostSchema = z.object({
 export const GlobalToolsResponseSchema = z.object({
   sampledAt: z.number().int(),
   hosts: z.array(GlobalToolsHostSchema),
+})
+
+export const GlobalStoreHostSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  isLocal: z.boolean(),
+  hostAddress: z.string().nullable(),
+  reachable: z.boolean(),
+  error: z.string().nullable(),
+  sourceMode: z.enum(["local", "remote", "unconfigured"]).nullable(),
+  sourceUrl: z.string().nullable(),
+  config: StoreConfigSchema.nullable(),
+  storageStatus: StoreStorageStatusSchema.nullable(),
+  localStatus: StoreLocalStatusResponseSchema.nullable(),
+  warnings: z.array(z.string()),
+})
+
+export const GlobalStoreResponseSchema = z.object({
+  sampledAt: z.number().int(),
+  sourceHostId: z.string().nullable(),
+  sourceUrl: z.string().nullable(),
+  storageStatus: StoreStorageStatusSchema.nullable(),
+  apps: z.array(StoreAppSchema),
+  hosts: z.array(GlobalStoreHostSchema),
 })
 
 export const GlobalSpeedtestBodySchema = z.object({

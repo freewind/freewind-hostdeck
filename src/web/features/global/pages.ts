@@ -5,6 +5,7 @@ export const GLOBAL_PAGE_KEYS = [
   "disks",
   "files",
   "fs-index",
+  "store",
   "tools",
   "network",
   "services",
@@ -27,6 +28,7 @@ export const GLOBAL_PAGE_LABELS: Record<GlobalPageKey, string> = {
   disks: "硬盘空间",
   files: "文件复制",
   "fs-index": "索引对比",
+  store: "应用商店",
   tools: "工具对比",
   network: "网络配置",
   services: "服务矩阵",
@@ -50,6 +52,7 @@ export const resolveGlobalPageKey = (
     value === "disks" ||
     value === "files" ||
     value === "fs-index" ||
+    value === "store" ||
     value === "tools" ||
     value === "network" ||
     value === "services" ||
