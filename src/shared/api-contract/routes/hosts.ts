@@ -11,6 +11,7 @@ import {
   HostsOverviewResponseSchema,
   HostTestResultSchema,
   LocalHostInfoSchema,
+  PutHostSyncBodySchema,
   PutHostSyncResponseSchema,
   RemoteHostSummarySchema,
   TestHostBodySchema,
@@ -65,8 +66,8 @@ export const hostsRoutes = {
   putHostSync: createRoute({
     method: "put",
     path: toOpenApiPath(ApiPath.hostsSync),
-    summary: "接收并按版本号应用主机配置同步快照",
-    request: { body: jsonBody(HostSyncSnapshotSchema) },
+    summary: "接收并按 digest 乐观锁应用主机配置同步快照",
+    request: { body: jsonBody(PutHostSyncBodySchema) },
     responses: {
       200: jsonContent(PutHostSyncResponseSchema, "同步应用结果"),
       ...hostErrors,

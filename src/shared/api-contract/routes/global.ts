@@ -3,6 +3,9 @@ import { ApiPath, toOpenApiPath } from "@shared/api-path"
 import { z } from "zod"
 import { ApiErrorSchema } from "../schemas/common"
 import {
+  GlobalDataSyncExecuteBodySchema,
+  GlobalDataSyncExecuteResultSchema,
+  GlobalDataSyncResponseSchema,
   GlobalFeaturesResponseSchema,
   GlobalFsIndexResponseSchema,
   GlobalHardwareResponseSchema,
@@ -318,6 +321,65 @@ export const globalRoutes = {
       },
       404: {
         description: "任务不存在",
+        content: { "application/json": { schema: ApiErrorSchema } },
+      },
+    },
+  }),
+  dataSync: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.globalDataSync),
+    tags: ["global"],
+    summary: "跨主机汇总可同步数据项状态（含密码库密文）",
+    responses: {
+      200: {
+        description: "成功",
+        content: {
+          "application/json": { schema: GlobalDataSyncResponseSchema },
+        },
+      },
+      500: {
+        description: "服务内部错误",
+        content: { "application/json": { schema: ApiErrorSchema } },
+      },
+    },
+  }),
+  dataSyncExecute: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.globalDataSyncExecute),
+    tags: ["global"],
+    summary: "按源主机与 ETag 乐观锁执行跨主机数据同步",
+    request: {
+      body: {
+        content: {
+          "application/json": { schema: GlobalDataSyncExecuteBodySchema },
+        },
+      },
+    },
+    responses: {
+      200: {
+        description: "已完成各目标主机同步结果汇总",
+        content: {
+          "application/json": { schema: GlobalDataSyncExecuteResultSchema },
+        },
+      },
+      400: {
+        description: "参数或格式错误",
+        content: { "application/json": { schema: ApiErrorSchema } },
+      },
+      404: {
+        description: "主机不存在",
+        content: { "application/json": { schema: ApiErrorSchema } },
+      },
+      409: {
+        description: "源主机数据已变化或冲突",
+        content: { "application/json": { schema: ApiErrorSchema } },
+      },
+      502: {
+        description: "读取源主机失败",
+        content: { "application/json": { schema: ApiErrorSchema } },
+      },
+      500: {
+        description: "服务内部错误",
         content: { "application/json": { schema: ApiErrorSchema } },
       },
     },

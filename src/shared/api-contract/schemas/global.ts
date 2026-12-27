@@ -466,3 +466,91 @@ export const SelfDeployJobSchema = z.object({
 export const SelfDeployJobNullableSchema = z.object({
   job: SelfDeployJobSchema.nullable(),
 })
+
+export const GlobalDataSyncItemKeySchema = z.enum([
+  "password-vault",
+  "host-config",
+])
+
+export const GlobalDataSyncItemStatusSchema = z.enum([
+  "synced",
+  "partial",
+  "diverged",
+  "empty",
+])
+
+export const GlobalDataSyncHostNodeSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  isLocal: z.boolean(),
+  hostAddress: z.string().nullable(),
+  reachable: z.boolean(),
+  supported: z.boolean(),
+  error: z.string().nullable(),
+  relayOrigin: z.string().nullable(),
+  exists: z.boolean(),
+  fileName: z.string().nullable(),
+  etag: z.string().nullable(),
+  size: z.number().int().nonnegative(),
+  summary: z.string().nullable().default(null),
+  updatedAt: z.string().nullable(),
+  icon: z.string().nullable(),
+  iconColor: z.string().nullable(),
+})
+
+export const GlobalDataSyncItemSchema = z.object({
+  key: GlobalDataSyncItemKeySchema,
+  label: z.string(),
+  description: z.string(),
+  fileName: z.string(),
+  status: GlobalDataSyncItemStatusSchema,
+  /** 仅在存在明确最新唯一版本时给出推荐源主机 ID；同时间多版本分叉时为 null。 */
+  recommendedSourceHostId: z.string().nullable(),
+  hosts: z.array(GlobalDataSyncHostNodeSchema),
+})
+
+export const GlobalDataSyncResponseSchema = z.object({
+  sampledAt: z.number().int(),
+  items: z.array(GlobalDataSyncItemSchema),
+})
+
+export const GlobalDataSyncExecuteBodySchema = z.object({
+  itemKey: GlobalDataSyncItemKeySchema,
+  sourceHostId: z.string().min(1),
+  targetHostIds: z.array(z.string().min(1)).min(1),
+  /** 确认同步时看到的源主机 ETag，用于防止确认后源端变化导致同步错误数据。 */
+  expectedSourceEtag: z.string().min(1),
+  /** 确认同步时看到的各目标主机 ETag（null 表示缺失 -> If-Match: none）。 */
+  targetExpectedEtags: z.record(z.string(), z.string().nullable()),
+})
+
+export const GlobalDataSyncTargetOutcomeSchema = z.enum([
+  "succeeded",
+  "skipped",
+  "conflict",
+  "failed",
+  "unknown",
+])
+
+export const GlobalDataSyncTargetResultSchema = z.object({
+  hostId: z.string(),
+  hostName: z.string(),
+  isLocal: z.boolean(),
+  outcome: GlobalDataSyncTargetOutcomeSchema,
+  previousEtag: z.string().nullable(),
+  verifiedEtag: z.string().nullable(),
+  backedUp: z.boolean(),
+  message: z.string(),
+})
+
+export const GlobalDataSyncExecuteResultSchema = z.object({
+  itemKey: GlobalDataSyncItemKeySchema,
+  sourceHostId: z.string(),
+  sourceHostName: z.string(),
+  sourceEtag: z.string(),
+  sourceSize: z.number().int().nonnegative(),
+  status: z.enum(["succeeded", "partial", "failed"]),
+  startedAt: z.number().int(),
+  finishedAt: z.number().int(),
+  targets: z.array(GlobalDataSyncTargetResultSchema),
+})

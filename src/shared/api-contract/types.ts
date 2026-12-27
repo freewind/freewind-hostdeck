@@ -852,6 +852,7 @@ import type {
   HostsOverviewResponseSchema,
   HostTestResultSchema,
   LocalHostInfoSchema,
+  PutHostSyncBodySchema,
   PutHostSyncResponseSchema,
   RemoteHostSummarySchema,
   TestHostBodySchema,
@@ -877,6 +878,7 @@ export type UpdateHostOrderResponse = z.infer<
 >
 export type HostSyncItem = z.infer<typeof HostSyncItemSchema>
 export type HostSyncSnapshot = z.infer<typeof HostSyncSnapshotSchema>
+export type PutHostSyncBody = z.infer<typeof PutHostSyncBodySchema>
 export type PutHostSyncResponse = z.infer<typeof PutHostSyncResponseSchema>
 export type TestHostBody = z.infer<typeof TestHostBodySchema>
 export type HostTestResult = z.infer<typeof HostTestResultSchema>
@@ -1452,6 +1454,15 @@ import type {
   GlobalAlertActionSchema,
   GlobalAlertSchema,
   GlobalAlertSeveritySchema,
+  GlobalDataSyncExecuteBodySchema,
+  GlobalDataSyncExecuteResultSchema,
+  GlobalDataSyncHostNodeSchema,
+  GlobalDataSyncItemKeySchema,
+  GlobalDataSyncItemSchema,
+  GlobalDataSyncItemStatusSchema,
+  GlobalDataSyncResponseSchema,
+  GlobalDataSyncTargetOutcomeSchema,
+  GlobalDataSyncTargetResultSchema,
   GlobalFeatureEntrySchema,
   GlobalFeaturesHostSchema,
   GlobalFeaturesResponseSchema,
@@ -1551,6 +1562,29 @@ export type SelfDeployTargetProgress = z.infer<
 export type SelfDeployJobStatus = z.infer<typeof SelfDeployJobStatusSchema>
 export type SelfDeployJob = z.infer<typeof SelfDeployJobSchema>
 export type SelfDeployJobNullable = z.infer<typeof SelfDeployJobNullableSchema>
+export type GlobalDataSyncItemKey = z.infer<typeof GlobalDataSyncItemKeySchema>
+export type GlobalDataSyncItemStatus = z.infer<
+  typeof GlobalDataSyncItemStatusSchema
+>
+export type GlobalDataSyncHostNode = z.infer<
+  typeof GlobalDataSyncHostNodeSchema
+>
+export type GlobalDataSyncItem = z.infer<typeof GlobalDataSyncItemSchema>
+export type GlobalDataSyncResponse = z.infer<
+  typeof GlobalDataSyncResponseSchema
+>
+export type GlobalDataSyncExecuteBody = z.infer<
+  typeof GlobalDataSyncExecuteBodySchema
+>
+export type GlobalDataSyncTargetOutcome = z.infer<
+  typeof GlobalDataSyncTargetOutcomeSchema
+>
+export type GlobalDataSyncTargetResult = z.infer<
+  typeof GlobalDataSyncTargetResultSchema
+>
+export type GlobalDataSyncExecuteResult = z.infer<
+  typeof GlobalDataSyncExecuteResultSchema
+>
 
 import type {
   InstallToolBodySchema,

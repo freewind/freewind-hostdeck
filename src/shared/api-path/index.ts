@@ -390,6 +390,8 @@ export const ApiPath = {
   firewallReload: `${API_BASE}/firewall/reload`,
   /** 全局跨主机视图：由主控端并发聚合全部已启用主机的资源、磁盘、服务与安全摘要。 */
   globalOverview: `${API_BASE}/global/overview`,
+  globalDataSync: `${API_BASE}/global/data-sync`,
+  globalDataSyncExecute: `${API_BASE}/global/data-sync/execute`,
   globalHardware: `${API_BASE}/global/hardware`,
   globalPorts: `${API_BASE}/global/ports`,
   globalServices: `${API_BASE}/global/services`,

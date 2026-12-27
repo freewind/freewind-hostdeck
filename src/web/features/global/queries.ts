@@ -1,10 +1,13 @@
 import type {
   FsIndexMountDecisionBody,
   GlobalAlertAction,
+  GlobalDataSyncExecuteBody,
   GlobalSelfDeploySyncBody,
 } from "@shared/api-contract"
 import {
   buildSelfDeployBundleOnHost,
+  executeGlobalDataSync,
+  fetchGlobalDataSync,
   fetchGlobalFeatures,
   fetchGlobalFsIndex,
   fetchGlobalHardware,
@@ -39,6 +42,7 @@ export const globalKeys = {
   topology: ["global", "topology"] as const,
   selfDeploy: ["global", "self-deploy"] as const,
   selfDeployLatestJob: ["global", "self-deploy", "latest-job"] as const,
+  dataSync: ["global", "data-sync"] as const,
 }
 
 export const useGlobalOverview = () => {
@@ -318,5 +322,39 @@ export const useGlobalSelfDeploy = () => {
     syncMutation,
     refresh,
     isJobRunning,
+  }
+}
+
+export const useGlobalDataSync = () => {
+  const queryClient = useQueryClient()
+
+  const dataSyncQuery = useQuery({
+    queryKey: globalKeys.dataSync,
+    queryFn: fetchGlobalDataSync,
+    staleTime: Number.POSITIVE_INFINITY,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    refetchOnMount: false,
+    refetchInterval: false,
+    retry: false,
+  })
+
+  const executeMutation = useMutation({
+    mutationFn: (body: GlobalDataSyncExecuteBody) =>
+      executeGlobalDataSync(body),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: globalKeys.dataSync })
+      void queryClient.invalidateQueries({ queryKey: ["password-vault"] })
+    },
+  })
+
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: globalKeys.dataSync })
+  }
+
+  return {
+    dataSyncQuery,
+    executeMutation,
+    refresh,
   }
 }

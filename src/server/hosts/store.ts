@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto"
+import { createHash, randomUUID } from "node:crypto"
 import { mkdirSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -635,7 +635,7 @@ export class HostStore {
     return next
   }
 
-  /** 构建按 host:port 对齐的整份配置快照（包含本机与全部远程主机）。 */
+  /** 构建规范化的整份配置快照（含 SHA-256 digest，与 version/updatedAt 无关）。 */
   buildSyncSnapshot(
     localAddress: { host: string; port: number } | null
   ): HostSyncSnapshot {
@@ -644,19 +644,19 @@ export class HostStore {
     const remotes = this.listRemoteHosts()
     const keyToAddr = new Map<string, string>()
 
-    const hosts: HostSyncItem[] = []
+    const rawItems: Omit<HostSyncItem, "position">[] = []
     if (localAddress) {
       const addr = `${localAddress.host}:${localAddress.port}`
       keyToAddr.set(local.instanceId, addr)
       keyToAddr.set(LOCAL_HOST_ID, addr)
       keyToAddr.set(addr, addr)
-      hosts.push({
+      rawItems.push({
         host: localAddress.host,
         port: localAddress.port,
         name: local.displayName,
         source: "manual",
+        instanceId: local.instanceId,
         enabled: true,
-        position: 0,
         expiresAt: local.expiresAt,
         icon: local.icon,
         iconColor: local.iconColor,
@@ -675,13 +675,13 @@ export class HostStore {
       if (remote.instanceId) keyToAddr.set(remote.instanceId, addr)
       keyToAddr.set(remote.id, addr)
       keyToAddr.set(addr, addr)
-      hosts.push({
+      rawItems.push({
         host: remote.host,
         port: remote.port,
         name: remote.name,
         source: remote.source,
+        instanceId: remote.instanceId,
         enabled: remote.enabled,
-        position: remote.position,
         expiresAt: remote.expiresAt,
         icon: remote.icon,
         iconColor: remote.iconColor,
@@ -689,28 +689,93 @@ export class HostStore {
       })
     }
 
+    // 按 host:port 规范化排序，消除本机/远程存储顺序差异带来的伪分叉
+    rawItems.sort((a, b) =>
+      `${a.host}:${a.port}`.localeCompare(`${b.host}:${b.port}`)
+    )
+
     const hostOrder = [
       ...new Set(this.getHostOrder().map((key) => keyToAddr.get(key) ?? key)),
     ]
-    return { version, hosts, hostOrder }
+    const orderIndex = new Map(hostOrder.map((addr, idx) => [addr, idx]))
+    const hosts: HostSyncItem[] = rawItems.map((item, idx) => ({
+      ...item,
+      position: orderIndex.get(`${item.host}:${item.port}`) ?? idx,
+    }))
+
+    const digest = computeHostConfigDigest(hosts, hostOrder)
+    return {
+      version,
+      updatedAt: local.updatedAt,
+      digest,
+      hosts,
+      hostOrder,
+    }
   }
 
-  /** 按版本号整份覆盖本地配置：incoming.version > local.version 时生效。 */
+  /** 按 content digest 乐观锁原子覆盖本地配置：拒绝陈旧/冲突写入。 */
   applySyncSnapshot(
     snapshot: HostSyncSnapshot,
-    localAddresses: ReadonlySet<string>
-  ): { applied: boolean; version: number } {
-    const currentVersion = this.getSyncVersion()
-    if (snapshot.version <= currentVersion) {
-      return { applied: false, version: currentVersion }
+    localAddresses: ReadonlySet<string>,
+    expectedDigest: string,
+    localAddress: { host: string; port: number } | null
+  ):
+    | {
+        ok: true
+        applied: boolean
+        version: number
+        digest: string
+        previousDigest: string
+      }
+    | {
+        ok: false
+        status: 400 | 409
+        message: string
+        digest: string
+      } {
+    const current = this.buildSyncSnapshot(localAddress)
+    if (expectedDigest !== current.digest) {
+      return {
+        ok: false,
+        status: 409,
+        message: "目标主机配置在确认后已发生变化，已拒绝覆盖，请刷新重新确认",
+        digest: current.digest,
+      }
     }
 
-    const now = Date.now()
+    const incomingDigest = computeHostConfigDigest(
+      snapshot.hosts,
+      snapshot.hostOrder
+    )
+    if (incomingDigest !== snapshot.digest) {
+      return {
+        ok: false,
+        status: 400,
+        message: "同步快照摘要校验失败，已拒绝写入",
+        digest: current.digest,
+      }
+    }
+
+    if (incomingDigest === current.digest) {
+      return {
+        ok: true,
+        applied: false,
+        version: current.version,
+        digest: current.digest,
+        previousDigest: current.digest,
+      }
+    }
+
+    const appliedAt = snapshot.updatedAt
+    const nextVersion = current.version + 1
     const existingRemotes = this.listRemoteHosts()
     const existingByAddr = new Map(
       existingRemotes.map((item) => [`${item.host}:${item.port}`, item])
     )
     const incomingRemoteAddrs = new Set<string>()
+    const orderIndex = new Map(
+      snapshot.hostOrder.map((addr, idx) => [addr, idx])
+    )
 
     this.db.exec("BEGIN;")
     try {
@@ -721,12 +786,13 @@ export class HostStore {
       )
       const updateStmt = this.db.prepare(
         `UPDATE host_remote
-         SET name = ?, source = ?, enabled = ?, position = ?, expires_at = ?, icon = ?, icon_color = ?, network_kind = ?, updated_at = ?
+         SET name = ?, source = ?, instance_id = ?, enabled = ?, position = ?, expires_at = ?, icon = ?, icon_color = ?, network_kind = ?, updated_at = ?
          WHERE id = ?`
       )
 
       for (const item of snapshot.hosts) {
         const addr = `${item.host}:${item.port}`
+        const position = orderIndex.get(addr) ?? item.position
         if (localAddresses.has(addr)) {
           this.db
             .prepare(
@@ -740,7 +806,7 @@ export class HostStore {
               item.icon,
               item.iconColor,
               item.networkKind,
-              now,
+              appliedAt,
               LOCAL_HOST_ID
             )
           continue
@@ -751,13 +817,14 @@ export class HostStore {
           updateStmt.run(
             item.name,
             item.source,
+            item.instanceId ?? existing.instanceId,
             item.enabled ? 1 : 0,
-            item.position,
+            position,
             item.expiresAt,
             item.icon,
             item.iconColor,
             item.networkKind,
-            now,
+            appliedAt,
             existing.id
           )
         } else {
@@ -767,15 +834,15 @@ export class HostStore {
             item.host,
             item.port,
             item.source,
-            null,
+            item.instanceId ?? null,
             item.enabled ? 1 : 0,
-            item.position,
+            position,
             item.expiresAt,
             item.icon,
             item.iconColor,
             item.networkKind,
-            now,
-            now
+            appliedAt,
+            appliedAt
           )
         }
       }
@@ -796,8 +863,8 @@ export class HostStore {
         )
         .run(
           JSON.stringify(snapshot.hostOrder),
-          snapshot.version,
-          now,
+          nextVersion,
+          appliedAt,
           LOCAL_HOST_ID
         )
       this.db.exec("COMMIT;")
@@ -806,8 +873,46 @@ export class HostStore {
       throw error
     }
 
-    return { applied: true, version: snapshot.version }
+    const verified = this.buildSyncSnapshot(localAddress)
+    return {
+      ok: true,
+      applied: true,
+      version: verified.version,
+      digest: verified.digest,
+      previousDigest: current.digest,
+    }
   }
+}
+
+/**
+ * 对主机配置内容计算确定性 SHA-256 摘要：
+ * - 不包含 version、updatedAt 和冗余 position，仅反映实际主机集合与全局顺序；
+ * - 任一主机独立计算的结果完全一致。
+ */
+export const computeHostConfigDigest = (
+  hosts: readonly HostSyncItem[],
+  hostOrder: readonly string[]
+): string => {
+  const canonicalHosts = [...hosts]
+    .map((item) => ({
+      host: item.host,
+      port: item.port,
+      name: item.name,
+      source: item.source,
+      instanceId: item.instanceId ?? null,
+      enabled: item.enabled,
+      expiresAt: item.expiresAt,
+      icon: item.icon,
+      iconColor: item.iconColor,
+      networkKind: item.networkKind,
+    }))
+    .sort((a, b) => `${a.host}:${a.port}`.localeCompare(`${b.host}:${b.port}`))
+  const canonicalOrder = [...new Set(hostOrder)]
+  const payload = JSON.stringify({
+    hosts: canonicalHosts,
+    hostOrder: canonicalOrder,
+  })
+  return createHash("sha256").update(payload).digest("hex")
 }
 
 let sharedHostStore: HostStore | null = null

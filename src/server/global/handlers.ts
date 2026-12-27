@@ -1,8 +1,10 @@
 import { createDomainApp } from "@server/common/hono"
 import { publicSystemError } from "@server/common/public-error"
+import { getLanScanner, type LanScanController } from "@server/hosts/lan-scan"
 import type { HostStore } from "@server/hosts/store"
 import { globalRoutes } from "@shared/api-contract/routes/global"
 import { describeError } from "@shared/format"
+import { collectGlobalDataSync, executeGlobalDataSync } from "./data-sync"
 import { collectGlobalFeatures } from "./features"
 import { collectGlobalFsIndex } from "./fs-index"
 import { collectGlobalHardware } from "./hardware"
@@ -21,8 +23,15 @@ import { collectGlobalServices } from "./services"
 import { executeGlobalSpeedtest } from "./speedtest"
 import { collectGlobalTools } from "./tools"
 
-export const createGlobalApp = (hostStore: HostStore) =>
-  createDomainApp()
+export const createGlobalApp = (
+  hostStore: HostStore,
+  options?: {
+    passwordVaultFileOverride?: string
+    lanScanner?: LanScanController
+  }
+) => {
+  const scanner = options?.lanScanner ?? getLanScanner()
+  return createDomainApp()
     .openapi(globalRoutes.overview, async (c) => {
       try {
         const result = await collectGlobalOverview(hostStore)
@@ -159,3 +168,30 @@ export const createGlobalApp = (hostStore: HostStore) =>
       }
       return c.json(job, 200)
     })
+    .openapi(globalRoutes.dataSync, async (c) => {
+      try {
+        const result = await collectGlobalDataSync(hostStore, {
+          port: scanner.getPort(),
+          passwordVaultFileOverride: options?.passwordVaultFileOverride,
+        })
+        return c.json(result, 200)
+      } catch (error) {
+        return c.json({ message: describeError(error) }, 500)
+      }
+    })
+    .openapi(globalRoutes.dataSyncExecute, async (c) => {
+      try {
+        const body = c.req.valid("json")
+        const outcome = await executeGlobalDataSync(hostStore, body, {
+          port: scanner.getPort(),
+          passwordVaultFileOverride: options?.passwordVaultFileOverride,
+        })
+        if (outcome.status === 200) {
+          return c.json(outcome.data, 200)
+        }
+        return c.json({ message: outcome.message }, outcome.status)
+      } catch (error) {
+        return c.json({ message: describeError(error) }, 500)
+      }
+    })
+}

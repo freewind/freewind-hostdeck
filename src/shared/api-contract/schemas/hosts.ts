@@ -204,6 +204,7 @@ export const HostSyncItemSchema = z.object({
   port: z.number().int().min(HOST_LIMITS.minPort).max(HOST_LIMITS.maxPort),
   name: z.string().trim().min(1).max(HOST_LIMITS.maxNameLength),
   source: HostSourceSchema,
+  instanceId: z.string().nullable().default(null),
   enabled: z.boolean(),
   position: z.number().int().min(0),
   expiresAt: z.number().int().nullable(),
@@ -214,12 +215,24 @@ export const HostSyncItemSchema = z.object({
 
 export const HostSyncSnapshotSchema = z.object({
   version: z.number().int().min(0),
+  /** 本机最近一次主机配置变更时间（毫秒）；同步应用后沿用源端时间，避免显得比源端更新。 */
+  updatedAt: z.number().int().min(0),
+  /** 对规范化后的 hosts 与 hostOrder 计算的 SHA-256 摘要（不含 version/updatedAt）。 */
+  digest: z.string().min(1),
   hosts: z.array(HostSyncItemSchema),
   /** 按 host:port 存储的统一主机顺序。 */
   hostOrder: z.array(z.string().min(1)).max(HOST_LIMITS.maxRemoteHosts + 8),
 })
 
+export const PutHostSyncBodySchema = z.object({
+  snapshot: HostSyncSnapshotSchema,
+  /** 乐观锁基线：目标主机当前配置 digest 必须等于此值，否则 409 拒绝覆盖。 */
+  expectedDigest: z.string().min(1),
+})
+
 export const PutHostSyncResponseSchema = z.object({
   applied: z.boolean(),
   version: z.number().int().min(0),
+  digest: z.string(),
+  previousDigest: z.string(),
 })

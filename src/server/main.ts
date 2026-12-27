@@ -22,8 +22,6 @@ import {
   WEB_DIST_DIR,
 } from "./env"
 import { registerSelfRestartHandler } from "./global/self-deploy"
-import { getHostStore } from "./hosts/store"
-import { reconcileSyncWithPeers } from "./hosts/sync"
 import { createSchedulesRuntime } from "./schedules/handlers"
 import { createTaskRuntime } from "./tasks/runtime"
 
@@ -106,11 +104,7 @@ export const startServer = async (
       }),
     })
     schedules.scheduler.start()
-    // 启动后延迟 5s 等网卡/WireGuard 就绪，向其他启用主机拉取最新配置并回推落后节点。
-    const syncTimer = setTimeout(() => {
-      void reconcileSyncWithPeers(getHostStore(), port)
-    }, 5_000)
-    syncTimer.unref()
+    // 主机配置与密文等跨主机同步统一由「全局视角 → 数据同步」手动触发并校验摘要，不在启动时静默覆盖。
     // 禁止后台定时主动触发全盘索引扫描，仅保留手动触发入口。
   })
   server.on("connection", (socket) => {

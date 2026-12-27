@@ -1,4 +1,7 @@
 import type {
+  GlobalDataSyncExecuteBody,
+  GlobalDataSyncExecuteResult,
+  GlobalDataSyncResponse,
   GlobalFeaturesResponse,
   GlobalFsIndexResponse,
   GlobalHardwareResponse,
@@ -100,3 +103,15 @@ export const buildSelfDeployBundleOnHost = async (
     await targetApi.api["self-deploy"].build.$post()
   )
 }
+
+export const fetchGlobalDataSync = async (): Promise<GlobalDataSyncResponse> =>
+  unwrapResponse<GlobalDataSyncResponse>(
+    await globalApi.api.global["data-sync"].$get()
+  )
+
+export const executeGlobalDataSync = async (
+  body: GlobalDataSyncExecuteBody
+): Promise<GlobalDataSyncExecuteResult> =>
+  unwrapResponse<GlobalDataSyncExecuteResult>(
+    await globalApi.api.global["data-sync"].execute.$post({ json: body })
+  )

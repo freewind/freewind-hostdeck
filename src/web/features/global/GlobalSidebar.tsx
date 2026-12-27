@@ -14,6 +14,7 @@ import {
 } from "@freewind-ui/primitives/sidebar"
 import {
   Activity,
+  ArrowLeftRight,
   Blocks,
   CircuitBoard,
   Database,
@@ -130,6 +131,26 @@ const GLOBAL_ITEMS: readonly {
     label: GLOBAL_PAGE_LABELS.topology,
     icon: Waypoints,
     keywords: ["topology", "topo", "tuopu", "tp", "wangluo"],
+  },
+  {
+    key: "data-sync",
+    label: GLOBAL_PAGE_LABELS["data-sync"],
+    icon: ArrowLeftRight,
+    keywords: [
+      "sync",
+      "data",
+      "vault",
+      "password",
+      "enc",
+      "tongbu",
+      "tb",
+      "shuju",
+      "sj",
+      "密码",
+      "密码库",
+      "同步",
+      "数据",
+    ],
   },
   {
     key: "deploy",

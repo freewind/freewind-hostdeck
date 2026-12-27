@@ -32,6 +32,7 @@ import type { mcpServersRoutes } from "./routes/mcp-servers"
 import type { mediaRoutes } from "./routes/media"
 import type { mihomoTrafficRoutes } from "./routes/mihomo-traffic"
 import type { networkRoutes } from "./routes/network"
+import type { passwordVaultRoutes } from "./routes/password-vault"
 import type { permissionsRoutes } from "./routes/permissions"
 import type { piRoutes } from "./routes/pi"
 import type { piDaemonRoutes } from "./routes/pi-daemon"
@@ -109,6 +110,7 @@ export type ContractDomainApps = {
   schedules: ContractApp<typeof schedulesRoutes>
   permissions: ContractApp<typeof permissionsRoutes>
   certificates: ContractApp<typeof certificatesRoutes>
+  passwordVault: ContractApp<typeof passwordVaultRoutes>
   media: ContractApp<typeof mediaRoutes>
   mihomoTraffic: ContractApp<typeof mihomoTrafficRoutes>
   traffic: ContractApp<typeof trafficRoutes>

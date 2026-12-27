@@ -50,6 +50,7 @@ import { FsIndexPage } from "@web/features/fs-index/FsIndexPage"
 import { FsIndexStatusButton } from "@web/features/fs-index/FsIndexStatusButton"
 import { GeminiPage } from "@web/features/gemini/GeminiPage"
 import { GlobalAlertsPage } from "@web/features/global/GlobalAlertsPage"
+import { GlobalDataSyncPage } from "@web/features/global/GlobalDataSyncPage"
 import { GlobalDeployPage } from "@web/features/global/GlobalDeployPage"
 import { GlobalDisksPage } from "@web/features/global/GlobalDisksPage"
 import { GlobalFeaturesPage } from "@web/features/global/GlobalFeaturesPage"
@@ -90,6 +91,7 @@ import { McpBridgePage } from "@web/features/mcp-bridge/McpBridgePage"
 import { McpServersPage } from "@web/features/mcp-servers/McpServersPage"
 import { MediaPage } from "@web/features/media/MediaPage"
 import { NetworkPage, type NetworkTab } from "@web/features/network/NetworkPage"
+import { PasswordVaultPage } from "@web/features/password-vault/PasswordVaultPage"
 import { PermissionsPage } from "@web/features/permissions/PermissionsPage"
 import { PiPage } from "@web/features/pi/PiPage"
 import { PiDaemonPage } from "@web/features/pi-daemon"
@@ -753,6 +755,7 @@ export const App = () => {
                   ) : null}
                   {globalPage === "speedtest" ? <GlobalSpeedtestPage /> : null}
                   {globalPage === "topology" ? <GlobalTopologyPage /> : null}
+                  {globalPage === "data-sync" ? <GlobalDataSyncPage /> : null}
                   {globalPage === "deploy" ? <GlobalDeployPage /> : null}
                 </>
               ) : effectiveFeature === "hosts" ? (
@@ -886,6 +889,9 @@ export const App = () => {
                       ) : null}
                       {effectiveFeature === "certificates" ? (
                         <CertificatesPage />
+                      ) : null}
+                      {effectiveFeature === "password-vault" ? (
+                        <PasswordVaultPage />
                       ) : null}
                       {effectiveFeature === "tools" ? <ToolsPage /> : null}
                       {effectiveFeature === "media" ? <MediaPage /> : null}

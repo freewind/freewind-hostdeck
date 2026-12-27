@@ -197,7 +197,10 @@ export const createApp = (injected?: {
     createAppsApp(),
     createFirewallApp(),
     createWireguardApp(hostStore),
-    createGlobalApp(hostStore),
+    createGlobalApp(hostStore, {
+      passwordVaultFileOverride: injected?.passwordVaultFile,
+      lanScanner: injected?.lanScanner,
+    }),
     createSpeedtestApp(hostStore),
     createFlClashApp(),
     createMihomoTrafficApp(),

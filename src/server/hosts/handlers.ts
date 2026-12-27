@@ -4,9 +4,7 @@ import {
   publicSystemError,
 } from "@server/common/public-error"
 import { hostsRoutes } from "@shared/api-contract/routes/hosts"
-import { ApiPath } from "@shared/api-path"
 import {
-  buildProxyTargetUrl,
   HOST_BEACON_APP,
   HOST_LIMITS,
   validateHostAddress,
@@ -17,13 +15,8 @@ import {
   type LanScanController,
 } from "./lan-scan"
 import { type HostProbeFn, probeRemoteHost } from "./probe"
-import { fetchHostWithRelay } from "./relay"
 import { type HostStore, toRemoteHostSummary } from "./store"
-import {
-  applyIncomingSyncSnapshot,
-  buildLocalSyncSnapshot,
-  pushSyncSnapshot,
-} from "./sync"
+import { applyIncomingSyncSnapshot, buildLocalSyncSnapshot } from "./sync"
 
 const respondHostError = (
   c: Parameters<typeof respondPublicError>[0],
@@ -83,7 +76,6 @@ export const createHostsApp = (options: {
           networkKind: body.networkKind,
         })
         store.bumpSyncVersion()
-        void pushSyncSnapshot(store, lanScanner.getPort())
         return c.json(
           await buildLocalHostInfo(store, lanScanner.getPort()),
           200
@@ -96,55 +88,10 @@ export const createHostsApp = (options: {
       const body = c.req.valid("json")
       try {
         const order = store.applyHostOrder(body.order)
-        const syncedHosts: string[] = []
-        const failedHosts: { name: string; reason: string }[] = []
-
         if (!body.fromSync) {
           store.bumpSyncVersion()
-          void pushSyncSnapshot(store, lanScanner.getPort())
-          const remotes = store.listRemoteHosts().filter((item) => item.enabled)
-          const settled = await Promise.allSettled(
-            remotes.map(async (remote) => {
-              const url = buildProxyTargetUrl(
-                remote.host,
-                remote.port,
-                ApiPath.hostsOrder
-              )
-              const { response: res } = await fetchHostWithRelay(store, url, {
-                method: "PUT",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ order, fromSync: true }),
-                timeoutMs: 4_000,
-              })
-              if (!res.ok) {
-                throw new Error(
-                  res.status === 404
-                    ? "版本较旧，不支持排序同步"
-                    : `HTTP ${res.status}`
-                )
-              }
-              return remote.name
-            })
-          )
-          for (const [index, result] of settled.entries()) {
-            const remote = remotes[index]
-            if (!remote) continue
-            if (result.status === "fulfilled") {
-              syncedHosts.push(remote.name)
-            } else {
-              const reason =
-                result.reason instanceof Error
-                  ? result.reason.name === "TimeoutError" ||
-                    result.reason.name === "AbortError"
-                    ? "连接超时"
-                    : result.reason.message
-                  : "同步失败"
-              failedHosts.push({ name: remote.name, reason })
-            }
-          }
         }
-
-        return c.json({ order, syncedHosts, failedHosts }, 200)
+        return c.json({ order, syncedHosts: [], failedHosts: [] }, 200)
       } catch (error) {
         return respondHostError(c, error)
       }
@@ -165,9 +112,24 @@ export const createHostsApp = (options: {
         const result = await applyIncomingSyncSnapshot(
           store,
           lanScanner.getPort(),
-          body
+          body.snapshot,
+          body.expectedDigest
         )
-        return c.json(result, 200)
+        if (!result.ok) {
+          return c.json(
+            { message: result.message, digest: result.digest },
+            result.status
+          )
+        }
+        return c.json(
+          {
+            applied: result.applied,
+            version: result.version,
+            digest: result.digest,
+            previousDigest: result.previousDigest,
+          },
+          200
+        )
       } catch (error) {
         return respondHostError(c, error)
       }
@@ -250,7 +212,6 @@ export const createHostsApp = (options: {
           networkKind: body.networkKind ?? null,
         })
         store.bumpSyncVersion()
-        void pushSyncSnapshot(store, lanScanner.getPort())
         return c.json(toRemoteHostSummary(created), 201)
       } catch (error) {
         return respondHostError(c, error)
@@ -299,7 +260,6 @@ export const createHostsApp = (options: {
           throw new PublicOperationError(404, "目标主机不存在")
         }
         store.bumpSyncVersion()
-        void pushSyncSnapshot(store, lanScanner.getPort())
         return c.json(toRemoteHostSummary(updated), 200)
       } catch (error) {
         return respondHostError(c, error)
@@ -313,7 +273,6 @@ export const createHostsApp = (options: {
           throw new PublicOperationError(404, "目标主机不存在")
         }
         store.bumpSyncVersion()
-        void pushSyncSnapshot(store, lanScanner.getPort())
         return c.json({ message: "已删除远程主机" }, 200)
       } catch (error) {
         return respondHostError(c, error)
