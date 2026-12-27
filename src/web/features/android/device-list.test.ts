@@ -116,7 +116,7 @@ describe("buildUnifiedAndroidDevices", () => {
         binderReady: true,
         binderDevices: ["/dev/binderfs/binder"],
         imageInstalled: true,
-        imageName: "redroid/redroid:12.0.0-latest",
+        imageName: "redroid/redroid:12.0.0_mindthegapps_magisk",
       },
       redroidContainers: [
         {
@@ -171,7 +171,7 @@ describe("buildUnifiedAndroidDevices", () => {
         binderReady: false,
         binderDevices: [],
         imageInstalled: false,
-        imageName: "redroid/redroid:12.0.0-latest",
+        imageName: "redroid/redroid:12.0.0_mindthegapps_magisk",
       },
       redroidContainers: [],
     })

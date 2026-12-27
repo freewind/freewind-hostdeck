@@ -46,7 +46,7 @@ import {
 } from "./shared"
 
 const REDROID_VM_NAME = "redroid"
-const REDROID_IMAGE = "redroid/redroid:12.0.0-latest"
+const REDROID_IMAGE = "redroid/redroid:12.0.0_mindthegapps_magisk"
 const DEFAULT_SYSTEM_IMAGE =
   "system-images;android-35;google_apis_playstore;x86_64"
 
