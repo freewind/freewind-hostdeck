@@ -10,6 +10,7 @@
   "files": {
     "includes": [
       "**/*.{js,ts,tsx,json}",
+      "!android",
       "!data",
       "!dist",
       "!dist-ssr",
