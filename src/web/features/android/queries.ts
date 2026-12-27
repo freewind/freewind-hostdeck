@@ -60,8 +60,14 @@ export const androidKeys = {
   adbLogcat: (serial: string, lines: number, level: string, filter: string) =>
     ["android", "adb", "logcat", serial, lines, level, filter] as const,
   scrcpy: ["android", "scrcpy"] as const,
-  scrcpyLogs: (target: string) =>
-    ["android", "scrcpy", "logs", target] as const,
+  scrcpyForHost: (hostId?: string) =>
+    hostId
+      ? (["android", "scrcpy", hostId] as const)
+      : (["android", "scrcpy"] as const),
+  scrcpyLogs: (target: string, hostId?: string) =>
+    hostId
+      ? (["android", "scrcpy", "logs", target, hostId] as const)
+      : (["android", "scrcpy", "logs", target] as const),
   avds: ["android", "avds"] as const,
   avdLogs: (name: string) => ["android", "avds", "logs", name] as const,
   redroid: ["android", "redroid"] as const,
@@ -133,11 +139,11 @@ export const useAndroidAdbLogcat = (
     staleTime: 0,
   })
 
-export const useAndroidAdbConnection = () => {
+export const useAndroidAdbConnection = (hostId?: string) => {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (body: AndroidAdbConnectionBody) =>
-      actOnAndroidAdbConnection(body),
+      actOnAndroidAdbConnection(body, hostId),
     onSuccess: (res) => {
       toast.success(res.message)
       void qc.invalidateQueries({ queryKey: androidKeys.all })
@@ -211,26 +217,27 @@ export const useAndroidAdbTransfer = () =>
     onError: (err) => toast.error(describeError(err)),
   })
 
-export const useAndroidScrcpyStatus = (enabled = true) =>
+export const useAndroidScrcpyStatus = (enabled = true, hostId?: string) =>
   useQuery({
-    queryKey: androidKeys.scrcpy,
-    queryFn: fetchAndroidScrcpyStatus,
+    queryKey: androidKeys.scrcpyForHost(hostId),
+    queryFn: () => fetchAndroidScrcpyStatus(hostId),
     enabled,
     staleTime: 3_000,
   })
 
-export const useAndroidScrcpyLogs = (target: string | null) =>
+export const useAndroidScrcpyLogs = (target: string | null, hostId?: string) =>
   useQuery({
-    queryKey: androidKeys.scrcpyLogs(target ?? ""),
-    queryFn: () => fetchAndroidScrcpyLogs(target ?? "", 160),
+    queryKey: androidKeys.scrcpyLogs(target ?? "", hostId),
+    queryFn: () => fetchAndroidScrcpyLogs(target ?? "", 160, hostId),
     enabled: Boolean(target),
     staleTime: 0,
   })
 
-export const useStartAndroidScrcpy = () => {
+export const useStartAndroidScrcpy = (hostId?: string) => {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (body: AndroidScrcpyStartBody) => startAndroidScrcpy(body),
+    mutationFn: (body: AndroidScrcpyStartBody) =>
+      startAndroidScrcpy(body, hostId),
     onSuccess: (res) => {
       toast.success(res.message)
       void qc.invalidateQueries({ queryKey: androidKeys.scrcpy })
@@ -240,10 +247,11 @@ export const useStartAndroidScrcpy = () => {
   })
 }
 
-export const useStopAndroidScrcpy = () => {
+export const useStopAndroidScrcpy = (hostId?: string) => {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (body: AndroidScrcpyStopBody) => stopAndroidScrcpy(body),
+    mutationFn: (body: AndroidScrcpyStopBody) =>
+      stopAndroidScrcpy(body, hostId),
     onSuccess: (res) => {
       toast.success(res.message)
       void qc.invalidateQueries({ queryKey: androidKeys.scrcpy })

@@ -7,9 +7,13 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import com.freewind.hostdeck.HostDeckApp
 import com.freewind.hostdeck.collectors.SystemCollector
 import com.freewind.hostdeck.http.HostDeckRouter
@@ -54,7 +58,26 @@ class HostDeckForegroundService : Service() {
             return START_NOT_STICKY
         }
         manualStopRequested = false
-        startForeground(NOTIF_ID, buildNotification("正在启动 HostDeck Agent..."))
+        val fgsType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+        } else {
+            0
+        }
+        try {
+            ServiceCompat.startForeground(
+                this,
+                NOTIF_ID,
+                buildNotification("正在启动 HostDeck Agent..."),
+                fgsType
+            )
+        } catch (e: Exception) {
+            // 防止系统拒绝启动前台服务（如后台限制或配额异常）时进程反复崩溃弹窗。
+            isServiceRunning = false
+            lastError = "无法启动前台服务：${e.message ?: e.javaClass.simpleName}"
+            Log.e(TAG, lastError ?: "无法启动前台服务", e)
+            stopSelf()
+            return START_NOT_STICKY
+        }
         ensureServerRunning()
         return START_STICKY
     }
@@ -144,6 +167,7 @@ class HostDeckForegroundService : Service() {
     }
 
     companion object {
+        private const val TAG = "HostDeckAgent"
         const val ACTION_STOP = "com.freewind.hostdeck.action.STOP"
         private const val CHANNEL_ID = "hostdeck_service"
         private const val NOTIF_ID = 1001

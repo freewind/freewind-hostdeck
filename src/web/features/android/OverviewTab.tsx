@@ -79,12 +79,20 @@ const kindIcon = (kind: UnifiedAndroidDevice["kind"]) => {
 }
 
 type OverviewTabProps = {
+  isAndroidNode?: boolean
+  hostToolsReady?: boolean
+  scrcpyHostId?: string
+  targetHostAdbAddress?: string | null
   onOpenAdb: (serial: string | null) => void
   onOpenScrcpy: (serial: string | null) => void
   onOpenTab: (tab: "adb" | "scrcpy" | "avd" | "redroid") => void
 }
 
 export const OverviewTab = ({
+  isAndroidNode = false,
+  hostToolsReady = true,
+  scrcpyHostId,
+  targetHostAdbAddress = null,
   onOpenAdb,
   onOpenScrcpy,
   onOpenTab,
@@ -92,35 +100,51 @@ export const OverviewTab = ({
   const [filter, setFilter] = useState<DeviceFilter>("all")
 
   const adbQuery = useAndroidAdbDevices()
-  const scrcpyQuery = useAndroidScrcpyStatus()
-  const avdsQuery = useAndroidAvds()
-  const redroidQuery = useAndroidRedroid()
+  const scrcpyQuery = useAndroidScrcpyStatus(hostToolsReady, scrcpyHostId)
+  const avdsQuery = useAndroidAvds(!isAndroidNode && hostToolsReady)
+  const redroidQuery = useAndroidRedroid(!isAndroidNode && hostToolsReady)
 
   const connMutation = useAndroidAdbConnection()
-  const startScrcpy = useStartAndroidScrcpy()
-  const stopScrcpy = useStopAndroidScrcpy()
+  const hostConnMutation = useAndroidAdbConnection(scrcpyHostId)
+  const startScrcpy = useStartAndroidScrcpy(scrcpyHostId)
+  const stopScrcpy = useStopAndroidScrcpy(scrcpyHostId)
   const avdAction = useAndroidAvdAction()
   const startRedroid = useStartRedroidContainer()
   const redroidAction = useAndroidRedroidAction()
   const vmAction = useAndroidRedroidVmAction()
 
-  const allDevices = useMemo(
-    () =>
-      buildUnifiedAndroidDevices({
-        adbDevices: adbQuery.data?.devices ?? [],
-        scrcpySessions: scrcpyQuery.data?.sessions ?? [],
-        avds: avdsQuery.data?.avds ?? [],
-        redroidVm: redroidQuery.data?.vm ?? null,
-        redroidContainers: redroidQuery.data?.containers ?? [],
-      }),
-    [
-      adbQuery.data?.devices,
-      scrcpyQuery.data?.sessions,
-      avdsQuery.data?.avds,
-      redroidQuery.data?.vm,
-      redroidQuery.data?.containers,
-    ]
-  )
+  const hostScrcpySession = useMemo(() => {
+    if (!targetHostAdbAddress) return null
+    return (
+      scrcpyQuery.data?.sessions.find(
+        (item) => item.serial === targetHostAdbAddress
+      ) ?? null
+    )
+  }, [scrcpyQuery.data?.sessions, targetHostAdbAddress])
+
+  const allDevices = useMemo(() => {
+    const list = buildUnifiedAndroidDevices({
+      adbDevices: adbQuery.data?.devices ?? [],
+      scrcpySessions: scrcpyQuery.data?.sessions ?? [],
+      avds: isAndroidNode ? [] : (avdsQuery.data?.avds ?? []),
+      redroidVm: isAndroidNode ? null : (redroidQuery.data?.vm ?? null),
+      redroidContainers: isAndroidNode
+        ? []
+        : (redroidQuery.data?.containers ?? []),
+    })
+    if (!isAndroidNode || !hostScrcpySession) return list
+    return list.map((item) =>
+      item.scrcpySession ? item : { ...item, scrcpySession: hostScrcpySession }
+    )
+  }, [
+    adbQuery.data?.devices,
+    scrcpyQuery.data?.sessions,
+    avdsQuery.data?.avds,
+    redroidQuery.data?.vm,
+    redroidQuery.data?.containers,
+    isAndroidNode,
+    hostScrcpySession,
+  ])
 
   const filteredDevices = useMemo(() => {
     switch (filter) {
@@ -137,26 +161,51 @@ export const OverviewTab = ({
   const scrcpyCount = scrcpyQuery.data?.sessions.length ?? 0
   const startableCount = allDevices.filter((item) => !item.running).length
 
-  const isLoading =
-    adbQuery.isPending &&
-    scrcpyQuery.isPending &&
-    avdsQuery.isPending &&
-    redroidQuery.isPending
+  const isLoading = isAndroidNode
+    ? adbQuery.isPending && scrcpyQuery.isPending
+    : adbQuery.isPending &&
+      scrcpyQuery.isPending &&
+      avdsQuery.isPending &&
+      redroidQuery.isPending
 
   const errors = [
     adbQuery.error ? `ADB：${adbQuery.error.message}` : null,
     scrcpyQuery.error ? `scrcpy：${scrcpyQuery.error.message}` : null,
-    avdsQuery.error ? `AVD：${avdsQuery.error.message}` : null,
-    redroidQuery.error ? `Redroid：${redroidQuery.error.message}` : null,
+    !isAndroidNode && avdsQuery.error
+      ? `AVD：${avdsQuery.error.message}`
+      : null,
+    !isAndroidNode && redroidQuery.error
+      ? `Redroid：${redroidQuery.error.message}`
+      : null,
   ].filter((msg): msg is string => Boolean(msg))
 
   const scrcpyInstalled = scrcpyQuery.data?.scrcpyInstalled ?? false
-  const vmRunning = redroidQuery.data?.vm.running ?? false
+  const vmRunning = !isAndroidNode && (redroidQuery.data?.vm.running ?? false)
 
-  const quickLaunchScrcpy = (device: UnifiedAndroidDevice) => {
-    if (!device.adbSerial) return
+  const quickLaunchScrcpy = async (device: UnifiedAndroidDevice) => {
+    const serial =
+      isAndroidNode && targetHostAdbAddress
+        ? targetHostAdbAddress
+        : device.adbSerial
+    if (!serial) return
+    if (isAndroidNode && targetHostAdbAddress) {
+      const connectedOnHost = (scrcpyQuery.data?.devices ?? []).some(
+        (item) =>
+          item.serial === targetHostAdbAddress && item.state === "device"
+      )
+      if (!connectedOnHost) {
+        try {
+          await hostConnMutation.mutateAsync({
+            action: "connect",
+            address: targetHostAdbAddress,
+          })
+        } catch {
+          return
+        }
+      }
+    }
     startScrcpy.mutate({
-      serial: device.adbSerial,
+      serial,
       stayAwake: true,
       turnScreenOff: false,
       noAudio: device.kind === "redroid",
@@ -197,15 +246,22 @@ export const OverviewTab = ({
             }
             ok={scrcpyInstalled}
           />
-          <ToolPill
-            label="emulator"
-            ok={avdsQuery.data?.emulatorInstalled ?? false}
-          />
-          <ToolPill label="加速" ok={avdsQuery.data?.accelAvailable ?? false} />
-          <ToolPill
-            label="limactl"
-            ok={redroidQuery.data?.vm.limaInstalled ?? false}
-          />
+          {!isAndroidNode ? (
+            <>
+              <ToolPill
+                label="emulator"
+                ok={avdsQuery.data?.emulatorInstalled ?? false}
+              />
+              <ToolPill
+                label="加速"
+                ok={avdsQuery.data?.accelAvailable ?? false}
+              />
+              <ToolPill
+                label="limactl"
+                ok={redroidQuery.data?.vm.limaInstalled ?? false}
+              />
+            </>
+          ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <span>设备 {allDevices.length}</span>
@@ -335,8 +391,12 @@ export const OverviewTab = ({
                   ) : device.online && device.adbSerial ? (
                     <Button
                       size="sm"
-                      disabled={!scrcpyInstalled || startScrcpy.isPending}
-                      onClick={() => quickLaunchScrcpy(device)}
+                      disabled={
+                        !scrcpyInstalled ||
+                        startScrcpy.isPending ||
+                        hostConnMutation.isPending
+                      }
+                      onClick={() => void quickLaunchScrcpy(device)}
                     >
                       <MonitorSmartphone />
                       投屏
@@ -357,7 +417,9 @@ export const OverviewTab = ({
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => onOpenScrcpy(device.adbSerial)}
+                        onClick={() =>
+                          onOpenScrcpy(targetHostAdbAddress ?? device.adbSerial)
+                        }
                       >
                         配置投屏
                       </Button>
@@ -365,7 +427,8 @@ export const OverviewTab = ({
                   ) : null}
 
                   {/* USB 一键开 5555 */}
-                  {device.kind === "physical" &&
+                  {!isAndroidNode &&
+                  device.kind === "physical" &&
                   device.online &&
                   device.adbSerial ? (
                     <Button
@@ -385,7 +448,9 @@ export const OverviewTab = ({
                   ) : null}
 
                   {/* TCP 断开 */}
-                  {device.kind === "tcp" && device.adbSerial ? (
+                  {!isAndroidNode &&
+                  device.kind === "tcp" &&
+                  device.adbSerial ? (
                     <Button
                       size="sm"
                       variant="outline"

@@ -58,6 +58,7 @@ import {
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 import {
+  useAndroidAdbConnection,
   useAndroidScrcpyLogs,
   useAndroidScrcpyStatus,
   useStartAndroidScrcpy,
@@ -75,18 +76,25 @@ const copyText = async (text: string, label: string) => {
 
 type ScrcpyTabProps = {
   selectedSerial: string | null
+  scrcpyHostId?: string
+  scrcpyHostName?: string | null
+  targetHostAdbAddress?: string | null
   onSelectSerial: (serial: string | null) => void
   onOpenAdb: (serial: string) => void
 }
 
 export const ScrcpyTab = ({
   selectedSerial,
+  scrcpyHostId,
+  scrcpyHostName = null,
+  targetHostAdbAddress = null,
   onSelectSerial,
   onOpenAdb,
 }: ScrcpyTabProps) => {
-  const statusQuery = useAndroidScrcpyStatus()
-  const startMutation = useStartAndroidScrcpy()
-  const stopMutation = useStopAndroidScrcpy()
+  const statusQuery = useAndroidScrcpyStatus(true, scrcpyHostId)
+  const startMutation = useStartAndroidScrcpy(scrcpyHostId)
+  const stopMutation = useStopAndroidScrcpy(scrcpyHostId)
+  const hostConnMutation = useAndroidAdbConnection(scrcpyHostId)
 
   const [stayAwake, setStayAwake] = useState(true)
   const [turnScreenOff, setTurnScreenOff] = useState(false)
@@ -103,13 +111,16 @@ export const ScrcpyTab = ({
   const [extraArgs, setExtraArgs] = useState("")
 
   const [logTarget, setLogTarget] = useState<string | null>(null)
-  const logsQuery = useAndroidScrcpyLogs(logTarget)
+  const logsQuery = useAndroidScrcpyLogs(logTarget, scrcpyHostId)
   const [confirmStopAll, setConfirmStopAll] = useState(false)
 
   const data = statusQuery.data
   const onlineDevices = (data?.devices ?? []).filter(
     (item) => item.state === "device"
   )
+  const targetAddressConnected = targetHostAdbAddress
+    ? onlineDevices.some((item) => item.serial === targetHostAdbAddress)
+    : false
 
   useEffect(() => {
     if (!onlineDevices.length) return
@@ -117,14 +128,22 @@ export const ScrcpyTab = ({
       ? onlineDevices.some((item) => item.serial === selectedSerial)
       : false
     if (!valid) {
-      onSelectSerial(onlineDevices[0]?.serial ?? null)
+      const preferred =
+        targetHostAdbAddress &&
+        onlineDevices.some((item) => item.serial === targetHostAdbAddress)
+          ? targetHostAdbAddress
+          : (onlineDevices[0]?.serial ?? null)
+      onSelectSerial(preferred)
     }
-  }, [onlineDevices, selectedSerial, onSelectSerial])
+  }, [onlineDevices, selectedSerial, targetHostAdbAddress, onSelectSerial])
 
   const targetSerial =
     selectedSerial && onlineDevices.some((d) => d.serial === selectedSerial)
       ? selectedSerial
-      : (onlineDevices[0]?.serial ?? "")
+      : targetHostAdbAddress &&
+          onlineDevices.some((d) => d.serial === targetHostAdbAddress)
+        ? targetHostAdbAddress
+        : (onlineDevices[0]?.serial ?? "")
 
   const payload = useMemo<AndroidScrcpyStartBody>(
     () => ({
@@ -193,6 +212,23 @@ export const ScrcpyTab = ({
     return parts.join(" ")
   }, [payload])
 
+  const connectTargetAndMaybeStart = async (startAfter: boolean) => {
+    if (!targetHostAdbAddress) return
+    try {
+      await hostConnMutation.mutateAsync({
+        action: "connect",
+        address: targetHostAdbAddress,
+      })
+      onSelectSerial(targetHostAdbAddress)
+      await statusQuery.refetch()
+      if (startAfter) {
+        startMutation.mutate({ ...payload, serial: targetHostAdbAddress })
+      }
+    } catch {
+      // 错误已由 mutation 的 onError 提示
+    }
+  }
+
   if (statusQuery.error) {
     return (
       <Alert variant="destructive">
@@ -255,6 +291,48 @@ export const ScrcpyTab = ({
           </div>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
+          {targetHostAdbAddress ? (
+            <p className="text-xs text-muted-foreground">
+              通过主控端 {scrcpyHostName ?? "本机"} 发起投屏 · 目标手机 ADB{" "}
+              <span className="font-mono">{targetHostAdbAddress}</span>
+            </p>
+          ) : null}
+          {targetHostAdbAddress && !targetAddressConnected ? (
+            <Alert>
+              <AlertTitle>主控端尚未连接此手机的无线 ADB</AlertTitle>
+              <AlertDescription className="flex flex-col gap-2 text-xs">
+                <span>
+                  先在 {scrcpyHostName ?? "主控端"} 执行{" "}
+                  <code className="font-mono">
+                    adb connect {targetHostAdbAddress}
+                  </code>{" "}
+                  即可直接投屏操作这台手机。
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={hostConnMutation.isPending}
+                    onClick={() => void connectTargetAndMaybeStart(false)}
+                  >
+                    连接 {targetHostAdbAddress}
+                  </Button>
+                  <Button
+                    size="sm"
+                    disabled={
+                      !data.scrcpyInstalled ||
+                      hostConnMutation.isPending ||
+                      startMutation.isPending
+                    }
+                    onClick={() => void connectTargetAndMaybeStart(true)}
+                  >
+                    <Play />
+                    连接并投屏
+                  </Button>
+                </div>
+              </AlertDescription>
+            </Alert>
+          ) : null}
           {data.scrcpyPath ? (
             <p className="text-xs text-muted-foreground">
               路径：<span className="font-mono">{data.scrcpyPath}</span>

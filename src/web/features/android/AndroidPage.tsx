@@ -7,14 +7,18 @@ import {
   TabsList,
   TabsTrigger,
 } from "@freewind-ui/primitives/tabs"
+import { getActiveHostId, subscribeActiveHostId } from "@shared/client-api"
+import { LOCAL_HOST_ID } from "@shared/hosts"
 import { useIsFetching, useQueryClient } from "@tanstack/react-query"
 import { useNavigate, useSearch } from "@tanstack/react-router"
+import { useHostsQuery } from "@web/features/hosts/queries"
 import { useUrlTab } from "@web/hooks/use-url-tab"
 import { Smartphone } from "lucide-react"
+import { useSyncExternalStore } from "react"
 import { AdbTab } from "./AdbTab"
 import { AvdTab } from "./AvdTab"
 import { OverviewTab } from "./OverviewTab"
-import { androidKeys } from "./queries"
+import { androidKeys, useAndroidOverview } from "./queries"
 import { RedroidTab } from "./RedroidTab"
 import { ScrcpyTab } from "./ScrcpyTab"
 
@@ -47,6 +51,31 @@ export const AndroidPage = () => {
     })
   }
 
+  const activeHostId = useSyncExternalStore(
+    subscribeActiveHostId,
+    getActiveHostId,
+    getActiveHostId
+  )
+  const hostsQuery = useHostsQuery(true)
+  const overviewQuery = useAndroidOverview()
+  const isAndroidNode = overviewQuery.data?.platform === "android"
+  const hostToolsReady =
+    activeHostId === LOCAL_HOST_ID || overviewQuery.data !== undefined
+  const activeRemoteHost =
+    activeHostId !== LOCAL_HOST_ID
+      ? (hostsQuery.data?.hosts.find((item) => item.id === activeHostId) ??
+        null)
+      : null
+  // Android 节点自身不运行 scrcpy/AVD/Redroid；切到手机节点时将 scrcpy 操作路由到主控端宿主机。
+  const scrcpyHostId = isAndroidNode ? LOCAL_HOST_ID : undefined
+  const scrcpyHostName = isAndroidNode
+    ? (hostsQuery.data?.local.displayName ?? "主控端")
+    : null
+  const targetHostAdbAddress =
+    isAndroidNode && activeRemoteHost ? `${activeRemoteHost.host}:5555` : null
+  const visibleTab =
+    isAndroidNode && (tab === "avd" || tab === "redroid") ? "overview" : tab
+
   const qc = useQueryClient()
   const fetchingCount = useIsFetching({ queryKey: androidKeys.all })
 
@@ -70,7 +99,7 @@ export const AndroidPage = () => {
       <Separator />
       <div className="min-h-0 min-w-0 flex-1 overflow-auto p-3 sm:p-4">
         <Tabs
-          value={tab}
+          value={visibleTab}
           onValueChange={(next) => selectTab(next as AndroidTab)}
           className="flex flex-col gap-3"
         >
@@ -79,13 +108,21 @@ export const AndroidPage = () => {
               <TabsTrigger value="overview">总览</TabsTrigger>
               <TabsTrigger value="adb">ADB</TabsTrigger>
               <TabsTrigger value="scrcpy">scrcpy</TabsTrigger>
-              <TabsTrigger value="avd">AVD</TabsTrigger>
-              <TabsTrigger value="redroid">Redroid</TabsTrigger>
+              {!isAndroidNode ? (
+                <>
+                  <TabsTrigger value="avd">AVD</TabsTrigger>
+                  <TabsTrigger value="redroid">Redroid</TabsTrigger>
+                </>
+              ) : null}
             </TabsList>
           </div>
 
           <TabsContent value="overview">
             <OverviewTab
+              isAndroidNode={isAndroidNode}
+              hostToolsReady={hostToolsReady}
+              scrcpyHostId={scrcpyHostId}
+              targetHostAdbAddress={targetHostAdbAddress}
               onOpenAdb={(serial) => setTargetSerial(serial, "adb")}
               onOpenScrcpy={(serial) => setTargetSerial(serial, "scrcpy")}
               onOpenTab={(next) => selectTab(next)}
@@ -96,31 +133,40 @@ export const AndroidPage = () => {
             <AdbTab
               selectedSerial={selectedSerial}
               onSelectSerial={(serial) => setTargetSerial(serial)}
-              onOpenScrcpy={(serial) => setTargetSerial(serial, "scrcpy")}
+              onOpenScrcpy={(serial) =>
+                setTargetSerial(targetHostAdbAddress ?? serial, "scrcpy")
+              }
             />
           </TabsContent>
 
           <TabsContent value="scrcpy">
             <ScrcpyTab
               selectedSerial={selectedSerial}
+              scrcpyHostId={scrcpyHostId}
+              scrcpyHostName={scrcpyHostName}
+              targetHostAdbAddress={targetHostAdbAddress}
               onSelectSerial={(serial) => setTargetSerial(serial)}
               onOpenAdb={(serial) => setTargetSerial(serial, "adb")}
             />
           </TabsContent>
 
-          <TabsContent value="avd">
-            <AvdTab
-              onOpenAdb={(serial) => setTargetSerial(serial, "adb")}
-              onOpenScrcpy={(serial) => setTargetSerial(serial, "scrcpy")}
-            />
-          </TabsContent>
+          {!isAndroidNode ? (
+            <>
+              <TabsContent value="avd">
+                <AvdTab
+                  onOpenAdb={(serial) => setTargetSerial(serial, "adb")}
+                  onOpenScrcpy={(serial) => setTargetSerial(serial, "scrcpy")}
+                />
+              </TabsContent>
 
-          <TabsContent value="redroid">
-            <RedroidTab
-              onOpenAdb={(serial) => setTargetSerial(serial, "adb")}
-              onOpenScrcpy={(serial) => setTargetSerial(serial, "scrcpy")}
-            />
-          </TabsContent>
+              <TabsContent value="redroid">
+                <RedroidTab
+                  onOpenAdb={(serial) => setTargetSerial(serial, "adb")}
+                  onOpenScrcpy={(serial) => setTargetSerial(serial, "scrcpy")}
+                />
+              </TabsContent>
+            </>
+          ) : null}
         </Tabs>
       </div>
     </main>

@@ -34,6 +34,9 @@ import { createDomainClient, unwrapResponse } from "./client"
 
 const androidApi = createDomainClient<"android">()
 
+const getAndroidApi = (hostId?: string) =>
+  hostId ? createDomainClient<"android">(hostId) : androidApi
+
 export const fetchAndroidOverview = async (): Promise<AndroidOverview> =>
   unwrapResponse<AndroidOverview>(await androidApi.api.android.overview.$get())
 
@@ -62,10 +65,11 @@ export const fetchAndroidAdbFingerprint = async (
   )
 
 export const actOnAndroidAdbConnection = async (
-  body: AndroidAdbConnectionBody
+  body: AndroidAdbConnectionBody,
+  hostId?: string
 ): Promise<ActionResponse> =>
   unwrapResponse<ActionResponse>(
-    await androidApi.api.android.adb.connection.$post({ json: body })
+    await getAndroidApi(hostId).api.android.adb.connection.$post({ json: body })
   )
 
 export const runAndroidAdbShell = async (
@@ -139,32 +143,36 @@ export const transferAndroidAdbFile = async (
     await androidApi.api.android.adb.transfer.$post({ json: body })
   )
 
-export const fetchAndroidScrcpyStatus =
-  async (): Promise<AndroidScrcpyStatus> =>
-    unwrapResponse<AndroidScrcpyStatus>(
-      await androidApi.api.android.scrcpy.$get()
-    )
+export const fetchAndroidScrcpyStatus = async (
+  hostId?: string
+): Promise<AndroidScrcpyStatus> =>
+  unwrapResponse<AndroidScrcpyStatus>(
+    await getAndroidApi(hostId).api.android.scrcpy.$get()
+  )
 
 export const startAndroidScrcpy = async (
-  body: AndroidScrcpyStartBody
+  body: AndroidScrcpyStartBody,
+  hostId?: string
 ): Promise<AndroidScrcpyStartResponse> =>
   unwrapResponse<AndroidScrcpyStartResponse>(
-    await androidApi.api.android.scrcpy.start.$post({ json: body })
+    await getAndroidApi(hostId).api.android.scrcpy.start.$post({ json: body })
   )
 
 export const stopAndroidScrcpy = async (
-  body: AndroidScrcpyStopBody
+  body: AndroidScrcpyStopBody,
+  hostId?: string
 ): Promise<ActionResponse> =>
   unwrapResponse<ActionResponse>(
-    await androidApi.api.android.scrcpy.stop.$post({ json: body })
+    await getAndroidApi(hostId).api.android.scrcpy.stop.$post({ json: body })
   )
 
 export const fetchAndroidScrcpyLogs = async (
   target: string,
-  lines = 160
+  lines = 160,
+  hostId?: string
 ): Promise<AndroidLogsResponse> =>
   unwrapResponse<AndroidLogsResponse>(
-    await androidApi.api.android.scrcpy.logs.$get({
+    await getAndroidApi(hostId).api.android.scrcpy.logs.$get({
       query: { target, lines: String(lines) },
     })
   )
