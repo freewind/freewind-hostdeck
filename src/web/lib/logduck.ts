@@ -5,6 +5,7 @@ import {
   newTraceId,
   sendLogDuckLogs,
   sendLogDuckLogsBeacon,
+  setRequestLogSink,
   webAppVersion,
 } from "@shared/client-api"
 
@@ -55,7 +56,7 @@ let flushing = false
 
 const currentUrl = (): string | undefined => {
   try {
-    return window.location.pathname
+    return `${window.location.pathname}${window.location.search}`
   } catch {
     return undefined
   }
@@ -263,23 +264,36 @@ const span = async <T>(
 
 export const reportErrorBoundary = (
   error: unknown,
-  componentStack: string | null | undefined
+  componentStack: string | null | undefined,
+  context?: { host?: string; feature?: string }
 ): void => {
   const message =
     error instanceof Error ? error.message : String(error ?? "未知错误")
+  const extra: Record<string, unknown> = {}
+  if (componentStack) extra.component_stack = componentStack
+  if (context?.host) extra.host = context.host
+  if (context?.feature) extra.feature = context.feature
   emit("error", `渲染异常：${message}`, {
     tag: "error",
     stack: error instanceof Error ? error.stack : undefined,
-    extra: componentStack ? { component_stack: componentStack } : undefined,
+    extra: Object.keys(extra).length > 0 ? extra : undefined,
   })
 }
 
 let hooksInstalled = false
 
-/** 3 个钩子 + 页面生命周期：error、unhandledrejection、pagehide/visibility、online。 */
+/** 3 个钩子 + 请求层接入 + 页面生命周期：error、unhandledrejection、pagehide/visibility、online。 */
 const installGlobalErrorHooks = (): void => {
   if (hooksInstalled || typeof window === "undefined") return
   hooksInstalled = true
+  setRequestLogSink((level, message, extra, options) => {
+    emit(level, message, {
+      tag: options.tag,
+      traceId: options.traceId,
+      durationMs: options.durationMs,
+      extra,
+    })
+  })
   window.addEventListener("error", (event) => {
     emit("error", `未捕获错误：${event.message || "脚本错误"}`, {
       tag: "error",

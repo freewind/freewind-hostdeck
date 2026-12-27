@@ -16,7 +16,12 @@ import type {
   UploadTorrentsResponse,
 } from "@shared/api-contract/schemas/downloads"
 import { ApiPath } from "@shared/api-path"
-import { assertWriteOnline, createDomainClient, unwrapResponse } from "./client"
+import {
+  assertWriteOnline,
+  createDomainClient,
+  loggedFetch,
+  unwrapResponse,
+} from "./client"
 
 const downloadsApi = createDomainClient<"downloads">()
 
@@ -114,10 +119,14 @@ export const uploadDownloadTorrents = async (
   form: FormData
 ): Promise<UploadTorrentsResponse> => {
   assertWriteOnline()
-  const response = await fetch(ApiPath.downloadsResourceTorrentUpload, {
-    method: "POST",
-    body: form,
-  })
+  const response = await loggedFetch(
+    ApiPath.downloadsResourceTorrentUpload,
+    {
+      method: "POST",
+      body: form,
+    },
+    { skipSlowLog: true, rawPath: ApiPath.downloadsResourceTorrentUpload }
+  )
   return unwrapResponse<UploadTorrentsResponse>(response)
 }
 

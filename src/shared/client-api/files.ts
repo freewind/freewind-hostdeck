@@ -16,11 +16,13 @@ import {
   ApiRequestError,
   assertWriteOnline,
   createDomainClient,
+  reportRequestEvent,
   taskRequestHeaders,
   unwrapResponse,
 } from "./client"
 import { type Execution, runExecution } from "./execution"
 import { resolveTargetApiPath } from "./host-target"
+import { newTraceId } from "./logduck"
 import { beginWrite } from "./write-activity"
 
 const filesApi = createDomainClient<"files">()
@@ -330,6 +332,13 @@ export const uploadFile = (
         request.status !== 408
       ) {
         finish()
+        reportRequestEvent(
+          "warn",
+          `POST ${ApiPath.filesUploads} 返回 HTTP ${request.status}`,
+          newTraceId(),
+          0,
+          { status: request.status, method: "POST", budget_ms: 0 }
+        )
         reject(
           new ApiRequestError(
             `上传被拒绝（HTTP ${request.status}）`,
@@ -339,11 +348,36 @@ export const uploadFile = (
         )
         return
       }
+      reportRequestEvent(
+        request.status >= 500 ? "error" : "warn",
+        `POST ${ApiPath.filesUploads} 上传结果未知（HTTP ${request.status}）`,
+        newTraceId(),
+        0,
+        { status: request.status, method: "POST", budget_ms: 0 }
+      )
       unknown()
     })
-    request.addEventListener("error", unknown)
+    request.addEventListener("error", () => {
+      reportRequestEvent(
+        "warn",
+        `POST ${ApiPath.filesUploads} 上传连接中断`,
+        newTraceId(),
+        0,
+        { status: 0, method: "POST", budget_ms: 0 }
+      )
+      unknown()
+    })
     request.addEventListener("abort", unknown)
-    request.addEventListener("timeout", unknown)
+    request.addEventListener("timeout", () => {
+      reportRequestEvent(
+        "warn",
+        `POST ${ApiPath.filesUploads} 上传超时`,
+        newTraceId(),
+        0,
+        { status: 0, method: "POST", budget_ms: 0 }
+      )
+      unknown()
+    })
     options?.signal?.addEventListener("abort", abort, { once: true })
     try {
       request.send(file)

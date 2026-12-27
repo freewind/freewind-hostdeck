@@ -7,6 +7,7 @@ import {
   ApiRequestError,
   assertWriteOnline,
   createDomainClient,
+  loggedFetch,
   readApiResult,
   unwrap,
   unwrapResponse,
@@ -60,10 +61,18 @@ export const downloadPasswordVault = async (options?: {
   etag: string | null
   updatedAt: string | null
 }> => {
-  const response = await fetch(downloadPasswordVaultUrl(options?.hostId), {
-    credentials: "same-origin",
-    signal: options?.signal,
-  })
+  const response = await loggedFetch(
+    downloadPasswordVaultUrl(options?.hostId),
+    {
+      credentials: "same-origin",
+      signal: options?.signal,
+    },
+    {
+      skipSlowLog: true,
+      hostId: options?.hostId,
+      rawPath: ApiPath.passwordVault,
+    }
+  )
   if (!response.ok) {
     const result = await readApiResult(response)
     unwrap(result)
@@ -113,7 +122,7 @@ export const uploadPasswordVault = async (
 
     let response: Response
     try {
-      response = await fetch(
+      response = await loggedFetch(
         resolveTargetApiPath(ApiPath.passwordVault, options?.hostId),
         {
           method: "PUT",
@@ -121,6 +130,11 @@ export const uploadPasswordVault = async (
           body,
           credentials: "same-origin",
           signal,
+        },
+        {
+          skipSlowLog: true,
+          hostId: options?.hostId,
+          rawPath: ApiPath.passwordVault,
         }
       )
     } catch (error) {

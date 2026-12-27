@@ -37,12 +37,15 @@ import {
   ApiRequestError,
   assertWriteOnline,
   createDomainClient,
+  loggedFetch,
+  reportRequestEvent,
   taskRequestHeaders,
   unwrapResponse,
 } from "./client"
 import { type Execution, runExecution } from "./execution"
 import type { UploadProgress } from "./files"
 import { resolveTargetApiPath } from "./host-target"
+import { newTraceId } from "./logduck"
 import { beginWrite } from "./write-activity"
 
 const mediaApi = createDomainClient<"media">()
@@ -138,7 +141,7 @@ export const queryMediaItemsBasicStream = async (
   }
 ): Promise<MediaItemsBasicResponse> => {
   const startedAt = Date.now()
-  const response = await fetch(
+  const response = await loggedFetch(
     resolveTargetApiPath(ApiPath.mediaItemsBasicStream),
     {
       method: "POST",
@@ -148,7 +151,8 @@ export const queryMediaItemsBasicStream = async (
       },
       body: JSON.stringify(body),
       signal: options?.signal,
-    }
+    },
+    { skipSlowLog: true, rawPath: ApiPath.mediaItemsBasicStream }
   )
   if (!response.ok || !response.body) {
     let message = `加载媒体列表失败（HTTP ${response.status}）`
@@ -369,7 +373,7 @@ export const discoverMediaFoldersStream = async (options?: {
   signal?: AbortSignal
   onProgress?: (progress: MediaDiscoverProgress) => void
 }): Promise<MediaDiscoverResponse> => {
-  const response = await fetch(
+  const response = await loggedFetch(
     resolveTargetApiPath(ApiPath.mediaDiscoverStream),
     {
       method: "GET",
@@ -377,7 +381,8 @@ export const discoverMediaFoldersStream = async (options?: {
         Accept: "text/event-stream",
       },
       signal: options?.signal,
-    }
+    },
+    { skipSlowLog: true, rawPath: ApiPath.mediaDiscoverStream }
   )
   if (!response.ok || !response.body) {
     let message = `查找失败（HTTP ${response.status}）`
@@ -431,11 +436,15 @@ export const scanMediaLibrary = async (
   assertWriteOnline()
   const endWrite = beginWrite()
   try {
-    const response = await fetch(resolveTargetApiPath(ApiPath.mediaScan), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(options),
-    })
+    const response = await loggedFetch(
+      resolveTargetApiPath(ApiPath.mediaScan),
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(options),
+      },
+      { skipSlowLog: true, rawPath: ApiPath.mediaScan }
+    )
     return await unwrapResponse<MediaScanResponse>(response)
   } finally {
     endWrite()
@@ -454,7 +463,7 @@ export const scanMediaLibraryStream = async (options?: {
   const endWrite = beginWrite()
   try {
     const hasBody = Boolean(options?.dirPath || options?.forceProbe)
-    const response = await fetch(
+    const response = await loggedFetch(
       resolveTargetApiPath(ApiPath.mediaScanStream),
       {
         method: "POST",
@@ -471,7 +480,8 @@ export const scanMediaLibraryStream = async (options?: {
             }
           : {}),
         signal: options?.signal,
-      }
+      },
+      { skipSlowLog: true, rawPath: ApiPath.mediaScanStream }
     )
     if (!response.ok || !response.body) {
       let message = `扫描失败（HTTP ${response.status}）`
@@ -792,10 +802,24 @@ export const uploadMediaFile = (
         typeof (body as { message: unknown }).message === "string"
           ? (body as { message: string }).message
           : `上传失败（HTTP ${request.status}）`
+      reportRequestEvent(
+        request.status >= 500 ? "error" : "warn",
+        `POST ${ApiPath.mediaUpload} 返回 HTTP ${request.status}`,
+        newTraceId(),
+        0,
+        { status: request.status, method: "POST", budget_ms: 0 }
+      )
       reject(new ApiRequestError(message, request.status, body))
     })
     request.addEventListener("error", () => {
       endWrite()
+      reportRequestEvent(
+        "warn",
+        `POST ${ApiPath.mediaUpload} 上传失败或连接中断`,
+        newTraceId(),
+        0,
+        { status: 0, method: "POST", budget_ms: 0 }
+      )
       reject(
         new ApiRequestError(
           "上传失败或连接中断",
@@ -808,6 +832,13 @@ export const uploadMediaFile = (
     })
     request.addEventListener("timeout", () => {
       endWrite()
+      reportRequestEvent(
+        "warn",
+        `POST ${ApiPath.mediaUpload} 上传超时`,
+        newTraceId(),
+        0,
+        { status: 0, method: "POST", budget_ms: 0 }
+      )
       reject(
         new ApiRequestError(
           "上传超时，结果未知",

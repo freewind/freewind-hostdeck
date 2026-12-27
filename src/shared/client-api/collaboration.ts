@@ -24,6 +24,7 @@ import {
   ApiRequestError,
   assertWriteOnline,
   createDomainClient,
+  loggedFetch,
   taskRequestHeaders,
   unwrapResponse,
 } from "./client"
@@ -269,12 +270,13 @@ export const subscribeCollaborationEvents = async (options: {
   signal: AbortSignal
   onEvent: (event: CollaborationStreamEvent) => void
 }): Promise<void> => {
-  const response = await fetch(
+  const response = await loggedFetch(
     resolveTargetApiPath(ApiPath.collaborationEvents),
     {
       headers: { Accept: "text/event-stream" },
       signal: options.signal,
-    }
+    },
+    { skipSlowLog: true, rawPath: ApiPath.collaborationEvents }
   )
   if (!response.ok) {
     throw new ApiRequestError(

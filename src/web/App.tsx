@@ -69,6 +69,7 @@ import { GlobalStorePage } from "@web/features/global/GlobalStorePage"
 import { GlobalToolsPage } from "@web/features/global/GlobalToolsPage"
 import { GlobalTopologyPage } from "@web/features/global/GlobalTopologyPage"
 import {
+  GLOBAL_PAGE_LABELS,
   type GlobalPageKey,
   resolveGlobalPageKey,
 } from "@web/features/global/pages"
@@ -699,7 +700,12 @@ export const App = () => {
             {/* 内容区只给确定高度与兜底滚动：各页自己用 min-h-0 flex-1 的局部滚动区。 */}
             <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
               {showGlobalView ? (
-                <>
+                <HostFeatureErrorBoundary
+                  key={`global:${globalPage}`}
+                  hostLabel="全局"
+                  featureLabel={GLOBAL_PAGE_LABELS[globalPage]}
+                  onOpenHostSettings={() => selectFeature("hosts")}
+                >
                   {globalPage === "overview" ? (
                     <GlobalOverviewPage
                       onOpenHostFeature={openHostFeature}
@@ -745,20 +751,27 @@ export const App = () => {
                   {globalPage === "topology" ? <GlobalTopologyPage /> : null}
                   {globalPage === "data-sync" ? <GlobalDataSyncPage /> : null}
                   {globalPage === "deploy" ? <GlobalDeployPage /> : null}
-                </>
+                </HostFeatureErrorBoundary>
               ) : feature === "hosts" ? (
-                <HostSettingsPage
-                  activeHostId={syncedHostId}
-                  onSelectHost={selectHost}
-                  serverConfigSlot={
-                    <QueryClientProvider client={scopedQueryClient}>
-                      <ServerConfigCard
-                        key={syncedHostId}
-                        hostLabel={activeHostLabel}
-                      />
-                    </QueryClientProvider>
-                  }
-                />
+                <HostFeatureErrorBoundary
+                  key={`${syncedHostId}:hosts`}
+                  hostLabel={activeHostLabel}
+                  featureLabel={FEATURE_LABELS.hosts}
+                  onOpenHostSettings={() => selectFeature("hosts")}
+                >
+                  <HostSettingsPage
+                    activeHostId={syncedHostId}
+                    onSelectHost={selectHost}
+                    serverConfigSlot={
+                      <QueryClientProvider client={scopedQueryClient}>
+                        <ServerConfigCard
+                          key={syncedHostId}
+                          hostLabel={activeHostLabel}
+                        />
+                      </QueryClientProvider>
+                    }
+                  />
+                </HostFeatureErrorBoundary>
               ) : (
                 <QueryClientProvider client={scopedQueryClient}>
                   <HostFeatureErrorBoundary

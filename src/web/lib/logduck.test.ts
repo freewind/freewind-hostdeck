@@ -149,4 +149,31 @@ describe("web logduck", () => {
     expect(entry?.level).toBe("warn")
     expect(String(entry?.trace_id)).toMatch(/^trace_/)
   })
+
+  it("extra.url 保留查询参数，ErrorBoundary 上报携带 host 与 feature", async () => {
+    const bodies: Array<Array<Record<string, unknown>>> = []
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        bodies.push(
+          JSON.parse(String(init?.body)) as Array<Record<string, unknown>>
+        )
+        return new Response(null, { status: 204 })
+      })
+    )
+    window.history.replaceState({}, "", "/?feature=android&host=mi6")
+    logduck.reportErrorBoundary(new Error("boom"), "at AndroidPage", {
+      host: "Xiaomi MI 6",
+      feature: "Android 设备",
+    })
+    await wait()
+    const entry = bodies
+      .flat()
+      .find((item) => item.message === "渲染异常：boom")
+    const extra = entry?.extra as Record<string, unknown> | undefined
+    expect(extra?.url).toBe("/?feature=android&host=mi6")
+    expect(extra?.host).toBe("Xiaomi MI 6")
+    expect(extra?.feature).toBe("Android 设备")
+    expect(extra?.component_stack).toBe("at AndroidPage")
+  })
 })

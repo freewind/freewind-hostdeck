@@ -13,6 +13,7 @@ import { ApiPath } from "@shared/api-path"
 import {
   ApiRequestError,
   createDomainClient,
+  loggedFetch,
   taskRequestHeaders,
   unwrapResponse,
 } from "./client"
@@ -96,10 +97,14 @@ export const subscribePiDaemonEvents = async (options: {
   onOpen?: () => void
   onEvent: (event: PiDaemonStreamEvent) => void
 }): Promise<void> => {
-  const response = await fetch(resolveTargetApiPath(ApiPath.piDaemonEvents), {
-    headers: { Accept: "text/event-stream" },
-    signal: options.signal,
-  })
+  const response = await loggedFetch(
+    resolveTargetApiPath(ApiPath.piDaemonEvents),
+    {
+      headers: { Accept: "text/event-stream" },
+      signal: options.signal,
+    },
+    { skipSlowLog: true, rawPath: ApiPath.piDaemonEvents }
+  )
   if (!response.ok) {
     let message = `pi-daemon 事件流订阅失败：HTTP ${response.status}`
     const text = await response.text().catch(() => "")

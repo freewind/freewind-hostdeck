@@ -1,3 +1,4 @@
+import { logduck } from "@web/lib/logduck"
 import {
   createContext,
   useCallback,
@@ -42,7 +43,15 @@ const createDefaultThumbFetcher =
       init.priority = priority
     }
     const response = await fetch(url, init)
-    if (!response.ok) return null
+    if (!response.ok) {
+      if (!signal.aborted) {
+        logduck.warn("缩略图加载失败", {
+          tag: "perf",
+          extra: { status: response.status, url_target: url },
+        })
+      }
+      return null
+    }
     const blob = await response.blob()
     if (signal.aborted) return null
     return URL.createObjectURL(blob)

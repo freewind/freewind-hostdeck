@@ -1,5 +1,10 @@
 import { ApiPath } from "@shared/api-path"
-import { ApiRequestError, assertWriteOnline, unwrap } from "./client"
+import {
+  ApiRequestError,
+  assertWriteOnline,
+  loggedFetch,
+  unwrap,
+} from "./client"
 import { resolveTargetApiPath } from "./host-target"
 import { parseSseFrames, type SseEvent } from "./sse"
 
@@ -177,17 +182,21 @@ export const streamAiAssistantMessage = async (
   const rawPath = aiAssistantMessagePath(options.sessionId)
   let response: Response
   try {
-    response = await fetch(resolveTargetApiPath(rawPath), {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
+    response = await loggedFetch(
+      resolveTargetApiPath(rawPath),
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          ...(options.sessionId ? { sessionId: options.sessionId } : {}),
+          prompt: options.prompt,
+        }),
+        signal: options.signal,
       },
-      body: JSON.stringify({
-        ...(options.sessionId ? { sessionId: options.sessionId } : {}),
-        prompt: options.prompt,
-      }),
-      signal: options.signal,
-    })
+      { skipSlowLog: true, rawPath }
+    )
   } catch (error) {
     if (options.signal.aborted) throw error
     throw new ApiRequestError(
@@ -244,13 +253,17 @@ export const subscribeAiAssistantExecution = async (
   const rawPath = aiAssistantExecutionEventsPath(options.executionId)
   let response: Response
   try {
-    response = await fetch(resolveTargetApiPath(rawPath), {
-      method: "GET",
-      headers: {
-        Accept: "text/event-stream",
+    response = await loggedFetch(
+      resolveTargetApiPath(rawPath),
+      {
+        method: "GET",
+        headers: {
+          Accept: "text/event-stream",
+        },
+        signal: options.signal,
       },
-      signal: options.signal,
-    })
+      { skipSlowLog: true, rawPath }
+    )
   } catch (error) {
     if (options.signal.aborted) throw error
     throw new ApiRequestError(

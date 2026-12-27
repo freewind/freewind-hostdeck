@@ -167,15 +167,47 @@ const requestPathOf = (input: RequestInfo | URL): string => {
   return input.url
 }
 
+export type RequestLogSink = (
+  level: "warn" | "error",
+  message: string,
+  extra: Record<string, unknown>,
+  options: { traceId: string; durationMs: number; tag?: string }
+) => void
+
+let requestLogSink: RequestLogSink | null = null
+
+/** 由 web 端启动时挂载，使请求层日志复用统一缓冲、脱敏与离线队列。 */
+export const setRequestLogSink = (sink: RequestLogSink | null): void => {
+  requestLogSink = sink
+}
+
+const currentPageUrl = (): string | undefined => {
+  try {
+    return `${window.location.pathname}${window.location.search}`
+  } catch {
+    return undefined
+  }
+}
+
 /** 前端统一走相对路径，所有请求都附带访问密码与任务请求标识。 */
 /** 请求层上报：只打慢请求与失败请求，避免把 3 秒轮询写成日志灾。 */
-const reportRequestEvent = (
+export const reportRequestEvent = (
   level: "warn" | "error",
   message: string,
   traceId: string,
   durationMs: number,
   extra: Record<string, unknown>
 ): void => {
+  const url = currentPageUrl()
+  const mergedExtra = url && extra.url === undefined ? { ...extra, url } : extra
+  if (requestLogSink) {
+    requestLogSink(level, message, mergedExtra, {
+      traceId,
+      durationMs,
+      tag: "perf",
+    })
+    return
+  }
   void sendLogDuckLogs([
     {
       app: LOGDUCK_APP,
@@ -188,13 +220,91 @@ const reportRequestEvent = (
       trace_id: traceId,
       duration_ms: Math.round(durationMs),
       timestamp: Date.now(),
-      extra,
+      extra: mergedExtra,
     },
   ])
 }
 
 const LOCAL_API_BUDGET_MS = 300
 const REMOTE_API_BUDGET_MS = 2_000
+
+/**
+ * 传输例外（SSE / 文件下载 / 表单上传）使用的 fetch 包装：
+ * 统一附带 x-trace-id 并在失败或超预算时上报 LogDuck。
+ */
+export const loggedFetch = async (
+  input: RequestInfo | URL,
+  init?: RequestInit,
+  options?: { skipSlowLog?: boolean; hostId?: string; rawPath?: string }
+): Promise<Response> => {
+  const targetPath = requestPathOf(input)
+  const logicalPath = options?.rawPath ?? targetPath
+  const method = (init?.method ?? "GET").toUpperCase()
+  const headers = new Headers(init?.headers)
+  const traceId = headers.get("x-trace-id") ?? newTraceId()
+  headers.set("x-trace-id", traceId)
+  const startedAt = performance.now()
+  const budgetMs = targetPath.startsWith("/api/hosts/")
+    ? REMOTE_API_BUDGET_MS
+    : LOCAL_API_BUDGET_MS
+  const hostExtra = options?.hostId ? { host_id: options.hostId } : {}
+  let response: Response
+  try {
+    response = await fetch(input, { ...init, method, headers })
+  } catch (error) {
+    if (!init?.signal?.aborted) {
+      const message =
+        error instanceof Error && error.name === "TimeoutError"
+          ? "请求超时"
+          : "网络请求失败"
+      reportRequestEvent(
+        "warn",
+        `${method} ${logicalPath} ${message}`,
+        traceId,
+        performance.now() - startedAt,
+        {
+          status: 0,
+          method,
+          budget_ms: 0,
+          target_path: targetPath,
+          ...hostExtra,
+        }
+      )
+    }
+    throw error
+  }
+  const durationMs = performance.now() - startedAt
+  if (response.status >= 400) {
+    reportRequestEvent(
+      response.status >= 500 ? "error" : "warn",
+      `${method} ${logicalPath} 返回 HTTP ${response.status}`,
+      traceId,
+      durationMs,
+      {
+        status: response.status,
+        method,
+        budget_ms: budgetMs,
+        target_path: targetPath,
+        ...hostExtra,
+      }
+    )
+  } else if (!options?.skipSlowLog && durationMs > budgetMs) {
+    reportRequestEvent(
+      "warn",
+      `${method} ${logicalPath} 响应过慢`,
+      traceId,
+      durationMs,
+      {
+        status: response.status,
+        method,
+        budget_ms: budgetMs,
+        target_path: targetPath,
+        ...hostExtra,
+      }
+    )
+  }
+  return response
+}
 
 const createHonoFetch =
   (hostId?: string): typeof fetch =>
@@ -243,7 +353,13 @@ const createHonoFetch =
           `${method} ${path} ${message}`,
           traceId,
           performance.now() - startedAt,
-          { status: 0, method, budget_ms: 0 }
+          {
+            status: 0,
+            method,
+            budget_ms: 0,
+            target_path: targetPath,
+            ...(hostId ? { host_id: hostId } : {}),
+          }
         )
         throw new ApiRequestError(
           message,
@@ -281,7 +397,13 @@ const createHonoFetch =
           `${method} ${path} 返回 HTTP ${response.status}`,
           traceId,
           durationMs,
-          { status: response.status, method, budget_ms: budgetMs }
+          {
+            status: response.status,
+            method,
+            budget_ms: budgetMs,
+            target_path: targetPath,
+            ...(hostId ? { host_id: hostId } : {}),
+          }
         )
       } else if (durationMs > budgetMs) {
         reportRequestEvent(
@@ -289,7 +411,13 @@ const createHonoFetch =
           `${method} ${path} 响应过慢`,
           traceId,
           durationMs,
-          { status: response.status, method, budget_ms: budgetMs }
+          {
+            status: response.status,
+            method,
+            budget_ms: budgetMs,
+            target_path: targetPath,
+            ...(hostId ? { host_id: hostId } : {}),
+          }
         )
       }
       return new Response(nullBodyStatus || text.length === 0 ? null : text, {

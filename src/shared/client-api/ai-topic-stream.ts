@@ -5,7 +5,12 @@ import {
   readSseStream,
   toStreamEvent,
 } from "./ai-assistant-stream"
-import { ApiRequestError, assertWriteOnline, unwrap } from "./client"
+import {
+  ApiRequestError,
+  assertWriteOnline,
+  loggedFetch,
+  unwrap,
+} from "./client"
 import { resolveTargetApiPath } from "./host-target"
 
 /**
@@ -37,17 +42,21 @@ export const streamAiTopicMessage = async (
   const rawPath = aiTopicMessagePath(options.topicId)
   let response: Response
   try {
-    response = await fetch(resolveTargetApiPath(rawPath), {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
+    response = await loggedFetch(
+      resolveTargetApiPath(rawPath),
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          threadId: options.threadId,
+          prompt: options.prompt,
+        }),
+        signal: options.signal,
       },
-      body: JSON.stringify({
-        threadId: options.threadId,
-        prompt: options.prompt,
-      }),
-      signal: options.signal,
-    })
+      { skipSlowLog: true, rawPath }
+    )
   } catch (error) {
     if (options.signal.aborted) throw error
     throw new ApiRequestError(

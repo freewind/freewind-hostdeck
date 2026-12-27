@@ -13,13 +13,16 @@ import { ApiPath } from "@shared/api-path"
 import {
   ApiRequestError,
   createDomainClient,
+  loggedFetch,
   newRequestId,
+  reportRequestEvent,
   taskRequestHeaders,
   unwrap,
   unwrapResponse,
 } from "./client"
 import { type Execution, runExecution } from "./execution"
 import { resolveTargetApiPath } from "./host-target"
+import { newTraceId } from "./logduck"
 
 const databaseBackupsApi = createDomainClient<"databaseBackups">()
 
@@ -196,6 +199,15 @@ const sendUpload = (
     })
     request.addEventListener("load", () => {
       finish()
+      if (request.status >= 400) {
+        reportRequestEvent(
+          request.status >= 500 ? "error" : "warn",
+          `POST ${ApiPath.databaseBackupUpload} 返回 HTTP ${request.status}`,
+          newTraceId(),
+          0,
+          { status: request.status, method: "POST", budget_ms: 0 }
+        )
+      }
       resolve({
         status: request.status,
         body: parseJsonBody(request.responseText),
@@ -207,6 +219,13 @@ const sendUpload = (
     })
     request.addEventListener("error", () => {
       finish()
+      reportRequestEvent(
+        "warn",
+        `POST ${ApiPath.databaseBackupUpload} 上传中断`,
+        newTraceId(),
+        0,
+        { status: 0, method: "POST", budget_ms: 0 }
+      )
       // 连接中断无法确认服务端是否收下文件：按结果未知处理，禁止自动重传
       reject(
         new ApiRequestError(
@@ -289,7 +308,7 @@ export const downloadDatabaseBackup = async (
   backupId: string,
   options?: { signal?: AbortSignal; onProgress?: TransferProgressHandler }
 ): Promise<{ blob: Blob; fileName: string | null; sizeBytes: number }> => {
-  const response = await fetch(
+  const response = await loggedFetch(
     resolveTargetApiPath(
       ApiPath.databaseBackupDownload.replace(
         ":backupId",
@@ -298,7 +317,8 @@ export const downloadDatabaseBackup = async (
     ),
     {
       signal: options?.signal,
-    }
+    },
+    { skipSlowLog: true, rawPath: ApiPath.databaseBackupDownload }
   )
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => null)

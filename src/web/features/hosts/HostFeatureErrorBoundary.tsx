@@ -32,7 +32,10 @@ export class HostFeatureErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
-    reportErrorBoundary(error, info.componentStack)
+    reportErrorBoundary(error, info.componentStack, {
+      host: this.props.hostLabel,
+      feature: this.props.featureLabel,
+    })
   }
 
   render(): ReactNode {
