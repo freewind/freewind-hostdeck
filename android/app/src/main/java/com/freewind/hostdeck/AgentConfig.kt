@@ -69,6 +69,12 @@ class AgentConfig(context: Context) {
             prefs.edit().putBoolean(KEY_WAKE_LOCK, value).apply()
         }
 
+    var storeSourceUrl: String
+        get() = (prefs.getString(KEY_STORE_SOURCE_URL, "") ?: "").trim().trimEnd('/')
+        set(value) {
+            prefs.edit().putString(KEY_STORE_SOURCE_URL, value.trim().trimEnd('/')).apply()
+        }
+
     companion object {
         const val DEFAULT_PORT = 51510
         private const val KEY_INSTANCE_ID = "instance_id"
@@ -78,6 +84,7 @@ class AgentConfig(context: Context) {
         private const val KEY_FILES_DEFAULT = "files_default"
         private const val KEY_DISABLED_FEATURES = "disabled_features"
         private const val KEY_WAKE_LOCK = "wake_lock"
+        private const val KEY_STORE_SOURCE_URL = "store_source_url"
 
         fun defaultDeviceName(): String {
             val brand = Build.BRAND.orEmpty().trim()

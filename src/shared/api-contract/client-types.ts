@@ -43,6 +43,7 @@ import type { processesRoutes } from "./routes/processes"
 import type { schedulesRoutes } from "./routes/schedules"
 import type { selfInspectRoutes } from "./routes/self-inspect"
 import type { serverConfigRoutes } from "./routes/server-config"
+import type { storeRoutes } from "./routes/store"
 import type { systemServicesRoutes } from "./routes/system-services"
 import type { tasksRoutes } from "./routes/tasks"
 import type { toolsRoutes } from "./routes/tools"
@@ -126,6 +127,7 @@ export type ContractDomainApps = {
   cleanup: ContractApp<typeof cleanupRoutes>
   network: ContractApp<typeof networkRoutes>
   apps: ContractApp<typeof appsRoutes>
+  store: ContractApp<typeof storeRoutes>
   firewall: ContractApp<typeof firewallRoutes>
   wireguard: ContractApp<typeof wireguardRoutes>
   global: ContractApp<typeof globalRoutes>

@@ -41,6 +41,7 @@ import { processesRoutes } from "./routes/processes"
 import { schedulesRoutes } from "./routes/schedules"
 import { selfInspectRoutes } from "./routes/self-inspect"
 import { serverConfigRoutes } from "./routes/server-config"
+import { storeRoutes } from "./routes/store"
 import { systemServicesRoutes } from "./routes/system-services"
 import { tasksRoutes } from "./routes/tasks"
 import { toolsRoutes } from "./routes/tools"
@@ -90,6 +91,7 @@ export const openApiRoutes = {
   ...cleanupRoutes,
   ...networkRoutes,
   ...appsRoutes,
+  ...storeRoutes,
   ...firewallRoutes,
   ...wireguardRoutes,
   ...globalRoutes,

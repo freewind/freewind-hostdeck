@@ -123,6 +123,11 @@ import {
   getServerConfigStore,
   type ServerConfigStore,
 } from "./server-config/store"
+import {
+  createStoreApp,
+  registerStoreTransferEndpoints,
+} from "./store/handlers"
+import { getStoreRepository, type StoreRepository } from "./store/store"
 import { createSystemServicesApp } from "./system-services/handlers"
 import { createTasksApp } from "./tasks/handlers"
 import { createTaskRuntime, type TaskRuntime } from "./tasks/runtime"
@@ -160,6 +165,8 @@ export const createApp = (injected?: {
   downloads?: DownloadsService
   /** 仅测试使用：替换当前主机功能配置存储。 */
   serverConfig?: ServerConfigStore
+  /** 仅测试使用：替换应用商店仓库存储。 */
+  store?: StoreRepository
   /** 仅测试使用：替换统一文件系统索引存储。 */
   fsIndex?: FreewindFsIndexClient
   /** 注入定时任务运行时；常驻进程启动调度器，测试可传临时库替身。 */
@@ -173,6 +180,7 @@ export const createApp = (injected?: {
   const schedulesRuntime = injected?.schedules ?? createSchedulesRuntime()
   const hostStore = injected?.hosts ?? getHostStore()
   const mediaStore = injected?.media ?? getMediaStore()
+  const storeRepo = injected?.store ?? getStoreRepository()
   const downloadsService = injected?.downloads ?? getDownloadsService()
 
   const apiApp: AppHono = createDomainApp()
@@ -207,6 +215,7 @@ export const createApp = (injected?: {
     createCleanupApp(taskRuntime, injected?.fsIndex),
     createNetworkApp(),
     createAppsApp(),
+    createStoreApp(storeRepo),
     createFirewallApp(),
     createWireguardApp(hostStore),
     createGlobalApp(hostStore, {
@@ -266,6 +275,7 @@ export const createApp = (injected?: {
   registerAiCallStreamEndpoint(apiApp)
   registerPermissionIconEndpoint(apiApp, injected?.permissions)
   registerCertificateDownloadEndpoint(apiApp, injected?.certificates)
+  registerStoreTransferEndpoints(apiApp, storeRepo)
   registerMediaTransferEndpoints(apiApp, mediaStore)
   registerDownloadsTransferEndpoints(apiApp, downloadsService)
   registerMediaDiscoverStreamEndpoint(apiApp, mediaStore, injected?.fsIndex)
@@ -309,6 +319,7 @@ export type ServerDomainApps = {
   cleanup: ReturnType<typeof createCleanupApp>
   network: ReturnType<typeof createNetworkApp>
   apps: ReturnType<typeof createAppsApp>
+  store: ReturnType<typeof createStoreApp>
   firewall: ReturnType<typeof createFirewallApp>
   wireguard: ReturnType<typeof createWireguardApp>
   flclash: ReturnType<typeof createFlClashApp>

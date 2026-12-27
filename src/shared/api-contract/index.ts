@@ -45,6 +45,7 @@ export {
 export * from "./schemas/network"
 export * from "./schemas/password-vault"
 export * from "./schemas/schedules"
+export * from "./schemas/store"
 export * from "./schemas/tasks"
 export * from "./schemas/wireguard"
 export * from "./types"

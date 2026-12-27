@@ -101,6 +101,7 @@ import { PiDaemonPage } from "@web/features/pi-daemon"
 import { ProcessesPage } from "@web/features/processes/ProcessesPage"
 import { SchedulesPage } from "@web/features/schedules/SchedulesPage"
 import { SelfInspectPage } from "@web/features/self-inspect/SelfInspectPage"
+import { StorePage } from "@web/features/store/StorePage"
 import { SystemServicesPage } from "@web/features/system-services/SystemServicesPage"
 import { TaskCenter } from "@web/features/tasks/TaskCenter"
 import { ToolsPage } from "@web/features/tools/ToolsPage"
@@ -874,6 +875,7 @@ export const App = () => {
                         />
                       ) : null}
                       {effectiveFeature === "apps" ? <AppsPage /> : null}
+                      {effectiveFeature === "store" ? <StorePage /> : null}
                       {effectiveFeature === "firewall" ? (
                         <FirewallPage />
                       ) : null}

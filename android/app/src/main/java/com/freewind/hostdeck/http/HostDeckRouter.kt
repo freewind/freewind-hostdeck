@@ -15,6 +15,7 @@ import com.freewind.hostdeck.collectors.HardwareCollector
 import com.freewind.hostdeck.collectors.NetworkCollector
 import com.freewind.hostdeck.collectors.PortCollector
 import com.freewind.hostdeck.collectors.ProcessCollector
+import com.freewind.hostdeck.collectors.StoreManager
 import com.freewind.hostdeck.collectors.SystemCollector
 import com.freewind.hostdeck.privilege.PrivilegeEngine
 import org.json.JSONArray
@@ -35,6 +36,7 @@ class HostDeckRouter(
     private val networkCollector = NetworkCollector(context, config, privilege)
     private val hardwareCollector = HardwareCollector(context, privilege, systemCollector)
     private val appsCollector = AppsCollector(context, privilege)
+    private val storeManager = StoreManager(context, config, privilege)
     private val firewallCollector = FirewallCollector(privilege)
     private val filesManager = FilesManager(config, privilege)
     private val fsIndexManager = FsIndexManager(context, privilege, diskCollector)
@@ -348,6 +350,25 @@ class HostDeckRouter(
             method == "POST" && path == "/api/android/agent/install-apk" ->
                 HttpResponse.json(androidConsole.installUploadedApk(req))
 
+            // 9. 自建应用商店（与服务端 /api/store/* 契约同源）
+            method == "GET" && path == "/api/store/config" ->
+                HttpResponse.json(storeManager.getConfigPayload())
+            method == "PUT" && path == "/api/store/config" ->
+                HttpResponse.json(storeManager.updateConfig(req.readJsonObject()))
+            method == "GET" && path == "/api/store/catalog" ->
+                HttpResponse.json(storeManager.fetchCatalog())
+            method == "GET" && path == "/api/store/local-status" ->
+                HttpResponse.json(storeManager.collectLocalStatus())
+            method == "POST" && path == "/api/store/local-install" -> {
+                val body = req.readJsonObject()
+                HttpResponse.json(
+                    storeManager.installRelease(
+                        appId = body.optString("appId"),
+                        releaseId = body.optString("releaseId"),
+                    )
+                )
+            }
+
             // 首页简明状态页（手机或浏览器直接打开 http://<phone-ip>:51510 可直观查看）
             method == "GET" && (path == "/" || path == "/index.html") -> {
                 val statusJson = androidConsole.buildAgentStatus().toString(2)
@@ -478,6 +499,7 @@ class HostDeckRouter(
             Triple("cleanup", "空间清理", false to "Android Agent 节点未启用"),
             Triple("network", "网络管理", true to null),
             Triple("apps", "应用管理", true to null),
+            Triple("store", "应用商店", true to null),
             Triple(
                 "firewall",
                 "防火墙",

@@ -510,6 +510,16 @@ export const ApiPath = {
   downloadsTasksFinished: `${API_BASE}/downloads/tasks/finished`,
   /** 跨机数据同步（仅同步分组与资源索引元数据及 .torrent 原文件，不含已下载文件）。 */
   downloadsSync: `${API_BASE}/downloads/sync`,
+  /** 自建应用商店：配置、目录、元数据 CRUD、本机版本对比、本机安装与流式制品上传/下载。 */
+  storeConfig: `${API_BASE}/store/config`,
+  storeCatalog: `${API_BASE}/store/catalog`,
+  storeApp: `${API_BASE}/store/apps/:appId`,
+  storeAppRelease: `${API_BASE}/store/apps/:appId/releases/:releaseId`,
+  storeLocalStatus: `${API_BASE}/store/local-status`,
+  storeLocalInstall: `${API_BASE}/store/local-install`,
+  /** 传输例外：流式上传制品文件（raw body + query 参数）与流式下载制品文件。 */
+  storeUploadArtifact: `${API_BASE}/store/apps/:appId/artifacts`,
+  storeDownloadArtifact: `${API_BASE}/store/artifacts/:releaseId`,
 } as const
 
 export type ApiPathKey = keyof typeof ApiPath
