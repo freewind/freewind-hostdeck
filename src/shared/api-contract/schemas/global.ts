@@ -478,6 +478,7 @@ export const SelfDeployJobNullableSchema = z.object({
 export const GlobalDataSyncItemKeySchema = z.enum([
   "password-vault",
   "host-config",
+  "downloads-index",
 ])
 
 export const GlobalDataSyncItemStatusSchema = z.enum([

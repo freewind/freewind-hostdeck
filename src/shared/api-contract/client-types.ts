@@ -1,5 +1,6 @@
 import type { OpenAPIHono, RouteConfig } from "@hono/zod-openapi"
 import type { Env, Hono, Schema } from "hono"
+import type { accountsRoutes } from "./routes/accounts"
 import type { aiAssistantRoutes } from "./routes/ai-assistant"
 import type { aiCallRoutes } from "./routes/ai-call"
 import type { aiTopicRoutes } from "./routes/ai-topic"
@@ -14,6 +15,7 @@ import type { databaseRoutes } from "./routes/database"
 import type { databaseBackupRoutes } from "./routes/database-backups"
 import type { disksRoutes } from "./routes/disks"
 import type { dockerRoutes } from "./routes/docker"
+import type { downloadsRoutes } from "./routes/downloads"
 import type { filesRoutes } from "./routes/files"
 import type { firewallRoutes } from "./routes/firewall"
 import type { flclashRoutes } from "./routes/flclash"
@@ -94,6 +96,7 @@ export type ContractDomainApps = {
   files: ContractApp<typeof filesRoutes>
   databaseBackups: ContractApp<typeof databaseBackupRoutes>
   docker: ContractApp<typeof dockerRoutes>
+  downloads: ContractApp<typeof downloadsRoutes>
   android: ContractApp<typeof androidRoutes>
   frp: ContractApp<typeof frpRoutes>
   caddy: ContractApp<typeof caddyRoutes>
@@ -111,6 +114,7 @@ export type ContractDomainApps = {
   permissions: ContractApp<typeof permissionsRoutes>
   certificates: ContractApp<typeof certificatesRoutes>
   passwordVault: ContractApp<typeof passwordVaultRoutes>
+  accounts: ContractApp<typeof accountsRoutes>
   media: ContractApp<typeof mediaRoutes>
   mihomoTraffic: ContractApp<typeof mihomoTrafficRoutes>
   traffic: ContractApp<typeof trafficRoutes>

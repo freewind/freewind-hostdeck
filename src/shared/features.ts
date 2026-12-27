@@ -6,6 +6,7 @@ export const FEATURE_KEYS = [
   "processes",
   "traffic",
   "media",
+  "downloads",
   "pi",
   "pi-daemon",
   "gemini",
@@ -35,6 +36,7 @@ export const FEATURE_KEYS = [
   "permissions",
   "certificates",
   "password-vault",
+  "accounts",
   "tools",
   "hosts",
   "self-inspect",
@@ -49,6 +51,7 @@ export const FEATURE_LABELS: Record<FeatureKey, string> = {
   processes: "进程管理",
   traffic: "流量监控",
   media: "媒体库",
+  downloads: "资源下载",
   pi: "Pi Agent",
   "pi-daemon": "Pi Daemon",
   gemini: "Gemini",
@@ -78,6 +81,7 @@ export const FEATURE_LABELS: Record<FeatureKey, string> = {
   permissions: "权限矩阵",
   certificates: "本机证书",
   "password-vault": "密码库密文",
+  accounts: "账号管理",
   tools: "常用工具",
   hosts: "主机设置",
   "self-inspect": "项目分析",
@@ -103,6 +107,7 @@ export const DEFAULT_MENU_LAYOUT_PINNED: readonly FeatureKey[] = [
   "processes",
   "traffic",
   "media",
+  "downloads",
 ]
 
 export const DEFAULT_MENU_LAYOUT_OTHER: readonly FeatureKey[] =

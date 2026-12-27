@@ -42,6 +42,7 @@ import { CleanupPage } from "@web/features/cleanup/CleanupPage"
 import { DashboardPage } from "@web/features/dashboard/DashboardPage"
 import { DatabasePage } from "@web/features/database/DatabasePage"
 import { DockerPage } from "@web/features/docker/DockerPage"
+import { DownloadsPage } from "@web/features/downloads/DownloadsPage"
 import { FilesPage, GlobalFilesPage } from "@web/features/files"
 import { FirewallPage } from "@web/features/firewall/FirewallPage"
 import { FlClashPage } from "@web/features/flclash/FlClashPage"
@@ -851,6 +852,9 @@ export const App = () => {
                       {effectiveFeature === "google" ? <GooglePage /> : null}
                       {effectiveFeature === "flclash" ? <FlClashPage /> : null}
                       {effectiveFeature === "docker" ? <DockerPage /> : null}
+                      {effectiveFeature === "downloads" ? (
+                        <DownloadsPage />
+                      ) : null}
                       {effectiveFeature === "android" ? <AndroidPage /> : null}
                       {effectiveFeature === "database" ? (
                         <DatabasePage />

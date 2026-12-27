@@ -15,6 +15,7 @@ export {
   DOCKER_CONTAINER_ACTIONS,
   DOCKER_CONTAINER_STATES,
 } from "./schemas/docker"
+export * from "./schemas/downloads"
 export type {
   CrossHostTransferBody,
   FileConflictPolicy,

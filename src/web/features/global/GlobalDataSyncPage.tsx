@@ -45,6 +45,7 @@ import {
   AlertTriangle,
   ArrowLeftRight,
   CheckCircle2,
+  DownloadCloud,
   FileLock2,
   Info,
   Play,
@@ -310,6 +311,8 @@ export const GlobalDataSyncPage = () => {
                         <CardTitle className="flex flex-wrap items-center gap-2 text-base">
                           {item.key === "host-config" ? (
                             <Server className="size-4 shrink-0" />
+                          ) : item.key === "downloads-index" ? (
+                            <DownloadCloud className="size-4 shrink-0" />
                           ) : (
                             <FileLock2 className="size-4 shrink-0" />
                           )}

@@ -1,4 +1,9 @@
 import {
+  computeDownloadsSyncDigest,
+  type DownloadsService,
+  getDownloadsService,
+} from "@server/downloads/service"
+import {
   fetchHostWithRelay,
   fetchRemoteJsonWithRelay,
 } from "@server/hosts/relay"
@@ -30,6 +35,11 @@ import type {
   PasswordVaultPutResponse,
   PutHostSyncResponse,
 } from "@shared/api-contract"
+import {
+  type DownloadsSyncSnapshot,
+  DownloadsSyncSnapshotSchema,
+  type PutDownloadsSyncResponse,
+} from "@shared/api-contract/schemas/downloads"
 import { HostSyncSnapshotSchema } from "@shared/api-contract/schemas/hosts"
 import { ApiPath } from "@shared/api-path"
 import { buildProxyTargetUrl, LOCAL_HOST_ID } from "@shared/hosts"
@@ -275,17 +285,288 @@ const fetchRemoteHostConfigNode = async (
   }
 }
 
+const formatDownloadsSnapshotSummary = (
+  snapshot: DownloadsSyncSnapshot
+): string =>
+  `共 ${snapshot.groups.length} 组 / ${snapshot.resources.length} 条索引`
+
+const downloadsSnapshotByteSize = (snapshot: DownloadsSyncSnapshot): number =>
+  Buffer.byteLength(
+    JSON.stringify({
+      groups: snapshot.groups,
+      resources: snapshot.resources,
+    })
+  )
+
+const fetchRemoteDownloadsSyncNode = async (
+  hostStore: HostStore,
+  host: {
+    id: string
+    name: string
+    host: string
+    port: number
+    icon: string | null
+    iconColor: string | null
+  }
+): Promise<GlobalDataSyncHostNode> => {
+  const base = {
+    id: host.id,
+    name: host.name,
+    isLocal: false,
+    hostAddress: `${host.host}:${host.port}`,
+    icon: host.icon,
+    iconColor: host.iconColor,
+  }
+  const url = buildProxyTargetUrl(host.host, host.port, ApiPath.downloadsSync)
+  try {
+    const result = await fetchRemoteJsonWithRelay<unknown>(
+      hostStore,
+      url,
+      REMOTE_TIMEOUT_MS
+    )
+    if (result.data !== null) {
+      const parsed = DownloadsSyncSnapshotSchema.safeParse(result.data)
+      if (!parsed.success) {
+        return {
+          ...base,
+          reachable: true,
+          supported: false,
+          error: "远端资源索引同步快照格式不兼容，请先升级该节点 HostDeck",
+          relayOrigin: result.relayOrigin,
+          exists: false,
+          fileName: null,
+          etag: null,
+          size: 0,
+          summary: null,
+          updatedAt: null,
+        }
+      }
+      const snapshot = parsed.data
+      const hasData =
+        snapshot.groups.length > 0 || snapshot.resources.length > 0
+      return {
+        ...base,
+        reachable: true,
+        supported: true,
+        error: null,
+        relayOrigin: result.relayOrigin,
+        exists: hasData,
+        fileName: "downloads-index.json",
+        etag: snapshot.digest,
+        size: downloadsSnapshotByteSize(snapshot),
+        summary: formatDownloadsSnapshotSummary(snapshot),
+        updatedAt:
+          snapshot.updatedAt > 0
+            ? new Date(snapshot.updatedAt).toISOString()
+            : null,
+      }
+    }
+    return {
+      ...base,
+      reachable: true,
+      supported: result.status !== 404,
+      error:
+        result.status === 404
+          ? "未支持资源索引同步接口（可能版本较旧）"
+          : `HTTP ${result.status}`,
+      relayOrigin: result.relayOrigin,
+      exists: false,
+      fileName: null,
+      etag: null,
+      size: 0,
+      summary: null,
+      updatedAt: null,
+    }
+  } catch (error) {
+    return {
+      ...base,
+      reachable: !isNetworkFailure(error),
+      supported: true,
+      error: formatError(error),
+      relayOrigin: null,
+      exists: false,
+      fileName: null,
+      etag: null,
+      size: 0,
+      summary: null,
+      updatedAt: null,
+    }
+  }
+}
+
+const pushDownloadsIndexToTarget = async (params: {
+  hostStore: HostStore
+  downloadsService: DownloadsService
+  target: {
+    id: string
+    name: string
+    isLocal: boolean
+    host?: string
+    port?: number
+  }
+  snapshot: DownloadsSyncSnapshot
+  expectedDigest: string | null | undefined
+}): Promise<GlobalDataSyncTargetResult> => {
+  const { target, snapshot, expectedDigest } = params
+  const base = {
+    hostId: target.id,
+    hostName: target.name,
+    isLocal: target.isLocal,
+  }
+
+  if (expectedDigest === undefined) {
+    return {
+      ...base,
+      outcome: "failed",
+      previousEtag: null,
+      verifiedEtag: null,
+      backedUp: false,
+      message: "缺少确认时的目标资源索引摘要基线，已拒绝写入",
+    }
+  }
+
+  const effectiveExpected =
+    expectedDigest === null
+      ? computeDownloadsSyncDigest([], [])
+      : expectedDigest
+
+  if (effectiveExpected === snapshot.digest) {
+    return {
+      ...base,
+      outcome: "skipped",
+      previousEtag: effectiveExpected,
+      verifiedEtag: effectiveExpected,
+      backedUp: false,
+      message: "资源索引摘要一致，跳过写入",
+    }
+  }
+
+  if (target.isLocal) {
+    const result = params.downloadsService.applySyncSnapshot(
+      snapshot,
+      effectiveExpected
+    )
+    if (!result.ok) {
+      return {
+        ...base,
+        outcome: result.status === 409 ? "conflict" : "failed",
+        previousEtag: result.digest,
+        verifiedEtag: result.digest,
+        backedUp: false,
+        message: result.message,
+      }
+    }
+    return {
+      ...base,
+      outcome: result.applied ? "succeeded" : "skipped",
+      previousEtag: result.previousDigest,
+      verifiedEtag: result.digest,
+      backedUp: false,
+      message: `已同步 ${result.groupCount} 组 / ${result.resourceCount} 条资源索引（保留本机已下载文件状态）`,
+    }
+  }
+
+  if (!target.host || !target.port) {
+    return {
+      ...base,
+      outcome: "failed",
+      previousEtag: effectiveExpected,
+      verifiedEtag: null,
+      backedUp: false,
+      message: "目标主机地址无效",
+    }
+  }
+
+  const url = buildProxyTargetUrl(
+    target.host,
+    target.port,
+    ApiPath.downloadsSync
+  )
+  let response: Response
+  try {
+    const res = await fetchHostWithRelay(params.hostStore, url, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json; charset=utf-8" },
+      body: JSON.stringify({ snapshot, expectedDigest: effectiveExpected }),
+      timeoutMs: REMOTE_TIMEOUT_MS,
+    })
+    response = res.response
+  } catch (error) {
+    const message = formatError(error)
+    const isUnknown = !isNetworkFailure(error) || message === "连接超时"
+    return {
+      ...base,
+      outcome: isUnknown ? "unknown" : "failed",
+      previousEtag: effectiveExpected,
+      verifiedEtag: null,
+      backedUp: false,
+      message: isUnknown
+        ? `同步结果未知（${message}），请刷新核实目标摘要`
+        : `连接目标主机失败：${message}`,
+    }
+  }
+
+  if (response.status === 409) {
+    const body = await parseErrorBody(response)
+    return {
+      ...base,
+      outcome: "conflict",
+      previousEtag: body.digest ?? effectiveExpected,
+      verifiedEtag: body.digest,
+      backedUp: false,
+      message: body.message ?? "目标资源索引已被修改，已拒绝覆盖",
+    }
+  }
+
+  if (!response.ok) {
+    const body = await parseErrorBody(response)
+    return {
+      ...base,
+      outcome: "failed",
+      previousEtag: effectiveExpected,
+      verifiedEtag: null,
+      backedUp: false,
+      message: body.message ?? `HTTP ${response.status}`,
+    }
+  }
+
+  let putResult: PutDownloadsSyncResponse
+  try {
+    putResult = (await response.json()) as PutDownloadsSyncResponse
+  } catch {
+    return {
+      ...base,
+      outcome: "unknown",
+      previousEtag: effectiveExpected,
+      verifiedEtag: null,
+      backedUp: false,
+      message: "目标返回非 JSON 响应，请刷新核实摘要",
+    }
+  }
+
+  return {
+    ...base,
+    outcome: putResult.applied ? "succeeded" : "skipped",
+    previousEtag: putResult.previousDigest,
+    verifiedEtag: putResult.digest,
+    backedUp: false,
+    message: `已同步 ${putResult.groupCount} 组 / ${putResult.resourceCount} 条资源索引（保留目标机已下载文件状态）`,
+  }
+}
+
 export const collectGlobalDataSync = async (
   hostStore: HostStore,
   options?: {
     port?: number
     passwordVaultFileOverride?: string
+    downloadsService?: DownloadsService
   }
 ): Promise<GlobalDataSyncResponse> => {
   const local = hostStore.getLocalSettings()
   const remotes = hostStore.listRemoteHosts().filter((item) => item.enabled)
   const localFile = resolvePasswordVaultFile(options?.passwordVaultFileOverride)
   const localPort = options?.port ?? Number(process.env.PORT ?? 51510)
+  const downloadsService = options?.downloadsService ?? getDownloadsService()
 
   const localVaultMeta = readPasswordVaultMeta(localFile)
   const localVaultNode: GlobalDataSyncHostNode = {
@@ -327,12 +608,42 @@ export const collectGlobalDataSync = async (
     iconColor: local.iconColor,
   }
 
-  const [remoteVaultNodes, remoteHostConfigNodes] = await Promise.all([
-    Promise.all(remotes.map((host) => fetchRemoteVaultMeta(hostStore, host))),
-    Promise.all(
-      remotes.map((host) => fetchRemoteHostConfigNode(hostStore, host))
-    ),
-  ])
+  const localDownloadsSnapshot = downloadsService.buildSyncSnapshot()
+  const localDownloadsHasData =
+    localDownloadsSnapshot.groups.length > 0 ||
+    localDownloadsSnapshot.resources.length > 0
+  const localDownloadsNode: GlobalDataSyncHostNode = {
+    id: LOCAL_HOST_ID,
+    name: local.displayName,
+    isLocal: true,
+    hostAddress: null,
+    reachable: true,
+    supported: true,
+    error: null,
+    relayOrigin: null,
+    exists: localDownloadsHasData,
+    fileName: "downloads-index.json",
+    etag: localDownloadsSnapshot.digest,
+    size: downloadsSnapshotByteSize(localDownloadsSnapshot),
+    summary: formatDownloadsSnapshotSummary(localDownloadsSnapshot),
+    updatedAt:
+      localDownloadsSnapshot.updatedAt > 0
+        ? new Date(localDownloadsSnapshot.updatedAt).toISOString()
+        : null,
+    icon: local.icon,
+    iconColor: local.iconColor,
+  }
+
+  const [remoteVaultNodes, remoteHostConfigNodes, remoteDownloadsNodes] =
+    await Promise.all([
+      Promise.all(remotes.map((host) => fetchRemoteVaultMeta(hostStore, host))),
+      Promise.all(
+        remotes.map((host) => fetchRemoteHostConfigNode(hostStore, host))
+      ),
+      Promise.all(
+        remotes.map((host) => fetchRemoteDownloadsSyncNode(hostStore, host))
+      ),
+    ])
 
   const sortedVaultHosts = hostStore.sortWithLocal(
     [localVaultNode, ...remoteVaultNodes],
@@ -347,6 +658,13 @@ export const collectGlobalDataSync = async (
     remotes
   )
   const configSummary = summarizeSyncStatus(sortedConfigHosts)
+
+  const sortedDownloadsHosts = hostStore.sortWithLocal(
+    [localDownloadsNode, ...remoteDownloadsNodes],
+    local,
+    remotes
+  )
+  const downloadsSummary = summarizeSyncStatus(sortedDownloadsHosts)
 
   const passwordVaultItem: GlobalDataSyncItem = {
     key: "password-vault",
@@ -369,9 +687,20 @@ export const collectGlobalDataSync = async (
     hosts: sortedConfigHosts,
   }
 
+  const downloadsIndexItem: GlobalDataSyncItem = {
+    key: "downloads-index",
+    label: "资源下载索引",
+    description:
+      "同步资源来源分组、元数据索引、标签备注及 .torrent 原始种子文件（不包含已下载的本地大文件）。写入前校验 SHA-256 摘要乐观锁，并保留目标主机自身的已下载状态与本地路径。",
+    fileName: "downloads-index.json",
+    status: downloadsSummary.status,
+    recommendedSourceHostId: downloadsSummary.recommendedSourceHostId,
+    hosts: sortedDownloadsHosts,
+  }
+
   return {
     sampledAt: Date.now(),
-    items: [passwordVaultItem, hostConfigItem],
+    items: [passwordVaultItem, hostConfigItem, downloadsIndexItem],
   }
 }
 
@@ -765,9 +1094,11 @@ export const executeGlobalDataSync = async (
   options?: {
     port?: number
     passwordVaultFileOverride?: string
+    downloadsService?: DownloadsService
   }
 ): Promise<GlobalDataSyncOutcome> => {
   const startedAt = Date.now()
+  const downloadsService = options?.downloadsService ?? getDownloadsService()
   const uniqueTargets = [...new Set(body.targetHostIds)]
   if (uniqueTargets.length === 0) {
     return { status: 400, message: "请至少选择一台目标主机" }
@@ -815,7 +1146,81 @@ export const executeGlobalDataSync = async (
   let sourceEtag: string
   let sourceSize: number
 
-  if (body.itemKey === "host-config") {
+  if (body.itemKey === "downloads-index") {
+    let sourceSnapshot: DownloadsSyncSnapshot
+    if (source.isLocal) {
+      sourceSnapshot = downloadsService.buildSyncSnapshot()
+    } else if (source.host && source.port) {
+      const url = buildProxyTargetUrl(
+        source.host,
+        source.port,
+        ApiPath.downloadsSync
+      )
+      try {
+        const { response } = await fetchHostWithRelay(hostStore, url, {
+          method: "GET",
+          timeoutMs: REMOTE_TIMEOUT_MS,
+        })
+        if (!response.ok) {
+          return {
+            status: 502,
+            message: `读取源主机资源索引快照失败（HTTP ${response.status}）`,
+          }
+        }
+        const parsed = DownloadsSyncSnapshotSchema.safeParse(
+          await response.json()
+        )
+        if (!parsed.success) {
+          return {
+            status: 400,
+            message: "源主机资源索引快照格式不兼容，请先升级源节点 HostDeck",
+          }
+        }
+        sourceSnapshot = parsed.data
+      } catch (error) {
+        return {
+          status: 502,
+          message: `连接源主机读取资源索引失败：${formatError(error)}`,
+        }
+      }
+    } else {
+      return { status: 400, message: "源主机地址无效" }
+    }
+
+    const recomputedDigest = computeDownloadsSyncDigest(
+      sourceSnapshot.groups,
+      sourceSnapshot.resources
+    )
+    if (recomputedDigest !== sourceSnapshot.digest) {
+      return {
+        status: 400,
+        message: "源主机资源索引快照摘要校验失败，已中止同步",
+      }
+    }
+    if (sourceSnapshot.digest !== body.expectedSourceEtag) {
+      return {
+        status: 409,
+        message:
+          "源主机资源索引在确认后已发生变化（摘要不匹配），已中止同步，请刷新重新确认",
+      }
+    }
+
+    sourceEtag = sourceSnapshot.digest
+    sourceSize = downloadsSnapshotByteSize(sourceSnapshot)
+    targetResults = await Promise.all(
+      resolvedTargets.map((target) =>
+        pushDownloadsIndexToTarget({
+          hostStore,
+          downloadsService,
+          target,
+          snapshot: sourceSnapshot,
+          expectedDigest: Object.hasOwn(body.targetExpectedEtags, target.id)
+            ? body.targetExpectedEtags[target.id]
+            : undefined,
+        })
+      )
+    )
+  } else if (body.itemKey === "host-config") {
     let sourceSnapshot: HostSyncSnapshot
     if (source.isLocal) {
       sourceSnapshot = await buildLocalSyncSnapshot(hostStore, localPort)

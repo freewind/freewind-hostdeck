@@ -1,3 +1,4 @@
+import { accountsRoutes } from "./routes/accounts"
 import { aiAssistantRoutes } from "./routes/ai-assistant"
 import { aiCallRoutes } from "./routes/ai-call"
 import { aiTopicRoutes } from "./routes/ai-topic"
@@ -12,6 +13,7 @@ import { databaseRoutes } from "./routes/database"
 import { databaseBackupRoutes } from "./routes/database-backups"
 import { disksRoutes } from "./routes/disks"
 import { dockerRoutes } from "./routes/docker"
+import { downloadsRoutes } from "./routes/downloads"
 import { filesRoutes } from "./routes/files"
 import { firewallRoutes } from "./routes/firewall"
 import { flclashRoutes } from "./routes/flclash"
@@ -54,6 +56,7 @@ export const openApiRoutes = {
   ...hackintoshRoutes,
   ...flclashRoutes,
   ...dockerRoutes,
+  ...downloadsRoutes,
   ...androidRoutes,
   ...trafficRoutes,
   ...dashboardRoutes,
@@ -93,4 +96,5 @@ export const openApiRoutes = {
   ...logduckRoutes,
   ...selfInspectRoutes,
   ...passwordVaultRoutes,
+  ...accountsRoutes,
 } as const

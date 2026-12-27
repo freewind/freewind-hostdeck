@@ -44,6 +44,11 @@ import {
 import { createDisksApp } from "./disks/handlers"
 import { createDockerApp } from "./docker/handlers"
 import { createDockerService, type DockerServiceCli } from "./docker/service"
+import {
+  createDownloadsApp,
+  registerDownloadsTransferEndpoints,
+} from "./downloads/handlers"
+import { type DownloadsService, getDownloadsService } from "./downloads/service"
 import { createFilesApp, registerUploadEndpoint } from "./files/handlers"
 import { createFirewallApp } from "./firewall/handlers"
 import {
@@ -149,6 +154,8 @@ export const createApp = (injected?: {
   certificates?: CertificatesService
   /** 仅测试使用：替换媒体库存储。 */
   media?: MediaStore
+  /** 仅测试使用：替换资源下载服务。 */
+  downloads?: DownloadsService
   /** 仅测试使用：替换当前主机功能配置存储。 */
   serverConfig?: ServerConfigStore
   /** 仅测试使用：替换统一文件系统索引存储。 */
@@ -162,6 +169,7 @@ export const createApp = (injected?: {
   const schedulesRuntime = injected?.schedules ?? createSchedulesRuntime()
   const hostStore = injected?.hosts ?? getHostStore()
   const mediaStore = injected?.media ?? getMediaStore()
+  const downloadsService = injected?.downloads ?? getDownloadsService()
 
   const apiApp: AppHono = createDomainApp()
 
@@ -200,6 +208,7 @@ export const createApp = (injected?: {
     createGlobalApp(hostStore, {
       passwordVaultFileOverride: injected?.passwordVaultFile,
       lanScanner: injected?.lanScanner,
+      downloadsService,
     }),
     createSpeedtestApp(hostStore),
     createFlClashApp(),
@@ -209,6 +218,7 @@ export const createApp = (injected?: {
     createFilesApp(taskRuntime),
     createDatabaseBackupsApp(taskRuntime),
     createDockerApp(createDockerService(injected?.dockerCli), taskRuntime),
+    createDownloadsApp(downloadsService),
     createAndroidApp(),
     createFrpApp(taskRuntime),
     createCaddyApp(taskRuntime),
@@ -251,6 +261,7 @@ export const createApp = (injected?: {
   registerPermissionIconEndpoint(apiApp, injected?.permissions)
   registerCertificateDownloadEndpoint(apiApp, injected?.certificates)
   registerMediaTransferEndpoints(apiApp, mediaStore)
+  registerDownloadsTransferEndpoints(apiApp, downloadsService)
   registerMediaDiscoverStreamEndpoint(apiApp, mediaStore, injected?.fsIndex)
   registerMediaScanStreamEndpoint(apiApp, mediaStore, injected?.fsIndex)
   registerMediaBasicItemsStreamEndpoint(apiApp, mediaStore, injected?.fsIndex)
@@ -300,6 +311,7 @@ export type ServerDomainApps = {
   files: ReturnType<typeof createFilesApp>
   databaseBackups: ReturnType<typeof createDatabaseBackupsApp>
   docker: ReturnType<typeof createDockerApp>
+  downloads: ReturnType<typeof createDownloadsApp>
   android: ReturnType<typeof createAndroidApp>
   frp: ReturnType<typeof createFrpApp>
   caddy: ReturnType<typeof createCaddyApp>

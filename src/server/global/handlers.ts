@@ -1,5 +1,6 @@
 import { createDomainApp } from "@server/common/hono"
 import { publicSystemError } from "@server/common/public-error"
+import type { DownloadsService } from "@server/downloads/service"
 import { getLanScanner, type LanScanController } from "@server/hosts/lan-scan"
 import type { HostStore } from "@server/hosts/store"
 import { globalRoutes } from "@shared/api-contract/routes/global"
@@ -34,6 +35,7 @@ export const createGlobalApp = (
     passwordVaultFileOverride?: string
     lanScanner?: LanScanController
     menuLayoutStore?: GlobalMenuLayoutStore
+    downloadsService?: DownloadsService
   }
 ) => {
   const scanner = options?.lanScanner ?? getLanScanner()
@@ -180,6 +182,7 @@ export const createGlobalApp = (
         const result = await collectGlobalDataSync(hostStore, {
           port: scanner.getPort(),
           passwordVaultFileOverride: options?.passwordVaultFileOverride,
+          downloadsService: options?.downloadsService,
         })
         return c.json(result, 200)
       } catch (error) {
@@ -192,6 +195,7 @@ export const createGlobalApp = (
         const outcome = await executeGlobalDataSync(hostStore, body, {
           port: scanner.getPort(),
           passwordVaultFileOverride: options?.passwordVaultFileOverride,
+          downloadsService: options?.downloadsService,
         })
         if (outcome.status === 200) {
           return c.json(outcome.data, 200)
