@@ -166,7 +166,7 @@ export const AppsPage = () => {
         ) : (
           <>
             {data?.note ? (
-              <Alert>
+              <Alert className="shrink-0">
                 <TriangleAlert />
                 <AlertTitle>提示</AlertTitle>
                 <AlertDescription>{data.note}</AlertDescription>
@@ -187,7 +187,7 @@ export const AppsPage = () => {
                 </EmptyHeader>
               </Empty>
             ) : (
-              <Card className="min-w-0">
+              <Card className="min-w-0 shrink-0">
                 <CardContent className="divide-y p-0">
                   {visible.map((entry) => (
                     <div
