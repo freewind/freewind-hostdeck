@@ -38,6 +38,7 @@ import { createGoogleAsset, updateGoogleAsset } from "@shared/client-api"
 import { describeError } from "@shared/format"
 import { Eye, EyeOff, KeyRound } from "lucide-react"
 import { useState } from "react"
+import { AccountExitFields } from "./AccountExitFields"
 import { GOOGLE_STATUS_META } from "./shared"
 
 type GoogleFormInnerProps = {
@@ -76,6 +77,11 @@ const GoogleFormInner = ({
   const [keepaliveIntervalDays, setKeepaliveIntervalDays] = useState(
     account?.keepaliveIntervalDays ?? defaultKeepaliveDays
   )
+  const [exitId, setExitId] = useState(account?.exitId ?? "")
+  const [browserProfile, setBrowserProfile] = useState(
+    account?.browserProfile ?? ""
+  )
+  const [registeredIp, setRegisteredIp] = useState(account?.registeredIp ?? "")
   const [notes, setNotes] = useState(account?.notes ?? "")
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
@@ -120,6 +126,9 @@ const GoogleFormInner = ({
         recoveryPhone: recoveryPhone.trim(),
         totpNote: totpNote.trim(),
         keepaliveIntervalDays: interval,
+        exitId: exitId.trim(),
+        browserProfile: browserProfile.trim(),
+        registeredIp: registeredIp.trim(),
         notes,
       }
       if (isEditing) {
@@ -351,6 +360,16 @@ const GoogleFormInner = ({
                 onChange={(e) => setNotes(e.target.value)}
               />
             </Field>
+
+            <AccountExitFields
+              idPrefix="hd-acc"
+              exitId={exitId}
+              browserProfile={browserProfile}
+              registeredIp={registeredIp}
+              onExitIdChange={setExitId}
+              onBrowserProfileChange={setBrowserProfile}
+              onRegisteredIpChange={setRegisteredIp}
+            />
           </FieldGroup>
         </form>
       </DialogBody>

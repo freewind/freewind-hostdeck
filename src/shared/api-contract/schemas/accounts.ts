@@ -69,6 +69,9 @@ export const GoogleAssetAccountSchema = z.object({
   keepaliveIntervalDays: z.number().int().min(1).max(730),
   lastActiveAt: z.number().nullable(),
   lastKeepaliveAt: z.number().nullable(),
+  exitId: z.string(),
+  browserProfile: z.string(),
+  registeredIp: z.string(),
   notes: z.string(),
   createdAt: z.number(),
   updatedAt: z.number(),
@@ -119,6 +122,9 @@ export const CreateGoogleAssetBodySchema = z.object({
   services: z.array(z.string().trim().min(1)).default(["Gmail"]),
   tags: z.array(z.string().trim().min(1)).default([]),
   keepaliveIntervalDays: z.number().int().min(1).max(730).default(30),
+  exitId: z.string().trim().max(64).optional(),
+  browserProfile: z.string().trim().max(120).optional(),
+  registeredIp: z.string().trim().max(64).optional(),
   notes: z.string().default(""),
 })
 export type CreateGoogleAssetBody = z.infer<typeof CreateGoogleAssetBodySchema>
@@ -135,6 +141,9 @@ export const UpdateGoogleAssetBodySchema = z.object({
   services: z.array(z.string().trim().min(1)).optional(),
   tags: z.array(z.string().trim().min(1)).optional(),
   keepaliveIntervalDays: z.number().int().min(1).max(730).optional(),
+  exitId: z.string().trim().max(64).optional(),
+  browserProfile: z.string().trim().max(120).optional(),
+  registeredIp: z.string().trim().max(64).optional(),
   notes: z.string().optional(),
 })
 export type UpdateGoogleAssetBody = z.infer<typeof UpdateGoogleAssetBodySchema>
@@ -331,6 +340,9 @@ export const QqAssetAccountSchema = z.object({
   keepaliveIntervalDays: z.number().int().min(1).max(730),
   lastActiveAt: z.number().nullable(),
   lastKeepaliveAt: z.number().nullable(),
+  exitId: z.string(),
+  browserProfile: z.string(),
+  registeredIp: z.string(),
   notes: z.string(),
   createdAt: z.number(),
   updatedAt: z.number(),
@@ -376,6 +388,9 @@ export const CreateQqAssetBodySchema = z.object({
   registeredAt: z.number().int().positive().nullable().optional(),
   initialCheckin: z.boolean().default(false),
   keepaliveIntervalDays: z.number().int().min(1).max(730).default(30),
+  exitId: z.string().trim().max(64).optional(),
+  browserProfile: z.string().trim().max(120).optional(),
+  registeredIp: z.string().trim().max(64).optional(),
   notes: z.string().default(""),
 })
 export type CreateQqAssetBody = z.infer<typeof CreateQqAssetBodySchema>
@@ -396,6 +411,9 @@ export const UpdateQqAssetBodySchema = z.object({
   tags: z.array(z.string().trim().min(1)).optional(),
   registeredAt: z.number().int().positive().nullable().optional(),
   keepaliveIntervalDays: z.number().int().min(1).max(730).optional(),
+  exitId: z.string().trim().max(64).optional(),
+  browserProfile: z.string().trim().max(120).optional(),
+  registeredIp: z.string().trim().max(64).optional(),
   notes: z.string().optional(),
 })
 export type UpdateQqAssetBody = z.infer<typeof UpdateQqAssetBodySchema>
@@ -435,6 +453,9 @@ export const PlatformAssetAccountSchema = z.object({
   keepaliveIntervalDays: z.number().int().min(1).max(730),
   lastActiveAt: z.number().nullable(),
   lastKeepaliveAt: z.number().nullable(),
+  exitId: z.string(),
+  browserProfile: z.string(),
+  registeredIp: z.string(),
   notes: z.string(),
   createdAt: z.number(),
   updatedAt: z.number(),
@@ -480,6 +501,9 @@ export const CreatePlatformAssetBodySchema = z.object({
   registeredAt: z.number().int().positive().nullable().optional(),
   initialCheckin: z.boolean().default(false),
   keepaliveIntervalDays: z.number().int().min(1).max(730).default(30),
+  exitId: z.string().trim().max(64).optional(),
+  browserProfile: z.string().trim().max(120).optional(),
+  registeredIp: z.string().trim().max(64).optional(),
   notes: z.string().default(""),
 })
 export type CreatePlatformAssetBody = z.infer<
@@ -498,6 +522,9 @@ export const UpdatePlatformAssetBodySchema = z.object({
   tags: z.array(z.string().trim().min(1)).optional(),
   registeredAt: z.number().int().positive().nullable().optional(),
   keepaliveIntervalDays: z.number().int().min(1).max(730).optional(),
+  exitId: z.string().trim().max(64).optional(),
+  browserProfile: z.string().trim().max(120).optional(),
+  registeredIp: z.string().trim().max(64).optional(),
   notes: z.string().optional(),
 })
 export type UpdatePlatformAssetBody = z.infer<
@@ -540,6 +567,26 @@ export const AccountsSummaryResponseSchema = z.object({
 })
 export type AccountsSummaryResponse = z.infer<
   typeof AccountsSummaryResponseSchema
+>
+
+export const AccountExitBindingRecordSchema = z.object({
+  accountId: z.string(),
+  platform: z.string(),
+  handle: z.string(),
+  status: z.string(),
+  exitId: z.string(),
+  browserProfile: z.string(),
+  registeredIp: z.string(),
+})
+export type AccountExitBindingRecord = z.infer<
+  typeof AccountExitBindingRecordSchema
+>
+
+export const AccountsExitStatsResponseSchema = z.object({
+  records: z.array(AccountExitBindingRecordSchema),
+})
+export type AccountsExitStatsResponse = z.infer<
+  typeof AccountsExitStatsResponseSchema
 >
 
 // ---------------- 跨主机数据同步快照 ----------------

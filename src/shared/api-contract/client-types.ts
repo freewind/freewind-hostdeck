@@ -40,6 +40,7 @@ import type { piRoutes } from "./routes/pi"
 import type { piDaemonRoutes } from "./routes/pi-daemon"
 import type { portsRoutes } from "./routes/ports"
 import type { processesRoutes } from "./routes/processes"
+import type { proxyExitsRoutes } from "./routes/proxy-exits"
 import type { schedulesRoutes } from "./routes/schedules"
 import type { selfInspectRoutes } from "./routes/self-inspect"
 import type { serverConfigRoutes } from "./routes/server-config"
@@ -92,6 +93,7 @@ export type ContractDomainApps = {
   hardware: ContractApp<typeof hardwareRoutes>
   hackintosh: ContractApp<typeof hackintoshRoutes>
   flclash: ContractApp<typeof flclashRoutes>
+  proxyExits: ContractApp<typeof proxyExitsRoutes>
   dashboard: ContractApp<typeof dashboardRoutes>
   fsIndex: ContractApp<typeof fsIndexRoutes>
   files: ContractApp<typeof filesRoutes>

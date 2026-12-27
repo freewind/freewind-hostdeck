@@ -3,6 +3,7 @@ import type {
   AccountBatchCheckinResponse,
   AccountBatchImportBody,
   AccountBatchImportResponse,
+  AccountsExitStatsResponse,
   AccountsSettingsResponse,
   AccountsSummaryResponse,
   ChromeAssetScanResult,
@@ -49,6 +50,15 @@ const buildFilterQuery = (filters?: AccountsFilterParams) => ({
 export const fetchAccountsSummary =
   async (): Promise<AccountsSummaryResponse> =>
     unwrapResponse(await accountsApi.api.accounts.summary.$get())
+
+export const fetchAccountsExitStats = async (options?: {
+  hostId?: string
+}): Promise<AccountsExitStatsResponse> => {
+  const client = options?.hostId
+    ? createDomainClient<"accounts">(options.hostId)
+    : accountsApi
+  return unwrapResponse(await client.api.accounts["exit-stats"].$get())
+}
 
 export const fetchAccountsSettings =
   async (): Promise<AccountsSettingsResponse> =>

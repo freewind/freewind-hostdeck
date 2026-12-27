@@ -37,6 +37,7 @@ import { createPlatformAsset, updatePlatformAsset } from "@shared/client-api"
 import { describeError } from "@shared/format"
 import { Eye, EyeOff, KeyRound } from "lucide-react"
 import { useState } from "react"
+import { AccountExitFields } from "./AccountExitFields"
 import { PLATFORM_STATUS_META } from "./shared"
 
 type PlatformFormInnerProps = {
@@ -75,6 +76,11 @@ const PlatformFormInner = ({
     account?.keepaliveIntervalDays ?? config.defaultKeepaliveDays
   )
   const [initialCheckin, setInitialCheckin] = useState(true)
+  const [exitId, setExitId] = useState(account?.exitId ?? "")
+  const [browserProfile, setBrowserProfile] = useState(
+    account?.browserProfile ?? ""
+  )
+  const [registeredIp, setRegisteredIp] = useState(account?.registeredIp ?? "")
   const [notes, setNotes] = useState(account?.notes ?? "")
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
@@ -120,6 +126,9 @@ const PlatformFormInner = ({
         services,
         tags: parsedTags,
         keepaliveIntervalDays: interval,
+        exitId: exitId.trim(),
+        browserProfile: browserProfile.trim(),
+        registeredIp: registeredIp.trim(),
         notes,
       }
       if (isEditing) {
@@ -361,6 +370,16 @@ const PlatformFormInner = ({
                 onChange={(e) => setNotes(e.target.value)}
               />
             </Field>
+
+            <AccountExitFields
+              idPrefix="pf"
+              exitId={exitId}
+              browserProfile={browserProfile}
+              registeredIp={registeredIp}
+              onExitIdChange={setExitId}
+              onBrowserProfileChange={setBrowserProfile}
+              onRegisteredIpChange={setRegisteredIp}
+            />
 
             {!isEditing ? (
               <div className="flex items-center gap-2">

@@ -13,6 +13,7 @@ import {
 import type {
   AccountRecordLogAction,
   AccountRecordSource,
+  AccountsExitStatsResponse,
   AccountsSettings,
   AccountsSummaryResponse,
   AccountsSyncPayload,
@@ -67,6 +68,9 @@ const SCHEMA = `
     keepalive_interval_days INTEGER NOT NULL DEFAULT 30,
     last_active_at INTEGER,
     last_keepalive_at INTEGER,
+    exit_id TEXT NOT NULL DEFAULT '',
+    browser_profile TEXT NOT NULL DEFAULT '',
+    registered_ip TEXT NOT NULL DEFAULT '',
     notes TEXT NOT NULL DEFAULT '',
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
@@ -105,6 +109,9 @@ const SCHEMA = `
     keepalive_interval_days INTEGER NOT NULL DEFAULT 30,
     last_active_at INTEGER,
     last_keepalive_at INTEGER,
+    exit_id TEXT NOT NULL DEFAULT '',
+    browser_profile TEXT NOT NULL DEFAULT '',
+    registered_ip TEXT NOT NULL DEFAULT '',
     notes TEXT NOT NULL DEFAULT '',
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
@@ -145,6 +152,9 @@ const SCHEMA = `
     keepalive_interval_days INTEGER NOT NULL DEFAULT 30,
     last_active_at INTEGER,
     last_keepalive_at INTEGER,
+    exit_id TEXT NOT NULL DEFAULT '',
+    browser_profile TEXT NOT NULL DEFAULT '',
+    registered_ip TEXT NOT NULL DEFAULT '',
     notes TEXT NOT NULL DEFAULT '',
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL,
@@ -198,6 +208,9 @@ type GoogleRow = {
   keepalive_interval_days: number
   last_active_at: number | null
   last_keepalive_at: number | null
+  exit_id: string
+  browser_profile: string
+  registered_ip: string
   notes: string
   created_at: number
   updated_at: number
@@ -229,6 +242,9 @@ type QqRow = {
   keepalive_interval_days: number
   last_active_at: number | null
   last_keepalive_at: number | null
+  exit_id: string
+  browser_profile: string
+  registered_ip: string
   notes: string
   created_at: number
   updated_at: number
@@ -262,6 +278,9 @@ type PlatformRow = {
   keepalive_interval_days: number
   last_active_at: number | null
   last_keepalive_at: number | null
+  exit_id: string
+  browser_profile: string
+  registered_ip: string
   notes: string
   created_at: number
   updated_at: number
@@ -361,6 +380,32 @@ export class AccountsStore {
       "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;"
     )
     this.db.exec(SCHEMA)
+    this.ensureExitColumns()
+  }
+
+  private ensureExitColumns(): void {
+    const tables = [
+      "accounts_google",
+      "accounts_qq",
+      "accounts_platforms",
+    ] as const
+    const columns = ["exit_id", "browser_profile", "registered_ip"] as const
+    for (const table of tables) {
+      const existing = new Set(
+        (
+          this.db.prepare(`PRAGMA table_info(${table})`).all() as Array<{
+            name: string
+          }>
+        ).map((col) => col.name)
+      )
+      for (const col of columns) {
+        if (!existing.has(col)) {
+          this.db.exec(
+            `ALTER TABLE ${table} ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`
+          )
+        }
+      }
+    }
   }
 
   close(): void {
@@ -452,6 +497,9 @@ export class AccountsStore {
       keepaliveIntervalDays: row.keepalive_interval_days,
       lastActiveAt: row.last_active_at,
       lastKeepaliveAt: row.last_keepalive_at,
+      exitId: row.exit_id,
+      browserProfile: row.browser_profile,
+      registeredIp: row.registered_ip,
       notes: row.notes,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
@@ -535,8 +583,8 @@ export class AccountsStore {
           id, email, email_lower, display_name, gaia_id, avatar_url,
           hosted_domain, password, recovery_email, recovery_phone, totp_note,
           status, services, tags, source, chrome_profiles, keepalive_interval_days,
-          last_active_at, last_keepalive_at, notes, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, '', '', ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, NULL, NULL, ?, ?, ?)`
+          last_active_at, last_keepalive_at, exit_id, browser_profile, registered_ip, notes, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, '', '', ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, NULL, NULL, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         id,
@@ -553,6 +601,9 @@ export class AccountsStore {
         JSON.stringify([...new Set(input.tags)]),
         source,
         input.keepaliveIntervalDays,
+        input.exitId ?? "",
+        input.browserProfile ?? "",
+        input.registeredIp ?? "",
         input.notes,
         now,
         now
@@ -589,6 +640,7 @@ export class AccountsStore {
           email = ?, email_lower = ?, display_name = ?, hosted_domain = ?,
           password = ?, recovery_email = ?, recovery_phone = ?, totp_note = ?,
           status = ?, services = ?, tags = ?, keepalive_interval_days = ?,
+          exit_id = ?, browser_profile = ?, registered_ip = ?,
           notes = ?, updated_at = ?
         WHERE id = ?`
       )
@@ -611,6 +663,9 @@ export class AccountsStore {
           patch.tags !== undefined ? [...new Set(patch.tags)] : existing.tags
         ),
         patch.keepaliveIntervalDays ?? existing.keepaliveIntervalDays,
+        patch.exitId ?? existing.exitId,
+        patch.browserProfile ?? existing.browserProfile,
+        patch.registeredIp ?? existing.registeredIp,
         patch.notes ?? existing.notes,
         now,
         id
@@ -869,6 +924,9 @@ export class AccountsStore {
       keepaliveIntervalDays: row.keepalive_interval_days,
       lastActiveAt: row.last_active_at,
       lastKeepaliveAt: row.last_keepalive_at,
+      exitId: row.exit_id,
+      browserProfile: row.browser_profile,
+      registeredIp: row.registered_ip,
       notes: row.notes,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
@@ -955,8 +1013,8 @@ export class AccountsStore {
         `INSERT INTO accounts_qq (
           id, qq_number, nickname, email, password, bound_phone, security_note,
           status, services, tags, source, registered_at, keepalive_interval_days,
-          last_active_at, last_keepalive_at, notes, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          last_active_at, last_keepalive_at, exit_id, browser_profile, registered_ip, notes, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         id,
@@ -974,6 +1032,9 @@ export class AccountsStore {
         input.keepaliveIntervalDays,
         initialTouch,
         initialTouch,
+        input.exitId ?? "",
+        input.browserProfile ?? "",
+        input.registeredIp ?? "",
         input.notes,
         now,
         now
@@ -1031,6 +1092,7 @@ export class AccountsStore {
           qq_number = ?, nickname = ?, email = ?, password = ?,
           bound_phone = ?, security_note = ?, status = ?, services = ?,
           tags = ?, registered_at = ?, keepalive_interval_days = ?,
+          exit_id = ?, browser_profile = ?, registered_ip = ?,
           notes = ?, updated_at = ?
         WHERE id = ?`
       )
@@ -1054,6 +1116,9 @@ export class AccountsStore {
           ? patch.registeredAt
           : existing.registeredAt,
         patch.keepaliveIntervalDays ?? existing.keepaliveIntervalDays,
+        patch.exitId ?? existing.exitId,
+        patch.browserProfile ?? existing.browserProfile,
+        patch.registeredIp ?? existing.registeredIp,
         patch.notes ?? existing.notes,
         now,
         id
@@ -1198,6 +1263,9 @@ export class AccountsStore {
       keepaliveIntervalDays: row.keepalive_interval_days,
       lastActiveAt: row.last_active_at,
       lastKeepaliveAt: row.last_keepalive_at,
+      exitId: row.exit_id,
+      browserProfile: row.browser_profile,
+      registeredIp: row.registered_ip,
       notes: row.notes,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
@@ -1303,8 +1371,8 @@ export class AccountsStore {
         `INSERT INTO accounts_platforms (
           id, platform, handle, handle_lower, display_name, bound_email, bound_phone,
           password, security_note, status, services, tags, source, registered_at,
-          keepalive_interval_days, last_active_at, last_keepalive_at, notes, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          keepalive_interval_days, last_active_at, last_keepalive_at, exit_id, browser_profile, registered_ip, notes, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         id,
@@ -1324,6 +1392,9 @@ export class AccountsStore {
         input.keepaliveIntervalDays,
         initialTouch,
         initialTouch,
+        input.exitId ?? "",
+        input.browserProfile ?? "",
+        input.registeredIp ?? "",
         input.notes,
         now,
         now
@@ -1388,6 +1459,7 @@ export class AccountsStore {
           handle = ?, handle_lower = ?, display_name = ?, bound_email = ?,
           bound_phone = ?, password = ?, security_note = ?, status = ?,
           services = ?, tags = ?, registered_at = ?, keepalive_interval_days = ?,
+          exit_id = ?, browser_profile = ?, registered_ip = ?,
           notes = ?, updated_at = ?
         WHERE platform = ? AND id = ?`
       )
@@ -1412,6 +1484,9 @@ export class AccountsStore {
           ? patch.registeredAt
           : existing.registeredAt,
         patch.keepaliveIntervalDays ?? existing.keepaliveIntervalDays,
+        patch.exitId ?? existing.exitId,
+        patch.browserProfile ?? existing.browserProfile,
+        patch.registeredIp ?? existing.registeredIp,
         patch.notes ?? existing.notes,
         now,
         platform,
@@ -1562,6 +1637,77 @@ export class AccountsStore {
 
   // ---------------- 跨主机同步 ----------------
 
+  getExitStats(): AccountsExitStatsResponse {
+    const googleRows = this.db
+      .prepare(
+        "SELECT id, email, status, exit_id, browser_profile, registered_ip FROM accounts_google ORDER BY updated_at DESC"
+      )
+      .all() as Array<{
+      id: string
+      email: string
+      status: string
+      exit_id: string
+      browser_profile: string
+      registered_ip: string
+    }>
+    const qqRows = this.db
+      .prepare(
+        "SELECT id, qq_number, status, exit_id, browser_profile, registered_ip FROM accounts_qq ORDER BY updated_at DESC"
+      )
+      .all() as Array<{
+      id: string
+      qq_number: string
+      status: string
+      exit_id: string
+      browser_profile: string
+      registered_ip: string
+    }>
+    const platformRows = this.db
+      .prepare(
+        "SELECT id, platform, handle, status, exit_id, browser_profile, registered_ip FROM accounts_platforms ORDER BY platform ASC, updated_at DESC"
+      )
+      .all() as Array<{
+      id: string
+      platform: string
+      handle: string
+      status: string
+      exit_id: string
+      browser_profile: string
+      registered_ip: string
+    }>
+    return {
+      records: [
+        ...googleRows.map((row) => ({
+          accountId: row.id,
+          platform: "google",
+          handle: row.email,
+          status: row.status,
+          exitId: row.exit_id,
+          browserProfile: row.browser_profile,
+          registeredIp: row.registered_ip,
+        })),
+        ...qqRows.map((row) => ({
+          accountId: row.id,
+          platform: "qq",
+          handle: row.qq_number,
+          status: row.status,
+          exitId: row.exit_id,
+          browserProfile: row.browser_profile,
+          registeredIp: row.registered_ip,
+        })),
+        ...platformRows.map((row) => ({
+          accountId: row.id,
+          platform: row.platform,
+          handle: row.handle,
+          status: row.status,
+          exitId: row.exit_id,
+          browserProfile: row.browser_profile,
+          registeredIp: row.registered_ip,
+        })),
+      ],
+    }
+  }
+
   buildSyncSnapshot(): AccountsSyncSnapshot {
     const settings = this.getSettings()
     const googleRows = this.db
@@ -1604,6 +1750,9 @@ export class AccountsStore {
       keepaliveIntervalDays: row.keepalive_interval_days,
       lastActiveAt: row.last_active_at,
       lastKeepaliveAt: row.last_keepalive_at,
+      exitId: row.exit_id,
+      browserProfile: row.browser_profile,
+      registeredIp: row.registered_ip,
       notes: row.notes,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
@@ -1635,6 +1784,9 @@ export class AccountsStore {
       keepaliveIntervalDays: row.keepalive_interval_days,
       lastActiveAt: row.last_active_at,
       lastKeepaliveAt: row.last_keepalive_at,
+      exitId: row.exit_id,
+      browserProfile: row.browser_profile,
+      registeredIp: row.registered_ip,
       notes: row.notes,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
@@ -1667,6 +1819,9 @@ export class AccountsStore {
       keepaliveIntervalDays: row.keepalive_interval_days,
       lastActiveAt: row.last_active_at,
       lastKeepaliveAt: row.last_keepalive_at,
+      exitId: row.exit_id,
+      browserProfile: row.browser_profile,
+      registeredIp: row.registered_ip,
       notes: row.notes,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
@@ -1766,8 +1921,8 @@ export class AccountsStore {
           id, email, email_lower, display_name, gaia_id, avatar_url,
           hosted_domain, password, recovery_email, recovery_phone, totp_note,
           status, services, tags, source, chrome_profiles, keepalive_interval_days,
-          last_active_at, last_keepalive_at, notes, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          last_active_at, last_keepalive_at, exit_id, browser_profile, registered_ip, notes, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       for (const acc of snapshot.googleAccounts) {
         insertGoogle.run(
@@ -1790,6 +1945,9 @@ export class AccountsStore {
           acc.keepaliveIntervalDays,
           acc.lastActiveAt,
           acc.lastKeepaliveAt,
+          acc.exitId,
+          acc.browserProfile,
+          acc.registeredIp,
           acc.notes,
           acc.createdAt,
           acc.updatedAt
@@ -1816,8 +1974,8 @@ export class AccountsStore {
         `INSERT INTO accounts_qq (
           id, qq_number, nickname, email, password, bound_phone, security_note,
           status, services, tags, source, registered_at, keepalive_interval_days,
-          last_active_at, last_keepalive_at, notes, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          last_active_at, last_keepalive_at, exit_id, browser_profile, registered_ip, notes, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       for (const acc of snapshot.qqAccounts) {
         insertQq.run(
@@ -1836,6 +1994,9 @@ export class AccountsStore {
           acc.keepaliveIntervalDays,
           acc.lastActiveAt,
           acc.lastKeepaliveAt,
+          acc.exitId,
+          acc.browserProfile,
+          acc.registeredIp,
           acc.notes,
           acc.createdAt,
           acc.updatedAt
@@ -1862,8 +2023,8 @@ export class AccountsStore {
         `INSERT INTO accounts_platforms (
           id, platform, handle, handle_lower, display_name, bound_email, bound_phone,
           password, security_note, status, services, tags, source, registered_at,
-          keepalive_interval_days, last_active_at, last_keepalive_at, notes, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          keepalive_interval_days, last_active_at, last_keepalive_at, exit_id, browser_profile, registered_ip, notes, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       for (const acc of snapshot.platformAccounts) {
         insertPlatform.run(
@@ -1884,6 +2045,9 @@ export class AccountsStore {
           acc.keepaliveIntervalDays,
           acc.lastActiveAt,
           acc.lastKeepaliveAt,
+          acc.exitId,
+          acc.browserProfile,
+          acc.registeredIp,
           acc.notes,
           acc.createdAt,
           acc.updatedAt

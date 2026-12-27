@@ -1,0 +1,230 @@
+import { execFile } from "node:child_process"
+import os from "node:os"
+import { promisify } from "node:util"
+import { PublicOperationError } from "@server/common/public-error"
+import { applyFlClashProfile } from "@server/flclash/builder"
+import { getFlClashBuilderStore } from "@server/flclash/builder-store"
+import { detectProxyClientKind } from "@server/flclash/host"
+import { resolveEffectiveFlClashSettings } from "@server/server-config/service"
+import type {
+  ApplyProxyExitsResponse,
+  ProbeProxyExitsResponse,
+  ProxyExit,
+  ProxyExitProbeResult,
+  ProxyExitsOverview,
+  UpsertProxyExitBody,
+} from "@shared/api-contract"
+import {
+  findProxyExitConflicts,
+  formatProxyExitUrl,
+  getProxyExitsStore,
+  type ProxyExitsStore,
+  type StoredProxyExit,
+} from "./store"
+
+const execFileAsync = promisify(execFile)
+
+/** 选择局域网可达的主 IPv4 地址，用于拼出各出口对外的固定代理 URL。 */
+export const resolveLanPublicHost = (): string => {
+  const override = process.env.HOSTDECK_PUBLIC_HOST?.trim()
+  if (override) return override
+  const nets = os.networkInterfaces()
+  const candidates: string[] = []
+  for (const entries of Object.values(nets)) {
+    if (!entries) continue
+    for (const entry of entries) {
+      if (entry.family !== "IPv4" || entry.internal) continue
+      if (entry.address.startsWith("192.168.")) return entry.address
+      candidates.push(entry.address)
+    }
+  }
+  return candidates[0] ?? "127.0.0.1"
+}
+
+const toApiExit = (stored: StoredProxyExit, publicHost: string): ProxyExit => ({
+  ...stored,
+  proxyUrl: formatProxyExitUrl(stored.protocol, publicHost, stored.port),
+})
+
+const getEngineContext = () => {
+  const dataDir = resolveEffectiveFlClashSettings().dataDir
+  const engineSupported = detectProxyClientKind(dataDir) === "mihomo"
+  const builderStore = getFlClashBuilderStore()
+  const state = builderStore.getBuilderState()
+  const activeProfile = state.activeProfileId
+    ? builderStore.getProfile(state.activeProfileId)
+    : null
+  const availableTargets = activeProfile
+    ? activeProfile.proxyGroupNames
+    : builderStore.listProxyGroups().map((group) => group.name)
+  return {
+    engineSupported,
+    activeProfile,
+    availableTargets,
+  }
+}
+
+export const getProxyExitsOverview = (
+  store: ProxyExitsStore = getProxyExitsStore()
+): ProxyExitsOverview => {
+  const publicHost = resolveLanPublicHost()
+  const stored = store.listExits()
+  const engine = getEngineContext()
+  return {
+    exits: stored.map((item) => toApiExit(item, publicHost)),
+    conflicts: findProxyExitConflicts(stored),
+    availableTargets: engine.availableTargets,
+    engineSupported: engine.engineSupported,
+    publicHost,
+    activeProfileId: engine.activeProfile?.id ?? null,
+    activeProfileName: engine.activeProfile?.name ?? null,
+  }
+}
+
+export const upsertProxyExitItem = (
+  body: UpsertProxyExitBody,
+  store: ProxyExitsStore = getProxyExitsStore()
+): ProxyExit => {
+  const publicHost = resolveLanPublicHost()
+  const engine = getEngineContext()
+  if (
+    engine.engineSupported &&
+    engine.availableTargets.length > 0 &&
+    body.engineTarget !== "DIRECT" &&
+    !engine.availableTargets.includes(body.engineTarget)
+  ) {
+    throw new PublicOperationError(
+      400,
+      `策略组「${body.engineTarget}」不在当前生效方案中（可选：${engine.availableTargets.join("、")}）`
+    )
+  }
+  return toApiExit(store.upsertExit(body), publicHost)
+}
+
+export const deleteProxyExitItem = (
+  id: string,
+  store: ProxyExitsStore = getProxyExitsStore()
+): string => {
+  const removed = store.deleteExit(id)
+  if (!removed) {
+    throw new PublicOperationError(404, `代理出口「${id}」不存在`)
+  }
+  return `已删除代理出口「${id}」`
+}
+
+type IpInfoPayload = {
+  ip?: unknown
+  country?: unknown
+  city?: unknown
+  org?: unknown
+}
+
+const probeSingleExit = async (
+  exit: StoredProxyExit
+): Promise<ProxyExitProbeResult> => {
+  const checkedAt = Math.floor(Date.now() / 1000)
+  try {
+    // 使用 socks5-hostname 强制远端解析 DNS，避免本机 DNS 泄漏并测出真实出口 IP。
+    const { stdout } = await execFileAsync(
+      "curl",
+      [
+        "--silent",
+        "--show-error",
+        "--fail",
+        "--max-time",
+        "10",
+        "--socks5-hostname",
+        `127.0.0.1:${exit.port}`,
+        "https://ipinfo.io/json",
+      ],
+      { timeout: 12_000, maxBuffer: 256 * 1024 }
+    )
+    const parsed = JSON.parse(stdout) as IpInfoPayload
+    const ip = typeof parsed.ip === "string" ? parsed.ip.trim() : ""
+    if (!ip) {
+      return {
+        id: exit.id,
+        ok: false,
+        ip: null,
+        country: null,
+        countryCode: null,
+        city: null,
+        org: null,
+        checkedAt,
+        error: "探测响应缺少 ip 字段",
+      }
+    }
+    const countryCode =
+      typeof parsed.country === "string" ? parsed.country.trim() : null
+    return {
+      id: exit.id,
+      ok: true,
+      ip,
+      country: countryCode,
+      countryCode,
+      city: typeof parsed.city === "string" ? parsed.city.trim() : null,
+      org: typeof parsed.org === "string" ? parsed.org.trim() : null,
+      checkedAt,
+      error: null,
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    return {
+      id: exit.id,
+      ok: false,
+      ip: null,
+      country: null,
+      countryCode: null,
+      city: null,
+      org: null,
+      checkedAt,
+      error: message.slice(0, 240),
+    }
+  }
+}
+
+export const probeProxyExitsByTarget = async (
+  targetId?: string,
+  store: ProxyExitsStore = getProxyExitsStore()
+): Promise<ProbeProxyExitsResponse> => {
+  const exits = targetId ? [store.getExit(targetId)] : store.listExits()
+  const targets = exits.filter((item): item is StoredProxyExit => item !== null)
+  if (targetId && targets.length === 0) {
+    throw new PublicOperationError(404, `代理出口「${targetId}」不存在`)
+  }
+  const results = await Promise.all(targets.map(probeSingleExit))
+  for (const result of results) {
+    store.saveProbeResult(result)
+  }
+  return {
+    results,
+    conflicts: findProxyExitConflicts(store.listExits()),
+  }
+}
+
+export const applyProxyExitsToEngine = async (
+  store: ProxyExitsStore = getProxyExitsStore()
+): Promise<ApplyProxyExitsResponse> => {
+  const engine = getEngineContext()
+  if (!engine.engineSupported) {
+    throw new PublicOperationError(
+      400,
+      "当前宿主未运行可托管的 Mihomo 引擎，请在软路由主机上应用出口配置"
+    )
+  }
+  if (!engine.activeProfile) {
+    throw new PublicOperationError(
+      400,
+      "当前尚未激活配置组装方案，请先在 Mihomo/FLClash 配置组装中应用一个方案"
+    )
+  }
+  const exits = store.listExits()
+  const applied = await applyFlClashProfile(engine.activeProfile.id)
+  return {
+    message: `已应用 ${exits.length} 个代理出口监听并${applied.reloaded ? "热重载引擎" : "写入配置（未确认热重载）"}`,
+    listenerCount: exits.length,
+    reloaded: applied.reloaded,
+    backupPath: applied.backupPath,
+    appliedAt: applied.appliedAt,
+  }
+}

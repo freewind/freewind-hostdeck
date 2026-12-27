@@ -6,6 +6,7 @@ import {
   AccountBatchCheckinResponseSchema,
   AccountBatchImportBodySchema,
   AccountBatchImportResponseSchema,
+  AccountsExitStatsResponseSchema,
   AccountsSettingsResponseSchema,
   AccountsSummaryResponseSchema,
   AccountsSyncSnapshotSchema,
@@ -70,6 +71,20 @@ export const accountsRoutes = {
         description: "成功",
         content: {
           "application/json": { schema: AccountsSummaryResponseSchema },
+        },
+      },
+    },
+  }),
+  exitStats: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.accountsExitStats),
+    tags: ["accounts"],
+    summary: "获取全部账号的出口 / 浏览器 Profile / 注册 IP 绑定记录",
+    responses: {
+      200: {
+        description: "成功",
+        content: {
+          "application/json": { schema: AccountsExitStatsResponseSchema },
         },
       },
     },

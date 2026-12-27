@@ -80,6 +80,11 @@ export const ApiPath = {
   flclashProfile: `${API_BASE}/flclash/profiles/:id`,
   flclashProfilePreview: `${API_BASE}/flclash/profiles/:id/preview`,
   flclashProfileApply: `${API_BASE}/flclash/profiles/:id/apply`,
+  /** 代理出口管理（固定入口端口 ↔ 策略组映射、实测真实 IP 与同 IP 冲突检测）。 */
+  proxyExits: `${API_BASE}/proxy-exits`,
+  proxyExit: `${API_BASE}/proxy-exits/:id`,
+  proxyExitsProbe: `${API_BASE}/proxy-exits/probe`,
+  proxyExitsApply: `${API_BASE}/proxy-exits/apply`,
   /** Mihomo 流量分析服务（对接独立部署的 freewind-mihomo-traffic）。 */
   mihomoTrafficStatus: `${API_BASE}/mihomo-traffic/status`,
   mihomoTrafficServiceUrl: `${API_BASE}/mihomo-traffic/service-url`,
@@ -468,6 +473,7 @@ export const ApiPath = {
   passwordVault: `${API_BASE}/password-vault`,
   /** 账号资产管理（Google / QQ / 微信 / 抖音 / 小红书 / GitHub / Telegram / WhatsApp）与跨机同步。 */
   accountsSummary: `${API_BASE}/accounts/summary`,
+  accountsExitStats: `${API_BASE}/accounts/exit-stats`,
   accountsSettings: `${API_BASE}/accounts/settings`,
   accountsSettingsTestChrome: `${API_BASE}/accounts/settings/test-chrome`,
   accountsSync: `${API_BASE}/accounts/sync`,

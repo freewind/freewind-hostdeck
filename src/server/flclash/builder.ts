@@ -10,6 +10,10 @@ import {
 } from "node:fs/promises"
 import path from "node:path"
 import { PublicOperationError } from "@server/common/public-error"
+import {
+  getProxyExitsStore,
+  renderMihomoListeners,
+} from "@server/proxy-exits/store"
 import { resolveEffectiveFlClashSettings } from "@server/server-config/service"
 import type {
   FlClashBuilderImportResponse,
@@ -546,6 +550,25 @@ const composeProfileConfig = async (
   doc.set("proxy-providers", providers)
   doc.set("proxy-groups", groupSpecs)
   doc.set("rules", ruleLines)
+
+  const exits = getProxyExitsStore().listExits()
+  const availableGroupNames = new Set(groupSpecs.map((item) => item.name))
+  for (const exit of exits) {
+    if (
+      exit.engineTarget !== "DIRECT" &&
+      !availableGroupNames.has(exit.engineTarget)
+    ) {
+      throw new PublicOperationError(
+        400,
+        `代理出口「${exit.name}（${exit.id}）」绑定的策略组「${exit.engineTarget}」不在当前方案中`
+      )
+    }
+  }
+  if (exits.length > 0) {
+    doc.set("listeners", renderMihomoListeners(exits))
+  } else {
+    doc.delete("listeners")
+  }
   const yamlText = doc.toString({ indent: 2, lineWidth: 0 })
 
   return {
