@@ -2,7 +2,12 @@
 import { HOST_ICON_KEYS } from "@shared/hosts"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { HOST_ICON_GROUPS, HOST_ICON_LABELS, HOST_ICON_MAP } from "./HostIcon"
+import {
+  HOST_ICON_GROUPS,
+  HOST_ICON_LABELS,
+  HOST_ICON_MAP,
+  HostIcon,
+} from "./HostIcon"
 import { HostIconPicker } from "./HostIconPicker"
 
 afterEach(cleanup)
@@ -41,5 +46,21 @@ describe("HostIcon & HostIconPicker", () => {
       icon: "tv-box",
       iconColor: null,
     })
+  })
+
+  it("HostIcon 在 offline 为 true 时渲染离线角标，默认不渲染", () => {
+    const { container, rerender } = render(
+      <HostIcon icon="cloud" iconColor="rose" />
+    )
+    expect(
+      container.querySelector("[data-slot='host-icon-offline']")
+    ).toBeNull()
+
+    rerender(<HostIcon icon="cloud" iconColor="rose" offline />)
+    const marker = container.querySelector("[data-slot='host-icon-offline']")
+    expect(marker).not.toBeNull()
+    expect(marker?.querySelector("svg")?.getAttribute("class")).toContain(
+      "grayscale"
+    )
   })
 })

@@ -3,6 +3,7 @@ import type {
   CreateHostBody,
   HostsDiscoverResponse,
   HostsOverviewResponse,
+  HostsStatusResponse,
   HostTestResult,
   LocalHostInfo,
   RemoteHostSummary,
@@ -21,6 +22,16 @@ export const fetchHosts = async (options?: {
 }): Promise<HostsOverviewResponse> =>
   unwrapResponse<HostsOverviewResponse>(
     await hostsApi.api.hosts.$get(
+      undefined,
+      options?.signal ? { init: { signal: options.signal } } : undefined
+    )
+  )
+
+export const fetchHostsStatus = async (options?: {
+  signal?: AbortSignal
+}): Promise<HostsStatusResponse> =>
+  unwrapResponse<HostsStatusResponse>(
+    await hostsApi.api.hosts.status.$get(
       undefined,
       options?.signal ? { init: { signal: options.signal } } : undefined
     )

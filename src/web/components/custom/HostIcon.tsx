@@ -44,7 +44,7 @@ type HostIconComponent = ComponentType<{
 }>
 
 // lucide-react 未收录 Android 品牌轮廓，这里按 Lucide 24x24 线性风格补齐。
-const AndroidIcon: HostIconComponent = ({
+export const AndroidIcon: HostIconComponent = ({
   className,
   "aria-hidden": hidden,
 }) => (
@@ -246,11 +246,14 @@ export const HostIcon = ({
   icon,
   iconColor,
   isLocal = false,
+  offline = false,
   className = "size-3.5 shrink-0",
 }: {
   icon?: string | null
   iconColor?: string | null
   isLocal?: boolean
+  /** 为 true 时将图标置灰褪色并叠加右下角离线红点；默认 false 不改变既有外观。 */
+  offline?: boolean
   className?: string
 }) => {
   const Icon =
@@ -263,5 +266,22 @@ export const HostIcon = ({
     iconColor && iconColor in HOST_ICON_COLOR_CLASSES
       ? HOST_ICON_COLOR_CLASSES[iconColor as HostIconColorKey]
       : HOST_ICON_COLOR_CLASSES.default
-  return <Icon aria-hidden="true" className={`${className} ${colorClass}`} />
+  if (!offline) {
+    return <Icon aria-hidden="true" className={`${className} ${colorClass}`} />
+  }
+  return (
+    <span
+      data-slot="host-icon-offline"
+      className="relative inline-flex shrink-0 items-center justify-center"
+    >
+      <Icon
+        aria-hidden="true"
+        className={`${className} ${colorClass} opacity-40 grayscale`}
+      />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-0.5 -bottom-0.5 size-1.5 rounded-full bg-destructive ring-[1.5px] ring-background"
+      />
+    </span>
+  )
 }

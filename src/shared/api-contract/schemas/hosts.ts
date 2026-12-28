@@ -173,6 +173,19 @@ export const HostTestResultSchema = z.object({
   message: z.string(),
 })
 
+export const HostStatusItemSchema = z.object({
+  id: z.string(),
+  reachable: z.boolean(),
+  latencyMs: z.number().nullable(),
+  platform: z.string().nullable(),
+})
+
+export const HostsStatusResponseSchema = z.object({
+  checkedAt: z.number(),
+  localPlatform: z.string(),
+  hosts: z.array(HostStatusItemSchema),
+})
+
 export const HostIdentityResponseSchema = z.object({
   instanceId: z.string(),
   displayName: z.string(),

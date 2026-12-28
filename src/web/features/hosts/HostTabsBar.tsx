@@ -6,14 +6,19 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@freewind-ui/primitives/select"
-import type { HostsOverviewResponse } from "@shared/api-contract"
+import type {
+  HostsOverviewResponse,
+  HostsStatusResponse,
+} from "@shared/api-contract"
 import { GLOBAL_HOST_ID, LOCAL_HOST_ID, sortByHostOrder } from "@shared/hosts"
 import { ExpiryBadge } from "@web/components/custom/ExpiryBadge"
-import { HostIcon } from "@web/components/custom/HostIcon"
+import { AndroidIcon, HostIcon } from "@web/components/custom/HostIcon"
 import { Globe, Settings2 } from "lucide-react"
 
 type HostTabsBarProps = {
   overview: HostsOverviewResponse | undefined
+  /** 轻量状态探测结果；缺失表示未知，不误标为离线或 Android。 */
+  status?: HostsStatusResponse
   activeHostId: string
   inHostSettings: boolean
   onSelectHost: (hostId: string) => void
@@ -22,6 +27,7 @@ type HostTabsBarProps = {
 
 export const HostTabsBar = ({
   overview,
+  status,
   activeHostId,
   inHostSettings,
   onSelectHost,
@@ -82,6 +88,26 @@ export const HostTabsBar = ({
     hostOptions.find((item) => item.id === LOCAL_HOST_ID) ??
     hostOptions[0]
 
+  const statusById = new Map(
+    (status?.hosts ?? []).map((item) => [item.id, item])
+  )
+
+  const isHostOffline = (item: (typeof hostOptions)[number]): boolean =>
+    item.kind === "remote" && statusById.get(item.id)?.reachable === false
+
+  const isHostAndroid = (item: (typeof hostOptions)[number]): boolean => {
+    if (item.kind === "local") return status?.localPlatform === "android"
+    if (item.kind === "remote") {
+      return statusById.get(item.id)?.platform === "android"
+    }
+    return false
+  }
+
+  const buildHostTitle = (item: (typeof hostOptions)[number]): string =>
+    isHostOffline(item)
+      ? `${item.displayLabel}（${item.subtitle} · 离线）`
+      : `${item.displayLabel}（${item.subtitle}）`
+
   const renderHostIcon = (item: (typeof hostOptions)[number]) => {
     if (item.kind === "global") {
       return <Globe aria-hidden="true" className="size-3.5 shrink-0" />
@@ -91,7 +117,43 @@ export const HostTabsBar = ({
         icon={item.icon}
         iconColor={item.iconColor}
         isLocal={item.kind === "local"}
+        offline={isHostOffline(item)}
       />
+    )
+  }
+
+  const renderHostContent = (item: (typeof hostOptions)[number]) => {
+    const offline = isHostOffline(item)
+    const android = isHostAndroid(item)
+    return (
+      <>
+        {renderHostIcon(item)}
+        <span className="truncate">{item.displayLabel}</span>
+        {android ? (
+          <span
+            data-slot="host-android-icon"
+            title="Android"
+            className="inline-flex shrink-0 items-center"
+          >
+            <AndroidIcon
+              aria-hidden="true"
+              className={`size-3.5 ${
+                offline
+                  ? "text-muted-foreground/60"
+                  : "text-emerald-600 dark:text-emerald-400"
+              }`}
+            />
+            <span className="sr-only">（Android）</span>
+          </span>
+        ) : null}
+        {offline ? <span className="sr-only">（离线）</span> : null}
+        <ExpiryBadge
+          expiresAt={item.expiresAt}
+          short
+          showIcon={false}
+          className="ml-auto px-1.5 py-0 text-[10px]"
+        />
+      </>
     )
   }
 
@@ -108,19 +170,12 @@ export const HostTabsBar = ({
         >
           <SelectTrigger
             aria-label="切换主机"
-            title={`${currentOption.displayLabel}（${currentOption.subtitle}）`}
+            title={buildHostTitle(currentOption)}
             className="w-full min-w-0"
           >
             <SelectValue>
               <span className="flex min-w-0 items-center gap-1.5">
-                {renderHostIcon(currentOption)}
-                <span className="truncate">{currentOption.displayLabel}</span>
-                <ExpiryBadge
-                  expiresAt={currentOption.expiresAt}
-                  short
-                  showIcon={false}
-                  className="ml-auto px-1.5 py-0 text-[10px]"
-                />
+                {renderHostContent(currentOption)}
               </span>
             </SelectValue>
           </SelectTrigger>
@@ -129,17 +184,10 @@ export const HostTabsBar = ({
               <SelectItem
                 key={item.id}
                 value={item.id}
-                title={`${item.displayLabel}（${item.subtitle}）`}
+                title={buildHostTitle(item)}
               >
                 <span className="flex w-full min-w-0 items-center gap-1.5">
-                  {renderHostIcon(item)}
-                  <span className="truncate">{item.displayLabel}</span>
-                  <ExpiryBadge
-                    expiresAt={item.expiresAt}
-                    short
-                    showIcon={false}
-                    className="ml-auto px-1.5 py-0 text-[10px]"
-                  />
+                  {renderHostContent(item)}
                 </span>
               </SelectItem>
             ))}

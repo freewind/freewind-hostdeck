@@ -16,6 +16,7 @@ describe("resolveTargetApiPath", () => {
       "/api/global/future-endpoint?foo=bar",
       "/api/wireguard/topology",
       "/api/hosts",
+      "/api/hosts/status",
       "/api/hosts/order",
       "/api/files/cross-host-transfer",
       "/api/logduck/logs",

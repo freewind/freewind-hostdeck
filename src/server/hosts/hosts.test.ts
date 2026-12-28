@@ -507,4 +507,77 @@ describe("hosts domain, beacon & HTTP proxy", () => {
     remoteStore.close()
     hubStore.close()
   })
+
+  it("GET /api/hosts/status 仅探测已启用的远程主机并返回在线状态", async () => {
+    const store = new HostStore(createTempDb())
+    const online = store.createRemoteHost({
+      name: "Online",
+      host: "192.168.1.10",
+      port: 51510,
+      source: "manual",
+      instanceId: null,
+      enabled: true,
+    })
+    const offline = store.createRemoteHost({
+      name: "Offline",
+      host: "192.168.1.11",
+      port: 51510,
+      source: "manual",
+      instanceId: null,
+      enabled: true,
+    })
+    store.createRemoteHost({
+      name: "Disabled",
+      host: "192.168.1.12",
+      port: 51510,
+      source: "manual",
+      instanceId: null,
+      enabled: false,
+    })
+    const probedHosts: string[] = []
+    const app = createApp({
+      initializeBusiness: false,
+      hosts: store,
+      lanScanner: createStubLanScanner(0),
+      hostProbe: async ({ host }) => {
+        probedHosts.push(host)
+        const reachable = host === "192.168.1.10"
+        return {
+          reachable,
+          latencyMs: reachable ? 12 : null,
+          instanceId: null,
+          displayName: null,
+          platform: reachable ? "android" : null,
+          lanIp: null,
+          message: reachable ? "ok" : "fail",
+        }
+      },
+    })
+    const port = await listenApp(app)
+    const res = await fetch(`http://127.0.0.1:${port}/api/hosts/status`)
+    expect(res.status).toBe(200)
+    const body = (await res.json()) as {
+      checkedAt: number
+      localPlatform: string
+      hosts: {
+        id: string
+        reachable: boolean
+        latencyMs: number | null
+        platform: string | null
+      }[]
+    }
+    expect(typeof body.checkedAt).toBe("number")
+    expect(body.localPlatform).toBe(process.platform)
+    expect(probedHosts.sort()).toEqual(["192.168.1.10", "192.168.1.11"])
+    expect(body.hosts).toEqual([
+      {
+        id: online.id,
+        reachable: true,
+        latencyMs: 12,
+        platform: "android",
+      },
+      { id: offline.id, reachable: false, latencyMs: null, platform: null },
+    ])
+    store.close()
+  })
 })

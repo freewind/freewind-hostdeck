@@ -9,6 +9,7 @@ import {
   HostSyncSnapshotSchema,
   HostsDiscoverResponseSchema,
   HostsOverviewResponseSchema,
+  HostsStatusResponseSchema,
   HostTestResultSchema,
   LocalHostInfoSchema,
   PutHostSyncBodySchema,
@@ -31,6 +32,15 @@ export const hostsRoutes = {
     summary: "获取主机概览",
     responses: {
       200: jsonContent(HostsOverviewResponseSchema, "主机概览"),
+      ...internalError,
+    },
+  }),
+  getHostsStatus: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.hostsStatus),
+    summary: "轻量探测各启用远程主机在线状态",
+    responses: {
+      200: jsonContent(HostsStatusResponseSchema, "远程主机在线状态"),
       ...internalError,
     },
   }),

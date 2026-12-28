@@ -86,6 +86,7 @@ import {
 } from "@web/features/hosts/host-query-client"
 import {
   useHostsQuery,
+  useHostsStatusQuery,
   useUpdateLocalHostSettings,
   useUpdateRemoteHost,
 } from "@web/features/hosts/queries"
@@ -355,6 +356,7 @@ export const App = () => {
     selectGlobalPage,
   } = useFeatureNavigation()
   const hostsQuery = useHostsQuery(true)
+  const hostsStatusQuery = useHostsStatusQuery(true)
   const updateLocalHost = useUpdateLocalHostSettings()
   const updateRemoteHost = useUpdateRemoteHost()
 
@@ -497,6 +499,7 @@ export const App = () => {
   const hostTabsSlot = (
     <HostTabsBar
       overview={hostsQuery.data}
+      status={hostsStatusQuery.data}
       activeHostId={syncedHostId}
       inHostSettings={feature === "hosts"}
       onSelectHost={selectHost}

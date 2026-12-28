@@ -152,6 +152,112 @@ describe("Hosts UI components", () => {
     ])
   })
 
+  it("HostTabsBar 仅在明确探测离线时给远程主机图标标注离线态，未知与本机不误报", async () => {
+    const user = userEvent.setup()
+    const { rerender } = render(
+      <HostTabsBar
+        overview={sampleOverview}
+        activeHostId="host-mini"
+        inHostSettings={false}
+        onSelectHost={vi.fn()}
+        onOpenHostSettings={vi.fn()}
+      />
+    )
+    const triggerUnknown = screen.getByRole("combobox", { name: "切换主机" })
+    expect(
+      triggerUnknown.querySelector("[data-slot='host-icon-offline']")
+    ).toBeNull()
+
+    rerender(
+      <HostTabsBar
+        overview={sampleOverview}
+        status={{
+          checkedAt: 1000,
+          localPlatform: "darwin",
+          hosts: [
+            {
+              id: "host-mini",
+              reachable: false,
+              latencyMs: null,
+              platform: null,
+            },
+          ],
+        }}
+        activeHostId="host-mini"
+        inHostSettings={false}
+        onSelectHost={vi.fn()}
+        onOpenHostSettings={vi.fn()}
+      />
+    )
+    const triggerOffline = screen.getByRole("combobox", { name: "切换主机" })
+    expect(
+      triggerOffline.querySelector("[data-slot='host-icon-offline']")
+    ).not.toBeNull()
+    expect(triggerOffline.getAttribute("title")).toContain("离线")
+
+    await user.click(triggerOffline)
+    const localOption = await screen.findByRole("option", {
+      name: /MacBook-Pro（本机）/,
+    })
+    expect(
+      localOption.querySelector("[data-slot='host-icon-offline']")
+    ).toBeNull()
+    const offlineOption = await screen.findByRole("option", {
+      name: /客厅 Mac mini（离线）/,
+    })
+    expect(
+      offlineOption.querySelector("[data-slot='host-icon-offline']")
+    ).not.toBeNull()
+  })
+
+  it("HostTabsBar 为 Android 平台主机在名称后显示 Android 图标", async () => {
+    const user = userEvent.setup()
+    render(
+      <HostTabsBar
+        overview={sampleOverview}
+        status={{
+          checkedAt: 1000,
+          localPlatform: "darwin",
+          hosts: [
+            {
+              id: "host-mini",
+              reachable: true,
+              latencyMs: 12,
+              platform: "android",
+            },
+          ],
+        }}
+        activeHostId="host-mini"
+        inHostSettings={false}
+        onSelectHost={vi.fn()}
+        onOpenHostSettings={vi.fn()}
+      />
+    )
+
+    const trigger = screen.getByRole("combobox", { name: "切换主机" })
+    expect(
+      trigger.querySelector("[data-slot='host-android-icon']")
+    ).not.toBeNull()
+
+    await user.click(trigger)
+    const globalOption = await screen.findByRole("option", { name: "全局" })
+    expect(
+      globalOption.querySelector("[data-slot='host-android-icon']")
+    ).toBeNull()
+    const localOption = await screen.findByRole("option", {
+      name: /MacBook-Pro（本机）/,
+    })
+    expect(
+      localOption.querySelector("[data-slot='host-android-icon']")
+    ).toBeNull()
+    const androidOption = await screen.findByRole("option", {
+      name: /客厅 Mac mini（Android）/,
+    })
+    expect(
+      androidOption.querySelector("[data-slot='host-android-icon']")
+    ).not.toBeNull()
+  })
+
   it("HostFeatureErrorBoundary 捕获远程功能页面异常并允许重试与跳转主机设置", () => {
     const onOpenHostSettings = vi.fn()
     const spy = vi.spyOn(console, "error").mockImplementation(() => {})

@@ -65,6 +65,37 @@ export const createHostsApp = (options: {
         return c.json(publicSystemError(error).body, 500)
       }
     })
+    .openapi(hostsRoutes.getHostsStatus, async (c) => {
+      try {
+        const enabledRemotes = store
+          .listRemoteHosts()
+          .filter((item) => item.enabled)
+        const statuses = await Promise.all(
+          enabledRemotes.map(async (remote) => {
+            const result = await probe(
+              { host: remote.host, port: remote.port },
+              store
+            )
+            return {
+              id: remote.id,
+              reachable: result.reachable,
+              latencyMs: result.latencyMs,
+              platform: result.platform,
+            }
+          })
+        )
+        return c.json(
+          {
+            checkedAt: Date.now(),
+            localPlatform: process.platform,
+            hosts: statuses,
+          },
+          200
+        )
+      } catch (error) {
+        return c.json(publicSystemError(error).body, 500)
+      }
+    })
     .openapi(hostsRoutes.updateLocalHost, async (c) => {
       const body = c.req.valid("json")
       try {

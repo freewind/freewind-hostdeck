@@ -846,10 +846,12 @@ import type {
   HostIdentityResponseSchema,
   HostInterfaceOptionSchema,
   HostSourceSchema,
+  HostStatusItemSchema,
   HostSyncItemSchema,
   HostSyncSnapshotSchema,
   HostsDiscoverResponseSchema,
   HostsOverviewResponseSchema,
+  HostsStatusResponseSchema,
   HostTestResultSchema,
   LocalHostInfoSchema,
   PutHostSyncBodySchema,
@@ -869,6 +871,8 @@ export type UpdateLocalHostBody = z.infer<typeof UpdateLocalHostBodySchema>
 export type RemoteHostSummary = z.infer<typeof RemoteHostSummarySchema>
 export type DiscoveredHostItem = z.infer<typeof DiscoveredHostItemSchema>
 export type HostsOverviewResponse = z.infer<typeof HostsOverviewResponseSchema>
+export type HostStatusItem = z.infer<typeof HostStatusItemSchema>
+export type HostsStatusResponse = z.infer<typeof HostsStatusResponseSchema>
 export type HostsDiscoverResponse = z.infer<typeof HostsDiscoverResponseSchema>
 export type CreateHostBody = z.input<typeof CreateHostBodySchema>
 export type UpdateHostBody = z.infer<typeof UpdateHostBodySchema>

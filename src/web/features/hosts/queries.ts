@@ -10,6 +10,7 @@ import {
   deleteRemoteHost,
   discoverLanHosts,
   fetchHosts,
+  fetchHostsStatus,
   testRemoteHostConnection,
   updateLocalHostSettings,
   updateRemoteHost,
@@ -19,6 +20,7 @@ import { removeHostQueryClient } from "./host-query-client"
 
 export const hostsKeys = {
   overview: ["hosts", "overview"] as const,
+  status: ["hosts", "status"] as const,
 }
 
 export const useHostsQuery = (enabled = true) =>
@@ -27,6 +29,16 @@ export const useHostsQuery = (enabled = true) =>
     queryFn: ({ signal }) => fetchHosts({ signal }),
     enabled,
     refetchInterval: enabled ? 30_000 : false,
+  })
+
+export const useHostsStatusQuery = (enabled = true) =>
+  useQuery({
+    queryKey: hostsKeys.status,
+    queryFn: ({ signal }) => fetchHostsStatus({ signal }),
+    enabled,
+    staleTime: 15_000,
+    refetchInterval: enabled ? 30_000 : false,
+    retry: false,
   })
 
 export const useUpdateLocalHostSettings = () => {
@@ -67,6 +79,7 @@ export const useCreateRemoteHost = () => {
     mutationFn: (body: CreateHostBody) => createRemoteHost(body),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: hostsKeys.overview })
+      void queryClient.invalidateQueries({ queryKey: hostsKeys.status })
       void queryClient.invalidateQueries({ queryKey: ["global", "overview"] })
     },
   })
@@ -80,6 +93,7 @@ export const useUpdateRemoteHost = () => {
     onSuccess: (_, variables) => {
       removeHostQueryClient(variables.hostId)
       void queryClient.invalidateQueries({ queryKey: hostsKeys.overview })
+      void queryClient.invalidateQueries({ queryKey: hostsKeys.status })
       void queryClient.invalidateQueries({ queryKey: ["global", "overview"] })
     },
   })
@@ -92,6 +106,7 @@ export const useDeleteRemoteHost = () => {
     onSuccess: (_, hostId) => {
       removeHostQueryClient(hostId)
       void queryClient.invalidateQueries({ queryKey: hostsKeys.overview })
+      void queryClient.invalidateQueries({ queryKey: hostsKeys.status })
       void queryClient.invalidateQueries({ queryKey: ["global", "overview"] })
     },
   })
