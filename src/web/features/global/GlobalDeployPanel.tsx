@@ -1,0 +1,1034 @@
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@freewind-ui/primitives/alert-dialog"
+import { Badge } from "@freewind-ui/primitives/badge"
+import { Button } from "@freewind-ui/primitives/button"
+import { Checkbox } from "@freewind-ui/primitives/checkbox"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@freewind-ui/primitives/dropdown-menu"
+import {
+  Popover,
+  PopoverContent,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@freewind-ui/primitives/popover"
+import { Progress } from "@freewind-ui/primitives/progress"
+import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import { StatusDot } from "@freewind-ui/primitives/status-dot"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@freewind-ui/primitives/table"
+import type {
+  GlobalSelfDeployHost,
+  SelfDeployTargetProgress,
+  SelfDeployTargetStatus,
+} from "@shared/api-contract"
+import { formatBytes } from "@shared/format"
+import { HostIcon } from "@web/components/custom/HostIcon"
+import {
+  CheckCircle2,
+  ChevronDown,
+  CircleHelp,
+  Hammer,
+  Loader2,
+  Rocket,
+  TriangleAlert,
+  XCircle,
+} from "lucide-react"
+import { useMemo, useState } from "react"
+import { formatSampleTime } from "./components"
+import type { useGlobalSelfDeploy } from "./queries"
+
+const formatBuildTime = (ms: number | null | undefined): string => {
+  if (!ms) return "—"
+  return new Date(ms).toLocaleString("zh-CN", {
+    hour12: false,
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  })
+}
+
+const shortSha = (sha: string | null | undefined): string | null =>
+  sha ? sha.slice(0, 8) : null
+
+export const isAndroidDeployHost = (host: GlobalSelfDeployHost): boolean =>
+  host.info?.platform === "android"
+
+const getEffectiveBundleVersion = (host: GlobalSelfDeployHost): string | null =>
+  host.info?.bundleVersion ?? host.version
+
+const getEffectiveBundleBuiltAt = (host: GlobalSelfDeployHost): number | null =>
+  host.info?.bundleBuiltAt ?? host.builtAt
+
+const hasAnySourceArtifact = (host: GlobalSelfDeployHost): boolean =>
+  Boolean(host.info?.bundleAvailable || host.info?.androidApkAvailable)
+
+const canSourceDeployTo = (
+  source: GlobalSelfDeployHost | null,
+  target: GlobalSelfDeployHost
+): boolean => {
+  if (!source) return false
+  if (isAndroidDeployHost(target)) {
+    return Boolean(source.info?.androidApkAvailable)
+  }
+  return Boolean(source.info?.bundleAvailable)
+}
+
+export const isSameAsDeploySource = (
+  host: GlobalSelfDeployHost,
+  source: GlobalSelfDeployHost | null
+): boolean => {
+  if (!source) return false
+
+  if (isAndroidDeployHost(host)) {
+    if (!source.info?.androidApkAvailable) return false
+    const apkVer = source.info.androidApkVersion
+    const apkBuiltAt = source.info.androidApkBuiltAt
+    const versionMatches =
+      !apkVer ||
+      host.version === apkVer ||
+      Boolean(host.version?.startsWith(`${apkVer}+`))
+    const builtAtMatches =
+      apkBuiltAt === null ||
+      host.builtAt === null ||
+      host.builtAt === apkBuiltAt
+    return Boolean(versionMatches && builtAtMatches && (apkVer || apkBuiltAt))
+  }
+
+  if (!source.info?.bundleAvailable) return false
+  if (
+    host.info?.bundleSha256 &&
+    source.info.bundleSha256 &&
+    host.info.bundleSha256 === source.info.bundleSha256
+  ) {
+    return true
+  }
+  const sourceVer = getEffectiveBundleVersion(source)
+  if (sourceVer && host.version === sourceVer) {
+    const sourceBuiltAt = getEffectiveBundleBuiltAt(source)
+    if (
+      sourceBuiltAt === null ||
+      host.builtAt === null ||
+      sourceBuiltAt === host.builtAt
+    ) {
+      return true
+    }
+  }
+  return false
+}
+
+/** 计算程序部署 Tab 顶部圆点语义状态。 */
+export const summarizeDeployStatus = (
+  hosts: readonly GlobalSelfDeployHost[],
+  isJobRunning: boolean
+): {
+  tone: "success" | "warning" | "destructive" | "neutral" | "primary"
+  label: string
+} => {
+  if (isJobRunning) return { tone: "primary", label: "部署中" }
+  if (hosts.length === 0) return { tone: "neutral", label: "暂无主机" }
+  const sources = hosts.filter(
+    (h) => h.reachable && h.supported && hasAnySourceArtifact(h)
+  )
+  const latestSource =
+    [...sources].sort((a, b) => {
+      const aTime =
+        getEffectiveBundleBuiltAt(a) ??
+        a.info?.bundleMtimeMs ??
+        a.info?.androidApkBuiltAt ??
+        0
+      const bTime =
+        getEffectiveBundleBuiltAt(b) ??
+        b.info?.bundleMtimeMs ??
+        b.info?.androidApkBuiltAt ??
+        0
+      return bTime - aTime
+    })[0] ?? null
+  if (!latestSource) return { tone: "neutral", label: "无可用源" }
+  const hasOutdated = hosts.some(
+    (host) =>
+      host.id !== latestSource.id &&
+      host.reachable &&
+      host.supported &&
+      host.info?.canReceiveBundle &&
+      canSourceDeployTo(latestSource, host) &&
+      !isSameAsDeploySource(host, latestSource)
+  )
+  return hasOutdated
+    ? { tone: "warning", label: "待更新" }
+    : { tone: "success", label: "已同步" }
+}
+
+const hostKindLabel = (host: GlobalSelfDeployHost): string => {
+  if (isAndroidDeployHost(host)) return "Android"
+  if (host.info?.runtimeMode === "source") return "源码"
+  if (host.info?.runtimeMode === "bundle") return "单文件"
+  return "—"
+}
+
+const missingSupervisorHint = (host: GlobalSelfDeployHost): string => {
+  const platform = host.info?.platform
+  if (platform === "darwin") return "无 launchd"
+  if (platform === "linux") return "无 systemd"
+  return "无进程守护"
+}
+
+const targetStatusMeta = (
+  status: SelfDeployTargetStatus
+): {
+  label: string
+  variant: "default" | "secondary" | "destructive" | "outline"
+} => {
+  switch (status) {
+    case "pending":
+      return { label: "等待中", variant: "outline" }
+    case "downloading":
+      return { label: "拉取中", variant: "secondary" }
+    case "uploading":
+      return { label: "传输中", variant: "secondary" }
+    case "restarting":
+      return { label: "重启中", variant: "secondary" }
+    case "verifying":
+      return { label: "校验上线", variant: "secondary" }
+    case "succeeded":
+      return { label: "已完成", variant: "default" }
+    case "failed":
+      return { label: "失败", variant: "destructive" }
+    case "unknown":
+      return { label: "结果未知", variant: "outline" }
+  }
+}
+
+const jobStatusMeta = (
+  status: "running" | "succeeded" | "partial" | "failed"
+) => {
+  switch (status) {
+    case "running":
+      return { label: "执行中", variant: "secondary" as const }
+    case "succeeded":
+      return { label: "全部成功", variant: "default" as const }
+    case "partial":
+      return { label: "部分完成", variant: "outline" as const }
+    case "failed":
+      return { label: "失败", variant: "destructive" as const }
+  }
+}
+
+const TargetProgressView = ({
+  progress,
+}: {
+  progress: SelfDeployTargetProgress
+}) => {
+  const meta = targetStatusMeta(progress.status)
+  const percent =
+    progress.totalBytes && progress.totalBytes > 0
+      ? Math.min(
+          100,
+          Math.round((progress.bytesSent / progress.totalBytes) * 100)
+        )
+      : 0
+  const busy =
+    progress.status === "pending" ||
+    progress.status === "downloading" ||
+    progress.status === "uploading" ||
+    progress.status === "restarting" ||
+    progress.status === "verifying"
+
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Badge variant={meta.variant} className="gap-1">
+          {busy ? (
+            <Loader2 className="size-3 animate-spin" aria-hidden="true" />
+          ) : progress.status === "succeeded" ? (
+            <CheckCircle2 className="size-3" aria-hidden="true" />
+          ) : progress.status === "failed" ? (
+            <XCircle className="size-3" aria-hidden="true" />
+          ) : (
+            <TriangleAlert className="size-3" aria-hidden="true" />
+          )}
+          {meta.label}
+        </Badge>
+        {progress.status === "uploading" && progress.totalBytes ? (
+          <span className="font-mono text-xs tabular-nums text-muted-foreground">
+            {percent}%
+          </span>
+        ) : null}
+      </div>
+      {progress.status === "uploading" && progress.totalBytes ? (
+        <Progress value={percent} className="max-w-32" />
+      ) : null}
+      {progress.error ? (
+        <span className="break-words text-xs text-destructive">
+          {progress.error}
+        </span>
+      ) : null}
+    </div>
+  )
+}
+
+type GlobalDeployPanelProps = {
+  state: ReturnType<typeof useGlobalSelfDeploy>
+}
+
+export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
+  const {
+    selfDeployQuery,
+    latestJobQuery,
+    buildMutation,
+    syncMutation,
+    isJobRunning,
+  } = state
+
+  const data = selfDeployQuery.data
+  const hosts = data?.hosts ?? []
+  const latestJob = latestJobQuery.data?.job ?? null
+
+  const [sourceHostId, setSourceHostId] = useState<string | null>(null)
+  const [targetIdsOverride, setTargetIdsOverride] = useState<string[] | null>(
+    null
+  )
+  const [restartAfterSync, setRestartAfterSync] = useState(true)
+  const [confirmOpen, setConfirmOpen] = useState(false)
+
+  const eligibleSources = useMemo(
+    () =>
+      hosts.filter(
+        (host) => host.reachable && host.supported && hasAnySourceArtifact(host)
+      ),
+    [hosts]
+  )
+
+  const selectedSource = useMemo(() => {
+    if (eligibleSources.length === 0) return null
+    if (sourceHostId) {
+      const matched = eligibleSources.find((host) => host.id === sourceHostId)
+      if (matched) return matched
+    }
+    return (
+      [...eligibleSources].sort((a, b) => {
+        const aTime =
+          getEffectiveBundleBuiltAt(a) ??
+          a.info?.bundleMtimeMs ??
+          a.info?.androidApkBuiltAt ??
+          0
+        const bTime =
+          getEffectiveBundleBuiltAt(b) ??
+          b.info?.bundleMtimeMs ??
+          b.info?.androidApkBuiltAt ??
+          0
+        return bTime - aTime
+      })[0] ?? null
+    )
+  }, [eligibleSources, sourceHostId])
+
+  const effectiveSourceHostId = selectedSource?.id ?? null
+
+  const eligibleTargets = useMemo(
+    () =>
+      hosts.filter(
+        (host) =>
+          host.id !== effectiveSourceHostId &&
+          host.reachable &&
+          host.supported &&
+          host.info?.canReceiveBundle &&
+          canSourceDeployTo(selectedSource, host)
+      ),
+    [hosts, effectiveSourceHostId, selectedSource]
+  )
+
+  const validTargetIds = useMemo(() => {
+    if (targetIdsOverride !== null) {
+      return targetIdsOverride.filter((id) =>
+        eligibleTargets.some((host) => host.id === id)
+      )
+    }
+    return eligibleTargets
+      .filter((host) => !isSameAsDeploySource(host, selectedSource))
+      .map((host) => host.id)
+  }, [targetIdsOverride, eligibleTargets, selectedSource])
+
+  const selectedTargets = useMemo(
+    () => eligibleTargets.filter((host) => validTargetIds.includes(host.id)),
+    [eligibleTargets, validTargetIds]
+  )
+
+  const selectedSingleCount = selectedTargets.filter(
+    (h) => !isAndroidDeployHost(h)
+  ).length
+  const selectedAndroidCount = selectedTargets.length - selectedSingleCount
+
+  const progressByHostId = useMemo(() => {
+    const map = new Map<string, SelfDeployTargetProgress>()
+    if (latestJob) {
+      for (const item of latestJob.targets) {
+        map.set(item.hostId, item)
+      }
+    }
+    return map
+  }, [latestJob])
+
+  const handleSelectSource = (host: GlobalSelfDeployHost) => {
+    setSourceHostId(host.id)
+    setTargetIdsOverride(null)
+  }
+
+  const handleToggleTarget = (hostId: string, checked: boolean) => {
+    setTargetIdsOverride((prev) => {
+      const base = prev ?? validTargetIds
+      return checked
+        ? base.includes(hostId)
+          ? base
+          : [...base, hostId]
+        : base.filter((id) => id !== hostId)
+    })
+  }
+
+  const handleSelectAllTargets = () => {
+    setTargetIdsOverride(eligibleTargets.map((host) => host.id))
+  }
+
+  const handleSelectDiffTargets = () => {
+    setTargetIdsOverride(
+      eligibleTargets
+        .filter((host) => !isSameAsDeploySource(host, selectedSource))
+        .map((host) => host.id)
+    )
+  }
+
+  const handleConfirmSync = () => {
+    if (!selectedSource || validTargetIds.length === 0) return
+    syncMutation.mutate(
+      {
+        sourceHostId: selectedSource.id,
+        targetHostIds: validTargetIds,
+        restart: restartAfterSync,
+      },
+      {
+        onSuccess: () => {
+          setConfirmOpen(false)
+        },
+      }
+    )
+  }
+
+  const onlineCount = hosts.filter((h) => h.reachable).length
+  const localRestarting =
+    latestJob?.targets.some(
+      (item) => item.isLocal && item.status === "restarting"
+    ) ?? false
+
+  return (
+    <section className="flex min-w-0 flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <Rocket className="size-4 shrink-0" aria-hidden="true" />
+        <h2 className="text-base font-semibold">程序部署</h2>
+        {data ? (
+          <Badge variant="outline" className="font-mono">
+            {onlineCount}/{hosts.length} 在线
+          </Badge>
+        ) : null}
+        <Popover>
+          <PopoverTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="查看程序部署说明"
+              >
+                <CircleHelp className="size-4" aria-hidden="true" />
+              </Button>
+            }
+          />
+          <PopoverContent align="start" className="w-80 text-xs">
+            <PopoverHeader>
+              <PopoverTitle>两种部署模式</PopoverTitle>
+            </PopoverHeader>
+            <div className="space-y-2 leading-5 text-muted-foreground">
+              <p>
+                <strong className="text-foreground">单文件模式：</strong>
+                已有 <span className="font-mono">hostdeck.mjs</span>{" "}
+                的节点，可直接作为源同步到其他单文件节点。
+              </p>
+              <p>
+                <strong className="text-foreground">源码编译模式：</strong>
+                含源代码的节点可编译服务端单文件与 Android APK（需本机
+                Gradle），然后一次同步部署到所有目标主机（Android 需 Root 或
+                Shizuku 静默更新）。
+              </p>
+            </div>
+          </PopoverContent>
+        </Popover>
+      </div>
+
+      {localRestarting && latestJobQuery.isError ? (
+        <Alert className="py-2.5">
+          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+          <AlertTitle>本机正在重启</AlertTitle>
+          <AlertDescription>
+            已替换本机 hostdeck.mjs，正在等待服务重新上线…
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      {selfDeployQuery.isError ? (
+        <Alert variant="destructive" className="py-2.5">
+          <TriangleAlert className="size-4" aria-hidden="true" />
+          <AlertTitle>加载主机版本失败</AlertTitle>
+          <AlertDescription>
+            {selfDeployQuery.error instanceof Error
+              ? selfDeployQuery.error.message
+              : "请稍后重试"}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      {latestJob ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-3 py-2 text-xs">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <Badge variant={jobStatusMeta(latestJob.status).variant}>
+              {jobStatusMeta(latestJob.status).label}
+            </Badge>
+            <span className="truncate font-medium">
+              {latestJob.sourceHostName} → {latestJob.targets.length} 台主机
+            </span>
+            {latestJob.phase === "staging" ? (
+              <span className="text-muted-foreground">正在准备安装包…</span>
+            ) : null}
+            {latestJob.error ? (
+              <span className="text-destructive">{latestJob.error}</span>
+            ) : null}
+          </div>
+          <span className="font-mono tabular-nums text-muted-foreground">
+            {formatSampleTime(latestJob.updatedAt)}
+          </span>
+        </div>
+      ) : null}
+
+      {selfDeployQuery.isLoading ? (
+        <Skeleton className="h-64 w-full" />
+      ) : hosts.length === 0 ? (
+        <div className="rounded-lg border bg-card py-10 text-center text-sm text-muted-foreground">
+          暂无已启用的主机
+        </div>
+      ) : (
+        <div className="overflow-hidden rounded-lg border bg-card">
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead>主机</TableHead>
+                  <TableHead>形态</TableHead>
+                  <TableHead>状态</TableHead>
+                  <TableHead>当前版本</TableHead>
+                  <TableHead className="text-right">① 源主机</TableHead>
+                  <TableHead className="text-center">② 目标</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {hosts.map((host) => {
+                  const info = host.info
+                  const android = isAndroidDeployHost(host)
+                  const isSource = effectiveSourceHostId === host.id
+                  const canBuildSingle = Boolean(info?.canBuildBundle)
+                  const canBuildAndroid = Boolean(info?.canBuildAndroid)
+                  const canBuildAny = canBuildSingle || canBuildAndroid
+                  const isBuildingThis =
+                    buildMutation.isPending &&
+                    buildMutation.variables?.hostId === host.id
+                  const canBeSource = Boolean(
+                    host.reachable &&
+                      host.supported &&
+                      hasAnySourceArtifact(host)
+                  )
+                  const sourceHasArtifact = canSourceDeployTo(
+                    selectedSource,
+                    host
+                  )
+                  const canBeTarget = Boolean(
+                    !isSource &&
+                      host.reachable &&
+                      host.supported &&
+                      info?.canReceiveBundle &&
+                      sourceHasArtifact
+                  )
+                  const targetChecked = validTargetIds.includes(host.id)
+                  const sameAsSource =
+                    selectedSource && !isSource
+                      ? isSameAsDeploySource(host, selectedSource)
+                      : false
+                  const progress = progressByHostId.get(host.id)
+                  const unavailable = !host.reachable || !host.supported
+                  const bundleStaleVsRunning = Boolean(
+                    info?.runtimeMode === "source" &&
+                      info.bundleAvailable &&
+                      info.bundleVersion &&
+                      info.bundleVersion !== info.version
+                  )
+                  const hostTooltip = [
+                    host.isLocal ? "本机" : host.hostAddress,
+                    host.relayOrigin ? "经中转" : null,
+                    info?.bundleSha256
+                      ? `单文件 SHA-256: ${shortSha(info.bundleSha256)}`
+                      : null,
+                    info?.androidApkSha256
+                      ? `APK SHA-256: ${shortSha(info.androidApkSha256)}`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")
+
+                  return (
+                    <TableRow
+                      key={host.id}
+                      data-selected={targetChecked ? "true" : undefined}
+                      className={
+                        isSource
+                          ? "bg-primary/5 hover:bg-primary/10"
+                          : unavailable
+                            ? "opacity-60"
+                            : undefined
+                      }
+                    >
+                      <TableCell className="whitespace-nowrap">
+                        <div
+                          className="flex items-center gap-2"
+                          title={hostTooltip || undefined}
+                        >
+                          <StatusDot
+                            tone={host.reachable ? "success" : "destructive"}
+                          />
+                          <HostIcon
+                            icon={host.icon}
+                            iconColor={host.iconColor}
+                            isLocal={host.isLocal}
+                          />
+                          <span className="font-medium">{host.name}</span>
+                          {host.isLocal ? (
+                            <Badge variant="outline">本机</Badge>
+                          ) : null}
+                        </div>
+                      </TableCell>
+
+                      <TableCell className="whitespace-nowrap">
+                        <Badge variant="outline">{hostKindLabel(host)}</Badge>
+                      </TableCell>
+
+                      <TableCell className="whitespace-nowrap">
+                        {unavailable ? (
+                          <Badge variant="outline">
+                            {!host.reachable ? "不可达" : "未支持"}
+                          </Badge>
+                        ) : progress ? (
+                          <TargetProgressView progress={progress} />
+                        ) : isSource ? (
+                          <div className="flex items-center gap-1.5">
+                            <Badge variant="default">源主机</Badge>
+                            {bundleStaleVsRunning ? (
+                              <Badge variant="secondary">包旧于运行版</Badge>
+                            ) : null}
+                          </div>
+                        ) : android && !info?.canReceiveBundle ? (
+                          <span className="text-xs text-muted-foreground">
+                            需 Root/Shizuku
+                          </span>
+                        ) : selectedSource && !sourceHasArtifact ? (
+                          <span className="text-xs text-muted-foreground">
+                            {android ? "源无 APK" : "源无单文件"}
+                          </span>
+                        ) : sameAsSource ? (
+                          <Badge variant="outline">已同步</Badge>
+                        ) : info?.runtimeMode === "source" ? (
+                          <span className="text-xs text-muted-foreground">
+                            仅作源
+                          </span>
+                        ) : selectedSource ? (
+                          <div className="flex items-center gap-1.5">
+                            <Badge variant="secondary">待更新</Badge>
+                            {!android &&
+                            info?.runtimeMode === "bundle" &&
+                            !info.managedBySupervisor ? (
+                              <span className="text-xs text-muted-foreground">
+                                {missingSupervisorHint(host)}
+                              </span>
+                            ) : null}
+                          </div>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">
+                            —
+                          </span>
+                        )}
+                      </TableCell>
+
+                      <TableCell className="whitespace-nowrap">
+                        {unavailable ? (
+                          <span className="text-xs text-muted-foreground">
+                            {host.error ?? "不可用"}
+                          </span>
+                        ) : (
+                          <div className="flex items-center gap-2">
+                            <span
+                              className="font-mono text-xs font-medium"
+                              title={
+                                info?.bundleVersion &&
+                                info.bundleVersion !== host.version
+                                  ? `安装包版本：${info.bundleVersion}`
+                                  : undefined
+                              }
+                            >
+                              {host.version ?? "—"}
+                            </span>
+                            {host.builtAt ? (
+                              <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                                {formatBuildTime(host.builtAt)}
+                              </span>
+                            ) : null}
+                          </div>
+                        )}
+                      </TableCell>
+
+                      <TableCell className="whitespace-nowrap text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          {canBuildAny ? (
+                            canBuildSingle && canBuildAndroid ? (
+                              <DropdownMenu>
+                                <DropdownMenuTrigger
+                                  render={
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      disabled={
+                                        buildMutation.isPending || isJobRunning
+                                      }
+                                    />
+                                  }
+                                >
+                                  {isBuildingThis ? (
+                                    <Loader2
+                                      className="size-3.5 animate-spin"
+                                      aria-hidden="true"
+                                    />
+                                  ) : (
+                                    <Hammer
+                                      className="size-3.5"
+                                      aria-hidden="true"
+                                    />
+                                  )}
+                                  编译
+                                  <ChevronDown
+                                    className="size-3"
+                                    aria-hidden="true"
+                                  />
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                  <DropdownMenuItem
+                                    onClick={() =>
+                                      buildMutation.mutate({
+                                        hostId: host.id,
+                                        target: "all",
+                                      })
+                                    }
+                                  >
+                                    编译全部（服务端 + Android）
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onClick={() =>
+                                      buildMutation.mutate({
+                                        hostId: host.id,
+                                        target: "single",
+                                      })
+                                    }
+                                  >
+                                    {info?.bundleAvailable
+                                      ? "重建服务端单文件"
+                                      : "编译服务端单文件"}
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onClick={() =>
+                                      buildMutation.mutate({
+                                        hostId: host.id,
+                                        target: "android",
+                                      })
+                                    }
+                                  >
+                                    {info?.androidApkAvailable
+                                      ? "重建 Android APK"
+                                      : "编译 Android APK"}
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            ) : (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                disabled={
+                                  buildMutation.isPending || isJobRunning
+                                }
+                                onClick={() =>
+                                  buildMutation.mutate({
+                                    hostId: host.id,
+                                    target: canBuildAndroid
+                                      ? "android"
+                                      : "single",
+                                  })
+                                }
+                              >
+                                {isBuildingThis ? (
+                                  <Loader2
+                                    className="size-3.5 animate-spin"
+                                    aria-hidden="true"
+                                  />
+                                ) : (
+                                  <Hammer
+                                    className="size-3.5"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                                {canBuildAndroid
+                                  ? info?.androidApkAvailable
+                                    ? "重建 APK"
+                                    : "编译 APK"
+                                  : info?.bundleAvailable
+                                    ? "重建"
+                                    : "构建"}
+                              </Button>
+                            )
+                          ) : null}
+                          {canBeSource ? (
+                            <Button
+                              size="sm"
+                              variant={isSource ? "default" : "outline"}
+                              disabled={isJobRunning}
+                              onClick={() => handleSelectSource(host)}
+                              aria-label={`选择 ${host.name} 作为同步源`}
+                            >
+                              {isSource ? (
+                                <>
+                                  <CheckCircle2 className="size-3.5" />
+                                  当前源
+                                </>
+                              ) : (
+                                "设为源"
+                              )}
+                            </Button>
+                          ) : !canBuildAny ? (
+                            <span className="text-xs text-muted-foreground">
+                              —
+                            </span>
+                          ) : null}
+                        </div>
+                      </TableCell>
+
+                      <TableCell className="whitespace-nowrap text-center">
+                        {canBeTarget ? (
+                          <div className="inline-flex items-center justify-center">
+                            <Checkbox
+                              aria-label={`选择 ${host.name} 作为同步目标`}
+                              checked={targetChecked}
+                              disabled={isJobRunning}
+                              onCheckedChange={(checked) =>
+                                handleToggleTarget(host.id, Boolean(checked))
+                              }
+                            />
+                          </div>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">
+                            —
+                          </span>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/20 px-3 py-2">
+            <div className="text-xs text-muted-foreground">
+              {!selectedSource ? (
+                <span>① 请先在表中点击「编译」或「设为源」</span>
+              ) : validTargetIds.length === 0 ? (
+                <span>
+                  源：
+                  <strong className="text-foreground">
+                    {selectedSource.name}
+                  </strong>
+                  {eligibleTargets.length === 0
+                    ? " · 暂无可更新目标"
+                    : " → ② 请勾选目标主机"}
+                </span>
+              ) : (
+                <span>
+                  源：
+                  <strong className="text-foreground">
+                    {selectedSource.name}
+                  </strong>
+                  {" → "}
+                  已选{" "}
+                  <strong className="text-foreground">
+                    {validTargetIds.length}
+                  </strong>{" "}
+                  台
+                  {selectedSingleCount > 0 && selectedAndroidCount > 0
+                    ? `（服务端 ${selectedSingleCount} · Android ${selectedAndroidCount}）`
+                    : ""}
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {eligibleTargets.length > 0 ? (
+                <>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={isJobRunning}
+                    onClick={handleSelectDiffTargets}
+                  >
+                    仅选待更新
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={isJobRunning}
+                    onClick={handleSelectAllTargets}
+                  >
+                    全选
+                  </Button>
+                </>
+              ) : null}
+
+              <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+                <AlertDialogTrigger
+                  render={
+                    <Button
+                      size="sm"
+                      disabled={
+                        !selectedSource ||
+                        validTargetIds.length === 0 ||
+                        isJobRunning ||
+                        syncMutation.isPending
+                      }
+                    />
+                  }
+                >
+                  {isJobRunning ? (
+                    <Loader2
+                      className="size-3.5 animate-spin"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Rocket className="size-3.5" aria-hidden="true" />
+                  )}
+                  {restartAfterSync ? "同步并重启选中主机" : "同步选中主机"}
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>
+                      确认部署到 {selectedTargets.length} 台主机？
+                    </AlertDialogTitle>
+                    <AlertDialogDescription className="space-y-1.5">
+                      <span className="block">
+                        源主机：
+                        <strong>{selectedSource?.name}</strong>
+                      </span>
+                      {selectedSingleCount > 0 && selectedSource?.info ? (
+                        <span className="block">
+                          服务端包：
+                          {getEffectiveBundleVersion(selectedSource) ??
+                            "未记录版本"}
+                          {selectedSource.info.bundleSha256
+                            ? ` · SHA-256 ${shortSha(selectedSource.info.bundleSha256)}`
+                            : ""}
+                          {selectedSource.info.bundleSize
+                            ? ` · ${formatBytes(selectedSource.info.bundleSize)}`
+                            : ""}
+                        </span>
+                      ) : null}
+                      {selectedAndroidCount > 0 && selectedSource?.info ? (
+                        <span className="block">
+                          Android APK：
+                          {selectedSource.info.androidApkVersion ??
+                            "未记录版本"}
+                          {selectedSource.info.androidApkSha256
+                            ? ` · SHA-256 ${shortSha(selectedSource.info.androidApkSha256)}`
+                            : ""}
+                          {selectedSource.info.androidApkSize
+                            ? ` · ${formatBytes(selectedSource.info.androidApkSize)}`
+                            : ""}
+                        </span>
+                      ) : null}
+                      <span className="block">
+                        目标主机：
+                        {selectedTargets.map((t) => t.name).join("、")}。
+                      </span>
+                      <span className="block">
+                        {restartAfterSync
+                          ? "文件校验替换后将自动重启目标主机（期间连接短暂中断）。"
+                          : "服务端节点本次仅替换文件不重启；Android 静默覆盖安装后会自动重启。"}
+                      </span>
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <div className="flex items-center gap-2 py-2">
+                    <Checkbox
+                      id="self-deploy-restart-toggle"
+                      checked={restartAfterSync}
+                      onCheckedChange={(checked) =>
+                        setRestartAfterSync(Boolean(checked))
+                      }
+                    />
+                    <label
+                      htmlFor="self-deploy-restart-toggle"
+                      className="cursor-pointer text-sm select-none"
+                    >
+                      同步完成后自动重启服务端目标主机
+                    </label>
+                  </div>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>取消</AlertDialogCancel>
+                    <AlertDialogAction
+                      disabled={syncMutation.isPending}
+                      onClick={handleConfirmSync}
+                    >
+                      {syncMutation.isPending
+                        ? "正在启动…"
+                        : restartAfterSync
+                          ? "开始部署并重启"
+                          : "开始部署"}
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}

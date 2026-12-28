@@ -60,6 +60,7 @@ import {
   FileLock2,
   Info,
   Play,
+  Rocket,
   Server,
   Users,
   XCircle,
@@ -67,7 +68,10 @@ import {
 import { useState } from "react"
 import { toast } from "sonner"
 import { formatSampleTime } from "./components"
-import { useGlobalDataSync } from "./queries"
+import { GlobalDeployPanel, summarizeDeployStatus } from "./GlobalDeployPanel"
+import { useGlobalDataSync, useGlobalSelfDeploy } from "./queries"
+
+const DEPLOY_TAB_KEY = "deploy"
 
 const ITEM_STATUS_META: Record<
   GlobalDataSyncItemStatus,
@@ -179,8 +183,9 @@ const getNodeStateBadge = (
 export const GlobalDataSyncPage = () => {
   const { online } = usePwaStatus()
   const { dataSyncQuery, executeMutation, refresh } = useGlobalDataSync()
+  const selfDeploy = useGlobalSelfDeploy()
 
-  const [activeItemKey, setActiveItemKey] = useState<string | null>(null)
+  const [activeTabKey, setActiveTabKey] = useState<string>(DEPLOY_TAB_KEY)
   const [selectedSourceByItem, setSelectedSourceByItem] = useState<
     Record<string, string>
   >({})
@@ -197,8 +202,29 @@ export const GlobalDataSyncPage = () => {
 
   const data = dataSyncQuery.data
   const items = data?.items ?? []
-  const activeItem =
-    items.find((item) => item.key === activeItemKey) ?? items[0] ?? null
+  const isDeployTab = activeTabKey === DEPLOY_TAB_KEY
+  const activeItem = isDeployTab
+    ? null
+    : (items.find((item) => item.key === activeTabKey) ?? items[0] ?? null)
+
+  const deployStatus = summarizeDeployStatus(
+    selfDeploy.selfDeployQuery.data?.hosts ?? [],
+    selfDeploy.isJobRunning
+  )
+  const sampledAt = isDeployTab
+    ? selfDeploy.selfDeployQuery.data?.sampledAt
+    : data?.sampledAt
+  const isFetching = isDeployTab
+    ? selfDeploy.selfDeployQuery.isFetching
+    : dataSyncQuery.isFetching
+
+  const handleRefresh = () => {
+    if (isDeployTab) {
+      selfDeploy.refresh()
+    } else {
+      refresh()
+    }
+  }
 
   const resolveSource = (
     item: GlobalDataSyncItem
@@ -703,17 +729,24 @@ export const GlobalDataSyncPage = () => {
     <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <header className="flex flex-wrap items-center gap-2 px-4 py-3">
         <ArrowLeftRight className="size-4 shrink-0" />
-        <PageHeader title="数据同步" loading={dataSyncQuery.isPending} />
-        {data ? (
+        <PageHeader
+          title="数据同步"
+          loading={
+            isDeployTab
+              ? selfDeploy.selfDeployQuery.isPending
+              : dataSyncQuery.isPending
+          }
+        />
+        {sampledAt ? (
           <Badge variant="outline" className="font-mono">
-            {formatSampleTime(data.sampledAt)}
+            {formatSampleTime(sampledAt)}
           </Badge>
         ) : null}
         <div className="ml-auto flex flex-wrap gap-2">
           <RefreshButton
-            onRefresh={refresh}
-            loading={dataSyncQuery.isFetching}
-            disabled={dataSyncQuery.isFetching}
+            onRefresh={handleRefresh}
+            loading={isFetching}
+            disabled={isFetching}
           />
         </div>
       </header>
@@ -721,67 +754,77 @@ export const GlobalDataSyncPage = () => {
 
       <div className="min-h-0 min-w-0 flex-1 overflow-auto p-3 sm:p-4">
         <div className="flex min-w-0 flex-col gap-3">
-          {!online ? (
-            <Alert variant="destructive" className="py-2.5">
-              <AlertTriangle className="size-4" />
-              <AlertTitle>当前处于离线状态</AlertTitle>
-              <AlertDescription>
-                离线时无法校验各主机 ETag 基线，已禁用同步执行。
-              </AlertDescription>
-            </Alert>
-          ) : null}
+          <Tabs
+            value={activeTabKey}
+            onValueChange={(value) => setActiveTabKey(String(value))}
+          >
+            <div className="max-w-full overflow-x-auto">
+              <TabsList aria-label="选择同步项">
+                <TabsTrigger value={DEPLOY_TAB_KEY}>
+                  <Rocket className="size-3.5 shrink-0" />
+                  <span>程序部署</span>
+                  <StatusDot
+                    tone={deployStatus.tone}
+                    pulse={selfDeploy.isJobRunning}
+                    aria-label={deployStatus.label}
+                  />
+                </TabsTrigger>
+                {items.map((item) => {
+                  const meta = ITEM_STATUS_META[item.status]
+                  return (
+                    <TabsTrigger key={item.key} value={item.key}>
+                      <ItemIcon
+                        itemKey={item.key}
+                        className="size-3.5 shrink-0"
+                      />
+                      <span>{item.label}</span>
+                      <StatusDot tone={meta.tone} aria-label={meta.label} />
+                    </TabsTrigger>
+                  )
+                })}
+              </TabsList>
+            </div>
+          </Tabs>
 
-          {dataSyncQuery.error ? (
-            <Alert variant="destructive" className="py-2.5">
-              <AlertTriangle className="size-4" />
-              <AlertTitle>获取跨主机同步状态失败</AlertTitle>
-              <AlertDescription>{dataSyncQuery.error.message}</AlertDescription>
-            </Alert>
-          ) : null}
-
-          {syncError ? (
-            <Alert variant="destructive" className="py-2.5">
-              <XCircle className="size-4" />
-              <AlertTitle>同步已中止</AlertTitle>
-              <AlertDescription>{syncError}</AlertDescription>
-            </Alert>
-          ) : null}
-
-          {dataSyncQuery.isPending ? (
-            <Skeleton className="h-64 w-full" />
-          ) : activeItem ? (
+          {isDeployTab ? (
+            <GlobalDeployPanel state={selfDeploy} />
+          ) : (
             <>
-              {items.length > 1 ? (
-                <Tabs
-                  value={activeItem.key}
-                  onValueChange={(value) => setActiveItemKey(String(value))}
-                >
-                  <div className="max-w-full overflow-x-auto">
-                    <TabsList aria-label="选择同步项">
-                      {items.map((item) => {
-                        const meta = ITEM_STATUS_META[item.status]
-                        return (
-                          <TabsTrigger key={item.key} value={item.key}>
-                            <ItemIcon
-                              itemKey={item.key}
-                              className="size-3.5 shrink-0"
-                            />
-                            <span>{item.label}</span>
-                            <StatusDot
-                              tone={meta.tone}
-                              aria-label={meta.label}
-                            />
-                          </TabsTrigger>
-                        )
-                      })}
-                    </TabsList>
-                  </div>
-                </Tabs>
+              {!online ? (
+                <Alert variant="destructive" className="py-2.5">
+                  <AlertTriangle className="size-4" />
+                  <AlertTitle>当前处于离线状态</AlertTitle>
+                  <AlertDescription>
+                    离线时无法校验各主机 ETag 基线，已禁用同步执行。
+                  </AlertDescription>
+                </Alert>
               ) : null}
 
-              {renderActiveItem(activeItem)}
+              {dataSyncQuery.error ? (
+                <Alert variant="destructive" className="py-2.5">
+                  <AlertTriangle className="size-4" />
+                  <AlertTitle>获取跨主机同步状态失败</AlertTitle>
+                  <AlertDescription>
+                    {dataSyncQuery.error.message}
+                  </AlertDescription>
+                </Alert>
+              ) : null}
+
+              {syncError ? (
+                <Alert variant="destructive" className="py-2.5">
+                  <XCircle className="size-4" />
+                  <AlertTitle>同步已中止</AlertTitle>
+                  <AlertDescription>{syncError}</AlertDescription>
+                </Alert>
+              ) : null}
+
+              {dataSyncQuery.isPending ? (
+                <Skeleton className="h-64 w-full" />
+              ) : activeItem ? (
+                renderActiveItem(activeItem)
+              ) : null}
             </>
-          ) : null}
+          )}
         </div>
       </div>
 

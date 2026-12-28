@@ -3,6 +3,9 @@ import type {
   GlobalDataSyncExecuteBody,
   GlobalDataSyncExecuteResult,
   GlobalDataSyncResponse,
+  GlobalSelfDeployResponse,
+  GlobalSelfDeploySyncBody,
+  SelfDeployJob,
 } from "@shared/api-contract"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import {
@@ -20,6 +23,12 @@ const mockExecuteGlobalDataSync =
   vi.fn<
     (body: GlobalDataSyncExecuteBody) => Promise<GlobalDataSyncExecuteResult>
   >()
+const mockFetchGlobalSelfDeploy =
+  vi.fn<() => Promise<GlobalSelfDeployResponse>>()
+const mockFetchLatestSelfDeployJob =
+  vi.fn<() => Promise<{ job: SelfDeployJob | null }>>()
+const mockStartGlobalSelfDeploySync =
+  vi.fn<(body: GlobalSelfDeploySyncBody) => Promise<SelfDeployJob>>()
 
 vi.mock("@shared/client-api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@shared/client-api")>()
@@ -28,6 +37,10 @@ vi.mock("@shared/client-api", async (importOriginal) => {
     fetchGlobalDataSync: () => mockFetchGlobalDataSync(),
     executeGlobalDataSync: (body: GlobalDataSyncExecuteBody) =>
       mockExecuteGlobalDataSync(body),
+    fetchGlobalSelfDeploy: () => mockFetchGlobalSelfDeploy(),
+    fetchLatestSelfDeployJob: () => mockFetchLatestSelfDeployJob(),
+    startGlobalSelfDeploySync: (body: GlobalSelfDeploySyncBody) =>
+      mockStartGlobalSelfDeploySync(body),
   }
 })
 
@@ -49,13 +62,200 @@ const renderPage = () => {
   )
 }
 
+const emptyDeployResponse: GlobalSelfDeployResponse = {
+  sampledAt: 1_796_883_000_000,
+  hosts: [],
+}
+
 describe("GlobalDataSyncPage", () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mockFetchGlobalSelfDeploy.mockResolvedValue(emptyDeployResponse)
+    mockFetchLatestSelfDeployJob.mockResolvedValue({ job: null })
+    mockFetchGlobalDataSync.mockResolvedValue({
+      sampledAt: 1_796_883_000_000,
+      items: [],
+    })
   })
 
   afterEach(() => {
     cleanup()
+  })
+
+  it("shows 程序部署 as the first default tab and supports dual-mode mixed deploy", async () => {
+    mockFetchGlobalSelfDeploy.mockResolvedValue({
+      sampledAt: 1_796_883_000_000,
+      hosts: [
+        {
+          id: "local",
+          name: "9700x-9.local",
+          isLocal: true,
+          hostAddress: null,
+          reachable: true,
+          supported: true,
+          error: null,
+          version: "0.0.2+newsha",
+          builtAt: 1_796_882_000_000,
+          relayOrigin: null,
+          icon: null,
+          iconColor: null,
+          info: {
+            version: "0.0.2+newsha",
+            builtAt: 1_796_882_000_000,
+            platform: "darwin",
+            runtimeMode: "source",
+            bundlePath: "/tmp/hostdeck.mjs",
+            bundleAvailable: true,
+            bundleSize: 2_048_000,
+            bundleMtimeMs: 1_796_882_000_000,
+            bundleSha256: "abcdef1234567890abcdef1234567890",
+            bundleVersion: "0.0.2+newsha",
+            bundleBuiltAt: 1_796_882_000_000,
+            canBuildBundle: true,
+            canReceiveBundle: false,
+            restartMethod: "none",
+            managedBySupervisor: false,
+            canBuildAndroid: true,
+            androidApkAvailable: true,
+            androidApkSize: 6_600_000,
+            androidApkMtimeMs: 1_796_882_500_000,
+            androidApkSha256: "1234567890abcdef1234567890abcdef",
+            androidApkVersion: "0.1.1",
+            androidApkBuiltAt: 1_796_882_500_000,
+          },
+        },
+        {
+          id: "router",
+          name: "Router",
+          isLocal: false,
+          hostAddress: "192.168.1.2:51510",
+          reachable: true,
+          supported: true,
+          error: null,
+          version: "0.0.1+oldsha",
+          builtAt: 1_796_880_000_000,
+          relayOrigin: null,
+          icon: null,
+          iconColor: null,
+          info: {
+            version: "0.0.1+oldsha",
+            builtAt: 1_796_880_000_000,
+            platform: "linux",
+            runtimeMode: "bundle",
+            bundlePath: "/opt/hostdeck.mjs",
+            bundleAvailable: true,
+            bundleSize: 2_000_000,
+            bundleMtimeMs: 1_796_880_000_000,
+            bundleSha256: "0000000011111111",
+            bundleVersion: "0.0.1+oldsha",
+            bundleBuiltAt: 1_796_880_000_000,
+            canBuildBundle: false,
+            canReceiveBundle: true,
+            restartMethod: "systemd-exit",
+            managedBySupervisor: true,
+            canBuildAndroid: false,
+            androidApkAvailable: false,
+            androidApkSize: null,
+            androidApkMtimeMs: null,
+            androidApkSha256: null,
+            androidApkVersion: null,
+            androidApkBuiltAt: null,
+          },
+        },
+        {
+          id: "phone",
+          name: "Mi 6",
+          isLocal: false,
+          hostAddress: "192.168.1.50:51510",
+          reachable: true,
+          supported: true,
+          error: null,
+          version: "0.1.0+android-root",
+          builtAt: 1_796_870_000_000,
+          relayOrigin: null,
+          icon: null,
+          iconColor: null,
+          info: {
+            version: "0.1.0+android-root",
+            builtAt: 1_796_870_000_000,
+            platform: "android",
+            runtimeMode: "bundle",
+            bundlePath: "",
+            bundleAvailable: false,
+            bundleSize: null,
+            bundleMtimeMs: null,
+            bundleSha256: null,
+            bundleVersion: null,
+            bundleBuiltAt: null,
+            canBuildBundle: false,
+            canReceiveBundle: true,
+            restartMethod: "process-exit",
+            managedBySupervisor: true,
+            canBuildAndroid: false,
+            androidApkAvailable: false,
+            androidApkSize: null,
+            androidApkMtimeMs: null,
+            androidApkSha256: null,
+            androidApkVersion: null,
+            androidApkBuiltAt: null,
+          },
+        },
+      ],
+    })
+
+    mockFetchGlobalDataSync.mockResolvedValue({
+      sampledAt: 1_796_883_000_000,
+      items: [
+        {
+          key: "password-vault",
+          label: "密码库密文",
+          description: "同步加密密码库",
+          fileName: "freewind-password-vault.enc",
+          status: "synced",
+          recommendedSourceHostId: null,
+          hosts: [],
+        },
+      ],
+    })
+
+    mockStartGlobalSelfDeploySync.mockResolvedValue({
+      jobId: "job-1",
+      sourceHostId: "local",
+      sourceHostName: "9700x-9.local",
+      sourceVersion: "0.0.2+newsha",
+      sourceBuiltAt: 1_796_882_000_000,
+      bundleSha256: "abcdef1234567890abcdef1234567890",
+      bundleSize: 2_048_000,
+      restart: true,
+      phase: "deploying",
+      status: "running",
+      error: null,
+      createdAt: 1_796_883_000_000,
+      updatedAt: 1_796_883_000_000,
+      finishedAt: null,
+      targets: [],
+    })
+
+    renderPage()
+
+    // 第一个 Tab 是程序部署且默认激活
+    const tabs = await screen.findAllByRole("tab")
+    expect(tabs[0]?.textContent).toContain("程序部署")
+    expect(tabs[0]?.getAttribute("aria-selected")).toBe("true")
+    expect(await screen.findByRole("button", { name: "编译" })).toBeTruthy()
+    expect(screen.getByText(/（服务端 1 · Android 1）/)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole("button", { name: "同步并重启选中主机" }))
+    expect(await screen.findByText("确认部署到 2 台主机？")).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "开始部署并重启" }))
+
+    await waitFor(() => {
+      expect(mockStartGlobalSelfDeploySync).toHaveBeenCalledWith({
+        sourceHostId: "local",
+        targetHostIds: ["router", "phone"],
+        restart: true,
+      })
+    })
   })
 
   it("requires manual source selection on diverged state, defaults only missing targets, and submits pinned ETags", async () => {
@@ -164,9 +364,10 @@ describe("GlobalDataSyncPage", () => {
 
     renderPage()
 
+    fireEvent.click(await screen.findByRole("tab", { name: /密码库密文/ }))
+
     expect(await screen.findByText("检测到多版本分叉")).toBeTruthy()
     expect(screen.getByText(/无法解密合并/)).toBeTruthy()
-    expect(screen.getByText("密码库密文")).toBeTruthy()
 
     // 未选源主机前不可执行同步
     const syncBtn = screen.getByRole("button", { name: "同步选中主机" })
@@ -215,7 +416,7 @@ describe("GlobalDataSyncPage", () => {
     expect(await screen.findByText("全部成功")).toBeTruthy()
   })
 
-  it("switches between sync items via tabs and shows unreachable hosts in the table", async () => {
+  it("switches between data sync item tabs and shows unreachable hosts in the table", async () => {
     mockFetchGlobalDataSync.mockResolvedValue({
       sampledAt: 1_796_883_000_000,
       items: [
@@ -298,10 +499,10 @@ describe("GlobalDataSyncPage", () => {
 
     renderPage()
 
+    fireEvent.click(await screen.findByRole("tab", { name: /密码库密文/ }))
     expect(await screen.findByText("连接超时")).toBeTruthy()
     expect(screen.getByText("不可达")).toBeTruthy()
     expect(screen.getByRole("table")).toBeTruthy()
-    expect(screen.getByRole("tab", { name: /主机配置信息/ })).toBeTruthy()
 
     // 切换到主机配置信息 tab，仅展示当前选中项
     fireEvent.click(screen.getByRole("tab", { name: /主机配置信息/ }))
