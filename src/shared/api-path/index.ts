@@ -530,6 +530,10 @@ export const ApiPath = {
   /** 传输例外：流式上传制品文件（raw body + query 参数）与流式下载制品文件。 */
   storeUploadArtifact: `${API_BASE}/store/apps/:appId/artifacts`,
   storeDownloadArtifact: `${API_BASE}/store/artifacts/:releaseId`,
+  /** 软件仓库：只读扫描本地软件安装包目录（默认 /mnt/1T-soft/software），按平台分组并提供流式下载。 */
+  softwareRepo: `${API_BASE}/software-repo`,
+  /** 传输例外：流式下载软件仓库中的安装包文件（query: path）。 */
+  softwareRepoDownload: `${API_BASE}/software-repo/download`,
 } as const
 
 export type ApiPathKey = keyof typeof ApiPath

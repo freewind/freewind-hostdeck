@@ -44,6 +44,7 @@ import type { proxyExitsRoutes } from "./routes/proxy-exits"
 import type { schedulesRoutes } from "./routes/schedules"
 import type { selfInspectRoutes } from "./routes/self-inspect"
 import type { serverConfigRoutes } from "./routes/server-config"
+import type { softwareRepoRoutes } from "./routes/software-repo"
 import type { storeRoutes } from "./routes/store"
 import type { systemServicesRoutes } from "./routes/system-services"
 import type { tasksRoutes } from "./routes/tasks"
@@ -129,6 +130,7 @@ export type ContractDomainApps = {
   cleanup: ContractApp<typeof cleanupRoutes>
   network: ContractApp<typeof networkRoutes>
   apps: ContractApp<typeof appsRoutes>
+  softwareRepo: ContractApp<typeof softwareRepoRoutes>
   store: ContractApp<typeof storeRoutes>
   firewall: ContractApp<typeof firewallRoutes>
   wireguard: ContractApp<typeof wireguardRoutes>

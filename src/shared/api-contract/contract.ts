@@ -42,6 +42,7 @@ import { proxyExitsRoutes } from "./routes/proxy-exits"
 import { schedulesRoutes } from "./routes/schedules"
 import { selfInspectRoutes } from "./routes/self-inspect"
 import { serverConfigRoutes } from "./routes/server-config"
+import { softwareRepoRoutes } from "./routes/software-repo"
 import { storeRoutes } from "./routes/store"
 import { systemServicesRoutes } from "./routes/system-services"
 import { tasksRoutes } from "./routes/tasks"
@@ -93,6 +94,7 @@ export const openApiRoutes = {
   ...cleanupRoutes,
   ...networkRoutes,
   ...appsRoutes,
+  ...softwareRepoRoutes,
   ...storeRoutes,
   ...firewallRoutes,
   ...wireguardRoutes,

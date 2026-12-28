@@ -126,6 +126,10 @@ import {
   type ServerConfigStore,
 } from "./server-config/store"
 import {
+  createSoftwareRepoApp,
+  registerSoftwareRepoTransferEndpoints,
+} from "./software-repo/handlers"
+import {
   createStoreApp,
   registerStoreTransferEndpoints,
 } from "./store/handlers"
@@ -167,6 +171,8 @@ export const createApp = (injected?: {
   downloads?: DownloadsService
   /** 仅测试使用：替换当前主机功能配置存储。 */
   serverConfig?: ServerConfigStore
+  /** 仅测试使用：替换软件仓库根目录。 */
+  softwareRepoDir?: string
   /** 仅测试使用：替换应用商店仓库存储。 */
   store?: StoreRepository
   /** 仅测试使用：替换统一文件系统索引存储。 */
@@ -219,6 +225,7 @@ export const createApp = (injected?: {
     createCleanupApp(taskRuntime, injected?.fsIndex),
     createNetworkApp(),
     createAppsApp(),
+    createSoftwareRepoApp(injected?.softwareRepoDir),
     createStoreApp(storeRepo),
     createFirewallApp(),
     createWireguardApp(hostStore),
@@ -281,6 +288,7 @@ export const createApp = (injected?: {
   registerAiCallStreamEndpoint(apiApp)
   registerPermissionIconEndpoint(apiApp, injected?.permissions)
   registerCertificateDownloadEndpoint(apiApp, injected?.certificates)
+  registerSoftwareRepoTransferEndpoints(apiApp, injected?.softwareRepoDir)
   registerStoreTransferEndpoints(apiApp, storeRepo)
   registerMediaTransferEndpoints(apiApp, mediaStore)
   registerDownloadsTransferEndpoints(apiApp, downloadsService)
@@ -325,6 +333,7 @@ export type ServerDomainApps = {
   cleanup: ReturnType<typeof createCleanupApp>
   network: ReturnType<typeof createNetworkApp>
   apps: ReturnType<typeof createAppsApp>
+  softwareRepo: ReturnType<typeof createSoftwareRepoApp>
   store: ReturnType<typeof createStoreApp>
   firewall: ReturnType<typeof createFirewallApp>
   wireguard: ReturnType<typeof createWireguardApp>

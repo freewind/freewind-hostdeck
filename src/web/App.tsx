@@ -104,6 +104,7 @@ import { ProcessesPage } from "@web/features/processes/ProcessesPage"
 import { ProxyExitsPage } from "@web/features/proxy-exits/ProxyExitsPage"
 import { SchedulesPage } from "@web/features/schedules/SchedulesPage"
 import { SelfInspectPage } from "@web/features/self-inspect/SelfInspectPage"
+import { SoftwareRepoPage } from "@web/features/software-repo/SoftwareRepoPage"
 import { StorePage } from "@web/features/store/StorePage"
 import { SystemServicesPage } from "@web/features/system-services/SystemServicesPage"
 import { TaskCenter } from "@web/features/tasks/TaskCenter"
@@ -856,6 +857,9 @@ export const App = () => {
                         />
                       ) : null}
                       {feature === "apps" ? <AppsPage /> : null}
+                      {feature === "software-repo" ? (
+                        <SoftwareRepoPage />
+                      ) : null}
                       {feature === "store" ? <StorePage /> : null}
                       {feature === "firewall" ? <FirewallPage /> : null}
                       {feature === "wireguard" ? <WireguardPage /> : null}
