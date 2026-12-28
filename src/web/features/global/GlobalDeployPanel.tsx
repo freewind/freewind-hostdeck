@@ -142,6 +142,76 @@ export const isSameAsDeploySource = (
   return false
 }
 
+export const isSourceBundleStale = (
+  host: GlobalSelfDeployHost | null
+): boolean => {
+  const info = host?.info
+  if (info?.runtimeMode !== "source" || !info.bundleAvailable) {
+    return false
+  }
+  if (
+    info.bundleVersion &&
+    info.version &&
+    info.bundleVersion !== info.version
+  ) {
+    return true
+  }
+  if (
+    info.bundleBuiltAt !== null &&
+    info.builtAt !== null &&
+    info.bundleBuiltAt < info.builtAt
+  ) {
+    return true
+  }
+  return false
+}
+
+const isRunningSameAsSourceRunning = (
+  host: GlobalSelfDeployHost,
+  source: GlobalSelfDeployHost
+): boolean => {
+  if (!source.version || !host.version) return false
+  if (host.version !== source.version) return false
+  if (host.builtAt !== null && source.builtAt !== null) {
+    return host.builtAt === source.builtAt
+  }
+  return true
+}
+
+type TargetVersionRelation =
+  | "synced"
+  | "same-running-stale-source"
+  | "stale-source-diff"
+  | "behind"
+  | "ahead"
+  | "different"
+
+const compareTargetToSource = (
+  host: GlobalSelfDeployHost,
+  source: GlobalSelfDeployHost
+): TargetVersionRelation => {
+  if (isSameAsDeploySource(host, source)) return "synced"
+
+  const android = isAndroidDeployHost(host)
+  if (!android && isSourceBundleStale(source)) {
+    return isRunningSameAsSourceRunning(host, source)
+      ? "same-running-stale-source"
+      : "stale-source-diff"
+  }
+
+  const sourceBuiltAt = android
+    ? (source.info?.androidApkBuiltAt ?? null)
+    : getEffectiveBundleBuiltAt(source)
+  if (host.builtAt !== null && sourceBuiltAt !== null) {
+    if (host.builtAt < sourceBuiltAt) return "behind"
+    if (host.builtAt > sourceBuiltAt) return "ahead"
+  }
+  return "different"
+}
+
+const shouldAutoSelectRelation = (relation: TargetVersionRelation): boolean =>
+  relation === "behind" || relation === "different"
+
 /** 计算程序部署 Tab 顶部圆点语义状态。 */
 export const summarizeDeployStatus = (
   hosts: readonly GlobalSelfDeployHost[],
@@ -170,17 +240,20 @@ export const summarizeDeployStatus = (
       return bTime - aTime
     })[0] ?? null
   if (!latestSource) return { tone: "neutral", label: "无可用源" }
-  const hasOutdated = hosts.some(
+  if (isSourceBundleStale(latestSource)) {
+    return { tone: "warning", label: "安装包已过期" }
+  }
+  const hasLagging = hosts.some(
     (host) =>
       host.id !== latestSource.id &&
       host.reachable &&
       host.supported &&
       host.info?.canReceiveBundle &&
       canSourceDeployTo(latestSource, host) &&
-      !isSameAsDeploySource(host, latestSource)
+      shouldAutoSelectRelation(compareTargetToSource(host, latestSource))
   )
-  return hasOutdated
-    ? { tone: "warning", label: "待更新" }
+  return hasLagging
+    ? { tone: "warning", label: "有主机落后" }
     : { tone: "success", label: "已同步" }
 }
 
@@ -362,14 +435,19 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
     [hosts, effectiveSourceHostId, selectedSource]
   )
 
+  const selectedSourceStale = isSourceBundleStale(selectedSource)
+
   const validTargetIds = useMemo(() => {
     if (targetIdsOverride !== null) {
       return targetIdsOverride.filter((id) =>
         eligibleTargets.some((host) => host.id === id)
       )
     }
+    if (!selectedSource) return []
     return eligibleTargets
-      .filter((host) => !isSameAsDeploySource(host, selectedSource))
+      .filter((host) =>
+        shouldAutoSelectRelation(compareTargetToSource(host, selectedSource))
+      )
       .map((host) => host.id)
   }, [targetIdsOverride, eligibleTargets, selectedSource])
 
@@ -430,9 +508,12 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
   }
 
   const handleSelectDiffTargets = () => {
+    if (!selectedSource) return
     setTargetIdsOverride(
       eligibleTargets
-        .filter((host) => !isSameAsDeploySource(host, selectedSource))
+        .filter((host) =>
+          shouldAutoSelectRelation(compareTargetToSource(host, selectedSource))
+        )
         .map((host) => host.id)
     )
   }
@@ -557,6 +638,47 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
         </div>
       ) : null}
 
+      {selectedSource && selectedSourceStale && selectedSource.info ? (
+        <Alert className="flex flex-wrap items-center justify-between gap-2 border-warning/40 bg-warning/10 py-2.5">
+          <div className="flex min-w-0 items-start gap-2">
+            <TriangleAlert
+              className="mt-0.5 size-4 shrink-0 text-warning"
+              aria-hidden="true"
+            />
+            <div className="min-w-0">
+              <AlertTitle>安装包已过期</AlertTitle>
+              <AlertDescription>
+                {selectedSource.name} 的单文件包（
+                {selectedSource.info.bundleVersion ?? "旧版本"}
+                ）旧于当前运行版（{selectedSource.version ?? "—"}
+                ），请先重新编译再同步，避免覆盖成旧版。
+              </AlertDescription>
+            </div>
+          </div>
+          {selectedSource.info.canBuildBundle ? (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={buildMutation.isPending || isJobRunning}
+              onClick={() =>
+                buildMutation.mutate({
+                  hostId: selectedSource.id,
+                  target: "single",
+                })
+              }
+            >
+              {buildMutation.isPending &&
+              buildMutation.variables?.hostId === selectedSource.id ? (
+                <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <Hammer className="size-3.5" aria-hidden="true" />
+              )}
+              重新编译
+            </Button>
+          ) : null}
+        </Alert>
+      ) : null}
+
       {selfDeployQuery.isLoading ? (
         <Skeleton className="h-64 w-full" />
       ) : hosts.length === 0 ? (
@@ -605,18 +727,13 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
                       sourceHasArtifact
                   )
                   const targetChecked = validTargetIds.includes(host.id)
-                  const sameAsSource =
+                  const relation =
                     selectedSource && !isSource
-                      ? isSameAsDeploySource(host, selectedSource)
-                      : false
+                      ? compareTargetToSource(host, selectedSource)
+                      : null
                   const progress = progressByHostId.get(host.id)
                   const unavailable = !host.reachable || !host.supported
-                  const bundleStaleVsRunning = Boolean(
-                    info?.runtimeMode === "source" &&
-                      info.bundleAvailable &&
-                      info.bundleVersion &&
-                      info.bundleVersion !== info.version
-                  )
+                  const bundleStaleVsRunning = isSourceBundleStale(host)
                   const hostTooltip = [
                     host.isLocal ? "本机" : host.hostAddress,
                     host.relayOrigin ? "经中转" : null,
@@ -648,7 +765,7 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
                           title={hostTooltip || undefined}
                         >
                           <StatusDot
-                            tone={host.reachable ? "success" : "destructive"}
+                            tone={host.reachable ? "success" : "neutral"}
                           />
                           <HostIcon
                             icon={host.icon}
@@ -677,7 +794,7 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
                           <div className="flex items-center gap-1.5">
                             <Badge variant="default">源主机</Badge>
                             {bundleStaleVsRunning ? (
-                              <Badge variant="secondary">包旧于运行版</Badge>
+                              <Badge variant="warning">包已过期</Badge>
                             ) : null}
                           </div>
                         ) : android && !info?.canReceiveBundle ? (
@@ -688,15 +805,17 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
                           <span className="text-xs text-muted-foreground">
                             {android ? "源无 APK" : "源无单文件"}
                           </span>
-                        ) : sameAsSource ? (
-                          <Badge variant="outline">已同步</Badge>
+                        ) : relation === "synced" ? (
+                          <Badge variant="success">已同步</Badge>
+                        ) : relation === "same-running-stale-source" ? (
+                          <Badge variant="outline">同运行版</Badge>
                         ) : info?.runtimeMode === "source" ? (
                           <span className="text-xs text-muted-foreground">
                             仅作源
                           </span>
-                        ) : selectedSource ? (
+                        ) : relation === "behind" ? (
                           <div className="flex items-center gap-1.5">
-                            <Badge variant="secondary">待更新</Badge>
+                            <Badge variant="warning">落后于源</Badge>
                             {!android &&
                             info?.runtimeMode === "bundle" &&
                             !info.managedBySupervisor ? (
@@ -705,6 +824,12 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
                               </span>
                             ) : null}
                           </div>
+                        ) : relation === "ahead" ? (
+                          <Badge variant="info">高于源</Badge>
+                        ) : relation === "stale-source-diff" ? (
+                          <Badge variant="warning">待重编源</Badge>
+                        ) : relation === "different" ? (
+                          <Badge variant="warning">版本不同</Badge>
                         ) : (
                           <span className="text-xs text-muted-foreground">
                             —
@@ -938,7 +1063,7 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
                     disabled={isJobRunning}
                     onClick={handleSelectDiffTargets}
                   >
-                    仅选待更新
+                    仅选落后
                   </Button>
                   <Button
                     variant="ghost"
