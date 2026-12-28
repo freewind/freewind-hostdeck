@@ -115,7 +115,7 @@ export const renderMihomoListeners = (
   [...exits]
     .sort((a, b) => a.port - b.port)
     .map((exit) => ({
-      name: `exit-${exit.id}`,
+      name: `line-${exit.id}`,
       type: "socks" as const,
       listen: "0.0.0.0" as const,
       port: exit.port,

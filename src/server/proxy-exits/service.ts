@@ -112,11 +112,35 @@ export const deleteProxyExitItem = (
   return `已删除代理出口「${id}」`
 }
 
-type IpInfoPayload = {
-  ip?: unknown
-  country?: unknown
-  city?: unknown
-  org?: unknown
+export const parseCloudflareTrace = (
+  raw: string
+): { ip: string | null; countryCode: string | null } => {
+  let ip: string | null = null
+  let countryCode: string | null = null
+  for (const line of raw.split(/\r?\n/)) {
+    const idx = line.indexOf("=")
+    if (idx === -1) continue
+    const key = line.slice(0, idx).trim()
+    const value = line.slice(idx + 1).trim()
+    if (key === "ip" && value) ip = value
+    if (key === "loc" && value) countryCode = value
+  }
+  return { ip, countryCode }
+}
+
+const formatCurlError = (error: unknown): string => {
+  const raw =
+    error && typeof error === "object" && "stderr" in error
+      ? String((error as { stderr?: unknown }).stderr ?? "")
+      : error instanceof Error
+        ? error.message
+        : String(error)
+  const trimmed = raw
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith("Command failed:"))
+    .join(" ")
+  return (trimmed || "探测失败").slice(0, 180)
 }
 
 const probeSingleExit = async (
@@ -124,7 +148,7 @@ const probeSingleExit = async (
 ): Promise<ProxyExitProbeResult> => {
   const checkedAt = Math.floor(Date.now() / 1000)
   try {
-    // 使用 socks5-hostname 强制远端解析 DNS，避免本机 DNS 泄漏并测出真实出口 IP。
+    // 走 socks5-hostname 让远端解析域名，直接用 Cloudflare trace 回显真实出口 IP 与国家代码，避免第三方 API 429 限流。
     const { stdout } = await execFileAsync(
       "curl",
       [
@@ -135,12 +159,11 @@ const probeSingleExit = async (
         "10",
         "--socks5-hostname",
         `127.0.0.1:${exit.port}`,
-        "https://ipinfo.io/json",
+        "https://www.cloudflare.com/cdn-cgi/trace",
       ],
-      { timeout: 12_000, maxBuffer: 256 * 1024 }
+      { timeout: 12_000, maxBuffer: 64 * 1024 }
     )
-    const parsed = JSON.parse(stdout) as IpInfoPayload
-    const ip = typeof parsed.ip === "string" ? parsed.ip.trim() : ""
+    const { ip, countryCode } = parseCloudflareTrace(stdout)
     if (!ip) {
       return {
         id: exit.id,
@@ -151,24 +174,21 @@ const probeSingleExit = async (
         city: null,
         org: null,
         checkedAt,
-        error: "探测响应缺少 ip 字段",
+        error: "响应缺少 ip 字段",
       }
     }
-    const countryCode =
-      typeof parsed.country === "string" ? parsed.country.trim() : null
     return {
       id: exit.id,
       ok: true,
       ip,
       country: countryCode,
       countryCode,
-      city: typeof parsed.city === "string" ? parsed.city.trim() : null,
-      org: typeof parsed.org === "string" ? parsed.org.trim() : null,
+      city: null,
+      org: null,
       checkedAt,
       error: null,
     }
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
     return {
       id: exit.id,
       ok: false,
@@ -178,7 +198,7 @@ const probeSingleExit = async (
       city: null,
       org: null,
       checkedAt,
-      error: message.slice(0, 240),
+      error: formatCurlError(error),
     }
   }
 }

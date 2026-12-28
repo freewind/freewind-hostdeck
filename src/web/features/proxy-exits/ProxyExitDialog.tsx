@@ -130,13 +130,13 @@ const ProxyExitDialogForm = (props: {
               />
             </Field>
             <Field>
-              <FieldLabel htmlFor="exit-target">底层绑定策略组</FieldLabel>
+              <FieldLabel htmlFor="exit-target">底层绑定线路</FieldLabel>
               <Input
                 id="exit-target"
                 list="hd-proxy-exit-targets"
                 value={engineTarget}
                 onChange={(e) => setEngineTarget(e.target.value)}
-                placeholder="如 exit-us-vps / AI美国"
+                placeholder="如 线路-美国VPS / AI美国"
               />
               <datalist id="hd-proxy-exit-targets">
                 {availableTargets.map((target) => (

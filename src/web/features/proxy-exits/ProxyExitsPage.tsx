@@ -256,12 +256,24 @@ export const ProxyExitsPage = () => {
                 <table className="w-full min-w-[680px] border-collapse text-xs">
                   <thead>
                     <tr className="border-b text-left text-muted-foreground">
-                      <th className="py-2 pr-3 font-medium">出口</th>
-                      <th className="py-2 pr-3 font-medium">对外代理地址</th>
-                      <th className="py-2 pr-3 font-medium">绑定策略组</th>
-                      <th className="py-2 pr-3 font-medium">实测真实 IP</th>
-                      <th className="py-2 pr-3 font-medium">关联账号</th>
-                      <th className="py-2 text-right font-medium">操作</th>
+                      <th className="py-2 pr-3 font-medium whitespace-nowrap">
+                        出口
+                      </th>
+                      <th className="py-2 pr-3 font-medium whitespace-nowrap">
+                        对外代理地址
+                      </th>
+                      <th className="py-2 pr-3 font-medium whitespace-nowrap">
+                        绑定线路
+                      </th>
+                      <th className="py-2 pr-3 font-medium whitespace-nowrap">
+                        实测真实 IP
+                      </th>
+                      <th className="py-2 pr-3 font-medium whitespace-nowrap">
+                        关联账号
+                      </th>
+                      <th className="py-2 text-right font-medium whitespace-nowrap">
+                        操作
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -269,21 +281,19 @@ export const ProxyExitsPage = () => {
                       const count = accountCountByExit.get(exit.id) ?? 0
                       return (
                         <tr key={exit.id} className="border-b last:border-b-0">
-                          <td className="py-2.5 pr-3 align-top">
+                          <td className="py-2.5 pr-3 align-top whitespace-nowrap">
                             <div className="font-medium">{exit.name}</div>
                             <div className="font-mono text-muted-foreground">
                               {exit.id}
                             </div>
                           </td>
                           <td className="py-2.5 pr-3 align-top">
-                            <div className="flex items-center gap-1.5">
-                              <span className="font-mono break-all">
-                                {exit.proxyUrl}
-                              </span>
+                            <div className="flex items-center gap-1.5 whitespace-nowrap">
+                              <span className="font-mono">{exit.proxyUrl}</span>
                               <CopyButton value={exit.proxyUrl} />
                             </div>
                           </td>
-                          <td className="py-2.5 pr-3 align-top">
+                          <td className="py-2.5 pr-3 align-top whitespace-nowrap">
                             <Badge variant="outline">{exit.engineTarget}</Badge>
                           </td>
                           <td className="py-2.5 pr-3 align-top">
@@ -315,7 +325,7 @@ export const ProxyExitsPage = () => {
                               </span>
                             )}
                           </td>
-                          <td className="py-2.5 pr-3 align-top">
+                          <td className="py-2.5 pr-3 align-top whitespace-nowrap">
                             <Badge
                               variant={count > 0 ? "default" : "secondary"}
                             >

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { parseCloudflareTrace } from "./service"
 import {
   findProxyExitConflicts,
   ProxyExitsStore,
@@ -89,26 +90,37 @@ describe("ProxyExitsStore", () => {
     `)
 
     const listeners = renderMihomoListeners([
-      { id: "jp", port: 10002, engineTarget: "exit-jp" },
-      { id: "us-vps", port: 10001, engineTarget: "exit-us-vps" },
+      { id: "jp", port: 10002, engineTarget: "线路-日本" },
+      { id: "us-vps", port: 10001, engineTarget: "线路-美国VPS" },
     ])
     expect(listeners).toMatchInlineSnapshot(`
       [
         {
           "listen": "0.0.0.0",
-          "name": "exit-us-vps",
+          "name": "line-us-vps",
           "port": 10001,
-          "proxy": "exit-us-vps",
+          "proxy": "线路-美国VPS",
           "type": "socks",
         },
         {
           "listen": "0.0.0.0",
-          "name": "exit-jp",
+          "name": "line-jp",
           "port": 10002,
-          "proxy": "exit-jp",
+          "proxy": "线路-日本",
           "type": "socks",
         },
       ]
     `)
+  })
+
+  it("解析 Cloudflare trace 输出的 IP 与国家代码", () => {
+    expect(
+      parseCloudflareTrace(
+        "fl=12f34\nip=95.85.94.182\nts=1798436800.123\nloc=JP\ntls=TLSv1.3\n"
+      )
+    ).toEqual({
+      ip: "95.85.94.182",
+      countryCode: "JP",
+    })
   })
 })
