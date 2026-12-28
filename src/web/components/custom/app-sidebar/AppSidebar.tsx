@@ -239,6 +239,12 @@ export const SIDEBAR_FEATURES: readonly FeatureItem[] = [
     keywords: ["call", "voice", "th"],
   },
   {
+    key: "ai-group",
+    label: "AI 群聊",
+    icon: Users,
+    keywords: ["group", "chat", "meme", "ql", "qun", "群聊", "梗图"],
+  },
+  {
     key: "mcp-servers",
     label: "MCP Servers",
     icon: Blocks,

@@ -13,6 +13,10 @@ import {
   createAiCallApp,
   registerAiCallStreamEndpoint,
 } from "./ai-call/handlers"
+import {
+  createAiGroupApp,
+  registerAiGroupMemeFileEndpoint,
+} from "./ai-group/handlers"
 import { createAndroidApp } from "./android/handlers"
 import { createAppsApp } from "./apps/handlers"
 import { createCaddyApp } from "./caddy/handlers"
@@ -267,6 +271,7 @@ export const createApp = (injected?: {
     createAiAssistantApp(),
     createAiTopicApp(),
     createAiCallApp(),
+    createAiGroupApp(),
     createProcessesApp(),
     createSystemServicesApp(taskRuntime),
     createSchedulesApp(schedulesRuntime),
@@ -298,6 +303,7 @@ export const createApp = (injected?: {
   registerAiAssistantStreamEndpoint(apiApp)
   registerAiTopicStreamEndpoint(apiApp)
   registerAiCallStreamEndpoint(apiApp)
+  registerAiGroupMemeFileEndpoint(apiApp)
   registerPermissionIconEndpoint(apiApp, injected?.permissions)
   registerCertificateDownloadEndpoint(apiApp, injected?.certificates)
   registerSoftwareRepoTransferEndpoints(apiApp, injected?.softwareRepoDir)
@@ -370,6 +376,7 @@ export type ServerDomainApps = {
   aiAssistant: ReturnType<typeof createAiAssistantApp>
   aiTopic: ReturnType<typeof createAiTopicApp>
   aiCall: ReturnType<typeof createAiCallApp>
+  aiGroup: ReturnType<typeof createAiGroupApp>
   processes: ReturnType<typeof createProcessesApp>
   systemServices: ReturnType<typeof createSystemServicesApp>
   schedules: ReturnType<typeof createSchedulesApp>

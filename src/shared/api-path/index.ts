@@ -301,6 +301,16 @@ export const ApiPath = {
   aiCallExecutionStop: `${API_BASE}/ai-call/sessions/:sessionId/execution/stop`,
   /** 挂断：只标一个结束时间，历史保留。 */
   aiCallFinish: `${API_BASE}/ai-call/sessions/:sessionId/finish`,
+  /** AI 群聊：10 个群友角色模拟真实群聊、知识状态与梗图库。 */
+  aiGroupOverview: `${API_BASE}/ai-group`,
+  aiGroupMessages: `${API_BASE}/ai-group/messages`,
+  aiGroupTrigger: `${API_BASE}/ai-group/trigger`,
+  aiGroupSettings: `${API_BASE}/ai-group/settings`,
+  aiGroupPersona: `${API_BASE}/ai-group/personas/:personaId`,
+  aiGroupMemes: `${API_BASE}/ai-group/memes`,
+  aiGroupMemeAnalyze: `${API_BASE}/ai-group/memes/analyze`,
+  aiGroupMeme: `${API_BASE}/ai-group/memes/:memeId`,
+  aiGroupMemeFile: `${API_BASE}/ai-group/memes/:memeId/file`,
   dockerOverview: `${API_BASE}/docker/overview`,
   dockerContainers: `${API_BASE}/docker/containers`,
   dockerContainersAction: `${API_BASE}/docker/containers/action`,

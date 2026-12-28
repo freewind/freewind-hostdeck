@@ -1,0 +1,111 @@
+import type {
+  AiGroupMemeCreate,
+  AiGroupMemeUpdate,
+  AiGroupPersonaUpdate,
+  AiGroupSendMessage,
+  AiGroupSettingsUpdate,
+  AiGroupTriggerRound,
+} from "@shared/api-contract"
+import {
+  analyzeAiGroupMeme,
+  clearAiGroupMessages,
+  createAiGroupMeme,
+  deleteAiGroupMeme,
+  fetchAiGroupOverview,
+  sendAiGroupMessage,
+  triggerAiGroupRound,
+  updateAiGroupMeme,
+  updateAiGroupPersona,
+  updateAiGroupSettings,
+} from "@shared/client-api"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+
+export const aiGroupKeys = {
+  all: ["ai-group"] as const,
+  overview: () => ["ai-group", "overview"] as const,
+}
+
+export const useAiGroupOverviewQuery = () =>
+  useQuery({
+    queryKey: aiGroupKeys.overview(),
+    queryFn: fetchAiGroupOverview,
+    // 生成中或开启自动闲聊时加快轮询，让群友碎发消息自然一条条冒出来。
+    refetchInterval: (query) => {
+      const data = query.state.data
+      if (!data) return false
+      if (data.isGenerating) return 2500
+      if (data.settings.autoChatEnabled) return 6000
+      return 15_000
+    },
+  })
+
+export const useSendAiGroupMessage = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (input: AiGroupSendMessage) => sendAiGroupMessage(input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: aiGroupKeys.all }),
+  })
+}
+
+export const useClearAiGroupMessages = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => clearAiGroupMessages(),
+    onSuccess: () => qc.invalidateQueries({ queryKey: aiGroupKeys.all }),
+  })
+}
+
+export const useTriggerAiGroupRound = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (input: AiGroupTriggerRound = {}) => triggerAiGroupRound(input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: aiGroupKeys.all }),
+  })
+}
+
+export const useUpdateAiGroupSettings = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (input: AiGroupSettingsUpdate) => updateAiGroupSettings(input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: aiGroupKeys.all }),
+  })
+}
+
+export const useUpdateAiGroupPersona = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (params: { personaId: string; input: AiGroupPersonaUpdate }) =>
+      updateAiGroupPersona(params.personaId, params.input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: aiGroupKeys.all }),
+  })
+}
+
+export const useAnalyzeAiGroupMeme = () =>
+  useMutation({
+    mutationFn: analyzeAiGroupMeme,
+  })
+
+export const useCreateAiGroupMeme = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (input: AiGroupMemeCreate) => createAiGroupMeme(input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: aiGroupKeys.all }),
+  })
+}
+
+export const useUpdateAiGroupMeme = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (params: { memeId: string; input: AiGroupMemeUpdate }) =>
+      updateAiGroupMeme(params.memeId, params.input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: aiGroupKeys.all }),
+  })
+}
+
+export const useDeleteAiGroupMeme = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (memeId: string) => deleteAiGroupMeme(memeId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: aiGroupKeys.all }),
+  })
+}

@@ -3,6 +3,7 @@ import type { Env, Hono, Schema } from "hono"
 import type { accountsRoutes } from "./routes/accounts"
 import type { aiAssistantRoutes } from "./routes/ai-assistant"
 import type { aiCallRoutes } from "./routes/ai-call"
+import type { aiGroupRoutes } from "./routes/ai-group"
 import type { aiTopicRoutes } from "./routes/ai-topic"
 import type { androidRoutes } from "./routes/android"
 import type { appsRoutes } from "./routes/apps"
@@ -115,6 +116,7 @@ export type ContractDomainApps = {
   aiAssistant: ContractApp<typeof aiAssistantRoutes>
   aiTopic: ContractApp<typeof aiTopicRoutes>
   aiCall: ContractApp<typeof aiCallRoutes>
+  aiGroup: ContractApp<typeof aiGroupRoutes>
   processes: ContractApp<typeof processesRoutes>
   systemServices: ContractApp<typeof systemServicesRoutes>
   schedules: ContractApp<typeof schedulesRoutes>

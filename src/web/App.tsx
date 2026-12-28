@@ -45,6 +45,7 @@ import { AccountsPage } from "@web/features/accounts/AccountsPage"
 import { AiAssistantButton } from "@web/features/ai-assistant/AiAssistantButton"
 import { AiAssistantDialog } from "@web/features/ai-assistant/AiAssistantDialog"
 import { AiCallPage } from "@web/features/ai-call/AiCallPage"
+import { AiGroupPage } from "@web/features/ai-group/AiGroupPage"
 import { AiTopicsPage } from "@web/features/ai-topics/AiTopicsPage"
 import { AndroidPage } from "@web/features/android/AndroidPage"
 import { AppsPage } from "@web/features/apps/AppsPage"
@@ -977,6 +978,7 @@ export const App = () => {
                       {feature === "mcp-bridge" ? <McpBridgePage /> : null}
                       {feature === "ai-topics" ? <AiTopicsPage /> : null}
                       {feature === "ai-call" ? <AiCallPage /> : null}
+                      {feature === "ai-group" ? <AiGroupPage /> : null}
                       {feature === "permissions" ? <PermissionsPage /> : null}
                       {feature === "certificates" ? <CertificatesPage /> : null}
                       {feature === "accounts" ? <AccountsPage /> : null}
