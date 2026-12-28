@@ -554,15 +554,8 @@ export const collectWireguardTopology = async (
     ? `${localSettings.primaryIp}:${localSettings.port}`
     : null
 
-  const formatReason = (reason: unknown): string => {
-    if (reason instanceof Error) {
-      if (reason.name === "AbortError" || reason.name === "TimeoutError") {
-        return "连接超时"
-      }
-      return reason.message
-    }
-    return "无法连接"
-  }
+  const formatReason = (reason: unknown): string =>
+    reason instanceof Error ? reason.message : String(reason)
 
   const samples: TopologyHostSample[] = []
   const unreachableHosts: WireguardTopologyUnreachableHost[] = []

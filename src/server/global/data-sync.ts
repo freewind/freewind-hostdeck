@@ -56,15 +56,12 @@ import { buildProxyTargetUrl, LOCAL_HOST_ID } from "@shared/hosts"
 
 const REMOTE_TIMEOUT_MS = 15_000
 
-const formatError = (error: unknown): string => {
-  if (error instanceof Error) {
-    if (error.name === "AbortError" || error.name === "TimeoutError") {
-      return "连接超时"
-    }
-    return error.message
-  }
-  return "无法连接"
-}
+const formatError = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error)
+
+const isTimeoutError = (error: unknown): boolean =>
+  error instanceof Error &&
+  (error.name === "AbortError" || error.name === "TimeoutError")
 
 const isNetworkFailure = (error: unknown): boolean => {
   if (!(error instanceof Error)) return true
@@ -489,7 +486,7 @@ const pushDownloadsIndexToTarget = async (params: {
     response = res.response
   } catch (error) {
     const message = formatError(error)
-    const isUnknown = !isNetworkFailure(error) || message === "连接超时"
+    const isUnknown = !isNetworkFailure(error) || isTimeoutError(error)
     return {
       ...base,
       outcome: isUnknown ? "unknown" : "failed",
@@ -781,7 +778,7 @@ const pushAccountsToTarget = async (params: {
     response = res.response
   } catch (error) {
     const message = formatError(error)
-    const isUnknown = !isNetworkFailure(error) || message === "连接超时"
+    const isUnknown = !isNetworkFailure(error) || isTimeoutError(error)
     return {
       ...base,
       outcome: isUnknown ? "unknown" : "failed",
@@ -1201,7 +1198,7 @@ const pushVaultToTarget = async (params: {
     response = res.response
   } catch (error) {
     const message = formatError(error)
-    const isUnknown = !isNetworkFailure(error) || message === "连接超时"
+    const isUnknown = !isNetworkFailure(error) || isTimeoutError(error)
     return {
       ...base,
       outcome: isUnknown ? "unknown" : "failed",
@@ -1371,7 +1368,7 @@ const pushHostConfigToTarget = async (params: {
     response = res.response
   } catch (error) {
     const message = formatError(error)
-    const isUnknown = !isNetworkFailure(error) || message === "连接超时"
+    const isUnknown = !isNetworkFailure(error) || isTimeoutError(error)
     return {
       ...base,
       outcome: isUnknown ? "unknown" : "failed",

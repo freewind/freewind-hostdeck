@@ -57,15 +57,8 @@ const createPayloadStream = (
   })
 }
 
-const formatError = (error: unknown): string => {
-  if (error instanceof Error) {
-    if (error.name === "AbortError" || error.name === "TimeoutError") {
-      return "测速超时"
-    }
-    return error.message
-  }
-  return "测速失败"
-}
+const formatError = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error)
 
 const measureHttpPing = async (
   hostStore: HostStore,

@@ -128,7 +128,7 @@ describe("collectWireguardTopology", () => {
         id: "h-down",
         name: "remote-down",
         hostAddress: "10.0.0.3:51510",
-        reason: "连接超时",
+        reason: "timed out",
       },
     ])
   })
