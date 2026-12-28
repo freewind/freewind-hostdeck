@@ -3,6 +3,7 @@ import { createHash, randomUUID } from "node:crypto"
 import fs from "node:fs"
 import fsp from "node:fs/promises"
 import http from "node:http"
+import os from "node:os"
 import path from "node:path"
 import { Readable } from "node:stream"
 import { pipeline } from "node:stream/promises"
@@ -31,9 +32,11 @@ import type {
   GlobalSelfDeployHost,
   GlobalSelfDeployResponse,
   GlobalSelfDeploySyncBody,
+  SelfDeployBuildTarget,
   SelfDeployJob,
   SelfDeployNodeInfo,
   SelfDeployRestartMethod,
+  SelfDeployTargetKind,
   SelfDeployTargetProgress,
 } from "@shared/api-contract"
 import { SelfDeployNodeInfoSchema } from "@shared/api-contract/schemas/global"
@@ -52,6 +55,34 @@ const execFileAsync = promisify(execFile)
 
 const BUNDLE_FILE_NAME = "hostdeck.mjs"
 const BUNDLE_META_FILE_NAME = "hostdeck.meta.json"
+const ANDROID_PROJECT_DIR = path.join(PROJECT_ROOT, "android")
+const ANDROID_APK_FILE_NAME = "app-release.apk"
+const ANDROID_APK_PATH = path.join(
+  ANDROID_PROJECT_DIR,
+  "app",
+  "build",
+  "outputs",
+  "apk",
+  "release",
+  ANDROID_APK_FILE_NAME
+)
+const ANDROID_OUTPUT_METADATA_PATH = path.join(
+  path.dirname(ANDROID_APK_PATH),
+  "output-metadata.json"
+)
+const ANDROID_BUILD_CONFIG_PATH = path.join(
+  ANDROID_PROJECT_DIR,
+  "app",
+  "build",
+  "generated",
+  "source",
+  "buildConfig",
+  "release",
+  "com",
+  "freewind",
+  "hostdeck",
+  "BuildConfig.java"
+)
 const STAGING_DIR = path.join(DATA_DIR, "self-deploy-staging")
 const PROBE_TIMEOUT_MS = 8_000
 const BUILD_TIMEOUT_MS = 5 * 60_000
@@ -92,6 +123,7 @@ type ShaCacheEntry = {
 }
 
 let shaCache: ShaCacheEntry | null = null
+let androidShaCache: ShaCacheEntry | null = null
 
 const computeFileSha256 = async (filePath: string): Promise<string> => {
   const hash = createHash("sha256")
@@ -102,20 +134,144 @@ const computeFileSha256 = async (filePath: string): Promise<string> => {
   return hash.digest("hex")
 }
 
-const getCachedFileSha256 = async (
+const getCachedSha256 = async (
+  cacheSlot: "single" | "android",
   filePath: string,
   size: number,
   mtimeMs: number
 ): Promise<string> => {
   const key = `${filePath}:${size}:${mtimeMs}`
-  if (shaCache && shaCache.key === key) return shaCache.sha256
+  const current = cacheSlot === "android" ? androidShaCache : shaCache
+  if (current && current.key === key) return current.sha256
   const sha256 = await computeFileSha256(filePath)
-  shaCache = { key, sha256 }
+  const entry = { key, sha256 }
+  if (cacheSlot === "android") {
+    androidShaCache = entry
+  } else {
+    shaCache = entry
+  }
   return sha256
 }
 
 export const clearBundleShaCache = (): void => {
   shaCache = null
+  androidShaCache = null
+}
+
+const resolveGradleBinary = (): string | null => {
+  const pathEnv = process.env.PATH ?? ""
+  for (const dir of pathEnv.split(path.delimiter)) {
+    if (!dir) continue
+    const candidate = path.join(dir, "gradle")
+    if (fs.existsSync(candidate)) return candidate
+  }
+  const distsDir = path.join(os.homedir(), ".gradle", "wrapper", "dists")
+  try {
+    const entries = fs
+      .readdirSync(distsDir)
+      .filter((name) => name.startsWith("gradle-8.13"))
+      .concat(
+        fs
+          .readdirSync(distsDir)
+          .filter(
+            (name) =>
+              name.startsWith("gradle-") && !name.startsWith("gradle-8.13")
+          )
+      )
+    for (const dist of entries) {
+      const distPath = path.join(distsDir, dist)
+      if (!fs.statSync(distPath).isDirectory()) continue
+      for (const hashDir of fs.readdirSync(distPath)) {
+        const hashPath = path.join(distPath, hashDir)
+        if (!fs.statSync(hashPath).isDirectory()) continue
+        for (const inner of fs.readdirSync(hashPath)) {
+          const candidate = path.join(hashPath, inner, "bin", "gradle")
+          if (fs.existsSync(candidate)) return candidate
+        }
+      }
+    }
+  } catch {
+    return null
+  }
+  return null
+}
+
+const readAndroidBuildMeta = async (): Promise<{
+  version: string | null
+  builtAt: number | null
+}> => {
+  let version: string | null = null
+  let builtAt: number | null = null
+  try {
+    const javaSrc = await fsp.readFile(ANDROID_BUILD_CONFIG_PATH, "utf8")
+    const verMatch = javaSrc.match(/VERSION_NAME\s*=\s*"([^"]+)"/)
+    if (verMatch?.[1]) version = verMatch[1].trim()
+    const builtMatch = javaSrc.match(/BUILT_AT\s*=\s*(\d+)L?/)
+    if (builtMatch?.[1]) {
+      const parsed = Number(builtMatch[1])
+      if (Number.isFinite(parsed) && parsed > 0) builtAt = Math.floor(parsed)
+    }
+  } catch {
+    // fallback to output-metadata.json
+  }
+  if (!version) {
+    try {
+      const raw = await fsp.readFile(ANDROID_OUTPUT_METADATA_PATH, "utf8")
+      const meta = JSON.parse(raw) as {
+        elements?: Array<{ versionName?: unknown }>
+      }
+      const ver = meta.elements?.[0]?.versionName
+      if (typeof ver === "string" && ver.trim()) version = ver.trim()
+    } catch {
+      // ignore
+    }
+  }
+  return { version, builtAt }
+}
+
+const readAndroidArtifactInfo = async () => {
+  const hasProject =
+    !IS_ROUTER_BUNDLE &&
+    fs.existsSync(path.join(ANDROID_PROJECT_DIR, "app", "build.gradle.kts"))
+  const canBuildAndroid = hasProject && resolveGradleBinary() !== null
+  let androidApkAvailable = false
+  let androidApkSize: number | null = null
+  let androidApkMtimeMs: number | null = null
+  let androidApkSha256: string | null = null
+  let androidApkVersion: string | null = null
+  let androidApkBuiltAt: number | null = null
+
+  if (!IS_ROUTER_BUNDLE) {
+    try {
+      const stat = await fsp.stat(ANDROID_APK_PATH)
+      if (stat.isFile() && stat.size > 0) {
+        androidApkAvailable = true
+        androidApkSize = stat.size
+        androidApkMtimeMs = stat.mtimeMs
+        androidApkSha256 = await getCachedSha256(
+          "android",
+          ANDROID_APK_PATH,
+          stat.size,
+          stat.mtimeMs
+        )
+        const meta = await readAndroidBuildMeta()
+        androidApkVersion = meta.version
+        androidApkBuiltAt = meta.builtAt ?? Math.floor(stat.mtimeMs)
+      }
+    } catch {
+      androidApkAvailable = false
+    }
+  }
+
+  return {
+    canBuildAndroid,
+    androidApkAvailable,
+    androidApkSize,
+    androidApkMtimeMs,
+    androidApkSha256,
+    androidApkVersion,
+    androidApkBuiltAt,
+  }
 }
 
 const resolveBundlePath = (): string => {
@@ -219,7 +375,8 @@ export const readSelfDeployNodeInfo = async (): Promise<SelfDeployNodeInfo> => {
       bundleAvailable = true
       bundleSize = stat.size
       bundleMtimeMs = stat.mtimeMs
-      bundleSha256 = await getCachedFileSha256(
+      bundleSha256 = await getCachedSha256(
+        "single",
         bundlePath,
         stat.size,
         stat.mtimeMs
@@ -243,6 +400,7 @@ export const readSelfDeployNodeInfo = async (): Promise<SelfDeployNodeInfo> => {
     (!bundleAvailable || (await isWritable(bundlePath)))
 
   const { restartMethod, managedBySupervisor } = await detectRestartCapability()
+  const androidInfo = await readAndroidArtifactInfo()
 
   return {
     version: APP_VERSION,
@@ -260,17 +418,27 @@ export const readSelfDeployNodeInfo = async (): Promise<SelfDeployNodeInfo> => {
     canReceiveBundle,
     restartMethod,
     managedBySupervisor,
+    ...androidInfo,
   }
 }
 
-export const buildLocalSelfDeployBundle =
-  async (): Promise<SelfDeployNodeInfo> => {
-    if (IS_ROUTER_BUNDLE) {
-      throw new PublicOperationError(
-        409,
-        "当前节点为单文件运行模式，不能在本机打包"
-      )
-    }
+export const buildLocalSelfDeployBundle = async (
+  target: SelfDeployBuildTarget = "single"
+): Promise<SelfDeployNodeInfo> => {
+  if (IS_ROUTER_BUNDLE) {
+    throw new PublicOperationError(
+      409,
+      "当前节点为单文件运行模式，不能在本机打包"
+    )
+  }
+  if (buildInProgress) {
+    throw new PublicOperationError(409, "已有构建任务正在进行中")
+  }
+
+  const buildSingle = target === "single" || target === "all"
+  const buildAndroid = target === "android" || target === "all"
+
+  if (buildSingle) {
     const scriptPath = path.join(
       PROJECT_ROOT,
       "scripts",
@@ -282,35 +450,60 @@ export const buildLocalSelfDeployBundle =
         "未找到 scripts/build-router-bundle.ts"
       )
     }
-    if (buildInProgress) {
-      throw new PublicOperationError(409, "已有单文件构建任务正在进行中")
-    }
+  }
 
-    buildInProgress = true
-    try {
+  let gradleBin: string | null = null
+  if (buildAndroid) {
+    gradleBin = resolveGradleBinary()
+    if (
+      !gradleBin ||
+      !fs.existsSync(path.join(ANDROID_PROJECT_DIR, "app", "build.gradle.kts"))
+    ) {
+      throw new PublicOperationError(
+        409,
+        "未检测到 Android 子工程或可用的 Gradle"
+      )
+    }
+  }
+
+  buildInProgress = true
+  try {
+    if (buildSingle) {
       await execFileAsync("pnpm", ["build:single"], {
         cwd: PROJECT_ROOT,
         timeout: BUILD_TIMEOUT_MS,
         maxBuffer: 10 * 1024 * 1024,
       })
-      clearBundleShaCache()
-      return await readSelfDeployNodeInfo()
-    } catch (error) {
-      const stderr =
-        error && typeof error === "object" && "stderr" in error
-          ? String(error.stderr ?? "").trim()
-          : ""
-      const tail = stderr ? stderr.split("\n").slice(-6).join(" | ") : ""
-      throw new PublicOperationError(
-        500,
-        tail
-          ? `构建单文件失败：${tail}`
-          : `构建单文件失败：${describeError(error)}`
-      )
-    } finally {
-      buildInProgress = false
     }
+    if (buildAndroid && gradleBin) {
+      await execFileAsync(gradleBin, ["assembleRelease"], {
+        cwd: ANDROID_PROJECT_DIR,
+        timeout: BUILD_TIMEOUT_MS,
+        maxBuffer: 10 * 1024 * 1024,
+      })
+    }
+    clearBundleShaCache()
+    return await readSelfDeployNodeInfo()
+  } catch (error) {
+    const stderr =
+      error && typeof error === "object" && "stderr" in error
+        ? String(error.stderr ?? "").trim()
+        : ""
+    const tail = stderr ? stderr.split("\n").slice(-6).join(" | ") : ""
+    const label =
+      target === "android"
+        ? "构建 Android APK"
+        : target === "all"
+          ? "构建全部版本"
+          : "构建单文件"
+    throw new PublicOperationError(
+      500,
+      tail ? `${label}失败：${tail}` : `${label}失败：${describeError(error)}`
+    )
+  } finally {
+    buildInProgress = false
   }
+}
 
 const scheduleSelfRestart = (restartMethod: SelfDeployRestartMethod): void => {
   const timer = setTimeout(() => {
@@ -455,8 +648,35 @@ export const applyLocalBundleFromFile = async (
   return { ...result, restarting, restartMethod }
 }
 
-/** 注册单文件流式下载与上传端点（传输例外，不进 OpenAPI JSON 契约）。 */
+/** 注册单文件与 Android APK 流式下载/上传端点（传输例外，不进 OpenAPI JSON 契约）。 */
 export const registerSelfDeployEndpoints = (app: AppHono): void => {
+  app.get(ApiPath.selfDeployAndroidBundle, async (c) => {
+    const info = await readSelfDeployNodeInfo()
+    if (!info.androidApkAvailable || info.androidApkSize === null) {
+      return c.json({ message: "当前主机没有可用的 Android APK 安装包" }, 404)
+    }
+    const headers: Record<string, string> = {
+      "content-type": "application/vnd.android.package-archive",
+      "content-length": String(info.androidApkSize),
+      "content-disposition": `attachment; filename="${ANDROID_APK_FILE_NAME}"`,
+      [HEADER_BUNDLE_SIZE]: String(info.androidApkSize),
+    }
+    if (info.androidApkSha256) {
+      headers[HEADER_BUNDLE_SHA256] = info.androidApkSha256
+    }
+    if (info.androidApkVersion) {
+      headers[HEADER_BUNDLE_VERSION] = info.androidApkVersion
+    }
+    if (info.androidApkBuiltAt !== null) {
+      headers[HEADER_BUNDLE_BUILT_AT] = String(info.androidApkBuiltAt)
+    }
+    return streamToWebResponse(
+      fs.createReadStream(ANDROID_APK_PATH),
+      200,
+      headers
+    )
+  })
+
   app.get(ApiPath.selfDeployBundle, async (c) => {
     const info = await readSelfDeployNodeInfo()
     if (!info.bundleAvailable || info.bundleSize === null) {
@@ -828,16 +1048,36 @@ const stageSourceBundle = async (
   hostStore: HostStore,
   source:
     | { isLocal: true; name: string }
-    | { isLocal: false; name: string; host: string; port: number }
+    | { isLocal: false; name: string; host: string; port: number },
+  kind: SelfDeployTargetKind = "single"
 ): Promise<StagedBundle> => {
+  const isAndroid = kind === "android"
+  const label = isAndroid ? "Android APK" : "hostdeck.mjs 单文件包"
   if (source.isLocal) {
     const info = await readSelfDeployNodeInfo()
+    if (isAndroid) {
+      if (
+        !info.androidApkAvailable ||
+        info.androidApkSize === null ||
+        !info.androidApkSha256
+      ) {
+        throw new Error(`源主机（本机）没有可用的 ${label}`)
+      }
+      return {
+        filePath: ANDROID_APK_PATH,
+        shouldDelete: false,
+        size: info.androidApkSize,
+        sha256: info.androidApkSha256,
+        version: info.androidApkVersion,
+        builtAt: info.androidApkBuiltAt,
+      }
+    }
     if (
       !info.bundleAvailable ||
       info.bundleSize === null ||
       !info.bundleSha256
     ) {
-      throw new Error("源主机（本机）没有可用的 hostdeck.mjs 单文件包")
+      throw new Error(`源主机（本机）没有可用的 ${label}`)
     }
     return {
       filePath: info.bundlePath,
@@ -853,7 +1093,7 @@ const stageSourceBundle = async (
   const url = buildProxyTargetUrl(
     source.host,
     source.port,
-    ApiPath.selfDeployBundle
+    isAndroid ? ApiPath.selfDeployAndroidBundle : ApiPath.selfDeployBundle
   )
   const { response } = await fetchHostWithRelay(hostStore, url, {
     method: "GET",
@@ -867,7 +1107,7 @@ const stageSourceBundle = async (
     } catch {
       // keep status text
     }
-    throw new Error(`从源主机「${source.name}」拉取单文件失败：${detail}`)
+    throw new Error(`从源主机「${source.name}」拉取 ${label} 失败：${detail}`)
   }
   if (!response.body) {
     throw new Error(`源主机「${source.name}」返回的响应体为空`)
@@ -886,7 +1126,7 @@ const stageSourceBundle = async (
 
   const tmpPath = path.join(
     STAGING_DIR,
-    `hostdeck-${Date.now()}-${randomUUID().slice(0, 8)}.mjs`
+    `hostdeck-${Date.now()}-${randomUUID().slice(0, 8)}.${isAndroid ? "apk" : "mjs"}`
   )
   const hash = createHash("sha256")
   let size = 0
@@ -1039,16 +1279,23 @@ const uploadBundleToRemote = async (
   remote: { host: string; port: number },
   staged: StagedBundle,
   restart: boolean,
-  onProgress: (bytesSent: number) => void
+  onProgress: (bytesSent: number) => void,
+  kind: SelfDeployTargetKind = "single"
 ): Promise<UploadResult> => {
-  const params = new URLSearchParams({
-    sha256: staged.sha256,
-    restart: restart ? "1" : "0",
-  })
+  const isAndroid = kind === "android"
+  const params = isAndroid
+    ? new URLSearchParams({ sha256: staged.sha256, self: "1" })
+    : new URLSearchParams({
+        sha256: staged.sha256,
+        restart: restart ? "1" : "0",
+      })
+  const endpoint = isAndroid
+    ? ApiPath.androidAgentInstallApk
+    : ApiPath.selfDeployBundle
   const targetUrl = buildProxyTargetUrl(
     remote.host,
     remote.port,
-    `${ApiPath.selfDeployBundle}?${params.toString()}`
+    `${endpoint}?${params.toString()}`
   )
   const targetOrigin = new URL(targetUrl).origin
   const candidates = listRelayCandidates(hostStore, targetOrigin)
@@ -1103,7 +1350,8 @@ const verifyRemoteRestarted = async (
   hostStore: HostStore,
   remote: { host: string; port: number },
   expectedVersion: string | null,
-  expectedBuiltAt: number | null
+  expectedBuiltAt: number | null,
+  kind: SelfDeployTargetKind = "single"
 ): Promise<
   | { ok: true; version: string | null; builtAt: number | null }
   | { ok: false; message: string }
@@ -1117,7 +1365,9 @@ const verifyRemoteRestarted = async (
     if (health.reachable && health.version) {
       lastSeenVersion = health.version
       const versionMatches =
-        !expectedVersion || health.version === expectedVersion
+        !expectedVersion ||
+        health.version === expectedVersion ||
+        (kind === "android" && health.version.startsWith(`${expectedVersion}+`))
       const builtAtMatches =
         expectedBuiltAt === null ||
         health.builtAt === null ||
@@ -1168,15 +1418,22 @@ const deployToSingleTarget = async (
   hostStore: HostStore,
   job: SelfDeployJob,
   target: ResolvedEndpoint,
-  staged: StagedBundle
+  staged: StagedBundle,
+  kind: SelfDeployTargetKind
 ): Promise<void> => {
+  const isAndroid = kind === "android"
   const startedAt = Date.now()
   updateTarget(job, target.id, {
+    kind,
     status: "uploading",
     totalBytes: staged.size,
     bytesSent: 0,
     startedAt,
-    message: target.isLocal ? "正在替换本机单文件…" : "正在传输 hostdeck.mjs…",
+    message: isAndroid
+      ? "正在上传 Android APK…"
+      : target.isLocal
+        ? "正在替换本机单文件…"
+        : "正在传输 hostdeck.mjs…",
     error: null,
   })
 
@@ -1203,13 +1460,14 @@ const deployToSingleTarget = async (
       hostStore,
       target,
       staged,
-      job.restart,
+      isAndroid ? true : job.restart,
       (bytesSent) => {
         updateTarget(job, target.id, { bytesSent })
-      }
+      },
+      kind
     )
 
-    if (!job.restart || !uploaded.restarting) {
+    if ((!isAndroid && !job.restart) || !uploaded.restarting) {
       updateTarget(job, target.id, {
         bytesSent: staged.size,
         status: "succeeded",
@@ -1222,14 +1480,17 @@ const deployToSingleTarget = async (
     updateTarget(job, target.id, {
       bytesSent: staged.size,
       status: "verifying",
-      message: "已替换并触发重启，正在确认上线版本…",
+      message: isAndroid
+        ? "已触发静默更新，正在确认上线版本…"
+        : "已替换并触发重启，正在确认上线版本…",
     })
 
     const verified = await verifyRemoteRestarted(
       hostStore,
       target,
       staged.version,
-      staged.builtAt
+      staged.builtAt,
+      kind
     )
     if (verified.ok) {
       updateTarget(job, target.id, {
@@ -1368,6 +1629,7 @@ export const startSelfDeploySyncJob = (
       hostId: t.id,
       hostName: t.name,
       isLocal: t.isLocal,
+      kind: "single",
       status: "pending",
       bytesSent: 0,
       totalBytes: null,
@@ -1382,15 +1644,70 @@ export const startSelfDeploySyncJob = (
   saveJob(job)
 
   void (async () => {
-    let staged: StagedBundle | null = null
+    let singleStaged: StagedBundle | null = null
+    let androidStaged: StagedBundle | null = null
     try {
-      staged = await stageSourceBundle(hostStore, source)
-      job.sourceVersion = staged.version
-      job.sourceBuiltAt = staged.builtAt
-      job.bundleSha256 = staged.sha256
-      job.bundleSize = staged.size
+      const targetKindMap = new Map<string, SelfDeployTargetKind>()
+      await Promise.allSettled(
+        targets.map(async (target) => {
+          if (target.isLocal) {
+            targetKindMap.set(target.id, "single")
+            return
+          }
+          const probed = await probeRemoteSelfDeploy(hostStore, {
+            id: target.id,
+            name: target.name,
+            host: target.host,
+            port: target.port,
+            icon: null,
+            iconColor: null,
+          })
+          const kind: SelfDeployTargetKind =
+            probed.info?.platform === "android" ? "android" : "single"
+          targetKindMap.set(target.id, kind)
+          updateTarget(job, target.id, { kind })
+        })
+      )
+
+      const needsSingle = targets.some(
+        (t) => (targetKindMap.get(t.id) ?? "single") === "single"
+      )
+      const needsAndroid = targets.some(
+        (t) => targetKindMap.get(t.id) === "android"
+      )
+
+      if (needsSingle) {
+        singleStaged = await stageSourceBundle(hostStore, source, "single")
+        job.sourceVersion = singleStaged.version
+        job.sourceBuiltAt = singleStaged.builtAt
+        job.bundleSha256 = singleStaged.sha256
+        job.bundleSize = singleStaged.size
+      }
+      if (needsAndroid) {
+        androidStaged = await stageSourceBundle(hostStore, source, "android")
+        if (!singleStaged) {
+          job.sourceVersion = androidStaged.version
+          job.sourceBuiltAt = androidStaged.builtAt
+          job.bundleSha256 = androidStaged.sha256
+          job.bundleSize = androidStaged.size
+        }
+      }
       job.phase = "deploying"
       job.updatedAt = Date.now()
+
+      const deployOne = (target: ResolvedEndpoint) => {
+        const kind = targetKindMap.get(target.id) ?? "single"
+        const staged = kind === "android" ? androidStaged : singleStaged
+        if (!staged) {
+          updateTarget(job, target.id, {
+            status: "failed",
+            error: `缺少可用的 ${kind === "android" ? "Android APK" : "hostdeck.mjs"} 产物`,
+            finishedAt: Date.now(),
+          })
+          return Promise.resolve()
+        }
+        return deployToSingleTarget(hostStore, job, target, staged, kind)
+      }
 
       const remoteTargets = targets.filter(
         (t): t is RemoteEndpoint => !t.isLocal
@@ -1400,7 +1717,6 @@ export const startSelfDeploySyncJob = (
       // 部署顺序：1) 被中转节点与普通远程节点 2) 担任中转的远程节点 3) 本机。
       // 避免中转节点先重启切断正在经它投递的其它主机连接。
       if (remoteTargets.length > 0) {
-        const currentStaged = staged
         const relayOriginMap = await resolveRelayOriginsForTargets(
           hostStore,
           remoteTargets
@@ -1419,23 +1735,15 @@ export const startSelfDeploySyncJob = (
         }
 
         if (regularTargets.length > 0) {
-          await Promise.allSettled(
-            regularTargets.map((target) =>
-              deployToSingleTarget(hostStore, job, target, currentStaged)
-            )
-          )
+          await Promise.allSettled(regularTargets.map(deployOne))
         }
 
         if (relayTargets.length > 0) {
-          await Promise.allSettled(
-            relayTargets.map((target) =>
-              deployToSingleTarget(hostStore, job, target, currentStaged)
-            )
-          )
+          await Promise.allSettled(relayTargets.map(deployOne))
         }
       }
       if (localTarget) {
-        await deployToSingleTarget(hostStore, job, localTarget, staged)
+        await deployOne(localTarget)
       }
 
       const statuses = job.targets.map((t) => t.status)
@@ -1465,8 +1773,11 @@ export const startSelfDeploySyncJob = (
         }
       }
     } finally {
-      if (staged?.shouldDelete) {
-        await fsp.unlink(staged.filePath).catch(() => undefined)
+      if (singleStaged?.shouldDelete) {
+        await fsp.unlink(singleStaged.filePath).catch(() => undefined)
+      }
+      if (androidStaged?.shouldDelete) {
+        await fsp.unlink(androidStaged.filePath).catch(() => undefined)
       }
     }
   })()

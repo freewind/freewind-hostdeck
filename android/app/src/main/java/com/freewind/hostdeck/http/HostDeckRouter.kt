@@ -443,22 +443,25 @@ class HostDeckRouter(
         putNullable("lastScannedAt", null)
     }
 
-    private fun buildSelfDeployInfo(): JSONObject = jsonObj {
-        put("version", "${BuildConfig.VERSION_NAME}+android-${privilege.activeTier().key}")
-        put("builtAt", BuildConfig.BUILT_AT)
-        put("platform", "android")
-        put("runtimeMode", "bundle")
-        put("bundlePath", "")
-        put("bundleAvailable", false)
-        putNullable("bundleSize", null)
-        putNullable("bundleMtimeMs", null)
-        putNullable("bundleSha256", null)
-        putNullable("bundleVersion", null)
-        putNullable("bundleBuiltAt", null)
-        put("canBuildBundle", false)
-        put("canReceiveBundle", false)
-        put("restartMethod", "none")
-        put("managedBySupervisor", privilege.root.isBootScriptInstalled())
+    private fun buildSelfDeployInfo(): JSONObject {
+        val canSelfUpdate = privilege.hasElevatedShell()
+        return jsonObj {
+            put("version", "${BuildConfig.VERSION_NAME}+android-${privilege.activeTier().key}")
+            put("builtAt", BuildConfig.BUILT_AT)
+            put("platform", "android")
+            put("runtimeMode", "bundle")
+            put("bundlePath", "")
+            put("bundleAvailable", false)
+            putNullable("bundleSize", null)
+            putNullable("bundleMtimeMs", null)
+            putNullable("bundleSha256", null)
+            putNullable("bundleVersion", null)
+            putNullable("bundleBuiltAt", null)
+            put("canBuildBundle", false)
+            put("canReceiveBundle", canSelfUpdate)
+            put("restartMethod", if (canSelfUpdate) "process-exit" else "none")
+            put("managedBySupervisor", privilege.root.isBootScriptInstalled())
+        }
     }
 
     private fun buildServerConfig(): JSONObject {

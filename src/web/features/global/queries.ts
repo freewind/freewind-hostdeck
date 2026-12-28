@@ -3,6 +3,7 @@ import type {
   GlobalAlertAction,
   GlobalDataSyncExecuteBody,
   GlobalSelfDeploySyncBody,
+  SelfDeployBuildTarget,
   UpdateGlobalMenuLayoutBody,
 } from "@shared/api-contract"
 import {
@@ -306,11 +307,21 @@ export const useGlobalSelfDeploy = () => {
   }, [jobStatus, queryClient])
 
   const buildMutation = useMutation({
-    mutationFn: (hostId: string) => buildSelfDeployBundleOnHost(hostId),
-    onSuccess: (info) => {
-      toast.success(
-        `已构建单文件包${info.bundleVersion ? `（${info.bundleVersion}）` : ""}`
-      )
+    mutationFn: ({
+      hostId,
+      target,
+    }: {
+      hostId: string
+      target: SelfDeployBuildTarget
+    }) => buildSelfDeployBundleOnHost(hostId, target),
+    onSuccess: (info, variables) => {
+      const label =
+        variables.target === "android"
+          ? `已构建 Android APK${info.androidApkVersion ? `（${info.androidApkVersion}）` : ""}`
+          : variables.target === "all"
+            ? "已完成服务端与 Android 全部构建"
+            : `已构建单文件包${info.bundleVersion ? `（${info.bundleVersion}）` : ""}`
+      toast.success(label)
       void queryClient.invalidateQueries({ queryKey: globalKeys.selfDeploy })
     },
     onError: (error) => {

@@ -57,7 +57,7 @@ describe("GlobalDeployPage", () => {
     cleanup()
   })
 
-  it("renders a single simplified table, defaults diff targets, and submits confirmed sync", async () => {
+  it("renders dual-mode hosts, defaults diff targets including Android, and submits mixed deploy", async () => {
     mockFetchGlobalSelfDeploy.mockResolvedValue({
       sampledAt: 1_796_883_000_000,
       hosts: [
@@ -90,6 +90,13 @@ describe("GlobalDeployPage", () => {
             canReceiveBundle: false,
             restartMethod: "none",
             managedBySupervisor: false,
+            canBuildAndroid: true,
+            androidApkAvailable: true,
+            androidApkSize: 6_600_000,
+            androidApkMtimeMs: 1_796_882_500_000,
+            androidApkSha256: "1234567890abcdef1234567890abcdef",
+            androidApkVersion: "0.1.1",
+            androidApkBuiltAt: 1_796_882_500_000,
           },
         },
         {
@@ -121,6 +128,51 @@ describe("GlobalDeployPage", () => {
             canReceiveBundle: true,
             restartMethod: "systemd-exit",
             managedBySupervisor: true,
+            canBuildAndroid: false,
+            androidApkAvailable: false,
+            androidApkSize: null,
+            androidApkMtimeMs: null,
+            androidApkSha256: null,
+            androidApkVersion: null,
+            androidApkBuiltAt: null,
+          },
+        },
+        {
+          id: "phone",
+          name: "Mi 6",
+          isLocal: false,
+          hostAddress: "192.168.1.50:51510",
+          reachable: true,
+          supported: true,
+          error: null,
+          version: "0.1.0+android-root",
+          builtAt: 1_796_870_000_000,
+          relayOrigin: null,
+          icon: null,
+          iconColor: null,
+          info: {
+            version: "0.1.0+android-root",
+            builtAt: 1_796_870_000_000,
+            platform: "android",
+            runtimeMode: "bundle",
+            bundlePath: "",
+            bundleAvailable: false,
+            bundleSize: null,
+            bundleMtimeMs: null,
+            bundleSha256: null,
+            bundleVersion: null,
+            bundleBuiltAt: null,
+            canBuildBundle: false,
+            canReceiveBundle: true,
+            restartMethod: "process-exit",
+            managedBySupervisor: true,
+            canBuildAndroid: false,
+            androidApkAvailable: false,
+            androidApkSize: null,
+            androidApkMtimeMs: null,
+            androidApkSha256: null,
+            androidApkVersion: null,
+            androidApkBuiltAt: null,
           },
         },
         {
@@ -161,9 +213,25 @@ describe("GlobalDeployPage", () => {
           hostId: "router",
           hostName: "Router",
           isLocal: false,
+          kind: "single",
           status: "pending",
           bytesSent: 0,
           totalBytes: 2_048_000,
+          message: null,
+          error: null,
+          verifiedVersion: null,
+          verifiedBuiltAt: null,
+          startedAt: null,
+          finishedAt: null,
+        },
+        {
+          hostId: "phone",
+          hostName: "Mi 6",
+          isLocal: false,
+          kind: "android",
+          status: "pending",
+          bytesSent: 0,
+          totalBytes: 6_600_000,
           message: null,
           error: null,
           verifiedVersion: null,
@@ -183,23 +251,30 @@ describe("GlobalDeployPage", () => {
     expect(screen.getByText("不可达")).toBeTruthy()
     expect(screen.queryByText("systemd 自动拉起")).toBeNull()
     expect(screen.queryByText("可作同步源")).toBeNull()
+    // 源码主机同时可编单文件与 Android 时展示「编译」入口
+    expect(screen.getByRole("button", { name: "编译" })).toBeTruthy()
+    expect(screen.getByText("Android")).toBeTruthy()
 
-    // 自动选中最新源并默认勾选版本不同的目标主机
+    // 自动选中最新源并默认勾选版本不同的服务端与 Android 目标主机
     const routerCheckbox = screen.getByRole("checkbox", {
       name: "选择 Router 作为同步目标",
     })
+    const phoneCheckbox = screen.getByRole("checkbox", {
+      name: "选择 Mi 6 作为同步目标",
+    })
     expect(routerCheckbox.getAttribute("aria-checked")).toBe("true")
+    expect(phoneCheckbox.getAttribute("aria-checked")).toBe("true")
+    expect(screen.getByText(/（服务端 1 · Android 1）/)).toBeTruthy()
 
     fireEvent.click(screen.getByRole("button", { name: "同步并重启选中主机" }))
-    expect(
-      await screen.findByText("确认同步 hostdeck.mjs 到 1 台主机？")
-    ).toBeTruthy()
-    fireEvent.click(screen.getByRole("button", { name: "开始同步并重启" }))
+    expect(await screen.findByText("确认部署到 2 台主机？")).toBeTruthy()
+    expect(screen.getByText(/Android APK：/)).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "开始部署并重启" }))
 
     await waitFor(() => {
       expect(mockStartGlobalSelfDeploySync).toHaveBeenCalledWith({
         sourceHostId: "local",
-        targetHostIds: ["router"],
+        targetHostIds: ["router", "phone"],
         restart: true,
       })
     })

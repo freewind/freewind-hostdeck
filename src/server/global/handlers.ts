@@ -144,7 +144,14 @@ export const createGlobalApp = (
     })
     .openapi(globalRoutes.selfDeployBuild, async (c) => {
       try {
-        const info = await buildLocalSelfDeployBundle()
+        let target: "single" | "android" | "all" = "single"
+        try {
+          const body = c.req.valid("json")
+          if (body?.target) target = body.target
+        } catch {
+          // 兼容无 body 的旧调用方，默认构建 single
+        }
+        const info = await buildLocalSelfDeployBundle(target)
         return c.json(info, 200)
       } catch (error) {
         const mapped = publicSystemError(error)

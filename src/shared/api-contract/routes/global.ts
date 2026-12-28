@@ -20,6 +20,7 @@ import {
   GlobalSpeedtestResultSchema,
   GlobalStoreResponseSchema,
   GlobalToolsResponseSchema,
+  SelfDeployBuildBodySchema,
   SelfDeployJobNullableSchema,
   SelfDeployJobSchema,
   SelfDeployNodeInfoSchema,
@@ -243,7 +244,15 @@ export const globalRoutes = {
     method: "post",
     path: toOpenApiPath(ApiPath.selfDeployBuild),
     tags: ["global"],
-    summary: "在源码仓库主机上构建 dist-router/hostdeck.mjs 单文件包",
+    summary: "在源码仓库主机上构建服务端单文件包或 Android APK",
+    request: {
+      body: {
+        required: false,
+        content: {
+          "application/json": { schema: SelfDeployBuildBodySchema },
+        },
+      },
+    },
     responses: {
       200: {
         description: "构建完成，返回最新节点信息",

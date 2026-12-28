@@ -389,6 +389,14 @@ export const SelfDeployRestartMethodSchema = z.enum([
   "none",
 ])
 
+export const SelfDeployBuildTargetSchema = z.enum(["single", "android", "all"])
+
+export const SelfDeployBuildBodySchema = z.object({
+  target: SelfDeployBuildTargetSchema.default("single"),
+})
+
+export const SelfDeployTargetKindSchema = z.enum(["single", "android"])
+
 export const SelfDeployNodeInfoSchema = z.object({
   /** 进程当前运行的版本号。 */
   version: z.string(),
@@ -408,12 +416,20 @@ export const SelfDeployNodeInfoSchema = z.object({
   bundleBuiltAt: z.number().int().nullable(),
   /** 是否可在该主机执行单文件打包（仅源码仓库主机）。 */
   canBuildBundle: z.boolean(),
-  /** 是否接受在线覆盖并重启（仅 bundle 运行主机且文件可写）。 */
+  /** 是否接受在线覆盖并重启（仅 bundle 运行主机且文件可写，或具备 Root/Shizuku 的 Android 节点）。 */
   canReceiveBundle: z.boolean(),
   /** 重启机制说明。 */
   restartMethod: SelfDeployRestartMethodSchema,
   /** 是否已检测到 systemd 托管环境（INVOCATION_ID）。 */
   managedBySupervisor: z.boolean(),
+  /** 是否可在该主机编译 Android APK（源码仓库主机且检测到 Gradle 与 android 子工程）。 */
+  canBuildAndroid: z.boolean().default(false),
+  androidApkAvailable: z.boolean().default(false),
+  androidApkSize: z.number().int().nonnegative().nullable().default(null),
+  androidApkMtimeMs: z.number().nonnegative().nullable().default(null),
+  androidApkSha256: z.string().nullable().default(null),
+  androidApkVersion: z.string().nullable().default(null),
+  androidApkBuiltAt: z.number().int().nullable().default(null),
 })
 
 export const GlobalSelfDeployHostSchema = z.object({
@@ -465,6 +481,7 @@ export const SelfDeployTargetProgressSchema = z.object({
   hostId: z.string(),
   hostName: z.string(),
   isLocal: z.boolean(),
+  kind: SelfDeployTargetKindSchema.default("single"),
   status: SelfDeployTargetStatusSchema,
   bytesSent: z.number().int().nonnegative(),
   totalBytes: z.number().int().nonnegative().nullable(),

@@ -416,6 +416,8 @@ export const ApiPath = {
   selfDeployInfo: `${API_BASE}/self-deploy/info`,
   selfDeployBuild: `${API_BASE}/self-deploy/build`,
   selfDeployBundle: `${API_BASE}/self-deploy/bundle`,
+  selfDeployAndroidBundle: `${API_BASE}/self-deploy/android-bundle`,
+  androidAgentInstallApk: `${API_BASE}/android/agent/install-apk`,
   /** 常用命令行工具：检测安装状态、版本与一键安装。 */
   toolsOverview: `${API_BASE}/tools/overview`,
   toolsInstall: `${API_BASE}/tools/install`,

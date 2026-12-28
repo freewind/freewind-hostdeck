@@ -34,6 +34,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -365,25 +366,71 @@ class AndroidConsoleCollector(
         if (!privilege.hasElevatedShell()) {
             throw HttpApiException(403, "流式静默安装 APK 需要 Root 或 Shizuku 权限")
         }
+        val expectedSha = req.query("sha256")?.trim()?.lowercase().orEmpty()
+        val isSelfUpdate = req.query("self") == "1"
+        val grant = req.query("grant") == "1"
         val temp = File(context.externalCacheDir ?: context.cacheDir, "upload_${UUID.randomUUID()}.apk")
+        var keepTempForAsync = false
         try {
+            val digest = MessageDigest.getInstance("SHA-256")
             FileOutputStream(temp).use { out ->
                 val buf = ByteArray(64 * 1024)
                 while (true) {
                     val n = req.bodyStream.read(buf)
                     if (n <= 0) break
+                    digest.update(buf, 0, n)
                     out.write(buf, 0, n)
                 }
             }
             if (temp.length() < 1024) throw HttpApiException(400, "上传的 APK 文件无效或过小")
-            val grant = req.query("grant") == "1"
-            val msg = installApkFromPath(temp.absolutePath, replace = true, grantPermissions = grant)
+            val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
+            if (expectedSha.isNotEmpty() && actualSha != expectedSha) {
+                throw HttpApiException(409, "APK SHA-256 校验失败（期望 ${expectedSha.take(8)}，实得 ${actualSha.take(8)}）")
+            }
+
+            val flags = buildString {
+                append("-r ")
+                if (grant) append("-g ")
+            }
+            val quotedPath = PersistentRootShell.shellQuote(temp.absolutePath)
+            val tmpApkPath = "/data/local/tmp/hostdeck-agent-${UUID.randomUUID()}.apk"
+            val quotedTmp = PersistentRootShell.shellQuote(tmpApkPath)
+            // Android 15 system_server 禁止直接读取 sdcardfs 或 stdin fd，中转到 /data/local/tmp 并 chmod 644。
+            // 使用子 shell (exit $_hd_rc) 传递退出码，避免关闭持久 Root Shell 会话。
+            val installCmd = "cp $quotedPath $quotedTmp && chmod 644 $quotedTmp && { pm install $flags$quotedTmp; _hd_rc=\$?; rm -f $quotedTmp; (exit \$_hd_rc); }"
+
+            if (isSelfUpdate) {
+                keepTempForAsync = true
+                val byteCount = temp.length()
+                Thread {
+                    runCatching {
+                        Thread.sleep(400)
+                        privilege.exec(installCmd, timeoutMs = 90_000, minTier = PrivilegeTier.SHIZUKU)
+                    }
+                    runCatching { temp.delete() }
+                }.start()
+                return jsonObj {
+                    put("message", "已触发 Android Agent 静默更新，应用将在几秒内重启")
+                    put("bytes", byteCount)
+                    put("sha256", actualSha)
+                    put("restarting", true)
+                }
+            }
+
+            val res = privilege.exec(installCmd, timeoutMs = 90_000, minTier = PrivilegeTier.SHIZUKU)
+            if (!res.ok || !res.stdout.contains("Success", ignoreCase = true)) {
+                throw HttpApiException(500, res.stderr.ifBlank { res.stdout.ifBlank { "安装 APK 失败" } })
+            }
             return jsonObj {
-                put("message", msg)
+                put("message", "已静默安装 APK：${temp.name}")
                 put("bytes", temp.length())
+                put("sha256", actualSha)
+                put("restarting", false)
             }
         } finally {
-            runCatching { temp.delete() }
+            if (!keepTempForAsync) {
+                runCatching { temp.delete() }
+            }
         }
     }
 

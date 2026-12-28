@@ -1502,12 +1502,15 @@ import type {
   GlobalStoreResponseSchema,
   GlobalToolsHostSchema,
   GlobalToolsResponseSchema,
+  SelfDeployBuildBodySchema,
+  SelfDeployBuildTargetSchema,
   SelfDeployJobNullableSchema,
   SelfDeployJobSchema,
   SelfDeployJobStatusSchema,
   SelfDeployNodeInfoSchema,
   SelfDeployRestartMethodSchema,
   SelfDeployRuntimeModeSchema,
+  SelfDeployTargetKindSchema,
   SelfDeployTargetProgressSchema,
   SelfDeployTargetStatusSchema,
   SpeedtestTransferSchema,
@@ -1556,6 +1559,9 @@ export type GlobalToolsResponse = z.infer<typeof GlobalToolsResponseSchema>
 export type GlobalSpeedtestBody = z.infer<typeof GlobalSpeedtestBodySchema>
 export type SpeedtestTransfer = z.infer<typeof SpeedtestTransferSchema>
 export type GlobalSpeedtestResult = z.infer<typeof GlobalSpeedtestResultSchema>
+export type SelfDeployBuildTarget = z.infer<typeof SelfDeployBuildTargetSchema>
+export type SelfDeployBuildBody = z.input<typeof SelfDeployBuildBodySchema>
+export type SelfDeployTargetKind = z.infer<typeof SelfDeployTargetKindSchema>
 export type SelfDeployRuntimeMode = z.infer<typeof SelfDeployRuntimeModeSchema>
 export type SelfDeployRestartMethod = z.infer<
   typeof SelfDeployRestartMethodSchema

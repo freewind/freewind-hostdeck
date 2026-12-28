@@ -20,6 +20,12 @@ import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import { Checkbox } from "@freewind-ui/primitives/checkbox"
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@freewind-ui/primitives/dropdown-menu"
+import {
   Popover,
   PopoverContent,
   PopoverHeader,
@@ -47,6 +53,7 @@ import { formatBytes } from "@shared/format"
 import { HostIcon } from "@web/components/custom/HostIcon"
 import {
   CheckCircle2,
+  ChevronDown,
   CircleHelp,
   Hammer,
   Loader2,
@@ -72,17 +79,51 @@ const formatBuildTime = (ms: number | null | undefined): string => {
 const shortSha = (sha: string | null | undefined): string | null =>
   sha ? sha.slice(0, 8) : null
 
+const isAndroidHost = (host: GlobalSelfDeployHost): boolean =>
+  host.info?.platform === "android"
+
 const getEffectiveBundleVersion = (host: GlobalSelfDeployHost): string | null =>
   host.info?.bundleVersion ?? host.version
 
 const getEffectiveBundleBuiltAt = (host: GlobalSelfDeployHost): number | null =>
   host.info?.bundleBuiltAt ?? host.builtAt
 
+const hasAnySourceArtifact = (host: GlobalSelfDeployHost): boolean =>
+  Boolean(host.info?.bundleAvailable || host.info?.androidApkAvailable)
+
+const canSourceDeployTo = (
+  source: GlobalSelfDeployHost | null,
+  target: GlobalSelfDeployHost
+): boolean => {
+  if (!source) return false
+  if (isAndroidHost(target)) {
+    return Boolean(source.info?.androidApkAvailable)
+  }
+  return Boolean(source.info?.bundleAvailable)
+}
+
 const isSameAsSource = (
   host: GlobalSelfDeployHost,
   source: GlobalSelfDeployHost | null
 ): boolean => {
-  if (!source?.info?.bundleAvailable) return false
+  if (!source) return false
+
+  if (isAndroidHost(host)) {
+    if (!source.info?.androidApkAvailable) return false
+    const apkVer = source.info.androidApkVersion
+    const apkBuiltAt = source.info.androidApkBuiltAt
+    const versionMatches =
+      !apkVer ||
+      host.version === apkVer ||
+      Boolean(host.version?.startsWith(`${apkVer}+`))
+    const builtAtMatches =
+      apkBuiltAt === null ||
+      host.builtAt === null ||
+      host.builtAt === apkBuiltAt
+    return Boolean(versionMatches && builtAtMatches && (apkVer || apkBuiltAt))
+  }
+
+  if (!source.info?.bundleAvailable) return false
   if (
     host.info?.bundleSha256 &&
     source.info.bundleSha256 &&
@@ -102,6 +143,13 @@ const isSameAsSource = (
     }
   }
   return false
+}
+
+const hostKindLabel = (host: GlobalSelfDeployHost): string => {
+  if (isAndroidHost(host)) return "Android"
+  if (host.info?.runtimeMode === "source") return "源码"
+  if (host.info?.runtimeMode === "bundle") return "单文件"
+  return "—"
 }
 
 const missingSupervisorHint = (host: GlobalSelfDeployHost): string => {
@@ -226,11 +274,11 @@ export const GlobalDeployPage = () => {
   const [restartAfterSync, setRestartAfterSync] = useState(true)
   const [confirmOpen, setConfirmOpen] = useState(false)
 
-  // 自动选择最新且具备单文件包的节点作为默认源
+  // 自动选择最新且具备可分发产物（单文件或 Android APK）的节点作为默认源
   const eligibleSources = useMemo(
     () =>
       hosts.filter(
-        (host) => host.reachable && host.supported && host.info?.bundleAvailable
+        (host) => host.reachable && host.supported && hasAnySourceArtifact(host)
       ),
     [hosts]
   )
@@ -243,8 +291,16 @@ export const GlobalDeployPage = () => {
     }
     return (
       [...eligibleSources].sort((a, b) => {
-        const aTime = getEffectiveBundleBuiltAt(a) ?? a.info?.bundleMtimeMs ?? 0
-        const bTime = getEffectiveBundleBuiltAt(b) ?? b.info?.bundleMtimeMs ?? 0
+        const aTime =
+          getEffectiveBundleBuiltAt(a) ??
+          a.info?.bundleMtimeMs ??
+          a.info?.androidApkBuiltAt ??
+          0
+        const bTime =
+          getEffectiveBundleBuiltAt(b) ??
+          b.info?.bundleMtimeMs ??
+          b.info?.androidApkBuiltAt ??
+          0
         return bTime - aTime
       })[0] ?? null
     )
@@ -259,9 +315,10 @@ export const GlobalDeployPage = () => {
           host.id !== effectiveSourceHostId &&
           host.reachable &&
           host.supported &&
-          host.info?.canReceiveBundle
+          host.info?.canReceiveBundle &&
+          canSourceDeployTo(selectedSource, host)
       ),
-    [hosts, effectiveSourceHostId]
+    [hosts, effectiveSourceHostId, selectedSource]
   )
 
   const validTargetIds = useMemo(() => {
@@ -279,6 +336,11 @@ export const GlobalDeployPage = () => {
     () => eligibleTargets.filter((host) => validTargetIds.includes(host.id)),
     [eligibleTargets, validTargetIds]
   )
+
+  const selectedSingleCount = selectedTargets.filter(
+    (h) => !isAndroidHost(h)
+  ).length
+  const selectedAndroidCount = selectedTargets.length - selectedSingleCount
 
   const progressByHostId = useMemo(() => {
     const map = new Map<string, SelfDeployTargetProgress>()
@@ -365,13 +427,21 @@ export const GlobalDeployPage = () => {
           />
           <PopoverContent align="start" className="w-80 text-xs">
             <PopoverHeader>
-              <PopoverTitle>单文件跨主机部署说明</PopoverTitle>
+              <PopoverTitle>两种部署模式</PopoverTitle>
             </PopoverHeader>
-            <p className="leading-5 text-muted-foreground">
-              从一台具备 <span className="font-mono">hostdeck.mjs</span>{" "}
-              的源主机同步到其他单文件运行主机；文件经 SHA-256
-              校验并原子替换后按需重启。源码运行的主机仅可作为源，不接受覆盖。
-            </p>
+            <div className="space-y-2 leading-5 text-muted-foreground">
+              <p>
+                <strong className="text-foreground">单文件模式：</strong>
+                已有 <span className="font-mono">hostdeck.mjs</span> 的节点，
+                可直接作为源同步到其他单文件节点。
+              </p>
+              <p>
+                <strong className="text-foreground">源码编译模式：</strong>
+                含源代码的节点可编译服务端单文件与 Android APK（需本机
+                Gradle），然后一次同步部署到所有目标主机（Android 需 Root 或
+                Shizuku 静默更新）。
+              </p>
+            </div>
           </PopoverContent>
         </Popover>
         <div className="ml-auto flex flex-wrap gap-2">
@@ -443,6 +513,7 @@ export const GlobalDeployPage = () => {
                   <TableHeader>
                     <TableRow className="hover:bg-transparent">
                       <TableHead>主机</TableHead>
+                      <TableHead>形态</TableHead>
                       <TableHead>状态</TableHead>
                       <TableHead>当前版本</TableHead>
                       <TableHead className="text-right">① 源主机</TableHead>
@@ -452,17 +523,29 @@ export const GlobalDeployPage = () => {
                   <TableBody>
                     {hosts.map((host) => {
                       const info = host.info
+                      const android = isAndroidHost(host)
                       const isSource = effectiveSourceHostId === host.id
+                      const canBuildSingle = Boolean(info?.canBuildBundle)
+                      const canBuildAndroid = Boolean(info?.canBuildAndroid)
+                      const canBuildAny = canBuildSingle || canBuildAndroid
+                      const isBuildingThis =
+                        buildMutation.isPending &&
+                        buildMutation.variables?.hostId === host.id
                       const canBeSource = Boolean(
                         host.reachable &&
                           host.supported &&
-                          info?.bundleAvailable
+                          hasAnySourceArtifact(host)
+                      )
+                      const sourceHasArtifact = canSourceDeployTo(
+                        selectedSource,
+                        host
                       )
                       const canBeTarget = Boolean(
                         !isSource &&
                           host.reachable &&
                           host.supported &&
-                          info?.canReceiveBundle
+                          info?.canReceiveBundle &&
+                          sourceHasArtifact
                       )
                       const targetChecked = validTargetIds.includes(host.id)
                       const sameAsSource =
@@ -480,13 +563,11 @@ export const GlobalDeployPage = () => {
                       const hostTooltip = [
                         host.isLocal ? "本机" : host.hostAddress,
                         host.relayOrigin ? "经中转" : null,
-                        info?.runtimeMode === "source"
-                          ? "源码运行"
-                          : info?.runtimeMode === "bundle"
-                            ? "单文件运行"
-                            : null,
                         info?.bundleSha256
-                          ? `SHA-256: ${shortSha(info.bundleSha256)}`
+                          ? `单文件 SHA-256: ${shortSha(info.bundleSha256)}`
+                          : null,
+                        info?.androidApkSha256
+                          ? `APK SHA-256: ${shortSha(info.androidApkSha256)}`
                           : null,
                       ]
                         .filter(Boolean)
@@ -527,6 +608,12 @@ export const GlobalDeployPage = () => {
                           </TableCell>
 
                           <TableCell className="whitespace-nowrap">
+                            <Badge variant="outline">
+                              {hostKindLabel(host)}
+                            </Badge>
+                          </TableCell>
+
+                          <TableCell className="whitespace-nowrap">
                             {unavailable ? (
                               <Badge variant="outline">
                                 {!host.reachable ? "不可达" : "未支持"}
@@ -542,14 +629,25 @@ export const GlobalDeployPage = () => {
                                   </Badge>
                                 ) : null}
                               </div>
+                            ) : android && !info?.canReceiveBundle ? (
+                              <span className="text-xs text-muted-foreground">
+                                需 Root/Shizuku
+                              </span>
+                            ) : selectedSource && !sourceHasArtifact ? (
+                              <span className="text-xs text-muted-foreground">
+                                {android ? "源无 APK" : "源无单文件"}
+                              </span>
                             ) : sameAsSource ? (
                               <Badge variant="outline">已同步</Badge>
                             ) : info?.runtimeMode === "source" ? (
-                              <Badge variant="outline">源码</Badge>
+                              <span className="text-xs text-muted-foreground">
+                                仅作源
+                              </span>
                             ) : selectedSource ? (
                               <div className="flex items-center gap-1.5">
                                 <Badge variant="secondary">待更新</Badge>
-                                {info?.runtimeMode === "bundle" &&
+                                {!android &&
+                                info?.runtimeMode === "bundle" &&
                                 !info.managedBySupervisor ? (
                                   <span className="text-xs text-muted-foreground">
                                     {missingSupervisorHint(host)}
@@ -592,29 +690,111 @@ export const GlobalDeployPage = () => {
 
                           <TableCell className="whitespace-nowrap text-right">
                             <div className="inline-flex items-center gap-1.5">
-                              {info?.canBuildBundle ? (
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  disabled={
-                                    buildMutation.isPending || isJobRunning
-                                  }
-                                  onClick={() => buildMutation.mutate(host.id)}
-                                >
-                                  {buildMutation.isPending &&
-                                  buildMutation.variables === host.id ? (
-                                    <Loader2
-                                      className="size-3.5 animate-spin"
-                                      aria-hidden="true"
-                                    />
-                                  ) : (
-                                    <Hammer
-                                      className="size-3.5"
-                                      aria-hidden="true"
-                                    />
-                                  )}
-                                  {info.bundleAvailable ? "重建" : "构建"}
-                                </Button>
+                              {canBuildAny ? (
+                                canBuildSingle && canBuildAndroid ? (
+                                  <DropdownMenu>
+                                    <DropdownMenuTrigger
+                                      render={
+                                        <Button
+                                          size="sm"
+                                          variant="ghost"
+                                          disabled={
+                                            buildMutation.isPending ||
+                                            isJobRunning
+                                          }
+                                        />
+                                      }
+                                    >
+                                      {isBuildingThis ? (
+                                        <Loader2
+                                          className="size-3.5 animate-spin"
+                                          aria-hidden="true"
+                                        />
+                                      ) : (
+                                        <Hammer
+                                          className="size-3.5"
+                                          aria-hidden="true"
+                                        />
+                                      )}
+                                      编译
+                                      <ChevronDown
+                                        className="size-3"
+                                        aria-hidden="true"
+                                      />
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end">
+                                      <DropdownMenuItem
+                                        onClick={() =>
+                                          buildMutation.mutate({
+                                            hostId: host.id,
+                                            target: "all",
+                                          })
+                                        }
+                                      >
+                                        编译全部（服务端 + Android）
+                                      </DropdownMenuItem>
+                                      <DropdownMenuItem
+                                        onClick={() =>
+                                          buildMutation.mutate({
+                                            hostId: host.id,
+                                            target: "single",
+                                          })
+                                        }
+                                      >
+                                        {info?.bundleAvailable
+                                          ? "重建服务端单文件"
+                                          : "编译服务端单文件"}
+                                      </DropdownMenuItem>
+                                      <DropdownMenuItem
+                                        onClick={() =>
+                                          buildMutation.mutate({
+                                            hostId: host.id,
+                                            target: "android",
+                                          })
+                                        }
+                                      >
+                                        {info?.androidApkAvailable
+                                          ? "重建 Android APK"
+                                          : "编译 Android APK"}
+                                      </DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                  </DropdownMenu>
+                                ) : (
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    disabled={
+                                      buildMutation.isPending || isJobRunning
+                                    }
+                                    onClick={() =>
+                                      buildMutation.mutate({
+                                        hostId: host.id,
+                                        target: canBuildAndroid
+                                          ? "android"
+                                          : "single",
+                                      })
+                                    }
+                                  >
+                                    {isBuildingThis ? (
+                                      <Loader2
+                                        className="size-3.5 animate-spin"
+                                        aria-hidden="true"
+                                      />
+                                    ) : (
+                                      <Hammer
+                                        className="size-3.5"
+                                        aria-hidden="true"
+                                      />
+                                    )}
+                                    {canBuildAndroid
+                                      ? info?.androidApkAvailable
+                                        ? "重建 APK"
+                                        : "编译 APK"
+                                      : info?.bundleAvailable
+                                        ? "重建"
+                                        : "构建"}
+                                  </Button>
+                                )
                               ) : null}
                               {canBeSource ? (
                                 <Button
@@ -633,7 +813,7 @@ export const GlobalDeployPage = () => {
                                     "设为源"
                                   )}
                                 </Button>
-                              ) : !info?.canBuildBundle ? (
+                              ) : !canBuildAny ? (
                                 <span className="text-xs text-muted-foreground">
                                   —
                                 </span>
@@ -673,7 +853,7 @@ export const GlobalDeployPage = () => {
               <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/20 px-3 py-2">
                 <div className="text-xs text-muted-foreground">
                   {!selectedSource ? (
-                    <span>① 请先在表中点击「构建」或「设为源」</span>
+                    <span>① 请先在表中点击「编译」或「设为源」</span>
                   ) : validTargetIds.length === 0 ? (
                     <span>
                       源：
@@ -695,7 +875,10 @@ export const GlobalDeployPage = () => {
                       <strong className="text-foreground">
                         {validTargetIds.length}
                       </strong>{" "}
-                      台目标
+                      台
+                      {selectedSingleCount > 0 && selectedAndroidCount > 0
+                        ? `（服务端 ${selectedSingleCount} · Android ${selectedAndroidCount}）`
+                        : ""}
                     </span>
                   )}
                 </div>
@@ -749,26 +932,48 @@ export const GlobalDeployPage = () => {
                     <AlertDialogContent>
                       <AlertDialogHeader>
                         <AlertDialogTitle>
-                          确认同步 hostdeck.mjs 到 {selectedTargets.length}{" "}
-                          台主机？
+                          确认部署到 {selectedTargets.length} 台主机？
                         </AlertDialogTitle>
-                        <AlertDialogDescription>
-                          源主机：{selectedSource?.name}（
-                          {selectedSource
-                            ? (getEffectiveBundleVersion(selectedSource) ??
-                              "未记录版本")
-                            : "—"}
-                          {selectedSource?.info?.bundleSha256
-                            ? `，SHA-256 ${shortSha(selectedSource.info.bundleSha256)}`
-                            : ""}
-                          {selectedSource?.info?.bundleSize
-                            ? `，${formatBytes(selectedSource.info.bundleSize)}`
-                            : ""}
-                          ）。目标主机：
-                          {selectedTargets.map((t) => t.name).join("、")}。
-                          {restartAfterSync
-                            ? "文件通过 SHA-256 校验并原子替换后，目标主机将依次优雅退出并由进程守护拉起，期间连接会短暂中断。"
-                            : "本次仅替换目标主机的 hostdeck.mjs 文件，不自动重启进程。"}
+                        <AlertDialogDescription className="space-y-1.5">
+                          <span className="block">
+                            源主机：
+                            <strong>{selectedSource?.name}</strong>
+                          </span>
+                          {selectedSingleCount > 0 && selectedSource?.info ? (
+                            <span className="block">
+                              服务端包：
+                              {getEffectiveBundleVersion(selectedSource) ??
+                                "未记录版本"}
+                              {selectedSource.info.bundleSha256
+                                ? ` · SHA-256 ${shortSha(selectedSource.info.bundleSha256)}`
+                                : ""}
+                              {selectedSource.info.bundleSize
+                                ? ` · ${formatBytes(selectedSource.info.bundleSize)}`
+                                : ""}
+                            </span>
+                          ) : null}
+                          {selectedAndroidCount > 0 && selectedSource?.info ? (
+                            <span className="block">
+                              Android APK：
+                              {selectedSource.info.androidApkVersion ??
+                                "未记录版本"}
+                              {selectedSource.info.androidApkSha256
+                                ? ` · SHA-256 ${shortSha(selectedSource.info.androidApkSha256)}`
+                                : ""}
+                              {selectedSource.info.androidApkSize
+                                ? ` · ${formatBytes(selectedSource.info.androidApkSize)}`
+                                : ""}
+                            </span>
+                          ) : null}
+                          <span className="block">
+                            目标主机：
+                            {selectedTargets.map((t) => t.name).join("、")}。
+                          </span>
+                          <span className="block">
+                            {restartAfterSync
+                              ? "文件校验替换后将自动重启目标主机（期间连接短暂中断）。"
+                              : "服务端节点本次仅替换文件不重启；Android 静默覆盖安装后会自动重启。"}
+                          </span>
                         </AlertDialogDescription>
                       </AlertDialogHeader>
                       <div className="flex items-center gap-2 py-2">
@@ -783,7 +988,7 @@ export const GlobalDeployPage = () => {
                           htmlFor="self-deploy-restart-toggle"
                           className="cursor-pointer text-sm select-none"
                         >
-                          同步完成后自动重启目标主机
+                          同步完成后自动重启服务端目标主机
                         </label>
                       </div>
                       <AlertDialogFooter>
@@ -795,8 +1000,8 @@ export const GlobalDeployPage = () => {
                           {syncMutation.isPending
                             ? "正在启动…"
                             : restartAfterSync
-                              ? "开始同步并重启"
-                              : "开始同步文件"}
+                              ? "开始部署并重启"
+                              : "开始部署"}
                         </AlertDialogAction>
                       </AlertDialogFooter>
                     </AlertDialogContent>

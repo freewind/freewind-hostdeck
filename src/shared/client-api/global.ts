@@ -16,6 +16,7 @@ import type {
   GlobalSpeedtestResult,
   GlobalStoreResponse,
   GlobalToolsResponse,
+  SelfDeployBuildTarget,
   SelfDeployJob,
   SelfDeployJobNullable,
   SelfDeployNodeInfo,
@@ -103,11 +104,12 @@ export const fetchSelfDeployJob = async (
   )
 
 export const buildSelfDeployBundleOnHost = async (
-  hostId: string
+  hostId: string,
+  target: SelfDeployBuildTarget = "single"
 ): Promise<SelfDeployNodeInfo> => {
   const targetApi = createDomainClient<"global">(hostId)
   return unwrapResponse<SelfDeployNodeInfo>(
-    await targetApi.api["self-deploy"].build.$post()
+    await targetApi.api["self-deploy"].build.$post({ json: { target } })
   )
 }
 
