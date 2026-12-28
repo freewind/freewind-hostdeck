@@ -17,7 +17,6 @@ import {
 } from "@freewind-ui/primitives/select"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { Spinner } from "@freewind-ui/primitives/spinner"
-import { StatusDot } from "@freewind-ui/primitives/status-dot"
 import { Table, TableBody, TableHeader } from "@freewind-ui/primitives/table"
 import type {
   GlobalToolsHost,
@@ -32,13 +31,12 @@ import {
   TOOL_CATEGORY_ORDER,
   TOOL_PACKAGE_MANAGER_LABELS,
 } from "@shared/tools"
+import { HostIcon } from "@web/components/custom/HostIcon"
 import {
   ArrowUpRight,
   CheckCircle2,
   Download,
-  Laptop,
   Search,
-  Server,
   TriangleAlert,
   Wrench,
 } from "lucide-react"
@@ -336,20 +334,10 @@ export const GlobalToolsPage = ({
                             className="flex w-full cursor-pointer flex-col items-start gap-1 text-left hover:text-primary"
                           >
                             <span className="flex items-center gap-1.5 font-semibold">
-                              <StatusDot
-                                role="img"
-                                tone={
-                                  host.reachable && !host.error
-                                    ? "success"
-                                    : "destructive"
-                                }
-                                aria-label={host.reachable ? "在线" : "不可达"}
+                              <HostIcon
+                                isLocal={host.isLocal}
+                                offline={!host.reachable || Boolean(host.error)}
                               />
-                              {host.isLocal ? (
-                                <Laptop className="size-3.5 shrink-0 text-muted-foreground" />
-                              ) : (
-                                <Server className="size-3.5 shrink-0 text-muted-foreground" />
-                              )}
                               <span className="truncate">{host.name}</span>
                               <ArrowUpRight className="size-3 shrink-0 text-muted-foreground" />
                             </span>

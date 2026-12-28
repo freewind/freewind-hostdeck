@@ -9,18 +9,11 @@ import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import { Input } from "@freewind-ui/primitives/input"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
-import { StatusDot } from "@freewind-ui/primitives/status-dot"
 import { Table, TableBody, TableHeader } from "@freewind-ui/primitives/table"
 import type { GlobalServiceEntry } from "@shared/api-contract"
 import type { FeatureKey } from "@shared/features"
-import {
-  Activity,
-  ArrowUpRight,
-  Laptop,
-  Search,
-  Server,
-  TriangleAlert,
-} from "lucide-react"
+import { HostIcon } from "@web/components/custom/HostIcon"
+import { Activity, ArrowUpRight, Search, TriangleAlert } from "lucide-react"
 import { useMemo, useState } from "react"
 import {
   formatSampleTime,
@@ -228,20 +221,10 @@ export const GlobalServicesPage = ({
                           className="flex w-full cursor-pointer flex-col items-start gap-1 text-left hover:text-primary"
                         >
                           <span className="flex items-center gap-1.5 font-semibold">
-                            <StatusDot
-                              role="img"
-                              tone={
-                                host.reachable && !host.error
-                                  ? "success"
-                                  : "destructive"
-                              }
-                              aria-label={host.reachable ? "在线" : "不可达"}
+                            <HostIcon
+                              isLocal={host.isLocal}
+                              offline={!host.reachable || Boolean(host.error)}
                             />
-                            {host.isLocal ? (
-                              <Laptop className="size-3.5 shrink-0 text-muted-foreground" />
-                            ) : (
-                              <Server className="size-3.5 shrink-0 text-muted-foreground" />
-                            )}
                             <span className="truncate">{host.name}</span>
                             <ArrowUpRight className="size-3 shrink-0 text-muted-foreground" />
                           </span>

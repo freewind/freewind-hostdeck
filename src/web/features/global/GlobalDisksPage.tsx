@@ -8,7 +8,6 @@ import {
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
-import { StatusDot } from "@freewind-ui/primitives/status-dot"
 import { Table, TableBody, TableHeader } from "@freewind-ui/primitives/table"
 import type { GlobalHostDisk, GlobalHostSnapshot } from "@shared/api-contract"
 import type { FeatureKey } from "@shared/features"
@@ -302,15 +301,11 @@ export const GlobalDisksPage = ({
                         className={`${MATRIX_COL_TH_CLASS} min-w-52`}
                       >
                         <div className="flex items-center gap-1.5 whitespace-nowrap">
-                          <StatusDot
-                            role="img"
-                            tone={host.reachable ? "success" : "destructive"}
-                            aria-label={host.reachable ? "在线" : "不可达"}
-                          />
                           <HostIcon
                             icon={host.icon}
                             iconColor={host.iconColor}
                             isLocal={host.isLocal}
+                            offline={!host.reachable}
                             className="size-3.5 shrink-0"
                           />
                           <span className="font-semibold text-foreground">

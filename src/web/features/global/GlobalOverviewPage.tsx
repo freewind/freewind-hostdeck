@@ -15,7 +15,6 @@ import {
   CardTitle,
 } from "@freewind-ui/primitives/card"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
-import { StatusDot } from "@freewind-ui/primitives/status-dot"
 import {
   Table,
   TableBody,
@@ -160,15 +159,11 @@ const HostMobileCard = ({
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 space-y-0.5">
           <div className="flex items-center gap-2">
-            <StatusDot
-              role="img"
-              tone={host.reachable ? "success" : "destructive"}
-              aria-label={host.reachable ? "在线" : "不可达"}
-            />
             <HostIcon
               icon={host.icon}
               iconColor={host.iconColor}
               isLocal={host.isLocal}
+              offline={!host.reachable}
             />
             <span className="truncate text-sm font-medium">{host.name}</span>
             {host.isLocal ? <Badge variant="secondary">本机</Badge> : null}
@@ -521,19 +516,11 @@ export const GlobalOverviewPage = ({
                             <TableCell>
                               <div className="flex flex-col gap-0.5">
                                 <div className="flex items-center gap-2">
-                                  <StatusDot
-                                    role="img"
-                                    tone={
-                                      host.reachable ? "success" : "destructive"
-                                    }
-                                    aria-label={
-                                      host.reachable ? "在线" : "不可达"
-                                    }
-                                  />
                                   <HostIcon
                                     icon={host.icon}
                                     iconColor={host.iconColor}
                                     isLocal={host.isLocal}
+                                    offline={!host.reachable}
                                   />
                                   <span className="font-medium">
                                     {host.name}

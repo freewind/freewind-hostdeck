@@ -25,7 +25,6 @@ import {
 } from "@freewind-ui/primitives/select"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { Spinner } from "@freewind-ui/primitives/spinner"
-import { StatusDot } from "@freewind-ui/primitives/status-dot"
 import { Table, TableBody, TableHeader } from "@freewind-ui/primitives/table"
 import type {
   GlobalStoreHost,
@@ -40,6 +39,7 @@ import {
 } from "@shared/client-api"
 import type { FeatureKey } from "@shared/features"
 import { describeError, formatBytes } from "@shared/format"
+import { HostIcon } from "@web/components/custom/HostIcon"
 import {
   AppWindow,
   ArrowDownToLine,
@@ -47,9 +47,7 @@ import {
   CheckCircle2,
   ExternalLink,
   Globe,
-  Laptop,
   Search,
-  Server,
   Smartphone,
   Store,
   Terminal,
@@ -111,31 +109,6 @@ const renderKindIcon = (kind: StoreAppKind) => {
     case "web":
       return <Globe className="size-3.5 shrink-0" aria-hidden="true" />
   }
-}
-
-const renderHostIcon = (host: GlobalStoreHost) => {
-  if (host.localStatus?.platform === "android") {
-    return (
-      <Smartphone
-        className="size-3.5 shrink-0 text-muted-foreground"
-        aria-hidden="true"
-      />
-    )
-  }
-  if (host.isLocal) {
-    return (
-      <Laptop
-        className="size-3.5 shrink-0 text-muted-foreground"
-        aria-hidden="true"
-      />
-    )
-  }
-  return (
-    <Server
-      className="size-3.5 shrink-0 text-muted-foreground"
-      aria-hidden="true"
-    />
-  )
 }
 
 const isUnknownOutcomeError = (error: unknown): boolean => {
@@ -789,18 +762,17 @@ export const GlobalStorePage = ({
                                   }
                                   className="flex min-w-0 cursor-pointer items-center gap-1 font-semibold hover:text-primary"
                                 >
-                                  <StatusDot
-                                    role="img"
-                                    tone={
-                                      host.reachable && !host.error
-                                        ? "success"
-                                        : "destructive"
+                                  <HostIcon
+                                    icon={
+                                      host.localStatus?.platform === "android"
+                                        ? "smartphone"
+                                        : undefined
                                     }
-                                    aria-label={
-                                      host.reachable ? "在线" : "不可达"
+                                    isLocal={host.isLocal}
+                                    offline={
+                                      !host.reachable || Boolean(host.error)
                                     }
                                   />
-                                  {renderHostIcon(host)}
                                   <span className="truncate">{host.name}</span>
                                   <ArrowUpRight className="size-3 shrink-0 text-muted-foreground" />
                                 </button>

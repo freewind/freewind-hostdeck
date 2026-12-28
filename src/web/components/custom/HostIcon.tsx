@@ -272,6 +272,8 @@ export const HostIcon = ({
   return (
     <span
       data-slot="host-icon-offline"
+      role="img"
+      aria-label="离线"
       className="relative inline-flex shrink-0 items-center justify-center"
     >
       <Icon

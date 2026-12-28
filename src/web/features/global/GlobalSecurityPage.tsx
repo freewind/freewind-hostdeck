@@ -8,7 +8,6 @@ import {
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
-import { StatusDot } from "@freewind-ui/primitives/status-dot"
 import { Table, TableBody, TableHeader } from "@freewind-ui/primitives/table"
 import type { GlobalHostSnapshot } from "@shared/api-contract"
 import type { FeatureKey } from "@shared/features"
@@ -333,15 +332,11 @@ export const GlobalSecurityPage = ({
                           className="flex w-full cursor-pointer flex-col items-start gap-1 text-left hover:text-primary"
                         >
                           <span className="flex items-center gap-1.5 font-semibold">
-                            <StatusDot
-                              role="img"
-                              tone={host.reachable ? "success" : "destructive"}
-                              aria-label={host.reachable ? "在线" : "不可达"}
-                            />
                             <HostIcon
                               icon={host.icon}
                               iconColor={host.iconColor}
                               isLocal={host.isLocal}
+                              offline={!host.reachable}
                             />
                             <span className="truncate">{host.name}</span>
                             <ArrowUpRight className="size-3 shrink-0 text-muted-foreground" />
