@@ -17,18 +17,18 @@ import {
 } from "@freewind-ui/primitives/field"
 import { Input } from "@freewind-ui/primitives/input"
 import { Textarea } from "@freewind-ui/primitives/textarea"
-import type { ProxyExit, UpsertProxyExitBody } from "@shared/api-contract"
-import { PROXY_EXIT_ID_PATTERN } from "@shared/api-contract/schemas/proxy-exits"
+import type { ProxyLine, UpsertProxyLineBody } from "@shared/api-contract"
+import { PROXY_LINE_ID_PATTERN } from "@shared/api-contract/schemas/proxy-lines"
 import { describeError } from "@shared/format"
 import { useState } from "react"
 
-const ProxyExitDialogForm = (props: {
-  editing: ProxyExit | null
+const ProxyLineDialogForm = (props: {
+  editing: ProxyLine | null
   availableTargets: readonly string[]
   suggestedPort: number
   isPending: boolean
   onClose: () => void
-  onSubmit: (body: UpsertProxyExitBody) => Promise<void>
+  onSubmit: (body: UpsertProxyLineBody) => Promise<void>
 }) => {
   const { editing, availableTargets, suggestedPort } = props
   const isEditing = editing !== null
@@ -46,8 +46,8 @@ const ProxyExitDialogForm = (props: {
     event.preventDefault()
     setErrorMsg(null)
     const cleanId = id.trim()
-    if (!PROXY_EXIT_ID_PATTERN.test(cleanId)) {
-      setErrorMsg("出口 ID 仅允许小写字母、数字与连字符（1–32 位）")
+    if (!PROXY_LINE_ID_PATTERN.test(cleanId)) {
+      setErrorMsg("线路 ID 仅允许小写字母、数字与连字符（1–32 位）")
       return
     }
     const portNum = Number(port)
@@ -56,7 +56,7 @@ const ProxyExitDialogForm = (props: {
       return
     }
     if (!name.trim()) {
-      setErrorMsg("请输入出口名称")
+      setErrorMsg("请输入线路名称")
       return
     }
     if (!engineTarget.trim()) {
@@ -81,15 +81,15 @@ const ProxyExitDialogForm = (props: {
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{isEditing ? "编辑代理出口" : "新增代理出口"}</DialogTitle>
+        <DialogTitle>{isEditing ? "编辑代理线路" : "新增代理线路"}</DialogTitle>
         <DialogDescription>
-          上层浏览器与账号只认「出口 ID」和固定 socks5
+          上层浏览器与账号只认「线路 ID」和固定 socks5
           端口，底层策略组可随时调整而不影响业务。
         </DialogDescription>
       </DialogHeader>
       <DialogBody>
         <form
-          id="hd-proxy-exit-form"
+          id="hd-proxy-line-form"
           onSubmit={(e) => void handleSubmit(e)}
           className="flex flex-col gap-4"
         >
@@ -97,9 +97,9 @@ const ProxyExitDialogForm = (props: {
           <FieldGroup>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field>
-                <FieldLabel htmlFor="exit-id">出口 ID</FieldLabel>
+                <FieldLabel htmlFor="line-id">线路 ID</FieldLabel>
                 <Input
-                  id="exit-id"
+                  id="line-id"
                   value={id}
                   disabled={isEditing}
                   onChange={(e) => setId(e.target.value)}
@@ -108,9 +108,9 @@ const ProxyExitDialogForm = (props: {
                 <FieldDescription>稳定语义标识，不带引擎名</FieldDescription>
               </Field>
               <Field>
-                <FieldLabel htmlFor="exit-port">本地监听端口</FieldLabel>
+                <FieldLabel htmlFor="line-port">本地监听端口</FieldLabel>
                 <Input
-                  id="exit-port"
+                  id="line-port"
                   type="number"
                   min={1024}
                   max={65535}
@@ -121,24 +121,24 @@ const ProxyExitDialogForm = (props: {
               </Field>
             </div>
             <Field>
-              <FieldLabel htmlFor="exit-name">显示名称</FieldLabel>
+              <FieldLabel htmlFor="line-name">显示名称</FieldLabel>
               <Input
-                id="exit-name"
+                id="line-name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="如 美国独享 VPS / 日本节点"
               />
             </Field>
             <Field>
-              <FieldLabel htmlFor="exit-target">底层绑定线路</FieldLabel>
+              <FieldLabel htmlFor="line-target">底层绑定线路</FieldLabel>
               <Input
-                id="exit-target"
-                list="hd-proxy-exit-targets"
+                id="line-target"
+                list="hd-proxy-line-targets"
                 value={engineTarget}
                 onChange={(e) => setEngineTarget(e.target.value)}
                 placeholder="如 线路-美国VPS / AI美国"
               />
-              <datalist id="hd-proxy-exit-targets">
+              <datalist id="hd-proxy-line-targets">
                 {availableTargets.map((target) => (
                   <option key={target} value={target} />
                 ))}
@@ -149,9 +149,9 @@ const ProxyExitDialogForm = (props: {
               </FieldDescription>
             </Field>
             <Field>
-              <FieldLabel htmlFor="exit-desc">备注</FieldLabel>
+              <FieldLabel htmlFor="line-desc">备注</FieldLabel>
               <Textarea
-                id="exit-desc"
+                id="line-desc"
                 rows={2}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
@@ -167,29 +167,29 @@ const ProxyExitDialogForm = (props: {
         </Button>
         <Button
           type="submit"
-          form="hd-proxy-exit-form"
+          form="hd-proxy-line-form"
           disabled={props.isPending}
         >
-          {props.isPending ? "保存中…" : "保存出口"}
+          {props.isPending ? "保存中…" : "保存线路"}
         </Button>
       </DialogFooter>
     </>
   )
 }
 
-export const ProxyExitDialog = (props: {
+export const ProxyLineDialog = (props: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  editing: ProxyExit | null
+  editing: ProxyLine | null
   availableTargets: readonly string[]
   suggestedPort: number
   isPending: boolean
-  onSubmit: (body: UpsertProxyExitBody) => Promise<void>
+  onSubmit: (body: UpsertProxyLineBody) => Promise<void>
 }) => (
   <Dialog open={props.open} onOpenChange={props.onOpenChange}>
     <DialogContent className="sm:max-w-lg">
       {props.open ? (
-        <ProxyExitDialogForm
+        <ProxyLineDialogForm
           key={props.editing?.id ?? `new-${props.suggestedPort}`}
           editing={props.editing}
           availableTargets={props.availableTargets}

@@ -1,16 +1,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { fetchProxyExits } from "./proxy-exits"
+import { fetchProxyLines } from "./proxy-lines"
 
-describe("proxy-exits client-api", () => {
+describe("proxy-lines client-api", () => {
   afterEach(() => {
     vi.unstubAllGlobals()
   })
 
   it("通过 unwrapResponse 正确解析 fetch 返回的 Response JSON body", async () => {
     const payload = {
-      exits: [],
+      lines: [],
       conflicts: [],
-      availableTargets: ["exit-us-vps"],
+      availableTargets: ["line-us-vps"],
       engineSupported: true,
       publicHost: "192.168.1.2",
       activeProfileId: "aaa",
@@ -27,7 +27,7 @@ describe("proxy-exits client-api", () => {
       )
     )
 
-    const result = await fetchProxyExits()
+    const result = await fetchProxyLines()
     expect(result).toEqual(payload)
   })
 })

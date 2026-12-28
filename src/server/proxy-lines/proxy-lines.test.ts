@@ -1,43 +1,43 @@
 import { describe, expect, it } from "vitest"
 import { parseCloudflareTrace, parseCurlCheckOutput } from "./service"
 import {
-  findProxyExitConflicts,
-  ProxyExitsStore,
+  findProxyLineConflicts,
+  ProxyLinesStore,
   renderMihomoListeners,
 } from "./store"
 
-describe("ProxyExitsStore", () => {
-  it("创建、更新、删除出口并拒绝端口冲突与保留端口", () => {
-    const store = new ProxyExitsStore(":memory:")
+describe("ProxyLinesStore", () => {
+  it("创建、更新、删除线路并拒绝端口冲突与保留端口", () => {
+    const store = new ProxyLinesStore(":memory:")
 
-    const first = store.upsertExit({
+    const first = store.upsertLine({
       id: "us-vps",
       name: "美国独享 VPS",
       port: 10001,
       protocol: "socks5",
-      engineTarget: "exit-us-vps",
+      engineTarget: "line-us-vps",
       description: "主力",
     })
     expect(first.port).toBe(10001)
 
     expect(() =>
-      store.upsertExit({
+      store.upsertLine({
         id: "jp",
         name: "日本",
         port: 10001,
         protocol: "socks5",
-        engineTarget: "exit-jp",
+        engineTarget: "line-jp",
         description: "",
       })
-    ).toThrow(/已被出口/)
+    ).toThrow(/已被线路/)
 
     expect(() =>
-      store.upsertExit({
+      store.upsertLine({
         id: "bad-port",
         name: "保留端口",
         port: 7897,
         protocol: "socks5",
-        engineTarget: "exit-us-vps",
+        engineTarget: "line-us-vps",
         description: "",
       })
     ).toThrow(/保留端口/)
@@ -53,10 +53,10 @@ describe("ProxyExitsStore", () => {
       checkedAt: 1_700_000_000,
       error: null,
     })
-    expect(store.getExit("us-vps")?.lastIp).toBe("144.225.35.14")
+    expect(store.getLine("us-vps")?.lastIp).toBe("144.225.35.14")
 
     // 修改绑定策略组后应清空旧探测 IP，防止过期 IP 误导
-    const updated = store.upsertExit({
+    const updated = store.upsertLine({
       id: "us-vps",
       name: "美国独享 VPS",
       port: 10001,
@@ -66,12 +66,12 @@ describe("ProxyExitsStore", () => {
     })
     expect(updated.lastIp).toBeNull()
 
-    expect(store.deleteExit("us-vps")).toBe(true)
-    expect(store.deleteExit("us-vps")).toBe(false)
+    expect(store.deleteLine("us-vps")).toBe(true)
+    expect(store.deleteLine("us-vps")).toBe(false)
   })
 
   it("识别同 IP 撞车并生成稳定有序的 Mihomo listeners", () => {
-    const conflicts = findProxyExitConflicts([
+    const conflicts = findProxyLineConflicts([
       { id: "us-a", lastIp: "1.2.3.4" },
       { id: "us-b", lastIp: "1.2.3.4" },
       { id: "jp", lastIp: "5.6.7.8" },
@@ -80,11 +80,11 @@ describe("ProxyExitsStore", () => {
     expect(conflicts).toMatchInlineSnapshot(`
       [
         {
-          "exitIds": [
+          "ip": "1.2.3.4",
+          "lineIds": [
             "us-a",
             "us-b",
           ],
-          "ip": "1.2.3.4",
         },
       ]
     `)

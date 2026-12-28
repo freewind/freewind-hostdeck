@@ -91,8 +91,8 @@ export const createAccountsApp = (
   return (
     createDomainApp()
       .openapi(accountsRoutes.summary, (c) => c.json(store.getSummary(), 200))
-      .openapi(accountsRoutes.exitStats, (c) =>
-        c.json(store.getExitStats(), 200)
+      .openapi(accountsRoutes.lineStats, (c) =>
+        c.json(store.getLineStats(), 200)
       )
       .openapi(accountsRoutes.settingsGet, (c) => {
         const settings = {

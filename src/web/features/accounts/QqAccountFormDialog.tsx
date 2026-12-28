@@ -40,7 +40,7 @@ import { createQqAsset, updateQqAsset } from "@shared/client-api"
 import { describeError } from "@shared/format"
 import { Eye, EyeOff, KeyRound } from "lucide-react"
 import { useState } from "react"
-import { AccountExitFields } from "./AccountExitFields"
+import { AccountLineFields } from "./AccountLineFields"
 import { QQ_STATUS_META } from "./shared"
 
 type QqFormInnerProps = {
@@ -77,7 +77,7 @@ const QqFormInner = ({
     account?.keepaliveIntervalDays ?? defaultKeepaliveDays
   )
   const [initialCheckin, setInitialCheckin] = useState(true)
-  const [exitId, setExitId] = useState(account?.exitId ?? "")
+  const [lineId, setLineId] = useState(account?.lineId ?? "")
   const [browserProfile, setBrowserProfile] = useState(
     account?.browserProfile ?? ""
   )
@@ -126,7 +126,7 @@ const QqFormInner = ({
         services,
         tags: parsedTags,
         keepaliveIntervalDays: interval,
-        exitId: exitId.trim(),
+        lineId: lineId.trim(),
         browserProfile: browserProfile.trim(),
         registeredIp: registeredIp.trim(),
         notes,
@@ -367,12 +367,12 @@ const QqFormInner = ({
               />
             </Field>
 
-            <AccountExitFields
+            <AccountLineFields
               idPrefix="qq"
-              exitId={exitId}
+              lineId={lineId}
               browserProfile={browserProfile}
               registeredIp={registeredIp}
-              onExitIdChange={setExitId}
+              onLineIdChange={setLineId}
               onBrowserProfileChange={setBrowserProfile}
               onRegisteredIpChange={setRegisteredIp}
             />

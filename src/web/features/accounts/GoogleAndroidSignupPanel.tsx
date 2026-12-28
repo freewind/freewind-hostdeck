@@ -25,13 +25,12 @@ import {
 } from "@freewind-ui/primitives/select"
 import {
   captureAndroidAdbScreenshot,
-  checkProxyExits,
+  checkProxyLines,
   controlAndroidAdbDevice,
   createGoogleAsset,
   fetchAndroidAdbDevices,
-  fetchHosts,
-  fetchProxyExits,
-  probeProxyExits,
+  fetchProxyLines,
+  probeProxyLines,
   runAndroidAdbShell,
   startAndroidScrcpy,
 } from "@shared/client-api"
@@ -50,6 +49,7 @@ import {
 } from "lucide-react"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
+import { useProxyLineHost } from "../proxy-lines/useProxyLineHost"
 import {
   buildGoogleSignupEmail,
   generateGoogleIdentity,
@@ -66,7 +66,7 @@ export const GoogleAndroidSignupPanel = (props: {
 }) => {
   const queryClient = useQueryClient()
   const [selectedSerial, setSelectedSerial] = useState("")
-  const [selectedExitId, setSelectedExitId] = useState("")
+  const [selectedLineId, setSelectedLineId] = useState("")
   const [prefix, setPrefix] = useState("")
   const [identity, setIdentity] = useState(() => generateGoogleIdentity())
   const [manualPhone, setManualPhone] = useState("")
@@ -82,25 +82,14 @@ export const GoogleAndroidSignupPanel = (props: {
     staleTime: 5_000,
   })
 
-  const hostsQuery = useQuery({
-    queryKey: ["hosts", "overview", "accounts-google-signup"],
-    queryFn: ({ signal }) => fetchHosts({ signal }),
-    staleTime: 60_000,
-  })
+  const lineHost = useProxyLineHost()
+  const lineHostId = lineHost.hostId
 
-  // 优先读取名字含 router 或 IP 为 192.168.1.2 的代理宿主的出口清单；找不到则读本机。
-  const exitHostId = useMemo(() => {
-    const hosts = hostsQuery.data?.hosts ?? []
-    const routerHost = hosts.find(
-      (h) => h.name.toLowerCase().includes("router") || h.host === "192.168.1.2"
-    )
-    return routerHost?.id ?? "local"
-  }, [hostsQuery.data])
-
-  const exitsQuery = useQuery({
-    queryKey: ["proxy-exits", "overview", exitHostId],
-    queryFn: ({ signal }) => fetchProxyExits({ hostId: exitHostId, signal }),
+  const linesQuery = useQuery({
+    queryKey: ["proxy-lines", "overview", lineHostId],
+    queryFn: ({ signal }) => fetchProxyLines({ hostId: lineHostId, signal }),
     staleTime: 15_000,
+    enabled: Boolean(lineHostId),
   })
 
   const onlineDevices = useMemo(
@@ -113,9 +102,9 @@ export const GoogleAndroidSignupPanel = (props: {
     onlineDevices[0]?.serial ??
     ""
 
-  const exits = exitsQuery.data?.exits ?? []
-  const activeExit =
-    exits.find((item) => item.id === selectedExitId) ?? exits[0] ?? null
+  const lines = linesQuery.data?.lines ?? []
+  const activeLine =
+    lines.find((item) => item.id === selectedLineId) ?? lines[0] ?? null
 
   const email = buildGoogleSignupEmail(identity.username)
 
@@ -161,7 +150,7 @@ export const GoogleAndroidSignupPanel = (props: {
       if (res.exitCode === 0) {
         toast.success(`已在手机打开「${label}」`)
       } else {
-        toast.error(res.stderr.trim() || `打开失败（exit ${res.exitCode}）`)
+        toast.error(res.stderr.trim() || `打开失败（line ${res.exitCode}）`)
       }
     })
   }
@@ -204,14 +193,14 @@ export const GoogleAndroidSignupPanel = (props: {
     })
   }
 
-  const handleProbeExit = async () => {
-    if (!activeExit) return
-    await withBusy("probe-exit", async () => {
-      const res = await probeProxyExits(
-        { id: activeExit.id },
-        { hostId: exitHostId }
+  const handleProbeLine = async () => {
+    if (!activeLine) return
+    await withBusy("probe-line", async () => {
+      const res = await probeProxyLines(
+        { id: activeLine.id },
+        { hostId: lineHostId }
       )
-      await exitsQuery.refetch()
+      await linesQuery.refetch()
       const item = res.results[0]
       if (item?.ok) {
         toast.success(`实测 IP：${item.ip}（${item.countryCode ?? "—"}）`)
@@ -221,14 +210,14 @@ export const GoogleAndroidSignupPanel = (props: {
     })
   }
 
-  const handleCheckExit = async () => {
-    if (!activeExit) return
-    await withBusy("check-exit", async () => {
-      const res = await checkProxyExits(
-        { id: activeExit.id },
-        { hostId: exitHostId }
+  const handleCheckLine = async () => {
+    if (!activeLine) return
+    await withBusy("check-line", async () => {
+      const res = await checkProxyLines(
+        { id: activeLine.id },
+        { hostId: lineHostId }
       )
-      await exitsQuery.refetch()
+      await linesQuery.refetch()
       const item = res.results[0]
       if (item?.ok) {
         toast.success(
@@ -265,16 +254,16 @@ export const GoogleAndroidSignupPanel = (props: {
         services: ["Gmail", "Google"],
         tags: ["android-signup"],
         keepaliveIntervalDays: props.defaultKeepaliveDays,
-        exitId: activeExit?.id ?? "",
+        lineId: activeLine?.id ?? "",
         browserProfile: activeSerial ? `android:${activeSerial}` : "",
-        registeredIp: activeExit?.lastIp ?? "",
+        registeredIp: activeLine?.lastIp ?? "",
         notes: notesLines.join("\n"),
       })
       await invalidateAccountsScope(queryClient)
-      await queryClient.invalidateQueries({ queryKey: ["proxy-exits"] })
+      await queryClient.invalidateQueries({ queryKey: ["proxy-lines"] })
       await props.onRegistered()
       toast.success(
-        `已将 ${email} 登记入账号台账${activeExit ? `（绑定出口 ${activeExit.id}）` : ""}`
+        `已将 ${email} 登记入账号台账${activeLine ? `（绑定线路 ${activeLine.id}）` : ""}`
       )
       setIdentity(generateGoogleIdentity(prefix))
       setManualPhone("")
@@ -324,7 +313,7 @@ export const GoogleAndroidSignupPanel = (props: {
           <code className="font-mono">gmail-account-creator</code>{" "}
           流程：本工作台把{" "}
           <strong>
-            Android 设备、代理出口预检、资料生成与一键输入、账号台账入库
+            Android 设备、代理线路预检、资料生成与一键输入、账号台账入库
           </strong>{" "}
           串成闭环。
           <strong>手机号、短信验证码与人机验证停在手机端由人工完成</strong>
@@ -429,34 +418,35 @@ export const GoogleAndroidSignupPanel = (props: {
           </CardContent>
         </Card>
 
-        {/* Step 2: 代理出口预检 */}
+        {/* Step 2: 代理线路预检 */}
         <Card size="sm">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Globe className="size-4" aria-hidden="true" />② 绑定代理出口 &
+              <Globe className="size-4" aria-hidden="true" />② 绑定代理线路 &
               预检
             </CardTitle>
             <CardDescription>
-              自动关联 Router 上的代理出口；注册入库时会把出口 ID 与当前实测 IP
-              一并写入账号台账。
+              自动发现提供代理引擎的主机
+              {lineHost.host ? `（当前：${lineHost.host.label}）` : ""}
+              ；注册入库时会把线路 ID 与当前实测 IP 一并写入账号台账。
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="flex flex-wrap items-center gap-2">
               <Select
-                value={activeExit?.id ?? "none"}
+                value={activeLine?.id ?? "none"}
                 onValueChange={(val) =>
-                  setSelectedExitId(!val || val === "none" ? "" : val)
+                  setSelectedLineId(!val || val === "none" ? "" : val)
                 }
               >
                 <SelectTrigger className="min-w-[220px] flex-1">
-                  <SelectValue placeholder="选择代理出口" />
+                  <SelectValue placeholder="选择代理线路" />
                 </SelectTrigger>
                 <SelectContent>
-                  {exits.length === 0 ? (
+                  {lines.length === 0 ? (
                     <SelectItem value="none">未发现可用出口</SelectItem>
                   ) : (
-                    exits.map((item) => (
+                    lines.map((item) => (
                       <SelectItem key={item.id} value={item.id}>
                         {item.name}（{item.id} · :{item.port}）
                       </SelectItem>
@@ -467,33 +457,33 @@ export const GoogleAndroidSignupPanel = (props: {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => void exitsQuery.refetch()}
-                disabled={exitsQuery.isFetching}
+                onClick={() => void linesQuery.refetch()}
+                disabled={linesQuery.isFetching}
               >
                 <RefreshCw aria-hidden="true" />
                 刷新
               </Button>
             </div>
 
-            {activeExit ? (
+            {activeLine ? (
               <div className="space-y-2 rounded-md border p-3 text-xs">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono">{activeExit.proxyUrl}</span>
-                  <CopyButton value={activeExit.proxyUrl} />
-                  <Badge variant="outline">{activeExit.engineTarget}</Badge>
+                  <span className="font-mono">{activeLine.proxyUrl}</span>
+                  <CopyButton value={activeLine.proxyUrl} />
+                  <Badge variant="outline">{activeLine.engineTarget}</Badge>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
                   <span>
                     实测 IP：
-                    {activeExit.lastIp
-                      ? `${activeExit.lastIp} (${activeExit.lastCountryCode ?? "—"})`
+                    {activeLine.lastIp
+                      ? `${activeLine.lastIp} (${activeLine.lastCountryCode ?? "—"})`
                       : "未探测"}
                   </span>
-                  {activeExit.lastCheckOk === true ? (
+                  {activeLine.lastCheckOk === true ? (
                     <Badge variant="default">
-                      Google 可用 · {activeExit.lastCheckLatencyMs ?? "—"} ms
+                      Google 可用 · {activeLine.lastCheckLatencyMs ?? "—"} ms
                     </Badge>
-                  ) : activeExit.lastCheckOk === false ? (
+                  ) : activeLine.lastCheckOk === false ? (
                     <Badge variant="destructive">Google 不可用</Badge>
                   ) : null}
                 </div>
@@ -502,19 +492,19 @@ export const GoogleAndroidSignupPanel = (props: {
                     variant="outline"
                     size="sm"
                     disabled={busyAction !== null}
-                    onClick={() => void handleProbeExit()}
+                    onClick={() => void handleProbeLine()}
                   >
                     <Radar aria-hidden="true" />
-                    {busyAction === "probe-exit" ? "探测中…" : "测 IP"}
+                    {busyAction === "probe-line" ? "探测中…" : "测 IP"}
                   </Button>
                   <Button
                     variant="outline"
                     size="sm"
                     disabled={busyAction !== null}
-                    onClick={() => void handleCheckExit()}
+                    onClick={() => void handleCheckLine()}
                   >
                     <Globe aria-hidden="true" />
-                    {busyAction === "check-exit" ? "测试中…" : "测 Google 可用"}
+                    {busyAction === "check-line" ? "测试中…" : "测 Google 可用"}
                   </Button>
                 </div>
               </div>
@@ -605,7 +595,7 @@ export const GoogleAndroidSignupPanel = (props: {
           <CardTitle>④ 手动手机号验证 & 登记入库</CardTitle>
           <CardDescription>
             请在 Android
-            手机上亲自输入手机号、接收短信验证码并完成人机验证；注册成功后点击下方按钮直接存入账号台账（自动绑定出口与设备）。
+            手机上亲自输入手机号、接收短信验证码并完成人机验证；注册成功后点击下方按钮直接存入账号台账（自动绑定线路与设备）。
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -637,8 +627,8 @@ export const GoogleAndroidSignupPanel = (props: {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="text-xs text-muted-foreground">
               将登记：<span className="font-mono font-medium">{email}</span>
-              {activeExit ? ` · 出口 ${activeExit.id}` : ""}
-              {activeExit?.lastIp ? ` · IP ${activeExit.lastIp}` : ""}
+              {activeLine ? ` · 线路 ${activeLine.id}` : ""}
+              {activeLine?.lastIp ? ` · IP ${activeLine.lastIp}` : ""}
               {activeSerial ? ` · 设备 android:${activeSerial}` : ""}
             </div>
             <Button

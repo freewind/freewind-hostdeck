@@ -1,16 +1,16 @@
 import { type AppEnv, createDomainApp } from "@server/common/hono"
 import { publicSystemError } from "@server/common/public-error"
-import { proxyExitsRoutes } from "@shared/api-contract/routes/proxy-exits"
+import { proxyLinesRoutes } from "@shared/api-contract/routes/proxy-lines"
 import type { Context } from "hono"
 import {
-  applyProxyExitsToEngine,
-  checkProxyExitsByTarget,
-  deleteProxyExitItem,
-  getProxyExitsOverview,
-  probeProxyExitsByTarget,
-  upsertProxyExitItem,
+  applyProxyLinesToEngine,
+  checkProxyLinesByTarget,
+  deleteProxyLineItem,
+  getProxyLinesOverview,
+  probeProxyLinesByTarget,
+  upsertProxyLineItem,
 } from "./service"
-import type { ProxyExitsStore } from "./store"
+import type { ProxyLinesStore } from "./store"
 
 const respondError = (c: Context<AppEnv>, error: unknown) => {
   const mapped = publicSystemError(error)
@@ -28,56 +28,56 @@ const respondError = (c: Context<AppEnv>, error: unknown) => {
   }
 }
 
-export const createProxyExitsApp = (injectedStore?: ProxyExitsStore) =>
+export const createProxyLinesApp = (injectedStore?: ProxyLinesStore) =>
   createDomainApp()
-    .openapi(proxyExitsRoutes.getProxyExits, (c) => {
+    .openapi(proxyLinesRoutes.getProxyLines, (c) => {
       try {
-        return c.json(getProxyExitsOverview(injectedStore), 200)
+        return c.json(getProxyLinesOverview(injectedStore), 200)
       } catch (error) {
         return c.json(publicSystemError(error).body, 500)
       }
     })
-    .openapi(proxyExitsRoutes.upsertProxyExit, (c) => {
+    .openapi(proxyLinesRoutes.upsertProxyLine, (c) => {
       try {
         const body = c.req.valid("json")
-        return c.json(upsertProxyExitItem(body, injectedStore), 200)
+        return c.json(upsertProxyLineItem(body, injectedStore), 200)
       } catch (error) {
         return respondError(c, error)
       }
     })
-    .openapi(proxyExitsRoutes.deleteProxyExit, (c) => {
+    .openapi(proxyLinesRoutes.deleteProxyLine, (c) => {
       try {
         const { id } = c.req.valid("param")
-        return c.json({ message: deleteProxyExitItem(id, injectedStore) }, 200)
+        return c.json({ message: deleteProxyLineItem(id, injectedStore) }, 200)
       } catch (error) {
         return respondError(c, error)
       }
     })
-    .openapi(proxyExitsRoutes.probeProxyExits, async (c) => {
+    .openapi(proxyLinesRoutes.probeProxyLines, async (c) => {
       try {
         const body = c.req.valid("json")
         return c.json(
-          await probeProxyExitsByTarget(body.id, injectedStore),
+          await probeProxyLinesByTarget(body.id, injectedStore),
           200
         )
       } catch (error) {
         return respondError(c, error)
       }
     })
-    .openapi(proxyExitsRoutes.checkProxyExits, async (c) => {
+    .openapi(proxyLinesRoutes.checkProxyLines, async (c) => {
       try {
         const body = c.req.valid("json")
         return c.json(
-          await checkProxyExitsByTarget(body.id, injectedStore),
+          await checkProxyLinesByTarget(body.id, injectedStore),
           200
         )
       } catch (error) {
         return respondError(c, error)
       }
     })
-    .openapi(proxyExitsRoutes.applyProxyExits, async (c) => {
+    .openapi(proxyLinesRoutes.applyProxyLines, async (c) => {
       try {
-        return c.json(await applyProxyExitsToEngine(injectedStore), 200)
+        return c.json(await applyProxyLinesToEngine(injectedStore), 200)
       } catch (error) {
         return respondError(c, error)
       }

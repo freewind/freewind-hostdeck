@@ -44,7 +44,7 @@ export {
 } from "./schemas/media"
 export * from "./schemas/network"
 export * from "./schemas/password-vault"
-export * from "./schemas/proxy-exits"
+export * from "./schemas/proxy-lines"
 export * from "./schemas/schedules"
 export * from "./schemas/software-repo"
 export * from "./schemas/store"

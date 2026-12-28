@@ -111,8 +111,8 @@ import { registerPiDaemonEventEndpoint } from "./pi-daemon/events"
 import { createPiDaemonApp } from "./pi-daemon/handlers"
 import { createPortsApp } from "./ports/handlers"
 import { createProcessesApp } from "./processes/handlers"
-import { createProxyExitsApp } from "./proxy-exits/handlers"
-import type { ProxyExitsStore } from "./proxy-exits/store"
+import { createProxyLinesApp } from "./proxy-lines/handlers"
+import type { ProxyLinesStore } from "./proxy-lines/store"
 import {
   createSchedulesApp,
   createSchedulesRuntime,
@@ -183,8 +183,8 @@ export const createApp = (injected?: {
   passwordVaultFile?: string
   /** 仅测试使用：替换账号资产存储。 */
   accounts?: AccountsStore
-  /** 仅测试使用：替换代理出口存储。 */
-  proxyExits?: ProxyExitsStore
+  /** 仅测试使用：替换代理线路存储。 */
+  proxyLines?: ProxyLinesStore
 }) => {
   const taskRuntime = injected?.tasks ?? createTaskRuntime()
   const schedulesRuntime = injected?.schedules ?? createSchedulesRuntime()
@@ -271,7 +271,7 @@ export const createApp = (injected?: {
     createSelfInspectApp(),
     createPasswordVaultApp(injected?.passwordVaultFile),
     createAccountsApp(injected?.accounts),
-    createProxyExitsApp(injected?.proxyExits),
+    createProxyLinesApp(injected?.proxyLines),
   ]
   for (const subApp of domainApps) {
     apiApp.route("/", subApp)
@@ -338,7 +338,7 @@ export type ServerDomainApps = {
   firewall: ReturnType<typeof createFirewallApp>
   wireguard: ReturnType<typeof createWireguardApp>
   flclash: ReturnType<typeof createFlClashApp>
-  proxyExits: ReturnType<typeof createProxyExitsApp>
+  proxyLines: ReturnType<typeof createProxyLinesApp>
   dashboard: ReturnType<typeof createDashboardApp>
   fsIndex: ReturnType<typeof createFsIndexApp>
   files: ReturnType<typeof createFilesApp>

@@ -4,19 +4,19 @@ import { DatabaseSync } from "node:sqlite"
 import { PublicOperationError } from "@server/common/public-error"
 import { SETTINGS_DATABASE_FILE } from "@server/env"
 import type {
-  ProxyExit,
-  ProxyExitCheckResult,
-  ProxyExitConflict,
-  ProxyExitProbeResult,
-  ProxyExitProtocol,
-  UpsertProxyExitBody,
+  ProxyLine,
+  ProxyLineCheckResult,
+  ProxyLineConflict,
+  ProxyLineProbeResult,
+  ProxyLineProtocol,
+  UpsertProxyLineBody,
 } from "@shared/api-contract"
-import { PROXY_EXIT_ID_PATTERN } from "@shared/api-contract/schemas/proxy-exits"
+import { PROXY_LINE_ID_PATTERN } from "@shared/api-contract/schemas/proxy-lines"
 
 const RESERVED_PORTS = new Set([53, 7897, 9090, 18765, 51509, 51510, 50400])
 
 const SCHEMA = `
-  CREATE TABLE IF NOT EXISTS proxy_exits (
+  CREATE TABLE IF NOT EXISTS proxy_lines (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
     port INTEGER NOT NULL UNIQUE,
@@ -40,9 +40,9 @@ const SCHEMA = `
   );
 `
 
-export type StoredProxyExit = Omit<ProxyExit, "proxyUrl">
+export type StoredProxyLine = Omit<ProxyLine, "proxyUrl">
 
-type ProxyExitRow = {
+type ProxyLineRow = {
   id: string
   name: string
   port: number
@@ -67,7 +67,7 @@ type ProxyExitRow = {
 
 const nowSeconds = (): number => Math.floor(Date.now() / 1000)
 
-const toStoredExit = (row: ProxyExitRow): StoredProxyExit => ({
+const toStoredLine = (row: ProxyLineRow): StoredProxyLine => ({
   id: row.id,
   name: row.name,
   port: row.port,
@@ -90,30 +90,30 @@ const toStoredExit = (row: ProxyExitRow): StoredProxyExit => ({
   updatedAt: row.updated_at,
 })
 
-export const formatProxyExitUrl = (
-  protocol: ProxyExitProtocol,
+export const formatProxyLineUrl = (
+  protocol: ProxyLineProtocol,
   host: string,
   port: number
 ): string => `${protocol}://${host}:${port}`
 
-export const findProxyExitConflicts = (
-  exits: readonly Pick<StoredProxyExit, "id" | "lastIp">[]
-): ProxyExitConflict[] => {
+export const findProxyLineConflicts = (
+  lines: readonly Pick<StoredProxyLine, "id" | "lastIp">[]
+): ProxyLineConflict[] => {
   const byIp = new Map<string, string[]>()
-  for (const exit of exits) {
-    const ip = exit.lastIp?.trim()
+  for (const line of lines) {
+    const ip = line.lastIp?.trim()
     if (!ip) continue
     const list = byIp.get(ip) ?? []
-    list.push(exit.id)
+    list.push(line.id)
     byIp.set(ip, list)
   }
-  const conflicts: ProxyExitConflict[] = []
-  for (const [ip, exitIds] of byIp) {
-    if (exitIds.length >= 2) {
-      conflicts.push({ ip, exitIds })
+  const conflicts: ProxyLineConflict[] = []
+  for (const [ip, lineIds] of byIp) {
+    if (lineIds.length >= 2) {
+      conflicts.push({ ip, lineIds })
     }
   }
-  return conflicts.sort((a, b) => b.exitIds.length - a.exitIds.length)
+  return conflicts.sort((a, b) => b.lineIds.length - a.lineIds.length)
 }
 
 export type MihomoListenerSpec = {
@@ -124,21 +124,21 @@ export type MihomoListenerSpec = {
   proxy: string
 }
 
-/** 将稳定的代理出口契约渲染为当前 Mihomo 引擎的 listeners 配置项。 */
+/** 将稳定的代理线路契约渲染为当前 Mihomo 引擎的 listeners 配置项。 */
 export const renderMihomoListeners = (
-  exits: readonly Pick<StoredProxyExit, "id" | "port" | "engineTarget">[]
+  lines: readonly Pick<StoredProxyLine, "id" | "port" | "engineTarget">[]
 ): MihomoListenerSpec[] =>
-  [...exits]
+  [...lines]
     .sort((a, b) => a.port - b.port)
-    .map((exit) => ({
-      name: `line-${exit.id}`,
+    .map((line) => ({
+      name: `line-${line.id}`,
       type: "socks" as const,
       listen: "0.0.0.0" as const,
-      port: exit.port,
-      proxy: exit.engineTarget,
+      port: line.port,
+      proxy: line.engineTarget,
     }))
 
-export class ProxyExitsStore {
+export class ProxyLinesStore {
   private readonly db: DatabaseSync
 
   constructor(dbFile: string = SETTINGS_DATABASE_FILE) {
@@ -147,14 +147,31 @@ export class ProxyExitsStore {
     }
     this.db = new DatabaseSync(dbFile)
     this.db.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
+    this.renameLegacyTable()
     this.db.exec(SCHEMA)
     this.ensureCheckColumns()
+  }
+
+  private renameLegacyTable(): void {
+    const hasOld = this.db
+      .prepare(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'proxy_exits'"
+      )
+      .get()
+    const hasNew = this.db
+      .prepare(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'proxy_lines'"
+      )
+      .get()
+    if (hasOld && !hasNew) {
+      this.db.exec("ALTER TABLE proxy_exits RENAME TO proxy_lines")
+    }
   }
 
   private ensureCheckColumns(): void {
     const existing = new Set(
       (
-        this.db.prepare("PRAGMA table_info(proxy_exits)").all() as Array<{
+        this.db.prepare("PRAGMA table_info(proxy_lines)").all() as Array<{
           name: string
         }>
       ).map((col) => col.name)
@@ -168,29 +185,29 @@ export class ProxyExitsStore {
     ]
     for (const [col, sqlType] of columns) {
       if (!existing.has(col)) {
-        this.db.exec(`ALTER TABLE proxy_exits ADD COLUMN ${col} ${sqlType}`)
+        this.db.exec(`ALTER TABLE proxy_lines ADD COLUMN ${col} ${sqlType}`)
       }
     }
   }
 
-  listExits(): StoredProxyExit[] {
+  listLines(): StoredProxyLine[] {
     const rows = this.db
-      .prepare("SELECT * FROM proxy_exits ORDER BY port ASC, id ASC")
-      .all() as unknown as ProxyExitRow[]
-    return rows.map(toStoredExit)
+      .prepare("SELECT * FROM proxy_lines ORDER BY port ASC, id ASC")
+      .all() as unknown as ProxyLineRow[]
+    return rows.map(toStoredLine)
   }
 
-  getExit(id: string): StoredProxyExit | null {
+  getLine(id: string): StoredProxyLine | null {
     const row = this.db
-      .prepare("SELECT * FROM proxy_exits WHERE id = ?")
-      .get(id) as ProxyExitRow | undefined
-    return row ? toStoredExit(row) : null
+      .prepare("SELECT * FROM proxy_lines WHERE id = ?")
+      .get(id) as ProxyLineRow | undefined
+    return row ? toStoredLine(row) : null
   }
 
-  upsertExit(body: UpsertProxyExitBody): StoredProxyExit {
+  upsertLine(body: UpsertProxyLineBody): StoredProxyLine {
     const id = body.id.trim()
-    if (!PROXY_EXIT_ID_PATTERN.test(id)) {
-      throw new PublicOperationError(400, "出口 ID 格式不合法")
+    if (!PROXY_LINE_ID_PATTERN.test(id)) {
+      throw new PublicOperationError(400, "线路 ID 格式不合法")
     }
     if (RESERVED_PORTS.has(body.port)) {
       throw new PublicOperationError(
@@ -199,16 +216,16 @@ export class ProxyExitsStore {
       )
     }
     const existingByPort = this.db
-      .prepare("SELECT id FROM proxy_exits WHERE port = ? AND id != ?")
+      .prepare("SELECT id FROM proxy_lines WHERE port = ? AND id != ?")
       .get(body.port, id) as { id: string } | undefined
     if (existingByPort) {
       throw new PublicOperationError(
         409,
-        `端口 ${body.port} 已被出口「${existingByPort.id}」占用`
+        `端口 ${body.port} 已被线路「${existingByPort.id}」占用`
       )
     }
 
-    const existing = this.getExit(id)
+    const existing = this.getLine(id)
     const now = nowSeconds()
     if (existing) {
       const targetChanged =
@@ -216,7 +233,7 @@ export class ProxyExitsStore {
         existing.port !== body.port
       this.db
         .prepare(
-          `UPDATE proxy_exits
+          `UPDATE proxy_lines
            SET name = ?, port = ?, protocol = ?, engine_target = ?, description = ?,
                last_ip = ?, last_country = ?, last_country_code = ?, last_city = ?,
                last_org = ?, last_checked_at = ?, last_error = ?,
@@ -254,7 +271,7 @@ export class ProxyExitsStore {
     } else {
       this.db
         .prepare(
-          `INSERT INTO proxy_exits (
+          `INSERT INTO proxy_lines (
             id, name, port, protocol, engine_target, description, created_at, updated_at
           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
         )
@@ -269,24 +286,24 @@ export class ProxyExitsStore {
           now
         )
     }
-    const saved = this.getExit(id)
+    const saved = this.getLine(id)
     if (!saved) {
-      throw new Error(`[hostdeck] 保存代理出口 ${id} 后无法读取`)
+      throw new Error(`[hostdeck] 保存代理线路 ${id} 后无法读取`)
     }
     return saved
   }
 
-  deleteExit(id: string): boolean {
+  deleteLine(id: string): boolean {
     const result = this.db
-      .prepare("DELETE FROM proxy_exits WHERE id = ?")
+      .prepare("DELETE FROM proxy_lines WHERE id = ?")
       .run(id)
     return result.changes > 0
   }
 
-  saveProbeResult(result: ProxyExitProbeResult): void {
+  saveProbeResult(result: ProxyLineProbeResult): void {
     this.db
       .prepare(
-        `UPDATE proxy_exits
+        `UPDATE proxy_lines
          SET last_ip = ?, last_country = ?, last_country_code = ?, last_city = ?,
              last_org = ?, last_checked_at = ?, last_error = ?
          WHERE id = ?`
@@ -303,10 +320,10 @@ export class ProxyExitsStore {
       )
   }
 
-  saveCheckResult(result: ProxyExitCheckResult): void {
+  saveCheckResult(result: ProxyLineCheckResult): void {
     this.db
       .prepare(
-        `UPDATE proxy_exits
+        `UPDATE proxy_lines
          SET last_check_ok = ?, last_check_latency_ms = ?, last_check_status = ?,
              last_check_at = ?, last_check_error = ?
          WHERE id = ?`
@@ -322,11 +339,11 @@ export class ProxyExitsStore {
   }
 }
 
-let cachedStore: ProxyExitsStore | null = null
+let cachedStore: ProxyLinesStore | null = null
 
-export const getProxyExitsStore = (): ProxyExitsStore => {
+export const getProxyLinesStore = (): ProxyLinesStore => {
   if (!cachedStore) {
-    cachedStore = new ProxyExitsStore()
+    cachedStore = new ProxyLinesStore()
   }
   return cachedStore
 }

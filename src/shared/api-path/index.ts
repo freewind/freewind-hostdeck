@@ -57,7 +57,7 @@ export const ApiPath = {
   /** 局域网统一出口订阅状态与开关/重置接口（受登录鉴权保护）。 */
   flclashLanSubscription: `${API_BASE}/flclash/lan-subscription`,
   /**
-   * 局域网统一出口 Clash 订阅 YAML（传输例外，返回 text/yaml）：
+   * 局域网统一线路 Clash 订阅 YAML（传输例外，返回 text/yaml）：
    * 需先开启订阅开关且校对随机路径令牌与 allow-lan 状态，供 FlClash 直接「从 URL 导入」。
    */
   flclashLanSubYaml: `${API_BASE}/flclash/sub/:file`,
@@ -81,12 +81,12 @@ export const ApiPath = {
   flclashProfile: `${API_BASE}/flclash/profiles/:id`,
   flclashProfilePreview: `${API_BASE}/flclash/profiles/:id/preview`,
   flclashProfileApply: `${API_BASE}/flclash/profiles/:id/apply`,
-  /** 代理出口管理（固定入口端口 ↔ 策略组映射、实测真实 IP 与同 IP 冲突检测）。 */
-  proxyExits: `${API_BASE}/proxy-exits`,
-  proxyExit: `${API_BASE}/proxy-exits/:id`,
-  proxyExitsProbe: `${API_BASE}/proxy-exits/probe`,
-  proxyExitsCheck: `${API_BASE}/proxy-exits/check`,
-  proxyExitsApply: `${API_BASE}/proxy-exits/apply`,
+  /** 代理线路管理（固定入口端口 ↔ 策略组映射、实测真实 IP 与同 IP 冲突检测）。 */
+  proxyLines: `${API_BASE}/proxy-lines`,
+  proxyLine: `${API_BASE}/proxy-lines/:id`,
+  proxyLinesProbe: `${API_BASE}/proxy-lines/probe`,
+  proxyLinesCheck: `${API_BASE}/proxy-lines/check`,
+  proxyLinesApply: `${API_BASE}/proxy-lines/apply`,
   /** Mihomo 流量分析服务（对接独立部署的 freewind-mihomo-traffic）。 */
   mihomoTrafficStatus: `${API_BASE}/mihomo-traffic/status`,
   mihomoTrafficServiceUrl: `${API_BASE}/mihomo-traffic/service-url`,
@@ -477,7 +477,7 @@ export const ApiPath = {
   passwordVault: `${API_BASE}/password-vault`,
   /** 账号资产管理（Google / QQ / 微信 / 抖音 / 小红书 / GitHub / Telegram / WhatsApp）与跨机同步。 */
   accountsSummary: `${API_BASE}/accounts/summary`,
-  accountsExitStats: `${API_BASE}/accounts/exit-stats`,
+  accountsLineStats: `${API_BASE}/accounts/line-stats`,
   accountsSettings: `${API_BASE}/accounts/settings`,
   accountsSettingsTestChrome: `${API_BASE}/accounts/settings/test-chrome`,
   accountsSync: `${API_BASE}/accounts/sync`,

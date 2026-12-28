@@ -11,23 +11,23 @@ import { detectProxyClientKind } from "@server/flclash/host"
 import { restartFlClashService } from "@server/flclash/service"
 import { resolveEffectiveFlClashSettings } from "@server/server-config/service"
 import type {
-  ApplyProxyExitsResponse,
-  CheckProxyExitsResponse,
-  ProbeProxyExitsResponse,
-  ProxyExit,
-  ProxyExitCheckResult,
-  ProxyExitProbeResult,
-  ProxyExitsOverview,
-  UpsertProxyExitBody,
+  ApplyProxyLinesResponse,
+  CheckProxyLinesResponse,
+  ProbeProxyLinesResponse,
+  ProxyLine,
+  ProxyLineCheckResult,
+  ProxyLineProbeResult,
+  ProxyLinesOverview,
+  UpsertProxyLineBody,
 } from "@shared/api-contract"
 import { parse as parseYaml } from "yaml"
 import {
-  findProxyExitConflicts,
-  formatProxyExitUrl,
-  getProxyExitsStore,
-  type ProxyExitsStore,
+  findProxyLineConflicts,
+  formatProxyLineUrl,
+  getProxyLinesStore,
+  type ProxyLinesStore,
   renderMihomoListeners,
-  type StoredProxyExit,
+  type StoredProxyLine,
 } from "./store"
 
 const execFileAsync = promisify(execFile)
@@ -49,9 +49,9 @@ export const resolveLanPublicHost = (): string => {
   return candidates[0] ?? "127.0.0.1"
 }
 
-const toApiExit = (stored: StoredProxyExit, publicHost: string): ProxyExit => ({
+const toApiLine = (stored: StoredProxyLine, publicHost: string): ProxyLine => ({
   ...stored,
-  proxyUrl: formatProxyExitUrl(stored.protocol, publicHost, stored.port),
+  proxyUrl: formatProxyLineUrl(stored.protocol, publicHost, stored.port),
 })
 
 const getEngineContext = () => {
@@ -72,15 +72,15 @@ const getEngineContext = () => {
   }
 }
 
-export const getProxyExitsOverview = (
-  store: ProxyExitsStore = getProxyExitsStore()
-): ProxyExitsOverview => {
+export const getProxyLinesOverview = (
+  store: ProxyLinesStore = getProxyLinesStore()
+): ProxyLinesOverview => {
   const publicHost = resolveLanPublicHost()
-  const stored = store.listExits()
+  const stored = store.listLines()
   const engine = getEngineContext()
   return {
-    exits: stored.map((item) => toApiExit(item, publicHost)),
-    conflicts: findProxyExitConflicts(stored),
+    lines: stored.map((item) => toApiLine(item, publicHost)),
+    conflicts: findProxyLineConflicts(stored),
     availableTargets: engine.availableTargets,
     engineSupported: engine.engineSupported,
     publicHost,
@@ -89,10 +89,10 @@ export const getProxyExitsOverview = (
   }
 }
 
-export const upsertProxyExitItem = (
-  body: UpsertProxyExitBody,
-  store: ProxyExitsStore = getProxyExitsStore()
-): ProxyExit => {
+export const upsertProxyLineItem = (
+  body: UpsertProxyLineBody,
+  store: ProxyLinesStore = getProxyLinesStore()
+): ProxyLine => {
   const publicHost = resolveLanPublicHost()
   const engine = getEngineContext()
   if (
@@ -106,18 +106,18 @@ export const upsertProxyExitItem = (
       `策略组「${body.engineTarget}」不在当前生效方案中（可选：${engine.availableTargets.join("、")}）`
     )
   }
-  return toApiExit(store.upsertExit(body), publicHost)
+  return toApiLine(store.upsertLine(body), publicHost)
 }
 
-export const deleteProxyExitItem = (
+export const deleteProxyLineItem = (
   id: string,
-  store: ProxyExitsStore = getProxyExitsStore()
+  store: ProxyLinesStore = getProxyLinesStore()
 ): string => {
-  const removed = store.deleteExit(id)
+  const removed = store.deleteLine(id)
   if (!removed) {
-    throw new PublicOperationError(404, `代理出口「${id}」不存在`)
+    throw new PublicOperationError(404, `代理线路「${id}」不存在`)
   }
-  return `已删除代理出口「${id}」`
+  return `已删除代理线路「${id}」`
 }
 
 export const parseCloudflareTrace = (
@@ -151,12 +151,12 @@ const formatCurlError = (error: unknown): string => {
   return (trimmed || "探测失败").slice(0, 180)
 }
 
-const probeSingleExit = async (
-  exit: StoredProxyExit
-): Promise<ProxyExitProbeResult> => {
+const probeSingleLine = async (
+  line: StoredProxyLine
+): Promise<ProxyLineProbeResult> => {
   const checkedAt = Math.floor(Date.now() / 1000)
   try {
-    // 走 socks5-hostname 让远端解析域名，直接用 Cloudflare trace 回显真实出口 IP 与国家代码，避免第三方 API 429 限流。
+    // 走 socks5-hostname 让远端解析域名，直接用 Cloudflare trace 回显真实线路 IP 与国家代码，避免第三方 API 429 限流。
     const { stdout } = await execFileAsync(
       "curl",
       [
@@ -166,7 +166,7 @@ const probeSingleExit = async (
         "--max-time",
         "10",
         "--socks5-hostname",
-        `127.0.0.1:${exit.port}`,
+        `127.0.0.1:${line.port}`,
         "https://www.cloudflare.com/cdn-cgi/trace",
       ],
       { timeout: 12_000, maxBuffer: 64 * 1024 }
@@ -174,7 +174,7 @@ const probeSingleExit = async (
     const { ip, countryCode } = parseCloudflareTrace(stdout)
     if (!ip) {
       return {
-        id: exit.id,
+        id: line.id,
         ok: false,
         ip: null,
         country: null,
@@ -186,7 +186,7 @@ const probeSingleExit = async (
       }
     }
     return {
-      id: exit.id,
+      id: line.id,
       ok: true,
       ip,
       country: countryCode,
@@ -198,7 +198,7 @@ const probeSingleExit = async (
     }
   } catch (error) {
     return {
-      id: exit.id,
+      id: line.id,
       ok: false,
       ip: null,
       country: null,
@@ -228,9 +228,9 @@ export const parseCurlCheckOutput = (
   }
 }
 
-const checkSingleExit = async (
-  exit: StoredProxyExit
-): Promise<ProxyExitCheckResult> => {
+const checkSingleLine = async (
+  line: StoredProxyLine
+): Promise<ProxyLineCheckResult> => {
   const checkedAt = Math.floor(Date.now() / 1000)
   try {
     const { stdout } = await execFileAsync(
@@ -245,7 +245,7 @@ const checkSingleExit = async (
         "--write-out",
         "%{http_code} %{time_total}",
         "--socks5-hostname",
-        `127.0.0.1:${exit.port}`,
+        `127.0.0.1:${line.port}`,
         GOOGLE_CHECK_URL,
       ],
       { timeout: 12_000, maxBuffer: 64 * 1024 }
@@ -253,7 +253,7 @@ const checkSingleExit = async (
     const { statusCode, latencyMs } = parseCurlCheckOutput(stdout)
     const ok = statusCode !== null && statusCode >= 200 && statusCode < 400
     return {
-      id: exit.id,
+      id: line.id,
       ok,
       targetUrl: GOOGLE_CHECK_URL,
       statusCode,
@@ -263,7 +263,7 @@ const checkSingleExit = async (
     }
   } catch (error) {
     return {
-      id: exit.id,
+      id: line.id,
       ok: false,
       targetUrl: GOOGLE_CHECK_URL,
       statusCode: null,
@@ -274,38 +274,38 @@ const checkSingleExit = async (
   }
 }
 
-export const checkProxyExitsByTarget = async (
+export const checkProxyLinesByTarget = async (
   targetId?: string,
-  store: ProxyExitsStore = getProxyExitsStore()
-): Promise<CheckProxyExitsResponse> => {
-  const exits = targetId ? [store.getExit(targetId)] : store.listExits()
-  const targets = exits.filter((item): item is StoredProxyExit => item !== null)
+  store: ProxyLinesStore = getProxyLinesStore()
+): Promise<CheckProxyLinesResponse> => {
+  const lines = targetId ? [store.getLine(targetId)] : store.listLines()
+  const targets = lines.filter((item): item is StoredProxyLine => item !== null)
   if (targetId && targets.length === 0) {
-    throw new PublicOperationError(404, `代理出口「${targetId}」不存在`)
+    throw new PublicOperationError(404, `代理线路「${targetId}」不存在`)
   }
-  const results = await Promise.all(targets.map(checkSingleExit))
+  const results = await Promise.all(targets.map(checkSingleLine))
   for (const result of results) {
     store.saveCheckResult(result)
   }
   return { results }
 }
 
-export const probeProxyExitsByTarget = async (
+export const probeProxyLinesByTarget = async (
   targetId?: string,
-  store: ProxyExitsStore = getProxyExitsStore()
-): Promise<ProbeProxyExitsResponse> => {
-  const exits = targetId ? [store.getExit(targetId)] : store.listExits()
-  const targets = exits.filter((item): item is StoredProxyExit => item !== null)
+  store: ProxyLinesStore = getProxyLinesStore()
+): Promise<ProbeProxyLinesResponse> => {
+  const lines = targetId ? [store.getLine(targetId)] : store.listLines()
+  const targets = lines.filter((item): item is StoredProxyLine => item !== null)
   if (targetId && targets.length === 0) {
-    throw new PublicOperationError(404, `代理出口「${targetId}」不存在`)
+    throw new PublicOperationError(404, `代理线路「${targetId}」不存在`)
   }
-  const results = await Promise.all(targets.map(probeSingleExit))
+  const results = await Promise.all(targets.map(probeSingleLine))
   for (const result of results) {
     store.saveProbeResult(result)
   }
   return {
     results,
-    conflicts: findProxyExitConflicts(store.listExits()),
+    conflicts: findProxyLineConflicts(store.listLines()),
   }
 }
 
@@ -340,14 +340,14 @@ const readCurrentConfigListeners = async (
   }
 }
 
-export const applyProxyExitsToEngine = async (
-  store: ProxyExitsStore = getProxyExitsStore()
-): Promise<ApplyProxyExitsResponse> => {
+export const applyProxyLinesToEngine = async (
+  store: ProxyLinesStore = getProxyLinesStore()
+): Promise<ApplyProxyLinesResponse> => {
   const engine = getEngineContext()
   if (!engine.engineSupported) {
     throw new PublicOperationError(
       400,
-      "当前宿主未运行可托管的 Mihomo 引擎，请在软路由主机上应用出口配置"
+      "当前宿主未运行可托管的 Mihomo 引擎，请在软路由主机上应用线路配置"
     )
   }
   if (!engine.activeProfile) {
@@ -356,13 +356,13 @@ export const applyProxyExitsToEngine = async (
       "当前尚未激活配置组装方案，请先在 Mihomo/FLClash 配置组装中应用一个方案"
     )
   }
-  const exits = store.listExits()
+  const lines = store.listLines()
   const configPath = path.join(
     resolveEffectiveFlClashSettings().dataDir,
     "config.yaml"
   )
   const prevListeners = await readCurrentConfigListeners(configPath)
-  const nextListeners = renderMihomoListeners(exits)
+  const nextListeners = renderMihomoListeners(lines)
   const listenersChanged =
     prevListeners === null ||
     JSON.stringify(prevListeners) !== JSON.stringify(nextListeners)
@@ -373,7 +373,7 @@ export const applyProxyExitsToEngine = async (
   let restarted = false
   if (process.platform === "linux") {
     const portChecks = await Promise.all(
-      exits.map((exit) => isLocalPortOpen(exit.port))
+      lines.map((line) => isLocalPortOpen(line.port))
     )
     const missingPort = portChecks.some((ok) => !ok)
     if (listenersChanged || missingPort) {
@@ -389,8 +389,8 @@ export const applyProxyExitsToEngine = async (
       : "写入配置（未确认热重载）"
 
   return {
-    message: `已应用 ${exits.length} 个代理出口监听并${suffix}`,
-    listenerCount: exits.length,
+    message: `已应用 ${lines.length} 个代理线路监听并${suffix}`,
+    listenerCount: lines.length,
     reloaded: applied.reloaded || restarted,
     backupPath: applied.backupPath,
     appliedAt: applied.appliedAt,

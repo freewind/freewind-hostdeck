@@ -23,7 +23,7 @@ import {
   Video,
 } from "lucide-react"
 import { useState } from "react"
-import { ProxyExitsPage } from "../proxy-exits/ProxyExitsPage"
+import { ProxyLinesPage } from "../proxy-lines/ProxyLinesPage"
 import { AccountsSettingsPanel } from "./AccountsSettingsPanel"
 import { GoogleWorkspace } from "./GoogleWorkspace"
 import { PlatformWorkspace } from "./PlatformWorkspace"
@@ -34,7 +34,7 @@ type AccountsSectionKey =
   | "google"
   | "qq"
   | AccountPlatformId
-  | "proxy-exits"
+  | "proxy-lines"
   | "settings"
 
 const PLATFORM_ICONS: Record<AccountPlatformId, typeof Globe> = {
@@ -103,8 +103,8 @@ export const AccountsPage = () => {
       }
     }),
     {
-      key: "proxy-exits",
-      label: "代理出口",
+      key: "proxy-lines",
+      label: "代理线路",
       icon: Network,
     },
     {
@@ -171,8 +171,8 @@ export const AccountsPage = () => {
           <GoogleWorkspace />
         ) : section === "qq" ? (
           <QqWorkspace />
-        ) : section === "proxy-exits" ? (
-          <ProxyExitsPage />
+        ) : section === "proxy-lines" ? (
+          <ProxyLinesPage />
         ) : section === "settings" ? (
           <AccountsSettingsPanel />
         ) : (

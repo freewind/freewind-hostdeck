@@ -37,7 +37,7 @@ import { createPlatformAsset, updatePlatformAsset } from "@shared/client-api"
 import { describeError } from "@shared/format"
 import { Eye, EyeOff, KeyRound } from "lucide-react"
 import { useState } from "react"
-import { AccountExitFields } from "./AccountExitFields"
+import { AccountLineFields } from "./AccountLineFields"
 import { PLATFORM_STATUS_META } from "./shared"
 
 type PlatformFormInnerProps = {
@@ -76,7 +76,7 @@ const PlatformFormInner = ({
     account?.keepaliveIntervalDays ?? config.defaultKeepaliveDays
   )
   const [initialCheckin, setInitialCheckin] = useState(true)
-  const [exitId, setExitId] = useState(account?.exitId ?? "")
+  const [lineId, setLineId] = useState(account?.lineId ?? "")
   const [browserProfile, setBrowserProfile] = useState(
     account?.browserProfile ?? ""
   )
@@ -126,7 +126,7 @@ const PlatformFormInner = ({
         services,
         tags: parsedTags,
         keepaliveIntervalDays: interval,
-        exitId: exitId.trim(),
+        lineId: lineId.trim(),
         browserProfile: browserProfile.trim(),
         registeredIp: registeredIp.trim(),
         notes,
@@ -371,12 +371,12 @@ const PlatformFormInner = ({
               />
             </Field>
 
-            <AccountExitFields
+            <AccountLineFields
               idPrefix="pf"
-              exitId={exitId}
+              lineId={lineId}
               browserProfile={browserProfile}
               registeredIp={registeredIp}
-              onExitIdChange={setExitId}
+              onLineIdChange={setLineId}
               onBrowserProfileChange={setBrowserProfile}
               onRegisteredIpChange={setRegisteredIp}
             />

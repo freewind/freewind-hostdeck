@@ -38,7 +38,7 @@ import { createGoogleAsset, updateGoogleAsset } from "@shared/client-api"
 import { describeError } from "@shared/format"
 import { Eye, EyeOff, KeyRound } from "lucide-react"
 import { useState } from "react"
-import { AccountExitFields } from "./AccountExitFields"
+import { AccountLineFields } from "./AccountLineFields"
 import { GOOGLE_STATUS_META } from "./shared"
 
 type GoogleFormInnerProps = {
@@ -77,7 +77,7 @@ const GoogleFormInner = ({
   const [keepaliveIntervalDays, setKeepaliveIntervalDays] = useState(
     account?.keepaliveIntervalDays ?? defaultKeepaliveDays
   )
-  const [exitId, setExitId] = useState(account?.exitId ?? "")
+  const [lineId, setLineId] = useState(account?.lineId ?? "")
   const [browserProfile, setBrowserProfile] = useState(
     account?.browserProfile ?? ""
   )
@@ -126,7 +126,7 @@ const GoogleFormInner = ({
         recoveryPhone: recoveryPhone.trim(),
         totpNote: totpNote.trim(),
         keepaliveIntervalDays: interval,
-        exitId: exitId.trim(),
+        lineId: lineId.trim(),
         browserProfile: browserProfile.trim(),
         registeredIp: registeredIp.trim(),
         notes,
@@ -361,12 +361,12 @@ const GoogleFormInner = ({
               />
             </Field>
 
-            <AccountExitFields
+            <AccountLineFields
               idPrefix="hd-acc"
-              exitId={exitId}
+              lineId={lineId}
               browserProfile={browserProfile}
               registeredIp={registeredIp}
-              onExitIdChange={setExitId}
+              onLineIdChange={setLineId}
               onBrowserProfileChange={setBrowserProfile}
               onRegisteredIpChange={setRegisteredIp}
             />

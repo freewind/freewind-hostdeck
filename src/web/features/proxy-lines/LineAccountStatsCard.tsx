@@ -6,17 +6,17 @@ import {
   CardHeader,
   CardTitle,
 } from "@freewind-ui/primitives/card"
-import type { AccountExitBindingRecord, ProxyExit } from "@shared/api-contract"
+import type { AccountLineBindingRecord, ProxyLine } from "@shared/api-contract"
 import { AlertTriangle } from "lucide-react"
 
 type IpGroup = {
   ip: string
-  exitIds: string[]
-  accounts: AccountExitBindingRecord[]
+  lineIds: string[]
+  accounts: AccountLineBindingRecord[]
   byPlatform: Map<string, number>
 }
 
-const countByPlatform = (records: readonly AccountExitBindingRecord[]) => {
+const countByPlatform = (records: readonly AccountLineBindingRecord[]) => {
   const map = new Map<string, number>()
   for (const r of records) {
     map.set(r.platform, (map.get(r.platform) ?? 0) + 1)
@@ -24,22 +24,22 @@ const countByPlatform = (records: readonly AccountExitBindingRecord[]) => {
   return map
 }
 
-export const ExitAccountStatsCard = (props: {
-  exits: readonly ProxyExit[]
-  records: readonly AccountExitBindingRecord[]
+export const LineAccountStatsCard = (props: {
+  lines: readonly ProxyLine[]
+  records: readonly AccountLineBindingRecord[]
   isLoading: boolean
   isError: boolean
 }) => {
-  const { exits, records } = props
-  const exitById = new Map(exits.map((item) => [item.id, item] as const))
+  const { lines, records } = props
+  const lineById = new Map(lines.map((item) => [item.id, item] as const))
 
-  const byExit = new Map<string, AccountExitBindingRecord[]>()
+  const byLine = new Map<string, AccountLineBindingRecord[]>()
   for (const record of records) {
-    const key = record.exitId.trim()
+    const key = record.lineId.trim()
     if (!key) continue
-    const list = byExit.get(key) ?? []
+    const list = byLine.get(key) ?? []
     list.push(record)
-    byExit.set(key, list)
+    byLine.set(key, list)
   }
 
   // 按当前实测 IP（或注册时 IP 快照）聚合，暴露同 IP 撞车或跨出口复用风险。
@@ -49,7 +49,7 @@ export const ExitAccountStatsCard = (props: {
     if (existing) return existing
     const next: IpGroup = {
       ip,
-      exitIds: [],
+      lineIds: [],
       accounts: [],
       byPlatform: new Map(),
     }
@@ -57,17 +57,17 @@ export const ExitAccountStatsCard = (props: {
     return next
   }
 
-  for (const exit of exits) {
-    if (!exit.lastIp) continue
-    const group = ensureGroup(exit.lastIp)
-    if (!group.exitIds.includes(exit.id)) {
-      group.exitIds.push(exit.id)
+  for (const line of lines) {
+    if (!line.lastIp) continue
+    const group = ensureGroup(line.lastIp)
+    if (!group.lineIds.includes(line.id)) {
+      group.lineIds.push(line.id)
     }
   }
 
   for (const record of records) {
-    const matchedExit = record.exitId ? exitById.get(record.exitId) : undefined
-    const ip = matchedExit?.lastIp || record.registeredIp.trim()
+    const matchedLine = record.lineId ? lineById.get(record.lineId) : undefined
+    const ip = matchedLine?.lastIp || record.registeredIp.trim()
     if (!ip) continue
     const group = ensureGroup(ip)
     group.accounts.push(record)
@@ -80,7 +80,7 @@ export const ExitAccountStatsCard = (props: {
     }))
     .sort((a, b) => b.accounts.length - a.accounts.length)
 
-  const boundCount = records.filter((r) => Boolean(r.exitId.trim())).length
+  const boundCount = records.filter((r) => Boolean(r.lineId.trim())).length
   const unboundCount = records.length - boundCount
 
   return (
@@ -88,7 +88,7 @@ export const ExitAccountStatsCard = (props: {
       <CardHeader>
         <CardTitle>按真实 IP / 出口统计已登记账号</CardTitle>
         <CardDescription>
-          数据来自主控端「账号管理」（共 {records.length} 个账号：已绑定出口{" "}
+          数据来自主控端「账号管理」（共 {records.length} 个账号：已绑定线路{" "}
           {boundCount} 个，未绑定 {unboundCount} 个）。
         </CardDescription>
       </CardHeader>
@@ -97,15 +97,15 @@ export const ExitAccountStatsCard = (props: {
           <p className="text-xs text-destructive">读取账号绑定统计失败</p>
         ) : props.isLoading ? (
           <p className="text-xs text-muted-foreground">正在统计账号绑定…</p>
-        ) : ipGroups.length === 0 && byExit.size === 0 ? (
+        ) : ipGroups.length === 0 && byLine.size === 0 ? (
           <p className="text-xs text-muted-foreground">
-            暂无可统计的出口 IP 或已绑定账号。先对出口执行「测
-            IP」，并在「账号管理」编辑账号时填入对应出口 ID。
+            暂无可统计的线路 IP 或已绑定账号。先对出口执行「测
+            IP」，并在「账号管理」编辑账号时填入对应线路 ID。
           </p>
         ) : (
           <div className="space-y-3">
             {ipGroups.map((group) => {
-              const hasCollision = group.exitIds.length >= 2
+              const hasCollision = group.lineIds.length >= 2
               return (
                 <div
                   key={group.ip}
@@ -118,7 +118,7 @@ export const ExitAccountStatsCard = (props: {
                     <Badge variant="secondary">
                       {group.accounts.length} 个账号
                     </Badge>
-                    {group.exitIds.map((id) => (
+                    {group.lineIds.map((id) => (
                       <Badge key={id} variant="outline">
                         出口: {id}
                       </Badge>

@@ -20,7 +20,14 @@ import {
   CardHeader,
   CardTitle,
 } from "@freewind-ui/primitives/card"
-import type { ProxyExit, UpsertProxyExitBody } from "@shared/api-contract"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@freewind-ui/primitives/select"
+import type { ProxyLine, UpsertProxyLineBody } from "@shared/api-contract"
 import { describeError } from "@shared/format"
 import {
   AlertTriangle,
@@ -34,17 +41,18 @@ import {
 } from "lucide-react"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
-import { ExitAccountStatsCard } from "./ExitAccountStatsCard"
-import { ProxyExitDialog } from "./ProxyExitDialog"
+import { LineAccountStatsCard } from "./LineAccountStatsCard"
+import { ProxyLineDialog } from "./ProxyLineDialog"
 import {
-  useAccountsExitStatsQuery,
-  useApplyProxyExits,
-  useCheckProxyExits,
-  useDeleteProxyExit,
-  useProbeProxyExits,
-  useProxyExitsQuery,
-  useUpsertProxyExit,
+  useAccountsLineStatsQuery,
+  useApplyProxyLines,
+  useCheckProxyLines,
+  useDeleteProxyLine,
+  useProbeProxyLines,
+  useProxyLinesQuery,
+  useUpsertProxyLine,
 } from "./queries"
+import { useProxyLineHost } from "./useProxyLineHost"
 
 const formatCheckedAt = (ts: number | null): string => {
   if (!ts) return "未探测"
@@ -56,18 +64,19 @@ const formatCheckedAt = (ts: number | null): string => {
   })
 }
 
-export const ProxyExitsPage = () => {
-  const overviewQuery = useProxyExitsQuery()
-  const statsQuery = useAccountsExitStatsQuery()
-  const upsertMutation = useUpsertProxyExit()
-  const deleteMutation = useDeleteProxyExit()
-  const probeMutation = useProbeProxyExits()
-  const checkMutation = useCheckProxyExits()
-  const applyMutation = useApplyProxyExits()
+export const ProxyLinesPage = () => {
+  const lineHost = useProxyLineHost()
+  const overviewQuery = useProxyLinesQuery(lineHost.hostId)
+  const statsQuery = useAccountsLineStatsQuery()
+  const upsertMutation = useUpsertProxyLine(lineHost.hostId)
+  const deleteMutation = useDeleteProxyLine(lineHost.hostId)
+  const probeMutation = useProbeProxyLines(lineHost.hostId)
+  const checkMutation = useCheckProxyLines(lineHost.hostId)
+  const applyMutation = useApplyProxyLines(lineHost.hostId)
 
   const [dialogOpen, setDialogOpen] = useState(false)
-  const [editing, setEditing] = useState<ProxyExit | null>(null)
-  const [deleting, setDeleting] = useState<ProxyExit | null>(null)
+  const [editing, setEditing] = useState<ProxyLine | null>(null)
+  const [deleting, setDeleting] = useState<ProxyLine | null>(null)
   const [probingAll, setProbingAll] = useState(false)
   const [probingIds, setProbingIds] = useState<ReadonlySet<string>>(
     () => new Set()
@@ -78,32 +87,32 @@ export const ProxyExitsPage = () => {
   )
 
   const overview = overviewQuery.data
-  const exits = overview?.exits ?? []
+  const lines = overview?.lines ?? []
   const records = statsQuery.data?.records ?? []
 
-  const accountCountByExit = useMemo(() => {
+  const accountCountByLine = useMemo(() => {
     const map = new Map<string, number>()
     for (const r of records) {
-      if (!r.exitId) continue
-      map.set(r.exitId, (map.get(r.exitId) ?? 0) + 1)
+      if (!r.lineId) continue
+      map.set(r.lineId, (map.get(r.lineId) ?? 0) + 1)
     }
     return map
   }, [records])
 
   const suggestedPort = useMemo(() => {
-    if (exits.length === 0) return 10001
-    const maxPort = Math.max(...exits.map((item) => item.port))
+    if (lines.length === 0) return 10001
+    const maxPort = Math.max(...lines.map((item) => item.port))
     return Math.min(65535, Math.max(10001, maxPort + 1))
-  }, [exits])
+  }, [lines])
 
   const proxyListText = useMemo(
-    () => exits.map((item) => item.proxyUrl).join("\n"),
-    [exits]
+    () => lines.map((item) => item.proxyUrl).join("\n"),
+    [lines]
   )
 
-  const handleSave = async (body: UpsertProxyExitBody) => {
+  const handleSave = async (body: UpsertProxyLineBody) => {
     await upsertMutation.mutateAsync(body)
-    toast.success(`已保存出口「${body.name}」，记得点「应用到引擎」生效`)
+    toast.success(`已保存线路「${body.name}」，记得点「应用到引擎」生效`)
   }
 
   const handleDelete = async () => {
@@ -201,6 +210,25 @@ export const ProxyExitsPage = () => {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
+        {lineHost.supportedHosts.length > 0 ? (
+          <Select
+            value={lineHost.hostId}
+            onValueChange={(val) => {
+              if (val) lineHost.selectHostId(val)
+            }}
+          >
+            <SelectTrigger className="w-auto min-w-[180px]">
+              <SelectValue placeholder="选择代理宿主" />
+            </SelectTrigger>
+            <SelectContent>
+              {lineHost.supportedHosts.map((item) => (
+                <SelectItem key={item.id} value={item.id}>
+                  {item.label}（{item.lineCount} 条线路）
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : null}
         {overview?.activeProfileName ? (
           <Badge variant="secondary" className="text-xs">
             当前方案：{overview.activeProfileName}
@@ -209,10 +237,15 @@ export const ProxyExitsPage = () => {
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <RefreshButton
             onRefresh={() => {
+              void lineHost.rediscover()
               void overviewQuery.refetch()
               void statsQuery.refetch()
             }}
-            loading={overviewQuery.isFetching || statsQuery.isFetching}
+            loading={
+              lineHost.isDiscovering ||
+              overviewQuery.isFetching ||
+              statsQuery.isFetching
+            }
           />
           {proxyListText ? (
             <Button
@@ -234,7 +267,7 @@ export const ProxyExitsPage = () => {
           <Button
             variant="outline"
             size="sm"
-            disabled={probingAll || exits.length === 0}
+            disabled={probingAll || lines.length === 0}
             onClick={() => void handleProbe()}
           >
             <Radar aria-hidden="true" />
@@ -243,7 +276,7 @@ export const ProxyExitsPage = () => {
           <Button
             variant="outline"
             size="sm"
-            disabled={checkingAll || exits.length === 0}
+            disabled={checkingAll || lines.length === 0}
             onClick={() => void handleCheck()}
           >
             <Globe aria-hidden="true" />
@@ -268,7 +301,7 @@ export const ProxyExitsPage = () => {
             }}
           >
             <Plus aria-hidden="true" />
-            新增出口
+            新增线路
           </Button>
         </div>
       </div>
@@ -277,16 +310,18 @@ export const ProxyExitsPage = () => {
         {overviewQuery.isError ? (
           <Alert variant="destructive">
             <AlertDescription>
-              读取代理出口失败：{describeError(overviewQuery.error)}
+              读取代理线路失败：{describeError(overviewQuery.error)}
             </AlertDescription>
           </Alert>
         ) : null}
 
-        {overview && !overview.engineSupported ? (
+        {overview &&
+        !overview.engineSupported &&
+        lineHost.supportedHosts.length === 0 &&
+        !lineHost.isDiscovering ? (
           <Alert>
             <AlertDescription>
-              当前主机未运行可托管的代理引擎（Mihomo）。请在软路由主机上管理出口监听与测
-              IP。
+              已探测的所有主机均未运行可托管的代理引擎（Mihomo）。请在任意主机上启用代理引擎后点击刷新自动发现。
             </AlertDescription>
           </Alert>
         ) : null}
@@ -297,7 +332,7 @@ export const ProxyExitsPage = () => {
             <AlertDescription>
               检测到同 IP 撞车：
               {overview.conflicts
-                .map((c) => `${c.ip}（${c.exitIds.join(" / ")}）`)
+                .map((c) => `${c.ip}（${c.lineIds.join(" / ")}）`)
                 .join("；")}
               。请勿误当成独立 IP 注册同一站点多号。
             </AlertDescription>
@@ -306,7 +341,7 @@ export const ProxyExitsPage = () => {
 
         <Card size="sm" className="min-w-0">
           <CardHeader>
-            <CardTitle>出口清单（{exits.length}）</CardTitle>
+            <CardTitle>线路清单（{lines.length}）</CardTitle>
             <CardDescription>
               对外提供稳定的 <code className="font-mono">socks5</code>{" "}
               端口（远端解析 DNS 防泄漏）；底层引擎替换或切换节点时，AliasMode
@@ -314,9 +349,9 @@ export const ProxyExitsPage = () => {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            {exits.length === 0 ? (
+            {lines.length === 0 ? (
               <p className="py-4 text-center text-xs text-muted-foreground">
-                暂无代理出口，点击右上角「新增出口」创建固定端口与策略组映射。
+                暂无代理线路，点击右上角「新增线路」创建固定端口与策略组映射。
               </p>
             ) : (
               <div className="overflow-x-auto">
@@ -347,47 +382,47 @@ export const ProxyExitsPage = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {exits.map((exit) => {
-                      const count = accountCountByExit.get(exit.id) ?? 0
+                    {lines.map((line) => {
+                      const count = accountCountByLine.get(line.id) ?? 0
                       return (
-                        <tr key={exit.id} className="border-b last:border-b-0">
+                        <tr key={line.id} className="border-b last:border-b-0">
                           <td className="py-2.5 pr-3 align-top whitespace-nowrap">
-                            <div className="font-medium">{exit.name}</div>
+                            <div className="font-medium">{line.name}</div>
                             <div className="font-mono text-muted-foreground">
-                              {exit.id}
+                              {line.id}
                             </div>
                           </td>
                           <td className="py-2.5 pr-3 align-top">
                             <div className="flex items-center gap-1.5 whitespace-nowrap">
-                              <span className="font-mono">{exit.proxyUrl}</span>
-                              <CopyButton value={exit.proxyUrl} />
+                              <span className="font-mono">{line.proxyUrl}</span>
+                              <CopyButton value={line.proxyUrl} />
                             </div>
                           </td>
                           <td className="py-2.5 pr-3 align-top whitespace-nowrap">
-                            <Badge variant="outline">{exit.engineTarget}</Badge>
+                            <Badge variant="outline">{line.engineTarget}</Badge>
                           </td>
                           <td className="py-2.5 pr-3 align-top">
-                            {exit.lastIp ? (
+                            {line.lastIp ? (
                               <div>
                                 <span className="font-mono font-medium">
-                                  {exit.lastIp}
+                                  {line.lastIp}
                                 </span>
                                 <div className="text-muted-foreground">
                                   {[
-                                    exit.lastCountryCode,
-                                    exit.lastCity,
-                                    exit.lastOrg,
+                                    line.lastCountryCode,
+                                    line.lastCity,
+                                    line.lastOrg,
                                   ]
                                     .filter(Boolean)
                                     .join(" · ") || "—"}
                                 </div>
                                 <div className="text-muted-foreground">
-                                  {formatCheckedAt(exit.lastCheckedAt)}
+                                  {formatCheckedAt(line.lastCheckedAt)}
                                 </div>
                               </div>
-                            ) : exit.lastError ? (
+                            ) : line.lastError ? (
                               <span className="text-destructive">
-                                探测失败：{exit.lastError}
+                                探测失败：{line.lastError}
                               </span>
                             ) : (
                               <span className="text-muted-foreground">
@@ -396,21 +431,21 @@ export const ProxyExitsPage = () => {
                             )}
                           </td>
                           <td className="py-2.5 pr-3 align-top whitespace-nowrap">
-                            {exit.lastCheckOk === true ? (
+                            {line.lastCheckOk === true ? (
                               <div>
                                 <Badge variant="default">
-                                  可用 · {exit.lastCheckLatencyMs ?? "—"} ms
+                                  可用 · {line.lastCheckLatencyMs ?? "—"} ms
                                 </Badge>
                                 <div className="mt-0.5 text-muted-foreground">
-                                  HTTP {exit.lastCheckStatus ?? "—"} ·{" "}
-                                  {formatCheckedAt(exit.lastCheckAt)}
+                                  HTTP {line.lastCheckStatus ?? "—"} ·{" "}
+                                  {formatCheckedAt(line.lastCheckAt)}
                                 </div>
                               </div>
-                            ) : exit.lastCheckOk === false ? (
+                            ) : line.lastCheckOk === false ? (
                               <div>
                                 <Badge variant="destructive">不可用</Badge>
                                 <div className="mt-0.5 max-w-[200px] whitespace-normal text-destructive">
-                                  {exit.lastCheckError ?? "访问失败"}
+                                  {line.lastCheckError ?? "访问失败"}
                                 </div>
                               </div>
                             ) : (
@@ -432,23 +467,23 @@ export const ProxyExitsPage = () => {
                                 variant="ghost"
                                 size="sm"
                                 disabled={
-                                  checkingAll || checkingIds.has(exit.id)
+                                  checkingAll || checkingIds.has(line.id)
                                 }
-                                onClick={() => void handleCheck(exit.id)}
-                                aria-label={`测试 ${exit.name} 访问 Google`}
+                                onClick={() => void handleCheck(line.id)}
+                                aria-label={`测试 ${line.name} 访问 Google`}
                               >
-                                {checkingAll || checkingIds.has(exit.id)
+                                {checkingAll || checkingIds.has(line.id)
                                   ? "测试中…"
                                   : "测可用"}
                               </Button>
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                disabled={probingAll || probingIds.has(exit.id)}
-                                onClick={() => void handleProbe(exit.id)}
-                                aria-label={`探测 ${exit.name} 出口 IP`}
+                                disabled={probingAll || probingIds.has(line.id)}
+                                onClick={() => void handleProbe(line.id)}
+                                aria-label={`探测 ${line.name} 线路 IP`}
                               >
-                                {probingAll || probingIds.has(exit.id)
+                                {probingAll || probingIds.has(line.id)
                                   ? "探测中…"
                                   : "测 IP"}
                               </Button>
@@ -456,18 +491,18 @@ export const ProxyExitsPage = () => {
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => {
-                                  setEditing(exit)
+                                  setEditing(line)
                                   setDialogOpen(true)
                                 }}
-                                aria-label={`编辑 ${exit.name}`}
+                                aria-label={`编辑 ${line.name}`}
                               >
                                 <Pencil aria-hidden="true" />
                               </Button>
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                onClick={() => setDeleting(exit)}
-                                aria-label={`删除 ${exit.name}`}
+                                onClick={() => setDeleting(line)}
+                                aria-label={`删除 ${line.name}`}
                               >
                                 <Trash2 aria-hidden="true" />
                               </Button>
@@ -483,15 +518,15 @@ export const ProxyExitsPage = () => {
           </CardContent>
         </Card>
 
-        <ExitAccountStatsCard
-          exits={exits}
+        <LineAccountStatsCard
+          lines={lines}
           records={records}
           isLoading={statsQuery.isLoading}
           isError={statsQuery.isError}
         />
       </div>
 
-      <ProxyExitDialog
+      <ProxyLineDialog
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         editing={editing}
@@ -509,9 +544,9 @@ export const ProxyExitsPage = () => {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>删除代理出口？</AlertDialogTitle>
+            <AlertDialogTitle>删除代理线路？</AlertDialogTitle>
             <AlertDialogDescription>
-              将删除出口「{deleting?.name}（{deleting?.id}，端口{" "}
+              将删除线路「{deleting?.name}（{deleting?.id}，端口{" "}
               {deleting?.port}
               ）」。删除后需再点「应用到引擎」才会关闭对应监听端口。
             </AlertDialogDescription>
@@ -519,7 +554,7 @@ export const ProxyExitsPage = () => {
           <AlertDialogFooter>
             <AlertDialogCancel>取消</AlertDialogCancel>
             <AlertDialogAction onClick={() => void handleDelete()}>
-              删除出口
+              删除线路
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

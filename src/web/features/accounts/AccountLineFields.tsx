@@ -5,28 +5,28 @@ import {
 } from "@freewind-ui/primitives/field"
 import { Input } from "@freewind-ui/primitives/input"
 
-/** 三个账号表单共用的出口 / 浏览器 Profile / 注册 IP 绑定字段。 */
-export const AccountExitFields = (props: {
+/** 三个账号表单共用的线路 / 浏览器 Profile / 注册 IP 绑定字段。 */
+export const AccountLineFields = (props: {
   idPrefix: string
-  exitId: string
+  lineId: string
   browserProfile: string
   registeredIp: string
-  onExitIdChange: (value: string) => void
+  onLineIdChange: (value: string) => void
   onBrowserProfileChange: (value: string) => void
   onRegisteredIpChange: (value: string) => void
 }) => (
   <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
     <Field>
-      <FieldLabel htmlFor={`${props.idPrefix}-exit-id`}>
-        代理出口 ID（可选）
+      <FieldLabel htmlFor={`${props.idPrefix}-line-id`}>
+        代理线路 ID（可选）
       </FieldLabel>
       <Input
-        id={`${props.idPrefix}-exit-id`}
-        value={props.exitId}
-        onChange={(e) => props.onExitIdChange(e.target.value)}
+        id={`${props.idPrefix}-line-id`}
+        value={props.lineId}
+        onChange={(e) => props.onLineIdChange(e.target.value)}
         placeholder="如 us-vps / jp"
       />
-      <FieldDescription>对应「代理出口」页面的出口 ID</FieldDescription>
+      <FieldDescription>对应「代理线路」页面的线路 ID</FieldDescription>
     </Field>
     <Field>
       <FieldLabel htmlFor={`${props.idPrefix}-browser-profile`}>

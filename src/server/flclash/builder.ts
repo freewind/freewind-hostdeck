@@ -11,9 +11,9 @@ import {
 import path from "node:path"
 import { PublicOperationError } from "@server/common/public-error"
 import {
-  getProxyExitsStore,
+  getProxyLinesStore,
   renderMihomoListeners,
-} from "@server/proxy-exits/store"
+} from "@server/proxy-lines/store"
 import { resolveEffectiveFlClashSettings } from "@server/server-config/service"
 import type {
   FlClashBuilderImportResponse,
@@ -551,21 +551,21 @@ const composeProfileConfig = async (
   doc.set("proxy-groups", groupSpecs)
   doc.set("rules", ruleLines)
 
-  const exits = getProxyExitsStore().listExits()
+  const lines = getProxyLinesStore().listLines()
   const availableGroupNames = new Set(groupSpecs.map((item) => item.name))
-  for (const exit of exits) {
+  for (const line of lines) {
     if (
-      exit.engineTarget !== "DIRECT" &&
-      !availableGroupNames.has(exit.engineTarget)
+      line.engineTarget !== "DIRECT" &&
+      !availableGroupNames.has(line.engineTarget)
     ) {
       throw new PublicOperationError(
         400,
-        `代理出口「${exit.name}（${exit.id}）」绑定的策略组「${exit.engineTarget}」不在当前方案中`
+        `代理线路「${line.name}（${line.id}）」绑定的策略组「${line.engineTarget}」不在当前方案中`
       )
     }
   }
-  if (exits.length > 0) {
-    doc.set("listeners", renderMihomoListeners(exits))
+  if (lines.length > 0) {
+    doc.set("listeners", renderMihomoListeners(lines))
   } else {
     doc.delete("listeners")
   }
@@ -837,7 +837,7 @@ export const importFlClashBuilderFromRuntime =
       }
       await ruleSetStore.upsert(slug, {
         name: ruleSetName,
-        description: `从 ${runtimeDoc.filePath} 导入的第 ${index + 1} 段规则（原出口：${block.target}）`,
+        description: `从 ${runtimeDoc.filePath} 导入的第 ${index + 1} 段规则（原线路：${block.target}）`,
         defaultTarget: block.target,
         rules: block.entries,
       })
