@@ -383,15 +383,31 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
   ).length
   const selectedAndroidCount = selectedTargets.length - selectedSingleCount
 
+  const [dismissedJobId, setDismissedJobId] = useState<string | null>(null)
+
+  const showJobBanner = Boolean(
+    latestJob &&
+      (latestJob.status === "running" ||
+        (latestJob.status !== "succeeded" &&
+          latestJob.jobId !== dismissedJobId))
+  )
+
   const progressByHostId = useMemo(() => {
     const map = new Map<string, SelfDeployTargetProgress>()
-    if (latestJob) {
+    if (latestJob && latestJob.jobId !== dismissedJobId) {
       for (const item of latestJob.targets) {
-        map.set(item.hostId, item)
+        // 仅在执行中或失败/结果未知时覆盖状态列；已完成的节点直接回归真实版本状态
+        if (
+          latestJob.status === "running" ||
+          item.status === "failed" ||
+          item.status === "unknown"
+        ) {
+          map.set(item.hostId, item)
+        }
       }
     }
     return map
-  }, [latestJob])
+  }, [latestJob, dismissedJobId])
 
   const handleSelectSource = (host: GlobalSelfDeployHost) => {
     setSourceHostId(host.id)
@@ -508,7 +524,7 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
         </Alert>
       ) : null}
 
-      {latestJob ? (
+      {showJobBanner && latestJob ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-3 py-2 text-xs">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <Badge variant={jobStatusMeta(latestJob.status).variant}>
@@ -524,9 +540,20 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
               <span className="text-destructive">{latestJob.error}</span>
             ) : null}
           </div>
-          <span className="font-mono tabular-nums text-muted-foreground">
-            {formatSampleTime(latestJob.updatedAt)}
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="font-mono tabular-nums text-muted-foreground">
+              {formatSampleTime(latestJob.updatedAt)}
+            </span>
+            {latestJob.status !== "running" ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setDismissedJobId(latestJob.jobId)}
+              >
+                收起
+              </Button>
+            ) : null}
+          </div>
         </div>
       ) : null}
 

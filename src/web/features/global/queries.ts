@@ -294,17 +294,29 @@ export const useGlobalSelfDeploy = () => {
     },
   })
 
-  const jobStatus = latestJobQuery.data?.job?.status ?? null
+  const latestJob = latestJobQuery.data?.job ?? null
+  const jobStatus = latestJob?.status ?? null
   const isJobRunning = jobStatus === "running"
 
   useEffect(() => {
     const prev = prevJobStatusRef.current
     prevJobStatusRef.current = jobStatus
     if (prev === "running" && jobStatus && jobStatus !== "running") {
+      if (jobStatus === "succeeded") {
+        toast.success(
+          `已完成程序部署（${latestJob?.targets.length ?? 0} 台主机）`
+        )
+      } else if (jobStatus === "partial") {
+        toast.warning("部分主机部署成功，请检查失败项")
+      } else {
+        toast.error(
+          latestJob?.error ? `程序部署失败：${latestJob.error}` : "程序部署失败"
+        )
+      }
       void queryClient.invalidateQueries({ queryKey: globalKeys.selfDeploy })
       void queryClient.invalidateQueries({ queryKey: globalKeys.overview })
     }
-  }, [jobStatus, queryClient])
+  }, [jobStatus, latestJob, queryClient])
 
   const buildMutation = useMutation({
     mutationFn: ({

@@ -510,4 +510,91 @@ describe("GlobalDataSyncPage", () => {
     expect(screen.getByText("3 台主机")).toBeTruthy()
     expect(screen.queryByText("连接超时")).toBeNull()
   })
+
+  it("hides completed deploy banner and per-row completed badges after job succeeds", async () => {
+    mockFetchGlobalSelfDeploy.mockResolvedValue({
+      sampledAt: 1_796_883_000_000,
+      hosts: [
+        {
+          id: "router",
+          name: "Router",
+          isLocal: false,
+          hostAddress: "192.168.1.2:51510",
+          reachable: true,
+          supported: true,
+          error: null,
+          version: "0.0.2+newsha",
+          builtAt: 1_796_882_000_000,
+          relayOrigin: null,
+          icon: null,
+          iconColor: null,
+          info: {
+            version: "0.0.2+newsha",
+            builtAt: 1_796_882_000_000,
+            platform: "linux",
+            runtimeMode: "bundle",
+            bundlePath: "/opt/hostdeck.mjs",
+            bundleAvailable: true,
+            bundleSize: 2_000_000,
+            bundleMtimeMs: 1_796_882_000_000,
+            bundleSha256: "abcdef1234567890",
+            bundleVersion: "0.0.2+newsha",
+            bundleBuiltAt: 1_796_882_000_000,
+            canBuildBundle: false,
+            canReceiveBundle: true,
+            restartMethod: "systemd-exit",
+            managedBySupervisor: true,
+            canBuildAndroid: false,
+            androidApkAvailable: false,
+            androidApkSize: null,
+            androidApkMtimeMs: null,
+            androidApkSha256: null,
+            androidApkVersion: null,
+            androidApkBuiltAt: null,
+          },
+        },
+      ],
+    })
+    mockFetchLatestSelfDeployJob.mockResolvedValue({
+      job: {
+        jobId: "job-done",
+        sourceHostId: "local",
+        sourceHostName: "9700x-9.local",
+        sourceVersion: "0.0.2+newsha",
+        sourceBuiltAt: 1_796_882_000_000,
+        bundleSha256: "abcdef1234567890",
+        bundleSize: 2_000_000,
+        restart: true,
+        phase: "done",
+        status: "succeeded",
+        error: null,
+        createdAt: 1_796_883_000_000,
+        updatedAt: 1_796_883_010_000,
+        finishedAt: 1_796_883_010_000,
+        targets: [
+          {
+            hostId: "router",
+            hostName: "Router",
+            isLocal: false,
+            kind: "single",
+            status: "succeeded",
+            bytesSent: 2_000_000,
+            totalBytes: 2_000_000,
+            message: "完成",
+            error: null,
+            verifiedVersion: "0.0.2+newsha",
+            verifiedBuiltAt: 1_796_882_000_000,
+            startedAt: 1_796_883_000_000,
+            finishedAt: 1_796_883_010_000,
+          },
+        ],
+      },
+    })
+
+    renderPage()
+
+    expect((await screen.findAllByText("Router")).length).toBeGreaterThan(0)
+    expect(screen.queryByText("全部成功")).toBeNull()
+    expect(screen.queryByText("已完成")).toBeNull()
+  })
 })
