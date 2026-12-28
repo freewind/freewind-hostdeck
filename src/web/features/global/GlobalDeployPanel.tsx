@@ -78,6 +78,12 @@ const shortSha = (sha: string | null | undefined): string | null =>
 export const isAndroidDeployHost = (host: GlobalSelfDeployHost): boolean =>
   host.info?.platform === "android"
 
+const isElevatedAndroidHost = (host: GlobalSelfDeployHost): boolean =>
+  Boolean(
+    host.version?.includes("+android-root") ||
+      host.version?.includes("+android-shizuku")
+  )
+
 const getEffectiveBundleVersion = (host: GlobalSelfDeployHost): string | null =>
   host.info?.bundleVersion ?? host.version
 
@@ -799,7 +805,9 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
                           </div>
                         ) : android && !info?.canReceiveBundle ? (
                           <span className="text-xs text-muted-foreground">
-                            需 Root/Shizuku
+                            {isElevatedAndroidHost(host)
+                              ? "需先更新 APK"
+                              : "需 Root/Shizuku"}
                           </span>
                         ) : selectedSource && !sourceHasArtifact ? (
                           <span className="text-xs text-muted-foreground">

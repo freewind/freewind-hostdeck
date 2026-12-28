@@ -809,6 +809,23 @@ const formatProbeError = (error: unknown): string => {
     if (error.name === "AbortError" || error.name === "TimeoutError") {
       return "连接超时"
     }
+    if (error.message === "fetch failed") {
+      const cause = (error as { cause?: { code?: unknown } }).cause
+      const code = typeof cause?.code === "string" ? cause.code : ""
+      switch (code) {
+        case "ECONNREFUSED":
+          return "连接被拒绝"
+        case "EHOSTUNREACH":
+        case "ENETUNREACH":
+          return "网络不可达"
+        case "ECONNRESET":
+          return "连接已重置"
+        case "ETIMEDOUT":
+          return "连接超时"
+        default:
+          return "无法连接"
+      }
+    }
     return error.message
   }
   return "无法连接"
