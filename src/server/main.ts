@@ -126,6 +126,9 @@ export const startServer = async (
    * 关闭时先停止接收新请求，再中止执行中的任务，最后限时把日志队列发出去。
    */
   const shutdown = async (signal: string, exitCode = 0): Promise<void> => {
+    // 提前写入 exitCode，防止 await logduck.shutdown 期间事件循环排空导致自然退出为 0，
+    // 使 systemd Restart=on-failure 误判为正常停止而不自动拉起。
+    process.exitCode = exitCode
     logduck.info(`收到 ${signal}，正在停止服务`, { tag: "lifecycle" })
     stopHeartbeat?.()
     server.close()
