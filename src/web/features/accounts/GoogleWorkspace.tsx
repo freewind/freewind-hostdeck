@@ -106,6 +106,7 @@ import {
   Search,
   Shield,
   ShieldCheck,
+  Smartphone,
   Trash2,
   Users,
 } from "lucide-react"
@@ -113,6 +114,7 @@ import { useState } from "react"
 import { GoogleAccountDetailDrawer } from "./GoogleAccountDetailDrawer"
 import { GoogleAccountFormDialog } from "./GoogleAccountFormDialog"
 import { GoogleAccountsPage } from "./GoogleAccountsPage"
+import { GoogleAndroidSignupPanel } from "./GoogleAndroidSignupPanel"
 import { GoogleImportExportDialog } from "./GoogleImportExportDialog"
 import {
   accountsKeys,
@@ -132,7 +134,7 @@ const SYNC_STATUS_BADGE = {
 export const GoogleWorkspace = () => {
   const queryClient = useQueryClient()
   const [subTab, setSubTab] = useState<
-    "accounts" | "keepalive" | "chrome" | "tokens"
+    "accounts" | "register" | "keepalive" | "chrome" | "tokens"
   >("accounts")
   const [tokensKeyword, setTokensKeyword] = useState("")
   const [searchText, setSearchText] = useState("")
@@ -358,7 +360,9 @@ export const GoogleWorkspace = () => {
       <Tabs
         value={subTab}
         onValueChange={(val) =>
-          setSubTab(val as "accounts" | "keepalive" | "chrome" | "tokens")
+          setSubTab(
+            val as "accounts" | "register" | "keepalive" | "chrome" | "tokens"
+          )
         }
       >
         <TabsList variant="line">
@@ -370,6 +374,10 @@ export const GoogleWorkspace = () => {
                 {stats.total}
               </Badge>
             ) : null}
+          </TabsTrigger>
+          <TabsTrigger value="register">
+            <Smartphone />
+            <span>Android 注册</span>
           </TabsTrigger>
           <TabsTrigger value="keepalive">
             <HeartPulse />
@@ -1083,6 +1091,16 @@ export const GoogleWorkspace = () => {
               </div>
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="register" className="pt-2">
+          <GoogleAndroidSignupPanel
+            defaultKeepaliveDays={defaultKeepaliveDays}
+            onRegistered={async () => {
+              await refreshAll()
+              setSubTab("accounts")
+            }}
+          />
         </TabsContent>
 
         <TabsContent value="tokens" className="flex flex-col gap-3 pt-2">
