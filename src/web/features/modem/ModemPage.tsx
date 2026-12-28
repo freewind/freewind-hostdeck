@@ -479,8 +479,8 @@ export const ModemPage = () => {
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4">
-        <Tabs defaultValue="overview" className="flex min-h-0 flex-1 flex-col">
-          <TabsList className="w-fit max-w-full overflow-x-auto">
+        <Tabs defaultValue="overview" className="flex flex-col">
+          <TabsList className="w-fit max-w-full flex-wrap">
             <TabsTrigger value="overview">概览与控制</TabsTrigger>
             <TabsTrigger value="dhcp">
               DHCP 与设备
