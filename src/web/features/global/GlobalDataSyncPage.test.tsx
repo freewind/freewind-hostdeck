@@ -367,7 +367,10 @@ describe("GlobalDataSyncPage", () => {
     fireEvent.click(await screen.findByRole("tab", { name: /密码库密文/ }))
 
     expect(await screen.findByText("检测到多版本分叉")).toBeTruthy()
-    expect(screen.getByText(/无法解密合并/)).toBeTruthy()
+    expect(
+      screen.getByText(/输入主密码即可在浏览器内存中解密并合并/)
+    ).toBeTruthy()
+    expect(screen.getByRole("button", { name: "输入主密码合并" })).toBeTruthy()
 
     // 未选源主机前不可执行同步
     const syncBtn = screen.getByRole("button", { name: "同步选中主机" })

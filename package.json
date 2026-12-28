@@ -41,6 +41,8 @@
     "@headless-tree/react": "^1.8.1",
     "@hono/node-server": "2.1.11",
     "@hono/zod-openapi": "1.6.4",
+    "@noble/ciphers": "^2.5.0",
+    "@noble/hashes": "^2.5.1",
     "@pierre/diffs": "^1.5.2",
     "@streamdown/code": "^2.0.0",
     "@tabler/icons-react": "^3.49.0",

@@ -46,6 +46,7 @@ import type {
   GlobalDataSyncTargetResult,
 } from "@shared/api-contract"
 import { describeError, formatBytes } from "@shared/format"
+import { VaultMergeDialog } from "@web/features/password-vault/VaultMergeDialog"
 import {
   formatIsoDateTime,
   formatShortEtag,
@@ -59,6 +60,7 @@ import {
   DownloadCloud,
   FileLock2,
   Info,
+  KeyRound,
   Play,
   Rocket,
   Server,
@@ -113,7 +115,7 @@ const OUTCOME_META: Record<
 
 const DIVERGED_HINT: Record<GlobalDataSyncItem["key"], string> = {
   "password-vault":
-    "密文为端到端加密，无法解密合并。请先在 Freewind Password 各端点「立即同步」；直接覆盖会丢失另一端未同步记录。",
+    "输入主密码即可在浏览器内存中解密并合并全部版本，主密码仅本次使用、不保存、不上传。",
   accounts:
     "各主机账号快照不一致且无法自动合并，请核对后手动选源与目标（目标主机本地 Chrome 目录配置会被保留）。",
   "host-config": "各主机配置不一致且无法自动合并，请核对后手动选源与目标。",
@@ -205,6 +207,7 @@ export const GlobalDataSyncPage = () => {
   const [confirmPayload, setConfirmPayload] = useState<ConfirmPayload | null>(
     null
   )
+  const [vaultMergeOpen, setVaultMergeOpen] = useState(false)
   const [lastResults, setLastResults] = useState<
     Record<string, GlobalDataSyncExecuteResult>
   >({})
@@ -396,10 +399,28 @@ export const GlobalDataSyncPage = () => {
         </div>
 
         {item.status === "diverged" ? (
-          <Alert variant="destructive" className="py-2.5">
-            <AlertTriangle className="size-4" />
-            <AlertTitle>检测到多版本分叉</AlertTitle>
-            <AlertDescription>{DIVERGED_HINT[item.key]}</AlertDescription>
+          <Alert
+            variant="destructive"
+            className="flex flex-wrap items-center justify-between gap-2 py-2.5"
+          >
+            <div className="flex min-w-0 items-start gap-2">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+              <div className="min-w-0">
+                <AlertTitle>检测到多版本分叉</AlertTitle>
+                <AlertDescription>{DIVERGED_HINT[item.key]}</AlertDescription>
+              </div>
+            </div>
+            {item.key === "password-vault" ? (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!online || executeMutation.isPending}
+                onClick={() => setVaultMergeOpen(true)}
+              >
+                <KeyRound className="size-3.5" aria-hidden="true" />
+                输入主密码合并
+              </Button>
+            ) : null}
           </Alert>
         ) : null}
 
@@ -841,6 +862,14 @@ export const GlobalDataSyncPage = () => {
           )}
         </div>
       </div>
+
+      <VaultMergeDialog
+        open={vaultMergeOpen}
+        onOpenChange={setVaultMergeOpen}
+        hosts={items.find((item) => item.key === "password-vault")?.hosts ?? []}
+        online={online}
+        onMerged={refresh}
+      />
 
       <AlertDialog
         open={confirmPayload !== null}
