@@ -597,4 +597,20 @@ describe("GlobalDataSyncPage", () => {
     expect(screen.queryByText("全部成功")).toBeNull()
     expect(screen.queryByText("已完成")).toBeNull()
   })
+
+  it("renders all five tab headers immediately while data sync is still loading", () => {
+    mockFetchGlobalDataSync.mockReturnValue(new Promise(() => {}))
+    mockFetchGlobalSelfDeploy.mockReturnValue(new Promise(() => {}))
+
+    renderPage()
+
+    const tabs = screen.getAllByRole("tab")
+    expect(tabs.map((tab) => tab.textContent)).toEqual([
+      "程序部署",
+      "密码库密文",
+      "主机配置信息",
+      "资源下载索引",
+      "账号资产管理",
+    ])
+  })
 })

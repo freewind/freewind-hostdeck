@@ -73,6 +73,16 @@ import { useGlobalDataSync, useGlobalSelfDeploy } from "./queries"
 
 const DEPLOY_TAB_KEY = "deploy"
 
+const DATA_SYNC_TABS: readonly {
+  key: GlobalDataSyncItem["key"]
+  label: string
+}[] = [
+  { key: "password-vault", label: "密码库密文" },
+  { key: "host-config", label: "主机配置信息" },
+  { key: "downloads-index", label: "资源下载索引" },
+  { key: "accounts", label: "账号资产管理" },
+]
+
 const ITEM_STATUS_META: Record<
   GlobalDataSyncItemStatus,
   {
@@ -769,16 +779,20 @@ export const GlobalDataSyncPage = () => {
                     aria-label={deployStatus.label}
                   />
                 </TabsTrigger>
-                {items.map((item) => {
-                  const meta = ITEM_STATUS_META[item.status]
+                {DATA_SYNC_TABS.map((tab) => {
+                  const loaded = items.find((item) => item.key === tab.key)
+                  const meta = loaded ? ITEM_STATUS_META[loaded.status] : null
                   return (
-                    <TabsTrigger key={item.key} value={item.key}>
+                    <TabsTrigger key={tab.key} value={tab.key}>
                       <ItemIcon
-                        itemKey={item.key}
+                        itemKey={tab.key}
                         className="size-3.5 shrink-0"
                       />
-                      <span>{item.label}</span>
-                      <StatusDot tone={meta.tone} aria-label={meta.label} />
+                      <span>{loaded?.label ?? tab.label}</span>
+                      <StatusDot
+                        tone={meta ? meta.tone : "neutral"}
+                        aria-label={meta ? meta.label : "加载中"}
+                      />
                     </TabsTrigger>
                   )
                 })}
