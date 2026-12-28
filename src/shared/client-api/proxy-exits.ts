@@ -6,7 +6,7 @@ import type {
   ProxyExitsOverview,
   UpsertProxyExitBody,
 } from "@shared/api-contract"
-import { createDomainClient, unwrap } from "./client"
+import { createDomainClient, unwrapResponse } from "./client"
 
 const proxyExitsApi = createDomainClient<"proxyExits">()
 
@@ -17,7 +17,7 @@ export const fetchProxyExits = async (options?: {
   const client = options?.hostId
     ? createDomainClient<"proxyExits">(options.hostId)
     : proxyExitsApi
-  return unwrap(
+  return unwrapResponse(
     await client.api["proxy-exits"].$get(
       undefined,
       options?.signal ? { init: { signal: options.signal } } : undefined
@@ -32,7 +32,7 @@ export const upsertProxyExit = async (
   const client = options?.hostId
     ? createDomainClient<"proxyExits">(options.hostId)
     : proxyExitsApi
-  return unwrap(await client.api["proxy-exits"].$post({ json: body }))
+  return unwrapResponse(await client.api["proxy-exits"].$post({ json: body }))
 }
 
 export const deleteProxyExit = async (
@@ -42,7 +42,7 @@ export const deleteProxyExit = async (
   const client = options?.hostId
     ? createDomainClient<"proxyExits">(options.hostId)
     : proxyExitsApi
-  return unwrap(
+  return unwrapResponse(
     await client.api["proxy-exits"][":id"].$delete({ param: { id } })
   )
 }
@@ -54,7 +54,9 @@ export const probeProxyExits = async (
   const client = options?.hostId
     ? createDomainClient<"proxyExits">(options.hostId)
     : proxyExitsApi
-  return unwrap(await client.api["proxy-exits"].probe.$post({ json: body }))
+  return unwrapResponse(
+    await client.api["proxy-exits"].probe.$post({ json: body })
+  )
 }
 
 export const applyProxyExits = async (options?: {
@@ -63,5 +65,5 @@ export const applyProxyExits = async (options?: {
   const client = options?.hostId
     ? createDomainClient<"proxyExits">(options.hostId)
     : proxyExitsApi
-  return unwrap(await client.api["proxy-exits"].apply.$post())
+  return unwrapResponse(await client.api["proxy-exits"].apply.$post())
 }
