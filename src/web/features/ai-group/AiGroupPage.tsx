@@ -405,15 +405,17 @@ export const AiGroupPage = () => {
               </div>
             ) : null}
 
-            <div className="mb-1.5 flex items-center gap-1 overflow-x-auto pb-0.5">
+            <div className="mb-1.5 flex items-center gap-0.5 overflow-x-auto pb-0.5">
               {QUICK_INLINE_FACES.map((face) => (
                 <button
-                  key={face}
+                  key={face.token}
                   type="button"
-                  onClick={() => setText((prev) => prev + face)}
-                  className="shrink-0 rounded px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground"
+                  title={face.label}
+                  aria-label={`插入表情 ${face.label}`}
+                  onClick={() => setText((prev) => prev + face.token)}
+                  className="shrink-0 rounded px-1.5 py-0.5 text-base leading-none hover:bg-muted"
                 >
-                  {face}
+                  {face.icon}
                 </button>
               ))}
             </div>
