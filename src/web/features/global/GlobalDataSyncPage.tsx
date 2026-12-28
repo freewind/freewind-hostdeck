@@ -113,23 +113,6 @@ const OUTCOME_META: Record<
   unknown: { label: "结果未知", variant: "outline" },
 }
 
-const DIVERGED_HINT: Record<GlobalDataSyncItem["key"], string> = {
-  "password-vault":
-    "输入主密码即可在浏览器内存中解密并合并全部版本，主密码仅本次使用、不保存、不上传。",
-  accounts:
-    "各主机账号快照不一致且无法自动合并，请核对后手动选源与目标（目标主机本地 Chrome 目录配置会被保留）。",
-  "host-config": "各主机配置不一致且无法自动合并，请核对后手动选源与目标。",
-  "downloads-index":
-    "各主机下载索引不一致且无法自动合并，请核对后手动选源与目标。",
-}
-
-const EMPTY_HINT: Record<GlobalDataSyncItem["key"], string> = {
-  accounts: "请先在任意主机的「账号管理」页面录入或同步账号。",
-  "password-vault": "请先在任意主机的对应功能页面上传数据。",
-  "host-config": "请先在任意主机完成配置。",
-  "downloads-index": "请先在任意主机添加下载索引。",
-}
-
 const ItemIcon = ({
   itemKey,
   className = "size-4 shrink-0",
@@ -403,12 +386,9 @@ export const GlobalDataSyncPage = () => {
             variant="destructive"
             className="flex flex-wrap items-center justify-between gap-2 py-2.5"
           >
-            <div className="flex min-w-0 items-start gap-2">
-              <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-              <div className="min-w-0">
-                <AlertTitle>检测到多版本分叉</AlertTitle>
-                <AlertDescription>{DIVERGED_HINT[item.key]}</AlertDescription>
-              </div>
+            <div className="flex min-w-0 items-center gap-2">
+              <AlertTriangle className="size-4 shrink-0" />
+              <AlertTitle>检测到多版本分叉</AlertTitle>
             </div>
             {item.key === "password-vault" ? (
               <Button
@@ -428,7 +408,6 @@ export const GlobalDataSyncPage = () => {
           <Alert className="py-2.5">
             <Info className="size-4" />
             <AlertTitle>暂无可同步数据</AlertTitle>
-            <AlertDescription>{EMPTY_HINT[item.key]}</AlertDescription>
           </Alert>
         ) : null}
 

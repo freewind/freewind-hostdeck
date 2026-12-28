@@ -2,7 +2,6 @@ import { Button } from "@freewind-ui/primitives/button"
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -165,9 +164,6 @@ export const VaultMergeDialog = ({
             <KeyRound className="size-4 shrink-0" aria-hidden="true" />
             输入主密码合并密码库
           </DialogTitle>
-          <DialogDescription>
-            主密码仅在本次合并时于浏览器内存中临时使用，不会保存或上传到服务端。
-          </DialogDescription>
         </DialogHeader>
 
         <form
