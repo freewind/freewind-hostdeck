@@ -304,21 +304,6 @@ export const SIDEBAR_FEATURES: readonly FeatureItem[] = [
     keywords: ["clash", "mihomo", "proxy", "vpn"],
   },
   {
-    key: "proxy-exits",
-    label: FEATURE_LABELS["proxy-exits"],
-    icon: Globe,
-    keywords: [
-      "proxy",
-      "exit",
-      "socks5",
-      "ip",
-      "出口",
-      "代理",
-      "aliasmode",
-      "指纹",
-    ],
-  },
-  {
     key: "wireguard",
     label: FEATURE_LABELS.wireguard,
     icon: Network,

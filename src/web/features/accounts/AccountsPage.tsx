@@ -15,6 +15,7 @@ import {
   Globe,
   MessageCircle,
   MessageSquare,
+  Network,
   Phone,
   Send,
   Settings,
@@ -22,13 +23,19 @@ import {
   Video,
 } from "lucide-react"
 import { useState } from "react"
+import { ProxyExitsPage } from "../proxy-exits/ProxyExitsPage"
 import { AccountsSettingsPanel } from "./AccountsSettingsPanel"
 import { GoogleWorkspace } from "./GoogleWorkspace"
 import { PlatformWorkspace } from "./PlatformWorkspace"
 import { QqWorkspace } from "./QqWorkspace"
 import { accountsKeys } from "./shared"
 
-type AccountsSectionKey = "google" | "qq" | AccountPlatformId | "settings"
+type AccountsSectionKey =
+  | "google"
+  | "qq"
+  | AccountPlatformId
+  | "proxy-exits"
+  | "settings"
 
 const PLATFORM_ICONS: Record<AccountPlatformId, typeof Globe> = {
   wechat: MessageCircle,
@@ -96,6 +103,11 @@ export const AccountsPage = () => {
       }
     }),
     {
+      key: "proxy-exits",
+      label: "代理出口",
+      icon: Network,
+    },
+    {
       key: "settings",
       label: "配置",
       icon: Settings,
@@ -159,6 +171,8 @@ export const AccountsPage = () => {
           <GoogleWorkspace />
         ) : section === "qq" ? (
           <QqWorkspace />
+        ) : section === "proxy-exits" ? (
+          <ProxyExitsPage />
         ) : section === "settings" ? (
           <AccountsSettingsPanel />
         ) : (

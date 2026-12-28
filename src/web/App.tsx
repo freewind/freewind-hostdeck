@@ -101,7 +101,6 @@ import { PermissionsPage } from "@web/features/permissions/PermissionsPage"
 import { PiPage } from "@web/features/pi/PiPage"
 import { PiDaemonPage } from "@web/features/pi-daemon"
 import { ProcessesPage } from "@web/features/processes/ProcessesPage"
-import { ProxyExitsPage } from "@web/features/proxy-exits/ProxyExitsPage"
 import { SchedulesPage } from "@web/features/schedules/SchedulesPage"
 import { SelfInspectPage } from "@web/features/self-inspect/SelfInspectPage"
 import { SoftwareRepoPage } from "@web/features/software-repo/SoftwareRepoPage"
@@ -842,7 +841,6 @@ export const App = () => {
                       {feature === "gemini" ? <GeminiPage /> : null}
                       {feature === "google" ? <GooglePage /> : null}
                       {feature === "flclash" ? <FlClashPage /> : null}
-                      {feature === "proxy-exits" ? <ProxyExitsPage /> : null}
                       {feature === "docker" ? <DockerPage /> : null}
                       {feature === "downloads" ? <DownloadsPage /> : null}
                       {feature === "android" ? <AndroidPage /> : null}
