@@ -5,18 +5,24 @@ import type {
   IosDeviceInput,
   IosDeviceUpdate,
   IosFileActionBody,
+  IosFileArchiveBody,
+  IosFileExtractBody,
   IosFileWriteBody,
   IosPackageActionBody,
   IosProcessKillBody,
   IosServiceActionBody,
+  IosVncActionBody,
 } from "@shared/api-contract"
 import {
   actOnIosDeviceControl,
   actOnIosFile,
   actOnIosPackage,
   actOnIosService,
+  actOnIosVnc,
+  archiveIosFile,
   createIosDevice,
   deleteIosDevice,
+  extractIosFile,
   fetchIosApps,
   fetchIosAptSources,
   fetchIosCommandHistory,
@@ -25,9 +31,14 @@ import {
   fetchIosDevices,
   fetchIosFileContent,
   fetchIosFiles,
+  fetchIosNetworkOverview,
   fetchIosPackages,
+  fetchIosPlistPreview,
   fetchIosProcesses,
   fetchIosServices,
+  fetchIosSqliteQuery,
+  fetchIosSqliteTables,
+  fetchIosVncStatus,
   killIosProcess,
   probeAllIosDevices,
   probeIosDevice,
@@ -61,6 +72,14 @@ export const iosKeys = {
     ["ios", "device", id, "files", dirPath] as const,
   fileContent: (id: string, filePath: string) =>
     ["ios", "device", id, "file-content", filePath] as const,
+  vncStatus: (id: string) => ["ios", "device", id, "vnc-status"] as const,
+  network: (id: string) => ["ios", "device", id, "network"] as const,
+  plistPreview: (id: string, filePath: string, format: string) =>
+    ["ios", "device", id, "plist", filePath, format] as const,
+  sqliteTables: (id: string, filePath: string) =>
+    ["ios", "device", id, "sqlite-tables", filePath] as const,
+  sqliteQuery: (id: string, filePath: string, table: string, limit: number) =>
+    ["ios", "device", id, "sqlite-query", filePath, table, limit] as const,
 }
 
 export const useIosDevices = () =>
@@ -355,6 +374,102 @@ export const useUploadIosFile = (id: string) => {
   return useMutation({
     mutationFn: ({ targetPath, file }: { targetPath: string; file: File }) =>
       uploadIosFile(id, targetPath, file),
+    onSuccess: (res) => {
+      toast.success(res.message)
+      void qc.invalidateQueries({ queryKey: ["ios", "device", id, "files"] })
+    },
+    onError: (err) => toast.error(describeError(err)),
+  })
+}
+
+export const useIosVncStatus = (id: string | null, enabled = true) =>
+  useQuery({
+    queryKey: iosKeys.vncStatus(id ?? ""),
+    queryFn: () => fetchIosVncStatus(id ?? ""),
+    enabled: enabled && Boolean(id),
+    staleTime: 5_000,
+    retry: false,
+  })
+
+export const useIosVncAction = (id: string) => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: IosVncActionBody) => actOnIosVnc(id, body),
+    onSuccess: (res) => {
+      toast.success(res.message)
+      void qc.invalidateQueries({ queryKey: iosKeys.vncStatus(id) })
+    },
+    onError: (err) => toast.error(describeError(err)),
+  })
+}
+
+export const useIosNetworkOverview = (id: string | null, enabled = true) =>
+  useQuery({
+    queryKey: iosKeys.network(id ?? ""),
+    queryFn: () => fetchIosNetworkOverview(id ?? ""),
+    enabled: enabled && Boolean(id),
+    staleTime: 10_000,
+    retry: false,
+  })
+
+export const useIosPlistPreview = (
+  id: string | null,
+  filePath: string | null,
+  format: "json" | "xml" | "text",
+  enabled = true
+) =>
+  useQuery({
+    queryKey: iosKeys.plistPreview(id ?? "", filePath ?? "", format),
+    queryFn: () => fetchIosPlistPreview(id ?? "", filePath ?? "", format),
+    enabled: enabled && Boolean(id && filePath),
+    staleTime: 0,
+    retry: false,
+  })
+
+export const useIosSqliteTables = (
+  id: string | null,
+  filePath: string | null,
+  enabled = true
+) =>
+  useQuery({
+    queryKey: iosKeys.sqliteTables(id ?? "", filePath ?? ""),
+    queryFn: () => fetchIosSqliteTables(id ?? "", filePath ?? ""),
+    enabled: enabled && Boolean(id && filePath),
+    staleTime: 0,
+    retry: false,
+  })
+
+export const useIosSqliteQuery = (
+  id: string | null,
+  filePath: string | null,
+  table: string | null,
+  limit = 50
+) =>
+  useQuery({
+    queryKey: iosKeys.sqliteQuery(id ?? "", filePath ?? "", table ?? "", limit),
+    queryFn: () =>
+      fetchIosSqliteQuery(id ?? "", filePath ?? "", table ?? "", limit),
+    enabled: Boolean(id && filePath && table),
+    staleTime: 0,
+    retry: false,
+  })
+
+export const useArchiveIosFile = (id: string) => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: IosFileArchiveBody) => archiveIosFile(id, body),
+    onSuccess: (res) => {
+      toast.success(res.message)
+      void qc.invalidateQueries({ queryKey: ["ios", "device", id, "files"] })
+    },
+    onError: (err) => toast.error(describeError(err)),
+  })
+}
+
+export const useExtractIosFile = (id: string) => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: IosFileExtractBody) => extractIosFile(id, body),
     onSuccess: (res) => {
       toast.success(res.message)
       void qc.invalidateQueries({ queryKey: ["ios", "device", id, "files"] })

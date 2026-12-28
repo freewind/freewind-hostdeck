@@ -1,4 +1,8 @@
-import type { IncomingMessage, ServerResponse } from "node:http"
+import type {
+  Server as HttpServer,
+  IncomingMessage,
+  ServerResponse,
+} from "node:http"
 import { getRequestListener } from "@hono/node-server"
 import type { Plugin } from "vite"
 
@@ -31,6 +35,33 @@ export const devApiPlugin = (): Plugin => ({
           return getRequestListener(app.fetch)
         })
       return listenerPromise
+    }
+
+    if (server.httpServer) {
+      const httpServer = server.httpServer as HttpServer
+      httpServer.on("upgrade", (req, socket, head) => {
+        if (!req.url?.match(/^\/api\/ios\/devices\/[^/]+\/vnc-ws(\?|$)/)) {
+          return
+        }
+        void server
+          .ssrLoadModule("/src/server/ios/vnc-ws-bridge.ts")
+          .then((mod) => {
+            const fn = (
+              mod as {
+                handleIosVncUpgrade: (
+                  r: IncomingMessage,
+                  s: typeof socket,
+                  h: Buffer
+                ) => boolean
+              }
+            ).handleIosVncUpgrade
+            fn(req, socket, head)
+          })
+          .catch((error: unknown) => {
+            console.error("[hostdeck] iOS VNC WS 桥加载失败", error)
+            socket.destroy()
+          })
+      })
     }
 
     const root = server.config.root

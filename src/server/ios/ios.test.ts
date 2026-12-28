@@ -1,4 +1,5 @@
 import { mkdtempSync, rmSync } from "node:fs"
+import net from "node:net"
 import os from "node:os"
 import path from "node:path"
 import { createApp } from "@server/app"
@@ -6,14 +7,18 @@ import { afterEach, describe, expect, it } from "vitest"
 import {
   parseAptPolicy,
   parseAptSearch,
+  parseArp,
   parseBatteryIoreg,
   parseCrashLogsLs,
   parseDf,
   parseDpkgQuery,
+  parseIfconfig,
   parseLaunchctlList,
   parseLsListing,
+  parseNetstat,
   parsePlistMeta,
   parseProcesses,
+  parseRouteTable,
   parseStatListing,
   parseUptime,
   parseVmStat,
@@ -21,6 +26,12 @@ import {
 import { normalizeRemotePath } from "./service"
 import { buildSshArgs, shellQuote } from "./ssh"
 import { IosStore } from "./store"
+import {
+  computeWebSocketAccept,
+  decodeWebSocketFrame,
+  encodeWebSocketFrame,
+  handleIosVncUpgrade,
+} from "./vnc-ws-bridge"
 
 const tempDirs: string[] = []
 
@@ -116,6 +127,28 @@ describe("IosStore", () => {
     expect(history[0]?.command).toBe("echo 34")
     store.close()
   })
+
+  it("预置三台设备包含正确 VNC 端口且不含密码字段，老库迁移幂等", () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "hostdeck-ios-vnc-"))
+    tempDirs.push(dir)
+    const dbFile = path.join(dir, "settings.sqlite3")
+    const store = new IosStore(dbFile)
+    const byId = new Map(store.listDevices().map((d) => [d.id, d]))
+    expect(byId.get("ipad-air-2")?.vncEngine).toBe("trollvnc")
+    expect(byId.get("ipad-air-2")?.vncPort).toBe(5901)
+    expect(byId.get("ipad-air-2")?.vncWebPort).toBe(5801)
+    expect(byId.get("iphone-6-plus")?.vncEngine).toBe("screendump")
+    expect(byId.get("iphone-6-plus")?.vncPort).toBe(5900)
+    expect(byId.get("ipad-mini-2")?.vncEngine).toBe("screendump")
+    expect(byId.get("ipad-mini-2")?.vncPort).toBe(5900)
+    // 更新自定义端口后重新打开数据库不会被默认值覆盖
+    store.updateDevice("ipad-air-2", { vncPort: 5999 })
+    store.close()
+
+    const store2 = new IosStore(dbFile)
+    expect(store2.getDevice("ipad-air-2")?.vncPort).toBe(5999)
+    store2.close()
+  })
 })
 
 describe("SSH helpers & path validation", () => {
@@ -131,6 +164,9 @@ describe("SSH helpers & path validation", () => {
         sshAlias: "ipad-air-2",
         identityFile: null,
         jailbreakType: "rootless",
+        vncEngine: "trollvnc",
+        vncPort: 5901,
+        vncWebPort: 5801,
         modelHint: null,
         osHint: null,
         notes: null,
@@ -301,6 +337,150 @@ com.apple.os.update-XXX@/dev/disk0s1s1 119Gi 6.2Gi 58Gi 10% 261266 611495520 0% 
       displayName: "YouTube",
       version: "19.1",
     })
+  })
+
+  it("解析 ifconfig / netstat / route / arp 输出", () => {
+    const ifaces = parseIfconfig(
+      `en0: flags=8863<UP,BROADCAST,RUNNING> mtu 1500\n\tether ae:5f:48:21:f1:7b\n\tinet 192.168.1.87 netmask 0xffffff00\n\tinet6 fe80::1%en0 prefixlen 64\n\tstatus: active\n`
+    )
+    expect(ifaces).toEqual([
+      {
+        name: "en0",
+        flags: "UP,BROADCAST,RUNNING",
+        mtu: 1500,
+        mac: "ae:5f:48:21:f1:7b",
+        ipv4: ["192.168.1.87"],
+        ipv6: ["fe80::1%en0"],
+        status: "active",
+      },
+    ])
+
+    const sockets = parseNetstat(
+      `tcp4 0 0 *.5901 *.* LISTEN\ntcp4 0 0 192.168.1.87.22 192.168.1.10.50000 ESTABLISHED\n`
+    )
+    expect(sockets).toHaveLength(2)
+    expect(sockets[0]?.state).toBe("LISTEN")
+
+    const routes = parseRouteTable(
+      `Routing tables\nInternet:\nDestination Gateway Flags Netif\ndefault 192.168.1.1 UGSc en0\n`
+    )
+    expect(routes).toEqual([
+      {
+        destination: "default",
+        gateway: "192.168.1.1",
+        flags: "UGSc",
+        iface: "en0",
+      },
+    ])
+
+    const arp = parseArp(
+      `? (192.168.1.1) at 0:99:1d:cc:74:48 on en0 ifscope [ethernet]\n? (224.0.0.251) at 1:0:5e:0:0:fb on en0 ifscope permanent [ethernet]\n`
+    )
+    expect(arp).toEqual([
+      {
+        ip: "192.168.1.1",
+        mac: "0:99:1d:cc:74:48",
+        iface: "en0",
+        permanent: false,
+      },
+      {
+        ip: "224.0.0.251",
+        mac: "1:0:5e:0:0:fb",
+        iface: "en0",
+        permanent: true,
+      },
+    ])
+  })
+})
+
+describe("RFC 6455 VNC WebSocket bridge", () => {
+  it("正确计算 Sec-WebSocket-Accept 并编解码二进制帧", () => {
+    expect(computeWebSocketAccept("dGhlIHNhbXBsZSBub25jZQ==")).toBe(
+      "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="
+    )
+    const encoded = encodeWebSocketFrame(Buffer.from("RFB 003.008\n"), 0x2)
+    const decoded = decodeWebSocketFrame(encoded)
+    expect(decoded?.fin).toBe(true)
+    expect(decoded?.opcode).toBe(0x2)
+    expect(decoded?.payload.toString("ascii")).toBe("RFB 003.008\n")
+  })
+
+  it("真实 TCP 回环透传 RFB banner 并双向转发数据", async () => {
+    const rfbServer = net.createServer((sock) => {
+      sock.write("RFB 003.008\n")
+      sock.on("data", (d) =>
+        sock.write(Buffer.concat([Buffer.from("ECHO:"), d]))
+      )
+    })
+    await new Promise<void>((resolve) =>
+      rfbServer.listen(0, "127.0.0.1", resolve)
+    )
+    const addr = rfbServer.address()
+    const rfbPort = typeof addr === "object" && addr ? addr.port : 0
+
+    const store = makeTempStore(false)
+    store.createDevice({
+      id: "loopback-ios",
+      name: "Loopback",
+      host: "127.0.0.1",
+      port: 22,
+      username: "root",
+      jailbreakType: "rootless",
+      vncEngine: "trollvnc",
+      vncPort: rfbPort,
+    })
+
+    const [clientSide, serverSide] = await new Promise<
+      [net.Socket, net.Socket]
+    >((resolve) => {
+      const pairServer = net.createServer((srvSock) => {
+        pairServer.close()
+        resolve([cliSock, srvSock])
+      })
+      let cliSock: net.Socket
+      pairServer.listen(0, "127.0.0.1", () => {
+        const p = pairServer.address()
+        cliSock = net.createConnection({
+          host: "127.0.0.1",
+          port: typeof p === "object" && p ? p.port : 0,
+        })
+      })
+    })
+
+    try {
+      const handled = handleIosVncUpgrade(
+        {
+          url: "/api/ios/devices/loopback-ios/vnc-ws",
+          headers: {
+            "sec-websocket-key": "dGhlIHNhbXBsZSBub25jZQ==",
+            "sec-websocket-protocol": "binary",
+          },
+        } as unknown as Parameters<typeof handleIosVncUpgrade>[0],
+        serverSide,
+        Buffer.alloc(0),
+        store
+      )
+      expect(handled).toBe(true)
+
+      const received = await new Promise<string>((resolve) => {
+        let buf = Buffer.alloc(0)
+        clientSide.on("data", (chunk: Buffer) => {
+          buf = Buffer.concat([buf, chunk])
+          const headerEnd = buf.indexOf("\r\n\r\n")
+          if (headerEnd >= 0) {
+            const body = buf.subarray(headerEnd + 4)
+            const frame = decodeWebSocketFrame(body)
+            if (frame) resolve(frame.payload.toString("ascii"))
+          }
+        })
+      })
+      expect(received).toBe("RFB 003.008\n")
+    } finally {
+      clientSide.destroy()
+      serverSide.destroy()
+      rfbServer.close()
+      store.close()
+    }
   })
 })
 

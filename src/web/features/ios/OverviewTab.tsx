@@ -66,7 +66,16 @@ type OverviewTabProps = {
   probeMap: Record<string, IosDeviceProbeResult>
   onSelectDevice: (id: string) => void
   onProbeResults: (results: IosDeviceProbeResult[]) => void
-  onOpenTab: (tab: "control" | "apps" | "system" | "files" | "terminal") => void
+  onOpenTab: (
+    tab:
+      | "screen"
+      | "control"
+      | "apps"
+      | "system"
+      | "network"
+      | "files"
+      | "terminal"
+  ) => void
 }
 
 const CapabilityBadge = ({
@@ -222,6 +231,14 @@ export const OverviewTab = ({
                             ? probe.jailbreakType
                             : device.jailbreakType}
                         </Badge>
+                        {device.vncEngine !== "none" && device.vncPort ? (
+                          <Badge
+                            variant="secondary"
+                            className="font-mono text-[11px]"
+                          >
+                            VNC :{device.vncPort}
+                          </Badge>
+                        ) : null}
                       </CardTitle>
                       <CardDescription className="mt-0.5 font-mono text-xs">
                         {device.username}@{device.host}
@@ -334,10 +351,24 @@ export const OverviewTab = ({
                 <div className="flex flex-wrap gap-1.5">
                   <Button
                     size="sm"
+                    variant="default"
+                    onClick={() => onOpenTab("screen")}
+                  >
+                    远程屏幕
+                  </Button>
+                  <Button
+                    size="sm"
                     variant="outline"
                     onClick={() => onOpenTab("control")}
                   >
                     系统控制
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => onOpenTab("network")}
+                  >
+                    网络端口
                   </Button>
                   <Button
                     size="sm"
@@ -647,6 +678,46 @@ export const OverviewTab = ({
                       <CapabilityBadge
                         label="ioreg"
                         ready={info.capabilities.ioreg}
+                      />
+                      <CapabilityBadge
+                        label="ifconfig"
+                        ready={info.capabilities.ifconfig}
+                      />
+                      <CapabilityBadge
+                        label="netstat"
+                        ready={info.capabilities.netstat}
+                      />
+                      <CapabilityBadge
+                        label="route"
+                        ready={info.capabilities.route}
+                      />
+                      <CapabilityBadge
+                        label="arp"
+                        ready={info.capabilities.arp}
+                      />
+                      <CapabilityBadge
+                        label="plutil"
+                        ready={info.capabilities.plutil}
+                      />
+                      <CapabilityBadge
+                        label="sqlite3"
+                        ready={info.capabilities.sqlite3}
+                      />
+                      <CapabilityBadge
+                        label="curl"
+                        ready={info.capabilities.curl}
+                      />
+                      <CapabilityBadge
+                        label="jq"
+                        ready={info.capabilities.jq}
+                      />
+                      <CapabilityBadge
+                        label="zip"
+                        ready={info.capabilities.zip}
+                      />
+                      <CapabilityBadge
+                        label="unzip"
+                        ready={info.capabilities.unzip}
                       />
                     </div>
                   </div>

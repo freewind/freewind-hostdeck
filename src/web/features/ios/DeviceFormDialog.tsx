@@ -21,6 +21,7 @@ import type {
   IosDevice,
   IosDeviceInput,
   IosJailbreakType,
+  IosVncEngine,
 } from "@shared/api-contract"
 import { type FormEvent, useState } from "react"
 
@@ -51,6 +52,15 @@ export const DeviceFormDialog = ({
   const [jailbreakType, setJailbreakType] = useState<IosJailbreakType>(
     device?.jailbreakType ?? "auto"
   )
+  const [vncEngine, setVncEngine] = useState<IosVncEngine>(
+    device?.vncEngine ?? "none"
+  )
+  const [vncPort, setVncPort] = useState(
+    device?.vncPort ? String(device.vncPort) : ""
+  )
+  const [vncWebPort, setVncWebPort] = useState(
+    device?.vncWebPort ? String(device.vncWebPort) : ""
+  )
   const [modelHint, setModelHint] = useState(device?.modelHint ?? "")
   const [osHint, setOsHint] = useState(device?.osHint ?? "")
   const [notes, setNotes] = useState(device?.notes ?? "")
@@ -70,6 +80,30 @@ export const DeviceFormDialog = ({
       return
     }
     setError(null)
+    const parsedVncPort = vncPort.trim()
+      ? Number.parseInt(vncPort.trim(), 10)
+      : null
+    const parsedVncWebPort = vncWebPort.trim()
+      ? Number.parseInt(vncWebPort.trim(), 10)
+      : null
+    if (
+      parsedVncPort !== null &&
+      (!Number.isInteger(parsedVncPort) ||
+        parsedVncPort < 1 ||
+        parsedVncPort > 65535)
+    ) {
+      setError("VNC 端口必须是 1~65535 的整数")
+      return
+    }
+    if (
+      parsedVncWebPort !== null &&
+      (!Number.isInteger(parsedVncWebPort) ||
+        parsedVncWebPort < 1 ||
+        parsedVncWebPort > 65535)
+    ) {
+      setError("noVNC Web 端口必须是 1~65535 的整数")
+      return
+    }
     await onSubmit({
       ...(device ? {} : id.trim() ? { id: id.trim() } : {}),
       name: cleanName,
@@ -79,6 +113,9 @@ export const DeviceFormDialog = ({
       sshAlias: sshAlias.trim() || null,
       identityFile: identityFile.trim() || null,
       jailbreakType,
+      vncEngine,
+      vncPort: vncEngine === "none" ? null : parsedVncPort,
+      vncWebPort: vncEngine === "none" ? null : parsedVncWebPort,
       modelHint: modelHint.trim() || null,
       osHint: osHint.trim() || null,
       notes: notes.trim() || null,
@@ -196,6 +233,57 @@ export const DeviceFormDialog = ({
                 value={identityFile}
                 onChange={(e) => setIdentityFile(e.target.value)}
                 placeholder="~/.ssh/id_ed25519"
+                className="font-mono"
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="space-y-1">
+              <Label htmlFor="ios-dev-vnc-engine">VNC 引擎</Label>
+              <Select
+                value={vncEngine}
+                onValueChange={(val) => {
+                  const next: IosVncEngine =
+                    val === "trollvnc" || val === "screendump" ? val : "none"
+                  setVncEngine(next)
+                  if (next === "trollvnc" && !vncPort) {
+                    setVncPort("5901")
+                    if (!vncWebPort) setVncWebPort("5801")
+                  } else if (next === "screendump" && !vncPort) {
+                    setVncPort("5900")
+                  }
+                }}
+              >
+                <SelectTrigger id="ios-dev-vnc-engine" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">未启用</SelectItem>
+                  <SelectItem value="trollvnc">TrollVNC</SelectItem>
+                  <SelectItem value="screendump">screendump</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="ios-dev-vnc-port">RFB 端口</Label>
+              <Input
+                id="ios-dev-vnc-port"
+                value={vncPort}
+                onChange={(e) => setVncPort(e.target.value)}
+                placeholder="5901 / 5900"
+                disabled={vncEngine === "none"}
+                className="font-mono"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="ios-dev-vnc-web">noVNC 端口</Label>
+              <Input
+                id="ios-dev-vnc-web"
+                value={vncWebPort}
+                onChange={(e) => setVncWebPort(e.target.value)}
+                placeholder="5801（可选）"
+                disabled={vncEngine === "none"}
                 className="font-mono"
               />
             </div>

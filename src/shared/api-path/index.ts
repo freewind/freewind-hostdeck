@@ -491,9 +491,19 @@ export const ApiPath = {
   iosDeviceFiles: `${API_BASE}/ios/devices/:id/files`,
   iosDeviceFileContent: `${API_BASE}/ios/devices/:id/files/content`,
   iosDeviceFileAction: `${API_BASE}/ios/devices/:id/files/action`,
+  iosDeviceFilePlist: `${API_BASE}/ios/devices/:id/files/plist`,
+  iosDeviceFileSqliteTables: `${API_BASE}/ios/devices/:id/files/sqlite/tables`,
+  iosDeviceFileSqliteQuery: `${API_BASE}/ios/devices/:id/files/sqlite/query`,
+  iosDeviceFileArchive: `${API_BASE}/ios/devices/:id/files/archive`,
+  iosDeviceFileExtract: `${API_BASE}/ios/devices/:id/files/extract`,
+  iosDeviceNetwork: `${API_BASE}/ios/devices/:id/network`,
+  iosDeviceVncStatus: `${API_BASE}/ios/devices/:id/vnc/status`,
+  iosDeviceVncAction: `${API_BASE}/ios/devices/:id/vnc/action`,
   /** 传输例外：SSH 流式下载与上传（不进 OpenAPI 契约）。 */
   iosDeviceFileDownload: `${API_BASE}/ios/devices/:id/files/download`,
   iosDeviceFileUpload: `${API_BASE}/ios/devices/:id/files/upload`,
+  /** 传输例外：RFC 6455 WebSocket ↔ RFB TCP 透明代理（不进 OpenAPI 契约）。 */
+  iosDeviceVncWs: `${API_BASE}/ios/devices/:id/vnc-ws`,
   /** 黑苹果引导、内核扩展、硬件子系统与稳定性体检（纯只读）。 */
   hackintoshOverview: `${API_BASE}/hackintosh/overview`,
   /** 密码库密文同步（data/freewind-password-vault.enc）：只存端到端加密文件，不碰明文密钥。 */

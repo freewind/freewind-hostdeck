@@ -15,17 +15,25 @@ import type {
   IosDevicesResponse,
   IosDeviceUpdate,
   IosFileActionBody,
+  IosFileArchiveBody,
   IosFileContentResponse,
+  IosFileExtractBody,
   IosFileListResponse,
   IosFileWriteBody,
+  IosNetworkOverview,
   IosPackageActionBody,
   IosPackageSearchResponse,
   IosPackagesResponse,
+  IosPlistPreviewResponse,
   IosProbeAllResponse,
   IosProcessesResponse,
   IosProcessKillBody,
   IosServiceActionBody,
   IosServicesResponse,
+  IosSqliteQueryResponse,
+  IosSqliteTablesResponse,
+  IosVncActionBody,
+  IosVncStatus,
 } from "@shared/api-contract"
 import { ApiPath } from "@shared/api-path"
 import { createDomainClient, loggedFetch, unwrapResponse } from "./client"
@@ -275,3 +283,90 @@ export const uploadIosFile = async (
   })
   return unwrapResponse(response) as Promise<{ message: string }>
 }
+
+export const fetchIosVncStatus = async (id: string): Promise<IosVncStatus> =>
+  unwrapResponse(
+    await iosApi.api.ios.devices[":id"].vnc.status.$get({ param: { id } })
+  )
+
+export const actOnIosVnc = async (
+  id: string,
+  body: IosVncActionBody
+): Promise<{ message: string }> =>
+  unwrapResponse(
+    await iosApi.api.ios.devices[":id"].vnc.action.$post({
+      param: { id },
+      json: body,
+    })
+  )
+
+export const buildIosVncWsUrl = (id: string): string => {
+  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:"
+  const path = ApiPath.iosDeviceVncWs.replace(":id", encodeURIComponent(id))
+  return `${protocol}//${window.location.host}${path}`
+}
+
+export const fetchIosNetworkOverview = async (
+  id: string
+): Promise<IosNetworkOverview> =>
+  unwrapResponse(
+    await iosApi.api.ios.devices[":id"].network.$get({ param: { id } })
+  )
+
+export const fetchIosPlistPreview = async (
+  id: string,
+  filePath: string,
+  format: "json" | "xml" | "text" = "json"
+): Promise<IosPlistPreviewResponse> =>
+  unwrapResponse(
+    await iosApi.api.ios.devices[":id"].files.plist.$get({
+      param: { id },
+      query: { path: filePath, format },
+    })
+  )
+
+export const fetchIosSqliteTables = async (
+  id: string,
+  filePath: string
+): Promise<IosSqliteTablesResponse> =>
+  unwrapResponse(
+    await iosApi.api.ios.devices[":id"].files.sqlite.tables.$get({
+      param: { id },
+      query: { path: filePath },
+    })
+  )
+
+export const fetchIosSqliteQuery = async (
+  id: string,
+  filePath: string,
+  table: string,
+  limit = 50
+): Promise<IosSqliteQueryResponse> =>
+  unwrapResponse(
+    await iosApi.api.ios.devices[":id"].files.sqlite.query.$get({
+      param: { id },
+      query: { path: filePath, table, limit: String(limit) },
+    })
+  )
+
+export const archiveIosFile = async (
+  id: string,
+  body: IosFileArchiveBody
+): Promise<{ message: string }> =>
+  unwrapResponse(
+    await iosApi.api.ios.devices[":id"].files.archive.$post({
+      param: { id },
+      json: body,
+    })
+  )
+
+export const extractIosFile = async (
+  id: string,
+  body: IosFileExtractBody
+): Promise<{ message: string }> =>
+  unwrapResponse(
+    await iosApi.api.ios.devices[":id"].files.extract.$post({
+      param: { id },
+      json: body,
+    })
+  )

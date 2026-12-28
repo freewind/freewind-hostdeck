@@ -9,6 +9,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@freewind-ui/primitives/alert-dialog"
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
@@ -25,15 +26,26 @@ import {
 } from "@freewind-ui/primitives/dialog"
 import { Input } from "@freewind-ui/primitives/input"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@freewind-ui/primitives/table"
 import { Textarea } from "@freewind-ui/primitives/textarea"
 import type { IosDevice, IosFileEntry } from "@shared/api-contract"
 import { buildIosFileDownloadUrl } from "@shared/client-api"
 import { describeError, formatBytes } from "@shared/format"
 import {
+  Archive,
   ArrowUp,
+  Database,
   Download,
   File as FileIcon,
   Folder,
+  FolderArchive,
   FolderPlus,
   Link2,
   Pencil,
@@ -46,8 +58,13 @@ import {
 import { useRef, useState } from "react"
 import {
   useActOnIosFile,
+  useArchiveIosFile,
+  useExtractIosFile,
   useIosFileContent,
   useIosFiles,
+  useIosPlistPreview,
+  useIosSqliteQuery,
+  useIosSqliteTables,
   useSaveIosFileContent,
   useUploadIosFile,
 } from "./queries"
@@ -61,6 +78,34 @@ type FilesTabProps = {
 const joinPosix = (dir: string, name: string): string =>
   dir === "/" ? `/${name}` : `${dir.replace(/\/+$/, "")}/${name}`
 
+const isPlistFile = (filePath: string | null): boolean =>
+  Boolean(filePath?.toLowerCase().endsWith(".plist"))
+
+const isSqliteFile = (filePath: string | null): boolean => {
+  const lower = filePath?.toLowerCase() ?? ""
+  return (
+    lower.endsWith(".sqlite") ||
+    lower.endsWith(".sqlite3") ||
+    lower.endsWith(".db")
+  )
+}
+
+const isArchiveFile = (fileName: string): boolean => {
+  const lower = fileName.toLowerCase()
+  return (
+    lower.endsWith(".zip") ||
+    lower.endsWith(".tar") ||
+    lower.endsWith(".tar.gz") ||
+    lower.endsWith(".tgz")
+  )
+}
+
+const formatSqliteCell = (value: unknown): string => {
+  if (value === null || value === undefined) return "NULL"
+  if (typeof value === "object") return JSON.stringify(value)
+  return String(value)
+}
+
 export const FilesTab = ({
   device,
   initialPath,
@@ -69,6 +114,10 @@ export const FilesTab = ({
   const [pathDraft, setPathDraft] = useState(initialPath)
   const [activeFilePath, setActiveFilePath] = useState<string | null>(null)
   const [editorDraft, setEditorDraft] = useState<string | null>(null)
+  const [plistMode, setPlistMode] = useState<"raw" | "json" | "xml" | "text">(
+    "json"
+  )
+  const [selectedTable, setSelectedTable] = useState<string | null>(null)
   const [mkdirOpen, setMkdirOpen] = useState(false)
   const [mkdirName, setMkdirName] = useState("")
   const [renameTarget, setRenameTarget] = useState<IosFileEntry | null>(null)
@@ -76,11 +125,41 @@ export const FilesTab = ({
   const [deleteTarget, setDeleteTarget] = useState<IosFileEntry | null>(null)
   const uploadInputRef = useRef<HTMLInputElement>(null)
 
+  const activeIsPlist = isPlistFile(activeFilePath)
+  const activeIsSqlite = isSqliteFile(activeFilePath)
+
   const filesQuery = useIosFiles(device.id, initialPath, true)
-  const contentQuery = useIosFileContent(device.id, activeFilePath)
+  const contentQuery = useIosFileContent(
+    device.id,
+    activeIsSqlite ? null : activeFilePath
+  )
+  const plistQuery = useIosPlistPreview(
+    device.id,
+    activeFilePath,
+    plistMode === "raw" ? "json" : plistMode,
+    activeIsPlist && plistMode !== "raw"
+  )
+  const sqliteTablesQuery = useIosSqliteTables(
+    device.id,
+    activeFilePath,
+    activeIsSqlite
+  )
+  const effectiveTable =
+    selectedTable && sqliteTablesQuery.data?.tables.includes(selectedTable)
+      ? selectedTable
+      : (sqliteTablesQuery.data?.tables[0] ?? null)
+  const sqliteRowsQuery = useIosSqliteQuery(
+    device.id,
+    activeFilePath,
+    activeIsSqlite ? effectiveTable : null,
+    50
+  )
+
   const saveMutation = useSaveIosFileContent(device.id)
   const actionMutation = useActOnIosFile(device.id)
   const uploadMutation = useUploadIosFile(device.id)
+  const archiveMutation = useArchiveIosFile(device.id)
+  const extractMutation = useExtractIosFile(device.id)
 
   const isRootless = device.jailbreakType === "rootless"
   const shortcuts = [
@@ -249,6 +328,8 @@ export const FilesTab = ({
                           } else {
                             setActiveFilePath(entry.path)
                             setEditorDraft(null)
+                            setSelectedTable(null)
+                            if (isPlistFile(entry.path)) setPlistMode("json")
                           }
                         }}
                       >
@@ -268,6 +349,39 @@ export const FilesTab = ({
                       </button>
 
                       <div className="flex shrink-0 items-center gap-0.5">
+                        {entry.kind === "file" && isArchiveFile(entry.name) ? (
+                          <Button
+                            size="icon-sm"
+                            variant="ghost"
+                            title="解压到当前目录"
+                            aria-label={`解压 ${entry.name}`}
+                            disabled={extractMutation.isPending}
+                            onClick={() =>
+                              void extractMutation.mutateAsync({
+                                path: entry.path,
+                              })
+                            }
+                          >
+                            <FolderArchive aria-hidden="true" />
+                          </Button>
+                        ) : null}
+                        {entry.kind === "file" || entry.kind === "directory" ? (
+                          <Button
+                            size="icon-sm"
+                            variant="ghost"
+                            title="打包为 zip"
+                            aria-label={`打包 ${entry.name}`}
+                            disabled={archiveMutation.isPending}
+                            onClick={() =>
+                              void archiveMutation.mutateAsync({
+                                path: entry.path,
+                                format: "zip",
+                              })
+                            }
+                          >
+                            <Archive aria-hidden="true" />
+                          </Button>
+                        ) : null}
                         {entry.kind === "file" ? (
                           <Button
                             size="icon-sm"
@@ -320,7 +434,23 @@ export const FilesTab = ({
               <CardTitle className="truncate font-mono text-xs">
                 {activeFilePath ?? "选择左侧文件预览或编辑"}
               </CardTitle>
+              {activeFilePath && activeIsPlist ? (
+                <div className="flex flex-wrap gap-1">
+                  {(["json", "xml", "text", "raw"] as const).map((m) => (
+                    <Button
+                      key={m}
+                      size="sm"
+                      variant={plistMode === m ? "secondary" : "outline"}
+                      onClick={() => setPlistMode(m)}
+                    >
+                      {m === "raw" ? "原文" : m.toUpperCase()}
+                    </Button>
+                  ))}
+                </div>
+              ) : null}
               {activeFilePath &&
+              !activeIsSqlite &&
+              (!activeIsPlist || plistMode === "raw") &&
               contentQuery.data &&
               !contentQuery.data.isBinary ? (
                 <div className="flex gap-1.5">
@@ -365,7 +495,110 @@ export const FilesTab = ({
             </div>
           </CardHeader>
           <CardContent>
-            {contentQuery.isLoading ? (
+            {activeIsSqlite ? (
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                  <Database className="size-3.5" aria-hidden="true" />
+                  <span className="font-medium">SQLite 表：</span>
+                  {sqliteTablesQuery.isLoading ? (
+                    <span className="text-muted-foreground">读取中…</span>
+                  ) : sqliteTablesQuery.isError ? (
+                    <span className="text-destructive">
+                      {describeError(sqliteTablesQuery.error)}
+                    </span>
+                  ) : (sqliteTablesQuery.data?.tables ?? []).length === 0 ? (
+                    <span className="text-muted-foreground">无表</span>
+                  ) : (
+                    (sqliteTablesQuery.data?.tables ?? []).map((tbl) => (
+                      <Button
+                        key={tbl}
+                        size="sm"
+                        variant={effectiveTable === tbl ? "default" : "outline"}
+                        className="font-mono"
+                        onClick={() => setSelectedTable(tbl)}
+                      >
+                        {tbl}
+                      </Button>
+                    ))
+                  )}
+                </div>
+
+                {sqliteRowsQuery.isLoading ? (
+                  <Skeleton className="h-48 w-full" />
+                ) : sqliteRowsQuery.isError ? (
+                  <Alert variant="destructive">
+                    <AlertDescription>
+                      {describeError(sqliteRowsQuery.error)}
+                    </AlertDescription>
+                  </Alert>
+                ) : sqliteRowsQuery.data ? (
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <Badge variant="outline" className="font-mono">
+                        {sqliteRowsQuery.data.table}
+                      </Badge>
+                      <span>
+                        显示 {sqliteRowsQuery.data.rows.length} 行
+                        {sqliteRowsQuery.data.totalCount !== null
+                          ? ` / 共 ${sqliteRowsQuery.data.totalCount} 行`
+                          : ""}
+                      </span>
+                    </div>
+                    <div className="max-h-[420px] overflow-auto rounded-md border">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            {sqliteRowsQuery.data.columns.map((col) => (
+                              <TableHead
+                                key={col}
+                                className="font-mono text-xs whitespace-nowrap"
+                              >
+                                {col}
+                              </TableHead>
+                            ))}
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {sqliteRowsQuery.data.rows.map((row) => (
+                            <TableRow
+                              key={`${effectiveTable}-${JSON.stringify(row)}`}
+                            >
+                              {sqliteRowsQuery.data.columns.map((col) => (
+                                <TableCell
+                                  key={col}
+                                  className="max-w-[240px] truncate font-mono text-xs"
+                                >
+                                  {formatSqliteCell(row[col])}
+                                </TableCell>
+                              ))}
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            ) : activeIsPlist && plistMode !== "raw" ? (
+              plistQuery.isLoading ? (
+                <Skeleton className="h-64 w-full" />
+              ) : plistQuery.isError ? (
+                <Alert variant="destructive">
+                  <AlertDescription>
+                    {describeError(plistQuery.error)}
+                  </AlertDescription>
+                </Alert>
+              ) : plistQuery.data ? (
+                <div className="space-y-2">
+                  {plistQuery.data.truncated ? (
+                    <Badge variant="outline">输出已截断至 512 KB</Badge>
+                  ) : null}
+                  <pre className="max-h-[480px] overflow-auto rounded-md bg-muted p-3 font-mono text-xs whitespace-pre-wrap break-all">
+                    {plistQuery.data.content}
+                  </pre>
+                </div>
+              ) : null
+            ) : contentQuery.isLoading ? (
               <Skeleton className="h-64 w-full" />
             ) : contentQuery.isError ? (
               <Alert variant="destructive">

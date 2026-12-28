@@ -1,3 +1,4 @@
+import net from "node:net"
 import path from "node:path"
 import { PublicOperationError } from "@server/common/public-error"
 import type {
@@ -13,30 +14,42 @@ import type {
   IosDeviceInfo,
   IosDeviceProbeResult,
   IosFileActionBody,
+  IosFileArchiveBody,
   IosFileContentResponse,
+  IosFileExtractBody,
   IosFileListResponse,
   IosFileWriteBody,
   IosInstalledApp,
+  IosNetworkOverview,
   IosPackageActionBody,
   IosPackageSearchResponse,
   IosPackagesResponse,
+  IosPlistPreviewResponse,
   IosProcessesResponse,
   IosProcessKillBody,
   IosServiceActionBody,
   IosServicesResponse,
+  IosSqliteQueryResponse,
+  IosSqliteTablesResponse,
+  IosVncActionBody,
+  IosVncStatus,
 } from "@shared/api-contract"
 import {
   parseAptPolicy,
   parseAptSearch,
+  parseArp,
   parseBatteryIoreg,
   parseCrashLogsLs,
   parseDf,
   parseDpkgQuery,
+  parseIfconfig,
   parseKeyValues,
   parseLaunchctlList,
   parseLsListing,
+  parseNetstat,
   parsePlistMeta,
   parseProcesses,
+  parseRouteTable,
   parseStatListing,
   parseTarEntries,
   parseUptime,
@@ -198,7 +211,7 @@ export const collectIosDeviceInfo = async (
     'echo "@@HD_UDID@@"; uiduid 2>/dev/null || true',
     'echo "@@HD_ECID@@"; ecidecid 2>/dev/null || true',
     'echo "@@HD_MG@@"; if command -v mgask >/dev/null 2>&1; then for k in DeviceName SerialNumber ModelNumber RegionInfo BluetoothAddress; do printf "%s: %s\\n" "$k" "$(mgask "$k" 2>/dev/null | tr -d "\\r\\n")"; done; fi',
-    'echo "@@HD_CAPS@@"; for t in uiopen uialert sbreload ldrestart uicache reboot jbctl apt-get dpkg-query launchctl mgask ioreg; do command -v "$t" >/dev/null 2>&1 && echo "$t=1" || echo "$t=0"; done',
+    'echo "@@HD_CAPS@@"; for t in uiopen uialert sbreload ldrestart uicache reboot jbctl apt-get dpkg-query launchctl mgask ioreg ifconfig netstat route arp plutil sqlite3 curl jq zip unzip; do command -v "$t" >/dev/null 2>&1 && echo "$t=1" || echo "$t=0"; done',
     `echo "@@HD_PKGCOUNT@@"; dpkg-query -W -f='$` +
       `{Status}\\n' 2>/dev/null | grep -c "install ok installed" || true`,
     `echo "@@HD_CRASHCOUNT@@"; ls -1 ${CRASH_LOG_DIR} 2>/dev/null | wc -l | tr -d ' ' || true`,
@@ -266,6 +279,16 @@ export const collectIosDeviceInfo = async (
       launchctl: capsMap.get("launchctl") ?? false,
       mgask: capsMap.get("mgask") ?? false,
       ioreg: capsMap.get("ioreg") ?? false,
+      ifconfig: capsMap.get("ifconfig") ?? false,
+      netstat: capsMap.get("netstat") ?? false,
+      route: capsMap.get("route") ?? false,
+      arp: capsMap.get("arp") ?? false,
+      plutil: capsMap.get("plutil") ?? false,
+      sqlite3: capsMap.get("sqlite3") ?? false,
+      curl: capsMap.get("curl") ?? false,
+      jq: capsMap.get("jq") ?? false,
+      zip: capsMap.get("zip") ?? false,
+      unzip: capsMap.get("unzip") ?? false,
     },
     installedPackageCount: parsePositiveInt(s.get("PKGCOUNT")),
     aptSourcesDir: aptSourcesDirFor(jb.jailbreakType),
@@ -825,4 +848,373 @@ export const actOnIosFile = async (
       return { message: `已删除 ${target}` }
     }
   }
+}
+
+const VNC_LAUNCHD_LABELS = {
+  trollvnc: "com.82flex.trollvnc",
+  screendump: "com.julioverne.screendumpd",
+} as const
+
+/** 直接通过 TCP 探测 VNC RFB banner（不经 SSH，响应更快）。 */
+export const probeTcpRfb = (
+  host: string,
+  port: number,
+  timeoutMs = 2_500
+): Promise<{
+  reachable: boolean
+  banner: string | null
+  latencyMs: number | null
+  error: string | null
+}> =>
+  new Promise((resolve) => {
+    const startedAt = Date.now()
+    const socket = net.createConnection({ host, port })
+    let settled = false
+    const finish = (res: {
+      reachable: boolean
+      banner: string | null
+      latencyMs: number | null
+      error: string | null
+    }) => {
+      if (settled) return
+      settled = true
+      socket.destroy()
+      resolve(res)
+    }
+    socket.setTimeout(timeoutMs)
+    socket.once("data", (chunk: Buffer) => {
+      const banner = chunk.toString("ascii").trim()
+      finish({
+        reachable: true,
+        banner: banner || null,
+        latencyMs: Date.now() - startedAt,
+        error: null,
+      })
+    })
+    socket.once("timeout", () => {
+      finish({
+        reachable: false,
+        banner: null,
+        latencyMs: null,
+        error: `连接 ${host}:${port} 超时`,
+      })
+    })
+    socket.once("error", (err) => {
+      finish({
+        reachable: false,
+        banner: null,
+        latencyMs: null,
+        error: err.message,
+      })
+    })
+  })
+
+/** 获取 VNC 端口可达性、RFB banner 与对应守护进程/launchd 状态。 */
+export const getIosVncStatus = async (
+  device: IosDevice
+): Promise<IosVncStatus> => {
+  const checkedAt = Date.now()
+  if (device.vncEngine === "none" || !device.vncPort) {
+    return {
+      deviceId: device.id,
+      checkedAt,
+      engine: device.vncEngine,
+      rfbPort: device.vncPort,
+      webPort: device.vncWebPort,
+      webUrl: null,
+      tcpReachable: false,
+      rfbBanner: null,
+      latencyMs: null,
+      processPid: null,
+      processCommand: null,
+      launchdLabel: null,
+      launchdRunning: false,
+      error: "未配置 VNC 端口与引擎",
+    }
+  }
+
+  const label = VNC_LAUNCHD_LABELS[device.vncEngine]
+  const webUrl = device.vncWebPort
+    ? `http://${device.host}:${device.vncWebPort}/novnc/vnc.html`
+    : null
+
+  const [tcpProbe, sshRes] = await Promise.all([
+    probeTcpRfb(device.host, device.vncPort),
+    execSshRaw(
+      device,
+      [
+        'echo "@@HD_PROC@@"; ps -A -o pid,comm | grep -iE "trollvncserver|screendumpd" | grep -v grep | head -n 1 || true',
+        `echo "@@HD_SVC@@"; launchctl list 2>/dev/null | grep -F ${shellQuote(label)} | head -n 1 || true`,
+      ].join("; "),
+      { timeoutMs: 8_000, connectTimeoutSec: 4 }
+    ),
+  ])
+
+  let processPid: number | null = null
+  let processCommand: string | null = null
+  let launchdRunning = false
+  if (sshRes.exitCode === 0) {
+    const s = splitSections(sshRes.stdout)
+    const procLine = s.get("PROC") ?? ""
+    const procMatch = procLine.match(/^\s*(\d+)\s+(.+)$/)
+    if (procMatch) {
+      processPid = Number.parseInt(procMatch[1] ?? "0", 10)
+      processCommand = (procMatch[2] ?? "").trim()
+    }
+    const svcLine = s.get("SVC") ?? ""
+    if (svcLine) {
+      const firstCol = svcLine.trim().split(/\s+/)[0]
+      launchdRunning = firstCol !== undefined && firstCol !== "-"
+    }
+  }
+
+  return {
+    deviceId: device.id,
+    checkedAt,
+    engine: device.vncEngine,
+    rfbPort: device.vncPort,
+    webPort: device.vncWebPort,
+    webUrl,
+    tcpReachable: tcpProbe.reachable,
+    rfbBanner: tcpProbe.banner,
+    latencyMs: tcpProbe.latencyMs,
+    processPid,
+    processCommand,
+    launchdLabel: label,
+    launchdRunning,
+    error: tcpProbe.error,
+  }
+}
+
+/** 启停或重启 VNC 服务（TrollVNC / screendumpd）。 */
+export const actOnIosVnc = async (
+  device: IosDevice,
+  body: IosVncActionBody
+): Promise<{ message: string }> => {
+  if (device.vncEngine === "none") {
+    throw new PublicOperationError(400, "该设备未配置 VNC 引擎")
+  }
+  const label = VNC_LAUNCHD_LABELS[device.vncEngine]
+  const qLabel = shellQuote(label)
+  let cmd = ""
+  if (body.action === "start") {
+    cmd = `launchctl start ${qLabel}`
+  } else if (body.action === "stop") {
+    cmd = `launchctl stop ${qLabel}`
+  } else {
+    cmd = `launchctl stop ${qLabel} 2>/dev/null || true; sleep 1; launchctl start ${qLabel}`
+  }
+  await execSshOrThrow(device, cmd, {
+    timeoutMs: 12_000,
+    context: `VNC 服务 ${body.action} 失败`,
+  })
+  const actionLabel =
+    body.action === "start" ? "启动" : body.action === "stop" ? "停止" : "重启"
+  return { message: `已${actionLabel} ${device.vncEngine} (${label})` }
+}
+
+/** 读取 iOS 设备网络接口、监听端口、路由表与 ARP 邻居（依赖 network-cmds）。 */
+export const getIosNetworkOverview = async (
+  device: IosDevice
+): Promise<IosNetworkOverview> => {
+  const script = [
+    'echo "@@HD_IFCONFIG@@"; ifconfig -a 2>/dev/null || true',
+    'echo "@@HD_NETSTAT@@"; netstat -an 2>/dev/null | head -n 300 || true',
+    'echo "@@HD_DEFROUTE@@"; route -n get default 2>/dev/null || true',
+    'echo "@@HD_ROUTES@@"; netstat -rn 2>/dev/null | head -n 120 || true',
+    'echo "@@HD_ARP@@"; arp -an 2>/dev/null | head -n 120 || true',
+  ].join("; ")
+  const res = await execSshOrThrow(device, script, {
+    timeoutMs: 15_000,
+    context: "读取网络与端口信息失败",
+  })
+  const s = splitSections(res.stdout)
+  const defRoute = s.get("DEFROUTE") ?? ""
+  const defaultGateway = defRoute.match(/gateway:\s*(\S+)/)?.[1] ?? null
+  const defaultInterface = defRoute.match(/interface:\s*(\S+)/)?.[1] ?? null
+  return {
+    deviceId: device.id,
+    sampledAt: Date.now(),
+    defaultGateway,
+    defaultInterface,
+    interfaces: parseIfconfig(s.get("IFCONFIG") ?? ""),
+    sockets: parseNetstat(s.get("NETSTAT") ?? ""),
+    routes: parseRouteTable(s.get("ROUTES") ?? ""),
+    arpEntries: parseArp(s.get("ARP") ?? ""),
+  }
+}
+
+/** 使用设备端 plutil 将 .plist 转换为 JSON / XML / 文本预览。 */
+export const previewIosPlist = async (
+  device: IosDevice,
+  rawPath: string,
+  format: "json" | "xml" | "text"
+): Promise<IosPlistPreviewResponse> => {
+  const filePath = normalizeRemotePath(rawPath)
+  const qPath = shellQuote(filePath)
+  let cmd = ""
+  if (format === "json") {
+    cmd = `plutil -showjson ${qPath}`
+  } else if (format === "text") {
+    cmd = `plutil -show ${qPath}`
+  } else {
+    cmd = `TMP="/tmp/hd-plist-$$.plist"; cp -- ${qPath} "$TMP" && plutil -convert xml1 "$TMP" >/dev/null && cat "$TMP"; RC=$?; rm -f "$TMP"; exit $RC`
+  }
+  const res = await execSshRaw(device, cmd, {
+    timeoutMs: 15_000,
+    maxBuffer: 2 * 1024 * 1024,
+  })
+  if (res.timedOut) {
+    throw new PublicOperationError(500, "解析 plist 超时")
+  }
+  if (res.exitCode !== 0 && !res.stdout.trim()) {
+    throw new PublicOperationError(
+      res.exitCode === 255 ? 409 : 500,
+      `解析 plist 失败：${res.stderr.trim() || `退出码 ${res.exitCode}`}`
+    )
+  }
+  let content = res.stdout
+  if (format === "json") {
+    try {
+      content = JSON.stringify(JSON.parse(res.stdout), null, 2)
+    } catch {
+      // 个别含未转义引号的 plutil 输出直接保留原文
+    }
+  }
+  const truncated = content.length > MAX_TEXT_READ_BYTES
+  return {
+    path: filePath,
+    format,
+    content: truncated ? content.slice(0, MAX_TEXT_READ_BYTES) : content,
+    truncated,
+  }
+}
+
+/** 使用设备端 sqlite3 只读列出数据库表名。 */
+export const listIosSqliteTables = async (
+  device: IosDevice,
+  rawPath: string
+): Promise<IosSqliteTablesResponse> => {
+  const filePath = normalizeRemotePath(rawPath)
+  const res = await execSshOrThrow(
+    device,
+    `sqlite3 -readonly ${shellQuote(filePath)} "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name;"`,
+    { timeoutMs: 12_000, context: "读取 SQLite 表清单失败" }
+  )
+  const tables = res.stdout
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+  return { path: filePath, tables }
+}
+
+/** 使用设备端 sqlite3 只读预览指定表的数据（最多 200 行）。 */
+export const queryIosSqliteTable = async (
+  device: IosDevice,
+  rawPath: string,
+  table: string,
+  limit: number
+): Promise<IosSqliteQueryResponse> => {
+  const filePath = normalizeRemotePath(rawPath)
+  const safeLimit = Math.max(1, Math.min(200, limit))
+  // table 已由 schema 正则校验为 /^[a-zA-Z0-9_$-]+$/
+  const qPath = shellQuote(filePath)
+  const countSql = `SELECT COUNT(*) FROM "${table}";`
+  const dataSql = `SELECT * FROM "${table}" LIMIT ${safeLimit};`
+  const script = [
+    `echo "@@HD_COUNT@@"; sqlite3 -readonly ${qPath} ${shellQuote(countSql)} 2>/dev/null || true`,
+    `echo "@@HD_ROWS@@"; sqlite3 -readonly -json ${qPath} ${shellQuote(dataSql)}`,
+  ].join("; ")
+
+  const res = await execSshOrThrow(device, script, {
+    timeoutMs: 15_000,
+    maxBuffer: 2 * 1024 * 1024,
+    context: `查询 SQLite 表 ${table} 失败`,
+  })
+  const s = splitSections(res.stdout)
+  const totalCount = parsePositiveInt(s.get("COUNT"))
+  const rowsRaw = (s.get("ROWS") ?? "").trim()
+  let rows: Array<Record<string, unknown>> = []
+  if (rowsRaw) {
+    try {
+      const parsed = JSON.parse(rowsRaw) as unknown
+      if (Array.isArray(parsed)) {
+        rows = parsed.filter(
+          (item): item is Record<string, unknown> =>
+            typeof item === "object" && item !== null && !Array.isArray(item)
+        )
+      }
+    } catch {
+      rows = []
+    }
+  }
+  const columnsSet = new Set<string>()
+  for (const row of rows) {
+    for (const key of Object.keys(row)) columnsSet.add(key)
+  }
+  return {
+    path: filePath,
+    table,
+    columns: Array.from(columnsSet),
+    rows,
+    totalCount,
+    truncated: totalCount !== null ? totalCount > rows.length : false,
+  }
+}
+
+/** 打包压缩远程文件或目录为 zip / tar.gz。 */
+export const archiveIosPath = async (
+  device: IosDevice,
+  body: IosFileArchiveBody
+): Promise<{ message: string }> => {
+  const sourcePath = normalizeRemotePath(body.path)
+  if (sourcePath === "/") {
+    throw new PublicOperationError(400, "不支持直接打包根目录 /")
+  }
+  const parentDir = path.posix.dirname(sourcePath)
+  const baseName = path.posix.basename(sourcePath)
+  const defaultOut =
+    body.format === "zip" ? `${sourcePath}.zip` : `${sourcePath}.tar.gz`
+  const outputPath = normalizeRemotePath(body.outputPath?.trim() || defaultOut)
+  const cmd =
+    body.format === "zip"
+      ? `cd ${shellQuote(parentDir)} && zip -rq ${shellQuote(outputPath)} -- ${shellQuote(baseName)}`
+      : `tar -czf ${shellQuote(outputPath)} -C ${shellQuote(parentDir)} -- ${shellQuote(baseName)}`
+  await execSshOrThrow(device, cmd, {
+    timeoutMs: 60_000,
+    context: "打包压缩失败",
+  })
+  return { message: `已打包生成 ${outputPath}` }
+}
+
+/** 解压远程 zip / tar / tar.gz / tgz 文件。 */
+export const extractIosArchive = async (
+  device: IosDevice,
+  body: IosFileExtractBody
+): Promise<{ message: string }> => {
+  const archivePath = normalizeRemotePath(body.path)
+  const destDir = normalizeRemotePath(
+    body.destDir?.trim() || path.posix.dirname(archivePath)
+  )
+  const lower = archivePath.toLowerCase()
+  let cmd = ""
+  if (lower.endsWith(".zip")) {
+    cmd = `mkdir -p -- ${shellQuote(destDir)} && unzip -oq ${shellQuote(archivePath)} -d ${shellQuote(destDir)}`
+  } else if (
+    lower.endsWith(".tar.gz") ||
+    lower.endsWith(".tgz") ||
+    lower.endsWith(".tar")
+  ) {
+    cmd = `mkdir -p -- ${shellQuote(destDir)} && tar -xf ${shellQuote(archivePath)} -C ${shellQuote(destDir)}`
+  } else {
+    throw new PublicOperationError(
+      400,
+      "仅支持解压 .zip / .tar / .tar.gz / .tgz 压缩包"
+    )
+  }
+  await execSshOrThrow(device, cmd, {
+    timeoutMs: 60_000,
+    context: "解压失败",
+  })
+  return { message: `已解压到 ${destDir}` }
 }

@@ -1,14 +1,18 @@
 import path from "node:path"
 import type {
   IosAptPolicyEntry,
+  IosArpEntry,
   IosBatteryInfo,
   IosCrashLogItem,
   IosDiskMount,
   IosFileEntry,
   IosMemoryInfo,
+  IosNetworkInterface,
+  IosNetworkSocket,
   IosPackage,
   IosPackageSearchItem,
   IosProcess,
+  IosRouteEntry,
   IosService,
 } from "@shared/api-contract"
 
@@ -636,5 +640,119 @@ export const parseTarEntries = (
     offset = nextOffset
   }
 
+  return entries
+}
+
+/** 解析 Darwin `ifconfig -a` 输出为结构化网卡列表。 */
+export const parseIfconfig = (raw: string): IosNetworkInterface[] => {
+  const result: IosNetworkInterface[] = []
+  let current: IosNetworkInterface | null = null
+  for (const line of raw.split(/\r?\n/)) {
+    const header = line.match(
+      /^([a-zA-Z0-9._-]+):\s+flags=[^\s<]*<([^>]*)>(?:.*mtu\s+(\d+))?/
+    )
+    if (header?.[1]) {
+      if (current) result.push(current)
+      current = {
+        name: header[1],
+        flags: header[2] || null,
+        mtu: toIntOrNull(header[3]),
+        mac: null,
+        ipv4: [],
+        ipv6: [],
+        status: null,
+      }
+      continue
+    }
+    if (!current) continue
+    const ether = line.match(/^\s+ether\s+([0-9a-fA-F:]+)/)
+    if (ether?.[1]) {
+      current.mac = ether[1]
+      continue
+    }
+    const inet = line.match(/^\s+inet\s+(\d+\.\d+\.\d+\.\d+)/)
+    if (inet?.[1]) {
+      current.ipv4.push(inet[1])
+      continue
+    }
+    const inet6 = line.match(/^\s+inet6\s+(\S+)/)
+    if (inet6?.[1]) {
+      current.ipv6.push(inet6[1])
+      continue
+    }
+    const status = line.match(/^\s+status:\s+(.+)$/)
+    if (status?.[1]) {
+      current.status = status[1].trim()
+    }
+  }
+  if (current) result.push(current)
+  return result
+}
+
+/** 解析 Darwin `netstat -an` 输出（TCP/UDP 监听与连接）。 */
+export const parseNetstat = (raw: string): IosNetworkSocket[] => {
+  const sockets: IosNetworkSocket[] = []
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim()
+    if (!/^(tcp|udp)[46]?(\s|$)/i.test(trimmed)) continue
+    const parts = trimmed.split(/\s+/)
+    if (parts.length < 5) continue
+    const proto = parts[0] ?? ""
+    const localAddress = parts[3] ?? ""
+    const foreignAddress = parts[4] ?? ""
+    const state =
+      parts[5] ?? (proto.toLowerCase().startsWith("udp") ? "UDP" : "")
+    if (!localAddress) continue
+    sockets.push({ proto, localAddress, foreignAddress, state })
+  }
+  return sockets
+}
+
+/** 解析 Darwin `netstat -rn` 路由表输出。 */
+export const parseRouteTable = (raw: string): IosRouteEntry[] => {
+  const routes: IosRouteEntry[] = []
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim()
+    if (
+      !trimmed ||
+      trimmed.startsWith("Routing tables") ||
+      trimmed.startsWith("Internet") ||
+      trimmed.startsWith("Destination")
+    ) {
+      continue
+    }
+    const parts = trimmed.split(/\s+/)
+    if (parts.length < 4) continue
+    routes.push({
+      destination: parts[0] ?? "",
+      gateway: parts[1] ?? "",
+      flags: parts[2] ?? "",
+      iface: parts[3] ?? "",
+    })
+  }
+  return routes
+}
+
+/** 解析 Darwin `arp -an` 邻居表输出。 */
+export const parseArp = (raw: string): IosArpEntry[] => {
+  const entries: IosArpEntry[] = []
+  for (const line of raw.split(/\r?\n/)) {
+    const match = line.match(
+      /\((\d+\.\d+\.\d+\.\d+)\)\s+at\s+([0-9a-fA-F:]+|\(incomplete\))\s+on\s+(\S+)(.*)$/
+    )
+    if (!match) continue
+    const ip = match[1] ?? ""
+    const mac = match[2] ?? ""
+    const iface = match[3] ?? ""
+    const rest = match[4] ?? ""
+    if (ip) {
+      entries.push({
+        ip,
+        mac,
+        iface,
+        permanent: rest.includes("permanent"),
+      })
+    }
+  }
   return entries
 }

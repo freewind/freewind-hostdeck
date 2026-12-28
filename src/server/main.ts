@@ -1,3 +1,4 @@
+import type { Server as HttpServer } from "node:http"
 import { hostname } from "node:os"
 import { serve } from "@hono/node-server"
 import { serveStatic } from "@hono/node-server/serve-static"
@@ -22,6 +23,7 @@ import {
   WEB_DIST_DIR,
 } from "./env"
 import { registerSelfRestartHandler } from "./global/self-deploy"
+import { attachIosVncWsBridge } from "./ios/vnc-ws-bridge"
 import { createSchedulesRuntime } from "./schedules/handlers"
 import { createTaskRuntime } from "./tasks/runtime"
 
@@ -113,6 +115,7 @@ export const startServer = async (
       activeConnections = Math.max(0, activeConnections - 1)
     })
   })
+  attachIosVncWsBridge(server as HttpServer)
 
   // 端口来自 package.json 的 ports.prod：被占用时直接启动失败，不自动换端口。
   server.on("error", (error) => {

@@ -9,6 +9,7 @@ import type {
   IosDeviceInput,
   IosDeviceUpdate,
   IosJailbreakType,
+  IosVncEngine,
 } from "@shared/api-contract"
 
 const SCHEMA = `
@@ -21,6 +22,9 @@ const SCHEMA = `
     ssh_alias TEXT,
     identity_file TEXT,
     jailbreak_type TEXT NOT NULL DEFAULT 'auto',
+    vnc_engine TEXT NOT NULL DEFAULT 'none',
+    vnc_port INTEGER,
+    vnc_web_port INTEGER,
     model_hint TEXT,
     os_hint TEXT,
     notes TEXT,
@@ -48,6 +52,16 @@ const SCHEMA = `
 const MAX_HISTORY_PER_DEVICE = 30
 const SEEDED_META_KEY = "seeded_defaults_v1"
 const SEEDED_IPHONE6P_META_KEY = "seeded_iphone_6_plus_v1"
+const MIGRATED_VNC_META_KEY = "migrated_vnc_defaults_v1"
+
+const VNC_DEFAULTS_BY_ID: Record<
+  string,
+  { vncEngine: IosVncEngine; vncPort: number; vncWebPort: number | null }
+> = {
+  "ipad-air-2": { vncEngine: "trollvnc", vncPort: 5901, vncWebPort: 5801 },
+  "iphone-6-plus": { vncEngine: "screendump", vncPort: 5900, vncWebPort: null },
+  "ipad-mini-2": { vncEngine: "screendump", vncPort: 5900, vncWebPort: null },
+}
 
 const IPHONE_6_PLUS_DEVICE: Omit<IosDevice, "createdAt" | "updatedAt"> = {
   id: "iphone-6-plus",
@@ -58,9 +72,12 @@ const IPHONE_6_PLUS_DEVICE: Omit<IosDevice, "createdAt" | "updatedAt"> = {
   sshAlias: "iphone-6-plus",
   identityFile: "~/.ssh/id_ed25519",
   jailbreakType: "rootful",
+  vncEngine: "screendump",
+  vncPort: 5900,
+  vncWebPort: null,
   modelHint: "iPhone7,1",
   osHint: "iOS 12.1.4",
-  notes: "Chimera rootful 越狱，OpenSSH 9.7",
+  notes: "Chimera rootful 越狱，OpenSSH 9.7，screendump13 VNC",
 }
 
 const DEFAULT_DEVICES: readonly Omit<IosDevice, "createdAt" | "updatedAt">[] = [
@@ -73,9 +90,12 @@ const DEFAULT_DEVICES: readonly Omit<IosDevice, "createdAt" | "updatedAt">[] = [
     sshAlias: "ipad-air-2",
     identityFile: "~/.ssh/id_ed25519",
     jailbreakType: "rootless",
+    vncEngine: "trollvnc",
+    vncPort: 5901,
+    vncWebPort: 5801,
     modelHint: "iPad5,3",
     osHint: "iPadOS 15.7.1",
-    notes: "TrollStore + Dopamine rootless 越狱，APT/SSH 位于 /var/jb",
+    notes: "TrollStore + Dopamine rootless 越狱，TrollVNC (5901/noVNC 5801)",
   },
   {
     id: "ipad-mini-2",
@@ -86,9 +106,12 @@ const DEFAULT_DEVICES: readonly Omit<IosDevice, "createdAt" | "updatedAt">[] = [
     sshAlias: "ipad-mini-2",
     identityFile: "~/.ssh/id_ed25519",
     jailbreakType: "rootful",
+    vncEngine: "screendump",
+    vncPort: 5900,
+    vncWebPort: null,
     modelHint: "iPad4,4",
     osHint: "iOS 12.5.8",
-    notes: "Chimera rootful 越狱，OpenSSH 9.7",
+    notes: "Chimera rootful 越狱，OpenSSH 9.7，screendump13 VNC",
   },
   IPHONE_6_PLUS_DEVICE,
 ]
@@ -102,6 +125,9 @@ type DeviceRow = {
   ssh_alias: string | null
   identity_file: string | null
   jailbreak_type: string
+  vnc_engine: string | null
+  vnc_port: number | null
+  vnc_web_port: number | null
   model_hint: string | null
   os_hint: string | null
   notes: string | null
@@ -130,6 +156,11 @@ const toJailbreakType = (raw: string): IosJailbreakType => {
   return "auto"
 }
 
+const toVncEngine = (raw: string | null | undefined): IosVncEngine => {
+  if (raw === "trollvnc" || raw === "screendump") return raw
+  return "none"
+}
+
 const mapDeviceRow = (row: DeviceRow): IosDevice => ({
   id: row.id,
   name: row.name,
@@ -139,6 +170,9 @@ const mapDeviceRow = (row: DeviceRow): IosDevice => ({
   sshAlias: row.ssh_alias,
   identityFile: row.identity_file,
   jailbreakType: toJailbreakType(row.jailbreak_type),
+  vncEngine: toVncEngine(row.vnc_engine),
+  vncPort: row.vnc_port ?? null,
+  vncWebPort: row.vnc_web_port ?? null,
   modelHint: row.model_hint,
   osHint: row.os_hint,
   notes: row.notes,
@@ -179,8 +213,55 @@ export class IosStore {
     this.db.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
     this.db.exec("PRAGMA foreign_keys=ON;")
     this.db.exec(SCHEMA)
+    this.ensureVncColumns()
     if (options?.seedDefaults !== false) {
       this.seedDefaultsOnce()
+      this.migrateVncDefaultsOnce()
+    }
+  }
+
+  private ensureVncColumns(): void {
+    const cols = this.db
+      .prepare("PRAGMA table_info(ios_devices)")
+      .all() as Array<{ name: string }>
+    const names = new Set(cols.map((c) => c.name))
+    if (!names.has("vnc_engine")) {
+      this.db.exec(
+        "ALTER TABLE ios_devices ADD COLUMN vnc_engine TEXT NOT NULL DEFAULT 'none';"
+      )
+    }
+    if (!names.has("vnc_port")) {
+      this.db.exec("ALTER TABLE ios_devices ADD COLUMN vnc_port INTEGER;")
+    }
+    if (!names.has("vnc_web_port")) {
+      this.db.exec("ALTER TABLE ios_devices ADD COLUMN vnc_web_port INTEGER;")
+    }
+  }
+
+  private migrateVncDefaultsOnce(): void {
+    const marker = this.db
+      .prepare("SELECT value FROM ios_meta WHERE key = ?")
+      .get(MIGRATED_VNC_META_KEY) as { value: string } | undefined
+    if (marker) return
+
+    const updateStmt = this.db.prepare(`
+      UPDATE ios_devices
+      SET vnc_engine = ?, vnc_port = ?, vnc_web_port = ?, updated_at = ?
+      WHERE id = ? AND vnc_port IS NULL
+    `)
+    const now = Date.now()
+    this.db.exec("BEGIN")
+    try {
+      for (const [id, cfg] of Object.entries(VNC_DEFAULTS_BY_ID)) {
+        updateStmt.run(cfg.vncEngine, cfg.vncPort, cfg.vncWebPort, now, id)
+      }
+      this.db
+        .prepare("INSERT OR REPLACE INTO ios_meta (key, value) VALUES (?, ?)")
+        .run(MIGRATED_VNC_META_KEY, "1")
+      this.db.exec("COMMIT")
+    } catch (error) {
+      this.db.exec("ROLLBACK")
+      throw error
     }
   }
 
@@ -189,8 +270,9 @@ export class IosStore {
     const insertDevice = this.db.prepare(`
       INSERT OR IGNORE INTO ios_devices (
         id, name, host, port, username, ssh_alias, identity_file,
-        jailbreak_type, model_hint, os_hint, notes, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        jailbreak_type, vnc_engine, vnc_port, vnc_web_port,
+        model_hint, os_hint, notes, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `)
     const marker = this.db
       .prepare("SELECT value FROM ios_meta WHERE key = ?")
@@ -213,6 +295,9 @@ export class IosStore {
               item.sshAlias,
               item.identityFile,
               item.jailbreakType,
+              item.vncEngine,
+              item.vncPort,
+              item.vncWebPort,
               item.modelHint,
               item.osHint,
               item.notes,
@@ -241,6 +326,9 @@ export class IosStore {
             IPHONE_6_PLUS_DEVICE.sshAlias,
             IPHONE_6_PLUS_DEVICE.identityFile,
             IPHONE_6_PLUS_DEVICE.jailbreakType,
+            IPHONE_6_PLUS_DEVICE.vncEngine,
+            IPHONE_6_PLUS_DEVICE.vncPort,
+            IPHONE_6_PLUS_DEVICE.vncWebPort,
             IPHONE_6_PLUS_DEVICE.modelHint,
             IPHONE_6_PLUS_DEVICE.osHint,
             IPHONE_6_PLUS_DEVICE.notes,
@@ -296,8 +384,9 @@ export class IosStore {
       .prepare(`
         INSERT INTO ios_devices (
           id, name, host, port, username, ssh_alias, identity_file,
-          jailbreak_type, model_hint, os_hint, notes, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          jailbreak_type, vnc_engine, vnc_port, vnc_web_port,
+          model_hint, os_hint, notes, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `)
       .run(
         id,
@@ -308,6 +397,9 @@ export class IosStore {
         normalizeOptional(input.sshAlias),
         normalizeOptional(input.identityFile),
         input.jailbreakType ?? "auto",
+        input.vncEngine ?? "none",
+        input.vncPort ?? null,
+        input.vncWebPort ?? null,
         normalizeOptional(input.modelHint),
         normalizeOptional(input.osHint),
         normalizeOptional(input.notes),
@@ -340,6 +432,11 @@ export class IosStore {
         input.jailbreakType !== undefined
           ? input.jailbreakType
           : existing.jailbreakType,
+      vncEngine:
+        input.vncEngine !== undefined ? input.vncEngine : existing.vncEngine,
+      vncPort: input.vncPort !== undefined ? input.vncPort : existing.vncPort,
+      vncWebPort:
+        input.vncWebPort !== undefined ? input.vncWebPort : existing.vncWebPort,
       modelHint:
         input.modelHint !== undefined
           ? normalizeOptional(input.modelHint)
@@ -357,7 +454,8 @@ export class IosStore {
       .prepare(`
         UPDATE ios_devices
         SET name = ?, host = ?, port = ?, username = ?, ssh_alias = ?,
-            identity_file = ?, jailbreak_type = ?, model_hint = ?, os_hint = ?,
+            identity_file = ?, jailbreak_type = ?, vnc_engine = ?,
+            vnc_port = ?, vnc_web_port = ?, model_hint = ?, os_hint = ?,
             notes = ?, updated_at = ?
         WHERE id = ?
       `)
@@ -369,6 +467,9 @@ export class IosStore {
         next.sshAlias,
         next.identityFile,
         next.jailbreakType,
+        next.vncEngine,
+        next.vncPort,
+        next.vncWebPort,
         next.modelHint,
         next.osHint,
         next.notes,

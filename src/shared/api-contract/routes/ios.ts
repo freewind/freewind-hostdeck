@@ -25,20 +25,30 @@ import {
   IosDevicesResponseSchema,
   IosDeviceUpdateSchema,
   IosFileActionBodySchema,
+  IosFileArchiveBodySchema,
   IosFileContentResponseSchema,
+  IosFileExtractBodySchema,
   IosFileListQuerySchema,
   IosFileListResponseSchema,
   IosFilePathQuerySchema,
   IosFileWriteBodySchema,
+  IosNetworkOverviewSchema,
   IosPackageActionBodySchema,
   IosPackageSearchResponseSchema,
   IosPackagesQuerySchema,
   IosPackagesResponseSchema,
+  IosPlistPreviewQuerySchema,
+  IosPlistPreviewResponseSchema,
   IosProbeAllResponseSchema,
   IosProcessesResponseSchema,
   IosProcessKillBodySchema,
   IosServiceActionBodySchema,
   IosServicesResponseSchema,
+  IosSqliteQueryResponseSchema,
+  IosSqliteQuerySchema,
+  IosSqliteTablesResponseSchema,
+  IosVncActionBodySchema,
+  IosVncStatusSchema,
 } from "../schemas/ios"
 
 export const iosRoutes = {
@@ -347,6 +357,111 @@ export const iosRoutes = {
     },
     responses: {
       200: jsonContent(ActionResponseSchema, "操作结果"),
+      ...errorResponses(409),
+      ...commonErrorResponses,
+    },
+  }),
+  getIosVncStatus: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.iosDeviceVncStatus),
+    summary: "探测 iOS 设备 VNC 端口、RFB banner 与服务状态",
+    request: { params: IosDeviceIdParamSchema },
+    responses: {
+      200: jsonContent(IosVncStatusSchema, "VNC 状态"),
+      ...commonErrorResponses,
+    },
+  }),
+  actOnIosVnc: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.iosDeviceVncAction),
+    summary: "启动、停止或重启 iOS 设备 VNC 服务（TrollVNC / screendumpd）",
+    request: {
+      params: IosDeviceIdParamSchema,
+      body: jsonBody(IosVncActionBodySchema),
+    },
+    responses: {
+      200: jsonContent(ActionResponseSchema, "操作结果"),
+      ...errorResponses(409),
+      ...commonErrorResponses,
+    },
+  }),
+  getIosNetworkOverview: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.iosDeviceNetwork),
+    summary: "读取 iOS 设备网卡、监听端口、路由表与 ARP 邻居",
+    request: { params: IosDeviceIdParamSchema },
+    responses: {
+      200: jsonContent(IosNetworkOverviewSchema, "网络总览"),
+      ...errorResponses(409),
+      ...commonErrorResponses,
+    },
+  }),
+  previewIosPlist: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.iosDeviceFilePlist),
+    summary: "使用 plutil 将 .plist 转为 JSON/XML/文本预览",
+    request: {
+      params: IosDeviceIdParamSchema,
+      query: IosPlistPreviewQuerySchema,
+    },
+    responses: {
+      200: jsonContent(IosPlistPreviewResponseSchema, "plist 预览"),
+      ...errorResponses(409),
+      ...commonErrorResponses,
+    },
+  }),
+  listIosSqliteTables: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.iosDeviceFileSqliteTables),
+    summary: "列出远程 SQLite 数据库的表名",
+    request: {
+      params: IosDeviceIdParamSchema,
+      query: IosFilePathQuerySchema,
+    },
+    responses: {
+      200: jsonContent(IosSqliteTablesResponseSchema, "表清单"),
+      ...errorResponses(409),
+      ...commonErrorResponses,
+    },
+  }),
+  queryIosSqliteTable: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.iosDeviceFileSqliteQuery),
+    summary: "预览远程 SQLite 表数据（只读，限制最多 200 行）",
+    request: {
+      params: IosDeviceIdParamSchema,
+      query: IosSqliteQuerySchema,
+    },
+    responses: {
+      200: jsonContent(IosSqliteQueryResponseSchema, "表数据预览"),
+      ...errorResponses(409),
+      ...commonErrorResponses,
+    },
+  }),
+  archiveIosFile: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.iosDeviceFileArchive),
+    summary: "将远程文件或目录打包为 zip / tar.gz",
+    request: {
+      params: IosDeviceIdParamSchema,
+      body: jsonBody(IosFileArchiveBodySchema),
+    },
+    responses: {
+      200: jsonContent(ActionResponseSchema, "打包结果"),
+      ...errorResponses(409),
+      ...commonErrorResponses,
+    },
+  }),
+  extractIosFile: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.iosDeviceFileExtract),
+    summary: "解压远程 zip / tar / tar.gz / tgz 压缩包",
+    request: {
+      params: IosDeviceIdParamSchema,
+      body: jsonBody(IosFileExtractBodySchema),
+    },
+    responses: {
+      200: jsonContent(ActionResponseSchema, "解压结果"),
       ...errorResponses(409),
       ...commonErrorResponses,
     },

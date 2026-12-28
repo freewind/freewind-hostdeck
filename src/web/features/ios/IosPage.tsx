@@ -23,16 +23,20 @@ import { useState } from "react"
 import { AppsTab } from "./AppsTab"
 import { ControlTab } from "./ControlTab"
 import { FilesTab } from "./FilesTab"
+import { NetworkTab } from "./NetworkTab"
 import { OverviewTab } from "./OverviewTab"
 import { iosKeys, useIosDevices } from "./queries"
+import { ScreenTab } from "./ScreenTab"
 import { SystemTab } from "./SystemTab"
 import { TerminalTab } from "./TerminalTab"
 
 const IOS_TABS = [
   "overview",
+  "screen",
   "control",
   "apps",
   "system",
+  "network",
   "files",
   "terminal",
 ] as const
@@ -133,6 +137,9 @@ export const IosPage = () => {
           <div className="w-full overflow-x-auto">
             <TabsList className="w-fit">
               <TabsTrigger value="overview">总览</TabsTrigger>
+              <TabsTrigger value="screen" disabled={!selectedDevice}>
+                远程屏幕
+              </TabsTrigger>
               <TabsTrigger value="control" disabled={!selectedDevice}>
                 系统控制
               </TabsTrigger>
@@ -141,6 +148,9 @@ export const IosPage = () => {
               </TabsTrigger>
               <TabsTrigger value="system" disabled={!selectedDevice}>
                 进程 / 日志
+              </TabsTrigger>
+              <TabsTrigger value="network" disabled={!selectedDevice}>
+                网络端口
               </TabsTrigger>
               <TabsTrigger value="files" disabled={!selectedDevice}>
                 文件管理
@@ -165,6 +175,10 @@ export const IosPage = () => {
 
           {selectedDevice ? (
             <>
+              <TabsContent value="screen">
+                <ScreenTab key={selectedDevice.id} device={selectedDevice} />
+              </TabsContent>
+
               <TabsContent value="control">
                 <ControlTab key={selectedDevice.id} device={selectedDevice} />
               </TabsContent>
@@ -179,6 +193,10 @@ export const IosPage = () => {
 
               <TabsContent value="system">
                 <SystemTab key={selectedDevice.id} device={selectedDevice} />
+              </TabsContent>
+
+              <TabsContent value="network">
+                <NetworkTab key={selectedDevice.id} device={selectedDevice} />
               </TabsContent>
 
               <TabsContent value="files">

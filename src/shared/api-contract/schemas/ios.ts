@@ -3,6 +3,9 @@ import { z } from "@hono/zod-openapi"
 export const IosJailbreakTypeSchema = z.enum(["auto", "rootful", "rootless"])
 export type IosJailbreakType = z.infer<typeof IosJailbreakTypeSchema>
 
+export const IosVncEngineSchema = z.enum(["none", "trollvnc", "screendump"])
+export type IosVncEngine = z.infer<typeof IosVncEngineSchema>
+
 export const IosDeviceIdSchema = z
   .string()
   .min(1)
@@ -18,6 +21,9 @@ export const IosDeviceSchema = z.object({
   sshAlias: z.string().max(80).nullable(),
   identityFile: z.string().max(512).nullable(),
   jailbreakType: IosJailbreakTypeSchema,
+  vncEngine: IosVncEngineSchema,
+  vncPort: z.number().int().min(1).max(65535).nullable(),
+  vncWebPort: z.number().int().min(1).max(65535).nullable(),
   modelHint: z.string().max(64).nullable(),
   osHint: z.string().max(64).nullable(),
   notes: z.string().max(1000).nullable(),
@@ -52,6 +58,9 @@ export const IosDeviceInputSchema = z.object({
     .optional(),
   identityFile: z.string().trim().max(512).nullable().optional(),
   jailbreakType: IosJailbreakTypeSchema.default("auto"),
+  vncEngine: IosVncEngineSchema.optional(),
+  vncPort: z.number().int().min(1).max(65535).nullable().optional(),
+  vncWebPort: z.number().int().min(1).max(65535).nullable().optional(),
   modelHint: z.string().trim().max(64).nullable().optional(),
   osHint: z.string().trim().max(64).nullable().optional(),
   notes: z.string().trim().max(1000).nullable().optional(),
@@ -182,6 +191,16 @@ export const IosDeviceInfoSchema = z.object({
     launchctl: z.boolean(),
     mgask: z.boolean(),
     ioreg: z.boolean(),
+    ifconfig: z.boolean(),
+    netstat: z.boolean(),
+    route: z.boolean(),
+    arp: z.boolean(),
+    plutil: z.boolean(),
+    sqlite3: z.boolean(),
+    curl: z.boolean(),
+    jq: z.boolean(),
+    zip: z.boolean(),
+    unzip: z.boolean(),
   }),
   installedPackageCount: z.number().int().nullable(),
   aptSourcesDir: z.string(),
@@ -511,3 +530,133 @@ export const IosFileActionBodySchema = z.discriminatedUnion("action", [
   }),
 ])
 export type IosFileActionBody = z.infer<typeof IosFileActionBodySchema>
+
+// ── VNC 远程屏幕控制 ──────────────────────────────────────────────────
+export const IosVncStatusSchema = z.object({
+  deviceId: z.string(),
+  checkedAt: z.number(),
+  engine: IosVncEngineSchema,
+  rfbPort: z.number().int().nullable(),
+  webPort: z.number().int().nullable(),
+  webUrl: z.string().nullable(),
+  tcpReachable: z.boolean(),
+  rfbBanner: z.string().nullable(),
+  latencyMs: z.number().nullable(),
+  processPid: z.number().int().nullable(),
+  processCommand: z.string().nullable(),
+  launchdLabel: z.string().nullable(),
+  launchdRunning: z.boolean(),
+  error: z.string().nullable(),
+})
+export type IosVncStatus = z.infer<typeof IosVncStatusSchema>
+
+export const IosVncActionBodySchema = z.object({
+  action: z.enum(["start", "stop", "restart"]),
+})
+export type IosVncActionBody = z.infer<typeof IosVncActionBodySchema>
+
+// ── 网络与监听端口（network-cmds）────────────────────────────────────
+export const IosNetworkInterfaceSchema = z.object({
+  name: z.string(),
+  flags: z.string().nullable(),
+  mtu: z.number().int().nullable(),
+  mac: z.string().nullable(),
+  ipv4: z.array(z.string()),
+  ipv6: z.array(z.string()),
+  status: z.string().nullable(),
+})
+export type IosNetworkInterface = z.infer<typeof IosNetworkInterfaceSchema>
+
+export const IosNetworkSocketSchema = z.object({
+  proto: z.string(),
+  localAddress: z.string(),
+  foreignAddress: z.string(),
+  state: z.string(),
+})
+export type IosNetworkSocket = z.infer<typeof IosNetworkSocketSchema>
+
+export const IosRouteEntrySchema = z.object({
+  destination: z.string(),
+  gateway: z.string(),
+  flags: z.string(),
+  iface: z.string(),
+})
+export type IosRouteEntry = z.infer<typeof IosRouteEntrySchema>
+
+export const IosArpEntrySchema = z.object({
+  ip: z.string(),
+  mac: z.string(),
+  iface: z.string(),
+  permanent: z.boolean(),
+})
+export type IosArpEntry = z.infer<typeof IosArpEntrySchema>
+
+export const IosNetworkOverviewSchema = z.object({
+  deviceId: z.string(),
+  sampledAt: z.number(),
+  defaultGateway: z.string().nullable(),
+  defaultInterface: z.string().nullable(),
+  interfaces: z.array(IosNetworkInterfaceSchema),
+  sockets: z.array(IosNetworkSocketSchema),
+  routes: z.array(IosRouteEntrySchema),
+  arpEntries: z.array(IosArpEntrySchema),
+})
+export type IosNetworkOverview = z.infer<typeof IosNetworkOverviewSchema>
+
+// ── 文件增强：plist / sqlite3 / zip / tar ─────────────────────────────
+export const IosPlistPreviewQuerySchema = z.object({
+  path: z.string().min(1).max(2048),
+  format: z.enum(["json", "xml", "text"]).default("json"),
+})
+export const IosPlistPreviewResponseSchema = z.object({
+  path: z.string(),
+  format: z.enum(["json", "xml", "text"]),
+  content: z.string(),
+  truncated: z.boolean(),
+})
+export type IosPlistPreviewResponse = z.infer<
+  typeof IosPlistPreviewResponseSchema
+>
+
+export const IosSqliteTablesResponseSchema = z.object({
+  path: z.string(),
+  tables: z.array(z.string()),
+})
+export type IosSqliteTablesResponse = z.infer<
+  typeof IosSqliteTablesResponseSchema
+>
+
+export const IosSqliteQuerySchema = z.object({
+  path: z.string().min(1).max(2048),
+  table: z
+    .string()
+    .trim()
+    .min(1)
+    .max(128)
+    .regex(/^[a-zA-Z0-9_$-]+$/, "表名格式不合法"),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+})
+export const IosSqliteQueryResponseSchema = z.object({
+  path: z.string(),
+  table: z.string(),
+  columns: z.array(z.string()),
+  rows: z.array(z.record(z.string(), z.unknown())),
+  totalCount: z.number().int().nullable(),
+  truncated: z.boolean(),
+})
+export type IosSqliteQueryResponse = z.infer<
+  typeof IosSqliteQueryResponseSchema
+>
+
+export const IosFileArchiveBodySchema = z.object({
+  path: z.string().trim().min(1).max(2048),
+  format: z.enum(["zip", "tar.gz"]).default("zip"),
+  outputPath: z.string().trim().max(2048).optional(),
+})
+export type IosFileArchiveBody = z.infer<typeof IosFileArchiveBodySchema>
+
+export const IosFileExtractBodySchema = z.object({
+  path: z.string().trim().min(1).max(2048),
+  destDir: z.string().trim().max(2048).optional(),
+})
+export type IosFileExtractBody = z.infer<typeof IosFileExtractBodySchema>

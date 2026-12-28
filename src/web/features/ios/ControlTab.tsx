@@ -8,6 +8,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@freewind-ui/primitives/alert-dialog"
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
@@ -23,14 +24,21 @@ import type { IosControlActionBody, IosDevice } from "@shared/api-contract"
 import {
   BellRing,
   ExternalLink,
+  Monitor,
+  Play,
   Power,
   RefreshCw,
   RotateCcw,
   Shield,
   Sparkles,
+  Square,
 } from "lucide-react"
 import { useState } from "react"
-import { useIosControlAction } from "./queries"
+import {
+  useIosControlAction,
+  useIosVncAction,
+  useIosVncStatus,
+} from "./queries"
 
 type ControlTabProps = {
   device: IosDevice
@@ -82,6 +90,8 @@ const QUICK_URLS = [
 
 export const ControlTab = ({ device }: ControlTabProps) => {
   const controlMutation = useIosControlAction(device.id)
+  const vncStatusQuery = useIosVncStatus(device.id, device.vncEngine !== "none")
+  const vncAction = useIosVncAction(device.id)
   const [confirmAction, setConfirmAction] = useState<ConfirmPowerAction | null>(
     null
   )
@@ -103,6 +113,66 @@ export const ControlTab = ({ device }: ControlTabProps) => {
   return (
     <div className="space-y-4">
       {/* 电源与越狱核心控制 */}
+      {device.vncEngine !== "none" && device.vncPort ? (
+        <Card size="sm">
+          <CardHeader className="pb-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <CardTitle className="flex flex-wrap items-center gap-2 text-sm">
+                  <Monitor className="size-4" />
+                  VNC 服务控制（{device.vncEngine}）
+                  {vncStatusQuery.data?.tcpReachable ? (
+                    <Badge variant="default">在线 :{device.vncPort}</Badge>
+                  ) : vncStatusQuery.data ? (
+                    <Badge variant="destructive">未连通</Badge>
+                  ) : null}
+                </CardTitle>
+                <CardDescription className="font-mono text-xs">
+                  {vncStatusQuery.data?.rfbBanner ?? "RFB"} ·{" "}
+                  {vncStatusQuery.data?.launchdLabel ?? "—"}
+                  {vncStatusQuery.data?.processPid
+                    ? ` · PID ${vncStatusQuery.data.processPid}`
+                    : ""}
+                </CardDescription>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={vncAction.isPending}
+                  onClick={() =>
+                    void vncAction.mutateAsync({ action: "start" })
+                  }
+                >
+                  <Play aria-hidden="true" />
+                  启动
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={vncAction.isPending}
+                  onClick={() =>
+                    void vncAction.mutateAsync({ action: "restart" })
+                  }
+                >
+                  <RotateCcw aria-hidden="true" />
+                  重启
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={vncAction.isPending}
+                  onClick={() => void vncAction.mutateAsync({ action: "stop" })}
+                >
+                  <Square aria-hidden="true" />
+                  停止
+                </Button>
+              </div>
+            </div>
+          </CardHeader>
+        </Card>
+      ) : null}
+
       <Card size="sm">
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center gap-2 text-sm">

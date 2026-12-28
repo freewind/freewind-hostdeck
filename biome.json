@@ -45,7 +45,10 @@
       }
     },
     {
-      "includes": ["src/web/lib/next-dynamic.tsx"],
+      "includes": [
+        "src/web/lib/next-dynamic.tsx",
+        "src/web/features/ios/novnc.d.ts"
+      ],
       "linter": {
         "rules": {
           "style": {

@@ -14,8 +14,13 @@ import { ApiPath } from "@shared/api-path"
 import {
   actOnIosFile,
   actOnIosService,
+  actOnIosVnc,
+  archiveIosPath,
   collectIosDeviceInfo,
+  extractIosArchive,
   getIosAptSources,
+  getIosNetworkOverview,
+  getIosVncStatus,
   killIosProcess,
   listIosApps,
   listIosCrashLogs,
@@ -23,10 +28,13 @@ import {
   listIosPackages,
   listIosProcesses,
   listIosServices,
+  listIosSqliteTables,
   normalizeRemotePath,
   performIosControlAction,
   performIosPackageAction,
+  previewIosPlist,
   probeIosDevice,
+  queryIosSqliteTable,
   readIosFileContent,
   runIosCommand,
   saveIosAptSource,
@@ -275,6 +283,87 @@ export const createIosApp = (store: IosStore = getIosStore()) =>
       try {
         const device = store.requireDevice(id)
         return c.json(await actOnIosFile(device, body), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(iosRoutes.getIosVncStatus, async (c) => {
+      const { id } = c.req.valid("param")
+      try {
+        const device = store.requireDevice(id)
+        return c.json(await getIosVncStatus(device), 200)
+      } catch (error) {
+        return respondCommonError(c, error)
+      }
+    })
+    .openapi(iosRoutes.actOnIosVnc, async (c) => {
+      const { id } = c.req.valid("param")
+      const body = c.req.valid("json")
+      try {
+        const device = store.requireDevice(id)
+        return c.json(await actOnIosVnc(device, body), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(iosRoutes.getIosNetworkOverview, async (c) => {
+      const { id } = c.req.valid("param")
+      try {
+        const device = store.requireDevice(id)
+        return c.json(await getIosNetworkOverview(device), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(iosRoutes.previewIosPlist, async (c) => {
+      const { id } = c.req.valid("param")
+      const { path: filePath, format } = c.req.valid("query")
+      try {
+        const device = store.requireDevice(id)
+        return c.json(await previewIosPlist(device, filePath, format), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(iosRoutes.listIosSqliteTables, async (c) => {
+      const { id } = c.req.valid("param")
+      const { path: filePath } = c.req.valid("query")
+      try {
+        const device = store.requireDevice(id)
+        return c.json(await listIosSqliteTables(device, filePath), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(iosRoutes.queryIosSqliteTable, async (c) => {
+      const { id } = c.req.valid("param")
+      const { path: filePath, table, limit } = c.req.valid("query")
+      try {
+        const device = store.requireDevice(id)
+        return c.json(
+          await queryIosSqliteTable(device, filePath, table, limit),
+          200
+        )
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(iosRoutes.archiveIosFile, async (c) => {
+      const { id } = c.req.valid("param")
+      const body = c.req.valid("json")
+      try {
+        const device = store.requireDevice(id)
+        return c.json(await archiveIosPath(device, body), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(iosRoutes.extractIosFile, async (c) => {
+      const { id } = c.req.valid("param")
+      const body = c.req.valid("json")
+      try {
+        const device = store.requireDevice(id)
+        return c.json(await extractIosArchive(device, body), 200)
       } catch (error) {
         return respondPublicError(c, error)
       }
