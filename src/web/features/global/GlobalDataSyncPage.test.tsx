@@ -214,4 +214,99 @@ describe("GlobalDataSyncPage", () => {
 
     expect(await screen.findByText("全部成功")).toBeTruthy()
   })
+
+  it("switches between sync items via tabs and shows unreachable hosts in the table", async () => {
+    mockFetchGlobalDataSync.mockResolvedValue({
+      sampledAt: 1_796_883_000_000,
+      items: [
+        {
+          key: "password-vault",
+          label: "密码库密文",
+          description: "同步加密密码库文件",
+          fileName: "freewind-password-vault.enc",
+          status: "partial",
+          recommendedSourceHostId: "local",
+          hosts: [
+            {
+              id: "local",
+              name: "本机 Mac",
+              isLocal: true,
+              hostAddress: null,
+              reachable: true,
+              supported: true,
+              error: null,
+              relayOrigin: null,
+              exists: true,
+              fileName: "freewind-password-vault.enc",
+              etag: "etag-local",
+              size: 2048,
+              summary: null,
+              updatedAt: "2026-12-27T06:30:00.000Z",
+              icon: null,
+              iconColor: null,
+            },
+            {
+              id: "mini",
+              name: "Mac-mini.local",
+              isLocal: false,
+              hostAddress: "192.168.1.30:51510",
+              reachable: false,
+              supported: true,
+              error: "连接超时",
+              relayOrigin: null,
+              exists: false,
+              fileName: null,
+              etag: null,
+              size: 0,
+              summary: null,
+              updatedAt: null,
+              icon: null,
+              iconColor: null,
+            },
+          ],
+        },
+        {
+          key: "host-config",
+          label: "主机配置信息",
+          description: "同步主机配置",
+          fileName: "host-config.json",
+          status: "synced",
+          recommendedSourceHostId: "local",
+          hosts: [
+            {
+              id: "local",
+              name: "本机 Mac",
+              isLocal: true,
+              hostAddress: null,
+              reachable: true,
+              supported: true,
+              error: null,
+              relayOrigin: null,
+              exists: true,
+              fileName: "host-config.json",
+              etag: "etag-cfg",
+              size: 512,
+              summary: "3 台主机",
+              updatedAt: "2026-12-27T07:00:00.000Z",
+              icon: null,
+              iconColor: null,
+            },
+          ],
+        },
+      ],
+    })
+
+    renderPage()
+
+    expect(await screen.findByText("连接超时")).toBeTruthy()
+    expect(screen.getByText("不可达")).toBeTruthy()
+    expect(screen.getByRole("table")).toBeTruthy()
+    expect(screen.getByRole("tab", { name: /主机配置信息/ })).toBeTruthy()
+
+    // 切换到主机配置信息 tab，仅展示当前选中项
+    fireEvent.click(screen.getByRole("tab", { name: /主机配置信息/ }))
+    expect(await screen.findByText("host-config.json")).toBeTruthy()
+    expect(screen.getByText("3 台主机")).toBeTruthy()
+    expect(screen.queryByText("连接超时")).toBeNull()
+  })
 })

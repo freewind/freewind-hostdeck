@@ -18,16 +18,26 @@ import {
 } from "@freewind-ui/primitives/alert-dialog"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@freewind-ui/primitives/card"
 import { Checkbox } from "@freewind-ui/primitives/checkbox"
+import {
+  Popover,
+  PopoverContent,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@freewind-ui/primitives/popover"
 import { Separator } from "@freewind-ui/primitives/separator"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import { StatusDot } from "@freewind-ui/primitives/status-dot"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@freewind-ui/primitives/table"
+import { Tabs, TabsList, TabsTrigger } from "@freewind-ui/primitives/tabs"
 import type {
   GlobalDataSyncExecuteResult,
   GlobalDataSyncHostNode,
@@ -45,6 +55,7 @@ import {
   AlertTriangle,
   ArrowLeftRight,
   CheckCircle2,
+  CircleHelp,
   DownloadCloud,
   FileLock2,
   Info,
@@ -63,12 +74,13 @@ const ITEM_STATUS_META: Record<
   {
     label: string
     variant: "default" | "secondary" | "destructive" | "outline"
+    tone: "success" | "warning" | "destructive" | "neutral"
   }
 > = {
-  synced: { label: "已同步", variant: "default" },
-  partial: { label: "部分缺失", variant: "secondary" },
-  diverged: { label: "存在分叉", variant: "destructive" },
-  empty: { label: "暂无数据", variant: "outline" },
+  synced: { label: "已同步", variant: "default", tone: "success" },
+  partial: { label: "部分缺失", variant: "secondary", tone: "warning" },
+  diverged: { label: "存在分叉", variant: "destructive", tone: "destructive" },
+  empty: { label: "暂无数据", variant: "outline", tone: "neutral" },
 }
 
 const OUTCOME_META: Record<
@@ -83,6 +95,42 @@ const OUTCOME_META: Record<
   conflict: { label: "冲突已拒绝", variant: "destructive" },
   failed: { label: "失败", variant: "destructive" },
   unknown: { label: "结果未知", variant: "outline" },
+}
+
+const DIVERGED_HINT: Record<GlobalDataSyncItem["key"], string> = {
+  "password-vault":
+    "密文为端到端加密，无法解密合并。请先在 Freewind Password 各端点「立即同步」；直接覆盖会丢失另一端未同步记录。",
+  accounts:
+    "各主机账号快照不一致且无法自动合并，请核对后手动选源与目标（目标主机本地 Chrome 目录配置会被保留）。",
+  "host-config": "各主机配置不一致且无法自动合并，请核对后手动选源与目标。",
+  "downloads-index":
+    "各主机下载索引不一致且无法自动合并，请核对后手动选源与目标。",
+}
+
+const EMPTY_HINT: Record<GlobalDataSyncItem["key"], string> = {
+  accounts: "请先在任意主机的「账号管理」页面录入或同步账号。",
+  "password-vault": "请先在任意主机的对应功能页面上传数据。",
+  "host-config": "请先在任意主机完成配置。",
+  "downloads-index": "请先在任意主机添加下载索引。",
+}
+
+const ItemIcon = ({
+  itemKey,
+  className = "size-4 shrink-0",
+}: {
+  itemKey: GlobalDataSyncItem["key"]
+  className?: string
+}) => {
+  switch (itemKey) {
+    case "host-config":
+      return <Server className={className} />
+    case "downloads-index":
+      return <DownloadCloud className={className} />
+    case "accounts":
+      return <Users className={className} />
+    default:
+      return <FileLock2 className={className} />
+  }
 }
 
 type ConfirmPayload = {
@@ -106,10 +154,33 @@ const canBeTarget = (
   return node.etag !== source.etag
 }
 
+const getNodeStateBadge = (
+  node: GlobalDataSyncHostNode,
+  source: GlobalDataSyncHostNode | null
+): {
+  label: string
+  variant: "default" | "secondary" | "destructive" | "outline"
+} => {
+  if (!node.reachable) return { label: "不可达", variant: "outline" }
+  if (!node.supported) return { label: "未支持", variant: "outline" }
+  if (source?.id === node.id) return { label: "源主机", variant: "default" }
+  if (source && node.etag === source.etag) {
+    return { label: "一致", variant: "default" }
+  }
+  if (node.exists) {
+    return {
+      label: source ? "待覆盖" : "已存在",
+      variant: source ? "destructive" : "secondary",
+    }
+  }
+  return { label: source ? "缺失待补" : "缺失", variant: "secondary" }
+}
+
 export const GlobalDataSyncPage = () => {
   const { online } = usePwaStatus()
   const { dataSyncQuery, executeMutation, refresh } = useGlobalDataSync()
 
+  const [activeItemKey, setActiveItemKey] = useState<string | null>(null)
   const [selectedSourceByItem, setSelectedSourceByItem] = useState<
     Record<string, string>
   >({})
@@ -125,6 +196,9 @@ export const GlobalDataSyncPage = () => {
   const [syncError, setSyncError] = useState<string | null>(null)
 
   const data = dataSyncQuery.data
+  const items = data?.items ?? []
+  const activeItem =
+    items.find((item) => item.key === activeItemKey) ?? items[0] ?? null
 
   const resolveSource = (
     item: GlobalDataSyncItem
@@ -236,6 +310,395 @@ export const GlobalDataSyncPage = () => {
     ? confirmPayload.targets.filter((item) => item.exists).length
     : 0
 
+  const renderActiveItem = (item: GlobalDataSyncItem) => {
+    const statusMeta = ITEM_STATUS_META[item.status]
+    const source = resolveSource(item)
+    const selectedTargetIds = resolveSelectedTargetIds(item, source)
+    const selectedTargetSet = new Set(selectedTargetIds)
+    const selectedTargets = item.hosts.filter((node) =>
+      selectedTargetSet.has(node.id)
+    )
+    const eligibleTargets = item.hosts.filter((node) =>
+      canBeTarget(node, source)
+    )
+    const itemOverwriteCount = selectedTargets.filter(
+      (node) => node.exists
+    ).length
+    const itemCreateCount = selectedTargets.length - itemOverwriteCount
+    const lastResult = lastResults[item.key]
+
+    return (
+      <section key={item.key} className="flex min-w-0 flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <ItemIcon itemKey={item.key} />
+          <h2 className="text-base font-semibold">{item.label}</h2>
+          <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
+          <span className="truncate font-mono text-xs text-muted-foreground">
+            {item.fileName}
+          </span>
+          <Popover>
+            <PopoverTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={`查看「${item.label}」同步说明`}
+                >
+                  <CircleHelp className="size-4" aria-hidden="true" />
+                </Button>
+              }
+            />
+            <PopoverContent align="start" className="w-80 text-xs">
+              <PopoverHeader>
+                <PopoverTitle>{item.label} · 同步说明</PopoverTitle>
+              </PopoverHeader>
+              <p className="leading-5 text-muted-foreground">
+                {item.description}
+              </p>
+            </PopoverContent>
+          </Popover>
+        </div>
+
+        {item.status === "diverged" ? (
+          <Alert variant="destructive" className="py-2.5">
+            <AlertTriangle className="size-4" />
+            <AlertTitle>检测到多版本分叉</AlertTitle>
+            <AlertDescription>{DIVERGED_HINT[item.key]}</AlertDescription>
+          </Alert>
+        ) : null}
+
+        {item.status === "empty" ? (
+          <Alert className="py-2.5">
+            <Info className="size-4" />
+            <AlertTitle>暂无可同步数据</AlertTitle>
+            <AlertDescription>{EMPTY_HINT[item.key]}</AlertDescription>
+          </Alert>
+        ) : null}
+
+        <div className="overflow-hidden rounded-lg border bg-card">
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead>主机</TableHead>
+                  <TableHead>状态</TableHead>
+                  <TableHead>摘要 / ETag</TableHead>
+                  <TableHead className="text-right">大小 / 内容</TableHead>
+                  <TableHead>更新时间</TableHead>
+                  <TableHead className="text-right">① 源主机</TableHead>
+                  <TableHead className="text-center">② 目标</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {item.hosts.map((node) => {
+                  const isSource = source?.id === node.id
+                  const isRecommended = item.recommendedSourceHostId === node.id
+                  const eligibleSource = canBeSource(node)
+                  const eligibleTarget = canBeTarget(node, source)
+                  const checked = selectedTargetSet.has(node.id)
+                  const unavailable = !node.reachable || !node.supported
+                  const stateBadge = getNodeStateBadge(node, source)
+
+                  return (
+                    <TableRow
+                      key={node.id}
+                      data-selected={checked ? "true" : undefined}
+                      className={
+                        isSource
+                          ? "bg-primary/5 hover:bg-primary/10"
+                          : unavailable
+                            ? "opacity-60"
+                            : undefined
+                      }
+                    >
+                      <TableCell className="whitespace-nowrap">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-medium">{node.name}</span>
+                          {node.isLocal ? (
+                            <Badge variant="outline">本机</Badge>
+                          ) : null}
+                          {node.relayOrigin ? (
+                            <Badge variant="outline">中转</Badge>
+                          ) : null}
+                          {isRecommended && !isSource ? (
+                            <Badge variant="secondary">推荐</Badge>
+                          ) : null}
+                        </div>
+                      </TableCell>
+
+                      <TableCell className="whitespace-nowrap">
+                        <Badge variant={stateBadge.variant}>
+                          {stateBadge.label}
+                        </Badge>
+                      </TableCell>
+
+                      {unavailable ? (
+                        <TableCell
+                          colSpan={3}
+                          className="text-xs text-muted-foreground"
+                        >
+                          {node.error ?? "不可用"}
+                        </TableCell>
+                      ) : (
+                        <>
+                          <TableCell className="whitespace-nowrap">
+                            {node.exists && node.etag ? (
+                              <div className="flex items-center gap-1">
+                                <span
+                                  className="font-mono text-xs"
+                                  title={node.etag}
+                                >
+                                  {formatShortEtag(node.etag)}
+                                </span>
+                                <CopyButton
+                                  value={node.etag}
+                                  size="icon-sm"
+                                  variant="ghost"
+                                  copyLabel={`复制 ${node.name} ETag`}
+                                  title={node.etag}
+                                  onCopy={(_val, ok) =>
+                                    ok
+                                      ? toast.success(
+                                          `已复制 ${node.name} ETag`
+                                        )
+                                      : toast.error("复制失败")
+                                  }
+                                />
+                              </div>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">
+                                {item.key === "accounts"
+                                  ? "无账号记录"
+                                  : "尚未上传"}
+                              </span>
+                            )}
+                          </TableCell>
+
+                          <TableCell className="whitespace-nowrap text-right font-mono text-xs tabular-nums">
+                            {node.exists ? (
+                              node.summary ? (
+                                node.summary
+                              ) : (
+                                formatBytes(node.size)
+                              )
+                            ) : (
+                              <span className="text-muted-foreground">—</span>
+                            )}
+                          </TableCell>
+
+                          <TableCell className="whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground">
+                            {node.exists
+                              ? formatIsoDateTime(node.updatedAt)
+                              : "—"}
+                          </TableCell>
+                        </>
+                      )}
+
+                      <TableCell className="whitespace-nowrap text-right">
+                        {eligibleSource ? (
+                          <Button
+                            size="sm"
+                            variant={isSource ? "default" : "outline"}
+                            disabled={executeMutation.isPending}
+                            onClick={() => handleSelectSource(item, node.id)}
+                          >
+                            {isSource ? (
+                              <>
+                                <CheckCircle2 className="size-3.5" />
+                                当前源主机
+                              </>
+                            ) : (
+                              "设为源主机"
+                            )}
+                          </Button>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">
+                            —
+                          </span>
+                        )}
+                      </TableCell>
+
+                      <TableCell className="whitespace-nowrap text-center">
+                        {eligibleTarget || (!source && !unavailable) ? (
+                          <div className="inline-flex items-center justify-center">
+                            <Checkbox
+                              id={`sync-target-${item.key}-${node.id}`}
+                              aria-label={`选择同步目标 ${node.name}`}
+                              checked={checked}
+                              disabled={
+                                !eligibleTarget ||
+                                !online ||
+                                executeMutation.isPending
+                              }
+                              onCheckedChange={(value) =>
+                                handleToggleTarget(
+                                  item,
+                                  source,
+                                  node.id,
+                                  value === true
+                                )
+                              }
+                            />
+                          </div>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">
+                            —
+                          </span>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/20 px-3 py-2">
+            <div className="text-xs text-muted-foreground">
+              {!source ? (
+                <span>① 请先在表中点击「设为源主机」</span>
+              ) : selectedTargets.length === 0 ? (
+                <span>
+                  源：
+                  <strong className="text-foreground">{source.name}</strong>
+                  {eligibleTargets.length === 0
+                    ? " · 其余可达主机已一致"
+                    : " → ② 请勾选目标主机"}
+                </span>
+              ) : (
+                <span>
+                  源：
+                  <strong className="text-foreground">{source.name}</strong>
+                  {" → "}
+                  目标：
+                  <strong className="text-foreground">
+                    {selectedTargets.length}
+                  </strong>{" "}
+                  台（覆盖 {itemOverwriteCount} · 新增 {itemCreateCount}）
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {eligibleTargets.length > 0 ? (
+                <>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={executeMutation.isPending}
+                    onClick={() =>
+                      setSelectedTargetsByItem((prev) => ({
+                        ...prev,
+                        [item.key]: eligibleTargets.map((n) => n.id),
+                      }))
+                    }
+                  >
+                    全选待同步
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={
+                      selectedTargets.length === 0 || executeMutation.isPending
+                    }
+                    onClick={() =>
+                      setSelectedTargetsByItem((prev) => ({
+                        ...prev,
+                        [item.key]: [],
+                      }))
+                    }
+                  >
+                    清空
+                  </Button>
+                </>
+              ) : null}
+              <Button
+                size="sm"
+                disabled={
+                  !online ||
+                  !source ||
+                  selectedTargets.length === 0 ||
+                  executeMutation.isPending
+                }
+                onClick={() => {
+                  if (!source) return
+                  setConfirmPayload({
+                    itemKey: item.key,
+                    itemLabel: item.label,
+                    fileName: item.fileName,
+                    sourceHost: source,
+                    targets: selectedTargets,
+                  })
+                }}
+              >
+                <Play className="size-3.5" />
+                {executeMutation.isPending ? "同步中..." : "同步选中主机"}
+              </Button>
+            </div>
+          </div>
+        </div>
+
+        {lastResult ? (
+          <div className="overflow-hidden rounded-lg border bg-card">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2 text-xs">
+              <span className="font-medium">
+                最近同步结果 · 源：{lastResult.sourceHostName}（
+                <span className="font-mono">
+                  {formatShortEtag(lastResult.sourceEtag)}
+                </span>
+                ）
+              </span>
+              <Badge
+                variant={
+                  lastResult.status === "succeeded"
+                    ? "default"
+                    : lastResult.status === "partial"
+                      ? "secondary"
+                      : "destructive"
+                }
+              >
+                {lastResult.status === "succeeded"
+                  ? "全部成功"
+                  : lastResult.status === "partial"
+                    ? "部分成功"
+                    : "同步失败"}
+              </Badge>
+            </div>
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead>目标主机</TableHead>
+                    <TableHead>结果</TableHead>
+                    <TableHead>说明</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {lastResult.targets.map((target) => {
+                    const meta = OUTCOME_META[target.outcome]
+                    return (
+                      <TableRow key={target.hostId}>
+                        <TableCell className="whitespace-nowrap font-medium">
+                          {target.hostName}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap">
+                          <Badge variant={meta.variant}>{meta.label}</Badge>
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground">
+                          {target.message}
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+          </div>
+        ) : null}
+      </section>
+    )
+  }
+
   return (
     <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <header className="flex flex-wrap items-center gap-2 px-4 py-3">
@@ -257,9 +720,9 @@ export const GlobalDataSyncPage = () => {
       <Separator />
 
       <div className="min-h-0 min-w-0 flex-1 overflow-auto p-3 sm:p-4">
-        <div className="flex flex-col gap-3">
+        <div className="flex min-w-0 flex-col gap-3">
           {!online ? (
-            <Alert variant="destructive">
+            <Alert variant="destructive" className="py-2.5">
               <AlertTriangle className="size-4" />
               <AlertTitle>当前处于离线状态</AlertTitle>
               <AlertDescription>
@@ -269,7 +732,7 @@ export const GlobalDataSyncPage = () => {
           ) : null}
 
           {dataSyncQuery.error ? (
-            <Alert variant="destructive">
+            <Alert variant="destructive" className="py-2.5">
               <AlertTriangle className="size-4" />
               <AlertTitle>获取跨主机同步状态失败</AlertTitle>
               <AlertDescription>{dataSyncQuery.error.message}</AlertDescription>
@@ -277,7 +740,7 @@ export const GlobalDataSyncPage = () => {
           ) : null}
 
           {syncError ? (
-            <Alert variant="destructive">
+            <Alert variant="destructive" className="py-2.5">
               <XCircle className="size-4" />
               <AlertTitle>同步已中止</AlertTitle>
               <AlertDescription>{syncError}</AlertDescription>
@@ -285,387 +748,39 @@ export const GlobalDataSyncPage = () => {
           ) : null}
 
           {dataSyncQuery.isPending ? (
-            <div className="flex flex-col gap-3">
-              <Skeleton className="h-64 w-full" />
-            </div>
-          ) : data ? (
-            data.items.map((item) => {
-              const statusMeta = ITEM_STATUS_META[item.status]
-              const source = resolveSource(item)
-              const selectedTargetIds = resolveSelectedTargetIds(item, source)
-              const selectedTargetSet = new Set(selectedTargetIds)
-              const selectedTargets = item.hosts.filter((node) =>
-                selectedTargetSet.has(node.id)
-              )
-              const eligibleTargets = item.hosts.filter((node) =>
-                canBeTarget(node, source)
-              )
-              const itemOverwriteCount = selectedTargets.filter(
-                (node) => node.exists
-              ).length
-              const itemCreateCount =
-                selectedTargets.length - itemOverwriteCount
-              const lastResult = lastResults[item.key]
-
-              return (
-                <Card key={item.key} className="min-w-0">
-                  <CardHeader className="pb-3">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <CardTitle className="flex flex-wrap items-center gap-2 text-base">
-                          {item.key === "host-config" ? (
-                            <Server className="size-4 shrink-0" />
-                          ) : item.key === "downloads-index" ? (
-                            <DownloadCloud className="size-4 shrink-0" />
-                          ) : item.key === "accounts" ? (
-                            <Users className="size-4 shrink-0" />
-                          ) : (
-                            <FileLock2 className="size-4 shrink-0" />
-                          )}
-                          <span>{item.label}</span>
-                          <Badge variant={statusMeta.variant}>
-                            {statusMeta.label}
-                          </Badge>
-                        </CardTitle>
-                        <CardDescription className="mt-1">
-                          {item.description}
-                        </CardDescription>
-                      </div>
-                    </div>
-                  </CardHeader>
-
-                  <CardContent className="flex flex-col gap-3">
-                    {item.status === "diverged" ? (
-                      <Alert variant="destructive">
-                        <AlertTriangle className="size-4" />
-                        <AlertTitle>检测到多版本分叉</AlertTitle>
-                        <AlertDescription>
-                          {item.key === "password-vault"
-                            ? "不同主机的密码库密文不一致且为端到端加密，HostDeck 无法解密合并。请先在 Freewind Password 桌面端和手机端分别点击「立即同步」完成条目级双向合并；在此处覆盖会丢失另一台主机未同步的记录。已取消自动推荐源主机与默认覆盖勾选。"
-                            : item.key === "accounts"
-                              ? "不同主机的账号资产快照内容不一致，无法自动合并，已取消自动推荐源主机与默认覆盖勾选。请先核对覆盖范围后再手动选择源主机与目标主机（目标主机本地 Chrome 目录配置会被保留）。"
-                              : "不同主机的同步内容不一致，无法自动合并，已取消自动推荐源主机与默认覆盖勾选。请先核对覆盖范围后再手动选择源主机与目标主机。"}
-                        </AlertDescription>
-                      </Alert>
-                    ) : null}
-
-                    {item.status === "empty" ? (
-                      <Alert>
-                        <Info className="size-4" />
-                        <AlertTitle>
-                          {item.key === "accounts"
-                            ? "暂无可同步的账号资产数据"
-                            : "暂无可同步的数据"}
-                        </AlertTitle>
-                        <AlertDescription>
-                          {item.key === "accounts"
-                            ? "请先在任意一台主机的「账号管理」页面录入或同步账号。"
-                            : "请先在任意一台主机的对应功能页面创建或上传数据。"}
-                        </AlertDescription>
-                      </Alert>
-                    ) : null}
-
-                    <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
-                      {item.hosts.map((node) => {
-                        const isSource = source?.id === node.id
-                        const isRecommended =
-                          item.recommendedSourceHostId === node.id
-                        const eligibleSource = canBeSource(node)
-                        const eligibleTarget = canBeTarget(node, source)
-                        const checked = selectedTargetSet.has(node.id)
-
-                        let stateBadge: {
-                          label: string
-                          variant:
-                            | "default"
-                            | "secondary"
-                            | "destructive"
-                            | "outline"
-                        }
-                        if (!node.reachable) {
-                          stateBadge = { label: "不可达", variant: "outline" }
-                        } else if (!node.supported) {
-                          stateBadge = { label: "未支持", variant: "outline" }
-                        } else if (isSource) {
-                          stateBadge = { label: "源主机", variant: "default" }
-                        } else if (source && node.etag === source.etag) {
-                          stateBadge = { label: "一致", variant: "default" }
-                        } else if (node.exists) {
-                          stateBadge = {
-                            label: source ? "待覆盖" : "已存在",
-                            variant: source ? "destructive" : "secondary",
-                          }
-                        } else {
-                          stateBadge = {
-                            label: source ? "缺失待补" : "缺失",
-                            variant: "secondary",
-                          }
-                        }
-
+            <Skeleton className="h-64 w-full" />
+          ) : activeItem ? (
+            <>
+              {items.length > 1 ? (
+                <Tabs
+                  value={activeItem.key}
+                  onValueChange={(value) => setActiveItemKey(String(value))}
+                >
+                  <div className="max-w-full overflow-x-auto">
+                    <TabsList aria-label="选择同步项">
+                      {items.map((item) => {
+                        const meta = ITEM_STATUS_META[item.status]
                         return (
-                          <div
-                            key={node.id}
-                            className={`flex min-w-0 flex-col gap-2 rounded-md border p-3 text-xs ${
-                              isSource ? "border-primary bg-primary/5" : ""
-                            }`}
-                          >
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <div className="flex min-w-0 items-center gap-1.5">
-                                <Checkbox
-                                  id={`sync-target-${item.key}-${node.id}`}
-                                  aria-label={`选择同步目标 ${node.name}`}
-                                  checked={checked}
-                                  disabled={
-                                    !eligibleTarget ||
-                                    !online ||
-                                    executeMutation.isPending
-                                  }
-                                  onCheckedChange={(value) =>
-                                    handleToggleTarget(
-                                      item,
-                                      source,
-                                      node.id,
-                                      value === true
-                                    )
-                                  }
-                                />
-                                <label
-                                  htmlFor={`sync-target-${item.key}-${node.id}`}
-                                  className="truncate font-medium"
-                                >
-                                  {node.name}
-                                </label>
-                                <Badge variant="outline" className="shrink-0">
-                                  {node.isLocal ? "本机" : "远程"}
-                                </Badge>
-                                {node.relayOrigin ? (
-                                  <Badge variant="outline" className="shrink-0">
-                                    中转
-                                  </Badge>
-                                ) : null}
-                              </div>
-                              <Badge
-                                variant={stateBadge.variant}
-                                className="shrink-0"
-                              >
-                                {stateBadge.label}
-                              </Badge>
-                            </div>
-
-                            {!node.reachable || !node.supported ? (
-                              <p className="break-all text-muted-foreground">
-                                {node.error ?? "不可用"}
-                              </p>
-                            ) : node.exists ? (
-                              <div className="space-y-0.5 text-muted-foreground">
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="truncate font-mono text-foreground">
-                                    {formatShortEtag(node.etag)}
-                                  </span>
-                                  {node.etag ? (
-                                    <CopyButton
-                                      value={node.etag}
-                                      size="sm"
-                                      variant="ghost"
-                                      copyLabel="复制 ETag"
-                                      onCopy={(_val, ok) =>
-                                        ok
-                                          ? toast.success(
-                                              `已复制 ${node.name} ETag`
-                                            )
-                                          : toast.error("复制失败")
-                                      }
-                                    />
-                                  ) : null}
-                                </div>
-                                <p>
-                                  {node.summary
-                                    ? node.summary
-                                    : formatBytes(node.size)}{" "}
-                                  ·{" "}
-                                  <span className="font-mono">
-                                    {formatIsoDateTime(node.updatedAt)}
-                                  </span>
-                                </p>
-                              </div>
-                            ) : (
-                              <p className="text-muted-foreground">
-                                {item.key === "accounts"
-                                  ? "尚无账号资产记录"
-                                  : "尚未上传密文文件"}
-                              </p>
-                            )}
-
-                            <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
-                              <Button
-                                size="sm"
-                                variant={isSource ? "default" : "outline"}
-                                disabled={
-                                  !eligibleSource || executeMutation.isPending
-                                }
-                                onClick={() =>
-                                  handleSelectSource(item, node.id)
-                                }
-                              >
-                                {isSource ? (
-                                  <>
-                                    <CheckCircle2 className="size-3.5" />
-                                    当前源主机
-                                  </>
-                                ) : (
-                                  "设为源主机"
-                                )}
-                              </Button>
-                              {isRecommended ? (
-                                <Badge variant="secondary">推荐源</Badge>
-                              ) : null}
-                            </div>
-                          </div>
+                          <TabsTrigger key={item.key} value={item.key}>
+                            <ItemIcon
+                              itemKey={item.key}
+                              className="size-3.5 shrink-0"
+                            />
+                            <span>{item.label}</span>
+                            <StatusDot
+                              tone={meta.tone}
+                              aria-label={meta.label}
+                            />
+                          </TabsTrigger>
                         )
                       })}
-                    </div>
+                    </TabsList>
+                  </div>
+                </Tabs>
+              ) : null}
 
-                    <Separator />
-
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                        <span>
-                          源主机：
-                          <strong className="text-foreground">
-                            {source ? source.name : "未选择"}
-                          </strong>
-                        </span>
-                        <span>·</span>
-                        <span>
-                          已选目标：
-                          <strong className="text-foreground">
-                            {selectedTargets.length}
-                          </strong>{" "}
-                          台
-                          {selectedTargets.length > 0
-                            ? `（覆盖 ${itemOverwriteCount} · 新增 ${itemCreateCount}）`
-                            : ""}
-                        </span>
-                      </div>
-
-                      <div className="flex flex-wrap gap-2">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={
-                            eligibleTargets.length === 0 ||
-                            executeMutation.isPending
-                          }
-                          onClick={() =>
-                            setSelectedTargetsByItem((prev) => ({
-                              ...prev,
-                              [item.key]: eligibleTargets.map((n) => n.id),
-                            }))
-                          }
-                        >
-                          全选待同步
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={
-                            selectedTargets.length === 0 ||
-                            executeMutation.isPending
-                          }
-                          onClick={() =>
-                            setSelectedTargetsByItem((prev) => ({
-                              ...prev,
-                              [item.key]: [],
-                            }))
-                          }
-                        >
-                          清空目标
-                        </Button>
-                        <Button
-                          size="sm"
-                          disabled={
-                            !online ||
-                            !source ||
-                            selectedTargets.length === 0 ||
-                            executeMutation.isPending
-                          }
-                          onClick={() => {
-                            if (!source) return
-                            setConfirmPayload({
-                              itemKey: item.key,
-                              itemLabel: item.label,
-                              fileName: item.fileName,
-                              sourceHost: source,
-                              targets: selectedTargets,
-                            })
-                          }}
-                        >
-                          <Play className="size-3.5" />
-                          {executeMutation.isPending
-                            ? "同步中..."
-                            : "同步选中主机"}
-                        </Button>
-                      </div>
-                    </div>
-
-                    {lastResult ? (
-                      <div className="rounded-md border p-3 text-xs">
-                        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-medium">
-                            最近一次同步结果（源：{lastResult.sourceHostName} ·{" "}
-                            <span className="font-mono">
-                              {formatShortEtag(lastResult.sourceEtag)}
-                            </span>
-                            ）
-                          </span>
-                          <Badge
-                            variant={
-                              lastResult.status === "succeeded"
-                                ? "default"
-                                : lastResult.status === "partial"
-                                  ? "secondary"
-                                  : "destructive"
-                            }
-                          >
-                            {lastResult.status === "succeeded"
-                              ? "全部成功"
-                              : lastResult.status === "partial"
-                                ? "部分成功"
-                                : "同步失败"}
-                          </Badge>
-                        </div>
-                        <div className="flex flex-col gap-1.5">
-                          {lastResult.targets.map((target) => {
-                            const meta = OUTCOME_META[target.outcome]
-                            return (
-                              <div
-                                key={target.hostId}
-                                className="flex flex-wrap items-center justify-between gap-2 border-t pt-1.5 first:border-t-0 first:pt-0"
-                              >
-                                <div className="min-w-0">
-                                  <span className="font-medium">
-                                    {target.hostName}
-                                  </span>
-                                  <span className="ml-2 text-muted-foreground">
-                                    {target.message}
-                                  </span>
-                                </div>
-                                <Badge
-                                  variant={meta.variant}
-                                  className="shrink-0"
-                                >
-                                  {meta.label}
-                                </Badge>
-                              </div>
-                            )
-                          })}
-                        </div>
-                      </div>
-                    ) : null}
-                  </CardContent>
-                </Card>
-              )
-            })
+              {renderActiveItem(activeItem)}
+            </>
           ) : null}
         </div>
       </div>
