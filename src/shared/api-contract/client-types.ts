@@ -34,6 +34,7 @@ import type { mcpBridgeRoutes } from "./routes/mcp-bridge"
 import type { mcpServersRoutes } from "./routes/mcp-servers"
 import type { mediaRoutes } from "./routes/media"
 import type { mihomoTrafficRoutes } from "./routes/mihomo-traffic"
+import type { modemRoutes } from "./routes/modem"
 import type { networkRoutes } from "./routes/network"
 import type { passwordVaultRoutes } from "./routes/password-vault"
 import type { permissionsRoutes } from "./routes/permissions"
@@ -123,6 +124,7 @@ export type ContractDomainApps = {
   accounts: ContractApp<typeof accountsRoutes>
   media: ContractApp<typeof mediaRoutes>
   mihomoTraffic: ContractApp<typeof mihomoTrafficRoutes>
+  modem: ContractApp<typeof modemRoutes>
   traffic: ContractApp<typeof trafficRoutes>
   tasks: ContractApp<typeof tasksRoutes>
   tools: ContractApp<typeof toolsRoutes>

@@ -98,6 +98,8 @@ import { getMediaStore, type MediaStore } from "./media/store"
 import { startThumbPrewarm } from "./media/thumb-prewarm"
 import { registerMediaTransferEndpoints } from "./media/transfer"
 import { createMihomoTrafficApp } from "./mihomo-traffic/handlers"
+import { createModemApp } from "./modem/handlers"
+import type { ModemStore } from "./modem/store"
 import { createNetworkApp } from "./network/handlers"
 import {
   createPasswordVaultApp,
@@ -189,6 +191,8 @@ export const createApp = (injected?: {
   proxyLines?: ProxyLinesStore
   /** 仅测试使用：替换 iOS 设备配置与命令历史存储。 */
   ios?: IosStore
+  /** 仅测试使用：替换光猫连接配置存储。 */
+  modem?: ModemStore
 }) => {
   const taskRuntime = injected?.tasks ?? createTaskRuntime()
   const schedulesRuntime = injected?.schedules ?? createSchedulesRuntime()
@@ -244,6 +248,7 @@ export const createApp = (injected?: {
     createSpeedtestApp(hostStore),
     createFlClashApp(),
     createMihomoTrafficApp(),
+    createModemApp(injected?.modem),
     createDashboardApp(),
     createFsIndexApp(taskRuntime, injected?.fsIndex),
     createFilesApp(taskRuntime),
@@ -345,6 +350,7 @@ export type ServerDomainApps = {
   firewall: ReturnType<typeof createFirewallApp>
   wireguard: ReturnType<typeof createWireguardApp>
   flclash: ReturnType<typeof createFlClashApp>
+  modem: ReturnType<typeof createModemApp>
   proxyLines: ReturnType<typeof createProxyLinesApp>
   dashboard: ReturnType<typeof createDashboardApp>
   fsIndex: ReturnType<typeof createFsIndexApp>

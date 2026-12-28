@@ -107,6 +107,7 @@ import { IosPage } from "@web/features/ios/IosPage"
 import { McpBridgePage } from "@web/features/mcp-bridge/McpBridgePage"
 import { McpServersPage } from "@web/features/mcp-servers/McpServersPage"
 import { MediaPage } from "@web/features/media/MediaPage"
+import { ModemPage } from "@web/features/modem/ModemPage"
 import { NetworkPage, type NetworkTab } from "@web/features/network/NetworkPage"
 import { PasswordVaultPage } from "@web/features/password-vault/PasswordVaultPage"
 import { PermissionsPage } from "@web/features/permissions/PermissionsPage"
@@ -961,6 +962,7 @@ export const App = () => {
                           onTabChange={selectNetworkTab}
                         />
                       ) : null}
+                      {feature === "modem" ? <ModemPage /> : null}
                       {feature === "apps" ? <AppsPage /> : null}
                       {feature === "software-repo" ? (
                         <SoftwareRepoPage />
