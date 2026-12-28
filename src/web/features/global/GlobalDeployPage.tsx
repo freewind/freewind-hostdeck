@@ -1,6 +1,5 @@
 import { PageHeader } from "@freewind-ui/components/page-header"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
-import { StatCard } from "@freewind-ui/components/stat-card"
 import {
   Alert,
   AlertDescription,
@@ -19,9 +18,16 @@ import {
 } from "@freewind-ui/primitives/alert-dialog"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
-import { Card, CardContent } from "@freewind-ui/primitives/card"
 import { Checkbox } from "@freewind-ui/primitives/checkbox"
+import {
+  Popover,
+  PopoverContent,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@freewind-ui/primitives/popover"
 import { Progress } from "@freewind-ui/primitives/progress"
+import { Separator } from "@freewind-ui/primitives/separator"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { StatusDot } from "@freewind-ui/primitives/status-dot"
 import {
@@ -41,13 +47,10 @@ import { formatBytes } from "@shared/format"
 import { HostIcon } from "@web/components/custom/HostIcon"
 import {
   CheckCircle2,
-  CircleDot,
-  Clock,
+  CircleHelp,
   Hammer,
   Loader2,
-  PackageCheck,
   Rocket,
-  Server,
   TriangleAlert,
   XCircle,
 } from "lucide-react"
@@ -101,24 +104,11 @@ const isSameAsSource = (
   return false
 }
 
-const restartMethodLabel = (host: GlobalSelfDeployHost): string => {
-  switch (host.info?.restartMethod) {
-    case "systemd-exit":
-      return "systemd 自动拉起"
-    case "launchd":
-      return "launchd kickstart"
-    case "process-exit":
-      return "进程退出重启"
-    default:
-      return "不支持"
-  }
-}
-
 const missingSupervisorHint = (host: GlobalSelfDeployHost): string => {
   const platform = host.info?.platform
-  if (platform === "darwin") return "未检测到 launchd"
-  if (platform === "linux") return "未检测到 systemd"
-  return "未检测到进程守护"
+  if (platform === "darwin") return "无 launchd"
+  if (platform === "linux") return "无 systemd"
+  return "无进程守护"
 }
 
 const targetStatusMeta = (
@@ -199,21 +189,16 @@ const TargetProgressView = ({
         </Badge>
         {progress.status === "uploading" && progress.totalBytes ? (
           <span className="font-mono text-xs tabular-nums text-muted-foreground">
-            {percent}% · {formatBytes(progress.bytesSent)} /{" "}
-            {formatBytes(progress.totalBytes)}
+            {percent}%
           </span>
         ) : null}
       </div>
       {progress.status === "uploading" && progress.totalBytes ? (
-        <Progress value={percent} className="max-w-44" />
+        <Progress value={percent} className="max-w-32" />
       ) : null}
       {progress.error ? (
         <span className="break-words text-xs text-destructive">
           {progress.error}
-        </span>
-      ) : progress.message ? (
-        <span className="break-words text-xs text-muted-foreground">
-          {progress.message}
         </span>
       ) : null}
     </div>
@@ -350,623 +335,478 @@ export const GlobalDeployPage = () => {
   }
 
   const onlineCount = hosts.filter((h) => h.reachable).length
-  const bundleReadyCount = eligibleSources.length
-  const updatableCount = hosts.filter(
-    (h) => h.reachable && h.supported && h.info?.canReceiveBundle
-  ).length
-  const outOfSyncCount = selectedSource
-    ? hosts.filter(
-        (h) =>
-          h.reachable &&
-          h.id !== selectedSource.id &&
-          !isSameAsSource(h, selectedSource)
-      ).length
-    : 0
-
   const localRestarting =
     latestJob?.targets.some(
       (item) => item.isLocal && item.status === "restarting"
     ) ?? false
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-4 p-4 md:p-6">
-      <PageHeader
-        title="程序部署"
-        description={
-          data
-            ? `基于单文件 hostdeck.mjs 跨主机同步与重启 · 采样 ${formatSampleTime(data.sampledAt)}`
-            : "基于单文件 hostdeck.mjs 跨主机同步与重启"
-        }
-        loading={selfDeployQuery.isLoading}
-        actions={
+    <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+      <header className="flex flex-wrap items-center gap-2 px-4 py-3">
+        <Rocket className="size-4 shrink-0" aria-hidden="true" />
+        <PageHeader title="程序部署" loading={selfDeployQuery.isLoading} />
+        {data ? (
+          <Badge variant="outline" className="font-mono">
+            {onlineCount}/{hosts.length} 在线 ·{" "}
+            {formatSampleTime(data.sampledAt)}
+          </Badge>
+        ) : null}
+        <Popover>
+          <PopoverTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="查看程序部署说明"
+              >
+                <CircleHelp className="size-4" aria-hidden="true" />
+              </Button>
+            }
+          />
+          <PopoverContent align="start" className="w-80 text-xs">
+            <PopoverHeader>
+              <PopoverTitle>单文件跨主机部署说明</PopoverTitle>
+            </PopoverHeader>
+            <p className="leading-5 text-muted-foreground">
+              从一台具备 <span className="font-mono">hostdeck.mjs</span>{" "}
+              的源主机同步到其他单文件运行主机；文件经 SHA-256
+              校验并原子替换后按需重启。源码运行的主机仅可作为源，不接受覆盖。
+            </p>
+          </PopoverContent>
+        </Popover>
+        <div className="ml-auto flex flex-wrap gap-2">
           <RefreshButton
             loading={selfDeployQuery.isFetching}
             disabled={selfDeployQuery.isFetching}
             onRefresh={refresh}
           />
-        }
-      />
-
-      {localRestarting && latestJobQuery.isError ? (
-        <Alert>
-          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-          <AlertTitle>本机正在重启</AlertTitle>
-          <AlertDescription>
-            已替换本机 hostdeck.mjs 并触发重启，页面正在等待服务重新上线…
-          </AlertDescription>
-        </Alert>
-      ) : null}
-
-      {selfDeployQuery.isError ? (
-        <Alert variant="destructive">
-          <TriangleAlert className="size-4" aria-hidden="true" />
-          <AlertTitle>加载主机版本失败</AlertTitle>
-          <AlertDescription>
-            {selfDeployQuery.error instanceof Error
-              ? selfDeployQuery.error.message
-              : "请稍后重试"}
-          </AlertDescription>
-        </Alert>
-      ) : null}
-
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard
-          title="在线主机"
-          value={data ? `${onlineCount} / ${hosts.length}` : "—"}
-          icon={<Server aria-hidden="true" />}
-        />
-        <StatCard
-          title="可作同步源"
-          value={data ? String(bundleReadyCount) : "—"}
-          description="已存在 hostdeck.mjs"
-          icon={<PackageCheck aria-hidden="true" />}
-        />
-        <StatCard
-          title="支持在线更新"
-          value={data ? String(updatableCount) : "—"}
-          description="单文件运行且可写"
-          icon={<Rocket aria-hidden="true" />}
-        />
-        <StatCard
-          title="待同步主机"
-          value={data && selectedSource ? String(outOfSyncCount) : "—"}
-          description={
-            selectedSource
-              ? `相对 ${selectedSource.name}`
-              : "请先选择具备单文件的源"
-          }
-          icon={<Clock aria-hidden="true" />}
-        />
-      </div>
-
-      {/* 最近/当前任务摘要 */}
-      {latestJob ? (
-        <Card size="sm">
-          <CardContent className="flex flex-wrap items-center justify-between gap-3 py-3">
-            <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
-              <Badge variant={jobStatusMeta(latestJob.status).variant}>
-                {jobStatusMeta(latestJob.status).label}
-              </Badge>
-              <span className="font-medium">
-                {latestJob.sourceHostName}
-                {latestJob.sourceVersion
-                  ? `（${latestJob.sourceVersion}）`
-                  : ""}
-              </span>
-              <span className="text-muted-foreground">
-                → {latestJob.targets.length} 台主机
-              </span>
-              {latestJob.bundleSha256 ? (
-                <span className="font-mono text-xs text-muted-foreground">
-                  SHA-256: {shortSha(latestJob.bundleSha256)}
-                </span>
-              ) : null}
-              {latestJob.phase === "staging" ? (
-                <span className="text-xs text-muted-foreground">
-                  正在从源主机准备单文件包…
-                </span>
-              ) : null}
-              {latestJob.error ? (
-                <span className="text-xs text-destructive">
-                  {latestJob.error}
-                </span>
-              ) : null}
-            </div>
-            <span className="text-xs tabular-nums text-muted-foreground">
-              {formatSampleTime(latestJob.updatedAt)}
-            </span>
-          </CardContent>
-        </Card>
-      ) : null}
-
-      {/* 操作栏 */}
-      <div className="flex flex-col gap-3 rounded-lg border bg-card p-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
-          {selectedSource ? (
-            <>
-              <span className="text-muted-foreground">源：</span>
-              <Badge variant="secondary" className="font-medium">
-                {selectedSource.name}
-                {getEffectiveBundleVersion(selectedSource)
-                  ? ` · ${getEffectiveBundleVersion(selectedSource)}`
-                  : ""}
-              </Badge>
-              <span className="text-muted-foreground">
-                → 已选 {validTargetIds.length} 台目标
-              </span>
-            </>
-          ) : (
-            <span className="text-muted-foreground">
-              暂无可用的 hostdeck.mjs 同步源（可在源码主机上点击「构建单文件」）
-            </span>
-          )}
         </div>
+      </header>
+      <Separator />
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={eligibleTargets.length === 0 || isJobRunning}
-            onClick={handleSelectDiffTargets}
-          >
-            仅选版本不同
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={eligibleTargets.length === 0 || isJobRunning}
-            onClick={handleSelectAllTargets}
-          >
-            全选可更新
-          </Button>
+      <div className="min-h-0 min-w-0 flex-1 overflow-auto p-3 sm:p-4">
+        <div className="flex min-w-0 flex-col gap-3">
+          {localRestarting && latestJobQuery.isError ? (
+            <Alert className="py-2.5">
+              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              <AlertTitle>本机正在重启</AlertTitle>
+              <AlertDescription>
+                已替换本机 hostdeck.mjs，正在等待服务重新上线…
+              </AlertDescription>
+            </Alert>
+          ) : null}
 
-          <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-            <AlertDialogTrigger
-              render={
-                <Button
-                  size="sm"
-                  disabled={
-                    !selectedSource ||
-                    validTargetIds.length === 0 ||
-                    isJobRunning ||
-                    syncMutation.isPending
-                  }
-                />
-              }
-            >
-              {isJobRunning ? (
-                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <Rocket className="size-4" aria-hidden="true" />
-              )}
-              {restartAfterSync ? "同步并重启选中主机" : "同步选中主机"}
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>
-                  确认同步 hostdeck.mjs 到 {selectedTargets.length} 台主机？
-                </AlertDialogTitle>
-                <AlertDialogDescription>
-                  源主机：{selectedSource?.name}（
-                  {selectedSource
-                    ? (getEffectiveBundleVersion(selectedSource) ??
-                      "未记录版本")
-                    : "—"}
-                  {selectedSource?.info?.bundleSha256
-                    ? `，SHA-256 ${shortSha(selectedSource.info.bundleSha256)}`
-                    : ""}
-                  {selectedSource?.info?.bundleSize
-                    ? `，${formatBytes(selectedSource.info.bundleSize)}`
-                    : ""}
-                  ）。目标主机：{selectedTargets.map((t) => t.name).join("、")}
-                  。
-                  {restartAfterSync
-                    ? "文件通过 SHA-256 校验并原子替换后，目标主机将依次优雅退出并由进程守护拉起，期间连接会短暂中断。"
-                    : "本次仅替换目标主机的 hostdeck.mjs 文件，不自动重启进程。"}
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <div className="flex items-center gap-2 py-2">
-                <Checkbox
-                  id="self-deploy-restart-toggle"
-                  checked={restartAfterSync}
-                  onCheckedChange={(checked) =>
-                    setRestartAfterSync(Boolean(checked))
-                  }
-                />
-                <label
-                  htmlFor="self-deploy-restart-toggle"
-                  className="cursor-pointer text-sm select-none"
-                >
-                  同步完成后自动重启目标主机
-                </label>
+          {selfDeployQuery.isError ? (
+            <Alert variant="destructive" className="py-2.5">
+              <TriangleAlert className="size-4" aria-hidden="true" />
+              <AlertTitle>加载主机版本失败</AlertTitle>
+              <AlertDescription>
+                {selfDeployQuery.error instanceof Error
+                  ? selfDeployQuery.error.message
+                  : "请稍后重试"}
+              </AlertDescription>
+            </Alert>
+          ) : null}
+
+          {latestJob ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-3 py-2 text-xs">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <Badge variant={jobStatusMeta(latestJob.status).variant}>
+                  {jobStatusMeta(latestJob.status).label}
+                </Badge>
+                <span className="truncate font-medium">
+                  {latestJob.sourceHostName} → {latestJob.targets.length} 台主机
+                </span>
+                {latestJob.phase === "staging" ? (
+                  <span className="text-muted-foreground">正在准备安装包…</span>
+                ) : null}
+                {latestJob.error ? (
+                  <span className="text-destructive">{latestJob.error}</span>
+                ) : null}
               </div>
-              <AlertDialogFooter>
-                <AlertDialogCancel>取消</AlertDialogCancel>
-                <AlertDialogAction
-                  disabled={syncMutation.isPending}
-                  onClick={handleConfirmSync}
-                >
-                  {syncMutation.isPending ? "正在启动…" : null}
-                  {!syncMutation.isPending
-                    ? restartAfterSync
-                      ? "开始同步并重启"
-                      : "开始同步文件"
-                    : null}
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-        </div>
-      </div>
+              <span className="font-mono tabular-nums text-muted-foreground">
+                {formatSampleTime(latestJob.updatedAt)}
+              </span>
+            </div>
+          ) : null}
 
-      {/* 主机版本列表 */}
-      {selfDeployQuery.isLoading ? (
-        <div className="space-y-2">
-          <Skeleton className="h-16 w-full" />
-          <Skeleton className="h-16 w-full" />
-          <Skeleton className="h-16 w-full" />
-        </div>
-      ) : hosts.length === 0 ? (
-        <Card>
-          <CardContent className="py-10 text-center text-sm text-muted-foreground">
-            暂无已启用的主机
-          </CardContent>
-        </Card>
-      ) : (
-        <>
-          {/* 手机端单列卡片 */}
-          <div className="flex flex-col gap-3 md:hidden">
-            {hosts.map((host) => {
-              const info = host.info
-              const isSource = effectiveSourceHostId === host.id
-              const mobileCheckboxId = `self-deploy-target-mobile-${host.id}`
-              const canBeSource = Boolean(
-                host.reachable && host.supported && info?.bundleAvailable
-              )
-              const canBeTarget = Boolean(
-                !isSource &&
-                  host.reachable &&
-                  host.supported &&
-                  info?.canReceiveBundle
-              )
-              const targetChecked = validTargetIds.includes(host.id)
-              const sameAsSource =
-                selectedSource && !isSource
-                  ? isSameAsSource(host, selectedSource)
-                  : false
-              const progress = progressByHostId.get(host.id)
-              const bundleStaleVsRunning = Boolean(
-                info?.runtimeMode === "source" &&
-                  info.bundleAvailable &&
-                  info.bundleVersion &&
-                  info.bundleVersion !== info.version
-              )
+          {selfDeployQuery.isLoading ? (
+            <Skeleton className="h-64 w-full" />
+          ) : hosts.length === 0 ? (
+            <div className="rounded-lg border bg-card py-10 text-center text-sm text-muted-foreground">
+              暂无已启用的主机
+            </div>
+          ) : (
+            <div className="overflow-hidden rounded-lg border bg-card">
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead>主机</TableHead>
+                      <TableHead>状态</TableHead>
+                      <TableHead>当前版本</TableHead>
+                      <TableHead className="text-right">① 源主机</TableHead>
+                      <TableHead className="text-center">② 目标</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {hosts.map((host) => {
+                      const info = host.info
+                      const isSource = effectiveSourceHostId === host.id
+                      const canBeSource = Boolean(
+                        host.reachable &&
+                          host.supported &&
+                          info?.bundleAvailable
+                      )
+                      const canBeTarget = Boolean(
+                        !isSource &&
+                          host.reachable &&
+                          host.supported &&
+                          info?.canReceiveBundle
+                      )
+                      const targetChecked = validTargetIds.includes(host.id)
+                      const sameAsSource =
+                        selectedSource && !isSource
+                          ? isSameAsSource(host, selectedSource)
+                          : false
+                      const progress = progressByHostId.get(host.id)
+                      const unavailable = !host.reachable || !host.supported
+                      const bundleStaleVsRunning = Boolean(
+                        info?.runtimeMode === "source" &&
+                          info.bundleAvailable &&
+                          info.bundleVersion &&
+                          info.bundleVersion !== info.version
+                      )
+                      const hostTooltip = [
+                        host.isLocal ? "本机" : host.hostAddress,
+                        host.relayOrigin ? "经中转" : null,
+                        info?.runtimeMode === "source"
+                          ? "源码运行"
+                          : info?.runtimeMode === "bundle"
+                            ? "单文件运行"
+                            : null,
+                        info?.bundleSha256
+                          ? `SHA-256: ${shortSha(info.bundleSha256)}`
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")
 
-              return (
-                <Card key={host.id} size="sm">
-                  <CardContent className="flex flex-col gap-3 py-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <StatusDot
-                          tone={host.reachable ? "success" : "destructive"}
-                        />
-                        <HostIcon
-                          icon={host.icon}
-                          iconColor={host.iconColor}
-                          isLocal={host.isLocal}
-                        />
-                        <div className="min-w-0">
-                          <div className="truncate text-sm font-medium">
-                            {host.name}
-                          </div>
-                          <div className="truncate font-mono text-xs text-muted-foreground">
-                            {host.isLocal ? "本机" : (host.hostAddress ?? "—")}
-                          </div>
-                        </div>
-                      </div>
-                      {sameAsSource ? (
-                        <Badge variant="outline">与源一致</Badge>
-                      ) : selectedSource && !isSource && host.reachable ? (
-                        <Badge variant="secondary">版本不同</Badge>
-                      ) : null}
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2 text-xs">
-                      <div>
-                        <div className="text-muted-foreground">运行版本</div>
-                        <div className="font-mono font-medium">
-                          {host.version ?? "—"}
-                        </div>
-                        <div className="text-muted-foreground">
-                          {formatBuildTime(host.builtAt)}
-                        </div>
-                      </div>
-                      <div>
-                        <div className="text-muted-foreground">单文件包</div>
-                        {info?.bundleAvailable ? (
-                          <>
-                            <div className="font-mono">
-                              {formatBytes(info.bundleSize ?? 0)} ·{" "}
-                              {shortSha(info.bundleSha256) ?? "—"}
-                            </div>
-                            <div className="text-muted-foreground">
-                              {info.bundleVersion ?? "未记录版本"}
-                              {bundleStaleVsRunning ? "（旧于运行版）" : ""}
-                            </div>
-                          </>
-                        ) : (
-                          <div className="text-muted-foreground">
-                            {host.error ?? "未构建 / 不可用"}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    {progress ? (
-                      <TargetProgressView progress={progress} />
-                    ) : null}
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Button
-                        size="sm"
-                        variant={isSource ? "default" : "outline"}
-                        disabled={!canBeSource || isJobRunning}
-                        onClick={() => handleSelectSource(host)}
-                      >
-                        <CircleDot className="size-3.5" aria-hidden="true" />
-                        {isSource ? "当前源" : "设为源"}
-                      </Button>
-
-                      <label
-                        htmlFor={mobileCheckboxId}
-                        className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs ${
-                          canBeTarget && !isJobRunning
-                            ? "cursor-pointer"
-                            : "cursor-not-allowed opacity-50"
-                        }`}
-                      >
-                        <Checkbox
-                          id={mobileCheckboxId}
-                          checked={targetChecked}
-                          disabled={!canBeTarget || isJobRunning}
-                          onCheckedChange={(checked) =>
-                            handleToggleTarget(host.id, Boolean(checked))
+                      return (
+                        <TableRow
+                          key={host.id}
+                          data-selected={targetChecked ? "true" : undefined}
+                          className={
+                            isSource
+                              ? "bg-primary/5 hover:bg-primary/10"
+                              : unavailable
+                                ? "opacity-60"
+                                : undefined
                           }
-                        />
-                        同步目标
-                      </label>
-
-                      {info?.canBuildBundle ? (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={buildMutation.isPending || isJobRunning}
-                          onClick={() => buildMutation.mutate(host.id)}
                         >
-                          {buildMutation.isPending &&
-                          buildMutation.variables === host.id ? (
-                            <Loader2
-                              className="size-3.5 animate-spin"
-                              aria-hidden="true"
-                            />
-                          ) : (
-                            <Hammer className="size-3.5" aria-hidden="true" />
-                          )}
-                          {info.bundleAvailable ? "重新构建" : "构建单文件"}
-                        </Button>
-                      ) : null}
-                    </div>
-                  </CardContent>
-                </Card>
-              )
-            })}
-          </div>
-
-          {/* 桌面端表格 */}
-          <div className="hidden overflow-x-auto rounded-lg border bg-card md:block">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-[100px]">作为源</TableHead>
-                  <TableHead className="w-[90px]">同步目标</TableHead>
-                  <TableHead>主机</TableHead>
-                  <TableHead>运行版本 / 形态</TableHead>
-                  <TableHead>单文件 hostdeck.mjs</TableHead>
-                  <TableHead>重启方式</TableHead>
-                  <TableHead className="min-w-[200px]">状态 / 操作</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {hosts.map((host) => {
-                  const info = host.info
-                  const isSource = effectiveSourceHostId === host.id
-                  const canBeSource = Boolean(
-                    host.reachable && host.supported && info?.bundleAvailable
-                  )
-                  const canBeTarget = Boolean(
-                    !isSource &&
-                      host.reachable &&
-                      host.supported &&
-                      info?.canReceiveBundle
-                  )
-                  const targetChecked = validTargetIds.includes(host.id)
-                  const sameAsSource =
-                    selectedSource && !isSource
-                      ? isSameAsSource(host, selectedSource)
-                      : false
-                  const progress = progressByHostId.get(host.id)
-                  const bundleStaleVsRunning = Boolean(
-                    info?.runtimeMode === "source" &&
-                      info.bundleAvailable &&
-                      info.bundleVersion &&
-                      info.bundleVersion !== info.version
-                  )
-
-                  return (
-                    <TableRow key={host.id}>
-                      <TableCell>
-                        <Button
-                          size="sm"
-                          variant={isSource ? "default" : "outline"}
-                          disabled={!canBeSource || isJobRunning}
-                          onClick={() => handleSelectSource(host)}
-                          aria-label={`选择 ${host.name} 作为同步源`}
-                        >
-                          {isSource ? "已选" : "设为源"}
-                        </Button>
-                      </TableCell>
-                      <TableCell>
-                        <Checkbox
-                          aria-label={`选择 ${host.name} 作为同步目标`}
-                          checked={targetChecked}
-                          disabled={!canBeTarget || isJobRunning}
-                          onCheckedChange={(checked) =>
-                            handleToggleTarget(host.id, Boolean(checked))
-                          }
-                        />
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex min-w-0 items-center gap-2">
-                          <StatusDot
-                            tone={host.reachable ? "success" : "destructive"}
-                          />
-                          <HostIcon
-                            icon={host.icon}
-                            iconColor={host.iconColor}
-                            isLocal={host.isLocal}
-                          />
-                          <div className="min-w-0">
-                            <div className="truncate font-medium">
-                              {host.name}
-                            </div>
-                            <div className="truncate font-mono text-xs text-muted-foreground">
-                              {host.isLocal
-                                ? "本机"
-                                : (host.hostAddress ?? "—")}
-                              {host.relayOrigin ? " · 经中转" : ""}
-                            </div>
-                          </div>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-col gap-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-mono text-xs font-medium">
-                              {host.version ?? "—"}
-                            </span>
-                            {info ? (
-                              <Badge variant="outline">
-                                {info.runtimeMode === "bundle"
-                                  ? "单文件"
-                                  : "源码"}
-                              </Badge>
-                            ) : null}
-                            {sameAsSource ? (
-                              <Badge variant="outline">与源一致</Badge>
-                            ) : selectedSource &&
-                              !isSource &&
-                              host.reachable ? (
-                              <Badge variant="secondary">版本不同</Badge>
-                            ) : null}
-                          </div>
-                          <span className="text-xs text-muted-foreground">
-                            {formatBuildTime(host.builtAt)}
-                          </span>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        {info?.bundleAvailable ? (
-                          <div className="flex flex-col gap-0.5 text-xs">
-                            <div className="font-mono">
-                              {formatBytes(info.bundleSize ?? 0)} ·{" "}
-                              {shortSha(info.bundleSha256) ?? "—"}
-                            </div>
-                            <div className="flex flex-wrap items-center gap-1.5 text-muted-foreground">
-                              <span>{info.bundleVersion ?? "未记录版本"}</span>
-                              <span>
-                                {formatBuildTime(
-                                  info.bundleBuiltAt ?? info.bundleMtimeMs
-                                )}
-                              </span>
-                              {bundleStaleVsRunning ? (
-                                <Badge variant="secondary">旧于运行版</Badge>
+                          <TableCell className="whitespace-nowrap">
+                            <div
+                              className="flex items-center gap-2"
+                              title={hostTooltip || undefined}
+                            >
+                              <StatusDot
+                                tone={
+                                  host.reachable ? "success" : "destructive"
+                                }
+                              />
+                              <HostIcon
+                                icon={host.icon}
+                                iconColor={host.iconColor}
+                                isLocal={host.isLocal}
+                              />
+                              <span className="font-medium">{host.name}</span>
+                              {host.isLocal ? (
+                                <Badge variant="outline">本机</Badge>
                               ) : null}
                             </div>
-                          </div>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">
-                            {host.error ?? "未构建单文件包"}
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {info ? (
-                          <div className="flex flex-col gap-0.5 text-xs">
-                            <span>{restartMethodLabel(host)}</span>
-                            {info.runtimeMode === "bundle" &&
-                            !info.managedBySupervisor ? (
-                              <span className="text-muted-foreground">
-                                {missingSupervisorHint(host)}
+                          </TableCell>
+
+                          <TableCell className="whitespace-nowrap">
+                            {unavailable ? (
+                              <Badge variant="outline">
+                                {!host.reachable ? "不可达" : "未支持"}
+                              </Badge>
+                            ) : progress ? (
+                              <TargetProgressView progress={progress} />
+                            ) : isSource ? (
+                              <div className="flex items-center gap-1.5">
+                                <Badge variant="default">源主机</Badge>
+                                {bundleStaleVsRunning ? (
+                                  <Badge variant="secondary">
+                                    包旧于运行版
+                                  </Badge>
+                                ) : null}
+                              </div>
+                            ) : sameAsSource ? (
+                              <Badge variant="outline">已同步</Badge>
+                            ) : info?.runtimeMode === "source" ? (
+                              <Badge variant="outline">源码</Badge>
+                            ) : selectedSource ? (
+                              <div className="flex items-center gap-1.5">
+                                <Badge variant="secondary">待更新</Badge>
+                                {info?.runtimeMode === "bundle" &&
+                                !info.managedBySupervisor ? (
+                                  <span className="text-xs text-muted-foreground">
+                                    {missingSupervisorHint(host)}
+                                  </span>
+                                ) : null}
+                              </div>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">
+                                —
                               </span>
-                            ) : null}
-                          </div>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">
-                            —
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-col gap-1.5">
-                          {progress ? (
-                            <TargetProgressView progress={progress} />
-                          ) : host.error ? (
-                            <span className="break-words text-xs text-muted-foreground">
-                              {host.error}
-                            </span>
-                          ) : info?.runtimeMode === "source" ? (
-                            <span className="text-xs text-muted-foreground">
-                              仅可作为源（不接受单文件覆盖）
-                            </span>
-                          ) : null}
-                          {info?.canBuildBundle ? (
-                            <div>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                disabled={
-                                  buildMutation.isPending || isJobRunning
-                                }
-                                onClick={() => buildMutation.mutate(host.id)}
-                              >
-                                {buildMutation.isPending &&
-                                buildMutation.variables === host.id ? (
-                                  <Loader2
-                                    className="size-3.5 animate-spin"
-                                    aria-hidden="true"
-                                  />
-                                ) : (
-                                  <Hammer
-                                    className="size-3.5"
-                                    aria-hidden="true"
-                                  />
-                                )}
-                                {info.bundleAvailable
-                                  ? "重新构建单文件"
-                                  : "构建单文件"}
-                              </Button>
+                            )}
+                          </TableCell>
+
+                          <TableCell className="whitespace-nowrap">
+                            {unavailable ? (
+                              <span className="text-xs text-muted-foreground">
+                                {host.error ?? "不可用"}
+                              </span>
+                            ) : (
+                              <div className="flex items-center gap-2">
+                                <span
+                                  className="font-mono text-xs font-medium"
+                                  title={
+                                    info?.bundleVersion &&
+                                    info.bundleVersion !== host.version
+                                      ? `安装包版本：${info.bundleVersion}`
+                                      : undefined
+                                  }
+                                >
+                                  {host.version ?? "—"}
+                                </span>
+                                {host.builtAt ? (
+                                  <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                                    {formatBuildTime(host.builtAt)}
+                                  </span>
+                                ) : null}
+                              </div>
+                            )}
+                          </TableCell>
+
+                          <TableCell className="whitespace-nowrap text-right">
+                            <div className="inline-flex items-center gap-1.5">
+                              {info?.canBuildBundle ? (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  disabled={
+                                    buildMutation.isPending || isJobRunning
+                                  }
+                                  onClick={() => buildMutation.mutate(host.id)}
+                                >
+                                  {buildMutation.isPending &&
+                                  buildMutation.variables === host.id ? (
+                                    <Loader2
+                                      className="size-3.5 animate-spin"
+                                      aria-hidden="true"
+                                    />
+                                  ) : (
+                                    <Hammer
+                                      className="size-3.5"
+                                      aria-hidden="true"
+                                    />
+                                  )}
+                                  {info.bundleAvailable ? "重建" : "构建"}
+                                </Button>
+                              ) : null}
+                              {canBeSource ? (
+                                <Button
+                                  size="sm"
+                                  variant={isSource ? "default" : "outline"}
+                                  disabled={isJobRunning}
+                                  onClick={() => handleSelectSource(host)}
+                                  aria-label={`选择 ${host.name} 作为同步源`}
+                                >
+                                  {isSource ? (
+                                    <>
+                                      <CheckCircle2 className="size-3.5" />
+                                      当前源
+                                    </>
+                                  ) : (
+                                    "设为源"
+                                  )}
+                                </Button>
+                              ) : !info?.canBuildBundle ? (
+                                <span className="text-xs text-muted-foreground">
+                                  —
+                                </span>
+                              ) : null}
                             </div>
-                          ) : null}
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  )
-                })}
-              </TableBody>
-            </Table>
-          </div>
-        </>
-      )}
-    </div>
+                          </TableCell>
+
+                          <TableCell className="whitespace-nowrap text-center">
+                            {canBeTarget ? (
+                              <div className="inline-flex items-center justify-center">
+                                <Checkbox
+                                  aria-label={`选择 ${host.name} 作为同步目标`}
+                                  checked={targetChecked}
+                                  disabled={isJobRunning}
+                                  onCheckedChange={(checked) =>
+                                    handleToggleTarget(
+                                      host.id,
+                                      Boolean(checked)
+                                    )
+                                  }
+                                />
+                              </div>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">
+                                —
+                              </span>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+
+              {/* 底部步骤化操作栏 */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/20 px-3 py-2">
+                <div className="text-xs text-muted-foreground">
+                  {!selectedSource ? (
+                    <span>① 请先在表中点击「构建」或「设为源」</span>
+                  ) : validTargetIds.length === 0 ? (
+                    <span>
+                      源：
+                      <strong className="text-foreground">
+                        {selectedSource.name}
+                      </strong>
+                      {eligibleTargets.length === 0
+                        ? " · 暂无可更新目标"
+                        : " → ② 请勾选目标主机"}
+                    </span>
+                  ) : (
+                    <span>
+                      源：
+                      <strong className="text-foreground">
+                        {selectedSource.name}
+                      </strong>
+                      {" → "}
+                      已选{" "}
+                      <strong className="text-foreground">
+                        {validTargetIds.length}
+                      </strong>{" "}
+                      台目标
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {eligibleTargets.length > 0 ? (
+                    <>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={isJobRunning}
+                        onClick={handleSelectDiffTargets}
+                      >
+                        仅选待更新
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={isJobRunning}
+                        onClick={handleSelectAllTargets}
+                      >
+                        全选
+                      </Button>
+                    </>
+                  ) : null}
+
+                  <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+                    <AlertDialogTrigger
+                      render={
+                        <Button
+                          size="sm"
+                          disabled={
+                            !selectedSource ||
+                            validTargetIds.length === 0 ||
+                            isJobRunning ||
+                            syncMutation.isPending
+                          }
+                        />
+                      }
+                    >
+                      {isJobRunning ? (
+                        <Loader2
+                          className="size-3.5 animate-spin"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <Rocket className="size-3.5" aria-hidden="true" />
+                      )}
+                      {restartAfterSync ? "同步并重启选中主机" : "同步选中主机"}
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>
+                          确认同步 hostdeck.mjs 到 {selectedTargets.length}{" "}
+                          台主机？
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                          源主机：{selectedSource?.name}（
+                          {selectedSource
+                            ? (getEffectiveBundleVersion(selectedSource) ??
+                              "未记录版本")
+                            : "—"}
+                          {selectedSource?.info?.bundleSha256
+                            ? `，SHA-256 ${shortSha(selectedSource.info.bundleSha256)}`
+                            : ""}
+                          {selectedSource?.info?.bundleSize
+                            ? `，${formatBytes(selectedSource.info.bundleSize)}`
+                            : ""}
+                          ）。目标主机：
+                          {selectedTargets.map((t) => t.name).join("、")}。
+                          {restartAfterSync
+                            ? "文件通过 SHA-256 校验并原子替换后，目标主机将依次优雅退出并由进程守护拉起，期间连接会短暂中断。"
+                            : "本次仅替换目标主机的 hostdeck.mjs 文件，不自动重启进程。"}
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <div className="flex items-center gap-2 py-2">
+                        <Checkbox
+                          id="self-deploy-restart-toggle"
+                          checked={restartAfterSync}
+                          onCheckedChange={(checked) =>
+                            setRestartAfterSync(Boolean(checked))
+                          }
+                        />
+                        <label
+                          htmlFor="self-deploy-restart-toggle"
+                          className="cursor-pointer text-sm select-none"
+                        >
+                          同步完成后自动重启目标主机
+                        </label>
+                      </div>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>取消</AlertDialogCancel>
+                        <AlertDialogAction
+                          disabled={syncMutation.isPending}
+                          onClick={handleConfirmSync}
+                        >
+                          {syncMutation.isPending
+                            ? "正在启动…"
+                            : restartAfterSync
+                              ? "开始同步并重启"
+                              : "开始同步文件"}
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </main>
   )
 }
