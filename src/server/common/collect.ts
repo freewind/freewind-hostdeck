@@ -34,11 +34,12 @@ export const runCommand = (command: string, args: string[]): Promise<string> =>
       resolveCliBin(command),
       args,
       { maxBuffer: 8 * 1024 * 1024 },
-      (error, stdout) => {
+      (error, stdout, stderr) => {
         if (error) {
-          reject(
-            new Error(`${path.basename(command)} 执行失败：${error.message}`)
-          )
+          const detail = stderr?.trim()
+            ? `${error.message} (${stderr.trim().slice(0, 200)})`
+            : error.message
+          reject(new Error(`${path.basename(command)} 执行失败：${detail}`))
           return
         }
         resolve(stdout)
@@ -691,45 +692,65 @@ const parseLinuxSsListeningPorts = (output: string): PortInfo[] => {
   return [...ports.values()].sort((left, right) => left.port - right.port)
 }
 
+const splitNetstatAddress = (
+  localAddr: string
+): { address: string; port: string } => {
+  const index = localAddr.lastIndexOf(".")
+  if (index < 0) return { address: localAddr, port: "" }
+  return {
+    address: localAddr.slice(0, index),
+    port: localAddr.slice(index + 1),
+  }
+}
+
+const parseMacNetstatListeningPorts = (
+  netstatOutput: string,
+  pidNames: Map<number, string>
+): PortInfo[] => {
+  const ports = new Map<string, PortInfo>()
+  for (const line of netstatOutput.split("\n")) {
+    const tokens = line.trim().split(/\s+/)
+    // macOS netstat -anv -p tcp: Proto Recv-Q Send-Q Local Foreign (state) rxbytes txbytes rhiwat shiwat pid ...
+    if (tokens.length < 11 || tokens[5] !== "LISTEN") continue
+    const { address, port } = splitNetstatAddress(tokens[3])
+    const portNumber = num(port)
+    if (portNumber <= 0) continue
+    const pid = num(tokens[10])
+    // 同一进程可能同时监听 IPv4 与 IPv6，只留一条
+    const key = `${portNumber}-${pid}`
+    if (ports.has(key)) continue
+    ports.set(key, {
+      port: portNumber,
+      process: pidNames.get(pid) ?? "—",
+      pid,
+      address: address || "*",
+    })
+  }
+  return [...ports.values()].sort((left, right) => left.port - right.port)
+}
+
 export const collectListeningPorts = (): Promise<PortInfo[]> =>
-  cached("ports", 5_000, async () => {
+  cached("ports", 15_000, async () => {
     if (IS_LINUX) {
       const ssBin = resolveBinary(["/usr/bin/ss", "/bin/ss", "/sbin/ss"], "ss")
       const output = await runCommand(ssBin, ["-H", "-tlnp"])
       return parseLinuxSsListeningPorts(output)
     }
-    const output = await runCommand("/usr/sbin/lsof", [
-      "-nP",
-      "-iTCP",
-      "-sTCP:LISTEN",
-      "-Fpcn",
+    const [netstatOutput, psOutput] = await Promise.all([
+      runCommand("/usr/sbin/netstat", ["-anv", "-p", "tcp"]),
+      runCommand(resolveBinary(["/bin/ps", "/usr/bin/ps"], "ps"), [
+        "-axo",
+        "pid=,comm=",
+      ]),
     ])
-    const ports = new Map<string, PortInfo>()
-    let pid = 0
-    let process = ""
-    for (const line of output.split("\n")) {
-      const tag = line.slice(0, 1)
-      const value = line.slice(1).trim()
-      if (tag === "p") {
-        pid = num(value)
-      } else if (tag === "c") {
-        process = value
-      } else if (tag === "n") {
-        const { address, port } = splitAddress(value)
-        const portNumber = num(port)
-        if (portNumber <= 0) continue
-        // 同一进程可能同时监听 IPv4 与 IPv6，只留一条
-        const key = `${portNumber}-${pid}`
-        if (ports.has(key)) continue
-        ports.set(key, {
-          port: portNumber,
-          process: process || "—",
-          pid,
-          address,
-        })
-      }
+    const pidNames = new Map<number, string>()
+    for (const line of psOutput.split("\n")) {
+      const match = /^\s*(\d+)\s+(.+)$/.exec(line)
+      if (!match) continue
+      const comm = match[2].trim()
+      if (comm) pidNames.set(num(match[1]), path.basename(comm) || comm)
     }
-    return [...ports.values()].sort((left, right) => left.port - right.port)
+    return parseMacNetstatListeningPorts(netstatOutput, pidNames)
   })
 
 export const collectMachineOverview = async (): Promise<MachineOverview> => {

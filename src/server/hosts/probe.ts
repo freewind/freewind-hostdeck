@@ -8,6 +8,7 @@ import type { HostStore } from "./store"
 export type TestConnectionInput = {
   host: string
   port: number
+  timeoutMs?: number
 }
 
 export type HostProbeFn = (
@@ -20,20 +21,23 @@ export type HostProbeFn = (
  * 1. 先请求 /api/hosts/self（直连失败时若提供 store 则自动尝试 1 跳中转）；
  * 2. 若目标版本较旧（404），回退请求 /api/health 确认服务可用。
  */
-export const probeRemoteHost: HostProbeFn = async ({ host, port }, store) => {
+export const probeRemoteHost: HostProbeFn = async (
+  { host, port, timeoutMs = HOST_LIMITS.testTimeoutMs },
+  store
+) => {
   const startedAt = Date.now()
   const selfUrl = buildProxyTargetUrl(host, port, ApiPath.hostsSelf)
   const doGet = async (url: string): Promise<Response> => {
     if (store) {
       const { response } = await fetchHostWithRelay(store, url, {
         method: "GET",
-        timeoutMs: HOST_LIMITS.testTimeoutMs,
+        timeoutMs,
       })
       return response
     }
     return fetch(url, {
       method: "GET",
-      signal: AbortSignal.timeout(HOST_LIMITS.testTimeoutMs),
+      signal: AbortSignal.timeout(timeoutMs),
     })
   }
   try {

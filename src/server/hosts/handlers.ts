@@ -36,6 +36,9 @@ const respondHostError = (
   }
 }
 
+const HOSTS_STATUS_CACHE_TTL_MS = 10_000
+const HOSTS_STATUS_PROBE_TIMEOUT_MS = 2_000
+
 export const createHostsApp = (options: {
   store: HostStore
   lanScanner?: LanScanController
@@ -44,6 +47,20 @@ export const createHostsApp = (options: {
   const { store } = options
   const lanScanner = options.lanScanner ?? getLanScanner()
   const probe = options.probe ?? probeRemoteHost
+  let statusCache: {
+    key: string
+    at: number
+    payload: {
+      checkedAt: number
+      localPlatform: string
+      hosts: Array<{
+        id: string
+        reachable: boolean
+        latencyMs: number | null
+        platform: string | null
+      }>
+    }
+  } | null = null
 
   return createDomainApp()
     .openapi(hostsRoutes.listHosts, async (c) => {
@@ -70,10 +87,24 @@ export const createHostsApp = (options: {
         const enabledRemotes = store
           .listRemoteHosts()
           .filter((item) => item.enabled)
+        const cacheKey = enabledRemotes
+          .map((item) => `${item.id}:${item.host}:${item.port}`)
+          .join("|")
+        if (
+          statusCache &&
+          statusCache.key === cacheKey &&
+          Date.now() - statusCache.at < HOSTS_STATUS_CACHE_TTL_MS
+        ) {
+          return c.json(statusCache.payload, 200)
+        }
         const statuses = await Promise.all(
           enabledRemotes.map(async (remote) => {
             const result = await probe(
-              { host: remote.host, port: remote.port },
+              {
+                host: remote.host,
+                port: remote.port,
+                timeoutMs: HOSTS_STATUS_PROBE_TIMEOUT_MS,
+              },
               store
             )
             return {
@@ -84,14 +115,13 @@ export const createHostsApp = (options: {
             }
           })
         )
-        return c.json(
-          {
-            checkedAt: Date.now(),
-            localPlatform: process.platform,
-            hosts: statuses,
-          },
-          200
-        )
+        const payload = {
+          checkedAt: Date.now(),
+          localPlatform: process.platform,
+          hosts: statuses,
+        }
+        statusCache = { key: cacheKey, at: Date.now(), payload }
+        return c.json(payload, 200)
       } catch (error) {
         return c.json(publicSystemError(error).body, 500)
       }

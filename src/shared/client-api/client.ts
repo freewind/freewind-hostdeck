@@ -228,6 +228,16 @@ export const reportRequestEvent = (
 const LOCAL_API_BUDGET_MS = 300
 const REMOTE_API_BUDGET_MS = 2_000
 
+const stripQuery = (path: string): string => {
+  const idx = path.indexOf("?")
+  return idx >= 0 ? path.slice(0, idx) : path
+}
+
+const budgetForTargetPath = (targetPath: string): number =>
+  targetPath.startsWith("/api/hosts/")
+    ? REMOTE_API_BUDGET_MS
+    : LOCAL_API_BUDGET_MS
+
 /**
  * 传输例外（SSE / 文件下载 / 表单上传）使用的 fetch 包装：
  * 统一附带 x-trace-id 并在失败或超预算时上报 LogDuck。
@@ -244,27 +254,27 @@ export const loggedFetch = async (
   const traceId = headers.get("x-trace-id") ?? newTraceId()
   headers.set("x-trace-id", traceId)
   const startedAt = performance.now()
-  const budgetMs = targetPath.startsWith("/api/hosts/")
-    ? REMOTE_API_BUDGET_MS
-    : LOCAL_API_BUDGET_MS
+  const budgetMs = budgetForTargetPath(targetPath)
   const hostExtra = options?.hostId ? { host_id: options.hostId } : {}
   let response: Response
   try {
     response = await fetch(input, { ...init, method, headers })
   } catch (error) {
     if (!init?.signal?.aborted) {
-      const message =
+      const reason =
         error instanceof Error && error.name === "TimeoutError"
-          ? "请求超时"
-          : "网络请求失败"
+          ? "timeout"
+          : "network_error"
       reportRequestEvent(
         "warn",
-        `${method} ${logicalPath} ${message}`,
+        "web.api_network_error",
         traceId,
         performance.now() - startedAt,
         {
           status: 0,
           method,
+          path: stripQuery(logicalPath),
+          reason,
           budget_ms: 0,
           target_path: targetPath,
           ...hostExtra,
@@ -277,31 +287,27 @@ export const loggedFetch = async (
   if (response.status >= 400) {
     reportRequestEvent(
       response.status >= 500 ? "error" : "warn",
-      `${method} ${logicalPath} 返回 HTTP ${response.status}`,
+      "web.api_error",
       traceId,
       durationMs,
       {
         status: response.status,
         method,
+        path: stripQuery(logicalPath),
         budget_ms: budgetMs,
         target_path: targetPath,
         ...hostExtra,
       }
     )
   } else if (!options?.skipSlowLog && durationMs > budgetMs) {
-    reportRequestEvent(
-      "warn",
-      `${method} ${logicalPath} 响应过慢`,
-      traceId,
-      durationMs,
-      {
-        status: response.status,
-        method,
-        budget_ms: budgetMs,
-        target_path: targetPath,
-        ...hostExtra,
-      }
-    )
+    reportRequestEvent("warn", "web.api_slow", traceId, durationMs, {
+      status: response.status,
+      method,
+      path: stripQuery(logicalPath),
+      budget_ms: budgetMs,
+      target_path: targetPath,
+      ...hostExtra,
+    })
   }
   return response
 }
@@ -350,12 +356,14 @@ const createHonoFetch =
             : "网络请求失败"
         reportRequestEvent(
           "warn",
-          `${method} ${path} ${message}`,
+          "web.api_network_error",
           traceId,
           performance.now() - startedAt,
           {
             status: 0,
             method,
+            path: stripQuery(path),
+            reason: exceeded ? "timeout" : "network_error",
             budget_ms: 0,
             target_path: targetPath,
             ...(hostId ? { host_id: hostId } : {}),
@@ -388,37 +396,31 @@ const createHonoFetch =
         response.status === 205 ||
         response.status === 304
       const durationMs = performance.now() - startedAt
-      const budgetMs = targetPath.startsWith("/api/hosts/")
-        ? REMOTE_API_BUDGET_MS
-        : LOCAL_API_BUDGET_MS
+      const budgetMs = budgetForTargetPath(targetPath)
       if (response.status >= 400) {
         reportRequestEvent(
           response.status >= 500 ? "error" : "warn",
-          `${method} ${path} 返回 HTTP ${response.status}`,
+          "web.api_error",
           traceId,
           durationMs,
           {
             status: response.status,
             method,
+            path: stripQuery(path),
             budget_ms: budgetMs,
             target_path: targetPath,
             ...(hostId ? { host_id: hostId } : {}),
           }
         )
       } else if (durationMs > budgetMs) {
-        reportRequestEvent(
-          "warn",
-          `${method} ${path} 响应过慢`,
-          traceId,
-          durationMs,
-          {
-            status: response.status,
-            method,
-            budget_ms: budgetMs,
-            target_path: targetPath,
-            ...(hostId ? { host_id: hostId } : {}),
-          }
-        )
+        reportRequestEvent("warn", "web.api_slow", traceId, durationMs, {
+          status: response.status,
+          method,
+          path: stripQuery(path),
+          budget_ms: budgetMs,
+          target_path: targetPath,
+          ...(hostId ? { host_id: hostId } : {}),
+        })
       }
       return new Response(nullBodyStatus || text.length === 0 ? null : text, {
         status: response.status,
