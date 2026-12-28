@@ -222,7 +222,12 @@ const readAndroidBuildMeta = async (): Promise<{
   try {
     const javaSrc = await fsp.readFile(ANDROID_BUILD_CONFIG_PATH, "utf8")
     const verMatch = javaSrc.match(/VERSION_NAME\s*=\s*"([^"]+)"/)
-    if (verMatch?.[1]) version = verMatch[1].trim()
+    const shaMatch = javaSrc.match(/GIT_SHA\s*=\s*"([^"]+)"/)
+    if (verMatch?.[1]) {
+      const baseVer = verMatch[1].trim()
+      const sha = shaMatch?.[1]?.trim()
+      version = sha && sha !== "nogit" ? `${baseVer}+${sha}` : baseVer
+    }
     const builtMatch = javaSrc.match(/BUILT_AT\s*=\s*(\d+)L?/)
     if (builtMatch?.[1]) {
       const parsed = Number(builtMatch[1])
@@ -1415,7 +1420,9 @@ const verifyRemoteRestarted = async (
       const versionMatches =
         !expectedVersion ||
         health.version === expectedVersion ||
-        (kind === "android" && health.version.startsWith(`${expectedVersion}+`))
+        (kind === "android" &&
+          (health.version.startsWith(`${expectedVersion}-`) ||
+            health.version.startsWith(`${expectedVersion}+`)))
       const builtAtMatches =
         expectedBuiltAt === null ||
         health.builtAt === null ||

@@ -52,7 +52,7 @@ class HostDeckRouter(
             // 1. 健康与多主机身份/发现
             method == "GET" && path == "/api/health" -> HttpResponse.json(jsonObj {
                 put("ok", true)
-                put("version", "${BuildConfig.VERSION_NAME}+android-${privilege.activeTier().key}")
+                put("version", appVersionString())
                 put("builtAt", BuildConfig.BUILT_AT)
             })
             method == "GET" && path == "/api/hosts/beacon" -> HttpResponse.json(jsonObj {
@@ -443,10 +443,13 @@ class HostDeckRouter(
         putNullable("lastScannedAt", null)
     }
 
+    private fun appVersionString(): String =
+        "${BuildConfig.VERSION_NAME}+${BuildConfig.GIT_SHA}-android-${privilege.activeTier().key}"
+
     private fun buildSelfDeployInfo(): JSONObject {
         val canSelfUpdate = privilege.hasElevatedShell()
         return jsonObj {
-            put("version", "${BuildConfig.VERSION_NAME}+android-${privilege.activeTier().key}")
+            put("version", appVersionString())
             put("builtAt", BuildConfig.BUILT_AT)
             put("platform", "android")
             put("runtimeMode", "bundle")

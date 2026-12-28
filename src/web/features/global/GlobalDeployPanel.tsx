@@ -80,7 +80,9 @@ export const isAndroidDeployHost = (host: GlobalSelfDeployHost): boolean =>
 
 const isElevatedAndroidHost = (host: GlobalSelfDeployHost): boolean =>
   Boolean(
-    host.version?.includes("+android-root") ||
+    host.version?.endsWith("-android-root") ||
+      host.version?.endsWith("-android-shizuku") ||
+      host.version?.includes("+android-root") ||
       host.version?.includes("+android-shizuku")
   )
 
@@ -117,6 +119,7 @@ export const isSameAsDeploySource = (
     const versionMatches =
       !apkVer ||
       host.version === apkVer ||
+      Boolean(host.version?.startsWith(`${apkVer}-`)) ||
       Boolean(host.version?.startsWith(`${apkVer}+`))
     const builtAtMatches =
       apkBuiltAt === null ||

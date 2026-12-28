@@ -7,6 +7,17 @@ plugins {
 
 val keystorePropsFile = file("/Users/peng.li/.agents/skills/android/assets/android-keystore.properties")
 
+val gitSha: String = try {
+    val proc = ProcessBuilder("git", "rev-parse", "--short", "HEAD")
+        .directory(rootProject.projectDir.parentFile)
+        .redirectErrorStream(true)
+        .start()
+    val output = proc.inputStream.bufferedReader().readText().trim()
+    if (proc.waitFor() == 0 && output.matches(Regex("^[0-9a-f]{7,12}$"))) output else "nogit"
+} catch (_: Exception) {
+    "nogit"
+}
+
 android {
     namespace = "com.freewind.hostdeck"
     compileSdk = 35
@@ -17,6 +28,7 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+        buildConfigField("String", "GIT_SHA", "\"$gitSha\"")
         buildConfigField("long", "BUILT_AT", "${System.currentTimeMillis()}L")
     }
 
