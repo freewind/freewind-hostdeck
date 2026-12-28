@@ -69,8 +69,14 @@ export const ProxyExitsPage = () => {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState<ProxyExit | null>(null)
   const [deleting, setDeleting] = useState<ProxyExit | null>(null)
-  const [probingId, setProbingId] = useState<string | null>(null)
-  const [checkingId, setCheckingId] = useState<string | null>(null)
+  const [probingAll, setProbingAll] = useState(false)
+  const [probingIds, setProbingIds] = useState<ReadonlySet<string>>(
+    () => new Set()
+  )
+  const [checkingAll, setCheckingAll] = useState(false)
+  const [checkingIds, setCheckingIds] = useState<ReadonlySet<string>>(
+    () => new Set()
+  )
 
   const overview = overviewQuery.data
   const exits = overview?.exits ?? []
@@ -113,8 +119,13 @@ export const ProxyExitsPage = () => {
   }
 
   const handleProbe = async (id?: string) => {
-    if (probeMutation.isPending) return
-    setProbingId(id ?? "all")
+    if (id) {
+      if (probingAll || probingIds.has(id)) return
+      setProbingIds((prev) => new Set(prev).add(id))
+    } else {
+      if (probingAll) return
+      setProbingAll(true)
+    }
     try {
       const res = await probeMutation.mutateAsync(id ? { id } : {})
       const okCount = res.results.filter((item) => item.ok).length
@@ -128,13 +139,26 @@ export const ProxyExitsPage = () => {
     } catch (error) {
       toast.error(describeError(error))
     } finally {
-      setProbingId(null)
+      if (id) {
+        setProbingIds((prev) => {
+          const next = new Set(prev)
+          next.delete(id)
+          return next
+        })
+      } else {
+        setProbingAll(false)
+      }
     }
   }
 
   const handleCheck = async (id?: string) => {
-    if (checkMutation.isPending) return
-    setCheckingId(id ?? "all")
+    if (id) {
+      if (checkingAll || checkingIds.has(id)) return
+      setCheckingIds((prev) => new Set(prev).add(id))
+    } else {
+      if (checkingAll) return
+      setCheckingAll(true)
+    }
     try {
       const res = await checkMutation.mutateAsync(id ? { id } : {})
       const okCount = res.results.filter((item) => item.ok).length
@@ -153,7 +177,15 @@ export const ProxyExitsPage = () => {
     } catch (error) {
       toast.error(describeError(error))
     } finally {
-      setCheckingId(null)
+      if (id) {
+        setCheckingIds((prev) => {
+          const next = new Set(prev)
+          next.delete(id)
+          return next
+        })
+      } else {
+        setCheckingAll(false)
+      }
     }
   }
 
@@ -205,20 +237,20 @@ export const ProxyExitsPage = () => {
             <Button
               variant="outline"
               size="sm"
-              disabled={probeMutation.isPending || exits.length === 0}
+              disabled={probingAll || exits.length === 0}
               onClick={() => void handleProbe()}
             >
               <Radar aria-hidden="true" />
-              {probingId === "all" ? "探测中…" : "全部测 IP"}
+              {probingAll ? "探测中…" : "全部测 IP"}
             </Button>
             <Button
               variant="outline"
               size="sm"
-              disabled={checkMutation.isPending || exits.length === 0}
+              disabled={checkingAll || exits.length === 0}
               onClick={() => void handleCheck()}
             >
               <Globe aria-hidden="true" />
-              {checkingId === "all" ? "测试中…" : "全部测可用"}
+              {checkingAll ? "测试中…" : "全部测可用"}
             </Button>
             {overview?.engineSupported ? (
               <Button
@@ -411,22 +443,28 @@ export const ProxyExitsPage = () => {
                                 <Button
                                   variant="ghost"
                                   size="sm"
-                                  disabled={checkMutation.isPending}
+                                  disabled={
+                                    checkingAll || checkingIds.has(exit.id)
+                                  }
                                   onClick={() => void handleCheck(exit.id)}
                                   aria-label={`测试 ${exit.name} 访问 Google`}
                                 >
-                                  {checkingId === exit.id
+                                  {checkingAll || checkingIds.has(exit.id)
                                     ? "测试中…"
                                     : "测可用"}
                                 </Button>
                                 <Button
                                   variant="ghost"
                                   size="sm"
-                                  disabled={probeMutation.isPending}
+                                  disabled={
+                                    probingAll || probingIds.has(exit.id)
+                                  }
                                   onClick={() => void handleProbe(exit.id)}
                                   aria-label={`探测 ${exit.name} 出口 IP`}
                                 >
-                                  {probingId === exit.id ? "探测中…" : "测 IP"}
+                                  {probingAll || probingIds.has(exit.id)
+                                    ? "探测中…"
+                                    : "测 IP"}
                                 </Button>
                                 <Button
                                   variant="ghost"
