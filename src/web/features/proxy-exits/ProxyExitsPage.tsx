@@ -207,179 +207,189 @@ export const ProxyExitsPage = () => {
         </div>
       </header>
 
-      <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto p-4">
-        {overviewQuery.isError ? (
-          <Alert variant="destructive">
-            <AlertDescription>
-              读取代理出口失败：{describeError(overviewQuery.error)}
-            </AlertDescription>
-          </Alert>
-        ) : null}
+      <main className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4">
+        <div className="space-y-4">
+          {overviewQuery.isError ? (
+            <Alert variant="destructive">
+              <AlertDescription>
+                读取代理出口失败：{describeError(overviewQuery.error)}
+              </AlertDescription>
+            </Alert>
+          ) : null}
 
-        {overview && !overview.engineSupported ? (
-          <Alert>
-            <AlertDescription>
-              当前主机未运行可托管的代理引擎（Mihomo）。请在软路由主机上管理出口监听与测
-              IP。
-            </AlertDescription>
-          </Alert>
-        ) : null}
+          {overview && !overview.engineSupported ? (
+            <Alert>
+              <AlertDescription>
+                当前主机未运行可托管的代理引擎（Mihomo）。请在软路由主机上管理出口监听与测
+                IP。
+              </AlertDescription>
+            </Alert>
+          ) : null}
 
-        {overview && overview.conflicts.length > 0 ? (
-          <Alert variant="destructive">
-            <AlertTriangle aria-hidden="true" />
-            <AlertDescription>
-              检测到同 IP 撞车：
-              {overview.conflicts
-                .map((c) => `${c.ip}（${c.exitIds.join(" / ")}）`)
-                .join("；")}
-              。请勿误当成独立 IP 注册同一站点多号。
-            </AlertDescription>
-          </Alert>
-        ) : null}
+          {overview && overview.conflicts.length > 0 ? (
+            <Alert variant="destructive">
+              <AlertTriangle aria-hidden="true" />
+              <AlertDescription>
+                检测到同 IP 撞车：
+                {overview.conflicts
+                  .map((c) => `${c.ip}（${c.exitIds.join(" / ")}）`)
+                  .join("；")}
+                。请勿误当成独立 IP 注册同一站点多号。
+              </AlertDescription>
+            </Alert>
+          ) : null}
 
-        <Card size="sm" className="min-w-0">
-          <CardHeader>
-            <CardTitle>出口清单（{exits.length}）</CardTitle>
-            <CardDescription>
-              对外提供稳定的 `socks5` 端口（远端解析 DNS
-              防泄漏）；底层引擎替换或切换节点时，AliasMode 无需改地址。
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {exits.length === 0 ? (
-              <p className="py-4 text-center text-xs text-muted-foreground">
-                暂无代理出口，点击右上角「新增出口」创建固定端口与策略组映射。
-              </p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[680px] border-collapse text-xs">
-                  <thead>
-                    <tr className="border-b text-left text-muted-foreground">
-                      <th className="py-2 pr-3 font-medium whitespace-nowrap">
-                        出口
-                      </th>
-                      <th className="py-2 pr-3 font-medium whitespace-nowrap">
-                        对外代理地址
-                      </th>
-                      <th className="py-2 pr-3 font-medium whitespace-nowrap">
-                        绑定线路
-                      </th>
-                      <th className="py-2 pr-3 font-medium whitespace-nowrap">
-                        实测真实 IP
-                      </th>
-                      <th className="py-2 pr-3 font-medium whitespace-nowrap">
-                        关联账号
-                      </th>
-                      <th className="py-2 text-right font-medium whitespace-nowrap">
-                        操作
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {exits.map((exit) => {
-                      const count = accountCountByExit.get(exit.id) ?? 0
-                      return (
-                        <tr key={exit.id} className="border-b last:border-b-0">
-                          <td className="py-2.5 pr-3 align-top whitespace-nowrap">
-                            <div className="font-medium">{exit.name}</div>
-                            <div className="font-mono text-muted-foreground">
-                              {exit.id}
-                            </div>
-                          </td>
-                          <td className="py-2.5 pr-3 align-top">
-                            <div className="flex items-center gap-1.5 whitespace-nowrap">
-                              <span className="font-mono">{exit.proxyUrl}</span>
-                              <CopyButton value={exit.proxyUrl} />
-                            </div>
-                          </td>
-                          <td className="py-2.5 pr-3 align-top whitespace-nowrap">
-                            <Badge variant="outline">{exit.engineTarget}</Badge>
-                          </td>
-                          <td className="py-2.5 pr-3 align-top">
-                            {exit.lastIp ? (
-                              <div>
-                                <span className="font-mono font-medium">
-                                  {exit.lastIp}
-                                </span>
-                                <div className="text-muted-foreground">
-                                  {[
-                                    exit.lastCountryCode,
-                                    exit.lastCity,
-                                    exit.lastOrg,
-                                  ]
-                                    .filter(Boolean)
-                                    .join(" · ") || "—"}
-                                </div>
-                                <div className="text-muted-foreground">
-                                  {formatCheckedAt(exit.lastCheckedAt)}
-                                </div>
+          <Card size="sm" className="min-w-0">
+            <CardHeader>
+              <CardTitle>出口清单（{exits.length}）</CardTitle>
+              <CardDescription>
+                对外提供稳定的 <code className="font-mono">socks5</code>{" "}
+                端口（远端解析 DNS 防泄漏）；底层引擎替换或切换节点时，AliasMode
+                无需改地址。
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {exits.length === 0 ? (
+                <p className="py-4 text-center text-xs text-muted-foreground">
+                  暂无代理出口，点击右上角「新增出口」创建固定端口与策略组映射。
+                </p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[680px] border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b text-left text-muted-foreground">
+                        <th className="py-2 pr-3 font-medium whitespace-nowrap">
+                          出口
+                        </th>
+                        <th className="py-2 pr-3 font-medium whitespace-nowrap">
+                          对外代理地址
+                        </th>
+                        <th className="py-2 pr-3 font-medium whitespace-nowrap">
+                          绑定线路
+                        </th>
+                        <th className="py-2 pr-3 font-medium whitespace-nowrap">
+                          实测真实 IP
+                        </th>
+                        <th className="py-2 pr-3 font-medium whitespace-nowrap">
+                          关联账号
+                        </th>
+                        <th className="py-2 text-right font-medium whitespace-nowrap">
+                          操作
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {exits.map((exit) => {
+                        const count = accountCountByExit.get(exit.id) ?? 0
+                        return (
+                          <tr
+                            key={exit.id}
+                            className="border-b last:border-b-0"
+                          >
+                            <td className="py-2.5 pr-3 align-top whitespace-nowrap">
+                              <div className="font-medium">{exit.name}</div>
+                              <div className="font-mono text-muted-foreground">
+                                {exit.id}
                               </div>
-                            ) : exit.lastError ? (
-                              <span className="text-destructive">
-                                探测失败：{exit.lastError}
-                              </span>
-                            ) : (
-                              <span className="text-muted-foreground">
-                                未探测
-                              </span>
-                            )}
-                          </td>
-                          <td className="py-2.5 pr-3 align-top whitespace-nowrap">
-                            <Badge
-                              variant={count > 0 ? "default" : "secondary"}
-                            >
-                              {count} 个
-                            </Badge>
-                          </td>
-                          <td className="py-2.5 text-right align-top">
-                            <div className="flex justify-end gap-1">
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                disabled={probeMutation.isPending}
-                                onClick={() => void handleProbe(exit.id)}
-                                aria-label={`探测 ${exit.name} 出口 IP`}
+                            </td>
+                            <td className="py-2.5 pr-3 align-top">
+                              <div className="flex items-center gap-1.5 whitespace-nowrap">
+                                <span className="font-mono">
+                                  {exit.proxyUrl}
+                                </span>
+                                <CopyButton value={exit.proxyUrl} />
+                              </div>
+                            </td>
+                            <td className="py-2.5 pr-3 align-top whitespace-nowrap">
+                              <Badge variant="outline">
+                                {exit.engineTarget}
+                              </Badge>
+                            </td>
+                            <td className="py-2.5 pr-3 align-top">
+                              {exit.lastIp ? (
+                                <div>
+                                  <span className="font-mono font-medium">
+                                    {exit.lastIp}
+                                  </span>
+                                  <div className="text-muted-foreground">
+                                    {[
+                                      exit.lastCountryCode,
+                                      exit.lastCity,
+                                      exit.lastOrg,
+                                    ]
+                                      .filter(Boolean)
+                                      .join(" · ") || "—"}
+                                  </div>
+                                  <div className="text-muted-foreground">
+                                    {formatCheckedAt(exit.lastCheckedAt)}
+                                  </div>
+                                </div>
+                              ) : exit.lastError ? (
+                                <span className="text-destructive">
+                                  探测失败：{exit.lastError}
+                                </span>
+                              ) : (
+                                <span className="text-muted-foreground">
+                                  未探测
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-2.5 pr-3 align-top whitespace-nowrap">
+                              <Badge
+                                variant={count > 0 ? "default" : "secondary"}
                               >
-                                {probingId === exit.id ? "探测中…" : "测 IP"}
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => {
-                                  setEditing(exit)
-                                  setDialogOpen(true)
-                                }}
-                                aria-label={`编辑 ${exit.name}`}
-                              >
-                                <Pencil aria-hidden="true" />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => setDeleting(exit)}
-                                aria-label={`删除 ${exit.name}`}
-                              >
-                                <Trash2 aria-hidden="true" />
-                              </Button>
-                            </div>
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+                                {count} 个
+                              </Badge>
+                            </td>
+                            <td className="py-2.5 text-right align-top">
+                              <div className="flex justify-end gap-1">
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  disabled={probeMutation.isPending}
+                                  onClick={() => void handleProbe(exit.id)}
+                                  aria-label={`探测 ${exit.name} 出口 IP`}
+                                >
+                                  {probingId === exit.id ? "探测中…" : "测 IP"}
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => {
+                                    setEditing(exit)
+                                    setDialogOpen(true)
+                                  }}
+                                  aria-label={`编辑 ${exit.name}`}
+                                >
+                                  <Pencil aria-hidden="true" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => setDeleting(exit)}
+                                  aria-label={`删除 ${exit.name}`}
+                                >
+                                  <Trash2 aria-hidden="true" />
+                                </Button>
+                              </div>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
 
-        <ExitAccountStatsCard
-          exits={exits}
-          records={records}
-          isLoading={statsQuery.isLoading}
-          isError={statsQuery.isError}
-        />
+          <ExitAccountStatsCard
+            exits={exits}
+            records={records}
+            isLoading={statsQuery.isLoading}
+            isError={statsQuery.isError}
+          />
+        </div>
       </main>
 
       <ProxyExitDialog

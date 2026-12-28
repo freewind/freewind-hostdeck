@@ -1,10 +1,14 @@
 import { execFile } from "node:child_process"
+import { readFile } from "node:fs/promises"
+import net from "node:net"
 import os from "node:os"
+import path from "node:path"
 import { promisify } from "node:util"
 import { PublicOperationError } from "@server/common/public-error"
 import { applyFlClashProfile } from "@server/flclash/builder"
 import { getFlClashBuilderStore } from "@server/flclash/builder-store"
 import { detectProxyClientKind } from "@server/flclash/host"
+import { restartFlClashService } from "@server/flclash/service"
 import { resolveEffectiveFlClashSettings } from "@server/server-config/service"
 import type {
   ApplyProxyExitsResponse,
@@ -14,11 +18,13 @@ import type {
   ProxyExitsOverview,
   UpsertProxyExitBody,
 } from "@shared/api-contract"
+import { parse as parseYaml } from "yaml"
 import {
   findProxyExitConflicts,
   formatProxyExitUrl,
   getProxyExitsStore,
   type ProxyExitsStore,
+  renderMihomoListeners,
   type StoredProxyExit,
 } from "./store"
 
@@ -222,6 +228,37 @@ export const probeProxyExitsByTarget = async (
   }
 }
 
+const isLocalPortOpen = (port: number, timeoutMs = 400): Promise<boolean> =>
+  new Promise((resolve) => {
+    const socket = net.createConnection({ host: "127.0.0.1", port })
+    let settled = false
+    const finish = (ok: boolean) => {
+      if (settled) return
+      settled = true
+      socket.destroy()
+      resolve(ok)
+    }
+    socket.setTimeout(timeoutMs)
+    socket.once("connect", () => finish(true))
+    socket.once("timeout", () => finish(false))
+    socket.once("error", () => finish(false))
+  })
+
+const readCurrentConfigListeners = async (
+  configPath: string
+): Promise<unknown> => {
+  try {
+    const text = await readFile(configPath, "utf8")
+    const doc = parseYaml(text)
+    if (doc && typeof doc === "object" && "listeners" in doc) {
+      return (doc as Record<string, unknown>).listeners ?? []
+    }
+    return []
+  } catch {
+    return null
+  }
+}
+
 export const applyProxyExitsToEngine = async (
   store: ProxyExitsStore = getProxyExitsStore()
 ): Promise<ApplyProxyExitsResponse> => {
@@ -239,11 +276,41 @@ export const applyProxyExitsToEngine = async (
     )
   }
   const exits = store.listExits()
+  const configPath = path.join(
+    resolveEffectiveFlClashSettings().dataDir,
+    "config.yaml"
+  )
+  const prevListeners = await readCurrentConfigListeners(configPath)
+  const nextListeners = renderMihomoListeners(exits)
+  const listenersChanged =
+    prevListeners === null ||
+    JSON.stringify(prevListeners) !== JSON.stringify(nextListeners)
+
   const applied = await applyFlClashProfile(engine.activeProfile.id)
+
+  // Mihomo 热重载（PUT /configs?force=true）不会可靠地重新绑定被增删/改名/换组的 listeners。
+  let restarted = false
+  if (process.platform === "linux") {
+    const portChecks = await Promise.all(
+      exits.map((exit) => isLocalPortOpen(exit.port))
+    )
+    const missingPort = portChecks.some((ok) => !ok)
+    if (listenersChanged || missingPort) {
+      await restartFlClashService()
+      restarted = true
+    }
+  }
+
+  const suffix = restarted
+    ? "自动重启 Mihomo 使端口生效"
+    : applied.reloaded
+      ? "热重载引擎（listeners 未变动，无需重启）"
+      : "写入配置（未确认热重载）"
+
   return {
-    message: `已应用 ${exits.length} 个代理出口监听并${applied.reloaded ? "热重载引擎" : "写入配置（未确认热重载）"}`,
+    message: `已应用 ${exits.length} 个代理出口监听并${suffix}`,
     listenerCount: exits.length,
-    reloaded: applied.reloaded,
+    reloaded: applied.reloaded || restarted,
     backupPath: applied.backupPath,
     appliedAt: applied.appliedAt,
   }
