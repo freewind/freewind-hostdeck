@@ -82,6 +82,7 @@ import {
   deleteGoogleAsset,
   fetchGoogleAssetLogs,
   fetchGoogleAssets,
+  fetchGoogleCredentials,
   openGoogleAssetInChrome,
   scanGoogleChromeProfiles,
   syncGoogleChromeProfiles,
@@ -98,6 +99,7 @@ import {
   FolderSearch,
   Globe,
   HeartPulse,
+  KeyRound,
   Pencil,
   Plus,
   RefreshCw,
@@ -110,6 +112,7 @@ import {
 import { useState } from "react"
 import { GoogleAccountDetailDrawer } from "./GoogleAccountDetailDrawer"
 import { GoogleAccountFormDialog } from "./GoogleAccountFormDialog"
+import { GoogleAccountsPage } from "./GoogleAccountsPage"
 import { GoogleImportExportDialog } from "./GoogleImportExportDialog"
 import {
   accountsKeys,
@@ -128,9 +131,10 @@ const SYNC_STATUS_BADGE = {
 
 export const GoogleWorkspace = () => {
   const queryClient = useQueryClient()
-  const [subTab, setSubTab] = useState<"accounts" | "keepalive" | "chrome">(
-    "accounts"
-  )
+  const [subTab, setSubTab] = useState<
+    "accounts" | "keepalive" | "chrome" | "tokens"
+  >("accounts")
+  const [tokensKeyword, setTokensKeyword] = useState("")
   const [searchText, setSearchText] = useState("")
   const [statusFilter, setStatusFilter] = useState("all")
   const [healthFilter, setHealthFilter] = useState("all")
@@ -173,6 +177,12 @@ export const GoogleWorkspace = () => {
     queryKey: accountsKeys.googleChromeScan(),
     queryFn: scanGoogleChromeProfiles,
     enabled: subTab === "chrome",
+  })
+
+  const credentialsQuery = useQuery({
+    queryKey: ["accounts", "google-credentials"],
+    queryFn: fetchGoogleCredentials,
+    enabled: subTab === "tokens",
   })
 
   const accounts = accountsQuery.data?.accounts ?? []
@@ -348,7 +358,7 @@ export const GoogleWorkspace = () => {
       <Tabs
         value={subTab}
         onValueChange={(val) =>
-          setSubTab(val as "accounts" | "keepalive" | "chrome")
+          setSubTab(val as "accounts" | "keepalive" | "chrome" | "tokens")
         }
       >
         <TabsList variant="line">
@@ -373,6 +383,10 @@ export const GoogleWorkspace = () => {
           <TabsTrigger value="chrome">
             <Globe />
             <span>本机 Chrome 发现</span>
+          </TabsTrigger>
+          <TabsTrigger value="tokens">
+            <KeyRound />
+            <span>账号与 Token</span>
           </TabsTrigger>
         </TabsList>
 
@@ -1069,6 +1083,26 @@ export const GoogleWorkspace = () => {
               </div>
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="tokens" className="flex flex-col gap-3 pt-2">
+          <Input
+            startAddon={<Search aria-hidden="true" />}
+            className="w-full sm:w-80"
+            placeholder="搜索邮箱、来源、项目或 SHA256"
+            aria-label="搜索 Google 账号与 Token"
+            value={tokensKeyword}
+            onChange={(event) => setTokensKeyword(event.target.value)}
+          />
+          <GoogleAccountsPage
+            overview={credentialsQuery.data}
+            isLoading={credentialsQuery.isLoading}
+            isFetching={credentialsQuery.isFetching}
+            isError={credentialsQuery.isError}
+            error={credentialsQuery.error}
+            keyword={tokensKeyword}
+            onRefresh={() => void credentialsQuery.refetch()}
+          />
         </TabsContent>
       </Tabs>
 

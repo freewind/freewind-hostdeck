@@ -30,7 +30,9 @@ import {
 import type {
   GoogleChromeAccount,
   GoogleChromeProfile,
+  GoogleChromeSecretBody,
   GoogleChromeSecretKind,
+  GoogleCredentialSecretBody,
   GoogleCredentialsOverview,
   GoogleGeminiCliCredential,
   GoogleKeychainCredential,
@@ -38,7 +40,12 @@ import type {
   GoogleTokenField,
   GoogleToolAccount,
 } from "@shared/api-contract"
+import {
+  fetchGoogleChromeSecret,
+  fetchGoogleCredentialSecret,
+} from "@shared/client-api"
 import { describeError } from "@shared/format"
+import { useMutation } from "@tanstack/react-query"
 import {
   AlertCircle,
   CheckCircle2,
@@ -51,10 +58,6 @@ import {
 } from "lucide-react"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
-import {
-  useReadGoogleChromeSecret,
-  useReadGoogleCredentialSecret,
-} from "./queries"
 
 type AccountRow =
   | {
@@ -319,8 +322,13 @@ export const GoogleAccountsPage = ({
   keyword: string
   onRefresh: () => void
 }) => {
-  const oauthSecretMutation = useReadGoogleCredentialSecret()
-  const chromeSecretMutation = useReadGoogleChromeSecret()
+  const oauthSecretMutation = useMutation({
+    mutationFn: (body: GoogleCredentialSecretBody) =>
+      fetchGoogleCredentialSecret(body),
+  })
+  const chromeSecretMutation = useMutation({
+    mutationFn: (body: GoogleChromeSecretBody) => fetchGoogleChromeSecret(body),
+  })
 
   const [revealedSecrets, setRevealedSecrets] = useState<
     Record<string, string>

@@ -13,9 +13,8 @@ import {
   TabsTrigger,
 } from "@freewind-ui/primitives/tabs"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
-import { Activity, ExternalLink, Globe, KeyRound, Search } from "lucide-react"
+import { Activity, ExternalLink, Globe, Search } from "lucide-react"
 import { useMemo, useState } from "react"
-import { GoogleAccountsPage } from "./GoogleAccountsPage"
 import { GoogleLivePage } from "./GoogleLivePage"
 import { useGoogleCredentials } from "./queries"
 
@@ -307,16 +306,14 @@ const ALL_LINK_ROWS: GoogleLinkRow[] = GOOGLE_LINK_GROUPS.flatMap((group) =>
   }))
 )
 
-type GoogleTab = "accounts" | "live" | "links"
+type GoogleTab = "live" | "links"
 
 export const GooglePage = () => {
   const autoFocusSearch = usePageSearchAutoFocus()
-  const [activeTab, setActiveTab] = useState<GoogleTab>("accounts")
+  const [activeTab, setActiveTab] = useState<GoogleTab>("live")
   const [keyword, setKeyword] = useState("")
   const credentialsQuery = useGoogleCredentials()
   const normalized = keyword.trim().toLowerCase()
-  const chromeAccountCount =
-    credentialsQuery.data?.chrome.uniqueAccountCount ?? 0
 
   const rows = useMemo(() => {
     if (!normalized) return ALL_LINK_ROWS
@@ -412,9 +409,6 @@ export const GooglePage = () => {
       <header className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
         <Globe className="size-4" />
         <PageHeader title="Google 管理" />
-        {chromeAccountCount > 0 ? (
-          <Badge variant="secondary">{chromeAccountCount} 个 Chrome 账号</Badge>
-        ) : null}
         <Badge variant="outline">{ALL_LINK_ROWS.length} 个链接</Badge>
         <Input
           startAddon={<Search aria-hidden="true" />}
@@ -423,9 +417,7 @@ export const GooglePage = () => {
           placeholder={
             activeTab === "links"
               ? "全局搜索名称、分类、说明、标签或域名"
-              : activeTab === "live"
-                ? "搜索数据项或来源"
-                : "搜索邮箱、来源、项目或 SHA256"
+              : "搜索数据项或来源"
           }
           aria-label="搜索 Google 页面内容"
           value={keyword}
@@ -440,15 +432,6 @@ export const GooglePage = () => {
           className="space-y-4"
         >
           <TabsList>
-            <TabsTrigger value="accounts" className="gap-1.5">
-              <KeyRound className="size-3.5" />
-              账号与 Token
-              {chromeAccountCount > 0 ? (
-                <Badge variant="secondary" className="text-[10px]">
-                  {chromeAccountCount}
-                </Badge>
-              ) : null}
-            </TabsTrigger>
             <TabsTrigger value="live" className="gap-1.5">
               <Activity className="size-3.5" />
               在线数据
@@ -461,18 +444,6 @@ export const GooglePage = () => {
               </Badge>
             </TabsTrigger>
           </TabsList>
-
-          <TabsContent value="accounts" className="min-w-0">
-            <GoogleAccountsPage
-              overview={credentialsQuery.data}
-              isLoading={credentialsQuery.isLoading}
-              isFetching={credentialsQuery.isFetching}
-              isError={credentialsQuery.isError}
-              error={credentialsQuery.error}
-              keyword={keyword}
-              onRefresh={() => void credentialsQuery.refetch()}
-            />
-          </TabsContent>
 
           <TabsContent value="live" className="min-w-0">
             <GoogleLivePage
