@@ -177,13 +177,7 @@ const isRunningSameAsSourceRunning = (
   return true
 }
 
-type TargetVersionRelation =
-  | "synced"
-  | "same-running-stale-source"
-  | "stale-source-diff"
-  | "behind"
-  | "ahead"
-  | "different"
+type TargetVersionRelation = "synced" | "behind" | "ahead" | "different"
 
 const compareTargetToSource = (
   host: GlobalSelfDeployHost,
@@ -192,15 +186,17 @@ const compareTargetToSource = (
   if (isSameAsDeploySource(host, source)) return "synced"
 
   const android = isAndroidDeployHost(host)
-  if (!android && isSourceBundleStale(source)) {
-    return isRunningSameAsSourceRunning(host, source)
-      ? "same-running-stale-source"
-      : "stale-source-diff"
+  // 当源主机安装包旧于自身运行版时，目标主机仅按自身与源主机的运行版本对比，不把「待重编源」细节摊到每行
+  const compareToSourceRunning = !android && isSourceBundleStale(source)
+  if (compareToSourceRunning && isRunningSameAsSourceRunning(host, source)) {
+    return "synced"
   }
 
   const sourceBuiltAt = android
     ? (source.info?.androidApkBuiltAt ?? null)
-    : getEffectiveBundleBuiltAt(source)
+    : compareToSourceRunning
+      ? source.builtAt
+      : getEffectiveBundleBuiltAt(source)
   if (host.builtAt !== null && sourceBuiltAt !== null) {
     if (host.builtAt < sourceBuiltAt) return "behind"
     if (host.builtAt > sourceBuiltAt) return "ahead"
@@ -208,8 +204,11 @@ const compareTargetToSource = (
   return "different"
 }
 
-const shouldAutoSelectRelation = (relation: TargetVersionRelation): boolean =>
-  relation === "behind" || relation === "different"
+const shouldAutoSelectRelation = (
+  relation: TargetVersionRelation,
+  sourceStale: boolean
+): boolean =>
+  !sourceStale && (relation === "behind" || relation === "different")
 
 /** 计算程序部署 Tab 顶部圆点语义状态。 */
 export const summarizeDeployStatus = (
@@ -249,7 +248,7 @@ export const summarizeDeployStatus = (
       host.supported &&
       host.info?.canReceiveBundle &&
       canSourceDeployTo(latestSource, host) &&
-      shouldAutoSelectRelation(compareTargetToSource(host, latestSource))
+      shouldAutoSelectRelation(compareTargetToSource(host, latestSource), false)
   )
   return hasLagging
     ? { tone: "warning", label: "有主机落后" }
@@ -445,10 +444,13 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
     if (!selectedSource) return []
     return eligibleTargets
       .filter((host) =>
-        shouldAutoSelectRelation(compareTargetToSource(host, selectedSource))
+        shouldAutoSelectRelation(
+          compareTargetToSource(host, selectedSource),
+          !isAndroidDeployHost(host) && selectedSourceStale
+        )
       )
       .map((host) => host.id)
-  }, [targetIdsOverride, eligibleTargets, selectedSource])
+  }, [targetIdsOverride, eligibleTargets, selectedSource, selectedSourceStale])
 
   const selectedTargets = useMemo(
     () => eligibleTargets.filter((host) => validTargetIds.includes(host.id)),
@@ -510,9 +512,10 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
     if (!selectedSource) return
     setTargetIdsOverride(
       eligibleTargets
-        .filter((host) =>
-          shouldAutoSelectRelation(compareTargetToSource(host, selectedSource))
-        )
+        .filter((host) => {
+          const relation = compareTargetToSource(host, selectedSource)
+          return relation === "behind" || relation === "different"
+        })
         .map((host) => host.id)
     )
   }
@@ -804,8 +807,6 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
                           </span>
                         ) : relation === "synced" ? (
                           <Badge variant="success">已同步</Badge>
-                        ) : relation === "same-running-stale-source" ? (
-                          <Badge variant="outline">同运行版</Badge>
                         ) : info?.runtimeMode === "source" ? (
                           <span className="text-xs text-muted-foreground">
                             仅作源
@@ -823,8 +824,6 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
                           </div>
                         ) : relation === "ahead" ? (
                           <Badge variant="info">高于源</Badge>
-                        ) : relation === "stale-source-diff" ? (
-                          <Badge variant="warning">待重编源</Badge>
                         ) : relation === "different" ? (
                           <Badge variant="warning">版本不同</Badge>
                         ) : (

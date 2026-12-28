@@ -707,7 +707,8 @@ describe("GlobalDataSyncPage", () => {
     )
     expect(await screen.findByText("安装包已过期")).toBeTruthy()
     expect(screen.getByText("包已过期")).toBeTruthy()
-    expect(screen.getByText("同运行版")).toBeTruthy()
+    expect(screen.getByText("已同步")).toBeTruthy()
+    expect(screen.queryByText("待重编源")).toBeNull()
     expect(screen.queryByText("落后于源")).toBeNull()
     expect(screen.getByRole("button", { name: "重新编译" })).toBeTruthy()
     const routerCheckbox = screen.getByRole("checkbox", {
