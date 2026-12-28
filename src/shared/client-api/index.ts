@@ -45,6 +45,7 @@ export * from "./hackintosh"
 export * from "./hardware"
 export * from "./host-target"
 export * from "./hosts"
+export * from "./ios"
 export {
   getWebDeviceId,
   LOGDUCK_APP,

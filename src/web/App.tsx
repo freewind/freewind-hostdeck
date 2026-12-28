@@ -103,6 +103,7 @@ import {
 } from "@web/features/hosts/queries"
 import { ServerConfigCard } from "@web/features/hosts/ServerConfigCard"
 import { useServerConfigQuery } from "@web/features/hosts/server-config-queries"
+import { IosPage } from "@web/features/ios/IosPage"
 import { McpBridgePage } from "@web/features/mcp-bridge/McpBridgePage"
 import { McpServersPage } from "@web/features/mcp-servers/McpServersPage"
 import { MediaPage } from "@web/features/media/MediaPage"
@@ -302,6 +303,8 @@ const useFeatureNavigation = () => {
         selfInspectTab: undefined,
         androidTab: undefined,
         androidSerial: undefined,
+        iosTab: undefined,
+        iosDevice: undefined,
       }),
     })
   }
@@ -455,6 +458,8 @@ export const App = () => {
         selfInspectTab: undefined,
         androidTab: undefined,
         androidSerial: undefined,
+        iosTab: undefined,
+        iosDevice: undefined,
       }),
     })
   }
@@ -945,6 +950,7 @@ export const App = () => {
                       {feature === "docker" ? <DockerPage /> : null}
                       {feature === "downloads" ? <DownloadsPage /> : null}
                       {feature === "android" ? <AndroidPage /> : null}
+                      {feature === "ios" ? <IosPage /> : null}
                       {feature === "database" ? <DatabasePage /> : null}
                       {feature === "hardware" ? <HardwarePage /> : null}
                       {feature === "hackintosh" ? <HackintoshPage /> : null}

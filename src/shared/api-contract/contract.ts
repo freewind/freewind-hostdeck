@@ -26,6 +26,7 @@ import { hackintoshRoutes } from "./routes/hackintosh"
 import { hardwareRoutes } from "./routes/hardware"
 import { healthRoutes } from "./routes/health"
 import { hostsRoutes } from "./routes/hosts"
+import { iosRoutes } from "./routes/ios"
 import { logduckRoutes } from "./routes/logduck"
 import { mcpBridgeRoutes } from "./routes/mcp-bridge"
 import { mcpServersRoutes } from "./routes/mcp-servers"
@@ -62,6 +63,7 @@ export const openApiRoutes = {
   ...dockerRoutes,
   ...downloadsRoutes,
   ...androidRoutes,
+  ...iosRoutes,
   ...trafficRoutes,
   ...dashboardRoutes,
   ...portsRoutes,

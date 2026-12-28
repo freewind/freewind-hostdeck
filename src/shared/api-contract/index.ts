@@ -27,6 +27,7 @@ export { FRP_PROXY_TYPES } from "./schemas/frp"
 export * from "./schemas/google"
 export * from "./schemas/hackintosh"
 export { HostSourceSchema } from "./schemas/hosts"
+export * from "./schemas/ios"
 export * from "./schemas/logduck"
 export { MCP_BRIDGE_BUILTIN_TOOLS } from "./schemas/mcp-bridge"
 export {

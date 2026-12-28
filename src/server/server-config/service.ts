@@ -321,6 +321,12 @@ const probeFeature = (
             reason: "当前主机未检测到 adb、scrcpy、Android Emulator 或 Lima",
           }
     }
+    case "ios": {
+      const sshBin = findExecutable(["/usr/bin/ssh"], "ssh")
+      return sshBin
+        ? { available: true, reason: null }
+        : { available: false, reason: "当前主机未检测到 ssh 命令" }
+    }
     case "hackintosh":
       return platform === "darwin"
         ? { available: true, reason: null }

@@ -28,6 +28,7 @@ import type { hackintoshRoutes } from "./routes/hackintosh"
 import type { hardwareRoutes } from "./routes/hardware"
 import type { healthRoutes } from "./routes/health"
 import type { hostsRoutes } from "./routes/hosts"
+import type { iosRoutes } from "./routes/ios"
 import type { logduckRoutes } from "./routes/logduck"
 import type { mcpBridgeRoutes } from "./routes/mcp-bridge"
 import type { mcpServersRoutes } from "./routes/mcp-servers"
@@ -102,6 +103,7 @@ export type ContractDomainApps = {
   docker: ContractApp<typeof dockerRoutes>
   downloads: ContractApp<typeof downloadsRoutes>
   android: ContractApp<typeof androidRoutes>
+  ios: ContractApp<typeof iosRoutes>
   frp: ContractApp<typeof frpRoutes>
   caddy: ContractApp<typeof caddyRoutes>
   ports: ContractApp<typeof portsRoutes>

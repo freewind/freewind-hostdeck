@@ -73,6 +73,8 @@ import type { LanScanController } from "./hosts/lan-scan"
 import type { HostProbeFn } from "./hosts/probe"
 import { registerHostProxyEndpoint } from "./hosts/proxy"
 import { getHostStore, type HostStore } from "./hosts/store"
+import { createIosApp, registerIosFileTransferEndpoints } from "./ios/handlers"
+import { getIosStore, type IosStore } from "./ios/store"
 import { createLogduckApp } from "./logduck/handlers"
 import { createMcpBridgeApp } from "./mcp-bridge/handlers"
 import {
@@ -185,10 +187,13 @@ export const createApp = (injected?: {
   accounts?: AccountsStore
   /** 仅测试使用：替换代理线路存储。 */
   proxyLines?: ProxyLinesStore
+  /** 仅测试使用：替换 iOS 设备配置与命令历史存储。 */
+  ios?: IosStore
 }) => {
   const taskRuntime = injected?.tasks ?? createTaskRuntime()
   const schedulesRuntime = injected?.schedules ?? createSchedulesRuntime()
   const hostStore = injected?.hosts ?? getHostStore()
+  const iosStore = injected?.ios ?? getIosStore()
   const mediaStore = injected?.media ?? getMediaStore()
   const storeRepo = injected?.store ?? getStoreRepository()
   const downloadsService = injected?.downloads ?? getDownloadsService()
@@ -246,6 +251,7 @@ export const createApp = (injected?: {
     createDockerApp(createDockerService(injected?.dockerCli), taskRuntime),
     createDownloadsApp(downloadsService),
     createAndroidApp(),
+    createIosApp(iosStore),
     createFrpApp(taskRuntime),
     createCaddyApp(taskRuntime),
     createPortsApp(),
@@ -279,6 +285,7 @@ export const createApp = (injected?: {
 
   // 传输例外端点（SSE、流式上传/下载、YAML、图标、远程主机透传）
   registerHostProxyEndpoint(apiApp, hostStore)
+  registerIosFileTransferEndpoints(apiApp, iosStore)
   registerSelfDeployEndpoints(apiApp)
   registerFlClashRuleSetYamlEndpoint(apiApp)
   registerUploadEndpoint(apiApp)
@@ -346,6 +353,7 @@ export type ServerDomainApps = {
   docker: ReturnType<typeof createDockerApp>
   downloads: ReturnType<typeof createDownloadsApp>
   android: ReturnType<typeof createAndroidApp>
+  ios: ReturnType<typeof createIosApp>
   frp: ReturnType<typeof createFrpApp>
   caddy: ReturnType<typeof createCaddyApp>
   ports: ReturnType<typeof createPortsApp>
