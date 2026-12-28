@@ -32,6 +32,12 @@ export const ProxyExitSchema = z.object({
   lastOrg: z.string().nullable(),
   lastCheckedAt: z.number().int().nullable(),
   lastError: z.string().nullable(),
+  /** 最近一次经由该出口访问 Google 连通性测试的结果。 */
+  lastCheckOk: z.boolean().nullable(),
+  lastCheckLatencyMs: z.number().int().nullable(),
+  lastCheckStatus: z.number().int().nullable(),
+  lastCheckAt: z.number().int().nullable(),
+  lastCheckError: z.string().nullable(),
   createdAt: z.number().int(),
   updatedAt: z.number().int(),
 })
@@ -96,6 +102,30 @@ export const ProbeProxyExitsResponseSchema = z.object({
 })
 export type ProbeProxyExitsResponse = z.infer<
   typeof ProbeProxyExitsResponseSchema
+>
+
+export const CheckProxyExitsBodySchema = z.object({
+  /** 不传或为空时测试全部出口。 */
+  id: z.string().regex(PROXY_EXIT_ID_PATTERN).optional(),
+})
+export type CheckProxyExitsBody = z.infer<typeof CheckProxyExitsBodySchema>
+
+export const ProxyExitCheckResultSchema = z.object({
+  id: z.string(),
+  ok: z.boolean(),
+  targetUrl: z.string(),
+  statusCode: z.number().int().nullable(),
+  latencyMs: z.number().int().nullable(),
+  checkedAt: z.number().int(),
+  error: z.string().nullable(),
+})
+export type ProxyExitCheckResult = z.infer<typeof ProxyExitCheckResultSchema>
+
+export const CheckProxyExitsResponseSchema = z.object({
+  results: z.array(ProxyExitCheckResultSchema),
+})
+export type CheckProxyExitsResponse = z.infer<
+  typeof CheckProxyExitsResponseSchema
 >
 
 export const ApplyProxyExitsResponseSchema = z.object({

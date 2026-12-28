@@ -4,6 +4,7 @@ import { proxyExitsRoutes } from "@shared/api-contract/routes/proxy-exits"
 import type { Context } from "hono"
 import {
   applyProxyExitsToEngine,
+  checkProxyExitsByTarget,
   deleteProxyExitItem,
   getProxyExitsOverview,
   probeProxyExitsByTarget,
@@ -57,6 +58,17 @@ export const createProxyExitsApp = (injectedStore?: ProxyExitsStore) =>
         const body = c.req.valid("json")
         return c.json(
           await probeProxyExitsByTarget(body.id, injectedStore),
+          200
+        )
+      } catch (error) {
+        return respondError(c, error)
+      }
+    })
+    .openapi(proxyExitsRoutes.checkProxyExits, async (c) => {
+      try {
+        const body = c.req.valid("json")
+        return c.json(
+          await checkProxyExitsByTarget(body.id, injectedStore),
           200
         )
       } catch (error) {

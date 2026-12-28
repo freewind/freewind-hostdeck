@@ -1,5 +1,7 @@
 import type {
   ApplyProxyExitsResponse,
+  CheckProxyExitsBody,
+  CheckProxyExitsResponse,
   ProbeProxyExitsBody,
   ProbeProxyExitsResponse,
   ProxyExit,
@@ -56,6 +58,18 @@ export const probeProxyExits = async (
     : proxyExitsApi
   return unwrapResponse(
     await client.api["proxy-exits"].probe.$post({ json: body })
+  )
+}
+
+export const checkProxyExits = async (
+  body: CheckProxyExitsBody,
+  options?: { hostId?: string }
+): Promise<CheckProxyExitsResponse> => {
+  const client = options?.hostId
+    ? createDomainClient<"proxyExits">(options.hostId)
+    : proxyExitsApi
+  return unwrapResponse(
+    await client.api["proxy-exits"].check.$post({ json: body })
   )
 }
 

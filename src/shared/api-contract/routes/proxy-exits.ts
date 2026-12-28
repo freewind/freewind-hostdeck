@@ -9,6 +9,8 @@ import {
 import { ActionResponseSchema } from "../schemas/common"
 import {
   ApplyProxyExitsResponseSchema,
+  CheckProxyExitsBodySchema,
+  CheckProxyExitsResponseSchema,
   ProbeProxyExitsBodySchema,
   ProbeProxyExitsResponseSchema,
   ProxyExitIdParamsSchema,
@@ -64,6 +66,19 @@ export const proxyExitsRoutes = {
     },
     responses: {
       200: jsonContent(ProbeProxyExitsResponseSchema, "探测完成"),
+      ...fullErrorResponses,
+    },
+  }),
+  checkProxyExits: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.proxyExitsCheck),
+    tags: ["proxy-exits"],
+    summary: "经由出口访问 Google 测试节点可用性与耗时",
+    request: {
+      body: jsonBody(CheckProxyExitsBodySchema),
+    },
+    responses: {
+      200: jsonContent(CheckProxyExitsResponseSchema, "测试完成"),
       ...fullErrorResponses,
     },
   }),

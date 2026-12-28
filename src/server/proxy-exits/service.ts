@@ -12,8 +12,10 @@ import { restartFlClashService } from "@server/flclash/service"
 import { resolveEffectiveFlClashSettings } from "@server/server-config/service"
 import type {
   ApplyProxyExitsResponse,
+  CheckProxyExitsResponse,
   ProbeProxyExitsResponse,
   ProxyExit,
+  ProxyExitCheckResult,
   ProxyExitProbeResult,
   ProxyExitsOverview,
   UpsertProxyExitBody,
@@ -207,6 +209,85 @@ const probeSingleExit = async (
       error: formatCurlError(error),
     }
   }
+}
+
+export const GOOGLE_CHECK_URL = "https://www.google.com/generate_204"
+
+export const parseCurlCheckOutput = (
+  stdout: string
+): { statusCode: number | null; latencyMs: number | null } => {
+  const parts = stdout.trim().split(/\s+/)
+  const code = Number(parts[0])
+  const seconds = Number(parts[1])
+  return {
+    statusCode: Number.isInteger(code) && code > 0 ? code : null,
+    latencyMs:
+      Number.isFinite(seconds) && seconds >= 0
+        ? Math.round(seconds * 1000)
+        : null,
+  }
+}
+
+const checkSingleExit = async (
+  exit: StoredProxyExit
+): Promise<ProxyExitCheckResult> => {
+  const checkedAt = Math.floor(Date.now() / 1000)
+  try {
+    const { stdout } = await execFileAsync(
+      "curl",
+      [
+        "--silent",
+        "--show-error",
+        "--output",
+        "/dev/null",
+        "--max-time",
+        "10",
+        "--write-out",
+        "%{http_code} %{time_total}",
+        "--socks5-hostname",
+        `127.0.0.1:${exit.port}`,
+        GOOGLE_CHECK_URL,
+      ],
+      { timeout: 12_000, maxBuffer: 64 * 1024 }
+    )
+    const { statusCode, latencyMs } = parseCurlCheckOutput(stdout)
+    const ok = statusCode !== null && statusCode >= 200 && statusCode < 400
+    return {
+      id: exit.id,
+      ok,
+      targetUrl: GOOGLE_CHECK_URL,
+      statusCode,
+      latencyMs,
+      checkedAt,
+      error: ok ? null : `HTTP ${statusCode ?? "未知"}`,
+    }
+  } catch (error) {
+    return {
+      id: exit.id,
+      ok: false,
+      targetUrl: GOOGLE_CHECK_URL,
+      statusCode: null,
+      latencyMs: null,
+      checkedAt,
+      error: formatCurlError(error),
+    }
+  }
+}
+
+export const checkProxyExitsByTarget = async (
+  targetId?: string,
+  store: ProxyExitsStore = getProxyExitsStore()
+): Promise<CheckProxyExitsResponse> => {
+  const exits = targetId ? [store.getExit(targetId)] : store.listExits()
+  const targets = exits.filter((item): item is StoredProxyExit => item !== null)
+  if (targetId && targets.length === 0) {
+    throw new PublicOperationError(404, `代理出口「${targetId}」不存在`)
+  }
+  const results = await Promise.all(targets.map(checkSingleExit))
+  for (const result of results) {
+    store.saveCheckResult(result)
+  }
+  return { results }
 }
 
 export const probeProxyExitsByTarget = async (

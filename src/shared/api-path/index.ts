@@ -85,6 +85,7 @@ export const ApiPath = {
   proxyExits: `${API_BASE}/proxy-exits`,
   proxyExit: `${API_BASE}/proxy-exits/:id`,
   proxyExitsProbe: `${API_BASE}/proxy-exits/probe`,
+  proxyExitsCheck: `${API_BASE}/proxy-exits/check`,
   proxyExitsApply: `${API_BASE}/proxy-exits/apply`,
   /** Mihomo 流量分析服务（对接独立部署的 freewind-mihomo-traffic）。 */
   mihomoTrafficStatus: `${API_BASE}/mihomo-traffic/status`,

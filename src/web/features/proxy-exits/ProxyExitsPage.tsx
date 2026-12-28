@@ -26,6 +26,7 @@ import { describeError } from "@shared/format"
 import {
   AlertTriangle,
   Copy,
+  Globe,
   Pencil,
   Plus,
   Radar,
@@ -39,6 +40,7 @@ import { ProxyExitDialog } from "./ProxyExitDialog"
 import {
   useAccountsExitStatsQuery,
   useApplyProxyExits,
+  useCheckProxyExits,
   useDeleteProxyExit,
   useProbeProxyExits,
   useProxyExitsQuery,
@@ -61,12 +63,14 @@ export const ProxyExitsPage = () => {
   const upsertMutation = useUpsertProxyExit()
   const deleteMutation = useDeleteProxyExit()
   const probeMutation = useProbeProxyExits()
+  const checkMutation = useCheckProxyExits()
   const applyMutation = useApplyProxyExits()
 
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState<ProxyExit | null>(null)
   const [deleting, setDeleting] = useState<ProxyExit | null>(null)
   const [probingId, setProbingId] = useState<string | null>(null)
+  const [checkingId, setCheckingId] = useState<string | null>(null)
 
   const overview = overviewQuery.data
   const exits = overview?.exits ?? []
@@ -128,6 +132,31 @@ export const ProxyExitsPage = () => {
     }
   }
 
+  const handleCheck = async (id?: string) => {
+    if (checkMutation.isPending) return
+    setCheckingId(id ?? "all")
+    try {
+      const res = await checkMutation.mutateAsync(id ? { id } : {})
+      const okCount = res.results.filter((item) => item.ok).length
+      if (id) {
+        const item = res.results[0]
+        if (item?.ok) {
+          toast.success(
+            `Google 可用（HTTP ${item.statusCode ?? "—"} · ${item.latencyMs ?? "—"} ms）`
+          )
+        } else {
+          toast.error(`Google 不可用：${item?.error ?? "未知错误"}`)
+        }
+      } else {
+        toast.success(`Google 可用性测试完成：${okCount}/${res.results.length}`)
+      }
+    } catch (error) {
+      toast.error(describeError(error))
+    } finally {
+      setCheckingId(null)
+    }
+  }
+
   const handleApply = async () => {
     if (applyMutation.isPending) return
     try {
@@ -181,6 +210,15 @@ export const ProxyExitsPage = () => {
             >
               <Radar aria-hidden="true" />
               {probingId === "all" ? "探测中…" : "全部测 IP"}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={checkMutation.isPending || exits.length === 0}
+              onClick={() => void handleCheck()}
+            >
+              <Globe aria-hidden="true" />
+              {checkingId === "all" ? "测试中…" : "全部测可用"}
             </Button>
             {overview?.engineSupported ? (
               <Button
@@ -271,6 +309,9 @@ export const ProxyExitsPage = () => {
                           实测真实 IP
                         </th>
                         <th className="py-2 pr-3 font-medium whitespace-nowrap">
+                          Google 可用性
+                        </th>
+                        <th className="py-2 pr-3 font-medium whitespace-nowrap">
                           关联账号
                         </th>
                         <th className="py-2 text-right font-medium whitespace-nowrap">
@@ -335,14 +376,49 @@ export const ProxyExitsPage = () => {
                               )}
                             </td>
                             <td className="py-2.5 pr-3 align-top whitespace-nowrap">
+                              {exit.lastCheckOk === true ? (
+                                <div>
+                                  <Badge variant="default">
+                                    可用 · {exit.lastCheckLatencyMs ?? "—"} ms
+                                  </Badge>
+                                  <div className="mt-0.5 text-muted-foreground">
+                                    HTTP {exit.lastCheckStatus ?? "—"} ·{" "}
+                                    {formatCheckedAt(exit.lastCheckAt)}
+                                  </div>
+                                </div>
+                              ) : exit.lastCheckOk === false ? (
+                                <div>
+                                  <Badge variant="destructive">不可用</Badge>
+                                  <div className="mt-0.5 max-w-[200px] whitespace-normal text-destructive">
+                                    {exit.lastCheckError ?? "访问失败"}
+                                  </div>
+                                </div>
+                              ) : (
+                                <span className="text-muted-foreground">
+                                  未测试
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-2.5 pr-3 align-top whitespace-nowrap">
                               <Badge
                                 variant={count > 0 ? "default" : "secondary"}
                               >
                                 {count} 个
                               </Badge>
                             </td>
-                            <td className="py-2.5 text-right align-top">
+                            <td className="py-2.5 text-right align-top whitespace-nowrap">
                               <div className="flex justify-end gap-1">
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  disabled={checkMutation.isPending}
+                                  onClick={() => void handleCheck(exit.id)}
+                                  aria-label={`测试 ${exit.name} 访问 Google`}
+                                >
+                                  {checkingId === exit.id
+                                    ? "测试中…"
+                                    : "测可用"}
+                                </Button>
                                 <Button
                                   variant="ghost"
                                   size="sm"

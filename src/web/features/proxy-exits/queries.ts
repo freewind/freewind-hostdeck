@@ -1,9 +1,11 @@
 import type {
+  CheckProxyExitsBody,
   ProbeProxyExitsBody,
   UpsertProxyExitBody,
 } from "@shared/api-contract"
 import {
   applyProxyExits,
+  checkProxyExits,
   deleteProxyExit,
   fetchAccountsExitStats,
   fetchProxyExits,
@@ -56,6 +58,14 @@ export const useProbeProxyExits = () => {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (body: ProbeProxyExitsBody) => probeProxyExits(body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: proxyExitsKeys.all }),
+  })
+}
+
+export const useCheckProxyExits = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: CheckProxyExitsBody) => checkProxyExits(body),
     onSuccess: () => qc.invalidateQueries({ queryKey: proxyExitsKeys.all }),
   })
 }

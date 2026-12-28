@@ -5,6 +5,7 @@ import { PublicOperationError } from "@server/common/public-error"
 import { SETTINGS_DATABASE_FILE } from "@server/env"
 import type {
   ProxyExit,
+  ProxyExitCheckResult,
   ProxyExitConflict,
   ProxyExitProbeResult,
   ProxyExitProtocol,
@@ -29,6 +30,11 @@ const SCHEMA = `
     last_org TEXT,
     last_checked_at INTEGER,
     last_error TEXT,
+    last_check_ok INTEGER,
+    last_check_latency_ms INTEGER,
+    last_check_status INTEGER,
+    last_check_at INTEGER,
+    last_check_error TEXT,
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
   );
@@ -50,6 +56,11 @@ type ProxyExitRow = {
   last_org: string | null
   last_checked_at: number | null
   last_error: string | null
+  last_check_ok: number | null
+  last_check_latency_ms: number | null
+  last_check_status: number | null
+  last_check_at: number | null
+  last_check_error: string | null
   created_at: number
   updated_at: number
 }
@@ -70,6 +81,11 @@ const toStoredExit = (row: ProxyExitRow): StoredProxyExit => ({
   lastOrg: row.last_org,
   lastCheckedAt: row.last_checked_at,
   lastError: row.last_error,
+  lastCheckOk: row.last_check_ok === null ? null : row.last_check_ok === 1,
+  lastCheckLatencyMs: row.last_check_latency_ms,
+  lastCheckStatus: row.last_check_status,
+  lastCheckAt: row.last_check_at,
+  lastCheckError: row.last_check_error,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
 })
@@ -132,6 +148,29 @@ export class ProxyExitsStore {
     this.db = new DatabaseSync(dbFile)
     this.db.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
     this.db.exec(SCHEMA)
+    this.ensureCheckColumns()
+  }
+
+  private ensureCheckColumns(): void {
+    const existing = new Set(
+      (
+        this.db.prepare("PRAGMA table_info(proxy_exits)").all() as Array<{
+          name: string
+        }>
+      ).map((col) => col.name)
+    )
+    const columns: Array<[string, string]> = [
+      ["last_check_ok", "INTEGER"],
+      ["last_check_latency_ms", "INTEGER"],
+      ["last_check_status", "INTEGER"],
+      ["last_check_at", "INTEGER"],
+      ["last_check_error", "TEXT"],
+    ]
+    for (const [col, sqlType] of columns) {
+      if (!existing.has(col)) {
+        this.db.exec(`ALTER TABLE proxy_exits ADD COLUMN ${col} ${sqlType}`)
+      }
+    }
   }
 
   listExits(): StoredProxyExit[] {
@@ -180,7 +219,9 @@ export class ProxyExitsStore {
           `UPDATE proxy_exits
            SET name = ?, port = ?, protocol = ?, engine_target = ?, description = ?,
                last_ip = ?, last_country = ?, last_country_code = ?, last_city = ?,
-               last_org = ?, last_checked_at = ?, last_error = ?, updated_at = ?
+               last_org = ?, last_checked_at = ?, last_error = ?,
+               last_check_ok = ?, last_check_latency_ms = ?, last_check_status = ?,
+               last_check_at = ?, last_check_error = ?, updated_at = ?
            WHERE id = ?`
         )
         .run(
@@ -196,6 +237,17 @@ export class ProxyExitsStore {
           targetChanged ? null : existing.lastOrg,
           targetChanged ? null : existing.lastCheckedAt,
           targetChanged ? null : existing.lastError,
+          targetChanged
+            ? null
+            : existing.lastCheckOk === null
+              ? null
+              : existing.lastCheckOk
+                ? 1
+                : 0,
+          targetChanged ? null : existing.lastCheckLatencyMs,
+          targetChanged ? null : existing.lastCheckStatus,
+          targetChanged ? null : existing.lastCheckAt,
+          targetChanged ? null : existing.lastCheckError,
           now,
           id
         )
@@ -245,6 +297,24 @@ export class ProxyExitsStore {
         result.countryCode,
         result.city,
         result.org,
+        result.checkedAt,
+        result.error,
+        result.id
+      )
+  }
+
+  saveCheckResult(result: ProxyExitCheckResult): void {
+    this.db
+      .prepare(
+        `UPDATE proxy_exits
+         SET last_check_ok = ?, last_check_latency_ms = ?, last_check_status = ?,
+             last_check_at = ?, last_check_error = ?
+         WHERE id = ?`
+      )
+      .run(
+        result.ok ? 1 : 0,
+        result.latencyMs,
+        result.statusCode,
         result.checkedAt,
         result.error,
         result.id

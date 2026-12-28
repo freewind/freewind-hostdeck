@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { parseCloudflareTrace } from "./service"
+import { parseCloudflareTrace, parseCurlCheckOutput } from "./service"
 import {
   findProxyExitConflicts,
   ProxyExitsStore,
@@ -121,6 +121,17 @@ describe("ProxyExitsStore", () => {
     ).toEqual({
       ip: "95.85.94.182",
       countryCode: "JP",
+    })
+  })
+
+  it("解析 curl 可用性测试输出的状态码与耗时", () => {
+    expect(parseCurlCheckOutput("204 0.312456")).toEqual({
+      statusCode: 204,
+      latencyMs: 312,
+    })
+    expect(parseCurlCheckOutput("000 10.001")).toEqual({
+      statusCode: null,
+      latencyMs: 10001,
     })
   })
 })
