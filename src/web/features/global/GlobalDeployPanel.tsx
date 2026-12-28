@@ -32,7 +32,6 @@ import {
 } from "@freewind-ui/primitives/popover"
 import { Progress } from "@freewind-ui/primitives/progress"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
-import { StatusDot } from "@freewind-ui/primitives/status-dot"
 import {
   Table,
   TableBody,
@@ -764,13 +763,11 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
                           className="flex items-center gap-2"
                           title={hostTooltip || undefined}
                         >
-                          <StatusDot
-                            tone={host.reachable ? "success" : "neutral"}
-                          />
                           <HostIcon
                             icon={host.icon}
                             iconColor={host.iconColor}
                             isLocal={host.isLocal}
+                            offline={!host.reachable}
                           />
                           <span className="font-medium">{host.name}</span>
                           {host.isLocal ? (
