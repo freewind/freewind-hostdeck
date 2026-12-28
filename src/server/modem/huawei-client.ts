@@ -745,14 +745,36 @@ export class HuaweiModemSession {
 
   async logout(): Promise<void> {
     try {
-      await fetchWithTimeout(`${this.baseUrl}/logout.cgi`, {
-        headers: {
-          Cookie: this.cookieHeader,
-          Referer: `${this.baseUrl}/`,
-        },
-      })
+      const referer = `${this.baseUrl}/CustomApp/Aindex.asp`
+      const tokenRes = await fetchWithTimeout(
+        `${this.baseUrl}/html/ssmp/common/GetRandToken.asp`,
+        {
+          method: "POST",
+          headers: {
+            Cookie: this.cookieHeader,
+            Referer: referer,
+          },
+          body: "",
+        }
+      )
+      if (!tokenRes.ok) return
+      const token = (await tokenRes.text()).replace(/^\uFEFF/, "").trim()
+      if (!token) return
+      const logoutRes = await fetchWithTimeout(
+        `${this.baseUrl}/logout.cgi?RequestFile=html/logout.html`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/x-www-form-urlencoded",
+            Cookie: this.cookieHeader,
+            Referer: referer,
+          },
+          body: new URLSearchParams({ "x.X_HW_Token": token }).toString(),
+        }
+      )
+      await logoutRes.text()
     } catch {
-      // 光猫 logout.cgi 常直接关闭连接，忽略登出阶段异常。
+      // 忽略登出阶段网络异常，避免覆盖主请求结果。
     }
   }
 }
@@ -766,11 +788,48 @@ const runSerialized = <T>(fn: () => Promise<T>): Promise<T> => {
   return next
 }
 
+export const parseLoginFailureMessage = (
+  authBody: string,
+  meta: {
+    loginTimes: number
+    lockLeftSeconds: number
+    errLoginLockNum: number
+  }
+): { status: 403 | 409; message: string } => {
+  if (
+    /PrompterDes\[['"]s1321['"]\]/.test(authBody) ||
+    authBody.includes("已达最大用户数") ||
+    authBody.includes("用户已登录")
+  ) {
+    return {
+      status: 409,
+      message:
+        "光猫提示：已达最大用户数或当前账号已在其他设备/浏览器登录，请稍后或退出另一端后重试",
+    }
+  }
+  if (meta.loginTimes >= meta.errLoginLockNum) {
+    return {
+      status: 403,
+      message: `账号或密码错误，光猫已触发锁定（剩余 ${meta.lockLeftSeconds} 秒）`,
+    }
+  }
+  if (meta.loginTimes > 0) {
+    return {
+      status: 403,
+      message: `账号或密码错误（已失败 ${meta.loginTimes}/${meta.errLoginLockNum} 次）`,
+    }
+  }
+  return {
+    status: 409,
+    message: `光猫未返回登录会话（失败计数 ${meta.loginTimes}/${meta.errLoginLockNum}，可能是并发会话冲突或光猫页面异常）`,
+  }
+}
+
 const openSessionInternal = async (
   creds: HuaweiCredentials
 ): Promise<
   | { ok: true; session: HuaweiModemSession; landingPage: string | null }
-  | { ok: false; result: ModemTestResult }
+  | { ok: false; status: 403 | 409; result: ModemTestResult }
 > => {
   const baseUrl = creds.baseUrl.replace(/\/+$/, "")
   const loginRes = await fetchWithTimeout(`${baseUrl}/`)
@@ -780,6 +839,7 @@ const openSessionInternal = async (
   if (meta.loginTimes >= meta.errLoginLockNum && meta.lockLeftSeconds > 0) {
     return {
       ok: false,
+      status: 403,
       result: {
         ok: false,
         role: "unknown",
@@ -817,7 +877,7 @@ const openSessionInternal = async (
       headers: {
         "Content-Type": "application/x-www-form-urlencoded",
         Referer: `${baseUrl}/`,
-        Cookie: "body:Language:chinese:id=-1",
+        Cookie: "Cookie=body:Language:chinese:SubmitType=Login:id=-1",
       },
       body: form.toString(),
     }
@@ -830,8 +890,10 @@ const openSessionInternal = async (
   if (!cookieHeader) {
     const afterRes = await fetchWithTimeout(`${baseUrl}/`)
     const afterMeta = parseLoginPageMeta(await afterRes.text())
+    const failure = parseLoginFailureMessage(authBody, afterMeta)
     return {
       ok: false,
+      status: failure.status,
       result: {
         ok: false,
         role: "unknown",
@@ -841,10 +903,7 @@ const openSessionInternal = async (
         cfgMode: afterMeta.cfgMode ?? meta.cfgMode,
         loginTimes: afterMeta.loginTimes,
         lockLeftSeconds: afterMeta.lockLeftSeconds,
-        message:
-          afterMeta.loginTimes >= afterMeta.errLoginLockNum
-            ? `账号或密码错误，光猫已触发锁定（剩余 ${afterMeta.lockLeftSeconds} 秒）`
-            : `账号或密码错误（已失败 ${afterMeta.loginTimes}/${afterMeta.errLoginLockNum} 次）`,
+        message: failure.message,
       },
     }
   }
@@ -867,7 +926,7 @@ export const withModemSession = <T>(
   runSerialized(async () => {
     const opened = await openSessionInternal(creds)
     if (!opened.ok) {
-      throw new PublicOperationError(403, opened.result.message)
+      throw new PublicOperationError(opened.status, opened.result.message)
     }
     try {
       return await fn(opened.session)

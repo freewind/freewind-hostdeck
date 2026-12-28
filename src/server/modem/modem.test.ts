@@ -1,15 +1,17 @@
 import { mkdtempSync, rmSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import {
   decodeHuaweiJsString,
+  HuaweiModemSession,
   isRandomMacAddress,
   parseDeviceInfo,
   parseDhcpStatic,
   parseFttrInfo,
   parseLanDevices,
   parseLanPorts,
+  parseLoginFailureMessage,
   parseOpticInfo,
   parseSecurityState,
   parseTemperatureInfo,
@@ -27,6 +29,7 @@ const createTempStore = (): ModemStore => {
 }
 
 afterEach(() => {
+  vi.unstubAllGlobals()
   while (tempDirs.length > 0) {
     const dir = tempDirs.pop()
     if (dir) rmSync(dir, { recursive: true, force: true })
@@ -330,5 +333,94 @@ describe("ModemStore", () => {
     expect(rotated.password).toBe("new-password")
     expect(rotated.pppoePassword).toBe("real-pppoe-password")
     store.close()
+  })
+})
+
+describe("Huawei login failure classification & token logout", () => {
+  it("distinguishes s1321 concurrent login conflict from wrong password", () => {
+    expect(
+      parseLoginFailureMessage(
+        `<script>document.write(PrompterDes['s1321']);</script>`,
+        { loginTimes: 0, lockLeftSeconds: 0, errLoginLockNum: 3 }
+      )
+    ).toEqual({
+      status: 409,
+      message:
+        "光猫提示：已达最大用户数或当前账号已在其他设备/浏览器登录，请稍后或退出另一端后重试",
+    })
+
+    expect(
+      parseLoginFailureMessage("<html></html>", {
+        loginTimes: 1,
+        lockLeftSeconds: 0,
+        errLoginLockNum: 3,
+      })
+    ).toEqual({
+      status: 403,
+      message: "账号或密码错误（已失败 1/3 次）",
+    })
+
+    expect(
+      parseLoginFailureMessage("<html></html>", {
+        loginTimes: 3,
+        lockLeftSeconds: 60,
+        errLoginLockNum: 3,
+      })
+    ).toEqual({
+      status: 403,
+      message: "账号或密码错误，光猫已触发锁定（剩余 60 秒）",
+    })
+
+    expect(
+      parseLoginFailureMessage("<html></html>", {
+        loginTimes: 0,
+        lockLeftSeconds: 0,
+        errLoginLockNum: 3,
+      })
+    ).toEqual({
+      status: 409,
+      message:
+        "光猫未返回登录会话（失败计数 0/3，可能是并发会话冲突或光猫页面异常）",
+    })
+  })
+
+  it("fetches GetRandToken.asp and posts logout.cgi with x.X_HW_Token", async () => {
+    const calls: Array<{ url: string; method?: string; body?: string }> = []
+    const fetchMock = vi.fn(async (input: string | URL, init?: RequestInit) => {
+      const url = String(input)
+      calls.push({
+        url,
+        method: init?.method,
+        body: typeof init?.body === "string" ? init.body : undefined,
+      })
+      if (url.endsWith("/html/ssmp/common/GetRandToken.asp")) {
+        return new Response("\uFEFFabc123token\n", { status: 200 })
+      }
+      return new Response("ok", { status: 200 })
+    })
+    vi.stubGlobal("fetch", fetchMock)
+
+    const session = new HuaweiModemSession(
+      "http://192.168.1.1:8080",
+      "CookieHttp=sid=test",
+      "telecomadmin",
+      "SHXCT",
+      "029",
+      "HN8156XR-10"
+    )
+    await session.logout()
+
+    expect(calls).toEqual([
+      {
+        url: "http://192.168.1.1:8080/html/ssmp/common/GetRandToken.asp",
+        method: "POST",
+        body: "",
+      },
+      {
+        url: "http://192.168.1.1:8080/logout.cgi?RequestFile=html/logout.html",
+        method: "POST",
+        body: "x.X_HW_Token=abc123token",
+      },
+    ])
   })
 })
