@@ -158,6 +158,23 @@ export const clearBundleShaCache = (): void => {
   androidShaCache = null
 }
 
+const resolveJavaHome = (): string | null => {
+  const candidates = [
+    process.env.JAVA_HOME,
+    "/usr/local/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home",
+    "/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home",
+    "/usr/local/opt/openjdk/libexec/openjdk.jdk/Contents/Home",
+    "/opt/homebrew/opt/openjdk/libexec/openjdk.jdk/Contents/Home",
+    "/Applications/Android Studio.app/Contents/jbr/Contents/Home",
+  ]
+  for (const dir of candidates) {
+    if (dir && fs.existsSync(path.join(dir, "bin", "java"))) {
+      return dir
+    }
+  }
+  return null
+}
+
 const resolveGradleBinary = (): string | null => {
   const pathEnv = process.env.PATH ?? ""
   for (const dir of pathEnv.split(path.delimiter)) {
@@ -453,6 +470,7 @@ export const buildLocalSelfDeployBundle = async (
   }
 
   let gradleBin: string | null = null
+  let javaHome: string | null = null
   if (buildAndroid) {
     gradleBin = resolveGradleBinary()
     if (
@@ -462,6 +480,13 @@ export const buildLocalSelfDeployBundle = async (
       throw new PublicOperationError(
         409,
         "未检测到 Android 子工程或可用的 Gradle"
+      )
+    }
+    javaHome = resolveJavaHome()
+    if (!javaHome) {
+      throw new PublicOperationError(
+        409,
+        "未检测到可用的 Java 运行时（请安装 JDK 17 或设置 JAVA_HOME）"
       )
     }
   }
@@ -475,9 +500,15 @@ export const buildLocalSelfDeployBundle = async (
         maxBuffer: 10 * 1024 * 1024,
       })
     }
-    if (buildAndroid && gradleBin) {
+    if (buildAndroid && gradleBin && javaHome) {
+      const gradleEnv: NodeJS.ProcessEnv = {
+        ...process.env,
+        JAVA_HOME: javaHome,
+        PATH: `${path.join(javaHome, "bin")}${path.delimiter}${process.env.PATH ?? ""}`,
+      }
       await execFileAsync(gradleBin, ["assembleRelease"], {
         cwd: ANDROID_PROJECT_DIR,
+        env: gradleEnv,
         timeout: BUILD_TIMEOUT_MS,
         maxBuffer: 10 * 1024 * 1024,
       })
