@@ -64,6 +64,8 @@ import type {
 import {
   Cable,
   ExternalLink,
+  Eye,
+  EyeOff,
   Lightbulb,
   Pencil,
   Pin,
@@ -323,11 +325,22 @@ export const ModemPage = () => {
   const [baseUrlDraft, setBaseUrlDraft] = useState<string | null>(null)
   const [usernameDraft, setUsernameDraft] = useState<string | null>(null)
   const [password, setPassword] = useState("")
+  const [pppoeUsernameDraft, setPppoeUsernameDraft] = useState<string | null>(
+    null
+  )
+  const [pppoePasswordDraft, setPppoePasswordDraft] = useState<string | null>(
+    null
+  )
+  const [pppoeNoteDraft, setPppoeNoteDraft] = useState<string | null>(null)
+  const [showPppoePassword, setShowPppoePassword] = useState(false)
 
   const configData = configQuery.data ?? overviewQuery.data?.config
   const name = nameDraft ?? configData?.name ?? ""
   const baseUrl = baseUrlDraft ?? configData?.baseUrl ?? ""
   const username = usernameDraft ?? configData?.username ?? ""
+  const pppoeUsername = pppoeUsernameDraft ?? configData?.pppoeUsername ?? ""
+  const pppoePassword = pppoePasswordDraft ?? configData?.pppoePassword ?? ""
+  const pppoeNote = pppoeNoteDraft ?? configData?.pppoeNote ?? ""
 
   const data = overviewQuery.data
   const busy =
@@ -371,6 +384,9 @@ export const ModemPage = () => {
         baseUrl: baseUrl.trim(),
         username: username.trim(),
         password: password.length > 0 ? password : "",
+        pppoeUsername: pppoeUsername.trim(),
+        pppoePassword,
+        pppoeNote: pppoeNote.trim(),
       },
       {
         onSuccess: () => {
@@ -378,6 +394,9 @@ export const ModemPage = () => {
           setBaseUrlDraft(null)
           setUsernameDraft(null)
           setPassword("")
+          setPppoeUsernameDraft(null)
+          setPppoePasswordDraft(null)
+          setPppoeNoteDraft(null)
         },
       }
     )
@@ -1280,6 +1299,54 @@ export const ModemPage = () => {
           </TabsContent>
 
           <TabsContent value="wan" className="mt-4 flex flex-col gap-3 pb-6">
+            {configData ? (
+              <Card className="min-w-0">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base">
+                    宽带拨号信息（PPPoE）
+                  </CardTitle>
+                  <CardDescription>
+                    {configData.pppoeNote || "可在「连接设置」标签页更新"}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="grid gap-3 text-sm sm:grid-cols-2">
+                  <div>
+                    <div className="text-xs text-muted-foreground">
+                      拨号账号
+                    </div>
+                    <div className="break-all font-mono">
+                      {configData.pppoeUsername || "—"}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-muted-foreground">
+                      拨号密码
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="break-all font-mono">
+                        {configData.pppoePassword
+                          ? showPppoePassword
+                            ? configData.pppoePassword
+                            : "••••••••"
+                          : "未填写"}
+                      </span>
+                      {configData.pppoePassword ? (
+                        <Button
+                          size="icon-sm"
+                          variant="ghost"
+                          aria-label={
+                            showPppoePassword ? "隐藏拨号密码" : "显示拨号密码"
+                          }
+                          onClick={() => setShowPppoePassword((prev) => !prev)}
+                        >
+                          {showPppoePassword ? <EyeOff /> : <Eye />}
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            ) : null}
             {overviewQuery.isLoading ? (
               <Skeleton className="h-44 w-full" />
             ) : !data || data.wanConnections.length === 0 ? (
@@ -1428,6 +1495,58 @@ export const ModemPage = () => {
                     }
                     autoComplete="new-password"
                   />
+                </div>
+                <div className="flex flex-col gap-3 border-t pt-3">
+                  <div className="text-sm font-medium">
+                    宽带拨号信息（PPPoE）
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <Label htmlFor="modem-pppoe-user">拨号账号</Label>
+                    <Input
+                      id="modem-pppoe-user"
+                      value={pppoeUsername}
+                      onChange={(event) =>
+                        setPppoeUsernameDraft(event.target.value)
+                      }
+                      placeholder="029017231148"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <Label htmlFor="modem-pppoe-pass">拨号密码</Label>
+                    <div className="flex items-center gap-2">
+                      <Input
+                        id="modem-pppoe-pass"
+                        type={showPppoePassword ? "text" : "password"}
+                        value={pppoePassword}
+                        onChange={(event) =>
+                          setPppoePasswordDraft(event.target.value)
+                        }
+                        placeholder="留空或通过 10000 / 电信 App 获取后填入"
+                        autoComplete="off"
+                      />
+                      <Button
+                        size="icon-sm"
+                        variant="outline"
+                        aria-label={
+                          showPppoePassword ? "隐藏拨号密码" : "显示拨号密码"
+                        }
+                        onClick={() => setShowPppoePassword((prev) => !prev)}
+                      >
+                        {showPppoePassword ? <EyeOff /> : <Eye />}
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <Label htmlFor="modem-pppoe-note">备注</Label>
+                    <Input
+                      id="modem-pppoe-note"
+                      value={pppoeNote}
+                      onChange={(event) =>
+                        setPppoeNoteDraft(event.target.value)
+                      }
+                      placeholder="例如：电信客服重置时间 / 业务来源"
+                    />
+                  </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   <Button

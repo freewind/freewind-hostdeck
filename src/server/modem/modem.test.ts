@@ -300,6 +300,8 @@ describe("ModemStore", () => {
     const initial = store.getConfig()
     expect(initial.baseUrl).toBe("http://192.168.1.1:8080")
     expect(initial.username).toBe("telecomadmin")
+    expect(initial.pppoeUsername).toBe("029017231148")
+    expect(initial.pppoePassword).toBe("")
     expect(toModemConfigView(initial).hasPassword).toBe(true)
     expect("password" in toModemConfigView(initial)).toBe(false)
 
@@ -308,10 +310,15 @@ describe("ModemStore", () => {
       baseUrl: "http://192.168.1.1:8080/",
       username: "telecomadmin",
       password: "",
+      pppoeUsername: "029017231148",
+      pppoePassword: "real-pppoe-password",
+      pppoeNote: "电信客服确认",
     })
     expect(updated.name).toBe("客厅主光猫")
     expect(updated.baseUrl).toBe("http://192.168.1.1:8080")
     expect(updated.password).toBe(initial.password)
+    expect(updated.pppoePassword).toBe("real-pppoe-password")
+    expect(updated.pppoeNote).toBe("电信客服确认")
 
     const rotated = store.updateConfig({
       name: "客厅主光猫",
@@ -321,6 +328,7 @@ describe("ModemStore", () => {
     })
     expect(rotated.username).toBe("useradmin")
     expect(rotated.password).toBe("new-password")
+    expect(rotated.pppoePassword).toBe("real-pppoe-password")
     store.close()
   })
 })

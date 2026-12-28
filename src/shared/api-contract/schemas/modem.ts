@@ -14,6 +14,9 @@ export const ModemConfigViewSchema = z.object({
   baseUrl: z.string(),
   username: z.string(),
   hasPassword: z.boolean(),
+  pppoeUsername: z.string(),
+  pppoePassword: z.string(),
+  pppoeNote: z.string(),
   updatedAt: z.number(),
 })
 
@@ -30,6 +33,9 @@ export const UpdateModemConfigBodySchema = z.object({
   username: z.string().trim().min(1).max(64),
   /** 留空表示保留已保存密码，不覆盖。 */
   password: z.string().max(128).optional(),
+  pppoeUsername: z.string().trim().max(64).optional(),
+  pppoePassword: z.string().max(128).optional(),
+  pppoeNote: z.string().trim().max(300).optional(),
 })
 
 export const TestModemConnectionBodySchema = z.object({
