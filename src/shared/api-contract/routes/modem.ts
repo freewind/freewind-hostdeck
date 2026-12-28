@@ -2,6 +2,8 @@ import { ApiPath, toOpenApiPath } from "@shared/api-path"
 import { createRoute, errorResponses, jsonBody, jsonContent } from "../openapi"
 import { ActionResponseSchema } from "../schemas/common"
 import {
+  AddModemDhcpStaticBodySchema,
+  DeleteModemDhcpStaticBodySchema,
   ModemConfigViewSchema,
   ModemOverviewSchema,
   ModemTestResultSchema,
@@ -9,6 +11,7 @@ import {
   SetModemSecurityBodySchema,
   TestModemConnectionBodySchema,
   UpdateModemConfigBodySchema,
+  UpdateModemDhcpStaticBodySchema,
 } from "../schemas/modem"
 
 const errors = errorResponses(400, 403, 404, 409, 500)
@@ -78,6 +81,36 @@ export const modemRoutes = {
     summary: "重启光猫设备",
     responses: {
       200: jsonContent(ActionResponseSchema, "重启指令提交结果"),
+      ...errors,
+    },
+  }),
+  addDhcpStatic: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.modemDhcpStatic),
+    summary: "新增光猫 DHCP 静态 IP 绑定",
+    request: { body: jsonBody(AddModemDhcpStaticBodySchema) },
+    responses: {
+      200: jsonContent(ActionResponseSchema, "新增结果"),
+      ...errors,
+    },
+  }),
+  updateDhcpStatic: createRoute({
+    method: "put",
+    path: toOpenApiPath(ApiPath.modemDhcpStatic),
+    summary: "修改光猫 DHCP 静态 IP 绑定",
+    request: { body: jsonBody(UpdateModemDhcpStaticBodySchema) },
+    responses: {
+      200: jsonContent(ActionResponseSchema, "修改结果"),
+      ...errors,
+    },
+  }),
+  deleteDhcpStatic: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.modemDhcpStaticDelete),
+    summary: "删除光猫 DHCP 静态 IP 绑定",
+    request: { body: jsonBody(DeleteModemDhcpStaticBodySchema) },
+    responses: {
+      200: jsonContent(ActionResponseSchema, "删除结果"),
       ...errors,
     },
   }),

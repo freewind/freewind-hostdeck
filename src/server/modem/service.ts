@@ -1,18 +1,26 @@
 import { PublicOperationError } from "@server/common/public-error"
 import type {
   ActionResponse,
+  AddModemDhcpStaticBody,
+  DeleteModemDhcpStaticBody,
   ModemOverview,
   ModemTestResult,
   SetModemLedBody,
   SetModemSecurityBody,
   TestModemConnectionBody,
+  UpdateModemDhcpStaticBody,
 } from "@shared/api-contract"
 import {
   parseDeviceInfo,
+  parseDhcpStatic,
   parseDmzRules,
+  parseFttrInfo,
+  parseLanDevices,
+  parseLanPorts,
   parseOpticInfo,
   parsePortMappings,
   parseSecurityState,
+  parseTemperatureInfo,
   parseWanConnections,
   testModemCredentials,
   withModemSession,
@@ -46,7 +54,11 @@ export const fetchModemOverviewFromDevice = async (
 
       const [
         deviceHtml,
+        tempJs,
         opticHtml,
+        userOpticHtml,
+        coverHtml,
+        ethHtml,
         wanHtml,
         wanV6Html,
         v4FwHtml,
@@ -55,9 +67,15 @@ export const fetchModemOverviewFromDevice = async (
         tr069Html,
         dmzHtml,
         pmHtml,
+        dhcpStaticHtml,
+        userDevHtml,
       ] = await Promise.all([
         session.getText("/html/ssmp/deviceinfo/e8cdeviceinfo.asp"),
+        optionalGet("/html/ssmp/temperature/getTemperatureData.asp"),
         optionalGet("/html/amp/opticinfo/e8ceponlink.asp"),
+        optionalGet("/html/amp/opticinfo/useropticinfo.asp"),
+        optionalGet("/html/amp/wificoverinfo/wlancoverinfo.asp"),
+        optionalGet("/html/amp/ethinfo/e8cethinfo.asp"),
         optionalGet("/html/bbsp/common/wan_list_cache_wan.asp"),
         optionalGet("/html/bbsp/common/wan_list_cache_wanipv6.asp"),
         optionalGet("/html/bbsp/firewalllevel/firewalle8c.asp"),
@@ -66,12 +84,15 @@ export const fetchModemOverviewFromDevice = async (
         optionalGet("/html/ssmp/tr069/tr069e8c.asp"),
         optionalGet("/html/bbsp/dmz/dmze8c.asp"),
         optionalGet("/html/bbsp/portmapping/portmappingolde8c.asp"),
+        optionalGet("/html/bbsp/dhcpstatic/dhcpstatic.asp"),
+        optionalGet("/html/bbsp/common/GetLanUserDevInfo.asp"),
       ])
 
       const wanConnections = parseWanConnections(wanHtml, wanV6Html)
       const wanByDomain = new Map(
         wanConnections.map((item) => [item.domain, item.name])
       )
+      const lanDevices = parseLanDevices(userDevHtml)
 
       return {
         sampledAt: Date.now(),
@@ -80,11 +101,16 @@ export const fetchModemOverviewFromDevice = async (
         area: session.area,
         config: toModemConfigView(config),
         device: parseDeviceInfo(deviceHtml),
+        temperatures: parseTemperatureInfo(tempJs),
         optic: parseOpticInfo(opticHtml),
+        fttr: parseFttrInfo(userOpticHtml, coverHtml),
+        lanPorts: parseLanPorts(ethHtml),
         wanConnections,
         security: parseSecurityState(v4FwHtml, v6FwHtml, ledHtml, tr069Html),
         dmzRules: parseDmzRules(dmzHtml, wanByDomain),
         portMappings: parsePortMappings(pmHtml, wanByDomain),
+        dhcpStatic: parseDhcpStatic(dhcpStaticHtml, lanDevices),
+        lanDevices,
       }
     }
   )
@@ -201,6 +227,99 @@ export const rebootModemService = async (
       return {
         message: "已向光猫发送重启指令，约 1～2 分钟后恢复联网",
       }
+    }
+  )
+}
+
+export const addModemDhcpStaticService = async (
+  store: ModemStore,
+  input: AddModemDhcpStaticBody
+): Promise<ActionResponse> => {
+  const config = store.getConfig()
+  const mac = input.macAddress.toLowerCase()
+  return withModemSession(
+    {
+      baseUrl: config.baseUrl,
+      username: config.username,
+      password: config.password,
+    },
+    async (session) => {
+      const html = await session.getText("/html/bbsp/dhcpstatic/dhcpstatic.asp")
+      const current = parseDhcpStatic(html, [])
+      if (current.bindings.length >= current.maxCount) {
+        throw new PublicOperationError(
+          409,
+          `光猫 DHCP 静态绑定已达上限（${current.bindings.length}/${current.maxCount}），请先删除或修改现有条目`
+        )
+      }
+      if (current.bindings.some((item) => item.ipAddress === input.ipAddress)) {
+        throw new PublicOperationError(
+          409,
+          `IP ${input.ipAddress} 已存在于静态绑定中`
+        )
+      }
+      if (current.bindings.some((item) => item.macAddress === mac)) {
+        throw new PublicOperationError(409, `MAC ${mac} 已存在于静态绑定中`)
+      }
+      await session.postSet(
+        "/html/bbsp/dhcpstatic/dhcpstatic.asp",
+        "/html/bbsp/dhcpstatic/add.cgi?x=InternetGatewayDevice.LANDevice.1.LANHostConfigManagement.DHCPStaticAddress&RequestFile=html/bbsp/dhcpstatic/dhcpstatic.asp",
+        {
+          "x.Yiaddr": input.ipAddress,
+          "x.Chaddr": mac,
+          "x.Enable": "1",
+        }
+      )
+      return { message: `已固定 ${input.ipAddress} ↔ ${mac}` }
+    }
+  )
+}
+
+export const updateModemDhcpStaticService = async (
+  store: ModemStore,
+  input: UpdateModemDhcpStaticBody
+): Promise<ActionResponse> => {
+  const config = store.getConfig()
+  const mac = input.macAddress.toLowerCase()
+  return withModemSession(
+    {
+      baseUrl: config.baseUrl,
+      username: config.username,
+      password: config.password,
+    },
+    async (session) => {
+      await session.postSet(
+        "/html/bbsp/dhcpstatic/dhcpstatic.asp",
+        `/html/bbsp/dhcpstatic/set.cgi?x=${input.domain}&RequestFile=html/bbsp/dhcpstatic/dhcpstatic.asp`,
+        {
+          "x.Yiaddr": input.ipAddress,
+          "x.Chaddr": mac,
+          "x.Enable": input.enabled === false ? "0" : "1",
+        }
+      )
+      return { message: `已更新绑定：${input.ipAddress} ↔ ${mac}` }
+    }
+  )
+}
+
+export const deleteModemDhcpStaticService = async (
+  store: ModemStore,
+  input: DeleteModemDhcpStaticBody
+): Promise<ActionResponse> => {
+  const config = store.getConfig()
+  return withModemSession(
+    {
+      baseUrl: config.baseUrl,
+      username: config.username,
+      password: config.password,
+    },
+    async (session) => {
+      await session.postSet(
+        "/html/bbsp/dhcpstatic/dhcpstatic.asp",
+        "/html/bbsp/dhcpstatic/del.cgi?x=InternetGatewayDevice.LANDevice.1.LANHostConfigManagement.DHCPStaticAddress&RequestFile=html/bbsp/dhcpstatic/dhcpstatic.asp",
+        { [input.domain]: "" }
+      )
+      return { message: "已删除该 DHCP 静态绑定" }
     }
   )
 }

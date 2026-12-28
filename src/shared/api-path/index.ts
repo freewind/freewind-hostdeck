@@ -395,13 +395,15 @@ export const ApiPath = {
   firewallRule: `${API_BASE}/firewall/rule`,
   firewallRulesDelete: `${API_BASE}/firewall/rules/delete`,
   firewallReload: `${API_BASE}/firewall/reload`,
-  /** 光猫管理：华为 HN8156XR-10 状态总览、连接配置、防火墙/指示灯与重启。 */
+  /** 光猫管理：华为 HN8156XR-10 状态总览、连接配置、防火墙/指示灯、DHCP 静态绑定与重启。 */
   modemOverview: `${API_BASE}/modem/overview`,
   modemConfig: `${API_BASE}/modem/config`,
   modemTest: `${API_BASE}/modem/test`,
   modemSecurity: `${API_BASE}/modem/security`,
   modemLed: `${API_BASE}/modem/led`,
   modemReboot: `${API_BASE}/modem/reboot`,
+  modemDhcpStatic: `${API_BASE}/modem/dhcp-static`,
+  modemDhcpStaticDelete: `${API_BASE}/modem/dhcp-static/delete`,
   /** 全局跨主机视图：由主控端并发聚合全部已启用主机的资源、磁盘、服务与安全摘要。 */
   globalOverview: `${API_BASE}/global/overview`,
   globalDataSync: `${API_BASE}/global/data-sync`,

@@ -1,21 +1,30 @@
 import { PublicOperationError } from "@server/common/public-error"
 import type {
   ModemDeviceInfo,
+  ModemDhcpStaticState,
   ModemDmzRule,
   ModemFirewallLevel,
+  ModemFttrDevice,
+  ModemFttrInfo,
+  ModemLanDevice,
+  ModemLanPort,
   ModemOpticInfo,
   ModemPortMapping,
   ModemSecurityState,
+  ModemTemperatures,
   ModemTestResult,
   ModemWanConnection,
 } from "@shared/api-contract"
 
 const REQUEST_TIMEOUT_MS = 8_000
 
-/** 华为前端 JS 字面量常用 \xNN 转义（如 \x2e、\x3a、\x5f、\x2d）。 */
+/** 华为前端 JS 字面量常用 \xNN 与 \uNNNN 转义（如 \x2e、\x3a、\u534e\u4e3a）。 */
 export const decodeHuaweiJsString = (raw: string): string =>
   raw
     .replaceAll(/\\x([0-9a-fA-F]{2})/g, (_, hex: string) =>
+      String.fromCharCode(Number.parseInt(hex, 16))
+    )
+    .replaceAll(/\\u([0-9a-fA-F]{4})/g, (_, hex: string) =>
       String.fromCharCode(Number.parseInt(hex, 16))
     )
     .replaceAll(/\\(["'\\])/g, "$1")
@@ -52,6 +61,13 @@ const readJsVar = (html: string, name: string): string | null => {
   return match ? decodeHuaweiJsString(match[1] ?? "") : null
 }
 
+const readNumericJsVar = (html: string, name: string): number | null => {
+  const match = html.match(
+    new RegExp(`var\\s+${name}\\s*=\\s*['"]?(\\d+)['"]?`)
+  )
+  return match ? parseOptionalInt(match[1]) : null
+}
+
 const parseOptionalInt = (raw: string | undefined): number | null => {
   if (!raw) return null
   const num = Number.parseInt(raw, 10)
@@ -63,6 +79,34 @@ const extractOntToken = (html: string): string | null => {
   if (match?.[1]) return match[1]
   const alt = html.match(/name="onttoken"[^>]*value="([a-fA-F0-9]+)"/)
   return alt?.[1] ?? null
+}
+
+/** IEEE 802 locally administered bit (bit 1 of first octet) indicates private/random MAC. */
+export const isRandomMacAddress = (mac: string): boolean => {
+  const first = mac.split(":")[0]
+  if (!first) return false
+  const val = Number.parseInt(first, 16)
+  return Number.isFinite(val) && (val & 0x02) !== 0
+}
+
+/** 光功率单位 0.1 μW 转 dBm。 */
+export const uw01ToDbm = (raw: string | undefined): string | null => {
+  const val = Number.parseFloat((raw ?? "").trim())
+  if (!Number.isFinite(val) || val <= 0) return null
+  return (10 * Math.log10(val / 10_000)).toFixed(2)
+}
+
+const combineUint64 = (
+  lowRaw: string | undefined,
+  highRaw: string | undefined
+): string => {
+  try {
+    const low = BigInt((lowRaw ?? "0").trim() || "0")
+    const high = BigInt((highRaw ?? "0").trim() || "0")
+    return (high * 4294967296n + low).toString()
+  } catch {
+    return lowRaw ?? "0"
+  }
 }
 
 const parseLoginPageMeta = (html: string) => ({
@@ -90,12 +134,62 @@ export const parseDeviceInfo = (html: string): ModemDeviceInfo => {
     vendorId: args[5] || "",
     memTotalMb: parseOptionalInt(args[15]),
     flashTotalMb: parseOptionalInt(args[16]),
+    cpuCores: parseOptionalInt(args[17]),
+    cpuFreqMhz: readNumericJsVar(html, "deviceCpuFrequence"),
+  }
+}
+
+const EMPTY_SENSOR = {
+  currentC: null,
+  warnThresholdC: null,
+  alarmThresholdC: null,
+}
+
+export const parseTemperatureInfo = (js: string): ModemTemperatures => {
+  const dataMatch = js.match(/temperatureData\s*=\s*'([^']*)'/)
+  const alarmMatch = js.match(/temperatureAlarmLog\s*=\s*'([^']*)'/)
+  const raw = decodeHuaweiJsString(dataMatch?.[1] ?? "")
+  const re =
+    /soc:(\d+),oneThd:(\d+),two:(\d+),wifi2g:(\d+),oneThd:(\d+),twoThd:(\d+),wifi5g:(\d+),oneThd:(\d+),twoThd:(\d+),optic:(\d+),oneThd:(\d+),twoThd:(\d+)/
+  const m = raw.match(re)
+  if (!m) {
+    return {
+      soc: EMPTY_SENSOR,
+      wifi2g: EMPTY_SENSOR,
+      wifi5g: EMPTY_SENSOR,
+      optic: EMPTY_SENSOR,
+      alarmLog: decodeHuaweiJsString(alarmMatch?.[1] ?? ""),
+    }
+  }
+  return {
+    soc: {
+      currentC: parseOptionalInt(m[1]),
+      warnThresholdC: parseOptionalInt(m[2]),
+      alarmThresholdC: parseOptionalInt(m[3]),
+    },
+    wifi2g: {
+      currentC: parseOptionalInt(m[4]),
+      warnThresholdC: parseOptionalInt(m[5]),
+      alarmThresholdC: parseOptionalInt(m[6]),
+    },
+    wifi5g: {
+      currentC: parseOptionalInt(m[7]),
+      warnThresholdC: parseOptionalInt(m[8]),
+      alarmThresholdC: parseOptionalInt(m[9]),
+    },
+    optic: {
+      currentC: parseOptionalInt(m[10]),
+      warnThresholdC: parseOptionalInt(m[11]),
+      alarmThresholdC: parseOptionalInt(m[12]),
+    },
+    alarmLog: decodeHuaweiJsString(alarmMatch?.[1] ?? ""),
   }
 }
 
 export const parseOpticInfo = (html: string): ModemOpticInfo => {
   const optic = findFirstCallArgs(html, "OpticInfo")
   const stats = findFirstCallArgs(html, "stLinkStats")
+  const olt = findFirstCallArgs(html, "stOLTOpticInfo")
   const ponMode = readJsVar(html, "ontPonMode")
   const normalizePower = (raw: string | undefined): string | null => {
     const val = (raw ?? "").trim()
@@ -110,10 +204,208 @@ export const parseOpticInfo = (html: string): ModemOpticInfo => {
     txPowerUw: normalizePower(optic?.[6]),
     rxPowerUw: normalizePower(optic?.[7]),
     ponMode: ponMode || null,
+    oltBudgetClass: normalizePower(olt?.[1]),
     bytesSent: stats?.[1] || null,
     bytesReceived: stats?.[2] || null,
+    packetsSent: stats?.[3] || null,
+    packetsReceived: stats?.[4] || null,
+    receivedErrNum: stats?.[5] || null,
+    receivedErrRate: stats?.[6] || null,
     lanOpticStatus: null,
   }
+}
+
+export const parseFttrInfo = (
+  userOpticHtml: string,
+  coverHtml: string
+): ModemFttrInfo => {
+  const mainOptic = findFirstCallArgs(userOpticHtml, "UserOpticInfo")
+  const status = readJsVar(userOpticHtml, "opticStatus")
+
+  const rxBySn = new Map<
+    string,
+    { rxDbm: string | null; auth: string | null }
+  >()
+  const authMatch = userOpticHtml.match(/var\s+allApAuth\s*=\s*'([^']*)'/)
+  if (authMatch?.[1]) {
+    try {
+      const parsed = JSON.parse(decodeHuaweiJsString(authMatch[1])) as {
+        List?: Array<{
+          sn?: string
+          dnOptRxPowerDbm?: string
+          authResult?: string
+        }>
+      }
+      for (const item of parsed.List ?? []) {
+        if (!item.sn) continue
+        rxBySn.set(item.sn.toLowerCase(), {
+          rxDbm: uw01ToDbm(item.dnOptRxPowerDbm),
+          auth: item.authResult ?? null,
+        })
+      }
+    } catch {
+      // 忽略无法解析的 JSON 片段
+    }
+  }
+
+  // stApDevice(domain, type, sn, hwversion, swversion, uptime, channel, transmitepower,
+  //   ApOnlineFlag, SupportedRFBand, UplinkType, GhnMacAddr, APMacAddr, ...)
+  const devices: ModemFttrDevice[] = []
+  for (const args of findAllCallArgs(coverHtml, "stApDevice")) {
+    const sn = args[2] ?? ""
+    if (!sn) continue
+    const auth = rxBySn.get(sn.toLowerCase())
+    devices.push({
+      modelName: args[1] || "从光猫",
+      serialNumber: sn,
+      mac: args[12] || args[17] || "",
+      hardwareVersion: args[3] || "",
+      softwareVersion: args[4] || "",
+      uptime: args[5] || "",
+      online: args[8] === "1",
+      bands: args[9] || "",
+      uplinkType: args[10] || "",
+      rxPowerDbm: auth?.rxDbm ?? null,
+      authResult: auth?.auth ?? null,
+    })
+  }
+
+  return {
+    status: status || null,
+    mainTxDbm: uw01ToDbm(mainOptic?.[1]),
+    mainVoltageMv: mainOptic?.[2]
+      ? String(Math.round(Number(mainOptic[2]) / 10))
+      : null,
+    mainTempC: mainOptic?.[3]
+      ? String(Math.round(Number(mainOptic[3]) / 256))
+      : null,
+    mainBiasMa: mainOptic?.[4]
+      ? String(Math.round(Number(mainOptic[4]) / 500))
+      : null,
+    devices,
+  }
+}
+
+const ETH_SPEED_LABELS: Record<string, string> = {
+  "0": "10 Mbps",
+  "1": "100 Mbps",
+  "2": "1000 Mbps",
+  "3": "2500 Mbps",
+  "4": "10000 Mbps",
+  "6": "5000 Mbps",
+}
+
+const ETH_MODE_LABELS: Record<string, string> = {
+  "0": "半双工",
+  "1": "全双工",
+}
+
+export const parseLanPorts = (ethHtml: string): ModemLanPort[] => {
+  const geList = findAllCallArgs(ethHtml, "GEInfo")
+  const statsByPort = new Map<string, { tx: string; rx: string }>()
+  for (const args of findAllCallArgs(ethHtml, "LANStats")) {
+    const portMatch = (args[0] ?? "").match(/LANPort\.(\d+)\./)
+    if (!portMatch?.[1]) continue
+    statsByPort.set(portMatch[1], {
+      tx: combineUint64(args[3], args[4]),
+      rx: combineUint64(args[9], args[10]),
+    })
+  }
+
+  const ports: ModemLanPort[] = []
+  for (const args of geList) {
+    const portMatch = (args[0] ?? "").match(/LANPort\.(\d+)\./)
+    if (!portMatch?.[1]) continue
+    const portKey = portMatch[1]
+    const linked = args[3] === "1"
+    const stats = statsByPort.get(portKey)
+    ports.push({
+      port: Number.parseInt(portKey, 10),
+      linked,
+      speed: linked
+        ? (ETH_SPEED_LABELS[args[2] ?? ""] ?? args[2] ?? "—")
+        : "未连接",
+      mode: linked ? (ETH_MODE_LABELS[args[1] ?? ""] ?? args[1] ?? "—") : "—",
+      txBytes: stats?.tx ?? "0",
+      rxBytes: stats?.rx ?? "0",
+    })
+  }
+  return ports.sort((a, b) => a.port - b.port)
+}
+
+export const parseLanDevices = (userDevHtml: string): ModemLanDevice[] => {
+  const seen = new Set<string>()
+  const rows: ModemLanDevice[] = []
+  for (const args of findAllCallArgs(userDevHtml, "USERDevice")) {
+    if (args.length < 10) continue
+    const ipAddress = args[1] ?? ""
+    const macAddress = (args[2] ?? "").toLowerCase()
+    if (!ipAddress.startsWith("192.168.") || !macAddress) continue
+    const key = `${ipAddress}|${macAddress}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    rows.push({
+      ipAddress,
+      macAddress,
+      online: args[6] === "Online",
+      ipType: args[4] ?? "",
+      port: args[3] ?? "",
+      hostName: args[9] ?? "",
+      brand: args[17] ?? "",
+      isRandomMac: isRandomMacAddress(macAddress),
+      lastChanged: args[19] ?? "",
+    })
+  }
+  return rows.sort((a, b) => {
+    if (a.online !== b.online) return a.online ? -1 : 1
+    if (a.lastChanged !== b.lastChanged) {
+      return b.lastChanged.localeCompare(a.lastChanged)
+    }
+    return a.ipAddress.localeCompare(b.ipAddress, undefined, { numeric: true })
+  })
+}
+
+export const parseDhcpStatic = (
+  dhcpStaticHtml: string,
+  lanDevices: readonly ModemLanDevice[]
+): ModemDhcpStaticState => {
+  const maxCount = readNumericJsVar(dhcpStaticHtml, "maxBindSize") ?? 16
+  const devByMac = new Map<string, ModemLanDevice>()
+  for (const dev of lanDevices) {
+    const prev = devByMac.get(dev.macAddress)
+    if (
+      !prev ||
+      (dev.online && !prev.online) ||
+      (dev.online === prev.online && dev.lastChanged > prev.lastChanged)
+    ) {
+      devByMac.set(dev.macAddress, dev)
+    }
+  }
+
+  const arrayMatch = dhcpStaticHtml.match(
+    /var\s+Dhcps\s*=\s*new\s+Array\([^;]+\);/
+  )
+  const bindings = findAllCallArgs(arrayMatch?.[0] ?? dhcpStaticHtml, "stDhcp")
+    .filter((args) => (args[0] ?? "").includes("DHCPStaticAddress"))
+    .map((args) => {
+      const macAddress = (args[3] ?? "").toLowerCase()
+      const matched = devByMac.get(macAddress)
+      return {
+        domain: args[0] ?? "",
+        enabled: args[1] === "1",
+        ipAddress: args[2] ?? "",
+        macAddress,
+        isRandomMac: isRandomMacAddress(macAddress),
+        hostName: matched?.hostName || null,
+        brand: matched?.brand || null,
+        online: matched ? matched.online : null,
+      }
+    })
+    .sort((a, b) =>
+      a.ipAddress.localeCompare(b.ipAddress, undefined, { numeric: true })
+    )
+
+  return { maxCount, bindings }
 }
 
 const wanInstanceKey = (domain: string): string | null => {

@@ -25,6 +25,14 @@ import {
   CardTitle,
 } from "@freewind-ui/primitives/card"
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@freewind-ui/primitives/dialog"
+import {
   Empty,
   EmptyDescription,
   EmptyHeader,
@@ -48,20 +56,28 @@ import {
   TabsTrigger,
 } from "@freewind-ui/primitives/tabs"
 import type {
+  ModemDhcpStaticBinding,
   ModemFirewallLevel,
+  ModemTemperatureSensor,
   ModemWanConnection,
 } from "@shared/api-contract"
 import {
+  Cable,
   ExternalLink,
   Lightbulb,
+  Pencil,
+  Pin,
+  Plus,
   Power,
   Router,
   ShieldAlert,
   ShieldCheck,
   Signal,
+  Thermometer,
+  Trash2,
   TriangleAlert,
 } from "lucide-react"
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { useModem } from "./queries"
 
 const FIREWALL_LEVEL_LABELS: Record<ModemFirewallLevel, string> = {
@@ -104,10 +120,15 @@ const formatBytes = (raw: string | null): string => {
   return `${value.toFixed(idx === 0 ? 0 : 2)} ${units[idx]}`
 }
 
-const isWeakRxPower = (rxPowerDbm: string | null): boolean => {
-  if (!rxPowerDbm) return false
+const getOpticalRxLevel = (
+  rxPowerDbm: string | null
+): "ok" | "warn" | "critical" => {
+  if (!rxPowerDbm) return "ok"
   const val = Number.parseFloat(rxPowerDbm)
-  return Number.isFinite(val) && val <= -27
+  if (!Number.isFinite(val)) return "ok"
+  if (val <= -27.5) return "critical"
+  if (val <= -26.5) return "warn"
+  return "ok"
 }
 
 const formatTimestamp = (ms: number): string =>
@@ -118,11 +139,63 @@ const formatTimestamp = (ms: number): string =>
     second: "2-digit",
   })
 
+const formatLastChanged = (iso: string): string => {
+  if (!iso) return "—"
+  const ms = Date.parse(iso)
+  if (!Number.isFinite(ms)) return iso
+  return new Date(ms).toLocaleString("zh-CN", {
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  })
+}
+
+const isTempHigh = (sensor: ModemTemperatureSensor): boolean =>
+  sensor.currentC !== null &&
+  sensor.warnThresholdC !== null &&
+  sensor.currentC >= sensor.warnThresholdC
+
+const TemperatureItem = ({
+  label,
+  sensor,
+}: {
+  label: string
+  sensor: ModemTemperatureSensor
+}) => {
+  const high = isTempHigh(sensor)
+  return (
+    <div className="min-w-0">
+      <div className="text-xs text-muted-foreground">{label}</div>
+      <div
+        className={`font-mono text-sm ${high ? "font-semibold text-destructive" : ""}`}
+      >
+        {sensor.currentC !== null ? `${sensor.currentC} ℃` : "—"}
+      </div>
+      {sensor.warnThresholdC !== null || sensor.alarmThresholdC !== null ? (
+        <div className="font-mono text-[11px] text-muted-foreground">
+          阈值 {sensor.warnThresholdC ?? "—"} / {sensor.alarmThresholdC ?? "—"}{" "}
+          ℃
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 type PendingAction =
   | { kind: "reboot" }
   | { kind: "ipv6-fw"; nextEnabled: boolean }
   | { kind: "ipv4-fw"; nextLevel: ModemFirewallLevel }
+  | { kind: "delete-dhcp"; binding: ModemDhcpStaticBinding }
   | null
+
+type DhcpDialogState = {
+  mode: "add" | "edit"
+  domain?: string
+  ipAddress: string
+  macAddress: string
+} | null
 
 const WanCard = ({ item }: { item: ModemWanConnection }) => {
   const connected = item.status === "Connected"
@@ -236,10 +309,16 @@ export const ModemPage = () => {
     securityMutation,
     ledMutation,
     rebootMutation,
+    addDhcpStaticMutation,
+    updateDhcpStaticMutation,
+    deleteDhcpStaticMutation,
     refresh,
   } = useModem()
 
   const [pendingAction, setPendingAction] = useState<PendingAction>(null)
+  const [dhcpDialog, setDhcpDialog] = useState<DhcpDialogState>(null)
+  const [deviceFilter, setDeviceFilter] = useState("")
+  const [onlyOnline, setOnlyOnline] = useState(true)
   const [nameDraft, setNameDraft] = useState<string | null>(null)
   const [baseUrlDraft, setBaseUrlDraft] = useState<string | null>(null)
   const [usernameDraft, setUsernameDraft] = useState<string | null>(null)
@@ -256,10 +335,33 @@ export const ModemPage = () => {
     ledMutation.isPending ||
     rebootMutation.isPending ||
     updateConfigMutation.isPending ||
-    testMutation.isPending
+    testMutation.isPending ||
+    addDhcpStaticMutation.isPending ||
+    updateDhcpStaticMutation.isPending ||
+    deleteDhcpStaticMutation.isPending
 
   const isSuperAdmin = data?.role === "telecomadmin"
-  const weakOptical = isWeakRxPower(data?.optic.rxPowerDbm ?? null)
+  const opticalLevel = getOpticalRxLevel(data?.optic.rxPowerDbm ?? null)
+  const boundMacSet = useMemo(
+    () =>
+      new Set((data?.dhcpStatic.bindings ?? []).map((item) => item.macAddress)),
+    [data?.dhcpStatic.bindings]
+  )
+
+  const filteredDevices = useMemo(() => {
+    const list = data?.lanDevices ?? []
+    const q = deviceFilter.trim().toLowerCase()
+    return list.filter((dev) => {
+      if (onlyOnline && !dev.online) return false
+      if (!q) return true
+      return (
+        dev.ipAddress.includes(q) ||
+        dev.macAddress.includes(q) ||
+        dev.hostName.toLowerCase().includes(q) ||
+        dev.brand.toLowerCase().includes(q)
+      )
+    })
+  }, [data?.lanDevices, deviceFilter, onlyOnline])
 
   const handleSaveConfig = () => {
     if (!name.trim() || !baseUrl.trim() || !username.trim()) return
@@ -289,6 +391,24 @@ export const ModemPage = () => {
     })
   }
 
+  const handleSubmitDhcpDialog = () => {
+    if (!dhcpDialog) return
+    const ipAddress = dhcpDialog.ipAddress.trim()
+    const macAddress = dhcpDialog.macAddress.trim().toLowerCase()
+    if (!ipAddress || !macAddress) return
+    if (dhcpDialog.mode === "add") {
+      addDhcpStaticMutation.mutate(
+        { ipAddress, macAddress },
+        { onSuccess: () => setDhcpDialog(null) }
+      )
+    } else if (dhcpDialog.domain) {
+      updateDhcpStaticMutation.mutate(
+        { domain: dhcpDialog.domain, ipAddress, macAddress, enabled: true },
+        { onSuccess: () => setDhcpDialog(null) }
+      )
+    }
+  }
+
   const handleConfirmAction = () => {
     if (!pendingAction) return
     if (pendingAction.kind === "reboot") {
@@ -301,9 +421,15 @@ export const ModemPage = () => {
       securityMutation.mutate({
         ipv4FirewallLevel: pendingAction.nextLevel,
       })
+    } else if (pendingAction.kind === "delete-dhcp") {
+      deleteDhcpStaticMutation.mutate({ domain: pendingAction.binding.domain })
     }
     setPendingAction(null)
   }
+
+  const dhcpFull =
+    data !== undefined &&
+    data.dhcpStatic.bindings.length >= data.dhcpStatic.maxCount
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -356,6 +482,12 @@ export const ModemPage = () => {
         <Tabs defaultValue="overview" className="flex min-h-0 flex-1 flex-col">
           <TabsList className="w-fit max-w-full overflow-x-auto">
             <TabsTrigger value="overview">概览与控制</TabsTrigger>
+            <TabsTrigger value="dhcp">
+              DHCP 与设备
+              {data
+                ? ` (${data.dhcpStatic.bindings.length}/${data.dhcpStatic.maxCount})`
+                : ""}
+            </TabsTrigger>
             <TabsTrigger value="wan">
               WAN 连接
               {data ? ` (${data.wanConnections.length})` : ""}
@@ -393,13 +525,24 @@ export const ModemPage = () => {
               </Alert>
             ) : data ? (
               <>
-                {weakOptical ? (
-                  <Alert>
+                {opticalLevel !== "ok" ? (
+                  <Alert
+                    variant={
+                      opticalLevel === "critical" ? "destructive" : "default"
+                    }
+                  >
                     <Signal />
-                    <AlertTitle>光功率偏弱提示</AlertTitle>
+                    <AlertTitle>
+                      {opticalLevel === "critical"
+                        ? "入户光功率过弱告警"
+                        : "入户光功率偏弱预警"}
+                    </AlertTitle>
                     <AlertDescription>
-                      当前接收光功率为 {data.optic.rxPowerDbm} dBm（接近 -27 dBm
-                      临界值），如出现偶发掉线或丢包，建议联系装维排查光纤熔接与尾纤弯折。
+                      当前接收光功率为 {data.optic.rxPowerDbm} dBm
+                      {data.optic.oltBudgetClass
+                        ? `（${data.optic.oltBudgetClass} 等级，下限约 -28 dBm）`
+                        : "（下限约 -28 dBm）"}
+                      。若出现掉线或丢包，建议联系装维排查入户尾纤弯折、法兰盘灰尘或分光器衰减。
                     </AlertDescription>
                   </Alert>
                 ) : null}
@@ -407,7 +550,7 @@ export const ModemPage = () => {
                 <section className="grid gap-3 md:grid-cols-2">
                   <Card className="min-w-0">
                     <CardHeader className="pb-2">
-                      <CardTitle className="text-base">设备信息</CardTitle>
+                      <CardTitle className="text-base">设备与硬件</CardTitle>
                       <CardDescription>{data.config.name}</CardDescription>
                     </CardHeader>
                     <CardContent className="grid grid-cols-2 gap-3 text-sm">
@@ -421,10 +564,35 @@ export const ModemPage = () => {
                       </div>
                       <div>
                         <div className="text-xs text-muted-foreground">
+                          CPU 规格
+                        </div>
+                        <div className="font-mono">
+                          {data.device.cpuCores
+                            ? `${data.device.cpuCores} 核`
+                            : "—"}
+                          {data.device.cpuFreqMhz
+                            ? ` @ ${data.device.cpuFreqMhz} MHz`
+                            : ""}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-xs text-muted-foreground">
+                          内存 / 闪存
+                        </div>
+                        <div className="font-mono">
+                          {data.device.memTotalMb ?? "—"} /{" "}
+                          {data.device.flashTotalMb ?? "—"} MB
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-xs text-muted-foreground">
                           接入模式
                         </div>
                         <div className="font-mono">
                           {data.device.accessType || data.optic.ponMode || "—"}
+                          {data.optic.oltBudgetClass
+                            ? ` (${data.optic.oltBudgetClass})`
+                            : ""}
                         </div>
                       </div>
                       <div>
@@ -443,36 +611,19 @@ export const ModemPage = () => {
                       </div>
                       <div>
                         <div className="text-xs text-muted-foreground">
-                          软件版本
+                          软件 / 硬件版本
                         </div>
                         <div className="break-all font-mono text-xs">
-                          {data.device.softwareVersion || "—"}
-                        </div>
-                      </div>
-                      <div>
-                        <div className="text-xs text-muted-foreground">
-                          硬件版本
-                        </div>
-                        <div className="break-all font-mono text-xs">
+                          {data.device.softwareVersion || "—"} ·{" "}
                           {data.device.hardwareVersion || "—"}
                         </div>
                       </div>
                       <div>
                         <div className="text-xs text-muted-foreground">
-                          内核 / 内存
+                          内核 / 编译时间
                         </div>
-                        <div className="font-mono text-xs">
-                          {data.device.sysVersion || "—"}
-                          {data.device.memTotalMb
-                            ? ` · ${data.device.memTotalMb} MB`
-                            : ""}
-                        </div>
-                      </div>
-                      <div>
-                        <div className="text-xs text-muted-foreground">
-                          编译时间
-                        </div>
-                        <div className="font-mono text-xs">
+                        <div className="break-all font-mono text-xs">
+                          {data.device.sysVersion || "—"} ·{" "}
                           {data.device.releaseTime || "—"}
                         </div>
                       </div>
@@ -481,42 +632,57 @@ export const ModemPage = () => {
 
                   <Card className="min-w-0">
                     <CardHeader className="pb-2">
-                      <CardTitle className="text-base">光模块与链路</CardTitle>
+                      <CardTitle className="text-base">
+                        入户光模块与 PON 质量
+                      </CardTitle>
                       <CardDescription>
-                        实时上行 PON 光功率与累计流量
+                        实时外线光纤衰减、误码率与累计流量
                       </CardDescription>
                     </CardHeader>
                     <CardContent className="grid grid-cols-2 gap-3 text-sm">
                       <div>
                         <div className="text-xs text-muted-foreground">
-                          接收光功率 (Rx)
+                          接收光功率 (下行 Rx)
                         </div>
                         <div
-                          className={`font-mono ${weakOptical ? "font-semibold text-amber-600 dark:text-amber-400" : ""}`}
+                          className={`font-mono ${
+                            opticalLevel === "critical"
+                              ? "font-semibold text-destructive"
+                              : opticalLevel === "warn"
+                                ? "font-semibold text-amber-600 dark:text-amber-400"
+                                : ""
+                          }`}
                         >
                           {data.optic.rxPowerDbm
                             ? `${data.optic.rxPowerDbm} dBm`
                             : "—"}
+                          {data.optic.rxPowerUw
+                            ? ` (${data.optic.rxPowerUw}×0.1μW)`
+                            : ""}
                         </div>
                       </div>
                       <div>
                         <div className="text-xs text-muted-foreground">
-                          发送光功率 (Tx)
+                          发送光功率 (上行 Tx)
                         </div>
                         <div className="font-mono">
                           {data.optic.txPowerDbm
                             ? `${data.optic.txPowerDbm} dBm`
                             : "—"}
+                          {data.optic.txPowerUw
+                            ? ` (${data.optic.txPowerUw}×0.1μW)`
+                            : ""}
                         </div>
                       </div>
                       <div>
                         <div className="text-xs text-muted-foreground">
-                          工作温度
+                          接收误码 / 丢包率
                         </div>
                         <div className="font-mono">
-                          {data.optic.temperatureC
-                            ? `${data.optic.temperatureC} ℃`
-                            : "—"}
+                          {data.optic.receivedErrRate || "—"}
+                          {data.optic.receivedErrNum
+                            ? ` (${data.optic.receivedErrNum} 帧)`
+                            : ""}
                         </div>
                       </div>
                       <div>
@@ -571,6 +737,128 @@ export const ModemPage = () => {
                           </span>
                         </div>
                       </div>
+                    </CardContent>
+                  </Card>
+                </section>
+
+                <section className="grid gap-3 md:grid-cols-2">
+                  <Card className="min-w-0">
+                    <CardHeader className="pb-2">
+                      <div className="flex items-center gap-2">
+                        <Thermometer className="size-4" />
+                        <CardTitle className="text-base">
+                          多点温度监控
+                        </CardTitle>
+                      </div>
+                      <CardDescription>
+                        {data.temperatures.alarmLog
+                          ? `历史告警：${data.temperatures.alarmLog}`
+                          : "无历史高温告警记录"}
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                      <TemperatureItem
+                        label="SoC 芯片"
+                        sensor={data.temperatures.soc}
+                      />
+                      <TemperatureItem
+                        label="Wi-Fi 2.4G"
+                        sensor={data.temperatures.wifi2g}
+                      />
+                      <TemperatureItem
+                        label="Wi-Fi 5G"
+                        sensor={data.temperatures.wifi5g}
+                      />
+                      <TemperatureItem
+                        label="光模块"
+                        sensor={data.temperatures.optic}
+                      />
+                    </CardContent>
+                  </Card>
+
+                  <Card className="min-w-0">
+                    <CardHeader className="pb-2">
+                      <div className="flex items-center gap-2">
+                        <Cable className="size-4" />
+                        <CardTitle className="text-base">
+                          FTTR 室内链路与电口
+                        </CardTitle>
+                      </div>
+                      <CardDescription>
+                        主分光口：{data.fttr.status || "—"}
+                        {data.fttr.mainTxDbm
+                          ? ` · Tx ${data.fttr.mainTxDbm} dBm`
+                          : ""}
+                        {data.fttr.mainTempC
+                          ? ` · ${data.fttr.mainTempC} ℃`
+                          : ""}
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="flex flex-col gap-3">
+                      {data.fttr.devices.length > 0 ? (
+                        <div className="flex flex-col gap-2">
+                          {data.fttr.devices.map((ap) => (
+                            <div
+                              key={ap.serialNumber}
+                              className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs"
+                            >
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-1.5 font-medium">
+                                  <span>{ap.modelName}</span>
+                                  <Badge
+                                    variant={
+                                      ap.online ? "secondary" : "outline"
+                                    }
+                                  >
+                                    {ap.online ? "在线" : "离线"}
+                                  </Badge>
+                                  <Badge variant="outline">{ap.bands}</Badge>
+                                </div>
+                                <div className="mt-0.5 break-all font-mono text-muted-foreground">
+                                  {ap.mac} · 在线 {ap.uptime || "—"} ·{" "}
+                                  {ap.softwareVersion}
+                                </div>
+                              </div>
+                              <div className="font-mono text-sm">
+                                {ap.rxPowerDbm
+                                  ? `Rx ${ap.rxPowerDbm} dBm`
+                                  : "—"}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="text-xs text-muted-foreground">
+                          未检测到 FTTR 从光猫
+                        </div>
+                      )}
+
+                      {data.lanPorts.length > 0 ? (
+                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                          {data.lanPorts.map((port) => (
+                            <div
+                              key={port.port}
+                              className="rounded-md border px-2.5 py-1.5 text-xs"
+                            >
+                              <div className="flex items-center justify-between gap-1">
+                                <span className="font-medium">
+                                  LAN{port.port}
+                                </span>
+                                <Badge
+                                  variant={
+                                    port.linked ? "secondary" : "outline"
+                                  }
+                                >
+                                  {port.linked ? "已连" : "空闲"}
+                                </Badge>
+                              </div>
+                              <div className="mt-0.5 font-mono text-muted-foreground">
+                                {port.speed}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : null}
                     </CardContent>
                   </Card>
                 </section>
@@ -748,6 +1036,247 @@ export const ModemPage = () => {
                 </section>
               </>
             ) : null}
+          </TabsContent>
+
+          <TabsContent value="dhcp" className="mt-4 flex flex-col gap-4 pb-6">
+            {overviewQuery.isLoading ? (
+              <Skeleton className="h-48 w-full" />
+            ) : !data ? (
+              <Empty className="border">
+                <EmptyHeader>
+                  <EmptyTitle>暂未读取到光猫数据</EmptyTitle>
+                  <EmptyDescription>
+                    请先刷新或检查光猫连接设置。
+                  </EmptyDescription>
+                </EmptyHeader>
+              </Empty>
+            ) : (
+              <>
+                <section className="flex flex-col gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <h2 className="text-sm font-medium">DHCP 静态绑定</h2>
+                      <Badge variant={dhcpFull ? "secondary" : "outline"}>
+                        {data.dhcpStatic.bindings.length} /{" "}
+                        {data.dhcpStatic.maxCount}
+                      </Badge>
+                    </div>
+                    <Button
+                      size="sm"
+                      disabled={busy || dhcpFull || !isSuperAdmin}
+                      onClick={() =>
+                        setDhcpDialog({
+                          mode: "add",
+                          ipAddress: "192.168.1.",
+                          macAddress: "",
+                        })
+                      }
+                    >
+                      <Plus />
+                      新增绑定
+                    </Button>
+                  </div>
+
+                  {dhcpFull ? (
+                    <Alert>
+                      <TriangleAlert />
+                      <AlertTitle>静态绑定槽位已满</AlertTitle>
+                      <AlertDescription>
+                        当前固件硬上限为 {data.dhcpStatic.maxCount}{" "}
+                        条，如需新增可先删除或直接编辑现有条目。
+                      </AlertDescription>
+                    </Alert>
+                  ) : null}
+
+                  {data.dhcpStatic.bindings.length === 0 ? (
+                    <Empty className="border">
+                      <EmptyHeader>
+                        <EmptyTitle>暂无静态绑定</EmptyTitle>
+                        <EmptyDescription>
+                          点击「新增绑定」或在下方设备列表中一键固定。
+                        </EmptyDescription>
+                      </EmptyHeader>
+                    </Empty>
+                  ) : (
+                    <Card className="min-w-0">
+                      <CardContent className="divide-y p-0">
+                        {data.dhcpStatic.bindings.map((binding) => (
+                          <div
+                            key={binding.domain}
+                            className="flex flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between"
+                          >
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5 text-sm">
+                                <span className="font-mono font-medium">
+                                  {binding.ipAddress}
+                                </span>
+                                <span className="text-muted-foreground">↔</span>
+                                <span className="break-all font-mono text-xs">
+                                  {binding.macAddress}
+                                </span>
+                                {binding.online === true ? (
+                                  <Badge variant="secondary">在线</Badge>
+                                ) : binding.online === false ? (
+                                  <Badge variant="outline">离线</Badge>
+                                ) : null}
+                                {binding.isRandomMac ? (
+                                  <Badge variant="destructive">随机 MAC</Badge>
+                                ) : null}
+                              </div>
+                              {binding.hostName || binding.brand ? (
+                                <div className="mt-0.5 break-all text-xs text-muted-foreground">
+                                  {[binding.hostName, binding.brand]
+                                    .filter(Boolean)
+                                    .join(" · ")}
+                                </div>
+                              ) : null}
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={busy || !isSuperAdmin}
+                                onClick={() =>
+                                  setDhcpDialog({
+                                    mode: "edit",
+                                    domain: binding.domain,
+                                    ipAddress: binding.ipAddress,
+                                    macAddress: binding.macAddress,
+                                  })
+                                }
+                              >
+                                <Pencil />
+                                修改
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={busy || !isSuperAdmin}
+                                onClick={() =>
+                                  setPendingAction({
+                                    kind: "delete-dhcp",
+                                    binding,
+                                  })
+                                }
+                              >
+                                <Trash2 />
+                                删除
+                              </Button>
+                            </div>
+                          </div>
+                        ))}
+                      </CardContent>
+                    </Card>
+                  )}
+                </section>
+
+                <section className="flex flex-col gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-sm font-medium">
+                      局域网设备（{filteredDevices.length}）
+                    </h2>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Input
+                        value={deviceFilter}
+                        onChange={(event) =>
+                          setDeviceFilter(event.target.value)
+                        }
+                        placeholder="搜索 IP / MAC / 主机名"
+                        className="w-52"
+                      />
+                      <div className="flex items-center gap-1.5 text-xs">
+                        <Switch
+                          id="modem-only-online"
+                          checked={onlyOnline}
+                          onCheckedChange={(checked) =>
+                            setOnlyOnline(Boolean(checked))
+                          }
+                        />
+                        <Label htmlFor="modem-only-online">仅在线</Label>
+                      </div>
+                    </div>
+                  </div>
+
+                  {filteredDevices.length === 0 ? (
+                    <Empty className="border">
+                      <EmptyHeader>
+                        <EmptyTitle>没有匹配的设备</EmptyTitle>
+                        <EmptyDescription>
+                          可关闭「仅在线」或清空搜索条件查看历史设备。
+                        </EmptyDescription>
+                      </EmptyHeader>
+                    </Empty>
+                  ) : (
+                    <Card className="min-w-0">
+                      <CardContent className="divide-y p-0">
+                        {filteredDevices.slice(0, 60).map((dev) => {
+                          const isBound = boundMacSet.has(dev.macAddress)
+                          return (
+                            <div
+                              key={`${dev.ipAddress}-${dev.macAddress}`}
+                              className="flex flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between"
+                            >
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-1.5 text-sm">
+                                  <span className="font-mono font-medium">
+                                    {dev.ipAddress}
+                                  </span>
+                                  <span className="break-all font-mono text-xs text-muted-foreground">
+                                    {dev.macAddress}
+                                  </span>
+                                  <Badge
+                                    variant={
+                                      dev.online ? "secondary" : "outline"
+                                    }
+                                  >
+                                    {dev.online ? "在线" : "离线"}
+                                  </Badge>
+                                  {isBound ? (
+                                    <Badge variant="outline">已固定</Badge>
+                                  ) : null}
+                                  {dev.isRandomMac ? (
+                                    <Badge variant="destructive">
+                                      随机 MAC
+                                    </Badge>
+                                  ) : null}
+                                </div>
+                                <div className="mt-0.5 break-all text-xs text-muted-foreground">
+                                  {[
+                                    dev.hostName || "未命名",
+                                    dev.brand,
+                                    dev.ipType,
+                                    formatLastChanged(dev.lastChanged),
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" · ")}
+                                </div>
+                              </div>
+                              {!isBound ? (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={busy || dhcpFull || !isSuperAdmin}
+                                  onClick={() =>
+                                    setDhcpDialog({
+                                      mode: "add",
+                                      ipAddress: dev.ipAddress,
+                                      macAddress: dev.macAddress,
+                                    })
+                                  }
+                                >
+                                  <Pin />
+                                  固定
+                                </Button>
+                              ) : null}
+                            </div>
+                          )
+                        })}
+                      </CardContent>
+                    </Card>
+                  )}
+                </section>
+              </>
+            )}
           </TabsContent>
 
           <TabsContent value="wan" className="mt-4 flex flex-col gap-3 pb-6">
@@ -928,6 +1457,78 @@ export const ModemPage = () => {
         </Tabs>
       </div>
 
+      <Dialog
+        open={dhcpDialog !== null}
+        onOpenChange={(open) => {
+          if (!open) setDhcpDialog(null)
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {dhcpDialog?.mode === "edit"
+                ? "修改 DHCP 静态绑定"
+                : "新增 DHCP 静态绑定"}
+            </DialogTitle>
+            <DialogDescription>
+              填写固定 IPv4 地址与设备真实 MAC 地址；修改后在设备上重连 Wi-Fi
+              生效。
+            </DialogDescription>
+          </DialogHeader>
+          {dhcpDialog ? (
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-1">
+                <Label htmlFor="modem-dhcp-ip">IPv4 地址</Label>
+                <Input
+                  id="modem-dhcp-ip"
+                  value={dhcpDialog.ipAddress}
+                  onChange={(event) =>
+                    setDhcpDialog({
+                      ...dhcpDialog,
+                      ipAddress: event.target.value,
+                    })
+                  }
+                  placeholder="192.168.1.87"
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <Label htmlFor="modem-dhcp-mac">MAC 地址</Label>
+                <Input
+                  id="modem-dhcp-mac"
+                  value={dhcpDialog.macAddress}
+                  onChange={(event) =>
+                    setDhcpDialog({
+                      ...dhcpDialog,
+                      macAddress: event.target.value,
+                    })
+                  }
+                  placeholder="74:81:14:5a:50:bd"
+                />
+              </div>
+            </div>
+          ) : null}
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setDhcpDialog(null)}
+              disabled={busy}
+            >
+              取消
+            </Button>
+            <Button
+              onClick={handleSubmitDhcpDialog}
+              disabled={
+                busy ||
+                !dhcpDialog?.ipAddress.trim() ||
+                !dhcpDialog?.macAddress.trim()
+              }
+            >
+              {dhcpDialog?.mode === "edit" ? "保存修改" : "添加绑定"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <AlertDialog
         open={pendingAction !== null}
         onOpenChange={(open) => {
@@ -939,24 +1540,28 @@ export const ModemPage = () => {
             <AlertDialogTitle>
               {pendingAction?.kind === "reboot"
                 ? "确认重启光猫？"
-                : pendingAction?.kind === "ipv6-fw"
-                  ? pendingAction.nextEnabled
-                    ? "确认开启 IPv6 防火墙？"
-                    : "确认关闭 IPv6 防火墙？"
-                  : pendingAction?.kind === "ipv4-fw"
-                    ? `确认将 IPv4 防火墙设为「${FIREWALL_LEVEL_LABELS[pendingAction.nextLevel]}」？`
-                    : ""}
+                : pendingAction?.kind === "delete-dhcp"
+                  ? `确认删除 ${pendingAction.binding.ipAddress} 绑定？`
+                  : pendingAction?.kind === "ipv6-fw"
+                    ? pendingAction.nextEnabled
+                      ? "确认开启 IPv6 防火墙？"
+                      : "确认关闭 IPv6 防火墙？"
+                    : pendingAction?.kind === "ipv4-fw"
+                      ? `确认将 IPv4 防火墙设为「${FIREWALL_LEVEL_LABELS[pendingAction.nextLevel]}」？`
+                      : ""}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {pendingAction?.kind === "reboot"
                 ? "重启后全家宽带、IPTV 与 Wi-Fi 将中断约 1～2 分钟，请确认当前没有关键任务依赖外网连接。"
-                : pendingAction?.kind === "ipv6-fw"
-                  ? pendingAction.nextEnabled
-                    ? "开启后光猫会拦截外网主动发起的 IPv6 入站连接。"
-                    : "关闭后具备公网 IPv6 地址的内网设备将可直接被外网访问，请确保软路由与各主机防火墙规则正确。"
-                  : pendingAction?.kind === "ipv4-fw"
-                    ? "修改会立即下发到光猫并生效，如设置错误可能影响入站或局域网访问策略。"
-                    : ""}
+                : pendingAction?.kind === "delete-dhcp"
+                  ? `将移除 ${pendingAction.binding.ipAddress} ↔ ${pendingAction.binding.macAddress} 的静态绑定，释放 1 个槽位。`
+                  : pendingAction?.kind === "ipv6-fw"
+                    ? pendingAction.nextEnabled
+                      ? "开启后光猫会拦截外网主动发起的 IPv6 入站连接。"
+                      : "关闭后具备公网 IPv6 地址的内网设备将可直接被外网访问，请确保软路由与各主机防火墙规则正确。"
+                    : pendingAction?.kind === "ipv4-fw"
+                      ? "修改会立即下发到光猫并生效，如设置错误可能影响入站或局域网访问策略。"
+                      : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -964,11 +1569,13 @@ export const ModemPage = () => {
             <AlertDialogAction onClick={handleConfirmAction}>
               {pendingAction?.kind === "reboot"
                 ? "重启光猫"
-                : pendingAction?.kind === "ipv6-fw"
-                  ? pendingAction.nextEnabled
-                    ? "开启"
-                    : "关闭"
-                  : "确认修改"}
+                : pendingAction?.kind === "delete-dhcp"
+                  ? "删除"
+                  : pendingAction?.kind === "ipv6-fw"
+                    ? pendingAction.nextEnabled
+                      ? "开启"
+                      : "关闭"
+                    : "确认修改"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

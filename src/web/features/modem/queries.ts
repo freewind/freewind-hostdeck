@@ -1,4 +1,6 @@
 import {
+  addModemDhcpStatic,
+  deleteModemDhcpStatic,
   fetchModemConfig,
   fetchModemOverview,
   rebootModem,
@@ -6,6 +8,7 @@ import {
   setModemSecurity,
   testModemConnection,
   updateModemConfig,
+  updateModemDhcpStatic,
 } from "@shared/client-api"
 import { describeError } from "@shared/format"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -83,6 +86,33 @@ export const useModem = () => {
     onError: (error) => toast.error(describeError(error)),
   })
 
+  const addDhcpStaticMutation = useMutation({
+    mutationFn: addModemDhcpStatic,
+    onSuccess: (result) => {
+      toast.success(result.message)
+      void queryClient.invalidateQueries({ queryKey: modemKeys.overview })
+    },
+    onError: (error) => toast.error(describeError(error)),
+  })
+
+  const updateDhcpStaticMutation = useMutation({
+    mutationFn: updateModemDhcpStatic,
+    onSuccess: (result) => {
+      toast.success(result.message)
+      void queryClient.invalidateQueries({ queryKey: modemKeys.overview })
+    },
+    onError: (error) => toast.error(describeError(error)),
+  })
+
+  const deleteDhcpStaticMutation = useMutation({
+    mutationFn: deleteModemDhcpStatic,
+    onSuccess: (result) => {
+      toast.success(result.message)
+      void queryClient.invalidateQueries({ queryKey: modemKeys.overview })
+    },
+    onError: (error) => toast.error(describeError(error)),
+  })
+
   return {
     overviewQuery,
     configQuery,
@@ -91,6 +121,9 @@ export const useModem = () => {
     securityMutation,
     ledMutation,
     rebootMutation,
+    addDhcpStaticMutation,
+    updateDhcpStaticMutation,
+    deleteDhcpStaticMutation,
     refresh,
   }
 }

@@ -1,5 +1,7 @@
 import type {
   ActionResponse,
+  AddModemDhcpStaticBody,
+  DeleteModemDhcpStaticBody,
   ModemConfigView,
   ModemOverview,
   ModemTestResult,
@@ -7,6 +9,7 @@ import type {
   SetModemSecurityBody,
   TestModemConnectionBody,
   UpdateModemConfigBody,
+  UpdateModemDhcpStaticBody,
 } from "@shared/api-contract"
 import { createDomainClient, unwrapResponse } from "./client"
 
@@ -48,3 +51,24 @@ export const setModemLed = async (
 
 export const rebootModem = async (): Promise<ActionResponse> =>
   unwrapResponse<ActionResponse>(await modemApi.api.modem.reboot.$post())
+
+export const addModemDhcpStatic = async (
+  input: AddModemDhcpStaticBody
+): Promise<ActionResponse> =>
+  unwrapResponse<ActionResponse>(
+    await modemApi.api.modem["dhcp-static"].$post({ json: input })
+  )
+
+export const updateModemDhcpStatic = async (
+  input: UpdateModemDhcpStaticBody
+): Promise<ActionResponse> =>
+  unwrapResponse<ActionResponse>(
+    await modemApi.api.modem["dhcp-static"].$put({ json: input })
+  )
+
+export const deleteModemDhcpStatic = async (
+  input: DeleteModemDhcpStaticBody
+): Promise<ActionResponse> =>
+  unwrapResponse<ActionResponse>(
+    await modemApi.api.modem["dhcp-static"].delete.$post({ json: input })
+  )

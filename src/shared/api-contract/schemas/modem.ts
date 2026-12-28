@@ -3,6 +3,12 @@ import { z } from "@hono/zod-openapi"
 export const MODEM_FIREWALL_LEVELS = ["off", "on", "dos"] as const
 export type ModemFirewallLevel = (typeof MODEM_FIREWALL_LEVELS)[number]
 
+const IPV4_REGEX =
+  /^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/
+const MAC_REGEX = /^[0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){5}$/
+const DHCP_STATIC_DOMAIN_REGEX =
+  /^InternetGatewayDevice\.LANDevice\.1\.LANHostConfigManagement\.DHCPStaticAddress\.\d+$/
+
 export const ModemConfigViewSchema = z.object({
   name: z.string(),
   baseUrl: z.string(),
@@ -64,6 +70,22 @@ export const ModemDeviceInfoSchema = z.object({
   vendorId: z.string(),
   memTotalMb: z.number().nullable(),
   flashTotalMb: z.number().nullable(),
+  cpuCores: z.number().int().nullable(),
+  cpuFreqMhz: z.number().int().nullable(),
+})
+
+export const ModemTemperatureSensorSchema = z.object({
+  currentC: z.number().nullable(),
+  warnThresholdC: z.number().nullable(),
+  alarmThresholdC: z.number().nullable(),
+})
+
+export const ModemTemperaturesSchema = z.object({
+  soc: ModemTemperatureSensorSchema,
+  wifi2g: ModemTemperatureSensorSchema,
+  wifi5g: ModemTemperatureSensorSchema,
+  optic: ModemTemperatureSensorSchema,
+  alarmLog: z.string(),
 })
 
 export const ModemOpticInfoSchema = z.object({
@@ -75,9 +97,46 @@ export const ModemOpticInfoSchema = z.object({
   temperatureC: z.string().nullable(),
   biasMa: z.string().nullable(),
   ponMode: z.string().nullable(),
+  oltBudgetClass: z.string().nullable(),
   bytesSent: z.string().nullable(),
   bytesReceived: z.string().nullable(),
+  packetsSent: z.string().nullable(),
+  packetsReceived: z.string().nullable(),
+  receivedErrNum: z.string().nullable(),
+  receivedErrRate: z.string().nullable(),
   lanOpticStatus: z.string().nullable(),
+})
+
+export const ModemFttrDeviceSchema = z.object({
+  modelName: z.string(),
+  serialNumber: z.string(),
+  mac: z.string(),
+  hardwareVersion: z.string(),
+  softwareVersion: z.string(),
+  uptime: z.string(),
+  online: z.boolean(),
+  bands: z.string(),
+  uplinkType: z.string(),
+  rxPowerDbm: z.string().nullable(),
+  authResult: z.string().nullable(),
+})
+
+export const ModemFttrInfoSchema = z.object({
+  status: z.string().nullable(),
+  mainTxDbm: z.string().nullable(),
+  mainTempC: z.string().nullable(),
+  mainVoltageMv: z.string().nullable(),
+  mainBiasMa: z.string().nullable(),
+  devices: z.array(ModemFttrDeviceSchema),
+})
+
+export const ModemLanPortSchema = z.object({
+  port: z.number().int(),
+  linked: z.boolean(),
+  speed: z.string(),
+  mode: z.string(),
+  txBytes: z.string(),
+  rxBytes: z.string(),
 })
 
 export const ModemWanIpv6Schema = z.object({
@@ -139,6 +198,34 @@ export const ModemPortMappingSchema = z.object({
   internalPort: z.string(),
 })
 
+export const ModemDhcpStaticBindingSchema = z.object({
+  domain: z.string(),
+  enabled: z.boolean(),
+  ipAddress: z.string(),
+  macAddress: z.string(),
+  isRandomMac: z.boolean(),
+  hostName: z.string().nullable(),
+  brand: z.string().nullable(),
+  online: z.boolean().nullable(),
+})
+
+export const ModemDhcpStaticStateSchema = z.object({
+  maxCount: z.number().int(),
+  bindings: z.array(ModemDhcpStaticBindingSchema),
+})
+
+export const ModemLanDeviceSchema = z.object({
+  ipAddress: z.string(),
+  macAddress: z.string(),
+  online: z.boolean(),
+  ipType: z.string(),
+  port: z.string(),
+  hostName: z.string(),
+  brand: z.string(),
+  isRandomMac: z.boolean(),
+  lastChanged: z.string(),
+})
+
 export const ModemOverviewSchema = z.object({
   sampledAt: z.number(),
   role: z.enum(["telecomadmin", "useradmin", "unknown"]),
@@ -146,11 +233,16 @@ export const ModemOverviewSchema = z.object({
   area: z.string(),
   config: ModemConfigViewSchema,
   device: ModemDeviceInfoSchema,
+  temperatures: ModemTemperaturesSchema,
   optic: ModemOpticInfoSchema,
+  fttr: ModemFttrInfoSchema,
+  lanPorts: z.array(ModemLanPortSchema),
   wanConnections: z.array(ModemWanConnectionSchema),
   security: ModemSecurityStateSchema,
   dmzRules: z.array(ModemDmzRuleSchema),
   portMappings: z.array(ModemPortMappingSchema),
+  dhcpStatic: ModemDhcpStaticStateSchema,
+  lanDevices: z.array(ModemLanDeviceSchema),
 })
 
 export const SetModemSecurityBodySchema = z.object({
@@ -162,6 +254,40 @@ export const SetModemLedBodySchema = z.object({
   mode: z.enum(["on", "off"]),
 })
 
+export const AddModemDhcpStaticBodySchema = z.object({
+  ipAddress: z
+    .string()
+    .trim()
+    .regex(IPV4_REGEX, "请输入合法的 IPv4 地址（例如 192.168.1.50）"),
+  macAddress: z
+    .string()
+    .trim()
+    .regex(MAC_REGEX, "请输入合法的 MAC 地址（例如 30:56:0f:09:38:2d）"),
+})
+
+export const UpdateModemDhcpStaticBodySchema = z.object({
+  domain: z
+    .string()
+    .trim()
+    .regex(DHCP_STATIC_DOMAIN_REGEX, "无效的 DHCP 静态绑定标识"),
+  ipAddress: z
+    .string()
+    .trim()
+    .regex(IPV4_REGEX, "请输入合法的 IPv4 地址（例如 192.168.1.50）"),
+  macAddress: z
+    .string()
+    .trim()
+    .regex(MAC_REGEX, "请输入合法的 MAC 地址（例如 30:56:0f:09:38:2d）"),
+  enabled: z.boolean().optional(),
+})
+
+export const DeleteModemDhcpStaticBodySchema = z.object({
+  domain: z
+    .string()
+    .trim()
+    .regex(DHCP_STATIC_DOMAIN_REGEX, "无效的 DHCP 静态绑定标识"),
+})
+
 export type ModemConfigView = z.infer<typeof ModemConfigViewSchema>
 export type UpdateModemConfigBody = z.infer<typeof UpdateModemConfigBodySchema>
 export type TestModemConnectionBody = z.infer<
@@ -169,11 +295,32 @@ export type TestModemConnectionBody = z.infer<
 >
 export type ModemTestResult = z.infer<typeof ModemTestResultSchema>
 export type ModemDeviceInfo = z.infer<typeof ModemDeviceInfoSchema>
+export type ModemTemperatureSensor = z.infer<
+  typeof ModemTemperatureSensorSchema
+>
+export type ModemTemperatures = z.infer<typeof ModemTemperaturesSchema>
 export type ModemOpticInfo = z.infer<typeof ModemOpticInfoSchema>
+export type ModemFttrDevice = z.infer<typeof ModemFttrDeviceSchema>
+export type ModemFttrInfo = z.infer<typeof ModemFttrInfoSchema>
+export type ModemLanPort = z.infer<typeof ModemLanPortSchema>
 export type ModemWanConnection = z.infer<typeof ModemWanConnectionSchema>
 export type ModemSecurityState = z.infer<typeof ModemSecurityStateSchema>
 export type ModemDmzRule = z.infer<typeof ModemDmzRuleSchema>
 export type ModemPortMapping = z.infer<typeof ModemPortMappingSchema>
+export type ModemDhcpStaticBinding = z.infer<
+  typeof ModemDhcpStaticBindingSchema
+>
+export type ModemDhcpStaticState = z.infer<typeof ModemDhcpStaticStateSchema>
+export type ModemLanDevice = z.infer<typeof ModemLanDeviceSchema>
 export type ModemOverview = z.infer<typeof ModemOverviewSchema>
 export type SetModemSecurityBody = z.infer<typeof SetModemSecurityBodySchema>
 export type SetModemLedBody = z.infer<typeof SetModemLedBodySchema>
+export type AddModemDhcpStaticBody = z.infer<
+  typeof AddModemDhcpStaticBodySchema
+>
+export type UpdateModemDhcpStaticBody = z.infer<
+  typeof UpdateModemDhcpStaticBodySchema
+>
+export type DeleteModemDhcpStaticBody = z.infer<
+  typeof DeleteModemDhcpStaticBodySchema
+>

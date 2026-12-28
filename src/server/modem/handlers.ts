@@ -1,11 +1,14 @@
 import { createDomainApp, respondPublicError } from "@server/common/hono"
 import { modemRoutes } from "@shared/api-contract/routes/modem"
 import {
+  addModemDhcpStaticService,
+  deleteModemDhcpStaticService,
   fetchModemOverviewFromDevice,
   rebootModemService,
   setModemLedService,
   setModemSecurityService,
   testModemConnectionService,
+  updateModemDhcpStaticService,
 } from "./service"
 import { getModemStore, type ModemStore, toModemConfigView } from "./store"
 
@@ -63,6 +66,36 @@ export const createModemApp = (store: ModemStore = getModemStore()) =>
     .openapi(modemRoutes.reboot, async (c) => {
       try {
         return c.json(await rebootModemService(store), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(modemRoutes.addDhcpStatic, async (c) => {
+      try {
+        return c.json(
+          await addModemDhcpStaticService(store, c.req.valid("json")),
+          200
+        )
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(modemRoutes.updateDhcpStatic, async (c) => {
+      try {
+        return c.json(
+          await updateModemDhcpStaticService(store, c.req.valid("json")),
+          200
+        )
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(modemRoutes.deleteDhcpStatic, async (c) => {
+      try {
+        return c.json(
+          await deleteModemDhcpStaticService(store, c.req.valid("json")),
+          200
+        )
       } catch (error) {
         return respondPublicError(c, error)
       }
