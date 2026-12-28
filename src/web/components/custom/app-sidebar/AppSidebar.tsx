@@ -1,11 +1,14 @@
 import { EdgeSwipe } from "@freewind-ui/components/edge-swipe"
+import { Button } from "@freewind-ui/primitives/button"
 import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@freewind-ui/primitives/collapsible"
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@freewind-ui/primitives/dropdown-menu"
 import { Highlight } from "@freewind-ui/primitives/highlight"
 import { Input } from "@freewind-ui/primitives/input"
+import { Separator } from "@freewind-ui/primitives/separator"
 import {
   Sidebar,
   SidebarContent,
@@ -17,10 +20,12 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@freewind-ui/primitives/sidebar"
-import type { FeatureCapability, GlobalMenuLayout } from "@shared/api-contract"
+import type { GlobalMenuLayout } from "@shared/api-contract"
 import {
   FEATURE_LABELS,
   type FeatureKey,
+  type FeaturePlatform,
+  isFeatureSupportedOnPlatform,
   normalizeMenuLayout,
 } from "@shared/features"
 import {
@@ -32,7 +37,6 @@ import {
   Cable,
   CalendarClock,
   ChartLine,
-  ChevronRight,
   CircuitBoard,
   Container,
   Cpu,
@@ -48,6 +52,7 @@ import {
   type LucideIcon,
   MessagesSquare,
   MonitorCheck,
+  MoreHorizontal,
   Network,
   Package,
   Phone,
@@ -61,6 +66,7 @@ import {
   Smartphone,
   Sparkles,
   Store,
+  Trash2,
   Users,
   Wifi,
   Wrench,
@@ -71,9 +77,6 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from "react"
 /** 功能菜单的唯一清单引用自 @shared/features。 */
 export type { FeatureKey }
 
-/** 全局统一三组：常用（常驻不折叠）、不常用（默认折叠）、不可用（按当前主机探测自动归集）。 */
-export type SidebarGroupId = "pinned" | "other" | "unavailable"
-
 export type FeatureItem = {
   key: FeatureKey
   label: string
@@ -81,35 +84,8 @@ export type FeatureItem = {
   keywords: string[]
 }
 
-const SIDEBAR_GROUPS_STORAGE_KEY = "hostdeck.sidebar-collapsed"
-
-const readStoredCollapsedGroups = (): SidebarGroupId[] => {
-  const defaults: SidebarGroupId[] = ["other", "unavailable"]
-  if (typeof window === "undefined") return defaults
-  try {
-    const raw = window.localStorage.getItem(SIDEBAR_GROUPS_STORAGE_KEY)
-    if (!raw) return defaults
-    const parsed: unknown = JSON.parse(raw)
-    if (!Array.isArray(parsed)) return defaults
-    return parsed.filter(
-      (id): id is SidebarGroupId => id === "other" || id === "unavailable"
-    )
-  } catch {
-    return defaults
-  }
-}
-
-const saveStoredCollapsedGroups = (groups: SidebarGroupId[]): void => {
-  if (typeof window === "undefined") return
-  try {
-    window.localStorage.setItem(
-      SIDEBAR_GROUPS_STORAGE_KEY,
-      JSON.stringify(groups)
-    )
-  } catch {
-    // ignore
-  }
-}
+const compareFeatureLabel = (a: FeatureItem, b: FeatureItem): number =>
+  a.label.localeCompare(b.label, "zh-Hans-CN", { sensitivity: "base" })
 
 export const SIDEBAR_FEATURES: readonly FeatureItem[] = [
   {
@@ -589,14 +565,18 @@ export const SIDEBAR_FEATURE_BY_KEY = new Map<FeatureKey, FeatureItem>(
 type AppSidebarProps = {
   active: FeatureKey
   onSelect: (key: FeatureKey) => void
-  /** 当前主机启用的功能集合；缺省时视为全部可用。 */
+  /** 当前主机所属平台类型（主机 / Android）；用于过滤仅特定平台可见的菜单项。 */
+  platform?: FeaturePlatform
+  /** 当前主机启用的功能集合；缺省时视为仅按平台过滤。 */
   enabledFeatures?: ReadonlySet<FeatureKey>
-  /** 当前主机的完整功能能力列表（用于「不可用」组展示原因）。 */
-  featureCapabilities?: readonly FeatureCapability[]
-  /** 全局统一菜单分组与顺序（来自 /api/global/menu-layout）。 */
+  /** 全局同步的最近使用列表（来自 /api/global/menu-layout）。 */
   menuLayout?: GlobalMenuLayout
+  /** 从最近使用列表中移除某一项。 */
+  onRemoveRecent?: (key: FeatureKey) => void
   /** 主机切换区，显示在 logo 下方 */
   hostSlot?: ReactNode
+  /** 当前主机工具栏插槽，紧贴搜索框下方、菜单上方 */
+  toolbarSlot?: ReactNode
   /** 侧边栏底部工具条插槽 */
   footerSlot?: ReactNode
 }
@@ -604,17 +584,16 @@ type AppSidebarProps = {
 export const AppSidebar = ({
   active,
   onSelect,
+  platform = "host",
   enabledFeatures,
-  featureCapabilities,
   menuLayout,
+  onRemoveRecent,
   hostSlot,
+  toolbarSlot,
   footerSlot,
 }: AppSidebarProps) => {
   const { isMobile, openMobile, setOpenMobile } = useSidebar()
   const [searchQuery, setSearchQuery] = useState("")
-  const [collapsedGroups, setCollapsedGroups] = useState<SidebarGroupId[]>(
-    readStoredCollapsedGroups
-  )
   const searchInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -626,21 +605,12 @@ export const AppSidebar = ({
   const trimmedQuery = searchQuery.trim().toLowerCase()
   const searching = trimmedQuery.length > 0
 
-  const capabilityMap = useMemo(() => {
-    const map = new Map<FeatureKey, FeatureCapability>()
-    for (const cap of featureCapabilities ?? []) {
-      map.set(cap.key, cap)
-    }
-    return map
-  }, [featureCapabilities])
-
   const normalizedLayout = useMemo(
     () =>
       normalizeMenuLayout(
         menuLayout
           ? {
-              pinned: menuLayout.pinned,
-              other: menuLayout.other,
+              recent: menuLayout.recent,
               updatedAt: menuLayout.updatedAt,
             }
           : undefined
@@ -648,66 +618,47 @@ export const AppSidebar = ({
     [menuLayout]
   )
 
-  const { pinnedItems, otherItems, unavailableItems } = useMemo(() => {
-    const pinned: FeatureItem[] = []
-    const other: FeatureItem[] = []
-    const unavailable: FeatureItem[] = []
-
-    const pushItem = (key: FeatureKey, target: FeatureItem[]) => {
-      const item = SIDEBAR_FEATURE_BY_KEY.get(key)
-      if (!item) return
+  const { recentItems, otherItems } = useMemo(() => {
+    const isVisible = (item: FeatureItem): boolean => {
+      if (!isFeatureSupportedOnPlatform(item.key, platform)) return false
+      if (enabledFeatures && !enabledFeatures.has(item.key)) return false
       if (
         trimmedQuery.length > 0 &&
         !item.label.toLowerCase().includes(trimmedQuery) &&
         !item.key.toLowerCase().includes(trimmedQuery) &&
         !item.keywords.some((kw) => kw.toLowerCase().includes(trimmedQuery))
       ) {
-        return
+        return false
       }
-      if (!enabledFeatures || enabledFeatures.has(key)) {
-        target.push(item)
-      } else {
-        unavailable.push(item)
-      }
+      return true
     }
 
-    for (const key of normalizedLayout.pinned) {
-      pushItem(key, pinned)
+    const recent: FeatureItem[] = []
+    const recentKeys = new Set<FeatureKey>()
+
+    for (const key of normalizedLayout.recent) {
+      const item = SIDEBAR_FEATURE_BY_KEY.get(key)
+      if (!item || !isVisible(item)) continue
+      recent.push(item)
+      recentKeys.add(key)
     }
-    for (const key of normalizedLayout.other) {
-      pushItem(key, other)
-    }
+
+    const other = SIDEBAR_FEATURES.filter(
+      (item) => !recentKeys.has(item.key) && isVisible(item)
+    ).sort(compareFeatureLabel)
 
     return {
-      pinnedItems: pinned,
+      recentItems: recent,
       otherItems: other,
-      unavailableItems: unavailable,
     }
-  }, [normalizedLayout, enabledFeatures, trimmedQuery])
-
-  const toggleGroup = (groupId: "other" | "unavailable"): void => {
-    setCollapsedGroups((prev) => {
-      const next = prev.includes(groupId)
-        ? prev.filter((id) => id !== groupId)
-        : [...prev, groupId]
-      saveStoredCollapsedGroups(next)
-      return next
-    })
-  }
+  }, [normalizedLayout, platform, enabledFeatures, trimmedQuery])
 
   const handleSelectFeature = (key: FeatureKey): void => {
     onSelect(key)
     if (isMobile) setOpenMobile(false)
   }
 
-  const activeInOther = otherItems.some((item) => item.key === active)
-  const otherExpanded =
-    searching || activeInOther || !collapsedGroups.includes("other")
-  const unavailableExpanded =
-    searching || !collapsedGroups.includes("unavailable")
-
-  const totalMatches =
-    pinnedItems.length + otherItems.length + unavailableItems.length
+  const totalMatches = recentItems.length + otherItems.length
 
   return (
     <>
@@ -747,6 +698,8 @@ export const AppSidebar = ({
           />
         </SidebarHeader>
 
+        {toolbarSlot}
+
         <SidebarContent>
           {searching && totalMatches === 0 ? (
             <div className="px-4 py-6 text-center text-xs text-muted-foreground">
@@ -754,12 +707,71 @@ export const AppSidebar = ({
             </div>
           ) : null}
 
-          {/* 1. 常用组：常驻展开，不提供折叠功能 */}
-          {pinnedItems.length > 0 ? (
+          {recentItems.length > 0 ? (
             <SidebarGroup>
-              <SidebarGroupLabel>常用</SidebarGroupLabel>
+              <SidebarGroupLabel>最近使用</SidebarGroupLabel>
               <SidebarMenu>
-                {pinnedItems.map((feature) => (
+                {recentItems.map((feature) => (
+                  <SidebarMenuItem
+                    key={feature.key}
+                    className="flex items-center gap-0.5"
+                  >
+                    <SidebarMenuButton
+                      isActive={active === feature.key}
+                      tooltip={feature.label}
+                      className="min-w-0 flex-1"
+                      onClick={() => handleSelectFeature(feature.key)}
+                    >
+                      <feature.icon />
+                      <Highlight query={searchQuery} inheritColor>
+                        {feature.label}
+                      </Highlight>
+                    </SidebarMenuButton>
+                    {onRemoveRecent ? (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger
+                          render={
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              className="shrink-0 text-muted-foreground hover:text-foreground"
+                              aria-label={`${feature.label}操作菜单`}
+                              title={`${feature.label}操作菜单`}
+                              onClick={(event) => event.stopPropagation()}
+                            >
+                              <MoreHorizontal aria-hidden="true" />
+                            </Button>
+                          }
+                        />
+                        <DropdownMenuContent align="end" side="bottom">
+                          <DropdownMenuItem
+                            variant="destructive"
+                            onClick={(event) => {
+                              event.stopPropagation()
+                              onRemoveRecent(feature.key)
+                            }}
+                          >
+                            <Trash2 aria-hidden="true" />
+                            从最近使用移除
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    ) : null}
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroup>
+          ) : null}
+
+          {recentItems.length > 0 && otherItems.length > 0 ? (
+            <Separator className="my-1" />
+          ) : null}
+
+          {otherItems.length > 0 ? (
+            <SidebarGroup>
+              <SidebarMenu>
+                {otherItems.map((feature) => (
                   <SidebarMenuItem key={feature.key}>
                     <SidebarMenuButton
                       isActive={active === feature.key}
@@ -775,97 +787,6 @@ export const AppSidebar = ({
                 ))}
               </SidebarMenu>
             </SidebarGroup>
-          ) : null}
-
-          {/* 2. 不常用组：默认折叠，可展开 */}
-          {otherItems.length > 0 ? (
-            <Collapsible
-              open={otherExpanded}
-              onOpenChange={() => {
-                if (!searching) toggleGroup("other")
-              }}
-            >
-              <SidebarGroup>
-                <SidebarGroupLabel
-                  render={
-                    <CollapsibleTrigger className="flex w-full cursor-pointer items-center justify-between pr-1 hover:text-foreground">
-                      <span>不常用（{otherItems.length}）</span>
-                      <ChevronRight
-                        aria-hidden="true"
-                        className={`size-3.5 transition-transform ${otherExpanded ? "rotate-90" : ""}`}
-                      />
-                    </CollapsibleTrigger>
-                  }
-                />
-                <CollapsibleContent>
-                  <SidebarMenu>
-                    {otherItems.map((feature) => (
-                      <SidebarMenuItem key={feature.key}>
-                        <SidebarMenuButton
-                          isActive={active === feature.key}
-                          tooltip={feature.label}
-                          onClick={() => handleSelectFeature(feature.key)}
-                        >
-                          <feature.icon />
-                          <Highlight query={searchQuery} inheritColor>
-                            {feature.label}
-                          </Highlight>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    ))}
-                  </SidebarMenu>
-                </CollapsibleContent>
-              </SidebarGroup>
-            </Collapsible>
-          ) : null}
-
-          {/* 3. 不可用组：自动归集当前主机没有对应服务或不可用的功能，默认折叠 */}
-          {unavailableItems.length > 0 ? (
-            <Collapsible
-              open={unavailableExpanded}
-              onOpenChange={() => {
-                if (!searching) toggleGroup("unavailable")
-              }}
-            >
-              <SidebarGroup>
-                <SidebarGroupLabel
-                  render={
-                    <CollapsibleTrigger className="flex w-full cursor-pointer items-center justify-between pr-1 text-muted-foreground hover:text-foreground">
-                      <span>不可用（{unavailableItems.length}）</span>
-                      <ChevronRight
-                        aria-hidden="true"
-                        className={`size-3.5 transition-transform ${unavailableExpanded ? "rotate-90" : ""}`}
-                      />
-                    </CollapsibleTrigger>
-                  }
-                />
-                <CollapsibleContent>
-                  <SidebarMenu>
-                    {unavailableItems.map((feature) => {
-                      const reason =
-                        capabilityMap.get(feature.key)?.reason ??
-                        "当前主机暂未安装或未开启该服务"
-                      return (
-                        <SidebarMenuItem key={feature.key}>
-                          <SidebarMenuButton
-                            isActive={active === feature.key}
-                            tooltip={`${feature.label}：${reason}`}
-                            title={`${feature.label}：${reason}`}
-                            className="opacity-50"
-                            onClick={() => handleSelectFeature(feature.key)}
-                          >
-                            <feature.icon />
-                            <Highlight query={searchQuery} inheritColor>
-                              {feature.label}
-                            </Highlight>
-                          </SidebarMenuButton>
-                        </SidebarMenuItem>
-                      )
-                    })}
-                  </SidebarMenu>
-                </CollapsibleContent>
-              </SidebarGroup>
-            </Collapsible>
           ) : null}
         </SidebarContent>
         {footerSlot}

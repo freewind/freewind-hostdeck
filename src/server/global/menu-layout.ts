@@ -16,8 +16,7 @@ import { buildProxyTargetUrl } from "@shared/hosts"
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS global_menu_layout (
     id INTEGER PRIMARY KEY CHECK (id = 1),
-    pinned_json TEXT NOT NULL,
-    other_json TEXT NOT NULL,
+    recent_json TEXT NOT NULL,
     updated_at INTEGER NOT NULL
   );
 `
@@ -25,9 +24,17 @@ const SCHEMA = `
 const SYNC_TIMEOUT_MS = 8_000
 
 type Row = {
-  pinned_json: string
-  other_json: string
+  recent_json: string
   updated_at: number
+}
+
+type LegacyRow = {
+  pinned_json: string
+  updated_at: number
+}
+
+type TableColumnInfo = {
+  name: string
 }
 
 export class GlobalMenuLayoutStore {
@@ -39,24 +46,81 @@ export class GlobalMenuLayoutStore {
     }
     this.db = new DatabaseSync(filePath)
     this.db.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
-    this.db.exec(SCHEMA)
+    this.ensureSchema()
+  }
+
+  private ensureSchema(): void {
+    const columns = this.db
+      .prepare("PRAGMA table_info(global_menu_layout)")
+      .all() as TableColumnInfo[]
+
+    if (columns.length === 0) {
+      this.db.exec(SCHEMA)
+      return
+    }
+
+    const hasRecent = columns.some((col) => col.name === "recent_json")
+    if (hasRecent) return
+
+    // 迁移旧版 pinned_json / other_json 表结构，保留原先置顶的常用项作为最近使用初值。
+    const hasLegacyPinned = columns.some((col) => col.name === "pinned_json")
+    let seededRecent: string[] = []
+    let seededUpdatedAt = 0
+
+    if (hasLegacyPinned) {
+      const legacy = this.db
+        .prepare(
+          "SELECT pinned_json, updated_at FROM global_menu_layout WHERE id = 1"
+        )
+        .get() as LegacyRow | undefined
+      if (legacy) {
+        seededUpdatedAt = legacy.updated_at
+        try {
+          const parsed = JSON.parse(legacy.pinned_json) as unknown
+          if (Array.isArray(parsed)) {
+            seededRecent = parsed.map(String)
+          }
+        } catch {
+          seededRecent = []
+        }
+      }
+    }
+
+    const normalized = normalizeMenuLayout({
+      recent: seededRecent,
+      updatedAt: seededUpdatedAt,
+    })
+
+    this.db.exec("BEGIN;")
+    try {
+      this.db.exec("DROP TABLE global_menu_layout;")
+      this.db.exec(SCHEMA)
+      this.db
+        .prepare(
+          `INSERT INTO global_menu_layout (id, recent_json, updated_at)
+           VALUES (1, ?, ?)`
+        )
+        .run(JSON.stringify(normalized.recent), normalized.updatedAt)
+      this.db.exec("COMMIT;")
+    } catch (error) {
+      this.db.exec("ROLLBACK;")
+      throw error
+    }
   }
 
   getLayout(): GlobalMenuLayout {
     const row = this.db
       .prepare(
-        "SELECT pinned_json, other_json, updated_at FROM global_menu_layout WHERE id = 1"
+        "SELECT recent_json, updated_at FROM global_menu_layout WHERE id = 1"
       )
       .get() as Row | undefined
     if (!row) {
       return normalizeMenuLayout()
     }
     try {
-      const pinned = JSON.parse(row.pinned_json) as unknown
-      const other = JSON.parse(row.other_json) as unknown
+      const recent = JSON.parse(row.recent_json) as unknown
       return normalizeMenuLayout({
-        pinned: Array.isArray(pinned) ? pinned.map(String) : undefined,
-        other: Array.isArray(other) ? other.map(String) : undefined,
+        recent: Array.isArray(recent) ? recent.map(String) : undefined,
         updatedAt: row.updated_at,
       })
     } catch {
@@ -65,29 +129,22 @@ export class GlobalMenuLayoutStore {
   }
 
   saveLayout(input: {
-    pinned: readonly string[]
-    other: readonly string[]
+    recent: readonly string[]
     updatedAt?: number
   }): GlobalMenuLayout {
     const normalized = normalizeMenuLayout({
-      pinned: input.pinned,
-      other: input.other,
+      recent: input.recent,
       updatedAt: input.updatedAt ?? Date.now(),
     })
     this.db
       .prepare(
-        `INSERT INTO global_menu_layout (id, pinned_json, other_json, updated_at)
-         VALUES (1, ?, ?, ?)
+        `INSERT INTO global_menu_layout (id, recent_json, updated_at)
+         VALUES (1, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
-           pinned_json = excluded.pinned_json,
-           other_json = excluded.other_json,
+           recent_json = excluded.recent_json,
            updated_at = excluded.updated_at`
       )
-      .run(
-        JSON.stringify(normalized.pinned),
-        JSON.stringify(normalized.other),
-        normalized.updatedAt
-      )
+      .run(JSON.stringify(normalized.recent), normalized.updatedAt)
     return normalized
   }
 
@@ -127,8 +184,7 @@ export const syncMenuLayoutToRemotes = async (
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          pinned: layout.pinned,
-          other: layout.other,
+          recent: layout.recent,
           fromSync: true,
         }),
         timeoutMs: SYNC_TIMEOUT_MS,

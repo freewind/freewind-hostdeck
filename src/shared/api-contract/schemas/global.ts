@@ -613,8 +613,7 @@ export const GlobalDataSyncExecuteResultSchema = z.object({
 })
 
 export const GlobalMenuLayoutSchema = z.object({
-  pinned: z.array(z.string()),
-  other: z.array(z.string()),
+  recent: z.array(z.string()),
   updatedAt: z.number().int().nonnegative(),
 })
 
@@ -623,8 +622,7 @@ export const GlobalMenuLayoutResponseSchema = z.object({
 })
 
 export const UpdateGlobalMenuLayoutBodySchema = z.object({
-  pinned: z.array(z.string()),
-  other: z.array(z.string()),
+  recent: z.array(z.string()),
   /** 由其他节点同步写入时为 true，避免广播死循环。 */
   fromSync: z.boolean().optional(),
 })

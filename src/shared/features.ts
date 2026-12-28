@@ -97,67 +97,93 @@ export const ALWAYS_ENABLED_FEATURES: readonly FeatureKey[] = [
   "hosts",
 ]
 
-/** 全局菜单布局（仅存常用与不常用两组；不可用由各主机当前探测状态实时归入）。 */
+/** 平台类型：主机（macOS/Linux）与 Android 设备。菜单顺序全局同步，显示时按平台过滤。 */
+export type FeaturePlatform = "host" | "android"
+
+/** 仅在主机（macOS/Linux）和 Android 两类平台上都支持的公共功能集合。 */
+const ANDROID_SUPPORTED_FEATURES: ReadonlySet<FeatureKey> = new Set<FeatureKey>(
+  [
+    "overview",
+    "files",
+    "fs-index",
+    "processes",
+    "android",
+    "hardware",
+    "network",
+    "apps",
+    "store",
+    "firewall",
+    "hosts",
+  ]
+)
+
+/** 返回某个功能适用的平台类型列表。 */
+export const getFeaturePlatforms = (
+  key: FeatureKey
+): readonly FeaturePlatform[] =>
+  ANDROID_SUPPORTED_FEATURES.has(key) ? ["host", "android"] : ["host"]
+
+/** 把服务端上报的 platform 字符串归一化为菜单使用的平台类型。 */
+export const resolveFeaturePlatform = (
+  rawPlatform?: string | null
+): FeaturePlatform => {
+  if (rawPlatform?.toLowerCase().includes("android")) {
+    return "android"
+  }
+  return "host"
+}
+
+/** 判断某功能是否适用于指定平台类型。 */
+export const isFeatureSupportedOnPlatform = (
+  key: FeatureKey,
+  platform: FeaturePlatform
+): boolean => getFeaturePlatforms(key).includes(platform)
+
+/** 全局菜单最近使用列表（按最近使用倒序排列，无数量限制）。 */
 export type FeatureMenuLayout = {
-  pinned: FeatureKey[]
-  other: FeatureKey[]
+  recent: FeatureKey[]
   updatedAt: number
 }
 
-export const DEFAULT_MENU_LAYOUT_PINNED: readonly FeatureKey[] = [
-  "overview",
-  "fs-index",
-  "files",
-  "processes",
-  "traffic",
-  "media",
-  "downloads",
-]
-
-export const DEFAULT_MENU_LAYOUT_OTHER: readonly FeatureKey[] =
-  FEATURE_KEYS.filter((key) => !DEFAULT_MENU_LAYOUT_PINNED.includes(key))
-
 const KNOWN_FEATURE_KEYS = new Set<string>(FEATURE_KEYS)
 
-/** 归一化菜单布局：去重、剔除未知键、把新增但未归类的功能自动补进不常用末尾。 */
+/** 归一化菜单布局：去重并剔除未知功能键，保留全部合法记录（不限制数量）。 */
 export const normalizeMenuLayout = (input?: {
-  pinned?: readonly string[]
-  other?: readonly string[]
+  recent?: readonly string[]
   updatedAt?: number
 }): FeatureMenuLayout => {
   const seen = new Set<FeatureKey>()
-  const pinned: FeatureKey[] = []
-  const other: FeatureKey[] = []
+  const recent: FeatureKey[] = []
 
-  for (const raw of input?.pinned ?? DEFAULT_MENU_LAYOUT_PINNED) {
+  for (const raw of input?.recent ?? []) {
     if (!KNOWN_FEATURE_KEYS.has(raw)) continue
     const key = raw as FeatureKey
     if (seen.has(key)) continue
     seen.add(key)
-    pinned.push(key)
-  }
-
-  for (const raw of input?.other ?? DEFAULT_MENU_LAYOUT_OTHER) {
-    if (!KNOWN_FEATURE_KEYS.has(raw)) continue
-    const key = raw as FeatureKey
-    if (seen.has(key)) continue
-    seen.add(key)
-    other.push(key)
-  }
-
-  for (const key of FEATURE_KEYS) {
-    if (!seen.has(key)) {
-      seen.add(key)
-      other.push(key)
-    }
+    recent.push(key)
   }
 
   return {
-    pinned,
-    other,
+    recent,
     updatedAt:
       typeof input?.updatedAt === "number" && Number.isFinite(input.updatedAt)
         ? Math.floor(input.updatedAt)
         : 0,
   }
 }
+
+/** 将使用过的功能置顶到最近使用列表（去重，无数量限制）。 */
+export const recordRecentFeature = (
+  recent: readonly string[],
+  key: FeatureKey
+): FeatureKey[] => {
+  const normalized = normalizeMenuLayout({ recent }).recent
+  return [key, ...normalized.filter((item) => item !== key)]
+}
+
+/** 从最近使用列表中移除指定功能。 */
+export const removeRecentFeature = (
+  recent: readonly string[],
+  key: FeatureKey
+): FeatureKey[] =>
+  normalizeMenuLayout({ recent }).recent.filter((item) => item !== key)

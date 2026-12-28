@@ -238,8 +238,7 @@ export const createGlobalApp = (
       const body = c.req.valid("json")
       try {
         const layout = menuLayoutStore.saveLayout({
-          pinned: body.pinned,
-          other: body.other,
+          recent: body.recent,
         })
         if (body.fromSync) {
           return c.json({ layout, syncedHosts: [], failedHosts: [] }, 200)

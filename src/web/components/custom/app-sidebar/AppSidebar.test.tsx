@@ -2,7 +2,13 @@
 
 import { SidebarInset, SidebarProvider } from "@freewind-ui/primitives/sidebar"
 import { FEATURE_KEYS } from "@shared/features"
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react"
 import { AppSidebar } from "@web/components/custom/app-sidebar/AppSidebar"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -33,25 +39,38 @@ describe("AppSidebar", () => {
     cleanup()
   })
 
-  it("按三组展示：常用常驻不可折叠、不常用默认折叠、支持搜索高亮", () => {
+  it("按最近使用与分隔线后的字母序展示，不再有常用/不常用/不可用分组，支持搜索高亮", () => {
     const onSelect = vi.fn()
 
     render(
       <SidebarProvider>
-        <AppSidebar active="overview" onSelect={onSelect} />
+        <AppSidebar
+          active="overview"
+          onSelect={onSelect}
+          menuLayout={{
+            recent: ["media", "files"],
+            updatedAt: 1000,
+          }}
+        />
       </SidebarProvider>
     )
 
-    // 常用组常驻展开且没有折叠按钮
-    expect(screen.getByText("常用")).toBeTruthy()
-    expect(screen.getByText("媒体库")).toBeTruthy()
-    expect(screen.queryByRole("button", { name: /^常用/ })).toBeNull()
-    // 原来细分的分组已移除
-    expect(screen.queryByText("AI 与模型")).toBeNull()
-    expect(screen.queryByText("网络与服务")).toBeNull()
-    expect(screen.queryByText("系统与运维")).toBeNull()
-    // 不常用组默认折叠
-    expect(screen.getByRole("button", { name: /^不常用（/ })).toBeTruthy()
+    expect(screen.getByText("最近使用")).toBeTruthy()
+    expect(screen.queryByText("常用")).toBeNull()
+    expect(screen.queryByText(/^不常用/)).toBeNull()
+    expect(screen.queryByText(/^不可用/)).toBeNull()
+
+    // 中间存在分隔线
+    expect(document.querySelector('[data-slot="separator"]')).toBeTruthy()
+
+    // 最近使用顺序：媒体库 在 文件管理 之前
+    const buttons = screen.getAllByRole("button")
+    const mediaIdx = buttons.findIndex((b) => b.textContent?.includes("媒体库"))
+    const filesIdx = buttons.findIndex((b) =>
+      b.textContent?.includes("文件管理")
+    )
+    expect(mediaIdx).toBeGreaterThanOrEqual(0)
+    expect(filesIdx).toBeGreaterThan(mediaIdx)
 
     // 搜索过滤与命中高亮（<mark>）
     const searchInput = screen.getByPlaceholderText("搜索功能…")
@@ -67,6 +86,65 @@ describe("AppSidebar", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "清空搜索" }))
     expect(screen.getByText("文件管理")).toBeTruthy()
+  })
+
+  it("最近使用项右侧提供下拉菜单可删除该项", async () => {
+    const onSelect = vi.fn()
+    const onRemoveRecent = vi.fn()
+
+    render(
+      <SidebarProvider>
+        <AppSidebar
+          active="overview"
+          onSelect={onSelect}
+          menuLayout={{
+            recent: ["media", "files"],
+            updatedAt: 1000,
+          }}
+          onRemoveRecent={onRemoveRecent}
+        />
+      </SidebarProvider>
+    )
+
+    const menuTrigger = screen.getByRole("button", { name: "媒体库操作菜单" })
+    fireEvent.click(menuTrigger)
+
+    const removeItem = await screen.findByText("从最近使用移除")
+    fireEvent.click(removeItem)
+
+    await waitFor(() => {
+      expect(onRemoveRecent).toHaveBeenCalledWith("media")
+    })
+    expect(onSelect).not.toHaveBeenCalled()
+  })
+
+  it("按平台类型（android / host）与启用能力过滤同一份最近使用列表", () => {
+    const onSelect = vi.fn()
+
+    render(
+      <SidebarProvider>
+        <AppSidebar
+          active="overview"
+          onSelect={onSelect}
+          platform="android"
+          enabledFeatures={
+            new Set(["overview", "files", "android", "hardware", "hosts"])
+          }
+          menuLayout={{
+            recent: ["docker", "files", "media", "overview"],
+            updatedAt: 1000,
+          }}
+        />
+      </SidebarProvider>
+    )
+
+    // Android 平台仅展示公共/Android 支持项，不展示仅主机可用的 Docker、媒体库、Pi Agent
+    expect(screen.getByText("文件管理")).toBeTruthy()
+    expect(screen.getByText("概览")).toBeTruthy()
+    expect(screen.getByText("Android 设备")).toBeTruthy()
+    expect(screen.queryByText("Docker")).toBeNull()
+    expect(screen.queryByText("媒体库")).toBeNull()
+    expect(screen.queryByText("Pi Agent")).toBeNull()
   })
 
   it("不再提供独立的磁盘管理入口，搜索「磁盘」命中文件管理", () => {
@@ -87,45 +165,39 @@ describe("AppSidebar", () => {
     expect(onSelect).toHaveBeenCalledWith("files")
   })
 
-  it("按全局 menuLayout 排序，且不论常用还是不常用，未启用功能自动落入底部「不可用」组但仍可点击打开", () => {
-    const onSelect = vi.fn()
-
+  it("在搜索框下方与菜单上方渲染主机工具栏 toolbarSlot", () => {
     render(
       <SidebarProvider>
         <AppSidebar
           active="overview"
-          onSelect={onSelect}
-          enabledFeatures={new Set(["overview", "files", "flclash", "hosts"])}
-          menuLayout={{
-            pinned: ["overview", "media", "files"],
-            other: ["flclash", "hosts", "docker"],
-            updatedAt: 1000,
-          }}
+          onSelect={vi.fn()}
+          toolbarSlot={<button type="button" aria-label="重启服务" />}
         />
       </SidebarProvider>
     )
 
-    // 常用组仅留可用的概览与文件管理
-    expect(screen.getByText("概览")).toBeTruthy()
-    expect(screen.getByText("文件管理")).toBeTruthy()
-    expect(screen.queryByText("媒体库")).toBeNull()
+    const header = document.querySelector('[data-slot="sidebar-header"]')
+    const toolbarButton = screen.getByRole("button", { name: "重启服务" })
+    const content = document.querySelector('[data-slot="sidebar-content"]')
 
-    // 展开不常用组
-    fireEvent.click(screen.getByRole("button", { name: /^不常用（2）/ }))
-    expect(screen.getByText("Mihomo/FLClash")).toBeTruthy()
-    expect(screen.getByText("主机设置")).toBeTruthy()
-
-    // 原先放在常用的媒体库与不常用的 Docker 都自动落到「不可用」组，且仍可点击打开
-    const unavailableBtn = screen.getByRole("button", { name: /^不可用（/ })
-    fireEvent.click(unavailableBtn)
-    const mediaBtn = screen.getByRole("button", { name: "媒体库" })
-    const dockerBtn = screen.getByRole("button", { name: "Docker" })
-    expect(mediaBtn.hasAttribute("disabled")).toBe(false)
-    expect(dockerBtn.hasAttribute("disabled")).toBe(false)
-    fireEvent.click(mediaBtn)
-    fireEvent.click(dockerBtn)
-    expect(onSelect).toHaveBeenCalledWith("media")
-    expect(onSelect).toHaveBeenCalledWith("docker")
+    expect(header?.contains(toolbarButton)).toBe(false)
+    expect(content?.contains(toolbarButton)).toBe(false)
+    expect(
+      header
+        ? Boolean(
+            header.compareDocumentPosition(toolbarButton) &
+              Node.DOCUMENT_POSITION_FOLLOWING
+          )
+        : false
+    ).toBe(true)
+    expect(
+      content
+        ? Boolean(
+            toolbarButton.compareDocumentPosition(content) &
+              Node.DOCUMENT_POSITION_FOLLOWING
+          )
+        : false
+    ).toBe(true)
   })
 
   it("直接使用 UI Library 原生 Sidebar 与 SidebarInset，并支持 ResizeHandle 调宽", () => {

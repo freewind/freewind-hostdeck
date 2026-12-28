@@ -30,6 +30,13 @@ import {
   unbanFail2banIpOnHost,
   updateGlobalMenuLayout,
 } from "@shared/client-api"
+import {
+  FEATURE_LABELS,
+  type FeatureKey,
+  normalizeMenuLayout,
+  recordRecentFeature,
+  removeRecentFeature,
+} from "@shared/features"
 import { describeError } from "@shared/format"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useRef } from "react"
@@ -413,32 +420,59 @@ export const useGlobalMenuLayout = () => {
   const menuLayoutQuery = useQuery({
     queryKey: globalKeys.menuLayout,
     queryFn: fetchGlobalMenuLayout,
-    staleTime: 60_000,
+    staleTime: 10_000,
+    refetchOnWindowFocus: true,
+    refetchInterval: 30_000,
     retry: 1,
   })
 
   const updateMutation = useMutation({
-    mutationFn: (body: UpdateGlobalMenuLayoutBody) =>
-      updateGlobalMenuLayout(body),
-    onSuccess: (res) => {
+    mutationFn: (variables: {
+      body: UpdateGlobalMenuLayoutBody
+      removedKey?: FeatureKey
+    }) => updateGlobalMenuLayout(variables.body),
+    onMutate: async (variables) => {
+      await queryClient.cancelQueries({ queryKey: globalKeys.menuLayout })
+      const previous = queryClient.getQueryData<{
+        layout: { recent: string[]; updatedAt: number }
+      }>(globalKeys.menuLayout)
+      queryClient.setQueryData(globalKeys.menuLayout, {
+        layout: {
+          recent: variables.body.recent,
+          updatedAt: Date.now(),
+        },
+      })
+      return { previous }
+    },
+    onSuccess: (res, variables) => {
       queryClient.setQueryData(globalKeys.menuLayout, { layout: res.layout })
-      if (res.failedHosts.length === 0) {
-        const synced = res.syncedHosts.length
+      if (variables.removedKey) {
         toast.success(
-          synced > 0
-            ? `已保存全局菜单布局并同步到 ${synced} 台主机`
-            : "已保存全局菜单布局"
-        )
-      } else {
-        toast.warning(
-          `已保存（同步成功 ${res.syncedHosts.length} 台，失败/跳过 ${res.failedHosts.length} 台）`
+          `已从最近使用移除「${FEATURE_LABELS[variables.removedKey]}」`
         )
       }
     },
-    onError: (error) => {
+    onError: (error, _variables, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(globalKeys.menuLayout, context.previous)
+      }
       toast.error(describeError(error))
     },
   })
 
-  return { menuLayoutQuery, updateMutation }
+  const recordRecent = (key: FeatureKey) => {
+    const current = normalizeMenuLayout(menuLayoutQuery.data?.layout).recent
+    if (current[0] === key) return
+    const next = recordRecentFeature(current, key)
+    updateMutation.mutate({ body: { recent: next } })
+  }
+
+  const removeRecent = (key: FeatureKey) => {
+    const current = normalizeMenuLayout(menuLayoutQuery.data?.layout).recent
+    if (!current.includes(key)) return
+    const next = removeRecentFeature(current, key)
+    updateMutation.mutate({ body: { recent: next }, removedKey: key })
+  }
+
+  return { menuLayoutQuery, updateMutation, recordRecent, removeRecent }
 }

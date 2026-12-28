@@ -33,7 +33,7 @@ export const GLOBAL_PAGE_LABELS: Record<GlobalPageKey, string> = {
   services: "服务矩阵",
   ports: "端口矩阵",
   security: "安全基线",
-  features: "功能与菜单",
+  features: "功能矩阵",
   speedtest: "主机测速",
   alerts: "异常告警",
   topology: "网络拓扑",

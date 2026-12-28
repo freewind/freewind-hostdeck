@@ -3,6 +3,7 @@ import {
   type ComponentOverlayClassification,
   type ComponentOverlayMeta,
 } from "@freewind-ui/components/component-overlay"
+import { RestartButton } from "@freewind-ui/components/restart-button"
 import { SideSpacer } from "@freewind-ui/components/side-spacer"
 import { Button } from "@freewind-ui/primitives/button"
 import {
@@ -10,8 +11,18 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "@freewind-ui/primitives/sidebar"
-import { restartSelfSystemService, setActiveHostId } from "@shared/client-api"
-import { FEATURE_KEYS, FEATURE_LABELS, type FeatureKey } from "@shared/features"
+import { Toolbar, ToolbarGroup } from "@freewind-ui/primitives/toolbar"
+import {
+  resolveTargetApiPath,
+  restartSelfSystemService,
+  setActiveHostId,
+} from "@shared/client-api"
+import {
+  FEATURE_KEYS,
+  FEATURE_LABELS,
+  type FeatureKey,
+  resolveFeaturePlatform,
+} from "@shared/features"
 import { describeError } from "@shared/format"
 import {
   GLOBAL_HOST_ID,
@@ -482,12 +493,34 @@ export const App = () => {
     !showGlobalView,
     scopedQueryClient
   )
-  const { menuLayoutQuery } = useGlobalMenuLayout()
+  const { menuLayoutQuery, recordRecent, removeRecent } = useGlobalMenuLayout()
   const enabledFeatures = useMemo(() => {
     const list = serverConfigQuery.data?.features
     if (!list) return undefined
     return new Set(list.filter((item) => item.enabled).map((item) => item.key))
   }, [serverConfigQuery.data])
+
+  const rawHostPlatform =
+    serverConfigQuery.data?.platform ??
+    (effectiveScopedHostId === LOCAL_HOST_ID
+      ? hostsStatusQuery.data?.localPlatform
+      : hostsStatusQuery.data?.hosts.find(
+          (item) => item.id === effectiveScopedHostId
+        )?.platform)
+  const activeHostPlatform = resolveFeaturePlatform(rawHostPlatform)
+
+  const handleSelectFeature = (next: FeatureKey): void => {
+    recordRecent(next)
+    selectFeature(next)
+  }
+
+  const handleOpenHostFeature = (
+    nextHostId: string,
+    nextFeature: FeatureKey
+  ): void => {
+    recordRecent(nextFeature)
+    openHostFeature(nextHostId, nextFeature)
+  }
 
   const activeHostLabel =
     effectiveScopedHostId === LOCAL_HOST_ID
@@ -602,12 +635,56 @@ export const App = () => {
     [componentOverlayKinds]
   )
 
+  const isLocalActiveHost = effectiveScopedHostId === LOCAL_HOST_ID
+
+  const hostToolbarSlot = (
+    <Toolbar
+      variant="subtle"
+      border="bottom"
+      size="sm"
+      wrap={false}
+      aria-label={`${activeHostLabel}主机工具栏`}
+      className="px-2.5"
+    >
+      <ToolbarGroup>
+        <RestartButton
+          key={effectiveScopedHostId}
+          variant="ghost"
+          size="icon-sm"
+          popoverSide="bottom"
+          label="重启服务"
+          confirmTitle={
+            isLocalActiveHost
+              ? "确认重启本机服务？"
+              : `确认重启「${activeHostLabel}」服务？`
+          }
+          confirmActionLabel="重启"
+          probeUrl={resolveTargetApiPath("/api/health", effectiveScopedHostId)}
+          initialDelayMs={5000}
+          afterRecover={isLocalActiveHost ? "reload" : "reset"}
+          onRecovered={() => {
+            if (!isLocalActiveHost) {
+              void rootQueryClient.invalidateQueries()
+              void scopedQueryClient.invalidateQueries()
+              toast.success(`「${activeHostLabel}」服务已恢复`)
+            }
+          }}
+          aria-label={`重启「${activeHostLabel}」服务`}
+          title={`重启「${activeHostLabel}」服务`}
+          onRestart={async () => {
+            await restartSelfSystemService(effectiveScopedHostId)
+          }}
+        />
+      </ToolbarGroup>
+    </Toolbar>
+  )
+
   const sidebarFooterSlot = (
     <SidebarSettingsToolbar
       overlayKinds={componentOverlayKinds}
       onOverlayKindsChange={handleComponentOverlayKindsChange}
       onRestartService={async () => {
-        await restartSelfSystemService()
+        await restartSelfSystemService(LOCAL_HOST_ID)
       }}
     />
   )
@@ -647,11 +724,13 @@ export const App = () => {
           ) : (
             <AppSidebar
               active={feature}
-              onSelect={selectFeature}
+              onSelect={handleSelectFeature}
+              platform={activeHostPlatform}
               enabledFeatures={enabledFeatures}
-              featureCapabilities={serverConfigQuery.data?.features}
               menuLayout={menuLayoutQuery.data?.layout}
+              onRemoveRecent={removeRecent}
               hostSlot={hostTabsSlot}
+              toolbarSlot={hostToolbarSlot}
               footerSlot={sidebarFooterSlot}
             />
           )}
@@ -710,44 +789,66 @@ export const App = () => {
                 >
                   {globalPage === "overview" ? (
                     <GlobalOverviewPage
-                      onOpenHostFeature={openHostFeature}
+                      onOpenHostFeature={handleOpenHostFeature}
                       onSelectGlobalPage={selectGlobalPage}
                     />
                   ) : null}
                   {globalPage === "hosts" ? <GlobalHostsPage /> : null}
                   {globalPage === "hardware" ? (
-                    <GlobalHardwarePage onOpenHostFeature={openHostFeature} />
+                    <GlobalHardwarePage
+                      onOpenHostFeature={handleOpenHostFeature}
+                    />
                   ) : null}
                   {globalPage === "disks" ? (
-                    <GlobalDisksPage onOpenHostFeature={openHostFeature} />
+                    <GlobalDisksPage
+                      onOpenHostFeature={handleOpenHostFeature}
+                    />
                   ) : null}
                   {globalPage === "files" ? <GlobalFilesPage /> : null}
                   {globalPage === "fs-index" ? (
-                    <GlobalFsIndexPage onOpenHostFeature={openHostFeature} />
+                    <GlobalFsIndexPage
+                      onOpenHostFeature={handleOpenHostFeature}
+                    />
                   ) : null}
                   {globalPage === "network" ? (
-                    <GlobalNetworkPage onOpenHostFeature={openHostFeature} />
+                    <GlobalNetworkPage
+                      onOpenHostFeature={handleOpenHostFeature}
+                    />
                   ) : null}
                   {globalPage === "services" ? (
-                    <GlobalServicesPage onOpenHostFeature={openHostFeature} />
+                    <GlobalServicesPage
+                      onOpenHostFeature={handleOpenHostFeature}
+                    />
                   ) : null}
                   {globalPage === "ports" ? (
-                    <GlobalPortsPage onOpenHostFeature={openHostFeature} />
+                    <GlobalPortsPage
+                      onOpenHostFeature={handleOpenHostFeature}
+                    />
                   ) : null}
                   {globalPage === "security" ? (
-                    <GlobalSecurityPage onOpenHostFeature={openHostFeature} />
+                    <GlobalSecurityPage
+                      onOpenHostFeature={handleOpenHostFeature}
+                    />
                   ) : null}
                   {globalPage === "features" ? (
-                    <GlobalFeaturesPage onOpenHostFeature={openHostFeature} />
+                    <GlobalFeaturesPage
+                      onOpenHostFeature={handleOpenHostFeature}
+                    />
                   ) : null}
                   {globalPage === "store" ? (
-                    <GlobalStorePage onOpenHostFeature={openHostFeature} />
+                    <GlobalStorePage
+                      onOpenHostFeature={handleOpenHostFeature}
+                    />
                   ) : null}
                   {globalPage === "tools" ? (
-                    <GlobalToolsPage onOpenHostFeature={openHostFeature} />
+                    <GlobalToolsPage
+                      onOpenHostFeature={handleOpenHostFeature}
+                    />
                   ) : null}
                   {globalPage === "alerts" ? (
-                    <GlobalAlertsPage onOpenHostFeature={openHostFeature} />
+                    <GlobalAlertsPage
+                      onOpenHostFeature={handleOpenHostFeature}
+                    />
                   ) : null}
                   {globalPage === "speedtest" ? <GlobalSpeedtestPage /> : null}
                   {globalPage === "topology" ? <GlobalTopologyPage /> : null}

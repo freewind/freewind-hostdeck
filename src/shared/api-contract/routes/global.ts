@@ -419,7 +419,7 @@ export const globalRoutes = {
     method: "get",
     path: toOpenApiPath(ApiPath.globalMenuLayout),
     tags: ["global"],
-    summary: "获取全局统一菜单分组与顺序（常用 / 不常用）",
+    summary: "获取全局同步的菜单最近使用列表",
     responses: {
       200: {
         description: "成功",
@@ -437,7 +437,7 @@ export const globalRoutes = {
     method: "put",
     path: toOpenApiPath(ApiPath.globalMenuLayout),
     tags: ["global"],
-    summary: "保存全局统一菜单分组与顺序并同步到全部启用主机",
+    summary: "更新全局菜单最近使用列表并同步到全部启用主机",
     request: {
       body: {
         content: {

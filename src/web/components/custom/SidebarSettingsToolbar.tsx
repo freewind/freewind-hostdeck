@@ -171,14 +171,14 @@ export const SidebarSettingsToolbar = ({
               size="sm"
               className="w-full justify-start"
               popoverSide="right"
-              label="重启服务"
-              confirmTitle="确认重启当前服务？"
+              label="重启本机服务"
+              confirmTitle="确认重启本机服务？"
               confirmActionLabel="重启"
               probeUrl="/api/health"
               initialDelayMs={5000}
               afterRecover="reload"
-              aria-label="重启服务"
-              title="重启服务"
+              aria-label="重启本机服务"
+              title="重启本机服务"
               onRestart={onRestartService}
             />
           </PopoverContent>

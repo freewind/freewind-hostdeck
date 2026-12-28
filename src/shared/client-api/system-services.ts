@@ -73,10 +73,16 @@ export const restartSystemService = async (
     })
   )
 
-export const restartSelfSystemService = async (): Promise<ActionResponse> =>
-  unwrapResponse<ActionResponse>(
-    await systemServicesApi.api["system-services"]["restart-self"].$post()
+export const restartSelfSystemService = async (
+  hostId?: string
+): Promise<ActionResponse> => {
+  const api = hostId
+    ? createDomainClient<"systemServices">(hostId)
+    : systemServicesApi
+  return unwrapResponse<ActionResponse>(
+    await api.api["system-services"]["restart-self"].$post()
   )
+}
 
 export const loadSystemService = async (
   requestId: string,
