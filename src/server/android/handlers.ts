@@ -7,6 +7,14 @@ import { publicSystemError } from "@server/common/public-error"
 import { androidRoutes } from "@shared/api-contract/routes/android"
 import type { Context } from "hono"
 import {
+  createQuickAction,
+  deleteQuickAction,
+  listQuickActionRuns,
+  listQuickActions,
+  triggerQuickAction,
+  updateQuickAction,
+} from "./actions-service"
+import {
   captureAdbScreenshot,
   executeAdbShell,
   installAdbApk,
@@ -275,5 +283,59 @@ export const createAndroidApp = () =>
         return c.json(await readRedroidLogs(id, lines), 200)
       } catch (error) {
         return failRead(c, error)
+      }
+    })
+    .openapi(androidRoutes.listAndroidQuickActionRuns, (c) => {
+      const { limit } = c.req.valid("query")
+      try {
+        return c.json(
+          { sampledAt: Date.now(), runs: listQuickActionRuns(limit) },
+          200
+        )
+      } catch (error) {
+        return failRead(c, error)
+      }
+    })
+    .openapi(androidRoutes.listAndroidQuickActions, (c) => {
+      try {
+        return c.json(
+          { sampledAt: Date.now(), actions: listQuickActions() },
+          200
+        )
+      } catch (error) {
+        return failRead(c, error)
+      }
+    })
+    .openapi(androidRoutes.createAndroidQuickAction, (c) => {
+      const body = c.req.valid("json")
+      try {
+        return c.json({ action: createQuickAction(body) }, 201)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(androidRoutes.updateAndroidQuickAction, (c) => {
+      const { id } = c.req.valid("param")
+      const body = c.req.valid("json")
+      try {
+        return c.json({ action: updateQuickAction(id, body) }, 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(androidRoutes.deleteAndroidQuickAction, (c) => {
+      const { id } = c.req.valid("param")
+      try {
+        return c.json(deleteQuickAction(id), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(androidRoutes.runAndroidQuickAction, (c) => {
+      const { id } = c.req.valid("param")
+      try {
+        return c.json({ run: triggerQuickAction(id) }, 202)
+      } catch (error) {
+        return respondPublicError(c, error)
       }
     })

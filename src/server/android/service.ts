@@ -630,7 +630,7 @@ export const readRedroidStatus = async (): Promise<AndroidRedroidResponse> => {
       memoryUsageText: stat?.mem || null,
       cpuPercent: stat?.cpu || null,
       resolution: null,
-      scrcpyCommand: `scrcpy -s ${adbAddress} --no-audio`,
+      scrcpyCommand: `scrcpy -s ${adbAddress} --no-audio --keyboard=sdk`,
       adbCommand: `adb connect ${adbAddress}`,
     })
   }
@@ -796,7 +796,8 @@ export const launchRedroidScrcpy = async (
     maxFps: null,
     videoBitRate: null,
     videoCodec: null,
-    keyboard: null,
+    // redroid 容器的 /dev/uhid 当前为 root:root 600，shell 无权限，显式用 sdk。
+    keyboard: "sdk",
     windowTitle: `redroid-${id}`,
     extraArgs: "",
   })

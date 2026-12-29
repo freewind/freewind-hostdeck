@@ -15,6 +15,7 @@ import { useHostsQuery } from "@web/features/hosts/queries"
 import { useUrlTab } from "@web/hooks/use-url-tab"
 import { Smartphone } from "lucide-react"
 import { useSyncExternalStore } from "react"
+import { ActionsTab } from "./ActionsTab"
 import { ADB_TOOL_TABS, AdbTab, type AdbToolTab } from "./AdbTab"
 import { AvdTab } from "./AvdTab"
 import { OverviewTab } from "./OverviewTab"
@@ -22,7 +23,14 @@ import { androidKeys, useAndroidOverview } from "./queries"
 import { RedroidTab } from "./RedroidTab"
 import { ScrcpyTab } from "./ScrcpyTab"
 
-const ANDROID_TABS = ["overview", "adb", "scrcpy", "avd", "redroid"] as const
+const ANDROID_TABS = [
+  "overview",
+  "actions",
+  "adb",
+  "scrcpy",
+  "avd",
+  "redroid",
+] as const
 type AndroidTab = (typeof ANDROID_TABS)[number]
 
 export const AndroidPage = () => {
@@ -101,7 +109,9 @@ export const AndroidPage = () => {
   const targetHostAdbAddress =
     isAndroidNode && activeRemoteHost ? `${activeRemoteHost.host}:5555` : null
   const visibleTab =
-    isAndroidNode && (tab === "avd" || tab === "redroid") ? "overview" : tab
+    isAndroidNode && (tab === "actions" || tab === "avd" || tab === "redroid")
+      ? "overview"
+      : tab
 
   const qc = useQueryClient()
   const fetchingCount = useIsFetching({ queryKey: androidKeys.all })
@@ -133,6 +143,9 @@ export const AndroidPage = () => {
           <div className="w-full overflow-x-auto">
             <TabsList className="w-fit">
               <TabsTrigger value="overview">总览</TabsTrigger>
+              {!isAndroidNode ? (
+                <TabsTrigger value="actions">快捷动作</TabsTrigger>
+              ) : null}
               <TabsTrigger value="adb">ADB</TabsTrigger>
               <TabsTrigger value="scrcpy">scrcpy</TabsTrigger>
               {!isAndroidNode ? (
@@ -156,6 +169,15 @@ export const AndroidPage = () => {
               onOpenTab={(next) => selectTab(next)}
             />
           </TabsContent>
+
+          {!isAndroidNode ? (
+            <TabsContent value="actions">
+              <ActionsTab
+                onOpenAdb={(serial) => setTargetSerial(serial, "adb")}
+                onOpenScrcpy={(serial) => setTargetSerial(serial, "scrcpy")}
+              />
+            </TabsContent>
+          ) : null}
 
           <TabsContent value="adb">
             <AdbTab

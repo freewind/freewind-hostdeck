@@ -486,6 +486,120 @@ export const AndroidRedroidLogsQuerySchema = AndroidLogsQuerySchema.extend({
   id: AndroidRedroidIdSchema,
 })
 
+export const AndroidQuickActionIdSchema = z
+  .string()
+  .min(1)
+  .max(64)
+  .regex(/^[A-Za-z0-9_-]+$/, "动作 ID 格式不合法")
+
+export const AndroidQuickActionStepStatusSchema = z.enum([
+  "pending",
+  "running",
+  "succeeded",
+  "skipped",
+  "needs_attention",
+  "failed",
+])
+
+export const AndroidQuickActionStepSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  status: AndroidQuickActionStepStatusSchema,
+  detail: z.string().nullable(),
+  startedAt: z.number().nullable(),
+  finishedAt: z.number().nullable(),
+})
+
+export const AndroidQuickActionRunStatusSchema = z.enum([
+  "running",
+  "completed",
+  "needs_attention",
+  "failed",
+  "unknown",
+])
+
+export const AndroidQuickActionSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string(),
+  redroidId: AndroidRedroidIdSchema,
+  width: z.number().int().min(360).max(2160),
+  height: z.number().int().min(640).max(3840),
+  dpi: z.number().int().min(120).max(640),
+  packageName: AndroidPackageNameSchema,
+  activity: z.string(),
+  openScrcpy: z.boolean(),
+  autoLogin: z.boolean(),
+  username: z.string(),
+  password: z.string(),
+  autoAgree: z.boolean(),
+  autoSubmit: z.boolean(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+})
+
+export const AndroidQuickActionUpsertBodySchema = z.object({
+  name: z.string().trim().min(1, "请填写动作名称").max(60),
+  description: z.string().trim().max(240).default(""),
+  redroidId: z.number().int().min(1).max(10).default(1),
+  width: z.number().int().min(360).max(2160).default(720),
+  height: z.number().int().min(640).max(3840).default(1280),
+  dpi: z.number().int().min(120).max(640).default(320),
+  packageName: AndroidPackageNameSchema,
+  activity: z
+    .string()
+    .trim()
+    .max(200)
+    .regex(/^[A-Za-z0-9_./$]*$/, "Activity 格式不合法")
+    .default(""),
+  openScrcpy: z.boolean().default(true),
+  autoLogin: z.boolean().default(false),
+  username: z.string().trim().max(128).default(""),
+  password: z.string().max(128).default(""),
+  autoAgree: z.boolean().default(true),
+  autoSubmit: z.boolean().default(true),
+})
+
+export const AndroidQuickActionIdParamSchema = z.object({
+  id: AndroidQuickActionIdSchema,
+})
+
+export const AndroidQuickActionRunSchema = z.object({
+  id: z.string(),
+  actionId: z.string(),
+  actionName: z.string(),
+  redroidId: z.number().int(),
+  packageName: z.string(),
+  adbAddress: z.string(),
+  status: AndroidQuickActionRunStatusSchema,
+  summary: z.string(),
+  steps: z.array(AndroidQuickActionStepSchema),
+  startedAt: z.number(),
+  finishedAt: z.number().nullable(),
+})
+
+export const AndroidQuickActionsResponseSchema = z.object({
+  sampledAt: z.number(),
+  actions: z.array(AndroidQuickActionSchema),
+})
+
+export const AndroidQuickActionResponseSchema = z.object({
+  action: AndroidQuickActionSchema,
+})
+
+export const AndroidQuickActionRunResponseSchema = z.object({
+  run: AndroidQuickActionRunSchema,
+})
+
+export const AndroidQuickActionRunsQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+})
+
+export const AndroidQuickActionRunsResponseSchema = z.object({
+  sampledAt: z.number(),
+  runs: z.array(AndroidQuickActionRunSchema),
+})
+
 export const AndroidOverviewSchema = z.object({
   sampledAt: z.number(),
   platform: z.string(),
@@ -632,3 +746,29 @@ export type AndroidRedroidViewBody = z.infer<
   typeof AndroidRedroidViewBodySchema
 >
 export type AndroidOverview = z.infer<typeof AndroidOverviewSchema>
+export type AndroidQuickActionStepStatus = z.infer<
+  typeof AndroidQuickActionStepStatusSchema
+>
+export type AndroidQuickActionStep = z.infer<
+  typeof AndroidQuickActionStepSchema
+>
+export type AndroidQuickActionRunStatus = z.infer<
+  typeof AndroidQuickActionRunStatusSchema
+>
+export type AndroidQuickAction = z.infer<typeof AndroidQuickActionSchema>
+export type AndroidQuickActionUpsertBody = z.infer<
+  typeof AndroidQuickActionUpsertBodySchema
+>
+export type AndroidQuickActionRun = z.infer<typeof AndroidQuickActionRunSchema>
+export type AndroidQuickActionsResponse = z.infer<
+  typeof AndroidQuickActionsResponseSchema
+>
+export type AndroidQuickActionResponse = z.infer<
+  typeof AndroidQuickActionResponseSchema
+>
+export type AndroidQuickActionRunResponse = z.infer<
+  typeof AndroidQuickActionRunResponseSchema
+>
+export type AndroidQuickActionRunsResponse = z.infer<
+  typeof AndroidQuickActionRunsResponseSchema
+>

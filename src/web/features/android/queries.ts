@@ -10,6 +10,7 @@ import type {
   AndroidAdbTransferBody,
   AndroidAvdActionBody,
   AndroidAvdCreateBody,
+  AndroidQuickActionUpsertBody,
   AndroidRedroidActionBody,
   AndroidRedroidStartBody,
   AndroidScrcpyStartBody,
@@ -24,6 +25,8 @@ import {
   captureAndroidAdbScreenshot,
   controlAndroidAdbDevice,
   createAndroidAvd,
+  createAndroidQuickAction,
+  deleteAndroidQuickAction,
   fetchAndroidAdbDeviceInfo,
   fetchAndroidAdbDevices,
   fetchAndroidAdbFingerprint,
@@ -32,17 +35,22 @@ import {
   fetchAndroidAvdLogs,
   fetchAndroidAvds,
   fetchAndroidOverview,
+  fetchAndroidQuickActionRuns,
+  fetchAndroidQuickActions,
   fetchAndroidRedroid,
   fetchAndroidRedroidLogs,
   fetchAndroidScrcpyLogs,
   fetchAndroidScrcpyStatus,
+  fetchQqAssets,
   installAndroidAdbApk,
   runAndroidAdbShell,
+  runAndroidQuickAction,
   startAndroidRedroidContainer,
   startAndroidScrcpy,
   stopAndroidScrcpy,
   transferAndroidAdbFile,
   uninstallAndroidAdbPackagesBatch,
+  updateAndroidQuickAction,
   viewAndroidRedroidContainer,
 } from "@shared/client-api"
 import { describeError } from "@shared/format"
@@ -74,6 +82,9 @@ export const androidKeys = {
   avdLogs: (name: string) => ["android", "avds", "logs", name] as const,
   redroid: ["android", "redroid"] as const,
   redroidLogs: (id: number) => ["android", "redroid", "logs", id] as const,
+  actions: ["android", "actions"] as const,
+  actionRuns: ["android", "actions", "runs"] as const,
+  qqAssetsForAction: ["android", "actions", "qq-assets"] as const,
 }
 
 export const useAndroidOverview = () =>
@@ -393,6 +404,89 @@ export const useViewRedroidContainer = () => {
       toast.success(res.message)
       void qc.invalidateQueries({ queryKey: androidKeys.scrcpy })
       void qc.invalidateQueries({ queryKey: androidKeys.overview })
+    },
+    onError: (err) => toast.error(describeError(err)),
+  })
+}
+
+export const useAndroidQuickActions = (enabled = true) =>
+  useQuery({
+    queryKey: androidKeys.actions,
+    queryFn: fetchAndroidQuickActions,
+    enabled,
+    staleTime: 10_000,
+  })
+
+export const useAndroidQuickActionRuns = (enabled = true) =>
+  useQuery({
+    queryKey: androidKeys.actionRuns,
+    queryFn: () => fetchAndroidQuickActionRuns(20),
+    enabled,
+    staleTime: 1_500,
+    refetchInterval: (query) =>
+      query.state.data?.runs.some((run) => run.status === "running")
+        ? 1_500
+        : false,
+  })
+
+export const useQqAssetsForAndroidAction = (enabled = false) =>
+  useQuery({
+    queryKey: androidKeys.qqAssetsForAction,
+    queryFn: () => fetchQqAssets(),
+    enabled,
+    staleTime: 30_000,
+  })
+
+export const useCreateAndroidQuickAction = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: AndroidQuickActionUpsertBody) =>
+      createAndroidQuickAction(body),
+    onSuccess: () => {
+      toast.success("已新建快捷动作")
+      void qc.invalidateQueries({ queryKey: androidKeys.actions })
+    },
+    onError: (err) => toast.error(describeError(err)),
+  })
+}
+
+export const useUpdateAndroidQuickAction = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      id,
+      body,
+    }: {
+      id: string
+      body: AndroidQuickActionUpsertBody
+    }) => updateAndroidQuickAction(id, body),
+    onSuccess: () => {
+      toast.success("已保存快捷动作")
+      void qc.invalidateQueries({ queryKey: androidKeys.actions })
+    },
+    onError: (err) => toast.error(describeError(err)),
+  })
+}
+
+export const useDeleteAndroidQuickAction = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => deleteAndroidQuickAction(id),
+    onSuccess: (res) => {
+      toast.success(res.message)
+      void qc.invalidateQueries({ queryKey: androidKeys.actions })
+    },
+    onError: (err) => toast.error(describeError(err)),
+  })
+}
+
+export const useRunAndroidQuickAction = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => runAndroidQuickAction(id),
+    onSuccess: (res) => {
+      toast.success(`已开始执行「${res.run.actionName}」`)
+      void qc.invalidateQueries({ queryKey: androidKeys.actionRuns })
     },
     onError: (err) => toast.error(describeError(err)),
   })

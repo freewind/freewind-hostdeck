@@ -496,6 +496,10 @@ export const ApiPath = {
   androidRedroidAction: `${API_BASE}/android/redroid/containers/action`,
   androidRedroidView: `${API_BASE}/android/redroid/containers/view`,
   androidRedroidLogs: `${API_BASE}/android/redroid/containers/logs`,
+  androidActions: `${API_BASE}/android/actions`,
+  androidAction: `${API_BASE}/android/actions/:id`,
+  androidActionRun: `${API_BASE}/android/actions/:id/run`,
+  androidActionRuns: `${API_BASE}/android/actions/runs`,
   /** iOS 越狱设备管理：SSH 免密连接、系统监控、原生交互控制、应用/APT 包、进程/服务/崩溃日志、远程文件与终端。 */
   iosDevices: `${API_BASE}/ios/devices`,
   iosDevice: `${API_BASE}/ios/devices/:id`,

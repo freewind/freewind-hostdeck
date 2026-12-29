@@ -22,6 +22,11 @@ import type {
   AndroidAvdsResponse,
   AndroidLogsResponse,
   AndroidOverview,
+  AndroidQuickActionResponse,
+  AndroidQuickActionRunResponse,
+  AndroidQuickActionRunsResponse,
+  AndroidQuickActionsResponse,
+  AndroidQuickActionUpsertBody,
   AndroidRedroidActionBody,
   AndroidRedroidResponse,
   AndroidRedroidStartBody,
@@ -255,5 +260,56 @@ export const fetchAndroidRedroidLogs = async (
   unwrapResponse<AndroidLogsResponse>(
     await androidApi.api.android.redroid.containers.logs.$get({
       query: { id: String(id), lines: String(lines) },
+    })
+  )
+
+export const fetchAndroidQuickActions =
+  async (): Promise<AndroidQuickActionsResponse> =>
+    unwrapResponse<AndroidQuickActionsResponse>(
+      await androidApi.api.android.actions.$get()
+    )
+
+export const createAndroidQuickAction = async (
+  body: AndroidQuickActionUpsertBody
+): Promise<AndroidQuickActionResponse> =>
+  unwrapResponse<AndroidQuickActionResponse>(
+    await androidApi.api.android.actions.$post({ json: body })
+  )
+
+export const updateAndroidQuickAction = async (
+  id: string,
+  body: AndroidQuickActionUpsertBody
+): Promise<AndroidQuickActionResponse> =>
+  unwrapResponse<AndroidQuickActionResponse>(
+    await androidApi.api.android.actions[":id"].$put({
+      param: { id },
+      json: body,
+    })
+  )
+
+export const deleteAndroidQuickAction = async (
+  id: string
+): Promise<ActionResponse> =>
+  unwrapResponse<ActionResponse>(
+    await androidApi.api.android.actions[":id"].$delete({
+      param: { id },
+    })
+  )
+
+export const fetchAndroidQuickActionRuns = async (
+  limit = 20
+): Promise<AndroidQuickActionRunsResponse> =>
+  unwrapResponse<AndroidQuickActionRunsResponse>(
+    await androidApi.api.android.actions.runs.$get({
+      query: { limit: String(limit) },
+    })
+  )
+
+export const runAndroidQuickAction = async (
+  id: string
+): Promise<AndroidQuickActionRunResponse> =>
+  unwrapResponse<AndroidQuickActionRunResponse>(
+    await androidApi.api.android.actions[":id"].run.$post({
+      param: { id },
     })
   )

@@ -1,10 +1,15 @@
+import { mkdtempSync, rmSync } from "node:fs"
+import os from "node:os"
+import path from "node:path"
 import {
   AndroidAdbBatchUninstallBodySchema,
   AndroidAdbConnectionBodySchema,
   AndroidAdbPackageActionBodySchema,
+  AndroidQuickActionUpsertBodySchema,
   AndroidScrcpyStartBodySchema,
 } from "@shared/api-contract"
 import { describe, expect, it } from "vitest"
+import { AndroidQuickActionsStore } from "./actions-store"
 import { formatAdbUninstallOutcome } from "./adb-service"
 import { parseAdbFingerprintOutput } from "./fingerprint-service"
 import {
@@ -14,6 +19,11 @@ import {
   parseScrcpyProcesses,
 } from "./scrcpy-service"
 import { parseAdbDevicesOutput } from "./shared"
+import {
+  findLoginElements,
+  parseBoundsCenter,
+  parseUiDumpXml,
+} from "./ui-login-parser"
 
 describe("parseAdbDevicesOutput", () => {
   it("解析 USB、TCP/IP、模拟器和未授权设备", () => {
@@ -426,5 +436,118 @@ describe("parseAdbFingerprintOutput", () => {
     expect(result.summary.highRiskCount).toBe(0)
     expect(result.summary.warnCount).toBe(0)
     expect(result.risks.map((r) => r.id)).toEqual(["locale-sim-mismatch"])
+  })
+})
+
+describe("ui-login-parser", () => {
+  it("解析 bounds 中心点并拒绝非法坐标", () => {
+    expect(parseBoundsCenter("[40,420][680,500]")).toEqual({ x: 360, y: 460 })
+    expect(parseBoundsCenter("[100,200][100,300]")).toBeNull()
+    expect(parseBoundsCenter("invalid")).toBeNull()
+  })
+
+  it("识别 QQ 账号密码登录页的输入框、未勾选协议与登录按钮", () => {
+    const xml = [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<hierarchy rotation="0">',
+      '  <node class="android.widget.EditText" package="com.tencent.mobileqq" text="" hint="输入QQ号" resource-id="com.tencent.mobileqq:id/account" password="false" clickable="true" enabled="true" bounds="[48,300][672,390]" />',
+      '  <node class="android.widget.EditText" package="com.tencent.mobileqq" text="" hint="输入QQ密码" resource-id="com.tencent.mobileqq:id/password" password="true" clickable="true" enabled="true" bounds="[48,420][672,510]" />',
+      '  <node class="android.widget.CheckBox" package="com.tencent.mobileqq" text="" content-desc="同意用户协议" resource-id="com.tencent.mobileqq:id/protocol_check" checkable="true" checked="false" clickable="true" enabled="true" bounds="[48,540][96,588]" />',
+      '  <node class="android.widget.TextView" package="com.tencent.mobileqq" text="已阅读并同意服务协议和隐私保护指引" bounds="[104,540][640,588]" />',
+      '  <node class="android.widget.Button" package="com.tencent.mobileqq" text="登录" resource-id="com.tencent.mobileqq:id/login_btn" clickable="true" enabled="true" bounds="[48,620][672,710]" />',
+      "</hierarchy>",
+    ].join("\n")
+
+    const match = findLoginElements(parseUiDumpXml(xml), "com.tencent.mobileqq")
+    expect(match.usernameField?.center).toEqual({ x: 360, y: 345 })
+    expect(match.passwordField?.center).toEqual({ x: 360, y: 465 })
+    expect(match.agreementCheckbox?.center).toEqual({ x: 72, y: 564 })
+    expect(match.loginButton?.center).toEqual({ x: 360, y: 665 })
+    expect(match.verificationPrompt).toBeNull()
+  })
+
+  it("识别欢迎页入口登录按钮与安全验证提示", () => {
+    const splashXml = [
+      "<hierarchy>",
+      '  <node class="android.widget.Button" package="com.tencent.mobileqq" text="登录" clickable="true" enabled="true" bounds="[48,1000][672,1090]" />',
+      "</hierarchy>",
+    ].join("\n")
+    const splash = findLoginElements(
+      parseUiDumpXml(splashXml),
+      "com.tencent.mobileqq"
+    )
+    expect(splash.hasEditText).toBe(false)
+    expect(splash.entryLoginButton?.center).toEqual({ x: 360, y: 1045 })
+
+    const captchaXml = [
+      "<hierarchy>",
+      '  <node class="android.widget.TextView" package="com.tencent.mobileqq" text="请拖动下方滑块完成拼图" bounds="[40,300][680,360]" />',
+      "</hierarchy>",
+    ].join("\n")
+    const captcha = findLoginElements(
+      parseUiDumpXml(captchaXml),
+      "com.tencent.mobileqq"
+    )
+    expect(captcha.verificationPrompt).toBe("拖动下方滑块")
+  })
+})
+
+describe("AndroidQuickActionsStore", () => {
+  it("首次初始化写入默认 QQ 预设，支持增删改查并把遗留 running 标记为 unknown", () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "hostdeck-android-actions-"))
+    const dbFile = path.join(dir, "settings.sqlite3")
+    try {
+      const store = new AndroidQuickActionsStore(dbFile)
+      const seeded = store.listActions()
+      expect(seeded.map((item) => item.id)).toEqual(["open-qq"])
+      expect(seeded[0]?.packageName).toBe("com.tencent.mobileqq")
+
+      const created = store.createAction(
+        AndroidQuickActionUpsertBodySchema.parse({
+          name: "打开设置",
+          redroidId: 2,
+          packageName: "com.android.settings",
+          openScrcpy: false,
+          autoLogin: false,
+        })
+      )
+      expect(created.redroidId).toBe(2)
+
+      const updated = store.updateAction(
+        created.id,
+        AndroidQuickActionUpsertBodySchema.parse({
+          name: "打开系统设置",
+          redroidId: 2,
+          packageName: "com.android.settings",
+          openScrcpy: true,
+          autoLogin: false,
+        })
+      )
+      expect(updated?.name).toBe("打开系统设置")
+
+      const run = store.createRun({
+        actionId: created.id,
+        actionName: "打开系统设置",
+        redroidId: 2,
+        packageName: "com.android.settings",
+        adbAddress: "127.0.0.1:5556",
+        summary: "执行中",
+        steps: [],
+      })
+      expect(run.status).toBe("running")
+
+      // 删除默认 QQ 后重开库不应重新生成。
+      expect(store.deleteAction("open-qq")).toBe(true)
+      store.close()
+
+      const reopened = new AndroidQuickActionsStore(dbFile)
+      expect(reopened.listActions().map((item) => item.id)).toEqual([
+        created.id,
+      ])
+      expect(reopened.getRun(run.id)?.status).toBe("unknown")
+      reopened.close()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
