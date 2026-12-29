@@ -15,7 +15,6 @@ import { Toolbar, ToolbarGroup } from "@freewind-ui/primitives/toolbar"
 import {
   resolveTargetApiPath,
   restartSelfSystemService,
-  setActiveHostId,
 } from "@shared/client-api"
 import {
   FEATURE_KEYS,
@@ -95,10 +94,7 @@ import { GlobalHostsPage } from "@web/features/hosts/GlobalHostsPage"
 import { HostFeatureErrorBoundary } from "@web/features/hosts/HostFeatureErrorBoundary"
 import { HostSettingsPage } from "@web/features/hosts/HostSettingsPage"
 import { HostTabsBar } from "@web/features/hosts/HostTabsBar"
-import {
-  clearHostQueryData,
-  getHostQueryClient,
-} from "@web/features/hosts/host-query-client"
+import { getHostQueryClient } from "@web/features/hosts/host-query-client"
 import {
   useHostsQuery,
   useHostsStatusQuery,
@@ -107,6 +103,7 @@ import {
 } from "@web/features/hosts/queries"
 import { ServerConfigCard } from "@web/features/hosts/ServerConfigCard"
 import { useServerConfigQuery } from "@web/features/hosts/server-config-queries"
+import { useSyncedHost } from "@web/features/hosts/use-synced-host"
 import { IosPage } from "@web/features/ios/IosPage"
 import { McpBridgePage } from "@web/features/mcp-bridge/McpBridgePage"
 import { McpServersPage } from "@web/features/mcp-servers/McpServersPage"
@@ -137,7 +134,6 @@ import { XrayPage } from "@web/features/wireguard/XrayPage"
 import { ArrowLeft, ArrowRight } from "lucide-react"
 import {
   useCallback,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -396,43 +392,30 @@ export const App = () => {
     .filter((item) => item.enabled)
     .map((item) => item.id)
 
-  // 主机清单还在加载时先保留 URL 里的 host 参数；加载完成后若不在已启用列表则安全回退 local。
-  const resolvedHostId = hostsQuery.data
-    ? resolveActiveHostId(hostParam, enabledRemoteIds)
-    : (hostParam ?? LOCAL_HOST_ID)
+  const resetInvalidHostParam = useCallback(() => {
+    void navigate({
+      to: ".",
+      replace: true,
+      search: (prev: AppSearch) => ({ ...prev, host: undefined }),
+    })
+  }, [navigate])
 
-  const [syncedHostId, setSyncedHostId] = useState<string>(() => {
-    setActiveHostId(resolvedHostId)
-    return resolvedHostId
-  })
-
-  useLayoutEffect(() => {
-    if (resolvedHostId !== syncedHostId) {
-      clearHostQueryData(resolvedHostId, rootQueryClient)
-      setActiveHostId(resolvedHostId)
-      setSyncedHostId(resolvedHostId)
-    }
-    if (hostsQuery.data && hostParam && resolvedHostId === LOCAL_HOST_ID) {
-      void navigate({
-        to: ".",
-        replace: true,
-        search: (prev: AppSearch) => ({ ...prev, host: undefined }),
-      })
-    }
-  }, [
+  const {
     resolvedHostId,
     syncedHostId,
-    hostsQuery.data,
+    isGlobalMode,
+    isHostSyncing,
+    effectiveScopedHostId,
+  } = useSyncedHost({
     hostParam,
-    navigate,
+    enabledRemoteIds,
+    hostsLoaded: Boolean(hostsQuery.data),
     rootQueryClient,
-  ])
+    onResetInvalidHostParam: resetInvalidHostParam,
+  })
 
   const selectHost = (nextHostId: string): void => {
     const validTarget = resolveActiveHostId(nextHostId, enabledRemoteIds)
-    clearHostQueryData(validTarget, rootQueryClient)
-    setActiveHostId(validTarget)
-    setSyncedHostId(validTarget)
     void navigate({
       to: ".",
       search: (prev: AppSearch) => ({
@@ -458,11 +441,6 @@ export const App = () => {
     nextFeature: FeatureKey
   ): void => {
     const validTarget = resolveActiveHostId(nextHostId, enabledRemoteIds)
-    if (validTarget !== syncedHostId) {
-      clearHostQueryData(validTarget, rootQueryClient)
-      setActiveHostId(validTarget)
-      setSyncedHostId(validTarget)
-    }
     void navigate({
       to: ".",
       search: (prev: AppSearch) => ({
@@ -506,9 +484,7 @@ export const App = () => {
     })
   }
 
-  const isGlobalMode = syncedHostId === GLOBAL_HOST_ID
   const showGlobalView = isGlobalMode && feature !== "hosts"
-  const effectiveScopedHostId = isGlobalMode ? LOCAL_HOST_ID : syncedHostId
 
   // 认证是无状态的：清掉密码 cookie 后整页刷新即可回到登录页。
   const scopedQueryClient = getHostQueryClient(
@@ -516,7 +492,7 @@ export const App = () => {
     rootQueryClient
   )
   const serverConfigQuery = useServerConfigQuery(
-    !showGlobalView,
+    !showGlobalView && !isHostSyncing,
     scopedQueryClient
   )
   const { menuLayoutQuery, recordRecent, removeRecent } = useGlobalMenuLayout()
@@ -559,7 +535,7 @@ export const App = () => {
     <HostTabsBar
       overview={hostsQuery.data}
       status={hostsStatusQuery.data}
-      activeHostId={syncedHostId}
+      activeHostId={resolvedHostId}
       inHostSettings={feature === "hosts"}
       onSelectHost={selectHost}
       onOpenHostSettings={() => selectFeature("hosts")}
@@ -806,7 +782,7 @@ export const App = () => {
                 <ArrowRight />
               </Button>
               <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
-                {showGlobalView ? null : (
+                {showGlobalView || isHostSyncing ? null : (
                   <>
                     <AiAssistantButton />
                     <QueryClientProvider client={scopedQueryClient}>
@@ -902,20 +878,20 @@ export const App = () => {
                   {globalPage === "topology" ? <GlobalTopologyPage /> : null}
                   {globalPage === "data-sync" ? <GlobalDataSyncPage /> : null}
                 </HostFeatureErrorBoundary>
-              ) : feature === "hosts" ? (
+              ) : isHostSyncing ? null : feature === "hosts" ? (
                 <HostFeatureErrorBoundary
-                  key={`${syncedHostId}:hosts`}
+                  key={`${resolvedHostId}:hosts`}
                   hostLabel={activeHostLabel}
                   featureLabel={FEATURE_LABELS.hosts}
                   onOpenHostSettings={() => selectFeature("hosts")}
                 >
                   <HostSettingsPage
-                    activeHostId={syncedHostId}
+                    activeHostId={resolvedHostId}
                     onSelectHost={selectHost}
                     serverConfigSlot={
                       <QueryClientProvider client={scopedQueryClient}>
                         <ServerConfigCard
-                          key={syncedHostId}
+                          key={effectiveScopedHostId}
                           hostLabel={activeHostLabel}
                         />
                       </QueryClientProvider>
@@ -1065,7 +1041,7 @@ export const App = () => {
               )}
             </div>
           </SidebarInset>
-          {showGlobalView ? null : (
+          {showGlobalView || isHostSyncing ? null : (
             <QueryClientProvider client={scopedQueryClient}>
               <AiAssistantDialog
                 key={effectiveScopedHostId}

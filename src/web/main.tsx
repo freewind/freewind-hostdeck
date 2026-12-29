@@ -4,6 +4,7 @@ import { FreewindUiProvider } from "@freewind-ui/input-mode"
 import { Toaster } from "@freewind-ui/primitives/sonner"
 import { TooltipProvider } from "@freewind-ui/primitives/tooltip"
 import { activeWriteCount, subscribeWrites } from "@shared/client-api"
+import { LOCAL_HOST_ID } from "@shared/hosts"
 import {
   QueryClient,
   QueryClientProvider,
@@ -55,8 +56,8 @@ const useHostDeckPwaStatus = () => {
     activeWriteCount,
     () => 0
   )
-  // 未登录时不能发起这个请求：它的 401 会在登录成功后被派发
-  const tasks = useActiveTasks(online)
+  // 未登录时不能发起这个请求：它的 401 会在登录成功后被派发；且固定查询本机任务，避免在全局/远程视图下打错主机。
+  const tasks = useActiveTasks(online, LOCAL_HOST_ID)
   const updateBlocked =
     editing ||
     pending.length > 0 ||
