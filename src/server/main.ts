@@ -22,7 +22,9 @@ import {
   resolveServerPort,
   WEB_DIST_DIR,
 } from "./env"
+import { createFileSyncRuntime } from "./file-sync/scheduler"
 import { registerSelfRestartHandler } from "./global/self-deploy"
+import { getHostStore } from "./hosts/store"
 import { attachIosVncWsBridge } from "./ios/vnc-ws-bridge"
 import { createSchedulesRuntime } from "./schedules/handlers"
 import { createTaskRuntime } from "./tasks/runtime"
@@ -50,8 +52,9 @@ export const startServer = async (
 
   const tasks = createTaskRuntime()
   const schedules = createSchedulesRuntime()
+  const fileSync = createFileSyncRuntime(getHostStore())
 
-  const app = createApp({ tasks, schedules })
+  const app = createApp({ tasks, schedules, fileSync })
   if (options.embeddedAssets) {
     app.use("*", createEmbeddedStaticMiddleware(options.embeddedAssets))
   } else {
@@ -106,6 +109,7 @@ export const startServer = async (
       }),
     })
     schedules.scheduler.start()
+    fileSync.startScheduler()
     // 主机配置与密文等跨主机同步统一由「全局视角 → 数据同步」手动触发并校验摘要，不在启动时静默覆盖。
     // 禁止后台定时主动触发全盘索引扫描，仅保留手动触发入口。
   })
@@ -138,6 +142,8 @@ export const startServer = async (
     schedules.scheduler.stop()
     schedules.runner.shutdown()
     schedules.store.close()
+    fileSync.shutdown()
+    fileSync.store.close()
     tasks.runner.shutdown()
     tasks.store.close()
     databaseUser.unregister()

@@ -55,6 +55,11 @@ import {
   registerDownloadsTransferEndpoints,
 } from "./downloads/handlers"
 import { type DownloadsService, getDownloadsService } from "./downloads/service"
+import { createFileSyncApp } from "./file-sync/handlers"
+import {
+  createFileSyncRuntime,
+  type FileSyncRuntime,
+} from "./file-sync/scheduler"
 import { createFilesApp, registerUploadEndpoint } from "./files/handlers"
 import { createFirewallApp } from "./firewall/handlers"
 import {
@@ -187,6 +192,8 @@ export const createApp = (injected?: {
   fsIndex?: FreewindFsIndexClient
   /** 注入定时任务运行时；常驻进程启动调度器，测试可传临时库替身。 */
   schedules?: SchedulesRuntime
+  /** 注入重要资料同步运行时；常驻进程启动调度器，测试可传临时库替身。 */
+  fileSync?: FileSyncRuntime
   /** 仅测试使用：替换密码库密文文件路径。 */
   passwordVaultFile?: string
   /** 仅测试使用：替换账号资产存储。 */
@@ -201,6 +208,7 @@ export const createApp = (injected?: {
   const taskRuntime = injected?.tasks ?? createTaskRuntime()
   const schedulesRuntime = injected?.schedules ?? createSchedulesRuntime()
   const hostStore = injected?.hosts ?? getHostStore()
+  const fileSyncRuntime = injected?.fileSync ?? createFileSyncRuntime(hostStore)
   const iosStore = injected?.ios ?? getIosStore()
   const mediaStore = injected?.media ?? getMediaStore()
   const storeRepo = injected?.store ?? getStoreRepository()
@@ -256,6 +264,7 @@ export const createApp = (injected?: {
     createDashboardApp(),
     createFsIndexApp(taskRuntime, injected?.fsIndex),
     createFilesApp(taskRuntime),
+    createFileSyncApp(fileSyncRuntime, hostStore),
     createDatabaseBackupsApp(taskRuntime),
     createDockerApp(createDockerService(injected?.dockerCli), taskRuntime),
     createDownloadsApp(downloadsService),
@@ -361,6 +370,7 @@ export type ServerDomainApps = {
   dashboard: ReturnType<typeof createDashboardApp>
   fsIndex: ReturnType<typeof createFsIndexApp>
   files: ReturnType<typeof createFilesApp>
+  fileSync: ReturnType<typeof createFileSyncApp>
   databaseBackups: ReturnType<typeof createDatabaseBackupsApp>
   docker: ReturnType<typeof createDockerApp>
   downloads: ReturnType<typeof createDownloadsApp>

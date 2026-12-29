@@ -4,6 +4,7 @@ export const GLOBAL_PAGE_KEYS = [
   "hardware",
   "disks",
   "files",
+  "file-sync",
   "fs-index",
   "store",
   "tools",
@@ -26,6 +27,7 @@ export const GLOBAL_PAGE_LABELS: Record<GlobalPageKey, string> = {
   hardware: "硬件对比",
   disks: "硬盘空间",
   files: "文件复制",
+  "file-sync": "重要资料",
   "fs-index": "索引对比",
   store: "应用商店",
   tools: "工具对比",
@@ -49,6 +51,7 @@ export const resolveGlobalPageKey = (
     value === "hardware" ||
     value === "disks" ||
     value === "files" ||
+    value === "file-sync" ||
     value === "fs-index" ||
     value === "store" ||
     value === "tools" ||

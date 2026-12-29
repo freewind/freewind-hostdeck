@@ -24,6 +24,7 @@ const isLocalOnlyApiPath = (path: string): boolean => {
     pathname === "/api/hosts" ||
     pathname.startsWith("/api/hosts/") ||
     pathname === "/api/files/cross-host-transfer" ||
+    pathname.startsWith("/api/file-sync/") ||
     // 拓扑与全部全局聚合接口固定向主控端发起，由主控端探测已配置的全部主机。
     pathname === "/api/wireguard/topology" ||
     pathname.startsWith("/api/global/") ||

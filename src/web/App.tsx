@@ -56,6 +56,7 @@ import { DashboardPage } from "@web/features/dashboard/DashboardPage"
 import { DatabasePage } from "@web/features/database/DatabasePage"
 import { DockerPage } from "@web/features/docker/DockerPage"
 import { DownloadsPage } from "@web/features/downloads/DownloadsPage"
+import { GlobalFileSyncPage } from "@web/features/file-sync/GlobalFileSyncPage"
 import { FilesPage, GlobalFilesPage } from "@web/features/files"
 import { FirewallPage } from "@web/features/firewall/FirewallPage"
 import { FlClashPage } from "@web/features/flclash/FlClashPage"
@@ -814,6 +815,7 @@ export const App = () => {
                     />
                   ) : null}
                   {globalPage === "files" ? <GlobalFilesPage /> : null}
+                  {globalPage === "file-sync" ? <GlobalFileSyncPage /> : null}
                   {globalPage === "fs-index" ? (
                     <GlobalFsIndexPage
                       onOpenHostFeature={handleOpenHostFeature}

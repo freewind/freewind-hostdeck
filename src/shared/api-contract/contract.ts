@@ -15,6 +15,7 @@ import { databaseBackupRoutes } from "./routes/database-backups"
 import { disksRoutes } from "./routes/disks"
 import { dockerRoutes } from "./routes/docker"
 import { downloadsRoutes } from "./routes/downloads"
+import { fileSyncRoutes } from "./routes/file-sync"
 import { filesRoutes } from "./routes/files"
 import { firewallRoutes } from "./routes/firewall"
 import { flclashRoutes } from "./routes/flclash"
@@ -78,6 +79,7 @@ export const openApiRoutes = {
   ...aiCallRoutes,
   ...aiGroupRoutes,
   ...filesRoutes,
+  ...fileSyncRoutes,
   ...fsIndexRoutes,
   ...processesRoutes,
   ...systemServicesRoutes,

@@ -17,6 +17,7 @@ import type { databaseBackupRoutes } from "./routes/database-backups"
 import type { disksRoutes } from "./routes/disks"
 import type { dockerRoutes } from "./routes/docker"
 import type { downloadsRoutes } from "./routes/downloads"
+import type { fileSyncRoutes } from "./routes/file-sync"
 import type { filesRoutes } from "./routes/files"
 import type { firewallRoutes } from "./routes/firewall"
 import type { flclashRoutes } from "./routes/flclash"
@@ -101,6 +102,7 @@ export type ContractDomainApps = {
   dashboard: ContractApp<typeof dashboardRoutes>
   fsIndex: ContractApp<typeof fsIndexRoutes>
   files: ContractApp<typeof filesRoutes>
+  fileSync: ContractApp<typeof fileSyncRoutes>
   databaseBackups: ContractApp<typeof databaseBackupRoutes>
   docker: ContractApp<typeof dockerRoutes>
   downloads: ContractApp<typeof downloadsRoutes>

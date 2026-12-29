@@ -18,6 +18,7 @@ export {
   DOCKER_CONTAINER_STATES,
 } from "./schemas/docker"
 export * from "./schemas/downloads"
+export * from "./schemas/file-sync"
 export type {
   CrossHostTransferBody,
   FileConflictPolicy,

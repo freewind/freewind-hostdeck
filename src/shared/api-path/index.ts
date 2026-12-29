@@ -601,6 +601,14 @@ export const ApiPath = {
   softwareRepo: `${API_BASE}/software-repo`,
   /** 传输例外：流式下载软件仓库中的安装包文件（query: path）。 */
   softwareRepoDownload: `${API_BASE}/software-repo/download`,
+  /** 重要资料同步空间：多源目录到多目标电脑/多硬盘的单向增量备份与自动调度。 */
+  fileSyncSpaces: `${API_BASE}/file-sync/spaces`,
+  fileSyncSpace: `${API_BASE}/file-sync/spaces/:spaceId`,
+  fileSyncSpacePreview: `${API_BASE}/file-sync/spaces/:spaceId/preview`,
+  fileSyncSpaceRun: `${API_BASE}/file-sync/spaces/:spaceId/run`,
+  fileSyncSpaceCancel: `${API_BASE}/file-sync/spaces/:spaceId/cancel`,
+  fileSyncSpaceRuns: `${API_BASE}/file-sync/spaces/:spaceId/runs`,
+  fileSyncArchiveExtras: `${API_BASE}/file-sync/archive-extras`,
 } as const
 
 export type ApiPathKey = keyof typeof ApiPath
