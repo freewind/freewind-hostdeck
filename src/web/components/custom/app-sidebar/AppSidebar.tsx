@@ -244,6 +244,22 @@ export const SIDEBAR_FEATURES: readonly FeatureItem[] = [
     ],
   },
   {
+    key: "android-qq",
+    label: FEATURE_LABELS["android-qq"],
+    icon: Smartphone,
+    keywords: [
+      "android",
+      "qq",
+      "mi6",
+      "adb",
+      "手机",
+      "群聊",
+      "私聊",
+      "引用",
+      "发送",
+    ],
+  },
+  {
     key: "pi",
     label: "Pi Agent",
     icon: Bot,

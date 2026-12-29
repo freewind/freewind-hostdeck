@@ -29,7 +29,9 @@ const isLocalOnlyApiPath = (path: string): boolean => {
     pathname === "/api/wireguard/topology" ||
     pathname.startsWith("/api/global/") ||
     // 日志上报固定发给当前同源服务，不随选中主机走远程代理。
-    pathname.startsWith("/api/logduck/")
+    pathname.startsWith("/api/logduck/") ||
+    // 手机 QQ 通过主控端 ADB 操作已连设备，始终发往主控端。
+    pathname.startsWith("/api/android-qq/")
   )
 }
 

@@ -48,6 +48,7 @@ import { AiCallPage } from "@web/features/ai-call/AiCallPage"
 import { AiGroupPage } from "@web/features/ai-group/AiGroupPage"
 import { AiTopicsPage } from "@web/features/ai-topics/AiTopicsPage"
 import { AndroidPage } from "@web/features/android/AndroidPage"
+import { AndroidQqPage } from "@web/features/android-qq/AndroidQqPage"
 import { AppsPage } from "@web/features/apps/AppsPage"
 import { CaddyPage } from "@web/features/caddy/CaddyPage"
 import { CertificatesPage } from "@web/features/certificates/CertificatesPage"
@@ -961,6 +962,23 @@ export const App = () => {
                       {feature === "napcat" ? (
                         <NapcatPage
                           onOpenDocker={() => selectFeature("docker")}
+                        />
+                      ) : null}
+                      {feature === "android-qq" ? (
+                        <AndroidQqPage
+                          key={effectiveScopedHostId}
+                          activeHostIp={
+                            activeHostPlatform === "android"
+                              ? hostsQuery.data?.hosts.find(
+                                  (item) => item.id === effectiveScopedHostId
+                                )?.host
+                              : undefined
+                          }
+                          activeHostName={
+                            activeHostPlatform === "android"
+                              ? activeHostLabel
+                              : undefined
+                          }
                         />
                       ) : null}
                       {feature === "docker" ? <DockerPage /> : null}

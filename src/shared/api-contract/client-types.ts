@@ -6,6 +6,7 @@ import type { aiCallRoutes } from "./routes/ai-call"
 import type { aiGroupRoutes } from "./routes/ai-group"
 import type { aiTopicRoutes } from "./routes/ai-topic"
 import type { androidRoutes } from "./routes/android"
+import type { androidQqRoutes } from "./routes/android-qq"
 import type { appsRoutes } from "./routes/apps"
 import type { caddyRoutes } from "./routes/caddy"
 import type { certificatesRoutes } from "./routes/certificates"
@@ -132,6 +133,7 @@ export type ContractDomainApps = {
   media: ContractApp<typeof mediaRoutes>
   mediaExport: ContractApp<typeof mediaExportRoutes>
   chatExport: ContractApp<typeof chatExportRoutes>
+  androidQq: ContractApp<typeof androidQqRoutes>
   napcat: ContractApp<typeof napcatRoutes>
   mihomoTraffic: ContractApp<typeof mihomoTrafficRoutes>
   modem: ContractApp<typeof modemRoutes>

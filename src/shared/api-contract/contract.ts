@@ -4,6 +4,7 @@ import { aiCallRoutes } from "./routes/ai-call"
 import { aiGroupRoutes } from "./routes/ai-group"
 import { aiTopicRoutes } from "./routes/ai-topic"
 import { androidRoutes } from "./routes/android"
+import { androidQqRoutes } from "./routes/android-qq"
 import { appsRoutes } from "./routes/apps"
 import { caddyRoutes } from "./routes/caddy"
 import { certificatesRoutes } from "./routes/certificates"
@@ -69,6 +70,7 @@ export const openApiRoutes = {
   ...dockerRoutes,
   ...downloadsRoutes,
   ...androidRoutes,
+  ...androidQqRoutes,
   ...iosRoutes,
   ...trafficRoutes,
   ...dashboardRoutes,

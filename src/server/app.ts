@@ -18,6 +18,10 @@ import {
   registerAiGroupMemeFileEndpoint,
 } from "./ai-group/handlers"
 import { createAndroidApp } from "./android/handlers"
+import {
+  createAndroidQqApp,
+  registerAndroidQqScreenEndpoint,
+} from "./android-qq/handlers"
 import { createAppsApp } from "./apps/handlers"
 import { createCaddyApp } from "./caddy/handlers"
 import {
@@ -316,6 +320,7 @@ export const createApp = (injected?: {
     createMediaExportApp(mediaExportService),
     createChatExportApp(chatExportQqService),
     createNapcatApp(injected?.napcat),
+    createAndroidQqApp(),
     createTrafficApp(),
     createTasksApp(taskRuntime),
     createToolsApp(),
@@ -333,6 +338,7 @@ export const createApp = (injected?: {
 
   // 传输例外端点（SSE、流式上传/下载、YAML、图标、远程主机透传）
   registerHostProxyEndpoint(apiApp, hostStore)
+  registerAndroidQqScreenEndpoint(apiApp)
   registerIosFileTransferEndpoints(apiApp, iosStore)
   registerSelfDeployEndpoints(apiApp)
   registerFlClashRuleSetYamlEndpoint(apiApp)
@@ -427,6 +433,7 @@ export type ServerDomainApps = {
   mediaExport: ReturnType<typeof createMediaExportApp>
   chatExport: ReturnType<typeof createChatExportApp>
   napcat: ReturnType<typeof createNapcatApp>
+  androidQq: ReturnType<typeof createAndroidQqApp>
   traffic: ReturnType<typeof createTrafficApp>
   tasks: ReturnType<typeof createTasksApp>
   tools: ReturnType<typeof createToolsApp>

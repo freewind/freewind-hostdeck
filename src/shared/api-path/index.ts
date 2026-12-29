@@ -537,6 +537,15 @@ export const ApiPath = {
   napcatContacts: `${API_BASE}/napcat/contacts`,
   napcatMessages: `${API_BASE}/napcat/messages`,
   napcatAiReply: `${API_BASE}/napcat/ai-reply`,
+  /** 手机 QQ（ADB + 无障碍 UI + hostdeck-agent 剪贴板）：最近会话、群列表、消息、发送/引用/@、实时画面。 */
+  androidQqStatus: `${API_BASE}/android-qq/status`,
+  androidQqChats: `${API_BASE}/android-qq/chats`,
+  androidQqGroups: `${API_BASE}/android-qq/groups`,
+  androidQqOpen: `${API_BASE}/android-qq/open`,
+  androidQqMessages: `${API_BASE}/android-qq/messages`,
+  androidQqSend: `${API_BASE}/android-qq/send`,
+  androidQqAction: `${API_BASE}/android-qq/action`,
+  androidQqScreen: `${API_BASE}/android-qq/screen`,
   /** iOS 越狱设备管理：SSH 免密连接、系统监控、原生交互控制、应用/APT 包、进程/服务/崩溃日志、远程文件与终端。 */
   iosDevices: `${API_BASE}/ios/devices`,
   iosDevice: `${API_BASE}/ios/devices/:id`,
