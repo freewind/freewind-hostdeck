@@ -1,5 +1,7 @@
 import type {
   ActionResponse,
+  AndroidAdbBatchUninstallBody,
+  AndroidAdbBatchUninstallResponse,
   AndroidAdbConnectionBody,
   AndroidAdbControlBody,
   AndroidAdbDeviceInfo,
@@ -113,6 +115,15 @@ export const actOnAndroidAdbPackage = async (
 ): Promise<ActionResponse> =>
   unwrapResponse<ActionResponse>(
     await androidApi.api.android.adb.packages.action.$post({ json: body })
+  )
+
+export const uninstallAndroidAdbPackagesBatch = async (
+  body: AndroidAdbBatchUninstallBody
+): Promise<AndroidAdbBatchUninstallResponse> =>
+  unwrapResponse<AndroidAdbBatchUninstallResponse>(
+    await androidApi.api.android.adb.packages["uninstall-batch"].$post({
+      json: body,
+    })
   )
 
 export const installAndroidAdbApk = async (

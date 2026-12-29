@@ -15,7 +15,7 @@ import { useHostsQuery } from "@web/features/hosts/queries"
 import { useUrlTab } from "@web/hooks/use-url-tab"
 import { Smartphone } from "lucide-react"
 import { useSyncExternalStore } from "react"
-import { AdbTab } from "./AdbTab"
+import { ADB_TOOL_TABS, AdbTab, type AdbToolTab } from "./AdbTab"
 import { AvdTab } from "./AvdTab"
 import { OverviewTab } from "./OverviewTab"
 import { androidKeys, useAndroidOverview } from "./queries"
@@ -37,16 +37,43 @@ export const AndroidPage = () => {
   >
   const navigate = useNavigate()
   const selectedSerial = search.androidSerial ?? null
+  const selectedAdbTool: AdbToolTab = ADB_TOOL_TABS.includes(
+    search.androidTool as AdbToolTab
+  )
+    ? (search.androidTool as AdbToolTab)
+    : "control"
 
-  const setTargetSerial = (serial: string | null, nextTab?: AndroidTab) => {
+  const setTargetSerial = (
+    serial: string | null,
+    nextTab?: AndroidTab,
+    nextTool?: AdbToolTab
+  ) => {
     void navigate({
       to: ".",
       search: (prev: Record<string, string | undefined>) => ({
         ...prev,
         androidSerial: serial ?? undefined,
         ...(nextTab
-          ? { androidTab: nextTab === "overview" ? undefined : nextTab }
+          ? {
+              androidTab: nextTab === "overview" ? undefined : nextTab,
+              androidTool:
+                nextTab === "adb"
+                  ? nextTool && nextTool !== "control"
+                    ? nextTool
+                    : undefined
+                  : undefined,
+            }
           : {}),
+      }),
+    })
+  }
+
+  const setAdbTool = (nextTool: AdbToolTab) => {
+    void navigate({
+      to: ".",
+      search: (prev: Record<string, string | undefined>) => ({
+        ...prev,
+        androidTool: nextTool === "control" ? undefined : nextTool,
       }),
     })
   }
@@ -124,6 +151,7 @@ export const AndroidPage = () => {
               scrcpyHostId={scrcpyHostId}
               targetHostAdbAddress={targetHostAdbAddress}
               onOpenAdb={(serial) => setTargetSerial(serial, "adb")}
+              onOpenApps={(serial) => setTargetSerial(serial, "adb", "apps")}
               onOpenScrcpy={(serial) => setTargetSerial(serial, "scrcpy")}
               onOpenTab={(next) => selectTab(next)}
             />
@@ -132,6 +160,8 @@ export const AndroidPage = () => {
           <TabsContent value="adb">
             <AdbTab
               selectedSerial={selectedSerial}
+              toolTab={selectedAdbTool}
+              onToolTabChange={setAdbTool}
               onSelectSerial={(serial) => setTargetSerial(serial)}
               onOpenScrcpy={(serial) =>
                 setTargetSerial(targetHostAdbAddress ?? serial, "scrcpy")

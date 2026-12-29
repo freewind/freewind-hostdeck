@@ -1,4 +1,5 @@
 import type {
+  AndroidAdbBatchUninstallBody,
   AndroidAdbConnectionBody,
   AndroidAdbControlBody,
   AndroidAdbInstallBody,
@@ -41,6 +42,7 @@ import {
   startAndroidScrcpy,
   stopAndroidScrcpy,
   transferAndroidAdbFile,
+  uninstallAndroidAdbPackagesBatch,
   viewAndroidRedroidContainer,
 } from "@shared/client-api"
 import { describeError } from "@shared/format"
@@ -193,6 +195,34 @@ export const useAndroidAdbPackageAction = () => {
       }
     },
     onError: (err) => toast.error(describeError(err)),
+  })
+}
+
+export const useAndroidAdbBatchUninstall = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: AndroidAdbBatchUninstallBody) =>
+      uninstallAndroidAdbPackagesBatch(body),
+    onSuccess: (res, vars) => {
+      if (res.failedCount === 0) {
+        toast.success(`已卸载 ${res.succeededCount} 个应用`)
+      } else if (res.succeededCount === 0) {
+        toast.error(`批量卸载失败（共 ${res.failedCount} 个应用）`)
+      } else {
+        toast.warning(
+          `已卸载 ${res.succeededCount} 个应用，${res.failedCount} 个失败`
+        )
+      }
+      void qc.invalidateQueries({
+        queryKey: ["android", "adb", "packages", vars.serial],
+      })
+    },
+    onError: (err, vars) => {
+      toast.error(describeError(err))
+      void qc.invalidateQueries({
+        queryKey: ["android", "adb", "packages", vars.serial],
+      })
+    },
   })
 }
 

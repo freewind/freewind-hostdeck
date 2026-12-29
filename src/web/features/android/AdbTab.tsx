@@ -21,7 +21,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@freewind-ui/primitives/card"
-import { Checkbox } from "@freewind-ui/primitives/checkbox"
 import {
   Empty,
   EmptyDescription,
@@ -56,14 +55,12 @@ import {
   Camera,
   Copy,
   Download,
-  Eraser,
   Fingerprint,
   FolderSync,
   Home,
   Layers,
   MonitorSmartphone,
   Package,
-  Play,
   Plug,
   Power,
   RefreshCw,
@@ -71,9 +68,7 @@ import {
   ScrollText,
   Send,
   Smartphone,
-  Square,
   Terminal,
-  Trash2,
   Unplug,
   Volume1,
   Volume2,
@@ -82,16 +77,14 @@ import {
 } from "lucide-react"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
+import { AdbAppsPanel } from "./AdbAppsPanel"
 import { FingerprintTab } from "./FingerprintTab"
 import {
   useAndroidAdbConnection,
   useAndroidAdbControl,
   useAndroidAdbDeviceInfo,
   useAndroidAdbDevices,
-  useAndroidAdbInstall,
   useAndroidAdbLogcat,
-  useAndroidAdbPackageAction,
-  useAndroidAdbPackages,
   useAndroidAdbScreenshot,
   useAndroidAdbShell,
   useAndroidAdbTransfer,
@@ -163,14 +156,28 @@ const copyText = async (text: string, label: string) => {
   }
 }
 
+export const ADB_TOOL_TABS = [
+  "control",
+  "fingerprint",
+  "apps",
+  "shell",
+  "logcat",
+  "files",
+] as const
+export type AdbToolTab = (typeof ADB_TOOL_TABS)[number]
+
 type AdbTabProps = {
   selectedSerial: string | null
+  toolTab?: AdbToolTab
+  onToolTabChange?: (next: AdbToolTab) => void
   onSelectSerial: (serial: string | null) => void
   onOpenScrcpy: (serial: string) => void
 }
 
 export const AdbTab = ({
   selectedSerial,
+  toolTab: controlledToolTab,
+  onToolTabChange,
   onSelectSerial,
   onOpenScrcpy,
 }: AdbTabProps) => {
@@ -179,11 +186,20 @@ export const AdbTab = ({
   const shellMutation = useAndroidAdbShell()
   const controlMutation = useAndroidAdbControl()
   const screenshotMutation = useAndroidAdbScreenshot()
-  const packageActionMutation = useAndroidAdbPackageAction()
-  const installMutation = useAndroidAdbInstall()
   const transferMutation = useAndroidAdbTransfer()
 
-  const [toolTab, setToolTab] = useState("control")
+  const [localToolTab, setLocalToolTab] = useState<AdbToolTab>("control")
+  const toolTab = controlledToolTab ?? localToolTab
+  const setToolTab = (next: string) => {
+    const valid = ADB_TOOL_TABS.includes(next as AdbToolTab)
+      ? (next as AdbToolTab)
+      : "control"
+    if (onToolTabChange) {
+      onToolTabChange(valid)
+    } else {
+      setLocalToolTab(valid)
+    }
+  }
   const [connectAddr, setConnectAddr] = useState("127.0.0.1:5555")
   const [confirmRestartServer, setConfirmRestartServer] = useState(false)
   const [confirmReboot, setConfirmReboot] = useState<
@@ -194,16 +210,6 @@ export const AdbTab = ({
   const [shellCmd, setShellCmd] = useState("getprop ro.product.model")
   const [shellResult, setShellResult] =
     useState<AndroidAdbShellResponse | null>(null)
-
-  const [pkgScope, setPkgScope] = useState<"third-party" | "all">("third-party")
-  const [pkgQuery, setPkgQuery] = useState("")
-  const [apkPath, setApkPath] = useState("")
-  const [apkReplace, setApkReplace] = useState(true)
-  const [apkGrant, setApkGrant] = useState(false)
-  const [confirmPkgAction, setConfirmPkgAction] = useState<{
-    packageName: string
-    action: "clear" | "uninstall"
-  } | null>(null)
 
   const [logLines, setLogLines] = useState("200")
   const [logLevel, setLogLevel] = useState<"V" | "D" | "I" | "W" | "E">("I")
@@ -235,14 +241,6 @@ export const AdbTab = ({
   const activeSerial = activeOnline ? activeDevice.serial : null
 
   const deviceInfoQuery = useAndroidAdbDeviceInfo(activeSerial)
-  const packagesQuery = useAndroidAdbPackages(
-    {
-      serial: activeSerial ?? "",
-      scope: pkgScope,
-      query: pkgQuery.trim() || undefined,
-    },
-    toolTab === "apps" && Boolean(activeSerial)
-  )
   const logcatQuery = useAndroidAdbLogcat(
     {
       serial: activeSerial ?? "",
@@ -803,191 +801,12 @@ export const AdbTab = ({
                 />
               </TabsContent>
 
-              <TabsContent value="apps" className="flex flex-col gap-3">
-                <div className="grid grid-cols-1 gap-2 rounded-lg border p-3 sm:grid-cols-12 sm:items-end">
-                  <div className="flex flex-col gap-1.5 sm:col-span-6">
-                    <Label htmlFor="adb-apk-path">宿主机 APK 文件路径</Label>
-                    <Input
-                      id="adb-apk-path"
-                      value={apkPath}
-                      onChange={(e) => setApkPath(e.target.value)}
-                      placeholder="例如 ~/Downloads/app.apk"
-                    />
-                  </div>
-                  <div className="flex flex-wrap items-center gap-4 sm:col-span-4">
-                    <div className="flex items-center gap-1.5 text-xs">
-                      <Checkbox
-                        id="adb-apk-replace"
-                        checked={apkReplace}
-                        onCheckedChange={(checked) =>
-                          setApkReplace(checked === true)
-                        }
-                      />
-                      <Label htmlFor="adb-apk-replace" className="text-xs">
-                        覆盖安装 (-r)
-                      </Label>
-                    </div>
-                    <div className="flex items-center gap-1.5 text-xs">
-                      <Checkbox
-                        id="adb-apk-grant"
-                        checked={apkGrant}
-                        onCheckedChange={(checked) =>
-                          setApkGrant(checked === true)
-                        }
-                      />
-                      <Label htmlFor="adb-apk-grant" className="text-xs">
-                        自动授权 (-g)
-                      </Label>
-                    </div>
-                  </div>
-                  <div className="sm:col-span-2">
-                    <Button
-                      size="sm"
-                      className="w-full"
-                      disabled={installMutation.isPending || !apkPath.trim()}
-                      onClick={() =>
-                        installMutation.mutate({
-                          serial: activeSerial,
-                          apkPath: apkPath.trim(),
-                          replace: apkReplace,
-                          grantPermissions: apkGrant,
-                        })
-                      }
-                    >
-                      安装 APK
-                    </Button>
-                  </div>
-                </div>
-
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                  <div className="flex-1">
-                    <Input
-                      aria-label="筛选应用包名"
-                      value={pkgQuery}
-                      onChange={(e) => setPkgQuery(e.target.value)}
-                      placeholder="按包名关键词筛选..."
-                    />
-                  </div>
-                  <div className="flex gap-2">
-                    <Select
-                      value={pkgScope}
-                      onValueChange={(value) =>
-                        setPkgScope(value === "all" ? "all" : "third-party")
-                      }
-                    >
-                      <SelectTrigger aria-label="应用范围" className="w-32">
-                        <SelectValue>
-                          {pkgScope === "all" ? "全部应用" : "第三方应用"}
-                        </SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="third-party">第三方应用</SelectItem>
-                        <SelectItem value="all">全部应用</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={packagesQuery.isFetching}
-                      onClick={() => void packagesQuery.refetch()}
-                    >
-                      <RefreshCw />
-                      刷新
-                    </Button>
-                  </div>
-                </div>
-
-                {packagesQuery.isPending ? (
-                  <Skeleton className="h-48" />
-                ) : packagesQuery.error ? (
-                  <Alert variant="destructive">
-                    <AlertTitle>读取应用列表失败</AlertTitle>
-                    <AlertDescription>
-                      {packagesQuery.error.message}
-                    </AlertDescription>
-                  </Alert>
-                ) : (packagesQuery.data?.packages.length ?? 0) === 0 ? (
-                  <Empty>
-                    <EmptyHeader>
-                      <EmptyTitle>未匹配到应用</EmptyTitle>
-                    </EmptyHeader>
-                  </Empty>
-                ) : (
-                  <div className="max-h-96 overflow-auto rounded-lg border">
-                    <div className="divide-y">
-                      {packagesQuery.data?.packages.map((pkg) => (
-                        <div
-                          key={pkg}
-                          className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs"
-                        >
-                          <span className="min-w-0 flex-1 truncate font-mono">
-                            {pkg}
-                          </span>
-                          <div className="flex flex-wrap gap-1">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              disabled={packageActionMutation.isPending}
-                              onClick={() =>
-                                packageActionMutation.mutate({
-                                  serial: activeSerial,
-                                  packageName: pkg,
-                                  action: "launch",
-                                })
-                              }
-                            >
-                              <Play />
-                              启动
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              disabled={packageActionMutation.isPending}
-                              onClick={() =>
-                                packageActionMutation.mutate({
-                                  serial: activeSerial,
-                                  packageName: pkg,
-                                  action: "force-stop",
-                                })
-                              }
-                            >
-                              <Square />
-                              强停
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              disabled={packageActionMutation.isPending}
-                              onClick={() =>
-                                setConfirmPkgAction({
-                                  packageName: pkg,
-                                  action: "clear",
-                                })
-                              }
-                            >
-                              <Eraser />
-                              清数据
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              aria-label={`卸载 ${pkg}`}
-                              disabled={packageActionMutation.isPending}
-                              onClick={() =>
-                                setConfirmPkgAction({
-                                  packageName: pkg,
-                                  action: "uninstall",
-                                })
-                              }
-                            >
-                              <Trash2 />
-                            </Button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
+              <TabsContent value="apps">
+                <AdbAppsPanel
+                  key={activeSerial}
+                  serial={activeSerial}
+                  active={toolTab === "apps"}
+                />
               </TabsContent>
 
               <TabsContent value="shell" className="flex flex-col gap-3">
@@ -1316,47 +1135,6 @@ export const AdbTab = ({
               }}
             >
               立即重启
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      <AlertDialog
-        open={confirmPkgAction !== null}
-        onOpenChange={(open) => {
-          if (!open) setConfirmPkgAction(null)
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {confirmPkgAction?.action === "uninstall"
-                ? `卸载应用 ${confirmPkgAction.packageName}？`
-                : `清除应用数据 ${confirmPkgAction?.packageName}？`}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {confirmPkgAction?.action === "uninstall"
-                ? "将从设备上移除该应用及其数据，操作无法撤销。"
-                : "将清空该应用的全部缓存与登录/本地数据。"}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                if (activeSerial && confirmPkgAction) {
-                  packageActionMutation.mutate({
-                    serial: activeSerial,
-                    packageName: confirmPkgAction.packageName,
-                    action: confirmPkgAction.action,
-                  })
-                }
-                setConfirmPkgAction(null)
-              }}
-            >
-              {confirmPkgAction?.action === "uninstall"
-                ? "卸载应用"
-                : "清除数据"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

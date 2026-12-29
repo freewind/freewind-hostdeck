@@ -1,9 +1,11 @@
 import {
+  AndroidAdbBatchUninstallBodySchema,
   AndroidAdbConnectionBodySchema,
   AndroidAdbPackageActionBodySchema,
   AndroidScrcpyStartBodySchema,
 } from "@shared/api-contract"
 import { describe, expect, it } from "vitest"
+import { formatAdbUninstallOutcome } from "./adb-service"
 import { parseAdbFingerprintOutput } from "./fingerprint-service"
 import {
   buildScrcpyArgs,
@@ -158,6 +160,70 @@ describe("ADB 契约校验", () => {
         action: "launch",
       }).success
     ).toBe(true)
+    expect(
+      AndroidAdbBatchUninstallBodySchema.safeParse({
+        serial: "2df5e8b4",
+        packageNames: [],
+      }).success
+    ).toBe(false)
+    expect(
+      AndroidAdbBatchUninstallBodySchema.safeParse({
+        serial: "2df5e8b4",
+        packageNames: ["com.example.a", "com.example.b;id"],
+      }).success
+    ).toBe(false)
+    expect(
+      AndroidAdbBatchUninstallBodySchema.safeParse({
+        serial: "2df5e8b4",
+        packageNames: ["com.example.a", "com.example.b"],
+      }).success
+    ).toBe(true)
+  })
+})
+
+describe("formatAdbUninstallOutcome", () => {
+  it("区分成功、Failure 输出、非零退出与超时", () => {
+    expect(
+      formatAdbUninstallOutcome({
+        exitCode: 0,
+        stdout: "Success\n",
+        stderr: "",
+      })
+    ).toEqual({ succeeded: true, message: "已卸载" })
+
+    expect(
+      formatAdbUninstallOutcome({
+        exitCode: 0,
+        stdout: "Failure [DELETE_FAILED_INTERNAL_ERROR]\n",
+        stderr: "",
+      })
+    ).toEqual({
+      succeeded: false,
+      message: "Failure [DELETE_FAILED_INTERNAL_ERROR]",
+    })
+
+    expect(
+      formatAdbUninstallOutcome({
+        exitCode: 1,
+        stdout: "",
+        stderr: "error: device '2df5e8b4' not found",
+      })
+    ).toEqual({
+      succeeded: false,
+      message: "error: device '2df5e8b4' not found",
+    })
+
+    expect(
+      formatAdbUninstallOutcome({
+        exitCode: null,
+        stdout: "",
+        stderr: "Command failed",
+        timedOut: true,
+      })
+    ).toEqual({
+      succeeded: false,
+      message: "卸载超时，请刷新应用列表核实是否已卸载",
+    })
   })
 })
 

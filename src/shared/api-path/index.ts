@@ -479,6 +479,7 @@ export const ApiPath = {
   androidAdbScreenshot: `${API_BASE}/android/adb/screenshot`,
   androidAdbPackages: `${API_BASE}/android/adb/packages`,
   androidAdbPackageAction: `${API_BASE}/android/adb/packages/action`,
+  androidAdbPackagesUninstallBatch: `${API_BASE}/android/adb/packages/uninstall-batch`,
   androidAdbInstall: `${API_BASE}/android/adb/install`,
   androidAdbLogcat: `${API_BASE}/android/adb/logcat`,
   androidAdbTransfer: `${API_BASE}/android/adb/transfer`,

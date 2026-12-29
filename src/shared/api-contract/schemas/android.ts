@@ -200,12 +200,32 @@ export const AndroidAdbPackagesResponseSchema = z.object({
   scope: z.enum(["third-party", "all"]),
   total: z.number().int(),
   packages: z.array(z.string()),
+  labels: z.record(z.string(), z.string()).optional(),
 })
 
 export const AndroidAdbPackageActionBodySchema = z.object({
   serial: AndroidSerialSchema,
   packageName: AndroidPackageNameSchema,
   action: z.enum(["launch", "force-stop", "clear", "uninstall"]),
+})
+
+export const AndroidAdbBatchUninstallBodySchema = z.object({
+  serial: AndroidSerialSchema,
+  packageNames: z.array(AndroidPackageNameSchema).min(1),
+})
+
+export const AndroidAdbBatchUninstallItemResultSchema = z.object({
+  packageName: z.string(),
+  succeeded: z.boolean(),
+  message: z.string(),
+})
+
+export const AndroidAdbBatchUninstallResponseSchema = z.object({
+  serial: z.string(),
+  total: z.number().int(),
+  succeededCount: z.number().int(),
+  failedCount: z.number().int(),
+  results: z.array(AndroidAdbBatchUninstallItemResultSchema),
 })
 
 export const AndroidAdbInstallBodySchema = z.object({
@@ -557,6 +577,15 @@ export type AndroidAdbPackagesResponse = z.infer<
 >
 export type AndroidAdbPackageActionBody = z.infer<
   typeof AndroidAdbPackageActionBodySchema
+>
+export type AndroidAdbBatchUninstallBody = z.infer<
+  typeof AndroidAdbBatchUninstallBodySchema
+>
+export type AndroidAdbBatchUninstallItemResult = z.infer<
+  typeof AndroidAdbBatchUninstallItemResultSchema
+>
+export type AndroidAdbBatchUninstallResponse = z.infer<
+  typeof AndroidAdbBatchUninstallResponseSchema
 >
 export type AndroidAdbInstallBody = z.infer<typeof AndroidAdbInstallBodySchema>
 export type AndroidAdbLogcatQuery = z.infer<typeof AndroidAdbLogcatQuerySchema>

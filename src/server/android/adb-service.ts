@@ -4,6 +4,9 @@ import path from "node:path"
 import { PublicOperationError } from "@server/common/public-error"
 import { execText, tryExecText } from "@server/common/system-exec"
 import type {
+  AndroidAdbBatchUninstallBody,
+  AndroidAdbBatchUninstallItemResult,
+  AndroidAdbBatchUninstallResponse,
   AndroidAdbConnectionBody,
   AndroidAdbControlBody,
   AndroidAdbDeviceInfo,
@@ -52,6 +55,7 @@ const runAdbRaw = (
   stdout: string
   stderr: string
   durationMs: number
+  timedOut: boolean
 }> =>
   new Promise((resolve) => {
     const started = Date.now()
@@ -72,6 +76,7 @@ const runAdbRaw = (
             stdout: String(stdout ?? ""),
             stderr: String(stderr ?? "") || error.message,
             durationMs,
+            timedOut: error.killed === true,
           })
           return
         }
@@ -80,6 +85,7 @@ const runAdbRaw = (
           stdout: String(stdout ?? ""),
           stderr: String(stderr ?? ""),
           durationMs,
+          timedOut: false,
         })
       }
     )
@@ -410,16 +416,78 @@ export const performAdbPackageAction = async (
       return { message: `已清除应用数据：${body.packageName}` }
     }
     case "uninstall": {
-      const out = await execText(
+      const raw = await runAdbRaw(
         adbBin,
         ["-s", body.serial, "uninstall", body.packageName],
-        { timeoutMs: 30_000 }
+        30_000
       )
-      if (!/Success/i.test(out)) {
-        throw new PublicOperationError(409, out || "卸载应用失败")
+      const outcome = formatAdbUninstallOutcome(raw)
+      if (!outcome.succeeded) {
+        throw new PublicOperationError(409, outcome.message)
       }
       return { message: `已卸载应用 ${body.packageName}` }
     }
+  }
+}
+
+export const formatAdbUninstallOutcome = (result: {
+  exitCode: number | null
+  stdout: string
+  stderr: string
+  timedOut?: boolean
+}): { succeeded: boolean; message: string } => {
+  if (result.timedOut) {
+    return {
+      succeeded: false,
+      message: "卸载超时，请刷新应用列表核实是否已卸载",
+    }
+  }
+  const combined = `${result.stdout}\n${result.stderr}`.trim()
+  if (result.exitCode === 0 && /Success/i.test(result.stdout)) {
+    return { succeeded: true, message: "已卸载" }
+  }
+  return {
+    succeeded: false,
+    message: combined || "卸载应用失败",
+  }
+}
+
+export const uninstallAdbPackagesBatch = async (
+  body: AndroidAdbBatchUninstallBody
+): Promise<AndroidAdbBatchUninstallResponse> => {
+  const adbBin = requireAdbBin()
+  await ensureDeviceOnline(body.serial)
+
+  // 去重并保持用户勾选顺序；Android pm 并发卸载容易出现锁冲突，按顺序串行执行。
+  const uniquePackages = [...new Set(body.packageNames)]
+  const results: AndroidAdbBatchUninstallItemResult[] = []
+  let succeededCount = 0
+
+  for (const packageName of uniquePackages) {
+    const raw = await runAdbRaw(
+      adbBin,
+      ["-s", body.serial, "uninstall", packageName],
+      30_000
+    )
+    const outcome = formatAdbUninstallOutcome(raw)
+    if (outcome.succeeded) {
+      succeededCount += 1
+    }
+    results.push({
+      packageName,
+      succeeded: outcome.succeeded,
+      message: outcome.succeeded
+        ? `已卸载应用 ${packageName}`
+        : outcome.message,
+    })
+  }
+
+  return {
+    serial: body.serial,
+    total: uniquePackages.length,
+    succeededCount,
+    failedCount: uniquePackages.length - succeededCount,
+    results,
   }
 }
 

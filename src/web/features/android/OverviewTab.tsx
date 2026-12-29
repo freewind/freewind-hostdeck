@@ -23,6 +23,7 @@ import {
   CheckCircle2,
   Cpu,
   MonitorSmartphone,
+  Package,
   Play,
   Plug,
   Power,
@@ -84,6 +85,7 @@ type OverviewTabProps = {
   scrcpyHostId?: string
   targetHostAdbAddress?: string | null
   onOpenAdb: (serial: string | null) => void
+  onOpenApps: (serial: string | null) => void
   onOpenScrcpy: (serial: string | null) => void
   onOpenTab: (tab: "adb" | "scrcpy" | "avd" | "redroid") => void
 }
@@ -94,6 +96,7 @@ export const OverviewTab = ({
   scrcpyHostId,
   targetHostAdbAddress = null,
   onOpenAdb,
+  onOpenApps,
   onOpenScrcpy,
   onOpenTab,
 }: OverviewTabProps) => {
@@ -406,6 +409,14 @@ export const OverviewTab = ({
                   {/* ADB 快捷入口 */}
                   {device.online && device.adbSerial ? (
                     <>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => onOpenApps(device.adbSerial)}
+                      >
+                        <Package />
+                        应用管理
+                      </Button>
                       <Button
                         size="sm"
                         variant="outline"

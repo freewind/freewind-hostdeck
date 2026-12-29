@@ -18,6 +18,7 @@ import {
   readAdbDevices,
   readAdbLogcat,
   transferAdbFile,
+  uninstallAdbPackagesBatch,
 } from "./adb-service"
 import { readAdbDeviceFingerprint } from "./fingerprint-service"
 import {
@@ -131,6 +132,14 @@ export const createAndroidApp = () =>
       const body = c.req.valid("json")
       try {
         return c.json(await performAdbPackageAction(body), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(androidRoutes.uninstallAndroidAdbPackagesBatch, async (c) => {
+      const body = c.req.valid("json")
+      try {
+        return c.json(await uninstallAdbPackagesBatch(body), 200)
       } catch (error) {
         return respondPublicError(c, error)
       }

@@ -7,6 +7,8 @@ import {
   jsonContent,
 } from "../openapi"
 import {
+  AndroidAdbBatchUninstallBodySchema,
+  AndroidAdbBatchUninstallResponseSchema,
   AndroidAdbConnectionBodySchema,
   AndroidAdbControlBodySchema,
   AndroidAdbDeviceInfoSchema,
@@ -146,6 +148,17 @@ export const androidRoutes = {
     request: { body: jsonBody(AndroidAdbPackageActionBodySchema) },
     responses: {
       200: jsonContent(ActionResponseSchema, "应用操作已执行"),
+      ...errorResponses(409),
+      ...commonErrorResponses,
+    },
+  }),
+  uninstallAndroidAdbPackagesBatch: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.androidAdbPackagesUninstallBatch),
+    summary: "批量卸载指定设备上的多个应用",
+    request: { body: jsonBody(AndroidAdbBatchUninstallBodySchema) },
+    responses: {
+      200: jsonContent(AndroidAdbBatchUninstallResponseSchema, "批量卸载结果"),
       ...errorResponses(409),
       ...commonErrorResponses,
     },
