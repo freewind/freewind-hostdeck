@@ -395,6 +395,7 @@ type DraftEnv = { id: string; name: string; value: string }
 type CreateDraft = {
   template: "blank" | "napcat"
   name: string
+  displayName: string
   image: string
   restartPolicy: DockerRestartPolicy
   ports: DraftPort[]
@@ -405,6 +406,7 @@ type CreateDraft = {
 const blankDraft = (image = ""): CreateDraft => ({
   template: "blank",
   name: "",
+  displayName: "",
   image,
   restartPolicy: "unless-stopped",
   ports: [{ id: nextRowId("p"), hostPort: "", containerPort: "" }],
@@ -430,6 +432,7 @@ const buildNapcatDraft = (containers: DockerContainer[]): CreateDraft => {
   return {
     template: "napcat",
     name: `napcat-${nextId}`,
+    displayName: "",
     image: NAPCAT_IMAGE,
     restartPolicy: "unless-stopped",
     ports: [
@@ -483,12 +486,16 @@ const parseCreateDraft = (
   | { ok: false; error: string } => {
   const image = draft.image.trim()
   const name = draft.name.trim()
+  const displayName = draft.displayName.trim()
   if (!image) return { ok: false, error: "请填写镜像地址" }
   if (!/^[A-Za-z0-9][A-Za-z0-9._/:@-]*$/.test(image)) {
     return { ok: false, error: "镜像地址包含非法字符" }
   }
   if (name && !/^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(name)) {
     return { ok: false, error: "容器名只能包含字母、数字、点、下划线和连字符" }
+  }
+  if (displayName.length > 64) {
+    return { ok: false, error: "显示名最多 64 个字符" }
   }
   const ports: NonNullable<DockerContainerCreateBody["ports"]> = []
   for (const row of draft.ports) {
@@ -533,6 +540,7 @@ const parseCreateDraft = (
     body: {
       image,
       ...(name ? { name } : {}),
+      ...(displayName ? { displayName } : {}),
       ...(ports.length > 0 ? { ports } : {}),
       ...(volumes.length > 0 ? { volumes } : {}),
       ...(env.length > 0 ? { env } : {}),
@@ -1266,12 +1274,25 @@ export const ColimaTab = ({
               <Label htmlFor="colima-create-name">容器名</Label>
               <Input
                 id="colima-create-name"
+                className="font-mono"
                 value={draft.name}
                 placeholder="例如 napcat-2"
                 onChange={(e) => setDraft({ ...draft, name: e.target.value })}
               />
             </div>
             <div className="flex flex-col gap-1.5">
+              <Label htmlFor="colima-create-display-name">显示名（可选）</Label>
+              <Input
+                id="colima-create-display-name"
+                value={draft.displayName}
+                maxLength={64}
+                placeholder="例如 糖有点多 / 机器人主号"
+                onChange={(e) =>
+                  setDraft({ ...draft, displayName: e.target.value })
+                }
+              />
+            </div>
+            <div className="flex flex-col gap-1.5 sm:col-span-2">
               <Label htmlFor="colima-create-image">镜像</Label>
               <Input
                 id="colima-create-image"

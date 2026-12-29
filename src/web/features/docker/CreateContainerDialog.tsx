@@ -137,6 +137,27 @@ export const CreateContainerDialog = (props: CreateContainerDialogProps) => {
             ) : null}
           </Field>
 
+          <Field data-invalid={errorOf("displayName") ? true : undefined}>
+            <FieldLabel htmlFor="create-display-name">
+              显示名（可选）
+            </FieldLabel>
+            <Input
+              id="create-display-name"
+              value={form.displayName}
+              maxLength={64}
+              autoComplete="off"
+              placeholder="例如 糖有点多 / 机器人主号"
+              disabled={props.busy}
+              onChange={(event) => patch({ displayName: event.target.value })}
+            />
+            <FieldDescription>
+              仅在 HostDeck 列表与 QQ 机器人页显示，支持中文和空格。
+            </FieldDescription>
+            {errorOf("displayName") ? (
+              <FieldError>{errorOf("displayName")}</FieldError>
+            ) : null}
+          </Field>
+
           <Field data-invalid={errorOf("ports") ? true : undefined}>
             <FieldLabel>端口映射</FieldLabel>
             <div className="flex flex-col gap-2">

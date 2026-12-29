@@ -211,6 +211,8 @@ export const DockerContainerCreateBodySchema = z.object({
     .max(255)
     .regex(/^[A-Za-z0-9][A-Za-z0-9_.-]*$/, "容器名包含非法字符")
     .optional(),
+  /** HostDeck 本地维护的可选显示名（支持中文与空格），创建成功后写入设置库。 */
+  displayName: z.string().max(64).optional(),
   /** 覆盖镜像的启动命令。 */
   command: z.array(z.string().min(1).max(1024)).max(64).optional(),
   ports: z

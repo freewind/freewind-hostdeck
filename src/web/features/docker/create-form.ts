@@ -14,6 +14,7 @@ export type EnvRow = { name: string; value: string }
 export type CreateFormState = {
   image: string
   name: string
+  displayName: string
   ports: PortRow[]
   volumes: VolumeRow[]
   env: EnvRow[]
@@ -25,6 +26,7 @@ export type CreateFormState = {
 export const emptyCreateForm = (): CreateFormState => ({
   image: "",
   name: "",
+  displayName: "",
   ports: [{ hostPort: "", containerPort: "" }],
   volumes: [{ source: "", destination: "" }],
   env: [{ name: "", value: "" }],
@@ -54,6 +56,7 @@ export const buildCreateBody = (form: CreateFormState): CreateFormResult => {
   const errors: Record<string, string> = {}
   const image = form.image.trim()
   const name = form.name.trim()
+  const displayName = form.displayName.trim()
 
   if (image.length === 0) errors.image = "请填写镜像地址"
   else if (!IMAGE_REFERENCE_PATTERN.test(image))
@@ -62,6 +65,10 @@ export const buildCreateBody = (form: CreateFormState): CreateFormResult => {
   if (name.length > 0 && !CONTAINER_NAME_PATTERN.test(name)) {
     errors.name =
       "容器名只能包含字母、数字、点、下划线与连字符，且不能以连字符开头"
+  }
+
+  if (displayName.length > 64) {
+    errors.displayName = "显示名最多 64 个字符"
   }
 
   const ports: NonNullable<DockerContainerCreateBody["ports"]> = []
@@ -114,6 +121,7 @@ export const buildCreateBody = (form: CreateFormState): CreateFormResult => {
     body: {
       image,
       ...(name.length > 0 ? { name } : {}),
+      ...(displayName.length > 0 ? { displayName } : {}),
       ...(ports.length > 0 ? { ports } : {}),
       ...(volumes.length > 0 ? { volumes } : {}),
       ...(env.length > 0 ? { env } : {}),

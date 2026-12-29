@@ -220,6 +220,92 @@ describe("DockerMetaStore", () => {
   })
 })
 
+describe("containerCreate 显示名持久化", () => {
+  it("创建并核实成功后，按实际容器名写入裁剪后的显示名", async () => {
+    const dir = fs.mkdtempSync(
+      path.join(os.tmpdir(), "hostdeck-docker-create-")
+    )
+    try {
+      const store = new DockerMetaStore(path.join(dir, "settings.sqlite3"))
+      const cli = {
+        createContainer: vi.fn().mockResolvedValue("cid-123"),
+        inspectContainer: vi
+          .fn()
+          .mockResolvedValue(
+            makeContainer({ id: "cid-123", name: "napcat-random" })
+          ),
+      } as unknown as DockerActionCli
+
+      const outcome = await runDockerActionTask({
+        payload: {
+          action: "containerCreate",
+          container: {
+            image: "nginx:latest",
+            displayName: "  糖有点多 3536087600  ",
+          },
+        },
+        report: () => {},
+        cli,
+        metaStore: store,
+      })
+
+      expect(outcome.result.name).toBe("napcat-random")
+      expect(store.listDisplayNames().get("napcat-random")).toBe(
+        "糖有点多 3536087600"
+      )
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it("显示名为空或创建失败时不写入 metaStore", async () => {
+    const setDisplayName = vi.fn()
+    const cliOk = {
+      createContainer: vi.fn().mockResolvedValue("cid-456"),
+      inspectContainer: vi
+        .fn()
+        .mockResolvedValue(makeContainer({ id: "cid-456", name: "web-1" })),
+    } as unknown as DockerActionCli
+
+    await runDockerActionTask({
+      payload: {
+        action: "containerCreate",
+        container: {
+          image: "nginx:latest",
+          name: "web-1",
+          displayName: "   ",
+        },
+      },
+      report: () => {},
+      cli: cliOk,
+      metaStore: { setDisplayName },
+    })
+    expect(setDisplayName).not.toHaveBeenCalled()
+
+    const cliFail = {
+      createContainer: vi.fn().mockRejectedValue(new Error("boom")),
+      inspectContainer: vi.fn(),
+    } as unknown as DockerActionCli
+
+    await expect(
+      runDockerActionTask({
+        payload: {
+          action: "containerCreate",
+          container: {
+            image: "nginx:latest",
+            name: "web-2",
+            displayName: "测试容器",
+          },
+        },
+        report: () => {},
+        cli: cliFail,
+        metaStore: { setDisplayName },
+      })
+    ).rejects.toThrow("boom")
+    expect(setDisplayName).not.toHaveBeenCalled()
+  })
+})
+
 describe("ensureNapcatOnebotTemplate", () => {
   it("创建新 NapCat 容器时预写带 HTTP/WS 与随机 Token 的 onebot11.json", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hostdeck-napcat-tpl-"))

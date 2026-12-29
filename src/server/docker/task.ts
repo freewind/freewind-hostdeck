@@ -22,6 +22,7 @@ import {
   dockerCli,
   isBuiltinNetwork,
 } from "./cli"
+import { type DockerMetaStore, getDockerMetaStore } from "./meta-store"
 
 /** 容器/镜像/卷/网络的写操作共用一种任务种类（与 service_action 做法一致）。 */
 export const DOCKER_ACTION_KIND = TASK_KINDS.dockerAction
@@ -388,7 +389,8 @@ const dispatch = async (
     bytesTotal: number | null
     stage: string
     currentTarget: string | null
-  }) => void
+  }) => void,
+  metaStore?: Pick<DockerMetaStore, "setDisplayName">
 ): Promise<{ message: string; created?: CreatedContainer }> => {
   switch (payload.action) {
     case "containerStart":
@@ -444,7 +446,19 @@ const dispatch = async (
     case "containerCreate": {
       ensureNapcatOnebotTemplate(payload.container)
       const containerId = await cli.createContainer(payload.container)
-      return await verifyCreated(cli, containerId, payload.container.name)
+      const verified = await verifyCreated(
+        cli,
+        containerId,
+        payload.container.name
+      )
+      const displayName = payload.container.displayName?.trim()
+      if (displayName) {
+        ;(metaStore ?? getDockerMetaStore()).setDisplayName(
+          verified.created.name,
+          displayName
+        )
+      }
+      return verified
     }
     case "containerUpdateRestartPolicy": {
       await cli.updateContainerRestartPolicy(
@@ -560,6 +574,8 @@ export const runDockerActionTask = async (options: {
   report: (progress: TaskProgress) => void
   /** 默认生产实例；测试注入受控替身。 */
   cli?: DockerActionCli
+  /** 默认全局设置库；测试注入临时库或替身。 */
+  metaStore?: Pick<DockerMetaStore, "setDisplayName">
 }): Promise<{
   /** 动作结果是 message；新建容器额外带新资源标识，供 201 端点返回。 */
   result: ActionResponse & { containerId?: string; name?: string }
@@ -578,7 +594,12 @@ export const runDockerActionTask = async (options: {
     stage: stageOf(payload),
     currentTarget: dockerActionTargetOf(payload),
   })
-  const outcome = await dispatch(cli, payload, options.report)
+  const outcome = await dispatch(
+    cli,
+    payload,
+    options.report,
+    options.metaStore
+  )
   options.report({
     done: 1,
     total: 1,
