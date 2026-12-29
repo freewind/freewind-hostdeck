@@ -351,12 +351,14 @@ export const createApp = (injected?: {
     createProxyLinesApp(injected?.proxyLines),
     createRouteTraceApp({ hosts: hostStore, store: injected?.routeTrace }),
   ]
+  // 先于 domainApps 注册，防止 PATCH/DELETE /api/hosts/relay 被 /api/hosts/:hostId 抢占。
+  registerHostProxyEndpoint(apiApp, hostStore)
+
   for (const subApp of domainApps) {
     apiApp.route("/", subApp)
   }
 
-  // 传输例外端点（SSE、流式上传/下载、YAML、图标、远程主机透传）
-  registerHostProxyEndpoint(apiApp, hostStore)
+  // 传输例外端点（SSE、流式上传/下载、YAML、图标）
   registerAndroidQqScreenEndpoint(apiApp)
   registerIosFileTransferEndpoints(apiApp, iosStore)
   registerSelfDeployEndpoints(apiApp)

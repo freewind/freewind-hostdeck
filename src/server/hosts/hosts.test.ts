@@ -477,6 +477,16 @@ describe("hosts domain, beacon & HTTP proxy", () => {
     )
     expect(selfRes.status).toBe(400)
 
+    // 回归：PATCH/DELETE /api/hosts/relay 不能被 /api/hosts/:hostId 抢占成 404 目标主机不存在。
+    const relayPatchRes = await fetch(
+      `http://127.0.0.1:${hubPort}/api/hosts/relay`,
+      { method: "PATCH" }
+    )
+    expect(relayPatchRes.status).toBe(400)
+    expect(await relayPatchRes.json()).toEqual({
+      message: "缺少中转目标地址",
+    })
+
     const healthRes = await fetch(
       `http://127.0.0.1:${hubPort}/api/hosts/${created.id}/proxy/api/health`
     )
