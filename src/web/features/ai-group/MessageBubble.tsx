@@ -1,4 +1,3 @@
-import { Button } from "@freewind-ui/primitives/button"
 import {
   ContextMenu,
   ContextMenuContent,
@@ -419,18 +418,6 @@ export const MessageBubble = ({
         ) : null}
 
         <div className="flex items-end gap-1.5">
-          {isMe ? (
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className="opacity-0 transition-opacity group-hover:opacity-100"
-              aria-label="引用回复"
-              onClick={() => onReply(message)}
-            >
-              <Reply className="h-3.5 w-3.5" />
-            </Button>
-          ) : null}
-
           <ContextMenu>
             <ContextMenuTrigger
               render={
@@ -472,18 +459,6 @@ export const MessageBubble = ({
             />
             {menuItems}
           </ContextMenu>
-
-          {!isMe ? (
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className="opacity-0 transition-opacity group-hover:opacity-100"
-              aria-label="引用回复"
-              onClick={() => onReply(message)}
-            >
-              <Reply className="h-3.5 w-3.5" />
-            </Button>
-          ) : null}
         </div>
 
         {showThoughts && message.thought ? (
