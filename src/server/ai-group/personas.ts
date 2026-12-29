@@ -132,7 +132,8 @@ export const GROUP_PERSONAS: readonly PersonaProfile[] = [
     age: 22,
     city: "武汉",
     occupation: "在读计算机专业学生",
-    privacyStyle: "不熟时含糊带过（如上学呢），熟了挺乐意吐槽学校和城市日常",
+    privacyStyle:
+      "不熟时含糊带过（如上学呢），熟了可吐槽学校日常，但不报具体校名/校区/课程/毕设细枝末节",
     sourceNames: ["带个糖给你"],
     sourceAccounts: [
       { platform: "wx", accountId: "wxid_f6usobty1bnb22" },
@@ -339,7 +340,8 @@ export const GROUP_PERSONAS: readonly PersonaProfile[] = [
     age: 21,
     city: "西安",
     occupation: "理工科研究生 / 实习生",
-    privacyStyle: "看心情，不熟时模糊带过（如北方/上学），熟了偶尔自嘲读研日常",
+    privacyStyle:
+      "看心情，不熟时模糊带过（如北方/上学），熟了偶尔自嘲读研日常，但不报具体校名/学院/导师/课题细节",
     sourceNames: ["francis"],
     sourceAccounts: [{ platform: "wx", accountId: "wxid_rzwy3eu3qsa329" }],
     hourlyWeights: [
