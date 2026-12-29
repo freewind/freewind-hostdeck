@@ -1,8 +1,14 @@
 package com.freewind.hostdeck.http
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import com.freewind.hostdeck.AgentConfig
 import com.freewind.hostdeck.BuildConfig
 import com.freewind.hostdeck.collectors.AndroidConsoleCollector
@@ -25,7 +31,7 @@ import org.json.JSONObject
  * HostDeck 完整契约路由器：把所有标准 HostDeck API + Android 专属超级能力统一暴露在单端口。
  */
 class HostDeckRouter(
-    context: Context,
+    private val context: Context,
     private val config: AgentConfig,
     private val privilege: PrivilegeEngine,
 ) {
@@ -361,6 +367,19 @@ class HostDeckRouter(
             }
             method == "POST" && path == "/api/android/agent/install-apk" ->
                 HttpResponse.json(androidConsole.installUploadedApk(req))
+            method == "POST" && path == "/api/android/agent/install-shizuku" -> {
+                val body = runCatching { req.readJsonObject() }.getOrElse { JSONObject() }
+                val sourceUrl = body.optString("sourceUrl").takeIf { it.isNotBlank() }
+                HttpResponse.json(storeManager.installLatestByAppId(StoreManager.SHIZUKU_APP_ID, sourceUrl))
+            }
+            method == "POST" && path == "/api/android/agent/adb-wifi" -> {
+                val body = runCatching { req.readJsonObject() }.getOrElse { JSONObject() }
+                val enabled = body.optBoolean("enabled", true)
+                val keepEnabled = if (body.has("keepEnabled")) body.optBoolean("keepEnabled") else null
+                HttpResponse.json(androidConsole.setAdbWifiEnabled(enabled, keepEnabled))
+            }
+            method == "POST" && path == "/api/android/agent/clipboard" ->
+                handleSetClipboard(req)
 
             // 9. 自建应用商店（与服务端 /api/store/* 契约同源）
             method == "GET" && path == "/api/store/config" ->
@@ -398,6 +417,36 @@ class HostDeckRouter(
 
             else -> HttpResponse.error(404, "接口不存在：$method $path")
         }
+    }
+
+    private fun handleSetClipboard(req: HttpRequest): HttpResponse {
+        val body = req.readJsonObject()
+        if (!body.has("text") || body.isNull("text")) {
+            throw HttpApiException(400, "缺少 text 参数")
+        }
+        val text = body.optString("text")
+        val label = body.optString("label", "hostdeck").ifBlank { "hostdeck" }
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val latch = CountDownLatch(1)
+        var failure: Throwable? = null
+        Handler(Looper.getMainLooper()).post {
+            try {
+                // 必须在主线程写入剪贴板，避免部分系统报 Handler/Looper 错误。
+                clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
+            } catch (t: Throwable) {
+                failure = t
+            } finally {
+                latch.countDown()
+            }
+        }
+        if (!latch.await(5, TimeUnit.SECONDS)) {
+            throw HttpApiException(504, "写入剪贴板超时")
+        }
+        failure?.let { throw HttpApiException(500, "写入剪贴板失败：${it.message}") }
+        return HttpResponse.json(jsonObj {
+            put("ok", true)
+            put("length", text.length)
+        })
     }
 
     private fun handleCopyOrMove(req: HttpRequest, move: Boolean): HttpResponse {

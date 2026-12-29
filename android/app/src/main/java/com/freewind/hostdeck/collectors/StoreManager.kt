@@ -122,7 +122,7 @@ class StoreManager(
         if (sourceUrl.isBlank()) {
             throw HttpApiException(400, "尚未配置应用商店源站地址")
         }
-        val catalog = fetchCatalog()
+        val catalog = fetchCatalogFrom(sourceUrl)
         val apps = catalog.optJSONArray("apps") ?: JSONArray()
         var targetApp: JSONObject? = null
         var targetRelease: JSONObject? = null
@@ -142,21 +142,47 @@ class StoreManager(
         }
         if (targetApp == null) throw HttpApiException(404, "未找到应用：$appId")
         if (targetRelease == null) throw HttpApiException(404, "未找到发布版本：$releaseId")
+        return downloadAndInstallRelease(sourceUrl, targetApp, targetRelease)
+    }
+
+    /** 按应用 ID 从商店源站拉取适配当前架构的最新 Android APK 并安装（如 shizuku）。 */
+    fun installLatestByAppId(appId: String, sourceUrlOverride: String? = null): JSONObject {
+        val sourceUrl = sourceUrlOverride?.trim()?.trimEnd('/')?.takeIf { it.isNotBlank() }
+            ?: config.storeSourceUrl
+        if (sourceUrl.isBlank()) {
+            throw HttpApiException(400, "尚未配置应用商店源站地址")
+        }
+        val catalog = fetchCatalogFrom(sourceUrl)
+        val apps = catalog.optJSONArray("apps") ?: JSONArray()
+        val hostArch = detectAndroidArch()
+        for (i in 0 until apps.length()) {
+            val app = apps.optJSONObject(i) ?: continue
+            if (app.optString("id") != appId) continue
+            val latest = pickLatestAndroidRelease(app.optJSONArray("releases"), hostArch)
+                ?: throw HttpApiException(404, "应用 $appId 暂无可用的 Android APK 版本")
+            return downloadAndInstallRelease(sourceUrl, app, latest)
+        }
+        throw HttpApiException(404, "商店源站未找到应用：$appId")
+    }
+
+    private fun fetchCatalogFrom(sourceUrl: String): JSONObject =
+        httpGetJson("$sourceUrl/api/store/catalog")
+
+    private fun downloadAndInstallRelease(
+        sourceUrl: String,
+        targetApp: JSONObject,
+        targetRelease: JSONObject,
+    ): JSONObject {
         if (targetRelease.optString("platform") != "android") {
             throw HttpApiException(400, "该版本不是 Android APK")
         }
-
+        val appId = targetApp.optString("id")
+        val releaseId = targetRelease.optString("id")
         val appName = targetApp.optString("name", appId)
         val pkgName = targetApp.optString("packageName")
         val version = targetRelease.optString("version")
         val expectedSha = targetRelease.optString("sha256").trim().lowercase()
-        val storeDir = File(context.externalCacheDir ?: context.cacheDir, "store").apply { mkdirs() }
-        // 清理上一次残留的临时 APK
-        storeDir.listFiles()?.forEach { file ->
-            if (System.currentTimeMillis() - file.lastModified() > 30 * 60_000L) {
-                runCatching { file.delete() }
-            }
-        }
+        val storeDir = prepareStoreCacheDir(context)
         val apkFile = File(storeDir, "install-${UUID.randomUUID()}.apk")
         val encodedId = URLEncoder.encode(releaseId, "UTF-8")
         val downloadUrl = "$sourceUrl/api/store/artifacts/$encodedId"
@@ -209,12 +235,7 @@ class StoreManager(
             }
 
             // Standard 档位：通过 FileProvider 调起系统安装确认框
-            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apkFile)
-            val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            context.startActivity(intent)
+            launchPromptInstall(context, apkFile)
             return jsonObj {
                 put("mode", "prompt")
                 put("message", "已下载 $appName $version 并弹出系统安装确认")
@@ -341,6 +362,30 @@ class StoreManager(
             return digest.digest().joinToString("") { "%02x".format(it) }
         } finally {
             conn.disconnect()
+        }
+    }
+
+    companion object {
+        const val SHIZUKU_APP_ID = "shizuku"
+
+        fun prepareStoreCacheDir(context: Context): File {
+            val storeDir = File(context.externalCacheDir ?: context.cacheDir, "store").apply { mkdirs() }
+            storeDir.listFiles()?.forEach { file ->
+                if (System.currentTimeMillis() - file.lastModified() > 30 * 60_000L) {
+                    runCatching { file.delete() }
+                }
+            }
+            return storeDir
+        }
+
+        /** 通过 FileProvider 调起 Android 系统安装确认框（Standard 档位通用）。 */
+        fun launchPromptInstall(context: Context, apkFile: File) {
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apkFile)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(intent)
         }
     }
 }

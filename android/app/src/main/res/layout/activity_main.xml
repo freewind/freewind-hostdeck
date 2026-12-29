@@ -86,14 +86,14 @@
                 android:layout_height="wrap_content"
                 android:orientation="horizontal">
 
-                <Button
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnToggleService"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="启动 / 重启服务" />
 
-                <Button
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnRefresh"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
@@ -102,28 +102,28 @@
                     android:text="刷新权限状态" />
             </LinearLayout>
 
-            <Button
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnAllFiles"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:text="授予所有文件访问权限 (Standard/Shizuku)" />
 
-            <Button
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnShizuku"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:text="请求 Shizuku 授权 (免 Root 提权)" />
 
-            <Button
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnBattery"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:text="加入电池优化白名单 (防杀后台)" />
 
-            <Button
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnMagiskBoot"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -167,6 +167,14 @@
                 android:layout_marginTop="8dp"
                 android:hint="监听端口（默认 51510）"
                 android:inputType="number" />
+
+            <EditText
+                android:id="@+id/etStoreSourceUrl"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:hint="应用商店源站（如 http://192.168.1.2:51510）"
+                android:inputType="textUri" />
 
             <Button
                 android:id="@+id/btnSaveConfig"

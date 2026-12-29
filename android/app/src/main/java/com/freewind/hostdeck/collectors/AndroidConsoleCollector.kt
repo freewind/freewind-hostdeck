@@ -1,5 +1,6 @@
 package com.freewind.hostdeck.collectors
 
+import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.ClipData
@@ -7,6 +8,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
@@ -410,13 +412,24 @@ class AndroidConsoleCollector(
     }
 
     fun installUploadedApk(req: HttpRequest): JSONObject {
-        if (!privilege.hasElevatedShell()) {
-            throw HttpApiException(403, "流式静默安装 APK 需要 Root 或 Shizuku 权限")
+        val mode = req.query("mode")?.trim()?.lowercase().orEmpty().ifEmpty { "auto" }
+        val useSilent = when (mode) {
+            "silent" -> {
+                if (!privilege.hasElevatedShell()) {
+                    throw HttpApiException(403, "流式静默安装 APK 需要 Root 或 Shizuku 权限")
+                }
+                true
+            }
+            "prompt" -> false
+            "auto" -> privilege.hasElevatedShell()
+            else -> throw HttpApiException(400, "不支持的安装模式：$mode（可选 auto / silent / prompt）")
         }
         val expectedSha = req.query("sha256")?.trim()?.lowercase().orEmpty()
         val isSelfUpdate = req.query("self") == "1"
         val grant = req.query("grant") == "1"
-        val temp = File(context.externalCacheDir ?: context.cacheDir, "upload_${UUID.randomUUID()}.apk")
+        // 统一写入 FileProvider 暴露的 store/ 缓存目录，兼容 prompt 与 silent 两种模式
+        val storeDir = StoreManager.prepareStoreCacheDir(context)
+        val temp = File(storeDir, "upload_${UUID.randomUUID()}.apk")
         var keepTempForAsync = false
         try {
             val digest = MessageDigest.getInstance("SHA-256")
@@ -433,6 +446,18 @@ class AndroidConsoleCollector(
             val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
             if (expectedSha.isNotEmpty() && actualSha != expectedSha) {
                 throw HttpApiException(409, "APK SHA-256 校验失败（期望 ${expectedSha.take(8)}，实得 ${actualSha.take(8)}）")
+            }
+
+            if (!useSilent) {
+                keepTempForAsync = true
+                StoreManager.launchPromptInstall(context, temp)
+                return jsonObj {
+                    put("mode", "prompt")
+                    put("message", "已接收 APK 并弹出系统安装确认框")
+                    put("bytes", temp.length())
+                    put("sha256", actualSha)
+                    put("restarting", false)
+                }
             }
 
             val flags = buildString {
@@ -457,6 +482,7 @@ class AndroidConsoleCollector(
                     runCatching { temp.delete() }
                 }.start()
                 return jsonObj {
+                    put("mode", "silent")
                     put("message", "已触发 Android Agent 静默更新，应用将在几秒内重启")
                     put("bytes", byteCount)
                     put("sha256", actualSha)
@@ -469,6 +495,7 @@ class AndroidConsoleCollector(
                 throw HttpApiException(500, res.stderr.ifBlank { res.stdout.ifBlank { "安装 APK 失败" } })
             }
             return jsonObj {
+                put("mode", "silent")
                 put("message", "已静默安装 APK：${temp.name}")
                 put("bytes", temp.length())
                 put("sha256", actualSha)
@@ -478,6 +505,44 @@ class AndroidConsoleCollector(
             if (!keepTempForAsync) {
                 runCatching { temp.delete() }
             }
+        }
+    }
+
+    /** 开关 Android 无线调试（adb_wifi_enabled），优先使用免 Root 的 WRITE_SECURE_SETTINGS。 */
+    fun setAdbWifiEnabled(enabled: Boolean, keepEnabled: Boolean? = null): JSONObject {
+        if (keepEnabled != null) {
+            config.keepAdbWifiEnabled = keepEnabled
+        }
+        val target = if (enabled) 1 else 0
+        val method = when {
+            hasWriteSecureSettings(context) -> {
+                val ok = Settings.Global.putInt(context.contentResolver, KEY_ADB_WIFI_ENABLED, target)
+                if (!ok) throw HttpApiException(500, "写入 adb_wifi_enabled 失败")
+                "write_secure_settings"
+            }
+            privilege.hasElevatedShell() -> {
+                val res = privilege.exec(
+                    "settings put global $KEY_ADB_WIFI_ENABLED $target",
+                    timeoutMs = 8_000,
+                    minTier = PrivilegeTier.SHIZUKU,
+                )
+                if (!res.ok) {
+                    throw HttpApiException(500, res.stderr.ifBlank { "执行 settings put global 失败" })
+                }
+                privilege.activeTier().key
+            }
+            else -> throw HttpApiException(
+                403,
+                "控制无线调试需要 WRITE_SECURE_SETTINGS、Shizuku 或 Root 权限；可先通过 USB 执行：adb shell pm grant ${context.packageName} ${Manifest.permission.WRITE_SECURE_SETTINGS}"
+            )
+        }
+        val current = isAdbWifiEnabled(context)
+        return jsonObj {
+            put("message", if (enabled) "已开启无线调试" else "已关闭无线调试")
+            put("enabled", enabled)
+            put("adbWifiEnabled", current)
+            put("keepAdbWifiEnabled", config.keepAdbWifiEnabled)
+            put("method", method)
         }
     }
 
@@ -544,6 +609,9 @@ class AndroidConsoleCollector(
                 put("allFilesAccess", allFiles)
                 put("batteryOptimizationIgnored", batteryOptIgnored)
                 put("writeSettings", Settings.System.canWrite(context))
+                put("writeSecureSettings", hasWriteSecureSettings(context))
+                put("adbWifiEnabled", isAdbWifiEnabled(context))
+                put("keepAdbWifiEnabled", config.keepAdbWifiEnabled)
             })
             put("device", jsonObj {
                 put("model", Build.MODEL)
@@ -785,5 +853,36 @@ class AndroidConsoleCollector(
             .setAutoCancel(true)
             .build()
         nm.notify((System.currentTimeMillis() % 100000).toInt() + 100, notif)
+    }
+
+    companion object {
+        const val KEY_ADB_WIFI_ENABLED = "adb_wifi_enabled"
+
+        fun hasWriteSecureSettings(context: Context): Boolean =
+            context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
+
+        fun adbTcpPort(): Int? = runCatching {
+            val clazz = Class.forName("android.os.SystemProperties")
+            val get = clazz.getMethod("get", String::class.java, String::class.java)
+            val raw = (get.invoke(null, "service.adb.tcp.port", "") as? String)?.trim().orEmpty()
+            raw.toIntOrNull()?.takeIf { it in 1..65535 }
+        }.getOrNull()
+
+        fun isAdbWifiEnabled(context: Context): Boolean {
+            val wifiEnabled = runCatching {
+                Settings.Global.getInt(context.contentResolver, KEY_ADB_WIFI_ENABLED, 0) == 1
+            }.getOrDefault(false)
+            return wifiEnabled || adbTcpPort() != null
+        }
+
+        /** 若用户已开启保持无线调试且拥有 WRITE_SECURE_SETTINGS，则在启动/开机时自动拉起。 */
+        fun ensureAdbWifiIfConfigured(context: Context, config: AgentConfig) {
+            if (!config.keepAdbWifiEnabled) return
+            if (!hasWriteSecureSettings(context)) return
+            if (isAdbWifiEnabled(context)) return
+            runCatching {
+                Settings.Global.putInt(context.contentResolver, KEY_ADB_WIFI_ENABLED, 1)
+            }
+        }
     }
 }

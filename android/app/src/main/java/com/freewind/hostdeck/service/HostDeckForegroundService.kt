@@ -15,6 +15,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.freewind.hostdeck.HostDeckApp
+import com.freewind.hostdeck.collectors.AndroidConsoleCollector
 import com.freewind.hostdeck.collectors.SystemCollector
 import com.freewind.hostdeck.http.HostDeckRouter
 import com.freewind.hostdeck.http.MiniHttpServer
@@ -79,6 +80,10 @@ class HostDeckForegroundService : Service() {
             return START_NOT_STICKY
         }
         ensureServerRunning()
+        runCatching {
+            val app = HostDeckApp.instance
+            AndroidConsoleCollector.ensureAdbWifiIfConfigured(applicationContext, app.config)
+        }
         return START_STICKY
     }
 

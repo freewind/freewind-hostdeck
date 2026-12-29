@@ -69,6 +69,12 @@ class AgentConfig(context: Context) {
             prefs.edit().putBoolean(KEY_WAKE_LOCK, value).apply()
         }
 
+    var keepAdbWifiEnabled: Boolean
+        get() = prefs.getBoolean(KEY_KEEP_ADB_WIFI, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_KEEP_ADB_WIFI, value).apply()
+        }
+
     var storeSourceUrl: String
         get() = (prefs.getString(KEY_STORE_SOURCE_URL, "") ?: "").trim().trimEnd('/')
         set(value) {
@@ -84,6 +90,7 @@ class AgentConfig(context: Context) {
         private const val KEY_FILES_DEFAULT = "files_default"
         private const val KEY_DISABLED_FEATURES = "disabled_features"
         private const val KEY_WAKE_LOCK = "wake_lock"
+        private const val KEY_KEEP_ADB_WIFI = "keep_adb_wifi"
         private const val KEY_STORE_SOURCE_URL = "store_source_url"
 
         fun defaultDeviceName(): String {
