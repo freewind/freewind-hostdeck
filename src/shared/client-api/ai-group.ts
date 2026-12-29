@@ -12,6 +12,9 @@ import type {
   AiGroupMessage,
   AiGroupMessageReaction,
   AiGroupOverview,
+  AiGroupPersonaBrain,
+  AiGroupPersonaBrainRefreshResult,
+  AiGroupPersonaBrainUpdate,
   AiGroupPersonaState,
   AiGroupPersonaUpdate,
   AiGroupSendMessage,
@@ -84,6 +87,35 @@ export const updateAiGroupPersona = async (
       param: { personaId },
       json: input,
     })
+  )
+
+export const fetchAiGroupPersonaBrain = async (
+  personaId: string
+): Promise<AiGroupPersonaBrain> =>
+  unwrapResponse<AiGroupPersonaBrain>(
+    await aiGroupApi.api["ai-group"].personas[":personaId"].brain.$get({
+      param: { personaId },
+    })
+  )
+
+export const updateAiGroupPersonaBrain = async (
+  personaId: string,
+  input: AiGroupPersonaBrainUpdate
+): Promise<AiGroupPersonaBrain> =>
+  unwrapResponse<AiGroupPersonaBrain>(
+    await aiGroupApi.api["ai-group"].personas[":personaId"].brain.$put({
+      param: { personaId },
+      json: input,
+    })
+  )
+
+export const refreshAiGroupPersonaBrain = async (
+  personaId: string
+): Promise<AiGroupPersonaBrainRefreshResult> =>
+  unwrapResponse<AiGroupPersonaBrainRefreshResult>(
+    await aiGroupApi.api["ai-group"].personas[":personaId"].brain.refresh.$post(
+      { param: { personaId } }
+    )
   )
 
 export const listAiGroupMemes = async (): Promise<AiGroupMemeList> =>

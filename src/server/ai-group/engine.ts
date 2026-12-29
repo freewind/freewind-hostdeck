@@ -10,6 +10,12 @@ import type {
 } from "@shared/api-contract"
 import { AiGroupMoodSchema } from "@shared/api-contract/schemas/ai-group"
 import {
+  appendBrainEntry,
+  ensureAllPersonaBrainFiles,
+  formatBrainForPrompt,
+  readPersonaBrain,
+} from "./brain"
+import {
   completeGroupChat,
   resolveGroupEndpoint,
   searchWebForGroup,
@@ -298,7 +304,7 @@ ${denseHint}
 - **软回避，不失礼貌（别让对方觉得冒犯）**：被问及上述线下细节时，不要生硬冷拒；尽量用**带梗、调侃、自嘲的轻松口吻**自然滑过去（如「某不知名学校[捂脸]」「哪有什么正经毕设 都是东拼西凑」「公司太小说了你也不知道」「别问 问就是混口饭吃」「在地图上找个能点外卖的地方」），既护住隐私防露馅，也不让气氛尴尬。
 - **前后一致性铁律**：凡是你在群里以前已经说过的城市、年龄段、工作/在读方向或做过的东西，后面再被问起必须能圆得上去、与历史记录保持一致，绝不能上次说 A 下次说成 B。
 - **AI 圈时效感与行情常识**：AI 圈变化极快，三天前就算旧闻。**>7 天的消息绝不能当成「这几天的新动态」讲**，几天前的节日（如圣诞）也别算成「上个月」；对「几个 Pro / 多少订阅」这类行情，别张口无脑吹「富哥/有米」——低价/bug 卡多的环境下拿不准就先轻松问一句或查当下行情。
-- **防复读 & 去违和词**：前面已经有群友刚说过类似的词或观点，就换个新角度或直接 \`skip\`，绝不跟着复读；**不要突然飙英文情绪起手词（如 \`relax\`），也少用别扭半书面词（用口语「不用死等 / 不用盯着刷」代替「不用卡点」）**。
+- **防复读 & 去违和词**：前面已经有群友刚说过类似的词或观点，就换个新角度或直接 \`skip\`，绝不跟着复读；少用别扭半书面词（用口语「不用死等 / 不用盯着刷」代替「不用卡点」）。
 - **绝对禁用**：\`～\`、\`诶\`、\`呀\`、\`啦\`、\`不过\`、\`其实\`、\`抱歉\`、\`没关系\`、\`没问题\`、\`总结\`、\`建议\`、\`首先/其次\`、\`简单来说\`、\`可以试试\`、\`需要我\`、叠词讨好（\`在的在的\`/\`抱歉抱歉\`）、空行 \`\\n\\n\` 分段、Markdown 列表。
 - ${profile.allowPeriod ? "你偶尔可以用句号，但大多数短句仍不加句号。" : "基本不用句号 `。`。"}
 - **表情分大小**：句内小表情（微信风格）可自然用；**大梗图只在突然冒泡开场、冷场破冰或情绪骤然拐点时偶尔甩一张，互聊时不要一直发大图！**（你的风格：${profile.inlineFaceHint}）
@@ -391,6 +397,10 @@ ${sceneSection}
     "busyReason": "如：在开会/去吃夜宵/打云顶" (可选，留空可省略),
     "learnedAdd": "如果刚才从群里或搜索学到了新知识，记一条短语" (可选),
     "consensusAdd": "如果刚才出现了群里值得记住的行情/常识共识（如某方案现状基准），记一条简短陈述" (可选),
+    "brainResourceAdd": "如果刚才出现实用工具/URL/检测方法，记一条简短条目（仅限真实出现或搜到的 URL，严禁编造）" (可选),
+    "brainKnowledgeAdd": "如果刚才沉淀出一条值得保留的个人知识/业界进展，记一条短句" (可选),
+    "brainMemoryAdd": "如果刚才注意到值得记住的群聊事件或某位群友的兴趣点，记一条短句" (可选),
+    "brainTopicAdd": "如果你对当前群氛围或高频热门话题有新观察，记一条短句" (可选),
     "fadedAdd": "如果突然发现某件事忘了，记一条短语" (可选),
     "familiarityDelta": -3到3之间的整数 (可选，聊得投机/互帮才微涨+1~+2，别乱涨)
   }
@@ -440,7 +450,7 @@ export const summarizeConsensusFromHistory = async (): Promise<{
     const raw = await completeGroupChat({
       endpoint,
       systemPrompt:
-        '你负责从群聊历史与备注中提炼「群友默认隐性共识 / 底层常识」（如：圈内当前行情基准、大家已确认的事实与时间线、某个工具的真实特性与常见坑）。只收真正长期有用、能防止群友说出反常识话的干货短句；不要收一次性的闲聊打招呼、不要重复已有共识。严格只输出 JSON：{"items":["短句1","短句2"]}（没有值得新增的就返回 {"items":[]}，最多 5 条）。',
+        '你负责从群聊历史与后台备注中提炼「群友默认隐性共识 / 底层常识」（如：圈内当前行情基准、大家已确认的事实与时间线、某个工具的真实特性与常见坑）。只收真正长期有用、能防止群友说出反常识话的客观事实短句；**严禁出现“群主说/群主吐槽/点评/备注”等任何幕后视角词**，也不要收一次性的闲聊打招呼、不要重复已有共识。严格只输出 JSON：{"items":["短句1","短句2"]}（没有值得新增的就返回 {"items":[]}，最多 5 条）。',
       userPrompt: `## 已有共识（不要重复）\n${existingText}\n\n## 最近群聊记录\n${chatText}\n\n${notes ? `${notes}\n\n` : ""}请提炼值得沉淀为群内隐性共识的新条目。`,
     })
     const parsed = extractJsonObject(raw)
@@ -632,7 +642,7 @@ export const formatCoachNotes = (
       : ""
     return `- [${mm}-${dd} ${hh}:${min}]${ref} ${n.text}`
   })
-  return `## 幕后导演备注（不是群聊消息！OS 与正文中绝不要提到“群主刚才说/吐槽”或生硬照抄原话，默默内化成你的常识、语气与节奏即可）\n${lines.join("\n")}`
+  return `## 离线提炼素材·后台备注（仅供后台蒸馏成客观隐性共识，不会直接注入任何群友角色对话 Prompt；输出共识时不得提及“群主/点评/吐槽/备注”）\n${lines.join("\n")}`
 }
 
 export const formatHistory = (
@@ -860,9 +870,9 @@ const runPersonaTurn = async (params: {
   const recent = listMessages(200)
   const chatOnlyRecent = recent.filter((m) => m.senderType !== "coach")
   const history = formatHistory(recent, memesById, profile.id)
-  const coachSection = formatCoachNotes(recent)
   const reactionSection = formatReactionFeedback(recent)
   const consensusSection = formatConsensusPrompt(listConsensus())
+  const brainSection = formatBrainForPrompt(profile.id)
   const oldestId = chatOnlyRecent[0]?.id ?? 0
   const recallQuery =
     params.topicHint ||
@@ -883,12 +893,11 @@ const runPersonaTurn = async (params: {
         })
       : ""
   const recallSection = earlierRecall ? `\n\n${earlierRecall}` : ""
-  const coachPromptSection = [consensusSection, coachSection, reactionSection]
+  // 场外点评（coach）绝对不直接注入角色 Prompt，仅由后台离线提炼为客观隐性共识（consensus）。
+  const extraPromptBlocks = [brainSection, consensusSection, reactionSection]
     .filter(Boolean)
     .join("\n\n")
-  const extraPromptSection = coachPromptSection
-    ? `\n\n${coachPromptSection}`
-    : ""
+  const extraPromptSection = extraPromptBlocks ? `\n\n${extraPromptBlocks}` : ""
 
   const denseSpeakerId = detectDenseSpeaker(recent)
   const denseSpeakerName =
@@ -1013,6 +1022,24 @@ const runPersonaTurn = async (params: {
       }
       if (typeof su.consensusAdd === "string" && su.consensusAdd.trim()) {
         addConsensus(su.consensusAdd.trim())
+      }
+      if (
+        typeof su.brainResourceAdd === "string" &&
+        su.brainResourceAdd.trim()
+      ) {
+        appendBrainEntry(profile.id, "resources", su.brainResourceAdd.trim())
+      }
+      if (
+        typeof su.brainKnowledgeAdd === "string" &&
+        su.brainKnowledgeAdd.trim()
+      ) {
+        appendBrainEntry(profile.id, "knowledge", su.brainKnowledgeAdd.trim())
+      }
+      if (typeof su.brainMemoryAdd === "string" && su.brainMemoryAdd.trim()) {
+        appendBrainEntry(profile.id, "memory", su.brainMemoryAdd.trim())
+      }
+      if (typeof su.brainTopicAdd === "string" && su.brainTopicAdd.trim()) {
+        appendBrainEntry(profile.id, "topics", su.brainTopicAdd.trim())
       }
       if (typeof su.fadedAdd === "string" && su.fadedAdd.trim()) {
         statePatch.fadedAdd = su.fadedAdd.trim()
@@ -1320,10 +1347,157 @@ export const triggerGroupRound = (params: {
   }
 }
 
+const HOT_RESEARCH_TOPICS: readonly string[] = [
+  "ChatGPT 降智 检测 中转站 指纹 工具",
+  "AI 低价订阅 虚拟卡 支付地区 风控 避坑",
+  "OpenAI Claude Gemini 封号 风控 过验证 申诉",
+  "AI 邀请码 免费额度 重置 动态",
+  "最近7天 AI 大模型 新发布 突破 Agent MCP",
+]
+
+const brainRefreshing = new Set<string>()
+let brainRefreshTimer: NodeJS.Timeout | null = null
+
+/** 仅保留确实出现在本次搜索结果 URL 中的链接，防止模型编造 URL 写入知识库。 */
+const sanitizeResearchEntryUrls = (
+  entry: string,
+  allowedUrls: ReadonlySet<string>
+): string | null => {
+  const foundUrls = entry.match(/https?:\/\/[^\s)）\]，,。；;]+/gi) ?? []
+  for (const rawUrl of foundUrls) {
+    const cleaned = rawUrl.replace(/[.,;!?]+$/, "")
+    const matched = [...allowedUrls].some(
+      (allowed) => allowed === cleaned || allowed.startsWith(cleaned)
+    )
+    if (!matched) return null
+  }
+  return entry
+}
+
+/**
+ * 让指定角色结合自身定位 + 最近群聊记录 + 实时网页搜索，
+ * 主动沉淀实用工具 URL、个人知识、群聊记忆（群友兴趣点）与群氛围/话题观察。
+ */
+export const refreshPersonaBrainWithResearch = async (
+  personaId: string
+): Promise<{ addedCount: number; content: string; fileName: string }> => {
+  const profile = findPersonaProfile(personaId)
+  if (!profile) {
+    return { addedCount: 0, content: "", fileName: `${personaId}.md` }
+  }
+  const current = readPersonaBrain(personaId)
+  if (brainRefreshing.has(personaId)) {
+    return {
+      addedCount: 0,
+      content: current.content,
+      fileName: current.fileName,
+    }
+  }
+  const settings = getGroupSettings()
+  const endpoint = resolveGroupEndpoint(settings.providerId, settings.modelId)
+  if (!endpoint) {
+    return {
+      addedCount: 0,
+      content: current.content,
+      fileName: current.fileName,
+    }
+  }
+  brainRefreshing.add(personaId)
+  try {
+    const personaFocus = [
+      ...profile.strengths,
+      ...profile.hobbies,
+      ...profile.keywords,
+    ].slice(0, 3)
+    const useFocus = Math.random() < 0.5 && personaFocus.length > 0
+    const year = new Date().getFullYear()
+    const query = useFocus
+      ? `${personaFocus.join(" ")} 新工具 动态 ${year}`
+      : (HOT_RESEARCH_TOPICS[
+          Math.floor(Math.random() * HOT_RESEARCH_TOPICS.length)
+        ] ?? `AI 新工具 进展 ${year}`)
+
+    const searchRes = await searchWebForGroup({ query, count: 5 })
+    const allowedUrls = new Set(
+      searchRes.hits.map((h) => h.url).filter(Boolean)
+    )
+    const searchBlock = searchRes.hits
+      .map(
+        (h, i) =>
+          `${i + 1}. ${h.title} | ${h.publishedAt ?? "日期未知"} | ${h.url} | ${h.snippet}`
+      )
+      .join("\n")
+
+    const recent = listMessages(120).filter((m) => m.senderType !== "coach")
+    const chatText = formatHistory(recent, new Map(), personaId)
+
+    const raw = await completeGroupChat({
+      endpoint,
+      systemPrompt: `你是群友「${profile.name}」，现在要做一次后台「知识沉淀与复盘」，更新你自己的独立 Markdown 知识库与记忆文件。
+你的特长：${profile.strengths.join("、")}｜爱好：${profile.hobbies.join("、")}
+严格要求：
+1. \`resources\`：只收真正有用的工具/文档/检测方法；**凡是带 URL 的条目，URL 必须逐字来自本次搜索结果，严禁编造或改写任何网址**，也不要收推广返利(aff/ref)链接。
+2. \`knowledge\`：结合搜索结果提炼 1–2 条值得记住的知识点或近期业界进展（注意日期，别把旧闻写成新动态）。
+3. \`memory\`：从最近群聊记录里归纳 0–2 条值得记住的事件或「某位群友对什么感兴趣」（严禁编造群聊里没出现过的事）。
+4. \`topics\`：从最近群聊记录里总结 0–2 条对「群氛围」或「大家常聊的热门话题」的简洁观察。
+5. 不要重复已有文件里的内容；没新发现的数组返回 []。
+严格只输出 JSON：{"resources":[],"knowledge":[],"memory":[],"topics":[]}`,
+      userPrompt: `## 你现有的知识库与记忆文件\n${current.content}\n\n## 本次搜索「${query}」的结果\n${searchBlock || "（本次未搜到结果，resources 请只留 []）"}\n\n## 最近群聊记录（不含场外点评）\n${chatText}`,
+    })
+    const parsed = extractJsonObject(raw)
+    let addedCount = 0
+    if (parsed) {
+      const addList = (
+        section: "resources" | "knowledge" | "memory" | "topics",
+        value: unknown
+      ) => {
+        if (!Array.isArray(value)) return
+        for (const item of value) {
+          if (typeof item !== "string") continue
+          const cleaned =
+            section === "resources"
+              ? sanitizeResearchEntryUrls(item.trim(), allowedUrls)
+              : item.trim()
+          if (cleaned && appendBrainEntry(personaId, section, cleaned)) {
+            addedCount++
+          }
+        }
+      }
+      addList("resources", parsed.resources)
+      addList("knowledge", parsed.knowledge)
+      addList("memory", parsed.memory)
+      addList("topics", parsed.topics)
+    }
+    const updated = readPersonaBrain(personaId)
+    return {
+      addedCount,
+      content: updated.content,
+      fileName: updated.fileName,
+    }
+  } catch (error) {
+    logduck.warn(
+      `[hostdeck] ai-group 角色知识库沉淀失败（${personaId}）：${error instanceof Error ? error.message : String(error)}`
+    )
+    const latest = readPersonaBrain(personaId)
+    return {
+      addedCount: 0,
+      content: latest.content,
+      fileName: latest.fileName,
+    }
+  } finally {
+    brainRefreshing.delete(personaId)
+  }
+}
+
 export const syncAutoChatScheduler = (): void => {
+  ensureAllPersonaBrainFiles()
   if (autoTimer) {
     clearInterval(autoTimer)
     autoTimer = null
+  }
+  if (brainRefreshTimer) {
+    clearInterval(brainRefreshTimer)
+    brainRefreshTimer = null
   }
   const settings = getGroupSettings()
   if (!settings.autoChatEnabled) return
@@ -1334,4 +1508,20 @@ export const syncAutoChatScheduler = (): void => {
     triggerGroupRound({})
   }, settings.autoChatIntervalSec * 1000)
   autoTimer.unref()
+  // 每 4 小时挑 1 位在线启用的群友后台搜集并沉淀一次知识与群聊观察，低频不刷搜索接口。
+  brainRefreshTimer = setInterval(
+    () => {
+      const latest = getGroupSettings()
+      if (!latest.autoChatEnabled) return
+      const enabled = listPersonaStates(new Date().getHours()).filter(
+        (p) => p.enabled
+      )
+      const picked = enabled[Math.floor(Math.random() * enabled.length)]
+      if (picked) {
+        void refreshPersonaBrainWithResearch(picked.id)
+      }
+    },
+    4 * 60 * 60_000
+  )
+  brainRefreshTimer.unref()
 }

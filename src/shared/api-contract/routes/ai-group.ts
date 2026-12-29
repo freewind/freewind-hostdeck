@@ -22,6 +22,9 @@ import {
   AiGroupMessageReactionSchema,
   AiGroupMessageSchema,
   AiGroupOverviewSchema,
+  AiGroupPersonaBrainRefreshResultSchema,
+  AiGroupPersonaBrainSchema,
+  AiGroupPersonaBrainUpdateSchema,
   AiGroupPersonaPathSchema,
   AiGroupPersonaStateSchema,
   AiGroupPersonaUpdateSchema,
@@ -118,6 +121,39 @@ export const aiGroupRoutes = {
     },
     responses: {
       200: jsonContent(AiGroupPersonaStateSchema, "已更新角色状态"),
+      ...groupErrors,
+    },
+  }),
+  getAiGroupPersonaBrain: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.aiGroupPersonaBrain),
+    summary: "读取某位 AI 群友独立的知识库与记忆 Markdown 文件",
+    request: { params: AiGroupPersonaPathSchema },
+    responses: {
+      200: jsonContent(AiGroupPersonaBrainSchema, "角色知识库与记忆"),
+      ...groupErrors,
+    },
+  }),
+  updateAiGroupPersonaBrain: createRoute({
+    method: "put",
+    path: toOpenApiPath(ApiPath.aiGroupPersonaBrain),
+    summary: "保存某位 AI 群友独立的知识库与记忆 Markdown 文件",
+    request: {
+      params: AiGroupPersonaPathSchema,
+      body: jsonBody(AiGroupPersonaBrainUpdateSchema),
+    },
+    responses: {
+      200: jsonContent(AiGroupPersonaBrainSchema, "已保存角色知识库"),
+      ...groupErrors,
+    },
+  }),
+  refreshAiGroupPersonaBrain: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.aiGroupPersonaBrainRefresh),
+    summary: "让某位 AI 群友结合自身角色与群聊历史搜新东西并沉淀到独立知识库",
+    request: { params: AiGroupPersonaPathSchema },
+    responses: {
+      200: jsonContent(AiGroupPersonaBrainRefreshResultSchema, "已沉淀"),
       ...groupErrors,
     },
   }),

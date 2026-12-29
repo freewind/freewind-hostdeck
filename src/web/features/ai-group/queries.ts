@@ -3,6 +3,7 @@ import type {
   AiGroupMemeCreate,
   AiGroupMemeUpdate,
   AiGroupMessageReaction,
+  AiGroupPersonaBrainUpdate,
   AiGroupPersonaUpdate,
   AiGroupSendMessage,
   AiGroupSettingsUpdate,
@@ -17,12 +18,15 @@ import {
   deleteAiGroupMeme,
   deleteAiGroupMessage,
   fetchAiGroupOverview,
+  fetchAiGroupPersonaBrain,
+  refreshAiGroupPersonaBrain,
   sendAiGroupMessage,
   setAiGroupMessageReaction,
   summarizeAiGroupConsensus,
   triggerAiGroupRound,
   updateAiGroupMeme,
   updateAiGroupPersona,
+  updateAiGroupPersonaBrain,
   updateAiGroupSettings,
 } from "@shared/client-api"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -30,6 +34,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 export const aiGroupKeys = {
   all: ["ai-group"] as const,
   overview: () => ["ai-group", "overview"] as const,
+  brain: (personaId: string) => ["ai-group", "brain", personaId] as const,
 }
 
 export const useAiGroupOverviewQuery = () =>
@@ -106,6 +111,43 @@ export const useUpdateAiGroupPersona = () => {
     mutationFn: (params: { personaId: string; input: AiGroupPersonaUpdate }) =>
       updateAiGroupPersona(params.personaId, params.input),
     onSuccess: () => qc.invalidateQueries({ queryKey: aiGroupKeys.all }),
+  })
+}
+
+export const useAiGroupPersonaBrainQuery = (
+  personaId: string | null,
+  enabled: boolean
+) =>
+  useQuery({
+    queryKey: aiGroupKeys.brain(personaId ?? ""),
+    queryFn: () => fetchAiGroupPersonaBrain(personaId ?? ""),
+    enabled: Boolean(personaId) && enabled,
+  })
+
+export const useUpdateAiGroupPersonaBrain = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (params: {
+      personaId: string
+      input: AiGroupPersonaBrainUpdate
+    }) => updateAiGroupPersonaBrain(params.personaId, params.input),
+    onSuccess: (res) => {
+      qc.setQueryData(aiGroupKeys.brain(res.personaId), res)
+    },
+  })
+}
+
+export const useRefreshAiGroupPersonaBrain = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (personaId: string) => refreshAiGroupPersonaBrain(personaId),
+    onSuccess: (res, personaId) => {
+      qc.setQueryData(aiGroupKeys.brain(personaId), {
+        personaId,
+        fileName: res.fileName,
+        content: res.content,
+      })
+    },
   })
 }
 

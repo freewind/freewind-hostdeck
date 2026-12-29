@@ -360,7 +360,7 @@ export const MessageBubble = ({
           render={
             <div className="mx-2 my-3 rounded-lg border border-dashed border-amber-500/60 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
               <div className="mb-0.5 flex items-center justify-between gap-2 text-[10px] font-medium opacity-80">
-                <span>场外点评 · 仅用于改进气氛与角色表现（不当聊天回复）</span>
+                <span>场外点评 · 仅离线提炼为隐性共识（不对角色直接可见）</span>
                 <span>{formatTime(message.ts)}</span>
               </div>
               {replyTarget ? (

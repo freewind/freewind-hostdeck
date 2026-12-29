@@ -91,6 +91,29 @@ export const AiGroupPersonaPathSchema = z.object({
   personaId: z.string().min(1).max(64),
 })
 
+export const AiGroupPersonaBrainSchema = z.object({
+  personaId: z.string(),
+  fileName: z.string(),
+  content: z.string(),
+})
+export type AiGroupPersonaBrain = z.infer<typeof AiGroupPersonaBrainSchema>
+
+export const AiGroupPersonaBrainUpdateSchema = z.object({
+  content: z.string().max(24_000),
+})
+export type AiGroupPersonaBrainUpdate = z.infer<
+  typeof AiGroupPersonaBrainUpdateSchema
+>
+
+export const AiGroupPersonaBrainRefreshResultSchema = z.object({
+  addedCount: z.number().int().nonnegative(),
+  content: z.string(),
+  fileName: z.string(),
+})
+export type AiGroupPersonaBrainRefreshResult = z.infer<
+  typeof AiGroupPersonaBrainRefreshResultSchema
+>
+
 export const AiGroupMemeSchema = z.object({
   id: z.string(),
   label: z.string(),

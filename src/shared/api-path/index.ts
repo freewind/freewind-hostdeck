@@ -312,6 +312,8 @@ export const ApiPath = {
   aiGroupTrigger: `${API_BASE}/ai-group/trigger`,
   aiGroupSettings: `${API_BASE}/ai-group/settings`,
   aiGroupPersona: `${API_BASE}/ai-group/personas/:personaId`,
+  aiGroupPersonaBrain: `${API_BASE}/ai-group/personas/:personaId/brain`,
+  aiGroupPersonaBrainRefresh: `${API_BASE}/ai-group/personas/:personaId/brain/refresh`,
   aiGroupMemes: `${API_BASE}/ai-group/memes`,
   aiGroupMemeAnalyze: `${API_BASE}/ai-group/memes/analyze`,
   aiGroupMeme: `${API_BASE}/ai-group/memes/:memeId`,

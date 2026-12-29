@@ -1,5 +1,6 @@
 import { splitInlineFaces } from "@web/features/ai-group/inline-faces"
 import { describe, expect, it } from "vitest"
+import { formatBrainSectionsForPrompt, parseBrainSections } from "./brain"
 import {
   computeTypingDelayMs,
   describeFamiliarity,
@@ -302,7 +303,7 @@ describe("ai-group personas, pacing, restraint & inline faces", () => {
     expect(recall).toContain("阿明: 昨晚502占了一大半")
   })
 
-  it("场外点评消息独立注入 Prompt，不混入普通聊天记录也不计入真人热聊", () => {
+  it("场外点评不混入普通聊天记录也不计入真人热聊，仅作后台隐性共识蒸馏素材", () => {
     const now = Date.now()
     const msgs = [
       {
@@ -338,7 +339,8 @@ describe("ai-group personas, pacing, restraint & inline faces", () => {
     expect(history).not.toContain("场外点评")
     expect(history).not.toContain("别冷场")
     const notes = formatCoachNotes(msgs)
-    expect(notes).toContain("幕后导演备注")
+    expect(notes).toContain("离线提炼素材·后台备注")
+    expect(notes).toContain("不会直接注入任何群友角色对话 Prompt")
     expect(notes).toContain("针对 #1 我")
     expect(notes).toContain("这里可以多来 1–2 个懂行的人聊聊各自体感")
     expect(isHumanGroupActive(msgs, now)).toBe(false)
@@ -457,5 +459,36 @@ describe("ai-group personas, pacing, restraint & inline faces", () => {
     expect(out).toContain("群内默认隐性共识")
     expect(out).toContain("不用专门强调、不要显摆自己懂")
     expect(out).toContain("三个Pro不算富哥")
+  })
+
+  it("角色独立知识库 Markdown 可准确解析 4 个段落并忽略占位提示", () => {
+    const sample = `# 阿明 的知识库与记忆
+
+## 实用工具与 URL
+- 中转站审计：https://pypi.org/project/relay-audit/
+- （待补充）
+
+## 个人知识积累
+- 关注方向：502/超时排查
+
+## 群聊记忆（群友与兴趣点）
+- （暂无）
+
+## 群氛围与热门话题观察
+- 大家最近常聊低价卡与降智检测
+`
+    const sections = parseBrainSections(sample)
+    expect(sections.resources).toEqual([
+      "中转站审计：https://pypi.org/project/relay-audit/",
+    ])
+    expect(sections.knowledge).toEqual(["关注方向：502/超时排查"])
+    expect(sections.memory).toEqual([])
+    expect(sections.topics).toEqual(["大家最近常聊低价卡与降智检测"])
+
+    const formatted = formatBrainSectionsForPrompt("zilv", sections)
+    expect(formatted).toContain("data/ai-group-brains/zilv.md")
+    expect(formatted).toContain("relay-audit")
+    expect(formatted).toContain("不要刻意显摆".replace("不要", "不用"))
+    expect(formatted).not.toContain("（暂无）")
   })
 })

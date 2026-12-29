@@ -5,10 +5,12 @@ import {
 } from "@server/common/hono"
 import { aiGroupRoutes } from "@shared/api-contract/routes/ai-group"
 import { ApiPath } from "@shared/api-path"
+import { readPersonaBrain, writePersonaBrain } from "./brain"
 import {
   getEngineStatus,
   isHumanGroupActive,
   maybeAutoSummarizeConsensus,
+  refreshPersonaBrainWithResearch,
   scheduleRepliesForUserMessage,
   summarizeConsensusFromHistory,
   syncAutoChatScheduler,
@@ -184,6 +186,34 @@ export const createAiGroupApp = () => {
       const body = c.req.valid("json")
       try {
         return c.json(updatePersonaState(params.personaId, body), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(aiGroupRoutes.getAiGroupPersonaBrain, (c) => {
+      const params = c.req.valid("param")
+      try {
+        return c.json(readPersonaBrain(params.personaId), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(aiGroupRoutes.updateAiGroupPersonaBrain, (c) => {
+      const params = c.req.valid("param")
+      const body = c.req.valid("json")
+      try {
+        return c.json(writePersonaBrain(params.personaId, body.content), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(aiGroupRoutes.refreshAiGroupPersonaBrain, async (c) => {
+      const params = c.req.valid("param")
+      try {
+        return c.json(
+          await refreshPersonaBrainWithResearch(params.personaId),
+          200
+        )
       } catch (error) {
         return respondPublicError(c, error)
       }

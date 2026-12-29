@@ -10,11 +10,18 @@ import {
 import { Input } from "@freewind-ui/primitives/input"
 import { Label } from "@freewind-ui/primitives/label"
 import { Switch } from "@freewind-ui/primitives/switch"
+import { Textarea } from "@freewind-ui/primitives/textarea"
 import type { AiGroupMood, AiGroupPersonaState } from "@shared/api-contract"
-import { AtSign, Sparkles } from "lucide-react"
+import { AtSign, BookOpen, Loader2, Save, Sparkles } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
-import { useTriggerAiGroupRound, useUpdateAiGroupPersona } from "./queries"
+import {
+  useAiGroupPersonaBrainQuery,
+  useRefreshAiGroupPersonaBrain,
+  useTriggerAiGroupRound,
+  useUpdateAiGroupPersona,
+  useUpdateAiGroupPersonaBrain,
+} from "./queries"
 
 const MOODS: readonly AiGroupMood[] = [
   "开心",
@@ -42,10 +49,25 @@ export const PersonaInspectorDialog = ({
   const [newFaded, setNewFaded] = useState("")
   const [newAlias, setNewAlias] = useState("")
   const [dailyCapEdit, setDailyCapEdit] = useState<string | null>(null)
+  const [brainDraft, setBrainDraft] = useState<{
+    personaId: string
+    content: string
+  } | null>(null)
   const updatePersona = useUpdateAiGroupPersona()
   const triggerRound = useTriggerAiGroupRound()
+  const brainQuery = useAiGroupPersonaBrainQuery(persona?.id ?? null, open)
+  const updateBrain = useUpdateAiGroupPersonaBrain()
+  const refreshBrain = useRefreshAiGroupPersonaBrain()
 
   if (!persona) return null
+
+  const currentBrainContent =
+    brainDraft?.personaId === persona.id
+      ? brainDraft.content
+      : (brainQuery.data?.content ?? "")
+  const isBrainDirty =
+    brainDraft?.personaId === persona.id &&
+    brainDraft.content !== (brainQuery.data?.content ?? "")
 
   const update = (
     patch: Parameters<typeof updatePersona.mutate>[0]["input"]
@@ -323,6 +345,99 @@ export const PersonaInspectorDialog = ({
                 添加
               </Button>
             </div>
+          </div>
+
+          <div className="space-y-1.5 rounded-md border p-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Label className="flex items-center gap-1 text-xs">
+                <BookOpen className="h-3.5 w-3.5" />
+                独立知识库与记忆（
+                {brainQuery.data?.fileName ?? `${persona.id}.md`}）
+              </Label>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={refreshBrain.isPending || brainQuery.isLoading}
+                  onClick={() => {
+                    refreshBrain.mutate(persona.id, {
+                      onSuccess: (res) => {
+                        setBrainDraft(null)
+                        toast.success(
+                          res.addedCount > 0
+                            ? `${persona.name} 沉淀了 ${res.addedCount} 条新内容`
+                            : "本次搜集没有新增内容"
+                        )
+                      },
+                      onError: (err) =>
+                        toast.error(
+                          err instanceof Error ? err.message : "搜集沉淀失败"
+                        ),
+                    })
+                  }}
+                >
+                  {refreshBrain.isPending ? (
+                    <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Sparkles className="mr-1 h-3.5 w-3.5" />
+                  )}
+                  让 TA 搜集沉淀一次
+                </Button>
+                <Button
+                  size="sm"
+                  disabled={!isBrainDirty || updateBrain.isPending}
+                  onClick={() => {
+                    updateBrain.mutate(
+                      {
+                        personaId: persona.id,
+                        input: { content: currentBrainContent },
+                      },
+                      {
+                        onSuccess: () => {
+                          setBrainDraft(null)
+                          toast.success("知识库与记忆文件已保存")
+                        },
+                        onError: (err) =>
+                          toast.error(
+                            err instanceof Error ? err.message : "保存失败"
+                          ),
+                      }
+                    )
+                  }}
+                >
+                  {updateBrain.isPending ? (
+                    <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Save className="mr-1 h-3.5 w-3.5" />
+                  )}
+                  保存
+                </Button>
+              </div>
+            </div>
+            <div className="text-[11px] text-muted-foreground">
+              存放实用
+              URL/检测工具、个人知识积累、群友兴趣记忆及群氛围/话题观察；仅作为
+              TA 的底层知识静默注入。
+            </div>
+            {brainQuery.isLoading ? (
+              <div className="flex items-center gap-1.5 py-6 text-xs text-muted-foreground">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                正在读取知识库文件…
+              </div>
+            ) : (
+              <Textarea
+                value={currentBrainContent}
+                onChange={(e) =>
+                  setBrainDraft({
+                    personaId: persona.id,
+                    content: e.target.value,
+                  })
+                }
+                rows={12}
+                className="font-mono text-xs leading-relaxed"
+                placeholder="加载中…"
+              />
+            )}
           </div>
 
           <div className="flex flex-wrap justify-end gap-2 pt-2">
