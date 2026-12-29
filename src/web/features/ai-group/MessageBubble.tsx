@@ -7,6 +7,13 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@freewind-ui/primitives/context-menu"
+import {
+  Popover,
+  PopoverContent,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@freewind-ui/primitives/popover"
 import type { AiGroupMessage, AiGroupPersonaState } from "@shared/api-contract"
 import { cn } from "cn"
 import {
@@ -131,6 +138,7 @@ type MessageBubbleProps = {
   message: AiGroupMessage
   persona?: AiGroupPersonaState
   replyTarget?: AiGroupMessage
+  coachNotes?: readonly AiGroupMessage[]
   groupedWithPrev: boolean
   showThoughts: boolean
   onReply: (message: AiGroupMessage) => void
@@ -188,9 +196,8 @@ const MessageContextMenuItems = ({
   onDelete,
 }: Omit<
   MessageBubbleProps,
-  "replyTarget" | "groupedWithPrev" | "showThoughts"
+  "replyTarget" | "coachNotes" | "groupedWithPrev" | "showThoughts"
 >) => {
-  const isCoach = message.senderType === "coach"
   const isAi = message.senderType === "ai"
   const formattedFull = `[${formatTime(message.ts)}] ${message.senderName}: ${
     message.text || (message.meme ? `[梗图:${message.meme.label}]` : "")
@@ -221,12 +228,10 @@ const MessageContextMenuItems = ({
         <ClipboardList />
         复制（含发言人与时间）
       </ContextMenuItem>
-      {!isCoach ? (
-        <ContextMenuItem onClick={() => onReply(message)}>
-          <Reply />
-          引用回复
-        </ContextMenuItem>
-      ) : null}
+      <ContextMenuItem onClick={() => onReply(message)}>
+        <Reply />
+        引用回复
+      </ContextMenuItem>
       {isAi ? (
         <>
           <ContextMenuItem
@@ -247,10 +252,10 @@ const MessageContextMenuItems = ({
       ) : null}
       <ContextMenuItem onClick={() => onCoachReply(message)}>
         <MessageSquareWarning />
-        {isCoach ? "继续针对此点评批注" : "针对这条点评"}
+        针对这条点评
       </ContextMenuItem>
 
-      {persona && !isCoach ? (
+      {persona ? (
         <>
           <ContextMenuSeparator />
           <ContextMenuItem onClick={() => onMention(persona)}>
@@ -268,7 +273,7 @@ const MessageContextMenuItems = ({
             查看角色状态与知识
           </ContextMenuItem>
         </>
-      ) : !isCoach ? (
+      ) : (
         <>
           <ContextMenuSeparator />
           <ContextMenuItem onClick={() => onTriggerFollowUp(message)}>
@@ -276,7 +281,7 @@ const MessageContextMenuItems = ({
             叫群友接这句话
           </ContextMenuItem>
         </>
-      ) : null}
+      )}
 
       <ContextMenuSeparator />
       {message.text ? (
@@ -313,6 +318,7 @@ export const MessageBubble = ({
   message,
   persona,
   replyTarget,
+  coachNotes = [],
   groupedWithPrev,
   showThoughts,
   onReply,
@@ -352,33 +358,6 @@ export const MessageBubble = ({
       onDelete={onDelete}
     />
   )
-
-  if (message.senderType === "coach") {
-    return (
-      <ContextMenu>
-        <ContextMenuTrigger
-          render={
-            <div className="mx-2 my-3 rounded-lg border border-dashed border-amber-500/60 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
-              <div className="mb-0.5 flex items-center justify-between gap-2 text-[10px] font-medium opacity-80">
-                <span>场外点评 · 仅作人工评审批注（AI 完全不可见）</span>
-                <span>{formatTime(message.ts)}</span>
-              </div>
-              {replyTarget ? (
-                <div className="mb-1 truncate border-l-2 border-amber-500/50 pl-2 text-[11px] opacity-80">
-                  针对 #{replyTarget.id} {replyTarget.senderName}：
-                  {replyTarget.text || replyTarget.meme?.label || "消息"}
-                </div>
-              ) : null}
-              <div className="select-text cursor-text whitespace-pre-wrap break-words leading-relaxed">
-                {message.text}
-              </div>
-            </div>
-          }
-        />
-        {menuItems}
-      </ContextMenu>
-    )
-  }
 
   return (
     <div
@@ -443,7 +422,12 @@ export const MessageBubble = ({
           </div>
         ) : null}
 
-        <div className="flex items-end gap-1.5">
+        <div
+          className={cn(
+            "flex items-end gap-1.5",
+            isMe ? "flex-row-reverse" : "flex-row"
+          )}
+        >
           <ContextMenu>
             <ContextMenuTrigger
               render={
@@ -485,6 +469,69 @@ export const MessageBubble = ({
             />
             {menuItems}
           </ContextMenu>
+
+          {coachNotes.length > 0 ? (
+            <Popover>
+              <PopoverTrigger
+                render={
+                  <button
+                    type="button"
+                    aria-label={`查看 ${coachNotes.length} 条场外点评`}
+                    title={`有 ${coachNotes.length} 条场外点评（点击查看）`}
+                    className="inline-flex h-6 shrink-0 items-center gap-0.5 rounded-full border border-amber-500/40 bg-amber-500/12 px-1.5 text-[10px] font-medium text-amber-700 transition-colors hover:bg-amber-500/20 dark:text-amber-300"
+                  >
+                    <MessageSquareWarning className="h-3 w-3" />
+                    {coachNotes.length > 1 ? (
+                      <span>{coachNotes.length}</span>
+                    ) : null}
+                  </button>
+                }
+              />
+              <PopoverContent
+                side={isMe ? "left" : "right"}
+                align="end"
+                className="w-80 max-w-[calc(100vw-2rem)] space-y-2.5 p-3"
+              >
+                <PopoverHeader className="flex-row items-center justify-between gap-2">
+                  <PopoverTitle className="text-xs">
+                    场外点评（{coachNotes.length}）· AI 不可见
+                  </PopoverTitle>
+                  <button
+                    type="button"
+                    onClick={() => onCoachReply(message)}
+                    className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-amber-700 hover:bg-amber-500/15 dark:text-amber-300"
+                  >
+                    <MessageSquarePlus className="h-3 w-3" />
+                    新增
+                  </button>
+                </PopoverHeader>
+                <div className="max-h-64 space-y-2 overflow-y-auto pr-0.5">
+                  {coachNotes.map((note) => (
+                    <div
+                      key={note.id}
+                      className="rounded-md border border-amber-500/30 bg-amber-500/8 p-2 text-xs text-foreground"
+                    >
+                      <div className="mb-1 flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
+                        <span>{formatTime(note.ts)}</span>
+                        <button
+                          type="button"
+                          aria-label="删除这条点评"
+                          title="删除这条点评"
+                          onClick={() => onDelete(note)}
+                          className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-destructive"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                      <div className="select-text cursor-text whitespace-pre-wrap break-words leading-relaxed">
+                        {note.text}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </PopoverContent>
+            </Popover>
+          ) : null}
         </div>
 
         {(showThoughts && message.thought) || isAi ? (

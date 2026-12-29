@@ -149,10 +149,19 @@ export const AiGroupPage = () => {
 
   const data = overviewQuery.data
   const messages = data?.messages ?? []
+  const visibleMessages = messages.filter((m) => m.senderType !== "coach")
+  const coachNotesByTargetId = new Map<number, AiGroupMessage[]>()
+  for (const m of messages) {
+    if (m.senderType === "coach" && m.replyToId != null) {
+      const list = coachNotesByTargetId.get(m.replyToId)
+      if (list) list.push(m)
+      else coachNotesByTargetId.set(m.replyToId, [m])
+    }
+  }
   const personas = data?.personas ?? []
   const memes = data?.memes ?? []
   const personaById = new Map(personas.map((p) => [p.id, p]))
-  const messageById = new Map(messages.map((m) => [m.id, m]))
+  const messageById = new Map(visibleMessages.map((m) => [m.id, m]))
   const inspectPersona = inspectPersonaId
     ? (personaById.get(inspectPersonaId) ?? null)
     : null
@@ -233,7 +242,7 @@ export const AiGroupPage = () => {
         onSuccess: () => {
           setCoachTarget(null)
           setCoachText("")
-          toast.success("点评已记录（AI 看不到，不会改动当前表现）")
+          toast.success("点评已挂到该条消息旁（AI 看不到）")
         },
         onError: (err) =>
           toast.error(err instanceof Error ? err.message : "提交点评失败"),
@@ -371,7 +380,7 @@ export const AiGroupPage = () => {
             ref={scrollContainerRef}
             className="flex-1 overflow-y-auto px-2 py-3"
           >
-            {messages.length === 0 ? (
+            {visibleMessages.length === 0 ? (
               <Empty className="my-12">
                 <EmptyHeader>
                   <EmptyTitle>群里暂时安静</EmptyTitle>
@@ -382,8 +391,8 @@ export const AiGroupPage = () => {
                 </EmptyHeader>
               </Empty>
             ) : (
-              messages.map((msg, idx) => {
-                const prev = messages[idx - 1]
+              visibleMessages.map((msg, idx) => {
+                const prev = visibleMessages[idx - 1]
                 const groupedWithPrev = Boolean(
                   prev &&
                     prev.senderType === msg.senderType &&
@@ -398,6 +407,7 @@ export const AiGroupPage = () => {
                     replyTarget={
                       msg.replyToId ? messageById.get(msg.replyToId) : undefined
                     }
+                    coachNotes={coachNotesByTargetId.get(msg.id) ?? []}
                     groupedWithPrev={groupedWithPrev}
                     showThoughts={data.settings.showThoughts}
                     onReply={(m) => {
