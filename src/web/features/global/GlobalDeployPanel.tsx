@@ -145,29 +145,42 @@ export const isSameAsDeploySource = (
   return false
 }
 
-export const isSourceBundleStale = (
+export type SourceBundleRelation = "fresh" | "stale" | "newer_unrestarted"
+
+export const getSourceBundleRelation = (
   host: GlobalSelfDeployHost | null
-): boolean => {
+): SourceBundleRelation => {
   const info = host?.info
   if (info?.runtimeMode !== "source" || !info.bundleAvailable) {
-    return false
+    return "fresh"
+  }
+  if (info.bundleBuiltAt !== null && info.builtAt !== null) {
+    if (info.bundleBuiltAt < info.builtAt) {
+      return "stale"
+    }
+    if (
+      info.bundleVersion &&
+      info.version &&
+      info.bundleVersion !== info.version &&
+      info.bundleBuiltAt >= info.builtAt
+    ) {
+      return "newer_unrestarted"
+    }
+    return "fresh"
   }
   if (
     info.bundleVersion &&
     info.version &&
     info.bundleVersion !== info.version
   ) {
-    return true
+    return "stale"
   }
-  if (
-    info.bundleBuiltAt !== null &&
-    info.builtAt !== null &&
-    info.bundleBuiltAt < info.builtAt
-  ) {
-    return true
-  }
-  return false
+  return "fresh"
 }
+
+export const isSourceBundleStale = (
+  host: GlobalSelfDeployHost | null
+): boolean => getSourceBundleRelation(host) === "stale"
 
 const isRunningSameAsSourceRunning = (
   host: GlobalSelfDeployHost,
@@ -244,6 +257,9 @@ export const summarizeDeployStatus = (
   if (!latestSource) return { tone: "neutral", label: "无可用源" }
   if (isSourceBundleStale(latestSource)) {
     return { tone: "warning", label: "安装包已过期" }
+  }
+  if (getSourceBundleRelation(latestSource) === "newer_unrestarted") {
+    return { tone: "warning", label: "待重启生效" }
   }
   const hasLagging = hosts.some(
     (host) =>
@@ -437,7 +453,10 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
     [hosts, effectiveSourceHostId, selectedSource]
   )
 
-  const selectedSourceStale = isSourceBundleStale(selectedSource)
+  const selectedSourceBundleRelation = getSourceBundleRelation(selectedSource)
+  const selectedSourceStale = selectedSourceBundleRelation === "stale"
+  const selectedSourcePendingRestart =
+    selectedSourceBundleRelation === "newer_unrestarted"
 
   const validTargetIds = useMemo(() => {
     if (targetIdsOverride !== null) {
@@ -644,7 +663,9 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
         </div>
       ) : null}
 
-      {selectedSource && selectedSourceStale && selectedSource.info ? (
+      {selectedSource &&
+      (selectedSourceStale || selectedSourcePendingRestart) &&
+      selectedSource.info ? (
         <Alert className="flex flex-wrap items-center justify-between gap-2 border-warning/40 bg-warning/10 py-2.5">
           <div className="flex min-w-0 items-start gap-2">
             <TriangleAlert
@@ -652,16 +673,31 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
               aria-hidden="true"
             />
             <div className="min-w-0">
-              <AlertTitle>安装包已过期</AlertTitle>
+              <AlertTitle>
+                {selectedSourcePendingRestart
+                  ? "单文件包已更新，服务尚未重启"
+                  : "安装包已过期"}
+              </AlertTitle>
               <AlertDescription>
-                {selectedSource.name} 的单文件包（
-                {selectedSource.info.bundleVersion ?? "旧版本"}
-                ）旧于当前运行版（{selectedSource.version ?? "—"}
-                ），请先重新编译再同步，避免覆盖成旧版。
+                {selectedSourcePendingRestart ? (
+                  <>
+                    {selectedSource.name} 的单文件包（
+                    {selectedSource.info.bundleVersion ?? "新版本"}
+                    ）新于当前运行版（{selectedSource.version ?? "—"}
+                    ），编译已完成，请重启服务使其生效。
+                  </>
+                ) : (
+                  <>
+                    {selectedSource.name} 的单文件包（
+                    {selectedSource.info.bundleVersion ?? "旧版本"}
+                    ）旧于当前运行版（{selectedSource.version ?? "—"}
+                    ），请先重新编译再同步，避免覆盖成旧版。
+                  </>
+                )}
               </AlertDescription>
             </div>
           </div>
-          {selectedSource.info.canBuildBundle ? (
+          {selectedSourceStale && selectedSource.info.canBuildBundle ? (
             <Button
               size="sm"
               variant="outline"
@@ -739,7 +775,7 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
                       : null
                   const progress = progressByHostId.get(host.id)
                   const unavailable = !host.reachable || !host.supported
-                  const bundleStaleVsRunning = isSourceBundleStale(host)
+                  const bundleRelation = getSourceBundleRelation(host)
                   const hostTooltip = [
                     host.isLocal ? "本机" : host.hostAddress,
                     host.relayOrigin ? "经中转" : null,
@@ -797,8 +833,10 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
                         ) : isSource ? (
                           <div className="flex items-center gap-1.5">
                             <Badge variant="default">源主机</Badge>
-                            {bundleStaleVsRunning ? (
+                            {bundleRelation === "stale" ? (
                               <Badge variant="warning">包已过期</Badge>
+                            ) : bundleRelation === "newer_unrestarted" ? (
+                              <Badge variant="warning">待重启</Badge>
                             ) : null}
                           </div>
                         ) : android && !info?.canReceiveBundle ? (

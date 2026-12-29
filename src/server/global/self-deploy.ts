@@ -251,9 +251,12 @@ const readAndroidBuildMeta = async (): Promise<{
   return { version, builtAt }
 }
 
+const hasSourceCheckout = (): boolean =>
+  fs.existsSync(path.join(PROJECT_ROOT, "scripts", "build-router-bundle.ts"))
+
 const readAndroidArtifactInfo = async () => {
   const hasProject =
-    !IS_ROUTER_BUNDLE &&
+    hasSourceCheckout() &&
     fs.existsSync(path.join(ANDROID_PROJECT_DIR, "app", "build.gradle.kts"))
   const canBuildAndroid = hasProject && resolveGradleBinary() !== null
   let androidApkAvailable = false
@@ -263,7 +266,7 @@ const readAndroidArtifactInfo = async () => {
   let androidApkVersion: string | null = null
   let androidApkBuiltAt: number | null = null
 
-  if (!IS_ROUTER_BUNDLE) {
+  if (hasSourceCheckout()) {
     try {
       const stat = await fsp.stat(ANDROID_APK_PATH)
       if (stat.isFile() && stat.size > 0) {
@@ -297,6 +300,9 @@ const readAndroidArtifactInfo = async () => {
 }
 
 const resolveBundlePath = (): string => {
+  if (hasSourceCheckout()) {
+    return path.join(PROJECT_ROOT, "dist-router", BUNDLE_FILE_NAME)
+  }
   if (IS_ROUTER_BUNDLE) {
     return path.resolve(
       process.argv[1] ?? path.join(PROJECT_ROOT, BUNDLE_FILE_NAME)
@@ -378,11 +384,10 @@ const detectRestartCapability = async (): Promise<{
 }
 
 export const readSelfDeployNodeInfo = async (): Promise<SelfDeployNodeInfo> => {
+  const isSource = hasSourceCheckout()
   const bundlePath = resolveBundlePath()
-  const runtimeMode = IS_ROUTER_BUNDLE ? "bundle" : "source"
-  const canBuildBundle =
-    !IS_ROUTER_BUNDLE &&
-    fs.existsSync(path.join(PROJECT_ROOT, "scripts", "build-router-bundle.ts"))
+  const runtimeMode = isSource ? "source" : "bundle"
+  const canBuildBundle = isSource
 
   let bundleAvailable = false
   let bundleSize: number | null = null
@@ -403,13 +408,13 @@ export const readSelfDeployNodeInfo = async (): Promise<SelfDeployNodeInfo> => {
         stat.size,
         stat.mtimeMs
       )
-      if (IS_ROUTER_BUNDLE) {
-        bundleVersion = APP_VERSION
-        bundleBuiltAt = APP_BUILT_AT
-      } else {
+      if (isSource) {
         const meta = await readMetaSidecar(bundlePath, stat.size, bundleSha256)
         bundleVersion = meta.version
         bundleBuiltAt = meta.builtAt
+      } else {
+        bundleVersion = APP_VERSION
+        bundleBuiltAt = APP_BUILT_AT
       }
     }
   } catch {
@@ -417,6 +422,7 @@ export const readSelfDeployNodeInfo = async (): Promise<SelfDeployNodeInfo> => {
   }
 
   const canReceiveBundle =
+    !isSource &&
     IS_ROUTER_BUNDLE &&
     (await isWritable(path.dirname(bundlePath))) &&
     (!bundleAvailable || (await isWritable(bundlePath)))
@@ -447,7 +453,7 @@ export const readSelfDeployNodeInfo = async (): Promise<SelfDeployNodeInfo> => {
 export const buildLocalSelfDeployBundle = async (
   target: SelfDeployBuildTarget = "single"
 ): Promise<SelfDeployNodeInfo> => {
-  if (IS_ROUTER_BUNDLE) {
+  if (!hasSourceCheckout()) {
     throw new PublicOperationError(
       409,
       "当前节点为单文件运行模式，不能在本机打包"
@@ -660,10 +666,10 @@ export const applyLocalBundleFromFile = async (
   restarting: boolean
   restartMethod: SelfDeployRestartMethod
 }> => {
-  if (!IS_ROUTER_BUNDLE) {
+  if (hasSourceCheckout() || !IS_ROUTER_BUNDLE) {
     throw new PublicOperationError(
       409,
-      "当前节点运行于源码模式，不支持通过单文件在线覆盖替换"
+      "当前节点为源码主机，不支持通过单文件在线覆盖替换"
     )
   }
   const bundlePath = resolveBundlePath()
@@ -744,10 +750,10 @@ export const registerSelfDeployEndpoints = (app: AppHono): void => {
   })
 
   app.post(ApiPath.selfDeployBundle, async (c) => {
-    if (!IS_ROUTER_BUNDLE) {
+    if (hasSourceCheckout() || !IS_ROUTER_BUNDLE) {
       return c.json(
         {
-          message: "当前主机为源码运行模式（dist-ssr），不接受在线覆盖单文件包",
+          message: "当前主机为源码主机，不接受在线覆盖单文件包",
         },
         409
       )
