@@ -53,7 +53,9 @@ export const startPiBenchmark = async (
         error.responseBody,
         error,
         true,
-        returnedId ?? requestId
+        returnedId ?? requestId,
+        error.requestUrl,
+        error.method
       )
     }
     throw error

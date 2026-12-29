@@ -137,7 +137,8 @@ export const readJsonBody = async (response: Response): Promise<unknown> => {
 export const readSseStream = async (
   body: ReadableStream<Uint8Array>,
   signal: AbortSignal,
-  onEvent: (event: SseEvent) => void
+  onEvent: (event: SseEvent) => void,
+  requestMeta?: { url: string; method: string }
 ): Promise<void> => {
   const reader = body.getReader()
   const decoder = new TextDecoder()
@@ -162,7 +163,10 @@ export const readSseStream = async (
       null,
       undefined,
       error,
-      true
+      true,
+      null,
+      requestMeta?.url ?? null,
+      requestMeta?.method ?? null
     )
   } finally {
     reader.releaseLock()
@@ -180,10 +184,11 @@ export const streamAiAssistantMessage = async (
 ): Promise<void> => {
   assertWriteOnline()
   const rawPath = aiAssistantMessagePath(options.sessionId)
+  const targetUrl = resolveTargetApiPath(rawPath)
   let response: Response
   try {
     response = await loggedFetch(
-      resolveTargetApiPath(rawPath),
+      targetUrl,
       {
         method: "POST",
         headers: {
@@ -204,15 +209,29 @@ export const streamAiAssistantMessage = async (
       null,
       undefined,
       error,
-      true
+      true,
+      null,
+      targetUrl,
+      "POST"
     )
   }
   if (!response.ok) {
     // 复用统一解包：消息、状态码与 executionStatus 的语义与其它请求一致。
-    unwrap({ status: response.status, body: await readJsonBody(response) })
+    unwrap({
+      status: response.status,
+      body: await readJsonBody(response),
+      requestUrl: targetUrl,
+      method: "POST",
+    })
     throw new ApiRequestError(
       `请求失败（HTTP ${response.status}）`,
-      response.status
+      response.status,
+      undefined,
+      undefined,
+      false,
+      null,
+      targetUrl,
+      "POST"
     )
   }
   if (!response.body) {
@@ -221,17 +240,25 @@ export const streamAiAssistantMessage = async (
       response.status,
       undefined,
       undefined,
-      true
+      true,
+      null,
+      targetUrl,
+      "POST"
     )
   }
   const sessionId = response.headers.get("x-ai-assistant-session-id")
   if (sessionId) options.onSessionId?.(sessionId)
   const executionId = response.headers.get("x-ai-assistant-execution-id")
   if (executionId) options.onExecutionId?.(executionId)
-  await readSseStream(response.body, options.signal, (event) => {
-    const parsed = toStreamEvent(event)
-    if (parsed) options.onEvent(parsed)
-  })
+  await readSseStream(
+    response.body,
+    options.signal,
+    (event) => {
+      const parsed = toStreamEvent(event)
+      if (parsed) options.onEvent(parsed)
+    },
+    { url: targetUrl, method: "POST" }
+  )
 }
 
 export type SubscribeAiAssistantExecutionOptions = {
@@ -251,10 +278,11 @@ export const subscribeAiAssistantExecution = async (
   options: SubscribeAiAssistantExecutionOptions
 ): Promise<void> => {
   const rawPath = aiAssistantExecutionEventsPath(options.executionId)
+  const targetUrl = resolveTargetApiPath(rawPath)
   let response: Response
   try {
     response = await loggedFetch(
-      resolveTargetApiPath(rawPath),
+      targetUrl,
       {
         method: "GET",
         headers: {
@@ -271,14 +299,28 @@ export const subscribeAiAssistantExecution = async (
       null,
       undefined,
       error,
-      true
+      true,
+      null,
+      targetUrl,
+      "GET"
     )
   }
   if (!response.ok) {
-    unwrap({ status: response.status, body: await readJsonBody(response) })
+    unwrap({
+      status: response.status,
+      body: await readJsonBody(response),
+      requestUrl: targetUrl,
+      method: "GET",
+    })
     throw new ApiRequestError(
       `请求失败（HTTP ${response.status}）`,
-      response.status
+      response.status,
+      undefined,
+      undefined,
+      false,
+      null,
+      targetUrl,
+      "GET"
     )
   }
   if (!response.body) {
@@ -287,11 +329,19 @@ export const subscribeAiAssistantExecution = async (
       response.status,
       undefined,
       undefined,
-      true
+      true,
+      null,
+      targetUrl,
+      "GET"
     )
   }
-  await readSseStream(response.body, options.signal, (event) => {
-    const parsed = toStreamEvent(event)
-    if (parsed) options.onEvent(parsed)
-  })
+  await readSseStream(
+    response.body,
+    options.signal,
+    (event) => {
+      const parsed = toStreamEvent(event)
+      if (parsed) options.onEvent(parsed)
+    },
+    { url: targetUrl, method: "GET" }
+  )
 }

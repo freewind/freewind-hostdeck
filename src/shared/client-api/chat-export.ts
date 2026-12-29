@@ -159,7 +159,16 @@ export const downloadChatExportQqGroup = async (
     } catch {
       // 保留状态码提示
     }
-    throw new ApiRequestError(message, response.status)
+    throw new ApiRequestError(
+      message,
+      response.status,
+      undefined,
+      undefined,
+      false,
+      null,
+      url,
+      "GET"
+    )
   }
 
   const blob = await response.blob()

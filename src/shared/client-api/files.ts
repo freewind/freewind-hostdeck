@@ -226,14 +226,18 @@ export class UploadResultUnknownError extends ApiRequestError {
   constructor(
     readonly targetPath: string,
     readonly relativePath: string,
-    readonly size: number
+    readonly size: number,
+    requestUrl: string | null = null
   ) {
     super(
       "上传结果未知，请读取目标目录核实，禁止盲目重传",
       null,
       undefined,
       undefined,
-      true
+      true,
+      null,
+      requestUrl,
+      requestUrl ? "POST" : null
     )
   }
 }
@@ -288,7 +292,8 @@ export const uploadFile = (
     })
     const request = new XMLHttpRequest()
     const uploadPath = `${ApiPath.filesUploads}?${query}`
-    request.open("POST", resolveTargetApiPath(uploadPath, options?.hostId))
+    const targetUrl = resolveTargetApiPath(uploadPath, options?.hostId)
+    request.open("POST", targetUrl)
     request.setRequestHeader("content-type", "application/octet-stream")
     request.timeout = 10 * 60 * 1000
     const abort = () => request.abort()
@@ -302,7 +307,8 @@ export const uploadFile = (
       const error = new UploadResultUnknownError(
         targetPath,
         relativePath,
-        file.size
+        file.size,
+        targetUrl
       )
       unresolvedUploads.set(key, error)
       reject(error)
@@ -343,7 +349,12 @@ export const uploadFile = (
           new ApiRequestError(
             `上传被拒绝（HTTP ${request.status}）`,
             request.status,
-            body
+            body,
+            undefined,
+            false,
+            null,
+            targetUrl,
+            "POST"
           )
         )
         return
@@ -383,6 +394,17 @@ export const uploadFile = (
       request.send(file)
     } catch (error) {
       finish()
-      reject(new ApiRequestError("上传未发送", 0, undefined, error))
+      reject(
+        new ApiRequestError(
+          "上传未发送",
+          0,
+          undefined,
+          error,
+          false,
+          null,
+          targetUrl,
+          "POST"
+        )
+      )
     }
   })

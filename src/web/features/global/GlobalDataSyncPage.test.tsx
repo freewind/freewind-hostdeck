@@ -7,6 +7,8 @@ import type {
   GlobalSelfDeploySyncBody,
   SelfDeployJob,
 } from "@shared/api-contract"
+import { setActiveHostId } from "@shared/client-api/host-target"
+import { GLOBAL_HOST_ID, LOCAL_HOST_ID } from "@shared/hosts"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import {
   cleanup,
@@ -29,6 +31,8 @@ const mockFetchLatestSelfDeployJob =
   vi.fn<() => Promise<{ job: SelfDeployJob | null }>>()
 const mockStartGlobalSelfDeploySync =
   vi.fn<(body: GlobalSelfDeploySyncBody) => Promise<SelfDeployJob>>()
+const mockRestartSelfSystemService =
+  vi.fn<(hostId?: string) => Promise<{ message: string }>>()
 
 vi.mock("@shared/client-api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@shared/client-api")>()
@@ -41,6 +45,8 @@ vi.mock("@shared/client-api", async (importOriginal) => {
     fetchLatestSelfDeployJob: () => mockFetchLatestSelfDeployJob(),
     startGlobalSelfDeploySync: (body: GlobalSelfDeploySyncBody) =>
       mockStartGlobalSelfDeploySync(body),
+    restartSelfSystemService: (hostId?: string) =>
+      mockRestartSelfSystemService(hostId),
   }
 })
 
@@ -844,6 +850,15 @@ describe("GlobalDataSyncPage", () => {
     // 顶部「单文件包已更新」banner 已移除，改为在源主机行内直接提供「重启生效」
     expect(screen.queryByText("单文件包已更新，服务尚未重启")).toBeNull()
     expect(screen.getByRole("button", { name: "重启生效" })).toBeTruthy()
+    // 全局视图下（activeHostId = "global"）点击本机「重启生效」必须显式传 LOCAL_HOST_ID
+    setActiveHostId(GLOBAL_HOST_ID)
+    mockRestartSelfSystemService.mockResolvedValue({ message: "ok" })
+    fireEvent.click(screen.getByRole("button", { name: "重启生效" }))
+    fireEvent.click(await screen.findByRole("button", { name: "重启服务" }))
+    await waitFor(() => {
+      expect(mockRestartSelfSystemService).toHaveBeenCalledWith(LOCAL_HOST_ID)
+    })
+    setActiveHostId(LOCAL_HOST_ID)
     // 待重启本机可被勾选且默认选中
     const localCheckbox = screen.getByRole("checkbox", {
       name: "选择 9700x-9.local 作为同步目标",

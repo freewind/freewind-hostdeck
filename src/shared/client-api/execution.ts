@@ -35,7 +35,12 @@ export const runExecution = async <T>(
       throw new ApiRequestError(
         "服务端返回的受理回执无法解析，请稍后在任务里确认结果",
         202,
-        result.body
+        result.body,
+        undefined,
+        false,
+        null,
+        result.requestUrl ?? null,
+        result.method ?? null
       )
     }
     return { kind: "accepted", body: parsed.data }

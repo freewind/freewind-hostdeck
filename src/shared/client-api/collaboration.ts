@@ -270,8 +270,9 @@ export const subscribeCollaborationEvents = async (options: {
   signal: AbortSignal
   onEvent: (event: CollaborationStreamEvent) => void
 }): Promise<void> => {
+  const targetUrl = resolveTargetApiPath(ApiPath.collaborationEvents)
   const response = await loggedFetch(
-    resolveTargetApiPath(ApiPath.collaborationEvents),
+    targetUrl,
     {
       headers: { Accept: "text/event-stream" },
       signal: options.signal,
@@ -281,11 +282,26 @@ export const subscribeCollaborationEvents = async (options: {
   if (!response.ok) {
     throw new ApiRequestError(
       `协作事件订阅失败：HTTP ${response.status}`,
-      response.status
+      response.status,
+      undefined,
+      undefined,
+      false,
+      null,
+      targetUrl,
+      "GET"
     )
   }
   if (!response.body) {
-    throw new ApiRequestError("协作事件订阅没有响应体", response.status)
+    throw new ApiRequestError(
+      "协作事件订阅没有响应体",
+      response.status,
+      undefined,
+      undefined,
+      false,
+      null,
+      targetUrl,
+      "GET"
+    )
   }
 
   const reader = response.body.getReader()

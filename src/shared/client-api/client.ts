@@ -19,7 +19,42 @@ const NETWORK_WAIT_MS = 60_000
 
 const WRITE_METHODS = ["POST", "PUT", "PATCH", "DELETE"]
 
+type ResponseRequestMeta = {
+  method: string
+  url: string
+}
+
+const responseRequestMeta = new WeakMap<Response, ResponseRequestMeta>()
+
+const formatRequestUrl = (url: string): string => {
+  try {
+    if (typeof window !== "undefined" && window.location?.origin) {
+      const parsed = new URL(url, window.location.origin)
+      if (parsed.origin === window.location.origin) {
+        return `${parsed.pathname}${parsed.search}`
+      }
+    }
+  } catch {
+    // 非法 URL 时原样返回
+  }
+  return url
+}
+
+export const appendRequestUrl = (
+  message: string,
+  requestUrl?: string | null,
+  method?: string | null
+): string => {
+  if (!requestUrl) return message
+  const target = formatRequestUrl(requestUrl)
+  const label = method ? `${method.toUpperCase()} ${target}` : target
+  return message.includes(target) ? message : `${message}（${label}）`
+}
+
 export class ApiRequestError extends Error {
+  readonly requestUrl: string | null
+  readonly method: string | null
+
   constructor(
     message: string,
     readonly status: number | null,
@@ -28,10 +63,14 @@ export class ApiRequestError extends Error {
     /** 写操作在结果无法确认时为 true：不能提示成功，也不能自动重试。 */
     readonly resultUnknown = false,
     /** 已登记的请求标识：即使这次响应丢失，也能据此查回任务。 */
-    readonly requestId: string | null = null
+    readonly requestId: string | null = null,
+    requestUrl: string | null = null,
+    method: string | null = null
   ) {
-    super(message, { cause })
+    super(appendRequestUrl(message, requestUrl, method), { cause })
     this.name = "ApiRequestError"
+    this.requestUrl = requestUrl
+    this.method = method
   }
 }
 
@@ -48,9 +87,11 @@ export type ApiResult = {
   status: number
   body: unknown
   headers?: Headers
+  requestUrl?: string | null
+  method?: string | null
 }
 
-export const unwrap = <T>(result: { status: number; body: unknown }): T => {
+export const unwrap = <T>(result: ApiResult): T => {
   if (result.status >= 200 && result.status < 300) return result.body as T
   const detail = errorMessage(result.body)
   throw new ApiRequestError(
@@ -60,7 +101,10 @@ export const unwrap = <T>(result: { status: number; body: unknown }): T => {
     result.status,
     result.body,
     undefined,
-    ApiErrorSchema.safeParse(result.body).data?.executionStatus === "unknown"
+    ApiErrorSchema.safeParse(result.body).data?.executionStatus === "unknown",
+    null,
+    result.requestUrl ?? null,
+    result.method ?? null
   )
 }
 
@@ -74,13 +118,16 @@ const parseResponseBody = async (response: Response): Promise<unknown> => {
   }
 }
 
-export const readApiResult = async (
-  response: Response
-): Promise<ApiResult> => ({
-  status: response.status,
-  body: await parseResponseBody(response),
-  headers: response.headers,
-})
+export const readApiResult = async (response: Response): Promise<ApiResult> => {
+  const meta = responseRequestMeta.get(response)
+  return {
+    status: response.status,
+    body: await parseResponseBody(response),
+    headers: response.headers,
+    requestUrl: meta?.url ?? (response.url || null),
+    method: meta?.method ?? null,
+  }
+}
 
 export const unwrapResponse = async <T>(response: Response): Promise<T> =>
   unwrap<T>(await readApiResult(response))
@@ -309,6 +356,7 @@ export const loggedFetch = async (
       ...hostExtra,
     })
   }
+  responseRequestMeta.set(response, { method, url: targetPath })
   return response
 }
 
@@ -375,7 +423,9 @@ const createHonoFetch =
           undefined,
           error,
           write,
-          requestId
+          requestId,
+          targetPath,
+          method
         )
       }
       let text: string
@@ -388,7 +438,9 @@ const createHonoFetch =
           undefined,
           error,
           write,
-          requestId
+          requestId,
+          targetPath,
+          method
         )
       }
       const nullBodyStatus =
@@ -422,11 +474,16 @@ const createHonoFetch =
           ...(hostId ? { host_id: hostId } : {}),
         })
       }
-      return new Response(nullBodyStatus || text.length === 0 ? null : text, {
-        status: response.status,
-        statusText: response.statusText,
-        headers: response.headers,
-      })
+      const wrapped = new Response(
+        nullBodyStatus || text.length === 0 ? null : text,
+        {
+          status: response.status,
+          statusText: response.statusText,
+          headers: response.headers,
+        }
+      )
+      responseRequestMeta.set(wrapped, { method, url: targetPath })
+      return wrapped
     } finally {
       endWrite()
     }

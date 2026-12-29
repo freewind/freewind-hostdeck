@@ -170,15 +170,32 @@ const sendUpload = (
     originalFileName?: string
     onProgress?: TransferProgressHandler
   }
-): Promise<{ status: number; body: unknown }> =>
+): Promise<{
+  status: number
+  body: unknown
+  requestUrl: string
+  method: string
+}> =>
   new Promise((resolve, reject) => {
+    const targetUrl = resolveTargetApiPath(ApiPath.databaseBackupUpload)
     const signal = options?.signal
     if (signal?.aborted === true) {
-      reject(new ApiRequestError("上传未发送：已取消", 0))
+      reject(
+        new ApiRequestError(
+          "上传未发送：已取消",
+          0,
+          undefined,
+          undefined,
+          false,
+          null,
+          targetUrl,
+          "POST"
+        )
+      )
       return
     }
     const request = new XMLHttpRequest()
-    request.open("POST", resolveTargetApiPath(ApiPath.databaseBackupUpload))
+    request.open("POST", targetUrl)
     for (const [key, value] of Object.entries({
       ...originalFileNameHeaders(options?.originalFileName),
     })) {
@@ -211,11 +228,24 @@ const sendUpload = (
       resolve({
         status: request.status,
         body: parseJsonBody(request.responseText),
+        requestUrl: targetUrl,
+        method: "POST",
       })
     })
     request.addEventListener("abort", () => {
       finish()
-      reject(new ApiRequestError("上传已取消", null))
+      reject(
+        new ApiRequestError(
+          "上传已取消",
+          null,
+          undefined,
+          undefined,
+          false,
+          null,
+          targetUrl,
+          "POST"
+        )
+      )
     })
     request.addEventListener("error", () => {
       finish()
@@ -233,7 +263,10 @@ const sendUpload = (
           null,
           undefined,
           undefined,
-          true
+          true,
+          null,
+          targetUrl,
+          "POST"
         )
       )
     })
@@ -308,13 +341,14 @@ export const downloadDatabaseBackup = async (
   backupId: string,
   options?: { signal?: AbortSignal; onProgress?: TransferProgressHandler }
 ): Promise<{ blob: Blob; fileName: string | null; sizeBytes: number }> => {
+  const targetUrl = resolveTargetApiPath(
+    ApiPath.databaseBackupDownload.replace(
+      ":backupId",
+      encodeURIComponent(backupId)
+    )
+  )
   const response = await loggedFetch(
-    resolveTargetApiPath(
-      ApiPath.databaseBackupDownload.replace(
-        ":backupId",
-        encodeURIComponent(backupId)
-      )
-    ),
+    targetUrl,
     {
       signal: options?.signal,
     },
@@ -331,7 +365,12 @@ export const downloadDatabaseBackup = async (
         ? `下载失败（HTTP ${response.status}）：${detail}`
         : `下载失败（HTTP ${response.status}）`,
       response.status,
-      body
+      body,
+      undefined,
+      false,
+      null,
+      targetUrl,
+      "GET"
     )
   }
   const { blob, sizeBytes } = await readResponseBody(

@@ -97,8 +97,9 @@ export const subscribePiDaemonEvents = async (options: {
   onOpen?: () => void
   onEvent: (event: PiDaemonStreamEvent) => void
 }): Promise<void> => {
+  const targetUrl = resolveTargetApiPath(ApiPath.piDaemonEvents)
   const response = await loggedFetch(
-    resolveTargetApiPath(ApiPath.piDaemonEvents),
+    targetUrl,
     {
       headers: { Accept: "text/event-stream" },
       signal: options.signal,
@@ -122,10 +123,28 @@ export const subscribePiDaemonEvents = async (options: {
     } catch {
       // 非 JSON 错误体时使用通用文案
     }
-    throw new ApiRequestError(message, response.status)
+    throw new ApiRequestError(
+      message,
+      response.status,
+      undefined,
+      undefined,
+      false,
+      null,
+      targetUrl,
+      "GET"
+    )
   }
   if (!response.body) {
-    throw new ApiRequestError("pi-daemon 事件流没有响应体", response.status)
+    throw new ApiRequestError(
+      "pi-daemon 事件流没有响应体",
+      response.status,
+      undefined,
+      undefined,
+      false,
+      null,
+      targetUrl,
+      "GET"
+    )
   }
   options.onOpen?.()
   const reader = response.body.getReader()

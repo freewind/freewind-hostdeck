@@ -39,6 +39,7 @@ import {
 } from "@shared/client-api"
 import type { FeatureKey } from "@shared/features"
 import { describeError, formatBytes } from "@shared/format"
+import { LOCAL_HOST_ID } from "@shared/hosts"
 import { HostIcon } from "@web/components/custom/HostIcon"
 import {
   AppWindow,
@@ -400,7 +401,7 @@ export const GlobalStorePage = ({
               releaseId: task.releaseId,
               relaunch: task.app.kind === "macos-app",
             },
-            task.host.isLocal ? undefined : task.host.id
+            task.host.isLocal ? LOCAL_HOST_ID : task.host.id
           )
           succeeded += 1
           setCellOutcomes((prev) => ({
@@ -484,7 +485,7 @@ export const GlobalStorePage = ({
               isSource: false,
               sourceUrl: effectiveSourceUrl,
             },
-            host.isLocal ? undefined : host.id
+            host.isLocal ? LOCAL_HOST_ID : host.id
           )
           succeeded += 1
         } catch (error) {

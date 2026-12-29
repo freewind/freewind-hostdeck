@@ -38,10 +38,11 @@ export const streamAiCallMessage = async (
 ): Promise<void> => {
   assertWriteOnline()
   const rawPath = aiCallMessagePath(options.sessionId)
+  const targetUrl = resolveTargetApiPath(rawPath)
   let response: Response
   try {
     response = await loggedFetch(
-      resolveTargetApiPath(rawPath),
+      targetUrl,
       {
         method: "POST",
         headers: {
@@ -59,14 +60,28 @@ export const streamAiCallMessage = async (
       null,
       undefined,
       error,
-      true
+      true,
+      null,
+      targetUrl,
+      "POST"
     )
   }
   if (!response.ok) {
-    unwrap({ status: response.status, body: await readJsonBody(response) })
+    unwrap({
+      status: response.status,
+      body: await readJsonBody(response),
+      requestUrl: targetUrl,
+      method: "POST",
+    })
     throw new ApiRequestError(
       `请求失败（HTTP ${response.status}）`,
-      response.status
+      response.status,
+      undefined,
+      undefined,
+      false,
+      null,
+      targetUrl,
+      "POST"
     )
   }
   if (!response.body) {
@@ -75,13 +90,21 @@ export const streamAiCallMessage = async (
       response.status,
       undefined,
       undefined,
-      true
+      true,
+      null,
+      targetUrl,
+      "POST"
     )
   }
   const executionId = response.headers.get("x-ai-assistant-execution-id")
   if (executionId) options.onExecutionId?.(executionId)
-  await readSseStream(response.body, options.signal, (event) => {
-    const parsed = toStreamEvent(event)
-    if (parsed) options.onEvent(parsed)
-  })
+  await readSseStream(
+    response.body,
+    options.signal,
+    (event) => {
+      const parsed = toStreamEvent(event)
+      if (parsed) options.onEvent(parsed)
+    },
+    { url: targetUrl, method: "POST" }
+  )
 }

@@ -26,6 +26,7 @@ import type {
 import { ApiRequestError, installTool } from "@shared/client-api"
 import type { FeatureKey } from "@shared/features"
 import { describeError } from "@shared/format"
+import { LOCAL_HOST_ID } from "@shared/hosts"
 import {
   TOOL_CATEGORY_LABELS,
   TOOL_CATEGORY_ORDER,
@@ -187,7 +188,7 @@ export const GlobalToolsPage = ({
     try {
       const result = await installTool(
         { id: item.id },
-        host.isLocal ? undefined : host.id
+        host.isLocal ? LOCAL_HOST_ID : host.id
       )
       if (result.installed) {
         toast.success(`${host.name}：${result.message}`)

@@ -141,8 +141,9 @@ export const queryMediaItemsBasicStream = async (
   }
 ): Promise<MediaItemsBasicResponse> => {
   const startedAt = Date.now()
+  const targetUrl = resolveTargetApiPath(ApiPath.mediaItemsBasicStream)
   const response = await loggedFetch(
-    resolveTargetApiPath(ApiPath.mediaItemsBasicStream),
+    targetUrl,
     {
       method: "POST",
       headers: {
@@ -164,7 +165,16 @@ export const queryMediaItemsBasicStream = async (
     } catch {
       // 忽略非 JSON 错误体
     }
-    throw new ApiRequestError(message, response.status)
+    throw new ApiRequestError(
+      message,
+      response.status,
+      undefined,
+      undefined,
+      false,
+      null,
+      targetUrl,
+      "POST"
+    )
   }
 
   const allItems: MediaBasicItem[] = []
@@ -218,7 +228,16 @@ export const queryMediaItemsBasicStream = async (
       lastScannedAt = payload.lastScannedAt
       emitProgress(true)
     } else if (payload.type === "error") {
-      throw new ApiRequestError(payload.message || "加载媒体列表失败", 500)
+      throw new ApiRequestError(
+        payload.message || "加载媒体列表失败",
+        500,
+        undefined,
+        undefined,
+        false,
+        null,
+        targetUrl,
+        "POST"
+      )
     }
   }
 
@@ -252,7 +271,10 @@ export const queryMediaItemsBasicStream = async (
       null,
       undefined,
       undefined,
-      true
+      true,
+      null,
+      targetUrl,
+      "POST"
     )
   }
 
@@ -373,8 +395,9 @@ export const discoverMediaFoldersStream = async (options?: {
   signal?: AbortSignal
   onProgress?: (progress: MediaDiscoverProgress) => void
 }): Promise<MediaDiscoverResponse> => {
+  const targetUrl = resolveTargetApiPath(ApiPath.mediaDiscoverStream)
   const response = await loggedFetch(
-    resolveTargetApiPath(ApiPath.mediaDiscoverStream),
+    targetUrl,
     {
       method: "GET",
       headers: {
@@ -394,7 +417,16 @@ export const discoverMediaFoldersStream = async (options?: {
     } catch {
       // 忽略非 JSON 错误体
     }
-    throw new ApiRequestError(message, response.status)
+    throw new ApiRequestError(
+      message,
+      response.status,
+      undefined,
+      undefined,
+      false,
+      null,
+      targetUrl,
+      "GET"
+    )
   }
 
   let result: MediaDiscoverResponse | null = null
@@ -411,11 +443,29 @@ export const discoverMediaFoldersStream = async (options?: {
         typeof (parsed as { message: unknown }).message === "string"
           ? (parsed as { message: string }).message
           : "全盘索引查找失败"
-      throw new ApiRequestError(msg, 500, parsed)
+      throw new ApiRequestError(
+        msg,
+        500,
+        parsed,
+        undefined,
+        false,
+        null,
+        targetUrl,
+        "GET"
+      )
     }
   })
   if (!result) {
-    throw new ApiRequestError("未收到全盘索引结果", 500)
+    throw new ApiRequestError(
+      "未收到全盘索引结果",
+      500,
+      undefined,
+      undefined,
+      false,
+      null,
+      targetUrl,
+      "GET"
+    )
   }
   return result
 }
@@ -463,8 +513,9 @@ export const scanMediaLibraryStream = async (options?: {
   const endWrite = beginWrite()
   try {
     const hasBody = Boolean(options?.dirPath || options?.forceProbe)
+    const targetUrl = resolveTargetApiPath(ApiPath.mediaScanStream)
     const response = await loggedFetch(
-      resolveTargetApiPath(ApiPath.mediaScanStream),
+      targetUrl,
       {
         method: "POST",
         headers: {
@@ -493,7 +544,16 @@ export const scanMediaLibraryStream = async (options?: {
       } catch {
         // 忽略非 JSON 错误体
       }
-      throw new ApiRequestError(message, response.status)
+      throw new ApiRequestError(
+        message,
+        response.status,
+        undefined,
+        undefined,
+        false,
+        null,
+        targetUrl,
+        "POST"
+      )
     }
 
     let result: MediaScanStreamResult | null = null
@@ -525,7 +585,16 @@ export const scanMediaLibraryStream = async (options?: {
             : "媒体库扫描失败"
         const status =
           typeof payload?.status === "number" ? payload.status : 500
-        throw new ApiRequestError(msg, status, parsed)
+        throw new ApiRequestError(
+          msg,
+          status,
+          parsed,
+          undefined,
+          false,
+          null,
+          targetUrl,
+          "POST"
+        )
       }
     })
     if (!result) {
@@ -534,7 +603,10 @@ export const scanMediaLibraryStream = async (options?: {
         null,
         undefined,
         undefined,
-        true
+        true,
+        null,
+        targetUrl,
+        "POST"
       )
     }
     return result
@@ -772,8 +844,9 @@ export const uploadMediaFile = (
       fileName: file.name,
     })
     const uploadPath = `${ApiPath.mediaUpload}?${query}`
+    const targetUrl = resolveTargetApiPath(uploadPath)
     const request = new XMLHttpRequest()
-    request.open("POST", resolveTargetApiPath(uploadPath))
+    request.open("POST", targetUrl)
     request.setRequestHeader("content-type", "application/octet-stream")
     request.timeout = 10 * 60 * 1000
 
@@ -809,7 +882,18 @@ export const uploadMediaFile = (
         0,
         { status: request.status, method: "POST", budget_ms: 0 }
       )
-      reject(new ApiRequestError(message, request.status, body))
+      reject(
+        new ApiRequestError(
+          message,
+          request.status,
+          body,
+          undefined,
+          false,
+          null,
+          targetUrl,
+          "POST"
+        )
+      )
     })
     request.addEventListener("error", () => {
       endWrite()
@@ -826,7 +910,10 @@ export const uploadMediaFile = (
           null,
           undefined,
           undefined,
-          true
+          true,
+          null,
+          targetUrl,
+          "POST"
         )
       )
     })
@@ -845,7 +932,10 @@ export const uploadMediaFile = (
           null,
           undefined,
           undefined,
-          true
+          true,
+          null,
+          targetUrl,
+          "POST"
         )
       )
     })

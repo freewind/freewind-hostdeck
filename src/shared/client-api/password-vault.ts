@@ -121,9 +121,13 @@ export const uploadPasswordVault = async (
       : timeoutSignal
 
     let response: Response
+    const targetUrl = resolveTargetApiPath(
+      ApiPath.passwordVault,
+      options?.hostId
+    )
     try {
       response = await loggedFetch(
-        resolveTargetApiPath(ApiPath.passwordVault, options?.hostId),
+        targetUrl,
         {
           method: "PUT",
           headers,
@@ -148,7 +152,10 @@ export const uploadPasswordVault = async (
         null,
         undefined,
         error,
-        true
+        true,
+        null,
+        targetUrl,
+        "PUT"
       )
     }
 

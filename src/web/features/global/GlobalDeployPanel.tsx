@@ -43,6 +43,7 @@ import type {
 } from "@shared/api-contract"
 import { restartSelfSystemService } from "@shared/client-api"
 import { describeError, formatBytes } from "@shared/format"
+import { LOCAL_HOST_ID } from "@shared/hosts"
 import { useMutation } from "@tanstack/react-query"
 import { HostIcon } from "@web/components/custom/HostIcon"
 import {
@@ -428,7 +429,7 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
 
   const restartSourceMutation = useMutation({
     mutationFn: (host: GlobalSelfDeployHost) =>
-      restartSelfSystemService(host.isLocal ? undefined : host.id),
+      restartSelfSystemService(host.isLocal ? LOCAL_HOST_ID : host.id),
     onSuccess: (res) => {
       setRestartConfirmHost(null)
       toast.success(res.message || "已触发重启，请稍后刷新查看新版本")
