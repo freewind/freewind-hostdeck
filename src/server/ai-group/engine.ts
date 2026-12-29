@@ -900,13 +900,21 @@ const runPersonaTurn = async (params: {
     .some((m) => Boolean(m.memeId))
   const canUseBigMeme = !recentHasBigMeme && profile.stickerProb > 0.01
 
+  const proactiveDiscovery =
+    params.mode === "proactive" && !params.topicHint && Math.random() < 0.65
+  const focusHint =
+    [...state.strengths, ...state.hobbies].slice(0, 4).join("、") ||
+    state.known.slice(0, 3).join("、")
+
   const instruction =
     params.mode === "proactive"
       ? params.topicHint
         ? `现在群里比较安静，你正好想聊聊「${params.topicHint}」，像真人一样轻快开个话头，一句就行。`
-        : chatOnlyRecent.length === 0
-          ? "群里刚安静了一会儿，你想起啥随手冒个头打个招呼或抛一个小话题。"
-          : "通读上面的群聊记录，如果有真想接的话、新东西或与你爱好相关的话题就说一句；实在没啥好说再 skip。"
+        : proactiveDiscovery
+          ? `现在群里挺安静的，你可以先用 \`"action": "search"\` 顺手搜一件你擅长或关注方向（${focusHint}）里**最近 3–7 天内靠谱、新鲜、上面记录里还没提过、大家可能感兴趣**的东西（新工具、更新、实用小技巧或有意思的动态）。搜到确实靠谱新鲜的，就用像随手分享一样的短口吻不突兀地带进群里起个话头（绝不写成新闻播报或标题党）；如果搜不到新鲜靠谱的，或觉得没啥意思，就 \`skip\`。`
+          : chatOnlyRecent.length === 0
+            ? "群里刚安静了一会儿，你想起啥随手冒个头打个招呼或抛一个小话题。"
+            : "通读上面的群聊记录，如果有真想接的话、或结合你关注方向顺手想聊的新东西就说一句；实在没啥好说再 skip。"
       : params.mentioned
         ? "有人直接 @ 了你！在愿意交流、提供有效信息的前提下，按真人思维决定怎么回（若涉及你以前说过的话，先核对记录再决定认真回、坦荡补充、说模糊忘了、改口、轻敷衍，确无必要再 skip）；正常打招呼或提问就自然友好回 1 句。"
         : "结合最近 200 条记录及更早回忆看**最新几条**当前话题（别跨十几条翻答早已聊完的旧问题）：核心前提是你愿意交流、乐意分享有效信息、维护气氛。如果能提供帮助、补充新角度/新信息、回应打招呼、接上特长或爱好，就自然接 1 句（需要说透也可以认真回）；前面已经有人连着说过类似观点时换新角度或 skip；确实帮不上忙再 skip。"
