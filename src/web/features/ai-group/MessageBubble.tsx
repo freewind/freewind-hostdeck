@@ -2,6 +2,7 @@ import { Button } from "@freewind-ui/primitives/button"
 import {
   ContextMenu,
   ContextMenuContent,
+  ContextMenuGroup,
   ContextMenuItem,
   ContextMenuLabel,
   ContextMenuSeparator,
@@ -193,10 +194,14 @@ const MessageContextMenuItems = ({
 
   return (
     <ContextMenuContent className="min-w-52">
-      <ContextMenuLabel className="flex items-center justify-between gap-2 text-[11px]">
-        <span className="truncate">{message.senderName}</span>
-        <span className="font-mono text-[10px] opacity-70">#{message.id}</span>
-      </ContextMenuLabel>
+      <ContextMenuGroup>
+        <ContextMenuLabel className="flex items-center justify-between gap-2 text-[11px]">
+          <span className="truncate">{message.senderName}</span>
+          <span className="font-mono text-[10px] opacity-70">
+            #{message.id}
+          </span>
+        </ContextMenuLabel>
+      </ContextMenuGroup>
       <ContextMenuSeparator />
 
       <ContextMenuItem
