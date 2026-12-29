@@ -10,6 +10,13 @@ import {
   CardTitle,
 } from "@freewind-ui/primitives/card"
 import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@freewind-ui/primitives/dialog"
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
@@ -24,7 +31,10 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@freewind-ui/primitives/empty"
+import { Input } from "@freewind-ui/primitives/input"
+import { Label } from "@freewind-ui/primitives/label"
 import { Separator } from "@freewind-ui/primitives/separator"
+import type { GroupStageSlot } from "@shared/api-contract"
 import { fetchNapcatInstances } from "@shared/client-api"
 import { LOCAL_HOST_ID } from "@shared/hosts"
 import { useQueries, useQueryClient } from "@tanstack/react-query"
@@ -39,35 +49,30 @@ import { napcatKeys } from "@web/features/napcat/queries"
 import {
   Bot,
   Clapperboard,
+  FolderPlus,
   Plus,
   Server,
   Smartphone,
+  Sparkles,
   Trash2,
 } from "lucide-react"
 import { useMemo, useState } from "react"
+import { GroupStageScriptPanel } from "./GroupStageScriptPanel"
+import {
+  useCreateGroupStageScene,
+  useDeleteGroupStageScene,
+  useGroupStagePersonas,
+  useGroupStageScene,
+  useGroupStageScenes,
+  useUpdateGroupStageScene,
+} from "./group-stage-queries"
 
-export type GroupStageSlot =
-  | {
-      id: string
-      kind: "napcat"
-      hostId: string
-      hostLabel: string
-      hostAddress: string | null
-      instanceName: string
-      displayName: string | null
-      state: string | null
-      webUiUrl: string | null
-    }
-  | {
-      id: string
-      kind: "android"
-      serial: string
-      displayName: string
-      hostId: string | null
-      hostLabel: string
-    }
+export type { GroupStageSlot }
 
 const SLOTS_STORAGE_KEY = "hostdeck.group-stage.slots"
+const SCENE_STORAGE_KEY = "hostdeck.group-stage.scene-id"
+
+type LayoutMode = "split" | "windows" | "script"
 
 const readStoredSlots = (): GroupStageSlot[] => {
   try {
@@ -75,14 +80,24 @@ const readStoredSlots = (): GroupStageSlot[] => {
     if (!raw) return []
     const parsed: unknown = JSON.parse(raw)
     if (!Array.isArray(parsed)) return []
-    return parsed.filter(
-      (item): item is GroupStageSlot =>
-        Boolean(item) &&
-        typeof item === "object" &&
-        typeof (item as { id?: unknown }).id === "string" &&
-        ((item as { kind?: unknown }).kind === "napcat" ||
-          (item as { kind?: unknown }).kind === "android")
-    )
+    return parsed
+      .filter(
+        (item): item is Record<string, unknown> =>
+          Boolean(item) &&
+          typeof item === "object" &&
+          typeof (item as { id?: unknown }).id === "string" &&
+          ((item as { kind?: unknown }).kind === "napcat" ||
+            (item as { kind?: unknown }).kind === "android")
+      )
+      .map((item) => ({
+        ...(item as GroupStageSlot),
+        personaId: typeof item.personaId === "string" ? item.personaId : "",
+        roleHint: typeof item.roleHint === "string" ? item.roleHint : "",
+        targetIdOverride:
+          typeof item.targetIdOverride === "string"
+            ? item.targetIdOverride
+            : "",
+      }))
   } catch {
     return []
   }
@@ -91,6 +106,26 @@ const readStoredSlots = (): GroupStageSlot[] => {
 const persistSlots = (slots: GroupStageSlot[]): void => {
   try {
     window.localStorage.setItem(SLOTS_STORAGE_KEY, JSON.stringify(slots))
+  } catch {
+    // 忽略浏览器禁用存储
+  }
+}
+
+const readStoredSceneId = (): string | null => {
+  try {
+    return window.localStorage.getItem(SCENE_STORAGE_KEY) || null
+  } catch {
+    return null
+  }
+}
+
+const persistSceneId = (sceneId: string | null): void => {
+  try {
+    if (sceneId) {
+      window.localStorage.setItem(SCENE_STORAGE_KEY, sceneId)
+    } else {
+      window.localStorage.removeItem(SCENE_STORAGE_KEY)
+    }
   } catch {
     // 忽略浏览器禁用存储
   }
@@ -106,17 +141,82 @@ export const GlobalGroupStagePage = () => {
   const hostsQuery = useHostsQuery(true)
   const hostsStatusQuery = useHostsStatusQuery(true)
   const androidStatusQuery = useAndroidQqStatus()
+  const scenesQuery = useGroupStageScenes()
+  const personasQuery = useGroupStagePersonas(true)
 
-  const [slots, setSlots] = useState<GroupStageSlot[]>(readStoredSlots)
+  const [localSlots, setLocalSlots] =
+    useState<GroupStageSlot[]>(readStoredSlots)
+  const [selectedSceneId, setSelectedSceneId] = useState<string | null>(
+    readStoredSceneId
+  )
+  const [layoutMode, setLayoutMode] = useState<LayoutMode>("split")
+  const [createOpen, setCreateOpen] = useState(false)
+  const [newSceneName, setNewSceneName] = useState("")
 
-  const updateSlots = (
-    updater: (prev: GroupStageSlot[]) => GroupStageSlot[]
-  ) => {
-    setSlots((prev) => {
-      const next = updater(prev)
-      persistSlots(next)
-      return next
+  const scenes = scenesQuery.data?.scenes ?? []
+  const activeSceneId = useMemo(() => {
+    if (selectedSceneId && scenes.some((s) => s.id === selectedSceneId)) {
+      return selectedSceneId
+    }
+    return scenes[0]?.id ?? null
+  }, [selectedSceneId, scenes])
+
+  const sceneDetailQuery = useGroupStageScene(activeSceneId)
+  const createScene = useCreateGroupStageScene()
+  const deleteScene = useDeleteGroupStageScene()
+  const updateScene = useUpdateGroupStageScene(activeSceneId ?? "")
+
+  const activeDetail = sceneDetailQuery.data ?? null
+  const slots = activeDetail ? activeDetail.scene.slots : localSlots
+
+  const activeRunLine = useMemo(() => {
+    if (!activeDetail?.run.activeLineId) return null
+    return (
+      activeDetail.lines.find((l) => l.id === activeDetail.run.activeLineId) ??
+      null
+    )
+  }, [activeDetail])
+
+  const personaById = useMemo(
+    () =>
+      new Map(
+        (personasQuery.data?.personas ?? []).map((persona) => [
+          persona.id,
+          persona,
+        ])
+      ),
+    [personasQuery.data?.personas]
+  )
+
+  const applySlots = (nextSlots: GroupStageSlot[]) => {
+    persistSlots(nextSlots)
+    setLocalSlots(nextSlots)
+    if (activeSceneId) {
+      updateScene.mutate({ slots: nextSlots })
+    }
+  }
+
+  const selectScene = (sceneId: string | null) => {
+    setSelectedSceneId(sceneId)
+    persistSceneId(sceneId)
+  }
+
+  const handleCreateScene = async () => {
+    const trimmed = newSceneName.trim()
+    if (!trimmed) return
+    const created = await createScene.mutateAsync({
+      name: trimmed,
+      slots,
     })
+    selectScene(created.scene.id)
+    setNewSceneName("")
+    setCreateOpen(false)
+  }
+
+  const handleDeleteActiveScene = async () => {
+    if (!activeSceneId) return
+    await deleteScene.mutateAsync(activeSceneId)
+    selectScene(null)
   }
 
   const candidateHosts = useMemo(() => {
@@ -212,23 +312,24 @@ export const GlobalGroupStagePage = () => {
     }
   ) => {
     const id = makeNapcatSlotId(host.hostId, inst.name)
-    updateSlots((prev) => {
-      if (prev.some((item) => item.id === id)) return prev
-      return [
-        ...prev,
-        {
-          id,
-          kind: "napcat",
-          hostId: host.hostId,
-          hostLabel: host.hostLabel,
-          hostAddress: host.hostAddress,
-          instanceName: inst.name,
-          displayName: inst.displayName,
-          state: inst.state,
-          webUiUrl: inst.webUiUrl,
-        },
-      ]
-    })
+    if (slots.some((item) => item.id === id)) return
+    applySlots([
+      ...slots,
+      {
+        id,
+        kind: "napcat",
+        hostId: host.hostId,
+        hostLabel: host.hostLabel,
+        hostAddress: host.hostAddress,
+        instanceName: inst.name,
+        displayName: inst.displayName,
+        state: inst.state,
+        webUiUrl: inst.webUiUrl,
+        personaId: "",
+        roleHint: "",
+        targetIdOverride: "",
+      },
+    ])
   }
 
   const addAndroidSlot = (device: {
@@ -238,28 +339,29 @@ export const GlobalGroupStagePage = () => {
     hostLabel: string
   }) => {
     const id = makeAndroidSlotId(device.serial)
-    updateSlots((prev) => {
-      if (prev.some((item) => item.id === id)) return prev
-      return [
-        ...prev,
-        {
-          id,
-          kind: "android",
-          serial: device.serial,
-          displayName: device.displayName,
-          hostId: device.hostId,
-          hostLabel: device.hostLabel,
-        },
-      ]
-    })
+    if (slots.some((item) => item.id === id)) return
+    applySlots([
+      ...slots,
+      {
+        id,
+        kind: "android",
+        serial: device.serial,
+        displayName: device.displayName,
+        hostId: device.hostId,
+        hostLabel: device.hostLabel,
+        personaId: "",
+        roleHint: "",
+        targetIdOverride: "",
+      },
+    ])
   }
 
   const removeSlot = (id: string) => {
-    updateSlots((prev) => prev.filter((item) => item.id !== id))
+    applySlots(slots.filter((item) => item.id !== id))
   }
 
   const clearSlots = () => {
-    updateSlots(() => [])
+    applySlots([])
   }
 
   const isDiscovering =
@@ -271,12 +373,37 @@ export const GlobalGroupStagePage = () => {
     await Promise.all([
       qc.invalidateQueries({ queryKey: napcatKeys.all }),
       qc.invalidateQueries({ queryKey: androidQqKeys.all }),
+      scenesQuery.refetch(),
+      activeSceneId ? sceneDetailQuery.refetch() : Promise.resolve(),
     ])
+  }
+
+  const renderSlotHeaderBadges = (slot: GroupStageSlot) => {
+    const persona = slot.personaId ? personaById.get(slot.personaId) : null
+    const isSpeaking = activeRunLine?.slotId === slot.id
+    return (
+      <>
+        {persona ? (
+          <Badge variant="secondary" className="max-w-full truncate">
+            <Sparkles className="size-3 shrink-0" />
+            <span className="truncate">{persona.name}</span>
+          </Badge>
+        ) : null}
+        {isSpeaking ? (
+          <Badge variant="default" className="shrink-0">
+            {activeRunLine?.status === "sending" ? "发送中" : "即将发言"}
+          </Badge>
+        ) : null}
+      </>
+    )
   }
 
   const totalDiscoveredCount =
     discoveredBots.reduce((acc, g) => acc + g.instances.length, 0) +
     discoveredAndroids.length
+
+  const showScriptPanel = layoutMode !== "windows"
+  const showWindows = layoutMode !== "script"
 
   return (
     <main className="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden">
@@ -284,7 +411,71 @@ export const GlobalGroupStagePage = () => {
         <Clapperboard className="size-4 shrink-0" />
         <PageHeader title="群聊编排" />
         <Badge variant="outline">{slots.length} 个分栏</Badge>
+
+        {/* 场景切换器 */}
+        <div className="flex min-w-0 items-center gap-1.5">
+          <select
+            aria-label="切换编排场景"
+            className="h-8 max-w-44 rounded-md border bg-background px-2 text-xs"
+            value={activeSceneId ?? ""}
+            onChange={(e) => selectScene(e.target.value || null)}
+          >
+            {scenes.length === 0 ? (
+              <option value="">未创建场景</option>
+            ) : (
+              scenes.map((scene) => (
+                <option key={scene.id} value={scene.id}>
+                  {scene.name} ({scene.sentCount}/{scene.lineCount})
+                </option>
+              ))
+            )}
+          </select>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setCreateOpen(true)}
+          >
+            <FolderPlus />
+            新建场景
+          </Button>
+          {activeSceneId ? (
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              aria-label="删除当前场景"
+              title="删除当前场景"
+              disabled={activeDetail?.run.status === "running"}
+              onClick={() => void handleDeleteActiveScene()}
+            >
+              <Trash2 />
+            </Button>
+          ) : null}
+        </div>
+
         <div className="ml-auto flex shrink-0 flex-wrap items-center gap-2">
+          <div className="flex shrink-0 items-center rounded-md border bg-muted/40 p-0.5">
+            {(
+              [
+                ["split", "分屏"],
+                ["windows", "仅看窗口"],
+                ["script", "专注剧本"],
+              ] as const
+            ).map(([mode, label]) => (
+              <button
+                key={mode}
+                type="button"
+                className={`rounded px-2 py-1 text-xs font-medium transition-colors ${
+                  layoutMode === mode
+                    ? "bg-background text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+                onClick={() => setLayoutMode(mode)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
@@ -385,121 +576,206 @@ export const GlobalGroupStagePage = () => {
       </header>
       <Separator />
 
-      <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-y-auto p-3 sm:p-4 md:overflow-x-auto md:overflow-y-hidden">
-        {slots.length === 0 ? (
-          <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-y-auto py-4">
-            <Empty className="max-w-lg">
-              <EmptyHeader>
-                <EmptyTitle>把多台机器的 QQ 机器人与真机放到一页</EmptyTitle>
-                <EmptyDescription>
-                  点击下方卡片或右上角「添加端」，即可竖排并列查看与操控各主机的
-                  NapCat 机器人聊天窗口与真机 QQ 画面。
-                </EmptyDescription>
-              </EmptyHeader>
-            </Empty>
+      <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-3 sm:p-4 md:flex-row md:overflow-hidden">
+        {/* 左侧：剧本编排面板 */}
+        {showScriptPanel ? (
+          activeDetail ? (
+            <GroupStageScriptPanel
+              key={activeDetail.scene.id}
+              detail={activeDetail}
+              onSlotsChange={applySlots}
+              className={
+                layoutMode === "script"
+                  ? "w-full max-w-4xl flex-1"
+                  : "w-full shrink-0 md:w-[390px] lg:w-[420px]"
+              }
+            />
+          ) : (
+            <Card
+              size="sm"
+              className={`flex shrink-0 flex-col items-center justify-center p-4 ${
+                layoutMode === "script"
+                  ? "w-full max-w-xl flex-1"
+                  : "w-full md:w-[320px]"
+              }`}
+            >
+              <Empty>
+                <EmptyHeader>
+                  <EmptyTitle className="text-sm">创建剧本场景</EmptyTitle>
+                  <EmptyDescription className="text-xs">
+                    保存参演账号、角色人设、参考素材和自动执行剧本。
+                  </EmptyDescription>
+                </EmptyHeader>
+                <Button size="sm" onClick={() => setCreateOpen(true)}>
+                  <FolderPlus />
+                  新建场景
+                </Button>
+              </Empty>
+            </Card>
+          )
+        ) : null}
 
-            {totalDiscoveredCount > 0 ? (
-              <div className="grid w-full max-w-4xl grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {discoveredBots.flatMap((group) =>
-                  group.instances.map((inst) => (
-                    <Card key={makeNapcatSlotId(group.hostId, inst.name)}>
-                      <CardHeader className="pb-2">
-                        <CardTitle className="flex items-center gap-1.5 text-sm">
-                          <Bot className="size-4 shrink-0" />
-                          <span className="truncate">
-                            {inst.displayName || inst.name}
-                          </span>
-                        </CardTitle>
-                        <CardDescription className="flex items-center gap-1.5 text-xs">
-                          <Server className="size-3 shrink-0" />
-                          <span className="truncate">{group.hostLabel}</span>
-                          <span className="font-mono text-[11px]">
-                            {inst.name}
-                          </span>
-                        </CardDescription>
-                      </CardHeader>
-                      <CardContent className="flex items-center justify-between gap-2 pt-0">
-                        <Badge
-                          variant={
-                            inst.state === "running" ? "default" : "outline"
-                          }
-                        >
-                          {inst.state === "running"
-                            ? "运行中"
-                            : (inst.state ?? "未知")}
-                        </Badge>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => addNapcatSlot(group, inst)}
-                        >
-                          <Plus />
-                          加入分栏
-                        </Button>
-                      </CardContent>
-                    </Card>
-                  ))
-                )}
+        {/* 右侧：跨主机多端实时窗口 */}
+        {showWindows ? (
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col md:overflow-x-auto md:overflow-y-hidden">
+            {slots.length === 0 ? (
+              <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-y-auto py-4">
+                <Empty className="max-w-lg">
+                  <EmptyHeader>
+                    <EmptyTitle>
+                      把多台机器的 QQ 机器人与真机放到一页
+                    </EmptyTitle>
+                    <EmptyDescription>
+                      点击下方卡片或右上角「添加端」，即可竖排并列查看与操控各主机的
+                      NapCat 机器人聊天窗口与真机 QQ 画面。
+                    </EmptyDescription>
+                  </EmptyHeader>
+                </Empty>
 
-                {discoveredAndroids.map((dev) => (
-                  <Card key={makeAndroidSlotId(dev.serial)}>
-                    <CardHeader className="pb-2">
-                      <CardTitle className="flex items-center gap-1.5 text-sm">
-                        <Smartphone className="size-4 shrink-0" />
-                        <span className="truncate">{dev.displayName}</span>
-                      </CardTitle>
-                      <CardDescription className="font-mono text-xs">
-                        {dev.serial}
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent className="flex items-center justify-between gap-2 pt-0">
-                      <Badge variant="secondary">真机 ADB</Badge>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => addAndroidSlot(dev)}
-                      >
-                        <Plus />
-                        加入分栏
-                      </Button>
-                    </CardContent>
-                  </Card>
-                ))}
+                {totalDiscoveredCount > 0 ? (
+                  <div className="grid w-full max-w-4xl grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {discoveredBots.flatMap((group) =>
+                      group.instances.map((inst) => (
+                        <Card key={makeNapcatSlotId(group.hostId, inst.name)}>
+                          <CardHeader className="pb-2">
+                            <CardTitle className="flex items-center gap-1.5 text-sm">
+                              <Bot className="size-4 shrink-0" />
+                              <span className="truncate">
+                                {inst.displayName || inst.name}
+                              </span>
+                            </CardTitle>
+                            <CardDescription className="flex items-center gap-1.5 text-xs">
+                              <Server className="size-3 shrink-0" />
+                              <span className="truncate">
+                                {group.hostLabel}
+                              </span>
+                              <span className="font-mono text-[11px]">
+                                {inst.name}
+                              </span>
+                            </CardDescription>
+                          </CardHeader>
+                          <CardContent className="flex items-center justify-between gap-2 pt-0">
+                            <Badge
+                              variant={
+                                inst.state === "running" ? "default" : "outline"
+                              }
+                            >
+                              {inst.state === "running"
+                                ? "运行中"
+                                : (inst.state ?? "未知")}
+                            </Badge>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => addNapcatSlot(group, inst)}
+                            >
+                              <Plus />
+                              加入分栏
+                            </Button>
+                          </CardContent>
+                        </Card>
+                      ))
+                    )}
+
+                    {discoveredAndroids.map((dev) => (
+                      <Card key={makeAndroidSlotId(dev.serial)}>
+                        <CardHeader className="pb-2">
+                          <CardTitle className="flex items-center gap-1.5 text-sm">
+                            <Smartphone className="size-4 shrink-0" />
+                            <span className="truncate">{dev.displayName}</span>
+                          </CardTitle>
+                          <CardDescription className="font-mono text-xs">
+                            {dev.serial}
+                          </CardDescription>
+                        </CardHeader>
+                        <CardContent className="flex items-center justify-between gap-2 pt-0">
+                          <Badge variant="secondary">真机 ADB</Badge>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => addAndroidSlot(dev)}
+                          >
+                            <Plus />
+                            加入分栏
+                          </Button>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                ) : null}
               </div>
-            ) : null}
-          </div>
-        ) : (
-          <div className="flex min-w-0 flex-col gap-3 md:h-full md:min-h-0 md:flex-1 md:flex-row">
-            {slots.map((slot) =>
-              slot.kind === "napcat" ? (
-                <NapcatInstanceColumn
-                  key={slot.id}
-                  hostId={slot.hostId}
-                  hostLabel={slot.hostLabel}
-                  hostAddress={slot.hostAddress}
-                  instance={{
-                    name: slot.instanceName,
-                    displayName: slot.displayName,
-                    state: slot.state,
-                    instanceDir: null,
-                    webUiUrl: slot.webUiUrl,
-                  }}
-                  onRemove={() => removeSlot(slot.id)}
-                />
-              ) : (
-                <AndroidQqColumn
-                  key={slot.id}
-                  serial={slot.serial}
-                  displayName={slot.displayName}
-                  hostId={slot.hostId}
-                  hostLabel={slot.hostLabel}
-                  onRemove={() => removeSlot(slot.id)}
-                />
-              )
+            ) : (
+              <div className="flex min-w-0 flex-col gap-3 md:h-full md:min-h-0 md:flex-1 md:flex-row">
+                {slots.map((slot) =>
+                  slot.kind === "napcat" ? (
+                    <NapcatInstanceColumn
+                      key={slot.id}
+                      hostId={slot.hostId}
+                      hostLabel={slot.hostLabel}
+                      hostAddress={slot.hostAddress}
+                      focused={activeRunLine?.slotId === slot.id}
+                      headerSlot={renderSlotHeaderBadges(slot)}
+                      instance={{
+                        name: slot.instanceName,
+                        displayName: slot.displayName,
+                        state: slot.state,
+                        instanceDir: null,
+                        webUiUrl: slot.webUiUrl,
+                      }}
+                      onRemove={() => removeSlot(slot.id)}
+                    />
+                  ) : (
+                    <AndroidQqColumn
+                      key={slot.id}
+                      serial={slot.serial}
+                      displayName={slot.displayName}
+                      hostId={slot.hostId}
+                      hostLabel={slot.hostLabel}
+                      focused={activeRunLine?.slotId === slot.id}
+                      headerSlot={renderSlotHeaderBadges(slot)}
+                      onRemove={() => removeSlot(slot.id)}
+                    />
+                  )
+                )}
+              </div>
             )}
           </div>
-        )}
+        ) : null}
       </div>
+
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>新建群聊编排场景</DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="new-group-stage-scene-name">场景名称</Label>
+            <Input
+              id="new-group-stage-scene-name"
+              value={newSceneName}
+              placeholder="如：周三晚新群冷启动"
+              onChange={(e) => setNewSceneName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") void handleCreateScene()
+              }}
+            />
+            <p className="text-xs text-muted-foreground">
+              当前已选的 {slots.length} 个分栏端会自动作为该场景的参演账号。
+            </p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCreateOpen(false)}>
+              取消
+            </Button>
+            <Button
+              disabled={!newSceneName.trim() || createScene.isPending}
+              onClick={() => void handleCreateScene()}
+            >
+              创建
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </main>
   )
 }

@@ -88,6 +88,7 @@ import { createGlobalApp } from "./global/handlers"
 import { registerSelfDeployEndpoints } from "./global/self-deploy"
 import { createSpeedtestApp } from "./global/speedtest"
 import { createGoogleApp } from "./google/handlers"
+import { createGroupStageApp } from "./group-stage/handlers"
 import { createHackintoshApp } from "./hackintosh/handlers"
 import { createHardwareApp } from "./hardware/handlers"
 import { createHealthApp } from "./health/handlers"
@@ -353,6 +354,7 @@ export const createApp = (injected?: {
     createSelfInspectApp(),
     createPasswordVaultApp(injected?.passwordVaultFile),
     createAccountsApp(injected?.accounts),
+    createGroupStageApp(hostStore),
     createProxyLinesApp(injected?.proxyLines),
     createRouteTraceApp({ hosts: hostStore, store: injected?.routeTrace }),
   ]
@@ -454,6 +456,7 @@ export type ServerDomainApps = {
   aiCall: ReturnType<typeof createAiCallApp>
   aiPersonas: ReturnType<typeof createAiPersonasApp>
   aiGroup: ReturnType<typeof createAiGroupApp>
+  groupStage: ReturnType<typeof createGroupStageApp>
   processes: ReturnType<typeof createProcessesApp>
   systemServices: ReturnType<typeof createSystemServicesApp>
   schedules: ReturnType<typeof createSchedulesApp>

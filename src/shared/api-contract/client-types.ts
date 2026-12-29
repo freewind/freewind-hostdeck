@@ -29,6 +29,7 @@ import type { fsIndexRoutes } from "./routes/fs-index"
 import type { geminiRoutes } from "./routes/gemini"
 import type { globalRoutes } from "./routes/global"
 import type { googleRoutes } from "./routes/google"
+import type { groupStageRoutes } from "./routes/group-stage"
 import type { hackintoshRoutes } from "./routes/hackintosh"
 import type { hardwareRoutes } from "./routes/hardware"
 import type { healthRoutes } from "./routes/health"
@@ -157,6 +158,7 @@ export type ContractDomainApps = {
   firewall: ContractApp<typeof firewallRoutes>
   wireguard: ContractApp<typeof wireguardRoutes>
   global: ContractApp<typeof globalRoutes>
+  groupStage: ContractApp<typeof groupStageRoutes>
   logduck: ContractApp<typeof logduckRoutes>
   selfInspect: ContractApp<typeof selfInspectRoutes>
 }

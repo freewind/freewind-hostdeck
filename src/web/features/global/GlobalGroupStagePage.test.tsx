@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import type {
+  AiPersonaList,
   AndroidQqStatusResponse,
+  GroupStageScenesResponse,
   HostsOverviewResponse,
   HostsStatusResponse,
   NapcatInstancesResponse,
@@ -29,6 +31,10 @@ const mockFetchNapcatSettings =
   vi.fn<(instance?: string, hostId?: string) => Promise<NapcatSettings>>()
 const mockFetchAndroidQqStatus =
   vi.fn<(serial?: string) => Promise<AndroidQqStatusResponse>>()
+const mockFetchGroupStageScenes =
+  vi.fn<() => Promise<GroupStageScenesResponse>>()
+const mockFetchAiPersonasForHost =
+  vi.fn<(hostId?: string) => Promise<AiPersonaList>>()
 
 vi.mock("@shared/client-api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@shared/client-api")>()
@@ -42,6 +48,9 @@ vi.mock("@shared/client-api", async (importOriginal) => {
     fetchNapcatSettings: (instance?: string, hostId?: string) =>
       mockFetchNapcatSettings(instance, hostId),
     fetchAndroidQqStatus: (serial?: string) => mockFetchAndroidQqStatus(serial),
+    fetchGroupStageScenes: () => mockFetchGroupStageScenes(),
+    fetchAiPersonasForHost: (hostId?: string) =>
+      mockFetchAiPersonasForHost(hostId),
   }
 })
 
@@ -182,6 +191,8 @@ beforeEach(() => {
     height: 1920,
     error: null,
   }))
+  mockFetchGroupStageScenes.mockResolvedValue({ scenes: [] })
+  mockFetchAiPersonasForHost.mockResolvedValue({ personas: [] })
 })
 
 afterEach(cleanup)

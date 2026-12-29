@@ -31,7 +31,9 @@ const isLocalOnlyApiPath = (path: string): boolean => {
     // 日志上报固定发给当前同源服务，不随选中主机走远程代理。
     pathname.startsWith("/api/logduck/") ||
     // 手机 QQ 通过主控端 ADB 操作已连设备，始终发往主控端。
-    pathname.startsWith("/api/android-qq/")
+    pathname.startsWith("/api/android-qq/") ||
+    // 群聊编排由主控端统一调度跨主机机器人与真机。
+    pathname.startsWith("/api/group-stage/")
   )
 }
 

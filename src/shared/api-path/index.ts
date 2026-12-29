@@ -683,6 +683,18 @@ export const ApiPath = {
   fileSyncSpaceCancel: `${API_BASE}/file-sync/spaces/:spaceId/cancel`,
   fileSyncSpaceRuns: `${API_BASE}/file-sync/spaces/:spaceId/runs`,
   fileSyncArchiveExtras: `${API_BASE}/file-sync/archive-extras`,
+  /** 群聊编排（全局多端剧场）：跨主机机器人与真机剧本管理、AI 编译与后台自动演练。 */
+  groupStageScenes: `${API_BASE}/group-stage/scenes`,
+  groupStageScene: `${API_BASE}/group-stage/scenes/:sceneId`,
+  groupStageCompile: `${API_BASE}/group-stage/scenes/:sceneId/compile`,
+  groupStageLines: `${API_BASE}/group-stage/scenes/:sceneId/lines`,
+  groupStageLine: `${API_BASE}/group-stage/scenes/:sceneId/lines/:lineId`,
+  groupStageLineRun: `${API_BASE}/group-stage/scenes/:sceneId/lines/:lineId/run`,
+  groupStageRunStart: `${API_BASE}/group-stage/scenes/:sceneId/run/start`,
+  groupStageRunPause: `${API_BASE}/group-stage/scenes/:sceneId/run/pause`,
+  groupStageRunResume: `${API_BASE}/group-stage/scenes/:sceneId/run/resume`,
+  groupStageRunStop: `${API_BASE}/group-stage/scenes/:sceneId/run/stop`,
+  groupStageRunReset: `${API_BASE}/group-stage/scenes/:sceneId/run/reset`,
 } as const
 
 export type ApiPathKey = keyof typeof ApiPath

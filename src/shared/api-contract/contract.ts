@@ -27,6 +27,7 @@ import { fsIndexRoutes } from "./routes/fs-index"
 import { geminiRoutes } from "./routes/gemini"
 import { globalRoutes } from "./routes/global"
 import { googleRoutes } from "./routes/google"
+import { groupStageRoutes } from "./routes/group-stage"
 import { hackintoshRoutes } from "./routes/hackintosh"
 import { hardwareRoutes } from "./routes/hardware"
 import { healthRoutes } from "./routes/health"
@@ -121,6 +122,7 @@ export const openApiRoutes = {
   ...firewallRoutes,
   ...wireguardRoutes,
   ...globalRoutes,
+  ...groupStageRoutes,
   ...logduckRoutes,
   ...selfInspectRoutes,
   ...passwordVaultRoutes,
