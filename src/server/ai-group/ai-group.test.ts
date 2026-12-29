@@ -155,7 +155,7 @@ describe("ai-group personas, pacing, restraint & inline faces", () => {
   })
 
   it("陌生人距离感、被 @ 漏看与真人热聊自动退居二线", () => {
-    expect(describeFamiliarity(10)).toContain("陌生人")
+    expect(describeFamiliarity(10)).toContain("不熟")
     expect(describeFamiliarity(40)).toContain("眼熟")
     expect(describeFamiliarity(80)).toContain("熟人")
 
@@ -181,12 +181,13 @@ describe("ai-group personas, pacing, restraint & inline faces", () => {
     ).toBe(false)
 
     const now = Date.now()
-    const humanBurst = Array.from({ length: 3 }, (_, i) => ({
+    // 只有 1 个真人连续自言自语时不算「热聊起来了」，避免把群冻死。
+    const singleHumanBurst = Array.from({ length: 4 }, (_, i) => ({
       id: i + 1,
       senderType: "user" as const,
       senderId: "me",
       senderName: "我",
-      text: "聊聊",
+      text: "有人吗",
       replyToId: null,
       memeId: null,
       meme: null,
@@ -194,7 +195,13 @@ describe("ai-group personas, pacing, restraint & inline faces", () => {
       thought: null,
       ts: now - 30_000,
     }))
-    expect(isHumanGroupActive(humanBurst, now)).toBe(true)
-    expect(isHumanGroupActive(humanBurst.slice(0, 2), now)).toBe(false)
+    expect(isHumanGroupActive(singleHumanBurst, now)).toBe(false)
+
+    // ≥2 个不同真人在 10 分钟内互动满 4 条才退居二线。
+    const twoHumansChat = singleHumanBurst.map((m, i) => ({
+      ...m,
+      senderId: i % 2 === 0 ? "user-a" : "user-b",
+    }))
+    expect(isHumanGroupActive(twoHumansChat, now)).toBe(true)
   })
 })

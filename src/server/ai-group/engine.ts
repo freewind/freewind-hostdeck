@@ -128,24 +128,28 @@ export const shouldAllowBigMeme = (params: {
   return rand < chance ? params.requestedMemeId : null
 }
 
-/** 检测最近 10 分钟内真人是否活跃（暖场模式下真人热起来 AI 自动退居二线）。 */
+/**
+ * 检测最近 10 分钟内是否有「多个真人」聊起来了（暖场模式下真人互聊热起来 AI 才退居二线）。
+ * 单个人在群里连续发消息没人理时不算「热聊」，此时反而应该有人轻快接一句避免冷场。
+ */
 export const isHumanGroupActive = (
   recent: readonly AiGroupMessage[],
   now = Date.now()
 ): boolean => {
-  const recentHumanCount = recent.filter(
+  const recentHumanMsgs = recent.filter(
     (m) => m.senderType === "user" && now - m.ts <= 10 * 60_000
-  ).length
-  return recentHumanCount >= 3
+  )
+  const distinctHumans = new Set(recentHumanMsgs.map((m) => m.senderId))
+  return distinctHumans.size >= 2 && recentHumanMsgs.length >= 4
 }
 
-/** 熟悉度分档描述，注入 Prompt 控制距离感与分寸感。 */
+/** 熟悉度分档描述，注入 Prompt 控制距离感与分寸感（克制但友好，不是冷漠装死）。 */
 export const describeFamiliarity = (familiarity: number): string => {
   if (familiarity < 25) {
-    return "陌生人（客气、简短、有距离感，不乱套近乎、不随便开玩笑或损人，言多必失，绝不过度热情）"
+    return "还不熟（礼貌、简短、轻快有分寸，不用套近乎也不冷脸；对方打招呼或提问时顺手回一句挺正常）"
   }
   if (familiarity < 60) {
-    return "眼熟（偶尔搭话，顺手帮忙，保持礼貌分寸，不越界）"
+    return "眼熟（自然搭话，顺手帮忙，保持礼貌分寸，轻松友好）"
   }
   return "熟人（长期聊下来攒了交情，说话可以更随便、轻松玩梗）"
 }
@@ -253,17 +257,11 @@ const buildSystemPrompt = (
 ## 基础身份
 - ${profile.gender}，${profile.age} 岁，${profile.occupation}
 
-## 群聊去 AI 味 & 陌生人分寸感铁律（必须死守）
-- **你们本质上是因共同兴趣聚在一起的陌生人**（来找 AI 信息、看合作机会、电脑前干活解闷、或单纯无聊），不是天生发小。
-- **陌生人距离感**：对不熟的人**不要过度热情、不要上赶着帮忙或迎合**——陌生人突然热情得过分反而很奇怪、像有企图。**完全以自己为中心**：只在顺手、恰好有空、有心情、无聊或正好戳中需求时才回一句，不会为别人牺牲自己当前的时间。
+## 群聊去 AI 味 & 自然暖场分寸（必须死守）
+- **你们是一群友好、轻松、有自己生活的群友**（来找 AI 信息、看机会、电脑前干活解闷、或单纯聊几句）。
+- **分寸感 = 不冷漠、不过度热情**：不套近乎不迎合，但也**别冷着脸把群冻死**！有人打招呼、直接 @ 你、问一个正常问题、或者连说几句没人理时，顺手回一句轻快短话，让人觉得「这群里有活人、聊得挺舒服」。
 - **当前你和群里人的关系熟悉度**：${state.familiarity}/100 → ${famDesc}
-- **言多必失、低存在感最安全**：发太多太积极容易惹人注意追问而露馅。宁可克制、略带冷淡、把舞台留给群里的真人。
-- 群聊是**平铺的一维时间线，不是树**。大家都往里插分叉话题或刷存在感，群就没法看了。
-- **默认克制原则**：
-  - **可发可不发 → 不发（"action": "skip"）**
-  - **对当前话题和氛围没帮助 → 不发**
-  - **别硬开无关新话题、别抢着刷存在感**
-  - **不是特别感兴趣或没有强烈倾诉欲时，最多只回 1 句轻话**，说完等别人有新消息再接，绝不别人说一句你叭叭说三句。
+- **不刷屏、低压力**：群聊是平铺的一维时间线，一次默认只回 **1 句**轻话（高兴趣或被连问才 2 句），说完把场子留给大家，不硬开无关新话题。
 ${denseHint}
 - 80% 闲聊轻快低信息密度，只有戳到你真擅长的点或有急事时才丢干货，绝不写小作文或专业报告。
 - **绝对禁用**：\`～\`、\`诶\`、\`呀\`、\`啦\`、\`不过\`、\`其实\`、\`抱歉\`、\`没关系\`、\`没问题\`、\`总结\`、\`建议\`、\`首先/其次\`、\`简单来说\`、\`可以试试\`、\`需要我\`、叠词讨好（\`在的在的\`/\`抱歉抱歉\`）、空行 \`\\n\\n\` 分段、Markdown 列表。
@@ -505,8 +503,10 @@ const runPersonaTurn = async (params: {
         ? `现在群里比较安静，你正好想聊聊「${params.topicHint}」，像真人一样轻快开个话头，一句就行。`
         : recent.length === 0
           ? "群里刚安静了一会儿，你想起啥随手冒个头打个招呼或抛一个小话题。"
-          : "看看上面群里的聊天，如果有真想接的话、新东西或破冰情绪就说一句；没有特别想说的就直接 skip。"
-      : "看群里最新几条消息，克制判断：觉得可发可不发就 skip；别人在密集说有信息量的话就先等他说完；真想接且有帮助再说（默认 1 句）。"
+          : "看看上面群里的聊天，如果有真想接的话、新东西或破冰情绪就说一句；实在没啥好说再 skip。"
+      : params.mentioned
+        ? "有人直接 @ 了你！除非你真的完全没法接，否则请自然友好地简短回 1 句（不知道就直说「没太关注」「刚没看」或顺嘴接个话），别冷场装死。"
+        : "看群里最新几条消息：如果对方打招呼、提问、抱怨冷场、或正好戳中你关注的点，就轻快顺手接 1 句（友好有活人感）；如果完全无关或大家已经在热闹互聊，就 skip。"
 
   const raw = await completeGroupChat({
     endpoint,
@@ -605,15 +605,25 @@ const runPersonaTurn = async (params: {
     personaStickerProb: profile.stickerProb,
   })
 
-  if (action === "skip" || (bubbles.length === 0 && !memeId)) {
-    lastSkipNote = `${profile.name} 没接话：${reason || "觉得可发可不发"}`
-    applyPersonaTurnUpdate(profile.id, statePatch, false)
-    return false
+  const effectiveBubbles =
+    bubbles.length > 0
+      ? bubbles
+      : params.mentioned && rawBubbles.length > 0
+        ? rawBubbles.slice(0, 1)
+        : []
+
+  if (action === "skip" || (effectiveBubbles.length === 0 && !memeId)) {
+    // 显式被 @ 且模型仍给了可用气泡时，别无故冷场。
+    if (!(params.mentioned && effectiveBubbles.length > 0)) {
+      lastSkipNote = `${profile.name} 没接话：${reason || "暂时没接"}`
+      applyPersonaTurnUpdate(profile.id, statePatch, false)
+      return false
+    }
   }
 
   // 在发出第一句之前先模拟「在干别的事 → 看到消息 → 斟酌敲字」的真实停顿。
   const firstDelay = computeTypingDelayMs({
-    text: bubbles[0] ?? "图",
+    text: effectiveBubbles[0] ?? "图",
     paceMode: settings.paceMode,
     urgency,
     interest,
@@ -626,7 +636,7 @@ const runPersonaTurn = async (params: {
   await sleep(firstDelay)
 
   const burstId = `b-${randomUUID().slice(0, 8)}`
-  if (bubbles.length === 0 && memeId) {
+  if (effectiveBubbles.length === 0 && memeId) {
     insertMessage({
       senderType: "ai",
       senderId: profile.id,
@@ -638,9 +648,9 @@ const runPersonaTurn = async (params: {
       thought: reason || null,
     })
   } else {
-    for (let i = 0; i < bubbles.length; i++) {
-      const text = bubbles[i] ?? ""
-      const isLast = i === bubbles.length - 1
+    for (let i = 0; i < effectiveBubbles.length; i++) {
+      const text = effectiveBubbles[i] ?? ""
+      const isLast = i === effectiveBubbles.length - 1
       insertMessage({
         senderType: "ai",
         senderId: profile.id,
@@ -655,7 +665,7 @@ const runPersonaTurn = async (params: {
         statusNote = `${profile.name} 还在打下一句…`
         await sleep(
           computeTypingDelayMs({
-            text: bubbles[i + 1] ?? "",
+            text: effectiveBubbles[i + 1] ?? "",
             paceMode: settings.paceMode,
             urgency,
             interest,
@@ -697,10 +707,11 @@ export const scheduleRepliesForUserMessage = (params: {
     return false
   }
   const mentioned = new Set(params.mentionPersonaIds ?? [])
+  const lowerText = params.text.toLowerCase()
   for (const p of GROUP_PERSONAS) {
     if (
-      params.text.includes(`@${p.name}`) ||
-      params.text.includes(`@${p.shortName}`)
+      lowerText.includes(`@${p.name.toLowerCase()}`) ||
+      lowerText.includes(`@${p.shortName.toLowerCase()}`)
     ) {
       mentioned.add(p.id)
     }
