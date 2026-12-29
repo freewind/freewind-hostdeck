@@ -15,6 +15,8 @@ import {
   AiGroupMemeSchema,
   AiGroupMemeUpdateSchema,
   AiGroupMessagePathSchema,
+  AiGroupMessageReactionSchema,
+  AiGroupMessageSchema,
   AiGroupOverviewSchema,
   AiGroupPersonaPathSchema,
   AiGroupPersonaStateSchema,
@@ -66,6 +68,19 @@ export const aiGroupRoutes = {
     request: { params: AiGroupMessagePathSchema },
     responses: {
       204: noContent("已删除消息"),
+      ...groupErrors,
+    },
+  }),
+  setAiGroupMessageReaction: createRoute({
+    method: "put",
+    path: toOpenApiPath(ApiPath.aiGroupMessageReaction),
+    summary: "对单条 AI 群聊回复点赞（1）、点踩（-1）或取消评价（null）",
+    request: {
+      params: AiGroupMessagePathSchema,
+      body: jsonBody(AiGroupMessageReactionSchema),
+    },
+    responses: {
+      200: jsonContent(AiGroupMessageSchema, "已更新评价"),
       ...groupErrors,
     },
   }),

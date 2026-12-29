@@ -6,6 +6,8 @@ import type {
   AiGroupMemeCreate,
   AiGroupMemeList,
   AiGroupMemeUpdate,
+  AiGroupMessage,
+  AiGroupMessageReaction,
   AiGroupOverview,
   AiGroupPersonaState,
   AiGroupPersonaUpdate,
@@ -44,6 +46,17 @@ export const deleteAiGroupMessage = async (
     })
   )
 }
+
+export const setAiGroupMessageReaction = async (
+  messageId: number,
+  input: AiGroupMessageReaction
+): Promise<AiGroupMessage> =>
+  unwrapResponse<AiGroupMessage>(
+    await aiGroupApi.api["ai-group"].messages[":messageId"].reaction.$put({
+      param: { messageId: String(messageId) },
+      json: input,
+    })
+  )
 
 export const triggerAiGroupRound = async (
   input: AiGroupTriggerRound = {}

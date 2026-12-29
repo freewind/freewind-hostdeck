@@ -451,6 +451,30 @@ const formatHistoryLine = (
   return `#${m.id} [${mm}-${dd} ${hh}:${min}] ${role}${reply}: ${m.text}${meme}`.trim()
 }
 
+export const formatReactionFeedback = (
+  messages: readonly AiGroupMessage[],
+  limitPerSide = 4
+): string => {
+  const aiMsgs = messages.filter(
+    (m) => m.senderType === "ai" && (m.reaction === 1 || m.reaction === -1)
+  )
+  if (aiMsgs.length === 0) return ""
+  const likes = aiMsgs
+    .filter((m) => m.reaction === 1)
+    .slice(-limitPerSide)
+    .map((m) => `  - 👍 ${m.senderName}：${m.text || "[梗图]"}`)
+  const dislikes = aiMsgs
+    .filter((m) => m.reaction === -1)
+    .slice(-limitPerSide)
+    .map((m) => `  - 👎 ${m.senderName}：${m.text || "[梗图]"}`)
+  const parts: string[] = [
+    "## 群主最近对回复的快速评价（多保持 👍 的感觉，避免 👎 的写法，别在群里提点赞/点踩）",
+  ]
+  if (likes.length > 0) parts.push(...likes)
+  if (dislikes.length > 0) parts.push(...dislikes)
+  return parts.join("\n")
+}
+
 export const formatCoachNotes = (
   messages: readonly AiGroupMessage[],
   limit = 8
@@ -698,6 +722,7 @@ const runPersonaTurn = async (params: {
   const chatOnlyRecent = recent.filter((m) => m.senderType !== "coach")
   const history = formatHistory(recent, memesById, profile.id)
   const coachSection = formatCoachNotes(recent)
+  const reactionSection = formatReactionFeedback(recent)
   const oldestId = chatOnlyRecent[0]?.id ?? 0
   const recallQuery =
     params.topicHint ||
@@ -718,7 +743,12 @@ const runPersonaTurn = async (params: {
         })
       : ""
   const recallSection = earlierRecall ? `\n\n${earlierRecall}` : ""
-  const coachPromptSection = coachSection ? `\n\n${coachSection}` : ""
+  const coachPromptSection = [coachSection, reactionSection]
+    .filter(Boolean)
+    .join("\n\n")
+  const extraPromptSection = coachPromptSection
+    ? `\n\n${coachPromptSection}`
+    : ""
 
   const denseSpeakerId = detectDenseSpeaker(recent)
   const denseSpeakerName =
@@ -750,7 +780,7 @@ const runPersonaTurn = async (params: {
     denseSpeakerName,
     settings.scenePrompt
   )
-  const baseUserPrompt = `## 最近群聊记录（最多 200 条，请区分发言人并理清前后记忆）\n${history}${recallSection}${coachPromptSection}\n\n## 当前情境\n${instruction}`
+  const baseUserPrompt = `## 最近群聊记录（最多 200 条，请区分发言人并理清前后记忆）\n${history}${recallSection}${extraPromptSection}\n\n## 当前情境\n${instruction}`
 
   let raw = await completeGroupChat({
     endpoint,

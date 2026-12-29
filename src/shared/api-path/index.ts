@@ -305,6 +305,7 @@ export const ApiPath = {
   aiGroupOverview: `${API_BASE}/ai-group`,
   aiGroupMessages: `${API_BASE}/ai-group/messages`,
   aiGroupMessage: `${API_BASE}/ai-group/messages/:messageId`,
+  aiGroupMessageReaction: `${API_BASE}/ai-group/messages/:messageId/reaction`,
   aiGroupTrigger: `${API_BASE}/ai-group/trigger`,
   aiGroupSettings: `${API_BASE}/ai-group/settings`,
   aiGroupPersona: `${API_BASE}/ai-group/personas/:personaId`,

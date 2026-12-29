@@ -30,6 +30,7 @@ import {
   listMessages,
   listPersonaStates,
   readMemeFile,
+  setMessageReaction,
   updateGroupSettings,
   updateMeme,
   updatePersonaState,
@@ -133,6 +134,15 @@ export const createAiGroupApp = () => {
       try {
         deleteMessage(params.messageId)
         return c.body(null, 204)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(aiGroupRoutes.setAiGroupMessageReaction, (c) => {
+      const params = c.req.valid("param")
+      const body = c.req.valid("json")
+      try {
+        return c.json(setMessageReaction(params.messageId, body.reaction), 200)
       } catch (error) {
         return respondPublicError(c, error)
       }

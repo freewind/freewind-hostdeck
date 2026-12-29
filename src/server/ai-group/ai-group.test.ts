@@ -6,6 +6,7 @@ import {
   formatCoachNotes,
   formatEarlierRecall,
   formatHistory,
+  formatReactionFeedback,
   formatSearchResults,
   isHumanGroupActive,
   limitBubblesByInterest,
@@ -124,6 +125,7 @@ describe("ai-group personas, pacing, restraint & inline faces", () => {
         meme: null,
         burstId: null,
         thought: null,
+        reaction: null,
         ts: now - 10_000,
       },
     ]
@@ -149,6 +151,7 @@ describe("ai-group personas, pacing, restraint & inline faces", () => {
       meme: null,
       burstId: null,
       thought: null,
+      reaction: null,
       ts: now - 20_000,
     }))
     expect(
@@ -202,6 +205,7 @@ describe("ai-group personas, pacing, restraint & inline faces", () => {
         meme: null,
         burstId: null,
         thought: null,
+        reaction: null,
         ts: now - 30_000,
       }))
 
@@ -231,6 +235,7 @@ describe("ai-group personas, pacing, restraint & inline faces", () => {
       meme: null,
       burstId: null,
       thought: null,
+      reaction: null,
       ts: now - (220 - i) * 1000,
     }))
     const formatted = formatHistory(msgs, new Map(), "stevent")
@@ -266,6 +271,7 @@ describe("ai-group personas, pacing, restraint & inline faces", () => {
           meme: null,
           burstId: null,
           thought: null,
+          reaction: null,
           ts: now - 3 * 86_400_000,
         },
       ],
@@ -281,6 +287,7 @@ describe("ai-group personas, pacing, restraint & inline faces", () => {
           meme: null,
           burstId: null,
           thought: null,
+          reaction: null,
           ts: now - 2 * 86_400_000,
         },
       ],
@@ -307,6 +314,7 @@ describe("ai-group personas, pacing, restraint & inline faces", () => {
         meme: null,
         burstId: null,
         thought: null,
+        reaction: null,
         ts: now - 60_000,
       },
       {
@@ -320,6 +328,7 @@ describe("ai-group personas, pacing, restraint & inline faces", () => {
         meme: null,
         burstId: null,
         thought: null,
+        reaction: null,
         ts: now - 30_000,
       },
     ]
@@ -356,5 +365,41 @@ describe("ai-group personas, pacing, restraint & inline faces", () => {
     expect(filled).toContain("Gemini 圣诞节限额重置公告")
     expect(filled).toContain("2026-12-25")
     expect(filled).toContain("12月25日临时重置一次")
+  })
+
+  it("点赞与点踩反馈会整理成后续提示词段落", () => {
+    const now = Date.now()
+    const feedback = formatReactionFeedback([
+      {
+        id: 1,
+        senderType: "ai",
+        senderId: "zilv",
+        senderName: "阿明",
+        text: "我瞅瞅日志，502确实多",
+        replyToId: null,
+        memeId: null,
+        meme: null,
+        burstId: null,
+        thought: null,
+        reaction: 1,
+        ts: now,
+      },
+      {
+        id: 2,
+        senderType: "ai",
+        senderId: "renpingsheng",
+        senderName: "任我行行行",
+        text: "看官方",
+        replyToId: null,
+        memeId: null,
+        meme: null,
+        burstId: null,
+        thought: null,
+        reaction: -1,
+        ts: now,
+      },
+    ])
+    expect(feedback).toContain("👍 阿明：我瞅瞅日志，502确实多")
+    expect(feedback).toContain("👎 任我行行行：看官方")
   })
 })

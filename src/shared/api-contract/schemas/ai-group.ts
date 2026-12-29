@@ -169,9 +169,21 @@ export const AiGroupMessageSchema = z.object({
   meme: AiGroupMemeSchema.nullable(),
   burstId: z.string().nullable(),
   thought: z.string().nullable(),
+  /** 用户对 AI 回复的快速评价：1=点赞，-1=点踩，null=未评价。 */
+  reaction: z
+    .union([z.literal(1), z.literal(-1)])
+    .nullable()
+    .default(null),
   ts: z.number(),
 })
 export type AiGroupMessage = z.infer<typeof AiGroupMessageSchema>
+
+export const AiGroupMessageReactionSchema = z.object({
+  reaction: z.union([z.literal(1), z.literal(-1)]).nullable(),
+})
+export type AiGroupMessageReaction = z.infer<
+  typeof AiGroupMessageReactionSchema
+>
 
 export const AiGroupModelOptionSchema = z.object({
   providerId: z.string(),

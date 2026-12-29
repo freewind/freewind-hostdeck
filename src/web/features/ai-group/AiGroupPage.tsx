@@ -43,6 +43,7 @@ import {
   useAiGroupOverviewQuery,
   useDeleteAiGroupMessage,
   useSendAiGroupMessage,
+  useSetAiGroupMessageReaction,
   useTriggerAiGroupRound,
 } from "./queries"
 import { SettingsDialog } from "./SettingsDialog"
@@ -122,6 +123,7 @@ export const AiGroupPage = () => {
   const sendMutation = useSendAiGroupMessage()
   const triggerMutation = useTriggerAiGroupRound()
   const deleteMessageMutation = useDeleteAiGroupMessage()
+  const reactionMutation = useSetAiGroupMessageReaction()
 
   const [text, setText] = useState("")
   const [replyTo, setReplyTo] = useState<AiGroupMessage | null>(null)
@@ -413,6 +415,17 @@ export const AiGroupPage = () => {
                           onError: (err) =>
                             toast.error(
                               err instanceof Error ? err.message : "触发失败"
+                            ),
+                        }
+                      )
+                    }}
+                    onReact={(m, reaction) => {
+                      reactionMutation.mutate(
+                        { messageId: m.id, reaction },
+                        {
+                          onError: (err) =>
+                            toast.error(
+                              err instanceof Error ? err.message : "评价失败"
                             ),
                         }
                       )

@@ -203,6 +203,12 @@ const db = (): DatabaseSync => {
       "ALTER TABLE ai_group_persona_states ADD COLUMN hobbies_json TEXT NOT NULL DEFAULT ''"
     )
   }
+  const msgCols = database
+    .prepare("PRAGMA table_info(ai_group_messages)")
+    .all() as Array<{ name: string }>
+  if (!msgCols.some((c) => c.name === "reaction")) {
+    database.exec("ALTER TABLE ai_group_messages ADD COLUMN reaction INTEGER")
+  }
   return database
 }
 
@@ -689,6 +695,7 @@ type MessageRow = {
   meme_id: string | null
   burst_id: string | null
   thought: string | null
+  reaction?: number | null
   ts: number
 }
 
@@ -705,6 +712,7 @@ const mapMessages = (rows: MessageRow[]): AiGroupMessage[] => {
     meme: row.meme_id ? (memes.get(row.meme_id) ?? null) : null,
     burstId: row.burst_id,
     thought: row.thought,
+    reaction: row.reaction === 1 ? 1 : row.reaction === -1 ? -1 : null,
     ts: row.ts,
   }))
 }
@@ -882,6 +890,26 @@ export const searchEarlierMessages = (params: {
     selfHits: mapMessages(selfRows.reverse()),
     otherHits: mapMessages(otherRows.reverse()),
   }
+}
+
+export const setMessageReaction = (
+  messageId: number,
+  reaction: 1 | -1 | null
+): AiGroupMessage => {
+  const existing = db()
+    .prepare("SELECT id FROM ai_group_messages WHERE id=?")
+    .get(messageId) as { id: number } | undefined
+  if (!existing) {
+    throw new PublicOperationError(404, "消息不存在")
+  }
+  db()
+    .prepare("UPDATE ai_group_messages SET reaction=? WHERE id=?")
+    .run(reaction, messageId)
+  const row = db()
+    .prepare("SELECT * FROM ai_group_messages WHERE id=?")
+    .get(messageId) as MessageRow | undefined
+  if (!row) throw new PublicOperationError(500, "更新评价失败")
+  return mapMessages([row])[0] as AiGroupMessage
 }
 
 export const deleteMessage = (messageId: number): void => {

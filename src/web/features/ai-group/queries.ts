@@ -1,6 +1,7 @@
 import type {
   AiGroupMemeCreate,
   AiGroupMemeUpdate,
+  AiGroupMessageReaction,
   AiGroupPersonaUpdate,
   AiGroupSendMessage,
   AiGroupSettingsUpdate,
@@ -14,6 +15,7 @@ import {
   deleteAiGroupMessage,
   fetchAiGroupOverview,
   sendAiGroupMessage,
+  setAiGroupMessageReaction,
   triggerAiGroupRound,
   updateAiGroupMeme,
   updateAiGroupPersona,
@@ -60,6 +62,20 @@ export const useDeleteAiGroupMessage = () => {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (messageId: number) => deleteAiGroupMessage(messageId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: aiGroupKeys.all }),
+  })
+}
+
+export const useSetAiGroupMessageReaction = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (params: {
+      messageId: number
+      reaction: AiGroupMessageReaction["reaction"]
+    }) =>
+      setAiGroupMessageReaction(params.messageId, {
+        reaction: params.reaction,
+      }),
     onSuccess: () => qc.invalidateQueries({ queryKey: aiGroupKeys.all }),
   })
 }

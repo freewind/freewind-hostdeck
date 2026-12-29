@@ -20,6 +20,8 @@ import {
   MessageSquareWarning,
   Reply,
   Sparkles,
+  ThumbsDown,
+  ThumbsUp,
   Trash2,
   User,
 } from "lucide-react"
@@ -138,6 +140,7 @@ type MessageBubbleProps = {
   onInspectPersona: (persona: AiGroupPersonaState) => void
   onTriggerPersona: (persona: AiGroupPersonaState) => void
   onTriggerFollowUp: (message: AiGroupMessage) => void
+  onReact: (message: AiGroupMessage, reaction: 1 | -1 | null) => void
   onDelete: (message: AiGroupMessage) => void
 }
 
@@ -181,12 +184,14 @@ const MessageContextMenuItems = ({
   onInspectPersona,
   onTriggerPersona,
   onTriggerFollowUp,
+  onReact,
   onDelete,
 }: Omit<
   MessageBubbleProps,
   "replyTarget" | "groupedWithPrev" | "showThoughts"
 >) => {
   const isCoach = message.senderType === "coach"
+  const isAi = message.senderType === "ai"
   const formattedFull = `[${formatTime(message.ts)}] ${message.senderName}: ${
     message.text || (message.meme ? `[梗图:${message.meme.label}]` : "")
   }`
@@ -221,6 +226,24 @@ const MessageContextMenuItems = ({
           <Reply />
           引用回复
         </ContextMenuItem>
+      ) : null}
+      {isAi ? (
+        <>
+          <ContextMenuItem
+            onClick={() => onReact(message, message.reaction === 1 ? null : 1)}
+          >
+            <ThumbsUp />
+            {message.reaction === 1 ? "取消点赞" : "点赞这条回复"}
+          </ContextMenuItem>
+          <ContextMenuItem
+            onClick={() =>
+              onReact(message, message.reaction === -1 ? null : -1)
+            }
+          >
+            <ThumbsDown />
+            {message.reaction === -1 ? "取消点踩" : "点踩这条回复"}
+          </ContextMenuItem>
+        </>
       ) : null}
       <ContextMenuItem onClick={() => onCoachReply(message)}>
         <MessageSquareWarning />
@@ -299,9 +322,11 @@ export const MessageBubble = ({
   onInspectPersona,
   onTriggerPersona,
   onTriggerFollowUp,
+  onReact,
   onDelete,
 }: MessageBubbleProps) => {
   const isMe = message.senderType === "user"
+  const isAi = message.senderType === "ai"
   const isPureMeme = !message.text && Boolean(message.meme)
 
   if (message.senderType === "system") {
@@ -323,6 +348,7 @@ export const MessageBubble = ({
       onInspectPersona={onInspectPersona}
       onTriggerPersona={onTriggerPersona}
       onTriggerFollowUp={onTriggerFollowUp}
+      onReact={onReact}
       onDelete={onDelete}
     />
   )
@@ -461,9 +487,52 @@ export const MessageBubble = ({
           </ContextMenu>
         </div>
 
-        {showThoughts && message.thought ? (
-          <div className="mt-0.5 text-[11px] italic text-muted-foreground">
-            OS：{message.thought}
+        {(showThoughts && message.thought) || isAi ? (
+          <div className="mt-0.5 flex items-center gap-2 text-[11px] text-muted-foreground">
+            {showThoughts && message.thought ? (
+              <span className="italic">OS：{message.thought}</span>
+            ) : null}
+            {isAi ? (
+              <span
+                className={cn(
+                  "inline-flex items-center gap-0.5 transition-opacity",
+                  message.reaction
+                    ? "opacity-100"
+                    : "opacity-0 group-hover:opacity-100 focus-within:opacity-100"
+                )}
+              >
+                <button
+                  type="button"
+                  aria-label="点赞"
+                  title={message.reaction === 1 ? "取消点赞" : "点赞"}
+                  onClick={() =>
+                    onReact(message, message.reaction === 1 ? null : 1)
+                  }
+                  className={cn(
+                    "rounded p-0.5 transition-colors hover:bg-muted",
+                    message.reaction === 1 &&
+                      "text-emerald-600 dark:text-emerald-400"
+                  )}
+                >
+                  <ThumbsUp className="h-3 w-3" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="点踩"
+                  title={message.reaction === -1 ? "取消点踩" : "点踩"}
+                  onClick={() =>
+                    onReact(message, message.reaction === -1 ? null : -1)
+                  }
+                  className={cn(
+                    "rounded p-0.5 transition-colors hover:bg-muted",
+                    message.reaction === -1 &&
+                      "text-rose-600 dark:text-rose-400"
+                  )}
+                >
+                  <ThumbsDown className="h-3 w-3" />
+                </button>
+              </span>
+            ) : null}
           </div>
         ) : null}
       </div>
