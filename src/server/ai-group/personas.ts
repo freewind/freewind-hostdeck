@@ -594,7 +594,6 @@ export const GROUP_PERSONAS: readonly PersonaProfile[] = [
     catchphrases: [
       "我恨有钱人",
       "太贵了太贵了",
-      "群主真菜",
       "事以密成",
       "我去",
       "在乎 我来了",
