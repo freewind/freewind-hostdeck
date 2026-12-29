@@ -60,7 +60,10 @@ import { toast } from "sonner"
 import { formatSampleTime } from "./components"
 import type { useGlobalSelfDeploy } from "./queries"
 
-const formatBuildTime = (ms: number | null | undefined): string => {
+const formatBuildTime = (
+  ms: number | null | undefined,
+  withSeconds = false
+): string => {
   if (!ms) return "—"
   return new Date(ms).toLocaleString("zh-CN", {
     hour12: false,
@@ -68,6 +71,7 @@ const formatBuildTime = (ms: number | null | undefined): string => {
     day: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
+    ...(withSeconds ? { second: "2-digit" } : {}),
   })
 }
 
@@ -163,10 +167,10 @@ export const getSourceBundleRelation = (
       return "stale"
     }
     if (
-      info.bundleVersion &&
-      info.version &&
-      info.bundleVersion !== info.version &&
-      info.bundleBuiltAt >= info.builtAt
+      info.bundleBuiltAt > info.builtAt ||
+      (info.bundleVersion &&
+        info.version &&
+        info.bundleVersion !== info.version)
     ) {
       return "newer_unrestarted"
     }
@@ -510,19 +514,39 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
   const progressByHostId = useMemo(() => {
     const map = new Map<string, SelfDeployTargetProgress>()
     if (latestJob && latestJob.jobId !== dismissedJobId) {
+      const hostById = new Map(hosts.map((host) => [host.id, host]))
+      const sampledAt = data?.sampledAt ?? null
       for (const item of latestJob.targets) {
-        // 仅在执行中或失败/结果未知时覆盖状态列；已完成的节点直接回归真实版本状态
         if (
           latestJob.status === "running" ||
           item.status === "failed" ||
           item.status === "unknown"
         ) {
           map.set(item.hostId, item)
+          continue
+        }
+        // 任务刚完成但 selfDeployQuery 尚未刷新到完成时刻时，若缓存行仍停留在旧版本，继续保留「已完成」避免闪回「落后于源」
+        if (
+          item.status === "succeeded" &&
+          (item.verifiedVersion !== null || item.verifiedBuiltAt !== null)
+        ) {
+          const doneAt = item.finishedAt ?? latestJob.updatedAt
+          const host = hostById.get(item.hostId)
+          const cacheStale = sampledAt === null || sampledAt < doneAt
+          const hostMismatch =
+            !host ||
+            (item.verifiedVersion !== null &&
+              host.version !== item.verifiedVersion) ||
+            (item.verifiedBuiltAt !== null &&
+              host.builtAt !== item.verifiedBuiltAt)
+          if (cacheStale && hostMismatch) {
+            map.set(item.hostId, item)
+          }
         }
       }
     }
     return map
-  }, [latestJob, dismissedJobId])
+  }, [latestJob, dismissedJobId, hosts, data?.sampledAt])
 
   const handleSelectSource = (host: GlobalSelfDeployHost) => {
     setSourceHostId(host.id)
@@ -696,7 +720,15 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
                   <>
                     {selectedSource.name} 的单文件包（
                     {selectedSource.info.bundleVersion ?? "新版本"}
+                    {selectedSource.info.bundleVersion ===
+                    selectedSource.version
+                      ? ` · ${formatBuildTime(selectedSource.info.bundleBuiltAt, true)}`
+                      : ""}
                     ）新于当前运行版（{selectedSource.version ?? "—"}
+                    {selectedSource.info.bundleVersion ===
+                    selectedSource.version
+                      ? ` · ${formatBuildTime(selectedSource.builtAt, true)}`
+                      : ""}
                     ），编译已完成，请重启服务使其生效。
                   </>
                 ) : (
@@ -945,9 +977,16 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
                             <span
                               className="font-mono text-xs font-medium"
                               title={
-                                info?.bundleVersion &&
-                                info.bundleVersion !== host.version
-                                  ? `安装包版本：${info.bundleVersion}`
+                                info?.bundleAvailable &&
+                                info.runtimeMode === "source" &&
+                                (info.bundleVersion !== host.version ||
+                                  (info.bundleBuiltAt !== null &&
+                                    info.bundleBuiltAt !== host.builtAt))
+                                  ? `安装包：${info.bundleVersion ?? "—"}${
+                                      info.bundleBuiltAt
+                                        ? ` · ${formatBuildTime(info.bundleBuiltAt, true)}`
+                                        : ""
+                                    }`
                                   : undefined
                               }
                             >

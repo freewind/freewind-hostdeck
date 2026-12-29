@@ -716,4 +716,131 @@ describe("GlobalDataSyncPage", () => {
     })
     expect(routerCheckbox.getAttribute("aria-checked")).toBe("false")
   })
+
+  it("keeps completed badge instead of flashing behind while selfDeploy snapshot is still stale", async () => {
+    mockFetchGlobalSelfDeploy.mockResolvedValue({
+      sampledAt: 1_796_883_000_000,
+      hosts: [
+        {
+          id: "local",
+          name: "9700x-9.local",
+          isLocal: true,
+          hostAddress: null,
+          reachable: true,
+          supported: true,
+          error: null,
+          version: "0.0.1+newsha",
+          builtAt: 1_796_882_000_000,
+          relayOrigin: null,
+          icon: null,
+          iconColor: null,
+          info: {
+            version: "0.0.1+newsha",
+            builtAt: 1_796_882_000_000,
+            platform: "darwin",
+            runtimeMode: "source",
+            bundlePath: "/tmp/hostdeck.mjs",
+            bundleAvailable: true,
+            bundleSize: 2_000_000,
+            bundleMtimeMs: 1_796_882_050_000,
+            bundleSha256: "newpkgsha",
+            bundleVersion: "0.0.1+newsha",
+            bundleBuiltAt: 1_796_882_050_000,
+            canBuildBundle: true,
+            canReceiveBundle: false,
+            restartMethod: "launchd",
+            managedBySupervisor: true,
+            canBuildAndroid: false,
+            androidApkAvailable: false,
+            androidApkSize: null,
+            androidApkMtimeMs: null,
+            androidApkSha256: null,
+            androidApkVersion: null,
+            androidApkBuiltAt: null,
+          },
+        },
+        {
+          id: "router",
+          name: "Router",
+          isLocal: false,
+          hostAddress: "192.168.1.2:51510",
+          reachable: true,
+          supported: true,
+          error: null,
+          version: "0.0.1+oldsha",
+          builtAt: 1_796_881_000_000,
+          relayOrigin: null,
+          icon: null,
+          iconColor: null,
+          info: {
+            version: "0.0.1+oldsha",
+            builtAt: 1_796_881_000_000,
+            platform: "linux",
+            runtimeMode: "bundle",
+            bundlePath: "/opt/hostdeck.mjs",
+            bundleAvailable: true,
+            bundleSize: 2_000_000,
+            bundleMtimeMs: 1_796_881_000_000,
+            bundleSha256: "oldpkgsha",
+            bundleVersion: "0.0.1+oldsha",
+            bundleBuiltAt: 1_796_881_000_000,
+            canBuildBundle: false,
+            canReceiveBundle: true,
+            restartMethod: "systemd-exit",
+            managedBySupervisor: true,
+            canBuildAndroid: false,
+            androidApkAvailable: false,
+            androidApkSize: null,
+            androidApkMtimeMs: null,
+            androidApkSha256: null,
+            androidApkVersion: null,
+            androidApkBuiltAt: null,
+          },
+        },
+      ],
+    })
+    mockFetchLatestSelfDeployJob.mockResolvedValue({
+      job: {
+        jobId: "job-just-done",
+        sourceHostId: "local",
+        sourceHostName: "9700x-9.local",
+        sourceVersion: "0.0.1+newsha",
+        sourceBuiltAt: 1_796_882_050_000,
+        bundleSha256: "newpkgsha",
+        bundleSize: 2_000_000,
+        restart: true,
+        phase: "done",
+        status: "succeeded",
+        error: null,
+        createdAt: 1_796_883_000_000,
+        updatedAt: 1_796_883_010_000,
+        finishedAt: 1_796_883_010_000,
+        targets: [
+          {
+            hostId: "router",
+            hostName: "Router",
+            isLocal: false,
+            kind: "single",
+            status: "succeeded",
+            bytesSent: 2_000_000,
+            totalBytes: 2_000_000,
+            message: "完成",
+            error: null,
+            verifiedVersion: "0.0.1+newsha",
+            verifiedBuiltAt: 1_796_882_050_000,
+            startedAt: 1_796_883_000_000,
+            finishedAt: 1_796_883_010_000,
+          },
+        ],
+      },
+    })
+
+    renderPage()
+
+    expect((await screen.findAllByText("Router")).length).toBeGreaterThan(0)
+    expect(screen.getByText("已完成")).toBeTruthy()
+    expect(screen.queryByText("落后于源")).toBeNull()
+    expect(screen.getByText("待重启")).toBeTruthy()
+    expect(screen.getByText("单文件包已更新，服务尚未重启")).toBeTruthy()
+  })
 })
