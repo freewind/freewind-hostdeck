@@ -5,6 +5,7 @@ import type {
   NapcatSettingsUpdateBody,
 } from "@shared/api-contract"
 import {
+  enableNapcatAutoLogin,
   fetchNapcatContacts,
   fetchNapcatInstances,
   fetchNapcatMessages,
@@ -84,6 +85,18 @@ export const useUpdateNapcatSettings = (instance: string) => {
     onSuccess: () => {
       toast.success("已保存 NapCat 连接配置")
       void qc.invalidateQueries({ queryKey: napcatKeys.instanceAll(instance) })
+    },
+    onError: (err) => toast.error(describeError(err)),
+  })
+}
+
+export const useEnableNapcatAutoLogin = (instance: string) => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => enableNapcatAutoLogin(instance),
+    onSuccess: (res) => {
+      toast.success(res.message)
+      void qc.invalidateQueries({ queryKey: napcatKeys.status(instance) })
     },
     onError: (err) => toast.error(describeError(err)),
   })

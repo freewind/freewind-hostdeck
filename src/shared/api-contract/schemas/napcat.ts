@@ -93,6 +93,13 @@ export const NapcatStatusResponseSchema = z.object({
   error: z.string().nullable(),
   instanceDir: z.string().nullable(),
   webUiUrl: z.string().nullable(),
+  autoLoginAccount: z.string().nullable(),
+})
+
+export const NapcatAutoLoginResponseSchema = z.object({
+  instance: z.string(),
+  autoLoginAccount: z.string(),
+  message: z.string(),
 })
 
 export const NapcatFriendSchema = z.object({
@@ -180,6 +187,9 @@ export type NapcatSettingsUpdateBody = z.infer<
   typeof NapcatSettingsUpdateBodySchema
 >
 export type NapcatStatusResponse = z.infer<typeof NapcatStatusResponseSchema>
+export type NapcatAutoLoginResponse = z.infer<
+  typeof NapcatAutoLoginResponseSchema
+>
 export type NapcatFriend = z.infer<typeof NapcatFriendSchema>
 export type NapcatGroup = z.infer<typeof NapcatGroupSchema>
 export type NapcatContactsResponse = z.infer<

@@ -1,7 +1,17 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs"
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { DatabaseSync } from "node:sqlite"
+import { PublicOperationError } from "@server/common/public-error"
 import { dockerCli } from "@server/docker/cli"
 import { getDockerMetaStore } from "@server/docker/meta-store"
 import { SETTINGS_DATABASE_FILE } from "@server/env"
@@ -54,6 +64,7 @@ type RawWebUiConfig = {
   prefix?: string
   port?: number
   token?: string
+  autoLoginAccount?: string
 }
 
 export type NapcatRuntimeInfo = {
@@ -186,6 +197,74 @@ const readWebUiUrl = (
     DEFAULT_WEBUI_CONTAINER_PORT
   )
   return mappedWebUiPort ? `http://127.0.0.1:${mappedWebUiPort}/webui` : null
+}
+
+export const readWebUiAutoLoginAccount = (
+  instanceDir: string | null
+): string | null => {
+  if (!instanceDir) return null
+  const webUiFile = path.join(instanceDir, "config", "webui.json")
+  if (!existsSync(webUiFile)) return null
+  try {
+    const parsed = JSON.parse(readFileSync(webUiFile, "utf8")) as RawWebUiConfig
+    const value =
+      typeof parsed.autoLoginAccount === "string"
+        ? parsed.autoLoginAccount.trim()
+        : ""
+    return value || null
+  } catch {
+    return null
+  }
+}
+
+export const writeWebUiAutoLoginAccount = (
+  instanceDir: string,
+  account: string
+): void => {
+  const trimmed = account.trim()
+  if (!/^\d+$/.test(trimmed)) {
+    throw new PublicOperationError(409, "当前登录 QQ 号无效，无法写入自动登录")
+  }
+  const webUiFile = path.join(instanceDir, "config", "webui.json")
+  if (!existsSync(webUiFile)) {
+    throw new PublicOperationError(
+      409,
+      `未找到 NapCat WebUI 配置文件：${webUiFile}`
+    )
+  }
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(readFileSync(webUiFile, "utf8"))
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    throw new PublicOperationError(
+      409,
+      `无法解析 NapCat WebUI 配置文件：${detail}`
+    )
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new PublicOperationError(
+      409,
+      "NapCat WebUI 配置文件格式异常（期望 JSON 对象）"
+    )
+  }
+  // 保留 theme 等全部既有字段，仅更新 autoLoginAccount。
+  const next = {
+    ...(parsed as Record<string, unknown>),
+    autoLoginAccount: trimmed,
+  }
+  const mode = statSync(webUiFile).mode & 0o777
+  const tmpFile = `${webUiFile}.tmp-${process.pid}-${Date.now()}`
+  writeFileSync(tmpFile, `${JSON.stringify(next, null, 2)}\n`, {
+    encoding: "utf8",
+    mode,
+  })
+  try {
+    renameSync(tmpFile, webUiFile)
+  } catch (error) {
+    rmSync(tmpFile, { force: true })
+    throw error
+  }
 }
 
 export const discoverLocalNapcatRuntimeInfo = (

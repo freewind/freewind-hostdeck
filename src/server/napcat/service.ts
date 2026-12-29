@@ -1,5 +1,6 @@
 import { PublicOperationError } from "@server/common/public-error"
 import type {
+  NapcatAutoLoginResponse,
   NapcatContactsResponse,
   NapcatFriend,
   NapcatGroup,
@@ -16,6 +17,8 @@ import {
   getNapcatStore,
   type NapcatStore,
   normalizeNapcatInstance,
+  readWebUiAutoLoginAccount,
+  writeWebUiAutoLoginAccount,
 } from "./store"
 
 const REQUEST_TIMEOUT_MS = 10_000
@@ -170,6 +173,7 @@ export const readNapcatStatus = async (
   const container = await store.resolveContainer(instance)
   const settings = store.getSettings(instance, container)
   const runtime = store.getRuntimeInfo(instance, container)
+  const autoLoginAccount = readWebUiAutoLoginAccount(runtime.instanceDir)
   const wsStatus = napcatWsListener.getStatus(instance)
   try {
     const loginInfo = await callOnebotApi<RawLoginInfo>(
@@ -198,6 +202,7 @@ export const readNapcatStatus = async (
       error: null,
       instanceDir: runtime.instanceDir,
       webUiUrl: runtime.webUiUrl,
+      autoLoginAccount,
     }
   } catch (error) {
     return {
@@ -215,7 +220,39 @@ export const readNapcatStatus = async (
       error: error instanceof Error ? error.message : String(error),
       instanceDir: runtime.instanceDir,
       webUiUrl: runtime.webUiUrl,
+      autoLoginAccount,
     }
+  }
+}
+
+export const enableNapcatAutoLogin = async (
+  store: NapcatStore = getNapcatStore(),
+  rawInstance?: string | null
+): Promise<NapcatAutoLoginResponse> => {
+  const instance = normalizeNapcatInstance(rawInstance)
+  const container = await store.resolveContainer(instance)
+  const settings = store.getSettings(instance, container)
+  const runtime = store.getRuntimeInfo(instance, container)
+  if (!runtime.instanceDir) {
+    throw new PublicOperationError(
+      409,
+      `未定位到 ${instance} 的配置目录，无法写入 webui.json`
+    )
+  }
+  const loginInfo = await callOnebotApi<RawLoginInfo>(
+    settings,
+    "get_login_info"
+  )
+  const selfId =
+    loginInfo.user_id !== undefined ? String(loginInfo.user_id).trim() : ""
+  if (!/^\d+$/.test(selfId)) {
+    throw new PublicOperationError(409, "未获取到有效的在线 QQ 号")
+  }
+  writeWebUiAutoLoginAccount(runtime.instanceDir, selfId)
+  return {
+    instance,
+    autoLoginAccount: selfId,
+    message: `已为 QQ ${selfId} 启用重启自动登录（下次容器重启生效）`,
   }
 }
 

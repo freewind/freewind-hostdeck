@@ -71,6 +71,7 @@ import {
 import { useMemo, useState } from "react"
 import {
   napcatKeys,
+  useEnableNapcatAutoLogin,
   useGenerateNapcatAiReply,
   useNapcatContacts,
   useNapcatInstances,
@@ -149,6 +150,7 @@ export const NapcatPage = ({
   const [autoReplyGroupInput, setAutoReplyGroupInput] = useState(false)
 
   const updateSettings = useUpdateNapcatSettings(activeInstance)
+  const enableAutoLogin = useEnableNapcatAutoLogin(activeInstance)
   const sendMutation = useSendNapcatMessage(activeInstance)
   const aiReplyMutation = useGenerateNapcatAiReply(activeInstance)
 
@@ -436,6 +438,32 @@ export const NapcatPage = ({
                   />
                 ) : null}
               </div>
+            </AlertDescription>
+          </Alert>
+        ) : statusQuery.data &&
+          connected &&
+          statusQuery.data.selfId &&
+          statusQuery.data.instanceDir &&
+          statusQuery.data.autoLoginAccount !== statusQuery.data.selfId ? (
+          <Alert>
+            <AlertTitle>未启用重启自动登录</AlertTitle>
+            <AlertDescription className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="min-w-0">
+                {statusQuery.data.autoLoginAccount
+                  ? `当前配置自动登录 QQ ${statusQuery.data.autoLoginAccount}，与在线账号 ${statusQuery.data.selfId} 不一致。`
+                  : `容器重启后可能需重新扫码，可将当前 QQ ${statusQuery.data.selfId} 写入 webui.json 自动登录。`}
+              </span>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={enableAutoLogin.isPending}
+                onClick={() => enableAutoLogin.mutate()}
+              >
+                {enableAutoLogin.isPending ? (
+                  <Loader2 className="animate-spin" />
+                ) : null}
+                启用自动登录
+              </Button>
             </AlertDescription>
           </Alert>
         ) : null}

@@ -9,6 +9,7 @@ import {
 import {
   NapcatAiReplyBodySchema,
   NapcatAiReplyResponseSchema,
+  NapcatAutoLoginResponseSchema,
   NapcatContactsResponseSchema,
   NapcatInstanceQuerySchema,
   NapcatInstancesResponseSchema,
@@ -38,6 +39,17 @@ export const napcatRoutes = {
     request: { query: NapcatInstanceQuerySchema },
     responses: {
       200: jsonContent(NapcatStatusResponseSchema, "NapCat 状态"),
+      ...commonErrorResponses,
+    },
+  }),
+  enableNapcatAutoLogin: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.napcatAutoLogin),
+    summary: "将当前在线 QQ 号写入 NapCat webui.json 自动登录配置",
+    request: { query: NapcatInstanceQuerySchema },
+    responses: {
+      200: jsonContent(NapcatAutoLoginResponseSchema, "已启用重启自动登录"),
+      ...errorResponses(409),
       ...commonErrorResponses,
     },
   }),

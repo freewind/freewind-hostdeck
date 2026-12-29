@@ -9,6 +9,7 @@ import type { Context } from "hono"
 import { runNapcatAiReply } from "./ai"
 import { napcatWsListener } from "./listener"
 import {
+  enableNapcatAutoLogin,
   readNapcatContacts,
   readNapcatMessages,
   readNapcatStatus,
@@ -48,6 +49,14 @@ export const createNapcatApp = (injectedStore?: NapcatStore) => {
         return c.json(await readNapcatStatus(store, instance), 200)
       } catch (error) {
         return failRead(c, error)
+      }
+    })
+    .openapi(napcatRoutes.enableNapcatAutoLogin, async (c) => {
+      const { instance } = c.req.valid("query")
+      try {
+        return c.json(await enableNapcatAutoLogin(store, instance), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
       }
     })
     .openapi(napcatRoutes.getNapcatSettings, async (c) => {

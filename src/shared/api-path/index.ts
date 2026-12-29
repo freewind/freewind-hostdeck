@@ -557,6 +557,7 @@ export const ApiPath = {
   /** NapCat OneBot11 机器人控制台：状态、配置、好友/群聊、消息历史与发送。 */
   napcatInstances: `${API_BASE}/napcat/instances`,
   napcatStatus: `${API_BASE}/napcat/status`,
+  napcatAutoLogin: `${API_BASE}/napcat/auto-login`,
   napcatSettings: `${API_BASE}/napcat/settings`,
   napcatContacts: `${API_BASE}/napcat/contacts`,
   napcatMessages: `${API_BASE}/napcat/messages`,

@@ -1,4 +1,11 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { NapcatSendMessageBodySchema } from "@shared/api-contract"
@@ -8,6 +15,8 @@ import {
   discoverLocalNapcatConfig,
   discoverLocalNapcatRuntimeInfo,
   NapcatStore,
+  readWebUiAutoLoginAccount,
+  writeWebUiAutoLoginAccount,
 } from "./store"
 
 describe("extractMessageText", () => {
@@ -283,5 +292,63 @@ describe("NapcatStore 与自动发现", () => {
         message: "   ",
       }).success
     ).toBe(false)
+  })
+})
+
+describe("webui.json autoLoginAccount 读写", () => {
+  it("读取缺失/空值/有效账号，并在写入时保留全部既有字段与权限", () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "hostdeck-napcat-webui-"))
+    const cfgDir = path.join(dir, "config")
+    const webUiFile = path.join(cfgDir, "webui.json")
+    mkdirSync(cfgDir, { recursive: true })
+
+    try {
+      expect(readWebUiAutoLoginAccount(null)).toBeNull()
+      expect(readWebUiAutoLoginAccount(dir)).toBeNull()
+
+      const original = {
+        host: "::",
+        port: 6099,
+        token: "keep-token",
+        loginRate: 10,
+        autoLoginAccount: "",
+        theme: { dark: { primary: "#123456" }, mode: "auto" },
+      }
+      writeFileSync(webUiFile, JSON.stringify(original, null, 2), {
+        encoding: "utf8",
+        mode: 0o644,
+      })
+      expect(readWebUiAutoLoginAccount(dir)).toBeNull()
+
+      writeWebUiAutoLoginAccount(dir, "3536087600")
+      expect(readWebUiAutoLoginAccount(dir)).toBe("3536087600")
+      const saved = JSON.parse(readFileSync(webUiFile, "utf8")) as Record<
+        string,
+        unknown
+      >
+      expect(saved).toEqual({
+        ...original,
+        autoLoginAccount: "3536087600",
+      })
+      expect(statSync(webUiFile).mode & 0o777).toBe(0o644)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it("缺少 webui.json 或 QQ 号非法时抛错拒绝写入", () => {
+    const dir = mkdtempSync(
+      path.join(os.tmpdir(), "hostdeck-napcat-webui-err-")
+    )
+    try {
+      expect(() => writeWebUiAutoLoginAccount(dir, "not-a-qq")).toThrow(
+        "QQ 号无效"
+      )
+      expect(() => writeWebUiAutoLoginAccount(dir, "3536087600")).toThrow(
+        "未找到 NapCat WebUI 配置文件"
+      )
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

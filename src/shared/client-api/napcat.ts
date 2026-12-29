@@ -1,6 +1,7 @@
 import type {
   NapcatAiReplyBody,
   NapcatAiReplyResponse,
+  NapcatAutoLoginResponse,
   NapcatContactsResponse,
   NapcatInstancesResponse,
   NapcatMessagesQuery,
@@ -28,6 +29,15 @@ export const fetchNapcatStatus = async (
 ): Promise<NapcatStatusResponse> =>
   unwrapResponse<NapcatStatusResponse>(
     await napcatApi.api.napcat.status.$get({ query: instanceQuery(instance) })
+  )
+
+export const enableNapcatAutoLogin = async (
+  instance?: string
+): Promise<NapcatAutoLoginResponse> =>
+  unwrapResponse<NapcatAutoLoginResponse>(
+    await napcatApi.api.napcat["auto-login"].$post({
+      query: instanceQuery(instance),
+    })
   )
 
 export const fetchNapcatSettings = async (
