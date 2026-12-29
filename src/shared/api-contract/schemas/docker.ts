@@ -64,6 +64,8 @@ export const DockerMountSchema = z.object({
 export const DockerContainerSchema = z.object({
   id: z.string(),
   name: z.string(),
+  /** HostDeck 本地维护的可选显示名（支持中文与空格）；未设置时为 null。 */
+  displayName: z.string().nullable(),
   image: z.string(),
   command: z.string(),
   state: DockerContainerStateSchema,
@@ -296,4 +298,15 @@ export const DockerColimaActionBodySchema = z.object({
 /** 切换 macOS Colima（sh.brew.colima LaunchAgent）的开机自启。 */
 export const DockerColimaAutoStartBodySchema = z.object({
   enabled: z.boolean(),
+})
+
+/** 更新容器在 HostDeck 内展示的可选别名（按容器名持久化，空字符串表示清除）。 */
+export const DockerContainerDisplayNameBodySchema = z.object({
+  containerName: ResourceIdentifierSchema(128),
+  displayName: z.string().max(64),
+})
+
+export const DockerContainerDisplayNameResponseSchema = z.object({
+  containerName: z.string(),
+  displayName: z.string().nullable(),
 })

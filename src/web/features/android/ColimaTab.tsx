@@ -86,6 +86,7 @@ import {
   pullDockerImage,
   removeDockerContainer,
   updateDockerColimaAutoStart,
+  updateDockerContainerDisplayName,
   updateDockerContainerRestartPolicy,
 } from "@shared/client-api"
 import { describeError, formatBytes } from "@shared/format"
@@ -109,6 +110,7 @@ import {
   Layers,
   MemoryStick,
   MoreHorizontal,
+  Pencil,
   Play,
   Plus,
   Power,
@@ -158,13 +160,123 @@ const isAutoStartPolicy = (policy: DockerRestartPolicy): boolean =>
 
 const formatPorts = (container: DockerContainer): string => {
   if (container.ports.length === 0) return "—"
-  return container.ports
-    .map((p) =>
+  const seen = new Set<string>()
+  const labels: string[] = []
+  for (const p of container.ports) {
+    const label =
       p.hostPort !== null
         ? `${p.hostPort}→${p.containerPort}`
         : `${p.containerPort}/${p.protocol}`
-    )
-    .join(" · ")
+    if (seen.has(label)) continue
+    seen.add(label)
+    labels.push(label)
+  }
+  return labels.join(" · ")
+}
+
+const ContainerNameCell = ({
+  container,
+  disabled,
+  onSave,
+}: {
+  container: DockerContainer
+  disabled: boolean
+  onSave: (containerName: string, displayName: string) => Promise<void>
+}) => {
+  const [open, setOpen] = useState(false)
+  const [value, setValue] = useState("")
+  const [saving, setSaving] = useState(false)
+
+  const handleOpenChange = (next: boolean) => {
+    setOpen(next)
+    if (next) setValue(container.displayName ?? "")
+  }
+
+  const submit = async (nextValue: string) => {
+    setSaving(true)
+    try {
+      await onSave(container.name, nextValue)
+      setOpen(false)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="flex min-w-0 items-center gap-1.5">
+      <Box className="size-3.5 shrink-0 text-muted-foreground" />
+      <div className="min-w-0">
+        <div className="truncate font-medium">
+          {container.displayName ?? container.name}
+        </div>
+        {container.displayName ? (
+          <div className="truncate font-mono text-xs text-muted-foreground">
+            {container.name}
+          </div>
+        ) : null}
+      </div>
+      <Popover open={open} onOpenChange={handleOpenChange}>
+        <PopoverTrigger
+          render={
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              className="shrink-0 text-muted-foreground"
+              disabled={disabled}
+              aria-label={`编辑 ${container.name} 显示名`}
+            >
+              <Pencil className="size-3" />
+            </Button>
+          }
+        />
+        <PopoverContent align="start" className="w-72 max-w-[90vw]">
+          <PopoverHeader>
+            <PopoverTitle>编辑显示名</PopoverTitle>
+          </PopoverHeader>
+          <form
+            className="mt-2 flex flex-col gap-2"
+            onSubmit={(e) => {
+              e.preventDefault()
+              void submit(value)
+            }}
+          >
+            <div className="flex flex-col gap-1">
+              <Label
+                htmlFor={`container-display-name-${container.name}`}
+                className="font-mono text-xs text-muted-foreground"
+              >
+                容器名：{container.name}
+              </Label>
+              <Input
+                id={`container-display-name-${container.name}`}
+                value={value}
+                maxLength={64}
+                placeholder="例如 QQ 机器人 · 晚风"
+                disabled={saving}
+                onChange={(e) => setValue(e.target.value)}
+              />
+            </div>
+            <div className="flex justify-end gap-1.5">
+              {container.displayName ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={saving}
+                  onClick={() => void submit("")}
+                >
+                  清除
+                </Button>
+              ) : null}
+              <Button type="submit" size="sm" disabled={saving}>
+                保存
+              </Button>
+            </div>
+          </form>
+        </PopoverContent>
+      </Popover>
+    </div>
+  )
 }
 
 const renderMountsPopover = (container: DockerContainer) => {
@@ -470,6 +582,27 @@ export const ColimaTab = ({ onOpenNapcat }: { onOpenNapcat?: () => void }) => {
     },
     onError: (err) => toast.error(describeError(err)),
   })
+
+  const displayNameMutation = useMutation({
+    mutationFn: (input: { containerName: string; displayName: string }) =>
+      updateDockerContainerDisplayName(input),
+    onSuccess: (res) => {
+      invalidateAll()
+      toast.success(
+        res.displayName
+          ? `已将 ${res.containerName} 显示为「${res.displayName}」`
+          : `已清除 ${res.containerName} 的显示名`
+      )
+    },
+    onError: (err) => toast.error(describeError(err)),
+  })
+
+  const saveDisplayName = async (
+    containerName: string,
+    displayName: string
+  ) => {
+    await displayNameMutation.mutateAsync({ containerName, displayName })
+  }
 
   const colimaAction = useTaskAction<
     ActionResponse,
@@ -1019,11 +1152,12 @@ export const ColimaTab = ({ onOpenNapcat }: { onOpenNapcat?: () => void }) => {
                         <TableBody>
                           {group.containers.map((container) => (
                             <TableRow key={container.id}>
-                              <TableCell className="pl-6 font-medium">
-                                <div className="flex items-center gap-2">
-                                  <Box className="size-3.5 shrink-0 text-muted-foreground" />
-                                  <span>{container.name}</span>
-                                </div>
+                              <TableCell className="pl-6">
+                                <ContainerNameCell
+                                  container={container}
+                                  disabled={displayNameMutation.isPending}
+                                  onSave={saveDisplayName}
+                                />
                               </TableCell>
                               <TableCell className="w-[1%] whitespace-nowrap">
                                 {renderStateSplitButton(container)}
@@ -1058,9 +1192,12 @@ export const ColimaTab = ({ onOpenNapcat }: { onOpenNapcat?: () => void }) => {
                           className="min-w-0 flex-col items-stretch gap-2 rounded-none border-0 px-3 py-2.5"
                         >
                           <div className="flex min-w-0 items-center justify-between gap-2">
-                            <ItemTitle className="flex items-center gap-1.5 truncate">
-                              <Box className="size-3.5 shrink-0 text-muted-foreground" />
-                              <span className="truncate">{container.name}</span>
+                            <ItemTitle className="min-w-0">
+                              <ContainerNameCell
+                                container={container}
+                                disabled={displayNameMutation.isPending}
+                                onSave={saveDisplayName}
+                              />
                             </ItemTitle>
                             <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
                               {renderStateSplitButton(container)}

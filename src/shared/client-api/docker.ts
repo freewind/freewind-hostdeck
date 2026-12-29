@@ -7,6 +7,8 @@ import type {
   DockerContainerCreateBody,
   DockerContainerCreated,
   DockerContainerDeleteBody,
+  DockerContainerDisplayNameBody,
+  DockerContainerDisplayNameResponse,
   DockerContainerLogsQuery,
   DockerContainerLogsResponse,
   DockerContainerRestartPolicyBody,
@@ -89,6 +91,14 @@ export const updateDockerContainerRestartPolicy = async (
       json: body,
       header: taskRequestHeaders(requestId),
     })
+  )
+
+/** 更新容器在 HostDeck 内的显示名（存本机 SQLite，不影响 Docker 容器本身）。 */
+export const updateDockerContainerDisplayName = async (
+  body: DockerContainerDisplayNameBody
+): Promise<DockerContainerDisplayNameResponse> =>
+  unwrapResponse<DockerContainerDisplayNameResponse>(
+    await dockerApi.api.docker.containers["display-name"].$patch({ json: body })
   )
 
 /** 删除容器：运行中的容器不带 force 会被服务端拒绝（409），不会偷偷加 -f。 */

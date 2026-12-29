@@ -415,6 +415,19 @@ export const createDockerApp = (service: DockerService, runtime: TaskRuntime) =>
         return failWrite(c, error)
       }
     })
+    .openapi(dockerRoutes.updateDockerContainerDisplayName, (c) => {
+      const body = c.req.valid("json")
+      try {
+        invalidateDockerReads()
+        const updated = service.setContainerDisplayName(
+          body.containerName,
+          body.displayName
+        )
+        return c.json(updated, 200)
+      } catch (error) {
+        return failRead(c, error)
+      }
+    })
     .openapi(dockerRoutes.removeDockerContainer, async (c) => {
       const headers = c.req.valid("header")
       const body = c.req.valid("json")

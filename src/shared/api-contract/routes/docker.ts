@@ -19,6 +19,8 @@ import {
   DockerContainerCreateBodySchema,
   DockerContainerCreatedSchema,
   DockerContainerDeleteBodySchema,
+  DockerContainerDisplayNameBodySchema,
+  DockerContainerDisplayNameResponseSchema,
   DockerContainerLogsQuerySchema,
   DockerContainerLogsResponseSchema,
   DockerContainerRestartPolicyBodySchema,
@@ -139,6 +141,21 @@ export const dockerRoutes = {
       body: jsonBody(DockerContainerRestartPolicyBodySchema),
     },
     responses: actionResponses,
+  }),
+  updateDockerContainerDisplayName: createRoute({
+    method: "patch",
+    path: toOpenApiPath(ApiPath.dockerContainersDisplayName),
+    summary: "设置容器在 HostDeck 内的显示名",
+    request: {
+      body: jsonBody(DockerContainerDisplayNameBodySchema),
+    },
+    responses: {
+      200: jsonContent(
+        DockerContainerDisplayNameResponseSchema,
+        "已更新容器显示名"
+      ),
+      ...commonErrorResponses,
+    },
   }),
   removeDockerContainer: createRoute({
     method: "delete",

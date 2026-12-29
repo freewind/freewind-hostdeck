@@ -979,10 +979,12 @@ export const OverviewTab = ({
                         <Bot className="size-4 shrink-0" />
                         <div className="min-w-0">
                           <div className="truncate font-medium">
-                            {container.name}
+                            {container.displayName ?? container.name}
                           </div>
                           <div className="truncate font-mono text-xs text-muted-foreground">
-                            {accountLabel}
+                            {container.displayName
+                              ? `${container.name} · ${accountLabel}`
+                              : accountLabel}
                           </div>
                         </div>
                       </div>
@@ -1104,10 +1106,12 @@ export const OverviewTab = ({
                     <Bot className="size-4 shrink-0" />
                     <div className="min-w-0">
                       <ItemTitle className="truncate">
-                        {container.name}
+                        {container.displayName ?? container.name}
                       </ItemTitle>
                       <ItemDescription className="truncate font-mono text-xs">
-                        {accountLabel}
+                        {container.displayName
+                          ? `${container.name} · ${accountLabel}`
+                          : accountLabel}
                       </ItemDescription>
                     </div>
                   </div>

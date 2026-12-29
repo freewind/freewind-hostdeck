@@ -547,6 +547,8 @@ import type {
   DockerContainerCreateBodySchema,
   DockerContainerCreatedSchema,
   DockerContainerDeleteBodySchema,
+  DockerContainerDisplayNameBodySchema,
+  DockerContainerDisplayNameResponseSchema,
   DockerContainerLogsQuerySchema,
   DockerContainerLogsResponseSchema,
   DockerContainerRestartPolicyBodySchema,
@@ -607,6 +609,12 @@ export type DockerContainerRestartPolicyBody = z.infer<
 >
 export type DockerContainerDeleteBody = z.infer<
   typeof DockerContainerDeleteBodySchema
+>
+export type DockerContainerDisplayNameBody = z.infer<
+  typeof DockerContainerDisplayNameBodySchema
+>
+export type DockerContainerDisplayNameResponse = z.infer<
+  typeof DockerContainerDisplayNameResponseSchema
 >
 export type DockerImagePullBody = z.infer<typeof DockerImagePullBodySchema>
 export type DockerImageDeleteBody = z.infer<typeof DockerImageDeleteBodySchema>

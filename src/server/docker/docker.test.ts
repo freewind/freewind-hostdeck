@@ -1,3 +1,6 @@
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
 import type { DockerContainer } from "@shared/api-contract"
 import { describe, expect, it, vi } from "vitest"
 import {
@@ -7,6 +10,7 @@ import {
   parseInspectedContainers,
   parseRestartPolicy,
 } from "./cli"
+import { DockerMetaStore } from "./meta-store"
 import {
   type DockerActionCli,
   DockerActionPayloadSchema,
@@ -18,6 +22,7 @@ const makeContainer = (
 ): DockerContainer => ({
   id: "abc123def456",
   name: "napcat-1",
+  displayName: null,
   image: "mlikiowa/napcat-docker:v4.18.42",
   command: "",
   state: "running",
@@ -181,5 +186,35 @@ describe("containerUpdateRestartPolicy 任务", () => {
         cli,
       })
     ).rejects.toThrow("当前策略仍为 no，修改未生效")
+  })
+})
+
+describe("DockerMetaStore", () => {
+  it("按容器名保存、覆盖并清空显示名", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hostdeck-docker-meta-"))
+    try {
+      const store = new DockerMetaStore(path.join(dir, "settings.sqlite3"))
+      expect(store.listDisplayNames().size).toBe(0)
+
+      expect(store.setDisplayName("napcat-1", "  QQ 机器人 · 晚风  ")).toEqual({
+        containerName: "napcat-1",
+        displayName: "QQ 机器人 · 晚风",
+      })
+      expect(store.listDisplayNames().get("napcat-1")).toBe("QQ 机器人 · 晚风")
+
+      expect(store.setDisplayName("napcat-1", "晚风主号")).toEqual({
+        containerName: "napcat-1",
+        displayName: "晚风主号",
+      })
+      expect(store.listDisplayNames().get("napcat-1")).toBe("晚风主号")
+
+      expect(store.setDisplayName("napcat-1", "   ")).toEqual({
+        containerName: "napcat-1",
+        displayName: null,
+      })
+      expect(store.listDisplayNames().size).toBe(0)
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

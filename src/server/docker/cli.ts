@@ -546,6 +546,7 @@ export const mergeContainers = (
     return {
       id: item.id,
       name,
+      displayName: null,
       image: item.image,
       command: item.command,
       state: item.state,
@@ -1236,6 +1237,7 @@ export const createDockerCli = (
       return {
         id: inspected.id,
         name: inspected.name,
+        displayName: null,
         image: inspected.image,
         command: inspected.command,
         state: inspected.state,

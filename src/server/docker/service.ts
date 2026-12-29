@@ -2,6 +2,7 @@ import { cached } from "@server/common/collect"
 import type {
   DockerColimaStatus,
   DockerContainer,
+  DockerContainerDisplayNameResponse,
   DockerContainerLogsQuery,
   DockerContainerLogsResponse,
   DockerContainersResponse,
@@ -18,6 +19,7 @@ import {
   isBuiltinNetwork,
   isDockerWriteGraceActive,
 } from "./cli"
+import { type DockerMetaStore, getDockerMetaStore } from "./meta-store"
 
 /**
  * service 只需要 cli 的这几个只读能力；测试可以只实现这些方法。
@@ -69,7 +71,11 @@ const COLIMA_CACHE_KEY = "docker:colima-status"
 export const createDockerService = (
   cli: DockerServiceCli = dockerCli,
   /** 测试可传不做缓存的替身，避免用例之间串数据。 */
-  cache: DockerCache = cached
+  cache: DockerCache = cached,
+  metaStore: Pick<
+    DockerMetaStore,
+    "listDisplayNames" | "setDisplayName"
+  > = getDockerMetaStore()
 ) => {
   const readColimaStatus = (): Promise<DockerColimaStatus> => {
     if (process.platform === "linux") {
@@ -152,11 +158,26 @@ export const createDockerService = (
     }
   }
 
-  const listContainers = async (): Promise<DockerContainersResponse> => ({
-    containers: await cli.listContainers(),
-    // 被跳过的容器由 cli 的 inspect 降级逻辑内部消化，这里没有需要上报的条目
-    skipped: [],
-  })
+  const listContainers = async (): Promise<DockerContainersResponse> => {
+    const [rawContainers, displayNames] = await Promise.all([
+      cli.listContainers(),
+      Promise.resolve(metaStore.listDisplayNames()),
+    ])
+    return {
+      containers: rawContainers.map((container) => ({
+        ...container,
+        displayName: displayNames.get(container.name) ?? null,
+      })),
+      // 被跳过的容器由 cli 的 inspect 降级逻辑内部消化，这里没有需要上报的条目
+      skipped: [],
+    }
+  }
+
+  const setContainerDisplayName = (
+    containerName: string,
+    displayName: string
+  ): DockerContainerDisplayNameResponse =>
+    metaStore.setDisplayName(containerName, displayName)
 
   const listImages = async (): Promise<DockerImagesResponse> => ({
     images: await cli.listImages(),
@@ -188,9 +209,14 @@ export const createDockerService = (
     cli.setColimaAutoStart(enabled)
 
   /** 写操作前的目标核实：读单个容器的真实状态，读不经过列表缓存。 */
-  const findContainer = (
+  const findContainer = async (
     containerId: string
-  ): Promise<DockerContainer | null> => cli.inspectContainer(containerId)
+  ): Promise<DockerContainer | null> => {
+    const container = await cli.inspectContainer(containerId)
+    if (!container) return null
+    const displayName = metaStore.listDisplayNames().get(container.name) ?? null
+    return { ...container, displayName }
+  }
 
   /** 本地是否已有该镜像；没有就不要交给 docker run（它会偷偷联网拉取）。 */
   const imageExists = (image: string): Promise<boolean> =>
@@ -199,6 +225,7 @@ export const createDockerService = (
   return {
     getOverview,
     listContainers,
+    setContainerDisplayName,
     listImages,
     listVolumes,
     listNetworks,
