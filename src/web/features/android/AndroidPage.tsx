@@ -38,7 +38,7 @@ type AndroidTab = (typeof ANDROID_TABS)[number]
 export const AndroidPage = ({
   onOpenNapcat,
 }: {
-  onOpenNapcat?: () => void
+  onOpenNapcat?: (instance?: string) => void
 }) => {
   const { tab, selectTab } = useUrlTab<AndroidTab>(
     "androidTab",

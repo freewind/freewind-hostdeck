@@ -115,6 +115,116 @@ describe("NapcatStore 与自动发现", () => {
     }
   })
 
+  it("按实例隔离配置并按 Docker 端口映射解析第二个容器地址", async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "hostdeck-napcat-multi-"))
+    const dbFile = path.join(dir, "settings.sqlite3")
+    const instancesRoot = path.join(dir, "instances")
+    const cfg1 = path.join(instancesRoot, "1", "config")
+    const cfg2 = path.join(instancesRoot, "2", "config")
+    mkdirSync(cfg1, { recursive: true })
+    mkdirSync(cfg2, { recursive: true })
+
+    writeFileSync(
+      path.join(cfg1, "onebot11_111.json"),
+      JSON.stringify({
+        network: {
+          httpServers: [
+            { enable: true, host: "0.0.0.0", port: 3000, token: "tok1" },
+          ],
+          websocketServers: [
+            { enable: true, host: "0.0.0.0", port: 3001, token: "tok1" },
+          ],
+        },
+      })
+    )
+    writeFileSync(
+      path.join(cfg2, "webui.json"),
+      JSON.stringify({ host: "::", port: 6099, token: "ui2" })
+    )
+
+    const store = new NapcatStore(dbFile, instancesRoot, async () => [
+      {
+        name: "napcat-1",
+        displayName: "晚风 3668211595",
+        state: "running",
+        instanceDir: path.join(instancesRoot, "1"),
+        ports: [
+          { hostPort: 3000, containerPort: 3000, protocol: "tcp", hostIp: "" },
+          { hostPort: 3001, containerPort: 3001, protocol: "tcp", hostIp: "" },
+          { hostPort: 6099, containerPort: 6099, protocol: "tcp", hostIp: "" },
+        ],
+      },
+      {
+        name: "napcat-2",
+        displayName: null,
+        state: "running",
+        instanceDir: path.join(instancesRoot, "2"),
+        ports: [
+          { hostPort: 3002, containerPort: 3000, protocol: "tcp", hostIp: "" },
+          { hostPort: 3003, containerPort: 3001, protocol: "tcp", hostIp: "" },
+          { hostPort: 6100, containerPort: 6099, protocol: "tcp", hostIp: "" },
+        ],
+      },
+    ])
+
+    try {
+      const listed = await store.listInstances()
+      expect(listed.defaultInstance).toBe("napcat-1")
+      expect(listed.instances).toEqual([
+        {
+          name: "napcat-1",
+          displayName: "晚风 3668211595",
+          state: "running",
+          instanceDir: path.join(instancesRoot, "1"),
+          webUiUrl: "http://127.0.0.1:6099/webui",
+        },
+        {
+          name: "napcat-2",
+          displayName: null,
+          state: "running",
+          instanceDir: path.join(instancesRoot, "2"),
+          webUiUrl: "http://127.0.0.1:6100/webui?token=ui2",
+        },
+      ])
+
+      const c2 = await store.resolveContainer("napcat-2")
+      expect(store.getSettings("napcat-2", c2)).toEqual({
+        baseUrl: "http://127.0.0.1:3002",
+        wsUrl: "ws://127.0.0.1:3003",
+        accessToken: "",
+        source: "auto-discovered",
+        aiProviderId: "",
+        aiModelId: "",
+        aiThinkingLevel: "",
+        aiSystemPrompt: "",
+        autoReplyPrivate: false,
+        autoReplyGroup: false,
+      })
+
+      // 修改 napcat-2 配置不影响 napcat-1
+      store.updateSettings(
+        {
+          baseUrl: "http://127.0.0.1:3002",
+          wsUrl: "ws://127.0.0.1:3003",
+          accessToken: "tok2",
+          aiProviderId: "p2",
+          aiModelId: "m2",
+          aiThinkingLevel: "",
+          aiSystemPrompt: "",
+          autoReplyPrivate: true,
+          autoReplyGroup: false,
+        },
+        "napcat-2"
+      )
+      expect(store.getSettings("napcat-1").accessToken).toBe("tok1")
+      expect(store.getSettings("napcat-2").accessToken).toBe("tok2")
+      expect(store.getSettings("napcat-2").aiModelId).toBe("m2")
+    } finally {
+      store.close()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   it("拒绝非法目标 ID 与空消息", () => {
     expect(
       NapcatSendMessageBodySchema.safeParse({

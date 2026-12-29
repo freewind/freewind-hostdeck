@@ -12,7 +12,11 @@ import type {
   NapcatStatusResponse,
 } from "@shared/api-contract"
 import { napcatWsListener } from "./listener"
-import { getNapcatStore, type NapcatStore } from "./store"
+import {
+  getNapcatStore,
+  type NapcatStore,
+  normalizeNapcatInstance,
+} from "./store"
 
 const REQUEST_TIMEOUT_MS = 10_000
 
@@ -159,11 +163,14 @@ export const callOnebotApi = async <T>(
 }
 
 export const readNapcatStatus = async (
-  store: NapcatStore = getNapcatStore()
+  store: NapcatStore = getNapcatStore(),
+  rawInstance?: string | null
 ): Promise<NapcatStatusResponse> => {
-  const settings = store.getSettings()
-  const runtime = store.getRuntimeInfo()
-  const wsStatus = napcatWsListener.getStatus()
+  const instance = normalizeNapcatInstance(rawInstance)
+  const container = await store.resolveContainer(instance)
+  const settings = store.getSettings(instance, container)
+  const runtime = store.getRuntimeInfo(instance, container)
+  const wsStatus = napcatWsListener.getStatus(instance)
   try {
     const loginInfo = await callOnebotApi<RawLoginInfo>(
       settings,
@@ -176,6 +183,7 @@ export const readNapcatStatus = async (
       // 忽略 get_status 失败，只要 get_login_info 成功即视为连通。
     }
     return {
+      instance,
       sampledAt: Date.now(),
       baseUrl: settings.baseUrl,
       source: settings.source,
@@ -193,6 +201,7 @@ export const readNapcatStatus = async (
     }
   } catch (error) {
     return {
+      instance,
       sampledAt: Date.now(),
       baseUrl: settings.baseUrl,
       source: settings.source,
@@ -211,9 +220,12 @@ export const readNapcatStatus = async (
 }
 
 export const readNapcatContacts = async (
-  store: NapcatStore = getNapcatStore()
+  store: NapcatStore = getNapcatStore(),
+  rawInstance?: string | null
 ): Promise<NapcatContactsResponse> => {
-  const settings = store.getSettings()
+  const instance = normalizeNapcatInstance(rawInstance)
+  const container = await store.resolveContainer(instance)
+  const settings = store.getSettings(instance, container)
   const [rawFriends, rawGroups] = await Promise.all([
     callOnebotApi<RawFriend[]>(settings, "get_friend_list"),
     callOnebotApi<RawGroup[]>(settings, "get_group_list"),
@@ -274,9 +286,12 @@ const normalizeHistoryMessages = (
 
 export const readNapcatMessages = async (
   query: NapcatMessagesQuery,
-  store: NapcatStore = getNapcatStore()
+  store: NapcatStore = getNapcatStore(),
+  rawInstance?: string | null
 ): Promise<NapcatMessagesResponse> => {
-  const settings = store.getSettings()
+  const instance = normalizeNapcatInstance(rawInstance ?? query.instance)
+  const container = await store.resolveContainer(instance)
+  const settings = store.getSettings(instance, container)
   const loginInfo = await callOnebotApi<RawLoginInfo>(
     settings,
     "get_login_info"
@@ -327,9 +342,12 @@ export const readNapcatMessages = async (
 
 export const sendNapcatChatMessage = async (
   body: NapcatSendMessageBody,
-  store: NapcatStore = getNapcatStore()
+  store: NapcatStore = getNapcatStore(),
+  rawInstance?: string | null
 ): Promise<NapcatSendMessageResponse> => {
-  const settings = store.getSettings()
+  const instance = normalizeNapcatInstance(rawInstance)
+  const container = await store.resolveContainer(instance)
+  const settings = store.getSettings(instance, container)
   const res =
     body.type === "private"
       ? await callOnebotApi<{ message_id?: number | string }>(

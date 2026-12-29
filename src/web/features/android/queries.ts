@@ -545,7 +545,7 @@ export const useAndroidNapcatContainers = (enabled = true) =>
 export const useAndroidNapcatStatus = (enabled = true) =>
   useQuery({
     queryKey: androidKeys.napcatStatus,
-    queryFn: fetchNapcatStatus,
+    queryFn: () => fetchNapcatStatus(),
     enabled,
     staleTime: 5_000,
     retry: false,

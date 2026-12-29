@@ -2,6 +2,7 @@ import type {
   NapcatAiReplyBody,
   NapcatAiReplyResponse,
   NapcatContactsResponse,
+  NapcatInstancesResponse,
   NapcatMessagesQuery,
   NapcatMessagesResponse,
   NapcatSendMessageBody,
@@ -14,22 +15,48 @@ import { createDomainClient, unwrapResponse } from "./client"
 
 const napcatApi = createDomainClient<"napcat">()
 
-export const fetchNapcatStatus = async (): Promise<NapcatStatusResponse> =>
-  unwrapResponse<NapcatStatusResponse>(await napcatApi.api.napcat.status.$get())
+const instanceQuery = (instance?: string) => (instance ? { instance } : {})
 
-export const fetchNapcatSettings = async (): Promise<NapcatSettings> =>
-  unwrapResponse<NapcatSettings>(await napcatApi.api.napcat.settings.$get())
+export const fetchNapcatInstances =
+  async (): Promise<NapcatInstancesResponse> =>
+    unwrapResponse<NapcatInstancesResponse>(
+      await napcatApi.api.napcat.instances.$get()
+    )
 
-export const updateNapcatSettings = async (
-  body: NapcatSettingsUpdateBody
-): Promise<NapcatSettings> =>
-  unwrapResponse<NapcatSettings>(
-    await napcatApi.api.napcat.settings.$put({ json: body })
+export const fetchNapcatStatus = async (
+  instance?: string
+): Promise<NapcatStatusResponse> =>
+  unwrapResponse<NapcatStatusResponse>(
+    await napcatApi.api.napcat.status.$get({ query: instanceQuery(instance) })
   )
 
-export const fetchNapcatContacts = async (): Promise<NapcatContactsResponse> =>
+export const fetchNapcatSettings = async (
+  instance?: string
+): Promise<NapcatSettings> =>
+  unwrapResponse<NapcatSettings>(
+    await napcatApi.api.napcat.settings.$get({
+      query: instanceQuery(instance),
+    })
+  )
+
+export const updateNapcatSettings = async (
+  body: NapcatSettingsUpdateBody,
+  instance?: string
+): Promise<NapcatSettings> =>
+  unwrapResponse<NapcatSettings>(
+    await napcatApi.api.napcat.settings.$put({
+      query: instanceQuery(instance),
+      json: body,
+    })
+  )
+
+export const fetchNapcatContacts = async (
+  instance?: string
+): Promise<NapcatContactsResponse> =>
   unwrapResponse<NapcatContactsResponse>(
-    await napcatApi.api.napcat.contacts.$get()
+    await napcatApi.api.napcat.contacts.$get({
+      query: instanceQuery(instance),
+    })
   )
 
 export const fetchNapcatMessages = async (
@@ -38,6 +65,7 @@ export const fetchNapcatMessages = async (
   unwrapResponse<NapcatMessagesResponse>(
     await napcatApi.api.napcat.messages.$get({
       query: {
+        ...instanceQuery(query.instance),
         type: query.type,
         targetId: query.targetId,
         count: String(query.count),
@@ -46,15 +74,23 @@ export const fetchNapcatMessages = async (
   )
 
 export const sendNapcatMessage = async (
-  body: NapcatSendMessageBody
+  body: NapcatSendMessageBody,
+  instance?: string
 ): Promise<NapcatSendMessageResponse> =>
   unwrapResponse<NapcatSendMessageResponse>(
-    await napcatApi.api.napcat.messages.$post({ json: body })
+    await napcatApi.api.napcat.messages.$post({
+      query: instanceQuery(instance),
+      json: body,
+    })
   )
 
 export const generateNapcatAiReply = async (
-  body: NapcatAiReplyBody
+  body: NapcatAiReplyBody,
+  instance?: string
 ): Promise<NapcatAiReplyResponse> =>
   unwrapResponse<NapcatAiReplyResponse>(
-    await napcatApi.api.napcat["ai-reply"].$post({ json: body })
+    await napcatApi.api.napcat["ai-reply"].$post({
+      query: instanceQuery(instance),
+      json: body,
+    })
   )

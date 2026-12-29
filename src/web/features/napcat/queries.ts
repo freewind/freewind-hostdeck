@@ -6,6 +6,7 @@ import type {
 } from "@shared/api-contract"
 import {
   fetchNapcatContacts,
+  fetchNapcatInstances,
   fetchNapcatMessages,
   fetchNapcatSettings,
   fetchNapcatStatus,
@@ -20,52 +21,69 @@ import { toast } from "sonner"
 
 export const napcatKeys = {
   all: ["napcat"] as const,
-  status: ["napcat", "status"] as const,
-  settings: ["napcat", "settings"] as const,
-  contacts: ["napcat", "contacts"] as const,
-  messages: (type: string, targetId: string) =>
-    ["napcat", "messages", type, targetId] as const,
+  instances: ["napcat", "instances"] as const,
+  instanceAll: (instance: string) => ["napcat", "instance", instance] as const,
+  status: (instance: string) =>
+    ["napcat", "instance", instance, "status"] as const,
+  settings: (instance: string) =>
+    ["napcat", "instance", instance, "settings"] as const,
+  contacts: (instance: string) =>
+    ["napcat", "instance", instance, "contacts"] as const,
+  messages: (instance: string, type: string, targetId: string) =>
+    ["napcat", "instance", instance, "messages", type, targetId] as const,
   piModels: ["napcat", "pi-models"] as const,
 }
 
-export const useNapcatStatus = () =>
+export const useNapcatInstances = () =>
   useQuery({
-    queryKey: napcatKeys.status,
-    queryFn: fetchNapcatStatus,
+    queryKey: napcatKeys.instances,
+    queryFn: fetchNapcatInstances,
     staleTime: 5_000,
   })
 
-export const useNapcatSettings = (enabled = true) =>
+export const useNapcatStatus = (instance: string) =>
   useQuery({
-    queryKey: napcatKeys.settings,
-    queryFn: fetchNapcatSettings,
+    queryKey: napcatKeys.status(instance),
+    queryFn: () => fetchNapcatStatus(instance),
+    staleTime: 5_000,
+  })
+
+export const useNapcatSettings = (instance: string, enabled = true) =>
+  useQuery({
+    queryKey: napcatKeys.settings(instance),
+    queryFn: () => fetchNapcatSettings(instance),
     enabled,
     staleTime: 10_000,
   })
 
-export const useNapcatContacts = (enabled = true) =>
+export const useNapcatContacts = (instance: string, enabled = true) =>
   useQuery({
-    queryKey: napcatKeys.contacts,
-    queryFn: fetchNapcatContacts,
+    queryKey: napcatKeys.contacts(instance),
+    queryFn: () => fetchNapcatContacts(instance),
     enabled,
     staleTime: 15_000,
   })
 
-export const useNapcatMessages = (query: NapcatMessagesQuery, enabled = true) =>
+export const useNapcatMessages = (
+  instance: string,
+  query: NapcatMessagesQuery,
+  enabled = true
+) =>
   useQuery({
-    queryKey: napcatKeys.messages(query.type, query.targetId),
-    queryFn: () => fetchNapcatMessages(query),
+    queryKey: napcatKeys.messages(instance, query.type, query.targetId),
+    queryFn: () => fetchNapcatMessages({ ...query, instance }),
     enabled: enabled && /^\d+$/.test(query.targetId),
     staleTime: 3_000,
   })
 
-export const useUpdateNapcatSettings = () => {
+export const useUpdateNapcatSettings = (instance: string) => {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (body: NapcatSettingsUpdateBody) => updateNapcatSettings(body),
+    mutationFn: (body: NapcatSettingsUpdateBody) =>
+      updateNapcatSettings(body, instance),
     onSuccess: () => {
       toast.success("已保存 NapCat 连接配置")
-      void qc.invalidateQueries({ queryKey: napcatKeys.all })
+      void qc.invalidateQueries({ queryKey: napcatKeys.instanceAll(instance) })
     },
     onError: (err) => toast.error(describeError(err)),
   })
@@ -79,15 +97,16 @@ export const useNapcatPiModels = (enabled = true) =>
     staleTime: 30_000,
   })
 
-export const useGenerateNapcatAiReply = () => {
+export const useGenerateNapcatAiReply = (instance: string) => {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (body: NapcatAiReplyBody) => generateNapcatAiReply(body),
+    mutationFn: (body: NapcatAiReplyBody) =>
+      generateNapcatAiReply(body, instance),
     onSuccess: (res, vars) => {
       if (res.sent) {
         toast.success(`AI 已发送消息（${res.modelId}）`)
         void qc.invalidateQueries({
-          queryKey: napcatKeys.messages(vars.type, vars.targetId),
+          queryKey: napcatKeys.messages(instance, vars.type, vars.targetId),
         })
       } else {
         toast.success(`AI 已生成草稿（${res.modelId}）`)
@@ -97,14 +116,15 @@ export const useGenerateNapcatAiReply = () => {
   })
 }
 
-export const useSendNapcatMessage = () => {
+export const useSendNapcatMessage = (instance: string) => {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (body: NapcatSendMessageBody) => sendNapcatMessage(body),
+    mutationFn: (body: NapcatSendMessageBody) =>
+      sendNapcatMessage(body, instance),
     onSuccess: (_res, vars) => {
       toast.success("消息已发送")
       void qc.invalidateQueries({
-        queryKey: napcatKeys.messages(vars.type, vars.targetId),
+        queryKey: napcatKeys.messages(instance, vars.type, vars.targetId),
       })
     },
     onError: (err) => toast.error(describeError(err)),

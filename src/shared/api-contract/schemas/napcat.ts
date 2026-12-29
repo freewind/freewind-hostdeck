@@ -5,6 +5,30 @@ export const NapcatThinkingLevelSchema = z.enum(AI_ASSISTANT_THINKING_LEVELS)
 
 export const NapcatChatTypeSchema = z.enum(["private", "group"])
 
+export const NapcatInstanceNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(64)
+  .regex(/^[A-Za-z0-9][A-Za-z0-9_.-]*$/, "非法实例名称")
+
+export const NapcatInstanceQuerySchema = z.object({
+  instance: NapcatInstanceNameSchema.optional(),
+})
+
+export const NapcatInstanceSchema = z.object({
+  name: z.string(),
+  displayName: z.string().nullable(),
+  state: z.string().nullable(),
+  instanceDir: z.string().nullable(),
+  webUiUrl: z.string().nullable(),
+})
+
+export const NapcatInstancesResponseSchema = z.object({
+  instances: z.array(NapcatInstanceSchema),
+  defaultInstance: z.string(),
+})
+
 export const NapcatTargetIdSchema = z
   .string()
   .trim()
@@ -54,6 +78,7 @@ export const NapcatSettingsUpdateBodySchema = z.object({
 })
 
 export const NapcatStatusResponseSchema = z.object({
+  instance: z.string(),
   sampledAt: z.number(),
   baseUrl: z.string(),
   source: z.enum(["database", "auto-discovered", "default"]),
@@ -98,6 +123,7 @@ export const NapcatMessageSchema = z.object({
 })
 
 export const NapcatMessagesQuerySchema = z.object({
+  instance: NapcatInstanceNameSchema.optional(),
   type: NapcatChatTypeSchema,
   targetId: NapcatTargetIdSchema,
   count: z.coerce.number().int().min(1).max(100).default(30),
@@ -144,6 +170,10 @@ export const NapcatAiReplyResponseSchema = z.object({
 })
 
 export type NapcatChatType = z.infer<typeof NapcatChatTypeSchema>
+export type NapcatInstance = z.infer<typeof NapcatInstanceSchema>
+export type NapcatInstancesResponse = z.infer<
+  typeof NapcatInstancesResponseSchema
+>
 export type NapcatSettings = z.infer<typeof NapcatSettingsSchema>
 export type NapcatSettingsUpdateBody = z.infer<
   typeof NapcatSettingsUpdateBodySchema

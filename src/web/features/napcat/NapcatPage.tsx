@@ -36,6 +36,13 @@ import {
 } from "@freewind-ui/primitives/empty"
 import { Input } from "@freewind-ui/primitives/input"
 import { Label } from "@freewind-ui/primitives/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@freewind-ui/primitives/select"
 import { Separator } from "@freewind-ui/primitives/separator"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { Switch } from "@freewind-ui/primitives/switch"
@@ -66,6 +73,7 @@ import {
   napcatKeys,
   useGenerateNapcatAiReply,
   useNapcatContacts,
+  useNapcatInstances,
   useNapcatMessages,
   useNapcatPiModels,
   useNapcatSettings,
@@ -91,14 +99,31 @@ const formatMsgTime = (ms: number): string => {
   })
 }
 
-export const NapcatPage = ({ onOpenDocker }: { onOpenDocker?: () => void }) => {
+export const NapcatPage = ({
+  instance,
+  onSelectInstance,
+  onOpenDocker,
+}: {
+  instance?: string
+  onSelectInstance?: (instance: string) => void
+  onOpenDocker?: () => void
+}) => {
   const qc = useQueryClient()
   const resolveHostUrl = useResolveActiveHostUrl()
-  const fetchingCount = useIsFetching({ queryKey: napcatKeys.all })
 
-  const statusQuery = useNapcatStatus()
+  const instancesQuery = useNapcatInstances()
+  const instances = instancesQuery.data?.instances ?? []
+  const activeInstance =
+    instance || instancesQuery.data?.defaultInstance || "napcat-1"
+  const activeInstanceMeta =
+    instances.find((item) => item.name === activeInstance) ?? null
+  const fetchingCount = useIsFetching({
+    queryKey: napcatKeys.instanceAll(activeInstance),
+  })
+
+  const statusQuery = useNapcatStatus(activeInstance)
   const connected = statusQuery.data?.connected === true
-  const contactsQuery = useNapcatContacts(connected)
+  const contactsQuery = useNapcatContacts(activeInstance, connected)
 
   const [contactTab, setContactTab] = useState<"private" | "group">("private")
   const [search, setSearch] = useState("")
@@ -107,7 +132,7 @@ export const NapcatPage = ({ onOpenDocker }: { onOpenDocker?: () => void }) => {
   const [draft, setDraft] = useState("")
 
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const settingsQuery = useNapcatSettings(true)
+  const settingsQuery = useNapcatSettings(activeInstance, true)
   const piModelsQuery = useNapcatPiModels(settingsOpen)
   const [baseUrlInput, setBaseUrlInput] = useState("")
   const [wsUrlInput, setWsUrlInput] = useState("")
@@ -118,9 +143,18 @@ export const NapcatPage = ({ onOpenDocker }: { onOpenDocker?: () => void }) => {
   const [autoReplyPrivateInput, setAutoReplyPrivateInput] = useState(false)
   const [autoReplyGroupInput, setAutoReplyGroupInput] = useState(false)
 
-  const updateSettings = useUpdateNapcatSettings()
-  const sendMutation = useSendNapcatMessage()
-  const aiReplyMutation = useGenerateNapcatAiReply()
+  const updateSettings = useUpdateNapcatSettings(activeInstance)
+  const sendMutation = useSendNapcatMessage(activeInstance)
+  const aiReplyMutation = useGenerateNapcatAiReply(activeInstance)
+
+  const handleSelectInstance = (next: string | null) => {
+    if (!next || next === activeInstance) return
+    setSelected(null)
+    setSearch("")
+    setManualId("")
+    setDraft("")
+    onSelectInstance?.(next)
+  }
 
   const modelOptions = useMemo(() => {
     const options: {
@@ -152,7 +186,9 @@ export const NapcatPage = ({ onOpenDocker }: { onOpenDocker?: () => void }) => {
   )
 
   const messagesQuery = useNapcatMessages(
+    activeInstance,
     {
+      instance: activeInstance,
       type: selected?.type ?? "private",
       targetId: selected?.targetId ?? "",
       count: 30,
@@ -254,14 +290,49 @@ export const NapcatPage = ({ onOpenDocker }: { onOpenDocker?: () => void }) => {
   }
 
   const refreshAll = async () => {
-    await qc.invalidateQueries({ queryKey: napcatKeys.all })
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: napcatKeys.instances }),
+      qc.invalidateQueries({
+        queryKey: napcatKeys.instanceAll(activeInstance),
+      }),
+    ])
   }
+
+  const formatInstanceLabel = (item: {
+    name: string
+    displayName: string | null
+  }): string =>
+    item.displayName ? `${item.displayName} (${item.name})` : item.name
 
   return (
     <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <header className="flex flex-wrap items-center gap-2 px-4 py-3">
         <Bot className="size-4" />
         <PageHeader title="QQ 机器人" />
+        {instances.length > 1 && onSelectInstance ? (
+          <Select value={activeInstance} onValueChange={handleSelectInstance}>
+            <SelectTrigger className="w-auto min-w-36" size="sm">
+              <SelectValue>
+                {activeInstanceMeta
+                  ? formatInstanceLabel(activeInstanceMeta)
+                  : activeInstance}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {instances.map((item) => (
+                <SelectItem key={item.name} value={item.name}>
+                  {formatInstanceLabel(item)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : (
+          <Badge variant="outline" className="font-mono">
+            {activeInstanceMeta
+              ? formatInstanceLabel(activeInstanceMeta)
+              : activeInstance}
+          </Badge>
+        )}
         {statusQuery.data ? (
           <Badge variant={connected ? "default" : "destructive"}>
             {connected
@@ -306,7 +377,8 @@ export const NapcatPage = ({ onOpenDocker }: { onOpenDocker?: () => void }) => {
             <AlertTitle>未连接到 NapCat OneBot11 接口</AlertTitle>
             <AlertDescription className="flex flex-col gap-2 text-xs">
               <p>
-                {statusQuery.data.error ?? "请确认 napcat-1 容器正在运行"}
+                {statusQuery.data.error ??
+                  `请确认 ${activeInstance} 容器正在运行`}
                 （当前地址：{statusQuery.data.baseUrl}）
               </p>
               {statusQuery.data.instanceDir ? (

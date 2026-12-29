@@ -1,6 +1,10 @@
 import { runNapcatAiReply } from "./ai"
 import { extractMessageText } from "./service"
-import { getNapcatStore } from "./store"
+import {
+  DEFAULT_NAPCAT_INSTANCE,
+  getNapcatStore,
+  normalizeNapcatInstance,
+} from "./store"
 
 const RECONNECT_MS = 5_000
 const MAX_SEEN_IDS = 500
@@ -26,7 +30,7 @@ const isMentioningSelf = (
   )
 }
 
-class NapcatWsListener {
+class InstanceWsWorker {
   private socket: WebSocket | null = null
   private reconnectTimer: NodeJS.Timeout | null = null
   private started = false
@@ -36,13 +40,15 @@ class NapcatWsListener {
   private readonly seenIds = new Set<string>()
   private readonly seenOrder: string[] = []
 
+  constructor(private readonly instance: string) {}
+
   getStatus(): { wsConnected: boolean; wsError: string | null } {
     return { wsConnected: this.connected, wsError: this.lastError }
   }
 
   start(): void {
     this.started = true
-    this.connectIfNeeded()
+    void this.connectIfNeeded()
   }
 
   reload(): void {
@@ -50,7 +56,7 @@ class NapcatWsListener {
     this.currentKey = ""
     this.closeSocket()
     this.clearReconnect()
-    this.connectIfNeeded()
+    void this.connectIfNeeded()
   }
 
   stop(): void {
@@ -82,7 +88,7 @@ class NapcatWsListener {
     if (!this.started || this.reconnectTimer) return
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null
-      this.connectIfNeeded()
+      void this.connectIfNeeded()
     }, RECONNECT_MS)
     this.reconnectTimer.unref()
   }
@@ -98,9 +104,12 @@ class NapcatWsListener {
     return true
   }
 
-  private connectIfNeeded(): void {
+  private async connectIfNeeded(): Promise<void> {
     if (!this.started) return
-    const settings = getNapcatStore().getSettings()
+    const store = getNapcatStore()
+    const container = await store.resolveContainer(this.instance)
+    if (!this.started) return
+    const settings = store.getSettings(this.instance, container)
     if (!settings.wsUrl) {
       this.connected = false
       this.lastError = "未配置 WebSocket 地址"
@@ -164,7 +173,9 @@ class NapcatWsListener {
     const msgId = event.message_id !== undefined ? String(event.message_id) : ""
     if (msgId && !this.markSeen(msgId)) return
 
-    const settings = getNapcatStore().getSettings()
+    const store = getNapcatStore()
+    const container = await store.resolveContainer(this.instance)
+    const settings = store.getSettings(this.instance, container)
     if (!settings.aiProviderId || !settings.aiModelId) return
 
     const text = extractMessageText(event.message, event.raw_message)
@@ -173,15 +184,21 @@ class NapcatWsListener {
     if (event.message_type === "private") {
       if (!settings.autoReplyPrivate) return
       try {
-        await runNapcatAiReply({
-          type: "private",
-          targetId: userId,
-          instruction: text,
-          send: true,
-        })
+        await runNapcatAiReply(
+          {
+            type: "private",
+            targetId: userId,
+            instruction: text,
+            send: true,
+          },
+          store,
+          this.instance
+        )
       } catch (error) {
         const detail = error instanceof Error ? error.message : String(error)
-        console.warn(`[hostdeck] napcat 私聊自动回复失败：${detail}`)
+        console.warn(
+          `[hostdeck] napcat(${this.instance}) 私聊自动回复失败：${detail}`
+        )
       }
       return
     }
@@ -192,18 +209,100 @@ class NapcatWsListener {
       if (!groupId) return
       if (selfId && !isMentioningSelf(event, selfId)) return
       try {
-        await runNapcatAiReply({
-          type: "group",
-          targetId: groupId,
-          instruction: text,
-          send: true,
-        })
+        await runNapcatAiReply(
+          {
+            type: "group",
+            targetId: groupId,
+            instruction: text,
+            send: true,
+          },
+          store,
+          this.instance
+        )
       } catch (error) {
         const detail = error instanceof Error ? error.message : String(error)
-        console.warn(`[hostdeck] napcat 群聊自动回复失败：${detail}`)
+        console.warn(
+          `[hostdeck] napcat(${this.instance}) 群聊自动回复失败：${detail}`
+        )
       }
     }
   }
 }
 
-export const napcatWsListener = new NapcatWsListener()
+class NapcatWsListenerManager {
+  private readonly workers = new Map<string, InstanceWsWorker>()
+  private started = false
+
+  private ensureWorker(instance: string): InstanceWsWorker {
+    const normalized = normalizeNapcatInstance(instance)
+    let worker = this.workers.get(normalized)
+    if (!worker) {
+      worker = new InstanceWsWorker(normalized)
+      this.workers.set(normalized, worker)
+      if (this.started) {
+        worker.start()
+      }
+    }
+    return worker
+  }
+
+  getStatus(instance: string = DEFAULT_NAPCAT_INSTANCE): {
+    wsConnected: boolean
+    wsError: string | null
+  } {
+    const normalized = normalizeNapcatInstance(instance)
+    if (this.started) {
+      return this.ensureWorker(normalized).getStatus()
+    }
+    return (
+      this.workers.get(normalized)?.getStatus() ?? {
+        wsConnected: false,
+        wsError: null,
+      }
+    )
+  }
+
+  start(): void {
+    this.started = true
+    void this.syncWorkers()
+  }
+
+  reload(instance?: string | null): void {
+    if (!this.started) return
+    if (instance) {
+      this.ensureWorker(instance).reload()
+      return
+    }
+    for (const worker of this.workers.values()) {
+      worker.reload()
+    }
+    void this.syncWorkers()
+  }
+
+  stop(): void {
+    this.started = false
+    for (const worker of this.workers.values()) {
+      worker.stop()
+    }
+  }
+
+  private async syncWorkers(): Promise<void> {
+    if (!this.started) return
+    const { instances } = await getNapcatStore()
+      .listInstances()
+      .catch(() => ({
+        instances: [],
+        defaultInstance: DEFAULT_NAPCAT_INSTANCE,
+      }))
+    if (!this.started) return
+    if (instances.length === 0) {
+      this.ensureWorker(DEFAULT_NAPCAT_INSTANCE)
+      return
+    }
+    for (const item of instances) {
+      this.ensureWorker(item.name)
+    }
+  }
+}
+
+export const napcatWsListener = new NapcatWsListenerManager()

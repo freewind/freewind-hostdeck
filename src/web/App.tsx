@@ -315,6 +315,7 @@ const useFeatureNavigation = () => {
         androidTool: undefined,
         iosTab: undefined,
         iosDevice: undefined,
+        napcatInstance: undefined,
       }),
     })
   }
@@ -352,11 +353,17 @@ const useFeatureNavigation = () => {
     })
   }
 
+  const napcatInstance =
+    typeof search.napcatInstance === "string" && search.napcatInstance.trim()
+      ? search.napcatInstance.trim()
+      : undefined
+
   return {
     feature,
     hostParam: search.host,
     networkTab,
     globalPage,
+    napcatInstance,
     canGoBack,
     canGoForward,
     selectFeature,
@@ -373,6 +380,7 @@ export const App = () => {
     hostParam,
     networkTab,
     globalPage,
+    napcatInstance,
     canGoBack,
     canGoForward,
     selectFeature,
@@ -440,6 +448,7 @@ export const App = () => {
         globalPage:
           validTarget === GLOBAL_HOST_ID ? prev.globalPage : undefined,
         piTab: undefined,
+        napcatInstance: undefined,
       }),
     })
   }
@@ -471,6 +480,7 @@ export const App = () => {
         androidTool: undefined,
         iosTab: undefined,
         iosDevice: undefined,
+        napcatInstance: undefined,
       }),
     })
   }
@@ -704,6 +714,39 @@ export const App = () => {
       }}
     />
   )
+
+  const openNapcat = (instance?: string): void => {
+    void navigate({
+      to: ".",
+      search: (prev: AppSearch) => ({
+        ...prev,
+        feature: "napcat",
+        piTab: undefined,
+        mediaTab: undefined,
+        networkTab: undefined,
+        scheduleTab: undefined,
+        selfInspectTab: undefined,
+        androidTab: undefined,
+        androidSerial: undefined,
+        androidTool: undefined,
+        iosTab: undefined,
+        iosDevice: undefined,
+        napcatInstance: instance?.trim() || undefined,
+      }),
+    })
+  }
+
+  const selectNapcatInstance = (instance: string): void => {
+    void navigate({
+      to: ".",
+      replace: true,
+      search: (prev: AppSearch) => ({
+        ...prev,
+        feature: "napcat",
+        napcatInstance: instance.trim() || undefined,
+      }),
+    })
+  }
 
   return (
     <div className="flex h-svh w-full overflow-hidden">
@@ -964,6 +1007,9 @@ export const App = () => {
                       {feature === "chat-export" ? <ChatExportPage /> : null}
                       {feature === "napcat" ? (
                         <NapcatPage
+                          key={effectiveScopedHostId}
+                          instance={napcatInstance}
+                          onSelectInstance={selectNapcatInstance}
                           onOpenDocker={() => selectFeature("docker")}
                         />
                       ) : null}
@@ -987,9 +1033,7 @@ export const App = () => {
                       {feature === "docker" ? <DockerPage /> : null}
                       {feature === "downloads" ? <DownloadsPage /> : null}
                       {feature === "android" ? (
-                        <AndroidPage
-                          onOpenNapcat={() => selectFeature("napcat")}
-                        />
+                        <AndroidPage onOpenNapcat={openNapcat} />
                       ) : null}
                       {feature === "ios" ? <IosPage /> : null}
                       {feature === "database" ? <DatabasePage /> : null}

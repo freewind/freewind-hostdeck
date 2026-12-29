@@ -152,7 +152,7 @@ type OverviewTabProps = {
   onOpenApps: (serial: string | null) => void
   onOpenScrcpy: (serial: string | null) => void
   onOpenTab: (tab: "adb" | "scrcpy" | "avd" | "redroid") => void
-  onOpenNapcat?: () => void
+  onOpenNapcat?: (instance?: string) => void
 }
 
 export const OverviewTab = ({
@@ -754,9 +754,13 @@ export const OverviewTab = ({
       <span className="text-xs text-muted-foreground">—</span>
     )
 
-  const renderNapcatActions = () =>
+  const renderNapcatActions = (container: DockerContainer) =>
     onOpenNapcat ? (
-      <Button size="sm" variant="outline" onClick={onOpenNapcat}>
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={() => onOpenNapcat(container.name)}
+      >
         <Bot />
         控制台
       </Button>
@@ -968,9 +972,13 @@ export const OverviewTab = ({
               ))}
               {filteredNapcatContainers.map((container) => {
                 const running = container.state === "running"
+                const rowStatus =
+                  napcatStatus?.instance === container.name
+                    ? napcatStatus
+                    : null
                 const accountLabel =
-                  napcatStatus?.selfId && running
-                    ? `${napcatStatus.nickname ?? "QQ"} (${napcatStatus.selfId})`
+                  rowStatus?.selfId && running
+                    ? `${rowStatus.nickname ?? "QQ"} (${rowStatus.selfId})`
                     : container.image
                 return (
                   <TableRow key={`napcat:${container.id}`}>
@@ -995,13 +1003,13 @@ export const OverviewTab = ({
                     <TableCell className="w-[1%] whitespace-nowrap">
                       <div className="flex flex-wrap items-center gap-1.5">
                         {renderNapcatStateSplitButton(container)}
-                        {running && napcatStatus ? (
+                        {running && rowStatus ? (
                           <Badge
                             variant={
-                              napcatStatus.connected ? "secondary" : "outline"
+                              rowStatus.connected ? "secondary" : "outline"
                             }
                           >
-                            {napcatStatus.connected
+                            {rowStatus.connected
                               ? "OneBot 在线"
                               : "OneBot 未连"}
                           </Badge>
@@ -1014,7 +1022,7 @@ export const OverviewTab = ({
                         {[
                           "Docker 容器",
                           formatNapcatPorts(container),
-                          napcatStatus?.wsConnected && running
+                          rowStatus?.wsConnected && running
                             ? "WS 监听中"
                             : null,
                         ]
@@ -1023,11 +1031,15 @@ export const OverviewTab = ({
                       </span>
                     </TableCell>
                     <TableCell className="w-[1%] whitespace-nowrap">
-                      {renderNapcatScreenSlot()}
+                      {rowStatus?.webUiUrl ? (
+                        renderNapcatScreenSlot()
+                      ) : (
+                        <span className="text-xs text-muted-foreground">—</span>
+                      )}
                     </TableCell>
                     <TableCell className="w-[1%] whitespace-nowrap">
                       <div className="flex min-w-max justify-end gap-1.5">
-                        {renderNapcatActions()}
+                        {renderNapcatActions(container)}
                       </div>
                     </TableCell>
                   </TableRow>
@@ -1091,9 +1103,11 @@ export const OverviewTab = ({
           ))}
           {filteredNapcatContainers.map((container) => {
             const running = container.state === "running"
+            const rowStatus =
+              napcatStatus?.instance === container.name ? napcatStatus : null
             const accountLabel =
-              napcatStatus?.selfId && running
-                ? `${napcatStatus.nickname ?? "QQ"} (${napcatStatus.selfId})`
+              rowStatus?.selfId && running
+                ? `${rowStatus.nickname ?? "QQ"} (${rowStatus.selfId})`
                 : container.image
             return (
               <Item
@@ -1125,8 +1139,8 @@ export const OverviewTab = ({
                   {["Docker 容器", formatNapcatPorts(container)].join(" · ")}
                 </p>
                 <ItemActions className="flex-wrap gap-1.5">
-                  {napcatStatus?.webUiUrl ? renderNapcatScreenSlot() : null}
-                  {renderNapcatActions()}
+                  {rowStatus?.webUiUrl ? renderNapcatScreenSlot() : null}
+                  {renderNapcatActions(container)}
                 </ItemActions>
               </Item>
             )

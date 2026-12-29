@@ -5,7 +5,11 @@ import type {
   NapcatAiReplyResponse,
 } from "@shared/api-contract"
 import { readNapcatMessages, sendNapcatChatMessage } from "./service"
-import { getNapcatStore, type NapcatStore } from "./store"
+import {
+  getNapcatStore,
+  type NapcatStore,
+  normalizeNapcatInstance,
+} from "./store"
 
 const DEFAULT_SYSTEM_PROMPT =
   "你正在通过 QQ 机器人回复消息。请用自然、简洁、直接的中文回复，只输出要发送的消息正文，不要加引号、前缀或多余解释。"
@@ -37,9 +41,12 @@ const extractFinalError = (event: unknown): string | null => {
 
 export const runNapcatAiReply = async (
   body: NapcatAiReplyBody,
-  store: NapcatStore = getNapcatStore()
+  store: NapcatStore = getNapcatStore(),
+  rawInstance?: string | null
 ): Promise<NapcatAiReplyResponse> => {
-  const settings = store.getSettings()
+  const instance = normalizeNapcatInstance(rawInstance)
+  const container = await store.resolveContainer(instance)
+  const settings = store.getSettings(instance, container)
   const providerId = body.providerId?.trim() || settings.aiProviderId
   const modelId = body.modelId?.trim() || settings.aiModelId
   const rawThinking = (
@@ -56,8 +63,9 @@ export const runNapcatAiReply = async (
   let historyBlock = ""
   try {
     const history = await readNapcatMessages(
-      { type: body.type, targetId: body.targetId, count: 12 },
-      store
+      { instance, type: body.type, targetId: body.targetId, count: 12 },
+      store,
+      instance
     )
     if (history.messages.length > 0) {
       historyBlock = history.messages
@@ -161,7 +169,8 @@ export const runNapcatAiReply = async (
       targetId: body.targetId,
       message: text,
     },
-    store
+    store,
+    instance
   )
   return {
     text,

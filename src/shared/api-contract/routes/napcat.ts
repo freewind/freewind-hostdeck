@@ -10,6 +10,8 @@ import {
   NapcatAiReplyBodySchema,
   NapcatAiReplyResponseSchema,
   NapcatContactsResponseSchema,
+  NapcatInstanceQuerySchema,
+  NapcatInstancesResponseSchema,
   NapcatMessagesQuerySchema,
   NapcatMessagesResponseSchema,
   NapcatSendMessageBodySchema,
@@ -20,10 +22,20 @@ import {
 } from "../schemas/napcat"
 
 export const napcatRoutes = {
+  listNapcatInstances: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.napcatInstances),
+    summary: "获取可用的 NapCat 实例列表",
+    responses: {
+      200: jsonContent(NapcatInstancesResponseSchema, "NapCat 实例列表"),
+      ...commonErrorResponses,
+    },
+  }),
   getNapcatStatus: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.napcatStatus),
     summary: "获取 NapCat OneBot11 连接与在线状态",
+    request: { query: NapcatInstanceQuerySchema },
     responses: {
       200: jsonContent(NapcatStatusResponseSchema, "NapCat 状态"),
       ...commonErrorResponses,
@@ -33,6 +45,7 @@ export const napcatRoutes = {
     method: "get",
     path: toOpenApiPath(ApiPath.napcatSettings),
     summary: "获取 NapCat OneBot11 HTTP 连接配置",
+    request: { query: NapcatInstanceQuerySchema },
     responses: {
       200: jsonContent(NapcatSettingsSchema, "NapCat 配置"),
       ...commonErrorResponses,
@@ -42,7 +55,10 @@ export const napcatRoutes = {
     method: "put",
     path: toOpenApiPath(ApiPath.napcatSettings),
     summary: "更新 NapCat OneBot11 HTTP 连接配置",
-    request: { body: jsonBody(NapcatSettingsUpdateBodySchema) },
+    request: {
+      query: NapcatInstanceQuerySchema,
+      body: jsonBody(NapcatSettingsUpdateBodySchema),
+    },
     responses: {
       200: jsonContent(NapcatSettingsSchema, "已保存配置"),
       ...commonErrorResponses,
@@ -52,6 +68,7 @@ export const napcatRoutes = {
     method: "get",
     path: toOpenApiPath(ApiPath.napcatContacts),
     summary: "获取 QQ 好友与群聊列表",
+    request: { query: NapcatInstanceQuerySchema },
     responses: {
       200: jsonContent(NapcatContactsResponseSchema, "好友与群聊列表"),
       ...errorResponses(409),
@@ -73,7 +90,10 @@ export const napcatRoutes = {
     method: "post",
     path: toOpenApiPath(ApiPath.napcatMessages),
     summary: "通过 NapCat 发送私聊或群聊消息（可供页面或 AI 调用）",
-    request: { body: jsonBody(NapcatSendMessageBodySchema) },
+    request: {
+      query: NapcatInstanceQuerySchema,
+      body: jsonBody(NapcatSendMessageBodySchema),
+    },
     responses: {
       200: jsonContent(NapcatSendMessageResponseSchema, "消息已发送"),
       ...errorResponses(409),
@@ -84,7 +104,10 @@ export const napcatRoutes = {
     method: "post",
     path: toOpenApiPath(ApiPath.napcatAiReply),
     summary: "使用所选 Pi 模型生成 QQ 回复，可选直接发送",
-    request: { body: jsonBody(NapcatAiReplyBodySchema) },
+    request: {
+      query: NapcatInstanceQuerySchema,
+      body: jsonBody(NapcatAiReplyBodySchema),
+    },
     responses: {
       200: jsonContent(NapcatAiReplyResponseSchema, "AI 回复结果"),
       ...errorResponses(404, 409),

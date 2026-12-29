@@ -555,6 +555,7 @@ export const ApiPath = {
   androidActionRun: `${API_BASE}/android/actions/:id/run`,
   androidActionRuns: `${API_BASE}/android/actions/runs`,
   /** NapCat OneBot11 机器人控制台：状态、配置、好友/群聊、消息历史与发送。 */
+  napcatInstances: `${API_BASE}/napcat/instances`,
   napcatStatus: `${API_BASE}/napcat/status`,
   napcatSettings: `${API_BASE}/napcat/settings`,
   napcatContacts: `${API_BASE}/napcat/contacts`,

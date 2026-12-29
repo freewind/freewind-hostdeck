@@ -541,7 +541,11 @@ const parseCreateDraft = (
   }
 }
 
-export const ColimaTab = ({ onOpenNapcat }: { onOpenNapcat?: () => void }) => {
+export const ColimaTab = ({
+  onOpenNapcat,
+}: {
+  onOpenNapcat?: (instance?: string) => void
+}) => {
   const qc = useQueryClient()
   const isDesktop = useIsDesktop()
 
@@ -888,7 +892,11 @@ export const ColimaTab = ({ onOpenNapcat }: { onOpenNapcat?: () => void }) => {
     return (
       <>
         {isNapcat && onOpenNapcat ? (
-          <Button size="sm" variant="outline" onClick={onOpenNapcat}>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => onOpenNapcat(container.name)}
+          >
             <Bot />
             控制台
           </Button>
