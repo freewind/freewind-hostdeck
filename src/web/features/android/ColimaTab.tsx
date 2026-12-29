@@ -1,3 +1,4 @@
+import { SplitButton } from "@freewind-ui/components/split-button"
 import {
   Alert,
   AlertDescription,
@@ -30,6 +31,13 @@ import {
   DialogTitle,
 } from "@freewind-ui/primitives/dialog"
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@freewind-ui/primitives/dropdown-menu"
+import {
   Empty,
   EmptyDescription,
   EmptyHeader,
@@ -44,6 +52,13 @@ import {
   ItemTitle,
 } from "@freewind-ui/primitives/item"
 import { Label } from "@freewind-ui/primitives/label"
+import {
+  Popover,
+  PopoverContent,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@freewind-ui/primitives/popover"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { Switch } from "@freewind-ui/primitives/switch"
 import {
@@ -84,9 +99,16 @@ import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import { useTaskAction } from "@web/hooks/use-task-action"
 import {
   Bot,
+  Box,
+  Check,
   Container,
+  Cpu,
   Download,
   FileText,
+  HardDrive,
+  Layers,
+  MemoryStick,
+  MoreHorizontal,
   Play,
   Plus,
   Power,
@@ -107,18 +129,18 @@ import {
 const NAPCAT_IMAGE = "mlikiowa/napcat-docker:v4.18.42"
 
 const RESTART_LABELS: Record<DockerRestartPolicy, string> = {
-  no: "不自动重启",
-  always: "总是重启",
-  "unless-stopped": "除非手动停止",
-  "on-failure": "失败时重启",
+  no: "不自启",
+  always: "总是自启",
+  "unless-stopped": "开机自启",
+  "on-failure": "仅崩溃重启",
 }
 
 const RESTART_DESCRIPTIONS: Record<DockerRestartPolicy, string> = {
-  no: "容器退出或宿主机重启后不会自动启动。",
+  no: "不会自动启动，需要手动点「启动」。",
   "unless-stopped":
-    "推荐常驻服务：随 Colima 开机自启、崩溃重启，手动停止后除外。",
-  always: "无论是否手动停止，随 Colima 启动或退出后都会自动拉起。",
-  "on-failure": "仅在进程以非 0 状态码退出时自动重启，不代表开机自启。",
+    "推荐：重启电脑或崩溃后自动启动；你手动点「停止」后就保持停止。",
+  always: "重启电脑或容器退出后都会自动启动，即使之前手动停止过。",
+  "on-failure": "只有报错退出时才重启，开机不会自动启动。",
 }
 
 const STATE_LABELS: Record<DockerContainer["state"], string> = {
@@ -143,6 +165,98 @@ const formatPorts = (container: DockerContainer): string => {
         : `${p.containerPort}/${p.protocol}`
     )
     .join(" · ")
+}
+
+const renderMountsPopover = (container: DockerContainer) => {
+  if (container.mounts.length === 0) {
+    return <span className="text-xs text-muted-foreground">—</span>
+  }
+  return (
+    <Popover>
+      <PopoverTrigger
+        render={
+          <button
+            type="button"
+            className="cursor-pointer underline decoration-dotted underline-offset-4 hover:text-foreground"
+          >
+            {container.mounts.length} 个目录
+          </button>
+        }
+      />
+      <PopoverContent align="end" className="w-96 max-w-[90vw]">
+        <PopoverHeader>
+          <PopoverTitle>挂载目录（{container.name}）</PopoverTitle>
+        </PopoverHeader>
+        <div className="mt-2 flex max-h-72 flex-col gap-2 overflow-y-auto">
+          {container.mounts.map((mount) => (
+            <div
+              key={`${mount.source}:${mount.destination}`}
+              className="flex flex-col gap-0.5 rounded-md border p-2 text-xs"
+            >
+              <div className="flex items-center gap-1.5">
+                <Badge variant="outline">{mount.type}</Badge>
+                {mount.readOnly ? (
+                  <Badge variant="secondary">只读</Badge>
+                ) : null}
+              </div>
+              <p className="font-mono break-all">
+                <span className="text-muted-foreground">宿主机：</span>
+                {mount.source}
+              </p>
+              <p className="font-mono break-all">
+                <span className="text-muted-foreground">容器内：</span>
+                {mount.destination}
+              </p>
+            </div>
+          ))}
+        </div>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+const shortMemory = (usage: string): string =>
+  usage.split("/")[0]?.trim() || usage
+
+const renderResourceBadges = (container: DockerContainer) => {
+  const hasAny =
+    container.cpuPercent !== null ||
+    container.memoryUsage !== null ||
+    container.diskSize !== null
+  if (!hasAny) {
+    return <span className="text-xs text-muted-foreground">—</span>
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-xs text-muted-foreground">
+      {container.cpuPercent ? (
+        <span
+          title="CPU 使用率"
+          className="inline-flex items-center gap-1 whitespace-nowrap"
+        >
+          <Cpu className="size-3.5 shrink-0" />
+          {container.cpuPercent}
+        </span>
+      ) : null}
+      {container.memoryUsage ? (
+        <span
+          title={`内存占用：${container.memoryUsage}`}
+          className="inline-flex items-center gap-1 whitespace-nowrap"
+        >
+          <MemoryStick className="size-3.5 shrink-0" />
+          {shortMemory(container.memoryUsage)}
+        </span>
+      ) : null}
+      {container.diskSize ? (
+        <span
+          title="容器可写层磁盘占用（不含挂载目录与只读镜像层）"
+          className="inline-flex items-center gap-1 whitespace-nowrap"
+        >
+          <HardDrive className="size-3.5 shrink-0" />
+          {container.diskSize}
+        </span>
+      ) : null}
+    </div>
+  )
 }
 
 const imageCategory = (image: DockerImage): string | null => {
@@ -332,10 +446,11 @@ export const ColimaTab = ({ onOpenNapcat }: { onOpenNapcat?: () => void }) => {
   const [pullImageRef, setPullImageRef] = useState("")
   const [pullError, setPullError] = useState<string | null>(null)
 
-  const [policyFor, setPolicyFor] = useState<DockerContainer | null>(null)
-  const [selectedPolicy, setSelectedPolicy] =
-    useState<DockerRestartPolicy>("unless-stopped")
   const [removeFor, setRemoveFor] = useState<DockerContainer | null>(null)
+  const [pendingStateAction, setPendingStateAction] = useState<{
+    container: DockerContainer
+    action: "start" | "stop" | "restart"
+  } | null>(null)
   const [logFor, setLogFor] = useState<DockerContainer | null>(null)
   const logsQuery = useAndroidColimaContainerLogs(logFor?.id ?? null)
 
@@ -416,11 +531,9 @@ export const ColimaTab = ({ onOpenNapcat }: { onOpenNapcat?: () => void }) => {
     onCompleted: (res) => {
       invalidateAll()
       toast.success(res.message)
-      setPolicyFor(null)
     },
     onAccepted: () => {
       invalidateAll()
-      setPolicyFor(null)
     },
   })
 
@@ -487,6 +600,42 @@ export const ColimaTab = ({ onOpenNapcat }: { onOpenNapcat?: () => void }) => {
     () => new Set(images.map((img) => `${img.repository}:${img.tag}`)),
     [images]
   )
+  const imageGroups = useMemo(() => {
+    const byImage = new Map<string, DockerContainer[]>()
+    const orphans: DockerContainer[] = []
+    for (const container of containers) {
+      if (localImageRefs.has(container.image)) {
+        const list = byImage.get(container.image) ?? []
+        list.push(container)
+        byImage.set(container.image, list)
+      } else {
+        orphans.push(container)
+      }
+    }
+    const groups: {
+      key: string
+      ref: string
+      image: DockerImage | null
+      containers: DockerContainer[]
+    }[] = images.map((image) => {
+      const ref = `${image.repository}:${image.tag}`
+      return {
+        key: `${image.id}:${ref}`,
+        ref,
+        image,
+        containers: byImage.get(ref) ?? [],
+      }
+    })
+    if (orphans.length > 0) {
+      groups.push({
+        key: "__orphans__",
+        ref: "其他镜像 / 已移除标签",
+        image: null,
+        containers: orphans,
+      })
+    }
+    return groups
+  }, [images, containers, localImageRefs])
   const busy =
     colimaAction.busy ||
     autoStartMutation.isPending ||
@@ -511,8 +660,95 @@ export const ColimaTab = ({ onOpenNapcat }: { onOpenNapcat?: () => void }) => {
     void createAction.run(parsed.body)
   }
 
-  const renderContainerActions = (container: DockerContainer) => {
+  const renderStateSplitButton = (container: DockerContainer) => {
     const running = container.state === "running"
+    return (
+      <SplitButton
+        size="sm"
+        variant={running ? "default" : "secondary"}
+        disabled={busy}
+        menuClassName="w-max min-w-24"
+        menuAriaLabel={`切换容器 ${container.name} 状态`}
+        menu={
+          running ? (
+            <>
+              <DropdownMenuItem
+                onClick={() =>
+                  setPendingStateAction({ container, action: "restart" })
+                }
+              >
+                <RotateCw />
+                重启
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                variant="destructive"
+                onClick={() =>
+                  setPendingStateAction({ container, action: "stop" })
+                }
+              >
+                <Square />
+                停止
+              </DropdownMenuItem>
+            </>
+          ) : (
+            <DropdownMenuItem
+              onClick={() =>
+                setPendingStateAction({ container, action: "start" })
+              }
+            >
+              <Play />
+              启动
+            </DropdownMenuItem>
+          )
+        }
+      >
+        {STATE_LABELS[container.state]}
+      </SplitButton>
+    )
+  }
+
+  const renderRestartPolicySplitButton = (container: DockerContainer) => (
+    <SplitButton
+      size="sm"
+      variant={
+        isAutoStartPolicy(container.restartPolicy) ? "secondary" : "outline"
+      }
+      disabled={busy}
+      menuAlign="start"
+      menuClassName="w-64"
+      menuAriaLabel={`修改容器 ${container.name} 自启策略`}
+      menu={DOCKER_RESTART_POLICIES.map((policy) => {
+        const active = container.restartPolicy === policy
+        return (
+          <DropdownMenuItem
+            key={policy}
+            className="flex flex-col items-start gap-0.5 py-1.5"
+            onClick={() => {
+              if (active) return
+              void policyAction.run({
+                containerId: container.id,
+                restartPolicy: policy,
+              })
+            }}
+          >
+            <div className="flex w-full items-center gap-1.5">
+              <span className="text-xs font-medium">
+                {RESTART_LABELS[policy]}
+              </span>
+              {active ? <Check className="ml-auto size-3.5" /> : null}
+            </div>
+            <span className="whitespace-normal text-[11px] font-normal text-muted-foreground">
+              {RESTART_DESCRIPTIONS[policy]}
+            </span>
+          </DropdownMenuItem>
+        )
+      })}
+    >
+      {RESTART_LABELS[container.restartPolicy]}
+    </SplitButton>
+  )
+
+  const renderContainerActions = (container: DockerContainer) => {
     const isNapcat = container.name.toLowerCase().startsWith("napcat")
     return (
       <>
@@ -522,82 +758,34 @@ export const ColimaTab = ({ onOpenNapcat }: { onOpenNapcat?: () => void }) => {
             控制台
           </Button>
         ) : null}
-        {running ? (
-          <>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={busy}
-              onClick={() =>
-                void containerAction.run({
-                  containerId: container.id,
-                  action: "restart",
-                })
-              }
-            >
-              <RotateCw />
-              重启
-            </Button>
-            <Button
-              size="sm"
-              variant="destructive"
-              disabled={busy}
-              onClick={() =>
-                void containerAction.run({
-                  containerId: container.id,
-                  action: "stop",
-                })
-              }
-            >
-              <Square />
-              停止
-            </Button>
-          </>
-        ) : (
-          <Button
-            size="sm"
-            disabled={busy}
-            onClick={() =>
-              void containerAction.run({
-                containerId: container.id,
-                action: "start",
-              })
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                size="sm"
+                variant="outline"
+                aria-label={`更多 ${container.name} 操作`}
+                disabled={busy}
+              >
+                <MoreHorizontal />
+              </Button>
             }
-          >
-            <Play />
-            启动
-          </Button>
-        )}
-        <Button
-          size="sm"
-          variant={
-            isAutoStartPolicy(container.restartPolicy) ? "secondary" : "outline"
-          }
-          disabled={busy}
-          onClick={() => {
-            setSelectedPolicy(container.restartPolicy)
-            setPolicyFor(container)
-          }}
-        >
-          自启
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => setLogFor(container)}
-        >
-          <FileText />
-          日志
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          aria-label={`删除容器 ${container.name}`}
-          disabled={busy}
-          onClick={() => setRemoveFor(container)}
-        >
-          <Trash2 />
-        </Button>
+          />
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onClick={() => setLogFor(container)}>
+              <FileText />
+              查看日志
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              variant="destructive"
+              onClick={() => setRemoveFor(container)}
+            >
+              <Trash2 />
+              删除容器
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </>
     )
   }
@@ -605,7 +793,7 @@ export const ColimaTab = ({ onOpenNapcat }: { onOpenNapcat?: () => void }) => {
   if (overviewQuery.isPending) {
     return (
       <div className="flex flex-col gap-3">
-        <Skeleton className="h-28" />
+        <Skeleton className="h-14" />
         <Skeleton className="h-36" />
       </div>
     )
@@ -615,7 +803,7 @@ export const ColimaTab = ({ onOpenNapcat }: { onOpenNapcat?: () => void }) => {
     draft.image.trim().length > 0 && !localImageRefs.has(draft.image.trim())
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3">
       {overviewQuery.error ? (
         <Alert variant="destructive">
           <AlertTitle>读取 Colima 状态失败</AlertTitle>
@@ -623,349 +811,284 @@ export const ColimaTab = ({ onOpenNapcat }: { onOpenNapcat?: () => void }) => {
         </Alert>
       ) : null}
 
-      <Card>
-        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <Container className="size-4" />
-            <CardTitle className="text-base">Colima 容器运行时</CardTitle>
-            <Badge variant={colima?.running ? "default" : "secondary"}>
-              {colima?.installed
-                ? colima.running
-                  ? "运行中"
-                  : "未运行"
-                : "未安装"}
-            </Badge>
-            {colima?.arch ? (
-              <Badge variant="outline">{colima.arch}</Badge>
-            ) : null}
-            {overview?.version ? (
-              <Badge variant="outline">Docker {overview.version}</Badge>
-            ) : null}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {colima?.running ? (
-              <>
-                <Button
-                  size="sm"
-                  disabled={busy}
-                  onClick={() => openCreate(buildNapcatDraft(containers))}
-                >
-                  <Bot />
-                  新建 QQ 机器人
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => openCreate(blankDraft())}
-                >
-                  <Plus />
-                  新建容器
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => {
-                    setPullError(null)
-                    setPullImageRef("")
-                    setPullOpen(true)
-                  }}
-                >
-                  <Download />
-                  拉取镜像
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => setVmConfirm("restart")}
-                >
-                  <RotateCw />
-                  重启
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => setVmConfirm("stop")}
-                >
-                  <Power />
-                  停止
-                </Button>
-              </>
-            ) : colima?.installed ? (
-              <Button
-                size="sm"
-                disabled={busy}
-                onClick={() => void colimaAction.run({ action: "start" })}
-              >
-                <Play />
-                启动 Colima
-              </Button>
-            ) : null}
-          </div>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-2 text-xs">
-          <div className="flex flex-wrap gap-x-6 gap-y-1 text-muted-foreground">
-            <span>
-              容器：{overview?.containers.total ?? 0}（运行{" "}
-              {overview?.containers.running ?? 0}）
-            </span>
-            <span>镜像：{overview?.images.total ?? 0}</span>
-            <span>
-              镜像占用：{formatBytes(overview?.images.sizeBytes ?? 0)}
-            </span>
-          </div>
+      {/* 顶部单条状态栏：去冗余文案，只留状态、自启开关与高频动作 */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Container className="size-4 shrink-0" />
+          <span className="font-medium">Colima</span>
+          <Badge variant={colima?.running ? "default" : "secondary"}>
+            {colima?.installed
+              ? colima.running
+                ? "运行中"
+                : "未运行"
+              : "未安装"}
+          </Badge>
+          <span className="text-xs text-muted-foreground">
+            {[
+              colima?.arch,
+              overview?.version ? `Docker ${overview.version}` : null,
+              `${overview?.images.total ?? 0} 镜像`,
+              `${overview?.containers.total ?? 0} 容器`,
+              overview?.images.sizeBytes
+                ? formatBytes(overview.images.sizeBytes)
+                : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
           {colima?.autoStart !== null && colima?.autoStart !== undefined ? (
-            <div className="flex items-center justify-between gap-2 rounded-md border px-3 py-2">
-              <div className="min-w-0">
-                <Label
-                  htmlFor="android-colima-autostart"
-                  className="text-xs font-medium"
-                >
-                  Colima 开机自启（sh.brew.colima）
-                </Label>
-                <p className="text-[11px] text-muted-foreground">
-                  登录后自动启动 Colima；搭配容器「除非手动停止 /
-                  总是重启」即可常驻挂机。
-                </p>
-              </div>
+            <label
+              htmlFor="android-colima-autostart"
+              className="flex cursor-pointer items-center gap-1.5 pr-1 text-xs text-muted-foreground"
+            >
+              <span>开机自启</span>
               <Switch
                 id="android-colima-autostart"
                 checked={colima.autoStart}
                 disabled={busy}
                 onCheckedChange={(enabled) => autoStartMutation.mutate(enabled)}
               />
-            </div>
+            </label>
           ) : null}
-          <p className="text-muted-foreground">
-            Colima 是本机通用 Docker 容器运行时（NapCat QQ
-            机器人等常驻服务运行在这里），与运行安卓容器的 Lima Redroid VM
-            相互独立。
-          </p>
-        </CardContent>
-      </Card>
-
-      <section className="flex flex-col gap-2">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-medium">容器（{containers.length}）</h3>
-        </div>
-        {!colima?.running ? (
-          <Empty>
-            <EmptyHeader>
-              <EmptyTitle>Colima 当前未运行</EmptyTitle>
-              <EmptyDescription>
-                启动 Colima 后即可查看、创建并管理容器与镜像。
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        ) : containers.length === 0 ? (
-          <Empty>
-            <EmptyHeader>
-              <EmptyTitle>暂无容器</EmptyTitle>
-              <EmptyDescription>
-                可点击「新建 QQ
-                机器人」一键用模板创建，或点击「新建容器」创建通用常驻实例。
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        ) : isDesktop ? (
-          <div className="min-w-0 overflow-x-auto rounded-lg border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>容器</TableHead>
-                  <TableHead className="w-[1%] whitespace-nowrap">
-                    状态
-                  </TableHead>
-                  <TableHead className="w-[1%] whitespace-nowrap">
-                    自启策略
-                  </TableHead>
-                  <TableHead>端口</TableHead>
-                  <TableHead className="w-[1%] whitespace-nowrap">
-                    挂载
-                  </TableHead>
-                  <TableHead className="w-[1%] whitespace-nowrap text-right">
-                    操作
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {containers.map((container) => (
-                  <TableRow key={container.id}>
-                    <TableCell>
-                      <div className="min-w-0">
-                        <div className="truncate font-medium">
-                          {container.name}
-                        </div>
-                        <div className="truncate font-mono text-xs text-muted-foreground">
-                          {container.image}
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell className="w-[1%] whitespace-nowrap">
-                      <Badge
-                        variant={
-                          container.state === "running"
-                            ? "default"
-                            : "secondary"
-                        }
-                      >
-                        {STATE_LABELS[container.state]}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="w-[1%] whitespace-nowrap">
-                      <Badge
-                        variant={
-                          isAutoStartPolicy(container.restartPolicy)
-                            ? "secondary"
-                            : "outline"
-                        }
-                      >
-                        {RESTART_LABELS[container.restartPolicy]}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="font-mono text-xs text-muted-foreground">
-                      {formatPorts(container)}
-                    </TableCell>
-                    <TableCell className="w-[1%] whitespace-nowrap text-xs text-muted-foreground">
-                      {container.mounts.length} 个
-                    </TableCell>
-                    <TableCell className="w-[1%] whitespace-nowrap">
-                      <div className="flex min-w-max justify-end gap-1.5">
-                        {renderContainerActions(container)}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        ) : (
-          <ItemGroup className="min-w-0">
-            {containers.map((container) => (
-              <Item
-                key={container.id}
-                variant="outline"
-                className="min-w-0 flex-col items-stretch gap-2 overflow-hidden"
+          {colima?.running ? (
+            <>
+              <Button
+                size="sm"
+                disabled={busy}
+                onClick={() => openCreate(blankDraft())}
               >
-                <div className="flex min-w-0 items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <ItemTitle className="truncate">{container.name}</ItemTitle>
-                    <ItemDescription className="truncate font-mono text-xs">
-                      {container.image}
-                    </ItemDescription>
-                  </div>
-                  <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
-                    <Badge
-                      variant={
-                        container.state === "running" ? "default" : "secondary"
-                      }
+                <Plus />
+                新建容器
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  setPullError(null)
+                  setPullImageRef("")
+                  setPullOpen(true)
+                }}
+              >
+                <Download />
+                拉取镜像
+              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      aria-label="更多 Colima 操作"
+                      disabled={busy}
                     >
-                      {STATE_LABELS[container.state]}
-                    </Badge>
-                    <Badge
-                      variant={
-                        isAutoStartPolicy(container.restartPolicy)
-                          ? "secondary"
-                          : "outline"
-                      }
-                    >
-                      {RESTART_LABELS[container.restartPolicy]}
-                    </Badge>
-                  </div>
-                </div>
-                <p className="font-mono text-xs text-muted-foreground">
-                  {formatPorts(container)} · 挂载 {container.mounts.length} 个
-                </p>
-                <ItemActions className="flex-wrap gap-1.5">
-                  {renderContainerActions(container)}
-                </ItemActions>
-              </Item>
-            ))}
-          </ItemGroup>
-        )}
-      </section>
+                      <MoreHorizontal />
+                    </Button>
+                  }
+                />
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem
+                    onClick={() => openCreate(buildNapcatDraft(containers))}
+                  >
+                    <Bot />
+                    新建 QQ 机器人（模板）
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => setVmConfirm("restart")}>
+                    <RotateCw />
+                    重启 Colima
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onClick={() => setVmConfirm("stop")}
+                  >
+                    <Power />
+                    停止 Colima
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </>
+          ) : colima?.installed ? (
+            <Button
+              size="sm"
+              disabled={busy}
+              onClick={() => void colimaAction.run({ action: "start" })}
+            >
+              <Play />
+              启动 Colima
+            </Button>
+          ) : null}
+        </div>
+      </div>
 
-      {colima?.running ? (
-        <section className="flex flex-col gap-2">
-          <h3 className="text-sm font-medium">本地镜像（{images.length}）</h3>
-          {images.length === 0 ? (
-            <p className="text-xs text-muted-foreground">
-              暂无本地镜像，可点击上方「拉取镜像」。
-            </p>
-          ) : (
-            <div className="min-w-0 overflow-x-auto rounded-lg border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>镜像</TableHead>
-                    <TableHead className="w-[1%] whitespace-nowrap">
-                      分类
-                    </TableHead>
-                    <TableHead className="w-[1%] whitespace-nowrap">
-                      大小
-                    </TableHead>
-                    <TableHead className="w-[1%] whitespace-nowrap">
-                      引用容器
-                    </TableHead>
-                    <TableHead className="w-[1%] whitespace-nowrap text-right">
-                      操作
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {images.map((image) => {
-                    const ref = `${image.repository}:${image.tag}`
-                    const category = imageCategory(image)
-                    return (
-                      <TableRow key={`${image.id}:${ref}`}>
-                        <TableCell className="font-mono text-xs">
-                          {ref}
-                        </TableCell>
-                        <TableCell className="w-[1%] whitespace-nowrap">
-                          {category ? (
-                            <Badge variant="secondary">{category}</Badge>
-                          ) : (
-                            <Badge variant="outline">通用</Badge>
-                          )}
-                        </TableCell>
-                        <TableCell className="w-[1%] whitespace-nowrap text-xs text-muted-foreground">
-                          {formatBytes(image.sizeBytes)}
-                        </TableCell>
-                        <TableCell className="w-[1%] whitespace-nowrap text-xs text-muted-foreground">
-                          {image.containers}
-                        </TableCell>
-                        <TableCell className="w-[1%] whitespace-nowrap text-right">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={busy}
-                            onClick={() =>
-                              openCreate(
-                                ref.toLowerCase().includes("napcat")
-                                  ? {
-                                      ...buildNapcatDraft(containers),
-                                      image: ref,
-                                    }
-                                  : blankDraft(ref)
-                              )
-                            }
-                          >
-                            <Plus />
-                            创建容器
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </section>
-      ) : null}
+      {/* 按「镜像 → 所属容器」层级分组展示 */}
+      {!colima?.running ? (
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>Colima 当前未运行</EmptyTitle>
+            <EmptyDescription>
+              点击右上角「启动 Colima」后即可查看并管理镜像与容器。
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      ) : imageGroups.length === 0 ? (
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>暂无本地镜像与容器</EmptyTitle>
+            <EmptyDescription>
+              点击「拉取镜像」或「新建容器」开始创建常驻实例。
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      ) : (
+        <div className="flex flex-col gap-3">
+          {imageGroups.map((group) => {
+            const category = group.image ? imageCategory(group.image) : null
+            return (
+              <Card key={group.key} className="overflow-hidden py-0">
+                <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 border-b bg-muted/30 px-3 py-2">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    <Layers className="size-3.5 shrink-0 text-muted-foreground" />
+                    <span className="text-xs text-muted-foreground">镜像</span>
+                    <CardTitle className="truncate font-mono text-xs font-medium">
+                      {group.ref}
+                    </CardTitle>
+                    {category ? (
+                      <Badge variant="secondary">{category}</Badge>
+                    ) : null}
+                    {group.image ? (
+                      <span
+                        title="镜像占用磁盘空间"
+                        className="inline-flex items-center gap-1 text-xs text-muted-foreground"
+                      >
+                        <HardDrive className="size-3.5 shrink-0" />
+                        {formatBytes(group.image.sizeBytes)}
+                      </span>
+                    ) : null}
+                  </div>
+                  {group.image ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() =>
+                        openCreate(
+                          group.ref.toLowerCase().includes("napcat")
+                            ? {
+                                ...buildNapcatDraft(containers),
+                                image: group.ref,
+                              }
+                            : blankDraft(group.ref)
+                        )
+                      }
+                    >
+                      <Plus />
+                      创建容器
+                    </Button>
+                  ) : null}
+                </CardHeader>
+                <CardContent className="p-0">
+                  {group.containers.length === 0 ? (
+                    <p className="px-3 py-3 text-xs text-muted-foreground">
+                      该镜像下暂无容器。
+                    </p>
+                  ) : isDesktop ? (
+                    <div className="min-w-0 overflow-x-auto">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead className="pl-6">容器</TableHead>
+                            <TableHead className="w-[1%] whitespace-nowrap">
+                              状态
+                            </TableHead>
+                            <TableHead className="w-[1%] whitespace-nowrap">
+                              自启策略
+                            </TableHead>
+                            <TableHead className="w-[1%] whitespace-nowrap">
+                              资源
+                            </TableHead>
+                            <TableHead>端口</TableHead>
+                            <TableHead className="w-[1%] whitespace-nowrap">
+                              挂载
+                            </TableHead>
+                            <TableHead className="w-[1%] whitespace-nowrap text-right">
+                              操作
+                            </TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {group.containers.map((container) => (
+                            <TableRow key={container.id}>
+                              <TableCell className="pl-6 font-medium">
+                                <div className="flex items-center gap-2">
+                                  <Box className="size-3.5 shrink-0 text-muted-foreground" />
+                                  <span>{container.name}</span>
+                                </div>
+                              </TableCell>
+                              <TableCell className="w-[1%] whitespace-nowrap">
+                                {renderStateSplitButton(container)}
+                              </TableCell>
+                              <TableCell className="w-[1%] whitespace-nowrap">
+                                {renderRestartPolicySplitButton(container)}
+                              </TableCell>
+                              <TableCell className="w-[1%] whitespace-nowrap">
+                                {renderResourceBadges(container)}
+                              </TableCell>
+                              <TableCell className="font-mono text-xs text-muted-foreground">
+                                {formatPorts(container)}
+                              </TableCell>
+                              <TableCell className="w-[1%] whitespace-nowrap text-xs text-muted-foreground">
+                                {renderMountsPopover(container)}
+                              </TableCell>
+                              <TableCell className="w-[1%] whitespace-nowrap">
+                                <div className="flex min-w-max justify-end gap-1.5">
+                                  {renderContainerActions(container)}
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  ) : (
+                    <ItemGroup className="min-w-0 divide-y">
+                      {group.containers.map((container) => (
+                        <Item
+                          key={container.id}
+                          className="min-w-0 flex-col items-stretch gap-2 rounded-none border-0 px-3 py-2.5"
+                        >
+                          <div className="flex min-w-0 items-center justify-between gap-2">
+                            <ItemTitle className="flex items-center gap-1.5 truncate">
+                              <Box className="size-3.5 shrink-0 text-muted-foreground" />
+                              <span className="truncate">{container.name}</span>
+                            </ItemTitle>
+                            <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
+                              {renderStateSplitButton(container)}
+                              {renderRestartPolicySplitButton(container)}
+                            </div>
+                          </div>
+                          <ItemDescription className="flex flex-wrap items-center gap-1.5 font-mono text-xs">
+                            <span>{formatPorts(container)}</span>
+                            <span>·</span>
+                            {renderMountsPopover(container)}
+                          </ItemDescription>
+                          {renderResourceBadges(container)}
+                          <ItemActions className="flex-wrap gap-1.5">
+                            {renderContainerActions(container)}
+                          </ItemActions>
+                        </Item>
+                      ))}
+                    </ItemGroup>
+                  )}
+                </CardContent>
+              </Card>
+            )
+          })}
+        </div>
+      )}
 
       {/* 新建容器对话框（含模板预设） */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
@@ -1313,71 +1436,52 @@ export const ColimaTab = ({ onOpenNapcat }: { onOpenNapcat?: () => void }) => {
         </DialogContent>
       </Dialog>
 
-      {/* 修改自启策略 */}
-      <Dialog
-        open={policyFor !== null}
+      {/* 容器启停 / 重启确认 */}
+      <AlertDialog
+        open={pendingStateAction !== null}
         onOpenChange={(open) => {
-          if (!open && !policyAction.busy) setPolicyFor(null)
+          if (!open && !containerAction.busy) setPendingStateAction(null)
         }}
       >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>容器自启策略</DialogTitle>
-            <DialogDescription>
-              容器：{policyFor?.name ?? "—"}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col gap-2">
-            {DOCKER_RESTART_POLICIES.map((policy) => (
-              <button
-                key={policy}
-                type="button"
-                onClick={() => setSelectedPolicy(policy)}
-                className={`flex flex-col gap-0.5 rounded-md border px-3 py-2 text-left transition-colors ${
-                  selectedPolicy === policy
-                    ? "border-primary bg-primary/5"
-                    : "hover:bg-muted/60"
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-medium">
-                    {RESTART_LABELS[policy]}
-                  </span>
-                  <span className="font-mono text-[11px] text-muted-foreground">
-                    {policy}
-                  </span>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  {RESTART_DESCRIPTIONS[policy]}
-                </p>
-              </button>
-            ))}
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              disabled={policyAction.busy}
-              onClick={() => setPolicyFor(null)}
-            >
-              取消
-            </Button>
-            <Button
-              disabled={
-                policyAction.busy || policyFor?.restartPolicy === selectedPolicy
-              }
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {pendingStateAction?.action === "start"
+                ? `启动容器 ${pendingStateAction.container.name}？`
+                : pendingStateAction?.action === "restart"
+                  ? `重启容器 ${pendingStateAction.container.name}？`
+                  : `停止容器 ${pendingStateAction?.container.name}？`}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {pendingStateAction?.action === "start"
+                ? "将启动该容器并恢复其端口服务。"
+                : pendingStateAction?.action === "restart"
+                  ? "重启期间服务会短暂中断，挂载目录数据不会丢失。"
+                  : "停止后服务将不可用，直到你再次手动启动。"}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction
               onClick={() => {
-                if (!policyFor) return
-                void policyAction.run({
-                  containerId: policyFor.id,
-                  restartPolicy: selectedPolicy,
+                if (!pendingStateAction) return
+                const { container, action } = pendingStateAction
+                setPendingStateAction(null)
+                void containerAction.run({
+                  containerId: container.id,
+                  action,
                 })
               }}
             >
-              保存策略
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+              {pendingStateAction?.action === "start"
+                ? "启动容器"
+                : pendingStateAction?.action === "restart"
+                  ? "重启容器"
+                  : "停止容器"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* 删除容器确认 */}
       <AlertDialog

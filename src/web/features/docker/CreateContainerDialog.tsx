@@ -385,7 +385,7 @@ export const CreateContainerDialog = (props: CreateContainerDialogProps) => {
             </Combobox>
             <FieldDescription>
               想让容器像系统服务一样随 Docker/Colima
-              开机自启并崩溃拉起，请选择「除非手动停止」或「总是重启」。
+              开机自启并崩溃拉起，请选择「开机自启」或「总是自启」。
             </FieldDescription>
           </Field>
 

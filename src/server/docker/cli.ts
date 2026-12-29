@@ -475,13 +475,52 @@ export const parseInspectedContainers = (
   })
 }
 
+export type ContainerStatsSummary = {
+  id: string
+  name: string
+  cpuPercent: string | null
+  memoryUsage: string | null
+}
+
+/** 解析 docker stats --no-stream --format json 输出（逐行 JSON）。 */
+export const parseContainerStats = (text: string): ContainerStatsSummary[] =>
+  parseJsonLines(text).map((line) => {
+    const item = asRecord(line)
+    const cpu = asText(item.CPUPerc).trim()
+    const mem = asText(item.MemUsage).trim()
+    return {
+      id: asText(item.ID).trim(),
+      name: asText(item.Name).trim(),
+      cpuPercent: cpu.length > 0 ? cpu : null,
+      memoryUsage: mem.length > 0 ? mem : null,
+    }
+  })
+
+/** 解析 docker ps -a -s --format json 的 Size 字段（只取可写层大小，去掉 virtual 镜像层）。 */
+export const parseContainerSizes = (text: string): Map<string, string> => {
+  const map = new Map<string, string>()
+  for (const line of parseJsonLines(text)) {
+    const item = asRecord(line)
+    const rawSize = asText(item.Size).trim()
+    const writable = rawSize.split(" (virtual")[0]?.trim() ?? ""
+    if (!writable) continue
+    const id = asText(item.ID).trim()
+    const name = asText(item.Names).trim()
+    if (id) map.set(id, writable)
+    if (name) map.set(name, writable)
+  }
+  return map
+}
+
 /**
- * 合并 inspect（结构化）与 ps（Status 文本、名称兜底）。
+ * 合并 inspect（结构化）与 ps（Status 文本、名称兜底）以及可选的实时 stats / 可写层大小。
  * ps 给的是短 id，inspect 给完整 id，所以按前缀匹配。
  */
 export const mergeContainers = (
   inspected: InspectedContainer[],
-  summaries: PsContainerSummary[]
+  summaries: PsContainerSummary[],
+  stats: ContainerStatsSummary[] = [],
+  sizes: Map<string, string> = new Map()
 ): DockerContainer[] =>
   inspected.map((item) => {
     const summary =
@@ -491,9 +530,22 @@ export const mergeContainers = (
           item.id.startsWith(candidate.id) ||
           candidate.id.startsWith(item.id)
       ) ?? null
+    const name = summary?.name || item.name
+    const stat =
+      stats.find(
+        (candidate) =>
+          (candidate.id &&
+            (candidate.id === item.id ||
+              item.id.startsWith(candidate.id) ||
+              candidate.id.startsWith(item.id))) ||
+          (candidate.name && candidate.name === name)
+      ) ?? null
+    const shortId = summary?.id ?? item.id.slice(0, 12)
+    const diskSize =
+      sizes.get(item.id) ?? sizes.get(shortId) ?? sizes.get(name) ?? null
     return {
       id: item.id,
-      name: summary?.name || item.name,
+      name,
       image: item.image,
       command: item.command,
       state: item.state,
@@ -503,6 +555,9 @@ export const mergeContainers = (
       ports: item.ports,
       mounts: item.mounts,
       restartPolicy: item.restartPolicy,
+      cpuPercent: stat?.cpuPercent ?? null,
+      memoryUsage: stat?.memoryUsage ?? null,
+      diskSize,
     }
   })
 
@@ -993,12 +1048,23 @@ export const createDockerCli = (
 
   const listContainers = (): Promise<DockerContainer[]> =>
     readList("docker:containers", TTL.containers, async () => {
-      const [ids, listed] = await Promise.all([
+      const [ids, listed, statsOut, sizesOut] = await Promise.all([
         docker(["ps", "-aq"], TIMEOUT.list),
         containers(),
+        docker(["stats", "--no-stream", "--format", "json"], TIMEOUT.list)
+          .then((res) => res.stdout)
+          .catch(() => ""),
+        docker(["ps", "-a", "-s", "--format", "json"], TIMEOUT.list)
+          .then((res) => res.stdout)
+          .catch(() => ""),
       ])
       const inspected = await inspectContainers(parseContainerIds(ids.stdout))
-      return mergeContainers(inspected, parsePsSummaries(listed.stdout))
+      return mergeContainers(
+        inspected,
+        parsePsSummaries(listed.stdout),
+        parseContainerStats(statsOut),
+        parseContainerSizes(sizesOut)
+      )
     })
 
   const listImages = (): Promise<DockerImage[]> =>
@@ -1180,6 +1246,9 @@ export const createDockerCli = (
         ports: inspected.ports,
         mounts: inspected.mounts,
         restartPolicy: inspected.restartPolicy,
+        cpuPercent: null,
+        memoryUsage: null,
+        diskSize: null,
       }
     } catch (error) {
       // 容器已被删除是事实状态，不是故障

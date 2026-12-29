@@ -315,11 +315,11 @@ export const RedroidTab = ({ onOpenAdb, onOpenScrcpy }: RedroidTabProps) => {
                     }
                   >
                     {item.restartPolicy === "always"
-                      ? "总是重启"
+                      ? "总是自启"
                       : item.restartPolicy === "unless-stopped"
                         ? "开机自启"
                         : item.restartPolicy === "on-failure"
-                          ? "失败重启"
+                          ? "仅崩溃重启"
                           : "不自启"}
                   </Badge>
                 </div>

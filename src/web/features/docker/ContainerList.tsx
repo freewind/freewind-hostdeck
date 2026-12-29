@@ -230,7 +230,7 @@ export const ContainerList = () => {
             <DialogTitle>自启与重启策略</DialogTitle>
             <DialogDescription>
               容器：{policyFor?.name ?? "—"}
-              。设为「除非手动停止」或「总是重启」后，随 Docker/Colima
+              。设为「开机自启」或「总是自启」后，随 Docker/Colima
               启动自动拉起，不依赖 HostDeck。
             </DialogDescription>
           </DialogHeader>

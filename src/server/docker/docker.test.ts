@@ -2,6 +2,8 @@ import type { DockerContainer } from "@shared/api-contract"
 import { describe, expect, it, vi } from "vitest"
 import {
   mergeContainers,
+  parseContainerSizes,
+  parseContainerStats,
   parseInspectedContainers,
   parseRestartPolicy,
 } from "./cli"
@@ -25,6 +27,9 @@ const makeContainer = (
   ports: [],
   mounts: [],
   restartPolicy: "no",
+  cpuPercent: null,
+  memoryUsage: null,
+  diskSize: null,
   ...overrides,
 })
 
@@ -60,6 +65,45 @@ describe("parseInspectedContainers 与 mergeContainers", () => {
 
     const merged = mergeContainers(inspected, [])
     expect(merged[0]?.restartPolicy).toBe("unless-stopped")
+    expect(merged[0]?.cpuPercent).toBeNull()
+    expect(merged[0]?.memoryUsage).toBeNull()
+    expect(merged[0]?.diskSize).toBeNull()
+  })
+
+  it("解析 docker stats 与 ps -s 并合并 CPU/内存/可写层磁盘", () => {
+    const stats = parseContainerStats(
+      JSON.stringify({
+        ID: "abc123",
+        Name: "napcat-1",
+        CPUPerc: "1.60%",
+        MemUsage: "186MiB / 1.92GiB",
+      })
+    )
+    const sizes = parseContainerSizes(
+      JSON.stringify({
+        ID: "abc123",
+        Names: "napcat-1",
+        Size: "155MB (virtual 1.71GB)",
+      })
+    )
+    const inspected = parseInspectedContainers(
+      JSON.stringify([
+        {
+          Id: "abc123def456",
+          Name: "/napcat-1",
+          Config: { Image: "mlikiowa/napcat-docker:v4.18.42", Cmd: [] },
+          State: { Status: "running", StartedAt: "2026-12-29T04:57:57Z" },
+          Created: "2026-12-28T16:03:20Z",
+          HostConfig: { RestartPolicy: { Name: "unless-stopped" } },
+          NetworkSettings: { Ports: {} },
+          Mounts: [],
+        },
+      ])
+    )
+    const merged = mergeContainers(inspected, [], stats, sizes)
+    expect(merged[0]?.cpuPercent).toBe("1.60%")
+    expect(merged[0]?.memoryUsage).toBe("186MiB / 1.92GiB")
+    expect(merged[0]?.diskSize).toBe("155MB")
   })
 })
 

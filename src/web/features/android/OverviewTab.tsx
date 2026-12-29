@@ -125,9 +125,9 @@ const formatNapcatPorts = (container: DockerContainer): string => {
 
 const RESTART_POLICY_TEXT: Record<DockerRestartPolicy, string> = {
   no: "不自启",
-  always: "总是重启",
+  always: "总是自启",
   "unless-stopped": "开机自启",
-  "on-failure": "失败重启",
+  "on-failure": "仅崩溃重启",
 }
 
 type OverviewTabProps = {

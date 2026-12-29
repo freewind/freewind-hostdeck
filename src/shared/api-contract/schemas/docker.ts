@@ -75,6 +75,12 @@ export const DockerContainerSchema = z.object({
   mounts: z.array(DockerMountSchema),
   /** 容器重启策略：设为 always / unless-stopped 时随 Docker daemon 开机自启。 */
   restartPolicy: DockerRestartPolicySchema,
+  /** 实时 CPU 使用率（仅运行中容器，来自 docker stats）。 */
+  cpuPercent: z.string().nullable(),
+  /** 实时内存占用（仅运行中容器，来自 docker stats，如 "186MiB / 1.92GiB"）。 */
+  memoryUsage: z.string().nullable(),
+  /** 容器可写层磁盘占用（来自 docker ps -s，如 "155MB"）。 */
+  diskSize: z.string().nullable(),
 })
 
 export const DockerContainersResponseSchema = z.object({

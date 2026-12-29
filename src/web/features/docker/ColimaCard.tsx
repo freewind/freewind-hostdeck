@@ -62,8 +62,7 @@ export const ColimaCard = (props: ColimaCardProps) => {
                 开机自启（sh.brew.colima）
               </Label>
               <p className="text-[11px] text-muted-foreground">
-                登录后自动启动 Colima；搭配容器「除非手动停止 /
-                总是重启」即可常驻。
+                登录后自动启动 Colima；搭配容器「开机自启 / 总是自启」即可常驻。
               </p>
             </div>
             <Switch
