@@ -588,6 +588,8 @@ export const ColimaTab = ({ onOpenNapcat }: { onOpenNapcat?: () => void }) => {
 
   const overview = overviewQuery.data ?? null
   const colima = overview?.colima ?? null
+  const hasColima = Boolean(colima?.installed)
+  const dockerReady = Boolean(overview?.available)
   const containers = containersQuery.data?.containers ?? []
   const images = useMemo(
     () =>
@@ -806,24 +808,24 @@ export const ColimaTab = ({ onOpenNapcat }: { onOpenNapcat?: () => void }) => {
     <div className="flex flex-col gap-3">
       {overviewQuery.error ? (
         <Alert variant="destructive">
-          <AlertTitle>读取 Colima 状态失败</AlertTitle>
+          <AlertTitle>读取 Docker 状态失败</AlertTitle>
           <AlertDescription>{overviewQuery.error.message}</AlertDescription>
         </Alert>
       ) : null}
 
-      {/* 顶部单条状态栏：去冗余文案，只留状态、自启开关与高频动作 */}
+      {/* 顶部单条状态栏：跨平台统一为 Docker；macOS 下保留 Colima 虚拟机启停与自启开关 */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2">
         <div className="flex flex-wrap items-center gap-2">
           <Container className="size-4 shrink-0" />
-          <span className="font-medium">Colima</span>
-          {colima?.installed ? (
+          <span className="font-medium">Docker</span>
+          {hasColima && colima ? (
             <SplitButton
               size="sm"
               variant={colima.running ? "default" : "secondary"}
               disabled={busy}
               menuAlign="start"
               menuClassName="w-max min-w-24"
-              menuAriaLabel="切换 Colima 运行状态"
+              menuAriaLabel="切换 Colima 虚拟机运行状态"
               menu={
                 colima.running ? (
                   <>
@@ -852,10 +854,13 @@ export const ColimaTab = ({ onOpenNapcat }: { onOpenNapcat?: () => void }) => {
               {colima.running ? "运行中" : "未运行"}
             </SplitButton>
           ) : (
-            <Badge variant="secondary">未安装</Badge>
+            <Badge variant={dockerReady ? "default" : "secondary"}>
+              {dockerReady ? "运行中" : "未运行"}
+            </Badge>
           )}
           <span className="text-xs text-muted-foreground">
             {[
+              hasColima ? "Colima" : null,
               colima?.arch,
               overview?.version ? `Docker ${overview.version}` : null,
               `${overview?.images.total ?? 0} 镜像`,
@@ -884,7 +889,7 @@ export const ColimaTab = ({ onOpenNapcat }: { onOpenNapcat?: () => void }) => {
               />
             </label>
           ) : null}
-          {colima?.running ? (
+          {dockerReady ? (
             <>
               <Button
                 size="sm"
@@ -913,12 +918,16 @@ export const ColimaTab = ({ onOpenNapcat }: { onOpenNapcat?: () => void }) => {
       </div>
 
       {/* 按「镜像 → 所属容器」层级分组展示 */}
-      {!colima?.running ? (
+      {!dockerReady ? (
         <Empty>
           <EmptyHeader>
-            <EmptyTitle>Colima 当前未运行</EmptyTitle>
+            <EmptyTitle>
+              {hasColima ? "Colima 当前未运行" : "Docker 当前未运行"}
+            </EmptyTitle>
             <EmptyDescription>
-              点击右上角「启动 Colima」后即可查看并管理镜像与容器。
+              {hasColima
+                ? "点击左上角「未运行」按钮启动 Colima 后即可查看并管理镜像与容器。"
+                : "请确认宿主机 docker 服务已启动后刷新。"}
             </EmptyDescription>
           </EmptyHeader>
         </Empty>

@@ -31,7 +31,7 @@ const ANDROID_TABS = [
   "scrcpy",
   "avd",
   "redroid",
-  "colima",
+  "docker",
 ] as const
 type AndroidTab = (typeof ANDROID_TABS)[number]
 
@@ -119,7 +119,7 @@ export const AndroidPage = ({
     (tab === "actions" ||
       tab === "avd" ||
       tab === "redroid" ||
-      tab === "colima")
+      tab === "docker")
       ? "overview"
       : tab
 
@@ -162,7 +162,7 @@ export const AndroidPage = ({
                 <>
                   <TabsTrigger value="avd">AVD</TabsTrigger>
                   <TabsTrigger value="redroid">Redroid</TabsTrigger>
-                  <TabsTrigger value="colima">Colima</TabsTrigger>
+                  <TabsTrigger value="docker">Docker</TabsTrigger>
                 </>
               ) : null}
             </TabsList>
@@ -230,7 +230,7 @@ export const AndroidPage = ({
                 />
               </TabsContent>
 
-              <TabsContent value="colima">
+              <TabsContent value="docker">
                 <ColimaTab onOpenNapcat={onOpenNapcat} />
               </TabsContent>
             </>

@@ -1004,7 +1004,7 @@ export const OverviewTab = ({
                     <TableCell className="text-xs text-muted-foreground">
                       <span className="break-words">
                         {[
-                          "Colima 容器",
+                          "Docker 容器",
                           formatNapcatPorts(container),
                           napcatStatus?.wsConnected && running
                             ? "WS 监听中"
@@ -1112,7 +1112,7 @@ export const OverviewTab = ({
                   </div>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  {["Colima 容器", formatNapcatPorts(container)].join(" · ")}
+                  {["Docker 容器", formatNapcatPorts(container)].join(" · ")}
                 </p>
                 <ItemActions className="flex-wrap gap-1.5">
                   {napcatStatus?.webUiUrl ? renderNapcatScreenSlot() : null}
