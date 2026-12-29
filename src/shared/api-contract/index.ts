@@ -18,6 +18,7 @@ export {
   DOCKER_COLIMA_ACTIONS,
   DOCKER_CONTAINER_ACTIONS,
   DOCKER_CONTAINER_STATES,
+  DOCKER_RESTART_POLICIES,
 } from "./schemas/docker"
 export * from "./schemas/downloads"
 export * from "./schemas/file-sync"

@@ -7,6 +7,7 @@ import {
   type DockerImage,
   type DockerNetwork,
   type DockerOverview,
+  type DockerRestartPolicy,
   type DockerVolume,
   TASK_KINDS,
 } from "@shared/api-contract"
@@ -19,6 +20,8 @@ import {
   removeDockerImage,
   removeDockerNetwork,
   removeDockerVolume,
+  updateDockerColimaAutoStart,
+  updateDockerContainerRestartPolicy,
 } from "@shared/client-api"
 import { describeError, formatTimestamp } from "@shared/format"
 import {
@@ -28,7 +31,7 @@ import {
   dockerNetworkTaskTarget,
   dockerVolumeTaskTarget,
 } from "@shared/task-targets"
-import { useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import type { ContainerAction, DangerAction } from "@web/features/docker/labels"
 import {
   dockerKeys,
@@ -346,6 +349,18 @@ export const useDockerColima = () => {
   )
   const [failure, setFailure] = useState<string | null>(null)
 
+  const autoStartMutation = useMutation({
+    mutationFn: (enabled: boolean) => updateDockerColimaAutoStart({ enabled }),
+    onSuccess: (result) => {
+      setFailure(null)
+      refresh()
+      toast.success(result.message)
+    },
+    onError: (error) => {
+      setFailure(describeError(error))
+    },
+  })
+
   const action = useTaskAction<ActionResponse, ColimaActionInput>({
     kind: TASK_KINDS.dockerColimaAction,
     target: () => dockerColimaTaskTarget(),
@@ -372,6 +387,11 @@ export const useDockerColima = () => {
     colima: query.data ?? null,
     statusError: query.isError ? describeError(query.error) : null,
     action,
+    autoStartBusy: autoStartMutation.isPending,
+    setAutoStart: (enabled: boolean): void => {
+      setFailure(null)
+      autoStartMutation.mutate(enabled)
+    },
     failure,
     clearFailure: (): void => setFailure(null),
     /** 待确认的停止 / 重启 */
@@ -400,7 +420,9 @@ export type ContainerActionInput = {
  * 动作全部复用 use-task-action：请求标识由它生成，受理与结果未知的语义也在那里，
  * 这里只负责把载荷映射到 client-api 的具名调用，并在完成时失效 Docker 缓存。
  */
-export const useDockerContainers = () => {
+export const useDockerContainers = (
+  options: { onRestartPolicySubmitted?: () => void } = {}
+) => {
   const query = useDockerContainersQuery()
   const [pendingDanger, setPendingDanger] = useState<{
     container: DockerContainer
@@ -409,6 +431,7 @@ export const useDockerContainers = () => {
 
   // 动作改了真实状态：Docker 域的只读数据全部重新读取
   const refresh = useDockerCacheRefresh()
+  const [policyFailure, setPolicyFailure] = useState<string | null>(null)
 
   const action = useTaskAction<ActionResponse, ContainerActionInput>({
     kind: TASK_KINDS.dockerAction,
@@ -431,6 +454,32 @@ export const useDockerContainers = () => {
     },
   })
 
+  const restartPolicyAction = useTaskAction<
+    ActionResponse,
+    { containerId: string; restartPolicy: DockerRestartPolicy }
+  >({
+    kind: TASK_KINDS.dockerAction,
+    target: (payload) => dockerContainerTaskTarget(payload.containerId),
+    run: async (requestId, payload) => {
+      setPolicyFailure(null)
+      try {
+        return await updateDockerContainerRestartPolicy(requestId, payload)
+      } catch (error) {
+        setPolicyFailure(describeError(error))
+        throw error
+      }
+    },
+    onCompleted: (result) => {
+      refresh()
+      toast.success(result.message)
+      options.onRestartPolicySubmitted?.()
+    },
+    onAccepted: () => {
+      refresh()
+      options.onRestartPolicySubmitted?.()
+    },
+  })
+
   return {
     containers: query.data?.containers ?? [],
     skipped: query.data?.skipped ?? [],
@@ -438,6 +487,9 @@ export const useDockerContainers = () => {
     isRefreshing: query.isFetching && !query.isPending,
     error: query.isError ? describeError(query.error) : null,
     action,
+    restartPolicyAction,
+    policyFailure,
+    clearPolicyFailure: (): void => setPolicyFailure(null),
     /** 待二次确认的危险动作（删除 / 立即终止）：确认前不发任何请求 */
     pendingDanger,
     requestDanger: (container: DockerContainer, danger: DangerAction): void =>

@@ -541,6 +541,7 @@ export type CaddyRulesResponse = z.infer<typeof CaddyRulesResponseSchema>
 
 import type {
   DockerColimaActionBodySchema,
+  DockerColimaAutoStartBodySchema,
   DockerColimaStatusSchema,
   DockerContainerActionBodySchema,
   DockerContainerCreateBodySchema,
@@ -548,6 +549,7 @@ import type {
   DockerContainerDeleteBodySchema,
   DockerContainerLogsQuerySchema,
   DockerContainerLogsResponseSchema,
+  DockerContainerRestartPolicyBodySchema,
   DockerContainerSchema,
   DockerContainerStateSchema,
   DockerContainersResponseSchema,
@@ -561,11 +563,13 @@ import type {
   DockerNetworksResponseSchema,
   DockerOverviewSchema,
   DockerPortMappingSchema,
+  DockerRestartPolicySchema,
   DockerVolumeDeleteBodySchema,
   DockerVolumeSchema,
   DockerVolumesResponseSchema,
 } from "./schemas/docker"
 
+export type DockerRestartPolicy = z.infer<typeof DockerRestartPolicySchema>
 export type DockerContainerState = z.infer<typeof DockerContainerStateSchema>
 export type DockerPortMapping = z.infer<typeof DockerPortMappingSchema>
 export type DockerMount = z.infer<typeof DockerMountSchema>
@@ -598,6 +602,9 @@ export type DockerContainerCreateBody = z.infer<
 export type DockerContainerActionBody = z.infer<
   typeof DockerContainerActionBodySchema
 >
+export type DockerContainerRestartPolicyBody = z.infer<
+  typeof DockerContainerRestartPolicyBodySchema
+>
 export type DockerContainerDeleteBody = z.infer<
   typeof DockerContainerDeleteBodySchema
 >
@@ -611,6 +618,9 @@ export type DockerNetworkDeleteBody = z.infer<
 >
 export type DockerColimaActionBody = z.infer<
   typeof DockerColimaActionBodySchema
+>
+export type DockerColimaAutoStartBody = z.infer<
+  typeof DockerColimaAutoStartBodySchema
 >
 
 import type {

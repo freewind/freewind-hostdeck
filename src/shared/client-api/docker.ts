@@ -1,6 +1,7 @@
 import type {
   ActionResponse,
   DockerColimaActionBody,
+  DockerColimaAutoStartBody,
   DockerColimaStatus,
   DockerContainerActionBody,
   DockerContainerCreateBody,
@@ -8,6 +9,7 @@ import type {
   DockerContainerDeleteBody,
   DockerContainerLogsQuery,
   DockerContainerLogsResponse,
+  DockerContainerRestartPolicyBody,
   DockerContainersResponse,
   DockerImageDeleteBody,
   DockerImagePullBody,
@@ -72,6 +74,18 @@ export const actOnDockerContainer = async (
 ): Promise<Execution<ActionResponse>> =>
   runExecution<ActionResponse>(() =>
     dockerApi.api.docker.containers.action.$post({
+      json: body,
+      header: taskRequestHeaders(requestId),
+    })
+  )
+
+/** 更新已有容器的重启策略（开机自启 / 常驻服务）。 */
+export const updateDockerContainerRestartPolicy = async (
+  requestId: string,
+  body: DockerContainerRestartPolicyBody
+): Promise<Execution<ActionResponse>> =>
+  runExecution<ActionResponse>(() =>
+    dockerApi.api.docker.containers["restart-policy"].$patch({
       json: body,
       header: taskRequestHeaders(requestId),
     })
@@ -159,4 +173,12 @@ export const actOnDockerColima = async (
       json: body,
       header: taskRequestHeaders(requestId),
     })
+  )
+
+/** 切换 macOS Colima 开机自启（sh.brew.colima LaunchAgent）。 */
+export const updateDockerColimaAutoStart = async (
+  body: DockerColimaAutoStartBody
+): Promise<ActionResponse> =>
+  unwrapResponse<ActionResponse>(
+    await dockerApi.api.docker.colima["auto-start"].$patch({ json: body })
   )

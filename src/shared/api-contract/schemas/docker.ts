@@ -1,5 +1,15 @@
 import { z } from "zod"
 
+/** 容器自启/重启策略，对齐 Docker HostConfig.RestartPolicy.Name。 */
+export const DOCKER_RESTART_POLICIES = [
+  "no",
+  "always",
+  "unless-stopped",
+  "on-failure",
+] as const
+
+export const DockerRestartPolicySchema = z.enum(DOCKER_RESTART_POLICIES)
+
 /** 能对单个容器执行的动作；页面按钮与后端校验共用这份清单。 */
 export const DOCKER_CONTAINER_ACTIONS = [
   "start",
@@ -63,6 +73,8 @@ export const DockerContainerSchema = z.object({
   startedAt: z.number().nullable(),
   ports: z.array(DockerPortMappingSchema),
   mounts: z.array(DockerMountSchema),
+  /** 容器重启策略：设为 always / unless-stopped 时随 Docker daemon 开机自启。 */
+  restartPolicy: DockerRestartPolicySchema,
 })
 
 export const DockerContainersResponseSchema = z.object({
@@ -91,6 +103,12 @@ export const DockerColimaStatusSchema = z.object({
   cpus: z.number().int().nullable(),
   memoryBytes: z.number().int().nullable(),
   diskBytes: z.number().int().nullable(),
+  /**
+   * 宿主机开机自启状态（macOS 对应 sh.brew.colima LaunchAgent 是否启用 RunAtLoad）：
+   * - true / false：可判定
+   * - null：Linux（由 systemd 管理）或状态未知
+   */
+  autoStart: z.boolean().nullable(),
   checkedAt: z.number(),
 })
 
@@ -210,9 +228,13 @@ export const DockerContainerCreateBodySchema = z.object({
     )
     .max(32)
     .optional(),
-  restartPolicy: z
-    .enum(["no", "always", "unless-stopped", "on-failure"])
-    .optional(),
+  restartPolicy: DockerRestartPolicySchema.optional(),
+})
+
+/** 修改已有容器的重启策略（开机自启 / 常驻服务）。 */
+export const DockerContainerRestartPolicyBodySchema = z.object({
+  containerId: ContainerIdSchema,
+  restartPolicy: DockerRestartPolicySchema,
 })
 
 /** 容器动作入参；force 只对 stop 与 restart 生效。 */
@@ -263,4 +285,9 @@ export const DockerNetworkDeleteBodySchema = z.object({
 
 export const DockerColimaActionBodySchema = z.object({
   action: DockerColimaActionSchema,
+})
+
+/** 切换 macOS Colima（sh.brew.colima LaunchAgent）的开机自启。 */
+export const DockerColimaAutoStartBodySchema = z.object({
+  enabled: z.boolean(),
 })

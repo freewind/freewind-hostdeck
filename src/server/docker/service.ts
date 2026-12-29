@@ -26,6 +26,7 @@ import {
 export type DockerServiceCli = Pick<
   DockerCli,
   | "getColimaStatus"
+  | "setColimaAutoStart"
   | "getInfo"
   | "getDiskUsage"
   | "listContainers"
@@ -55,6 +56,7 @@ const unavailableColima = (
     cpus: null,
     memoryBytes: null,
     diskBytes: null,
+    autoStart: null,
     checkedAt,
   }
 }
@@ -80,6 +82,7 @@ export const createDockerService = (
         cpus: null,
         memoryBytes: null,
         diskBytes: null,
+        autoStart: null,
         checkedAt: Date.now(),
       })
     }
@@ -181,6 +184,9 @@ export const createDockerService = (
 
   const getColimaStatus = (): Promise<DockerColimaStatus> => readColimaStatus()
 
+  const setColimaAutoStart = (enabled: boolean): Promise<string> =>
+    cli.setColimaAutoStart(enabled)
+
   /** 写操作前的目标核实：读单个容器的真实状态，读不经过列表缓存。 */
   const findContainer = (
     containerId: string
@@ -198,6 +204,7 @@ export const createDockerService = (
     listNetworks,
     getContainerLogs,
     getColimaStatus,
+    setColimaAutoStart,
     findContainer,
     imageExists,
   }

@@ -6,6 +6,8 @@ import {
   AlertTitle,
 } from "@freewind-ui/primitives/alert"
 import { Button } from "@freewind-ui/primitives/button"
+import { Label } from "@freewind-ui/primitives/label"
+import { Switch } from "@freewind-ui/primitives/switch"
 import type { DockerColimaStatus } from "@shared/api-contract"
 import { colimaStateOf, useDockerColima } from "@web/features/docker/useDocker"
 
@@ -52,6 +54,30 @@ export const ColimaCard = (props: ColimaCardProps) => {
             ? "未安装 colima，Docker 能力不可用"
             : `runtime ${colima.runtime ?? "—"} · 架构 ${colima.arch ?? "—"}`}
         </p>
+
+        {colima.autoStart !== null ? (
+          <div className="flex items-center justify-between gap-2 rounded-md border px-2.5 py-2">
+            <div className="min-w-0">
+              <Label htmlFor="colima-autostart" className="text-xs font-medium">
+                开机自启（sh.brew.colima）
+              </Label>
+              <p className="text-[11px] text-muted-foreground">
+                登录后自动启动 Colima；搭配容器「除非手动停止 /
+                总是重启」即可常驻。
+              </p>
+            </div>
+            <Switch
+              id="colima-autostart"
+              checked={colima.autoStart}
+              disabled={busy || model.autoStartBusy}
+              onCheckedChange={(checked) => model.setAutoStart(checked)}
+            />
+          </div>
+        ) : state === "missing" ? (
+          <p className="text-xs text-muted-foreground">
+            Linux 上请通过 systemd（docker.service）控制 Docker 开机自启。
+          </p>
+        ) : null}
 
         {model.failure ? (
           <Alert variant="destructive" role="alert">

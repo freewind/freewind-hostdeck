@@ -1,10 +1,13 @@
 import { execFile } from "node:child_process"
+import { existsSync, readFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { resolveCliBin } from "@server/common/cli"
 import { cached, invalidateCached } from "@server/common/collect"
+import { readDisabledMap, setEnabled } from "@server/common/launchd"
 import {
   DOCKER_CONTAINER_STATES,
+  DOCKER_RESTART_POLICIES,
   type DockerColimaStatus,
   type DockerContainer,
   type DockerContainerCreateBody,
@@ -13,6 +16,7 @@ import {
   type DockerMount,
   type DockerNetwork,
   type DockerPortMapping,
+  type DockerRestartPolicy,
   type DockerVolume,
 } from "@shared/api-contract"
 
@@ -428,6 +432,15 @@ export type InspectedContainer = {
   startedAt: number | null
   ports: DockerPortMapping[]
   mounts: DockerMount[]
+  restartPolicy: DockerRestartPolicy
+}
+
+const VALID_RESTART_POLICIES = new Set<string>(DOCKER_RESTART_POLICIES)
+
+/** 把 HostConfig.RestartPolicy.Name 归一化为受契约约束的枚举。 */
+export const parseRestartPolicy = (value: unknown): DockerRestartPolicy => {
+  const name = asText(value).trim()
+  return VALID_RESTART_POLICIES.has(name) ? (name as DockerRestartPolicy) : "no"
 }
 
 /** 解析 docker inspect 的 JSON 数组，取出结构化字段。 */
@@ -440,6 +453,8 @@ export const parseInspectedContainers = (
     const item = asRecord(raw)
     const state = asRecord(item.State)
     const config = asRecord(item.Config)
+    const hostConfig = asRecord(item.HostConfig)
+    const restartPolicyObj = asRecord(hostConfig.RestartPolicy)
     const cmd = Array.isArray(config.Cmd) ? config.Cmd.map(asText) : []
     const args = Array.isArray(item.Args) ? item.Args.map(asText) : []
     const command = (cmd.length > 0 ? cmd : [asText(item.Path), ...args])
@@ -455,6 +470,7 @@ export const parseInspectedContainers = (
       startedAt: parseRfc3339Time(asText(state.StartedAt)),
       ports: parseInspectPorts(asRecord(item.NetworkSettings).Ports),
       mounts: parseInspectMounts(item.Mounts),
+      restartPolicy: parseRestartPolicy(restartPolicyObj.Name),
     }
   })
 }
@@ -486,6 +502,7 @@ export const mergeContainers = (
       startedAt: item.startedAt,
       ports: item.ports,
       mounts: item.mounts,
+      restartPolicy: item.restartPolicy,
     }
   })
 
@@ -1162,12 +1179,32 @@ export const createDockerCli = (
         startedAt: inspected.startedAt,
         ports: inspected.ports,
         mounts: inspected.mounts,
+        restartPolicy: inspected.restartPolicy,
       }
     } catch (error) {
       // 容器已被删除是事实状态，不是故障
       if (isMissingContainerError(error)) return null
       throw error
     }
+  }
+
+  /** 更新已有容器的重启策略（docker update --restart=<policy>）。 */
+  const updateContainerRestartPolicy = async (
+    containerId: string,
+    restartPolicy: DockerRestartPolicy
+  ): Promise<void> => {
+    assertContainerId(containerId)
+    if (!VALID_RESTART_POLICIES.has(restartPolicy)) {
+      throw new DockerCommandError(
+        "invalid_input",
+        `不支持的重启策略：${restartPolicy}`
+      )
+    }
+    await docker(
+      ["update", `--restart=${restartPolicy}`, containerId],
+      TIMEOUT.write
+    )
+    afterWrite()
   }
 
   const restartContainer = async (
@@ -1327,8 +1364,68 @@ export const createDockerCli = (
     }
   }
 
+  const COLIMA_LAUNCHD_LABEL = "sh.brew.colima"
+  const colimaPlistPath = (): string =>
+    path.join(
+      os.homedir(),
+      "Library",
+      "LaunchAgents",
+      `${COLIMA_LAUNCHD_LABEL}.plist`
+    )
+
+  const readColimaAutoStart = async (): Promise<boolean | null> => {
+    if (process.platform !== "darwin") return null
+    const plistFile = colimaPlistPath()
+    if (!existsSync(plistFile)) return false
+    try {
+      const content = readFileSync(plistFile, "utf8")
+      const runAtLoad = /<key>RunAtLoad<\/key>\s*<true\s*\/>/i.test(content)
+      if (!runAtLoad) return false
+      const disabledMap = await readDisabledMap("user")
+      return disabledMap.get(COLIMA_LAUNCHD_LABEL) !== true
+    } catch {
+      return null
+    }
+  }
+
+  const setColimaAutoStart = async (enabled: boolean): Promise<string> => {
+    if (process.platform !== "darwin") {
+      throw new DockerCommandError(
+        "conflict",
+        "当前系统不使用 LaunchAgent，请通过 systemd 管理 docker.service 开机自启"
+      )
+    }
+    const plistFile = colimaPlistPath()
+    if (!existsSync(plistFile)) {
+      throw new DockerCommandError(
+        "conflict",
+        `未找到 ${plistFile}，请先运行 brew services start colima 注册开机自启服务`
+      )
+    }
+    await setEnabled("user", COLIMA_LAUNCHD_LABEL, enabled)
+    afterWrite()
+    const disabledMap = await readDisabledMap("user")
+    const actuallyDisabled = disabledMap.get(COLIMA_LAUNCHD_LABEL) === true
+    if (enabled && actuallyDisabled) {
+      throw new DockerCommandError(
+        "failed",
+        `已执行启用命令，但 ${COLIMA_LAUNCHD_LABEL} 仍处于禁用状态`
+      )
+    }
+    if (!enabled && !actuallyDisabled) {
+      throw new DockerCommandError(
+        "failed",
+        `已执行禁用命令，但 ${COLIMA_LAUNCHD_LABEL} 仍处于启用状态`
+      )
+    }
+    return enabled
+      ? "已开启 Colima 开机自启（sh.brew.colima）"
+      : "已关闭 Colima 开机自启（sh.brew.colima）"
+  }
+
   const getColimaStatus = async (): Promise<DockerColimaStatus> => {
     const checkedAt = Date.now()
+    const autoStart = await readColimaAutoStart()
     let output = ""
     try {
       const result = await colima(["status"], TIMEOUT.quick)
@@ -1354,6 +1451,7 @@ export const createDockerCli = (
         cpus: null,
         memoryBytes: null,
         diskBytes: null,
+        autoStart,
         checkedAt,
       }
     }
@@ -1368,6 +1466,7 @@ export const createDockerCli = (
         cpus: null,
         memoryBytes: null,
         diskBytes: null,
+        autoStart,
         checkedAt,
       }
     }
@@ -1381,6 +1480,7 @@ export const createDockerCli = (
       cpus: null,
       memoryBytes: null,
       diskBytes: null,
+      autoStart,
       checkedAt,
     }
   }
@@ -1413,6 +1513,7 @@ export const createDockerCli = (
     getDiskUsage,
     getVersion,
     getColimaStatus,
+    setColimaAutoStart,
     startColima,
     stopColima,
     startContainer,
@@ -1421,6 +1522,7 @@ export const createDockerCli = (
     killContainer,
     removeContainer,
     createContainer,
+    updateContainerRestartPolicy,
     pullImage,
     imageExists,
     removeImage,

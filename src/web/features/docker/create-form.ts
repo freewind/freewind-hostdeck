@@ -1,5 +1,7 @@
 import type { DockerContainerCreateBody } from "@shared/api-contract"
 
+export { RESTART_POLICY_LABELS } from "@web/features/docker/labels"
+
 /** 与后端契约一致的字符规则。 */
 const IMAGE_REFERENCE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._/:@-]*$/
 const CONTAINER_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/
@@ -29,16 +31,6 @@ export const emptyCreateForm = (): CreateFormState => ({
   restartPolicy: "no",
   command: "",
 })
-
-export const RESTART_POLICY_LABELS: Record<
-  NonNullable<DockerContainerCreateBody["restartPolicy"]>,
-  string
-> = {
-  no: "不自动重启",
-  always: "总是重启",
-  "unless-stopped": "除非手动停止",
-  "on-failure": "失败时重启",
-}
 
 export type CreateFormResult =
   | { ok: true; body: DockerContainerCreateBody }

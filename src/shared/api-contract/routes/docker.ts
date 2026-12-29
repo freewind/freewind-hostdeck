@@ -13,6 +13,7 @@ import {
 } from "../schemas/common"
 import {
   DockerColimaActionBodySchema,
+  DockerColimaAutoStartBodySchema,
   DockerColimaStatusSchema,
   DockerContainerActionBodySchema,
   DockerContainerCreateBodySchema,
@@ -20,6 +21,7 @@ import {
   DockerContainerDeleteBodySchema,
   DockerContainerLogsQuerySchema,
   DockerContainerLogsResponseSchema,
+  DockerContainerRestartPolicyBodySchema,
   DockerContainersResponseSchema,
   DockerImageDeleteBodySchema,
   DockerImagePullBodySchema,
@@ -128,6 +130,16 @@ export const dockerRoutes = {
     },
     responses: actionResponses,
   }),
+  updateDockerContainerRestartPolicy: createRoute({
+    method: "patch",
+    path: toOpenApiPath(ApiPath.dockerContainersRestartPolicy),
+    summary: "更新容器重启策略（开机自启）",
+    request: {
+      headers: TaskRequestIdHeadersSchema,
+      body: jsonBody(DockerContainerRestartPolicyBodySchema),
+    },
+    responses: actionResponses,
+  }),
   removeDockerContainer: createRoute({
     method: "delete",
     path: toOpenApiPath(ApiPath.dockerContainer),
@@ -187,5 +199,18 @@ export const dockerRoutes = {
       body: jsonBody(DockerColimaActionBodySchema),
     },
     responses: actionResponses,
+  }),
+  updateDockerColimaAutoStart: createRoute({
+    method: "patch",
+    path: toOpenApiPath(ApiPath.dockerColimaAutoStart),
+    summary: "设置 Colima 开机自启（macOS LaunchAgent）",
+    request: {
+      body: jsonBody(DockerColimaAutoStartBodySchema),
+    },
+    responses: {
+      200: jsonContent(ActionResponseSchema, "已更新开机自启状态"),
+      ...errorResponses(409),
+      ...commonErrorResponses,
+    },
   }),
 } as const

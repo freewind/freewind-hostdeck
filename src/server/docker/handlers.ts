@@ -54,7 +54,7 @@ const messageOf = (error: DockerCommandError): string => {
     case "daemon_unavailable":
       return "Docker 未运行，请先启动 Colima"
     case "conflict":
-      return "该镜像被容器使用中，请先删除相关容器，或显式选择强制删除"
+      return error.message || "当前状态冲突，请刷新后重试"
     case "timeout":
       return "Docker 命令执行超时，请稍后重试"
     default:
@@ -243,6 +243,26 @@ export const createDockerApp = (service: DockerService, runtime: TaskRuntime) =>
         return failWrite(c, error)
       }
     })
+    .openapi(dockerRoutes.updateDockerContainerRestartPolicy, async (c) => {
+      const headers = c.req.valid("header")
+      const body = c.req.valid("json")
+      try {
+        invalidateDockerReads()
+        if ((await service.findContainer(body.containerId)) === null) {
+          return c.json({ message: "容器不存在，请重新读取列表" }, 404)
+        }
+        return await submitContainerAction(c, runtime, {
+          payload: {
+            action: "containerUpdateRestartPolicy",
+            containerId: body.containerId,
+            restartPolicy: body.restartPolicy,
+          },
+          requestId: headers[TASK_REQUEST_ID_HEADER],
+        })
+      } catch (error) {
+        return failWrite(c, error)
+      }
+    })
     .openapi(dockerRoutes.createDockerContainer, async (c) => {
       const headers = c.req.valid("header")
       const body = c.req.valid("json")
@@ -381,6 +401,16 @@ export const createDockerApp = (service: DockerService, runtime: TaskRuntime) =>
           payload: { action: body.action },
           requestId: headers[TASK_REQUEST_ID_HEADER],
         })
+      } catch (error) {
+        return failWrite(c, error)
+      }
+    })
+    .openapi(dockerRoutes.updateDockerColimaAutoStart, async (c) => {
+      const body = c.req.valid("json")
+      try {
+        invalidateDockerReads()
+        const message = await service.setColimaAutoStart(body.enabled)
+        return c.json({ message }, 200)
       } catch (error) {
         return failWrite(c, error)
       }

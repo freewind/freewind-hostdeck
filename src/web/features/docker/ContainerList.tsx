@@ -1,6 +1,19 @@
 import { ConfirmMenu } from "@freewind-ui/components/pop-confirm"
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@freewind-ui/primitives/dialog"
 import {
   Empty,
   EmptyDescription,
@@ -29,7 +42,11 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@freewind-ui/primitives/tooltip"
-import type { DockerContainer } from "@shared/api-contract"
+import {
+  DOCKER_RESTART_POLICIES,
+  type DockerContainer,
+  type DockerRestartPolicy,
+} from "@shared/api-contract"
 import { ContainerLogsSheet } from "@web/features/docker/ContainerLogsSheet"
 import { CreateContainerDialog } from "@web/features/docker/CreateContainerDialog"
 import {
@@ -40,6 +57,9 @@ import {
   type DangerAction,
   formatContainerPorts,
   formatContainerStartedAt,
+  isAutoStartPolicy,
+  RESTART_POLICY_DESCRIPTIONS,
+  RESTART_POLICY_LABELS,
 } from "@web/features/docker/labels"
 import { useDockerImagesQuery } from "@web/features/docker/queries"
 import {
@@ -49,7 +69,7 @@ import {
 } from "@web/features/docker/useDocker"
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
-import { File, Plus, Trash2 } from "lucide-react"
+import { File, Plus, RotateCw, Trash2 } from "lucide-react"
 import { useState } from "react"
 
 /**
@@ -64,10 +84,15 @@ const quickActionsFor = (container: DockerContainer): ContainerAction[] =>
     : ["start"]
 
 export const ContainerList = () => {
-  const model = useDockerContainers()
+  const [policyFor, setPolicyFor] = useState<DockerContainer | null>(null)
+  const model = useDockerContainers({
+    onRestartPolicySubmitted: () => setPolicyFor(null),
+  })
   const imagesQuery = useDockerImagesQuery()
   const isDesktop = useIsDesktop()
   const [logsFor, setLogsFor] = useState<DockerContainer | null>(null)
+  const [selectedPolicy, setSelectedPolicy] =
+    useState<DockerRestartPolicy>("unless-stopped")
   const [createOpen, setCreateOpen] = useState(false)
   const create = useDockerCreateContainer({
     onSubmitted: () => setCreateOpen(false),
@@ -76,6 +101,20 @@ export const ContainerList = () => {
     () => model.cancelDanger(),
     model.action.busy
   )
+
+  const openPolicyDialog = (container: DockerContainer): void => {
+    model.clearPolicyFailure()
+    setSelectedPolicy(container.restartPolicy)
+    setPolicyFor(container)
+  }
+
+  const saveRestartPolicy = (): void => {
+    if (!policyFor) return
+    void model.restartPolicyAction.run({
+      containerId: policyFor.id,
+      restartPolicy: selectedPolicy,
+    })
+  }
 
   const runAction = (
     container: DockerContainer,
@@ -155,18 +194,20 @@ export const ContainerList = () => {
       ) : isDesktop ? (
         <ContainerTable
           containers={model.containers}
-          busy={model.action.busy}
+          busy={model.action.busy || model.restartPolicyAction.busy}
           onAction={runAction}
           onDanger={model.requestDanger}
           onLogs={setLogsFor}
+          onEditPolicy={openPolicyDialog}
         />
       ) : (
         <ContainerCards
           containers={model.containers}
-          busy={model.action.busy}
+          busy={model.action.busy || model.restartPolicyAction.busy}
           onAction={runAction}
           onDanger={model.requestDanger}
           onLogs={setLogsFor}
+          onEditPolicy={openPolicyDialog}
         />
       )}
 
@@ -174,6 +215,92 @@ export const ContainerList = () => {
         container={logsFor}
         onClose={() => setLogsFor(null)}
       />
+
+      <Dialog
+        open={policyFor !== null}
+        onOpenChange={(open) => {
+          if (!open && !model.restartPolicyAction.busy) {
+            model.clearPolicyFailure()
+            setPolicyFor(null)
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>自启与重启策略</DialogTitle>
+            <DialogDescription>
+              容器：{policyFor?.name ?? "—"}
+              。设为「除非手动停止」或「总是重启」后，随 Docker/Colima
+              启动自动拉起，不依赖 HostDeck。
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="flex flex-col gap-2">
+            {DOCKER_RESTART_POLICIES.map((policy) => {
+              const active = selectedPolicy === policy
+              return (
+                <button
+                  key={policy}
+                  type="button"
+                  disabled={model.restartPolicyAction.busy}
+                  onClick={() => setSelectedPolicy(policy)}
+                  className={`flex flex-col gap-0.5 rounded-md border px-3 py-2 text-left transition-colors ${
+                    active ? "border-primary bg-primary/5" : "hover:bg-muted/60"
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-medium">
+                      {RESTART_POLICY_LABELS[policy]}
+                    </span>
+                    <span className="font-mono text-[11px] text-muted-foreground">
+                      {policy}
+                    </span>
+                    {isAutoStartPolicy(policy) ? (
+                      <Badge variant="secondary" className="ml-auto">
+                        开机自启
+                      </Badge>
+                    ) : null}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {RESTART_POLICY_DESCRIPTIONS[policy]}
+                  </p>
+                </button>
+              )
+            })}
+          </div>
+
+          {model.policyFailure ? (
+            <Alert variant="destructive" role="alert">
+              <AlertTitle>修改重启策略失败</AlertTitle>
+              <AlertDescription>{model.policyFailure}</AlertDescription>
+            </Alert>
+          ) : null}
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              disabled={model.restartPolicyAction.busy}
+              onClick={() => {
+                model.clearPolicyFailure()
+                setPolicyFor(null)
+              }}
+            >
+              取消
+            </Button>
+            <Button
+              loading={model.restartPolicyAction.busy}
+              loadingLabel="正在保存…"
+              disabled={
+                model.restartPolicyAction.busy ||
+                policyFor?.restartPolicy === selectedPolicy
+              }
+              onClick={saveRestartPolicy}
+            >
+              保存策略
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <CreateContainerDialog
         open={createOpen}
@@ -222,6 +349,7 @@ const ContainerActions = (props: {
   onAction: (container: DockerContainer, action: ContainerAction) => void
   onDanger: (container: DockerContainer, action: DangerAction) => void
   onLogs: (container: DockerContainer) => void
+  onEditPolicy: (container: DockerContainer) => void
 }) => (
   <div className="flex flex-wrap items-center gap-1.5">
     {quickActionsFor(props.container).map((action) => (
@@ -236,6 +364,16 @@ const ContainerActions = (props: {
         {containerActionLabels[action]}
       </Button>
     ))}
+    <Button
+      variant="outline"
+      className="px-3"
+      aria-label={`设置容器 ${props.container.name} 的开机自启策略`}
+      disabled={props.busy}
+      onClick={() => props.onEditPolicy(props.container)}
+    >
+      <RotateCw aria-hidden="true" />
+      自启
+    </Button>
     {props.container.state === "running" ? (
       <Button
         variant="outline"
@@ -285,6 +423,12 @@ const ContainerStateBadge = ({ container }: { container: DockerContainer }) => (
   </Badge>
 )
 
+const RestartPolicyBadge = ({ policy }: { policy: DockerRestartPolicy }) => (
+  <Badge variant={isAutoStartPolicy(policy) ? "secondary" : "outline"}>
+    {RESTART_POLICY_LABELS[policy]}
+  </Badge>
+)
+
 /** 手机默认视图：单列卡片，信息与动作都在列表里。 */
 const ContainerCards = (props: {
   containers: DockerContainer[]
@@ -292,6 +436,7 @@ const ContainerCards = (props: {
   onAction: (container: DockerContainer, action: ContainerAction) => void
   onDanger: (container: DockerContainer, action: DangerAction) => void
   onLogs: (container: DockerContainer) => void
+  onEditPolicy: (container: DockerContainer) => void
 }) => (
   <ItemGroup className="min-w-0">
     {props.containers.map((container) => (
@@ -304,6 +449,10 @@ const ContainerCards = (props: {
           <div className="flex min-w-0 items-center gap-2">
             <ContainerSummary container={container} />
             <ContainerStateBadge container={container} />
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+            <span>自启策略</span>
+            <RestartPolicyBadge policy={container.restartPolicy} />
           </div>
           <p className="text-xs text-muted-foreground">
             端口 {formatContainerPorts(container.ports)}
@@ -319,6 +468,7 @@ const ContainerCards = (props: {
             onAction={props.onAction}
             onDanger={props.onDanger}
             onLogs={props.onLogs}
+            onEditPolicy={props.onEditPolicy}
           />
         </ItemActions>
       </Item>
@@ -333,6 +483,7 @@ const ContainerTable = (props: {
   onAction: (container: DockerContainer, action: ContainerAction) => void
   onDanger: (container: DockerContainer, action: DangerAction) => void
   onLogs: (container: DockerContainer) => void
+  onEditPolicy: (container: DockerContainer) => void
 }) => (
   <div className="min-w-0 overflow-x-auto">
     <Table>
@@ -341,6 +492,7 @@ const ContainerTable = (props: {
           <TableHead>名称</TableHead>
           <TableHead>镜像</TableHead>
           <TableHead className="w-[1%] whitespace-nowrap">状态</TableHead>
+          <TableHead className="w-[1%] whitespace-nowrap">自启策略</TableHead>
           <TableHead className="w-[1%] whitespace-nowrap">端口</TableHead>
           <TableHead className="w-[1%] whitespace-nowrap">启动时间</TableHead>
           <TableHead className="w-[1%] whitespace-nowrap text-right">
@@ -378,6 +530,9 @@ const ContainerTable = (props: {
             <TableCell className="w-[1%] whitespace-nowrap">
               <ContainerStateBadge container={container} />
             </TableCell>
+            <TableCell className="w-[1%] whitespace-nowrap">
+              <RestartPolicyBadge policy={container.restartPolicy} />
+            </TableCell>
             <TableCell className="w-[1%] whitespace-nowrap text-xs text-muted-foreground">
               {formatContainerPorts(container.ports)}
             </TableCell>
@@ -393,6 +548,7 @@ const ContainerTable = (props: {
                   onAction={props.onAction}
                   onDanger={props.onDanger}
                   onLogs={props.onLogs}
+                  onEditPolicy={props.onEditPolicy}
                 />
               </div>
             </TableCell>

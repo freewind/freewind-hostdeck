@@ -2,8 +2,30 @@ import type {
   DockerContainer,
   DockerContainerState,
   DockerPortMapping,
+  DockerRestartPolicy,
 } from "@shared/api-contract"
 import { formatTimestamp } from "@shared/format"
+
+/** 容器重启策略中文文案（唯一来源，供列表、新建与修改弹窗共用）。 */
+export const RESTART_POLICY_LABELS: Record<DockerRestartPolicy, string> = {
+  no: "不自动重启",
+  always: "总是重启",
+  "unless-stopped": "除非手动停止",
+  "on-failure": "失败时重启",
+}
+
+export const RESTART_POLICY_DESCRIPTIONS: Record<DockerRestartPolicy, string> =
+  {
+    no: "容器退出或宿主机重启后不会自动启动。",
+    "unless-stopped":
+      "推荐常驻服务：随 Docker/Colima 开机自启、崩溃重启，手动停止后除外。",
+    always: "无论是否手动停止，随 Docker/Colima 启动或退出后都会自动拉起。",
+    "on-failure": "仅在进程以非 0 状态码退出时自动重启，不代表开机自启。",
+  }
+
+/** 是否会在 Docker/Colima 开机时自动拉起。 */
+export const isAutoStartPolicy = (policy: DockerRestartPolicy): boolean =>
+  policy === "always" || policy === "unless-stopped"
 
 /** 容器运行态的中文说法；取值与契约里的 state 一一对应。 */
 export const containerStateLabels: Record<DockerContainerState, string> = {

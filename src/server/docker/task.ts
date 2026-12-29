@@ -1,7 +1,10 @@
 import { PublicOperationError } from "@server/common/public-error"
 import type { ActionResponse, TaskProgress } from "@shared/api-contract"
 import { TASK_KINDS } from "@shared/api-contract"
-import { DockerContainerCreateBodySchema } from "@shared/api-contract/schemas/docker"
+import {
+  DockerContainerCreateBodySchema,
+  DockerRestartPolicySchema,
+} from "@shared/api-contract/schemas/docker"
 import {
   dockerContainerTaskTarget,
   dockerImageTaskTarget,
@@ -80,6 +83,13 @@ export const DockerActionPayloadSchema = z.discriminatedUnion("action", [
       container: DockerContainerCreateBodySchema,
     })
     .strict(),
+  z
+    .object({
+      action: z.literal("containerUpdateRestartPolicy"),
+      containerId: identifier(128),
+      restartPolicy: DockerRestartPolicySchema,
+    })
+    .strict(),
   z.object({ action: z.literal("imagePull"), image: imageReference }).strict(),
   z
     .object({
@@ -112,6 +122,7 @@ export const dockerActionTargetOf = (payload: DockerActionPayload): string => {
     case "containerRestart":
     case "containerKill":
     case "containerRemove":
+    case "containerUpdateRestartPolicy":
       return dockerContainerTaskTarget(payload.containerId)
     case "containerCreate":
       // 新容器还没有 id，用名字（未指定时退回镜像名）作为作用域
@@ -138,6 +149,7 @@ export type DockerActionCli = Pick<
   | "killContainer"
   | "removeContainer"
   | "createContainer"
+  | "updateContainerRestartPolicy"
   | "pullImage"
   | "removeImage"
   | "removeVolume"
@@ -163,6 +175,8 @@ const stageOf = (payload: DockerActionPayload): string => {
       return `删除容器 ${payload.containerId}`
     case "containerCreate":
       return `创建容器 ${payload.container.name ?? payload.container.image}`
+    case "containerUpdateRestartPolicy":
+      return `更新容器 ${payload.containerId} 重启策略为 ${payload.restartPolicy}`
     case "imagePull":
       return `拉取镜像 ${payload.image}`
     case "imageRemove":
@@ -344,6 +358,28 @@ const dispatch = async (
     case "containerCreate": {
       const containerId = await cli.createContainer(payload.container)
       return await verifyCreated(cli, containerId, payload.container.name)
+    }
+    case "containerUpdateRestartPolicy": {
+      await cli.updateContainerRestartPolicy(
+        payload.containerId,
+        payload.restartPolicy
+      )
+      const container = await cli.inspectContainer(payload.containerId)
+      if (container === null) {
+        throw new PublicOperationError(
+          500,
+          `容器 ${payload.containerId} 已不存在，无法确认重启策略`
+        )
+      }
+      if (container.restartPolicy !== payload.restartPolicy) {
+        throw new PublicOperationError(
+          500,
+          `容器 ${container.name || payload.containerId} 当前策略仍为 ${container.restartPolicy}，修改未生效`
+        )
+      }
+      return {
+        message: `已将 ${container.name || payload.containerId} 重启策略更新为 ${payload.restartPolicy}`,
+      }
     }
     case "imagePull": {
       const image = payload.image
