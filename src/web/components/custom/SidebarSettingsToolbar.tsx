@@ -1,7 +1,4 @@
-import {
-  type InputModePreference,
-  InputModeToggle,
-} from "@freewind-ui/components/input-mode-toggle"
+import { InputModeToggle } from "@freewind-ui/components/input-mode-toggle"
 import { RestartButton } from "@freewind-ui/components/restart-button"
 import { ThemeToggle } from "@freewind-ui/components/theme-toggle"
 import { Button } from "@freewind-ui/primitives/button"
@@ -20,11 +17,14 @@ import {
 } from "@freewind-ui/primitives/popover"
 import { Separator } from "@freewind-ui/primitives/separator"
 import {
+  setInputModePreference,
+  useInputModePreference,
+} from "@web/hooks/use-input-mode-preference"
+import {
   setThemePreference,
   useThemePreference,
 } from "@web/hooks/use-theme-preference"
 import { Settings, SquareDashed } from "lucide-react"
-import { useState } from "react"
 
 export type ComponentOverlayKind = "self" | "ui" | "vendor"
 
@@ -54,8 +54,7 @@ export const SidebarSettingsToolbar = ({
   onRestartService,
 }: SidebarSettingsToolbarProps) => {
   const themePref = useThemePreference()
-  const [inputModePref, setInputModePref] =
-    useState<InputModePreference>("system")
+  const inputModePref = useInputModePreference()
 
   const toggleKind = (kind: ComponentOverlayKind, checked: boolean) => {
     if (checked) {
@@ -107,13 +106,14 @@ export const SidebarSettingsToolbar = ({
             />
 
             <InputModeToggle
+              syncProvider={false}
               showLabel
               size="sm"
               variant="ghost"
               menuSide="right"
               menuAlign="end"
               value={inputModePref}
-              onValueChange={setInputModePref}
+              onValueChange={setInputModePreference}
               className="w-full justify-start"
             />
 

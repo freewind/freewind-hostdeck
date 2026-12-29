@@ -14,6 +14,10 @@ import { rootRoute } from "@web/App"
 import { usePendingRequests } from "@web/features/tasks/pending-requests"
 import { useActiveTasks } from "@web/features/tasks/queries"
 import { useHasProtectedEdits } from "@web/hooks/use-edit-protection"
+import {
+  useInputModePreference,
+  useResolvedInputMode,
+} from "@web/hooks/use-input-mode-preference"
 import { usePwaStatus } from "@web/hooks/use-pwa-status"
 import {
   useResolvedTheme,
@@ -86,10 +90,12 @@ const AppContent = () => {
 const Root = () => {
   const themePreference = useThemePreference()
   const resolvedTheme = useResolvedTheme(themePreference)
+  const inputModePreference = useInputModePreference()
+  const resolvedInputMode = useResolvedInputMode(inputModePreference)
 
   return (
     <StrictMode>
-      <FreewindUiProvider theme={resolvedTheme}>
+      <FreewindUiProvider theme={resolvedTheme} inputMode={resolvedInputMode}>
         <ErrorBoundary
           title="界面渲染失败"
           resetLabel="重新加载"
