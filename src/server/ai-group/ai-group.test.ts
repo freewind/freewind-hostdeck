@@ -370,6 +370,7 @@ describe("ai-group personas, pacing, restraint & inline faces", () => {
     expect(filled).toContain("Gemini 圣诞节限额重置公告")
     expect(filled).toContain("2026-12-25 · 4天前")
     expect(filled).toContain("28天前，偏旧")
+    expect(filled).toContain("活动截止日")
     expect(filled).toContain("12月25日临时重置一次")
   })
 
