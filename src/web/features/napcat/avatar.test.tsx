@@ -268,6 +268,20 @@ describe("NapcatInstanceColumn 本人 badge 与真实头像", () => {
   })
 
   it("实例卡片右上角下拉菜单展示相关后台链接并在新标签页打开", async () => {
+    mockFetchSettings.mockResolvedValue({
+      baseUrl: "http://127.0.0.1:3002",
+      wsUrl: "ws://127.0.0.1:3003",
+      accessToken: "tok_123",
+      source: "auto-discovered",
+      aiProviderId: "",
+      aiModelId: "",
+      aiThinkingLevel: "",
+      aiPersonaId: "",
+      aiSystemPrompt: "",
+      autoReplyPrivate: false,
+      autoReplyGroup: false,
+    })
+
     const qc = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     })
@@ -301,12 +315,18 @@ describe("NapcatInstanceColumn 本人 badge 与真实头像", () => {
     expect(webUiLink.getAttribute("target")).toBe("_blank")
     expect(webUiLink.getAttribute("rel")).toBe("noreferrer")
 
-    const httpLink = screen.getByRole("menuitem", {
-      name: /OneBot11 HTTP 接口/,
+    await waitFor(() => {
+      const httpLink = screen.getByRole("menuitem", {
+        name: /OneBot11 HTTP 状态/,
+      })
+      expect(httpLink.tagName).toBe("A")
+      expect(httpLink.getAttribute("href")).toBe(
+        "http://localhost:3002/get_status?access_token=tok_123"
+      )
+      expect(httpLink.getAttribute("target")).toBe("_blank")
+      expect(httpLink.textContent).toContain("http://localhost:3002/get_status")
+      expect(httpLink.textContent).not.toContain("tok_123")
     })
-    expect(httpLink.tagName).toBe("A")
-    expect(httpLink.getAttribute("href")).toBe("http://localhost:3002/")
-    expect(httpLink.getAttribute("target")).toBe("_blank")
 
     const dockerLink = screen.getByRole("menuitem", { name: "Docker 容器" })
     expect(dockerLink.getAttribute("href")).toBe("/?feature=docker")

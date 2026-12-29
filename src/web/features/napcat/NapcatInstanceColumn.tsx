@@ -147,6 +147,27 @@ const isHttpUrl = (value: string | null | undefined): value is string =>
     value && (value.startsWith("http://") || value.startsWith("https://"))
   )
 
+// OneBot11 HTTP 接口需要 access_token 鉴权，直接打开根路径会返回 token verify failed
+const buildOneBotStatusLink = (
+  resolvedBaseUrl: string,
+  accessToken: string | undefined
+): { href: string; label: string } | null => {
+  try {
+    const url = new URL(resolvedBaseUrl)
+    if (!url.pathname || url.pathname === "/") {
+      url.pathname = "/get_status"
+    }
+    const label = `${url.origin}${url.pathname}`
+    const token = accessToken?.trim()
+    if (token) {
+      url.searchParams.set("access_token", token)
+    }
+    return { href: url.toString(), label }
+  } catch {
+    return null
+  }
+}
+
 export const NapcatInstanceColumn = ({
   instance,
   hostId,
@@ -439,8 +460,11 @@ export const NapcatInstanceColumn = ({
   const webUiHref = rawWebUiUrl ? resolveHostUrl(rawWebUiUrl) : null
   const rawOneBotUrl =
     settingsQuery.data?.baseUrl ?? statusQuery.data?.baseUrl ?? null
-  const oneBotHref = isHttpUrl(rawOneBotUrl)
-    ? resolveHostUrl(rawOneBotUrl)
+  const oneBotLink = isHttpUrl(rawOneBotUrl)
+    ? buildOneBotStatusLink(
+        resolveHostUrl(rawOneBotUrl),
+        settingsQuery.data?.accessToken
+      )
     : null
   const idPrefix = hostId ? `${hostId}-` : ""
   const urlId = `napcat-url-${idPrefix}${instanceName}`
@@ -518,17 +542,21 @@ export const NapcatInstanceColumn = ({
                       </span>
                     </DropdownMenuItem>
                   )}
-                  {oneBotHref ? (
+                  {oneBotLink ? (
                     <DropdownMenuItem
                       render={
-                        <a href={oneBotHref} target="_blank" rel="noreferrer" />
+                        <a
+                          href={oneBotLink.href}
+                          target="_blank"
+                          rel="noreferrer"
+                        />
                       }
                     >
                       <Server />
                       <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="truncate">OneBot11 HTTP 接口</span>
+                        <span className="truncate">OneBot11 HTTP 状态</span>
                         <span className="truncate font-mono text-[11px] text-muted-foreground">
-                          {oneBotHref}
+                          {oneBotLink.label}
                         </span>
                       </span>
                     </DropdownMenuItem>
