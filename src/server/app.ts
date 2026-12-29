@@ -135,6 +135,8 @@ import type { ModemStore } from "./modem/store"
 import { createNapcatApp } from "./napcat/handlers"
 import type { NapcatStore } from "./napcat/store"
 import { createNetworkApp } from "./network/handlers"
+import { createNotificationsApp } from "./notifications/handlers"
+import { createOcrApp } from "./ocr/handlers"
 import {
   createPasswordVaultApp,
   registerPasswordVaultEndpoints,
@@ -345,6 +347,8 @@ export const createApp = (injected?: {
     createChatExportApp(chatExportQqService),
     createNapcatApp(injected?.napcat),
     createAndroidQqApp(),
+    createOcrApp(),
+    createNotificationsApp(),
     createTrafficApp(),
     createTasksApp(taskRuntime),
     createToolsApp(),
@@ -467,6 +471,8 @@ export type ServerDomainApps = {
   chatExport: ReturnType<typeof createChatExportApp>
   napcat: ReturnType<typeof createNapcatApp>
   androidQq: ReturnType<typeof createAndroidQqApp>
+  ocr: ReturnType<typeof createOcrApp>
+  notifications: ReturnType<typeof createNotificationsApp>
   traffic: ReturnType<typeof createTrafficApp>
   tasks: ReturnType<typeof createTasksApp>
   tools: ReturnType<typeof createToolsApp>

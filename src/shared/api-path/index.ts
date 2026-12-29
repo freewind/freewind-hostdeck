@@ -589,6 +589,7 @@ export const ApiPath = {
   androidQqSend: `${API_BASE}/android-qq/send`,
   androidQqAction: `${API_BASE}/android-qq/action`,
   androidQqScreen: `${API_BASE}/android-qq/screen`,
+  androidQqOcr: `${API_BASE}/android-qq/ocr`,
   /** iOS 越狱设备管理：SSH 免密连接、系统监控、原生交互控制、应用/APT 包、进程/服务/崩溃日志、远程文件与终端。 */
   iosDevices: `${API_BASE}/ios/devices`,
   iosDevice: `${API_BASE}/ios/devices/:id`,
@@ -710,6 +711,17 @@ export const ApiPath = {
   groupStageRunResume: `${API_BASE}/group-stage/scenes/:sceneId/run/resume`,
   groupStageRunStop: `${API_BASE}/group-stage/scenes/:sceneId/run/stop`,
   groupStageRunReset: `${API_BASE}/group-stage/scenes/:sceneId/run/reset`,
+
+  /** 统一本地识图（OCR）：macOS 用 Apple Vision，Linux 用 RapidOCR ONNX。 */
+  ocrStatus: `${API_BASE}/ocr/status`,
+  ocrRecognize: `${API_BASE}/ocr/recognize`,
+
+  /** 应用内右上角通知中心（含错误停下提醒与系统通知联动）。 */
+  notifications: `${API_BASE}/notifications`,
+  notificationsReadAll: `${API_BASE}/notifications/read-all`,
+  notificationRead: `${API_BASE}/notifications/:id/read`,
+  notificationDelete: `${API_BASE}/notifications/:id`,
+  notificationsTest: `${API_BASE}/notifications/test`,
 } as const
 
 export type ApiPathKey = keyof typeof ApiPath

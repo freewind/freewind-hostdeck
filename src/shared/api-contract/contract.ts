@@ -42,6 +42,8 @@ import { mihomoTrafficRoutes } from "./routes/mihomo-traffic"
 import { modemRoutes } from "./routes/modem"
 import { napcatRoutes } from "./routes/napcat"
 import { networkRoutes } from "./routes/network"
+import { notificationsRoutes } from "./routes/notifications"
+import { ocrRoutes } from "./routes/ocr"
 import { passwordVaultRoutes } from "./routes/password-vault"
 import { permissionsRoutes } from "./routes/permissions"
 import { piRoutes } from "./routes/pi"
@@ -123,6 +125,8 @@ export const openApiRoutes = {
   ...wireguardRoutes,
   ...globalRoutes,
   ...groupStageRoutes,
+  ...ocrRoutes,
+  ...notificationsRoutes,
   ...logduckRoutes,
   ...selfInspectRoutes,
   ...passwordVaultRoutes,

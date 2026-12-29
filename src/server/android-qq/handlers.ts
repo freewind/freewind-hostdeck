@@ -8,6 +8,7 @@ import { ApiPath } from "@shared/api-path"
 import type { Hono } from "hono"
 import {
   captureAndroidQqScreen,
+  inspectAndroidQqOcr,
   listAndroidQqChats,
   listAndroidQqGroups,
   openAndroidQqChat,
@@ -71,6 +72,14 @@ export const createAndroidQqApp = () =>
       const body = c.req.valid("json")
       try {
         return c.json(await runAndroidQqAction(body), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(androidQqRoutes.inspectAndroidQqOcr, async (c) => {
+      const query = c.req.valid("query")
+      try {
+        return c.json(await inspectAndroidQqOcr(query.serial), 200)
       } catch (error) {
         return respondPublicError(c, error)
       }

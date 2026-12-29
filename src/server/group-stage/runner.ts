@@ -4,6 +4,7 @@ import { PublicOperationError } from "@server/common/public-error"
 import { fetchHostWithRelay } from "@server/hosts/relay"
 import type { HostStore } from "@server/hosts/store"
 import { sendNapcatChatMessage } from "@server/napcat/service"
+import { pushNotification } from "@server/notifications/service"
 import type {
   GroupStageLine,
   GroupStageRunLog,
@@ -84,9 +85,15 @@ export const createDefaultSender =
       return
     }
     if (slot.kind === "android") {
+      const targetGroupCode =
+        slot.targetIdOverride.trim() || scene.targetGroupId.trim() || undefined
+      const targetName = scene.targetGroupName.trim() || undefined
       await sendAndroidQqMessage({
         serial: slot.serial,
         text: line.text,
+        targetGroupCode,
+        targetName,
+        autoSwitch: true,
       })
       return
     }
@@ -329,6 +336,13 @@ export class GroupStageRunner {
           nextLine.speakerLabel,
           "等待手动放行（点击「继续」发送本句）"
         )
+        pushNotification({
+          level: "warn",
+          source: "group-stage",
+          title: `群聊编排等待确认：${scene.name}`,
+          message: `轮到「${nextLine.speakerLabel}」发言，请确认后点击「继续」放行。`,
+          detail: nextLine.text,
+        })
         return
       }
       run.manualReleasedLineId = null
@@ -383,6 +397,13 @@ export class GroupStageRunner {
       })
       run.error = msg
       this.appendLog(run, "error", line.id, line.speakerLabel, msg)
+      pushNotification({
+        level: "error",
+        source: "group-stage",
+        title: `群聊编排已停下：${scene.name}`,
+        message: `${line.speakerLabel}：${msg}`,
+        detail: line.text,
+      })
       return false
     }
 
@@ -417,6 +438,13 @@ export class GroupStageRunner {
       })
       run.error = msg
       this.appendLog(run, "error", line.id, line.speakerLabel, msg)
+      pushNotification({
+        level: "error",
+        source: "group-stage",
+        title: `群聊编排已停下：${scene.name}`,
+        message: `${line.speakerLabel}：${msg}`,
+        detail: line.text,
+      })
       return false
     }
   }

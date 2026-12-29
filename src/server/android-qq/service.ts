@@ -2,14 +2,18 @@ import { execFile } from "node:child_process"
 import { promisify } from "node:util"
 import { requireAdbBin } from "@server/android/shared"
 import { PublicOperationError } from "@server/common/public-error"
+import { pushNotification } from "@server/notifications/service"
+import { recognizeImageBuffer } from "@server/ocr/service"
 import type {
   AndroidQqActionBody,
   AndroidQqChatsResponse,
   AndroidQqGroupsResponse,
   AndroidQqMessagesResponse,
+  AndroidQqOcrResponse,
   AndroidQqOpenBody,
   AndroidQqSendBody,
   AndroidQqStatusResponse,
+  OcrRecognizeResponse,
 } from "@shared/api-contract"
 import {
   detectScreen,
@@ -23,6 +27,15 @@ import {
   parseUiNodes,
   type UiNode,
 } from "./parser"
+import {
+  doesChatTitleMatch,
+  extractHeaderTitle,
+  findButtonByOcr,
+  findSearchResultByOcr,
+  isChatScreenByOcr,
+} from "./vision"
+
+const QQ_PACKAGE = "com.tencent.mobileqq"
 
 const execFileAsync = promisify(execFile)
 const ADB_TIMEOUT_MS = 15_000
@@ -201,19 +214,321 @@ const tap = async (serial: string, x: number, y: number): Promise<void> => {
   await adbShell(serial, `input tap ${Math.round(x)} ${Math.round(y)}`)
 }
 
+const notifyAndroidQqError = (
+  serial: string,
+  title: string,
+  message: string,
+  detail?: string
+): void => {
+  try {
+    pushNotification({
+      level: "error",
+      source: "android-qq",
+      title,
+      message: `[${serial}] ${message}`,
+      detail: detail ?? null,
+    })
+  } catch {
+    // 通知写入失败不应遮蔽原始操作错误
+  }
+}
+
+const tryDumpNodes = async (serial: string): Promise<UiNode[]> => {
+  try {
+    return await dumpNodes(serial)
+  } catch {
+    return []
+  }
+}
+
+const tryReadScreenOcr = async (
+  serial: string
+): Promise<OcrRecognizeResponse | null> => {
+  try {
+    const png = await captureAndroidQqScreen(serial)
+    return await recognizeImageBuffer(png)
+  } catch {
+    return null
+  }
+}
+
 const buildMessagesResponse = (
   serial: string,
-  nodes: UiNode[]
-): AndroidQqMessagesResponse => ({
-  sampledAt: Date.now(),
-  serial,
-  screen: detectScreen(nodes),
-  chatTitle: parseChatTitle(nodes),
-  canSend:
+  nodes: UiNode[],
+  ocr?: OcrRecognizeResponse | null
+): AndroidQqMessagesResponse => {
+  const uiTitle = parseChatTitle(nodes)
+  const ocrTitle = ocr
+    ? extractHeaderTitle(ocr.items, ocr.width, ocr.height)
+    : null
+  const uiScreen = detectScreen(nodes)
+  const isOcrChat = ocr
+    ? isChatScreenByOcr(ocr.items, ocr.width, ocr.height)
+    : false
+  const screen = uiScreen === "chat" || isOcrChat ? "chat" : uiScreen
+  const hasUiSend =
     findNodeById(nodes, "com.tencent.mobileqq:id/input") !== null &&
-    findNodeById(nodes, "com.tencent.mobileqq:id/send_btn") !== null,
-  messages: parseMessages(nodes),
-})
+    findNodeById(nodes, "com.tencent.mobileqq:id/send_btn") !== null
+  return {
+    sampledAt: Date.now(),
+    serial,
+    screen,
+    chatTitle: uiTitle ?? ocrTitle,
+    canSend: hasUiSend || isOcrChat,
+    messages: parseMessages(nodes),
+  }
+}
+
+const readCurrentChatHeader = (
+  nodes: UiNode[],
+  ocr: OcrRecognizeResponse | null
+): {
+  isChat: boolean
+  uiTitle: string | null
+  ocrTitle: string | null
+  title: string | null
+} => {
+  const uiTitle = parseChatTitle(nodes)
+  const ocrTitle = ocr
+    ? extractHeaderTitle(ocr.items, ocr.width, ocr.height)
+    : null
+  const uiIsChat = detectScreen(nodes) === "chat"
+  const ocrIsChat = ocr
+    ? isChatScreenByOcr(ocr.items, ocr.width, ocr.height)
+    : false
+  return {
+    isChat: uiIsChat || ocrIsChat,
+    uiTitle,
+    ocrTitle,
+    title: uiTitle ?? ocrTitle,
+  }
+}
+
+const formatOcrSummary = (ocr: OcrRecognizeResponse | null): string => {
+  if (!ocr) return "OCR 不可用"
+  const topLines = ocr.items
+    .slice(0, 12)
+    .map((item) => item.text.trim())
+    .filter(Boolean)
+    .join(" / ")
+  return `${ocr.engine} (${ocr.durationMs}ms)：${topLines || "未识别到文字"}`
+}
+
+const wakeScreenIfNeeded = async (serial: string): Promise<void> => {
+  await adbShell(
+    serial,
+    "input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true; wm dismiss-keyguard >/dev/null 2>&1 || true"
+  )
+}
+
+const openGroupBySchemeUnlocked = async (
+  serial: string,
+  groupCode: string
+): Promise<{ nodes: UiNode[]; ocr: OcrRecognizeResponse | null }> => {
+  await wakeScreenIfNeeded(serial)
+  const directUri = `mqqwpa://im/chat?chat_type=group&uin=${encodeURIComponent(groupCode)}`
+  await adbShell(
+    serial,
+    `am start -a android.intent.action.VIEW -p ${QQ_PACKAGE} -d "${directUri}" >/dev/null 2>&1 || true`
+  )
+  await delay(1600)
+  let nodes = await tryDumpNodes(serial)
+  let ocr = await tryReadScreenOcr(serial)
+  if (readCurrentChatHeader(nodes, ocr).isChat) {
+    return { nodes, ocr }
+  }
+
+  // 退回群资料卡 intent，再用 UI 节点或 OCR 找「发消息 / 进入群聊」。
+  const cardUri = `mqqapi://card/show_pslcard?src_type=internal&version=1&card_type=group&uin=${encodeURIComponent(groupCode)}`
+  await adbShell(
+    serial,
+    `am start -a android.intent.action.VIEW -p ${QQ_PACKAGE} -d "${cardUri}" >/dev/null 2>&1 || true`
+  )
+  await delay(1600)
+  nodes = await tryDumpNodes(serial)
+  ocr = await tryReadScreenOcr(serial)
+  const enterLabels = ["发消息", "进入群聊", "发起聊天"] as const
+  const uiEnter = enterLabels
+    .map((label) => findNodeByText(nodes, label))
+    .find((node) => node?.bounds)
+  if (uiEnter?.bounds) {
+    await tap(serial, uiEnter.bounds.cx, uiEnter.bounds.cy)
+    await delay(1400)
+    return {
+      nodes: await tryDumpNodes(serial),
+      ocr: await tryReadScreenOcr(serial),
+    }
+  }
+  if (ocr) {
+    const ocrEnter = findButtonByOcr(
+      ocr.items,
+      ocr.width,
+      ocr.height,
+      enterLabels
+    )
+    if (ocrEnter) {
+      await tap(serial, ocrEnter.bounds.cx, ocrEnter.bounds.cy)
+      await delay(1400)
+      return {
+        nodes: await tryDumpNodes(serial),
+        ocr: await tryReadScreenOcr(serial),
+      }
+    }
+  }
+  return { nodes, ocr }
+}
+
+const openChatBySearchUnlocked = async (
+  serial: string,
+  query: string
+): Promise<{ nodes: UiNode[]; ocr: OcrRecognizeResponse | null }> => {
+  await wakeScreenIfNeeded(serial)
+  let nodes = await tryDumpNodes(serial)
+  if (detectScreen(nodes) !== "home_messages") {
+    nodes = await bringQqHome(serial).catch(() => [])
+    const msgTab = findNodeByText(nodes, "消息", "com.tencent.mobileqq:id/kbi")
+    if (msgTab?.bounds) {
+      await tap(serial, msgTab.bounds.cx, msgTab.bounds.cy)
+      await delay(700)
+      nodes = await tryDumpNodes(serial)
+    } else {
+      const homeOcr = await tryReadScreenOcr(serial)
+      const ocrMsgTab = homeOcr
+        ? findButtonByOcr(
+            homeOcr.items,
+            homeOcr.width,
+            homeOcr.height,
+            ["消息"],
+            {
+              left: 0,
+              top: 0.85,
+              right: 0.35,
+              bottom: 1,
+            }
+          )
+        : null
+      if (ocrMsgTab) {
+        await tap(serial, ocrMsgTab.bounds.cx, ocrMsgTab.bounds.cy)
+        await delay(700)
+        nodes = await tryDumpNodes(serial)
+      }
+    }
+  }
+
+  const searchBox = findNodeById(nodes, "com.tencent.mobileqq:id/y54")
+  if (searchBox?.bounds) {
+    await tap(serial, searchBox.bounds.cx, searchBox.bounds.cy)
+  } else {
+    const ocr = await tryReadScreenOcr(serial)
+    const ocrSearch = ocr
+      ? findButtonByOcr(ocr.items, ocr.width, ocr.height, ["搜索"], {
+          left: 0,
+          top: 0.08,
+          right: 1,
+          bottom: 0.24,
+        })
+      : null
+    if (!ocrSearch) {
+      const msg = "未找到 QQ 顶部搜索框（UI 节点与 OCR 均未识别到）"
+      notifyAndroidQqError(
+        serial,
+        "真机 QQ 未找到搜索框",
+        msg,
+        formatOcrSummary(ocr)
+      )
+      throw new PublicOperationError(409, msg)
+    }
+    await tap(serial, ocrSearch.bounds.cx, ocrSearch.bounds.cy)
+  }
+  await delay(700)
+  await pasteText(serial, query)
+  await delay(1100)
+
+  const resultNodes = await tryDumpNodes(serial)
+  const resultOcr = await tryReadScreenOcr(serial)
+  const ocrMatch = resultOcr
+    ? findSearchResultByOcr(
+        resultOcr.items,
+        resultOcr.width,
+        resultOcr.height,
+        query
+      )
+    : null
+  const uiTarget = findFirstSearchResultBounds(resultNodes)
+
+  if (ocrMatch) {
+    await tap(serial, ocrMatch.item.bounds.cx, ocrMatch.item.bounds.cy)
+  } else if (uiTarget) {
+    await tap(serial, uiTarget.cx, uiTarget.cy)
+  } else {
+    const msg = `搜索「${query}」未找到可打开的联系人或群聊`
+    notifyAndroidQqError(
+      serial,
+      "真机 QQ 未找到目标会话",
+      msg,
+      formatOcrSummary(resultOcr)
+    )
+    throw new PublicOperationError(404, msg)
+  }
+  await delay(1100)
+  return {
+    nodes: await tryDumpNodes(serial),
+    ocr: await tryReadScreenOcr(serial),
+  }
+}
+
+const openAndroidQqChatUnlocked = async (
+  serial: string,
+  body: AndroidQqOpenBody
+): Promise<AndroidQqMessagesResponse> => {
+  const groupCode = body.groupCode?.trim()
+  const verifyTitle = body.verifyTitle !== false
+  let outcome: { nodes: UiNode[]; ocr: OcrRecognizeResponse | null }
+
+  if (groupCode && /^\d{5,15}$/.test(groupCode)) {
+    outcome = await openGroupBySchemeUnlocked(serial, groupCode)
+    if (!readCurrentChatHeader(outcome.nodes, outcome.ocr).isChat) {
+      // Scheme 未能直接进入聊天窗时，再走搜索 + OCR 匹配。
+      outcome = await openChatBySearchUnlocked(serial, body.query)
+    }
+  } else {
+    outcome = await openChatBySearchUnlocked(serial, body.query)
+  }
+
+  const header = readCurrentChatHeader(outcome.nodes, outcome.ocr)
+  if (!header.isChat) {
+    const msg = `尝试打开「${body.query}」后未能进入 QQ 聊天窗口，已停下`
+    notifyAndroidQqError(
+      serial,
+      "真机 QQ 进入会话失败",
+      msg,
+      formatOcrSummary(outcome.ocr)
+    )
+    throw new PublicOperationError(409, msg)
+  }
+
+  if (
+    verifyTitle &&
+    body.query.trim() &&
+    !/^\d{5,15}$/.test(body.query.trim())
+  ) {
+    const titleMatched =
+      doesChatTitleMatch(header.ocrTitle, body.query).matched ||
+      doesChatTitleMatch(header.uiTitle, body.query).matched
+    if (!titleMatched) {
+      const msg = `进入会话后顶部标题校验不匹配（期望「${body.query}」，实际「${header.title ?? "未识别"}」），已停下`
+      notifyAndroidQqError(
+        serial,
+        "真机 QQ 会话标题不匹配",
+        msg,
+        formatOcrSummary(outcome.ocr)
+      )
+      throw new PublicOperationError(409, msg)
+    }
+  }
+
+  return buildMessagesResponse(serial, outcome.nodes, outcome.ocr)
+}
 
 export const readAndroidQqStatus = async (
   requestedSerial?: string
@@ -369,43 +684,9 @@ export const openAndroidQqChat = async (
   body: AndroidQqOpenBody
 ): Promise<AndroidQqMessagesResponse> => {
   const { device } = await resolveDevice(body.serial)
-  return runExclusive(device.serial, async () => {
-    let nodes = await dumpNodes(device.serial)
-    if (detectScreen(nodes) !== "home_messages") {
-      nodes = await bringQqHome(device.serial)
-      const msgTab = findNodeByText(
-        nodes,
-        "消息",
-        "com.tencent.mobileqq:id/kbi"
-      )
-      if (msgTab?.bounds) {
-        await tap(device.serial, msgTab.bounds.cx, msgTab.bounds.cy)
-        await delay(700)
-        nodes = await dumpNodes(device.serial)
-      }
-    }
-    const searchBox = findNodeById(nodes, "com.tencent.mobileqq:id/y54")
-    if (!searchBox?.bounds) {
-      throw new PublicOperationError(409, "未找到 QQ 顶部搜索框")
-    }
-    await tap(device.serial, searchBox.bounds.cx, searchBox.bounds.cy)
-    await delay(700)
-    await pasteText(device.serial, body.query)
-    await delay(1100)
-
-    const resultNodes = await dumpNodes(device.serial)
-    const target = findFirstSearchResultBounds(resultNodes)
-    if (!target) {
-      throw new PublicOperationError(
-        404,
-        `搜索「${body.query}」未找到可打开的联系人或群聊`
-      )
-    }
-    await tap(device.serial, target.cx, target.cy)
-    await delay(1100)
-    const chatNodes = await dumpNodes(device.serial)
-    return buildMessagesResponse(device.serial, chatNodes)
-  })
+  return runExclusive(device.serial, () =>
+    openAndroidQqChatUnlocked(device.serial, body)
+  )
 }
 
 export const readAndroidQqMessages = async (
@@ -428,9 +709,76 @@ export const sendAndroidQqMessage = async (
 ): Promise<AndroidQqMessagesResponse> => {
   const { device } = await resolveDevice(body.serial)
   return runExclusive(device.serial, async () => {
-    let nodes = await dumpNodes(device.serial)
-    if (detectScreen(nodes) !== "chat") {
-      throw new PublicOperationError(409, "当前不在 QQ 聊天窗口，请先打开会话")
+    const serial = device.serial
+    const targetName = body.targetName?.trim() || ""
+    const targetGroupCode = body.targetGroupCode?.trim() || ""
+    const autoSwitch = body.autoSwitch !== false
+
+    let nodes = await tryDumpNodes(serial)
+    let ocr = await tryReadScreenOcr(serial)
+    let header = readCurrentChatHeader(nodes, ocr)
+
+    const needTargetCheck = Boolean(targetName || targetGroupCode)
+    if (needTargetCheck) {
+      const titleMatches =
+        !targetName ||
+        doesChatTitleMatch(header.ocrTitle, targetName).matched ||
+        doesChatTitleMatch(header.uiTitle, targetName).matched
+      if (!header.isChat || !titleMatches) {
+        if (!autoSwitch) {
+          const msg = `当前会话为「${header.title ?? "未知"}」，与目标「${targetName || targetGroupCode}」不符，已停下未发送`
+          notifyAndroidQqError(
+            serial,
+            "真机 QQ 发前校验未通过",
+            msg,
+            formatOcrSummary(ocr)
+          )
+          throw new PublicOperationError(409, msg)
+        }
+        await openAndroidQqChatUnlocked(serial, {
+          serial,
+          query: targetName || targetGroupCode,
+          groupCode: targetGroupCode || undefined,
+          verifyTitle: Boolean(targetName),
+        })
+        nodes = await tryDumpNodes(serial)
+        ocr = await tryReadScreenOcr(serial)
+        header = readCurrentChatHeader(nodes, ocr)
+      }
+      if (!header.isChat) {
+        const msg = `自动切换后仍未进入 QQ 聊天窗口，已停下未发送`
+        notifyAndroidQqError(
+          serial,
+          "真机 QQ 发前校验未通过",
+          msg,
+          formatOcrSummary(ocr)
+        )
+        throw new PublicOperationError(409, msg)
+      }
+      if (targetName) {
+        const verified =
+          doesChatTitleMatch(header.ocrTitle, targetName).matched ||
+          doesChatTitleMatch(header.uiTitle, targetName).matched
+        if (!verified) {
+          const msg = `发前校验失败：期望群聊/联系人「${targetName}」，实际识别为「${header.title ?? "未识别"}」，已停下未发送`
+          notifyAndroidQqError(
+            serial,
+            "真机 QQ 标题不匹配已中止",
+            msg,
+            formatOcrSummary(ocr)
+          )
+          throw new PublicOperationError(409, msg)
+        }
+      }
+    } else if (!header.isChat) {
+      const msg = "当前不在 QQ 聊天窗口，请先打开会话（或传入目标群号/群名）"
+      notifyAndroidQqError(
+        serial,
+        "真机 QQ 不在聊天窗口",
+        msg,
+        formatOcrSummary(ocr)
+      )
+      throw new PublicOperationError(409, msg)
     }
 
     // 1) 可选：长按并引用某条可见消息（QQ 长按菜单为独立 PopupWindow，按实测偏移点「引用」）。
@@ -444,52 +792,98 @@ export const sendAndroidQqMessage = async (
         )
       }
       const { cx, cy, top } = target.bounds
-      await adbShell(device.serial, `input swipe ${cx} ${cy} ${cx} ${cy} 900`)
+      await adbShell(serial, `input swipe ${cx} ${cy} ${cx} ${cy} 900`)
       await delay(850)
-      // 1080x1920 实测：长按菜单第 2 行第 1 个图标「引用」位于气泡上沿上方约 139px、左侧约 125px。
       const quoteX = 125
       const quoteY = Math.max(240, top - 139)
-      await tap(device.serial, quoteX, quoteY)
+      await tap(serial, quoteX, quoteY)
       await delay(700)
-      nodes = await dumpNodes(device.serial)
+      nodes = await tryDumpNodes(serial)
     }
 
-    // 2) 点击输入框并聚焦。
+    // 2) 点击输入框并聚焦（优先 resource-id，找不到时用 OCR 找底部输入/发送提示）。
     const input = findNodeById(nodes, "com.tencent.mobileqq:id/input")
-    if (!input?.bounds) {
-      throw new PublicOperationError(409, "未找到 QQ 输入框")
+    if (input?.bounds) {
+      await tap(serial, input.bounds.cx, input.bounds.cy)
+    } else {
+      const inputOcr = ocr ?? (await tryReadScreenOcr(serial))
+      const hintBtn = inputOcr
+        ? findButtonByOcr(
+            inputOcr.items,
+            inputOcr.width,
+            inputOcr.height,
+            ["发消息", "请输入"],
+            { left: 0.08, top: 0.78, right: 0.85, bottom: 1 }
+          )
+        : null
+      if (!hintBtn) {
+        const msg = "未找到 QQ 输入框，已停下未发送"
+        notifyAndroidQqError(
+          serial,
+          "真机 QQ 未找到输入框",
+          msg,
+          formatOcrSummary(inputOcr)
+        )
+        throw new PublicOperationError(409, msg)
+      }
+      await tap(serial, hintBtn.bounds.cx, hintBtn.bounds.cy)
     }
-    await tap(device.serial, input.bounds.cx, input.bounds.cy)
     await delay(450)
 
     // 3) 可选：在群聊粘贴 @ 与成员名，点击弹出的首个候选项（PopupWindow 顶部位置）。
     if (body.mention?.trim()) {
-      await pasteText(device.serial, `@${body.mention.trim()}`)
+      await pasteText(serial, `@${body.mention.trim()}`)
       await delay(750)
-      const afterAt = await dumpNodes(device.serial)
+      const afterAt = await tryDumpNodes(serial)
       const atInput = findNodeById(afterAt, "com.tencent.mobileqq:id/input")
       if (atInput?.bounds) {
-        // 成员列表紧贴输入框上方，点击首个候选行。
-        await tap(device.serial, 360, Math.max(280, atInput.bounds.top - 90))
+        await tap(serial, 360, Math.max(280, atInput.bounds.top - 90))
         await delay(450)
       }
     }
 
     // 4) 通过 hostdeck-agent 剪贴板写入中文并粘贴。
-    await pasteText(device.serial, body.text)
+    await pasteText(serial, body.text)
     await delay(550)
 
-    // 5) 重新 dump 获取键盘弹起后的最新发送按钮坐标。
-    const beforeSend = await dumpNodes(device.serial)
+    // 5) 重新 dump 获取键盘弹起后的最新发送按钮坐标；找不到则用 OCR 定位「发送」。
+    const beforeSend = await tryDumpNodes(serial)
     const sendBtn = findNodeById(beforeSend, "com.tencent.mobileqq:id/send_btn")
-    if (!sendBtn?.bounds) {
-      throw new PublicOperationError(409, "未找到 QQ 发送按钮")
+    if (sendBtn?.bounds) {
+      await tap(serial, sendBtn.bounds.cx, sendBtn.bounds.cy)
+    } else {
+      const sendOcr = await tryReadScreenOcr(serial)
+      const ocrSend = sendOcr
+        ? findButtonByOcr(
+            sendOcr.items,
+            sendOcr.width,
+            sendOcr.height,
+            ["发送"],
+            {
+              left: 0.65,
+              top: 0.42,
+              right: 1,
+              bottom: 1,
+            }
+          )
+        : null
+      if (!ocrSend) {
+        const msg = "未找到 QQ 发送按钮（UI 节点与 OCR 均未识别到），已停下"
+        notifyAndroidQqError(
+          serial,
+          "真机 QQ 未找到发送按钮",
+          msg,
+          formatOcrSummary(sendOcr)
+        )
+        throw new PublicOperationError(409, msg)
+      }
+      await tap(serial, ocrSend.bounds.cx, ocrSend.bounds.cy)
     }
-    await tap(device.serial, sendBtn.bounds.cx, sendBtn.bounds.cy)
     await delay(1000)
 
-    const afterSend = await dumpNodes(device.serial)
-    return buildMessagesResponse(device.serial, afterSend)
+    const afterSend = await tryDumpNodes(serial)
+    const afterOcr = await tryReadScreenOcr(serial)
+    return buildMessagesResponse(serial, afterSend, afterOcr)
   })
 }
 
@@ -537,6 +931,27 @@ export const runAndroidQqAction = async (
     }
   })
   return readAndroidQqStatus(device.serial)
+}
+
+export const inspectAndroidQqOcr = async (
+  requestedSerial?: string
+): Promise<AndroidQqOcrResponse> => {
+  const { device } = await resolveDevice(requestedSerial)
+  return runExclusive(device.serial, async () => {
+    const png = await captureAndroidQqScreen(device.serial)
+    const ocr = await recognizeImageBuffer(png)
+    return {
+      sampledAt: Date.now(),
+      serial: device.serial,
+      engine: ocr.engine,
+      durationMs: ocr.durationMs,
+      width: ocr.width,
+      height: ocr.height,
+      detectedChatTitle: extractHeaderTitle(ocr.items, ocr.width, ocr.height),
+      isChatScreen: isChatScreenByOcr(ocr.items, ocr.width, ocr.height),
+      items: ocr.items,
+    }
+  })
 }
 
 export const captureAndroidQqScreen = async (

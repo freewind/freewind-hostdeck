@@ -14,6 +14,7 @@ import {
   AndroidQqGroupsResponseSchema,
   AndroidQqMessagesQuerySchema,
   AndroidQqMessagesResponseSchema,
+  AndroidQqOcrResponseSchema,
   AndroidQqOpenBodySchema,
   AndroidQqSendBodySchema,
   AndroidQqStatusResponseSchema,
@@ -93,6 +94,17 @@ export const androidQqRoutes = {
     responses: {
       200: jsonContent(AndroidQqStatusResponseSchema, "执行后的当前状态"),
       ...errorResponses(409),
+      ...commonErrorResponses,
+    },
+  }),
+  inspectAndroidQqOcr: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.androidQqOcr),
+    summary: "截取手机当前屏幕并调用本机统一 OCR 接口识别文字、标题与坐标",
+    request: { query: AndroidQqDeviceQuerySchema },
+    responses: {
+      200: jsonContent(AndroidQqOcrResponseSchema, "屏幕 OCR 识别结果"),
+      ...errorResponses(409, 500),
       ...commonErrorResponses,
     },
   }),

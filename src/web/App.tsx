@@ -114,6 +114,7 @@ import { MediaExportPage } from "@web/features/media-export/MediaExportPage"
 import { ModemPage } from "@web/features/modem/ModemPage"
 import { NapcatPage } from "@web/features/napcat/NapcatPage"
 import { NetworkPage, type NetworkTab } from "@web/features/network/NetworkPage"
+import { NotificationCenter } from "@web/features/notifications/NotificationCenter"
 import { PasswordVaultPage } from "@web/features/password-vault/PasswordVaultPage"
 import { PermissionsPage } from "@web/features/permissions/PermissionsPage"
 import { PiPage } from "@web/features/pi/PiPage"
@@ -801,6 +802,7 @@ export const App = () => {
                     ) : null}
                   </>
                 )}
+                <NotificationCenter />
               </div>
             </div>
             {/* 内容区只给确定高度与兜底滚动：各页自己用 min-h-0 flex-1 的局部滚动区。 */}

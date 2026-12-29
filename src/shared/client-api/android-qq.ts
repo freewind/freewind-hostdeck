@@ -3,6 +3,7 @@ import type {
   AndroidQqChatsResponse,
   AndroidQqGroupsResponse,
   AndroidQqMessagesResponse,
+  AndroidQqOcrResponse,
   AndroidQqOpenBody,
   AndroidQqSendBody,
   AndroidQqStatusResponse,
@@ -73,6 +74,15 @@ export const runAndroidQqAction = async (
 ): Promise<AndroidQqStatusResponse> =>
   unwrapResponse<AndroidQqStatusResponse>(
     await androidQqApi.api["android-qq"].action.$post({ json: body })
+  )
+
+export const fetchAndroidQqOcr = async (
+  serial?: string
+): Promise<AndroidQqOcrResponse> =>
+  unwrapResponse<AndroidQqOcrResponse>(
+    await androidQqApi.api["android-qq"].ocr.$get({
+      query: serial ? { serial } : {},
+    })
   )
 
 export const buildAndroidQqScreenUrl = (

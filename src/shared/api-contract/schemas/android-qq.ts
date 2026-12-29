@@ -95,6 +95,10 @@ export const AndroidQqMessagesResponseSchema = z.object({
 export const AndroidQqOpenBodySchema = z.object({
   serial: z.string().trim().max(128).optional(),
   query: z.string().trim().min(1, "请输入联系人名称、群名或 QQ 号").max(120),
+  /** 可选：明确传入群号时优先通过 QQ Scheme 直达，失败再走搜索 + OCR。 */
+  groupCode: z.string().trim().max(32).optional(),
+  /** 打开后是否通过 OCR / UI 校验顶部标题（默认开启）。 */
+  verifyTitle: z.boolean().optional(),
 })
 
 export const AndroidQqSendBodySchema = z.object({
@@ -104,6 +108,30 @@ export const AndroidQqSendBodySchema = z.object({
   quoteIndex: z.number().int().min(0).max(100).optional(),
   /** 可选：在群聊中先粘贴 @ 并筛选该成员名（点击首个候选项）。 */
   mention: z.string().trim().max(60).optional(),
+  /** 可选：目标群号（发送前自动切入该群）。 */
+  targetGroupCode: z.string().trim().max(32).optional(),
+  /** 可选：目标会话名（发送前通过 OCR / UI 校验顶部标题，不匹配立刻停下并通知）。 */
+  targetName: z.string().trim().max(120).optional(),
+  /** 可选：当前不在目标会话时是否自动切换（默认 true）。 */
+  autoSwitch: z.boolean().optional(),
+})
+
+export const AndroidQqOcrResponseSchema = z.object({
+  sampledAt: z.number(),
+  serial: z.string(),
+  engine: z.string(),
+  durationMs: z.number().int(),
+  width: z.number().int(),
+  height: z.number().int(),
+  detectedChatTitle: z.string().nullable(),
+  isChatScreen: z.boolean(),
+  items: z.array(
+    z.object({
+      text: z.string(),
+      score: z.number(),
+      bounds: AndroidQqBoundsSchema,
+    })
+  ),
 })
 
 export const AndroidQqActionBodySchema = z.object({
@@ -139,3 +167,4 @@ export type AndroidQqMessagesResponse = z.infer<
 export type AndroidQqOpenBody = z.infer<typeof AndroidQqOpenBodySchema>
 export type AndroidQqSendBody = z.infer<typeof AndroidQqSendBodySchema>
 export type AndroidQqActionBody = z.infer<typeof AndroidQqActionBodySchema>
+export type AndroidQqOcrResponse = z.infer<typeof AndroidQqOcrResponseSchema>

@@ -44,6 +44,8 @@ import type { mihomoTrafficRoutes } from "./routes/mihomo-traffic"
 import type { modemRoutes } from "./routes/modem"
 import type { napcatRoutes } from "./routes/napcat"
 import type { networkRoutes } from "./routes/network"
+import type { notificationsRoutes } from "./routes/notifications"
+import type { ocrRoutes } from "./routes/ocr"
 import type { passwordVaultRoutes } from "./routes/password-vault"
 import type { permissionsRoutes } from "./routes/permissions"
 import type { piRoutes } from "./routes/pi"
@@ -159,6 +161,8 @@ export type ContractDomainApps = {
   wireguard: ContractApp<typeof wireguardRoutes>
   global: ContractApp<typeof globalRoutes>
   groupStage: ContractApp<typeof groupStageRoutes>
+  ocr: ContractApp<typeof ocrRoutes>
+  notifications: ContractApp<typeof notificationsRoutes>
   logduck: ContractApp<typeof logduckRoutes>
   selfInspect: ContractApp<typeof selfInspectRoutes>
 }
