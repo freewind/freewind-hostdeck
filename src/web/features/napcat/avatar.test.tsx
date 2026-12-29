@@ -266,4 +266,58 @@ describe("NapcatInstanceColumn 本人 badge 与真实头像", () => {
       )
     ).not.toBeNull()
   })
+
+  it("实例卡片右上角下拉菜单展示相关后台链接并在新标签页打开", async () => {
+    const qc = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+
+    render(
+      <QueryClientProvider client={qc}>
+        <NapcatInstanceColumn
+          instance={{
+            name: "napcat-2",
+            displayName: "糖有点多",
+            state: "running",
+            instanceDir: "/home/freewind/napcat/instances/2",
+            webUiUrl: "http://127.0.0.1:6100/webui?token=abc",
+          }}
+        />
+      </QueryClientProvider>
+    )
+
+    const trigger = await screen.findByRole("button", {
+      name: "napcat-2 后台链接",
+    })
+    fireEvent.click(trigger)
+
+    const webUiLink = await screen.findByRole("menuitem", {
+      name: "NapCat WebUI 登录",
+    })
+    expect(webUiLink.tagName).toBe("A")
+    expect(webUiLink.getAttribute("href")).toBe(
+      "http://localhost:6100/webui?token=abc"
+    )
+    expect(webUiLink.getAttribute("target")).toBe("_blank")
+    expect(webUiLink.getAttribute("rel")).toBe("noreferrer")
+
+    const httpLink = screen.getByRole("menuitem", {
+      name: /OneBot11 HTTP 接口/,
+    })
+    expect(httpLink.tagName).toBe("A")
+    expect(httpLink.getAttribute("href")).toBe("http://localhost:3002/")
+    expect(httpLink.getAttribute("target")).toBe("_blank")
+
+    const dockerLink = screen.getByRole("menuitem", { name: "Docker 容器" })
+    expect(dockerLink.getAttribute("href")).toBe("/?feature=docker")
+    expect(dockerLink.getAttribute("target")).toBe("_blank")
+
+    const personasLink = screen.getByRole("menuitem", { name: "AI 角色定义" })
+    expect(personasLink.getAttribute("href")).toBe("/?feature=ai-personas")
+    expect(personasLink.getAttribute("target")).toBe("_blank")
+
+    const piLink = screen.getByRole("menuitem", { name: "Pi Agent 模型" })
+    expect(piLink.getAttribute("href")).toBe("/?feature=pi")
+    expect(piLink.getAttribute("target")).toBe("_blank")
+  })
 })

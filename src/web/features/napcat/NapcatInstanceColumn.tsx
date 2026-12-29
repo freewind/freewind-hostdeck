@@ -22,6 +22,15 @@ import {
   DialogTitle,
 } from "@freewind-ui/primitives/dialog"
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@freewind-ui/primitives/dropdown-menu"
+import {
   Empty,
   EmptyDescription,
   EmptyHeader,
@@ -42,6 +51,8 @@ import { Switch } from "@freewind-ui/primitives/switch"
 import { Textarea } from "@freewind-ui/primitives/textarea"
 import type { NapcatChatType, NapcatInstance } from "@shared/api-contract"
 import { AI_ASSISTANT_THINKING_LEVELS } from "@shared/api-contract/schemas/ai-assistant"
+import { getActiveHostId, subscribeActiveHostId } from "@shared/client-api"
+import { HOST_URL_PARAM, LOCAL_HOST_ID } from "@shared/hosts"
 import { useIsFetching, useQueryClient } from "@tanstack/react-query"
 import { useResolveActiveHostUrl } from "@web/hooks/use-active-host-url"
 import {
@@ -52,11 +63,19 @@ import {
   Loader2,
   RefreshCw,
   Send,
+  Server,
   Settings,
   Sparkles,
+  Users,
   X,
 } from "lucide-react"
-import { useEffect, useMemo, useRef, useState } from "react"
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react"
 import { isSelfAccount } from "./avatar"
 import { NapcatAiSuggestPopover } from "./NapcatAiSuggestPopover"
 import { QqAvatar } from "./QqAvatar"
@@ -106,6 +125,23 @@ const makeContactLabel = (
   targetId: string
 ): string => `${type === "private" ? "好友" : "群"} · ${title} (${targetId})`
 
+const buildHostFeatureHref = (
+  feature: string,
+  activeHostId: string
+): string => {
+  const params = new URLSearchParams()
+  if (activeHostId && activeHostId !== LOCAL_HOST_ID) {
+    params.set(HOST_URL_PARAM, activeHostId)
+  }
+  params.set("feature", feature)
+  return `/?${params.toString()}`
+}
+
+const isHttpUrl = (value: string | null | undefined): value is string =>
+  Boolean(
+    value && (value.startsWith("http://") || value.startsWith("https://"))
+  )
+
 export const NapcatInstanceColumn = ({
   instance,
   focused = false,
@@ -119,6 +155,11 @@ export const NapcatInstanceColumn = ({
   const columnRef = useRef<HTMLDivElement | null>(null)
   const qc = useQueryClient()
   const resolveHostUrl = useResolveActiveHostUrl()
+  const activeHostId = useSyncExternalStore(
+    subscribeActiveHostId,
+    getActiveHostId,
+    () => LOCAL_HOST_ID
+  )
 
   useEffect(() => {
     if (!focused || !columnRef.current) return
@@ -366,6 +407,13 @@ export const NapcatInstanceColumn = ({
 
   const friendCount = contactsQuery.data?.friends.length ?? 0
   const groupCount = contactsQuery.data?.groups.length ?? 0
+  const rawWebUiUrl = statusQuery.data?.webUiUrl ?? instance.webUiUrl ?? null
+  const webUiHref = rawWebUiUrl ? resolveHostUrl(rawWebUiUrl) : null
+  const rawOneBotUrl =
+    settingsQuery.data?.baseUrl ?? statusQuery.data?.baseUrl ?? null
+  const oneBotHref = isHttpUrl(rawOneBotUrl)
+    ? resolveHostUrl(rawOneBotUrl)
+    : null
   const urlId = `napcat-url-${instanceName}`
   const wsUrlId = `napcat-ws-url-${instanceName}`
   const tokenId = `napcat-token-${instanceName}`
@@ -406,6 +454,104 @@ export const NapcatInstanceColumn = ({
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1">
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label={`${instanceName} 后台链接`}
+                    title="后台链接"
+                  />
+                }
+              >
+                <ExternalLink />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-60">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>机器人后台</DropdownMenuLabel>
+                  {webUiHref ? (
+                    <DropdownMenuItem
+                      render={
+                        <a href={webUiHref} target="_blank" rel="noreferrer" />
+                      }
+                    >
+                      <ExternalLink />
+                      <span className="min-w-0 flex-1 truncate">
+                        NapCat WebUI 登录
+                      </span>
+                    </DropdownMenuItem>
+                  ) : (
+                    <DropdownMenuItem disabled>
+                      <ExternalLink />
+                      <span className="min-w-0 flex-1 truncate">
+                        NapCat WebUI（未获取到地址）
+                      </span>
+                    </DropdownMenuItem>
+                  )}
+                  {oneBotHref ? (
+                    <DropdownMenuItem
+                      render={
+                        <a href={oneBotHref} target="_blank" rel="noreferrer" />
+                      }
+                    >
+                      <Server />
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="truncate">OneBot11 HTTP 接口</span>
+                        <span className="truncate font-mono text-[11px] text-muted-foreground">
+                          {oneBotHref}
+                        </span>
+                      </span>
+                    </DropdownMenuItem>
+                  ) : null}
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>HostDeck 页面</DropdownMenuLabel>
+                  <DropdownMenuItem
+                    render={
+                      <a
+                        href={buildHostFeatureHref("docker", activeHostId)}
+                        target="_blank"
+                        rel="noreferrer"
+                      />
+                    }
+                  >
+                    <Container />
+                    <span className="min-w-0 flex-1 truncate">Docker 容器</span>
+                    <ExternalLink className="ml-auto text-muted-foreground" />
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    render={
+                      <a
+                        href={buildHostFeatureHref("ai-personas", activeHostId)}
+                        target="_blank"
+                        rel="noreferrer"
+                      />
+                    }
+                  >
+                    <Users />
+                    <span className="min-w-0 flex-1 truncate">AI 角色定义</span>
+                    <ExternalLink className="ml-auto text-muted-foreground" />
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    render={
+                      <a
+                        href={buildHostFeatureHref("pi", activeHostId)}
+                        target="_blank"
+                        rel="noreferrer"
+                      />
+                    }
+                  >
+                    <Sparkles />
+                    <span className="min-w-0 flex-1 truncate">
+                      Pi Agent 模型
+                    </span>
+                    <ExternalLink className="ml-auto text-muted-foreground" />
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
             <Button
               size="icon-sm"
               variant="ghost"
