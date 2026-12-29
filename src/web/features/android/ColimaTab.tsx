@@ -816,13 +816,44 @@ export const ColimaTab = ({ onOpenNapcat }: { onOpenNapcat?: () => void }) => {
         <div className="flex flex-wrap items-center gap-2">
           <Container className="size-4 shrink-0" />
           <span className="font-medium">Colima</span>
-          <Badge variant={colima?.running ? "default" : "secondary"}>
-            {colima?.installed
-              ? colima.running
-                ? "运行中"
-                : "未运行"
-              : "未安装"}
-          </Badge>
+          {colima?.installed ? (
+            <SplitButton
+              size="sm"
+              variant={colima.running ? "default" : "secondary"}
+              disabled={busy}
+              menuAlign="start"
+              menuClassName="w-max min-w-24"
+              menuAriaLabel="切换 Colima 运行状态"
+              menu={
+                colima.running ? (
+                  <>
+                    <DropdownMenuItem onClick={() => setVmConfirm("restart")}>
+                      <RotateCw />
+                      重启
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      variant="destructive"
+                      onClick={() => setVmConfirm("stop")}
+                    >
+                      <Power />
+                      停止
+                    </DropdownMenuItem>
+                  </>
+                ) : (
+                  <DropdownMenuItem
+                    onClick={() => void colimaAction.run({ action: "start" })}
+                  >
+                    <Play />
+                    启动
+                  </DropdownMenuItem>
+                )
+              }
+            >
+              {colima.running ? "运行中" : "未运行"}
+            </SplitButton>
+          ) : (
+            <Badge variant="secondary">未安装</Badge>
+          )}
           <span className="text-xs text-muted-foreground">
             {[
               colima?.arch,
@@ -876,50 +907,7 @@ export const ColimaTab = ({ onOpenNapcat }: { onOpenNapcat?: () => void }) => {
                 <Download />
                 拉取镜像
               </Button>
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      aria-label="更多 Colima 操作"
-                      disabled={busy}
-                    >
-                      <MoreHorizontal />
-                    </Button>
-                  }
-                />
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem
-                    onClick={() => openCreate(buildNapcatDraft(containers))}
-                  >
-                    <Bot />
-                    新建 QQ 机器人（模板）
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => setVmConfirm("restart")}>
-                    <RotateCw />
-                    重启 Colima
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    variant="destructive"
-                    onClick={() => setVmConfirm("stop")}
-                  >
-                    <Power />
-                    停止 Colima
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
             </>
-          ) : colima?.installed ? (
-            <Button
-              size="sm"
-              disabled={busy}
-              onClick={() => void colimaAction.run({ action: "start" })}
-            >
-              <Play />
-              启动 Colima
-            </Button>
           ) : null}
         </div>
       </div>
