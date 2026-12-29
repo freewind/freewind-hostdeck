@@ -40,8 +40,13 @@ import { Input } from "@freewind-ui/primitives/input"
 import { Label } from "@freewind-ui/primitives/label"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { Switch } from "@freewind-ui/primitives/switch"
+import {
+  DOCKER_RESTART_POLICIES,
+  type DockerRestartPolicy,
+} from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
 import {
+  Check,
   Copy,
   FileText,
   MonitorSmartphone,
@@ -64,6 +69,24 @@ import {
   useUpdateRedroidVmAutoStart,
   useViewRedroidContainer,
 } from "./queries"
+
+const RESTART_POLICY_LABELS: Record<DockerRestartPolicy, string> = {
+  no: "不自启",
+  always: "总是自启",
+  "unless-stopped": "开机自启",
+  "on-failure": "仅崩溃重启",
+}
+
+const RESTART_POLICY_DESCRIPTIONS: Record<DockerRestartPolicy, string> = {
+  no: "不会自动启动，需要手动点「启动」。",
+  "unless-stopped":
+    "推荐：重启电脑或崩溃后自动启动；你手动点「停止」后就保持停止。",
+  always: "重启电脑或容器退出后都会自动启动，即使之前手动停止过。",
+  "on-failure": "只有报错退出时才重启，开机不会自动启动。",
+}
+
+const isAutoStartPolicy = (policy: DockerRestartPolicy): boolean =>
+  policy === "always" || policy === "unless-stopped"
 
 const copyText = async (text: string, label: string) => {
   try {
@@ -152,9 +175,37 @@ export const RedroidTab = ({ onOpenAdb, onOpenScrcpy }: RedroidTabProps) => {
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
           <div className="flex flex-wrap items-center gap-2">
             <CardTitle className="text-base">Lima VM：{vm.vmName}</CardTitle>
-            <Badge variant={vm.running ? "default" : "secondary"}>
-              {vm.status}
-            </Badge>
+            {vm.exists ? (
+              <SplitButton
+                size="sm"
+                variant={vm.running ? "default" : "secondary"}
+                disabled={busy}
+                menuClassName="w-max min-w-36"
+                menuAriaLabel={`切换 Lima VM ${vm.vmName} 状态`}
+                menu={
+                  vm.running ? (
+                    <DropdownMenuItem
+                      variant="destructive"
+                      onClick={() => vmMutation.mutate("stop")}
+                    >
+                      <Power />
+                      停止 VM（归还内存）
+                    </DropdownMenuItem>
+                  ) : (
+                    <DropdownMenuItem
+                      onClick={() => vmMutation.mutate("start")}
+                    >
+                      <Play />
+                      启动 VM
+                    </DropdownMenuItem>
+                  )
+                }
+              >
+                {vm.status}
+              </SplitButton>
+            ) : (
+              <Badge variant="secondary">{vm.status}</Badge>
+            )}
             {vm.vmType ? <Badge variant="outline">{vm.vmType}</Badge> : null}
             <Badge variant={vm.dockerReady ? "default" : "outline"}>
               Docker {vm.dockerReady ? "就绪" : "未就绪"}
@@ -163,43 +214,23 @@ export const RedroidTab = ({ onOpenAdb, onOpenScrcpy }: RedroidTabProps) => {
               binderfs {vm.binderReady ? "就绪" : "未就绪"}
             </Badge>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {vm.running ? (
-              <>
-                <Button
-                  size="sm"
-                  disabled={busy}
-                  onClick={() => {
-                    const nextId =
-                      Math.max(0, ...data.containers.map((c) => c.id)) + 1
-                    setNewId(String(Math.min(10, nextId)))
-                    setCreateOpen(true)
-                  }}
-                >
-                  <Plus />
-                  新建 / 启动容器
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => vmMutation.mutate("stop")}
-                >
-                  <Power />
-                  停止 VM（归还内存）
-                </Button>
-              </>
-            ) : vm.exists ? (
+          {vm.running ? (
+            <div className="flex flex-wrap gap-2">
               <Button
                 size="sm"
                 disabled={busy}
-                onClick={() => vmMutation.mutate("start")}
+                onClick={() => {
+                  const nextId =
+                    Math.max(0, ...data.containers.map((c) => c.id)) + 1
+                  setNewId(String(Math.min(10, nextId)))
+                  setCreateOpen(true)
+                }}
               >
-                <Play />
-                启动 VM
+                <Plus />
+                新建 / 启动容器
               </Button>
-            ) : null}
-          </div>
+            </div>
+          ) : null}
         </CardHeader>
         <CardContent className="flex flex-col gap-2 text-xs">
           <div className="flex flex-wrap gap-x-6 gap-y-1 text-muted-foreground">
@@ -288,17 +319,53 @@ export const RedroidTab = ({ onOpenAdb, onOpenScrcpy }: RedroidTabProps) => {
           {data.containers.map((item) => (
             <Card key={item.name} className="min-w-0">
               <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
-                <div className="flex min-w-0 items-center gap-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <CardTitle className="truncate text-base">
                     {item.name}
                   </CardTitle>
-                  <Badge variant={item.running ? "default" : "secondary"}>
+                  <SplitButton
+                    size="sm"
+                    variant={item.running ? "default" : "secondary"}
+                    disabled={busy}
+                    menuClassName="w-max min-w-24"
+                    menuAriaLabel={`切换容器 ${item.name} 状态`}
+                    menu={
+                      item.running ? (
+                        <DropdownMenuItem
+                          variant="destructive"
+                          onClick={() =>
+                            actionMutation.mutate({
+                              action: "stop",
+                              id: item.id,
+                            })
+                          }
+                        >
+                          <Square />
+                          停止
+                        </DropdownMenuItem>
+                      ) : (
+                        <DropdownMenuItem
+                          onClick={() =>
+                            startMutation.mutate({
+                              id: item.id,
+                              width: 720,
+                              height: 1280,
+                              dpi: 320,
+                            })
+                          }
+                        >
+                          <Play />
+                          启动
+                        </DropdownMenuItem>
+                      )
+                    }
+                  >
                     {item.running
                       ? item.bootCompleted
                         ? "已就绪"
                         : "启动中"
                       : "已停止"}
-                  </Badge>
+                  </SplitButton>
                   {item.running ? (
                     <Badge
                       variant={item.adbConnected ? "outline" : "destructive"}
@@ -306,22 +373,48 @@ export const RedroidTab = ({ onOpenAdb, onOpenScrcpy }: RedroidTabProps) => {
                       ADB {item.adbConnected ? "已连接" : "未连"}
                     </Badge>
                   ) : null}
-                  <Badge
+                  <SplitButton
+                    size="sm"
                     variant={
-                      item.restartPolicy === "always" ||
-                      item.restartPolicy === "unless-stopped"
+                      isAutoStartPolicy(item.restartPolicy)
                         ? "secondary"
                         : "outline"
                     }
+                    disabled={busy}
+                    menuAlign="start"
+                    menuClassName="w-64"
+                    menuAriaLabel={`修改容器 ${item.name} 自启策略`}
+                    menu={DOCKER_RESTART_POLICIES.map((policy) => {
+                      const active = item.restartPolicy === policy
+                      return (
+                        <DropdownMenuItem
+                          key={policy}
+                          className="flex flex-col items-start gap-0.5 py-1.5"
+                          onClick={() => {
+                            if (active) return
+                            policyMutation.mutate({
+                              id: item.id,
+                              restartPolicy: policy,
+                            })
+                          }}
+                        >
+                          <div className="flex w-full items-center gap-1.5">
+                            <span className="text-xs font-medium">
+                              {RESTART_POLICY_LABELS[policy]}
+                            </span>
+                            {active ? (
+                              <Check className="ml-auto size-3.5" />
+                            ) : null}
+                          </div>
+                          <span className="whitespace-normal text-[11px] font-normal text-muted-foreground">
+                            {RESTART_POLICY_DESCRIPTIONS[policy]}
+                          </span>
+                        </DropdownMenuItem>
+                      )
+                    })}
                   >
-                    {item.restartPolicy === "always"
-                      ? "总是自启"
-                      : item.restartPolicy === "unless-stopped"
-                        ? "开机自启"
-                        : item.restartPolicy === "on-failure"
-                          ? "仅崩溃重启"
-                          : "不自启"}
-                  </Badge>
+                    {RESTART_POLICY_LABELS[item.restartPolicy]}
+                  </SplitButton>
                 </div>
                 <Badge variant="outline">:{item.port}</Badge>
               </CardHeader>
@@ -353,109 +446,51 @@ export const RedroidTab = ({ onOpenAdb, onOpenScrcpy }: RedroidTabProps) => {
 
                 <div className="flex flex-wrap gap-2">
                   {item.running ? (
-                    <>
-                      <SplitButton
-                        variant="outline"
-                        size="sm"
-                        disabled={
-                          !data.scrcpyInstalled || viewMutation.isPending
-                        }
-                        menuDisabled={false}
-                        menuAriaLabel={`更多 ${item.name} 投屏与连接操作`}
-                        onClick={() => viewMutation.mutate(item.id)}
-                        menu={
-                          <>
-                            <DropdownMenuItem
-                              onClick={() => onOpenScrcpy(item.adbAddress)}
-                            >
-                              <MonitorSmartphone />在 scrcpy 标签配置投屏
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onClick={() => onOpenAdb(item.adbAddress)}
-                            >
-                              <Terminal />在 ADB 标签操作
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onClick={() =>
-                                void copyText(
-                                  item.scrcpyCommand,
-                                  " scrcpy 投屏命令"
-                                )
-                              }
-                            >
-                              <Copy />
-                              复制 scrcpy 命令
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onClick={() =>
-                                void copyText(item.adbCommand, " ADB 连接命令")
-                              }
-                            >
-                              <Copy />
-                              复制 adb 命令
-                            </DropdownMenuItem>
-                          </>
-                        }
-                      >
-                        <Play />
-                        启动投屏
-                      </SplitButton>
-                      <Button
-                        size="sm"
-                        variant="destructive"
-                        disabled={busy}
-                        onClick={() =>
-                          actionMutation.mutate({
-                            action: "stop",
-                            id: item.id,
-                          })
-                        }
-                      >
-                        <Square />
-                        停止
-                      </Button>
-                    </>
-                  ) : (
-                    <Button
+                    <SplitButton
+                      variant="outline"
                       size="sm"
-                      disabled={busy}
-                      onClick={() =>
-                        startMutation.mutate({
-                          id: item.id,
-                          width: 720,
-                          height: 1280,
-                          dpi: 320,
-                        })
+                      disabled={!data.scrcpyInstalled || viewMutation.isPending}
+                      menuDisabled={false}
+                      menuAriaLabel={`更多 ${item.name} 投屏与连接操作`}
+                      onClick={() => viewMutation.mutate(item.id)}
+                      menu={
+                        <>
+                          <DropdownMenuItem
+                            onClick={() => onOpenScrcpy(item.adbAddress)}
+                          >
+                            <MonitorSmartphone />在 scrcpy 标签配置投屏
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={() => onOpenAdb(item.adbAddress)}
+                          >
+                            <Terminal />在 ADB 标签操作
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={() =>
+                              void copyText(
+                                item.scrcpyCommand,
+                                " scrcpy 投屏命令"
+                              )
+                            }
+                          >
+                            <Copy />
+                            复制 scrcpy 命令
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={() =>
+                              void copyText(item.adbCommand, " ADB 连接命令")
+                            }
+                          >
+                            <Copy />
+                            复制 adb 命令
+                          </DropdownMenuItem>
+                        </>
                       }
                     >
                       <Play />
-                      启动
-                    </Button>
-                  )}
-                  <Button
-                    size="sm"
-                    variant={
-                      item.restartPolicy === "always" ||
-                      item.restartPolicy === "unless-stopped"
-                        ? "secondary"
-                        : "outline"
-                    }
-                    disabled={busy}
-                    onClick={() => {
-                      const autoStart =
-                        item.restartPolicy === "always" ||
-                        item.restartPolicy === "unless-stopped"
-                      policyMutation.mutate({
-                        id: item.id,
-                        restartPolicy: autoStart ? "no" : "unless-stopped",
-                      })
-                    }}
-                  >
-                    {item.restartPolicy === "always" ||
-                    item.restartPolicy === "unless-stopped"
-                      ? "关自启"
-                      : "开自启"}
-                  </Button>
+                      启动投屏
+                    </SplitButton>
+                  ) : null}
                   <Button
                     size="sm"
                     variant="outline"

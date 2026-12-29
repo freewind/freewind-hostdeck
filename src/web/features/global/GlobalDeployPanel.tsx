@@ -1,3 +1,4 @@
+import { SplitButton } from "@freewind-ui/components/split-button"
 import {
   Alert,
   AlertDescription,
@@ -17,12 +18,7 @@ import {
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import { Checkbox } from "@freewind-ui/primitives/checkbox"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@freewind-ui/primitives/dropdown-menu"
+import { DropdownMenuItem } from "@freewind-ui/primitives/dropdown-menu"
 import {
   Popover,
   PopoverContent,
@@ -49,7 +45,6 @@ import { formatBytes } from "@shared/format"
 import { HostIcon } from "@web/components/custom/HostIcon"
 import {
   CheckCircle2,
-  ChevronDown,
   CircleHelp,
   Hammer,
   Loader2,
@@ -875,72 +870,71 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
                         <div className="inline-flex items-center gap-1.5">
                           {canBuildAny ? (
                             canBuildSingle && canBuildAndroid ? (
-                              <DropdownMenu>
-                                <DropdownMenuTrigger
-                                  render={
-                                    <Button
-                                      size="sm"
-                                      variant="ghost"
-                                      disabled={
-                                        buildMutation.isPending || isJobRunning
+                              <SplitButton
+                                size="sm"
+                                variant="ghost"
+                                disabled={
+                                  buildMutation.isPending || isJobRunning
+                                }
+                                menuAriaLabel="选择编译目标"
+                                onClick={() =>
+                                  buildMutation.mutate({
+                                    hostId: host.id,
+                                    target: "all",
+                                  })
+                                }
+                                menu={
+                                  <>
+                                    <DropdownMenuItem
+                                      onClick={() =>
+                                        buildMutation.mutate({
+                                          hostId: host.id,
+                                          target: "all",
+                                        })
                                       }
-                                    />
-                                  }
-                                >
-                                  {isBuildingThis ? (
-                                    <Loader2
-                                      className="size-3.5 animate-spin"
-                                      aria-hidden="true"
-                                    />
-                                  ) : (
-                                    <Hammer
-                                      className="size-3.5"
-                                      aria-hidden="true"
-                                    />
-                                  )}
-                                  编译
-                                  <ChevronDown
-                                    className="size-3"
+                                    >
+                                      编译全部（服务端 + Android）
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                      onClick={() =>
+                                        buildMutation.mutate({
+                                          hostId: host.id,
+                                          target: "single",
+                                        })
+                                      }
+                                    >
+                                      {info?.bundleAvailable
+                                        ? "重建服务端单文件"
+                                        : "编译服务端单文件"}
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                      onClick={() =>
+                                        buildMutation.mutate({
+                                          hostId: host.id,
+                                          target: "android",
+                                        })
+                                      }
+                                    >
+                                      {info?.androidApkAvailable
+                                        ? "重建 Android APK"
+                                        : "编译 Android APK"}
+                                    </DropdownMenuItem>
+                                  </>
+                                }
+                              >
+                                {isBuildingThis ? (
+                                  <Loader2
+                                    className="size-3.5 animate-spin"
                                     aria-hidden="true"
                                   />
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end">
-                                  <DropdownMenuItem
-                                    onClick={() =>
-                                      buildMutation.mutate({
-                                        hostId: host.id,
-                                        target: "all",
-                                      })
-                                    }
-                                  >
-                                    编译全部（服务端 + Android）
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem
-                                    onClick={() =>
-                                      buildMutation.mutate({
-                                        hostId: host.id,
-                                        target: "single",
-                                      })
-                                    }
-                                  >
-                                    {info?.bundleAvailable
-                                      ? "重建服务端单文件"
-                                      : "编译服务端单文件"}
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem
-                                    onClick={() =>
-                                      buildMutation.mutate({
-                                        hostId: host.id,
-                                        target: "android",
-                                      })
-                                    }
-                                  >
-                                    {info?.androidApkAvailable
-                                      ? "重建 Android APK"
-                                      : "编译 Android APK"}
-                                  </DropdownMenuItem>
-                                </DropdownMenuContent>
-                              </DropdownMenu>
+                                ) : (
+                                  <Hammer
+                                    className="size-3.5"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                                编译
+                              </SplitButton>
                             ) : (
                               <Button
                                 size="sm"

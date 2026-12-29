@@ -4,11 +4,22 @@ import { CopyButton } from "@freewind-ui/components/copy-button"
 import { PageHeader } from "@freewind-ui/components/page-header"
 import { PopConfirm } from "@freewind-ui/components/pop-confirm"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
+import { SplitButton } from "@freewind-ui/components/split-button"
 import {
   Alert,
   AlertDescription,
   AlertTitle,
 } from "@freewind-ui/primitives/alert"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@freewind-ui/primitives/alert-dialog"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
@@ -93,6 +104,7 @@ export const FrpPage = () => {
   const [editing, setEditing] = useState<FrpProxy | null>(null)
   // 服务端详情与配置预览默认收起：首屏留给隧道列表
   const [serverOpen, setServerOpen] = useState(false)
+  const [confirmStopOpen, setConfirmStopOpen] = useState(false)
   const [previewOpen, setPreviewOpen] = useState(false)
   useEditProtection(model.dirty || formOpen)
 
@@ -125,11 +137,6 @@ export const FrpPage = () => {
           {server ? (
             <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
               {server.serverAddr}:{server.serverPort}
-              <Badge
-                variant={server.state === "running" ? "secondary" : "outline"}
-              >
-                {server.state === "running" ? "运行中" : "已停止"}
-              </Badge>
             </span>
           ) : null}
 
@@ -154,53 +161,41 @@ export const FrpPage = () => {
               探测全部
             </Button>
             {server ? (
-              server.state === "running" ? (
-                <>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    loading={model.serviceBusy}
-                    loadingLabel="处理中…"
-                    disabled={model.saving}
-                    onClick={() => void model.controlService("restart")}
-                  >
-                    <RotateCcw />
-                    重启服务
-                  </Button>
-                  <PopConfirm
-                    title="停止 frpc 服务？"
-                    actionLabel="停止服务"
-                    variant="destructive"
-                    onConfirm={async () => {
-                      await model.controlService("stop")
-                    }}
-                  >
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="text-destructive"
-                      loading={model.serviceBusy}
-                      loadingLabel="停止中…"
-                      disabled={model.saving}
+              <SplitButton
+                size="sm"
+                variant={server.state === "running" ? "default" : "secondary"}
+                disabled={model.serviceBusy || model.saving}
+                menuClassName="w-max min-w-28"
+                menuAriaLabel="切换 frpc 服务状态"
+                menu={
+                  server.state === "running" ? (
+                    <>
+                      <DropdownMenuItem
+                        onClick={() => void model.controlService("restart")}
+                      >
+                        <RotateCcw />
+                        重启服务
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        variant="destructive"
+                        onClick={() => setConfirmStopOpen(true)}
+                      >
+                        <Square />
+                        停止服务
+                      </DropdownMenuItem>
+                    </>
+                  ) : (
+                    <DropdownMenuItem
+                      onClick={() => void model.controlService("start")}
                     >
-                      <Square />
-                      停止服务
-                    </Button>
-                  </PopConfirm>
-                </>
-              ) : (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  loading={model.serviceBusy}
-                  loadingLabel="启动中…"
-                  disabled={model.saving}
-                  onClick={() => void model.controlService("start")}
-                >
-                  <Play />
-                  启动服务
-                </Button>
-              )
+                      <Play />
+                      启动服务
+                    </DropdownMenuItem>
+                  )
+                }
+              >
+                {server.state === "running" ? "运行中" : "已停止"}
+              </SplitButton>
             ) : null}
             <RefreshButton
               label={model.isFetching ? "读取中…" : "重新读取"}
@@ -467,6 +462,28 @@ export const FrpPage = () => {
           }}
         />
       ) : null}
+      <AlertDialog open={confirmStopOpen} onOpenChange={setConfirmStopOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>停止 frpc 服务？</AlertDialogTitle>
+            <AlertDialogDescription>
+              停止后，经由 frpc 转发的所有内网穿透隧道都会暂时断开。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                setConfirmStopOpen(false)
+                void model.controlService("stop")
+              }}
+            >
+              停止服务
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

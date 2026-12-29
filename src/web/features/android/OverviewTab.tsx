@@ -1,3 +1,4 @@
+import { SplitButton } from "@freewind-ui/components/split-button"
 import {
   Alert,
   AlertDescription,
@@ -5,6 +6,7 @@ import {
 } from "@freewind-ui/primitives/alert"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
+import { DropdownMenuItem } from "@freewind-ui/primitives/dropdown-menu"
 import {
   Empty,
   EmptyDescription,
@@ -29,6 +31,7 @@ import {
 } from "@freewind-ui/primitives/table"
 import {
   type ActionResponse,
+  DOCKER_RESTART_POLICIES,
   type DockerContainer,
   type DockerRestartPolicy,
   TASK_KINDS,
@@ -44,6 +47,7 @@ import { useTaskAction } from "@web/hooks/use-task-action"
 import {
   Bot,
   Box,
+  Check,
   CheckCircle2,
   Cpu,
   ExternalLink,
@@ -128,6 +132,14 @@ const RESTART_POLICY_TEXT: Record<DockerRestartPolicy, string> = {
   always: "总是自启",
   "unless-stopped": "开机自启",
   "on-failure": "仅崩溃重启",
+}
+
+const RESTART_POLICY_DESCRIPTIONS: Record<DockerRestartPolicy, string> = {
+  no: "不会自动启动，需要手动点「启动」。",
+  "unless-stopped":
+    "推荐：重启电脑或崩溃后自动启动；你手动点「停止」后就保持停止。",
+  always: "重启电脑或容器退出后都会自动启动，即使之前手动停止过。",
+  "on-failure": "只有报错退出时才重启，开机不会自动启动。",
 }
 
 type OverviewTabProps = {
@@ -477,97 +489,38 @@ export const OverviewTab = ({
             停止 AVD
           </Button>
         ) : (
-          <>
-            <Button
-              size="sm"
-              disabled={avdAction.isPending}
-              onClick={() =>
-                avdAction.mutate({
-                  action: "start",
-                  name: device.avd?.name ?? "",
-                })
-              }
-            >
-              <Play />
-              启动
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={avdAction.isPending}
-              onClick={() =>
-                avdAction.mutate({
-                  action: "start",
-                  name: device.avd?.name ?? "",
-                  headless: true,
-                })
-              }
-            >
-              无头启动
-            </Button>
-          </>
+          <SplitButton
+            size="sm"
+            disabled={avdAction.isPending}
+            menuAriaLabel={`更多 ${device.title} 启动方式`}
+            onClick={() =>
+              avdAction.mutate({
+                action: "start",
+                name: device.avd?.name ?? "",
+              })
+            }
+            menu={
+              <DropdownMenuItem
+                onClick={() =>
+                  avdAction.mutate({
+                    action: "start",
+                    name: device.avd?.name ?? "",
+                    headless: true,
+                  })
+                }
+              >
+                <Terminal />
+                无头启动
+              </DropdownMenuItem>
+            }
+          >
+            <Play />
+            启动
+          </SplitButton>
         )
       ) : null}
 
-      {device.redroid ? (
-        <>
-          {device.redroid.running ? (
-            <Button
-              size="sm"
-              variant="destructive"
-              disabled={redroidAction.isPending}
-              onClick={() =>
-                redroidAction.mutate({
-                  action: "stop",
-                  id: device.redroid?.id ?? 1,
-                })
-              }
-            >
-              <Square />
-              停止容器
-            </Button>
-          ) : (
-            <Button
-              size="sm"
-              disabled={startRedroid.isPending}
-              onClick={() =>
-                startRedroid.mutate({
-                  id: device.redroid?.id ?? 1,
-                  width: 720,
-                  height: 1280,
-                  dpi: 320,
-                })
-              }
-            >
-              <Play />
-              启动容器
-            </Button>
-          )}
-          <Button
-            size="sm"
-            variant={
-              isAutoStartPolicy(device.redroid.restartPolicy)
-                ? "secondary"
-                : "outline"
-            }
-            disabled={redroidPolicy.isPending}
-            onClick={() =>
-              redroidPolicy.mutate({
-                id: device.redroid?.id ?? 1,
-                restartPolicy: isAutoStartPolicy(
-                  device.redroid?.restartPolicy ?? "no"
-                )
-                  ? "no"
-                  : "unless-stopped",
-              })
-            }
-          >
-            {isAutoStartPolicy(device.redroid.restartPolicy)
-              ? "关自启"
-              : "开自启"}
-          </Button>
-        </>
-      ) : device.isRedroidPlaceholder ? (
+      {device.isRedroidPlaceholder ? (
         <Button
           size="sm"
           disabled={startRedroid.isPending || vmAction.isPending}
@@ -587,6 +540,198 @@ export const OverviewTab = ({
     </>
   )
 
+  const renderRedroidStateSplitButton = (device: UnifiedAndroidDevice) => {
+    const redroid = device.redroid
+    if (!redroid) return null
+    return (
+      <SplitButton
+        size="sm"
+        variant={redroid.running ? "default" : "secondary"}
+        disabled={redroidAction.isPending || startRedroid.isPending}
+        menuClassName="w-max min-w-24"
+        menuAriaLabel={`切换容器 ${device.title} 状态`}
+        menu={
+          redroid.running ? (
+            <DropdownMenuItem
+              variant="destructive"
+              onClick={() =>
+                redroidAction.mutate({
+                  action: "stop",
+                  id: redroid.id,
+                })
+              }
+            >
+              <Square />
+              停止
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem
+              onClick={() =>
+                startRedroid.mutate({
+                  id: redroid.id,
+                  width: 720,
+                  height: 1280,
+                  dpi: 320,
+                })
+              }
+            >
+              <Play />
+              启动
+            </DropdownMenuItem>
+          )
+        }
+      >
+        {device.statusLabel}
+      </SplitButton>
+    )
+  }
+
+  const renderRedroidPolicySplitButton = (device: UnifiedAndroidDevice) => {
+    const redroid = device.redroid
+    if (!redroid) return null
+    return (
+      <SplitButton
+        size="sm"
+        variant={
+          isAutoStartPolicy(redroid.restartPolicy) ? "secondary" : "outline"
+        }
+        disabled={redroidPolicy.isPending}
+        menuAlign="start"
+        menuClassName="w-64"
+        menuAriaLabel={`修改容器 ${device.title} 自启策略`}
+        menu={DOCKER_RESTART_POLICIES.map((policy) => {
+          const active = redroid.restartPolicy === policy
+          return (
+            <DropdownMenuItem
+              key={policy}
+              className="flex flex-col items-start gap-0.5 py-1.5"
+              onClick={() => {
+                if (active) return
+                redroidPolicy.mutate({
+                  id: redroid.id,
+                  restartPolicy: policy,
+                })
+              }}
+            >
+              <div className="flex w-full items-center gap-1.5">
+                <span className="text-xs font-medium">
+                  {RESTART_POLICY_TEXT[policy]}
+                </span>
+                {active ? <Check className="ml-auto size-3.5" /> : null}
+              </div>
+              <span className="whitespace-normal text-[11px] font-normal text-muted-foreground">
+                {RESTART_POLICY_DESCRIPTIONS[policy]}
+              </span>
+            </DropdownMenuItem>
+          )
+        })}
+      >
+        {RESTART_POLICY_TEXT[redroid.restartPolicy]}
+      </SplitButton>
+    )
+  }
+
+  const renderNapcatStateSplitButton = (container: DockerContainer) => {
+    const running = container.state === "running"
+    const busy = napcatContainerAction.busy || napcatPolicyAction.busy
+    return (
+      <SplitButton
+        size="sm"
+        variant={running ? "default" : "secondary"}
+        disabled={busy}
+        menuClassName="w-max min-w-24"
+        menuAriaLabel={`切换容器 ${container.name} 状态`}
+        menu={
+          running ? (
+            <>
+              <DropdownMenuItem
+                onClick={() =>
+                  void napcatContainerAction.run({
+                    containerId: container.id,
+                    action: "restart",
+                  })
+                }
+              >
+                <RotateCw />
+                重启
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                variant="destructive"
+                onClick={() =>
+                  void napcatContainerAction.run({
+                    containerId: container.id,
+                    action: "stop",
+                  })
+                }
+              >
+                <Square />
+                停止
+              </DropdownMenuItem>
+            </>
+          ) : (
+            <DropdownMenuItem
+              onClick={() =>
+                void napcatContainerAction.run({
+                  containerId: container.id,
+                  action: "start",
+                })
+              }
+            >
+              <Play />
+              启动
+            </DropdownMenuItem>
+          )
+        }
+      >
+        {running ? "运行中" : "已停止"}
+      </SplitButton>
+    )
+  }
+
+  const renderNapcatPolicySplitButton = (container: DockerContainer) => {
+    const busy = napcatContainerAction.busy || napcatPolicyAction.busy
+    return (
+      <SplitButton
+        size="sm"
+        variant={
+          isAutoStartPolicy(container.restartPolicy) ? "secondary" : "outline"
+        }
+        disabled={busy}
+        menuAlign="start"
+        menuClassName="w-64"
+        menuAriaLabel={`修改容器 ${container.name} 自启策略`}
+        menu={DOCKER_RESTART_POLICIES.map((policy) => {
+          const active = container.restartPolicy === policy
+          return (
+            <DropdownMenuItem
+              key={policy}
+              className="flex flex-col items-start gap-0.5 py-1.5"
+              onClick={() => {
+                if (active) return
+                void napcatPolicyAction.run({
+                  containerId: container.id,
+                  restartPolicy: policy,
+                })
+              }}
+            >
+              <div className="flex w-full items-center gap-1.5">
+                <span className="text-xs font-medium">
+                  {RESTART_POLICY_TEXT[policy]}
+                </span>
+                {active ? <Check className="ml-auto size-3.5" /> : null}
+              </div>
+              <span className="whitespace-normal text-[11px] font-normal text-muted-foreground">
+                {RESTART_POLICY_DESCRIPTIONS[policy]}
+              </span>
+            </DropdownMenuItem>
+          )
+        })}
+      >
+        {RESTART_POLICY_TEXT[container.restartPolicy]}
+      </SplitButton>
+    )
+  }
+
   const renderNapcatScreenSlot = () =>
     napcatStatus?.webUiUrl ? (
       <Button
@@ -603,80 +748,13 @@ export const OverviewTab = ({
       <span className="text-xs text-muted-foreground">—</span>
     )
 
-  const renderNapcatActions = (container: DockerContainer) => {
-    const running = container.state === "running"
-    const autoStart = isAutoStartPolicy(container.restartPolicy)
-    const busy = napcatContainerAction.busy || napcatPolicyAction.busy
-    return (
-      <>
-        {onOpenNapcat ? (
-          <Button size="sm" variant="outline" onClick={onOpenNapcat}>
-            <Bot />
-            控制台
-          </Button>
-        ) : null}
-        {running ? (
-          <>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={busy}
-              onClick={() =>
-                void napcatContainerAction.run({
-                  containerId: container.id,
-                  action: "restart",
-                })
-              }
-            >
-              <RotateCw />
-              重启
-            </Button>
-            <Button
-              size="sm"
-              variant="destructive"
-              disabled={busy}
-              onClick={() =>
-                void napcatContainerAction.run({
-                  containerId: container.id,
-                  action: "stop",
-                })
-              }
-            >
-              <Square />
-              停止容器
-            </Button>
-          </>
-        ) : (
-          <Button
-            size="sm"
-            disabled={busy}
-            onClick={() =>
-              void napcatContainerAction.run({
-                containerId: container.id,
-                action: "start",
-              })
-            }
-          >
-            <Play />
-            启动容器
-          </Button>
-        )}
-        <Button
-          size="sm"
-          variant={autoStart ? "secondary" : "outline"}
-          disabled={busy}
-          onClick={() =>
-            void napcatPolicyAction.run({
-              containerId: container.id,
-              restartPolicy: autoStart ? "no" : "unless-stopped",
-            })
-          }
-        >
-          {autoStart ? "关自启" : "开自启"}
-        </Button>
-      </>
-    )
-  }
+  const renderNapcatActions = () =>
+    onOpenNapcat ? (
+      <Button size="sm" variant="outline" onClick={onOpenNapcat}>
+        <Bot />
+        控制台
+      </Button>
+    ) : null
 
   return (
     <div className="flex flex-col gap-3">
@@ -844,20 +922,16 @@ export const OverviewTab = ({
                   </TableCell>
                   <TableCell className="w-[1%] whitespace-nowrap">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge variant={device.statusVariant}>
-                        {device.statusLabel}
-                      </Badge>
                       {device.redroid ? (
-                        <Badge
-                          variant={
-                            isAutoStartPolicy(device.redroid.restartPolicy)
-                              ? "secondary"
-                              : "outline"
-                          }
-                        >
-                          {RESTART_POLICY_TEXT[device.redroid.restartPolicy]}
+                        <>
+                          {renderRedroidStateSplitButton(device)}
+                          {renderRedroidPolicySplitButton(device)}
+                        </>
+                      ) : (
+                        <Badge variant={device.statusVariant}>
+                          {device.statusLabel}
                         </Badge>
-                      ) : null}
+                      )}
                       {device.scrcpySession ? (
                         <Badge variant="default">
                           投屏中 · PID {device.scrcpySession.pid}
@@ -888,7 +962,6 @@ export const OverviewTab = ({
               ))}
               {filteredNapcatContainers.map((container) => {
                 const running = container.state === "running"
-                const autoStart = isAutoStartPolicy(container.restartPolicy)
                 const accountLabel =
                   napcatStatus?.selfId && running
                     ? `${napcatStatus.nickname ?? "QQ"} (${napcatStatus.selfId})`
@@ -913,9 +986,7 @@ export const OverviewTab = ({
                     </TableCell>
                     <TableCell className="w-[1%] whitespace-nowrap">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge variant={running ? "default" : "secondary"}>
-                          {running ? "运行中" : "已停止"}
-                        </Badge>
+                        {renderNapcatStateSplitButton(container)}
                         {running && napcatStatus ? (
                           <Badge
                             variant={
@@ -927,9 +998,7 @@ export const OverviewTab = ({
                               : "OneBot 未连"}
                           </Badge>
                         ) : null}
-                        <Badge variant={autoStart ? "secondary" : "outline"}>
-                          {RESTART_POLICY_TEXT[container.restartPolicy]}
-                        </Badge>
+                        {renderNapcatPolicySplitButton(container)}
                       </div>
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground">
@@ -950,7 +1019,7 @@ export const OverviewTab = ({
                     </TableCell>
                     <TableCell className="w-[1%] whitespace-nowrap">
                       <div className="flex min-w-max justify-end gap-1.5">
-                        {renderNapcatActions(container)}
+                        {renderNapcatActions()}
                       </div>
                     </TableCell>
                   </TableRow>
@@ -979,20 +1048,16 @@ export const OverviewTab = ({
                 </div>
                 <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
                   <Badge variant="outline">{device.kindLabel}</Badge>
-                  <Badge variant={device.statusVariant}>
-                    {device.statusLabel}
-                  </Badge>
                   {device.redroid ? (
-                    <Badge
-                      variant={
-                        isAutoStartPolicy(device.redroid.restartPolicy)
-                          ? "secondary"
-                          : "outline"
-                      }
-                    >
-                      {RESTART_POLICY_TEXT[device.redroid.restartPolicy]}
+                    <>
+                      {renderRedroidStateSplitButton(device)}
+                      {renderRedroidPolicySplitButton(device)}
+                    </>
+                  ) : (
+                    <Badge variant={device.statusVariant}>
+                      {device.statusLabel}
                     </Badge>
-                  ) : null}
+                  )}
                   {device.scrcpySession ? (
                     <Badge variant="default">
                       投屏中 · PID {device.scrcpySession.pid}
@@ -1018,7 +1083,6 @@ export const OverviewTab = ({
           ))}
           {filteredNapcatContainers.map((container) => {
             const running = container.state === "running"
-            const autoStart = isAutoStartPolicy(container.restartPolicy)
             const accountLabel =
               napcatStatus?.selfId && running
                 ? `${napcatStatus.nickname ?? "QQ"} (${napcatStatus.selfId})`
@@ -1043,12 +1107,8 @@ export const OverviewTab = ({
                   </div>
                   <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
                     <Badge variant="outline">QQ 机器人</Badge>
-                    <Badge variant={running ? "default" : "secondary"}>
-                      {running ? "运行中" : "已停止"}
-                    </Badge>
-                    <Badge variant={autoStart ? "secondary" : "outline"}>
-                      {RESTART_POLICY_TEXT[container.restartPolicy]}
-                    </Badge>
+                    {renderNapcatStateSplitButton(container)}
+                    {renderNapcatPolicySplitButton(container)}
                   </div>
                 </div>
                 <p className="text-xs text-muted-foreground">
@@ -1056,7 +1116,7 @@ export const OverviewTab = ({
                 </p>
                 <ItemActions className="flex-wrap gap-1.5">
                   {napcatStatus?.webUiUrl ? renderNapcatScreenSlot() : null}
-                  {renderNapcatActions(container)}
+                  {renderNapcatActions()}
                 </ItemActions>
               </Item>
             )

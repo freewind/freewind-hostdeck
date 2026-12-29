@@ -1,5 +1,6 @@
 import { PageHeader } from "@freewind-ui/components/page-header"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
+import { SplitButton } from "@freewind-ui/components/split-button"
 import {
   Alert,
   AlertDescription,
@@ -14,7 +15,6 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@freewind-ui/primitives/alert-dialog"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
@@ -25,6 +25,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@freewind-ui/primitives/card"
+import { DropdownMenuItem } from "@freewind-ui/primitives/dropdown-menu"
 import {
   Empty,
   EmptyDescription,
@@ -33,6 +34,7 @@ import {
 } from "@freewind-ui/primitives/empty"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { Copy, RotateCw, TriangleAlert, Zap } from "lucide-react"
+import { useState } from "react"
 import { toast } from "sonner"
 import { useWireguard } from "./queries"
 import {
@@ -44,6 +46,7 @@ import {
 
 export const Hysteria2Page = () => {
   const { overviewQuery, refresh, restartHysteria2Mutation } = useWireguard()
+  const [confirmRestart, setConfirmRestart] = useState(false)
   const data = overviewQuery.data
   const hy2 = data?.hysteria2
 
@@ -129,9 +132,35 @@ export const Hysteria2Page = () => {
                         <Zap className="size-4" />
                         Hysteria2 服务
                       </CardTitle>
-                      <Badge variant={serviceBadgeVariant(hy2.serviceState)}>
-                        {serviceStateLabel(hy2.serviceState)}
-                      </Badge>
+                      {hy2.installed ? (
+                        <SplitButton
+                          size="sm"
+                          variant={
+                            hy2.serviceState === "active"
+                              ? "default"
+                              : hy2.serviceState === "failed"
+                                ? "destructive-soft"
+                                : "secondary"
+                          }
+                          disabled={restartHysteria2Mutation.isPending}
+                          menuClassName="w-max min-w-32"
+                          menuAriaLabel="操作 Hysteria2 服务"
+                          menu={
+                            <DropdownMenuItem
+                              onClick={() => setConfirmRestart(true)}
+                            >
+                              <RotateCw className="size-3.5" />
+                              重启 Hysteria2
+                            </DropdownMenuItem>
+                          }
+                        >
+                          {serviceStateLabel(hy2.serviceState)}
+                        </SplitButton>
+                      ) : (
+                        <Badge variant={serviceBadgeVariant(hy2.serviceState)}>
+                          {serviceStateLabel(hy2.serviceState)}
+                        </Badge>
+                      )}
                       <Badge variant="outline">QUIC / UDP</Badge>
                     </div>
                     <CardDescription>
@@ -140,41 +169,30 @@ export const Hysteria2Page = () => {
                         : "未检测到 Hysteria2 版本信息。"}
                     </CardDescription>
                   </div>
-                  {hy2.installed ? (
-                    <AlertDialog>
-                      <AlertDialogTrigger
-                        render={
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={restartHysteria2Mutation.isPending}
-                          >
-                            <RotateCw className="size-3.5" />
-                            重启 Hysteria2
-                          </Button>
-                        }
-                      />
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>
-                            确认重启 Hysteria2？
-                          </AlertDialogTitle>
-                          <AlertDialogDescription>
-                            正在经该 Hysteria2 节点转发的 QUIC 连接会短暂中断约
-                            1～3 秒后自动重连。
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>取消</AlertDialogCancel>
-                          <AlertDialogAction
-                            onClick={() => restartHysteria2Mutation.mutate()}
-                          >
-                            确认重启
-                          </AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
-                  ) : null}
+                  <AlertDialog
+                    open={confirmRestart}
+                    onOpenChange={setConfirmRestart}
+                  >
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>
+                          确认重启 Hysteria2？
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                          正在经该 Hysteria2 节点转发的 QUIC 连接会短暂中断约
+                          1～3 秒后自动重连。
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>取消</AlertDialogCancel>
+                        <AlertDialogAction
+                          onClick={() => restartHysteria2Mutation.mutate()}
+                        >
+                          确认重启
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
                 </div>
               </CardHeader>
               <CardContent className="space-y-3">

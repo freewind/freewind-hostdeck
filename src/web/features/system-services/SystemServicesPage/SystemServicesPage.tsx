@@ -4,6 +4,7 @@ import {
   ConfirmSubmenu,
 } from "@freewind-ui/components/pop-confirm"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
+import { SplitButton } from "@freewind-ui/components/split-button"
 import {
   Alert,
   AlertDescription,
@@ -160,6 +161,69 @@ const SORT_LABELS: Record<ServiceSortBy, string> = {
   state: "按状态排序",
 }
 
+const ServiceStateSplitButton = (props: {
+  service: SystemService
+  busy: boolean
+  onAction: (action: ServiceAction, service: SystemService) => void
+}) => {
+  const { service, busy, onAction } = props
+  const state = STATE_META[service.state]
+
+  if (service.requiresRoot) {
+    return (
+      <span
+        className={`inline-flex items-center gap-1.5 text-xs font-medium ${state.text}`}
+      >
+        <span className={`size-1.5 shrink-0 rounded-full ${state.dot}`} />
+        {state.label}
+      </span>
+    )
+  }
+
+  const running = service.state === "running"
+  return (
+    <SplitButton
+      size="sm"
+      variant={
+        running
+          ? "default"
+          : service.state === "failed"
+            ? "destructive-soft"
+            : "secondary"
+      }
+      disabled={busy}
+      menuClassName="w-max min-w-24"
+      menuAriaLabel={`切换 ${service.label} 状态`}
+      menu={
+        running ? (
+          <>
+            <DropdownMenuItem onClick={() => onAction("restart", service)}>
+              <RotateCw aria-hidden="true" className="size-3.5" />
+              重启
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              variant="destructive"
+              onClick={() => onAction("stop", service)}
+            >
+              <Square aria-hidden="true" className="size-3.5" />
+              停止
+            </DropdownMenuItem>
+          </>
+        ) : (
+          <DropdownMenuItem
+            onClick={() => onAction(service.loaded ? "start" : "load", service)}
+          >
+            <Play aria-hidden="true" className="size-3.5" />
+            启动
+          </DropdownMenuItem>
+        )
+      }
+    >
+      {state.label}
+    </SplitButton>
+  )
+}
+
 const ServiceRowActions = (props: {
   service: SystemService
   fileName: string
@@ -169,127 +233,79 @@ const ServiceRowActions = (props: {
   onReveal: (service: SystemService) => void
 }) => {
   const { service, fileName, busy, onAction, onRunAction, onReveal } = props
-  const displayName = service.label
 
   return (
-    <>
-      {!service.requiresRoot && service.state === "running" ? (
-        <>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={busy}
-            aria-label={`重启 ${displayName}`}
-            onClick={(event) => {
-              event.stopPropagation()
-              onAction("restart", service)
-            }}
-          >
-            <RotateCw aria-hidden="true" className="size-3.5" />
-            重启
-          </Button>
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
           <Button
             size="sm"
             variant="ghost"
             disabled={busy}
-            aria-label={`停止 ${displayName}`}
-            onClick={(event) => {
-              event.stopPropagation()
-              onAction("stop", service)
-            }}
+            aria-label={`更多操作：${fileName}`}
+            onClick={(event) => event.stopPropagation()}
           >
-            <Square aria-hidden="true" className="size-3.5" />
-            停止
+            <MoreHorizontal aria-hidden="true" className="size-4" />
           </Button>
-        </>
-      ) : !service.requiresRoot ? (
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={busy}
-          aria-label={`启动 ${displayName}`}
-          onClick={(event) => {
-            event.stopPropagation()
-            onAction(service.loaded ? "start" : "load", service)
-          }}
-        >
-          <Play aria-hidden="true" className="size-3.5" />
-          启动
-        </Button>
-      ) : null}
-
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <Button
-              size="sm"
-              variant="ghost"
+        }
+      />
+      <DropdownMenuContent
+        align="end"
+        onClick={(event) => event.stopPropagation()}
+      >
+        {isSystemdService(service) ? null : (
+          <DropdownMenuItem onClick={() => onReveal(service)}>
+            <FolderOpen aria-hidden="true" className="size-3.5" />
+            Finder 显示
+          </DropdownMenuItem>
+        )}
+        {service.requiresRoot ? null : (
+          <>
+            {service.disabled ? (
+              <DropdownMenuItem onClick={() => onAction("enable", service)}>
+                <Power aria-hidden="true" className="size-3.5" />
+                启用开机自启
+              </DropdownMenuItem>
+            ) : (
+              <ConfirmSubmenu
+                actionLabel="禁用"
+                variant="destructive"
+                disabled={busy}
+                onConfirm={() => onRunAction("disable", service)}
+              >
+                <Power aria-hidden="true" className="size-3.5" />
+                禁用开机自启
+              </ConfirmSubmenu>
+            )}
+            {service.loaded ? (
+              <DropdownMenuItem onClick={() => onAction("load", service)}>
+                <RefreshCw aria-hidden="true" className="size-3.5" />
+                重新加载 plist
+              </DropdownMenuItem>
+            ) : null}
+            <DropdownMenuSeparator />
+            <ConfirmSubmenu
+              actionLabel="卸载"
+              variant="destructive"
               disabled={busy}
-              aria-label={`更多操作：${fileName}`}
-              onClick={(event) => event.stopPropagation()}
+              onConfirm={() => onRunAction("unload", service)}
             >
-              <MoreHorizontal aria-hidden="true" className="size-4" />
-            </Button>
-          }
-        />
-        <DropdownMenuContent
-          align="end"
-          onClick={(event) => event.stopPropagation()}
-        >
-          {isSystemdService(service) ? null : (
-            <DropdownMenuItem onClick={() => onReveal(service)}>
-              <FolderOpen aria-hidden="true" className="size-3.5" />
-              Finder 显示
-            </DropdownMenuItem>
-          )}
-          {service.requiresRoot ? null : (
-            <>
-              {service.disabled ? (
-                <DropdownMenuItem onClick={() => onAction("enable", service)}>
-                  <Power aria-hidden="true" className="size-3.5" />
-                  启用开机自启
-                </DropdownMenuItem>
-              ) : (
-                <ConfirmSubmenu
-                  actionLabel="禁用"
-                  variant="destructive"
-                  disabled={busy}
-                  onConfirm={() => onRunAction("disable", service)}
-                >
-                  <Power aria-hidden="true" className="size-3.5" />
-                  禁用开机自启
-                </ConfirmSubmenu>
-              )}
-              {service.loaded ? (
-                <DropdownMenuItem onClick={() => onAction("load", service)}>
-                  <RefreshCw aria-hidden="true" className="size-3.5" />
-                  重新加载 plist
-                </DropdownMenuItem>
-              ) : null}
-              <DropdownMenuSeparator />
-              <ConfirmSubmenu
-                actionLabel="卸载"
-                variant="destructive"
-                disabled={busy}
-                onConfirm={() => onRunAction("unload", service)}
-              >
-                <Trash2 aria-hidden="true" className="size-3.5" />
-                卸载
-              </ConfirmSubmenu>
-              <ConfirmSubmenu
-                actionLabel="移入回收站"
-                variant="destructive"
-                disabled={busy}
-                onConfirm={() => onRunAction("trash", service)}
-              >
-                <Trash2 aria-hidden="true" className="size-3.5" />
-                移入回收站
-              </ConfirmSubmenu>
-            </>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </>
+              <Trash2 aria-hidden="true" className="size-3.5" />
+              卸载
+            </ConfirmSubmenu>
+            <ConfirmSubmenu
+              actionLabel="移入回收站"
+              variant="destructive"
+              disabled={busy}
+              onConfirm={() => onRunAction("trash", service)}
+            >
+              <Trash2 aria-hidden="true" className="size-3.5" />
+              移入回收站
+            </ConfirmSubmenu>
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 
@@ -448,7 +464,6 @@ export const SystemServicesPage = () => {
                 </TableHeader>
                 <TableBody>
                   {model.filtered.map((service) => {
-                    const state = STATE_META[service.state]
                     const uptime = formatUptime(service.startedAt)
                     const policies = policyBadges(service)
                     const cmd = commandSummary(service)
@@ -554,26 +569,30 @@ export const SystemServicesPage = () => {
                             )}
                           </TableCell>
 
-                          <TableCell className="align-top">
-                            <div className="space-y-0.5">
-                              <span
-                                className={`inline-flex items-center gap-1.5 text-xs font-medium ${state.text}`}
-                              >
-                                <span
-                                  className={`size-1.5 shrink-0 rounded-full ${state.dot}`}
-                                />
-                                {state.label}
-                                {uptime ? ` · ${uptime}` : ""}
-                              </span>
+                          <TableCell
+                            className="align-top"
+                            onClick={(event) => event.stopPropagation()}
+                          >
+                            <div className="space-y-1">
+                              <ServiceStateSplitButton
+                                service={service}
+                                busy={model.isPending}
+                                onAction={model.requestAction}
+                              />
                               <p className="font-mono text-[11px] text-muted-foreground tabular-nums">
-                                {service.pid !== null
-                                  ? `PID ${service.pid}`
-                                  : service.lastExitCode !== null &&
-                                      service.lastExitCode !== 0
-                                    ? `exit ${service.lastExitCode}`
-                                    : service.loaded
-                                      ? "已加载"
-                                      : "未加载"}
+                                {[
+                                  uptime,
+                                  service.pid !== null
+                                    ? `PID ${service.pid}`
+                                    : service.lastExitCode !== null &&
+                                        service.lastExitCode !== 0
+                                      ? `exit ${service.lastExitCode}`
+                                      : service.loaded
+                                        ? "已加载"
+                                        : "未加载",
+                                ]
+                                  .filter(Boolean)
+                                  .join(" · ")}
                               </p>
                             </div>
                           </TableCell>
@@ -778,6 +797,11 @@ export const SystemServicesPage = () => {
                       </button>
 
                       <div className="flex flex-wrap items-center gap-1.5 border-t pt-2">
+                        <ServiceStateSplitButton
+                          service={service}
+                          busy={model.isPending}
+                          onAction={model.requestAction}
+                        />
                         <ServiceRowActions
                           service={service}
                           fileName={fileName}

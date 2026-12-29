@@ -1,5 +1,6 @@
 import { PageHeader } from "@freewind-ui/components/page-header"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
+import { SplitButton } from "@freewind-ui/components/split-button"
 import {
   Alert,
   AlertDescription,
@@ -14,10 +15,8 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@freewind-ui/primitives/alert-dialog"
 import { Badge } from "@freewind-ui/primitives/badge"
-import { Button } from "@freewind-ui/primitives/button"
 import {
   Card,
   CardContent,
@@ -25,6 +24,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@freewind-ui/primitives/card"
+import { DropdownMenuItem } from "@freewind-ui/primitives/dropdown-menu"
 import {
   Empty,
   EmptyDescription,
@@ -33,6 +33,7 @@ import {
 } from "@freewind-ui/primitives/empty"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { Radio, RotateCw, TriangleAlert } from "lucide-react"
+import { useState } from "react"
 import { useWireguard } from "./queries"
 import {
   explainInbound,
@@ -43,6 +44,7 @@ import {
 
 export const XrayPage = () => {
   const { overviewQuery, refresh, restartXrayMutation } = useWireguard()
+  const [confirmRestart, setConfirmRestart] = useState(false)
   const data = overviewQuery.data
 
   return (
@@ -104,11 +106,37 @@ export const XrayPage = () => {
                         <Radio className="size-4" />
                         Xray 服务
                       </CardTitle>
-                      <Badge
-                        variant={serviceBadgeVariant(data.xray.serviceState)}
-                      >
-                        {serviceStateLabel(data.xray.serviceState)}
-                      </Badge>
+                      {data.xray.installed ? (
+                        <SplitButton
+                          size="sm"
+                          variant={
+                            data.xray.serviceState === "active"
+                              ? "default"
+                              : data.xray.serviceState === "failed"
+                                ? "destructive-soft"
+                                : "secondary"
+                          }
+                          disabled={restartXrayMutation.isPending}
+                          menuClassName="w-max min-w-28"
+                          menuAriaLabel="操作 Xray 服务"
+                          menu={
+                            <DropdownMenuItem
+                              onClick={() => setConfirmRestart(true)}
+                            >
+                              <RotateCw className="size-3.5" />
+                              重启 Xray
+                            </DropdownMenuItem>
+                          }
+                        >
+                          {serviceStateLabel(data.xray.serviceState)}
+                        </SplitButton>
+                      ) : (
+                        <Badge
+                          variant={serviceBadgeVariant(data.xray.serviceState)}
+                        >
+                          {serviceStateLabel(data.xray.serviceState)}
+                        </Badge>
+                      )}
                     </div>
                     <CardDescription>
                       {data.xray.version ?? "未检测到 Xray 二进制版本信息。"}
@@ -134,39 +162,28 @@ export const XrayPage = () => {
                       </div>
                     ) : null}
                   </div>
-                  {data.xray.installed ? (
-                    <AlertDialog>
-                      <AlertDialogTrigger
-                        render={
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={restartXrayMutation.isPending}
-                          >
-                            <RotateCw className="size-3.5" />
-                            重启 Xray
-                          </Button>
-                        }
-                      />
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>确认重启 Xray？</AlertDialogTitle>
-                          <AlertDialogDescription>
-                            正在经该 Xray 服务转发的连接会短暂中断约 1～3
-                            秒后自动重连。
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>取消</AlertDialogCancel>
-                          <AlertDialogAction
-                            onClick={() => restartXrayMutation.mutate()}
-                          >
-                            确认重启
-                          </AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
-                  ) : null}
+                  <AlertDialog
+                    open={confirmRestart}
+                    onOpenChange={setConfirmRestart}
+                  >
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>确认重启 Xray？</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          正在经该 Xray 服务转发的连接会短暂中断约 1～3
+                          秒后自动重连。
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>取消</AlertDialogCancel>
+                        <AlertDialogAction
+                          onClick={() => restartXrayMutation.mutate()}
+                        >
+                          确认重启
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
                 </div>
               </CardHeader>
               <CardContent className="space-y-3">

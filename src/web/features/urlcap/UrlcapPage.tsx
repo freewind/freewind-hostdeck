@@ -1,5 +1,6 @@
 import { PageHeader } from "@freewind-ui/components/page-header"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
+import { SplitButton } from "@freewind-ui/components/split-button"
 import {
   Alert,
   AlertDescription,
@@ -25,6 +26,7 @@ import {
   CardTitle,
 } from "@freewind-ui/primitives/card"
 import { Checkbox } from "@freewind-ui/primitives/checkbox"
+import { DropdownMenuItem } from "@freewind-ui/primitives/dropdown-menu"
 import {
   Empty,
   EmptyDescription,
@@ -576,27 +578,28 @@ export const UrlcapPage = () => {
                   共 {totalUrls} 条
                 </span>
                 <div className="ml-auto flex flex-wrap items-center gap-2">
-                  <Button
+                  <SplitButton
                     variant="outline"
                     size="sm"
+                    menuClassName="w-max min-w-28"
+                    menuAriaLabel="选择其他导出格式"
                     onClick={() => handleExport("txt")}
+                    menu={
+                      <>
+                        <DropdownMenuItem onClick={() => handleExport("csv")}>
+                          <FileDown />
+                          导出 CSV
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => handleExport("json")}>
+                          <FileDown />
+                          导出 JSON
+                        </DropdownMenuItem>
+                      </>
+                    }
                   >
-                    <FileDown /> 导出 TXT
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleExport("csv")}
-                  >
-                    导出 CSV
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleExport("json")}
-                  >
-                    导出 JSON
-                  </Button>
+                    <FileDown />
+                    导出 TXT
+                  </SplitButton>
                   <Button
                     variant="destructive"
                     size="sm"

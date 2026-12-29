@@ -1,3 +1,4 @@
+import { SplitButton } from "@freewind-ui/components/split-button"
 import {
   Alert,
   AlertDescription,
@@ -18,6 +19,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@freewind-ui/primitives/dialog"
+import { DropdownMenuItem } from "@freewind-ui/primitives/dropdown-menu"
 import {
   Empty,
   EmptyDescription,
@@ -177,17 +179,65 @@ export const AvdTab = ({ onOpenAdb, onOpenScrcpy }: AvdTabProps) => {
           {data.avds.map((avd) => (
             <Card key={avd.name} className="min-w-0">
               <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
-                <div className="flex min-w-0 items-center gap-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <CardTitle className="truncate text-base">
                     {avd.displayName}
                   </CardTitle>
-                  <Badge variant={avd.running ? "default" : "secondary"}>
+                  <SplitButton
+                    size="sm"
+                    variant={avd.running ? "default" : "secondary"}
+                    disabled={busy}
+                    menuClassName="w-max min-w-28"
+                    menuAriaLabel={`切换 AVD ${avd.displayName} 状态`}
+                    menu={
+                      avd.running ? (
+                        <DropdownMenuItem
+                          variant="destructive"
+                          onClick={() =>
+                            actionMutation.mutate({
+                              action: "stop",
+                              name: avd.name,
+                            })
+                          }
+                        >
+                          <Square />
+                          停止
+                        </DropdownMenuItem>
+                      ) : (
+                        <>
+                          <DropdownMenuItem
+                            onClick={() =>
+                              actionMutation.mutate({
+                                action: "start",
+                                name: avd.name,
+                              })
+                            }
+                          >
+                            <Play />
+                            启动
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={() =>
+                              actionMutation.mutate({
+                                action: "start",
+                                name: avd.name,
+                                headless: true,
+                              })
+                            }
+                          >
+                            <Terminal />
+                            无头启动
+                          </DropdownMenuItem>
+                        </>
+                      )
+                    }
+                  >
                     {avd.running
                       ? avd.bootCompleted
                         ? "已就绪"
                         : "启动中"
                       : "已停止"}
-                  </Badge>
+                  </SplitButton>
                 </div>
                 {avd.apiLevel ? (
                   <Badge variant="outline">
@@ -243,75 +293,26 @@ export const AvdTab = ({ onOpenAdb, onOpenScrcpy }: AvdTabProps) => {
                 </div>
 
                 <div className="flex flex-wrap gap-2">
-                  {avd.running ? (
+                  {avd.running && avd.serial ? (
                     <>
                       <Button
                         size="sm"
-                        variant="destructive"
-                        disabled={busy}
-                        onClick={() =>
-                          actionMutation.mutate({
-                            action: "stop",
-                            name: avd.name,
-                          })
-                        }
+                        variant="outline"
+                        onClick={() => onOpenAdb(avd.serial ?? "")}
                       >
-                        <Square />
-                        停止
-                      </Button>
-                      {avd.serial ? (
-                        <>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => onOpenAdb(avd.serial ?? "")}
-                          >
-                            <Terminal />
-                            ADB
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => onOpenScrcpy(avd.serial ?? "")}
-                          >
-                            <MonitorSmartphone />
-                            投屏
-                          </Button>
-                        </>
-                      ) : null}
-                    </>
-                  ) : (
-                    <>
-                      <Button
-                        size="sm"
-                        disabled={busy}
-                        onClick={() =>
-                          actionMutation.mutate({
-                            action: "start",
-                            name: avd.name,
-                          })
-                        }
-                      >
-                        <Play />
-                        启动
+                        <Terminal />
+                        ADB
                       </Button>
                       <Button
                         size="sm"
                         variant="outline"
-                        disabled={busy}
-                        onClick={() =>
-                          actionMutation.mutate({
-                            action: "start",
-                            name: avd.name,
-                            headless: true,
-                          })
-                        }
+                        onClick={() => onOpenScrcpy(avd.serial ?? "")}
                       >
-                        <Terminal />
-                        无头启动
+                        <MonitorSmartphone />
+                        投屏
                       </Button>
                     </>
-                  )}
+                  ) : null}
                   <Button
                     size="sm"
                     variant="outline"

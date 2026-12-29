@@ -1,5 +1,6 @@
 import { PageHeader } from "@freewind-ui/components/page-header"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
+import { SplitButton } from "@freewind-ui/components/split-button"
 import {
   Alert,
   AlertDescription,
@@ -14,7 +15,6 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@freewind-ui/primitives/alert-dialog"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
@@ -25,6 +25,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@freewind-ui/primitives/card"
+import { DropdownMenuItem } from "@freewind-ui/primitives/dropdown-menu"
 import {
   Empty,
   EmptyDescription,
@@ -51,12 +52,7 @@ import { formatBytes } from "@shared/format"
 import { Activity, Network, RotateCw, TriangleAlert } from "lucide-react"
 import { useState } from "react"
 import { useWireguard } from "./queries"
-import {
-  formatAge,
-  HostTuningSection,
-  serviceBadgeVariant,
-  serviceStateLabel,
-} from "./shared"
+import { formatAge, HostTuningSection, serviceStateLabel } from "./shared"
 
 const guessPingIp = (allowedIps: string[]): string | null => {
   const first = allowedIps.find((cidr) => cidr.endsWith("/32"))
@@ -118,147 +114,160 @@ const WireguardInterfaceCard = ({
   restarting: boolean
   onPing: (ip: string) => void
   onRestart: (name: string) => void
-}) => (
-  <Card>
-    <CardHeader className="gap-3">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Network className="size-4" />
-              {iface.name}
-            </CardTitle>
-            <Badge variant={serviceBadgeVariant(iface.serviceState)}>
-              {serviceStateLabel(iface.serviceState)}
-            </Badge>
-            {iface.address ? (
-              <Badge variant="outline" className="font-mono">
-                {iface.address}
-              </Badge>
-            ) : null}
-            {iface.listenPort ? (
-              <Badge variant="secondary" className="font-mono">
-                UDP {iface.listenPort}
-              </Badge>
-            ) : null}
+}) => {
+  const [confirmRestart, setConfirmRestart] = useState(false)
+  return (
+    <Card>
+      <CardHeader className="gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Network className="size-4" />
+                {iface.name}
+              </CardTitle>
+              <SplitButton
+                size="sm"
+                variant={
+                  iface.serviceState === "active"
+                    ? "default"
+                    : iface.serviceState === "failed"
+                      ? "destructive-soft"
+                      : "secondary"
+                }
+                disabled={restarting}
+                menuClassName="w-max min-w-28"
+                menuAriaLabel={`操作 ${iface.name}`}
+                menu={
+                  <DropdownMenuItem onClick={() => setConfirmRestart(true)}>
+                    <RotateCw className="size-3.5" />
+                    重启 {iface.name}
+                  </DropdownMenuItem>
+                }
+              >
+                {serviceStateLabel(iface.serviceState)}
+              </SplitButton>
+              {iface.address ? (
+                <Badge variant="outline" className="font-mono">
+                  {iface.address}
+                </Badge>
+              ) : null}
+              {iface.listenPort ? (
+                <Badge variant="secondary" className="font-mono">
+                  UDP {iface.listenPort}
+                </Badge>
+              ) : null}
+            </div>
+            <CardDescription>
+              WireGuard 加密虚拟网卡（仅展示公钥指纹与状态，不返回私钥）。
+            </CardDescription>
           </div>
-          <CardDescription>
-            WireGuard 加密虚拟网卡（仅展示公钥指纹与状态，不返回私钥）。
-          </CardDescription>
+
+          <AlertDialog open={confirmRestart} onOpenChange={setConfirmRestart}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>确认重启 {iface.name}？</AlertDialogTitle>
+                <AlertDialogDescription>
+                  这会执行 systemctl restart wg-quick@{iface.name}
+                  。经该隧道连接的设备会短暂断开约 2～5
+                  秒后自动重新握手；如果你当前正通过该隧道访问这台机器，页面可能会短暂重连。
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>取消</AlertDialogCancel>
+                <AlertDialogAction onClick={() => onRestart(iface.name)}>
+                  确认重启
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </div>
+      </CardHeader>
 
-        <AlertDialog>
-          <AlertDialogTrigger
-            render={
-              <Button variant="outline" size="sm" disabled={restarting}>
-                <RotateCw className="size-3.5" />
-                重启 {iface.name}
-              </Button>
-            }
-          />
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>确认重启 {iface.name}？</AlertDialogTitle>
-              <AlertDialogDescription>
-                这会执行 systemctl restart wg-quick@{iface.name}
-                。经该隧道连接的设备会短暂断开约 2～5
-                秒后自动重新握手；如果你当前正通过该隧道访问这台机器，页面可能会短暂重连。
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>取消</AlertDialogCancel>
-              <AlertDialogAction onClick={() => onRestart(iface.name)}>
-                确认重启
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-      </div>
-    </CardHeader>
-
-    <CardContent>
-      {iface.peers.length === 0 ? (
-        <Empty className="py-6">
-          <EmptyHeader>
-            <EmptyTitle>暂无对端节点（Peer）详情</EmptyTitle>
-            <EmptyDescription>
-              可能是该主机尚未配置对端，或当前用户缺少免密 sudo 权限读取 wg
-              实时状态。
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      ) : (
-        <div className="overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>节点 / 状态</TableHead>
-                <TableHead>对端地址 (Endpoint)</TableHead>
-                <TableHead>允许网段 (AllowedIPs)</TableHead>
-                <TableHead>最近握手</TableHead>
-                <TableHead>流量 (收 / 发)</TableHead>
-                <TableHead>连通性</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {iface.peers.map((peer) => (
-                <TableRow key={peer.publicKey}>
-                  <TableCell>
-                    <div className="flex flex-col gap-1">
-                      <div className="flex items-center gap-2">
-                        <StatusDot
-                          role="img"
-                          tone={peer.online ? "success" : "neutral"}
-                          aria-label={peer.online ? "在线" : "离线或未握手"}
-                        />
-                        <span className="font-medium">
-                          {peer.label ?? "未命名节点"}
+      <CardContent>
+        {iface.peers.length === 0 ? (
+          <Empty className="py-6">
+            <EmptyHeader>
+              <EmptyTitle>暂无对端节点（Peer）详情</EmptyTitle>
+              <EmptyDescription>
+                可能是该主机尚未配置对端，或当前用户缺少免密 sudo 权限读取 wg
+                实时状态。
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        ) : (
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>节点 / 状态</TableHead>
+                  <TableHead>对端地址 (Endpoint)</TableHead>
+                  <TableHead>允许网段 (AllowedIPs)</TableHead>
+                  <TableHead>最近握手</TableHead>
+                  <TableHead>流量 (收 / 发)</TableHead>
+                  <TableHead>连通性</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {iface.peers.map((peer) => (
+                  <TableRow key={peer.publicKey}>
+                    <TableCell>
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center gap-2">
+                          <StatusDot
+                            role="img"
+                            tone={peer.online ? "success" : "neutral"}
+                            aria-label={peer.online ? "在线" : "离线或未握手"}
+                          />
+                          <span className="font-medium">
+                            {peer.label ?? "未命名节点"}
+                          </span>
+                        </div>
+                        <span className="font-mono text-xs text-muted-foreground">
+                          {peer.publicKey.slice(0, 12)}…
                         </span>
                       </div>
-                      <span className="font-mono text-xs text-muted-foreground">
-                        {peer.publicKey.slice(0, 12)}…
-                      </span>
-                    </div>
-                  </TableCell>
-                  <TableCell className="font-mono text-xs">
-                    {peer.endpoint ?? "尚未连入"}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex flex-wrap gap-1">
-                      {peer.allowedIps.map((cidr) => (
-                        <Badge
-                          key={cidr}
-                          variant="outline"
-                          className="font-mono text-xs"
-                        >
-                          {cidr}
-                        </Badge>
-                      ))}
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-xs whitespace-nowrap">
-                    {formatAge(peer.handshakeAgeSec)}
-                  </TableCell>
-                  <TableCell className="font-mono text-xs whitespace-nowrap">
-                    {formatBytes(peer.rxBytes)} / {formatBytes(peer.txBytes)}
-                  </TableCell>
-                  <TableCell>
-                    <PeerRowActions
-                      peer={peer}
-                      pingingTarget={pingingTarget}
-                      onPing={onPing}
-                      lastResult={lastPingResult}
-                    />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      )}
-    </CardContent>
-  </Card>
-)
+                    </TableCell>
+                    <TableCell className="font-mono text-xs">
+                      {peer.endpoint ?? "尚未连入"}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap gap-1">
+                        {peer.allowedIps.map((cidr) => (
+                          <Badge
+                            key={cidr}
+                            variant="outline"
+                            className="font-mono text-xs"
+                          >
+                            {cidr}
+                          </Badge>
+                        ))}
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-xs whitespace-nowrap">
+                      {formatAge(peer.handshakeAgeSec)}
+                    </TableCell>
+                    <TableCell className="font-mono text-xs whitespace-nowrap">
+                      {formatBytes(peer.rxBytes)} / {formatBytes(peer.txBytes)}
+                    </TableCell>
+                    <TableCell>
+                      <PeerRowActions
+                        peer={peer}
+                        pingingTarget={pingingTarget}
+                        onPing={onPing}
+                        lastResult={lastPingResult}
+                      />
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
 
 export const WireguardPage = () => {
   const { overviewQuery, refresh, pingMutation, restartInterfaceMutation } =

@@ -1,15 +1,27 @@
-import { PopConfirm } from "@freewind-ui/components/pop-confirm"
+import { SplitButton } from "@freewind-ui/components/split-button"
 import { StatCard } from "@freewind-ui/components/stat-card"
 import {
   Alert,
   AlertDescription,
   AlertTitle,
 } from "@freewind-ui/primitives/alert"
-import { Button } from "@freewind-ui/primitives/button"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@freewind-ui/primitives/alert-dialog"
+import { DropdownMenuItem } from "@freewind-ui/primitives/dropdown-menu"
 import { Label } from "@freewind-ui/primitives/label"
 import { Switch } from "@freewind-ui/primitives/switch"
 import type { DockerColimaStatus } from "@shared/api-contract"
 import { colimaStateOf, useDockerColima } from "@web/features/docker/useDocker"
+import { Play, RotateCw, Square } from "lucide-react"
+import { useState } from "react"
 
 const COLIMA_TONE: Record<ReturnType<typeof colimaStateOf>, string> = {
   running: "text-emerald-600",
@@ -38,6 +50,9 @@ type ColimaCardProps = {
 /** Colima 卡片：状态 + 按状态给出的启动 / 停止 / 重启入口。 */
 export const ColimaCard = (props: ColimaCardProps) => {
   const model = useDockerColima()
+  const [confirmAction, setConfirmAction] = useState<"stop" | "restart" | null>(
+    null
+  )
   const colima = model.colima ?? props.colima
   const state = colimaStateOf(colima)
   const busy = model.action.busy
@@ -45,7 +60,48 @@ export const ColimaCard = (props: ColimaCardProps) => {
   return (
     <StatCard
       title="Colima"
-      value={<span className={COLIMA_TONE[state]}>{STATE_LABELS[state]}</span>}
+      value={
+        state === "missing" ? (
+          <span className={COLIMA_TONE[state]}>{STATE_LABELS[state]}</span>
+        ) : (
+          <SplitButton
+            size="sm"
+            variant={state === "running" ? "default" : "secondary"}
+            disabled={busy}
+            menuClassName="w-max min-w-24"
+            menuAriaLabel="切换 Colima 状态"
+            menu={
+              state === "running" ? (
+                <>
+                  <DropdownMenuItem onClick={() => setConfirmAction("restart")}>
+                    <RotateCw />
+                    重启
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onClick={() => setConfirmAction("stop")}
+                  >
+                    <Square />
+                    停止
+                  </DropdownMenuItem>
+                </>
+              ) : (
+                <DropdownMenuItem
+                  onClick={() => {
+                    // 启动不影响现有容器，不需要二次确认
+                    void model.action.run({ action: "start" })
+                  }}
+                >
+                  <Play />
+                  启动
+                </DropdownMenuItem>
+              )
+            }
+          >
+            {STATE_LABELS[state]}
+          </SplitButton>
+        )
+      }
       description={colima.status}
     >
       <div className="flex flex-col gap-2">
@@ -89,47 +145,43 @@ export const ColimaCard = (props: ColimaCardProps) => {
           <p className="text-xs text-muted-foreground">
             未安装时不提供启动/停止操作，请先在系统里安装 Colima。
           </p>
-        ) : state === "running" ? (
-          <div className="flex flex-wrap gap-1.5">
-            <PopConfirm
-              title={confirmLabelOf("stop", props.runningContainers)}
-              actionLabel="停止"
-              variant="destructive"
-              onConfirm={async () => {
-                await model.action.run({ action: "stop" })
-              }}
-            >
-              <Button variant="outline" className="px-3" disabled={busy}>
-                停止
-              </Button>
-            </PopConfirm>
-            <PopConfirm
-              title={confirmLabelOf("restart", props.runningContainers)}
-              actionLabel="重启"
-              variant="destructive"
-              onConfirm={async () => {
-                await model.action.run({ action: "restart" })
-              }}
-            >
-              <Button variant="outline" className="px-3" disabled={busy}>
-                重启
-              </Button>
-            </PopConfirm>
-          </div>
-        ) : (
-          <Button
-            variant="outline"
-            className="self-start px-3"
-            disabled={busy}
-            onClick={() => {
-              // 启动不影响现有容器，不需要二次确认
-              void model.action.run({ action: "start" })
-            }}
-          >
-            启动
-          </Button>
-        )}
+        ) : null}
       </div>
+
+      <AlertDialog
+        open={confirmAction !== null}
+        onOpenChange={(open) => {
+          if (!open) setConfirmAction(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {confirmAction
+                ? confirmLabelOf(confirmAction, props.runningContainers)
+                : ""}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {confirmAction === "stop"
+                ? "停止后，依赖 Colima 的容器和服务将暂时不可用。"
+                : "重启期间，正在运行的容器连接会短暂中断。"}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction
+              variant={confirmAction === "stop" ? "destructive" : "default"}
+              onClick={() => {
+                const action = confirmAction
+                setConfirmAction(null)
+                if (action) void model.action.run({ action })
+              }}
+            >
+              {confirmAction === "stop" ? "确认停止" : "确认重启"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </StatCard>
   )
 }

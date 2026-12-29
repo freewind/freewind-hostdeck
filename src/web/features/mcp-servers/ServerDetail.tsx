@@ -1,6 +1,7 @@
 import { CodeBlock } from "@freewind-ui/components/code-block"
 import { CopyButton } from "@freewind-ui/components/copy-button"
 import { ConfirmMenu } from "@freewind-ui/components/pop-confirm"
+import { SplitButton } from "@freewind-ui/components/split-button"
 import {
   Alert,
   AlertDescription,
@@ -8,6 +9,7 @@ import {
 } from "@freewind-ui/primitives/alert"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
+import { DropdownMenuItem } from "@freewind-ui/primitives/dropdown-menu"
 import { Separator } from "@freewind-ui/primitives/separator"
 import { Tabs, TabsList, TabsTrigger } from "@freewind-ui/primitives/tabs"
 import type { McpServer } from "@shared/api-contract"
@@ -19,7 +21,6 @@ import { toast } from "sonner"
 import { CallRecords } from "./CallRecords"
 import {
   CONNECTION_LABELS,
-  CONNECTION_VARIANTS,
   formatDateTime,
   formatRelative,
   prettyJson,
@@ -203,9 +204,37 @@ export const ServerDetail = (props: ServerDetailProps) => {
           <h1 className="min-w-0 truncate text-sm font-medium">
             {server.config.name}
           </h1>
-          <Badge variant={CONNECTION_VARIANTS[server.status.state]}>
+          <SplitButton
+            size="sm"
+            variant={
+              connected
+                ? "default"
+                : server.status.state === "failed"
+                  ? "destructive-soft"
+                  : "secondary"
+            }
+            disabled={props.busy || connecting}
+            menuClassName="w-max min-w-24"
+            menuAriaLabel={`切换 ${server.config.name} 连接状态`}
+            menu={
+              connected ? (
+                <DropdownMenuItem
+                  variant="destructive"
+                  onClick={props.onDisconnect}
+                >
+                  <Plug aria-hidden="true" />
+                  断开
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem onClick={props.onConnect}>
+                  <PlugZap aria-hidden="true" />
+                  连接
+                </DropdownMenuItem>
+              )
+            }
+          >
             {CONNECTION_LABELS[server.status.state]}
-          </Badge>
+          </SplitButton>
           {!server.config.enabled ? (
             <Badge variant="outline">已停用</Badge>
           ) : null}
@@ -217,31 +246,6 @@ export const ServerDetail = (props: ServerDetailProps) => {
           ) : null}
 
           <div className="ml-auto flex flex-wrap items-center gap-2">
-            {connected ? (
-              <Button
-                variant="outline"
-                size="sm"
-                className="px-3"
-                loading={props.busy}
-                loadingLabel="断开中"
-                onClick={props.onDisconnect}
-              >
-                <Plug aria-hidden="true" />
-                断开
-              </Button>
-            ) : (
-              <Button
-                variant="outline"
-                size="sm"
-                className="px-3"
-                loading={props.busy || connecting}
-                loadingLabel="连接中"
-                onClick={props.onConnect}
-              >
-                <PlugZap aria-hidden="true" />
-                连接
-              </Button>
-            )}
             <Button
               variant="outline"
               size="sm"
