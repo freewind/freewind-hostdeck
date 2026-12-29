@@ -96,8 +96,9 @@ export const PersonaInspectorDialog = ({
             <Badge variant="secondary">{persona.badge}</Badge>
           </DialogTitle>
           <DialogDescription>
-            {persona.gender} · {persona.age} 岁 · {persona.occupation} —{" "}
-            {persona.tagline}
+            {persona.gender} · {persona.age} 岁 · {persona.city} ·{" "}
+            {persona.occupation} — {persona.tagline}
+            （线下信息仅作内部设定，不熟时默认注意保护隐私）
           </DialogDescription>
         </DialogHeader>
 

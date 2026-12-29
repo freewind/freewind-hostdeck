@@ -22,6 +22,7 @@ describe("ai-group personas, pacing, restraint & inline faces", () => {
       expect(p.gender).toBe("男")
       expect(p.age).toBeGreaterThanOrEqual(20)
       expect(p.age).toBeLessThanOrEqual(40)
+      expect(p.city.length).toBeGreaterThan(0)
       expect(p.occupation.length).toBeGreaterThan(0)
       expect(p.sourceNames.length).toBeGreaterThan(0)
       expect(p.sourceAccounts.length).toBeGreaterThan(0)
@@ -31,6 +32,8 @@ describe("ai-group personas, pacing, restraint & inline faces", () => {
       expect(p.strengths.length).toBeGreaterThan(0)
       expect(p.hobbies.length).toBeGreaterThan(0)
     }
+    const cities = new Set(GROUP_PERSONAS.map((p) => p.city))
+    expect(cities.size).toBe(10)
   })
 
   it("作息门控准确区分夜猫子与白天派", () => {

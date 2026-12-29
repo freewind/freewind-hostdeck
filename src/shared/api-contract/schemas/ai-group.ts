@@ -37,6 +37,7 @@ export const AiGroupPersonaStateSchema = z.object({
   tagline: z.string(),
   gender: z.literal("男").default("男"),
   age: z.number().int().min(18).max(60).default(26),
+  city: z.string().default(""),
   occupation: z.string().default("程序员"),
   /** 对应的真实群友历史曾用名（可多个，改名后往里追加，方便以后拉取真实聊天映射）。 */
   sourceNames: z.array(z.string()).default([]),

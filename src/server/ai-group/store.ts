@@ -366,6 +366,7 @@ const mapPersonaRow = (
     tagline: profile.tagline,
     gender: profile.gender,
     age: profile.age,
+    city: profile.city,
     occupation: profile.occupation,
     sourceNames: row?.source_names_json
       ? parseStringArray(row.source_names_json, profile.sourceNames)
