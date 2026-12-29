@@ -10,6 +10,7 @@ export * from "./android"
 export * from "./apps"
 export * from "./caddy"
 export * from "./certificates"
+export * from "./chat-export"
 export * from "./cleanup"
 export {
   ApiRequestError,

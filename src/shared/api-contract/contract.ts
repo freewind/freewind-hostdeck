@@ -7,6 +7,7 @@ import { androidRoutes } from "./routes/android"
 import { appsRoutes } from "./routes/apps"
 import { caddyRoutes } from "./routes/caddy"
 import { certificatesRoutes } from "./routes/certificates"
+import { chatExportRoutes } from "./routes/chat-export"
 import { cleanupRoutes } from "./routes/cleanup"
 import { collaborationRoutes } from "./routes/collaboration"
 import { dashboardRoutes } from "./routes/dashboard"
@@ -98,6 +99,7 @@ export const openApiRoutes = {
   ...certificatesRoutes,
   ...mediaRoutes,
   ...mediaExportRoutes,
+  ...chatExportRoutes,
   ...mihomoTrafficRoutes,
   ...modemRoutes,
   ...disksRoutes,

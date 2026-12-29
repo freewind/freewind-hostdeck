@@ -120,6 +120,17 @@ export const ApiPath = {
   mediaExportJobScreenshot: `${API_BASE}/media-export/jobs/:id/screenshot`,
   /** 传输例外：流式下载已导出的本地音视频文件。 */
   mediaExportFile: `${API_BASE}/media-export/file`,
+  /** 聊天记录导出（首个 Tab 为 QQ：从已 root Android 设备拉取解密、滚动抓取历史并导出）。 */
+  chatExportQqStatus: `${API_BASE}/chat-export/qq/status`,
+  chatExportQqSync: `${API_BASE}/chat-export/qq/sync`,
+  chatExportQqGroups: `${API_BASE}/chat-export/qq/groups`,
+  chatExportQqMessages: `${API_BASE}/chat-export/qq/groups/:groupCode/messages`,
+  chatExportQqScroll: `${API_BASE}/chat-export/qq/groups/:groupCode/scroll`,
+  chatExportQqCursor: `${API_BASE}/chat-export/qq/groups/:groupCode/cursor`,
+  chatExportQqJobs: `${API_BASE}/chat-export/qq/jobs`,
+  chatExportQqJobCancel: `${API_BASE}/chat-export/qq/jobs/:id/cancel`,
+  /** 传输例外：导出指定 QQ 群聊记录为 JSON / Markdown / TXT / CSV 下载流。 */
+  chatExportQqDownload: `${API_BASE}/chat-export/qq/groups/:groupCode/export`,
   /** 文件系统索引（由外部 freewind-fs-index CLI 驱动）。 */
   fsIndexStatus: `${API_BASE}/fs-index/status`,
   fsIndexRebuild: `${API_BASE}/fs-index/rebuild`,

@@ -9,6 +9,7 @@ import type { androidRoutes } from "./routes/android"
 import type { appsRoutes } from "./routes/apps"
 import type { caddyRoutes } from "./routes/caddy"
 import type { certificatesRoutes } from "./routes/certificates"
+import type { chatExportRoutes } from "./routes/chat-export"
 import type { cleanupRoutes } from "./routes/cleanup"
 import type { collaborationRoutes } from "./routes/collaboration"
 import type { dashboardRoutes } from "./routes/dashboard"
@@ -129,6 +130,7 @@ export type ContractDomainApps = {
   accounts: ContractApp<typeof accountsRoutes>
   media: ContractApp<typeof mediaRoutes>
   mediaExport: ContractApp<typeof mediaExportRoutes>
+  chatExport: ContractApp<typeof chatExportRoutes>
   mihomoTraffic: ContractApp<typeof mihomoTrafficRoutes>
   modem: ContractApp<typeof modemRoutes>
   traffic: ContractApp<typeof trafficRoutes>

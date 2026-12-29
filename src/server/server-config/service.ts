@@ -371,7 +371,8 @@ const probeFeature = (
         reason: available ? null : "未检测到 Caddy 可执行文件或 Caddyfile",
       }
     }
-    case "media-export": {
+    case "media-export":
+    case "chat-export": {
       const available = platform === "darwin"
       return {
         available,

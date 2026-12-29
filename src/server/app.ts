@@ -25,6 +25,14 @@ import {
   registerCertificateDownloadEndpoint,
 } from "./certificates/handlers"
 import type { CertificatesService } from "./certificates/service"
+import {
+  createChatExportApp,
+  registerChatExportDownloadEndpoints,
+} from "./chat-export/handlers"
+import {
+  type ChatExportQqService,
+  getChatExportQqService,
+} from "./chat-export/qq-service"
 import { createCleanupApp } from "./cleanup/handlers"
 import { registerCollaborationEventEndpoint } from "./collaboration/events"
 import { createCollaborationApp } from "./collaboration/handlers"
@@ -190,6 +198,8 @@ export const createApp = (injected?: {
   media?: MediaStore
   /** 仅测试使用：替换汽水抖音导出服务。 */
   mediaExport?: MediaExportService
+  /** 仅测试使用：替换 Chat 导出 QQ 服务。 */
+  chatExportQq?: ChatExportQqService
   /** 仅测试使用：替换资源下载服务。 */
   downloads?: DownloadsService
   /** 仅测试使用：替换当前主机功能配置存储。 */
@@ -222,6 +232,7 @@ export const createApp = (injected?: {
   const iosStore = injected?.ios ?? getIosStore()
   const mediaStore = injected?.media ?? getMediaStore()
   const mediaExportService = injected?.mediaExport ?? getMediaExportService()
+  const chatExportQqService = injected?.chatExportQq ?? getChatExportQqService()
   const storeRepo = injected?.store ?? getStoreRepository()
   const downloadsService = injected?.downloads ?? getDownloadsService()
 
@@ -299,6 +310,7 @@ export const createApp = (injected?: {
     createCertificatesApp(injected?.certificates),
     createMediaApp(mediaStore, taskRuntime, injected?.fsIndex),
     createMediaExportApp(mediaExportService),
+    createChatExportApp(chatExportQqService),
     createTrafficApp(),
     createTasksApp(taskRuntime),
     createToolsApp(),
@@ -331,6 +343,7 @@ export const createApp = (injected?: {
   registerStoreTransferEndpoints(apiApp, storeRepo)
   registerMediaTransferEndpoints(apiApp, mediaStore)
   registerMediaExportTransferEndpoints(apiApp, mediaExportService)
+  registerChatExportDownloadEndpoints(apiApp, chatExportQqService)
   registerDownloadsTransferEndpoints(apiApp, downloadsService)
   registerMediaDiscoverStreamEndpoint(apiApp, mediaStore, injected?.fsIndex)
   registerMediaScanStreamEndpoint(apiApp, mediaStore, injected?.fsIndex)
@@ -407,6 +420,7 @@ export type ServerDomainApps = {
   certificates: ReturnType<typeof createCertificatesApp>
   media: ReturnType<typeof createMediaApp>
   mediaExport: ReturnType<typeof createMediaExportApp>
+  chatExport: ReturnType<typeof createChatExportApp>
   traffic: ReturnType<typeof createTrafficApp>
   tasks: ReturnType<typeof createTasksApp>
   tools: ReturnType<typeof createToolsApp>

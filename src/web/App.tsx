@@ -51,6 +51,7 @@ import { AndroidPage } from "@web/features/android/AndroidPage"
 import { AppsPage } from "@web/features/apps/AppsPage"
 import { CaddyPage } from "@web/features/caddy/CaddyPage"
 import { CertificatesPage } from "@web/features/certificates/CertificatesPage"
+import { ChatExportPage } from "@web/features/chat-export/ChatExportPage"
 import { CleanupPage } from "@web/features/cleanup/CleanupPage"
 import { DashboardPage } from "@web/features/dashboard/DashboardPage"
 import { DatabasePage } from "@web/features/database/DatabasePage"
@@ -955,6 +956,7 @@ export const App = () => {
                       {feature === "google" ? <GooglePage /> : null}
                       {feature === "flclash" ? <FlClashPage /> : null}
                       {feature === "media-export" ? <MediaExportPage /> : null}
+                      {feature === "chat-export" ? <ChatExportPage /> : null}
                       {feature === "docker" ? <DockerPage /> : null}
                       {feature === "downloads" ? <DownloadsPage /> : null}
                       {feature === "android" ? <AndroidPage /> : null}
