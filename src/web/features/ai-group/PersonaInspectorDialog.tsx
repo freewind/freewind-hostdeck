@@ -41,6 +41,7 @@ export const PersonaInspectorDialog = ({
   const [newLearned, setNewLearned] = useState("")
   const [newFaded, setNewFaded] = useState("")
   const [newAlias, setNewAlias] = useState("")
+  const [dailyCapEdit, setDailyCapEdit] = useState<string | null>(null)
   const updatePersona = useUpdateAiGroupPersona()
   const triggerRound = useTriggerAiGroupRound()
 
@@ -147,12 +148,22 @@ export const PersonaInspectorDialog = ({
                 id="persona-daily-cap"
                 type="number"
                 min={0}
-                max={100}
-                value={persona.dailyCap}
-                onChange={(e) => {
-                  const val = Number(e.target.value)
-                  if (Number.isInteger(val) && val >= 0 && val <= 100) {
-                    update({ dailyCap: val })
+                max={1000}
+                value={dailyCapEdit ?? String(persona.dailyCap)}
+                onChange={(e) => setDailyCapEdit(e.target.value)}
+                onBlur={() => {
+                  const raw = (dailyCapEdit ?? String(persona.dailyCap)).trim()
+                  setDailyCapEdit(null)
+                  const val = Number(raw)
+                  if (Number.isInteger(val) && val >= 0 && val <= 1000) {
+                    if (val !== persona.dailyCap) update({ dailyCap: val })
+                  } else {
+                    toast.error("单人上限请输入 0–1000 之间的整数")
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    ;(e.currentTarget as HTMLInputElement).blur()
                   }
                 }}
               />

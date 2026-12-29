@@ -4,7 +4,7 @@
  * 与 AI 模型输出及真实聊天记录保持一致。
  */
 export const INLINE_FACE_MAP: Record<string, string> = {
-  "[旺柴]": "🐶",
+  "[旺柴]": "🐕",
   "[捂脸]": "🤦",
   "[皱眉]": "🤨",
   "[破涕为笑]": "😂",
@@ -85,7 +85,7 @@ export const QUICK_INLINE_FACES: readonly {
   icon: string
   label: string
 }[] = [
-  { token: "[旺柴]", icon: "🐶", label: "旺柴" },
+  { token: "[旺柴]", icon: "🐕", label: "旺柴（柴犬狗头）" },
   { token: "[捂脸]", icon: "🤦", label: "捂脸" },
   { token: "[皱眉]", icon: "🤨", label: "皱眉" },
   { token: "[破涕为笑]", icon: "😂", label: "破涕为笑" },

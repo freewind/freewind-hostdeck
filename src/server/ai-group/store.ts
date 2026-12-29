@@ -884,6 +884,27 @@ export const searchEarlierMessages = (params: {
   }
 }
 
+export const deleteMessage = (messageId: number): void => {
+  const row = db()
+    .prepare(
+      "SELECT id, sender_type, sender_id FROM ai_group_messages WHERE id=?"
+    )
+    .get(messageId) as
+    | { id: number; sender_type: string; sender_id: string }
+    | undefined
+  if (!row) {
+    throw new PublicOperationError(404, "消息不存在")
+  }
+  db().prepare("DELETE FROM ai_group_messages WHERE id=?").run(messageId)
+  if (row.sender_type === "ai") {
+    db()
+      .prepare(
+        "UPDATE ai_group_persona_states SET message_count=MAX(0, message_count-1) WHERE persona_id=?"
+      )
+      .run(row.sender_id)
+  }
+}
+
 export const clearMessages = (): void => {
   db().exec("DELETE FROM ai_group_messages")
   db().exec(

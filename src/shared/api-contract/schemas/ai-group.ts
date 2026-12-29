@@ -49,7 +49,7 @@ export const AiGroupPersonaStateSchema = z.object({
   /** 与当前用户/新群群友的熟悉度（0-100）：<25 陌生，25-59 眼熟，>=60 熟人。 */
   familiarity: z.number().int().min(0).max(100).default(15),
   /** 单人每日发言软上限（言多必失，默认一天几条）。 */
-  dailyCap: z.number().int().min(0).max(100).default(6),
+  dailyCap: z.number().int().min(0).max(1000).default(6),
   todayCount: z.number().int().nonnegative().default(0),
   busyReason: z.string(),
   activityStatus: AiGroupActivityStatusSchema,
@@ -74,7 +74,7 @@ export const AiGroupPersonaUpdateSchema = z.object({
   mood: AiGroupMoodSchema.optional(),
   energy: z.number().int().min(0).max(100).optional(),
   familiarity: z.number().int().min(0).max(100).optional(),
-  dailyCap: z.number().int().min(0).max(100).optional(),
+  dailyCap: z.number().int().min(0).max(1000).optional(),
   busyReason: z.string().max(60).optional(),
   known: z.array(z.string().min(1).max(40)).max(30).optional(),
   blindSpots: z.array(z.string().min(1).max(40)).max(30).optional(),
@@ -196,8 +196,8 @@ export const AiGroupSettingsSchema = z.object({
   paceMode: AiGroupPaceModeSchema.default("realistic"),
   /** warmup: 新群暖场（真人聊热就退居二线）；normal: 普通陪聊。 */
   groupMode: AiGroupModeSchema.default("warmup"),
-  /** 整群 AI 每日总发言预算（几十条量级，避免刷屏）。 */
-  dailyGroupCap: z.number().int().min(5).max(300).default(50),
+  /** 整群 AI 每日总发言预算（测试群可调大，新群暖场建议几十条量级）。 */
+  dailyGroupCap: z.number().int().min(5).max(5000).default(50),
   /** 可插拔的补充提示词：用于给当前具体群注入场景规则，不写死在角色里。 */
   scenePrompt: z.string().max(2000).default(""),
 })
@@ -212,7 +212,7 @@ export const AiGroupSettingsUpdateSchema = z.object({
   showThoughts: z.boolean().optional(),
   paceMode: AiGroupPaceModeSchema.optional(),
   groupMode: AiGroupModeSchema.optional(),
-  dailyGroupCap: z.number().int().min(5).max(300).optional(),
+  dailyGroupCap: z.number().int().min(5).max(5000).optional(),
   scenePrompt: z.string().max(2000).optional(),
 })
 export type AiGroupSettingsUpdate = z.infer<typeof AiGroupSettingsUpdateSchema>
@@ -233,6 +233,10 @@ export const AiGroupOverviewSchema = z.object({
   serverHour: z.number().int().min(0).max(23),
 })
 export type AiGroupOverview = z.infer<typeof AiGroupOverviewSchema>
+
+export const AiGroupMessagePathSchema = z.object({
+  messageId: z.coerce.number().int().positive(),
+})
 
 export const AiGroupSendMessageSchema = z.object({
   text: z.string().max(1000).default(""),

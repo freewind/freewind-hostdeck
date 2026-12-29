@@ -50,6 +50,32 @@ export const SettingsDialog = ({
   const clearMessages = useClearAiGroupMessages()
   const [sceneEdit, setSceneEdit] = useState<string | null>(null)
   const sceneDraft = sceneEdit ?? settings.scenePrompt
+  const [dailyCapEdit, setDailyCapEdit] = useState<string | null>(null)
+  const dailyCapDraft = dailyCapEdit ?? String(settings.dailyGroupCap)
+  const [intervalEdit, setIntervalEdit] = useState<string | null>(null)
+  const intervalDraft = intervalEdit ?? String(settings.autoChatIntervalSec)
+
+  const commitDailyCap = () => {
+    const raw = dailyCapDraft.trim()
+    setDailyCapEdit(null)
+    const val = Number(raw)
+    if (!Number.isInteger(val) || val < 5 || val > 5000) {
+      toast.error("整群日限请输入 5–5000 之间的整数")
+      return
+    }
+    if (val !== settings.dailyGroupCap) save({ dailyGroupCap: val })
+  }
+
+  const commitInterval = () => {
+    const raw = intervalDraft.trim()
+    setIntervalEdit(null)
+    const val = Number(raw)
+    if (!Number.isInteger(val) || val < 30 || val > 1800) {
+      toast.error("间隔秒数请输入 30–1800 之间的整数")
+      return
+    }
+    if (val !== settings.autoChatIntervalSec) save({ autoChatIntervalSec: val })
+  }
 
   const currentValue =
     settings.providerId && settings.modelId
@@ -168,15 +194,14 @@ export const SettingsDialog = ({
                   id="daily-group-cap"
                   type="number"
                   min={5}
-                  max={300}
-                  value={settings.dailyGroupCap}
-                  onChange={(e) => {
-                    const val = Number(e.target.value)
-                    if (Number.isInteger(val) && val >= 5 && val <= 300) {
-                      save({ dailyGroupCap: val })
-                    }
+                  max={5000}
+                  value={dailyCapDraft}
+                  onChange={(e) => setDailyCapEdit(e.target.value)}
+                  onBlur={commitDailyCap}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") commitDailyCap()
                   }}
-                  className="w-20"
+                  className="w-24"
                 />
               </div>
             </div>
@@ -279,12 +304,11 @@ export const SettingsDialog = ({
                 type="number"
                 min={30}
                 max={1800}
-                value={settings.autoChatIntervalSec}
-                onChange={(e) => {
-                  const val = Number(e.target.value)
-                  if (Number.isInteger(val) && val >= 30 && val <= 1800) {
-                    save({ autoChatIntervalSec: val })
-                  }
+                value={intervalDraft}
+                onChange={(e) => setIntervalEdit(e.target.value)}
+                onBlur={commitInterval}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") commitInterval()
                 }}
                 className="w-24"
               />

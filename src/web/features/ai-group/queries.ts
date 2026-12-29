@@ -11,6 +11,7 @@ import {
   clearAiGroupMessages,
   createAiGroupMeme,
   deleteAiGroupMeme,
+  deleteAiGroupMessage,
   fetchAiGroupOverview,
   sendAiGroupMessage,
   triggerAiGroupRound,
@@ -51,6 +52,14 @@ export const useClearAiGroupMessages = () => {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: () => clearAiGroupMessages(),
+    onSuccess: () => qc.invalidateQueries({ queryKey: aiGroupKeys.all }),
+  })
+}
+
+export const useDeleteAiGroupMessage = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (messageId: number) => deleteAiGroupMessage(messageId),
     onSuccess: () => qc.invalidateQueries({ queryKey: aiGroupKeys.all }),
   })
 }

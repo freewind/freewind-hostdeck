@@ -14,6 +14,7 @@ import {
   AiGroupMemePathSchema,
   AiGroupMemeSchema,
   AiGroupMemeUpdateSchema,
+  AiGroupMessagePathSchema,
   AiGroupOverviewSchema,
   AiGroupPersonaPathSchema,
   AiGroupPersonaStateSchema,
@@ -55,6 +56,16 @@ export const aiGroupRoutes = {
     summary: "清空 AI 群聊消息记录",
     responses: {
       200: jsonContent(ActionResponseSchema, "已清空"),
+      ...groupErrors,
+    },
+  }),
+  deleteAiGroupMessage: createRoute({
+    method: "delete",
+    path: toOpenApiPath(ApiPath.aiGroupMessage),
+    summary: "删除单条 AI 群聊消息",
+    request: { params: AiGroupMessagePathSchema },
+    responses: {
+      204: noContent("已删除消息"),
       ...groupErrors,
     },
   }),

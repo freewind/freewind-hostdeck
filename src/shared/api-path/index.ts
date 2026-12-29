@@ -304,6 +304,7 @@ export const ApiPath = {
   /** AI 群聊：10 个群友角色模拟真实群聊、知识状态与梗图库。 */
   aiGroupOverview: `${API_BASE}/ai-group`,
   aiGroupMessages: `${API_BASE}/ai-group/messages`,
+  aiGroupMessage: `${API_BASE}/ai-group/messages/:messageId`,
   aiGroupTrigger: `${API_BASE}/ai-group/trigger`,
   aiGroupSettings: `${API_BASE}/ai-group/settings`,
   aiGroupPersona: `${API_BASE}/ai-group/personas/:personaId`,

@@ -22,6 +22,7 @@ import {
   clearMessages,
   createMeme,
   deleteMeme,
+  deleteMessage,
   getGroupSettings,
   getTodayAiCounts,
   insertMessage,
@@ -123,6 +124,15 @@ export const createAiGroupApp = () => {
       try {
         clearMessages()
         return c.json({ message: "群聊记录已清空" }, 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(aiGroupRoutes.deleteAiGroupMessage, (c) => {
+      const params = c.req.valid("param")
+      try {
+        deleteMessage(params.messageId)
+        return c.body(null, 204)
       } catch (error) {
         return respondPublicError(c, error)
       }

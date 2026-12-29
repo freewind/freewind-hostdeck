@@ -27,7 +27,6 @@ import { cn } from "cn"
 import {
   AlertCircle,
   ImagePlus,
-  MessageSquareWarning,
   Send,
   Settings,
   Sparkles,
@@ -38,10 +37,11 @@ import { type KeyboardEvent, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { QUICK_INLINE_FACES } from "./inline-faces"
 import { MemePickerDialog } from "./MemePickerDialog"
-import { MessageBubble } from "./MessageBubble"
+import { MessageBubble, ShibaFaceIcon } from "./MessageBubble"
 import { PersonaInspectorDialog } from "./PersonaInspectorDialog"
 import {
   useAiGroupOverviewQuery,
+  useDeleteAiGroupMessage,
   useSendAiGroupMessage,
   useTriggerAiGroupRound,
 } from "./queries"
@@ -121,12 +121,14 @@ export const AiGroupPage = () => {
   const overviewQuery = useAiGroupOverviewQuery()
   const sendMutation = useSendAiGroupMessage()
   const triggerMutation = useTriggerAiGroupRound()
+  const deleteMessageMutation = useDeleteAiGroupMessage()
 
   const [text, setText] = useState("")
   const [replyTo, setReplyTo] = useState<AiGroupMessage | null>(null)
   const [pendingMeme, setPendingMeme] = useState<AiGroupMeme | null>(null)
   const [mentionedIds, setMentionedIds] = useState<string[]>([])
-  const [coachMode, setCoachMode] = useState(false)
+  const [coachTarget, setCoachTarget] = useState<AiGroupMessage | null>(null)
+  const [coachText, setCoachText] = useState("")
   const [memeOpen, setMemeOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [rosterOpen, setRosterOpen] = useState(false)
@@ -173,14 +175,13 @@ export const AiGroupPage = () => {
 
   const handleSend = () => {
     const trimmed = text.trim()
-    if (!trimmed && (coachMode || !pendingMeme)) return
+    if (!trimmed && !pendingMeme) return
     sendMutation.mutate(
       {
         text: trimmed,
         replyToId: replyTo?.id ?? null,
-        memeId: coachMode ? null : (pendingMeme?.id ?? null),
-        mentionPersonaIds: coachMode ? [] : mentionedIds,
-        isCoachNote: coachMode,
+        memeId: pendingMeme?.id ?? null,
+        mentionPersonaIds: mentionedIds,
       },
       {
         onSuccess: () => {
@@ -188,13 +189,30 @@ export const AiGroupPage = () => {
           setReplyTo(null)
           setPendingMeme(null)
           setMentionedIds([])
-          if (coachMode) {
-            setCoachMode(false)
-            toast.success("场外点评已标记，后续轮次会参考改进")
-          }
         },
         onError: (err) =>
           toast.error(err instanceof Error ? err.message : "发送失败"),
+      }
+    )
+  }
+
+  const handleSubmitCoachNote = () => {
+    const trimmed = coachText.trim()
+    if (!coachTarget || !trimmed) return
+    sendMutation.mutate(
+      {
+        text: trimmed,
+        replyToId: coachTarget.id,
+        isCoachNote: true,
+      },
+      {
+        onSuccess: () => {
+          setCoachTarget(null)
+          setCoachText("")
+          toast.success("点评已记录，后续轮次会参考改进")
+        },
+        onError: (err) =>
+          toast.error(err instanceof Error ? err.message : "提交点评失败"),
       }
     )
   }
@@ -359,8 +377,59 @@ export const AiGroupPage = () => {
                       setReplyTo(m)
                       inputRef.current?.focus()
                     }}
+                    onCoachReply={(m) => {
+                      setCoachTarget(m)
+                      setCoachText("")
+                    }}
+                    onFillComposer={(m) => {
+                      setText(m.text)
+                      inputRef.current?.focus()
+                    }}
                     onMention={handleMention}
                     onInspectPersona={(p) => setInspectPersonaId(p.id)}
+                    onTriggerPersona={(p) => {
+                      triggerMutation.mutate(
+                        { personaId: p.id },
+                        {
+                          onSuccess: (res) => toast.success(res.message),
+                          onError: (err) =>
+                            toast.error(
+                              err instanceof Error ? err.message : "触发失败"
+                            ),
+                        }
+                      )
+                    }}
+                    onTriggerFollowUp={(m) => {
+                      triggerMutation.mutate(
+                        {
+                          topic: (
+                            m.text ||
+                            m.meme?.label ||
+                            "接着刚才的话题"
+                          ).slice(0, 80),
+                        },
+                        {
+                          onSuccess: (res) => toast.success(res.message),
+                          onError: (err) =>
+                            toast.error(
+                              err instanceof Error ? err.message : "触发失败"
+                            ),
+                        }
+                      )
+                    }}
+                    onDelete={(m) => {
+                      deleteMessageMutation.mutate(m.id, {
+                        onSuccess: () => {
+                          if (replyTo?.id === m.id) setReplyTo(null)
+                          if (coachTarget?.id === m.id) setCoachTarget(null)
+                          toast.success("已删除这条消息")
+                        },
+                        onError: (err) =>
+                          toast.error(
+                            err instanceof Error ? err.message : "删除失败"
+                          ),
+                      })
+                    }}
                   />
                 )
               })
@@ -422,34 +491,16 @@ export const AiGroupPage = () => {
                   onClick={() => setText((prev) => prev + face.token)}
                   className="shrink-0 rounded px-1.5 py-0.5 text-base leading-none hover:bg-muted"
                 >
-                  {face.icon}
+                  {face.token === "[旺柴]" ? <ShibaFaceIcon /> : face.icon}
                 </button>
               ))}
             </div>
 
             <div className="flex items-end gap-2">
               <Button
-                variant={coachMode ? "default" : "outline"}
-                size="sm"
-                className={cn(
-                  "h-9 shrink-0 px-2.5 text-xs",
-                  coachMode && "bg-amber-600 text-white hover:bg-amber-600/90"
-                )}
-                aria-pressed={coachMode}
-                title="切换为场外点评模式（标记气氛/哪里该改进，AI 会参考调整，不会当聊天回复）"
-                onClick={() => {
-                  setCoachMode((prev) => !prev)
-                  inputRef.current?.focus()
-                }}
-              >
-                <MessageSquareWarning className="mr-1 h-3.5 w-3.5" />
-                点评
-              </Button>
-              <Button
                 variant="outline"
                 size="icon-md"
                 aria-label="选择或上传梗图"
-                disabled={coachMode}
                 onClick={() => setMemeOpen(true)}
               >
                 <ImagePlus className="h-4 w-4" />
@@ -460,23 +511,15 @@ export const AiGroupPage = () => {
                 onChange={(e) => setText(e.target.value)}
                 onKeyDown={handleKeyDown}
                 rows={1}
-                placeholder={
-                  coachMode
-                    ? "写一句场外点评：如「这里应该多来一两个懂行的人聊聊体感，别敷衍一句冷场」"
-                    : "发句话试试，点群友名字可 @TA，Enter 发送"
-                }
-                className={cn(
-                  "max-h-28 flex-1 resize-none",
-                  coachMode && "border-amber-500/60"
-                )}
+                placeholder="发句话试试，右键消息可复制/引用/点评/删除，Enter 发送"
+                className="max-h-28 flex-1 resize-none"
               />
               <Button
                 disabled={
-                  sendMutation.isPending ||
-                  (!text.trim() && (coachMode || !pendingMeme))
+                  sendMutation.isPending || (!text.trim() && !pendingMeme)
                 }
                 onClick={handleSend}
-                aria-label={coachMode ? "提交点评" : "发送"}
+                aria-label="发送"
               >
                 <Send className="h-4 w-4" />
               </Button>
@@ -531,6 +574,65 @@ export const AiGroupPage = () => {
         resolvedModel={data.resolvedModel}
         models={data.models}
       />
+
+      <Dialog
+        open={Boolean(coachTarget)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setCoachTarget(null)
+            setCoachText("")
+          }
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>针对这条消息点评</DialogTitle>
+            <DialogDescription>
+              仅作为场外批注供 AI 后续改进气氛与回应方式，不会被当成聊天回复。
+            </DialogDescription>
+          </DialogHeader>
+          {coachTarget ? (
+            <div className="rounded-md border-l-2 border-amber-500/60 bg-muted/60 px-2.5 py-1.5 text-xs text-muted-foreground">
+              <span className="font-medium text-foreground/90">
+                #{coachTarget.id} {coachTarget.senderName}：
+              </span>
+              {coachTarget.text || coachTarget.meme?.label || "消息"}
+            </div>
+          ) : null}
+          <Textarea
+            value={coachText}
+            onChange={(e) => setCoachText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault()
+                handleSubmitCoachNote()
+              }
+            }}
+            rows={3}
+            placeholder="例如：这里应该多来一两个懂行的人聊聊各自体感，别敷衍一句就冷场"
+            autoFocus
+          />
+          <div className="flex justify-end gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setCoachTarget(null)
+                setCoachText("")
+              }}
+            >
+              取消
+            </Button>
+            <Button
+              size="sm"
+              disabled={sendMutation.isPending || !coachText.trim()}
+              onClick={handleSubmitCoachNote}
+            >
+              提交点评
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

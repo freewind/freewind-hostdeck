@@ -35,6 +35,16 @@ export const clearAiGroupMessages = async (): Promise<ActionResponse> =>
     await aiGroupApi.api["ai-group"].messages.$delete()
   )
 
+export const deleteAiGroupMessage = async (
+  messageId: number
+): Promise<void> => {
+  await unwrapResponse<null>(
+    await aiGroupApi.api["ai-group"].messages[":messageId"].$delete({
+      param: { messageId: String(messageId) },
+    })
+  )
+}
+
 export const triggerAiGroupRound = async (
   input: AiGroupTriggerRound = {}
 ): Promise<AiGroupTriggerRoundResult> =>

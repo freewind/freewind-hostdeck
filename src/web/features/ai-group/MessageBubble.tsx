@@ -1,8 +1,129 @@
 import { Button } from "@freewind-ui/primitives/button"
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuLabel,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@freewind-ui/primitives/context-menu"
 import type { AiGroupMessage, AiGroupPersonaState } from "@shared/api-contract"
 import { cn } from "cn"
-import { Reply } from "lucide-react"
+import {
+  AtSign,
+  Brain,
+  ClipboardList,
+  Copy,
+  CornerUpLeft,
+  Hash,
+  MessageSquarePlus,
+  MessageSquareWarning,
+  Reply,
+  Sparkles,
+  Trash2,
+  User,
+} from "lucide-react"
+import { toast } from "sonner"
 import { splitInlineFaces } from "./inline-faces"
+
+/** 微信 `[旺柴]` 经典黄柴犬侧眼微笑狗头（替代易混淆的哈巴狗 🐶）。 */
+export const ShibaFaceIcon = ({
+  className = "h-[1.15em] w-[1.15em]",
+}: {
+  className?: string
+}) => (
+  <svg
+    viewBox="0 0 32 32"
+    fill="none"
+    aria-label="旺柴"
+    role="img"
+    className={cn("inline-block shrink-0 align-middle", className)}
+  >
+    {/* 尖耳 */}
+    <path
+      d="M7 13L5.5 4.5L13 9.5Z"
+      fill="#E39D3B"
+      stroke="#7A4B16"
+      strokeWidth="1.2"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M25 13L26.5 4.5L19 9.5Z"
+      fill="#E39D3B"
+      stroke="#7A4B16"
+      strokeWidth="1.2"
+      strokeLinejoin="round"
+    />
+    <path d="M8.2 11.4L7.4 7L11.4 9.7Z" fill="#F4C78F" />
+    <path d="M23.8 11.4L24.6 7L20.6 9.7Z" fill="#F4C78F" />
+    {/* 圆润柴犬脸 */}
+    <ellipse
+      cx="16"
+      cy="18"
+      rx="11.5"
+      ry="10"
+      fill="#EEA947"
+      stroke="#7A4B16"
+      strokeWidth="1.2"
+    />
+    {/* 奶油白脸颊与额眉 */}
+    <path
+      d="M6.8 19.2C6.8 23.6 10.9 27.4 16 27.4C21.1 27.4 25.2 23.6 25.2 19.2C23.5 18 20.6 18.2 19.2 19.5C18 18.5 17.1 18 16 18C14.9 18 14 18.5 12.8 19.5C11.4 18.2 8.5 18 6.8 19.2Z"
+      fill="#FFF2D6"
+    />
+    <ellipse
+      cx="11.2"
+      cy="12.6"
+      rx="1.6"
+      ry="1.1"
+      fill="#FFF2D6"
+      transform="rotate(-12 11.2 12.6)"
+    />
+    <ellipse
+      cx="20.8"
+      cy="12.6"
+      rx="1.6"
+      ry="1.1"
+      fill="#FFF2D6"
+      transform="rotate(12 20.8 12.6)"
+    />
+    {/* 侧眼斜视 */}
+    <ellipse
+      cx="11.4"
+      cy="16.2"
+      rx="1.8"
+      ry="1.35"
+      fill="#FFFFFF"
+      stroke="#5A3610"
+      strokeWidth="0.9"
+    />
+    <ellipse
+      cx="20.6"
+      cy="16.2"
+      rx="1.8"
+      ry="1.35"
+      fill="#FFFFFF"
+      stroke="#5A3610"
+      strokeWidth="0.9"
+    />
+    <circle cx="12.2" cy="16.2" r="0.95" fill="#2A1B0E" />
+    <circle cx="21.4" cy="16.2" r="0.95" fill="#2A1B0E" />
+    {/* 鼻头与标志性歪嘴笑 */}
+    <ellipse cx="16" cy="20.6" rx="2.1" ry="1.4" fill="#3B2412" />
+    <path
+      d="M16 22C15.5 23.7 13.4 24.4 12 23.5"
+      stroke="#3B2412"
+      strokeWidth="1.2"
+      strokeLinecap="round"
+    />
+    <path
+      d="M16 22C16.7 23.8 19.4 24.2 21.2 22.8"
+      stroke="#3B2412"
+      strokeWidth="1.2"
+      strokeLinecap="round"
+    />
+  </svg>
+)
 
 type MessageBubbleProps = {
   message: AiGroupMessage
@@ -11,8 +132,13 @@ type MessageBubbleProps = {
   groupedWithPrev: boolean
   showThoughts: boolean
   onReply: (message: AiGroupMessage) => void
+  onCoachReply: (message: AiGroupMessage) => void
+  onFillComposer: (message: AiGroupMessage) => void
   onMention: (persona: AiGroupPersonaState) => void
   onInspectPersona: (persona: AiGroupPersonaState) => void
+  onTriggerPersona: (persona: AiGroupPersonaState) => void
+  onTriggerFollowUp: (message: AiGroupMessage) => void
+  onDelete: (message: AiGroupMessage) => void
 }
 
 const formatTime = (ts: number): string =>
@@ -20,6 +146,15 @@ const formatTime = (ts: number): string =>
     hour: "2-digit",
     minute: "2-digit",
   })
+
+const copyText = async (value: string, successLabel: string): Promise<void> => {
+  try {
+    await navigator.clipboard.writeText(value)
+    toast.success(successLabel)
+  } catch {
+    toast.error("复制失败，请检查剪贴板权限")
+  }
+}
 
 const renderRichText = (text: string) =>
   splitInlineFaces(text).map((seg) =>
@@ -29,12 +164,123 @@ const renderRichText = (text: string) =>
         title={seg.raw}
         className="mx-0.5 inline-block text-base leading-none align-middle"
       >
-        {seg.value}
+        {seg.raw === "[旺柴]" ? <ShibaFaceIcon /> : seg.value}
       </span>
     ) : (
       <span key={`t-${seg.offset}`}>{seg.value}</span>
     )
   )
+
+const MessageContextMenuItems = ({
+  message,
+  persona,
+  onReply,
+  onCoachReply,
+  onFillComposer,
+  onMention,
+  onInspectPersona,
+  onTriggerPersona,
+  onTriggerFollowUp,
+  onDelete,
+}: Omit<
+  MessageBubbleProps,
+  "replyTarget" | "groupedWithPrev" | "showThoughts"
+>) => {
+  const isCoach = message.senderType === "coach"
+  const formattedFull = `[${formatTime(message.ts)}] ${message.senderName}: ${
+    message.text || (message.meme ? `[梗图:${message.meme.label}]` : "")
+  }`
+
+  return (
+    <ContextMenuContent className="min-w-52">
+      <ContextMenuLabel className="flex items-center justify-between gap-2 text-[11px]">
+        <span className="truncate">{message.senderName}</span>
+        <span className="font-mono text-[10px] opacity-70">#{message.id}</span>
+      </ContextMenuLabel>
+      <ContextMenuSeparator />
+
+      <ContextMenuItem
+        disabled={!message.text}
+        onClick={() => void copyText(message.text, "已复制正文")}
+      >
+        <Copy />
+        复制正文
+      </ContextMenuItem>
+      <ContextMenuItem
+        onClick={() => void copyText(formattedFull, "已复制完整消息")}
+      >
+        <ClipboardList />
+        复制（含发言人与时间）
+      </ContextMenuItem>
+      {!isCoach ? (
+        <ContextMenuItem onClick={() => onReply(message)}>
+          <Reply />
+          引用回复
+        </ContextMenuItem>
+      ) : null}
+      <ContextMenuItem onClick={() => onCoachReply(message)}>
+        <MessageSquareWarning />
+        {isCoach ? "继续针对此点评批注" : "针对这条点评"}
+      </ContextMenuItem>
+
+      {persona && !isCoach ? (
+        <>
+          <ContextMenuSeparator />
+          <ContextMenuItem onClick={() => onMention(persona)}>
+            <AtSign />@{persona.name}
+          </ContextMenuItem>
+          <ContextMenuItem onClick={() => onTriggerPersona(persona)}>
+            <Sparkles />让 {persona.name} 再说一句
+          </ContextMenuItem>
+          <ContextMenuItem onClick={() => onTriggerFollowUp(message)}>
+            <MessageSquarePlus />
+            让其他群友接这句
+          </ContextMenuItem>
+          <ContextMenuItem onClick={() => onInspectPersona(persona)}>
+            <User />
+            查看角色状态与知识
+          </ContextMenuItem>
+        </>
+      ) : !isCoach ? (
+        <>
+          <ContextMenuSeparator />
+          <ContextMenuItem onClick={() => onTriggerFollowUp(message)}>
+            <MessageSquarePlus />
+            叫群友接这句话
+          </ContextMenuItem>
+        </>
+      ) : null}
+
+      <ContextMenuSeparator />
+      {message.text ? (
+        <ContextMenuItem onClick={() => onFillComposer(message)}>
+          <CornerUpLeft />
+          填入输入框改写/重发
+        </ContextMenuItem>
+      ) : null}
+      {message.thought ? (
+        <ContextMenuItem
+          onClick={() => void copyText(message.thought ?? "", "已复制内心 OS")}
+        >
+          <Brain />
+          复制内心 OS
+        </ContextMenuItem>
+      ) : null}
+      <ContextMenuItem
+        onClick={() => void copyText(`#${message.id}`, "已复制消息 ID")}
+      >
+        <Hash />
+        复制消息 ID（#{message.id}）
+      </ContextMenuItem>
+
+      <ContextMenuSeparator />
+      <ContextMenuItem variant="destructive" onClick={() => onDelete(message)}>
+        <Trash2 />
+        删除这条消息
+      </ContextMenuItem>
+    </ContextMenuContent>
+  )
+}
 
 export const MessageBubble = ({
   message,
@@ -43,8 +289,13 @@ export const MessageBubble = ({
   groupedWithPrev,
   showThoughts,
   onReply,
+  onCoachReply,
+  onFillComposer,
   onMention,
   onInspectPersona,
+  onTriggerPersona,
+  onTriggerFollowUp,
+  onDelete,
 }: MessageBubbleProps) => {
   const isMe = message.senderType === "user"
   const isPureMeme = !message.text && Boolean(message.meme)
@@ -57,23 +308,45 @@ export const MessageBubble = ({
     )
   }
 
+  const menuItems = (
+    <MessageContextMenuItems
+      message={message}
+      persona={persona}
+      onReply={onReply}
+      onCoachReply={onCoachReply}
+      onFillComposer={onFillComposer}
+      onMention={onMention}
+      onInspectPersona={onInspectPersona}
+      onTriggerPersona={onTriggerPersona}
+      onTriggerFollowUp={onTriggerFollowUp}
+      onDelete={onDelete}
+    />
+  )
+
   if (message.senderType === "coach") {
     return (
-      <div className="mx-2 my-3 rounded-lg border border-dashed border-amber-500/60 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
-        <div className="mb-0.5 flex items-center justify-between gap-2 text-[10px] font-medium opacity-80">
-          <span>场外点评 · 仅用于改进气氛与角色表现（不当聊天回复）</span>
-          <span>{formatTime(message.ts)}</span>
-        </div>
-        {replyTarget ? (
-          <div className="mb-1 truncate border-l-2 border-amber-500/50 pl-2 text-[11px] opacity-80">
-            针对 #{replyTarget.id} {replyTarget.senderName}：
-            {replyTarget.text || replyTarget.meme?.label || "消息"}
-          </div>
-        ) : null}
-        <div className="whitespace-pre-wrap break-words leading-relaxed">
-          {message.text}
-        </div>
-      </div>
+      <ContextMenu>
+        <ContextMenuTrigger
+          render={
+            <div className="mx-2 my-3 cursor-context-menu rounded-lg border border-dashed border-amber-500/60 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
+              <div className="mb-0.5 flex items-center justify-between gap-2 text-[10px] font-medium opacity-80">
+                <span>场外点评 · 仅用于改进气氛与角色表现（不当聊天回复）</span>
+                <span>{formatTime(message.ts)}</span>
+              </div>
+              {replyTarget ? (
+                <div className="mb-1 truncate border-l-2 border-amber-500/50 pl-2 text-[11px] opacity-80">
+                  针对 #{replyTarget.id} {replyTarget.senderName}：
+                  {replyTarget.text || replyTarget.meme?.label || "消息"}
+                </div>
+              ) : null}
+              <div className="whitespace-pre-wrap break-words leading-relaxed">
+                {message.text}
+              </div>
+            </div>
+          }
+        />
+        {menuItems}
+      </ContextMenu>
     )
   }
 
@@ -153,40 +426,47 @@ export const MessageBubble = ({
             </Button>
           ) : null}
 
-          <div className="flex flex-col gap-1.5">
-            {message.text ? (
-              <div
-                className={cn(
-                  "rounded-2xl px-3 py-1.5 text-sm leading-relaxed break-words whitespace-pre-wrap",
-                  isMe
-                    ? "rounded-tr-sm bg-primary text-primary-foreground"
-                    : "rounded-tl-sm bg-muted text-foreground"
-                )}
-              >
-                {renderRichText(message.text)}
-              </div>
-            ) : null}
+          <ContextMenu>
+            <ContextMenuTrigger
+              render={
+                <div className="flex cursor-context-menu flex-col gap-1.5">
+                  {message.text ? (
+                    <div
+                      className={cn(
+                        "rounded-2xl px-3 py-1.5 text-sm leading-relaxed break-words whitespace-pre-wrap",
+                        isMe
+                          ? "rounded-tr-sm bg-primary text-primary-foreground"
+                          : "rounded-tl-sm bg-muted text-foreground"
+                      )}
+                    >
+                      {renderRichText(message.text)}
+                    </div>
+                  ) : null}
 
-            {message.meme ? (
-              <div
-                className={cn(
-                  "overflow-hidden rounded-xl border bg-background",
-                  isPureMeme ? "p-1" : "p-0.5"
-                )}
-              >
-                <img
-                  src={message.meme.fileUrl}
-                  alt={message.meme.label}
-                  title={
-                    message.meme.description
-                      ? `${message.meme.label}：${message.meme.description}`
-                      : message.meme.label
-                  }
-                  className="max-h-36 max-w-36 rounded-lg object-contain"
-                />
-              </div>
-            ) : null}
-          </div>
+                  {message.meme ? (
+                    <div
+                      className={cn(
+                        "overflow-hidden rounded-xl border bg-background",
+                        isPureMeme ? "p-1" : "p-0.5"
+                      )}
+                    >
+                      <img
+                        src={message.meme.fileUrl}
+                        alt={message.meme.label}
+                        title={
+                          message.meme.description
+                            ? `${message.meme.label}：${message.meme.description}`
+                            : message.meme.label
+                        }
+                        className="max-h-36 max-w-36 rounded-lg object-contain"
+                      />
+                    </div>
+                  ) : null}
+                </div>
+              }
+            />
+            {menuItems}
+          </ContextMenu>
 
           {!isMe ? (
             <Button
