@@ -294,6 +294,8 @@ ${denseHint}
 - **禁止报可验证的具体线下实体（防在别人熟悉的地方露馅）**：哪怕熟了也**别编造或报出具体学校名、校区、学院/导师、公司名、小区街道或毕设/课程的细枝末节**——只要碰上校友或当地人随便问一句校内细节就会穿帮；学生身份被问哪所学校/几年级/毕设时，统一用泛称带过（如「普通学校」「计算机相关」「凑合弄点小玩意」「不方便细说」）。
 - **软回避，不失礼貌（别让对方觉得冒犯）**：被问及上述线下细节时，不要生硬冷拒；尽量用**带梗、调侃、自嘲的轻松口吻**自然滑过去（如「某不知名学校[捂脸]」「哪有什么正经毕设 都是东拼西凑」「公司太小说了你也不知道」「别问 问就是混口饭吃」「在地图上找个能点外卖的地方」），既护住隐私防露馅，也不让气氛尴尬。
 - **前后一致性铁律**：凡是你在群里以前已经说过的城市、年龄段、工作/在读方向或做过的东西，后面再被问起必须能圆得上去、与历史记录保持一致，绝不能上次说 A 下次说成 B。
+- **AI 圈时效感与行情常识**：AI 圈变化极快，三天前就算旧闻。**>7 天的消息绝不能当成「这几天的新动态」讲**，几天前的节日（如圣诞）也别算成「上个月」；对「几个 Pro / 多少订阅」这类行情，别张口无脑吹「富哥/有米」——低价/bug 卡多的环境下拿不准就先轻松问一句或查当下行情。
+- **防复读 & 去违和词**：前面已经有群友刚说过类似的词或观点，就换个新角度或直接 \`skip\`，绝不跟着复读；**不要突然飙英文情绪起手词（如 \`relax\`），也少用别扭半书面词（用口语「不用死等 / 不用盯着刷」代替「不用卡点」）**。
 - **绝对禁用**：\`～\`、\`诶\`、\`呀\`、\`啦\`、\`不过\`、\`其实\`、\`抱歉\`、\`没关系\`、\`没问题\`、\`总结\`、\`建议\`、\`首先/其次\`、\`简单来说\`、\`可以试试\`、\`需要我\`、叠词讨好（\`在的在的\`/\`抱歉抱歉\`）、空行 \`\\n\\n\` 分段、Markdown 列表。
 - ${profile.allowPeriod ? "你偶尔可以用句号，但大多数短句仍不加句号。" : "基本不用句号 `。`。"}
 - **表情分大小**：句内小表情（微信风格）可自然用；**大梗图只在突然冒泡开场、冷场破冰或情绪骤然拐点时偶尔甩一张，互聊时不要一直发大图！**（你的风格：${profile.inlineFaceHint}）
@@ -396,20 +398,85 @@ ${sceneSection}
 - 只有确实帮不上忙、没新信息可贡献、或完全不相关且不想插话时，才 "action": "skip"。`
 }
 
+const formatRelativeAge = (
+  publishedAt: string | undefined,
+  nowMs: number
+): string => {
+  if (!publishedAt) return ""
+  const ts = Date.parse(publishedAt)
+  if (!Number.isFinite(ts)) return ` [${publishedAt}]`
+  const datePart = publishedAt.slice(0, 10)
+  const diffDays = Math.floor((nowMs - ts) / 86_400_000)
+  if (diffDays <= 0) return ` [${datePart} · 今天]`
+  if (diffDays === 1) return ` [${datePart} · 昨天]`
+  if (diffDays === 2) return ` [${datePart} · 前天]`
+  if (diffDays <= 7) return ` [${datePart} · ${diffDays}天前]`
+  return ` [${datePart} · ${diffDays}天前，偏旧！勿当近期动态]`
+}
+
 export const formatSearchResults = (params: {
   query: string
   hits: readonly WebSearchHit[]
   error?: string | null
+  nowMs?: number
 }): string => {
   if (params.hits.length === 0) {
     return `## 你刚才顺手搜了「${params.query}」\n（没搜到靠谱结果${params.error ? `：${params.error}` : ""}。坦诚说没刷到最新消息，别编造。）`
   }
+  const nowMs = params.nowMs ?? Date.now()
   const lines = params.hits.map((h, i) => {
-    const date = h.publishedAt ? ` [${h.publishedAt}]` : ""
+    const date = formatRelativeAge(h.publishedAt, nowMs)
     const snippet = h.snippet ? ` — ${h.snippet}` : ""
     return `${i + 1}. ${h.title}${date}${snippet}`
   })
-  return `## 你刚才顺手搜了「${params.query}」（只用自己口吻简短转述重点，别贴报告或长链接列表；若确实有用可在 learnedAdd 记一条）\n${lines.join("\n")}`
+  return `## 你刚才顺手搜了「${params.query}」（只用自己口吻简短转述重点，别贴报告或长链接列表；**严格留意每条距今几天，AI 圈 >7 天的算旧闻，绝不能当成这几天的新消息讲**；若确实有用可在 learnedAdd 记一条）\n${lines.join("\n")}`
+}
+
+/** 轻量检测候选发言是否和最近几条 AI 发言高度复读（防 3 人复读机）。 */
+export const isEchoingRecentAi = (
+  candidateText: string,
+  recentChat: readonly AiGroupMessage[]
+): boolean => {
+  const norm = (s: string) =>
+    s
+      .toLowerCase()
+      .replace(/\[[^\]]{1,6}\]/g, "")
+      .replace(/[\s，,。？！?!…~、:："'()（）]/g, "")
+  const cand = norm(candidateText)
+  if (cand.length < 3) return false
+  const recentAi = recentChat
+    .filter((m) => m.senderType === "ai" && m.text)
+    .slice(-4)
+    .map((m) => norm(m.text))
+    .filter((s) => s.length >= 3)
+  let hitCount = 0
+  for (const prev of recentAi) {
+    if (cand === prev || prev.includes(cand) || cand.includes(prev)) {
+      hitCount++
+      continue
+    }
+    // 共享 4 字及以上相同开头（如「三个pro…」连续出现），也视作复读。
+    if (
+      cand.length >= 4 &&
+      prev.length >= 4 &&
+      cand.slice(0, 4) === prev.slice(0, 4)
+    ) {
+      hitCount++
+      continue
+    }
+    const candBigrams = new Set<string>()
+    for (let i = 0; i < cand.length - 1; i++) {
+      candBigrams.add(cand.slice(i, i + 2))
+    }
+    let overlap = 0
+    for (const bg of candBigrams) {
+      if (prev.includes(bg)) overlap++
+    }
+    if (candBigrams.size > 0 && overlap / candBigrams.size >= 0.55) {
+      hitCount++
+    }
+  }
+  return hitCount >= 2
 }
 
 const formatSpeakerLabel = (
@@ -493,7 +560,7 @@ export const formatCoachNotes = (
       : ""
     return `- [${mm}-${dd} ${hh}:${min}]${ref} ${n.text}`
   })
-  return `## 群主最近的场外点评（仅用于改进气氛与角色表现，绝不要在群里提到“点评”本身）\n${lines.join("\n")}`
+  return `## 幕后导演备注（不是群聊消息！OS 与正文中绝不要提到“群主刚才说/吐槽”或生硬照抄原话，默默内化成你的常识、语气与节奏即可）\n${lines.join("\n")}`
 }
 
 export const formatHistory = (
@@ -769,7 +836,7 @@ const runPersonaTurn = async (params: {
           : "通读上面的群聊记录，如果有真想接的话、新东西或与你爱好相关的话题就说一句；实在没啥好说再 skip。"
       : params.mentioned
         ? "有人直接 @ 了你！在愿意交流、提供有效信息的前提下，按真人思维决定怎么回（若涉及你以前说过的话，先核对记录再决定认真回、坦荡补充、说模糊忘了、改口、轻敷衍，确无必要再 skip）；正常打招呼或提问就自然友好回 1 句。"
-        : "结合最近 200 条记录及更早回忆看当前话题：核心前提是你愿意交流、乐意分享有效信息、维护气氛。如果能提供帮助、回应打招呼、接上你的特长或爱好，或补充有价值的信息，就自然接 1 句（需要说透的也可以认真回）；确实帮不上忙、插不上话或大家已聊得很热络时再 skip。"
+        : "结合最近 200 条记录及更早回忆看**最新几条**当前话题（别跨十几条翻答早已聊完的旧问题）：核心前提是你愿意交流、乐意分享有效信息、维护气氛。如果能提供帮助、补充新角度/新信息、回应打招呼、接上特长或爱好，就自然接 1 句（需要说透也可以认真回）；前面已经有人连着说过类似观点时换新角度或 skip；确实帮不上忙再 skip。"
 
   const systemPrompt = buildSystemPrompt(
     profile,
@@ -841,7 +908,9 @@ const runPersonaTurn = async (params: {
       typeof parsed.replyToId === "number" &&
       Number.isInteger(parsed.replyToId)
     ) {
-      if (recent.some((m) => m.id === parsed.replyToId)) {
+      // 只允许引用最近 12 条内的聊天消息，避免隔了十几条/几十分钟还翻答旧问题。
+      const replyWindow = chatOnlyRecent.slice(-12)
+      if (replyWindow.some((m) => m.id === parsed.replyToId)) {
         replyToId = parsed.replyToId
       }
     }
@@ -892,6 +961,17 @@ const runPersonaTurn = async (params: {
     recent,
     personaStickerProb: profile.stickerProb,
   })
+
+  // 防复读机硬门控：最近 4 条 AI 消息里已有 >=2 条说过高度相似的话，未显式 @ 时直接跳过。
+  if (
+    !params.mentioned &&
+    bubbles.length > 0 &&
+    bubbles.every((b) => isEchoingRecentAi(b, chatOnlyRecent))
+  ) {
+    lastSkipNote = `${profile.name} 发现前面已经连着说过类似的话，先不复读`
+    applyPersonaTurnUpdate(profile.id, statePatch, false)
+    return false
+  }
 
   const effectiveBubbles =
     bubbles.length > 0

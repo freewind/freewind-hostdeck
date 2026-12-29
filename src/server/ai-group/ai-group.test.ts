@@ -8,6 +8,7 @@ import {
   formatHistory,
   formatReactionFeedback,
   formatSearchResults,
+  isEchoingRecentAi,
   isHumanGroupActive,
   limitBubblesByInterest,
   shouldAllowBigMeme,
@@ -336,7 +337,7 @@ describe("ai-group personas, pacing, restraint & inline faces", () => {
     expect(history).not.toContain("场外点评")
     expect(history).not.toContain("别冷场")
     const notes = formatCoachNotes(msgs)
-    expect(notes).toContain("群主最近的场外点评")
+    expect(notes).toContain("幕后导演备注")
     expect(notes).toContain("针对 #1 我")
     expect(notes).toContain("这里可以多来 1–2 个懂行的人聊聊各自体感")
     expect(isHumanGroupActive(msgs, now)).toBe(false)
@@ -353,6 +354,7 @@ describe("ai-group personas, pacing, restraint & inline faces", () => {
 
     const filled = formatSearchResults({
       query: "gemini 圣诞 重置",
+      nowMs: Date.parse("2026-12-29T12:00:00+08:00"),
       hits: [
         {
           title: "Gemini 圣诞节限额重置公告",
@@ -360,11 +362,54 @@ describe("ai-group personas, pacing, restraint & inline faces", () => {
           snippet: "12月25日临时重置一次",
           publishedAt: "2026-12-25",
         },
+        {
+          title: "月初重置旧闻",
+          url: "https://example.com/old",
+          snippet: "12月1日重置",
+          publishedAt: "2026-12-01",
+        },
       ],
     })
     expect(filled).toContain("Gemini 圣诞节限额重置公告")
-    expect(filled).toContain("2026-12-25")
+    expect(filled).toContain("2026-12-25 · 4天前")
+    expect(filled).toContain("28天前，偏旧")
     expect(filled).toContain("12月25日临时重置一次")
+  })
+
+  it("防复读检测能拦下连续 3 人复读相近短语", () => {
+    const now = Date.now()
+    const recent = [
+      {
+        id: 1,
+        senderType: "ai" as const,
+        senderId: "daigetang",
+        senderName: "糖有点多",
+        text: "三个pro 富哥",
+        replyToId: null,
+        memeId: null,
+        meme: null,
+        burstId: null,
+        thought: null,
+        reaction: null,
+        ts: now - 20_000,
+      },
+      {
+        id: 2,
+        senderType: "ai" as const,
+        senderId: "zilv",
+        senderName: "阿明",
+        text: "三个pro [发呆]",
+        replyToId: null,
+        memeId: null,
+        meme: null,
+        burstId: null,
+        thought: null,
+        reaction: null,
+        ts: now - 10_000,
+      },
+    ]
+    expect(isEchoingRecentAi("三个pro 妥妥有米[流泪]", recent)).toBe(true)
+    expect(isEchoingRecentAi("现在低价卡多 其实不算夸张", recent)).toBe(false)
   })
 
   it("点赞与点踩反馈会整理成后续提示词段落", () => {
