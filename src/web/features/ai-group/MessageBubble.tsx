@@ -328,7 +328,7 @@ export const MessageBubble = ({
       <ContextMenu>
         <ContextMenuTrigger
           render={
-            <div className="mx-2 my-3 cursor-context-menu rounded-lg border border-dashed border-amber-500/60 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
+            <div className="mx-2 my-3 rounded-lg border border-dashed border-amber-500/60 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
               <div className="mb-0.5 flex items-center justify-between gap-2 text-[10px] font-medium opacity-80">
                 <span>场外点评 · 仅用于改进气氛与角色表现（不当聊天回复）</span>
                 <span>{formatTime(message.ts)}</span>
@@ -339,7 +339,7 @@ export const MessageBubble = ({
                   {replyTarget.text || replyTarget.meme?.label || "消息"}
                 </div>
               ) : null}
-              <div className="whitespace-pre-wrap break-words leading-relaxed">
+              <div className="select-text cursor-text whitespace-pre-wrap break-words leading-relaxed">
                 {message.text}
               </div>
             </div>
@@ -429,13 +429,13 @@ export const MessageBubble = ({
           <ContextMenu>
             <ContextMenuTrigger
               render={
-                <div className="flex cursor-context-menu flex-col gap-1.5">
+                <div className="flex flex-col gap-1.5">
                   {message.text ? (
                     <div
                       className={cn(
-                        "rounded-2xl px-3 py-1.5 text-sm leading-relaxed break-words whitespace-pre-wrap",
+                        "select-text cursor-text rounded-2xl px-3 py-1.5 text-sm leading-relaxed break-words whitespace-pre-wrap",
                         isMe
-                          ? "rounded-tr-sm bg-primary text-primary-foreground"
+                          ? "rounded-tr-sm bg-primary text-primary-foreground selection:bg-primary-foreground/35 selection:text-primary-foreground"
                           : "rounded-tl-sm bg-muted text-foreground"
                       )}
                     >
