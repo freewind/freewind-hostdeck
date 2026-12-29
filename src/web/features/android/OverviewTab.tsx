@@ -6,27 +6,53 @@ import {
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@freewind-ui/primitives/card"
-import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
 } from "@freewind-ui/primitives/empty"
+import {
+  Item,
+  ItemActions,
+  ItemDescription,
+  ItemGroup,
+  ItemTitle,
+} from "@freewind-ui/primitives/item"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@freewind-ui/primitives/table"
+import {
+  type ActionResponse,
+  type DockerContainer,
+  type DockerRestartPolicy,
+  TASK_KINDS,
+} from "@shared/api-contract"
+import {
+  actOnDockerContainer,
+  updateDockerContainerRestartPolicy,
+} from "@shared/client-api"
+import { dockerContainerTaskTarget } from "@shared/task-targets"
+import { useQueryClient } from "@tanstack/react-query"
+import { useIsDesktop } from "@web/hooks/use-is-desktop"
+import { useTaskAction } from "@web/hooks/use-task-action"
+import {
+  Bot,
   Box,
   CheckCircle2,
   Cpu,
+  ExternalLink,
   MonitorSmartphone,
   Package,
   Play,
   Plug,
   Power,
+  RotateCw,
   Smartphone,
   Square,
   Terminal,
@@ -35,15 +61,19 @@ import {
   XCircle,
 } from "lucide-react"
 import { useMemo, useState } from "react"
+import { toast } from "sonner"
 import {
   buildUnifiedAndroidDevices,
   type UnifiedAndroidDevice,
 } from "./device-list"
 import {
+  androidKeys,
   useAndroidAdbConnection,
   useAndroidAdbDevices,
   useAndroidAvdAction,
   useAndroidAvds,
+  useAndroidNapcatContainers,
+  useAndroidNapcatStatus,
   useAndroidRedroid,
   useAndroidRedroidAction,
   useAndroidRedroidVmAction,
@@ -51,6 +81,8 @@ import {
   useStartAndroidScrcpy,
   useStartRedroidContainer,
   useStopAndroidScrcpy,
+  useUpdateRedroidRestartPolicy,
+  useUpdateRedroidVmAutoStart,
 } from "./queries"
 
 type DeviceFilter = "all" | "online" | "startable"
@@ -79,6 +111,25 @@ const kindIcon = (kind: UnifiedAndroidDevice["kind"]) => {
   }
 }
 
+const isAutoStartPolicy = (policy: DockerRestartPolicy): boolean =>
+  policy === "always" || policy === "unless-stopped"
+
+const formatNapcatPorts = (container: DockerContainer): string => {
+  const ports = container.ports
+    .map((p) =>
+      p.hostPort !== null ? `:${p.hostPort}` : `:${p.containerPort}`
+    )
+    .filter((item, idx, arr) => arr.indexOf(item) === idx)
+  return ports.length > 0 ? `端口 ${ports.join(" · ")}` : "无端口映射"
+}
+
+const RESTART_POLICY_TEXT: Record<DockerRestartPolicy, string> = {
+  no: "不自启",
+  always: "总是重启",
+  "unless-stopped": "开机自启",
+  "on-failure": "失败重启",
+}
+
 type OverviewTabProps = {
   isAndroidNode?: boolean
   hostToolsReady?: boolean
@@ -88,6 +139,7 @@ type OverviewTabProps = {
   onOpenApps: (serial: string | null) => void
   onOpenScrcpy: (serial: string | null) => void
   onOpenTab: (tab: "adb" | "scrcpy" | "avd" | "redroid") => void
+  onOpenNapcat?: () => void
 }
 
 export const OverviewTab = ({
@@ -99,13 +151,57 @@ export const OverviewTab = ({
   onOpenApps,
   onOpenScrcpy,
   onOpenTab,
+  onOpenNapcat,
 }: OverviewTabProps) => {
+  const qc = useQueryClient()
+  const isDesktop = useIsDesktop()
   const [filter, setFilter] = useState<DeviceFilter>("all")
 
   const adbQuery = useAndroidAdbDevices()
   const scrcpyQuery = useAndroidScrcpyStatus(hostToolsReady, scrcpyHostId)
   const avdsQuery = useAndroidAvds(!isAndroidNode && hostToolsReady)
   const redroidQuery = useAndroidRedroid(!isAndroidNode && hostToolsReady)
+  const napcatContainersQuery = useAndroidNapcatContainers(
+    !isAndroidNode && hostToolsReady
+  )
+  const napcatStatusQuery = useAndroidNapcatStatus(
+    !isAndroidNode && hostToolsReady
+  )
+
+  const invalidateNapcat = () => {
+    void qc.invalidateQueries({ queryKey: androidKeys.napcatContainers })
+    void qc.invalidateQueries({ queryKey: androidKeys.napcatStatus })
+    void qc.invalidateQueries({ queryKey: ["docker"] })
+  }
+
+  const napcatContainerAction = useTaskAction<
+    ActionResponse,
+    { containerId: string; action: "start" | "stop" | "restart" }
+  >({
+    kind: TASK_KINDS.dockerAction,
+    target: (payload) => dockerContainerTaskTarget(payload.containerId),
+    run: (requestId, payload) => actOnDockerContainer(requestId, payload),
+    onCompleted: (result) => {
+      invalidateNapcat()
+      toast.success(result.message)
+    },
+    onAccepted: () => invalidateNapcat(),
+  })
+
+  const napcatPolicyAction = useTaskAction<
+    ActionResponse,
+    { containerId: string; restartPolicy: DockerRestartPolicy }
+  >({
+    kind: TASK_KINDS.dockerAction,
+    target: (payload) => dockerContainerTaskTarget(payload.containerId),
+    run: (requestId, payload) =>
+      updateDockerContainerRestartPolicy(requestId, payload),
+    onCompleted: (result) => {
+      invalidateNapcat()
+      toast.success(result.message)
+    },
+    onAccepted: () => invalidateNapcat(),
+  })
 
   const connMutation = useAndroidAdbConnection()
   const hostConnMutation = useAndroidAdbConnection(scrcpyHostId)
@@ -114,7 +210,9 @@ export const OverviewTab = ({
   const avdAction = useAndroidAvdAction()
   const startRedroid = useStartRedroidContainer()
   const redroidAction = useAndroidRedroidAction()
+  const redroidPolicy = useUpdateRedroidRestartPolicy()
   const vmAction = useAndroidRedroidVmAction()
+  const vmAutoStart = useUpdateRedroidVmAutoStart()
 
   const hostScrcpySession = useMemo(() => {
     if (!targetHostAdbAddress) return null
@@ -160,9 +258,37 @@ export const OverviewTab = ({
     }
   }, [allDevices, filter])
 
-  const onlineCount = allDevices.filter((item) => item.online).length
+  const napcatContainers = useMemo(() => {
+    if (isAndroidNode) return []
+    return (napcatContainersQuery.data?.containers ?? []).filter((item) =>
+      item.name.toLowerCase().startsWith("napcat")
+    )
+  }, [isAndroidNode, napcatContainersQuery.data?.containers])
+
+  const filteredNapcatContainers = useMemo(() => {
+    switch (filter) {
+      case "online":
+        return napcatContainers.filter((item) => item.state === "running")
+      case "startable":
+        return napcatContainers.filter((item) => item.state !== "running")
+      default:
+        return napcatContainers
+    }
+  }, [napcatContainers, filter])
+
+  const napcatStatus = napcatStatusQuery.data ?? null
+  const totalCount = allDevices.length + napcatContainers.length
+  const onlineCount =
+    allDevices.filter((item) => item.online).length +
+    napcatContainers.filter((item) => item.state === "running").length
+  const activeFilterCount =
+    allDevices.filter((d) => d.online || d.running).length +
+    napcatContainers.filter((item) => item.state === "running").length
   const scrcpyCount = scrcpyQuery.data?.sessions.length ?? 0
-  const startableCount = allDevices.filter((item) => !item.running).length
+  const startableCount =
+    allDevices.filter((item) => !item.running).length +
+    napcatContainers.filter((item) => item.state !== "running").length
+  const visibleCount = filteredDevices.length + filteredNapcatContainers.length
 
   const isLoading = isAndroidNode
     ? adbQuery.isPending && scrcpyQuery.isPending
@@ -226,6 +352,332 @@ export const OverviewTab = ({
     })
   }
 
+  const renderScreenCastAction = (device: UnifiedAndroidDevice) => {
+    if (device.scrcpySession) {
+      return (
+        <Button
+          size="sm"
+          variant="destructive"
+          disabled={stopScrcpy.isPending}
+          onClick={() =>
+            stopScrcpy.mutate({
+              action: "stop",
+              pid: device.scrcpySession?.pid ?? 0,
+              force: false,
+            })
+          }
+        >
+          <Square />
+          停止投屏
+        </Button>
+      )
+    }
+    if (device.online && device.adbSerial) {
+      return (
+        <Button
+          size="sm"
+          disabled={
+            !scrcpyInstalled ||
+            startScrcpy.isPending ||
+            hostConnMutation.isPending
+          }
+          onClick={() => void quickLaunchScrcpy(device)}
+        >
+          <MonitorSmartphone />
+          投屏
+        </Button>
+      )
+    }
+    return null
+  }
+
+  const renderDeviceActions = (device: UnifiedAndroidDevice) => (
+    <>
+      {device.online && device.adbSerial ? (
+        <>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => onOpenApps(device.adbSerial)}
+          >
+            <Package />
+            应用管理
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => onOpenAdb(device.adbSerial)}
+          >
+            <Terminal />
+            ADB
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() =>
+              onOpenScrcpy(targetHostAdbAddress ?? device.adbSerial)
+            }
+          >
+            配置投屏
+          </Button>
+        </>
+      ) : null}
+
+      {!isAndroidNode &&
+      device.kind === "physical" &&
+      device.online &&
+      device.adbSerial ? (
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={connMutation.isPending}
+          onClick={() =>
+            connMutation.mutate({
+              action: "tcpip",
+              serial: device.adbSerial ?? "",
+              port: 5555,
+            })
+          }
+        >
+          <Wifi />开 5555
+        </Button>
+      ) : null}
+
+      {!isAndroidNode && device.kind === "tcp" && device.adbSerial ? (
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={connMutation.isPending}
+          onClick={() =>
+            connMutation.mutate({
+              action: "disconnect",
+              address: device.adbSerial ?? "",
+            })
+          }
+        >
+          <Unplug />
+          断开
+        </Button>
+      ) : null}
+
+      {device.avd ? (
+        device.avd.running ? (
+          <Button
+            size="sm"
+            variant="destructive"
+            disabled={avdAction.isPending}
+            onClick={() =>
+              avdAction.mutate({
+                action: "stop",
+                name: device.avd?.name ?? "",
+              })
+            }
+          >
+            <Square />
+            停止 AVD
+          </Button>
+        ) : (
+          <>
+            <Button
+              size="sm"
+              disabled={avdAction.isPending}
+              onClick={() =>
+                avdAction.mutate({
+                  action: "start",
+                  name: device.avd?.name ?? "",
+                })
+              }
+            >
+              <Play />
+              启动
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={avdAction.isPending}
+              onClick={() =>
+                avdAction.mutate({
+                  action: "start",
+                  name: device.avd?.name ?? "",
+                  headless: true,
+                })
+              }
+            >
+              无头启动
+            </Button>
+          </>
+        )
+      ) : null}
+
+      {device.redroid ? (
+        <>
+          {device.redroid.running ? (
+            <Button
+              size="sm"
+              variant="destructive"
+              disabled={redroidAction.isPending}
+              onClick={() =>
+                redroidAction.mutate({
+                  action: "stop",
+                  id: device.redroid?.id ?? 1,
+                })
+              }
+            >
+              <Square />
+              停止容器
+            </Button>
+          ) : (
+            <Button
+              size="sm"
+              disabled={startRedroid.isPending}
+              onClick={() =>
+                startRedroid.mutate({
+                  id: device.redroid?.id ?? 1,
+                  width: 720,
+                  height: 1280,
+                  dpi: 320,
+                })
+              }
+            >
+              <Play />
+              启动容器
+            </Button>
+          )}
+          <Button
+            size="sm"
+            variant={
+              isAutoStartPolicy(device.redroid.restartPolicy)
+                ? "secondary"
+                : "outline"
+            }
+            disabled={redroidPolicy.isPending}
+            onClick={() =>
+              redroidPolicy.mutate({
+                id: device.redroid?.id ?? 1,
+                restartPolicy: isAutoStartPolicy(
+                  device.redroid?.restartPolicy ?? "no"
+                )
+                  ? "no"
+                  : "unless-stopped",
+              })
+            }
+          >
+            {isAutoStartPolicy(device.redroid.restartPolicy)
+              ? "关自启"
+              : "开自启"}
+          </Button>
+        </>
+      ) : device.isRedroidPlaceholder ? (
+        <Button
+          size="sm"
+          disabled={startRedroid.isPending || vmAction.isPending}
+          onClick={() =>
+            startRedroid.mutate({
+              id: 1,
+              width: 720,
+              height: 1280,
+              dpi: 320,
+            })
+          }
+        >
+          <Play />
+          启动 redroid-1
+        </Button>
+      ) : null}
+    </>
+  )
+
+  const renderNapcatScreenSlot = () =>
+    napcatStatus?.webUiUrl ? (
+      <Button
+        size="sm"
+        variant="outline"
+        render={
+          <a href={napcatStatus.webUiUrl} target="_blank" rel="noreferrer">
+            <ExternalLink />
+            WebUI
+          </a>
+        }
+      />
+    ) : (
+      <span className="text-xs text-muted-foreground">—</span>
+    )
+
+  const renderNapcatActions = (container: DockerContainer) => {
+    const running = container.state === "running"
+    const autoStart = isAutoStartPolicy(container.restartPolicy)
+    const busy = napcatContainerAction.busy || napcatPolicyAction.busy
+    return (
+      <>
+        {onOpenNapcat ? (
+          <Button size="sm" variant="outline" onClick={onOpenNapcat}>
+            <Bot />
+            控制台
+          </Button>
+        ) : null}
+        {running ? (
+          <>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() =>
+                void napcatContainerAction.run({
+                  containerId: container.id,
+                  action: "restart",
+                })
+              }
+            >
+              <RotateCw />
+              重启
+            </Button>
+            <Button
+              size="sm"
+              variant="destructive"
+              disabled={busy}
+              onClick={() =>
+                void napcatContainerAction.run({
+                  containerId: container.id,
+                  action: "stop",
+                })
+              }
+            >
+              <Square />
+              停止容器
+            </Button>
+          </>
+        ) : (
+          <Button
+            size="sm"
+            disabled={busy}
+            onClick={() =>
+              void napcatContainerAction.run({
+                containerId: container.id,
+                action: "start",
+              })
+            }
+          >
+            <Play />
+            启动容器
+          </Button>
+        )}
+        <Button
+          size="sm"
+          variant={autoStart ? "secondary" : "outline"}
+          disabled={busy}
+          onClick={() =>
+            void napcatPolicyAction.run({
+              containerId: container.id,
+              restartPolicy: autoStart ? "no" : "unless-stopped",
+            })
+          }
+        >
+          {autoStart ? "关自启" : "开自启"}
+        </Button>
+      </>
+    )
+  }
+
   return (
     <div className="flex flex-col gap-3">
       {errors.length > 0 ? (
@@ -268,11 +720,29 @@ export const OverviewTab = ({
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <span>设备 {allDevices.length}</span>
+          <span>设备 {totalCount}</span>
           <span>·</span>
           <span>在线 {onlineCount}</span>
           <span>·</span>
           <span>投屏 {scrcpyCount}</span>
+          {!isAndroidNode &&
+          redroidQuery.data?.vm.exists &&
+          redroidQuery.data.vm.autoStart !== null ? (
+            <Button
+              size="sm"
+              variant={redroidQuery.data.vm.autoStart ? "secondary" : "outline"}
+              disabled={vmAutoStart.isPending}
+              onClick={() =>
+                vmAutoStart.mutate({
+                  enabled: !redroidQuery.data?.vm.autoStart,
+                })
+              }
+            >
+              {redroidQuery.data.vm.autoStart
+                ? "Lima 自启已开"
+                : "开启 Lima 自启"}
+            </Button>
+          ) : null}
           {vmRunning ? (
             <Button
               size="sm"
@@ -293,15 +763,14 @@ export const OverviewTab = ({
           variant={filter === "all" ? "default" : "outline"}
           onClick={() => setFilter("all")}
         >
-          全部（{allDevices.length}）
+          全部（{totalCount}）
         </Button>
         <Button
           size="sm"
           variant={filter === "online" ? "default" : "outline"}
           onClick={() => setFilter("online")}
         >
-          活跃 / 在线（{allDevices.filter((d) => d.online || d.running).length}
-          ）
+          活跃 / 在线（{activeFilterCount}）
         </Button>
         <Button
           size="sm"
@@ -319,11 +788,12 @@ export const OverviewTab = ({
       </div>
 
       {isLoading ? (
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-          <Skeleton className="h-36" />
-          <Skeleton className="h-36" />
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-12 w-full" />
+          <Skeleton className="h-12 w-full" />
+          <Skeleton className="h-12 w-full" />
         </div>
-      ) : filteredDevices.length === 0 ? (
+      ) : visibleCount === 0 ? (
         <Empty>
           <EmptyHeader>
             <EmptyTitle>当前筛选下没有 Android 设备</EmptyTitle>
@@ -333,258 +803,265 @@ export const OverviewTab = ({
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
+      ) : isDesktop ? (
+        <div className="min-w-0 overflow-x-auto rounded-lg border">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>设备</TableHead>
+                <TableHead className="w-[1%] whitespace-nowrap">类型</TableHead>
+                <TableHead className="w-[1%] whitespace-nowrap">状态</TableHead>
+                <TableHead>信息</TableHead>
+                <TableHead className="w-[1%] whitespace-nowrap">投屏</TableHead>
+                <TableHead className="w-[1%] whitespace-nowrap text-right">
+                  操作
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredDevices.map((device) => (
+                <TableRow key={device.key}>
+                  <TableCell>
+                    <div className="flex min-w-0 items-center gap-2">
+                      {kindIcon(device.kind)}
+                      <div className="min-w-0">
+                        <div className="truncate font-medium">
+                          {device.title}
+                        </div>
+                        <div className="truncate font-mono text-xs text-muted-foreground">
+                          {device.subtitle}
+                        </div>
+                        {device.adbState === "unauthorized" ? (
+                          <p className="mt-0.5 text-xs text-destructive">
+                            未授权，请在屏幕上点击「允许 USB 调试」。
+                          </p>
+                        ) : null}
+                      </div>
+                    </div>
+                  </TableCell>
+                  <TableCell className="w-[1%] whitespace-nowrap">
+                    <Badge variant="outline">{device.kindLabel}</Badge>
+                  </TableCell>
+                  <TableCell className="w-[1%] whitespace-nowrap">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge variant={device.statusVariant}>
+                        {device.statusLabel}
+                      </Badge>
+                      {device.redroid ? (
+                        <Badge
+                          variant={
+                            isAutoStartPolicy(device.redroid.restartPolicy)
+                              ? "secondary"
+                              : "outline"
+                          }
+                        >
+                          {RESTART_POLICY_TEXT[device.redroid.restartPolicy]}
+                        </Badge>
+                      ) : null}
+                      {device.scrcpySession ? (
+                        <Badge variant="default">
+                          投屏中 · PID {device.scrcpySession.pid}
+                        </Badge>
+                      ) : null}
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-xs text-muted-foreground">
+                    {device.specs.length > 0 ? (
+                      <span className="break-words">
+                        {device.specs.join(" · ")}
+                      </span>
+                    ) : (
+                      "—"
+                    )}
+                  </TableCell>
+                  <TableCell className="w-[1%] whitespace-nowrap">
+                    {renderScreenCastAction(device) ?? (
+                      <span className="text-xs text-muted-foreground">—</span>
+                    )}
+                  </TableCell>
+                  <TableCell className="w-[1%] whitespace-nowrap">
+                    <div className="flex min-w-max justify-end gap-1.5">
+                      {renderDeviceActions(device)}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+              {filteredNapcatContainers.map((container) => {
+                const running = container.state === "running"
+                const autoStart = isAutoStartPolicy(container.restartPolicy)
+                const accountLabel =
+                  napcatStatus?.selfId && running
+                    ? `${napcatStatus.nickname ?? "QQ"} (${napcatStatus.selfId})`
+                    : container.image
+                return (
+                  <TableRow key={`napcat:${container.id}`}>
+                    <TableCell>
+                      <div className="flex min-w-0 items-center gap-2">
+                        <Bot className="size-4 shrink-0" />
+                        <div className="min-w-0">
+                          <div className="truncate font-medium">
+                            {container.name}
+                          </div>
+                          <div className="truncate font-mono text-xs text-muted-foreground">
+                            {accountLabel}
+                          </div>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell className="w-[1%] whitespace-nowrap">
+                      <Badge variant="outline">QQ 机器人</Badge>
+                    </TableCell>
+                    <TableCell className="w-[1%] whitespace-nowrap">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge variant={running ? "default" : "secondary"}>
+                          {running ? "运行中" : "已停止"}
+                        </Badge>
+                        {running && napcatStatus ? (
+                          <Badge
+                            variant={
+                              napcatStatus.connected ? "secondary" : "outline"
+                            }
+                          >
+                            {napcatStatus.connected
+                              ? "OneBot 在线"
+                              : "OneBot 未连"}
+                          </Badge>
+                        ) : null}
+                        <Badge variant={autoStart ? "secondary" : "outline"}>
+                          {RESTART_POLICY_TEXT[container.restartPolicy]}
+                        </Badge>
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground">
+                      <span className="break-words">
+                        {[
+                          "Colima 容器",
+                          formatNapcatPorts(container),
+                          napcatStatus?.wsConnected && running
+                            ? "WS 监听中"
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                    </TableCell>
+                    <TableCell className="w-[1%] whitespace-nowrap">
+                      {renderNapcatScreenSlot()}
+                    </TableCell>
+                    <TableCell className="w-[1%] whitespace-nowrap">
+                      <div className="flex min-w-max justify-end gap-1.5">
+                        {renderNapcatActions(container)}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                )
+              })}
+            </TableBody>
+          </Table>
+        </div>
       ) : (
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        <ItemGroup className="min-w-0">
           {filteredDevices.map((device) => (
-            <Card key={device.key} className="min-w-0">
-              <CardHeader className="flex flex-row items-start justify-between gap-2 pb-2">
-                <div className="min-w-0">
-                  <CardTitle className="flex items-center gap-2 text-base">
-                    {kindIcon(device.kind)}
-                    <span className="truncate">{device.title}</span>
-                  </CardTitle>
-                  <p className="mt-0.5 truncate font-mono text-xs text-muted-foreground">
-                    {device.subtitle}
-                  </p>
+            <Item
+              key={device.key}
+              variant="outline"
+              className="min-w-0 flex-col items-stretch gap-2 overflow-hidden"
+            >
+              <div className="flex min-w-0 items-start justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  {kindIcon(device.kind)}
+                  <div className="min-w-0">
+                    <ItemTitle className="truncate">{device.title}</ItemTitle>
+                    <ItemDescription className="truncate font-mono text-xs">
+                      {device.subtitle}
+                    </ItemDescription>
+                  </div>
                 </div>
                 <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
                   <Badge variant="outline">{device.kindLabel}</Badge>
                   <Badge variant={device.statusVariant}>
                     {device.statusLabel}
                   </Badge>
+                  {device.redroid ? (
+                    <Badge
+                      variant={
+                        isAutoStartPolicy(device.redroid.restartPolicy)
+                          ? "secondary"
+                          : "outline"
+                      }
+                    >
+                      {RESTART_POLICY_TEXT[device.redroid.restartPolicy]}
+                    </Badge>
+                  ) : null}
                   {device.scrcpySession ? (
                     <Badge variant="default">
                       投屏中 · PID {device.scrcpySession.pid}
                     </Badge>
                   ) : null}
                 </div>
-              </CardHeader>
-              <CardContent className="flex flex-col gap-3">
-                {device.specs.length > 0 ? (
-                  <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                    {device.specs.map((spec) => (
-                      <span key={spec}>{spec}</span>
-                    ))}
-                  </div>
-                ) : null}
-
-                {device.adbState === "unauthorized" ? (
-                  <p className="text-xs text-destructive">
-                    设备尚未授权，请在屏幕上点击「允许 USB 调试」。
-                  </p>
-                ) : null}
-
-                <div className="flex flex-wrap gap-2">
-                  {/* 投屏快捷操作 */}
-                  {device.scrcpySession ? (
-                    <Button
-                      size="sm"
-                      variant="destructive"
-                      disabled={stopScrcpy.isPending}
-                      onClick={() =>
-                        stopScrcpy.mutate({
-                          action: "stop",
-                          pid: device.scrcpySession?.pid ?? 0,
-                          force: false,
-                        })
-                      }
-                    >
-                      <Square />
-                      停止投屏
-                    </Button>
-                  ) : device.online && device.adbSerial ? (
-                    <Button
-                      size="sm"
-                      disabled={
-                        !scrcpyInstalled ||
-                        startScrcpy.isPending ||
-                        hostConnMutation.isPending
-                      }
-                      onClick={() => void quickLaunchScrcpy(device)}
-                    >
-                      <MonitorSmartphone />
-                      投屏
-                    </Button>
-                  ) : null}
-
-                  {/* ADB 快捷入口 */}
-                  {device.online && device.adbSerial ? (
-                    <>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => onOpenApps(device.adbSerial)}
-                      >
-                        <Package />
-                        应用管理
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => onOpenAdb(device.adbSerial)}
-                      >
-                        <Terminal />
-                        ADB
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() =>
-                          onOpenScrcpy(targetHostAdbAddress ?? device.adbSerial)
-                        }
-                      >
-                        配置投屏
-                      </Button>
-                    </>
-                  ) : null}
-
-                  {/* USB 一键开 5555 */}
-                  {!isAndroidNode &&
-                  device.kind === "physical" &&
-                  device.online &&
-                  device.adbSerial ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={connMutation.isPending}
-                      onClick={() =>
-                        connMutation.mutate({
-                          action: "tcpip",
-                          serial: device.adbSerial ?? "",
-                          port: 5555,
-                        })
-                      }
-                    >
-                      <Wifi />开 5555
-                    </Button>
-                  ) : null}
-
-                  {/* TCP 断开 */}
-                  {!isAndroidNode &&
-                  device.kind === "tcp" &&
-                  device.adbSerial ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={connMutation.isPending}
-                      onClick={() =>
-                        connMutation.mutate({
-                          action: "disconnect",
-                          address: device.adbSerial ?? "",
-                        })
-                      }
-                    >
-                      <Unplug />
-                      断开
-                    </Button>
-                  ) : null}
-
-                  {/* AVD 启停 */}
-                  {device.avd ? (
-                    device.avd.running ? (
-                      <Button
-                        size="sm"
-                        variant="destructive"
-                        disabled={avdAction.isPending}
-                        onClick={() =>
-                          avdAction.mutate({
-                            action: "stop",
-                            name: device.avd?.name ?? "",
-                          })
-                        }
-                      >
-                        <Square />
-                        停止 AVD
-                      </Button>
-                    ) : (
-                      <>
-                        <Button
-                          size="sm"
-                          disabled={avdAction.isPending}
-                          onClick={() =>
-                            avdAction.mutate({
-                              action: "start",
-                              name: device.avd?.name ?? "",
-                            })
-                          }
-                        >
-                          <Play />
-                          启动
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={avdAction.isPending}
-                          onClick={() =>
-                            avdAction.mutate({
-                              action: "start",
-                              name: device.avd?.name ?? "",
-                              headless: true,
-                            })
-                          }
-                        >
-                          无头启动
-                        </Button>
-                      </>
-                    )
-                  ) : null}
-
-                  {/* Redroid 启停 */}
-                  {device.redroid ? (
-                    device.redroid.running ? (
-                      <Button
-                        size="sm"
-                        variant="destructive"
-                        disabled={redroidAction.isPending}
-                        onClick={() =>
-                          redroidAction.mutate({
-                            action: "stop",
-                            id: device.redroid?.id ?? 1,
-                          })
-                        }
-                      >
-                        <Square />
-                        停止容器
-                      </Button>
-                    ) : (
-                      <Button
-                        size="sm"
-                        disabled={startRedroid.isPending}
-                        onClick={() =>
-                          startRedroid.mutate({
-                            id: device.redroid?.id ?? 1,
-                            width: 720,
-                            height: 1280,
-                            dpi: 320,
-                          })
-                        }
-                      >
-                        <Play />
-                        启动容器
-                      </Button>
-                    )
-                  ) : device.isRedroidPlaceholder ? (
-                    <Button
-                      size="sm"
-                      disabled={startRedroid.isPending || vmAction.isPending}
-                      onClick={() =>
-                        startRedroid.mutate({
-                          id: 1,
-                          width: 720,
-                          height: 1280,
-                          dpi: 320,
-                        })
-                      }
-                    >
-                      <Play />
-                      启动 redroid-1
-                    </Button>
-                  ) : null}
-                </div>
-              </CardContent>
-            </Card>
+              </div>
+              {device.specs.length > 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  {device.specs.join(" · ")}
+                </p>
+              ) : null}
+              {device.adbState === "unauthorized" ? (
+                <p className="text-xs text-destructive">
+                  设备尚未授权，请在屏幕上点击「允许 USB 调试」。
+                </p>
+              ) : null}
+              <ItemActions className="flex-wrap gap-1.5">
+                {renderScreenCastAction(device)}
+                {renderDeviceActions(device)}
+              </ItemActions>
+            </Item>
           ))}
-        </div>
+          {filteredNapcatContainers.map((container) => {
+            const running = container.state === "running"
+            const autoStart = isAutoStartPolicy(container.restartPolicy)
+            const accountLabel =
+              napcatStatus?.selfId && running
+                ? `${napcatStatus.nickname ?? "QQ"} (${napcatStatus.selfId})`
+                : container.image
+            return (
+              <Item
+                key={`napcat:${container.id}`}
+                variant="outline"
+                className="min-w-0 flex-col items-stretch gap-2 overflow-hidden"
+              >
+                <div className="flex min-w-0 items-start justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <Bot className="size-4 shrink-0" />
+                    <div className="min-w-0">
+                      <ItemTitle className="truncate">
+                        {container.name}
+                      </ItemTitle>
+                      <ItemDescription className="truncate font-mono text-xs">
+                        {accountLabel}
+                      </ItemDescription>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
+                    <Badge variant="outline">QQ 机器人</Badge>
+                    <Badge variant={running ? "default" : "secondary"}>
+                      {running ? "运行中" : "已停止"}
+                    </Badge>
+                    <Badge variant={autoStart ? "secondary" : "outline"}>
+                      {RESTART_POLICY_TEXT[container.restartPolicy]}
+                    </Badge>
+                  </div>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {["Colima 容器", formatNapcatPorts(container)].join(" · ")}
+                </p>
+                <ItemActions className="flex-wrap gap-1.5">
+                  {napcatStatus?.webUiUrl ? renderNapcatScreenSlot() : null}
+                  {renderNapcatActions(container)}
+                </ItemActions>
+              </Item>
+            )
+          })}
+        </ItemGroup>
       )}
     </div>
   )

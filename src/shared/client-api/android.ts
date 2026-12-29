@@ -29,9 +29,11 @@ import type {
   AndroidQuickActionUpsertBody,
   AndroidRedroidActionBody,
   AndroidRedroidResponse,
+  AndroidRedroidRestartPolicyBody,
   AndroidRedroidStartBody,
   AndroidRedroidViewBody,
   AndroidRedroidVmActionBody,
+  AndroidRedroidVmAutoStartBody,
   AndroidScrcpyStartBody,
   AndroidScrcpyStartResponse,
   AndroidScrcpyStatus,
@@ -232,11 +234,27 @@ export const actOnAndroidRedroidVm = async (
     await androidApi.api.android.redroid.vm.$post({ json: body })
   )
 
+export const updateAndroidRedroidVmAutoStart = async (
+  body: AndroidRedroidVmAutoStartBody
+): Promise<ActionResponse> =>
+  unwrapResponse<ActionResponse>(
+    await androidApi.api.android.redroid.vm["auto-start"].$patch({ json: body })
+  )
+
 export const startAndroidRedroidContainer = async (
   body: AndroidRedroidStartBody
 ): Promise<ActionResponse> =>
   unwrapResponse<ActionResponse>(
     await androidApi.api.android.redroid.containers.start.$post({ json: body })
+  )
+
+export const updateAndroidRedroidRestartPolicy = async (
+  body: AndroidRedroidRestartPolicyBody
+): Promise<ActionResponse> =>
+  unwrapResponse<ActionResponse>(
+    await androidApi.api.android.redroid.containers["restart-policy"].$patch({
+      json: body,
+    })
   )
 
 export const actOnAndroidRedroidContainer = async (

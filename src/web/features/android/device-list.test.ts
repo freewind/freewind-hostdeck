@@ -117,6 +117,7 @@ describe("buildUnifiedAndroidDevices", () => {
         binderDevices: ["/dev/binderfs/binder"],
         imageInstalled: true,
         imageName: "redroid/redroid:12.0.0_mindthegapps_magisk",
+        autoStart: false,
       },
       redroidContainers: [
         {
@@ -132,6 +133,7 @@ describe("buildUnifiedAndroidDevices", () => {
           memoryUsageText: "420MiB / 4GiB",
           cpuPercent: "5%",
           resolution: null,
+          restartPolicy: "no",
           scrcpyCommand: "scrcpy -s 127.0.0.1:5555 --no-audio",
           adbCommand: "adb connect 127.0.0.1:5555",
         },
@@ -172,6 +174,7 @@ describe("buildUnifiedAndroidDevices", () => {
         binderDevices: [],
         imageInstalled: false,
         imageName: "redroid/redroid:12.0.0_mindthegapps_magisk",
+        autoStart: false,
       },
       redroidContainers: [],
     })

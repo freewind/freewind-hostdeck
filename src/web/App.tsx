@@ -986,7 +986,11 @@ export const App = () => {
                       ) : null}
                       {feature === "docker" ? <DockerPage /> : null}
                       {feature === "downloads" ? <DownloadsPage /> : null}
-                      {feature === "android" ? <AndroidPage /> : null}
+                      {feature === "android" ? (
+                        <AndroidPage
+                          onOpenNapcat={() => selectFeature("napcat")}
+                        />
+                      ) : null}
                       {feature === "ios" ? <IosPage /> : null}
                       {feature === "database" ? <DatabasePage /> : null}
                       {feature === "hardware" ? <HardwarePage /> : null}

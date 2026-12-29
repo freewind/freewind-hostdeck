@@ -39,6 +39,7 @@ import {
 import { Input } from "@freewind-ui/primitives/input"
 import { Label } from "@freewind-ui/primitives/label"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
+import { Switch } from "@freewind-ui/primitives/switch"
 import { formatBytes } from "@shared/format"
 import {
   Copy,
@@ -59,6 +60,8 @@ import {
   useAndroidRedroidLogs,
   useAndroidRedroidVmAction,
   useStartRedroidContainer,
+  useUpdateRedroidRestartPolicy,
+  useUpdateRedroidVmAutoStart,
   useViewRedroidContainer,
 } from "./queries"
 
@@ -79,8 +82,10 @@ type RedroidTabProps = {
 export const RedroidTab = ({ onOpenAdb, onOpenScrcpy }: RedroidTabProps) => {
   const query = useAndroidRedroid()
   const vmMutation = useAndroidRedroidVmAction()
+  const vmAutoStartMutation = useUpdateRedroidVmAutoStart()
   const startMutation = useStartRedroidContainer()
   const actionMutation = useAndroidRedroidAction()
+  const policyMutation = useUpdateRedroidRestartPolicy()
   const viewMutation = useViewRedroidContainer()
 
   const [createOpen, setCreateOpen] = useState(false)
@@ -92,9 +97,14 @@ export const RedroidTab = ({ onOpenAdb, onOpenScrcpy }: RedroidTabProps) => {
   const [width, setWidth] = useState("720")
   const [height, setHeight] = useState("1280")
   const [dpi, setDpi] = useState("320")
+  const [createAutoStart, setCreateAutoStart] = useState(true)
 
   const busy =
-    vmMutation.isPending || startMutation.isPending || actionMutation.isPending
+    vmMutation.isPending ||
+    vmAutoStartMutation.isPending ||
+    startMutation.isPending ||
+    actionMutation.isPending ||
+    policyMutation.isPending
 
   const handleStartCustom = async () => {
     await startMutation.mutateAsync({
@@ -102,6 +112,7 @@ export const RedroidTab = ({ onOpenAdb, onOpenScrcpy }: RedroidTabProps) => {
       width: Number.parseInt(width, 10) || 720,
       height: Number.parseInt(height, 10) || 1280,
       dpi: Number.parseInt(dpi, 10) || 320,
+      autoStart: createAutoStart,
     })
     setCreateOpen(false)
   }
@@ -214,6 +225,29 @@ export const RedroidTab = ({ onOpenAdb, onOpenScrcpy }: RedroidTabProps) => {
               />
             </div>
           ) : null}
+          {vm.exists && vm.autoStart !== null ? (
+            <div className="flex items-center justify-between gap-2 rounded-md border px-3 py-2">
+              <div className="min-w-0">
+                <Label
+                  htmlFor="redroid-vm-autostart"
+                  className="text-xs font-medium"
+                >
+                  Lima VM 开机自启（com.freewind.lima.redroid）
+                </Label>
+                <p className="text-[11px] text-muted-foreground">
+                  登录后自动拉起虚拟机；搭配容器「开机自启」即可像真手机一样常驻挂机。
+                </p>
+              </div>
+              <Switch
+                id="redroid-vm-autostart"
+                checked={vm.autoStart}
+                disabled={busy}
+                onCheckedChange={(enabled) =>
+                  vmAutoStartMutation.mutate({ enabled })
+                }
+              />
+            </div>
+          ) : null}
           <p className="text-muted-foreground">
             不用时点击「停止 VM（归还内存）」可将 VM 占用的内存释放回 macOS。
           </p>
@@ -272,6 +306,22 @@ export const RedroidTab = ({ onOpenAdb, onOpenScrcpy }: RedroidTabProps) => {
                       ADB {item.adbConnected ? "已连接" : "未连"}
                     </Badge>
                   ) : null}
+                  <Badge
+                    variant={
+                      item.restartPolicy === "always" ||
+                      item.restartPolicy === "unless-stopped"
+                        ? "secondary"
+                        : "outline"
+                    }
+                  >
+                    {item.restartPolicy === "always"
+                      ? "总是重启"
+                      : item.restartPolicy === "unless-stopped"
+                        ? "开机自启"
+                        : item.restartPolicy === "on-failure"
+                          ? "失败重启"
+                          : "不自启"}
+                  </Badge>
                 </div>
                 <Badge variant="outline">:{item.port}</Badge>
               </CardHeader>
@@ -384,6 +434,30 @@ export const RedroidTab = ({ onOpenAdb, onOpenScrcpy }: RedroidTabProps) => {
                   )}
                   <Button
                     size="sm"
+                    variant={
+                      item.restartPolicy === "always" ||
+                      item.restartPolicy === "unless-stopped"
+                        ? "secondary"
+                        : "outline"
+                    }
+                    disabled={busy}
+                    onClick={() => {
+                      const autoStart =
+                        item.restartPolicy === "always" ||
+                        item.restartPolicy === "unless-stopped"
+                      policyMutation.mutate({
+                        id: item.id,
+                        restartPolicy: autoStart ? "no" : "unless-stopped",
+                      })
+                    }}
+                  >
+                    {item.restartPolicy === "always" ||
+                    item.restartPolicy === "unless-stopped"
+                      ? "关自启"
+                      : "开自启"}
+                  </Button>
+                  <Button
+                    size="sm"
                     variant="outline"
                     onClick={() => setLogId(item.id)}
                   >
@@ -450,6 +524,21 @@ export const RedroidTab = ({ onOpenAdb, onOpenScrcpy }: RedroidTabProps) => {
                 type="number"
                 value={dpi}
                 onChange={(e) => setDpi(e.target.value)}
+              />
+            </div>
+            <div className="flex items-center justify-between gap-2 rounded-md border px-3 py-2 sm:col-span-2">
+              <div>
+                <Label htmlFor="redroid-create-autostart">
+                  开机自启（--restart=unless-stopped）
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  随 Lima VM 启动自动拉起，并在异常退出后自动重启
+                </p>
+              </div>
+              <Switch
+                id="redroid-create-autostart"
+                checked={createAutoStart}
+                onCheckedChange={setCreateAutoStart}
               />
             </div>
           </div>

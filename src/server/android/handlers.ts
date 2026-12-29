@@ -46,7 +46,9 @@ import {
   readAvdsList,
   readRedroidLogs,
   readRedroidStatus,
+  setRedroidVmAutoStart,
   startRedroidContainer,
+  updateRedroidContainerRestartPolicy,
 } from "./service"
 
 const failRead = (c: Context<AppEnv>, error: unknown) => {
@@ -253,10 +255,32 @@ export const createAndroidApp = () =>
         return respondPublicError(c, error)
       }
     })
+    .openapi(androidRoutes.updateAndroidRedroidVmAutoStart, async (c) => {
+      const body = c.req.valid("json")
+      try {
+        return c.json(await setRedroidVmAutoStart(body.enabled), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
     .openapi(androidRoutes.startAndroidRedroidContainer, async (c) => {
       const body = c.req.valid("json")
       try {
         return c.json(await startRedroidContainer(body), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(androidRoutes.updateAndroidRedroidRestartPolicy, async (c) => {
+      const body = c.req.valid("json")
+      try {
+        return c.json(
+          await updateRedroidContainerRestartPolicy(
+            body.id,
+            body.restartPolicy
+          ),
+          200
+        )
       } catch (error) {
         return respondPublicError(c, error)
       }

@@ -41,9 +41,11 @@ import {
   AndroidRedroidActionBodySchema,
   AndroidRedroidLogsQuerySchema,
   AndroidRedroidResponseSchema,
+  AndroidRedroidRestartPolicyBodySchema,
   AndroidRedroidStartBodySchema,
   AndroidRedroidViewBodySchema,
   AndroidRedroidVmActionBodySchema,
+  AndroidRedroidVmAutoStartBodySchema,
   AndroidScrcpyLogsQuerySchema,
   AndroidScrcpyStartBodySchema,
   AndroidScrcpyStartResponseSchema,
@@ -305,6 +307,17 @@ export const androidRoutes = {
       ...commonErrorResponses,
     },
   }),
+  updateAndroidRedroidVmAutoStart: createRoute({
+    method: "patch",
+    path: toOpenApiPath(ApiPath.androidRedroidVmAutoStart),
+    summary: "开启或关闭 Lima redroid 虚拟机开机自启（macOS LaunchAgent）",
+    request: { body: jsonBody(AndroidRedroidVmAutoStartBodySchema) },
+    responses: {
+      200: jsonContent(ActionResponseSchema, "已更新开机自启状态"),
+      ...errorResponses(409),
+      ...commonErrorResponses,
+    },
+  }),
   startAndroidRedroidContainer: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.androidRedroidStart),
@@ -312,6 +325,17 @@ export const androidRoutes = {
     request: { body: jsonBody(AndroidRedroidStartBodySchema) },
     responses: {
       200: jsonContent(ActionResponseSchema, "容器已启动"),
+      ...errorResponses(409),
+      ...commonErrorResponses,
+    },
+  }),
+  updateAndroidRedroidRestartPolicy: createRoute({
+    method: "patch",
+    path: toOpenApiPath(ApiPath.androidRedroidRestartPolicy),
+    summary: "修改指定 Redroid 容器的重启策略（开机自启）",
+    request: { body: jsonBody(AndroidRedroidRestartPolicyBodySchema) },
+    responses: {
+      200: jsonContent(ActionResponseSchema, "已更新容器重启策略"),
       ...errorResponses(409),
       ...commonErrorResponses,
     },

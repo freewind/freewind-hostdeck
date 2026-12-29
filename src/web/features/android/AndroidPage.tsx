@@ -18,6 +18,7 @@ import { useSyncExternalStore } from "react"
 import { ActionsTab } from "./ActionsTab"
 import { ADB_TOOL_TABS, AdbTab, type AdbToolTab } from "./AdbTab"
 import { AvdTab } from "./AvdTab"
+import { ColimaTab } from "./ColimaTab"
 import { OverviewTab } from "./OverviewTab"
 import { androidKeys, useAndroidOverview } from "./queries"
 import { RedroidTab } from "./RedroidTab"
@@ -30,10 +31,15 @@ const ANDROID_TABS = [
   "scrcpy",
   "avd",
   "redroid",
+  "colima",
 ] as const
 type AndroidTab = (typeof ANDROID_TABS)[number]
 
-export const AndroidPage = () => {
+export const AndroidPage = ({
+  onOpenNapcat,
+}: {
+  onOpenNapcat?: () => void
+}) => {
   const { tab, selectTab } = useUrlTab<AndroidTab>(
     "androidTab",
     ANDROID_TABS,
@@ -109,7 +115,11 @@ export const AndroidPage = () => {
   const targetHostAdbAddress =
     isAndroidNode && activeRemoteHost ? `${activeRemoteHost.host}:5555` : null
   const visibleTab =
-    isAndroidNode && (tab === "actions" || tab === "avd" || tab === "redroid")
+    isAndroidNode &&
+    (tab === "actions" ||
+      tab === "avd" ||
+      tab === "redroid" ||
+      tab === "colima")
       ? "overview"
       : tab
 
@@ -152,6 +162,7 @@ export const AndroidPage = () => {
                 <>
                   <TabsTrigger value="avd">AVD</TabsTrigger>
                   <TabsTrigger value="redroid">Redroid</TabsTrigger>
+                  <TabsTrigger value="colima">Colima</TabsTrigger>
                 </>
               ) : null}
             </TabsList>
@@ -167,6 +178,7 @@ export const AndroidPage = () => {
               onOpenApps={(serial) => setTargetSerial(serial, "adb", "apps")}
               onOpenScrcpy={(serial) => setTargetSerial(serial, "scrcpy")}
               onOpenTab={(next) => selectTab(next)}
+              onOpenNapcat={onOpenNapcat}
             />
           </TabsContent>
 
@@ -216,6 +228,10 @@ export const AndroidPage = () => {
                   onOpenAdb={(serial) => setTargetSerial(serial, "adb")}
                   onOpenScrcpy={(serial) => setTargetSerial(serial, "scrcpy")}
                 />
+              </TabsContent>
+
+              <TabsContent value="colima">
+                <ColimaTab onOpenNapcat={onOpenNapcat} />
               </TabsContent>
             </>
           ) : null}

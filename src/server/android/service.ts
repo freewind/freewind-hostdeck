@@ -7,21 +7,29 @@ import {
   readFileSync,
   writeFileSync,
 } from "node:fs"
+import os from "node:os"
 import path from "node:path"
+import {
+  bootoutPlist,
+  readDisabledMap,
+  setEnabled,
+} from "@server/common/launchd"
 import { PublicOperationError } from "@server/common/public-error"
 import { execText, tryExecText } from "@server/common/system-exec"
-import type {
-  AndroidAvdActionBody,
-  AndroidAvdCreateBody,
-  AndroidAvdItem,
-  AndroidAvdsResponse,
-  AndroidLogsResponse,
-  AndroidOverview,
-  AndroidRedroidActionBody,
-  AndroidRedroidContainer,
-  AndroidRedroidResponse,
-  AndroidRedroidStartBody,
-  AndroidRedroidVmStatus,
+import {
+  type AndroidAvdActionBody,
+  type AndroidAvdCreateBody,
+  type AndroidAvdItem,
+  type AndroidAvdsResponse,
+  type AndroidLogsResponse,
+  type AndroidOverview,
+  type AndroidRedroidActionBody,
+  type AndroidRedroidContainer,
+  type AndroidRedroidResponse,
+  type AndroidRedroidStartBody,
+  type AndroidRedroidVmStatus,
+  DOCKER_RESTART_POLICIES,
+  type DockerRestartPolicy,
 } from "@shared/api-contract"
 import {
   launchScrcpySession,
@@ -472,7 +480,145 @@ const parseLimaEntry = (raw: string | null): LimaListEntry | null => {
   return null
 }
 
-const emptyVmStatus = (limaInstalled: boolean): AndroidRedroidVmStatus => ({
+const REDROID_LAUNCHD_LABEL = "com.freewind.lima.redroid"
+const VALID_RESTART_POLICIES = new Set<string>(DOCKER_RESTART_POLICIES)
+
+const parseRestartPolicy = (value: string | undefined): DockerRestartPolicy => {
+  const name = value?.trim() ?? ""
+  return VALID_RESTART_POLICIES.has(name) ? (name as DockerRestartPolicy) : "no"
+}
+
+const redroidPlistPath = (): string =>
+  path.join(
+    os.homedir(),
+    "Library",
+    "LaunchAgents",
+    `${REDROID_LAUNCHD_LABEL}.plist`
+  )
+
+const xmlEscape = (text: string): string =>
+  text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+
+const buildRedroidLaunchdPlist = (limactlBin: string): string => {
+  const logFile = path.join(
+    os.homedir(),
+    "Library",
+    "Logs",
+    "freewind-lima-redroid.log"
+  )
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>${REDROID_LAUNCHD_LABEL}</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>ProgramArguments</key>
+  <array>
+    <string>${xmlEscape(limactlBin)}</string>
+    <string>start</string>
+    <string>--foreground</string>
+    <string>${xmlEscape(REDROID_VM_NAME)}</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <dict>
+    <key>SuccessfulExit</key>
+    <false/>
+  </dict>
+  <key>StandardOutPath</key>
+  <string>${xmlEscape(logFile)}</string>
+  <key>StandardErrorPath</key>
+  <string>${xmlEscape(logFile)}</string>
+  <key>WorkingDirectory</key>
+  <string>${xmlEscape(os.homedir())}</string>
+</dict>
+</plist>
+`
+}
+
+const readRedroidVmAutoStart = async (): Promise<boolean | null> => {
+  if (process.platform !== "darwin") return null
+  const plistFile = redroidPlistPath()
+  if (!existsSync(plistFile)) return false
+  try {
+    const content = readFileSync(plistFile, "utf8")
+    const runAtLoad = /<key>RunAtLoad<\/key>\s*<true\s*\/>/i.test(content)
+    if (!runAtLoad) return false
+    const disabledMap = await readDisabledMap("user")
+    return disabledMap.get(REDROID_LAUNCHD_LABEL) !== true
+  } catch {
+    return null
+  }
+}
+
+export const setRedroidVmAutoStart = async (
+  enabled: boolean
+): Promise<{ message: string }> => {
+  if (process.platform !== "darwin") {
+    throw new PublicOperationError(
+      409,
+      "当前系统不使用 LaunchAgent，请通过 systemd 管理 Redroid 服务开机自启"
+    )
+  }
+  const limactl = findLimactlBin()
+  if (!limactl) {
+    throw new PublicOperationError(409, "宿主机未安装 limactl 命令")
+  }
+  const current = await readRedroidStatus()
+  if (!current.vm.exists) {
+    throw new PublicOperationError(409, `Lima VM「${REDROID_VM_NAME}」尚未创建`)
+  }
+  const plistFile = redroidPlistPath()
+  if (enabled) {
+    mkdirSync(path.dirname(plistFile), { recursive: true })
+    mkdirSync(path.join(os.homedir(), "Library", "Logs"), { recursive: true })
+    writeFileSync(plistFile, buildRedroidLaunchdPlist(limactl), "utf8")
+    await setEnabled("user", REDROID_LAUNCHD_LABEL, true)
+  } else {
+    await setEnabled("user", REDROID_LAUNCHD_LABEL, false)
+    if (existsSync(plistFile)) {
+      try {
+        await bootoutPlist("user", plistFile)
+      } catch {
+        // 未加载时 bootout 会报错，忽略；已 disable 后下次登录不再拉起。
+      }
+    }
+  }
+  const disabledMap = await readDisabledMap("user")
+  const actuallyDisabled = disabledMap.get(REDROID_LAUNCHD_LABEL) === true
+  if (enabled && actuallyDisabled) {
+    throw new PublicOperationError(
+      500,
+      `已写入自启配置，但 ${REDROID_LAUNCHD_LABEL} 仍处于禁用状态`
+    )
+  }
+  if (!enabled && !actuallyDisabled) {
+    throw new PublicOperationError(
+      500,
+      `已执行禁用命令，但 ${REDROID_LAUNCHD_LABEL} 仍处于启用状态`
+    )
+  }
+  return {
+    message: enabled
+      ? `已开启 Lima VM「${REDROID_VM_NAME}」开机自启（下次登录后自动拉起）`
+      : `已关闭 Lima VM「${REDROID_VM_NAME}」开机自启（当前运行中的 VM 不受影响）`,
+  }
+}
+
+const emptyVmStatus = (
+  limaInstalled: boolean,
+  autoStart: boolean | null = null
+): AndroidRedroidVmStatus => ({
   limaInstalled,
   vmName: REDROID_VM_NAME,
   exists: false,
@@ -489,6 +635,7 @@ const emptyVmStatus = (limaInstalled: boolean): AndroidRedroidVmStatus => ({
   binderDevices: [],
   imageInstalled: false,
   imageName: REDROID_IMAGE,
+  autoStart,
 })
 
 export const readRedroidStatus = async (): Promise<AndroidRedroidResponse> => {
@@ -523,6 +670,7 @@ export const readRedroidStatus = async (): Promise<AndroidRedroidResponse> => {
   }
 
   const running = entry.status === "Running"
+  const autoStart = await readRedroidVmAutoStart()
   const vm: AndroidRedroidVmStatus = {
     limaInstalled: true,
     vmName: REDROID_VM_NAME,
@@ -540,6 +688,7 @@ export const readRedroidStatus = async (): Promise<AndroidRedroidResponse> => {
     binderDevices: [],
     imageInstalled: false,
     imageName: REDROID_IMAGE,
+    autoStart,
   }
 
   if (!running) {
@@ -558,6 +707,7 @@ export const readRedroidStatus = async (): Promise<AndroidRedroidResponse> => {
     "echo \"===MEM===\"; free -b | awk '/^Mem:/{print $2,$3,$7}'",
     `echo "===IMG==="; sudo docker images -q "${REDROID_IMAGE}" 2>/dev/null || true`,
     'echo "===PS==="; sudo docker ps -a --filter "name=^/redroid-" --format "{{.Names}}|{{.State}}|{{.Status}}|{{.Ports}}" 2>/dev/null || true',
+    'echo "===RESTART==="; sudo docker ps -a --filter "name=^/redroid-" -q | xargs -r sudo docker inspect --format "{{.Name}}|{{.HostConfig.RestartPolicy.Name}}" 2>/dev/null || true',
     'echo "===STATS==="; sudo docker stats --no-stream --format "{{.Name}}|{{.MemUsage}}|{{.CPUPerc}}" 2>/dev/null || true',
   ].join("\n")
 
@@ -598,6 +748,13 @@ export const readRedroidStatus = async (): Promise<AndroidRedroidResponse> => {
   }
   vm.imageInstalled = (sections.IMG?.length ?? 0) > 0
 
+  const restartMap = new Map<string, DockerRestartPolicy>()
+  for (const line of sections.RESTART ?? []) {
+    const [rawName, rawPolicy] = line.split("|")
+    const cleanName = (rawName ?? "").replace(/^\//, "").trim()
+    if (cleanName) restartMap.set(cleanName, parseRestartPolicy(rawPolicy))
+  }
+
   const statsMap = new Map<string, { mem: string; cpu: string }>()
   for (const line of sections.STATS ?? []) {
     const [name, mem, cpu] = line.split("|")
@@ -630,6 +787,7 @@ export const readRedroidStatus = async (): Promise<AndroidRedroidResponse> => {
       memoryUsageText: stat?.mem || null,
       cpuPercent: stat?.cpu || null,
       resolution: null,
+      restartPolicy: restartMap.get(name ?? "") ?? "no",
       scrcpyCommand: `scrcpy -s ${adbAddress} --no-audio --keyboard=sdk`,
       adbCommand: `adb connect ${adbAddress}`,
     })
@@ -699,12 +857,33 @@ export const startRedroidContainer = async (
     .some((line) => line.trim() === name)
 
   if (exists) {
+    if (body.autoStart !== undefined) {
+      const policy: DockerRestartPolicy = body.autoStart
+        ? "unless-stopped"
+        : "no"
+      await execText(
+        limactl,
+        [
+          "shell",
+          REDROID_VM_NAME,
+          "--",
+          "sudo",
+          "docker",
+          "update",
+          `--restart=${policy}`,
+          name,
+        ],
+        { timeoutMs: 20_000 }
+      )
+    }
     await execText(
       limactl,
       ["shell", REDROID_VM_NAME, "--", "sudo", "docker", "start", name],
       { timeoutMs: 30_000 }
     )
   } else {
+    const restartArgs =
+      body.autoStart === true ? ["--restart=unless-stopped"] : []
     await execText(
       limactl,
       [
@@ -716,6 +895,7 @@ export const startRedroidContainer = async (
         "run",
         "-itd",
         "--privileged",
+        ...restartArgs,
         "--name",
         name,
         "-v",
@@ -743,6 +923,56 @@ export const startRedroidContainer = async (
     message: exists
       ? `已启动容器 ${name}（127.0.0.1:${port}）`
       : `已创建并启动容器 ${name}（127.0.0.1:${port}，${body.width}×${body.height}）`,
+  }
+}
+
+export const updateRedroidContainerRestartPolicy = async (
+  id: number,
+  restartPolicy: DockerRestartPolicy
+): Promise<{ message: string }> => {
+  const limactl = findLimactlBin()
+  if (!limactl) {
+    throw new PublicOperationError(500, "未找到 limactl 命令")
+  }
+  const name = `redroid-${id}`
+  await execText(
+    limactl,
+    [
+      "shell",
+      REDROID_VM_NAME,
+      "--",
+      "sudo",
+      "docker",
+      "update",
+      `--restart=${restartPolicy}`,
+      name,
+    ],
+    { timeoutMs: 20_000 }
+  )
+  const inspected = await tryExecText(
+    limactl,
+    [
+      "shell",
+      REDROID_VM_NAME,
+      "--",
+      "sudo",
+      "docker",
+      "inspect",
+      "--format",
+      "{{.HostConfig.RestartPolicy.Name}}",
+      name,
+    ],
+    { timeoutMs: 10_000 }
+  )
+  const actual = parseRestartPolicy(inspected ?? undefined)
+  if (actual !== restartPolicy) {
+    throw new PublicOperationError(
+      500,
+      `容器 ${name} 当前策略仍为 ${actual}，修改未生效`
+    )
+  }
+  return {
+    message: `已将 ${name} 重启策略更新为 ${restartPolicy}`,
   }
 }
 

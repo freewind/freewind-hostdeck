@@ -1,4 +1,5 @@
 import { z } from "@hono/zod-openapi"
+import { DockerRestartPolicySchema } from "./docker"
 
 export const AndroidSerialSchema = z
   .string()
@@ -435,6 +436,8 @@ export const AndroidRedroidVmStatusSchema = z.object({
   binderDevices: z.array(z.string()),
   imageInstalled: z.boolean(),
   imageName: z.string(),
+  /** macOS LaunchAgent（com.freewind.lima.redroid）开机自启状态；非 macOS 为 null。 */
+  autoStart: z.boolean().nullable(),
 })
 
 export const AndroidRedroidContainerSchema = z.object({
@@ -450,6 +453,7 @@ export const AndroidRedroidContainerSchema = z.object({
   memoryUsageText: z.string().nullable(),
   cpuPercent: z.string().nullable(),
   resolution: z.string().nullable(),
+  restartPolicy: DockerRestartPolicySchema,
   scrcpyCommand: z.string(),
   adbCommand: z.string(),
 })
@@ -466,11 +470,21 @@ export const AndroidRedroidVmActionBodySchema = z.object({
   action: z.enum(["start", "stop"]),
 })
 
+export const AndroidRedroidVmAutoStartBodySchema = z.object({
+  enabled: z.boolean(),
+})
+
 export const AndroidRedroidStartBodySchema = z.object({
   id: AndroidRedroidIdSchema,
   width: z.number().int().min(360).max(2160).default(720),
   height: z.number().int().min(640).max(3840).default(1280),
   dpi: z.number().int().min(120).max(640).default(320),
+  autoStart: z.boolean().optional(),
+})
+
+export const AndroidRedroidRestartPolicyBodySchema = z.object({
+  id: AndroidRedroidIdSchema,
+  restartPolicy: DockerRestartPolicySchema,
 })
 
 export const AndroidRedroidActionBodySchema = z.object({
@@ -744,6 +758,12 @@ export type AndroidRedroidActionBody = z.infer<
 >
 export type AndroidRedroidViewBody = z.infer<
   typeof AndroidRedroidViewBodySchema
+>
+export type AndroidRedroidVmAutoStartBody = z.infer<
+  typeof AndroidRedroidVmAutoStartBodySchema
+>
+export type AndroidRedroidRestartPolicyBody = z.infer<
+  typeof AndroidRedroidRestartPolicyBodySchema
 >
 export type AndroidOverview = z.infer<typeof AndroidOverviewSchema>
 export type AndroidQuickActionStepStatus = z.infer<

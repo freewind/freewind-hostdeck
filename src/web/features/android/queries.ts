@@ -12,7 +12,9 @@ import type {
   AndroidAvdCreateBody,
   AndroidQuickActionUpsertBody,
   AndroidRedroidActionBody,
+  AndroidRedroidRestartPolicyBody,
   AndroidRedroidStartBody,
+  AndroidRedroidVmAutoStartBody,
   AndroidScrcpyStartBody,
   AndroidScrcpyStopBody,
 } from "@shared/api-contract"
@@ -41,6 +43,11 @@ import {
   fetchAndroidRedroidLogs,
   fetchAndroidScrcpyLogs,
   fetchAndroidScrcpyStatus,
+  fetchDockerContainerLogs,
+  fetchDockerContainers,
+  fetchDockerImages,
+  fetchDockerOverview,
+  fetchNapcatStatus,
   fetchQqAssets,
   installAndroidAdbApk,
   runAndroidAdbShell,
@@ -51,6 +58,8 @@ import {
   transferAndroidAdbFile,
   uninstallAndroidAdbPackagesBatch,
   updateAndroidQuickAction,
+  updateAndroidRedroidRestartPolicy,
+  updateAndroidRedroidVmAutoStart,
   viewAndroidRedroidContainer,
 } from "@shared/client-api"
 import { describeError } from "@shared/format"
@@ -85,6 +94,12 @@ export const androidKeys = {
   actions: ["android", "actions"] as const,
   actionRuns: ["android", "actions", "runs"] as const,
   qqAssetsForAction: ["android", "actions", "qq-assets"] as const,
+  napcatContainers: ["android", "napcat", "containers"] as const,
+  napcatStatus: ["android", "napcat", "status"] as const,
+  colimaOverview: ["android", "colima", "overview"] as const,
+  colimaImages: ["android", "colima", "images"] as const,
+  colimaContainerLogs: (containerId: string) =>
+    ["android", "colima", "logs", containerId] as const,
 }
 
 export const useAndroidOverview = () =>
@@ -370,6 +385,32 @@ export const useAndroidRedroidVmAction = () => {
   })
 }
 
+export const useUpdateRedroidVmAutoStart = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: AndroidRedroidVmAutoStartBody) =>
+      updateAndroidRedroidVmAutoStart(body),
+    onSuccess: (res) => {
+      toast.success(res.message)
+      void qc.invalidateQueries({ queryKey: androidKeys.redroid })
+    },
+    onError: (err) => toast.error(describeError(err)),
+  })
+}
+
+export const useUpdateRedroidRestartPolicy = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: AndroidRedroidRestartPolicyBody) =>
+      updateAndroidRedroidRestartPolicy(body),
+    onSuccess: (res) => {
+      toast.success(res.message)
+      void qc.invalidateQueries({ queryKey: androidKeys.redroid })
+    },
+    onError: (err) => toast.error(describeError(err)),
+  })
+}
+
 export const useStartRedroidContainer = () => {
   const qc = useQueryClient()
   return useMutation({
@@ -491,3 +532,52 @@ export const useRunAndroidQuickAction = () => {
     onError: (err) => toast.error(describeError(err)),
   })
 }
+
+export const useAndroidNapcatContainers = (enabled = true) =>
+  useQuery({
+    queryKey: androidKeys.napcatContainers,
+    queryFn: fetchDockerContainers,
+    enabled,
+    staleTime: 5_000,
+    retry: false,
+  })
+
+export const useAndroidNapcatStatus = (enabled = true) =>
+  useQuery({
+    queryKey: androidKeys.napcatStatus,
+    queryFn: fetchNapcatStatus,
+    enabled,
+    staleTime: 5_000,
+    retry: false,
+  })
+
+export const useAndroidColimaOverview = (enabled = true) =>
+  useQuery({
+    queryKey: androidKeys.colimaOverview,
+    queryFn: fetchDockerOverview,
+    enabled,
+    staleTime: 5_000,
+    retry: false,
+  })
+
+export const useAndroidColimaImages = (enabled = true) =>
+  useQuery({
+    queryKey: androidKeys.colimaImages,
+    queryFn: fetchDockerImages,
+    enabled,
+    staleTime: 10_000,
+    retry: false,
+  })
+
+export const useAndroidColimaContainerLogs = (
+  containerId: string | null,
+  tail = 200
+) =>
+  useQuery({
+    queryKey: androidKeys.colimaContainerLogs(containerId ?? ""),
+    queryFn: () =>
+      fetchDockerContainerLogs({ containerId: containerId ?? "", tail }),
+    enabled: Boolean(containerId),
+    staleTime: 0,
+    retry: false,
+  })
