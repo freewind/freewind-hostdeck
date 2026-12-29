@@ -57,18 +57,19 @@ export const NapcatSettingsUpdateBodySchema = z.object({
     .refine(
       (value) => value.startsWith("http://") || value.startsWith("https://"),
       "仅支持 http:// 或 https:// 地址"
-    ),
+    )
+    .optional(),
   wsUrl: z
     .string()
     .trim()
     .max(256)
-    .default("")
     .refine(
       (value) =>
         value === "" || value.startsWith("ws://") || value.startsWith("wss://"),
       "仅支持 ws:// 或 wss:// 地址"
-    ),
-  accessToken: z.string().trim().max(256).default(""),
+    )
+    .optional(),
+  accessToken: z.string().trim().max(256).optional(),
   aiProviderId: z.string().trim().max(256).default(""),
   aiModelId: z.string().trim().max(256).default(""),
   aiThinkingLevel: z.string().trim().max(32).default(""),

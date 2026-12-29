@@ -1,3 +1,6 @@
+import { randomBytes } from "node:crypto"
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs"
+import path from "node:path"
 import { PublicOperationError } from "@server/common/public-error"
 import type { ActionResponse, TaskProgress } from "@shared/api-contract"
 import { TASK_KINDS } from "@shared/api-contract"
@@ -291,6 +294,89 @@ const verifyCreated = async (
   }
 }
 
+/**
+ * 判断待创建的容器是否属于 NapCat 实例，并在挂载的 config 目录尚无
+ * onebot11.json / onebot11_*.json 时预写默认模板。
+ * NapCat 首次登录会读取 config/onebot11.json 作为初始配置并落盘为 onebot11_<qq>.json。
+ */
+export const ensureNapcatOnebotTemplate = (
+  container: z.infer<typeof DockerContainerCreateBodySchema>
+): string | null => {
+  const isNapcat =
+    /napcat/i.test(container.image) || /^napcat/i.test(container.name ?? "")
+  if (!isNapcat) return null
+  const configMount = container.volumes?.find(
+    (volume) => volume.destination.replace(/\/+$/, "") === "/app/napcat/config"
+  )
+  if (!configMount || !path.isAbsolute(configMount.source)) return null
+
+  const configDir = configMount.source
+  mkdirSync(configDir, { recursive: true })
+  const templatePath = path.join(configDir, "onebot11.json")
+  if (existsSync(templatePath)) return null
+  const hasPerAccountConfig = readdirSync(configDir).some(
+    (name) => name.startsWith("onebot11_") && name.endsWith(".json")
+  )
+  if (hasPerAccountConfig) return null
+
+  const token = randomBytes(16).toString("hex")
+  const template = {
+    network: {
+      httpServers: [
+        {
+          name: "hostdeck-http",
+          enable: true,
+          host: "0.0.0.0",
+          port: 3000,
+          enableCors: true,
+          enableWebsocket: false,
+          messagePostFormat: "array",
+          token,
+          debug: false,
+        },
+      ],
+      httpSseServers: [],
+      httpClients: [],
+      websocketServers: [
+        {
+          name: "hostdeck-ws",
+          enable: true,
+          host: "0.0.0.0",
+          port: 3001,
+          reportSelfMessage: false,
+          enableForcePushEvent: true,
+          messagePostFormat: "array",
+          token,
+          debug: false,
+          heartInterval: 30000,
+        },
+      ],
+      websocketClients: [],
+      plugins: [],
+    },
+    musicSignUrl: "",
+    enableLocalFile2Url: false,
+    parseMultMsg: false,
+    imageDownloadProxy: "",
+    timeout: {
+      baseTimeout: 10000,
+      uploadSpeedKBps: 256,
+      downloadSpeedKBps: 256,
+      maxTimeout: 1800000,
+    },
+  }
+  try {
+    writeFileSync(templatePath, `${JSON.stringify(template, null, 2)}\n`, {
+      encoding: "utf8",
+      flag: "wx",
+    })
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "EEXIST") return null
+    throw error
+  }
+  return templatePath
+}
+
 const dispatch = async (
   cli: DockerActionCli,
   payload: DockerActionPayload,
@@ -356,6 +442,7 @@ const dispatch = async (
       }
     }
     case "containerCreate": {
+      ensureNapcatOnebotTemplate(payload.container)
       const containerId = await cli.createContainer(payload.container)
       return await verifyCreated(cli, containerId, payload.container.name)
     }

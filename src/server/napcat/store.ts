@@ -493,8 +493,11 @@ export class NapcatStore {
   ): NapcatSettings {
     const instance = normalizeNapcatInstance(rawInstance)
     const now = Date.now()
-    const normalizedUrl = normalizeBaseUrl(body.baseUrl)
-    const normalizedWsUrl = normalizeBaseUrl(body.wsUrl)
+    const hasConnectionOverride =
+      body.baseUrl !== undefined ||
+      body.wsUrl !== undefined ||
+      body.accessToken !== undefined
+    const current = hasConnectionOverride ? this.getSettings(instance) : null
     const stmt = this.db.prepare(
       `INSERT INTO napcat_settings (key, value, updated_at)
        VALUES (?, ?, ?)
@@ -502,13 +505,23 @@ export class NapcatStore {
     )
     this.db.exec("BEGIN IMMEDIATE")
     try {
-      stmt.run(instanceStorageKey(instance, "base_url"), normalizedUrl, now)
-      stmt.run(instanceStorageKey(instance, "ws_url"), normalizedWsUrl, now)
-      stmt.run(
-        instanceStorageKey(instance, "access_token"),
-        body.accessToken.trim(),
-        now
-      )
+      if (hasConnectionOverride && current) {
+        stmt.run(
+          instanceStorageKey(instance, "base_url"),
+          normalizeBaseUrl(body.baseUrl ?? current.baseUrl),
+          now
+        )
+        stmt.run(
+          instanceStorageKey(instance, "ws_url"),
+          normalizeBaseUrl(body.wsUrl ?? current.wsUrl),
+          now
+        )
+        stmt.run(
+          instanceStorageKey(instance, "access_token"),
+          (body.accessToken ?? current.accessToken).trim(),
+          now
+        )
+      }
       stmt.run(
         instanceStorageKey(instance, "ai_provider_id"),
         body.aiProviderId.trim(),

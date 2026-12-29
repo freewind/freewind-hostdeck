@@ -137,6 +137,11 @@ export const NapcatPage = ({
   const [baseUrlInput, setBaseUrlInput] = useState("")
   const [wsUrlInput, setWsUrlInput] = useState("")
   const [tokenInput, setTokenInput] = useState("")
+  const [initialConnection, setInitialConnection] = useState({
+    baseUrl: "",
+    wsUrl: "",
+    accessToken: "",
+  })
   const [modelValue, setModelValue] = useState("")
   const [thinkingLevelInput, setThinkingLevelInput] = useState("__default__")
   const [systemPromptInput, setSystemPromptInput] = useState("")
@@ -218,13 +223,20 @@ export const NapcatPage = ({
   }, [contactsQuery.data?.groups, search])
 
   const openSettings = () => {
-    setBaseUrlInput(
+    const initialBaseUrl =
       settingsQuery.data?.baseUrl ??
-        statusQuery.data?.baseUrl ??
-        "http://127.0.0.1:3000"
-    )
-    setWsUrlInput(settingsQuery.data?.wsUrl ?? "ws://127.0.0.1:3001")
-    setTokenInput(settingsQuery.data?.accessToken ?? "")
+      statusQuery.data?.baseUrl ??
+      "http://127.0.0.1:3000"
+    const initialWsUrl = settingsQuery.data?.wsUrl ?? "ws://127.0.0.1:3001"
+    const initialToken = settingsQuery.data?.accessToken ?? ""
+    setBaseUrlInput(initialBaseUrl)
+    setWsUrlInput(initialWsUrl)
+    setTokenInput(initialToken)
+    setInitialConnection({
+      baseUrl: initialBaseUrl.trim(),
+      wsUrl: initialWsUrl.trim(),
+      accessToken: initialToken.trim(),
+    })
     setModelValue(
       settingsQuery.data?.aiProviderId && settingsQuery.data?.aiModelId
         ? `${settingsQuery.data.aiProviderId}::${settingsQuery.data.aiModelId}`
@@ -241,10 +253,21 @@ export const NapcatPage = ({
     const sepIndex = modelValue.indexOf("::")
     const aiProviderId = sepIndex > 0 ? modelValue.slice(0, sepIndex) : ""
     const aiModelId = sepIndex > 0 ? modelValue.slice(sepIndex + 2) : ""
+    const nextBaseUrl = baseUrlInput.trim()
+    const nextWsUrl = wsUrlInput.trim()
+    const nextToken = tokenInput.trim()
+    const connectionChanged =
+      nextBaseUrl !== initialConnection.baseUrl ||
+      nextWsUrl !== initialConnection.wsUrl ||
+      nextToken !== initialConnection.accessToken
     await updateSettings.mutateAsync({
-      baseUrl: baseUrlInput.trim(),
-      wsUrl: wsUrlInput.trim(),
-      accessToken: tokenInput.trim(),
+      ...(connectionChanged
+        ? {
+            baseUrl: nextBaseUrl,
+            wsUrl: nextWsUrl,
+            accessToken: nextToken,
+          }
+        : {}),
       aiProviderId,
       aiModelId,
       aiThinkingLevel:

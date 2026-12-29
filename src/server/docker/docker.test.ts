@@ -14,6 +14,7 @@ import { DockerMetaStore } from "./meta-store"
 import {
   type DockerActionCli,
   DockerActionPayloadSchema,
+  ensureNapcatOnebotTemplate,
   runDockerActionTask,
 } from "./task"
 
@@ -213,6 +214,95 @@ describe("DockerMetaStore", () => {
         displayName: null,
       })
       expect(store.listDisplayNames().size).toBe(0)
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+describe("ensureNapcatOnebotTemplate", () => {
+  it("创建新 NapCat 容器时预写带 HTTP/WS 与随机 Token 的 onebot11.json", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hostdeck-napcat-tpl-"))
+    try {
+      const configDir = path.join(dir, "instances", "3", "config")
+      const created = ensureNapcatOnebotTemplate({
+        image: "mlikiowa/napcat-docker:v4.18.42",
+        name: "napcat-3",
+        volumes: [{ source: configDir, destination: "/app/napcat/config" }],
+      })
+      expect(created).toBe(path.join(configDir, "onebot11.json"))
+      const parsed = JSON.parse(fs.readFileSync(created ?? "", "utf8")) as {
+        network: {
+          httpServers: Array<{
+            name: string
+            enable: boolean
+            host: string
+            port: number
+            token: string
+          }>
+          websocketServers: Array<{
+            name: string
+            enable: boolean
+            host: string
+            port: number
+            token: string
+          }>
+        }
+      }
+      expect(parsed.network.httpServers).toHaveLength(1)
+      expect(parsed.network.httpServers[0]).toMatchObject({
+        name: "hostdeck-http",
+        enable: true,
+        host: "0.0.0.0",
+        port: 3000,
+      })
+      expect(parsed.network.httpServers[0]?.token).toMatch(/^[a-f0-9]{32}$/)
+      expect(parsed.network.websocketServers).toHaveLength(1)
+      expect(parsed.network.websocketServers[0]).toMatchObject({
+        name: "hostdeck-ws",
+        enable: true,
+        host: "0.0.0.0",
+        port: 3001,
+        token: parsed.network.httpServers[0]?.token,
+      })
+
+      // 已存在 onebot11.json 时不覆盖
+      expect(
+        ensureNapcatOnebotTemplate({
+          image: "mlikiowa/napcat-docker:v4.18.42",
+          name: "napcat-3",
+          volumes: [{ source: configDir, destination: "/app/napcat/config" }],
+        })
+      ).toBeNull()
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it("已有 onebot11_*.json 或非 NapCat 容器时不写入模板", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hostdeck-napcat-skip-"))
+    try {
+      const existingDir = path.join(dir, "existing")
+      fs.mkdirSync(existingDir, { recursive: true })
+      fs.writeFileSync(path.join(existingDir, "onebot11_12345.json"), "{}")
+      expect(
+        ensureNapcatOnebotTemplate({
+          image: "mlikiowa/napcat-docker:v4.18.42",
+          name: "napcat-4",
+          volumes: [{ source: existingDir, destination: "/app/napcat/config" }],
+        })
+      ).toBeNull()
+      expect(fs.existsSync(path.join(existingDir, "onebot11.json"))).toBe(false)
+
+      const otherDir = path.join(dir, "other")
+      expect(
+        ensureNapcatOnebotTemplate({
+          image: "nginx:latest",
+          name: "web-1",
+          volumes: [{ source: otherDir, destination: "/app/napcat/config" }],
+        })
+      ).toBeNull()
+      expect(fs.existsSync(otherDir)).toBe(false)
     } finally {
       fs.rmSync(dir, { recursive: true, force: true })
     }

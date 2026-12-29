@@ -219,6 +219,49 @@ describe("NapcatStore 与自动发现", () => {
       expect(store.getSettings("napcat-1").accessToken).toBe("tok1")
       expect(store.getSettings("napcat-2").accessToken).toBe("tok2")
       expect(store.getSettings("napcat-2").aiModelId).toBe("m2")
+
+      // 仅更新 AI 配置时不覆盖自动发现的连接字段（napcat-1 保持 auto-discovered）
+      const aiOnly = store.updateSettings(
+        {
+          aiProviderId: "p1",
+          aiModelId: "m1",
+          aiThinkingLevel: "low",
+          aiSystemPrompt: "你好",
+          autoReplyPrivate: true,
+          autoReplyGroup: false,
+        },
+        "napcat-1"
+      )
+      expect(aiOnly).toEqual({
+        baseUrl: "http://127.0.0.1:3000",
+        wsUrl: "ws://127.0.0.1:3001",
+        accessToken: "tok1",
+        source: "auto-discovered",
+        aiProviderId: "p1",
+        aiModelId: "m1",
+        aiThinkingLevel: "low",
+        aiSystemPrompt: "你好",
+        autoReplyPrivate: true,
+        autoReplyGroup: false,
+      })
+
+      // 仅更新 AI 配置时也不覆盖 napcat-2 已保存的 database 连接字段
+      const aiOnlyDb = store.updateSettings(
+        {
+          aiProviderId: "p2-next",
+          aiModelId: "m2-next",
+          aiThinkingLevel: "",
+          aiSystemPrompt: "",
+          autoReplyPrivate: false,
+          autoReplyGroup: true,
+        },
+        "napcat-2"
+      )
+      expect(aiOnlyDb.source).toBe("database")
+      expect(aiOnlyDb.accessToken).toBe("tok2")
+      expect(aiOnlyDb.baseUrl).toBe("http://127.0.0.1:3002")
+      expect(aiOnlyDb.aiModelId).toBe("m2-next")
+      expect(aiOnlyDb.autoReplyGroup).toBe(true)
     } finally {
       store.close()
       rmSync(dir, { recursive: true, force: true })
