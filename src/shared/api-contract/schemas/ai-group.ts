@@ -229,6 +229,32 @@ export const AiGroupSettingsUpdateSchema = z.object({
 })
 export type AiGroupSettingsUpdate = z.infer<typeof AiGroupSettingsUpdateSchema>
 
+export const AiGroupConsensusItemSchema = z.object({
+  id: z.number().int(),
+  text: z.string(),
+  createdAt: z.number(),
+})
+export type AiGroupConsensusItem = z.infer<typeof AiGroupConsensusItemSchema>
+
+export const AiGroupConsensusCreateSchema = z.object({
+  text: z.string().trim().min(1).max(120),
+})
+export type AiGroupConsensusCreate = z.infer<
+  typeof AiGroupConsensusCreateSchema
+>
+
+export const AiGroupConsensusPathSchema = z.object({
+  consensusId: z.coerce.number().int().positive(),
+})
+
+export const AiGroupConsensusSummarizeResultSchema = z.object({
+  added: z.array(AiGroupConsensusItemSchema),
+  total: z.number().int().nonnegative(),
+})
+export type AiGroupConsensusSummarizeResult = z.infer<
+  typeof AiGroupConsensusSummarizeResultSchema
+>
+
 export const AiGroupOverviewSchema = z.object({
   settings: AiGroupSettingsSchema,
   resolvedModel: AiGroupModelOptionSchema.nullable(),
@@ -236,6 +262,7 @@ export const AiGroupOverviewSchema = z.object({
   personas: z.array(AiGroupPersonaStateSchema),
   messages: z.array(AiGroupMessageSchema),
   memes: z.array(AiGroupMemeSchema),
+  consensus: z.array(AiGroupConsensusItemSchema).default([]),
   isGenerating: z.boolean(),
   lastError: z.string().nullable(),
   lastSkipNote: z.string().nullable(),

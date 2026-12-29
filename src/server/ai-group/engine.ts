@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { logduck } from "@server/common/logduck/client"
 import type {
+  AiGroupConsensusItem,
   AiGroupMeme,
   AiGroupMessage,
   AiGroupMood,
@@ -20,11 +21,13 @@ import {
   type PersonaProfile,
 } from "./personas"
 import {
+  addConsensus,
   applyPersonaTurnUpdate,
   computeActivity,
   getGroupSettings,
   getTodayAiCounts,
   insertMessage,
+  listConsensus,
   listMemes,
   listMessages,
   listPersonaStates,
@@ -387,6 +390,7 @@ ${sceneSection}
     "mood": "开心"|"正常"|"犯困"|"摸鱼"|"烦躁"|"忙碌" (可选),
     "busyReason": "如：在开会/去吃夜宵/打云顶" (可选，留空可省略),
     "learnedAdd": "如果刚才从群里或搜索学到了新知识，记一条短语" (可选),
+    "consensusAdd": "如果刚才出现了群里值得记住的行情/常识共识（如某方案现状基准），记一条简短陈述" (可选),
     "fadedAdd": "如果突然发现某件事忘了，记一条短语" (可选),
     "familiarityDelta": -3到3之间的整数 (可选，聊得投机/互帮才微涨+1~+2，别乱涨)
   }
@@ -396,6 +400,74 @@ ${sceneSection}
 - bubbles 默认 **1 条**（参考你中位 ${profile.medianLen} 字）；遇到需要认真回答的问题或 "high" 时，可拆成 2–3 条短句把关键信息讲清楚。
 - 如果涉及近期动态/你不确定的事实且值得查证，优先返回 \`"action": "search"\` 和精简 \`searchQuery\`（本轮最多搜 1 次，搜完系统会把结果给你，你再用自己口吻回群里并可顺手记进 learnedAdd）。
 - 只有确实帮不上忙、没新信息可贡献、或完全不相关且不想插话时，才 "action": "skip"。`
+}
+
+let lastConsensusMsgCount = 0
+let consensusSummarizing = false
+
+export const formatConsensusPrompt = (
+  items: readonly AiGroupConsensusItem[]
+): string => {
+  if (items.length === 0) return ""
+  return `## 群内默认隐性共识（底层知识库）
+${items.map((i) => `- ${i.text}`).join("\n")}
+使用原则：把上面当作群友之间不言自明的底层常识——**不用专门强调、不要显摆自己懂、不要逐字背诵**，只是发言时自然符合它，避免说出反常识的话。`
+}
+
+/** 从最近群聊记录与点评中异步提炼真正有长期价值的群内隐性共识。 */
+export const summarizeConsensusFromHistory = async (): Promise<{
+  added: AiGroupConsensusItem[]
+  total: number
+}> => {
+  if (consensusSummarizing) {
+    const existing = listConsensus()
+    return { added: [], total: existing.length }
+  }
+  const settings = getGroupSettings()
+  const endpoint = resolveGroupEndpoint(settings.providerId, settings.modelId)
+  if (!endpoint) {
+    const existing = listConsensus()
+    return { added: [], total: existing.length }
+  }
+  consensusSummarizing = true
+  try {
+    const recent = listMessages(200)
+    const chatText = formatHistory(recent, new Map())
+    const notes = formatCoachNotes(recent, 20)
+    const existing = listConsensus(40)
+    const existingText =
+      existing.length > 0 ? existing.map((i) => `- ${i.text}`).join("\n") : "无"
+    const raw = await completeGroupChat({
+      endpoint,
+      systemPrompt:
+        '你负责从群聊历史与备注中提炼「群友默认隐性共识 / 底层常识」（如：圈内当前行情基准、大家已确认的事实与时间线、某个工具的真实特性与常见坑）。只收真正长期有用、能防止群友说出反常识话的干货短句；不要收一次性的闲聊打招呼、不要重复已有共识。严格只输出 JSON：{"items":["短句1","短句2"]}（没有值得新增的就返回 {"items":[]}，最多 5 条）。',
+      userPrompt: `## 已有共识（不要重复）\n${existingText}\n\n## 最近群聊记录\n${chatText}\n\n${notes ? `${notes}\n\n` : ""}请提炼值得沉淀为群内隐性共识的新条目。`,
+    })
+    const parsed = extractJsonObject(raw)
+    const added: AiGroupConsensusItem[] = []
+    if (Array.isArray(parsed?.items)) {
+      for (const item of parsed.items) {
+        if (typeof item !== "string") continue
+        const saved = addConsensus(item)
+        if (saved) added.push(saved)
+      }
+    }
+    lastConsensusMsgCount = recent.length
+    return { added, total: listConsensus().length }
+  } catch (error) {
+    logduck.warn(
+      `[hostdeck] ai-group 共识提炼失败：${error instanceof Error ? error.message : String(error)}`
+    )
+    return { added: [], total: listConsensus().length }
+  } finally {
+    consensusSummarizing = false
+  }
+}
+
+export const maybeAutoSummarizeConsensus = (force = false): void => {
+  const count = listMessages(200).length
+  if (!force && count - lastConsensusMsgCount < 15) return
+  void summarizeConsensusFromHistory()
 }
 
 const formatRelativeAge = (
@@ -790,6 +862,7 @@ const runPersonaTurn = async (params: {
   const history = formatHistory(recent, memesById, profile.id)
   const coachSection = formatCoachNotes(recent)
   const reactionSection = formatReactionFeedback(recent)
+  const consensusSection = formatConsensusPrompt(listConsensus())
   const oldestId = chatOnlyRecent[0]?.id ?? 0
   const recallQuery =
     params.topicHint ||
@@ -810,7 +883,7 @@ const runPersonaTurn = async (params: {
         })
       : ""
   const recallSection = earlierRecall ? `\n\n${earlierRecall}` : ""
-  const coachPromptSection = [coachSection, reactionSection]
+  const coachPromptSection = [consensusSection, coachSection, reactionSection]
     .filter(Boolean)
     .join("\n\n")
   const extraPromptSection = coachPromptSection
@@ -930,6 +1003,9 @@ const runPersonaTurn = async (params: {
       if (typeof su.learnedAdd === "string" && su.learnedAdd.trim()) {
         statePatch.learnedAdd = su.learnedAdd.trim()
       }
+      if (typeof su.consensusAdd === "string" && su.consensusAdd.trim()) {
+        addConsensus(su.consensusAdd.trim())
+      }
       if (typeof su.fadedAdd === "string" && su.fadedAdd.trim()) {
         statePatch.fadedAdd = su.fadedAdd.trim()
       }
@@ -1045,6 +1121,7 @@ const runPersonaTurn = async (params: {
   }
 
   applyPersonaTurnUpdate(profile.id, statePatch, true)
+  maybeAutoSummarizeConsensus(false)
   return true
 }
 

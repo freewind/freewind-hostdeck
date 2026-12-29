@@ -8,7 +8,9 @@ import { ApiPath } from "@shared/api-path"
 import {
   getEngineStatus,
   isHumanGroupActive,
+  maybeAutoSummarizeConsensus,
   scheduleRepliesForUserMessage,
+  summarizeConsensusFromHistory,
   syncAutoChatScheduler,
   triggerGroupRound,
 } from "./engine"
@@ -19,13 +21,16 @@ import {
   resolveVisionEndpoint,
 } from "./llm"
 import {
+  addConsensus,
   clearMessages,
   createMeme,
+  deleteConsensus,
   deleteMeme,
   deleteMessage,
   getGroupSettings,
   getTodayAiCounts,
   insertMessage,
+  listConsensus,
   listMemes,
   listMessages,
   listPersonaStates,
@@ -64,6 +69,7 @@ export const createAiGroupApp = () => {
             personas: listPersonaStates(hour),
             messages,
             memes: listMemes(),
+            consensus: listConsensus(),
             isGenerating: engine.isGenerating,
             lastError: engine.lastError,
             lastSkipNote: engine.lastSkipNote,
@@ -102,6 +108,8 @@ export const createAiGroupApp = () => {
             text,
             replyToId: body.replyToId ?? null,
           })
+          // 收到一条新点评时异步提炼一次群内隐性共识，让关键常识长期留存。
+          maybeAutoSummarizeConsensus(true)
           return c.json({ message, triggered: false }, 201)
         }
         const message = insertMessage({
@@ -233,6 +241,34 @@ export const createAiGroupApp = () => {
       try {
         deleteMeme(params.memeId)
         return c.body(null, 204)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(aiGroupRoutes.addAiGroupConsensus, (c) => {
+      const body = c.req.valid("json")
+      try {
+        const saved = addConsensus(body.text)
+        if (!saved) {
+          return c.json({ message: "该共识已存在或内容过短" }, 400)
+        }
+        return c.json(saved, 201)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(aiGroupRoutes.deleteAiGroupConsensus, (c) => {
+      const params = c.req.valid("param")
+      try {
+        deleteConsensus(params.consensusId)
+        return c.body(null, 204)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(aiGroupRoutes.summarizeAiGroupConsensus, async (c) => {
+      try {
+        return c.json(await summarizeConsensusFromHistory(), 200)
       } catch (error) {
         return respondPublicError(c, error)
       }

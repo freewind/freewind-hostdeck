@@ -12,6 +12,7 @@ import { PublicOperationError } from "@server/common/public-error"
 import { DATA_DIR, SETTINGS_DATABASE_FILE } from "@server/env"
 import type {
   AiGroupActivityStatus,
+  AiGroupConsensusItem,
   AiGroupMeme,
   AiGroupMemeCreate,
   AiGroupMemeUpdate,
@@ -164,6 +165,11 @@ const db = (): DatabaseSync => {
       file_name TEXT NOT NULL,
       mime TEXT NOT NULL DEFAULT 'image/png',
       use_count INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS ai_group_consensus (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      text TEXT NOT NULL UNIQUE,
       created_at INTEGER NOT NULL
     );
   `)
@@ -930,6 +936,61 @@ export const deleteMessage = (messageId: number): void => {
         "UPDATE ai_group_persona_states SET message_count=MAX(0, message_count-1) WHERE persona_id=?"
       )
       .run(row.sender_id)
+  }
+}
+
+export const listConsensus = (limit = 40): AiGroupConsensusItem[] => {
+  const rows = db()
+    .prepare(
+      "SELECT id, text, created_at FROM ai_group_consensus ORDER BY id DESC LIMIT ?"
+    )
+    .all(limit) as Array<{ id: number; text: string; created_at: number }>
+  return rows.map((r) => ({
+    id: r.id,
+    text: r.text,
+    createdAt: r.created_at,
+  }))
+}
+
+export const addConsensus = (rawText: string): AiGroupConsensusItem | null => {
+  const text = rawText.trim().slice(0, 120)
+  if (!text) return null
+  const existing = listConsensus(60)
+  const norm = (s: string) =>
+    s.toLowerCase().replace(/[\s，,。？！?!、:：]/g, "")
+  const normText = norm(text)
+  if (normText.length < 3) return null
+  if (existing.some((item) => norm(item.text) === normText)) return null
+  const now = Date.now()
+  const res = db()
+    .prepare(
+      "INSERT OR IGNORE INTO ai_group_consensus(text, created_at) VALUES (?, ?)"
+    )
+    .run(text, now)
+  if (res.changes === 0) return null
+  // 保持最多 40 条最新共识，防止提示词无限膨胀。
+  const all = db()
+    .prepare("SELECT id FROM ai_group_consensus ORDER BY id DESC")
+    .all() as Array<{ id: number }>
+  if (all.length > 40) {
+    const deleteStmt = db().prepare("DELETE FROM ai_group_consensus WHERE id=?")
+    for (const stale of all.slice(40)) {
+      deleteStmt.run(stale.id)
+    }
+  }
+  return {
+    id: Number(res.lastInsertRowid),
+    text,
+    createdAt: now,
+  }
+}
+
+export const deleteConsensus = (consensusId: number): void => {
+  const res = db()
+    .prepare("DELETE FROM ai_group_consensus WHERE id=?")
+    .run(consensusId)
+  if (res.changes === 0) {
+    throw new PublicOperationError(404, "共识条目不存在")
   }
 }
 

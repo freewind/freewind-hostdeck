@@ -7,6 +7,10 @@ import {
   noContent,
 } from "../openapi"
 import {
+  AiGroupConsensusCreateSchema,
+  AiGroupConsensusItemSchema,
+  AiGroupConsensusPathSchema,
+  AiGroupConsensusSummarizeResultSchema,
   AiGroupMemeAnalyzeRequestSchema,
   AiGroupMemeAnalyzeResponseSchema,
   AiGroupMemeCreateSchema,
@@ -166,6 +170,35 @@ export const aiGroupRoutes = {
     request: { params: AiGroupMemePathSchema },
     responses: {
       204: noContent("已删除梗图"),
+      ...groupErrors,
+    },
+  }),
+  addAiGroupConsensus: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.aiGroupConsensus),
+    summary: "新增一条群内隐性共识（底层常识）",
+    request: { body: jsonBody(AiGroupConsensusCreateSchema) },
+    responses: {
+      201: jsonContent(AiGroupConsensusItemSchema, "已新增共识"),
+      ...groupErrors,
+    },
+  }),
+  deleteAiGroupConsensus: createRoute({
+    method: "delete",
+    path: toOpenApiPath(ApiPath.aiGroupConsensusItem),
+    summary: "删除一条群内隐性共识",
+    request: { params: AiGroupConsensusPathSchema },
+    responses: {
+      204: noContent("已删除共识"),
+      ...groupErrors,
+    },
+  }),
+  summarizeAiGroupConsensus: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.aiGroupConsensusSummarize),
+    summary: "从当前群聊历史与点评中自动总结提炼群内隐性共识",
+    responses: {
+      200: jsonContent(AiGroupConsensusSummarizeResultSchema, "已提炼共识"),
       ...groupErrors,
     },
   }),

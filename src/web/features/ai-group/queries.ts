@@ -1,4 +1,5 @@
 import type {
+  AiGroupConsensusCreate,
   AiGroupMemeCreate,
   AiGroupMemeUpdate,
   AiGroupMessageReaction,
@@ -8,14 +9,17 @@ import type {
   AiGroupTriggerRound,
 } from "@shared/api-contract"
 import {
+  addAiGroupConsensus,
   analyzeAiGroupMeme,
   clearAiGroupMessages,
   createAiGroupMeme,
+  deleteAiGroupConsensus,
   deleteAiGroupMeme,
   deleteAiGroupMessage,
   fetchAiGroupOverview,
   sendAiGroupMessage,
   setAiGroupMessageReaction,
+  summarizeAiGroupConsensus,
   triggerAiGroupRound,
   updateAiGroupMeme,
   updateAiGroupPersona,
@@ -131,6 +135,30 @@ export const useDeleteAiGroupMeme = () => {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (memeId: string) => deleteAiGroupMeme(memeId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: aiGroupKeys.all }),
+  })
+}
+
+export const useAddAiGroupConsensus = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (input: AiGroupConsensusCreate) => addAiGroupConsensus(input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: aiGroupKeys.all }),
+  })
+}
+
+export const useDeleteAiGroupConsensus = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (consensusId: number) => deleteAiGroupConsensus(consensusId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: aiGroupKeys.all }),
+  })
+}
+
+export const useSummarizeAiGroupConsensus = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => summarizeAiGroupConsensus(),
     onSuccess: () => qc.invalidateQueries({ queryKey: aiGroupKeys.all }),
   })
 }

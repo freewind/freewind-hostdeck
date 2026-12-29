@@ -4,6 +4,7 @@ import {
   computeTypingDelayMs,
   describeFamiliarity,
   formatCoachNotes,
+  formatConsensusPrompt,
   formatEarlierRecall,
   formatHistory,
   formatReactionFeedback,
@@ -446,5 +447,15 @@ describe("ai-group personas, pacing, restraint & inline faces", () => {
     ])
     expect(feedback).toContain("👍 阿明：我瞅瞅日志，502确实多")
     expect(feedback).toContain("👎 任我行行行：看官方")
+  })
+
+  it("群内隐性共识格式化为底层知识且提醒不刻意显摆", () => {
+    expect(formatConsensusPrompt([])).toBe("")
+    const out = formatConsensusPrompt([
+      { id: 1, text: "低价bug卡较多，三个Pro不算富哥", createdAt: Date.now() },
+    ])
+    expect(out).toContain("群内默认隐性共识")
+    expect(out).toContain("不用专门强调、不要显摆自己懂")
+    expect(out).toContain("三个Pro不算富哥")
   })
 })

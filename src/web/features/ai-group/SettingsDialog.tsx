@@ -21,11 +21,21 @@ import { Input } from "@freewind-ui/primitives/input"
 import { Label } from "@freewind-ui/primitives/label"
 import { Switch } from "@freewind-ui/primitives/switch"
 import { Textarea } from "@freewind-ui/primitives/textarea"
-import type { AiGroupModelOption, AiGroupSettings } from "@shared/api-contract"
-import { Trash2 } from "lucide-react"
+import type {
+  AiGroupConsensusItem,
+  AiGroupModelOption,
+  AiGroupSettings,
+} from "@shared/api-contract"
+import { Sparkles, Trash2, X } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
-import { useClearAiGroupMessages, useUpdateAiGroupSettings } from "./queries"
+import {
+  useAddAiGroupConsensus,
+  useClearAiGroupMessages,
+  useDeleteAiGroupConsensus,
+  useSummarizeAiGroupConsensus,
+  useUpdateAiGroupSettings,
+} from "./queries"
 
 const SCENE_PRESET_PRIVATE = `当前是「我和 AI 群友的私人交流群」。我知道你们是 AI，不用演陌生冷漠，但也保持真人口语、短句、不写小作文。多分享各自擅长领域里新鲜、随机、有点惊喜感的信息，减少无意义的客套。`
 
@@ -37,6 +47,7 @@ type SettingsDialogProps = {
   settings: AiGroupSettings
   resolvedModel: AiGroupModelOption | null
   models: AiGroupModelOption[]
+  consensus: AiGroupConsensusItem[]
 }
 
 export const SettingsDialog = ({
@@ -45,9 +56,14 @@ export const SettingsDialog = ({
   settings,
   resolvedModel,
   models,
+  consensus,
 }: SettingsDialogProps) => {
   const updateSettings = useUpdateAiGroupSettings()
   const clearMessages = useClearAiGroupMessages()
+  const addConsensusMutation = useAddAiGroupConsensus()
+  const deleteConsensusMutation = useDeleteAiGroupConsensus()
+  const summarizeConsensusMutation = useSummarizeAiGroupConsensus()
+  const [newConsensus, setNewConsensus] = useState("")
   const [sceneEdit, setSceneEdit] = useState<string | null>(null)
   const sceneDraft = sceneEdit ?? settings.scenePrompt
   const [dailyCapEdit, setDailyCapEdit] = useState<string | null>(null)
@@ -91,7 +107,7 @@ export const SettingsDialog = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-h-[85vh] max-w-md overflow-y-auto">
         <DialogHeader>
           <DialogTitle>AI 群聊设置</DialogTitle>
           <DialogDescription>
@@ -250,6 +266,110 @@ export const SettingsDialog = ({
                 }}
               >
                 保存提示词
+              </Button>
+            </div>
+          </div>
+
+          <div className="space-y-1.5 rounded-md border p-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-1">
+              <div>
+                <div className="text-xs font-medium">
+                  群内隐性共识（底层常识，{consensus.length} 条）
+                </div>
+                <div className="text-[11px] text-muted-foreground">
+                  作为底层知识静默注入，不强调不显摆，防止说出反常识的话
+                </div>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 px-2 text-xs"
+                disabled={summarizeConsensusMutation.isPending}
+                onClick={() =>
+                  summarizeConsensusMutation.mutate(undefined, {
+                    onSuccess: (res) =>
+                      toast.success(
+                        res.added.length > 0
+                          ? `新增 ${res.added.length} 条共识（共 ${res.total} 条）`
+                          : "暂无需要新增的共识"
+                      ),
+                    onError: (err) =>
+                      toast.error(
+                        err instanceof Error ? err.message : "总结失败"
+                      ),
+                  })
+                }
+              >
+                <Sparkles className="mr-1 h-3 w-3" />
+                {summarizeConsensusMutation.isPending
+                  ? "总结中…"
+                  : "从历史总结"}
+              </Button>
+            </div>
+            {consensus.length > 0 ? (
+              <div className="max-h-36 space-y-1 overflow-y-auto pt-1">
+                {consensus.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex items-start justify-between gap-2 rounded bg-muted/60 px-2 py-1 text-xs"
+                  >
+                    <span className="leading-relaxed">{item.text}</span>
+                    <button
+                      type="button"
+                      aria-label="删除共识"
+                      className="mt-0.5 shrink-0 text-muted-foreground hover:text-destructive"
+                      onClick={() => deleteConsensusMutation.mutate(item.id)}
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="pt-1 text-[11px] text-muted-foreground">
+                暂无条目，可点右上「从历史总结」自动提炼或手动添加。
+              </div>
+            )}
+            <div className="flex gap-1.5 pt-1">
+              <Input
+                value={newConsensus}
+                onChange={(e) => setNewConsensus(e.target.value)}
+                placeholder="手动补一条群内常识/行情共识…"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && newConsensus.trim()) {
+                    addConsensusMutation.mutate(
+                      { text: newConsensus.trim() },
+                      {
+                        onSuccess: () => setNewConsensus(""),
+                        onError: (err) =>
+                          toast.error(
+                            err instanceof Error ? err.message : "添加失败"
+                          ),
+                      }
+                    )
+                  }
+                }}
+              />
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={
+                  addConsensusMutation.isPending || !newConsensus.trim()
+                }
+                onClick={() =>
+                  addConsensusMutation.mutate(
+                    { text: newConsensus.trim() },
+                    {
+                      onSuccess: () => setNewConsensus(""),
+                      onError: (err) =>
+                        toast.error(
+                          err instanceof Error ? err.message : "添加失败"
+                        ),
+                    }
+                  )
+                }
+              >
+                添加
               </Button>
             </div>
           </div>

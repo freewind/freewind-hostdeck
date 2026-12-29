@@ -1,5 +1,8 @@
 import type {
   ActionResponse,
+  AiGroupConsensusCreate,
+  AiGroupConsensusItem,
+  AiGroupConsensusSummarizeResult,
   AiGroupMeme,
   AiGroupMemeAnalyzeRequest,
   AiGroupMemeAnalyzeResponse,
@@ -118,3 +121,26 @@ export const deleteAiGroupMeme = async (memeId: string): Promise<void> => {
     })
   )
 }
+
+export const addAiGroupConsensus = async (
+  input: AiGroupConsensusCreate
+): Promise<AiGroupConsensusItem> =>
+  unwrapResponse<AiGroupConsensusItem>(
+    await aiGroupApi.api["ai-group"].consensus.$post({ json: input })
+  )
+
+export const deleteAiGroupConsensus = async (
+  consensusId: number
+): Promise<void> => {
+  await unwrapResponse<null>(
+    await aiGroupApi.api["ai-group"].consensus[":consensusId"].$delete({
+      param: { consensusId: String(consensusId) },
+    })
+  )
+}
+
+export const summarizeAiGroupConsensus =
+  async (): Promise<AiGroupConsensusSummarizeResult> =>
+    unwrapResponse<AiGroupConsensusSummarizeResult>(
+      await aiGroupApi.api["ai-group"].consensus.summarize.$post()
+    )

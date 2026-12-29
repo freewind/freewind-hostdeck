@@ -586,6 +586,7 @@ export const AiGroupPage = () => {
         settings={data.settings}
         resolvedModel={data.resolvedModel}
         models={data.models}
+        consensus={data.consensus}
       />
 
       <Dialog
