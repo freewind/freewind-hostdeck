@@ -681,7 +681,7 @@ export const incrementMemeUseCount = (memeId: string): void => {
 
 type MessageRow = {
   id: number
-  sender_type: "user" | "ai" | "system"
+  sender_type: "user" | "ai" | "system" | "coach"
   sender_id: string
   sender_name: string
   text: string
@@ -721,7 +721,7 @@ export const listMessages = (limit = 200): AiGroupMessage[] => {
 }
 
 export const insertMessage = (params: {
-  senderType: "user" | "ai" | "system"
+  senderType: "user" | "ai" | "system" | "coach"
   senderId: string
   senderName: string
   text: string
@@ -869,7 +869,7 @@ export const searchEarlierMessages = (params: {
   const otherRows = db()
     .prepare(
       `SELECT * FROM ai_group_messages
-       WHERE id < ? AND sender_id != ? AND sender_type != 'system' AND (${likeClause})
+       WHERE id < ? AND sender_id != ? AND sender_type NOT IN ('system', 'coach') AND (${likeClause})
        ORDER BY id DESC LIMIT ?`
     )
     .all(

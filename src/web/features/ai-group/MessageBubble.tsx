@@ -57,6 +57,26 @@ export const MessageBubble = ({
     )
   }
 
+  if (message.senderType === "coach") {
+    return (
+      <div className="mx-2 my-3 rounded-lg border border-dashed border-amber-500/60 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
+        <div className="mb-0.5 flex items-center justify-between gap-2 text-[10px] font-medium opacity-80">
+          <span>场外点评 · 仅用于改进气氛与角色表现（不当聊天回复）</span>
+          <span>{formatTime(message.ts)}</span>
+        </div>
+        {replyTarget ? (
+          <div className="mb-1 truncate border-l-2 border-amber-500/50 pl-2 text-[11px] opacity-80">
+            针对 #{replyTarget.id} {replyTarget.senderName}：
+            {replyTarget.text || replyTarget.meme?.label || "消息"}
+          </div>
+        ) : null}
+        <div className="whitespace-pre-wrap break-words leading-relaxed">
+          {message.text}
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div
       className={cn(

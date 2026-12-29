@@ -27,6 +27,7 @@ import { cn } from "cn"
 import {
   AlertCircle,
   ImagePlus,
+  MessageSquareWarning,
   Send,
   Settings,
   Sparkles,
@@ -125,6 +126,7 @@ export const AiGroupPage = () => {
   const [replyTo, setReplyTo] = useState<AiGroupMessage | null>(null)
   const [pendingMeme, setPendingMeme] = useState<AiGroupMeme | null>(null)
   const [mentionedIds, setMentionedIds] = useState<string[]>([])
+  const [coachMode, setCoachMode] = useState(false)
   const [memeOpen, setMemeOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [rosterOpen, setRosterOpen] = useState(false)
@@ -171,13 +173,14 @@ export const AiGroupPage = () => {
 
   const handleSend = () => {
     const trimmed = text.trim()
-    if (!trimmed && !pendingMeme) return
+    if (!trimmed && (coachMode || !pendingMeme)) return
     sendMutation.mutate(
       {
         text: trimmed,
         replyToId: replyTo?.id ?? null,
-        memeId: pendingMeme?.id ?? null,
-        mentionPersonaIds: mentionedIds,
+        memeId: coachMode ? null : (pendingMeme?.id ?? null),
+        mentionPersonaIds: coachMode ? [] : mentionedIds,
+        isCoachNote: coachMode,
       },
       {
         onSuccess: () => {
@@ -185,6 +188,10 @@ export const AiGroupPage = () => {
           setReplyTo(null)
           setPendingMeme(null)
           setMentionedIds([])
+          if (coachMode) {
+            setCoachMode(false)
+            toast.success("场外点评已标记，后续轮次会参考改进")
+          }
         },
         onError: (err) =>
           toast.error(err instanceof Error ? err.message : "发送失败"),
@@ -422,9 +429,27 @@ export const AiGroupPage = () => {
 
             <div className="flex items-end gap-2">
               <Button
+                variant={coachMode ? "default" : "outline"}
+                size="sm"
+                className={cn(
+                  "h-9 shrink-0 px-2.5 text-xs",
+                  coachMode && "bg-amber-600 text-white hover:bg-amber-600/90"
+                )}
+                aria-pressed={coachMode}
+                title="切换为场外点评模式（标记气氛/哪里该改进，AI 会参考调整，不会当聊天回复）"
+                onClick={() => {
+                  setCoachMode((prev) => !prev)
+                  inputRef.current?.focus()
+                }}
+              >
+                <MessageSquareWarning className="mr-1 h-3.5 w-3.5" />
+                点评
+              </Button>
+              <Button
                 variant="outline"
                 size="icon-md"
                 aria-label="选择或上传梗图"
+                disabled={coachMode}
                 onClick={() => setMemeOpen(true)}
               >
                 <ImagePlus className="h-4 w-4" />
@@ -435,15 +460,23 @@ export const AiGroupPage = () => {
                 onChange={(e) => setText(e.target.value)}
                 onKeyDown={handleKeyDown}
                 rows={1}
-                placeholder="发句话试试，点群友名字可 @TA，Enter 发送"
-                className="max-h-28 flex-1 resize-none"
+                placeholder={
+                  coachMode
+                    ? "写一句场外点评：如「这里应该多来一两个懂行的人聊聊体感，别敷衍一句冷场」"
+                    : "发句话试试，点群友名字可 @TA，Enter 发送"
+                }
+                className={cn(
+                  "max-h-28 flex-1 resize-none",
+                  coachMode && "border-amber-500/60"
+                )}
               />
               <Button
                 disabled={
-                  sendMutation.isPending || (!text.trim() && !pendingMeme)
+                  sendMutation.isPending ||
+                  (!text.trim() && (coachMode || !pendingMeme))
                 }
                 onClick={handleSend}
-                aria-label="发送"
+                aria-label={coachMode ? "提交点评" : "发送"}
               >
                 <Send className="h-4 w-4" />
               </Button>

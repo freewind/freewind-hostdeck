@@ -160,7 +160,7 @@ export const AiGroupMemePathSchema = z.object({
 
 export const AiGroupMessageSchema = z.object({
   id: z.number().int(),
-  senderType: z.enum(["user", "ai", "system"]),
+  senderType: z.enum(["user", "ai", "system", "coach"]),
   senderId: z.string(),
   senderName: z.string(),
   text: z.string(),
@@ -239,6 +239,8 @@ export const AiGroupSendMessageSchema = z.object({
   replyToId: z.number().int().nullable().optional(),
   memeId: z.string().max(64).nullable().optional(),
   mentionPersonaIds: z.array(z.string().min(1).max(64)).max(10).optional(),
+  /** 为 true 时作为「场外点评」记录，仅用于改进气氛与角色表现，不会触发普通接话。 */
+  isCoachNote: z.boolean().optional(),
 })
 export type AiGroupSendMessage = z.infer<typeof AiGroupSendMessageSchema>
 

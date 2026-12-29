@@ -81,8 +81,26 @@ export const createAiGroupApp = () => {
       try {
         const text = body.text.trim()
         const memeId = body.memeId ?? null
-        if (!text && !memeId) {
-          return c.json({ message: "消息和梗图不能同时为空" }, 400)
+        const isCoachNote = Boolean(body.isCoachNote)
+        if (!text && (isCoachNote || !memeId)) {
+          return c.json(
+            {
+              message: isCoachNote
+                ? "点评内容不能为空"
+                : "消息和梗图不能同时为空",
+            },
+            400
+          )
+        }
+        if (isCoachNote) {
+          const message = insertMessage({
+            senderType: "coach",
+            senderId: "coach",
+            senderName: "场外点评",
+            text,
+            replyToId: body.replyToId ?? null,
+          })
+          return c.json({ message, triggered: false }, 201)
         }
         const message = insertMessage({
           senderType: "user",

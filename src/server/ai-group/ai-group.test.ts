@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import {
   computeTypingDelayMs,
   describeFamiliarity,
+  formatCoachNotes,
   formatEarlierRecall,
   formatHistory,
   isHumanGroupActive,
@@ -289,5 +290,45 @@ describe("ai-group personas, pacing, restraint & inline faces", () => {
     expect(recall).toContain("Kevin(你自己): 香港卡得走线下")
     expect(recall).toContain("别人以前说过的话：")
     expect(recall).toContain("阿明: 昨晚502占了一大半")
+  })
+
+  it("场外点评消息独立注入 Prompt，不混入普通聊天记录也不计入真人热聊", () => {
+    const now = Date.now()
+    const msgs = [
+      {
+        id: 1,
+        senderType: "user" as const,
+        senderId: "me",
+        senderName: "我",
+        text: "这两天gemini怎么没重置了",
+        replyToId: null,
+        memeId: null,
+        meme: null,
+        burstId: null,
+        thought: null,
+        ts: now - 60_000,
+      },
+      {
+        id: 2,
+        senderType: "coach" as const,
+        senderId: "coach",
+        senderName: "场外点评",
+        text: "这里可以多来 1–2 个懂行的人聊聊各自体感，别冷场",
+        replyToId: 1,
+        memeId: null,
+        meme: null,
+        burstId: null,
+        thought: null,
+        ts: now - 30_000,
+      },
+    ]
+    const history = formatHistory(msgs, new Map())
+    expect(history).not.toContain("场外点评")
+    expect(history).not.toContain("别冷场")
+    const notes = formatCoachNotes(msgs)
+    expect(notes).toContain("群主最近的场外点评")
+    expect(notes).toContain("针对 #1 我")
+    expect(notes).toContain("这里可以多来 1–2 个懂行的人聊聊各自体感")
+    expect(isHumanGroupActive(msgs, now)).toBe(false)
   })
 })
