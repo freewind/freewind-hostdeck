@@ -736,18 +736,6 @@ export const App = () => {
     })
   }
 
-  const selectNapcatInstance = (instance: string): void => {
-    void navigate({
-      to: ".",
-      replace: true,
-      search: (prev: AppSearch) => ({
-        ...prev,
-        feature: "napcat",
-        napcatInstance: instance.trim() || undefined,
-      }),
-    })
-  }
-
   return (
     <div className="flex h-svh w-full overflow-hidden">
       <div className="min-h-0 min-w-0 flex-1 overflow-hidden [contain:layout]">
@@ -1009,7 +997,6 @@ export const App = () => {
                         <NapcatPage
                           key={effectiveScopedHostId}
                           instance={napcatInstance}
-                          onSelectInstance={selectNapcatInstance}
                           onOpenDocker={() => selectFeature("docker")}
                         />
                       ) : null}
