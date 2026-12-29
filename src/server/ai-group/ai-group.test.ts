@@ -6,6 +6,7 @@ import {
   formatCoachNotes,
   formatEarlierRecall,
   formatHistory,
+  formatSearchResults,
   isHumanGroupActive,
   limitBubblesByInterest,
   shouldAllowBigMeme,
@@ -330,5 +331,30 @@ describe("ai-group personas, pacing, restraint & inline faces", () => {
     expect(notes).toContain("针对 #1 我")
     expect(notes).toContain("这里可以多来 1–2 个懂行的人聊聊各自体感")
     expect(isHumanGroupActive(msgs, now)).toBe(false)
+  })
+
+  it("联网搜索结果格式化保留日期与摘要，空结果提醒诚实不编造", () => {
+    const empty = formatSearchResults({
+      query: "gemini 重置",
+      hits: [],
+      error: "超时",
+    })
+    expect(empty).toContain("没搜到靠谱结果")
+    expect(empty).toContain("别编造")
+
+    const filled = formatSearchResults({
+      query: "gemini 圣诞 重置",
+      hits: [
+        {
+          title: "Gemini 圣诞节限额重置公告",
+          url: "https://example.com",
+          snippet: "12月25日临时重置一次",
+          publishedAt: "2026-12-25",
+        },
+      ],
+    })
+    expect(filled).toContain("Gemini 圣诞节限额重置公告")
+    expect(filled).toContain("2026-12-25")
+    expect(filled).toContain("12月25日临时重置一次")
   })
 })

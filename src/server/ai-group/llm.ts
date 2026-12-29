@@ -257,6 +257,111 @@ export const analyzeMemeWithVision = async (params: {
   }
 }
 
+export type WebSearchHit = {
+  title: string
+  url: string
+  snippet: string
+  publishedAt?: string
+}
+
+const DEEPSEEK_SEARCH_URL = "https://api.deepseek.com/v1/tools/search"
+
+const resolveDeepSeekSearchKey = (): string | null => {
+  const modelsPath = path.join(PI_AGENT_DIR, "models.json")
+  let raw: unknown
+  try {
+    raw = JSON.parse(readFileSync(modelsPath, "utf8"))
+  } catch {
+    return null
+  }
+  const providers = (raw as { providers?: unknown }).providers
+  if (!providers || typeof providers !== "object") return null
+  for (const entryRaw of Object.values(providers as Record<string, unknown>)) {
+    if (!entryRaw || typeof entryRaw !== "object") continue
+    const entry = entryRaw as { baseUrl?: unknown; apiKey?: unknown }
+    const baseUrl = pickString(entry.baseUrl)
+    const apiKey = pickString(entry.apiKey)
+    if (
+      baseUrl.includes("api.deepseek.com") &&
+      apiKey.length > 0 &&
+      !apiKey.startsWith("!")
+    ) {
+      return apiKey
+    }
+  }
+  return null
+}
+
+/** 轻量调用 DeepSeek 网页搜索（不打印 key，失败返回空数组并附上说明）。 */
+export const searchWebForGroup = async (params: {
+  query: string
+  count?: number
+}): Promise<{ hits: WebSearchHit[]; error: string | null }> => {
+  const apiKey = resolveDeepSeekSearchKey()
+  if (!apiKey) {
+    return {
+      hits: [],
+      error: "Pi models.json 未配置可用的 api.deepseek.com 搜索密钥",
+    }
+  }
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 18_000)
+  try {
+    const response = await fetch(DEEPSEEK_SEARCH_URL, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      signal: controller.signal,
+      body: JSON.stringify({
+        query: params.query.trim().slice(0, 120),
+        count: params.count ?? 5,
+      }),
+    })
+    if (!response.ok) {
+      return { hits: [], error: `搜索接口 HTTP ${response.status}` }
+    }
+    const data = (await response.json()) as { results?: unknown }
+    const results = Array.isArray(data.results) ? data.results : []
+    const hits: WebSearchHit[] = results
+      .map((item) => {
+        if (!item || typeof item !== "object") return null
+        const obj = item as Record<string, unknown>
+        const title = pickString(obj.title)
+        const url = pickString(obj.url)
+        const snippet = pickString(
+          obj.snippet ?? obj.summary ?? obj.content ?? obj.description
+        ).slice(0, 220)
+        const publishedAt = pickString(
+          obj.date ?? obj.published_at ?? obj.publish_time
+        )
+        if (!title && !snippet) return null
+        return {
+          title: title || url || "无标题",
+          url,
+          snippet,
+          ...(publishedAt ? { publishedAt } : {}),
+        }
+      })
+      .filter((x): x is WebSearchHit => x !== null)
+      .slice(0, 5)
+    return { hits, error: null }
+  } catch (error) {
+    return {
+      hits: [],
+      error:
+        (error as Error)?.name === "AbortError"
+          ? "搜索超时"
+          : error instanceof Error
+            ? error.message
+            : String(error),
+    }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 /** 轻量级单轮对话调用（无工具、非 coding agent），专为高并发低延迟群聊设计。 */
 export const completeGroupChat = async (params: {
   endpoint: ResolvedEndpoint

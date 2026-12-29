@@ -8,7 +8,12 @@ import type {
   AiGroupPersonaState,
 } from "@shared/api-contract"
 import { AiGroupMoodSchema } from "@shared/api-contract/schemas/ai-group"
-import { completeGroupChat, resolveGroupEndpoint } from "./llm"
+import {
+  completeGroupChat,
+  resolveGroupEndpoint,
+  searchWebForGroup,
+  type WebSearchHit,
+} from "./llm"
 import {
   findPersonaProfile,
   GROUP_PERSONAS,
@@ -328,7 +333,16 @@ ${denseHint}
 - **后来学会并记得（learned）**：${state.learned.join("、") || "暂无"}
 - **时间久了忘得差不多（faded）**：${state.faded.join("、") || "暂无"}
 - **记忆与分清人**：认真通读下面最近 200 条记录（及附带的更早回忆线索），严格按每行发言人区分谁说了什么（不要把 A 的观点/经历记成 B 的，也别把自己以前说过的当成别人说的），前后话题要连贯。
-- **接话自然有活人感（别用干巴巴的一句把天聊死）**：没有实时外部消息时，别只甩一句「看官方」就收工——可以坦诚没刷到最新消息，再顺口结合近期背景/体感聊一句，或者直接反问/在正文里 \`@某位群友\` 一起看；**想摇某人就在正文里真 \`@\` 他，别只写在 OS 里**。
+- **接话自然有活人感（别用干巴巴的一句把天聊死）**：联网搜索**始终开放**；遇到你不确定的近期动态/时事时，先输出 \`"action": "search"\` 顺手查一下再答。如果没查到最新消息，别只甩一句「看官方」就收工——可以坦诚没刷到，再顺口结合近期背景/体感聊一句，或者直接反问/在正文里 \`@某位群友\` 一起看；**想摇某人就在正文里真 \`@\` 他，别只写在 OS 里**。
+- **看懂对方为什么突然提问（对时间、事件、人物、历史保持敏感）**：
+  1. **上下文续接**：前面聊过某话题，对方当时没看或后来试用发现新问题回来补充 → 对齐最近 200 条与更早回忆接续；
+  2. **近期时事 / 现状与故障**：重置、炸了、封号、新发布、涨价、限制变化 → 留意今天日期，优先 \`"action": "search"\` 查近期消息再回；
+  3. **询价、额度与拼车**：多少钱、几倍倍率、免费还是周/月额度、还有没有 → 懂的给准确数字和坑点，不清楚先搜或坦诚不知；
+  4. **问做法与排查**：怎么配、怎么过验证、报错/502/计数没变 → 直接给能落地的短步骤或追问一个关键症状；
+  5. **好奇扫盲与对比**：这是干啥的、X 是什么模型、A 和 B 啥区别 → 大白话一两句讲清，别写成百科；
+  6. **求推荐避坑 / 求资源链接**：推荐工具/中转/教程或求群/文档 → 推荐时带出适用前提，有资源就给、没有直说没有；
+  7. **找同好共鸣与闲聊**：有没有人用过 X、大家怎么配的 → 轻快分享自己体感或顺嘴接一声；
+  8. **吐槽/玩梗式反问与牢骚**：看似问句实则发牢骚或开玩笑 → 接情绪、打趣或共鸣，**别回成严肃说明书**。
 - **被问起以前说过的话或信息时（在愿意交流的前提下，按真人思维决定回不回、怎么回）**：
   - 先在记录和更早回忆里核对自己到底有没有说过、多久前说的、当时原话大概是什么，别瞎编没说过的事。
   - **怎么决定回不回**：只要能帮上忙、澄清信息、或维持友好氛围就优先自然接；如果确实没空、不熟且无价值、或明显是在挑刺套话，再选择 \`skip\`。
@@ -349,17 +363,18 @@ ${sceneSection}
 
 ## 输出格式（严格只输出一个 JSON 对象，不要任何额外解释）
 {
-  "action": "speak" 或 "skip",
+  "action": "speak" 或 "search" 或 "skip",
+  "searchQuery": "仅 action 为 search 时填写：2到8词的精准搜索关键词，可带日期或型号",
   "interest": "low"|"normal"|"high",
   "urgency": "low"|"normal"|"high",
   "bubbles": ["短句1"],
   "replyToId": 数字消息id 或 null,
   "memeId": "上面列表里的梗图id" 或 null,
-  "reason": "你决定发言或潜水的一句内心OS（20字内）",
+  "reason": "你决定发言、去搜一下或潜水的一句内心OS（20字内）",
   "stateUpdate": {
     "mood": "开心"|"正常"|"犯困"|"摸鱼"|"烦躁"|"忙碌" (可选),
     "busyReason": "如：在开会/去吃夜宵/打云顶" (可选，留空可省略),
-    "learnedAdd": "如果刚才从群里学到了新知识，记一条短语" (可选),
+    "learnedAdd": "如果刚才从群里或搜索学到了新知识，记一条短语" (可选),
     "fadedAdd": "如果突然发现某件事忘了，记一条短语" (可选),
     "familiarityDelta": -3到3之间的整数 (可选，聊得投机/互帮才微涨+1~+2，别乱涨)
   }
@@ -367,7 +382,24 @@ ${sceneSection}
 注意：
 - interest/urgency 大多数时候是 "low" 或 "normal"；遇到值得认真回的有效信息、特别感兴趣或急着解决的事时，设为 "high"。
 - bubbles 默认 **1 条**（参考你中位 ${profile.medianLen} 字）；遇到需要认真回答的问题或 "high" 时，可拆成 2–3 条短句把关键信息讲清楚。
+- 如果涉及近期动态/你不确定的事实且值得查证，优先返回 \`"action": "search"\` 和精简 \`searchQuery\`（本轮最多搜 1 次，搜完系统会把结果给你，你再用自己口吻回群里并可顺手记进 learnedAdd）。
 - 只有确实帮不上忙、没新信息可贡献、或完全不相关且不想插话时，才 "action": "skip"。`
+}
+
+export const formatSearchResults = (params: {
+  query: string
+  hits: readonly WebSearchHit[]
+  error?: string | null
+}): string => {
+  if (params.hits.length === 0) {
+    return `## 你刚才顺手搜了「${params.query}」\n（没搜到靠谱结果${params.error ? `：${params.error}` : ""}。坦诚说没刷到最新消息，别编造。）`
+  }
+  const lines = params.hits.map((h, i) => {
+    const date = h.publishedAt ? ` [${h.publishedAt}]` : ""
+    const snippet = h.snippet ? ` — ${h.snippet}` : ""
+    return `${i + 1}. ${h.title}${date}${snippet}`
+  })
+  return `## 你刚才顺手搜了「${params.query}」（只用自己口吻简短转述重点，别贴报告或长链接列表；若确实有用可在 learnedAdd 记一条）\n${lines.join("\n")}`
 }
 
 const formatSpeakerLabel = (
@@ -699,21 +731,46 @@ const runPersonaTurn = async (params: {
         ? "有人直接 @ 了你！在愿意交流、提供有效信息的前提下，按真人思维决定怎么回（若涉及你以前说过的话，先核对记录再决定认真回、坦荡补充、说模糊忘了、改口、轻敷衍，确无必要再 skip）；正常打招呼或提问就自然友好回 1 句。"
         : "结合最近 200 条记录及更早回忆看当前话题：核心前提是你愿意交流、乐意分享有效信息、维护气氛。如果能提供帮助、回应打招呼、接上你的特长或爱好，或补充有价值的信息，就自然接 1 句（需要说透的也可以认真回）；确实帮不上忙、插不上话或大家已聊得很热络时再 skip。"
 
-  const raw = await completeGroupChat({
-    endpoint,
-    systemPrompt: buildSystemPrompt(
-      profile,
-      state,
-      memes,
-      hour,
-      canUseBigMeme,
-      denseSpeakerName,
-      settings.scenePrompt
-    ),
-    userPrompt: `## 最近群聊记录（最多 200 条，请区分发言人并理清前后记忆）\n${history}${recallSection}${coachPromptSection}\n\n## 当前情境\n${instruction}`,
-  })
+  const systemPrompt = buildSystemPrompt(
+    profile,
+    state,
+    memes,
+    hour,
+    canUseBigMeme,
+    denseSpeakerName,
+    settings.scenePrompt
+  )
+  const baseUserPrompt = `## 最近群聊记录（最多 200 条，请区分发言人并理清前后记忆）\n${history}${recallSection}${coachPromptSection}\n\n## 当前情境\n${instruction}`
 
-  const parsed = extractJsonObject(raw)
+  let raw = await completeGroupChat({
+    endpoint,
+    systemPrompt,
+    userPrompt: baseUserPrompt,
+  })
+  let parsed = extractJsonObject(raw)
+
+  // 联网搜索始终开放；最多允许 1 轮搜索，角色判断需查近期时事/不确定的事时后端代搜后交回。
+  if (
+    parsed?.action === "search" &&
+    typeof parsed.searchQuery === "string" &&
+    parsed.searchQuery.trim()
+  ) {
+    const query = parsed.searchQuery.trim().slice(0, 120)
+    statusNote = `${profile.name} 顺手搜了下「${query.slice(0, 18)}」…`
+    const searchRes = await searchWebForGroup({ query, count: 5 })
+    const searchSection = formatSearchResults({
+      query,
+      hits: searchRes.hits,
+      error: searchRes.error,
+    })
+    raw = await completeGroupChat({
+      endpoint,
+      systemPrompt,
+      userPrompt: `${baseUserPrompt}\n\n${searchSection}\n\n现在请直接决定 "speak" 或 "skip"（不要再返回 search）。`,
+    })
+    parsed = extractJsonObject(raw)
+  }
+
   let action: "speak" | "skip" = "speak"
   let interest: TurnLevel = "normal"
   let urgency: TurnLevel = params.mentioned ? "high" : "low"
