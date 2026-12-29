@@ -54,7 +54,10 @@ import { AI_ASSISTANT_THINKING_LEVELS } from "@shared/api-contract/schemas/ai-as
 import { getActiveHostId, subscribeActiveHostId } from "@shared/client-api"
 import { HOST_URL_PARAM, LOCAL_HOST_ID } from "@shared/hosts"
 import { useIsFetching, useQueryClient } from "@tanstack/react-query"
-import { useResolveActiveHostUrl } from "@web/hooks/use-active-host-url"
+import {
+  resolveLoopbackHostUrl,
+  useResolveActiveHostUrl,
+} from "@web/hooks/use-active-host-url"
 import {
   Bot,
   Container,
@@ -70,6 +73,8 @@ import {
   X,
 } from "lucide-react"
 import {
+  type ReactNode,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -144,21 +149,43 @@ const isHttpUrl = (value: string | null | undefined): value is string =>
 
 export const NapcatInstanceColumn = ({
   instance,
+  hostId,
+  hostLabel,
+  hostAddress,
   focused = false,
   onOpenDocker,
+  onRemove,
+  headerSlot,
 }: {
   instance: NapcatInstance
+  hostId?: string
+  hostLabel?: string
+  hostAddress?: string | null
   focused?: boolean
   onOpenDocker?: () => void
+  onRemove?: () => void
+  headerSlot?: ReactNode
 }) => {
   const instanceName = instance.name
   const columnRef = useRef<HTMLDivElement | null>(null)
   const qc = useQueryClient()
-  const resolveHostUrl = useResolveActiveHostUrl()
-  const activeHostId = useSyncExternalStore(
+  const resolveActiveHostUrl = useResolveActiveHostUrl()
+  const globalActiveHostId = useSyncExternalStore(
     subscribeActiveHostId,
     getActiveHostId,
     () => LOCAL_HOST_ID
+  )
+  const effectiveHostId = hostId ?? globalActiveHostId
+  const resolveHostUrl = useCallback(
+    (rawUrl: string) =>
+      hostId
+        ? resolveLoopbackHostUrl(
+            rawUrl,
+            hostAddress ||
+              (typeof window !== "undefined" ? window.location.hostname : null)
+          )
+        : resolveActiveHostUrl(rawUrl),
+    [hostId, hostAddress, resolveActiveHostUrl]
   )
 
   useEffect(() => {
@@ -171,13 +198,13 @@ export const NapcatInstanceColumn = ({
   }, [focused])
 
   const fetchingCount = useIsFetching({
-    queryKey: napcatKeys.instanceAll(instanceName),
+    queryKey: napcatKeys.instanceAll(instanceName, hostId),
   })
-  const statusQuery = useNapcatStatus(instanceName)
+  const statusQuery = useNapcatStatus(instanceName, hostId)
   const connected = statusQuery.data?.connected === true
   const selfId = statusQuery.data?.selfId ?? null
-  const contactsQuery = useNapcatContacts(instanceName, connected)
-  const settingsQuery = useNapcatSettings(instanceName, true)
+  const contactsQuery = useNapcatContacts(instanceName, connected, hostId)
+  const settingsQuery = useNapcatSettings(instanceName, true, hostId)
 
   const [selected, setSelected] = useState<SelectedTarget | null>(null)
   const [draft, setDraft] = useState("")
@@ -186,8 +213,8 @@ export const NapcatInstanceColumn = ({
   const [manualId, setManualId] = useState("")
 
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const piModelsQuery = useNapcatPiModels(settingsOpen)
-  const personasQuery = useNapcatAiPersonas(settingsOpen)
+  const piModelsQuery = useNapcatPiModels(settingsOpen, hostId)
+  const personasQuery = useNapcatAiPersonas(settingsOpen, hostId)
   const [baseUrlInput, setBaseUrlInput] = useState("")
   const [wsUrlInput, setWsUrlInput] = useState("")
   const [tokenInput, setTokenInput] = useState("")
@@ -203,9 +230,9 @@ export const NapcatInstanceColumn = ({
   const [autoReplyPrivateInput, setAutoReplyPrivateInput] = useState(false)
   const [autoReplyGroupInput, setAutoReplyGroupInput] = useState(false)
 
-  const updateSettings = useUpdateNapcatSettings(instanceName)
-  const enableAutoLogin = useEnableNapcatAutoLogin(instanceName)
-  const sendMutation = useSendNapcatMessage(instanceName)
+  const updateSettings = useUpdateNapcatSettings(instanceName, hostId)
+  const enableAutoLogin = useEnableNapcatAutoLogin(instanceName, hostId)
+  const sendMutation = useSendNapcatMessage(instanceName, hostId)
 
   const messagesQuery = useNapcatMessages(
     instanceName,
@@ -215,7 +242,8 @@ export const NapcatInstanceColumn = ({
       targetId: selected?.targetId ?? "",
       count: 30,
     },
-    connected && selected !== null
+    connected && selected !== null,
+    hostId
   )
 
   const contactOptions = useMemo<ContactOption[]>(() => {
@@ -401,7 +429,7 @@ export const NapcatInstanceColumn = ({
 
   const refreshInstance = () => {
     void qc.invalidateQueries({
-      queryKey: napcatKeys.instanceAll(instanceName),
+      queryKey: napcatKeys.instanceAll(instanceName, hostId),
     })
   }
 
@@ -414,13 +442,14 @@ export const NapcatInstanceColumn = ({
   const oneBotHref = isHttpUrl(rawOneBotUrl)
     ? resolveHostUrl(rawOneBotUrl)
     : null
-  const urlId = `napcat-url-${instanceName}`
-  const wsUrlId = `napcat-ws-url-${instanceName}`
-  const tokenId = `napcat-token-${instanceName}`
-  const autoPrivateId = `napcat-auto-private-${instanceName}`
-  const autoGroupId = `napcat-auto-group-${instanceName}`
-  const promptId = `napcat-system-prompt-${instanceName}`
-  const manualInputId = `napcat-manual-id-${instanceName}`
+  const idPrefix = hostId ? `${hostId}-` : ""
+  const urlId = `napcat-url-${idPrefix}${instanceName}`
+  const wsUrlId = `napcat-ws-url-${idPrefix}${instanceName}`
+  const tokenId = `napcat-token-${idPrefix}${instanceName}`
+  const autoPrivateId = `napcat-auto-private-${idPrefix}${instanceName}`
+  const autoGroupId = `napcat-auto-group-${idPrefix}${instanceName}`
+  const promptId = `napcat-system-prompt-${idPrefix}${instanceName}`
+  const manualInputId = `napcat-manual-id-${idPrefix}${instanceName}`
 
   return (
     <Card
@@ -511,7 +540,7 @@ export const NapcatInstanceColumn = ({
                   <DropdownMenuItem
                     render={
                       <a
-                        href={buildHostFeatureHref("docker", activeHostId)}
+                        href={buildHostFeatureHref("docker", effectiveHostId)}
                         target="_blank"
                         rel="noreferrer"
                       />
@@ -524,7 +553,10 @@ export const NapcatInstanceColumn = ({
                   <DropdownMenuItem
                     render={
                       <a
-                        href={buildHostFeatureHref("ai-personas", activeHostId)}
+                        href={buildHostFeatureHref(
+                          "ai-personas",
+                          effectiveHostId
+                        )}
                         target="_blank"
                         rel="noreferrer"
                       />
@@ -537,7 +569,7 @@ export const NapcatInstanceColumn = ({
                   <DropdownMenuItem
                     render={
                       <a
-                        href={buildHostFeatureHref("pi", activeHostId)}
+                        href={buildHostFeatureHref("pi", effectiveHostId)}
                         target="_blank"
                         rel="noreferrer"
                       />
@@ -569,10 +601,28 @@ export const NapcatInstanceColumn = ({
             >
               <RefreshCw className={fetchingCount > 0 ? "animate-spin" : ""} />
             </Button>
+            {onRemove ? (
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                aria-label={`移除 ${hostLabel ? `${hostLabel} ` : ""}${instanceName}`}
+                title="从当前编排页移除"
+                onClick={onRemove}
+              >
+                <X />
+              </Button>
+            ) : null}
           </div>
         </div>
 
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          {hostLabel ? (
+            <Badge variant="outline" className="max-w-full truncate">
+              <Server className="size-3 shrink-0" />
+              <span className="truncate">{hostLabel}</span>
+            </Badge>
+          ) : null}
+          {headerSlot}
           {statusQuery.data ? (
             <Badge
               variant={connected ? "default" : "destructive"}
@@ -946,8 +996,9 @@ export const NapcatInstanceColumn = ({
               />
               <div className="flex flex-wrap items-center justify-end gap-1.5">
                 <NapcatAiSuggestPopover
-                  key={`${selected.type}:${selected.targetId}`}
+                  key={`${effectiveHostId}:${selected.type}:${selected.targetId}`}
                   instanceName={instanceName}
+                  hostId={hostId}
                   type={selected.type}
                   targetId={selected.targetId}
                   disabled={

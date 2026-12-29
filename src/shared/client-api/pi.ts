@@ -28,6 +28,17 @@ import type { Execution } from "./execution"
 import { runExecution } from "./execution"
 
 const piApi = createDomainClient<"pi">()
+const scopedPiApis = new Map<string, typeof piApi>()
+
+const getPiApi = (hostId?: string) => {
+  if (!hostId) return piApi
+  let client = scopedPiApis.get(hostId)
+  if (!client) {
+    client = createDomainClient<"pi">(hostId)
+    scopedPiApis.set(hostId, client)
+  }
+  return client
+}
 
 export const startPiBenchmark = async (
   input: PiBenchmarkRequest,
@@ -110,8 +121,13 @@ export const clearPiLab = async (sessionId: string) =>
     await piApi.api.pi.lab.session.$delete({ json: { sessionId } })
   )
 
+export const fetchPiModelsForHost = async (
+  hostId?: string
+): Promise<PiModelsResponse> =>
+  unwrapResponse<PiModelsResponse>(await getPiApi(hostId).api.pi.models.$get())
+
 export const fetchPiModels = async (): Promise<PiModelsResponse> =>
-  unwrapResponse<PiModelsResponse>(await piApi.api.pi.models.$get())
+  fetchPiModelsForHost()
 
 export const addPiProvider = async (input: {
   providerId: string

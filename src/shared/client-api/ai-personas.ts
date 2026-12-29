@@ -7,9 +7,27 @@ import type {
 import { createDomainClient, unwrapResponse } from "./client"
 
 const aiPersonasApi = createDomainClient<"aiPersonas">()
+const scopedAiPersonasApis = new Map<string, typeof aiPersonasApi>()
+
+const getAiPersonasApi = (hostId?: string) => {
+  if (!hostId) return aiPersonasApi
+  let client = scopedAiPersonasApis.get(hostId)
+  if (!client) {
+    client = createDomainClient<"aiPersonas">(hostId)
+    scopedAiPersonasApis.set(hostId, client)
+  }
+  return client
+}
+
+export const fetchAiPersonasForHost = async (
+  hostId?: string
+): Promise<AiPersonaList> =>
+  unwrapResponse<AiPersonaList>(
+    await getAiPersonasApi(hostId).api["ai-personas"].$get()
+  )
 
 export const fetchAiPersonas = async (): Promise<AiPersonaList> =>
-  unwrapResponse<AiPersonaList>(await aiPersonasApi.api["ai-personas"].$get())
+  fetchAiPersonasForHost()
 
 export const fetchAiPersona = async (personaId: string): Promise<AiPersona> =>
   unwrapResponse<AiPersona>(

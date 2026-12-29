@@ -18,6 +18,7 @@ const MAX_EXCLUDE_CANDIDATES = 30
 
 type NapcatAiSuggestPopoverProps = {
   instanceName: string
+  hostId?: string
   type: NapcatChatType
   targetId: string
   disabled: boolean
@@ -31,6 +32,7 @@ type NapcatAiSuggestPopoverProps = {
  */
 export const NapcatAiSuggestPopover = ({
   instanceName,
+  hostId,
   type,
   targetId,
   disabled,
@@ -43,8 +45,8 @@ export const NapcatAiSuggestPopover = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [lastModelId, setLastModelId] = useState<string | null>(null)
 
-  const mutation = useGenerateNapcatAiReply(instanceName)
-  const refInputId = `napcat-ai-ref-${instanceName}-${type}-${targetId}`
+  const mutation = useGenerateNapcatAiReply(instanceName, hostId)
+  const refInputId = `napcat-ai-ref-${hostId ? `${hostId}-` : ""}${instanceName}-${type}-${targetId}`
 
   const handleGenerate = async (isRegenerate: boolean) => {
     setErrorMessage(null)

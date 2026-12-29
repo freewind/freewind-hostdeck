@@ -71,6 +71,7 @@ import { GlobalDataSyncPage } from "@web/features/global/GlobalDataSyncPage"
 import { GlobalDisksPage } from "@web/features/global/GlobalDisksPage"
 import { GlobalFeaturesPage } from "@web/features/global/GlobalFeaturesPage"
 import { GlobalFsIndexPage } from "@web/features/global/GlobalFsIndexPage"
+import { GlobalGroupStagePage } from "@web/features/global/GlobalGroupStagePage"
 import { GlobalHardwarePage } from "@web/features/global/GlobalHardwarePage"
 import { GlobalNetworkPage } from "@web/features/global/GlobalNetworkPage"
 import { GlobalOverviewPage } from "@web/features/global/GlobalOverviewPage"
@@ -878,6 +879,9 @@ export const App = () => {
                   {globalPage === "speedtest" ? <GlobalSpeedtestPage /> : null}
                   {globalPage === "topology" ? <GlobalTopologyPage /> : null}
                   {globalPage === "data-sync" ? <GlobalDataSyncPage /> : null}
+                  {globalPage === "group-stage" ? (
+                    <GlobalGroupStagePage />
+                  ) : null}
                 </HostFeatureErrorBoundary>
               ) : isHostSyncing ? null : feature === "hosts" ? (
                 <HostFeatureErrorBoundary

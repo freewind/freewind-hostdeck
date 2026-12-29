@@ -1,0 +1,259 @@
+// @vitest-environment jsdom
+import type {
+  AndroidQqStatusResponse,
+  HostsOverviewResponse,
+  HostsStatusResponse,
+  NapcatInstancesResponse,
+  NapcatSettings,
+  NapcatStatusResponse,
+} from "@shared/api-contract"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react"
+import { napcatKeys } from "@web/features/napcat/queries"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { GlobalGroupStagePage } from "./GlobalGroupStagePage"
+
+const mockFetchHosts = vi.fn<() => Promise<HostsOverviewResponse>>()
+const mockFetchHostsStatus = vi.fn<() => Promise<HostsStatusResponse>>()
+const mockFetchNapcatInstances =
+  vi.fn<(hostId?: string) => Promise<NapcatInstancesResponse>>()
+const mockFetchNapcatStatus =
+  vi.fn<(instance?: string, hostId?: string) => Promise<NapcatStatusResponse>>()
+const mockFetchNapcatSettings =
+  vi.fn<(instance?: string, hostId?: string) => Promise<NapcatSettings>>()
+const mockFetchAndroidQqStatus =
+  vi.fn<(serial?: string) => Promise<AndroidQqStatusResponse>>()
+
+vi.mock("@shared/client-api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@shared/client-api")>()
+  return {
+    ...actual,
+    fetchHosts: () => mockFetchHosts(),
+    fetchHostsStatus: () => mockFetchHostsStatus(),
+    fetchNapcatInstances: (hostId?: string) => mockFetchNapcatInstances(hostId),
+    fetchNapcatStatus: (instance?: string, hostId?: string) =>
+      mockFetchNapcatStatus(instance, hostId),
+    fetchNapcatSettings: (instance?: string, hostId?: string) =>
+      mockFetchNapcatSettings(instance, hostId),
+    fetchAndroidQqStatus: (serial?: string) => mockFetchAndroidQqStatus(serial),
+  }
+})
+
+beforeEach(() => {
+  window.localStorage.clear()
+  mockFetchHosts.mockResolvedValue({
+    local: {
+      id: "local",
+      instanceId: "local-1",
+      displayName: "9700x-9.local",
+      listenHost: "0.0.0.0",
+      port: 51510,
+      primaryIp: "192.168.1.59",
+      expiresAt: null,
+      icon: null,
+      iconColor: null,
+      networkKind: null,
+      interfaces: [],
+    },
+    hosts: [
+      {
+        id: "host-e3",
+        name: "debian-e3",
+        host: "192.168.1.123",
+        port: 51510,
+        source: "manual",
+        instanceId: "e3-1",
+        enabled: true,
+        position: 0,
+        expiresAt: null,
+        icon: null,
+        iconColor: null,
+        networkKind: null,
+        createdAt: 1,
+        updatedAt: 1,
+      },
+      {
+        id: "host-mi6",
+        name: "Xiaomi MI 6",
+        host: "192.168.1.89",
+        port: 51510,
+        source: "manual",
+        instanceId: "mi6-1",
+        enabled: true,
+        position: 1,
+        expiresAt: null,
+        icon: null,
+        iconColor: null,
+        networkKind: null,
+        createdAt: 1,
+        updatedAt: 1,
+      },
+    ],
+    discovered: [],
+    scannedSubnets: [],
+    lastScannedAt: null,
+    hostOrder: ["local", "host-e3", "host-mi6"],
+  })
+  mockFetchHostsStatus.mockResolvedValue({
+    checkedAt: Date.now(),
+    localPlatform: "darwin",
+    hosts: [
+      {
+        id: "host-e3",
+        reachable: true,
+        platform: "linux",
+        latencyMs: 3,
+      },
+      {
+        id: "host-mi6",
+        reachable: true,
+        platform: "android",
+        latencyMs: 8,
+      },
+    ],
+  })
+  mockFetchNapcatInstances.mockImplementation(async (hostId) => {
+    if (hostId === "host-e3") {
+      return {
+        defaultInstance: "napcat-2",
+        instances: [
+          {
+            name: "napcat-2",
+            displayName: "糖有点多",
+            state: "running",
+            instanceDir: "/home/freewind/napcat/instances/2",
+            webUiUrl: "http://127.0.0.1:6100/webui?token=abc",
+          },
+        ],
+      }
+    }
+    return {
+      defaultInstance: "napcat-1",
+      instances: [],
+    }
+  })
+  mockFetchNapcatStatus.mockResolvedValue({
+    instance: "napcat-2",
+    sampledAt: Date.now(),
+    baseUrl: "http://127.0.0.1:3002",
+    source: "database",
+    connected: false,
+    wsConnected: false,
+    wsError: null,
+    selfId: null,
+    nickname: null,
+    online: false,
+    good: false,
+    error: null,
+    instanceDir: null,
+    webUiUrl: null,
+    autoLoginAccount: null,
+  })
+  mockFetchNapcatSettings.mockResolvedValue({
+    baseUrl: "http://127.0.0.1:3002",
+    wsUrl: "ws://127.0.0.1:3003",
+    accessToken: "",
+    source: "database",
+    aiProviderId: "",
+    aiModelId: "",
+    aiThinkingLevel: "",
+    aiPersonaId: "",
+    aiSystemPrompt: "",
+    autoReplyPrivate: false,
+    autoReplyGroup: false,
+  })
+  mockFetchAndroidQqStatus.mockImplementation(async (serial) => ({
+    sampledAt: Date.now(),
+    connected: true,
+    serial: serial ?? "192.168.1.89:5555",
+    model: "MI_6",
+    agentUrl: "http://192.168.1.89:51510",
+    devices: [{ serial: "192.168.1.89:5555", model: "MI_6" }],
+    screen: "home_messages",
+    chatTitle: null,
+    canSend: false,
+    width: 1080,
+    height: 1920,
+    error: null,
+  }))
+})
+
+afterEach(cleanup)
+
+describe("GlobalGroupStagePage", () => {
+  it("napcatKeys 按 hostId 隔离缓存键且兼容无 hostId 用法", () => {
+    expect(napcatKeys.status("napcat-1")).toEqual([
+      "napcat",
+      "instance",
+      "napcat-1",
+      "status",
+    ])
+    expect(napcatKeys.status("napcat-1", "local")).not.toEqual(
+      napcatKeys.status("napcat-1", "host-e3")
+    )
+    expect(napcatKeys.messages("napcat-1", "group", "100", "host-e3")).toEqual([
+      "napcat",
+      "host",
+      "host-e3",
+      "instance",
+      "napcat-1",
+      "messages",
+      "group",
+      "100",
+    ])
+  })
+
+  it("跨主机发现机器人与真机，支持加入分栏、并排展示、持久化与移除", async () => {
+    const qc = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+
+    render(
+      <QueryClientProvider client={qc}>
+        <GlobalGroupStagePage />
+      </QueryClientProvider>
+    )
+
+    await waitFor(() => {
+      expect(screen.getByText("糖有点多")).toBeTruthy()
+      expect(screen.getByText("Xiaomi MI 6")).toBeTruthy()
+    })
+
+    const joinButtons = screen.getAllByRole("button", { name: "加入分栏" })
+    expect(joinButtons.length).toBe(2)
+
+    fireEvent.click(joinButtons[0])
+    await waitFor(() => {
+      expect(screen.getByText("1 个分栏")).toBeTruthy()
+      expect(mockFetchNapcatStatus).toHaveBeenCalledWith("napcat-2", "host-e3")
+    })
+
+    fireEvent.click(screen.getByRole("button", { name: "添加端" }))
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: /Xiaomi MI 6/ })
+    )
+    await waitFor(() => {
+      expect(screen.getByText("2 个分栏")).toBeTruthy()
+      expect(screen.getByAltText("Xiaomi MI 6 实时画面")).toBeTruthy()
+    })
+
+    const stored = JSON.parse(
+      window.localStorage.getItem("hostdeck.group-stage.slots") ?? "[]"
+    ) as { id: string }[]
+    expect(stored.map((item) => item.id)).toEqual([
+      "napcat:host-e3:napcat-2",
+      "android:192.168.1.89:5555",
+    ])
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "移除 debian-e3 napcat-2" })
+    )
+    expect(screen.getByText("1 个分栏")).toBeTruthy()
+  })
+})
