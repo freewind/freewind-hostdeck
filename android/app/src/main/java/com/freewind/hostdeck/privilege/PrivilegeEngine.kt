@@ -103,9 +103,9 @@ class PrivilegeEngine(private val context: Context) {
             val errFuture = localPool.submit<Pair<String, Boolean>> {
                 PersistentRootShell.readStreamBoundedText(proc.errorStream, maxBytes / 2)
             }
-            val done = proc.waitFor(timeoutMs, TimeUnit.MILLISECONDS)
+            val done = ProcessCompat.waitFor(proc, timeoutMs)
             if (!done) {
-                proc.destroyForcibly()
+                ProcessCompat.destroyForcibly(proc)
                 return ExecResult(
                     exitCode = -1,
                     stdout = "",

@@ -313,12 +313,59 @@ class AndroidConsoleCollector(
     }
 
     fun listPackages(scope: String, query: String?): JSONObject {
-        val pkgs = appsCollector.listPackageNames(scope, query)
+        val (pkgs, labels) = appsCollector.listPackagesWithLabels(scope, query)
         return jsonObj {
             put("serial", selfSerial())
             put("scope", if (scope == "all") "all" else "third-party")
             put("total", pkgs.size)
             put("packages", jsonArr { pkgs.forEach { put(it) } })
+            if (labels.isNotEmpty()) {
+                put("labels", jsonObj {
+                    labels.forEach { (pkg, label) -> put(pkg, label) }
+                })
+            }
+        }
+    }
+
+    fun uninstallPackagesBatch(packageNames: List<String>): JSONObject {
+        val unique = packageNames
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+        if (unique.isEmpty()) {
+            throw HttpApiException(400, "请至少选择一个应用")
+        }
+        val results = mutableListOf<JSONObject>()
+        var succeededCount = 0
+        for (pkg in unique) {
+            try {
+                val msg = appsCollector.uninstallApp(pkg)
+                succeededCount += 1
+                results.add(jsonObj {
+                    put("packageName", pkg)
+                    put("succeeded", true)
+                    put("message", msg)
+                })
+            } catch (e: HttpApiException) {
+                results.add(jsonObj {
+                    put("packageName", pkg)
+                    put("succeeded", false)
+                    put("message", e.message ?: "卸载失败")
+                })
+            } catch (e: Throwable) {
+                results.add(jsonObj {
+                    put("packageName", pkg)
+                    put("succeeded", false)
+                    put("message", e.message ?: "卸载失败")
+                })
+            }
+        }
+        return jsonObj {
+            put("serial", selfSerial())
+            put("total", unique.size)
+            put("succeededCount", succeededCount)
+            put("failedCount", unique.size - succeededCount)
+            put("results", jsonArr { results.forEach { put(it) } })
         }
     }
 
@@ -727,8 +774,10 @@ class AndroidConsoleCollector(
     private fun postUserNotification(title: String, text: String) {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channelId = "hostdeck_alerts"
-        val ch = NotificationChannel(channelId, "HostDeck 推送通知", NotificationManager.IMPORTANCE_HIGH)
-        nm.createNotificationChannel(ch)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val ch = NotificationChannel(channelId, "HostDeck 推送通知", NotificationManager.IMPORTANCE_HIGH)
+            nm.createNotificationChannel(ch)
+        }
         val notif = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle(title)

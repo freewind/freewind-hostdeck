@@ -85,7 +85,7 @@ class PersistentRootShell {
         runCatching { stdin?.close() }
         runCatching { stdout?.close() }
         runCatching { stderr?.close() }
-        runCatching { process?.destroyForcibly() }
+        runCatching { process?.let { ProcessCompat.destroyForcibly(it) } }
         process = null
         stdin = null
         stdout = null
@@ -162,9 +162,9 @@ class PersistentRootShell {
         val errFuture = readerPool.submit<Pair<String, Boolean>> {
             readStreamBoundedText(proc.errorStream, maxBytes / 2)
         }
-        val finished = proc.waitFor(timeoutMs, TimeUnit.MILLISECONDS)
+        val finished = ProcessCompat.waitFor(proc, timeoutMs)
         if (!finished) {
-            proc.destroyForcibly()
+            ProcessCompat.destroyForcibly(proc)
             return ExecResult(
                 exitCode = -1,
                 stdout = "",
@@ -200,9 +200,9 @@ class PersistentRootShell {
         val errFuture = readerPool.submit<String> {
             readStreamBoundedText(proc.errorStream, 64 * 1024).first
         }
-        val finished = proc.waitFor(timeoutMs, TimeUnit.MILLISECONDS)
+        val finished = ProcessCompat.waitFor(proc, timeoutMs)
         if (!finished) {
-            proc.destroyForcibly()
+            ProcessCompat.destroyForcibly(proc)
             throw IllegalStateException("Root 二进制命令超时")
         }
         val bytes = dataFuture.get(5, TimeUnit.SECONDS)
@@ -234,10 +234,10 @@ class PersistentRootShell {
             }
             out.flush()
         }
-        val finished = proc.waitFor(120, TimeUnit.SECONDS)
+        val finished = ProcessCompat.waitFor(proc, 120_000L)
         if (!finished || proc.exitValue() != 0) {
             val err = runCatching { proc.errorStream.bufferedReader().readText() }.getOrDefault("")
-            proc.destroyForcibly()
+            ProcessCompat.destroyForcibly(proc)
             throw IllegalStateException("Root 写入失败：${err.ifBlank { "exit=${proc.exitValue()}" }}")
         }
         return total

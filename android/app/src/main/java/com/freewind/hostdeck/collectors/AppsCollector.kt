@@ -109,34 +109,64 @@ class AppsCollector(
     }
 
     /**
-     * 供 `/api/android/adb/packages` 复用：优先使用 Root/Shizuku 的 `pm list packages`，避免厂商 ROM 拦截。
+     * 供 `/api/android/adb/packages` 复用：优先使用 Root/Shizuku 的 `pm list packages`，避免厂商 ROM 拦截，
+     * 并尽可能补充 `PackageManager.getApplicationLabel()` 返回的真实显示名（含中文名）。
      */
-    fun listPackageNames(scope: String, query: String?): List<String> {
+    fun listPackagesWithLabels(scope: String, query: String?): Pair<List<String>, Map<String, String>> {
         val q = query?.trim()?.lowercase().orEmpty()
         val onlyThirdParty = scope != "all"
-        if (privilege.hasElevatedShell()) {
-            val records = queryShellPackages()
-            if (records.isNotEmpty()) {
-                return records.values
-                    .filter { rec ->
-                        if (onlyThirdParty && rec.isSystem) return@filter false
-                        if (q.isNotEmpty() && !rec.packageName.lowercase().contains(q)) return@filter false
-                        true
-                    }
-                    .map { it.packageName }
-                    .sorted()
+        val pm = context.packageManager
+        val pmMap = runCatching { pm.getInstalledPackages(0) }
+            .getOrDefault(emptyList())
+            .associateBy { it.packageName }
+        val shellRecords = if (privilege.hasElevatedShell()) {
+            queryShellPackages()
+        } else {
+            emptyMap()
+        }
+
+        val candidates = if (shellRecords.isNotEmpty()) {
+            (shellRecords.keys + pmMap.keys).toSortedSet().mapNotNull { pkgName ->
+                val isSys = shellRecords[pkgName]?.isSystem ?: run {
+                    val ai = pmMap[pkgName]?.applicationInfo ?: return@mapNotNull null
+                    (ai.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+                }
+                if (onlyThirdParty && isSys) return@mapNotNull null
+                pkgName
+            }
+        } else {
+            pmMap.values
+                .filter { pkg ->
+                    val ai = pkg.applicationInfo ?: return@filter false
+                    val isSys = (ai.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+                    !(onlyThirdParty && isSys)
+                }
+                .map { it.packageName }
+                .sorted()
+        }
+
+        val labels = linkedMapOf<String, String>()
+        val filtered = mutableListOf<String>()
+        for (pkgName in candidates) {
+            val ai = pmMap[pkgName]?.applicationInfo
+            val label = if (ai != null) {
+                runCatching { pm.getApplicationLabel(ai)?.toString()?.trim() }
+                    .getOrNull()
+                    ?.takeIf { it.isNotEmpty() }
+            } else {
+                null
+            }
+            if (q.isNotEmpty()) {
+                val matchPkg = pkgName.lowercase().contains(q)
+                val matchLabel = label?.lowercase()?.contains(q) == true
+                if (!matchPkg && !matchLabel) continue
+            }
+            filtered.add(pkgName)
+            if (label != null && label != pkgName) {
+                labels[pkgName] = label
             }
         }
-        return context.packageManager.getInstalledPackages(0)
-            .filter { pkg ->
-                val ai = pkg.applicationInfo ?: return@filter false
-                val isSys = (ai.flags and ApplicationInfo.FLAG_SYSTEM) != 0
-                if (onlyThirdParty && isSys) return@filter false
-                if (q.isNotEmpty() && !pkg.packageName.lowercase().contains(q)) return@filter false
-                true
-            }
-            .map { it.packageName }
-            .sorted()
+        return filtered to labels
     }
 
     private fun queryShellPackages(): Map<String, ShellPackageRecord> {

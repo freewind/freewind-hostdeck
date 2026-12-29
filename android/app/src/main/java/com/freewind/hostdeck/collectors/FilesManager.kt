@@ -12,6 +12,7 @@ import com.freewind.hostdeck.http.putNullable
 import com.freewind.hostdeck.privilege.PersistentRootShell
 import com.freewind.hostdeck.privilege.PrivilegeEngine
 import com.freewind.hostdeck.privilege.PrivilegeTier
+import com.freewind.hostdeck.privilege.ProcessCompat
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -490,7 +491,7 @@ class FilesManager(
                 "Content-Disposition" to disposition,
                 "X-Content-Type-Options" to "nosniff",
             ),
-            onClose = { runCatching { proc.destroyForcibly() } },
+            onClose = { runCatching { ProcessCompat.destroyForcibly(proc) } },
         )
     }
 

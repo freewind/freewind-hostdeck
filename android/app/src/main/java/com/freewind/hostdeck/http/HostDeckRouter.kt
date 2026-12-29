@@ -315,6 +315,18 @@ class HostDeckRouter(
                     androidConsole.actOnPackage(body.optString("packageName"), body.optString("action"))
                 )
             }
+            method == "POST" && path == "/api/android/adb/packages/uninstall-batch" -> {
+                val body = req.readJsonObject()
+                val arr = body.optJSONArray("packageNames")
+                val pkgs = buildList {
+                    if (arr != null) {
+                        for (i in 0 until arr.length()) {
+                            add(arr.optString(i))
+                        }
+                    }
+                }
+                HttpResponse.json(androidConsole.uninstallPackagesBatch(pkgs))
+            }
             method == "POST" && path == "/api/android/adb/install" -> {
                 val body = req.readJsonObject()
                 HttpResponse.action(

@@ -24,9 +24,9 @@ android {
 
     defaultConfig {
         applicationId = "com.freewind.hostdeck.agent"
-        minSdk = 26
+        minSdk = 24
         targetSdk = 35
-        versionCode = 1
+        versionCode = 2
         versionName = "0.1.0"
         buildConfigField("String", "GIT_SHA", "\"$gitSha\"")
         buildConfigField("long", "BUILT_AT", "${System.currentTimeMillis()}L")

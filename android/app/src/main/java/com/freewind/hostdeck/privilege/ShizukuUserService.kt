@@ -27,9 +27,9 @@ class ShizukuUserService : IShizukuShellService.Stub() {
             val errFuture = pool.submit<Pair<String, Boolean>> {
                 PersistentRootShell.readStreamBoundedText(proc.errorStream, safeMax / 2)
             }
-            val done = proc.waitFor(safeTimeout, TimeUnit.MILLISECONDS)
+            val done = ProcessCompat.waitFor(proc, safeTimeout)
             if (!done) {
-                proc.destroyForcibly()
+                ProcessCompat.destroyForcibly(proc)
                 JSONObject().apply {
                     put("exitCode", -1)
                     put("stdout", "")
@@ -69,9 +69,9 @@ class ShizukuUserService : IShizukuShellService.Stub() {
         val dataFuture = pool.submit<ByteArray> {
             PersistentRootShell.readStreamBoundedBytes(proc.inputStream, safeMax)
         }
-        val done = proc.waitFor(safeTimeout, TimeUnit.MILLISECONDS)
+        val done = ProcessCompat.waitFor(proc, safeTimeout)
         if (!done) {
-            proc.destroyForcibly()
+            ProcessCompat.destroyForcibly(proc)
             return ByteArray(0)
         }
         return runCatching { dataFuture.get(3, TimeUnit.SECONDS) }.getOrDefault(ByteArray(0))

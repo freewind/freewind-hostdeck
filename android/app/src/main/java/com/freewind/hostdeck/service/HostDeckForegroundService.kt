@@ -138,9 +138,11 @@ class HostDeckForegroundService : Service() {
     }
 
     private fun buildNotification(text: String): Notification {
-        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val ch = NotificationChannel(CHANNEL_ID, "HostDeck Agent 常驻服务", NotificationManager.IMPORTANCE_LOW)
-        nm.createNotificationChannel(ch)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val ch = NotificationChannel(CHANNEL_ID, "HostDeck Agent 常驻服务", NotificationManager.IMPORTANCE_LOW)
+            nm.createNotificationChannel(ch)
+        }
 
         val openIntent = PendingIntent.getActivity(
             this,
@@ -185,7 +187,11 @@ class HostDeckForegroundService : Service() {
 
         fun start(context: Context) {
             val intent = Intent(context, HostDeckForegroundService::class.java)
-            context.startForegroundService(intent)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(intent)
+            } else {
+                context.startService(intent)
+            }
         }
 
         fun stop(context: Context) {
