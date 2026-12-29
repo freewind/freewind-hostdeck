@@ -12,6 +12,19 @@
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
     <title>HostDeck</title>
+    <script>
+      ;(() => {
+        try {
+          const pref = window.localStorage.getItem("hostdeck.theme")
+          const dark =
+            pref === "dark" ||
+            (pref !== "light" &&
+              window.matchMedia &&
+              window.matchMedia("(prefers-color-scheme: dark)").matches)
+          document.documentElement.classList.toggle("dark", dark)
+        } catch {}
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -15,6 +15,10 @@ import { usePendingRequests } from "@web/features/tasks/pending-requests"
 import { useActiveTasks } from "@web/features/tasks/queries"
 import { useHasProtectedEdits } from "@web/hooks/use-edit-protection"
 import { usePwaStatus } from "@web/hooks/use-pwa-status"
+import {
+  useResolvedTheme,
+  useThemePreference,
+} from "@web/hooks/use-theme-preference"
 import { logduck } from "@web/lib/logduck"
 import { StrictMode, useSyncExternalStore } from "react"
 import { createRoot } from "react-dom/client"
@@ -79,26 +83,31 @@ const AppContent = () => {
   )
 }
 
-const Root = () => (
-  <StrictMode>
-    <FreewindUiProvider>
-      <ErrorBoundary
-        title="界面渲染失败"
-        resetLabel="重新加载"
-        onError={(error, info) =>
-          logduck.reportErrorBoundary(error, info.componentStack)
-        }
-        onReset={() => window.location.reload()}
-      >
-        <QueryClientProvider client={queryClient}>
-          <TooltipProvider>
-            <AppContent />
-          </TooltipProvider>
-        </QueryClientProvider>
-      </ErrorBoundary>
-    </FreewindUiProvider>
-  </StrictMode>
-)
+const Root = () => {
+  const themePreference = useThemePreference()
+  const resolvedTheme = useResolvedTheme(themePreference)
+
+  return (
+    <StrictMode>
+      <FreewindUiProvider theme={resolvedTheme}>
+        <ErrorBoundary
+          title="界面渲染失败"
+          resetLabel="重新加载"
+          onError={(error, info) =>
+            logduck.reportErrorBoundary(error, info.componentStack)
+          }
+          onReset={() => window.location.reload()}
+        >
+          <QueryClientProvider client={queryClient}>
+            <TooltipProvider>
+              <AppContent />
+            </TooltipProvider>
+          </QueryClientProvider>
+        </ErrorBoundary>
+      </FreewindUiProvider>
+    </StrictMode>
+  )
+}
 
 logduck.installGlobalErrorHooks()
 logduck.info("web_started", {

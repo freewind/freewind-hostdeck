@@ -3,10 +3,7 @@ import {
   InputModeToggle,
 } from "@freewind-ui/components/input-mode-toggle"
 import { RestartButton } from "@freewind-ui/components/restart-button"
-import {
-  type ThemePreference,
-  ThemeToggle,
-} from "@freewind-ui/components/theme-toggle"
+import { ThemeToggle } from "@freewind-ui/components/theme-toggle"
 import { Button } from "@freewind-ui/primitives/button"
 import {
   DropdownMenu,
@@ -22,6 +19,10 @@ import {
   PopoverTrigger,
 } from "@freewind-ui/primitives/popover"
 import { Separator } from "@freewind-ui/primitives/separator"
+import {
+  setThemePreference,
+  useThemePreference,
+} from "@web/hooks/use-theme-preference"
 import { Settings, SquareDashed } from "lucide-react"
 import { useState } from "react"
 
@@ -52,7 +53,7 @@ export const SidebarSettingsToolbar = ({
   onOverlayKindsChange,
   onRestartService,
 }: SidebarSettingsToolbarProps) => {
-  const [themePref, setThemePref] = useState<ThemePreference>("system")
+  const themePref = useThemePreference()
   const [inputModePref, setInputModePref] =
     useState<InputModePreference>("system")
 
@@ -94,13 +95,14 @@ export const SidebarSettingsToolbar = ({
             className="flex w-44 flex-col gap-0.5 p-1"
           >
             <ThemeToggle
+              syncProvider={false}
               showLabel
               size="sm"
               variant="ghost"
               menuSide="right"
               menuAlign="end"
               value={themePref}
-              onValueChange={setThemePref}
+              onValueChange={setThemePreference}
               className="w-full justify-start"
             />
 
