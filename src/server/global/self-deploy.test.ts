@@ -133,14 +133,22 @@ describe("self-deploy", () => {
     store.close()
   })
 
-  it("startSelfDeploySyncJob 拒绝源与目标相同或未知主机", () => {
+  it("startSelfDeploySyncJob 拒绝远端源与目标相同或未知主机", () => {
     const dir = makeTempDir()
     const store = makeHostStore(dir)
+    const remote = store.createRemoteHost({
+      name: "remote-src",
+      host: "127.0.0.1",
+      port: 51510,
+      source: "manual",
+      instanceId: null,
+      enabled: true,
+    })
 
     expect(() =>
       startSelfDeploySyncJob(store, {
-        sourceHostId: LOCAL_HOST_ID,
-        targetHostIds: [LOCAL_HOST_ID],
+        sourceHostId: remote.id,
+        targetHostIds: [remote.id],
         restart: true,
       })
     ).toThrowError(/至少选择一台/)
@@ -153,6 +161,98 @@ describe("self-deploy", () => {
       })
     ).toThrowError(/源主机不存在/)
 
+    store.close()
+  })
+
+  it("startSelfDeploySyncJob 允许本机源码源包含自身目标，且严格在远程目标完成后才执行本机", async () => {
+    const dir = makeTempDir()
+    const store = makeHostStore(dir)
+    let remoteUploadFinishedAt = 0
+
+    const targetMock = await listenMockServer((req, res) => {
+      if (req.url === ApiPath.selfDeployInfo && req.method === "GET") {
+        res.statusCode = 200
+        res.setHeader("content-type", "application/json")
+        res.end(
+          JSON.stringify({
+            version: "0.0.1+old",
+            builtAt: 1_700_000_000_000,
+            platform: "linux",
+            runtimeMode: "bundle",
+            bundlePath: "/opt/hostdeck.mjs",
+            bundleAvailable: true,
+            bundleSize: 100,
+            bundleMtimeMs: 1_700_000_000_000,
+            bundleSha256: "abc",
+            bundleVersion: "0.0.1+old",
+            bundleBuiltAt: 1_700_000_000_000,
+            canBuildBundle: false,
+            canReceiveBundle: true,
+            restartMethod: "systemd-exit",
+            managedBySupervisor: true,
+          })
+        )
+        return
+      }
+      if (
+        req.url?.startsWith(ApiPath.selfDeployBundle) &&
+        req.method === "POST"
+      ) {
+        req.on("data", () => undefined)
+        req.on("end", () => {
+          setTimeout(() => {
+            remoteUploadFinishedAt = Date.now()
+            res.statusCode = 200
+            res.setHeader("content-type", "application/json")
+            res.end(
+              JSON.stringify({
+                message: "已替换 hostdeck.mjs（未重启）",
+                restarting: false,
+              })
+            )
+          }, 50)
+        })
+        return
+      }
+      res.statusCode = 404
+      res.end()
+    })
+
+    const dstHost = store.createRemoteHost({
+      name: "remote-node",
+      host: "127.0.0.1",
+      port: targetMock.port,
+      source: "manual",
+      instanceId: null,
+      enabled: true,
+    })
+
+    // 传入本机在第一位，验证后端仍严格先完成远程目标再处理本机
+    const created = startSelfDeploySyncJob(store, {
+      sourceHostId: LOCAL_HOST_ID,
+      targetHostIds: [LOCAL_HOST_ID, dstHost.id],
+      restart: false,
+    })
+
+    const deadline = Date.now() + 10_000
+    let finalJob = getSelfDeployJob(created.jobId)
+    while (finalJob?.status === "running" && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      finalJob = getSelfDeployJob(created.jobId)
+    }
+
+    const remoteTarget = finalJob?.targets.find((t) => t.hostId === dstHost.id)
+    const localTarget = finalJob?.targets.find(
+      (t) => t.hostId === LOCAL_HOST_ID
+    )
+    expect(finalJob?.status).toBe("succeeded")
+    expect(remoteUploadFinishedAt).toBeGreaterThan(0)
+    expect(remoteTarget?.status).toBe("succeeded")
+    expect(localTarget?.status).toBe("succeeded")
+    expect(localTarget?.message).toContain("未重启")
+    expect(localTarget?.startedAt).toBeGreaterThanOrEqual(
+      remoteTarget?.finishedAt ?? 0
+    )
     store.close()
   })
 

@@ -841,6 +841,46 @@ describe("GlobalDataSyncPage", () => {
     expect(screen.getByText("已完成")).toBeTruthy()
     expect(screen.queryByText("落后于源")).toBeNull()
     expect(screen.getByText("待重启")).toBeTruthy()
-    expect(screen.getByText("单文件包已更新，服务尚未重启")).toBeTruthy()
+    // 顶部「单文件包已更新」banner 已移除，改为在源主机行内直接提供「重启生效」
+    expect(screen.queryByText("单文件包已更新，服务尚未重启")).toBeNull()
+    expect(screen.getByRole("button", { name: "重启生效" })).toBeTruthy()
+    // 待重启本机可被勾选且默认选中
+    const localCheckbox = screen.getByRole("checkbox", {
+      name: "选择 9700x-9.local 作为同步目标",
+    })
+    expect(localCheckbox.getAttribute("aria-checked")).toBe("true")
+    expect(screen.getByText(/含本机最后重启/)).toBeTruthy()
+
+    mockStartGlobalSelfDeploySync.mockResolvedValue({
+      jobId: "job-with-local",
+      sourceHostId: "local",
+      sourceHostName: "9700x-9.local",
+      sourceVersion: "0.0.1+newsha",
+      sourceBuiltAt: 1_796_882_050_000,
+      bundleSha256: "newpkgsha",
+      bundleSize: 2_000_000,
+      restart: true,
+      phase: "deploying",
+      status: "running",
+      error: null,
+      createdAt: 1_796_883_020_000,
+      updatedAt: 1_796_883_020_000,
+      finishedAt: null,
+      targets: [],
+    })
+    fireEvent.click(screen.getByRole("button", { name: "同步并重启选中主机" }))
+    expect(
+      await screen.findByText(
+        "执行顺序：先部署远程主机（Router），完成后再重启本机 9700x-9.local。"
+      )
+    ).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "开始部署并重启" }))
+    await waitFor(() => {
+      expect(mockStartGlobalSelfDeploySync).toHaveBeenCalledWith({
+        sourceHostId: "local",
+        targetHostIds: ["local", "router"],
+        restart: true,
+      })
+    })
   })
 })

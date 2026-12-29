@@ -14,7 +14,7 @@
     "generate:components": "tsx ../freewind-pi-harness/scripts/extract-components-cli.ts --root . --out dist/component-docs.json",
     "build:single": "pnpm build && tsx scripts/build-router-bundle.ts",
     "start": "NODE_ENV=production node dist-ssr/server/main.js",
-    "deploy:prod": "pnpm build && launchctl kickstart -k gui/$(id -u)/com.freewind.hostdeck",
+    "deploy:prod": "pnpm build:single && launchctl kickstart -k gui/$(id -u)/com.freewind.hostdeck",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",

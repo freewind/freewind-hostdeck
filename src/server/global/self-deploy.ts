@@ -1456,25 +1456,63 @@ const deployToSingleTarget = async (
   job: SelfDeployJob,
   target: ResolvedEndpoint,
   staged: StagedBundle,
-  kind: SelfDeployTargetKind
+  kind: SelfDeployTargetKind,
+  options?: { isLocalSourceRestart?: boolean }
 ): Promise<void> => {
   const isAndroid = kind === "android"
+  const isLocalSourceRestart = Boolean(options?.isLocalSourceRestart)
   const startedAt = Date.now()
   updateTarget(job, target.id, {
     kind,
-    status: "uploading",
+    status: isLocalSourceRestart ? "restarting" : "uploading",
     totalBytes: staged.size,
-    bytesSent: 0,
+    bytesSent: isLocalSourceRestart ? staged.size : 0,
     startedAt,
-    message: isAndroid
-      ? "正在上传 Android APK…"
-      : target.isLocal
-        ? "正在替换本机单文件…"
-        : "正在传输 hostdeck.mjs…",
+    message: isLocalSourceRestart
+      ? "正在触发本机重启以加载新版单文件…"
+      : isAndroid
+        ? "正在上传 Android APK…"
+        : target.isLocal
+          ? "正在替换本机单文件…"
+          : "正在传输 hostdeck.mjs…",
     error: null,
   })
 
   try {
+    if (target.isLocal && isLocalSourceRestart) {
+      if (!job.restart) {
+        updateTarget(job, target.id, {
+          bytesSent: staged.size,
+          status: "succeeded",
+          message: "本机单文件包已就绪（未重启）",
+          verifiedVersion: staged.version,
+          verifiedBuiltAt: staged.builtAt,
+          finishedAt: Date.now(),
+        })
+        return
+      }
+      const { restartMethod } = await detectRestartCapability()
+      if (restartMethod === "none") {
+        updateTarget(job, target.id, {
+          status: "failed",
+          message: null,
+          error: "当前本机未检测到 launchd 或进程守护，无法自动重启",
+          finishedAt: Date.now(),
+        })
+        return
+      }
+      updateTarget(job, target.id, {
+        bytesSent: staged.size,
+        status: "restarting",
+        message: "已触发本机重启以加载新版单文件，等待页面重连",
+        verifiedVersion: staged.version,
+        verifiedBuiltAt: staged.builtAt,
+        finishedAt: Date.now(),
+      })
+      scheduleSelfRestart(restartMethod)
+      return
+    }
+
     if (target.isLocal) {
       const applied = await applyLocalBundleFromFile(staged.filePath, {
         expectedSha256: staged.sha256,
@@ -1630,8 +1668,9 @@ export const startSelfDeploySyncJob = (
   if (!source) {
     throw new PublicOperationError(404, "源主机不存在或未启用")
   }
+  const allowLocalSourceSelfTarget = source.isLocal && hasSourceCheckout()
   const uniqueTargetIds = [...new Set(body.targetHostIds)].filter(
-    (id) => id !== source.id
+    (id) => id !== source.id || allowLocalSourceSelfTarget
   )
   if (uniqueTargetIds.length === 0) {
     throw new PublicOperationError(400, "请至少选择一台不同于源主机的目标主机")
@@ -1743,7 +1782,12 @@ export const startSelfDeploySyncJob = (
           })
           return Promise.resolve()
         }
-        return deployToSingleTarget(hostStore, job, target, staged, kind)
+        return deployToSingleTarget(hostStore, job, target, staged, kind, {
+          isLocalSourceRestart:
+            allowLocalSourceSelfTarget &&
+            target.isLocal &&
+            target.id === source.id,
+        })
       }
 
       const remoteTargets = targets.filter(
@@ -1752,7 +1796,15 @@ export const startSelfDeploySyncJob = (
       const localTarget = targets.find((t) => t.isLocal) ?? null
 
       // 部署顺序：1) 被中转节点与普通远程节点 2) 担任中转的远程节点 3) 本机。
-      // 避免中转节点先重启切断正在经它投递的其它主机连接。
+      // 避免中转节点或本机提前重启切断正在投递的其它主机连接。
+      if (localTarget && remoteTargets.length > 0 && job.restart) {
+        updateTarget(job, localTarget.id, {
+          message:
+            allowLocalSourceSelfTarget && localTarget.id === source.id
+              ? "等待远程主机完成后再重启本机…"
+              : "等待远程主机完成后再更新重启本机…",
+        })
+      }
       if (remoteTargets.length > 0) {
         const relayOriginMap = await resolveRelayOriginsForTargets(
           hostStore,

@@ -460,7 +460,7 @@ export const GlobalSelfDeployResponseSchema = z.object({
 export const GlobalSelfDeploySyncBodySchema = z.object({
   /** 源主机 ID（local 或远程主机 ID）。 */
   sourceHostId: z.string().min(1),
-  /** 目标主机 ID 列表，不能包含源主机。 */
+  /** 目标主机 ID 列表；本机源码主机有待重启新包时可包含自身（将在最后重启）。 */
   targetHostIds: z.array(z.string().min(1)).min(1),
   /** 同步替换完成后是否触发目标主机重启（默认 true）。 */
   restart: z.boolean().default(true),

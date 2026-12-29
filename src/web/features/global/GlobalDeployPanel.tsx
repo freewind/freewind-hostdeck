@@ -190,6 +190,22 @@ export const isSourceBundleStale = (
   host: GlobalSelfDeployHost | null
 ): boolean => getSourceBundleRelation(host) === "stale"
 
+export const canSelectLocalSourceAsTarget = (
+  host: GlobalSelfDeployHost,
+  source: GlobalSelfDeployHost | null
+): boolean =>
+  Boolean(
+    source &&
+      host.id === source.id &&
+      host.isLocal &&
+      host.reachable &&
+      host.supported &&
+      host.info?.runtimeMode === "source" &&
+      host.info.bundleAvailable &&
+      host.info.managedBySupervisor &&
+      getSourceBundleRelation(host) === "newer_unrestarted"
+  )
+
 const isRunningSameAsSourceRunning = (
   host: GlobalSelfDeployHost,
   source: GlobalSelfDeployHost
@@ -407,17 +423,18 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
   )
   const [restartAfterSync, setRestartAfterSync] = useState(true)
   const [confirmOpen, setConfirmOpen] = useState(false)
-  const [restartConfirmOpen, setRestartConfirmOpen] = useState(false)
+  const [restartConfirmHost, setRestartConfirmHost] =
+    useState<GlobalSelfDeployHost | null>(null)
 
   const restartSourceMutation = useMutation({
     mutationFn: (host: GlobalSelfDeployHost) =>
       restartSelfSystemService(host.isLocal ? undefined : host.id),
     onSuccess: (res) => {
-      setRestartConfirmOpen(false)
+      setRestartConfirmHost(null)
       toast.success(res.message || "已触发重启，请稍后刷新查看新版本")
       window.setTimeout(() => {
         void selfDeployQuery.refetch()
-      }, 4_000)
+      }, 2_500)
     },
     onError: (err) => {
       toast.error(describeError(err))
@@ -461,19 +478,18 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
     () =>
       hosts.filter(
         (host) =>
-          host.id !== effectiveSourceHostId &&
-          host.reachable &&
-          host.supported &&
-          host.info?.canReceiveBundle &&
-          canSourceDeployTo(selectedSource, host)
+          canSelectLocalSourceAsTarget(host, selectedSource) ||
+          (host.id !== effectiveSourceHostId &&
+            host.reachable &&
+            host.supported &&
+            host.info?.canReceiveBundle &&
+            canSourceDeployTo(selectedSource, host))
       ),
     [hosts, effectiveSourceHostId, selectedSource]
   )
 
-  const selectedSourceBundleRelation = getSourceBundleRelation(selectedSource)
-  const selectedSourceStale = selectedSourceBundleRelation === "stale"
-  const selectedSourcePendingRestart =
-    selectedSourceBundleRelation === "newer_unrestarted"
+  const selectedSourceStale =
+    getSourceBundleRelation(selectedSource) === "stale"
 
   const validTargetIds = useMemo(() => {
     if (targetIdsOverride !== null) {
@@ -483,11 +499,13 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
     }
     if (!selectedSource) return []
     return eligibleTargets
-      .filter((host) =>
-        shouldAutoSelectRelation(
-          compareTargetToSource(host, selectedSource),
-          !isAndroidDeployHost(host) && selectedSourceStale
-        )
+      .filter(
+        (host) =>
+          canSelectLocalSourceAsTarget(host, selectedSource) ||
+          shouldAutoSelectRelation(
+            compareTargetToSource(host, selectedSource),
+            !isAndroidDeployHost(host) && selectedSourceStale
+          )
       )
       .map((host) => host.id)
   }, [targetIdsOverride, eligibleTargets, selectedSource, selectedSourceStale])
@@ -497,10 +515,18 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
     [eligibleTargets, validTargetIds]
   )
 
-  const selectedSingleCount = selectedTargets.filter(
+  const selectedIncludesLocalSource = Boolean(
+    selectedSource &&
+      selectedTargets.some((host) => host.id === selectedSource.id)
+  )
+  const selectedRemoteTargets = selectedTargets.filter(
+    (host) => host.id !== effectiveSourceHostId
+  )
+  const selectedSingleCount = selectedRemoteTargets.filter(
     (h) => !isAndroidDeployHost(h)
   ).length
-  const selectedAndroidCount = selectedTargets.length - selectedSingleCount
+  const selectedAndroidCount =
+    selectedRemoteTargets.length - selectedSingleCount
 
   const [dismissedJobId, setDismissedJobId] = useState<string | null>(null)
 
@@ -573,6 +599,7 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
     setTargetIdsOverride(
       eligibleTargets
         .filter((host) => {
+          if (canSelectLocalSourceAsTarget(host, selectedSource)) return true
           const relation = compareTargetToSource(host, selectedSource)
           return relation === "behind" || relation === "different"
         })
@@ -700,9 +727,7 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
         </div>
       ) : null}
 
-      {selectedSource &&
-      (selectedSourceStale || selectedSourcePendingRestart) &&
-      selectedSource.info ? (
+      {selectedSource && selectedSourceStale && selectedSource.info ? (
         <Alert className="flex flex-wrap items-center justify-between gap-2 border-warning/40 bg-warning/10 py-2.5">
           <div className="flex min-w-0 items-start gap-2">
             <TriangleAlert
@@ -710,39 +735,16 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
               aria-hidden="true"
             />
             <div className="min-w-0">
-              <AlertTitle>
-                {selectedSourcePendingRestart
-                  ? "单文件包已更新，服务尚未重启"
-                  : "安装包已过期"}
-              </AlertTitle>
+              <AlertTitle>安装包已过期</AlertTitle>
               <AlertDescription>
-                {selectedSourcePendingRestart ? (
-                  <>
-                    {selectedSource.name} 的单文件包（
-                    {selectedSource.info.bundleVersion ?? "新版本"}
-                    {selectedSource.info.bundleVersion ===
-                    selectedSource.version
-                      ? ` · ${formatBuildTime(selectedSource.info.bundleBuiltAt, true)}`
-                      : ""}
-                    ）新于当前运行版（{selectedSource.version ?? "—"}
-                    {selectedSource.info.bundleVersion ===
-                    selectedSource.version
-                      ? ` · ${formatBuildTime(selectedSource.builtAt, true)}`
-                      : ""}
-                    ），编译已完成，请重启服务使其生效。
-                  </>
-                ) : (
-                  <>
-                    {selectedSource.name} 的单文件包（
-                    {selectedSource.info.bundleVersion ?? "旧版本"}
-                    ）旧于当前运行版（{selectedSource.version ?? "—"}
-                    ），请先重新编译再同步，避免覆盖成旧版。
-                  </>
-                )}
+                {selectedSource.name} 的单文件包（
+                {selectedSource.info.bundleVersion ?? "旧版本"}
+                ）旧于当前运行版（{selectedSource.version ?? "—"}
+                ），请先重新编译再同步，避免覆盖成旧版。
               </AlertDescription>
             </div>
           </div>
-          {selectedSourceStale && selectedSource.info.canBuildBundle ? (
+          {selectedSource.info.canBuildBundle ? (
             <Button
               size="sm"
               variant="outline"
@@ -762,57 +764,6 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
               )}
               重新编译
             </Button>
-          ) : selectedSourcePendingRestart &&
-            selectedSource.info.managedBySupervisor ? (
-            <AlertDialog
-              open={restartConfirmOpen}
-              onOpenChange={(open) => {
-                if (!restartSourceMutation.isPending) {
-                  setRestartConfirmOpen(open)
-                }
-              }}
-            >
-              <AlertDialogTrigger
-                render={
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={restartSourceMutation.isPending || isJobRunning}
-                  >
-                    {restartSourceMutation.isPending ? (
-                      <Loader2
-                        className="size-3.5 animate-spin"
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <RotateCw className="size-3.5" aria-hidden="true" />
-                    )}
-                    重启生效
-                  </Button>
-                }
-              />
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>
-                    重启 {selectedSource.name}？
-                  </AlertDialogTitle>
-                  <AlertDialogDescription>
-                    将重新启动 HostDeck 服务并切换到新版单文件包（
-                    {selectedSource.info.bundleVersion ?? "新版本"}
-                    ），页面会短暂断开几秒。
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>取消</AlertDialogCancel>
-                  <AlertDialogAction
-                    disabled={restartSourceMutation.isPending}
-                    onClick={() => restartSourceMutation.mutate(selectedSource)}
-                  >
-                    重启服务
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
           ) : null}
         </Alert>
       ) : null}
@@ -856,12 +807,17 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
                     selectedSource,
                     host
                   )
+                  const isLocalSourceTarget = canSelectLocalSourceAsTarget(
+                    host,
+                    selectedSource
+                  )
                   const canBeTarget = Boolean(
-                    !isSource &&
-                      host.reachable &&
-                      host.supported &&
-                      info?.canReceiveBundle &&
-                      sourceHasArtifact
+                    isLocalSourceTarget ||
+                      (!isSource &&
+                        host.reachable &&
+                        host.supported &&
+                        info?.canReceiveBundle &&
+                        sourceHasArtifact)
                   )
                   const targetChecked = validTargetIds.includes(host.id)
                   const relation =
@@ -871,6 +827,13 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
                   const progress = progressByHostId.get(host.id)
                   const unavailable = !host.reachable || !host.supported
                   const bundleRelation = getSourceBundleRelation(host)
+                  const showRestartPrimary =
+                    isSource &&
+                    bundleRelation === "newer_unrestarted" &&
+                    Boolean(info?.managedBySupervisor)
+                  const isRestartingThis =
+                    restartSourceMutation.isPending &&
+                    restartSourceMutation.variables?.id === host.id
                   const hostTooltip = [
                     host.isLocal ? "本机" : host.hostAddress,
                     host.relayOrigin ? "经中转" : null,
@@ -1003,7 +966,76 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
 
                       <TableCell className="whitespace-nowrap text-right">
                         <div className="inline-flex items-center gap-1.5">
-                          {canBuildAny ? (
+                          {showRestartPrimary ? (
+                            <SplitButton
+                              size="sm"
+                              variant="outline"
+                              disabled={
+                                restartSourceMutation.isPending ||
+                                buildMutation.isPending ||
+                                isJobRunning
+                              }
+                              menuAriaLabel="选择编译目标"
+                              onClick={() => setRestartConfirmHost(host)}
+                              menu={
+                                <>
+                                  {canBuildSingle && canBuildAndroid ? (
+                                    <DropdownMenuItem
+                                      onClick={() =>
+                                        buildMutation.mutate({
+                                          hostId: host.id,
+                                          target: "all",
+                                        })
+                                      }
+                                    >
+                                      编译全部（服务端 + Android）
+                                    </DropdownMenuItem>
+                                  ) : null}
+                                  {canBuildSingle ? (
+                                    <DropdownMenuItem
+                                      onClick={() =>
+                                        buildMutation.mutate({
+                                          hostId: host.id,
+                                          target: "single",
+                                        })
+                                      }
+                                    >
+                                      {info?.bundleAvailable
+                                        ? "重建服务端单文件"
+                                        : "编译服务端单文件"}
+                                    </DropdownMenuItem>
+                                  ) : null}
+                                  {canBuildAndroid ? (
+                                    <DropdownMenuItem
+                                      onClick={() =>
+                                        buildMutation.mutate({
+                                          hostId: host.id,
+                                          target: "android",
+                                        })
+                                      }
+                                    >
+                                      {info?.androidApkAvailable
+                                        ? "重建 Android APK"
+                                        : "编译 Android APK"}
+                                    </DropdownMenuItem>
+                                  ) : null}
+                                </>
+                              }
+                            >
+                              {isRestartingThis ? (
+                                <Loader2
+                                  className="size-3.5 animate-spin"
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <RotateCw
+                                  className="size-3.5"
+                                  aria-hidden="true"
+                                />
+                              )}
+                              重启生效
+                            </SplitButton>
+                          ) : canBuildAny ? (
                             canBuildSingle && canBuildAndroid ? (
                               <SplitButton
                                 size="sm"
@@ -1134,7 +1166,14 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
 
                       <TableCell className="whitespace-nowrap text-center">
                         {canBeTarget ? (
-                          <div className="inline-flex items-center justify-center">
+                          <div
+                            className="inline-flex items-center justify-center"
+                            title={
+                              isLocalSourceTarget
+                                ? "远程主机完成后最后重启本机"
+                                : undefined
+                            }
+                          >
                             <Checkbox
                               aria-label={`选择 ${host.name} 作为同步目标`}
                               checked={targetChecked}
@@ -1171,6 +1210,15 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
                     ? " · 暂无可更新目标"
                     : " → ② 请勾选目标主机"}
                 </span>
+              ) : selectedIncludesLocalSource &&
+                selectedRemoteTargets.length === 0 ? (
+                <span>
+                  源：
+                  <strong className="text-foreground">
+                    {selectedSource.name}
+                  </strong>
+                  {" → "}仅重启本机
+                </span>
               ) : (
                 <span>
                   源：
@@ -1184,8 +1232,12 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
                   </strong>{" "}
                   台
                   {selectedSingleCount > 0 && selectedAndroidCount > 0
-                    ? `（服务端 ${selectedSingleCount} · Android ${selectedAndroidCount}）`
-                    : ""}
+                    ? selectedIncludesLocalSource
+                      ? `（服务端 ${selectedSingleCount} · Android ${selectedAndroidCount} · 含本机最后重启）`
+                      : `（服务端 ${selectedSingleCount} · Android ${selectedAndroidCount}）`
+                    : selectedIncludesLocalSource
+                      ? "（含本机最后重启）"
+                      : ""}
                 </span>
               )}
             </div>
@@ -1246,7 +1298,9 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
                         源主机：
                         <strong>{selectedSource?.name}</strong>
                       </span>
-                      {selectedSingleCount > 0 && selectedSource?.info ? (
+                      {(selectedSingleCount > 0 ||
+                        selectedIncludesLocalSource) &&
+                      selectedSource?.info ? (
                         <span className="block">
                           服务端包：
                           {getEffectiveBundleVersion(selectedSource) ??
@@ -1272,14 +1326,28 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
                             : ""}
                         </span>
                       ) : null}
-                      <span className="block">
-                        目标主机：
-                        {selectedTargets.map((t) => t.name).join("、")}。
-                      </span>
+                      {selectedIncludesLocalSource &&
+                      selectedRemoteTargets.length > 0 ? (
+                        <span className="block">
+                          执行顺序：先部署远程主机（
+                          {selectedRemoteTargets.map((t) => t.name).join("、")}
+                          ），完成后再重启本机 {selectedSource?.name}。
+                        </span>
+                      ) : selectedIncludesLocalSource ? (
+                        <span className="block">
+                          目标主机：仅本机 {selectedSource?.name}
+                          （直接加载已编译的单文件包并重启）。
+                        </span>
+                      ) : (
+                        <span className="block">
+                          目标主机：
+                          {selectedTargets.map((t) => t.name).join("、")}。
+                        </span>
+                      )}
                       <span className="block">
                         {restartAfterSync
-                          ? "文件校验替换后将自动重启目标主机（期间连接短暂中断）。"
-                          : "服务端节点本次仅替换文件不重启；Android 静默覆盖安装后会自动重启。"}
+                          ? "文件校验替换后将自动重启目标主机（不会重新编译，期间连接短暂中断）。"
+                          : "服务端节点本次仅替换文件不重启，本机也不会重启；Android 静默覆盖安装后会自动重启。"}
                       </span>
                     </AlertDialogDescription>
                   </AlertDialogHeader>
@@ -1317,6 +1385,46 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
           </div>
         </div>
       )}
+
+      <AlertDialog
+        open={Boolean(restartConfirmHost)}
+        onOpenChange={(open) => {
+          if (!open && !restartSourceMutation.isPending) {
+            setRestartConfirmHost(null)
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              重启 {restartConfirmHost?.name}？
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              将直接重启 HostDeck 服务并加载已编译的单文件包（
+              {restartConfirmHost?.info?.bundleVersion ?? "新版本"}
+              {restartConfirmHost?.info?.bundleVersion ===
+                restartConfirmHost?.version &&
+              restartConfirmHost?.info?.bundleBuiltAt
+                ? ` · ${formatBuildTime(restartConfirmHost.info.bundleBuiltAt, true)}`
+                : ""}
+              ），不会重新编译，页面会短暂断开几秒。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={!restartConfirmHost || restartSourceMutation.isPending}
+              onClick={() => {
+                if (restartConfirmHost) {
+                  restartSourceMutation.mutate(restartConfirmHost)
+                }
+              }}
+            >
+              重启服务
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
   )
 }
