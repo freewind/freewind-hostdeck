@@ -56,6 +56,10 @@ export const AiGroupPersonaStateSchema = z.object({
   peakHours: z.string(),
   known: z.array(z.string()),
   blindSpots: z.array(z.string()),
+  /** 特长：别人提到相关话题时，能提供有用信息和帮助的领域。 */
+  strengths: z.array(z.string()).default([]),
+  /** 爱好：个人真心感兴趣、愿意主动参与讨论的话题。 */
+  hobbies: z.array(z.string()).default([]),
   learned: z.array(z.string()),
   faded: z.array(z.string()),
   catchphrases: z.array(z.string()),
@@ -73,6 +77,8 @@ export const AiGroupPersonaUpdateSchema = z.object({
   busyReason: z.string().max(60).optional(),
   known: z.array(z.string().min(1).max(40)).max(30).optional(),
   blindSpots: z.array(z.string().min(1).max(40)).max(30).optional(),
+  strengths: z.array(z.string().min(1).max(40)).max(20).optional(),
+  hobbies: z.array(z.string().min(1).max(40)).max(20).optional(),
   learned: z.array(z.string().min(1).max(60)).max(40).optional(),
   faded: z.array(z.string().min(1).max(60)).max(40).optional(),
   sourceNames: z.array(z.string().min(1).max(60)).max(30).optional(),

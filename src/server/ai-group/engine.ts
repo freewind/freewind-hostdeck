@@ -23,6 +23,7 @@ import {
   listMemes,
   listMessages,
   listPersonaStates,
+  searchEarlierMessages,
 } from "./store"
 
 export type TurnLevel = "low" | "normal" | "high"
@@ -130,7 +131,7 @@ export const shouldAllowBigMeme = (params: {
 
 /**
  * 检测最近 10 分钟内是否有「多个真人」聊起来了（暖场模式下真人互聊热起来 AI 才退居二线）。
- * 单个人在群里连续发消息没人理时不算「热聊」，此时反而应该有人轻快接一句避免冷场。
+ * 阈值：≥3 个不同真人且 10 分钟内发言 >10 句。
  */
 export const isHumanGroupActive = (
   recent: readonly AiGroupMessage[],
@@ -140,7 +141,7 @@ export const isHumanGroupActive = (
     (m) => m.senderType === "user" && now - m.ts <= 10 * 60_000
   )
   const distinctHumans = new Set(recentHumanMsgs.map((m) => m.senderId))
-  return distinctHumans.size >= 2 && recentHumanMsgs.length >= 4
+  return distinctHumans.size >= 3 && recentHumanMsgs.length > 10
 }
 
 /** 熟悉度分档描述，注入 Prompt 控制距离感与分寸感（克制但友好，不是冷漠装死）。 */
@@ -296,10 +297,21 @@ ${denseHint}
 
 ## 你此刻的真人状态（现在是 ${hour}:00）
 - 心情：${state.mood}｜精力：${state.energy}/100｜今日已发：${state.todayCount}/${state.dailyCap} 条${state.busyReason ? `｜当前状态：${state.busyReason}` : ""}
-- 稳定擅长（known）：${state.known.join("、") || "无"}
-- 固有盲区（blind_spot，不会就别装懂）：${state.blindSpots.join("、") || "无"}
-- 后来学会并记得（learned）：${state.learned.join("、") || "暂无"}
-- 时间久了忘得差不多（faded）：${state.faded.join("、") || "暂无"}
+- **稳定擅长（known）**：${state.known.join("、") || "无"}
+- **特长（strengths，别人提到相关话题时你能提供信息和帮助）**：${state.strengths.join("、") || "无"}
+- **爱好（hobbies，你真心感兴趣、愿意参与的话题）**：${state.hobbies.join("、") || "无"}
+- **固有盲区（blind_spot，不会就别装懂）**：${state.blindSpots.join("、") || "无"}
+- **后来学会并记得（learned）**：${state.learned.join("、") || "暂无"}
+- **时间久了忘得差不多（faded）**：${state.faded.join("、") || "暂无"}
+- **记忆与分清人**：认真通读下面最近 200 条记录（及附带的更早回忆线索），严格按每行发言人区分谁说了什么（不要把 A 的观点/经历记成 B 的，也别把自己以前说过的当成别人说的），前后话题要连贯。
+- **被问起以前说过的话或信息时（按真人思维决定是否回、怎么回）**：
+  - 先在记录和更早回忆里核对自己到底有没有说过、多久前说的、当时原话大概是什么，别瞎编也没说过的事。
+  - **怎么决定回不回**：不是有问必答！按关系熟不熟、心情忙不忙、有没有把握、话题值不值得接、对方是不是在善意请教还是挑刺试探/套话，自己判断要不要回（不想翻旧账、觉得烦、不熟或没空可以直接 \`skip\`）。
+  - **如果决定回，怎么说才像真人**：
+    - 记得清楚且对方是正经问/想帮忙 → 顺嘴补一句重点或给结论；
+    - 隔太久只留模糊印象 → 自然带点不确定（\`好像说过 具体忘了\` \`我记得大概是…\`），**别像数据库一样逐字背时间戳和原话**；
+    - 发现自己以前说错/情况变了 → 干脆改口（\`说错了 后来改了\` \`那会儿是这样 现在不知道\`）；
+    - 被翻旧账、挑刺或刻意找茬 → 不急着自证争辩，短敷衍（\`忘了\` \`可能记错了\` \`？\`）或直接跳过。
 - 常用口头禅：${profile.catchphrases.join("、")}
 - 说话样例（只学节奏和味道，别照抄原句）：
 ${profile.examples.map((e) => `  - ${e}`).join("\n")}
@@ -332,26 +344,131 @@ ${sceneSection}
 - 如果只是 "low" 且对当前话题帮助不大，直接 "action": "skip"。`
 }
 
-const formatHistory = (
+const formatSpeakerLabel = (
+  message: Pick<AiGroupMessage, "senderType" | "senderId" | "senderName">,
+  selfPersonaId?: string
+): string => {
+  if (selfPersonaId && message.senderId === selfPersonaId) {
+    return `${message.senderName}(你自己)`
+  }
+  if (message.senderType === "user") {
+    return message.senderName === "我"
+      ? "用户(真人)"
+      : `${message.senderName}(真人)`
+  }
+  return message.senderName
+}
+
+const formatHistoryLine = (
+  m: AiGroupMessage,
+  memesById: ReadonlyMap<string, AiGroupMeme>,
+  labelById: ReadonlyMap<number, string>,
+  selfPersonaId?: string
+): string => {
+  const d = new Date(m.ts)
+  const mm = String(d.getMonth() + 1).padStart(2, "0")
+  const dd = String(d.getDate()).padStart(2, "0")
+  const hh = String(d.getHours()).padStart(2, "0")
+  const min = String(d.getMinutes()).padStart(2, "0")
+  const role = formatSpeakerLabel(m, selfPersonaId)
+  const replyTarget = m.replyToId ? labelById.get(m.replyToId) : undefined
+  const reply = m.replyToId
+    ? replyTarget
+      ? ` (回#${m.replyToId}·${replyTarget})`
+      : ` (回#${m.replyToId})`
+    : ""
+  const meme = m.memeId
+    ? ` [大图梗图:${memesById.get(m.memeId)?.label ?? m.memeId}]`
+    : ""
+  return `#${m.id} [${mm}-${dd} ${hh}:${min}] ${role}${reply}: ${m.text}${meme}`.trim()
+}
+
+export const formatHistory = (
   messages: readonly AiGroupMessage[],
-  memesById: ReadonlyMap<string, AiGroupMeme>
+  memesById: ReadonlyMap<string, AiGroupMeme>,
+  selfPersonaId?: string
 ): string => {
   if (messages.length === 0) return "（群里暂时安静，你可以起个轻松的话头）"
-  return messages
-    .slice(-26)
-    .map((m) => {
-      const time = new Date(m.ts).toLocaleTimeString("zh-CN", {
-        hour: "2-digit",
-        minute: "2-digit",
-      })
-      const reply = m.replyToId ? ` (回#${m.replyToId})` : ""
-      const meme = m.memeId
-        ? ` [大图梗图:${memesById.get(m.memeId)?.label ?? m.memeId}]`
-        : ""
-      const role = m.senderType === "user" ? "用户(我)" : m.senderName
-      return `#${m.id} [${time}] ${role}${reply}: ${m.text}${meme}`.trim()
-    })
-    .join("\n")
+  const windowMsgs = messages.slice(-200)
+  const labelById = new Map<number, string>()
+  const speakers = new Set<string>()
+  for (const m of windowMsgs) {
+    const label = formatSpeakerLabel(m, selfPersonaId)
+    labelById.set(m.id, label)
+    if (m.senderType !== "system") speakers.add(label)
+  }
+  const speakerLine =
+    speakers.size > 0
+      ? `（这段记录里出现过的人：${[...speakers].join("、")}）\n`
+      : ""
+  const lines = windowMsgs.map((m) =>
+    formatHistoryLine(m, memesById, labelById, selfPersonaId)
+  )
+  return `${speakerLine}${lines.join("\n")}`
+}
+
+export const formatEarlierRecall = (params: {
+  selfHits: readonly AiGroupMessage[]
+  otherHits: readonly AiGroupMessage[]
+  memesById: ReadonlyMap<string, AiGroupMeme>
+  selfPersonaId: string
+}): string => {
+  if (params.selfHits.length === 0 && params.otherHits.length === 0) return ""
+  const emptyLabels = new Map<number, string>()
+  const parts: string[] = [
+    "## 更早历史里的相关回忆（超出最近 200 条，供你自己参考决定要不要提、怎么说）",
+  ]
+  if (params.selfHits.length > 0) {
+    parts.push("你以前说过的话：")
+    for (const m of params.selfHits) {
+      parts.push(
+        formatHistoryLine(
+          m,
+          params.memesById,
+          emptyLabels,
+          params.selfPersonaId
+        )
+      )
+    }
+  }
+  if (params.otherHits.length > 0) {
+    parts.push("别人以前说过的话：")
+    for (const m of params.otherHits) {
+      parts.push(
+        formatHistoryLine(
+          m,
+          params.memesById,
+          emptyLabels,
+          params.selfPersonaId
+        )
+      )
+    }
+  }
+  return parts.join("\n")
+}
+
+const matchesAnyTopicPhrase = (
+  textLower: string,
+  items: readonly string[]
+): boolean => {
+  for (const raw of items) {
+    const tokens = raw
+      .toLowerCase()
+      .split(/[与和及、，,/\s()（）]+/)
+      .map((t) => t.trim())
+      .filter((t) => t.length >= 2)
+    for (const token of tokens) {
+      if (textLower.includes(token)) return true
+      // 对较长的中文短语取双字滑动片段做轻量匹配（避免“海外虚拟卡”因完整短语不匹配而漏命中）
+      if (token.length >= 4 && /[\u4e00-\u9fa5]/.test(token)) {
+        for (let i = 0; i <= token.length - 2; i += 2) {
+          const gram = token.slice(i, i + 2)
+          if (gram.length === 2 && textLower.includes(gram)) return true
+        }
+      }
+    }
+  }
+  return false
 }
 
 const scorePersona = (
@@ -384,6 +501,8 @@ const scorePersona = (
   for (const kw of profile.keywords) {
     if (lower.includes(kw.toLowerCase())) score += 26
   }
+  if (matchesAnyTopicPhrase(lower, state.strengths)) score += 16
+  if (matchesAnyTopicPhrase(lower, state.hobbies)) score += 14
   for (const topic of [...state.known, ...state.learned]) {
     if (topic.length >= 2 && lower.includes(topic.toLowerCase().slice(0, 2))) {
       score += 12
@@ -486,8 +605,28 @@ const runPersonaTurn = async (params: {
   }
   const memes = listMemes()
   const memesById = new Map(memes.map((m) => [m.id, m]))
-  const recent = listMessages(30)
-  const history = formatHistory(recent, memesById)
+  const recent = listMessages(200)
+  const history = formatHistory(recent, memesById, profile.id)
+  const oldestId = recent[0]?.id ?? 0
+  const recallQuery =
+    params.topicHint ||
+    recent
+      .slice(-3)
+      .map((m) => m.text)
+      .join(" ")
+  const earlierRecall =
+    oldestId > 1 && recallQuery.trim()
+      ? formatEarlierRecall({
+          ...searchEarlierMessages({
+            personaId: profile.id,
+            queryText: recallQuery,
+            beforeId: oldestId,
+          }),
+          memesById,
+          selfPersonaId: profile.id,
+        })
+      : ""
+  const recallSection = earlierRecall ? `\n\n${earlierRecall}` : ""
 
   const denseSpeakerId = detectDenseSpeaker(recent)
   const denseSpeakerName =
@@ -503,10 +642,10 @@ const runPersonaTurn = async (params: {
         ? `现在群里比较安静，你正好想聊聊「${params.topicHint}」，像真人一样轻快开个话头，一句就行。`
         : recent.length === 0
           ? "群里刚安静了一会儿，你想起啥随手冒个头打个招呼或抛一个小话题。"
-          : "看看上面群里的聊天，如果有真想接的话、新东西或破冰情绪就说一句；实在没啥好说再 skip。"
+          : "通读上面的群聊记录，如果有真想接的话、新东西或与你爱好相关的话题就说一句；实在没啥好说再 skip。"
       : params.mentioned
-        ? "有人直接 @ 了你！除非你真的完全没法接，否则请自然友好地简短回 1 句（不知道就直说「没太关注」「刚没看」或顺嘴接个话），别冷场装死。"
-        : "看群里最新几条消息：如果对方打招呼、提问、抱怨冷场、或正好戳中你关注的点，就轻快顺手接 1 句（友好有活人感）；如果完全无关或大家已经在热闹互聊，就 skip。"
+        ? "有人直接 @ 了你！按真人思维判断要不要回（比如若涉及你以前说过的话，先核对记录再决定坦荡补充、说模糊忘了、改口、轻敷衍或 skip）；正常打招呼或提问就自然友好回 1 句。"
+        : "结合最近 200 条记录及更早回忆看当前话题：如果对方打招呼、提问、问起你说过的话、或者戳中你的特长（能提供帮助）或爱好（真感兴趣），按真人思维决定回不回、怎么回（值得回就轻快接 1 句）；完全无关且帮不上忙，或者大家已聊得很热络，就 skip。"
 
   const raw = await completeGroupChat({
     endpoint,
@@ -519,7 +658,7 @@ const runPersonaTurn = async (params: {
       denseSpeakerName,
       settings.scenePrompt
     ),
-    userPrompt: `## 最近群聊记录\n${history}\n\n## 当前情境\n${instruction}`,
+    userPrompt: `## 最近群聊记录（最多 200 条，请区分发言人并理清前后记忆）\n${history}${recallSection}\n\n## 当前情境\n${instruction}`,
   })
 
   const parsed = extractJsonObject(raw)
@@ -716,7 +855,7 @@ export const scheduleRepliesForUserMessage = (params: {
       mentioned.add(p.id)
     }
   }
-  const recent = listMessages(20)
+  const recent = listMessages(200)
   const denseSpeakerId = detectDenseSpeaker(recent)
   const settings = getGroupSettings()
   const { total: todayTotal } = getTodayAiCounts()
@@ -765,7 +904,7 @@ export const scheduleRepliesForUserMessage = (params: {
     }
     // 只有低概率（18%）才让第二个人顺嘴补一句，拒绝刷屏互捧。
     if (anySpoke && speakers.length === 1 && Math.random() < 0.18) {
-      const latest = listMessages(5)
+      const latest = listMessages(20)
       const lastMsg = latest[latest.length - 1]
       if (lastMsg && lastMsg.senderType === "ai") {
         const followUp = pickSpeakers({
@@ -799,7 +938,7 @@ export const triggerGroupRound = (params: {
     return { started: false, message: "有人正在打字或酝酿，先等这一句发出来" }
   }
   const settings = getGroupSettings()
-  const latest = listMessages(20)
+  const latest = listMessages(200)
   const { total: todayTotal } = getTodayAiCounts()
   if (!params.personaId && todayTotal >= settings.dailyGroupCap) {
     return {

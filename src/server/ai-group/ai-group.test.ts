@@ -3,13 +3,15 @@ import { describe, expect, it } from "vitest"
 import {
   computeTypingDelayMs,
   describeFamiliarity,
+  formatEarlierRecall,
+  formatHistory,
   isHumanGroupActive,
   limitBubblesByInterest,
   shouldAllowBigMeme,
   shouldMissMention,
 } from "./engine"
 import { findPersonaProfile, GROUP_PERSONAS } from "./personas"
-import { computeActivity } from "./store"
+import { computeActivity, extractMemoryQueryTerms } from "./store"
 
 describe("ai-group personas, pacing, restraint & inline faces", () => {
   it("预置恰好 10 个来自真实群聊语料的角色，且 id 唯一", () => {
@@ -26,6 +28,8 @@ describe("ai-group personas, pacing, restraint & inline faces", () => {
       expect(p.hourlyWeights).toHaveLength(24)
       expect(p.known.length).toBeGreaterThan(0)
       expect(p.blindSpots.length).toBeGreaterThan(0)
+      expect(p.strengths.length).toBeGreaterThan(0)
+      expect(p.hobbies.length).toBeGreaterThan(0)
     }
   })
 
@@ -181,27 +185,106 @@ describe("ai-group personas, pacing, restraint & inline faces", () => {
     ).toBe(false)
 
     const now = Date.now()
-    // 只有 1 个真人连续自言自语时不算「热聊起来了」，避免把群冻死。
-    const singleHumanBurst = Array.from({ length: 4 }, (_, i) => ({
+    const makeHumanMsgs = (count: number, userIds: readonly string[]) =>
+      Array.from({ length: count }, (_, i) => ({
+        id: i + 1,
+        senderType: "user" as const,
+        senderId: userIds[i % userIds.length] ?? "user-a",
+        senderName: userIds[i % userIds.length] ?? "user-a",
+        text: "聊聊",
+        replyToId: null,
+        memeId: null,
+        meme: null,
+        burstId: null,
+        thought: null,
+        ts: now - 30_000,
+      }))
+
+    // 只有 2 个真人或 10 分钟内未超过 10 句时都不算热聊。
+    expect(
+      isHumanGroupActive(makeHumanMsgs(12, ["user-a", "user-b"]), now)
+    ).toBe(false)
+    expect(
+      isHumanGroupActive(makeHumanMsgs(10, ["user-a", "user-b", "user-c"]), now)
+    ).toBe(false)
+    // ≥3 个不同真人且 10 分钟内超过 10 句（≥11 句）才退居二线。
+    expect(
+      isHumanGroupActive(makeHumanMsgs(11, ["user-a", "user-b", "user-c"]), now)
+    ).toBe(true)
+  })
+
+  it("上下文历史保留最近 200 条并明确区分说话人与自己", () => {
+    const now = Date.now()
+    const msgs = Array.from({ length: 220 }, (_, i) => ({
       id: i + 1,
-      senderType: "user" as const,
-      senderId: "me",
-      senderName: "我",
-      text: "有人吗",
-      replyToId: null,
+      senderType: i % 3 === 0 ? ("user" as const) : ("ai" as const),
+      senderId: i % 3 === 0 ? "me" : i % 3 === 1 ? "daigetang" : "stevent",
+      senderName: i % 3 === 0 ? "我" : i % 3 === 1 ? "糖有点多" : "Kevin",
+      text: `msg-${i + 1}`,
+      replyToId: i === 219 ? 218 : null,
       memeId: null,
       meme: null,
       burstId: null,
       thought: null,
-      ts: now - 30_000,
+      ts: now - (220 - i) * 1000,
     }))
-    expect(isHumanGroupActive(singleHumanBurst, now)).toBe(false)
+    const formatted = formatHistory(msgs, new Map(), "stevent")
+    expect(formatted).not.toContain("#20 ")
+    expect(formatted).toContain("#21 ")
+    expect(formatted).toContain("#220 ")
+    expect(formatted).toContain("用户(真人)")
+    expect(formatted).toContain("糖有点多")
+    expect(formatted).toContain("Kevin(你自己)")
+    expect(formatted).toContain("(回#218·糖有点多)")
+  })
 
-    // ≥2 个不同真人在 10 分钟内互动满 4 条才退居二线。
-    const twoHumansChat = singleHumanBurst.map((m, i) => ({
-      ...m,
-      senderId: i % 2 === 0 ? "user-a" : "user-b",
-    }))
-    expect(isHumanGroupActive(twoHumansChat, now)).toBe(true)
+  it("更早历史回忆能提取有效关键词并区分自己与别人以前说过的话", () => {
+    const terms = extractMemoryQueryTerms(
+      "@Kevin 你之前说过 Claude 的 502 日志和香港卡怎么弄"
+    )
+    expect(terms).toContain("claude")
+    expect(terms).toContain("502")
+    expect(terms).not.toContain("之前")
+    expect(terms).not.toContain("说过")
+
+    const now = Date.now()
+    const recall = formatEarlierRecall({
+      selfHits: [
+        {
+          id: 5,
+          senderType: "ai",
+          senderId: "stevent",
+          senderName: "Kevin",
+          text: "香港卡得走线下",
+          replyToId: null,
+          memeId: null,
+          meme: null,
+          burstId: null,
+          thought: null,
+          ts: now - 3 * 86_400_000,
+        },
+      ],
+      otherHits: [
+        {
+          id: 6,
+          senderType: "ai",
+          senderId: "zilv",
+          senderName: "阿明",
+          text: "昨晚502占了一大半",
+          replyToId: null,
+          memeId: null,
+          meme: null,
+          burstId: null,
+          thought: null,
+          ts: now - 2 * 86_400_000,
+        },
+      ],
+      memesById: new Map(),
+      selfPersonaId: "stevent",
+    })
+    expect(recall).toContain("你以前说过的话：")
+    expect(recall).toContain("Kevin(你自己): 香港卡得走线下")
+    expect(recall).toContain("别人以前说过的话：")
+    expect(recall).toContain("阿明: 昨晚502占了一大半")
   })
 })

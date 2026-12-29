@@ -193,6 +193,16 @@ const db = (): DatabaseSync => {
       "ALTER TABLE ai_group_persona_states ADD COLUMN source_accounts_json TEXT NOT NULL DEFAULT ''"
     )
   }
+  if (!colNames.has("strengths_json")) {
+    database.exec(
+      "ALTER TABLE ai_group_persona_states ADD COLUMN strengths_json TEXT NOT NULL DEFAULT ''"
+    )
+  }
+  if (!colNames.has("hobbies_json")) {
+    database.exec(
+      "ALTER TABLE ai_group_persona_states ADD COLUMN hobbies_json TEXT NOT NULL DEFAULT ''"
+    )
+  }
   return database
 }
 
@@ -297,6 +307,8 @@ type PersonaRow = {
   busy_reason: string
   known_json: string
   blind_spots_json: string
+  strengths_json?: string
+  hobbies_json?: string
   learned_json: string
   faded_json: string
   source_names_json?: string
@@ -378,6 +390,12 @@ const mapPersonaRow = (
     blindSpots: row
       ? parseStringArray(row.blind_spots_json, profile.blindSpots)
       : [...profile.blindSpots],
+    strengths: row?.strengths_json
+      ? parseStringArray(row.strengths_json, profile.strengths)
+      : [...profile.strengths],
+    hobbies: row?.hobbies_json
+      ? parseStringArray(row.hobbies_json, profile.hobbies)
+      : [...profile.hobbies],
     learned: row ? parseStringArray(row.learned_json, []) : [],
     faded: row ? parseStringArray(row.faded_json, []) : [],
     catchphrases: [...profile.catchphrases],
@@ -432,6 +450,8 @@ export const updatePersonaState = (
   const nextBusy = input.busyReason ?? current.busyReason
   const nextKnown = input.known ?? current.known
   const nextBlind = input.blindSpots ?? current.blindSpots
+  const nextStrengths = input.strengths ?? current.strengths
+  const nextHobbies = input.hobbies ?? current.hobbies
   const nextLearned = input.learned ?? current.learned
   const nextFaded = input.faded ?? current.faded
   const nextSourceNames = input.sourceNames ?? current.sourceNames
@@ -440,8 +460,8 @@ export const updatePersonaState = (
     .prepare(`
       UPDATE ai_group_persona_states
       SET enabled=?, mood=?, energy=?, familiarity=?, daily_cap=?, busy_reason=?,
-          known_json=?, blind_spots_json=?, learned_json=?, faded_json=?,
-          source_names_json=?, source_accounts_json=?
+          known_json=?, blind_spots_json=?, strengths_json=?, hobbies_json=?,
+          learned_json=?, faded_json=?, source_names_json=?, source_accounts_json=?
       WHERE persona_id=?
     `)
     .run(
@@ -453,6 +473,8 @@ export const updatePersonaState = (
       nextBusy,
       JSON.stringify(nextKnown),
       JSON.stringify(nextBlind),
+      JSON.stringify(nextStrengths),
+      JSON.stringify(nextHobbies),
       JSON.stringify(nextLearned),
       JSON.stringify(nextFaded),
       JSON.stringify(nextSourceNames),
@@ -735,6 +757,130 @@ export const insertMessage = (params: {
     .get(id) as MessageRow | undefined
   if (!row) throw new PublicOperationError(500, "消息写入失败")
   return mapMessages([row])[0] as AiGroupMessage
+}
+
+const MEMORY_STOP_WORDS = new Set([
+  "什么",
+  "怎么",
+  "为什么",
+  "不是",
+  "没有",
+  "可以",
+  "不能",
+  "是不是",
+  "有没有",
+  "那个",
+  "这个",
+  "这些",
+  "那些",
+  "之前",
+  "刚才",
+  "记得",
+  "说过",
+  "你说",
+  "我记得",
+  "我们",
+  "你们",
+  "他们",
+  "自己",
+  "一下",
+  "现在",
+  "时候",
+  "知道",
+  "觉得",
+  "感觉",
+  "好像",
+  "应该",
+  "就是",
+  "还是",
+  "或者",
+  "因为",
+  "所以",
+  "如果",
+  "虽然",
+  "但是",
+  "一个",
+  "东西",
+  "意思",
+  "问题",
+  "真的",
+  "确实",
+])
+
+const escapeLike = (term: string): string => term.replace(/[\\%_]/g, "\\$&")
+
+/** 从查询文本里提取少量适合检索历史消息的关键词（零外部依赖，纯本地分词）。 */
+export const extractMemoryQueryTerms = (text: string): string[] => {
+  const cleaned = text
+    .toLowerCase()
+    .replace(/@\S+/g, " ")
+    .replace(/\[[^\]]{1,8}\]/g, " ")
+  const terms = new Set<string>()
+  const english = cleaned.match(/[a-z0-9][a-z0-9._-]{1,24}/g) ?? []
+  for (const word of english) {
+    if (!MEMORY_STOP_WORDS.has(word)) terms.add(word)
+  }
+  const chineseRuns = cleaned.match(/[\u4e00-\u9fa5]{2,}/g) ?? []
+  for (const run of chineseRuns) {
+    if (run.length <= 4) {
+      if (!MEMORY_STOP_WORDS.has(run)) terms.add(run)
+      continue
+    }
+    for (let i = 0; i <= run.length - 2; i += 2) {
+      const gram = run.slice(i, i + 2)
+      if (!MEMORY_STOP_WORDS.has(gram)) terms.add(gram)
+      if (terms.size >= 12) break
+    }
+  }
+  return [...terms].slice(0, 8)
+}
+
+/**
+ * 在最近 200 条窗口之外（id < beforeId）按关键词参数化检索更早的历史消息：
+ * 优先找自己（personaId）以前说过的话，也带回少量其他群友说过的信息。
+ */
+export const searchEarlierMessages = (params: {
+  personaId: string
+  queryText: string
+  beforeId: number
+  selfLimit?: number
+  otherLimit?: number
+}): { selfHits: AiGroupMessage[]; otherHits: AiGroupMessage[] } => {
+  if (params.beforeId <= 1) return { selfHits: [], otherHits: [] }
+  const terms = extractMemoryQueryTerms(params.queryText)
+  if (terms.length === 0) return { selfHits: [], otherHits: [] }
+  const likeClause = terms
+    .map(() => "LOWER(text) LIKE ? ESCAPE '\\'")
+    .join(" OR ")
+  const likeParams = terms.map((t) => `%${escapeLike(t)}%`)
+  const selfRows = db()
+    .prepare(
+      `SELECT * FROM ai_group_messages
+       WHERE id < ? AND sender_id = ? AND sender_type = 'ai' AND (${likeClause})
+       ORDER BY id DESC LIMIT ?`
+    )
+    .all(
+      params.beforeId,
+      params.personaId,
+      ...likeParams,
+      params.selfLimit ?? 10
+    ) as MessageRow[]
+  const otherRows = db()
+    .prepare(
+      `SELECT * FROM ai_group_messages
+       WHERE id < ? AND sender_id != ? AND sender_type != 'system' AND (${likeClause})
+       ORDER BY id DESC LIMIT ?`
+    )
+    .all(
+      params.beforeId,
+      params.personaId,
+      ...likeParams,
+      params.otherLimit ?? 6
+    ) as MessageRow[]
+  return {
+    selfHits: mapMessages(selfRows.reverse()),
+    otherHits: mapMessages(otherRows.reverse()),
+  }
 }
 
 export const clearMessages = (): void => {

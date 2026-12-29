@@ -212,6 +212,28 @@ export const PersonaInspectorDialog = ({
           </div>
 
           <div className="space-y-1.5">
+            <Label className="text-xs">特长（能提供信息与帮助）</Label>
+            <div className="flex flex-wrap gap-1">
+              {persona.strengths.map((item) => (
+                <Badge key={item} variant="secondary">
+                  {item}
+                </Badge>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label className="text-xs">爱好（感兴趣、愿意参与）</Label>
+            <div className="flex flex-wrap gap-1">
+              {persona.hobbies.map((item) => (
+                <Badge key={item} variant="outline">
+                  {item}
+                </Badge>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
             <Label className="text-xs">稳定擅长（known）</Label>
             <div className="flex flex-wrap gap-1">
               {persona.known.map((item) => (
