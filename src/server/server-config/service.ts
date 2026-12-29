@@ -371,6 +371,13 @@ const probeFeature = (
         reason: available ? null : "未检测到 Caddy 可执行文件或 Caddyfile",
       }
     }
+    case "media-export": {
+      const available = platform === "darwin"
+      return {
+        available,
+        reason: available ? null : "仅在连接 Android 设备的 macOS 主机上可用",
+      }
+    }
     default:
       return { available: true, reason: null }
   }

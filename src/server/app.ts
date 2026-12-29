@@ -106,6 +106,14 @@ import {
 import { getMediaStore, type MediaStore } from "./media/store"
 import { startThumbPrewarm } from "./media/thumb-prewarm"
 import { registerMediaTransferEndpoints } from "./media/transfer"
+import {
+  createMediaExportApp,
+  registerMediaExportTransferEndpoints,
+} from "./media-export/handlers"
+import {
+  getMediaExportService,
+  type MediaExportService,
+} from "./media-export/service"
 import { createMihomoTrafficApp } from "./mihomo-traffic/handlers"
 import { createModemApp } from "./modem/handlers"
 import type { ModemStore } from "./modem/store"
@@ -180,6 +188,8 @@ export const createApp = (injected?: {
   certificates?: CertificatesService
   /** 仅测试使用：替换媒体库存储。 */
   media?: MediaStore
+  /** 仅测试使用：替换汽水抖音导出服务。 */
+  mediaExport?: MediaExportService
   /** 仅测试使用：替换资源下载服务。 */
   downloads?: DownloadsService
   /** 仅测试使用：替换当前主机功能配置存储。 */
@@ -211,6 +221,7 @@ export const createApp = (injected?: {
   const fileSyncRuntime = injected?.fileSync ?? createFileSyncRuntime(hostStore)
   const iosStore = injected?.ios ?? getIosStore()
   const mediaStore = injected?.media ?? getMediaStore()
+  const mediaExportService = injected?.mediaExport ?? getMediaExportService()
   const storeRepo = injected?.store ?? getStoreRepository()
   const downloadsService = injected?.downloads ?? getDownloadsService()
 
@@ -287,6 +298,7 @@ export const createApp = (injected?: {
     createPermissionsApp(injected?.permissions),
     createCertificatesApp(injected?.certificates),
     createMediaApp(mediaStore, taskRuntime, injected?.fsIndex),
+    createMediaExportApp(mediaExportService),
     createTrafficApp(),
     createTasksApp(taskRuntime),
     createToolsApp(),
@@ -318,6 +330,7 @@ export const createApp = (injected?: {
   registerSoftwareRepoTransferEndpoints(apiApp, injected?.softwareRepoDir)
   registerStoreTransferEndpoints(apiApp, storeRepo)
   registerMediaTransferEndpoints(apiApp, mediaStore)
+  registerMediaExportTransferEndpoints(apiApp, mediaExportService)
   registerDownloadsTransferEndpoints(apiApp, downloadsService)
   registerMediaDiscoverStreamEndpoint(apiApp, mediaStore, injected?.fsIndex)
   registerMediaScanStreamEndpoint(apiApp, mediaStore, injected?.fsIndex)
@@ -393,6 +406,7 @@ export type ServerDomainApps = {
   permissions: ReturnType<typeof createPermissionsApp>
   certificates: ReturnType<typeof createCertificatesApp>
   media: ReturnType<typeof createMediaApp>
+  mediaExport: ReturnType<typeof createMediaExportApp>
   traffic: ReturnType<typeof createTrafficApp>
   tasks: ReturnType<typeof createTasksApp>
   tools: ReturnType<typeof createToolsApp>

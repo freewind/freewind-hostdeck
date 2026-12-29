@@ -35,6 +35,7 @@ import type { logduckRoutes } from "./routes/logduck"
 import type { mcpBridgeRoutes } from "./routes/mcp-bridge"
 import type { mcpServersRoutes } from "./routes/mcp-servers"
 import type { mediaRoutes } from "./routes/media"
+import type { mediaExportRoutes } from "./routes/media-export"
 import type { mihomoTrafficRoutes } from "./routes/mihomo-traffic"
 import type { modemRoutes } from "./routes/modem"
 import type { networkRoutes } from "./routes/network"
@@ -127,6 +128,7 @@ export type ContractDomainApps = {
   passwordVault: ContractApp<typeof passwordVaultRoutes>
   accounts: ContractApp<typeof accountsRoutes>
   media: ContractApp<typeof mediaRoutes>
+  mediaExport: ContractApp<typeof mediaExportRoutes>
   mihomoTraffic: ContractApp<typeof mihomoTrafficRoutes>
   modem: ContractApp<typeof modemRoutes>
   traffic: ContractApp<typeof trafficRoutes>

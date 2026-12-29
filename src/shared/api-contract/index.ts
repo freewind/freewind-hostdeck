@@ -45,6 +45,7 @@ export {
   MAX_MEDIA_THUMB_SIZE,
   MIN_MEDIA_THUMB_SIZE,
 } from "./schemas/media"
+export * from "./schemas/media-export"
 export * from "./schemas/modem"
 export * from "./schemas/network"
 export * from "./schemas/password-vault"

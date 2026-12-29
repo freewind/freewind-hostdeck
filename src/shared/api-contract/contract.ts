@@ -33,6 +33,7 @@ import { logduckRoutes } from "./routes/logduck"
 import { mcpBridgeRoutes } from "./routes/mcp-bridge"
 import { mcpServersRoutes } from "./routes/mcp-servers"
 import { mediaRoutes } from "./routes/media"
+import { mediaExportRoutes } from "./routes/media-export"
 import { mihomoTrafficRoutes } from "./routes/mihomo-traffic"
 import { modemRoutes } from "./routes/modem"
 import { networkRoutes } from "./routes/network"
@@ -96,6 +97,7 @@ export const openApiRoutes = {
   ...permissionsRoutes,
   ...certificatesRoutes,
   ...mediaRoutes,
+  ...mediaExportRoutes,
   ...mihomoTrafficRoutes,
   ...modemRoutes,
   ...disksRoutes,

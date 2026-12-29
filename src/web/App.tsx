@@ -109,6 +109,7 @@ import { IosPage } from "@web/features/ios/IosPage"
 import { McpBridgePage } from "@web/features/mcp-bridge/McpBridgePage"
 import { McpServersPage } from "@web/features/mcp-servers/McpServersPage"
 import { MediaPage } from "@web/features/media/MediaPage"
+import { MediaExportPage } from "@web/features/media-export/MediaExportPage"
 import { ModemPage } from "@web/features/modem/ModemPage"
 import { NetworkPage, type NetworkTab } from "@web/features/network/NetworkPage"
 import { PasswordVaultPage } from "@web/features/password-vault/PasswordVaultPage"
@@ -953,6 +954,7 @@ export const App = () => {
                       {feature === "gemini" ? <GeminiPage /> : null}
                       {feature === "google" ? <GooglePage /> : null}
                       {feature === "flclash" ? <FlClashPage /> : null}
+                      {feature === "media-export" ? <MediaExportPage /> : null}
                       {feature === "docker" ? <DockerPage /> : null}
                       {feature === "downloads" ? <DownloadsPage /> : null}
                       {feature === "android" ? <AndroidPage /> : null}
