@@ -400,6 +400,21 @@ export const SIDEBAR_FEATURES: readonly FeatureItem[] = [
     keywords: ["clash", "mihomo", "proxy", "vpn"],
   },
   {
+    key: "urlcap",
+    label: FEATURE_LABELS.urlcap,
+    icon: ScanSearch,
+    keywords: [
+      "url",
+      "urlcap",
+      "mitm",
+      "mitmproxy",
+      "capture",
+      "抓包",
+      "捕获",
+      "证书",
+    ],
+  },
+  {
     key: "wireguard",
     label: FEATURE_LABELS.wireguard,
     icon: Network,

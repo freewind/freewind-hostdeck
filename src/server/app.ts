@@ -176,6 +176,11 @@ import { createTasksApp } from "./tasks/handlers"
 import { createTaskRuntime, type TaskRuntime } from "./tasks/runtime"
 import { createToolsApp } from "./tools/handlers"
 import { createTrafficApp } from "./traffic/handlers"
+import {
+  createUrlcapApp,
+  registerUrlcapTransferEndpoints,
+} from "./urlcap/handlers"
+import { createUrlcapService, type UrlcapService } from "./urlcap/service"
 import { createWireguardApp } from "./wireguard/handlers"
 
 /** dev 与生产共用的 Hono 应用（fetch 形态，不监听端口）。 */
@@ -236,6 +241,8 @@ export const createApp = (injected?: {
   modem?: ModemStore
   /** 仅测试使用：替换 NapCat 配置存储。 */
   napcat?: NapcatStore
+  /** 仅测试使用：替换 URL 捕获服务。 */
+  urlcap?: UrlcapService
 }) => {
   const taskRuntime = injected?.tasks ?? createTaskRuntime()
   const schedulesRuntime = injected?.schedules ?? createSchedulesRuntime()
@@ -257,6 +264,12 @@ export const createApp = (injected?: {
     c.header("x-trace-id", traceId)
     await runWithTraceId(traceId, () => next())
   })
+
+  const urlcapService =
+    injected?.urlcap ??
+    createUrlcapService({
+      hostStore,
+    })
 
   const domainApps: AppHono[] = [
     createHostsApp({
@@ -293,6 +306,7 @@ export const createApp = (injected?: {
     }),
     createSpeedtestApp(hostStore),
     createFlClashApp(),
+    createUrlcapApp(urlcapService),
     createMihomoTrafficApp(),
     createModemApp(injected?.modem),
     createDashboardApp(),
@@ -347,6 +361,7 @@ export const createApp = (injected?: {
   registerIosFileTransferEndpoints(apiApp, iosStore)
   registerSelfDeployEndpoints(apiApp)
   registerFlClashRuleSetYamlEndpoint(apiApp)
+  registerUrlcapTransferEndpoints(apiApp, urlcapService)
   registerUploadEndpoint(apiApp)
   registerDatabaseBackupTransferEndpoints(apiApp)
   registerAiAssistantStreamEndpoint(apiApp)
@@ -407,6 +422,7 @@ export type ServerDomainApps = {
   firewall: ReturnType<typeof createFirewallApp>
   wireguard: ReturnType<typeof createWireguardApp>
   flclash: ReturnType<typeof createFlClashApp>
+  urlcap: ReturnType<typeof createUrlcapApp>
   modem: ReturnType<typeof createModemApp>
   proxyLines: ReturnType<typeof createProxyLinesApp>
   routeTrace: ReturnType<typeof createRouteTraceApp>

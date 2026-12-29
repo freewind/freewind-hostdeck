@@ -59,6 +59,7 @@ import type { systemServicesRoutes } from "./routes/system-services"
 import type { tasksRoutes } from "./routes/tasks"
 import type { toolsRoutes } from "./routes/tools"
 import type { trafficRoutes } from "./routes/traffic"
+import type { urlcapRoutes } from "./routes/urlcap"
 import type { wireguardRoutes } from "./routes/wireguard"
 
 type UnionToIntersection<U> = (
@@ -138,6 +139,7 @@ export type ContractDomainApps = {
   androidQq: ContractApp<typeof androidQqRoutes>
   napcat: ContractApp<typeof napcatRoutes>
   mihomoTraffic: ContractApp<typeof mihomoTrafficRoutes>
+  urlcap: ContractApp<typeof urlcapRoutes>
   modem: ContractApp<typeof modemRoutes>
   traffic: ContractApp<typeof trafficRoutes>
   tasks: ContractApp<typeof tasksRoutes>

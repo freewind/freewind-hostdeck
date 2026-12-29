@@ -371,6 +371,15 @@ const probeFeature = (
         reason: available ? null : "未检测到 Caddy 可执行文件或 Caddyfile",
       }
     }
+    case "urlcap": {
+      const available =
+        platform === "linux" &&
+        existsSync(path.join(os.homedir(), "urlcap", "config.json"))
+      return {
+        available,
+        reason: available ? null : "仅在已部署 urlcap 的 Linux 主机上可用",
+      }
+    }
     case "media-export":
     case "chat-export": {
       const available = platform === "darwin"

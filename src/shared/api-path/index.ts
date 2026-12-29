@@ -100,6 +100,19 @@ export const ApiPath = {
   mihomoTrafficSettings: `${API_BASE}/mihomo-traffic/settings`,
   mihomoTrafficFlush: `${API_BASE}/mihomo-traffic/flush`,
   mihomoTrafficPurge: `${API_BASE}/mihomo-traffic/purge`,
+  /** URL 捕获（对接本机 urlcap-mitm 透明 mitmdump 与其 SQLite/配置目录）。 */
+  urlcapStatus: `${API_BASE}/urlcap/status`,
+  urlcapConfig: `${API_BASE}/urlcap/config`,
+  urlcapStats: `${API_BASE}/urlcap/stats`,
+  urlcapUrls: `${API_BASE}/urlcap/urls`,
+  urlcapUrlDetail: `${API_BASE}/urlcap/urls/:id`,
+  urlcapUrlsClear: `${API_BASE}/urlcap/urls/clear`,
+  urlcapUrlsDownload: `${API_BASE}/urlcap/urls/download`,
+  urlcapDownloads: `${API_BASE}/urlcap/downloads`,
+  /** 传输例外：导出过滤后的 URL（TXT/CSV/JSON）、下载已保存文件、下载 CA 证书。 */
+  urlcapUrlsExport: `${API_BASE}/urlcap/urls/export`,
+  urlcapDownloadFile: `${API_BASE}/urlcap/downloads/file`,
+  urlcapCert: `${API_BASE}/urlcap/cert`,
   /** 汽水音乐与抖音收藏自动化导出（驱动已连接 Android 设备与本地 ffmpeg）。 */
   mediaExportStatus: `${API_BASE}/media-export/status`,
   mediaExportConnect: `${API_BASE}/media-export/devices/connect`,

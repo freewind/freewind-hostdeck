@@ -129,6 +129,7 @@ import { SystemServicesPage } from "@web/features/system-services/SystemServices
 import { TaskCenter } from "@web/features/tasks/TaskCenter"
 import { ToolsPage } from "@web/features/tools/ToolsPage"
 import { TrafficPage } from "@web/features/traffic/TrafficPage"
+import { UrlcapPage } from "@web/features/urlcap/UrlcapPage"
 import { Hysteria2Page } from "@web/features/wireguard/Hysteria2Page"
 import { SshSecurityPage } from "@web/features/wireguard/SshSecurityPage"
 import { WireguardPage } from "@web/features/wireguard/WireguardPage"
@@ -958,6 +959,7 @@ export const App = () => {
                       {feature === "gemini" ? <GeminiPage /> : null}
                       {feature === "google" ? <GooglePage /> : null}
                       {feature === "flclash" ? <FlClashPage /> : null}
+                      {feature === "urlcap" ? <UrlcapPage /> : null}
                       {feature === "media-export" ? <MediaExportPage /> : null}
                       {feature === "chat-export" ? <ChatExportPage /> : null}
                       {feature === "napcat" ? (

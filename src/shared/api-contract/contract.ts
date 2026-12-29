@@ -57,6 +57,7 @@ import { systemServicesRoutes } from "./routes/system-services"
 import { tasksRoutes } from "./routes/tasks"
 import { toolsRoutes } from "./routes/tools"
 import { trafficRoutes } from "./routes/traffic"
+import { urlcapRoutes } from "./routes/urlcap"
 import { wireguardRoutes } from "./routes/wireguard"
 
 /** 按域拆到 routes/ 下，这里汇总为 OpenAPI 文档生成用的全量路由表。 */
@@ -107,6 +108,7 @@ export const openApiRoutes = {
   ...chatExportRoutes,
   ...napcatRoutes,
   ...mihomoTrafficRoutes,
+  ...urlcapRoutes,
   ...modemRoutes,
   ...disksRoutes,
   ...cleanupRoutes,
