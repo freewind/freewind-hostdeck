@@ -120,6 +120,7 @@ import { PermissionsPage } from "@web/features/permissions/PermissionsPage"
 import { PiPage } from "@web/features/pi/PiPage"
 import { PiDaemonPage } from "@web/features/pi-daemon"
 import { ProcessesPage } from "@web/features/processes/ProcessesPage"
+import { RouteTracePage } from "@web/features/route-trace/RouteTracePage"
 import { SchedulesPage } from "@web/features/schedules/SchedulesPage"
 import { SelfInspectPage } from "@web/features/self-inspect/SelfInspectPage"
 import { SoftwareRepoPage } from "@web/features/software-repo/SoftwareRepoPage"
@@ -996,6 +997,7 @@ export const App = () => {
                         />
                       ) : null}
                       {feature === "modem" ? <ModemPage /> : null}
+                      {feature === "route-trace" ? <RouteTracePage /> : null}
                       {feature === "apps" ? <AppsPage /> : null}
                       {feature === "software-repo" ? (
                         <SoftwareRepoPage />

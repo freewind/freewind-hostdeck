@@ -47,6 +47,7 @@ import { piDaemonRoutes } from "./routes/pi-daemon"
 import { portsRoutes } from "./routes/ports"
 import { processesRoutes } from "./routes/processes"
 import { proxyLinesRoutes } from "./routes/proxy-lines"
+import { routeTraceRoutes } from "./routes/route-trace"
 import { schedulesRoutes } from "./routes/schedules"
 import { selfInspectRoutes } from "./routes/self-inspect"
 import { serverConfigRoutes } from "./routes/server-config"
@@ -67,6 +68,7 @@ export const openApiRoutes = {
   ...hackintoshRoutes,
   ...flclashRoutes,
   ...proxyLinesRoutes,
+  ...routeTraceRoutes,
   ...dockerRoutes,
   ...downloadsRoutes,
   ...androidRoutes,

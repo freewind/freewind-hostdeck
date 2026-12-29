@@ -433,6 +433,11 @@ export const ApiPath = {
   networkOverview: `${API_BASE}/network/overview`,
   networkDns: `${API_BASE}/network/dns`,
   networkIpv4: `${API_BASE}/network/ipv4`,
+  /** 线路诊断：每台主机自测内网/国内/全球路径（nexttrace/mtr/traceroute 薄壳）与历史快照。 */
+  routeTraceOverview: `${API_BASE}/route-trace/overview`,
+  routeTraceRun: `${API_BASE}/route-trace/run`,
+  routeTraceExit: `${API_BASE}/route-trace/exit`,
+  routeTraceHistory: `${API_BASE}/route-trace/history`,
   /** 应用管理：macOS .app 与 Linux 软件包列表、卸载与定位。 */
   appsOverview: `${API_BASE}/apps/overview`,
   appsUninstall: `${API_BASE}/apps/uninstall`,

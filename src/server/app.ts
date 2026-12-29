@@ -148,6 +148,8 @@ import { createPortsApp } from "./ports/handlers"
 import { createProcessesApp } from "./processes/handlers"
 import { createProxyLinesApp } from "./proxy-lines/handlers"
 import type { ProxyLinesStore } from "./proxy-lines/store"
+import { createRouteTraceApp } from "./route-trace/handlers"
+import type { RouteTraceStore } from "./route-trace/store"
 import {
   createSchedulesApp,
   createSchedulesRuntime,
@@ -226,6 +228,8 @@ export const createApp = (injected?: {
   accounts?: AccountsStore
   /** 仅测试使用：替换代理线路存储。 */
   proxyLines?: ProxyLinesStore
+  /** 仅测试使用：替换线路诊断缓存与历史存储。 */
+  routeTrace?: RouteTraceStore
   /** 仅测试使用：替换 iOS 设备配置与命令历史存储。 */
   ios?: IosStore
   /** 仅测试使用：替换光猫连接配置存储。 */
@@ -331,6 +335,7 @@ export const createApp = (injected?: {
     createPasswordVaultApp(injected?.passwordVaultFile),
     createAccountsApp(injected?.accounts),
     createProxyLinesApp(injected?.proxyLines),
+    createRouteTraceApp({ hosts: hostStore, store: injected?.routeTrace }),
   ]
   for (const subApp of domainApps) {
     apiApp.route("/", subApp)
@@ -404,6 +409,7 @@ export type ServerDomainApps = {
   flclash: ReturnType<typeof createFlClashApp>
   modem: ReturnType<typeof createModemApp>
   proxyLines: ReturnType<typeof createProxyLinesApp>
+  routeTrace: ReturnType<typeof createRouteTraceApp>
   dashboard: ReturnType<typeof createDashboardApp>
   fsIndex: ReturnType<typeof createFsIndexApp>
   files: ReturnType<typeof createFilesApp>
