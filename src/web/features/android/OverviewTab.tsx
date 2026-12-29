@@ -219,7 +219,8 @@ export const OverviewTab = ({
       maxFps: null,
       videoBitRate: null,
       videoCodec: null,
-      keyboard: null,
+      // redroid 容器的 /dev/uhid 当前为 root:root 600，shell 无权限，使用 sdk。
+      keyboard: device.kind === "redroid" ? "sdk" : "uhid",
       windowTitle: device.title,
       extraArgs: "",
     })

@@ -305,7 +305,8 @@ export const AndroidScrcpyStartBodySchema = z.object({
     .enum(["h264", "h265", "av1", "vp8", "vp9"])
     .nullable()
     .default(null),
-  keyboard: z.enum(["sdk", "uhid", "aoa"]).nullable().default(null),
+  // 默认使用 uhid 物理键盘模拟，避免 macOS 无 NumLock 导致小键盘输入乱序。
+  keyboard: z.enum(["sdk", "uhid", "aoa"]).nullable().default("uhid"),
   windowTitle: z.string().max(80).nullable().default(null),
   extraArgs: z.string().max(400).default(""),
 })

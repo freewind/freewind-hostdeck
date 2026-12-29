@@ -10,6 +10,7 @@ import { parseAdbFingerprintOutput } from "./fingerprint-service"
 import {
   buildScrcpyArgs,
   formatScrcpyCommand,
+  parseKernelSupportsUhidCreate2,
   parseScrcpyProcesses,
 } from "./scrcpy-service"
 import { parseAdbDevicesOutput } from "./shared"
@@ -97,6 +98,28 @@ describe("scrcpy 参数与进程解析", () => {
     expect(formatScrcpyCommand(args)).toBe(
       'scrcpy -s 2df5e8b4 --stay-awake --turn-screen-off --no-audio --max-size=1024 --max-fps=60 --video-bit-rate=8M --video-codec=h264 --keyboard=uhid "--window-title=MI 6" --print-fps'
     )
+  })
+
+  it("未指定 keyboard 时默认使用 uhid，并允许显式覆盖为 sdk", () => {
+    const defaultBody = AndroidScrcpyStartBodySchema.parse({})
+    expect(defaultBody.keyboard).toBe("uhid")
+    expect(buildScrcpyArgs(defaultBody)).toEqual([
+      "--stay-awake",
+      "--keyboard=uhid",
+    ])
+
+    const sdkBody = AndroidScrcpyStartBodySchema.parse({ keyboard: "sdk" })
+    expect(buildScrcpyArgs(sdkBody)).toEqual(["--stay-awake", "--keyboard=sdk"])
+  })
+
+  it("准确判断内核是否支持 UHID_CREATE2（Linux >= 3.15）", () => {
+    expect(
+      parseKernelSupportsUhidCreate2("3.10.108-lineageos-g89ba54e990b0")
+    ).toBe(false)
+    expect(parseKernelSupportsUhidCreate2("3.14.99")).toBe(false)
+    expect(parseKernelSupportsUhidCreate2("3.15.0")).toBe(true)
+    expect(parseKernelSupportsUhidCreate2("4.4.302-perf+")).toBe(true)
+    expect(parseKernelSupportsUhidCreate2("5.10.101")).toBe(true)
   })
 
   it("仅识别真实 scrcpy 进程并提取序列号", () => {

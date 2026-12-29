@@ -167,6 +167,45 @@ export const readScrcpyStatus = async (): Promise<AndroidScrcpyStatus> => {
   }
 }
 
+export const parseKernelSupportsUhidCreate2 = (
+  kernelRelease: string
+): boolean => {
+  const match = /^(\d+)\.(\d+)/.exec(kernelRelease.trim())
+  if (!match) return true
+  const major = Number.parseInt(match[1] ?? "", 10)
+  const minor = Number.parseInt(match[2] ?? "", 10)
+  if (major !== 3) return major > 3
+  return minor >= 15
+}
+
+const focusScrcpyWindowOnMac = (pid: number): void => {
+  if (process.platform !== "darwin" || !Number.isInteger(pid) || pid <= 0) {
+    return
+  }
+  // 异步等待 SDL 窗口初始化完成，分两次 set frontmost 确保拉到前台且不依赖辅助功能权限。
+  const script = [
+    'tell application "System Events"',
+    "  repeat with i from 1 to 20",
+    `    if exists (first process whose unix id is ${pid}) then`,
+    `      set p to first process whose unix id is ${pid}`,
+    "      delay 0.8",
+    "      set frontmost of p to true",
+    "      delay 0.8",
+    `      if exists (first process whose unix id is ${pid}) then set frontmost of p to true`,
+    "      exit repeat",
+    "    end if",
+    "    delay 0.25",
+    "  end repeat",
+    "end tell",
+  ].join("\n")
+  const helper = spawn("osascript", ["-e", script], {
+    detached: true,
+    stdio: "ignore",
+  })
+  helper.on("error", () => {})
+  helper.unref()
+}
+
 export const launchScrcpySession = async (
   body: AndroidScrcpyStartBody
 ): Promise<AndroidScrcpyStartResponse> => {
@@ -179,7 +218,76 @@ export const launchScrcpySession = async (
     await tryExecText(adbBin, ["connect", body.serial], { timeoutMs: 6_000 })
   }
 
-  const args = buildScrcpyArgs(body)
+  let effectiveBody = body
+  const notices: string[] = []
+  const needsUhidCheck = body.keyboard === "uhid"
+  const needsAudioCheck =
+    !body.noAudio && !/(?:^|\s)--audio-codec(?:=|\s|$)/.test(body.extraArgs)
+
+  if ((needsUhidCheck || needsAudioCheck) && adbBin && body.serial) {
+    const probeScript = [
+      'echo "===UHID==="; test -w /dev/uhid && echo OK || echo NO',
+      'echo "===KERNEL==="; uname -r',
+      'echo "===SDK==="; getprop ro.build.version.sdk',
+      'echo "===OPUS_ENC==="; dumpsys media.player 2>/dev/null | grep -E "Encoder.*opus" | head -n 1 || true',
+    ].join("\n")
+    const probeRaw = await tryExecText(
+      adbBin,
+      ["-s", body.serial, "shell", probeScript],
+      { timeoutMs: 4_000 }
+    )
+    if (probeRaw) {
+      const sections: Record<string, string> = {}
+      let cur = ""
+      for (const line of probeRaw.split(/\r?\n/)) {
+        const m = /^===([A-Z_]+)===$/.exec(line.trim())
+        if (m) {
+          cur = m[1] ?? ""
+        } else if (cur && line.trim()) {
+          sections[cur] = sections[cur]
+            ? `${sections[cur]} ${line.trim()}`
+            : line.trim()
+        }
+      }
+
+      if (needsUhidCheck) {
+        const uhidWritable = sections.UHID === "OK"
+        const kernelSupportsCreate2 = parseKernelSupportsUhidCreate2(
+          sections.KERNEL ?? ""
+        )
+        if (!uhidWritable || !kernelSupportsCreate2) {
+          const isUsbDevice =
+            !body.serial.includes(":") && !body.serial.startsWith("emulator-")
+          const fallbackKeyboard = isUsbDevice ? "aoa" : "sdk"
+          effectiveBody = { ...effectiveBody, keyboard: fallbackKeyboard }
+          const reason = !uhidWritable
+            ? "/dev/uhid 无权限"
+            : `内核 ${sections.KERNEL ?? ""} 不支持 UHID_CREATE2`
+          notices.push(
+            isUsbDevice
+              ? `${reason}，已改用 --keyboard=aoa`
+              : `${reason}，已改用 --keyboard=sdk（如遇数字乱序请改用 USB 投屏以启用 aoa）`
+          )
+        }
+      }
+
+      if (needsAudioCheck) {
+        const sdk = Number.parseInt(sections.SDK ?? "", 10)
+        const hasOpusEncoder = Boolean(sections.OPUS_ENC?.includes("opus"))
+        if (Number.isFinite(sdk) && sdk >= 30 && !hasOpusEncoder) {
+          effectiveBody = {
+            ...effectiveBody,
+            extraArgs: `${effectiveBody.extraArgs} --audio-codec=aac`.trim(),
+          }
+          notices.push("设备无 opus 编码器，已改用 --audio-codec=aac")
+        }
+      }
+    }
+  }
+
+  const keyboardNotice = notices.length > 0 ? `（${notices.join("；")}）` : ""
+
+  const args = buildScrcpyArgs(effectiveBody)
   const logTarget = body.serial
     ? `${SCRCPY_LOG_PREFIX}${sanitizeLogTarget(body.serial)}`
     : `${SCRCPY_LOG_PREFIX}default`
@@ -194,6 +302,7 @@ export const launchScrcpySession = async (
     env: {
       ...process.env,
       ...(adbBin ? { ADB: adbBin } : {}),
+      ...(body.serial ? { ANDROID_SERIAL: body.serial } : {}),
       ANDROID_HOME: sdkRoot(),
     },
   })
@@ -220,11 +329,12 @@ export const launchScrcpySession = async (
   })
 
   child.unref()
+  focusScrcpyWindowOnMac(pid)
   const command = formatScrcpyCommand(args)
   return {
     message: body.serial
-      ? `已启动 scrcpy 投屏（${body.serial}，PID ${pid}）`
-      : `已启动 scrcpy 投屏（PID ${pid}）`,
+      ? `已启动 scrcpy 投屏（${body.serial}，PID ${pid}）${keyboardNotice}`
+      : `已启动 scrcpy 投屏（PID ${pid}）${keyboardNotice}`,
     pid,
     serial: body.serial ?? null,
     command,

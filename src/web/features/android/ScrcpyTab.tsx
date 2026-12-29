@@ -106,7 +106,7 @@ export const ScrcpyTab = ({
   const [maxFps, setMaxFps] = useState<string>("none")
   const [videoBitRate, setVideoBitRate] = useState<string>("none")
   const [videoCodec, setVideoCodec] = useState<string>("none")
-  const [keyboard, setKeyboard] = useState<string>("none")
+  const [keyboard, setKeyboard] = useState<string>("uhid")
   const [windowTitle, setWindowTitle] = useState("")
   const [extraArgs, setExtraArgs] = useState("")
 
@@ -563,16 +563,22 @@ export const ScrcpyTab = ({
               <Label>键盘模式 (--keyboard)</Label>
               <Select
                 value={keyboard}
-                onValueChange={(val) => setKeyboard(val ?? "none")}
+                onValueChange={(val) => setKeyboard(val ?? "uhid")}
               >
                 <SelectTrigger aria-label="键盘模式">
                   <SelectValue>
-                    {keyboard === "none" ? "默认 (sdk)" : keyboard}
+                    {keyboard === "uhid"
+                      ? "uhid（默认 · 物理键盘模拟）"
+                      : keyboard === "sdk"
+                        ? "sdk（系统 API 注入）"
+                        : keyboard}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="none">默认 (sdk)</SelectItem>
-                  <SelectItem value="uhid">uhid（物理键盘模拟）</SelectItem>
+                  <SelectItem value="uhid">
+                    uhid（默认 · 物理键盘模拟，无权限时自动切 sdk）
+                  </SelectItem>
+                  <SelectItem value="sdk">sdk（系统 API 注入）</SelectItem>
                   <SelectItem value="aoa">aoa</SelectItem>
                 </SelectContent>
               </Select>
