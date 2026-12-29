@@ -125,6 +125,8 @@ import {
 import { createMihomoTrafficApp } from "./mihomo-traffic/handlers"
 import { createModemApp } from "./modem/handlers"
 import type { ModemStore } from "./modem/store"
+import { createNapcatApp } from "./napcat/handlers"
+import type { NapcatStore } from "./napcat/store"
 import { createNetworkApp } from "./network/handlers"
 import {
   createPasswordVaultApp,
@@ -224,6 +226,8 @@ export const createApp = (injected?: {
   ios?: IosStore
   /** 仅测试使用：替换光猫连接配置存储。 */
   modem?: ModemStore
+  /** 仅测试使用：替换 NapCat 配置存储。 */
+  napcat?: NapcatStore
 }) => {
   const taskRuntime = injected?.tasks ?? createTaskRuntime()
   const schedulesRuntime = injected?.schedules ?? createSchedulesRuntime()
@@ -311,6 +315,7 @@ export const createApp = (injected?: {
     createMediaApp(mediaStore, taskRuntime, injected?.fsIndex),
     createMediaExportApp(mediaExportService),
     createChatExportApp(chatExportQqService),
+    createNapcatApp(injected?.napcat),
     createTrafficApp(),
     createTasksApp(taskRuntime),
     createToolsApp(),
@@ -421,6 +426,7 @@ export type ServerDomainApps = {
   media: ReturnType<typeof createMediaApp>
   mediaExport: ReturnType<typeof createMediaExportApp>
   chatExport: ReturnType<typeof createChatExportApp>
+  napcat: ReturnType<typeof createNapcatApp>
   traffic: ReturnType<typeof createTrafficApp>
   tasks: ReturnType<typeof createTasksApp>
   tools: ReturnType<typeof createToolsApp>

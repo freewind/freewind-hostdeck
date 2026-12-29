@@ -39,6 +39,7 @@ import type { mediaRoutes } from "./routes/media"
 import type { mediaExportRoutes } from "./routes/media-export"
 import type { mihomoTrafficRoutes } from "./routes/mihomo-traffic"
 import type { modemRoutes } from "./routes/modem"
+import type { napcatRoutes } from "./routes/napcat"
 import type { networkRoutes } from "./routes/network"
 import type { passwordVaultRoutes } from "./routes/password-vault"
 import type { permissionsRoutes } from "./routes/permissions"
@@ -131,6 +132,7 @@ export type ContractDomainApps = {
   media: ContractApp<typeof mediaRoutes>
   mediaExport: ContractApp<typeof mediaExportRoutes>
   chatExport: ContractApp<typeof chatExportRoutes>
+  napcat: ContractApp<typeof napcatRoutes>
   mihomoTraffic: ContractApp<typeof mihomoTrafficRoutes>
   modem: ContractApp<typeof modemRoutes>
   traffic: ContractApp<typeof trafficRoutes>

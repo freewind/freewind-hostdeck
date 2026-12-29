@@ -48,6 +48,7 @@ export {
 } from "./schemas/media"
 export * from "./schemas/media-export"
 export * from "./schemas/modem"
+export * from "./schemas/napcat"
 export * from "./schemas/network"
 export * from "./schemas/password-vault"
 export * from "./schemas/proxy-lines"

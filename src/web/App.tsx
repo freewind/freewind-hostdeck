@@ -112,6 +112,7 @@ import { McpServersPage } from "@web/features/mcp-servers/McpServersPage"
 import { MediaPage } from "@web/features/media/MediaPage"
 import { MediaExportPage } from "@web/features/media-export/MediaExportPage"
 import { ModemPage } from "@web/features/modem/ModemPage"
+import { NapcatPage } from "@web/features/napcat/NapcatPage"
 import { NetworkPage, type NetworkTab } from "@web/features/network/NetworkPage"
 import { PasswordVaultPage } from "@web/features/password-vault/PasswordVaultPage"
 import { PermissionsPage } from "@web/features/permissions/PermissionsPage"
@@ -957,6 +958,11 @@ export const App = () => {
                       {feature === "flclash" ? <FlClashPage /> : null}
                       {feature === "media-export" ? <MediaExportPage /> : null}
                       {feature === "chat-export" ? <ChatExportPage /> : null}
+                      {feature === "napcat" ? (
+                        <NapcatPage
+                          onOpenDocker={() => selectFeature("docker")}
+                        />
+                      ) : null}
                       {feature === "docker" ? <DockerPage /> : null}
                       {feature === "downloads" ? <DownloadsPage /> : null}
                       {feature === "android" ? <AndroidPage /> : null}

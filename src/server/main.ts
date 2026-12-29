@@ -26,6 +26,7 @@ import { createFileSyncRuntime } from "./file-sync/scheduler"
 import { registerSelfRestartHandler } from "./global/self-deploy"
 import { getHostStore } from "./hosts/store"
 import { attachIosVncWsBridge } from "./ios/vnc-ws-bridge"
+import { napcatWsListener } from "./napcat/listener"
 import { createSchedulesRuntime } from "./schedules/handlers"
 import { createTaskRuntime } from "./tasks/runtime"
 
@@ -110,6 +111,7 @@ export const startServer = async (
     })
     schedules.scheduler.start()
     fileSync.startScheduler()
+    napcatWsListener.start()
     // 主机配置与密文等跨主机同步统一由「全局视角 → 数据同步」手动触发并校验摘要，不在启动时静默覆盖。
     // 禁止后台定时主动触发全盘索引扫描，仅保留手动触发入口。
   })

@@ -531,6 +531,12 @@ export const ApiPath = {
   androidAction: `${API_BASE}/android/actions/:id`,
   androidActionRun: `${API_BASE}/android/actions/:id/run`,
   androidActionRuns: `${API_BASE}/android/actions/runs`,
+  /** NapCat OneBot11 机器人控制台：状态、配置、好友/群聊、消息历史与发送。 */
+  napcatStatus: `${API_BASE}/napcat/status`,
+  napcatSettings: `${API_BASE}/napcat/settings`,
+  napcatContacts: `${API_BASE}/napcat/contacts`,
+  napcatMessages: `${API_BASE}/napcat/messages`,
+  napcatAiReply: `${API_BASE}/napcat/ai-reply`,
   /** iOS 越狱设备管理：SSH 免密连接、系统监控、原生交互控制、应用/APT 包、进程/服务/崩溃日志、远程文件与终端。 */
   iosDevices: `${API_BASE}/ios/devices`,
   iosDevice: `${API_BASE}/ios/devices/:id`,

@@ -227,6 +227,23 @@ export const SIDEBAR_FEATURES: readonly FeatureItem[] = [
     ],
   },
   {
+    key: "napcat",
+    label: FEATURE_LABELS.napcat,
+    icon: Bot,
+    keywords: [
+      "napcat",
+      "onebot",
+      "qq",
+      "bot",
+      "chat",
+      "group",
+      "机器人",
+      "私聊",
+      "群聊",
+      "发消息",
+    ],
+  },
+  {
     key: "pi",
     label: "Pi Agent",
     icon: Bot,
