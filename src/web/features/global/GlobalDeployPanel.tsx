@@ -41,7 +41,9 @@ import type {
   SelfDeployTargetProgress,
   SelfDeployTargetStatus,
 } from "@shared/api-contract"
-import { formatBytes } from "@shared/format"
+import { restartSelfSystemService } from "@shared/client-api"
+import { describeError, formatBytes } from "@shared/format"
+import { useMutation } from "@tanstack/react-query"
 import { HostIcon } from "@web/components/custom/HostIcon"
 import {
   CheckCircle2,
@@ -49,10 +51,12 @@ import {
   Hammer,
   Loader2,
   Rocket,
+  RotateCw,
   TriangleAlert,
   XCircle,
 } from "lucide-react"
 import { useMemo, useState } from "react"
+import { toast } from "sonner"
 import { formatSampleTime } from "./components"
 import type { useGlobalSelfDeploy } from "./queries"
 
@@ -275,13 +279,6 @@ export const summarizeDeployStatus = (
     : { tone: "success", label: "已同步" }
 }
 
-const hostKindLabel = (host: GlobalSelfDeployHost): string => {
-  if (isAndroidDeployHost(host)) return "Android"
-  if (host.info?.runtimeMode === "source") return "源码"
-  if (host.info?.runtimeMode === "bundle") return "单文件"
-  return "—"
-}
-
 const missingSupervisorHint = (host: GlobalSelfDeployHost): string => {
   const platform = host.info?.platform
   if (platform === "darwin") return "无 launchd"
@@ -406,6 +403,22 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
   )
   const [restartAfterSync, setRestartAfterSync] = useState(true)
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const [restartConfirmOpen, setRestartConfirmOpen] = useState(false)
+
+  const restartSourceMutation = useMutation({
+    mutationFn: (host: GlobalSelfDeployHost) =>
+      restartSelfSystemService(host.isLocal ? undefined : host.id),
+    onSuccess: (res) => {
+      setRestartConfirmOpen(false)
+      toast.success(res.message || "已触发重启，请稍后刷新查看新版本")
+      window.setTimeout(() => {
+        void selfDeployQuery.refetch()
+      }, 4_000)
+    },
+    onError: (err) => {
+      toast.error(describeError(err))
+    },
+  })
 
   const eligibleSources = useMemo(
     () =>
@@ -717,6 +730,57 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
               )}
               重新编译
             </Button>
+          ) : selectedSourcePendingRestart &&
+            selectedSource.info.managedBySupervisor ? (
+            <AlertDialog
+              open={restartConfirmOpen}
+              onOpenChange={(open) => {
+                if (!restartSourceMutation.isPending) {
+                  setRestartConfirmOpen(open)
+                }
+              }}
+            >
+              <AlertDialogTrigger
+                render={
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={restartSourceMutation.isPending || isJobRunning}
+                  >
+                    {restartSourceMutation.isPending ? (
+                      <Loader2
+                        className="size-3.5 animate-spin"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <RotateCw className="size-3.5" aria-hidden="true" />
+                    )}
+                    重启生效
+                  </Button>
+                }
+              />
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>
+                    重启 {selectedSource.name}？
+                  </AlertDialogTitle>
+                  <AlertDialogDescription>
+                    将重新启动 HostDeck 服务并切换到新版单文件包（
+                    {selectedSource.info.bundleVersion ?? "新版本"}
+                    ），页面会短暂断开几秒。
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>取消</AlertDialogCancel>
+                  <AlertDialogAction
+                    disabled={restartSourceMutation.isPending}
+                    onClick={() => restartSourceMutation.mutate(selectedSource)}
+                  >
+                    重启服务
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           ) : null}
         </Alert>
       ) : null}
@@ -734,7 +798,6 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <TableHead>主机</TableHead>
-                  <TableHead>形态</TableHead>
                   <TableHead>状态</TableHead>
                   <TableHead>当前版本</TableHead>
                   <TableHead className="text-right">① 源主机</TableHead>
@@ -816,11 +879,10 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
                           {host.isLocal ? (
                             <Badge variant="outline">本机</Badge>
                           ) : null}
+                          {android ? (
+                            <Badge variant="outline">Android</Badge>
+                          ) : null}
                         </div>
-                      </TableCell>
-
-                      <TableCell className="whitespace-nowrap">
-                        <Badge variant="outline">{hostKindLabel(host)}</Badge>
                       </TableCell>
 
                       <TableCell className="whitespace-nowrap">
@@ -851,10 +913,6 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
                           </span>
                         ) : relation === "synced" ? (
                           <Badge variant="success">已同步</Badge>
-                        ) : info?.runtimeMode === "source" ? (
-                          <span className="text-xs text-muted-foreground">
-                            仅作源
-                          </span>
                         ) : relation === "behind" ? (
                           <div className="flex items-center gap-1.5">
                             <Badge variant="warning">落后于源</Badge>
