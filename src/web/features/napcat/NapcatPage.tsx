@@ -49,6 +49,7 @@ import { Textarea } from "@freewind-ui/primitives/textarea"
 import type { NapcatChatType } from "@shared/api-contract"
 import { AI_ASSISTANT_THINKING_LEVELS } from "@shared/api-contract/schemas/ai-assistant"
 import { useIsFetching, useQueryClient } from "@tanstack/react-query"
+import { useResolveActiveHostUrl } from "@web/hooks/use-active-host-url"
 import {
   Bot,
   Container,
@@ -92,6 +93,7 @@ const formatMsgTime = (ms: number): string => {
 
 export const NapcatPage = ({ onOpenDocker }: { onOpenDocker?: () => void }) => {
   const qc = useQueryClient()
+  const resolveHostUrl = useResolveActiveHostUrl()
   const fetchingCount = useIsFetching({ queryKey: napcatKeys.all })
 
   const statusQuery = useNapcatStatus()
@@ -328,7 +330,7 @@ export const NapcatPage = ({ onOpenDocker }: { onOpenDocker?: () => void }) => {
                     variant="outline"
                     render={
                       <a
-                        href={statusQuery.data.webUiUrl}
+                        href={resolveHostUrl(statusQuery.data.webUiUrl)}
                         target="_blank"
                         rel="noreferrer"
                       >
@@ -799,7 +801,7 @@ export const NapcatPage = ({ onOpenDocker }: { onOpenDocker?: () => void }) => {
                   variant="outline"
                   render={
                     <a
-                      href={statusQuery.data.webUiUrl}
+                      href={resolveHostUrl(statusQuery.data.webUiUrl)}
                       target="_blank"
                       rel="noreferrer"
                     >

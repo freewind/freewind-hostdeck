@@ -42,6 +42,7 @@ import {
 } from "@shared/client-api"
 import { dockerContainerTaskTarget } from "@shared/task-targets"
 import { useQueryClient } from "@tanstack/react-query"
+import { useResolveActiveHostUrl } from "@web/hooks/use-active-host-url"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import { useTaskAction } from "@web/hooks/use-task-action"
 import {
@@ -166,6 +167,7 @@ export const OverviewTab = ({
   onOpenNapcat,
 }: OverviewTabProps) => {
   const qc = useQueryClient()
+  const resolveHostUrl = useResolveActiveHostUrl()
   const isDesktop = useIsDesktop()
   const [filter, setFilter] = useState<DeviceFilter>("all")
 
@@ -738,7 +740,11 @@ export const OverviewTab = ({
         size="sm"
         variant="outline"
         render={
-          <a href={napcatStatus.webUiUrl} target="_blank" rel="noreferrer">
+          <a
+            href={resolveHostUrl(napcatStatus.webUiUrl)}
+            target="_blank"
+            rel="noreferrer"
+          >
             <ExternalLink />
             WebUI
           </a>
