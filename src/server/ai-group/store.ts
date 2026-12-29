@@ -8,6 +8,7 @@ import {
 } from "node:fs"
 import path from "node:path"
 import { DatabaseSync } from "node:sqlite"
+import { getAiPersona, listAiPersonas } from "@server/ai-personas/store"
 import { PublicOperationError } from "@server/common/public-error"
 import { DATA_DIR, SETTINGS_DATABASE_FILE } from "@server/env"
 import type {
@@ -22,20 +23,14 @@ import type {
   AiGroupPersonaUpdate,
   AiGroupSettings,
   AiGroupSettingsUpdate,
-  AiGroupSourceAccount,
+  AiPersona,
 } from "@shared/api-contract"
 import {
   AiGroupMoodSchema,
   AiGroupSettingsSchema,
-  AiGroupSourceAccountSchema,
 } from "@shared/api-contract/schemas/ai-group"
 import { ApiPath } from "@shared/api-path"
 import { DEFAULT_MEME_SEEDS, renderMemeSvg } from "./default-memes"
-import {
-  findPersonaProfile,
-  GROUP_PERSONAS,
-  type PersonaProfile,
-} from "./personas"
 
 /** 单张上传梗图读入内存解码的体积上限（防 OOM）。 */
 const MAX_MEME_BYTES = 8 * 1024 * 1024
@@ -48,26 +43,6 @@ const MIME_EXT: Record<string, string> = {
   "image/gif": ".gif",
   "image/webp": ".webp",
   "image/svg+xml": ".svg",
-}
-
-const parseSourceAccounts = (
-  raw: string | undefined,
-  fallback: readonly AiGroupSourceAccount[]
-): AiGroupSourceAccount[] => {
-  if (!raw) return [...fallback]
-  try {
-    const parsed = JSON.parse(raw)
-    if (Array.isArray(parsed)) {
-      const valid = parsed
-        .map((item) => AiGroupSourceAccountSchema.safeParse(item))
-        .filter((res) => res.success)
-        .map((res) => res.data)
-      if (valid.length > 0) return valid
-    }
-  } catch {
-    // 坏 JSON 退回默认账号映射。
-  }
-  return [...fallback]
 }
 
 const DEFAULT_SETTINGS: AiGroupSettings = {
@@ -173,8 +148,10 @@ const db = (): DatabaseSync => {
       created_at INTEGER NOT NULL
     );
   `)
-  seedInitialData(database)
-  // 安全增量迁移：给旧库补齐熟悉度与每日上限列，不丢已有状态。
+  // 先初始化 ai_personas 表并完成老库角色定义平滑迁移，再执行群聊运行态表建表。
+  const personas = listAiPersonas()
+  seedInitialData(database, personas)
+  // 安全增量迁移：给旧库补齐熟悉度与每日上限列，不丢已有运行态。
   const cols = database
     .prepare("PRAGMA table_info(ai_group_persona_states)")
     .all() as Array<{ name: string }>
@@ -189,26 +166,6 @@ const db = (): DatabaseSync => {
       "ALTER TABLE ai_group_persona_states ADD COLUMN daily_cap INTEGER NOT NULL DEFAULT 6"
     )
   }
-  if (!colNames.has("source_names_json")) {
-    database.exec(
-      "ALTER TABLE ai_group_persona_states ADD COLUMN source_names_json TEXT NOT NULL DEFAULT ''"
-    )
-  }
-  if (!colNames.has("source_accounts_json")) {
-    database.exec(
-      "ALTER TABLE ai_group_persona_states ADD COLUMN source_accounts_json TEXT NOT NULL DEFAULT ''"
-    )
-  }
-  if (!colNames.has("strengths_json")) {
-    database.exec(
-      "ALTER TABLE ai_group_persona_states ADD COLUMN strengths_json TEXT NOT NULL DEFAULT ''"
-    )
-  }
-  if (!colNames.has("hobbies_json")) {
-    database.exec(
-      "ALTER TABLE ai_group_persona_states ADD COLUMN hobbies_json TEXT NOT NULL DEFAULT ''"
-    )
-  }
   const msgCols = database
     .prepare("PRAGMA table_info(ai_group_messages)")
     .all() as Array<{ name: string }>
@@ -218,7 +175,10 @@ const db = (): DatabaseSync => {
   return database
 }
 
-const seedInitialData = (conn: DatabaseSync): void => {
+const seedInitialData = (
+  conn: DatabaseSync,
+  personas: readonly AiPersona[]
+): void => {
   const now = Date.now()
   conn
     .prepare(
@@ -235,10 +195,10 @@ const seedInitialData = (conn: DatabaseSync): void => {
     ) VALUES (?, 1, ?, 80, '', ?, ?, '[]', '[]', 0, NULL)
     ON CONFLICT(persona_id) DO NOTHING
   `)
-  for (const persona of GROUP_PERSONAS) {
+  for (const persona of personas) {
     insertPersona.run(
       persona.id,
-      persona.initialMood,
+      persona.defaultMood,
       JSON.stringify(persona.known),
       JSON.stringify(persona.blindSpots)
     )
@@ -297,7 +257,7 @@ export const updateGroupSettings = (
 }
 
 export const computeActivity = (
-  profile: PersonaProfile,
+  profile: { hourlyWeights: readonly number[] },
   enabled: boolean,
   hour: number
 ): { status: AiGroupActivityStatus; label: string; weight: number } => {
@@ -309,7 +269,7 @@ export const computeActivity = (
   return { status: "online", label: "在线摸鱼", weight }
 }
 
-type PersonaRow = {
+type PersonaStateRow = {
   persona_id: string
   enabled: number
   mood: string
@@ -317,14 +277,8 @@ type PersonaRow = {
   familiarity?: number
   daily_cap?: number
   busy_reason: string
-  known_json: string
-  blind_spots_json: string
-  strengths_json?: string
-  hobbies_json?: string
   learned_json: string
   faded_json: string
-  source_names_json?: string
-  source_accounts_json?: string
   message_count: number
   last_spoke_at: number | null
 }
@@ -356,8 +310,8 @@ export const getTodayAiCounts = (): {
 }
 
 const mapPersonaRow = (
-  profile: PersonaProfile,
-  row: PersonaRow | undefined,
+  profile: AiPersona,
+  row: PersonaStateRow | undefined,
   hour: number,
   todayCount: number
 ): AiGroupPersonaState => {
@@ -365,7 +319,7 @@ const mapPersonaRow = (
   const parsedMood = AiGroupMoodSchema.safeParse(row?.mood)
   const mood: AiGroupMood = parsedMood.success
     ? parsedMood.data
-    : profile.initialMood
+    : profile.defaultMood
   const activity = computeActivity(profile, enabled, hour)
   const defaultCap = DEFAULT_DAILY_CAP[profile.id] ?? 6
   return {
@@ -380,13 +334,8 @@ const mapPersonaRow = (
     age: profile.age,
     city: profile.city,
     occupation: profile.occupation,
-    sourceNames: row?.source_names_json
-      ? parseStringArray(row.source_names_json, profile.sourceNames)
-      : [...profile.sourceNames],
-    sourceAccounts: parseSourceAccounts(
-      row?.source_accounts_json,
-      profile.sourceAccounts
-    ),
+    sourceNames: [...profile.sourceNames],
+    sourceAccounts: [...profile.sourceAccounts],
     enabled,
     mood,
     energy: row?.energy ?? 80,
@@ -397,18 +346,10 @@ const mapPersonaRow = (
     activityStatus: activity.status,
     activityLabel: row?.busy_reason ? row.busy_reason : activity.label,
     peakHours: profile.peakHours,
-    known: row
-      ? parseStringArray(row.known_json, profile.known)
-      : [...profile.known],
-    blindSpots: row
-      ? parseStringArray(row.blind_spots_json, profile.blindSpots)
-      : [...profile.blindSpots],
-    strengths: row?.strengths_json
-      ? parseStringArray(row.strengths_json, profile.strengths)
-      : [...profile.strengths],
-    hobbies: row?.hobbies_json
-      ? parseStringArray(row.hobbies_json, profile.hobbies)
-      : [...profile.hobbies],
+    known: [...profile.known],
+    blindSpots: [...profile.blindSpots],
+    strengths: [...profile.strengths],
+    hobbies: [...profile.hobbies],
     learned: row ? parseStringArray(row.learned_json, []) : [],
     faded: row ? parseStringArray(row.faded_json, []) : [],
     catchphrases: [...profile.catchphrases],
@@ -420,12 +361,17 @@ const mapPersonaRow = (
 export const listPersonaStates = (
   hour = new Date().getHours()
 ): AiGroupPersonaState[] => {
+  const personas = listAiPersonas()
   const rows = db()
-    .prepare("SELECT * FROM ai_group_persona_states")
-    .all() as PersonaRow[]
+    .prepare(
+      `SELECT persona_id, enabled, mood, energy, familiarity, daily_cap,
+              busy_reason, learned_json, faded_json, message_count, last_spoke_at
+       FROM ai_group_persona_states`
+    )
+    .all() as PersonaStateRow[]
   const byId = new Map(rows.map((r) => [r.persona_id, r]))
   const { byPersona } = getTodayAiCounts()
-  return GROUP_PERSONAS.map((profile) =>
+  return personas.map((profile) =>
     mapPersonaRow(
       profile,
       byId.get(profile.id),
@@ -439,21 +385,43 @@ export const getPersonaState = (
   personaId: string,
   hour = new Date().getHours()
 ): AiGroupPersonaState => {
-  const profile = findPersonaProfile(personaId)
+  const profile = getAiPersona(personaId)
   if (!profile) {
     throw new PublicOperationError(404, `群友角色不存在：${personaId}`)
   }
   const row = db()
-    .prepare("SELECT * FROM ai_group_persona_states WHERE persona_id=?")
-    .get(personaId) as PersonaRow | undefined
+    .prepare(
+      `SELECT persona_id, enabled, mood, energy, familiarity, daily_cap,
+              busy_reason, learned_json, faded_json, message_count, last_spoke_at
+       FROM ai_group_persona_states WHERE persona_id=?`
+    )
+    .get(personaId) as PersonaStateRow | undefined
   const { byPersona } = getTodayAiCounts()
   return mapPersonaRow(profile, row, hour, byPersona.get(personaId) ?? 0)
+}
+
+const ensurePersonaStateRow = (persona: AiPersona): void => {
+  const defaultCap = DEFAULT_DAILY_CAP[persona.id] ?? 6
+  db()
+    .prepare(
+      `INSERT INTO ai_group_persona_states(
+         persona_id, enabled, mood, energy, familiarity, daily_cap,
+         busy_reason, learned_json, faded_json, message_count, last_spoke_at
+       ) VALUES (?, 1, ?, 80, 15, ?, '', '[]', '[]', 0, NULL)
+       ON CONFLICT(persona_id) DO NOTHING`
+    )
+    .run(persona.id, persona.defaultMood, defaultCap)
 }
 
 export const updatePersonaState = (
   personaId: string,
   input: AiGroupPersonaUpdate
 ): AiGroupPersonaState => {
+  const profile = getAiPersona(personaId)
+  if (!profile) {
+    throw new PublicOperationError(404, `群友角色不存在：${personaId}`)
+  }
+  ensurePersonaStateRow(profile)
   const current = getPersonaState(personaId)
   const nextEnabled = input.enabled ?? current.enabled
   const nextMood = input.mood ?? current.mood
@@ -461,20 +429,13 @@ export const updatePersonaState = (
   const nextFamiliarity = input.familiarity ?? current.familiarity
   const nextDailyCap = input.dailyCap ?? current.dailyCap
   const nextBusy = input.busyReason ?? current.busyReason
-  const nextKnown = input.known ?? current.known
-  const nextBlind = input.blindSpots ?? current.blindSpots
-  const nextStrengths = input.strengths ?? current.strengths
-  const nextHobbies = input.hobbies ?? current.hobbies
   const nextLearned = input.learned ?? current.learned
   const nextFaded = input.faded ?? current.faded
-  const nextSourceNames = input.sourceNames ?? current.sourceNames
-  const nextSourceAccounts = input.sourceAccounts ?? current.sourceAccounts
   db()
     .prepare(`
       UPDATE ai_group_persona_states
       SET enabled=?, mood=?, energy=?, familiarity=?, daily_cap=?, busy_reason=?,
-          known_json=?, blind_spots_json=?, strengths_json=?, hobbies_json=?,
-          learned_json=?, faded_json=?, source_names_json=?, source_accounts_json=?
+          learned_json=?, faded_json=?
       WHERE persona_id=?
     `)
     .run(
@@ -484,14 +445,8 @@ export const updatePersonaState = (
       nextFamiliarity,
       nextDailyCap,
       nextBusy,
-      JSON.stringify(nextKnown),
-      JSON.stringify(nextBlind),
-      JSON.stringify(nextStrengths),
-      JSON.stringify(nextHobbies),
       JSON.stringify(nextLearned),
       JSON.stringify(nextFaded),
-      JSON.stringify(nextSourceNames),
-      JSON.stringify(nextSourceAccounts),
       personaId
     )
   return getPersonaState(personaId)
@@ -508,6 +463,9 @@ export const applyPersonaTurnUpdate = (
   },
   spoke: boolean
 ): void => {
+  const profile = getAiPersona(personaId)
+  if (!profile) return
+  ensurePersonaStateRow(profile)
   const current = getPersonaState(personaId)
   const learned = [...current.learned]
   const faded = [...current.faded]

@@ -1,4 +1,8 @@
-import { fetchAiAssistantSettings, fetchPiModels } from "@shared/client-api"
+import {
+  fetchAiAssistantSettings,
+  fetchAiPersonas,
+  fetchPiModels,
+} from "@shared/client-api"
 import { useQuery } from "@tanstack/react-query"
 
 /** 助手域的查询键：设置与模型目录都由这里定义，避免各处重复拼 key。 */
@@ -10,6 +14,8 @@ export const aiAssistantKeys = {
    * 助手域不引用 Pi 域的私有查询，两个页面各自刷新互不干扰。
    */
   modelDirectory: () => [...aiAssistantKeys.all, "model-directory"] as const,
+  /** 与 AI 角色定义页共享同一缓存键，角色修改后自动刷新。 */
+  personas: () => ["ai-personas", "list"] as const,
 }
 
 /**
@@ -33,5 +39,15 @@ export const usePiModelDirectory = (enabled: boolean) =>
     queryKey: aiAssistantKeys.modelDirectory(),
     queryFn: fetchPiModels,
     enabled,
+    retry: false,
+  })
+
+/** 读取可引用的 AI 角色定义列表。 */
+export const useAiAssistantPersonas = (enabled: boolean) =>
+  useQuery({
+    queryKey: aiAssistantKeys.personas(),
+    queryFn: fetchAiPersonas,
+    enabled,
+    staleTime: 15_000,
     retry: false,
   })

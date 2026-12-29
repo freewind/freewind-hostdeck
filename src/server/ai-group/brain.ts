@@ -1,12 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
+import { getAiPersona, listAiPersonas } from "@server/ai-personas/store"
 import { PublicOperationError } from "@server/common/public-error"
 import { DATA_DIR } from "@server/env"
-import {
-  findPersonaProfile,
-  GROUP_PERSONAS,
-  type PersonaProfile,
-} from "./personas"
+import type { AiPersona } from "@shared/api-contract"
 
 export const BRAINS_DIR = path.join(DATA_DIR, "ai-group-brains")
 
@@ -93,9 +90,16 @@ const SEED_TOPICS: readonly string[] = [
   "群里高频实战话题：邀请码/羊毛/重置、新工具与 Agent/MCP、中转反代与 VPS、业界新模型进展、封号风控与过验证、低价卡/虚拟卡/支付地区、指纹与降智检测、买号接码与拼车",
 ]
 
+const SAFE_PERSONA_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
+
 const resolveBrainPath = (personaId: string): string => {
   const safe = path.basename(personaId)
-  if (!safe || safe !== personaId || !findPersonaProfile(personaId)) {
+  if (
+    !safe ||
+    safe !== personaId ||
+    !SAFE_PERSONA_ID_RE.test(personaId) ||
+    !getAiPersona(personaId)
+  ) {
     throw new PublicOperationError(404, `群友角色不存在：${personaId}`)
   }
   const resolved = path.resolve(BRAINS_DIR, `${safe}.md`)
@@ -105,7 +109,7 @@ const resolveBrainPath = (personaId: string): string => {
   return resolved
 }
 
-const buildInitialBrainMarkdown = (profile: PersonaProfile): string => {
+const buildInitialBrainMarkdown = (profile: AiPersona): string => {
   const resources = SEED_RESOURCES[profile.id] ?? []
   const resourceLines =
     resources.length > 0
@@ -136,7 +140,7 @@ ${topicLines}
 }
 
 export const ensurePersonaBrainFile = (personaId: string): string => {
-  const profile = findPersonaProfile(personaId)
+  const profile = getAiPersona(personaId)
   if (!profile) {
     throw new PublicOperationError(404, `群友角色不存在：${personaId}`)
   }
@@ -149,7 +153,7 @@ export const ensurePersonaBrainFile = (personaId: string): string => {
 }
 
 export const ensureAllPersonaBrainFiles = (): void => {
-  for (const p of GROUP_PERSONAS) {
+  for (const p of listAiPersonas()) {
     ensurePersonaBrainFile(p.id)
   }
 }
@@ -216,7 +220,7 @@ export const parseBrainSections = (
 }
 
 const renderBrainFromSections = (
-  profile: PersonaProfile,
+  profile: AiPersona,
   sections: Record<BrainSectionKey, string[]>
 ): string => {
   const block = (key: BrainSectionKey): string => {
@@ -257,7 +261,7 @@ export const appendBrainEntry = (
 ): boolean => {
   const entry = rawEntry.trim().replace(/\s+/g, " ").slice(0, 180)
   if (entry.length < 4) return false
-  const profile = findPersonaProfile(personaId)
+  const profile = getAiPersona(personaId)
   if (!profile) return false
   const { content } = readPersonaBrain(personaId)
   const sections = parseBrainSections(content)

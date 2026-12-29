@@ -44,6 +44,7 @@ export const NapcatSettingsSchema = z.object({
   aiProviderId: z.string(),
   aiModelId: z.string(),
   aiThinkingLevel: z.string(),
+  aiPersonaId: z.string(),
   aiSystemPrompt: z.string(),
   autoReplyPrivate: z.boolean(),
   autoReplyGroup: z.boolean(),
@@ -73,6 +74,7 @@ export const NapcatSettingsUpdateBodySchema = z.object({
   aiProviderId: z.string().trim().max(256).default(""),
   aiModelId: z.string().trim().max(256).default(""),
   aiThinkingLevel: z.string().trim().max(32).default(""),
+  aiPersonaId: z.string().trim().max(64).default(""),
   aiSystemPrompt: z.string().trim().max(2000).default(""),
   autoReplyPrivate: z.boolean().default(false),
   autoReplyGroup: z.boolean().default(false),
@@ -162,17 +164,15 @@ export const NapcatSendMessageResponseSchema = z.object({
 export const NapcatAiReplyBodySchema = z.object({
   type: NapcatChatTypeSchema,
   targetId: NapcatTargetIdSchema,
-  instruction: z.string().trim().max(2000).default(""),
-  send: z.boolean().default(false),
+  referenceMaterial: z.string().trim().max(4000).default(""),
+  excludeCandidates: z.array(z.string().trim().max(1000)).max(30).default([]),
   providerId: z.string().trim().max(256).optional(),
   modelId: z.string().trim().max(256).optional(),
   thinkingLevel: z.string().trim().max(32).optional(),
 })
 
 export const NapcatAiReplyResponseSchema = z.object({
-  text: z.string(),
-  sent: z.boolean(),
-  messageId: z.string().nullable(),
+  candidates: z.array(z.string()).min(1).max(3),
   providerId: z.string(),
   modelId: z.string(),
 })

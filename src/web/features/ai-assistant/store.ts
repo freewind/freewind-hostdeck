@@ -12,10 +12,13 @@ type AiAssistantLocalState = {
   initialContext: string | null
   /** 后端会话标识；未新建会话前为 null。 */
   sessionId: string | null
+  /** 当前引用的 AI 角色 ID（来自 AI 角色定义）；null 表示不引用。 */
+  personaId: string | null
 
   openWith: (context?: string) => void
   close: () => void
   setSessionId: (sessionId: string | null) => void
+  setPersonaId: (personaId: string | null) => void
   consumeInitialContext: () => void
 }
 
@@ -24,12 +27,15 @@ export const useAiAssistantLocalStore = create<AiAssistantLocalState>(
     open: false,
     initialContext: null,
     sessionId: null,
+    personaId: null,
 
     openWith: (context) => set({ open: true, initialContext: context ?? null }),
 
     close: () => set({ open: false }),
 
     setSessionId: (sessionId) => set({ sessionId }),
+
+    setPersonaId: (personaId) => set({ personaId }),
 
     consumeInitialContext: () => set({ initialContext: null }),
   })
@@ -40,5 +46,6 @@ subscribeActiveHostId(() => {
     open: false,
     initialContext: null,
     sessionId: null,
+    personaId: null,
   })
 })

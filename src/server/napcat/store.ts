@@ -512,6 +512,7 @@ export class NapcatStore {
     const aiProviderId = this.getValue(instance, "ai_provider_id") ?? ""
     const aiModelId = this.getValue(instance, "ai_model_id") ?? ""
     const aiThinkingLevel = this.getValue(instance, "ai_thinking_level") ?? ""
+    const aiPersonaId = this.getValue(instance, "ai_persona_id") ?? ""
     const aiSystemPrompt = this.getValue(instance, "ai_system_prompt") ?? ""
     const autoReplyPrivate =
       this.getValue(instance, "auto_reply_private") === "1"
@@ -533,6 +534,7 @@ export class NapcatStore {
         aiProviderId,
         aiModelId,
         aiThinkingLevel,
+        aiPersonaId,
         aiSystemPrompt,
         autoReplyPrivate,
         autoReplyGroup,
@@ -547,6 +549,7 @@ export class NapcatStore {
         aiProviderId,
         aiModelId,
         aiThinkingLevel,
+        aiPersonaId,
         aiSystemPrompt,
         autoReplyPrivate,
         autoReplyGroup,
@@ -560,6 +563,7 @@ export class NapcatStore {
       aiProviderId,
       aiModelId,
       aiThinkingLevel,
+      aiPersonaId,
       aiSystemPrompt,
       autoReplyPrivate,
       autoReplyGroup,
@@ -614,6 +618,11 @@ export class NapcatStore {
       stmt.run(
         instanceStorageKey(instance, "ai_thinking_level"),
         body.aiThinkingLevel.trim(),
+        now
+      )
+      stmt.run(
+        instanceStorageKey(instance, "ai_persona_id"),
+        body.aiPersonaId.trim(),
         now
       )
       stmt.run(

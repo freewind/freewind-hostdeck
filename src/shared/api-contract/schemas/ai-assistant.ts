@@ -73,6 +73,8 @@ export const AiAssistantSessionPathSchema = z.object({
 export const AiAssistantMessageRequestSchema = z.object({
   sessionId: z.string().min(1).max(256).optional(),
   prompt: z.string().min(1).max(10_000),
+  /** 可选引用的 AI 角色 ID（来自 AI 角色定义）；null 表示显式清除引用。 */
+  personaId: z.string().trim().min(1).max(64).nullable().optional(),
 })
 
 /**

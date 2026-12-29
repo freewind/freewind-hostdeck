@@ -2,6 +2,7 @@ import { accountsRoutes } from "./routes/accounts"
 import { aiAssistantRoutes } from "./routes/ai-assistant"
 import { aiCallRoutes } from "./routes/ai-call"
 import { aiGroupRoutes } from "./routes/ai-group"
+import { aiPersonasRoutes } from "./routes/ai-personas"
 import { aiTopicRoutes } from "./routes/ai-topic"
 import { androidRoutes } from "./routes/android"
 import { androidQqRoutes } from "./routes/android-qq"
@@ -86,6 +87,7 @@ export const openApiRoutes = {
   ...aiTopicRoutes,
   ...aiCallRoutes,
   ...aiGroupRoutes,
+  ...aiPersonasRoutes,
   ...filesRoutes,
   ...fileSyncRoutes,
   ...fsIndexRoutes,

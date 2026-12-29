@@ -25,7 +25,7 @@ import {
   getExecution,
   stopExecution,
 } from "./runner"
-import { createSession, disposeSession, getSession } from "./session"
+import { createSession, disposeSession, getSessionWithPersona } from "./session"
 import { clearSession, listSessions, readSession } from "./store"
 import { streamExecutionSseResponse, streamSessionSseResponse } from "./stream"
 
@@ -130,13 +130,22 @@ export const registerAiAssistantStreamEndpoint = (app: AppHono): void => {
       const requestId = readRequestId(c)
       const existingId = parsed.data.sessionId
       const replay = requestId ? findExecutionByRequestId(requestId) : null
+      const settings = getAiAssistantSettings()
       const created =
         existingId || replay
           ? null
-          : await createSession(getAiAssistantSettings())
+          : await createSession(settings, {
+              personaId: parsed.data.personaId,
+            })
       const sessionId =
         replay?.sessionId ?? existingId ?? created?.sessionId ?? ""
-      const session = created?.session ?? getSession(sessionId)
+      const session =
+        created?.session ??
+        (await getSessionWithPersona(
+          sessionId,
+          settings,
+          parsed.data.personaId
+        ))
       c.header("x-ai-assistant-session-id", sessionId)
       return streamSessionSseResponse(
         c,
@@ -146,11 +155,14 @@ export const registerAiAssistantStreamEndpoint = (app: AppHono): void => {
         { requestId }
       )
     } catch (error) {
-      if (error instanceof PublicOperationError && error.status === 409) {
-        return c.json(
-          { message: error.message, executionStatus: "not_started" as const },
-          409
-        )
+      if (error instanceof PublicOperationError) {
+        if (error.status === 409) {
+          return c.json(
+            { message: error.message, executionStatus: "not_started" as const },
+            409
+          )
+        }
+        return c.json({ message: error.message }, error.status)
       }
       const failure = publicSystemError(error)
       return c.json(failure.body, failure.status)

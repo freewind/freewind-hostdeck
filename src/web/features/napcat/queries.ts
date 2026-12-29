@@ -6,6 +6,7 @@ import type {
 } from "@shared/api-contract"
 import {
   enableNapcatAutoLogin,
+  fetchAiPersonas,
   fetchNapcatContacts,
   fetchNapcatInstances,
   fetchNapcatMessages,
@@ -33,6 +34,7 @@ export const napcatKeys = {
   messages: (instance: string, type: string, targetId: string) =>
     ["napcat", "instance", instance, "messages", type, targetId] as const,
   piModels: ["napcat", "pi-models"] as const,
+  aiPersonas: ["ai-personas", "list"] as const,
 }
 
 export const useNapcatInstances = () =>
@@ -110,24 +112,19 @@ export const useNapcatPiModels = (enabled = true) =>
     staleTime: 30_000,
   })
 
-export const useGenerateNapcatAiReply = (instance: string) => {
-  const qc = useQueryClient()
-  return useMutation({
+export const useNapcatAiPersonas = (enabled = true) =>
+  useQuery({
+    queryKey: napcatKeys.aiPersonas,
+    queryFn: fetchAiPersonas,
+    enabled,
+    staleTime: 15_000,
+  })
+
+export const useGenerateNapcatAiReply = (instance: string) =>
+  useMutation({
     mutationFn: (body: NapcatAiReplyBody) =>
       generateNapcatAiReply(body, instance),
-    onSuccess: (res, vars) => {
-      if (res.sent) {
-        toast.success(`AI 已发送消息（${res.modelId}）`)
-        void qc.invalidateQueries({
-          queryKey: napcatKeys.messages(instance, vars.type, vars.targetId),
-        })
-      } else {
-        toast.success(`AI 已生成草稿（${res.modelId}）`)
-      }
-    },
-    onError: (err) => toast.error(describeError(err)),
   })
-}
 
 export const useSendNapcatMessage = (instance: string) => {
   const qc = useQueryClient()

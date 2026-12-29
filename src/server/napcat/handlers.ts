@@ -1,3 +1,4 @@
+import { requireAiPersona } from "@server/ai-personas/store"
 import {
   type AppEnv,
   createDomainApp,
@@ -6,7 +7,7 @@ import {
 import { publicSystemError } from "@server/common/public-error"
 import { napcatRoutes } from "@shared/api-contract/routes/napcat"
 import type { Context } from "hono"
-import { runNapcatAiReply } from "./ai"
+import { generateNapcatAiCandidates } from "./ai"
 import { napcatWsListener } from "./listener"
 import {
   enableNapcatAutoLogin,
@@ -72,6 +73,9 @@ export const createNapcatApp = (injectedStore?: NapcatStore) => {
       const { instance } = c.req.valid("query")
       const body = c.req.valid("json")
       try {
+        if (body.aiPersonaId.trim()) {
+          requireAiPersona(body.aiPersonaId.trim())
+        }
         const updated = store.updateSettings(body, instance)
         if (!injectedStore) {
           napcatWsListener.reload(instance)
@@ -113,7 +117,10 @@ export const createNapcatApp = (injectedStore?: NapcatStore) => {
       const { instance } = c.req.valid("query")
       const body = c.req.valid("json")
       try {
-        return c.json(await runNapcatAiReply(body, store, instance), 200)
+        return c.json(
+          await generateNapcatAiCandidates(body, store, instance),
+          200
+        )
       } catch (error) {
         return respondPublicError(c, error)
       }

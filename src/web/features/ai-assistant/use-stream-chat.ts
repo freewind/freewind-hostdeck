@@ -188,6 +188,7 @@ const settleParts = (state: ChatState): ChatState =>
  */
 export const useStreamChat = (options: {
   sessionId: string | null
+  personaId: string | null
   /** 会话标识变化（含新建对话时的 null）都要同步出去。 */
   onSessionId: (sessionId: string | null) => void
 }) => {
@@ -196,6 +197,8 @@ export const useStreamChat = (options: {
   /** 服务端执行标识：停止与断线后重新订阅都靠它，不靠 HTTP 连接。 */
   const executionIdRef = useRef<string | null>(null)
   const sessionIdRef = useRef<string | null>(options.sessionId)
+  const personaIdRef = useRef<string | null>(options.personaId)
+  personaIdRef.current = options.personaId
   const onSessionIdRef = useRef(options.onSessionId)
   onSessionIdRef.current = options.onSessionId
 
@@ -303,6 +306,7 @@ export const useStreamChat = (options: {
       try {
         await streamAiAssistantMessage({
           sessionId: sessionIdRef.current,
+          personaId: personaIdRef.current,
           prompt: text,
           signal: controller.signal,
           onSessionId: persistSessionId,

@@ -4,6 +4,7 @@ import type { accountsRoutes } from "./routes/accounts"
 import type { aiAssistantRoutes } from "./routes/ai-assistant"
 import type { aiCallRoutes } from "./routes/ai-call"
 import type { aiGroupRoutes } from "./routes/ai-group"
+import type { aiPersonasRoutes } from "./routes/ai-personas"
 import type { aiTopicRoutes } from "./routes/ai-topic"
 import type { androidRoutes } from "./routes/android"
 import type { androidQqRoutes } from "./routes/android-qq"
@@ -126,6 +127,7 @@ export type ContractDomainApps = {
   aiTopic: ContractApp<typeof aiTopicRoutes>
   aiCall: ContractApp<typeof aiCallRoutes>
   aiGroup: ContractApp<typeof aiGroupRoutes>
+  aiPersonas: ContractApp<typeof aiPersonasRoutes>
   processes: ContractApp<typeof processesRoutes>
   systemServices: ContractApp<typeof systemServicesRoutes>
   schedules: ContractApp<typeof schedulesRoutes>

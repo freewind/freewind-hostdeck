@@ -17,6 +17,8 @@ import {
   createAiGroupApp,
   registerAiGroupMemeFileEndpoint,
 } from "./ai-group/handlers"
+import { createAiPersonasApp } from "./ai-personas/handlers"
+import type { AiPersonaStore } from "./ai-personas/store"
 import { createAndroidApp } from "./android/handlers"
 import {
   createAndroidQqApp,
@@ -241,6 +243,8 @@ export const createApp = (injected?: {
   modem?: ModemStore
   /** 仅测试使用：替换 NapCat 配置存储。 */
   napcat?: NapcatStore
+  /** 仅测试使用：替换 AI 角色定义存储。 */
+  aiPersonas?: AiPersonaStore
   /** 仅测试使用：替换 URL 捕获服务。 */
   urlcap?: UrlcapService
 }) => {
@@ -328,6 +332,7 @@ export const createApp = (injected?: {
     createAiAssistantApp(),
     createAiTopicApp(),
     createAiCallApp(),
+    createAiPersonasApp(injected?.aiPersonas),
     createAiGroupApp(),
     createProcessesApp(),
     createSystemServicesApp(taskRuntime),
@@ -447,6 +452,7 @@ export type ServerDomainApps = {
   aiAssistant: ReturnType<typeof createAiAssistantApp>
   aiTopic: ReturnType<typeof createAiTopicApp>
   aiCall: ReturnType<typeof createAiCallApp>
+  aiPersonas: ReturnType<typeof createAiPersonasApp>
   aiGroup: ReturnType<typeof createAiGroupApp>
   processes: ReturnType<typeof createProcessesApp>
   systemServices: ReturnType<typeof createSystemServicesApp>

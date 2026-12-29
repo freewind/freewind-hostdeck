@@ -12,7 +12,14 @@ import { Label } from "@freewind-ui/primitives/label"
 import { Switch } from "@freewind-ui/primitives/switch"
 import { Textarea } from "@freewind-ui/primitives/textarea"
 import type { AiGroupMood, AiGroupPersonaState } from "@shared/api-contract"
-import { AtSign, BookOpen, Loader2, Save, Sparkles } from "lucide-react"
+import {
+  AtSign,
+  BookOpen,
+  ExternalLink,
+  Loader2,
+  Save,
+  Sparkles,
+} from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 import {
@@ -37,6 +44,7 @@ type PersonaInspectorDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   onMention: (persona: AiGroupPersonaState) => void
+  onOpenPersonas?: () => void
 }
 
 export const PersonaInspectorDialog = ({
@@ -44,10 +52,10 @@ export const PersonaInspectorDialog = ({
   open,
   onOpenChange,
   onMention,
+  onOpenPersonas,
 }: PersonaInspectorDialogProps) => {
   const [newLearned, setNewLearned] = useState("")
   const [newFaded, setNewFaded] = useState("")
-  const [newAlias, setNewAlias] = useState("")
   const [dailyCapEdit, setDailyCapEdit] = useState<string | null>(null)
   const [brainDraft, setBrainDraft] = useState<{
     personaId: string
@@ -93,15 +101,6 @@ export const PersonaInspectorDialog = ({
     if (!val) return
     update({ faded: [val, ...persona.faded.filter((x) => x !== val)] })
     setNewFaded("")
-  }
-
-  const addSourceName = () => {
-    const val = newAlias.trim()
-    if (!val) return
-    update({
-      sourceNames: [val, ...persona.sourceNames.filter((x) => x !== val)],
-    })
-    setNewAlias("")
   }
 
   return (
@@ -209,9 +208,24 @@ export const PersonaInspectorDialog = ({
           </div>
 
           <div className="space-y-1.5 rounded-md border p-2.5">
-            <Label className="text-xs">
-              原始群友映射（后续按此同步真实聊天更新）
-            </Label>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Label className="text-xs">
+                角色定义引用（单一真源，去「AI 角色定义」编辑）
+              </Label>
+              {onOpenPersonas ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    onOpenChange(false)
+                    onOpenPersonas()
+                  }}
+                >
+                  <ExternalLink className="mr-1 h-3.5 w-3.5" />
+                  编辑角色定义
+                </Button>
+              ) : null}
+            </div>
             <div className="flex flex-wrap gap-1">
               {persona.sourceAccounts.map((acc) => (
                 <Badge
@@ -223,26 +237,15 @@ export const PersonaInspectorDialog = ({
                 </Badge>
               ))}
             </div>
-            <div className="flex flex-wrap gap-1 pt-0.5">
-              {persona.sourceNames.map((nm) => (
-                <Badge key={nm} variant="secondary">
-                  {nm}
-                </Badge>
-              ))}
-            </div>
-            <div className="flex gap-1.5 pt-1">
-              <Input
-                value={newAlias}
-                onChange={(e) => setNewAlias(e.target.value)}
-                placeholder="对方改名了？补充一个曾用名…"
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") addSourceName()
-                }}
-              />
-              <Button size="sm" variant="outline" onClick={addSourceName}>
-                添加
-              </Button>
-            </div>
+            {persona.sourceNames.length > 0 ? (
+              <div className="flex flex-wrap gap-1 pt-0.5">
+                {persona.sourceNames.map((nm) => (
+                  <Badge key={nm} variant="secondary">
+                    {nm}
+                  </Badge>
+                ))}
+              </div>
+            ) : null}
           </div>
 
           <div className="space-y-1.5">

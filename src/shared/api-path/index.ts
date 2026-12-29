@@ -345,7 +345,10 @@ export const ApiPath = {
   aiCallExecutionStop: `${API_BASE}/ai-call/sessions/:sessionId/execution/stop`,
   /** 挂断：只标一个结束时间，历史保留。 */
   aiCallFinish: `${API_BASE}/ai-call/sessions/:sessionId/finish`,
-  /** AI 群聊：10 个群友角色模拟真实群聊、知识状态与梗图库。 */
+  /** AI 角色定义：跨 AI 群聊、AI Chat、QQ 机器人复用的角色单一真源。 */
+  aiPersonas: `${API_BASE}/ai-personas`,
+  aiPersona: `${API_BASE}/ai-personas/:personaId`,
+  /** AI 群聊：引用 AI 角色定义模拟真实群聊、知识状态与梗图库。 */
   aiGroupOverview: `${API_BASE}/ai-group`,
   aiGroupMessages: `${API_BASE}/ai-group/messages`,
   aiGroupMessage: `${API_BASE}/ai-group/messages/:messageId`,

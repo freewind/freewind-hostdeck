@@ -1,3 +1,4 @@
+import { DEFAULT_AI_PERSONA_SEEDS } from "@server/ai-personas/defaults"
 import { splitInlineFaces } from "@web/features/ai-group/inline-faces"
 import { describe, expect, it } from "vitest"
 import { formatBrainSectionsForPrompt, parseBrainSections } from "./brain"
@@ -15,15 +16,17 @@ import {
   shouldAllowBigMeme,
   shouldMissMention,
 } from "./engine"
-import { findPersonaProfile, GROUP_PERSONAS } from "./personas"
 import { computeActivity, extractMemoryQueryTerms } from "./store"
+
+const findSeed = (id: string) =>
+  DEFAULT_AI_PERSONA_SEEDS.find((p) => p.id === id)
 
 describe("ai-group personas, pacing, restraint & inline faces", () => {
   it("预置恰好 10 个来自真实群聊语料的角色，且 id 唯一", () => {
-    expect(GROUP_PERSONAS).toHaveLength(10)
-    const ids = new Set(GROUP_PERSONAS.map((p) => p.id))
+    expect(DEFAULT_AI_PERSONA_SEEDS).toHaveLength(10)
+    const ids = new Set(DEFAULT_AI_PERSONA_SEEDS.map((p) => p.id))
     expect(ids.size).toBe(10)
-    for (const p of GROUP_PERSONAS) {
+    for (const p of DEFAULT_AI_PERSONA_SEEDS) {
       expect(p.gender).toBe("男")
       expect(p.age).toBeGreaterThanOrEqual(20)
       expect(p.age).toBeLessThanOrEqual(40)
@@ -37,13 +40,13 @@ describe("ai-group personas, pacing, restraint & inline faces", () => {
       expect(p.strengths.length).toBeGreaterThan(0)
       expect(p.hobbies.length).toBeGreaterThan(0)
     }
-    const cities = new Set(GROUP_PERSONAS.map((p) => p.city))
+    const cities = new Set(DEFAULT_AI_PERSONA_SEEDS.map((p) => p.city))
     expect(cities.size).toBe(10)
   })
 
   it("作息门控准确区分夜猫子与白天派", () => {
-    const zilv = findPersonaProfile("zilv")
-    const candy = findPersonaProfile("daigetang")
+    const zilv = findSeed("zilv")
+    const candy = findSeed("daigetang")
     expect(zilv).toBeDefined()
     expect(candy).toBeDefined()
     if (!zilv || !candy) return

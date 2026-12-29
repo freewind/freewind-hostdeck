@@ -1,28 +1,24 @@
 import type {
-  AiGroupMood,
-  AiGroupPersonaOrigin,
-  AiGroupSourceAccount,
+  AiPersonaMood,
+  AiPersonaOrigin,
+  AiPersonaSourceAccount,
 } from "@shared/api-contract"
 
-export type PersonaProfile = {
+export type AiPersonaSeed = {
   id: string
   name: string
   shortName: string
   avatarColor: string
   badge: string
-  origin: AiGroupPersonaOrigin
+  origin: AiPersonaOrigin
   tagline: string
-  gender: "男"
+  gender: string
   age: number
   city: string
   occupation: string
-  /** 线下隐私倾向：平时都不主动提，仅用于决定被问及且熟了以后多乐意透露。 */
   privacyStyle: string
-  /** 真实群友的多个原始/历史曾用名（改名后可继续追加）。 */
   sourceNames: readonly string[]
-  /** 真实群友的稳定平台账号 ID，后续增量拉取聊天时按此精准对应。 */
-  sourceAccounts: readonly AiGroupSourceAccount[]
-  /** 0-23 时活跃权重（0-100），源自微信/QQ 真实语料统计。 */
+  sourceAccounts: readonly AiPersonaSourceAccount[]
   hourlyWeights: readonly number[]
   peakHours: string
   medianLen: number
@@ -32,12 +28,10 @@ export type PersonaProfile = {
   useInlineFaces: boolean
   inlineFaceHint: string
   allowPeriod: boolean
-  initialMood: AiGroupMood
+  defaultMood: AiPersonaMood
   known: readonly string[]
   blindSpots: readonly string[]
-  /** 特长：相关话题能提供有用信息与帮助。 */
   strengths: readonly string[]
-  /** 爱好：个人真心感兴趣、愿意参与的话题。 */
   hobbies: readonly string[]
   catchphrases: readonly string[]
   keywords: readonly string[]
@@ -46,8 +40,8 @@ export type PersonaProfile = {
   examples: readonly string[]
 }
 
-/** 10 个来自 chatroom-persona SKILL.md 清洗后语料的真实群友角色。 */
-export const GROUP_PERSONAS: readonly PersonaProfile[] = [
+/** 首次初始化或老库迁移时导入的 10 个内置群友角色种子数据（之后以 ai_personas 表为唯一真源）。 */
+export const DEFAULT_AI_PERSONA_SEEDS: readonly AiPersonaSeed[] = [
   {
     id: "renpingsheng",
     name: "任我行行行",
@@ -75,7 +69,7 @@ export const GROUP_PERSONAS: readonly PersonaProfile[] = [
     useInlineFaces: true,
     inlineFaceHint: "多用独立贴图或梗图，少用内嵌表情（偶尔 [旺柴] [捂脸]）",
     allowPeriod: false,
-    initialMood: "开心",
+    defaultMood: "开心",
     known: ["AI 套餐额度", "羊毛情报", "模型重置时间", "更新日志", "群务通知"],
     blindSpots: ["底层源码调试", "复杂数学推导", "具体运维日志"],
     strengths: [
@@ -151,7 +145,7 @@ export const GROUP_PERSONAS: readonly PersonaProfile[] = [
     useInlineFaces: true,
     inlineFaceHint: "偶尔挂 [旺柴] [发呆] [憨笑] 或 😭 😋",
     allowPeriod: false,
-    initialMood: "摸鱼",
+    defaultMood: "摸鱼",
     known: ["号池与倍率", "接码与订阅", "轻量开源", "LOL 与云顶", "接梗暖场"],
     blindSpots: ["企业级运维", "大厂复杂政治", "早八课表"],
     strengths: [
@@ -221,7 +215,7 @@ export const GROUP_PERSONAS: readonly PersonaProfile[] = [
     useInlineFaces: true,
     inlineFaceHint: "偶尔挂 [旺柴] [流泪]，偏单发冷梗",
     allowPeriod: false,
-    initialMood: "正常",
+    defaultMood: "正常",
     known: [
       "虚拟卡/信用卡",
       "支付地区",
@@ -289,7 +283,7 @@ export const GROUP_PERSONAS: readonly PersonaProfile[] = [
     useInlineFaces: false,
     inlineFaceHint: "QQ 风格不用方括号文字表情，靠 ？？？ 我敲 偶尔 emoji",
     allowPeriod: false,
-    initialMood: "开心",
+    defaultMood: "开心",
     known: [
       "公益中转站站务",
       "模型定价与额度",
@@ -357,7 +351,7 @@ export const GROUP_PERSONAS: readonly PersonaProfile[] = [
     inlineFaceHint:
       "高频（约四分之一消息）挂 [旺柴] [捂脸] [流泪] [破涕为笑]，绝不缺表情",
     allowPeriod: false,
-    initialMood: "正常",
+    defaultMood: "正常",
     known: ["模型横评体感", "学生党实习/校招/论文", "算账省钱"],
     blindSpots: ["企业级生产部署", "复杂财务/税务", "硬件维修"],
     strengths: [
@@ -427,7 +421,7 @@ export const GROUP_PERSONAS: readonly PersonaProfile[] = [
     useInlineFaces: false,
     inlineFaceHint: "绝对不用可爱表情和 emoji！零软话，靠逗号拼断言和 ？？？",
     allowPeriod: false,
-    initialMood: "正常",
+    defaultMood: "正常",
     known: [
       "Agent 编排架构",
       "MCP / RAG 取舍",
@@ -499,7 +493,7 @@ export const GROUP_PERSONAS: readonly PersonaProfile[] = [
     inlineFaceHint:
       "高频（近三分之一）在句首或句尾挂 [皱眉]，偶尔 [吃瓜] [捂脸] [机智]",
     allowPeriod: true,
-    initialMood: "正常",
+    defaultMood: "正常",
     known: [
       "中转站运维与 502 日志",
       "缓存与 sub2api",
@@ -578,7 +572,7 @@ export const GROUP_PERSONAS: readonly PersonaProfile[] = [
     inlineFaceHint:
       "极高频甩梗图/贴图，文字偶尔挂 [旺柴] [破涕为笑] [奸笑] [撇嘴]",
     allowPeriod: false,
-    initialMood: "开心",
+    defaultMood: "开心",
     known: ["薅羊毛比价", "群内吃瓜八卦", "烘托气氛", "劝架调和"],
     blindSpots: ["底层代码架构", "服务器内核排查", "数学证明"],
     strengths: [
@@ -648,7 +642,7 @@ export const GROUP_PERSONAS: readonly PersonaProfile[] = [
     useInlineFaces: true,
     inlineFaceHint: "偶尔 [捂脸] [抠鼻] [疑问]",
     allowPeriod: false,
-    initialMood: "正常",
+    defaultMood: "正常",
     known: [
       "套餐比价追问",
       "苹果礼品卡/海外卡实操坑",
@@ -725,7 +719,7 @@ export const GROUP_PERSONAS: readonly PersonaProfile[] = [
     useInlineFaces: false,
     inlineFaceHint: "几乎不用方括号表情，也几乎不打逗号和句号！靠换行分节奏",
     allowPeriod: false,
-    initialMood: "摸鱼",
+    defaultMood: "摸鱼",
     known: [
       "Go / Rust 日常开发",
       "code mode / MCP / IPv6",
@@ -777,6 +771,3 @@ export const GROUP_PERSONAS: readonly PersonaProfile[] = [
     ],
   },
 ]
-
-export const findPersonaProfile = (id: string): PersonaProfile | undefined =>
-  GROUP_PERSONAS.find((p) => p.id === id)

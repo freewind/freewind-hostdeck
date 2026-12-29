@@ -3,7 +3,16 @@ import {
   AlertDescription,
   AlertTitle,
 } from "@freewind-ui/primitives/alert"
+import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
+import {
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from "@freewind-ui/primitives/combobox"
 import {
   Dialog,
   DialogContent,
@@ -18,10 +27,10 @@ import {
   type InputBarProps,
 } from "@web/components/vendor/agent-elements/input-bar"
 import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
-import { ArrowRight, Plus } from "lucide-react"
-import { useEffect } from "react"
+import { ArrowRight, Plus, X } from "lucide-react"
+import { useEffect, useMemo } from "react"
 import { AiAssistantToolCard } from "./AiAssistantToolCard"
-import { useAiAssistantSettings } from "./queries"
+import { useAiAssistantPersonas, useAiAssistantSettings } from "./queries"
 import { useAiAssistantLocalStore } from "./store"
 import { AI_ASSISTANT_TOOL_NAME, useStreamChat } from "./use-stream-chat"
 
@@ -60,12 +69,36 @@ export const AiAssistantDialog = (props: AiAssistantDialogProps) => {
   const close = useAiAssistantLocalStore((state) => state.close)
   const sessionId = useAiAssistantLocalStore((state) => state.sessionId)
   const setSessionId = useAiAssistantLocalStore((state) => state.setSessionId)
+  const personaId = useAiAssistantLocalStore((state) => state.personaId)
+  const setPersonaId = useAiAssistantLocalStore((state) => state.setPersonaId)
 
   useHistoryOverlay(open, close)
 
   const settings = useAiAssistantSettings(open)
+  const personasQuery = useAiAssistantPersonas(open)
 
-  const chat = useStreamChat({ sessionId, onSessionId: setSessionId })
+  const personaOptions = useMemo(
+    () =>
+      (personasQuery.data?.personas ?? []).map((persona) => ({
+        value: persona.id,
+        label: persona.badge
+          ? `${persona.name} · ${persona.badge}`
+          : persona.name,
+        name: persona.name,
+        tagline: persona.tagline,
+      })),
+    [personasQuery.data?.personas]
+  )
+  const selectedPersona =
+    personaOptions.find((item) => item.value === personaId) ?? null
+  const missingBoundPersona =
+    Boolean(personaId) && personasQuery.isSuccess && !selectedPersona
+
+  const chat = useStreamChat({
+    sessionId,
+    personaId,
+    onSessionId: setSessionId,
+  })
   // 正在进行时不允许新建：否则正在跑的答复找不到归宿。
   const chatRunning = chat.status === "submitted" || chat.status === "streaming"
 
@@ -97,12 +130,61 @@ export const AiAssistantDialog = (props: AiAssistantDialogProps) => {
               <Plus aria-hidden="true" />
               新建对话
             </Button>
+            <div className="min-w-[160px] flex-1 sm:max-w-[240px]">
+              <Combobox
+                value={selectedPersona}
+                onValueChange={(opt) => setPersonaId(opt?.value ?? null)}
+                items={personaOptions}
+                itemToStringLabel={(opt) => opt?.label ?? ""}
+                isItemEqualToValue={(a, b) => a.value === b.value}
+                disabled={chatRunning}
+              >
+                <ComboboxInput
+                  aria-label="引用 AI 角色"
+                  placeholder="不引用角色（默认助手）"
+                />
+                <ComboboxContent>
+                  <ComboboxEmpty>无匹配角色</ComboboxEmpty>
+                  <ComboboxList>
+                    {(opt: (typeof personaOptions)[number]) => (
+                      <ComboboxItem key={opt.value} value={opt}>
+                        {opt.label}
+                      </ComboboxItem>
+                    )}
+                  </ComboboxList>
+                </ComboboxContent>
+              </Combobox>
+            </div>
+            {personaId ? (
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="ghost"
+                aria-label="清除角色引用"
+                disabled={chatRunning}
+                onClick={() => setPersonaId(null)}
+              >
+                <X aria-hidden="true" />
+              </Button>
+            ) : null}
             {chatRunning ? (
               <span className="text-xs text-muted-foreground">
-                正在回答，可先中止再新建
+                正在回答，可先中止再切换角色或新建
               </span>
             ) : null}
           </div>
+          {selectedPersona ? (
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-xs text-muted-foreground">
+              <Badge variant="secondary">角色：{selectedPersona.name}</Badge>
+              {selectedPersona.tagline ? (
+                <span className="truncate">{selectedPersona.tagline}</span>
+              ) : null}
+            </div>
+          ) : missingBoundPersona ? (
+            <p className="text-xs text-destructive">
+              当前引用的角色（{personaId}）已不存在，请重新选择或清除引用。
+            </p>
+          ) : null}
         </DialogHeader>
 
         <div className="flex min-h-0 flex-1 flex-col">

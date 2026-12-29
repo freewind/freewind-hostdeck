@@ -45,22 +45,25 @@ import { AI_ASSISTANT_THINKING_LEVELS } from "@shared/api-contract/schemas/ai-as
 import { useIsFetching, useQueryClient } from "@tanstack/react-query"
 import { useResolveActiveHostUrl } from "@web/hooks/use-active-host-url"
 import {
+  Bot,
   Container,
   ExternalLink,
   Hash,
   Loader2,
-  MessageSquare,
   RefreshCw,
   Send,
   Settings,
   Sparkles,
-  Users,
+  X,
 } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
+import { isSelfAccount } from "./avatar"
+import { NapcatAiSuggestPopover } from "./NapcatAiSuggestPopover"
+import { QqAvatar } from "./QqAvatar"
 import {
   napcatKeys,
   useEnableNapcatAutoLogin,
-  useGenerateNapcatAiReply,
+  useNapcatAiPersonas,
   useNapcatContacts,
   useNapcatMessages,
   useNapcatPiModels,
@@ -83,6 +86,7 @@ type ContactOption = {
   title: string
   meta: string
   label: string
+  isSelf: boolean
 }
 
 const formatMsgTime = (ms: number): string => {
@@ -130,6 +134,7 @@ export const NapcatInstanceColumn = ({
   })
   const statusQuery = useNapcatStatus(instanceName)
   const connected = statusQuery.data?.connected === true
+  const selfId = statusQuery.data?.selfId ?? null
   const contactsQuery = useNapcatContacts(instanceName, connected)
   const settingsQuery = useNapcatSettings(instanceName, true)
 
@@ -141,6 +146,7 @@ export const NapcatInstanceColumn = ({
 
   const [settingsOpen, setSettingsOpen] = useState(false)
   const piModelsQuery = useNapcatPiModels(settingsOpen)
+  const personasQuery = useNapcatAiPersonas(settingsOpen)
   const [baseUrlInput, setBaseUrlInput] = useState("")
   const [wsUrlInput, setWsUrlInput] = useState("")
   const [tokenInput, setTokenInput] = useState("")
@@ -151,6 +157,7 @@ export const NapcatInstanceColumn = ({
   })
   const [modelValue, setModelValue] = useState("")
   const [thinkingLevelInput, setThinkingLevelInput] = useState("__default__")
+  const [personaIdInput, setPersonaIdInput] = useState("")
   const [systemPromptInput, setSystemPromptInput] = useState("")
   const [autoReplyPrivateInput, setAutoReplyPrivateInput] = useState(false)
   const [autoReplyGroupInput, setAutoReplyGroupInput] = useState(false)
@@ -158,7 +165,6 @@ export const NapcatInstanceColumn = ({
   const updateSettings = useUpdateNapcatSettings(instanceName)
   const enableAutoLogin = useEnableNapcatAutoLogin(instanceName)
   const sendMutation = useSendNapcatMessage(instanceName)
-  const aiReplyMutation = useGenerateNapcatAiReply(instanceName)
 
   const messagesQuery = useNapcatMessages(
     instanceName,
@@ -186,6 +192,7 @@ export const NapcatInstanceColumn = ({
           title: display,
           meta: friend.userId,
           label: makeContactLabel("private", title, friend.userId),
+          isSelf: isSelfAccount("private", friend.userId, selfId),
         }
       }
     )
@@ -202,11 +209,12 @@ export const NapcatInstanceColumn = ({
               ? `${group.groupId} · ${group.memberCount} 人`
               : group.groupId,
           label: makeContactLabel("group", display, group.groupId),
+          isSelf: false,
         }
       }
     )
     return [...friends, ...groups]
-  }, [contactsQuery.data?.friends, contactsQuery.data?.groups])
+  }, [contactsQuery.data?.friends, contactsQuery.data?.groups, selfId])
 
   const selectedOption = useMemo<ContactOption | null>(() => {
     if (!selected) return null
@@ -220,8 +228,9 @@ export const NapcatInstanceColumn = ({
       title: selected.title,
       meta: selected.targetId,
       label: makeContactLabel(selected.type, selected.title, selected.targetId),
+      isSelf: isSelfAccount(selected.type, selected.targetId, selfId),
     }
-  }, [contactOptions, selected])
+  }, [contactOptions, selected, selfId])
 
   const modelOptions = useMemo(() => {
     const options: {
@@ -246,6 +255,21 @@ export const NapcatInstanceColumn = ({
 
   const selectedModelOption =
     modelOptions.find((opt) => opt.value === modelValue) ?? null
+  const personaOptions = useMemo(
+    () =>
+      (personasQuery.data?.personas ?? []).map((persona) => ({
+        value: persona.id,
+        label: persona.badge
+          ? `${persona.name} · ${persona.badge}`
+          : persona.name,
+        tagline: persona.tagline,
+      })),
+    [personasQuery.data?.personas]
+  )
+  const selectedPersonaOption =
+    personaOptions.find((opt) => opt.value === personaIdInput) ?? null
+  const missingBoundPersona =
+    Boolean(personaIdInput) && personasQuery.isSuccess && !selectedPersonaOption
   const thinkingOptions = ["__default__", ...AI_ASSISTANT_THINKING_LEVELS]
   const hasBoundModel = Boolean(
     settingsQuery.data?.aiProviderId && settingsQuery.data?.aiModelId
@@ -272,6 +296,7 @@ export const NapcatInstanceColumn = ({
         : ""
     )
     setThinkingLevelInput(settingsQuery.data?.aiThinkingLevel || "__default__")
+    setPersonaIdInput(settingsQuery.data?.aiPersonaId ?? "")
     setSystemPromptInput(settingsQuery.data?.aiSystemPrompt ?? "")
     setAutoReplyPrivateInput(settingsQuery.data?.autoReplyPrivate ?? false)
     setAutoReplyGroupInput(settingsQuery.data?.autoReplyGroup ?? false)
@@ -301,6 +326,7 @@ export const NapcatInstanceColumn = ({
       aiModelId,
       aiThinkingLevel:
         thinkingLevelInput === "__default__" ? "" : thinkingLevelInput,
+      aiPersonaId: personaIdInput.trim(),
       aiSystemPrompt: systemPromptInput.trim(),
       autoReplyPrivate: autoReplyPrivateInput,
       autoReplyGroup: autoReplyGroupInput,
@@ -318,17 +344,6 @@ export const NapcatInstanceColumn = ({
     })
     setManualId("")
     setManualOpen(false)
-  }
-
-  const handleAiReply = async (send: boolean) => {
-    if (!selected) return
-    const res = await aiReplyMutation.mutateAsync({
-      type: selected.type,
-      targetId: selected.targetId,
-      instruction: draft.trim(),
-      send,
-    })
-    setDraft(send ? "" : res.text)
   }
 
   const handleSend = async () => {
@@ -369,6 +384,15 @@ export const NapcatInstanceColumn = ({
     >
       <div className="flex min-w-0 flex-col gap-2 px-3 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
+          <QqAvatar
+            type="private"
+            id={selfId}
+            name={
+              statusQuery.data?.nickname || instance.displayName || instanceName
+            }
+            size="lg"
+            fallbackIcon={selfId ? undefined : <Bot className="size-4" />}
+          />
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 items-baseline gap-1.5">
               <span className="truncate text-sm font-semibold">
@@ -552,19 +576,31 @@ export const NapcatInstanceColumn = ({
                   {(opt: ContactOption) => (
                     <ComboboxItem key={opt.key} value={opt}>
                       <div className="flex min-w-0 flex-1 items-center gap-2">
-                        {opt.type === "private" ? (
-                          <MessageSquare className="size-3.5 shrink-0 text-muted-foreground" />
-                        ) : (
-                          <Users className="size-3.5 shrink-0 text-muted-foreground" />
-                        )}
+                        <QqAvatar
+                          type={opt.type}
+                          id={opt.targetId}
+                          name={opt.title}
+                          size="md"
+                        />
                         <div className="flex min-w-0 flex-1 flex-col">
                           <span className="truncate font-medium">
                             {opt.title}
                           </span>
-                          <span className="truncate font-mono text-[11px] text-muted-foreground">
-                            {opt.type === "private" ? "好友" : "群聊"} ·{" "}
-                            {opt.meta}
-                          </span>
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <span className="truncate font-mono text-[11px] text-muted-foreground">
+                              {opt.type === "private" ? "好友" : "群聊"} ·{" "}
+                              {opt.meta}
+                            </span>
+                            {opt.isSelf ? (
+                              <Badge
+                                variant="info"
+                                size="sm"
+                                className="shrink-0"
+                              >
+                                本人
+                              </Badge>
+                            ) : null}
+                          </div>
                         </div>
                       </div>
                     </ComboboxItem>
@@ -664,41 +700,89 @@ export const NapcatInstanceColumn = ({
           </div>
         ) : (
           <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-hidden">
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-y-auto rounded-md border bg-muted/20 p-2.5">
-              {messagesQuery.isPending ? (
-                <Skeleton className="h-32" />
-              ) : messagesQuery.data?.note ? (
-                <p className="text-xs break-words text-muted-foreground">
-                  {messagesQuery.data.note}
-                </p>
-              ) : (messagesQuery.data?.messages.length ?? 0) === 0 ? (
-                <p className="py-6 text-center text-xs text-muted-foreground">
-                  暂无历史消息
-                </p>
-              ) : (
-                messagesQuery.data?.messages.map((msg) => (
-                  <div
-                    key={msg.messageId}
-                    className={`flex min-w-0 flex-col gap-0.5 ${
-                      msg.isSelf ? "items-end" : "items-start"
-                    }`}
-                  >
-                    <span className="max-w-full truncate text-[11px] text-muted-foreground">
-                      {msg.isSelf ? "我" : msg.senderName} ·{" "}
-                      {formatMsgTime(msg.time)}
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-md border bg-muted/20">
+              <div className="flex min-w-0 shrink-0 items-center gap-2 border-b bg-background/80 px-2.5 py-2">
+                <QqAvatar
+                  type={selected.type}
+                  id={selected.targetId}
+                  name={selectedOption?.title ?? selected.title}
+                  size="md"
+                />
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-sm leading-tight font-medium">
+                    {selectedOption?.title ?? selected.title}
+                  </span>
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <span className="truncate font-mono text-[11px] text-muted-foreground">
+                      {selected.type === "private" ? "好友" : "群聊"} ·{" "}
+                      {selectedOption?.meta ?? selected.targetId}
                     </span>
-                    <div
-                      className={`max-w-[88%] rounded-lg px-2.5 py-1.5 text-sm break-words whitespace-pre-wrap ${
-                        msg.isSelf
-                          ? "bg-primary text-primary-foreground"
-                          : "border bg-background"
-                      }`}
-                    >
-                      {msg.text}
-                    </div>
+                    {selectedOption?.isSelf ? (
+                      <Badge variant="info" size="sm" className="shrink-0">
+                        本人
+                      </Badge>
+                    ) : null}
                   </div>
-                ))
-              )}
+                </div>
+              </div>
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-y-auto p-2.5">
+                {messagesQuery.isPending ? (
+                  <Skeleton className="h-32" />
+                ) : messagesQuery.data?.note ? (
+                  <p className="text-xs break-words text-muted-foreground">
+                    {messagesQuery.data.note}
+                  </p>
+                ) : (messagesQuery.data?.messages.length ?? 0) === 0 ? (
+                  <p className="py-6 text-center text-xs text-muted-foreground">
+                    暂无历史消息
+                  </p>
+                ) : (
+                  messagesQuery.data?.messages.map((msg) => {
+                    const senderQq = msg.isSelf
+                      ? msg.senderId || selfId
+                      : msg.senderId ||
+                        (selected.type === "private" ? selected.targetId : null)
+                    const avatarName = msg.isSelf
+                      ? statusQuery.data?.nickname || "我"
+                      : msg.senderName
+                    return (
+                      <div
+                        key={msg.messageId}
+                        className={`flex min-w-0 items-start gap-2 ${
+                          msg.isSelf ? "flex-row-reverse" : "flex-row"
+                        }`}
+                      >
+                        <QqAvatar
+                          type="private"
+                          id={senderQq}
+                          name={avatarName}
+                          size="sm"
+                          className="mt-0.5"
+                        />
+                        <div
+                          className={`flex min-w-0 flex-1 flex-col gap-0.5 ${
+                            msg.isSelf ? "items-end" : "items-start"
+                          }`}
+                        >
+                          <span className="max-w-full truncate text-[11px] text-muted-foreground">
+                            {msg.isSelf ? "我" : msg.senderName} ·{" "}
+                            {formatMsgTime(msg.time)}
+                          </span>
+                          <div
+                            className={`max-w-[92%] rounded-lg px-2.5 py-1.5 text-sm break-words whitespace-pre-wrap ${
+                              msg.isSelf
+                                ? "bg-primary text-primary-foreground"
+                                : "border bg-background"
+                            }`}
+                          >
+                            {msg.text}
+                          </div>
+                        </div>
+                      </div>
+                    )
+                  })
+                )}
+              </div>
             </div>
 
             <div className="flex min-w-0 shrink-0 flex-col gap-1.5">
@@ -715,45 +799,20 @@ export const NapcatInstanceColumn = ({
                 }}
               />
               <div className="flex flex-wrap items-center justify-end gap-1.5">
-                <Button
-                  size="sm"
-                  variant="outline"
+                <NapcatAiSuggestPopover
+                  key={`${selected.type}:${selected.targetId}`}
+                  instanceName={instanceName}
+                  type={selected.type}
+                  targetId={selected.targetId}
                   disabled={
-                    !connected ||
-                    !hasBoundModel ||
-                    aiReplyMutation.isPending ||
-                    sendMutation.isPending
+                    !connected || !hasBoundModel || sendMutation.isPending
                   }
-                  onClick={() => void handleAiReply(false)}
-                >
-                  {aiReplyMutation.isPending ? (
-                    <Loader2 className="animate-spin" />
-                  ) : (
-                    <Sparkles />
-                  )}
-                  AI 起草
-                </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={
-                    !connected ||
-                    !hasBoundModel ||
-                    aiReplyMutation.isPending ||
-                    sendMutation.isPending
-                  }
-                  onClick={() => void handleAiReply(true)}
-                >
-                  <Sparkles />
-                  AI 发送
-                </Button>
+                  onSelectCandidate={(text) => setDraft(text)}
+                />
                 <Button
                   size="sm"
                   disabled={
-                    !connected ||
-                    !draft.trim() ||
-                    sendMutation.isPending ||
-                    aiReplyMutation.isPending
+                    !connected || !draft.trim() || sendMutation.isPending
                   }
                   onClick={() => void handleSend()}
                 >
@@ -901,12 +960,74 @@ export const NapcatInstanceColumn = ({
               />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor={promptId}>AI 系统提示词（可选）</Label>
+              <Label>关联角色（来自 AI 角色定义，可选）</Label>
+              {personasQuery.isPending ? (
+                <Skeleton className="h-9" />
+              ) : personasQuery.error ? (
+                <p className="text-xs text-destructive">
+                  读取 AI 角色失败：{personasQuery.error.message}
+                </p>
+              ) : (
+                <div className="flex items-center gap-1.5">
+                  <div className="min-w-0 flex-1">
+                    <Combobox
+                      value={selectedPersonaOption}
+                      onValueChange={(opt) =>
+                        setPersonaIdInput(opt?.value ?? "")
+                      }
+                      items={personaOptions}
+                      itemToStringLabel={(opt) => opt?.label ?? ""}
+                      isItemEqualToValue={(a, b) => a.value === b.value}
+                    >
+                      <ComboboxInput
+                        aria-label="关联 AI 角色"
+                        placeholder="不绑定角色（使用默认提示词）"
+                      />
+                      <ComboboxContent>
+                        <ComboboxEmpty>无匹配角色</ComboboxEmpty>
+                        <ComboboxList>
+                          {personaOptions.map((opt) => (
+                            <ComboboxItem key={opt.value} value={opt}>
+                              {opt.label}
+                            </ComboboxItem>
+                          ))}
+                        </ComboboxList>
+                      </ComboboxContent>
+                    </Combobox>
+                  </div>
+                  {personaIdInput ? (
+                    <Button
+                      size="icon-sm"
+                      variant="ghost"
+                      aria-label="清除关联角色"
+                      onClick={() => setPersonaIdInput("")}
+                    >
+                      <X />
+                    </Button>
+                  ) : null}
+                </div>
+              )}
+              {selectedPersonaOption?.tagline ? (
+                <p className="text-xs text-muted-foreground">
+                  {selectedPersonaOption.tagline}
+                </p>
+              ) : missingBoundPersona ? (
+                <p className="text-xs text-destructive">
+                  当前关联的角色（{personaIdInput}）已不存在，请重新选择或清除。
+                </p>
+              ) : null}
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor={promptId}>补充提示词（可选）</Label>
               <Textarea
                 id={promptId}
                 rows={3}
                 value={systemPromptInput}
-                placeholder="留空使用默认：用自然、简洁、直接的中文回复，只输出消息正文。"
+                placeholder={
+                  personaIdInput
+                    ? "追加在所选角色人设之后（仅作用于当前机器人实例）。"
+                    : "留空使用默认：用自然、简洁、直接的中文回复，只输出消息正文。"
+                }
                 onChange={(e) => setSystemPromptInput(e.target.value)}
               />
             </div>

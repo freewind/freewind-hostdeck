@@ -118,7 +118,11 @@ const PersonaList = ({
   </div>
 )
 
-export const AiGroupPage = () => {
+export const AiGroupPage = ({
+  onOpenPersonas,
+}: {
+  onOpenPersonas?: () => void
+}) => {
   const overviewQuery = useAiGroupOverviewQuery()
   const sendMutation = useSendAiGroupMessage()
   const triggerMutation = useTriggerAiGroupRound()
@@ -352,10 +356,12 @@ export const AiGroupPage = () => {
       ) : null}
 
       <div className="flex min-h-0 flex-1 gap-3 overflow-hidden">
-        {/* 桌面端左侧常驻 10 位群友状态栏 */}
+        {/* 桌面端左侧常驻群友状态栏 */}
         <aside className="hidden w-64 shrink-0 flex-col overflow-hidden rounded-xl border bg-card md:flex">
           <div className="flex items-center justify-between border-b px-3 py-2">
-            <span className="text-xs font-semibold">群友（10）</span>
+            <span className="text-xs font-semibold">
+              群友（{personas.length}）
+            </span>
             <Badge variant="secondary" className="text-[10px]">
               {data.settings.useScheduleGate ? "按作息" : "全员在线"}
             </Badge>
@@ -613,6 +619,7 @@ export const AiGroupPage = () => {
           if (!open) setInspectPersonaId(null)
         }}
         onMention={handleMention}
+        onOpenPersonas={onOpenPersonas}
       />
 
       <SettingsDialog

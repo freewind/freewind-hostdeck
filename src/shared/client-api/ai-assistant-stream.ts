@@ -38,6 +38,8 @@ export type StreamAiAssistantMessageOptions = {
   /** 已有会话传真实 id；新建会话传 null，标识由服务端响应头回传。 */
   sessionId: string | null
   prompt: string
+  /** 可选引用的 AI 角色 ID；null 表示明确不使用角色，undefined 表示沿用当前会话设置。 */
+  personaId?: string | null
   signal: AbortSignal
   onSessionId?: (sessionId: string) => void
   /** 执行标识由服务端响应头回传，客户端据此在断线后重新订阅同一执行。 */
@@ -196,6 +198,9 @@ export const streamAiAssistantMessage = async (
         },
         body: JSON.stringify({
           ...(options.sessionId ? { sessionId: options.sessionId } : {}),
+          ...(options.personaId !== undefined
+            ? { personaId: options.personaId }
+            : {}),
           prompt: options.prompt,
         }),
         signal: options.signal,

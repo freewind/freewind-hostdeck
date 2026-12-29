@@ -9,9 +9,14 @@ import {
   SessionManager,
   type ToolDefinition,
 } from "@earendil-works/pi-coding-agent"
+import { buildPersonaSystemPrompt } from "@server/ai-personas/prompt"
+import { requireAiPersona } from "@server/ai-personas/store"
 import { PublicOperationError } from "@server/common/public-error"
 import { PI_AGENT_DIR, PROJECT_ROOT } from "@server/env"
-import type { AiAssistantSettingsResponse } from "@shared/api-contract"
+import type {
+  AiAssistantSettingsResponse,
+  AiPersona,
+} from "@shared/api-contract"
 import { AI_ASSISTANT_DEFAULT_TOOLS } from "@shared/api-contract/schemas/ai-assistant"
 import { AI_ASSISTANT_DEFAULT_SYSTEM_PROMPT } from "./config"
 import { createAssistantModelRuntime } from "./model-runtime"
@@ -33,6 +38,7 @@ type CachedSession = {
   runtime: ModelRuntime
   controller: AbortController
   sessionManager: SessionManager
+  personaId: string | null
   lastUsedAt: number
 }
 
@@ -176,15 +182,34 @@ export const buildSession = async (input: BuildSessionInput) => {
   }
 }
 
+const AI_ASSISTANT_PERSONA_SCENE_HEADER =
+  "当前场景：个人控制台 AI 助手对话。请在保留该角色性格、语气与表达习惯的前提下，协助用户完成查询或操作。"
+
+export const buildAssistantSystemPrompt = (
+  baseSystemPrompt: string,
+  persona: AiPersona | null
+): string => {
+  if (!persona) return baseSystemPrompt
+  return `${buildPersonaSystemPrompt(persona, {
+    sceneHeader: AI_ASSISTANT_PERSONA_SCENE_HEADER,
+  })}\n\n## 控制台助手能力与安全规则\n${baseSystemPrompt}`
+}
+
 export const createSession = async (
-  settings: AiAssistantSettingsResponse
+  settings: AiAssistantSettingsResponse,
+  options?: { personaId?: string | null }
 ): Promise<{ sessionId: string; session: AgentSession }> => {
   const now = Date.now()
   cleanupIdleSessions(now)
+  const persona = options?.personaId
+    ? requireAiPersona(options.personaId)
+    : null
   const built = await buildSession({
     model: settings.settings,
-    systemPrompt:
+    systemPrompt: buildAssistantSystemPrompt(
       settings.settings.systemPrompt ?? AI_ASSISTANT_DEFAULT_SYSTEM_PROMPT,
+      persona
+    ),
     customTools: [callHostDeckApi],
     extraToolNames: [],
     enabledTools: settings.settings.enabledTools,
@@ -203,9 +228,66 @@ export const createSession = async (
     runtime: built.runtime,
     controller: built.controller,
     sessionManager: built.sessionManager,
+    personaId: persona?.id ?? null,
     lastUsedAt: now,
   })
   return { sessionId, session: built.session }
+}
+
+/**
+ * 复用已有会话，或在显式切换/清除角色引用时保留历史条目重建会话。
+ * 正在生成中禁止切换角色，避免中断或串台。
+ */
+export const getSessionWithPersona = async (
+  sessionId: string,
+  settings: AiAssistantSettingsResponse,
+  personaId: string | null | undefined
+): Promise<AgentSession> => {
+  if (personaId === undefined) {
+    return getSession(sessionId)
+  }
+  const now = Date.now()
+  cleanupIdleSessions(now)
+  const entry = sessions.get(sessionId)
+  if (!entry) {
+    throw new PublicOperationError(404, "会话不存在或已过期，请新建会话")
+  }
+  const targetPersonaId = personaId || null
+  if (entry.personaId === targetPersonaId) {
+    entry.lastUsedAt = now
+    return entry.session
+  }
+  if (inFlight.has(sessionId)) {
+    throw new PublicOperationError(409, "正在回答中，请先停止后再切换角色")
+  }
+  const persona = targetPersonaId ? requireAiPersona(targetPersonaId) : null
+  const existingEntries = entry.sessionManager.getEntries()
+  const built = await buildSession({
+    model: settings.settings,
+    systemPrompt: buildAssistantSystemPrompt(
+      settings.settings.systemPrompt ?? AI_ASSISTANT_DEFAULT_SYSTEM_PROMPT,
+      persona
+    ),
+    customTools: [callHostDeckApi],
+    extraToolNames: [],
+    enabledTools: settings.settings.enabledTools,
+    sessionManager: SessionManager.inMemory(
+      PROJECT_ROOT,
+      undefined,
+      existingEntries
+    ),
+  })
+  entry.controller.abort()
+  entry.session.dispose()
+  sessions.set(sessionId, {
+    session: built.session,
+    runtime: built.runtime,
+    controller: built.controller,
+    sessionManager: built.sessionManager,
+    personaId: persona?.id ?? null,
+    lastUsedAt: now,
+  })
+  return built.session
 }
 
 /**
@@ -288,6 +370,7 @@ export const getOrCreateTopicSession = async (
     runtime: built.runtime,
     controller: built.controller,
     sessionManager: built.sessionManager,
+    personaId: null,
     lastUsedAt: now,
   })
   topicSessionIds.add(topicId)

@@ -8,8 +8,11 @@ import {
 } from "node:fs"
 import os from "node:os"
 import path from "node:path"
+import { DEFAULT_AI_PERSONA_SEEDS } from "@server/ai-personas/defaults"
+import type { AiPersona } from "@shared/api-contract"
 import { NapcatSendMessageBodySchema } from "@shared/api-contract"
 import { describe, expect, it } from "vitest"
+import { composeNapcatSystemPrompt, resolveNapcatSystemPrompt } from "./ai"
 import { extractMessageText } from "./service"
 import {
   discoverLocalNapcatConfig,
@@ -90,6 +93,7 @@ describe("NapcatStore 与自动发现", () => {
         aiProviderId: "",
         aiModelId: "",
         aiThinkingLevel: "",
+        aiPersonaId: "",
         aiSystemPrompt: "",
         autoReplyPrivate: false,
         autoReplyGroup: false,
@@ -102,6 +106,7 @@ describe("NapcatStore 与自动发现", () => {
         aiProviderId: "openai",
         aiModelId: "gpt-4o-mini",
         aiThinkingLevel: "medium",
+        aiPersonaId: "zilv",
         aiSystemPrompt: "简洁回复",
         autoReplyPrivate: true,
         autoReplyGroup: false,
@@ -114,6 +119,7 @@ describe("NapcatStore 与自动发现", () => {
         aiProviderId: "openai",
         aiModelId: "gpt-4o-mini",
         aiThinkingLevel: "medium",
+        aiPersonaId: "zilv",
         aiSystemPrompt: "简洁回复",
         autoReplyPrivate: true,
         autoReplyGroup: false,
@@ -205,6 +211,7 @@ describe("NapcatStore 与自动发现", () => {
         aiProviderId: "",
         aiModelId: "",
         aiThinkingLevel: "",
+        aiPersonaId: "",
         aiSystemPrompt: "",
         autoReplyPrivate: false,
         autoReplyGroup: false,
@@ -219,15 +226,18 @@ describe("NapcatStore 与自动发现", () => {
           aiProviderId: "p2",
           aiModelId: "m2",
           aiThinkingLevel: "",
-          aiSystemPrompt: "",
+          aiPersonaId: "daigetang",
+          aiSystemPrompt: "多用口语",
           autoReplyPrivate: true,
           autoReplyGroup: false,
         },
         "napcat-2"
       )
       expect(store.getSettings("napcat-1").accessToken).toBe("tok1")
+      expect(store.getSettings("napcat-1").aiPersonaId).toBe("")
       expect(store.getSettings("napcat-2").accessToken).toBe("tok2")
       expect(store.getSettings("napcat-2").aiModelId).toBe("m2")
+      expect(store.getSettings("napcat-2").aiPersonaId).toBe("daigetang")
 
       // 仅更新 AI 配置时不覆盖自动发现的连接字段（napcat-1 保持 auto-discovered）
       const aiOnly = store.updateSettings(
@@ -235,6 +245,7 @@ describe("NapcatStore 与自动发现", () => {
           aiProviderId: "p1",
           aiModelId: "m1",
           aiThinkingLevel: "low",
+          aiPersonaId: "zilv",
           aiSystemPrompt: "你好",
           autoReplyPrivate: true,
           autoReplyGroup: false,
@@ -249,17 +260,19 @@ describe("NapcatStore 与自动发现", () => {
         aiProviderId: "p1",
         aiModelId: "m1",
         aiThinkingLevel: "low",
+        aiPersonaId: "zilv",
         aiSystemPrompt: "你好",
         autoReplyPrivate: true,
         autoReplyGroup: false,
       })
 
-      // 仅更新 AI 配置时也不覆盖 napcat-2 已保存的 database 连接字段
+      // 仅更新 AI 配置时也不覆盖 napcat-2 已保存的 database 连接字段，并支持清除角色关联
       const aiOnlyDb = store.updateSettings(
         {
           aiProviderId: "p2-next",
           aiModelId: "m2-next",
           aiThinkingLevel: "",
+          aiPersonaId: "",
           aiSystemPrompt: "",
           autoReplyPrivate: false,
           autoReplyGroup: true,
@@ -270,6 +283,7 @@ describe("NapcatStore 与自动发现", () => {
       expect(aiOnlyDb.accessToken).toBe("tok2")
       expect(aiOnlyDb.baseUrl).toBe("http://127.0.0.1:3002")
       expect(aiOnlyDb.aiModelId).toBe("m2-next")
+      expect(aiOnlyDb.aiPersonaId).toBe("")
       expect(aiOnlyDb.autoReplyGroup).toBe(true)
     } finally {
       store.close()
@@ -292,6 +306,59 @@ describe("NapcatStore 与自动发现", () => {
         message: "   ",
       }).success
     ).toBe(false)
+  })
+})
+
+describe("NapCat 角色关联与补充提示词拼接", () => {
+  const sampleSeed = DEFAULT_AI_PERSONA_SEEDS.find((p) => p.id === "zilv")
+  const samplePersona: AiPersona | null = sampleSeed
+    ? {
+        ...sampleSeed,
+        sourceNames: [...sampleSeed.sourceNames],
+        sourceAccounts: [...sampleSeed.sourceAccounts],
+        hourlyWeights: [...sampleSeed.hourlyWeights],
+        known: [...sampleSeed.known],
+        blindSpots: [...sampleSeed.blindSpots],
+        strengths: [...sampleSeed.strengths],
+        hobbies: [...sampleSeed.hobbies],
+        catchphrases: [...sampleSeed.catchphrases],
+        keywords: [...sampleSeed.keywords],
+        examples: [...sampleSeed.examples],
+        createdAt: 0,
+        updatedAt: 0,
+      }
+    : null
+
+  it("同时有角色与补充提示词时正确拼接，无角色时仅用补充或默认提示词", () => {
+    expect(samplePersona).not.toBeNull()
+    const combined = composeNapcatSystemPrompt(
+      samplePersona,
+      "遇到报价格的问题直接说加群主微信。"
+    )
+    expect(combined).toContain("QQ 机器人回复消息")
+    expect(combined).toContain("你是阿明")
+    expect(combined).toContain(
+      "## 补充提示词\n遇到报价格的问题直接说加群主微信。"
+    )
+
+    const personaOnly = composeNapcatSystemPrompt(samplePersona, "")
+    expect(personaOnly).toContain("你是阿明")
+    expect(personaOnly).not.toContain("## 补充提示词")
+
+    const supplementOnly = composeNapcatSystemPrompt(null, "只回复一个字")
+    expect(supplementOnly).toBe("只回复一个字")
+
+    const defaultOnly = composeNapcatSystemPrompt(null, "   ")
+    expect(defaultOnly).toContain("QQ 机器人回复消息")
+  })
+
+  it("resolveNapcatSystemPrompt 在关联角色不存在时抛 404 错误", () => {
+    expect(() =>
+      resolveNapcatSystemPrompt(
+        { aiPersonaId: "missing-role", aiSystemPrompt: "补充" },
+        () => null
+      )
+    ).toThrow("关联的 AI 角色不存在")
   })
 })
 

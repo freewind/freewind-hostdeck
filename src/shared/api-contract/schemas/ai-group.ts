@@ -1,13 +1,11 @@
 import { z } from "zod"
+import {
+  AiPersonaMoodSchema,
+  AiPersonaOriginSchema,
+  AiPersonaSourceAccountSchema,
+} from "./ai-personas"
 
-export const AiGroupMoodSchema = z.enum([
-  "开心",
-  "正常",
-  "犯困",
-  "摸鱼",
-  "烦躁",
-  "忙碌",
-])
+export const AiGroupMoodSchema = AiPersonaMoodSchema
 export type AiGroupMood = z.infer<typeof AiGroupMoodSchema>
 
 export const AiGroupActivityStatusSchema = z.enum([
@@ -18,13 +16,10 @@ export const AiGroupActivityStatusSchema = z.enum([
 ])
 export type AiGroupActivityStatus = z.infer<typeof AiGroupActivityStatusSchema>
 
-export const AiGroupPersonaOriginSchema = z.enum(["wx", "qq", "both"])
+export const AiGroupPersonaOriginSchema = AiPersonaOriginSchema
 export type AiGroupPersonaOrigin = z.infer<typeof AiGroupPersonaOriginSchema>
 
-export const AiGroupSourceAccountSchema = z.object({
-  platform: z.enum(["wx", "qq"]),
-  accountId: z.string().min(1).max(80),
-})
+export const AiGroupSourceAccountSchema = AiPersonaSourceAccountSchema
 export type AiGroupSourceAccount = z.infer<typeof AiGroupSourceAccountSchema>
 
 export const AiGroupPersonaStateSchema = z.object({
@@ -35,10 +30,10 @@ export const AiGroupPersonaStateSchema = z.object({
   badge: z.string(),
   origin: AiGroupPersonaOriginSchema,
   tagline: z.string(),
-  gender: z.literal("男").default("男"),
-  age: z.number().int().min(18).max(60).default(26),
+  gender: z.string().default("男"),
+  age: z.number().int().min(1).max(120).default(26),
   city: z.string().default(""),
-  occupation: z.string().default("程序员"),
+  occupation: z.string().default(""),
   /** 对应的真实群友历史曾用名（可多个，改名后往里追加，方便以后拉取真实聊天映射）。 */
   sourceNames: z.array(z.string()).default([]),
   /** 对应的稳定平台账号 ID（微信 wxid / QQ uin），改名也不丢对应关系。 */
@@ -69,6 +64,7 @@ export const AiGroupPersonaStateSchema = z.object({
 })
 export type AiGroupPersonaState = z.infer<typeof AiGroupPersonaStateSchema>
 
+/** 群聊域只维护群聊运行态；角色定义字段统一在「AI 角色定义」页维护。 */
 export const AiGroupPersonaUpdateSchema = z.object({
   enabled: z.boolean().optional(),
   mood: AiGroupMoodSchema.optional(),
@@ -76,14 +72,8 @@ export const AiGroupPersonaUpdateSchema = z.object({
   familiarity: z.number().int().min(0).max(100).optional(),
   dailyCap: z.number().int().min(0).max(1000).optional(),
   busyReason: z.string().max(60).optional(),
-  known: z.array(z.string().min(1).max(40)).max(30).optional(),
-  blindSpots: z.array(z.string().min(1).max(40)).max(30).optional(),
-  strengths: z.array(z.string().min(1).max(40)).max(20).optional(),
-  hobbies: z.array(z.string().min(1).max(40)).max(20).optional(),
   learned: z.array(z.string().min(1).max(60)).max(40).optional(),
   faded: z.array(z.string().min(1).max(60)).max(40).optional(),
-  sourceNames: z.array(z.string().min(1).max(60)).max(30).optional(),
-  sourceAccounts: z.array(AiGroupSourceAccountSchema).max(10).optional(),
 })
 export type AiGroupPersonaUpdate = z.infer<typeof AiGroupPersonaUpdateSchema>
 

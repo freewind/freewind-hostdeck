@@ -115,13 +115,13 @@ export const napcatRoutes = {
   generateNapcatAiReply: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.napcatAiReply),
-    summary: "使用所选 Pi 模型生成 QQ 回复，可选直接发送",
+    summary: "结合聊天上下文与可选参考材料，生成 3 个 QQ 候选回复",
     request: {
       query: NapcatInstanceQuerySchema,
       body: jsonBody(NapcatAiReplyBodySchema),
     },
     responses: {
-      200: jsonContent(NapcatAiReplyResponseSchema, "AI 回复结果"),
+      200: jsonContent(NapcatAiReplyResponseSchema, "AI 候选回复列表"),
       ...errorResponses(404, 409),
       ...commonErrorResponses,
     },

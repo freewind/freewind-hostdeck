@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto"
+import { getAiPersona, listAiPersonas } from "@server/ai-personas/store"
 import { logduck } from "@server/common/logduck/client"
 import type {
   AiGroupConsensusItem,
@@ -7,6 +8,7 @@ import type {
   AiGroupMood,
   AiGroupPaceMode,
   AiGroupPersonaState,
+  AiPersona,
 } from "@shared/api-contract"
 import { AiGroupMoodSchema } from "@shared/api-contract/schemas/ai-group"
 import {
@@ -21,11 +23,6 @@ import {
   searchWebForGroup,
   type WebSearchHit,
 } from "./llm"
-import {
-  findPersonaProfile,
-  GROUP_PERSONAS,
-  type PersonaProfile,
-} from "./personas"
 import {
   addConsensus,
   applyPersonaTurnUpdate,
@@ -227,7 +224,7 @@ const extractJsonObject = (raw: string): Record<string, unknown> | null => {
 }
 
 /** 轻量后处理：去掉偶发的空行段落和多余句末句号，保住短碎真人口味。 */
-const sanitizeBubble = (text: string, profile: PersonaProfile): string => {
+const sanitizeBubble = (text: string, profile: AiPersona): string => {
   let out = text.trim()
   if (!out) return ""
   out = out.replace(/～+/g, "")
@@ -252,7 +249,7 @@ const formatCurrentDateLabel = (now = new Date()): string => {
 }
 
 const buildSystemPrompt = (
-  profile: PersonaProfile,
+  profile: AiPersona,
   state: AiGroupPersonaState,
   memes: readonly AiGroupMeme[],
   hour: number,
@@ -718,7 +715,7 @@ const matchesAnyTopicPhrase = (
 }
 
 const scorePersona = (
-  profile: PersonaProfile,
+  profile: AiPersona,
   state: AiGroupPersonaState,
   text: string,
   mentionedIds: ReadonlySet<string>,
@@ -784,7 +781,7 @@ const pickSpeakers = (params: {
   }
   const scored = states
     .map((state) => {
-      const profile = findPersonaProfile(state.id)
+      const profile = getAiPersona(state.id)
       if (!profile) return { state, score: -1 }
       return {
         state,
@@ -824,7 +821,7 @@ const runPersonaTurn = async (params: {
   topicHint?: string
   mentioned?: boolean
 }): Promise<boolean> => {
-  const profile = findPersonaProfile(params.personaId)
+  const profile = getAiPersona(params.personaId)
   if (!profile) return false
   const settings = getGroupSettings()
   const endpoint = resolveGroupEndpoint(settings.providerId, settings.modelId)
@@ -1171,7 +1168,7 @@ export const scheduleRepliesForUserMessage = (params: {
   }
   const mentioned = new Set(params.mentionPersonaIds ?? [])
   const lowerText = params.text.toLowerCase()
-  for (const p of GROUP_PERSONAS) {
+  for (const p of listAiPersonas()) {
     if (
       lowerText.includes(`@${p.name.toLowerCase()}`) ||
       lowerText.includes(`@${p.shortName.toLowerCase()}`)
@@ -1364,7 +1361,7 @@ const sanitizeResearchEntryUrls = (
 export const refreshPersonaBrainWithResearch = async (
   personaId: string
 ): Promise<{ addedCount: number; content: string; fileName: string }> => {
-  const profile = findPersonaProfile(personaId)
+  const profile = getAiPersona(personaId)
   if (!profile) {
     return { addedCount: 0, content: "", fileName: `${personaId}.md` }
   }
