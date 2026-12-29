@@ -64,11 +64,12 @@ import {
   ExternalLink,
   Hash,
   Loader2,
+  MessageSquare,
   RefreshCw,
-  Send,
   Server,
   Settings,
   Sparkles,
+  UserCog,
   Users,
   X,
 } from "lucide-react"
@@ -82,26 +83,20 @@ import {
   useSyncExternalStore,
 } from "react"
 import { isSelfAccount } from "./avatar"
-import { NapcatAiSuggestPopover } from "./NapcatAiSuggestPopover"
+import { NapcatChatPane, type SelectedChatTarget } from "./NapcatChatPane"
+import { NapcatGroupDialog } from "./NapcatGroupDialog"
+import { NapcatProfileDialog } from "./NapcatProfileDialog"
 import { QqAvatar } from "./QqAvatar"
 import {
   napcatKeys,
   useEnableNapcatAutoLogin,
   useNapcatAiPersonas,
   useNapcatContacts,
-  useNapcatMessages,
   useNapcatPiModels,
   useNapcatSettings,
   useNapcatStatus,
-  useSendNapcatMessage,
   useUpdateNapcatSettings,
 } from "./queries"
-
-type SelectedTarget = {
-  type: NapcatChatType
-  targetId: string
-  title: string
-}
 
 type ContactOption = {
   key: string
@@ -110,18 +105,8 @@ type ContactOption = {
   title: string
   meta: string
   label: string
+  remark: string
   isSelf: boolean
-}
-
-const formatMsgTime = (ms: number): string => {
-  if (!ms) return ""
-  return new Date(ms).toLocaleString("zh-CN", {
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  })
 }
 
 const makeContactLabel = (
@@ -174,6 +159,7 @@ export const NapcatInstanceColumn = ({
   hostLabel,
   hostAddress,
   focused = false,
+  layout = "column",
   onOpenDocker,
   onRemove,
   headerSlot,
@@ -183,6 +169,7 @@ export const NapcatInstanceColumn = ({
   hostLabel?: string
   hostAddress?: string | null
   focused?: boolean
+  layout?: "column" | "split"
   onOpenDocker?: () => void
   onRemove?: () => void
   headerSlot?: ReactNode
@@ -227,11 +214,17 @@ export const NapcatInstanceColumn = ({
   const contactsQuery = useNapcatContacts(instanceName, connected, hostId)
   const settingsQuery = useNapcatSettings(instanceName, true, hostId)
 
-  const [selected, setSelected] = useState<SelectedTarget | null>(null)
-  const [draft, setDraft] = useState("")
+  const [selected, setSelected] = useState<SelectedChatTarget | null>(null)
+  const [atUserIds, setAtUserIds] = useState<string[]>([])
+  const [contactTab, setContactTab] = useState<NapcatChatType>("private")
+  const [contactSearch, setContactSearch] = useState("")
+  const [directInput, setDirectInput] = useState("")
   const [manualOpen, setManualOpen] = useState(false)
   const [manualType, setManualType] = useState<NapcatChatType>("private")
   const [manualId, setManualId] = useState("")
+
+  const [profileOpen, setProfileOpen] = useState(false)
+  const [groupDialogOpen, setGroupDialogOpen] = useState(false)
 
   const [settingsOpen, setSettingsOpen] = useState(false)
   const piModelsQuery = useNapcatPiModels(settingsOpen, hostId)
@@ -253,19 +246,11 @@ export const NapcatInstanceColumn = ({
 
   const updateSettings = useUpdateNapcatSettings(instanceName, hostId)
   const enableAutoLogin = useEnableNapcatAutoLogin(instanceName, hostId)
-  const sendMutation = useSendNapcatMessage(instanceName, hostId)
 
-  const messagesQuery = useNapcatMessages(
-    instanceName,
-    {
-      instance: instanceName,
-      type: selected?.type ?? "private",
-      targetId: selected?.targetId ?? "",
-      count: 30,
-    },
-    connected && selected !== null,
-    hostId
-  )
+  const handleSelectTarget = (next: SelectedChatTarget | null) => {
+    setSelected(next)
+    setAtUserIds([])
+  }
 
   const contactOptions = useMemo<ContactOption[]>(() => {
     const friends: ContactOption[] = (contactsQuery.data?.friends ?? []).map(
@@ -282,6 +267,7 @@ export const NapcatInstanceColumn = ({
           title: display,
           meta: friend.userId,
           label: makeContactLabel("private", title, friend.userId),
+          remark: friend.remark,
           isSelf: isSelfAccount("private", friend.userId, selfId),
         }
       }
@@ -299,12 +285,26 @@ export const NapcatInstanceColumn = ({
               ? `${group.groupId} · ${group.memberCount} 人`
               : group.groupId,
           label: makeContactLabel("group", display, group.groupId),
+          remark: "",
           isSelf: false,
         }
       }
     )
     return [...friends, ...groups]
   }, [contactsQuery.data?.friends, contactsQuery.data?.groups, selfId])
+
+  const filteredListContacts = useMemo(() => {
+    const keyword = contactSearch.trim().toLowerCase()
+    return contactOptions.filter((item) => {
+      if (item.type !== contactTab) return false
+      if (!keyword) return true
+      return (
+        item.targetId.includes(keyword) ||
+        item.title.toLowerCase().includes(keyword) ||
+        item.label.toLowerCase().includes(keyword)
+      )
+    })
+  }, [contactOptions, contactTab, contactSearch])
 
   const selectedOption = useMemo<ContactOption | null>(() => {
     if (!selected) return null
@@ -318,6 +318,7 @@ export const NapcatInstanceColumn = ({
       title: selected.title,
       meta: selected.targetId,
       label: makeContactLabel(selected.type, selected.title, selected.targetId),
+      remark: "",
       isSelf: isSelfAccount(selected.type, selected.targetId, selfId),
     }
   }, [contactOptions, selected, selfId])
@@ -427,7 +428,7 @@ export const NapcatInstanceColumn = ({
   const handleOpenManual = () => {
     const trimmed = manualId.trim()
     if (!/^\d+$/.test(trimmed)) return
-    setSelected({
+    handleSelectTarget({
       type: manualType,
       targetId: trimmed,
       title: manualType === "private" ? `QQ ${trimmed}` : `群 ${trimmed}`,
@@ -436,16 +437,15 @@ export const NapcatInstanceColumn = ({
     setManualOpen(false)
   }
 
-  const handleSend = async () => {
-    if (!selected) return
-    const text = draft.trim()
-    if (!text) return
-    await sendMutation.mutateAsync({
-      type: selected.type,
-      targetId: selected.targetId,
-      message: text,
+  const handleOpenDirect = () => {
+    const trimmed = directInput.trim()
+    if (!/^\d+$/.test(trimmed)) return
+    handleSelectTarget({
+      type: contactTab,
+      targetId: trimmed,
+      title: contactTab === "private" ? `QQ ${trimmed}` : `群 ${trimmed}`,
     })
-    setDraft("")
+    setDirectInput("")
   }
 
   const refreshInstance = () => {
@@ -475,29 +475,140 @@ export const NapcatInstanceColumn = ({
   const promptId = `napcat-system-prompt-${idPrefix}${instanceName}`
   const manualInputId = `napcat-manual-id-${idPrefix}${instanceName}`
 
+  const displayTitle = instance.displayName || instanceName
+
+  const alertsNode =
+    statusQuery.data && !connected ? (
+      <Alert variant="destructive" className="shrink-0">
+        <AlertTitle>未连接到 NapCat OneBot11 接口</AlertTitle>
+        <AlertDescription className="flex flex-col gap-2 text-xs">
+          <p className="break-words">
+            {statusQuery.data.error ?? `请确认 ${instanceName} 容器正在运行`}
+            （当前地址：{statusQuery.data.baseUrl}）
+          </p>
+          {statusQuery.data.instanceDir ? (
+            <p className="font-mono break-all text-muted-foreground">
+              安装目录：{statusQuery.data.instanceDir}
+            </p>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            {onOpenDocker ? (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => onOpenDocker()}
+              >
+                <Container />去 Docker 开启 / 重启
+              </Button>
+            ) : null}
+            {statusQuery.data.webUiUrl ? (
+              <Button
+                size="sm"
+                variant="outline"
+                render={
+                  <a
+                    href={resolveHostUrl(statusQuery.data.webUiUrl)}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <ExternalLink />
+                    打开 NapCat WebUI 登录
+                  </a>
+                }
+              />
+            ) : null}
+          </div>
+        </AlertDescription>
+      </Alert>
+    ) : statusQuery.data &&
+      connected &&
+      statusQuery.data.selfId &&
+      statusQuery.data.instanceDir &&
+      statusQuery.data.autoLoginAccount !== statusQuery.data.selfId ? (
+      <Alert className="shrink-0">
+        <AlertTitle>未启用重启自动登录</AlertTitle>
+        <AlertDescription className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="min-w-0 break-words">
+            {statusQuery.data.autoLoginAccount
+              ? `当前配置自动登录 QQ ${statusQuery.data.autoLoginAccount}，与在线账号 ${statusQuery.data.selfId} 不一致。`
+              : `容器重启后可能需重新扫码，可将当前 QQ ${statusQuery.data.selfId} 写入 webui.json 自动登录。`}
+          </span>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={enableAutoLogin.isPending}
+            onClick={() => enableAutoLogin.mutate()}
+          >
+            {enableAutoLogin.isPending ? (
+              <Loader2 className="animate-spin" />
+            ) : null}
+            启用自动登录
+          </Button>
+        </AlertDescription>
+      </Alert>
+    ) : null
+
+  const chatPaneNode = selected ? (
+    <NapcatChatPane
+      key={`${effectiveHostId}:${instanceName}:${selected.type}:${selected.targetId}`}
+      instanceName={instanceName}
+      hostId={hostId}
+      effectiveHostId={effectiveHostId}
+      selected={{
+        type: selected.type,
+        targetId: selected.targetId,
+        title: selectedOption?.title ?? selected.title,
+      }}
+      selectedMeta={selectedOption?.meta ?? selected.targetId}
+      selectedIsSelf={selectedOption?.isSelf ?? false}
+      selectedRemark={selectedOption?.remark ?? ""}
+      selfId={selfId}
+      selfNickname={statusQuery.data?.nickname ?? null}
+      connected={connected}
+      hasBoundModel={hasBoundModel}
+      onBack={layout === "split" ? () => handleSelectTarget(null) : undefined}
+      onOpenGroupDialog={() => setGroupDialogOpen(true)}
+      atUserIds={atUserIds}
+      onAtUserIdsChange={setAtUserIds}
+    />
+  ) : (
+    <div className="flex min-h-0 flex-1 items-center justify-center rounded-md border border-dashed bg-muted/15 p-4">
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle>选择一个好友或群聊</EmptyTitle>
+          <EmptyDescription>
+            {layout === "split"
+              ? "从左侧列表点选，或直接输入 QQ 号 / 群号即可查看最近消息并发送。"
+              : "从上方下拉列表点选，或点击右侧 # 按钮直接输入 QQ 号 / 群号。"}
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    </div>
+  )
+
   return (
     <Card
       ref={columnRef}
       size="sm"
-      className={`flex min-h-[520px] min-w-0 flex-1 flex-col overflow-hidden md:h-full md:min-h-0 md:min-w-[340px] ${
-        focused ? "border-primary/60" : ""
-      }`}
+      className={`flex min-w-0 flex-1 flex-col overflow-hidden ${
+        layout === "split"
+          ? "min-h-[560px] md:h-full md:min-h-0"
+          : "min-h-[520px] md:h-full md:min-h-0 md:min-w-[340px]"
+      } ${focused ? "border-primary/60" : ""}`}
     >
       <div className="flex min-w-0 flex-col gap-2 px-3 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
           <QqAvatar
             type="private"
             id={selfId}
-            name={
-              statusQuery.data?.nickname || instance.displayName || instanceName
-            }
+            name={statusQuery.data?.nickname || displayTitle}
             size="lg"
             fallbackIcon={selfId ? undefined : <Bot className="size-4" />}
           />
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 items-baseline gap-1.5">
               <span className="truncate text-sm font-semibold">
-                {instance.displayName || instanceName}
+                {displayTitle}
               </span>
               {instance.displayName ? (
                 <span className="shrink-0 font-mono text-xs text-muted-foreground">
@@ -505,8 +616,55 @@ export const NapcatInstanceColumn = ({
                 </span>
               ) : null}
             </div>
+            {layout === "split" ? (
+              <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5">
+                {statusQuery.data ? (
+                  <Badge
+                    variant={connected ? "default" : "destructive"}
+                    className="max-w-full truncate"
+                  >
+                    {connected
+                      ? `在线 · ${statusQuery.data.nickname ?? ""} (${statusQuery.data.selfId ?? ""})`
+                      : "未连接"}
+                  </Badge>
+                ) : (
+                  <Skeleton className="h-5 w-24" />
+                )}
+                {statusQuery.data ? (
+                  <Badge
+                    variant={
+                      statusQuery.data.wsConnected ? "secondary" : "outline"
+                    }
+                  >
+                    {statusQuery.data.wsConnected ? "监听中" : "WS 未连接"}
+                  </Badge>
+                ) : null}
+                <Badge
+                  variant={hasBoundModel ? "secondary" : "outline"}
+                  className="max-w-full cursor-pointer truncate font-mono"
+                  onClick={openSettings}
+                >
+                  <Sparkles className="size-3 shrink-0" />
+                  <span className="truncate">
+                    {hasBoundModel
+                      ? `${settingsQuery.data?.aiProviderId} / ${settingsQuery.data?.aiModelId}${settingsQuery.data?.aiThinkingLevel ? ` (${settingsQuery.data.aiThinkingLevel})` : ""}`
+                      : "未绑定 Pi 模型"}
+                  </span>
+                </Badge>
+              </div>
+            ) : null}
           </div>
           <div className="flex shrink-0 items-center gap-1">
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              aria-label={`${instanceName} 个人资料`}
+              title="个人资料（改昵称/签名/头像/状态）"
+              disabled={!connected}
+              onClick={() => setProfileOpen(true)}
+            >
+              <UserCog />
+            </Button>
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
@@ -643,163 +801,149 @@ export const NapcatInstanceColumn = ({
           </div>
         </div>
 
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          {hostLabel ? (
-            <Badge variant="outline" className="max-w-full truncate">
-              <Server className="size-3 shrink-0" />
-              <span className="truncate">{hostLabel}</span>
-            </Badge>
-          ) : null}
-          {headerSlot}
-          {statusQuery.data ? (
+        {layout === "column" ? (
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            {hostLabel ? (
+              <Badge variant="outline" className="max-w-full truncate">
+                <Server className="size-3 shrink-0" />
+                <span className="truncate">{hostLabel}</span>
+              </Badge>
+            ) : null}
+            {headerSlot}
+            {statusQuery.data ? (
+              <Badge
+                variant={connected ? "default" : "destructive"}
+                className="max-w-full truncate"
+              >
+                {connected
+                  ? `在线 · ${statusQuery.data.nickname ?? ""} (${statusQuery.data.selfId ?? ""})`
+                  : "未连接"}
+              </Badge>
+            ) : (
+              <Skeleton className="h-5 w-24" />
+            )}
+            {statusQuery.data ? (
+              <Badge
+                variant={statusQuery.data.wsConnected ? "secondary" : "outline"}
+              >
+                {statusQuery.data.wsConnected ? "监听中" : "WS 未连接"}
+              </Badge>
+            ) : null}
             <Badge
-              variant={connected ? "default" : "destructive"}
-              className="max-w-full truncate"
+              variant={hasBoundModel ? "secondary" : "outline"}
+              className="max-w-full cursor-pointer truncate font-mono"
+              onClick={openSettings}
             >
-              {connected
-                ? `在线 · ${statusQuery.data.nickname ?? ""} (${statusQuery.data.selfId ?? ""})`
-                : "未连接"}
+              <Sparkles className="size-3 shrink-0" />
+              <span className="truncate">
+                {hasBoundModel
+                  ? `${settingsQuery.data?.aiProviderId} / ${settingsQuery.data?.aiModelId}${settingsQuery.data?.aiThinkingLevel ? ` (${settingsQuery.data.aiThinkingLevel})` : ""}`
+                  : "未绑定 Pi 模型"}
+              </span>
             </Badge>
-          ) : (
-            <Skeleton className="h-5 w-24" />
-          )}
-          {statusQuery.data ? (
-            <Badge
-              variant={statusQuery.data.wsConnected ? "secondary" : "outline"}
-            >
-              {statusQuery.data.wsConnected ? "监听中" : "WS 未连接"}
-            </Badge>
-          ) : null}
-          <Badge
-            variant={hasBoundModel ? "secondary" : "outline"}
-            className="max-w-full cursor-pointer truncate font-mono"
-            onClick={openSettings}
-          >
-            <Sparkles className="size-3 shrink-0" />
-            <span className="truncate">
-              {hasBoundModel
-                ? `${settingsQuery.data?.aiProviderId} / ${settingsQuery.data?.aiModelId}${settingsQuery.data?.aiThinkingLevel ? ` (${settingsQuery.data.aiThinkingLevel})` : ""}`
-                : "未绑定 Pi 模型"}
-            </span>
-          </Badge>
-        </div>
+          </div>
+        ) : null}
       </div>
 
       <Separator />
 
-      <CardContent className="flex min-h-0 min-w-0 flex-1 flex-col gap-2.5 overflow-hidden p-3">
-        {statusQuery.data && !connected ? (
-          <Alert variant="destructive" className="shrink-0">
-            <AlertTitle>未连接到 NapCat OneBot11 接口</AlertTitle>
-            <AlertDescription className="flex flex-col gap-2 text-xs">
-              <p className="break-words">
-                {statusQuery.data.error ??
-                  `请确认 ${instanceName} 容器正在运行`}
-                （当前地址：{statusQuery.data.baseUrl}）
-              </p>
-              {statusQuery.data.instanceDir ? (
-                <p className="font-mono break-all text-muted-foreground">
-                  安装目录：{statusQuery.data.instanceDir}
-                </p>
-              ) : null}
-              <div className="flex flex-wrap gap-2">
-                {onOpenDocker ? (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => onOpenDocker()}
-                  >
-                    <Container />去 Docker 开启 / 重启
-                  </Button>
-                ) : null}
-                {statusQuery.data.webUiUrl ? (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    render={
-                      <a
-                        href={resolveHostUrl(statusQuery.data.webUiUrl)}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        <ExternalLink />
-                        打开 NapCat WebUI 登录
-                      </a>
-                    }
-                  />
-                ) : null}
-              </div>
-            </AlertDescription>
-          </Alert>
-        ) : statusQuery.data &&
-          connected &&
-          statusQuery.data.selfId &&
-          statusQuery.data.instanceDir &&
-          statusQuery.data.autoLoginAccount !== statusQuery.data.selfId ? (
-          <Alert className="shrink-0">
-            <AlertTitle>未启用重启自动登录</AlertTitle>
-            <AlertDescription className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="min-w-0 break-words">
-                {statusQuery.data.autoLoginAccount
-                  ? `当前配置自动登录 QQ ${statusQuery.data.autoLoginAccount}，与在线账号 ${statusQuery.data.selfId} 不一致。`
-                  : `容器重启后可能需重新扫码，可将当前 QQ ${statusQuery.data.selfId} 写入 webui.json 自动登录。`}
-              </span>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={enableAutoLogin.isPending}
-                onClick={() => enableAutoLogin.mutate()}
-              >
-                {enableAutoLogin.isPending ? (
-                  <Loader2 className="animate-spin" />
-                ) : null}
-                启用自动登录
-              </Button>
-            </AlertDescription>
-          </Alert>
-        ) : null}
-
-        <div className="flex min-w-0 shrink-0 items-center gap-1.5">
-          <div className="min-w-0 flex-1">
-            <Combobox
-              value={selectedOption}
-              onValueChange={(opt) => {
-                if (!opt) {
-                  setSelected(null)
-                  return
-                }
-                setSelected({
-                  type: opt.type,
-                  targetId: opt.targetId,
-                  title: opt.title,
-                })
-              }}
-              items={contactOptions}
-              itemToStringLabel={(opt) => opt?.label ?? ""}
-              isItemEqualToValue={(a, b) => a.key === b.key}
-              disabled={!connected}
+      {layout === "split" ? (
+        <CardContent className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden p-3">
+          {alertsNode}
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden md:flex-row">
+            <aside
+              className={`min-h-0 min-w-0 flex-col gap-2 overflow-hidden md:flex md:w-72 md:shrink-0 md:border-r md:pr-3 ${
+                selected ? "hidden" : "flex flex-1 md:flex-none"
+              }`}
             >
-              <ComboboxInput
-                size="sm"
-                aria-label={`${instanceName} 选择好友或群聊`}
-                placeholder={
-                  !connected
-                    ? "未连接，暂不可选择联系人"
-                    : contactsQuery.isPending
-                      ? "正在加载联系人…"
-                      : `选择好友 (${friendCount}) 或群聊 (${groupCount})…`
-                }
-                showClear={Boolean(selected)}
+              <span className="text-sm font-semibold">联系人与群聊</span>
+              <Input
+                aria-label={`${instanceName} 搜索联系人`}
+                value={contactSearch}
+                placeholder="搜索昵称 / 备注 / 号码"
+                onChange={(e) => setContactSearch(e.target.value)}
                 disabled={!connected}
               />
-              <ComboboxContent>
-                <ComboboxEmpty>
-                  {contactsQuery.isPending ? "正在加载…" : "无匹配好友或群聊"}
-                </ComboboxEmpty>
-                <ComboboxList>
-                  {(opt: ContactOption) => (
-                    <ComboboxItem key={opt.key} value={opt}>
-                      <div className="flex min-w-0 flex-1 items-center gap-2">
+              <div className="grid grid-cols-2 gap-1.5">
+                <Button
+                  size="sm"
+                  variant={contactTab === "private" ? "secondary" : "outline"}
+                  onClick={() => setContactTab("private")}
+                >
+                  <MessageSquare />
+                  好友 ({friendCount})
+                </Button>
+                <Button
+                  size="sm"
+                  variant={contactTab === "group" ? "secondary" : "outline"}
+                  onClick={() => setContactTab("group")}
+                >
+                  <Users />
+                  群聊 ({groupCount})
+                </Button>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Input
+                  aria-label={
+                    contactTab === "private" ? "直接输入 QQ 号" : "直接输入群号"
+                  }
+                  inputMode="numeric"
+                  value={directInput}
+                  placeholder={
+                    contactTab === "private" ? "直接输入 QQ 号" : "直接输入群号"
+                  }
+                  disabled={!connected}
+                  onChange={(e) => setDirectInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") handleOpenDirect()
+                  }}
+                />
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={!connected || !/^\d+$/.test(directInput.trim())}
+                  onClick={handleOpenDirect}
+                >
+                  打开
+                </Button>
+              </div>
+              <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pr-0.5">
+                {!connected ? (
+                  <p className="py-6 text-center text-xs text-muted-foreground">
+                    未连接，暂无法加载联系人
+                  </p>
+                ) : contactsQuery.isPending ? (
+                  <div className="flex flex-col gap-2">
+                    <Skeleton className="h-12" />
+                    <Skeleton className="h-12" />
+                    <Skeleton className="h-12" />
+                  </div>
+                ) : filteredListContacts.length === 0 ? (
+                  <p className="py-6 text-center text-xs text-muted-foreground">
+                    {contactTab === "private" ? "暂无匹配好友" : "暂无匹配群聊"}
+                  </p>
+                ) : (
+                  filteredListContacts.map((opt) => {
+                    const active =
+                      selected?.type === opt.type &&
+                      selected?.targetId === opt.targetId
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        onClick={() =>
+                          handleSelectTarget({
+                            type: opt.type,
+                            targetId: opt.targetId,
+                            title: opt.title,
+                          })
+                        }
+                        className={`flex min-w-0 items-center gap-2.5 rounded-md px-2 py-2 text-left transition-colors ${
+                          active
+                            ? "bg-selected text-selected-foreground"
+                            : "hover:bg-accent"
+                        }`}
+                      >
                         <QqAvatar
                           type={opt.type}
                           id={opt.targetId}
@@ -807,13 +951,9 @@ export const NapcatInstanceColumn = ({
                           size="md"
                         />
                         <div className="flex min-w-0 flex-1 flex-col">
-                          <span className="truncate font-medium">
-                            {opt.title}
-                          </span>
                           <div className="flex min-w-0 items-center gap-1.5">
-                            <span className="truncate font-mono text-[11px] text-muted-foreground">
-                              {opt.type === "private" ? "好友" : "群聊"} ·{" "}
-                              {opt.meta}
+                            <span className="truncate text-sm font-medium">
+                              {opt.title}
                             </span>
                             {opt.isSelf ? (
                               <Badge
@@ -825,234 +965,196 @@ export const NapcatInstanceColumn = ({
                               </Badge>
                             ) : null}
                           </div>
-                        </div>
-                      </div>
-                    </ComboboxItem>
-                  )}
-                </ComboboxList>
-              </ComboboxContent>
-            </Combobox>
-          </div>
-
-          <Popover open={manualOpen} onOpenChange={setManualOpen}>
-            <PopoverTrigger
-              render={
-                <Button
-                  size="icon-sm"
-                  variant="outline"
-                  aria-label="手动输入 QQ 号或群号"
-                  disabled={!connected}
-                />
-              }
-            >
-              <Hash />
-            </PopoverTrigger>
-            <PopoverContent align="end" className="w-64">
-              <PopoverHeader>
-                <PopoverTitle>打开指定号码</PopoverTitle>
-              </PopoverHeader>
-              <div className="flex gap-1.5">
-                <Button
-                  size="sm"
-                  className="flex-1"
-                  variant={manualType === "private" ? "default" : "outline"}
-                  onClick={() => setManualType("private")}
-                >
-                  好友私聊
-                </Button>
-                <Button
-                  size="sm"
-                  className="flex-1"
-                  variant={manualType === "group" ? "default" : "outline"}
-                  onClick={() => setManualType("group")}
-                >
-                  群聊
-                </Button>
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor={manualInputId}>
-                  {manualType === "private" ? "QQ 号" : "群号"}
-                </Label>
-                <Input
-                  id={manualInputId}
-                  inputMode="numeric"
-                  value={manualId}
-                  placeholder={
-                    manualType === "private" ? "输入 QQ 号" : "输入群号"
-                  }
-                  onChange={(e) => setManualId(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") handleOpenManual()
-                  }}
-                />
-              </div>
-              <Button
-                size="sm"
-                disabled={!/^\d+$/.test(manualId.trim())}
-                onClick={handleOpenManual}
-              >
-                打开对话
-              </Button>
-            </PopoverContent>
-          </Popover>
-
-          {selected ? (
-            <Button
-              size="icon-sm"
-              variant="outline"
-              aria-label={`刷新 ${selected.title} 消息`}
-              disabled={messagesQuery.isFetching || !connected}
-              onClick={() => void messagesQuery.refetch()}
-            >
-              <RefreshCw
-                className={messagesQuery.isFetching ? "animate-spin" : ""}
-              />
-            </Button>
-          ) : null}
-        </div>
-
-        {!selected ? (
-          <div className="flex min-h-0 flex-1 items-center justify-center rounded-md border border-dashed bg-muted/15 p-4">
-            <Empty>
-              <EmptyHeader>
-                <EmptyTitle>选择好友或群聊</EmptyTitle>
-                <EmptyDescription>
-                  从上方下拉列表点选，或点击右侧 # 按钮直接输入 QQ 号 / 群号。
-                </EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-          </div>
-        ) : (
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-hidden">
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-md border bg-muted/20">
-              <div className="flex min-w-0 shrink-0 items-center gap-2 border-b bg-background/80 px-2.5 py-2">
-                <QqAvatar
-                  type={selected.type}
-                  id={selected.targetId}
-                  name={selectedOption?.title ?? selected.title}
-                  size="md"
-                />
-                <div className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-sm leading-tight font-medium">
-                    {selectedOption?.title ?? selected.title}
-                  </span>
-                  <div className="flex min-w-0 items-center gap-1.5">
-                    <span className="truncate font-mono text-[11px] text-muted-foreground">
-                      {selected.type === "private" ? "好友" : "群聊"} ·{" "}
-                      {selectedOption?.meta ?? selected.targetId}
-                    </span>
-                    {selectedOption?.isSelf ? (
-                      <Badge variant="info" size="sm" className="shrink-0">
-                        本人
-                      </Badge>
-                    ) : null}
-                  </div>
-                </div>
-              </div>
-              <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-y-auto p-2.5">
-                {messagesQuery.isPending ? (
-                  <Skeleton className="h-32" />
-                ) : messagesQuery.data?.note ? (
-                  <p className="text-xs break-words text-muted-foreground">
-                    {messagesQuery.data.note}
-                  </p>
-                ) : (messagesQuery.data?.messages.length ?? 0) === 0 ? (
-                  <p className="py-6 text-center text-xs text-muted-foreground">
-                    暂无历史消息
-                  </p>
-                ) : (
-                  messagesQuery.data?.messages.map((msg) => {
-                    const senderQq = msg.isSelf
-                      ? msg.senderId || selfId
-                      : msg.senderId ||
-                        (selected.type === "private" ? selected.targetId : null)
-                    const avatarName = msg.isSelf
-                      ? statusQuery.data?.nickname || "我"
-                      : msg.senderName
-                    return (
-                      <div
-                        key={msg.messageId}
-                        className={`flex min-w-0 items-start gap-2 ${
-                          msg.isSelf ? "flex-row-reverse" : "flex-row"
-                        }`}
-                      >
-                        <QqAvatar
-                          type="private"
-                          id={senderQq}
-                          name={avatarName}
-                          size="sm"
-                          className="mt-0.5"
-                        />
-                        <div
-                          className={`flex min-w-0 flex-1 flex-col gap-0.5 ${
-                            msg.isSelf ? "items-end" : "items-start"
-                          }`}
-                        >
-                          <span className="max-w-full truncate text-[11px] text-muted-foreground">
-                            {msg.isSelf ? "我" : msg.senderName} ·{" "}
-                            {formatMsgTime(msg.time)}
+                          <span className="truncate font-mono text-xs text-muted-foreground">
+                            {opt.meta}
                           </span>
-                          <div
-                            className={`max-w-[92%] rounded-lg px-2.5 py-1.5 text-sm break-words whitespace-pre-wrap ${
-                              msg.isSelf
-                                ? "bg-primary text-primary-foreground"
-                                : "border bg-background"
-                            }`}
-                          >
-                            {msg.text}
-                          </div>
                         </div>
-                      </div>
+                      </button>
                     )
                   })
                 )}
               </div>
+            </aside>
+
+            <section
+              className={`min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${
+                selected ? "flex" : "hidden md:flex"
+              }`}
+            >
+              {chatPaneNode}
+            </section>
+          </div>
+        </CardContent>
+      ) : (
+        <CardContent className="flex min-h-0 min-w-0 flex-1 flex-col gap-2.5 overflow-hidden p-3">
+          {alertsNode}
+          <div className="flex min-w-0 shrink-0 items-center gap-1.5">
+            <div className="min-w-0 flex-1">
+              <Combobox
+                value={selectedOption}
+                onValueChange={(opt) => {
+                  if (!opt) {
+                    handleSelectTarget(null)
+                    return
+                  }
+                  handleSelectTarget({
+                    type: opt.type,
+                    targetId: opt.targetId,
+                    title: opt.title,
+                  })
+                }}
+                items={contactOptions}
+                itemToStringLabel={(opt) => opt?.label ?? ""}
+                isItemEqualToValue={(a, b) => a.key === b.key}
+                disabled={!connected}
+              >
+                <ComboboxInput
+                  size="sm"
+                  aria-label={`${instanceName} 选择好友或群聊`}
+                  placeholder={
+                    !connected
+                      ? "未连接，暂不可选择联系人"
+                      : contactsQuery.isPending
+                        ? "正在加载联系人…"
+                        : `选择好友 (${friendCount}) 或群聊 (${groupCount})…`
+                  }
+                  showClear={Boolean(selected)}
+                  disabled={!connected}
+                />
+                <ComboboxContent>
+                  <ComboboxEmpty>
+                    {contactsQuery.isPending ? "正在加载…" : "无匹配好友或群聊"}
+                  </ComboboxEmpty>
+                  <ComboboxList>
+                    {(opt: ContactOption) => (
+                      <ComboboxItem key={opt.key} value={opt}>
+                        <div className="flex min-w-0 flex-1 items-center gap-2">
+                          <QqAvatar
+                            type={opt.type}
+                            id={opt.targetId}
+                            name={opt.title}
+                            size="md"
+                          />
+                          <div className="flex min-w-0 flex-1 flex-col">
+                            <span className="truncate font-medium">
+                              {opt.title}
+                            </span>
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              <span className="truncate font-mono text-[11px] text-muted-foreground">
+                                {opt.type === "private" ? "好友" : "群聊"} ·{" "}
+                                {opt.meta}
+                              </span>
+                              {opt.isSelf ? (
+                                <Badge
+                                  variant="info"
+                                  size="sm"
+                                  className="shrink-0"
+                                >
+                                  本人
+                                </Badge>
+                              ) : null}
+                            </div>
+                          </div>
+                        </div>
+                      </ComboboxItem>
+                    )}
+                  </ComboboxList>
+                </ComboboxContent>
+              </Combobox>
             </div>
 
-            <div className="flex min-w-0 shrink-0 flex-col gap-1.5">
-              <Textarea
-                rows={2}
-                value={draft}
-                placeholder="输入消息内容…（Ctrl/Cmd + Enter 发送）"
-                onChange={(e) => setDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
-                    e.preventDefault()
-                    void handleSend()
-                  }
-                }}
-              />
-              <div className="flex flex-wrap items-center justify-end gap-1.5">
-                <NapcatAiSuggestPopover
-                  key={`${effectiveHostId}:${selected.type}:${selected.targetId}`}
-                  instanceName={instanceName}
-                  hostId={hostId}
-                  type={selected.type}
-                  targetId={selected.targetId}
-                  disabled={
-                    !connected || !hasBoundModel || sendMutation.isPending
-                  }
-                  onSelectCandidate={(text) => setDraft(text)}
-                />
+            <Popover open={manualOpen} onOpenChange={setManualOpen}>
+              <PopoverTrigger
+                render={
+                  <Button
+                    size="icon-sm"
+                    variant="outline"
+                    aria-label="手动输入 QQ 号或群号"
+                    disabled={!connected}
+                  />
+                }
+              >
+                <Hash />
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-64">
+                <PopoverHeader>
+                  <PopoverTitle>打开指定号码</PopoverTitle>
+                </PopoverHeader>
+                <div className="flex gap-1.5">
+                  <Button
+                    size="sm"
+                    className="flex-1"
+                    variant={manualType === "private" ? "default" : "outline"}
+                    onClick={() => setManualType("private")}
+                  >
+                    好友私聊
+                  </Button>
+                  <Button
+                    size="sm"
+                    className="flex-1"
+                    variant={manualType === "group" ? "default" : "outline"}
+                    onClick={() => setManualType("group")}
+                  >
+                    群聊
+                  </Button>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor={manualInputId}>
+                    {manualType === "private" ? "QQ 号" : "群号"}
+                  </Label>
+                  <Input
+                    id={manualInputId}
+                    inputMode="numeric"
+                    value={manualId}
+                    placeholder={
+                      manualType === "private" ? "输入 QQ 号" : "输入群号"
+                    }
+                    onChange={(e) => setManualId(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") handleOpenManual()
+                    }}
+                  />
+                </div>
                 <Button
                   size="sm"
-                  disabled={
-                    !connected || !draft.trim() || sendMutation.isPending
-                  }
-                  onClick={() => void handleSend()}
+                  disabled={!/^\d+$/.test(manualId.trim())}
+                  onClick={handleOpenManual}
                 >
-                  {sendMutation.isPending ? (
-                    <Loader2 className="animate-spin" />
-                  ) : (
-                    <Send />
-                  )}
-                  发送
+                  打开对话
                 </Button>
-              </div>
-            </div>
+              </PopoverContent>
+            </Popover>
           </div>
-        )}
-      </CardContent>
+          {chatPaneNode}
+        </CardContent>
+      )}
+
+      <NapcatProfileDialog
+        open={profileOpen}
+        onOpenChange={setProfileOpen}
+        instanceName={instanceName}
+        hostId={hostId}
+        selfId={selfId}
+        displayName={displayTitle}
+      />
+
+      {selected?.type === "group" ? (
+        <NapcatGroupDialog
+          open={groupDialogOpen}
+          onOpenChange={setGroupDialogOpen}
+          instanceName={instanceName}
+          hostId={hostId}
+          groupId={selected.targetId}
+          groupTitle={selectedOption?.title ?? selected.title}
+          selfId={selfId}
+          onMentionMember={(userId) =>
+            setAtUserIds((prev) =>
+              prev.includes(userId) ? prev : [...prev, userId]
+            )
+          }
+          onLeftGroup={() => handleSelectTarget(null)}
+        />
+      ) : null}
 
       <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto md:max-w-3xl">

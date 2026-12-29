@@ -10,10 +10,22 @@ import os from "node:os"
 import path from "node:path"
 import { DEFAULT_AI_PERSONA_SEEDS } from "@server/ai-personas/defaults"
 import type { AiPersona } from "@shared/api-contract"
-import { NapcatSendMessageBodySchema } from "@shared/api-contract"
-import { describe, expect, it } from "vitest"
+import {
+  NapcatRecallMessageBodySchema,
+  NapcatSendMessageBodySchema,
+} from "@shared/api-contract"
+import { describe, expect, it, vi } from "vitest"
 import { composeNapcatSystemPrompt, resolveNapcatSystemPrompt } from "./ai"
-import { extractMessageText } from "./service"
+import {
+  buildOutgoingMessagePayload,
+  extractMessageText,
+  kickNapcatGroupMember,
+  recallNapcatMessage,
+  setNapcatFriendRemark,
+  setNapcatGroupBan,
+  updateNapcatAvatar,
+  updateNapcatProfile,
+} from "./service"
 import {
   discoverLocalNapcatConfig,
   discoverLocalNapcatRuntimeInfo,
@@ -306,6 +318,114 @@ describe("NapcatStore 与自动发现", () => {
         message: "   ",
       }).success
     ).toBe(false)
+    expect(
+      NapcatSendMessageBodySchema.safeParse({
+        type: "group",
+        targetId: "123456",
+        message: "",
+        image: "https://example.com/a.png",
+      }).success
+    ).toBe(true)
+    expect(
+      NapcatRecallMessageBodySchema.safeParse({ messageId: "-12345" }).success
+    ).toBe(true)
+    expect(
+      NapcatRecallMessageBodySchema.safeParse({ messageId: "abc" }).success
+    ).toBe(false)
+  })
+})
+
+describe("buildOutgoingMessagePayload 与扩展 OneBot11 动作", () => {
+  it("纯文本返回字符串，含回复/@/图片时构造消息段数组", () => {
+    expect(
+      buildOutgoingMessagePayload({
+        type: "private",
+        targetId: "123456",
+        message: "你好",
+      })
+    ).toBe("你好")
+
+    expect(
+      buildOutgoingMessagePayload({
+        type: "group",
+        targetId: "888",
+        message: "看这个",
+        replyToMessageId: "42",
+        atUserIds: ["10001", "all", "10001"],
+        image: "https://example.com/pic.jpg",
+      })
+    ).toEqual([
+      { type: "reply", data: { id: "42" } },
+      { type: "at", data: { qq: "10001" } },
+      { type: "at", data: { qq: "all" } },
+      { type: "text", data: { text: " 看这个" } },
+      { type: "image", data: { file: "https://example.com/pic.jpg" } },
+    ])
+  })
+
+  it("正确映射个人资料、头像、撤回、好友备注与群管理 OneBot11 请求", async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "hostdeck-napcat-ops-"))
+    const store = new NapcatStore(
+      path.join(dir, "settings.sqlite3"),
+      path.join(dir, "instances")
+    )
+    const calls: { url: string; body: Record<string, unknown> }[] = []
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (input, init) => {
+        calls.push({
+          url: String(input),
+          body: JSON.parse(String(init?.body ?? "{}")) as Record<
+            string,
+            unknown
+          >,
+        })
+        return new Response(
+          JSON.stringify({ status: "ok", retcode: 0, data: {} }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      })
+
+    try {
+      await updateNapcatProfile(
+        { nickname: "晚风", personalNote: "在线", sex: 1 },
+        store,
+        "napcat-1"
+      )
+      await updateNapcatAvatar("https://example.com/a.jpg", store, "napcat-1")
+      await recallNapcatMessage("99", store, "napcat-1")
+      await setNapcatFriendRemark("23246779", "老大", store, "napcat-1")
+      await setNapcatGroupBan("888", "10002", 600, store, "napcat-1")
+      await kickNapcatGroupMember("888", "10003", true, store, "napcat-1")
+
+      expect(calls.map((c) => c.url.split("/").pop())).toEqual([
+        "set_qq_profile",
+        "set_qq_avatar",
+        "delete_msg",
+        "set_friend_remark",
+        "set_group_ban",
+        "set_group_kick",
+      ])
+      expect(calls[0]?.body).toEqual({
+        nickname: "晚风",
+        personal_note: "在线",
+        sex: 1,
+      })
+      expect(calls[4]?.body).toEqual({
+        group_id: 888,
+        user_id: 10002,
+        duration: 600,
+      })
+      expect(calls[5]?.body).toEqual({
+        group_id: 888,
+        user_id: 10003,
+        reject_add_request: true,
+      })
+    } finally {
+      fetchSpy.mockRestore()
+      store.close()
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
 

@@ -147,11 +147,40 @@ export const NapcatMessagesResponseSchema = z.object({
   note: z.string().nullable(),
 })
 
-export const NapcatSendMessageBodySchema = z.object({
-  type: NapcatChatTypeSchema,
-  targetId: NapcatTargetIdSchema,
-  message: z.string().trim().min(1, "请输入消息内容").max(4000),
-})
+export const NapcatImageSourceSchema = z
+  .string()
+  .trim()
+  .min(1, "请提供图片链接或数据")
+  .max(7_000_000, "图片体积过大（请控制在 5 MB 以内）")
+  .refine(
+    (value) =>
+      value.startsWith("http://") ||
+      value.startsWith("https://") ||
+      value.startsWith("base64://"),
+    "图片仅支持 http(s):// 链接或 base64:// 数据"
+  )
+
+export const NapcatSendMessageBodySchema = z
+  .object({
+    type: NapcatChatTypeSchema,
+    targetId: NapcatTargetIdSchema,
+    message: z.string().trim().max(4000).default(""),
+    replyToMessageId: z.string().trim().min(1).max(64).optional(),
+    atUserIds: z
+      .array(
+        z
+          .string()
+          .trim()
+          .regex(/^(?:\d+|all)$/, "被 @ 对象必须为 QQ 号或 all")
+      )
+      .max(20)
+      .optional(),
+    image: NapcatImageSourceSchema.optional(),
+  })
+  .refine(
+    (value) => value.message.length > 0 || Boolean(value.image),
+    "请输入消息内容或添加图片"
+  )
 
 export const NapcatSendMessageResponseSchema = z.object({
   messageId: z.string().nullable(),
@@ -159,6 +188,134 @@ export const NapcatSendMessageResponseSchema = z.object({
   targetId: z.string(),
   sentAt: z.number(),
   text: z.string(),
+})
+
+export const NapcatRecallMessageBodySchema = z.object({
+  messageId: z
+    .string()
+    .trim()
+    .min(1, "缺少消息 ID")
+    .max(64)
+    .regex(/^-?\d+$/, "消息 ID 必须为数字"),
+})
+
+export const NapcatProfileQuerySchema = z.object({
+  instance: NapcatInstanceNameSchema.optional(),
+  userId: NapcatTargetIdSchema.optional(),
+})
+
+export const NapcatProfileResponseSchema = z.object({
+  sampledAt: z.number(),
+  userId: z.string(),
+  nickname: z.string(),
+  personalNote: z.string(),
+  sex: z.enum(["unknown", "male", "female"]),
+  age: z.number().int().nullable(),
+  qid: z.string().nullable(),
+  level: z.number().int().nullable(),
+})
+
+export const NapcatUpdateProfileBodySchema = z.object({
+  nickname: z.string().trim().min(1, "昵称不能为空").max(64),
+  personalNote: z.string().trim().max(200).default(""),
+  sex: z.union([z.literal(0), z.literal(1), z.literal(2)]).default(0),
+})
+
+export const NapcatUpdateAvatarBodySchema = z.object({
+  file: NapcatImageSourceSchema,
+})
+
+export const NapcatOnlineStatusCodeSchema = z.union([
+  z.literal(10),
+  z.literal(30),
+  z.literal(40),
+  z.literal(50),
+])
+
+export const NapcatSetOnlineStatusBodySchema = z.object({
+  status: NapcatOnlineStatusCodeSchema,
+})
+
+export const NapcatSetFriendRemarkBodySchema = z.object({
+  userId: NapcatTargetIdSchema,
+  remark: z.string().trim().max(64),
+})
+
+export const NapcatGroupPathParamsSchema = z.object({
+  groupId: NapcatTargetIdSchema,
+})
+
+export const NapcatGroupMemberPathParamsSchema = z.object({
+  groupId: NapcatTargetIdSchema,
+  userId: NapcatTargetIdSchema,
+})
+
+export const NapcatGroupNoticeSchema = z.object({
+  noticeId: z.string(),
+  senderId: z.string(),
+  publishTime: z.number(),
+  text: z.string(),
+})
+
+export const NapcatGroupInfoResponseSchema = z.object({
+  sampledAt: z.number(),
+  groupId: z.string(),
+  groupName: z.string(),
+  memberCount: z.number().int().nullable(),
+  maxMemberCount: z.number().int().nullable(),
+  notices: z.array(NapcatGroupNoticeSchema),
+  noticesNote: z.string().nullable(),
+})
+
+export const NapcatSetGroupNameBodySchema = z.object({
+  groupName: z.string().trim().min(1, "群名不能为空").max(64),
+})
+
+export const NapcatSetGroupWholeBanBodySchema = z.object({
+  enable: z.boolean(),
+})
+
+export const NapcatSendGroupNoticeBodySchema = z.object({
+  content: z.string().trim().min(1, "公告内容不能为空").max(2000),
+})
+
+export const NapcatGroupLeaveBodySchema = z.object({
+  isDismiss: z.boolean().default(false),
+})
+
+export const NapcatGroupMemberRoleSchema = z.enum(["owner", "admin", "member"])
+
+export const NapcatGroupMemberSchema = z.object({
+  userId: z.string(),
+  nickname: z.string(),
+  card: z.string(),
+  role: NapcatGroupMemberRoleSchema,
+  title: z.string(),
+  joinTime: z.number().nullable(),
+  lastSentTime: z.number().nullable(),
+  shutUpTimestamp: z.number().nullable(),
+})
+
+export const NapcatGroupMembersResponseSchema = z.object({
+  sampledAt: z.number(),
+  groupId: z.string(),
+  members: z.array(NapcatGroupMemberSchema),
+})
+
+export const NapcatSetGroupCardBodySchema = z.object({
+  card: z.string().trim().max(64),
+})
+
+export const NapcatSetGroupBanBodySchema = z.object({
+  duration: z.number().int().min(0).max(2_592_000),
+})
+
+export const NapcatSetGroupAdminBodySchema = z.object({
+  enable: z.boolean(),
+})
+
+export const NapcatGroupKickBodySchema = z.object({
+  rejectAddRequest: z.boolean().default(false),
 })
 
 export const NapcatAiReplyBodySchema = z.object({
@@ -204,5 +361,52 @@ export type NapcatSendMessageBody = z.infer<typeof NapcatSendMessageBodySchema>
 export type NapcatSendMessageResponse = z.infer<
   typeof NapcatSendMessageResponseSchema
 >
+export type NapcatRecallMessageBody = z.infer<
+  typeof NapcatRecallMessageBodySchema
+>
+export type NapcatProfileQuery = z.infer<typeof NapcatProfileQuerySchema>
+export type NapcatProfileResponse = z.infer<typeof NapcatProfileResponseSchema>
+export type NapcatUpdateProfileBody = z.infer<
+  typeof NapcatUpdateProfileBodySchema
+>
+export type NapcatUpdateAvatarBody = z.infer<
+  typeof NapcatUpdateAvatarBodySchema
+>
+export type NapcatOnlineStatusCode = z.infer<
+  typeof NapcatOnlineStatusCodeSchema
+>
+export type NapcatSetOnlineStatusBody = z.infer<
+  typeof NapcatSetOnlineStatusBodySchema
+>
+export type NapcatSetFriendRemarkBody = z.infer<
+  typeof NapcatSetFriendRemarkBodySchema
+>
+export type NapcatGroupNotice = z.infer<typeof NapcatGroupNoticeSchema>
+export type NapcatGroupInfoResponse = z.infer<
+  typeof NapcatGroupInfoResponseSchema
+>
+export type NapcatSetGroupNameBody = z.infer<
+  typeof NapcatSetGroupNameBodySchema
+>
+export type NapcatSetGroupWholeBanBody = z.infer<
+  typeof NapcatSetGroupWholeBanBodySchema
+>
+export type NapcatSendGroupNoticeBody = z.infer<
+  typeof NapcatSendGroupNoticeBodySchema
+>
+export type NapcatGroupLeaveBody = z.infer<typeof NapcatGroupLeaveBodySchema>
+export type NapcatGroupMemberRole = z.infer<typeof NapcatGroupMemberRoleSchema>
+export type NapcatGroupMember = z.infer<typeof NapcatGroupMemberSchema>
+export type NapcatGroupMembersResponse = z.infer<
+  typeof NapcatGroupMembersResponseSchema
+>
+export type NapcatSetGroupCardBody = z.infer<
+  typeof NapcatSetGroupCardBodySchema
+>
+export type NapcatSetGroupBanBody = z.infer<typeof NapcatSetGroupBanBodySchema>
+export type NapcatSetGroupAdminBody = z.infer<
+  typeof NapcatSetGroupAdminBodySchema
+>
+export type NapcatGroupKickBody = z.infer<typeof NapcatGroupKickBodySchema>
 export type NapcatAiReplyBody = z.infer<typeof NapcatAiReplyBodySchema>
 export type NapcatAiReplyResponse = z.infer<typeof NapcatAiReplyResponseSchema>

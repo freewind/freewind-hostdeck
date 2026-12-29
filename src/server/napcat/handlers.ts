@@ -11,10 +11,26 @@ import { generateNapcatAiCandidates } from "./ai"
 import { napcatWsListener } from "./listener"
 import {
   enableNapcatAutoLogin,
+  kickNapcatGroupMember,
+  leaveNapcatGroup,
   readNapcatContacts,
+  readNapcatGroupInfo,
+  readNapcatGroupMembers,
   readNapcatMessages,
+  readNapcatProfile,
   readNapcatStatus,
+  recallNapcatMessage,
   sendNapcatChatMessage,
+  sendNapcatGroupNotice,
+  setNapcatFriendRemark,
+  setNapcatGroupAdmin,
+  setNapcatGroupBan,
+  setNapcatGroupCard,
+  setNapcatGroupName,
+  setNapcatGroupWholeBan,
+  setNapcatOnlineStatus,
+  updateNapcatAvatar,
+  updateNapcatProfile,
 } from "./service"
 import { getNapcatStore, type NapcatStore } from "./store"
 
@@ -109,6 +125,196 @@ export const createNapcatApp = (injectedStore?: NapcatStore) => {
       const body = c.req.valid("json")
       try {
         return c.json(await sendNapcatChatMessage(body, store, instance), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(napcatRoutes.recallNapcatMessage, async (c) => {
+      const { instance } = c.req.valid("query")
+      const { messageId } = c.req.valid("json")
+      try {
+        return c.json(
+          await recallNapcatMessage(messageId, store, instance),
+          200
+        )
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(napcatRoutes.getNapcatProfile, async (c) => {
+      const { instance, userId } = c.req.valid("query")
+      try {
+        return c.json(await readNapcatProfile(userId, store, instance), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(napcatRoutes.updateNapcatProfile, async (c) => {
+      const { instance } = c.req.valid("query")
+      const body = c.req.valid("json")
+      try {
+        return c.json(await updateNapcatProfile(body, store, instance), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(napcatRoutes.updateNapcatAvatar, async (c) => {
+      const { instance } = c.req.valid("query")
+      const { file } = c.req.valid("json")
+      try {
+        return c.json(await updateNapcatAvatar(file, store, instance), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(napcatRoutes.setNapcatOnlineStatus, async (c) => {
+      const { instance } = c.req.valid("query")
+      const { status } = c.req.valid("json")
+      try {
+        return c.json(await setNapcatOnlineStatus(status, store, instance), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(napcatRoutes.setNapcatFriendRemark, async (c) => {
+      const { instance } = c.req.valid("query")
+      const { userId, remark } = c.req.valid("json")
+      try {
+        return c.json(
+          await setNapcatFriendRemark(userId, remark, store, instance),
+          200
+        )
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(napcatRoutes.getNapcatGroupInfo, async (c) => {
+      const { instance } = c.req.valid("query")
+      const { groupId } = c.req.valid("param")
+      try {
+        return c.json(await readNapcatGroupInfo(groupId, store, instance), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(napcatRoutes.setNapcatGroupName, async (c) => {
+      const { instance } = c.req.valid("query")
+      const { groupId } = c.req.valid("param")
+      const { groupName } = c.req.valid("json")
+      try {
+        return c.json(
+          await setNapcatGroupName(groupId, groupName, store, instance),
+          200
+        )
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(napcatRoutes.setNapcatGroupWholeBan, async (c) => {
+      const { instance } = c.req.valid("query")
+      const { groupId } = c.req.valid("param")
+      const { enable } = c.req.valid("json")
+      try {
+        return c.json(
+          await setNapcatGroupWholeBan(groupId, enable, store, instance),
+          200
+        )
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(napcatRoutes.sendNapcatGroupNotice, async (c) => {
+      const { instance } = c.req.valid("query")
+      const { groupId } = c.req.valid("param")
+      const { content } = c.req.valid("json")
+      try {
+        return c.json(
+          await sendNapcatGroupNotice(groupId, content, store, instance),
+          200
+        )
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(napcatRoutes.leaveNapcatGroup, async (c) => {
+      const { instance } = c.req.valid("query")
+      const { groupId } = c.req.valid("param")
+      const { isDismiss } = c.req.valid("json")
+      try {
+        return c.json(
+          await leaveNapcatGroup(groupId, isDismiss, store, instance),
+          200
+        )
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(napcatRoutes.listNapcatGroupMembers, async (c) => {
+      const { instance } = c.req.valid("query")
+      const { groupId } = c.req.valid("param")
+      try {
+        return c.json(
+          await readNapcatGroupMembers(groupId, store, instance),
+          200
+        )
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(napcatRoutes.setNapcatGroupCard, async (c) => {
+      const { instance } = c.req.valid("query")
+      const { groupId, userId } = c.req.valid("param")
+      const { card } = c.req.valid("json")
+      try {
+        return c.json(
+          await setNapcatGroupCard(groupId, userId, card, store, instance),
+          200
+        )
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(napcatRoutes.setNapcatGroupBan, async (c) => {
+      const { instance } = c.req.valid("query")
+      const { groupId, userId } = c.req.valid("param")
+      const { duration } = c.req.valid("json")
+      try {
+        return c.json(
+          await setNapcatGroupBan(groupId, userId, duration, store, instance),
+          200
+        )
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(napcatRoutes.setNapcatGroupAdmin, async (c) => {
+      const { instance } = c.req.valid("query")
+      const { groupId, userId } = c.req.valid("param")
+      const { enable } = c.req.valid("json")
+      try {
+        return c.json(
+          await setNapcatGroupAdmin(groupId, userId, enable, store, instance),
+          200
+        )
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(napcatRoutes.kickNapcatGroupMember, async (c) => {
+      const { instance } = c.req.valid("query")
+      const { groupId, userId } = c.req.valid("param")
+      const { rejectAddRequest } = c.req.valid("json")
+      try {
+        return c.json(
+          await kickNapcatGroupMember(
+            groupId,
+            userId,
+            rejectAddRequest,
+            store,
+            instance
+          ),
+          200
+        )
       } catch (error) {
         return respondPublicError(c, error)
       }
