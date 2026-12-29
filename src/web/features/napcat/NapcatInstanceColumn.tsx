@@ -830,7 +830,7 @@ export const NapcatInstanceColumn = ({
       </CardContent>
 
       <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-h-[90vh] overflow-y-auto md:max-w-3xl">
           <DialogHeader>
             <DialogTitle>
               {instance.displayName
@@ -874,64 +874,126 @@ export const NapcatInstanceColumn = ({
             </div>
             <Separator />
             <div className="flex flex-col gap-1.5">
-              <Label>接入 Pi 模型（可搜索）</Label>
-              {piModelsQuery.isPending ? (
-                <Skeleton className="h-9" />
-              ) : piModelsQuery.error ? (
-                <p className="text-xs text-destructive">
-                  读取 Pi 模型失败：{piModelsQuery.error.message}
-                </p>
-              ) : modelOptions.length === 0 ? (
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1.4fr)_minmax(0,0.85fr)_minmax(0,1.2fr)]">
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <Label className="truncate">接入 Pi 模型</Label>
+                  {piModelsQuery.isPending ? (
+                    <Skeleton className="h-9" />
+                  ) : piModelsQuery.error ? (
+                    <p className="text-xs text-destructive">
+                      读取 Pi 模型失败：{piModelsQuery.error.message}
+                    </p>
+                  ) : modelOptions.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">
+                      Pi 配置中暂无模型，请先在「Pi Agent」页面添加 Provider
+                      与模型。
+                    </p>
+                  ) : (
+                    <Combobox
+                      value={selectedModelOption}
+                      onValueChange={(opt) => setModelValue(opt?.value ?? "")}
+                      items={modelOptions}
+                      itemToStringLabel={(opt) => opt?.label ?? ""}
+                      isItemEqualToValue={(a, b) => a.value === b.value}
+                    >
+                      <ComboboxInput
+                        aria-label="接入 Pi 模型"
+                        placeholder="搜索 Provider 或模型…"
+                      />
+                      <ComboboxContent>
+                        <ComboboxEmpty>无匹配模型</ComboboxEmpty>
+                        <ComboboxList>
+                          {modelOptions.map((opt) => (
+                            <ComboboxItem key={opt.value} value={opt}>
+                              {opt.label}
+                            </ComboboxItem>
+                          ))}
+                        </ComboboxList>
+                      </ComboboxContent>
+                    </Combobox>
+                  )}
+                </div>
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <Label className="truncate">Thinking 档位</Label>
+                  <Combobox
+                    items={thinkingOptions}
+                    value={thinkingLevelInput}
+                    onValueChange={(value) =>
+                      setThinkingLevelInput(value ?? "__default__")
+                    }
+                  >
+                    <ComboboxInput aria-label="Thinking 档位" />
+                    <ComboboxContent>
+                      <ComboboxEmpty>无匹配项</ComboboxEmpty>
+                      <ComboboxList>
+                        {(item) => (
+                          <ComboboxItem key={item} value={item}>
+                            {item === "__default__" ? "跟随 Pi 默认" : item}
+                          </ComboboxItem>
+                        )}
+                      </ComboboxList>
+                    </ComboboxContent>
+                  </Combobox>
+                </div>
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <Label className="truncate">关联角色（可选）</Label>
+                  {personasQuery.isPending ? (
+                    <Skeleton className="h-9" />
+                  ) : personasQuery.error ? (
+                    <p className="text-xs text-destructive">
+                      读取 AI 角色失败：{personasQuery.error.message}
+                    </p>
+                  ) : (
+                    <div className="flex items-center gap-1.5">
+                      <div className="min-w-0 flex-1">
+                        <Combobox
+                          value={selectedPersonaOption}
+                          onValueChange={(opt) =>
+                            setPersonaIdInput(opt?.value ?? "")
+                          }
+                          items={personaOptions}
+                          itemToStringLabel={(opt) => opt?.label ?? ""}
+                          isItemEqualToValue={(a, b) => a.value === b.value}
+                        >
+                          <ComboboxInput
+                            aria-label="关联 AI 角色"
+                            placeholder="不绑定角色（使用默认提示词）"
+                          />
+                          <ComboboxContent>
+                            <ComboboxEmpty>无匹配角色</ComboboxEmpty>
+                            <ComboboxList>
+                              {personaOptions.map((opt) => (
+                                <ComboboxItem key={opt.value} value={opt}>
+                                  {opt.label}
+                                </ComboboxItem>
+                              ))}
+                            </ComboboxList>
+                          </ComboboxContent>
+                        </Combobox>
+                      </div>
+                      {personaIdInput ? (
+                        <Button
+                          size="icon-sm"
+                          variant="ghost"
+                          aria-label="清除关联角色"
+                          onClick={() => setPersonaIdInput("")}
+                        >
+                          <X />
+                        </Button>
+                      ) : null}
+                    </div>
+                  )}
+                </div>
+              </div>
+              {selectedPersonaOption?.tagline ? (
                 <p className="text-xs text-muted-foreground">
-                  Pi 配置中暂无模型，请先在「Pi Agent」页面添加 Provider
-                  与模型。
+                  {selectedPersonaOption.tagline}
                 </p>
-              ) : (
-                <Combobox
-                  value={selectedModelOption}
-                  onValueChange={(opt) => setModelValue(opt?.value ?? "")}
-                  items={modelOptions}
-                  itemToStringLabel={(opt) => opt?.label ?? ""}
-                  isItemEqualToValue={(a, b) => a.value === b.value}
-                >
-                  <ComboboxInput
-                    aria-label="接入 Pi 模型"
-                    placeholder="搜索 Provider 或模型…"
-                  />
-                  <ComboboxContent>
-                    <ComboboxEmpty>无匹配模型</ComboboxEmpty>
-                    <ComboboxList>
-                      {modelOptions.map((opt) => (
-                        <ComboboxItem key={opt.value} value={opt}>
-                          {opt.label}
-                        </ComboboxItem>
-                      ))}
-                    </ComboboxList>
-                  </ComboboxContent>
-                </Combobox>
-              )}
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label>Thinking 档位</Label>
-              <Combobox
-                items={thinkingOptions}
-                value={thinkingLevelInput}
-                onValueChange={(value) =>
-                  setThinkingLevelInput(value ?? "__default__")
-                }
-              >
-                <ComboboxInput aria-label="Thinking 档位" />
-                <ComboboxContent>
-                  <ComboboxEmpty>无匹配项</ComboboxEmpty>
-                  <ComboboxList>
-                    {(item) => (
-                      <ComboboxItem key={item} value={item}>
-                        {item === "__default__" ? "跟随 Pi 默认" : item}
-                      </ComboboxItem>
-                    )}
-                  </ComboboxList>
-                </ComboboxContent>
-              </Combobox>
+              ) : missingBoundPersona ? (
+                <p className="text-xs text-destructive">
+                  当前关联的角色（{personaIdInput}）已不存在，请重新选择或清除。
+                </p>
+              ) : null}
             </div>
             <div className="flex items-center justify-between gap-2 rounded-md border px-3 py-2">
               <div>
@@ -958,64 +1020,6 @@ export const NapcatInstanceColumn = ({
                 checked={autoReplyGroupInput}
                 onCheckedChange={setAutoReplyGroupInput}
               />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label>关联角色（来自 AI 角色定义，可选）</Label>
-              {personasQuery.isPending ? (
-                <Skeleton className="h-9" />
-              ) : personasQuery.error ? (
-                <p className="text-xs text-destructive">
-                  读取 AI 角色失败：{personasQuery.error.message}
-                </p>
-              ) : (
-                <div className="flex items-center gap-1.5">
-                  <div className="min-w-0 flex-1">
-                    <Combobox
-                      value={selectedPersonaOption}
-                      onValueChange={(opt) =>
-                        setPersonaIdInput(opt?.value ?? "")
-                      }
-                      items={personaOptions}
-                      itemToStringLabel={(opt) => opt?.label ?? ""}
-                      isItemEqualToValue={(a, b) => a.value === b.value}
-                    >
-                      <ComboboxInput
-                        aria-label="关联 AI 角色"
-                        placeholder="不绑定角色（使用默认提示词）"
-                      />
-                      <ComboboxContent>
-                        <ComboboxEmpty>无匹配角色</ComboboxEmpty>
-                        <ComboboxList>
-                          {personaOptions.map((opt) => (
-                            <ComboboxItem key={opt.value} value={opt}>
-                              {opt.label}
-                            </ComboboxItem>
-                          ))}
-                        </ComboboxList>
-                      </ComboboxContent>
-                    </Combobox>
-                  </div>
-                  {personaIdInput ? (
-                    <Button
-                      size="icon-sm"
-                      variant="ghost"
-                      aria-label="清除关联角色"
-                      onClick={() => setPersonaIdInput("")}
-                    >
-                      <X />
-                    </Button>
-                  ) : null}
-                </div>
-              )}
-              {selectedPersonaOption?.tagline ? (
-                <p className="text-xs text-muted-foreground">
-                  {selectedPersonaOption.tagline}
-                </p>
-              ) : missingBoundPersona ? (
-                <p className="text-xs text-destructive">
-                  当前关联的角色（{personaIdInput}）已不存在，请重新选择或清除。
-                </p>
-              ) : null}
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor={promptId}>补充提示词（可选）</Label>
