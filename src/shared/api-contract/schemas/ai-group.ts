@@ -305,7 +305,7 @@ export const AiGroupSendMessageSchema = z.object({
   replyToId: z.number().int().nullable().optional(),
   memeId: z.string().max(64).nullable().optional(),
   mentionPersonaIds: z.array(z.string().min(1).max(64)).max(10).optional(),
-  /** 为 true 时作为「场外点评」记录，仅用于改进气氛与角色表现，不会触发普通接话。 */
+  /** 为 true 时作为「场外点评」记录，仅作人工评审批注，AI 完全不可见且不会触发回复或共识提炼。 */
   isCoachNote: z.boolean().optional(),
 })
 export type AiGroupSendMessage = z.infer<typeof AiGroupSendMessageSchema>

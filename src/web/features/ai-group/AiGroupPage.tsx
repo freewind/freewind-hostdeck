@@ -137,8 +137,10 @@ export const AiGroupPage = () => {
   const [inspectPersonaId, setInspectPersonaId] = useState<string | null>(null)
 
   const bottomRef = useRef<HTMLDivElement | null>(null)
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null)
   const inputRef = useRef<HTMLTextAreaElement | null>(null)
-  const prevCountRef = useRef(0)
+  const didInitialScrollRef = useRef(false)
+  const lastChatIdRef = useRef(0)
 
   useHistoryOverlay(memeOpen, () => setMemeOpen(false))
   useHistoryOverlay(settingsOpen, () => setSettingsOpen(false))
@@ -156,11 +158,31 @@ export const AiGroupPage = () => {
     : null
 
   useEffect(() => {
-    if (messages.length > prevCountRef.current) {
-      bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" })
+    const lastChat = [...messages]
+      .reverse()
+      .find((m) => m.senderType !== "coach")
+    const lastChatId = lastChat?.id ?? 0
+    if (!didInitialScrollRef.current && messages.length > 0) {
+      didInitialScrollRef.current = true
+      lastChatIdRef.current = lastChatId
+      bottomRef.current?.scrollIntoView({ behavior: "auto", block: "end" })
+      return
     }
-    prevCountRef.current = messages.length
-  }, [messages.length])
+    if (lastChat && lastChatId > lastChatIdRef.current) {
+      lastChatIdRef.current = lastChatId
+      const container = scrollContainerRef.current
+      const nearBottom = container
+        ? container.scrollHeight -
+            container.scrollTop -
+            container.clientHeight <
+          180
+        : true
+      // 场外点评绝不滚动；普通新消息只在用户本人刚发或本来就在底部时滚动，避免打断翻看历史。
+      if (lastChat.senderType === "user" || nearBottom) {
+        bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" })
+      }
+    }
+  }, [messages])
 
   const onlineCount = personas.filter(
     (p) => p.activityStatus === "online"
@@ -211,7 +233,7 @@ export const AiGroupPage = () => {
         onSuccess: () => {
           setCoachTarget(null)
           setCoachText("")
-          toast.success("点评已记录，后续轮次会参考改进")
+          toast.success("点评已记录（AI 看不到，不会改动当前表现）")
         },
         onError: (err) =>
           toast.error(err instanceof Error ? err.message : "提交点评失败"),
@@ -345,7 +367,10 @@ export const AiGroupPage = () => {
 
         {/* 主聊天区 */}
         <section className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border bg-card">
-          <div className="flex-1 overflow-y-auto px-2 py-3">
+          <div
+            ref={scrollContainerRef}
+            className="flex-1 overflow-y-auto px-2 py-3"
+          >
             {messages.length === 0 ? (
               <Empty className="my-12">
                 <EmptyHeader>
@@ -602,7 +627,8 @@ export const AiGroupPage = () => {
           <DialogHeader>
             <DialogTitle>针对这条消息点评</DialogTitle>
             <DialogDescription>
-              仅作为场外批注供 AI 后续改进气氛与回应方式，不会被当成聊天回复。
+              仅作本地人工评审批注，AI
+              完全看不到（也不会进入自动共识），方便对照当前固定版本评估效果。
             </DialogDescription>
           </DialogHeader>
           {coachTarget ? (

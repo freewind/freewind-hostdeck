@@ -4,7 +4,6 @@ import { formatBrainSectionsForPrompt, parseBrainSections } from "./brain"
 import {
   computeTypingDelayMs,
   describeFamiliarity,
-  formatCoachNotes,
   formatConsensusPrompt,
   formatEarlierRecall,
   formatHistory,
@@ -303,7 +302,7 @@ describe("ai-group personas, pacing, restraint & inline faces", () => {
     expect(recall).toContain("阿明: 昨晚502占了一大半")
   })
 
-  it("场外点评不混入普通聊天记录也不计入真人热聊，仅作后台隐性共识蒸馏素材", () => {
+  it("场外点评完全隔离：不混入普通聊天记录，也不计入真人热聊", () => {
     const now = Date.now()
     const msgs = [
       {
@@ -338,11 +337,6 @@ describe("ai-group personas, pacing, restraint & inline faces", () => {
     const history = formatHistory(msgs, new Map())
     expect(history).not.toContain("场外点评")
     expect(history).not.toContain("别冷场")
-    const notes = formatCoachNotes(msgs)
-    expect(notes).toContain("离线提炼素材·后台备注")
-    expect(notes).toContain("不会直接注入任何群友角色对话 Prompt")
-    expect(notes).toContain("针对 #1 我")
-    expect(notes).toContain("这里可以多来 1–2 个懂行的人聊聊各自体感")
     expect(isHumanGroupActive(msgs, now)).toBe(false)
   })
 

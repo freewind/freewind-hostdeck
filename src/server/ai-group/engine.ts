@@ -441,17 +441,16 @@ export const summarizeConsensusFromHistory = async (): Promise<{
   }
   consensusSummarizing = true
   try {
-    const recent = listMessages(200)
+    const recent = listMessages(200).filter((m) => m.senderType !== "coach")
     const chatText = formatHistory(recent, new Map())
-    const notes = formatCoachNotes(recent, 20)
     const existing = listConsensus(40)
     const existingText =
       existing.length > 0 ? existing.map((i) => `- ${i.text}`).join("\n") : "无"
     const raw = await completeGroupChat({
       endpoint,
       systemPrompt:
-        '你负责从群聊历史与后台备注中提炼「群友默认隐性共识 / 底层常识」（如：圈内当前行情基准、大家已确认的事实与时间线、某个工具的真实特性与常见坑）。只收真正长期有用、能防止群友说出反常识话的客观事实短句；**严禁出现“群主说/群主吐槽/点评/备注”等任何幕后视角词**，也不要收一次性的闲聊打招呼、不要重复已有共识。严格只输出 JSON：{"items":["短句1","短句2"]}（没有值得新增的就返回 {"items":[]}，最多 5 条）。',
-      userPrompt: `## 已有共识（不要重复）\n${existingText}\n\n## 最近群聊记录\n${chatText}\n\n${notes ? `${notes}\n\n` : ""}请提炼值得沉淀为群内隐性共识的新条目。`,
+        '你负责从群聊历史中提炼「群友默认隐性共识 / 底层常识」（如：圈内当前行情基准、大家已确认的事实与时间线、某个工具的真实特性与常见坑）。只收真正长期有用、能防止群友说出反常识话的客观事实短句；不要收一次性的闲聊打招呼、不要重复已有共识。严格只输出 JSON：{"items":["短句1","短句2"]}（没有值得新增的就返回 {"items":[]}，最多 5 条）。',
+      userPrompt: `## 已有共识（不要重复）\n${existingText}\n\n## 最近群聊记录\n${chatText}\n\n请提炼值得沉淀为群内隐性共识的新条目。`,
     })
     const parsed = extractJsonObject(raw)
     const added: AiGroupConsensusItem[] = []
@@ -475,7 +474,7 @@ export const summarizeConsensusFromHistory = async (): Promise<{
 }
 
 export const maybeAutoSummarizeConsensus = (force = false): void => {
-  const count = listMessages(200).length
+  const count = listMessages(200).filter((m) => m.senderType !== "coach").length
   if (!force && count - lastConsensusMsgCount < 15) return
   void summarizeConsensusFromHistory()
 }
@@ -622,27 +621,6 @@ export const formatReactionFeedback = (
   if (likes.length > 0) parts.push(...likes)
   if (dislikes.length > 0) parts.push(...dislikes)
   return parts.join("\n")
-}
-
-export const formatCoachNotes = (
-  messages: readonly AiGroupMessage[],
-  limit = 8
-): string => {
-  const notes = messages.filter((m) => m.senderType === "coach").slice(-limit)
-  if (notes.length === 0) return ""
-  const labelById = new Map(messages.map((m) => [m.id, m.senderName]))
-  const lines = notes.map((n) => {
-    const d = new Date(n.ts)
-    const mm = String(d.getMonth() + 1).padStart(2, "0")
-    const dd = String(d.getDate()).padStart(2, "0")
-    const hh = String(d.getHours()).padStart(2, "0")
-    const min = String(d.getMinutes()).padStart(2, "0")
-    const ref = n.replyToId
-      ? `（针对 #${n.replyToId} ${labelById.get(n.replyToId) ?? ""}）`
-      : ""
-    return `- [${mm}-${dd} ${hh}:${min}]${ref} ${n.text}`
-  })
-  return `## 离线提炼素材·后台备注（仅供后台蒸馏成客观隐性共识，不会直接注入任何群友角色对话 Prompt；输出共识时不得提及“群主/点评/吐槽/备注”）\n${lines.join("\n")}`
 }
 
 export const formatHistory = (
@@ -893,7 +871,6 @@ const runPersonaTurn = async (params: {
         })
       : ""
   const recallSection = earlierRecall ? `\n\n${earlierRecall}` : ""
-  // 场外点评（coach）绝对不直接注入角色 Prompt，仅由后台离线提炼为客观隐性共识（consensus）。
   const extraPromptBlocks = [brainSection, consensusSection, reactionSection]
     .filter(Boolean)
     .join("\n\n")

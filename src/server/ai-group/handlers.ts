@@ -9,7 +9,6 @@ import { readPersonaBrain, writePersonaBrain } from "./brain"
 import {
   getEngineStatus,
   isHumanGroupActive,
-  maybeAutoSummarizeConsensus,
   refreshPersonaBrainWithResearch,
   scheduleRepliesForUserMessage,
   summarizeConsensusFromHistory,
@@ -110,8 +109,7 @@ export const createAiGroupApp = () => {
             text,
             replyToId: body.replyToId ?? null,
           })
-          // 收到一条新点评时异步提炼一次群内隐性共识，让关键常识长期留存。
-          maybeAutoSummarizeConsensus(true)
+          // 场外点评仅作人工评审记录，严禁触发共识提炼或传给任何 AI 角色。
           return c.json({ message, triggered: false }, 201)
         }
         const message = insertMessage({
