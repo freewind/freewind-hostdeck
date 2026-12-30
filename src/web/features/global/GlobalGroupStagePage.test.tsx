@@ -324,6 +324,22 @@ describe("GlobalGroupStagePage", () => {
       expect(screen.getByText("Xiaomi MI 6")).toBeTruthy()
     })
 
+    // 表格按机器分组，且为容器实例提供跳转到对应 Docker 容器的链接
+    expect(screen.getByRole("table")).toBeTruthy()
+    expect(screen.getByText("e3")).toBeTruthy()
+    expect(screen.getByText("192.168.1.123")).toBeTruthy()
+    expect(screen.getByText("真机 / Android 设备")).toBeTruthy()
+    expect(
+      screen
+        .getByRole("link", { name: "查看 e3 的 napcat-2 容器" })
+        .getAttribute("href")
+    ).toBe("/?host=host-e3&feature=docker&dockerContainer=napcat-2")
+    expect(
+      screen
+        .getByRole("link", { name: "查看 e3 的 linux-qq-2 容器" })
+        .getAttribute("href")
+    ).toBe("/?host=host-e3&feature=docker&dockerContainer=linux-qq-2")
+
     const joinButtons = screen.getAllByRole("button", { name: "加入分栏" })
     expect(joinButtons.length).toBe(3)
 

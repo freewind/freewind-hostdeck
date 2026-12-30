@@ -2,13 +2,7 @@ import { PageHeader } from "@freewind-ui/components/page-header"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@freewind-ui/primitives/card"
+import { Card } from "@freewind-ui/primitives/card"
 import {
   Dialog,
   DialogContent,
@@ -34,9 +28,17 @@ import {
 import { Input } from "@freewind-ui/primitives/input"
 import { Label } from "@freewind-ui/primitives/label"
 import { Separator } from "@freewind-ui/primitives/separator"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@freewind-ui/primitives/table"
 import type { GroupStageSlot } from "@shared/api-contract"
 import { fetchLinuxQqInstances, fetchNapcatInstances } from "@shared/client-api"
-import { LOCAL_HOST_ID } from "@shared/hosts"
+import { HOST_URL_PARAM, LOCAL_HOST_ID } from "@shared/hosts"
 import { useQueries, useQueryClient } from "@tanstack/react-query"
 import { AndroidQqColumn } from "@web/features/android-qq/AndroidQqColumn"
 import {
@@ -51,6 +53,7 @@ import { napcatKeys } from "@web/features/napcat/queries"
 import {
   Bot,
   Clapperboard,
+  ExternalLink,
   FolderPlus,
   Monitor,
   Plus,
@@ -59,7 +62,7 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react"
-import { useMemo, useState } from "react"
+import { Fragment, useMemo, useState } from "react"
 import { GroupStageScriptPanel } from "./GroupStageScriptPanel"
 import {
   useCreateGroupStageScene,
@@ -142,6 +145,19 @@ const makeLinuxQqSlotId = (hostId: string, instanceName: string) =>
   `linux-qq:${hostId}:${instanceName}`
 
 const makeAndroidSlotId = (serial: string) => `android:${serial}`
+
+const buildDockerContainerHref = (
+  hostId: string,
+  containerName: string
+): string => {
+  const params = new URLSearchParams()
+  if (hostId && hostId !== LOCAL_HOST_ID) {
+    params.set(HOST_URL_PARAM, hostId)
+  }
+  params.set("feature", "docker")
+  params.set("dockerContainer", containerName)
+  return `/?${params.toString()}`
+}
 
 export const GlobalGroupStagePage = () => {
   const qc = useQueryClient()
@@ -473,6 +489,84 @@ export const GlobalGroupStagePage = () => {
     discoveredLinuxQqs.reduce((acc, g) => acc + g.instances.length, 0) +
     discoveredAndroids.length
 
+  const discoveredHostGroups = useMemo(() => {
+    const botByHostId = new Map(discoveredBots.map((g) => [g.hostId, g]))
+    const linuxQqByHostId = new Map(
+      discoveredLinuxQqs.map((g) => [g.hostId, g])
+    )
+    const groups: {
+      key: string
+      label: string
+      address: string | null
+      isAndroidGroup: boolean
+      rows: (
+        | {
+            id: string
+            kind: "napcat"
+            host: (typeof discoveredBots)[number]
+            inst: (typeof discoveredBots)[number]["instances"][number]
+          }
+        | {
+            id: string
+            kind: "linux-qq"
+            host: (typeof discoveredLinuxQqs)[number]
+            inst: (typeof discoveredLinuxQqs)[number]["instances"][number]
+          }
+        | {
+            id: string
+            kind: "android"
+            dev: (typeof discoveredAndroids)[number]
+          }
+      )[]
+    }[] = []
+
+    for (const host of candidateHosts) {
+      const botGroup = botByHostId.get(host.id)
+      const linuxQqGroup = linuxQqByHostId.get(host.id)
+      if (!botGroup && !linuxQqGroup) continue
+      groups.push({
+        key: `host:${host.id}`,
+        label: host.name,
+        address: host.host,
+        isAndroidGroup: false,
+        rows: [
+          ...(botGroup
+            ? botGroup.instances.map((inst) => ({
+                id: makeNapcatSlotId(botGroup.hostId, inst.name),
+                kind: "napcat" as const,
+                host: botGroup,
+                inst,
+              }))
+            : []),
+          ...(linuxQqGroup
+            ? linuxQqGroup.instances.map((inst) => ({
+                id: makeLinuxQqSlotId(linuxQqGroup.hostId, inst.name),
+                kind: "linux-qq" as const,
+                host: linuxQqGroup,
+                inst,
+              }))
+            : []),
+        ],
+      })
+    }
+
+    if (discoveredAndroids.length > 0) {
+      groups.push({
+        key: "android-adb",
+        label: "真机 / Android 设备",
+        address: null,
+        isAndroidGroup: true,
+        rows: discoveredAndroids.map((dev) => ({
+          id: makeAndroidSlotId(dev.serial),
+          kind: "android" as const,
+          dev,
+        })),
+      })
+    }
+
+    return groups
+  }, [candidateHosts, discoveredBots, discoveredLinuxQqs, discoveredAndroids])
+
   const showScriptPanel = layoutMode !== "windows"
   const showWindows = layoutMode !== "script"
 
@@ -730,131 +824,185 @@ export const GlobalGroupStagePage = () => {
         {showWindows ? (
           <div className="flex min-h-0 min-w-0 flex-1 flex-col md:overflow-x-auto md:overflow-y-hidden">
             {slots.length === 0 ? (
-              <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-y-auto py-4">
+              <div
+                className={`flex min-h-0 flex-1 flex-col items-center gap-4 overflow-y-auto py-4 ${
+                  totalDiscoveredCount === 0 ? "justify-center" : ""
+                }`}
+              >
                 <Empty className="max-w-lg">
                   <EmptyHeader>
                     <EmptyTitle>
-                      把多台机器的 QQ 机器人与真机放到一页
+                      把多台机器的 QQ 机器人、Linux QQ 与真机放到一页
                     </EmptyTitle>
                     <EmptyDescription>
-                      点击下方卡片或右上角「添加端」，即可竖排并列查看与操控各主机的
-                      NapCat 机器人聊天窗口与真机 QQ 画面。
+                      点击下方表格中的「加入分栏」或右上角「添加端」，即可竖排并列查看与操控各主机的
+                      NapCat 机器人、Linux QQ 窗口与真机 QQ 画面。
                     </EmptyDescription>
                   </EmptyHeader>
                 </Empty>
 
-                {totalDiscoveredCount > 0 ? (
-                  <div className="grid w-full max-w-4xl grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {discoveredBots.flatMap((group) =>
-                      group.instances.map((inst) => (
-                        <Card key={makeNapcatSlotId(group.hostId, inst.name)}>
-                          <CardHeader className="pb-2">
-                            <CardTitle className="flex items-center gap-1.5 text-sm">
-                              <Bot className="size-4 shrink-0" />
-                              <span className="truncate">
-                                {inst.displayName || inst.name}
-                              </span>
-                            </CardTitle>
-                            <CardDescription className="flex items-center gap-1.5 text-xs">
-                              <Server className="size-3 shrink-0" />
-                              <span className="truncate">
-                                {group.hostLabel}
-                              </span>
-                              <span className="font-mono text-[11px]">
-                                {inst.name}
-                              </span>
-                            </CardDescription>
-                          </CardHeader>
-                          <CardContent className="flex items-center justify-between gap-2 pt-0">
-                            <Badge
-                              variant={
-                                inst.state === "running" ? "default" : "outline"
+                {discoveredHostGroups.length > 0 ? (
+                  <div className="w-full max-w-4xl overflow-x-auto rounded-lg border bg-card">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>实例 / 设备</TableHead>
+                          <TableHead>类型</TableHead>
+                          <TableHead>状态</TableHead>
+                          <TableHead>容器</TableHead>
+                          <TableHead className="text-right">操作</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {discoveredHostGroups.map((group) => (
+                          <Fragment key={group.key}>
+                            <TableRow className="bg-muted/40 hover:bg-muted/40">
+                              <TableCell colSpan={5} className="py-2">
+                                <div className="flex items-center gap-2">
+                                  {group.isAndroidGroup ? (
+                                    <Smartphone className="size-3.5 shrink-0 text-muted-foreground" />
+                                  ) : (
+                                    <Server className="size-3.5 shrink-0 text-muted-foreground" />
+                                  )}
+                                  <span className="font-medium">
+                                    {group.label}
+                                  </span>
+                                  {group.address ? (
+                                    <span className="font-mono text-xs text-muted-foreground">
+                                      {group.address}
+                                    </span>
+                                  ) : null}
+                                  <Badge
+                                    variant="outline"
+                                    className="ml-auto text-[10px]"
+                                  >
+                                    {group.rows.length} 项
+                                  </Badge>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                            {group.rows.map((row) => {
+                              if (row.kind === "android") {
+                                return (
+                                  <TableRow key={row.id}>
+                                    <TableCell>
+                                      <div className="flex items-center gap-2">
+                                        <Smartphone className="size-4 shrink-0 text-muted-foreground" />
+                                        <div className="min-w-0">
+                                          <div className="truncate font-medium">
+                                            {row.dev.displayName}
+                                          </div>
+                                          <div className="truncate font-mono text-xs text-muted-foreground">
+                                            {row.dev.serial}
+                                          </div>
+                                        </div>
+                                      </div>
+                                    </TableCell>
+                                    <TableCell className="text-muted-foreground">
+                                      Android QQ
+                                    </TableCell>
+                                    <TableCell>
+                                      <Badge variant="secondary">
+                                        真机 ADB
+                                      </Badge>
+                                    </TableCell>
+                                    <TableCell className="text-muted-foreground">
+                                      —
+                                    </TableCell>
+                                    <TableCell className="text-right">
+                                      <Button
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() => addAndroidSlot(row.dev)}
+                                      >
+                                        <Plus />
+                                        加入分栏
+                                      </Button>
+                                    </TableCell>
+                                  </TableRow>
+                                )
                               }
-                            >
-                              {inst.state === "running"
-                                ? "运行中"
-                                : (inst.state ?? "未知")}
-                            </Badge>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => addNapcatSlot(group, inst)}
-                            >
-                              <Plus />
-                              加入分栏
-                            </Button>
-                          </CardContent>
-                        </Card>
-                      ))
-                    )}
 
-                    {discoveredLinuxQqs.flatMap((group) =>
-                      group.instances.map((inst) => (
-                        <Card key={makeLinuxQqSlotId(group.hostId, inst.name)}>
-                          <CardHeader className="pb-2">
-                            <CardTitle className="flex items-center gap-1.5 text-sm">
-                              <Monitor className="size-4 shrink-0" />
-                              <span className="truncate">
-                                {inst.displayName || inst.name}
-                              </span>
-                            </CardTitle>
-                            <CardDescription className="flex items-center gap-1.5 text-xs">
-                              <Server className="size-3 shrink-0" />
-                              <span className="truncate">
-                                {group.hostLabel}
-                              </span>
-                              <span className="font-mono text-[11px]">
-                                {inst.name}
-                              </span>
-                            </CardDescription>
-                          </CardHeader>
-                          <CardContent className="flex items-center justify-between gap-2 pt-0">
-                            <Badge
-                              variant={
-                                inst.state === "running" ? "default" : "outline"
-                              }
-                            >
-                              {inst.state === "running"
-                                ? "运行中"
-                                : (inst.state ?? "未知")}
-                            </Badge>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => addLinuxQqSlot(group, inst)}
-                            >
-                              <Plus />
-                              加入分栏
-                            </Button>
-                          </CardContent>
-                        </Card>
-                      ))
-                    )}
+                              const isNapcat = row.kind === "napcat"
+                              const title =
+                                row.inst.displayName || row.inst.name
+                              const showSubtitle =
+                                Boolean(row.inst.displayName) &&
+                                row.inst.displayName !== row.inst.name
+                              const containerHref = buildDockerContainerHref(
+                                row.host.hostId,
+                                row.inst.name
+                              )
 
-                    {discoveredAndroids.map((dev) => (
-                      <Card key={makeAndroidSlotId(dev.serial)}>
-                        <CardHeader className="pb-2">
-                          <CardTitle className="flex items-center gap-1.5 text-sm">
-                            <Smartphone className="size-4 shrink-0" />
-                            <span className="truncate">{dev.displayName}</span>
-                          </CardTitle>
-                          <CardDescription className="font-mono text-xs">
-                            {dev.serial}
-                          </CardDescription>
-                        </CardHeader>
-                        <CardContent className="flex items-center justify-between gap-2 pt-0">
-                          <Badge variant="secondary">真机 ADB</Badge>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => addAndroidSlot(dev)}
-                          >
-                            <Plus />
-                            加入分栏
-                          </Button>
-                        </CardContent>
-                      </Card>
-                    ))}
+                              return (
+                                <TableRow key={row.id}>
+                                  <TableCell>
+                                    <div className="flex items-center gap-2">
+                                      {isNapcat ? (
+                                        <Bot className="size-4 shrink-0 text-muted-foreground" />
+                                      ) : (
+                                        <Monitor className="size-4 shrink-0 text-muted-foreground" />
+                                      )}
+                                      <div className="min-w-0">
+                                        <div className="truncate font-medium">
+                                          {title}
+                                        </div>
+                                        {showSubtitle ? (
+                                          <div className="truncate font-mono text-xs text-muted-foreground">
+                                            {row.inst.name}
+                                          </div>
+                                        ) : null}
+                                      </div>
+                                    </div>
+                                  </TableCell>
+                                  <TableCell className="text-muted-foreground">
+                                    {isNapcat ? "NapCat" : "Linux QQ"}
+                                  </TableCell>
+                                  <TableCell>
+                                    <Badge
+                                      variant={
+                                        row.inst.state === "running"
+                                          ? "default"
+                                          : "outline"
+                                      }
+                                    >
+                                      {row.inst.state === "running"
+                                        ? "运行中"
+                                        : (row.inst.state ?? "未知")}
+                                    </Badge>
+                                  </TableCell>
+                                  <TableCell>
+                                    <a
+                                      href={containerHref}
+                                      aria-label={`查看 ${group.label} 的 ${row.inst.name} 容器`}
+                                      title={row.inst.name}
+                                      className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                                    >
+                                      <span>查看容器</span>
+                                      <ExternalLink className="size-3 shrink-0" />
+                                    </a>
+                                  </TableCell>
+                                  <TableCell className="text-right">
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={() =>
+                                        isNapcat
+                                          ? addNapcatSlot(row.host, row.inst)
+                                          : addLinuxQqSlot(row.host, row.inst)
+                                      }
+                                    >
+                                      <Plus />
+                                      加入分栏
+                                    </Button>
+                                  </TableCell>
+                                </TableRow>
+                              )
+                            })}
+                          </Fragment>
+                        ))}
+                      </TableBody>
+                    </Table>
                   </div>
                 ) : null}
               </div>
