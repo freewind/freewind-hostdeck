@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
+import { DatabaseSync } from "node:sqlite"
 import {
   LinuxQqClipboardBodySchema,
   LinuxQqCreateBodySchema,
@@ -15,14 +16,11 @@ import { buildLinuxQqVncWsUrl, setActiveHostId } from "@shared/client-api"
 import { LOCAL_HOST_ID } from "@shared/hosts"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import {
-  type AtspiStaticToken,
   computeHistoryFingerprint,
-  extractIncrementalPrefix,
-  extractNewLivePrefix,
+  dedupeMessagesByMsgId,
   indexMessagesOldestFirst,
-  mergeOverlappingPages,
   normalizeLiveMessages,
-  parseHistoryTokens,
+  normalizeModalMessages,
 } from "./atspi"
 import { cropPngRect, pngToDataUrl } from "./png-crop"
 import { LinuxQqStore } from "./store"
@@ -63,7 +61,169 @@ describe("LinuxQqStore", () => {
     expect(store.getAllMeta().size).toBe(0)
   })
 
-  it("archives history messages idempotently and supports incremental append with duplicates", () => {
+  it("migrates legacy table without msg_id column and preserves existing rows", () => {
+    const dbFile = createTempDb()
+    const raw = new DatabaseSync(dbFile)
+    raw.exec(`
+      CREATE TABLE linux_qq_messages (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        instance_name TEXT NOT NULL,
+        chat_name TEXT NOT NULL,
+        msg_date TEXT NOT NULL,
+        msg_time TEXT NOT NULL,
+        sender TEXT NOT NULL,
+        content TEXT NOT NULL,
+        fingerprint TEXT NOT NULL,
+        occurrence INTEGER NOT NULL DEFAULT 0,
+        seq INTEGER NOT NULL DEFAULT 0,
+        captured_at INTEGER NOT NULL,
+        UNIQUE(instance_name, chat_name, fingerprint, occurrence)
+      );
+      INSERT INTO linux_qq_messages (
+        instance_name, chat_name, msg_date, msg_time, sender,
+        content, fingerprint, occurrence, seq, captured_at
+      ) VALUES (
+        'linux-qq-1', 'Freewind', '2026/12/30', '12:04', '任我行行行',
+        '再发一句', 'fp-old-1', 0, 5, 1000
+      );
+    `)
+    raw.close()
+
+    const store = new LinuxQqStore(dbFile)
+    const list = store.listMessages("linux-qq-1", {
+      chatName: "Freewind",
+      limit: 20,
+      offset: 0,
+    })
+    expect(list.total).toBe(1)
+    expect(list.items[0]?.content).toBe("再发一句")
+
+    const legacy = store.getLegacyMessagesWithoutId("linux-qq-1", "Freewind")
+    expect(legacy).toHaveLength(1)
+    expect(
+      store.attachMsgIds("linux-qq-1", "Freewind", [
+        { rowId: legacy[0]?.rowId ?? 0, msgId: "7725068144490732636" },
+      ])
+    ).toBe(1)
+    expect(
+      store.getExistingMsgIds("linux-qq-1", "Freewind", ["7725068144490732636"])
+    ).toEqual(new Set(["7725068144490732636"]))
+    expect(
+      store.getLegacyMessagesWithoutId("linux-qq-1", "Freewind")
+    ).toHaveLength(0)
+  })
+
+  it("deduplicates by opaque msg_id set membership even when IDs decrease", () => {
+    const store = new LinuxQqStore(createTempDb())
+    // 模拟真实 QQ 批次中 msg_id 递减（...648 -> ...645 -> ...642）
+    const modal = normalizeModalMessages([
+      {
+        msgId: "7725068144490732642",
+        msgDate: "2026/12/30",
+        msgTime: "12:00",
+        sender: "任我行行行",
+        content: "345345",
+      },
+      {
+        msgId: "7725068144490732645",
+        msgDate: "2026/12/30",
+        msgTime: "12:00",
+        sender: "任我行行行",
+        content: "你好333",
+      },
+      {
+        msgId: "7725068144490732648",
+        msgDate: "2026/12/30",
+        msgTime: "07:10",
+        sender: "任我行行行",
+        content: "你好",
+      },
+    ])
+
+    const r1 = store.insertMessages(
+      "linux-qq-1",
+      "Freewind",
+      indexMessagesOldestFirst(modal, new Map(), 0),
+      { mode: "backfill", reachedEnd: true }
+    )
+    expect(r1.inserted).toBe(3)
+    expect(r1.total).toBe(3)
+
+    // 再来两条文本完全相同但 msg_id 不同的消息，且其中一条 id 比最旧的还小
+    const incoming = normalizeModalMessages([
+      {
+        msgId: "7725068144490732600",
+        msgDate: "2026/12/30",
+        msgTime: "12:10",
+        sender: "任我行行行",
+        content: "你好",
+      },
+      {
+        msgId: "7725068144490732601",
+        msgDate: "2026/12/30",
+        msgTime: "12:10",
+        sender: "任我行行行",
+        content: "你好",
+      },
+      {
+        msgId: "7725068144490732642",
+        msgDate: "2026/12/30",
+        msgTime: "12:00",
+        sender: "任我行行行",
+        content: "345345",
+      },
+      {
+        msgId: "7725068144490732648",
+        msgDate: "2026/12/30",
+        msgTime: "07:10",
+        sender: "任我行行行",
+        content: "你好",
+      },
+    ])
+
+    const existingIds = store.getExistingMsgIds(
+      "linux-qq-1",
+      "Freewind",
+      incoming.map((m) => m.msgId)
+    )
+    const d1 = dedupeMessagesByMsgId(incoming, existingIds)
+    expect(d1.matchedAnchor).toBe(true)
+    expect(d1.toInsert.map((m) => m.msgId)).toEqual([
+      "7725068144490732600",
+      "7725068144490732601",
+    ])
+
+    const r2 = store.insertMessages(
+      "linux-qq-1",
+      "Freewind",
+      indexMessagesOldestFirst(
+        d1.toInsert,
+        store.getFingerprintCounts(
+          "linux-qq-1",
+          "Freewind",
+          d1.toInsert.map((m) => m.fingerprint)
+        ),
+        store.getMaxSeq("linux-qq-1", "Freewind")
+      ),
+      { mode: "incremental", reachedEnd: false }
+    )
+    expect(r2.inserted).toBe(2)
+    expect(r2.total).toBe(5)
+
+    // 同一批再同步一次必须新增 0 条
+    const d2 = dedupeMessagesByMsgId(
+      incoming,
+      store.getExistingMsgIds(
+        "linux-qq-1",
+        "Freewind",
+        incoming.map((m) => m.msgId)
+      )
+    )
+    expect(d2.matchedAnchor).toBe(true)
+    expect(d2.toInsert).toHaveLength(0)
+  })
+
+  it("backfills msg_id onto legacy rows (including duplicate text and grouped time drift) without duplicating", () => {
     const store = new LinuxQqStore(createTempDb())
     const mk = (
       msgDate: string,
@@ -71,6 +231,7 @@ describe("LinuxQqStore", () => {
       sender: string,
       content: string
     ) => ({
+      msgId: "",
       msgDate,
       msgTime,
       sender,
@@ -83,124 +244,85 @@ describe("LinuxQqStore", () => {
       }),
     })
 
-    // 首次全量同步（最新在前）
-    const initial = [
-      mk("2026/12/30", "12:10", "任我行行行", "你好"),
-      mk("2026/12/30", "12:10", "任我行行行", "你好"),
+    const existing = [
+      mk("2026/12/30", "13:01", "任我行行行", "再来一个"),
+      mk("2026/12/30", "13:01", "任我行行行", "再来一个"),
       mk("2026/12/30", "12:04", "任我行行行", "再发一句"),
     ]
-    const indexed1 = indexMessagesOldestFirst(initial, new Map(), 0)
-    const r1 = store.insertMessages("linux-qq-1", "Freewind", indexed1, {
-      mode: "backfill",
-      reachedEnd: true,
-    })
-    expect(r1.inserted).toBe(3)
-    expect(r1.skipped).toBe(0)
-    expect(r1.total).toBe(3)
-
-    // 重复全量同步必须幂等跳过
-    const r2 = store.insertMessages("linux-qq-1", "Freewind", indexed1, {
-      mode: "backfill",
-      reachedEnd: true,
-    })
-    expect(r2.inserted).toBe(0)
-    expect(r2.skipped).toBe(3)
-    expect(r2.total).toBe(3)
-
-    // 同一分钟再新增第 3 条相同的「你好」
-    const latest = [mk("2026/12/30", "12:10", "任我行行行", "你好"), ...initial]
-    const known = store.getNewestFingerprints("linux-qq-1", "Freewind", 40)
-    const { prefix, matchedAnchor } = extractIncrementalPrefix(latest, known)
-    expect(matchedAnchor).toBe(true)
-    expect(prefix).toHaveLength(1)
-
-    const counts = store.getFingerprintCounts(
+    store.insertMessages(
       "linux-qq-1",
       "Freewind",
-      prefix.map((m) => m.fingerprint)
+      indexMessagesOldestFirst(existing, new Map(), 0),
+      { mode: "backfill", reachedEnd: true }
     )
-    const indexed3 = indexMessagesOldestFirst(
-      prefix,
-      counts,
-      store.getMaxSeq("linux-qq-1", "Freewind")
-    )
-    const r3 = store.insertMessages("linux-qq-1", "Freewind", indexed3, {
-      mode: "incremental",
-      reachedEnd: false,
-    })
-    expect(r3.inserted).toBe(1)
-    expect(r3.total).toBe(4)
 
-    const list = store.listMessages("linux-qq-1", {
-      chatName: "Freewind",
-      q: "再发",
-      limit: 20,
-      offset: 0,
-    })
-    expect(list.total).toBe(1)
-    expect(list.items[0]?.content).toBe("再发一句")
-
-    const states = store.listSyncStates("linux-qq-1")
-    expect(states).toHaveLength(1)
-    expect(states[0]?.reachedEnd).toBe(true)
-    expect(states[0]?.totalCount).toBe(4)
-  })
-})
-
-describe("AT-SPI history parser", () => {
-  const tok = (text: string, x: number, y: number): AtspiStaticToken => ({
-    text,
-    x,
-    y,
-    w: Math.max(8, text.length * 8),
-    h: 16,
-  })
-
-  it("joins single-char static nodes and carries date across scrolled pages", () => {
-    const page1: AtspiStaticToken[] = [
-      tok("全部", 100, 80),
-      tok("图片/视频", 160, 80),
-      tok("2026/12/30", 120, 140),
-      tok("任我行行行", 100, 180),
-      tok("12:10", 300, 180),
-      tok("h", 100, 206),
-      tok("e", 108, 206),
-      tok("l", 116, 206),
-      tok("l", 124, 206),
-      tok("o", 132, 206),
-      tok("任我行行行", 100, 240),
-      tok("12:04", 300, 240),
-      tok("再", 100, 266),
-      tok("发", 114, 266),
-      tok("一", 128, 266),
-      tok("句", 142, 266),
-    ]
-    const page2: AtspiStaticToken[] = [
-      // 翻页后顶部日期头滚出屏幕，沿用 page1 的最后日期
-      tok("任我行行行", 100, 140),
-      tok("12:04", 300, 140),
-      tok("再", 100, 166),
-      tok("发", 114, 166),
-      tok("一", 128, 166),
-      tok("句", 142, 166),
-      tok("任我行行行", 100, 200),
-      tok("12:00", 300, 200),
-      tok("2", 100, 226),
-      tok("3", 108, 226),
-    ]
-
-    const p1 = parseHistoryTokens(page1)
-    const p2 = parseHistoryTokens(page2, p1[p1.length - 1]?.msgDate)
-    const merged = mergeOverlappingPages([p1, p2, p2])
-    expect(
-      merged.map((m) => `${m.msgDate} ${m.msgTime} ${m.sender}: ${m.content}`)
-    ).toMatchInlineSnapshot(`
+    const live = normalizeLiveMessages(
       [
-        "2026/12/30 12:10 任我行行行: hello",
-        "2026/12/30 12:04 任我行行行: 再发一句",
-        "2026/12/30 12:00 任我行行行: 23",
-      ]
-    `)
+        {
+          msgId: "7725068144490732636",
+          timeLabel: "12:00",
+          sender: "任我行行行",
+          content: "再发一句",
+        },
+        {
+          msgId: "7725081432438078040",
+          timeLabel: "13:01",
+          sender: "任我行行行",
+          content: "再来一个",
+        },
+        {
+          msgId: "7725082347223078790",
+          timeLabel: "",
+          sender: "任我行行行",
+          content: "再来一个",
+        },
+        {
+          msgId: "7725084053336066191",
+          timeLabel: "13:11",
+          sender: "任我行行行",
+          content: "234",
+        },
+      ],
+      new Date("2026-12-30T13:15:00+08:00")
+    )
+
+    const legacy = store.getLegacyMessagesWithoutId("linux-qq-1", "Freewind")
+    const deduped = dedupeMessagesByMsgId(live, new Set(), legacy)
+    expect(deduped.matchedAnchor).toBe(true)
+    expect(deduped.toBackfill).toHaveLength(3)
+    expect(deduped.toInsert.map((m) => `${m.msgId}:${m.content}`)).toEqual([
+      "7725084053336066191:234",
+    ])
+
+    expect(
+      store.attachMsgIds("linux-qq-1", "Freewind", deduped.toBackfill)
+    ).toBe(3)
+    const inserted = store.insertMessages(
+      "linux-qq-1",
+      "Freewind",
+      indexMessagesOldestFirst(
+        deduped.toInsert,
+        new Map(),
+        store.getMaxSeq("linux-qq-1", "Freewind")
+      ),
+      { mode: "incremental", reachedEnd: false }
+    )
+    expect(inserted.inserted).toBe(1)
+    expect(inserted.total).toBe(4)
+
+    // 再次同步完全幂等
+    const second = dedupeMessagesByMsgId(
+      live,
+      store.getExistingMsgIds(
+        "linux-qq-1",
+        "Freewind",
+        live.map((m) => m.msgId)
+      ),
+      store.getLegacyMessagesWithoutId("linux-qq-1", "Freewind")
+    )
+    expect(second.toInsert).toHaveLength(0)
+    expect(second.toBackfill).toHaveLength(0)
+    expect(second.matchedAnchor).toBe(true)
   })
 })
 
@@ -346,88 +468,5 @@ describe("linux-qq schemas", () => {
     expect(
       cropPngRect(Buffer.from("not-a-png"), { x: 0, y: 0, w: 1, h: 1 })
     ).toBeNull()
-  })
-
-  it("extracts only newly sent live messages even with grouped time drift", () => {
-    const store = new LinuxQqStore(createTempDb())
-    const mk = (
-      msgDate: string,
-      msgTime: string,
-      sender: string,
-      content: string
-    ) => ({
-      msgDate,
-      msgTime,
-      sender,
-      content,
-      fingerprint: computeHistoryFingerprint({
-        msgDate,
-        msgTime,
-        sender,
-        content,
-      }),
-    })
-
-    // 模拟「聊天记录」弹窗先前归档的数据（含 12:04 精确分钟）
-    const existing = [
-      mk("2026/12/30", "12:45", "任我行行行", "33"),
-      mk("2026/12/30", "12:39", "任我行行行", "你好"),
-      mk("2026/12/30", "12:10", "任我行行行", "hello"),
-      mk("2026/12/30", "12:04", "任我行行行", "再发一句"),
-    ]
-    store.insertMessages(
-      "linux-qq-1",
-      "Freewind",
-      indexMessagesOldestFirst(existing, new Map(), 0),
-      { mode: "backfill", reachedEnd: true }
-    )
-
-    // 模拟主窗口实时「消息列表」：12:00 折叠了后续时间，末尾新增两条相同的「再来一个」
-    const live = normalizeLiveMessages(
-      [
-        { timeLabel: "12:00", sender: "任我行行行", content: "再发一句" },
-        { timeLabel: "12:10", sender: "任我行行行", content: "hello" },
-        { timeLabel: "12:39", sender: "任我行行行", content: "你好" },
-        { timeLabel: "12:45", sender: "任我行行行", content: "33" },
-        { timeLabel: "13:01", sender: "任我行行行", content: "再来一个" },
-        { timeLabel: "", sender: "任我行行行", content: "再来一个" },
-      ],
-      new Date("2026-12-30T13:05:00+08:00")
-    )
-
-    const known = store.getNewestMessages("linux-qq-1", "Freewind", 40)
-    const { prefix, matchedAnchor } = extractNewLivePrefix(live, known)
-    expect(matchedAnchor).toBe(true)
-    expect(
-      prefix.map((m) => `${m.msgDate} ${m.msgTime} ${m.sender}: ${m.content}`)
-    ).toEqual([
-      "2026/12/30 13:01 任我行行行: 再来一个",
-      "2026/12/30 13:01 任我行行行: 再来一个",
-    ])
-
-    // 入库后再同步一次必须幂等新增 0 条
-    const counts = store.getFingerprintCounts(
-      "linux-qq-1",
-      "Freewind",
-      prefix.map((m) => m.fingerprint)
-    )
-    const firstInsert = store.insertMessages(
-      "linux-qq-1",
-      "Freewind",
-      indexMessagesOldestFirst(
-        prefix,
-        counts,
-        store.getMaxSeq("linux-qq-1", "Freewind")
-      ),
-      { mode: "incremental", reachedEnd: false }
-    )
-    expect(firstInsert.inserted).toBe(2)
-
-    const second = extractNewLivePrefix(
-      live,
-      store.getNewestMessages("linux-qq-1", "Freewind", 40)
-    )
-    expect(second.matchedAnchor).toBe(true)
-    expect(second.prefix).toHaveLength(0)
   })
 })

@@ -47,12 +47,10 @@ import {
   type AtspiSearchPayload,
   type AtspiSendPayload,
   type AtspiSessionsPayload,
-  extractNewLivePrefix,
+  dedupeMessagesByMsgId,
   indexMessagesOldestFirst,
-  mergeOverlappingPages,
   normalizeLiveMessages,
-  type ParsedHistoryMessage,
-  parseHistoryTokens,
+  normalizeModalMessages,
 } from "./atspi"
 import { cropPngRect, pngToDataUrl } from "./png-crop"
 import {
@@ -1441,97 +1439,12 @@ export const syncLinuxQqHistory = async (
 
     const chatName = raw.chatName
     const durationMs = Math.round(performance.now() - started)
+    const isLive = raw.source === "live"
+    const normalizedNewestFirst = isLive
+      ? normalizeLiveMessages(raw.liveMessages ?? [])
+      : normalizeModalMessages(raw.modalMessages ?? [])
 
-    if (raw.source === "live") {
-      const mergedNewestFirst = normalizeLiveMessages(raw.liveMessages ?? [])
-      if (mergedNewestFirst.length === 0) {
-        await reportLinuxQqAnomaly({
-          name,
-          event: "linux_qq_screen_unexpected",
-          level: "warn",
-          ...(traceId ? { traceId } : {}),
-          durationMs,
-          extra: {
-            command: "history_sync",
-            source: "live",
-            mode: body.mode,
-            chat_name: chatName,
-            parsed: 0,
-            queue_wait_ms: queueWaitMs,
-          },
-        })
-      }
-
-      const knownNewest = store.getNewestMessages(name, chatName, 40)
-      const { prefix, matchedAnchor } = extractNewLivePrefix(
-        mergedNewestFirst,
-        knownNewest
-      )
-      const baseOccurrence = matchedAnchor
-        ? store.getFingerprintCounts(
-            name,
-            chatName,
-            prefix.map((m) => m.fingerprint)
-          )
-        : new Map<string, number>()
-      const maxSeq = store.getMaxSeq(name, chatName)
-      const indexed = indexMessagesOldestFirst(prefix, baseOccurrence, maxSeq)
-      const stats = store.insertMessages(name, chatName, indexed, {
-        mode: body.mode,
-        reachedEnd: false,
-      })
-      logLinuxQqOp({
-        message: "linux_qq_history_sync",
-        ...(traceId ? { traceId } : {}),
-        durationMs,
-        budgetMs: LOG_BUDGET_MS.historyIncremental,
-        extra: {
-          instance: name,
-          chat_name: chatName,
-          source: "live",
-          mode: body.mode,
-          inserted: stats.inserted,
-          skipped: stats.skipped,
-          parsed: mergedNewestFirst.length,
-          total: stats.total,
-          scrolls: 0,
-          reached_end: false,
-          closed_modal: false,
-          reused_modal: false,
-          matched_anchor: matchedAnchor,
-          queue_wait_ms: queueWaitMs,
-          ...(raw.timingsMs ? { timings_ms: raw.timingsMs } : {}),
-        },
-      })
-      return {
-        chatName,
-        mode: body.mode,
-        inserted: stats.inserted,
-        skipped: stats.skipped,
-        parsed: mergedNewestFirst.length,
-        total: stats.total,
-        scrolls: 0,
-        reachedEnd: false,
-        closedModal: false,
-        matchedAnchor,
-        syncedAt: stats.syncedAt,
-      }
-    }
-
-    let lastSeenDate = ""
-    const parsedPages: ParsedHistoryMessage[][] = []
-    for (const pageTokens of raw.pages) {
-      const parsed = parseHistoryTokens(pageTokens, lastSeenDate)
-      if (parsed.length > 0) {
-        parsedPages.push(parsed)
-        const last = parsed[parsed.length - 1]
-        if (last?.msgDate) lastSeenDate = last.msgDate
-      }
-    }
-
-    const mergedNewestFirst = mergeOverlappingPages(parsedPages)
-
-    if (raw.pages.length === 0 || mergedNewestFirst.length === 0) {
+    if (normalizedNewestFirst.length === 0) {
       await reportLinuxQqAnomaly({
         name,
         event: "linux_qq_screen_unexpected",
@@ -1540,11 +1453,10 @@ export const syncLinuxQqHistory = async (
         durationMs,
         extra: {
           command: "history_sync",
-          source: "modal",
+          source: raw.source,
           mode: body.mode,
           chat_name: chatName,
-          raw_pages: raw.pages.length,
-          parsed: mergedNewestFirst.length,
+          parsed: 0,
           scrolls: raw.scrolls,
           closed_modal: raw.closedModal,
           queue_wait_ms: queueWaitMs,
@@ -1552,35 +1464,65 @@ export const syncLinuxQqHistory = async (
       })
     }
 
-    const maxSeq = store.getMaxSeq(name, chatName)
-    const indexed = indexMessagesOldestFirst(
-      mergedNewestFirst,
-      new Map<string, number>(),
-      maxSeq
+    const incomingMsgIds = normalizedNewestFirst
+      .map((m) => m.msgId)
+      .filter(Boolean)
+    const existingMsgIds = store.getExistingMsgIds(
+      name,
+      chatName,
+      incomingMsgIds
     )
+    const legacyRows = store.getLegacyMessagesWithoutId(
+      name,
+      chatName,
+      isLive ? 80 : 1000
+    )
+    const { toInsert, toBackfill, matchedAnchor } = dedupeMessagesByMsgId(
+      normalizedNewestFirst,
+      existingMsgIds,
+      legacyRows
+    )
+    const backfilledIds = store.attachMsgIds(name, chatName, toBackfill)
+
+    const baseOccurrence =
+      toInsert.length > 0
+        ? store.getFingerprintCounts(
+            name,
+            chatName,
+            toInsert.map((m) => m.fingerprint)
+          )
+        : new Map<string, number>()
+    const maxSeq = store.getMaxSeq(name, chatName)
+    const indexed = indexMessagesOldestFirst(toInsert, baseOccurrence, maxSeq)
     const stats = store.insertMessages(name, chatName, indexed, {
       mode: body.mode,
       reachedEnd: raw.reachedEnd,
     })
+    const skippedTotal = normalizedNewestFirst.length - stats.inserted
     logLinuxQqOp({
       message: "linux_qq_history_sync",
       ...(traceId ? { traceId } : {}),
       durationMs,
-      budgetMs: LOG_BUDGET_MS.historyBackfill,
+      budgetMs: isLive
+        ? LOG_BUDGET_MS.historyIncremental
+        : LOG_BUDGET_MS.historyBackfill,
       extra: {
         instance: name,
         chat_name: chatName,
-        source: "modal",
+        source: raw.source,
+        dedup_mode: "msg_id",
         mode: body.mode,
         inserted: stats.inserted,
-        skipped: stats.skipped,
-        parsed: mergedNewestFirst.length,
+        skipped: skippedTotal,
+        backfilled_ids: backfilledIds,
+        with_msg_id: incomingMsgIds.length,
+        parsed: normalizedNewestFirst.length,
         total: stats.total,
         scrolls: raw.scrolls,
         reached_end: raw.reachedEnd,
         closed_modal: raw.closedModal,
         reused_modal: raw.reusedModal ?? false,
-        matched_anchor: false,
+        matched_anchor: matchedAnchor,
         queue_wait_ms: queueWaitMs,
         ...(raw.timingsMs ? { timings_ms: raw.timingsMs } : {}),
       },
@@ -1589,13 +1531,13 @@ export const syncLinuxQqHistory = async (
       chatName,
       mode: body.mode,
       inserted: stats.inserted,
-      skipped: stats.skipped,
-      parsed: mergedNewestFirst.length,
+      skipped: skippedTotal,
+      parsed: normalizedNewestFirst.length,
       total: stats.total,
       scrolls: raw.scrolls,
       reachedEnd: raw.reachedEnd,
       closedModal: raw.closedModal,
-      matchedAnchor: false,
+      matchedAnchor,
       syncedAt: stats.syncedAt,
     }
   })

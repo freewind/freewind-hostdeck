@@ -26,6 +26,7 @@ const SCHEMA = `
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     instance_name TEXT NOT NULL,
     chat_name TEXT NOT NULL,
+    msg_id TEXT,
     msg_date TEXT NOT NULL,
     msg_time TEXT NOT NULL,
     sender TEXT NOT NULL,
@@ -111,6 +112,21 @@ export class LinuxQqStore {
     this.db = new DatabaseSync(dbFile, { timeout: 5000 })
     this.db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;")
     this.db.exec(SCHEMA)
+    this.migrateMessagesTable()
+  }
+
+  private migrateMessagesTable(): void {
+    const columns = this.db
+      .prepare("PRAGMA table_info(linux_qq_messages)")
+      .all() as Array<{ name: string }>
+    if (!columns.some((col) => col.name === "msg_id")) {
+      this.db.exec("ALTER TABLE linux_qq_messages ADD COLUMN msg_id TEXT;")
+    }
+    this.db.exec(
+      `CREATE UNIQUE INDEX IF NOT EXISTS idx_linux_qq_messages_msg_id
+       ON linux_qq_messages (instance_name, chat_name, msg_id)
+       WHERE msg_id IS NOT NULL AND msg_id != '';`
+    )
   }
 
   getAllMeta(): Map<string, LinuxQqMetaRecord> {
@@ -246,6 +262,98 @@ export class LinuxQqStore {
     return counts
   }
 
+  getExistingMsgIds(
+    instanceName: string,
+    chatName: string,
+    msgIds: string[]
+  ): Set<string> {
+    const existing = new Set<string>()
+    const unique = [...new Set(msgIds.filter(Boolean))]
+    if (unique.length === 0) return existing
+    const chunkSize = 200
+    for (let i = 0; i < unique.length; i += chunkSize) {
+      const chunk = unique.slice(i, i + chunkSize)
+      const placeholders = chunk.map(() => "?").join(", ")
+      const rows = this.db
+        .prepare(
+          `SELECT msg_id FROM linux_qq_messages
+           WHERE instance_name = ? AND chat_name = ? AND msg_id IN (${placeholders})`
+        )
+        .all(instanceName, chatName, ...chunk) as Array<{ msg_id: string }>
+      for (const row of rows) {
+        if (row.msg_id) existing.add(row.msg_id)
+      }
+    }
+    return existing
+  }
+
+  getLegacyMessagesWithoutId(
+    instanceName: string,
+    chatName: string,
+    limit = 200
+  ): Array<{
+    rowId: number
+    msgDate: string
+    msgTime: string
+    sender: string
+    content: string
+    fingerprint: string
+  }> {
+    const rows = this.db
+      .prepare(
+        `SELECT id, msg_date, msg_time, sender, content, fingerprint
+         FROM linux_qq_messages
+         WHERE instance_name = ? AND chat_name = ?
+           AND (msg_id IS NULL OR msg_id = '')
+         ORDER BY msg_date DESC, msg_time DESC, seq DESC
+         LIMIT ?`
+      )
+      .all(instanceName, chatName, limit) as Array<{
+      id: number
+      msg_date: string
+      msg_time: string
+      sender: string
+      content: string
+      fingerprint: string
+    }>
+    return rows.map((row) => ({
+      rowId: row.id,
+      msgDate: row.msg_date,
+      msgTime: row.msg_time,
+      sender: row.sender,
+      content: row.content,
+      fingerprint: row.fingerprint,
+    }))
+  }
+
+  attachMsgIds(
+    instanceName: string,
+    chatName: string,
+    pairs: Array<{ rowId: number; msgId: string }>
+  ): number {
+    if (pairs.length === 0) return 0
+    const stmt = this.db.prepare(
+      `UPDATE OR IGNORE linux_qq_messages
+       SET msg_id = ?
+       WHERE id = ? AND instance_name = ? AND chat_name = ?
+         AND (msg_id IS NULL OR msg_id = '')`
+    )
+    let updated = 0
+    this.db.exec("BEGIN")
+    try {
+      for (const pair of pairs) {
+        if (!pair.msgId) continue
+        const res = stmt.run(pair.msgId, pair.rowId, instanceName, chatName)
+        if (Number(res.changes) > 0) updated += 1
+      }
+      this.db.exec("COMMIT")
+      return updated
+    } catch (error) {
+      this.db.exec("ROLLBACK")
+      throw error
+    }
+  }
+
   insertMessages(
     instanceName: string,
     chatName: string,
@@ -257,9 +365,9 @@ export class LinuxQqStore {
     let skipped = 0
     const insertStmt = this.db.prepare(
       `INSERT OR IGNORE INTO linux_qq_messages (
-         instance_name, chat_name, msg_date, msg_time, sender,
+         instance_name, chat_name, msg_id, msg_date, msg_time, sender,
          content, fingerprint, occurrence, seq, captured_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
 
     this.db.exec("BEGIN")
@@ -268,6 +376,7 @@ export class LinuxQqStore {
         const res = insertStmt.run(
           instanceName,
           chatName,
+          msg.msgId || null,
           msg.msgDate,
           msg.msgTime,
           msg.sender,
