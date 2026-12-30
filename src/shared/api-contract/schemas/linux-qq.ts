@@ -290,6 +290,7 @@ export const LinuxQqHistoryQuerySchema = z.object({
 
 export const LinuxQqHistoryResponseSchema = z.object({
   chatName: z.string().nullable(),
+  selfName: z.string().nullable(),
   chats: z.array(LinuxQqHistorySyncStateSchema),
   avatars: z.record(z.string(), z.string()),
   total: z.number().int(),

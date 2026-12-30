@@ -14,6 +14,7 @@ const SCHEMA = `
   CREATE TABLE IF NOT EXISTS linux_qq_instances (
     name TEXT PRIMARY KEY,
     display_name TEXT NOT NULL DEFAULT '',
+    self_name TEXT NOT NULL DEFAULT '',
     ai_persona_id TEXT NOT NULL DEFAULT '',
     ai_provider_id TEXT NOT NULL DEFAULT '',
     ai_model_id TEXT NOT NULL DEFAULT '',
@@ -63,6 +64,7 @@ const SCHEMA = `
 export type LinuxQqMetaRecord = {
   name: string
   displayName: string
+  selfName: string
   aiPersonaId: string
   aiProviderId: string
   aiModelId: string
@@ -74,6 +76,7 @@ export type LinuxQqMetaRecord = {
 const EMPTY_META = (name: string): LinuxQqMetaRecord => ({
   name,
   displayName: "",
+  selfName: "",
   aiPersonaId: "",
   aiProviderId: "",
   aiModelId: "",
@@ -85,6 +88,7 @@ const EMPTY_META = (name: string): LinuxQqMetaRecord => ({
 type RawRow = {
   name: string
   display_name: string
+  self_name: string
   ai_persona_id: string
   ai_provider_id: string
   ai_model_id: string
@@ -96,6 +100,7 @@ type RawRow = {
 const toRecord = (row: RawRow): LinuxQqMetaRecord => ({
   name: row.name,
   displayName: row.display_name,
+  selfName: row.self_name,
   aiPersonaId: row.ai_persona_id,
   aiProviderId: row.ai_provider_id,
   aiModelId: row.ai_model_id,
@@ -112,7 +117,19 @@ export class LinuxQqStore {
     this.db = new DatabaseSync(dbFile, { timeout: 5000 })
     this.db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;")
     this.db.exec(SCHEMA)
+    this.migrateInstancesTable()
     this.migrateMessagesTable()
+  }
+
+  private migrateInstancesTable(): void {
+    const columns = this.db
+      .prepare("PRAGMA table_info(linux_qq_instances)")
+      .all() as Array<{ name: string }>
+    if (!columns.some((col) => col.name === "self_name")) {
+      this.db.exec(
+        "ALTER TABLE linux_qq_instances ADD COLUMN self_name TEXT NOT NULL DEFAULT '';"
+      )
+    }
   }
 
   private migrateMessagesTable(): void {
@@ -175,6 +192,21 @@ export class LinuxQqStore {
         now
       )
     return this.getMeta(name)
+  }
+
+  setSelfName(name: string, selfName: string): void {
+    const trimmed = selfName.trim()
+    if (!trimmed) return
+    const now = Date.now()
+    this.db
+      .prepare(
+        `INSERT INTO linux_qq_instances (name, self_name, updated_at)
+         VALUES (?, ?, ?)
+         ON CONFLICT(name) DO UPDATE SET
+           self_name = excluded.self_name,
+           updated_at = excluded.updated_at`
+      )
+      .run(name, trimmed, now)
   }
 
   deleteMeta(name: string): void {

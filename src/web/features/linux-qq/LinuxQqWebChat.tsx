@@ -140,7 +140,7 @@ const QqAvatar = ({
   )
 }
 
-/** 网页版 QQ（纯 HostDeck AT-SPI + SQLite + AI API 驱动，验证全链路接口可用）。 */
+/** 网页版 QQ（纯 HostDeck API 驱动，验证全链路接口可用）。 */
 export const LinuxQqWebChat = ({
   instance,
   onOpenVnc,
@@ -209,6 +209,8 @@ export const LinuxQqWebChat = ({
   })
 
   const chatName = effectiveChat || historyQuery.data?.chatName || ""
+  const resolvedSelfName = selfName || historyQuery.data?.selfName || null
+  const isOfflineArchive = !running || sessionsData?.stage === "login"
   const syncStates = historyQuery.data?.chats ?? []
   const currentSyncState = syncStates.find((item) => item.chatName === chatName)
 
@@ -490,7 +492,7 @@ export const LinuxQqWebChat = ({
         <Alert>
           <AlertTitle className="flex flex-wrap items-center gap-2 text-xs">
             <span>
-              容器 {instance.name} 当前未运行（仅可浏览本地 SQLite 归档）
+              容器 {instance.name} 当前未运行（当前仅可浏览历史存档，只读）
             </span>
             <Button
               size="sm"
@@ -511,7 +513,7 @@ export const LinuxQqWebChat = ({
       ) : sessionsData?.stage === "login" ? (
         <Alert>
           <AlertTitle className="flex flex-wrap items-center gap-2 text-xs">
-            <span>官方 Linux QQ 当前停在登录页</span>
+            <span>官方 Linux QQ 当前未登录（停在登录页）</span>
             <Button
               size="sm"
               variant="outline"
@@ -523,8 +525,7 @@ export const LinuxQqWebChat = ({
           </AlertTitle>
           <AlertDescription className="text-xs">
             请先在「容器画面 /
-            VNC」完成扫码或密码登录，完成后回到此页即可直接通过 API
-            搜索、同步和收发消息。
+            VNC」完成扫码或密码登录。登录前无法实时收发消息，下方仅显示已保存的历史存档。
           </AlertDescription>
         </Alert>
       ) : null}
@@ -601,12 +602,12 @@ export const LinuxQqWebChat = ({
             </Button>
           </div>
 
-          {/* AT-SPI 搜索栏 */}
+          {/* 搜索栏 */}
           <div className="flex flex-col gap-2 border-b p-2.5">
             <div className="flex items-center gap-1.5">
               <Input
                 value={searchInput}
-                placeholder="搜联系人或群（AT-SPI）..."
+                placeholder="搜联系人或群..."
                 className="min-w-0 flex-1 bg-background"
                 onChange={(e) => {
                   setSearchInput(e.target.value)
@@ -669,10 +670,10 @@ export const LinuxQqWebChat = ({
             ) : null}
           </div>
 
-          {/* 最近会话 & 本地归档列表 */}
+          {/* 实时会话 & 历史存档列表 */}
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
             <div className="px-3 py-1.5 text-[11px] font-medium text-muted-foreground">
-              最近会话（AT-SPI）
+              实时最近会话
             </div>
             {sessionsQuery.isPending && running ? (
               <p className="px-3 py-2 text-xs text-muted-foreground">
@@ -684,7 +685,11 @@ export const LinuxQqWebChat = ({
               </p>
             ) : (sessionsData?.sessions.length ?? 0) === 0 ? (
               <p className="px-3 py-2 text-xs text-muted-foreground">
-                {running ? "暂无可见最近会话，可尝试上方搜索" : "容器未运行"}
+                {!running
+                  ? "容器未运行"
+                  : sessionsData?.stage === "login"
+                    ? "当前未登录，登录后显示实时会话"
+                    : "暂无可见最近会话，可尝试上方搜索"}
               </p>
             ) : (
               <ul className="flex flex-col">
@@ -742,7 +747,7 @@ export const LinuxQqWebChat = ({
               <>
                 <Separator className="my-1" />
                 <div className="px-3 py-1.5 text-[11px] font-medium text-muted-foreground">
-                  本地已归档（SQLite）
+                  历史存档（离线可读）
                 </div>
                 <ul className="flex flex-col">
                   {archivedOnlyChats.map((chat) => {
@@ -808,10 +813,19 @@ export const LinuxQqWebChat = ({
                   sizeClass="size-8"
                 />
                 <div className="min-w-0">
-                  <h2 className="truncate text-sm font-semibold">{chatName}</h2>
+                  <div className="flex items-center gap-1.5">
+                    <h2 className="truncate text-sm font-semibold">
+                      {chatName}
+                    </h2>
+                    {isOfflineArchive ? (
+                      <Badge variant="outline" className="shrink-0">
+                        离线存档（只读）
+                      </Badge>
+                    ) : null}
+                  </div>
                   <p className="text-[11px] text-muted-foreground">
                     {currentSyncState
-                      ? `已归档 ${currentSyncState.totalCount} 条 · 上次同步 ${formatSyncTime(currentSyncState.lastSyncAt)}${currentSyncState.reachedEnd ? " · 已达最早记录" : ""}`
+                      ? `已存档 ${currentSyncState.totalCount} 条 · 上次同步 ${formatSyncTime(currentSyncState.lastSyncAt)}${currentSyncState.reachedEnd ? " · 已达最早记录" : ""}`
                       : "尚未同步历史消息"}
                   </p>
                 </div>
@@ -896,7 +910,7 @@ export const LinuxQqWebChat = ({
                   <EmptyHeader>
                     <EmptyTitle>网页版 QQ 就绪</EmptyTitle>
                     <EmptyDescription>
-                      从左侧选择最近会话，或使用 AT-SPI 搜索任意联系人/群。
+                      从左侧选择会话，或在上方搜索联系人 / 群。
                     </EmptyDescription>
                   </EmptyHeader>
                 </Empty>
@@ -920,7 +934,7 @@ export const LinuxQqWebChat = ({
                     <EmptyDescription>
                       {inChatQuery
                         ? "尝试更换关键词，或清空搜索词查看全部记录。"
-                        : "点击「全量同步」将通过 AT-SPI 滚动官方「聊天记录」弹窗抓取入库。"}
+                        : "点击「全量同步」将从 QQ 聊天记录中抓取并保存历史消息。"}
                     </EmptyDescription>
                   </EmptyHeader>
                   {!inChatQuery && running ? (
@@ -940,7 +954,10 @@ export const LinuxQqWebChat = ({
                 {timelineMessages.map((msg, idx) => {
                   const prev = timelineMessages[idx - 1]
                   const showDate = !prev || prev.msgDate !== msg.msgDate
-                  const isSelf = Boolean(selfName && msg.sender === selfName)
+                  const isSelf = Boolean(
+                    msg.pendingSync ||
+                      (resolvedSelfName && msg.sender === resolvedSelfName)
+                  )
                   return (
                     <div key={msg.id} className="flex flex-col gap-2">
                       {showDate && msg.msgDate ? (

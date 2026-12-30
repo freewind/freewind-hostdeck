@@ -1075,6 +1075,9 @@ export const listLinuxQqSessions = async (
       throw error
     }
 
+    if (res.selfName) {
+      store.setSelfName(name, res.selfName)
+    }
     const avatarMap = store.getAvatars(name)
     const now = Date.now()
     const targets: Array<{
@@ -1549,6 +1552,7 @@ export const listLinuxQqHistory = async (
   store: LinuxQqStore = getLinuxQqStore()
 ): Promise<LinuxQqHistoryResponse> => {
   await inspectManagedContainer(name)
+  const meta = store.getMeta(name)
   const chats = store.listSyncStates(name)
   const effectiveChat = query.chatName || chats[0]?.chatName || null
   const result = store.listMessages(name, {
@@ -1564,6 +1568,7 @@ export const listLinuxQqHistory = async (
   }
   return {
     chatName: effectiveChat,
+    selfName: meta.selfName || null,
     chats,
     avatars,
     total: result.total,

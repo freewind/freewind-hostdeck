@@ -161,13 +161,13 @@ export const LinuxQqPage = ({
       <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-3 sm:p-4">
         <Alert>
           <AlertTitle className="text-xs">
-            零注入纯官方容器 · AT-SPI + SQLite 网页版
+            纯官方 Linux QQ 容器 · 网页版控制台
           </AlertTitle>
           <AlertDescription className="text-xs">
             运行官方原版 Tencent Linux QQ + 极简 Xtigervnc，无 NapCat / OneBot /
             Frida / CDP 注入，VNC 仅绑定 127.0.0.1。「网页版 QQ」全部操作均通过
-            HostDeck AT-SPI
-            API（会话读取、搜索/切换、滚动全量归档、增量同步、目标核对发送、AI
+            HostDeck
+            API（会话读取、搜索/切换、历史存档与增量同步、目标核对发送、AI
             候选草拟）完成。
           </AlertDescription>
         </Alert>

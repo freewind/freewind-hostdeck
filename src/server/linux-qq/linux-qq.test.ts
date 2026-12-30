@@ -61,6 +61,46 @@ describe("LinuxQqStore", () => {
     expect(store.getAllMeta().size).toBe(0)
   })
 
+  it("persists selfName separately and migrates legacy linux_qq_instances table", () => {
+    const dbFile = createTempDb()
+    const raw = new DatabaseSync(dbFile)
+    raw.exec(`
+      CREATE TABLE linux_qq_instances (
+        name TEXT PRIMARY KEY,
+        display_name TEXT NOT NULL DEFAULT '',
+        ai_persona_id TEXT NOT NULL DEFAULT '',
+        ai_provider_id TEXT NOT NULL DEFAULT '',
+        ai_model_id TEXT NOT NULL DEFAULT '',
+        ai_thinking_level TEXT NOT NULL DEFAULT '',
+        notes TEXT NOT NULL DEFAULT '',
+        updated_at INTEGER NOT NULL
+      );
+      INSERT INTO linux_qq_instances (name, display_name, updated_at)
+      VALUES ('linux-qq-1', '官方 QQ 1', 100);
+    `)
+    raw.close()
+
+    const store = new LinuxQqStore(dbFile)
+    expect(store.getMeta("linux-qq-1").selfName).toBe("")
+    expect(store.getMeta("linux-qq-1").displayName).toBe("官方 QQ 1")
+
+    store.setSelfName("linux-qq-1", "任我行行行")
+    expect(store.getMeta("linux-qq-1").selfName).toBe("任我行行行")
+    expect(store.getMeta("linux-qq-1").displayName).toBe("官方 QQ 1")
+
+    // 更新实例设置不会清空已记录的 selfName
+    store.upsertMeta("linux-qq-1", {
+      displayName: "主号",
+      aiPersonaId: "",
+      aiProviderId: "",
+      aiModelId: "",
+      aiThinkingLevel: "",
+      notes: "",
+    })
+    expect(store.getMeta("linux-qq-1").displayName).toBe("主号")
+    expect(store.getMeta("linux-qq-1").selfName).toBe("任我行行行")
+  })
+
   it("migrates legacy table without msg_id column and preserves existing rows", () => {
     const dbFile = createTempDb()
     const raw = new DatabaseSync(dbFile)

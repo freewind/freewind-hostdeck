@@ -88,7 +88,7 @@ export const LinuxQqHistoryPanel = ({
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex items-center gap-1.5 text-xs font-medium">
           <History className="size-3.5" />
-          <span>AT-SPI 会话与消息归档</span>
+          <span>会话与历史存档</span>
         </div>
         {sessionsQuery.data ? (
           <Badge variant="outline">
@@ -126,7 +126,7 @@ export const LinuxQqHistoryPanel = ({
       <div className="flex flex-wrap items-center gap-1.5">
         <Input
           value={searchTarget}
-          placeholder="输入联系人或群名称，通过 AT-SPI 打开..."
+          placeholder="输入联系人或群名称..."
           className="min-w-[180px] flex-1"
           onChange={(e) => setSearchTarget(e.target.value)}
           onKeyDown={(e) => {
@@ -229,7 +229,7 @@ export const LinuxQqHistoryPanel = ({
         <div className="flex flex-wrap items-center gap-1.5">
           <Input
             value={historyFilter}
-            placeholder="检索本地 SQLite 归档消息（内容或发送人）..."
+            placeholder="检索历史存档（内容或发送人）..."
             className="min-w-[180px] flex-1"
             onChange={(e) => setHistoryFilter(e.target.value)}
           />
