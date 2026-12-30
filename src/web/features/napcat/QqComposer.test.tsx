@@ -6,10 +6,13 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react"
+import {
+  QqComposer,
+  type QqComposerReplyQuote,
+  type QqEncodedImage,
+} from "@web/components/qq"
 import { useState } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import type { EncodedImageInput } from "./image-utils"
-import { QqComposer, type QqComposerReplyQuote } from "./QqComposer"
 
 afterEach(cleanup)
 
@@ -20,13 +23,13 @@ const Harness = ({
   onSend = vi.fn(),
 }: {
   initialReply?: QqComposerReplyQuote | null
-  initialImage?: EncodedImageInput | null
+  initialImage?: QqEncodedImage | null
   enableMentions?: boolean
   onSend?: () => void
 }) => {
   const [text, setText] = useState("")
   const [reply, setReply] = useState<QqComposerReplyQuote | null>(initialReply)
-  const [image, setImage] = useState<EncodedImageInput | null>(initialImage)
+  const [image, setImage] = useState<QqEncodedImage | null>(initialImage)
   const [mentions, setMentions] = useState<string[]>([])
 
   return (

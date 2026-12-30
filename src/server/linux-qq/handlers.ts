@@ -10,6 +10,7 @@ import {
   captureLinuxQqScreenPng,
   createLinuxQqInstance,
   inspectLinuxQqOcr,
+  listLinuxQqContacts,
   listLinuxQqHistory,
   listLinuxQqInstances,
   listLinuxQqSessions,
@@ -109,6 +110,14 @@ export const createLinuxQqApp = (store?: LinuxQqStore) =>
       const { name } = c.req.valid("param")
       try {
         return c.json(await listLinuxQqSessions(name), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(linuxQqRoutes.listLinuxQqContacts, async (c) => {
+      const { name } = c.req.valid("param")
+      try {
+        return c.json(await listLinuxQqContacts(name), 200)
       } catch (error) {
         return respondPublicError(c, error)
       }

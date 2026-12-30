@@ -1,45 +1,55 @@
 import { Avatar } from "@base-ui/react/avatar"
-import type { NapcatChatType } from "@shared/api-contract"
 import { cn } from "@web/lib/utils"
 import type { ReactNode } from "react"
-import {
-  getAvatarFallbackText,
-  getQqAvatarUrl,
-  type QqAvatarSize,
-} from "./avatar"
+
+export type QqAvatarSize = "sm" | "md" | "lg" | "xl"
 
 type QqAvatarProps = {
-  type: NapcatChatType
-  id?: string | null
+  src?: string | null
   name: string
-  size?: "sm" | "md" | "lg"
-  imageSize?: QqAvatarSize
+  fallbackText?: string
+  size?: QqAvatarSize
   fallbackIcon?: ReactNode
   className?: string
 }
 
-const AVATAR_SIZE_CLASS: Record<NonNullable<QqAvatarProps["size"]>, string> = {
+const AVATAR_SIZE_CLASS: Record<QqAvatarSize, string> = {
   sm: "size-6 text-[10px]",
   md: "size-7 text-xs",
   lg: "size-8 text-xs",
+  xl: "size-9 text-xs",
+}
+
+export const getQqAvatarFallbackText = (
+  name: string,
+  fallbackText?: string
+): string => {
+  const trimmedName = name.trim()
+  if (trimmedName) {
+    return Array.from(trimmedName)[0]?.toUpperCase() ?? "?"
+  }
+  const trimmedFallback = fallbackText?.trim() ?? ""
+  if (trimmedFallback) {
+    return trimmedFallback.slice(-2)
+  }
+  return "?"
 }
 
 /**
- * QQ 用户与群聊真实头像组件。
- * 基于 @base-ui/react/avatar，保留 keepMounted 以支持浏览器原生懒加载，
- * 加载中隐藏透明占位图，失败时自动展示首字或自定义图标兜底。
+ * 跨 QQ 渠道统一的头像组件。
+ * 只接收最终可展示的 `src`（qlogo URL、裁切 dataURL 或 null），
+ * 基于 @base-ui/react/avatar 保留 keepMounted 支持懒加载与失败兜底。
  */
 export const QqAvatar = ({
-  type,
-  id,
+  src,
   name,
+  fallbackText,
   size = "md",
-  imageSize = 100,
   fallbackIcon,
   className,
 }: QqAvatarProps) => {
-  const url = getQqAvatarUrl(type, id, imageSize)
-  const alt = name.trim() || id?.trim() || ""
+  const url = src?.trim() || null
+  const alt = name.trim() || fallbackText?.trim() || "QQ 头像"
 
   return (
     <Avatar.Root
@@ -51,7 +61,7 @@ export const QqAvatar = ({
       )}
     >
       <Avatar.Fallback className="inline-flex size-full items-center justify-center">
-        {fallbackIcon ?? getAvatarFallbackText(name, id)}
+        {fallbackIcon ?? getQqAvatarFallbackText(name, fallbackText)}
       </Avatar.Fallback>
       {url ? (
         <Avatar.Image

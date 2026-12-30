@@ -14,15 +14,16 @@ import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { Textarea } from "@freewind-ui/primitives/textarea"
 import type { NapcatOnlineStatusCode } from "@shared/api-contract"
 import { describeError } from "@shared/format"
+import {
+  isQqHttpImageUrl,
+  QqAvatar,
+  type QqEncodedImage,
+  readQqImageFileAsBase64,
+} from "@web/components/qq"
 import { Loader2, Upload, X } from "lucide-react"
 import { type ChangeEvent, useRef, useState } from "react"
 import { toast } from "sonner"
-import {
-  type EncodedImageInput,
-  isHttpImageUrl,
-  readImageFileAsBase64,
-} from "./image-utils"
-import { QqAvatar } from "./QqAvatar"
+import { getQqAvatarUrl } from "./avatar"
 import {
   useNapcatProfile,
   useSetNapcatOnlineStatus,
@@ -76,7 +77,7 @@ export const NapcatProfileDialog = ({
   const [noteDraft, setNoteDraft] = useState<string | null>(null)
   const [sexDraft, setSexDraft] = useState<0 | 1 | 2 | null>(null)
   const [avatarUrlInput, setAvatarUrlInput] = useState("")
-  const [avatarFile, setAvatarFile] = useState<EncodedImageInput | null>(null)
+  const [avatarFile, setAvatarFile] = useState<QqEncodedImage | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   const nickname = nicknameDraft ?? profileQuery.data?.nickname ?? ""
@@ -104,7 +105,7 @@ export const NapcatProfileDialog = ({
     e.target.value = ""
     if (!file) return
     try {
-      const encoded = await readImageFileAsBase64(file)
+      const encoded = await readQqImageFileAsBase64(file)
       setAvatarFile(encoded)
       setAvatarUrlInput("")
     } catch (error) {
@@ -115,10 +116,10 @@ export const NapcatProfileDialog = ({
   const trimmedAvatarUrl = avatarUrlInput.trim()
   const resolvedAvatarSource =
     avatarFile?.source ??
-    (isHttpImageUrl(trimmedAvatarUrl) ? trimmedAvatarUrl : "")
+    (isQqHttpImageUrl(trimmedAvatarUrl) ? trimmedAvatarUrl : "")
   const avatarPreviewUrl =
     avatarFile?.previewUrl ??
-    (isHttpImageUrl(trimmedAvatarUrl) ? trimmedAvatarUrl : "")
+    (isQqHttpImageUrl(trimmedAvatarUrl) ? trimmedAvatarUrl : "")
 
   const handleSaveProfile = async () => {
     if (!nickname.trim()) return
@@ -162,9 +163,12 @@ export const NapcatProfileDialog = ({
           <div className="flex flex-col gap-4">
             <div className="flex items-center gap-3 rounded-md border bg-muted/20 p-3">
               <QqAvatar
-                type="private"
-                id={profileQuery.data?.userId ?? selfId}
+                src={getQqAvatarUrl(
+                  "private",
+                  profileQuery.data?.userId ?? selfId
+                )}
                 name={profileQuery.data?.nickname || displayName}
+                fallbackText={profileQuery.data?.userId ?? selfId ?? undefined}
                 size="lg"
               />
               <div className="flex min-w-0 flex-1 flex-col gap-1">

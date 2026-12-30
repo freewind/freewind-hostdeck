@@ -55,6 +55,7 @@ import { getActiveHostId, subscribeActiveHostId } from "@shared/client-api"
 import { describeError } from "@shared/format"
 import { buildHostFeatureHref, LOCAL_HOST_ID } from "@shared/hosts"
 import { useIsFetching, useQueryClient } from "@tanstack/react-query"
+import { QqAvatar, type QqTarget, QqTargetPicker } from "@web/components/qq"
 import {
   resolveLoopbackHostUrl,
   useResolveActiveHostUrl,
@@ -83,11 +84,10 @@ import {
   useState,
   useSyncExternalStore,
 } from "react"
-import { isSelfAccount } from "./avatar"
+import { getQqAvatarUrl, isSelfAccount } from "./avatar"
 import { NapcatChatPane, type SelectedChatTarget } from "./NapcatChatPane"
 import { NapcatGroupDialog } from "./NapcatGroupDialog"
 import { NapcatProfileDialog } from "./NapcatProfileDialog"
-import { QqAvatar } from "./QqAvatar"
 import {
   napcatKeys,
   useEnableNapcatAutoLogin,
@@ -607,9 +607,9 @@ export const NapcatInstanceColumn = ({
       <div className="flex min-w-0 flex-col gap-2 px-3 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
           <QqAvatar
-            type="private"
-            id={selfId}
+            src={getQqAvatarUrl("private", selfId)}
             name={statusQuery.data?.nickname || displayTitle}
+            fallbackText={selfId ?? undefined}
             size="lg"
             fallbackIcon={selfId ? undefined : <Bot className="size-4" />}
           />
@@ -959,9 +959,9 @@ export const NapcatInstanceColumn = ({
                         }`}
                       >
                         <QqAvatar
-                          type={opt.type}
-                          id={opt.targetId}
+                          src={getQqAvatarUrl(opt.type, opt.targetId)}
                           name={opt.title}
+                          fallbackText={opt.targetId}
                           size="md"
                         />
                         <div className="flex min-w-0 flex-1 flex-col">
@@ -1002,143 +1002,110 @@ export const NapcatInstanceColumn = ({
       ) : (
         <CardContent className="flex min-h-0 min-w-0 flex-1 flex-col gap-2.5 overflow-hidden p-3">
           {alertsNode}
-          <div className="flex min-w-0 shrink-0 items-center gap-1.5">
-            <div className="min-w-0 flex-1">
-              <Combobox
-                value={selectedOption}
-                onValueChange={(opt) => {
-                  if (!opt) {
-                    handleSelectTarget(null)
-                    return
+          <QqTargetPicker
+            mode="combobox"
+            ariaLabel={`${instanceName} 选择好友或群聊`}
+            options={contactOptions.map(
+              (opt): QqTarget => ({
+                key: opt.key,
+                kind: opt.type,
+                name: opt.title,
+                meta: opt.meta,
+                label: opt.label,
+                avatarUrl: getQqAvatarUrl(opt.type, opt.targetId),
+                badge: opt.isSelf ? "本人" : null,
+                badgeVariant: opt.isSelf ? "info" : "outline",
+                isSelf: opt.isSelf,
+              })
+            )}
+            selectedKey={selectedOption?.key ?? null}
+            onSelect={(target) => {
+              if (!target) {
+                handleSelectTarget(null)
+                return
+              }
+              const opt = contactOptions.find((item) => item.key === target.key)
+              if (opt) {
+                handleSelectTarget({
+                  type: opt.type,
+                  targetId: opt.targetId,
+                  title: opt.title,
+                })
+              }
+            }}
+            disabled={!connected}
+            loading={contactsQuery.isPending}
+            placeholder={
+              !connected
+                ? "未连接，暂不可选择联系人"
+                : contactsQuery.isPending
+                  ? "正在加载联系人…"
+                  : `选择好友 (${friendCount}) 或群聊 (${groupCount})…`
+            }
+            trailingSlot={
+              <Popover open={manualOpen} onOpenChange={setManualOpen}>
+                <PopoverTrigger
+                  render={
+                    <Button
+                      size="icon-sm"
+                      variant="outline"
+                      aria-label="手动输入 QQ 号或群号"
+                      disabled={!connected}
+                    />
                   }
-                  handleSelectTarget({
-                    type: opt.type,
-                    targetId: opt.targetId,
-                    title: opt.title,
-                  })
-                }}
-                items={contactOptions}
-                itemToStringLabel={(opt) => opt?.label ?? ""}
-                isItemEqualToValue={(a, b) => a.key === b.key}
-                disabled={!connected}
-              >
-                <ComboboxInput
-                  size="sm"
-                  aria-label={`${instanceName} 选择好友或群聊`}
-                  placeholder={
-                    !connected
-                      ? "未连接，暂不可选择联系人"
-                      : contactsQuery.isPending
-                        ? "正在加载联系人…"
-                        : `选择好友 (${friendCount}) 或群聊 (${groupCount})…`
-                  }
-                  showClear={Boolean(selected)}
-                  disabled={!connected}
-                />
-                <ComboboxContent>
-                  <ComboboxEmpty>
-                    {contactsQuery.isPending ? "正在加载…" : "无匹配好友或群聊"}
-                  </ComboboxEmpty>
-                  <ComboboxList>
-                    {(opt: ContactOption) => (
-                      <ComboboxItem key={opt.key} value={opt}>
-                        <div className="flex min-w-0 flex-1 items-center gap-2">
-                          <QqAvatar
-                            type={opt.type}
-                            id={opt.targetId}
-                            name={opt.title}
-                            size="md"
-                          />
-                          <div className="flex min-w-0 flex-1 flex-col">
-                            <span className="truncate font-medium">
-                              {opt.title}
-                            </span>
-                            <div className="flex min-w-0 items-center gap-1.5">
-                              <span className="truncate font-mono text-[11px] text-muted-foreground">
-                                {opt.type === "private" ? "好友" : "群聊"} ·{" "}
-                                {opt.meta}
-                              </span>
-                              {opt.isSelf ? (
-                                <Badge
-                                  variant="info"
-                                  size="sm"
-                                  className="shrink-0"
-                                >
-                                  本人
-                                </Badge>
-                              ) : null}
-                            </div>
-                          </div>
-                        </div>
-                      </ComboboxItem>
-                    )}
-                  </ComboboxList>
-                </ComboboxContent>
-              </Combobox>
-            </div>
-
-            <Popover open={manualOpen} onOpenChange={setManualOpen}>
-              <PopoverTrigger
-                render={
-                  <Button
-                    size="icon-sm"
-                    variant="outline"
-                    aria-label="手动输入 QQ 号或群号"
-                    disabled={!connected}
-                  />
-                }
-              >
-                <Hash />
-              </PopoverTrigger>
-              <PopoverContent align="end" className="w-64">
-                <PopoverHeader>
-                  <PopoverTitle>打开指定号码</PopoverTitle>
-                </PopoverHeader>
-                <div className="flex gap-1.5">
-                  <Button
-                    size="sm"
-                    className="flex-1"
-                    variant={manualType === "private" ? "default" : "outline"}
-                    onClick={() => setManualType("private")}
-                  >
-                    好友私聊
-                  </Button>
-                  <Button
-                    size="sm"
-                    className="flex-1"
-                    variant={manualType === "group" ? "default" : "outline"}
-                    onClick={() => setManualType("group")}
-                  >
-                    群聊
-                  </Button>
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor={manualInputId}>
-                    {manualType === "private" ? "QQ 号" : "群号"}
-                  </Label>
-                  <Input
-                    id={manualInputId}
-                    inputMode="numeric"
-                    value={manualId}
-                    placeholder={
-                      manualType === "private" ? "输入 QQ 号" : "输入群号"
-                    }
-                    onChange={(e) => setManualId(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") handleOpenManual()
-                    }}
-                  />
-                </div>
-                <Button
-                  size="sm"
-                  disabled={!/^\d+$/.test(manualId.trim())}
-                  onClick={handleOpenManual}
                 >
-                  打开对话
-                </Button>
-              </PopoverContent>
-            </Popover>
-          </div>
+                  <Hash />
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-64">
+                  <PopoverHeader>
+                    <PopoverTitle>打开指定号码</PopoverTitle>
+                  </PopoverHeader>
+                  <div className="flex gap-1.5">
+                    <Button
+                      size="sm"
+                      className="flex-1"
+                      variant={manualType === "private" ? "default" : "outline"}
+                      onClick={() => setManualType("private")}
+                    >
+                      好友私聊
+                    </Button>
+                    <Button
+                      size="sm"
+                      className="flex-1"
+                      variant={manualType === "group" ? "default" : "outline"}
+                      onClick={() => setManualType("group")}
+                    >
+                      群聊
+                    </Button>
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor={manualInputId}>
+                      {manualType === "private" ? "QQ 号" : "群号"}
+                    </Label>
+                    <Input
+                      id={manualInputId}
+                      inputMode="numeric"
+                      value={manualId}
+                      placeholder={
+                        manualType === "private" ? "输入 QQ 号" : "输入群号"
+                      }
+                      onChange={(e) => setManualId(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") handleOpenManual()
+                      }}
+                    />
+                  </div>
+                  <Button
+                    size="sm"
+                    disabled={!/^\d+$/.test(manualId.trim())}
+                    onClick={handleOpenManual}
+                  >
+                    打开对话
+                  </Button>
+                </PopoverContent>
+              </Popover>
+            }
+          />
           {chatPaneNode}
         </CardContent>
       )}

@@ -41,6 +41,7 @@ import {
 import { Textarea } from "@freewind-ui/primitives/textarea"
 import type { NapcatGroupMember } from "@shared/api-contract"
 import { describeError } from "@shared/format"
+import { QqAvatar } from "@web/components/qq"
 import {
   AtSign,
   Ban,
@@ -54,7 +55,7 @@ import {
   UserX,
 } from "lucide-react"
 import { useMemo, useState } from "react"
-import { QqAvatar } from "./QqAvatar"
+import { getQqAvatarUrl } from "./avatar"
 import {
   useKickNapcatGroupMember,
   useLeaveNapcatGroup,
@@ -232,9 +233,9 @@ export const NapcatGroupDialog = ({
           <DialogHeader>
             <div className="flex min-w-0 items-center gap-2 pr-6">
               <QqAvatar
-                type="group"
-                id={groupId}
+                src={getQqAvatarUrl("group", groupId)}
                 name={infoQuery.data?.groupName || groupTitle}
+                fallbackText={groupId}
                 size="md"
               />
               <div className="min-w-0 flex-1">
@@ -478,9 +479,9 @@ export const NapcatGroupDialog = ({
                         className="flex min-w-0 items-center gap-2 rounded-md border px-2.5 py-2"
                       >
                         <QqAvatar
-                          type="private"
-                          id={member.userId}
+                          src={getQqAvatarUrl("private", member.userId)}
                           name={name}
+                          fallbackText={member.userId}
                           size="md"
                         />
                         <div className="flex min-w-0 flex-1 flex-col">

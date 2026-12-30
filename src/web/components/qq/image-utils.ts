@@ -1,21 +1,14 @@
-export const MAX_NAPCAT_IMAGE_BYTES = 5 * 1024 * 1024
+import type { QqEncodedImage } from "./types"
 
-export type EncodedImageInput = {
-  /** 传给 OneBot11 的 `file` 值（`base64://...` 或 `http(s)://...`）。 */
-  source: string
-  /** 供浏览器 `<img>` 预览的地址（`data:...` 或 `http(s)://...`）。 */
-  previewUrl: string
-  /** 文件名或 URL 摘要。 */
-  label: string
-}
+export const MAX_QQ_IMAGE_BYTES = 5 * 1024 * 1024
 
-export const readImageFileAsBase64 = (
+export const readQqImageFileAsBase64 = (
   file: File
-): Promise<EncodedImageInput> => {
+): Promise<QqEncodedImage> => {
   if (!file.type.startsWith("image/")) {
     return Promise.reject(new Error("请选择图片文件"))
   }
-  if (file.size > MAX_NAPCAT_IMAGE_BYTES) {
+  if (file.size > MAX_QQ_IMAGE_BYTES) {
     return Promise.reject(new Error("图片不能超过 5 MB"))
   }
   return new Promise((resolve, reject) => {
@@ -39,7 +32,7 @@ export const readImageFileAsBase64 = (
   })
 }
 
-export const isHttpImageUrl = (value: string): boolean => {
+export const isQqHttpImageUrl = (value: string): boolean => {
   const trimmed = value.trim()
   return trimmed.startsWith("http://") || trimmed.startsWith("https://")
 }

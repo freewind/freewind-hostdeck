@@ -14,6 +14,7 @@ import type {
 import {
   createLinuxQqInstance,
   fetchAiPersonasForHost,
+  fetchLinuxQqContacts,
   fetchLinuxQqHistory,
   fetchLinuxQqInstances,
   fetchLinuxQqLogs,
@@ -46,6 +47,10 @@ export const linuxQqKeys = {
     hostId
       ? (["linux-qq", "host", hostId, "sessions", name] as const)
       : (["linux-qq", "sessions", name] as const),
+  contacts: (name: string, hostId?: string) =>
+    hostId
+      ? (["linux-qq", "host", hostId, "contacts", name] as const)
+      : (["linux-qq", "contacts", name] as const),
   history: (
     name: string,
     query: Partial<LinuxQqHistoryQuery>,
@@ -182,6 +187,18 @@ export const useLinuxQqSessions = (
     queryFn: () => fetchLinuxQqSessions(name, hostId),
     enabled,
     staleTime: 10_000,
+  })
+
+export const useLinuxQqContacts = (
+  name: string,
+  enabled: boolean,
+  hostId?: string
+) =>
+  useQuery({
+    queryKey: linuxQqKeys.contacts(name, hostId),
+    queryFn: () => fetchLinuxQqContacts(name, hostId),
+    enabled,
+    staleTime: 60_000,
   })
 
 export const useLinuxQqHistory = (

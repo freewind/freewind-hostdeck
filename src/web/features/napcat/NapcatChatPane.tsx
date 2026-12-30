@@ -10,15 +10,20 @@ import {
 } from "@freewind-ui/primitives/alert-dialog"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
-import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import type { NapcatChatType, NapcatMessage } from "@shared/api-contract"
+import {
+  QqAvatar,
+  QqComposer,
+  type QqComposerMentionCandidate,
+  type QqEncodedImage,
+  type QqMessage,
+  QqMessageTimeline,
+} from "@web/components/qq"
 import { ArrowLeft, RefreshCw, Reply, Shield, Undo2 } from "lucide-react"
 import { useMemo, useState } from "react"
-import type { EncodedImageInput } from "./image-utils"
+import { getQqAvatarUrl } from "./avatar"
 import { NapcatAiSuggestPopover } from "./NapcatAiSuggestPopover"
 import { NapcatFriendPopover } from "./NapcatFriendPopover"
-import { QqAvatar } from "./QqAvatar"
-import { QqComposer, type QqComposerMentionCandidate } from "./QqComposer"
 import {
   useNapcatGroupMembers,
   useNapcatMessages,
@@ -79,9 +84,7 @@ export const NapcatChatPane = ({
   const [draft, setDraft] = useState("")
   const [replyTo, setReplyTo] = useState<NapcatMessage | null>(null)
   const [recallTarget, setRecallTarget] = useState<NapcatMessage | null>(null)
-  const [pendingImage, setPendingImage] = useState<EncodedImageInput | null>(
-    null
-  )
+  const [pendingImage, setPendingImage] = useState<QqEncodedImage | null>(null)
   const [loadMembers, setLoadMembers] = useState(false)
 
   const messagesQuery = useNapcatMessages(
@@ -112,8 +115,42 @@ export const NapcatChatPane = ({
         id: m.userId,
         name: m.card || m.nickname || m.userId,
         subtitle: m.userId,
+        avatarUrl: getQqAvatarUrl("private", m.userId),
       })),
     [membersQuery.data?.members]
+  )
+
+  const rawMsgMap = useMemo(() => {
+    const map = new Map<string, NapcatMessage>()
+    for (const msg of messagesQuery.data?.messages ?? []) {
+      map.set(msg.messageId, msg)
+    }
+    return map
+  }, [messagesQuery.data?.messages])
+
+  const timelineMessages = useMemo<QqMessage[]>(
+    () =>
+      (messagesQuery.data?.messages ?? []).map((msg) => {
+        const senderQq = msg.isSelf
+          ? msg.senderId || selfId
+          : msg.senderId ||
+            (selected.type === "private" ? selected.targetId : null)
+        return {
+          id: msg.messageId,
+          senderName: msg.isSelf ? selfNickname || "我" : msg.senderName,
+          senderAvatar: getQqAvatarUrl("private", senderQq),
+          isSelf: msg.isSelf,
+          text: msg.text,
+          timeLabel: formatMsgTime(msg.time),
+        }
+      }),
+    [
+      messagesQuery.data?.messages,
+      selected.targetId,
+      selected.type,
+      selfId,
+      selfNickname,
+    ]
   )
 
   const handleSend = async () => {
@@ -162,9 +199,9 @@ export const NapcatChatPane = ({
             </Button>
           ) : null}
           <QqAvatar
-            type={selected.type}
-            id={selected.targetId}
+            src={getQqAvatarUrl(selected.type, selected.targetId)}
             name={selected.title}
+            fallbackText={selected.targetId}
             size="md"
           />
           <div className="flex min-w-0 flex-1 flex-col">
@@ -218,99 +255,49 @@ export const NapcatChatPane = ({
           </div>
         </div>
 
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-y-auto p-2.5">
-          {messagesQuery.isPending ? (
-            <Skeleton className="h-32" />
-          ) : messagesQuery.data?.note ? (
-            <p className="text-xs break-words text-muted-foreground">
-              {messagesQuery.data.note}
-            </p>
-          ) : (messagesQuery.data?.messages.length ?? 0) === 0 ? (
-            <p className="py-6 text-center text-xs text-muted-foreground">
-              暂无历史消息
-            </p>
-          ) : (
-            messagesQuery.data?.messages.map((msg) => {
-              const senderQq = msg.isSelf
-                ? msg.senderId || selfId
-                : msg.senderId ||
-                  (selected.type === "private" ? selected.targetId : null)
-              const avatarName = msg.isSelf
-                ? selfNickname || "我"
-                : msg.senderName
-              const hasNumericId = /^-?\d+$/.test(msg.messageId)
-              const canRecall =
-                connected &&
-                hasNumericId &&
-                (msg.isSelf || selected.type === "group")
-              return (
-                <div
-                  key={msg.messageId}
-                  className={`flex min-w-0 items-start gap-2 ${
-                    msg.isSelf ? "flex-row-reverse" : "flex-row"
-                  }`}
-                >
-                  <QqAvatar
-                    type="private"
-                    id={senderQq}
-                    name={avatarName}
-                    size="sm"
-                    className="mt-0.5"
-                  />
-                  <div
-                    className={`flex min-w-0 flex-1 flex-col gap-0.5 ${
-                      msg.isSelf ? "items-end" : "items-start"
-                    }`}
+        <QqMessageTimeline
+          messages={timelineMessages}
+          loading={messagesQuery.isPending}
+          note={messagesQuery.data?.note ?? null}
+          scrollKey={`${selected.type}:${selected.targetId}`}
+          renderMessageActions={(item) => {
+            const msg = rawMsgMap.get(item.id)
+            if (!msg) return null
+            const hasNumericId = /^-?\d+$/.test(msg.messageId)
+            const canRecall =
+              connected &&
+              hasNumericId &&
+              (msg.isSelf || selected.type === "group")
+            return (
+              <>
+                {hasNumericId ? (
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    className="size-5 text-muted-foreground"
+                    aria-label={`回复 ${msg.isSelf ? "我" : msg.senderName} 的消息`}
+                    title="引用回复"
+                    onClick={() => setReplyTo(msg)}
                   >
-                    <div
-                      className={`flex max-w-full items-center gap-1.5 ${
-                        msg.isSelf ? "flex-row-reverse" : "flex-row"
-                      }`}
-                    >
-                      <span className="truncate text-[11px] text-muted-foreground">
-                        {msg.isSelf ? "我" : msg.senderName} ·{" "}
-                        {formatMsgTime(msg.time)}
-                      </span>
-                      {hasNumericId ? (
-                        <Button
-                          size="icon-sm"
-                          variant="ghost"
-                          className="size-5 text-muted-foreground"
-                          aria-label={`回复 ${msg.isSelf ? "我" : msg.senderName} 的消息`}
-                          title="引用回复"
-                          onClick={() => setReplyTo(msg)}
-                        >
-                          <Reply className="size-3" />
-                        </Button>
-                      ) : null}
-                      {canRecall ? (
-                        <Button
-                          size="icon-sm"
-                          variant="ghost"
-                          className="size-5 text-muted-foreground"
-                          aria-label={`撤回 ${msg.isSelf ? "我" : msg.senderName} 的消息`}
-                          title="撤回"
-                          onClick={() => setRecallTarget(msg)}
-                        >
-                          <Undo2 className="size-3" />
-                        </Button>
-                      ) : null}
-                    </div>
-                    <div
-                      className={`max-w-[92%] rounded-lg px-2.5 py-1.5 text-sm break-words whitespace-pre-wrap ${
-                        msg.isSelf
-                          ? "bg-primary text-primary-foreground"
-                          : "border bg-background"
-                      }`}
-                    >
-                      {msg.text}
-                    </div>
-                  </div>
-                </div>
-              )
-            })
-          )}
-        </div>
+                    <Reply className="size-3" />
+                  </Button>
+                ) : null}
+                {canRecall ? (
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    className="size-5 text-muted-foreground"
+                    aria-label={`撤回 ${msg.isSelf ? "我" : msg.senderName} 的消息`}
+                    title="撤回"
+                    onClick={() => setRecallTarget(msg)}
+                  >
+                    <Undo2 className="size-3" />
+                  </Button>
+                ) : null}
+              </>
+            )
+          }}
+        />
       </div>
 
       <QqComposer

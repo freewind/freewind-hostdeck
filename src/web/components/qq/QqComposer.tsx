@@ -31,12 +31,13 @@ import {
   useState,
 } from "react"
 import { toast } from "sonner"
-import {
-  type EncodedImageInput,
-  isHttpImageUrl,
-  readImageFileAsBase64,
-} from "./image-utils"
+import { isQqHttpImageUrl, readQqImageFileAsBase64 } from "./image-utils"
 import { QqAvatar } from "./QqAvatar"
+import type {
+  QqComposerMentionCandidate,
+  QqComposerReplyQuote,
+  QqEncodedImage,
+} from "./types"
 
 const QQ_COMMON_EMOJIS = [
   "😀",
@@ -97,18 +98,6 @@ const QQ_COMMON_EMOJIS = [
   "🐱",
 ]
 
-export type QqComposerMentionCandidate = {
-  id: string
-  name: string
-  subtitle?: string
-}
-
-export type QqComposerReplyQuote = {
-  id: string
-  senderName: string
-  text: string
-}
-
 const detectTrailingAtQuery = (
   text: string,
   cursor: number
@@ -129,10 +118,12 @@ export const QqComposer = ({
   disabled = false,
   sending = false,
   placeholder = "输入消息内容…（Ctrl/Cmd + Enter 发送，支持粘贴图片）",
+  enableEmoji = true,
   replyTo = null,
   onClearReply,
   image = null,
   onImageChange,
+  enableImageUrl = true,
   enableMentions = false,
   mentionIds = [],
   onMentionIdsChange,
@@ -140,6 +131,7 @@ export const QqComposer = ({
   mentionsLoading = false,
   onMentionMenuOpenChange,
   onSend,
+  topSlot,
   extraActions,
 }: {
   idPrefix: string
@@ -148,10 +140,13 @@ export const QqComposer = ({
   disabled?: boolean
   sending?: boolean
   placeholder?: string
+  enableEmoji?: boolean
   replyTo?: QqComposerReplyQuote | null
   onClearReply?: () => void
-  image?: EncodedImageInput | null
-  onImageChange?: (next: EncodedImageInput | null) => void
+  image?: QqEncodedImage | null
+  onImageChange?: (next: QqEncodedImage | null) => void
+  /** 是否在图片弹窗里允许输入 HTTP/HTTPS 图片链接（AT-SPI 类渠道仅支持本地文件/剪贴板）。 */
+  enableImageUrl?: boolean
   enableMentions?: boolean
   mentionIds?: string[]
   onMentionIdsChange?: (next: string[]) => void
@@ -159,6 +154,8 @@ export const QqComposer = ({
   mentionsLoading?: boolean
   onMentionMenuOpenChange?: (open: boolean) => void
   onSend: () => void | Promise<void>
+  /** 输入框上方扩展区（如 AI 候选回复列表或文本 @ 输入框）。 */
+  topSlot?: ReactNode
   extraActions?: ReactNode
 }) => {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
@@ -267,7 +264,7 @@ export const QqComposer = ({
     if (!file) return
     e.preventDefault()
     try {
-      const encoded = await readImageFileAsBase64(file)
+      const encoded = await readQqImageFileAsBase64(file)
       onImageChange(encoded)
     } catch (error) {
       toast.error(describeError(error))
@@ -279,7 +276,7 @@ export const QqComposer = ({
     e.target.value = ""
     if (!file || !onImageChange) return
     try {
-      const encoded = await readImageFileAsBase64(file)
+      const encoded = await readQqImageFileAsBase64(file)
       onImageChange(encoded)
       setImageUrlInput("")
       setImagePopoverOpen(false)
@@ -291,7 +288,7 @@ export const QqComposer = ({
   const handleConfirmImageUrl = () => {
     if (!onImageChange) return
     const trimmed = imageUrlInput.trim()
-    if (!isHttpImageUrl(trimmed)) {
+    if (!isQqHttpImageUrl(trimmed)) {
       toast.error("请输入有效的 http:// 或 https:// 图片链接")
       return
     }
@@ -311,6 +308,7 @@ export const QqComposer = ({
 
   return (
     <div className="flex min-w-0 shrink-0 flex-col gap-1.5 rounded-md border bg-background p-2">
+      {topSlot}
       {hasAttachments ? (
         <div className="flex flex-col gap-1.5">
           {replyTo ? (
@@ -411,102 +409,129 @@ export const QqComposer = ({
 
       <div className="flex flex-wrap items-center justify-between gap-1.5 border-t pt-1.5">
         <div className="flex items-center gap-1">
-          <Popover open={emojiOpen} onOpenChange={setEmojiOpen}>
-            <PopoverTrigger
-              render={
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  aria-label="插入表情"
-                  title="表情"
-                  disabled={disabled}
-                />
-              }
-            >
-              <Smile />
-            </PopoverTrigger>
-            <PopoverContent align="start" className="w-72">
-              <PopoverHeader>
-                <PopoverTitle>选择表情</PopoverTitle>
-              </PopoverHeader>
-              <div className="grid grid-cols-8 gap-1">
-                {QQ_COMMON_EMOJIS.map((emoji) => (
-                  <button
-                    key={emoji}
-                    type="button"
-                    aria-label={`表情 ${emoji}`}
-                    className="flex size-7 items-center justify-center rounded text-base transition-colors hover:bg-accent"
-                    onClick={() => {
-                      insertTextAtCursor(emoji)
-                      setEmojiOpen(false)
-                    }}
-                  >
-                    {emoji}
-                  </button>
-                ))}
-              </div>
-            </PopoverContent>
-          </Popover>
-
-          {onImageChange ? (
-            <Popover open={imagePopoverOpen} onOpenChange={setImagePopoverOpen}>
+          {enableEmoji ? (
+            <Popover open={emojiOpen} onOpenChange={setEmojiOpen}>
               <PopoverTrigger
                 render={
                   <Button
                     size="icon-sm"
                     variant="ghost"
-                    aria-label="添加图片"
-                    title="发送图片（也支持直接粘贴图片）"
+                    aria-label="插入表情"
+                    title="表情"
                     disabled={disabled}
                   />
                 }
               >
-                <ImagePlus />
+                <Smile />
               </PopoverTrigger>
               <PopoverContent align="start" className="w-72">
                 <PopoverHeader>
-                  <PopoverTitle>添加图片</PopoverTitle>
+                  <PopoverTitle>选择表情</PopoverTitle>
                 </PopoverHeader>
-                <div className="flex flex-col gap-2">
-                  <div className="flex flex-col gap-1.5">
-                    <Label htmlFor={imageUrlId}>图片链接（HTTP/HTTPS）</Label>
-                    <div className="flex items-center gap-1.5">
-                      <Input
-                        id={imageUrlId}
-                        className="min-w-0 flex-1 font-mono"
-                        value={imageUrlInput}
-                        placeholder="https://example.com/pic.jpg"
-                        onChange={(e) => setImageUrlInput(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") handleConfirmImageUrl()
-                        }}
-                      />
-                      <Button size="sm" onClick={handleConfirmImageUrl}>
-                        确定
-                      </Button>
-                    </div>
-                  </div>
-                  <input
-                    ref={imageFileInputRef}
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => void handlePickImageFile(e)}
-                  />
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => imageFileInputRef.current?.click()}
-                  >
-                    <Upload />
-                    选择本地图片（≤ 5 MB）
-                  </Button>
-                  <p className="text-[11px] text-muted-foreground">
-                    也可以直接在输入框 Ctrl/Cmd + V 粘贴截图。
-                  </p>
+                <div className="grid grid-cols-8 gap-1">
+                  {QQ_COMMON_EMOJIS.map((emoji) => (
+                    <button
+                      key={emoji}
+                      type="button"
+                      aria-label={`表情 ${emoji}`}
+                      className="flex size-7 items-center justify-center rounded text-base transition-colors hover:bg-accent"
+                      onClick={() => {
+                        insertTextAtCursor(emoji)
+                        setEmojiOpen(false)
+                      }}
+                    >
+                      {emoji}
+                    </button>
+                  ))}
                 </div>
               </PopoverContent>
             </Popover>
+          ) : null}
+
+          {onImageChange ? (
+            enableImageUrl ? (
+              <Popover
+                open={imagePopoverOpen}
+                onOpenChange={setImagePopoverOpen}
+              >
+                <PopoverTrigger
+                  render={
+                    <Button
+                      size="icon-sm"
+                      variant="ghost"
+                      aria-label="添加图片"
+                      title="发送图片（也支持直接粘贴图片）"
+                      disabled={disabled}
+                    />
+                  }
+                >
+                  <ImagePlus />
+                </PopoverTrigger>
+                <PopoverContent align="start" className="w-72">
+                  <PopoverHeader>
+                    <PopoverTitle>添加图片</PopoverTitle>
+                  </PopoverHeader>
+                  <div className="flex flex-col gap-2">
+                    <div className="flex flex-col gap-1.5">
+                      <Label htmlFor={imageUrlId}>图片链接（HTTP/HTTPS）</Label>
+                      <div className="flex items-center gap-1.5">
+                        <Input
+                          id={imageUrlId}
+                          className="min-w-0 flex-1 font-mono"
+                          value={imageUrlInput}
+                          placeholder="https://example.com/pic.jpg"
+                          onChange={(e) => setImageUrlInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") handleConfirmImageUrl()
+                          }}
+                        />
+                        <Button size="sm" onClick={handleConfirmImageUrl}>
+                          确定
+                        </Button>
+                      </div>
+                    </div>
+                    <input
+                      ref={imageFileInputRef}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => void handlePickImageFile(e)}
+                    />
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => imageFileInputRef.current?.click()}
+                    >
+                      <Upload />
+                      选择本地图片（≤ 5 MB）
+                    </Button>
+                    <p className="text-[11px] text-muted-foreground">
+                      也可以直接在输入框 Ctrl/Cmd + V 粘贴截图。
+                    </p>
+                  </div>
+                </PopoverContent>
+              </Popover>
+            ) : (
+              <>
+                <input
+                  ref={imageFileInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => void handlePickImageFile(e)}
+                />
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label="添加图片"
+                  title="选择或粘贴本地图片（≤ 5 MB）"
+                  disabled={disabled}
+                  onClick={() => imageFileInputRef.current?.click()}
+                >
+                  <ImagePlus />
+                </Button>
+              </>
+            )
           ) : null}
 
           {enableMentions && onMentionIdsChange ? (
@@ -569,9 +594,9 @@ export const QqComposer = ({
                             onClick={() => handleSelectMention(item.id)}
                           >
                             <QqAvatar
-                              type="private"
-                              id={item.id}
+                              src={item.avatarUrl}
                               name={item.name}
+                              fallbackText={item.id}
                               size="sm"
                             />
                             <span className="truncate">{item.name}</span>

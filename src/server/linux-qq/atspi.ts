@@ -41,6 +41,28 @@ export type AtspiSessionsPayload = {
   timingsMs?: Record<string, number>
 }
 
+export type AtspiContactItem = {
+  name: string
+  category: string
+  status: string
+  avatarRect: AtspiRect | null
+}
+
+export type AtspiGroupItem = {
+  name: string
+  category: string
+  avatarRect: AtspiRect | null
+}
+
+export type AtspiContactsPayload = {
+  stage: "login" | "main" | "unknown"
+  friends: AtspiContactItem[]
+  groups: AtspiGroupItem[]
+  friendsShotSaved?: boolean
+  groupsShotSaved?: boolean
+  timingsMs?: Record<string, number>
+}
+
 export type AtspiSearchPayload = {
   query: string
   candidates: string[]
@@ -459,6 +481,204 @@ def find_first(node, pred, max_depth=80, depth=0):
     except Exception:
         pass
     return None
+
+
+def click_node_center(node):
+    x, y, w, h = get_ext(node)
+    if w <= 0 or h <= 0:
+        return False
+    subprocess.run(
+        ["xdotool", "mousemove", str(int(x + w / 2)), str(int(y + h / 2)), "click", "1"],
+        check=False,
+        timeout=5,
+    )
+    return True
+
+
+def parse_collapse_header(raw_name):
+    text = (raw_name or "").strip()
+    match = re.match(r"^(.*?)\s+(\d+)(?:/(\d+))?$", text)
+    if not match:
+        return text, None
+    label = match.group(1).strip()
+    total = int(match.group(3) if match.group(3) is not None else match.group(2))
+    return label, total
+
+
+def find_contact_list_box(main_frame):
+    return find_first(
+        main_frame,
+        lambda n: n.getRoleName() == "embedded"
+        and (
+            has_class(get_attrs(n), "contact-list")
+            or (n.name or "").strip() == "联系人列表"
+        ),
+        max_depth=32,
+    )
+
+
+def take_scrot(path):
+    if not path:
+        return False
+    try:
+        res = subprocess.run(
+            ["scrot", "-z", "-o", path],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+            timeout=6,
+        )
+        return res.returncode == 0 and os.path.exists(path)
+    except Exception:
+        return False
+
+
+def read_contact_section(main_frame, skip_categories, shot_path=""):
+    """展开「联系人列表」中非空分组并读取条目与头像坐标；返回 (items, shot_saved, expanded_labels)。"""
+    box = find_contact_list_box(main_frame)
+    if box is None:
+        return [], False, []
+
+    expanded_labels = []
+    # 按顺序读取所有分组标题；仅点击当前未展开且计数 > 0 的分组
+    n_children = box.childCount
+    header_infos = []
+    for idx in range(n_children):
+        ch = box.getChildAtIndex(idx)
+        if ch is None:
+            continue
+        if not has_class(get_attrs(ch), "q-collapse-item__header"):
+            continue
+        label, count = parse_collapse_header(ch.name)
+        if not label or label in skip_categories:
+            continue
+        if count is not None and count <= 0:
+            continue
+        # 检查紧随该标题之后、下一标题之前是否已存在 contact-item
+        already_open = False
+        for j in range(idx + 1, n_children):
+            sib = box.getChildAtIndex(j)
+            if sib is None:
+                continue
+            sa = get_attrs(sib)
+            if has_class(sa, "q-collapse-item__header"):
+                break
+            if has_class(sa, "contact-item"):
+                already_open = True
+                break
+        header_infos.append((label, already_open))
+
+    for label, already_open in header_infos:
+        if already_open:
+            continue
+        box = find_contact_list_box(main_frame)
+        if box is None:
+            break
+        target_hdr = None
+        for idx in range(box.childCount):
+            ch = box.getChildAtIndex(idx)
+            if ch is None or not has_class(get_attrs(ch), "q-collapse-item__header"):
+                continue
+            hlabel, _ = parse_collapse_header(ch.name)
+            if hlabel == label:
+                target_hdr = ch
+                break
+        if target_hdr is None:
+            continue
+        if click_node_center(target_hdr):
+            expanded_labels.append(label)
+            time.sleep(0.32)
+
+    box = find_contact_list_box(main_frame)
+    if box is None:
+        return [], False, expanded_labels
+
+    items = []
+    seen = set()
+    current_category = ""
+    for idx in range(box.childCount):
+        ch = box.getChildAtIndex(idx)
+        if ch is None:
+            continue
+        ca = get_attrs(ch)
+        if has_class(ca, "q-collapse-item__header"):
+            current_category, _ = parse_collapse_header(ch.name)
+            continue
+        if not has_class(ca, "contact-item"):
+            continue
+        if current_category in skip_categories:
+            continue
+        info = find_first(
+            ch,
+            lambda n: has_class(get_attrs(n), "list-item__info"),
+            max_depth=5,
+        )
+        name = ""
+        status = ""
+        if info is not None:
+            for ci in range(info.childCount):
+                sub = info.getChildAtIndex(ci)
+                if sub is not None and sub.getRoleName() == "static":
+                    nm = (sub.name or "").strip()
+                    if nm:
+                        name = nm
+                        break
+            sum_node = find_first(
+                info,
+                lambda n: has_class(get_attrs(n), "summary-main"),
+                max_depth=4,
+            )
+            if sum_node is not None:
+                raw_status = collect_statics_text(sum_node, max_depth=4)
+                status = raw_status.strip("[] ")
+        if not name:
+            name = (ch.name or "").strip()
+        if not name or name in seen:
+            continue
+        seen.add(name)
+
+        avatar_node = find_first(
+            ch,
+            lambda n: has_class(get_attrs(n), "avatar"),
+            max_depth=6,
+        )
+        avatar_rect = None
+        if avatar_node is not None:
+            ax, ay, aw, ah = get_ext(avatar_node)
+            if aw >= 16 and ah >= 16:
+                avatar_rect = {"x": ax, "y": ay, "w": aw, "h": ah}
+
+        items.append(
+            {
+                "name": name,
+                "category": current_category,
+                "status": status,
+                "avatarRect": avatar_rect,
+            }
+        )
+
+    shot_saved = False
+    if shot_path and any(it.get("avatarRect") for it in items):
+        shot_saved = take_scrot(shot_path)
+    return items, shot_saved, expanded_labels
+
+
+def collapse_headers_by_label(main_frame, labels):
+    if not labels:
+        return
+    box = find_contact_list_box(main_frame)
+    if box is None:
+        return
+    for label in labels:
+        for idx in range(box.childCount):
+            ch = box.getChildAtIndex(idx)
+            if ch is None or not has_class(get_attrs(ch), "q-collapse-item__header"):
+                continue
+            hlabel, _ = parse_collapse_header(ch.name)
+            if hlabel == label:
+                click_node_center(ch)
+                time.sleep(0.12)
+                break
 
 
 def do_activate(node):
@@ -1188,6 +1408,121 @@ def main():
                 "selfAvatarRect": self_avatar_rect,
                 "activeChat": active_chat,
                 "sessions": sessions,
+                "timingsMs": timings,
+            }
+        )
+        return
+
+    if cmd == "contacts":
+        if stage == "login":
+            emit({"stage": "login", "friends": [], "groups": [], "timingsMs": timings})
+            return
+        nav_contacts = find_first(
+            main_frame,
+            lambda n: has_class(get_attrs(n), "nav-item")
+            and (n.name or "").strip() == "联系人",
+            max_depth=24,
+        )
+        nav_msgs = find_first(
+            main_frame,
+            lambda n: has_class(get_attrs(n), "nav-item")
+            and (n.name or "").strip() == "消息",
+            max_depth=24,
+        )
+        if nav_contacts is None:
+            fail("未找到左侧「联系人」导航入口")
+
+        friends_shot = str(payload.get("friendsShotPath", "")).strip()
+        groups_shot = str(payload.get("groupsShotPath", "")).strip()
+        ensure_window_active(main_frame)
+        started_on_contacts = find_contact_list_box(main_frame) is not None
+        if not started_on_contacts:
+            click_node_center(nav_contacts)
+            for _ in range(20):
+                time.sleep(0.08)
+                if find_contact_list_box(main_frame) is not None:
+                    break
+        if find_contact_list_box(main_frame) is None:
+            emit({"stage": stage, "friends": [], "groups": [], "timingsMs": timings})
+            return
+
+        friends = []
+        groups = []
+        friends_shot_saved = False
+        groups_shot_saved = False
+        friend_expanded = []
+        group_expanded = []
+        switched_to_groups = False
+
+        try:
+            t0 = time.perf_counter()
+            friends_tab = find_first(
+                main_frame,
+                lambda n: n.getRoleName() == "page tab"
+                and (n.name or "").strip() == "好友",
+                max_depth=28,
+            )
+            groups_tab = find_first(
+                main_frame,
+                lambda n: n.getRoleName() == "page tab"
+                and (n.name or "").strip() == "群聊",
+                max_depth=28,
+            )
+            if friends_tab is not None and "radio-tab__item--selected" not in get_attrs(friends_tab).get("class", ""):
+                click_node_center(friends_tab)
+                time.sleep(0.3)
+
+            friends, friends_shot_saved, friend_expanded = read_contact_section(
+                main_frame, {"我的设备"}, friends_shot
+            )
+            timings["friendsMs"] = ms_since(t0)
+            collapse_headers_by_label(main_frame, friend_expanded)
+            friend_expanded = []
+
+            if groups_tab is not None:
+                t0 = time.perf_counter()
+                click_node_center(groups_tab)
+                switched_to_groups = True
+                time.sleep(0.35)
+                raw_groups, groups_shot_saved, group_expanded = read_contact_section(
+                    main_frame, set(), groups_shot
+                )
+                groups = [
+                    {
+                        "name": g["name"],
+                        "category": g["category"],
+                        "avatarRect": g["avatarRect"],
+                    }
+                    for g in raw_groups
+                ]
+                timings["groupsMs"] = ms_since(t0)
+                collapse_headers_by_label(main_frame, group_expanded)
+                group_expanded = []
+        finally:
+            collapse_headers_by_label(main_frame, friend_expanded)
+            collapse_headers_by_label(main_frame, group_expanded)
+            if switched_to_groups:
+                ft = find_first(
+                    main_frame,
+                    lambda n: n.getRoleName() == "page tab"
+                    and (n.name or "").strip() == "好友",
+                    max_depth=28,
+                )
+                if ft is not None:
+                    click_node_center(ft)
+                    time.sleep(0.12)
+            if nav_msgs is not None:
+                click_node_center(nav_msgs)
+                time.sleep(0.18)
+
+        timings["pythonTotalMs"] = ms_since(t_total)
+        emit(
+            {
+                "stage": "main",
+                "friends": friends,
+                "groups": groups,
+                "friendsShotSaved": friends_shot_saved,
+                "groupsShotSaved": groups_shot_saved,
                 "timingsMs": timings,
             }
         )

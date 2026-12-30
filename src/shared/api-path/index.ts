@@ -597,6 +597,7 @@ export const ApiPath = {
   linuxQqAiSuggest: `${API_BASE}/linux-qq/instances/:name/ai-suggest`,
   linuxQqVncWs: `${API_BASE}/linux-qq/instances/:name/vnc-ws`,
   linuxQqSessions: `${API_BASE}/linux-qq/instances/:name/sessions`,
+  linuxQqContacts: `${API_BASE}/linux-qq/instances/:name/contacts`,
   linuxQqSearch: `${API_BASE}/linux-qq/instances/:name/search`,
   linuxQqOpenChat: `${API_BASE}/linux-qq/instances/:name/open`,
   linuxQqSend: `${API_BASE}/linux-qq/instances/:name/send`,

@@ -196,6 +196,26 @@ export const LinuxQqSessionsResponseSchema = z.object({
   sessions: z.array(LinuxQqSessionItemSchema),
 })
 
+export const LinuxQqContactItemSchema = z.object({
+  name: z.string(),
+  category: z.string(),
+  status: z.string(),
+  avatar: z.string().nullable(),
+})
+
+export const LinuxQqGroupItemSchema = z.object({
+  name: z.string(),
+  category: z.string(),
+  avatar: z.string().nullable(),
+})
+
+export const LinuxQqContactsResponseSchema = z.object({
+  sampledAt: z.number(),
+  stage: LinuxQqStageSchema,
+  friends: z.array(LinuxQqContactItemSchema),
+  groups: z.array(LinuxQqGroupItemSchema),
+})
+
 export const LinuxQqSearchBodySchema = z.object({
   query: z.string().trim().min(1, "请输入要搜索的联系人或群名称").max(128),
 })
@@ -318,6 +338,11 @@ export type LinuxQqAiSuggestResponse = z.infer<
 export type LinuxQqSessionItem = z.infer<typeof LinuxQqSessionItemSchema>
 export type LinuxQqSessionsResponse = z.infer<
   typeof LinuxQqSessionsResponseSchema
+>
+export type LinuxQqContactItem = z.infer<typeof LinuxQqContactItemSchema>
+export type LinuxQqGroupItem = z.infer<typeof LinuxQqGroupItemSchema>
+export type LinuxQqContactsResponse = z.infer<
+  typeof LinuxQqContactsResponseSchema
 >
 export type LinuxQqSearchBody = z.infer<typeof LinuxQqSearchBodySchema>
 export type LinuxQqSearchResponse = z.infer<typeof LinuxQqSearchResponseSchema>

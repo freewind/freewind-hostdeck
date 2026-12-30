@@ -4,6 +4,7 @@ import type {
   LinuxQqAiSuggestBody,
   LinuxQqAiSuggestResponse,
   LinuxQqClipboardBody,
+  LinuxQqContactsResponse,
   LinuxQqCreateBody,
   LinuxQqHistoryQuery,
   LinuxQqHistoryResponse,
@@ -135,6 +136,18 @@ export const fetchLinuxQqSessions = async (
     await getLinuxQqApi(hostId).api["linux-qq"].instances[
       ":name"
     ].sessions.$get({
+      param: { name },
+    })
+  )
+
+export const fetchLinuxQqContacts = async (
+  name: string,
+  hostId?: string
+): Promise<LinuxQqContactsResponse> =>
+  unwrapResponse(
+    await getLinuxQqApi(hostId).api["linux-qq"].instances[
+      ":name"
+    ].contacts.$get({
       param: { name },
     })
   )

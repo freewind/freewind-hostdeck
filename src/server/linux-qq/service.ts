@@ -20,6 +20,7 @@ import type {
   LinuxQqAiSuggestBody,
   LinuxQqAiSuggestResponse,
   LinuxQqClipboardBody,
+  LinuxQqContactsResponse,
   LinuxQqCreateBody,
   LinuxQqHistoryQuery,
   LinuxQqHistoryResponse,
@@ -49,6 +50,7 @@ import {
 } from "@shared/api-contract"
 import {
   ATSPI_PYTHON_SCRIPT,
+  type AtspiContactsPayload,
   type AtspiHistoryRawPayload,
   type AtspiOpenPayload,
   type AtspiSearchPayload,
@@ -82,6 +84,7 @@ const ATSPI_DBUS_ADDR = "unix:path=/home/qq/.run/bus"
 
 const LOG_BUDGET_MS = {
   sessions: 5_000,
+  contacts: 8_000,
   search: 6_000,
   open: 6_000,
   send: 8_000,
@@ -945,7 +948,13 @@ export const runLinuxQqInput = async (
 
 const dockerExecAtspi = <T>(
   name: string,
-  command: "sessions" | "search" | "open" | "send" | "history_sync",
+  command:
+    | "sessions"
+    | "contacts"
+    | "search"
+    | "open"
+    | "send"
+    | "history_sync",
   payload: Record<string, unknown>,
   timeout = ATSPI_TIMEOUT_MS
 ): Promise<T> =>
@@ -1154,6 +1163,149 @@ export const listLinuxQqSessions = async (
         name: item.name,
         lastTime: item.lastTime,
         preview: item.preview,
+        avatar: avatarMap.get(item.name)?.dataUrl ?? null,
+      })),
+    }
+  })
+}
+
+export const listLinuxQqContacts = async (
+  name: string,
+  store: LinuxQqStore = getLinuxQqStore()
+): Promise<LinuxQqContactsResponse> => {
+  const traceId = currentTraceId()
+  return runExclusive(name, async () => {
+    const started = performance.now()
+    await ensureRunning(name)
+    const friendsShotPath = "/tmp/hd-contacts-friends.png"
+    const groupsShotPath = "/tmp/hd-contacts-groups.png"
+    let res: AtspiContactsPayload
+    try {
+      res = await dockerExecAtspi<AtspiContactsPayload>(name, "contacts", {
+        friendsShotPath,
+        groupsShotPath,
+      })
+    } catch (error) {
+      const durationMs = Math.round(performance.now() - started)
+      await reportLinuxQqAnomaly({
+        name,
+        event: "linux_qq_atspi_error",
+        level: "error",
+        ...(traceId ? { traceId } : {}),
+        durationMs,
+        ...(error instanceof Error && error.stack
+          ? { stack: error.stack }
+          : {}),
+        extra: {
+          command: "contacts",
+          http_status:
+            error instanceof PublicOperationError ? error.status : 500,
+          error: describeErrorMessage(error),
+        },
+      })
+      throw error
+    }
+
+    const avatarMap = store.getAvatars(name)
+    const now = Date.now()
+    const fresh: Array<{ label: string; dataUrl: string }> = []
+
+    const harvestAvatars = async (
+      shotPath: string,
+      saved: boolean | undefined,
+      items: Array<{
+        name: string
+        avatarRect: { x: number; y: number; w: number; h: number } | null
+      }>
+    ) => {
+      if (!saved) return
+      const targets = items.filter((item) => {
+        if (!item.avatarRect) return false
+        const cached = avatarMap.get(item.name)
+        return !cached || now - cached.updatedAt > AVATAR_TTL_MS
+      })
+      if (targets.length === 0) {
+        await dockerExecBuffer(["exec", name, "rm", "-f", shotPath]).catch(
+          () => undefined
+        )
+        return
+      }
+      try {
+        const png = await dockerExecBuffer([
+          "exec",
+          name,
+          "sh",
+          "-c",
+          `cat ${shotPath} && rm -f ${shotPath}`,
+        ])
+        for (const target of targets) {
+          if (!target.avatarRect) continue
+          const cropped = cropPngRect(png, target.avatarRect)
+          if (!cropped) continue
+          const dataUrl = pngToDataUrl(cropped)
+          fresh.push({ label: target.name, dataUrl })
+          avatarMap.set(target.name, { dataUrl, updatedAt: now })
+        }
+      } catch (error) {
+        logduck.warn("linux_qq_contacts_avatars_capture", {
+          tag: "linux-qq",
+          ...(traceId ? { traceId } : {}),
+          extra: {
+            instance: name,
+            requested: targets.length,
+            error: describeErrorMessage(error),
+          },
+        })
+      }
+    }
+
+    try {
+      await harvestAvatars(friendsShotPath, res.friendsShotSaved, res.friends)
+      await harvestAvatars(groupsShotPath, res.groupsShotSaved, res.groups)
+      if (fresh.length > 0) {
+        store.upsertAvatars(name, fresh)
+      }
+    } finally {
+      if (res.friendsShotSaved || res.groupsShotSaved) {
+        await dockerExecBuffer([
+          "exec",
+          name,
+          "rm",
+          "-f",
+          friendsShotPath,
+          groupsShotPath,
+        ]).catch(() => undefined)
+      }
+    }
+
+    const durationMs = Math.round(performance.now() - started)
+    logLinuxQqOp({
+      message: "linux_qq_contacts",
+      ...(traceId ? { traceId } : {}),
+      durationMs,
+      budgetMs: LOG_BUDGET_MS.contacts,
+      extra: {
+        instance: name,
+        stage: res.stage,
+        friend_count: res.friends.length,
+        group_count: res.groups.length,
+        avatars_captured: fresh.length,
+        ...(res.timingsMs ? { timings_ms: res.timingsMs } : {}),
+      },
+    })
+
+    return {
+      sampledAt: Date.now(),
+      stage: res.stage,
+      friends: res.friends.map((item) => ({
+        name: item.name,
+        category: item.category,
+        status: item.status,
+        avatar: avatarMap.get(item.name)?.dataUrl ?? null,
+      })),
+      groups: res.groups.map((item) => ({
+        name: item.name,
+        category: item.category,
         avatar: avatarMap.get(item.name)?.dataUrl ?? null,
       })),
     }

@@ -35,7 +35,7 @@ import {
 import { useState } from "react"
 import { LinuxQqCreateDialog } from "./LinuxQqCreateDialog"
 import { LinuxQqInstancePanel } from "./LinuxQqInstancePanel"
-import { LinuxQqWebChat } from "./LinuxQqWebChat"
+import { LinuxQqPanel } from "./LinuxQqPanel"
 import { linuxQqKeys, useLinuxQqInstances } from "./queries"
 
 export const LinuxQqPage = ({
@@ -199,8 +199,9 @@ export const LinuxQqPage = ({
             </Empty>
           </div>
         ) : surfaceMode === "web" && activeInstance ? (
-          <LinuxQqWebChat
+          <LinuxQqPanel
             key={activeInstance.name}
+            layout="split"
             instance={activeInstance}
             onOpenVnc={() => setSurfaceMode("vnc")}
           />

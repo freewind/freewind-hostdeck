@@ -12,6 +12,7 @@ import {
   LinuxQqAiSuggestBodySchema,
   LinuxQqAiSuggestResponseSchema,
   LinuxQqClipboardBodySchema,
+  LinuxQqContactsResponseSchema,
   LinuxQqCreateBodySchema,
   LinuxQqHistoryQuerySchema,
   LinuxQqHistoryResponseSchema,
@@ -160,6 +161,18 @@ export const linuxQqRoutes = {
     request: { params: LinuxQqInstancePathParamsSchema },
     responses: {
       200: jsonContent(LinuxQqSessionsResponseSchema, "会话列表与界面状态"),
+      ...errorResponses(404, 409),
+      ...commonErrorResponses,
+    },
+  }),
+  listLinuxQqContacts: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.linuxQqContacts),
+    summary:
+      "通过 AT-SPI 切换到「联系人」读取好友与群聊列表（读取后自动恢复到「消息」页）",
+    request: { params: LinuxQqInstancePathParamsSchema },
+    responses: {
+      200: jsonContent(LinuxQqContactsResponseSchema, "好友与群聊列表"),
       ...errorResponses(404, 409),
       ...commonErrorResponses,
     },

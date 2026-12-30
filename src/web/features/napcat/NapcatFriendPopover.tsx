@@ -12,9 +12,10 @@ import {
 import { Separator } from "@freewind-ui/primitives/separator"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { describeError } from "@shared/format"
+import { QqAvatar } from "@web/components/qq"
 import { Loader2, UserRound } from "lucide-react"
 import { useState } from "react"
-import { QqAvatar } from "./QqAvatar"
+import { getQqAvatarUrl } from "./avatar"
 import { useNapcatProfile, useSetNapcatFriendRemark } from "./queries"
 
 const SEX_LABEL = {
@@ -94,9 +95,9 @@ export const NapcatFriendPopover = ({
           <div className="flex flex-col gap-2 text-xs">
             <div className="flex items-center gap-2.5">
               <QqAvatar
-                type="private"
-                id={profileQuery.data.userId}
+                src={getQqAvatarUrl("private", profileQuery.data.userId)}
                 name={profileQuery.data.nickname || displayName}
+                fallbackText={profileQuery.data.userId}
                 size="md"
               />
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">

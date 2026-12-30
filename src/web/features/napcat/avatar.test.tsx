@@ -15,10 +15,10 @@ import {
   waitFor,
   within,
 } from "@testing-library/react"
+import { QqAvatar } from "@web/components/qq"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { getAvatarFallbackText, getQqAvatarUrl, isSelfAccount } from "./avatar"
 import { NapcatInstanceColumn } from "./NapcatInstanceColumn"
-import { QqAvatar } from "./QqAvatar"
 
 const mockFetchStatus =
   vi.fn<(instance?: string) => Promise<NapcatStatusResponse>>()
@@ -79,7 +79,12 @@ describe("napcat avatar & self helpers", () => {
 describe("QqAvatar", () => {
   it("渲染真实头像 img 并支持 no-referrer、懒加载及加载失败兜底", () => {
     const { container } = render(
-      <QqAvatar type="private" id="23246779" name="Freewind" size="md" />
+      <QqAvatar
+        src={getQqAvatarUrl("private", "23246779")}
+        name="Freewind"
+        fallbackText="23246779"
+        size="md"
+      />
     )
     const img = container.querySelector("img")
     expect(img).not.toBeNull()
@@ -98,8 +103,7 @@ describe("QqAvatar", () => {
   it("无有效 ID 时仅渲染兜底内容", () => {
     const { container } = render(
       <QqAvatar
-        type="private"
-        id={null}
+        src={null}
         name="napcat-2"
         fallbackIcon={<span data-testid="bot-fallback">B</span>}
       />

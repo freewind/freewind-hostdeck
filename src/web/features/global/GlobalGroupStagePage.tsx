@@ -47,14 +47,14 @@ import { fetchDockerContainers } from "@shared/client-api"
 import { describeError } from "@shared/format"
 import { buildHostFeatureHref, LOCAL_HOST_ID } from "@shared/hosts"
 import { useQueries, useQueryClient } from "@tanstack/react-query"
-import { AndroidQqColumn } from "@web/features/android-qq/AndroidQqColumn"
+import { AndroidQqPanel } from "@web/features/android-qq/AndroidQqPanel"
 import {
   androidQqKeys,
   useAndroidQqStatus,
 } from "@web/features/android-qq/queries"
 import { dockerKeys } from "@web/features/docker/queries"
 import { useHostsQuery, useHostsStatusQuery } from "@web/features/hosts/queries"
-import { LinuxQqColumn } from "@web/features/linux-qq/LinuxQqColumn"
+import { LinuxQqPanel } from "@web/features/linux-qq/LinuxQqPanel"
 import { NapcatInstanceColumn } from "@web/features/napcat/NapcatInstanceColumn"
 import {
   AlertTriangle,
@@ -1194,20 +1194,24 @@ export const GlobalGroupStagePage = () => {
                       onRemove={() => removeSlot(slot.id)}
                     />
                   ) : slot.kind === "linux-qq" ? (
-                    <LinuxQqColumn
+                    <LinuxQqPanel
                       key={slot.id}
+                      layout="column"
                       hostId={slot.hostId}
                       hostLabel={slot.hostLabel}
-                      instanceName={slot.instanceName}
-                      displayName={slot.displayName}
-                      state={slot.state}
+                      instance={{
+                        name: slot.instanceName,
+                        displayName: slot.displayName,
+                        state: slot.state ?? "unknown",
+                      }}
                       focused={activeRunLine?.slotId === slot.id}
                       headerSlot={renderSlotHeaderBadges(slot)}
                       onRemove={() => removeSlot(slot.id)}
                     />
                   ) : (
-                    <AndroidQqColumn
+                    <AndroidQqPanel
                       key={slot.id}
+                      layout="column"
                       serial={slot.serial}
                       displayName={slot.displayName}
                       hostId={slot.hostId}
