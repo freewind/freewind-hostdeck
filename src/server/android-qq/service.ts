@@ -1,5 +1,9 @@
 import { execFile } from "node:child_process"
 import { promisify } from "node:util"
+import {
+  deriveAndroidAgentUrl,
+  sendAndroidImeInput,
+} from "@server/android/ime-service"
 import { requireAdbBin } from "@server/android/shared"
 import { logduck } from "@server/common/logduck/client"
 import { PublicOperationError } from "@server/common/public-error"
@@ -129,11 +133,6 @@ const resolveDevice = async (
   return { device: preferred, devices }
 }
 
-const deriveAgentUrl = (serial: string): string | null => {
-  const match = serial.match(/^(\d{1,3}(?:\.\d{1,3}){3}):\d+$/)
-  return match ? `http://${match[1]}:51510` : null
-}
-
 const adbShell = async (serial: string, cmd: string): Promise<string> => {
   try {
     const { stdout } = await execFileAsync(
@@ -168,43 +167,25 @@ const getScreenSize = async (
   return { width: Number(match[1]), height: Number(match[2]) }
 }
 
-const setAgentClipboard = async (
+const imeInput = async (
   serial: string,
-  text: string
+  payload: {
+    text?: string
+    clearFirst?: boolean
+    editorAction?: "default" | "search" | "send"
+  }
 ): Promise<void> => {
-  const agentUrl = deriveAgentUrl(serial)
-  if (!agentUrl) {
-    throw new PublicOperationError(
-      409,
-      `设备 ${serial} 不是局域网 IP ADB 连接，无法定位 hostdeck-agent 剪贴板接口`
-    )
-  }
-  let response: Response
-  try {
-    response = await fetch(`${agentUrl}/api/android/agent/clipboard`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text }),
-      signal: AbortSignal.timeout(5_000),
-    })
-  } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error)
-    throw new PublicOperationError(
-      409,
-      `无法连接手机剪贴板接口（${agentUrl}）：${detail}`
-    )
-  }
-  if (!response.ok) {
-    throw new PublicOperationError(
-      409,
-      `写入手机剪贴板失败（HTTP ${response.status}）`
-    )
-  }
-}
-
-const pasteText = async (serial: string, text: string): Promise<void> => {
-  await setAgentClipboard(serial, text)
-  await adbShell(serial, "input keyevent 279")
+  await sendAndroidImeInput({
+    serial,
+    clearFirst: payload.clearFirst ?? false,
+    deleteCount: 0,
+    metaState: 0,
+    autoSwitch: true,
+    // 连续发送 QQ 消息时保持远程输入法激活，避免反复切换与弹出软键盘拖慢速度。
+    restoreAfter: false,
+    ...(payload.text !== undefined ? { text: payload.text } : {}),
+    ...(payload.editorAction ? { editorAction: payload.editorAction } : {}),
+  })
 }
 
 const bringQqHome = async (serial: string): Promise<UiNode[]> => {
@@ -526,11 +507,12 @@ const openChatBySearchUnlocked = async (
     await delay(300)
   }
 
-  await pasteText(serial, query)
+  await imeInput(serial, {
+    text: query,
+    clearFirst: true,
+    editorAction: "search",
+  })
   await delay(900)
-  // 触发键盘搜索键收起联想词栏，稳定展示「最常使用 / 用户 / 群聊」结果。
-  await adbShell(serial, "input keyevent 66")
-  await delay(1200)
 
   const resultNodes = await tryDumpNodes(serial)
   const resultOcr = await tryReadScreenOcr(serial)
@@ -708,7 +690,7 @@ export const readAndroidQqStatus = async (
         connected: true,
         serial: device.serial,
         model: device.model,
-        agentUrl: deriveAgentUrl(device.serial),
+        agentUrl: deriveAndroidAgentUrl(device.serial),
         devices,
         screen: detectScreen(nodes),
         chatTitle: parseChatTitle(nodes),
@@ -724,7 +706,7 @@ export const readAndroidQqStatus = async (
         connected: true,
         serial: device.serial,
         model: device.model,
-        agentUrl: deriveAgentUrl(device.serial),
+        agentUrl: deriveAndroidAgentUrl(device.serial),
         devices,
         screen: "other",
         chatTitle: null,
@@ -852,10 +834,16 @@ export const sendAndroidQqMessage = async (
     const autoSwitch = body.autoSwitch !== false
 
     let nodes = await tryDumpNodes(serial)
-    let ocr = await tryReadScreenOcr(serial)
-    let header = readCurrentChatHeader(nodes, ocr)
-
+    let ocr: OcrRecognizeResponse | null = null
+    let header = readCurrentChatHeader(nodes, null)
     const needTargetCheck = Boolean(targetName || targetGroupCode)
+    const uiTitleMatches =
+      !targetName || doesChatTitleMatch(header.uiTitle, targetName).matched
+    // UI 树已能确认位于目标聊天窗口时跳过全屏截屏与 OCR，显著降低发消息延迟。
+    if (!header.isChat || (needTargetCheck && !uiTitleMatches)) {
+      ocr = await tryReadScreenOcr(serial)
+      header = readCurrentChatHeader(nodes, ocr)
+    }
     if (needTargetCheck) {
       const titleMatches =
         !targetName ||
@@ -1000,23 +988,23 @@ export const sendAndroidQqMessage = async (
         throw new PublicOperationError(409, msg)
       }
     }
-    await delay(450)
+    await delay(150)
 
-    // 3) 可选：在群聊粘贴 @ 与成员名，点击弹出的首个候选项（PopupWindow 顶部位置）。
+    // 3) 可选：在群聊通过远程输入法输入 @ 与成员名，点击弹出的首个候选项（PopupWindow 顶部位置）。
     if (body.mention?.trim()) {
-      await pasteText(serial, `@${body.mention.trim()}`)
-      await delay(750)
+      await imeInput(serial, { text: `@${body.mention.trim()}` })
+      await delay(500)
       const afterAt = await tryDumpNodes(serial)
       const atInput = findNodeById(afterAt, "com.tencent.mobileqq:id/input")
       if (atInput?.bounds) {
         await tap(serial, 360, Math.max(280, atInput.bounds.top - 90))
-        await delay(450)
+        await delay(250)
       }
     }
 
-    // 4) 通过 hostdeck-agent 剪贴板写入中文并粘贴。
-    await pasteText(serial, body.text)
-    await delay(550)
+    // 4) 通过 HostDeck 远程输入法直传文本（支持中文/Emoji，不污染剪贴板，不弹半屏键盘）。
+    await imeInput(serial, { text: body.text })
+    await delay(120)
 
     // 5) 重新 dump 获取键盘弹起后的最新发送按钮坐标；找不到则用 OCR 定位「发送」。
     const beforeSend = await tryDumpNodes(serial)
@@ -1056,10 +1044,11 @@ export const sendAndroidQqMessage = async (
       }
       await tap(serial, ocrSend.bounds.cx, ocrSend.bounds.cy)
     }
-    await delay(1000)
+    await delay(350)
 
     const afterSend = await tryDumpNodes(serial)
-    const afterOcr = await tryReadScreenOcr(serial)
+    const afterOcr =
+      afterSend.length === 0 ? await tryReadScreenOcr(serial) : null
     return buildMessagesResponse(serial, afterSend, afterOcr)
   })
 }
