@@ -29,6 +29,10 @@ import type {
   LinuxQqOcrResponse,
   LinuxQqOpenChatBody,
   LinuxQqOpenChatResponse,
+  LinuxQqSearchBody,
+  LinuxQqSearchResponse,
+  LinuxQqSendBody,
+  LinuxQqSendResponse,
   LinuxQqSessionsResponse,
   LinuxQqShortcutKey,
   LinuxQqStage,
@@ -38,6 +42,8 @@ import {
   ATSPI_PYTHON_SCRIPT,
   type AtspiHistoryRawPayload,
   type AtspiOpenPayload,
+  type AtspiSearchPayload,
+  type AtspiSendPayload,
   type AtspiSessionsPayload,
   extractIncrementalPrefix,
   indexMessagesOldestFirst,
@@ -848,7 +854,7 @@ export const runLinuxQqInput = async (
 
 const dockerExecAtspi = <T>(
   name: string,
-  command: "sessions" | "open" | "history_sync",
+  command: "sessions" | "search" | "open" | "send" | "history_sync",
   payload: Record<string, unknown>,
   timeout = ATSPI_TIMEOUT_MS
 ): Promise<T> =>
@@ -935,6 +941,7 @@ export const listLinuxQqSessions = async (
     return {
       sampledAt: Date.now(),
       stage: res.stage,
+      selfName: res.selfName ?? null,
       activeChat: res.activeChat,
       sessions: res.sessions.map((item) => ({
         name: item.name,
@@ -942,6 +949,17 @@ export const listLinuxQqSessions = async (
         preview: item.preview,
       })),
     }
+  })
+
+export const searchLinuxQqContacts = async (
+  name: string,
+  body: LinuxQqSearchBody
+): Promise<LinuxQqSearchResponse> =>
+  runExclusive(name, async () => {
+    await ensureRunning(name)
+    return dockerExecAtspi<AtspiSearchPayload>(name, "search", {
+      query: body.query,
+    })
   })
 
 export const openLinuxQqChat = async (
@@ -953,6 +971,39 @@ export const openLinuxQqChat = async (
     return dockerExecAtspi<AtspiOpenPayload>(name, "open", {
       query: body.query,
     })
+  })
+
+export const sendLinuxQqMessage = async (
+  name: string,
+  body: LinuxQqSendBody
+): Promise<LinuxQqSendResponse> =>
+  runExclusive(name, async () => {
+    await ensureRunning(name)
+    let imagePath = ""
+    if (body.kind === "image") {
+      const imgBuf = decodeBase64Image(body.imageBase64)
+      imagePath = `/tmp/hd-send-${Date.now()}-${randomBytes(4).toString("hex")}.png`
+      await dockerExecWithStdin(
+        ["exec", "-i", name, "sh", "-c", `cat > '${imagePath}'`],
+        imgBuf
+      )
+    }
+    const res = await dockerExecAtspi<AtspiSendPayload>(name, "send", {
+      target: body.target,
+      kind: body.kind,
+      autoOpen: body.autoOpen,
+      ...(body.kind === "text" ? { text: body.text } : { imagePath }),
+    })
+    return {
+      sent: res.sent,
+      target: res.target,
+      activeChat: res.activeChat,
+      kind: res.kind,
+      message:
+        res.kind === "text"
+          ? `已核对目标并发送文本到「${res.activeChat}」`
+          : `已核对目标并发送图片到「${res.activeChat}」`,
+    }
   })
 
 export const syncLinuxQqHistory = async (

@@ -33,8 +33,14 @@ export type AtspiSessionItem = {
 
 export type AtspiSessionsPayload = {
   stage: "login" | "main" | "unknown"
+  selfName: string | null
   activeChat: string | null
   sessions: AtspiSessionItem[]
+}
+
+export type AtspiSearchPayload = {
+  query: string
+  candidates: string[]
 }
 
 export type AtspiOpenPayload = {
@@ -42,6 +48,13 @@ export type AtspiOpenPayload = {
   target: string | null
   activeChat: string | null
   candidates: string[]
+}
+
+export type AtspiSendPayload = {
+  sent: boolean
+  target: string
+  activeChat: string
+  kind: "text" | "image"
 }
 
 export type AtspiHistoryRawPayload = {
@@ -299,6 +312,7 @@ export const buildPageSignature = (page: ParsedHistoryMessage[]): string =>
  */
 export const ATSPI_PYTHON_SCRIPT = String.raw`
 import json
+import os
 import subprocess
 import sys
 import time
@@ -394,6 +408,16 @@ def xclip_set_text(text):
         fail("xclip 写入剪贴板失败")
 
 
+def xclip_set_image_file(image_path):
+    res = subprocess.run(
+        ["xclip", "-selection", "clipboard", "-t", "image/png", "-i", image_path],
+        check=False,
+        timeout=10,
+    )
+    if res.returncode != 0:
+        fail("xclip 写入图片剪贴板失败")
+
+
 def xdotool_key(combo):
     subprocess.run(
         ["xdotool", "key", "--clearmodifiers", combo],
@@ -435,7 +459,22 @@ def detect_stage(main_frame):
     return "unknown"
 
 
-def get_active_chat(main_frame):
+def get_self_name(main_frame):
+    if main_frame is None:
+        return None
+    avatar_btn = find_first(
+        main_frame,
+        lambda n: n.getRoleName() == "button" and (n.name or "").strip().endswith("的头像"),
+    )
+    if avatar_btn is None:
+        return None
+    label = (avatar_btn.name or "").strip()
+    if label.endswith("的头像") and len(label) > 3:
+        return label[:-3].strip() or None
+    return None
+
+
+def get_composer_section(main_frame):
     if main_frame is None:
         return None
     send_btn = find_first(
@@ -460,8 +499,13 @@ def get_active_chat(main_frame):
             dist = abs(sy - (y + h))
             if dist < best_dist:
                 best_dist = dist
-                best = sec.name.strip()
+                best = sec
     return best
+
+
+def get_active_chat(main_frame):
+    sec = get_composer_section(main_frame)
+    return sec.name.strip() if sec is not None else None
 
 
 def read_sessions(main_frame):
@@ -519,6 +563,42 @@ def read_sessions(main_frame):
     return items
 
 
+def search_contacts(main_frame, query):
+    search_entry = find_first(
+        main_frame,
+        lambda n: n.getRoleName() == "entry" and (n.name or "") == "搜索",
+    )
+    if search_entry is None:
+        fail("未找到主界面搜索框，请确认已登录并处于消息页")
+
+    do_activate(search_entry)
+    time.sleep(0.15)
+    xclip_set_text(query)
+    xdotool_key("ctrl+a")
+    time.sleep(0.05)
+    xdotool_key("ctrl+v")
+    time.sleep(0.6)
+
+    list_items = walk(
+        main_frame,
+        lambda n: n.getRoleName() == "list item" and bool((n.name or "").strip()),
+    )
+    seen = set()
+    candidates = []
+    for n in list_items:
+        label = n.name.strip()
+        if label and label not in seen:
+            seen.add(label)
+            candidates.append(label)
+
+    xdotool_key("ctrl+a")
+    time.sleep(0.05)
+    xdotool_key("BackSpace")
+    time.sleep(0.05)
+    xdotool_key("Escape")
+    return {"query": query, "candidates": candidates}
+
+
 def open_chat(main_frame, query):
     # 先尝试在左侧可见会话列表中精确点击（更快，无需改剪贴板）
     sessions = read_sessions(main_frame)
@@ -532,7 +612,7 @@ def open_chat(main_frame, query):
                 timeout=5,
             )
             active = None
-            for _ in range(12):
+            for _ in range(20):
                 time.sleep(0.15)
                 active = get_active_chat(main_frame)
                 if active:
@@ -580,6 +660,10 @@ def open_chat(main_frame, query):
         chosen = list_items[0]
 
     if chosen is None:
+        xdotool_key("ctrl+a")
+        time.sleep(0.05)
+        xdotool_key("BackSpace")
+        time.sleep(0.05)
         xdotool_key("Escape")
         return {
             "opened": False,
@@ -591,7 +675,7 @@ def open_chat(main_frame, query):
     target_name = chosen.name.strip()
     do_activate(chosen)
     active = None
-    for _ in range(12):
+    for _ in range(20):
         time.sleep(0.15)
         active = get_active_chat(main_frame)
         if active:
@@ -674,15 +758,32 @@ def main():
     if cmd == "sessions":
         stage = detect_stage(main_frame)
         if stage != "main":
-            emit({"stage": stage, "activeChat": None, "sessions": []})
+            emit(
+                {
+                    "stage": stage,
+                    "selfName": None,
+                    "activeChat": None,
+                    "sessions": [],
+                }
+            )
             return
         emit(
             {
                 "stage": stage,
+                "selfName": get_self_name(main_frame),
                 "activeChat": get_active_chat(main_frame),
                 "sessions": read_sessions(main_frame),
             }
         )
+        return
+
+    if cmd == "search":
+        if detect_stage(main_frame) != "main":
+            fail("当前 QQ 未登录或不在主界面")
+        query = str(payload.get("query", "")).strip()
+        if not query:
+            fail("请输入要搜索的联系人或群名称")
+        emit(search_contacts(main_frame, query))
         return
 
     if cmd == "open":
@@ -692,6 +793,90 @@ def main():
         if not query:
             fail("请输入要打开的联系人或群名称")
         emit(open_chat(main_frame, query))
+        return
+
+    if cmd == "send":
+        if detect_stage(main_frame) != "main":
+            fail("当前 QQ 未登录或不在主界面")
+        target = str(payload.get("target", "")).strip()
+        kind = str(payload.get("kind", "text")).strip()
+        auto_open = bool(payload.get("autoOpen", False))
+        text = str(payload.get("text", ""))
+        image_path = str(payload.get("imagePath", "")).strip()
+
+        try:
+            if not target:
+                fail("请指定发送目标")
+            if kind == "text" and not text:
+                fail("请输入要发送的消息")
+            if kind == "image" and not image_path:
+                fail("缺少待发送图片文件")
+
+            sec = get_composer_section(main_frame)
+            active = sec.name.strip() if sec is not None else None
+            if active != target and auto_open:
+                open_chat(main_frame, target)
+                time.sleep(0.25)
+                sec = get_composer_section(main_frame)
+                active = sec.name.strip() if sec is not None else None
+
+            if sec is None or active != target:
+                fail(
+                    f"目标核对失败：当前会话为「{active or '未打开'}」，与发送目标「{target}」不一致，已中止发送"
+                )
+
+            if kind == "text":
+                xclip_set_text(text)
+            else:
+                xclip_set_image_file(image_path)
+
+            cx_box, cy_box, cw_box, ch_box = get_ext(sec)
+            if cw_box > 0 and ch_box > 0:
+                subprocess.run(
+                    [
+                        "xdotool",
+                        "mousemove",
+                        str(int(cx_box + cw_box / 2)),
+                        str(int(cy_box + ch_box / 2)),
+                        "click",
+                        "1",
+                    ],
+                    check=False,
+                    timeout=5,
+                )
+            time.sleep(0.1)
+            xdotool_key("ctrl+v")
+            time.sleep(0.2)
+
+            # 粘贴后再次核对输入框目标名，防止期间窗口切换误发
+            sec_check = get_composer_section(main_frame)
+            active_check = sec_check.name.strip() if sec_check is not None else None
+            if active_check != target:
+                fail(
+                    f"发送前二次核对失败：当前会话已变为「{active_check or '未知'}」，已中止发送"
+                )
+
+            send_btn = find_first(
+                main_frame,
+                lambda n: n.getRoleName() == "button" and (n.name or "") == "发送",
+            )
+            if send_btn is None:
+                fail("未找到「发送」按钮")
+            do_activate(send_btn)
+            emit(
+                {
+                    "sent": True,
+                    "target": target,
+                    "activeChat": active_check,
+                    "kind": kind,
+                }
+            )
+        finally:
+            if image_path and os.path.exists(image_path):
+                try:
+                    os.remove(image_path)
+                except Exception:
+                    pass
         return
 
     if cmd == "history_sync":

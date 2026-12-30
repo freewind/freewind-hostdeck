@@ -8,6 +8,8 @@ import type {
   LinuxQqInputBody,
   LinuxQqMetaUpdateBody,
   LinuxQqOpenChatBody,
+  LinuxQqSearchBody,
+  LinuxQqSendBody,
 } from "@shared/api-contract"
 import {
   createLinuxQqInstance,
@@ -21,7 +23,9 @@ import {
   openLinuxQqChat,
   runLinuxQqAction,
   runLinuxQqInput,
+  searchLinuxQqContacts,
   sendLinuxQqClipboard,
+  sendLinuxQqMessage,
   suggestLinuxQqAiReply,
   syncLinuxQqHistory,
   updateLinuxQqMeta,
@@ -171,6 +175,14 @@ export const useLinuxQqHistory = (
     staleTime: 10_000,
   })
 
+export const useSearchLinuxQqContacts = (name: string) =>
+  useMutation({
+    mutationFn: (body: LinuxQqSearchBody) => searchLinuxQqContacts(name, body),
+    onError: (error) => {
+      toast.error(describeError(error))
+    },
+  })
+
 export const useOpenLinuxQqChat = (name: string) => {
   const qc = useQueryClient()
   return useMutation({
@@ -181,6 +193,20 @@ export const useOpenLinuxQqChat = (name: string) => {
       } else {
         toast.error("未在搜索结果中找到匹配会话")
       }
+      void qc.invalidateQueries({ queryKey: linuxQqKeys.sessions(name) })
+    },
+    onError: (error) => {
+      toast.error(describeError(error))
+    },
+  })
+}
+
+export const useSendLinuxQqMessage = (name: string) => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: LinuxQqSendBody) => sendLinuxQqMessage(name, body),
+    onSuccess: (res) => {
+      toast.success(res.message)
       void qc.invalidateQueries({ queryKey: linuxQqKeys.sessions(name) })
     },
     onError: (error) => {

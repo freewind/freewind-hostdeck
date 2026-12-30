@@ -17,6 +17,10 @@ import type {
   LinuxQqOcrResponse,
   LinuxQqOpenChatBody,
   LinuxQqOpenChatResponse,
+  LinuxQqSearchBody,
+  LinuxQqSearchResponse,
+  LinuxQqSendBody,
+  LinuxQqSendResponse,
   LinuxQqSessionsResponse,
 } from "@shared/api-contract"
 import { ApiPath } from "@shared/api-path"
@@ -120,12 +124,34 @@ export const fetchLinuxQqSessions = async (
     })
   )
 
+export const searchLinuxQqContacts = async (
+  name: string,
+  body: LinuxQqSearchBody
+): Promise<LinuxQqSearchResponse> =>
+  unwrapResponse(
+    await linuxQqApi.api["linux-qq"].instances[":name"].search.$post({
+      param: { name },
+      json: body,
+    })
+  )
+
 export const openLinuxQqChat = async (
   name: string,
   body: LinuxQqOpenChatBody
 ): Promise<LinuxQqOpenChatResponse> =>
   unwrapResponse(
     await linuxQqApi.api["linux-qq"].instances[":name"].open.$post({
+      param: { name },
+      json: body,
+    })
+  )
+
+export const sendLinuxQqMessage = async (
+  name: string,
+  body: LinuxQqSendBody
+): Promise<LinuxQqSendResponse> =>
+  unwrapResponse(
+    await linuxQqApi.api["linux-qq"].instances[":name"].send.$post({
       param: { name },
       json: body,
     })

@@ -8,6 +8,8 @@ import {
   LinuxQqInputBodySchema,
   LinuxQqInstanceNameSchema,
   LinuxQqOpenChatBodySchema,
+  LinuxQqSearchBodySchema,
+  LinuxQqSendBodySchema,
 } from "@shared/api-contract"
 import { buildLinuxQqVncWsUrl, setActiveHostId } from "@shared/client-api"
 import { LOCAL_HOST_ID } from "@shared/hosts"
@@ -254,6 +256,46 @@ describe("linux-qq schemas", () => {
     expect(LinuxQqHistorySyncBodySchema.parse({})).toEqual({
       mode: "incremental",
       maxScrolls: 30,
+    })
+
+    expect(LinuxQqSearchBodySchema.parse({ query: " Freewind " })).toEqual({
+      query: "Freewind",
+    })
+    expect(LinuxQqSearchBodySchema.safeParse({ query: "   " }).success).toBe(
+      false
+    )
+
+    expect(
+      LinuxQqSendBodySchema.parse({
+        kind: "text",
+        target: " Freewind ",
+        text: "你好",
+      })
+    ).toEqual({
+      kind: "text",
+      target: "Freewind",
+      text: "你好",
+      autoOpen: false,
+    })
+    expect(
+      LinuxQqSendBodySchema.safeParse({
+        kind: "text",
+        target: "",
+        text: "你好",
+      }).success
+    ).toBe(false)
+    expect(
+      LinuxQqSendBodySchema.parse({
+        kind: "image",
+        target: "Freewind",
+        imageBase64: "data:image/png;base64,iVBORw0KGgo=",
+        autoOpen: true,
+      })
+    ).toEqual({
+      kind: "image",
+      target: "Freewind",
+      imageBase64: "data:image/png;base64,iVBORw0KGgo=",
+      autoOpen: true,
     })
   })
 

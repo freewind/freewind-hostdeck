@@ -24,10 +24,17 @@ import { Separator } from "@freewind-ui/primitives/separator"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { describeError } from "@shared/format"
 import { useIsFetching, useQueryClient } from "@tanstack/react-query"
-import { Columns2, Monitor, Plus, ShieldCheck } from "lucide-react"
+import {
+  Columns2,
+  MessageSquare,
+  Monitor,
+  Plus,
+  ShieldCheck,
+} from "lucide-react"
 import { useState } from "react"
 import { LinuxQqCreateDialog } from "./LinuxQqCreateDialog"
 import { LinuxQqInstancePanel } from "./LinuxQqInstancePanel"
+import { LinuxQqWebChat } from "./LinuxQqWebChat"
 import { linuxQqKeys, useLinuxQqInstances } from "./queries"
 
 export const LinuxQqPage = () => {
@@ -35,6 +42,7 @@ export const LinuxQqPage = () => {
   const instancesQuery = useLinuxQqInstances()
   const fetchingCount = useIsFetching({ queryKey: linuxQqKeys.all })
   const [selectedName, setSelectedName] = useState("")
+  const [surfaceMode, setSurfaceMode] = useState<"web" | "vnc">("web")
   const [layoutMode, setLayoutMode] = useState<"single" | "grid">("single")
   const [createOpen, setCreateOpen] = useState(false)
 
@@ -83,7 +91,27 @@ export const LinuxQqPage = () => {
         ) : null}
 
         <div className="ml-auto flex shrink-0 flex-wrap items-center gap-2">
-          {instances.length > 1 ? (
+          {instances.length > 0 ? (
+            <div className="flex items-center gap-1 rounded-md border p-0.5">
+              <Button
+                size="sm"
+                variant={surfaceMode === "web" ? "default" : "ghost"}
+                onClick={() => setSurfaceMode("web")}
+              >
+                <MessageSquare className="size-3.5" />
+                网页版 QQ
+              </Button>
+              <Button
+                size="sm"
+                variant={surfaceMode === "vnc" ? "default" : "ghost"}
+                onClick={() => setSurfaceMode("vnc")}
+              >
+                <Monitor className="size-3.5" />
+                容器画面
+              </Button>
+            </div>
+          ) : null}
+          {instances.length > 1 && surfaceMode === "vnc" ? (
             <Button
               size="sm"
               variant="outline"
@@ -118,13 +146,14 @@ export const LinuxQqPage = () => {
       <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-3 sm:p-4">
         <Alert>
           <AlertTitle className="text-xs">
-            零注入纯官方容器 · 边界说明
+            零注入纯官方容器 · AT-SPI + SQLite 网页版
           </AlertTitle>
           <AlertDescription className="text-xs">
-            运行官方原版 Tencent Linux QQ + 极简 Xtigervnc，不含 NapCat / OneBot
-            注入，VNC 仅绑定 127.0.0.1 经 HostDeck 代理访问。支持实时画面、截屏
-            OCR、剪贴板发图/中文、AI
-            候选草拟（人工确认发送）；不支持静默拉取好友/群列表或踢人/禁言等私有协议接口。
+            运行官方原版 Tencent Linux QQ + 极简 Xtigervnc，无 NapCat / OneBot /
+            Frida / CDP 注入，VNC 仅绑定 127.0.0.1。「网页版 QQ」全部操作均通过
+            HostDeck AT-SPI
+            API（会话读取、搜索/切换、滚动全量归档、增量同步、目标核对发送、AI
+            候选草拟）完成。
           </AlertDescription>
         </Alert>
 
@@ -167,6 +196,12 @@ export const LinuxQqPage = () => {
               </Button>
             </Empty>
           </div>
+        ) : surfaceMode === "web" && activeInstance ? (
+          <LinuxQqWebChat
+            key={activeInstance.name}
+            instance={activeInstance}
+            onOpenVnc={() => setSurfaceMode("vnc")}
+          />
         ) : layoutMode === "grid" ? (
           <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
             {instances.map((item) => (

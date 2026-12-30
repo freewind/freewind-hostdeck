@@ -189,8 +189,18 @@ export const LinuxQqSessionItemSchema = z.object({
 export const LinuxQqSessionsResponseSchema = z.object({
   sampledAt: z.number(),
   stage: LinuxQqStageSchema,
+  selfName: z.string().nullable(),
   activeChat: z.string().nullable(),
   sessions: z.array(LinuxQqSessionItemSchema),
+})
+
+export const LinuxQqSearchBodySchema = z.object({
+  query: z.string().trim().min(1, "请输入要搜索的联系人或群名称").max(128),
+})
+
+export const LinuxQqSearchResponseSchema = z.object({
+  query: z.string(),
+  candidates: z.array(z.string()),
 })
 
 export const LinuxQqOpenChatBodySchema = z.object({
@@ -202,6 +212,30 @@ export const LinuxQqOpenChatResponseSchema = z.object({
   target: z.string().nullable(),
   activeChat: z.string().nullable(),
   candidates: z.array(z.string()),
+})
+
+export const LinuxQqSendBodySchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("text"),
+    target: z.string().trim().min(1, "请指定发送目标").max(128),
+    text: z.string().min(1, "请输入要发送的消息").max(20_000),
+    autoOpen: z.boolean().default(false),
+  }),
+  z.object({
+    kind: z.literal("image"),
+    target: z.string().trim().min(1, "请指定发送目标").max(128),
+    /** 纯 base64 或 data:image/...;base64,... 字符串 */
+    imageBase64: z.string().min(1, "请提供图片数据").max(8_000_000),
+    autoOpen: z.boolean().default(false),
+  }),
+])
+
+export const LinuxQqSendResponseSchema = z.object({
+  sent: z.boolean(),
+  target: z.string(),
+  activeChat: z.string(),
+  kind: z.enum(["text", "image"]),
+  message: z.string(),
 })
 
 export const LinuxQqHistorySyncModeSchema = z.enum(["backfill", "incremental"])
@@ -281,10 +315,14 @@ export type LinuxQqSessionItem = z.infer<typeof LinuxQqSessionItemSchema>
 export type LinuxQqSessionsResponse = z.infer<
   typeof LinuxQqSessionsResponseSchema
 >
+export type LinuxQqSearchBody = z.infer<typeof LinuxQqSearchBodySchema>
+export type LinuxQqSearchResponse = z.infer<typeof LinuxQqSearchResponseSchema>
 export type LinuxQqOpenChatBody = z.infer<typeof LinuxQqOpenChatBodySchema>
 export type LinuxQqOpenChatResponse = z.infer<
   typeof LinuxQqOpenChatResponseSchema
 >
+export type LinuxQqSendBody = z.infer<typeof LinuxQqSendBodySchema>
+export type LinuxQqSendResponse = z.infer<typeof LinuxQqSendResponseSchema>
 export type LinuxQqHistorySyncMode = z.infer<
   typeof LinuxQqHistorySyncModeSchema
 >

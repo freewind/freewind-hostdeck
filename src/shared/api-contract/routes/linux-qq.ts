@@ -27,6 +27,10 @@ import {
   LinuxQqOcrResponseSchema,
   LinuxQqOpenChatBodySchema,
   LinuxQqOpenChatResponseSchema,
+  LinuxQqSearchBodySchema,
+  LinuxQqSearchResponseSchema,
+  LinuxQqSendBodySchema,
+  LinuxQqSendResponseSchema,
   LinuxQqSessionsResponseSchema,
 } from "../schemas/linux-qq"
 
@@ -151,11 +155,26 @@ export const linuxQqRoutes = {
   listLinuxQqSessions: createRoute({
     method: "get",
     path: toOpenApiPath(ApiPath.linuxQqSessions),
-    summary: "通过 AT-SPI 读取官方 Linux QQ 左侧最近会话与当前打开对象",
+    summary:
+      "通过 AT-SPI 读取官方 Linux QQ 左侧最近会话、当前登录昵称与当前打开对象",
     request: { params: LinuxQqInstancePathParamsSchema },
     responses: {
       200: jsonContent(LinuxQqSessionsResponseSchema, "会话列表与界面状态"),
       ...errorResponses(404, 409),
+      ...commonErrorResponses,
+    },
+  }),
+  searchLinuxQqContacts: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.linuxQqSearch),
+    summary: "通过 AT-SPI 搜索联系人或群候选列表（不切换当前会话）",
+    request: {
+      params: LinuxQqInstancePathParamsSchema,
+      body: jsonBody(LinuxQqSearchBodySchema),
+    },
+    responses: {
+      200: jsonContent(LinuxQqSearchResponseSchema, "搜索候选列表"),
+      ...errorResponses(400, 404, 409),
       ...commonErrorResponses,
     },
   }),
@@ -169,6 +188,21 @@ export const linuxQqRoutes = {
     },
     responses: {
       200: jsonContent(LinuxQqOpenChatResponseSchema, "打开会话结果"),
+      ...errorResponses(400, 404, 409),
+      ...commonErrorResponses,
+    },
+  }),
+  sendLinuxQqMessage: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.linuxQqSend),
+    summary:
+      "通过 AT-SPI 核对输入框目标名后粘贴文本/图片并点击发送按钮（防发错人）",
+    request: {
+      params: LinuxQqInstancePathParamsSchema,
+      body: jsonBody(LinuxQqSendBodySchema),
+    },
+    responses: {
+      200: jsonContent(LinuxQqSendResponseSchema, "发送结果"),
       ...errorResponses(400, 404, 409),
       ...commonErrorResponses,
     },

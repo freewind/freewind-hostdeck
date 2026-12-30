@@ -17,7 +17,9 @@ import {
   readLinuxQqLogs,
   runLinuxQqAction,
   runLinuxQqInput,
+  searchLinuxQqContacts,
   sendLinuxQqClipboard,
+  sendLinuxQqMessage,
   suggestLinuxQqAiReply,
   syncLinuxQqHistory,
   updateLinuxQqMeta,
@@ -111,11 +113,29 @@ export const createLinuxQqApp = (store?: LinuxQqStore) =>
         return respondPublicError(c, error)
       }
     })
+    .openapi(linuxQqRoutes.searchLinuxQqContacts, async (c) => {
+      const { name } = c.req.valid("param")
+      const body = c.req.valid("json")
+      try {
+        return c.json(await searchLinuxQqContacts(name, body), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
     .openapi(linuxQqRoutes.openLinuxQqChat, async (c) => {
       const { name } = c.req.valid("param")
       const body = c.req.valid("json")
       try {
         return c.json(await openLinuxQqChat(name, body), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(linuxQqRoutes.sendLinuxQqMessage, async (c) => {
+      const { name } = c.req.valid("param")
+      const body = c.req.valid("json")
+      try {
+        return c.json(await sendLinuxQqMessage(name, body), 200)
       } catch (error) {
         return respondPublicError(c, error)
       }
