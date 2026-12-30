@@ -137,6 +137,13 @@ export const DockerOverviewSchema = z.object({
   checkedAt: z.number(),
 })
 
+/** 引用某镜像的容器摘要（按真实镜像 ID 匹配，含运行中与已停止容器）。 */
+export const DockerImageContainerRefSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  state: DockerContainerStateSchema,
+})
+
 export const DockerImageSchema = z.object({
   id: z.string(),
   repository: z.string(),
@@ -145,6 +152,8 @@ export const DockerImageSchema = z.object({
   createdAt: z.number(),
   /** 引用该镜像的容器数；大于 0 时普通删除会被拒绝。 */
   containers: z.number().int(),
+  /** 引用该镜像的容器列表（按真实镜像 ID 匹配）。 */
+  usedByContainers: z.array(DockerImageContainerRefSchema),
   /** 直接父镜像 ID：按 RootFS.Layers 严格前缀匹配得到的最近本地祖先；无匹配时为 null。 */
   parentId: z.string().nullable(),
 })

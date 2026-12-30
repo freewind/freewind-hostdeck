@@ -13,6 +13,7 @@ import {
   type DockerContainerCreateBody,
   type DockerContainerLogsResponse,
   type DockerImage,
+  type DockerImageContainerRef,
   type DockerMount,
   type DockerNetwork,
   type DockerPortMapping,
@@ -428,6 +429,8 @@ export type InspectedContainer = {
   id: string
   name: string
   image: string
+  /** 容器创建时绑定的真实镜像 ID（含 sha256: 前缀），不会随仓库标签移动而变化。 */
+  imageId: string
   command: string
   state: DockerContainer["state"]
   createdAt: number | null
@@ -466,6 +469,7 @@ export const parseInspectedContainers = (
       id: asText(item.Id),
       name: asText(item.Name).replace(/^\//, ""),
       image: asText(config.Image),
+      imageId: asText(item.Image),
       command,
       state: parseContainerState(asText(state.Status)),
       createdAt: parseRfc3339Time(asText(item.Created)),
@@ -579,11 +583,42 @@ export const parseImages = (text: string): DockerImage[] =>
       sizeBytes: parseDockerSize(asText(item.Size)) ?? 0,
       createdAt: parseDockerTime(asText(item.CreatedAt)) ?? 0,
       containers: asNumber(item.Containers),
+      usedByContainers: [],
       parentId: null,
     }
   })
 
 const normalizeImageId = (id: string): string => id.replace(/^sha256:/, "")
+
+/** 按真实镜像 ID 匹配关联容器，修复 Docker 部分版本 `images --format json` 返回 N/A 导致计数为 0 的问题。 */
+export const resolveImageContainers = (
+  images: DockerImage[],
+  containers: Pick<InspectedContainer, "id" | "name" | "imageId" | "state">[]
+): DockerImage[] =>
+  images.map((image) => {
+    const normImageId = normalizeImageId(image.id)
+    if (!normImageId) return { ...image, containers: 0, usedByContainers: [] }
+    const usedByContainers: DockerImageContainerRef[] = []
+    for (const container of containers) {
+      const normContainerImageId = normalizeImageId(container.imageId)
+      if (!normContainerImageId) continue
+      const matched =
+        normContainerImageId === normImageId ||
+        normContainerImageId.startsWith(normImageId) ||
+        normImageId.startsWith(normContainerImageId)
+      if (!matched) continue
+      usedByContainers.push({
+        id: container.id,
+        name: container.name,
+        state: container.state,
+      })
+    }
+    return {
+      ...image,
+      containers: usedByContainers.length,
+      usedByContainers,
+    }
+  })
 
 /** 解析 docker image inspect 输出里的 RootFS.Layers，键为去前缀后的完整镜像 ID。 */
 export const parseImageLayers = (text: string): Map<string, string[]> => {
@@ -1151,9 +1186,12 @@ export const createDockerCli = (
 
   const listImages = (): Promise<DockerImage[]> =>
     readList("docker:images", TTL.images, async () => {
-      const images = parseImages(
-        (await docker(["images", "--format", "json"], TIMEOUT.list)).stdout
-      )
+      const [imagesOut, containerIdsOut] = await Promise.all([
+        docker(["images", "--format", "json"], TIMEOUT.list),
+        docker(["ps", "-aq"], TIMEOUT.list),
+      ])
+      const images = parseImages(imagesOut.stdout)
+      if (images.length === 0) return images
       const uniqueIds = Array.from(
         new Set(
           images
@@ -1161,23 +1199,31 @@ export const createDockerCli = (
             .filter((id) => IMAGE_REFERENCE_PATTERN.test(id))
         )
       )
-      if (uniqueIds.length === 0) return images
-      const layersById = new Map<string, string[]>()
-      for (
-        let index = 0;
-        index < uniqueIds.length;
-        index += IMAGE_INSPECT_CHUNK
-      ) {
-        const chunk = uniqueIds.slice(index, index + IMAGE_INSPECT_CHUNK)
-        const inspected = await docker(
-          ["image", "inspect", ...chunk],
-          TIMEOUT.list
-        )
-        for (const [id, layers] of parseImageLayers(inspected.stdout)) {
-          layersById.set(id, layers)
-        }
-      }
-      return resolveImageParents(images, layersById)
+      const [layersById, inspectedContainers] = await Promise.all([
+        (async () => {
+          const map = new Map<string, string[]>()
+          for (
+            let index = 0;
+            index < uniqueIds.length;
+            index += IMAGE_INSPECT_CHUNK
+          ) {
+            const chunk = uniqueIds.slice(index, index + IMAGE_INSPECT_CHUNK)
+            const inspected = await docker(
+              ["image", "inspect", ...chunk],
+              TIMEOUT.list
+            )
+            for (const [id, layers] of parseImageLayers(inspected.stdout)) {
+              map.set(id, layers)
+            }
+          }
+          return map
+        })(),
+        inspectContainers(parseContainerIds(containerIdsOut.stdout)),
+      ])
+      return resolveImageContainers(
+        resolveImageParents(images, layersById),
+        inspectedContainers
+      )
     })
 
   const listNetworks = (): Promise<Omit<DockerNetwork, "builtin">[]> =>

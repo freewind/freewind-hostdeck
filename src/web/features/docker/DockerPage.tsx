@@ -33,8 +33,10 @@ import { AlertTriangle, Container } from "lucide-react"
 /** 概览一屏：Colima 状态与容器/镜像/卷/网络的真实计数。 */
 export const DockerPage = ({
   highlightContainer,
+  onOpenContainer,
 }: {
   highlightContainer?: string
+  onOpenContainer?: (containerName: string) => void
 }) => {
   const model = useDocker()
   const { tab, selectTab } = useDockerTab()
@@ -161,7 +163,9 @@ export const DockerPage = ({
         {tab === "containers" ? (
           <ContainerList highlightTarget={highlightContainer} />
         ) : null}
-        {tab === "images" ? <ImageList /> : null}
+        {tab === "images" ? (
+          <ImageList onSelectContainer={onOpenContainer} />
+        ) : null}
         {tab === "volumes" ? <VolumeList /> : null}
         {tab === "networks" ? <NetworkList /> : null}
       </div>

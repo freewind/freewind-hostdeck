@@ -52,6 +52,7 @@ import {
 } from "@freewind-ui/primitives/tooltip"
 import type { DockerImage } from "@shared/api-contract"
 import { formatBytes, formatTimestamp } from "@shared/format"
+import { containerStateLabels } from "@web/features/docker/labels"
 import {
   hasImageTagRef,
   RenameImageDialog,
@@ -67,6 +68,24 @@ const IMAGE_REFERENCE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._/:@-]*$/
 
 const imageLabelOf = (image: DockerImage): string =>
   `${image.repository}:${image.tag}`
+
+/** 传给后端删除接口的引用：无标签镜像传真实 ID，避免把 <none>:<none> 交给白名单校验。 */
+const imageTargetOf = (image: DockerImage): string =>
+  hasImageTagRef(image) ? imageLabelOf(image) : image.id
+
+/** 面向用户展示的名称：无标签镜像带上短 ID 便于区分。 */
+const imageDisplayNameOf = (image: DockerImage): string =>
+  hasImageTagRef(image)
+    ? imageLabelOf(image)
+    : `无标签镜像 (${image.id.slice(0, 12)})`
+
+const formatUsedContainers = (image: DockerImage): string =>
+  image.usedByContainers
+    .map(
+      (container) =>
+        `${container.name}（${containerStateLabels[container.state]}）`
+    )
+    .join("、")
 
 const imageRowKey = (image: DockerImage): string =>
   `${image.id}:${image.repository}:${image.tag}`
@@ -123,7 +142,11 @@ const flattenImageTree = (images: DockerImage[]): ImageTreeRow[] => {
   return ordered
 }
 
-export const ImageList = () => {
+export const ImageList = ({
+  onSelectContainer,
+}: {
+  onSelectContainer?: (containerName: string) => void
+}) => {
   const model = useDockerImages()
   const isDesktop = useIsDesktop()
   const submission = useDialogSubmit(
@@ -132,13 +155,17 @@ export const ImageList = () => {
   )
 
   const pending = model.pendingRemove
+  const pendingDisplayName = pending ? imageDisplayNameOf(pending) : ""
+  const pendingHasRunning =
+    pending?.usedByContainers.some((item) => item.state === "running") ?? false
+  const pendingHasContainers = (pending?.usedByContainers.length ?? 0) > 0
   const busy = model.action.busy || model.renameAction.busy
 
   const confirmRemove = (force?: boolean): void => {
     if (!pending) return
     void submission.submit(() =>
       model.action.run({
-        image: imageLabelOf(pending),
+        image: imageTargetOf(pending),
         action: "remove",
         force,
       })
@@ -200,6 +227,7 @@ export const ImageList = () => {
         <ImageTable
           images={model.images}
           busy={busy}
+          onSelectContainer={onSelectContainer}
           onRename={model.requestRename}
           onRemove={model.requestRemove}
         />
@@ -207,6 +235,7 @@ export const ImageList = () => {
         <ImageCards
           images={model.images}
           busy={busy}
+          onSelectContainer={onSelectContainer}
           onRename={model.requestRename}
           onRemove={model.requestRemove}
         />
@@ -245,14 +274,14 @@ export const ImageList = () => {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>
-              删除镜像 {pending ? imageLabelOf(pending) : ""}？
-            </AlertDialogTitle>
+            <AlertDialogTitle>删除镜像 {pendingDisplayName}？</AlertDialogTitle>
             <AlertDialogDescription>
               删除只影响本地镜像层，不会删除容器、卷或绑定目录；
-              {pending && pending.containers > 0
-                ? `当前有 ${pending.containers} 个容器使用它。被引用的镜像需要先删除相关容器，或显式选择强制删除。`
-                : "当前没有容器使用它。"}
+              {pending && pendingHasRunning
+                ? `当前正被运行中的容器使用：${formatUsedContainers(pending)}。运行中容器引用的镜像无法强制删除，请先停止并删除相关容器。`
+                : pending && pendingHasContainers
+                  ? `当前被以下容器使用：${formatUsedContainers(pending)}。普通删除会被拒绝，请先删除相关容器，或显式选择强制删除。`
+                  : "当前没有容器使用它。"}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {model.failure ? (
@@ -270,16 +299,16 @@ export const ImageList = () => {
               loadingLabel="正在删除…"
               onClick={() => confirmRemove()}
             >
-              删除镜像 {pending ? imageLabelOf(pending) : ""}
+              删除镜像 {pendingDisplayName}
             </Button>
-            {pending && pending.containers > 0 ? (
+            {pending && pendingHasContainers && !pendingHasRunning ? (
               <Button
                 variant="destructive"
                 loading={submission.busy}
                 loadingLabel="正在强制删除…"
                 onClick={() => confirmRemove(true)}
               >
-                强制删除镜像 {imageLabelOf(pending)}
+                强制删除镜像 {pendingDisplayName}
               </Button>
             ) : null}
           </AlertDialogFooter>
@@ -379,10 +408,57 @@ const imageRenameLabelOf = (image: DockerImage): string =>
     ? `重命名镜像 ${imageLabelOf(image)}`
     : `为镜像 ${image.id.slice(0, 12)} 添加标签`
 
+const UsedContainersList = (props: {
+  image: DockerImage
+  onSelectContainer?: (containerName: string) => void
+  emptyText: string
+}) => {
+  const { usedByContainers } = props.image
+  if (usedByContainers.length === 0) {
+    return (
+      <span className="text-xs text-muted-foreground">{props.emptyText}</span>
+    )
+  }
+  return (
+    <div className="flex flex-wrap gap-1">
+      {usedByContainers.map((container) => {
+        const running = container.state === "running"
+        const label = `${container.name}（${containerStateLabels[container.state]}）`
+        return props.onSelectContainer ? (
+          <Button
+            key={container.id}
+            variant={running ? "secondary" : "outline"}
+            size="sm"
+            className="max-w-full"
+            aria-label={`查看关联容器 ${label}`}
+            onClick={() => props.onSelectContainer?.(container.name)}
+          >
+            <span className="truncate">{container.name}</span>
+            <span className="shrink-0 text-xs text-muted-foreground">
+              {containerStateLabels[container.state]}
+            </span>
+          </Button>
+        ) : (
+          <span
+            key={container.id}
+            className="inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-xs"
+          >
+            <span className="truncate">{container.name}</span>
+            <span className="shrink-0 text-muted-foreground">
+              {containerStateLabels[container.state]}
+            </span>
+          </span>
+        )
+      })}
+    </div>
+  )
+}
+
 /** 手机默认视图：单列卡片。 */
 const ImageCards = (props: {
   images: DockerImage[]
   busy: boolean
+  onSelectContainer?: (containerName: string) => void
   onRename: (image: DockerImage) => void
   onRemove: (image: DockerImage) => void
 }) => {
@@ -410,11 +486,11 @@ const ImageCards = (props: {
                 <span className="truncate">基于 {parentLabel}</span>
               </p>
             ) : null}
-            <p className="text-xs text-muted-foreground">
-              {image.containers > 0
-                ? `${image.containers} 个容器正在使用`
-                : "没有容器使用"}
-            </p>
+            <UsedContainersList
+              image={image}
+              onSelectContainer={props.onSelectContainer}
+              emptyText="没有容器使用"
+            />
           </div>
           <div className="flex justify-end gap-1">
             <Button
@@ -431,7 +507,7 @@ const ImageCards = (props: {
               variant="ghost"
               size="icon-md"
               className="size-11 text-destructive"
-              aria-label={`删除镜像 ${imageLabelOf(image)}`}
+              aria-label={`删除镜像 ${imageDisplayNameOf(image)}`}
               disabled={props.busy}
               onClick={() => props.onRemove(image)}
             >
@@ -448,6 +524,7 @@ const ImageCards = (props: {
 const ImageTable = (props: {
   images: DockerImage[]
   busy: boolean
+  onSelectContainer?: (containerName: string) => void
   onRename: (image: DockerImage) => void
   onRemove: (image: DockerImage) => void
 }) => {
@@ -461,9 +538,7 @@ const ImageTable = (props: {
             <TableHead className="w-[1%] whitespace-nowrap">标签</TableHead>
             <TableHead className="w-[1%] whitespace-nowrap">大小</TableHead>
             <TableHead className="w-[1%] whitespace-nowrap">创建时间</TableHead>
-            <TableHead className="w-[1%] whitespace-nowrap">
-              被容器引用
-            </TableHead>
+            <TableHead className="w-[1%] whitespace-nowrap">关联容器</TableHead>
             <TableHead className="w-[1%] whitespace-nowrap text-right">
               操作
             </TableHead>
@@ -518,7 +593,11 @@ const ImageTable = (props: {
                 {formatTimestamp(image.createdAt / 1000)}
               </TableCell>
               <TableCell className="w-[1%] whitespace-nowrap">
-                {image.containers > 0 ? `${image.containers} 个容器` : "—"}
+                <UsedContainersList
+                  image={image}
+                  onSelectContainer={props.onSelectContainer}
+                  emptyText="—"
+                />
               </TableCell>
               <TableCell className="w-[1%] whitespace-nowrap">
                 <div className="flex justify-end gap-1">
@@ -536,7 +615,7 @@ const ImageTable = (props: {
                     variant="ghost"
                     size="icon-md"
                     className="size-11 text-destructive"
-                    aria-label={`删除镜像 ${imageLabelOf(image)}`}
+                    aria-label={`删除镜像 ${imageDisplayNameOf(image)}`}
                     disabled={props.busy}
                     onClick={() => props.onRemove(image)}
                   >

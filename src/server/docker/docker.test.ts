@@ -4,12 +4,14 @@ import path from "node:path"
 import type { DockerContainer } from "@shared/api-contract"
 import { describe, expect, it, vi } from "vitest"
 import {
+  DockerCommandError,
   mergeContainers,
   parseContainerSizes,
   parseContainerStats,
   parseImageLayers,
   parseInspectedContainers,
   parseRestartPolicy,
+  resolveImageContainers,
   resolveImageParents,
 } from "./cli"
 import { DockerMetaStore } from "./meta-store"
@@ -429,6 +431,7 @@ describe("resolveImageParents 与 parseImageLayers", () => {
         sizeBytes: 100,
         createdAt: 0,
         containers: 0,
+        usedByContainers: [],
         parentId: null,
       },
       {
@@ -438,6 +441,7 @@ describe("resolveImageParents 与 parseImageLayers", () => {
         sizeBytes: 100,
         createdAt: 0,
         containers: 1,
+        usedByContainers: [],
         parentId: null,
       },
       {
@@ -447,6 +451,7 @@ describe("resolveImageParents 与 parseImageLayers", () => {
         sizeBytes: 120,
         createdAt: 0,
         containers: 0,
+        usedByContainers: [],
         parentId: null,
       },
       {
@@ -456,6 +461,7 @@ describe("resolveImageParents 与 parseImageLayers", () => {
         sizeBytes: 140,
         createdAt: 0,
         containers: 0,
+        usedByContainers: [],
         parentId: null,
       },
       {
@@ -465,6 +471,7 @@ describe("resolveImageParents 与 parseImageLayers", () => {
         sizeBytes: 10,
         createdAt: 0,
         containers: 0,
+        usedByContainers: [],
         parentId: null,
       },
     ]
@@ -686,5 +693,119 @@ describe("imageTag 任务", () => {
       })
     ).rejects.toThrow("本地查不到该标签")
     expect(removeImage).not.toHaveBeenCalled()
+  })
+})
+
+describe("resolveImageContainers", () => {
+  it("按真实镜像 ID 匹配容器（含 <none> 旧镜像），修正 images 返回 N/A 导致的 0 计数", () => {
+    const images = [
+      {
+        id: "545506ae9efa",
+        repository: "freewind/linux-qq",
+        tag: "latest",
+        sizeBytes: 100,
+        createdAt: 0,
+        containers: 0,
+        usedByContainers: [],
+        parentId: null,
+      },
+      {
+        id: "7950e79d5b69",
+        repository: "<none>",
+        tag: "<none>",
+        sizeBytes: 100,
+        createdAt: 0,
+        containers: 0,
+        usedByContainers: [],
+        parentId: null,
+      },
+      {
+        id: "c1af2a85488e",
+        repository: "<none>",
+        tag: "<none>",
+        sizeBytes: 100,
+        createdAt: 0,
+        containers: 0,
+        usedByContainers: [],
+        parentId: null,
+      },
+    ]
+    const resolved = resolveImageContainers(images, [
+      {
+        id: "ed33196767e9",
+        name: "linux-qq-2",
+        imageId:
+          "sha256:545506ae9efae811d12e67e0f92bf625942e9b42b8f76547c4289b639926f447",
+        state: "running",
+      },
+      {
+        id: "2894d5ef5c27",
+        name: "linux-qq-1",
+        imageId:
+          "sha256:7950e79d5b696d974765641292fe63bbfb19cdf06318ee3baf742677f6271e1c",
+        state: "exited",
+      },
+    ])
+
+    expect(resolved[0]?.containers).toBe(1)
+    expect(resolved[0]?.usedByContainers).toEqual([
+      { id: "ed33196767e9", name: "linux-qq-2", state: "running" },
+    ])
+    expect(resolved[1]?.containers).toBe(1)
+    expect(resolved[1]?.usedByContainers).toEqual([
+      { id: "2894d5ef5c27", name: "linux-qq-1", state: "exited" },
+    ])
+    expect(resolved[2]?.containers).toBe(0)
+    expect(resolved[2]?.usedByContainers).toEqual([])
+  })
+})
+
+describe("imageRemove 冲突错误文案", () => {
+  it("区分运行中容器占用（不可强删）与已停止容器占用（可强删）", async () => {
+    const runningCli = {
+      removeImage: vi
+        .fn()
+        .mockRejectedValue(
+          new DockerCommandError(
+            "conflict",
+            "该镜像被容器使用中",
+            "conflict: unable to delete 7950e79d5b69 (cannot be forced) - image is being used by running container 2894d5ef5c27"
+          )
+        ),
+    } as unknown as DockerActionCli
+
+    await expect(
+      runDockerActionTask({
+        payload: {
+          action: "imageRemove",
+          imageId: "7950e79d5b69",
+        },
+        report: () => {},
+        cli: runningCli,
+      })
+    ).rejects.toThrow("无法强制删除")
+
+    const stoppedCli = {
+      removeImage: vi
+        .fn()
+        .mockRejectedValue(
+          new DockerCommandError(
+            "conflict",
+            "该镜像被容器使用中",
+            "conflict: unable to delete 7950e79d5b69 (must be forced) - image is being used by stopped container 2894d5ef5c27"
+          )
+        ),
+    } as unknown as DockerActionCli
+
+    await expect(
+      runDockerActionTask({
+        payload: {
+          action: "imageRemove",
+          imageId: "7950e79d5b69",
+        },
+        report: () => {},
+        cli: stoppedCli,
+      })
+    ).rejects.toThrow("显式选择强制删除")
   })
 })

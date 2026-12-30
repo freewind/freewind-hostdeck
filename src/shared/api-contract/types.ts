@@ -556,6 +556,7 @@ import type {
   DockerContainerSchema,
   DockerContainerStateSchema,
   DockerContainersResponseSchema,
+  DockerImageContainerRefSchema,
   DockerImageDeleteBodySchema,
   DockerImagePullBodySchema,
   DockerImageSchema,
@@ -586,6 +587,9 @@ export type DockerContainerCreated = z.infer<
 >
 export type DockerColimaStatus = z.infer<typeof DockerColimaStatusSchema>
 export type DockerOverview = z.infer<typeof DockerOverviewSchema>
+export type DockerImageContainerRef = z.infer<
+  typeof DockerImageContainerRefSchema
+>
 export type DockerImage = z.infer<typeof DockerImageSchema>
 export type DockerImagesResponse = z.infer<typeof DockerImagesResponseSchema>
 export type DockerVolume = z.infer<typeof DockerVolumeSchema>

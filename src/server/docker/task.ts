@@ -613,9 +613,14 @@ const dispatch = async (
         await cli.removeImage(payload.imageId, { force: payload.force })
       } catch (error) {
         if (error instanceof DockerCommandError && error.kind === "conflict") {
+          const usedByRunning = /cannot be forced|running container/i.test(
+            error.detail
+          )
           throw new PublicOperationError(
             409,
-            "该镜像被容器使用中，请先删除相关容器，或显式选择强制删除"
+            usedByRunning
+              ? "该镜像正被运行中的容器使用，无法强制删除，请先停止并删除相关容器"
+              : "该镜像被容器使用中，请先删除相关容器，或显式选择强制删除"
           )
         }
         throw error

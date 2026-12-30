@@ -1066,7 +1066,10 @@ export const App = () => {
                         />
                       ) : null}
                       {feature === "docker" ? (
-                        <DockerPage highlightContainer={dockerContainer} />
+                        <DockerPage
+                          highlightContainer={dockerContainer}
+                          onOpenContainer={openDocker}
+                        />
                       ) : null}
                       {feature === "downloads" ? <DownloadsPage /> : null}
                       {feature === "android" ? (
