@@ -3,6 +3,7 @@ import { sendAndroidQqMessage } from "@server/android-qq/service"
 import { PublicOperationError } from "@server/common/public-error"
 import { fetchHostWithRelay } from "@server/hosts/relay"
 import type { HostStore } from "@server/hosts/store"
+import { sendLinuxQqMessage } from "@server/linux-qq/service"
 import { sendNapcatChatMessage } from "@server/napcat/service"
 import { pushNotification } from "@server/notifications/service"
 import type {
@@ -95,6 +96,69 @@ export const createDefaultSender =
         targetName,
         autoSwitch: true,
       })
+      return
+    }
+
+    if (slot.kind === "linux-qq") {
+      const target =
+        slot.targetIdOverride.trim() || scene.targetGroupName.trim()
+      if (!target) {
+        throw new PublicOperationError(
+          409,
+          `Linux QQ「${line.speakerLabel}」缺少目标群/联系人名称，请在「素材与演员」中填写目标群名称`
+        )
+      }
+      if (slot.hostId === LOCAL_HOST_ID) {
+        await sendLinuxQqMessage(slot.instanceName, {
+          kind: "text",
+          target,
+          text: line.text,
+          autoOpen: true,
+        })
+        return
+      }
+      const host = hostStore.getRemoteHostById(slot.hostId)
+      if (!host) {
+        throw new PublicOperationError(
+          404,
+          `目标主机不存在：${slot.hostLabel} (${slot.hostId})`
+        )
+      }
+      const path = ApiPath.linuxQqSend.replace(
+        ":name",
+        encodeURIComponent(slot.instanceName)
+      )
+      const targetUrl = buildProxyTargetUrl(host.host, host.port, path)
+      let response: Response
+      try {
+        const result = await fetchHostWithRelay(hostStore, targetUrl, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            kind: "text",
+            target,
+            text: line.text,
+            autoOpen: true,
+          }),
+          timeoutMs: 30_000,
+        })
+        response = result.response
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error)
+        throw new UnknownDeliveryError(
+          `发送超时或网络中断，结果未知，请先查看群聊确认是否已发出：${detail}`
+        )
+      }
+      if (!response.ok) {
+        let detail = `HTTP ${response.status}`
+        try {
+          const body = (await response.json()) as { message?: string }
+          if (body?.message) detail = `${detail}: ${body.message}`
+        } catch {
+          // 忽略非 JSON 错误体
+        }
+        throw new Error(`远端 Linux QQ 发送失败（${detail}）`)
+      }
       return
     }
 

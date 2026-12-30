@@ -43,8 +43,14 @@ export const buildCompilerPrompts = ({
   const castDescriptions = scene.slots.map((slot, index) => {
     const label = getSlotSpeakerLabel(slot)
     const persona = slot.personaId ? lookupPersona(slot.personaId) : null
+    const kindLabel =
+      slot.kind === "napcat"
+        ? "QQ机器人"
+        : slot.kind === "linux-qq"
+          ? "Linux QQ"
+          : "真机QQ"
     const bits: string[] = [
-      `${index + 1}. slotId="${slot.id}" | 显示名="${label}" | 类型=${slot.kind === "napcat" ? "QQ机器人" : "真机QQ"}`,
+      `${index + 1}. slotId="${slot.id}" | 显示名="${label}" | 类型=${kindLabel}`,
     ]
     if (slot.roleHint.trim()) bits.push(`角色定位=${slot.roleHint.trim()}`)
     if (persona) {

@@ -36,21 +36,36 @@ import { toast } from "sonner"
 
 export const linuxQqKeys = {
   all: ["linux-qq"] as const,
-  instances: () => ["linux-qq", "instances"] as const,
+  instances: (hostId?: string) =>
+    hostId
+      ? (["linux-qq", "host", hostId, "instances"] as const)
+      : (["linux-qq", "instances"] as const),
   logs: (name: string) => ["linux-qq", "logs", name] as const,
   ocr: (name: string) => ["linux-qq", "ocr", name] as const,
-  sessions: (name: string) => ["linux-qq", "sessions", name] as const,
-  history: (name: string, query: Partial<LinuxQqHistoryQuery>) =>
-    ["linux-qq", "history", name, query] as const,
-  historyAll: (name: string) => ["linux-qq", "history", name] as const,
+  sessions: (name: string, hostId?: string) =>
+    hostId
+      ? (["linux-qq", "host", hostId, "sessions", name] as const)
+      : (["linux-qq", "sessions", name] as const),
+  history: (
+    name: string,
+    query: Partial<LinuxQqHistoryQuery>,
+    hostId?: string
+  ) =>
+    hostId
+      ? (["linux-qq", "host", hostId, "history", name, query] as const)
+      : (["linux-qq", "history", name, query] as const),
+  historyAll: (name: string, hostId?: string) =>
+    hostId
+      ? (["linux-qq", "host", hostId, "history", name] as const)
+      : (["linux-qq", "history", name] as const),
   personas: () => ["linux-qq", "ai-personas"] as const,
   models: () => ["linux-qq", "pi-models"] as const,
 }
 
-export const useLinuxQqInstances = () =>
+export const useLinuxQqInstances = (hostId?: string) =>
   useQuery({
-    queryKey: linuxQqKeys.instances(),
-    queryFn: fetchLinuxQqInstances,
+    queryKey: linuxQqKeys.instances(hostId),
+    queryFn: () => fetchLinuxQqInstances(hostId),
     refetchInterval: 10_000,
   })
 
@@ -157,43 +172,52 @@ export const useSuggestLinuxQqAiReply = (name: string) =>
     },
   })
 
-export const useLinuxQqSessions = (name: string, enabled: boolean) =>
+export const useLinuxQqSessions = (
+  name: string,
+  enabled: boolean,
+  hostId?: string
+) =>
   useQuery({
-    queryKey: linuxQqKeys.sessions(name),
-    queryFn: () => fetchLinuxQqSessions(name),
+    queryKey: linuxQqKeys.sessions(name, hostId),
+    queryFn: () => fetchLinuxQqSessions(name, hostId),
     enabled,
     staleTime: 10_000,
   })
 
 export const useLinuxQqHistory = (
   name: string,
-  query: Partial<LinuxQqHistoryQuery>
+  query: Partial<LinuxQqHistoryQuery>,
+  hostId?: string
 ) =>
   useQuery({
-    queryKey: linuxQqKeys.history(name, query),
-    queryFn: () => fetchLinuxQqHistory(name, query),
+    queryKey: linuxQqKeys.history(name, query, hostId),
+    queryFn: () => fetchLinuxQqHistory(name, query, hostId),
     staleTime: 10_000,
   })
 
-export const useSearchLinuxQqContacts = (name: string) =>
+export const useSearchLinuxQqContacts = (name: string, hostId?: string) =>
   useMutation({
-    mutationFn: (body: LinuxQqSearchBody) => searchLinuxQqContacts(name, body),
+    mutationFn: (body: LinuxQqSearchBody) =>
+      searchLinuxQqContacts(name, body, hostId),
     onError: (error) => {
       toast.error(describeError(error))
     },
   })
 
-export const useOpenLinuxQqChat = (name: string) => {
+export const useOpenLinuxQqChat = (name: string, hostId?: string) => {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (body: LinuxQqOpenChatBody) => openLinuxQqChat(name, body),
+    mutationFn: (body: LinuxQqOpenChatBody) =>
+      openLinuxQqChat(name, body, hostId),
     onSuccess: (res) => {
       if (res.opened) {
         toast.success(`已打开会话：${res.activeChat || res.target || "目标"}`)
       } else {
         toast.error("未在搜索结果中找到匹配会话")
       }
-      void qc.invalidateQueries({ queryKey: linuxQqKeys.sessions(name) })
+      void qc.invalidateQueries({
+        queryKey: linuxQqKeys.sessions(name, hostId),
+      })
     },
     onError: (error) => {
       toast.error(describeError(error))
@@ -201,9 +225,10 @@ export const useOpenLinuxQqChat = (name: string) => {
   })
 }
 
-export const useSendLinuxQqMessage = (name: string) =>
+export const useSendLinuxQqMessage = (name: string, hostId?: string) =>
   useMutation({
-    mutationFn: (body: LinuxQqSendBody) => sendLinuxQqMessage(name, body),
+    mutationFn: (body: LinuxQqSendBody) =>
+      sendLinuxQqMessage(name, body, hostId),
     onSuccess: (res) => {
       toast.success(res.message)
       // 不在发送成功瞬间抢刷新 /sessions，避免与紧随其后的增量同步争抢容器串行锁
@@ -213,18 +238,22 @@ export const useSendLinuxQqMessage = (name: string) =>
     },
   })
 
-export const useSyncLinuxQqHistory = (name: string) => {
+export const useSyncLinuxQqHistory = (name: string, hostId?: string) => {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (body: LinuxQqHistorySyncBody) =>
-      syncLinuxQqHistory(name, body),
+      syncLinuxQqHistory(name, body, hostId),
     onSuccess: async (res) => {
       const label = res.mode === "backfill" ? "全量滚动同步" : "增量同步"
       toast.success(
         `${label}完成：新增 ${res.inserted} 条，跳过 ${res.skipped} 条（共 ${res.total} 条）`
       )
-      await qc.invalidateQueries({ queryKey: linuxQqKeys.historyAll(name) })
-      void qc.invalidateQueries({ queryKey: linuxQqKeys.sessions(name) })
+      await qc.invalidateQueries({
+        queryKey: linuxQqKeys.historyAll(name, hostId),
+      })
+      void qc.invalidateQueries({
+        queryKey: linuxQqKeys.sessions(name, hostId),
+      })
     },
     onError: (error) => {
       toast.error(describeError(error))

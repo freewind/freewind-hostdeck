@@ -28,10 +28,22 @@ import { createDomainClient, unwrapResponse } from "./client"
 import { resolveTargetApiPath } from "./host-target"
 
 const linuxQqApi = createDomainClient<"linuxQq">()
+const scopedLinuxQqApis = new Map<string, typeof linuxQqApi>()
 
-export const fetchLinuxQqInstances =
-  async (): Promise<LinuxQqInstancesResponse> =>
-    unwrapResponse(await linuxQqApi.api["linux-qq"].instances.$get())
+const getLinuxQqApi = (hostId?: string) => {
+  if (!hostId) return linuxQqApi
+  let client = scopedLinuxQqApis.get(hostId)
+  if (!client) {
+    client = createDomainClient<"linuxQq">(hostId)
+    scopedLinuxQqApis.set(hostId, client)
+  }
+  return client
+}
+
+export const fetchLinuxQqInstances = async (
+  hostId?: string
+): Promise<LinuxQqInstancesResponse> =>
+  unwrapResponse(await getLinuxQqApi(hostId).api["linux-qq"].instances.$get())
 
 export const createLinuxQqInstance = async (
   body: LinuxQqCreateBody
@@ -116,31 +128,38 @@ export const suggestLinuxQqAiReply = async (
   )
 
 export const fetchLinuxQqSessions = async (
-  name: string
+  name: string,
+  hostId?: string
 ): Promise<LinuxQqSessionsResponse> =>
   unwrapResponse(
-    await linuxQqApi.api["linux-qq"].instances[":name"].sessions.$get({
+    await getLinuxQqApi(hostId).api["linux-qq"].instances[
+      ":name"
+    ].sessions.$get({
       param: { name },
     })
   )
 
 export const searchLinuxQqContacts = async (
   name: string,
-  body: LinuxQqSearchBody
+  body: LinuxQqSearchBody,
+  hostId?: string
 ): Promise<LinuxQqSearchResponse> =>
   unwrapResponse(
-    await linuxQqApi.api["linux-qq"].instances[":name"].search.$post({
-      param: { name },
-      json: body,
-    })
+    await getLinuxQqApi(hostId).api["linux-qq"].instances[":name"].search.$post(
+      {
+        param: { name },
+        json: body,
+      }
+    )
   )
 
 export const openLinuxQqChat = async (
   name: string,
-  body: LinuxQqOpenChatBody
+  body: LinuxQqOpenChatBody,
+  hostId?: string
 ): Promise<LinuxQqOpenChatResponse> =>
   unwrapResponse(
-    await linuxQqApi.api["linux-qq"].instances[":name"].open.$post({
+    await getLinuxQqApi(hostId).api["linux-qq"].instances[":name"].open.$post({
       param: { name },
       json: body,
     })
@@ -148,10 +167,11 @@ export const openLinuxQqChat = async (
 
 export const sendLinuxQqMessage = async (
   name: string,
-  body: LinuxQqSendBody
+  body: LinuxQqSendBody,
+  hostId?: string
 ): Promise<LinuxQqSendResponse> =>
   unwrapResponse(
-    await linuxQqApi.api["linux-qq"].instances[":name"].send.$post({
+    await getLinuxQqApi(hostId).api["linux-qq"].instances[":name"].send.$post({
       param: { name },
       json: body,
     })
@@ -159,10 +179,13 @@ export const sendLinuxQqMessage = async (
 
 export const syncLinuxQqHistory = async (
   name: string,
-  body: LinuxQqHistorySyncBody
+  body: LinuxQqHistorySyncBody,
+  hostId?: string
 ): Promise<LinuxQqHistorySyncResponse> =>
   unwrapResponse(
-    await linuxQqApi.api["linux-qq"].instances[":name"].history.sync.$post({
+    await getLinuxQqApi(hostId).api["linux-qq"].instances[
+      ":name"
+    ].history.sync.$post({
       param: { name },
       json: body,
     })
@@ -170,18 +193,23 @@ export const syncLinuxQqHistory = async (
 
 export const fetchLinuxQqHistory = async (
   name: string,
-  query: Partial<LinuxQqHistoryQuery> = {}
+  query: Partial<LinuxQqHistoryQuery> = {},
+  hostId?: string
 ): Promise<LinuxQqHistoryResponse> =>
   unwrapResponse(
-    await linuxQqApi.api["linux-qq"].instances[":name"].history.$get({
-      param: { name },
-      query: {
-        ...(query.chatName ? { chatName: query.chatName } : {}),
-        ...(query.q ? { q: query.q } : {}),
-        ...(query.limit !== undefined ? { limit: String(query.limit) } : {}),
-        ...(query.offset !== undefined ? { offset: String(query.offset) } : {}),
-      },
-    })
+    await getLinuxQqApi(hostId).api["linux-qq"].instances[":name"].history.$get(
+      {
+        param: { name },
+        query: {
+          ...(query.chatName ? { chatName: query.chatName } : {}),
+          ...(query.q ? { q: query.q } : {}),
+          ...(query.limit !== undefined ? { limit: String(query.limit) } : {}),
+          ...(query.offset !== undefined
+            ? { offset: String(query.offset) }
+            : {}),
+        },
+      }
+    )
   )
 
 export const buildLinuxQqScreenUrl = (name: string, nonce: number): string => {

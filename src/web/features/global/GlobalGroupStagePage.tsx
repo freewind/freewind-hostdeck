@@ -35,7 +35,7 @@ import { Input } from "@freewind-ui/primitives/input"
 import { Label } from "@freewind-ui/primitives/label"
 import { Separator } from "@freewind-ui/primitives/separator"
 import type { GroupStageSlot } from "@shared/api-contract"
-import { fetchNapcatInstances } from "@shared/client-api"
+import { fetchLinuxQqInstances, fetchNapcatInstances } from "@shared/client-api"
 import { LOCAL_HOST_ID } from "@shared/hosts"
 import { useQueries, useQueryClient } from "@tanstack/react-query"
 import { AndroidQqColumn } from "@web/features/android-qq/AndroidQqColumn"
@@ -44,12 +44,15 @@ import {
   useAndroidQqStatus,
 } from "@web/features/android-qq/queries"
 import { useHostsQuery, useHostsStatusQuery } from "@web/features/hosts/queries"
+import { LinuxQqColumn } from "@web/features/linux-qq/LinuxQqColumn"
+import { linuxQqKeys } from "@web/features/linux-qq/queries"
 import { NapcatInstanceColumn } from "@web/features/napcat/NapcatInstanceColumn"
 import { napcatKeys } from "@web/features/napcat/queries"
 import {
   Bot,
   Clapperboard,
   FolderPlus,
+  Monitor,
   Plus,
   Server,
   Smartphone,
@@ -87,7 +90,8 @@ const readStoredSlots = (): GroupStageSlot[] => {
           typeof item === "object" &&
           typeof (item as { id?: unknown }).id === "string" &&
           ((item as { kind?: unknown }).kind === "napcat" ||
-            (item as { kind?: unknown }).kind === "android")
+            (item as { kind?: unknown }).kind === "android" ||
+            (item as { kind?: unknown }).kind === "linux-qq")
       )
       .map((item) => ({
         ...(item as GroupStageSlot),
@@ -133,6 +137,9 @@ const persistSceneId = (sceneId: string | null): void => {
 
 const makeNapcatSlotId = (hostId: string, instanceName: string) =>
   `napcat:${hostId}:${instanceName}`
+
+const makeLinuxQqSlotId = (hostId: string, instanceName: string) =>
+  `linux-qq:${hostId}:${instanceName}`
 
 const makeAndroidSlotId = (serial: string) => `android:${serial}`
 
@@ -254,6 +261,15 @@ export const GlobalGroupStagePage = () => {
     })),
   })
 
+  const linuxQqDiscoveryQueries = useQueries({
+    queries: candidateHosts.map((host) => ({
+      queryKey: linuxQqKeys.instances(host.id),
+      queryFn: () => fetchLinuxQqInstances(host.id),
+      staleTime: 15_000,
+      retry: false,
+    })),
+  })
+
   const discoveredBots = useMemo(() => {
     const groups: {
       hostId: string
@@ -279,6 +295,30 @@ export const GlobalGroupStagePage = () => {
     })
     return groups
   }, [candidateHosts, napcatDiscoveryQueries])
+
+  const discoveredLinuxQqs = useMemo(() => {
+    const groups: {
+      hostId: string
+      hostLabel: string
+      hostAddress: string | null
+      instances: {
+        name: string
+        displayName: string | null
+        state: string | null
+      }[]
+    }[] = []
+    candidateHosts.forEach((host, idx) => {
+      const data = linuxQqDiscoveryQueries[idx]?.data
+      if (!data || data.instances.length === 0) return
+      groups.push({
+        hostId: host.id,
+        hostLabel: host.name,
+        hostAddress: host.host,
+        instances: data.instances,
+      })
+    })
+    return groups
+  }, [candidateHosts, linuxQqDiscoveryQueries])
 
   const discoveredAndroids = useMemo(() => {
     const hostsByIp = new Map(
@@ -332,6 +372,34 @@ export const GlobalGroupStagePage = () => {
     ])
   }
 
+  const addLinuxQqSlot = (
+    host: { hostId: string; hostLabel: string; hostAddress: string | null },
+    inst: {
+      name: string
+      displayName: string | null
+      state: string | null
+    }
+  ) => {
+    const id = makeLinuxQqSlotId(host.hostId, inst.name)
+    if (slots.some((item) => item.id === id)) return
+    applySlots([
+      ...slots,
+      {
+        id,
+        kind: "linux-qq",
+        hostId: host.hostId,
+        hostLabel: host.hostLabel,
+        hostAddress: host.hostAddress,
+        instanceName: inst.name,
+        displayName: inst.displayName,
+        state: inst.state,
+        personaId: "",
+        roleHint: "",
+        targetIdOverride: "",
+      },
+    ])
+  }
+
   const addAndroidSlot = (device: {
     serial: string
     displayName: string
@@ -367,11 +435,13 @@ export const GlobalGroupStagePage = () => {
   const isDiscovering =
     hostsQuery.isFetching ||
     androidStatusQuery.isFetching ||
-    napcatDiscoveryQueries.some((q) => q.isFetching)
+    napcatDiscoveryQueries.some((q) => q.isFetching) ||
+    linuxQqDiscoveryQueries.some((q) => q.isFetching)
 
   const refreshAll = async () => {
     await Promise.all([
       qc.invalidateQueries({ queryKey: napcatKeys.all }),
+      qc.invalidateQueries({ queryKey: linuxQqKeys.all }),
       qc.invalidateQueries({ queryKey: androidQqKeys.all }),
       scenesQuery.refetch(),
       activeSceneId ? sceneDetailQuery.refetch() : Promise.resolve(),
@@ -400,6 +470,7 @@ export const GlobalGroupStagePage = () => {
 
   const totalDiscoveredCount =
     discoveredBots.reduce((acc, g) => acc + g.instances.length, 0) +
+    discoveredLinuxQqs.reduce((acc, g) => acc + g.instances.length, 0) +
     discoveredAndroids.length
 
   const showScriptPanel = layoutMode !== "windows"
@@ -502,6 +573,46 @@ export const GlobalGroupStagePage = () => {
                         onClick={() => addNapcatSlot(group, inst)}
                       >
                         <Bot className="size-3.5 shrink-0" />
+                        <span className="min-w-0 flex-1 truncate">
+                          {inst.displayName || inst.name}
+                        </span>
+                        <Badge
+                          variant={
+                            inst.state === "running" ? "secondary" : "outline"
+                          }
+                          className="shrink-0 text-[10px]"
+                        >
+                          {added
+                            ? "已添加"
+                            : inst.state === "running"
+                              ? "运行中"
+                              : (inst.state ?? "未知")}
+                        </Badge>
+                      </DropdownMenuItem>
+                    )
+                  })}
+                  <DropdownMenuSeparator />
+                </DropdownMenuGroup>
+              ))}
+
+              {discoveredLinuxQqs.map((group) => (
+                <DropdownMenuGroup key={`linux-qq:${group.hostId}`}>
+                  <DropdownMenuLabel className="flex items-center gap-1.5">
+                    <Monitor className="size-3" />
+                    <span className="truncate">
+                      {group.hostLabel} · Linux QQ
+                    </span>
+                  </DropdownMenuLabel>
+                  {group.instances.map((inst) => {
+                    const id = makeLinuxQqSlotId(group.hostId, inst.name)
+                    const added = selectedIds.has(id)
+                    return (
+                      <DropdownMenuItem
+                        key={id}
+                        disabled={added}
+                        onClick={() => addLinuxQqSlot(group, inst)}
+                      >
+                        <Monitor className="size-3.5 shrink-0" />
                         <span className="min-w-0 flex-1 truncate">
                           {inst.displayName || inst.name}
                         </span>
@@ -677,6 +788,49 @@ export const GlobalGroupStagePage = () => {
                       ))
                     )}
 
+                    {discoveredLinuxQqs.flatMap((group) =>
+                      group.instances.map((inst) => (
+                        <Card key={makeLinuxQqSlotId(group.hostId, inst.name)}>
+                          <CardHeader className="pb-2">
+                            <CardTitle className="flex items-center gap-1.5 text-sm">
+                              <Monitor className="size-4 shrink-0" />
+                              <span className="truncate">
+                                {inst.displayName || inst.name}
+                              </span>
+                            </CardTitle>
+                            <CardDescription className="flex items-center gap-1.5 text-xs">
+                              <Server className="size-3 shrink-0" />
+                              <span className="truncate">
+                                {group.hostLabel}
+                              </span>
+                              <span className="font-mono text-[11px]">
+                                {inst.name}
+                              </span>
+                            </CardDescription>
+                          </CardHeader>
+                          <CardContent className="flex items-center justify-between gap-2 pt-0">
+                            <Badge
+                              variant={
+                                inst.state === "running" ? "default" : "outline"
+                              }
+                            >
+                              {inst.state === "running"
+                                ? "运行中"
+                                : (inst.state ?? "未知")}
+                            </Badge>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => addLinuxQqSlot(group, inst)}
+                            >
+                              <Plus />
+                              加入分栏
+                            </Button>
+                          </CardContent>
+                        </Card>
+                      ))
+                    )}
+
                     {discoveredAndroids.map((dev) => (
                       <Card key={makeAndroidSlotId(dev.serial)}>
                         <CardHeader className="pb-2">
@@ -722,6 +876,18 @@ export const GlobalGroupStagePage = () => {
                         instanceDir: null,
                         webUiUrl: slot.webUiUrl,
                       }}
+                      onRemove={() => removeSlot(slot.id)}
+                    />
+                  ) : slot.kind === "linux-qq" ? (
+                    <LinuxQqColumn
+                      key={slot.id}
+                      hostId={slot.hostId}
+                      hostLabel={slot.hostLabel}
+                      instanceName={slot.instanceName}
+                      displayName={slot.displayName}
+                      state={slot.state}
+                      focused={activeRunLine?.slotId === slot.id}
+                      headerSlot={renderSlotHeaderBadges(slot)}
                       onRemove={() => removeSlot(slot.id)}
                     />
                   ) : (

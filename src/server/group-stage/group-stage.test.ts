@@ -102,6 +102,42 @@ describe("group-stage store & compiler", () => {
     expect(store.listLines(scene.id).map((l) => l.position)).toEqual([0])
   })
 
+  it("支持 linux-qq 参演端写入与编译提示词", () => {
+    const store = createTempStore()
+    const linuxSlot: GroupStageSlot = {
+      id: "linux-qq:host-e3:linux-qq-2",
+      kind: "linux-qq",
+      hostId: "host-e3",
+      hostLabel: "e3",
+      hostAddress: "192.168.1.82",
+      instanceName: "linux-qq-2",
+      displayName: "糖有点多",
+      state: "running",
+      personaId: "",
+      roleHint: "接话",
+      targetIdOverride: "Freewind",
+    }
+    const scene = store.createScene({
+      name: "含 Linux QQ 场景",
+      targetGroupName: "Freewind",
+      slots: [...sampleSlots, linuxSlot],
+    })
+    const line = store.addLine(scene.id, {
+      slotId: linuxSlot.id,
+      text: "收到",
+      delaySec: 2,
+    })
+    expect(line.speakerLabel).toBe("糖有点多")
+    const { userPrompt } = buildCompilerPrompts({
+      scene,
+      existingLines: [],
+      mode: "replace",
+      lookupPersona: () => null,
+    })
+    expect(userPrompt).toContain("类型=Linux QQ")
+    expect(userPrompt).toContain('slotId="linux-qq:host-e3:linux-qq-2"')
+  })
+
   it("解析 AI 编剧 JSON，清洗引号并兜底非法 slotId", () => {
     const raw = `\`\`\`json
 {"lines":[

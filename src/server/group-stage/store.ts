@@ -148,9 +148,9 @@ const rowToLine = (row: LineRow): GroupStageLine => ({
 })
 
 export const getSlotSpeakerLabel = (slot: GroupStageSlot): string =>
-  slot.kind === "napcat"
-    ? slot.displayName || slot.instanceName
-    : slot.displayName
+  slot.kind === "android"
+    ? slot.displayName
+    : slot.displayName || slot.instanceName
 
 export class GroupStageStore {
   private readonly db: DatabaseSync

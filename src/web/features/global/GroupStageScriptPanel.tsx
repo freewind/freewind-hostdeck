@@ -32,6 +32,7 @@ import {
   Clock,
   Hand,
   Loader2,
+  Monitor,
   Pause,
   Play,
   Plus,
@@ -82,9 +83,9 @@ const LINE_STATUS_META: Record<
 }
 
 const getSlotLabel = (slot: GroupStageSlot): string =>
-  slot.kind === "napcat"
-    ? slot.displayName || slot.instanceName
-    : slot.displayName
+  slot.kind === "android"
+    ? slot.displayName
+    : slot.displayName || slot.instanceName
 
 const formatLogTime = (ts: number): string =>
   new Date(ts).toLocaleTimeString("zh-CN", { hour12: false })
@@ -453,6 +454,8 @@ export const GroupStageScriptPanel = ({
                       <div className="flex items-center gap-1.5 text-xs font-medium">
                         {slot.kind === "napcat" ? (
                           <Bot className="size-3.5 shrink-0" />
+                        ) : slot.kind === "linux-qq" ? (
+                          <Monitor className="size-3.5 shrink-0" />
                         ) : (
                           <Smartphone className="size-3.5 shrink-0" />
                         )}

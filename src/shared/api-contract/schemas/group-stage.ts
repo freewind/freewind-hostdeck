@@ -54,9 +54,24 @@ export const GroupStageAndroidSlotSchema = z.object({
   targetIdOverride: z.string().max(32).default(""),
 })
 
+export const GroupStageLinuxQqSlotSchema = z.object({
+  id: z.string().min(1).max(160),
+  kind: z.literal("linux-qq"),
+  hostId: z.string().min(1).max(100),
+  hostLabel: z.string().min(1).max(100),
+  hostAddress: z.string().nullable().default(null),
+  instanceName: z.string().min(1).max(64),
+  displayName: z.string().nullable().default(null),
+  state: z.string().nullable().default(null),
+  personaId: z.string().max(64).default(""),
+  roleHint: z.string().max(200).default(""),
+  targetIdOverride: z.string().max(120).default(""),
+})
+
 export const GroupStageSlotSchema = z.discriminatedUnion("kind", [
   GroupStageNapcatSlotSchema,
   GroupStageAndroidSlotSchema,
+  GroupStageLinuxQqSlotSchema,
 ])
 export type GroupStageSlot = z.infer<typeof GroupStageSlotSchema>
 

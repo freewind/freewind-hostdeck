@@ -5,6 +5,10 @@ import type {
   GroupStageScenesResponse,
   HostsOverviewResponse,
   HostsStatusResponse,
+  LinuxQqHistoryQuery,
+  LinuxQqHistoryResponse,
+  LinuxQqInstancesResponse,
+  LinuxQqSessionsResponse,
   NapcatInstancesResponse,
   NapcatSettings,
   NapcatStatusResponse,
@@ -25,6 +29,18 @@ const mockFetchHosts = vi.fn<() => Promise<HostsOverviewResponse>>()
 const mockFetchHostsStatus = vi.fn<() => Promise<HostsStatusResponse>>()
 const mockFetchNapcatInstances =
   vi.fn<(hostId?: string) => Promise<NapcatInstancesResponse>>()
+const mockFetchLinuxQqInstances =
+  vi.fn<(hostId?: string) => Promise<LinuxQqInstancesResponse>>()
+const mockFetchLinuxQqSessions =
+  vi.fn<(name: string, hostId?: string) => Promise<LinuxQqSessionsResponse>>()
+const mockFetchLinuxQqHistory =
+  vi.fn<
+    (
+      name: string,
+      query?: Partial<LinuxQqHistoryQuery>,
+      hostId?: string
+    ) => Promise<LinuxQqHistoryResponse>
+  >()
 const mockFetchNapcatStatus =
   vi.fn<(instance?: string, hostId?: string) => Promise<NapcatStatusResponse>>()
 const mockFetchNapcatSettings =
@@ -43,6 +59,15 @@ vi.mock("@shared/client-api", async (importOriginal) => {
     fetchHosts: () => mockFetchHosts(),
     fetchHostsStatus: () => mockFetchHostsStatus(),
     fetchNapcatInstances: (hostId?: string) => mockFetchNapcatInstances(hostId),
+    fetchLinuxQqInstances: (hostId?: string) =>
+      mockFetchLinuxQqInstances(hostId),
+    fetchLinuxQqSessions: (name: string, hostId?: string) =>
+      mockFetchLinuxQqSessions(name, hostId),
+    fetchLinuxQqHistory: (
+      name: string,
+      query?: Partial<LinuxQqHistoryQuery>,
+      hostId?: string
+    ) => mockFetchLinuxQqHistory(name, query, hostId),
     fetchNapcatStatus: (instance?: string, hostId?: string) =>
       mockFetchNapcatStatus(instance, hostId),
     fetchNapcatSettings: (instance?: string, hostId?: string) =>
@@ -193,6 +218,68 @@ beforeEach(() => {
   }))
   mockFetchGroupStageScenes.mockResolvedValue({ scenes: [] })
   mockFetchAiPersonasForHost.mockResolvedValue({ personas: [] })
+  mockFetchLinuxQqInstances.mockImplementation(async (hostId) => {
+    if (hostId === "host-e3") {
+      return {
+        sampledAt: Date.now(),
+        imageName: "freewind/linux-qq:latest",
+        imageReady: true,
+        instances: [
+          {
+            name: "linux-qq-2",
+            displayName: "官方 QQ 2",
+            image: "freewind/linux-qq:latest",
+            state: "running",
+            statusText: "Up 2 hours",
+            cpuPercent: "1.2%",
+            memoryUsage: "200MiB / 512MiB",
+            vncPort: 5912,
+            hostname: "linux-qq-2",
+            restartPolicy: "always",
+            geometry: "1024x768",
+            memoryLimit: "512m",
+            proxyUrl: null,
+            instanceDir: "/home/freewind/linux-qq/instances/linux-qq-2",
+            machineId: "abc",
+            aiPersonaId: "",
+            aiProviderId: "",
+            aiModelId: "",
+            aiThinkingLevel: "",
+            notes: "",
+          },
+        ],
+      }
+    }
+    return {
+      sampledAt: Date.now(),
+      imageName: "freewind/linux-qq:latest",
+      imageReady: false,
+      instances: [],
+    }
+  })
+  mockFetchLinuxQqSessions.mockResolvedValue({
+    sampledAt: Date.now(),
+    stage: "main",
+    selfName: "糖有点多",
+    selfAvatar: null,
+    activeChat: "Freewind",
+    sessions: [
+      {
+        name: "Freewind",
+        lastTime: "09:42",
+        preview: "22",
+        avatar: null,
+      },
+    ],
+  })
+  mockFetchLinuxQqHistory.mockResolvedValue({
+    chatName: "Freewind",
+    selfName: "糖有点多",
+    chats: [],
+    avatars: {},
+    total: 0,
+    items: [],
+  })
 })
 
 afterEach(cleanup)
@@ -233,11 +320,12 @@ describe("GlobalGroupStagePage", () => {
 
     await waitFor(() => {
       expect(screen.getByText("糖有点多")).toBeTruthy()
+      expect(screen.getByText("官方 QQ 2")).toBeTruthy()
       expect(screen.getByText("Xiaomi MI 6")).toBeTruthy()
     })
 
     const joinButtons = screen.getAllByRole("button", { name: "加入分栏" })
-    expect(joinButtons.length).toBe(2)
+    expect(joinButtons.length).toBe(3)
 
     fireEvent.click(joinButtons[0])
     await waitFor(() => {
@@ -246,11 +334,21 @@ describe("GlobalGroupStagePage", () => {
     })
 
     fireEvent.click(screen.getByRole("button", { name: "添加端" }))
+    fireEvent.click(await screen.findByRole("menuitem", { name: /官方 QQ 2/ }))
+    await waitFor(() => {
+      expect(screen.getByText("2 个分栏")).toBeTruthy()
+      expect(mockFetchLinuxQqSessions).toHaveBeenCalledWith(
+        "linux-qq-2",
+        "host-e3"
+      )
+    })
+
+    fireEvent.click(screen.getByRole("button", { name: "添加端" }))
     fireEvent.click(
       await screen.findByRole("menuitem", { name: /Xiaomi MI 6/ })
     )
     await waitFor(() => {
-      expect(screen.getByText("2 个分栏")).toBeTruthy()
+      expect(screen.getByText("3 个分栏")).toBeTruthy()
       expect(screen.getByAltText("Xiaomi MI 6 实时画面")).toBeTruthy()
     })
 
@@ -259,10 +357,11 @@ describe("GlobalGroupStagePage", () => {
     ) as { id: string }[]
     expect(stored.map((item) => item.id)).toEqual([
       "napcat:host-e3:napcat-2",
+      "linux-qq:host-e3:linux-qq-2",
       "android:192.168.1.89:5555",
     ])
 
     fireEvent.click(screen.getByRole("button", { name: "移除 e3 napcat-2" }))
-    expect(screen.getByText("1 个分栏")).toBeTruthy()
+    expect(screen.getByText("2 个分栏")).toBeTruthy()
   })
 })
