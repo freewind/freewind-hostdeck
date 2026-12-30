@@ -347,7 +347,7 @@ describe("linux-qq schemas", () => {
         "maxOldSpaceMb": 256,
         "memoryLimitMb": 768,
         "proxyUrl": "",
-        "restartPolicy": "unless-stopped",
+        "restartPolicy": "always",
         "shmSizeMb": 128,
       }
     `)

@@ -25,17 +25,29 @@ import type { LinuxQqCreateBody } from "@shared/api-contract"
 import { useState } from "react"
 import { useCreateLinuxQqInstance } from "./queries"
 
+const suggestNextLinuxQqName = (existingNames: string[]): string => {
+  const existing = new Set(existingNames.map((s) => s.trim()).filter(Boolean))
+  for (let i = 1; i <= 999; i += 1) {
+    const candidate = `linux-qq-${i}`
+    if (!existing.has(candidate)) return candidate
+  }
+  return "linux-qq-1000"
+}
+
 export const LinuxQqCreateDialog = ({
   open,
   onOpenChange,
   imageReady,
+  existingNames,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   imageReady: boolean
+  existingNames: string[]
 }) => {
   const createMutation = useCreateLinuxQqInstance()
-  const [name, setName] = useState("")
+  const suggestedName = suggestNextLinuxQqName(existingNames)
+  const [name, setName] = useState<string | null>(null)
   const [displayName, setDisplayName] = useState("")
   const [geometry, setGeometry] = useState("1024x768")
   const [depth, setDepth] = useState<"16" | "24">("16")
@@ -45,11 +57,21 @@ export const LinuxQqCreateDialog = ({
   const [maxOldSpaceMb, setMaxOldSpaceMb] = useState("256")
   const [proxyUrl, setProxyUrl] = useState("")
   const [restartPolicy, setRestartPolicy] =
-    useState<LinuxQqCreateBody["restartPolicy"]>("unless-stopped")
+    useState<LinuxQqCreateBody["restartPolicy"]>("always")
+
+  const resolvedName = name ?? suggestedName
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) {
+      setName(null)
+      setRestartPolicy("always")
+    }
+    onOpenChange(nextOpen)
+  }
 
   const handleSubmit = async () => {
     await createMutation.mutateAsync({
-      name: name.trim() || undefined,
+      name: resolvedName.trim() || undefined,
       displayName: displayName.trim(),
       geometry: geometry.trim() || "1024x768",
       depth: depth === "24" ? 24 : 16,
@@ -61,14 +83,15 @@ export const LinuxQqCreateDialog = ({
       restartPolicy,
       autoStart: true,
     })
-    setName("")
+    setName(null)
     setDisplayName("")
     setProxyUrl("")
+    setRestartPolicy("always")
     onOpenChange(false)
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>新建纯官方 Linux QQ 容器</DialogTitle>
@@ -86,8 +109,7 @@ export const LinuxQqCreateDialog = ({
               <FieldLabel htmlFor="lqq-name">容器名（可选）</FieldLabel>
               <Input
                 id="lqq-name"
-                placeholder="留空自动 linux-qq-1"
-                value={name}
+                value={resolvedName}
                 disabled={createMutation.isPending}
                 onChange={(e) => setName(e.target.value)}
               />
@@ -201,8 +223,8 @@ export const LinuxQqCreateDialog = ({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="unless-stopped">unless-stopped</SelectItem>
                 <SelectItem value="always">always</SelectItem>
+                <SelectItem value="unless-stopped">unless-stopped</SelectItem>
                 <SelectItem value="no">no</SelectItem>
               </SelectContent>
             </Select>
@@ -210,7 +232,7 @@ export const LinuxQqCreateDialog = ({
         </FieldGroup>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" onClick={() => handleOpenChange(false)}>
             取消
           </Button>
           <Button

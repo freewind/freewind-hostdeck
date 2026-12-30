@@ -79,7 +79,7 @@ export const LinuxQqCreateBodySchema = z.object({
   shmSizeMb: z.coerce.number().int().min(64).max(1024).default(128),
   maxOldSpaceMb: z.coerce.number().int().min(128).max(1024).default(256),
   proxyUrl: LinuxQqProxyUrlSchema.default(""),
-  restartPolicy: LinuxQqRestartPolicySchema.default("unless-stopped"),
+  restartPolicy: LinuxQqRestartPolicySchema.default("always"),
   autoStart: z.boolean().default(true),
 })
 

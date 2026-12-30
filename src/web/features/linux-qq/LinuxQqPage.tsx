@@ -220,6 +220,7 @@ export const LinuxQqPage = () => {
         open={createOpen}
         onOpenChange={setCreateOpen}
         imageReady={data?.imageReady ?? false}
+        existingNames={instances.map((item) => item.name)}
       />
     </main>
   )
