@@ -1,8 +1,3 @@
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@freewind-ui/primitives/alert"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import { Card } from "@freewind-ui/primitives/card"
@@ -13,7 +8,6 @@ import {
   EmptyTitle,
 } from "@freewind-ui/primitives/empty"
 import { Input } from "@freewind-ui/primitives/input"
-import { Separator } from "@freewind-ui/primitives/separator"
 import { Textarea } from "@freewind-ui/primitives/textarea"
 import type {
   LinuxQqHistoryMessage,
@@ -158,14 +152,15 @@ export const LinuxQqWebChat = ({
   const [draft, setDraft] = useState("")
   const [pendingSent, setPendingSent] = useState<PendingSentMessage[]>([])
   const [aiCandidates, setAiCandidates] = useState<string[]>([])
-  const [traceOpen, setTraceOpen] = useState(true)
+  const [traceOpen, setTraceOpen] = useState(false)
+  const [showOfflineArchive, setShowOfflineArchive] = useState(false)
   const [traces, setTraces] = useState<ApiTraceEntry[]>([])
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [logsOpen, setLogsOpen] = useState(false)
   const traceIdRef = useRef(0)
   const pendingIdRef = useRef(0)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
-  const scrollEndRef = useRef<HTMLDivElement | null>(null)
+  const timelineRef = useRef<HTMLDivElement | null>(null)
 
   const actionMutation = useLinuxQqAction()
   const sessionsQuery = useLinuxQqSessions(instance.name, running)
@@ -199,6 +194,7 @@ export const LinuxQqWebChat = ({
   const selfName = sessionsData?.selfName ?? null
   const selfAvatar = sessionsData?.selfAvatar ?? null
   const activeRemoteChat = sessionsData?.activeChat ?? null
+  const isOfflineArchive = !running || sessionsData?.stage === "login"
   const effectiveChat =
     selectedChat || activeRemoteChat || sessionsData?.sessions[0]?.name || ""
 
@@ -210,7 +206,6 @@ export const LinuxQqWebChat = ({
 
   const chatName = effectiveChat || historyQuery.data?.chatName || ""
   const resolvedSelfName = selfName || historyQuery.data?.selfName || null
-  const isOfflineArchive = !running || sessionsData?.stage === "login"
   const syncStates = historyQuery.data?.chats ?? []
   const currentSyncState = syncStates.find((item) => item.chatName === chatName)
 
@@ -227,12 +222,6 @@ export const LinuxQqWebChat = ({
     }
     return map
   }, [historyQuery.data?.avatars, selfAvatar, selfName, sessionsData?.sessions])
-
-  const syncCountMap = useMemo(() => {
-    const map = new Map<string, number>()
-    for (const st of syncStates) map.set(st.chatName, st.totalCount)
-    return map
-  }, [syncStates])
 
   // SQLite 查询默认最新在前，聊天时间线转为旧 -> 新展示，并追加刚确认发出的待同步消息
   const timelineMessages = useMemo<TimelineMessage[]>(() => {
@@ -257,16 +246,43 @@ export const LinuxQqWebChat = ({
     pendingSent,
   ])
 
-  const archivedOnlyChats = useMemo(() => {
-    const sessionNames = new Set(
-      (sessionsData?.sessions ?? []).map((s) => s.name)
-    )
-    return syncStates.filter((st) => !sessionNames.has(st.chatName))
-  }, [sessionsData?.sessions, syncStates])
+  const conversationList = useMemo(() => {
+    const items: Array<{
+      name: string
+      avatar: string | null | undefined
+      lastTime: string | null
+      preview: string | null
+      live: boolean
+    }> = []
+    const seen = new Set<string>()
+    for (const session of sessionsData?.sessions ?? []) {
+      seen.add(session.name)
+      items.push({
+        name: session.name,
+        avatar: session.avatar ?? avatarMap.get(session.name),
+        lastTime: session.lastTime || null,
+        preview: session.preview || null,
+        live: true,
+      })
+    }
+    for (const chat of syncStates) {
+      if (seen.has(chat.chatName)) continue
+      seen.add(chat.chatName)
+      items.push({
+        name: chat.chatName,
+        avatar: avatarMap.get(chat.chatName),
+        lastTime: null,
+        preview: null,
+        live: false,
+      })
+    }
+    return items
+  }, [avatarMap, sessionsData?.sessions, syncStates])
 
   useEffect(() => {
-    if (chatName && timelineMessages.length > 0) {
-      scrollEndRef.current?.scrollIntoView({ behavior: "auto" })
+    const el = timelineRef.current
+    if (el && chatName && timelineMessages.length > 0) {
+      el.scrollTop = el.scrollHeight
     }
   }, [chatName, timelineMessages.length])
 
@@ -485,53 +501,135 @@ export const LinuxQqWebChat = ({
     syncMutation.isPending ||
     sendMutation.isPending ||
     searchMutation.isPending
+  const hasHistory = syncStates.length > 0
+  const syncTitle = currentSyncState
+    ? `上次同步 ${formatSyncTime(currentSyncState.lastSyncAt)}（共 ${currentSyncState.totalCount} 条${currentSyncState.reachedEnd ? "，已达最早记录" : ""}）`
+    : undefined
+
+  // 首次探测登录态时先显示轻量加载卡片，避免未登录时闪出整套聊天界面
+  if (running && sessionsQuery.isPending && !showOfflineArchive) {
+    return (
+      <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-2.5">
+        <Card className="flex min-h-[360px] flex-1 items-center justify-center p-6">
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="size-4 animate-spin" />
+            正在检查登录状态...
+          </div>
+        </Card>
+      </div>
+    )
+  }
+
+  // 未运行 / 未登录时默认只展示聚焦状态页，避免把空会话和离线存档铺满屏幕
+  if (isOfflineArchive && !showOfflineArchive) {
+    return (
+      <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-2.5">
+        <Card className="flex min-h-[360px] flex-1 items-center justify-center p-6">
+          <Empty>
+            <EmptyHeader>
+              <EmptyTitle>{!running ? "容器未运行" : "当前未登录"}</EmptyTitle>
+              <EmptyDescription>
+                {!running
+                  ? `${title} 当前已停止，启动后即可使用网页版 QQ。`
+                  : `${title} 停在登录页，请先在容器画面完成扫码或密码登录。`}
+              </EmptyDescription>
+            </EmptyHeader>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {!running ? (
+                <Button
+                  size="sm"
+                  disabled={actionMutation.isPending}
+                  onClick={() =>
+                    void actionMutation.mutateAsync({
+                      name: instance.name,
+                      action: "start",
+                    })
+                  }
+                >
+                  <Play className="size-3.5" />
+                  启动容器
+                </Button>
+              ) : (
+                <>
+                  <Button size="sm" onClick={onOpenVnc}>
+                    打开容器画面登录
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={sessionsQuery.isFetching}
+                    onClick={() => void handleRefreshSessions()}
+                  >
+                    <RefreshCw
+                      className={
+                        sessionsQuery.isFetching
+                          ? "size-3.5 animate-spin"
+                          : "size-3.5"
+                      }
+                    />
+                    刷新状态
+                  </Button>
+                </>
+              )}
+              {hasHistory ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setShowOfflineArchive(true)}
+                >
+                  <History className="size-3.5" />
+                  查看历史记录
+                </Button>
+              ) : null}
+            </div>
+          </Empty>
+        </Card>
+      </div>
+    )
+  }
 
   return (
     <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-2.5">
-      {!running ? (
-        <Alert>
-          <AlertTitle className="flex flex-wrap items-center gap-2 text-xs">
-            <span>
-              容器 {instance.name} 当前未运行（当前仅可浏览历史存档，只读）
-            </span>
+      {isOfflineArchive ? (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/30 px-3 py-2 text-xs">
+          <span className="text-muted-foreground">
+            {!running
+              ? "容器未运行，当前仅浏览历史记录"
+              : "当前未登录，当前仅浏览历史记录"}
+          </span>
+          <div className="ml-auto flex items-center gap-1.5">
             <Button
               size="sm"
-              className="ml-auto"
-              disabled={actionMutation.isPending}
-              onClick={() =>
-                void actionMutation.mutateAsync({
-                  name: instance.name,
-                  action: "start",
-                })
-              }
+              variant="ghost"
+              onClick={() => setShowOfflineArchive(false)}
             >
-              <Play className="size-3.5" />
-              启动容器
+              返回
             </Button>
-          </AlertTitle>
-        </Alert>
-      ) : sessionsData?.stage === "login" ? (
-        <Alert>
-          <AlertTitle className="flex flex-wrap items-center gap-2 text-xs">
-            <span>官方 Linux QQ 当前未登录（停在登录页）</span>
-            <Button
-              size="sm"
-              variant="outline"
-              className="ml-auto"
-              onClick={onOpenVnc}
-            >
-              打开容器画面登录
-            </Button>
-          </AlertTitle>
-          <AlertDescription className="text-xs">
-            请先在「容器画面 /
-            VNC」完成扫码或密码登录。登录前无法实时收发消息，下方仅显示已保存的历史存档。
-          </AlertDescription>
-        </Alert>
+            {!running ? (
+              <Button
+                size="sm"
+                disabled={actionMutation.isPending}
+                onClick={() =>
+                  void actionMutation.mutateAsync({
+                    name: instance.name,
+                    action: "start",
+                  })
+                }
+              >
+                <Play className="size-3.5" />
+                启动容器
+              </Button>
+            ) : (
+              <Button size="sm" onClick={onOpenVnc}>
+                去登录
+              </Button>
+            )}
+          </div>
+        </div>
       ) : null}
 
-      <Card className="flex min-h-[540px] flex-1 flex-col gap-0 overflow-hidden py-0 md:h-[calc(100dvh-210px)] md:flex-row">
-        {/* 左侧栏：登录账号 + 搜索联系人/群 + 最近会话 + 已归档 */}
+      <Card className="flex min-h-[540px] flex-1 flex-col gap-0 overflow-hidden py-0 md:h-[calc(100dvh-160px)] md:flex-row">
+        {/* 左侧栏：登录账号 + 搜索联系人/群 + 会话列表 */}
         <aside
           className={`flex min-h-0 w-full flex-col border-b bg-muted/20 md:w-72 md:shrink-0 md:border-r md:border-b-0 lg:w-80 ${
             mobileShowChat ? "hidden md:flex" : "flex"
@@ -539,7 +637,11 @@ export const LinuxQqWebChat = ({
         >
           {/* 顶部账号栏 */}
           <div className="flex items-center gap-2 border-b px-3 py-2.5">
-            <QqAvatar src={selfAvatar} label={selfName} sizeClass="size-8" />
+            <QqAvatar
+              src={selfAvatar}
+              label={resolvedSelfName}
+              sizeClass="size-8"
+            />
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
                 <span className="truncate text-xs font-semibold">
@@ -558,7 +660,7 @@ export const LinuxQqWebChat = ({
                       ? "在线"
                       : sessionsData?.stage === "login"
                         ? "未登录"
-                        : "探测中"
+                        : "连接中"
                     : "已停止"}
                 </Badge>
               </div>
@@ -602,102 +704,98 @@ export const LinuxQqWebChat = ({
             </Button>
           </div>
 
-          {/* 搜索栏 */}
-          <div className="flex flex-col gap-2 border-b p-2.5">
-            <div className="flex items-center gap-1.5">
-              <Input
-                value={searchInput}
-                placeholder="搜联系人或群..."
-                className="min-w-0 flex-1 bg-background"
-                onChange={(e) => {
-                  setSearchInput(e.target.value)
-                  if (!e.target.value.trim()) setSearchResults(null)
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") void handleSearch()
-                }}
-              />
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={
-                  !running || !searchInput.trim() || searchMutation.isPending
-                }
-                onClick={() => void handleSearch()}
-              >
-                {searchMutation.isPending ? (
-                  <Loader2 className="size-3.5 animate-spin" />
-                ) : (
-                  <Search className="size-3.5" />
-                )}
-                搜索
-              </Button>
-            </div>
-
-            {searchResults ? (
-              <div className="flex flex-col gap-1 rounded-md border bg-background p-2">
-                <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                  <span>搜索候选（{searchResults.length}）</span>
-                  <button
-                    type="button"
-                    aria-label="关闭搜索候选"
-                    onClick={() => setSearchResults(null)}
-                  >
-                    <X className="size-3.5" />
-                  </button>
-                </div>
-                {searchResults.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">
-                    未找到匹配联系人或群
-                  </p>
-                ) : (
-                  <ul className="flex max-h-40 flex-col gap-1 overflow-y-auto">
-                    {searchResults.map((candidate) => (
-                      <li key={candidate}>
-                        <button
-                          type="button"
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-xs hover:bg-accent"
-                          onClick={() => void handleOpenChat(candidate, true)}
-                        >
-                          <Search className="size-3 shrink-0 text-muted-foreground" />
-                          <span className="truncate">{candidate}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+          {/* 搜索栏（仅在线时显示） */}
+          {!isOfflineArchive ? (
+            <div className="flex flex-col gap-2 border-b p-2.5">
+              <div className="flex items-center gap-1.5">
+                <Input
+                  value={searchInput}
+                  placeholder="搜联系人或群..."
+                  className="min-w-0 flex-1 bg-background"
+                  onChange={(e) => {
+                    setSearchInput(e.target.value)
+                    if (!e.target.value.trim()) setSearchResults(null)
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") void handleSearch()
+                  }}
+                />
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={
+                    !running || !searchInput.trim() || searchMutation.isPending
+                  }
+                  onClick={() => void handleSearch()}
+                >
+                  {searchMutation.isPending ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <Search className="size-3.5" />
+                  )}
+                  搜索
+                </Button>
               </div>
-            ) : null}
-          </div>
 
-          {/* 实时会话 & 历史存档列表 */}
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-            <div className="px-3 py-1.5 text-[11px] font-medium text-muted-foreground">
-              实时最近会话
+              {searchResults ? (
+                <div className="flex flex-col gap-1 rounded-md border bg-background p-2">
+                  <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                    <span>搜索候选（{searchResults.length}）</span>
+                    <button
+                      type="button"
+                      aria-label="关闭搜索候选"
+                      onClick={() => setSearchResults(null)}
+                    >
+                      <X className="size-3.5" />
+                    </button>
+                  </div>
+                  {searchResults.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">
+                      未找到匹配联系人或群
+                    </p>
+                  ) : (
+                    <ul className="flex max-h-40 flex-col gap-1 overflow-y-auto">
+                      {searchResults.map((candidate) => (
+                        <li key={candidate}>
+                          <button
+                            type="button"
+                            className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-xs hover:bg-accent"
+                            onClick={() => void handleOpenChat(candidate, true)}
+                          >
+                            <Search className="size-3 shrink-0 text-muted-foreground" />
+                            <span className="truncate">{candidate}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ) : null}
             </div>
-            {sessionsQuery.isPending && running ? (
-              <p className="px-3 py-2 text-xs text-muted-foreground">
+          ) : null}
+
+          {/* 统一会话列表 */}
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+            {sessionsQuery.isPending &&
+            running &&
+            conversationList.length === 0 ? (
+              <p className="px-3 py-3 text-xs text-muted-foreground">
                 读取会话列表中...
               </p>
-            ) : sessionsQuery.error ? (
-              <p className="px-3 py-2 text-xs text-destructive">
+            ) : sessionsQuery.error && conversationList.length === 0 ? (
+              <p className="px-3 py-3 text-xs text-destructive">
                 {describeError(sessionsQuery.error)}
               </p>
-            ) : (sessionsData?.sessions.length ?? 0) === 0 ? (
-              <p className="px-3 py-2 text-xs text-muted-foreground">
-                {!running
-                  ? "容器未运行"
-                  : sessionsData?.stage === "login"
-                    ? "当前未登录，登录后显示实时会话"
-                    : "暂无可见最近会话，可尝试上方搜索"}
+            ) : conversationList.length === 0 ? (
+              <p className="px-3 py-3 text-xs text-muted-foreground">
+                暂无会话，可尝试上方搜索
               </p>
             ) : (
               <ul className="flex flex-col">
-                {sessionsData?.sessions.map((session) => {
-                  const isSelected = session.name === chatName
-                  const archivedCount = syncCountMap.get(session.name) ?? 0
+                {conversationList.map((chat) => {
+                  const isSelected = chat.name === chatName
                   return (
-                    <li key={session.name}>
+                    <li key={chat.name} className="shrink-0">
                       <button
                         type="button"
                         className={`flex w-full items-center gap-2.5 px-3 py-2.5 text-left transition-colors ${
@@ -705,36 +803,32 @@ export const LinuxQqWebChat = ({
                             ? "bg-primary/10 text-foreground"
                             : "hover:bg-accent"
                         }`}
-                        onClick={() => void handleOpenChat(session.name)}
+                        onClick={() => {
+                          if (chat.live && !isOfflineArchive) {
+                            void handleOpenChat(chat.name)
+                          } else {
+                            setSelectedChat(chat.name)
+                            setMobileShowChat(true)
+                          }
+                        }}
                       >
-                        <QqAvatar
-                          src={session.avatar ?? avatarMap.get(session.name)}
-                          label={session.name}
-                        />
+                        <QqAvatar src={chat.avatar} label={chat.name} />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5">
                             <span className="truncate text-xs font-medium">
-                              {session.name}
+                              {chat.name}
                             </span>
-                            {session.lastTime ? (
+                            {chat.lastTime ? (
                               <span className="ml-auto shrink-0 font-mono text-[10px] text-muted-foreground">
-                                {session.lastTime}
+                                {chat.lastTime}
                               </span>
                             ) : null}
                           </div>
-                          <div className="mt-0.5 flex items-center gap-1.5">
-                            <span className="truncate text-[11px] text-muted-foreground">
-                              {session.preview || "暂无预览"}
-                            </span>
-                            {archivedCount > 0 ? (
-                              <Badge
-                                variant="secondary"
-                                className="ml-auto shrink-0 font-mono text-[10px]"
-                              >
-                                {archivedCount}
-                              </Badge>
-                            ) : null}
-                          </div>
+                          {chat.preview ? (
+                            <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                              {chat.preview}
+                            </p>
+                          ) : null}
                         </div>
                       </button>
                     </li>
@@ -742,48 +836,6 @@ export const LinuxQqWebChat = ({
                 })}
               </ul>
             )}
-
-            {archivedOnlyChats.length > 0 ? (
-              <>
-                <Separator className="my-1" />
-                <div className="px-3 py-1.5 text-[11px] font-medium text-muted-foreground">
-                  历史存档（离线可读）
-                </div>
-                <ul className="flex flex-col">
-                  {archivedOnlyChats.map((chat) => {
-                    const isSelected = chat.chatName === chatName
-                    return (
-                      <li key={chat.chatName}>
-                        <button
-                          type="button"
-                          className={`flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors ${
-                            isSelected ? "bg-primary/10" : "hover:bg-accent"
-                          }`}
-                          onClick={() => {
-                            setSelectedChat(chat.chatName)
-                            setMobileShowChat(true)
-                          }}
-                        >
-                          <QqAvatar
-                            src={avatarMap.get(chat.chatName)}
-                            label={chat.chatName}
-                            sizeClass="size-8"
-                          />
-                          <div className="min-w-0 flex-1">
-                            <div className="truncate text-xs font-medium">
-                              {chat.chatName}
-                            </div>
-                            <div className="text-[11px] text-muted-foreground">
-                              已存 {chat.totalCount} 条
-                            </div>
-                          </div>
-                        </button>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </>
-            ) : null}
           </div>
         </aside>
 
@@ -812,57 +864,49 @@ export const LinuxQqWebChat = ({
                   label={chatName}
                   sizeClass="size-8"
                 />
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <h2 className="truncate text-sm font-semibold">
-                      {chatName}
-                    </h2>
-                    {isOfflineArchive ? (
-                      <Badge variant="outline" className="shrink-0">
-                        离线存档（只读）
-                      </Badge>
-                    ) : null}
-                  </div>
-                  <p className="text-[11px] text-muted-foreground">
-                    {currentSyncState
-                      ? `已存档 ${currentSyncState.totalCount} 条 · 上次同步 ${formatSyncTime(currentSyncState.lastSyncAt)}${currentSyncState.reachedEnd ? " · 已达最早记录" : ""}`
-                      : "尚未同步历史消息"}
-                  </p>
-                </div>
+                <h2 className="min-w-0 truncate text-sm font-semibold">
+                  {chatName}
+                </h2>
 
                 <div className="ml-auto flex flex-wrap items-center gap-1.5">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={!running || syncMutation.isPending}
-                    onClick={() => void handleSync("incremental")}
-                  >
-                    {syncMutation.isPending &&
-                    syncMutation.variables?.mode === "incremental" ? (
-                      <Loader2 className="size-3.5 animate-spin" />
-                    ) : (
-                      <RefreshCw className="size-3.5" />
-                    )}
-                    增量同步
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={!running || syncMutation.isPending}
-                    onClick={() => void handleSync("backfill")}
-                  >
-                    {syncMutation.isPending &&
-                    syncMutation.variables?.mode === "backfill" ? (
-                      <Loader2 className="size-3.5 animate-spin" />
-                    ) : (
-                      <History className="size-3.5" />
-                    )}
-                    全量同步
-                  </Button>
+                  {!isOfflineArchive ? (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        title={syncTitle}
+                        disabled={!running || syncMutation.isPending}
+                        onClick={() => void handleSync("incremental")}
+                      >
+                        {syncMutation.isPending &&
+                        syncMutation.variables?.mode === "incremental" ? (
+                          <Loader2 className="size-3.5 animate-spin" />
+                        ) : (
+                          <RefreshCw className="size-3.5" />
+                        )}
+                        增量同步
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        title={syncTitle}
+                        disabled={!running || syncMutation.isPending}
+                        onClick={() => void handleSync("backfill")}
+                      >
+                        {syncMutation.isPending &&
+                        syncMutation.variables?.mode === "backfill" ? (
+                          <Loader2 className="size-3.5 animate-spin" />
+                        ) : (
+                          <History className="size-3.5" />
+                        )}
+                        全量同步
+                      </Button>
+                    </>
+                  ) : null}
                   <Button
                     size="sm"
                     variant={inChatSearchOpen ? "secondary" : "ghost"}
-                    aria-label="搜索归档消息"
+                    aria-label="搜索消息"
                     onClick={() => {
                       setInChatSearchOpen((prev) => {
                         if (prev) setInChatQuery("")
@@ -876,7 +920,7 @@ export const LinuxQqWebChat = ({
               </>
             ) : (
               <span className="text-xs text-muted-foreground">
-                请选择或搜索一个联系人 / 群聊
+                请选择一个会话
               </span>
             )}
           </div>
@@ -886,7 +930,7 @@ export const LinuxQqWebChat = ({
               <Search className="size-3.5 shrink-0 text-muted-foreground" />
               <Input
                 value={inChatQuery}
-                placeholder="检索当前会话已归档消息（内容或发送人）..."
+                placeholder="搜索消息内容或发送人..."
                 className="min-w-0 flex-1 bg-background"
                 onChange={(e) => setInChatQuery(e.target.value)}
               />
@@ -903,12 +947,15 @@ export const LinuxQqWebChat = ({
           ) : null}
 
           {/* 消息时间线 */}
-          <div className="flex min-h-[260px] flex-1 flex-col gap-2 overflow-y-auto bg-muted/10 p-3 sm:p-4">
+          <div
+            ref={timelineRef}
+            className="flex min-h-[260px] flex-1 flex-col gap-2 overflow-y-auto bg-muted/10 p-3 sm:p-4"
+          >
             {!chatName ? (
               <div className="flex flex-1 items-center justify-center">
                 <Empty>
                   <EmptyHeader>
-                    <EmptyTitle>网页版 QQ 就绪</EmptyTitle>
+                    <EmptyTitle>未选择会话</EmptyTitle>
                     <EmptyDescription>
                       从左侧选择会话，或在上方搜索联系人 / 群。
                     </EmptyDescription>
@@ -916,35 +963,34 @@ export const LinuxQqWebChat = ({
                 </Empty>
               </div>
             ) : historyQuery.isPending ? (
-              <p className="text-xs text-muted-foreground">加载归档消息中...</p>
+              <p className="text-xs text-muted-foreground">加载消息中...</p>
             ) : historyQuery.error ? (
-              <Alert variant="destructive">
-                <AlertTitle>读取历史消息失败</AlertTitle>
-                <AlertDescription className="text-xs">
-                  {describeError(historyQuery.error)}
-                </AlertDescription>
-              </Alert>
+              <p className="text-xs text-destructive">
+                读取历史消息失败：{describeError(historyQuery.error)}
+              </p>
             ) : timelineMessages.length === 0 ? (
               <div className="flex flex-1 items-center justify-center">
                 <Empty>
                   <EmptyHeader>
                     <EmptyTitle>
-                      {inChatQuery ? "未命中匹配消息" : "暂无本地归档消息"}
+                      {inChatQuery ? "未命中匹配消息" : "暂无消息"}
                     </EmptyTitle>
                     <EmptyDescription>
                       {inChatQuery
                         ? "尝试更换关键词，或清空搜索词查看全部记录。"
-                        : "点击「全量同步」将从 QQ 聊天记录中抓取并保存历史消息。"}
+                        : isOfflineArchive
+                          ? "该会话还没有已保存的记录。"
+                          : "点击「全量同步」从 QQ 聊天记录中抓取历史消息。"}
                     </EmptyDescription>
                   </EmptyHeader>
-                  {!inChatQuery && running ? (
+                  {!inChatQuery && !isOfflineArchive && running ? (
                     <Button
                       size="sm"
                       disabled={syncMutation.isPending}
                       onClick={() => void handleSync("backfill")}
                     >
                       <History className="size-3.5" />
-                      滚动全量同步
+                      全量同步
                     </Button>
                   ) : null}
                 </Empty>
@@ -1012,163 +1058,169 @@ export const LinuxQqWebChat = ({
                     </div>
                   )
                 })}
-                <div ref={scrollEndRef} />
               </div>
             )}
           </div>
 
-          {/* 底部发送栏 */}
-          <div className="flex flex-col gap-2 border-t bg-background p-2.5 sm:p-3">
-            {aiCandidates.length > 0 ? (
-              <div className="flex flex-col gap-1">
-                <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                  <span>AI 候选回复（点击填入，不自动发送）</span>
-                  <button
-                    type="button"
-                    aria-label="收起候选回复"
-                    onClick={() => setAiCandidates([])}
-                  >
-                    <X className="size-3.5" />
-                  </button>
-                </div>
-                <div className="flex flex-col gap-1">
-                  {aiCandidates.map((candidate) => (
-                    <button
-                      key={candidate}
-                      type="button"
-                      className="rounded border bg-muted/40 px-2.5 py-1.5 text-left text-xs hover:bg-accent"
-                      onClick={() => setDraft(candidate)}
-                    >
-                      {candidate}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={handleImagePick}
-              />
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={!running || !chatName || sendMutation.isPending}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <ImagePlus className="size-3.5" />
-                发图片
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={aiMutation.isPending || (!chatName && !draft.trim())}
-                onClick={() => void handleAiSuggest()}
-              >
-                {aiMutation.isPending ? (
-                  <Loader2 className="size-3.5 animate-spin" />
-                ) : (
-                  <Sparkles className="size-3.5" />
-                )}
-                AI 候选
-              </Button>
-            </div>
-
-            <div className="flex items-end gap-2">
-              <Textarea
-                rows={2}
-                value={draft}
-                disabled={!chatName}
-                placeholder={
-                  chatName
-                    ? `发送给「${chatName}」（Ctrl/Cmd + Enter 发送）`
-                    : "请先选择会话..."
-                }
-                className="min-h-0 flex-1 resize-none"
-                onChange={(e) => setDraft(e.target.value)}
-                onKeyDown={handleComposerKeyDown}
-              />
-              <Button
-                disabled={
-                  !running ||
-                  !chatName ||
-                  !draft.trim() ||
-                  sendMutation.isPending
-                }
-                onClick={() => void handleSendText()}
-              >
-                {sendMutation.isPending ? (
-                  <Loader2 className="size-4 animate-spin" />
-                ) : (
-                  <Send className="size-4" />
-                )}
-                发送
-              </Button>
-            </div>
-          </div>
-
-          {/* 底部 API 调用实录（证明全操作均走 HostDeck API） */}
-          <div className="border-t bg-muted/30">
-            <button
-              type="button"
-              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[11px] font-medium text-muted-foreground hover:bg-muted/50"
-              onClick={() => setTraceOpen((prev) => !prev)}
-            >
-              <CheckCircle2 className="size-3.5 text-primary" />
-              <span>API 调用实录（{traces.length}）</span>
-              {busy ? (
-                <Loader2 className="size-3 animate-spin text-primary" />
-              ) : null}
-              <span className="ml-auto">
-                {traceOpen ? (
-                  <ChevronDown className="size-3.5" />
-                ) : (
-                  <ChevronUp className="size-3.5" />
-                )}
-              </span>
-            </button>
-            {traceOpen ? (
-              <div className="max-h-28 overflow-y-auto border-t px-3 py-1.5 font-mono text-[11px]">
-                {traces.length === 0 ? (
-                  <p className="text-muted-foreground">
-                    执行搜索、切换会话、同步历史、发送消息或 AI
-                    候选后，这里会实时记录对应 API 响应与耗时。
-                  </p>
-                ) : (
-                  <ul className="flex flex-col gap-1">
-                    {traces.map((t) => (
-                      <li
-                        key={t.id}
-                        className="flex flex-wrap items-center gap-1.5"
+          {/* 底部发送栏与 API 调用实录（仅在线时显示） */}
+          {!isOfflineArchive ? (
+            <>
+              <div className="flex flex-col gap-2 border-t bg-background p-2.5 sm:p-3">
+                {aiCandidates.length > 0 ? (
+                  <div className="flex flex-col gap-1">
+                    <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                      <span>AI 候选回复（点击填入，不自动发送）</span>
+                      <button
+                        type="button"
+                        aria-label="收起候选回复"
+                        onClick={() => setAiCandidates([])}
                       >
-                        <span className="text-muted-foreground">{t.at}</span>
-                        <Badge
-                          variant={t.ok ? "secondary" : "destructive"}
-                          className="text-[10px]"
+                        <X className="size-3.5" />
+                      </button>
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      {aiCandidates.map((candidate) => (
+                        <button
+                          key={candidate}
+                          type="button"
+                          className="rounded border bg-muted/40 px-2.5 py-1.5 text-left text-xs hover:bg-accent"
+                          onClick={() => setDraft(candidate)}
                         >
-                          {t.method} {t.endpoint}
-                        </Badge>
-                        <span className="text-muted-foreground">
-                          {t.durationMs}ms
-                        </span>
-                        <span
-                          className={
-                            t.ok ? "text-foreground" : "text-destructive"
-                          }
-                        >
-                          {t.summary}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                          {candidate}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleImagePick}
+                  />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={!running || !chatName || sendMutation.isPending}
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <ImagePlus className="size-3.5" />
+                    发图片
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={
+                      aiMutation.isPending || (!chatName && !draft.trim())
+                    }
+                    onClick={() => void handleAiSuggest()}
+                  >
+                    {aiMutation.isPending ? (
+                      <Loader2 className="size-3.5 animate-spin" />
+                    ) : (
+                      <Sparkles className="size-3.5" />
+                    )}
+                    AI 候选
+                  </Button>
+                </div>
+
+                <div className="flex items-end gap-2">
+                  <Textarea
+                    rows={2}
+                    value={draft}
+                    disabled={!chatName}
+                    placeholder={
+                      chatName
+                        ? `发送给「${chatName}」（Ctrl/Cmd + Enter 发送）`
+                        : "请先选择会话..."
+                    }
+                    className="min-h-0 flex-1 resize-none"
+                    onChange={(e) => setDraft(e.target.value)}
+                    onKeyDown={handleComposerKeyDown}
+                  />
+                  <Button
+                    disabled={
+                      !running ||
+                      !chatName ||
+                      !draft.trim() ||
+                      sendMutation.isPending
+                    }
+                    onClick={() => void handleSendText()}
+                  >
+                    {sendMutation.isPending ? (
+                      <Loader2 className="size-4 animate-spin" />
+                    ) : (
+                      <Send className="size-4" />
+                    )}
+                    发送
+                  </Button>
+                </div>
               </div>
-            ) : null}
-          </div>
+
+              <div className="border-t bg-muted/30">
+                <button
+                  type="button"
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[11px] font-medium text-muted-foreground hover:bg-muted/50"
+                  onClick={() => setTraceOpen((prev) => !prev)}
+                >
+                  <CheckCircle2 className="size-3.5 text-primary" />
+                  <span>API 调用实录（{traces.length}）</span>
+                  {busy ? (
+                    <Loader2 className="size-3 animate-spin text-primary" />
+                  ) : null}
+                  <span className="ml-auto">
+                    {traceOpen ? (
+                      <ChevronDown className="size-3.5" />
+                    ) : (
+                      <ChevronUp className="size-3.5" />
+                    )}
+                  </span>
+                </button>
+                {traceOpen ? (
+                  <div className="max-h-28 overflow-y-auto border-t px-3 py-1.5 font-mono text-[11px]">
+                    {traces.length === 0 ? (
+                      <p className="text-muted-foreground">
+                        执行搜索、切换会话、同步历史、发送消息或 AI
+                        候选后，这里会实时记录对应 API 响应与耗时。
+                      </p>
+                    ) : (
+                      <ul className="flex flex-col gap-1">
+                        {traces.map((t) => (
+                          <li
+                            key={t.id}
+                            className="flex flex-wrap items-center gap-1.5"
+                          >
+                            <span className="text-muted-foreground">
+                              {t.at}
+                            </span>
+                            <Badge
+                              variant={t.ok ? "secondary" : "destructive"}
+                              className="text-[10px]"
+                            >
+                              {t.method} {t.endpoint}
+                            </Badge>
+                            <span className="text-muted-foreground">
+                              {t.durationMs}ms
+                            </span>
+                            <span
+                              className={
+                                t.ok ? "text-foreground" : "text-destructive"
+                              }
+                            >
+                              {t.summary}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                ) : null}
+              </div>
+            </>
+          ) : null}
         </section>
       </Card>
 
