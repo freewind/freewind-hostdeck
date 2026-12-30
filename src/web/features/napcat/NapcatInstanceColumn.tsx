@@ -52,7 +52,7 @@ import { Textarea } from "@freewind-ui/primitives/textarea"
 import type { NapcatChatType, NapcatInstance } from "@shared/api-contract"
 import { AI_ASSISTANT_THINKING_LEVELS } from "@shared/api-contract/schemas/ai-assistant"
 import { getActiveHostId, subscribeActiveHostId } from "@shared/client-api"
-import { HOST_URL_PARAM, LOCAL_HOST_ID } from "@shared/hosts"
+import { buildHostFeatureHref, LOCAL_HOST_ID } from "@shared/hosts"
 import { useIsFetching, useQueryClient } from "@tanstack/react-query"
 import {
   resolveLoopbackHostUrl,
@@ -114,24 +114,6 @@ const makeContactLabel = (
   title: string,
   targetId: string
 ): string => `${type === "private" ? "好友" : "群"} · ${title} (${targetId})`
-
-const buildHostFeatureHref = (
-  feature: string,
-  activeHostId: string,
-  extraParams?: Record<string, string>
-): string => {
-  const params = new URLSearchParams()
-  if (activeHostId && activeHostId !== LOCAL_HOST_ID) {
-    params.set(HOST_URL_PARAM, activeHostId)
-  }
-  params.set("feature", feature)
-  if (extraParams) {
-    for (const [key, value] of Object.entries(extraParams)) {
-      if (value) params.set(key, value)
-    }
-  }
-  return `/?${params.toString()}`
-}
 
 const isHttpUrl = (value: string | null | undefined): value is string =>
   Boolean(

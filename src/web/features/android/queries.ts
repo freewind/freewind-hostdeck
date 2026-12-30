@@ -543,7 +543,7 @@ export const useRunAndroidQuickAction = () => {
 export const useAndroidNapcatContainers = (enabled = true) =>
   useQuery({
     queryKey: androidKeys.napcatContainers,
-    queryFn: fetchDockerContainers,
+    queryFn: () => fetchDockerContainers(),
     enabled,
     staleTime: 5_000,
     retry: false,

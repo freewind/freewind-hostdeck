@@ -11,9 +11,11 @@ import { getAiPersona } from "@server/ai-personas/store"
 import { logduck } from "@server/common/logduck/client"
 import { currentTraceId } from "@server/common/logduck/trace"
 import { PublicOperationError } from "@server/common/public-error"
+import { dockerCli } from "@server/docker/cli"
 import { recognizeImageBuffer } from "@server/ocr/service"
 import type {
   ActionResponse,
+  DockerContainer,
   LinuxQqActionBody,
   LinuxQqAiSuggestBody,
   LinuxQqAiSuggestResponse,
@@ -39,7 +41,12 @@ import type {
   LinuxQqShortcutKey,
   LinuxQqStage,
 } from "@shared/api-contract"
-import { LINUX_QQ_DEFAULT_IMAGE } from "@shared/api-contract"
+import {
+  isLinuxQqContainer,
+  LINUX_QQ_CONTAINER_LABEL_KEY,
+  LINUX_QQ_CONTAINER_LABEL_VALUE,
+  LINUX_QQ_DEFAULT_IMAGE,
+} from "@shared/api-contract"
 import {
   ATSPI_PYTHON_SCRIPT,
   type AtspiHistoryRawPayload,
@@ -61,7 +68,7 @@ import {
 
 const execFileAsync = promisify(execFile)
 
-const LABEL_FILTER = "hostdeck.kind=linux-qq"
+const LABEL_FILTER = `${LINUX_QQ_CONTAINER_LABEL_KEY}=${LINUX_QQ_CONTAINER_LABEL_VALUE}`
 const BASE_VNC_PORT = 5911
 const COMMAND_TIMEOUT_MS = 20_000
 const SCREEN_TIMEOUT_MS = 15_000
@@ -304,20 +311,6 @@ const dockerExecWithStdin = (
     child.stdin.end(input)
   })
 
-const parseJsonLines = <T>(raw: string): T[] => {
-  const result: T[] = []
-  for (const line of raw.split("\n")) {
-    const trimmed = line.trim()
-    if (!trimmed) continue
-    try {
-      result.push(JSON.parse(trimmed) as T)
-    } catch {
-      // 忽略异常输出行
-    }
-  }
-  return result
-}
-
 type RawInspect = {
   Name?: string
   State?: { Status?: string; Running?: boolean }
@@ -339,12 +332,6 @@ type RawInspect = {
     Ports?: Record<string, Array<{ HostIp?: string; HostPort?: string }> | null>
   }
   Mounts?: Array<{ Source?: string; Destination?: string }>
-}
-
-type RawStats = {
-  Name?: string
-  CPUPerc?: string
-  MemUsage?: string
 }
 
 const formatMemoryBytes = (bytes: number | undefined): string | null => {
@@ -393,7 +380,7 @@ const readMachineIdFromMounts = (
 
 const buildInstance = (
   inspect: RawInspect,
-  stats: RawStats | undefined,
+  stats: Pick<DockerContainer, "cpuPercent" | "memoryUsage"> | undefined,
   meta: LinuxQqMetaRecord
 ): LinuxQqInstance => {
   const name = (inspect.Name ?? "").replace(/^\//, "")
@@ -412,8 +399,8 @@ const buildInstance = (
     image: inspect.Config?.Image ?? LINUX_QQ_DEFAULT_IMAGE,
     state,
     statusText: inspect.State?.Running ? "运行中" : state,
-    cpuPercent: stats?.CPUPerc?.trim() || null,
-    memoryUsage: stats?.MemUsage?.trim() || null,
+    cpuPercent: stats?.cpuPercent ?? null,
+    memoryUsage: stats?.memoryUsage ?? null,
     vncPort: extractVncPort(inspect),
     hostname: inspect.Config?.Hostname ?? null,
     restartPolicy: inspect.HostConfig?.RestartPolicy?.Name ?? "no",
@@ -455,7 +442,10 @@ const inspectManagedContainer = async (name: string): Promise<RawInspect> => {
   if (!item) {
     throw new PublicOperationError(404, `未找到 Linux QQ 容器：${name}`)
   }
-  if (item.Config?.Labels?.["hostdeck.kind"] !== "linux-qq") {
+  if (
+    item.Config?.Labels?.[LINUX_QQ_CONTAINER_LABEL_KEY] !==
+    LINUX_QQ_CONTAINER_LABEL_VALUE
+  ) {
     throw new PublicOperationError(
       403,
       `容器 ${name} 不是由 HostDeck 管理的纯官方 Linux QQ 容器，已拒绝操作`
@@ -487,57 +477,39 @@ export const resolveLinuxQqVncPort = async (
 export const listLinuxQqInstances = async (
   store: LinuxQqStore = getLinuxQqStore()
 ): Promise<LinuxQqInstancesResponse> => {
-  const imageReady = await checkImageReady()
-  let ids: string[] = []
-  try {
-    const res = await dockerExec(
-      ["ps", "-a", "--filter", `label=${LABEL_FILTER}`, "--format", "{{.ID}}"],
-      8_000
-    )
-    ids = res.stdout
-      .split("\n")
-      .map((line) => line.trim())
-      .filter(Boolean)
-  } catch {
-    return {
-      sampledAt: Date.now(),
-      imageName: LINUX_QQ_DEFAULT_IMAGE,
-      imageReady,
-      instances: [],
-    }
-  }
-  if (ids.length === 0) {
-    return {
-      sampledAt: Date.now(),
-      imageName: LINUX_QQ_DEFAULT_IMAGE,
-      imageReady,
-      instances: [],
-    }
-  }
-
-  const [inspectRes, statsRes] = await Promise.all([
-    dockerExec(["inspect", ...ids], 10_000),
-    dockerExec(
-      ["stats", "--no-stream", "--format", "{{json .}}", ...ids],
-      10_000
-    ).catch(() => ({ stdout: "", stderr: "" })),
+  const [imageReady, containers] = await Promise.all([
+    checkImageReady(),
+    dockerCli.listContainers().catch(() => [] as DockerContainer[]),
   ])
-
-  const inspected = JSON.parse(inspectRes.stdout) as RawInspect[]
-  const statsList = parseJsonLines<RawStats>(statsRes.stdout)
-  const statsByName = new Map<string, RawStats>()
-  for (const s of statsList) {
-    if (s.Name) statsByName.set(s.Name.replace(/^\//, ""), s)
+  const managed = containers.filter(isLinuxQqContainer)
+  if (managed.length === 0) {
+    return {
+      sampledAt: Date.now(),
+      imageName: LINUX_QQ_DEFAULT_IMAGE,
+      imageReady,
+      instances: [],
+    }
   }
+
+  const containerByName = new Map(managed.map((item) => [item.name, item]))
+  const inspectRes = await dockerExec(
+    ["inspect", ...managed.map((item) => item.id)],
+    10_000
+  )
+  const inspected = JSON.parse(inspectRes.stdout) as RawInspect[]
   const metaMap = store.getAllMeta()
 
   const instances = inspected
-    .filter((item) => item.Config?.Labels?.["hostdeck.kind"] === "linux-qq")
+    .filter(
+      (item) =>
+        item.Config?.Labels?.[LINUX_QQ_CONTAINER_LABEL_KEY] ===
+        LINUX_QQ_CONTAINER_LABEL_VALUE
+    )
     .map((item) => {
       const name = (item.Name ?? "").replace(/^\//, "")
       return buildInstance(
         item,
-        statsByName.get(name),
+        containerByName.get(name),
         metaMap.get(name) ?? store.getMeta(name)
       )
     })

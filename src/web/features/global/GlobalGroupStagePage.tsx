@@ -33,20 +33,23 @@ import {
   type TreeTableColumn,
   type TreeTableRowMeta,
 } from "@freewind-ui/primitives/tree"
-import type { GroupStageSlot } from "@shared/api-contract"
-import { fetchLinuxQqInstances, fetchNapcatInstances } from "@shared/client-api"
-import { HOST_URL_PARAM, LOCAL_HOST_ID } from "@shared/hosts"
+import {
+  type GroupStageSlot,
+  isLinuxQqContainer,
+  isNapcatContainer,
+} from "@shared/api-contract"
+import { fetchDockerContainers } from "@shared/client-api"
+import { buildHostFeatureHref, LOCAL_HOST_ID } from "@shared/hosts"
 import { useQueries, useQueryClient } from "@tanstack/react-query"
 import { AndroidQqColumn } from "@web/features/android-qq/AndroidQqColumn"
 import {
   androidQqKeys,
   useAndroidQqStatus,
 } from "@web/features/android-qq/queries"
+import { dockerKeys } from "@web/features/docker/queries"
 import { useHostsQuery, useHostsStatusQuery } from "@web/features/hosts/queries"
 import { LinuxQqColumn } from "@web/features/linux-qq/LinuxQqColumn"
-import { linuxQqKeys } from "@web/features/linux-qq/queries"
 import { NapcatInstanceColumn } from "@web/features/napcat/NapcatInstanceColumn"
-import { napcatKeys } from "@web/features/napcat/queries"
 import {
   Bot,
   Clapperboard,
@@ -193,19 +196,6 @@ type DiscoveryTreeRow = TreeTableRowMeta &
       }
   )
 
-const buildDockerContainerHref = (
-  hostId: string,
-  containerName: string
-): string => {
-  const params = new URLSearchParams()
-  if (hostId && hostId !== LOCAL_HOST_ID) {
-    params.set(HOST_URL_PARAM, hostId)
-  }
-  params.set("feature", "docker")
-  params.set("dockerContainer", containerName)
-  return `/?${params.toString()}`
-}
-
 export const GlobalGroupStagePage = () => {
   const qc = useQueryClient()
   const hostsQuery = useHostsQuery(true)
@@ -319,26 +309,18 @@ export const GlobalGroupStagePage = () => {
     return [localHost, ...remoteHosts]
   }, [hostsQuery.data, hostsStatusQuery.data])
 
-  const napcatDiscoveryQueries = useQueries({
+  // 统一走 Docker 容器 API 发现各主机上的 NapCat 与 Linux QQ 实例
+  const dockerDiscoveryQueries = useQueries({
     queries: candidateHosts.map((host) => ({
-      queryKey: napcatKeys.instances(host.id),
-      queryFn: () => fetchNapcatInstances(host.id),
+      queryKey: dockerKeys.hostContainers(host.id),
+      queryFn: () => fetchDockerContainers(host.id),
       staleTime: 15_000,
       retry: false,
     })),
   })
 
-  const linuxQqDiscoveryQueries = useQueries({
-    queries: candidateHosts.map((host) => ({
-      queryKey: linuxQqKeys.instances(host.id),
-      queryFn: () => fetchLinuxQqInstances(host.id),
-      staleTime: 15_000,
-      retry: false,
-    })),
-  })
-
-  const discoveredBots = useMemo(() => {
-    const groups: {
+  const { discoveredBots, discoveredLinuxQqs } = useMemo(() => {
+    const bots: {
       hostId: string
       hostLabel: string
       hostAddress: string | null
@@ -347,24 +329,9 @@ export const GlobalGroupStagePage = () => {
         displayName: string | null
         state: string | null
         webUiUrl: string | null
-        instanceDir: string | null
       }[]
     }[] = []
-    candidateHosts.forEach((host, idx) => {
-      const data = napcatDiscoveryQueries[idx]?.data
-      if (!data || data.instances.length === 0) return
-      groups.push({
-        hostId: host.id,
-        hostLabel: host.name,
-        hostAddress: host.host,
-        instances: data.instances,
-      })
-    })
-    return groups
-  }, [candidateHosts, napcatDiscoveryQueries])
-
-  const discoveredLinuxQqs = useMemo(() => {
-    const groups: {
+    const linuxQqs: {
       hostId: string
       hostLabel: string
       hostAddress: string | null
@@ -374,18 +341,51 @@ export const GlobalGroupStagePage = () => {
         state: string | null
       }[]
     }[] = []
+
     candidateHosts.forEach((host, idx) => {
-      const data = linuxQqDiscoveryQueries[idx]?.data
-      if (!data || data.instances.length === 0) return
-      groups.push({
-        hostId: host.id,
-        hostLabel: host.name,
-        hostAddress: host.host,
-        instances: data.instances,
-      })
+      const containers = dockerDiscoveryQueries[idx]?.data?.containers ?? []
+      const napcatInstances = containers
+        .filter(isNapcatContainer)
+        .map((c) => ({
+          name: c.name,
+          displayName: c.displayName,
+          state: c.state,
+          webUiUrl: null,
+        }))
+        .sort((a, b) =>
+          a.name.localeCompare(b.name, undefined, { numeric: true })
+        )
+      if (napcatInstances.length > 0) {
+        bots.push({
+          hostId: host.id,
+          hostLabel: host.name,
+          hostAddress: host.host,
+          instances: napcatInstances,
+        })
+      }
+
+      const linuxQqInstances = containers
+        .filter(isLinuxQqContainer)
+        .map((c) => ({
+          name: c.name,
+          displayName: c.displayName,
+          state: c.state,
+        }))
+        .sort((a, b) =>
+          a.name.localeCompare(b.name, undefined, { numeric: true })
+        )
+      if (linuxQqInstances.length > 0) {
+        linuxQqs.push({
+          hostId: host.id,
+          hostLabel: host.name,
+          hostAddress: host.host,
+          instances: linuxQqInstances,
+        })
+      }
     })
-    return groups
-  }, [candidateHosts, linuxQqDiscoveryQueries])
+
+    return { discoveredBots: bots, discoveredLinuxQqs: linuxQqs }
+  }, [candidateHosts, dockerDiscoveryQueries])
 
   const discoveredAndroids = useMemo(() => {
     const hostsByIp = new Map(
@@ -502,13 +502,11 @@ export const GlobalGroupStagePage = () => {
   const isDiscovering =
     hostsQuery.isFetching ||
     androidStatusQuery.isFetching ||
-    napcatDiscoveryQueries.some((q) => q.isFetching) ||
-    linuxQqDiscoveryQueries.some((q) => q.isFetching)
+    dockerDiscoveryQueries.some((q) => q.isFetching)
 
   const refreshAll = async () => {
     await Promise.all([
-      qc.invalidateQueries({ queryKey: napcatKeys.all }),
-      qc.invalidateQueries({ queryKey: linuxQqKeys.all }),
+      qc.invalidateQueries({ queryKey: dockerKeys.hostContainersAll }),
       qc.invalidateQueries({ queryKey: androidQqKeys.all }),
       scenesQuery.refetch(),
       activeSceneId ? sceneDetailQuery.refetch() : Promise.resolve(),
@@ -788,10 +786,9 @@ export const GlobalGroupStagePage = () => {
         if (row.rowKind === "android") {
           return <span className="text-muted-foreground">—</span>
         }
-        const containerHref = buildDockerContainerHref(
-          row.host.hostId,
-          row.inst.name
-        )
+        const containerHref = buildHostFeatureHref("docker", row.host.hostId, {
+          dockerContainer: row.inst.name,
+        })
         return (
           <a
             href={containerHref}

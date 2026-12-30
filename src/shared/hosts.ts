@@ -65,6 +65,25 @@ export const sortByHostOrder = <T extends HostOrderCandidate>(
 }
 export const HOST_URL_PARAM = "host" as const
 export const HOST_BIND_HOST = "0.0.0.0" as const
+
+/** 构造跳转到指定主机功能页的站内相对链接，供跨页面复用。 */
+export const buildHostFeatureHref = (
+  feature: string,
+  activeHostId?: string | null,
+  extraParams?: Record<string, string>
+): string => {
+  const params = new URLSearchParams()
+  if (activeHostId && activeHostId !== LOCAL_HOST_ID) {
+    params.set(HOST_URL_PARAM, activeHostId)
+  }
+  params.set("feature", feature)
+  if (extraParams) {
+    for (const [key, value] of Object.entries(extraParams)) {
+      if (value) params.set(key, value)
+    }
+  }
+  return `/?${params.toString()}`
+}
 export const HOST_BEACON_APP = "freewind-hostdeck" as const
 
 export const PROXY_UPSTREAM_HEADER = "x-host-proxy-upstream" as const

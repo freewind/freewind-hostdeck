@@ -15,12 +15,13 @@ import { PublicOperationError } from "@server/common/public-error"
 import { dockerCli } from "@server/docker/cli"
 import { getDockerMetaStore } from "@server/docker/meta-store"
 import { SETTINGS_DATABASE_FILE } from "@server/env"
-import type {
-  DockerContainer,
-  NapcatInstance,
-  NapcatInstancesResponse,
-  NapcatSettings,
-  NapcatSettingsUpdateBody,
+import {
+  type DockerContainer,
+  isNapcatContainer,
+  type NapcatInstance,
+  type NapcatInstancesResponse,
+  type NapcatSettings,
+  type NapcatSettingsUpdateBody,
 } from "@shared/api-contract"
 
 export const DEFAULT_NAPCAT_INSTANCE = "napcat-1"
@@ -86,8 +87,6 @@ export const normalizeNapcatInstance = (raw?: string | null): string => {
   const trimmed = raw?.trim()
   return trimmed || DEFAULT_NAPCAT_INSTANCE
 }
-
-const isNapcatContainerName = (name: string): boolean => /^napcat/i.test(name)
 
 const instanceStorageKey = (instance: string, key: string): string =>
   instance === DEFAULT_NAPCAT_INSTANCE
@@ -360,7 +359,7 @@ const defaultContainerProvider: NapcatContainerProvider = async () => {
   const containers = await dockerCli.listContainers().catch(() => [])
   const displayNames = getDockerMetaStore().listDisplayNames()
   return containers
-    .filter((container) => isNapcatContainerName(container.name))
+    .filter((container) => isNapcatContainer(container))
     .map((container) => ({
       name: container.name,
       displayName: displayNames.get(container.name) ?? null,

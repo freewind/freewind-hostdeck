@@ -32,17 +32,29 @@ import {
 import { type Execution, runExecution } from "./execution"
 
 const dockerApi = createDomainClient<"docker">()
+const scopedDockerApis = new Map<string, typeof dockerApi>()
+
+const getDockerApi = (hostId?: string) => {
+  if (!hostId) return dockerApi
+  let client = scopedDockerApis.get(hostId)
+  if (!client) {
+    client = createDomainClient<"docker">(hostId)
+    scopedDockerApis.set(hostId, client)
+  }
+  return client
+}
 
 // ---- 只读查询：数据只从后端读取，前端不缓存到本地 store ----
 
 export const fetchDockerOverview = async (): Promise<DockerOverview> =>
   unwrapResponse<DockerOverview>(await dockerApi.api.docker.overview.$get())
 
-export const fetchDockerContainers =
-  async (): Promise<DockerContainersResponse> =>
-    unwrapResponse<DockerContainersResponse>(
-      await dockerApi.api.docker.containers.$get()
-    )
+export const fetchDockerContainers = async (
+  hostId?: string
+): Promise<DockerContainersResponse> =>
+  unwrapResponse<DockerContainersResponse>(
+    await getDockerApi(hostId).api.docker.containers.$get()
+  )
 
 /** 日志只按需读取：调用方决定 tail 与是否重新拉取。 */
 export const fetchDockerContainerLogs = async (

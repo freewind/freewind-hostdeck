@@ -2,14 +2,13 @@
 import type {
   AiPersonaList,
   AndroidQqStatusResponse,
+  DockerContainersResponse,
   GroupStageScenesResponse,
   HostsOverviewResponse,
   HostsStatusResponse,
   LinuxQqHistoryQuery,
   LinuxQqHistoryResponse,
-  LinuxQqInstancesResponse,
   LinuxQqSessionsResponse,
-  NapcatInstancesResponse,
   NapcatSettings,
   NapcatStatusResponse,
 } from "@shared/api-contract"
@@ -27,10 +26,8 @@ import { GlobalGroupStagePage } from "./GlobalGroupStagePage"
 
 const mockFetchHosts = vi.fn<() => Promise<HostsOverviewResponse>>()
 const mockFetchHostsStatus = vi.fn<() => Promise<HostsStatusResponse>>()
-const mockFetchNapcatInstances =
-  vi.fn<(hostId?: string) => Promise<NapcatInstancesResponse>>()
-const mockFetchLinuxQqInstances =
-  vi.fn<(hostId?: string) => Promise<LinuxQqInstancesResponse>>()
+const mockFetchDockerContainers =
+  vi.fn<(hostId?: string) => Promise<DockerContainersResponse>>()
 const mockFetchLinuxQqSessions =
   vi.fn<(name: string, hostId?: string) => Promise<LinuxQqSessionsResponse>>()
 const mockFetchLinuxQqHistory =
@@ -58,9 +55,8 @@ vi.mock("@shared/client-api", async (importOriginal) => {
     ...actual,
     fetchHosts: () => mockFetchHosts(),
     fetchHostsStatus: () => mockFetchHostsStatus(),
-    fetchNapcatInstances: (hostId?: string) => mockFetchNapcatInstances(hostId),
-    fetchLinuxQqInstances: (hostId?: string) =>
-      mockFetchLinuxQqInstances(hostId),
+    fetchDockerContainers: (hostId?: string) =>
+      mockFetchDockerContainers(hostId),
     fetchLinuxQqSessions: (name: string, hostId?: string) =>
       mockFetchLinuxQqSessions(name, hostId),
     fetchLinuxQqHistory: (
@@ -152,24 +148,71 @@ beforeEach(() => {
       },
     ],
   })
-  mockFetchNapcatInstances.mockImplementation(async (hostId) => {
+  mockFetchDockerContainers.mockImplementation(async (hostId) => {
     if (hostId === "host-e3") {
       return {
-        defaultInstance: "napcat-2",
-        instances: [
+        skipped: [],
+        containers: [
           {
+            id: "napcat2id",
             name: "napcat-2",
             displayName: "糖有点多",
+            image: "mlikiowa/napcat-docker:latest",
+            command: "",
             state: "running",
-            instanceDir: "/home/freewind/napcat/instances/2",
-            webUiUrl: "http://127.0.0.1:6100/webui?token=abc",
+            status: "Up 2 hours",
+            createdAt: 0,
+            startedAt: 0,
+            ports: [],
+            mounts: [],
+            restartPolicy: "always",
+            cpuPercent: "0.5%",
+            memoryUsage: "150MiB / 512MiB",
+            diskSize: null,
+            labels: {} as Record<string, string>,
+          },
+          {
+            id: "linuxqq2id",
+            name: "linux-qq-2",
+            displayName: "官方 QQ 2",
+            image: "freewind/linux-qq:latest",
+            command: "",
+            state: "running",
+            status: "Up 2 hours",
+            createdAt: 0,
+            startedAt: 0,
+            ports: [],
+            mounts: [],
+            restartPolicy: "always",
+            cpuPercent: "1.2%",
+            memoryUsage: "200MiB / 512MiB",
+            diskSize: null,
+            labels: { "hostdeck.kind": "linux-qq" } as Record<string, string>,
+          },
+          {
+            id: "otherid",
+            name: "nginx",
+            displayName: null,
+            image: "nginx:latest",
+            command: "",
+            state: "running",
+            status: "Up 2 hours",
+            createdAt: 0,
+            startedAt: 0,
+            ports: [],
+            mounts: [],
+            restartPolicy: "always",
+            cpuPercent: null,
+            memoryUsage: null,
+            diskSize: null,
+            labels: {} as Record<string, string>,
           },
         ],
       }
     }
     return {
-      defaultInstance: "napcat-1",
-      instances: [],
+      skipped: [],
+      containers: [],
     }
   })
   mockFetchNapcatStatus.mockResolvedValue({
@@ -218,45 +261,6 @@ beforeEach(() => {
   }))
   mockFetchGroupStageScenes.mockResolvedValue({ scenes: [] })
   mockFetchAiPersonasForHost.mockResolvedValue({ personas: [] })
-  mockFetchLinuxQqInstances.mockImplementation(async (hostId) => {
-    if (hostId === "host-e3") {
-      return {
-        sampledAt: Date.now(),
-        imageName: "freewind/linux-qq:latest",
-        imageReady: true,
-        instances: [
-          {
-            name: "linux-qq-2",
-            displayName: "官方 QQ 2",
-            image: "freewind/linux-qq:latest",
-            state: "running",
-            statusText: "Up 2 hours",
-            cpuPercent: "1.2%",
-            memoryUsage: "200MiB / 512MiB",
-            vncPort: 5912,
-            hostname: "linux-qq-2",
-            restartPolicy: "always",
-            geometry: "1024x768",
-            memoryLimit: "512m",
-            proxyUrl: null,
-            instanceDir: "/home/freewind/linux-qq/instances/linux-qq-2",
-            machineId: "abc",
-            aiPersonaId: "",
-            aiProviderId: "",
-            aiModelId: "",
-            aiThinkingLevel: "",
-            notes: "",
-          },
-        ],
-      }
-    }
-    return {
-      sampledAt: Date.now(),
-      imageName: "freewind/linux-qq:latest",
-      imageReady: false,
-      instances: [],
-    }
-  })
   mockFetchLinuxQqSessions.mockResolvedValue({
     sampledAt: Date.now(),
     stage: "main",
@@ -323,6 +327,9 @@ describe("GlobalGroupStagePage", () => {
       expect(screen.getByText("官方 QQ 2")).toBeTruthy()
       expect(screen.getByText("Xiaomi MI 6")).toBeTruthy()
     })
+    expect(mockFetchDockerContainers).toHaveBeenCalledWith("local")
+    expect(mockFetchDockerContainers).toHaveBeenCalledWith("host-e3")
+    expect(screen.queryByText("nginx")).toBeNull()
 
     // TreeTable 按机器分组且默认展开，支持折叠/展开，并为容器实例提供跳转到对应 Docker 容器的链接
     expect(screen.getByRole("treegrid")).toBeTruthy()

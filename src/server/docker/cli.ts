@@ -438,6 +438,16 @@ export type InspectedContainer = {
   ports: DockerPortMapping[]
   mounts: DockerMount[]
   restartPolicy: DockerRestartPolicy
+  labels: Record<string, string>
+}
+
+/** 解析 inspect 的 Config.Labels，只保留字符串键值。 */
+export const parseInspectLabels = (labels: unknown): Record<string, string> => {
+  const result: Record<string, string> = {}
+  for (const [key, value] of Object.entries(asRecord(labels))) {
+    if (typeof value === "string") result[key] = value
+  }
+  return result
 }
 
 const VALID_RESTART_POLICIES = new Set<string>(DOCKER_RESTART_POLICIES)
@@ -477,6 +487,7 @@ export const parseInspectedContainers = (
       ports: parseInspectPorts(asRecord(item.NetworkSettings).Ports),
       mounts: parseInspectMounts(item.Mounts),
       restartPolicy: parseRestartPolicy(restartPolicyObj.Name),
+      labels: parseInspectLabels(config.Labels),
     }
   })
 }
@@ -565,6 +576,7 @@ export const mergeContainers = (
       cpuPercent: stat?.cpuPercent ?? null,
       memoryUsage: stat?.memoryUsage ?? null,
       diskSize,
+      labels: item.labels,
     }
   })
 
@@ -1402,6 +1414,7 @@ export const createDockerCli = (
         cpuPercent: null,
         memoryUsage: null,
         diskSize: null,
+        labels: inspected.labels,
       }
     } catch (error) {
       // 容器已被删除是事实状态，不是故障

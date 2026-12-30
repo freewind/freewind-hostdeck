@@ -61,6 +61,18 @@ export const DockerMountSchema = z.object({
   readOnly: z.boolean(),
 })
 
+export const LINUX_QQ_CONTAINER_LABEL_KEY = "hostdeck.kind" as const
+export const LINUX_QQ_CONTAINER_LABEL_VALUE = "linux-qq" as const
+
+export const isNapcatContainer = (container: { name: string }): boolean =>
+  /^napcat/i.test(container.name)
+
+export const isLinuxQqContainer = (container: {
+  labels: Record<string, string>
+}): boolean =>
+  container.labels[LINUX_QQ_CONTAINER_LABEL_KEY] ===
+  LINUX_QQ_CONTAINER_LABEL_VALUE
+
 export const DockerContainerSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -83,6 +95,8 @@ export const DockerContainerSchema = z.object({
   memoryUsage: z.string().nullable(),
   /** 容器可写层磁盘占用（来自 docker ps -s，如 "155MB"）。 */
   diskSize: z.string().nullable(),
+  /** 容器标签（来自 docker inspect Config.Labels），供上层域统一识别容器归属。 */
+  labels: z.record(z.string(), z.string()),
 })
 
 export const DockerContainersResponseSchema = z.object({

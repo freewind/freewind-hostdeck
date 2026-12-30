@@ -40,6 +40,7 @@ const makeContainer = (
   cpuPercent: null,
   memoryUsage: null,
   diskSize: null,
+  labels: {},
   ...overrides,
 })
 
@@ -61,7 +62,11 @@ describe("parseInspectedContainers 与 mergeContainers", () => {
       {
         Id: "abc123def456",
         Name: "/napcat-1",
-        Config: { Image: "mlikiowa/napcat-docker:v4.18.42", Cmd: [] },
+        Config: {
+          Image: "mlikiowa/napcat-docker:v4.18.42",
+          Cmd: [],
+          Labels: { "hostdeck.kind": "linux-qq" },
+        },
         State: { Status: "running", StartedAt: "2026-12-29T04:57:57Z" },
         Created: "2026-12-28T16:03:20Z",
         HostConfig: { RestartPolicy: { Name: "unless-stopped" } },
@@ -72,9 +77,11 @@ describe("parseInspectedContainers 与 mergeContainers", () => {
     const inspected = parseInspectedContainers(raw)
     expect(inspected).toHaveLength(1)
     expect(inspected[0]?.restartPolicy).toBe("unless-stopped")
+    expect(inspected[0]?.labels).toEqual({ "hostdeck.kind": "linux-qq" })
 
     const merged = mergeContainers(inspected, [])
     expect(merged[0]?.restartPolicy).toBe("unless-stopped")
+    expect(merged[0]?.labels).toEqual({ "hostdeck.kind": "linux-qq" })
     expect(merged[0]?.cpuPercent).toBeNull()
     expect(merged[0]?.memoryUsage).toBeNull()
     expect(merged[0]?.diskSize).toBeNull()

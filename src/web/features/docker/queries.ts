@@ -24,6 +24,9 @@ export const dockerKeys = {
   overview: ["docker", "overview"] as const,
   colima: ["docker", "colima"] as const,
   containers: ["docker", "containers"] as const,
+  hostContainersAll: ["docker", "host"] as const,
+  hostContainers: (hostId: string) =>
+    ["docker", "host", hostId, "containers"] as const,
   images: ["docker", "images"] as const,
   volumes: ["docker", "volumes"] as const,
   networks: ["docker", "networks"] as const,
@@ -48,7 +51,7 @@ export const useDockerColimaQuery = () =>
 export const useDockerContainersQuery = () =>
   useQuery({
     queryKey: dockerKeys.containers,
-    queryFn: fetchDockerContainers,
+    queryFn: () => fetchDockerContainers(),
   })
 
 export const useDockerImagesQuery = () =>
