@@ -184,12 +184,14 @@ export const LinuxQqSessionItemSchema = z.object({
   name: z.string(),
   lastTime: z.string(),
   preview: z.string(),
+  avatar: z.string().nullable(),
 })
 
 export const LinuxQqSessionsResponseSchema = z.object({
   sampledAt: z.number(),
   stage: LinuxQqStageSchema,
   selfName: z.string().nullable(),
+  selfAvatar: z.string().nullable(),
   activeChat: z.string().nullable(),
   sessions: z.array(LinuxQqSessionItemSchema),
 })
@@ -219,14 +221,14 @@ export const LinuxQqSendBodySchema = z.discriminatedUnion("kind", [
     kind: z.literal("text"),
     target: z.string().trim().min(1, "请指定发送目标").max(128),
     text: z.string().min(1, "请输入要发送的消息").max(20_000),
-    autoOpen: z.boolean().default(false),
+    autoOpen: z.boolean().default(true),
   }),
   z.object({
     kind: z.literal("image"),
     target: z.string().trim().min(1, "请指定发送目标").max(128),
     /** 纯 base64 或 data:image/...;base64,... 字符串 */
     imageBase64: z.string().min(1, "请提供图片数据").max(8_000_000),
-    autoOpen: z.boolean().default(false),
+    autoOpen: z.boolean().default(true),
   }),
 ])
 
@@ -289,6 +291,7 @@ export const LinuxQqHistoryQuerySchema = z.object({
 export const LinuxQqHistoryResponseSchema = z.object({
   chatName: z.string().nullable(),
   chats: z.array(LinuxQqHistorySyncStateSchema),
+  avatars: z.record(z.string(), z.string()),
   total: z.number().int(),
   items: z.array(LinuxQqHistoryMessageSchema),
 })

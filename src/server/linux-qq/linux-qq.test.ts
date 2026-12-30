@@ -22,6 +22,7 @@ import {
   mergeOverlappingPages,
   parseHistoryTokens,
 } from "./atspi"
+import { cropPngRect, pngToDataUrl } from "./png-crop"
 import { LinuxQqStore } from "./store"
 
 const tempDirs: string[] = []
@@ -275,7 +276,7 @@ describe("linux-qq schemas", () => {
       kind: "text",
       target: "Freewind",
       text: "你好",
-      autoOpen: false,
+      autoOpen: true,
     })
     expect(
       LinuxQqSendBodySchema.safeParse({
@@ -317,5 +318,31 @@ describe("linux-qq schemas", () => {
       setActiveHostId(LOCAL_HOST_ID)
       vi.unstubAllGlobals()
     }
+  })
+
+  it("stores cached avatars in SQLite", () => {
+    const store = new LinuxQqStore(createTempDb())
+    store.upsertAvatars("linux-qq-1", [
+      { label: "Freewind", dataUrl: "data:image/png;base64,AAAA" },
+    ])
+    const avatars = store.getAvatars("linux-qq-1")
+    expect(avatars.get("Freewind")?.dataUrl).toBe("data:image/png;base64,AAAA")
+  })
+
+  it("crops PNG rectangles cleanly and rejects invalid buffers", () => {
+    const sample = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFElEQVR4nGP4z8DAAMIM////ZwAAHu8E/KPItPcAAAAASUVORK5CYII=",
+      "base64"
+    )
+    const cropped = cropPngRect(sample, { x: 0, y: 0, w: 1, h: 1 })
+    expect(cropped).not.toBeNull()
+    expect(cropped?.readUInt32BE(16)).toBe(1)
+    expect(cropped?.readUInt32BE(20)).toBe(1)
+    expect(
+      pngToDataUrl(cropped as Buffer).startsWith("data:image/png;base64,")
+    ).toBe(true)
+    expect(
+      cropPngRect(Buffer.from("not-a-png"), { x: 0, y: 0, w: 1, h: 1 })
+    ).toBeNull()
   })
 })

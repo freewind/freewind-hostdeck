@@ -21,6 +21,13 @@ export type IndexedHistoryMessage = ParsedHistoryMessage & {
   seq: number
 }
 
+export type AtspiRect = {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
 export type AtspiSessionItem = {
   name: string
   lastTime: string
@@ -29,11 +36,13 @@ export type AtspiSessionItem = {
   y: number
   w: number
   h: number
+  avatarRect: AtspiRect | null
 }
 
 export type AtspiSessionsPayload = {
   stage: "login" | "main" | "unknown"
   selfName: string | null
+  selfAvatarRect: AtspiRect | null
   activeChat: string | null
   sessions: AtspiSessionItem[]
 }
@@ -459,19 +468,20 @@ def detect_stage(main_frame):
     return "unknown"
 
 
-def get_self_name(main_frame):
+def get_self_avatar_info(main_frame):
     if main_frame is None:
-        return None
+        return None, None
     avatar_btn = find_first(
         main_frame,
         lambda n: n.getRoleName() == "button" and (n.name or "").strip().endswith("的头像"),
     )
     if avatar_btn is None:
-        return None
+        return None, None
     label = (avatar_btn.name or "").strip()
-    if label.endswith("的头像") and len(label) > 3:
-        return label[:-3].strip() or None
-    return None
+    self_name = label[:-3].strip() or None if label.endswith("的头像") and len(label) > 3 else None
+    ax, ay, aw, ah = get_ext(avatar_btn)
+    rect = {"x": ax, "y": ay, "w": aw, "h": ah} if aw >= 16 and ah >= 16 else None
+    return self_name, rect
 
 
 def get_composer_section(main_frame):
@@ -537,6 +547,7 @@ def read_sessions(main_frame):
             continue
         texts.sort()
         name = texts[0][2]
+        text_x = texts[0][1]
         last_time = ""
         preview = ""
         rest = [t[2] for t in texts[1:]]
@@ -549,6 +560,17 @@ def read_sessions(main_frame):
                 last_time = t
             elif not preview:
                 preview = t
+        # 会话行头像位于行左侧、文字起点左侧，垂直居中（如 64px 行高 -> 40x40 头像）
+        avatar_rect = None
+        avail_w = text_x - rx - 24
+        if avail_w >= 24 and rh >= 36:
+            size = min(44, max(24, rh - 24, avail_w if avail_w <= 44 else 40))
+            avatar_rect = {
+                "x": rx + 12,
+                "y": ry + (rh - size) // 2,
+                "w": size,
+                "h": size,
+            }
         items.append(
             {
                 "name": name,
@@ -558,6 +580,7 @@ def read_sessions(main_frame):
                 "y": ry,
                 "w": rw,
                 "h": rh,
+                "avatarRect": avatar_rect,
             }
         )
     return items
@@ -600,25 +623,45 @@ def search_contacts(main_frame, query):
 
 
 def open_chat(main_frame, query):
+    # 已打开目标会话时直接返回，避免再次点击会话行反而将其折叠关闭
+    current_active = get_active_chat(main_frame)
+    if current_active == query:
+        sessions = read_sessions(main_frame)
+        return {
+            "opened": True,
+            "target": query,
+            "activeChat": current_active,
+            "candidates": [s["name"] for s in sessions],
+        }
+
     # 先尝试在左侧可见会话列表中精确点击（更快，无需改剪贴板）
     sessions = read_sessions(main_frame)
     for item in sessions:
         if item["name"] == query:
             cx = int(item["x"] + item["w"] / 2)
             cy = int(item["y"] + item["h"] / 2)
-            subprocess.run(
-                ["xdotool", "mousemove", str(cx), str(cy), "click", "1"],
-                check=False,
-                timeout=5,
-            )
             active = None
-            for _ in range(20):
-                time.sleep(0.15)
-                active = get_active_chat(main_frame)
-                if active:
+            for attempt in range(2):
+                subprocess.run(
+                    ["xdotool", "mousemove", str(cx), str(cy), "click", "1"],
+                    check=False,
+                    timeout=5,
+                )
+                for _ in range(12 if attempt == 0 else 16):
+                    time.sleep(0.15)
+                    active = get_active_chat(main_frame)
+                    if active == query:
+                        return {
+                            "opened": True,
+                            "target": item["name"],
+                            "activeChat": active,
+                            "candidates": [s["name"] for s in sessions],
+                        }
+                # Linux QQ 再次点击已选中会话行会收起右栏，若为空则再点一次展开
+                if active is not None:
                     break
             return {
-                "opened": True,
+                "opened": active == query,
                 "target": item["name"],
                 "activeChat": active,
                 "candidates": [s["name"] for s in sessions],
@@ -762,15 +805,18 @@ def main():
                 {
                     "stage": stage,
                     "selfName": None,
+                    "selfAvatarRect": None,
                     "activeChat": None,
                     "sessions": [],
                 }
             )
             return
+        self_name, self_avatar_rect = get_self_avatar_info(main_frame)
         emit(
             {
                 "stage": stage,
-                "selfName": get_self_name(main_frame),
+                "selfName": self_name,
+                "selfAvatarRect": self_avatar_rect,
                 "activeChat": get_active_chat(main_frame),
                 "sessions": read_sessions(main_frame),
             }
@@ -902,10 +948,17 @@ def main():
         history_frame = find_history_frame(app, main_frame, chat_name)
         opened_by_us = False
         if history_frame is None:
-            btn = find_first(
-                main_frame,
-                lambda n: n.getRoleName() == "button" and (n.name or "") == "聊天记录",
-            )
+            btn = None
+            for attempt in range(18):
+                btn = find_first(
+                    main_frame,
+                    lambda n: n.getRoleName() == "button" and (n.name or "") == "聊天记录",
+                )
+                if btn is not None:
+                    break
+                if attempt == 6 and requested_chat and get_active_chat(main_frame) != requested_chat:
+                    open_chat(main_frame, requested_chat)
+                time.sleep(0.15)
             if btn is None:
                 fail("未找到当前会话的「聊天记录」按钮")
             do_activate(btn)

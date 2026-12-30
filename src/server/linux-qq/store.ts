@@ -49,6 +49,14 @@ const SCHEMA = `
     reached_end INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (instance_name, chat_name)
   );
+
+  CREATE TABLE IF NOT EXISTS linux_qq_avatars (
+    instance_name TEXT NOT NULL,
+    label TEXT NOT NULL,
+    data_url TEXT NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (instance_name, label)
+  );
 `
 
 export type LinuxQqMetaRecord = {
@@ -352,6 +360,55 @@ export class LinuxQqStore {
         content: row.content,
         capturedAt: row.captured_at,
       })),
+    }
+  }
+
+  getAvatars(
+    instanceName: string
+  ): Map<string, { dataUrl: string; updatedAt: number }> {
+    const rows = this.db
+      .prepare(
+        "SELECT label, data_url, updated_at FROM linux_qq_avatars WHERE instance_name = ?"
+      )
+      .all(instanceName) as Array<{
+      label: string
+      data_url: string
+      updated_at: number
+    }>
+    const map = new Map<string, { dataUrl: string; updatedAt: number }>()
+    for (const row of rows) {
+      map.set(row.label, {
+        dataUrl: row.data_url,
+        updatedAt: row.updated_at,
+      })
+    }
+    return map
+  }
+
+  upsertAvatars(
+    instanceName: string,
+    entries: Array<{ label: string; dataUrl: string }>
+  ): void {
+    if (entries.length === 0) return
+    const now = Date.now()
+    const stmt = this.db.prepare(
+      `INSERT INTO linux_qq_avatars (instance_name, label, data_url, updated_at)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT(instance_name, label) DO UPDATE SET
+         data_url = excluded.data_url,
+         updated_at = excluded.updated_at`
+    )
+    this.db.exec("BEGIN")
+    try {
+      for (const entry of entries) {
+        const label = entry.label.trim()
+        if (!label || !entry.dataUrl) continue
+        stmt.run(instanceName, label, entry.dataUrl, now)
+      }
+      this.db.exec("COMMIT")
+    } catch (error) {
+      this.db.exec("ROLLBACK")
+      throw error
     }
   }
 }

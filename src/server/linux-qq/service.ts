@@ -51,6 +51,7 @@ import {
   type ParsedHistoryMessage,
   parseHistoryTokens,
 } from "./atspi"
+import { cropPngRect, pngToDataUrl } from "./png-crop"
 import {
   getLinuxQqStore,
   type LinuxQqMetaRecord,
@@ -66,6 +67,7 @@ const SCREEN_TIMEOUT_MS = 15_000
 const ATSPI_TIMEOUT_MS = 25_000
 const ATSPI_SYNC_TIMEOUT_MS = 180_000
 const AI_TIMEOUT_MS = 60_000
+const AVATAR_TTL_MS = 10 * 60 * 1000
 const ATSPI_DBUS_ADDR = "unix:path=/home/qq/.run/bus"
 
 /**
@@ -76,14 +78,17 @@ const instanceLocks = new Map<string, Promise<unknown>>()
 const runExclusive = <T>(name: string, fn: () => Promise<T>): Promise<T> => {
   const prev = instanceLocks.get(name) ?? Promise.resolve()
   const next = prev.catch(() => undefined).then(fn)
-  instanceLocks.set(
-    name,
-    next.finally(() => {
-      if (instanceLocks.get(name) === next) {
-        instanceLocks.delete(name)
-      }
-    })
+  // 队列尾链必须吞掉拒绝，否则单个业务 409 会变成 unhandledRejection 崩溃整个进程
+  const settled = next.then(
+    () => undefined,
+    () => undefined
   )
+  instanceLocks.set(name, settled)
+  void settled.then(() => {
+    if (instanceLocks.get(name) === settled) {
+      instanceLocks.delete(name)
+    }
+  })
   return next
 }
 
@@ -929,7 +934,8 @@ const dockerExecAtspi = <T>(
   })
 
 export const listLinuxQqSessions = async (
-  name: string
+  name: string,
+  store: LinuxQqStore = getLinuxQqStore()
 ): Promise<LinuxQqSessionsResponse> =>
   runExclusive(name, async () => {
     await ensureRunning(name)
@@ -938,15 +944,66 @@ export const listLinuxQqSessions = async (
       "sessions",
       {}
     )
+
+    const avatarMap = store.getAvatars(name)
+    const now = Date.now()
+    const targets: Array<{
+      label: string
+      rect: { x: number; y: number; w: number; h: number }
+    }> = []
+    if (res.selfName && res.selfAvatarRect) {
+      const cached = avatarMap.get(res.selfName)
+      if (!cached || now - cached.updatedAt > AVATAR_TTL_MS) {
+        targets.push({ label: res.selfName, rect: res.selfAvatarRect })
+      }
+    }
+    for (const item of res.sessions) {
+      if (!item.avatarRect) continue
+      const cached = avatarMap.get(item.name)
+      if (!cached || now - cached.updatedAt > AVATAR_TTL_MS) {
+        targets.push({ label: item.name, rect: item.avatarRect })
+      }
+    }
+
+    if (targets.length > 0 && res.stage === "main") {
+      try {
+        // 用无损 PNG（scrot -z -o）一次性裁切当前屏可见的全部头像并缓存入 SQLite
+        const png = await dockerExecBuffer([
+          "exec",
+          name,
+          "env",
+          "DISPLAY=:1",
+          "sh",
+          "-c",
+          "scrot -z -o /tmp/hd-avatars.png && cat /tmp/hd-avatars.png; rm -f /tmp/hd-avatars.png",
+        ])
+        const fresh: Array<{ label: string; dataUrl: string }> = []
+        for (const target of targets) {
+          const cropped = cropPngRect(png, target.rect)
+          if (!cropped) continue
+          const dataUrl = pngToDataUrl(cropped)
+          fresh.push({ label: target.label, dataUrl })
+          avatarMap.set(target.label, { dataUrl, updatedAt: now })
+        }
+        store.upsertAvatars(name, fresh)
+      } catch {
+        // 头像抓拍失败不影响会话列表主流程
+      }
+    }
+
     return {
       sampledAt: Date.now(),
       stage: res.stage,
       selfName: res.selfName ?? null,
+      selfAvatar: res.selfName
+        ? (avatarMap.get(res.selfName)?.dataUrl ?? null)
+        : null,
       activeChat: res.activeChat,
       sessions: res.sessions.map((item) => ({
         name: item.name,
         lastTime: item.lastTime,
         preview: item.preview,
+        avatar: avatarMap.get(item.name)?.dataUrl ?? null,
       })),
     }
   })
@@ -1111,9 +1168,15 @@ export const listLinuxQqHistory = async (
     limit: query.limit,
     offset: query.offset,
   })
+  const avatarRows = store.getAvatars(name)
+  const avatars: Record<string, string> = {}
+  for (const [label, entry] of avatarRows) {
+    avatars[label] = entry.dataUrl
+  }
   return {
     chatName: effectiveChat,
     chats,
+    avatars,
     total: result.total,
     items: result.items,
   }

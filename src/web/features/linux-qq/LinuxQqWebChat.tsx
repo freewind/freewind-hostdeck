@@ -6,7 +6,6 @@ import {
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import { Card } from "@freewind-ui/primitives/card"
-import { Checkbox } from "@freewind-ui/primitives/checkbox"
 import {
   Empty,
   EmptyDescription,
@@ -29,13 +28,11 @@ import {
   History,
   ImagePlus,
   Loader2,
-  MessageSquare,
   Play,
   RefreshCw,
   Search,
   Send,
   Settings,
-  ShieldCheck,
   Sparkles,
   Terminal,
   User,
@@ -92,6 +89,34 @@ const getInitial = (label: string): string => {
   return trimmed ? trimmed.slice(0, 1).toUpperCase() : "?"
 }
 
+const QqAvatar = ({
+  src,
+  label,
+  sizeClass = "size-9",
+}: {
+  src?: string | null | undefined
+  label?: string | null | undefined
+  sizeClass?: string
+}) => {
+  const cleanLabel = label?.trim() || ""
+  if (src) {
+    return (
+      <img
+        src={src}
+        alt={cleanLabel || "QQ 头像"}
+        className={`${sizeClass} shrink-0 rounded-full border bg-background object-cover`}
+      />
+    )
+  }
+  return (
+    <div
+      className={`${sizeClass} flex shrink-0 items-center justify-center rounded-full border bg-primary/10 text-xs font-semibold text-primary`}
+    >
+      {cleanLabel ? getInitial(cleanLabel) : <User className="size-4" />}
+    </div>
+  )
+}
+
 /** 网页版 QQ（纯 HostDeck AT-SPI + SQLite + AI API 驱动，验证全链路接口可用）。 */
 export const LinuxQqWebChat = ({
   instance,
@@ -108,7 +133,6 @@ export const LinuxQqWebChat = ({
   const [inChatSearchOpen, setInChatSearchOpen] = useState(false)
   const [inChatQuery, setInChatQuery] = useState("")
   const [draft, setDraft] = useState("")
-  const [autoOpenBeforeSend, setAutoOpenBeforeSend] = useState(true)
   const [aiCandidates, setAiCandidates] = useState<string[]>([])
   const [traceOpen, setTraceOpen] = useState(true)
   const [traces, setTraces] = useState<ApiTraceEntry[]>([])
@@ -148,6 +172,7 @@ export const LinuxQqWebChat = ({
 
   const sessionsData = sessionsQuery.data
   const selfName = sessionsData?.selfName ?? null
+  const selfAvatar = sessionsData?.selfAvatar ?? null
   const activeRemoteChat = sessionsData?.activeChat ?? null
   const effectiveChat =
     selectedChat || activeRemoteChat || sessionsData?.sessions[0]?.name || ""
@@ -161,6 +186,20 @@ export const LinuxQqWebChat = ({
   const chatName = effectiveChat || historyQuery.data?.chatName || ""
   const syncStates = historyQuery.data?.chats ?? []
   const currentSyncState = syncStates.find((item) => item.chatName === chatName)
+
+  const avatarMap = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const [label, url] of Object.entries(
+      historyQuery.data?.avatars ?? {}
+    )) {
+      map.set(label, url)
+    }
+    if (selfName && selfAvatar) map.set(selfName, selfAvatar)
+    for (const session of sessionsData?.sessions ?? []) {
+      if (session.avatar) map.set(session.name, session.avatar)
+    }
+    return map
+  }, [historyQuery.data?.avatars, selfAvatar, selfName, sessionsData?.sessions])
 
   const syncCountMap = useMemo(() => {
     const map = new Map<string, number>()
@@ -186,8 +225,6 @@ export const LinuxQqWebChat = ({
       scrollEndRef.current?.scrollIntoView({ behavior: "auto" })
     }
   }, [chatName, timelineMessages.length])
-
-  const targetAligned = Boolean(chatName && activeRemoteChat === chatName)
 
   const handleRefreshSessions = async () => {
     const started = performance.now()
@@ -292,7 +329,7 @@ export const LinuxQqWebChat = ({
         kind: "text",
         target: chatName,
         text,
-        autoOpen: autoOpenBeforeSend,
+        autoOpen: true,
       })
       setDraft("")
       setAiCandidates([])
@@ -301,9 +338,9 @@ export const LinuxQqWebChat = ({
         "/send",
         started,
         true,
-        `text ->「${res.activeChat}」（已核对目标）`
+        `text ->「${res.activeChat}」`
       )
-      // 发送完成后快速增量同步，把刚发的消息拉回本地时间线
+      // 发送完成后自动增量同步，把刚发的消息拉回本地时间线
       await handleSync("incremental", res.activeChat, 2)
     } catch (error) {
       appendTrace("POST", "/send", started, false, describeError(error))
@@ -323,14 +360,14 @@ export const LinuxQqWebChat = ({
           kind: "image",
           target: chatName,
           imageBase64: reader.result,
-          autoOpen: autoOpenBeforeSend,
+          autoOpen: true,
         })
         appendTrace(
           "POST",
           "/send",
           started,
           true,
-          `image ->「${res.activeChat}」（已核对目标）`
+          `image ->「${res.activeChat}」`
         )
       } catch (error) {
         appendTrace("POST", "/send", started, false, describeError(error))
@@ -431,9 +468,7 @@ export const LinuxQqWebChat = ({
         >
           {/* 顶部账号栏 */}
           <div className="flex items-center gap-2 border-b px-3 py-2.5">
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-primary">
-              {selfName ? getInitial(selfName) : <User className="size-4" />}
-            </div>
+            <QqAvatar src={selfAvatar} label={selfName} sizeClass="size-8" />
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
                 <span className="truncate text-xs font-semibold">
@@ -597,9 +632,10 @@ export const LinuxQqWebChat = ({
                         }`}
                         onClick={() => void handleOpenChat(session.name)}
                       >
-                        <div className="flex size-9 shrink-0 items-center justify-center rounded-full border bg-background text-xs font-medium">
-                          {getInitial(session.name)}
-                        </div>
+                        <QqAvatar
+                          src={session.avatar ?? avatarMap.get(session.name)}
+                          label={session.name}
+                        />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5">
                             <span className="truncate text-xs font-medium">
@@ -653,9 +689,11 @@ export const LinuxQqWebChat = ({
                             setMobileShowChat(true)
                           }}
                         >
-                          <div className="flex size-8 shrink-0 items-center justify-center rounded-full border bg-background text-xs">
-                            {getInitial(chat.chatName)}
-                          </div>
+                          <QqAvatar
+                            src={avatarMap.get(chat.chatName)}
+                            label={chat.chatName}
+                            sizeClass="size-8"
+                          />
                           <div className="min-w-0 flex-1">
                             <div className="truncate text-xs font-medium">
                               {chat.chatName}
@@ -694,24 +732,13 @@ export const LinuxQqWebChat = ({
 
             {chatName ? (
               <>
+                <QqAvatar
+                  src={avatarMap.get(chatName)}
+                  label={chatName}
+                  sizeClass="size-8"
+                />
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <h2 className="truncate text-sm font-semibold">
-                      {chatName}
-                    </h2>
-                    {running ? (
-                      targetAligned ? (
-                        <Badge variant="default" className="gap-1">
-                          <ShieldCheck className="size-3" />
-                          目标已对齐
-                        </Badge>
-                      ) : (
-                        <Badge variant="outline">
-                          QQ 当前：{activeRemoteChat || "未打开"}
-                        </Badge>
-                      )
-                    ) : null}
-                  </div>
+                  <h2 className="truncate text-sm font-semibold">{chatName}</h2>
                   <p className="text-[11px] text-muted-foreground">
                     {currentSyncState
                       ? `已归档 ${currentSyncState.totalCount} 条 · 上次同步 ${formatSyncTime(currentSyncState.lastSyncAt)}${currentSyncState.reachedEnd ? " · 已达最早记录" : ""}`
@@ -720,21 +747,6 @@ export const LinuxQqWebChat = ({
                 </div>
 
                 <div className="ml-auto flex flex-wrap items-center gap-1.5">
-                  {running && !targetAligned ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={openMutation.isPending}
-                      onClick={() => void handleOpenChat(chatName)}
-                    >
-                      {openMutation.isPending ? (
-                        <Loader2 className="size-3.5 animate-spin" />
-                      ) : (
-                        <MessageSquare className="size-3.5" />
-                      )}
-                      切换窗口
-                    </Button>
-                  ) : null}
                   <Button
                     size="sm"
                     variant="outline"
@@ -869,24 +881,40 @@ export const LinuxQqWebChat = ({
                         </div>
                       ) : null}
                       <div
-                        className={`flex flex-col gap-0.5 ${
-                          isSelf ? "items-end" : "items-start"
+                        className={`flex items-start gap-2 ${
+                          isSelf ? "flex-row-reverse" : "flex-row"
                         }`}
                       >
-                        <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                          <span className="font-medium text-foreground/80">
-                            {msg.sender}
-                          </span>
-                          <span className="font-mono">{msg.msgTime}</span>
-                        </div>
-                        <div
-                          className={`max-w-[85%] rounded-lg px-3 py-2 text-sm break-words whitespace-pre-wrap sm:max-w-[72%] ${
+                        <QqAvatar
+                          src={
                             isSelf
-                              ? "bg-primary text-primary-foreground"
-                              : "border bg-background text-foreground"
+                              ? (selfAvatar ?? avatarMap.get(msg.sender))
+                              : (avatarMap.get(msg.sender) ??
+                                avatarMap.get(chatName))
+                          }
+                          label={msg.sender}
+                          sizeClass="size-8"
+                        />
+                        <div
+                          className={`flex min-w-0 max-w-[82%] flex-col gap-0.5 sm:max-w-[70%] ${
+                            isSelf ? "items-end" : "items-start"
                           }`}
                         >
-                          {msg.content}
+                          <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                            <span className="font-medium text-foreground/80">
+                              {msg.sender}
+                            </span>
+                            <span className="font-mono">{msg.msgTime}</span>
+                          </div>
+                          <div
+                            className={`rounded-lg px-3 py-2 text-sm break-words whitespace-pre-wrap ${
+                              isSelf
+                                ? "bg-primary text-primary-foreground"
+                                : "border bg-background text-foreground"
+                            }`}
+                          >
+                            {msg.content}
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -956,21 +984,6 @@ export const LinuxQqWebChat = ({
                 )}
                 AI 候选
               </Button>
-              <div className="ml-auto flex items-center gap-1.5">
-                <Checkbox
-                  id={`linux-qq-auto-open-${instance.name}`}
-                  checked={autoOpenBeforeSend}
-                  onCheckedChange={(checked) =>
-                    setAutoOpenBeforeSend(checked === true)
-                  }
-                />
-                <label
-                  htmlFor={`linux-qq-auto-open-${instance.name}`}
-                  className="cursor-pointer text-[11px] text-muted-foreground"
-                >
-                  目标未打开时自动切换
-                </label>
-              </div>
             </div>
 
             <div className="flex items-end gap-2">
@@ -980,7 +993,7 @@ export const LinuxQqWebChat = ({
                 disabled={!chatName}
                 placeholder={
                   chatName
-                    ? `发送给「${chatName}」（Ctrl/Cmd + Enter 发送；发送前严格核对 QQ 输入框目标）`
+                    ? `发送给「${chatName}」（Ctrl/Cmd + Enter 发送）`
                     : "请先选择会话..."
                 }
                 className="min-h-0 flex-1 resize-none"
