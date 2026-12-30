@@ -40,6 +40,7 @@ import {
   type DockerContainer,
   type DockerRestartPolicy,
 } from "@shared/api-contract"
+import { CommitContainerDialog } from "@web/features/docker/CommitContainerDialog"
 import { ContainerLogsSheet } from "@web/features/docker/ContainerLogsSheet"
 import { CreateContainerDialog } from "@web/features/docker/CreateContainerDialog"
 import {
@@ -56,6 +57,7 @@ import {
 import { useDockerImagesQuery } from "@web/features/docker/queries"
 import {
   type ContainerActionInput,
+  useDockerCommitContainer,
   useDockerContainers,
   useDockerCreateContainer,
 } from "@web/features/docker/useDocker"
@@ -64,6 +66,7 @@ import { useIsDesktop } from "@web/hooks/use-is-desktop"
 import {
   Check,
   File,
+  PackagePlus,
   Play,
   Plus,
   RotateCw,
@@ -71,21 +74,61 @@ import {
   Square,
   Trash2,
 } from "lucide-react"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
-export const ContainerList = () => {
+const isHighlightedContainer = (
+  container: DockerContainer,
+  target: string | undefined
+): boolean => {
+  const normalized = target?.trim()
+  if (!normalized) return false
+  return (
+    container.name === normalized ||
+    container.id === normalized ||
+    (normalized.length >= 6 && container.id.startsWith(normalized))
+  )
+}
+
+export const ContainerList = ({
+  highlightTarget,
+}: {
+  highlightTarget?: string
+}) => {
   const model = useDockerContainers()
   const imagesQuery = useDockerImagesQuery()
   const isDesktop = useIsDesktop()
   const [logsFor, setLogsFor] = useState<DockerContainer | null>(null)
+  const [commitFor, setCommitFor] = useState<DockerContainer | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
+  const highlightedRef = useRef<HTMLElement | null>(null)
+  const lastScrolledTargetRef = useRef<string | null>(null)
   const create = useDockerCreateContainer({
     onSubmitted: () => setCreateOpen(false),
+  })
+  const commit = useDockerCommitContainer({
+    onSubmitted: () => setCommitFor(null),
   })
   const submission = useDialogSubmit(
     () => model.cancelDanger(),
     model.action.busy
   )
+
+  const normalizedHighlight = highlightTarget?.trim() || undefined
+  const highlightedContainer = normalizedHighlight
+    ? (model.containers.find((item) =>
+        isHighlightedContainer(item, normalizedHighlight)
+      ) ?? null)
+    : null
+
+  useEffect(() => {
+    if (!normalizedHighlight || !highlightedContainer) return
+    if (lastScrolledTargetRef.current === normalizedHighlight) return
+    lastScrolledTargetRef.current = normalizedHighlight
+    highlightedRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    })
+  }, [normalizedHighlight, highlightedContainer])
 
   const runAction = (
     container: DockerContainer,
@@ -184,19 +227,39 @@ export const ContainerList = () => {
       ) : isDesktop ? (
         <ContainerTable
           containers={model.containers}
-          busy={model.action.busy || model.restartPolicyAction.busy}
+          highlightedId={highlightedContainer?.id ?? null}
+          highlightedRef={highlightedRef}
+          busy={
+            model.action.busy ||
+            model.restartPolicyAction.busy ||
+            commit.action.busy
+          }
           onAction={runAction}
           onDanger={model.requestDanger}
           onLogs={setLogsFor}
+          onCommit={(container) => {
+            commit.clearFailure()
+            setCommitFor(container)
+          }}
           onUpdatePolicy={updatePolicy}
         />
       ) : (
         <ContainerCards
           containers={model.containers}
-          busy={model.action.busy || model.restartPolicyAction.busy}
+          highlightedId={highlightedContainer?.id ?? null}
+          highlightedRef={highlightedRef}
+          busy={
+            model.action.busy ||
+            model.restartPolicyAction.busy ||
+            commit.action.busy
+          }
           onAction={runAction}
           onDanger={model.requestDanger}
           onLogs={setLogsFor}
+          onCommit={(container) => {
+            commit.clearFailure()
+            setCommitFor(container)
+          }}
           onUpdatePolicy={updatePolicy}
         />
       )}
@@ -204,6 +267,19 @@ export const ContainerList = () => {
       <ContainerLogsSheet
         container={logsFor}
         onClose={() => setLogsFor(null)}
+      />
+
+      <CommitContainerDialog
+        container={commitFor}
+        busy={commit.action.busy}
+        failure={commit.failure}
+        onClose={() => {
+          commit.clearFailure()
+          setCommitFor(null)
+        }}
+        onSubmit={(body) => {
+          void commit.action.run(body)
+        }}
       />
 
       <CreateContainerDialog
@@ -347,8 +423,19 @@ const ContainerActions = (props: {
   busy: boolean
   onDanger: (container: DockerContainer, action: DangerAction) => void
   onLogs: (container: DockerContainer) => void
+  onCommit: (container: DockerContainer) => void
 }) => (
   <div className="flex flex-wrap items-center gap-1.5">
+    <Button
+      variant="outline"
+      size="sm"
+      disabled={props.busy}
+      aria-label={`为容器 ${props.container.name} 生成镜像`}
+      onClick={() => props.onCommit(props.container)}
+    >
+      <PackagePlus aria-hidden="true" />
+      生成镜像
+    </Button>
     <Button
       variant="ghost"
       size="icon-md"
@@ -385,66 +472,88 @@ const ContainerSummary = ({ container }: { container: DockerContainer }) => (
 /** 手机默认视图：单列卡片，信息与动作都在列表里。 */
 const ContainerCards = (props: {
   containers: DockerContainer[]
+  highlightedId: string | null
+  highlightedRef: { current: HTMLElement | null }
   busy: boolean
   onAction: (container: DockerContainer, action: ContainerAction) => void
   onDanger: (container: DockerContainer, action: DangerAction) => void
   onLogs: (container: DockerContainer) => void
+  onCommit: (container: DockerContainer) => void
   onUpdatePolicy: (
     container: DockerContainer,
     policy: DockerRestartPolicy
   ) => void
 }) => (
   <ItemGroup className="min-w-0">
-    {props.containers.map((container) => (
-      <Item
-        key={container.id}
-        variant="outline"
-        className="min-w-0 overflow-hidden flex-col items-stretch gap-2"
-      >
-        <div className="flex min-w-0 flex-col gap-1">
-          <div className="flex min-w-0 items-center gap-2">
-            <ContainerSummary container={container} />
+    {props.containers.map((container) => {
+      const highlighted = props.highlightedId === container.id
+      return (
+        <Item
+          key={container.id}
+          ref={
+            highlighted
+              ? (node: HTMLDivElement | null) => {
+                  props.highlightedRef.current = node
+                }
+              : undefined
+          }
+          variant="outline"
+          data-highlighted={highlighted ? "true" : undefined}
+          className={
+            highlighted
+              ? "min-w-0 flex-col items-stretch gap-2 overflow-hidden border-primary bg-primary/10 ring-1 ring-primary/40"
+              : "min-w-0 flex-col items-stretch gap-2 overflow-hidden"
+          }
+        >
+          <div className="flex min-w-0 flex-col gap-1">
+            <div className="flex min-w-0 items-center gap-2">
+              <ContainerSummary container={container} />
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+              <ContainerStateSplitButton
+                container={container}
+                busy={props.busy}
+                onAction={props.onAction}
+                onDanger={props.onDanger}
+              />
+              <RestartPolicySplitButton
+                container={container}
+                busy={props.busy}
+                onUpdatePolicy={props.onUpdatePolicy}
+              />
+            </div>
+            <p className="text-xs text-muted-foreground">
+              端口 {formatContainerPorts(container.ports)}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              启动于 {formatContainerStartedAt(container)}
+            </p>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-            <ContainerStateSplitButton
+          <ItemActions className="flex-wrap">
+            <ContainerActions
               container={container}
               busy={props.busy}
-              onAction={props.onAction}
               onDanger={props.onDanger}
+              onLogs={props.onLogs}
+              onCommit={props.onCommit}
             />
-            <RestartPolicySplitButton
-              container={container}
-              busy={props.busy}
-              onUpdatePolicy={props.onUpdatePolicy}
-            />
-          </div>
-          <p className="text-xs text-muted-foreground">
-            端口 {formatContainerPorts(container.ports)}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            启动于 {formatContainerStartedAt(container)}
-          </p>
-        </div>
-        <ItemActions className="flex-wrap">
-          <ContainerActions
-            container={container}
-            busy={props.busy}
-            onDanger={props.onDanger}
-            onLogs={props.onLogs}
-          />
-        </ItemActions>
-      </Item>
-    ))}
+          </ItemActions>
+        </Item>
+      )
+    })}
   </ItemGroup>
 )
 
 /** md 及以上：表格能一次看更多列。 */
 const ContainerTable = (props: {
   containers: DockerContainer[]
+  highlightedId: string | null
+  highlightedRef: { current: HTMLElement | null }
   busy: boolean
   onAction: (container: DockerContainer, action: ContainerAction) => void
   onDanger: (container: DockerContainer, action: DangerAction) => void
   onLogs: (container: DockerContainer) => void
+  onCommit: (container: DockerContainer) => void
   onUpdatePolicy: (
     container: DockerContainer,
     policy: DockerRestartPolicy
@@ -466,66 +575,85 @@ const ContainerTable = (props: {
         </TableRow>
       </TableHeader>
       <TableBody>
-        {props.containers.map((container) => (
-          <TableRow key={container.id}>
-            <TableCell className="max-w-0">
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <span className="block truncate">{container.name}</span>
-                  }
-                />
-                <TooltipContent className="max-w-lg break-all">
-                  {container.name}
-                </TooltipContent>
-              </Tooltip>
-            </TableCell>
-            <TableCell className="max-w-0">
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <span className="block truncate">{container.image}</span>
-                  }
-                />
-                <TooltipContent className="max-w-lg break-all">
-                  {container.image}
-                </TooltipContent>
-              </Tooltip>
-            </TableCell>
-            <TableCell className="w-[1%] whitespace-nowrap">
-              <ContainerStateSplitButton
-                container={container}
-                busy={props.busy}
-                onAction={props.onAction}
-                onDanger={props.onDanger}
-              />
-            </TableCell>
-            <TableCell className="w-[1%] whitespace-nowrap">
-              <RestartPolicySplitButton
-                container={container}
-                busy={props.busy}
-                onUpdatePolicy={props.onUpdatePolicy}
-              />
-            </TableCell>
-            <TableCell className="w-[1%] whitespace-nowrap text-xs text-muted-foreground">
-              {formatContainerPorts(container.ports)}
-            </TableCell>
-            <TableCell className="w-[1%] whitespace-nowrap text-xs text-muted-foreground">
-              {formatContainerStartedAt(container)}
-            </TableCell>
-            <TableCell className="w-[1%] whitespace-nowrap">
-              {/* 操作按钮不换行：列宽按整排按钮计算，避免被挤成一列。 */}
-              <div className="flex min-w-max justify-end">
-                <ContainerActions
+        {props.containers.map((container) => {
+          const highlighted = props.highlightedId === container.id
+          return (
+            <TableRow
+              key={container.id}
+              ref={
+                highlighted
+                  ? (node: HTMLTableRowElement | null) => {
+                      props.highlightedRef.current = node
+                    }
+                  : undefined
+              }
+              data-highlighted={highlighted ? "true" : undefined}
+              className={
+                highlighted
+                  ? "bg-primary/10 ring-1 ring-inset ring-primary/40 hover:bg-primary/15"
+                  : undefined
+              }
+            >
+              <TableCell className="max-w-0">
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <span className="block truncate">{container.name}</span>
+                    }
+                  />
+                  <TooltipContent className="max-w-lg break-all">
+                    {container.name}
+                  </TooltipContent>
+                </Tooltip>
+              </TableCell>
+              <TableCell className="max-w-0">
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <span className="block truncate">{container.image}</span>
+                    }
+                  />
+                  <TooltipContent className="max-w-lg break-all">
+                    {container.image}
+                  </TooltipContent>
+                </Tooltip>
+              </TableCell>
+              <TableCell className="w-[1%] whitespace-nowrap">
+                <ContainerStateSplitButton
                   container={container}
                   busy={props.busy}
+                  onAction={props.onAction}
                   onDanger={props.onDanger}
-                  onLogs={props.onLogs}
                 />
-              </div>
-            </TableCell>
-          </TableRow>
-        ))}
+              </TableCell>
+              <TableCell className="w-[1%] whitespace-nowrap">
+                <RestartPolicySplitButton
+                  container={container}
+                  busy={props.busy}
+                  onUpdatePolicy={props.onUpdatePolicy}
+                />
+              </TableCell>
+              <TableCell className="w-[1%] whitespace-nowrap text-xs text-muted-foreground">
+                {formatContainerPorts(container.ports)}
+              </TableCell>
+              <TableCell className="w-[1%] whitespace-nowrap text-xs text-muted-foreground">
+                {formatContainerStartedAt(container)}
+              </TableCell>
+              <TableCell className="w-[1%] whitespace-nowrap">
+                {/* 操作按钮不换行：列宽按整排按钮计算，避免被挤成一列。 */}
+                <div className="flex min-w-max justify-end">
+                  <ContainerActions
+                    container={container}
+                    busy={props.busy}
+                    onDanger={props.onDanger}
+                    onLogs={props.onLogs}
+                    onCommit={props.onCommit}
+                  />
+                </div>
+              </TableCell>
+            </TableRow>
+          )
+        })}
       </TableBody>
     </Table>
   </div>

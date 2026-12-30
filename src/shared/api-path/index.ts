@@ -368,6 +368,7 @@ export const ApiPath = {
   dockerOverview: `${API_BASE}/docker/overview`,
   dockerContainers: `${API_BASE}/docker/containers`,
   dockerContainersAction: `${API_BASE}/docker/containers/action`,
+  dockerContainersCommit: `${API_BASE}/docker/containers/commit`,
   dockerContainersRestartPolicy: `${API_BASE}/docker/containers/restart-policy`,
   dockerContainersDisplayName: `${API_BASE}/docker/containers/display-name`,
   dockerContainersLogs: `${API_BASE}/docker/containers/logs`,

@@ -145,6 +145,8 @@ export const DockerImageSchema = z.object({
   createdAt: z.number(),
   /** 引用该镜像的容器数；大于 0 时普通删除会被拒绝。 */
   containers: z.number().int(),
+  /** 直接父镜像 ID：按 RootFS.Layers 严格前缀匹配得到的最近本地祖先；无匹配时为 null。 */
+  parentId: z.string().nullable(),
 })
 
 export const DockerImagesResponseSchema = z.object({
@@ -266,6 +268,14 @@ const ImageReferenceSchema = z
   .min(1)
   .max(255)
   .regex(/^[A-Za-z0-9][A-Za-z0-9._/:@-]*$/, "镜像引用包含非法字符")
+
+/** 将容器提交为本地镜像（docker commit）；pause 默认 false，避免冻结在线容器。 */
+export const DockerContainerCommitBodySchema = z.object({
+  containerId: ContainerIdSchema,
+  image: ImageReferenceSchema,
+  comment: z.string().max(500).optional(),
+  pause: z.boolean().optional(),
+})
 
 export const DockerImagePullBodySchema = z.object({
   image: ImageReferenceSchema,

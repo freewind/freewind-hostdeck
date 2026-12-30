@@ -117,13 +117,19 @@ const makeContactLabel = (
 
 const buildHostFeatureHref = (
   feature: string,
-  activeHostId: string
+  activeHostId: string,
+  extraParams?: Record<string, string>
 ): string => {
   const params = new URLSearchParams()
   if (activeHostId && activeHostId !== LOCAL_HOST_ID) {
     params.set(HOST_URL_PARAM, activeHostId)
   }
   params.set("feature", feature)
+  if (extraParams) {
+    for (const [key, value] of Object.entries(extraParams)) {
+      if (value) params.set(key, value)
+    }
+  }
   return `/?${params.toString()}`
 }
 
@@ -170,7 +176,7 @@ export const NapcatInstanceColumn = ({
   hostAddress?: string | null
   focused?: boolean
   layout?: "column" | "split"
-  onOpenDocker?: () => void
+  onOpenDocker?: (container?: string) => void
   onRemove?: () => void
   headerSlot?: ReactNode
 }) => {
@@ -496,7 +502,7 @@ export const NapcatInstanceColumn = ({
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => onOpenDocker()}
+                onClick={() => onOpenDocker(instanceName)}
               >
                 <Container />去 Docker 开启 / 重启
               </Button>
@@ -726,7 +732,9 @@ export const NapcatInstanceColumn = ({
                   <DropdownMenuItem
                     render={
                       <a
-                        href={buildHostFeatureHref("docker", effectiveHostId)}
+                        href={buildHostFeatureHref("docker", effectiveHostId, {
+                          dockerContainer: instanceName,
+                        })}
                         target="_blank"
                         rel="noreferrer"
                       />
@@ -1369,7 +1377,7 @@ export const NapcatInstanceColumn = ({
                   variant="outline"
                   onClick={() => {
                     setSettingsOpen(false)
-                    onOpenDocker()
+                    onOpenDocker(instanceName)
                   }}
                 >
                   <Container />去 Docker 管理容器

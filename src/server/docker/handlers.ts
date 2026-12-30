@@ -243,6 +243,28 @@ export const createDockerApp = (service: DockerService, runtime: TaskRuntime) =>
         return failWrite(c, error)
       }
     })
+    .openapi(dockerRoutes.commitDockerContainer, async (c) => {
+      const headers = c.req.valid("header")
+      const body = c.req.valid("json")
+      try {
+        invalidateDockerReads()
+        if ((await service.findContainer(body.containerId)) === null) {
+          return c.json({ message: "容器不存在，请重新读取列表" }, 404)
+        }
+        return await submitContainerAction(c, runtime, {
+          payload: {
+            action: "containerCommit",
+            containerId: body.containerId,
+            image: body.image,
+            comment: body.comment,
+            pause: body.pause,
+          },
+          requestId: headers[TASK_REQUEST_ID_HEADER],
+        })
+      } catch (error) {
+        return failWrite(c, error)
+      }
+    })
     .openapi(dockerRoutes.updateDockerContainerRestartPolicy, async (c) => {
       const headers = c.req.valid("header")
       const body = c.req.valid("json")

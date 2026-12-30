@@ -544,6 +544,7 @@ import type {
   DockerColimaAutoStartBodySchema,
   DockerColimaStatusSchema,
   DockerContainerActionBodySchema,
+  DockerContainerCommitBodySchema,
   DockerContainerCreateBodySchema,
   DockerContainerCreatedSchema,
   DockerContainerDeleteBodySchema,
@@ -603,6 +604,9 @@ export type DockerContainerCreateBody = z.infer<
 >
 export type DockerContainerActionBody = z.infer<
   typeof DockerContainerActionBodySchema
+>
+export type DockerContainerCommitBody = z.infer<
+  typeof DockerContainerCommitBodySchema
 >
 export type DockerContainerRestartPolicyBody = z.infer<
   typeof DockerContainerRestartPolicyBodySchema

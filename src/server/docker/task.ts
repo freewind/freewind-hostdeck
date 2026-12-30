@@ -94,6 +94,15 @@ export const DockerActionPayloadSchema = z.discriminatedUnion("action", [
       restartPolicy: DockerRestartPolicySchema,
     })
     .strict(),
+  z
+    .object({
+      action: z.literal("containerCommit"),
+      containerId: identifier(128),
+      image: imageReference,
+      comment: z.string().max(500).optional(),
+      pause: z.boolean().optional(),
+    })
+    .strict(),
   z.object({ action: z.literal("imagePull"), image: imageReference }).strict(),
   z
     .object({
@@ -127,6 +136,7 @@ export const dockerActionTargetOf = (payload: DockerActionPayload): string => {
     case "containerKill":
     case "containerRemove":
     case "containerUpdateRestartPolicy":
+    case "containerCommit":
       return dockerContainerTaskTarget(payload.containerId)
     case "containerCreate":
       // 新容器还没有 id，用名字（未指定时退回镜像名）作为作用域
@@ -153,6 +163,7 @@ export type DockerActionCli = Pick<
   | "killContainer"
   | "removeContainer"
   | "createContainer"
+  | "commitContainer"
   | "updateContainerRestartPolicy"
   | "pullImage"
   | "removeImage"
@@ -181,6 +192,8 @@ const stageOf = (payload: DockerActionPayload): string => {
       return `创建容器 ${payload.container.name ?? payload.container.image}`
     case "containerUpdateRestartPolicy":
       return `更新容器 ${payload.containerId} 重启策略为 ${payload.restartPolicy}`
+    case "containerCommit":
+      return `从容器 ${payload.containerId} 生成镜像 ${payload.image}`
     case "imagePull":
       return `拉取镜像 ${payload.image}`
     case "imageRemove":
@@ -480,6 +493,24 @@ const dispatch = async (
       }
       return {
         message: `已将 ${container.name || payload.containerId} 重启策略更新为 ${payload.restartPolicy}`,
+      }
+    }
+    case "containerCommit": {
+      const before = await cli.inspectContainer(payload.containerId)
+      const label = before?.name || payload.containerId
+      await cli.commitContainer(payload.containerId, {
+        image: payload.image,
+        comment: payload.comment,
+        pause: payload.pause,
+      })
+      if (!(await cli.imageExists(payload.image))) {
+        throw new PublicOperationError(
+          500,
+          `镜像 ${payload.image} 提交命令已结束，但本地查不到该镜像，请刷新镜像列表确认`
+        )
+      }
+      return {
+        message: `已从 ${label} 生成镜像 ${payload.image}`,
       }
     }
     case "imagePull": {

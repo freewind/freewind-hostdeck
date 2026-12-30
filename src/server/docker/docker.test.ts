@@ -7,8 +7,10 @@ import {
   mergeContainers,
   parseContainerSizes,
   parseContainerStats,
+  parseImageLayers,
   parseInspectedContainers,
   parseRestartPolicy,
+  resolveImageParents,
 } from "./cli"
 import { DockerMetaStore } from "./meta-store"
 import {
@@ -392,5 +394,174 @@ describe("ensureNapcatOnebotTemplate", () => {
     } finally {
       fs.rmSync(dir, { recursive: true, force: true })
     }
+  })
+})
+
+describe("resolveImageParents 与 parseImageLayers", () => {
+  it("按 RootFS.Layers 严格前缀匹配推导最近父镜像，忽略同层别名", () => {
+    const layers = parseImageLayers(
+      JSON.stringify([
+        {
+          Id: "sha256:aaa111222333444",
+          RootFS: { Layers: ["sha256:l1", "sha256:l2"] },
+        },
+        {
+          Id: "sha256:bbb111222333444",
+          RootFS: { Layers: ["sha256:l1", "sha256:l2", "sha256:l3"] },
+        },
+        {
+          Id: "sha256:ccc111222333444",
+          RootFS: {
+            Layers: ["sha256:l1", "sha256:l2", "sha256:l3", "sha256:l4"],
+          },
+        },
+        {
+          Id: "sha256:ddd111222333444",
+          RootFS: { Layers: ["sha256:x1"] },
+        },
+      ])
+    )
+    const images = [
+      {
+        id: "aaa111222333",
+        repository: "freewind/linux-qq",
+        tag: "base",
+        sizeBytes: 100,
+        createdAt: 0,
+        containers: 0,
+        parentId: null,
+      },
+      {
+        id: "aaa111222333",
+        repository: "freewind/linux-qq",
+        tag: "latest",
+        sizeBytes: 100,
+        createdAt: 0,
+        containers: 1,
+        parentId: null,
+      },
+      {
+        id: "bbb111222333",
+        repository: "freewind/linux-qq",
+        tag: "snap-1",
+        sizeBytes: 120,
+        createdAt: 0,
+        containers: 0,
+        parentId: null,
+      },
+      {
+        id: "ccc111222333",
+        repository: "freewind/linux-qq",
+        tag: "snap-2",
+        sizeBytes: 140,
+        createdAt: 0,
+        containers: 0,
+        parentId: null,
+      },
+      {
+        id: "ddd111222333",
+        repository: "alpine",
+        tag: "latest",
+        sizeBytes: 10,
+        createdAt: 0,
+        containers: 0,
+        parentId: null,
+      },
+    ]
+
+    const resolved = resolveImageParents(images, layers)
+    expect(resolved.map((item) => item.parentId)).toEqual([
+      null,
+      null,
+      "aaa111222333",
+      "bbb111222333",
+      null,
+    ])
+  })
+})
+
+describe("containerCommit 任务", () => {
+  it("拒绝非法镜像引用和多余字段", () => {
+    expect(
+      DockerActionPayloadSchema.safeParse({
+        action: "containerCommit",
+        containerId: "linux-qq-1",
+        image: "freewind/linux-qq:snap-1",
+        comment: "快照",
+        pause: false,
+      }).success
+    ).toBe(true)
+    expect(
+      DockerActionPayloadSchema.safeParse({
+        action: "containerCommit",
+        containerId: "linux-qq-1",
+        image: "--bad",
+      }).success
+    ).toBe(false)
+    expect(
+      DockerActionPayloadSchema.safeParse({
+        action: "containerCommit",
+        containerId: "linux-qq-1",
+        image: "freewind/linux-qq:snap-1",
+        extra: true,
+      }).success
+    ).toBe(false)
+  })
+
+  it("提交后通过 imageExists 核实镜像已落地", async () => {
+    const commitContainer = vi.fn().mockResolvedValue("sha256:newimg")
+    const imageExists = vi.fn().mockResolvedValue(true)
+    const inspectContainer = vi
+      .fn()
+      .mockResolvedValue(makeContainer({ name: "linux-qq-1" }))
+    const cli = {
+      commitContainer,
+      imageExists,
+      inspectContainer,
+    } as unknown as DockerActionCli
+
+    const outcome = await runDockerActionTask({
+      payload: {
+        action: "containerCommit",
+        containerId: "linux-qq-1",
+        image: "freewind/linux-qq:snap-1",
+        comment: "backup",
+        pause: false,
+      },
+      report: () => {},
+      cli,
+    })
+
+    expect(commitContainer).toHaveBeenCalledWith("linux-qq-1", {
+      image: "freewind/linux-qq:snap-1",
+      comment: "backup",
+      pause: false,
+    })
+    expect(imageExists).toHaveBeenCalledWith("freewind/linux-qq:snap-1")
+    expect(outcome.message).toBe(
+      "已从 linux-qq-1 生成镜像 freewind/linux-qq:snap-1"
+    )
+  })
+
+  it("提交后本地查不到镜像时如实报错", async () => {
+    const cli = {
+      commitContainer: vi.fn().mockResolvedValue("sha256:newimg"),
+      imageExists: vi.fn().mockResolvedValue(false),
+      inspectContainer: vi
+        .fn()
+        .mockResolvedValue(makeContainer({ name: "linux-qq-1" })),
+    } as unknown as DockerActionCli
+
+    await expect(
+      runDockerActionTask({
+        payload: {
+          action: "containerCommit",
+          containerId: "linux-qq-1",
+          image: "freewind/linux-qq:snap-1",
+        },
+        report: () => {},
+        cli,
+      })
+    ).rejects.toThrow("本地查不到该镜像")
   })
 })

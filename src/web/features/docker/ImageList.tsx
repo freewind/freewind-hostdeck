@@ -55,7 +55,7 @@ import { formatBytes, formatTimestamp } from "@shared/format"
 import { useDockerImages } from "@web/features/docker/useDocker"
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
-import { Download, Trash2 } from "lucide-react"
+import { CornerDownRight, Download, Trash2 } from "lucide-react"
 import { useState } from "react"
 
 /** 与后端契约一致的镜像引用白名单；首字符必须是字母数字。 */
@@ -63,6 +63,61 @@ const IMAGE_REFERENCE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._/:@-]*$/
 
 const imageLabelOf = (image: DockerImage): string =>
   `${image.repository}:${image.tag}`
+
+const imageRowKey = (image: DockerImage): string =>
+  `${image.id}:${image.repository}:${image.tag}`
+
+type ImageTreeRow = {
+  image: DockerImage
+  depth: number
+  parentLabel: string | null
+}
+
+/** 按 parentId 排成父子树顺序；仅对本地存在父镜像的条目缩进展示。 */
+const flattenImageTree = (images: DockerImage[]): ImageTreeRow[] => {
+  const representativeById = new Map<string, DockerImage>()
+  for (const image of images) {
+    if (!representativeById.has(image.id)) {
+      representativeById.set(image.id, image)
+    }
+  }
+  const childrenByParentKey = new Map<string, DockerImage[]>()
+  const roots: DockerImage[] = []
+  for (const image of images) {
+    const parent = image.parentId
+      ? representativeById.get(image.parentId)
+      : undefined
+    if (parent && parent.id !== image.id) {
+      const parentKey = imageRowKey(parent)
+      const list = childrenByParentKey.get(parentKey)
+      if (list) list.push(image)
+      else childrenByParentKey.set(parentKey, [image])
+    } else {
+      roots.push(image)
+    }
+  }
+  const visited = new Set<string>()
+  const ordered: ImageTreeRow[] = []
+  const visit = (
+    image: DockerImage,
+    depth: number,
+    parentLabel: string | null
+  ): void => {
+    const key = imageRowKey(image)
+    if (visited.has(key)) return
+    visited.add(key)
+    ordered.push({ image, depth, parentLabel })
+    const children = childrenByParentKey.get(key)
+    if (!children) return
+    const label = imageLabelOf(image)
+    for (const child of children) {
+      visit(child, depth + 1, label)
+    }
+  }
+  for (const root of roots) visit(root, 0, null)
+  for (const image of images) visit(image, 0, null)
+  return ordered
+}
 
 export const ImageList = () => {
   const model = useDockerImages()
@@ -307,102 +362,148 @@ const ImageCards = (props: {
   images: DockerImage[]
   busy: boolean
   onRemove: (image: DockerImage) => void
-}) => (
-  <ul className="flex min-w-0 flex-col gap-2">
-    {props.images.map((image) => (
-      <li
-        key={image.id}
-        className="flex min-w-0 flex-col gap-2 rounded-md border px-3 py-2.5"
-      >
-        <div className="flex min-w-0 flex-col gap-1">
-          <ImageSummary image={image} />
-          <p className="text-xs text-muted-foreground">
-            {image.containers > 0
-              ? `${image.containers} 个容器正在使用`
-              : "没有容器使用"}
-          </p>
-        </div>
-        <div className="flex justify-end">
-          <Button
-            variant="ghost"
-            size="icon-md"
-            className="size-11 text-destructive"
-            aria-label={`删除镜像 ${imageLabelOf(image)}`}
-            disabled={props.busy}
-            onClick={() => props.onRemove(image)}
-          >
-            <Trash2 aria-hidden="true" />
-          </Button>
-        </div>
-      </li>
-    ))}
-  </ul>
-)
+}) => {
+  const rows = flattenImageTree(props.images)
+  return (
+    <ul className="flex min-w-0 flex-col gap-2">
+      {rows.map(({ image, depth, parentLabel }) => (
+        <li
+          key={imageRowKey(image)}
+          style={
+            depth > 0
+              ? { marginLeft: `${Math.min(depth, 3) * 16}px` }
+              : undefined
+          }
+          className="flex min-w-0 flex-col gap-2 rounded-md border px-3 py-2.5"
+        >
+          <div className="flex min-w-0 flex-col gap-1">
+            <ImageSummary image={image} />
+            {parentLabel ? (
+              <p className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+                <CornerDownRight
+                  className="size-3 shrink-0"
+                  aria-hidden="true"
+                />
+                <span className="truncate">基于 {parentLabel}</span>
+              </p>
+            ) : null}
+            <p className="text-xs text-muted-foreground">
+              {image.containers > 0
+                ? `${image.containers} 个容器正在使用`
+                : "没有容器使用"}
+            </p>
+          </div>
+          <div className="flex justify-end">
+            <Button
+              variant="ghost"
+              size="icon-md"
+              className="size-11 text-destructive"
+              aria-label={`删除镜像 ${imageLabelOf(image)}`}
+              disabled={props.busy}
+              onClick={() => props.onRemove(image)}
+            >
+              <Trash2 aria-hidden="true" />
+            </Button>
+          </div>
+        </li>
+      ))}
+    </ul>
+  )
+}
 
 /** md 及以上：表格能一次看更多列。 */
 const ImageTable = (props: {
   images: DockerImage[]
   busy: boolean
   onRemove: (image: DockerImage) => void
-}) => (
-  <div className="min-w-0 overflow-x-auto">
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>仓库</TableHead>
-          <TableHead className="w-[1%] whitespace-nowrap">标签</TableHead>
-          <TableHead className="w-[1%] whitespace-nowrap">大小</TableHead>
-          <TableHead className="w-[1%] whitespace-nowrap">创建时间</TableHead>
-          <TableHead className="w-[1%] whitespace-nowrap">被容器引用</TableHead>
-          <TableHead className="w-[1%] whitespace-nowrap text-right">
-            操作
-          </TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {props.images.map((image) => (
-          <TableRow key={image.id}>
-            <TableCell className="max-w-0">
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <span className="block truncate">{image.repository}</span>
-                  }
-                />
-                <TooltipContent className="max-w-lg break-all">
-                  {image.repository}
-                </TooltipContent>
-              </Tooltip>
-            </TableCell>
-            <TableCell className="w-[1%] whitespace-nowrap">
-              {image.tag}
-            </TableCell>
-            <TableCell className="w-[1%] whitespace-nowrap">
-              {formatBytes(image.sizeBytes)}
-            </TableCell>
-            <TableCell className="w-[1%] whitespace-nowrap text-xs text-muted-foreground">
-              {formatTimestamp(image.createdAt / 1000)}
-            </TableCell>
-            <TableCell className="w-[1%] whitespace-nowrap">
-              {image.containers > 0 ? `${image.containers} 个容器` : "—"}
-            </TableCell>
-            <TableCell className="w-[1%] whitespace-nowrap">
-              <div className="flex justify-end">
-                <Button
-                  variant="ghost"
-                  size="icon-md"
-                  className="size-11 text-destructive"
-                  aria-label={`删除镜像 ${imageLabelOf(image)}`}
-                  disabled={props.busy}
-                  onClick={() => props.onRemove(image)}
-                >
-                  <Trash2 aria-hidden="true" />
-                </Button>
-              </div>
-            </TableCell>
+}) => {
+  const rows = flattenImageTree(props.images)
+  return (
+    <div className="min-w-0 overflow-x-auto">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>仓库</TableHead>
+            <TableHead className="w-[1%] whitespace-nowrap">标签</TableHead>
+            <TableHead className="w-[1%] whitespace-nowrap">大小</TableHead>
+            <TableHead className="w-[1%] whitespace-nowrap">创建时间</TableHead>
+            <TableHead className="w-[1%] whitespace-nowrap">
+              被容器引用
+            </TableHead>
+            <TableHead className="w-[1%] whitespace-nowrap text-right">
+              操作
+            </TableHead>
           </TableRow>
-        ))}
-      </TableBody>
-    </Table>
-  </div>
-)
+        </TableHeader>
+        <TableBody>
+          {rows.map(({ image, depth, parentLabel }) => (
+            <TableRow key={imageRowKey(image)}>
+              <TableCell className="max-w-0">
+                <div
+                  className="flex min-w-0 items-center gap-1.5"
+                  style={
+                    depth > 0
+                      ? { paddingLeft: `${Math.min(depth, 4) * 16}px` }
+                      : undefined
+                  }
+                >
+                  {depth > 0 ? (
+                    <CornerDownRight
+                      className="size-3.5 shrink-0 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                  <div className="min-w-0 flex-1">
+                    <Tooltip>
+                      <TooltipTrigger
+                        render={
+                          <span className="block truncate">
+                            {image.repository}
+                          </span>
+                        }
+                      />
+                      <TooltipContent className="max-w-lg break-all">
+                        {image.repository}
+                      </TooltipContent>
+                    </Tooltip>
+                    {parentLabel ? (
+                      <p className="truncate text-[11px] text-muted-foreground">
+                        基于 {parentLabel}
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+              </TableCell>
+              <TableCell className="w-[1%] whitespace-nowrap">
+                {image.tag}
+              </TableCell>
+              <TableCell className="w-[1%] whitespace-nowrap">
+                {formatBytes(image.sizeBytes)}
+              </TableCell>
+              <TableCell className="w-[1%] whitespace-nowrap text-xs text-muted-foreground">
+                {formatTimestamp(image.createdAt / 1000)}
+              </TableCell>
+              <TableCell className="w-[1%] whitespace-nowrap">
+                {image.containers > 0 ? `${image.containers} 个容器` : "—"}
+              </TableCell>
+              <TableCell className="w-[1%] whitespace-nowrap">
+                <div className="flex justify-end">
+                  <Button
+                    variant="ghost"
+                    size="icon-md"
+                    className="size-11 text-destructive"
+                    aria-label={`删除镜像 ${imageLabelOf(image)}`}
+                    disabled={props.busy}
+                    onClick={() => props.onRemove(image)}
+                  >
+                    <Trash2 aria-hidden="true" />
+                  </Button>
+                </div>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  )
+}

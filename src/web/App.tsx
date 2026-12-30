@@ -316,6 +316,7 @@ const useFeatureNavigation = () => {
         iosTab: undefined,
         iosDevice: undefined,
         napcatInstance: undefined,
+        dockerContainer: undefined,
       }),
     })
   }
@@ -358,12 +359,18 @@ const useFeatureNavigation = () => {
       ? search.napcatInstance.trim()
       : undefined
 
+  const dockerContainer =
+    typeof search.dockerContainer === "string" && search.dockerContainer.trim()
+      ? search.dockerContainer.trim()
+      : undefined
+
   return {
     feature,
     hostParam: search.host,
     networkTab,
     globalPage,
     napcatInstance,
+    dockerContainer,
     canGoBack,
     canGoForward,
     selectFeature,
@@ -381,6 +388,7 @@ export const App = () => {
     networkTab,
     globalPage,
     napcatInstance,
+    dockerContainer,
     canGoBack,
     canGoForward,
     selectFeature,
@@ -436,6 +444,7 @@ export const App = () => {
           validTarget === GLOBAL_HOST_ID ? prev.globalPage : undefined,
         piTab: undefined,
         napcatInstance: undefined,
+        dockerContainer: undefined,
       }),
     })
   }
@@ -463,6 +472,7 @@ export const App = () => {
         iosTab: undefined,
         iosDevice: undefined,
         napcatInstance: undefined,
+        dockerContainer: undefined,
       }),
     })
   }
@@ -712,6 +722,7 @@ export const App = () => {
         iosTab: undefined,
         iosDevice: undefined,
         napcatInstance: undefined,
+        dockerContainer: undefined,
       }),
     })
   }
@@ -733,6 +744,30 @@ export const App = () => {
         iosTab: undefined,
         iosDevice: undefined,
         napcatInstance: instance?.trim() || undefined,
+        dockerContainer: undefined,
+      }),
+    })
+  }
+
+  const openDocker = (container?: string): void => {
+    void navigate({
+      to: ".",
+      search: (prev: AppSearch) => ({
+        ...prev,
+        feature: "docker",
+        tab: undefined,
+        piTab: undefined,
+        mediaTab: undefined,
+        networkTab: undefined,
+        scheduleTab: undefined,
+        selfInspectTab: undefined,
+        androidTab: undefined,
+        androidSerial: undefined,
+        androidTool: undefined,
+        iosTab: undefined,
+        iosDevice: undefined,
+        napcatInstance: undefined,
+        dockerContainer: container?.trim() || undefined,
       }),
     })
   }
@@ -1002,13 +1037,13 @@ export const App = () => {
                         <NapcatPage
                           key={effectiveScopedHostId}
                           instance={napcatInstance}
-                          onOpenDocker={() => selectFeature("docker")}
+                          onOpenDocker={openDocker}
                         />
                       ) : null}
                       {feature === "linux-qq" ? (
                         <LinuxQqPage
                           key={effectiveScopedHostId}
-                          onOpenDocker={() => selectFeature("docker")}
+                          onOpenDocker={openDocker}
                         />
                       ) : null}
                       {feature === "android-qq" ? (
@@ -1027,10 +1062,12 @@ export const App = () => {
                               : undefined
                           }
                           onOpenAndroid={openAndroid}
-                          onOpenDocker={() => selectFeature("docker")}
+                          onOpenDocker={() => openDocker()}
                         />
                       ) : null}
-                      {feature === "docker" ? <DockerPage /> : null}
+                      {feature === "docker" ? (
+                        <DockerPage highlightContainer={dockerContainer} />
+                      ) : null}
                       {feature === "downloads" ? <DownloadsPage /> : null}
                       {feature === "android" ? (
                         <AndroidPage onOpenNapcat={openNapcat} />

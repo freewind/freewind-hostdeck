@@ -41,7 +41,7 @@ import { linuxQqKeys, useLinuxQqInstances } from "./queries"
 export const LinuxQqPage = ({
   onOpenDocker,
 }: {
-  onOpenDocker?: () => void
+  onOpenDocker?: (container?: string) => void
 }) => {
   const qc = useQueryClient()
   const instancesQuery = useLinuxQqInstances()
@@ -138,7 +138,11 @@ export const LinuxQqPage = ({
             新建实例
           </Button>
           {onOpenDocker ? (
-            <Button size="sm" variant="outline" onClick={onOpenDocker}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => onOpenDocker(activeInstance?.name)}
+            >
               <Container className="size-3.5" />
               管理容器
             </Button>

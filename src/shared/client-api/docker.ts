@@ -4,6 +4,7 @@ import type {
   DockerColimaAutoStartBody,
   DockerColimaStatus,
   DockerContainerActionBody,
+  DockerContainerCommitBody,
   DockerContainerCreateBody,
   DockerContainerCreated,
   DockerContainerDeleteBody,
@@ -76,6 +77,18 @@ export const actOnDockerContainer = async (
 ): Promise<Execution<ActionResponse>> =>
   runExecution<ActionResponse>(() =>
     dockerApi.api.docker.containers.action.$post({
+      json: body,
+      header: taskRequestHeaders(requestId),
+    })
+  )
+
+/** 将容器提交为本地镜像（docker commit）；耗时较长时返回 202 受理回执。 */
+export const commitDockerContainer = async (
+  requestId: string,
+  body: DockerContainerCommitBody
+): Promise<Execution<ActionResponse>> =>
+  runExecution<ActionResponse>(() =>
+    dockerApi.api.docker.containers.commit.$post({
       json: body,
       header: taskRequestHeaders(requestId),
     })

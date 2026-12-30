@@ -31,6 +31,8 @@ const TIMEOUT = {
   logs: 30_000,
   /** 容器启停、删除、创建等写命令 */
   write: 120_000,
+  /** 生成镜像可能要打包较大的可写层 */
+  commit: 300_000,
   /** 拉取镜像可能很慢 */
   pull: 600_000,
   /** colima start 要拉虚拟机，给足时间（页面侧仍按长任务处理） */
@@ -577,8 +579,86 @@ export const parseImages = (text: string): DockerImage[] =>
       sizeBytes: parseDockerSize(asText(item.Size)) ?? 0,
       createdAt: parseDockerTime(asText(item.CreatedAt)) ?? 0,
       containers: asNumber(item.Containers),
+      parentId: null,
     }
   })
+
+const normalizeImageId = (id: string): string => id.replace(/^sha256:/, "")
+
+/** 解析 docker image inspect 输出里的 RootFS.Layers，键为去前缀后的完整镜像 ID。 */
+export const parseImageLayers = (text: string): Map<string, string[]> => {
+  const result = new Map<string, string[]>()
+  const parsed: unknown = JSON.parse(text)
+  if (!Array.isArray(parsed)) return result
+  for (const entry of parsed) {
+    const item = asRecord(entry)
+    const id = normalizeImageId(asText(item.Id))
+    if (!id) continue
+    const rootFs = asRecord(item.RootFS)
+    const rawLayers = rootFs.Layers
+    if (!Array.isArray(rawLayers)) continue
+    const layers = rawLayers.filter(
+      (layer): layer is string => typeof layer === "string" && layer.length > 0
+    )
+    if (layers.length > 0) result.set(id, layers)
+  }
+  return result
+}
+
+const findLayersForImage = (
+  imageId: string,
+  layersById: Map<string, string[]>
+): string[] | undefined => {
+  const normalized = normalizeImageId(imageId)
+  if (!normalized) return undefined
+  const exact = layersById.get(normalized)
+  if (exact) return exact
+  for (const [fullId, layers] of layersById) {
+    if (fullId.startsWith(normalized)) return layers
+  }
+  return undefined
+}
+
+/**
+ * 仅按 RootFS.Layers 严格前缀匹配推导直接父镜像：
+ * 层完全相同（如同层 retag）不算父子，多个祖先存在时取层数最接近的一个。
+ */
+export const resolveImageParents = (
+  images: DockerImage[],
+  layersById: Map<string, string[]>
+): DockerImage[] => {
+  const candidates: Array<{ id: string; normId: string; layers: string[] }> = []
+  const seenIds = new Set<string>()
+  for (const image of images) {
+    const normId = normalizeImageId(image.id)
+    if (!normId || seenIds.has(normId)) continue
+    const layers = findLayersForImage(image.id, layersById)
+    if (!layers || layers.length === 0) continue
+    seenIds.add(normId)
+    candidates.push({ id: image.id, normId, layers })
+  }
+  return images.map((image) => {
+    const normId = normalizeImageId(image.id)
+    const layers = findLayersForImage(image.id, layersById)
+    if (!normId || !layers || layers.length === 0) {
+      return { ...image, parentId: null }
+    }
+    let bestParentId: string | null = null
+    let bestLength = 0
+    for (const candidate of candidates) {
+      if (candidate.normId === normId) continue
+      if (candidate.layers.length >= layers.length) continue
+      if (candidate.layers.length <= bestLength) continue
+      const isPrefix = candidate.layers.every(
+        (layer, index) => layers[index] === layer
+      )
+      if (!isPrefix) continue
+      bestParentId = candidate.id
+      bestLength = candidate.layers.length
+    }
+    return { ...image, parentId: bestParentId }
+  })
+}
 
 /**
  * 解析 network ls 的 json 行；接入容器数要靠容器列表交叉统计，这里先置 0。
@@ -678,6 +758,7 @@ const isValidVolumeName = (name: string): boolean =>
 
 /** 一次 inspect 的卷数上限，避免单条命令参数过长；超出时分批继续。 */
 const VOLUME_INSPECT_CHUNK = 200
+const IMAGE_INSPECT_CHUNK = 100
 
 export type DockerInfo = {
   serverVersion: string
@@ -1069,11 +1150,35 @@ export const createDockerCli = (
     })
 
   const listImages = (): Promise<DockerImage[]> =>
-    readList("docker:images", TTL.images, async () =>
-      parseImages(
+    readList("docker:images", TTL.images, async () => {
+      const images = parseImages(
         (await docker(["images", "--format", "json"], TIMEOUT.list)).stdout
       )
-    )
+      const uniqueIds = Array.from(
+        new Set(
+          images
+            .map((image) => image.id)
+            .filter((id) => IMAGE_REFERENCE_PATTERN.test(id))
+        )
+      )
+      if (uniqueIds.length === 0) return images
+      const layersById = new Map<string, string[]>()
+      for (
+        let index = 0;
+        index < uniqueIds.length;
+        index += IMAGE_INSPECT_CHUNK
+      ) {
+        const chunk = uniqueIds.slice(index, index + IMAGE_INSPECT_CHUNK)
+        const inspected = await docker(
+          ["image", "inspect", ...chunk],
+          TIMEOUT.list
+        )
+        for (const [id, layers] of parseImageLayers(inspected.stdout)) {
+          layersById.set(id, layers)
+        }
+      }
+      return resolveImageParents(images, layersById)
+    })
 
   const listNetworks = (): Promise<Omit<DockerNetwork, "builtin">[]> =>
     readList("docker:networks", TTL.networks, async () => {
@@ -1310,6 +1415,26 @@ export const createDockerCli = (
     config: DockerContainerCreateBody
   ): Promise<string> => {
     const { stdout } = await docker(containerCreateArgs(config), TIMEOUT.write)
+    afterWrite()
+    return stdout.trim().split("\n").at(-1) ?? ""
+  }
+
+  /** 将容器当前状态提交为本地镜像（docker commit）；默认 --pause=false 避免冻结在线容器。 */
+  const commitContainer = async (
+    containerId: string,
+    options: { image: string; comment?: string; pause?: boolean }
+  ): Promise<string> => {
+    assertContainerId(containerId)
+    assertImageReference(options.image)
+    const comment = options.comment?.trim()
+    const args = [
+      "commit",
+      ...(options.pause === true ? [] : ["--pause=false"]),
+      ...(comment ? [`--message=${comment}`] : []),
+      containerId,
+      options.image,
+    ]
+    const { stdout } = await docker(args, TIMEOUT.commit)
     afterWrite()
     return stdout.trim().split("\n").at(-1) ?? ""
   }
@@ -1593,6 +1718,7 @@ export const createDockerCli = (
     killContainer,
     removeContainer,
     createContainer,
+    commitContainer,
     updateContainerRestartPolicy,
     pullImage,
     imageExists,

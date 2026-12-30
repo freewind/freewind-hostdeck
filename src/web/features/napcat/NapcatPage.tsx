@@ -33,7 +33,7 @@ export const NapcatPage = ({
   onOpenDocker,
 }: {
   instance?: string
-  onOpenDocker?: () => void
+  onOpenDocker?: (container?: string) => void
 }) => (
   <NapcatPageInner
     key={instance ?? "__default__"}
@@ -47,7 +47,7 @@ const NapcatPageInner = ({
   onOpenDocker,
 }: {
   instance?: string
-  onOpenDocker?: () => void
+  onOpenDocker?: (container?: string) => void
 }) => {
   const qc = useQueryClient()
   const instancesQuery = useNapcatInstances()
@@ -111,7 +111,11 @@ const NapcatPageInner = ({
         ) : null}
         <div className="ml-auto flex shrink-0 flex-wrap gap-2">
           {onOpenDocker ? (
-            <Button size="sm" variant="outline" onClick={onOpenDocker}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => onOpenDocker(activeInstance?.name)}
+            >
               <Container className="size-3.5" />
               管理容器
             </Button>
@@ -154,7 +158,11 @@ const NapcatPageInner = ({
                 </EmptyDescription>
               </EmptyHeader>
               {onOpenDocker ? (
-                <Button size="sm" variant="outline" onClick={onOpenDocker}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => onOpenDocker()}
+                >
                   <Container />去 Docker 创建实例
                 </Button>
               ) : null}

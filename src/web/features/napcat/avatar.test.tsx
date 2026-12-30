@@ -329,7 +329,9 @@ describe("NapcatInstanceColumn 本人 badge 与真实头像", () => {
     })
 
     const dockerLink = screen.getByRole("menuitem", { name: "Docker 容器" })
-    expect(dockerLink.getAttribute("href")).toBe("/?feature=docker")
+    expect(dockerLink.getAttribute("href")).toBe(
+      "/?feature=docker&dockerContainer=napcat-2"
+    )
     expect(dockerLink.getAttribute("target")).toBe("_blank")
 
     const personasLink = screen.getByRole("menuitem", { name: "AI 角色定义" })

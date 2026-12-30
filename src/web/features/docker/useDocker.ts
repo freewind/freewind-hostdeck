@@ -2,6 +2,7 @@ import {
   type ActionResponse,
   type DockerColimaStatus,
   type DockerContainer,
+  type DockerContainerCommitBody,
   type DockerContainerCreateBody,
   type DockerContainerCreated,
   type DockerImage,
@@ -14,6 +15,7 @@ import {
 import {
   actOnDockerColima,
   actOnDockerContainer,
+  commitDockerContainer,
   createDockerContainer,
   pullDockerImage,
   removeDockerContainer,
@@ -213,6 +215,43 @@ export const useDockerCreateContainer = (
         return await createDockerContainer(requestId, body)
       } catch (error) {
         // 本地没有镜像、名称被占用这类 409 要留在表单里，不能只提示一下就消失
+        setFailure(describeError(error))
+        throw error
+      }
+    },
+    onCompleted: (result) => {
+      refresh()
+      toast.success(result.message)
+      options.onSubmitted?.()
+    },
+    onAccepted: () => {
+      refresh()
+      options.onSubmitted?.()
+    },
+  })
+
+  return {
+    action,
+    failure,
+    clearFailure: (): void => setFailure(null),
+  }
+}
+
+/** 将容器提交为本地镜像（docker commit）：完成与受理都刷新 Docker 缓存。 */
+export const useDockerCommitContainer = (
+  options: { onSubmitted?: () => void } = {}
+) => {
+  const refresh = useDockerCacheRefresh()
+  const [failure, setFailure] = useState<string | null>(null)
+
+  const action = useTaskAction<ActionResponse, DockerContainerCommitBody>({
+    kind: TASK_KINDS.dockerAction,
+    target: (body) => dockerContainerTaskTarget(body.containerId),
+    run: async (requestId, body) => {
+      setFailure(null)
+      try {
+        return await commitDockerContainer(requestId, body)
+      } catch (error) {
         setFailure(describeError(error))
         throw error
       }

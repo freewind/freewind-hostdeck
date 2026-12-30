@@ -16,6 +16,7 @@ import {
   DockerColimaAutoStartBodySchema,
   DockerColimaStatusSchema,
   DockerContainerActionBodySchema,
+  DockerContainerCommitBodySchema,
   DockerContainerCreateBodySchema,
   DockerContainerCreatedSchema,
   DockerContainerDeleteBodySchema,
@@ -129,6 +130,16 @@ export const dockerRoutes = {
     request: {
       headers: TaskRequestIdHeadersSchema,
       body: jsonBody(DockerContainerActionBodySchema),
+    },
+    responses: actionResponses,
+  }),
+  commitDockerContainer: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.dockerContainersCommit),
+    summary: "将容器生成本地镜像",
+    request: {
+      headers: TaskRequestIdHeadersSchema,
+      body: jsonBody(DockerContainerCommitBodySchema),
     },
     responses: actionResponses,
   }),
