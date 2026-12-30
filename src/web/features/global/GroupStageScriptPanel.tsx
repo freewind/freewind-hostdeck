@@ -115,14 +115,12 @@ type GroupStageScriptPanelProps = {
   detail: GroupStageSceneDetail
   boundPersonaBySlotId: ReadonlyMap<string, GroupStageBoundPersona>
   className?: string
-  onSlotsChange: (nextSlots: GroupStageSlot[]) => void
 }
 
 export const GroupStageScriptPanel = ({
   detail,
   boundPersonaBySlotId,
   className = "",
-  onSlotsChange,
 }: GroupStageScriptPanelProps) => {
   const { scene, lines, run } = detail
   const sceneId = scene.id
@@ -200,16 +198,6 @@ export const GroupStageScriptPanel = ({
 
   const sentCount = lines.filter((line) => line.status === "sent").length
   const activeLine = lines.find((line) => line.id === run.activeLineId) ?? null
-
-  const updateSlotField = (
-    slotId: string,
-    patch: Partial<Pick<GroupStageSlot, "roleHint" | "targetIdOverride">>
-  ) => {
-    const nextSlots = scene.slots.map((slot) =>
-      slot.id === slotId ? { ...slot, ...patch } : slot
-    )
-    onSlotsChange(nextSlots)
-  }
 
   const handleCompile = async (mode: "replace" | "append") => {
     const parsedTurns = Number(targetTurnsDraft)
@@ -545,16 +533,6 @@ export const GroupStageScriptPanel = ({
                             </a>
                           ) : null}
                         </div>
-                        <Input
-                          size="sm"
-                          value={slot.roleHint}
-                          placeholder="定位（如 开场抛话题/捧哏）"
-                          onChange={(e) =>
-                            updateSlotField(slot.id, {
-                              roleHint: e.target.value,
-                            })
-                          }
-                        />
                       </div>
                     )
                   })}

@@ -26,7 +26,6 @@ const sampleSlots: GroupStageSlot[] = [
     displayName: "糖有点多",
     state: "running",
     webUiUrl: null,
-    roleHint: "开场抛话题",
     targetIdOverride: "",
   },
   {
@@ -36,7 +35,6 @@ const sampleSlots: GroupStageSlot[] = [
     displayName: "Xiaomi MI 6",
     hostId: "host-mi6",
     hostLabel: "Xiaomi MI 6 · 真机",
-    roleHint: "捧哏",
     targetIdOverride: "",
   },
 ]
@@ -111,7 +109,6 @@ describe("group-stage store & compiler", () => {
       instanceName: "linux-qq-2",
       displayName: "糖有点多",
       state: "running",
-      roleHint: "接话",
       targetIdOverride: "Freewind",
     }
     const scene = store.createScene({
@@ -163,7 +160,7 @@ describe("group-stage store & compiler", () => {
     ])
   })
 
-  it("构建编译提示词时包含角色定位与人设信息", () => {
+  it("构建编译提示词时包含实例人设与素材信息", () => {
     const store = createTempStore()
     const scene = store.createScene({
       name: "提示词场景",
@@ -188,7 +185,6 @@ describe("group-stage store & compiler", () => {
         ],
       ]),
     })
-    expect(userPrompt).toContain("开场抛话题")
     expect(userPrompt).toContain("人设=毒舌程序员（吐槽役）")
     expect(userPrompt).toContain("聊今天 AI 更新")
     expect(userPrompt).toContain("自然别像广告")

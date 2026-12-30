@@ -536,7 +536,6 @@ describe("GlobalGroupStagePage", () => {
               instanceName: "linux-qq-2",
               displayName: "官方 QQ 2",
               state: "running",
-              roleHint: "",
               targetIdOverride: "",
             },
           ],
@@ -571,7 +570,6 @@ describe("GlobalGroupStagePage", () => {
             instanceName: "linux-qq-2",
             displayName: "官方 QQ 2",
             state: "running",
-            roleHint: "",
             targetIdOverride: "",
           },
         ],
@@ -609,6 +607,7 @@ describe("GlobalGroupStagePage", () => {
     })
     expect(screen.queryByRole("combobox", { name: /关联 AI 角色/ })).toBeNull()
     expect(screen.queryByText("不绑定 AI 角色")).toBeNull()
+    expect(screen.queryByPlaceholderText(/定位（/)).toBeNull()
     expect(
       screen.getByRole("link", { name: "去调整" }).getAttribute("href")
     ).toBe("/?host=host-e3&feature=linux-qq")

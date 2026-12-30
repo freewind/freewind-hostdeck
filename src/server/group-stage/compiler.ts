@@ -178,7 +178,6 @@ export const buildCompilerPrompts = ({
     const bits: string[] = [
       `${index + 1}. slotId="${slot.id}" | 显示名="${label}" | 类型=${kindLabel}`,
     ]
-    if (slot.roleHint.trim()) bits.push(`角色定位=${slot.roleHint.trim()}`)
     if (persona) {
       bits.push(
         `人设=${persona.name}${persona.badge ? `（${persona.badge}）` : ""}`

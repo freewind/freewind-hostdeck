@@ -114,12 +114,16 @@ const readStoredSlots = (): GroupStageSlot[] => {
             (item as { kind?: unknown }).kind === "linux-qq")
       )
       .map((item) => {
-        const { personaId: _ignored, ...rest } = item as GroupStageSlot & {
+        const {
+          personaId: _ignoredPersonaId,
+          roleHint: _ignoredRoleHint,
+          ...rest
+        } = item as GroupStageSlot & {
           personaId?: unknown
+          roleHint?: unknown
         }
         return {
           ...rest,
-          roleHint: typeof item.roleHint === "string" ? item.roleHint : "",
           targetIdOverride:
             typeof item.targetIdOverride === "string"
               ? item.targetIdOverride
@@ -639,7 +643,6 @@ export const GlobalGroupStagePage = () => {
         displayName: inst.displayName,
         state: inst.state,
         webUiUrl: inst.webUiUrl,
-        roleHint: "",
         targetIdOverride: "",
       },
     ])
@@ -666,7 +669,6 @@ export const GlobalGroupStagePage = () => {
         instanceName: inst.name,
         displayName: inst.displayName,
         state: inst.state,
-        roleHint: "",
         targetIdOverride: "",
       },
     ])
@@ -689,7 +691,6 @@ export const GlobalGroupStagePage = () => {
         displayName: device.displayName,
         hostId: device.hostId,
         hostLabel: device.hostLabel,
-        roleHint: "",
         targetIdOverride: "",
       },
     ])
@@ -1257,7 +1258,6 @@ export const GlobalGroupStagePage = () => {
               key={activeDetail.scene.id}
               detail={activeDetail}
               boundPersonaBySlotId={boundPersonaBySlotId}
-              onSlotsChange={applySlots}
               className={
                 layoutMode === "script"
                   ? "w-full max-w-4xl flex-1"
