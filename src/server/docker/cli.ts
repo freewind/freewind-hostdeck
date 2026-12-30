@@ -1479,6 +1479,13 @@ export const createDockerCli = (
     }
   }
 
+  const tagImage = async (source: string, target: string): Promise<void> => {
+    assertImageReference(source)
+    assertImageReference(target)
+    await docker(["tag", source, target], TIMEOUT.write)
+    afterWrite()
+  }
+
   const removeImage = async (
     imageId: string,
     options: { force?: boolean } = {}
@@ -1721,6 +1728,7 @@ export const createDockerCli = (
     commitContainer,
     updateContainerRestartPolicy,
     pullImage,
+    tagImage,
     imageExists,
     removeImage,
     removeVolume,

@@ -346,6 +346,38 @@ export const createDockerApp = (service: DockerService, runtime: TaskRuntime) =>
         return failWrite(c, error)
       }
     })
+    .openapi(dockerRoutes.tagDockerImage, async (c) => {
+      const headers = c.req.valid("header")
+      const body = c.req.valid("json")
+      try {
+        invalidateDockerReads()
+        if (body.source === body.target) {
+          return c.json(
+            {
+              message: "新旧镜像名称相同，无需修改",
+              executionStatus: "not_started" as const,
+            },
+            409
+          )
+        }
+        if (!(await service.imageExists(body.source))) {
+          return c.json({ message: "原镜像不存在，请重新读取列表" }, 404)
+        }
+        return await submitDockerAction(c, runtime, {
+          payload: {
+            action: "imageTag",
+            source: body.source,
+            target: body.target,
+            removeSource: body.removeSource,
+          },
+          requestId: headers[TASK_REQUEST_ID_HEADER],
+          completedStatus: 200,
+          parseCompleted: actionResponseOf,
+        })
+      } catch (error) {
+        return failWrite(c, error)
+      }
+    })
     .openapi(dockerRoutes.removeDockerImage, async (c) => {
       const headers = c.req.valid("header")
       const body = c.req.valid("json")

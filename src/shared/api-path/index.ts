@@ -375,6 +375,7 @@ export const ApiPath = {
   dockerContainer: `${API_BASE}/docker/container`,
   dockerImages: `${API_BASE}/docker/images`,
   dockerImagesPull: `${API_BASE}/docker/images/pull`,
+  dockerImagesTag: `${API_BASE}/docker/images/tag`,
   dockerImage: `${API_BASE}/docker/image`,
   dockerVolumes: `${API_BASE}/docker/volumes`,
   dockerVolume: `${API_BASE}/docker/volume`,

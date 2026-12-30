@@ -31,21 +31,19 @@ import { useState } from "react"
 /** 与后端契约一致的镜像引用白名单；首字符必须是字母数字。 */
 const IMAGE_REFERENCE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._/:@-]*$/
 
+const formatDateTag = (date = new Date()): string => {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, "0")
+  const day = String(date.getDate()).padStart(2, "0")
+  return `${year}${month}${day}`
+}
+
 const suggestCommitImage = (container: DockerContainer): string => {
-  const withoutDigest = container.image.split("@")[0] ?? container.image
-  const lastSlash = withoutDigest.lastIndexOf("/")
-  const lastColon = withoutDigest.lastIndexOf(":")
-  const rawRepo =
-    lastColon > lastSlash ? withoutDigest.slice(0, lastColon) : withoutDigest
-  const repo =
-    rawRepo && rawRepo !== "<none>" && IMAGE_REFERENCE_PATTERN.test(rawRepo)
-      ? rawRepo
-      : container.name
   const safeName = container.name
     .toLowerCase()
     .replace(/[^a-z0-9._-]+/g, "-")
     .replace(/^-+|-+$/g, "")
-  return `${repo}:${safeName || "container"}-snapshot`
+  return `local/${safeName || "container"}:${formatDateTag()}`
 }
 
 type CommitContainerDialogProps = {
@@ -129,7 +127,8 @@ const CommitContainerDialogForm = (props: {
             onBlur={() => setTouched(true)}
           />
           <FieldDescription id="commit-image-ref-hint">
-            形如 repository:tag；只影响本地镜像，不包含挂载卷或 bind 目录数据。
+            默认放在 <span className="font-mono">local/</span>{" "}
+            命名空间下，避免与上游镜像混淆；不包含挂载卷或 bind 目录数据。
           </FieldDescription>
           {touched && imageInvalid ? (
             <FieldError>

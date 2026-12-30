@@ -565,3 +565,126 @@ describe("containerCommit 任务", () => {
     ).rejects.toThrow("本地查不到该镜像")
   })
 })
+
+describe("imageTag 任务", () => {
+  it("拒绝非法镜像引用和多余字段", () => {
+    expect(
+      DockerActionPayloadSchema.safeParse({
+        action: "imageTag",
+        source: "mlikiowa/napcat-docker:napcat-1-snapshot",
+        target: "local/napcat-1:20261230",
+        removeSource: true,
+      }).success
+    ).toBe(true)
+    expect(
+      DockerActionPayloadSchema.safeParse({
+        action: "imageTag",
+        source: "--bad",
+        target: "local/napcat-1:20261230",
+      }).success
+    ).toBe(false)
+    expect(
+      DockerActionPayloadSchema.safeParse({
+        action: "imageTag",
+        source: "local/a:1",
+        target: "local/b:1",
+        extra: true,
+      }).success
+    ).toBe(false)
+  })
+
+  it("核实新标签后移除原 repo:tag，且不传 force", async () => {
+    const tagImage = vi.fn().mockResolvedValue(undefined)
+    const imageExists = vi.fn().mockResolvedValue(true)
+    const removeImage = vi.fn().mockResolvedValue(undefined)
+    const cli = {
+      tagImage,
+      imageExists,
+      removeImage,
+    } as unknown as DockerActionCli
+
+    const outcome = await runDockerActionTask({
+      payload: {
+        action: "imageTag",
+        source: "mlikiowa/napcat-docker:napcat-1-snapshot",
+        target: "local/napcat-1:20261230",
+        removeSource: true,
+      },
+      report: () => {},
+      cli,
+    })
+
+    expect(tagImage).toHaveBeenCalledWith(
+      "mlikiowa/napcat-docker:napcat-1-snapshot",
+      "local/napcat-1:20261230"
+    )
+    expect(imageExists).toHaveBeenCalledWith("local/napcat-1:20261230")
+    expect(removeImage).toHaveBeenCalledWith(
+      "mlikiowa/napcat-docker:napcat-1-snapshot"
+    )
+    expect(outcome.message).toBe(
+      "已将镜像 mlikiowa/napcat-docker:napcat-1-snapshot 改名为 local/napcat-1:20261230"
+    )
+  })
+
+  it("保留原标签或原值为裸镜像 ID 时不调用 removeImage", async () => {
+    const tagImage = vi.fn().mockResolvedValue(undefined)
+    const imageExists = vi.fn().mockResolvedValue(true)
+    const removeImage = vi.fn().mockResolvedValue(undefined)
+    const cli = {
+      tagImage,
+      imageExists,
+      removeImage,
+    } as unknown as DockerActionCli
+
+    const keepOutcome = await runDockerActionTask({
+      payload: {
+        action: "imageTag",
+        source: "local/napcat-1:v1",
+        target: "local/napcat-1:v2",
+        removeSource: false,
+      },
+      report: () => {},
+      cli,
+    })
+    expect(removeImage).not.toHaveBeenCalled()
+    expect(keepOutcome.message).toBe(
+      "已为镜像 local/napcat-1:v1 添加标签 local/napcat-1:v2"
+    )
+
+    await runDockerActionTask({
+      payload: {
+        action: "imageTag",
+        source: "aaa111222333",
+        target: "local/untagged:20261230",
+        removeSource: true,
+      },
+      report: () => {},
+      cli,
+    })
+    expect(removeImage).not.toHaveBeenCalled()
+  })
+
+  it("打标签后查不到新标签时不移除原标签并如实报错", async () => {
+    const removeImage = vi.fn()
+    const cli = {
+      tagImage: vi.fn().mockResolvedValue(undefined),
+      imageExists: vi.fn().mockResolvedValue(false),
+      removeImage,
+    } as unknown as DockerActionCli
+
+    await expect(
+      runDockerActionTask({
+        payload: {
+          action: "imageTag",
+          source: "local/a:1",
+          target: "local/b:1",
+          removeSource: true,
+        },
+        report: () => {},
+        cli,
+      })
+    ).rejects.toThrow("本地查不到该标签")
+    expect(removeImage).not.toHaveBeenCalled()
+  })
+})

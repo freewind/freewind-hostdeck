@@ -281,6 +281,13 @@ export const DockerImagePullBodySchema = z.object({
   image: ImageReferenceSchema,
 })
 
+/** 给本地镜像重命名或新增标签（docker tag）；removeSource 为 true 时在核实新标签存在后移除旧标签。 */
+export const DockerImageTagBodySchema = z.object({
+  source: ImageReferenceSchema,
+  target: ImageReferenceSchema,
+  removeSource: z.boolean().optional(),
+})
+
 /** 删除镜像：被容器引用时需要 force 才允许删除。 */
 export const DockerImageDeleteBodySchema = z.object({
   imageId: ImageReferenceSchema,

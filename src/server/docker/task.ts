@@ -106,6 +106,14 @@ export const DockerActionPayloadSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("imagePull"), image: imageReference }).strict(),
   z
     .object({
+      action: z.literal("imageTag"),
+      source: imageReference,
+      target: imageReference,
+      removeSource: z.boolean().optional(),
+    })
+    .strict(),
+  z
+    .object({
       action: z.literal("imageRemove"),
       imageId: imageReference,
       force: z.boolean().optional(),
@@ -145,6 +153,8 @@ export const dockerActionTargetOf = (payload: DockerActionPayload): string => {
       )
     case "imagePull":
       return dockerImageTaskTarget(payload.image)
+    case "imageTag":
+      return dockerImageTaskTarget(payload.source)
     case "imageRemove":
       return dockerImageTaskTarget(payload.imageId)
     case "volumeRemove":
@@ -166,6 +176,7 @@ export type DockerActionCli = Pick<
   | "commitContainer"
   | "updateContainerRestartPolicy"
   | "pullImage"
+  | "tagImage"
   | "removeImage"
   | "removeVolume"
   | "volumeExists"
@@ -196,6 +207,10 @@ const stageOf = (payload: DockerActionPayload): string => {
       return `从容器 ${payload.containerId} 生成镜像 ${payload.image}`
     case "imagePull":
       return `拉取镜像 ${payload.image}`
+    case "imageTag":
+      return payload.removeSource
+        ? `将镜像 ${payload.source} 改名为 ${payload.target}`
+        : `为镜像 ${payload.source} 添加标签 ${payload.target}`
     case "imageRemove":
       return `删除镜像 ${payload.imageId}`
     case "volumeRemove":
@@ -391,6 +406,15 @@ export const ensureNapcatOnebotTemplate = (
   return templatePath
 }
 
+/** 仅 repo:tag 形态才允许在改名后 untag 原名称，避免误删裸镜像 ID 或 digest 引用。 */
+const canRemoveSourceTag = (source: string): boolean => {
+  const lastSlash = source.lastIndexOf("/")
+  const lastColon = source.lastIndexOf(":")
+  return (
+    lastColon > lastSlash && !source.includes("<none>") && !source.includes("@")
+  )
+}
+
 const dispatch = async (
   cli: DockerActionCli,
   payload: DockerActionPayload,
@@ -542,6 +566,46 @@ const dispatch = async (
         )
       }
       return { message: `镜像 ${image} 拉取完成` }
+    }
+    case "imageTag": {
+      await cli.tagImage(payload.source, payload.target)
+      if (!(await cli.imageExists(payload.target))) {
+        throw new PublicOperationError(
+          500,
+          `镜像 ${payload.target} 打标签命令已结束，但本地查不到该标签，请刷新镜像列表确认`
+        )
+      }
+      const shouldRemoveSource =
+        payload.removeSource === true &&
+        payload.source !== payload.target &&
+        canRemoveSourceTag(payload.source)
+      if (shouldRemoveSource) {
+        try {
+          // 不传 -f：仅安全移除旧标签，容器仍占用时如实提示新标签已创建
+          await cli.removeImage(payload.source)
+        } catch (error) {
+          if (
+            error instanceof DockerCommandError &&
+            error.kind === "conflict"
+          ) {
+            throw new PublicOperationError(
+              409,
+              `已创建新标签 ${payload.target}，但原标签 ${payload.source} 正在被容器使用，未能移除`
+            )
+          }
+          const reason = error instanceof Error ? error.message : "未知错误"
+          throw new PublicOperationError(
+            500,
+            `已创建新标签 ${payload.target}，但移除原标签 ${payload.source} 失败：${reason}`
+          )
+        }
+        return {
+          message: `已将镜像 ${payload.source} 改名为 ${payload.target}`,
+        }
+      }
+      return {
+        message: `已为镜像 ${payload.source} 添加标签 ${payload.target}`,
+      }
     }
     case "imageRemove": {
       try {

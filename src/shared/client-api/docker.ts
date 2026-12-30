@@ -17,6 +17,7 @@ import type {
   DockerImageDeleteBody,
   DockerImagePullBody,
   DockerImagesResponse,
+  DockerImageTagBody,
   DockerNetworkDeleteBody,
   DockerNetworksResponse,
   DockerOverview,
@@ -145,6 +146,18 @@ export const pullDockerImage = async (
 ): Promise<Execution<ActionResponse>> =>
   runExecution<ActionResponse>(() =>
     dockerApi.api.docker.images.pull.$post({
+      json: body,
+      header: taskRequestHeaders(requestId),
+    })
+  )
+
+/** 重命名镜像或添加新标签（docker tag，可选移除原标签）。 */
+export const tagDockerImage = async (
+  requestId: string,
+  body: DockerImageTagBody
+): Promise<Execution<ActionResponse>> =>
+  runExecution<ActionResponse>(() =>
+    dockerApi.api.docker.images.tag.$post({
       json: body,
       header: taskRequestHeaders(requestId),
     })

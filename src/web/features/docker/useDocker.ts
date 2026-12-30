@@ -6,6 +6,7 @@ import {
   type DockerContainerCreateBody,
   type DockerContainerCreated,
   type DockerImage,
+  type DockerImageTagBody,
   type DockerNetwork,
   type DockerOverview,
   type DockerRestartPolicy,
@@ -22,6 +23,7 @@ import {
   removeDockerImage,
   removeDockerNetwork,
   removeDockerVolume,
+  tagDockerImage,
   updateDockerColimaAutoStart,
   updateDockerContainerRestartPolicy,
 } from "@shared/client-api"
@@ -132,8 +134,10 @@ export const useDockerImages = () => {
   const query = useDockerImagesQuery()
   const refresh = useDockerCacheRefresh()
   const [pendingRemove, setPendingRemove] = useState<DockerImage | null>(null)
+  const [pendingRename, setPendingRename] = useState<DockerImage | null>(null)
   const [pullOpen, setPullOpen] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
+  const [renameFailure, setRenameFailure] = useState<string | null>(null)
 
   const action = useTaskAction<ActionResponse, ImageActionInput>({
     kind: TASK_KINDS.dockerAction,
@@ -160,14 +164,39 @@ export const useDockerImages = () => {
     },
   })
 
+  const renameAction = useTaskAction<ActionResponse, DockerImageTagBody>({
+    kind: TASK_KINDS.dockerAction,
+    target: (payload) => dockerImageTaskTarget(payload.source),
+    run: async (requestId, payload) => {
+      setRenameFailure(null)
+      try {
+        return await tagDockerImage(requestId, payload)
+      } catch (error) {
+        setRenameFailure(describeError(error))
+        throw error
+      }
+    },
+    onCompleted: (result) => {
+      refresh()
+      setPendingRename(null)
+      toast.success(result.message)
+    },
+    onAccepted: () => {
+      refresh()
+      setPendingRename(null)
+    },
+  })
+
   return {
     images: query.data?.images ?? [],
     isLoading: query.isPending,
     isRefreshing: query.isFetching && !query.isPending,
     error: query.isError ? describeError(query.error) : null,
     action,
+    renameAction,
     /** 上一次动作的失败原因：在页面上持续展示 */
     failure,
+    renameFailure,
     clearFailure: (): void => setFailure(null),
     pendingRemove,
     requestRemove: (image: DockerImage): void => {
@@ -177,6 +206,15 @@ export const useDockerImages = () => {
     cancelRemove: (): void => {
       setFailure(null)
       setPendingRemove(null)
+    },
+    pendingRename,
+    requestRename: (image: DockerImage): void => {
+      setRenameFailure(null)
+      setPendingRename(image)
+    },
+    cancelRename: (): void => {
+      setRenameFailure(null)
+      setPendingRename(null)
     },
     pullOpen,
     openPull: (): void => {

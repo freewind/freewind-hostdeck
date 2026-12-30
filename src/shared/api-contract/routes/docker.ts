@@ -29,6 +29,7 @@ import {
   DockerImageDeleteBodySchema,
   DockerImagePullBodySchema,
   DockerImagesResponseSchema,
+  DockerImageTagBodySchema,
   DockerNetworkDeleteBodySchema,
   DockerNetworksResponseSchema,
   DockerOverviewSchema,
@@ -185,6 +186,16 @@ export const dockerRoutes = {
     request: {
       headers: TaskRequestIdHeadersSchema,
       body: jsonBody(DockerImagePullBodySchema),
+    },
+    responses: actionResponses,
+  }),
+  tagDockerImage: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.dockerImagesTag),
+    summary: "重命名镜像或添加标签",
+    request: {
+      headers: TaskRequestIdHeadersSchema,
+      body: jsonBody(DockerImageTagBodySchema),
     },
     responses: actionResponses,
   }),

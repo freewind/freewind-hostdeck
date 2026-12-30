@@ -560,6 +560,7 @@ import type {
   DockerImagePullBodySchema,
   DockerImageSchema,
   DockerImagesResponseSchema,
+  DockerImageTagBodySchema,
   DockerMountSchema,
   DockerNetworkDeleteBodySchema,
   DockerNetworkSchema,
@@ -621,6 +622,7 @@ export type DockerContainerDisplayNameResponse = z.infer<
   typeof DockerContainerDisplayNameResponseSchema
 >
 export type DockerImagePullBody = z.infer<typeof DockerImagePullBodySchema>
+export type DockerImageTagBody = z.infer<typeof DockerImageTagBodySchema>
 export type DockerImageDeleteBody = z.infer<typeof DockerImageDeleteBodySchema>
 export type DockerVolumeDeleteBody = z.infer<
   typeof DockerVolumeDeleteBodySchema

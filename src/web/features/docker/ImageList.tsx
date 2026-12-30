@@ -52,10 +52,14 @@ import {
 } from "@freewind-ui/primitives/tooltip"
 import type { DockerImage } from "@shared/api-contract"
 import { formatBytes, formatTimestamp } from "@shared/format"
+import {
+  hasImageTagRef,
+  RenameImageDialog,
+} from "@web/features/docker/RenameImageDialog"
 import { useDockerImages } from "@web/features/docker/useDocker"
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
-import { CornerDownRight, Download, Trash2 } from "lucide-react"
+import { CornerDownRight, Download, Pencil, Trash2 } from "lucide-react"
 import { useState } from "react"
 
 /** 与后端契约一致的镜像引用白名单；首字符必须是字母数字。 */
@@ -128,6 +132,7 @@ export const ImageList = () => {
   )
 
   const pending = model.pendingRemove
+  const busy = model.action.busy || model.renameAction.busy
 
   const confirmRemove = (force?: boolean): void => {
     if (!pending) return
@@ -153,7 +158,7 @@ export const ImageList = () => {
           variant="outline"
           className="ml-auto shrink-0 px-3"
           onClick={model.openPull}
-          disabled={model.action.busy}
+          disabled={busy}
         >
           <Download aria-hidden="true" />
           拉取镜像
@@ -194,20 +199,22 @@ export const ImageList = () => {
       ) : isDesktop ? (
         <ImageTable
           images={model.images}
-          busy={model.action.busy}
+          busy={busy}
+          onRename={model.requestRename}
           onRemove={model.requestRemove}
         />
       ) : (
         <ImageCards
           images={model.images}
-          busy={model.action.busy}
+          busy={busy}
+          onRename={model.requestRename}
           onRemove={model.requestRemove}
         />
       )}
 
       <PullImageDialog
         open={model.pullOpen}
-        busy={model.action.busy}
+        busy={busy}
         failure={model.failure}
         onOpenChange={(open) => {
           if (open) model.openPull()
@@ -217,6 +224,16 @@ export const ImageList = () => {
           void model.action.run({ image, action: "pull" }).then((started) => {
             if (started) model.closePull()
           })
+        }}
+      />
+
+      <RenameImageDialog
+        image={model.pendingRename}
+        busy={model.renameAction.busy}
+        failure={model.renameFailure}
+        onClose={model.cancelRename}
+        onSubmit={(body) => {
+          void model.renameAction.run(body)
         }}
       />
 
@@ -357,10 +374,16 @@ const ImageSummary = ({ image }: { image: DockerImage }) => (
   </>
 )
 
+const imageRenameLabelOf = (image: DockerImage): string =>
+  hasImageTagRef(image)
+    ? `重命名镜像 ${imageLabelOf(image)}`
+    : `为镜像 ${image.id.slice(0, 12)} 添加标签`
+
 /** 手机默认视图：单列卡片。 */
 const ImageCards = (props: {
   images: DockerImage[]
   busy: boolean
+  onRename: (image: DockerImage) => void
   onRemove: (image: DockerImage) => void
 }) => {
   const rows = flattenImageTree(props.images)
@@ -393,7 +416,17 @@ const ImageCards = (props: {
                 : "没有容器使用"}
             </p>
           </div>
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-1">
+            <Button
+              variant="ghost"
+              size="icon-md"
+              className="size-11"
+              aria-label={imageRenameLabelOf(image)}
+              disabled={props.busy}
+              onClick={() => props.onRename(image)}
+            >
+              <Pencil aria-hidden="true" />
+            </Button>
             <Button
               variant="ghost"
               size="icon-md"
@@ -415,6 +448,7 @@ const ImageCards = (props: {
 const ImageTable = (props: {
   images: DockerImage[]
   busy: boolean
+  onRename: (image: DockerImage) => void
   onRemove: (image: DockerImage) => void
 }) => {
   const rows = flattenImageTree(props.images)
@@ -487,7 +521,17 @@ const ImageTable = (props: {
                 {image.containers > 0 ? `${image.containers} 个容器` : "—"}
               </TableCell>
               <TableCell className="w-[1%] whitespace-nowrap">
-                <div className="flex justify-end">
+                <div className="flex justify-end gap-1">
+                  <Button
+                    variant="ghost"
+                    size="icon-md"
+                    className="size-11"
+                    aria-label={imageRenameLabelOf(image)}
+                    disabled={props.busy}
+                    onClick={() => props.onRename(image)}
+                  >
+                    <Pencil aria-hidden="true" />
+                  </Button>
                   <Button
                     variant="ghost"
                     size="icon-md"
