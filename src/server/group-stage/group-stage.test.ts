@@ -20,7 +20,7 @@ const sampleSlots: GroupStageSlot[] = [
     id: "napcat:host-e3:napcat-2",
     kind: "napcat",
     hostId: "host-e3",
-    hostLabel: "debian-e3",
+    hostLabel: "e3",
     hostAddress: "192.168.1.123",
     instanceName: "napcat-2",
     displayName: "糖有点多",

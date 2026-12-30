@@ -389,7 +389,7 @@ describe("self-deploy", () => {
     }
     const debian = {
       id: "debian",
-      name: "debian-e3",
+      name: "e3",
       isLocal: false as const,
       host: "192.168.1.82",
       port: 51510,

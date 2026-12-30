@@ -73,7 +73,7 @@ beforeEach(() => {
     hosts: [
       {
         id: "host-e3",
-        name: "debian-e3",
+        name: "e3",
         host: "192.168.1.123",
         port: 51510,
         source: "manual",
@@ -262,9 +262,7 @@ describe("GlobalGroupStagePage", () => {
       "android:192.168.1.89:5555",
     ])
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "移除 debian-e3 napcat-2" })
-    )
+    fireEvent.click(screen.getByRole("button", { name: "移除 e3 napcat-2" }))
     expect(screen.getByText("1 个分栏")).toBeTruthy()
   })
 })

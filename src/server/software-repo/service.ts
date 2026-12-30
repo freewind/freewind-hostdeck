@@ -41,7 +41,7 @@ const KNOWN_PLATFORMS: readonly PlatformMeta[] = [
   {
     key: "linux-x64",
     label: "Linux x64",
-    description: "Debian / Ubuntu / Linux 桌面（如 debian-e3）",
+    description: "Debian / Ubuntu / Linux 桌面（如 e3）",
   },
   {
     key: "windows-x64",
