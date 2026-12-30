@@ -110,6 +110,12 @@ const NapcatPageInner = ({
           </Select>
         ) : null}
         <div className="ml-auto flex shrink-0 flex-wrap gap-2">
+          {onOpenDocker ? (
+            <Button size="sm" variant="outline" onClick={onOpenDocker}>
+              <Container className="size-3.5" />
+              管理容器
+            </Button>
+          ) : null}
           <RefreshButton
             onRefresh={() => void refreshAll()}
             loading={fetchingCount > 0}

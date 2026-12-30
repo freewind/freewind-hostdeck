@@ -695,6 +695,27 @@ export const App = () => {
     />
   )
 
+  const openAndroid = (tab: "overview" | "redroid" | "docker"): void => {
+    void navigate({
+      to: ".",
+      search: (prev: AppSearch) => ({
+        ...prev,
+        feature: "android",
+        piTab: undefined,
+        mediaTab: undefined,
+        networkTab: undefined,
+        scheduleTab: undefined,
+        selfInspectTab: undefined,
+        androidTab: tab === "overview" ? undefined : tab,
+        androidSerial: undefined,
+        androidTool: undefined,
+        iosTab: undefined,
+        iosDevice: undefined,
+        napcatInstance: undefined,
+      }),
+    })
+  }
+
   const openNapcat = (instance?: string): void => {
     void navigate({
       to: ".",
@@ -985,7 +1006,10 @@ export const App = () => {
                         />
                       ) : null}
                       {feature === "linux-qq" ? (
-                        <LinuxQqPage key={effectiveScopedHostId} />
+                        <LinuxQqPage
+                          key={effectiveScopedHostId}
+                          onOpenDocker={() => selectFeature("docker")}
+                        />
                       ) : null}
                       {feature === "android-qq" ? (
                         <AndroidQqPage
@@ -1002,6 +1026,8 @@ export const App = () => {
                               ? activeHostLabel
                               : undefined
                           }
+                          onOpenAndroid={openAndroid}
+                          onOpenDocker={() => selectFeature("docker")}
                         />
                       ) : null}
                       {feature === "docker" ? <DockerPage /> : null}

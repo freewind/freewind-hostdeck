@@ -13,6 +13,15 @@ import {
   CardHeader,
   CardTitle,
 } from "@freewind-ui/primitives/card"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@freewind-ui/primitives/dropdown-menu"
 import { Input } from "@freewind-ui/primitives/input"
 import { Separator } from "@freewind-ui/primitives/separator"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
@@ -29,6 +38,8 @@ import {
   ArrowLeft,
   ArrowUp,
   AtSign,
+  ChevronDown,
+  Container,
   Eye,
   Home,
   Loader2,
@@ -63,9 +74,13 @@ const SCREEN_LABEL: Record<string, string> = {
 export const AndroidQqPage = ({
   activeHostIp,
   activeHostName,
+  onOpenAndroid,
+  onOpenDocker,
 }: {
   activeHostIp?: string
   activeHostName?: string
+  onOpenAndroid?: (tab: "overview" | "redroid" | "docker") => void
+  onOpenDocker?: () => void
 }) => {
   const [manualSerial, setManualSerial] = useState("")
   const activeSerial = manualSerial || activeHostIp || undefined
@@ -203,6 +218,52 @@ export const AndroidQqPage = ({
             <Eye />
             实时画面
           </Button>
+          {onOpenAndroid || onOpenDocker ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    aria-label="管理设备或容器"
+                  />
+                }
+              >
+                <Container className="size-3.5" />
+                设备 / 容器
+                <ChevronDown className="size-3.5" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52">
+                {onOpenAndroid ? (
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel className="text-xs">
+                      Android 管理
+                    </DropdownMenuLabel>
+                    <DropdownMenuItem onClick={() => onOpenAndroid("overview")}>
+                      <Smartphone />
+                      Android 设备总览
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => onOpenAndroid("redroid")}>
+                      <Container />
+                      管理 Redroid 容器
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => onOpenAndroid("docker")}>
+                      <Container />
+                      管理 Android Docker
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
+                ) : null}
+                {onOpenAndroid && onOpenDocker ? (
+                  <DropdownMenuSeparator />
+                ) : null}
+                {onOpenDocker ? (
+                  <DropdownMenuItem onClick={onOpenDocker}>
+                    <Container />去 Docker 管理
+                  </DropdownMenuItem>
+                ) : null}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
           <RefreshButton
             onRefresh={() => {
               void statusQuery.refetch()

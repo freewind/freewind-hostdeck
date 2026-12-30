@@ -26,6 +26,7 @@ import { describeError } from "@shared/format"
 import { useIsFetching, useQueryClient } from "@tanstack/react-query"
 import {
   Columns2,
+  Container,
   MessageSquare,
   Monitor,
   Plus,
@@ -37,7 +38,11 @@ import { LinuxQqInstancePanel } from "./LinuxQqInstancePanel"
 import { LinuxQqWebChat } from "./LinuxQqWebChat"
 import { linuxQqKeys, useLinuxQqInstances } from "./queries"
 
-export const LinuxQqPage = () => {
+export const LinuxQqPage = ({
+  onOpenDocker,
+}: {
+  onOpenDocker?: () => void
+}) => {
   const qc = useQueryClient()
   const instancesQuery = useLinuxQqInstances()
   const fetchingCount = useIsFetching({ queryKey: linuxQqKeys.all })
@@ -132,6 +137,12 @@ export const LinuxQqPage = () => {
             <Plus className="size-3.5" />
             新建实例
           </Button>
+          {onOpenDocker ? (
+            <Button size="sm" variant="outline" onClick={onOpenDocker}>
+              <Container className="size-3.5" />
+              管理容器
+            </Button>
+          ) : null}
           <RefreshButton
             onRefresh={() =>
               void qc.invalidateQueries({ queryKey: linuxQqKeys.all })
