@@ -8,6 +8,8 @@ import { promisify } from "node:util"
 import { createAssistantModelRuntime } from "@server/ai-assistant/model-runtime"
 import { buildPersonaSystemPrompt } from "@server/ai-personas/prompt"
 import { getAiPersona } from "@server/ai-personas/store"
+import { logduck } from "@server/common/logduck/client"
+import { currentTraceId } from "@server/common/logduck/trace"
 import { PublicOperationError } from "@server/common/public-error"
 import { recognizeImageBuffer } from "@server/ocr/service"
 import type {
@@ -66,9 +68,118 @@ const COMMAND_TIMEOUT_MS = 20_000
 const SCREEN_TIMEOUT_MS = 15_000
 const ATSPI_TIMEOUT_MS = 25_000
 const ATSPI_SYNC_TIMEOUT_MS = 180_000
+const ANOMALY_SCREEN_TIMEOUT_MS = 3_000
+const ANOMALY_REPORT_COOLDOWN_MS = 30_000
 const AI_TIMEOUT_MS = 60_000
 const AVATAR_TTL_MS = 10 * 60 * 1000
 const ATSPI_DBUS_ADDR = "unix:path=/home/qq/.run/bus"
+
+const LOG_BUDGET_MS = {
+  sessions: 5_000,
+  search: 6_000,
+  open: 6_000,
+  send: 8_000,
+  historyIncremental: 15_000,
+  historyBackfill: 120_000,
+} as const
+
+/** 按「实例名:事件」节流异常截图上报，避免轮询故障实例时刷爆 LogDuck。 */
+const lastAnomalyReportAt = new Map<string, number>()
+
+const describeErrorMessage = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error)
+
+const captureAnomalyScreenPng = async (
+  name: string
+): Promise<Buffer | null> => {
+  try {
+    const png = await dockerExecBuffer(
+      [
+        "exec",
+        name,
+        "env",
+        "DISPLAY=:1",
+        "sh",
+        "-c",
+        "scrot -z -q 80 -o /tmp/hd-anomaly.png && cat /tmp/hd-anomaly.png; rm -f /tmp/hd-anomaly.png",
+      ],
+      ANOMALY_SCREEN_TIMEOUT_MS
+    )
+    return png.length >= 32 ? png : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * 画面不符合预期或 AT-SPI 报错时，在持有实例锁期间立即抓拍当前屏幕，
+ * 再异步随日志上传到 LogDuck（带节流，失败绝不遮蔽原始业务错误）。
+ */
+const reportLinuxQqAnomaly = async (input: {
+  name: string
+  event: string
+  level: "warn" | "error"
+  traceId?: string
+  durationMs?: number
+  stack?: string
+  extra: Record<string, unknown>
+  captureScreenshot?: boolean
+}): Promise<void> => {
+  if (!logduck.isEnabled()) return
+  const key = `${input.name}:${input.event}`
+  const now = Date.now()
+  const prev = lastAnomalyReportAt.get(key) ?? 0
+  const shouldCapture =
+    input.captureScreenshot !== false &&
+    now - prev >= ANOMALY_REPORT_COOLDOWN_MS
+  let png: Buffer | null = null
+  if (shouldCapture) {
+    lastAnomalyReportAt.set(key, now)
+    png = await captureAnomalyScreenPng(input.name)
+  }
+  const safeName = input.name.replaceAll(/[^a-zA-Z0-9._-]/g, "_")
+  const images = png
+    ? [
+        {
+          buffer: png,
+          filename: `${input.event}-${safeName}.png`,
+          mimeType: "image/png",
+        },
+      ]
+    : []
+  logduck.emitWithImages(input.level, input.event, images, {
+    tag: "linux-qq",
+    ...(input.traceId ? { traceId: input.traceId } : {}),
+    ...(input.durationMs !== undefined ? { durationMs: input.durationMs } : {}),
+    ...(input.stack ? { stack: input.stack } : {}),
+    extra: {
+      instance: input.name,
+      screenshot_captured: png !== null,
+      screenshot_throttled: input.captureScreenshot !== false && !shouldCapture,
+      ...input.extra,
+    },
+  })
+}
+
+const logLinuxQqOp = (input: {
+  message: string
+  traceId?: string
+  durationMs: number
+  budgetMs: number
+  extra: Record<string, unknown>
+}): void => {
+  const exceeded = input.durationMs > input.budgetMs
+  logduck[exceeded ? "warn" : "info"](input.message, {
+    tag: "linux-qq",
+    ...(input.traceId ? { traceId: input.traceId } : {}),
+    durationMs: input.durationMs,
+    extra: {
+      ...input.extra,
+      budget_ms: input.budgetMs,
+      slow: exceeded,
+    },
+  })
+}
 
 /**
  * 按容器实例名串行化所有会抢焦点/剪贴板/滚动条的 UI 操作。
@@ -936,14 +1047,34 @@ const dockerExecAtspi = <T>(
 export const listLinuxQqSessions = async (
   name: string,
   store: LinuxQqStore = getLinuxQqStore()
-): Promise<LinuxQqSessionsResponse> =>
-  runExclusive(name, async () => {
+): Promise<LinuxQqSessionsResponse> => {
+  const traceId = currentTraceId()
+  return runExclusive(name, async () => {
+    const started = performance.now()
     await ensureRunning(name)
-    const res = await dockerExecAtspi<AtspiSessionsPayload>(
-      name,
-      "sessions",
-      {}
-    )
+    let res: AtspiSessionsPayload
+    try {
+      res = await dockerExecAtspi<AtspiSessionsPayload>(name, "sessions", {})
+    } catch (error) {
+      const durationMs = Math.round(performance.now() - started)
+      await reportLinuxQqAnomaly({
+        name,
+        event: "linux_qq_atspi_error",
+        level: "error",
+        ...(traceId ? { traceId } : {}),
+        durationMs,
+        ...(error instanceof Error && error.stack
+          ? { stack: error.stack }
+          : {}),
+        extra: {
+          command: "sessions",
+          http_status:
+            error instanceof PublicOperationError ? error.status : 500,
+          error: describeErrorMessage(error),
+        },
+      })
+      throw error
+    }
 
     const avatarMap = store.getAvatars(name)
     const now = Date.now()
@@ -965,6 +1096,7 @@ export const listLinuxQqSessions = async (
       }
     }
 
+    let avatarsCaptured = 0
     if (targets.length > 0 && res.stage === "main") {
       try {
         // 用无损 PNG（scrot -z -o）一次性裁切当前屏可见的全部头像并缓存入 SQLite
@@ -986,9 +1118,49 @@ export const listLinuxQqSessions = async (
           avatarMap.set(target.label, { dataUrl, updatedAt: now })
         }
         store.upsertAvatars(name, fresh)
-      } catch {
+        avatarsCaptured = fresh.length
+      } catch (error) {
         // 头像抓拍失败不影响会话列表主流程
+        logduck.warn("linux_qq_avatars_capture", {
+          tag: "linux-qq",
+          ...(traceId ? { traceId } : {}),
+          extra: {
+            instance: name,
+            requested: targets.length,
+            error: describeErrorMessage(error),
+          },
+        })
       }
+    }
+
+    const durationMs = Math.round(performance.now() - started)
+    if (res.stage === "unknown") {
+      await reportLinuxQqAnomaly({
+        name,
+        event: "linux_qq_screen_unexpected",
+        level: "warn",
+        ...(traceId ? { traceId } : {}),
+        durationMs,
+        extra: {
+          command: "sessions",
+          stage: res.stage,
+          session_count: res.sessions.length,
+        },
+      })
+    } else {
+      logLinuxQqOp({
+        message: "linux_qq_sessions",
+        ...(traceId ? { traceId } : {}),
+        durationMs,
+        budgetMs: LOG_BUDGET_MS.sessions,
+        extra: {
+          instance: name,
+          stage: res.stage,
+          active_chat: res.activeChat,
+          session_count: res.sessions.length,
+          avatars_captured: avatarsCaptured,
+        },
+      })
     }
 
     return {
@@ -1007,79 +1179,259 @@ export const listLinuxQqSessions = async (
       })),
     }
   })
+}
 
 export const searchLinuxQqContacts = async (
   name: string,
   body: LinuxQqSearchBody
-): Promise<LinuxQqSearchResponse> =>
-  runExclusive(name, async () => {
+): Promise<LinuxQqSearchResponse> => {
+  const traceId = currentTraceId()
+  return runExclusive(name, async () => {
+    const started = performance.now()
     await ensureRunning(name)
-    return dockerExecAtspi<AtspiSearchPayload>(name, "search", {
-      query: body.query,
-    })
+    try {
+      const res = await dockerExecAtspi<AtspiSearchPayload>(name, "search", {
+        query: body.query,
+      })
+      logLinuxQqOp({
+        message: "linux_qq_search",
+        ...(traceId ? { traceId } : {}),
+        durationMs: Math.round(performance.now() - started),
+        budgetMs: LOG_BUDGET_MS.search,
+        extra: {
+          instance: name,
+          query_len: body.query.length,
+          candidate_count: res.candidates.length,
+        },
+      })
+      return res
+    } catch (error) {
+      await reportLinuxQqAnomaly({
+        name,
+        event: "linux_qq_atspi_error",
+        level: "error",
+        ...(traceId ? { traceId } : {}),
+        durationMs: Math.round(performance.now() - started),
+        ...(error instanceof Error && error.stack
+          ? { stack: error.stack }
+          : {}),
+        extra: {
+          command: "search",
+          query_len: body.query.length,
+          http_status:
+            error instanceof PublicOperationError ? error.status : 500,
+          error: describeErrorMessage(error),
+        },
+      })
+      throw error
+    }
   })
+}
 
 export const openLinuxQqChat = async (
   name: string,
   body: LinuxQqOpenChatBody
-): Promise<LinuxQqOpenChatResponse> =>
-  runExclusive(name, async () => {
+): Promise<LinuxQqOpenChatResponse> => {
+  const traceId = currentTraceId()
+  return runExclusive(name, async () => {
+    const started = performance.now()
     await ensureRunning(name)
-    return dockerExecAtspi<AtspiOpenPayload>(name, "open", {
-      query: body.query,
-    })
+    try {
+      const res = await dockerExecAtspi<AtspiOpenPayload>(name, "open", {
+        query: body.query,
+      })
+      const durationMs = Math.round(performance.now() - started)
+      if (!res.opened) {
+        await reportLinuxQqAnomaly({
+          name,
+          event: "linux_qq_open_missed",
+          level: "warn",
+          ...(traceId ? { traceId } : {}),
+          durationMs,
+          extra: {
+            command: "open",
+            query: body.query,
+            active_chat: res.activeChat,
+            candidate_count: res.candidates.length,
+          },
+        })
+      } else {
+        logLinuxQqOp({
+          message: "linux_qq_open",
+          ...(traceId ? { traceId } : {}),
+          durationMs,
+          budgetMs: LOG_BUDGET_MS.open,
+          extra: {
+            instance: name,
+            query: body.query,
+            opened: res.opened,
+            active_chat: res.activeChat,
+            candidate_count: res.candidates.length,
+          },
+        })
+      }
+      return res
+    } catch (error) {
+      await reportLinuxQqAnomaly({
+        name,
+        event: "linux_qq_atspi_error",
+        level: "error",
+        ...(traceId ? { traceId } : {}),
+        durationMs: Math.round(performance.now() - started),
+        ...(error instanceof Error && error.stack
+          ? { stack: error.stack }
+          : {}),
+        extra: {
+          command: "open",
+          query: body.query,
+          http_status:
+            error instanceof PublicOperationError ? error.status : 500,
+          error: describeErrorMessage(error),
+        },
+      })
+      throw error
+    }
   })
+}
 
 export const sendLinuxQqMessage = async (
   name: string,
   body: LinuxQqSendBody
-): Promise<LinuxQqSendResponse> =>
-  runExclusive(name, async () => {
+): Promise<LinuxQqSendResponse> => {
+  const traceId = currentTraceId()
+  return runExclusive(name, async () => {
+    const started = performance.now()
     await ensureRunning(name)
     let imagePath = ""
+    let imageBytes = 0
     if (body.kind === "image") {
       const imgBuf = decodeBase64Image(body.imageBase64)
+      imageBytes = imgBuf.length
       imagePath = `/tmp/hd-send-${Date.now()}-${randomBytes(4).toString("hex")}.png`
       await dockerExecWithStdin(
         ["exec", "-i", name, "sh", "-c", `cat > '${imagePath}'`],
         imgBuf
       )
     }
-    const res = await dockerExecAtspi<AtspiSendPayload>(name, "send", {
-      target: body.target,
-      kind: body.kind,
-      autoOpen: body.autoOpen,
-      ...(body.kind === "text" ? { text: body.text } : { imagePath }),
-    })
-    return {
-      sent: res.sent,
-      target: res.target,
-      activeChat: res.activeChat,
-      kind: res.kind,
-      message:
-        res.kind === "text"
-          ? `已核对目标并发送文本到「${res.activeChat}」`
-          : `已核对目标并发送图片到「${res.activeChat}」`,
+    try {
+      const res = await dockerExecAtspi<AtspiSendPayload>(name, "send", {
+        target: body.target,
+        kind: body.kind,
+        autoOpen: body.autoOpen,
+        ...(body.kind === "text" ? { text: body.text } : { imagePath }),
+      })
+      const durationMs = Math.round(performance.now() - started)
+      if (!res.sent) {
+        await reportLinuxQqAnomaly({
+          name,
+          event: "linux_qq_screen_unexpected",
+          level: "error",
+          ...(traceId ? { traceId } : {}),
+          durationMs,
+          extra: {
+            command: "send",
+            target: body.target,
+            kind: body.kind,
+            active_chat: res.activeChat,
+            sent: res.sent,
+          },
+        })
+      } else {
+        logLinuxQqOp({
+          message: "linux_qq_send",
+          ...(traceId ? { traceId } : {}),
+          durationMs,
+          budgetMs: LOG_BUDGET_MS.send,
+          extra: {
+            instance: name,
+            target: res.target,
+            active_chat: res.activeChat,
+            kind: res.kind,
+            auto_open: body.autoOpen,
+            ...(body.kind === "text"
+              ? { text_len: body.text.length }
+              : { image_bytes: imageBytes }),
+          },
+        })
+      }
+      return {
+        sent: res.sent,
+        target: res.target,
+        activeChat: res.activeChat,
+        kind: res.kind,
+        message:
+          res.kind === "text"
+            ? `已核对目标并发送文本到「${res.activeChat}」`
+            : `已核对目标并发送图片到「${res.activeChat}」`,
+      }
+    } catch (error) {
+      await reportLinuxQqAnomaly({
+        name,
+        event: "linux_qq_atspi_error",
+        level: "error",
+        ...(traceId ? { traceId } : {}),
+        durationMs: Math.round(performance.now() - started),
+        ...(error instanceof Error && error.stack
+          ? { stack: error.stack }
+          : {}),
+        extra: {
+          command: "send",
+          target: body.target,
+          kind: body.kind,
+          auto_open: body.autoOpen,
+          http_status:
+            error instanceof PublicOperationError ? error.status : 500,
+          error: describeErrorMessage(error),
+        },
+      })
+      throw error
     }
   })
+}
 
 export const syncLinuxQqHistory = async (
   name: string,
   body: LinuxQqHistorySyncBody,
   store: LinuxQqStore = getLinuxQqStore()
-): Promise<LinuxQqHistorySyncResponse> =>
-  runExclusive(name, async () => {
+): Promise<LinuxQqHistorySyncResponse> => {
+  const traceId = currentTraceId()
+  return runExclusive(name, async () => {
+    const started = performance.now()
     await ensureRunning(name)
-    const raw = await dockerExecAtspi<AtspiHistoryRawPayload>(
-      name,
-      "history_sync",
-      {
-        mode: body.mode,
-        chatName: body.chatName ?? "",
-        maxScrolls: body.maxScrolls,
-      },
-      ATSPI_SYNC_TIMEOUT_MS
-    )
+    let raw: AtspiHistoryRawPayload
+    try {
+      raw = await dockerExecAtspi<AtspiHistoryRawPayload>(
+        name,
+        "history_sync",
+        {
+          mode: body.mode,
+          chatName: body.chatName ?? "",
+          maxScrolls: body.maxScrolls,
+        },
+        ATSPI_SYNC_TIMEOUT_MS
+      )
+    } catch (error) {
+      await reportLinuxQqAnomaly({
+        name,
+        event: "linux_qq_atspi_error",
+        level: "error",
+        ...(traceId ? { traceId } : {}),
+        durationMs: Math.round(performance.now() - started),
+        ...(error instanceof Error && error.stack
+          ? { stack: error.stack }
+          : {}),
+        extra: {
+          command: "history_sync",
+          mode: body.mode,
+          chat_name: body.chatName ?? "",
+          max_scrolls: body.maxScrolls,
+          http_status:
+            error instanceof PublicOperationError ? error.status : 500,
+          error: describeErrorMessage(error),
+        },
+      })
+      throw error
+    }
 
     let lastSeenDate = ""
     const parsedPages: ParsedHistoryMessage[][] = []
@@ -1094,6 +1446,26 @@ export const syncLinuxQqHistory = async (
 
     const mergedNewestFirst = mergeOverlappingPages(parsedPages)
     const chatName = raw.chatName
+    const durationMs = Math.round(performance.now() - started)
+
+    if (raw.pages.length === 0 || mergedNewestFirst.length === 0) {
+      await reportLinuxQqAnomaly({
+        name,
+        event: "linux_qq_screen_unexpected",
+        level: "warn",
+        ...(traceId ? { traceId } : {}),
+        durationMs,
+        extra: {
+          command: "history_sync",
+          mode: body.mode,
+          chat_name: chatName,
+          raw_pages: raw.pages.length,
+          parsed: mergedNewestFirst.length,
+          scrolls: raw.scrolls,
+          closed_modal: raw.closedModal,
+        },
+      })
+    }
 
     if (body.mode === "incremental") {
       const knownNewest = store.getNewestFingerprints(name, chatName, 40)
@@ -1113,6 +1485,25 @@ export const syncLinuxQqHistory = async (
       const stats = store.insertMessages(name, chatName, indexed, {
         mode: body.mode,
         reachedEnd: raw.reachedEnd,
+      })
+      logLinuxQqOp({
+        message: "linux_qq_history_sync",
+        ...(traceId ? { traceId } : {}),
+        durationMs,
+        budgetMs: LOG_BUDGET_MS.historyIncremental,
+        extra: {
+          instance: name,
+          chat_name: chatName,
+          mode: body.mode,
+          inserted: stats.inserted,
+          skipped: stats.skipped,
+          parsed: mergedNewestFirst.length,
+          total: stats.total,
+          scrolls: raw.scrolls,
+          reached_end: raw.reachedEnd,
+          closed_modal: raw.closedModal,
+          matched_anchor: matchedAnchor,
+        },
       })
       return {
         chatName,
@@ -1139,6 +1530,25 @@ export const syncLinuxQqHistory = async (
       mode: body.mode,
       reachedEnd: raw.reachedEnd,
     })
+    logLinuxQqOp({
+      message: "linux_qq_history_sync",
+      ...(traceId ? { traceId } : {}),
+      durationMs,
+      budgetMs: LOG_BUDGET_MS.historyBackfill,
+      extra: {
+        instance: name,
+        chat_name: chatName,
+        mode: body.mode,
+        inserted: stats.inserted,
+        skipped: stats.skipped,
+        parsed: mergedNewestFirst.length,
+        total: stats.total,
+        scrolls: raw.scrolls,
+        reached_end: raw.reachedEnd,
+        closed_modal: raw.closedModal,
+        matched_anchor: false,
+      },
+    })
     return {
       chatName,
       mode: body.mode,
@@ -1153,6 +1563,7 @@ export const syncLinuxQqHistory = async (
       syncedAt: stats.syncedAt,
     }
   })
+}
 
 export const listLinuxQqHistory = async (
   name: string,

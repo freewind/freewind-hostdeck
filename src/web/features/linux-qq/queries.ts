@@ -220,12 +220,12 @@ export const useSyncLinuxQqHistory = (name: string) => {
   return useMutation({
     mutationFn: (body: LinuxQqHistorySyncBody) =>
       syncLinuxQqHistory(name, body),
-    onSuccess: (res) => {
+    onSuccess: async (res) => {
       const label = res.mode === "backfill" ? "全量滚动同步" : "增量同步"
       toast.success(
         `${label}完成：新增 ${res.inserted} 条，跳过 ${res.skipped} 条（共 ${res.total} 条）`
       )
-      void qc.invalidateQueries({ queryKey: linuxQqKeys.historyAll(name) })
+      await qc.invalidateQueries({ queryKey: linuxQqKeys.historyAll(name) })
       void qc.invalidateQueries({ queryKey: linuxQqKeys.sessions(name) })
     },
     onError: (error) => {

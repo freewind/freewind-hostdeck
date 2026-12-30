@@ -59,6 +59,29 @@ import {
   useSyncLinuxQqHistory,
 } from "./queries"
 
+type PendingSentMessage = LinuxQqHistoryMessage & {
+  pendingSync: true
+}
+
+type TimelineMessage = LinuxQqHistoryMessage & {
+  pendingSync?: boolean
+}
+
+const formatMsgDate = (ts: number): string => {
+  const d = new Date(ts)
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, "0")
+  const day = String(d.getDate()).padStart(2, "0")
+  return `${y}/${m}/${day}`
+}
+
+const formatMsgTime = (ts: number): string => {
+  const d = new Date(ts)
+  const h = String(d.getHours()).padStart(2, "0")
+  const min = String(d.getMinutes()).padStart(2, "0")
+  return `${h}:${min}`
+}
+
 type ApiTraceEntry = {
   id: number
   at: string
@@ -133,12 +156,14 @@ export const LinuxQqWebChat = ({
   const [inChatSearchOpen, setInChatSearchOpen] = useState(false)
   const [inChatQuery, setInChatQuery] = useState("")
   const [draft, setDraft] = useState("")
+  const [pendingSent, setPendingSent] = useState<PendingSentMessage[]>([])
   const [aiCandidates, setAiCandidates] = useState<string[]>([])
   const [traceOpen, setTraceOpen] = useState(true)
   const [traces, setTraces] = useState<ApiTraceEntry[]>([])
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [logsOpen, setLogsOpen] = useState(false)
   const traceIdRef = useRef(0)
+  const pendingIdRef = useRef(0)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const scrollEndRef = useRef<HTMLDivElement | null>(null)
 
@@ -207,11 +232,28 @@ export const LinuxQqWebChat = ({
     return map
   }, [syncStates])
 
-  // SQLite 查询默认最新在前，聊天时间线转为旧 -> 新展示
-  const timelineMessages = useMemo<LinuxQqHistoryMessage[]>(
-    () => [...(historyQuery.data?.items ?? [])].reverse(),
-    [historyQuery.data?.items]
-  )
+  // SQLite 查询默认最新在前，聊天时间线转为旧 -> 新展示，并追加刚确认发出的待同步消息
+  const timelineMessages = useMemo<TimelineMessage[]>(() => {
+    const archived = [...(historyQuery.data?.items ?? [])].reverse()
+    const keyword = inChatQuery.trim().toLowerCase()
+    const pending = pendingSent.filter((item) => {
+      if (item.instanceName !== instance.name || item.chatName !== chatName) {
+        return false
+      }
+      if (!keyword) return true
+      return (
+        item.content.toLowerCase().includes(keyword) ||
+        item.sender.toLowerCase().includes(keyword)
+      )
+    })
+    return pending.length > 0 ? [...archived, ...pending] : archived
+  }, [
+    chatName,
+    historyQuery.data?.items,
+    inChatQuery,
+    instance.name,
+    pendingSent,
+  ])
 
   const archivedOnlyChats = useMemo(() => {
     const sessionNames = new Set(
@@ -300,6 +342,7 @@ export const LinuxQqWebChat = ({
     maxScrollsOverride?: number
   ) => {
     const target = targetOverride ?? chatName
+    const syncStartedAt = Date.now()
     const started = performance.now()
     try {
       const res = await syncMutation.mutateAsync({
@@ -308,6 +351,17 @@ export const LinuxQqWebChat = ({
         maxScrolls: maxScrollsOverride ?? (mode === "backfill" ? 60 : 5),
       })
       setSelectedChat(res.chatName)
+      // 同步并刷新归档查询完成后，原子移除该会话此前已上屏的待同步气泡
+      setPendingSent((prev) =>
+        prev.filter(
+          (item) =>
+            !(
+              item.instanceName === instance.name &&
+              item.chatName === res.chatName &&
+              item.capturedAt <= syncStartedAt
+            )
+        )
+      )
       appendTrace(
         "POST",
         "/history/sync",
@@ -331,6 +385,22 @@ export const LinuxQqWebChat = ({
         text,
         autoOpen: true,
       })
+      const sentAt = Date.now()
+      pendingIdRef.current += 1
+      setPendingSent((prev) => [
+        ...prev,
+        {
+          id: -pendingIdRef.current,
+          instanceName: instance.name,
+          chatName: res.activeChat,
+          msgDate: formatMsgDate(sentAt),
+          msgTime: formatMsgTime(sentAt),
+          sender: selfName || "我",
+          content: text.trim(),
+          capturedAt: sentAt,
+          pendingSync: true,
+        },
+      ])
       setDraft("")
       setAiCandidates([])
       appendTrace(
@@ -340,8 +410,8 @@ export const LinuxQqWebChat = ({
         true,
         `text ->「${res.activeChat}」`
       )
-      // 发送完成后自动增量同步，把刚发的消息拉回本地时间线
-      await handleSync("incremental", res.activeChat, 2)
+      // 后台增量同步归档，不阻塞新消息即时上屏
+      void handleSync("incremental", res.activeChat, 2)
     } catch (error) {
       appendTrace("POST", "/send", started, false, describeError(error))
     }
@@ -905,6 +975,11 @@ export const LinuxQqWebChat = ({
                               {msg.sender}
                             </span>
                             <span className="font-mono">{msg.msgTime}</span>
+                            {msg.pendingSync ? (
+                              <span className="text-[10px] text-muted-foreground">
+                                已发·同步中
+                              </span>
+                            ) : null}
                           </div>
                           <div
                             className={`rounded-lg px-3 py-2 text-sm break-words whitespace-pre-wrap ${
