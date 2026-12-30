@@ -324,8 +324,8 @@ describe("GlobalGroupStagePage", () => {
       expect(screen.getByText("Xiaomi MI 6")).toBeTruthy()
     })
 
-    // 表格按机器分组，且为容器实例提供跳转到对应 Docker 容器的链接
-    expect(screen.getByRole("table")).toBeTruthy()
+    // TreeTable 按机器分组且默认展开，支持折叠/展开，并为容器实例提供跳转到对应 Docker 容器的链接
+    expect(screen.getByRole("treegrid")).toBeTruthy()
     expect(screen.getByText("e3")).toBeTruthy()
     expect(screen.getByText("192.168.1.123")).toBeTruthy()
     expect(screen.getByText("真机 / Android 设备")).toBeTruthy()
@@ -339,6 +339,15 @@ describe("GlobalGroupStagePage", () => {
         .getByRole("link", { name: "查看 e3 的 linux-qq-2 容器" })
         .getAttribute("href")
     ).toBe("/?host=host-e3&feature=docker&dockerContainer=linux-qq-2")
+
+    // 折叠与重新展开第一个机器分组（e3）
+    const collapseButtons = screen.getAllByRole("button", { name: "收起" })
+    fireEvent.click(collapseButtons[0])
+    expect(screen.queryByText("糖有点多")).toBeNull()
+    expect(screen.queryByText("官方 QQ 2")).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "展开" }))
+    expect(screen.getByText("糖有点多")).toBeTruthy()
+    expect(screen.getByText("官方 QQ 2")).toBeTruthy()
 
     const joinButtons = screen.getAllByRole("button", { name: "加入分栏" })
     expect(joinButtons.length).toBe(3)

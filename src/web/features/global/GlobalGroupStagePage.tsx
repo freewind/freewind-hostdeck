@@ -29,13 +29,10 @@ import { Input } from "@freewind-ui/primitives/input"
 import { Label } from "@freewind-ui/primitives/label"
 import { Separator } from "@freewind-ui/primitives/separator"
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@freewind-ui/primitives/table"
+  TreeTable,
+  type TreeTableColumn,
+  type TreeTableRowMeta,
+} from "@freewind-ui/primitives/tree"
 import type { GroupStageSlot } from "@shared/api-contract"
 import { fetchLinuxQqInstances, fetchNapcatInstances } from "@shared/client-api"
 import { HOST_URL_PARAM, LOCAL_HOST_ID } from "@shared/hosts"
@@ -62,7 +59,7 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react"
-import { Fragment, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import { GroupStageScriptPanel } from "./GroupStageScriptPanel"
 import {
   useCreateGroupStageScene,
@@ -146,6 +143,56 @@ const makeLinuxQqSlotId = (hostId: string, instanceName: string) =>
 
 const makeAndroidSlotId = (serial: string) => `android:${serial}`
 
+type DiscoveryTreeRow = TreeTableRowMeta &
+  (
+    | {
+        rowKind: "group"
+        groupKey: string
+        label: string
+        address: string | null
+        isAndroidGroup: boolean
+        itemCount: number
+      }
+    | {
+        rowKind: "napcat"
+        groupLabel: string
+        host: {
+          hostId: string
+          hostLabel: string
+          hostAddress: string | null
+        }
+        inst: {
+          name: string
+          displayName: string | null
+          state: string | null
+          webUiUrl: string | null
+        }
+      }
+    | {
+        rowKind: "linux-qq"
+        groupLabel: string
+        host: {
+          hostId: string
+          hostLabel: string
+          hostAddress: string | null
+        }
+        inst: {
+          name: string
+          displayName: string | null
+          state: string | null
+        }
+      }
+    | {
+        rowKind: "android"
+        dev: {
+          serial: string
+          displayName: string
+          hostId: string | null
+          hostLabel: string
+        }
+      }
+  )
+
 const buildDockerContainerHref = (
   hostId: string,
   containerName: string
@@ -175,6 +222,10 @@ export const GlobalGroupStagePage = () => {
   const [layoutMode, setLayoutMode] = useState<LayoutMode>("split")
   const [createOpen, setCreateOpen] = useState(false)
   const [newSceneName, setNewSceneName] = useState("")
+  // 默认全部展开，仅记录用户手动收起的机器分组，避免异步发现的主机被误收起
+  const [collapsedGroupKeys, setCollapsedGroupKeys] = useState<
+    ReadonlySet<string>
+  >(() => new Set())
 
   const scenes = scenesQuery.data?.scenes ?? []
   const activeSceneId = useMemo(() => {
@@ -567,6 +618,222 @@ export const GlobalGroupStagePage = () => {
     return groups
   }, [candidateHosts, discoveredBots, discoveredLinuxQqs, discoveredAndroids])
 
+  const toggleDiscoveryGroup = (groupKey: string) => {
+    setCollapsedGroupKeys((prev) => {
+      const next = new Set(prev)
+      if (next.has(groupKey)) {
+        next.delete(groupKey)
+      } else {
+        next.add(groupKey)
+      }
+      return next
+    })
+  }
+
+  const discoveryTreeRows: DiscoveryTreeRow[] = []
+  for (const group of discoveredHostGroups) {
+    const expanded = !collapsedGroupKeys.has(group.key)
+    const onToggle = () => toggleDiscoveryGroup(group.key)
+    discoveryTreeRows.push({
+      key: group.key,
+      depth: 0,
+      hasChildren: true,
+      expanded,
+      onToggle,
+      onClick: onToggle,
+      className: "bg-muted/35 hover:bg-muted/50",
+      rowKind: "group",
+      groupKey: group.key,
+      label: group.label,
+      address: group.address,
+      isAndroidGroup: group.isAndroidGroup,
+      itemCount: group.rows.length,
+    })
+    if (!expanded) continue
+    for (const row of group.rows) {
+      if (row.kind === "android") {
+        discoveryTreeRows.push({
+          key: row.id,
+          depth: 1,
+          hasChildren: false,
+          className: "cursor-default",
+          rowKind: "android",
+          dev: row.dev,
+        })
+      } else if (row.kind === "napcat") {
+        discoveryTreeRows.push({
+          key: row.id,
+          depth: 1,
+          hasChildren: false,
+          className: "cursor-default",
+          rowKind: "napcat",
+          groupLabel: group.label,
+          host: row.host,
+          inst: row.inst,
+        })
+      } else {
+        discoveryTreeRows.push({
+          key: row.id,
+          depth: 1,
+          hasChildren: false,
+          className: "cursor-default",
+          rowKind: "linux-qq",
+          groupLabel: group.label,
+          host: row.host,
+          inst: row.inst,
+        })
+      }
+    }
+  }
+
+  const discoveryTreeColumns: TreeTableColumn<DiscoveryTreeRow>[] = [
+    {
+      id: "name",
+      header: "实例 / 设备",
+      cell: (row) => {
+        if (row.rowKind === "group") {
+          return (
+            <div className="flex min-w-0 items-center gap-2">
+              {row.isAndroidGroup ? (
+                <Smartphone className="size-3.5 shrink-0 text-muted-foreground" />
+              ) : (
+                <Server className="size-3.5 shrink-0 text-muted-foreground" />
+              )}
+              <span className="truncate font-medium">{row.label}</span>
+              {row.address ? (
+                <span className="truncate font-mono text-xs text-muted-foreground">
+                  {row.address}
+                </span>
+              ) : null}
+              <Badge variant="outline" className="shrink-0 text-[10px]">
+                {row.itemCount} 项
+              </Badge>
+            </div>
+          )
+        }
+        if (row.rowKind === "android") {
+          return (
+            <div className="flex min-w-0 items-center gap-2">
+              <Smartphone className="size-4 shrink-0 text-muted-foreground" />
+              <div className="min-w-0">
+                <div className="truncate font-medium">
+                  {row.dev.displayName}
+                </div>
+                <div className="truncate font-mono text-xs text-muted-foreground">
+                  {row.dev.serial}
+                </div>
+              </div>
+            </div>
+          )
+        }
+        const isNapcat = row.rowKind === "napcat"
+        const title = row.inst.displayName || row.inst.name
+        const showSubtitle =
+          Boolean(row.inst.displayName) &&
+          row.inst.displayName !== row.inst.name
+        return (
+          <div className="flex min-w-0 items-center gap-2">
+            {isNapcat ? (
+              <Bot className="size-4 shrink-0 text-muted-foreground" />
+            ) : (
+              <Monitor className="size-4 shrink-0 text-muted-foreground" />
+            )}
+            <div className="min-w-0">
+              <div className="truncate font-medium">{title}</div>
+              {showSubtitle ? (
+                <div className="truncate font-mono text-xs text-muted-foreground">
+                  {row.inst.name}
+                </div>
+              ) : null}
+            </div>
+          </div>
+        )
+      },
+    },
+    {
+      id: "kind",
+      header: "类型",
+      headerClassName: "w-28",
+      cellClassName: "text-muted-foreground",
+      cell: (row) => {
+        if (row.rowKind === "group") return null
+        if (row.rowKind === "android") return "Android QQ"
+        return row.rowKind === "napcat" ? "NapCat" : "Linux QQ"
+      },
+    },
+    {
+      id: "state",
+      header: "状态",
+      headerClassName: "w-24",
+      cell: (row) => {
+        if (row.rowKind === "group") return null
+        if (row.rowKind === "android") {
+          return <Badge variant="secondary">真机 ADB</Badge>
+        }
+        return (
+          <Badge variant={row.inst.state === "running" ? "default" : "outline"}>
+            {row.inst.state === "running"
+              ? "运行中"
+              : (row.inst.state ?? "未知")}
+          </Badge>
+        )
+      },
+    },
+    {
+      id: "container",
+      header: "容器",
+      headerClassName: "w-28",
+      cell: (row) => {
+        if (row.rowKind === "group") return null
+        if (row.rowKind === "android") {
+          return <span className="text-muted-foreground">—</span>
+        }
+        const containerHref = buildDockerContainerHref(
+          row.host.hostId,
+          row.inst.name
+        )
+        return (
+          <a
+            href={containerHref}
+            aria-label={`查看 ${row.groupLabel} 的 ${row.inst.name} 容器`}
+            title={row.inst.name}
+            className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+          >
+            <span>查看容器</span>
+            <ExternalLink className="size-3 shrink-0" />
+          </a>
+        )
+      },
+    },
+    {
+      id: "action",
+      header: "操作",
+      headerClassName: "w-28 text-right",
+      cellClassName: "text-right",
+      cell: (row) => {
+        if (row.rowKind === "group") return null
+        return (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              if (row.rowKind === "android") {
+                addAndroidSlot(row.dev)
+              } else if (row.rowKind === "napcat") {
+                addNapcatSlot(row.host, row.inst)
+              } else {
+                addLinuxQqSlot(row.host, row.inst)
+              }
+            }}
+          >
+            <Plus />
+            加入分栏
+          </Button>
+        )
+      },
+    },
+  ]
+
   const showScriptPanel = layoutMode !== "windows"
   const showWindows = layoutMode !== "script"
 
@@ -841,168 +1108,15 @@ export const GlobalGroupStagePage = () => {
                   </EmptyHeader>
                 </Empty>
 
-                {discoveredHostGroups.length > 0 ? (
-                  <div className="w-full max-w-4xl overflow-x-auto rounded-lg border bg-card">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>实例 / 设备</TableHead>
-                          <TableHead>类型</TableHead>
-                          <TableHead>状态</TableHead>
-                          <TableHead>容器</TableHead>
-                          <TableHead className="text-right">操作</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {discoveredHostGroups.map((group) => (
-                          <Fragment key={group.key}>
-                            <TableRow className="bg-muted/40 hover:bg-muted/40">
-                              <TableCell colSpan={5} className="py-2">
-                                <div className="flex items-center gap-2">
-                                  {group.isAndroidGroup ? (
-                                    <Smartphone className="size-3.5 shrink-0 text-muted-foreground" />
-                                  ) : (
-                                    <Server className="size-3.5 shrink-0 text-muted-foreground" />
-                                  )}
-                                  <span className="font-medium">
-                                    {group.label}
-                                  </span>
-                                  {group.address ? (
-                                    <span className="font-mono text-xs text-muted-foreground">
-                                      {group.address}
-                                    </span>
-                                  ) : null}
-                                  <Badge
-                                    variant="outline"
-                                    className="ml-auto text-[10px]"
-                                  >
-                                    {group.rows.length} 项
-                                  </Badge>
-                                </div>
-                              </TableCell>
-                            </TableRow>
-                            {group.rows.map((row) => {
-                              if (row.kind === "android") {
-                                return (
-                                  <TableRow key={row.id}>
-                                    <TableCell>
-                                      <div className="flex items-center gap-2">
-                                        <Smartphone className="size-4 shrink-0 text-muted-foreground" />
-                                        <div className="min-w-0">
-                                          <div className="truncate font-medium">
-                                            {row.dev.displayName}
-                                          </div>
-                                          <div className="truncate font-mono text-xs text-muted-foreground">
-                                            {row.dev.serial}
-                                          </div>
-                                        </div>
-                                      </div>
-                                    </TableCell>
-                                    <TableCell className="text-muted-foreground">
-                                      Android QQ
-                                    </TableCell>
-                                    <TableCell>
-                                      <Badge variant="secondary">
-                                        真机 ADB
-                                      </Badge>
-                                    </TableCell>
-                                    <TableCell className="text-muted-foreground">
-                                      —
-                                    </TableCell>
-                                    <TableCell className="text-right">
-                                      <Button
-                                        size="sm"
-                                        variant="outline"
-                                        onClick={() => addAndroidSlot(row.dev)}
-                                      >
-                                        <Plus />
-                                        加入分栏
-                                      </Button>
-                                    </TableCell>
-                                  </TableRow>
-                                )
-                              }
-
-                              const isNapcat = row.kind === "napcat"
-                              const title =
-                                row.inst.displayName || row.inst.name
-                              const showSubtitle =
-                                Boolean(row.inst.displayName) &&
-                                row.inst.displayName !== row.inst.name
-                              const containerHref = buildDockerContainerHref(
-                                row.host.hostId,
-                                row.inst.name
-                              )
-
-                              return (
-                                <TableRow key={row.id}>
-                                  <TableCell>
-                                    <div className="flex items-center gap-2">
-                                      {isNapcat ? (
-                                        <Bot className="size-4 shrink-0 text-muted-foreground" />
-                                      ) : (
-                                        <Monitor className="size-4 shrink-0 text-muted-foreground" />
-                                      )}
-                                      <div className="min-w-0">
-                                        <div className="truncate font-medium">
-                                          {title}
-                                        </div>
-                                        {showSubtitle ? (
-                                          <div className="truncate font-mono text-xs text-muted-foreground">
-                                            {row.inst.name}
-                                          </div>
-                                        ) : null}
-                                      </div>
-                                    </div>
-                                  </TableCell>
-                                  <TableCell className="text-muted-foreground">
-                                    {isNapcat ? "NapCat" : "Linux QQ"}
-                                  </TableCell>
-                                  <TableCell>
-                                    <Badge
-                                      variant={
-                                        row.inst.state === "running"
-                                          ? "default"
-                                          : "outline"
-                                      }
-                                    >
-                                      {row.inst.state === "running"
-                                        ? "运行中"
-                                        : (row.inst.state ?? "未知")}
-                                    </Badge>
-                                  </TableCell>
-                                  <TableCell>
-                                    <a
-                                      href={containerHref}
-                                      aria-label={`查看 ${group.label} 的 ${row.inst.name} 容器`}
-                                      title={row.inst.name}
-                                      className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
-                                    >
-                                      <span>查看容器</span>
-                                      <ExternalLink className="size-3 shrink-0" />
-                                    </a>
-                                  </TableCell>
-                                  <TableCell className="text-right">
-                                    <Button
-                                      size="sm"
-                                      variant="outline"
-                                      onClick={() =>
-                                        isNapcat
-                                          ? addNapcatSlot(row.host, row.inst)
-                                          : addLinuxQqSlot(row.host, row.inst)
-                                      }
-                                    >
-                                      <Plus />
-                                      加入分栏
-                                    </Button>
-                                  </TableCell>
-                                </TableRow>
-                              )
-                            })}
-                          </Fragment>
-                        ))}
-                      </TableBody>
-                    </Table>
+                {discoveryTreeRows.length > 0 ? (
+                  <div className="w-full max-w-4xl shrink-0 overflow-x-auto rounded-lg border bg-card">
+                    <TreeTable
+                      rows={discoveryTreeRows}
+                      columns={discoveryTreeColumns}
+                      guides
+                      stickyHeader={false}
+                      tableClassName="min-w-[600px]"
+                    />
                   </div>
                 ) : null}
               </div>
