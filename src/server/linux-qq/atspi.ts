@@ -381,15 +381,49 @@ def has_class(attrs, cls_name):
 
 
 def find_qq_app():
+    # QQ --relaunch 后旧进程（如 320x460 / 640x424 登录窗）仍可能留在 AT-SPI 总线前端，
+    # 若直接返回首个命中会误判「未登录」；按主窗口特征挑出真实活跃的主进程。
     desktop = pyatspi.Registry.getDesktop(0)
+    best_app = None
+    best_score = None
     for i in range(desktop.childCount):
         app = desktop.getChildAtIndex(i)
         if not app:
             continue
         name = (app.name or "").lower()
-        if "qq" in name:
-            return app
-    return None
+        if "qq" not in name:
+            continue
+        frame = get_main_frame(app)
+        if frame is None:
+            score = (0, 0, 0, 0, i)
+        else:
+            _, _, w, h = get_ext(frame)
+            area = w * h if w > 0 and h > 0 else 0
+            is_qq = 1 if (frame.name or "").strip() == "QQ" else 0
+            is_showing = 0
+            is_active = 0
+            try:
+                st = frame.getState()
+                is_showing = 1 if st.contains(pyatspi.STATE_SHOWING) else 0
+                is_active = 1 if st.contains(pyatspi.STATE_ACTIVE) else 0
+            except Exception:
+                pass
+            if not is_active:
+                for j in range(app.childCount):
+                    ch = app.getChildAtIndex(j)
+                    if not ch:
+                        continue
+                    try:
+                        if ch.getState().contains(pyatspi.STATE_ACTIVE):
+                            is_active = 1
+                            break
+                    except Exception:
+                        pass
+            score = (is_qq, is_showing, area, is_active, i)
+        if best_score is None or score > best_score:
+            best_score = score
+            best_app = app
+    return best_app
 
 
 def walk(node, pred, max_depth=80, depth=0, out=None):
