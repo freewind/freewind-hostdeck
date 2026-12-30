@@ -45,6 +45,7 @@ export type AtspiSessionsPayload = {
   selfAvatarRect: AtspiRect | null
   activeChat: string | null
   sessions: AtspiSessionItem[]
+  timingsMs?: Record<string, number>
 }
 
 export type AtspiSearchPayload = {
@@ -64,6 +65,7 @@ export type AtspiSendPayload = {
   target: string
   activeChat: string
   kind: "text" | "image"
+  timingsMs?: Record<string, number>
 }
 
 export type AtspiHistoryRawPayload = {
@@ -71,7 +73,9 @@ export type AtspiHistoryRawPayload = {
   scrolls: number
   reachedEnd: boolean
   closedModal: boolean
+  reusedModal?: boolean
   pages: AtspiStaticToken[][]
+  timingsMs?: Record<string, number>
 }
 
 const DATE_RE = /^\d{4}\/\d{2}\/\d{2}$/
@@ -322,10 +326,15 @@ export const buildPageSignature = (page: ParsedHistoryMessage[]): string =>
 export const ATSPI_PYTHON_SCRIPT = String.raw`
 import json
 import os
+import re
 import subprocess
 import sys
 import time
 import pyatspi
+
+
+def ms_since(t0):
+    return round((time.perf_counter() - t0) * 1000, 1)
 
 
 def emit(obj):
@@ -436,45 +445,124 @@ def xdotool_key(combo):
 
 
 def get_main_frame(app):
-    best = None
-    best_area = -1
+    best_qq = None
+    best_qq_area = -1
+    best_any = None
+    best_any_area = -1
     for i in range(app.childCount):
         f = app.getChildAtIndex(i)
         if not f:
             continue
         x, y, w, h = get_ext(f)
         area = w * h
-        if area > best_area:
-            best = f
-            best_area = area
-    return best
+        if area > best_any_area:
+            best_any = f
+            best_any_area = area
+        if (f.name or "").strip() == "QQ" and area > best_qq_area:
+            best_qq = f
+            best_qq_area = area
+    return best_qq if best_qq is not None else best_any
 
 
-def detect_stage(main_frame):
+def ensure_window_active(frame, wait_sync=True):
+    """按需将目标窗口切到前台，避免常驻「聊天记录」弹窗遮挡主窗口点击。"""
+    if frame is None:
+        return False
+    try:
+        if frame.getState().contains(pyatspi.STATE_ACTIVE):
+            return False
+    except Exception:
+        pass
+    name = (frame.name or "").strip()
+    if not name:
+        return False
+    _, _, fw, fh = get_ext(frame)
+    try:
+        res = subprocess.run(
+            ["xdotool", "search", "--name", f"^{re.escape(name)}$"],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=3,
+        )
+        wids = [line.strip() for line in res.stdout.splitlines() if line.strip()]
+    except Exception:
+        return False
+    if not wids:
+        return False
+    chosen = wids[0]
+    if len(wids) > 1 and fw > 0 and fh > 0:
+        needle = f"{fw}x{fh}"
+        for wid in wids:
+            try:
+                geo = subprocess.run(
+                    ["xdotool", "getwindowgeometry", wid],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                    timeout=2,
+                ).stdout
+                if needle in geo:
+                    chosen = wid
+                    break
+            except Exception:
+                continue
+    cmd = ["xdotool", "windowactivate"]
+    if wait_sync:
+        cmd.append("--sync")
+    cmd.append(chosen)
+    subprocess.run(cmd, check=False, timeout=4)
+    return True
+
+
+def scan_main(main_frame):
+    """单次遍历主窗口，一次收集登录态、会话列表、头像按钮、发送/聊天记录按钮和输入区候选。"""
+    snap = {
+        "has_login": False,
+        "sessions_box": None,
+        "send_btn": None,
+        "history_btn": None,
+        "avatar_btn": None,
+        "search_entry": None,
+        "sections": [],
+    }
     if main_frame is None:
-        return "unknown"
-    has_login = find_first(
-        main_frame,
-        lambda n: n.getRoleName() == "button" and (n.name or "") in ("登录", "注册账号", "其他登录方式"),
-    )
-    has_sessions = find_first(
-        main_frame,
-        lambda n: n.getRoleName() == "embedded" and (n.name or "") == "会话列表",
-    )
-    if has_sessions is not None:
+        return snap
+
+    def pred(n):
+        role = n.getRoleName()
+        nm = (n.name or "").strip()
+        if role == "button":
+            if nm == "发送":
+                snap["send_btn"] = n
+            elif nm == "聊天记录":
+                snap["history_btn"] = n
+            elif nm.endswith("的头像") and snap["avatar_btn"] is None:
+                snap["avatar_btn"] = n
+            elif nm in ("登录", "注册账号", "其他登录方式"):
+                snap["has_login"] = True
+        elif role == "embedded" and nm == "会话列表":
+            snap["sessions_box"] = n
+        elif role == "entry" and nm == "搜索" and snap["search_entry"] is None:
+            snap["search_entry"] = n
+        elif role == "section" and nm:
+            snap["sections"].append(n)
+        return False
+
+    walk(main_frame, pred)
+    return snap
+
+
+def resolve_stage(snap):
+    if snap["sessions_box"] is not None:
         return "main"
-    if has_login is not None:
+    if snap["has_login"]:
         return "login"
     return "unknown"
 
 
-def get_self_avatar_info(main_frame):
-    if main_frame is None:
-        return None, None
-    avatar_btn = find_first(
-        main_frame,
-        lambda n: n.getRoleName() == "button" and (n.name or "").strip().endswith("的头像"),
-    )
+def resolve_self_avatar(snap):
+    avatar_btn = snap["avatar_btn"]
     if avatar_btn is None:
         return None, None
     label = (avatar_btn.name or "").strip()
@@ -484,24 +572,15 @@ def get_self_avatar_info(main_frame):
     return self_name, rect
 
 
-def get_composer_section(main_frame):
-    if main_frame is None:
-        return None
-    send_btn = find_first(
-        main_frame,
-        lambda n: n.getRoleName() == "button" and (n.name or "") == "发送",
-    )
+def resolve_composer(snap):
+    send_btn = snap["send_btn"]
     if send_btn is None:
         return None
     sx, sy, sw, sh = get_ext(send_btn)
     # 输入框 [section] 位于发送按钮上方同一右栏区域，其 name 即当前聊天对象名
-    sections = walk(
-        main_frame,
-        lambda n: n.getRoleName() == "section" and bool((n.name or "").strip()),
-    )
     best = None
     best_dist = 10**9
-    for sec in sections:
+    for sec in snap["sections"]:
         x, y, w, h = get_ext(sec)
         if w < 180 or h < 40:
             continue
@@ -514,18 +593,13 @@ def get_composer_section(main_frame):
 
 
 def get_active_chat(main_frame):
-    sec = get_composer_section(main_frame)
+    sec = resolve_composer(scan_main(main_frame))
     return sec.name.strip() if sec is not None else None
 
 
-def read_sessions(main_frame):
-    box = find_first(
-        main_frame,
-        lambda n: n.getRoleName() == "embedded" and (n.name or "") == "会话列表",
-    )
+def read_sessions_from_box(box):
     if box is None:
         return []
-    bx, by, bw, bh = get_ext(box)
     items = []
     # 每个会话卡片是会话列表的直接子级 [section]（高度约 56-76）
     for i in range(box.childCount):
@@ -586,21 +660,22 @@ def read_sessions(main_frame):
     return items
 
 
-def search_contacts(main_frame, query):
-    search_entry = find_first(
+def search_contacts(main_frame, query, snap=None):
+    search_entry = snap["search_entry"] if snap is not None else find_first(
         main_frame,
         lambda n: n.getRoleName() == "entry" and (n.name or "") == "搜索",
     )
     if search_entry is None:
         fail("未找到主界面搜索框，请确认已登录并处于消息页")
 
+    ensure_window_active(main_frame)
     do_activate(search_entry)
-    time.sleep(0.15)
+    time.sleep(0.1)
     xclip_set_text(query)
     xdotool_key("ctrl+a")
     time.sleep(0.05)
     xdotool_key("ctrl+v")
-    time.sleep(0.6)
+    time.sleep(0.5)
 
     list_items = walk(
         main_frame,
@@ -622,11 +697,14 @@ def search_contacts(main_frame, query):
     return {"query": query, "candidates": candidates}
 
 
-def open_chat(main_frame, query):
+def open_chat(main_frame, query, snap=None):
+    if snap is None:
+        snap = scan_main(main_frame)
     # 已打开目标会话时直接返回，避免再次点击会话行反而将其折叠关闭
-    current_active = get_active_chat(main_frame)
+    sec = resolve_composer(snap)
+    current_active = sec.name.strip() if sec is not None else None
+    sessions = read_sessions_from_box(snap["sessions_box"])
     if current_active == query:
-        sessions = read_sessions(main_frame)
         return {
             "opened": True,
             "target": query,
@@ -635,9 +713,9 @@ def open_chat(main_frame, query):
         }
 
     # 先尝试在左侧可见会话列表中精确点击（更快，无需改剪贴板）
-    sessions = read_sessions(main_frame)
     for item in sessions:
         if item["name"] == query:
+            ensure_window_active(main_frame)
             cx = int(item["x"] + item["w"] / 2)
             cy = int(item["y"] + item["h"] / 2)
             active = None
@@ -648,7 +726,7 @@ def open_chat(main_frame, query):
                     timeout=5,
                 )
                 for _ in range(12 if attempt == 0 else 16):
-                    time.sleep(0.15)
+                    time.sleep(0.12)
                     active = get_active_chat(main_frame)
                     if active == query:
                         return {
@@ -668,20 +746,18 @@ def open_chat(main_frame, query):
             }
 
     # 回退到搜索框（支持未出现在可见会话列表的联系人或群）
-    search_entry = find_first(
-        main_frame,
-        lambda n: n.getRoleName() == "entry" and (n.name or "") == "搜索",
-    )
+    search_entry = snap["search_entry"]
     if search_entry is None:
         fail("未找到主界面搜索框，请确认已登录并处于消息页")
 
+    ensure_window_active(main_frame)
     do_activate(search_entry)
-    time.sleep(0.15)
+    time.sleep(0.1)
     xclip_set_text(query)
     xdotool_key("ctrl+a")
     time.sleep(0.05)
     xdotool_key("ctrl+v")
-    time.sleep(0.6)
+    time.sleep(0.5)
 
     list_items = walk(
         main_frame,
@@ -719,7 +795,7 @@ def open_chat(main_frame, query):
     do_activate(chosen)
     active = None
     for _ in range(20):
-        time.sleep(0.15)
+        time.sleep(0.12)
         active = get_active_chat(main_frame)
         if active:
             break
@@ -731,54 +807,56 @@ def open_chat(main_frame, query):
     }
 
 
-def find_history_frame(app, main_frame, chat_name):
+def find_history_frames(app, main_frame, chat_name):
+    """区分目标会话与其它会话已打开的「聊天记录」窗口，并跳过后台隐藏的 QQ 窗。"""
+    other = None
     for i in range(app.childCount):
         f = app.getChildAtIndex(i)
         if not f or f == main_frame:
             continue
         fname = (f.name or "").strip()
-        if fname and fname != "QQ":
-            if not chat_name or fname == chat_name:
-                return f
+        if not fname or fname == "QQ":
+            continue
+        if chat_name and fname == chat_name:
+            return f, None
         has_all = find_first(
             f,
             lambda n: n.getRoleName() == "static" and (n.name or "") == "全部",
         )
+        if has_all is None:
+            continue
         has_media = find_first(
             f,
             lambda n: n.getRoleName() == "static" and (n.name or "") == "图片/视频",
         )
-        if has_all is not None and has_media is not None:
-            return f
-    return None
+        if has_media is not None:
+            if not chat_name:
+                return f, None
+            other = f
+    return None, other
 
 
 def read_history_tokens(history_frame):
+    """单次遍历「聊天记录」窗口，同时定位「全部」标签底边并提取正文叶子节点。"""
     fx, fy, fw, fh = get_ext(history_frame)
-    # 过滤掉顶部标题栏与分类标签行（找到「全部」的底部 y）
-    all_tab = find_first(
-        history_frame,
-        lambda n: n.getRoleName() == "static" and (n.name or "") == "全部",
-    )
-    min_y = fy + 90
-    if all_tab is not None:
-        _, ty, _, th = get_ext(all_tab)
-        if ty > 0:
-            min_y = ty + th + 6
+    all_bottom = [None]
+    raw = []
 
-    leaves = walk(
-        history_frame,
-        lambda n: n.getRoleName() == "static" and (n.name or "") != "",
-    )
-    tokens = []
-    for leaf in leaves:
-        x, y, w, h = get_ext(leaf)
-        if y < min_y:
-            continue
-        if fh > 0 and y > fy + fh:
-            continue
-        tokens.append({"text": leaf.name, "x": x, "y": y, "w": w, "h": h})
-    return tokens
+    def pred(n):
+        if n.getRoleName() == "static" and (n.name or "") != "":
+            x, y, w, h = get_ext(n)
+            if n.name == "全部" and all_bottom[0] is None and y > 0:
+                all_bottom[0] = y + h
+            raw.append((n.name, x, y, w, h))
+        return False
+
+    walk(history_frame, pred)
+    min_y = (all_bottom[0] + 6) if all_bottom[0] is not None else (fy + 90)
+    return [
+        {"text": text, "x": x, "y": y, "w": w, "h": h}
+        for (text, x, y, w, h) in raw
+        if y >= min_y and (fh <= 0 or y <= fy + fh)
+    ]
 
 
 def page_sig(tokens):
@@ -786,10 +864,13 @@ def page_sig(tokens):
 
 
 def main():
+    t_total = time.perf_counter()
+    timings = {}
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     raw_in = sys.argv[2].strip() if len(sys.argv) > 2 else ""
     payload = json.loads(raw_in) if raw_in else {}
 
+    t0 = time.perf_counter()
     app = find_qq_app()
     if app is None:
         fail("未在 AT-SPI 总线上检测到 QQ 进程，请确认容器已启用无障碍服务")
@@ -797,9 +878,14 @@ def main():
     main_frame = get_main_frame(app)
     if main_frame is None:
         fail("未找到 QQ 主窗口")
+    timings["findMainMs"] = ms_since(t0)
+
+    t0 = time.perf_counter()
+    snap = scan_main(main_frame)
+    stage = resolve_stage(snap)
+    timings["scanMainMs"] = ms_since(t0)
 
     if cmd == "sessions":
-        stage = detect_stage(main_frame)
         if stage != "main":
             emit(
                 {
@@ -808,41 +894,49 @@ def main():
                     "selfAvatarRect": None,
                     "activeChat": None,
                     "sessions": [],
+                    "timingsMs": timings,
                 }
             )
             return
-        self_name, self_avatar_rect = get_self_avatar_info(main_frame)
+        t0 = time.perf_counter()
+        self_name, self_avatar_rect = resolve_self_avatar(snap)
+        sec = resolve_composer(snap)
+        active_chat = sec.name.strip() if sec is not None else None
+        sessions = read_sessions_from_box(snap["sessions_box"])
+        timings["readSessionsMs"] = ms_since(t0)
+        timings["pythonTotalMs"] = ms_since(t_total)
         emit(
             {
                 "stage": stage,
                 "selfName": self_name,
                 "selfAvatarRect": self_avatar_rect,
-                "activeChat": get_active_chat(main_frame),
-                "sessions": read_sessions(main_frame),
+                "activeChat": active_chat,
+                "sessions": sessions,
+                "timingsMs": timings,
             }
         )
         return
 
     if cmd == "search":
-        if detect_stage(main_frame) != "main":
+        if stage != "main":
             fail("当前 QQ 未登录或不在主界面")
         query = str(payload.get("query", "")).strip()
         if not query:
             fail("请输入要搜索的联系人或群名称")
-        emit(search_contacts(main_frame, query))
+        emit(search_contacts(main_frame, query, snap))
         return
 
     if cmd == "open":
-        if detect_stage(main_frame) != "main":
+        if stage != "main":
             fail("当前 QQ 未登录或不在主界面")
         query = str(payload.get("query", "")).strip()
         if not query:
             fail("请输入要打开的联系人或群名称")
-        emit(open_chat(main_frame, query))
+        emit(open_chat(main_frame, query, snap))
         return
 
     if cmd == "send":
-        if detect_stage(main_frame) != "main":
+        if stage != "main":
             fail("当前 QQ 未登录或不在主界面")
         target = str(payload.get("target", "")).strip()
         kind = str(payload.get("kind", "text")).strip()
@@ -858,19 +952,27 @@ def main():
             if kind == "image" and not image_path:
                 fail("缺少待发送图片文件")
 
-            sec = get_composer_section(main_frame)
+            sec = resolve_composer(snap)
             active = sec.name.strip() if sec is not None else None
             if active != target and auto_open:
-                open_chat(main_frame, target)
-                time.sleep(0.25)
-                sec = get_composer_section(main_frame)
+                t0 = time.perf_counter()
+                open_chat(main_frame, target, snap)
+                time.sleep(0.15)
+                snap = scan_main(main_frame)
+                sec = resolve_composer(snap)
                 active = sec.name.strip() if sec is not None else None
+                timings["autoOpenMs"] = ms_since(t0)
 
             if sec is None or active != target:
                 fail(
                     f"目标核对失败：当前会话为「{active or '未打开'}」，与发送目标「{target}」不一致，已中止发送"
                 )
 
+            t0 = time.perf_counter()
+            if ensure_window_active(main_frame):
+                timings["activateMainMs"] = ms_since(t0)
+
+            t0 = time.perf_counter()
             if kind == "text":
                 xclip_set_text(text)
             else:
@@ -890,31 +992,36 @@ def main():
                     check=False,
                     timeout=5,
                 )
-            time.sleep(0.1)
+            time.sleep(0.06)
             xdotool_key("ctrl+v")
-            time.sleep(0.2)
+            time.sleep(0.12)
+            timings["pasteMs"] = ms_since(t0)
 
-            # 粘贴后再次核对输入框目标名，防止期间窗口切换误发
-            sec_check = get_composer_section(main_frame)
+            # 粘贴后单次遍历同时完成目标二次核对与「发送」按钮定位
+            t0 = time.perf_counter()
+            snap_check = scan_main(main_frame)
+            sec_check = resolve_composer(snap_check)
             active_check = sec_check.name.strip() if sec_check is not None else None
+            timings["verifyScanMs"] = ms_since(t0)
             if active_check != target:
                 fail(
                     f"发送前二次核对失败：当前会话已变为「{active_check or '未知'}」，已中止发送"
                 )
 
-            send_btn = find_first(
-                main_frame,
-                lambda n: n.getRoleName() == "button" and (n.name or "") == "发送",
-            )
+            send_btn = snap_check["send_btn"]
             if send_btn is None:
                 fail("未找到「发送」按钮")
+            t0 = time.perf_counter()
             do_activate(send_btn)
+            timings["clickSendMs"] = ms_since(t0)
+            timings["pythonTotalMs"] = ms_since(t_total)
             emit(
                 {
                     "sent": True,
                     "target": target,
                     "activeChat": active_check,
                     "kind": kind,
+                    "timingsMs": timings,
                 }
             )
         finally:
@@ -926,71 +1033,102 @@ def main():
         return
 
     if cmd == "history_sync":
-        if detect_stage(main_frame) != "main":
+        if stage != "main":
             fail("当前 QQ 未登录或不在主界面")
         mode = str(payload.get("mode", "incremental"))
         requested_chat = str(payload.get("chatName", "")).strip()
         max_scrolls = int(payload.get("maxScrolls", 20))
         max_scrolls = max(0, min(max_scrolls, 300))
 
-        if requested_chat:
-            active = get_active_chat(main_frame)
-            if active != requested_chat:
-                opened = open_chat(main_frame, requested_chat)
-                if not opened.get("opened"):
-                    fail(f"未找到会话：{requested_chat}")
-                time.sleep(0.3)
+        sec = resolve_composer(snap)
+        active = sec.name.strip() if sec is not None else None
+        if requested_chat and active != requested_chat:
+            t0 = time.perf_counter()
+            opened = open_chat(main_frame, requested_chat, snap)
+            if not opened.get("opened"):
+                fail(f"未找到会话：{requested_chat}")
+            time.sleep(0.2)
+            snap = scan_main(main_frame)
+            sec = resolve_composer(snap)
+            active = sec.name.strip() if sec is not None else None
+            timings["openChatMs"] = ms_since(t0)
 
-        chat_name = get_active_chat(main_frame) or requested_chat
+        chat_name = active or requested_chat
         if not chat_name:
             fail("请先打开一个聊天窗口或指定联系人/群名称")
 
-        history_frame = find_history_frame(app, main_frame, chat_name)
-        opened_by_us = False
-        if history_frame is None:
-            btn = None
-            for attempt in range(18):
-                btn = find_first(
-                    main_frame,
-                    lambda n: n.getRoleName() == "button" and (n.name or "") == "聊天记录",
-                )
-                if btn is not None:
-                    break
-                if attempt == 6 and requested_chat and get_active_chat(main_frame) != requested_chat:
-                    open_chat(main_frame, requested_chat)
+        t0 = time.perf_counter()
+        history_frame, other_history_frame = find_history_frames(
+            app, main_frame, chat_name
+        )
+        timings["findModalMs"] = ms_since(t0)
+
+        # 若其他会话的「聊天记录」弹窗仍开着，仅在切换会话时关闭它
+        if history_frame is None and other_history_frame is not None:
+            other_close = find_first(
+                other_history_frame,
+                lambda n: n.getRoleName() == "button" and (n.name or "") == "关闭",
+            )
+            if other_close is not None:
+                do_activate(other_close)
                 time.sleep(0.15)
+
+        reused_modal = history_frame is not None
+        if history_frame is None:
+            t0 = time.perf_counter()
+            btn = snap["history_btn"]
+            if btn is None:
+                for attempt in range(18):
+                    btn = find_first(
+                        main_frame,
+                        lambda n: n.getRoleName() == "button" and (n.name or "") == "聊天记录",
+                    )
+                    if btn is not None:
+                        break
+                    if attempt == 6 and requested_chat and get_active_chat(main_frame) != requested_chat:
+                        open_chat(main_frame, requested_chat)
+                    time.sleep(0.12)
             if btn is None:
                 fail("未找到当前会话的「聊天记录」按钮")
             do_activate(btn)
-            opened_by_us = True
-            for _ in range(25):
-                time.sleep(0.15)
-                history_frame = find_history_frame(app, main_frame, chat_name)
+            for _ in range(50):
+                time.sleep(0.08)
+                history_frame, _ = find_history_frames(app, main_frame, chat_name)
                 if history_frame is not None:
                     break
             if history_frame is None:
                 fail("打开「聊天记录」弹窗超时")
-            time.sleep(0.35)
+            time.sleep(0.25)
+            timings["openModalMs"] = ms_since(t0)
 
         pages = []
         scrolls = 0
         reached_end = False
         closed_modal = False
-        try:
+
+        t0 = time.perf_counter()
+        first_tokens = read_history_tokens(history_frame)
+        if first_tokens:
+            pages.append(first_tokens)
+            prev_sig = page_sig(first_tokens)
+        else:
+            prev_sig = None
+        timings["readPage0Ms"] = ms_since(t0)
+
+        step_limit = max_scrolls if mode == "backfill" else min(max_scrolls, 5)
+        if step_limit > 0:
+            t0 = time.perf_counter()
+            if ensure_window_active(history_frame):
+                timings["activateModalMs"] = ms_since(t0)
             fx, fy, fw, fh = get_ext(history_frame)
             scroll_x = int(fx + fw / 2)
             scroll_y = int(fy + max(200, fh * 0.55))
-
-            prev_sig = None
             same_count = 0
+            scroll_ms = 0.0
+            read_ms = 0.0
 
-            first_tokens = read_history_tokens(history_frame)
-            if first_tokens:
-                pages.append(first_tokens)
-                prev_sig = page_sig(first_tokens)
-
-            step_limit = max_scrolls if mode == "backfill" else min(max_scrolls, 5)
             for _ in range(step_limit):
+                ts = time.perf_counter()
                 subprocess.run(
                     [
                         "xdotool",
@@ -998,6 +1136,8 @@ def main():
                         str(scroll_x),
                         str(scroll_y),
                         "click",
+                        "--delay",
+                        "12",
                         "--repeat",
                         "6",
                         "5",
@@ -1006,8 +1146,13 @@ def main():
                     timeout=5,
                 )
                 scrolls += 1
-                time.sleep(0.35)
+                time.sleep(0.18)
+                scroll_ms += (time.perf_counter() - ts) * 1000
+
+                tr = time.perf_counter()
                 tokens = read_history_tokens(history_frame)
+                read_ms += (time.perf_counter() - tr) * 1000
+
                 sig = page_sig(tokens)
                 if not tokens:
                     continue
@@ -1020,22 +1165,20 @@ def main():
                 same_count = 0
                 prev_sig = sig
                 pages.append(tokens)
-        finally:
-            if opened_by_us:
-                close_btn = find_first(
-                    history_frame,
-                    lambda n: n.getRoleName() == "button" and (n.name or "") == "关闭",
-                )
-                if close_btn is not None:
-                    closed_modal = do_activate(close_btn)
+            timings["scrollTotalMs"] = round(scroll_ms, 1)
+            timings["readMoreMs"] = round(read_ms, 1)
 
+        # 保持当前会话「聊天记录」弹窗常开复用，不再每次同步后关窗
+        timings["pythonTotalMs"] = ms_since(t_total)
         emit(
             {
                 "chatName": chat_name,
                 "scrolls": scrolls,
                 "reachedEnd": reached_end,
                 "closedModal": closed_modal,
+                "reusedModal": reused_modal,
                 "pages": pages,
+                "timingsMs": timings,
             }
         )
         return

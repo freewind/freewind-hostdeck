@@ -1159,6 +1159,7 @@ export const listLinuxQqSessions = async (
           active_chat: res.activeChat,
           session_count: res.sessions.length,
           avatars_captured: avatarsCaptured,
+          ...(res.timingsMs ? { timings_ms: res.timingsMs } : {}),
         },
       })
     }
@@ -1351,6 +1352,7 @@ export const sendLinuxQqMessage = async (
             ...(body.kind === "text"
               ? { text_len: body.text.length }
               : { image_bytes: imageBytes }),
+            ...(res.timingsMs ? { timings_ms: res.timingsMs } : {}),
           },
         })
       }
@@ -1502,7 +1504,9 @@ export const syncLinuxQqHistory = async (
           scrolls: raw.scrolls,
           reached_end: raw.reachedEnd,
           closed_modal: raw.closedModal,
+          reused_modal: raw.reusedModal ?? false,
           matched_anchor: matchedAnchor,
+          ...(raw.timingsMs ? { timings_ms: raw.timingsMs } : {}),
         },
       })
       return {
@@ -1546,7 +1550,9 @@ export const syncLinuxQqHistory = async (
         scrolls: raw.scrolls,
         reached_end: raw.reachedEnd,
         closed_modal: raw.closedModal,
+        reused_modal: raw.reusedModal ?? false,
         matched_anchor: false,
+        ...(raw.timingsMs ? { timings_ms: raw.timingsMs } : {}),
       },
     })
     return {

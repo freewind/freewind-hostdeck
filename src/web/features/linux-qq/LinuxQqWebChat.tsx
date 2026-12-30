@@ -410,8 +410,8 @@ export const LinuxQqWebChat = ({
         true,
         `text ->「${res.activeChat}」`
       )
-      // 后台增量同步归档，不阻塞新消息即时上屏
-      void handleSync("incremental", res.activeChat, 2)
+      // 弹窗常开复用，发送后只需抓首屏增量，无需滚动或关窗
+      void handleSync("incremental", res.activeChat, 0)
     } catch (error) {
       appendTrace("POST", "/send", started, false, describeError(error))
     }
