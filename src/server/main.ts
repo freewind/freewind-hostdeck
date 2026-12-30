@@ -24,6 +24,7 @@ import {
 } from "./env"
 import { createFileSyncRuntime } from "./file-sync/scheduler"
 import { registerSelfRestartHandler } from "./global/self-deploy"
+import { attachHostProxyWsBridge } from "./hosts/proxy"
 import { getHostStore } from "./hosts/store"
 import { attachIosVncWsBridge } from "./ios/vnc-ws-bridge"
 import { attachLinuxQqVncWsBridge } from "./linux-qq/vnc-ws-bridge"
@@ -124,6 +125,7 @@ export const startServer = async (
   })
   attachIosVncWsBridge(server as HttpServer)
   attachLinuxQqVncWsBridge(server as HttpServer)
+  attachHostProxyWsBridge(server as HttpServer, getHostStore())
 
   // 端口来自 package.json 的 ports.prod：被占用时直接启动失败，不自动换端口。
   server.on("error", (error) => {

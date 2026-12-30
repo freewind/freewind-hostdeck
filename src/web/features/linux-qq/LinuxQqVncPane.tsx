@@ -28,6 +28,8 @@ export const LinuxQqVncPane = ({
   const [connState, setConnState] = useState<ConnState>("disconnected")
   const [connError, setConnError] = useState<string | null>(null)
   const [scaleViewport, setScaleViewport] = useState(true)
+  const scaleViewportRef = useRef(scaleViewport)
+  scaleViewportRef.current = scaleViewport
 
   const disconnect = useCallback(() => {
     const rfb = rfbRef.current
@@ -55,7 +57,7 @@ export const LinuxQqVncPane = ({
       shared: true,
       wsProtocols: ["binary"],
     })
-    rfb.scaleViewport = scaleViewport
+    rfb.scaleViewport = scaleViewportRef.current
     rfb.clipViewport = false
 
     rfb.addEventListener("connect", () => {
@@ -68,12 +70,12 @@ export const LinuxQqVncPane = ({
       setConnState("disconnected")
       if (!event.detail.clean) {
         setConnError(
-          "VNC 连接意外断开；若当前通过主控端远程切到其他主机，请直接打开目标主机的 HostDeck 地址访问实时画面。"
+          "VNC 连接意外断开，请确认目标容器仍在运行且目标主机可连接后重试。"
         )
       }
     })
     rfbRef.current = rfb
-  }, [disconnect, name, running, scaleViewport, vncPort])
+  }, [disconnect, name, running, vncPort])
 
   useEffect(() => {
     if (rfbRef.current) {

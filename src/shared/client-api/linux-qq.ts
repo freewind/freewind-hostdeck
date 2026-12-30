@@ -112,5 +112,5 @@ export const buildLinuxQqScreenUrl = (name: string, nonce: number): string => {
 export const buildLinuxQqVncWsUrl = (name: string): string => {
   const protocol = window.location.protocol === "https:" ? "wss:" : "ws:"
   const path = ApiPath.linuxQqVncWs.replace(":name", encodeURIComponent(name))
-  return `${protocol}//${window.location.host}${path}`
+  return `${protocol}//${window.location.host}${resolveTargetApiPath(path)}`
 }

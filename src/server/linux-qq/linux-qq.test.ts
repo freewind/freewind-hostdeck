@@ -7,7 +7,9 @@ import {
   LinuxQqInputBodySchema,
   LinuxQqInstanceNameSchema,
 } from "@shared/api-contract"
-import { afterEach, describe, expect, it } from "vitest"
+import { buildLinuxQqVncWsUrl, setActiveHostId } from "@shared/client-api"
+import { LOCAL_HOST_ID } from "@shared/hosts"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { LinuxQqStore } from "./store"
 
 const tempDirs: string[] = []
@@ -94,5 +96,25 @@ describe("linux-qq schemas", () => {
     expect(
       LinuxQqCreateBodySchema.safeParse({ proxyUrl: "ftp://bad" }).success
     ).toBe(false)
+  })
+
+  it("builds local and remote-proxied WebSocket URLs based on activeHostId", () => {
+    vi.stubGlobal("window", {
+      location: { protocol: "http:", host: "192.168.1.59:51510" },
+    })
+    try {
+      setActiveHostId(LOCAL_HOST_ID)
+      expect(buildLinuxQqVncWsUrl("linux-qq-1")).toBe(
+        "ws://192.168.1.59:51510/api/linux-qq/instances/linux-qq-1/vnc-ws"
+      )
+
+      setActiveHostId("e3-uuid")
+      expect(buildLinuxQqVncWsUrl("linux-qq-1")).toBe(
+        "ws://192.168.1.59:51510/api/hosts/e3-uuid/proxy/api/linux-qq/instances/linux-qq-1/vnc-ws"
+      )
+    } finally {
+      setActiveHostId(LOCAL_HOST_ID)
+      vi.unstubAllGlobals()
+    }
   })
 })

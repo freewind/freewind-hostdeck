@@ -82,6 +82,32 @@ export const devApiPlugin = (): Plugin => ({
               console.error("[hostdeck] Linux QQ VNC WS 桥加载失败", error)
               socket.destroy()
             })
+          return
+        }
+        if (req.url?.match(/^\/api\/hosts\/([^/]+\/proxy\/|relay(\?|$))/)) {
+          void Promise.all([
+            server.ssrLoadModule("/src/server/hosts/proxy.ts"),
+            server.ssrLoadModule("/src/server/hosts/store.ts"),
+          ])
+            .then(([proxyMod, storeMod]) => {
+              const fn = (
+                proxyMod as {
+                  handleHostProxyUpgrade: (
+                    r: IncomingMessage,
+                    s: typeof socket,
+                    h: Buffer,
+                    st: unknown
+                  ) => boolean
+                }
+              ).handleHostProxyUpgrade
+              const getHostStore = (storeMod as { getHostStore: () => unknown })
+                .getHostStore
+              fn(req, socket, head, getHostStore())
+            })
+            .catch((error: unknown) => {
+              console.error("[hostdeck] 跨主机 WS 代理加载失败", error)
+              socket.destroy()
+            })
         }
       })
     }
