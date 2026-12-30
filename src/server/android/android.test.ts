@@ -5,6 +5,7 @@ import {
   AndroidAdbBatchUninstallBodySchema,
   AndroidAdbConnectionBodySchema,
   AndroidAdbPackageActionBodySchema,
+  AndroidImeInputBodySchema,
   AndroidQuickActionUpsertBodySchema,
   AndroidScrcpyStartBodySchema,
 } from "@shared/api-contract"
@@ -12,6 +13,7 @@ import { describe, expect, it } from "vitest"
 import { AndroidQuickActionsStore } from "./actions-store"
 import { formatAdbUninstallOutcome } from "./adb-service"
 import { parseAdbFingerprintOutput } from "./fingerprint-service"
+import { deriveAndroidAgentUrl, resolveAndroidAgentUrl } from "./ime-service"
 import {
   buildScrcpyArgs,
   formatScrcpyCommand,
@@ -549,5 +551,48 @@ describe("AndroidQuickActionsStore", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
+  })
+})
+
+describe("Android 远程输入法地址解析与契约", () => {
+  it("从 IP:端口 推导 Agent 地址并拒绝非 IP 或非法协议", () => {
+    expect(deriveAndroidAgentUrl("192.168.1.89:5555")).toBe(
+      "http://192.168.1.89:51510"
+    )
+    expect(deriveAndroidAgentUrl("2df5e8b4")).toBeNull()
+
+    expect(
+      resolveAndroidAgentUrl({
+        serial: "2df5e8b4",
+        agentUrl: "http://192.168.1.89:51510/",
+      })
+    ).toBe("http://192.168.1.89:51510")
+
+    expect(() => resolveAndroidAgentUrl({ serial: "2df5e8b4" })).toThrowError(
+      /不是局域网 IP 连接/
+    )
+    expect(() =>
+      resolveAndroidAgentUrl({ agentUrl: "ftp://192.168.1.89:51510" })
+    ).toThrowError(/http\/https/)
+  })
+
+  it("AndroidImeInputBodySchema 应用默认值并支持中文与按键码", () => {
+    const parsed = AndroidImeInputBodySchema.parse({
+      serial: "192.168.1.89:5555",
+      text: "你好 HostDeck 🚀",
+      editorAction: "send",
+    })
+    expect(parsed).toMatchInlineSnapshot(`
+      {
+        "autoSwitch": true,
+        "clearFirst": false,
+        "deleteCount": 0,
+        "editorAction": "send",
+        "metaState": 0,
+        "restoreAfter": false,
+        "serial": "192.168.1.89:5555",
+        "text": "你好 HostDeck 🚀",
+      }
+    `)
   })
 })

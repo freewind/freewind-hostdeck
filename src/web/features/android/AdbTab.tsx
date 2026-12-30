@@ -89,6 +89,7 @@ import {
   useAndroidAdbShell,
   useAndroidAdbTransfer,
 } from "./queries"
+import { RemoteImeInputBar } from "./RemoteImeInputBar"
 
 const SHELL_PRESETS = [
   { label: "型号", cmd: "getprop ro.product.model" },
@@ -168,6 +169,7 @@ export type AdbToolTab = (typeof ADB_TOOL_TABS)[number]
 
 type AdbTabProps = {
   selectedSerial: string | null
+  directNode?: boolean
   toolTab?: AdbToolTab
   onToolTabChange?: (next: AdbToolTab) => void
   onSelectSerial: (serial: string | null) => void
@@ -176,6 +178,7 @@ type AdbTabProps = {
 
 export const AdbTab = ({
   selectedSerial,
+  directNode = false,
   toolTab: controlledToolTab,
   onToolTabChange,
   onSelectSerial,
@@ -698,6 +701,11 @@ export const AdbTab = ({
                     静音
                   </Button>
                 </div>
+
+                <RemoteImeInputBar
+                  serial={activeSerial}
+                  directNode={directNode}
+                />
 
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
                   <div className="flex flex-1 flex-col gap-1.5">

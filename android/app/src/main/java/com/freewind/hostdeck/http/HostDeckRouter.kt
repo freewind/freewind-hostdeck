@@ -23,6 +23,7 @@ import com.freewind.hostdeck.collectors.PortCollector
 import com.freewind.hostdeck.collectors.ProcessCollector
 import com.freewind.hostdeck.collectors.StoreManager
 import com.freewind.hostdeck.collectors.SystemCollector
+import com.freewind.hostdeck.ime.ImeController
 import com.freewind.hostdeck.privilege.PrivilegeEngine
 import org.json.JSONArray
 import org.json.JSONObject
@@ -49,6 +50,7 @@ class HostDeckRouter(
     private val androidConsole = AndroidConsoleCollector(
         context, config, privilege, systemCollector, hardwareCollector, appsCollector
     )
+    private val imeController = ImeController(context, config, privilege)
 
     fun handle(req: HttpRequest): HttpResponse {
         val path = req.path
@@ -380,6 +382,19 @@ class HostDeckRouter(
             }
             method == "POST" && path == "/api/android/agent/clipboard" ->
                 handleSetClipboard(req)
+            method == "GET" && path == "/api/android/agent/ime/status" ->
+                HttpResponse.json(imeController.status())
+            method == "POST" && path == "/api/android/agent/ime/switch" -> {
+                val body = req.readJsonObject()
+                val res = when (body.optString("action").trim()) {
+                    "enable" -> imeController.enableAndSelect()
+                    "restore" -> imeController.restore()
+                    else -> throw HttpApiException(400, "不支持的输入法切换动作（可选 enable / restore）")
+                }
+                HttpResponse.json(res)
+            }
+            method == "POST" && path == "/api/android/agent/ime/input" ->
+                HttpResponse.json(imeController.executeInput(req.readJsonObject()))
 
             // 9. 自建应用商店（与服务端 /api/store/* 契约同源）
             method == "GET" && path == "/api/store/config" ->

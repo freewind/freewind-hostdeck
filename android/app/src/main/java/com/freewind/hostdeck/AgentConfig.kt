@@ -81,6 +81,12 @@ class AgentConfig(context: Context) {
             prefs.edit().putString(KEY_STORE_SOURCE_URL, value.trim().trimEnd('/')).apply()
         }
 
+    var previousImeId: String
+        get() = prefs.getString(KEY_PREVIOUS_IME_ID, "")?.trim().orEmpty()
+        set(value) {
+            prefs.edit().putString(KEY_PREVIOUS_IME_ID, value.trim()).apply()
+        }
+
     companion object {
         const val DEFAULT_PORT = 51510
         private const val KEY_INSTANCE_ID = "instance_id"
@@ -92,6 +98,7 @@ class AgentConfig(context: Context) {
         private const val KEY_WAKE_LOCK = "wake_lock"
         private const val KEY_KEEP_ADB_WIFI = "keep_adb_wifi"
         private const val KEY_STORE_SOURCE_URL = "store_source_url"
+        private const val KEY_PREVIOUS_IME_ID = "previous_ime_id"
 
         fun defaultDeviceName(): String {
             val brand = Build.BRAND.orEmpty().trim()

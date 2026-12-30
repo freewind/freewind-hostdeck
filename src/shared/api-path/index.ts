@@ -501,6 +501,9 @@ export const ApiPath = {
   selfDeployBundle: `${API_BASE}/self-deploy/bundle`,
   selfDeployAndroidBundle: `${API_BASE}/self-deploy/android-bundle`,
   androidAgentInstallApk: `${API_BASE}/android/agent/install-apk`,
+  androidAgentImeStatus: `${API_BASE}/android/agent/ime/status`,
+  androidAgentImeSwitch: `${API_BASE}/android/agent/ime/switch`,
+  androidAgentImeInput: `${API_BASE}/android/agent/ime/input`,
   /** 常用命令行工具：检测安装状态、版本与一键安装。 */
   toolsOverview: `${API_BASE}/tools/overview`,
   toolsInstall: `${API_BASE}/tools/install`,

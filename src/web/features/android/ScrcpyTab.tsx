@@ -64,6 +64,7 @@ import {
   useStartAndroidScrcpy,
   useStopAndroidScrcpy,
 } from "./queries"
+import { RemoteImeInputBar } from "./RemoteImeInputBar"
 
 const copyText = async (text: string, label: string) => {
   try {
@@ -422,6 +423,11 @@ export const ScrcpyTab = ({
           )}
         </CardContent>
       </Card>
+
+      <RemoteImeInputBar
+        serial={targetSerial || null}
+        directNode={Boolean(scrcpyHostId)}
+      />
 
       <Card>
         <CardHeader className="pb-2">

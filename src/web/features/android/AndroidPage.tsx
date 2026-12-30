@@ -194,6 +194,7 @@ export const AndroidPage = ({
           <TabsContent value="adb">
             <AdbTab
               selectedSerial={selectedSerial}
+              directNode={isAndroidNode}
               toolTab={selectedAdbTool}
               onToolTabChange={setAdbTool}
               onSelectSerial={(serial) => setTargetSerial(serial)}

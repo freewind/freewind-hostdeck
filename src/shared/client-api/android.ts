@@ -20,6 +20,11 @@ import type {
   AndroidAvdActionBody,
   AndroidAvdCreateBody,
   AndroidAvdsResponse,
+  AndroidImeActionResponse,
+  AndroidImeInputBody,
+  AndroidImeStatus,
+  AndroidImeStatusQuery,
+  AndroidImeSwitchBody,
   AndroidLogsResponse,
   AndroidOverview,
   AndroidQuickActionResponse,
@@ -329,5 +334,38 @@ export const runAndroidQuickAction = async (
   unwrapResponse<AndroidQuickActionRunResponse>(
     await androidApi.api.android.actions[":id"].run.$post({
       param: { id },
+    })
+  )
+
+export const fetchAndroidImeStatus = async (
+  query: AndroidImeStatusQuery = {},
+  hostId?: string
+): Promise<AndroidImeStatus> =>
+  unwrapResponse<AndroidImeStatus>(
+    await getAndroidApi(hostId).api.android.agent.ime.status.$get({
+      query: {
+        ...(query.serial ? { serial: query.serial } : {}),
+        ...(query.agentUrl ? { agentUrl: query.agentUrl } : {}),
+      },
+    })
+  )
+
+export const switchAndroidIme = async (
+  body: AndroidImeSwitchBody,
+  hostId?: string
+): Promise<AndroidImeActionResponse> =>
+  unwrapResponse<AndroidImeActionResponse>(
+    await getAndroidApi(hostId).api.android.agent.ime.switch.$post({
+      json: body,
+    })
+  )
+
+export const sendAndroidImeInput = async (
+  body: AndroidImeInputBody,
+  hostId?: string
+): Promise<AndroidImeActionResponse> =>
+  unwrapResponse<AndroidImeActionResponse>(
+    await getAndroidApi(hostId).api.android.agent.ime.input.$post({
+      json: body,
     })
   )

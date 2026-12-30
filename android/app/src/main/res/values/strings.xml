@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">HostDeck Agent</string>
+    <string name="ime_label">HostDeck 远程输入</string>
 </resources>

@@ -61,6 +61,19 @@
                 android:value="Local LAN host management agent HTTP daemon for HostDeck control plane." />
         </service>
 
+        <service
+            android:name=".ime.HostDeckImeService"
+            android:exported="true"
+            android:label="@string/ime_label"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data
+                android:name="android.view.im"
+                android:resource="@xml/hostdeck_ime" />
+        </service>
+
         <receiver
             android:name=".service.BootReceiver"
             android:enabled="true"

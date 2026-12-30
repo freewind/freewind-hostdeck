@@ -789,6 +789,72 @@ export type AndroidQuickActionResponse = z.infer<
 export type AndroidQuickActionRunResponse = z.infer<
   typeof AndroidQuickActionRunResponseSchema
 >
+export const AndroidImeEditorActionSchema = z.enum([
+  "default",
+  "newline",
+  "done",
+  "go",
+  "next",
+  "search",
+  "send",
+  "previous",
+])
+
+export const AndroidImeStatusSchema = z.object({
+  available: z.boolean(),
+  imeId: z.string(),
+  enabled: z.boolean(),
+  active: z.boolean(),
+  serviceConnected: z.boolean(),
+  inputReady: z.boolean(),
+  canAutoSwitch: z.boolean(),
+  currentImeId: z.string().nullable(),
+  previousImeId: z.string().nullable(),
+  focusedPackage: z.string().nullable(),
+})
+
+export const AndroidImeTargetSchema = z.object({
+  serial: AndroidSerialSchema.optional(),
+  agentUrl: z.string().url().max(256).optional(),
+})
+
+export const AndroidImeStatusQuerySchema = AndroidImeTargetSchema
+
+export const AndroidImeSwitchBodySchema = AndroidImeTargetSchema.extend({
+  action: z.enum(["enable", "restore"]),
+})
+
+export const AndroidImeInputBodySchema = AndroidImeTargetSchema.extend({
+  text: z.string().max(4000).optional(),
+  clearFirst: z.boolean().default(false),
+  deleteCount: z.number().int().min(0).max(500).default(0),
+  keycode: z
+    .union([z.number().int().positive(), z.string().min(1).max(48)])
+    .optional(),
+  metaState: z.number().int().min(0).default(0),
+  editorAction: AndroidImeEditorActionSchema.optional(),
+  autoSwitch: z.boolean().default(true),
+  restoreAfter: z.boolean().default(false),
+})
+
+export const AndroidImeActionResponseSchema = z.object({
+  message: z.string(),
+  switched: z.boolean(),
+  restored: z.boolean(),
+  status: AndroidImeStatusSchema,
+})
+
+export type AndroidImeEditorAction = z.infer<
+  typeof AndroidImeEditorActionSchema
+>
+export type AndroidImeStatus = z.infer<typeof AndroidImeStatusSchema>
+export type AndroidImeStatusQuery = z.infer<typeof AndroidImeStatusQuerySchema>
+export type AndroidImeSwitchBody = z.infer<typeof AndroidImeSwitchBodySchema>
+export type AndroidImeInputBody = z.infer<typeof AndroidImeInputBodySchema>
+export type AndroidImeActionResponse = z.infer<
+  typeof AndroidImeActionResponseSchema
+>
+
 export type AndroidQuickActionRunsResponse = z.infer<
   typeof AndroidQuickActionRunsResponseSchema
 >

@@ -10,6 +10,8 @@ import type {
   AndroidAdbTransferBody,
   AndroidAvdActionBody,
   AndroidAvdCreateBody,
+  AndroidImeInputBody,
+  AndroidImeSwitchBody,
   AndroidQuickActionUpsertBody,
   AndroidRedroidActionBody,
   AndroidRedroidRestartPolicyBody,
@@ -36,6 +38,7 @@ import {
   fetchAndroidAdbPackages,
   fetchAndroidAvdLogs,
   fetchAndroidAvds,
+  fetchAndroidImeStatus,
   fetchAndroidOverview,
   fetchAndroidQuickActionRuns,
   fetchAndroidQuickActions,
@@ -52,9 +55,11 @@ import {
   installAndroidAdbApk,
   runAndroidAdbShell,
   runAndroidQuickAction,
+  sendAndroidImeInput,
   startAndroidRedroidContainer,
   startAndroidScrcpy,
   stopAndroidScrcpy,
+  switchAndroidIme,
   transferAndroidAdbFile,
   uninstallAndroidAdbPackagesBatch,
   updateAndroidQuickAction,
@@ -87,6 +92,8 @@ export const androidKeys = {
     hostId
       ? (["android", "scrcpy", "logs", target, hostId] as const)
       : (["android", "scrcpy", "logs", target] as const),
+  imeStatus: (serial?: string | null, hostId?: string) =>
+    ["android", "ime", "status", hostId ?? "active", serial ?? "self"] as const,
   avds: ["android", "avds"] as const,
   avdLogs: (name: string) => ["android", "avds", "logs", name] as const,
   redroid: ["android", "redroid"] as const,
@@ -581,3 +588,46 @@ export const useAndroidColimaContainerLogs = (
     staleTime: 0,
     retry: false,
   })
+
+export const useAndroidImeStatus = (
+  serial?: string | null,
+  hostId?: string,
+  enabled = true
+) =>
+  useQuery({
+    queryKey: androidKeys.imeStatus(serial, hostId),
+    queryFn: () => fetchAndroidImeStatus(serial ? { serial } : {}, hostId),
+    enabled,
+    staleTime: 3_000,
+    retry: false,
+  })
+
+export const useSwitchAndroidIme = (
+  serial?: string | null,
+  hostId?: string
+) => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: AndroidImeSwitchBody) => switchAndroidIme(body, hostId),
+    onSuccess: (res) => {
+      toast.success(res.message)
+      qc.setQueryData(androidKeys.imeStatus(serial, hostId), res.status)
+    },
+    onError: (err) => toast.error(describeError(err)),
+  })
+}
+
+export const useSendAndroidImeInput = (
+  serial?: string | null,
+  hostId?: string
+) => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: AndroidImeInputBody) =>
+      sendAndroidImeInput(body, hostId),
+    onSuccess: (res) => {
+      qc.setQueryData(androidKeys.imeStatus(serial, hostId), res.status)
+    },
+    onError: (err) => toast.error(describeError(err)),
+  })
+}

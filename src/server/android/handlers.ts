@@ -30,6 +30,11 @@ import {
 } from "./adb-service"
 import { readAdbDeviceFingerprint } from "./fingerprint-service"
 import {
+  readAndroidImeStatus,
+  sendAndroidImeInput,
+  switchAndroidIme,
+} from "./ime-service"
+import {
   launchScrcpySession,
   readScrcpyLogs,
   readScrcpyStatus,
@@ -359,6 +364,30 @@ export const createAndroidApp = () =>
       const { id } = c.req.valid("param")
       try {
         return c.json({ run: triggerQuickAction(id) }, 202)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(androidRoutes.getAndroidAgentImeStatus, async (c) => {
+      const query = c.req.valid("query")
+      try {
+        return c.json(await readAndroidImeStatus(query), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(androidRoutes.switchAndroidAgentIme, async (c) => {
+      const body = c.req.valid("json")
+      try {
+        return c.json(await switchAndroidIme(body), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(androidRoutes.sendAndroidAgentImeInput, async (c) => {
+      const body = c.req.valid("json")
+      try {
+        return c.json(await sendAndroidImeInput(body), 200)
       } catch (error) {
         return respondPublicError(c, error)
       }
