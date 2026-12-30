@@ -1,14 +1,23 @@
 import { createAssistantModelRuntime } from "@server/ai-assistant/model-runtime"
 import { getAiPersona } from "@server/ai-personas/store"
 import { PublicOperationError } from "@server/common/public-error"
+import { fetchHostWithRelay } from "@server/hosts/relay"
+import type { HostStore } from "@server/hosts/store"
+import { getLinuxQqStore } from "@server/linux-qq/store"
+import { getNapcatStore } from "@server/napcat/store"
 import type {
   AiPersona,
+  AiPersonaList,
   GroupStageLine,
   GroupStageLineTrigger,
   GroupStagePacing,
   GroupStageScene,
   GroupStageSlot,
+  LinuxQqInstancesResponse,
+  NapcatSettings,
 } from "@shared/api-contract"
+import { ApiPath } from "@shared/api-path"
+import { buildProxyTargetUrl, LOCAL_HOST_ID } from "@shared/hosts"
 import { getSlotSpeakerLabel } from "./store"
 
 const AI_TIMEOUT_MS = 90_000
@@ -28,21 +37,138 @@ export type CompiledScriptDraft = {
   note: string
 }
 
+const fetchRemoteJson = async <T>(
+  hostStore: HostStore,
+  hostId: string,
+  hostLabel: string,
+  path: string
+): Promise<T> => {
+  const host = hostStore.getRemoteHostById(hostId)
+  if (!host) {
+    throw new PublicOperationError(
+      404,
+      `目标主机不存在：${hostLabel} (${hostId})`
+    )
+  }
+  const targetUrl = buildProxyTargetUrl(host.host, host.port, path)
+  const { response } = await fetchHostWithRelay(hostStore, targetUrl, {
+    method: "GET",
+    timeoutMs: 10_000,
+  })
+  if (!response.ok) {
+    throw new PublicOperationError(
+      500,
+      `读取 ${hostLabel} 角色配置失败（HTTP ${response.status}）`
+    )
+  }
+  return (await response.json()) as T
+}
+
+export const resolveSlotPersonas = async (
+  slots: GroupStageSlot[],
+  hostStore: HostStore
+): Promise<Map<string, AiPersona | null>> => {
+  const result = new Map<string, AiPersona | null>()
+  const remotePersonasCache = new Map<string, Map<string, AiPersona>>()
+  const remoteLinuxQqCache = new Map<string, Map<string, string>>()
+
+  const getRemotePersonaMap = async (
+    hostId: string,
+    hostLabel: string
+  ): Promise<Map<string, AiPersona>> => {
+    const cached = remotePersonasCache.get(hostId)
+    if (cached) return cached
+    const data = await fetchRemoteJson<AiPersonaList>(
+      hostStore,
+      hostId,
+      hostLabel,
+      ApiPath.aiPersonas
+    )
+    const map = new Map(data.personas.map((persona) => [persona.id, persona]))
+    remotePersonasCache.set(hostId, map)
+    return map
+  }
+
+  const getRemoteLinuxQqPersonaMap = async (
+    hostId: string,
+    hostLabel: string
+  ): Promise<Map<string, string>> => {
+    const cached = remoteLinuxQqCache.get(hostId)
+    if (cached) return cached
+    const data = await fetchRemoteJson<LinuxQqInstancesResponse>(
+      hostStore,
+      hostId,
+      hostLabel,
+      ApiPath.linuxQqInstances
+    )
+    const map = new Map(
+      data.instances.map((inst) => [inst.name, inst.aiPersonaId.trim()])
+    )
+    remoteLinuxQqCache.set(hostId, map)
+    return map
+  }
+
+  for (const slot of slots) {
+    if (slot.kind === "android") {
+      result.set(slot.id, null)
+      continue
+    }
+
+    if (slot.hostId === LOCAL_HOST_ID) {
+      const personaId =
+        slot.kind === "linux-qq"
+          ? getLinuxQqStore().getMeta(slot.instanceName).aiPersonaId.trim()
+          : getNapcatStore().getSettings(slot.instanceName).aiPersonaId.trim()
+      result.set(slot.id, personaId ? getAiPersona(personaId) : null)
+      continue
+    }
+
+    let personaId = ""
+    if (slot.kind === "linux-qq") {
+      const map = await getRemoteLinuxQqPersonaMap(slot.hostId, slot.hostLabel)
+      personaId = map.get(slot.instanceName) ?? ""
+    } else {
+      const settings = await fetchRemoteJson<NapcatSettings>(
+        hostStore,
+        slot.hostId,
+        slot.hostLabel,
+        `${ApiPath.napcatSettings}?instance=${encodeURIComponent(slot.instanceName)}`
+      )
+      personaId = settings.aiPersonaId.trim()
+    }
+
+    if (!personaId) {
+      result.set(slot.id, null)
+      continue
+    }
+    const personaMap = await getRemotePersonaMap(slot.hostId, slot.hostLabel)
+    result.set(slot.id, personaMap.get(personaId) ?? null)
+  }
+
+  return result
+}
+
 export const buildCompilerPrompts = ({
   scene,
   existingLines,
   mode,
-  lookupPersona = getAiPersona,
+  personaBySlotId,
 }: {
   scene: GroupStageScene
   existingLines: GroupStageLine[]
   mode: "replace" | "append"
-  lookupPersona?: (personaId: string) => AiPersona | null
+  personaBySlotId?: ReadonlyMap<
+    string,
+    Pick<
+      AiPersona,
+      "name" | "badge" | "tagline" | "catchphrases" | "stylePrompt"
+    > | null
+  >
 }): { systemPrompt: string; userPrompt: string } => {
   const range = PACING_RANGE[scene.pacing]
   const castDescriptions = scene.slots.map((slot, index) => {
     const label = getSlotSpeakerLabel(slot)
-    const persona = slot.personaId ? lookupPersona(slot.personaId) : null
+    const persona = personaBySlotId?.get(slot.id) ?? null
     const kindLabel =
       slot.kind === "napcat"
         ? "QQ机器人"
@@ -217,10 +343,12 @@ export const compileGroupStageLines = async ({
   scene,
   existingLines,
   mode,
+  hostStore,
 }: {
   scene: GroupStageScene
   existingLines: GroupStageLine[]
   mode: "replace" | "append"
+  hostStore: HostStore
 }): Promise<CompiledScriptDraft[]> => {
   if (scene.slots.length === 0) {
     throw new PublicOperationError(
@@ -238,10 +366,12 @@ export const compileGroupStageLines = async ({
     throw new PublicOperationError(409, "请先填写参考素材或氛围要求")
   }
 
+  const personaBySlotId = await resolveSlotPersonas(scene.slots, hostStore)
   const { systemPrompt, userPrompt } = buildCompilerPrompts({
     scene,
     existingLines,
     mode,
+    personaBySlotId,
   })
 
   const controller = new AbortController()

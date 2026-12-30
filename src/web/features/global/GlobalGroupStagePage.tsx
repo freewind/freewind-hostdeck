@@ -42,8 +42,14 @@ import {
   type GroupStageSlot,
   isLinuxQqContainer,
   isNapcatContainer,
+  type LinuxQqInstance,
 } from "@shared/api-contract"
-import { fetchDockerContainers } from "@shared/client-api"
+import {
+  fetchAiPersonasForHost,
+  fetchDockerContainers,
+  fetchLinuxQqInstances,
+  fetchNapcatSettings,
+} from "@shared/client-api"
 import { describeError } from "@shared/format"
 import { buildHostFeatureHref, LOCAL_HOST_ID } from "@shared/hosts"
 import { useQueries, useQueryClient } from "@tanstack/react-query"
@@ -55,7 +61,9 @@ import {
 import { dockerKeys } from "@web/features/docker/queries"
 import { useHostsQuery, useHostsStatusQuery } from "@web/features/hosts/queries"
 import { LinuxQqPanel } from "@web/features/linux-qq/LinuxQqPanel"
+import { linuxQqKeys } from "@web/features/linux-qq/queries"
 import { NapcatInstanceColumn } from "@web/features/napcat/NapcatInstanceColumn"
+import { napcatKeys } from "@web/features/napcat/queries"
 import {
   AlertTriangle,
   Bot,
@@ -70,11 +78,13 @@ import {
   Trash2,
 } from "lucide-react"
 import { useMemo, useState } from "react"
-import { GroupStageScriptPanel } from "./GroupStageScriptPanel"
+import {
+  type GroupStageBoundPersona,
+  GroupStageScriptPanel,
+} from "./GroupStageScriptPanel"
 import {
   useCreateGroupStageScene,
   useDeleteGroupStageScene,
-  useGroupStagePersonas,
   useGroupStageScene,
   useGroupStageScenes,
   useUpdateGroupStageScene,
@@ -103,15 +113,19 @@ const readStoredSlots = (): GroupStageSlot[] => {
             (item as { kind?: unknown }).kind === "android" ||
             (item as { kind?: unknown }).kind === "linux-qq")
       )
-      .map((item) => ({
-        ...(item as GroupStageSlot),
-        personaId: typeof item.personaId === "string" ? item.personaId : "",
-        roleHint: typeof item.roleHint === "string" ? item.roleHint : "",
-        targetIdOverride:
-          typeof item.targetIdOverride === "string"
-            ? item.targetIdOverride
-            : "",
-      }))
+      .map((item) => {
+        const { personaId: _ignored, ...rest } = item as GroupStageSlot & {
+          personaId?: unknown
+        }
+        return {
+          ...rest,
+          roleHint: typeof item.roleHint === "string" ? item.roleHint : "",
+          targetIdOverride:
+            typeof item.targetIdOverride === "string"
+              ? item.targetIdOverride
+              : "",
+        }
+      })
   } catch {
     return []
   }
@@ -209,7 +223,6 @@ export const GlobalGroupStagePage = () => {
   const hostsStatusQuery = useHostsStatusQuery(true)
   const androidStatusQuery = useAndroidQqStatus()
   const scenesQuery = useGroupStageScenes()
-  const personasQuery = useGroupStagePersonas(true)
 
   const [localSlots, setLocalSlots] =
     useState<GroupStageSlot[]>(readStoredSlots)
@@ -248,16 +261,171 @@ export const GlobalGroupStagePage = () => {
     )
   }, [activeDetail])
 
-  const personaById = useMemo(
-    () =>
-      new Map(
-        (personasQuery.data?.personas ?? []).map((persona) => [
-          persona.id,
-          persona,
-        ])
-      ),
-    [personasQuery.data?.personas]
+  // 从每个 QQ 实例所在主机读取其自身绑定的 AI 角色，不在编排台重复绑定
+  const slotHostIds = useMemo(() => {
+    const ids = new Set<string>()
+    for (const slot of slots) {
+      if (slot.kind === "napcat" || slot.kind === "linux-qq") {
+        ids.add(slot.hostId)
+      }
+    }
+    return [...ids]
+  }, [slots])
+
+  const linuxQqHostIds = useMemo(() => {
+    const ids = new Set<string>()
+    for (const slot of slots) {
+      if (slot.kind === "linux-qq") ids.add(slot.hostId)
+    }
+    return [...ids]
+  }, [slots])
+
+  const napcatSlots = useMemo(
+    () => slots.filter((slot) => slot.kind === "napcat"),
+    [slots]
   )
+
+  const slotPersonaListQueries = useQueries({
+    queries: slotHostIds.map((hostId) => ({
+      queryKey: napcatKeys.aiPersonas(hostId),
+      queryFn: () => fetchAiPersonasForHost(hostId),
+      staleTime: 15_000,
+      retry: false,
+    })),
+  })
+
+  const slotLinuxQqQueries = useQueries({
+    queries: linuxQqHostIds.map((hostId) => ({
+      queryKey: linuxQqKeys.instances(hostId),
+      queryFn: () => fetchLinuxQqInstances(hostId),
+      staleTime: 10_000,
+      retry: false,
+    })),
+  })
+
+  const slotNapcatSettingsQueries = useQueries({
+    queries: napcatSlots.map((slot) => ({
+      queryKey: napcatKeys.settings(slot.instanceName, slot.hostId),
+      queryFn: () => fetchNapcatSettings(slot.instanceName, slot.hostId),
+      staleTime: 15_000,
+      retry: false,
+    })),
+  })
+
+  const linuxQqInstanceBySlotId = useMemo(() => {
+    const byHost = new Map<string, Map<string, LinuxQqInstance>>()
+    linuxQqHostIds.forEach((hostId, idx) => {
+      const list = slotLinuxQqQueries[idx]?.data?.instances
+      if (!list) return
+      byHost.set(hostId, new Map(list.map((inst) => [inst.name, inst])))
+    })
+    const map = new Map<string, LinuxQqInstance>()
+    for (const slot of slots) {
+      if (slot.kind !== "linux-qq") continue
+      const inst = byHost.get(slot.hostId)?.get(slot.instanceName)
+      if (inst) map.set(slot.id, inst)
+    }
+    return map
+  }, [linuxQqHostIds, slotLinuxQqQueries, slots])
+
+  const boundPersonaBySlotId = useMemo(() => {
+    const personaQueryByHost = new Map<
+      string,
+      (typeof slotPersonaListQueries)[number]
+    >()
+    slotHostIds.forEach((hostId, idx) => {
+      const q = slotPersonaListQueries[idx]
+      if (q) personaQueryByHost.set(hostId, q)
+    })
+
+    const linuxQqQueryByHost = new Map<
+      string,
+      (typeof slotLinuxQqQueries)[number]
+    >()
+    linuxQqHostIds.forEach((hostId, idx) => {
+      const q = slotLinuxQqQueries[idx]
+      if (q) linuxQqQueryByHost.set(hostId, q)
+    })
+
+    const napcatQueryBySlot = new Map<
+      string,
+      (typeof slotNapcatSettingsQueries)[number]
+    >()
+    napcatSlots.forEach((slot, idx) => {
+      const q = slotNapcatSettingsQueries[idx]
+      if (q) napcatQueryBySlot.set(slot.id, q)
+    })
+
+    const map = new Map<string, GroupStageBoundPersona>()
+    for (const slot of slots) {
+      if (slot.kind === "android") {
+        map.set(slot.id, { status: "unsupported" })
+        continue
+      }
+
+      const personaQuery = personaQueryByHost.get(slot.hostId)
+      const sourceQuery =
+        slot.kind === "linux-qq"
+          ? linuxQqQueryByHost.get(slot.hostId)
+          : napcatQueryBySlot.get(slot.id)
+
+      if (sourceQuery?.isError) {
+        map.set(slot.id, {
+          status: "error",
+          message: describeError(sourceQuery.error),
+        })
+        continue
+      }
+      if (!sourceQuery?.data) {
+        map.set(slot.id, { status: "loading" })
+        continue
+      }
+
+      const rawPersonaId =
+        slot.kind === "linux-qq"
+          ? (linuxQqInstanceBySlotId.get(slot.id)?.aiPersonaId ?? "")
+          : (napcatQueryBySlot.get(slot.id)?.data?.aiPersonaId ?? "")
+      const personaId = rawPersonaId.trim()
+      if (!personaId) {
+        map.set(slot.id, { status: "none" })
+        continue
+      }
+
+      if (personaQuery?.isError) {
+        map.set(slot.id, {
+          status: "error",
+          message: describeError(personaQuery.error),
+        })
+        continue
+      }
+      if (!personaQuery?.data) {
+        map.set(slot.id, { status: "loading" })
+        continue
+      }
+
+      const matched = personaQuery.data.personas.find((p) => p.id === personaId)
+      if (!matched) {
+        map.set(slot.id, { status: "missing", personaId })
+        continue
+      }
+      map.set(slot.id, {
+        status: "bound",
+        personaId,
+        name: matched.name,
+        badge: matched.badge,
+      })
+    }
+    return map
+  }, [
+    slotHostIds,
+    slotPersonaListQueries,
+    linuxQqHostIds,
+    slotLinuxQqQueries,
+    napcatSlots,
+    slotNapcatSettingsQueries,
+    slots,
+    linuxQqInstanceBySlotId,
+  ])
 
   const applySlots = (nextSlots: GroupStageSlot[]) => {
     persistSlots(nextSlots)
@@ -471,7 +639,6 @@ export const GlobalGroupStagePage = () => {
         displayName: inst.displayName,
         state: inst.state,
         webUiUrl: inst.webUiUrl,
-        personaId: "",
         roleHint: "",
         targetIdOverride: "",
       },
@@ -499,7 +666,6 @@ export const GlobalGroupStagePage = () => {
         instanceName: inst.name,
         displayName: inst.displayName,
         state: inst.state,
-        personaId: "",
         roleHint: "",
         targetIdOverride: "",
       },
@@ -523,7 +689,6 @@ export const GlobalGroupStagePage = () => {
         displayName: device.displayName,
         hostId: device.hostId,
         hostLabel: device.hostLabel,
-        personaId: "",
         roleHint: "",
         targetIdOverride: "",
       },
@@ -553,14 +718,14 @@ export const GlobalGroupStagePage = () => {
   }
 
   const renderSlotHeaderBadges = (slot: GroupStageSlot) => {
-    const persona = slot.personaId ? personaById.get(slot.personaId) : null
+    const bound = boundPersonaBySlotId.get(slot.id)
     const isSpeaking = activeRunLine?.slotId === slot.id
     return (
       <>
-        {persona ? (
+        {bound?.status === "bound" ? (
           <Badge variant="secondary" className="max-w-full truncate">
             <Sparkles className="size-3 shrink-0" />
-            <span className="truncate">{persona.name}</span>
+            <span className="truncate">{bound.name}</span>
           </Badge>
         ) : null}
         {isSpeaking ? (
@@ -1091,6 +1256,7 @@ export const GlobalGroupStagePage = () => {
             <GroupStageScriptPanel
               key={activeDetail.scene.id}
               detail={activeDetail}
+              boundPersonaBySlotId={boundPersonaBySlotId}
               onSlotsChange={applySlots}
               className={
                 layoutMode === "script"
@@ -1200,6 +1366,7 @@ export const GlobalGroupStagePage = () => {
                       hostId={slot.hostId}
                       hostLabel={slot.hostLabel}
                       instance={{
+                        ...(linuxQqInstanceBySlotId.get(slot.id) ?? {}),
                         name: slot.instanceName,
                         displayName: slot.displayName,
                         state: slot.state ?? "unknown",

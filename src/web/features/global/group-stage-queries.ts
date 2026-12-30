@@ -12,7 +12,6 @@ import {
   createGroupStageScene,
   deleteGroupStageLine,
   deleteGroupStageScene,
-  fetchAiPersonasForHost,
   fetchGroupStageScene,
   fetchGroupStageScenes,
   fetchPiModelsForHost,
@@ -35,7 +34,6 @@ export const groupStageKeys = {
   all: ["group-stage"] as const,
   scenes: ["group-stage", "scenes"] as const,
   scene: (sceneId: string) => ["group-stage", "scene", sceneId] as const,
-  localPersonas: ["group-stage", "local-personas"] as const,
   localPiModels: ["group-stage", "local-pi-models"] as const,
 }
 
@@ -56,14 +54,6 @@ export const useGroupStageScene = (sceneId: string | null) =>
       const status = query.state.data?.run.status
       return status === "running" ? 1_000 : false
     },
-  })
-
-export const useGroupStagePersonas = (enabled = true) =>
-  useQuery({
-    queryKey: groupStageKeys.localPersonas,
-    queryFn: () => fetchAiPersonasForHost(LOCAL_HOST_ID),
-    enabled,
-    staleTime: 15_000,
   })
 
 export const useGroupStagePiModels = (enabled = true) =>

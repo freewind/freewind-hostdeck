@@ -26,7 +26,6 @@ const sampleSlots: GroupStageSlot[] = [
     displayName: "糖有点多",
     state: "running",
     webUiUrl: null,
-    personaId: "",
     roleHint: "开场抛话题",
     targetIdOverride: "",
   },
@@ -37,7 +36,6 @@ const sampleSlots: GroupStageSlot[] = [
     displayName: "Xiaomi MI 6",
     hostId: "host-mi6",
     hostLabel: "Xiaomi MI 6 · 真机",
-    personaId: "",
     roleHint: "捧哏",
     targetIdOverride: "",
   },
@@ -113,7 +111,6 @@ describe("group-stage store & compiler", () => {
       instanceName: "linux-qq-2",
       displayName: "糖有点多",
       state: "running",
-      personaId: "",
       roleHint: "接话",
       targetIdOverride: "Freewind",
     }
@@ -132,7 +129,6 @@ describe("group-stage store & compiler", () => {
       scene,
       existingLines: [],
       mode: "replace",
-      lookupPersona: () => null,
     })
     expect(userPrompt).toContain("类型=Linux QQ")
     expect(userPrompt).toContain('slotId="linux-qq:host-e3:linux-qq-2"')
@@ -179,9 +175,21 @@ describe("group-stage store & compiler", () => {
       scene,
       existingLines: [],
       mode: "replace",
-      lookupPersona: () => null,
+      personaBySlotId: new Map([
+        [
+          sampleSlots[0].id,
+          {
+            name: "毒舌程序员",
+            badge: "吐槽役",
+            tagline: "直白爱吐槽",
+            catchphrases: ["离谱"],
+            stylePrompt: "说话短平快，喜欢吐槽过度设计。",
+          },
+        ],
+      ]),
     })
     expect(userPrompt).toContain("开场抛话题")
+    expect(userPrompt).toContain("人设=毒舌程序员（吐槽役）")
     expect(userPrompt).toContain("聊今天 AI 更新")
     expect(userPrompt).toContain("自然别像广告")
   })

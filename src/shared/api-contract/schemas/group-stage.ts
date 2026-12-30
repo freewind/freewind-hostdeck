@@ -37,7 +37,6 @@ export const GroupStageNapcatSlotSchema = z.object({
   displayName: z.string().nullable().default(null),
   state: z.string().nullable().default(null),
   webUiUrl: z.string().nullable().default(null),
-  personaId: z.string().max(64).default(""),
   roleHint: z.string().max(200).default(""),
   targetIdOverride: z.string().max(32).default(""),
 })
@@ -49,7 +48,6 @@ export const GroupStageAndroidSlotSchema = z.object({
   displayName: z.string().min(1).max(100),
   hostId: z.string().nullable().default(null),
   hostLabel: z.string().min(1).max(100),
-  personaId: z.string().max(64).default(""),
   roleHint: z.string().max(200).default(""),
   targetIdOverride: z.string().max(32).default(""),
 })
@@ -63,7 +61,6 @@ export const GroupStageLinuxQqSlotSchema = z.object({
   instanceName: z.string().min(1).max(64),
   displayName: z.string().nullable().default(null),
   state: z.string().nullable().default(null),
-  personaId: z.string().max(64).default(""),
   roleHint: z.string().max(200).default(""),
   targetIdOverride: z.string().max(120).default(""),
 })

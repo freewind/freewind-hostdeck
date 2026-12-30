@@ -114,6 +114,7 @@ export const createGroupStageApp = (
           scene,
           existingLines,
           mode: body.mode,
+          hostStore,
         })
         store.replaceOrAppendCompiledLines(sceneId, body.mode, drafts)
         return c.json(buildDetail(sceneId), 200)

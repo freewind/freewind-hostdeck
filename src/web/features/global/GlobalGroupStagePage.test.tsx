@@ -3,11 +3,13 @@ import type {
   AiPersonaList,
   AndroidQqStatusResponse,
   DockerContainersResponse,
+  GroupStageSceneDetail,
   GroupStageScenesResponse,
   HostsOverviewResponse,
   HostsStatusResponse,
   LinuxQqHistoryQuery,
   LinuxQqHistoryResponse,
+  LinuxQqInstancesResponse,
   LinuxQqSessionsResponse,
   NapcatSettings,
   NapcatStatusResponse,
@@ -28,6 +30,8 @@ const mockFetchHosts = vi.fn<() => Promise<HostsOverviewResponse>>()
 const mockFetchHostsStatus = vi.fn<() => Promise<HostsStatusResponse>>()
 const mockFetchDockerContainers =
   vi.fn<(hostId?: string) => Promise<DockerContainersResponse>>()
+const mockFetchLinuxQqInstances =
+  vi.fn<(hostId?: string) => Promise<LinuxQqInstancesResponse>>()
 const mockFetchLinuxQqSessions =
   vi.fn<(name: string, hostId?: string) => Promise<LinuxQqSessionsResponse>>()
 const mockFetchLinuxQqHistory =
@@ -46,6 +50,8 @@ const mockFetchAndroidQqStatus =
   vi.fn<(serial?: string) => Promise<AndroidQqStatusResponse>>()
 const mockFetchGroupStageScenes =
   vi.fn<() => Promise<GroupStageScenesResponse>>()
+const mockFetchGroupStageScene =
+  vi.fn<(sceneId: string) => Promise<GroupStageSceneDetail>>()
 const mockFetchAiPersonasForHost =
   vi.fn<(hostId?: string) => Promise<AiPersonaList>>()
 
@@ -57,6 +63,8 @@ vi.mock("@shared/client-api", async (importOriginal) => {
     fetchHostsStatus: () => mockFetchHostsStatus(),
     fetchDockerContainers: (hostId?: string) =>
       mockFetchDockerContainers(hostId),
+    fetchLinuxQqInstances: (hostId?: string) =>
+      mockFetchLinuxQqInstances(hostId),
     fetchLinuxQqSessions: (name: string, hostId?: string) =>
       mockFetchLinuxQqSessions(name, hostId),
     fetchLinuxQqHistory: (
@@ -70,6 +78,8 @@ vi.mock("@shared/client-api", async (importOriginal) => {
       mockFetchNapcatSettings(instance, hostId),
     fetchAndroidQqStatus: (serial?: string) => mockFetchAndroidQqStatus(serial),
     fetchGroupStageScenes: () => mockFetchGroupStageScenes(),
+    fetchGroupStageScene: (sceneId: string) =>
+      mockFetchGroupStageScene(sceneId),
     fetchAiPersonasForHost: (hostId?: string) =>
       mockFetchAiPersonasForHost(hostId),
   }
@@ -261,6 +271,35 @@ beforeEach(() => {
   }))
   mockFetchGroupStageScenes.mockResolvedValue({ scenes: [] })
   mockFetchAiPersonasForHost.mockResolvedValue({ personas: [] })
+  mockFetchLinuxQqInstances.mockResolvedValue({
+    sampledAt: Date.now(),
+    imageName: "freewind/linux-qq:latest",
+    imageReady: true,
+    instances: [
+      {
+        name: "linux-qq-2",
+        displayName: "官方 QQ 2",
+        image: "freewind/linux-qq:latest",
+        state: "running",
+        statusText: "Up 2 hours",
+        cpuPercent: "1.2%",
+        memoryUsage: "200MiB / 512MiB",
+        vncPort: 5902,
+        hostname: "linux-qq-2",
+        restartPolicy: "always",
+        geometry: "1024x768",
+        memoryLimit: "768m",
+        proxyUrl: null,
+        instanceDir: null,
+        machineId: null,
+        aiPersonaId: "",
+        aiProviderId: "",
+        aiModelId: "",
+        aiThinkingLevel: "",
+        notes: "",
+      },
+    ],
+  })
   mockFetchLinuxQqSessions.mockResolvedValue({
     sampledAt: Date.now(),
     stage: "main",
@@ -395,5 +434,183 @@ describe("GlobalGroupStagePage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "移除 e3 napcat-2" }))
     expect(screen.getByText("2 个分栏")).toBeTruthy()
+  })
+
+  it("不在编排台重复绑定 AI 角色，而是只读展示各 QQ 实例自身绑定的角色", async () => {
+    mockFetchAiPersonasForHost.mockImplementation(async (hostId) => {
+      if (hostId === "host-e3") {
+        return {
+          personas: [
+            {
+              id: "persona-late-wind",
+              name: "晚风",
+              shortName: "晚",
+              avatarColor: "#3b82f6",
+              badge: "主聊",
+              origin: "both",
+              tagline: "",
+              gender: "男",
+              age: 28,
+              city: "杭州",
+              occupation: "工程师",
+              privacyStyle: "",
+              stylePrompt: "自然聊天",
+              antiBaitHint: "",
+              inlineFaceHint: "",
+              known: [],
+              blindSpots: [],
+              strengths: [],
+              hobbies: [],
+              catchphrases: [],
+              keywords: [],
+              examples: [],
+              sourceNames: [],
+              sourceAccounts: [],
+              hourlyWeights: Array.from({ length: 24 }, () => 50),
+              peakHours: "09:00-22:00",
+              medianLen: 12,
+              burstProb: 0.2,
+              quoteProb: 0.2,
+              stickerProb: 0.1,
+              useInlineFaces: false,
+              allowPeriod: false,
+              defaultMood: "正常",
+              createdAt: 1,
+              updatedAt: 1,
+            },
+          ],
+        }
+      }
+      return { personas: [] }
+    })
+    mockFetchLinuxQqInstances.mockResolvedValue({
+      sampledAt: Date.now(),
+      imageName: "freewind/linux-qq:latest",
+      imageReady: true,
+      instances: [
+        {
+          name: "linux-qq-2",
+          displayName: "官方 QQ 2",
+          image: "freewind/linux-qq:latest",
+          state: "running",
+          statusText: "Up 2 hours",
+          cpuPercent: "1.2%",
+          memoryUsage: "200MiB / 512MiB",
+          vncPort: 5902,
+          hostname: "linux-qq-2",
+          restartPolicy: "always",
+          geometry: "1024x768",
+          memoryLimit: "768m",
+          proxyUrl: null,
+          instanceDir: null,
+          machineId: null,
+          aiPersonaId: "persona-late-wind",
+          aiProviderId: "",
+          aiModelId: "",
+          aiThinkingLevel: "",
+          notes: "",
+        },
+      ],
+    })
+    mockFetchGroupStageScenes.mockResolvedValue({
+      scenes: [
+        {
+          id: "scene-1",
+          name: "测试场景",
+          targetGroupId: "",
+          targetGroupName: "Freewind",
+          rawMaterial: "",
+          styleNotes: "",
+          pacing: "normal",
+          targetTurns: 10,
+          providerId: "",
+          modelId: "",
+          thinkingLevel: "",
+          slots: [
+            {
+              id: "linux-qq:host-e3:linux-qq-2",
+              kind: "linux-qq",
+              hostId: "host-e3",
+              hostLabel: "e3",
+              hostAddress: "192.168.1.123",
+              instanceName: "linux-qq-2",
+              displayName: "官方 QQ 2",
+              state: "running",
+              roleHint: "",
+              targetIdOverride: "",
+            },
+          ],
+          createdAt: 1,
+          updatedAt: 1,
+          lineCount: 0,
+          sentCount: 0,
+          runStatus: "idle",
+        },
+      ],
+    })
+    mockFetchGroupStageScene.mockResolvedValue({
+      scene: {
+        id: "scene-1",
+        name: "测试场景",
+        targetGroupId: "",
+        targetGroupName: "Freewind",
+        rawMaterial: "",
+        styleNotes: "",
+        pacing: "normal",
+        targetTurns: 10,
+        providerId: "",
+        modelId: "",
+        thinkingLevel: "",
+        slots: [
+          {
+            id: "linux-qq:host-e3:linux-qq-2",
+            kind: "linux-qq",
+            hostId: "host-e3",
+            hostLabel: "e3",
+            hostAddress: "192.168.1.123",
+            instanceName: "linux-qq-2",
+            displayName: "官方 QQ 2",
+            state: "running",
+            roleHint: "",
+            targetIdOverride: "",
+          },
+        ],
+        createdAt: 1,
+        updatedAt: 1,
+      },
+      lines: [],
+      run: {
+        status: "idle",
+        dryRun: false,
+        activeLineId: null,
+        nextSendAt: null,
+        startedAt: null,
+        finishedAt: null,
+        error: null,
+        logs: [],
+      },
+    })
+
+    const qc = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+
+    render(
+      <QueryClientProvider client={qc}>
+        <GlobalGroupStagePage />
+      </QueryClientProvider>
+    )
+
+    await waitFor(() => {
+      expect(mockFetchLinuxQqInstances).toHaveBeenCalledWith("host-e3")
+      expect(mockFetchAiPersonasForHost).toHaveBeenCalledWith("host-e3")
+      expect(screen.getByText("晚风 · 主聊")).toBeTruthy()
+      expect(screen.getByText("晚风")).toBeTruthy()
+    })
+    expect(screen.queryByRole("combobox", { name: /关联 AI 角色/ })).toBeNull()
+    expect(screen.queryByText("不绑定 AI 角色")).toBeNull()
+    expect(
+      screen.getByRole("link", { name: "去调整" }).getAttribute("href")
+    ).toBe("/?host=host-e3&feature=linux-qq")
   })
 })

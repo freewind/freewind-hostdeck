@@ -24,12 +24,14 @@ import type {
   GroupStageSceneDetail,
   GroupStageSlot,
 } from "@shared/api-contract"
+import { buildHostFeatureHref } from "@shared/hosts"
 import { useQuery } from "@tanstack/react-query"
 import {
   ArrowDown,
   ArrowUp,
   Bot,
   Clock,
+  ExternalLink,
   Hand,
   Loader2,
   Monitor,
@@ -51,7 +53,6 @@ import {
   useAddGroupStageLine,
   useCompileGroupStageScript,
   useDeleteGroupStageLine,
-  useGroupStagePersonas,
   useGroupStagePiModels,
   useGroupStageRunControls,
   useReorderGroupStageLines,
@@ -92,14 +93,34 @@ const formatLogTime = (ts: number): string =>
 
 type ScriptTab = "material" | "timeline" | "logs"
 
+export type GroupStageBoundPersona =
+  | { status: "unsupported" }
+  | { status: "loading" }
+  | { status: "error"; message: string }
+  | { status: "none" }
+  | { status: "missing"; personaId: string }
+  | { status: "bound"; personaId: string; name: string; badge: string }
+
+const getSlotManageHref = (slot: GroupStageSlot): string | null => {
+  if (slot.kind === "linux-qq") {
+    return buildHostFeatureHref("linux-qq", slot.hostId)
+  }
+  if (slot.kind === "napcat") {
+    return buildHostFeatureHref("napcat", slot.hostId)
+  }
+  return null
+}
+
 type GroupStageScriptPanelProps = {
   detail: GroupStageSceneDetail
+  boundPersonaBySlotId: ReadonlyMap<string, GroupStageBoundPersona>
   className?: string
   onSlotsChange: (nextSlots: GroupStageSlot[]) => void
 }
 
 export const GroupStageScriptPanel = ({
   detail,
+  boundPersonaBySlotId,
   className = "",
   onSlotsChange,
 }: GroupStageScriptPanelProps) => {
@@ -124,7 +145,6 @@ export const GroupStageScriptPanel = ({
     String(scene.targetTurns)
   )
 
-  const personasQuery = useGroupStagePersonas(true)
   const piModelsQuery = useGroupStagePiModels(true)
 
   const updateScene = useUpdateGroupStageScene(sceneId)
@@ -183,9 +203,7 @@ export const GroupStageScriptPanel = ({
 
   const updateSlotField = (
     slotId: string,
-    patch: Partial<
-      Pick<GroupStageSlot, "personaId" | "roleHint" | "targetIdOverride">
-    >
+    patch: Partial<Pick<GroupStageSlot, "roleHint" | "targetIdOverride">>
   ) => {
     const nextSlots = scene.slots.map((slot) =>
       slot.id === slotId ? { ...slot, ...patch } : slot
@@ -245,8 +263,6 @@ export const GroupStageScriptPanel = ({
       note: "",
     })
   }
-
-  const personas = personasQuery.data?.personas ?? []
 
   return (
     <Card
@@ -446,47 +462,89 @@ export const GroupStageScriptPanel = ({
                 </p>
               ) : (
                 <div className="flex flex-col gap-2">
-                  {scene.slots.map((slot) => (
-                    <div
-                      key={slot.id}
-                      className="flex flex-col gap-1.5 rounded-md border bg-muted/20 p-2"
-                    >
-                      <div className="flex items-center gap-1.5 text-xs font-medium">
-                        {slot.kind === "napcat" ? (
-                          <Bot className="size-3.5 shrink-0" />
-                        ) : slot.kind === "linux-qq" ? (
-                          <Monitor className="size-3.5 shrink-0" />
-                        ) : (
-                          <Smartphone className="size-3.5 shrink-0" />
-                        )}
-                        <span className="truncate">{getSlotLabel(slot)}</span>
-                        <Badge
-                          variant="outline"
-                          className="ml-auto shrink-0 text-[10px]"
-                        >
-                          {slot.hostLabel}
-                        </Badge>
-                      </div>
-                      <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-                        <select
-                          aria-label={`${getSlotLabel(slot)} 关联 AI 角色`}
-                          className="h-8 rounded-md border bg-background px-2 text-xs"
-                          value={slot.personaId}
-                          onChange={(e) =>
-                            updateSlotField(slot.id, {
-                              personaId: e.target.value,
-                            })
-                          }
-                        >
-                          <option value="">不绑定 AI 角色</option>
-                          {personas.map((persona) => (
-                            <option key={persona.id} value={persona.id}>
-                              {persona.badge
-                                ? `${persona.name} · ${persona.badge}`
-                                : persona.name}
-                            </option>
-                          ))}
-                        </select>
+                  {scene.slots.map((slot) => {
+                    const bound = boundPersonaBySlotId.get(slot.id) ?? {
+                      status:
+                        slot.kind === "android"
+                          ? ("unsupported" as const)
+                          : ("loading" as const),
+                    }
+                    const manageHref = getSlotManageHref(slot)
+                    const label = getSlotLabel(slot)
+                    return (
+                      <div
+                        key={slot.id}
+                        className="flex flex-col gap-1.5 rounded-md border bg-muted/20 p-2"
+                      >
+                        <div className="flex items-center gap-1.5 text-xs font-medium">
+                          {slot.kind === "napcat" ? (
+                            <Bot className="size-3.5 shrink-0" />
+                          ) : slot.kind === "linux-qq" ? (
+                            <Monitor className="size-3.5 shrink-0" />
+                          ) : (
+                            <Smartphone className="size-3.5 shrink-0" />
+                          )}
+                          <span className="truncate">{label}</span>
+                          <Badge
+                            variant="outline"
+                            className="ml-auto shrink-0 text-[10px]"
+                          >
+                            {slot.hostLabel}
+                          </Badge>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                          {bound.status === "bound" ? (
+                            <Badge
+                              variant="secondary"
+                              className="max-w-full truncate"
+                            >
+                              <Sparkles className="size-3 shrink-0" />
+                              <span className="truncate">
+                                {bound.badge
+                                  ? `${bound.name} · ${bound.badge}`
+                                  : bound.name}
+                              </span>
+                            </Badge>
+                          ) : bound.status === "loading" ? (
+                            <span className="inline-flex items-center gap-1 text-muted-foreground">
+                              <Loader2 className="size-3 animate-spin" />
+                              读取角色中…
+                            </span>
+                          ) : bound.status === "error" ? (
+                            <span
+                              className="truncate text-destructive"
+                              title={bound.message}
+                            >
+                              角色读取失败
+                            </span>
+                          ) : bound.status === "missing" ? (
+                            <Badge
+                              variant="outline"
+                              className="text-destructive"
+                            >
+                              未找到角色 {bound.personaId}
+                            </Badge>
+                          ) : bound.status === "unsupported" ? (
+                            <span className="text-muted-foreground">
+                              真机端不绑定 AI 角色
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground">
+                              未绑定角色
+                            </span>
+                          )}
+                          {manageHref ? (
+                            <a
+                              href={manageHref}
+                              className="ml-auto inline-flex shrink-0 items-center gap-0.5 text-primary hover:underline"
+                            >
+                              <span>
+                                {bound.status === "bound" ? "去调整" : "去绑定"}
+                              </span>
+                              <ExternalLink className="size-3 shrink-0" />
+                            </a>
+                          ) : null}
+                        </div>
                         <Input
                           size="sm"
                           value={slot.roleHint}
@@ -498,8 +556,8 @@ export const GroupStageScriptPanel = ({
                           }
                         />
                       </div>
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
               )}
             </div>
