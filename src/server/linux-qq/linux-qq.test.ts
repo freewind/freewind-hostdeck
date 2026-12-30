@@ -18,8 +18,10 @@ import {
   type AtspiStaticToken,
   computeHistoryFingerprint,
   extractIncrementalPrefix,
+  extractNewLivePrefix,
   indexMessagesOldestFirst,
   mergeOverlappingPages,
+  normalizeLiveMessages,
   parseHistoryTokens,
 } from "./atspi"
 import { cropPngRect, pngToDataUrl } from "./png-crop"
@@ -344,5 +346,88 @@ describe("linux-qq schemas", () => {
     expect(
       cropPngRect(Buffer.from("not-a-png"), { x: 0, y: 0, w: 1, h: 1 })
     ).toBeNull()
+  })
+
+  it("extracts only newly sent live messages even with grouped time drift", () => {
+    const store = new LinuxQqStore(createTempDb())
+    const mk = (
+      msgDate: string,
+      msgTime: string,
+      sender: string,
+      content: string
+    ) => ({
+      msgDate,
+      msgTime,
+      sender,
+      content,
+      fingerprint: computeHistoryFingerprint({
+        msgDate,
+        msgTime,
+        sender,
+        content,
+      }),
+    })
+
+    // 模拟「聊天记录」弹窗先前归档的数据（含 12:04 精确分钟）
+    const existing = [
+      mk("2026/12/30", "12:45", "任我行行行", "33"),
+      mk("2026/12/30", "12:39", "任我行行行", "你好"),
+      mk("2026/12/30", "12:10", "任我行行行", "hello"),
+      mk("2026/12/30", "12:04", "任我行行行", "再发一句"),
+    ]
+    store.insertMessages(
+      "linux-qq-1",
+      "Freewind",
+      indexMessagesOldestFirst(existing, new Map(), 0),
+      { mode: "backfill", reachedEnd: true }
+    )
+
+    // 模拟主窗口实时「消息列表」：12:00 折叠了后续时间，末尾新增两条相同的「再来一个」
+    const live = normalizeLiveMessages(
+      [
+        { timeLabel: "12:00", sender: "任我行行行", content: "再发一句" },
+        { timeLabel: "12:10", sender: "任我行行行", content: "hello" },
+        { timeLabel: "12:39", sender: "任我行行行", content: "你好" },
+        { timeLabel: "12:45", sender: "任我行行行", content: "33" },
+        { timeLabel: "13:01", sender: "任我行行行", content: "再来一个" },
+        { timeLabel: "", sender: "任我行行行", content: "再来一个" },
+      ],
+      new Date("2026-12-30T13:05:00+08:00")
+    )
+
+    const known = store.getNewestMessages("linux-qq-1", "Freewind", 40)
+    const { prefix, matchedAnchor } = extractNewLivePrefix(live, known)
+    expect(matchedAnchor).toBe(true)
+    expect(
+      prefix.map((m) => `${m.msgDate} ${m.msgTime} ${m.sender}: ${m.content}`)
+    ).toEqual([
+      "2026/12/30 13:01 任我行行行: 再来一个",
+      "2026/12/30 13:01 任我行行行: 再来一个",
+    ])
+
+    // 入库后再同步一次必须幂等新增 0 条
+    const counts = store.getFingerprintCounts(
+      "linux-qq-1",
+      "Freewind",
+      prefix.map((m) => m.fingerprint)
+    )
+    const firstInsert = store.insertMessages(
+      "linux-qq-1",
+      "Freewind",
+      indexMessagesOldestFirst(
+        prefix,
+        counts,
+        store.getMaxSeq("linux-qq-1", "Freewind")
+      ),
+      { mode: "incremental", reachedEnd: false }
+    )
+    expect(firstInsert.inserted).toBe(2)
+
+    const second = extractNewLivePrefix(
+      live,
+      store.getNewestMessages("linux-qq-1", "Freewind", 40)
+    )
+    expect(second.matchedAnchor).toBe(true)
+    expect(second.prefix).toHaveLength(0)
   })
 })

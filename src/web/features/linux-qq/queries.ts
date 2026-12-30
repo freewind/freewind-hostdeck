@@ -201,19 +201,17 @@ export const useOpenLinuxQqChat = (name: string) => {
   })
 }
 
-export const useSendLinuxQqMessage = (name: string) => {
-  const qc = useQueryClient()
-  return useMutation({
+export const useSendLinuxQqMessage = (name: string) =>
+  useMutation({
     mutationFn: (body: LinuxQqSendBody) => sendLinuxQqMessage(name, body),
     onSuccess: (res) => {
       toast.success(res.message)
-      void qc.invalidateQueries({ queryKey: linuxQqKeys.sessions(name) })
+      // 不在发送成功瞬间抢刷新 /sessions，避免与紧随其后的增量同步争抢容器串行锁
     },
     onError: (error) => {
       toast.error(describeError(error))
     },
   })
-}
 
 export const useSyncLinuxQqHistory = (name: string) => {
   const qc = useQueryClient()

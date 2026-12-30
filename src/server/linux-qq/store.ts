@@ -190,6 +190,41 @@ export class LinuxQqStore {
     return rows.map((row) => row.fingerprint)
   }
 
+  getNewestMessages(
+    instanceName: string,
+    chatName: string,
+    limit = 40
+  ): Array<{
+    msgDate: string
+    msgTime: string
+    sender: string
+    content: string
+    fingerprint: string
+  }> {
+    const rows = this.db
+      .prepare(
+        `SELECT msg_date, msg_time, sender, content, fingerprint
+         FROM linux_qq_messages
+         WHERE instance_name = ? AND chat_name = ?
+         ORDER BY msg_date DESC, msg_time DESC, seq DESC
+         LIMIT ?`
+      )
+      .all(instanceName, chatName, limit) as Array<{
+      msg_date: string
+      msg_time: string
+      sender: string
+      content: string
+      fingerprint: string
+    }>
+    return rows.map((row) => ({
+      msgDate: row.msg_date,
+      msgTime: row.msg_time,
+      sender: row.sender,
+      content: row.content,
+      fingerprint: row.fingerprint,
+    }))
+  }
+
   getFingerprintCounts(
     instanceName: string,
     chatName: string,

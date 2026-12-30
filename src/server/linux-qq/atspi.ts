@@ -68,13 +68,21 @@ export type AtspiSendPayload = {
   timingsMs?: Record<string, number>
 }
 
+export type AtspiLiveMessage = {
+  timeLabel: string
+  sender: string
+  content: string
+}
+
 export type AtspiHistoryRawPayload = {
   chatName: string
+  source?: "live" | "modal"
   scrolls: number
   reachedEnd: boolean
   closedModal: boolean
   reusedModal?: boolean
   pages: AtspiStaticToken[][]
+  liveMessages?: AtspiLiveMessage[]
   timingsMs?: Record<string, number>
 }
 
@@ -316,6 +324,157 @@ export const indexMessagesOldestFirst = (
   })
 }
 
+const formatYmd = (date: Date): string => {
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, "0")
+  const d = String(date.getDate()).padStart(2, "0")
+  return `${y}/${m}/${d}`
+}
+
+const formatHm = (date: Date): string => {
+  const h = String(date.getHours()).padStart(2, "0")
+  const m = String(date.getMinutes()).padStart(2, "0")
+  return `${h}:${m}`
+}
+
+/**
+ * 解析主窗口「消息列表」提取的实时消息（输入为旧 -> 新，输出为新 -> 旧），
+ * 补齐分组时间头与日期，避免使用易变的会话预览时间导致锚点漂移。
+ */
+export const normalizeLiveMessages = (
+  items: AtspiLiveMessage[],
+  now = new Date()
+): ParsedHistoryMessage[] => {
+  const todayStr = formatYmd(now)
+  const yesterdayDate = new Date(now.getTime() - 86_400_000)
+  const yesterdayStr = formatYmd(yesterdayDate)
+  const beforeYesterdayStr = formatYmd(new Date(now.getTime() - 2 * 86_400_000))
+
+  let currentDate = todayStr
+  let currentTime = ""
+  const oldestFirst: ParsedHistoryMessage[] = []
+
+  for (const item of items) {
+    const rawTime = item.timeLabel.trim()
+    if (rawTime) {
+      const fullDateMatch = rawTime.match(
+        /^(\d{4})[/-](\d{1,2})[/-](\d{1,2})(?:\s+(\d{2}:\d{2}(?::\d{2})?))?$/
+      )
+      const shortDateMatch = rawTime.match(
+        /^(\d{1,2})[/-](\d{1,2})(?:\s+(\d{2}:\d{2}(?::\d{2})?))?$/
+      )
+      const timeOnlyMatch = rawTime.match(/(\d{2}:\d{2}(?::\d{2})?)/)
+
+      if (fullDateMatch) {
+        currentDate = `${fullDateMatch[1]}/${fullDateMatch[2]?.padStart(2, "0")}/${fullDateMatch[3]?.padStart(2, "0")}`
+        if (fullDateMatch[4]) currentTime = fullDateMatch[4]
+      } else if (shortDateMatch) {
+        currentDate = `${now.getFullYear()}/${shortDateMatch[1]?.padStart(2, "0")}/${shortDateMatch[2]?.padStart(2, "0")}`
+        if (shortDateMatch[3]) currentTime = shortDateMatch[3]
+      } else if (rawTime.startsWith("昨天")) {
+        currentDate = yesterdayStr
+        if (timeOnlyMatch?.[1]) currentTime = timeOnlyMatch[1]
+      } else if (rawTime.startsWith("前天")) {
+        currentDate = beforeYesterdayStr
+        if (timeOnlyMatch?.[1]) currentTime = timeOnlyMatch[1]
+      } else if (timeOnlyMatch?.[1]) {
+        currentTime = timeOnlyMatch[1]
+      }
+    }
+
+    const sender = item.sender.trim()
+    const content = item.content.trim()
+    if (!sender || !content) continue
+
+    const msgTime = currentTime || formatHm(now)
+    oldestFirst.push({
+      msgDate: currentDate,
+      msgTime,
+      sender,
+      content,
+      fingerprint: computeHistoryFingerprint({
+        msgDate: currentDate,
+        msgTime,
+        sender,
+        content,
+      }),
+    })
+  }
+
+  return oldestFirst.reverse()
+}
+
+export type KnownHistoryAnchor = {
+  msgDate: string
+  msgTime: string
+  sender: string
+  content: string
+  fingerprint: string
+}
+
+/**
+ * 从主窗口实时消息流（最新在前）截出尚未入库的新前缀。
+ * 先按精确指纹连续锚点匹配；若因 QQ 主窗口折叠连续时间头导致分钟值与
+ * 「聊天记录」弹窗略有差异（如 12:00 vs 12:04），则按 (msgDate, sender, content)
+ * 连续序列回退匹配，避免旧消息被重复写入。
+ */
+export const extractNewLivePrefix = (
+  newestFirst: ParsedHistoryMessage[],
+  knownNewest: KnownHistoryAnchor[]
+): { prefix: ParsedHistoryMessage[]; matchedAnchor: boolean } => {
+  if (knownNewest.length === 0 || newestFirst.length === 0) {
+    return { prefix: newestFirst, matchedAnchor: false }
+  }
+
+  const exact = extractIncrementalPrefix(
+    newestFirst,
+    knownNewest.map((m) => m.fingerprint)
+  )
+  if (exact.matchedAnchor) return exact
+
+  // 退回到 (msgDate, sender, content) 序列匹配，兼容分组时间头折叠差异
+  const maxAnchor = Math.min(6, knownNewest.length)
+  const minAnchor = Math.min(2, knownNewest.length, newestFirst.length)
+  for (let i = 0; i <= newestFirst.length - minAnchor; i += 1) {
+    const cmpLen = Math.min(maxAnchor, newestFirst.length - i)
+    let matched = true
+    for (let j = 0; j < cmpLen; j += 1) {
+      const left = newestFirst[i + j]
+      const right = knownNewest[j]
+      if (
+        !left ||
+        !right ||
+        left.msgDate !== right.msgDate ||
+        left.sender !== right.sender ||
+        left.content !== right.content
+      ) {
+        matched = false
+        break
+      }
+    }
+    if (matched) {
+      return { prefix: newestFirst.slice(0, i), matchedAnchor: true }
+    }
+  }
+
+  const newestKnown = knownNewest[0]
+  if (newestKnown) {
+    for (let i = 0; i < newestFirst.length; i += 1) {
+      const left = newestFirst[i]
+      if (
+        left &&
+        left.msgDate === newestKnown.msgDate &&
+        left.sender === newestKnown.sender &&
+        left.content === newestKnown.content
+      ) {
+        return { prefix: newestFirst.slice(0, i), matchedAnchor: true }
+      }
+    }
+  }
+
+  return { prefix: newestFirst, matchedAnchor: false }
+}
+
 export const buildPageSignature = (page: ParsedHistoryMessage[]): string =>
   page.map((m) => m.fingerprint).join("|")
 
@@ -417,9 +576,13 @@ def do_activate(node):
 
 
 def xclip_set_text(text):
+    # 必须重定向 stdout/stderr 并 close_fds，否则 xclip 后台驻留进程会挂住 docker exec 管道约 2 秒
     p = subprocess.Popen(
         ["xclip", "-selection", "clipboard"],
         stdin=subprocess.PIPE,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        close_fds=True,
     )
     p.communicate(input=text.encode("utf-8"), timeout=10)
     if p.returncode != 0:
@@ -429,6 +592,9 @@ def xclip_set_text(text):
 def xclip_set_image_file(image_path):
     res = subprocess.run(
         ["xclip", "-selection", "clipboard", "-t", "image/png", "-i", image_path],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        close_fds=True,
         check=False,
         timeout=10,
     )
@@ -516,14 +682,16 @@ def ensure_window_active(frame, wait_sync=True):
 
 
 def scan_main(main_frame):
-    """单次遍历主窗口，一次收集登录态、会话列表、头像按钮、发送/聊天记录按钮和输入区候选。"""
+    """单次遍历主窗口，一次收集登录态、会话/消息列表、头像、输入框/标题按钮与发送/聊天记录按钮。"""
     snap = {
         "has_login": False,
         "sessions_box": None,
+        "msg_list_box": None,
         "send_btn": None,
         "history_btn": None,
         "avatar_btn": None,
         "search_entry": None,
+        "header_btns": [],
         "sections": [],
     }
     if main_frame is None:
@@ -541,8 +709,13 @@ def scan_main(main_frame):
                 snap["avatar_btn"] = n
             elif nm in ("登录", "注册账号", "其他登录方式"):
                 snap["has_login"] = True
-        elif role == "embedded" and nm == "会话列表":
-            snap["sessions_box"] = n
+            elif nm and nm not in ("最小化", "最大化", "关闭"):
+                snap["header_btns"].append(n)
+        elif role == "embedded":
+            if nm == "会话列表":
+                snap["sessions_box"] = n
+            elif nm == "消息列表":
+                snap["msg_list_box"] = n
         elif role == "entry" and nm == "搜索" and snap["search_entry"] is None:
             snap["search_entry"] = n
         elif role == "section" and nm:
@@ -574,27 +747,139 @@ def resolve_self_avatar(snap):
 
 def resolve_composer(snap):
     send_btn = snap["send_btn"]
-    if send_btn is None:
-        return None
-    sx, sy, sw, sh = get_ext(send_btn)
-    # 输入框 [section] 位于发送按钮上方同一右栏区域，其 name 即当前聊天对象名
-    best = None
-    best_dist = 10**9
-    for sec in snap["sections"]:
-        x, y, w, h = get_ext(sec)
-        if w < 180 or h < 40:
-            continue
-        if y + h <= sy + 30 and x <= sx <= x + w + 80:
-            dist = abs(sy - (y + h))
-            if dist < best_dist:
-                best_dist = dist
-                best = sec
-    return best
+    if send_btn is not None:
+        sx, sy, sw, sh = get_ext(send_btn)
+        # 输入框 [section] 位于发送按钮上方同一右栏区域，其 name 即当前聊天对象名
+        best = None
+        best_dist = 10**9
+        for sec in snap["sections"]:
+            x, y, w, h = get_ext(sec)
+            if w < 180 or h < 40:
+                continue
+            if y + h <= sy + 30 and x <= sx <= x + w + 80:
+                dist = abs(sy - (y + h))
+                if dist < best_dist:
+                    best_dist = dist
+                    best = sec
+        if best is not None:
+            return best
+
+    # 若发送按钮因刚清空输入框瞬态不可见，改用「消息列表」下方宽输入框兜底识别
+    msg_box = snap["msg_list_box"]
+    if msg_box is not None:
+        mx, my, mw, mh = get_ext(msg_box)
+        best = None
+        best_y = 10**9
+        for sec in snap["sections"]:
+            x, y, w, h = get_ext(sec)
+            if w >= 180 and h >= 40 and x >= mx - 20 and y >= my + mh - 10:
+                if y < best_y:
+                    best_y = y
+                    best = sec
+        if best is not None:
+            return best
+    return None
+
+
+def resolve_active_chat(snap):
+    sec = resolve_composer(snap)
+    if sec is not None:
+        return sec.name.strip()
+    # 再退回到聊天右栏顶部的会话标题按钮（避免发送按钮瞬态变化误判为未打开会话）
+    msg_box = snap["msg_list_box"]
+    if msg_box is not None:
+        mx, my, mw, mh = get_ext(msg_box)
+        best_name = None
+        best_x = 10**9
+        for btn in snap["header_btns"]:
+            bx, by, bw, bh = get_ext(btn)
+            if bx >= mx - 10 and by < my and by >= my - 80 and bx < best_x:
+                nm = (btn.name or "").strip()
+                if nm:
+                    best_x = bx
+                    best_name = nm
+        if best_name:
+            return best_name
+    return None
 
 
 def get_active_chat(main_frame):
-    sec = resolve_composer(scan_main(main_frame))
-    return sec.name.strip() if sec is not None else None
+    return resolve_active_chat(scan_main(main_frame))
+
+
+TIME_HEADER_RE = re.compile(
+    r"^(?:\d{4}[/-]\d{1,2}[/-]\d{1,2}(?:\s+\d{2}:\d{2}(?::\d{2})?)?"
+    r"|\d{1,2}[/-]\d{1,2}(?:\s+\d{2}:\d{2}(?::\d{2})?)?"
+    r"|(?:昨天|前天|星期[一二三四五六日天])\s+\d{2}:\d{2}(?::\d{2})?"
+    r"|\d{2}:\d{2}(?::\d{2})?)$"
+)
+
+
+def read_live_messages(msg_list_box):
+    """直接读取主窗口实时「消息列表」中的消息（旧 -> 新，完整文本不拆单字）。"""
+    if msg_list_box is None:
+        return []
+    # 沿单子容器下钻到真正存放各条消息 [section] 的列表节点
+    container = msg_list_box
+    for _ in range(4):
+        if container.childCount <= 0:
+            return []
+        if container.childCount == 1:
+            container = container.getChildAtIndex(0)
+            continue
+        first = container.getChildAtIndex(0)
+        # 滚动外层通常有 2 个子节点：viewport + 9px 滚动条；继续进入 viewport
+        if container.childCount == 2 and first is not None and first.childCount == 1:
+            inner = first.getChildAtIndex(0)
+            if inner is not None and inner.childCount > 0:
+                container = inner
+                continue
+        break
+
+    items = []
+    for i in range(container.childCount):
+        row = container.getChildAtIndex(i)
+        if row is None:
+            continue
+        statics = []
+        sender = ""
+
+        def collect(n, depth=0):
+            nonlocal sender
+            if n is None or depth > 24:
+                return
+            try:
+                role = n.getRoleName()
+                nm = n.name or ""
+                if role == "section" and not sender and nm.strip():
+                    _, _, w, h = get_ext(n)
+                    if 20 <= w <= 56 and 20 <= h <= 56:
+                        sender = nm.strip()
+                elif role == "static" and nm.strip():
+                    statics.append(nm.strip())
+                for ci in range(n.childCount):
+                    collect(n.getChildAtIndex(ci), depth + 1)
+            except Exception:
+                pass
+
+        collect(row)
+        time_label = ""
+        parts = []
+        for idx, text in enumerate(statics):
+            if idx == 0 and not time_label and TIME_HEADER_RE.match(text):
+                time_label = text
+                continue
+            parts.append(text)
+        content = "".join(parts).strip()
+        if sender and content:
+            items.append(
+                {
+                    "timeLabel": time_label,
+                    "sender": sender,
+                    "content": content,
+                }
+            )
+    return items
 
 
 def read_sessions_from_box(box):
@@ -900,8 +1185,7 @@ def main():
             return
         t0 = time.perf_counter()
         self_name, self_avatar_rect = resolve_self_avatar(snap)
-        sec = resolve_composer(snap)
-        active_chat = sec.name.strip() if sec is not None else None
+        active_chat = resolve_active_chat(snap)
         sessions = read_sessions_from_box(snap["sessions_box"])
         timings["readSessionsMs"] = ms_since(t0)
         timings["pythonTotalMs"] = ms_since(t_total)
@@ -1040,8 +1324,7 @@ def main():
         max_scrolls = int(payload.get("maxScrolls", 20))
         max_scrolls = max(0, min(max_scrolls, 300))
 
-        sec = resolve_composer(snap)
-        active = sec.name.strip() if sec is not None else None
+        active = resolve_active_chat(snap)
         if requested_chat and active != requested_chat:
             t0 = time.perf_counter()
             opened = open_chat(main_frame, requested_chat, snap)
@@ -1049,134 +1332,161 @@ def main():
                 fail(f"未找到会话：{requested_chat}")
             time.sleep(0.2)
             snap = scan_main(main_frame)
-            sec = resolve_composer(snap)
-            active = sec.name.strip() if sec is not None else None
+            active = resolve_active_chat(snap)
             timings["openChatMs"] = ms_since(t0)
 
         chat_name = active or requested_chat
         if not chat_name:
             fail("请先打开一个聊天窗口或指定联系人/群名称")
 
+        # 增量同步直读主窗口实时「消息列表」：QQ「聊天记录」弹窗是静态快照，不会随新消息更新
+        if mode == "incremental":
+            t0 = time.perf_counter()
+            live_messages = read_live_messages(snap["msg_list_box"])
+            timings["readLiveMs"] = ms_since(t0)
+            timings["pythonTotalMs"] = ms_since(t_total)
+            emit(
+                {
+                    "chatName": chat_name,
+                    "source": "live",
+                    "scrolls": 0,
+                    "reachedEnd": False,
+                    "closedModal": False,
+                    "reusedModal": False,
+                    "pages": [],
+                    "liveMessages": live_messages,
+                    "timingsMs": timings,
+                }
+            )
+            return
+
+        # 全量同步走官方「聊天记录」弹窗；若已存在旧快照弹窗则重开以防漏掉最新消息
         t0 = time.perf_counter()
-        history_frame, other_history_frame = find_history_frames(
+        existing_frame, other_history_frame = find_history_frames(
             app, main_frame, chat_name
         )
         timings["findModalMs"] = ms_since(t0)
 
-        # 若其他会话的「聊天记录」弹窗仍开着，仅在切换会话时关闭它
-        if history_frame is None and other_history_frame is not None:
-            other_close = find_first(
-                other_history_frame,
+        stale_modal = existing_frame or other_history_frame
+        if stale_modal is not None:
+            stale_close = find_first(
+                stale_modal,
                 lambda n: n.getRoleName() == "button" and (n.name or "") == "关闭",
             )
-            if other_close is not None:
-                do_activate(other_close)
+            if stale_close is not None:
+                do_activate(stale_close)
                 time.sleep(0.15)
 
-        reused_modal = history_frame is not None
-        if history_frame is None:
-            t0 = time.perf_counter()
-            btn = snap["history_btn"]
-            if btn is None:
-                for attempt in range(18):
-                    btn = find_first(
-                        main_frame,
-                        lambda n: n.getRoleName() == "button" and (n.name or "") == "聊天记录",
-                    )
-                    if btn is not None:
-                        break
-                    if attempt == 6 and requested_chat and get_active_chat(main_frame) != requested_chat:
-                        open_chat(main_frame, requested_chat)
-                    time.sleep(0.12)
-            if btn is None:
-                fail("未找到当前会话的「聊天记录」按钮")
-            do_activate(btn)
-            for _ in range(50):
-                time.sleep(0.08)
-                history_frame, _ = find_history_frames(app, main_frame, chat_name)
-                if history_frame is not None:
+        t0 = time.perf_counter()
+        btn = snap["history_btn"]
+        if btn is None:
+            for attempt in range(18):
+                btn = find_first(
+                    main_frame,
+                    lambda n: n.getRoleName() == "button" and (n.name or "") == "聊天记录",
+                )
+                if btn is not None:
                     break
-            if history_frame is None:
-                fail("打开「聊天记录」弹窗超时")
-            time.sleep(0.25)
-            timings["openModalMs"] = ms_since(t0)
+                if attempt == 6 and requested_chat and get_active_chat(main_frame) != requested_chat:
+                    open_chat(main_frame, requested_chat)
+                time.sleep(0.12)
+        if btn is None:
+            fail("未找到当前会话的「聊天记录」按钮")
+        do_activate(btn)
+        history_frame = None
+        for _ in range(50):
+            time.sleep(0.08)
+            history_frame, _ = find_history_frames(app, main_frame, chat_name)
+            if history_frame is not None:
+                break
+        if history_frame is None:
+            fail("打开「聊天记录」弹窗超时")
+        time.sleep(0.25)
+        timings["openModalMs"] = ms_since(t0)
 
         pages = []
         scrolls = 0
         reached_end = False
         closed_modal = False
-
-        t0 = time.perf_counter()
-        first_tokens = read_history_tokens(history_frame)
-        if first_tokens:
-            pages.append(first_tokens)
-            prev_sig = page_sig(first_tokens)
-        else:
-            prev_sig = None
-        timings["readPage0Ms"] = ms_since(t0)
-
-        step_limit = max_scrolls if mode == "backfill" else min(max_scrolls, 5)
-        if step_limit > 0:
+        try:
             t0 = time.perf_counter()
-            if ensure_window_active(history_frame):
-                timings["activateModalMs"] = ms_since(t0)
-            fx, fy, fw, fh = get_ext(history_frame)
-            scroll_x = int(fx + fw / 2)
-            scroll_y = int(fy + max(200, fh * 0.55))
-            same_count = 0
-            scroll_ms = 0.0
-            read_ms = 0.0
+            first_tokens = read_history_tokens(history_frame)
+            if first_tokens:
+                pages.append(first_tokens)
+                prev_sig = page_sig(first_tokens)
+            else:
+                prev_sig = None
+            timings["readPage0Ms"] = ms_since(t0)
 
-            for _ in range(step_limit):
-                ts = time.perf_counter()
-                subprocess.run(
-                    [
-                        "xdotool",
-                        "mousemove",
-                        str(scroll_x),
-                        str(scroll_y),
-                        "click",
-                        "--delay",
-                        "12",
-                        "--repeat",
-                        "6",
-                        "5",
-                    ],
-                    check=False,
-                    timeout=5,
-                )
-                scrolls += 1
-                time.sleep(0.18)
-                scroll_ms += (time.perf_counter() - ts) * 1000
-
-                tr = time.perf_counter()
-                tokens = read_history_tokens(history_frame)
-                read_ms += (time.perf_counter() - tr) * 1000
-
-                sig = page_sig(tokens)
-                if not tokens:
-                    continue
-                if sig == prev_sig:
-                    same_count += 1
-                    if same_count >= 2:
-                        reached_end = True
-                        break
-                    continue
+            step_limit = max_scrolls
+            if step_limit > 0:
+                t0 = time.perf_counter()
+                if ensure_window_active(history_frame):
+                    timings["activateModalMs"] = ms_since(t0)
+                fx, fy, fw, fh = get_ext(history_frame)
+                scroll_x = int(fx + fw / 2)
+                scroll_y = int(fy + max(200, fh * 0.55))
                 same_count = 0
-                prev_sig = sig
-                pages.append(tokens)
-            timings["scrollTotalMs"] = round(scroll_ms, 1)
-            timings["readMoreMs"] = round(read_ms, 1)
+                scroll_ms = 0.0
+                read_ms = 0.0
 
-        # 保持当前会话「聊天记录」弹窗常开复用，不再每次同步后关窗
+                for _ in range(step_limit):
+                    ts = time.perf_counter()
+                    subprocess.run(
+                        [
+                            "xdotool",
+                            "mousemove",
+                            str(scroll_x),
+                            str(scroll_y),
+                            "click",
+                            "--delay",
+                            "12",
+                            "--repeat",
+                            "6",
+                            "5",
+                        ],
+                        check=False,
+                        timeout=5,
+                    )
+                    scrolls += 1
+                    time.sleep(0.18)
+                    scroll_ms += (time.perf_counter() - ts) * 1000
+
+                    tr = time.perf_counter()
+                    tokens = read_history_tokens(history_frame)
+                    read_ms += (time.perf_counter() - tr) * 1000
+
+                    sig = page_sig(tokens)
+                    if not tokens:
+                        continue
+                    if sig == prev_sig:
+                        same_count += 1
+                        if same_count >= 2:
+                            reached_end = True
+                            break
+                        continue
+                    same_count = 0
+                    prev_sig = sig
+                    pages.append(tokens)
+                timings["scrollTotalMs"] = round(scroll_ms, 1)
+                timings["readMoreMs"] = round(read_ms, 1)
+        finally:
+            close_btn = find_first(
+                history_frame,
+                lambda n: n.getRoleName() == "button" and (n.name or "") == "关闭",
+            )
+            if close_btn is not None:
+                closed_modal = do_activate(close_btn)
+
         timings["pythonTotalMs"] = ms_since(t_total)
         emit(
             {
                 "chatName": chat_name,
+                "source": "modal",
                 "scrolls": scrolls,
                 "reachedEnd": reached_end,
                 "closedModal": closed_modal,
-                "reusedModal": reused_modal,
+                "reusedModal": False,
                 "pages": pages,
                 "timingsMs": timings,
             }
