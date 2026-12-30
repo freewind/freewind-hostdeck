@@ -18,21 +18,26 @@ export const readConfigText = async (file: string): Promise<string> => {
   return readFile(file, "utf8")
 }
 
-/** 原文解析失败时不给底稿，避免把读不懂的内容合并进新文件。 */
+/** 原文非空时必须可解析，防止静默丢弃原文档里未建模的键。 */
 const parseOriginal = (text: string): Record<string, unknown> | undefined => {
+  if (!text.trim()) return undefined
+  let document: unknown
   try {
-    const document: unknown = parse(text)
-    if (
-      typeof document === "object" &&
-      document !== null &&
-      !Array.isArray(document)
-    ) {
-      return document as Record<string, unknown>
-    }
-    return undefined
-  } catch {
-    return undefined
+    document = parse(text)
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    throw new Error(`解析原有 frpc 配置失败，已中止覆盖写回：${detail}`, {
+      cause: error,
+    })
   }
+  if (
+    typeof document !== "object" ||
+    document === null ||
+    Array.isArray(document)
+  ) {
+    throw new Error("原有 frpc 配置根节点不是有效的 TOML 表，已中止覆盖写回")
+  }
+  return document as Record<string, unknown>
 }
 
 /** 写回配置：只覆盖建模字段，原文档里的其它键原样保留。 */

@@ -29,11 +29,18 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 
 export const parseYamlRecord = (text: string): Record<string, unknown> => {
+  if (!text.trim()) return {}
   try {
     const parsed: unknown = parseYaml(text)
-    return isRecord(parsed) ? parsed : {}
-  } catch {
-    return {}
+    if (parsed === null || parsed === undefined) return {}
+    if (!isRecord(parsed)) {
+      throw new Error("YAML 根节点不是映射对象")
+    }
+    return parsed
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.warn(`解析 FlClash YAML 配置失败：${detail}`, { tag: "flclash" })
+    throw new Error(`解析 FlClash YAML 配置失败：${detail}`, { cause: error })
   }
 }
 

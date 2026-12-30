@@ -2,6 +2,7 @@ import { existsSync } from "node:fs"
 import { lstat, readdir, readFile } from "node:fs/promises"
 import path from "node:path"
 import { DatabaseSync } from "node:sqlite"
+import { logduck } from "@server/common/logduck/client"
 import { PublicOperationError } from "@server/common/public-error"
 import { resolveEffectiveFlClashSettings } from "@server/server-config/service"
 import type {
@@ -134,7 +135,11 @@ const readControllerSubscriptionInfo = async (): Promise<
   try {
     const { value } = await requestControllerRead("providers")
     return extractControllerSubscriptionInfo(value)
-  } catch {
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.warn(`读取 FlClash 控制器订阅流量失败，已降级为空：${detail}`, {
+      tag: "flclash",
+    })
     return new Map()
   }
 }
@@ -145,8 +150,14 @@ const parseDbSubscriptionInfo = (
   if (typeof raw !== "string" || raw.trim() === "") return null
   try {
     return normalizeSubscriptionInfo(JSON.parse(raw) as unknown)
-  } catch {
-    return null
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.warn(`解析 FlClash 数据库订阅信息失败：${detail}`, {
+      tag: "flclash",
+    })
+    throw new Error(`解析 FlClash 数据库订阅信息失败：${detail}`, {
+      cause: error,
+    })
   }
 }
 
@@ -155,6 +166,7 @@ export const readHostDbProfiles = (
 ): Map<string, HostDbProfile> => {
   const result = new Map<string, HostDbProfile>()
   const dbPath = path.join(dataDir, "database.sqlite")
+  if (!existsSync(dbPath)) return result
   let db: DatabaseSync | null = null
   try {
     db = new DatabaseSync(dbPath, { readOnly: true, timeout: 1500 })
@@ -211,8 +223,12 @@ export const readHostDbProfiles = (
         : null
       result.set(id, { id, label, url, updatedAt, subscriptionInfo })
     }
-  } catch {
-    // 宿主 database.sqlite 不存在、锁定或结构变化时只降级，不阻断主页面
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.warn(`读取 FlClash 宿主配置库失败（${dbPath}）：${detail}`, {
+      tag: "flclash",
+    })
+    throw error
   } finally {
     db?.close()
   }
@@ -295,8 +311,11 @@ const parseProfileNodes = async (filePath: string): Promise<ParsedNodes> => {
   let text: string
   try {
     text = await readFile(filePath, "utf8")
-  } catch {
-    return { totalCount: 0, nodes: [], nodesTruncated: false, allNames: [] }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException)?.code === "ENOENT") {
+      return { totalCount: 0, nodes: [], nodesTruncated: false, allNames: [] }
+    }
+    throw error
   }
   return parseProxyItems(parseYamlRecord(text).proxies)
 }
@@ -309,7 +328,11 @@ export const compileMihomoFilter = (pattern: string | null): RegExp | null => {
   const body = caseInsensitive ? trimmed.slice(4) : trimmed
   try {
     return new RegExp(body, caseInsensitive ? "i" : undefined)
-  } catch {
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.warn(`编译 Mihomo 正则过滤失败（${pattern}）：${detail}`, {
+      tag: "flclash",
+    })
     return null
   }
 }

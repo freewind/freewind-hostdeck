@@ -4,6 +4,7 @@ import net from "node:net"
 import os from "node:os"
 import { promisify } from "node:util"
 import { findCliBin } from "@server/common/cli"
+import { logduck } from "@server/common/logduck/client"
 import { PublicOperationError } from "@server/common/public-error"
 import { getHostStore, type HostStore } from "@server/hosts/store"
 import { collectNetwork } from "@server/network/service"
@@ -224,14 +225,10 @@ const PRESET_PUBLIC_TARGETS: readonly RouteTraceQuickTarget[] = [
 
 const buildHostLabelMap = (hostStore: HostStore): Map<string, string> => {
   const map = new Map<string, string>()
-  try {
-    const hosts = hostStore.listRemoteHosts()
-    for (const host of hosts) {
-      const ip = host.host.trim()
-      if (ip) map.set(ip, host.name)
-    }
-  } catch {
-    // 读取主机列表失败时不阻断探测
+  const hosts = hostStore.listRemoteHosts()
+  for (const host of hosts) {
+    const ip = host.host.trim()
+    if (ip) map.set(ip, host.name)
   }
   return map
 }
@@ -262,24 +259,20 @@ const buildQuickTargets = (
     })
   }
 
-  try {
-    const hosts = hostStore.listRemoteHosts().filter((h) => h.enabled)
-    for (const host of hosts) {
-      const addr = host.host.trim()
-      if (!addr) continue
-      const isPublic =
-        net.isIP(addr) !== 0 && classifySpecialIp(addr).scope === "public"
-      push({
-        id: `host-${host.id}`,
-        label: host.name,
-        target: addr,
-        group: isPublic ? "global" : "internal",
-        description: `HostDeck 主机（${addr}）· 支持双向互测`,
-        hostId: host.id,
-      })
-    }
-  } catch {
-    // 忽略主机清单读取异常
+  const hosts = hostStore.listRemoteHosts().filter((h) => h.enabled)
+  for (const host of hosts) {
+    const addr = host.host.trim()
+    if (!addr) continue
+    const isPublic =
+      net.isIP(addr) !== 0 && classifySpecialIp(addr).scope === "public"
+    push({
+      id: `host-${host.id}`,
+      label: host.name,
+      target: addr,
+      group: isPublic ? "global" : "internal",
+      description: `HostDeck 主机（${addr}）· 支持双向互测`,
+      hostId: host.id,
+    })
   }
 
   for (const preset of PRESET_PUBLIC_TARGETS) {
@@ -299,6 +292,7 @@ export const getRouteTraceOverview = async (
   let tunnelInterfaces: string[] = []
   let localIps: string[] = []
 
+  let networkNote: string | null = null
   try {
     const netOverview = await collectNetwork()
     hostname = netOverview.hostname || hostname
@@ -329,16 +323,19 @@ export const getRouteTraceOverview = async (
           .filter((ip) => ip && !ip.startsWith("fe80:"))
       ),
     ].slice(0, 12)
-  } catch {
-    // 读取网卡/路由失败时降级为空列表
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    networkNote = `读取本机网卡与默认路由失败：${detail}`
+    logduck.warn(networkNote, { tag: "route-trace" })
   }
 
   const note =
-    primaryEngine === null
+    networkNote ??
+    (primaryEngine === null
       ? "当前主机未检测到 nexttrace / mtr / traceroute，无法执行真实路径追踪。"
       : primaryEngine === "traceroute"
         ? "当前使用系统自带 traceroute（已自动补全公网 AS/归属地）。如需 TCP/UDP 深度探测、MTR 连续丢包统计与官方轨迹地图，可安装 NextTrace。"
-        : null
+        : null)
 
   return {
     hostname,
@@ -427,7 +424,12 @@ const enrichPublicIps = async (
           signal: controller.signal,
         }
       )
-      if (!resp.ok) return result
+      if (!resp.ok) {
+        logduck.warn(`IP 归属地批量查询返回 ${resp.status}`, {
+          tag: "route-trace",
+        })
+        return result
+      }
       const items = (await resp.json()) as IpApiBatchItem[]
       const toCache: Omit<import("./store").CachedIpMeta, "updatedAt">[] = []
       for (const item of items) {
@@ -459,8 +461,9 @@ const enrichPublicIps = async (
     } finally {
       clearTimeout(timer)
     }
-  } catch {
-    // 归属地查询失败时静默保留原始 IP，不编造假信息
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.warn(`IP 归属地查询失败：${detail}`, { tag: "route-trace" })
   }
   return result
 }
@@ -687,11 +690,7 @@ export const runRouteTrace = async (
     warning,
   }
 
-  try {
-    store.saveHistory(result)
-  } catch {
-    // 历史落库失败不影响返回实测结果
-  }
+  store.saveHistory(result)
   return result
 }
 
@@ -705,7 +704,12 @@ const probeSingleExit = async (
     const timer = setTimeout(() => controller.abort(), GEO_TIMEOUT_MS)
     try {
       const resp = await fetch(url, { signal: controller.signal })
-      if (!resp.ok) return null
+      if (!resp.ok) {
+        logduck.warn(`出口探测请求失败（${url}）：HTTP ${resp.status}`, {
+          tag: "route-trace",
+        })
+        return null
+      }
       const data = (await resp.json()) as { ip?: string }
       const ip = data.ip?.trim() ?? ""
       if (!ip || !net.isIP(ip)) return null

@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import { DatabaseSync } from "node:sqlite"
+import { logduck } from "@server/common/logduck/client"
 import { PublicOperationError } from "@server/common/public-error"
 import { SETTINGS_DATABASE_FILE } from "@server/env"
 import { resolveLocalLanInterfaces } from "@server/hosts/lan-scan"
@@ -172,12 +173,23 @@ export const readLanProxyEndpoint = async (
     }
   }
   const dataDir = explicitDataDir ?? resolveEffectiveFlClashSettings().dataDir
-  try {
-    const raw = await readFile(path.join(dataDir, "config.yaml"), "utf8")
-    return extractProxyConfigFields(parseYamlRecord(raw))
-  } catch {
+  if (!dataDir) {
     return { allowLan: null, proxyPort: null, proxyType: null }
   }
+  let raw: string
+  try {
+    raw = await readFile(path.join(dataDir, "config.yaml"), "utf8")
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException)?.code === "ENOENT") {
+      return { allowLan: null, proxyPort: null, proxyType: null }
+    }
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.warn(`读取 FlClash 局域网代理配置失败：${detail}`, {
+      tag: "flclash",
+    })
+    throw error
+  }
+  return extractProxyConfigFields(parseYamlRecord(raw))
 }
 
 export const buildSubscriptionPath = (token: string | null): string | null =>

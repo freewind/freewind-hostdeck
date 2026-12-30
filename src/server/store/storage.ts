@@ -4,6 +4,7 @@ import fsp from "node:fs/promises"
 import path from "node:path"
 import { Readable } from "node:stream"
 import { pipeline } from "node:stream/promises"
+import { logduck } from "@server/common/logduck/client"
 import { PublicOperationError } from "@server/common/public-error"
 import type { StoreStorageStatus } from "@shared/api-contract"
 
@@ -54,19 +55,15 @@ export const resolveArtifactAbsPath = (
 
 const readLinuxMountPoints = (): Set<string> | null => {
   if (process.platform !== "linux") return null
-  try {
-    const content = fs.readFileSync("/proc/mounts", "utf8")
-    const points = new Set<string>()
-    for (const line of content.split("\n")) {
-      const cols = line.trim().split(/\s+/)
-      if (cols.length >= 2 && cols[1]) {
-        points.add(cols[1].replaceAll("\\040", " "))
-      }
+  const content = fs.readFileSync("/proc/mounts", "utf8")
+  const points = new Set<string>()
+  for (const line of content.split("\n")) {
+    const cols = line.trim().split(/\s+/)
+    if (cols.length >= 2 && cols[1]) {
+      points.add(cols[1].replaceAll("\\040", " "))
     }
-    return points
-  } catch {
-    return null
   }
+  return points
 }
 
 /**
@@ -236,10 +233,15 @@ export const removeArtifactFile = async (
   relativePath: string
 ): Promise<void> => {
   if (!storageDir.trim() || !relativePath.trim()) return
+  const absPath = resolveArtifactAbsPath(storageDir, relativePath)
   try {
-    const absPath = resolveArtifactAbsPath(storageDir, relativePath)
-    await fsp.rm(absPath, { force: true })
-  } catch {
-    // 清理旧文件失败不阻断数据库状态更新
+    await fsp.rm(absPath)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException)?.code === "ENOENT") return
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.error(`清理安装包文件失败（${absPath}）：${detail}`, {
+      tag: "store",
+    })
+    throw error
   }
 }

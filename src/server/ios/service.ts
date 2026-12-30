@@ -1,5 +1,6 @@
 import net from "node:net"
 import path from "node:path"
+import { logduck } from "@server/common/logduck/client"
 import { PublicOperationError } from "@server/common/public-error"
 import type {
   IosAppsResponse,
@@ -1138,14 +1139,22 @@ export const queryIosSqliteTable = async (
   if (rowsRaw) {
     try {
       const parsed = JSON.parse(rowsRaw) as unknown
-      if (Array.isArray(parsed)) {
-        rows = parsed.filter(
-          (item): item is Record<string, unknown> =>
-            typeof item === "object" && item !== null && !Array.isArray(item)
-        )
+      if (!Array.isArray(parsed)) {
+        throw new Error("sqlite3 -json 返回非数组")
       }
-    } catch {
-      rows = []
+      rows = parsed.filter(
+        (item): item is Record<string, unknown> =>
+          typeof item === "object" && item !== null && !Array.isArray(item)
+      )
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error)
+      logduck.warn(`解析 iOS SQLite 查询结果失败（${table}）：${detail}`, {
+        tag: "ios",
+      })
+      throw new PublicOperationError(
+        500,
+        `解析 SQLite 表 ${table} 输出失败：${detail}`
+      )
     }
   }
   const columnsSet = new Set<string>()

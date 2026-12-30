@@ -1559,6 +1559,21 @@ export const FilesPage = ({
               }
             }}
           >
+            {!isDisksView &&
+            !hasActiveSearch &&
+            !isRecursiveDir &&
+            location.type === "directory" &&
+            dirQuery.data?.liveError ? (
+              <div className="shrink-0 px-3 pt-2">
+                <Alert variant="destructive">
+                  <AlertTriangle className="size-4" />
+                  <AlertTitle>
+                    实时目录读取失败，当前展示本地索引缓存
+                  </AlertTitle>
+                  <AlertDescription>{dirQuery.data.liveError}</AlertDescription>
+                </Alert>
+              </div>
+            ) : null}
             {isDisksView ? (
               <DisksPanel
                 onOpenDirectory={(path) =>

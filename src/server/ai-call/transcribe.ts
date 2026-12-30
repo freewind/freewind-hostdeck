@@ -33,13 +33,19 @@ const pickString = (value: unknown): string =>
 /** 在 Pi 配置里找识别模型的 provider；找不到或结构不对返回 null。 */
 const resolveEndpoint = (): AsrEndpoint | null => {
   const model = env.ASR_MODEL || DEFAULT_MODEL_ID
+  const modelsPath = path.join(PI_AGENT_DIR, "models.json")
   let raw: unknown
   try {
-    raw = JSON.parse(
-      readFileSync(path.join(PI_AGENT_DIR, "models.json"), "utf8")
-    )
-  } catch {
-    return null
+    raw = JSON.parse(readFileSync(modelsPath, "utf8"))
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException)?.code === "ENOENT") {
+      return null
+    }
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.error(`读取 Pi 模型配置失败（${modelsPath}）：${detail}`, {
+      tag: "ai-call",
+    })
+    throw new PublicOperationError(500, `解析 Pi 模型配置失败：${detail}`)
   }
   const providers = (raw as { providers?: unknown }).providers
   if (typeof providers !== "object" || providers === null) return null

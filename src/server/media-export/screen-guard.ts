@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { findAdbBin } from "@server/android/shared"
+import { logduck } from "@server/common/logduck/client"
 import { DATA_DIR } from "@server/env"
 import { dumpUiNodes, runAdbShell, sleep, type UiNode } from "./adb"
 
@@ -109,7 +110,11 @@ export const captureScreenshotFile = async (
       )
     })
     return filePath
-  } catch {
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.warn(`Android 截图采集失败（${serial}）：${detail}`, {
+      tag: "media-export",
+    })
     return null
   }
 }
@@ -122,8 +127,20 @@ export const observeScreen = async (
       serial,
       "dumpsys activity activities 2>/dev/null | grep -E 'topResumedActivity|ResumedActivity' | head -n 2",
       6_000
-    ).catch(() => ""),
-    dumpUiNodes(serial).catch(() => [] as UiNode[]),
+    ).catch((error) => {
+      const detail = error instanceof Error ? error.message : String(error)
+      logduck.warn(`读取前台 Activity 失败（${serial}）：${detail}`, {
+        tag: "media-export",
+      })
+      return ""
+    }),
+    dumpUiNodes(serial).catch((error) => {
+      const detail = error instanceof Error ? error.message : String(error)
+      logduck.warn(`读取 UI 节点树失败（${serial}）：${detail}`, {
+        tag: "media-export",
+      })
+      return [] as UiNode[]
+    }),
   ])
   const match = activityOut.match(/([A-Za-z0-9._]+)\/([A-Za-z0-9._$]+)/)
   const packageName = match?.[1] ?? ""

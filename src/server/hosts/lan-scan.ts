@@ -128,23 +128,14 @@ export const resolveRuntimePort = (): number => {
     return resolveServerPort("prod")
   }
   const mode = process.env.NODE_ENV === "production" ? "prod" : "dev"
-  try {
-    return resolveServerPort(mode)
-  } catch {
-    return 51510
-  }
+  return resolveServerPort(mode)
 }
 
 export const resolveScanPorts = (currentPort: number): number[] => {
   const ports = new Set<number>()
-  try {
-    const configured = resolveConfiguredPorts()
-    ports.add(configured.prod)
-    ports.add(configured.dev)
-  } catch {
-    ports.add(51510)
-    ports.add(51509)
-  }
+  const configured = resolveConfiguredPorts()
+  ports.add(configured.prod)
+  ports.add(configured.dev)
   if (Number.isInteger(currentPort) && currentPort > 0) {
     ports.add(currentPort)
   }

@@ -1,6 +1,8 @@
 import type { Server as HttpServer, IncomingMessage } from "node:http"
 import net from "node:net"
 import type { Duplex } from "node:stream"
+import { logduck } from "@server/common/logduck/client"
+import { PublicOperationError } from "@server/common/public-error"
 import {
   computeWebSocketAccept,
   type DecodedWsFrame,
@@ -193,8 +195,18 @@ export const handleLinuxQqVncUpgrade = (
       socket.on("error", () => closeBoth())
       socket.on("close", () => closeBoth())
     })
-    .catch(() => {
-      rejectUpgrade(socket, 502, "Failed To Resolve VNC Port")
+    .catch((error: unknown) => {
+      const detail = error instanceof Error ? error.message : String(error)
+      logduck.error(`解析 Linux QQ(${name}) VNC 端口失败：${detail}`, {
+        tag: "linux-qq",
+        extra: { instance: name },
+      })
+      const status =
+        error instanceof PublicOperationError &&
+        (error.status === 403 || error.status === 404)
+          ? error.status
+          : 502
+      rejectUpgrade(socket, status, "Failed To Resolve VNC Port")
     })
 
   return true

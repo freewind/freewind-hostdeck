@@ -25,8 +25,6 @@ import {
 } from "@shared/api-contract"
 
 export const DEFAULT_NAPCAT_INSTANCE = "napcat-1"
-const DEFAULT_BASE_URL = "http://127.0.0.1:3000"
-const DEFAULT_WS_URL = "ws://127.0.0.1:3001"
 const DEFAULT_HTTP_CONTAINER_PORT = 3000
 const DEFAULT_WS_CONTAINER_PORT = 3001
 const DEFAULT_WEBUI_CONTAINER_PORT = 6099
@@ -151,26 +149,10 @@ const resolveInstanceDir = (
   if (!existsSync(instancesRoot)) return null
 
   const numericMatch = /^napcat-(\d+)$/i.exec(instance)
-  if (numericMatch?.[1]) {
-    const exactDir = path.join(instancesRoot, numericMatch[1])
-    if (existsSync(path.join(exactDir, "config"))) return exactDir
-    // 非默认实例找不到对应目录时不再回退到第一个目录，避免串号。
-    if (instance !== DEFAULT_NAPCAT_INSTANCE) return null
-  }
+  if (!numericMatch?.[1]) return null
 
-  if (instance !== DEFAULT_NAPCAT_INSTANCE) return null
-
-  let entries: string[] = []
-  try {
-    entries = readdirSync(instancesRoot).sort()
-  } catch {
-    return null
-  }
-  for (const entry of entries) {
-    const candidate = path.join(instancesRoot, entry)
-    if (existsSync(path.join(candidate, "config"))) return candidate
-  }
-  return null
+  const exactDir = path.join(instancesRoot, numericMatch[1])
+  return existsSync(path.join(exactDir, "config")) ? exactDir : null
 }
 
 const readWebUiUrl = (
@@ -180,15 +162,18 @@ const readWebUiUrl = (
   if (instanceDir) {
     const webUiFile = path.join(instanceDir, "config", "webui.json")
     if (existsSync(webUiFile)) {
+      let parsed: RawWebUiConfig
       try {
-        const parsed = JSON.parse(
-          readFileSync(webUiFile, "utf8")
-        ) as RawWebUiConfig
-        const url = buildWebUiUrl(parsed, ports)
-        if (url) return url
-      } catch {
-        // 忽略损坏的 webui.json，继续尝试仅靠端口映射构建地址。
+        parsed = JSON.parse(readFileSync(webUiFile, "utf8")) as RawWebUiConfig
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error)
+        throw new PublicOperationError(
+          409,
+          `无法解析 NapCat WebUI 配置文件（${webUiFile}）：${detail}`
+        )
       }
+      const url = buildWebUiUrl(parsed, ports)
+      if (url) return url
     }
   }
   const mappedWebUiPort = resolveMappedHostPort(
@@ -204,16 +189,21 @@ export const readWebUiAutoLoginAccount = (
   if (!instanceDir) return null
   const webUiFile = path.join(instanceDir, "config", "webui.json")
   if (!existsSync(webUiFile)) return null
+  let parsed: RawWebUiConfig
   try {
-    const parsed = JSON.parse(readFileSync(webUiFile, "utf8")) as RawWebUiConfig
-    const value =
-      typeof parsed.autoLoginAccount === "string"
-        ? parsed.autoLoginAccount.trim()
-        : ""
-    return value || null
-  } catch {
-    return null
+    parsed = JSON.parse(readFileSync(webUiFile, "utf8")) as RawWebUiConfig
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    throw new PublicOperationError(
+      409,
+      `无法解析 NapCat WebUI 配置文件（${webUiFile}）：${detail}`
+    )
   }
+  const value =
+    typeof parsed.autoLoginAccount === "string"
+      ? parsed.autoLoginAccount.trim()
+      : ""
+  return value || null
 }
 
 export const writeWebUiAutoLoginAccount = (
@@ -295,58 +285,55 @@ export const discoverLocalNapcatConfig = (
 
   if (instanceDir) {
     const cfgDir = path.join(instanceDir, "config")
-    let files: string[] = []
-    try {
-      files = readdirSync(cfgDir)
-        .filter(
-          (name) => name.startsWith("onebot11_") && name.endsWith(".json")
-        )
-        .sort()
-    } catch {
-      files = []
-    }
+    const files = existsSync(cfgDir)
+      ? readdirSync(cfgDir)
+          .filter(
+            (name) => name.startsWith("onebot11_") && name.endsWith(".json")
+          )
+          .sort()
+      : []
     for (const file of files) {
+      const filePath = path.join(cfgDir, file)
+      let parsed: RawOnebotConfig
       try {
-        const parsed = JSON.parse(
-          readFileSync(path.join(cfgDir, file), "utf8")
-        ) as RawOnebotConfig
-        const httpServer = parsed.network?.httpServers?.find(
-          (item) => item.enable === true && typeof item.port === "number"
+        parsed = JSON.parse(readFileSync(filePath, "utf8")) as RawOnebotConfig
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error)
+        throw new PublicOperationError(
+          409,
+          `无法解析 NapCat OneBot11 配置文件（${filePath}）：${detail}`
         )
-        const wsServer = parsed.network?.websocketServers?.find(
-          (item) => item.enable === true && typeof item.port === "number"
-        )
-        if (!httpServer?.port && !wsServer?.port) continue
-        const httpHostPort = httpServer?.port
-          ? (resolveMappedHostPort(container?.ports, httpServer.port) ??
-            httpServer.port)
-          : mappedDefaultHttp
-        const wsHostPort = wsServer?.port
-          ? (resolveMappedHostPort(container?.ports, wsServer.port) ??
-            wsServer.port)
-          : mappedDefaultWs
-        return {
-          baseUrl: httpHostPort
-            ? `http://${resolveLocalHost(httpServer?.host)}:${httpHostPort}`
-            : DEFAULT_BASE_URL,
-          wsUrl: wsHostPort
-            ? `ws://${resolveLocalHost(wsServer?.host)}:${wsHostPort}`
-            : "",
-          accessToken:
-            httpServer?.token?.trim() || wsServer?.token?.trim() || "",
-        }
-      } catch {
-        // 忽略损坏的配置文件，继续探测其他配置。
+      }
+      const httpServer = parsed.network?.httpServers?.find(
+        (item) => item.enable === true && typeof item.port === "number"
+      )
+      const wsServer = parsed.network?.websocketServers?.find(
+        (item) => item.enable === true && typeof item.port === "number"
+      )
+      if (!httpServer?.port && !wsServer?.port) continue
+      const httpHostPort = httpServer?.port
+        ? (resolveMappedHostPort(container?.ports, httpServer.port) ??
+          httpServer.port)
+        : mappedDefaultHttp
+      if (!httpHostPort) continue
+      const wsHostPort = wsServer?.port
+        ? (resolveMappedHostPort(container?.ports, wsServer.port) ??
+          wsServer.port)
+        : mappedDefaultWs
+      return {
+        baseUrl: `http://${resolveLocalHost(httpServer?.host)}:${httpHostPort}`,
+        wsUrl: wsHostPort
+          ? `ws://${resolveLocalHost(wsServer?.host)}:${wsHostPort}`
+          : "",
+        accessToken: httpServer?.token?.trim() || wsServer?.token?.trim() || "",
       }
     }
   }
 
-  // 容器已运行但尚未生成 onebot11_*.json 时，仍直接返回其宿主机映射端口。
-  if (mappedDefaultHttp || mappedDefaultWs) {
+  // 容器已运行但尚未生成 onebot11_*.json 时，仅在存在真实 HTTP 映射端口时返回。
+  if (mappedDefaultHttp) {
     return {
-      baseUrl: mappedDefaultHttp
-        ? `http://127.0.0.1:${mappedDefaultHttp}`
-        : DEFAULT_BASE_URL,
+      baseUrl: `http://127.0.0.1:${mappedDefaultHttp}`,
       wsUrl: mappedDefaultWs ? `ws://127.0.0.1:${mappedDefaultWs}` : "",
       accessToken: "",
     }
@@ -356,7 +343,7 @@ export const discoverLocalNapcatConfig = (
 }
 
 const defaultContainerProvider: NapcatContainerProvider = async () => {
-  const containers = await dockerCli.listContainers().catch(() => [])
+  const containers = await dockerCli.listContainers()
   const displayNames = getDockerMetaStore().listDisplayNames()
   return containers
     .filter((container) => isNapcatContainer(container))
@@ -404,12 +391,12 @@ export class NapcatStore {
     instance?: string | null
   ): Promise<NapcatContainerContext | null> {
     const target = normalizeNapcatInstance(instance)
-    const containers = await this.containerProvider().catch(() => [])
+    const containers = await this.containerProvider()
     return containers.find((item) => item.name === target) ?? null
   }
 
   async listInstances(): Promise<NapcatInstancesResponse> {
-    const containers = await this.containerProvider().catch(() => [])
+    const containers = await this.containerProvider()
     const byName = new Map<string, NapcatInstance>()
 
     for (const container of containers) {
@@ -433,7 +420,7 @@ export class NapcatStore {
     const defaultInstance =
       instances.find((item) => item.name === DEFAULT_NAPCAT_INSTANCE)?.name ??
       instances[0]?.name ??
-      DEFAULT_NAPCAT_INSTANCE
+      null
 
     return { instances, defaultInstance }
   }
@@ -492,19 +479,10 @@ export class NapcatStore {
         autoReplyGroup,
       }
     }
-    return {
-      baseUrl: DEFAULT_BASE_URL,
-      wsUrl: DEFAULT_WS_URL,
-      accessToken: "",
-      source: "default",
-      aiProviderId,
-      aiModelId,
-      aiThinkingLevel,
-      aiPersonaId,
-      aiSystemPrompt,
-      autoReplyPrivate,
-      autoReplyGroup,
-    }
+    throw new PublicOperationError(
+      409,
+      `未发现实例 ${instance} 的 OneBot11 连接配置，请先填写连接地址或检查容器配置`
+    )
   }
 
   updateSettings(
@@ -517,7 +495,30 @@ export class NapcatStore {
       body.baseUrl !== undefined ||
       body.wsUrl !== undefined ||
       body.accessToken !== undefined
-    const current = hasConnectionOverride ? this.getSettings(instance) : null
+    const current =
+      hasConnectionOverride && body.baseUrl === undefined
+        ? this.getSettings(instance)
+        : hasConnectionOverride
+          ? (() => {
+              const savedUrl = this.getValue(instance, "base_url")
+              const savedWsUrl = this.getValue(instance, "ws_url")
+              const savedToken = this.getValue(instance, "access_token")
+              const discovered = discoverLocalNapcatConfig(
+                this.instancesRoot,
+                instance
+              )
+              return {
+                baseUrl: savedUrl
+                  ? normalizeBaseUrl(savedUrl)
+                  : (discovered?.baseUrl ?? ""),
+                wsUrl:
+                  savedWsUrl !== null
+                    ? normalizeBaseUrl(savedWsUrl)
+                    : (discovered?.wsUrl ?? ""),
+                accessToken: savedToken ?? discovered?.accessToken ?? "",
+              }
+            })()
+          : null
     const stmt = this.db.prepare(
       `INSERT INTO napcat_settings (key, value, updated_at)
        VALUES (?, ?, ?)

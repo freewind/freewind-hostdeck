@@ -424,8 +424,14 @@ const checkImageReady = async (): Promise<boolean> => {
       5_000
     )
     return true
-  } catch {
-    return false
+  } catch (error) {
+    if (
+      error instanceof PublicOperationError &&
+      /no such image/i.test(error.message)
+    ) {
+      return false
+    }
+    throw error
   }
 }
 
@@ -434,8 +440,14 @@ const inspectManagedContainer = async (name: string): Promise<RawInspect> => {
   try {
     const res = await dockerExec(["inspect", name], 8_000)
     stdout = res.stdout
-  } catch {
-    throw new PublicOperationError(404, `未找到 Linux QQ 容器：${name}`)
+  } catch (error) {
+    if (
+      error instanceof PublicOperationError &&
+      /no such (object|container)/i.test(error.message)
+    ) {
+      throw new PublicOperationError(404, `未找到 Linux QQ 容器：${name}`)
+    }
+    throw error
   }
   const parsed = JSON.parse(stdout) as RawInspect[]
   const item = parsed[0]
@@ -465,13 +477,9 @@ const ensureRunning = async (name: string): Promise<RawInspect> => {
 export const resolveLinuxQqVncPort = async (
   name: string
 ): Promise<number | null> => {
-  try {
-    const inspect = await inspectManagedContainer(name)
-    if (!inspect.State?.Running) return null
-    return extractVncPort(inspect)
-  } catch {
-    return null
-  }
+  const inspect = await inspectManagedContainer(name)
+  if (!inspect.State?.Running) return null
+  return extractVncPort(inspect)
 }
 
 export const listLinuxQqInstances = async (
@@ -479,7 +487,7 @@ export const listLinuxQqInstances = async (
 ): Promise<LinuxQqInstancesResponse> => {
   const [imageReady, containers] = await Promise.all([
     checkImageReady(),
-    dockerCli.listContainers().catch(() => [] as DockerContainer[]),
+    dockerCli.listContainers(),
   ])
   const managed = containers.filter(isLinuxQqContainer)
   if (managed.length === 0) {
@@ -535,14 +543,10 @@ const isPortFree = (port: number): Promise<boolean> =>
 
 const collectUsedDockerPorts = async (): Promise<Set<number>> => {
   const used = new Set<number>()
-  try {
-    const res = await dockerExec(["ps", "-a", "--format", "{{.Ports}}"], 8_000)
-    const matches = res.stdout.matchAll(/:(\d+)->/g)
-    for (const m of matches) {
-      if (m[1]) used.add(Number.parseInt(m[1], 10))
-    }
-  } catch {
-    // 忽略读取失败，下面仍会用 loopback bind 检测空闲端口
+  const res = await dockerExec(["ps", "-a", "--format", "{{.Ports}}"], 8_000)
+  const matches = res.stdout.matchAll(/:(\d+)->/g)
+  for (const m of matches) {
+    if (m[1]) used.add(Number.parseInt(m[1], 10))
   }
   return used
 }

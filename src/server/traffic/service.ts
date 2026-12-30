@@ -1,3 +1,4 @@
+import { logduck } from "@server/common/logduck/client"
 import { requestControllerRead } from "@server/flclash/controller"
 import type {
   TrafficApp,
@@ -544,7 +545,11 @@ const collectLiveTrafficOnce = async (): Promise<TrafficLiveResponse> => {
 
   const [sockets, processes, proxyResult] = await Promise.all([
     snapshotSockets(),
-    snapshotProcesses().catch(() => new Map<number, ProcessDetails>()),
+    snapshotProcesses().catch((error) => {
+      const detail = error instanceof Error ? error.message : String(error)
+      logduck.warn(`采集进程详情快照失败：${detail}`, { tag: "traffic" })
+      return new Map<number, ProcessDetails>()
+    }),
     requestControllerRead("connections")
       .then((res) => ({
         ok: true as const,

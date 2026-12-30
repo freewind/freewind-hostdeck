@@ -14,6 +14,7 @@ import path from "node:path"
 import type { DatabaseSync } from "node:sqlite"
 import { Readable } from "node:stream"
 import type { ReadableStream as NodeReadableStream } from "node:stream/web"
+import { logduck } from "@server/common/logduck/client"
 import {
   CACHE_DATABASE_FILE,
   DATA_DIR,
@@ -947,7 +948,11 @@ export class DownloadsService {
         sizeBytes: Number.isFinite(len) && len >= 0 ? Math.floor(len) : null,
         contentType: res.headers.get("content-type"),
       }
-    } catch {
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error)
+      logduck.warn(`探测直链响应头失败（${url}）：${detail}`, {
+        tag: "downloads",
+      })
       return { filename: null, sizeBytes: null, contentType: null }
     }
   }

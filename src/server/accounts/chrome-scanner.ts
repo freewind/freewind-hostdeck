@@ -3,6 +3,7 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { promisify } from "node:util"
+import { logduck } from "@server/common/logduck/client"
 import { CHROME_OPEN_TARGETS, type ChromeOpenTargetKey } from "@shared/accounts"
 import type { ChromeProfileLink } from "@shared/api-contract"
 
@@ -103,8 +104,17 @@ const normalizeActiveTimeMs = (value: unknown): number | null => {
 const readJsonSafe = <T>(filePath: string): T | null => {
   try {
     return JSON.parse(fs.readFileSync(filePath, "utf8")) as T
-  } catch {
-    return null
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException)?.code === "ENOENT") {
+      return null
+    }
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.warn(`解析 Chrome JSON 文件失败（${filePath}）：${detail}`, {
+      tag: "accounts",
+    })
+    throw new Error(`解析 Chrome JSON 文件失败（${filePath}）：${detail}`, {
+      cause: error,
+    })
   }
 }
 

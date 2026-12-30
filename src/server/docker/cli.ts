@@ -5,6 +5,7 @@ import path from "node:path"
 import { resolveCliBin } from "@server/common/cli"
 import { cached, invalidateCached } from "@server/common/collect"
 import { readDisabledMap, setEnabled } from "@server/common/launchd"
+import { logduck } from "@server/common/logduck/client"
 import {
   DOCKER_CONTAINER_STATES,
   DOCKER_RESTART_POLICIES,
@@ -1280,7 +1281,7 @@ export const createDockerCli = (
         }
       }
       const used = new Set<string>()
-      for (const container of await listContainers().catch(() => [])) {
+      for (const container of await listContainers()) {
         for (const mount of container.mounts) {
           if (mount.type !== "volume") continue
           used.add(mount.source)
@@ -1289,10 +1290,16 @@ export const createDockerCli = (
           used.add(trimmed.slice(trimmed.lastIndexOf("/") + 1))
         }
       }
-      // 卷大小只有 system df -v 有真值，读不到就保持 null，不影响列表本身。
+      // 卷大小只有 system df -v 有真值，读不到记录告警但不阻断列表。
       const sizes = await docker(["system", "df", "-v"], TIMEOUT.list)
         .then((result) => parseVolumeSizes(result.stdout))
-        .catch(() => new Map<string, number>())
+        .catch((error: unknown) => {
+          const detail = error instanceof Error ? error.message : String(error)
+          logduck.warn(`读取 docker system df -v 卷大小失败：${detail}`, {
+            tag: "docker",
+          })
+          return new Map<string, number>()
+        })
       return names.map((name) => {
         const ls = entries.find((item) => asText(item.Name) === name) ?? {}
         const detail = inspected.get(name)
@@ -1639,15 +1646,11 @@ export const createDockerCli = (
     if (process.platform !== "darwin") return null
     const plistFile = colimaPlistPath()
     if (!existsSync(plistFile)) return false
-    try {
-      const content = readFileSync(plistFile, "utf8")
-      const runAtLoad = /<key>RunAtLoad<\/key>\s*<true\s*\/>/i.test(content)
-      if (!runAtLoad) return false
-      const disabledMap = await readDisabledMap("user")
-      return disabledMap.get(COLIMA_LAUNCHD_LABEL) !== true
-    } catch {
-      return null
-    }
+    const content = readFileSync(plistFile, "utf8")
+    const runAtLoad = /<key>RunAtLoad<\/key>\s*<true\s*\/>/i.test(content)
+    if (!runAtLoad) return false
+    const disabledMap = await readDisabledMap("user")
+    return disabledMap.get(COLIMA_LAUNCHD_LABEL) !== true
   }
 
   const setColimaAutoStart = async (enabled: boolean): Promise<string> => {

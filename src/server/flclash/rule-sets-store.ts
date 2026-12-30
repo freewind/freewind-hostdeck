@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs"
 import { chmod, lstat, mkdir, open, rename, rm } from "node:fs/promises"
 import path from "node:path"
 import { DatabaseSync } from "node:sqlite"
+import { logduck } from "@server/common/logduck/client"
 import { FLCLASH_RULE_SETS_DIR, SETTINGS_DATABASE_FILE } from "@server/env"
 import type {
   FlClashRuleEntry,
@@ -65,10 +66,18 @@ const parseRulesJson = (raw: string): FlClashRuleEntry[] => {
   let parsed: unknown
   try {
     parsed = JSON.parse(raw)
-  } catch {
-    return []
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.error(`解析 FlClash 规则集 JSON 失败：${detail}`, {
+      tag: "flclash",
+    })
+    throw new Error(`解析 FlClash 规则集 JSON 失败：${detail}`, {
+      cause: error,
+    })
   }
-  if (!Array.isArray(parsed)) return []
+  if (!Array.isArray(parsed)) {
+    throw new Error("FlClash 规则集 JSON 不是数组")
+  }
   const items: FlClashRuleEntry[] = []
   for (const item of parsed) {
     if (typeof item !== "object" || item === null) continue

@@ -174,8 +174,11 @@ const scanMacApplications = async (): Promise<Map<string, InstalledMacApp>> => {
               : null,
           path: appPath,
         })
-      } catch {
-        // 忽略单个损坏的 Info.plist
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error)
+        logduck.warn(`解析应用 Info.plist 失败（${appPath}）：${detail}`, {
+          tag: "store",
+        })
       }
     }
   }

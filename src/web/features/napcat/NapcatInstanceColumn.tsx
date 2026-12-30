@@ -52,6 +52,7 @@ import { Textarea } from "@freewind-ui/primitives/textarea"
 import type { NapcatChatType, NapcatInstance } from "@shared/api-contract"
 import { AI_ASSISTANT_THINKING_LEVELS } from "@shared/api-contract/schemas/ai-assistant"
 import { getActiveHostId, subscribeActiveHostId } from "@shared/client-api"
+import { describeError } from "@shared/format"
 import { buildHostFeatureHref, LOCAL_HOST_ID } from "@shared/hosts"
 import { useIsFetching, useQueryClient } from "@tanstack/react-query"
 import {
@@ -356,10 +357,8 @@ export const NapcatInstanceColumn = ({
 
   const openSettings = () => {
     const initialBaseUrl =
-      settingsQuery.data?.baseUrl ??
-      statusQuery.data?.baseUrl ??
-      "http://127.0.0.1:3000"
-    const initialWsUrl = settingsQuery.data?.wsUrl ?? "ws://127.0.0.1:3001"
+      settingsQuery.data?.baseUrl ?? statusQuery.data?.baseUrl ?? ""
+    const initialWsUrl = settingsQuery.data?.wsUrl ?? ""
     const initialToken = settingsQuery.data?.accessToken ?? ""
     setBaseUrlInput(initialBaseUrl)
     setWsUrlInput(initialWsUrl)
@@ -465,76 +464,97 @@ export const NapcatInstanceColumn = ({
 
   const displayTitle = instance.displayName || instanceName
 
-  const alertsNode =
-    statusQuery.data && !connected ? (
-      <Alert variant="destructive" className="shrink-0">
-        <AlertTitle>未连接到 NapCat OneBot11 接口</AlertTitle>
-        <AlertDescription className="flex flex-col gap-2 text-xs">
-          <p className="break-words">
-            {statusQuery.data.error ?? `请确认 ${instanceName} 容器正在运行`}
-            （当前地址：{statusQuery.data.baseUrl}）
-          </p>
-          {statusQuery.data.instanceDir ? (
-            <p className="font-mono break-all text-muted-foreground">
-              安装目录：{statusQuery.data.instanceDir}
-            </p>
-          ) : null}
-          <div className="flex flex-wrap gap-2">
-            {onOpenDocker ? (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => onOpenDocker(instanceName)}
-              >
-                <Container />去 Docker 开启 / 重启
-              </Button>
-            ) : null}
-            {statusQuery.data.webUiUrl ? (
-              <Button
-                size="sm"
-                variant="outline"
-                render={
-                  <a
-                    href={resolveHostUrl(statusQuery.data.webUiUrl)}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    <ExternalLink />
-                    打开 NapCat WebUI 登录
-                  </a>
-                }
-              />
-            ) : null}
-          </div>
-        </AlertDescription>
-      </Alert>
-    ) : statusQuery.data &&
-      connected &&
-      statusQuery.data.selfId &&
-      statusQuery.data.instanceDir &&
-      statusQuery.data.autoLoginAccount !== statusQuery.data.selfId ? (
-      <Alert className="shrink-0">
-        <AlertTitle>未启用重启自动登录</AlertTitle>
-        <AlertDescription className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span className="min-w-0 break-words">
-            {statusQuery.data.autoLoginAccount
-              ? `当前配置自动登录 QQ ${statusQuery.data.autoLoginAccount}，与在线账号 ${statusQuery.data.selfId} 不一致。`
-              : `容器重启后可能需重新扫码，可将当前 QQ ${statusQuery.data.selfId} 写入 webui.json 自动登录。`}
-          </span>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={enableAutoLogin.isPending}
-            onClick={() => enableAutoLogin.mutate()}
-          >
-            {enableAutoLogin.isPending ? (
-              <Loader2 className="animate-spin" />
-            ) : null}
-            启用自动登录
+  const alertsNode = statusQuery.error ? (
+    <Alert variant="destructive" className="shrink-0">
+      <AlertTitle>读取 NapCat 实例状态失败</AlertTitle>
+      <AlertDescription className="flex flex-col gap-2 text-xs">
+        <p className="break-words">{describeError(statusQuery.error)}</p>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" onClick={openSettings}>
+            <Settings />
+            打开连接设置
           </Button>
-        </AlertDescription>
-      </Alert>
-    ) : null
+          {onOpenDocker ? (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => onOpenDocker(instanceName)}
+            >
+              <Container />去 Docker 查看容器
+            </Button>
+          ) : null}
+        </div>
+      </AlertDescription>
+    </Alert>
+  ) : statusQuery.data && !connected ? (
+    <Alert variant="destructive" className="shrink-0">
+      <AlertTitle>未连接到 NapCat OneBot11 接口</AlertTitle>
+      <AlertDescription className="flex flex-col gap-2 text-xs">
+        <p className="break-words">
+          {statusQuery.data.error ?? `请确认 ${instanceName} 容器正在运行`}
+          （当前地址：{statusQuery.data.baseUrl}）
+        </p>
+        {statusQuery.data.instanceDir ? (
+          <p className="font-mono break-all text-muted-foreground">
+            安装目录：{statusQuery.data.instanceDir}
+          </p>
+        ) : null}
+        <div className="flex flex-wrap gap-2">
+          {onOpenDocker ? (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => onOpenDocker(instanceName)}
+            >
+              <Container />去 Docker 开启 / 重启
+            </Button>
+          ) : null}
+          {statusQuery.data.webUiUrl ? (
+            <Button
+              size="sm"
+              variant="outline"
+              render={
+                <a
+                  href={resolveHostUrl(statusQuery.data.webUiUrl)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <ExternalLink />
+                  打开 NapCat WebUI 登录
+                </a>
+              }
+            />
+          ) : null}
+        </div>
+      </AlertDescription>
+    </Alert>
+  ) : statusQuery.data &&
+    connected &&
+    statusQuery.data.selfId &&
+    statusQuery.data.instanceDir &&
+    statusQuery.data.autoLoginAccount !== statusQuery.data.selfId ? (
+    <Alert className="shrink-0">
+      <AlertTitle>未启用重启自动登录</AlertTitle>
+      <AlertDescription className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span className="min-w-0 break-words">
+          {statusQuery.data.autoLoginAccount
+            ? `当前配置自动登录 QQ ${statusQuery.data.autoLoginAccount}，与在线账号 ${statusQuery.data.selfId} 不一致。`
+            : `容器重启后可能需重新扫码，可将当前 QQ ${statusQuery.data.selfId} 写入 webui.json 自动登录。`}
+        </span>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={enableAutoLogin.isPending}
+          onClick={() => enableAutoLogin.mutate()}
+        >
+          {enableAutoLogin.isPending ? (
+            <Loader2 className="animate-spin" />
+          ) : null}
+          启用自动登录
+        </Button>
+      </AlertDescription>
+    </Alert>
+  ) : null
 
   const chatPaneNode = selected ? (
     <NapcatChatPane
@@ -615,6 +635,8 @@ export const NapcatInstanceColumn = ({
                       ? `在线 · ${statusQuery.data.nickname ?? ""} (${statusQuery.data.selfId ?? ""})`
                       : "未连接"}
                   </Badge>
+                ) : statusQuery.error ? (
+                  <Badge variant="destructive">状态读取失败</Badge>
                 ) : (
                   <Skeleton className="h-5 w-24" />
                 )}
@@ -809,6 +831,8 @@ export const NapcatInstanceColumn = ({
                   ? `在线 · ${statusQuery.data.nickname ?? ""} (${statusQuery.data.selfId ?? ""})`
                   : "未连接"}
               </Badge>
+            ) : statusQuery.error ? (
+              <Badge variant="destructive">状态读取失败</Badge>
             ) : (
               <Skeleton className="h-5 w-24" />
             )}

@@ -1,4 +1,5 @@
 import { cached } from "@server/common/collect"
+import { logduck } from "@server/common/logduck/client"
 import type {
   DockerColimaStatus,
   DockerContainer,
@@ -99,14 +100,24 @@ export const createDockerService = (
   }
 
   /**
-   * 首屏必须宽容：Colima 未运行或 docker 不可用时返回 available:false 与全 0 计数，
-   * 不用错误打断整页；真出问题的原因由 colima 状态与前端提示呈现。
+   * Colima 未安装或未运行时返回 available:false 以便界面展示引导或启动入口；
+   * 其它异常（如命令超时、权限错误）记录日志并向上抛出，不掩盖故障。
    */
   const getOverview = async (): Promise<DockerOverview> => {
     const checkedAt = Date.now()
-    const colima = await readColimaStatus().catch((error: unknown) =>
-      unavailableColima(error, checkedAt)
-    )
+    const colima = await readColimaStatus().catch((error: unknown) => {
+      if (
+        error instanceof DockerCommandError &&
+        (error.kind === "not_installed" || error.kind === "conflict")
+      ) {
+        return unavailableColima(error, checkedAt)
+      }
+      logduck.error(
+        `读取 Colima 状态失败：${error instanceof Error ? error.message : String(error)}`,
+        { tag: "docker" }
+      )
+      throw error
+    })
     try {
       const [info, containers, images, volumes, networks, diskUsage] =
         await Promise.all([
@@ -115,7 +126,13 @@ export const createDockerService = (
           cli.listImages(),
           cli.listVolumes(),
           cli.listNetworks(),
-          cli.getDiskUsage().catch(() => new Map<string, number>()),
+          cli.getDiskUsage().catch((error: unknown) => {
+            logduck.warn(
+              `读取 Docker 磁盘占用失败：${error instanceof Error ? error.message : String(error)}`,
+              { tag: "docker" }
+            )
+            return new Map<string, number>()
+          }),
         ])
       const running = containers.filter(
         (item) => item.state === "running"
@@ -144,17 +161,27 @@ export const createDockerService = (
         networks: { total: networks.length },
         checkedAt,
       }
-    } catch {
-      return {
-        available: false,
-        version: null,
-        colima,
-        containers: { total: 0, running: 0, paused: 0, stopped: 0 },
-        images: { total: 0, sizeBytes: 0 },
-        volumes: { total: 0 },
-        networks: { total: 0 },
-        checkedAt,
+    } catch (error) {
+      if (
+        error instanceof DockerCommandError &&
+        (error.kind === "not_installed" || error.kind === "daemon_unavailable")
+      ) {
+        return {
+          available: false,
+          version: null,
+          colima,
+          containers: { total: 0, running: 0, paused: 0, stopped: 0 },
+          images: { total: 0, sizeBytes: 0 },
+          volumes: { total: 0 },
+          networks: { total: 0 },
+          checkedAt,
+        }
       }
+      logduck.error(
+        `读取 Docker 概览失败：${error instanceof Error ? error.message : String(error)}`,
+        { tag: "docker" }
+      )
+      throw error
     }
   }
 

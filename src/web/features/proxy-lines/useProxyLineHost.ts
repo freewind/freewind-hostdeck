@@ -4,6 +4,7 @@ import {
   fetchProxyLines,
   getActiveHostId,
 } from "@shared/client-api"
+import { describeError } from "@shared/format"
 import { LOCAL_HOST_ID } from "@shared/hosts"
 import { useQuery } from "@tanstack/react-query"
 import { useMemo, useState } from "react"
@@ -17,6 +18,7 @@ export type ProxyLineHostCandidate = {
   engineSupported: boolean
   lineCount: number
   reachable: boolean
+  error: string | null
 }
 
 const readSavedHostId = (): string => {
@@ -41,19 +43,25 @@ const writeSavedHostId = (id: string): void => {
   }
 }
 
-const probeHostLines = async (
-  hostId: string
-): Promise<ProxyLinesOverview | null> => {
+type ProbeHostResult =
+  | { ok: true; overview: ProxyLinesOverview }
+  | { ok: false; error: string }
+
+const probeHostLines = async (hostId: string): Promise<ProbeHostResult> => {
   try {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), 4_000)
     try {
-      return await fetchProxyLines({ hostId, signal: controller.signal })
+      const overview = await fetchProxyLines({
+        hostId,
+        signal: controller.signal,
+      })
+      return { ok: true, overview }
     } finally {
       clearTimeout(timer)
     }
-  } catch {
-    return null
+  } catch (error) {
+    return { ok: false, error: describeError(error) }
   }
 }
 
@@ -101,12 +109,22 @@ export const useProxyLineHost = () => {
       const results = await Promise.all(
         discoveryTargets.map(
           async (target): Promise<ProxyLineHostCandidate> => {
-            const overview = await probeHostLines(target.id)
+            const probed = await probeHostLines(target.id)
+            if (!probed.ok) {
+              return {
+                ...target,
+                engineSupported: false,
+                lineCount: 0,
+                reachable: false,
+                error: probed.error,
+              }
+            }
             return {
               ...target,
-              engineSupported: overview?.engineSupported ?? false,
-              lineCount: overview?.lines.length ?? 0,
-              reachable: overview !== null,
+              engineSupported: probed.overview.engineSupported,
+              lineCount: probed.overview.lines.length,
+              reachable: true,
+              error: null,
             }
           }
         )
@@ -149,11 +167,25 @@ export const useProxyLineHost = () => {
     writeSavedHostId(nextId)
   }
 
+  const probeFailures = useMemo(
+    () =>
+      candidates
+        .filter((item) => !item.reachable && item.error)
+        .map((item) => ({
+          id: item.id,
+          label: item.label,
+          error: item.error as string,
+        })),
+    [candidates]
+  )
+
   return {
     hostId: resolvedHostId,
     host: resolvedHost,
     candidates,
     supportedHosts,
+    hostsError: hostsQuery.isError ? describeError(hostsQuery.error) : null,
+    probeFailures,
     selectHostId,
     isDiscovering: hostsQuery.isLoading || discoveryQuery.isLoading,
     rediscover: () => discoveryQuery.refetch(),

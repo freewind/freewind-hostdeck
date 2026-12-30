@@ -5,6 +5,7 @@ import {
   moveToTrashWithDest,
   revealInFinder,
 } from "@server/common/file-actions"
+import { logduck } from "@server/common/logduck/client"
 import {
   commandExists,
   runPrivileged,
@@ -28,11 +29,16 @@ const parseJsonObject = (text: string | null): Record<string, unknown> => {
   if (!text) return {}
   try {
     const parsed = JSON.parse(text) as unknown
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : {}
-  } catch {
-    return {}
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new Error("JSON 根节点不是对象")
+    }
+    return parsed as Record<string, unknown>
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.warn(`解析应用 Info.plist JSON 失败：${detail}`, { tag: "apps" })
+    throw new Error(`解析应用 Info.plist JSON 失败：${detail}`, {
+      cause: error,
+    })
   }
 }
 
@@ -58,8 +64,14 @@ const macScanRoots = (): MacScanRoot[] => [
 const readEntries = (dir: string) => {
   try {
     return readdirSync(dir, { withFileTypes: true, encoding: "utf8" })
-  } catch {
-    return null
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException)?.code
+    if (code === "ENOENT") return null
+    if (code === "EACCES" || code === "EPERM") {
+      logduck.warn(`无权限读取应用目录（${dir}）：${code}`, { tag: "apps" })
+      return null
+    }
+    throw error
   }
 }
 

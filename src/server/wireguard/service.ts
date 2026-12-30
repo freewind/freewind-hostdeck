@@ -1,6 +1,7 @@
 import fs from "node:fs"
 import { isIP } from "node:net"
 import os from "node:os"
+import { logduck } from "@server/common/logduck/client"
 import { PublicOperationError } from "@server/common/public-error"
 import {
   CommandError,
@@ -84,10 +85,21 @@ const getSystemdState = async (unit: string): Promise<string> => {
   if (process.platform !== "linux" || !commandExists("systemctl")) {
     return "unknown"
   }
-  const out = await tryExecText("systemctl", ["is-active", unit], {
-    timeoutMs: 4_000,
-  })
-  return out ? out.trim() : "inactive"
+  try {
+    const out = await execText("systemctl", ["is-active", unit], {
+      timeoutMs: 4_000,
+    })
+    return out.trim() || "unknown"
+  } catch (error) {
+    if (error instanceof CommandError && error.stdout.trim()) {
+      return error.stdout.trim()
+    }
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.warn(`读取 systemd 服务状态失败（${unit}）：${detail}`, {
+      tag: "wireguard",
+    })
+    return "unknown"
+  }
 }
 
 const readIpForward = (): boolean | null => {
@@ -168,7 +180,7 @@ const collectWireguardInterfaces = async (
   return { installed: true, sudoReadAvailable: true, interfaces }
 }
 
-const collectXray = async (): Promise<XrayStatus> => {
+const collectXray = async (warnings: string[]): Promise<XrayStatus> => {
   if (process.platform !== "linux") {
     return {
       installed: false,
@@ -193,14 +205,26 @@ const collectXray = async (): Promise<XrayStatus> => {
     tryReadPrivileged("cat", ["/usr/local/etc/xray/config.json"]),
   ])
   const versionLine = versionOut?.split(/\r?\n/)[0]?.trim() ?? null
-  const logSummary = configRaw
-    ? parseXrayLogSummary(configRaw)
-    : { accessLog: null, logLevel: null }
+  let logSummary: { accessLog: string | null; logLevel: string | null } = {
+    accessLog: null,
+    logLevel: null,
+  }
+  let inbounds: XrayStatus["inbounds"] = []
+  if (configRaw) {
+    try {
+      logSummary = parseXrayLogSummary(configRaw)
+      inbounds = parseXrayConfigSummary(configRaw)
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error)
+      warnings.push(`解析 Xray 配置失败：${detail}`)
+      logduck.warn(`解析 Xray 配置失败：${detail}`, { tag: "wireguard" })
+    }
+  }
   return {
     installed: true,
     serviceState,
     version: versionLine,
-    inbounds: configRaw ? parseXrayConfigSummary(configRaw) : [],
+    inbounds,
     accessLog: logSummary.accessLog,
     logLevel: logSummary.logLevel,
   }
@@ -223,7 +247,9 @@ const emptyHysteria2 = (): Hysteria2Status => ({
   quicMaxConnReceiveWindow: null,
 })
 
-const collectHysteria2 = async (): Promise<Hysteria2Status> => {
+const collectHysteria2 = async (
+  warnings: string[]
+): Promise<Hysteria2Status> => {
   if (process.platform !== "linux") return emptyHysteria2()
   const hasBinary = fs.existsSync("/usr/local/bin/hysteria")
   if (!hasBinary && !commandExists("hysteria")) return emptyHysteria2()
@@ -235,10 +261,19 @@ const collectHysteria2 = async (): Promise<Hysteria2Status> => {
   ])
   const versionMatch = versionOut?.match(/Version:\s*(\S+)/i)
   const version = versionMatch?.[1] ?? null
-  const parsed = configRaw ? parseHysteria2ConfigSummary(configRaw) : null
+  let parsed: ReturnType<typeof parseHysteria2ConfigSummary> | null = null
+  if (configRaw) {
+    try {
+      parsed = parseHysteria2ConfigSummary(configRaw)
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error)
+      warnings.push(`解析 Hysteria2 配置失败：${detail}`)
+      logduck.warn(`解析 Hysteria2 配置失败：${detail}`, { tag: "wireguard" })
+    }
+  }
   let tlsFingerprint: string | null = null
-  const certPath = parsed?.tlsCertPath ?? "/etc/hysteria/server.crt"
-  if (fs.existsSync(certPath) && commandExists("openssl")) {
+  const certPath = parsed?.tlsCertPath ?? null
+  if (certPath && fs.existsSync(certPath) && commandExists("openssl")) {
     const fpOut = await tryExecText(
       "openssl",
       ["x509", "-noout", "-fingerprint", "-sha256", "-in", certPath],
@@ -320,7 +355,9 @@ const collectNetworkTuning = (): NetworkTuning | undefined => {
   }
 }
 
-const collectJournald = async (): Promise<JournaldSummary | undefined> => {
+const collectJournald = async (
+  warnings: string[]
+): Promise<JournaldSummary | undefined> => {
   if (process.platform !== "linux" || !commandExists("journalctl")) {
     return undefined
   }
@@ -347,8 +384,12 @@ const collectJournald = async (): Promise<JournaldSummary | undefined> => {
         if (text) confTexts.push(text)
       }
     }
-  } catch {
-    // 目录不可读时忽略
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    warnings.push(`读取 journald 扩展配置目录失败：${detail}`)
+    logduck.warn(`读取 journald 扩展配置目录失败：${detail}`, {
+      tag: "wireguard",
+    })
   }
   const limits = parseJournaldConfig(confTexts)
   return {
@@ -498,7 +539,7 @@ export const parseDarwinArp = (text: string) => {
   return result
 }
 
-const collectLanNeighbors = async () => {
+const collectLanNeighbors = async (warnings: string[]) => {
   try {
     if (process.platform === "darwin") {
       const out = await execText("/usr/sbin/arp", ["-an"], { timeoutMs: 4_000 })
@@ -512,7 +553,10 @@ const collectLanNeighbors = async () => {
       return parseLinuxIpNeigh(out)
     }
     return []
-  } catch {
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    warnings.push(`采集局域网邻居表失败：${detail}`)
+    logduck.warn(`采集局域网邻居表失败：${detail}`, { tag: "wireguard" })
     return []
   }
 }
@@ -527,7 +571,7 @@ const resolveIpBin = async (): Promise<string> => {
 export const collectWireguardOverview =
   async (): Promise<WireguardOverview> => {
     const warnings: string[] = []
-    const lanNeighbors = await collectLanNeighbors()
+    const lanNeighbors = await collectLanNeighbors(warnings)
     if (process.platform !== "linux") {
       return {
         sampledAt: Math.floor(Date.now() / 1000),
@@ -584,9 +628,9 @@ export const collectWireguardOverview =
       nftables,
       unattendedUpgradesState,
     ] = await Promise.all([
-      collectXray(),
-      collectHysteria2(),
-      collectJournald(),
+      collectXray(warnings),
+      collectHysteria2(warnings),
+      collectJournald(warnings),
       collectFail2ban(canReadRoot),
       collectSshHardening(),
       collectNftables(),

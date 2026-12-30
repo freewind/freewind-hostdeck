@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto"
 import { mkdirSync } from "node:fs"
 import path from "node:path"
 import { DatabaseSync } from "node:sqlite"
+import { logduck } from "@server/common/logduck/client"
 import { PublicOperationError } from "@server/common/public-error"
 import { SETTINGS_DATABASE_FILE } from "@server/env"
 import type {
@@ -94,15 +95,20 @@ type LineRow = {
 const parseSlots = (raw: string): GroupStageSlot[] => {
   try {
     const parsed: unknown = JSON.parse(raw)
-    if (!Array.isArray(parsed)) return []
+    if (!Array.isArray(parsed)) {
+      throw new Error("slots_json 不是数组")
+    }
     const result: GroupStageSlot[] = []
     for (const item of parsed) {
-      const validated = GroupStageSlotSchema.safeParse(item)
-      if (validated.success) result.push(validated.data)
+      result.push(GroupStageSlotSchema.parse(item))
     }
     return result
-  } catch {
-    return []
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.error(`解析群聊编排角色槽位失败：${detail}`, {
+      tag: "group-stage",
+    })
+    throw new PublicOperationError(500, `角色槽位数据损坏：${detail}`)
   }
 }
 

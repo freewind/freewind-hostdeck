@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { DatabaseSync } from "node:sqlite"
+import { logduck } from "@server/common/logduck/client"
 import { SETTINGS_DATABASE_FILE } from "@server/env"
 import type {
   HostSource,
@@ -534,11 +535,14 @@ export class HostStore {
     if (!row?.host_order_json) return []
     try {
       const parsed: unknown = JSON.parse(row.host_order_json)
-      return Array.isArray(parsed)
-        ? parsed.filter((v): v is string => typeof v === "string")
-        : []
-    } catch {
-      return []
+      if (!Array.isArray(parsed)) {
+        throw new Error("host_order_json 不是数组")
+      }
+      return parsed.filter((v): v is string => typeof v === "string")
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error)
+      logduck.error(`解析主机排序配置失败：${detail}`, { tag: "hosts" })
+      throw new Error(`解析主机排序配置失败：${detail}`, { cause: error })
     }
   }
 

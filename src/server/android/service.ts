@@ -14,6 +14,7 @@ import {
   readDisabledMap,
   setEnabled,
 } from "@server/common/launchd"
+import { logduck } from "@server/common/logduck/client"
 import { PublicOperationError } from "@server/common/public-error"
 import { execText, tryExecText } from "@server/common/system-exec"
 import {
@@ -556,8 +557,10 @@ const readRedroidVmAutoStart = async (): Promise<boolean | null> => {
     if (!runAtLoad) return false
     const disabledMap = await readDisabledMap("user")
     return disabledMap.get(REDROID_LAUNCHD_LABEL) !== true
-  } catch {
-    return null
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.error(`读取 Redroid 自启状态失败：${detail}`, { tag: "android" })
+    throw error
   }
 }
 

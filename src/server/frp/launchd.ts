@@ -2,12 +2,12 @@ import { existsSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { runCommand } from "@server/common/collect"
+import { logduck } from "@server/common/logduck/client"
 import { resolveEffectiveFrpSettings } from "@server/server-config/service"
 
 /**
  * frpc 的宿主服务信息（macOS launchd / Linux systemd / 主机自定义配置）。
  */
-export const LAUNCHD_LABEL = "com.pengli.frpc-xianyu"
 
 const plistPathFor = (serviceName: string): string =>
   path.join(os.homedir(), "Library/LaunchAgents", `${serviceName}.plist`)
@@ -33,6 +33,9 @@ export const readProgram = async (): Promise<FrpcProgram> => {
       configPath: settings.configPath,
       serviceName: settings.serviceName,
     }
+  }
+  if (!settings.serviceName) {
+    throw new Error("未配置 frpc 服务名称或配置文件路径（请在主机设置中填写）")
   }
   const plistPath = plistPathFor(settings.serviceName)
   if (process.platform !== "darwin" || !existsSync(plistPath)) {
@@ -83,11 +86,14 @@ const readStartedAt = async (pid: number): Promise<number | null> => {
   }
 }
 
-/** 读运行态；服务未加载或未启动时按「已停止」处理。 */
+/** 读运行态；launchd 服务明确未加载时返回 stopped，其它命令故障抛出。 */
 export const readRuntime = async (
   serviceName?: string
 ): Promise<FrpcRuntime> => {
   const label = serviceName ?? resolveEffectiveFrpSettings().serviceName
+  if (!label) {
+    return { state: "stopped", pid: null, startedAt: null }
+  }
   if (process.platform === "linux") {
     try {
       const out = await runCommand("systemctl", [
@@ -103,16 +109,27 @@ export const readRuntime = async (
         pid: validPid,
         startedAt: validPid === null ? null : await readStartedAt(validPid),
       }
-    } catch {
-      return { state: "stopped", pid: null, startedAt: null }
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error)
+      logduck.error(`读取 frpc systemd 状态失败（${label}）：${detail}`, {
+        tag: "frp",
+      })
+      throw error
     }
   }
   const domain = `gui/${process.getuid?.() ?? 0}/${label}`
   let text: string
   try {
     text = await runCommand("/bin/launchctl", ["print", domain])
-  } catch {
-    return { state: "stopped", pid: null, startedAt: null }
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    if (/could not find service/i.test(detail)) {
+      return { state: "stopped", pid: null, startedAt: null }
+    }
+    logduck.error(`读取 frpc launchd 状态失败（${domain}）：${detail}`, {
+      tag: "frp",
+    })
+    throw error
   }
   const pid = Number(/^\s*pid = (\d+)$/m.exec(text)?.[1] ?? "")
   const validPid = Number.isInteger(pid) && pid > 0 ? pid : null

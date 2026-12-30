@@ -8,6 +8,7 @@ import {
   type DownloadsService,
   getDownloadsService,
 } from "@server/downloads/service"
+import { resolveRuntimePort } from "@server/hosts/lan-scan"
 import {
   fetchHostWithRelay,
   fetchRemoteJsonWithRelay,
@@ -851,7 +852,7 @@ export const collectGlobalDataSync = async (
   const local = hostStore.getLocalSettings()
   const remotes = hostStore.listRemoteHosts().filter((item) => item.enabled)
   const localFile = resolvePasswordVaultFile(options?.passwordVaultFileOverride)
-  const localPort = options?.port ?? Number(process.env.PORT ?? 51510)
+  const localPort = options?.port ?? resolveRuntimePort()
   const downloadsService = options?.downloadsService ?? getDownloadsService()
   const accountsStore = options?.accountsStore ?? getAccountsStore()
 
@@ -1456,7 +1457,7 @@ export const executeGlobalDataSync = async (
   const local = hostStore.getLocalSettings()
   const remotes = hostStore.listRemoteHosts().filter((item) => item.enabled)
   const localFile = resolvePasswordVaultFile(options?.passwordVaultFileOverride)
-  const localPort = options?.port ?? Number(process.env.PORT ?? 51510)
+  const localPort = options?.port ?? resolveRuntimePort()
 
   const resolveHost = (hostId: string) => {
     if (hostId === LOCAL_HOST_ID) {

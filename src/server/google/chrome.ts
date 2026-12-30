@@ -6,6 +6,7 @@ import os from "node:os"
 import path from "node:path"
 import { DatabaseSync } from "node:sqlite"
 import { promisify } from "node:util"
+import { logduck } from "@server/common/logduck/client"
 import { PublicOperationError } from "@server/common/public-error"
 import type {
   GoogleChromeAccount,
@@ -311,9 +312,19 @@ const readJsonFile = async (
   try {
     const text = await fsp.readFile(filePath, "utf8")
     const parsed: unknown = JSON.parse(text)
-    return isRecord(parsed) ? parsed : null
-  } catch {
-    return null
+    if (!isRecord(parsed)) {
+      throw new Error("JSON 根节点不是对象")
+    }
+    return parsed
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException)?.code === "ENOENT") {
+      return null
+    }
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.warn(`读取 Chrome JSON 文件失败（${filePath}）：${detail}`, {
+      tag: "google",
+    })
+    throw error
   }
 }
 
@@ -341,8 +352,15 @@ const readProfileTokenService = async (
         result.set(accountId, decryptChromeValue(row.encrypted_token, aesKey))
       }
     })
-  } catch {
-    // 忽略单个损坏的 Web Data 库
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    if (/no such table/i.test(detail)) {
+      return result
+    }
+    logduck.warn(`读取 Chrome Web Data 失败（${webDataPath}）：${detail}`, {
+      tag: "google",
+    })
+    throw error
   }
   return result
 }

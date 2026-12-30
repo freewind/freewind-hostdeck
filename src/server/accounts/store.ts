@@ -2,6 +2,7 @@ import crypto from "node:crypto"
 import { mkdirSync } from "node:fs"
 import path from "node:path"
 import { DatabaseSync } from "node:sqlite"
+import { logduck } from "@server/common/logduck/client"
 import { SETTINGS_DATABASE_FILE } from "@server/env"
 import {
   ACCOUNTS_PLATFORM_IDS,
@@ -183,9 +184,14 @@ const SCHEMA = `
 const parseJsonArray = <T>(raw: string): T[] => {
   try {
     const parsed: unknown = JSON.parse(raw)
-    return Array.isArray(parsed) ? (parsed as T[]) : []
-  } catch {
-    return []
+    if (!Array.isArray(parsed)) {
+      throw new Error("JSON 值不是数组")
+    }
+    return parsed as T[]
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.error(`解析账号库 JSON 数组失败：${detail}`, { tag: "accounts" })
+    throw new Error(`解析账号库 JSON 数组失败：${detail}`, { cause: error })
   }
 }
 

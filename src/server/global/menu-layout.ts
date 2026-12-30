@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs"
 import path from "node:path"
 import { DatabaseSync } from "node:sqlite"
+import { logduck } from "@server/common/logduck/client"
 import { SETTINGS_DATABASE_FILE } from "@server/env"
 import { fetchHostWithRelay } from "@server/hosts/relay"
 import type { HostStore } from "@server/hosts/store"
@@ -119,12 +120,17 @@ export class GlobalMenuLayoutStore {
     }
     try {
       const recent = JSON.parse(row.recent_json) as unknown
+      if (!Array.isArray(recent)) {
+        throw new Error("recent_json 不是数组")
+      }
       return normalizeMenuLayout({
-        recent: Array.isArray(recent) ? recent.map(String) : undefined,
+        recent: recent.map(String),
         updatedAt: row.updated_at,
       })
-    } catch {
-      return normalizeMenuLayout()
+    } catch (error) {
+      const detail = describeError(error)
+      logduck.error(`解析菜单布局配置失败：${detail}`, { tag: "global" })
+      throw new Error(`解析菜单布局配置失败：${detail}`, { cause: error })
     }
   }
 

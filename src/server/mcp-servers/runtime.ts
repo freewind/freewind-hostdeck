@@ -382,12 +382,12 @@ export class McpRuntime {
       try {
         return await run()
       } catch (error) {
-        // 服务端没声明这项能力时按「没有」处理；其它错误记日志但不让连接失败。
+        // 服务端未实现该能力时（JSON-RPC -32601 Method not found）按「没有」处理；其它故障必须透出。
         if (error instanceof McpError && error.code === -32601) return fallback
         logduck.error(`读取 ${label} 失败：${describeFailure(error)}`, {
           tag: "mcp-servers",
         })
-        return fallback
+        throw error
       }
     }
 

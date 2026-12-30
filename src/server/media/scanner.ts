@@ -875,16 +875,9 @@ export const getMediaCapabilities = async (
 ): Promise<MediaCapabilitiesResponse> => {
   const folders = store.listFolders()
   const client = options?.fsIndex ?? getFsIndexClient()
-  let fsIndexReady = false
-  let lastScannedAt: number | null = null
-  try {
-    const status = await client.status(options?.signal)
-    fsIndexReady = status.ready
-    lastScannedAt = status.updated_at_ms
-  } catch {
-    fsIndexReady = false
-    lastScannedAt = null
-  }
+  const status = await client.status(options?.signal)
+  const fsIndexReady = status.ready
+  const lastScannedAt = status.updated_at_ms
   return {
     apiVersion: MEDIA_API_VERSION,
     hostName: os.hostname(),
@@ -915,12 +908,7 @@ export const listMediaFoldersWithStats = async (
     return { folders: [], lastScannedAt: null }
   }
   const client = options?.fsIndex ?? getFsIndexClient()
-  let status: { ready: boolean; updated_at_ms: number | null }
-  try {
-    status = await client.status(options?.signal)
-  } catch {
-    status = { ready: false, updated_at_ms: null }
-  }
+  const status = await client.status(options?.signal)
 
   const summaries: MediaFolderSummary[] = configured.map((folder) => ({
     ...folder,

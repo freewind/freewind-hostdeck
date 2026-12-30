@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
+import { logduck } from "@server/common/logduck/client"
 import { tryExecText } from "@server/common/system-exec"
 import type {
   HackintoshCheckItem,
@@ -182,8 +183,17 @@ const readRecentReports = (): HackintoshCrashReport[] => {
     let entries: string[] = []
     try {
       entries = readdirSync(dir)
-    } catch {
-      continue
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException)?.code
+      if (code === "ENOENT" || code === "EACCES" || code === "EPERM") {
+        if (code !== "ENOENT") {
+          logduck.warn(`无权限读取诊断报告目录（${dir}）：${code}`, {
+            tag: "hackintosh",
+          })
+        }
+        continue
+      }
+      throw error
     }
     for (const name of entries) {
       if (name.startsWith(".")) continue
@@ -207,7 +217,13 @@ const readRecentReports = (): HackintoshCrashReport[] => {
           kind,
           modifiedAt: st.mtime.toISOString(),
         })
-      } catch {}
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException)?.code === "ENOENT") continue
+        const detail = error instanceof Error ? error.message : String(error)
+        logduck.warn(`读取诊断报告 stat 失败（${full}）：${detail}`, {
+          tag: "hackintosh",
+        })
+      }
     }
   }
   return reports.sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt))
@@ -231,8 +247,11 @@ const readHostsBlockedAppleDomains = (): string[] => {
       }
     }
     return [...new Set(domains)]
-  } catch {
-    return []
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException)?.code === "ENOENT") return []
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.warn(`读取 /etc/hosts 失败：${detail}`, { tag: "hackintosh" })
+    throw error
   }
 }
 

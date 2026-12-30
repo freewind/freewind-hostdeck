@@ -26,6 +26,7 @@ import {
   resolveTrashDir,
   restoreFromTrash,
 } from "@server/common/file-actions"
+import { logduck } from "@server/common/logduck/client"
 import { PublicOperationError } from "@server/common/public-error"
 import { getFsIndexClient } from "@server/fs-index/client"
 import { resolveEffectiveFilesSettings } from "@server/server-config/service"
@@ -1510,8 +1511,9 @@ export const getChildDirectorySizes = async (
         result.set(item.path, item.size)
       }
     }
-  } catch {
-    // 未建索引或 CLI 不可用时静默返回空 Map
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.warn(`读取目录聚合大小失败（${dir}）：${detail}`, { tag: "files" })
   }
   return result
 }

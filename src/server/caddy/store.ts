@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs"
 import path from "node:path"
 import { DatabaseSync } from "node:sqlite"
+import { logduck } from "@server/common/logduck/client"
 import { SETTINGS_DATABASE_FILE } from "@server/env"
 import type { CaddyRule } from "@shared/api-contract"
 
@@ -37,12 +38,19 @@ const APPLY_COLUMNS = `id, applied_at, status, message, rules_json,
   generated_text, config_fingerprint, running_fingerprint`
 
 const toApplyRecord = (row: ApplyRow): CaddyApplyRecord => {
-  let rules: CaddyRule[] = []
+  let rules: CaddyRule[]
   try {
     const parsed: unknown = JSON.parse(row.rules_json)
-    if (Array.isArray(parsed)) rules = parsed as CaddyRule[]
-  } catch {
-    // 规则快照损坏时按空数组兜底，不让历史列表整体不可读。
+    if (!Array.isArray(parsed)) {
+      throw new Error("rules_json 不是数组")
+    }
+    rules = parsed as CaddyRule[]
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.error(`解析 Caddy 应用记录规则快照失败（${row.id}）：${detail}`, {
+      tag: "caddy",
+    })
+    throw new Error(`解析 Caddy 规则快照失败：${detail}`, { cause: error })
   }
   return {
     id: row.id,

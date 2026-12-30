@@ -4,6 +4,7 @@ import net from "node:net"
 import os from "node:os"
 import path from "node:path"
 import { promisify } from "node:util"
+import { logduck } from "@server/common/logduck/client"
 import { PublicOperationError } from "@server/common/public-error"
 import { applyFlClashProfile } from "@server/flclash/builder"
 import { getFlClashBuilderStore } from "@server/flclash/builder-store"
@@ -328,15 +329,27 @@ const isLocalPortOpen = (port: number, timeoutMs = 400): Promise<boolean> =>
 const readCurrentConfigListeners = async (
   configPath: string
 ): Promise<unknown> => {
+  let text: string
   try {
-    const text = await readFile(configPath, "utf8")
+    text = await readFile(configPath, "utf8")
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException)?.code === "ENOENT") {
+      return null
+    }
+    throw error
+  }
+  try {
     const doc = parseYaml(text)
     if (doc && typeof doc === "object" && "listeners" in doc) {
       return (doc as Record<string, unknown>).listeners ?? []
     }
     return []
-  } catch {
-    return null
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.warn(`解析代理配置 listeners 失败（${configPath}）：${detail}`, {
+      tag: "proxy-lines",
+    })
+    throw error
   }
 }
 

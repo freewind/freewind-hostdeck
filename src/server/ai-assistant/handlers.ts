@@ -3,6 +3,7 @@ import {
   createDomainApp,
   respondPublicError,
 } from "@server/common/hono"
+import { logduck } from "@server/common/logduck/client"
 import {
   PublicOperationError,
   publicSystemError,
@@ -35,8 +36,15 @@ const historyMessages = (
   let stored: unknown[]
   try {
     stored = readSession(sessionId).messages
-  } catch {
-    return []
+  } catch (error) {
+    if (error instanceof PublicOperationError && error.status === 404) {
+      return []
+    }
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.error(`读取 AI 助手会话历史失败（${sessionId}）：${detail}`, {
+      tag: "ai-assistant",
+    })
+    throw error
   }
   const messages: { role: "user" | "assistant"; text: string }[] = []
   for (const message of stored) {

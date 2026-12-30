@@ -334,6 +334,30 @@ describe("NapcatStore 与自动发现", () => {
 
       const listed = await store.listInstances()
       expect(listed.instances).toEqual([])
+      expect(listed.defaultInstance).toBeNull()
+      expect(() => store.getSettings("napcat-1")).toThrow("未发现实例")
+    } finally {
+      store.close()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it("容器发现失败时不吞错返回空列表", async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "hostdeck-napcat-err-"))
+    const store = new NapcatStore(
+      path.join(dir, "settings.sqlite3"),
+      path.join(dir, "instances"),
+      async () => {
+        throw new Error("docker daemon unavailable")
+      }
+    )
+    try {
+      await expect(store.listInstances()).rejects.toThrow(
+        "docker daemon unavailable"
+      )
+      await expect(store.resolveContainer("napcat-1")).rejects.toThrow(
+        "docker daemon unavailable"
+      )
     } finally {
       store.close()
       rmSync(dir, { recursive: true, force: true })
@@ -405,6 +429,21 @@ describe("buildOutgoingMessagePayload 与扩展 OneBot11 动作", () => {
     const store = new NapcatStore(
       path.join(dir, "settings.sqlite3"),
       path.join(dir, "instances")
+    )
+    store.updateSettings(
+      {
+        baseUrl: "http://127.0.0.1:3000",
+        wsUrl: "",
+        accessToken: "",
+        aiProviderId: "",
+        aiModelId: "",
+        aiThinkingLevel: "",
+        aiPersonaId: "",
+        aiSystemPrompt: "",
+        autoReplyPrivate: false,
+        autoReplyGroup: false,
+      },
+      "napcat-1"
     )
     const calls: { url: string; body: Record<string, unknown> }[] = []
     const fetchSpy = vi

@@ -59,6 +59,7 @@ export const napcatRoutes = {
     request: { query: NapcatInstanceQuerySchema },
     responses: {
       200: jsonContent(NapcatStatusResponseSchema, "NapCat 状态"),
+      ...errorResponses(409),
       ...commonErrorResponses,
     },
   }),
@@ -80,6 +81,7 @@ export const napcatRoutes = {
     request: { query: NapcatInstanceQuerySchema },
     responses: {
       200: jsonContent(NapcatSettingsSchema, "NapCat 配置"),
+      ...errorResponses(409),
       ...commonErrorResponses,
     },
   }),
@@ -93,6 +95,7 @@ export const napcatRoutes = {
     },
     responses: {
       200: jsonContent(NapcatSettingsSchema, "已保存配置"),
+      ...errorResponses(409),
       ...commonErrorResponses,
     },
   }),

@@ -5,6 +5,7 @@ import os from "node:os"
 import path from "node:path"
 import { promisify } from "node:util"
 import { resolveCliBin } from "@server/common/cli"
+import { logduck } from "@server/common/logduck/client"
 import type { HardwareOverview } from "@shared/api-contract"
 
 const execFileAsync = promisify(execFile)
@@ -427,15 +428,31 @@ const collectLinuxHardware = async (): Promise<HardwareOverview> => {
     readQuiet("/etc/os-release"),
     readQuiet("/proc/cpuinfo"),
     readQuiet("/proc/meminfo"),
-    run("lscpu", []).catch(() => ""),
+    run("lscpu", []).catch((error) => {
+      const detail = error instanceof Error ? error.message : String(error)
+      logduck.warn(`采集 lscpu 失败：${detail}`, { tag: "hardware" })
+      return ""
+    }),
     run("lsblk", [
       "-J",
       "-b",
       "-o",
       "NAME,MODEL,SIZE,SERIAL,TRAN,ROTA,MOUNTPOINT,FSTYPE",
-    ]).catch(() => ""),
-    run(existsSync("/bin/df") ? "/bin/df" : "df", ["-kPT"]).catch(() => ""),
-    run("lsusb", []).catch(() => ""),
+    ]).catch((error) => {
+      const detail = error instanceof Error ? error.message : String(error)
+      logduck.warn(`采集 lsblk 失败：${detail}`, { tag: "hardware" })
+      return ""
+    }),
+    run(existsSync("/bin/df") ? "/bin/df" : "df", ["-kPT"]).catch((error) => {
+      const detail = error instanceof Error ? error.message : String(error)
+      logduck.warn(`采集 df 磁盘信息失败：${detail}`, { tag: "hardware" })
+      return ""
+    }),
+    run("lsusb", []).catch((error) => {
+      const detail = error instanceof Error ? error.message : String(error)
+      logduck.warn(`采集 lsusb 失败：${detail}`, { tag: "hardware" })
+      return ""
+    }),
     readQuiet("/sys/class/dmi/id/product_name"),
     readQuiet("/sys/class/dmi/id/board_name"),
     readQuiet("/sys/class/dmi/id/bios_version"),
@@ -520,24 +537,34 @@ const collectLinuxHardware = async (): Promise<HardwareOverview> => {
     rota?: boolean | null
   }
   let devices: HardwareOverview["storage"]["devices"] = []
-  try {
-    const parsed = JSON.parse(lsblkOut) as { blockdevices?: LsblkDevice[] }
-    devices = (parsed.blockdevices ?? [])
-      .filter((dev) => dev.name && !dev.name.startsWith("loop"))
-      .map((dev) => ({
-        model: dev.model?.trim() || dev.name || null,
-        capacity: number(dev.size),
-        trim: dev.rota === false ? true : null,
-        serialNumber: dev.serial?.trim() || null,
-        mediaName: dev.tran ? `${dev.name} (${dev.tran})` : (dev.name ?? null),
-        smartStatus: null,
-      }))
-  } catch {
-    devices = []
+  if (lsblkOut.trim()) {
+    try {
+      const parsed = JSON.parse(lsblkOut) as { blockdevices?: LsblkDevice[] }
+      devices = (parsed.blockdevices ?? [])
+        .filter((dev) => dev.name && !dev.name.startsWith("loop"))
+        .map((dev) => ({
+          model: dev.model?.trim() || dev.name || null,
+          capacity: number(dev.size),
+          trim: dev.rota === false ? true : null,
+          serialNumber: dev.serial?.trim() || null,
+          mediaName: dev.tran
+            ? `${dev.name} (${dev.tran})`
+            : (dev.name ?? null),
+          smartStatus: null,
+        }))
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error)
+      logduck.warn(`解析 lsblk JSON 失败：${detail}`, { tag: "hardware" })
+      throw new Error(`解析 lsblk JSON 失败：${detail}`, { cause: error })
+    }
   }
 
   const netInterfaces = os.networkInterfaces()
-  const sysNetNames = await readdir("/sys/class/net").catch(() => [])
+  const sysNetNames = await readdir("/sys/class/net").catch((error) => {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.warn(`读取 /sys/class/net 失败：${detail}`, { tag: "hardware" })
+    return [] as string[]
+  })
   const ifaceNames = [
     ...new Set([...sysNetNames, ...Object.keys(netInterfaces)]),
   ].filter((name) => name !== "lo")
@@ -672,8 +699,16 @@ const collect = async (): Promise<HardwareOverview> => {
   if (process.platform === "linux") return collectLinuxHardware()
   const [profilerText, swVers, df, sysctlValues] = await Promise.all([
     run("/usr/sbin/system_profiler", ["-json", ...DATA_TYPES]),
-    run("/usr/bin/sw_vers", []).catch(() => ""),
-    run("/bin/df", ["-k"]).catch(() => ""),
+    run("/usr/bin/sw_vers", []).catch((error) => {
+      const detail = error instanceof Error ? error.message : String(error)
+      logduck.warn(`采集 sw_vers 失败：${detail}`, { tag: "hardware" })
+      return ""
+    }),
+    run("/bin/df", ["-k"]).catch((error) => {
+      const detail = error instanceof Error ? error.message : String(error)
+      logduck.warn(`采集 df 失败：${detail}`, { tag: "hardware" })
+      return ""
+    }),
     Promise.all(
       [
         "hw.machine",
@@ -691,7 +726,14 @@ const collect = async (): Promise<HardwareOverview> => {
         async (name) =>
           [
             name,
-            await run("/usr/sbin/sysctl", ["-n", name]).catch(() => ""),
+            await run("/usr/sbin/sysctl", ["-n", name]).catch((error) => {
+              const detail =
+                error instanceof Error ? error.message : String(error)
+              logduck.warn(`读取 sysctl ${name} 失败：${detail}`, {
+                tag: "hardware",
+              })
+              return ""
+            }),
           ] as const
       )
     ),
@@ -699,8 +741,14 @@ const collect = async (): Promise<HardwareOverview> => {
   let parsed: unknown
   try {
     parsed = JSON.parse(profilerText) as unknown
-  } catch {
-    parsed = {}
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.error(`解析 system_profiler JSON 失败：${detail}`, {
+      tag: "hardware",
+    })
+    throw new Error(`解析 system_profiler JSON 失败：${detail}`, {
+      cause: error,
+    })
   }
   return parseProfilerJson(parsed, {
     sysctl: Object.fromEntries(sysctlValues),

@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { DatabaseSync } from "node:sqlite"
+import { logduck } from "@server/common/logduck/client"
 import type {
   DownloadGroup,
   DownloadGroupKind,
@@ -103,10 +104,15 @@ export const defaultDownloadSettings = (): DownloadSettings => {
 }
 
 export const safeJsonParse = <T>(raw: string, fallback: T): T => {
+  if (!raw.trim()) return fallback
   try {
     return JSON.parse(raw) as T
-  } catch {
-    return fallback
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.error(`解析下载库 JSON 字段失败：${detail}`, {
+      tag: "downloads",
+    })
+    throw new Error(`解析下载库 JSON 字段失败：${detail}`, { cause: error })
   }
 }
 

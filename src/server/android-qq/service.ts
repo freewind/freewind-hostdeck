@@ -264,7 +264,11 @@ const notifyAndroidQqError = (
 const tryDumpNodes = async (serial: string): Promise<UiNode[]> => {
   try {
     return await dumpNodes(serial)
-  } catch {
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.warn(`读取 Android QQ 节点树失败（${serial}）：${detail}`, {
+      tag: "android-qq",
+    })
     return []
   }
 }
@@ -276,7 +280,11 @@ const tryReadScreenOcr = async (
     const png = await captureAndroidQqScreen(serial)
     lastScreenshots.set(serial, png)
     return await recognizeImageBuffer(png)
-  } catch {
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.warn(`Android QQ 屏幕 OCR 失败（${serial}）：${detail}`, {
+      tag: "android-qq",
+    })
     return null
   }
 }
@@ -414,7 +422,7 @@ const openChatBySearchUnlocked = async (
   await wakeScreenIfNeeded(serial)
   let nodes = await tryDumpNodes(serial)
   if (detectScreen(nodes) !== "home_messages") {
-    nodes = await bringQqHome(serial).catch(() => [])
+    nodes = await bringQqHome(serial)
     const msgTab = findNodeByText(nodes, "消息", "com.tencent.mobileqq:id/kbi")
     if (msgTab?.bounds) {
       await tap(serial, msgTab.bounds.cx, msgTab.bounds.cy)

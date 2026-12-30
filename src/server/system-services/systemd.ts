@@ -6,6 +6,7 @@ import path from "node:path"
 import { promisify } from "node:util"
 import { resolveCliBin } from "@server/common/cli"
 import { moveToTrash } from "@server/common/file-actions"
+import { logduck } from "@server/common/logduck/client"
 import { PublicOperationError } from "@server/common/public-error"
 import type {
   ServiceDomain,
@@ -89,7 +90,7 @@ const collectUnitNames = async (
       "--type=service",
       "--no-pager",
       "--no-legend",
-    ]).catch(() => ""),
+    ]),
     runSystemctl([
       ...prefix,
       "list-units",
@@ -97,7 +98,7 @@ const collectUnitNames = async (
       "--all",
       "--no-pager",
       "--no-legend",
-    ]).catch(() => ""),
+    ]),
   ])
 
   const names = new Set<string>()
@@ -157,8 +158,17 @@ const readUnitFileQuiet = async (filePath: string): Promise<string> => {
   if (!filePath) return ""
   try {
     return await readFile(filePath, "utf8")
-  } catch {
-    return ""
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException)?.code
+    if (code === "ENOENT" || code === "EACCES" || code === "EPERM") {
+      if (code !== "ENOENT") {
+        logduck.warn(`无权限读取 unit 文件（${filePath}）：${code}`, {
+          tag: "system-services",
+        })
+      }
+      return ""
+    }
+    throw error
   }
 }
 

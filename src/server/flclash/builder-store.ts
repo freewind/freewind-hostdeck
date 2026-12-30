@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs"
 import path from "node:path"
 import { DatabaseSync } from "node:sqlite"
+import { logduck } from "@server/common/logduck/client"
 import { SETTINGS_DATABASE_FILE } from "@server/env"
 import type {
   FlClashProfile,
@@ -164,20 +165,29 @@ export const normalizeRuleBindings = (
 const decodeStringArray = (raw: string): string[] => {
   try {
     const parsed: unknown = JSON.parse(raw)
-    return Array.isArray(parsed)
-      ? normalizeUniqueStringList(
-          parsed.filter((item): item is string => typeof item === "string")
-        )
-      : []
-  } catch {
-    return []
+    if (!Array.isArray(parsed)) {
+      throw new Error("JSON 值不是数组")
+    }
+    return normalizeUniqueStringList(
+      parsed.filter((item): item is string => typeof item === "string")
+    )
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.error(`解析 FlClash Builder 字符串数组失败：${detail}`, {
+      tag: "flclash",
+    })
+    throw new Error(`解析 FlClash Builder 字符串数组失败：${detail}`, {
+      cause: error,
+    })
   }
 }
 
 const decodeRuleBindings = (raw: string): FlClashProfileRuleBinding[] => {
   try {
     const parsed: unknown = JSON.parse(raw)
-    if (!Array.isArray(parsed)) return []
+    if (!Array.isArray(parsed)) {
+      throw new Error("rule_bindings JSON 不是数组")
+    }
     const bindings: FlClashProfileRuleBinding[] = []
     for (const item of parsed) {
       if (typeof item !== "object" || item === null) continue
@@ -189,8 +199,14 @@ const decodeRuleBindings = (raw: string): FlClashProfileRuleBinding[] => {
       })
     }
     return normalizeRuleBindings(bindings)
-  } catch {
-    return []
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.error(`解析 FlClash 规则集绑定 JSON 失败：${detail}`, {
+      tag: "flclash",
+    })
+    throw new Error(`解析 FlClash 规则集绑定 JSON 失败：${detail}`, {
+      cause: error,
+    })
   }
 }
 

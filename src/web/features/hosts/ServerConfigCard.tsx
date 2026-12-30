@@ -359,7 +359,7 @@ export const ServerConfigCard = ({ hostLabel }: ServerConfigCardProps) => {
                   </Label>
                   <Input
                     id="cfg-frp-service"
-                    placeholder="留空用默认值（Mac: com.pengli.frpc-xianyu / Linux: frpc）"
+                    placeholder="留空用默认值（Linux: frpc；macOS 需填写 launchd label）"
                     value={current.frp.serviceName}
                     onChange={(event) =>
                       setDraft({

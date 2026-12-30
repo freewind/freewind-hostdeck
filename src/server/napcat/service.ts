@@ -1,3 +1,4 @@
+import { logduck } from "@server/common/logduck/client"
 import { PublicOperationError } from "@server/common/public-error"
 import type {
   NapcatAutoLoginResponse,
@@ -189,10 +190,16 @@ export const readNapcatStatus = async (
       "get_login_info"
     )
     let status: RawStatus | null = null
+    let statusError: string | null = null
     try {
       status = await callOnebotApi<RawStatus>(settings, "get_status")
-    } catch {
-      // 忽略 get_status 失败，只要 get_login_info 成功即视为连通。
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error)
+      statusError = `get_status 查询失败：${detail}`
+      logduck.warn(`NapCat(${instance}) get_status 失败：${detail}`, {
+        tag: "napcat",
+        extra: { instance },
+      })
     }
     return {
       instance,
@@ -205,9 +212,9 @@ export const readNapcatStatus = async (
       selfId:
         loginInfo.user_id !== undefined ? String(loginInfo.user_id) : null,
       nickname: loginInfo.nickname ?? null,
-      online: typeof status?.online === "boolean" ? status.online : true,
-      good: typeof status?.good === "boolean" ? status.good : true,
-      error: null,
+      online: typeof status?.online === "boolean" ? status.online : null,
+      good: typeof status?.good === "boolean" ? status.good : null,
+      error: statusError,
       instanceDir: runtime.instanceDir,
       webUiUrl: runtime.webUiUrl,
       autoLoginAccount,

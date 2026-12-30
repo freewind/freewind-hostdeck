@@ -3,6 +3,7 @@ import fsp from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import { DatabaseSync } from "node:sqlite"
+import { logduck } from "@server/common/logduck/client"
 import { PublicOperationError } from "@server/common/public-error"
 import type {
   GeminiConfigFileEntry,
@@ -175,8 +176,12 @@ const countSessionsInDb = (dbPath: string): number => {
       .prepare("SELECT COUNT(*) AS cnt FROM conversation_summaries")
       .get() as { cnt?: number } | undefined
     return Number(row?.cnt ?? 0)
-  } catch {
-    return 0
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.warn(`读取 Gemini 会话摘要库失败（${dbPath}）：${detail}`, {
+      tag: "gemini",
+    })
+    throw error
   } finally {
     db?.close()
   }
@@ -285,15 +290,22 @@ export const saveGeminiConfigFile = async (
 }
 
 const parseWorkspaceUris = (raw: string): string[] => {
+  if (!raw.trim()) return []
   try {
     const parsed: unknown = JSON.parse(raw)
-    if (Array.isArray(parsed)) {
-      return parsed.filter((item): item is string => typeof item === "string")
+    if (!Array.isArray(parsed)) {
+      throw new Error("workspace_uris 不是 JSON 数组")
     }
-  } catch {
-    // 忽略非 JSON 值
+    return parsed.filter((item): item is string => typeof item === "string")
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.warn(`解析 Gemini workspace_uris 失败：${detail}`, {
+      tag: "gemini",
+    })
+    throw new Error(`解析 Gemini workspace_uris 失败：${detail}`, {
+      cause: error,
+    })
   }
-  return []
 }
 
 export const listGeminiSessions = (
@@ -544,8 +556,12 @@ export const exportGeminiSession = (
           "SELECT idx, step_type, status, step_format, length(metadata) AS metadata_bytes, length(step_payload) AS payload_bytes FROM steps ORDER BY idx ASC"
         )
         .all() as Array<Record<string, unknown>>
-    } catch {
-      detailSteps = []
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error)
+      logduck.warn(`读取 Gemini 会话详情库失败（${detailDbPath}）：${detail}`, {
+        tag: "gemini",
+      })
+      throw error
     } finally {
       detailDb?.close()
     }

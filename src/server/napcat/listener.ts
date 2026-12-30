@@ -1,3 +1,4 @@
+import { logduck } from "@server/common/logduck/client"
 import { runNapcatAiReply } from "./ai"
 import { extractMessageText } from "./service"
 import {
@@ -107,9 +108,21 @@ class InstanceWsWorker {
   private async connectIfNeeded(): Promise<void> {
     if (!this.started) return
     const store = getNapcatStore()
-    const container = await store.resolveContainer(this.instance)
-    if (!this.started) return
-    const settings = store.getSettings(this.instance, container)
+    let settings: ReturnType<typeof store.getSettings>
+    try {
+      const container = await store.resolveContainer(this.instance)
+      if (!this.started) return
+      settings = store.getSettings(this.instance, container)
+    } catch (error) {
+      this.connected = false
+      const detail = error instanceof Error ? error.message : String(error)
+      this.lastError = detail
+      logduck.warn(`NapCat(${this.instance}) 读取 WS 配置失败：${detail}`, {
+        tag: "napcat",
+        extra: { instance: this.instance },
+      })
+      return
+    }
     if (!settings.wsUrl) {
       this.connected = false
       this.lastError = "未配置 WebSocket 地址"
@@ -288,15 +301,17 @@ class NapcatWsListenerManager {
 
   private async syncWorkers(): Promise<void> {
     if (!this.started) return
-    const { instances } = await getNapcatStore()
-      .listInstances()
-      .catch(() => ({
-        instances: [],
-        defaultInstance: DEFAULT_NAPCAT_INSTANCE,
-      }))
-    if (!this.started) return
-    for (const item of instances) {
-      this.ensureWorker(item.name)
+    try {
+      const { instances } = await getNapcatStore().listInstances()
+      if (!this.started) return
+      for (const item of instances) {
+        this.ensureWorker(item.name)
+      }
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error)
+      logduck.error(`同步 NapCat WS 监听实例失败：${detail}`, {
+        tag: "napcat",
+      })
     }
   }
 }

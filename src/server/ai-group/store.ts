@@ -9,6 +9,7 @@ import {
 import path from "node:path"
 import { DatabaseSync } from "node:sqlite"
 import { getAiPersona, listAiPersonas } from "@server/ai-personas/store"
+import { logduck } from "@server/common/logduck/client"
 import { PublicOperationError } from "@server/common/public-error"
 import { DATA_DIR, SETTINGS_DATABASE_FILE } from "@server/env"
 import type {
@@ -76,17 +77,24 @@ let database: DatabaseSync | null = null
 
 const parseStringArray = (
   raw: string,
-  fallback: readonly string[]
+  _fallback: readonly string[]
 ): string[] => {
   try {
     const parsed = JSON.parse(raw)
-    if (Array.isArray(parsed)) {
-      return parsed.filter((item): item is string => typeof item === "string")
+    if (!Array.isArray(parsed)) {
+      throw new Error("JSON 值不是数组")
     }
-  } catch {
-    // 坏 JSON 退回默认集合，避免页面打不开。
+    return parsed.filter((item): item is string => typeof item === "string")
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.error(`解析群聊配置字符串数组失败：${detail}`, {
+      tag: "ai-group",
+    })
+    throw new PublicOperationError(
+      500,
+      `群聊配置数据损坏（字符串数组解析失败）：${detail}`
+    )
   }
-  return [...fallback]
 }
 
 const memeFileUrl = (id: string): string =>
@@ -237,8 +245,10 @@ export const getGroupSettings = (): AiGroupSettings => {
       ...DEFAULT_SETTINGS,
       ...JSON.parse(row.settings),
     })
-  } catch {
-    return { ...DEFAULT_SETTINGS }
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.error(`读取群聊设置失败：${detail}`, { tag: "ai-group" })
+    throw new PublicOperationError(500, `群聊设置数据损坏：${detail}`)
   }
 }
 

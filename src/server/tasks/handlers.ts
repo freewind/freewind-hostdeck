@@ -24,8 +24,10 @@ const parseJson = (value: string | null): unknown => {
   if (value === null) return null
   try {
     return JSON.parse(value)
-  } catch {
-    return null
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.error(`解析任务记录 JSON 字段失败：${detail}`, { tag: "tasks" })
+    throw new Error(`解析任务记录 JSON 字段失败：${detail}`, { cause: error })
   }
 }
 

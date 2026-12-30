@@ -1,5 +1,6 @@
 import fs from "node:fs"
 import { DatabaseSync } from "node:sqlite"
+import { logduck } from "@server/common/logduck/client"
 import type {
   ChatExportFormat,
   ChatExportQqGroup,
@@ -59,8 +60,14 @@ export const readQqSummaryCounts = (
         .prepare("SELECT count(*) AS cnt FROM group_list")
         .get() as { cnt?: number } | undefined
       groupCount = toInt(row?.cnt)
-    } catch {
-      // 表不存在时保持 0
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error)
+      if (!/no such table/i.test(detail)) {
+        logduck.warn(`读取 QQ group_list 统计失败：${detail}`, {
+          tag: "chat-export",
+        })
+        throw error
+      }
     } finally {
       groupDb.close()
     }
@@ -73,16 +80,30 @@ export const readQqSummaryCounts = (
         .prepare("SELECT count(*) AS cnt FROM group_msg_table")
         .get() as { cnt?: number } | undefined
       groupMsgCount = toInt(gRow?.cnt)
-    } catch {
-      // 忽略空库
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error)
+      if (!/no such table/i.test(detail)) {
+        msgDb.close()
+        logduck.warn(`读取 QQ group_msg_table 统计失败：${detail}`, {
+          tag: "chat-export",
+        })
+        throw error
+      }
     }
     try {
       const cRow = msgDb
         .prepare("SELECT count(*) AS cnt FROM c2c_msg_table")
         .get() as { cnt?: number } | undefined
       c2cMsgCount = toInt(cRow?.cnt)
-    } catch {
-      // 忽略空库
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error)
+      if (!/no such table/i.test(detail)) {
+        msgDb.close()
+        logduck.warn(`读取 QQ c2c_msg_table 统计失败：${detail}`, {
+          tag: "chat-export",
+        })
+        throw error
+      }
     }
     msgDb.close()
   }
@@ -277,8 +298,12 @@ const loadSenderMaps = (
         if (uid) memberByUid.set(uid, { nick, card, uin })
         if (uin) memberByUin.set(uin, { nick, card })
       }
-    } catch {
-      // 忽略缺表
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error)
+      if (!/no such table/i.test(detail)) {
+        logduck.warn(`读取 QQ 群成员表失败：${detail}`, { tag: "chat-export" })
+        throw error
+      }
     } finally {
       groupDb.close()
     }
@@ -301,8 +326,12 @@ const loadSenderMaps = (
           remark: toStr(r.remark),
         })
       }
-    } catch {
-      // 忽略缺表
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error)
+      if (!/no such table/i.test(detail)) {
+        logduck.warn(`读取 QQ 资料表失败：${detail}`, { tag: "chat-export" })
+        throw error
+      }
     } finally {
       profileDb.close()
     }

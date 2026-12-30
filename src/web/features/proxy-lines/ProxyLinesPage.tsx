@@ -307,6 +307,27 @@ export const ProxyLinesPage = () => {
       </div>
 
       <div className="space-y-4">
+        {lineHost.hostsError ? (
+          <Alert variant="destructive">
+            <AlertTriangle aria-hidden="true" />
+            <AlertDescription>
+              读取主机列表失败：{lineHost.hostsError}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
+        {lineHost.probeFailures.length > 0 ? (
+          <Alert variant="destructive">
+            <AlertTriangle aria-hidden="true" />
+            <AlertDescription>
+              部分主机代理引擎探测失败：
+              {lineHost.probeFailures
+                .map((item) => `${item.label}（${item.error}）`)
+                .join("；")}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
         {overviewQuery.isError ? (
           <Alert variant="destructive">
             <AlertDescription>

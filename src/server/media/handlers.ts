@@ -358,9 +358,15 @@ export const createMediaApp = (
     .openapi(mediaRoutes.scanMediaLibrary, async (c) => {
       try {
         let scanOptions: { dirPath?: string; forceProbe?: boolean } = {}
-        const rawText = await c.req.text().catch(() => "")
+        const rawText = await c.req.text()
         if (rawText.trim()) {
-          const parsed = MediaScanBodySchema.safeParse(JSON.parse(rawText))
+          let rawJson: unknown
+          try {
+            rawJson = JSON.parse(rawText)
+          } catch {
+            throw new PublicOperationError(400, "扫描参数不是合法 JSON")
+          }
+          const parsed = MediaScanBodySchema.safeParse(rawJson)
           if (!parsed.success) {
             throw new PublicOperationError(400, "扫描参数非法")
           }

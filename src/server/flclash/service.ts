@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process"
 import { existsSync } from "node:fs"
 import { promisify } from "node:util"
+import { logduck } from "@server/common/logduck/client"
 import {
   describeDetailedError,
   PublicOperationError,
@@ -515,9 +516,15 @@ const validateGeositeValues = async (
   try {
     const { categories } = await loadGeositeCategories()
     codes = new Set(categories.map((item) => item.code.toLowerCase()))
-  } catch {
-    // GeoSite.dat 不存在时不阻断规则保存，避免离线/无文件环境卡死
-    return
+  } catch (error) {
+    if (error instanceof PublicOperationError && error.status === 404) {
+      return
+    }
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.warn(`校验 GEOSITE 分类时加载 GeoSite.dat 失败：${detail}`, {
+      tag: "flclash",
+    })
+    throw error
   }
   const unknown = geositeValues.filter((value) => !codes.has(value))
   if (unknown.length > 0) {

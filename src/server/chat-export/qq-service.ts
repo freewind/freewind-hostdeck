@@ -1,6 +1,7 @@
 import crypto from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
+import { logduck } from "@server/common/logduck/client"
 import { PublicOperationError } from "@server/common/public-error"
 import { DATA_DIR } from "@server/env"
 import type {
@@ -112,8 +113,12 @@ export const createChatExportQqService = (
     if (!fs.existsSync(metaPath)) return null
     try {
       return JSON.parse(fs.readFileSync(metaPath, "utf8")) as CachedMeta
-    } catch {
-      return null
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error)
+      logduck.error(`解析 QQ 导出元数据失败（${metaPath}）：${detail}`, {
+        tag: "chat-export",
+      })
+      throw new PublicOperationError(500, `QQ 导出元数据文件损坏：${detail}`)
     }
   }
 

@@ -188,12 +188,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 /** 从 Xray config.json 提取脱敏后的 inbound 摘要，绝不返回 privateKey / uuid / shortIds。 */
 export const parseXrayConfigSummary = (raw: string): XrayInboundSummary[] => {
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(raw)
-  } catch {
-    return []
-  }
+  const parsed: unknown = JSON.parse(raw)
   if (!isRecord(parsed) || !Array.isArray(parsed.inbounds)) return []
 
   const results: XrayInboundSummary[] = []
@@ -246,12 +241,7 @@ export const parseXrayConfigSummary = (raw: string): XrayInboundSummary[] => {
 export const parseXrayLogSummary = (
   raw: string
 ): { accessLog: string | null; logLevel: string | null } => {
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(raw)
-  } catch {
-    return { accessLog: null, logLevel: null }
-  }
+  const parsed: unknown = JSON.parse(raw)
   if (!isRecord(parsed) || !isRecord(parsed.log)) {
     return { accessLog: null, logLevel: null }
   }
@@ -285,23 +275,7 @@ export const parseHysteria2ConfigSummary = (
   | "quicInitConnReceiveWindow"
   | "quicMaxConnReceiveWindow"
 > => {
-  let parsed: unknown
-  try {
-    parsed = parseYaml(raw)
-  } catch {
-    return {
-      listen: null,
-      tlsCertPath: null,
-      bandwidthUp: null,
-      bandwidthDown: null,
-      ignoreClientBandwidth: null,
-      masqueradeUrl: null,
-      quicInitStreamReceiveWindow: null,
-      quicMaxStreamReceiveWindow: null,
-      quicInitConnReceiveWindow: null,
-      quicMaxConnReceiveWindow: null,
-    }
-  }
+  const parsed: unknown = parseYaml(raw)
   const root = isRecord(parsed) ? parsed : {}
   const tls = isRecord(root.tls) ? root.tls : {}
   const bandwidth = isRecord(root.bandwidth) ? root.bandwidth : {}

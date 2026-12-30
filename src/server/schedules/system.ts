@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { resolveCliBin } from "@server/common/cli"
 import { readDisabledMap, readRuntime } from "@server/common/launchd"
+import { logduck } from "@server/common/logduck/client"
 import { PublicOperationError } from "@server/common/public-error"
 import { readPlistJson, toPlistFields } from "@server/system-services/plist"
 import {
@@ -303,8 +304,11 @@ export const listLaunchdSchedules = async (): Promise<
           ),
           hasLogs: Boolean(fields.stdoutPath || fields.stderrPath),
         })
-      } catch {
-        // 跳过无法解析的 plist，不影响其它定时项展示
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error)
+        logduck.warn(`解析定时任务 plist 失败（${filePath}）：${detail}`, {
+          tag: "schedules",
+        })
       }
     }
   }

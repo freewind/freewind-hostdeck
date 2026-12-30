@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { DatabaseSync } from "node:sqlite"
+import { logduck } from "@server/common/logduck/client"
 import { SETTINGS_DATABASE_FILE } from "@server/env"
 import type {
   MediaExportDouyinItem,
@@ -356,8 +357,10 @@ export class MediaExportStore {
             ? parsed.restoreVolume
             : DEFAULT_MEDIA_EXPORT_SETTINGS.restoreVolume,
       }
-    } catch {
-      return { ...DEFAULT_MEDIA_EXPORT_SETTINGS }
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error)
+      logduck.error(`读取媒体导出设置失败：${detail}`, { tag: "media-export" })
+      throw new Error(`读取媒体导出设置失败：${detail}`, { cause: error })
     }
   }
 

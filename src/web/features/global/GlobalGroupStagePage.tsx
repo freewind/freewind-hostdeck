@@ -1,5 +1,10 @@
 import { PageHeader } from "@freewind-ui/components/page-header"
 import { RefreshButton } from "@freewind-ui/components/refresh-button"
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@freewind-ui/primitives/alert"
 import { Badge } from "@freewind-ui/primitives/badge"
 import { Button } from "@freewind-ui/primitives/button"
 import { Card } from "@freewind-ui/primitives/card"
@@ -39,6 +44,7 @@ import {
   isNapcatContainer,
 } from "@shared/api-contract"
 import { fetchDockerContainers } from "@shared/client-api"
+import { describeError } from "@shared/format"
 import { buildHostFeatureHref, LOCAL_HOST_ID } from "@shared/hosts"
 import { useQueries, useQueryClient } from "@tanstack/react-query"
 import { AndroidQqColumn } from "@web/features/android-qq/AndroidQqColumn"
@@ -51,6 +57,7 @@ import { useHostsQuery, useHostsStatusQuery } from "@web/features/hosts/queries"
 import { LinuxQqColumn } from "@web/features/linux-qq/LinuxQqColumn"
 import { NapcatInstanceColumn } from "@web/features/napcat/NapcatInstanceColumn"
 import {
+  AlertTriangle,
   Bot,
   Clapperboard,
   ExternalLink,
@@ -288,7 +295,7 @@ export const GlobalGroupStagePage = () => {
       id: LOCAL_HOST_ID,
       name: hostsQuery.data?.local.displayName || "本机",
       host: hostsQuery.data?.local.primaryIp ?? null,
-      reachable: true,
+      reachable: true as boolean | null,
     }
     const statusById = new Map(
       (hostsStatusQuery.data?.hosts ?? []).map((item) => [item.id, item])
@@ -298,13 +305,13 @@ export const GlobalGroupStagePage = () => {
       .filter((item) => {
         const status = statusById.get(item.id)
         if (status?.platform?.toLowerCase().includes("android")) return false
-        return status ? status.reachable : true
+        return status ? status.reachable : false
       })
       .map((item) => ({
         id: item.id,
         name: item.name,
         host: item.host,
-        reachable: statusById.get(item.id)?.reachable ?? true,
+        reachable: statusById.get(item.id)?.reachable ?? null,
       }))
     return [localHost, ...remoteHosts]
   }, [hostsQuery.data, hostsStatusQuery.data])
@@ -314,10 +321,42 @@ export const GlobalGroupStagePage = () => {
     queries: candidateHosts.map((host) => ({
       queryKey: dockerKeys.hostContainers(host.id),
       queryFn: () => fetchDockerContainers(host.id),
+      enabled: host.reachable === true,
       staleTime: 15_000,
       retry: false,
     })),
   })
+
+  const discoveryErrors = useMemo(() => {
+    const errors: string[] = []
+    if (hostsQuery.isError) {
+      errors.push(`主机列表读取失败：${describeError(hostsQuery.error)}`)
+    }
+    if (hostsStatusQuery.isError) {
+      errors.push(`主机在线探测失败：${describeError(hostsStatusQuery.error)}`)
+    }
+    if (androidStatusQuery.isError) {
+      errors.push(
+        `真机 ADB 状态读取失败：${describeError(androidStatusQuery.error)}`
+      )
+    }
+    candidateHosts.forEach((host, idx) => {
+      const q = dockerDiscoveryQueries[idx]
+      if (q?.isError) {
+        errors.push(`${host.name} Docker 发现失败：${describeError(q.error)}`)
+      }
+    })
+    return errors
+  }, [
+    hostsQuery.isError,
+    hostsQuery.error,
+    hostsStatusQuery.isError,
+    hostsStatusQuery.error,
+    androidStatusQuery.isError,
+    androidStatusQuery.error,
+    candidateHosts,
+    dockerDiscoveryQueries,
+  ])
 
   const { discoveredBots, discoveredLinuxQqs } = useMemo(() => {
     const bots: {
@@ -1104,6 +1143,23 @@ export const GlobalGroupStagePage = () => {
                     </EmptyDescription>
                   </EmptyHeader>
                 </Empty>
+
+                {discoveryErrors.length > 0 ? (
+                  <Alert
+                    variant="destructive"
+                    className="w-full max-w-4xl shrink-0"
+                  >
+                    <AlertTriangle className="size-4" />
+                    <AlertTitle>部分主机或设备发现失败</AlertTitle>
+                    <AlertDescription>
+                      <ul className="list-disc pl-4 text-xs">
+                        {discoveryErrors.map((msg) => (
+                          <li key={msg}>{msg}</li>
+                        ))}
+                      </ul>
+                    </AlertDescription>
+                  </Alert>
+                ) : null}
 
                 {discoveryTreeRows.length > 0 ? (
                   <div className="w-full max-w-4xl shrink-0 overflow-x-auto rounded-lg border bg-card">

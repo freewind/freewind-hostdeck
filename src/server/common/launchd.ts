@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process"
 import type { ServiceDomain } from "@shared/api-contract"
 import { describeError } from "@shared/format"
+import { logduck } from "./logduck/client"
 
 const uid = (): string => String(process.getuid?.() ?? 0)
 
@@ -74,7 +75,7 @@ export const parseRuntimeOutput = (text: string): ServiceRuntime => {
   }
 }
 
-/** 读取单个服务的运行状态；服务未加载时各字段为空。 */
+/** 读取单个服务的运行状态；服务明确未加载时返回 loaded: false，其它故障抛出。 */
 export const readRuntime = async (
   domain: ServiceDomain,
   label: string
@@ -82,14 +83,21 @@ export const readRuntime = async (
   try {
     const text = await run(["print", `${targetOf(domain)}/${label}`])
     return parseRuntimeOutput(text)
-  } catch {
-    return {
-      loaded: false,
-      running: false,
-      pid: null,
-      lastExitCode: null,
-      plistPath: null,
+  } catch (error) {
+    const detail = describeError(error)
+    if (/could not find service/i.test(detail)) {
+      return {
+        loaded: false,
+        running: false,
+        pid: null,
+        lastExitCode: null,
+        plistPath: null,
+      }
     }
+    logduck.error(`launchctl print 失败（${domain}/${label}）：${detail}`, {
+      tag: "launchd",
+    })
+    throw error
   }
 }
 
@@ -98,13 +106,9 @@ export const readDisabledMap = async (
   domain: ServiceDomain
 ): Promise<Map<string, boolean>> => {
   const map = new Map<string, boolean>()
-  try {
-    const text = await run(["print-disabled", targetOf(domain)])
-    for (const match of text.matchAll(/"([^"]+)" => (disabled|enabled)/g)) {
-      map.set(match[1], match[2] === "disabled")
-    }
-  } catch {
-    // 拿不到禁用清单时按「未禁用」处理。
+  const text = await run(["print-disabled", targetOf(domain)])
+  for (const match of text.matchAll(/"([^"]+)" => (disabled|enabled)/g)) {
+    map.set(match[1], match[2] === "disabled")
   }
   return map
 }

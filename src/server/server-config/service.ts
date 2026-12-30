@@ -129,7 +129,13 @@ export const detectDefaultFlClashDataDir = (
     return path.resolve(process.env.FLCLASH_DATA_DIR.trim())
   }
   if (platform === "darwin") {
-    return path.join(home, "Library", "Application Support", "com.follow.clash")
+    const macDir = path.join(
+      home,
+      "Library",
+      "Application Support",
+      "com.follow.clash"
+    )
+    return existsSync(macDir) ? macDir : ""
   }
   const runningDir = detectRunningMihomoDir(platform)
   if (runningDir !== "") return runningDir
@@ -145,7 +151,7 @@ export const detectDefaultFlClashDataDir = (
   for (const dir of candidates) {
     if (existsSync(dir)) return dir
   }
-  return candidates[0]
+  return ""
 }
 
 export const resolveEffectiveFlClashSettings = (
@@ -210,7 +216,7 @@ export const resolveEffectiveFrpSettings = (
   return {
     serviceName:
       config.frp.serviceName.trim() ||
-      (process.platform === "darwin" ? "com.pengli.frpc-xianyu" : "frpc"),
+      (process.platform === "darwin" ? "" : "frpc"),
     binaryPath: config.frp.binaryPath.trim() || detectedBin || "",
     configPath: config.frp.configPath.trim() || detectedConfig,
   }
@@ -333,24 +339,33 @@ const probeFeature = (
         : { available: false, reason: "仅支持 macOS 主机" }
     case "flclash": {
       const effective = resolveEffectiveFlClashSettings(config)
-      const hasConfig = existsSync(path.join(effective.dataDir, "config.yaml"))
+      const hasConfig = Boolean(
+        effective.dataDir &&
+          existsSync(path.join(effective.dataDir, "config.yaml"))
+      )
       const available = Boolean(effective.controllerUrl || hasConfig)
       return {
         available,
         explicitEnabled: config.flclash.enabled,
         reason: available
           ? null
-          : `未检测到代理配置文件（${path.join(effective.dataDir, "config.yaml")}）或控制器地址`,
+          : effective.dataDir
+            ? `未检测到代理配置文件（${path.join(effective.dataDir, "config.yaml")}）或控制器地址`
+            : "未检测到代理配置目录或控制器地址",
       }
     }
     case "frp": {
       const effective = resolveEffectiveFrpSettings(config)
-      const macPlist = path.join(
-        os.homedir(),
-        "Library/LaunchAgents",
-        `${effective.serviceName}.plist`
+      const macPlist = effective.serviceName
+        ? path.join(
+            os.homedir(),
+            "Library/LaunchAgents",
+            `${effective.serviceName}.plist`
+          )
+        : ""
+      const hasMacPlist = Boolean(
+        macPlist && platform === "darwin" && existsSync(macPlist)
       )
-      const hasMacPlist = platform === "darwin" && existsSync(macPlist)
       const hasConfigFile = Boolean(
         effective.configPath && existsSync(effective.configPath)
       )

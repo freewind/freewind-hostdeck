@@ -5,6 +5,7 @@ import {
   fetchFsIndexStatus,
   searchFsIndex,
 } from "@shared/client-api"
+import { describeError } from "@shared/format"
 import { useQuery } from "@tanstack/react-query"
 import {
   fromIndexNode,
@@ -77,6 +78,8 @@ export type FinderDirectoryResult = {
   totalCount: number
   truncated: boolean
   trashPath?: string
+  liveError?: string | null
+  indexError?: string | null
 }
 
 /** 读取服务端默认路径（通常是当前用户 Home 目录）。 */
@@ -129,6 +132,14 @@ export const useFinderDirectoryQuery = (
       const live = liveResult.status === "fulfilled" ? liveResult.value : null
       const indexed =
         indexResult.status === "fulfilled" ? indexResult.value : null
+      const liveError =
+        liveResult.status === "rejected"
+          ? describeError(liveResult.reason)
+          : null
+      const indexError =
+        indexResult.status === "rejected"
+          ? describeError(indexResult.reason)
+          : null
 
       if (!live && !indexed) {
         throw liveResult.status === "rejected"
@@ -149,6 +160,8 @@ export const useFinderDirectoryQuery = (
         totalCount: items.length,
         truncated: indexed?.truncated ?? false,
         trashPath: live?.trashPath,
+        liveError,
+        indexError,
       }
     },
   })

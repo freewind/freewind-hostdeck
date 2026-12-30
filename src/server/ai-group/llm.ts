@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs"
 import path from "node:path"
+import { logduck } from "@server/common/logduck/client"
 import { PublicOperationError } from "@server/common/public-error"
 import { PI_AGENT_DIR } from "@server/env"
 import type { AiGroupModelOption } from "@shared/api-contract"
@@ -26,8 +27,15 @@ const readAllEndpoints = (): ResolvedEndpoint[] => {
   let raw: unknown
   try {
     raw = JSON.parse(readFileSync(modelsPath, "utf8"))
-  } catch {
-    return []
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException)?.code === "ENOENT") {
+      return []
+    }
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.error(`读取 Pi 模型配置失败（${modelsPath}）：${detail}`, {
+      tag: "ai-group",
+    })
+    throw new PublicOperationError(500, `解析 Pi 模型配置失败：${detail}`)
   }
   const providers = (raw as { providers?: unknown }).providers
   if (!providers || typeof providers !== "object") return []
@@ -271,8 +279,15 @@ const resolveDeepSeekSearchKey = (): string | null => {
   let raw: unknown
   try {
     raw = JSON.parse(readFileSync(modelsPath, "utf8"))
-  } catch {
-    return null
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException)?.code === "ENOENT") {
+      return null
+    }
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.error(`读取 Pi 模型配置失败（${modelsPath}）：${detail}`, {
+      tag: "ai-group",
+    })
+    throw new PublicOperationError(500, `解析 Pi 模型配置失败：${detail}`)
   }
   const providers = (raw as { providers?: unknown }).providers
   if (!providers || typeof providers !== "object") return null

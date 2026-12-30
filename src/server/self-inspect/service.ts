@@ -33,8 +33,15 @@ const LOGDUCK_TIMEOUT_MS = 4_000
 const safeFileSize = (filePath: string): number => {
   try {
     return statSync(filePath).size
-  } catch {
-    return 0
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException)?.code === "ENOENT") {
+      return 0
+    }
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.warn(`读取文件大小失败（${filePath}）：${detail}`, {
+      tag: "self-inspect",
+    })
+    throw error
   }
 }
 
@@ -72,18 +79,14 @@ export const inspectSqliteDatabase = (
       .all() as { name: string }[]
     const tables = rawTables
       .map((row) => {
-        try {
-          const countRow = db
-            ?.prepare(
-              `SELECT COUNT(*) AS count FROM ${quoteIdentifier(row.name)}`
-            )
-            .get() as { count: number } | undefined
-          return {
-            name: row.name,
-            rowCount: Number(countRow?.count ?? 0),
-          }
-        } catch {
-          return { name: row.name, rowCount: 0 }
+        const countRow = db
+          ?.prepare(
+            `SELECT COUNT(*) AS count FROM ${quoteIdentifier(row.name)}`
+          )
+          .get() as { count: number } | undefined
+        return {
+          name: row.name,
+          rowCount: Number(countRow?.count ?? 0),
         }
       })
       .sort((a, b) => b.rowCount - a.rowCount)
@@ -92,8 +95,12 @@ export const inspectSqliteDatabase = (
       tableCount: tables.length,
       tables,
     }
-  } catch {
-    return base
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.error(`检查 SQLite 数据库失败（${filePath}）：${detail}`, {
+      tag: "self-inspect",
+    })
+    throw error
   } finally {
     db?.close()
   }
@@ -117,8 +124,13 @@ export const measureDirectory = async (
     let entries: import("node:fs").Dirent[]
     try {
       entries = await readdir(current, { withFileTypes: true })
-    } catch {
-      return
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException)?.code === "ENOENT") return
+      const detail = error instanceof Error ? error.message : String(error)
+      logduck.warn(`扫描目录失败（${current}）：${detail}`, {
+        tag: "self-inspect",
+      })
+      throw error
     }
     for (const entry of entries) {
       const fullPath = path.join(current, entry.name)

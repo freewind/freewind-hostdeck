@@ -1,3 +1,4 @@
+import { logduck } from "@server/common/logduck/client"
 import { PublicOperationError } from "@server/common/public-error"
 import type {
   ActionResponse,
@@ -47,8 +48,18 @@ export const fetchModemOverviewFromDevice = async (
       const optionalGet = async (pagePath: string): Promise<string> => {
         try {
           return await session.getText(pagePath)
-        } catch {
-          return ""
+        } catch (error) {
+          if (
+            error instanceof PublicOperationError &&
+            /HTTP 404\b/.test(error.message)
+          ) {
+            return ""
+          }
+          const detail = error instanceof Error ? error.message : String(error)
+          logduck.warn(`读取光猫页面失败（${pagePath}）：${detail}`, {
+            tag: "modem",
+          })
+          throw error
         }
       }
 

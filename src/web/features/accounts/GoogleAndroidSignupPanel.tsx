@@ -432,6 +432,23 @@ export const GoogleAndroidSignupPanel = (props: {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
+            {lineHost.hostsError ? (
+              <Alert variant="destructive">
+                <AlertDescription>
+                  读取主机列表失败：{lineHost.hostsError}
+                </AlertDescription>
+              </Alert>
+            ) : null}
+            {lineHost.probeFailures.length > 0 ? (
+              <Alert variant="destructive">
+                <AlertDescription>
+                  部分代理宿主探测失败：
+                  {lineHost.probeFailures
+                    .map((item) => `${item.label}（${item.error}）`)
+                    .join("；")}
+                </AlertDescription>
+              </Alert>
+            ) : null}
             <div className="flex flex-wrap items-center gap-2">
               <Select
                 value={activeLine?.id ?? "none"}

@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs"
 import path from "node:path"
 import { DatabaseSync } from "node:sqlite"
+import { logduck } from "@server/common/logduck/client"
 import { CACHE_DATABASE_FILE } from "@server/env"
 import type { RouteTraceExitInfo, RouteTraceResult } from "@shared/api-contract"
 
@@ -184,8 +185,14 @@ export class RouteTraceStore {
     for (const row of rows) {
       try {
         items.push(JSON.parse(row.result_json) as RouteTraceResult)
-      } catch {
-        // 忽略损坏的历史记录行
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error)
+        logduck.error(`解析路由追踪历史记录失败：${detail}`, {
+          tag: "route-trace",
+        })
+        throw new Error(`解析路由追踪历史记录失败：${detail}`, {
+          cause: error,
+        })
       }
     }
     return items
@@ -202,8 +209,12 @@ export class RouteTraceStore {
     if (!row) return null
     try {
       return JSON.parse(row.value_json) as RouteTraceExitInfo
-    } catch {
-      return null
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error)
+      logduck.error(`解析路由追踪出口缓存失败：${detail}`, {
+        tag: "route-trace",
+      })
+      throw new Error(`解析路由追踪出口缓存失败：${detail}`, { cause: error })
     }
   }
 

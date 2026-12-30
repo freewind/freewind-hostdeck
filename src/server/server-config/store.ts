@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs"
 import path from "node:path"
 import { DatabaseSync } from "node:sqlite"
 import { logduck } from "@server/common/logduck/client"
+import { PublicOperationError } from "@server/common/public-error"
 import { SETTINGS_DATABASE_FILE } from "@server/env"
 import type { ServerConfigSettings } from "@shared/api-contract"
 import { ServerConfigSettingsSchema } from "@shared/api-contract/schemas/server-config"
@@ -72,17 +73,23 @@ export class ServerConfigStore {
       }
       const parsed = ServerConfigSettingsSchema.safeParse(raw)
       if (!parsed.success) {
-        logduck.warn("设置库里的功能配置不符合契约，已回退默认值", {
-          tag: "fallback",
-        })
-        return defaultServerConfig()
+        logduck.error(
+          `设置库里的功能配置不符合契约（${parsed.error.issues.length} 项错误）`,
+          { tag: "server-config" }
+        )
+        throw new PublicOperationError(
+          500,
+          "设置库里的功能配置数据已损坏，无法解析"
+        )
       }
       return normalizeServerConfig(parsed.data)
-    } catch {
-      logduck.warn("读取设置库里的功能配置失败，已回退默认值", {
-        tag: "fallback",
+    } catch (error) {
+      if (error instanceof PublicOperationError) throw error
+      const detail = error instanceof Error ? error.message : String(error)
+      logduck.error(`读取设置库功能配置失败：${detail}`, {
+        tag: "server-config",
       })
-      return defaultServerConfig()
+      throw new PublicOperationError(500, `读取设置库功能配置失败（${detail}）`)
     }
   }
 

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto"
 import { mkdirSync } from "node:fs"
 import path from "node:path"
 import { DatabaseSync } from "node:sqlite"
+import { logduck } from "@server/common/logduck/client"
 import { PublicOperationError } from "@server/common/public-error"
 import { SETTINGS_DATABASE_FILE } from "@server/env"
 import type {
@@ -125,13 +126,15 @@ const parseStringArray = (
   if (!raw) return [...fallback]
   try {
     const parsed = JSON.parse(raw)
-    if (Array.isArray(parsed)) {
-      return parsed.filter((item): item is string => typeof item === "string")
+    if (!Array.isArray(parsed)) {
+      throw new Error("JSON 值不是数组")
     }
-  } catch {
-    // 忽略损坏 JSON 并退回默认列表。
+    return parsed.filter((item): item is string => typeof item === "string")
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.error(`解析人物字符串数组失败：${detail}`, { tag: "ai-personas" })
+    throw new PublicOperationError(500, `人物配置数据损坏：${detail}`)
   }
-  return [...fallback]
 }
 
 const parseSourceAccounts = (
@@ -141,32 +144,35 @@ const parseSourceAccounts = (
   if (!raw) return [...fallback]
   try {
     const parsed = JSON.parse(raw)
-    if (Array.isArray(parsed)) {
-      return parsed
-        .map((item) => AiPersonaSourceAccountSchema.safeParse(item))
-        .filter((res) => res.success)
-        .map((res) => res.data)
+    if (!Array.isArray(parsed)) {
+      throw new Error("JSON 值不是数组")
     }
-  } catch {
-    // 忽略损坏 JSON 并退回默认映射。
+    return parsed.map((item) => AiPersonaSourceAccountSchema.parse(item))
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.error(`解析人物账号映射失败：${detail}`, { tag: "ai-personas" })
+    throw new PublicOperationError(500, `人物账号配置损坏：${detail}`)
   }
-  return [...fallback]
 }
 
 const parseHourlyWeights = (raw: string | undefined): number[] => {
   if (!raw) return [...DEFAULT_HOURLY_WEIGHTS]
   try {
     const parsed = JSON.parse(raw)
-    if (Array.isArray(parsed) && parsed.length === 24) {
-      return parsed.map((n) => {
-        const value = typeof n === "number" && Number.isFinite(n) ? n : 20
-        return Math.max(0, Math.min(100, value))
-      })
+    if (!Array.isArray(parsed) || parsed.length !== 24) {
+      throw new Error("作息权重数组长度不为 24")
     }
-  } catch {
-    // 忽略损坏 JSON 并退回默认作息。
+    return parsed.map((n) => {
+      if (typeof n !== "number" || !Number.isFinite(n)) {
+        throw new Error("作息权重包含非数值元素")
+      }
+      return Math.max(0, Math.min(100, n))
+    })
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.error(`解析人物作息权重失败：${detail}`, { tag: "ai-personas" })
+    throw new PublicOperationError(500, `人物作息配置损坏：${detail}`)
   }
-  return [...DEFAULT_HOURLY_WEIGHTS]
 }
 
 const toPersona = (row: PersonaRow): AiPersona => {

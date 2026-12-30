@@ -14,6 +14,7 @@ import {
   setEnabled,
   terminate,
 } from "@server/common/launchd"
+import { logduck } from "@server/common/logduck/client"
 import {
   PublicOperationError,
   publicSystemError,
@@ -159,8 +160,11 @@ const collectProcessSnapshot = async (
     const psBin = existsSync("/bin/ps") ? "/bin/ps" : "/usr/bin/ps"
     const output = await runCommand(psBin, ["-Ao", "pid=,ppid=,etime="])
     return parseProcessSnapshot(output, nowMs)
-  } catch {
-    // ps 不可用时降级为空，不影响列表返回
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.warn(`采集系统进程快照失败（ps）：${detail}`, {
+      tag: "system-services",
+    })
     return { startTimes: new Map(), childrenByPid: new Map() }
   }
 }
@@ -233,7 +237,11 @@ const collectListeningPorts = async (): Promise<Map<number, number[]>> => {
         )
       }
       return result
-    } catch {
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error)
+      logduck.warn(`采集 Linux 监听端口失败（ss）：${detail}`, {
+        tag: "system-services",
+      })
       return new Map()
     }
   }
@@ -245,7 +253,11 @@ const collectListeningPorts = async (): Promise<Map<number, number[]>> => {
       "-Fpn",
     ])
     return parseListeningPortsByPid(output)
-  } catch {
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.warn(`采集 macOS 监听端口失败（lsof）：${detail}`, {
+      tag: "system-services",
+    })
     return new Map()
   }
 }
@@ -454,8 +466,11 @@ export const resolveServicePlist = async (
           requiresRoot: entry.requiresRoot,
         }
       }
-    } catch {
-      // 跳过无法解析的 plist
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error)
+      logduck.warn(`解析服务 plist 失败（${candidate}）：${detail}`, {
+        tag: "system-services",
+      })
     }
   }
   throw new PublicOperationError(
@@ -498,8 +513,11 @@ const hasSiblingPlistWithSameLabel = async (
       const fields = toPlistFields(json)
       const candidateLabel = fields.label ?? name.replace(/\.plist$/, "")
       if (candidateLabel === label) return true
-    } catch {
-      // 跳过无法解析的 plist
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error)
+      logduck.warn(`解析同目录 plist 失败（${candidate}）：${detail}`, {
+        tag: "system-services",
+      })
     }
   }
   return false

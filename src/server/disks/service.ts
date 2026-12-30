@@ -1,6 +1,7 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
+import { logduck } from "@server/common/logduck/client"
 import {
   CommandError,
   execText,
@@ -101,8 +102,10 @@ const diskutilPlistJson = async (): Promise<Record<string, unknown> | null> => {
     ])
     if (!json) return null
     return asRecord(JSON.parse(json) as unknown)
-  } catch {
-    return null
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.warn(`解析 diskutil plist 失败：${detail}`, { tag: "disks" })
+    throw error
   } finally {
     await rm(dir, { recursive: true, force: true }).catch(() => undefined)
   }
@@ -370,10 +373,14 @@ const collectLinuxDisks = async (): Promise<DisksOverview> => {
   }
 
   let parsed: unknown = null
-  try {
-    parsed = lsblkOutput ? JSON.parse(lsblkOutput) : null
-  } catch {
-    parsed = null
+  if (lsblkOutput) {
+    try {
+      parsed = JSON.parse(lsblkOutput)
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error)
+      logduck.warn(`解析 lsblk JSON 输出失败：${detail}`, { tag: "disks" })
+      throw new Error(`解析 lsblk JSON 输出失败：${detail}`, { cause: error })
+    }
   }
   const blockdevices = asRecord(parsed)?.blockdevices
   if (Array.isArray(blockdevices)) {

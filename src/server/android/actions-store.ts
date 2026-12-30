@@ -2,6 +2,7 @@ import crypto from "node:crypto"
 import { mkdirSync } from "node:fs"
 import path from "node:path"
 import { DatabaseSync } from "node:sqlite"
+import { logduck } from "@server/common/logduck/client"
 import { SETTINGS_DATABASE_FILE } from "@server/env"
 import type {
   AndroidQuickAction,
@@ -110,11 +111,21 @@ const toAction = (row: ActionRow): AndroidQuickAction => ({
 })
 
 const toRun = (row: RunRow): AndroidQuickActionRun => {
-  let steps: AndroidQuickActionStep[] = []
+  let steps: AndroidQuickActionStep[]
   try {
-    steps = JSON.parse(row.steps_json) as AndroidQuickActionStep[]
-  } catch {
-    steps = []
+    const parsed: unknown = JSON.parse(row.steps_json)
+    if (!Array.isArray(parsed)) {
+      throw new Error("steps_json 不是数组")
+    }
+    steps = parsed as AndroidQuickActionStep[]
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.error(`解析 Android 快捷动作步骤失败（${row.id}）：${detail}`, {
+      tag: "android",
+    })
+    throw new Error(`解析 Android 快捷动作步骤失败：${detail}`, {
+      cause: error,
+    })
   }
   return {
     id: row.id,

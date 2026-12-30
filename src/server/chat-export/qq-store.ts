@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs"
 import path from "node:path"
 import type { DatabaseSync } from "node:sqlite"
+import { logduck } from "@server/common/logduck/client"
 import { openDatabase } from "@server/database/connection"
 import { SETTINGS_DATABASE_FILE } from "@server/env"
 import type {
@@ -87,9 +88,16 @@ const toStr = (val: unknown): string => {
 const parseElements = (raw: string): ChatExportQqMessageElement[] => {
   try {
     const parsed = JSON.parse(raw) as unknown
-    return Array.isArray(parsed) ? (parsed as ChatExportQqMessageElement[]) : []
-  } catch {
-    return []
+    if (!Array.isArray(parsed)) {
+      throw new Error("elements JSON 不是数组")
+    }
+    return parsed as ChatExportQqMessageElement[]
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.error(`解析 QQ 消息元素 JSON 失败：${detail}`, {
+      tag: "chat-export",
+    })
+    throw new Error(`解析 QQ 消息元素 JSON 失败：${detail}`, { cause: error })
   }
 }
 

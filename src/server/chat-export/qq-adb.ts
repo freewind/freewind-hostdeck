@@ -4,6 +4,7 @@ import {
   parseAdbDevicesOutput,
   requireAdbBin,
 } from "@server/android/shared"
+import { logduck } from "@server/common/logduck/client"
 import { PublicOperationError } from "@server/common/public-error"
 import type { ChatExportDevice } from "@shared/api-contract"
 import { deriveNtqqPathHash } from "./ntqq-crypto"
@@ -135,8 +136,14 @@ export const listQqDevices = async (): Promise<ChatExportDevice[]> => {
           )
           rooted = probe.includes("ROOT=1")
           hasQq = probe.includes("QQ=1")
-        } catch {
-          // 瞬态断连时保留基础条目，不中断其他设备探测
+        } catch (error) {
+          const detail = error instanceof Error ? error.message : String(error)
+          logduck.warn(
+            `探测 Android 设备 QQ 状态失败（${dev.serial}）：${detail}`,
+            {
+              tag: "chat-export",
+            }
+          )
         }
       }
       items.push({
@@ -239,15 +246,11 @@ export const wakeScreen = async (serial: string): Promise<void> => {
 
 export const dumpUiXml = async (serial: string): Promise<string> => {
   const tmp = "/data/local/tmp/hostdeck_qq_ui.xml"
-  try {
-    return await runShellText(
-      serial,
-      `uiautomator dump ${tmp} >/dev/null 2>&1 && cat ${tmp} 2>/dev/null; rm -f ${tmp}`,
-      12_000
-    )
-  } catch {
-    return ""
-  }
+  return runShellText(
+    serial,
+    `uiautomator dump ${tmp} >/dev/null 2>&1 && cat ${tmp} 2>/dev/null; rm -f ${tmp}`,
+    12_000
+  )
 }
 
 const findClickableBounds = (

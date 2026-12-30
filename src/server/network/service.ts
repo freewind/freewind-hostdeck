@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises"
 import os from "node:os"
+import { logduck } from "@server/common/logduck/client"
 import {
   commandExists,
   runPrivileged,
@@ -162,8 +163,13 @@ const readResolvConf = async (): Promise<{
       servers: [...new Set(servers)],
       search: [...new Set(search)],
     }
-  } catch {
-    return { servers: [], search: [] }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException)?.code === "ENOENT") {
+      return { servers: [], search: [] }
+    }
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.warn(`读取 /etc/resolv.conf 失败：${detail}`, { tag: "network" })
+    throw error
   }
 }
 
@@ -358,11 +364,14 @@ type IpRouteJson = {
 }
 
 const parseLinuxInterfaces = (output: string): NetworkInterface[] => {
+  if (!output.trim()) return []
   let parsed: unknown = null
   try {
     parsed = JSON.parse(output) as unknown
-  } catch {
-    return []
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.warn(`解析 ip -j addr 输出失败：${detail}`, { tag: "network" })
+    throw new Error(`解析 ip -j addr 输出失败：${detail}`, { cause: error })
   }
   if (!Array.isArray(parsed)) return []
   const result: NetworkInterface[] = []
@@ -401,11 +410,14 @@ const parseLinuxInterfaces = (output: string): NetworkInterface[] => {
 }
 
 const parseLinuxRoutes = (output: string): NetworkRoute[] => {
+  if (!output.trim()) return []
   let parsed: unknown = null
   try {
     parsed = JSON.parse(output) as unknown
-  } catch {
-    return []
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.warn(`解析 ip -j route 输出失败：${detail}`, { tag: "network" })
+    throw new Error(`解析 ip -j route 输出失败：${detail}`, { cause: error })
   }
   if (!Array.isArray(parsed)) return []
   const routes: NetworkRoute[] = []

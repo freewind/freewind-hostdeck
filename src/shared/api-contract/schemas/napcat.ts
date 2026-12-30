@@ -26,7 +26,7 @@ export const NapcatInstanceSchema = z.object({
 
 export const NapcatInstancesResponseSchema = z.object({
   instances: z.array(NapcatInstanceSchema),
-  defaultInstance: z.string(),
+  defaultInstance: z.string().nullable(),
 })
 
 export const NapcatTargetIdSchema = z
@@ -40,7 +40,7 @@ export const NapcatSettingsSchema = z.object({
   baseUrl: z.string(),
   wsUrl: z.string(),
   accessToken: z.string(),
-  source: z.enum(["database", "auto-discovered", "default"]),
+  source: z.enum(["database", "auto-discovered"]),
   aiProviderId: z.string(),
   aiModelId: z.string(),
   aiThinkingLevel: z.string(),
@@ -84,7 +84,7 @@ export const NapcatStatusResponseSchema = z.object({
   instance: z.string(),
   sampledAt: z.number(),
   baseUrl: z.string(),
-  source: z.enum(["database", "auto-discovered", "default"]),
+  source: z.enum(["database", "auto-discovered"]),
   connected: z.boolean(),
   wsConnected: z.boolean(),
   wsError: z.string().nullable(),

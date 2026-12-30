@@ -15,6 +15,7 @@ import { isIPv4 } from "node:net"
 import os from "node:os"
 import path from "node:path"
 import { DatabaseSync } from "node:sqlite"
+import { logduck } from "@server/common/logduck/client"
 import { PublicOperationError } from "@server/common/public-error"
 import type { HostStore } from "@server/hosts/store"
 import type {
@@ -108,11 +109,18 @@ const safeParseRecord = (raw: unknown): Record<string, unknown> | null => {
   if (typeof raw !== "string" || !raw) return null
   try {
     const parsed: unknown = JSON.parse(raw)
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : null
-  } catch {
-    return null
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new Error("JSON 值不是对象")
+    }
+    return parsed as Record<string, unknown>
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.error(`解析 urlcap 记录 JSON 字段失败：${detail}`, {
+      tag: "urlcap",
+    })
+    throw new Error(`解析 urlcap 记录 JSON 字段失败：${detail}`, {
+      cause: error,
+    })
   }
 }
 
@@ -384,8 +392,16 @@ const runQuick = (cmd: string, args: string[]): string => {
     }).trim()
   } catch (error) {
     if (error && typeof error === "object" && "stdout" in error) {
-      return String((error as { stdout?: unknown }).stdout ?? "").trim()
+      const out = String((error as { stdout?: unknown }).stdout ?? "").trim()
+      if (out) return out
     }
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.warn(
+      `urlcap 执行系统探测失败（${cmd} ${args.join(" ")}）：${detail}`,
+      {
+        tag: "urlcap",
+      }
+    )
     return ""
   }
 }
@@ -493,17 +509,13 @@ const readMihomoController = (): { url: string; secret: string } => {
   let secret = ""
   let port = "9090"
   if (existsSync(cfgFile)) {
-    try {
-      const content = readFileSync(cfgFile, "utf8")
-      const secMatch = /^secret:\s*['"]?([^\s'"]+)['"]?/m.exec(content)
-      if (secMatch?.[1]) secret = secMatch[1]
-      const ctlMatch = /^external-controller:\s*['"]?[^:'"\s]+:(\d+)/m.exec(
-        content
-      )
-      if (ctlMatch?.[1]) port = ctlMatch[1]
-    } catch {
-      // ignore
-    }
+    const content = readFileSync(cfgFile, "utf8")
+    const secMatch = /^secret:\s*['"]?([^\s'"]+)['"]?/m.exec(content)
+    if (secMatch?.[1]) secret = secMatch[1]
+    const ctlMatch = /^external-controller:\s*['"]?[^:'"\s]+:(\d+)/m.exec(
+      content
+    )
+    if (ctlMatch?.[1]) port = ctlMatch[1]
   }
   return { url: `http://127.0.0.1:${port}`, secret }
 }
@@ -553,8 +565,9 @@ const fetchMihomoConnectionsByIp = async (): Promise<
         .slice(0, 4)
         .map(([h]) => h)
     }
-  } catch {
-    // mihomo 未运行时忽略实时连接信息
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.warn(`读取 Mihomo 实时连接信息失败：${detail}`, { tag: "urlcap" })
   } finally {
     clearTimeout(timer)
   }
@@ -580,22 +593,18 @@ export const createUrlcapService = (deps: UrlcapServiceDeps = {}) => {
   const getCapturedCounts = (): Map<string, number> => {
     const map = new Map<string, number>()
     if (!existsSync(dbPath)) return map
+    const db = openDb()
     try {
-      const db = openDb()
-      try {
-        const rows = db
-          .prepare(
-            "SELECT client_ip, COUNT(*) AS cnt FROM urls GROUP BY client_ip"
-          )
-          .all() as Array<{ client_ip: string; cnt: number }>
-        for (const r of rows) {
-          if (r.client_ip) map.set(r.client_ip, Number(r.cnt))
-        }
-      } finally {
-        db.close()
+      const rows = db
+        .prepare(
+          "SELECT client_ip, COUNT(*) AS cnt FROM urls GROUP BY client_ip"
+        )
+        .all() as Array<{ client_ip: string; cnt: number }>
+      for (const r of rows) {
+        if (r.client_ip) map.set(r.client_ip, Number(r.cnt))
       }
-    } catch {
-      // ignore
+    } finally {
+      db.close()
     }
     return map
   }
@@ -636,19 +645,15 @@ export const createUrlcapService = (deps: UrlcapServiceDeps = {}) => {
       return item
     }
 
-    try {
-      for (const remote of deps.hostStore?.listRemoteHosts() ?? []) {
-        if (
-          !remote.enabled ||
-          !isIPv4(remote.host) ||
-          !remote.host.startsWith("192.168.")
-        ) {
-          continue
-        }
-        ensure(remote.host, remote.name, true)
+    for (const remote of deps.hostStore?.listRemoteHosts() ?? []) {
+      if (
+        !remote.enabled ||
+        !isIPv4(remote.host) ||
+        !remote.host.startsWith("192.168.")
+      ) {
+        continue
       }
-    } catch {
-      // ignore
+      ensure(remote.host, remote.name, true)
     }
 
     for (const ip of enabledSet) {
@@ -833,15 +838,13 @@ export const createUrlcapService = (deps: UrlcapServiceDeps = {}) => {
   }
 
   const getStatus = async (): Promise<UrlcapStatus> => {
-    const mitmService = runQuick("systemctl", ["is-active", "urlcap-mitm"])
-    const nftTable = runQuick("sudo", [
-      "-n",
-      "nft",
-      "list",
-      "table",
-      "inet",
-      "urlcap",
-    ])
+    const isLinux = process.platform === "linux"
+    const mitmService = isLinux
+      ? runQuick("systemctl", ["is-active", "urlcap-mitm"])
+      : "unknown"
+    const nftTable = isLinux
+      ? runQuick("sudo", ["-n", "nft", "list", "table", "inet", "urlcap"])
+      : ""
     const pemPath = path.join(certDir, "mitmproxy-ca-cert.pem")
     const certExists = existsSync(pemPath)
     const certDetails = certExists
