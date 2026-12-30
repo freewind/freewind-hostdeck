@@ -611,6 +611,15 @@ export const AndroidQqPanel = ({
       }
       onClearReply={() => setQuotedMsg(null)}
       onSend={handleSend}
+      sendContext={
+        currentChatTitle
+          ? {
+              senderName: title,
+              senderFallbackIcon: <Smartphone className="size-2.5" />,
+              targetLabel: currentChatTitle,
+            }
+          : null
+      }
       topSlot={
         <div className="flex items-center gap-1.5 border-b pb-1.5">
           <AtSign className="size-3.5 shrink-0 text-muted-foreground" />

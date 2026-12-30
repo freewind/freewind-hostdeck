@@ -920,6 +920,17 @@ export const LinuxQqPanel = ({
         onImageChange={isSplit ? setPendingImage : undefined}
         enableImageUrl={false}
         onSend={handleSend}
+        sendContext={{
+          senderName: resolvedSelfName || title,
+          senderAvatar: selfAvatar,
+          senderFallbackIcon: <Monitor className="size-2.5" />,
+          targetLabel:
+            activeTarget.kind === "group"
+              ? `群 · ${activeTarget.name}`
+              : activeTarget.kind === "private"
+                ? `好友 · ${activeTarget.name}`
+                : activeTarget.name,
+        }}
         topSlot={
           isSplit && aiCandidates.length > 0 ? (
             <div className="flex flex-col gap-1 border-b pb-1.5">

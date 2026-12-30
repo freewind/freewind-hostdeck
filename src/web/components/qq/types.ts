@@ -76,6 +76,14 @@ export type QqComposerMentionCandidate = {
   avatarUrl?: string | null
 }
 
+export type QqComposerSendContext = {
+  senderName: string
+  senderAvatar?: string | null
+  senderFallbackText?: string
+  senderFallbackIcon?: ReactNode
+  targetLabel: string
+}
+
 export type QqCapabilities = {
   contacts?: boolean
   remoteSearch?: boolean

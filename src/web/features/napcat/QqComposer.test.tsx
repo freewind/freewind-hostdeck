@@ -9,6 +9,7 @@ import {
 import {
   QqComposer,
   type QqComposerReplyQuote,
+  type QqComposerSendContext,
   type QqEncodedImage,
 } from "@web/components/qq"
 import { useState } from "react"
@@ -20,11 +21,13 @@ const Harness = ({
   initialReply = null,
   initialImage = null,
   enableMentions = true,
+  sendContext = null,
   onSend = vi.fn(),
 }: {
   initialReply?: QqComposerReplyQuote | null
   initialImage?: QqEncodedImage | null
   enableMentions?: boolean
+  sendContext?: QqComposerSendContext | null
   onSend?: () => void
 }) => {
   const [text, setText] = useState("")
@@ -49,6 +52,7 @@ const Harness = ({
         { id: "10002", name: "糖有点多", subtitle: "10002" },
       ]}
       onSend={onSend}
+      sendContext={sendContext}
     />
   )
 }
@@ -120,5 +124,30 @@ describe("QqComposer", () => {
     fireEvent.change(box, { target: { value: "测试发送" } })
     fireEvent.keyDown(box, { key: "Enter", ctrlKey: true })
     expect(onSend).toHaveBeenCalledTimes(1)
+  })
+
+  it("在发送按钮前展示发送者头像、昵称与目标会话", () => {
+    render(
+      <Harness
+        sendContext={{
+          senderName: "海之蓝",
+          senderAvatar: "https://example.com/avatar.png",
+          targetLabel: "群 · AI武装程序员（1群）",
+        }}
+      />
+    )
+    const context = screen.getByTitle(
+      "发送身份：海之蓝 → 发送对象：群 · AI武装程序员（1群）"
+    )
+    expect(context.textContent).toContain("海之蓝")
+    expect(context.textContent).toContain("群 · AI武装程序员（1群）")
+    const avatar = screen.getByAltText("海之蓝")
+    expect(avatar.getAttribute("src")).toBe("https://example.com/avatar.png")
+
+    const sendButton = screen.getByRole("button", { name: "发送" })
+    expect(
+      context.compareDocumentPosition(sendButton) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
   })
 })

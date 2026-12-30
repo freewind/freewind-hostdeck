@@ -13,6 +13,7 @@ import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { Textarea } from "@freewind-ui/primitives/textarea"
 import { describeError } from "@shared/format"
 import {
+  ArrowRight,
   AtSign,
   ImagePlus,
   Loader2,
@@ -36,6 +37,7 @@ import { QqAvatar } from "./QqAvatar"
 import type {
   QqComposerMentionCandidate,
   QqComposerReplyQuote,
+  QqComposerSendContext,
   QqEncodedImage,
 } from "./types"
 
@@ -131,6 +133,7 @@ export const QqComposer = ({
   mentionsLoading = false,
   onMentionMenuOpenChange,
   onSend,
+  sendContext = null,
   topSlot,
   extraActions,
 }: {
@@ -154,6 +157,8 @@ export const QqComposer = ({
   mentionsLoading?: boolean
   onMentionMenuOpenChange?: (open: boolean) => void
   onSend: () => void | Promise<void>
+  /** 发送按钮左侧的发送身份与目标核对条（防止发错账号或会话）。 */
+  sendContext?: QqComposerSendContext | null
   /** 输入框上方扩展区（如 AI 候选回复列表或文本 @ 输入框）。 */
   topSlot?: ReactNode
   extraActions?: ReactNode
@@ -408,7 +413,7 @@ export const QqComposer = ({
       />
 
       <div className="flex flex-wrap items-center justify-between gap-1.5 border-t pt-1.5">
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1">
           {enableEmoji ? (
             <Popover open={emojiOpen} onOpenChange={setEmojiOpen}>
               <PopoverTrigger
@@ -614,9 +619,39 @@ export const QqComposer = ({
           ) : null}
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1.5">
           {extraActions}
-          <Button size="sm" disabled={!canSend} onClick={() => void onSend()}>
+          {sendContext ? (
+            <div
+              title={`发送身份：${sendContext.senderName} → 发送对象：${sendContext.targetLabel}`}
+              className="flex max-w-full min-w-0 items-center gap-1.5 rounded-md border bg-muted/40 px-2 py-1 text-[11px] text-muted-foreground"
+            >
+              <QqAvatar
+                src={sendContext.senderAvatar}
+                name={sendContext.senderName}
+                fallbackText={sendContext.senderFallbackText}
+                fallbackIcon={sendContext.senderFallbackIcon}
+                size="sm"
+                className="size-4 text-[9px]"
+              />
+              <span className="max-w-28 shrink-0 truncate font-medium text-foreground">
+                {sendContext.senderName}
+              </span>
+              <ArrowRight
+                className="size-3 shrink-0 opacity-60"
+                aria-hidden="true"
+              />
+              <span className="min-w-0 truncate font-medium text-foreground">
+                {sendContext.targetLabel}
+              </span>
+            </div>
+          ) : null}
+          <Button
+            size="sm"
+            className="shrink-0"
+            disabled={!canSend}
+            onClick={() => void onSend()}
+          >
             {sending ? <Loader2 className="animate-spin" /> : <Send />}
             发送
           </Button>

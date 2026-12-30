@@ -327,6 +327,12 @@ export const NapcatChatPane = ({
           if (open) setLoadMembers(true)
         }}
         onSend={handleSend}
+        sendContext={{
+          senderName: selfNickname || selfId || instanceName,
+          senderAvatar: getQqAvatarUrl("private", selfId),
+          senderFallbackText: selfId ?? instanceName,
+          targetLabel: `${selected.type === "group" ? "群" : "好友"} · ${selected.title}`,
+        }}
         extraActions={
           <NapcatAiSuggestPopover
             key={`${effectiveHostId}:${selected.type}:${selected.targetId}`}
