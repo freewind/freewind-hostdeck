@@ -31,6 +31,7 @@ import {
   doesChatTitleMatch,
   extractHeaderTitle,
   findButtonByOcr,
+  findHomeRecentChatByOcr,
   findSearchResultByOcr,
   isChatScreenByOcr,
 } from "./vision"
@@ -415,18 +416,42 @@ const openChatBySearchUnlocked = async (
     }
   }
 
+  const homeOcr = await tryReadScreenOcr(serial)
+  // 若目标会话就在当前「消息」首页列表里，直接点击即可，避免切进搜索页。
+  const recentHit = homeOcr
+    ? findHomeRecentChatByOcr(
+        homeOcr.items,
+        homeOcr.width,
+        homeOcr.height,
+        query
+      )
+    : null
+  if (recentHit) {
+    await tap(serial, recentHit.bounds.cx, recentHit.bounds.cy)
+    await delay(1100)
+    return {
+      nodes: await tryDumpNodes(serial),
+      ocr: await tryReadScreenOcr(serial),
+    }
+  }
+
   const searchBox = findNodeById(nodes, "com.tencent.mobileqq:id/y54")
   if (searchBox?.bounds) {
     await tap(serial, searchBox.bounds.cx, searchBox.bounds.cy)
   } else {
-    const ocr = await tryReadScreenOcr(serial)
-    const ocrSearch = ocr
-      ? findButtonByOcr(ocr.items, ocr.width, ocr.height, ["搜索"], {
-          left: 0,
-          top: 0.08,
-          right: 1,
-          bottom: 0.24,
-        })
+    const ocrSearch = homeOcr
+      ? findButtonByOcr(
+          homeOcr.items,
+          homeOcr.width,
+          homeOcr.height,
+          ["搜索"],
+          {
+            left: 0,
+            top: 0.08,
+            right: 1,
+            bottom: 0.24,
+          }
+        )
       : null
     if (!ocrSearch) {
       const msg = "未找到 QQ 顶部搜索框（UI 节点与 OCR 均未识别到）"
@@ -434,15 +459,30 @@ const openChatBySearchUnlocked = async (
         serial,
         "真机 QQ 未找到搜索框",
         msg,
-        formatOcrSummary(ocr)
+        formatOcrSummary(homeOcr)
       )
       throw new PublicOperationError(409, msg)
     }
     await tap(serial, ocrSearch.bounds.cx, ocrSearch.bounds.cy)
   }
-  await delay(700)
+  await delay(750)
+
+  // 若搜索框内有上次残留文本，优先点清空按钮避免重复拼接。
+  const searchOpenNodes = await tryDumpNodes(serial)
+  const clearBtn = findNodeById(
+    searchOpenNodes,
+    "com.tencent.mobileqq:id/ib_clear_text"
+  )
+  if (clearBtn?.bounds) {
+    await tap(serial, clearBtn.bounds.cx, clearBtn.bounds.cy)
+    await delay(300)
+  }
+
   await pasteText(serial, query)
-  await delay(1100)
+  await delay(900)
+  // 触发键盘搜索键收起联想词栏，稳定展示「最常使用 / 用户 / 群聊」结果。
+  await adbShell(serial, "input keyevent 66")
+  await delay(1200)
 
   const resultNodes = await tryDumpNodes(serial)
   const resultOcr = await tryReadScreenOcr(serial)
@@ -470,10 +510,39 @@ const openChatBySearchUnlocked = async (
     )
     throw new PublicOperationError(404, msg)
   }
-  await delay(1100)
+  await delay(1200)
+
+  let finalNodes = await tryDumpNodes(serial)
+  let finalOcr = await tryReadScreenOcr(serial)
+  // 若点搜索结果进入了资料卡页（而非直进聊天页），自动再点「发消息 / 进入群聊」。
+  if (!readCurrentChatHeader(finalNodes, finalOcr).isChat) {
+    const enterLabels = ["发消息", "进入群聊", "发起聊天"] as const
+    const uiEnter = enterLabels
+      .map((label) => findNodeByText(finalNodes, label))
+      .find((node) => node?.bounds)
+    const ocrEnter = finalOcr
+      ? findButtonByOcr(
+          finalOcr.items,
+          finalOcr.width,
+          finalOcr.height,
+          enterLabels
+        )
+      : null
+    if (uiEnter?.bounds) {
+      await tap(serial, uiEnter.bounds.cx, uiEnter.bounds.cy)
+      await delay(1200)
+      finalNodes = await tryDumpNodes(serial)
+      finalOcr = await tryReadScreenOcr(serial)
+    } else if (ocrEnter) {
+      await tap(serial, ocrEnter.bounds.cx, ocrEnter.bounds.cy)
+      await delay(1200)
+      finalNodes = await tryDumpNodes(serial)
+      finalOcr = await tryReadScreenOcr(serial)
+    }
+  }
   return {
-    nodes: await tryDumpNodes(serial),
-    ocr: await tryReadScreenOcr(serial),
+    nodes: finalNodes,
+    ocr: finalOcr,
   }
 }
 
@@ -801,22 +870,28 @@ export const sendAndroidQqMessage = async (
       nodes = await tryDumpNodes(serial)
     }
 
-    // 2) 点击输入框并聚焦（优先 resource-id，找不到时用 OCR 找底部输入/发送提示）。
+    // 2) 点击输入框并聚焦（优先 resource-id，找不到时用 OCR「发送」左侧输入区）。
     const input = findNodeById(nodes, "com.tencent.mobileqq:id/input")
     if (input?.bounds) {
       await tap(serial, input.bounds.cx, input.bounds.cy)
     } else {
       const inputOcr = ocr ?? (await tryReadScreenOcr(serial))
-      const hintBtn = inputOcr
+      const ocrSendBtn = inputOcr
         ? findButtonByOcr(
             inputOcr.items,
             inputOcr.width,
             inputOcr.height,
-            ["发消息", "请输入"],
-            { left: 0.08, top: 0.78, right: 0.85, bottom: 1 }
+            ["发送"],
+            { left: 0.65, top: 0.42, right: 1, bottom: 1 }
           )
         : null
-      if (!hintBtn) {
+      if (ocrSendBtn && inputOcr) {
+        await tap(
+          serial,
+          Math.round(inputOcr.width * 0.42),
+          ocrSendBtn.bounds.cy
+        )
+      } else {
         const msg = "未找到 QQ 输入框，已停下未发送"
         notifyAndroidQqError(
           serial,
@@ -826,7 +901,6 @@ export const sendAndroidQqMessage = async (
         )
         throw new PublicOperationError(409, msg)
       }
-      await tap(serial, hintBtn.bounds.cx, hintBtn.bounds.cy)
     }
     await delay(450)
 

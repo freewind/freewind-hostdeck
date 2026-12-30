@@ -277,7 +277,7 @@ export const getRapidOcrStatus = async (): Promise<{
     return {
       ready: false,
       detail:
-        "未检测到 rapidocr-onnxruntime（可执行 python3 -m venv .data/ocr/venv && .data/ocr/venv/bin/pip install rapidocr-onnxruntime pillow 安装）",
+        "未检测到 rapidocr-onnxruntime（可执行 python3 -m venv data/ocr/venv && data/ocr/venv/bin/pip install rapidocr-onnxruntime pillow 安装）",
       pythonPath: null,
     }
   }

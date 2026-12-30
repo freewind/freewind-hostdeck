@@ -4,7 +4,7 @@ import type { OcrRegion, OcrTextItem } from "@shared/api-contract"
 export const normalizeOcrText = (raw: string): string =>
   raw
     .replaceAll(/[\u200b-\u200f\ufeff]/g, "")
-    .replaceAll(/\(\d+\)|（\d+）/g, "")
+    .replaceAll(/\(\d{1,4}\)|（\d{1,4}）/g, "")
     .replaceAll(/[.…·•\-—_]+$/g, "")
     .replaceAll(/\s+/g, "")
     .toLowerCase()
