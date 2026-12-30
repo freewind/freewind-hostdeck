@@ -5,7 +5,9 @@ import type {
   GlobalDataSyncResponse,
   GlobalSelfDeployResponse,
   GlobalSelfDeploySyncBody,
+  SelfDeployBuildTarget,
   SelfDeployJob,
+  SelfDeployNodeInfo,
 } from "@shared/api-contract"
 import { setActiveHostId } from "@shared/client-api/host-target"
 import { GLOBAL_HOST_ID, LOCAL_HOST_ID } from "@shared/hosts"
@@ -33,6 +35,13 @@ const mockStartGlobalSelfDeploySync =
   vi.fn<(body: GlobalSelfDeploySyncBody) => Promise<SelfDeployJob>>()
 const mockRestartSelfSystemService =
   vi.fn<(hostId?: string) => Promise<{ message: string }>>()
+const mockBuildSelfDeployBundleOnHost =
+  vi.fn<
+    (
+      hostId: string,
+      target?: SelfDeployBuildTarget
+    ) => Promise<SelfDeployNodeInfo>
+  >()
 
 vi.mock("@shared/client-api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@shared/client-api")>()
@@ -47,6 +56,10 @@ vi.mock("@shared/client-api", async (importOriginal) => {
       mockStartGlobalSelfDeploySync(body),
     restartSelfSystemService: (hostId?: string) =>
       mockRestartSelfSystemService(hostId),
+    buildSelfDeployBundleOnHost: (
+      hostId: string,
+      target?: SelfDeployBuildTarget
+    ) => mockBuildSelfDeployBundleOnHost(hostId, target),
   }
 })
 
@@ -248,8 +261,41 @@ describe("GlobalDataSyncPage", () => {
     const tabs = await screen.findAllByRole("tab")
     expect(tabs[0]?.textContent).toContain("程序部署")
     expect(tabs[0]?.getAttribute("aria-selected")).toBe("true")
-    expect(await screen.findByRole("button", { name: "编译" })).toBeTruthy()
+    const buildButton = await screen.findByRole("button", { name: "编译" })
+    expect(buildButton).toBeTruthy()
     expect(screen.getByText(/（服务端 1 · Android 1）/)).toBeTruthy()
+
+    mockBuildSelfDeployBundleOnHost.mockResolvedValue({
+      version: "0.0.2+newsha",
+      builtAt: 1_796_882_000_000,
+      platform: "darwin",
+      runtimeMode: "source",
+      bundlePath: "/tmp/hostdeck.mjs",
+      bundleAvailable: true,
+      bundleSize: 2_048_000,
+      bundleMtimeMs: 1_796_882_000_000,
+      bundleSha256: "abcdef1234567890abcdef1234567890",
+      bundleVersion: "0.0.2+newsha",
+      bundleBuiltAt: 1_796_882_000_000,
+      canBuildBundle: true,
+      canReceiveBundle: false,
+      restartMethod: "launchd",
+      managedBySupervisor: true,
+      canBuildAndroid: true,
+      androidApkAvailable: true,
+      androidApkSize: 12_000_000,
+      androidApkMtimeMs: 1_796_882_000_000,
+      androidApkSha256: "1234567890abcdef1234567890abcdef",
+      androidApkVersion: "0.0.2+newsha",
+      androidApkBuiltAt: 1_796_882_000_000,
+    })
+    fireEvent.click(buildButton)
+    await waitFor(() => {
+      expect(mockBuildSelfDeployBundleOnHost).toHaveBeenCalledWith(
+        "local",
+        "single"
+      )
+    })
 
     fireEvent.click(screen.getByRole("button", { name: "同步并重启选中主机" }))
     expect(await screen.findByText("确认部署到 2 台主机？")).toBeTruthy()

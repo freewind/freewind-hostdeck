@@ -1048,21 +1048,11 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
                                 onClick={() =>
                                   buildMutation.mutate({
                                     hostId: host.id,
-                                    target: "all",
+                                    target: "single",
                                   })
                                 }
                                 menu={
                                   <>
-                                    <DropdownMenuItem
-                                      onClick={() =>
-                                        buildMutation.mutate({
-                                          hostId: host.id,
-                                          target: "all",
-                                        })
-                                      }
-                                    >
-                                      编译全部（服务端 + Android）
-                                    </DropdownMenuItem>
                                     <DropdownMenuItem
                                       onClick={() =>
                                         buildMutation.mutate({
@@ -1086,6 +1076,16 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
                                       {info?.androidApkAvailable
                                         ? "重建 Android APK"
                                         : "编译 Android APK"}
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                      onClick={() =>
+                                        buildMutation.mutate({
+                                          hostId: host.id,
+                                          target: "all",
+                                        })
+                                      }
+                                    >
+                                      编译全部（服务端 + Android）
                                     </DropdownMenuItem>
                                   </>
                                 }
