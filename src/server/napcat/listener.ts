@@ -295,10 +295,6 @@ class NapcatWsListenerManager {
         defaultInstance: DEFAULT_NAPCAT_INSTANCE,
       }))
     if (!this.started) return
-    if (instances.length === 0) {
-      this.ensureWorker(DEFAULT_NAPCAT_INSTANCE)
-      return
-    }
     for (const item of instances) {
       this.ensureWorker(item.name)
     }

@@ -401,19 +401,6 @@ export class NapcatStore {
     return row ? row.value : null
   }
 
-  private listConfiguredInstances(): string[] {
-    const rows = this.db
-      .prepare("SELECT key FROM napcat_settings WHERE key LIKE ?")
-      .all(`${INSTANCE_KEY_PREFIX}%`) as { key: string }[]
-    const names = new Set<string>()
-    for (const row of rows) {
-      const rest = row.key.slice(INSTANCE_KEY_PREFIX.length)
-      const sep = rest.indexOf(":")
-      if (sep > 0) names.add(rest.slice(0, sep))
-    }
-    return [...names]
-  }
-
   async resolveContainer(
     instance?: string | null
   ): Promise<NapcatContainerContext | null> {
@@ -436,55 +423,6 @@ export class NapcatStore {
         name: container.name,
         displayName: container.displayName,
         state: container.state,
-        instanceDir: runtime.instanceDir,
-        webUiUrl: runtime.webUiUrl,
-      })
-    }
-
-    if (existsSync(this.instancesRoot)) {
-      let entries: string[] = []
-      try {
-        entries = readdirSync(this.instancesRoot)
-      } catch {
-        entries = []
-      }
-      for (const entry of entries) {
-        if (!/^\d+$/.test(entry)) continue
-        const name = `napcat-${entry}`
-        if (byName.has(name)) continue
-        const runtime = discoverLocalNapcatRuntimeInfo(this.instancesRoot, name)
-        if (!runtime.instanceDir) continue
-        byName.set(name, {
-          name,
-          displayName: null,
-          state: null,
-          instanceDir: runtime.instanceDir,
-          webUiUrl: runtime.webUiUrl,
-        })
-      }
-    }
-
-    for (const name of this.listConfiguredInstances()) {
-      if (byName.has(name)) continue
-      const runtime = discoverLocalNapcatRuntimeInfo(this.instancesRoot, name)
-      byName.set(name, {
-        name,
-        displayName: null,
-        state: null,
-        instanceDir: runtime.instanceDir,
-        webUiUrl: runtime.webUiUrl,
-      })
-    }
-
-    if (byName.size === 0) {
-      const runtime = discoverLocalNapcatRuntimeInfo(
-        this.instancesRoot,
-        DEFAULT_NAPCAT_INSTANCE
-      )
-      byName.set(DEFAULT_NAPCAT_INSTANCE, {
-        name: DEFAULT_NAPCAT_INSTANCE,
-        displayName: null,
-        state: null,
         instanceDir: runtime.instanceDir,
         webUiUrl: runtime.webUiUrl,
       })

@@ -303,6 +303,43 @@ describe("NapcatStore 与自动发现", () => {
     }
   })
 
+  it("容器已删除时不从残留目录、配置库或默认值伪造实例", async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "hostdeck-napcat-empty-"))
+    const dbFile = path.join(dir, "settings.sqlite3")
+    const instancesRoot = path.join(dir, "instances")
+    const cfg1 = path.join(instancesRoot, "1", "config")
+    mkdirSync(cfg1, { recursive: true })
+    writeFileSync(
+      path.join(cfg1, "webui.json"),
+      JSON.stringify({ host: "0.0.0.0", port: 6099, token: "ui1" })
+    )
+
+    const store = new NapcatStore(dbFile, instancesRoot, async () => [])
+    try {
+      store.updateSettings(
+        {
+          baseUrl: "http://127.0.0.1:3002",
+          wsUrl: "ws://127.0.0.1:3003",
+          accessToken: "tok2",
+          aiProviderId: "",
+          aiModelId: "",
+          aiThinkingLevel: "",
+          aiPersonaId: "",
+          aiSystemPrompt: "",
+          autoReplyPrivate: false,
+          autoReplyGroup: false,
+        },
+        "napcat-2"
+      )
+
+      const listed = await store.listInstances()
+      expect(listed.instances).toEqual([])
+    } finally {
+      store.close()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   it("拒绝非法目标 ID 与空消息", () => {
     expect(
       NapcatSendMessageBodySchema.safeParse({
