@@ -15,6 +15,8 @@ import type { LogDuckLevel, LogDuckLogEntry } from "./types"
 export const LOGDUCK_APP = "freewind-hostdeck"
 
 const SEND_TIMEOUT_MS = 3_000
+const IMAGE_UPLOAD_TIMEOUT_MS = 5_000
+const MAX_IMAGES_PER_LOG = 10
 const FLUSH_LIMIT_MS = 1_500
 const MEMORY_BATCH_INTERVAL_MS = 5_000
 const MESSAGE_LIMIT = 2_000
@@ -24,11 +26,18 @@ const STACK_LIMIT = 4_000
 const SECRET_KEY_PATTERN =
   /pass(word)?|secret|token|authorization|cookie|api[-_]?key/i
 
+export type LogDuckImageInput = {
+  buffer: Buffer
+  filename?: string
+  mimeType?: string
+}
+
 export type LogDuckOptions = {
   tag?: string
   traceId?: string
   durationMs?: number
   stack?: string
+  images?: string[]
   extra?: Record<string, unknown>
 }
 
@@ -242,8 +251,77 @@ const buildEntry = (
     entry.duration_ms = Math.max(0, Math.round(options.durationMs))
   }
   if (traceId) entry.trace_id = traceId
+  if (options.images && options.images.length > 0) {
+    entry.images = options.images.slice(0, MAX_IMAGES_PER_LOG)
+  }
   if (Object.keys(extra).length > 0) entry.extra = sanitizeExtra(extra)
   return entry
+}
+
+const uploadImage = async (
+  image: LogDuckImageInput
+): Promise<string | null> => {
+  if (!enabled || image.buffer.length === 0) return null
+  try {
+    const form = new FormData()
+    const mimeType = image.mimeType ?? "image/png"
+    const filename = image.filename ?? "screenshot.png"
+    form.append(
+      "file",
+      new Blob([new Uint8Array(image.buffer)], { type: mimeType }),
+      filename
+    )
+    const response = await fetch(`${LOGDUCK_URL}/api/images`, {
+      method: "POST",
+      body: form,
+      signal: AbortSignal.timeout(IMAGE_UPLOAD_TIMEOUT_MS),
+    })
+    if (!response.ok) return null
+    const data = (await response.json()) as { id?: unknown }
+    return typeof data.id === "string" && data.id.trim() ? data.id.trim() : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * 异步上报带截图附件的日志（两步：POST /api/images -> POST /api/logs）。
+ * 绝不阻塞主业务流程，也不向外抛异常；若图片上传失败，仍会保留文字日志。
+ */
+const emitWithImages = (
+  level: LogDuckLevel,
+  message: string,
+  images: LogDuckImageInput[],
+  options: Omit<LogDuckOptions, "images"> = {}
+): void => {
+  if (!enabled) return
+  const entryBase = buildEntry(level, message, options)
+  const limited = images
+    .filter((img) => img.buffer.length > 0)
+    .slice(0, MAX_IMAGES_PER_LOG)
+  if (limited.length === 0) {
+    emit(level, message, options)
+    return
+  }
+  void (async () => {
+    try {
+      const uploadedIds = (await Promise.all(limited.map(uploadImage))).filter(
+        (id): id is string => id !== null
+      )
+      const entry: LogDuckLogEntry =
+        uploadedIds.length > 0
+          ? { ...entryBase, images: uploadedIds }
+          : entryBase
+      const result = await postLogs([entry])
+      if (result === "retry" && !processRole) {
+        ensureMainQueue().enqueue(entry)
+      } else if (result === "drop") {
+        warnToStderr("LogDuck 拒收带图日志，已丢弃")
+      }
+    } catch (caught) {
+      warnToStderr(`带图日志上报失败：${describe(caught)}`)
+    }
+  })()
 }
 
 const emit = (
@@ -410,6 +488,8 @@ export const logduck = {
   warn,
   error,
   debug,
+  emitWithImages,
+  uploadImage,
   span,
   startHeartbeat,
   flush,

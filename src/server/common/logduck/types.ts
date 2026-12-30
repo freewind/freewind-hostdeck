@@ -13,5 +13,6 @@ export type LogDuckLogEntry = {
   stack?: string
   duration_ms?: number
   trace_id?: string
+  images?: string[]
   extra?: Record<string, unknown>
 }

@@ -136,3 +136,67 @@ describe("logduck.startHeartbeat", () => {
     await logduck.shutdown(500)
   })
 })
+
+describe("logduck.emitWithImages", () => {
+  it("先上传图片再将返回的 id 绑定到日志 images 字段", async () => {
+    const calls: Array<{ url: string; body: unknown }> = []
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.endsWith("/api/images")) {
+          calls.push({ url, body: init?.body })
+          return new Response(JSON.stringify({ id: "img-abc123" }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          })
+        }
+        const parsed: unknown = JSON.parse(String(init?.body ?? "null"))
+        calls.push({ url, body: parsed })
+        return new Response(null, { status: 200 })
+      })
+    )
+    const logduck = await loadClient()
+    logduck.emitWithImages(
+      "error",
+      "android_qq_search_result_miss",
+      [{ buffer: Buffer.from("fake-png"), filename: "miss.png" }],
+      { tag: "android-qq", extra: { query: "test" } }
+    )
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    expect(calls[0]?.url).toBe("http://logduck.test/api/images")
+    expect(calls[0]?.body).toBeInstanceOf(FormData)
+    expect(calls[1]?.url).toBe("http://logduck.test/api/logs")
+    const entries = calls[1]?.body as Array<Record<string, unknown>>
+    expect(entries[0]?.message).toBe("android_qq_search_result_miss")
+    expect(entries[0]?.images).toEqual(["img-abc123"])
+    await logduck.shutdown(500)
+  })
+
+  it("图片上传失败时仍保留文字日志不丢失", async () => {
+    const logBodies: Array<Record<string, unknown>> = []
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.endsWith("/api/images")) {
+          return new Response("err", { status: 500 })
+        }
+        const parsed = JSON.parse(String(init?.body ?? "[]")) as Array<
+          Record<string, unknown>
+        >
+        logBodies.push(...parsed)
+        return new Response(null, { status: 200 })
+      })
+    )
+    const logduck = await loadClient()
+    logduck.emitWithImages(
+      "error",
+      "android_qq_title_mismatch",
+      [{ buffer: Buffer.from("fake-png") }],
+      { tag: "android-qq" }
+    )
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    expect(logBodies[0]?.message).toBe("android_qq_title_mismatch")
+    expect(logBodies[0]?.images).toBeUndefined()
+    await logduck.shutdown(500)
+  })
+})

@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process"
 import { promisify } from "node:util"
 import { requireAdbBin } from "@server/android/shared"
+import { logduck } from "@server/common/logduck/client"
 import { PublicOperationError } from "@server/common/public-error"
 import { pushNotification } from "@server/notifications/service"
 import { recognizeImageBuffer } from "@server/ocr/service"
@@ -63,6 +64,7 @@ const runExclusive = async <T>(
   try {
     return await fn()
   } finally {
+    lastScreenshots.delete(serial)
     release()
   }
 }
@@ -215,11 +217,20 @@ const tap = async (serial: string, x: number, y: number): Promise<void> => {
   await adbShell(serial, `input tap ${Math.round(x)} ${Math.round(y)}`)
 }
 
+/** 缓存每个设备最近一次截屏 PNG，异常停下时直接复用上传 LogDuck，避免重复截屏。 */
+const lastScreenshots = new Map<string, Buffer>()
+
 const notifyAndroidQqError = (
   serial: string,
   title: string,
   message: string,
-  detail?: string
+  detail?: string,
+  meta?: {
+    event: string
+    ocr?: OcrRecognizeResponse | null
+    screenshot?: Buffer | null
+    extra?: Record<string, unknown>
+  }
 ): void => {
   try {
     pushNotification({
@@ -232,6 +243,41 @@ const notifyAndroidQqError = (
   } catch {
     // 通知写入失败不应遮蔽原始操作错误
   }
+  const event = meta?.event ?? "android_qq_error"
+  const png = meta?.screenshot ?? lastScreenshots.get(serial) ?? null
+  const ocr = meta?.ocr ?? null
+  const images = png
+    ? [
+        {
+          buffer: png,
+          filename: `${event}-${serial.replaceAll(/[^a-zA-Z0-9._-]/g, "_")}.png`,
+          mimeType: "image/png",
+        },
+      ]
+    : []
+  logduck.emitWithImages("error", event, images, {
+    tag: "android-qq",
+    durationMs: ocr?.durationMs,
+    extra: {
+      serial,
+      title,
+      detail: message,
+      ...(ocr
+        ? {
+            ocr_engine: ocr.engine,
+            ocr_width: ocr.width,
+            ocr_height: ocr.height,
+            ocr_item_count: ocr.items.length,
+            ocr_sample: ocr.items
+              .slice(0, 20)
+              .map((item) => item.text.trim())
+              .filter(Boolean)
+              .join(" / "),
+          }
+        : {}),
+      ...(meta?.extra ?? {}),
+    },
+  })
 }
 
 const tryDumpNodes = async (serial: string): Promise<UiNode[]> => {
@@ -247,6 +293,7 @@ const tryReadScreenOcr = async (
 ): Promise<OcrRecognizeResponse | null> => {
   try {
     const png = await captureAndroidQqScreen(serial)
+    lastScreenshots.set(serial, png)
     return await recognizeImageBuffer(png)
   } catch {
     return null
@@ -459,7 +506,8 @@ const openChatBySearchUnlocked = async (
         serial,
         "真机 QQ 未找到搜索框",
         msg,
-        formatOcrSummary(homeOcr)
+        formatOcrSummary(homeOcr),
+        { event: "android_qq_search_box_miss", ocr: homeOcr, extra: { query } }
       )
       throw new PublicOperationError(409, msg)
     }
@@ -506,7 +554,12 @@ const openChatBySearchUnlocked = async (
       serial,
       "真机 QQ 未找到目标会话",
       msg,
-      formatOcrSummary(resultOcr)
+      formatOcrSummary(resultOcr),
+      {
+        event: "android_qq_search_result_miss",
+        ocr: resultOcr,
+        extra: { query },
+      }
     )
     throw new PublicOperationError(404, msg)
   }
@@ -571,7 +624,12 @@ const openAndroidQqChatUnlocked = async (
       serial,
       "真机 QQ 进入会话失败",
       msg,
-      formatOcrSummary(outcome.ocr)
+      formatOcrSummary(outcome.ocr),
+      {
+        event: "android_qq_enter_chat_failed",
+        ocr: outcome.ocr,
+        extra: { query: body.query, groupCode: groupCode || null },
+      }
     )
     throw new PublicOperationError(409, msg)
   }
@@ -590,7 +648,17 @@ const openAndroidQqChatUnlocked = async (
         serial,
         "真机 QQ 会话标题不匹配",
         msg,
-        formatOcrSummary(outcome.ocr)
+        formatOcrSummary(outcome.ocr),
+        {
+          event: "android_qq_title_mismatch",
+          ocr: outcome.ocr,
+          extra: {
+            expected: body.query,
+            actual: header.title,
+            ocrTitle: header.ocrTitle,
+            uiTitle: header.uiTitle,
+          },
+        }
       )
       throw new PublicOperationError(409, msg)
     }
@@ -800,7 +868,16 @@ export const sendAndroidQqMessage = async (
             serial,
             "真机 QQ 发前校验未通过",
             msg,
-            formatOcrSummary(ocr)
+            formatOcrSummary(ocr),
+            {
+              event: "android_qq_send_target_mismatch",
+              ocr,
+              extra: {
+                expected: targetName || targetGroupCode,
+                actual: header.title,
+                autoSwitch: false,
+              },
+            }
           )
           throw new PublicOperationError(409, msg)
         }
@@ -820,7 +897,12 @@ export const sendAndroidQqMessage = async (
           serial,
           "真机 QQ 发前校验未通过",
           msg,
-          formatOcrSummary(ocr)
+          formatOcrSummary(ocr),
+          {
+            event: "android_qq_send_not_in_chat",
+            ocr,
+            extra: { expected: targetName || targetGroupCode },
+          }
         )
         throw new PublicOperationError(409, msg)
       }
@@ -834,7 +916,17 @@ export const sendAndroidQqMessage = async (
             serial,
             "真机 QQ 标题不匹配已中止",
             msg,
-            formatOcrSummary(ocr)
+            formatOcrSummary(ocr),
+            {
+              event: "android_qq_send_title_mismatch",
+              ocr,
+              extra: {
+                expected: targetName,
+                actual: header.title,
+                ocrTitle: header.ocrTitle,
+                uiTitle: header.uiTitle,
+              },
+            }
           )
           throw new PublicOperationError(409, msg)
         }
@@ -845,7 +937,8 @@ export const sendAndroidQqMessage = async (
         serial,
         "真机 QQ 不在聊天窗口",
         msg,
-        formatOcrSummary(ocr)
+        formatOcrSummary(ocr),
+        { event: "android_qq_not_in_chat", ocr }
       )
       throw new PublicOperationError(409, msg)
     }
@@ -897,7 +990,12 @@ export const sendAndroidQqMessage = async (
           serial,
           "真机 QQ 未找到输入框",
           msg,
-          formatOcrSummary(inputOcr)
+          formatOcrSummary(inputOcr),
+          {
+            event: "android_qq_input_miss",
+            ocr: inputOcr,
+            extra: { targetName: targetName || null },
+          }
         )
         throw new PublicOperationError(409, msg)
       }
@@ -947,7 +1045,12 @@ export const sendAndroidQqMessage = async (
           serial,
           "真机 QQ 未找到发送按钮",
           msg,
-          formatOcrSummary(sendOcr)
+          formatOcrSummary(sendOcr),
+          {
+            event: "android_qq_send_btn_miss",
+            ocr: sendOcr,
+            extra: { targetName: targetName || null },
+          }
         )
         throw new PublicOperationError(409, msg)
       }
