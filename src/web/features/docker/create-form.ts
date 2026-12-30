@@ -23,8 +23,8 @@ export type CreateFormState = {
   command: string
 }
 
-export const emptyCreateForm = (): CreateFormState => ({
-  image: "",
+export const emptyCreateForm = (initialImage = ""): CreateFormState => ({
+  image: initialImage,
   name: "",
   displayName: "",
   ports: [{ hostPort: "", containerPort: "" }],

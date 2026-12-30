@@ -52,15 +52,19 @@ import {
 } from "@freewind-ui/primitives/tooltip"
 import type { DockerImage } from "@shared/api-contract"
 import { formatBytes, formatTimestamp } from "@shared/format"
+import { CreateContainerDialog } from "@web/features/docker/CreateContainerDialog"
 import { containerStateLabels } from "@web/features/docker/labels"
 import {
   hasImageTagRef,
   RenameImageDialog,
 } from "@web/features/docker/RenameImageDialog"
-import { useDockerImages } from "@web/features/docker/useDocker"
+import {
+  useDockerCreateContainer,
+  useDockerImages,
+} from "@web/features/docker/useDocker"
 import { useDialogSubmit } from "@web/hooks/use-dialog-submit"
 import { useIsDesktop } from "@web/hooks/use-is-desktop"
-import { CornerDownRight, Download, Pencil, Trash2 } from "lucide-react"
+import { CornerDownRight, Download, Pencil, Play, Trash2 } from "lucide-react"
 import { useState } from "react"
 
 /** 与后端契约一致的镜像引用白名单；首字符必须是字母数字。 */
@@ -149,6 +153,13 @@ export const ImageList = ({
 }) => {
   const model = useDockerImages()
   const isDesktop = useIsDesktop()
+  const [createFor, setCreateFor] = useState<DockerImage | null>(null)
+  const create = useDockerCreateContainer({
+    onSubmitted: (result) => {
+      setCreateFor(null)
+      if (result?.name) onSelectContainer?.(result.name)
+    },
+  })
   const submission = useDialogSubmit(
     () => model.cancelRemove(),
     model.action.busy
@@ -159,7 +170,13 @@ export const ImageList = ({
   const pendingHasRunning =
     pending?.usedByContainers.some((item) => item.state === "running") ?? false
   const pendingHasContainers = (pending?.usedByContainers.length ?? 0) > 0
-  const busy = model.action.busy || model.renameAction.busy
+  const busy =
+    model.action.busy || model.renameAction.busy || create.action.busy
+
+  const openCreateFor = (image: DockerImage): void => {
+    create.clearFailure()
+    setCreateFor(image)
+  }
 
   const confirmRemove = (force?: boolean): void => {
     if (!pending) return
@@ -228,6 +245,7 @@ export const ImageList = ({
           images={model.images}
           busy={busy}
           onSelectContainer={onSelectContainer}
+          onCreateContainer={openCreateFor}
           onRename={model.requestRename}
           onRemove={model.requestRemove}
         />
@@ -236,10 +254,28 @@ export const ImageList = ({
           images={model.images}
           busy={busy}
           onSelectContainer={onSelectContainer}
+          onCreateContainer={openCreateFor}
           onRename={model.requestRename}
           onRemove={model.requestRemove}
         />
       )}
+
+      <CreateContainerDialog
+        open={createFor !== null}
+        initialImage={createFor ? imageTargetOf(createFor) : undefined}
+        onOpenChange={(open) => {
+          if (!open && !create.action.busy) {
+            create.clearFailure()
+            setCreateFor(null)
+          }
+        }}
+        images={model.images}
+        busy={create.action.busy}
+        failure={create.failure}
+        onSubmit={(body) => {
+          void create.action.run(body)
+        }}
+      />
 
       <PullImageDialog
         open={model.pullOpen}
@@ -454,11 +490,53 @@ const UsedContainersList = (props: {
   )
 }
 
+const ImageActions = (props: {
+  image: DockerImage
+  busy: boolean
+  onCreateContainer: (image: DockerImage) => void
+  onRename: (image: DockerImage) => void
+  onRemove: (image: DockerImage) => void
+}) => (
+  <div className="flex items-center justify-end gap-1">
+    <Button
+      variant="outline"
+      size="sm"
+      disabled={props.busy}
+      aria-label={`使用镜像 ${imageDisplayNameOf(props.image)} 创建容器`}
+      onClick={() => props.onCreateContainer(props.image)}
+    >
+      <Play aria-hidden="true" />
+      创建容器
+    </Button>
+    <Button
+      variant="ghost"
+      size="icon-md"
+      className="size-11"
+      aria-label={imageRenameLabelOf(props.image)}
+      disabled={props.busy}
+      onClick={() => props.onRename(props.image)}
+    >
+      <Pencil aria-hidden="true" />
+    </Button>
+    <Button
+      variant="ghost"
+      size="icon-md"
+      className="size-11 text-destructive"
+      aria-label={`删除镜像 ${imageDisplayNameOf(props.image)}`}
+      disabled={props.busy}
+      onClick={() => props.onRemove(props.image)}
+    >
+      <Trash2 aria-hidden="true" />
+    </Button>
+  </div>
+)
+
 /** 手机默认视图：单列卡片。 */
 const ImageCards = (props: {
   images: DockerImage[]
   busy: boolean
   onSelectContainer?: (containerName: string) => void
+  onCreateContainer: (image: DockerImage) => void
   onRename: (image: DockerImage) => void
   onRemove: (image: DockerImage) => void
 }) => {
@@ -492,28 +570,13 @@ const ImageCards = (props: {
               emptyText="没有容器使用"
             />
           </div>
-          <div className="flex justify-end gap-1">
-            <Button
-              variant="ghost"
-              size="icon-md"
-              className="size-11"
-              aria-label={imageRenameLabelOf(image)}
-              disabled={props.busy}
-              onClick={() => props.onRename(image)}
-            >
-              <Pencil aria-hidden="true" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon-md"
-              className="size-11 text-destructive"
-              aria-label={`删除镜像 ${imageDisplayNameOf(image)}`}
-              disabled={props.busy}
-              onClick={() => props.onRemove(image)}
-            >
-              <Trash2 aria-hidden="true" />
-            </Button>
-          </div>
+          <ImageActions
+            image={image}
+            busy={props.busy}
+            onCreateContainer={props.onCreateContainer}
+            onRename={props.onRename}
+            onRemove={props.onRemove}
+          />
         </li>
       ))}
     </ul>
@@ -525,6 +588,7 @@ const ImageTable = (props: {
   images: DockerImage[]
   busy: boolean
   onSelectContainer?: (containerName: string) => void
+  onCreateContainer: (image: DockerImage) => void
   onRename: (image: DockerImage) => void
   onRemove: (image: DockerImage) => void
 }) => {
@@ -600,28 +664,13 @@ const ImageTable = (props: {
                 />
               </TableCell>
               <TableCell className="w-[1%] whitespace-nowrap">
-                <div className="flex justify-end gap-1">
-                  <Button
-                    variant="ghost"
-                    size="icon-md"
-                    className="size-11"
-                    aria-label={imageRenameLabelOf(image)}
-                    disabled={props.busy}
-                    onClick={() => props.onRename(image)}
-                  >
-                    <Pencil aria-hidden="true" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon-md"
-                    className="size-11 text-destructive"
-                    aria-label={`删除镜像 ${imageDisplayNameOf(image)}`}
-                    disabled={props.busy}
-                    onClick={() => props.onRemove(image)}
-                  >
-                    <Trash2 aria-hidden="true" />
-                  </Button>
-                </div>
+                <ImageActions
+                  image={image}
+                  busy={props.busy}
+                  onCreateContainer={props.onCreateContainer}
+                  onRename={props.onRename}
+                  onRemove={props.onRemove}
+                />
               </TableCell>
             </TableRow>
           ))}

@@ -236,7 +236,7 @@ export const useDockerImages = () => {
  * 受理（202）只关闭表单，进度由任务中心呈现；失败文案（如 409）留在表单里持续展示。
  */
 export const useDockerCreateContainer = (
-  options: { onSubmitted?: () => void } = {}
+  options: { onSubmitted?: (result?: DockerContainerCreated) => void } = {}
 ) => {
   const refresh = useDockerCacheRefresh()
   const [failure, setFailure] = useState<string | null>(null)
@@ -260,7 +260,7 @@ export const useDockerCreateContainer = (
     onCompleted: (result) => {
       refresh()
       toast.success(result.message)
-      options.onSubmitted?.()
+      options.onSubmitted?.(result)
     },
     onAccepted: () => {
       refresh()

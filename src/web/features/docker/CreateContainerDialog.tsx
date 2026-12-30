@@ -50,6 +50,8 @@ import { useState } from "react"
 type CreateContainerDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** 打开时预填的镜像引用（如从镜像列表发起创建）。 */
+  initialImage?: string
   /** 本地镜像：只作为输入建议，仍允许手输引用。 */
   images: DockerImage[]
   /** 提交中：禁用全部输入与按钮，防重复提交。 */
@@ -61,10 +63,35 @@ type CreateContainerDialogProps = {
 
 const rowKey = (index: number, kind: string): string => `${kind}-${index}`
 
-export const CreateContainerDialog = (props: CreateContainerDialogProps) => {
+export const CreateContainerDialog = (props: CreateContainerDialogProps) => (
+  <Dialog open={props.open} onOpenChange={props.onOpenChange}>
+    {props.open ? (
+      <CreateContainerDialogForm
+        key={props.initialImage ?? ""}
+        initialImage={props.initialImage}
+        images={props.images}
+        busy={props.busy}
+        failure={props.failure}
+        onClose={() => props.onOpenChange(false)}
+        onSubmit={props.onSubmit}
+      />
+    ) : null}
+  </Dialog>
+)
+
+const CreateContainerDialogForm = (props: {
+  initialImage?: string
+  images: DockerImage[]
+  busy: boolean
+  failure: string | null
+  onClose: () => void
+  onSubmit: (body: DockerContainerCreateBody) => void
+}) => {
   const keymap = useEditorKeymapStore((s) => s.keymap)
   const setKeymap = useEditorKeymapStore((s) => s.setKeymap)
-  const [form, setForm] = useState<CreateFormState>(() => emptyCreateForm())
+  const [form, setForm] = useState<CreateFormState>(() =>
+    emptyCreateForm(props.initialImage)
+  )
   const [errors, setErrors] = useState<Record<string, string>>({})
   // 只做输入建议：镜像引用仍可手输，列表变化时建议跟着变
   const suggestions = props.images.slice(0, 50)
@@ -85,379 +112,362 @@ export const CreateContainerDialog = (props: CreateContainerDialogProps) => {
   const errorOf = (field: string): string | null => errors[field] ?? null
 
   return (
-    <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>新建容器</DialogTitle>
-          <DialogDescription>
-            提交后在后台创建并启动；进度与结果在任务中心查看，这里不显示估算进度。
-          </DialogDescription>
-        </DialogHeader>
+    <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+      <DialogHeader>
+        <DialogTitle>新建容器</DialogTitle>
+        <DialogDescription>
+          提交后在后台创建并启动；进度与结果在任务中心查看，这里不显示估算进度。
+        </DialogDescription>
+      </DialogHeader>
 
-        <FieldGroup>
-          <Field data-invalid={errorOf("image") ? true : undefined}>
-            <FieldLabel htmlFor="create-image">镜像（必填）</FieldLabel>
-            <Input
-              id="create-image"
-              list="docker-local-images"
-              value={form.image}
-              autoComplete="off"
-              placeholder="例如 alpine:3.20"
-              disabled={props.busy}
-              onChange={(event) => patch({ image: event.target.value })}
-            />
-            <datalist id="docker-local-images">
-              {suggestions.map((image) => (
-                <option
-                  key={image.id}
-                  value={`${image.repository}:${image.tag}`}
+      <FieldGroup>
+        <Field data-invalid={errorOf("image") ? true : undefined}>
+          <FieldLabel htmlFor="create-image">镜像（必填）</FieldLabel>
+          <Input
+            id="create-image"
+            list="docker-local-images"
+            value={form.image}
+            autoComplete="off"
+            placeholder="例如 alpine:3.20"
+            disabled={props.busy}
+            onChange={(event) => patch({ image: event.target.value })}
+          />
+          <datalist id="docker-local-images">
+            {suggestions.map((image) => (
+              <option
+                key={image.id}
+                value={`${image.repository}:${image.tag}`}
+              />
+            ))}
+          </datalist>
+          <FieldDescription>
+            只使用本地已有镜像；本地没有时会提示先去镜像分区拉取。
+          </FieldDescription>
+          {errorOf("image") ? (
+            <FieldError>{errorOf("image")}</FieldError>
+          ) : null}
+        </Field>
+
+        <Field data-invalid={errorOf("name") ? true : undefined}>
+          <FieldLabel htmlFor="create-name">容器名（可选）</FieldLabel>
+          <Input
+            id="create-name"
+            value={form.name}
+            autoComplete="off"
+            placeholder="留空则由 Docker 随机命名"
+            disabled={props.busy}
+            onChange={(event) => patch({ name: event.target.value })}
+          />
+          {errorOf("name") ? <FieldError>{errorOf("name")}</FieldError> : null}
+        </Field>
+
+        <Field data-invalid={errorOf("displayName") ? true : undefined}>
+          <FieldLabel htmlFor="create-display-name">显示名（可选）</FieldLabel>
+          <Input
+            id="create-display-name"
+            value={form.displayName}
+            maxLength={64}
+            autoComplete="off"
+            placeholder="例如 糖有点多 / 机器人主号"
+            disabled={props.busy}
+            onChange={(event) => patch({ displayName: event.target.value })}
+          />
+          <FieldDescription>
+            仅在 HostDeck 列表与 QQ 机器人页显示，支持中文和空格。
+          </FieldDescription>
+          {errorOf("displayName") ? (
+            <FieldError>{errorOf("displayName")}</FieldError>
+          ) : null}
+        </Field>
+
+        <Field data-invalid={errorOf("ports") ? true : undefined}>
+          <FieldLabel>端口映射</FieldLabel>
+          <div className="flex flex-col gap-2">
+            {form.ports.map((row, index) => (
+              <div
+                key={rowKey(index, "port")}
+                className="flex items-center gap-2"
+              >
+                <Input
+                  inputMode="numeric"
+                  aria-label={`第 ${index + 1} 行宿主机端口`}
+                  placeholder="宿主机端口"
+                  value={row.hostPort}
+                  disabled={props.busy}
+                  onChange={(event) => {
+                    const ports = [...form.ports]
+                    ports[index] = { ...row, hostPort: event.target.value }
+                    patch({ ports })
+                  }}
                 />
-              ))}
-            </datalist>
-            <FieldDescription>
-              只使用本地已有镜像；本地没有时会提示先去镜像分区拉取。
-            </FieldDescription>
-            {errorOf("image") ? (
-              <FieldError>{errorOf("image")}</FieldError>
-            ) : null}
-          </Field>
-
-          <Field data-invalid={errorOf("name") ? true : undefined}>
-            <FieldLabel htmlFor="create-name">容器名（可选）</FieldLabel>
-            <Input
-              id="create-name"
-              value={form.name}
-              autoComplete="off"
-              placeholder="留空则由 Docker 随机命名"
-              disabled={props.busy}
-              onChange={(event) => patch({ name: event.target.value })}
-            />
-            {errorOf("name") ? (
-              <FieldError>{errorOf("name")}</FieldError>
-            ) : null}
-          </Field>
-
-          <Field data-invalid={errorOf("displayName") ? true : undefined}>
-            <FieldLabel htmlFor="create-display-name">
-              显示名（可选）
-            </FieldLabel>
-            <Input
-              id="create-display-name"
-              value={form.displayName}
-              maxLength={64}
-              autoComplete="off"
-              placeholder="例如 糖有点多 / 机器人主号"
-              disabled={props.busy}
-              onChange={(event) => patch({ displayName: event.target.value })}
-            />
-            <FieldDescription>
-              仅在 HostDeck 列表与 QQ 机器人页显示，支持中文和空格。
-            </FieldDescription>
-            {errorOf("displayName") ? (
-              <FieldError>{errorOf("displayName")}</FieldError>
-            ) : null}
-          </Field>
-
-          <Field data-invalid={errorOf("ports") ? true : undefined}>
-            <FieldLabel>端口映射</FieldLabel>
-            <div className="flex flex-col gap-2">
-              {form.ports.map((row, index) => (
-                <div
-                  key={rowKey(index, "port")}
-                  className="flex items-center gap-2"
+                <span aria-hidden="true" className="text-muted-foreground">
+                  :
+                </span>
+                <Input
+                  inputMode="numeric"
+                  aria-label={`第 ${index + 1} 行容器端口`}
+                  placeholder="容器端口"
+                  value={row.containerPort}
+                  disabled={props.busy}
+                  onChange={(event) => {
+                    const ports = [...form.ports]
+                    ports[index] = {
+                      ...row,
+                      containerPort: event.target.value,
+                    }
+                    patch({ ports })
+                  }}
+                />
+                <Button
+                  variant="ghost"
+                  size="icon-md"
+                  className="size-11 shrink-0"
+                  aria-label={`删除第 ${index + 1} 行端口映射`}
+                  disabled={props.busy}
+                  onClick={() =>
+                    patch({
+                      ports: form.ports.filter((_, item) => item !== index),
+                    })
+                  }
                 >
-                  <Input
-                    inputMode="numeric"
-                    aria-label={`第 ${index + 1} 行宿主机端口`}
-                    placeholder="宿主机端口"
-                    value={row.hostPort}
-                    disabled={props.busy}
-                    onChange={(event) => {
-                      const ports = [...form.ports]
-                      ports[index] = { ...row, hostPort: event.target.value }
-                      patch({ ports })
-                    }}
-                  />
-                  <span aria-hidden="true" className="text-muted-foreground">
-                    :
-                  </span>
-                  <Input
-                    inputMode="numeric"
-                    aria-label={`第 ${index + 1} 行容器端口`}
-                    placeholder="容器端口"
-                    value={row.containerPort}
-                    disabled={props.busy}
-                    onChange={(event) => {
-                      const ports = [...form.ports]
-                      ports[index] = {
-                        ...row,
-                        containerPort: event.target.value,
-                      }
-                      patch({ ports })
-                    }}
-                  />
-                  <Button
-                    variant="ghost"
-                    size="icon-md"
-                    className="size-11 shrink-0"
-                    aria-label={`删除第 ${index + 1} 行端口映射`}
-                    disabled={props.busy}
-                    onClick={() =>
-                      patch({
-                        ports: form.ports.filter((_, item) => item !== index),
-                      })
-                    }
-                  >
-                    <Trash2 aria-hidden="true" />
-                  </Button>
-                </div>
-              ))}
-            </div>
-            <Button
-              variant="outline"
-              className="self-start"
-              disabled={props.busy}
-              onClick={() =>
-                patch({
-                  ports: [...form.ports, { hostPort: "", containerPort: "" }],
-                })
-              }
-            >
-              <Plus aria-hidden="true" />
-              添加端口映射
-            </Button>
-            {errorOf("ports") ? (
-              <FieldError>{errorOf("ports")}</FieldError>
-            ) : null}
-          </Field>
-
-          <Field data-invalid={errorOf("volumes") ? true : undefined}>
-            <FieldLabel>卷挂载</FieldLabel>
-            <div className="flex flex-col gap-2">
-              {form.volumes.map((row, index) => (
-                <div
-                  key={rowKey(index, "volume")}
-                  className="flex items-center gap-2"
-                >
-                  <Input
-                    aria-label={`第 ${index + 1} 行宿主路径或卷名`}
-                    placeholder="宿主路径或卷名"
-                    value={row.source}
-                    disabled={props.busy}
-                    onChange={(event) => {
-                      const volumes = [...form.volumes]
-                      volumes[index] = { ...row, source: event.target.value }
-                      patch({ volumes })
-                    }}
-                  />
-                  <span aria-hidden="true" className="text-muted-foreground">
-                    :
-                  </span>
-                  <Input
-                    aria-label={`第 ${index + 1} 行容器内路径`}
-                    placeholder="/容器内路径"
-                    value={row.destination}
-                    disabled={props.busy}
-                    onChange={(event) => {
-                      const volumes = [...form.volumes]
-                      volumes[index] = {
-                        ...row,
-                        destination: event.target.value,
-                      }
-                      patch({ volumes })
-                    }}
-                  />
-                  <Button
-                    variant="ghost"
-                    size="icon-md"
-                    className="size-11 shrink-0"
-                    aria-label={`删除第 ${index + 1} 行卷挂载`}
-                    disabled={props.busy}
-                    onClick={() =>
-                      patch({
-                        volumes: form.volumes.filter(
-                          (_, item) => item !== index
-                        ),
-                      })
-                    }
-                  >
-                    <Trash2 aria-hidden="true" />
-                  </Button>
-                </div>
-              ))}
-            </div>
-            <Button
-              variant="outline"
-              className="self-start"
-              disabled={props.busy}
-              onClick={() =>
-                patch({
-                  volumes: [...form.volumes, { source: "", destination: "" }],
-                })
-              }
-            >
-              <Plus aria-hidden="true" />
-              添加卷挂载
-            </Button>
-            {errorOf("volumes") ? (
-              <FieldError>{errorOf("volumes")}</FieldError>
-            ) : null}
-          </Field>
-
-          <Field data-invalid={errorOf("env") ? true : undefined}>
-            <FieldLabel>环境变量</FieldLabel>
-            <div className="flex flex-col gap-2">
-              {form.env.map((row, index) => (
-                <div
-                  key={rowKey(index, "env")}
-                  className="flex items-center gap-2"
-                >
-                  <Input
-                    aria-label={`第 ${index + 1} 行变量名`}
-                    placeholder="变量名"
-                    value={row.name}
-                    disabled={props.busy}
-                    onChange={(event) => {
-                      const env = [...form.env]
-                      env[index] = { ...row, name: event.target.value }
-                      patch({ env })
-                    }}
-                  />
-                  <Input
-                    aria-label={`第 ${index + 1} 行变量值`}
-                    placeholder="变量值"
-                    value={row.value}
-                    disabled={props.busy}
-                    onChange={(event) => {
-                      const env = [...form.env]
-                      env[index] = { ...row, value: event.target.value }
-                      patch({ env })
-                    }}
-                  />
-                  <Button
-                    variant="ghost"
-                    size="icon-md"
-                    className="size-11 shrink-0"
-                    aria-label={`删除第 ${index + 1} 行环境变量`}
-                    disabled={props.busy}
-                    onClick={() =>
-                      patch({
-                        env: form.env.filter((_, item) => item !== index),
-                      })
-                    }
-                  >
-                    <Trash2 aria-hidden="true" />
-                  </Button>
-                </div>
-              ))}
-            </div>
-            <Button
-              variant="outline"
-              className="self-start"
-              disabled={props.busy}
-              onClick={() =>
-                patch({ env: [...form.env, { name: "", value: "" }] })
-              }
-            >
-              <Plus aria-hidden="true" />
-              添加环境变量
-            </Button>
-            {errorOf("env") ? <FieldError>{errorOf("env")}</FieldError> : null}
-          </Field>
-
-          <Field>
-            <FieldLabel htmlFor="create-restart">重启策略</FieldLabel>
-            <Combobox
-              items={Object.entries(RESTART_POLICY_LABELS).map(
-                ([value, label]) => ({ value, label })
-              )}
-              itemToStringValue={(item: { value: string; label: string }) =>
-                item.value
-              }
-              value={
-                form.restartPolicy &&
-                form.restartPolicy in RESTART_POLICY_LABELS
-                  ? {
-                      value: form.restartPolicy,
-                      label: RESTART_POLICY_LABELS[form.restartPolicy],
-                    }
-                  : null
-              }
-              disabled={props.busy}
-              onValueChange={(value) =>
-                patch({
-                  restartPolicy: (
-                    value as { value: string; label: string } | null
-                  )?.value as DockerContainerCreateBody["restartPolicy"],
-                })
-              }
-            >
-              <ComboboxInput id="create-restart" className="w-full" />
-              <ComboboxContent>
-                <ComboboxEmpty>无匹配项</ComboboxEmpty>
-                <ComboboxList>
-                  {(item: { value: string; label: string }) => (
-                    <ComboboxItem key={item.value} value={item}>
-                      {item.label}
-                    </ComboboxItem>
-                  )}
-                </ComboboxList>
-              </ComboboxContent>
-            </Combobox>
-            <FieldDescription>
-              想让容器像系统服务一样随 Docker/Colima
-              开机自启并崩溃拉起，请选择「开机自启」或「总是自启」。
-            </FieldDescription>
-          </Field>
-
-          <Field>
-            <FieldLabel htmlFor="create-command">
-              覆盖启动命令（可选，每行一个参数）
-            </FieldLabel>
-            <IdeaEditor
-              id="create-command"
-              value={form.command}
-              defaultLanguage="plaintext"
-              plugins={getSharedIdeaEditorPlugins()}
-              features={BARE_IDEA_EDITOR_FEATURES}
-              keymapLayout="none"
-              keymap={keymap}
-              onKeymapChange={setKeymap}
-              disabled={props.busy}
-              height={140}
-              placeholder={"redis-server\n--appendonly\nyes"}
-              onValueChange={(value) => patch({ command: value })}
-            />
-            <FieldDescription>
-              每行是一个完整参数，不会被空格切开；留空则使用镜像自带的启动命令。
-            </FieldDescription>
-          </Field>
-        </FieldGroup>
-
-        {props.failure ? (
-          <Alert variant="destructive" role="alert">
-            <AlertTitle>新建容器没有完成</AlertTitle>
-            <AlertDescription>{props.failure}</AlertDescription>
-          </Alert>
-        ) : null}
-
-        <DialogFooter>
+                  <Trash2 aria-hidden="true" />
+                </Button>
+              </div>
+            ))}
+          </div>
           <Button
             variant="outline"
+            className="self-start"
             disabled={props.busy}
-            onClick={() => props.onOpenChange(false)}
+            onClick={() =>
+              patch({
+                ports: [...form.ports, { hostPort: "", containerPort: "" }],
+              })
+            }
           >
-            取消
+            <Plus aria-hidden="true" />
+            添加端口映射
           </Button>
+          {errorOf("ports") ? (
+            <FieldError>{errorOf("ports")}</FieldError>
+          ) : null}
+        </Field>
+
+        <Field data-invalid={errorOf("volumes") ? true : undefined}>
+          <FieldLabel>卷挂载</FieldLabel>
+          <div className="flex flex-col gap-2">
+            {form.volumes.map((row, index) => (
+              <div
+                key={rowKey(index, "volume")}
+                className="flex items-center gap-2"
+              >
+                <Input
+                  aria-label={`第 ${index + 1} 行宿主路径或卷名`}
+                  placeholder="宿主路径或卷名"
+                  value={row.source}
+                  disabled={props.busy}
+                  onChange={(event) => {
+                    const volumes = [...form.volumes]
+                    volumes[index] = { ...row, source: event.target.value }
+                    patch({ volumes })
+                  }}
+                />
+                <span aria-hidden="true" className="text-muted-foreground">
+                  :
+                </span>
+                <Input
+                  aria-label={`第 ${index + 1} 行容器内路径`}
+                  placeholder="/容器内路径"
+                  value={row.destination}
+                  disabled={props.busy}
+                  onChange={(event) => {
+                    const volumes = [...form.volumes]
+                    volumes[index] = {
+                      ...row,
+                      destination: event.target.value,
+                    }
+                    patch({ volumes })
+                  }}
+                />
+                <Button
+                  variant="ghost"
+                  size="icon-md"
+                  className="size-11 shrink-0"
+                  aria-label={`删除第 ${index + 1} 行卷挂载`}
+                  disabled={props.busy}
+                  onClick={() =>
+                    patch({
+                      volumes: form.volumes.filter((_, item) => item !== index),
+                    })
+                  }
+                >
+                  <Trash2 aria-hidden="true" />
+                </Button>
+              </div>
+            ))}
+          </div>
           <Button
-            loading={props.busy}
-            loadingLabel="正在提交…"
-            onClick={submit}
+            variant="outline"
+            className="self-start"
+            disabled={props.busy}
+            onClick={() =>
+              patch({
+                volumes: [...form.volumes, { source: "", destination: "" }],
+              })
+            }
           >
-            创建并启动
+            <Plus aria-hidden="true" />
+            添加卷挂载
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          {errorOf("volumes") ? (
+            <FieldError>{errorOf("volumes")}</FieldError>
+          ) : null}
+        </Field>
+
+        <Field data-invalid={errorOf("env") ? true : undefined}>
+          <FieldLabel>环境变量</FieldLabel>
+          <div className="flex flex-col gap-2">
+            {form.env.map((row, index) => (
+              <div
+                key={rowKey(index, "env")}
+                className="flex items-center gap-2"
+              >
+                <Input
+                  aria-label={`第 ${index + 1} 行变量名`}
+                  placeholder="变量名"
+                  value={row.name}
+                  disabled={props.busy}
+                  onChange={(event) => {
+                    const env = [...form.env]
+                    env[index] = { ...row, name: event.target.value }
+                    patch({ env })
+                  }}
+                />
+                <Input
+                  aria-label={`第 ${index + 1} 行变量值`}
+                  placeholder="变量值"
+                  value={row.value}
+                  disabled={props.busy}
+                  onChange={(event) => {
+                    const env = [...form.env]
+                    env[index] = { ...row, value: event.target.value }
+                    patch({ env })
+                  }}
+                />
+                <Button
+                  variant="ghost"
+                  size="icon-md"
+                  className="size-11 shrink-0"
+                  aria-label={`删除第 ${index + 1} 行环境变量`}
+                  disabled={props.busy}
+                  onClick={() =>
+                    patch({
+                      env: form.env.filter((_, item) => item !== index),
+                    })
+                  }
+                >
+                  <Trash2 aria-hidden="true" />
+                </Button>
+              </div>
+            ))}
+          </div>
+          <Button
+            variant="outline"
+            className="self-start"
+            disabled={props.busy}
+            onClick={() =>
+              patch({ env: [...form.env, { name: "", value: "" }] })
+            }
+          >
+            <Plus aria-hidden="true" />
+            添加环境变量
+          </Button>
+          {errorOf("env") ? <FieldError>{errorOf("env")}</FieldError> : null}
+        </Field>
+
+        <Field>
+          <FieldLabel htmlFor="create-restart">重启策略</FieldLabel>
+          <Combobox
+            items={Object.entries(RESTART_POLICY_LABELS).map(
+              ([value, label]) => ({ value, label })
+            )}
+            itemToStringValue={(item: { value: string; label: string }) =>
+              item.value
+            }
+            value={
+              form.restartPolicy && form.restartPolicy in RESTART_POLICY_LABELS
+                ? {
+                    value: form.restartPolicy,
+                    label: RESTART_POLICY_LABELS[form.restartPolicy],
+                  }
+                : null
+            }
+            disabled={props.busy}
+            onValueChange={(value) =>
+              patch({
+                restartPolicy: (
+                  value as { value: string; label: string } | null
+                )?.value as DockerContainerCreateBody["restartPolicy"],
+              })
+            }
+          >
+            <ComboboxInput id="create-restart" className="w-full" />
+            <ComboboxContent>
+              <ComboboxEmpty>无匹配项</ComboboxEmpty>
+              <ComboboxList>
+                {(item: { value: string; label: string }) => (
+                  <ComboboxItem key={item.value} value={item}>
+                    {item.label}
+                  </ComboboxItem>
+                )}
+              </ComboboxList>
+            </ComboboxContent>
+          </Combobox>
+          <FieldDescription>
+            想让容器像系统服务一样随 Docker/Colima
+            开机自启并崩溃拉起，请选择「开机自启」或「总是自启」。
+          </FieldDescription>
+        </Field>
+
+        <Field>
+          <FieldLabel htmlFor="create-command">
+            覆盖启动命令（可选，每行一个参数）
+          </FieldLabel>
+          <IdeaEditor
+            id="create-command"
+            value={form.command}
+            defaultLanguage="plaintext"
+            plugins={getSharedIdeaEditorPlugins()}
+            features={BARE_IDEA_EDITOR_FEATURES}
+            keymapLayout="none"
+            keymap={keymap}
+            onKeymapChange={setKeymap}
+            disabled={props.busy}
+            height={140}
+            placeholder={"redis-server\n--appendonly\nyes"}
+            onValueChange={(value) => patch({ command: value })}
+          />
+          <FieldDescription>
+            每行是一个完整参数，不会被空格切开；留空则使用镜像自带的启动命令。
+          </FieldDescription>
+        </Field>
+      </FieldGroup>
+
+      {props.failure ? (
+        <Alert variant="destructive" role="alert">
+          <AlertTitle>新建容器没有完成</AlertTitle>
+          <AlertDescription>{props.failure}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      <DialogFooter>
+        <Button variant="outline" disabled={props.busy} onClick={props.onClose}>
+          取消
+        </Button>
+        <Button loading={props.busy} loadingLabel="正在提交…" onClick={submit}>
+          创建并启动
+        </Button>
+      </DialogFooter>
+    </DialogContent>
   )
 }
